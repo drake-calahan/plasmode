@@ -21,6 +21,7 @@ import { ordre, arete, publier } from './monde.js';
 import { estNeutre, modeJeu } from './appels.js';
 import { verserBrule } from './corps.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
+import { zoneGel } from './evolution/regles-propres.js';
 import { COMPOSITIONS, entretienType, TISSUS_PASSIFS } from './parametres.js';
 
 // le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu), rempli puis lu
@@ -290,6 +291,9 @@ function tissuOrganisme(monde, org) {
   // chaque cellule ; hors onde, org.P porte le jeu du corps)
   const parCellule = modeJeu(monde, org, JEU) === 2;
   const e0 = (P.entretien[0] > 0) | (P.entretienVeine[0] > 0);
+  // la zone gelée de l'Horloge interne (lot E1 du J3, partie 3 § 2.2 ; regles-propres.js) : mC y est divisée par 2 ; sans
+  // gel, un rectangle vide (calculé pour toute cellule, sans branche)
+  const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mAvant = m[i], delie = tDelie[i] >= 0;
     let entretient0 = e0;
@@ -308,7 +312,8 @@ function tissuOrganisme(monde, org) {
     }
     // une cellule d'une branche rendue (rendre.js) : mC = 0, et sa fonte (fonteRendre, appelée par ajusterTissu
     // après cette boucle) remplace la résorption
-    const ri = rendue[i];
+    const ri = rendue[i], xg = i % LG, yg = (i / LG) | 0;
+    t *= 1 - 0.5 * ((xg >= gx0) & (xg <= gx1) & (yg >= gy0) & (yg <= gy1));
     cible[i] = ri === 0 ? t : 0;
     if ((t < mi) & (ri === 0)) {
       // (point d'appel facteurEntretien du J2 : attrition du territoire, lampe ; appelé seulement s'il n'est pas neutre)

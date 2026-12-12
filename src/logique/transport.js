@@ -50,6 +50,7 @@ import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, CO
 import { coeurPousse } from './poussee.js';
 import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
+import { zoneGel } from './evolution/regles-propres.js';
 import { COMPOSITIONS, ENTRETIEN_TYPE } from './parametres.js';
 
 // les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
@@ -369,6 +370,9 @@ function transporterOrganisme(monde, org) {
   const jxE = T.jxExplo, jxD = T.jxDetritus, jxF = T.jxFlocon, cur2 = E.curiosite === 2, nbTaille = parCellule ? nombreBlocs(monde, taille) : 0;
   const blocNote = T.blocNote, blocElu = T.blocElu, cand = T.candidates, candBloc = T.candBloc;
   const phi0 = monde.phi[0], w = T.w, fm = T.fm, aGt = T.aG, prt = T.pr, volA = T.volA, uA = T.usageAvant, absorbe = T.absorbe;
+  // la zone gelée de l'Horloge interne (lot E1 du J3, partie 3 § 2.2 ; regles-propres.js) : ses pointes gelées, comme
+  // celles d'un corps délié ; sans gel, un rectangle vide (calculé pour toute cellule, sans branche)
+  const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
   let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mi = m[i], ph = phi0[i];
@@ -381,7 +385,8 @@ function transporterOrganisme(monde, org) {
     w[a] = wi;
     let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
     let aG = 0, pr = 0;
-    front[i] = (tDelie[i] >= 0) & (gele === 1) ? 0 : front[i];
+    const xg = i % LG, yg = (i / LG) | 0, dansGel = (xg >= gx0) & (xg <= gx1) & (yg >= gy0) & (yg <= gy1);
+    front[i] = ((tDelie[i] >= 0) & (gele === 1)) | dansGel ? 0 : front[i];
     let seuil = seuil0, tA = taille, decal = 0;
     // (les trois places du jeu sont écrites et lues pour toute cellule, à tout mode : une lecture faite seulement au
     // premier détritus ou à la première exploratrice désoptimiserait la fonction ce jour-là)

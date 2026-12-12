@@ -12,6 +12,7 @@ const RECYCLAGE_RENDRE = RENDRE.recyclage;
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
 import { PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
+import { chocsNeufs, horlogeNeuve } from './evolution/regles-propres.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -345,6 +346,12 @@ export function etatOrganismeJ2(org) {
       faits: 0, offertes: 0, picBiomasse: 0, morsure: 0, coupes: 0, fourche: -1, evalue: -1, exploration: 0,
       ronde: { revenu: 0, pertes: 0, repu: 1, calme: 1 }, relies: 0, perte: -1, perdus: 0,
     },
+    // Horloge interne (cahier du J3, partie 3 § 2.2, lot E1 ; evolution/regles-propres.js) : chocs, t1 et t2 des deux
+    // derniers chocs subis par type (lampe, sel, vapeur, chasse, jet, coupe étrangère ; −1 : aucun), et l'horloge posée
+    // (type −1 : aucune ; prevu, manques, zone x0 y0 x1 y1, fin du gel en cours, prevu du dernier gel). Deux clés à part,
+    // hors d'`evolution` : l'empreinte hache une clé en entier dès qu'elle quitte sa valeur de chargement, et une clé neuve
+    // dans `evolution` changerait celle des journaux du J2 (J2-45)
+    chocs: chocsNeufs(), horloge: horlogeNeuve(),
   };
 }
 

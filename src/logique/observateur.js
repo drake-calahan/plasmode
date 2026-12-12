@@ -25,6 +25,7 @@
 
 import { champ, publier, retirer } from './monde.js';
 import { cicatriser, COUPE } from './coupe.js';
+import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { TYPES, T_PONT, T_TRONC } from './structures/types.js';
 import { E_NPISTES, NF, P_TYPE, P_NUM, P_DEB, P_N, P_CONFIRME, P_LATENT, P_ETEINTE } from './structures/etat.js';
 
@@ -439,12 +440,14 @@ function centreGisement(monde, g, a) {
  * cicatrice), pour l'écran ; la brûlure elle-même joue à l'étape 3, du tic tEffet + 1 à la fin (brulerDisque).
  */
 function bruler(monde, O, org, a) {
-  void org;
   publier(monde, 'intervention', { genre: 2, cellules: 0, matiere: 0 });
   const lignes = monde.etatJ2.cicatrices; if (!lignes || a.cx < 0) return;
   let k = 0;
   for (let b = 1; b < lignes.length; b++) if (lignes[b].fin < lignes[k].fin) k = b;
   const l = lignes[k]; l.fin = a.fin + 1 + O.lampeCicatrice; l.x = a.cx; l.y = a.cy; l.rayon = O.lampeRayon;
+  // un choc de lampe pour l'Horloge interne (lot E1 du J3, partie 3 § 2.2) : la zone, le carré du disque qui brûlera
+  const R = O.lampeRayon;
+  chocSubi(monde, org.id, CHOCS.lampe, a.cx - R, a.cy - R, a.cx + R, a.cy + R);
 }
 
 /**
@@ -482,14 +485,20 @@ function laborantin(monde, O, org, tic) {
     if (O.sansIntervention === 1) continue;
     if (O.forme === 1) { bruler(monde, O, org, a); continue; }
     const lampe = monde.lampe, liste = org.liste, fu = O.fu10, ax = O.abriX, ay = O.abriY, r2 = O.abriR * O.abriR; let n = 0;
+    let bx0 = L, by0 = monde.H, bx1 = -1, by1 = -1;
     for (let k = 0; k < org.n; k++) {
       const i = liste[k], x = i % L, y = (i / L) | 0, o = octant(x - a.cx, y - a.cy);
       // (décision 88 a : la paillasse, disque de l'abri, reste dans l'ombre ; sans abri, r2 = 0 et ax = −1 : aucune cellule)
       const dx = x - ax, dy = y - ay;
       if (ax >= 0 && dx * dx + dy * dy <= r2) continue;
-      if ((a.cible >> o) & 1) { lampe[i] = fu; n++; }
+      if ((a.cible >> o) & 1) {
+        lampe[i] = fu; n++;
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
+      }
     }
     publier(monde, 'intervention', { genre: 2, cellules: n, matiere: 0 });
+    // un choc de lampe pour l'Horloge interne (lot E1 du J3, partie 3 § 2.2) : la zone, le rectangle des cellules éclairées
+    if (n > 0) chocSubi(monde, org.id, CHOCS.lampe, bx0, by0, bx1, by1);
   }
   // 2. points ← floor(points/2) + gains(r)
   let tous = 0; const orgs = monde.organismes;

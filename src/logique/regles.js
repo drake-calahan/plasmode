@@ -24,6 +24,7 @@
 import { etape, ORGANISMES_MAX } from './monde.js';
 import { installerSol, effacerMucus, releverGisements, revelerParExploratrices } from './sol.js';
 import { installerCorps } from './corps.js';
+import { horlogeInterne } from './evolution/regles-propres.js';
 import { installerPouls, battre } from './pouls.js';
 import { evaluerPointes } from './pointes.js';
 import { installerTransport, transporter } from './transport.js';
@@ -172,6 +173,10 @@ function etapeLieu(monde) {
   // décision 63 (b) du cahier du J3 : les gisements sansTache révélés par les exploratrices élues (sol.js)
   revelerParExploratrices(monde);
   finirMercis(monde);
+  // lot E1 du J3 (partie 3 § 2.2) : l'Horloge interne de chaque organisme (gel à prevu − 60, manques ; regles-propres.js),
+  // avant le transport et le tissu qui lisent la zone gelée
+  const nO = monde.organismes.length;
+  for (let o = 1; o < nO; o++) if (monde.organismes[o].etatJ2 !== undefined) horlogeInterne(monde, o);
 }
 
 function etapeTerritoires(monde) {

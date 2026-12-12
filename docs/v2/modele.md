@@ -1161,6 +1161,25 @@ et l'extraction prévue au cran (la demande du dernier pouls bornée par le plaf
 (décision 82 c du J3 : la trame qui suit porte l'aperçu du cran neuf). `apercuRetenue(monde, org, numero, cran)` rend { parPouls, equilibre (N* =
 K/2·(1 + √(1 − 4c/(r·K))), −1 sans racine), epuisement, dixPouls (N prévu à 10 pouls, la règle simulée par tic) }.
 
+### 3.17 Les places de l'acte II et l'Horloge interne (`evolution/`, jalon 3, lot E1)
+
+Cahier du jalon 3, partie 3 § 2.1, § 2.2, § 2.4 et § 2.10 ; J3-40. **Le jeu** compte 41 places (`PC_TAILLE`) : les 16 du
+J2, puis les 25 du tableau du § 2.2 (paroi, tissuS, mucus, évitements, facteurLampe, vigilanceRonde, gainPhoto,
+entretienSombre, oubli, tissuAncien, horloge, habGain, habPerte, quorum, glyphesFusion, masseTolerance, recyclage,
+faimDelie, les trois drapeaux de greffe, plafondTresor, poussee, morsure) ; `ALLELES` a 21 entrées (les 11 du J2, acte 1,
+et 10 de l'acte II), la première pioche garde les 11 (`LOT_PREMIERE_PIOCHE`) ; `GREFFES` (`greffes.js`) en a 3, portées
+par `org.greffes` (Uint8 × 2, champ déclaré j3) et appliquées après les allèles par `jeuGenome(genome, sortie, greffes)` ;
+`EXCLUSIONS` et `exclue(org, carte)` lisent la table du § 2.4 dans les deux sens. Un jeu exprimé d'avant E1 (16 places)
+est complété au sauvage à la restauration. **Glyphes** (`glyphes.js`) : Paroi, Rythme, Métabolisme et Reproduction, 2 bits
+chacun ; le champ 23 de la trame porte Métabolisme (bits 8-9) et Reproduction (bits 10-11). **Horloge interne**
+(`regles-propres.js`, Mémoire 2) : `chocSubi(monde, o, type, x0, y0, x1, y1)` note les deux derniers chocs de chaque type
+(`etatJ2.chocs` ; lampe à la chute de la lampe, octants ou disque, observateur.js ; coupe étrangère, entaille ou coupe,
+coupe.js ; sel, vapeur, chasse et jet à venir avec leurs lieux) ; au 2e choc d'un type, `etatJ2.horloge` = {type, t1, t2,
+prevu = 2·t2 − t1, manques 0, zone}. À l'étape du lieu, `horlogeInterne` gèle la zone de prevu − 60 à prevu + 59 (pointes
+gelées au transport comme celles d'un délié, mC × 0,5 au tissu), choc ou non ; à prevu + 60, un manque (prevu += t2 − t1) ;
+à 2 manques, l'horloge s'efface. Sans l'allèle, rien n'est noté. `chocs` et `horloge` sont deux clés à part de
+`etatJ2` (pas dans `evolution`, que l'empreinte hache en entier : les journaux du J2 gardent leur empreinte).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
