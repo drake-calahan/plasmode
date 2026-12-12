@@ -48,7 +48,7 @@ import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { ouverte } from '../monde.js';
 import { aMerci, assiegee } from '../traiter.js';
 import { brancheRendre } from '../rendre.js';
-import { estActeII, declarerActeII, preparerActeII, evaluerActeII, avancementActeII } from './objectifs-acte2.js';
+import { estActeII, declarerActeII, preparerActeII, evaluerActeII, avancementActeII, estimerActeII } from './objectifs-acte2.js';
 
 /** Évaluations d'une ronde (1 800 tics, une évaluation tous les 10 tics). */
 export const EVALUATIONS_RONDE = 180;
@@ -432,8 +432,9 @@ export function estimerAvancement(lieu, etat, commande, H, prises = 0) {
       if (commande && commande.type === 'traiter' && commande.acte === 'devorer' && aMerci(monde, commande.cible, o)) return 1;
       return avancementDuelVu(monde, o);
     }
-    // (les types de l'acte II : l'avancement de la dernière évaluation, sans estimation de la commande ; lot L1, au rapport)
-    default: return estActeII(ob.type) ? avancementActeII(monde, L0, ob) : 0;
+    // (les types de l'acte II : l'avancement de la dernière évaluation ; lot A1 : deplacerCoeur sous sortie et retenue sous
+    // stock et sain ajoutent leur écart estimé, objectifs-acte2.js, estimerActeII ; les autres commandes, rien de plus)
+    default: return estActeII(ob.type) ? estimerActeII(monde, L0, ob, o, commande, H) : 0;
   }
 }
 

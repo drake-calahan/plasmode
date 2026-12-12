@@ -10,8 +10,8 @@
 // de chaque type est dans L.etatObjectif (instantané, empreinte) : tenus et debut (rive, poles), d0 (rive), l0 (sortie),
 // iotaMax (sain), revenus[6] et cumul0 (revenu).
 import { ouverte, arete } from '../monde.js';
-import { estColonie, populationColonie } from '../retenue.js';
-import { coeurDeDepart } from '../coeur.js';
+import { estColonie, populationColonie, prevoirColonie } from '../retenue.js';
+import { coeurDeDepart, distanceDansCorps, PRIX_PAS_COEUR } from '../coeur.js';
 import { CAUSES_PERTE } from '../trame-format.js';
 
 /** Les types de l'acte II, et leurs champs copiés du lieu par declarerActeII. */
@@ -255,4 +255,106 @@ function avancementRevenu(monde, L, org) {
 export function avancementActeII(monde, L, ob) {
   if (L === null || ob !== L.objectif) return 0;
   return Math.min(MAX_AV, L.etatObjectif.progres / 1000);
+}
+
+// ------------------------------------------------------------------------------------------------ estimations (lot A1)
+//
+// L'avancement estimé à H pouls d'une commande de l'acte II, pour l'expert (cahier du J3, partie 4 § 2.6 : V = 1 000·ΔA +
+// ΔR − ΔE − prix ; lot A1, rang 7 bis : candidats `deplacerCoeur` et `retenue`). Ce sont des Choix du lot A1, au directeur
+// (docs/v2/j3/lot-a1.md) ; aucune règle du jeu ne les lit. L'estimation part de l'avancement présent (le progrès de la
+// dernière évaluation) et lui ajoute l'écart que la commande fait, entre l'état prévu avec elle et l'état prévu sans elle,
+// mesuré par la formule d'avancement du type : une commande sans estimation (et toute commande d'un type qui n'en a pas)
+// rend l'avancement présent, comme au lot L1.
+//   - sortie, deplacerCoeur du cœur de départ vers la cellule t de son corps : le cœur fait au plus PAS_PAR_POULS pas par
+//     pouls (un par seconde), et au plus ⌊trésor S/2⌋ (PRIX_PAS_COEUR) sur l'horizon, sans compter ce qu'il prélèvera en
+//     marchant ; k = min(d, 6·H, ⌊trésor/2⌋), d les pas dans le corps jusqu'à t. L prévu : L(t) si k ≥ d, sinon
+//     max(L(t) ; L(cœur) − k) (un pas raccourcit L d'au plus 1). ΔA = av(L prévu) − av(L(cœur)), av(l) = 1 − l/L0, et
+//     av(0) = 1 (la sortie). Sans chemin vers le dehors (L = −1), rien ;
+//   - stock et sain, retenue d'une colonie du nutriment de l'objectif : sur H pouls, le stock reçoit H × parPouls du cran
+//     (la demande du dernier pouls bornée par son plafond ; ce qui périt n'est pas compté), et la colonie vaut la
+//     population prévue au cran (prevoirColonie) ; stock : 0,5·min(1 ; S/quantite) + 0,5·min(1 ; Nmin/colonies), Nmin le
+//     plus petit N des colonies, la colonie réglée prise à sa population prévue, les autres à leur population présente ;
+//     sain : min(1 ; (tic + 60·H)/a)·min(1 ; S/quantite). ΔA = f(cran neuf) − f(cran tenu).
+
+/** Pas d'un cœur par pouls sous deplacerCoeur (un pas par seconde, au tic ≡ 9 mod 10 ; coeur.js, avancerDeplacements). */
+export const PAS_PAR_POULS = 6;
+
+/**
+ * Les pas que deplacerCoeur fera sur l'horizon de H pouls, vers une cible à `d` pas dans le corps, avec `tresor` S au
+ * trésor du cœur : min(d ; PAS_PAR_POULS·H ; ⌊tresor / PRIX_PAS_COEUR⌋) ; 0 si d < 0.
+ */
+export function pasDeplacement(d, H, tresor) {
+  if (!(d > 0)) return 0;
+  return Math.max(0, Math.min(d, PAS_PAR_POULS * H, Math.floor(tresor / PRIX_PAS_COEUR)));
+}
+
+/**
+ * Les longueurs du plus court chemin à pied (8 voisines, diagonale fermée par un mur de coin, aucun organisme ne barre)
+ * de chaque cellule au premier pas hors du disque `zone` (celles de longueurSortie, d'un seul parcours depuis le
+ * dehors) : rend un Int32Array neuf de monde.N, −1 pour un mur ou une cellule sans chemin, 0 hors du disque.
+ */
+export function longueursSortie(monde, zone) {
+  const N = monde.N, L = monde.L, { mur, voisin, pasX, pasY } = monde, dist = new Int32Array(N).fill(-1), file = new Int32Array(N);
+  let debut = 0, fin = 0;
+  for (let i = 0; i < N; i++) if (mur[i] === 0 && horsDisque(i, L, zone)) { dist[i] = 0; file[fin++] = i; }
+  while (debut < fin) {
+    const i = file[debut++];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      // (l'ordre des murs diffère de longueurSortie, dont le motif reste unique pour tools/sondes/mutations-l1.mjs)
+      if (j < 0 || j >= N || dist[j] >= 0 || (mur[i + pasX[d]] | mur[i + pasY[d]] | mur[j]) !== 0) continue;
+      dist[j] = dist[i] + 1; file[fin++] = j;
+    }
+  }
+  return dist;
+}
+
+/**
+ * L'avancement estimé à H pouls de la commande `commande` de l'organisme o pour un objectif de l'acte II (voir plus
+ * haut) ; l'avancement présent pour toute autre commande.
+ */
+export function estimerActeII(monde, L, ob, o, commande, H) {
+  const present = avancementActeII(monde, L, ob);
+  if (L === null || ob !== L.objectif || !commande || L.issue.etat !== 'enCours') return present;
+  const org = monde.organismes[o];
+  if (!org || org.n === 0) return present;
+  if (commande.type === 'deplacerCoeur' && ob.type === 'sortie') return present + gainSortie(monde, L, ob, org, commande, H);
+  if (commande.type === 'retenue' && (ob.type === 'stock' || ob.type === 'sain')) return present + gainRetenue(monde, ob, org, commande, H);
+  return present;
+}
+
+function gainSortie(monde, L, ob, org, c, H) {
+  const cs = org.etat.coeurs, Hc = coeurDeDepart(org), l0 = L.etatObjectif.l0;
+  if (Hc === null || !(Number.isInteger(c.coeur) && cs[c.coeur] === Hc) || !(l0 > 0)) return 0;
+  if (!(Number.isInteger(c.x) && Number.isInteger(c.y))) return 0;
+  const t = c.y * monde.L + c.x, lc = longueurSortie(monde, Hc.cellule, ob.zone), lt = longueurSortie(monde, t, ob.zone);
+  if (lc < 0 || lt < 0) return 0;
+  const d = distanceDansCorps(monde, org, Hc.cellule, t), k = pasDeplacement(d, H, Hc.tresor[0]);
+  if (k === 0) return 0;
+  const lp = k >= d ? lt : Math.max(lt, lc - k);
+  const av = l => (l === 0 ? 1 : Math.max(0, 1 - l / l0));
+  return av(lp) - av(lc);
+}
+
+function gainRetenue(monde, ob, org, c, H) {
+  const n = c.gisement, g = n + 1, G = monde.etat.gisements;
+  if (!(Number.isInteger(n) && n >= 0 && n < org.retenue.length) || !estColonie(monde, g) || G[g].k !== ob.k) return 0;
+  const tenu = org.retenue[n];
+  if (c.cran === tenu) return 0;
+  const neuf = prevoirColonie(monde, org, n, c.cran, H), avant = prevoirColonie(monde, org, n, tenu, H);
+  if (neuf === null || avant === null) return 0;
+  marquerCorps(monde, org);
+  const S = stockMarque(monde, org, ob.k);
+  if (ob.type === 'sain') {
+    const f = s => Math.min(1, (monde.tic + 60 * H) / ob.a) * Math.min(1, s / ob.quantite);
+    return f(S + H * neuf.parPouls) - f(S + H * avant.parPouls);
+  }
+  // stock : le plus petit N des autres colonies, à leur population présente
+  let autres = Infinity;
+  for (let q = 1; q < G.length; q++) if (q !== g && estColonie(monde, q)) { const N = populationColonie(monde, q); if (N < autres) autres = N; }
+  const f = (s, Nc) => {
+    const Nm = Math.min(autres, Nc);
+    return 0.5 * Math.min(1, s / ob.quantite) + 0.5 * (ob.colonies <= 0 ? 1 : Math.min(1, Nm / ob.colonies));
+  };
+  return f(S + H * neuf.parPouls, neuf.N) - f(S + H * avant.parPouls, avant.N);
 }

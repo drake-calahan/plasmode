@@ -229,6 +229,24 @@ export function apercuRetenue(monde, org, numero, cran) {
 }
 
 /**
+ * La prévision de la colonie de numéro `numero` dans le lieu pour l'organisme `org` au cran `cran`, sur `pouls` pouls
+ * (lot A1 du J3, estimation de l'expert ; aucune règle) : `{ parPouls, N }`, parPouls comme apercuRetenue (la demande du
+ * dernier pouls bornée par le plafond du cran), N la population prévue à ce rythme après pouls × 60 tics de la règle (0
+ * si elle est vidée avant ; la population présente pour pouls = 0). null si le gisement n'est pas une colonie ou si le
+ * cran est hors de 0, 1, 2. Fonction pure de l'état déclaré, hors du tic (elle rend un objet neuf).
+ */
+export function prevoirColonie(monde, org, numero, cran, pouls) {
+  const g = numero + 1;
+  if (!(Number.isInteger(numero) && numero >= 0 && numero < RETENUE_LIGNES) || !estColonie(monde, g) || !(cran === 0 || cran === 1 || cran === 2)) return null;
+  const J = monde.etatJ2, N = populationColonie(monde, g);
+  const demande = org.retenueSuivi[numero * SUIVI_LARGEUR + SU_DEMANDE_DER], plafond = CRANS_POULS[cran];
+  const c = demande < plafond ? demande : plafond;
+  if (J.sterile[g] !== 0) return { parPouls: c, N: 0 };
+  const v = simuler(N, J.colonieK[g], J.colonieTaux[g], c, 60 * pouls);
+  return { parPouls: c, N: v < 0 ? 0 : v };
+}
+
+/**
  * Fin de pouls (étape 19) : pour chaque organisme et chaque colonie de ses lignes, les cumuls du pouls deviennent ceux du
  * dernier pouls, puis l'extraction prévue au cran choisi (SU_PREVU) et les pouls avant le lysat à ce rythme
  * (SU_EPUISEMENT ; −1 jamais) sont écrits pour la trame (champ 38). Rien sans colonie.

@@ -9,6 +9,17 @@
 //   nice -n 19 node tools/arene.mjs --critere J2-nn --lieu <lieu> --variante <variante> [--graines a-b] [--duree t]
 //                                   [--sortie f.jsonl]          (les critères du jalon 2 : tools/arene-j2.mjs et, pour
 //                                   les nuits 2 et 3, tools/arene-j2-suite.mjs)
+//   nice -n 19 node tools/arene.mjs --lieu <lieu de l'acte II> [--automate expert|novice|inerte]
+//                                   [--fermer <notion> | --ablation <notion>] [--critere <chaîne>] [--graines a-b]
+//                                   [--duree t] [--sortie f.jsonl]
+//                                   (lot A1 du J3, rang 7 bis : tools/arene-acte2.mjs ; en-tête JSONL, bras privé et
+//                                   bras muni appariés sous --fermer ; un lieu pas encore livré est refusé, code 2)
+//
+// --critere se lit en chaîne (lot A1 ; à e28af5e il se lisait par Number, et « 73c » devenait NaN) : « J2-nn » nomme un
+// critère du jalon 2 ; une chaîne de chiffres seuls, un critère du jalon 1 (lu en nombre dans les lignes, comme avant) ;
+// toute autre chaîne de la forme « 73c », « 36c » (numéro et bras) étiquette les parties d'un lieu de l'acte II et se
+// rend telle quelle dans l'en-tête et les lignes. Une option inconnue, un lieu inconnu, une notion inconnue sont refusés
+// (code 2, sans pile).
 //
 // Critères joués ici : 1 (scripté), 2 (inerte), 3 (Appel), 4 (matière des parties), 9 (Fragment, rejoué), 10 (premier
 // Tronc), 25 (chronique), 28 (cadran). J1-07 et J1-08 passent par tools/morceaux.mjs ; J1-11, 14, 15, 16 et 18 sont des
@@ -28,6 +39,9 @@ import { cibleAppel } from '../src/logique/scenes.js';
 import { lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
 import { E_NPISTES, NF, P_TYPE, P_NUM, P_TVU } from '../src/logique/structures/etat.js';
 import { T_TRONC } from '../src/logique/structures/types.js';
+import { LIEUX_CAMPAGNE, LIEUX_ACTE_II } from '../src/jeu/campagne.js';
+import { NOMS_NOTIONS } from '../src/logique/lieux/charger.js';
+import { RefusArene, enteteActe2, jouerTrancheActe2, resumeActe2 } from './arene-acte2.mjs';
 
 const LIEUX = { eveil: new URL('../src/logique/lieux/eveil.json', import.meta.url) };
 export const lireLieu = nom => JSON.parse(readFileSync(LIEUX[nom], 'utf8'));
@@ -368,8 +382,9 @@ export function agreger(fichiers) {
   for (const f of fichiers) for (const t of readFileSync(f, 'utf8').split('\n')) {
     if (!t.trim()) continue;
     const l = JSON.parse(t);
-    if (l.resume || (typeof l.critere === 'string' && l.critere.startsWith('J2-')) || deLEcran(l)) continue;
-    const cle = l.critere ?? `${l.scene ?? l.lieu}/${l.automate}`;
+    if (l.resume || l.entete || (typeof l.critere === 'string' && l.critere.startsWith('J2-')) || deLEcran(l)) continue;
+    // (lot A1 : les parties d'un lieu de l'acte II, une clé par critère, lieu, automate et bras)
+    const cle = l.bras !== undefined ? `${l.critere ?? '-'}/${l.lieu}/${l.automate}/${l.bras}` : l.critere ?? `${l.scene ?? l.lieu}/${l.automate}`;
     if (!par.has(cle)) par.set(cle, []);
     par.get(cle).push(l);
   }
@@ -384,12 +399,41 @@ export function agreger(fichiers) {
 
 // ---------------------------------------------------------------- ligne de commande
 
-function options(argv) {
+// les places des critères du jalon 2 qui ne sont pas des lieux de la campagne (tools/arene-j2-suite.mjs)
+const LIEUX_J2_HORS_CAMPAGNE = Object.freeze(['reference']);
+
+// la valeur de l'option `nom` (refus si elle manque)
+function valeur(argv, a, nom) {
+  const v = argv[a];
+  if (v === undefined || v.startsWith('--')) throw new RefusArene(`arène : ${nom} attend une valeur`);
+  return v;
+}
+
+/**
+ * Lit les options de la ligne de commande (lot A1 du J3 : --lieu, --fermer et son alias --ablation, --critere en
+ * chaîne) ; RefusArene pour une option, un lieu, une notion ou un critère inconnus. `critereTexte` garde la chaîne telle
+ * qu'écrite ; `critere` la lit en nombre pour une chaîne de chiffres seuls (le jalon 1).
+ */
+export function lireOptions(argv) {
   const o = { agreger: null };
   for (let a = 0; a < argv.length; a++) {
     const v = argv[a];
-    if (v === '--critere') { const c = argv[++a]; o.critere = c.startsWith('J2-') ? c : Number(c); }
-    else if (v === '--lieu') o.lieu = argv[++a];
+    if (v === '--critere') {
+      const c = valeur(argv, ++a, v);
+      if (!/^(J2-\d+|\d+[a-z]*)$/.test(c)) throw new RefusArene(`arène : critère « ${c} » illisible (J2-nn, un numéro du jalon 1, ou un critère du J3 avec son bras : 73c, 36c)`);
+      o.critereTexte = c; o.critere = /^\d+$/.test(c) ? Number(c) : c;
+    }
+    else if (v === '--lieu') {
+      // (les dix lieux de la campagne, plus les places des critères du jalon 2 : « reference » de J2-16, J2-17, J2-27, J2-34)
+      o.lieu = valeur(argv, ++a, v);
+      if (!LIEUX_CAMPAGNE.includes(o.lieu) && !LIEUX_J2_HORS_CAMPAGNE.includes(o.lieu)) throw new RefusArene(`arène : lieu « ${o.lieu} » inconnu (${[...LIEUX_CAMPAGNE, ...LIEUX_J2_HORS_CAMPAGNE].join(', ')})`);
+    }
+    else if (v === '--fermer' || v === '--ablation') {
+      const n = valeur(argv, ++a, v);
+      if (!NOMS_NOTIONS.includes(n)) throw new RefusArene(`arène : ${v} ${n} : notion inconnue`);
+      if (o.fermer !== undefined && o.fermer !== n) throw new RefusArene('arène : une seule notion fermée à la fois');
+      o.fermer = n;
+    }
     else if (v === '--variante') o.variante = argv[++a];
     else if (v === '--scene') o.scene = argv[++a];
     else if (v === '--automate') o.automate = argv[++a];
@@ -399,10 +443,14 @@ function options(argv) {
     else if (v === '--enregistrer') o.enregistrer = argv[++a];
     else if (v === '--crans') o.crans = argv[++a].split(',').map(Number);
     else if (v === '--agreger') { o.agreger = argv.slice(a + 1); break; }
-    else throw new Error(`arène : option inconnue ${v}`);
+    else throw new RefusArene(`arène : option inconnue ${v}`);
   }
+  if (o.fermer !== undefined && !LIEUX_ACTE_II.includes(o.lieu)) throw new RefusArene(`arène : --fermer ${o.fermer} se joue sur un lieu de l'acte II (--lieu ${LIEUX_ACTE_II.join('|')}) ; à l'acte I, les variantes des critères du J2`);
   return o;
 }
+
+/** La ligne d'en-tête JSONL des parties d'un lieu de l'acte II (lot A1) pour les options lues `o`. */
+export const entete = o => enteteActe2(o, 'arene');
 
 function sourceDe(scene, o) {
   if (scene === 'eveil') return lireLieu('eveil');
@@ -412,7 +460,7 @@ function sourceDe(scene, o) {
 }
 
 async function principal() {
-  const o = options(process.argv.slice(2));
+  const o = lireOptions(process.argv.slice(2));
   if (o.agreger) {
     // aucune durée dans les verdicts (décision 62 e du J3, J3-108 voie b) : ni « temps » ni « heures », à aucune profondeur,
     // même si les lignes lues en portent encore
@@ -436,6 +484,17 @@ async function principal() {
     return;
   }
   const ecrire = l => { const t = JSON.stringify(l); if (o.sortie) appendFileSync(o.sortie, t + '\n'); else console.log(t); };
+  // (lot A1 du J3) un lieu de l'acte II : tools/arene-acte2.mjs (le refus d'un lieu pas encore livré vient avant toute
+  // écriture, même du fichier de sortie)
+  if (LIEUX_ACTE_II.includes(o.lieu)) {
+    const { lireLieuActe2 } = await import('./arene-acte2.mjs');
+    const source = lireLieuActe2(o.lieu);
+    if (o.sortie) writeFileSync(o.sortie, '');
+    const l = jouerTrancheActe2(o, ecrire, { source });
+    console.log(JSON.stringify({ resume: resumeActe2(o, l) }));
+    return;
+  }
+  if (typeof o.critere === 'string' && !o.critere.startsWith('J2-')) throw new RefusArene(`arène : critère ${o.critere} : il se joue sur un lieu de l'acte II (--lieu ${LIEUX_ACTE_II.join('|')})`);
   if (o.sortie) writeFileSync(o.sortie, '');
   const lignes = [];
   if (typeof o.critere === 'string') {
@@ -475,4 +534,5 @@ async function principal() {
 }
 const agregerLignes = lignes => { const k = lignes.filter(l => l.gagne).length; return { parties: lignes.length, victoires: k, d13: regleD13(k, lignes.length, 0.5), temps: lignes.reduce((a, l) => a + l.temps, 0) }; };
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) principal().catch(e => { console.error(e); process.exit(1); });
+// (lot A1) un refus d'usage s'écrit sans pile, code 2 ; toute autre erreur garde sa pile, code 1
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) principal().catch(e => { if (e instanceof RefusArene) { console.error(e.message); process.exit(2); } console.error(e); process.exit(1); });
