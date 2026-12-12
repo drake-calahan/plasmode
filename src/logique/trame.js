@@ -228,6 +228,8 @@ function coderJ2(E, e, T) {
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
+    // lot C2 : la colonie vidée, a1 le numéro du gisement dans le lieu (celui du champ 7), a2 le nutriment
+    case 'lysat': ranger(E, T, e.gisement - 1, e.k | 0, 0); break;
     default: break;
   }
 }

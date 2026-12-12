@@ -13,6 +13,7 @@
 import { champ, champOrganisme, compte, publier, publierSi, aLaNaissance, apresRestauration, variables } from './monde.js';
 import { hache } from './alea.js';
 import { LOIN } from './distances.js';
+import { agrandirTravail } from './retenue.js';
 
 /** Déclare les champs du sol et son compte de matière. `regles` : options des règles (richesse des détritus, mucus). */
 export function installerSol(monde, regles) {
@@ -73,6 +74,11 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   monde.etat.gisements.push(fiche);
   // drapeau sansTache du gisement (cahier du jalon 2, § 3.7 ; 0 par défaut, le chargeur des lieux le copie du JSON)
   if (monde.etatJ2.sansTache) monde.etatJ2.sansTache.push(0);
+  // la colonie du gisement (J3-05, retenue.js : 0, il ne repousse pas ; poserColonie la pose) ; les tableaux de travail de
+  // la Retenue suivent le nombre de gisements
+  const J2 = monde.etatJ2;
+  if (J2.colonieK) { J2.colonieK.push(0); J2.colonieTaux.push(0); J2.sterile.push(0); }
+  agrandirTravail(monde, numero + 1);
   monde.etat.gisementsReveles.push(0);
   preparerAnnonces(monde, fiche);
   if (!fiche.epuise) peindreOdeur(monde, fiche);

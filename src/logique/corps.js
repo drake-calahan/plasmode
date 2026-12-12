@@ -289,10 +289,15 @@ export function etatMondeJ2(monde) {
     // brèche (§ 4.4) ou null, pioche à la victoire, faits offerts (§ 3.10.15) et L* en dixièmes (décision 47 : copiés du
     // lieu par le chargeur, lot L ; 35, la valeur de la place de référence, sans lieu) ; les notions du lieu restent
     // monde.notions (une donnée de la partie, comme au J1). Éveil a ces valeurs : son empreinte reste celle du J1.
-    lieu: { rang: 0, actes: ['devorer', 'epargner'], breche: null, pioche: false, marquesOffertes: [], longueurCible10: 35 },
+    // plafond : le plafond du trésor [s, p] donné par un lieu de l'acte II (J3-09, partie 1 § 2.6 ; coeur.js, plafondCoeur),
+    // null : celui de l'acte (PLAFONDS)
+    lieu: { rang: 0, actes: ['devorer', 'epargner'], breche: null, pioche: false, marquesOffertes: [], longueurCible10: 35, plafond: null },
     brecheE: 0, brecheC: 0,
     // sansTache[numero] du gisement numéro (1 : pas de tache floue tant qu'il n'est pas révélé ; sol.js, poserGisement)
     sansTache: [],
+    // les colonies (J3-05, cahier du jalon 3, partie 1 § 2.5 et § 5.2 ; retenue.js) : par gisement numéro, capacité K_col
+    // et taux r par pouls (0 : il ne repousse pas), lysat stérile (1) ; comme sansTache, une entrée par gisement posé
+    colonieK: [], colonieTaux: [], sterile: [],
   };
 }
 
@@ -374,10 +379,13 @@ export function installerEtatJ2(monde) {
   monde.etatJ2 = etatMondeJ2(monde);
   // un drapeau sansTache à 0 par gisement déjà posé (poserGisement ajoute les suivants)
   for (let g = 0; g < monde.etat.gisements.length; g++) monde.etatJ2.sansTache.push(0);
+  const parGisement = m => { const J = m.etatJ2, n = m.etat.gisements.length; for (const cle of ['sansTache', 'colonieK', 'colonieTaux', 'sterile']) { const t = J[cle]; while (t.length < n) t.push(0); } };
+  parGisement(monde);
   apresRestauration(monde, m => {
     m.etatJ2 = remplirJ2(etatMondeJ2(m), m.etatJ2);
-    // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement
-    const st = m.etatJ2.sansTache; while (st.length < m.etat.gisements.length) st.push(0);
+    // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement ; un état sans les colonies (J1, J2,
+    // C1 du J3) : une colonie à 0 par gisement
+    parGisement(m);
     for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); }
   });
 }

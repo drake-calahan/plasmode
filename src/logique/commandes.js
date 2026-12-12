@@ -15,6 +15,7 @@ import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
+import { reglerRetenue } from './retenue.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -33,6 +34,8 @@ export const RAISONS = Object.freeze({
 export const COMMANDES = Object.freeze({
   appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6,
   rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,
+  // J3 (cahier du jalon 3, § 3.2) : la Retenue (lot C2)
+  retenue: 14,
 });
 /**
  * Les notions qu'un lieu du J1 peut ouvrir (§ 3.4) : appel (appeler, remplacer, rappeler), coupe (couper, scènes d'essai),
@@ -45,8 +48,13 @@ export const NOTIONS_J1 = Object.freeze(['appel', 'coupe', 'cran', 'curiosite', 
  * 'exprimer' dans les lieux de l'acte I (aucun ne la nomme).
  */
 export const NOTIONS_J2 = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde', 'exprimer']);
-/** Les notions que les règles connaissent : celles du J1 et du J2. */
-const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2])]);
+/**
+ * Les notions de l'acte II livrées par les lots du jalon 3 (cahier du jalon 3, § 3.2) : 'retenue' (lot C2, retenue.js) ;
+ * les suivantes viennent avec leurs lots.
+ */
+export const NOTIONS_J3 = Object.freeze(['retenue']);
+/** Les notions que les règles connaissent : celles du J1, du J2 et celles de l'acte II déjà livrées. */
+const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3])]);
 
 /** La notion `notion` est-elle ouverte dans ce monde ? (monde.notions null : toutes celles que les règles connaissent) */
 export function notionOuverte(monde, notion) {
@@ -264,6 +272,19 @@ function pioche(monde, c) {
   piocherRegle(monde, c);   // (la règle : evolution/pioche.js, lot E)
 }
 
+/**
+ * `{ type: 'retenue', org, gisement, cran }` (code 14 ; cahier du jalon 3, partie 1 § 2.5 et § 5.2) : le cran de la
+ * Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de numéro `gisement` dans le lieu (celui du
+ * champ 7 de la trame, GI_NUMERO). Refus : 'notion fermée' (retenue), 'organisme inconnu', 'organisme mort', 'invalide'
+ * (un gisement qui n'est pas une colonie, décision 13 : sans code neuf), 'valeur invalide' (un cran hors de 0, 1, 2).
+ */
+function retenue(monde, c) {
+  if (fermee(monde, c, 'retenue')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  const raison = reglerRetenue(monde, org, c.gisement, c.cran);
+  if (raison !== null) refuser(monde, c, org.id, raison);
+}
+
 /** Installe les exécuteurs des commandes. */
 export function installerCommandes(monde) {
   executeur(monde, 'appeler', appeler);
@@ -278,4 +299,5 @@ export function installerCommandes(monde) {
   executeur(monde, 'traiter', traiter);
   executeur(monde, 'exprimer', exprimer);
   executeur(monde, 'pioche', pioche);
+  executeur(monde, 'retenue', retenue);
 }

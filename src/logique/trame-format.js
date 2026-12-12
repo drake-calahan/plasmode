@@ -241,11 +241,14 @@ export const EVENEMENTS = Object.freeze({
   // J3 : décision 68 (a) du cahier du jalon 3, la succession d'un cœur provisoire (décision 63 e) ; les codes 38 à 58 sont
   // ceux de l'acte II (§ 3.2), donnés par leurs lots
   coeurSuccede: 59,
+  // lot C2 : la colonie vidée (39 : a1 le numéro du gisement dans le lieu, a2 le nutriment)
+  lysat: 39,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
   appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7,
   rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,   // J2 (§ 3.4)
+  retenue: 14,   // J3 (cahier du jalon 3, § 3.2 ; lot C2)
 });
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
  * épingle inconnue, organisme inconnu, organisme mort, hors de portée). */

@@ -43,6 +43,7 @@
 import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
 import { perirHorsTissu } from './perir.js';
+import { plafonnerRetenue, finirRetenue } from './retenue.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
@@ -665,6 +666,9 @@ function transporterOrganisme(monde, org) {
     // cellule ne mange sur un gisement ou n'est déliée, ils seraient compilés en entiers, et le premier nombre à virgule
     // désoptimiserait la fonction ; −0 + 0 = +0, rien ne change aux sommes)
     let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, extraitG = -0, brDelie = -0;
+    // le plafond de la Retenue sur les colonies (J3-05 ; retenue.js) : le facteur de chaque gisement, 1 hors d'une colonie
+    // plafonnée (et xa·1 = xa : le tic du J2 est inchangé) ; posé avant l'application, remis à 1 après
+    const fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, absorption, fAbs);
     for (let a = 0; a < n; a++) {
       const i = liste[a], s = sK[i], pointe = qP[a], ech = qR[a];
       // les transferts, appliqués (les sorties multipliées par le theta de son corps)
@@ -690,7 +694,7 @@ function transporterOrganisme(monde, org) {
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
         const xF = xa * jxF[a]; xa = surG ? xF : xa;
         if (fAbs !== null) xa *= fAbs(monde, i);
-        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
+        if (xa > 0) { if (xa > rs) xa = rs; xa *= fR[gis[i]]; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
       prov[i] = pv;
@@ -716,6 +720,7 @@ function transporterOrganisme(monde, org) {
       const pd = brule + (Jd - gain * Jd) + perC; brDelie += tDelie[i] >= 0 ? pd : 0;
       const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
     }
+    if (plafonne === 1) finirRetenue(monde);
     // Ma < 0 (d'un corps) : le brûlé (L2) et l'écart reçoivent ce Ma ; sinon l'écart reçoit R
     T.bruleOrg[id * K + k] += brEntretien + brPompe + brPerissable + dL2;   // (versé à monde.brule par transporter)
     const cu = E.cumul;

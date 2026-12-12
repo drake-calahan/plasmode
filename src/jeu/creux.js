@@ -47,7 +47,7 @@ function tableauxDe(monde, version = VERSION_CREUX) {
   }
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id];
-    for (const c of monde.champsOrganisme) if (!(c.j2 && version < 2)) l.push({ nom: c.nom, k: -1, org: id, defaut: c.defaut, t: org[c.nom] });
+    for (const c of monde.champsOrganisme) if (!((c.j2 && version < 2) || (c.j3 && version < 4))) l.push({ nom: c.nom, k: -1, org: id, defaut: c.defaut, t: org[c.nom] });
   }
   // le travail gardé (version 3), org −1
   if (version >= 3) for (const nom of monde.gardes) {

@@ -50,6 +50,7 @@ import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
+import { installerRetenue, repousserColonies } from './retenue.js';
 
 /**
  * Point d'appel naissancePermise (appels.js) : les deux règles de l'étape 9 (§ 3.2) qui l'occupent, sans en changer
@@ -101,6 +102,8 @@ export function installerRegles(monde, options = {}) {
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
+  // les colonies et la Retenue (retenue.js, lot C2 du jalon 3) : champ d'organisme retenue, travail
+  installerRetenue(monde);
   installerPouls(monde);
   installerTransport(monde);
   installerVeines(monde);
@@ -164,6 +167,8 @@ export function installerRegles(monde, options = {}) {
 
 function etapeLieu(monde) {
   effetsDates(monde);
+  // J3-05 (cahier du jalon 3, § 3.3, étape 3) : la repousse des colonies, après les effets datés (retenue.js)
+  repousserColonies(monde);
   // décision 63 (b) du cahier du J3 : les gisements sansTache révélés par les exploratrices élues (sol.js)
   revelerParExploratrices(monde);
   finirMercis(monde);
