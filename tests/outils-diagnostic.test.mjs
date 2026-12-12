@@ -257,3 +257,74 @@ test('fumée : tools/sondes/gaine.mjs bande (--court) rend grenierT des 8 cellul
   const texte = noeud(['tools/sondes/gaine.mjs', RACINE, 'bande', '--court']);
   assert.match(texte.stdout.split('\n')[0], /\tgrenierT( \d+){8}$/);
 });
+
+// Décision 78 (f) du J3 (tâche T6) : les sondes dont les rapports de C1c (lot-c1.md § 12) et de C2 (lot-c2.md § 5) citent
+// les chiffres, versées au dépôt sous tools/sondes/ : paiement-p.mjs (§ 12.2, organes de la bande nourrie et cuirasses
+// du front sous le périssable), grenier.mjs (§ 12.6, compteurs du grenier, bande aux veines tenues, disque),
+// colonie.mjs (§ 5 de lot-c2.md et décision 78 a, tic du lysat sous Piller selon les cellules tenues), retenue-apercu.mjs
+// (§ 5 de lot-c2.md, écart de l'aperçu de la Retenue à l'effet mesuré). L'essai vérifie la forme de ce que chaque sonde
+// rend sur une entrée courte et son code de sortie (2 sur un usage faux), pas la mesure. Mutations qui le font échouer :
+// une sonde absente ; une ligne JSON sans un de ses champs ; un mode inconnu accepté.
+const lignesJson = r => r.stdout.trim().split('\n').map(l => JSON.parse(l));
+const entierTic = (t, max) => Number.isInteger(t) && t >= -1 && t <= max;
+
+test('fumée : tools/sondes/paiement-p.mjs (décision 78 f) rend les tics des organes de la bande et des cuirasses du front (--court)', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/paiement-p.mjs', RACINE, 'tout', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const [b, f, ...reste] = lignesJson(r);
+  assert.equal(reste.length, 0);
+  assert.equal(b.scene, 'bande');
+  assert.ok(Array.isArray(b.organes) && b.organes.length === 8 && b.organes.every(t => entierTic(t, b.tics)), `${b.organes}`);
+  assert.ok(Number.isFinite(b.perissableP) && b.perissableP >= 0);
+  assert.equal(f.scene, 'front');
+  assert.ok(entierTic(f.demande, f.tics));
+  assert.ok(Array.isArray(f.cuirasses) && f.cuirasses.length === 6 && f.cuirasses.every(t => entierTic(t, f.tics)), `${f.cuirasses}`);
+  assert.equal(noeud(['tools/sondes/paiement-p.mjs', RACINE, 'nulle-part']).status, 2);
+});
+
+test('fumée : tools/sondes/grenier.mjs (décision 78 f) rend les compteurs du grenier des trois scènes, de la bande aux veines tenues et du disque (--court)', { timeout: 180000 }, () => {
+  const r = noeud(['tools/sondes/grenier.mjs', RACINE, 'scenes', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const s = lignesJson(r);
+  assert.deepEqual(s.map(l => l.scene), ['bande-sur-gisements', 'bande-gisement-r4', 'disque-r5']);
+  for (const l of s) {
+    for (const c of [l.lu, l.hors]) {
+      assert.ok(Number.isInteger(c.max) && c.max >= 0 && c.max % 10 === 0, `${l.scene} : max ${c.max}`);
+      assert.ok(Number.isInteger(c.n600) && c.n600 >= 0 && entierTic(c.t600, 1e6), `${l.scene} : ${JSON.stringify(c)}`);
+    }
+    assert.ok(Number.isInteger(l.greniersMax) && entierTic(l.premierGrenier, 1e6));
+    assert.ok(Array.isArray(l.types) && l.types.length >= 1, `${l.scene} : types`);
+  }
+  const v = lignesJson(noeud(['tools/sondes/grenier.mjs', RACINE, 'veines', '--court', '--json']));
+  assert.equal(v.length, 1);
+  assert.equal(v[0].scene, 'bande-veines-tenues');
+  assert.ok(entierTic(v[0].premierGrenier, 1e6) && v[0].types.length === 8 && Number.isInteger(v[0].vivantes));
+  const d = lignesJson(noeud(['tools/sondes/grenier.mjs', RACINE, 'disque', '--court', '--json']));
+  assert.equal(d.length, 1);
+  assert.equal(d[0].scene, 'disque-r5-regle');
+  assert.ok(entierTic(d[0].premierGrenier, 1e6) && Number.isInteger(d[0].greniersMax) && Number.isInteger(d[0].n));
+  assert.equal(noeud(['tools/sondes/grenier.mjs', RACINE, 'nulle-part']).status, 2);
+});
+
+test('fumée : tools/sondes/colonie.mjs (décisions 78 a et f) rend le tic du lysat sous Piller selon les cellules tenues', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/colonie.mjs', RACINE, '--deltas=6,13', '--graines=1', '--tics=1200', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.delta, x.graine, x.cran, x.cellules]), [[6, 1, 2, 6], [13, 1, 2, 13]]);
+  for (const x of l) {
+    assert.ok(entierTic(x.lysat, 1200), `delta ${x.delta} : lysat ${x.lysat}`);
+    assert.ok(Array.isArray(x.parPouls) && x.parPouls.every(Number.isFinite));
+  }
+  assert.ok(l[1].lysat > 0, 'à 13 cellules, la colonie lyse avant 1 200 tics');
+  assert.equal(noeud(['tools/sondes/colonie.mjs', RACINE, '--deltas=0']).status, 2);
+  assert.equal(noeud(['tools/sondes/colonie.mjs', RACINE, '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/retenue-apercu.mjs (décision 78 f) rend, par cran, l\'écart de l\'aperçu de la Retenue à l\'effet mesuré', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/retenue-apercu.mjs', RACINE, '--graines=2', '--chauffe=60', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.cran, x.graines]), [[0, 2], [1, 2], [2, 2]]);
+  for (const x of l) for (const c of ['pMoy', 'pMax', 'nMoy', 'nMax']) assert.ok(Number.isFinite(x[c]) && x[c] >= 0, `cran ${x.cran} : ${c} ${x[c]}`);
+  assert.equal(noeud(['tools/sondes/retenue-apercu.mjs', RACINE, '--graines=0']).status, 2);
+});
