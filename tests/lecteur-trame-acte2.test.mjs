@@ -62,7 +62,9 @@ test('J3-85 (36 à 38) : fabrique → lecteur, chaque valeur relue égale la val
   }
   for (let r = 0; r < F.RE_LIGNES; r++) {
     const l = Array.from(v.retenue.subarray(F.RE_LARGEUR * r, F.RE_LARGEUR * (r + 1)));
-    const attendu = RETENUE[r] ? RETENUE[r].map(f32) : [-1, -1, -1, -1, -1, -1];
+    // refondu à la tâche I1b du J3 (décision 82 d : 9 colonnes au champ 38 ; la fabrique met −1 aux colonnes non données) ;
+    // forme d'avant : « RETENUE[r] ? RETENUE[r].map(f32) : [-1, -1, -1, -1, -1, -1] »
+    const attendu = Array.from({ length: F.RE_LARGEUR }, (_, c) => (RETENUE[r] && c < RETENUE[r].length ? f32(RETENUE[r][c]) : -1));
     assert.deepEqual(l, attendu, `ligne ${r} : champ 38`);
   }
   // l'égalité binaire, relue sans le lecteur, octet par octet
@@ -73,7 +75,8 @@ test('J3-85 (36 à 38) : fabrique → lecteur, chaque valeur relue égale la val
 test('J3-85 (36 à 38) : la taille de la trame égale la formule de la disposition, chaque décalage est aligné sur 4', () => {
   for (const [w, h] of [[2, 2], [10, 6], [32, 16], [114, 114], [120, 90]]) {
     const d = F.disposition(w, h), n = w * h;
-    assert.equal(d.taille, 76 * n + 14580, `${w} × ${h} : taille`);
+    // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * n + 14580 »
+    assert.equal(d.taille, 76 * n + 14964, `${w} × ${h} : taille`);
     assert.equal(F.tailleTrame(w, h), d.taille);
     for (const nom of ['cellulesP', 'tissus', 'retenue']) assert.equal(d.parties[nom].decalage % 4, 0, `${w} × ${h} : ${nom} aligné sur 4`);
     const v = creerLecteur().lire(fabriquerTrame({ W: w, H: h }));
@@ -138,4 +141,40 @@ test('J3-85 (36 à 38) : une trame écrite par la logique (scène colonie, grain
     PARTIE.rendreTrame(P, t.buffer);
   }
   assert.equal(vues, 2, 'la colonie est vue aux deux tics');
+});
+
+// Décision 82 (d) du cahier du J3 (tâche I1b ; mineur m5 de docs/v2/j3/contre-i1.md) : le champ 38 gagne trois colonnes,
+// RE_EQ_0 à RE_EQ_2, N* de chaque cran (−1 s'il n'existe pas), écrites par la logique d'après apercuRetenue ;
+// vue-ecran.equilibreCran(vue, rang, cran) les relit (null sans colonie, hors des 32 lignes ou hors des crans 0 à 2).
+// Trame fabriquée (les colonnes données égales à l'écrit, −1 sinon), puis la scène colonie (graine 1) aux tics 60, 300,
+// 599 et 600, chaque ligne à colonie comparée à apercuRetenue(monde, org, numero, cran).equilibre pour les trois crans.
+test('décision 82 (d) : equilibreCran relit RE_EQ_0 à RE_EQ_2 (N* de chaque cran), égaux à apercuRetenue (scène colonie, graine 1)', () => {
+  assert.deepEqual([F.RE_EQ_0, F.RE_EQ_1, F.RE_EQ_2, F.RE_LARGEUR], [6, 7, 8, 9]);
+  assert.equal(typeof VUE.equilibreCran, 'function', 'vue-ecran.js doit exporter equilibreCran');
+  const lignes = RETENUE.map(l => (l ? [...l, 104.72, 80, -1] : null));
+  const v = creerLecteur().lire(trame({ j3: { cellulesP: CP, tissus: TI, retenue: lignes } }));
+  for (let r = 0; r < F.RE_LIGNES; r++) {
+    for (const k of [0, 1, 2]) {
+      const e = VUE.equilibreCran(v, r, k);
+      if (!lignes[r]) { assert.equal(e, null, `ligne ${r}, cran ${k} : sans colonie`); continue; }
+      assert.equal(e, f32(lignes[r][6 + k]), `ligne ${r}, cran ${k}`);
+    }
+    if (lignes[r]) { assert.equal(VUE.equilibreCran(v, r, 3), null); assert.equal(VUE.equilibreCran(v, r, -1), null); }
+  }
+  assert.equal(VUE.equilibreCran(v, 32, 0), null);
+  const P = PARTIE.creerPartie({ scene: 'colonie', cran: 1 }, { graine: 1 }), monde = PARTIE.mondeDe(P), org = monde.organismes[1], lecteur = creerLecteur();
+  let vues = 0;
+  for (const tic of [60, 300, 599, 600]) {
+    while (monde.tic < tic) PARTIE.avancerPartie(P, 1);
+    PARTIE.republierTrame(P);
+    const t = PARTIE.prendreTrame(P), w = lecteur.lire(t.buffer);
+    for (let r = 0; r < F.RE_LIGNES; r++) {
+      const n = w.gisements[F.GI_LARGEUR * r + F.GI_NUMERO];
+      if (n < 0 || !R.estColonie(monde, n + 1)) continue;
+      vues++;
+      for (const k of [0, 1, 2]) assert.equal(VUE.equilibreCran(w, r, k), f32(R.apercuRetenue(monde, org, n, k).equilibre), `tic ${tic}, ligne ${r}, cran ${k}`);
+    }
+    PARTIE.rendreTrame(P, t.buffer);
+  }
+  assert.ok(vues >= 4, `${vues} lignes à colonie relues`);
 });

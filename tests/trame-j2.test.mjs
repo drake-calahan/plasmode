@@ -70,8 +70,9 @@ test('trame-j2 : 63·N + 13 812 octets (832 560 à 114 × 114, 695 220 à Éveil
   for (const [W, H] of MAILLES) {
     const N = W * H, d = F.disposition(W, H);
     assert.equal(d.champs[35].decalage, 63 * N + 13812, `${W} × ${H} : les champs du J2`);
-    assert.equal(F.tailleTrame(W, H), 76 * N + 14580, `${W} × ${H}`);
-    assert.equal(d.taille, 76 * N + 14580, `${W} × ${H}`);
+    // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14580 » aux deux lignes
+    assert.equal(F.tailleTrame(W, H), 76 * N + 14964, `${W} × ${H}`);
+    assert.equal(d.taille, 76 * N + 14964, `${W} × ${H}`);
   }
   assert.equal(F.disposition(114, 114).champs[35].decalage, 832560);
   assert.equal(F.disposition(104, 104).champs[35].decalage, 695220);

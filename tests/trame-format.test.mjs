@@ -119,7 +119,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
     // à 38. Forme d'avant : « assert.equal(d.taille, 63 * N + 13812, …) » et « assert.equal(F.tailleTrame(104, 104),
     // 695220, 'Éveil : 695 220 octets') »
     assert.equal(d.champs[35].decalage, 63 * N + 13812, `maille ${W} × ${H} : les champs du J2 font 63·N + 13 812 octets`);
-    assert.equal(d.taille, 76 * N + 14580, `maille ${W} × ${H} : 76·N + 14 580 octets`);
+    // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.taille, 76 * N + 14580, `maille … : 76·N + 14 580 octets`) »
+    assert.equal(d.taille, 76 * N + 14964, `maille ${W} × ${H} : 76·N + 14 964 octets`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2');
@@ -148,7 +149,8 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     epinglesJetons: ['Int32', 12, 3],
     // refondu au J3 (correction de C2, J3-19) : les parties des champs 36 à 38 de l'acte II suivent (tests/trame-j3.test.mjs) ;
     // forme d'avant : la liste close sur epinglesJetons
-    cellulesP: ['Float32', N, 3], tissus: ['Uint8', N, 1], retenue: ['Float32', 32, 6],
+    // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « retenue: ['Float32', 32, 6] »
+    cellulesP: ['Float32', N, 3], tissus: ['Uint8', N, 1], retenue: ['Float32', 32, 9],
   };
   assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {

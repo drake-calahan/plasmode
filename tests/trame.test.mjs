@@ -180,8 +180,9 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   const N = monde.L * monde.H;
   assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 63 * N + 13812);
   assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 695220);
-  assert.equal(tailleTrame(monde.L, monde.H), 76 * N + 14580);
-  assert.equal(tailleTrame(monde.L, monde.H), 836596);
+  // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14580 » et « 836596 »
+  assert.equal(tailleTrame(monde.L, monde.H), 76 * N + 14964);
+  assert.equal(tailleTrame(monde.L, monde.H), 836980);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836595)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695220)]), RangeError);
   assert.throws(() => creerEcrivain(monde, []), RangeError);

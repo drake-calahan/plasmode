@@ -30,6 +30,9 @@ const f32 = Math.fround;
 const MAILLES = [[2, 2], [4, 6], [104, 104], [114, 114], [120, 90], [60, 20], [32, 16], [2, 1000]];
 const ORGANE = 1, CUIRASSE = 2;
 
+// refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois). Formes d'avant : « [38, 'retenue', 76 * N + 13812, 768, [['retenue', 'Float32', 32, 6]]] », la fin à « 76 * N +
+// 14580 », les colonnes « [0, 1, 2, 3, 4, 5, 6, 32] » (RE_LARGEUR 6) ; « v.retenue.length, 192 » ; les lignes du champ 38
+// lues par « subarray(6 * r, 6 * r + 6) » et comparées à six valeurs
 test('J3-19 (1) : champs 36 à 38 aux décalages, types et largeurs du § 5.4 ; fin des champs de la partie 1 à 76·N + 14 580', () => {
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H, nom = `${W} × ${H}`;
@@ -37,7 +40,7 @@ test('J3-19 (1) : champs 36 à 38 aux décalages, types et largeurs du § 5.4 ; 
     const attendu = [
       [36, 'cellulesP', 63 * N + 13812, 12 * N, [['cellulesP', 'Float32', N, 3]]],
       [37, 'tissus', 75 * N + 13812, N, [['tissus', 'Uint8', N, 1]]],
-      [38, 'retenue', 76 * N + 13812, 768, [['retenue', 'Float32', 32, 6]]],
+      [38, 'retenue', 76 * N + 13812, 1152, [['retenue', 'Float32', 32, 9]]],
     ];
     for (const [numero, nomChamp, decalage, longueur, parties] of attendu) {
       const c = d.champs[numero - 1];
@@ -50,13 +53,14 @@ test('J3-19 (1) : champs 36 à 38 aux décalages, types et largeurs du § 5.4 ; 
       for (const p of c.parties) assert.equal(d.parties[p.nom], p, `${nom}, partie ${p.nom} rangée sous son nom`);
     }
     assert.equal(d.champs[35].decalage, d.champs[34].decalage + d.champs[34].longueur, `${nom} : le champ 36 suit le champ 35`);
-    assert.equal(d.champs[37].decalage + d.champs[37].longueur, 76 * N + 14580, `${nom} : fin des champs 36 à 38`);
+    assert.equal(d.champs[37].decalage + d.champs[37].longueur, 76 * N + 14964, `${nom} : fin des champs 36 à 38`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // colonnes (§ 5.4)
   assert.deepEqual([F.CP_MT, F.CP_SAT, F.CP_STOCK, F.CP_LARGEUR], [0, 1, 2, 3]);
   assert.deepEqual([F.TI_TYPE, F.TI_ATTENTE], [7, 128], 'champ 37 : bits 0 à 2 le type, bit 7 l\'attente');
-  assert.deepEqual([F.RE_CRAN, F.RE_PLAFOND, F.RE_COLONIE, F.RE_EQUILIBRE, F.RE_EPUISEMENT, F.RE_PREVU, F.RE_LARGEUR, F.RE_LIGNES], [0, 1, 2, 3, 4, 5, 6, 32]);
+  assert.deepEqual([F.RE_CRAN, F.RE_PLAFOND, F.RE_COLONIE, F.RE_EQUILIBRE, F.RE_EPUISEMENT, F.RE_PREVU, F.RE_EQ_0, F.RE_EQ_1, F.RE_EQ_2, F.RE_LARGEUR, F.RE_LIGNES],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 32]);
   // l'événement de la décision 73 (f) : code 38, avant lysat (39) (§ 3.2)
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.NOMS_EVENEMENTS[38], 'typeEnAttente');
@@ -85,14 +89,16 @@ function controler(v, monde, quoi) {
   assert.ok(joueur > 0, `${quoi} : des cellules du joueur`);
   let colonies = 0;
   for (let r = 0; r < 32; r++) {
-    const n = v.gisements[7 * r], ligne = Array.from(v.retenue.subarray(6 * r, 6 * r + 6)), g = n + 1;
-    if (n < 0 || !(monde.etatJ2.colonieK[g] > 0)) { assert.deepEqual(ligne, [-1, -1, -1, -1, -1, -1], `${quoi}, ligne ${r} : sans colonie`); continue; }
+    const n = v.gisements[7 * r], ligne = Array.from(v.retenue.subarray(9 * r, 9 * r + 9)), g = n + 1;
+    if (n < 0 || !(monde.etatJ2.colonieK[g] > 0)) { assert.deepEqual(ligne, [-1, -1, -1, -1, -1, -1, -1, -1, -1], `${quoi}, ligne ${r} : sans colonie`); continue; }
     colonies++;
     let N = 0;
     for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === g) N += monde.reserve[1][i];
     const cran = org.retenue[n], b = n * R.SUIVI_LARGEUR, prevu = org.retenueSuivi[b + R.SU_PREVU];
     const eq = R.equilibreColonie(monde.etatJ2.colonieK[g], monde.etatJ2.colonieTaux[g], prevu);
-    assert.deepEqual(ligne, [cran, [2, 4, -1][cran], f32(N), f32(eq), f32(org.retenueSuivi[b + R.SU_EPUISEMENT]), f32(prevu)], `${quoi}, ligne ${r} : retenue`);
+    // (décision 82 d) N* de chaque cran : l'équilibre de apercuRetenue à ce cran
+    const eqs = [0, 1, 2].map(k => f32(R.apercuRetenue(monde, org, n, k).equilibre));
+    assert.deepEqual(ligne, [cran, [2, 4, -1][cran], f32(N), f32(eq), f32(org.retenueSuivi[b + R.SU_EPUISEMENT]), f32(prevu), ...eqs], `${quoi}, ligne ${r} : retenue`);
   }
   return { colonies, attentes, organes };
 }
@@ -113,7 +119,7 @@ test('J3-19 (2) et (4) : les champs 36 à 38 écrits par republierTrame égalent
       PARTIE.republierTrame(P);
       const t = PARTIE.prendreTrame(P), v = lecteur.lire(t.buffer);
       assert.ok(v.cellulesP instanceof Float32Array && v.tissus instanceof Uint8Array && v.retenue instanceof Float32Array, 'lecteur : champs 36 à 38 par nom');
-      assert.equal(v.cellulesP.length, 3 * monde.N); assert.equal(v.tissus.length, monde.N); assert.equal(v.retenue.length, 192);
+      assert.equal(v.cellulesP.length, 3 * monde.N); assert.equal(v.tissus.length, monde.N); assert.equal(v.retenue.length, 288);
       const r = controler(v, monde, `graine ${graine}, tic ${tic}`);
       for (const k in vus) vus[k] += r[k];
       PARTIE.rendreTrame(P, t.buffer);
@@ -262,7 +268,9 @@ test('J3-06, troisième seuil : l\'aperçu de la Retenue dans la trame (champ 38
           let r = 0;
           while (r < 32 && v.gisements[7 * r] !== 1) r++;   // la colonie est le gisement 1 du lieu (le 2 du monde)
           assert.ok(r < 32, `graine ${graine}, cran ${cran}, tic ${tr.tic} : la colonie est révélée`);
-          const a = R.apercuRetenue(monde, org, 1, cran), l = v.retenue.subarray(6 * r, 6 * r + 6), q = `graine ${graine}, cran ${cran}, tic ${tr.tic}`;
+          const a = R.apercuRetenue(monde, org, 1, cran), l = v.retenue.subarray(9 * r, 9 * r + 9), q = `graine ${graine}, cran ${cran}, tic ${tr.tic}`;
+          // (décision 82 d) N* de chaque cran, égal à l'équilibre de apercuRetenue à ce cran
+          for (const k of [0, 1, 2]) assert.equal(l[F.RE_EQ_0 + k], f32(R.apercuRetenue(monde, org, 1, k).equilibre), `${q} : RE_EQ_${k}`);
           assert.equal(l[F.RE_CRAN], cran, q);
           assert.equal(l[F.RE_PLAFOND], [2, 4, -1][cran], q);
           assert.equal(l[F.RE_PREVU], f32(a.parPouls), `${q} : P par pouls prévu`);

@@ -107,7 +107,8 @@ test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur
   const t = fabriquerTrame(RICHE), o = new DataView(t), n = N;
   // refondu au lot C2 du J3 (J3-19, décision 70 c : les six essais de taille refondus une fois ; champs 36 à 38) ; forme
   // d'avant : « assert.equal(t.byteLength, 63 * n + 13812, 'refondu au J2 … : 63·N + 13 812 octets, au J1 59·N + 9 788') »
-  assert.equal(t.byteLength, 76 * n + 14580, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580');
+  // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 76 * n + 14580, '… au lot C2 du J3 : 76·N + 14 580') »
+  assert.equal(t.byteLength, 76 * n + 14964, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964');
   assert.deepEqual([0, 4, 8, 12, 16].map(a => o.getUint32(a, true)), [125, 2, W, H, 10]);
   const i = id(2, 3);
   assert.equal(o.getFloat32(20 + 16 * i + 4, true), f32(0.5 + 2 / 16), 'sat de (2, 3)');

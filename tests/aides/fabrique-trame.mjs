@@ -40,7 +40,8 @@
 //   `cellulesP` (une fonction (x, y, i) → [mt, sat, stock], écrite sur les cellules du joueur seulement, ou un tableau de
 //   3·N valeurs écrit tel quel), `tissus` (un nombre ou une fonction (x, y, i), sur les cellules du joueur seulement, ou
 //   un tableau de N valeurs) et `retenue` (une liste de 32 lignes au plus, chacune [cran, plafond, colonie, équilibre,
-//   épuisement, prévu], null pour une ligne vide). Sans description, chaque ligne du champ 38 porte −1 partout, comme une
+//   épuisement, prévu, N* de Cueillir, de Récolter, de Piller] (les trois dernières depuis la tâche I1b, décision 82 d ;
+//   une colonne non donnée vaut −1), null pour une ligne vide). Sans description, chaque ligne du champ 38 porte −1 partout, comme une
 //   trame écrite sans colonie (trame.js, ecrireJ3) ; les champs 36 et 37 valent 0.
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //

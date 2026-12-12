@@ -62,7 +62,9 @@ function vue(o = {}) {
 }
 const ligneDe = (v, numero) => { for (let r = 0; r < F.GI_LIGNES; r++) if (v.gisements[r * F.GI_LARGEUR + F.GI_NUMERO] === numero) return r; return -1; };
 const champ38 = (v, r, c) => v.retenue[r * F.RE_LARGEUR + c];
-const textes = f => [...f.vu, ...f.pourquoi, ...f.decisions.flatMap(d => [d.texte, d.apercu])];
+// (refondu à la tâche I1b : l'aperçu de N* et [Appel] comptent ; forme d'avant : « [...f.vu, ...f.pourquoi,
+// ...f.decisions.flatMap(d => [d.texte, d.apercu])] »)
+const textes = f => [...f.vu, ...f.pourquoi, ...f.decisions.flatMap(d => [d.texte, d.apercu, d.apercuEquilibre].filter(t => t !== undefined)), ...(f.appel ? [f.appel.texte] : [])];
 const virgule = x => String(Math.round(10 * x) / 10).replace('.', ',');
 
 test('J3-88 (gisement) : chaque chiffre de la feuille égale le champ dont il vient (champs 7 et 38)', () => {
@@ -102,7 +104,10 @@ test('J3-88 (Retenue) : les aperçus égalent RE_PREVU et RE_EQUILIBRE ; chaque 
     assert.deepEqual(f.decisions.map(d => d.texte), CRANS_RETENUE.map(n => BOUTONS_RETENUE[n]));
     assert.deepEqual(f.decisions.map(d => d.cran), [0, 1, 2]);
     assert.deepEqual(f.decisions.map(d => d.plafond), F.RE_POULS, 'le plafond de chaque cran');
-    assert.deepEqual(f.decisions.map(d => d.apercu), ['2 P par pouls au plus', '4 P par pouls au plus', 'sans plafond']);
+    // refondu à la tâche I1b du J3 (décision 82 d : chaque bouton porte son plafond et son N* ; le plafond s'écrit sur une
+    // ligne plus courte, N* sur la suivante, essai de la décision 82 d plus bas) ; forme d'avant : « ['2 P par pouls au
+    // plus', '4 P par pouls au plus', 'sans plafond'] »
+    assert.deepEqual(f.decisions.map(d => d.apercu), ['≤ 2 P par pouls', '≤ 4 P par pouls', 'sans plafond']);
     assert.deepEqual(f.decisions.map(d => d.tenu), [0, 1, 2].map(k => k === cran), 'le cran tenu est marqué');
     assert.equal(f.decisions[cran].plafond, champ38(v, r, F.RE_PLAFOND), 'le plafond du cran tenu égale RE_PLAFOND');
   }
@@ -119,18 +124,29 @@ test('J3-88 (Retenue) : les boutons n\'apparaissent que si la notion retenue est
   assert.equal(avec.decision, avec.decisions[0]);
 });
 
+// Refondu à la tâche I1b du J3 (décision 82 d et f : chaque bouton de la Retenue porte son plafond et son N* sur deux
+// lignes d'aperçu, et la feuille porte [Appel]). Les boutons à aperçu se rangent sur deux colonnes (data-grille="1" sur la
+// feuille, CSS grid) ; au portrait, Vu, puis les boutons, puis Pourquoi, chacun sur toute la largeur. Un bouton fait 48 px
+// au moins, 17 px par ligne (nom, plafond, N*). Forme d'avant : boutons empilés en une colonne, « const n =
+// f.decisions.length, lBouton = Math.max(96, 2 * MARGE_H + Math.max(...f.decisions.flatMap(d => [largeurTexte(d.texte),
+// largeurTexte(d.apercu)]))) ; const hDecision = TITRE + n * BOUTON + (n - 1) * ECART_BOUTONS », et au portrait « h = 2 *
+// MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), hDecision) + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile) » avec
+// « lVu = utile - lBouton - ECART ».
 test('J3-88 (gisement) : la feuille tient dans 200 px en paysage et 344 px en portrait, ses textes passent le lexique', () => {
-  // la feuille de style lue : marges de la feuille, boutons
+  // la feuille de style lue : marges de la feuille, boutons, la grille des boutons à aperçu
   const regle = nom => new RegExp(`\\.hud ${nom.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(STYLE)?.[1] ?? '';
   assert.match(regle('.feuille'), /padding: 10px 14px/); assert.match(regle('.feuille'), /gap: 14px/);
   assert.match(regle('.feuille .action'), /min-height: 48px/); assert.match(regle('.feuille .action'), /min-width: 96px/);
+  assert.ok(STYLE.includes('.hud .feuille-j2[data-grille="1"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }'), 'la grille des boutons à aperçu');
+  assert.ok(STYLE.includes('.hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.vu { flex: 1 0 100%; }'), 'au portrait, Vu sur toute la largeur');
+  assert.ok(STYLE.includes('.hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.decision { flex: 1 0 100%; order: 2; }'), 'au portrait, les boutons sous Vu');
   const LIGNE = 17, TITRE = 20, BOUTON = 48, ECART_BOUTONS = 6, ECART = 14, MARGE_V = 10, MARGE_H = 14;
   const lignes = (liste, l) => liste.reduce((n, t) => n + Math.max(1, Math.ceil(largeurTexte(t) / Math.max(1, l))), 0);
-  // les cas les plus longs : de grands nombres, le P prévu à une décimale, l'épuisement au plus long
+  // les cas les plus longs : de grands nombres, le P prévu à une décimale, l'épuisement au plus long, N* à cinq chiffres
   const cas = [
     vue(),
-    vue({ gisements: [{ numero: 0, x: 8, y: 2, reste: 99999, rayon: 2 }], retenue: [[0, 2, 99999, 99999, 600, 12.5]] }),
-    vue({ gisements: [{ numero: 0, x: 8, y: 2, reste: 99999, rayon: 2 }], retenue: [[2, -1, 99999, -1, 600, 99.9]] }),
+    vue({ gisements: [{ numero: 0, x: 8, y: 2, reste: 99999, rayon: 2 }], retenue: [[0, 2, 99999, 99999, 600, 12.5, 99999, 99999, 99999]] }),
+    vue({ gisements: [{ numero: 0, x: 8, y: 2, reste: 99999, rayon: 2 }], retenue: [[2, -1, 99999, -1, 600, 99.9, -1, -1, -1]] }),
   ];
   let vues = 0;
   for (const [k, v] of cas.entries()) for (const numero of k === 0 ? [0, 1] : [0]) {
@@ -138,16 +154,23 @@ test('J3-88 (gisement) : la feuille tient dans 200 px en paysage et 344 px en po
     assert.ok(f, `cas ${k}, gisement ${numero} : une feuille`);
     vues++;
     assert.deepEqual(textes(f).flatMap(t => relever(t)), [], `lexique : ${JSON.stringify(textes(f))}`);
-    const n = f.decisions.length, lBouton = Math.max(96, 2 * MARGE_H + Math.max(...f.decisions.flatMap(d => [largeurTexte(d.texte), largeurTexte(d.apercu)])));
-    const hDecision = TITRE + n * BOUTON + (n - 1) * ECART_BOUTONS;
+    const boutons = [...f.decisions, ...(f.appel ? [f.appel] : [])], grille = boutons.some(b => b.apercu !== undefined);
+    const textesBouton = b => [b.texte, b.apercu, b.apercuEquilibre].filter(t => t !== undefined);
+    const lBouton = Math.max(96, 2 * MARGE_H + Math.max(...boutons.flatMap(b => textesBouton(b).map(largeurTexte))));
+    const hBouton = b => Math.max(BOUTON, LIGNE * textesBouton(b).length);
+    const colonnes = grille ? 2 : 1, rangees = Math.ceil(boutons.length / colonnes), G = colonnes * lBouton + (colonnes - 1) * ECART_BOUTONS;
+    let hDecision = TITRE + (rangees - 1) * ECART_BOUTONS;
+    for (let r = 0; r < rangees; r++) hDecision += Math.max(...boutons.slice(r * colonnes, (r + 1) * colonnes).map(hBouton));
     for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
       const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;
       let h;
       if (forme === 'paysage') {
-        const reste = utile - lBouton - 2 * ECART, lVu = reste / 3, lPourquoi = 2 * reste / 3;
+        const reste = utile - G - 2 * ECART, lVu = reste / 3, lPourquoi = 2 * reste / 3;
         h = 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), TITRE + LIGNE * lignes(f.pourquoi, lPourquoi), hDecision);
+      } else if (grille) {
+        h = 2 * MARGE_V + TITRE + LIGNE * lignes(f.vu, utile) + 10 + hDecision + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile);
       } else {
-        const lVu = utile - lBouton - ECART;
+        const lVu = utile - G - ECART;
         h = 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), hDecision) + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile);
       }
       assert.ok(h <= p.h, `${forme} : ${h} px ≤ ${p.h} px (${JSON.stringify(f.vu)} ; ${JSON.stringify(f.pourquoi)})`);
@@ -232,4 +255,41 @@ test('J3-88 (gisement) : une structure sur la source d\'une colonie — le candi
     gisements: [{ numero: 5, x: 60, y: 52, reste: 80, rayon: 1 }], j3: { retenue: [null] },
   }));
   assert.deepEqual(genres(selectionnerJ2(w, 60.5, 52.5, 7.07, 14)).filter(x => x === 'gisement' || x === 'structure'), ['structure']);
+});
+
+// Décision 82 (d) du cahier du J3 (tâche I1b ; partie 5 § 2.3 : « [Cueillir] [Récolter] [Piller], chacun avec son aperçu (P
+// par pouls au plus, équilibre : 2 P et 105 P, 4 P et 80 P, sans plafond et aucun) ») : chaque bouton porte son plafond
+// (RE_POULS) et son N* (RE_EQ_0 à RE_EQ_2 du champ 38, lus par equilibreCran) : `equilibre` le nombre, `apercuEquilibre`
+// le texte (« équilibre 105 P », « aucun équilibre » à −1) ; la page les montre l'un sous l'autre dans le bouton.
+test('décision 82 (d) : chaque bouton de la Retenue porte son plafond et son N* (RE_EQ_0 à RE_EQ_2), à la feuille et à la page', () => {
+  const RE = [[1, 4, 80.5, 79.6, -1, 3.94, 104.72135925292969, 80, -1], null, [2, -1, 33.3, -1, 17, 6.46, 104.72, 80, 61.5]];
+  const v = vue({ retenue: RE });
+  for (const numero of [0, 1]) {
+    const r = ligneDe(v, numero), f = feuilleDe(v, { genre: 'gisement', numero }, { notions: TOUTES });
+    const eq = [0, 1, 2].map(k => champ38(v, r, F.RE_EQ_0 + k));
+    assert.deepEqual(f.decisions.map(d => d.equilibre), eq, `gisement ${numero} : N* de chaque cran`);
+    assert.deepEqual(f.decisions.map(d => d.plafond), F.RE_POULS, `gisement ${numero} : le plafond de chaque cran`);
+    assert.deepEqual(f.decisions.map(d => d.apercuEquilibre), eq.map(e => (e < 0 ? 'aucun équilibre' : `équilibre ${Math.round(e)} P`)), `gisement ${numero} : l'aperçu de N*`);
+  }
+  // les chiffres du cahier : 2 P et 105 P, 4 P et 80 P, sans plafond et aucun
+  const f = feuilleDe(v, { genre: 'gisement', numero: 0 }, { notions: TOUTES });
+  assert.deepEqual(f.decisions.map(d => [d.apercu, d.apercuEquilibre]), [['≤ 2 P par pouls', 'équilibre 105 P'], ['≤ 4 P par pouls', 'équilibre 80 P'], ['sans plafond', 'aucun équilibre']]);
+  // la page : les deux lignes d'aperçu dans chaque bouton, et la grille posée sur la feuille
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); ecran.disposer(823, 707);
+  const cherche = (e, t) => { const l = []; for (const c of e.children ?? []) { if (t(c)) l.push(c); l.push(...cherche(c, t)); } return l; };
+  ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: f, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  const boutons = cherche(hud.racine, c => c.getAttribute && CRANS_RETENUE.includes(c.getAttribute('data-nom')));
+  assert.equal(boutons.length, 3);
+  for (const [k, b] of boutons.entries()) {
+    const spans = cherche(b, c => c.getAttribute && (c.getAttribute('data-role') === 'apercu' || c.getAttribute('data-role') === 'equilibre'));
+    assert.deepEqual(spans.map(s => s.textContent), [f.decisions[k].apercu, f.decisions[k].apercuEquilibre], `bouton ${k} : plafond puis N*`);
+  }
+  const feuille = cherche(hud.racine, c => c.getAttribute && c.getAttribute('data-role') === 'feuille')[0];
+  assert.equal(feuille.getAttribute('data-grille'), '1', 'les boutons à aperçu sur deux colonnes');
+  // une feuille sans aperçu (une structure du J2) n'a pas la grille
+  ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: { genre: 'structure', vu: [], pourquoi: [], decision: null, decisions: [{ nom: 'trancher', texte: 'Trancher' }] }, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  assert.equal(feuille.getAttribute('data-grille'), '0');
 });
