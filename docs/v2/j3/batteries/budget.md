@@ -67,6 +67,8 @@ Deux chiffres, nommés partout :
 | **I2** | | | | | | **0** | **0** | — |
 | C3 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-c3.md § 6) : ≈ 0,6 heure-cœur sous charge, estimées des durées des commandes × processus, non comptées | 0 | 0 | — |
 | **C3** | | | | | | **0** | **0** | — |
+| C4 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail (décision 76 i) : aucune poussée vers essais/** ni batteries/** ; J3-13 (a) (deux passes de la suite, dans le fil et sur le fil principal), J3-13 (b), J3-14 (c) et J3-15 (a) se jouent au conteneur, sous `nice -n 19`, au plus 2 processus lourds : 0 heure-cœur au plafond ; travail local estimé à ≈ 1,5 heure-cœur sous charge, non compté (lot-c4.md, heures-cœur) | 0 | 0 | — |
+| **C4** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
