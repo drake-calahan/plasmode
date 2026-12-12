@@ -31,6 +31,8 @@ import { NOTIONS_J1, NOTIONS_J2, NOTIONS_J3 } from '../commandes.js';
 import { ORGANISMES_MAX } from '../monde.js';
 import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
+import { verifierDepartSimule, jouerDepartSimule } from '../depart.js';
+import { exprimerGenome } from '../evolution/alleles.js';
 
 /** La plus grande boîte d'un lieu, en cellules (§ 4.1 : au palier × 1, la boîte remplit le disque de l'écran). */
 export const BOITE_MAX = 132;
@@ -237,11 +239,9 @@ function verifierActeII(d) {
     if (!(entier(e.facteur10) && e.facteur10 >= 10)) throw new RangeError(`lieu : etendue.facteur10 ${e.facteur10} (au moins 10)`);
   }
   if (d.raids !== undefined && !(d.raids && entier(d.raids.desRonde) && d.raids.desRonde >= 1)) throw new RangeError(`lieu : raids.desRonde ${d.raids && d.raids.desRonde} (au moins 1)`);
-  if (d.departSimule !== undefined) {
-    const s = d.departSimule;
-    if (!s || typeof s !== 'object' || s.journal === undefined) throw new TypeError('lieu : departSimule { journal, tics } attendu');
-    if (!(entier(s.tics) && s.tics >= 1 && s.tics <= 1200)) throw new RangeError(`lieu : departSimule.tics ${s.tics} (au plus 1 200)`);
-  }
+  // le départ pré-simulé (J3-11, lot C3 ; depart.js) : tics ≤ 1 200, journal au format de journal(partie), aucune
+  // commande au-delà du départ
+  if (d.departSimule !== undefined) verifierDepartSimule(d.departSimule);
 }
 
 /**
@@ -249,7 +249,8 @@ function verifierActeII(d) {
  * chargement plutôt que joué sans eux (lot L1 du J3 ; aucun lieu livré ne les porte avant son lot).
  */
 const CHAMPS_EN_ATTENTE = Object.freeze({
-  departSimule: 'le lot C3 (partie 1, J3-11)', lumiere: 'la partie 2 (Lichen, rang 13)', gue: 'la partie 2 (Lichen, rang 13)',
+  // (departSimule en est sorti au lot C3, J3-11 : chargerLieu le joue, depart.js)
+  lumiere: 'la partie 2 (Lichen, rang 13)', gue: 'la partie 2 (Lichen, rang 13)',
   phage: 'la partie 2 (Phage, rang 13)', etendue: 'la partie 2 (étendue, rang 18)', raids: 'la partie 2 (raid, rang 18)',
 });
 
@@ -378,10 +379,14 @@ function poserJetons(org, n) { const J = org.etat.jetons; while (J.length < n) J
  * trésor 0 ; notions, acte (plafonds du trésor, jetons), curiosité de départ ; la règle du lieu (regle.js). La révélation
  * part des cellules de départ (gisementRevele au tic 0). La stabilité est contrôlée au cran le plus fort que le lieu
  * permet (Fort si la notion cran est ouverte, Calme sinon) : un lieu qui échoue est refusé.
+ * Le départ pré-simulé (J3-11, lot C3) : un lieu qui donne `departSimule` se charge en le jouant (depart.js), après le
+ * génome (`genome`, posé sur le joueur et exprimé) et les héritages de la partie (`heritages`, une fonction (monde) qui
+ * pose l'état porté) ; le monde rendu est au tic departSimule.tics. Sans départ, le génome et les héritages sont posés de
+ * même, au tic 0. `jouerDepart: false` ne joue pas le départ (restauration d'une sauvegarde : l'instantané le porte déjà).
  * @param {object} donnees le lieu
- * @param {{ graine?: number, bruitLongueur?: number }} [options]
+ * @param {{ graine?: number, bruitLongueur?: number, genome?: ArrayLike<number> | null, heritages?: ((monde: object) => void) | null, jouerDepart?: boolean }} [options]
  */
-export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) {
+export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome = null, heritages = null, jouerDepart = true } = {}) {
   verifierLieu(donnees);
   for (const [c, lot] of Object.entries(CHAMPS_EN_ATTENTE)) if (donnees[c] !== undefined) throw new RangeError(`lieu : ${c} n'est pas joué avant ${lot} : le lieu ne se charge pas sans sa règle`);
   // (la chauffe de l'étape des objectifs, une fois par processus, avant le premier lieu chargé : chauffe-objectifs.js ;
@@ -454,5 +459,11 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);
+  if (d.departSimule !== undefined && jouerDepart) jouerDepartSimule(monde, d.departSimule, { graine, genome, heritages });
+  else {
+    const joueur = monde.organismes[1];
+    if (genome !== null && joueur) { joueur.genome.set(genome); exprimerGenome(joueur); }
+    if (heritages !== null) heritages(monde);
+  }
   return monde;
 }

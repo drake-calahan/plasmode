@@ -44,11 +44,13 @@ const estLieu = s => s !== null && typeof s === 'object' && typeof s.scene !== '
 /** Fin datée de l'Ouvrage sur la place de référence, en tics (§ 3.10.9 ; décision 77 e du cahier du jalon 2). */
 export const FIN_OUVRAGE = 6000;
 
-function construire(source, graine, bruitLongueur) {
+// (lieu : `heritages`, l'état porté posé avant le premier tic, donc avant le départ pré-simulé du lieu ; `depart` false à
+// la restauration, qui ne rejoue pas le départ : J3-11 et J3-18, lot C3)
+function construire(source, graine, bruitLongueur, { heritages = null, depart = true } = {}) {
   if (estLieu(source)) {
     const g = graine ?? 1;
     verifierGraine(g);
-    const monde = chargerLieu(source, { graine: g, bruitLongueur: bruitLongueur ?? 0.15 });
+    const monde = chargerLieu(source, { graine: g, bruitLongueur: bruitLongueur ?? 0.15, heritages, jouerDepart: depart });
     return { monde, nom: source.nom, graine: g, joueur: null };
   }
   if (source === null || typeof source !== 'object' || typeof source.scene !== 'string') throw new TypeError('partie : la source est un lieu ou une scène { scene, ... }');
@@ -212,8 +214,12 @@ export function creerPartie(source, { graine, journal = [], bruitLongueur, porte
   verifierJournal(journal);
   chaufferEvolution();   // (une fois par processus : evolution/chauffe.js, lot E)
   chaufferCorps();       // (une fois par processus : chauffe-corps.js, lot 0a, tâche 9)
-  const b = construire(source, graine, bruitLongueur);
-  appliquerPorte(b.monde, porte); forcerReglages(b.monde, reglagesForces);
+  // l'état porté et les réglages forcés, avant le tic 0 : pour un lieu, chargerLieu les pose avant de jouer son départ
+  // pré-simulé (J3-11, lot C3 : le départ se joue avec le génome et les héritages de la partie)
+  const poser = m => { appliquerPorte(m, porte); forcerReglages(m, reglagesForces); };
+  const lieu = estLieu(source);
+  const b = construire(source, graine, bruitLongueur, { heritages: lieu ? poser : null });
+  if (!lieu) poser(b.monde);
   const P = nouvellePartie(source, b);
   inscrireRejeu(P, journal);
   return P;
@@ -405,7 +411,8 @@ export function porteePartie(P) {
 
 /** Le monde jumeau de la partie : alloué une fois, à la taille de la maille (la même source, la même graine). */
 export function creerJumelle(P) {
-  const b = construire(P.source, P.graine, P.bruitLongueur);
+  // (sans le départ pré-simulé du lieu : la jumelle reçoit l'état de la partie par copierDans, lot C3)
+  const b = construire(P.source, P.graine, P.bruitLongueur, { depart: false });
   return { monde: b.monde, region: new Uint8Array(b.monde.N) };
 }
 
@@ -536,7 +543,8 @@ export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
   else throw erreur('ni un état de partie ni un instantané');
   const nomSource = estLieu(source) ? source.nom : source && source.scene;
   if (nom !== nomSource) throw erreur(`sauvegarde du lieu « ${nom} », la partie est « ${nomSource} »`);
-  const b = construire(source, graine, sauvegarde instanceof ArrayBuffer ? undefined : sauvegarde.monde.bruitLongueur);
+  // (la restauration ne rejoue pas le départ pré-simulé du lieu : l'instantané le porte, J3-18 point 4)
+  const b = construire(source, graine, sauvegarde instanceof ArrayBuffer ? undefined : sauvegarde.monde.bruitLongueur, { depart: false });
   if (sauvegarde instanceof ArrayBuffer) {
     const l = lireCreux(b.monde, sauvegarde);
     pic = l.pic; journalPartie = l.journal; inst = l.instantane;
