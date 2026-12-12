@@ -112,3 +112,53 @@ test('fumée : tools/bilan-t4.mjs (décision 74 e du J3) relit le relevé de T4 
   const executables = spawnSync('git', ['ls-files', 'docs/'], { cwd: RACINE, encoding: 'utf8' }).stdout.split('\n').filter(f => /\.(m?js|cjs|sh)$/.test(f));
   assert.deepEqual(executables, [], 'aucun script exécutable commis sous docs/');
 });
+
+// Tâche T5 du J3 (décision 72) : le bilan de la remesure à la fin de 6 000 sous P1 (tools/bilan-t5.mjs), lu sur un relevé
+// de releve-ci (lignes « @@ » des journaux), avec son essai de fumée (décision 62 a). Lecture seule. Sur un relevé fabriqué
+// (graines 1 à 10 de chaque bras, deux campagnes) : comptes, Wilson à 95 % de « privé perd », J2-38 graines 1 à 10,
+// campagnes arrêtées à Premier contact par la fin datée, et la règle de la décision 72 (Wilson ≥ 0,80 et J2-38 10 sur 10 :
+// « 6000 » ; sinon « arrêt »). Mutations : Wilson sur les victoires du privé ; J2-38 lu sur toutes les graines ; une
+// campagne arrêtée avant Premier contact comptée comme arrêtée à Premier contact ; la règle sans la condition de J2-38.
+test('fumée : tools/bilan-t5.mjs (tâche T5, décision 72) lit un relevé à la fin de 6 000 : bras, Wilson du privé, J2-38 graines 1 à 10, campagnes, règle', () => {
+  const d = mkdtempSync(join(tmpdir(), 'bilan-t5-'));
+  try {
+    const ligne = (critere, variante, automate, g, gagne) => JSON.stringify({ critere, lieu: 'contact', automate, variante, graine: g, issue: gagne ? { etat: 'gagne', cause: 'objectif', tic: 3000 + g } : { etat: 'perdu', cause: 'finDatee', tic: 5999 }, gagne, ticGagne: gagne ? 3000 + g : null });
+    const ecrire = (f, lignes) => writeFileSync(join(d, f), lignes.join('\n') + '\n');
+    const G = Array.from({ length: 10 }, (_, i) => i + 1);
+    ecrire('c-P60~J2-33~contact~coupe~1-10.jsonl', G.map(g => ligne('J2-33', 'coupe', 'novice', g, g === 3)));
+    ecrire('c-P60~J2-32~contact~novice~1-10.jsonl', G.map(g => ligne('J2-32', 'novice', 'novice', g, g <= 8)));
+    ecrire('c-P60~J2-32~contact~expert~1-10.jsonl', G.map(g => ligne('J2-32', 'expert', 'expert', g, g !== 5)));
+    ecrire('c-P60~J2-38~contact~scripte~1-10.jsonl', G.map(g => ligne('J2-38', 'scripte', 'scripte', g, true)));
+    const camp = (c, lieux) => lieux.map(([lieu, gagne, cause]) => JSON.stringify({ critere: 'campagne', campagne: c, lieu, graine: 7, issue: gagne ? { etat: 'gagne', tic: 4000, cause: 'objectif' } : { etat: 'perdu', tic: cause === 'finDatee' ? 5999 : 3000, cause }, ticGagne: gagne ? 4000 : null, gagne }));
+    ecrire('c-P60~campagne~1.jsonl', camp(1, [['eveil', true], ['detour', true], ['contact', true], ['lampe', true]]));
+    ecrire('c-P60~campagne~2.jsonl', camp(2, [['eveil', true], ['detour', true], ['contact', false, 'finDatee']]));
+    ecrire('c-P60~campagne~3.jsonl', camp(3, [['eveil', true], ['detour', false, 'finDatee']]));
+    ecrire('resume.jsonl', ['{"resume":true}']);
+    const r = noeud(['tools/bilan-t5.mjs', d]);
+    assert.equal(r.status, 0, r.stderr);
+    const b = JSON.parse(r.stdout);
+    assert.deepEqual([b.prive.parties, b.prive.defaites, b.prive.gagnees], [10, 9, [[3, 3003]]]);
+    assert.deepEqual(b.prive.wilson, [0.596, 0.982]);
+    assert.deepEqual([b.novice.victoires, b.expert.victoires, b.scripte.victoires], [8, 9, 10]);
+    assert.deepEqual(b.expert.perdues, [5]);
+    assert.equal(b.j238dix, '10/10');
+    assert.deepEqual(b.campagnes, { 1: 'gagne 4000', 2: 'finDatee 5999', 3: 'arrêtée avant (detour finDatee)' });
+    assert.deepEqual(b.arreteesAuContact, [2]);
+    assert.deepEqual(b.conditions, { wilsonBas080: false, j238dixSurDix: true });
+    assert.equal(b.regle, 'arrêt (décision 72 : Wilson du privé sous 0,80 ou J2-38 sous 10 sur 10)');
+    // un privé qui perd 10 sur 10 : borne basse 0,722, sous 0,80 ; la règle dit encore « arrêt »
+    ecrire('c-P60~J2-33~contact~coupe~1-10.jsonl', G.map(g => ligne('J2-33', 'coupe', 'novice', g, false)));
+    const r2 = JSON.parse(noeud(['tools/bilan-t5.mjs', d]).stdout);
+    assert.deepEqual(r2.prive.wilson, [0.722, 1]);
+    assert.equal(r2.conditions.wilsonBas080, false);
+    // 40 graines de privé toutes perdues (Wilson 0,912) et J2-38 10 sur 10 : « 6000 »
+    ecrire('c-P60~J2-33~contact~coupe~1-10.jsonl', Array.from({ length: 40 }, (_, i) => ligne('J2-33', 'coupe', 'novice', i + 1, false)));
+    const r3 = JSON.parse(noeud(['tools/bilan-t5.mjs', d]).stdout);
+    assert.deepEqual([r3.prive.parties, r3.prive.wilson[0]], [40, 0.912]);
+    assert.equal(r3.regle, '6000');
+    // J2-38 : une graine de 1 à 10 perdue suffit à l'arrêt, une graine au-delà de 10 non
+    ecrire('c-P60~J2-38~contact~scripte~1-10.jsonl', [...G.map(g => ligne('J2-38', 'scripte', 'scripte', g, g !== 7)), ligne('J2-38', 'scripte', 'scripte', 11, false)]);
+    const r4 = JSON.parse(noeud(['tools/bilan-t5.mjs', d]).stdout);
+    assert.deepEqual([r4.j238dix, r4.scripte.parties, r4.scripte.victoires, r4.regle.startsWith('arrêt')], ['9/10', 11, 9, true]);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
