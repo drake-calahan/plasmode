@@ -269,6 +269,33 @@ test('J3-62 (1, 8) : sain perd à la première évaluation où ι ≥ 0,5 au cœ
     const I = a(monde, 20);
     assert.deepEqual([I.etat, I.cause], ['perdu', 'fievreAuCoeur'], 'ι = 0,5 au cœur : perdu');
   }
+  // le cœur de départ est lu par son drapeau (org.etatJ2.coeurDepart), jamais comme coeurs[0] (mutation (b) de J3-62,
+  // survivante à 98a4651 sous tools/sondes/mutations-l1.mjs : essai renforcé, rien d'ôté) : un second cœur fabriqué au
+  // rang 1, cœur de départ ; ι haut sous coeurs[0] ne compte pas, ι ≥ 0,5 sous le rang 1 perd ; drapeau à −1 (mort)
+  // avec coeurs[0] vivant : coeurDepartMort
+  {
+    const { monde, org, L } = lieu(base);
+    monde.iota = new Float32Array(monde.N);
+    L.objectif.quantite = Math.floor(stockCompte(monde, org, 1));
+    const H0 = org.etat.coeurs[0], c1 = H0.cellule + 1;
+    assert.equal(monde.proprio[c1], org.id, 'la voisine est du corps');
+    org.etat.coeurs.push({ ...structuredClone(H0), cellule: c1 });
+    org.etatJ2.coeurDepart = 1;
+    assert.equal(COEUR.coeurDeDepart(org).cellule, c1);
+    monde.iota[H0.cellule] = 0.9;
+    assert.equal(a(monde, 10).etat, 'enCours', 'ι = 0,9 sous coeurs[0], qui n\'est pas le cœur de départ : sain');
+    monde.iota[c1] = 0.5;
+    assert.deepEqual([a(monde, 20).etat, monde.etat.lieu.issue.cause], ['perdu', 'fievreAuCoeur'], 'ι = 0,5 au cœur de départ (rang 1)');
+  }
+  {
+    const { monde, org, L } = lieu(base);
+    monde.iota = new Float32Array(monde.N);
+    L.objectif.quantite = Math.floor(stockCompte(monde, org, 1));
+    org.etatJ2.coeurDepart = -1;
+    assert.ok(org.etat.coeurs.length > 0 && org.etat.coeurs[0].cellule >= 0, 'coeurs[0] vivant');
+    const I = a(monde, 10);
+    assert.deepEqual([I.etat, I.cause], ['perdu', 'coeurDepartMort'], 'drapeau à −1 : le cœur de départ est mort');
+  }
   for (const [dq, etat] of [[0, 'gagne'], [1, 'perdu']]) {
     const { monde, org, L } = lieu(base);
     L.objectif.quantite = Math.floor(stockCompte(monde, org, 1)) + dq;
