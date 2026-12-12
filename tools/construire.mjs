@@ -39,6 +39,8 @@ for (const f of sources.filter(f => f.startsWith('src/logique/') || LOGIQUE_V2.i
 JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
 // les documents doivent dire la même chose que le jeu (nombre d'actes et de lieux, tableau des actes du manuel)
 { const r = spawnSync(process.execPath, ['tools/docs.mjs'], { encoding: 'utf8' }); process.stdout.write(r.stdout); if (r.status !== 0) { console.error(r.stderr); process.exit(1); } }
+// le registre des recalages des lieux de l'acte II (cahier du J3, partie 4 § 5, J3-84)
+{ const r = spawnSync(process.execPath, ['tools/verifier-recalages.mjs'], { encoding: 'utf8' }); process.stdout.write(r.stdout); if (r.status !== 0) { console.error(r.stderr); process.exit(1); } }
 console.log(`vérification : ${n} fichiers, syntaxe correcte`);
 if (args.includes('--verifier')) process.exit(0);
 
