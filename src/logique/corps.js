@@ -326,6 +326,10 @@ export function etatOrganismeJ2(org) {
     // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
     // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)
     coeurDepart: 0,
+    // la perte d'autodigestion du sel (décision 89 g, lot I2 ; sel.js, autodigerer), par nutriment : une part des Pertes
+    // (cumul.pertes reçoit la même quantité). Dans l'état du J2, pas dans cumul : une clé de plus dans cumul change les
+    // empreintes des journaux du J2 (J2-45, mesuré au lot I2)
+    autodigestion: nombres(K),
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),

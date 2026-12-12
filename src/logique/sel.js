@@ -33,7 +33,8 @@ export function poserSelLieu(monde, zones) {
  * Étape du lieu (étape 3, en dernier) : chaque cellule vivante sur une case salée perd la part f = 0,005·(1 − hab) de sa
  * biomasse. mt perd la même part (composition·Δm, plus la part f de l'écart, J3-02), qui va au brûlé, sans rien rendre
  * au stock (Choix du § 2.3) ; la concentration suit la capacité, pour que le stock mobile reste le même (comme
- * ajusterTissu). La perte entre aux pertes de l'organisme (cumul `pertes`, et `pertesDelie` pour une cellule déliée).
+ * ajusterTissu). La perte entre aux pertes de l'organisme (cumul `pertes`, et `pertesDelie` pour une cellule déliée),
+ * et à son cumul propre, etatJ2.autodigestion (décision 89 g), une part des Pertes.
  * Sans allocation ; rien sur une maille sans sel.
  */
 export function autodigerer(monde) {
@@ -41,7 +42,7 @@ export function autodigerer(monde) {
   const sel = monde.sel, hab = monde.hab, proprio = monde.proprio, m = monde.m, vol = monde.vol, K = monde.K, brule = monde.brule;
   const orgs = monde.organismes, tDelie = monde.tDelie, ecart = monde.mtEcart;
   for (let o = 1; o < orgs.length; o++) {
-    const org = orgs[o], P = org.P, cu = org.etat.cumul, liste = org.liste;
+    const org = orgs[o], P = org.P, cu = org.etat.cumul, liste = org.liste, ad = org.etatJ2.autodigestion;
     for (let a = 0; a < org.n; a++) {
       const i = liste[a];
       if (sel[i] === 0 || proprio[i] !== o) continue;
@@ -51,7 +52,7 @@ export function autodigerer(monde) {
       for (let k = 0; k < K; k++) {
         const ek = ecart[k], e = ek[i], qe = e * f; ek[i] = e - qe;
         const q = P.composition[k] * dm + qe;
-        brule[k] += q; cu.pertes[k] += q; if (delie) cu.pertesDelie[k] += q;
+        brule[k] += q; cu.pertes[k] += q; ad[k] += q; if (delie) cu.pertesDelie[k] += q;
         const cap = P.capacite[k], capV = P.capaciteVeine[k];
         monde.phi[k][i] *= (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
       }
