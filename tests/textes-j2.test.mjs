@@ -47,7 +47,10 @@ test('I5 : pages et apartés de l\'acte I — aucun terme hors du lexique, aucun
     }
   }
   const apartes = A.LIGNES_ACTE_I.filter(l => l.voix === 'aparte');
-  assert.equal(apartes.length, 15, 'les apartés du § 4.7 : 6 du Détour, 5 de Premier contact, 4 de La lampe');
+  // (refondu par la décision 74 (b) du J3, qui ajoute un aparté de succession par lieu : les 15 du § 4.7 se comptent hors
+  // d'elles. Forme d'avant : « assert.equal(apartes.length, 15, …) ».)
+  assert.equal(apartes.filter(l => !/\.succession$/.test(l.id)).length, 15, 'les apartés du § 4.7 : 6 du Détour, 5 de Premier contact, 4 de La lampe');
+  assert.equal(apartes.length, 18, 'et les trois apartés de succession (décision 74 b du J3)');
   for (const l of apartes) conforme(A.texteLigne(l, GRANDEURS), { carnet: true });
 });
 
@@ -89,9 +92,12 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
     for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2'].includes(g), `${l.id} : ${g}`);
   }
   for (const id of Object.keys(ANCRAGES_ACTE_I)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
-  // les lignes du § 4.7 : 11 du Détour, 9 de Premier contact, 7 de La lampe
-  const parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length;
+  // les lignes du § 4.7 : 11 du Détour, 9 de Premier contact, 7 de La lampe ; (refondu par la décision 74 (b) du J3) plus
+  // une ligne de succession par lieu. Forme d'avant : « parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length »
+  // égal à [11, 9, 7].
+  const parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l && x.id !== `${l}.succession`).length;
   assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [11, 9, 7]);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [12, 10, 8]);
 });
 
 // Décision 92 (c) : les deux règles de geste confirmées (2c96fc3, 851804e) s'écrivent dans l'aide des gestes de l'acte I

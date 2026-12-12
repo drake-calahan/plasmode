@@ -236,12 +236,15 @@ test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59)
 // autre voix.
 test('décision 74 (b) du J3 : la première succession du joueur sort « Un autre cœur a pris le relais. », une fois par lieu ; celle d\'une rivale, non', () => {
   for (const lieu of ['detour', 'contact', 'lampe']) {
+    // (corrigé avant son code : la première trame de La lampe sort son conseil du tic 0, lampe.debut, qui n'est pas lu ici)
+    const sansDebut = c => ids(c).filter(id => id !== 'lampe.debut');
     const rivale = { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 2 }] };
-    assert.deepEqual(ids(jouer(lieu, [rivale, rivale])), [], `${lieu} : la succession d'une rivale ne dit rien`);
+    assert.deepEqual(sansDebut(jouer(lieu, [rivale, rivale])), [], `${lieu} : la succession d'une rivale ne dit rien`);
     const c = jouer(lieu, [rivale, { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 1 }] }, { evenements: [{ type: 59, a1: 0, a2: 53 * W + 48, a3: 1 }] }]);
-    assert.deepEqual(ids(c), [`${lieu}.succession`], lieu);
-    assert.equal(c.historique[0].texte, 'Un autre cœur a pris le relais.');
-    assert.equal(c.historique[0].voix, 'aparte');
-    assert.ok(c.historique[0].debut >= 3 * DUREE_LIGNE, `${lieu} : après la succession du joueur (trame du temps ${3 * DUREE_LIGNE}), pas à celle de la rivale`);
+    assert.deepEqual(sansDebut(c), [`${lieu}.succession`], lieu);
+    const h = c.historique.find(x => x.id === `${lieu}.succession`);
+    assert.equal(h.texte, 'Un autre cœur a pris le relais.');
+    assert.equal(h.voix, 'aparte');
+    assert.ok(h.debut >= 3 * DUREE_LIGNE, `${lieu} : après la succession du joueur (trame du temps ${3 * DUREE_LIGNE}), pas à celle de la rivale`);
   }
 });
