@@ -932,14 +932,14 @@ import { ouverte } from '../src/logique/monde.js';
 // un anneau carré de côté s (4s cellules sur son pourtour, coin haut gauche en (10, 10)) moins une cellule j, au milieu du
 // côté du haut ; i et k, ses deux voisines sur l'anneau, sont à 4s − 5 pas l'une de l'autre par l'anneau (trois coins se
 // coupent en diagonale ; le coin haut gauche non, un mur posé près de i ferme sa diagonale). Murs autour de
-// i, sauf j : j est la seule voisine admise de i. `cap` : le cap continu, le cap de i tourné vers j.
-function anneau(s, arbo, cap = false) {
+// i, sauf j : j est la seule voisine admise de i. `cap` : le cap continu, le cap de i tourné vers j. `sansK` : k non plus.
+function anneau(s, arbo, cap = false, sansK = false) {
   const L = 40, monde = creerMonde({ largeur: L, hauteur: 40, graine: 5 });
   installerRegles(monde, { structures: false });
   const org = creerCorps(monde, { surcharges: { gExploratrice: 0, capContinu: cap ? 1 : 0 } });
   if (arbo) org.greffes[0] = 1;
   const x0 = 10, y0 = 10, m = 3, ix = (x, y) => y * L + x, j = ix(x0 + m, y0), i = ix(x0 + m - 1, y0), k = ix(x0 + m + 1, y0);
-  for (let x = x0; x <= x0 + s; x++) for (const y of [y0, y0 + s]) if (ix(x, y) !== j) naitre(monde, org, ix(x, y), 1);
+  for (let x = x0; x <= x0 + s; x++) for (const y of [y0, y0 + s]) if (ix(x, y) !== j && !(sansK && ix(x, y) === k)) naitre(monde, org, ix(x, y), 1);
   for (let y = y0 + 1; y < y0 + s; y++) for (const x of [x0, x0 + s]) naitre(monde, org, ix(x, y), 1);
   for (const y of [y0 - 1, y0 + 1]) for (let x = x0 + m - 2; x <= x0 + m; x++) monde.mur[ix(x, y)] = 1;
   placerCoeur(monde, org, ix(x0, y0 + s));
@@ -1057,5 +1057,26 @@ test('J3-40 (3) Arborescence : la borne au pas près — une cellule touchée à
     const u = enU(h, court);
     assert.equal(distanceCorps(u.monde, u.org.id, u.i, u.k), pasAttendus, `U de ${h}${court ? ', court' : ''} : pas de i à k`);
     assert.equal(arboExclue(u.monde, u.org.id, u.i, u.j), exclue, `U de ${h}${court ? ', court' : ''} (${pasAttendus} pas)`);
+  }
+});
+
+// la revue au tic de la naissance (croissance.js, phase 1) : la note a jusqu'à 3 tics, et une cellule du corps peut naître
+// entre la note et la naissance. L'anneau de côté 7 sans j ni k : i note j (rien de loin ne touche j) ; puis k naît (à 23
+// pas de i par l'anneau) ; quand le chantier de i est plein, la croissance revoit l'exclusion : j ne naît pas, la pointe
+// s'éteint. Sans la greffe, j naît.
+import { bourgeonner } from '../src/logique/croissance.js';
+test('J3-40 (3) Arborescence : une cellule du corps née entre la note et la naissance (à 23 pas) exclut la voisine au tic de la naissance ; sans la greffe, elle naît', () => {
+  for (const arbo of [false, true]) {
+    const a = anneau(7, arbo, false, true), m = a.monde;
+    assert.equal((m.tic - m.ne[a.i]) & 3, 0, 'i note à ce tic');
+    evaluerPointes(m);
+    assert.equal(m.front[a.i], 1, 'sans k, i est une pointe');
+    assert.equal(m.bdir[a.i], a.E, 'vers j');
+    naitre(m, a.org, a.k, 1);
+    for (let n = 0; n < m.K; n++) m.chantier[n][a.i] = 1e3;
+    bourgeonner(m);
+    const nom = arbo ? 'Arborescence' : 'sauvage';
+    assert.equal(m.proprio[a.j] === a.org.id ? 1 : 0, arbo ? 0 : 1, `${nom} : j née`);
+    if (arbo) assert.equal(m.front[a.i], 0, 'la pointe s\'éteint');
   }
 });
