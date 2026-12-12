@@ -474,7 +474,8 @@ indicateurs q : stress/180, grenierT/600, max(|Qm[S]|/0,1 ; D/25) sur ses arête
 cellule sans demande en cours, ordinaire ou d'un tissu passif de rang moindre, entre dans la cuirasse (q ≥ 1), sinon la
 gaine (q > 1 : une arête passe le seuil), sinon, ordinaire seulement, le grenier (q ≥ 1 et un gisement à 6 cellules au
 plus, Chebyshev), si Q = 0,65·moyenne + 0,35·min des q bornés à 1 de ses voisines vivantes de l'organisme vaut au moins
-0,5 (décision 11 ; sans voisine, Q = 0). Elle revient à l'ordinaire par sa condition propre : cuirasse, sansContact ≥ 300 ;
+0,2 (décision 11 ; seuil de la décision 73 b du J3, 0,5 avant elle : un front adossé à un corps épais a Q de 0,22 à
+0,26 ; sans voisine, Q = 0). Elle revient à l'ordinaire par sa condition propre : cuirasse, sansContact ≥ 300 ;
 gaine, plus aucune arête au seuil ; grenier, usage > useH (0,1). Les demandes sont servies au passage par `changerTypes`
 quand elles peuvent l'être (grenier, gaine et retours gratuits ; la cuirasse attend 1 P par unité au chantier, et son
 retour rend 1 P par unité à la réserve). Une cellule organe, blindée ou kyste n'entre jamais. Le grenier double sa

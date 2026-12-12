@@ -150,8 +150,8 @@ export function installerTissusPassifs(monde) {
  * ou d'un tissu passif de rang moindre (priorité cuirasse, puis gaine, puis grenier), entre dans un tissu passif si sa
  * condition est remplie (q ≥ 1 ; pour la gaine, une arête passe le seuil, q > 1 ; pour
  * le grenier, un gisement à 6 cellules au plus, Chebyshev) et si la qualité de ses voisines, Q = 0,65·moyenne + 0,35·min
- * des q bornés à 1 des voisines vivantes de son organisme, vaut au moins 0,5 (décision 11 ; une cellule sans voisine ne
- * bascule pas) ; une cellule passive revient à l'ordinaire par sa propre
+ * des q bornés à 1 des voisines vivantes de son organisme, vaut au moins 0,2 (décision 11, seuil de la décision 73 b ;
+ * une cellule sans voisine ne bascule pas) ; une cellule passive revient à l'ordinaire par sa propre
  * condition (cuirasse : sansContact ≥ 300 ; gaine : plus aucune arête au seuil ; grenier : usage > useH), sans
  * inhibition ; (3) les demandes sont servies au passage même quand elles peuvent l'être (changerTypes : le grenier, la
  * gaine et le retour sont gratuits ; la cuirasse attend son P au chantier, J3-03). Choix (au directeur) : la vocation
