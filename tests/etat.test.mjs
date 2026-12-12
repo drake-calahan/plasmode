@@ -305,6 +305,11 @@ const EXCLUS = [
   // E2) ; la scène n'en a aucune. tests/alleles-acte2.test.mjs les voit changer (liste étendue de ce champ neuf, rien
   // d'autre ; forme d'avant : la liste close sur champs.attenteType)
   ['organismes[].greffes', 'notion d\'après : cases de greffe du génome de l\'acte II'],
+  // le sel et l'habituation (lot L1 du J3, partie 4 § 2.3, J3-61) : le sel n'est posé que par un lieu de l'acte II ou une
+  // intervention du laborantin, l'habituation n'avance qu'à l'acte II ; la scène est à l'acte I et sans sel.
+  // tests/sel-habituation.test.mjs les voit changer (liste étendue de ces deux champs neufs, rien d'autre ; forme d'avant :
+  // la liste close sur organismes[].greffes)
+  ['champs.sel', 'notion d\'après : sel de l\'acte II'], ['champs.hab', 'notion d\'après : habituation au sel de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
