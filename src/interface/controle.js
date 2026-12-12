@@ -39,7 +39,6 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
 import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe } from './vue-ecran.js';
-import { CRANS_RETENUE } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
@@ -644,13 +643,6 @@ export function creerControle({
         if (fantome || !feuille || feuille.genre !== 'traiter' || !actes.includes(nom)) return false;
         lancer({ type: 'traiter', cible: feuille.org, acte: nom });
         return true;
-      // (J3, lot I1, partie 5 § 3.1) la Retenue : [Cueillir], [Récolter] ou [Piller] sur la feuille d'un gisement à colonie,
-      // sans fantôme (l'aperçu est sur chaque bouton) ; la feuille reste ouverte et montre le cran tenu à la trame suivante
-      case 'cueillir': case 'recolter': case 'piller': {
-        if (fantome || !vue || !ouverte('retenue') || !feuille || feuille.genre !== 'gisement' || colonieDe(vue, feuille.numero) < 0) return false;
-        soumettre({ type: 'retenue', gisement: feuille.numero, cran: CRANS_RETENUE.indexOf(nom) });
-        return true;
-      }
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
