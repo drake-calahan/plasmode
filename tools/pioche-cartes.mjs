@@ -139,7 +139,8 @@ export async function planchesDe(a, { graine = PLANCHES.graine, tic = PLANCHES.t
   const c = Math.max(x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   x0 = Math.max(0, Math.round(cx - c / 2)); y0 = Math.max(0, Math.round(cy - c / 2));
   x1 = Math.min(mA.L, x0 + c); y1 = Math.min(mA.H, y0 + c);
-  const S = Math.max(2, Math.floor(320 / Math.max(1, x1 - x0))), o = { S, cadre: [x0, y0, x1, y1], legendeCalibres: false };
+  // (décision 93 c du J2) sans les croix des intentions de l'expert (la croix blanche de la planche B, contrôle final 3)
+  const S = Math.max(2, Math.floor(320 / Math.max(1, x1 - x0))), o = { S, cadre: [x0, y0, x1, y1], legendeCalibres: false, intentions: false };
   const png = m => { const i = image(m, o); return encoderPNG(i.w, i.h, i.px); };
   return { A: png(mA), B: png(mB), cadre: [x0, y0, x1, y1], S };
 }
