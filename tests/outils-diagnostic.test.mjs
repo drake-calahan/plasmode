@@ -752,3 +752,33 @@ test('fumée : tools/perf.mjs --fil (lot C4, J3-14 c) : le rapport des temps du 
   // une autre scène : refusée (code 2)
   assert.equal(noeud(['tools/perf.mjs', '--fil', '--scene', 'gelose']).status, 2);
 });
+
+test('fumée : tools/cout-tic.mjs et tools/cout-entrelace.mjs --scene grandCorps|reference (lot C4, J3-15 a) : le tic d\'un arbre donné, puis deux arbres alternés et le surcoût', { timeout: 180000 }, () => {
+  // un arbre : la scène grandCorps bâtie avec les primitives de l'arbre (--racine), le temps de avancer(monde) par tic
+  const t = noeud(['tools/cout-tic.mjs', '--racine', RACINE, '--scene', 'grandCorps', '--K', '2', '--cellules', '5000', '--chauffe', '1', '--tics', '3']);
+  assert.equal(t.status, 0, t.stderr);
+  const [m] = lignesJson(t);
+  assert.equal(m.scene, 'grandCorps');
+  assert.equal(m.K, 2);
+  assert.equal(m.tics, 3);
+  assert.ok(m.cellules >= 4900, 'au moins 4 900 cellules');
+  assert.ok(m.moy > 0 && m.p99 >= m.moy * 0 && m.pire >= m.p99);
+  const r = noeud(['tools/cout-tic.mjs', '--racine', RACINE, '--scene', 'reference', '--chauffe', '1', '--tics', '2']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(lignesJson(r)[0].K, 1);
+  // deux arbres (ici le même) alternés : la dernière ligne porte le surcoût, le seuil et le verdict
+  const e = noeud(['tools/cout-entrelace.mjs', '--base', RACINE, '--scene', 'grandCorps', '--essais', '2', '--tics', '2', '--chauffe', '1']);
+  assert.equal(e.status, 0, e.stderr);
+  const fin = JSON.parse(e.stdout.trim().split('\n').pop());
+  assert.equal(fin.mesure, 'J3-15 (a) : surcoût moyen du tic, autre / base − 1');
+  assert.equal(fin.seuil, 0.10);
+  assert.equal(fin.essais, 2);
+  assert.equal(fin.series.length >= 1, true);
+  assert.equal(fin.series[0].base.length, 2);
+  assert.equal(typeof fin.surcout, 'number');
+  assert.ok(['tenu', 'dépassé', 'sans verdict'].includes(fin.verdict));
+  assert.equal(fin.note, 'sous charge');
+  const k1 = noeud(['tools/cout-entrelace.mjs', '--base', RACINE, '--scene', 'reference-tic', '--essais', '1', '--tics', '2', '--chauffe', '1']);
+  assert.equal(k1.status, 0, k1.stderr);
+  assert.equal(JSON.parse(k1.stdout.trim().split('\n').pop()).seuil, 0.02);
+});
