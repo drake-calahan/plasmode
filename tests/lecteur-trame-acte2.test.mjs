@@ -1,0 +1,141 @@
+// J3-85, champs 36 à 38 (cahier du jalon 3, partie 5 § 10.A ; lot I1) : la lecture des champs de l'acte II par l'écran.
+// Une trame fabriquée (tests/aides/fabrique-trame.mjs, clé `j3`) porte des valeurs connues aux champs 36 (P des cellules),
+// 37 (tissus) et 38 (Retenue) ; le lecteur (src/interface/lecteur-trame.js) les relit, et vue-ecran.js en tire ce que
+// l'écran montre : celluleActe2 (mt, satisfaction et stock de P, type de tissu, changement en attente), retenueDe (cran,
+// plafond, colonie, équilibre, épuisement, P prévu, ou null sans colonie) et nutrimentsEnJeu (K, lu aux plafonds du
+// champ 11). Puis une trame écrite par la logique sur une partie réelle (la scène colonie de partie.js, graine 1 : aucun
+// lieu de l'acte II n'est encore livré, lot L1) est relue et comparée au monde.
+// Seuil (§ 10.A) : chaque valeur relue égale la valeur écrite (Float32 à l'égalité binaire, entiers exacts) ; la taille de
+// la trame égale la formule de la disposition ; tout décalage est aligné sur 4.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/logique/trame-format.js';
+import * as PARTIE from '../src/jeu/partie.js';
+import * as TISSU from '../src/logique/tissu.js';
+import * as R from '../src/logique/retenue.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import * as VUE from '../src/interface/vue-ecran.js';
+import { fabriquerTrame } from './aides/fabrique-trame.mjs';
+
+const f32 = Math.fround;
+const CARTE = [
+  '##########',
+  '#1111....#',
+  '#1111..22#',
+  '#11.....2#',
+  '#........#',
+  '##########',
+];
+const W = 10, H = 6, N = W * H;
+// des valeurs connues, différentes par cellule, qui ne tiennent pas toutes en Float32 sans arrondi
+const CP = (x, y, i) => [0.1 * i + 1 / 3, (i % 7) / 7, 2.5 * x + y / 9];
+const TI = (x, y, i) => (i % 7) | (i % 3 === 0 ? F.TI_ATTENTE : 0);
+const RETENUE = [
+  [0, 2, 101.25, 104.72135925292969, -1, 1.9876],
+  null,
+  [2, -1, 33.3, -1, 17, 6.5],
+  [1, 4, 80.000001, 80, 600, 3.999],
+];
+const GISEMENTS = [
+  { numero: 0, x: 2, y: 2, reste: 101.25 },
+  { numero: 3, x: 7, y: 3, reste: 12 },
+  { numero: 1, x: 5, y: 4, reste: 33.3 },
+  { numero: 2, x: 4, y: 1, reste: 80 },
+];
+
+function trame(o = {}) {
+  return fabriquerTrame({
+    carte: CARTE, tic: 1234, revele: true, gisements: GISEMENTS,
+    coeurs: o.coeurs ?? [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }],
+    j3: o.j3 ?? { cellulesP: CP, tissus: TI, retenue: RETENUE },
+  });
+}
+
+test('J3-85 (36 à 38) : fabrique → lecteur, chaque valeur relue égale la valeur écrite (Float32 à l\'égalité binaire, entiers exacts)', () => {
+  const v = creerLecteur().lire(trame());
+  assert.ok(v.cellulesP instanceof Float32Array && v.tissus instanceof Uint8Array && v.retenue instanceof Float32Array);
+  for (let i = 0; i < N; i++) {
+    const x = i % W, y = (i - x) / W, joueur = CARTE[y][x] === '1';
+    const attendu = joueur ? CP(x, y, i).map(f32) : [0, 0, 0];
+    assert.deepEqual(Array.from(v.cellulesP.subarray(3 * i, 3 * i + 3)), attendu, `cellule ${i} : champ 36`);
+    assert.equal(v.tissus[i], joueur ? TI(x, y, i) : 0, `cellule ${i} : champ 37`);
+  }
+  for (let r = 0; r < F.RE_LIGNES; r++) {
+    const l = Array.from(v.retenue.subarray(F.RE_LARGEUR * r, F.RE_LARGEUR * (r + 1)));
+    const attendu = RETENUE[r] ? RETENUE[r].map(f32) : [-1, -1, -1, -1, -1, -1];
+    assert.deepEqual(l, attendu, `ligne ${r} : champ 38`);
+  }
+  // l'égalité binaire, relue sans le lecteur, octet par octet
+  const t = trame(), o = new DataView(t), P = F.disposition(W, H).parties;
+  for (let k = 0; k < 3 * N; k++) assert.equal(o.getUint32(P.cellulesP.decalage + 4 * k, true), new Uint32Array(new Float32Array([v.cellulesP[k]]).buffer)[0]);
+});
+
+test('J3-85 (36 à 38) : la taille de la trame égale la formule de la disposition, chaque décalage est aligné sur 4', () => {
+  for (const [w, h] of [[2, 2], [10, 6], [32, 16], [114, 114], [120, 90]]) {
+    const d = F.disposition(w, h), n = w * h;
+    assert.equal(d.taille, 76 * n + 14580, `${w} × ${h} : taille`);
+    assert.equal(F.tailleTrame(w, h), d.taille);
+    for (const nom of ['cellulesP', 'tissus', 'retenue']) assert.equal(d.parties[nom].decalage % 4, 0, `${w} × ${h} : ${nom} aligné sur 4`);
+    const v = creerLecteur().lire(fabriquerTrame({ W: w, H: h }));
+    assert.equal(v.cellulesP.byteOffset, d.parties.cellulesP.decalage); assert.equal(v.cellulesP.length, 3 * n);
+    assert.equal(v.tissus.byteOffset, d.parties.tissus.decalage); assert.equal(v.tissus.length, n);
+    assert.equal(v.retenue.byteOffset, d.parties.retenue.decalage); assert.equal(v.retenue.length, 192);
+  }
+});
+
+test('J3-85 (36 à 38) : vue-ecran — celluleActe2, retenueDe (null sans colonie), nutrimentsEnJeu (K aux plafonds du champ 11)', () => {
+  const v = creerLecteur().lire(trame());
+  const s = {};
+  for (let i = 0; i < N; i++) {
+    const x = i % W, y = (i - x) / W, joueur = CARTE[y][x] === '1', c = VUE.celluleActe2(v, i, s);
+    assert.equal(c, s, 'la sortie donnée est remplie');
+    const [mt, sat, stock] = joueur ? CP(x, y, i).map(f32) : [0, 0, 0];
+    assert.deepEqual({ ...c }, { mt, sat, stock, type: joueur ? TI(x, y, i) & 7 : 0, attente: joueur && i % 3 === 0 }, `cellule ${i}`);
+  }
+  assert.equal(VUE.celluleActe2(v, -1), null); assert.equal(VUE.celluleActe2(v, N), null);
+  for (let r = 0; r < F.RE_LIGNES; r++) {
+    const l = VUE.retenueDe(v, r);
+    if (!RETENUE[r]) { assert.equal(l, null, `ligne ${r} : sans colonie`); continue; }
+    const [cran, plafond, colonie, equilibre, epuisement, prevu] = RETENUE[r].map(f32);
+    assert.deepEqual(l, { rang: r, numero: GISEMENTS[r].numero, cran, plafond, colonie, equilibre, epuisement, prevu }, `ligne ${r}`);
+  }
+  assert.equal(VUE.retenueDe(v, 32), null); assert.equal(VUE.retenueDe(v, -1), null);
+  assert.equal(VUE.nutrimentsEnJeu(v), 2, 'S et P');
+  assert.equal(VUE.nutrimentsEnJeu(creerLecteur().lire(trame({ coeurs: [{ x: 1, y: 1, plafond: [15, 0, 0] }] }))), 1, 'acte I');
+  assert.equal(VUE.nutrimentsEnJeu(creerLecteur().lire(trame({ coeurs: [{ x: 1, y: 1, plafond: [200, 80, 45] }] }))), 3, 'K = 3');
+  assert.equal(VUE.nutrimentsEnJeu(creerLecteur().lire(trame({ coeurs: [null, { x: 2, y: 1, plafond: [120, 60, 0] }].filter(Boolean) }))), 2);
+  assert.equal(VUE.nutrimentsEnJeu(creerLecteur().lire(trame({ coeurs: [] }))), 1, 'sans cœur : S seul');
+});
+
+test('J3-85 (36 à 38) : une trame écrite par la logique (scène colonie, graine 1) est relue et comparée au monde', () => {
+  const P = PARTIE.creerPartie({ scene: 'colonie', cran: 1 }, { graine: 1 }), monde = PARTIE.mondeDe(P), org = monde.organismes[1];
+  const lecteur = creerLecteur();
+  let vues = 0;
+  for (const tic of [60, 600]) {
+    while (monde.tic < tic) PARTIE.avancerPartie(P, 1);
+    PARTIE.republierTrame(P);
+    const t = PARTIE.prendreTrame(P), v = lecteur.lire(t.buffer), sK = monde.travail.sK[1], s = {};
+    assert.equal(v.tic, monde.tic - 1, 'la trame du dernier tic joué');
+    assert.equal(t.buffer.byteLength >= F.tailleTrame(monde.L, monde.H), true);
+    for (let i = 0; i < monde.N; i++) {
+      const c = VUE.celluleActe2(v, i, s);
+      if (monde.proprio[i] !== 1) { assert.deepEqual([c.mt, c.sat, c.stock, c.type, c.attente], [0, 0, 0, 0, false], `cellule ${i}`); continue; }
+      const stock = (org.P.capacite[1] * monde.m[i] + org.P.capaciteVeine[1] * monde.vol[i]) * monde.phi[1][i] + monde.provision[1][i];
+      assert.deepEqual([c.mt, c.sat, c.stock, c.type, c.attente],
+        [f32(TISSU.matiereTissu(monde, 1, i)), f32(sK[i]), f32(stock), monde.typeTissu[i], TISSU.typeEnAttente(monde, i)], `tic ${tic}, cellule ${i}`);
+    }
+    for (let r = 0; r < F.RE_LIGNES; r++) {
+      const l = VUE.retenueDe(v, r), n = v.gisements[F.GI_LARGEUR * r + F.GI_NUMERO];
+      if (n < 0 || !R.estColonie(monde, n + 1)) { assert.equal(l, null, `tic ${tic}, ligne ${r}`); continue; }
+      vues++;
+      const a = R.apercuRetenue(monde, org, n, org.retenue[n]);
+      assert.equal(l.numero, n); assert.equal(l.cran, org.retenue[n]); assert.equal(l.plafond, [2, 4, -1][org.retenue[n]]);
+      assert.equal(l.colonie, f32(R.populationColonie(monde, n + 1)), `tic ${tic} : N`);
+      assert.equal(l.prevu, f32(a.parPouls), `tic ${tic} : P prévu`); assert.equal(l.equilibre, f32(a.equilibre), `tic ${tic} : N*`);
+      assert.equal(l.epuisement, f32(a.epuisement), `tic ${tic} : épuisement`);
+    }
+    assert.equal(VUE.nutrimentsEnJeu(v), monde.K);
+    PARTIE.rendreTrame(P, t.buffer);
+  }
+  assert.equal(vues, 2, 'la colonie est vue aux deux tics');
+});

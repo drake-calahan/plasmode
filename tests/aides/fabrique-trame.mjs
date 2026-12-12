@@ -36,6 +36,12 @@
 //   lignes, chacune une liste de valeurs dans l'ordre des colonnes (les colonnes absentes à 0), ou un tableau à plat de
 //   toutes ses valeurs. Sans description, les lignes des listes dont la ligne vide commence par VIDE (souches,
 //   intentionsAutres, mercisCicatrices, structuresAutres, contactIndices, et les épingles de epinglesJetons) portent VIDE.
+// - champs 36 à 38 de l'acte II (cahier du jalon 3, partie 1 § 5.4 ; ajout du lot I1, J3-85) : `j3`, un objet aux clés
+//   `cellulesP` (une fonction (x, y, i) → [mt, sat, stock], écrite sur les cellules du joueur seulement, ou un tableau de
+//   3·N valeurs écrit tel quel), `tissus` (un nombre ou une fonction (x, y, i), sur les cellules du joueur seulement, ou
+//   un tableau de N valeurs) et `retenue` (une liste de 32 lignes au plus, chacune [cran, plafond, colonie, équilibre,
+//   épuisement, prévu], null pour une ligne vide). Sans description, chaque ligne du champ 38 porte −1 partout, comme une
+//   trame écrite sans colonie (trame.js, ecrireJ3) ; les champs 36 et 37 valent 0.
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -252,6 +258,8 @@ export function fabriquerTrame(d, tampon) {
     for (let r = 0; r < P[p].lignes; r++) ecrire(p, r * P[p].largeur, VIDE);
   }
   for (let r = 0; r < 6; r++) ecrire('epinglesJetons', 3 * r, VIDE);
+  // (champ 38 de l'acte II : −1 partout sans colonie, comme la trame écrite ; lot I1)
+  for (let r = 0; r < P.retenue.nombre; r++) ecrire('retenue', r, -1);
   for (let r = 6; r < 12; r++) ecrire('epinglesJetons', 3 * r + 1, -1);
   for (const [p, v] of Object.entries(d.j2 ?? {})) {
     if (!Object.hasOwn(P, p) || D.champs.findIndex(c => c.parties.some(q => q.nom === p)) < 19) throw new RangeError(`fabrique : partie du J2 inconnue : ${p}`);
@@ -272,6 +280,35 @@ export function fabriquerTrame(d, tampon) {
       if (v.length > q.nombre) throw new RangeError(`fabrique : ${v.length} valeurs de ${p}, ${q.nombre} au plus`);
       for (let r = 0; r < v.length; r++) ecrire(p, r, v[r]);
     }
+  }
+  // 36 à 38. Champs de l'acte II (lot I1, J3-85).
+  const j3 = d.j3 ?? {};
+  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
+  if (j3.cellulesP !== undefined) {
+    const v = j3.cellulesP;
+    if (estTableau(v)) {
+      if (v.length !== 3 * N) throw new RangeError(`fabrique : cellulesP de ${v.length} valeurs, 3·N = ${3 * N}`);
+      for (let r = 0; r < 3 * N; r++) ecrire('cellulesP', r, v[r]);
+    } else for (let i = 0; i < N; i++) {
+      if (!joueur(i)) continue;
+      const x = i % W, y = (i - x) / W, l = v(x, y, i);
+      for (let c = 0; c < 3; c++) ecrire('cellulesP', 3 * i + c, l[c] ?? 0);
+    }
+  }
+  if (j3.tissus !== undefined) {
+    const v = j3.tissus;
+    if (estTableau(v)) {
+      if (v.length !== N) throw new RangeError(`fabrique : tissus de ${v.length} valeurs, N = ${N}`);
+      for (let i = 0; i < N; i++) ecrire('tissus', i, v[i]);
+    } else for (let i = 0; i < N; i++) if (joueur(i)) { const x = i % W, y = (i - x) / W; ecrire('tissus', i, valeur(v, x, y, i)); }
+  }
+  if (j3.retenue !== undefined) {
+    const lignesRe = liste(j3.retenue, P.retenue.lignes, 'lignes de la Retenue');
+    lignesRe.forEach((l, r) => {
+      if (l === null) return;
+      if (l.length > P.retenue.largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans retenue, ${P.retenue.largeur} au plus`);
+      for (let c = 0; c < P.retenue.largeur; c++) ecrire('retenue', r * P.retenue.largeur + c, l[c] ?? -1);
+    });
   }
   return t;
 }
