@@ -66,16 +66,20 @@ de `j3` avant L3. Un autre agent la fait ; le lot P0 n'y touche pas.
 
 ## 3. Premier lot d'interface du J3
 
-| Point | Décision d'origine (cahier du J2) | Lot du J3 | Entrée | Échéance |
-|---|---|---|---|---|
-| L'écran de l'aide des gestes (AIDE_GESTES n'a pas d'écran au J2) | 93 (a) | I1 (rang 5), « avec l'accueil de l'acte II » | 11/12/2026 | ≤ fin du J3 (93 a) |
-| Carte en grand pas opaque | 93 (c) | I1 | 11/12/2026 | I1 |
-| Rangée des cartes pas centrée à la souris | 93 (c) | I1 | 11/12/2026 | I1 |
-| Essai des planches qui ne lit pas l'image | 93 (c) | I1 | 11/12/2026 | I1 |
-| chargerChiffresPioche et fantomeCarte sans essai | 93 (c) | I1 | 11/12/2026 | I1 |
-| « 80 S » coupé, « % » qui touche au portrait | 93 (c) | I1 | 11/12/2026 | I1 |
-| Vignettes toutes en planche A ; croix blanche de la planche B | 93 (c) | I1 | 11/12/2026 | I1 |
-| Source des 2 735 s ; patch de la sonde du cran non gardé | 93 (c) (nommés par la décision, absents du § 0.1 du cahier du J3) | I1 | 11/12/2026 | I1 |
+Donnée à I1, non faite ; passée à la tâche I1b par la décision 82 (k) du cahier du J3. Chaque ligne est faite par la
+tâche I1b (colonne « Fait », essai seul puis code ; docs/v2/j3/lot-i1.md, « Seconde partie (I1b) »). Ce que le conteneur
+ne voit pas (une vraie page, au PC et au téléphone) va au directeur dans ce rapport.
+
+| Point | Décision d'origine (cahier du J2) | Lot du J3 | Entrée | Échéance | Fait (I1b) |
+|---|---|---|---|---|---|
+| L'écran de l'aide des gestes (AIDE_GESTES n'a pas d'écran au J2) | 93 (a) | I1 (rang 5), « avec l'accueil de l'acte II » | 11/12/2026 | ≤ fin du J3 (93 a) | ✓ 0a0dc66 / a06eb5d : [Gestes] sur la carte de titre, carte « Les gestes » (Choix) |
+| Carte en grand pas opaque | 93 (c) | I1 | 11/12/2026 | I1 | ✓ b3f1b91 / c571836 : fond rgb(24, 20, 15) |
+| Rangée des cartes pas centrée à la souris | 93 (c) | I1 | 11/12/2026 | I1 | ✓ 9cdc4ac / 3cb30c8 : 149 px de chaque côté à 1 280 × 720 |
+| Essai des planches qui ne lit pas l'image | 93 (c) | I1 | 11/12/2026 | I1 | ✓ 9919683 / 7f779d8 : l'outil refait Arythmie à l'octet ; B ≠ A sur 1 % au moins |
+| chargerChiffresPioche et fantomeCarte sans essai | 93 (c) | I1 | 11/12/2026 | I1 | ✓ 78e7806 / 33919ab : les deux dans page.js, essayés |
+| « 80 S » coupé, « % » qui touche au portrait | 93 (c) | I1 | 11/12/2026 | I1 | ✓ 0347446, 4ea2e91 / 80e40fb : espaces insécables, en-tête de 77 px au plus (estimé, pas mesuré sur une page) |
+| Vignettes toutes en planche A ; croix blanche de la planche B | 93 (c) | I1 | 11/12/2026 | I1 | ✓ 66d7c67 / afc3617 : vignettes en B (Choix) ; 28e71e4 / bfd6bb1 : la croix était celle des intentions de voir.mjs, ôtée |
+| Source des 2 735 s ; patch de la sonde du cran non gardé | 93 (c) (nommés par la décision, absents du § 0.1 du cahier du J3) | I1 | 11/12/2026 | I1 | ✓ b6112da : errata de lot-d92.md ; c8ca5db, c6b1ced / 9bfba76 : tools/sondes/sonde-cran-d91b.mjs |
 
 ## 4. Banc, daté au plus tard à l'entrée du J4
 

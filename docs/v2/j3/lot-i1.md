@@ -337,3 +337,116 @@ D1, sur une copie jetable ; `--verifier` compte les motifs sans rien changer ; l
 | Vérificateur | « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 193 fichiers, syntaxe correcte » ; code 0 | `nice -n 19 npm run verifier` |
 | Registre des tâches | `"ok": true`, aucune violation ; attentes : P0-2, et I1-1 (sa seconde contre-épreuve) | `node tools/verif-j3.mjs --taches` |
 | Heures-cœur | ≈ 0,6 heure-cœur au conteneur (la suite, 33 min de processeur ; essais ciblés, sondes et mutations, quelques minutes) ; 0 au plafond des runs | estimation des durées × processus |
+
+## 8. Seconde partie (I1b)
+
+Tâche I1-2 (registre : taches.md). Cahier du J3, § 0.13, décision 82 (c), (d), (f), (h) et (k) ; ordre de la
+décision 83 : C1e → I1b → E1. Tête de départ : e740a54 (« v2 : contre-épreuve, c1e »). Pour chaque point, l'essai
+d'abord, vu en échec (le message de chaque commit d'essai cite la sortie) et commis seul, puis le code dans un autre
+commit. Aucun run de CI, aucune poussée vers `essais/**` ni `batteries/**`. Durées **sous charge** (4 cœurs partagés,
+`nice -n 19`). L'écran ne lit que la trame (tests/frontiere.test.mjs vert).
+
+### 8.1 Fait
+
+| Point | Essai seul (vu en échec) | Code |
+|---|---|---|
+| 82 (c) aperçu recalculé au tic de la commande | b672236 — tests/trame-j3 ; sur e740a54 : « graine 1, cran 0 → 1, tic 300 : RE_PREVU (aperçu du cran neuf) 2 !== 4 » | dd7a653 — retenue.js : `apercuLigne` (le P prévu et l'épuisement d'une ligne), appelée par `calculerApercusRetenue` en fin de pouls et par `reglerRetenue` au tic de la commande ; modele.md |
+| 82 (d) RE_EQ_0 à RE_EQ_2 ; plafond et N* sur chaque bouton | 1e66926 — essais de taille refondus une fois, forme d'avant citée (trame-format, trame-j2, trame-j3, trame, partie, perf-j2, lecteur-trame, lecteur-trame-acte2) ; trame-j3 compare RE_EQ_k à `apercuRetenue(…, k).equilibre` ; feuilles-acte2 (grille des boutons à aperçu) ; sur dd7a653 : 15 sur 78. 49afb40 — le reste des essais de taille, oubliés par 1e66926 ; sur 1e66926 : 6 sur 31 | 7ba8112 — trame-format.js (champ 38 en 32 × 9 ; la trame fait 76·N + 14 964 octets), retenue.js (`ecrireRetenueTrame`), vue-ecran.js (`equilibreCran`), hud.js (grille des boutons, chacun avec son plafond et son N*), textes/acte2.js, trame.md |
+| 82 (f) [Appel] sur la feuille du gisement à colonie | 5ae4f20 — sur 7ba8112 : « [Appel] avec les notions appel, retenue : undefined » | 5b4f797 — hud.js, controle.js (bouton 'appel' : l'Appel « gisement » sur le centre du champ 7, ou la question sans jeton libre ; la feuille se ferme), ecran-j2.js, textes/acte2.js (BOUTON_APPEL) |
+| 82 (h) bandeau au portrait du J2 à K = 2 | e0239a7 — tests/hud-acte2 ; sur 5b4f797 : « 369 × 905, K = 2 : places des puces (modèle) », puce en (0, 80) au lieu de (90, 40) | eccc8b3 — hud.js `acte2Dans` (`LARGEUR_ICONES_MENACE = 64` ; à K = 2 seulement, puce en (90, 40), icônes en (0, 80, 64 × 40)) ; tools/sondes/bandeau-places.mjs (forme livrée relue, libellés des candidats datés) |
+| 82 (k) aide des gestes (93 a) | 0a0dc66 — sur eccc8b3 : « la carte de l'aide des gestes existe » | a06eb5d — ecran-j2.js (carte pleine « Les gestes », AIDE_GESTES, [Fermer] rend la carte de titre ; [Gestes] sur la carte de titre), textes/acte1.js |
+| 82 (k) rangée centrée à la souris | 9cdc4ac — sur a06eb5d : « 5 cartes : 248 px à gauche, 50 px à droite » | 3cb30c8 — hud.js `cartesPioche` (centrée sur les cartes qui tiennent dans la largeur, non plus sur 4 : 149 px de chaque côté des 5 cartes à 1 280 × 720 ; 823 × 707 et portrait inchangés) |
+| 82 (k) carte en grand opaque | b3f1b91 — sur 3cb30c8 : « fond opaque : rgba(24,20,15,0.… » | c571836 — ecran-j2.js, fond rgb(24, 20, 15) |
+| 82 (k) essai des planches qui lit l'image | 9919683 — sur c571836 : « planchesDe exportée par l'outil » | 7f779d8 — tools/pioche-cartes.mjs : `planchesDe` (exportée, le mode planches s'en sert), `pixelsPng` ; les planches refaites sont égales à l'octet aux assets |
+| 82 (k) croix blanche de la planche B | 28e71e4 — sur 7f779d8 : « Bradycarde, planche B : 26 pixels clairs » | bfd6bb1 — cause : les croix d'intention que dessine `image()` de voir.mjs ; `planchesDe` passe `intentions: false` ; seules 1-2-B, 1-3-B, 2-2-B et 2-3-B changent (26, 26, 13 et 13 pixels clairs avant) |
+| 82 (k) vignettes en planche A | 66d7c67 — hud-j2 essai 11 refondu (forme d'avant citée : montrée 'A') et un essai neuf ; sur bfd6bb1 : « paysage : planche 0 », « planche du contrôle A : les vignettes montrent B » | afc3617 — hud.js `piocheModele` et ecran-j2.js : les petites cartes montrent la planche B |
+| 82 (k) « 80 S » coupé, « % » au portrait | 0347446 — sur afc3617 : « « 80 S » insécable » ; 4ea2e91 — hud-j2 essais 8 et 9 refondus une fois (forme d'avant citée) ; sur 0347446 : 2 sur 14 | 80e40fb — textes/acte1.js, espaces insécables (ligneProfil, attenteCarte, ligneAttenteFin) ; ecran-j2.js, en-tête du portrait borné : 4 + 20 + 2 + 3 × 17 = 77 px ≤ 80 px (estimé à la feuille de style) |
+| 82 (k) chargerChiffresPioche et fantomeCarte sans essai | 78e7806 — tests/page-j2 ; sur 80e40fb : « chargerChiffresPioche dans page.… » | 33919ab — les deux passent de principal.js à src/jeu/page.js (`chargerChiffresPioche(lire)`, `fantomeCarteDe(controle, seance)`) ; principal.js les importe |
+| 82 (k) patch de la sonde du cran non gardé | c8ca5db — fumée ; sur 33919ab : « Cannot find module …/tools/sondes/sonde-cran-d91b.… » ; c6b1ced — la même fumée refondue avant le code (forme d'avant citée : objectifs.js d'aujourd'hui porte encore les deux motifs, l'essai lit un texte sans motif) ; sur c8ca5db sans l'outil : même échec | 9bfba76 — tools/sondes/sonde-cran-d91b.mjs (`poserSonde`, `MOTIFS_SONDE`, `BASE_SONDE` = 4ba0478 ; refuse le dépôt, une copie à une autre tête (code 2), une sonde déjà posée) |
+| 82 (k) source des 2 735 s | (document) | b6112da — errata de docs/v2/j2/lot-d92.md, relu par `gh api` |
+| gardes | — | a4fdf4c — tools/sondes/mutations-i1.mjs gagne K1 à K7 (§ 8.4) ; B82c, B82d, B82f et B82h étaient venus avec eccc8b3 |
+
+Puis le commit de ce rapport et des registres (dette.md § 3 : colonne « Fait (I1b) » cochée ligne à ligne avec ses
+commits ; taches.md : ligne I1-2, hash e740a54 de la contre-épreuve C1-8 reporté ; batteries/budget.md : ligne I1b).
+
+### 8.2 Non fait
+
+- **Aucune vue d'une vraie page.** Le conteneur n'a ni navigateur ni capture ; le document factice des essais
+  (tests/aides/dom.mjs) n'a pas de moteur de mise en page. Restent donc à voir sur une vraie page, au PC et au
+  téléphone : « 80 S » sur une ligne et le « % » de l'en-tête au portrait (80e40fb, hauteur estimée à 8 px par signe
+  + 8 et aux hauteurs de ligne posées, non mesurée) ; l'écran de l'aide des gestes ; les icônes de 64 px du bandeau à
+  K = 2 (le texte de trois icônes chiffrées tient-il dans 64 px ?) ; la rangée centrée à la souris (149 px calculés sur
+  la disposition, non mesurés à l'écran). Au directeur (§ 8.6).
+- **K = 3 au portrait** : laissé comme livré (5f7609c) ; tranché à I6 (J3-93) par la décision 82 (h).
+- **Mineur de 93 (c) du J2 absent de dette.md § 3** : la « part privée de J2-33 » n'y figure pas ; je ne l'ai pas
+  ajoutée de moi-même (au directeur).
+
+### 8.3 Écarts
+
+1. **82 (d), « écrites par apercuRetenue »** : `ecrireRetenueTrame` calcule RE_EQ_k en ligne (même formule, la demande
+   du dernier pouls bornée par le plafond du cran), sans appeler `apercuRetenue`, qui rend un objet : la trame s'écrit
+   sans allocation. L'égalité est gardée par trame-j3 (RE_EQ_k == `apercuRetenue(…, k).equilibre`) et par B82d.
+2. **Texte de l'aperçu d'un bouton** : `apercuRetenue` de textes/acte2.js dit « ≤ 2 P par pouls » (« sans plafond » sous
+   Piller) ; l'aperçu plus long d'avant ne tenait pas dans la grille des trois boutons (feuilles-acte2 refondu, forme
+   citée).
+3. **Grille** : les trois crans et [Appel] sont rangés en grille (`data-grille`) ; la hauteur de la feuille est
+   refondue (forme citée).
+4. **[Appel] (82 f)** : pose l'Appel « gisement » sur le centre du gisement (champ 7) et ferme la feuille ; sans jeton
+   libre, la question du J2 (remplacer), comme au geste.
+5. **Aide des gestes (Choix)** : ouverte par [Gestes] sur la carte de titre, pas en jeu ; [Fermer] rend la carte de
+   titre. Le cahier du J2 (93 a) ne dit pas d'où l'ouvrir.
+6. **Vignettes (Choix)** : les petites cartes de la pioche montrent la planche B, celle du jeu ; la planche A reste à la
+   carte en grand.
+7. **Icônes de 64 px (82 h)** : largeur de la lettre de la décision ; 64 contre 72 px mesurés par la sonde (2 px² sur le
+   disque à 72 px), non vus sur une page.
+8. **Essais refondus** (une fois chacun, forme d'avant citée dans l'essai et le message) : les essais de taille de la
+   trame (1e66926, 49afb40), feuilles-acte2 (aperçu, hauteur), hud-j2 essais 8, 9 et 11 (4ea2e91, 66d7c67), la fumée de
+   sonde-cran-d91b (c6b1ced). Aucun essai sauté, affaibli, renommé ni retiré.
+9. **Hash corrigé avant poussée** : le message de 4ea2e91 citait d'abord un hash qui n'existe pas ; amendé en
+   « Vus en échec sur 0347446 » avant toute poussée.
+10. **Mur des jobs de d92** : contre-d92 lisait 866 s ; `gh api` rend 861 s (completed_at − started_at, somme des jobs)
+    ; l'errata (b6112da) donne les deux et garde la source des 2 735 s (somme des `temps` des 12 résumés).
+
+### 8.4 Mesures (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Aperçu après un changement de cran (82 c) | avant : tic 59, cran 2, prévu 5,548, N* −1, épuisement 61 ; après la commande cran 0 : dès le tic 60, prévu 2,000, N* 104,72, épuisement −1 (au § 7.2 m3, 59 tics de retard) ; 2,2 s réel | `nice -n 19 node tools/sondes/retenue-suivi.mjs` |
+| Retenue bout à bout | 9 cas sur 9 tenus, cran et plafond relus au tic 61, « bout à bout : tenu » ; 2,4 s réel | `nice -n 19 node tools/sondes/retenue-bout.mjs` |
+| Places du bandeau (82 h) | K = 2, 369 × 905 : puce {x 90, y 40, 48 × 40}, icônes {x 0, y 80, 64 × 40}, aucun chevauchement, 0 px² sur le disque ; K = 2 et 3 au paysage et K = 3 au portrait inchangés (399 px² à K = 3 portrait) | `node tools/sondes/bandeau-places.mjs` |
+| Sonde du cran gardée | copie jetable à 4ba0478, graines 1 à 20 : les 20 lignes égalent ccorr/sonde-cran-moi.txt de la contre-épreuve (7 gagnées, 206 estimations utiles) ; 40 s réel | `nice -n 19 node tools/sondes/sonde-cran-d91b.mjs <copie>` |
+| Source des 2 735 s | somme des `temps` des 12 lignes « @@ resume.txt » = 2 735 s (0,76 heure-cœur) ; mur des jobs 861 s (≈ 0,96 heure-cœur à 4 tranches) | `gh api` (REST), b6112da |
+| Planches refaites | égales à l'octet aux assets après 7f779d8 (14 s) ; après bfd6bb1, seules 1-2-B, 1-3-B, 2-2-B, 2-3-B changent | `nice -n 19 node tools/pioche-cartes.mjs planches` |
+| Mutations de 82 (copie jetable de eccc8b3) | B82c, B82d, B82f, B82h : 4 sur 4 prises ; 17 s réel | `nice -n 19 node tools/sondes/mutations-i1.mjs <copie>` |
+| Mutations de la dette (copie jetable de a4fdf4c) | 7 sur 7 prises : K1 aide 1 sur 16 ; K2 opaque 1 sur 16 ; K3 centrage 1 sur 16 ; K4 croix des intentions 1 sur 5 ; K5 ordre de fantomeCarte 1 sur 15 ; K6 « 80 S » 2 sur 30 ; K7 vignettes 2 sur 14 ; 2 min 6 s réel | idem |
+| Motifs des mutations | chaque motif trouvé une fois | `node tools/sondes/mutations-i1.mjs . --verifier` |
+| Essais voisins | hud-acte2 9 sur 9 ; ecran-j2 15 sur 15 ; ecran-j2, hud-j2, selection-j2, touchers, pioche, controle-j2 : 66 sur 66 ; page-j2, robot-ecran-j2, frontiere : 38 sur 38 ; outils-diagnostic 21 sur 21 ; pioche-chiffres 4 sur 4 | `nice -n 19 node --test tests/…` |
+| Suite complète, vérificateur, registre | § 8.7 | |
+
+### 8.5 Heures-cœur
+
+≈ 1,3 heure-cœur au conteneur (une suite complète, les essais ciblés, la sonde du cran, la régénération des planches et
+deux passes de mutations ; estimées des durées × processus) ; 0 au plafond des runs (aucune poussée vers `essais/**` ni
+`batteries/**`) ; batteries/budget.md, ligne « I1 (seconde partie, I1b) ».
+
+### 8.6 Au directeur
+
+1. **Vraie page** (non faisable au conteneur) : voir au PC et au téléphone, portrait et paysage, « 80 S » sur une ligne,
+   le « % » de l'en-tête de la pioche au portrait (77 px estimés pour 80), l'écran « Les gestes », la rangée centrée à
+   la souris, et les icônes de 64 px du bandeau à K = 2 (trois chiffres lisibles ?). Au banc (captures de J3-105) ou
+   à I6.
+2. **Choix à confirmer** : l'aide des gestes ouverte depuis la carte de titre seulement (une entrée en jeu, par le
+   carnet ou une touche, reste possible) ; vignettes en planche B.
+3. **« Part privée de J2-33 »** : mineur de 93 (c) du J2, absent de dette.md § 3 ; à dater ou à fermer par décision.
+4. **K = 3 au portrait** : inchangé (seconde puce en (56, 80), 399 px² sur le disque), à trancher à I6 (82 h) ; le
+   candidat au coin droit sous l'objectif reste à 0 px².
+5. **RE_EQ_k écrits en ligne** (écart 1) : même valeur qu'`apercuRetenue`, gardée par un essai ; dire si la lettre
+   « écrites par apercuRetenue » demande l'appel lui-même.
+
+### 8.7 Suite complète, vérificateur, registre (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Suite complète (tête a4fdf4c, ce rapport et les registres non commis) | 1 718 essais (1 704 à contre-c1e, 14 de plus), 1 712 passent, 6 échouent : les six de la dette (350 et 351 coupe de tronc contournée et vraie boucle, 453 exploration clairsemée, 455 et 456 les deux famines du tiers lointain, 1626 « trésor : à deux nutriments … base de non-régression prise à 05807ab ») ; aucun intermittent R2 ; 0 sauté, 0 todo, 0 annulé ; 12 min 32 s réel, 36 min 13 s processeur | `time nice -n 19 npm test` |
+| Vérificateur | « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 193 fichiers, syntaxe correcte » ; code 0 | `nice -n 19 npm run verifier` |
+| Registre des tâches | `"ok"` sans violation ; attentes : P0-2, et I1-2 (sa contre-épreuve) ; excusées : 09a7fe2 et 7ece9fa (table des exceptions) | `node tools/verif-j3.mjs --taches` |
