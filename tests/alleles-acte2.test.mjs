@@ -1035,3 +1035,27 @@ test('J3-40 (3, 4, 5) Arborescence, scène avec obstacle (graine 7, 600 s) : auc
   assert.equal(fA, 0, 'aucune boucle de plus de 21 cellules ne se ferme avec l\'Arborescence');
   assert.ok(pire <= 1e-12, `écart relatif ${pire}`);
 });
+
+// la borne de 20 pas, au pas près : un U dont le bras gauche part de la pointe i = (x, y0) et descend de h, le fond va à
+// x + 2, le bras droit remonte jusqu'à y0 (« plein » : k = (x + 2, y0), à 2h pas de i) ou jusqu'à y0 + 1 (« court » : k =
+// (x + 2, y0 + 1), à 2h − 1 pas, touché par j en diagonale) ; j = (x + 1, y0), libre, touche i et k.
+import { arboExclue, ARBO_PAS } from '../src/logique/pointes.js';
+function enU(h, court) {
+  const L = 40, monde = creerMonde({ largeur: L, hauteur: 40, graine: 5 });
+  installerRegles(monde, { structures: false });
+  const org = creerCorps(monde, { surcharges: { gExploratrice: 0 } }), x = 10, y0 = 5, ix = (a, b) => b * L + a;
+  for (let y = y0; y <= y0 + h; y++) naitre(monde, org, ix(x, y), 1);
+  naitre(monde, org, ix(x + 1, y0 + h), 1);
+  for (let y = y0 + h; y >= (court ? y0 + 1 : y0); y--) naitre(monde, org, ix(x + 2, y), 1);
+  placerCoeur(monde, org, ix(x, y0 + h)); composerCorps(monde);
+  return { monde, org, i: ix(x, y0), j: ix(x + 1, y0), k: court ? ix(x + 2, y0 + 1) : ix(x + 2, y0) };
+}
+
+test('J3-40 (3) Arborescence : la borne au pas près — une cellule touchée à 20 pas n\'exclut pas la voisine, à 21 pas elle l\'exclut (arboExclue)', () => {
+  assert.equal(ARBO_PAS, 20);
+  for (const [h, court, pasAttendus, exclue] of [[10, false, 20, 0], [11, true, 21, 1], [10, true, 19, 0], [11, false, 22, 1]]) {
+    const u = enU(h, court);
+    assert.equal(distanceCorps(u.monde, u.org.id, u.i, u.k), pasAttendus, `U de ${h}${court ? ', court' : ''} : pas de i à k`);
+    assert.equal(arboExclue(u.monde, u.org.id, u.i, u.j), exclue, `U de ${h}${court ? ', court' : ''} (${pasAttendus} pas)`);
+  }
+});
