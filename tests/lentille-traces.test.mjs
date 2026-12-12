@@ -1,8 +1,9 @@
 // J3-87 (Traces), lot I2 (cahier du jalon 3, partie 5 § 2.2 et § 10.A ; partie 4 § 7.4) : la lentille Traces, ouverte
 // par un lieu qui nomme 'traces' (Mer de sel) ou 'tracesComplete' (Le dédale), lit le champ 43 (selHab) : le sel en
-// points blancs sur les cases salées révélées, l'habituation en voile d'opacité sur les cellules du joueur. Elle entre
-// dans la rotation du bouton Lentille après Besoins (index LENTILLE_TRACES = 4), seulement si le lieu l'ouvre. Le mucus
-// du Dédale (tracesComplete, champs d'empreinte et d'odeur) n'est pas fait : Le dédale n'est pas livré (lot-i2.md).
+// points blancs sur les cases salées révélées, l'habituation en voile dont l'opacité vaut hab (§ 2.2) sur les cellules
+// du joueur. Elle entre dans la rotation du bouton Lentille après Besoins (index LENTILLE_TRACES = 4), seulement si le
+// lieu l'ouvre. Le mucus du Dédale (tracesComplete, champs d'empreinte et d'odeur) n'est pas fait : Le dédale n'est pas
+// livré (lot-i2.md).
 // Mesure : trames fabriquées (clé `j3`, selHab) et une partie réelle (le couloir des essais de sortie, salé ici, à la
 // place de Mer de sel, qui n'est pas livrée). Ce qui ne se voit qu'à l'image (les points, le voile) va au banc B1.
 import test from 'node:test';
@@ -65,11 +66,19 @@ test('J3-87 (Traces) : sur une trame fabriquée, un point par case salée et un 
     assert.ok(o, `cellule ${i} listée`);
     assert.equal(o.sel, (v & F.SH_SEL) !== 0, `cellule ${i} : sel`);
     assert.equal(o.hab, (v & F.SH_HAB) / 100, `cellule ${i} : hab`);
-    assert.equal(o.opacite, LENT.OPACITE_TRACES * (v & F.SH_HAB) / 100, `cellule ${i} : voile`);
+    // (forme de ac43b9a, refondue après la contre-épreuve d'I2, D1 : « assert.equal(o.opacite, LENT.OPACITE_TRACES *
+    // (v & F.SH_HAB) / 100, …) », un facteur 0,6 qu'aucune décision ne pose ; le cahier, partie 5 § 2.2 : « voile dont
+    // l'opacité vaut hab », et le seuil de J3-87 : « l'opacité suit hab à 1/100 près »)
+    assert.equal(o.opacite, (v & F.SH_HAB) / 100, `cellule ${i} : voile d'opacité hab`);
     assert.equal(o.l, cam.echelle);
     sel += o.sel ? 1 : 0; hab += o.hab > 0 ? 1 : 0;
   }
   assert.ok(sel > 0 && hab > 0);
+  // une cellule à hab = 1 porte un voile d'opacité 1
+  const pleine = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, j3: { selHab: (x, y) => (CARTE[y][x] === '1' ? 100 : 0) } }));
+  const cp = LENT.couchesActe2(pleine, { lentille: LENT.LENTILLE_TRACES }, cam, { traces: true }).traces.cellules;
+  assert.ok(cp.length > 0, 'des cellules à hab = 1');
+  for (const o of cp) assert.deepEqual([o.hab, o.opacite], [1, 1], `cellule ${o.i} : hab = 1, voile d'opacité 1`);
   // rien sans la lentille Traces choisie ou sans le lieu qui l'ouvre
   assert.equal(LENT.couchesActe2(vue, { lentille: LENT.LENTILLE_BESOINS }, cam, { traces: true }).traces, null);
   assert.equal(LENT.couchesActe2(vue, { lentille: LENT.LENTILLE_TRACES }, cam, { traces: false }).traces, null);
@@ -91,6 +100,7 @@ test('J3-87 (Traces) : une partie réelle (couloir salé, à la place de Mer de 
   for (const o of c.cellules) {
     assert.equal(o.sel, org.revele[o.i] !== 0 && monde.sel[o.i] !== 0, `cellule ${o.i} : sel`);
     assert.equal(o.hab, monde.proprio[o.i] === 1 ? Math.round(100 * monde.hab[o.i]) / 100 : 0, `cellule ${o.i} : hab`);
+    assert.ok(Math.abs(o.opacite - monde.hab[o.i] * (monde.proprio[o.i] === 1 ? 1 : 0)) <= 0.01, `cellule ${o.i} : l'opacité suit hab à 1/100 près (J3-87)`);
     if (o.hab > 0) habs++;
   }
   assert.ok(habs > 0, 'des cellules habituées au sel');
