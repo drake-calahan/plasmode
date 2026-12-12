@@ -244,10 +244,14 @@ export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}
  * `phi`, réserves au niveau `phi` de leur capacité ordinaire ; cœur au centre ; acte `acte` (1 : plafond du trésor
  * [60, 0, 0], monde.etat.acte, coeur.js). `bruitLongueur` : bruit des longueurs d'arêtes, tiré à la graine (0,15 par
  * défaut, la valeur du jeu : la graine change la partie, arbitrage 6 du directeur sur le lot 0a ; 0 : la maille exacte).
+ * `nutriments` (lot C3 du J3, J3-08 point 3 b) : 1 par défaut ; à 2, le disque est aussi nourri en P, de la même façon
+ * (un gisement inépuisable de P de richesse `phi` sur les mêmes cellules ; concentration et réserves de P au niveau
+ * `phi`).
  * @returns {{ monde, org }}
  */
-export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte = 1, surcharges = {}, regles = {}, bruitLongueur = 0.15 } = {}) {
-  const cote = 26, c = cote >> 1, monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: 1, bruitLongueur });
+export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte = 1, nutriments = 1, surcharges = {}, regles = {}, bruitLongueur = 0.15 } = {}) {
+  if (nutriments !== 1 && nutriments !== 2) throw new RangeError(`sceneDisqueNourri : nutriments ${nutriments} (1 ou 2)`);
+  const cote = 26, c = cote >> 1, monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments, bruitLongueur });
   installerRegles(monde, regles);
   monde.etat.acte = acte;
   // les cellules de la maille (hors du bord) par carré de la distance au centre, puis par indice croissant : celles des
@@ -264,11 +268,11 @@ export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte 
     if (d < seuil || (d === seuil && auSeuil++ < cellules - avant)) pris[i] = 1;
   }
   for (let i = 0; i < monde.N; i++) if (!pris[i]) monde.mur[i] = 1;
-  poserGisement(monde, { k: 0, x: c, y: c, rayon: cote, quantite: 1e4, richesse: phi, odorat: 0 });
+  for (let k = 0; k < nutriments; k++) poserGisement(monde, { k, x: c, y: c, rayon: cote, quantite: 1e4, richesse: phi, odorat: 0 });
   const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
   for (let i = 0; i < monde.N; i++) {
     if (!pris[i] || !naitre(monde, org, i, 1)) continue;
-    monde.phi[0][i] = phi; monde.provision[0][i] = org.P.capaciteReserve[0] * phi;
+    for (let k = 0; k < nutriments; k++) { monde.phi[k][i] = phi; monde.provision[k][i] = org.P.capaciteReserve[k] * phi; }
   }
   placerCoeur(monde, org, c * cote + c);
   monde.etat.cadre = [0, 0, cote, cote];
