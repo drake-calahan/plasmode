@@ -313,3 +313,48 @@ test('décision 91 a, c2-8 : au portrait, l\'étiquette « Cœur affamé » ne c
   const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(principal, /entreeLentilles\.eviter\s*=/, 'principal.js donne à la toile les places à éviter');
 });
+
+// Décision 93 (a) du J2 (dette du premier lot d'interface, docs/v2/j3/dette.md § 3 ; décision 82 k du J3) : AIDE_GESTES
+// a son écran. La carte de titre de chaque lieu (l'accueil du lieu) porte [Gestes] ; le toucher ouvre la carte « Les
+// gestes », qui écrit chaque geste de AIDE_GESTES dans son ordre, et [Fermer] rend la carte de titre telle qu'elle était
+// ([Continuer] compris). Les textes passent le relevé du lexique. (Choix : l'écran est une carte pleine de l'écran du J2,
+// ouverte depuis la carte de titre ; au directeur, lot-i1.md, seconde partie.)
+// Mutation qui le fait échouer : le bouton [Gestes] ôté de la carte de titre, ou une ligne de AIDE_GESTES sautée.
+test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'aide des gestes (AIDE_GESTES, dans son ordre) ; [Fermer] rend la carte de titre', async () => {
+  const { AIDE_GESTES, AIDE_TITRE, bouton: texteDe } = await import('../src/interface/textes/acte1.js');
+  const { relever, decrireManques } = await import('./aides/lexique.mjs');
+  const { chercher, role, visible } = await import('./aides/dom.mjs');
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'] };
+  const nommes = (racine, n) => chercher(racine, e => e.getAttribute && e.getAttribute('data-nom') === n);
+  for (const sauvegarde of [false, true]) {
+    ecran.titre(t, { sauvegarde });
+    const carte = role(document.body, 'titre-j2'), aide = role(document.body, 'aide-gestes');
+    assert.ok(aide, 'la carte de l\'aide des gestes existe');
+    const [g] = nommes(carte, 'gestes');
+    assert.ok(g, '[Gestes] sur la carte de titre');
+    assert.equal(g.textContent, texteDe('gestes'));
+    assert.ok(!visible(aide));
+    g.declencher('click');
+    assert.equal(ecran.carteMontree(), 'aide');
+    assert.ok(visible(aide) && !visible(carte), 'l\'aide remplace la carte de titre');
+    assert.equal(role(aide, 'aide-titre').textContent, AIDE_TITRE);
+    const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste');
+    assert.deepEqual(lignes.map(e => e.textContent), Object.values(AIDE_GESTES), 'chaque geste, dans l\'ordre de AIDE_GESTES');
+    assert.deepEqual(lignes.map(e => e.getAttribute('data-geste')), Object.keys(AIDE_GESTES));
+    const [f] = nommes(aide, 'fermer');
+    assert.equal(f.textContent, texteDe('fermer'));
+    f.declencher('click');
+    assert.equal(ecran.carteMontree(), 'titre');
+    assert.ok(visible(role(document.body, 'titre-j2')) && !visible(aide), '[Fermer] rend la carte de titre');
+    assert.equal(nommes(role(document.body, 'titre-j2'), 'continuer').length, sauvegarde ? 1 : 0, '[Continuer] comme avant');
+    assert.equal(nommes(role(document.body, 'titre-j2'), 'gestes').length, 1);
+  }
+  for (const x of [AIDE_TITRE, texteDe('gestes')]) { const m = relever(x); assert.equal(m.length, 0, decrireManques(x, m)); }
+  // l'aide ne s'ouvre pas sur une autre carte : cacher() la ferme
+  ecran.aide();
+  assert.equal(ecran.carteMontree(), 'aide');
+  ecran.cacher();
+  assert.ok(!visible(role(document.body, 'aide-gestes')) && ecran.carteMontree() === null);
+});
