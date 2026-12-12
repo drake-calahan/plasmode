@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bandeau, disposition, modeleHud, creerHud, STYLE, TEXTE_MIN, PUCE_TOUCHER, ETAGE } from '../src/interface/hud.js';
 import { creerControle } from '../src/interface/controle.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { addition, additionCourte } from '../src/interface/textes/eveil.js';
@@ -149,4 +150,50 @@ test('J3-86 : le DOM — une puce par autre nutriment (son texte, son ton), les 
   // à K = 1 : rien de l'acte II
   hud.image(modeleHud({ vue: vueDe({ coeurs: [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0] }], bilan: { S: BILAN2.S } }), etat: {}, camera, disposition: d }));
   assert.ok(!visible(role(racine, 'nutriments')) && !visible(role(racine, 'jauges')) && !visible(role(racine, 'icones')));
+});
+
+// Contre-épreuve du lot I1 (docs/v2/j3/contre-i1.md, défaut D1) : l'essai précédent lit les places dans la disposition du
+// J1 (sans marqueur de menace) ; la page de l'acte II pose celle du J2 (principal.js : hud.disposer puis
+// ecranJ2.disposer), où le marqueur de menace prend l'étage 2 de gauche (0 à 90 px) et l'objectif 189 à 369 px du même
+// étage. À K = 2 et K = 3, dans les deux orientations et dans cette disposition, aucune puce ni les icônes ne coupent une
+// autre place (objectif, trésor, menace, addition, boutons, feuille, carnet ; l'alternance exceptée, que les icônes
+// remplacent), ni ne se coupent entre elles, et toutes restent dans l'écran ; au modèle (bandeau) comme à la page (DOM).
+// Mutation qui le fait échouer : la place des icônes du portrait posée après les puces, sans borne (forme de 1adc282).
+test('J3-86 : dans la disposition du J2 (marqueur de menace), à K = 2 et 3, en paysage et en portrait, ni les puces ni les icônes ne coupent l\'objectif, le trésor, la menace, l\'addition ni une autre place', () => {
+  const coupe = (a, b) => Math.max(0, Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const T2 = { S: TERMES(15, -2, 0, 0), P: TERMES(5, -1, 0, 0) }, T3 = { ...T2, M: TERMES(1, -9, 0, 0) };
+  const camera = banc().camera;
+  for (const K of [2, 3]) {
+    const coeurs = [{ x: 52, y: 52, tresor: [50, 20, 9], plafond: K === 2 ? [120, 60, 0] : [200, 80, 45], repu: [true, true, true] }];
+    const v = creerLecteur().lire(trameEveil({ tic: 600, bilan: K === 2 ? T2 : T3, coeurs, delie: { n: 3, x: 20 }, objectif: { id: 1, progres: 0, cible: 3, fin: 6000 } }));
+    for (const [L, H] of [[823, 707], [369, 905]]) {
+      // le modèle : bandeau() dans la disposition du J2
+      const d = disposition(L, H, { j2: true }), b = bandeau(v, 0, { portrait: d.portrait, j2: true, disposition: d });
+      assert.equal(b.acte2.K, K);
+      assert.equal(b.acte2.puces.length, K - 1);
+      const miens = [...b.acte2.puces.map((p, j) => [`puce ${j}`, p.place]), ['icônes', b.acte2.icones.place]];
+      for (const [n, r] of miens) {
+        assert.ok(r.l > 0 && r.h > 0, `${L} × ${H}, K = ${K}, ${n} : une place`);
+        assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.l <= L && r.y + r.h <= H, `${L} × ${H}, K = ${K}, ${n} dans l'écran : ${JSON.stringify(r)}`);
+        for (const [m, q] of Object.entries(d.places)) {
+          if (m === 'alterne') continue;
+          assert.equal(coupe(r, q), 0, `${L} × ${H}, K = ${K} : ${n} ${JSON.stringify(r)} ∩ ${m} ${JSON.stringify(q)}`);
+        }
+      }
+      for (let i = 0; i < miens.length; i++) for (let j = i + 1; j < miens.length; j++) assert.equal(coupe(miens[i][1], miens[j][1]), 0, `${L} × ${H}, K = ${K} : ${miens[i][0]} ∩ ${miens[j][0]}`);
+      // la page : comme principal.js, hud.disposer puis ecranJ2.disposer, et le modèle de la disposition du J2
+      const document = creerDocument(), controle = { bouton: () => true };
+      const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+      hud.disposer(L, H);
+      const dj = ecran.disposer(L, H);
+      hud.image(modeleHud({ vue: v, etat: { nutriment: 0 }, camera, disposition: dj, notions: ['appel', 'retenue'] }));
+      const boite = e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: parseFloat(e.style.height) });
+      const racine = document.body;
+      assert.ok(visible(role(racine, 'objectif')), 'l\'objectif est montré');
+      const autres = ['objectif', 'menace', 'tresor', 'addition'].map(n => [n, boite(role(racine, n))]);
+      const pieces = [['icônes', boite(role(racine, 'icones'))], ...[...role(racine, 'nutriments').children].map((c, j) => [`puce ${j}`, boite(c)])];
+      assert.equal(pieces.length, K, `${L} × ${H}, K = ${K} : les icônes et ${K - 1} puce(s) à la page`);
+      for (const [n, r] of pieces) for (const [m, q] of autres) assert.equal(coupe(r, q), 0, `page ${L} × ${H}, K = ${K} : ${n} ${JSON.stringify(r)} ∩ ${m} ${JSON.stringify(q)}`);
+    }
+  }
 });
