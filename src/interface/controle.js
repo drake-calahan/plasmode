@@ -38,7 +38,7 @@ import {
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
-import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales } from './vue-ecran.js';
+import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu } from './vue-ecran.js';
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
@@ -101,6 +101,7 @@ export function creerControle({
   let genre = 'doigt';                       // le genre du dernier contact posé : son aimant sert au toucher
   let feuille = null, question = null, loupe = null, ruban = null, lecture = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
+  let nutriment = 0;                         // (J3, § 2.1) le nutriment de l'addition du bandeau à K ≥ 2 : S au départ
   let consomme = false;                      // le glisser en cours a fermé un état : il ne fait rien d'autre
   let pincement = false, pinceX = NaN, pinceY = NaN, cumulMolette = 0;
   let enVol = 0;                             // Appels soumis que la trame ne montre pas encore
@@ -470,6 +471,7 @@ export function creerControle({
     vue = v; version++;
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; }
     if (j2) trameJ2(v);
+    if (nutriment > 0 && nutriment >= nutrimentsEnJeu(v)) nutriment = 0;   // (J3) un nutriment sorti du jeu : retour à S
     if (feuille && !feuille.leve) {
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
       else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
@@ -537,6 +539,11 @@ export function creerControle({
         feuille = { ...feuille, leve: true };
         return true;
       case 'bilan': loupe = null; question = null; feuille = { genre: 'bilan', leve: false, puces: [] }; return true;
+      // (J3, partie 5 § 2.1, J3-86) toucher la puce d'un nutriment en jeu passe l'addition du bandeau à lui, sans commande
+      case 'nutriment':
+        if (!vue || !Number.isInteger(k) || k < 0 || k >= nutrimentsEnJeu(vue)) return false;
+        nutriment = k;
+        return true;
       case 'puce': {
         const puces = feuille?.puces;
         if (!puces || puces.length === 0 || !vue) return false;
@@ -720,7 +727,7 @@ export function creerControle({
 
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
-    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, palier: camera.palier ?? 0, ...compte,
+    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
       lame, fantome, pioche: pioche ? { ...pioche } : null };
   }
 
