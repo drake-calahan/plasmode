@@ -516,7 +516,9 @@ function transporterOrganisme(monde, org) {
       const manque = cible[i] - mi, mq = manque > 0 ? manque : 0, prixP = front[i] !== 0 ? mNeuve * cE : 0;
       // (un changement de type demandé, J3-03 : le manque du type visé, SC[cible]·m − mtEcart, tiré vers le chantier par le
       // même appétit que l'épaississement ; 0 sans demande, et besoin + 0 = besoin : le tic du J2 est inchangé)
-      const dk = manqueType(typeCible[i], ty, k, mi, ecartK[i]);
+      // (décision 73 a du J3 : sous le périssable, cette part est divisée par 1 − perte·dt de la cellule, pour que le chantier
+      // couvre encore le manque après perirHorsTissu ; sans périssable, la division par 1 est exacte)
+      const dk = manqueType(typeCible[i], ty, k, mi, ecartK[i]) / (1 - (fPerte === null ? perte : fPerte(monde, k, i, perteK) * dt));
       const besoin = (sc === 0 ? comp * (mq + prixP) : (comp + sc) * mq + comp * prixP) + dk, ouvert = chan[i] < besoin;
       const dT = (manque > 0 && ouvert ? (comp + sc) * manque * iTauM : 0) + (ouvert ? dk * iTauM : 0);
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
@@ -794,7 +796,8 @@ function transporterOrganisme(monde, org) {
     const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0, rp = reste > 0 ? reste : 0;
     for (let k = 0; k < K; k++) {
       // (et le manque d'un changement de type demandé, J3-03, relu à la biomasse de fin d'épaississement)
-      const sk = k < 3 ? scT[k] : 0, dk = manqueType(typeCible[i], ty, k, mi, monde.mtEcart[k][i]);
+      // (divisé par 1 − perte·dt de la cellule, décision 73 a, comme dans l'appétit)
+      const pk = P.perte[k] * dt, sk = k < 3 ? scT[k] : 0, dk = manqueType(typeCible[i], ty, k, mi, monde.mtEcart[k][i]) / (1 - (fPerte === null ? pk : fPerte(monde, k, i, P.perte[k]) * dt));
       const besoin = (sk === 0 ? P.composition[k] * (rp + prix) : (P.composition[k] + sk) * rp + P.composition[k] * prix) + dk, ch = monde.chantier[k][i];
       if (ch > besoin) {
         const trop = ch - besoin, Cm = P.capacite[k] * mi + P.capaciteVeine[k] * vol[i];

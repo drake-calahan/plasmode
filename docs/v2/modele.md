@@ -461,8 +461,10 @@ l'appétit de l'épaississement remplit (dk/τM) et que la fin du transport ne r
 type change ; sinon rien n'est pris et la cellule attend (`typeEnAttente`), avec son type et son entretien. Un kyste ne
 paie ni ne rend. L'expression d'un allèle de composition (`changerComposition`) change l'ordinaire de l'organisme et
 retire Δcomposition·m à chaque écart : mt reste inchangé, et ce qui se construit ensuite se construit à la nouvelle
-composition, plus le surcoût du type. Sous le périssable de P, le chantier plafonné au besoin puis entamé par
-`perirHorsTissu` ne couvre jamais un manque de P (docs/v2/j3/lot-c1.md, seconde partie : au directeur).
+composition, plus le surcoût du type. Sous le périssable (décision 73 a du J3, proposition B), la part de type du besoin
+est divisée par (1 − perte·dt) de la cellule (`perteCellule`), dans l'appétit comme au plafond de la fin du transport :
+le chantier plafonné au besoin, puis entamé par `perirHorsTissu`, couvre encore exactement le manque (sans périssable, la
+division par 1 est exacte, et le tic ne change pas).
 
 **Les tissus passifs** (J3-04, cahier du jalon 3, partie 1 § 2.4 ; seuils `TISSUS_PASSIFS`). Rien avant l'acte II ni à
 K = 1. À chaque contact (tics ≡ 1), une cellule au contact d'une souche étrangère avance `stress` de 10 et remet
