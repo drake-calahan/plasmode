@@ -16,6 +16,12 @@
 // Point 3, lot C2 : le cahier dit « un Delta de 6 cellules ou plus ». Mesuré (lot-c2.md) : sur cette scène, 6 cellules ne
 // tuent la colonie qu'au tic 4 268 (graine 1), 9 au tic 1 677, 13 au tic 972. L'essai joue la colonie tenue entière (13
 // cellules, l'un des Deltas « de 6 ou plus ») ; le cas de 6 cellules va au directeur (lot-c2.md, § « Au directeur »).
+// Décision 78 (a) du J3 (voie b) : le point 3 se lit « un Delta qui tient la colonie entière (13 cellules dans
+// sceneColonie) la tue sous Piller avant 1 800 tics » (l'essai du point 3, inchangé), et s'y ajoute un jugement de pente :
+// sur les graines 1 à 10, le tic du lysat décroît strictement de 6 à 9 à 13 cellules (essai « décision 78 (a) »). Aucune
+// donnée de la colonie ne change (r, K_col restent ceux du cahier).
+// Décision 78 (b) du J3 : le P sous 1e-6 d'une colonie qui lyse passe au brûlé au tic du lysat (règle neuve ; la matière
+// reste exacte). Essai « décision 78 (b) ».
 //
 // Montage : les fonctions sont lues par espace de noms (un nom absent fait échouer l'essai sur sa valeur, pas au
 // chargement) ; retenue.js, neuf au lot C2, est importé à part.
@@ -245,4 +251,49 @@ test('J3-05 : le facteur du plafond revient à 1 après le transport du P (détr
     assert.equal(empreinteMonde(m), empreinteMonde(monde), `tic ${monde.tic} : la reprise s'écarte de la partie continue`);
   }
   assert.ok(sS() < s0 - 0.5, `le S des détritus n'est pas absorbé (${s0} puis ${sS()})`);
+});
+
+// Décision 78 (a) du J3 : jugement de pente du point 3. Sous Piller, sur les graines 1 à 10, le tic du lysat décroît
+// strictement de 6 à 9 à 13 cellules tenues (mesuré au lot C2 et à sa contre-épreuve : 6 cellules, tics 4 248 à 4 277 ;
+// 9, 1 675 à 1 679 ; 13, 971 à 973). Chaque Delta tue la colonie (avant 6 000 tics). Garde d'un comportement déjà écrit
+// (aucun code) ; mutations qui le font échouer : la scène qui pose toujours 13 cellules quel que soit delta
+// (`slice(0, 13)` dans sceneColonie) ; l'extraction d'une cellule bornée par une constante qui ne dépend plus de leur
+// nombre.
+test('décision 78 (a) du J3 : sous Piller, le tic du lysat décroît strictement de 6 à 9 à 13 cellules tenues (graines 1 à 10)', () => {
+  const lysat = (graine, delta) => {
+    const { monde, colonie } = scene({ graine, cran: 2, delta });
+    let tenues = 0;
+    for (let i = 0; i < monde.N; i++) if (monde.proprio[i] === 1 && monde.gisement[i] === colonie) tenues++;
+    assert.equal(tenues, delta, `graine ${graine} : ${tenues} cellules sur la colonie pour un Delta de ${delta}`);
+    for (let t = 0; t < 6000; t++) { avancer(monde); if (monde.etatJ2.sterile[colonie] === 1) return monde.tic; }
+    return -1;
+  };
+  for (let graine = 1; graine <= 10; graine++) {
+    const [t6, t9, t13] = [6, 9, 13].map(d => lysat(graine, d));
+    assert.ok(t6 > 0 && t9 > 0 && t13 > 0, `graine ${graine} : lysat aux tics ${t6}, ${t9}, ${t13} (6, 9, 13 cellules)`);
+    assert.ok(t6 > t9 && t9 > t13, `graine ${graine} : tics du lysat ${t6} (6), ${t9} (9), ${t13} (13) : pas strictement décroissants`);
+    assert.ok(t13 < 1800, `graine ${graine} : 13 cellules, lysat au tic ${t13}`);
+  }
+});
+
+// Décision 78 (b) du J3 : le reste d'un lysat. Une colonie sans organisme, posée sous le seuil (N0 = 5e-7 < SEUIL_LYSAT),
+// lyse au premier tic : son P (5e-7) passe au brûlé au tic du lysat, ses cellules de sol à 0 exactement, et la matière
+// de P reste exacte (1e-12 relatif, sur une matière de P qui n'est que ce reste). Avant la règle, le reste restait au sol.
+// Mutation qui le fait échouer (mutation 5 de J3-10, telle qu'écrite) : le P du lysat qui disparaît au lieu d'aller au
+// brûlé ; et le reste laissé au sol.
+test('décision 78 (b) du J3 : le P sous 1e-6 d\'une colonie qui lyse passe au brûlé au tic du lysat ; la matière reste exacte', () => {
+  const { monde, colonie } = scene({ graine: 1, organisme: false, N0: 5e-7 });
+  const n0 = N(monde, colonie), b0 = monde.brule[1], M0 = matiere(monde, 1);
+  assert.ok(n0 > 0 && n0 < 1e-6, `N de départ ${n0}`);
+  avancer(monde);
+  assert.equal(monde.etatJ2.sterile[colonie], 1, 'lysat au premier tic');
+  assert.equal(monde.evenements.filter(e => e.type === 'lysat').length, 1);
+  for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === colonie) assert.equal(monde.reserve[1][i], 0, `cellule ${i} du lysat : reste au sol`);
+  assert.ok(Math.abs(monde.brule[1] - b0 - n0) <= 1e-12 * n0, `brûlé + ${monde.brule[1] - b0}, reste ${n0}`);
+  assert.ok(Math.abs(matiere(monde, 1) - M0) <= 1e-12 * Math.max(1e-300, Math.abs(M0)), `matière de P ${matiere(monde, 1)} contre ${M0}`);
+  // ensuite, plus rien : ni repousse, ni brûlé du lysat
+  const b1 = monde.brule[1];
+  for (let t = 0; t < 120; t++) avancer(monde);
+  assert.equal(monde.brule[1], b1);
+  assert.equal(N(monde, colonie), 0);
 });

@@ -187,6 +187,67 @@ test('décision 73 (f) : typeEnAttente (38) publié une fois au 21e pouls d\'att
   assert.equal(ev2[1].tic, t1 + 1200);
 });
 
+// décision 78 (e) du J3, mineurs de contre-c2-b : la publication unique de la décision 73 (f), jouée aux 10 phases du bloc
+// d'une seconde (la demande posée après d = 0 à 9 tics : une publication chacune, au tic t0 + 1 200)
+test('décision 78 (e) du J3 : typeEnAttente publié une fois, au tic t0 + 1 200, aux 10 phases du bloc d\'une seconde', () => {
+  for (let d = 0; d < 10; d++) {
+    const { monde, cs } = bandeSansP();
+    for (let t = 0; t < d; t++) avancer(monde);
+    const i = cs[4];
+    monde.typeCible[i] = ORGANE;
+    const t0 = monde.tic;
+    for (let t = 0; t < 1300; t++) avancer(monde);
+    assert.equal(monde.proprio[i], 1, `d = ${d} : la cellule vit`);
+    const ev = monde.evenements.filter(e => e.type === 'typeEnAttente');
+    assert.deepEqual(ev.map(e => e.tic - t0), [1200], `d = ${d} : une publication, au tic t0 + 1 200`);
+  }
+});
+
+// décision 78 (e) du J3 : deux organismes à K = 2 (acte II), le joueur et une autre souche. Les champs 36 et 37 restent à 0
+// sur les cellules de l'autre souche (§ 5.4, « 0 hors des cellules vivantes du joueur ») ; une demande d'organe impayée de
+// l'autre souche publie bien son typeEnAttente dans le monde, mais la trame n'en porte aucun (celui du joueur seulement)
+test('décision 78 (e) du J3 : deux organismes — champs 36 et 37 à 0 hors des cellules du joueur ; pas de typeEnAttente d\'une autre souche dans la trame', () => {
+  const monde = creerMonde({ largeur: 20, hauteur: 8, graine: 1, nutriments: 2 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 2;
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } });
+  const b = creerCorps(monde, { nom: 'autre', joueur: false, surcharges: { gExploratrice: 0 } });
+  assert.deepEqual([monde.organismes.indexOf(a), monde.organismes.indexOf(b)], [1, 2]);
+  const ca = [], cb = [];
+  for (let x = 0; x < 5; x++) { const i = 2 * monde.L + 2 + x; assert.ok(naitre(monde, a, i, 1)); monde.phi[0][i] = 1; ca.push(i); }
+  for (let x = 0; x < 5; x++) { const i = 5 * monde.L + 12 + x; assert.ok(naitre(monde, b, i, 1)); monde.phi[0][i] = 1; cb.push(i); }
+  poserGisement(monde, { k: 0, x: 4, y: 2, rayon: 3, quantite: 1e5, richesse: 1.5, odorat: 0 });
+  poserGisement(monde, { k: 0, x: 14, y: 5, rayon: 3, quantite: 1e5, richesse: 1.5, odorat: 0 });
+  placerCoeur(monde, a, ca[0]); placerCoeur(monde, b, cb[0]);
+  for (let t = 0; t < 30; t++) avancer(monde);
+  const tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = TRAME.creerEcrivain(monde, [tampon]), lecteur = LECTEUR.creerLecteur();
+  // une réserve de P sur toutes les cellules (lue par le champ 36), et une demande d'organe impayée dans chaque souche
+  for (const i of [...ca, ...cb]) monde.provision[1][i] = 1;
+  TRAME.validerEvenements(E, TRAME.ecrireTrame(E, 0));
+  let v = lecteur.lire(tampon), sa = 0, sb = 0;
+  for (const i of ca) sa += Math.abs(v.cellulesP[3 * i]) + Math.abs(v.cellulesP[3 * i + 1]) + Math.abs(v.cellulesP[3 * i + 2]);
+  for (const i of cb) sb += Math.abs(v.cellulesP[3 * i]) + Math.abs(v.cellulesP[3 * i + 1]) + Math.abs(v.cellulesP[3 * i + 2]) + v.tissus[i];
+  assert.ok(sa > 0, `champ 36 du joueur non nul (${sa})`);
+  assert.equal(sb, 0, 'champs 36 et 37 de l\'autre souche à 0');
+  for (const i of [...ca, ...cb]) monde.provision[1][i] = 0;
+  const ia = ca[3], ib = cb[3], codes = [];
+  monde.typeCible[ia] = ORGANE; monde.typeCible[ib] = ORGANE;
+  const t0 = monde.tic;
+  for (let t = 0; t < 1300; t++) {
+    avancer(monde);
+    const n = TRAME.ecrireTrame(E, 0);
+    v = lecteur.lire(tampon);
+    for (let k = 0; k < n; k++) if (v.evenements[4 * k] === 38) codes.push([monde.tic - 1, ...v.evenements.subarray(4 * k + 1, 4 * k + 4)]);
+    TRAME.validerEvenements(E, n);
+    for (const i of cb) assert.equal(v.tissus[i] + Math.abs(v.cellulesP[3 * i]) + Math.abs(v.cellulesP[3 * i + 1]) + Math.abs(v.cellulesP[3 * i + 2]), 0, `tic ${monde.tic - 1} : champs 36 et 37 à 0 sur la cellule ${i} de l'autre souche`);
+  }
+  assert.deepEqual([monde.proprio[ia], monde.proprio[ib]], [1, 2], 'les deux cellules en attente vivent');
+  assert.equal(v.tissus[ia], 128, 'bit 7 du champ 37 sur la cellule du joueur en attente');
+  const ev = monde.evenements.filter(e => e.type === 'typeEnAttente').map(e => [e.tic, e.cellule, e.vise, e.org]);
+  assert.deepEqual(ev, [[t0 + 1200, ia, ORGANE, 1], [t0 + 1200, ib, ORGANE, 2]], 'les deux publications dans le monde');
+  assert.deepEqual(codes, [[t0 + 1200, ia, ORGANE, 1]], 'la trame ne porte que celle du joueur');
+});
+
 test('J3-06, troisième seuil : l\'aperçu de la Retenue dans la trame (champ 38) à la fin de chaque pouls, égal à apercuRetenue (graines 1 à 20 × 3 crans)', () => {
   for (const cran of [0, 1, 2]) {
     for (let graine = 1; graine <= 20; graine++) {
