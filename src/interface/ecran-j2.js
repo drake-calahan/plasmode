@@ -91,8 +91,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
   const piocheTitre = creer('h2', null, null, pioche), piocheProfil = creer('div', null, 'profil', pioche);
-  piocheTitre.style.cssText = 'margin:8px 0 0;text-align:center;font-size:18px;font-weight:600';
-  piocheProfil.style.cssText = 'text-align:center;margin:4px 12px;font-size:14px;opacity:0.85';
+  // (décision 93 c du J2) l'en-tête tient au-dessus des cartes du portrait (2 étages, 80 px) : 4 + 20 + 2 + 3 × 17 = 77 px
+  piocheTitre.style.cssText = 'margin:4px 0 0;line-height:20px;text-align:center;font-size:18px;font-weight:600';
+  piocheProfil.style.cssText = 'text-align:center;margin:2px 12px 0;line-height:17px;font-size:14px;opacity:0.85';
   const piocheCartes = creer('div', null, 'cartes', pioche);
   // (décision 92 d) la carte ouverte en grand : nom, revers, aperçu, chiffres d'arène, planche A/B pleine largeur, [Fermer]
   // (décision 93 c du J2, contre-d92 défaut 6) sur un fond opaque : les petites cartes ne se devinent plus au travers

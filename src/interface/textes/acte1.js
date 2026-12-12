@@ -170,7 +170,9 @@ export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 export const PIOCHE = gele({ titre: 'Choisis une règle' });
 /** Les catégories du profil des marques, dans l'ordre du champ 33 (s_c des 6 catégories de la campagne). */
 export const CATEGORIES_PROFIL = gele(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage']);
-export const ligneProfil = (k, milliemes) => `${CATEGORIES_PROFIL[k]} ${Math.round(milliemes / 10)} %`;
+// (décision 93 c du J2) chaque article insécable (U+00A0) : le profil ne se coupe qu'aux « · » (au portrait, le dernier
+// « % » finissait seul sur une troisième ligne, contre les cartes)
+export const ligneProfil = (k, milliemes) => `${CATEGORIES_PROFIL[k]}\u00a0${Math.round(milliemes / 10)}\u00a0%`;
 // (décision 92 d, lot d92) Les allèles du lot de la première pioche par locus, pris dans la famille Allèles du lexique :
 // NOMS_ALLELES[locus][allèle] (l'allèle 0 est le sauvage). Le lot est celui d'evolution/alleles.js (ALLELES), que
 // textes-j2 et hud-j2 confrontent à cette table (l'écran ne lit pas la logique). Avant, nomCarte prenait le k-e terme de
@@ -229,9 +231,10 @@ export const CHIFFRES_CARTE = gele({
 export const legendesPlanche = (locus, allele) => gele(['A · sauvage', `B · ${nomAllele(locus, allele) ?? ''}`]);
 /** Les locus dont la carte porte le fantôme de 10 pouls : Plasticité, Rythme, Largeur. */
 export const LOCUS_FANTOME = gele([0, 1, 2]);
-export const attenteCarte = () => "En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80 S";
+// (décision 93 c du J2) « 80 S » insécable (U+00A0) : la carte de fin du portrait le coupait entre deux lignes
+export const attenteCarte = () => "En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80\u00a0S";
 export const FIN_ACTE = gele({ titre: "Fin de l'acte I", devoree: 'Azur dévorée', eteinte: 'Azur éteinte', epargnee: 'Azur épargnée', sans: 'Azur jamais rencontrée' });
-export const ligneAttenteFin = (locus, allele) => `En attente : ${nomCarte(locus, allele)} · son prix : 80 S au trésor de Carmin`;
+export const ligneAttenteFin = (locus, allele) => `En attente : ${nomCarte(locus, allele)} · son prix : 80\u00a0S au trésor de Carmin`;
 
 // ---------------------------------------------------------------- le carnet de l'acte I (§ 4.7)
 
