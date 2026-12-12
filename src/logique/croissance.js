@@ -161,7 +161,7 @@ function rangerCibles(t, n) {
 function naissances(monde) {
   const T = monde.travail, nC = T.nCibles, nD = T.nDemandeurs;
   const cibles = T.demandees, demandeurs = T.demandeurs, valeur = T.valeurDemande, qui = T.quiDemande, egal = T.egaliteDemande, annule = T.annuleDemande;
-  const { proprio, voisin, pasX, pasY, front, bdir, dir, m, vol, capX, capY, ecart } = monde, K = monde.K;
+  const { proprio, voisin, pasX, pasY, front, bdir, dir, m, vol, capX, capY, ecart, hab } = monde, K = monde.K;
   // les cellules demandées par indice croissant (et l'essai du tri, sur deux cases dans le désordre)
   const essai = T.essaiCibles; essai[0] = 1; essai[1] = 0; rangerCibles(essai, 2);
   rangerCibles(cibles, nC);
@@ -193,6 +193,8 @@ function naissances(monde) {
     // cap × u = cx·uy − cy·ux) ; règle éteinte, le cap reste nul et l'écart aussi
     const cx = capX[i], cy = capY[i];
     dir[j] = d; capX[j] = cx; capY[j] = cy; ecart[j] = ecart[i] + cx * UY[d] - cy * UX[d];
+    // J3-61 (partie 4 § 2.3, Choix) : la neuve prend l'habituation au sel de sa mère (0 hors de l'acte II)
+    hab[j] = hab[i];
     for (let k = 0; k < K; k++) {
       const prix = comp[k] * mNeuve, chi = monde.chantier[k];
       const surplus = (ce - 1) * prix;

@@ -112,8 +112,9 @@ test('J3-61 (3) : une cellule née prend le hab de sa mère ; une cellule morte 
   const n0 = org.n, nees = new Set();
   const vivantes = () => { const s = new Set(); for (let a = 0; a < org.n; a++) s.add(org.liste[a]); return s; };
   let avant = vivantes();
-  // jusqu'au tic 58 : aucune fin de pouls, hab ne bouge que par les naissances
-  while (monde.tic < 59) {
+  // la scène de référence est de l'acte I : l'habituation n'y joue pas (sel.js), hab ne bouge que par les naissances
+  assert.ok(!(monde.etat.acte >= 2));
+  while (monde.tic < 600) {
     avancer(monde);
     const apres = vivantes();
     for (const i of apres) if (!avant.has(i)) nees.add(i);

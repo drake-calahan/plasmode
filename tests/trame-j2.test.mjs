@@ -196,7 +196,10 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 });
   assert.equal(F.CAUSES_PERTE.objectifManque, 4);
   assert.deepEqual(F.ACTES_SORT, { devorer: 1, epargner: 2 });
-  assert.deepEqual(F.GENRES_ANNONCE, { prelevement: 1, lampe: 2 });
+  // (refondu au lot L1 du J3, J3-61 : les genres 3, sel posé, et 4, antibiotique, du laborantin de l'acte II, partie 4
+  // § 2.2, s'ajoutent ; forme d'avant : assert.deepEqual(F.GENRES_ANNONCE, { prelevement: 1, lampe: 2 }) ; les codes 1 et
+  // 2 restent)
+  assert.deepEqual(F.GENRES_ANNONCE, { prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
   assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5 });
   const codes = F.disposition(4, 4).codes;
   for (const nom of ['genresIntention', 'categoriesMarque', 'causesJeton', 'actesSort', 'genresAnnonce', 'causesHumeur'])

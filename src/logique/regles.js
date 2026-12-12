@@ -44,6 +44,7 @@ import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
 import { fonteRendre, installerRendre } from './rendre.js';
+import { installerSel, autodigerer, habituer } from './sel.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
@@ -105,6 +106,8 @@ export function installerRegles(monde, options = {}) {
   installerCorps(monde);
   // les colonies et la Retenue (retenue.js, lot C2 du jalon 3) : champs d'organisme retenue et retenueSuivi, travail
   installerRetenue(monde);
+  // le sel et l'habituation de l'acte II (sel.js ; cahier du J3, partie 4 § 2.3, lot L1) : champs sel (sol) et hab
+  installerSel(monde);
   installerPouls(monde);
   installerTransport(monde);
   installerVeines(monde);
@@ -177,6 +180,8 @@ function etapeLieu(monde) {
   // avant le transport et le tissu qui lisent la zone gelée
   const nO = monde.organismes.length;
   for (let o = 1; o < nO; o++) if (monde.organismes[o].etatJ2 !== undefined) horlogeInterne(monde, o);
+  // J3-61 (cahier du J3, § 3.3, étape 3, en dernier) : l'autodigestion des cellules sur le sel (sel.js ; acte II)
+  autodigerer(monde);
 }
 
 function etapeTerritoires(monde) {
@@ -190,6 +195,8 @@ function etapeRivales(monde) {
 }
 
 function finDePouls(monde) {
+  // J3-61 (cahier du J3, § 3.3, étape 19, en tête ; DA-7 : après le bilan) : l'habituation au sel (sel.js ; acte II)
+  habituer(monde);
   etapeExpression(monde);
   evaluerMarques(monde);
   const nO = monde.organismes.length, sortie = monde.travail.apercus;

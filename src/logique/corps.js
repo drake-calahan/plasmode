@@ -282,6 +282,10 @@ export function etatMondeJ2(monde) {
       points: 0, niveau: 0, plafond: 0, finRonde: 1799, vigilanceDepart: 0, devoresAPorter: 0, accumulateurs: {},
       annonces: lignes(ANNONCES_MAX, () => ({ genre: 0, tAnnonce: -1, tEffet: -1, fin: -1, cible: -1, cx: -1, cy: -1, n: 0, c0: -1, c1: -1, c2: -1, etat: 0 })),
     },
+    // les interventions 2 (sel) et 3 (antibiotique) du laborantin de l'acte II (cahier du J3, partie 4 § 2.2 ; lot L1),
+    // copiées du lieu par configurerObservateur : rayon et durée (0, pas d'intervention), perte de P × perte10/10 ; à
+    // part de l'observateur, pour que celui de La lampe garde son empreinte
+    interventions: { selRayon: 0, selDuree: 0, abRayon: 0, abDuree: 0, abPerte10: 10 },
     sorti: nombres(monde.K),
     poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1 })),
     mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
