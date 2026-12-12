@@ -32,6 +32,7 @@ import { creerExpert, evaluerExpert, choisirExpert } from '../src/jeu/automates/
 import { goal } from '../src/logique/lieux/objectifs.js';
 import { coeurDeDepart } from '../src/logique/coeur.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
+import { REGLAGES } from '../src/logique/parametres.js';
 
 /** Le lot qui livre les données de chaque lieu de l'acte II (§ 7.1). */
 export const LOT_DU_LIEU = Object.freeze({ dedale: 'L2', carmin: 'L3', fievre: 'L4', merdesel: 'L5', troiscoeurs: 'L6', etau: 'L7' });
@@ -71,13 +72,22 @@ export function enteteActe2(o, outil = 'arene') {
   };
 }
 
-// les commandes qui portent chaque notion, pour fermer une notion au joueur seul (une rivale du lieu s'en sert)
-const COMMANDES_NOTION = Object.freeze({
-  appel: ['appeler', 'remplacer'], poussee: ['pousser'], coupe: ['couper'], morsure: ['mordre'], traiter: ['traiter'],
-  rendre: ['rendre'], deplacerCoeur: ['deplacerCoeur'], retenue: ['retenue'],
+// La notion qui porte chaque commande, pour fermer une notion au joueur seul (une rivale du lieu s'en sert) : celle que
+// vérifie l'exécuteur de la commande dans src/logique/commandes.js (fermee(monde, c, notion)) ; un Appel de type « soin »
+// ou « route » porte la notion du même nom, un réglage la notion de son paramètre (REGLAGES). Contre-épreuve du lot A1
+// (docs/v2/j3/contre-a1.md, D2) : à 7ebdc92, la table allait de la notion aux commandes et oubliait rappeler, exprimer,
+// soin et route ; et une notion sans commande connue (troc, pacte, citerne, sphincter, relais…) ne filtrait rien, le bras
+// privé jouant comme le muni. Une telle notion est désormais refusée (fermerNotion) ; ses commandes s'ajoutent ici avec
+// son lot.
+const NOTION_DE_COMMANDE = Object.freeze({
+  appeler: c => (c.typeAppel === 'soin' || c.typeAppel === 'route' ? c.typeAppel : 'appel'), remplacer: () => 'appel', rappeler: () => 'appel',
+  couper: () => 'coupe', regler: c => c.parametre, deplacerCoeur: () => 'deplacerCoeur', rendre: () => 'rendre', pousser: () => 'poussee',
+  mordre: () => 'morsure', traiter: () => 'traiter', exprimer: () => 'exprimer', retenue: () => 'retenue',
 });
-const REGLAGES_NOTION = Object.freeze(['cran', 'curiosite', 'garde']);
-const interdite = (notion, c) => c !== null && ((COMMANDES_NOTION[notion] ?? []).includes(c.type) || (c.type === 'regler' && REGLAGES_NOTION.includes(notion) && c.parametre === notion));
+/** Les notions que l'arène sait fermer au joueur seul : celles d'une commande (NOTION_DE_COMMANDE) et les réglages. */
+export const NOTIONS_FERMABLES_AU_JOUEUR = Object.freeze([...new Set(['appel', 'soin', 'route', 'coupe', ...Object.keys(REGLAGES), 'deplacerCoeur',
+  'rendre', 'poussee', 'morsure', 'traiter', 'exprimer', 'retenue'])]);
+const interdite = (notion, c) => c !== null && Object.hasOwn(NOTION_DE_COMMANDE, c.type) && NOTION_DE_COMMANDE[c.type](c) === notion;
 
 // l'expert (horizon H) qui ne joue aucune commande de la notion fermée (une rivale du lieu s'en sert)
 function creerExpertFerme(H, notion) {
@@ -99,12 +109,14 @@ function creerExpertFerme(H, notion) {
 
 /**
  * Ferme la notion `notion` dans les données `source` (copie) : rend { source, auJoueur } ; auJoueur vrai quand une rivale
- * s'en sert (la notion reste au lieu, fermée au joueur par son automate). RefusArene si le lieu ne l'ouvre pas.
+ * s'en sert (la notion reste au lieu, fermée au joueur par son automate). RefusArene si le lieu ne l'ouvre pas, ou si
+ * une rivale s'en sert et que l'arène ne sait pas la fermer au joueur seul (NOTIONS_FERMABLES_AU_JOUEUR).
  */
 export function fermerNotion(source, notion) {
   const d = structuredClone(source);
   if (!(d.notions ?? []).includes(notion)) throw new RefusArene(`arène : --fermer ${notion} : le lieu « ${d.nom} » n'ouvre pas cette notion (${(d.notions ?? []).join(', ')})`);
   const auJoueur = (d.rivales ?? []).some(r => (r.notions ?? []).includes(notion));
+  if (auJoueur && !NOTIONS_FERMABLES_AU_JOUEUR.includes(notion)) throw new RefusArene(`arène : --fermer ${notion} : une rivale du lieu « ${d.nom} » s'en sert, et l'arène ne sait la fermer au joueur seul (aucune commande connue de cette notion ; ses commandes viennent avec son lot, NOTION_DE_COMMANDE de tools/arene-acte2.mjs)`);
   if (!auJoueur) d.notions = d.notions.filter(n => n !== notion);
   return { source: d, auJoueur };
 }
