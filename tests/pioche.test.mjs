@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   creerPartie, avancerPartie, mondeDe, evenements, etatPartie, choisirCarte, soumettreJoueur, journal, empreintePartie, porteePartie,
 } from '../src/jeu/partie.js';
-import { ALLELES, dansLot } from '../src/logique/evolution/alleles.js';
+import { LOT_PREMIERE_PIOCHE, dansLot } from '../src/logique/evolution/alleles.js';
 import { hash32 } from '../src/logique/evolution/genome.js';
 import { biomasse, SEUIL_PERTE } from '../src/logique/evolution/pioche.js';
 
@@ -74,7 +74,10 @@ test('pioche : tirage par hash32(graine, rang, i) dans le lot, sans doublon ni a
     const P = partie({ graine, avant: m => { m.organismes[1].genome[0] = 3; } }); jusquALaVictoire(P);
     const m = mondeDe(P), cartes = m.etatJ2.pioche.cartes.filter(c => c.locus >= 0);
     // la règle écrite : à chaque rang i, les allèles du lot ni portés ni déjà tirés, rangés par (locus, allèle)
-    const restants = ALLELES.filter(a => !(a.locus === 0 && a.allele === 3)).map(a => [a.locus, a.allele]);
+    // (lot E1 du J3, partie 3 § 2.1 et § 2.5) le lot de la première pioche reste celui du J2 : LOT_PREMIERE_PIOCHE, ALLELES
+    // étant devenu le lot de l'acte II (21). Refondu une fois ; forme d'avant :
+    //   const restants = ALLELES.filter(a => !(a.locus === 0 && a.allele === 3)).map(a => [a.locus, a.allele]);
+    const restants = LOT_PREMIERE_PIOCHE.filter(a => !(a.locus === 0 && a.allele === 3)).map(a => [a.locus, a.allele]);
     cartes.forEach((c, i) => {
       assert.ok(dansLot(c.locus, c.allele));
       assert.equal(c.greffe, 0, 'aucune greffe à l\'acte I : la 4e carte vient des locus');

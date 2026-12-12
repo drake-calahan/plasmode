@@ -7,7 +7,7 @@ import {
   LOCUS, NOMS_LOCUS, L_PLASTICITE, L_RYTHME, L_LARGEUR, L_PAROI, L_METABOLISME, SAUVAGE, hash32,
 } from '../src/logique/evolution/genome.js';
 import {
-  ALLELES, PC, PC_TAILLE, jeuSauvage, jeuGenome, appliquerJeu, allele, dansLot, periodeArythmie,
+  LOT_PREMIERE_PIOCHE, PC, PC_TAILLE, jeuSauvage, jeuGenome, appliquerJeu, allele, dansLot, dansPremierePioche, periodeArythmie,
 } from '../src/logique/evolution/alleles.js';
 import { creerPartie, avancerPartie, porteePartie, mondeDe } from '../src/jeu/partie.js';
 
@@ -20,19 +20,29 @@ test('génome : 8 locus nommés, de 0 (sauvage) à 3', () => {
   assert.equal(SAUVAGE, 0);
 });
 
+// (lot E1 du J3, partie 3 § 2.1) ALLELES est devenu le lot de l'acte II (21 allèles, J3-40) ; le lot de la première
+// pioche, qui reste celui du J2 (partie 3 § 2.5), est LOT_PREMIERE_PIOCHE (les 11 allèles de l'acte I). Refondu une fois ;
+// forme d'avant :
+//   assert.equal(ALLELES.length, 11);
+//   const noms = ALLELES.map(a => `${NOMS_LOCUS[a.locus]}.${a.allele}.${a.nom}`);
+//   …
+//   for (const a of ALLELES) assert.ok(dansLot(a.locus, a.allele));
+//   assert.ok(!dansLot(L_PAROI, 1) && !dansLot(L_METABOLISME, 3) && !dansLot(L_PLASTICITE, 0) && !dansLot(5, 1));
+//   assert.equal(allele(L_RYTHME, 2).nom, 'Bradycarde');
+//   assert.equal(allele(L_PAROI, 1), null);
 test('génome : le lot de la première pioche compte 11 allèles, Paroi et les locus sans aperçu en sont absents', () => {
-  assert.equal(ALLELES.length, 11);
-  const noms = ALLELES.map(a => `${NOMS_LOCUS[a.locus]}.${a.allele}.${a.nom}`);
+  assert.equal(LOT_PREMIERE_PIOCHE.length, 11);
+  const noms = LOT_PREMIERE_PIOCHE.map(a => `${NOMS_LOCUS[a.locus]}.${a.allele}.${a.nom}`);
   assert.deepEqual(noms, [
     'plasticite.1.Maillée', 'plasticite.2.Fidèle', 'plasticite.3.Tranchante',
     'rythme.1.Tachycarde', 'rythme.2.Bradycarde', 'rythme.3.Arythmie',
     'largeur.1.Filamenteuse', 'largeur.2.Nappe', 'largeur.3.Éclaireuse',
     'metabolisme.1.Fermentation', 'metabolisme.2.Charognard',
   ]);
-  for (const a of ALLELES) assert.ok(dansLot(a.locus, a.allele));
-  assert.ok(!dansLot(L_PAROI, 1) && !dansLot(L_METABOLISME, 3) && !dansLot(L_PLASTICITE, 0) && !dansLot(5, 1));
+  for (const a of LOT_PREMIERE_PIOCHE) assert.ok(dansPremierePioche(a.locus, a.allele) && dansLot(a.locus, a.allele));
+  assert.ok(!dansPremierePioche(L_PAROI, 1) && !dansPremierePioche(L_METABOLISME, 3) && !dansPremierePioche(L_PLASTICITE, 0) && !dansPremierePioche(5, 1));
   assert.equal(allele(L_RYTHME, 2).nom, 'Bradycarde');
-  assert.equal(allele(L_PAROI, 1), null);
+  assert.ok(!LOT_PREMIERE_PIOCHE.includes(allele(L_PAROI, 1)), 'Paroi hors de la première pioche');
 });
 
 test('génome : le jeu sauvage (μ 1,25, Qh 9 ; battement 6 s ; front 0,5 + 2φ ; entretien 0,010)', () => {

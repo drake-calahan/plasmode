@@ -12,7 +12,7 @@ import {
 } from '../src/interface/hud.js';
 import { nomCarte, reversCarte } from '../src/interface/textes/acte1.js';
 import { LEXIQUE } from '../src/interface/textes/lexique.js';
-import { ALLELES } from '../src/logique/evolution/alleles.js';
+import { ALLELES, LOT_PREMIERE_PIOCHE } from '../src/logique/evolution/alleles.js';
 import { creerLecteur, coderStructure, coderEtat, TYPES_STRUCTURE, GENRES_INTENTION, GENRES_ANNONCE, CAUSES_JETON, VIDE } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
@@ -214,13 +214,19 @@ test('I3 : la carte « Fin de l\'acte I » — sort d\'Azur, profil des marques,
 
 test('décision 92 (d) : le nom de chaque carte suit le lot des allèles, et chaque allèle du lot a son revers écrit', () => {
   const revers = new Set();
-  for (const a of ALLELES) {
+  // (lot E1 du J3, partie 3 § 2.1) ALLELES est devenu le lot de l'acte II (21) ; les noms et revers des 10 allèles neufs
+  // sont de l'écran de l'acte II (lot I3, partie 5) : l'essai garde le lot de la première pioche, LOT_PREMIERE_PIOCHE (les
+  // 11 du J2). Refondu une fois ; forme d'avant :
+  //   for (const a of ALLELES) {
+  //   …
+  //   assert.equal(revers.size, LOT_PREMIERE_PIOCHE.length, 'un revers par allèle');
+  for (const a of LOT_PREMIERE_PIOCHE) {
     assert.equal(nomCarte(a.locus, a.allele), `${LEXIQUE.Locus[a.locus]} · ${a.nom}`, `(${a.locus}, ${a.allele})`);
     const r = reversCarte(a.locus, a.allele);
     assert.ok(typeof r === 'string' && r.length > 20, `revers de ${a.nom} : ${r}`);
     revers.add(r); garder(r);
   }
-  assert.equal(revers.size, ALLELES.length, 'un revers par allèle');
+  assert.equal(revers.size, LOT_PREMIERE_PIOCHE.length, 'un revers par allèle');
 });
 
 test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytique, chiffres d\'arène à 5, 10 et 15 min contre le sauvage, planche A/B ; toucher l\'ouvre en grand', () => {
