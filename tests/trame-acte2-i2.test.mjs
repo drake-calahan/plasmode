@@ -102,8 +102,10 @@ test('J3-85 (44) : objectifActe égale l\'état de l\'objectif de l\'acte II (si
     const d = lieuCouloir(); d.objectif = ob;
     const P = PARTIE.creerPartie(d, { graine: 1 }), monde = PARTIE.mondeDe(P);
     let vus = 0;
+    // (forme de 4a08160 : « while (monde.tic < tic) PARTIE.avancerPartie(P, 1) », qui ne finit pas quand l'issue est
+    // décidée — stock et sain à a = 1 200 : avancerPartie ne joue plus aucun tic ; la boucle s'arrête à l'issue)
     for (const tic of [1, 61, 600, 1201, 1801, 1900]) {
-      while (monde.tic < tic) PARTIE.avancerPartie(P, 1);
+      while (monde.tic < tic && PARTIE.avancerPartie(P, 1) > 0);
       PARTIE.republierTrame(P);
       const t = PARTIE.prendreTrame(P), v = lecteur.lire(t.buffer);
       assert.deepEqual(Array.from(v.objectifActe), attendu44(monde), `${type}, tic ${monde.tic}`);
@@ -112,6 +114,7 @@ test('J3-85 (44) : objectifActe égale l\'état de l\'objectif de l\'acte II (si
       PARTIE.rendreTrame(P, t.buffer);
     }
     assert.equal(vus, 6);
+    assert.ok(monde.tic >= 61, `${type} : au moins un pouls joué (tic ${monde.tic})`);
   }
   // Éveil (acte I, flocons) : 0 partout
   const P = PARTIE.creerPartie(eveil(), { graine: 1 });
