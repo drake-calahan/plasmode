@@ -656,3 +656,20 @@ test('fumée : tools/sondes/mutations-i2.mjs (lot I2) trouve chaque motif une fo
   assert.equal(noeud(['tools/sondes/mutations-i2.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-i2.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
+
+// Lot C3 (décision 78 f) : la sonde des deux cœurs du test du § 4 (J3-08, point 3, variante c ; lot-c3.md), dont le
+// rapport cite les tics « trésor plein » et « repu » de chaque cœur selon la taille du disque et la place du second cœur.
+// Mutations qui doivent faire échouer l'essai : la sonde absente ; une ligne sans ses champs ; le second cœur oublié (un
+// seul cœur jugé) ; un usage faux accepté.
+test('fumée : tools/sondes/deux-coeurs-c3.mjs (lot C3, J3-08 point 3 c) rend, par disque, décalage et graine, les tics du trésor plein et du repu de chaque cœur', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/deux-coeurs-c3.mjs', RACINE, '--cellules=200', '--decalages=4', '--graines=1', '--tics=900', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.cellules, x.decalage, x.graine]), [[200, 4, 1]]);
+  const [x] = l;
+  for (const k of ['plein', 'repu', 'ecart']) assert.ok(Array.isArray(x[k]) && x[k].length === 2 && x[k].every(Number.isInteger), `${k} : ${x[k]}`);
+  assert.ok(x.plein.every(t => t > 0 && t <= 900), `trésors pleins avant 900 tics : ${x.plein}`);
+  assert.deepEqual(x.ecart, x.repu.map((t, h) => t < 0 ? -1 : t - x.plein[h]));
+  assert.equal(noeud(['tools/sondes/deux-coeurs-c3.mjs', RACINE, '--decalages=0']).status, 2);
+  assert.equal(noeud(['tools/sondes/deux-coeurs-c3.mjs', RACINE, '--inconnu']).status, 2);
+});
