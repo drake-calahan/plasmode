@@ -6,6 +6,10 @@
 //   J3-62 (a) compter le corps délié ; (b) lire coeurs[0] au lieu du drapeau ; (c) oublier le plancher ; (d) ne pas
 //         remettre rive à 0 ; (e) compter un gisement de exclus ;
 //   J3-83 (a) prix rendu au stock ; (b) pas fait sous 2 S ; (c) cible hors du corps acceptée ; (d) deux pas par seconde.
+// Après la contre-épreuve (docs/v2/j3/contre-l1.md), cinq de plus : S61f (repose d'un sel encore actif ôtée, sa C8) ; S61g
+// (perte d'autodigestion hors des Pertes, sa C11) ; O62f (sortie : un chemin introuvable lu comme une victoire, D1) ; O62g
+// (sortie : L par ouverte(), les cases d'un organisme barrent le chemin, D1) ; D83e (prix pris avant de savoir la case
+// suivante libre, sa C4).
 //
 // Usage : node tools/sondes/mutations-l1.mjs <copie> [--json] [--seules=S61a,O62b,…]
 //         node tools/sondes/mutations-l1.mjs <dépôt> --verifier [--json]
@@ -32,6 +36,10 @@ const MUTATIONS = [
     'g = plusExtrait(monde, A, true);', 'g = plusExtrait(monde, A, false);', SEL],
   ['S61e', 'J3-61 (e) : sel du lieu effacé à la fin de l\'intervention', 'src/logique/observateur.js',
     'const sel = monde.sel, masque = ~SEL.pose & 0xff;', 'const sel = monde.sel, masque = 0;', SEL],
+  ['S61f', 'J3-61 : repose d\'un sel encore actif ôtée de retirerSelPose (contre-épreuve, C8)', 'src/logique/observateur.js',
+    'if (An[r].genre === GENRE_SEL && An[r].etat === 1) poserSel(monde, An[r]);', 'if (false) poserSel(monde, An[r]);', SEL],
+  ['S61g', 'J3-61 : perte d\'autodigestion hors des Pertes de l\'organisme (contre-épreuve, C11)', 'src/logique/sel.js',
+    'brule[k] += q; cu.pertes[k] += q;', 'brule[k] += q;', SEL],
   ['O62a', 'J3-62 (a) : compter le corps délié (toutes les cellules de l\'organisme semées)', 'src/logique/lieux/objectifs-acte2.js',
     '    vu[c] = gen; dist[c] = 0; file[fin++] = c;\n  }\n',
     '    vu[c] = gen; dist[c] = 0; file[fin++] = c;\n  }\n  for (let a = 0; a < org.n; a++) { const c = org.liste[a]; if (vu[c] !== gen) { vu[c] = gen; dist[c] = 0; file[fin++] = c; } }\n', OBJ],
@@ -43,6 +51,11 @@ const MUTATIONS = [
     '  else { E.debut = -1; E.tenus = 0; }', '  else { /* (mutation) */ }', OBJ],
   ['O62e', 'J3-62 (e) : compter un gisement de exclus', 'src/logique/lieux/objectifs-acte2.js',
     ' && !ob.exclus.includes(g - 1)', '', OBJ],
+  ['O62f', 'J3-62 : sortie, un chemin introuvable lu comme une victoire (contre-épreuve, D1)', 'src/logique/lieux/objectifs-acte2.js',
+    "if (horsDisque(H.cellule, monde.L, o.zone)) { issue = 1; break; }\n      const l = longueurSortie(monde, H.cellule, o.zone);",
+    "const l = longueurSortie(monde, H.cellule, o.zone);\n      if (l <= 0) { issue = 1; break; }", OBJ],
+  ['O62g', 'J3-62 : sortie, L par ouverte() (les cases d\'un organisme barrent le chemin) (contre-épreuve, D1)', 'src/logique/lieux/objectifs-acte2.js',
+    '(mur[j] | mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0', '!ouverte(monde, i, d)', OBJ],
   ['D83a', 'J3-83 (a) : prix du pas rendu au stock (la provision de la cellule) au lieu du brûlé', 'src/logique/coeur.js',
     'monde.brule[0] += PRIX_PAS_COEUR;', 'monde.provision[0][H.cellule] += PRIX_PAS_COEUR;', DEP],
   ['D83b', 'J3-83 (b) : pas fait sous 2 S', 'src/logique/coeur.js',
@@ -51,6 +64,9 @@ const MUTATIONS = [
     "  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }\n", '', DEP],
   ['D83d', 'J3-83 (d) : deux pas par seconde (tics ≡ 4 et ≡ 9)', 'src/logique/coeur.js',
     '  if (neuf) avancerDeplacements(monde);', '  if (neuf || monde.tic % 10 === 4) avancerDeplacements(monde);', DEP],
+  ['D83e', 'J3-83 : prix pris avant de savoir la case suivante libre d\'un autre cœur (contre-épreuve, C4)', 'src/logique/coeur.js',
+    '      if (occupe) continue;\n      H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR;\n',
+    '      H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR;\n      if (occupe) continue;\n', DEP],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
