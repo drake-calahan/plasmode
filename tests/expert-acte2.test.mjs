@@ -22,7 +22,7 @@ import { naitre } from '../src/logique/corps.js';
 import { candidatsExpert, evaluerExpert, deciderExpert } from '../src/jeu/automates/expert.js';
 import { COMMANDES } from '../src/logique/commandes.js';
 import { prevoirColonie, SUIVI_LARGEUR, SU_DEMANDE_DER } from '../src/logique/retenue.js';
-import { jouerPartieActe2 } from '../tools/arene-acte2.mjs';
+import { jouerPartieActe2, lieuChargeable, lireLieuActe2, RefusArene } from '../tools/arene-acte2.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
 
 const proche = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -160,5 +160,25 @@ test('A1 (5) : l\'expert pose au moins un deplacerCoeur sur chacune des graines 
     const l = jouerPartieActe2({ source: lieuCouloir(), graine, automate: 'expert', duree: 1500 });
     assert.ok((l.commandes.deplacerCoeur ?? 0) >= 1, `graine ${graine} : ${JSON.stringify(l.commandes)}`);
     assert.ok(l.pasCoeur >= 1, `graine ${graine} : ${l.pasCoeur} pas`);
+  }
+});
+
+// Contre-épreuve du lot A1 (docs/v2/j3/contre-a1.md, m2) : le § 7.1 demande « un essai de l'expert à Le dédale qui pose au
+// moins un deplacerCoeur sur 5 graines » ; Le dédale vient du lot L2, qui dépend de A1, et A1 (5) se joue sur la scène de
+// substitution (écart E1 de lot-a1.md). Cet essai est la lettre du § 7.1, armé pour L2 : tant que
+// src/logique/lieux/dedale.json manque, il vérifie que l'arène refuse le lieu en nommant L2 (comme A1 (2) pour les lieux
+// non livrés) ; dès que L2 pose les données, il joue l'expert à Le dédale sur les graines 1 à 5, sur toute la durée du
+// lieu, et chacune doit poser au moins un deplacerCoeur et faire faire au cœur au moins un pas commandé. Mutation qui doit
+// le faire échouer, à Le dédale : le candidat deplacerCoeur ôté (X1a).
+test('A1 (5, dédale) : à Le dédale (lot L2), l\'expert pose au moins un deplacerCoeur sur chacune des graines 1 à 5 ; avant L2, le lieu est refusé en nommant L2', () => {
+  if (!lieuChargeable('dedale')) {
+    assert.throws(() => lireLieuActe2('dedale'), e => e instanceof RefusArene && /« dedale » n'est pas encore livré.*lot L2/.test(e.message));
+    return;
+  }
+  const source = lireLieuActe2('dedale');
+  for (let graine = 1; graine <= 5; graine++) {
+    const l = jouerPartieActe2({ source, graine, automate: 'expert', lieu: 'dedale' });
+    assert.ok((l.commandes.deplacerCoeur ?? 0) >= 1, `Le dédale, graine ${graine} : ${JSON.stringify(l.commandes)}`);
+    assert.ok(l.pasCoeur >= 1, `Le dédale, graine ${graine} : ${l.pasCoeur} pas`);
   }
 });
