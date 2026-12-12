@@ -167,8 +167,133 @@ les cinq prises. Les mutations de J3-63 et J3-84 ne sont pas nommées par le cah
 10. **Registre des recalages** : la liste des lieux livrés et de leurs commits est tenue dans le registre (tableau
     « Livraisons »), qu'un lot de livraison remplit ; un levier « directeur » est reconnu au mot dans sa colonne.
 11. `ambitions` et `objectifVariante` ne sont pas exigés à l'acte 2 par le chargeur (vérifiés s'ils sont donnés).
+12. **Pas du cœur bloqué** (contre-l1.md, m3 a) : un autre cœur sur la case suivante fait attendre le pas de
+    `deplacerCoeur`, sans rien prendre au trésor ; le pas reprend quand la case se libère (essai b63c935, § 8). Le cahier
+    ne dit rien de ce cas.
+13. **Une annonce par ronde** (contre-l1.md, m3 b) : au niveau ≥ 2, le sel ou l'antibiotique **remplace** la lampe de la
+    ronde ; le cahier numérote les interventions par niveau sans dire si la lampe s'y ajoute. Proposition : garder une
+    seule annonce par ronde (une intervention par fin de ronde, comme au J2).
+14. **Ligne « Autodigestion » des Pertes** (contre-l1.md, m2 ; partie 4 § 2.3 : « va au brûlé, sur une ligne
+    « Autodigestion » des Pertes ») : L1 met la perte aux Pertes de l'organisme sans ligne propre (§ 4). Proposition : un
+    cumul `autodigestion[k]`, compté dans `pertes`, posé par le lot qui écrit le bilan de l'acte II à l'écran (partie 5),
+    après mesure de son effet sur les journaux du J2 (une clé de plus dans `org.etat.cumul`, comme le drapeau `depart`).
+15. **Objectif `sortie` sans chemin** (§ 8, D1) : un cœur que les murs enferment n'a aucun chemin vers le dehors ;
+    l'avancement vaut alors 0 et l'objectif reste en cours (défaite au tic `avant` s'il est donné). Le cahier ne fixe
+    pas ce cas ; aucun lieu prévu ne le produit (les murs ne changent pas en partie).
 
 ## 7. Coût
 
 Aucun run de CI ; aucune poussée vers `essais/**` ni `batteries/**` : 0 heure-cœur au plafond des runs. Travail local au
 conteneur, estimé des durées des commandes × processus : voir `docs/v2/j3/batteries/budget.md`.
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j3/contre-l1.md (69ca9f1), verdict **non tenu** : D1 majeur, mineurs m1 à m5. Chaque défaut a été
+rejoué avant d'être traité. Méthode : l'essai d'abord, vu en échec, commis seul ; puis le code dans un autre commit. Toutes
+les durées sont prises **sous charge** (4 cœurs partagés, `nice -n 19`).
+
+| Défaut | Rejoué | Essai (commit) | Code (commit) | Issue |
+|---|---|---|---|---|
+| D1 (majeur) : `sortie` gagné sans sortir | oui | af0aed7 (vu en échec), faa57cb | 8ed1218 | corrigé ; J3-62 « en cours » jusqu'à sa seconde contre-épreuve |
+| m1 : deux sels de suite sans essai | oui (C8 survit, 0 sur 11) | b63c935 | aucun (le code est juste) | couvert ; S61f prise |
+| m2 : Pertes de l'autodigestion sans essai | oui (C11 survit, 0 sur 11) | b63c935 | aucun | couvert ; S61g prise ; ligne « Autodigestion » au directeur (§ 6, point 14) |
+| m3 : case occupée sans essai, deux choix non portés | oui (C4 survit, 0 sur 6) | b63c935 | aucun | couvert ; D83e prise ; choix au § 6, points 12 et 13 |
+| m4 : essais refondus dans des commits de code | oui (`git show --stat`) | — | — | refusé : l'historique de `j3` ne se réécrit pas ; au directeur |
+| m5 : bloc du J2 reconnu à la longueur de la vue | oui | — | — | refusé ici : à trancher au branchement du conteneur (partie 5) ; au directeur |
+
+### 8.1 D1 : `sortie` se gagne par la position du cœur de départ
+
+**Rejoué.** `nice -n 19 node <carnet>/contre-l1/sonde-sortie.mjs <dépôt>` (la sonde de la contre-épreuve, hors dépôt) à 69ca9f1 : « tic 0 : cœur de départ
+(52, 52), d² = 0 (rayon² 400), issue {"etat":"gagne","tic":0,"cause":"objectif"} » ; avec `--sans-coupe`, « enCours ».
+
+**Racine.** `longueurSortie` rendait 0 pour deux cas : le cœur hors du disque, et « aucun chemin » ; `evaluerActeII` lisait
+`l === 0` comme une victoire. Le parcours passait par `ouverte()`, qui refuse d'entrer dans une case d'un organisme depuis
+une case vide (monde.js, l. 214 à 217) : la case vidée en travers du couloir, la branche au-delà restée au joueur fermait
+le chemin. Le cahier (partie 4 § 2.4) sépare les deux : la victoire est « la cellule du cœur de départ hors du disque
+(dx² + dy² > rayon²) » ; l'avancement est 1 − L/L0, « L étant la longueur du plus court chemin à pied, entre les murs ».
+
+**Essai** (af0aed7, `tests/objectifs-acte2.test.mjs`, rien d'ôté) : une salle et un couloir d'une case sur la maille
+d'Éveil à l'acte II ; (a) le corps étiré dans le couloir, une case vidée en (64, 52), la branche au-delà au joueur :
+`sortie` reste en cours et l'avancement ne change pas ; (b) des cellules détachées du joueur en travers du couloir ; (c) un
+mur en travers du couloir : jamais gagné, perdu au tic `avant` ; (d) d² = rayon² dedans, d² > rayon² dehors. Vu en échec :
+« coupe en travers du couloir, cœur en (52, 52) : {"etat":"gagne","tic":20,"cause":"objectif"} 'gagne' !== 'enCours' ».
+Essai de plus (faa57cb) : le cœur posé en (62, 52), L = 11 pour L0 = 21, une case vidée devant lui ne change pas
+l'avancement (il vise un parcours que les cases d'un organisme barrent, mutation O62g).
+
+**Code** (8ed1218, `src/logique/lieux/objectifs-acte2.js`) : la victoire se lit sur `horsDisque(cellule du cœur de
+départ)` ; `longueurSortie` suit les pas que seul un mur ferme (une diagonale l'est si l'une de ses deux cellules de coin
+est un mur, comme dans `ouverte()` pour les murs, et comme le « BFS sur la grille, 8 voisines, diagonale fermée » de
+l'automate du Dédale, § 3.5) ; elle rend −1 sans chemin, ce qui n'avance rien et ne gagne jamais (§ 6, point 15). L0 se
+calcule de même à l'entrée du lieu : un organisme (le joueur ou une rivale) ne le change plus.
+
+**Après.** La sonde de la contre-épreuve rend « enCours » aux tics 0 à 30 avec la coupe. `tests/objectifs-acte2.test.mjs` :
+10 sur 10 ; avec `lieux-acte2`, `deplacer-coeur` et `objectifs` : 47 sur 47 (avant faa57cb).
+
+### 8.2 m1 à m3 : trois essais neufs
+
+Le code était juste (la contre-épreuve le montrait par sonde) ; il manquait les essais. Essais seuls, b63c935, rien d'ôté :
+
+- `tests/laborantin-acte2.test.mjs` (m1) : deux interventions 2 de suite, la seconde sur la colonie (G5), disques
+  recoupés ; à la fin de la première, le disque de la seconde seul reste posé, le sel du lieu intact ; puis le second
+  disque est retiré ; matière exacte à chaque tic ;
+- `tests/sel-habituation.test.mjs` (m2) : la perte d'autodigestion entre à `cumul.pertes`, et à `cumul.pertesDelie` pour
+  une cellule déliée seulement ;
+- `tests/deplacer-coeur.test.mjs` (m3) : un pas bloqué par un autre cœur sur chaque case suivante attend sans rien prendre
+  au trésor, au brûlé ni aux Pertes ; la case libérée, il reprend pour 2 S.
+
+Vus en échec sous les mutations qui survivaient, dans une copie jetable de 8ed1218, une à la fois : C8 (repose ôtée de
+`retirerSelPose`) 1 échec sur 13 ; C11 (perte hors de `cu.pertes`) 1 sur 13 ; C4 (prix pris avant la case occupée) 1 sur
+7. Avec les essais d'avant, les trois survivaient (0 sur 11, 0 sur 11, 0 sur 6) : la reproduction de la contre-épreuve se
+retrouve.
+
+### 8.3 La sonde des mutations
+
+`tools/sondes/mutations-l1.mjs` porte cinq mutations de plus (ee9cef7 ; fumée refondue d'abord, faa57cb, vue en échec sur
+la liste des identifiants, forme d'avant citée) : S61f (C8), S61g (C11), O62f (sortie : un chemin introuvable lu comme une
+victoire), O62g (sortie : L par `ouverte()`), D83e (C4). Passe entière dans une copie jetable de faa57cb
+(`nice -n 19 node tools/sondes/mutations-l1.mjs <copie>`, 1 min 12 sous charge) : **19 sur 19 prises**.
+
+| Id | Échecs | Id | Échecs | Id | Échecs |
+|---|---|---|---|---|---|
+| S61a | 1 sur 13 | O62a | 2 sur 10 | D83a | 1 sur 7 |
+| S61b | 1 sur 13 | O62b | 1 sur 10 | D83b | 1 sur 7 |
+| S61c | 1 sur 13 | O62c | 1 sur 10 | D83c | 2 sur 7 |
+| S61d | 2 sur 13 | O62d | 2 sur 10 | D83d | 1 sur 7 |
+| S61e | 2 sur 13 | O62e | 1 sur 10 | D83e | 1 sur 7 |
+| S61f | 1 sur 13 | O62f | 1 sur 10 | | |
+| S61g | 1 sur 13 | O62g | 1 sur 10 | | |
+
+### 8.4 Refusés, et pourquoi
+
+- **m4** (refontes d'essais dans 1a9b119, ed1f04e et 98a4651) : rejoué, `git show --stat` le montre. C'est un écart à la
+  méthode (partie 5 § 8.1 : « une tâche tient en un commit ou en peu de commits sur `j3`, test d'abord »), mais il est
+  dans l'historique : le corriger demanderait de réécrire `j3`, ce que la règle de travail interdit (jamais de poussée
+  forcée sur `j3`). Les formes d'avant sont citées, et la contre-épreuve n'a rien trouvé d'affaibli. Toutes les
+  modifications d'essais de ces corrections sont dans des commits d'essais seuls (af0aed7, b63c935, faa57cb). Au
+  directeur : l'inscrire, comme la violation permanente de P0 (décision 69 f), si le registre des tâches doit l'excuser.
+- **m5** (bloc du J2 reconnu à la longueur de la vue) : rejoué (`sonde-bloc.mjs` : la vue de 58 octets est relue ; celle
+  de 74 octets lève « version 0 du bloc de l'acte II (1) »). Le bloc du J2 n'a pas d'octet de version (octet 0 : le rang ;
+  1 à 4 : la graine, `ecrireBlocCampagne`) : lu seul, rien ne le distingue d'un bloc de l'acte II suivi d'autre chose. Seul
+  le conteneur peut dire quel bloc il porte, et le branchement est le contrat avec la partie 5 (partie 4 § 4 : « le bloc
+  de sauvegarde, qui passe au-delà de 58 octets »), non fait par L1 (§ 3). Proposition au directeur : la version du
+  conteneur (PLSM) choisit le format, passé à `lireBlocCampagneII` par une option explicite, à la place de la longueur
+  restante ; à écrire par le lot de la partie 5 qui branche le bloc. Sans effet aujourd'hui (bloc non branché).
+
+### 8.5 Registres et mesures
+
+- `docs/v2/j3/criteres.json`, rendu par `node tools/verif-j3.mjs --criteres-md` : J3-62 repasse à « en cours » (seconde
+  contre-épreuve à faire) ; J3-61 et J3-83 restent « passe » (la contre-épreuve les tient), comptes d'essais et
+  mutations mis à jour. `node tools/verif-j3.mjs --registre --cahier <cahier>` : ok, 114 critères (7 passe, 9 en cours,
+  98 à faire).
+- `docs/v2/j3/taches.md` : le hash de la contre-épreuve (69ca9f1) reporté ; la ligne de L1-1 porte les corrections.
+  `node tools/verif-j3.mjs --taches` : ok, 0 violation ; attentes P0-2 et L1-1 (la seconde contre-épreuve de L1).
+- `nice -n 19 npm test` à ee9cef7 (registres compris) : 1 812 essais, 1 806 réussis, 6 échecs, 0 annulé, 0 sauté, 0 todo
+  (13 min 06 de mur, 38 min 06 de processeur, sous charge). Les six sont la dette nommée : coupe de tronc contournée et
+  vraie boucle (n° 390 et 391), exploration clairsemée (500), les deux famines du tiers lointain (502 et 503), « trésor :
+  à deux nutriments … base de non-régression prise à 05807ab » (1715). Aucun intermittent R2.
+- `nice -n 19 npm run verifier` : code 0 ; « recalages : 0 lieu livré, 0 clé changée, toutes inscrites » ;
+  « vérification : 199 fichiers, syntaxe correcte ». `tests/criteres-j3.test.mjs` et `tests/verif-j3.test.mjs` : 30 sur 30.
+- Aucun run de CI ; aucune poussée vers `essais/**` ni `batteries/**`.
+
+Au directeur, après ces corrections : la seconde contre-épreuve de J3-62 (D1), avant A1 ; les points 12 à 15 du § 6 ; m4
+et m5 (§ 8.4).
