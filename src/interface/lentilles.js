@@ -18,12 +18,12 @@ import {
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR,
+  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { LENTILLE_BESOINS } from './controle.js';
+import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
 export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
@@ -618,7 +618,9 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
 
 // (J3, § 2.2) L'index de la lentille Besoins dans la rotation du bouton Lentille (controle.js) : aucune 0, Flux 1,
 // Solidité 2, Besoins 3.
-export { LENTILLE_BESOINS };
+export { LENTILLE_BESOINS, LENTILLE_TRACES };
+/** (lot I2) L'opacité du voile de Traces sur une cellule à hab = 1 (le voile suit hab, de 0 à cette valeur). */
+export const OPACITE_TRACES = 0.6;
 /** (J3, § 2.2) Les crans de la teinte de Besoins : la satisfaction en P, bornée à [0, 1], arrondie au dixième. */
 export const CRANS_BESOINS = 10;
 /** Le cran de la teinte d'une satisfaction en P (CP_SAT, champ 36) : 0 à CRANS_BESOINS ; 0 pour une valeur non finie. */
@@ -639,8 +641,10 @@ export const TEINTES_BESOINS = Object.freeze(Array.from({ length: CRANS_BESOINS 
  *   La barre du Front commun (champ 39) est au lot I4.
  * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes et ses objets.
  */
-export function couchesActe2(vue, etat = {}, camera, { besoins = false, sortie = {} } = {}) {
+export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces = false, sortie = {} } = {}) {
   const e = etat ?? {};
+  // (lot I2) la lentille Traces, à part de Besoins (une seule lentille à la fois)
+  sortie.traces = traces && e.lentille === LENTILLE_TRACES && vue.selHab ? couchesTraces(vue, camera, sortie) : null;
   if (!(besoins && e.lentille === LENTILLE_BESOINS && vue.cellulesP)) { sortie.besoins = null; return sortie; }
   const B = (sortie.besoinsGardes ??= { cellules: [], reserve: [], stockMax: 0, p: { x: 0, y: 0 } });
   const W = vue.W, P = vue.proprio, CP = vue.cellulesP, ech = camera.echelle, L = camera.largeurEcran, H = camera.hauteurEcran, p = B.p;
@@ -658,6 +662,29 @@ export function couchesActe2(vue, etat = {}, camera, { besoins = false, sortie =
   B.stockMax = max;
   sortie.besoins = B;
   return sortie;
+}
+
+/**
+ * (J3, § 2.2 ; lot I2) La lentille Traces : `{ cellules: [{ i, x, y, l, sel, hab, opacite }] }`, une entrée par case dont
+ * le champ 43 (selHab) n'est pas nul et qui touche l'écran, dans l'ordre des cellules, centrée en (x, y), de côté l ;
+ * sel : la case porte du sel (bit 7 ; un point blanc au dessin) ; hab : bits 0 à 6 / 100 ; opacite : OPACITE_TRACES·hab
+ * (le voile). Le mucus du Dédale (tracesComplete) n'est pas fait (lot-i2.md). Objets repris d'un appel à l'autre.
+ */
+function couchesTraces(vue, camera, sortie) {
+  const T = (sortie.tracesGardes ??= { cellules: [], reserve: [], p: { x: 0, y: 0 } });
+  const W = vue.W, SH = vue.selHab, ech = camera.echelle, L = camera.largeurEcran, H = camera.hauteurEcran, p = T.p;
+  let n = 0;
+  for (let i = 0; i < vue.N; i++) {
+    const v = SH[i];
+    if (v === 0) continue;
+    const x = i % W, y = (i - x) / W;
+    centreDans(camera, x, y, p);
+    if (!(p.x + ech / 2 > 0 && p.x - ech / 2 < L && p.y + ech / 2 > 0 && p.y - ech / 2 < H)) continue;
+    const o = objet(T.reserve, T.cellules, n++), hab = (v & SH_HAB) / 100;
+    o.i = i; o.x = p.x; o.y = p.y; o.l = ech; o.sel = (v & SH_SEL) !== 0; o.hab = hab; o.opacite = OPACITE_TRACES * (v & SH_HAB) / 100;
+  }
+  tronquer(T.cellules, n);
+  return T;
 }
 
 // ---------------------------------------------------------------- le dessin

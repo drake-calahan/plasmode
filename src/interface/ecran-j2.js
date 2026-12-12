@@ -24,6 +24,8 @@ import { titreLieu } from './textes/campagne.js';
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 /** Les couleurs de la toile du J2 (cellules du fantôme, menaces, souches). */
 const COULEURS = {
+  // (lot I2) la lentille Traces : le voile de l'habituation, les points du sel
+  voileTraces: 'rgb(236, 230, 214)', selTraces: 'rgba(255, 255, 255, 0.9)',
   meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', region: 'rgba(240, 232, 205, 0.10)',
   solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)',
   stock: 'rgba(250, 244, 226, 0.7)',
@@ -159,7 +161,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (contre-épreuve du lot C2) le contexte du dessin en cours : traits et etiquette sont faites une fois, pas à chaque dessin
   let ctx = null;
   const optionsCouches = { solidite: 0, mesurer: largeurTexte, sortie: sortieCouches };
-  const sortieActe2 = {}, optionsActe2 = { besoins: false, sortie: sortieActe2 };   // (J3, § 2.2) la lentille Besoins
+  const sortieActe2 = {}, optionsActe2 = { besoins: false, traces: false, sortie: sortieActe2 };   // (J3, § 2.2) la lentille Besoins
   function traits(segments, couleur, largeur, tirets) {
     if (!segments.length) return;
     ctx.strokeStyle = couleur; ctx.lineWidth = largeur; ctx.setLineDash(tirets); ctx.beginPath();
@@ -171,7 +173,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
     ctx.fillStyle = COULEURS.texte; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
   }
-  function dessiner(vue, camera, etat, solidite, besoins) {
+  function dessiner(vue, camera, etat, solidite, besoins, traces) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
     const w = Math.max(1, Math.round(L * dpr)), h = Math.max(1, Math.round(H * dpr));
     if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
@@ -200,8 +202,19 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (J3, § 2.2) la lentille Besoins : une case de la teinte de sa satisfaction en P sur chaque cellule du joueur, et un
     // point pâle dont l'aire suit son stock de P (rapporté au plus grand stock à l'écran)
-    optionsActe2.besoins = besoins;
-    const A2 = couchesActe2(vue, etat, camera, optionsActe2).besoins;
+    optionsActe2.besoins = besoins; optionsActe2.traces = traces;
+    const S2 = couchesActe2(vue, etat, camera, optionsActe2), A2 = S2.besoins;
+    // (lot I2) la lentille Traces : un voile pâle dont l'opacité suit hab, puis un point blanc sur chaque case salée
+    if (S2.traces) {
+      const Ct = S2.traces.cellules;
+      for (let k = 0; k < Ct.length; k++) {
+        const c = Ct[k];
+        if (c.opacite > 0) { ctx.globalAlpha = c.opacite; ctx.fillStyle = COULEURS.voileTraces; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }
+      }
+      ctx.globalAlpha = 1; ctx.fillStyle = COULEURS.selTraces; ctx.beginPath();
+      for (let k = 0; k < Ct.length; k++) { const c = Ct[k]; if (c.sel) { const r = Math.max(1, 0.15 * c.l); ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); } }
+      ctx.fill();
+    }
     if (A2) {
       const Cb = A2.cellules;
       for (let k = 0; k < Cb.length; k++) { const c = Cb[k]; ctx.fillStyle = c.teinte; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }
@@ -265,7 +278,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
    * Pose le modèle du J2 (`m` : modeleHud avec notions) ; `vue`, `camera`, `etat` (controle.etat()) ; options : { solidite
    * (0, 1, 2), besoins (J3 : le lieu ouvre la lentille Besoins), fantome (le résultat lu au champ 31 par observer, ou null), carteResultat }.
    */
-  function image(m, vue, camera, etat, { solidite = 0, besoins = false, carteResultat = null } = {}) {
+  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
@@ -395,7 +408,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       prendre.disabled = !P.prendre.actif;
       montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
     }
-    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins);
+    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins, traces);
   }
 
   // (décision 92 d) Remplit la carte en grand `G` (piocheModele : place, cote, carte) : nom, revers, aperçu, la table des
