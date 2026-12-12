@@ -50,6 +50,43 @@ const MUTATIONS = [
   // E1b, mineur de contre-i1b (décision 85 c ; mutation X3 de contre-i1b)
   ['I1m1', 'm1 de contre-i1b : la clé du cache des boutons de la feuille sans N*', 'src/interface/ecran-j2.js',
     ' poser(cleDecisions, D[k].apercuEquilibre);', '', ['tests/feuilles-acte2.test.mjs']],
+  // E1b, règles propres de la seconde partie (décision 86 k) : Autotomie
+  ['A1', 'Autotomie : la fonte de Rétracter garde le recyclage sauvage (0,8)', 'src/logique/rendre.js',
+    '\n    const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];',
+    '\n    const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = RENDRE.recyclage;', HORLOGE],
+  ['A2', 'Autotomie : la mort d\'une cellule rendue garde le recyclage sauvage (0,8)', 'src/logique/corps.js',
+    'rr * placeJeu(monde, org, i, PC.recyclage);', 'rr * 0.8;', HORLOGE],
+  ['A3', 'Autotomie : l\'aperçu de Rétracter annonce 0,8', 'src/logique/rendre.js',
+    'sortie[2] = mode === 2 ? f * MR : recyCorps * f * M;', 'sortie[2] = RENDRE.recyclage * f * M;', HORLOGE],
+  ['A4', 'Autotomie : la faim d\'une cellule déliée sans le facteur faimDelie', 'src/logique/tissu.js',
+    'dm = kFaim * (delie ? fD : 1) * (f > 0 ? f : 0) * mi', 'dm = kFaim * 1 * (f > 0 ? f : 0) * mi', HORLOGE],
+  // Quorum
+  ['Q1', 'Quorum : plus de cœur provisoire sans gisement', 'src/logique/coeur.js',
+    'if (!surGisement(monde, org, lab) && !quorum(monde, org, lab)) continue;', 'if (!surGisement(monde, org, lab)) continue;', HORLOGE],
+  ['Q2', 'Quorum : à la fonte, le trésor passe à l\'autre cœur', 'src/logique/coeur.js',
+    'if (placeJeu(monde, org, Pc.cellule, PC.quorum) === 1) {', 'if (false) {', HORLOGE],
+  ['Q3', 'Quorum : le seuil de 30 cellules à 20', 'src/logique/coeur.js',
+    'if (monde.travail.corpsTaille[lab] < 30) return false;', 'if (monde.travail.corpsTaille[lab] < 20) return false;', HORLOGE],
+  // Trésor gonflé
+  ['T1', 'Trésor gonflé : le plafond sans le facteur plafondTresor', 'src/logique/coeur.js',
+    'const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);', 'const base = base0;', HORLOGE],
+  ['T2', 'Trésor gonflé : la Poussée prend au plus 40 S', 'src/logique/poussee.js',
+    'const qMax = placeJeu(monde, org, H.cellule, PC.poussee);', 'const qMax = POUSSEE.quantite;', HORLOGE],
+  ['T3', 'Trésor gonflé : 1 % du trésor brûlé par pouls', 'src/logique/coeur.js',
+    'const q = 0.02 * H.tresor[k];', 'const q = 0.01 * H.tresor[k];', HORLOGE],
+  ['T4', 'Trésor gonflé : le trésor brûle aux tics ≡ 0 (mod 60)', 'src/logique/coeur.js',
+    'if (monde.tic % 60 === 59) brulerTresorsGonfles(monde);', 'if (monde.tic % 60 === 0) brulerTresorsGonfles(monde);', HORLOGE],
+  // Arborescence
+  ['R1', 'Arborescence : la règle de la meilleure note n\'exclut plus', 'src/logique/pointes.js',
+    '      if (arbo === 1 && arboExclue(monde, id, i, j) === 1) continue;\n      // la prime', '      // la prime', HORLOGE],
+  ['R2', 'Arborescence : le cap continu n\'exclut plus', 'src/logique/pointes.js',
+    '      if (arbo === 1 && arboExclue(monde, id, i, j) === 1) continue;\n      const revele', '      const revele', HORLOGE],
+  ['R3', 'Arborescence : la borne à 21 pas', 'src/logique/pointes.js', 'export const ARBO_PAS = 20;', 'export const ARBO_PAS = 21;', HORLOGE],
+  ['R4', 'Arborescence : la borne à 19 pas', 'src/logique/pointes.js', 'export const ARBO_PAS = 20;', 'export const ARBO_PAS = 19;', HORLOGE],
+  ['R5', 'Arborescence : la croissance ne revoit plus l\'exclusion au tic de la naissance', 'src/logique/croissance.js',
+    '    if (arbo === 1 && arboExclue(monde, id, i, j) === 1) { front[i] = 0; continue; }\n', '', HORLOGE],
+  ['R6', 'Arborescence : seules les cellules au corps déjà calculé comptent (corps 0 exclu)', 'src/logique/pointes.js',
+    'meme = (ck === ci) | (ck === 0) | (ci === 0)', 'meme = (ck === ci) & (ck !== 0)', HORLOGE],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
