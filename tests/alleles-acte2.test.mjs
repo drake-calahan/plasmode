@@ -545,3 +545,151 @@ test('J3-40 (3) Horloge interne (décision 86 h) : quand l\'allèle est ôté, h
   assert.equal(H().type, -1);
   assert.deepEqual(C(), [-1, 400, -1, 420, -1, -1, -1, -1, -1, -1, -1, -1]);
 });
+
+// ---------------------------------------------------------------- Autotomie (Reproduction 3 ; lot E1b, décision 86 k)
+//
+// Partie 3 § 2.2 : « recyclage 0,95 au Rétracter ; kFaim × 2 sur un corps délié ». Places `recyclage` (0,8 sauvage,
+// RENDRE.recyclage) et `faimDelie` (× 1 sauvage). La règle lit le jeu de la cellule (appels.js, modeJeu : org.P et
+// RENDRE en mode 0, le jeu du corps en mode 1, celui de la cellule pendant une onde) : la fonte de Rétracter
+// (rendre.js, fonteRendre), la mort d'une cellule rendue (corps.js, leguer), l'aperçu de Rétracter (apercuRendre) et
+// l'autodigestion d'une cellule déliée (tissu.js).
+import { veine, grain, passer, poserArete, parType } from './aides-structures.mjs';
+import { verserBrule } from '../src/logique/corps.js';
+import { releverMorts, enterrer } from '../src/logique/croissance.js';
+import { apercuRendre } from '../src/logique/rendre.js';
+import { lireStructures } from '../src/logique/structures/index.js';
+import { soumettre } from '../src/logique/monde.js';
+
+// le dessin de tests/rendre.test.mjs : un tronc de 40 cellules entre deux gisements, cœur à l'ouest, et une branche morte
+// de 8 cellules vers le sud depuis (35, 30), Veine en déclin (VD1) ; `autotomie` : le génome porte Reproduction 3
+function dessinRendre(autotomie) {
+  const d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); coeurDessin(d, 15, 30);
+  veine(d, [[15, 30], [55, 30]], 40, 2);
+  const br = veine(d, [[35, 30], [35, 38]], 40, 0.05);
+  for (let k = 0; k + 1 < br.length; k++) d.monde.empreinte[poserArete(d, br[k], br[k + 1], 40, 0.05)] = 0;
+  const r = passer(d, 3);
+  d.V = parType(r, 'declin')[0];
+  assert.ok(d.V, 'une Veine en déclin visible');
+  d.empreinte = [...d.V.cellules];
+  if (autotomie) d.org.genome[L_REPRODUCTION] = 3;
+  d.monde.evenements.length = 0;
+  return d;
+}
+const executer = (monde, c) => monde.executeurs[c.type](monde, c);
+const DECROIT_R = 1 - 0.1 / RENDRE.tauM;
+
+test('J3-40 (3) Autotomie : la fonte de Rétracter rend 0,95 × (1 − (1 − dt/τM)^n) de la branche (0,8 sans l\'allèle), le reste brûle ; matière à 1e-12', () => {
+  const parts = [];
+  for (const auto of [false, true]) {
+    const d = dessinRendre(auto), m = d.monde, comp = d.org.P.composition[0], cu = d.org.etat.cumul, r = auto ? 0.95 : 0.8;
+    const M0 = comp * d.empreinte.length, r0 = cu.recycle[0], p0 = cu.pertes[0], MM = matiere(m, 0);
+    executer(m, { type: 'rendre', org: 1, structure: 'VD1' });
+    // un tic seul : chaque cellule rendue met r de sa matière libérée au stock, 1 − r brûle
+    const avant = d.empreinte.map(i => [m.m[i], m.provision[0][i]]), b0 = m.brule[0];
+    m.tic++; m.appels.fonteRendre(m); verserBrule(m);
+    let brule = 0;
+    d.empreinte.forEach((i, a) => {
+      const [mi, pi] = avant[a], dm = mi * 0.1 / RENDRE.tauM;
+      assert.ok(Math.abs(m.provision[0][i] - (pi + r * comp * dm)) <= 1e-15, `${auto ? 'Autotomie' : 'sauvage'} : stock de ${i}`);
+      brule += (1 - r) * comp * dm;
+    });
+    assert.ok(Math.abs((m.brule[0] - b0) - brule) <= 1e-14, `${auto ? 'Autotomie' : 'sauvage'} : brûlé ${m.brule[0] - b0}, attendu ${brule}`);
+    for (let t = 1; t < 150; t++) { m.tic++; m.appels.fonteRendre(m); verserBrule(m); releverMorts(m); enterrer(m); }
+    for (const i of d.empreinte) assert.equal(m.proprio[i], d.org.id, 'vivante à 150 tics');
+    const part = (cu.recycle[0] - r0) / M0;
+    assert.ok(Math.abs(part - r * (1 - DECROIT_R ** 150)) <= 1e-12, `${auto ? 'Autotomie' : 'sauvage'} : part ${part}, attendu ${r * (1 - DECROIT_R ** 150)}`);
+    assert.ok(Math.abs((cu.pertes[0] - p0) / M0 - (1 - r) * (1 - DECROIT_R ** 150)) <= 1e-12, 'pertes');
+    assert.ok(Math.abs(matiere(m, 0) - MM) <= 1e-12 * MM, 'matière');
+    parts.push(part);
+  }
+  console.log(`J3-40 (3) Autotomie : part rendue en 150 tics ${parts[0].toFixed(4)} sans l'allèle, ${parts[1].toFixed(4)} avec`);
+});
+
+test('J3-40 (3) Autotomie : sous mMort, la cellule rendue meurt avec un recyclage de 0,95 (sa voisine reçoit 0,95 de son tissu et ses stocks)', () => {
+  const d = dessinRendre(true), m = d.monde, P = d.org.P, comp = P.composition[0];
+  executer(m, { type: 'rendre', org: 1, structure: 'VD1' });
+  const bout = d.empreinte.find(i => i === 38 * m.L + 35), voisine = 37 * m.L + 35;
+  m.m[bout] = 0.081; m.provision[0][bout] = 0.3;
+  const M0 = matiere(m, 0);
+  m.tic++; m.appels.fonteRendre(m); verserBrule(m);
+  const mb = m.m[bout], pb = m.provision[0][bout], pv = m.provision[0][voisine], b0 = m.brule[0];
+  assert.ok(mb <= P.mMort, `sous mMort (${mb})`);
+  releverMorts(m); enterrer(m);
+  assert.equal(m.proprio[bout], 0, 'morte');
+  assert.ok(Math.abs(m.provision[0][voisine] - (pv + pb + 0.95 * comp * mb)) <= 1e-15, 'la voisine reçoit 0,95 du tissu et le stock');
+  assert.ok(Math.abs(m.brule[0] - b0 - 0.05 * comp * mb) <= 1e-15, '0,05 du tissu brûle');
+  assert.ok(Math.abs(matiere(m, 0) - M0) <= 1e-12 * M0, 'matière');
+});
+
+test('J3-40 (3) Autotomie : l\'aperçu de Rétracter annonce 0,95 × (1 − e^−3) de la matière de la branche aval (0,8 sans l\'allèle)', () => {
+  const s = [new Float64Array(4), new Float64Array(4)];
+  [false, true].forEach((auto, a) => { const d = dessinRendre(auto); assert.equal(apercuRendre(d.monde, 1, 'VD1', s[a]), true); });
+  assert.deepEqual([s[1][0], s[1][1], s[1][3]], [s[0][0], s[0][1], s[0][3]], 'cellules, matière et résorption : les mêmes');
+  const f = 1 - Math.exp(-3);
+  assert.ok(Math.abs(s[0][2] - 0.8 * f * s[0][1]) <= 1e-12, 'sauvage : 0,8');
+  assert.ok(Math.abs(s[1][2] - 0.95 * f * s[1][1]) <= 1e-12, `Autotomie : ${s[1][2]}, attendu ${0.95 * f * s[1][1]}`);
+});
+
+test('J3-40 (3) Autotomie : une cellule déliée à jeun s\'autodigère deux fois plus vite (kFaim × 2) ; une cellule reliée, comme le sauvage ; matière à 1e-12', () => {
+  // état fabriqué : la branche VD1 (8 cellules) marquée déliée (tDelie = 0), à jeun (satisfaction et S à 0) ; une étape
+  // de tissu. Après la résorption (la même chez les jumeaux), m' = mi·(1 − a) sans l'allèle et mi·(1 − 2a) avec, a =
+  // kFaim·dt : m_B = m_A·(1 − 2a)/(1 − a). Les autres cellules : les mêmes, au bit près.
+  const mondes = [false, true].map(auto => {
+    const d = dessinRendre(auto), m = d.monde;
+    for (const i of d.empreinte) { m.tDelie[i] = 0; m.sat[i] = 0; m.travail.sK[0][i] = 0; }
+    d.M0 = matiere(m, 0); d.f0 = d.org.etat.cumul.faim[0]; d.q0 = d.org.etat.cumul.pertesDelie[0];
+    m.tic++; m.etapes.find(e => e.nom === 'tissu').fonction(m);
+    return d;
+  });
+  const [A, B] = mondes, a = A.org.P.kFaim * A.monde.dt;
+  for (const i of A.empreinte) {
+    const att = A.monde.m[i] * (1 - 2 * a) / (1 - a);
+    assert.ok(Math.abs(B.monde.m[i] - att) <= 1e-15 * att, `cellule déliée ${i} : ${B.monde.m[i]}, attendu ${att}`);
+  }
+  for (let i = 0; i < A.monde.N; i++) if (!A.empreinte.includes(i)) assert.equal(B.monde.m[i], A.monde.m[i], `cellule reliée ${i}`);
+  const fA = A.org.etat.cumul.faim[0] - A.f0, fB = B.org.etat.cumul.faim[0] - B.f0;
+  assert.ok(fA > 0, 'la faim brûle chez le sauvage');
+  // la faim de la branche double (les cellules reliées ne changent pas)
+  let fBranche = 0; const comp = A.org.P.composition[0];
+  for (const i of A.empreinte) fBranche += comp * A.monde.m[i] * a / (1 - a);
+  assert.ok(Math.abs((fB - fA) - fBranche) <= 1e-12, `faim en plus ${fB - fA}, attendu ${fBranche}`);
+  assert.ok(Math.abs((B.org.etat.cumul.pertesDelie[0] - B.q0) - 2 * (A.org.etat.cumul.pertesDelie[0] - A.q0)) <= 1e-12, 'pertes du délié doublées');
+  for (const d of mondes) assert.ok(Math.abs(matiere(d.monde, 0) - d.M0) <= 1e-12 * d.M0, 'matière');
+});
+
+test('J3-40 (3, 4, 5) Autotomie, scène de référence : Rétracter au tic 1 500 rend plus au corps qu\'au sauvage, matière à 1e-12 à chaque tic ; même empreinte à 3 000 tics, et l\'instantané pris pendant la fonte redonne la même suite', () => {
+  const jouerJusqua = (s, t, f) => { while (s.monde.tic < t) { pas(s); if (f) f(s); } };
+  const partie = auto => {
+    const s = reference({ graine: 1 });
+    if (auto) s.org.genome[L_REPRODUCTION] = 3;
+    jouerJusqua(s, 1500);
+    const S = [], n = lireStructures(s.monde, s.org, S), coeurs = s.org.etat.coeurs.map(c => c.cellule);
+    const cible = S.slice(0, n).find(x => x.type !== 'charniere' && x.nCellules >= 8 && ![...x.cellules].some(i => coeurs.includes(i)));
+    assert.ok(cible, 'une structure sans cœur au tic 1 500');
+    s.cible = cible.id; s.r0 = s.org.etat.cumul.recycle[0]; s.p0 = s.org.etat.cumul.pertes[0];
+    soumettre(s.monde, { type: 'rendre', org: 1, structure: cible.id });
+    return s;
+  };
+  const W = partie(false), A = partie(true), B = partie(true);
+  assert.equal(W.cible, A.cible, 'la même structure (le génome ne joue pas avant le Rétracter)');
+  const M0 = matiere(A.monde, 0); let pire = 0;
+  const suivre = s => { const e = Math.abs(matiere(s.monde, 0) - M0) / M0; if (e > pire) pire = e; };
+  jouerJusqua(W, 1540); jouerJusqua(A, 1540, suivre); jouerJusqua(B, 1540);
+  let rendues = 0; for (let i = 0; i < A.monde.N; i++) rendues += A.monde.rendue[i];
+  assert.ok(rendues > 0, 'pendant la fonte');
+  const texte = JSON.stringify(instantane(A.monde)), avant = empreinteMonde(A.monde);
+  jouerJusqua(W, 1680); jouerJusqua(A, 1680, suivre);
+  // en 180 tics, le recyclé sur les pertes : plus grand avec l'allèle (0,95 / 0,05 contre 0,8 / 0,2 sur la fonte)
+  const ratio = s => (s.org.etat.cumul.recycle[0] - s.r0) / (s.org.etat.cumul.pertes[0] - s.p0);
+  console.log(`J3-40 (3) Autotomie, référence graine 1 : ${W.cible} rendue au tic 1 500 ; recyclé / pertes en 180 tics ${ratio(W).toFixed(3)} sauvage, ${ratio(A).toFixed(3)} Autotomie`);
+  assert.ok(ratio(A) > ratio(W), 'l\'Autotomie rend plus et brûle moins');
+  jouerJusqua(A, 3000, suivre); jouerJusqua(B, 3000);
+  assert.ok(pire <= 1e-12, `écart relatif ${pire}`);
+  assert.equal(empreinteMonde(A.monde), empreinteMonde(B.monde), 'même graine, même empreinte à 3 000 tics');
+  const C = reference({ graine: 99 });
+  restaurer(C.monde, JSON.parse(texte));
+  assert.equal(empreinteMonde(C.monde), avant, 'l\'instantané redonne l\'état du tic 1 540');
+  const C2 = { monde: C.monde, joueur: creerJoueurPrototype(C.monde, C.monde.organismes[1]) };
+  jouerJusqua(C2, 3000);
+  assert.equal(empreinteMonde(C2.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
+});
