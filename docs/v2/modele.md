@@ -1157,7 +1157,8 @@ est multipliée par plafond/demande (au prorata de la demande ; 1 sinon, et le t
 ne repousse pas, rien ne change. **L'aperçu** : le champ d'organisme `retenueSuivi` (Float64 × 32 × 6) cumule sur le pouls
 la demande et la part permise ; en fin de pouls (`calculerApercusRetenue`, étape 19) ils deviennent ceux du dernier pouls,
 et l'extraction prévue au cran (la demande du dernier pouls bornée par le plafond) et les pouls avant le lysat à ce rythme
-(−1 jamais ; 600 au plus) sont écrits. `apercuRetenue(monde, org, numero, cran)` rend { parPouls, equilibre (N* =
+(−1 jamais ; 600 au plus) sont écrits ; la commande `retenue` les récrit pour sa ligne au tic où elle pose le cran
+(décision 82 c du J3 : la trame qui suit porte l'aperçu du cran neuf). `apercuRetenue(monde, org, numero, cran)` rend { parPouls, equilibre (N* =
 K/2·(1 + √(1 − 4c/(r·K))), −1 sans racine), epuisement, dixPouls (N prévu à 10 pouls, la règle simulée par tic) }.
 
 ## 4. Les commandes (`commandes.js`)

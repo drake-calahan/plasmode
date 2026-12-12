@@ -21,7 +21,8 @@
 // L'aperçu (J3-06). Le champ d'organisme `retenueSuivi` (Float64 × 32 × SUIVI_LARGEUR) cumule, sur le pouls en cours, la
 // demande d'absorption de l'organisme sur chaque colonie (avant le plafond) et l'absorption permise (après) ; à chaque
 // fin de pouls (calculerApercusRetenue, étape 19), les cumuls deviennent ceux du dernier pouls, et l'extraction prévue
-// au cran choisi et les pouls avant le lysat sont écrits pour la trame (champ 38). apercuRetenue lit le même état.
+// au cran choisi et les pouls avant le lysat sont écrits pour la trame (champ 38) ; la commande `retenue` les récrit au tic
+// où elle change le cran (décision 82 c du J3). apercuRetenue lit le même état.
 
 import { champOrganisme, publier, apresRestauration } from './monde.js';
 
@@ -242,9 +243,7 @@ export function calculerApercusRetenue(monde) {
       if (!(CK[g] > 0)) continue;
       const b = (g - 1) * SUIVI_LARGEUR, d = suivi[b + SU_DEMANDE], p = suivi[b + SU_PERMISE];
       suivi[b + SU_DEMANDE_DER] = d; suivi[b + SU_PERMISE_DER] = p; suivi[b + SU_DEMANDE] = 0; suivi[b + SU_PERMISE] = 0;
-      const plafond = CRANS_POULS[org.retenue[g - 1]], c = d < plafond ? d : plafond;
-      suivi[b + SU_PREVU] = c;
-      suivi[b + SU_EPUISEMENT] = J.sterile[g] !== 0 ? 0 : poulsAvantLysat(populationColonie(monde, g), CK[g], J.colonieTaux[g], c);
+      apercuLigne(monde, org, g);
     }
   }
 }
@@ -285,5 +284,18 @@ export function reglerRetenue(monde, org, numero, cran) {
   if (!(Number.isInteger(numero) && numero >= 0 && numero < RETENUE_LIGNES) || !estColonie(monde, numero + 1)) return 'invalide';
   if (!(cran === 0 || cran === 1 || cran === 2)) return 'valeur invalide';
   org.retenue[numero] = cran;
+  // (décision 82 c du J3, tâche I1b) l'aperçu de la ligne est recalculé au tic de la commande, au cran neuf, comme en fin
+  // de pouls (calculerApercusRetenue) : la trame suivante porte le P prévu, N* et l'épuisement de ce cran, et non ceux du
+  // cran d'avant jusqu'à la fin du pouls
+  apercuLigne(monde, org, numero + 1);
   return null;
+}
+
+// L'extraction prévue au cran tenu (SU_PREVU) et les pouls avant le lysat à ce rythme (SU_EPUISEMENT ; −1 jamais) de la
+// colonie `g` (numéro du monde, g − 1 < RETENUE_LIGNES) pour l'organisme `org`, depuis la demande du dernier pouls.
+function apercuLigne(monde, org, g) {
+  const J = monde.etatJ2, suivi = org.retenueSuivi, b = (g - 1) * SUIVI_LARGEUR, d = suivi[b + SU_DEMANDE_DER];
+  const plafond = CRANS_POULS[org.retenue[g - 1]], c = d < plafond ? d : plafond;
+  suivi[b + SU_PREVU] = c;
+  suivi[b + SU_EPUISEMENT] = J.sterile[g] !== 0 ? 0 : poulsAvantLysat(populationColonie(monde, g), J.colonieK[g], J.colonieTaux[g], c);
 }
