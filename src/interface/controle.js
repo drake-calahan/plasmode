@@ -58,6 +58,8 @@ export const VITESSE_CLAVIER = 600;
 export const VITESSES = Object.freeze([1, 2, 4]);
 /** Le nombre de lentilles du J1 : aucune (0) et Flux (1). */
 export const LENTILLES = 2;
+/** (J3, § 2.2) L'index de la lentille Besoins (celui de lentilles.js, LENTILLE_BESOINS) : après la Solidité du J2 (2). */
+export const LENTILLE_BESOINS = 3;
 /** (J2) Les rangées du panneau Pouls et leurs crans (§ 5.3) : la notion qui ouvre la rangée et ses valeurs. */
 export const RANGEES = Object.freeze({
   cran: Object.freeze([1, 2, 4]), curiosite: Object.freeze([0, 1, 2]), garde: Object.freeze([0.45, 0.6, 0.8]),
@@ -92,7 +94,7 @@ const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { num
 export function creerControle({
   camera, soumettre = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE,
+  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -274,7 +276,13 @@ export function creerControle({
     memoire = vitesse;
     regler(vitesse);
   }
-  function lentilleSuivante() { lentille = (lentille + 1) % (LENTILLES + (j2 && solidite > 0 ? 1 : 0)); if (lentille === 1) compte.ouverturesFlux++; }
+  // La rotation du bouton Lentille : aucune (0), Flux (1), puis (J2) Solidité (2) et (J3, § 2.2) Besoins (3), chacune
+  // seulement si le lieu l'ouvre ; une lentille fermée est sautée.
+  const lentilleOuverte = k => k < LENTILLES || (k === 2 && j2 && solidite > 0) || (k === LENTILLE_BESOINS && j2 && besoins);
+  function lentilleSuivante() {
+    do lentille = (lentille + 1) % (LENTILLE_BESOINS + 1); while (!lentilleOuverte(lentille));
+    if (lentille === 1) compte.ouverturesFlux++;
+  }
 
   function action(nom, phase) {
     if (nom === 'lent') {

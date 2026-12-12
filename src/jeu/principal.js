@@ -210,6 +210,7 @@ async function demarrer() {
   const notions = J2 && rangJ2 > 0 ? [...lieu.notions, ...(lieu.aides || [])] : null;
   const actes = J2 && Array.isArray(lieu.actes) ? lieu.actes : [];
   const solidite = J2 && lieu.lentilles.includes('solidite') ? 2 : J2 && lieu.lentilles.includes('soliditeReduite') ? 1 : 0;
+  const besoins = J2 && lieu.lentilles.includes('besoins');   // (J3, § 2.2) la lentille Besoins, ouverte à Carmin
   // rechargement de la page sur le bloc de la séance (lieu suivant, [Rejouer], [Rejouer l'acte], [Continuer] du titre)
   function recharger(entreeNeuve, seul = null) {
     try {
@@ -260,7 +261,7 @@ async function demarrer() {
     soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else soumettreJoueur(P, c); },
     regler: v => regler(horloge, v),
     ralentir: o => ralentir(horloge, o),
-    notions, actes, solidite,
+    notions, actes, solidite, besoins,
     lancerFantome: c => { if (J2) seance.lancerFantome(c); },
     annulerFantome: () => { if (J2) seance.annulerFantome(); },
     confirmerFantome: c => { if (J2) seance.confirmerFantome(c); },
@@ -499,7 +500,7 @@ async function demarrer() {
     const m = modeleHud(entreeHud, sortieHud);
     hud.image(m);
     if (ecranJ2) {
-      optionsEcranJ2.solidite = solidite; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
+      optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
     }
     return tl;
@@ -507,7 +508,7 @@ async function demarrer() {
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [] }, sortieHud = {};
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
-  const optionsEcranJ2 = { solidite: 0, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
+  const optionsEcranJ2 = { solidite: 0, besoins: false, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], notions, actes: notions ? actes : undefined, chiffresPioche };
 
   // la boucle
