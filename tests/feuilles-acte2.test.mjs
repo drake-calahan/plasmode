@@ -206,3 +206,30 @@ test('J3-88 (gisement) : la page pose les boutons de la Retenue avec leur aperç
   boutons[0].declencher('click');
   assert.deepEqual(appels.at(-1), ['cueillir']);
 });
+
+// Contre-épreuve du lot I1 (docs/v2/j3/contre-i1.md, mineur m1 ; mutation C3 qui survivait) : le gisement à colonie est
+// un candidat « au rang de la structure, avant elle » (partie 5 § 3.4). Une structure (un Tronc, trame d'Éveil) passe sur
+// la source d'une colonie : au toucher de la source, le candidat gisement vient avant la structure, après l'épingle et le
+// cœur s'ils sont dans l'aimant. Mutation qui le fait échouer : les gisements à colonie poussés après les structures
+// (C.push(...colonies) au lieu de l'insertion avant la première structure, selectionnerJ2).
+test('J3-88 (gisement) : une structure sur la source d\'une colonie — le candidat gisement vient avant la structure (partie 5 § 3.4)', async () => {
+  const { trameEveil, segment } = await import('./aides/eveil-trame.mjs');
+  const corps = [...segment(52, 52, 66, 52), [52, 51], [52, 53], [51, 52]];
+  // la ligne 0 du champ 7 (gisement 5, source en (60, 52), sous le Tronc) et sa ligne du champ 38 : une colonie
+  const v = creerLecteur().lire(trameEveil({
+    corps, structures: [{ numero: 7, t: 'tronc', cellules: segment(52, 52, 66, 52) }], epingles: [],
+    gisements: [{ numero: 5, x: 60, y: 52, reste: 80, rayon: 1 }], j3: { retenue: [[1, 4, 40, 79.6, -1, 3.9]] },
+  }));
+  const genres = s => s.candidats.map(c => c.genre);
+  const s = selectionnerJ2(v, 60.5, 52.5, 7.07, 14), g = genres(s);
+  assert.ok(g.includes('gisement') && g.includes('structure'), `les deux candidats : ${g.join(', ')}`);
+  assert.ok(g.indexOf('gisement') < g.indexOf('structure'), `le gisement à colonie avant la structure : ${g.join(', ')}`);
+  const c = s.candidats[g.indexOf('gisement')];
+  assert.deepEqual([c.numero, c.x, c.y], [5, 60, 52]);
+  // sans colonie (ligne du champ 38 à −1), la structure seule
+  const w = creerLecteur().lire(trameEveil({
+    corps, structures: [{ numero: 7, t: 'tronc', cellules: segment(52, 52, 66, 52) }], epingles: [],
+    gisements: [{ numero: 5, x: 60, y: 52, reste: 80, rayon: 1 }], j3: { retenue: [null] },
+  }));
+  assert.deepEqual(genres(selectionnerJ2(w, 60.5, 52.5, 7.07, 14)).filter(x => x === 'gisement' || x === 'structure'), ['structure']);
+});

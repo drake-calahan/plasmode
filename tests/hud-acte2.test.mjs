@@ -197,3 +197,24 @@ test('J3-86 : dans la disposition du J2 (marqueur de menace), à K = 2 et 3, en 
     }
   }
 });
+
+// Contre-épreuve du lot I1 (docs/v2/j3/contre-i1.md, mineur m2 ; mutation C5 qui survivait) : lot-i1.md § 1.3 dit que le
+// nutriment choisi revient à S quand il sort du jeu ; le contrôle le tient, lu à controle.etat().nutriment après une trame
+// où K est plus petit (le bandeau, lui, retombe sur S de lui-même : l'essai lit l'état du contrôle, pas le bandeau).
+// Mutation qui le fait échouer : la ligne « if (nutriment > 0 && nutriment >= nutrimentsEnJeu(v)) nutriment = 0; » ôtée.
+test('J3-86 : le nutriment choisi revient à S, à l\'état du contrôle, quand une trame le sort du jeu (K plus petit) ; il reste quand il y est encore', () => {
+  const { ctl, soumis } = banc();
+  const coeurs3 = [{ x: 52, y: 52, tresor: [50, 20, 9], plafond: [200, 80, 45] }];
+  const v3 = vueDe({ coeurs: coeurs3, bilan: { S: TERMES(4, -1, 0, 0), P: TERMES(2, -2, 0, 0), M: TERMES(0, -4.6, 0, 0) } });
+  ctl.trame(v3);
+  assert.equal(ctl.bouton('nutriment', 2), true, 'M est en jeu à K = 3');
+  assert.equal(ctl.etat().nutriment, 2);
+  ctl.trame(vueDe());   // K = 2 : M sort du jeu
+  assert.equal(ctl.etat().nutriment, 0, 'M sorti du jeu : retour à S');
+  assert.equal(ctl.bouton('nutriment', 1), true); assert.equal(ctl.etat().nutriment, 1);
+  ctl.trame(vueDe());   // K = 2 encore : P reste choisi
+  assert.equal(ctl.etat().nutriment, 1, 'P encore en jeu : gardé');
+  ctl.trame(vueDe({ coeurs: [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0] }], bilan: { S: BILAN2.S } }));   // K = 1
+  assert.equal(ctl.etat().nutriment, 0, 'K = 1 : retour à S');
+  assert.deepEqual(soumis, [], 'aucune commande de jeu');
+});
