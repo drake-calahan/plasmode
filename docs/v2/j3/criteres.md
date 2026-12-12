@@ -66,10 +66,10 @@ Les colonnes valeur, intervalle, charge, run et commit se remplissent au verdict
 | J3-57 | Ambitions | 3 | E3 pour (a), E7 pour (b) | tests/ambitions.test.mjs | a faire | — | — | — | — | — |
 | J3-58 | Ablation | 3 | E7 | tools/arene.mjs --ablation <notion> | a faire | — | — | — | — | — |
 | J3-59 | Marques de l'acte II et contre-allèles | 3 | E3 pour (a), E7 pour (b) | tests/marques-acte2.test.mjs | a faire | — | — | — | — | — |
-| J3-60 | Données des six lieux et table des notions de l'acte II | 4 | L1 (chargeur et test), puis une ligne par lieu dans son lot (L2 à L7) | tests/lieux-acte2.test.mjs | a faire | — | — | — | — | — |
-| J3-61 | Sel, habituation et laborantin de l'acte II | 4 | L1 | tests/sel-habituation.test.mjs | a faire | — | — | — | — | — |
-| J3-62 | Les six objectifs neufs | 4 | L1 | tests/objectifs-acte2.test.mjs | a faire | — | — | — | — | — |
-| J3-63 | Campagne de l'acte II | 4 | L1 (squelette, avec des lieux factices), puis L8 avec les six lieux | tests/campagne-acte2.test.mjs | a faire | — | — | — | — | — |
+| J3-60 | Données des six lieux et table des notions de l'acte II | 4 | L1 (chargeur et test), puis une ligne par lieu dans son lot (L2 à L7) | tests/lieux-acte2.test.mjs | en cours | L1 (lot-l1.md § 1) : le chargeur et l'essai sur un lieu de l'acte II fabriqué (points 1, 2, 4, 7 ; champs neufs acceptés, refus en français, métriques sans notion, ambitions) ; aucun des six lieux livré (leurs lignes viennent avec L2 à L7) | — | sous charge | — | bfe2596 |
+| J3-61 | Sel, habituation et laborantin de l'acte II | 4 | L1 | tests/sel-habituation.test.mjs | passe | tests/sel-habituation.test.mjs 7 sur 7 et tests/laborantin-acte2.test.mjs 4 sur 4 ; mutations (a) à (e) prises (tools/sondes/mutations-l1.mjs, lot-l1.md § 2) | — | sous charge | — | 1a9b119 |
+| J3-62 | Les six objectifs neufs | 4 | L1 | tests/objectifs-acte2.test.mjs | passe | tests/objectifs-acte2.test.mjs 8 sur 8 ; mutations (a) à (e) prises, (b) après l'essai renforcé f96b157 (lot-l1.md § 2) ; allocation du tic corrigée c33fd06 | — | sous charge | — | c33fd06 |
+| J3-63 | Campagne de l'acte II | 4 | L1 (squelette, avec des lieux factices), puis L8 avec les six lieux | tests/campagne-acte2.test.mjs | en cours | L1, squelette sur six lieux factices : tests/campagne-acte2.test.mjs 7 sur 7 (lot-l1.md § 1) ; bloc de l'acte II livré, non branché au conteneur de sauvegarde (partie 5) ; L8 rejoue les sept points avec les six lieux | — | sous charge | — | 98a4651 |
 | J3-64 | Carmin livré : le Scripté et sa parade gagnent les graines 1 à 10 | 4 | L3 | nice -n 19 node tools/verif-carmin.mjs --variante complet --graines 1-10 | a faire | — | — | — | — | — |
 | J3-65 | Mer de sel livré | 4 | L5 | tools/verif-merdesel.mjs --variante complet --graines 1-10 | a faire | — | — | — | — | — |
 | J3-66 | La fièvre livré | 4 | L4 | tools/verif-fievre.mjs --variante complet --graines 1-10 | a faire | — | — | — | — | — |
@@ -89,8 +89,8 @@ Les colonnes valeur, intervalle, charge, run et commit se remplissent au verdict
 | J3-80 | Chroniques | 4 | L8 | tools/verif-<lieu>.mjs --variante complet --graines 1-100 (premières occurrences des événements mesurés) | a faire | — | — | — | — | — |
 | J3-81 | Test de données et frontière des Scriptés | 4 | L2 à L7, une ligne par lieu | tests/frontiere.test.mjs | a faire | — | — | — | — | — |
 | J3-82 | Coût d'une partie de l'acte II, par lieu | 4 | L8, en premier | tools/perf.mjs --lieu <nom> --automate scripte | a faire | — | — | — | — | — |
-| J3-83 | `deplacerCoeur` | 4 | L1 | tests/deplacer-coeur.test.mjs | a faire | — | — | — | — | — |
-| J3-84 | Registre des recalages | 4 | L1 (outil), puis à chaque recalage | tools/verifier-recalages.mjs | a faire | — | — | — | — | — |
+| J3-83 | `deplacerCoeur` | 4 | L1 | tests/deplacer-coeur.test.mjs | passe | tests/deplacer-coeur.test.mjs 6 sur 6 (points 1 à 9 ; dédale graines 1 à 20) ; mutations (a) à (d) prises (lot-l1.md § 2) | — | sous charge | — | 75dd39d |
+| J3-84 | Registre des recalages | 4 | L1 (outil), puis à chaque recalage | tools/verifier-recalages.mjs | en cours | L1 : l'outil, appelé par npm run verifier ; tests/verifier-recalages.test.mjs 5 sur 5 ; registre vide, aucun lieu livré (« recalages : 0 lieu livré, 0 clé changée, toutes inscrites ») ; puis à chaque recalage | — | sous charge | — | 8fc3ac9 |
 | J3-85 | Lecture des champs neufs | 5 | I1 (36 à 38), I2 (43, 44, 45), I3 (40, 41), I4 (39, 42) | tests/lecteur-trame-acte2.test.mjs | a faire | — | — | — | — | — |
 | J3-86 | Bandeau de l'acte II | 5 | I1 | tests/hud-acte2.test.mjs | a faire | — | — | — | — | — |
 | J3-87 | Lentilles Besoins et Traces | 5 | I1 (Besoins sans Front commun), I2 (Traces), I4 (Front commun) | tests/lentilles-acte2.test.mjs | a faire | — | — | — | — | — |
