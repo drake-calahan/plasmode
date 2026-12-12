@@ -9,7 +9,8 @@
 //   <dépôt> : la racine du dépôt dont on lit src/ (par défaut, celui de la sonde) ; une copie jetable dont la règle de
 //   la gaine est changée se mesure ainsi avec la même sonde. scenes : les cinq scènes dessinées du tableau de lot-c1.md
 //   § 12.5 ; eveil : la sixième ; bande : la bande nourrie seule, sans montage, 3 000 tics (gaines et greniers ; le
-//   grenier sans montage de lot-c1.md § 12.10, point 5) ; tout : scenes puis eveil. --court : 100 tics par scène (200
+//   grenier sans montage de lot-c1.md § 12.10, point 5 ; et grenierT de ses 8 cellules, de x = 2 à 9) ; tout : scenes
+//   puis eveil. Les copies jetables des candidats se font par tools/sondes/gaine-candidat.mjs. --court : 100 tics par scène (200
 //   pour le disque, 300 pour la bande), 600 tics d'Éveil (essai de fumée). --json : une ligne JSON par échantillon.
 //   --sans-structures : les scènes dessinées posées sans les structures, comme les essais (la colonne c3 vaut alors 0).
 //   --diviseur=<x> : une colonne de plus, cx et cxQ, pour D > max(25 ; Dmax/x) (exploration hors décision).
@@ -107,12 +108,13 @@ function mesurer(monde, org) {
 }
 
 function ecrire(scene, tic, g) {
-  if (json) { console.log(JSON.stringify({ scene, tic, n: g.n, Dmax: Number(g.Dmax.toFixed(3)), ...g.c, aretes: g.aretes })); return; }
+  if (json) { console.log(JSON.stringify({ scene, tic, n: g.n, Dmax: Number(g.Dmax.toFixed(3)), ...g.c, aretes: g.aretes, ...(g.grenierT ? { grenierT: g.grenierT } : {}) })); return; }
   const c = g.c, a = g.aretes;
   console.log(`${scene}\ttic ${tic}\tn ${g.n}\tDmax ${g.Dmax.toFixed(2)}\tancien ${c.ancien}\tregle73d ${c.regle73d}\tDrel ${c.dRel}\t|Qm| ${c.qm}\tD25 ${c.d25}`
     + `\tc1 ${c.c1}\tc2 ${c.c2}\tc3 ${c.c3}\tc1Q ${c.c1Q}\tc2Q ${c.c2Q}\tc3Q ${c.c3Q}\tgaines ${c.gaines}\tgreniers ${c.greniers}\ttroncs ${c.troncs}`
     + `\taretes>Dmax/4 ${a.dRel}%\taretes>25 ${a.d25}%\taretes>c1 ${a.c1}%\taretes>c2 ${a.c2}%`
-    + (diviseur !== null ? `\tc(Dmax/${diviseur}) ${c.cx}\tc(Dmax/${diviseur})Q ${c.cxQ}` : ''));
+    + (diviseur !== null ? `\tc(Dmax/${diviseur}) ${c.cx}\tc(Dmax/${diviseur})Q ${c.cxQ}` : '')
+    + (g.grenierT ? `\tgrenierT ${g.grenierT.join(' ')}` : ''));
 }
 
 // les scènes dessinées de tests/tissus-passifs.test.mjs : un monde W × H tout en murs sauf les cellules ouvertes, K = 2,
@@ -136,8 +138,12 @@ function corps(monde, nom, cel, { joueur = true, souche = null } = {}) {
   return { org, cs };
 }
 const gis = (monde, cel) => { for (const [x, y] of cel) for (const k of [0, 1]) poserGisement(monde, { k, x, y, rayon: 0, quantite: 50, richesse: 1.5, odorat: 0 }); };
-function jouer(nom, monde, org, tics, pas = 100) {
-  for (let t = 0; t < tics; t++) { avancer(monde); monde.evenements.length = 0; if (monde.tic % pas === 0) ecrire(nom, monde.tic - 1, mesurer(monde, org)); }
+// (cs : des cellules dont on rend aussi grenierT, dans leur ordre)
+function jouer(nom, monde, org, tics, pas = 100, cs = null) {
+  for (let t = 0; t < tics; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    if (monde.tic % pas === 0) { const g = mesurer(monde, org); if (cs) g.grenierT = cs.map(i => monde.grenierT[i]); ecrire(nom, monde.tic - 1, g); }
+  }
 }
 const borne = t => (court ? Math.min(t, 100) : t);
 
@@ -172,8 +178,8 @@ if (quoi === 'tout' || quoi === 'scenes') {
 }
 if (quoi === 'bande') { // la bande nourrie de J3-04, sans montage, sur gisements, 3 000 tics
   const A = []; for (let x = 2; x <= 9; x++) A.push([x, 2]);
-  const monde = mondeClos(12, 5, A); gis(monde, A); const { org } = corps(monde, 'bande', A);
-  jouer('bande-3000', monde, org, court ? 300 : 3000);
+  const monde = mondeClos(12, 5, A); gis(monde, A); const { org, cs } = corps(monde, 'bande', A);
+  jouer('bande-3000', monde, org, court ? 300 : 3000, 100, cs);
 }
 if (quoi === 'tout' || quoi === 'eveil') {
   // (5) une partie d'Éveil (les commandes de tests/partie.test.mjs : Appel de F1 au tic 0, étendue au tic 150…), 3 000
