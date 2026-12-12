@@ -514,3 +514,34 @@ test('J3-40 (3) Horloge interne : l\'allèle ôté pendant le gel, l\'horloge s\
   for (; monde.tic <= 400; monde.tic++) RP.horlogeInterne(monde, 1);
   assert.equal(JSON.stringify(H()), neuve);
 });
+
+test('J3-40 (3) Horloge interne (décision 86 h) : quand l\'allèle est ôté, horloge et chocs s\'effacent tous deux ; un allèle rendu repart de rien', () => {
+  // forme d'avant (Choix de l'écart 4 de lot-e1.md, essai précédent) : l'allèle ôté effaçait l'horloge et gardait `chocs`
+  const { monde, org } = sceneDisqueNourri({ cellules: 60 }), H = () => org.etatJ2.horloge, C = () => org.etatJ2.chocs;
+  const neuve = JSON.stringify(RP.horlogeNeuve());
+  const choc = (t, type) => { for (; monde.tic < t; monde.tic++) RP.horlogeInterne(monde, 1); RP.chocSubi(monde, 1, type, 2, 2, 6, 6); };
+  // 1. un seul choc noté, aucune horloge : l'allèle ôté, les chocs s'effacent au tic suivant
+  org.genome[L_MEMOIRE] = 2;
+  choc(100, RP.CHOCS.sel);
+  assert.equal(H().type, -1); assert.deepEqual(C().slice(2, 4), [-1, 100]);
+  org.genome[L_MEMOIRE] = 0;
+  RP.horlogeInterne(monde, 1);
+  assert.deepEqual(C(), CHOCS_VIDES, 'sans horloge : les chocs effacés');
+  // l'allèle rendu : un choc de sel de plus ne pose pas d'horloge (le choc du tic 100 est oublié)
+  org.genome[L_MEMOIRE] = 2;
+  choc(200, RP.CHOCS.sel);
+  assert.equal(H().type, -1, 'un allèle rendu repart de rien');
+  assert.deepEqual(C().slice(2, 4), [-1, 200]);
+  // 2. une horloge posée (sel 200 et 300) et un choc de lampe noté : l'allèle ôté efface l'horloge et tous les chocs
+  choc(300, RP.CHOCS.sel); choc(320, RP.CHOCS.lampe);
+  assert.deepEqual([H().type, H().t1, H().t2, H().prevu], [RP.CHOCS.sel, 200, 300, 400]);
+  org.genome[L_MEMOIRE] = 0;
+  RP.horlogeInterne(monde, 1);
+  assert.equal(JSON.stringify(H()), neuve, 'horloge effacée');
+  assert.deepEqual(C(), CHOCS_VIDES, 'chocs effacés');
+  // rendu, un choc de lampe puis un de sel : aucune horloge (un seul choc de chaque type depuis)
+  org.genome[L_MEMOIRE] = 2;
+  choc(400, RP.CHOCS.lampe); choc(420, RP.CHOCS.sel);
+  assert.equal(H().type, -1);
+  assert.deepEqual(C(), [-1, 400, -1, 420, -1, -1, -1, -1, -1, -1, -1, -1]);
+});
