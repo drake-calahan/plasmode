@@ -294,6 +294,35 @@ test('décision 82 (d) : chaque bouton de la Retenue porte son plafond et son N*
   assert.equal(feuille.getAttribute('data-grille'), '0');
 });
 
+// Décision 85 (c) du cahier du J3 (mineur m1 de docs/v2/j3/contre-i1b.md) : garde contre un cache figé. N* change à
+// chaque fin de pouls (la demande du dernier pouls) sans que le nom, le plafond ni le cran tenu changent : deux images de
+// la même feuille qui ne diffèrent que par N* du cran 0 (105 P, puis 99 P) ; la page relit la seconde ligne d'aperçu du
+// bouton [Cueillir]. Mutation qui fait échouer l'essai (I1m1 de tools/sondes/mutations-e1.mjs, X3 de contre-i1b) : la clé
+// du cache des boutons sans N* (poser(cleDecisions, D[k].apercuEquilibre) ôté).
+test('décision 85 (c) : deux images de la feuille qui ne diffèrent que par N* : la page montre le N* de la seconde (aucun cache figé)', () => {
+  const ligne = eq0 => [[1, 4, 80.5, 79.6, -1, 3.94, eq0, 80, -1]];
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); ecran.disposer(823, 707);
+  const cherche = (e, t) => { const l = []; for (const c of e.children ?? []) { if (t(c)) l.push(c); l.push(...cherche(c, t)); } return l; };
+  const lue = () => {
+    const b = cherche(hud.racine, c => c.getAttribute && c.getAttribute('data-nom') === CRANS_RETENUE[0])[0];
+    return cherche(b, c => c.getAttribute && c.getAttribute('data-role') === 'equilibre').map(x => x.textContent);
+  };
+  const feuilles = [104.72135925292969, 99].map(eq0 => feuilleDe(vue({ retenue: ligne(eq0) }), { genre: 'gisement', numero: 0 }, { notions: TOUTES }));
+  // les deux feuilles ne diffèrent que par N* du cran 0
+  const sansNd = d => (d === null || d === undefined ? d : { ...d, equilibre: 0, apercuEquilibre: '' });
+  const sansN = f => JSON.stringify({ ...f, decision: sansNd(f.decision), decisions: f.decisions.map(sansNd) });
+  assert.equal(sansN(feuilles[0]), sansN(feuilles[1]), 'seul N* change');
+  assert.deepEqual(feuilles.map(f => f.decisions[0].apercuEquilibre), ['équilibre 105 P', 'équilibre 99 P']);
+  const image = f => ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: f, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  image(feuilles[0]);
+  assert.deepEqual(lue(), ['équilibre 105 P'], 'première image');
+  image(feuilles[1]);
+  assert.deepEqual(lue(), ['équilibre 99 P'], 'seconde image : le N* neuf');
+});
+
 // Décision 82 (f) du cahier du J3 (tâche I1b ; point 6 du § 6 de docs/v2/j3/lot-i1.md) : toucher une colonie ouvre sa
 // feuille (gardé) ; la feuille porte un bouton [Appel] qui pose l'Appel sur le gisement (son centre, champ 7, type
 // « gisement »), pour que le geste du J2 reste à un toucher de plus (2 touchers). Il est sur la feuille avec ou sans la
