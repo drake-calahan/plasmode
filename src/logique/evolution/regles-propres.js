@@ -18,9 +18,16 @@
 // étrangère le rectangle du segment élargi du rayon de coupe.
 //
 // Rien n'est alloué : l'état est fait de nombres, la zone est rendue dans un tableau du module.
+//
+// Seconde partie du lot E1 (E1b, décision 86 k du cahier du J3) : Autotomie, Quorum, Trésor gonflé, Arborescence. Ces
+// règles lisent le jeu de la cellule (placeJeu ci-dessous : appels.js, modeJeu ; le sauvage en mode 0, le jeu du corps
+// en mode 1, celui de la cellule pendant une onde d'expression), et non le génome comme l'Horloge interne (décision 86 f).
+// Autotomie (Reproduction 3 : places `recyclage` 0,95 et `faimDelie` × 2) : rendre.js (fonteRendre, apercuRendre),
+// corps.js (leguer), tissu.js (l'autodigestion d'une cellule déliée).
 
 import { L_MEMOIRE } from './genome.js';
-import { ALLELES } from './alleles.js';
+import { ALLELES, PC_TAILLE, SAUVAGE } from './alleles.js';
+import { modeJeu } from '../appels.js';
 
 /** Les types de choc de l'Horloge interne (rang dans etatJ2.chocs : 2·type, 2·type + 1). */
 export const CHOCS = Object.freeze({ lampe: 0, sel: 1, vapeur: 2, chasse: 3, jet: 4, coupe: 5 });
@@ -97,4 +104,18 @@ export function zoneGel(monde, org) {
   if (H !== null && horlogeGele(monde, org) === 1) { ZONE[0] = H.x0; ZONE[1] = H.y0; ZONE[2] = H.x1; ZONE[3] = H.y1; }
   else { ZONE[0] = 1; ZONE[1] = 1; ZONE[2] = 0; ZONE[3] = 0; }
   return ZONE;
+}
+
+const JEU_PLACE = new Float64Array(PC_TAILLE);
+/**
+ * La place `p` (rang de PC, alleles.js) du jeu de la cellule i de l'organisme `org` à ce tic : la valeur sauvage
+ * (SAUVAGE) quand org.P fait foi (mode 0 de appels.js, modeJeu), celle du jeu du corps (mode 1), celle du jeu de la
+ * cellule i pendant une onde d'expression (mode 2 ; i < 0 : le jeu que rend parametresCellule pour −1, l'ancien).
+ * Sans allocation.
+ */
+export function placeJeu(monde, org, i, p) {
+  const mode = modeJeu(monde, org, JEU_PLACE);
+  if (mode === 0) return SAUVAGE[p];
+  if (mode === 2) monde.appels.parametresCellule(monde, org.id, i, JEU_PLACE);
+  return JEU_PLACE[p];
 }

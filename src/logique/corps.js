@@ -6,13 +6,11 @@
 // aucune.
 
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
-import { parametres, RENDRE } from './parametres.js';
-
-const RECYCLAGE_RENDRE = RENDRE.recyclage;
+import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
-import { PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
-import { chocsNeufs, horlogeNeuve } from './evolution/regles-propres.js';
+import { PC, PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
+import { chocsNeufs, horlogeNeuve, placeJeu } from './evolution/regles-propres.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -461,9 +459,10 @@ export function leguer(monde, org, i, ecrire) {
   // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
   for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
-  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; en
-  // arithmétique, sans branche : la première mort d'une cellule rendue, tardive, ne désoptimise pas leguer)
-  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * RECYCLAGE_RENDRE;
+  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; celui du
+  // jeu de la cellule, 0,95 avec l'Autotomie : lot E1b du J3 ; en arithmétique, sans branche : la première mort d'une
+  // cellule rendue, tardive, ne désoptimise pas leguer)
+  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * placeJeu(monde, org, i, PC.recyclage);
   const seule = nb === 0, mi = monde.m[i], vi = monde.vol[i], recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {

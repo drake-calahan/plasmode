@@ -653,7 +653,10 @@ test('J3-40 (3) Autotomie : une cellule déliée à jeun s\'autodigère deux foi
   let fBranche = 0; const comp = A.org.P.composition[0];
   for (const i of A.empreinte) fBranche += comp * A.monde.m[i] * a / (1 - a);
   assert.ok(Math.abs((fB - fA) - fBranche) <= 1e-12, `faim en plus ${fB - fA}, attendu ${fBranche}`);
-  assert.ok(Math.abs((B.org.etat.cumul.pertesDelie[0] - B.q0) - 2 * (A.org.etat.cumul.pertesDelie[0] - A.q0)) <= 1e-12, 'pertes du délié doublées');
+  // les pertes du délié croissent de la faim en plus (elles comptent aussi la résorption, la même chez les jumeaux).
+  // Forme d'avant (79f92af, corrigée avec la règle) : « pertes du délié doublées », (qB − q0) = 2 (qA − q0), fausse
+  // pour cette raison : la part de la résorption n'est pas doublée.
+  assert.ok(Math.abs((B.org.etat.cumul.pertesDelie[0] - B.q0) - (A.org.etat.cumul.pertesDelie[0] - A.q0) - (fB - fA)) <= 1e-12, 'pertes du délié : la faim en plus');
   for (const d of mondes) assert.ok(Math.abs(matiere(d.monde, 0) - d.M0) <= 1e-12 * d.M0, 'matière');
 });
 

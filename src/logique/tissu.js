@@ -289,15 +289,17 @@ function tissuOrganisme(monde, org) {
   }
   // (décision 45 : pendant une onde d'expression, l'entretien du sucre, de son tissu et de ses veines, suit le jeu de
   // chaque cellule ; hors onde, org.P porte le jeu du corps)
-  const parCellule = modeJeu(monde, org, JEU) === 2;
+  const mode = modeJeu(monde, org, JEU), parCellule = mode === 2;
   const e0 = (P.entretien[0] > 0) | (P.entretienVeine[0] > 0);
+  // la faim d'une cellule déliée (place `faimDelie` du jeu : × 1 sauvage, × 2 avec l'Autotomie, lot E1b du J3)
+  const fD0 = mode === 0 ? 1 : JEU[PC.faimDelie];
   // la zone gelée de l'Horloge interne (lot E1 du J3, partie 3 § 2.2 ; regles-propres.js) : mC y est divisée par 2 ; sans
   // gel, un rectangle vide (calculé pour toute cellule, sans branche)
   const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mAvant = m[i], delie = tDelie[i] >= 0;
-    let entretient0 = e0;
-    if (parCellule) { monde.appels.parametresCellule(monde, org.id, i, JEU); entretient0 = (JEU[PC.entretien] > 0) | (JEU[PC.entretienVeine] > 0); }   // (cellule d'un corps délié : ses pertes comptent aussi à part)
+    let entretient0 = e0, fD = fD0;
+    if (parCellule) { monde.appels.parametresCellule(monde, org.id, i, JEU); entretient0 = (JEU[PC.entretien] > 0) | (JEU[PC.entretienVeine] > 0); fD = JEU[PC.faimDelie]; }   // (cellule d'un corps délié : ses pertes comptent aussi à part)
     let mi = mAvant;
     let s = usage[i]; const g = kGa * (sup[i] - qGa); if (g > s) s = g; s -= use0;
     let t = s > 0 ? s / (useH + s) : 0;
@@ -327,7 +329,8 @@ function tissuOrganisme(monde, org) {
     }
     // autodigestion, calculée pour toutes les cellules (dm = 0 si la cellule est bien entretenue) : une branche que rien
     // n'a encore parcourue quand la fonction est optimisée la désoptimise à la première famine (consigne 10 c)
-    const f = 1 - sat[i] / sLow, dm = kFaim * (f > 0 ? f : 0) * mi, fd = mi > 0 ? dm / mi : 0, ty = typeTissu[i]; mi -= dm;
+    // (une cellule déliée : kFaim × faimDelie ; × 1, sans branche, sinon)
+    const f = 1 - sat[i] / sLow, dm = kFaim * (delie ? fD : 1) * (f > 0 ? f : 0) * mi, fd = mi > 0 ? dm / mi : 0, ty = typeTissu[i]; mi -= dm;
     for (let k = 0; k < K; k++) {
       const ek = ecart[k], e = ek[i], qe = e * fd; ek[i] = e - qe;
       const q = P.composition[k] * dm + qe;
