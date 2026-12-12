@@ -100,18 +100,22 @@ rejoués par B1 au retour du banc, d'abord la dette datée du J2, puis les crit�
 - **Les six essais n'ont pas de lot au J3.** Le § 0.1 les nomme sans lot ; J3-112 demande qu'à Z1 la dette soit vide ou
   arrêtée par le directeur. Le lot P0 les inscrit à Z1 et le dit au directeur (lot-p0.md, « Au directeur »).
 
-## 6. Dette datée inscrite pendant le J3 (tâche T5)
+## 6. Dette datée inscrite pendant le J3 (tâches T5 et T6)
 
 Inscrite par la tâche T5 (décisions 72 et 74 du § 0.11 du cahier du J3, 12/12). Les mesures sont celles du run
 48905713030 (essai P60 : fin de Premier contact à 6 000, Scripté de j3 sous P1 ; relevé dans
 docs/v2/j3/batteries/t5-2026-12-12/, bilan par `node tools/bilan-t5.mjs`), sauf la ligne du Détour, dont les chiffres
-sont ceux qu'écrit la décision 66 (« candidats de l'expert »).
+sont ceux qu'écrit la décision 66 (« candidats de l'expert »). La tâche T6 (décision 76 du § 0.12, 12/12) y ajoute deux
+lignes : la ligne de chronique de Premier contact, à côté de la dette Z1 (décision 76 a), et J2-32 à La lampe (décision
+76 g).
 
 | Point | Mesure | Décision d'origine (cahier du J3) | Lot du J3 | Entrée | Échéance |
 |---|---|---|---|---|---|
 | Campagnes qui s'arrêtent encore à Premier contact sous P1 à 6 000 : 9 (Azur prend F2, selon la décision) et 10 (gagnée à 6 360 sous la fin de 7 200, tests/contact-campagnes-72.test.mjs) | campagnes 1 à 8 gagnées à Premier contact ; 9 et 10 : finDatee au tic 5 999 (c-P60~campagne~9.jsonl, c-P60~campagne~10.jsonl) | 72 (condition 3 de la décision 67 b, non abandonnée) | Z1 (contrôle final du J3) | 12/12/2026 | Z1 : le Scripté de Premier contact gagne les campagnes 1 à 10 avant 6 000, ou une décision dit pourquoi pas |
+| Chronique de Premier contact (cahier du J2, § du lieu) : la dernière ligne adoptée, « 10:00 \| Sans victoire, la fin datée tombe : défaite \| Fin à 6 000 tics \| Rejouer \| — » | la fin datée est à 6 000 depuis la décision 72 (contact.json) ; la ligne de 12:00 (« fin de la ronde 4 », 7 200 tics) n'était plus vraie ; note datée « décision 76 du J3 » écrite au cahier du J2 copié sous travail/cahiers/ (jalon2.md, après la chronique), la ligne d'origine gardée | 76 (a) (proposée par lot-t5.md § 6.1) | Z1 | 12/12/2026 | Z1 : la chronique jouée au contrôle final suit cette ligne |
 | J2-32 de l'expert à Premier contact, fin à 6 000 | 211 victoires sur 240 (0,879 ; Wilson 0,832 à 0,915), sous 0,90 | 72 (« reste dans la dette J2-32 du lot A1 ») | A1 | 12/12/2026 | A1 |
 | J2-32 au Détour | novice 8 sur 20, expert 10 sur 20 (chiffres écrits par la décision 66) | 66 (« passe à la dette datée du lot A1 ») ; 74 (e) (mineur m2 de contre-t4.md) | A1 | 12/12/2026 | A1 |
+| J2-32 à La lampe (l'expert) | 65 victoires sur 100 avec l'estimation 0,5 × tenir + 0,5 × F6 (56 sur 100 avant ; lot-t2.md § 4.3) | 68 (h) (« passe à la dette datée du lot A1 ; pas d'autre pondération sans mesure ») ; 76 (g) | A1 | 12/12/2026 | A1 |
 
 Pièce datée (décision 74 f) : docs/v2/j2/verif-lampe-d89-prive.jsonl (20 lignes, commise par 011ba8e, décision 89 du J2)
 reste telle quelle. Elle précède 9d399f7 (décision 91 b du J2, l'expert apprend rendre et le cran à l'Ouvrage), le

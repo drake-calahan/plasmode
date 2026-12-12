@@ -681,6 +681,14 @@ contre-épreuve de cette tâche (décision 70 f), la gaine n'étant lue par aucu
 | (e) greniers | tableau du § 12.6 | `nice -n 19 node c1c/sonde-e.mjs <dépôt> scenes|eveil`, `c1c/sonde-e2.mjs`, `c1c/sonde-e3.mjs` |
 | Mutations | tableau du § 12.7 | `c1c/muts.sh` (copie jetable /home/user/c1c-jet) |
 
+Errata du 12/12/2026 (décision 78 f du J3, tâche T6 ; contre-c1c, mineur 4) : les sondes de ce tableau sont au dépôt.
+(a) : `nice -n 19 node tools/sondes/paiement-p.mjs [<dépôt>] bande|front|tout` (c1c/sonde-a.mjs ; rejouée à la tête de
+T6 : organes aux tics 150 à 162, demande au tic 179, cuirasses aux tics 325 à 328, sorties égales à celles de la sonde
+d'origine sur le même dépôt) ; (d) : `nice -n 19 node tools/sondes/gaine.mjs <dépôt> scenes|eveil` (c1c/sonde-de.mjs,
+versée par C1d, § 13.2) ; (e) : `nice -n 19 node tools/sondes/grenier.mjs <dépôt> scenes|eveil|veines|disque`
+(c1c/sonde-e.mjs, sonde-e2.mjs et sonde-e3.mjs ; sorties égales). Chacune a son essai de fumée dans
+tests/outils-diagnostic.test.mjs. `c1c/muts.sh` (mutations dans une copie jetable) n'est pas une sonde et reste hors dépôt.
+
 ### 12.12 Vérifications finales (à 5cca3a2, code de 74bb5cc)
 
 - `nice -n 19 npm test` (sous charge, 723 s) : 1 624 essais, 1 618 passent, 6 échouent, les six de la dette nommés : coupe

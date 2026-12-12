@@ -7,6 +7,10 @@ Le lot est fait **dans l'ordre du cahier et arrêté proprement avant J3-19** : 
 J3-09 et le chargeur sont faits ; J3-19 (champs 36 à 38 de la trame, événement 38 `typeEnAttente` de la décision 73 f,
 refonte des six essais de taille) n'est pas commencé (§ 3).
 
+Remis d'accord le 12/12/2026 (décision 78 e du J3, tâche T6) : J3-19 et le troisième seuil de J3-06 ont été faits ensuite,
+aux corrections après contre-épreuve (§ 7) ; le point 3 de J3-05 est tranché par la décision 78 (a) et le reste du lysat
+par la décision 78 (b) (§ 8). Les sections 1 à 6 décrivent le premier passage.
+
 ## 1. Fait
 
 | Règle | Essais (commis seuls, vus en échec) | Code | Preuve |
@@ -66,7 +70,7 @@ prises** :
   `SU_PERMISE_DER`, celles du dernier pouls ; `SU_PREVU`, l'extraction par pouls prévue au cran ; `SU_EPUISEMENT`, les
   pouls avant le lysat) ; la prévue et l'épuisement sont calculés à chaque fin de pouls. (Relevé corrigé après la
   contre-épreuve, m4 ; J3-19 et le troisième seuil de J3-06 sont faits depuis : § 7.)
-- **J3-06, troisième seuil** (le champ 38 rendu à chaque pouls égal à l'aperçu) : attend J3-19.
+- **J3-06, troisième seuil** (le champ 38 rendu à chaque pouls égal à l'aperçu) : attendait J3-19 ; fait depuis (§ 7).
 - **Vigilance + 2 au lysat** (partie 2) et **`rivales[].retenue`** (L1, partie 2) : hors du rang 4, non faits.
 - Delta reconnu par les structures sur la colonie : la scène pose les cellules directement (§ 6).
 
@@ -110,13 +114,14 @@ prises** :
 1. **J3-05 point 3** : à 6 cellules, la colonie survit à Piller (mort au tic 4 268, graine 1) : l'extraction par cellule
    est bornée (≈ 1 P par pouls et par cellule dans sceneColonie, le puits étant le périssable du P de l'organisme).
    Proposition : point 3 à 9 cellules au moins (mort au tic 1 677) ou à la colonie tenue entière (13, tic 972, choix de
-   l'essai actuel) ; sinon une règle ou une donnée neuve (r, K_col, ou débit de cellule), à trancher.
+   l'essai actuel) ; sinon une règle ou une donnée neuve (r, K_col, ou débit de cellule), à trancher. (Tranché par la
+   décision 78 a : la colonie tenue entière, 13 cellules, avant 1 800 tics, et la pente de 6 à 9 à 13 cellules ; § 8.)
 2. **Delta** : le cahier parle d'un Delta sur la colonie ; la scène pose les cellules sans passer par les structures.
    Proposition : garder la scène telle quelle pour J3-05 ; la reconnaissance du Delta reste aux lieux (partie 2).
 3. **Lectures faites** (§ 4) : index de la Retenue par numéro du lieu (< 32), parPouls, EPUISEMENT_MAX 600, `dixPouls`,
    colonie de P au chargeur, plafond refusé hors de l'acte II, notion `retenue` dans NOTIONS_J3. À confirmer ou à changer.
 4. **J3-19 et le troisième seuil de J3-06** restent au lot C2 (ou au lot suivant que le directeur désigne) : champs 36 à
-   38, événement 38, six essais de taille refondus une fois.
+   38, événement 38, six essais de taille refondus une fois. (Faits depuis, aux corrections du § 7.)
 5. Vigilance + 2 au lysat et `rivales[].retenue` : à la partie 2, comme le cahier les range.
 
 ## 7. Corrections après contre-épreuve
@@ -201,3 +206,21 @@ trame-format et trame-j2 (`nice -n 19 node --test --test-concurrency=1 …`, scr
    déclarer au sol dans un lot suivant.
 4. Les Choix ci-dessus (événement 38 du joueur seul, titres, attente en tics).
 5. C2 attend sa seconde contre-épreuve (décision 75).
+
+## 8. Errata (tâche T6, 12/12/2026)
+
+- Décision 78 (f) du J3 : les sondes dont ce rapport cite les chiffres sont au dépôt, avec leur essai de fumée
+  (tests/outils-diagnostic.test.mjs). Le tic de mort de la colonie selon les cellules tenues (§ 5, proto.mjs) se rejoue
+  par `nice -n 19 node tools/sondes/colonie.mjs [<dépôt>] --deltas=6,7,8,9,13 --graines=1` (4 268, 2 741, 2 071,
+  1 677, 972 à la tête de T6, égaux) ; les variantes à 6 cellules du § 5 (corps de rayon 5 à 7, pont élargi, réserves
+  vides) venaient de paramètres d'une scène de travail que sceneColonie n'a pas et ne se rejouent pas. L'écart de l'aperçu
+  (§ 5, proto-apercu.mjs) se rejoue par `nice -n 19 node tools/sondes/retenue-apercu.mjs [<dépôt>]` (cran 2 : P 0,0451 et
+  0,0467, N 0,0264 et 0,0276, égaux). Les scripts de mutations (mutants.sh) ne sont pas des sondes et restent hors dépôt.
+- Décision 78 (a) : le point 3 de J3-05 se lit « un Delta qui tient la colonie entière (13 cellules dans sceneColonie) la
+  tue sous Piller avant 1 800 tics », avec la pente : sur les graines 1 à 10, le tic du lysat décroît strictement de 6 à
+  9 à 13 cellules (essai de tests/retenue.test.mjs). Aucune donnée de la colonie ne change.
+- Décision 78 (b) : le reste (sous 1e-6) d'une colonie qui lyse passe au brûlé au tic du lysat (m5 de contre-c2.md ;
+  retenue.js). Décision 78 (c) : colonieK, colonieTaux et sterile restent dans etatJ2 (modele.md § 3.16).
+- Décision 78 (d) : les choix de C2 du § 7 sont confirmés (typeEnAttente du joueur seul dans la trame, a3 = 1 ; titres
+  « P des cellules », « Tissus », « Retenue » ; attente en tics saturée à 65 535). Décision 78 (e) : les mineurs n1 et n2
+  de contre-c2-b.md ont leurs essais (tests/trame-j3.test.mjs).

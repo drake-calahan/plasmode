@@ -234,3 +234,9 @@ Les temps de calcul sont des comptes publiés par les tâches de CI, pas des mes
 - La branche `essais/contact-2026-12-11` n'est pas fusionnée ; la correction et P1 n'existent que là.
 - Les lectures de diagnostic du § 5 (points 1, 2 et 4) viennent de sondes faites au conteneur, une graine à la fois, et
   non d'un run.
+
+## Errata
+
+- 12/12/2026, décision 76 (f) du J3 (tâche T6) : le bilan de T4 est sous tools/ depuis la tâche T5 (décision 74 e) ; il se
+  relit par `node tools/bilan-t4.mjs` (et non plus `node docs/v2/j3/batteries/t4-2026-12-11/bilan-t4.mjs`, § 1.4). Le
+  corps du rapport ne change pas.

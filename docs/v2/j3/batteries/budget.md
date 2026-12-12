@@ -47,6 +47,8 @@ Deux chiffres, nommés partout :
 | **C2** | | | | | | **0** | **0** | — |
 | C1 (quatrième partie, C1d) | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 13 de lot-c1.md) : ≈ 0,8 heure-cœur sous charge, estimée des durées des commandes × processus (une suite complète à 3 processus de `node --test` ; sondes de la gaine, quelques secondes chacune, sur j3 et trois copies jetables ; essais de tissus-passifs dans les trois copies ; mutations des outils et de l'appétit, essais ciblés), non comptée au plafond des runs ; aucune poussée vers essais/** ni batteries/**, donc aucune projection à écrire (décision 76 i) | 0 | 0 | — |
 | **C1 (quatrième partie)** | | | | | | **0** | **0** | — |
+| T6 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (§ 5 de lot-t6.md) : ≈ 0,7 heure-cœur sous charge, estimée des durées des commandes × processus (une suite complète, 705 s, 33 min de temps processeur ; essais ciblés, mutations et sondes, ≈ 8 min), non comptée au plafond des runs | 0 | 0 | — |
+| **T6** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -61,12 +63,12 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 12/12/2026 (après T5, C1c, C2 et C1d ; C1, T3, C2 et C1d n'ont lancé aucun run)
+## Cumul au 12/12/2026 (après T5, C1c, C2, C1d et T6 ; C1, T3, C2, C1d et T6 n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 32,50 (24,69 avant T2 ; 1,762 au run 48811256206 de T2 ; 4,383 au run 48877706546 de T4 ; 1,673 au run 48905713030 de T5) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **33,58** (31,91 au 11/12, après T4) |
+| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6) |
 | Plafond de premier passage (décision 49) | 219 |
