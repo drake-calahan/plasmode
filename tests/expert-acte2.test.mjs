@@ -141,6 +141,29 @@ test('A1 (3, sain) : retenue sous sain — ΔA = min(1 ; (tic + 60·H)/a)·(min(
     assert.ok(proche(v[1].dA, 0, 1e-9), `tic ${tic} : ΔA(Récolter) ${v[1].dA}`);
     assert.ok(proche(v[0].V, 1000 * v[0].dA, 1e-9), `tic ${tic} : V ${v[0].V}`);
   }
+  // Décision 90 (g) du cahier du J3 (mineur n1 de la seconde contre-épreuve de A1, contre-a1-b.md : « stock présent ignoré
+  // sous sain », 0 échec sur 7) : l'essai pose aussi un stock non vide. Le corps porte déjà du P à l'entrée (réserves et
+  // stocks de ses cellules, lus ici sur le monde) ; le trésor du cœur le complète à S = 72 P. Cueillir mène le stock à
+  // 72 + 10 × 2 = 92, Piller à 72 + 10 × 3 = 102, borné à la quantité (100) : ΔA(Cueillir) = fac × (0,92 − 1) = −0,08 × fac.
+  // Sans le stock présent, ΔA vaudrait fac × (0,2 − 0,3) = −0,1 × fac. (Ajout seul : rien de la forme d'avant n'est ôté.)
+  const Pk = org.P;
+  let cellules = 0;
+  for (let q = 0; q < org.n; q++) {
+    const i = org.liste[q];
+    cellules += monde.provision[1][i] + (Pk.capacite[1] * monde.m[i] + Pk.capaciteVeine[1] * monde.vol[i]) * monde.phi[1][i] + monde.chantier[1][i];
+  }
+  assert.ok(cellules > 0 && cellules < 72, `P des cellules à l'entrée : ${cellules}`);
+  const S = 72;
+  org.etat.coeurs[0].tresor[1] = S - cellules;
+  for (const tic of [0, 6000]) {
+    monde.tic = tic;
+    const fac = Math.min(1, (tic + 60 * H) / SAIN.a), f = k => fac * Math.min(1, (S + H * p(k)) / SAIN.quantite);
+    const v = de(evaluerExpert(monde, 1), COMMANDES.retenue);
+    assert.deepEqual(v.map(c => c.commande.cran), [0, 1]);
+    assert.ok(proche(f(0) - f(2), -0.08 * fac, 1e-9), 'la borne de la quantité joue sous Piller');
+    assert.ok(proche(v[0].dA, f(0) - f(2), 1e-9), `stock de ${S} P, tic ${tic} : ΔA(Cueillir) ${v[0].dA}, attendu ${f(0) - f(2)}`);
+    assert.ok(proche(v[1].dA, 0, 1e-9), `stock de ${S} P, tic ${tic} : ΔA(Récolter) ${v[1].dA}`);
+  }
 });
 
 test('A1 (4) : regler {garde} — les trois crans à l\'acte II ; gardeImposee ramène au cran imposé, forcé ; le cran reste candidat', () => {
