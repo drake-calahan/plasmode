@@ -293,3 +293,51 @@ test('décision 82 (d) : chaque bouton de la Retenue porte son plafond et son N*
   ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: { genre: 'structure', vu: [], pourquoi: [], decision: null, decisions: [{ nom: 'trancher', texte: 'Trancher' }] }, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
   assert.equal(feuille.getAttribute('data-grille'), '0');
 });
+
+// Décision 82 (f) du cahier du J3 (tâche I1b ; point 6 du § 6 de docs/v2/j3/lot-i1.md) : toucher une colonie ouvre sa
+// feuille (gardé) ; la feuille porte un bouton [Appel] qui pose l'Appel sur le gisement (son centre, champ 7, type
+// « gisement »), pour que le geste du J2 reste à un toucher de plus (2 touchers). Il est sur la feuille avec ou sans la
+// notion retenue ; sans jeton libre, il ouvre la question, comme tout Appel (rien n'est remplacé en silence) ; la feuille
+// se ferme. Hors d'une feuille de gisement, [Appel] est refusé. La page le pose dans la section Décision.
+test('décision 82 (f) : la feuille du gisement à colonie porte [Appel], qui pose l\'Appel sur le gisement en 2 touchers', () => {
+  const v = vue();
+  for (const notions of [TOUTES, ['appel']]) {
+    const f = feuilleDe(v, { genre: 'gisement', numero: 0 }, { notions });
+    assert.deepEqual(f.appel, { nom: 'appel', texte: 'Appel' }, `[Appel] avec les notions ${notions.join(', ')}`);
+  }
+  assert.deepEqual(relever('Appel'), []);
+  // le contrôle : toucher la source (1), [Appel] (2)
+  const b = banc();
+  b.toucher(8, 2);
+  assert.equal(b.ctl.etat().feuille?.genre, 'gisement');
+  assert.equal(b.ctl.bouton('appel'), true);
+  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 8, y: 2, typeAppel: 'gisement' }], 'un Appel sur le centre du gisement 0');
+  assert.equal(b.ctl.etat().feuille, null, 'la feuille se ferme');
+  assert.ok(!b.ctl.bouton('appel'), 'hors d\'une feuille de gisement, [Appel] est refusé');
+  assert.equal(b.soumis.length, 1);
+  // sans jeton libre : la question, aucune commande
+  const c = banc();
+  c.ctl.trame(creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 0 }, j3: { retenue: RETENUE } })));
+  c.toucher(8, 2);
+  assert.equal(c.ctl.etat().feuille?.genre, 'gisement');
+  assert.equal(c.ctl.bouton('appel'), true);
+  assert.deepEqual(c.soumis, [], 'sans jeton libre, rien n\'est soumis');
+  assert.ok(c.ctl.etat().question, 'la question s\'ouvre');
+  // la page : le bouton dans la section Décision, après les crans ; un toucher passe au contrôle
+  const document = creerDocument(), appels = [], controle = { bouton: (...a) => { appels.push(a); return true; } };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); ecran.disposer(823, 707);
+  const cherche = (e, t) => { const l = []; for (const x of e.children ?? []) { if (t(x)) l.push(x); l.push(...cherche(x, t)); } return l; };
+  for (const notions of [TOUTES, ['appel']]) {
+    ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: feuilleDe(v, { genre: 'gisement', numero: 0 }, { notions }), pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+    const section = cherche(hud.racine, x => x.getAttribute && x.getAttribute('data-role') === 'decisions')[0];
+    assert.equal(section.hidden, false, `la section Décision est montrée (${notions.join(', ')})`);
+    const noms = cherche(section, x => x.getAttribute && x.getAttribute('data-nom')).map(x => x.getAttribute('data-nom'));
+    assert.deepEqual(noms, notions === TOUTES ? [...CRANS_RETENUE, 'appel'] : ['appel']);
+    const a = cherche(section, x => x.getAttribute && x.getAttribute('data-nom') === 'appel')[0];
+    assert.equal(a.textContent, 'Appel');
+    a.declencher('click');
+    assert.deepEqual(appels.at(-1), ['appel']);
+  }
+});
