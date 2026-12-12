@@ -1,0 +1,189 @@
+// J3-05 (cahier du jalon 3, partie 1 § 2.5 et § 5.1 à § 5.4 ; lot C2) : les sources de P et la Retenue, sur la scène neuve
+// sceneColonie({ graine, K: 2, cran, delta }) (scenes.js) : une colonie (K_col 120, taux1000 150) tenue par `delta`
+// cellules d'un organisme qui ne pousse nulle part. Six points :
+//   (1) sans organisme, la colonie entamée à N = 60 suit la logistique discrète par tic, à 1e-12 de la récurrence calculée
+//       ici ;
+//   (2) sous Récolter, la colonie reste au-dessus de 60 P pendant 6 000 tics (graines 1 à 10) ;
+//   (3) sous Piller, un Delta de 6 cellules ou plus la tue (lysat stérile) en moins de 1 800 tics (graines 1 à 10) ;
+//   (4) sous Cueillir, l'absorption de l'organisme sur ce gisement ne dépasse jamais 2/60 P par tic (à 1e-12), sous
+//       Récolter jamais 4/60 ;
+//   (5) la repousse entre dans apporte[1] au même tic, et la matière reste exacte ;
+//   (6) vidée, la colonie ne repousse plus, et l'événement `lysat` est publié.
+// Et la commande `retenue` (code 14, § 3.2) : refus 5 « invalide » sur un gisement sans colonie (décision 13), cran hors
+// de 0, 1, 2 refusé, notion fermée ; l'état déclaré (champ d'organisme `retenue`, colonies de etatJ2) traverse
+// l'instantané.
+//
+// Point 3, lot C2 : le cahier dit « un Delta de 6 cellules ou plus ». Mesuré (lot-c2.md) : sur cette scène, 6 cellules ne
+// tuent la colonie qu'au tic 4 268 (graine 1), 9 au tic 1 677, 13 au tic 972. L'essai joue la colonie tenue entière (13
+// cellules, l'un des Deltas « de 6 ou plus ») ; le cas de 6 cellules va au directeur (lot-c2.md, § « Au directeur »).
+//
+// Montage : les fonctions sont lues par espace de noms (un nom absent fait échouer l'essai sur sa valeur, pas au
+// chargement) ; retenue.js, neuf au lot C2, est importé à part.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as SCENES from '../src/logique/scenes.js';
+import { avancer, matiere, soumettre, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
+import { COMMANDES, RAISONS } from '../src/logique/commandes.js';
+import * as F from '../src/logique/trame-format.js';
+
+const R = await import('../src/logique/retenue.js').catch(() => ({}));
+
+const K_COL = 120, TAUX = 0.15;
+const proche = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(y));
+
+function scene(o) {
+  assert.equal(typeof SCENES.sceneColonie, 'function', 'scenes.js doit exporter sceneColonie');
+  return SCENES.sceneColonie({ K: 2, ...o });
+}
+
+// N de la colonie, recompté ici : la réserve de P sur les cellules du gisement
+function N(monde, g) {
+  let s = 0;
+  for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === g) s += monde.reserve[1][i];
+  return s;
+}
+
+test('J3-05 (1) : sans organisme, la colonie entamée à N = 60 suit la logistique discrète par tic (1e-12)', () => {
+  const { monde, colonie } = scene({ graine: 1, organisme: false, N0: 60 });
+  let attendu = 60;
+  assert.ok(proche(N(monde, colonie), 60));
+  for (let t = 0; t < 3000; t++) {
+    attendu += (TAUX / 60) * attendu * (1 - attendu / K_COL);
+    avancer(monde);
+    const n = N(monde, colonie);
+    assert.ok(Math.abs(n - attendu) <= 1e-12 * attendu, `tic ${monde.tic} : N ${n}, récurrence ${attendu}`);
+  }
+  // elle monte vers K_col sans le dépasser
+  assert.ok(attendu > 110 && attendu < K_COL, `N ${attendu} après 3 000 tics`);
+});
+
+test('J3-05 (2) : sous Récolter, la colonie reste au-dessus de 60 P pendant 6 000 tics (graines 1 à 10)', () => {
+  for (let graine = 1; graine <= 10; graine++) {
+    const { monde, org, colonie } = scene({ graine, cran: 1, delta: 6 });
+    assert.equal(org.retenue[colonie - 1], 1);
+    let min = Infinity;
+    for (let t = 0; t < 6000; t++) { avancer(monde); const n = N(monde, colonie); if (n < min) min = n; }
+    assert.ok(min > 60, `graine ${graine} : N est descendu à ${min}`);
+    assert.equal(monde.etatJ2.sterile[colonie], 0);
+  }
+});
+
+test('J3-05 (3) : sous Piller, la colonie tenue entière (13 cellules) meurt en lysat stérile avant 1 800 tics (graines 1 à 10)', () => {
+  for (let graine = 1; graine <= 10; graine++) {
+    const { monde, org, colonie } = scene({ graine, cran: 2, delta: 13 });
+    assert.equal(org.retenue[colonie - 1], 2);
+    let mort = -1;
+    for (let t = 0; t < 1800 && mort < 0; t++) { avancer(monde); if (monde.etatJ2.sterile[colonie] === 1) mort = monde.tic; }
+    assert.ok(mort > 0 && mort < 1800, `graine ${graine} : lysat au tic ${mort}`);
+    assert.ok(N(monde, colonie) < 1e-6);
+  }
+});
+
+// l'extraction d'un tic : N d'avant + la repousse du tic (apporte[1], la seule source de P de la scène) − N d'après
+function extractions(cran, tics) {
+  const { monde, colonie } = scene({ graine: 1, cran, delta: 6 });
+  const x = [];
+  for (let t = 0; t < tics; t++) {
+    const n0 = N(monde, colonie), a0 = monde.apporte[1];
+    avancer(monde);
+    x.push(n0 + (monde.apporte[1] - a0) - N(monde, colonie));
+  }
+  return x;
+}
+
+test('J3-05 (4) : sous Cueillir, l\'absorption sur la colonie ne dépasse jamais 2/60 P par tic ; sous Récolter, 4/60 (1e-12)', () => {
+  for (const [cran, plafond] of [[0, 2 / 60], [1, 4 / 60]]) {
+    const x = extractions(cran, 1200);
+    const max = Math.max(...x);
+    assert.ok(max <= plafond + 1e-12, `cran ${cran} : ${max} par tic, plafond ${plafond}`);
+    // le plafond mord : l'organisme demande plus (sous Piller, la même scène extrait plus de 4/60 par tic au départ)
+    assert.ok(x.filter(v => Math.abs(v - plafond) <= 1e-12).length > 600, `cran ${cran} : le plafond ne borne presque jamais`);
+  }
+  const piller = extractions(2, 60);
+  assert.ok(Math.max(...piller) > 4 / 60, `Piller : ${Math.max(...piller)} par tic au plus`);
+});
+
+test('J3-05 (5) : la repousse entre dans apporte[1] au même tic, et la matière reste exacte', () => {
+  // sans organisme : la repousse du tic est (r/60)·N·(1 − N/K_col), de N au début du tic
+  {
+    const { monde, colonie } = scene({ graine: 1, organisme: false, N0: 60 });
+    const M0 = [matiere(monde, 0), matiere(monde, 1)];
+    for (let t = 0; t < 600; t++) {
+      const n0 = N(monde, colonie), a0 = monde.apporte[1];
+      avancer(monde);
+      const dA = monde.apporte[1] - a0, attendu = (TAUX / 60) * n0 * (1 - n0 / K_COL);
+      assert.ok(proche(dA, attendu), `tic ${monde.tic} : apporte[1] + ${dA}, repousse ${attendu}`);
+      assert.ok(proche(N(monde, colonie) - n0, dA, 1e-9), `tic ${monde.tic} : N + ${N(monde, colonie) - n0}, apporte + ${dA}`);
+      for (let k = 0; k < 2; k++) assert.ok(proche(matiere(monde, k), M0[k], 1e-9), `tic ${monde.tic}, matière ${k}`);
+    }
+  }
+  // avec l'organisme, sous chaque cran : la matière de S et de P exacte à chaque tic
+  for (const cran of [0, 1, 2]) {
+    const { monde } = scene({ graine: 2, cran, delta: 6 });
+    const M0 = [matiere(monde, 0), matiere(monde, 1)];
+    for (let t = 0; t < 900; t++) {
+      avancer(monde);
+      for (let k = 0; k < 2; k++) assert.ok(proche(matiere(monde, k), M0[k], 1e-9), `cran ${cran}, tic ${monde.tic}, matière ${k} : ${matiere(monde, k)} contre ${M0[k]}`);
+    }
+  }
+});
+
+test('J3-05 (6) : vidée, la colonie ne repousse plus, et l\'événement lysat est publié une fois', () => {
+  const { monde, colonie } = scene({ graine: 3, cran: 2, delta: 13 });
+  let mort = -1;
+  for (let t = 0; t < 1800 && mort < 0; t++) { avancer(monde); if (monde.etatJ2.sterile[colonie] === 1) mort = monde.tic; }
+  assert.ok(mort > 0, 'la colonie ne meurt pas');
+  const lysats = monde.evenements.filter(e => e.type === 'lysat');
+  assert.equal(lysats.length, 1);
+  assert.equal(lysats[0].gisement, colonie);
+  assert.equal(lysats[0].k, 1);
+  // la trame nomme l'événement (39) ; plus aucune repousse : apporte[1] et N ne bougent plus
+  assert.equal(F.EVENEMENTS.lysat, 39);
+  const a0 = monde.apporte[1], n0 = N(monde, colonie);
+  for (let t = 0; t < 600; t++) avancer(monde);
+  assert.equal(monde.apporte[1], a0);
+  assert.equal(N(monde, colonie), n0);
+  assert.equal(monde.evenements.filter(e => e.type === 'lysat').length, 1, 'lysat publié de nouveau');
+});
+
+test('J3-05 : la commande retenue (code 14) règle le cran ; refus 5 « invalide » hors d\'une colonie (décision 13)', () => {
+  assert.equal(COMMANDES.retenue, 14);
+  assert.equal(F.COMMANDES.retenue, 14);
+  assert.equal(R.CRAN_DEPART, 2);
+  assert.deepEqual([...R.CRANS_POULS], [2, 4, Infinity]);
+  const { monde, org, colonie } = scene({ graine: 1, cran: 2, delta: 6 });
+  // (les événements restent dans monde.evenements jusqu'à leur lecteur : ceux de chaque commande, depuis e0)
+  let e0 = 0;
+  const refus = () => { const r = monde.evenements.slice(e0).filter(e => e.type === 'refus'); e0 = monde.evenements.length; return r; };
+  // le gisement de S (numéro 0 du lieu) ne repousse pas
+  assert.equal(org.retenue[0], 2);
+  soumettre(monde, { type: 'retenue', org: 1, gisement: 0, cran: 1 }); avancer(monde);
+  assert.deepEqual(refus().map(e => [e.commande, e.raison, e.code]), [['retenue', 'invalide', 5]]);
+  assert.equal(org.retenue[0], 2);
+  soumettre(monde, { type: 'retenue', org: 1, gisement: colonie - 1, cran: 3 }); avancer(monde);
+  assert.deepEqual(refus().map(e => [e.raison, e.code]), [['valeur invalide', RAISONS['valeur invalide']]]);
+  soumettre(monde, { type: 'retenue', org: 1, gisement: 40, cran: 0 }); avancer(monde);
+  assert.deepEqual(refus().map(e => e.code), [5]);
+  soumettre(monde, { type: 'retenue', org: 1, gisement: colonie - 1, cran: 0 }); avancer(monde);
+  assert.deepEqual(refus(), []);
+  assert.equal(org.retenue[colonie - 1], 0);
+  // notion fermée dans un lieu qui ne la nomme pas
+  monde.notions = ['appel'];
+  soumettre(monde, { type: 'retenue', org: 1, gisement: colonie - 1, cran: 1 }); avancer(monde);
+  assert.deepEqual(refus().map(e => e.raison), ['notion fermée']);
+  assert.equal(org.retenue[colonie - 1], 0);
+});
+
+test('J3-05 : l\'état de la colonie et de la Retenue traverse l\'instantané (la reprise suit la partie continue)', () => {
+  const creer = () => scene({ graine: 4, cran: 1, delta: 6 });
+  const { monde } = creer();
+  for (let t = 0; t < 700; t++) avancer(monde);
+  const s = JSON.parse(JSON.stringify(instantane(monde)));
+  for (let t = 0; t < 300; t++) avancer(monde);
+  const { monde: m } = creer();
+  restaurer(m, s);
+  assert.equal(m.organismes[1].retenue[1], 1);
+  assert.equal(m.etatJ2.colonieK[2], 120);
+  for (let t = 0; t < 300; t++) avancer(m);
+  assert.equal(empreinteMonde(m), empreinteMonde(monde));
+});
