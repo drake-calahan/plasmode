@@ -696,3 +696,121 @@ test('J3-40 (3, 4, 5) Autotomie, scène de référence : Rétracter au tic 1 500
   jouerJusqua(C2, 3000);
   assert.equal(empreinteMonde(C2.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
 });
+
+// ---------------------------------------------------------------- Quorum (Conduction 3 ; lot E1b, décision 86 k)
+//
+// Partie 3 § 2.2 : « un corps délié de ≥ 30 cellules reçoit un cœur provisoire sans gisement. À sa fonte, son trésor
+// brûle (Pertes) au lieu de passer à l'autre cœur. » Place `quorum` (drapeau). Choix (lot-e1.md, seconde partie) : le
+// délai de 180 tics et le droit au cœur provisoire (né délié à 30 cellules, gardé à 15 : composerCorps) restent ; sans
+// gisement, le corps doit compter 30 cellules au moins au tic de la naissance ; le drapeau se lit au jeu de la cellule
+// du futur cœur (plusGrossesVeines) ; à la fonte, au jeu de la cellule du cœur provisoire qui fond.
+import { poserGisement } from '../src/logique/sol.js';
+import { coeursProvisoires, plafondCoeur, composerCorps } from '../src/logique/coeur.js';
+
+// la scène de tests/coeurs.test.mjs : deux corps séparés par un mur en x = 15, le corps du cœur (35 cellules, sur un
+// gisement) et un corps sans cœur de 30 cellules (sur un gisement si `gisementDelie`) ; acte I (acte 0 : trésors sans
+// plafond) ; sans exploratrice
+function sceneQuorum({ quorum, gisementDelie = false, acte = 1 }) {
+  const monde = creerMonde({ largeur: 44, hauteur: 14, graine: 4 });
+  installerRegles(monde);
+  monde.etat.acte = acte;
+  const L = monde.L;
+  for (let y = 0; y < monde.H; y++) monde.mur[y * L + 15] = 1;
+  const org = creerCorps(monde, { surcharges: { gExploratrice: 0 } });
+  if (quorum) org.genome[L_CONDUCTION] = 3;
+  poserGisement(monde, { k: 0, x: 6, y: 6, rayon: 4, quantite: 400, richesse: 1.5, odorat: 0 });
+  if (gisementDelie) poserGisement(monde, { k: 0, x: 24, y: 6, rayon: 4, quantite: 400, richesse: 1.5, odorat: 0 });
+  for (const [x0, x1] of [[3, 9], [20, 25]]) for (let y = 4; y <= 8; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * L + x;
+    naitre(monde, org, i, 1);
+    for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = 1; monde.provision[k][i] = org.P.capaciteReserve[k]; }
+  }
+  placerCoeur(monde, org, 6 * L + 6);
+  return { monde, org, L };
+}
+const jouerMonde = (monde, t, f) => { while (monde.tic < t) { avancer(monde); if (f) f(); } };
+const annoncesDe = (monde, type) => monde.evenements.filter(e => e.type === type);
+
+test('J3-40 (3) Quorum : un fragment délié de 30 cellules sans gisement reçoit un cœur provisoire au 180e tic ; sans l\'allèle, jamais ; matière à 1e-12', () => {
+  const W = sceneQuorum({ quorum: false }), Q = sceneQuorum({ quorum: true });
+  for (const s of [W, Q]) { s.M0 = matiere(s.monde, 0); s.pire = 0; }
+  const suivre = s => () => { const e = Math.abs(matiere(s.monde, 0) - s.M0) / s.M0; if (e > s.pire) s.pire = e; };
+  for (const s of [W, Q]) jouerMonde(s.monde, 10, suivre(s));
+  const delie = Q.org.liste.subarray(0, Q.org.n).filter(i => i % Q.L >= 16);
+  assert.equal(delie.length, 30);
+  assert.ok(delie.every(i => Q.monde.tDelie[i] === 9), 'délié au tic 9');
+  for (const s of [W, Q]) jouerMonde(s.monde, 189, suivre(s));
+  assert.equal(Q.org.etat.coeurs.length, 1, 'pas de cœur provisoire avant 180 tics');
+  for (const s of [W, Q]) jouerMonde(s.monde, 190, suivre(s));
+  assert.equal(Q.org.etat.coeurs.length, 2, 'Quorum : un cœur provisoire au tic 9 + 180, sans gisement');
+  const H = Q.org.etat.coeurs[1], pc = H.cellule;
+  assert.equal(H.provisoire, 1); assert.ok(pc % Q.L >= 16, 'sur le corps délié');
+  assert.equal(Q.monde.gisement[pc], 0);
+  assert.deepEqual([0, 1, 2].map(k => plafondCoeur(Q.monde, Q.org, k, 1)), [40, 20, 15]);
+  assert.deepEqual(annoncesDe(Q.monde, 'coeurProvisoire').map(e => [e.tic, e.coeur, e.cellule]), [[189, 1, pc]]);
+  assert.ok(delie.every(i => Q.monde.tDelie[i] === -1), 'le fragment n\'est plus délié');
+  // le sauvage : sans gisement, jamais de cœur provisoire
+  for (const s of [W, Q]) jouerMonde(s.monde, 600, suivre(s));
+  assert.equal(W.org.etat.coeurs.length, 1, 'sauvage : pas de cœur provisoire sans gisement');
+  assert.equal(annoncesDe(W.monde, 'coeurProvisoire').length, 0);
+  assert.ok(delie.every(i => W.monde.proprio[i] !== W.org.id || W.monde.tDelie[i] === 9), 'sauvage : toujours délié');
+  for (const s of [W, Q]) assert.ok(s.pire <= 1e-12, `écart relatif ${s.pire}`);
+});
+
+test('J3-40 (3) Quorum : sans gisement, le fragment doit compter 30 cellules au tic de la naissance (Choix) ; à 20, rien', () => {
+  const Q = sceneQuorum({ quorum: true }), m = Q.monde, L = Q.L;
+  jouerMonde(m, 100);
+  // dix cellules du fragment meurent (colonnes x = 24 et 25) : il garde son droit (15 au moins), pas le quorum
+  for (let y = 4; y <= 8; y++) for (const x of [24, 25]) m.m[y * L + x] = Q.org.P.mMort / 2;
+  jouerMonde(m, 110);
+  const reste = Q.org.liste.subarray(0, Q.org.n).filter(i => i % L >= 16);
+  assert.equal(reste.length, 20);
+  assert.ok(reste.every(i => m.droitProvisoire[i] === 1), 'le droit est gardé');
+  jouerMonde(m, 600);
+  assert.equal(Q.org.etat.coeurs.length, 1, 'pas de cœur provisoire sous 30 cellules');
+});
+
+test('J3-40 (3) Quorum : à sa fonte, le trésor du cœur provisoire brûle (Pertes) au lieu de passer à l\'autre cœur ; sans l\'allèle, il passe ; matière à 1e-12', () => {
+  // (acte 0 : les trésors n'ont pas de plafond ; à l'acte I, le cœur de départ plein, le trésor du provisoire irait au
+  // trop-plein chez le sauvage aussi)
+  const res = [false, true].map(quorum => {
+    const s = sceneQuorum({ quorum, gisementDelie: true, acte: 0 }), m = s.monde, org = s.org, L = s.L;
+    jouerMonde(m, 490);
+    assert.equal(org.etat.coeurs.length, 2, 'un cœur provisoire (sur le gisement)');
+    const P = org.etat.coeurs[1], R = org.etat.coeurs[0], t = P.tresor[0];
+    assert.ok(t > 0, `le cœur provisoire a prélevé (${t})`);
+    // les deux corps se rejoignent ; puis la fonte seule (étape coeursProvisoires, après composerCorps)
+    for (let x = 10; x <= 19; x++) { const i = 6 * L + x; m.mur[i] = 0; if (m.proprio[i] === 0) { naitre(m, org, i, 1); m.phi[0][i] = 1; } }
+    composerCorps(m);
+    const M0 = matiere(m, 0), cu = org.etat.cumul, avant = [R.tresor[0], cu.pertes[0], m.brule[0], cu.tropPlein[0]];
+    coeursProvisoires(m);
+    assert.equal(org.etat.coeurs.length, 1, 'le cœur provisoire a fondu');
+    assert.ok(Math.abs(matiere(m, 0) - M0) <= 1e-12 * M0, 'matière');
+    return { t, d: [R.tresor[0] - avant[0], cu.pertes[0] - avant[1], m.brule[0] - avant[2], cu.tropPlein[0] - avant[3]] };
+  });
+  const [W, Q] = res;
+  // sauvage : le trésor passe au cœur de départ (jusqu'à son plafond, l'excédent au Lobe gras ou au trop-plein)
+  assert.equal(W.d[1], 0, 'sauvage : aucune perte');
+  assert.ok(Math.abs(W.d[0] - W.t) <= 1e-12, `sauvage : le cœur de départ reçoit le trésor (${W.d[0]} sur ${W.t})`);
+  // Quorum : tout le trésor brûle, aux Pertes ; le cœur de départ ne reçoit rien
+  assert.equal(Q.d[0], 0, 'Quorum : le cœur de départ ne reçoit rien');
+  assert.ok(Math.abs(Q.d[1] - Q.t) <= 1e-12 && Math.abs(Q.d[2] - Q.t) <= 1e-12, `Quorum : ${Q.d[1]} aux Pertes, ${Q.d[2]} brûlés, trésor ${Q.t}`);
+  assert.equal(Q.d[3], 0, 'Quorum : rien au trop-plein');
+});
+
+test('J3-40 (4, 5) Quorum : matière à 1e-12 à chaque tic ; même empreinte à 3 000 tics, et l\'instantané pris pendant la vie du cœur provisoire redonne la même suite', () => {
+  const A = sceneQuorum({ quorum: true }), B = sceneQuorum({ quorum: true });
+  const M0 = matiere(A.monde, 0); let pire = 0;
+  const suivre = () => { const e = Math.abs(matiere(A.monde, 0) - M0) / M0; if (e > pire) pire = e; };
+  jouerMonde(A.monde, 400, suivre); jouerMonde(B.monde, 400);
+  assert.equal(A.org.etat.coeurs.length, 2, 'le cœur provisoire du quorum');
+  const texte = JSON.stringify(instantane(A.monde)), avant = empreinteMonde(A.monde);
+  jouerMonde(A.monde, 3000, suivre); jouerMonde(B.monde, 3000);
+  assert.ok(pire <= 1e-12, `écart relatif ${pire}`);
+  assert.equal(empreinteMonde(A.monde), empreinteMonde(B.monde), 'même empreinte à 3 000 tics');
+  const C = sceneQuorum({ quorum: false });
+  restaurer(C.monde, JSON.parse(texte));
+  assert.equal(empreinteMonde(C.monde), avant, 'l\'instantané redonne l\'état du tic 400');
+  jouerMonde(C.monde, 3000);
+  assert.equal(empreinteMonde(C.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
+});
