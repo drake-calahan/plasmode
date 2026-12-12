@@ -23,9 +23,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { lireOptions, entete, agreger } from '../tools/arene.mjs';
 import { lireOptions as lireOptionsEcran, entete as enteteEcran } from '../tools/arene-ecran.mjs';
-import { jouerTrancheActe2, LOT_DU_LIEU, RefusArene } from '../tools/arene-acte2.mjs';
+import { jouerTrancheActe2, fermerNotion, LOT_DU_LIEU, RefusArene } from '../tools/arene-acte2.mjs';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
+import { lieuRivale } from './aides/contact-rivale.mjs';
 import { CRITERES_J2 } from '../tools/arene-j2.mjs';
 import { CRITERES_SUITE } from '../tools/arene-j2-suite.mjs';
 
@@ -160,4 +161,46 @@ test('A1 (6) : --lieu admet chaque place des critères du jalon 2 (CRITERES_J2, 
     assert.deepEqual([resume.critere, resume.lieu, resume.variante, resume.parties], [critere, lieu, variante, 1]);
   }
   assert.throws(() => lireOptions(['--critere', 'J2-03', '--lieu', 'atlantide']), e => e instanceof RefusArene && /lieu « atlantide » inconnu/.test(e.message));
+});
+
+// Contre-épreuve du lot A1 (docs/v2/j3/contre-a1.md, D2) : l'ablation d'une notion dont une rivale du lieu se sert
+// (Choix A1-6 : la notion reste au lieu et se ferme au joueur seul, par l'automate du bras privé) n'avait aucun essai ; les
+// mutations C5 (l'expert fermé ne filtre plus les commandes de la notion) et C6 (la notion ôtée du lieu même quand une
+// rivale s'en sert) survivaient. Scène : tests/aides/contact-rivale.mjs (Premier contact à l'acte II, la rivale Azur et le
+// joueur ouvrant deplacerCoeur, objectif sortie). Mutations qui doivent faire échouer l'essai : C5 et C6.
+test('A1 (7) : sous --fermer, une notion dont une rivale se sert reste au lieu et à la rivale, et se ferme au joueur seul : au bras privé, aucune commande de la notion ; au bras muni, le joueur s\'en sert', () => {
+  const d = lieuRivale({ notion: 'deplacerCoeur' });
+  const f = fermerNotion(d, 'deplacerCoeur');
+  assert.equal(f.auJoueur, true, 'une rivale s\'en sert');
+  assert.ok(f.source.notions.includes('deplacerCoeur'), 'la notion reste au lieu');
+  assert.ok(f.source.rivales.length > 0 && f.source.rivales.every(r => r.notions.includes('deplacerCoeur')), 'la rivale la garde');
+  for (const automate of ['novice', 'expert']) {
+    const o = lireOptions(['--lieu', 'dedale', '--automate', automate, '--fermer', 'deplacerCoeur', '--critere', '73c', '--graines', '1-1', '--duree', '1500']);
+    const l = jouerTrancheActe2(o, () => {}, { source: d });
+    assert.deepEqual(l.map(x => x.bras), ['prive', 'muni']);
+    const [prive, muni] = l;
+    assert.ok(prive.notions.includes('deplacerCoeur'), `${automate} : la notion reste au lieu au bras privé`);
+    assert.equal(prive.commandes.deplacerCoeur ?? 0, 0, `${automate} : le joueur privé n'en joue aucune (${JSON.stringify(prive.commandes)})`);
+    assert.equal(prive.pasCoeur, 0, `${automate} : aucun pas commandé du cœur`);
+    assert.ok((muni.commandes.deplacerCoeur ?? 0) >= 1 && muni.pasCoeur >= 1, `${automate} : muni, le joueur s'en sert (${JSON.stringify(muni.commandes)})`);
+  }
+});
+
+// Contre-épreuve du lot A1 (D2, latent) : une notion fermée au joueur seul dont l'arène ne connaît aucune commande (troc,
+// pacte, citerne, sphincter, relais, soin… : leurs commandes viennent avec leurs lots) aurait été jouée au bras privé comme
+// au bras muni, sans refus ni trace. Elle est refusée (RefusArene), avant toute ligne ; ôtée du lieu quand aucune rivale ne
+// s'en sert, elle reste admise (décision 17 du J2). Mutation qui doit faire échouer l'essai : le refus ôté.
+test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène ne sait fermer aucune commande au joueur seul est refusé, avant toute ligne ; sans rivale qui s\'en sert, elle est ôtée du lieu', () => {
+  const d = lieuRivale({ notion: 'troc' });
+  assert.throws(() => fermerNotion(d, 'troc'), e => e instanceof RefusArene && /troc/.test(e.message) && /joueur seul/.test(e.message));
+  const o = lireOptions(['--lieu', 'carmin', '--fermer', 'troc', '--critere', '58', '--graines', '1-1']);
+  assert.throws(() => jouerTrancheActe2(o, () => assert.fail('aucune ligne'), { source: d }), e => e instanceof RefusArene && /joueur seul/.test(e.message));
+  // aucune rivale ne s'en sert : la notion est ôtée du lieu, sans refus
+  const s = structuredClone(d);
+  for (const r of s.rivales) r.notions = r.notions.filter(n => n !== 'troc');
+  const f = fermerNotion(s, 'troc');
+  assert.equal(f.auJoueur, false);
+  assert.equal(f.source.notions.includes('troc'), false);
+  // les notions dont l'arène connaît les commandes ne sont pas refusées quand une rivale s'en sert
+  for (const n of ['appel', 'coupe', 'cran', 'garde', 'retenue', 'deplacerCoeur']) assert.equal(fermerNotion(lieuRivale({ notion: n }), n).auJoueur, true, n);
 });
