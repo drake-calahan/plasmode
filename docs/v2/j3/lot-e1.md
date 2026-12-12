@@ -343,7 +343,22 @@ L'essai de 12786ab la prend (écart 2).
 
 ### 9.6 Suite complète, vérificateur, registres
 
-SUITE_E1B
+- `time nice -n 19 npm test` à 2d8b28d (avec ce rapport et les registres, que `tests/verif-j3.test.mjs` lit) :
+  **1 762 essais, 1 756 passent, 6 échouent, 0 annulé, 0 sauté, 0 todo** ; les six sont la dette nommée (n° 383 et 384,
+  coupe de tronc contournée et vraie boucle ; 486, exploration clairsemée ; 488 et 489, famines du tiers lointain ; 1670,
+  « trésor : à deux nutriments … base de non-régression prise à 05807ab ») ; aucun intermittent R2. 12 min 26 s de
+  mur, 35 min 48 s de processeur, sous charge. 1 762 = 1 737 (§ 8.3) + 25 essais neufs (3 de 84 a, 1 de 84 b, 1 de
+  85 c, 1 de 86 h, 1 de 86 j, 18 de J3-40). Les six rejoués seuls (`node --test --test-name-pattern=…` sur
+  tests/coupe, emergence et tresor) : 6 échecs sur 6, comme dans la suite.
+- La suite de 5195c2d (le code de l'Arborescence, avant les deux essais ajoutés) : 1 760 essais, les six mêmes échecs,
+  14 min 14 s de mur, 37 min 42 s de processeur.
+- `tests/alleles-acte2.test.mjs` seul à 12786ab : 33 sur 33.
+- `nice -n 19 npm run verifier` : « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 196 fichiers, syntaxe
+  correcte » ; code 0.
+- `node tools/verif-j3.mjs --registre --cahier <cahier du J3>` : ok, 114 critères (5 passés, 5 en cours, 104 à faire) ;
+  J3-40 reste en cours (criteres.json, criteres.md récrit par `--criteres-md`).
+- `node tools/verif-j3.mjs --taches` : ok, aucune violation ; attentes : P0-2 et E1-2 (sa contre-épreuve).
+- batteries/budget.md : ligne « E1 (seconde partie, E1b) », 0 run, ≈ 2,8 heures-cœur au conteneur.
 
 ### 9.7 Au directeur
 
