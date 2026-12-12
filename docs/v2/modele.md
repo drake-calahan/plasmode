@@ -1129,6 +1129,25 @@ tissu au prorata de leurs termes du dernier tic (**Choix**, au rapport du lot 0b
 les cumuls de la fin du pouls précédent. `monde.travail.apercus` (Float32Array(24)) n'est qu'une copie refaite pour la
 trame, et `apresRestauration` / `apresCopie` la refont.
 
+### 3.16 Les colonies de P et la Retenue (`retenue.js`, jalon 3, lot C2)
+
+Cahier du jalon 3, partie 1 § 2.5 et § 5.1 à § 5.4 ; J3-05, J3-06. **La colonie** est un gisement de P qui repousse
+(données du lieu `colonie: { capacite, taux1000 }` : K_col, r = taux1000/1000 par pouls ; `poserColonie`). À l'étape du
+lieu (étape 3, après les effets datés), N, la réserve de P sur ses cellules de sol, reçoit (r/60)·N·(1 − N/K_col), à
+parts égales entre ses cellules, compté dans `apporte[1]` au même tic. Vidée (N < 1e-6), elle devient un lysat stérile
+(`etatJ2.sterile`) qui ne repousse plus, et `lysat` est publié une fois. État déclaré : `etatJ2.colonieK`,
+`colonieTaux`, `sterile`, une entrée par gisement (0 : il ne repousse pas). **La Retenue** : champ d'organisme
+`retenue` (Uint8 × 32, indexé par le numéro du gisement dans le lieu, défaut 2) ; crans 0 Cueillir (2 P par pouls au plus),
+1 Récolter (4), 2 Piller (sans plafond). Au transport, juste avant d'appliquer les transferts, la demande d'absorption de
+chaque cellule de l'organisme posée sur une colonie de ce nutriment (le calcul de l'absorption, lampe comprise, au plus la
+réserve du sol) est sommée par gisement ; quand elle dépasse le plafond (cran/60 par tic), l'absorption de chaque cellule
+est multipliée par plafond/demande (au prorata de la demande ; 1 sinon, et le tic du J2 est inchangé). Sur un gisement qui
+ne repousse pas, rien ne change. **L'aperçu** : le champ d'organisme `retenueSuivi` (Float64 × 32 × 6) cumule sur le pouls
+la demande et la part permise ; en fin de pouls (`calculerApercusRetenue`, étape 19) ils deviennent ceux du dernier pouls,
+et l'extraction prévue au cran (la demande du dernier pouls bornée par le plafond) et les pouls avant le lysat à ce rythme
+(−1 jamais ; 600 au plus) sont écrits. `apercuRetenue(monde, org, numero, cran)` rend { parPouls, equilibre (N* =
+K/2·(1 + √(1 − 4c/(r·K))), −1 sans racine), epuisement, dixPouls (N prévu à 10 pouls, la règle simulée par tic) }.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1181,6 +1200,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » | — |
 | `{ type: 'exprimer', org, locus, allele }` | J2 : demande l'expression d'un allèle (evolution/, souche) | « notion fermée » (exprimer), « expression en attente » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
+| `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
@@ -1192,6 +1212,7 @@ liste vide). Chacun porte `tic` et `type`.
 |---|---|---|
 | `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
+| `lysat` | gisement (numéro du monde), k | une fois par colonie : vidée (N < 1e-6), elle devient un lysat stérile (§ 3.16) |
 | `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
@@ -1381,6 +1402,7 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
   maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille, r un
   entier positif ou nul et m un nombre fini positif ou nul, sinon une erreur est levée et rien n'est semé.
 - `sceneDisqueNourri({ graine, cellules = 200, phi = 0,8, acte = 1, bruitLongueur = 0,15 })` : la scène de J1-27 (cahier du jalon 1, § 2.2) ; elle dépend de la graine par les longueurs des arêtes (0,15 par défaut, arbitrage 6 du directeur sur le lot 0a : J1-27 se juge sur cinq parties distinctes).
+- `sceneColonie({ graine, K = 2, cran = 2, delta = 6, N0 = 120, organisme = true })` : la scène de J3-05 et J3-06 (jalon 3, lot C2) : maille de 32 × 16, acte II, un disque de rayon 3 en (8, 8) sur un gisement de S inépuisable, un pont de x = 12 à 19 sur y = 8 et les `delta` cellules d'une colonie de P (K_col 120, taux1000 150, N0 à parts égales) les plus proches du pont ; tout le reste est mur ; la Retenue de l'organisme sur la colonie est `cran`. Le Delta n'est pas demandé aux structures (lot C2, rapport).
   Maille de 26 × 26 ; les 200 cellules les plus proches du centre (distance au carré, puis indice) forment le corps
   (m = 1, φ = 0,8, réserve au niveau ψ = 0,8), toutes les autres sont des murs ; un gisement de sucre inépuisable
   (10 000, richesse φ) couvre le disque ; le cœur est au centre ; acte I (plafond 60).
