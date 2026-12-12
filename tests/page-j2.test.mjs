@@ -333,3 +333,48 @@ test('page : la caméra de la page du J2 est une caméra du J2 (paliers du portr
   redimensionner(c, 369, 905);
   assert.deepEqual(paliersDe(c), [1, 3, 4]);
 });
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md, défaut 5 :
+// aucun essai ne nommait chargerChiffresPioche, chiffresPioche ni fantomeCarte ; inverser « carte puis fermer » de
+// [Fantôme 10 pouls], ou oublier de passer la table, ne faisait échouer aucun essai. Les deux branchements passent dans
+// page.js (le module de la page qui s'essaie sans navigateur) et principal.js les appelle : chargerChiffresPioche(lire)
+// rend la table de assets/pioche/chiffres.json (null si la lecture échoue ou rend une erreur) ; fantomeCarteDe(controle,
+// seance)(k) met la carte k au focus, ferme la carte en grand, puis lance le fantôme de carte, dans cet ordre ; la table
+// chargée, passée à modeleHud, s'écrit sur la carte en grand.
+// Mutations qui le font échouer : l'ordre « fermer puis carte » ; chiffresPioche ôté de l'entrée de modeleHud dans
+// principal.js ; la table lue à un autre chemin.
+test('décision 93 (c) du J2, contre-d92 défaut 5 : chargerChiffresPioche lit la table des chiffres d\'arène, fantomeCarteDe met la carte au focus puis ferme puis lance, et la page passe la table à la carte en grand', async () => {
+  const page = await import('../src/jeu/page.js');
+  assert.equal(typeof page.chargerChiffresPioche, 'function', 'chargerChiffresPioche dans page.js');
+  assert.equal(typeof page.fantomeCarteDe, 'function', 'fantomeCarteDe dans page.js');
+  const { fileURLToPath } = await import('node:url');
+  const TABLE = JSON.parse(readFileSync(new URL('../assets/pioche/chiffres.json', import.meta.url), 'utf8'));
+  const lus = [];
+  const lire = async u => { lus.push(String(u)); return { ok: true, json: async () => JSON.parse(readFileSync(fileURLToPath(u), 'utf8')) }; };
+  assert.deepEqual(await page.chargerChiffresPioche(lire), TABLE);
+  assert.equal(lus.length, 1); assert.match(lus[0], /\/assets\/pioche\/chiffres\.json$/);
+  assert.equal(await page.chargerChiffresPioche(async () => ({ ok: false, json: async () => ({}) })), null, 'lecture refusée : null');
+  assert.equal(await page.chargerChiffresPioche(async () => { throw new Error('hors ligne'); }), null, 'lecture en échec : null');
+  // [Fantôme 10 pouls] : la carte au focus, la carte en grand fermée, puis le fantôme de carte
+  const appels = [];
+  page.fantomeCarteDe({ bouton: (...a) => { appels.push(['controle', ...a]); return true; } }, { lancerFantomeCarte: k => appels.push(['seance', k]) })(3);
+  assert.deepEqual(appels, [['controle', 'carte', 3], ['controle', 'fermer'], ['seance', 3]]);
+  // principal.js : la table chargée par page.js va à l'entrée de modeleHud ; fantomeCarte vient de fantomeCarteDe
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(src, /chargerChiffresPioche\(\)/);
+  assert.match(src, /import \{[^}]*\bchargerChiffresPioche\b[^}]*\bfantomeCarteDe\b[^}]*\} from '\.\/page\.js'|import \{[^}]*\bfantomeCarteDe\b[^}]*\bchargerChiffresPioche\b[^}]*\} from '\.\/page\.js'/);
+  assert.doesNotMatch(src, /async function chargerChiffresPioche/, 'une seule définition, dans page.js');
+  assert.match(src, /const entreeHud = \{[^}]*\bchiffresPioche\b[^}]*\}/, 'la table à l\'entrée de modeleHud');
+  assert.match(src, /fantomeCarte: fantomeCarteDe\(controle, seance\)/);
+  // la table, passée à modeleHud, s'écrit sur la carte en grand
+  const { modeleHud, disposition } = await import('../src/interface/hud.js');
+  const { trameEveil } = await import('./aides/eveil-trame.mjs');
+  const vue = creerLecteur().lire(trameEveil({ j2: { pioche: [[1, 4, 0, 3, 0, 1, 3, 0, 2, 1, 0, 4, 2, 0, 0, 0, 0, -1, -1, -1]], apercusCartes: [[0.3, 0.6, -12, -14, 123, 45, -10, -11, 0, 0, 0, 0]], profilFin: [[0.3, 0.1, 0.2, 0.25, 0.1, 0.05]] } }));
+  const d = disposition(823, 707, { j2: true }), cam = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }); redimensionner(cam, 823, 707);
+  const etat = { pioche: { focus: 0, defilement: 0, planche: 'A', grande: true } };
+  const avec = modeleHud({ vue, etat, camera: cam, disposition: d, notions: ['appel'], chiffresPioche: await page.chargerChiffresPioche(lire) });
+  assert.ok(avec.pioche && avec.pioche.grande && avec.pioche.grande.carte.chiffres, 'la carte en grand porte la table');
+  assert.equal(avec.pioche.grande.carte.chiffres.lignes.length, 3);
+  const sans = modeleHud({ vue, etat, camera: cam, disposition: d, notions: ['appel'] });
+  assert.equal(sans.pioche.grande.carte.chiffres, null, 'sans table : pas de chiffres');
+});
