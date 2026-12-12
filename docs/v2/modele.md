@@ -1206,6 +1206,19 @@ joue dans les deux règles des pointes (meilleure note, cap continu) et se revé
 la pointe s'éteint comme devant une voisine prise), la note pouvant dater de trois tics. Rejoindre un autre corps de
 l'organisme reste permis. Anastomose, Phototrophe et Symbiose viennent avec la Fusion et la lumière (décision 86 k).
 
+### 3.19 Le départ pré-simulé (`depart.js`, jalon 3, lot C3, J3-11)
+
+Un lieu qui donne `departSimule: { tics, journal }` (tics de 1 à 1 200 ; journal au format de `journal(partie)`, une
+liste [{ tic, commande }], aucune commande au tic `tics` ou au-delà : RangeError au chargement) se charge en le jouant :
+`chargerLieu` pose la goutte, puis `jouerDepartSimule` pose le génome (exprimé) et les héritages de la partie (l'état
+porté, appliqué par `creerPartie` avant le premier tic), et joue `tics` tics, chaque commande du journal soumise pour le
+joueur (org 1) au début de son tic, dans l'ordre du journal à tic égal. Le monde chargé est, bit à bit, celui d'une
+partie jouée en direct avec le même journal et arrêtée au tic `tics` ; son tic vaut `tics` (le tic 0 de la partie, pour
+les rondes du lieu, est le premier tic après le départ : la règle du lieu le lit dans `departSimule.tics`, lot L4). La
+règle du lieu (objectifs, observateur) est installée avant le départ et joue pendant lui, comme en direct. La
+restauration d'une sauvegarde et la jumelle ne rejouent pas le départ (`chargerLieu(…, { jouerDepart: false })`) :
+l'instantané le porte.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
