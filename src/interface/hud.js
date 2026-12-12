@@ -107,7 +107,10 @@ export function cartesPioche(d, nombre, defilement = 0) {
       if (y >= 0 && y + h <= bas) cartes.push({ k, x, y, l, h });
     }
   } else {
-    const x0 = (d.largeur - 4 * l - 3 * ECART) / 2, y = Math.max(2 * ETAGE, Math.min(Math.round((d.hauteur - h) / 2), bas - h));
+    // (décision 93 c du J2, contre-d92 défaut 7) la rangée se centre sur les cartes qui tiennent dans la largeur (toutes,
+    // si elles tiennent) et non plus sur 4 : à la souris, 1 280 px, les 5 cartes centrées (248 et 50 px de marges avant)
+    const m = Math.max(1, Math.min(nombre, Math.floor((d.largeur + ECART) / (l + ECART))));
+    const x0 = (d.largeur - m * l - (m - 1) * ECART) / 2, y = Math.max(2 * ETAGE, Math.min(Math.round((d.hauteur - h) / 2), bas - h));
     for (let k = 0; k < nombre; k++) {
       const x = x0 + k * (l + ECART) - dec;
       if (x >= 0 && x + l <= d.largeur && y + h <= bas) cartes.push({ k, x, y, l, h });
