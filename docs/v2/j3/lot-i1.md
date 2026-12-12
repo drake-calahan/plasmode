@@ -187,3 +187,153 @@ lentilles-acte2).
 10. **Allocations** : `tests/ecran-allocations.test.mjs` ne passe ni par le bandeau à K ≥ 2 ni par la lentille Besoins ;
     les chemins neufs reprennent leurs objets (essais de reprise), mais aucun relevé d'allocation ne les couvre.
     Proposition : étendre le relevé au lot I6 (portrait, banc).
+
+## 7. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j3/contre-i1.md (911afbd, « renvoyé » : majeur D1, mineurs m1 à m6). Tête de départ des
+corrections : 911afbd. Chaque défaut est rejoué d'abord ; l'essai est commis seul, vu en échec (ou, pour une garde d'un
+code déjà juste, vu en échec sous la mutation qui survivait), puis le code dans un autre commit. Aucun run de CI, aucune
+poussée vers `essais/**` ni `batteries/**`. Durées **sous charge**.
+
+### 7.1 Commits
+
+| Défaut | Essai seul | Code |
+|---|---|---|
+| D1 (majeur) | a96e124 — tests/hud-acte2.test.mjs, essai 7 ; vu en échec (1 sur 7 : « 369 × 905, K = 2 : icônes {"x":146,"y":40,"l":72,"h":40} ∩ objectif {"x":189,"y":40,"l":180,"h":57} ») ; sa moitié « page » seule échoue de même (« page 369 × 905, K = 2 : icônes … ∩ objectif ») | 5f7609c — hud.js, `acte2Dans` |
+| m1, m2 | 0b5cbc9 — tests/feuilles-acte2.test.mjs (gisement à colonie avant la structure), tests/hud-acte2.test.mjs (nutriment remis à S au contrôle) ; gardes d'un code juste, vertes, vues en échec sous C3 et C5 (§ 7.3) | aucun (le code était juste) |
+| m6 | b3dc6eb — tests/outils-diagnostic.test.mjs, quatre essais de fumée ; 4 sur 4 en échec (sondes absentes) | f30315d — tools/sondes/retenue-bout.mjs, retenue-suivi.mjs, bandeau-places.mjs, mutations-i1.mjs |
+
+Puis le commit de ce rapport et du registre des tâches (taches.md : ligne I1-1 étendue jusqu'à f30315d ; hash 911afbd de
+la contre-épreuve reporté).
+
+### 7.2 Défauts
+
+**D1 (majeur), réel, corrigé ; la place est un Choix au directeur.** Rejoué avant toute correction :
+`node scratchpad/contre-i1/chevauche.mjs` et `dom-portrait-j2.mjs` sur j3 (911afbd) rendent les chiffres de la
+contre-épreuve (K = 2, 369 × 905 : icônes {x 146, l 72} ∩ objectif = 1 160 px² ; K = 3 : icônes ∩ objectif = 2 880 px²,
+puce M ∩ objectif = 200 px² ; paysage : aucun chevauchement). Mon rapport du premier passage (§ 6 point 9, « serré à
+K = 3, non mesuré ») le minimisait : la place déborde dès K = 2.
+
+- **Essai** (a96e124) : à K = 2 et 3, en paysage (823 × 707) et en portrait (369 × 905), dans la disposition du J2
+  (`disposition(l, h, { j2: true })`, celle que principal.js pose par `ecranJ2.disposer`), aucune puce ni les icônes ne
+  coupent une autre place de la disposition (objectif, trésor, menace, addition, boutons, feuille, carnet ; l'alternance
+  exceptée, que les icônes remplacent), ni ne se coupent entre elles, et toutes restent dans l'écran ; au modèle
+  (`bandeau()`) comme à la page (hud.disposer puis ecranJ2.disposer, `hud.image`, boîtes lues aux styles). L'essai 4,
+  qui lit la disposition du J1 (sans menace), est inchangé et reste vert.
+- **Pourquoi la forme du cahier ne tient pas** : la partie 5 § 2.1 met au portrait « les puces à l'étage 2 de gauche,
+  avant les icônes » ; elle est écrite sans le marqueur de menace du J2 (§ 15 : « la disposition du bandeau à K = 3 n'est
+  pas calculée »). Avec lui, l'étage 2 de gauche n'a que 99 px libres (189 − 90) pour une puce et les icônes
+  (48 + 8 + 72 = 128 px), et à K = 3 pas même pour deux puces (90 + 48 + 8 + 48 = 194 > 189).
+- **Forme livrée (5f7609c ; Choix)** : au portrait de la disposition du J2 (`places.menace` présente), les icônes
+  chiffrées prennent la place de l'alternance (90, 40, 90 × 40), comme au paysage où elles la prennent déjà ; les puces
+  passent au rang sous le marqueur de menace, de gauche à droite : (0, 80) puis (56, 80), 48 × 40 px chacune. La
+  disposition du J1 et le paysage ne changent pas. Raison : les icônes restent à la place qu'avaient « Cœur repu » et
+  Délié au J2, dans les deux orientations ; la puce de K = 2 tombe dans le coin du carré du disque, hors du cercle.
+- **Mesures** (`node tools/sondes/bandeau-places.mjs`, versée en f30315d ; aire « sur le disque » : pixels dont le
+  centre tombe dans le cercle du disque, centre (184,5 ; 264,5), rayon 184,5) :
+
+| Cas, portrait 369 × 905 sauf mention | Chevauchements | Sur le disque |
+|---|---|---|
+| K = 2 et 3, paysage 823 × 707 (livrée) | aucun | 0 px² |
+| K = 2, livrée : icônes à l'alternance, puce en (0, 80) | aucun | 0 px² |
+| K = 3, livrée : seconde puce en (56, 80) | aucun | 399 px² |
+| K = 3 : seconde puce sous la première, (0, 128) | aucun | 306 px² |
+| K = 3 : seconde puce au coin droit sous l'objectif, (321, 97) | aucun | 0 px² |
+| K = 2 : puce à l'étage 2 (x 90, la forme du cahier), icônes sous la menace en (0, 80), 64 px | aucun | 0 px² |
+| idem, icônes de 72 px | aucun | 2 px² |
+| K = 2 : puce sur la place de la menace (quand elle est vide), icônes à l'alternance | puce ∩ menace = 1 920 px² quand la menace est montrée | 0 px² |
+| forme de 1adc282, K = 2 | icônes ∩ objectif = 1 160 px² | 0 px² |
+| forme de 1adc282, K = 3 | puce 1 ∩ objectif = 200 px² ; icônes ∩ objectif = 2 880 px² | 0 px² |
+
+- **Les icônes dans la place du trésor** (proposée par la contre-épreuve) : estimée sur la feuille de style seulement
+  (le document factice des essais n'a pas de moteur de mise en page) : `.jauge { min-width: 44px; padding: 2px 4px;
+  border: 1px … }` (hud.js, l. 1386) fait 54 px par jauge ; `.jauges { gap: 6px; margin-right: 6px }` (l. 1385) ;
+  `.tresor { padding: 3px 10px }` (l. 1376) laisse 160 px de contenu au portrait (180 − 20). À K = 3, les trois jauges
+  prennent 3 × 54 + 2 × 6 + 6 = 180 px, plus que la ligne ; à K = 2, 120 px, et il reste 40 px pour les jetons
+  (`.jetons` 8 px, `.jeton` 11 + 4 px, l. 1377 et 1378) : deux jetons tiennent, pas trois. La place du trésor ne tient
+  donc pas les icônes au portrait ; elle ne tient pas même les jauges de K = 3 (au directeur, point 3 ci-dessous).
+- **Toucher** : la puce de K = 2, en (0, 80, 48 × 40), couvre le coin du carré du monde hors du cercle ; un toucher là
+  va à la puce (les boutons du HUD prennent le pointeur). Les essais de touchers du J2 (selection-j2, à K = 1) ne
+  passent pas par là ; J3-92 (I6) les rejouera à K = 2.
+
+**m1, réel, corrigé (garde).** Rejoué : la mutation C3 (`C.push(...colonies)` au lieu de l'insertion avant la première
+structure, selectionnerJ2) survivait faute de structure dans la fixture. Essai (0b5cbc9, tests/feuilles-acte2.test.mjs,
+essai 7) : un Tronc (trame d'Éveil) passe sur la source d'un gisement à colonie ; le candidat gisement vient avant la
+structure ; sans colonie, la structure seule. Vert sur le code ; sous C3 : 1 échec sur 41 (« le gisement à colonie avant
+la structure : structure, gisement »). Fait dès maintenant plutôt qu'à J3-93 (I6) : la trame d'Éveil le permet sans lieu.
+
+**m2, réel, corrigé (garde).** Rejoué : la mutation C5 (ligne du retour à S ôtée de controle.js) survivait. Essai
+(0b5cbc9, tests/hud-acte2.test.mjs, essai 8) : M choisi à K = 3, puis une trame à K = 2 → `controle.etat().nutriment`
+vaut 0 ; P choisi à K = 2, une trame à K = 2 → 1, gardé ; une trame à K = 1 → 0 ; aucune commande. Vert sur le code ;
+sous C5 : 1 échec sur 31 (« M sorti du jeu : retour à S »).
+
+**m3, réel, au directeur (non corrigé : règle de la logique, lot C2).** Rejoué par la sonde versée
+`node tools/sondes/retenue-suivi.mjs` (scène colonie, graine 1, cran de départ 2, 60 tics, puis la commande cran 0 ;
+relevé à chaque tic) :
+
+| Tic | Cran | Plafond | Prévu (RE_PREVU) | N* (RE_EQUILIBRE) | Épuisement |
+|---|---|---|---|---|---|
+| 59 (avant) | 2 | −1 | 5,548 | −1 | 61 |
+| 60 à 118 | 0 | 2 | 5,548 | −1 | 61 |
+| 119 | 0 | 2 | 2,000 | 104,72 | −1 |
+
+Pendant 59 tics (5,9 s), la feuille écrit l'aperçu du cran d'avant sous le cran neuf. Le seuil de J3-88 (« les aperçus
+égalent RE_PREVU et RE_EQUILIBRE ») est tenu : l'écart vient de la cadence de `calculerApercusRetenue` (fin de pouls,
+lot C2), que l'écran ne peut pas changer sans lire autre chose que la trame (J3-113). Deux voies : (a) la logique
+recalcule l'aperçu de la ligne au tic de la commande `retenue` (règle de C2 changée : décision) ; (b) une colonne de
+plus au champ 38, le cran pour lequel l'aperçu est écrit, et la feuille dit « au dernier pouls » tant qu'il diffère du
+cran tenu. **Proposition : (a)**, un calcul par commande, la feuille juste dès la trame suivante.
+
+**m4, réel, inscrit (non faisable avant la livraison d'un lieu).** La partie réelle de J3-85 et de J3-87 est la scène
+colonie (écart 5 du § 4) : aucun lieu de l'acte II n'est livré (lot L1). À rejouer sur la graine 1 de Carmin à sa
+livraison (L3) ou au lot I6, avec J3-93.
+
+**m5, réel, gardé au directeur (§ 6 point 4).** La trame ne porte que l'aperçu du cran tenu ; `retenue-bout.mjs` le
+montre : après [Piller] depuis Cueillir, la trame relit plafond −1 mais prévu 2,000 et N* 104,72 (ceux du cran d'avant,
+m3). La proposition reste : trois colonnes au champ 38 (N* par cran, −1 s'il n'existe pas), écrites par `apercuRetenue`
+de la logique ; elle lèverait aussi m3.
+
+**m6, réel, corrigé.** Les sondes dont ce rapport cite les chiffres sont versées sous tools/sondes/ (f30315d), chacune
+avec un essai de fumée (tests/outils-diagnostic.test.mjs, b3dc6eb) : `retenue-bout.mjs` (§ 1.6 et § 5 : la Retenue bout
+à bout), `retenue-suivi.mjs` (m3), `bandeau-places.mjs` (D1), `mutations-i1.mjs` (les mutations du § 2, plus C3, C5 et
+D1, sur une copie jetable ; `--verifier` compte les motifs sans rien changer ; le dépôt lui-même est refusé, code 2).
+
+### 7.3 Mesures (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Essais du lot, après corrections | hud-acte2 8 sur 8 ; feuilles-acte2 7 sur 7 ; fumée des quatre sondes 4 sur 4 (4,7 s) | `nice -n 19 node --test tests/hud-acte2.test.mjs …` |
+| Essais voisins (HUD, contrôle, écran, sélection, touchers, page, portrait, lentilles, lecteur, frontière, allocations de l'écran, trésor de l'acte II) | 282 sur 282, après 5f7609c | `nice -n 19 node --test tests/{hud,portrait,ecran,controle,selection,…}*.test.mjs` |
+| Mutations C3 et C5 (dans le dépôt, rendues par git checkout) | C3 : 1 échec sur 41 ; C5 : 1 échec sur 31 | § 7.2 |
+| Mutations du lot (copie jetable de f30315d, `git worktree add --detach`, retirée ensuite) | 14 sur 14 prises (M1 à M11 comme au § 2 ; C3 : feuilles-acte2 essai 7 ; C5 : hud-acte2 essai 8 ; D1, forme de 1adc282 : hud-acte2 essai 7) ; 11,9 s réel ; copie propre ensuite | `nice -n 19 node tools/sondes/mutations-i1.mjs <copie>` |
+| Retenue bout à bout | 9 cas sur 9 tenus (crans de départ 0, 1, 2 × [Cueillir] [Récolter] [Piller]) : feuille gisement/1, une commande, cran et plafond du bouton relus au tic 61 ; le relevé du § 5 (cran 1 → 0, plafond 4 → 2) retrouvé | `node tools/sondes/retenue-bout.mjs` |
+| Places du bandeau | tableau de D1 | `node tools/sondes/bandeau-places.mjs` |
+| Suite complète, vérificateur, registre | § 7.5 | |
+
+### 7.4 Au directeur (en plus du § 6)
+
+1. **Place du bandeau à K ≥ 2 au portrait du J2** (D1) : la forme livrée (icônes à l'alternance, puces sous la menace)
+   est un Choix qui s'écarte de la lettre du § 2.1 de la partie 5 (puces à l'étage 2). Proposition : la garder à K = 2 ;
+   pour K = 3 (aucun lieu du J3), choisir à I6 (J3-93, portrait-acte2) entre la seconde puce à droite de la première
+   (399 px² sur le bord du disque) et au coin droit sous l'objectif (0 px², mais séparée). Mesures au tableau de D1.
+2. **m3 et m5** : aperçu recalculé à la commande (voie a), et N* par cran au champ 38 ; ensemble, ils rendent juste
+   chaque bouton de la feuille du gisement dès la trame qui suit la commande.
+3. **Trésor au portrait à K = 3** : par la feuille de style, les trois jauges (180 px) dépassent la ligne du trésor
+   (160 px) ; à K = 2, il reste la place de deux jetons. Non mesuré sur une page réelle (aucune capture) : à vérifier au
+   banc (captures de J3-105) ou à I6.
+4. **Dette de départ au « premier lot d'interface du J3 »** : le § 0.1 du cahier (mise à jour du 11/12, qui l'emporte)
+   et docs/v2/j3/dette.md § 3 donnent au lot I1 l'écran de l'aide des gestes (93 a, échéance ≤ fin du J3) et les mineurs
+   d'écran de 93 (c) (carte en grand pas opaque, rangée des cartes à la souris, essai des planches qui lit l'image,
+   essais de chargerChiffresPioche et fantomeCarte, « 80 S » coupé et « % » au portrait, vignettes en planche A, croix
+   de la planche B, source des 2 735 s ; échéance I1). Ni le premier passage de I1 (§ 3 ne les nomme pas), ni la
+   contre-épreuve, ni ces corrections ne les ont faits. À rattacher à une tâche (I1-2, ou un autre lot d'interface) et
+   à redater à dette.md par décision.
+
+### 7.5 Suite complète, vérificateur, registre (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Suite complète (tête f30315d, registre et ce rapport non commis) | 1 694 essais (1 687 + 7 neufs : D1, m1, m2, quatre fumées), 1 688 passent, 6 échouent : les six de la dette (350 et 351 coupe de tronc contournée et vraie boucle, 449 exploration clairsemée, 451 et 452 les deux famines du tiers lointain, 1602 « trésor : à deux nutriments … base de non-régression prise à 05807ab ») ; aucun intermittent R2 ; 0 sauté, 0 todo, 0 annulé ; 11 min 24 s réel, 32 min 33 s processeur | `time nice -n 19 npm test` |
+| Vérificateur | « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 193 fichiers, syntaxe correcte » ; code 0 | `nice -n 19 npm run verifier` |
+| Registre des tâches | `"ok": true`, aucune violation ; attentes : P0-2, et I1-1 (sa seconde contre-épreuve) | `node tools/verif-j3.mjs --taches` |
+| Heures-cœur | ≈ 0,6 heure-cœur au conteneur (la suite, 33 min de processeur ; essais ciblés, sondes et mutations, quelques minutes) ; 0 au plafond des runs | estimation des durées × processus |
