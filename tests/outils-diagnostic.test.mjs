@@ -460,6 +460,25 @@ test('fumée : tools/sondes/mutations-a1.mjs (lot A1) porte les seize mutations 
   assert.equal(noeud(['tools/sondes/mutations-a1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
 
+// Lot A1 du J3 (décisions 78 f et 86 j) : la sonde de la scène de la sortie, tools/sondes/couloir-a1.mjs, dont le rapport
+// (docs/v2/j3/lot-a1.md) cite les chiffres (victoires, tics, commandes deplacerCoeur et pas du cœur, par automate et par
+// bras). L'essai lit sa forme sur la graine 1 (quatre lignes, expert et novice, bras privé puis muni ; aucune commande
+// deplacerCoeur au bras privé ; une ligne de résumé), pas la mesure. Mutations qui le font échouer : un bras ou un
+// automate ôté ; la notion non fermée au bras privé ; le résumé absent.
+test('fumée : tools/sondes/couloir-a1.mjs (lot A1) joue la scène de la sortie de L1 par l\'expert et le novice, bras privé de deplacerCoeur puis muni, et la résume', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/couloir-a1.mjs', '--graines', '1-1', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), parties = l.filter(x => x.resume === undefined), resume = l.filter(x => x.resume !== undefined);
+  assert.deepEqual(parties.map(x => [x.graine, x.automate, x.bras]), [[1, 'expert', 'prive'], [1, 'expert', 'muni'], [1, 'novice', 'prive'], [1, 'novice', 'muni']]);
+  for (const x of parties) {
+    assert.equal(typeof x.gagne, 'boolean'); assert.equal(typeof x.pasCoeur, 'number');
+    if (x.bras === 'prive') { assert.equal(x.commandes.deplacerCoeur ?? 0, 0, 'aucun deplacerCoeur au bras privé'); assert.ok(!x.notions.includes('deplacerCoeur')); }
+    else assert.ok(x.notions.includes('deplacerCoeur'));
+  }
+  assert.equal(resume.length, 1);
+  assert.deepEqual(Object.keys(resume[0].resume).sort(), ['expert/muni', 'expert/prive', 'novice/muni', 'novice/prive']);
+});
+
 // Décision 80 du J3 (tâche C1e) : le jugement (1') de la gaine se refait sur un petit corps nourri à deux dimensions, un
 // disque de rayon 3 (29 cellules) posé sur un gisement de S et de P de rayon 1 (5 cellules), nourri 1 200 tics, sans
 // montage ; au plus la moitié de ses cellules sont gaines aux tics 599, 899 et 1 199. La sonde de la gaine le dessine
