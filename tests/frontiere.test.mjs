@@ -579,3 +579,56 @@ test('souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points
   A.demandeContact(monde, diag, rhs); A.versementPoussee(monde, rhs);
   assert.ok(diag.every(v => v === 0) && rhs.every(v => v === 0));
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// J3-13 (c), lot C4 du J3 (cahier du J3, partie 1, J3-13 et § 5.5) : la logique tourne dans un Worker. src/logique/** et
+// src/jeu/fil-logique.js, et tout ce qu'ils importent dans le dépôt (de proche en proche), ne nomment ni window, ni
+// document, ni requestAnimationFrame, ni le DOM (les noms ci-dessous, en identifiant ou en propriété ; un commentaire,
+// une chaîne ou le texte d'un gabarit ne comptent pas). Un Worker n'a ni fenêtre ni document : un tel nom y lèverait.
+const NOMS_DOM = new Set(['window', 'document', 'requestAnimationFrame', 'cancelAnimationFrame', 'HTMLElement', 'HTMLCanvasElement',
+  'Element', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'location', 'matchMedia', 'devicePixelRatio', 'innerWidth',
+  'innerHeight', 'getComputedStyle', 'DOMParser', 'Image']);
+const FIL = 'src/jeu/fil-logique.js';
+
+// Les noms du DOM d'une source : [{ nom, ligne }].
+function nomsDuDom(source) {
+  const { jetons, ligneDe } = lexer(source);
+  return jetons.filter(j => j.type === 'nom' && NOMS_DOM.has(j.valeur)).map(j => ({ nom: j.valeur, ligne: ligneDe(j.debut) }));
+}
+
+// Les modules du dépôt atteints depuis `depart` par leurs imports (statiques, réexportations, dynamiques littéraux).
+function fermeture(depart) {
+  const vus = new Set(), file = [...depart], absents = [];
+  while (file.length) {
+    const chemin = file.shift();
+    if (vus.has(chemin)) continue;
+    if (!existsSync(join(RACINE, chemin))) { absents.push(chemin); continue; }
+    vus.add(chemin);
+    for (const im of analyser(readFileSync(join(RACINE, chemin), 'utf8')).imports) {
+      const cible = resoudre(chemin, im.specifiant);
+      if (cible !== null && !vus.has(cible)) file.push(cible);
+    }
+  }
+  return { modules: [...vus].sort(), absents };
+}
+
+test('J3-13 (c) : le détecteur des noms du DOM, sur des sources écrites ici', () => {
+  assert.deepEqual(nomsDuDom('// window.x\nconst s = "document";\nconst g = `requestAnimationFrame`;'), []);
+  assert.deepEqual(nomsDuDom('const a = 1;\ndocument.body.x = a;').map(n => `${n.nom}:${n.ligne}`), ['document:2']);
+  assert.deepEqual(nomsDuDom('globalThis.requestAnimationFrame(f);\nconst w = typeof window;').map(n => n.nom), ['requestAnimationFrame', 'window']);
+  assert.deepEqual(nomsDuDom('const fenetre = 1, documents = 2, localStorageX = 3;'), [], 'un autre nom qui en contient un ne compte pas');
+  assert.deepEqual(nomsDuDom('const t = `${navigator.userAgent}`;').map(n => n.nom), ['navigator'], 'une expression de gabarit compte');
+});
+
+test('J3-13 (c) : src/logique/** et src/jeu/fil-logique.js, avec ce qu\'ils importent, ne touchent ni window, ni document, ni requestAnimationFrame, ni le DOM', () => {
+  const depart = [...lister('src/logique'), FIL];
+  const { modules, absents } = fermeture(depart);
+  assert.deepEqual(absents, [], 'chaque module importé existe (fil-logique.js compris)');
+  for (const m of [FIL, 'src/jeu/partie.js', 'src/jeu/fantome.js', 'src/logique/monde.js']) assert.ok(modules.includes(m), `${m} est lu`);
+  const ecarts = [];
+  for (const chemin of modules) for (const { nom, ligne } of nomsDuDom(readFileSync(join(RACINE, chemin), 'utf8'))) ecarts.push(`${chemin}:${ligne} — ${nom}`);
+  assert.deepEqual(ecarts, []);
+  // le fil n'importe rien de l'interface hors du lecteur de trame (pur), ni la peau, ni la page
+  const interdits = modules.filter(m => (m.startsWith('src/interface/') && m !== LECTEUR) || m.startsWith('src/peau/') || m === 'src/jeu/principal.js' || m === 'src/jeu/page.js');
+  assert.deepEqual(interdits, []);
+});
