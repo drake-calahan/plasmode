@@ -234,6 +234,10 @@ export const TI_TYPE = 7, TI_ATTENTE = 128;
  * par pouls ; −1 sans plafond), N de la colonie, équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le
  * lysat (−1 jamais), P par pouls prévu au cran ; une ligne sans colonie (ou sans gisement) porte −1 partout. */
 export const RE_CRAN = 0, RE_PLAFOND = 1, RE_COLONIE = 2, RE_EQUILIBRE = 3, RE_EPUISEMENT = 4, RE_PREVU = 5, RE_LARGEUR = 6, RE_LIGNES = 32;
+/** (Lot I1, J3-88) Le plafond de chaque cran de la Retenue, dans l'ordre des codes (Cueillir, Récolter, Piller), en P par
+ * pouls comme RE_PLAFOND (−1 sans plafond) : la table CRANS_POULS de retenue.js, que l'écran ne lit pas (frontière), et
+ * dont un essai vérifie l'égalité (tests/feuilles-acte2.test.mjs). */
+export const RE_POULS = Object.freeze([2, 4, -1]);
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */

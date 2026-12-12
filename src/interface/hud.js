@@ -43,8 +43,9 @@ import {
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { nutrimentsEnJeu } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES } from './textes/acte2.js';
+import { nutrimentsEnJeu, retenueDe } from './vue-ecran.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, apercuRetenue, feuilleGisement, PUCE_GISEMENT } from './textes/acte2.js';
+import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -755,6 +756,15 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       const decisions = ouverte('traiter') ? ['devorer', 'epargner'].filter(a => actes.includes(a)).map(decision) : [];
       return avec(feuilleTraiter({ souche: r.souche, reste: m ? m.decompte : 0, cellules: r.cellules, tresor: r.tresor, humeur: r.humeur }), decisions);
     }
+    case 'gisement': {
+      // (J3, lot I1, § 2.3) le gisement à colonie : champs 7 et 38 ; [Cueillir] [Récolter] [Piller] avec la notion retenue
+      const r = ligneGisement(vue, feuille.numero), l = r < 0 ? null : retenueDe(vue, r);
+      if (!l) return null;
+      const reste = vue.gisements[r * GI_LARGEUR + GI_RESTE];
+      const g = { numero: l.numero, reste, cran: l.cran, plafond: l.plafond, colonie: l.colonie, equilibre: l.equilibre, epuisement: l.epuisement, prevu: l.prevu };
+      const decisions = ouverte('retenue') ? CRANS_RETENUE.map((nom, k) => ({ nom, texte: BOUTONS_RETENUE[nom], cran: k, plafond: RE_POULS[k], apercu: apercuRetenue(RE_POULS[k]), tenu: k === l.cran })) : [];
+      return { ...avec(feuilleGisement(g), decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre } };
+    }
     case 'observateur': {
       const o = observateurDe(vue), m = marqueurMenace(vue);
       return avec(feuilleObservateur({ points: o.points, niveau: o.niveau, plafond: o.plafond, annonce: m && m.genre !== 'vigilance' ? m.texte : null, gains: o.gains, part: o.part, extraction: o.extraction }), []);
@@ -764,6 +774,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       return base ? { ...base, decisions: base.decision ? [base.decision] : [] } : null;
     }
   }
+}
+// (J3) La ligne du champ 7 du gisement de numéro `numero` (GI_NUMERO), ou −1.
+function ligneGisement(vue, numero) {
+  if (!(numero >= 0)) return -1;
+  for (let r = 0; r < GI_LIGNES; r++) if (vue.gisements[r * GI_LARGEUR + GI_NUMERO] === numero) return r;
+  return -1;
 }
 // La merci posée par toi (l'attaquante est le joueur) sur le cœur de l'organisme org : sa ligne, ou null.
 function merciDeToi(vue, org) {
@@ -984,7 +1000,7 @@ export function pucesRangee(vue, feuille) {
   if (!feuille || !Array.isArray(feuille.puces) || feuille.puces.length === 0) return [];
   return feuille.puces.slice(0, PUCES).map((p, k) => {
     const r = p.genre === 'structure' ? ligneStructure(vue, p.numero, p.t) : -1;
-    const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : r >= 0 ? nomDe(vue, r) : '';
+    const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : p.genre === 'gisement' ? PUCE_GISEMENT : r >= 0 ? nomDe(vue, r) : '';
     return { k, texte, ouverte: memeCible(p, feuille) };
   });
 }
@@ -1383,6 +1399,8 @@ export const STYLE = `
 .hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .feuille-j2 section.pourquoi { flex: 2 1 0; }
 .hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }
+.hud .feuille .action .apercu { display: block; font-size: 14px; font-weight: 400; opacity: 0.8; }
+.hud .feuille .action[data-tenu="1"] { box-shadow: inset 0 0 0 2px rgba(244, 234, 208, 0.9); }
 .hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
 .hud .feuille-j2[data-forme="portrait"] section.pourquoi { flex: 1 0 100%; order: 3; }
 .hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }

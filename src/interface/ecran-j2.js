@@ -233,6 +233,17 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ctx.setLineDash(PLEIN);
   }
 
+  // Un bouton de décision de la feuille ; (J3, § 2.3) avec son aperçu sous son nom (les crans de la Retenue) et, s'il est le
+  // cran tenu, data-tenu à 1.
+  function decisionDe(x) {
+    const b = bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom));
+    if (x.apercu !== undefined) {
+      creer('span', 'apercu', 'apercu', b).textContent = x.apercu;
+      b.setAttribute('data-tenu', x.tenu ? '1' : '0'); b.setAttribute('aria-pressed', x.tenu ? 'true' : 'false');
+    }
+    return b;
+  }
+
   // ---------------------------------------------------------------- l'image
   // (contre-épreuve du lot C2) les clés des listes refaites (décisions, crans, cartes, profil, addition du fantôme) sont
   // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
@@ -262,8 +273,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
     ouvrir(cleDecisions);
-    for (let k = 0; k < D.length; k++) { poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); }
-    if (fermer(cleDecisions)) listeDecisions.replaceChildren(...D.map(x => bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom))));
+    for (let k = 0; k < D.length; k++) { poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].tenu); }
+    if (fermer(cleDecisions)) listeDecisions.replaceChildren(...D.map(decisionDe));
     montrer(decisions, D.length > 0 && !m.fantome);
     // le panneau Pouls
     const rangees = m.pouls ? m.pouls.rangees : AUCUNE;

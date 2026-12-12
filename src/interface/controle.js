@@ -38,10 +38,12 @@ import {
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
-import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu } from './vue-ecran.js';
+import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe } from './vue-ecran.js';
+import { CRANS_RETENUE } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
+  GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
@@ -484,6 +486,7 @@ export function creerControle({
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
       else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
       else if (feuille.genre === 'coeur' && v.coeurs[feuille.rang * CO_LARGEUR + CO_X] < 0) feuille = null;
+      else if (feuille.genre === 'gisement' && colonieDe(v, feuille.numero) < 0) feuille = null;   // (J3) la colonie disparue
     }
   }
   // (J2) La pioche ouverte par la trame (champ 29) passe avant tout ; à coeurAMerci dont l'attaquante est le joueur, la
@@ -641,6 +644,13 @@ export function creerControle({
         if (fantome || !feuille || feuille.genre !== 'traiter' || !actes.includes(nom)) return false;
         lancer({ type: 'traiter', cible: feuille.org, acte: nom });
         return true;
+      // (J3, lot I1, partie 5 § 3.1) la Retenue : [Cueillir], [Récolter] ou [Piller] sur la feuille d'un gisement à colonie,
+      // sans fantôme (l'aperçu est sur chaque bouton) ; la feuille reste ouverte et montre le cran tenu à la trame suivante
+      case 'cueillir': case 'recolter': case 'piller': {
+        if (fantome || !vue || !ouverte('retenue') || !feuille || feuille.genre !== 'gisement' || colonieDe(vue, feuille.numero) < 0) return false;
+        soumettre({ type: 'retenue', gisement: feuille.numero, cran: CRANS_RETENUE.indexOf(nom) });
+        return true;
+      }
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
@@ -665,6 +675,11 @@ export function creerControle({
         if (pioche || (fantome && FEUILLE_J1.has(nom))) return false;
         return undefined;
     }
+  }
+  // (J3) La ligne du champ 7 du gisement de numéro `numero` s'il porte une colonie (champ 38), −1 sinon.
+  function colonieDe(v, numero) {
+    for (let r = 0; r < GI_LIGNES; r++) if (v.gisements[r * GI_LARGEUR + GI_NUMERO] === numero) return retenueDe(v, r, ligneRetenue) ? r : -1;
+    return -1;
   }
   // (J2) Le cœur du joueur est-il dans l'empreinte (champ 4) de la structure de rang r ? [Rétracter] est alors refusé.
   function coeurDans(r) {
@@ -700,6 +715,7 @@ export function creerControle({
     return c;
   }
   const lesMercis = { n: 0, lignes: [] }, rivalesVues = { n: 0, lignes: [] }, autresVues = { n: 0, lignes: [] };
+  const ligneRetenue = {};   // (J3) la ligne du champ 38 relue par colonieDe, reprise
   function aMerci(org) {
     mercis(vue, lesMercis);
     for (let r = 0; r < lesMercis.n; r++) if (lesMercis.lignes[r].org === org && lesMercis.lignes[r].attaquant === JOUEUR) return true;
@@ -721,6 +737,10 @@ export function creerControle({
         if (l.org === p.org && l.numero === p.numero) { const n = Math.hypot(l.nx, l.ny) || 1; return { genre: 'structureAutre', org: l.org, numero: l.numero, t: l.t, rang: r, x: l.x, y: l.y, nx: l.nx / n, ny: l.ny / n }; }
       }
       return null;
+    }
+    if (p.genre === 'gisement') {
+      const r = colonieDe(vue, p.numero);
+      return r < 0 ? null : { genre: 'gisement', numero: p.numero, rang: r, x: vue.gisements[r * GI_LARGEUR + GI_X], y: vue.gisements[r * GI_LARGEUR + GI_Y] };
     }
     if (p.genre === 'epingle') {
       for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] === p.numero) return { genre: 'epingle', numero: p.numero, rang: r, x: vue.epingles[r * EP_LARGEUR + 1], y: vue.epingles[r * EP_LARGEUR + 2] };

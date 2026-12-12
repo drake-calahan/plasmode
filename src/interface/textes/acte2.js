@@ -22,30 +22,27 @@ export const jauge = (tresor, lettre) => `${entier(tresor)} ${lettre}`;
 
 /** Les crans de la Retenue, dans l'ordre de leurs codes (0, 1, 2 ; champ 38, RE_CRAN) : les noms des boutons. */
 export const CRANS_RETENUE = gele(['cueillir', 'recolter', 'piller']);
+/** Le nom de la puce d'un gisement à colonie dans la rangée de puces de la feuille. */
+export const PUCE_GISEMENT = 'Colonie';
 /** Les boutons de la feuille du gisement à colonie (Crans et réglages du lexique). */
 export const BOUTONS_RETENUE = gele({ cueillir: 'Cueillir', recolter: 'Récolter', piller: 'Piller' });
 
 /**
- * L'aperçu d'un bouton de la Retenue (§ 2.3) : « 2 P par pouls au plus », ou « sans plafond » (plafond −1) ; pour le cran
- * en jeu, l'aperçu du champ 38 suit : « prévu 1,9 P par pouls · équilibre 105 P » (« sans équilibre » quand N* n'existe
- * pas, −1).
+ * L'aperçu d'un bouton de la Retenue (§ 2.3) : le plafond de son cran, « 2 P par pouls au plus », ou « sans plafond »
+ * (plafond −1). Le P prévu et l'équilibre du cran tenu (champ 38) sont dans la feuille (feuilleGisement).
  */
-export function apercuCran({ plafond, courant = false, prevu = 0, equilibre = -1 }) {
-  const tete = plafond < 0 ? 'sans plafond' : `${entier(plafond)} P par pouls au plus`;
-  if (!courant) return tete;
-  return `${tete} · prévu ${virgule(prevu)} P par pouls · ${equilibre < 0 ? 'sans équilibre' : `équilibre ${entier(equilibre)} P`}`;
-}
+export const apercuRetenue = plafond => (plafond < 0 ? 'sans plafond' : `${entier(plafond)} P par pouls au plus`);
 
 /**
  * La feuille du gisement à colonie (§ 2.3) : `{ vu, pourquoi }`. Vu : le reste du gisement (champ 7) et la colonie N ;
- * Pourquoi : le cran tenu, l'équilibre N* au rythme prévu et l'épuisement en pouls (champ 38).
+ * Pourquoi : le cran tenu et son P prévu par pouls, l'équilibre N* au rythme prévu et l'épuisement en pouls (champ 38).
  */
-export function feuilleGisement({ reste, colonie, cran, equilibre, epuisement }) {
+export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuisement }) {
   const nom = BOUTONS_RETENUE[CRANS_RETENUE[cran]] ?? BOUTONS_RETENUE.piller;
   return {
     vu: [`Gisement de P · reste ${entier(reste)} P`, `colonie : ${entier(colonie)} P`],
     pourquoi: [
-      `Retenue ${nom}`,
+      `Retenue ${nom} : prévu ${virgule(prevu)} P par pouls.`,
       equilibre < 0 ? 'Au rythme prévu, aucun équilibre : la colonie se vide.' : `Au rythme prévu, la colonie tient à ${entier(equilibre)} P.`,
       epuisement < 0 ? 'Elle ne devient jamais lysat.' : `Lysat dans ${entier(epuisement)} pouls.`,
     ],

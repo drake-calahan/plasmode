@@ -11,7 +11,7 @@
 // distance d'un toucher à une cellule est celle qui le sépare du carré de la cellule.
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
-  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
+  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
 import { gisementDe, tacheDe, epinglesRivales, structuresAutres } from './vue-ecran.js';
 
@@ -155,6 +155,20 @@ export function selectionnerJ2(vue, x, y, echelle, aimant) {
   let k = 0;
   while (k < C.length && C[k].genre === 'epingle') k++;
   C.splice(k, 0, ...rivales);
+  // (J3, lot I1, partie 5 § 3.4) les gisements à colonie (champ 38, RE_CRAN ≥ 0), le plus proche d'abord, au rang de la
+  // structure, avant elle : le doigt à `aimant` px au plus de leur disque (rayon du champ 7, une demi-cellule au moins)
+  const R38 = vue.retenue, G = vue.gisements, colonies = [];
+  if (R38) for (let r = 0; r < GI_LIGNES; r++) {
+    const numero = G[r * GI_LARGEUR + GI_NUMERO];
+    if (numero < 0 || !(R38[r * RE_LARGEUR + RE_CRAN] >= 0)) continue;
+    const gx = G[r * GI_LARGEUR + GI_X], gy = G[r * GI_LARGEUR + GI_Y], d = Math.hypot(x - gx - 0.5, y - gy - 0.5) * echelle;
+    const rayon = Math.max(0.5, rayonDe(G[r * GI_LARGEUR + GI_TENU_RAYON]));
+    if (d <= a + rayon * echelle) colonies.push({ genre: 'gisement', rang: r, numero, x: gx, y: gy, distance: d, rayon });
+  }
+  colonies.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
+  k = 0;
+  while (k < C.length && C[k].genre !== 'structure') k++;
+  C.splice(k, 0, ...colonies);
   // les structures des autres souches, dans l'ordre du champ 32
   structuresAutres(vue, autres);
   for (let r = 0; r < autres.n; r++) {
@@ -193,6 +207,7 @@ export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false } = {}) {
     const d = c.genre === 'epingle' || c.genre === 'epingleRivale' ? Math.max(0, c.distance - RAYON_EPINGLE)
       : c.genre === 'coeur' ? Math.max(0, c.distance - rayonCoeur(vue, c.rang) * echelle)
         : c.genre === 'structureAutre' ? Math.max(0, c.distance - PORTEE_STRUCTURE) * echelle   // la puce et son voisinage dessiné
+          : c.genre === 'gisement' ? Math.max(0, c.distance - c.rayon * echelle)   // (J3) le disque du gisement à colonie
           : c.distance * echelle;
     if (d > a) continue;
     // entre deux structures à égalité, la puce la plus proche du doigt (la puce est dessinée ; la cellule d'une puce peut
