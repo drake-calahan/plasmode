@@ -119,19 +119,24 @@ test('décision 58 du J3 : une sauvegarde du J1 (version 1) et une du J2 (versio
   assert.equal(etatPartie(R1).tic, etatPartie(Q1).tic);
   assert.equal(empreinteAvec(R1, accus(Q1)), empreintePartie(Q1), 'J1, 600 tics rejoués : égaux (hors accusFlux)');
   // J2 : Premier contact, tic 1 000, journal j2-contact-g1
+  // Refondu par la décision 72 du J3 : la sauvegarde du J2 porte l'état du lieu de son temps, fin datée à 7 200 comprise
+  // (monde.etat.lieu.fin, que l'empreinte hache) ; contact.json finit désormais à 6 000. La partie rejouée qui lui est
+  // comparée se joue donc sous la fin de 7 200, écrite ici (contact7200) ; le journal j2-contact-g1 réenregistré garde les
+  // mêmes commandes. Ancienne forme : LIEUX.contact tel quel pour R2, Q2 et R3.
+  const contact7200 = { ...LIEUX.contact, fin: 7200 };
   const r2 = relire('sauvegarde-j2-contact-v2.plsm');
   assert.equal(new DataView(r2.etat).getUint32(4, true), 2, 'versionEtat 2');
   const d = lireJson('./donnees/j2-contact-g1.json');
-  const R2 = restaurerPartie(LIEUX.contact, r2.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
+  const R2 = restaurerPartie(contact7200, r2.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
   assert.ok(sansCle(R2), 'J2 : la clé plafondActeI est ignorée à la relecture');
-  const Q2 = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
+  const Q2 = creerPartie(contact7200, { graine: d.graine, journal: d.journal });
   avancerPartie(Q2, 1000, { auDela: true });
   assert.equal(empreintePartie(R2), empreintePartie(Q2), 'J2, tic 1 000 : l\'état relu est la partie rejouée');
   avancerPartie(R2, 600, { auDela: true }); avancerPartie(Q2, 600, { auDela: true });
   assert.equal(empreintePartie(R2), empreintePartie(Q2), 'J2, 600 tics rejoués : mêmes empreintes');
   // la sauvegarde d'aujourd'hui (version 3) ne porte plus la clé et se relit de même
   const tampon = new ArrayBuffer(tailleEtat(Q2)), n = copierEtat(Q2, tampon);
-  const R3 = restaurerPartie(LIEUX.contact, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 1600) });
+  const R3 = restaurerPartie(contact7200, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 1600) });
   assert.ok(sansCle(R3));
   assert.equal(empreintePartie(R3), empreintePartie(Q2), 'version 3 : relue égale');
 });

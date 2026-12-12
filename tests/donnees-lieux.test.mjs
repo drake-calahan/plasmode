@@ -204,7 +204,8 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
   assert.deepEqual(lire('lampe').marquesOffertes, [1, 2, 3, 4, 8, 9, 10, 11, 12, 13]);
   assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => lire(n).actes ?? null), [null, [], ['devorer', 'epargner'], ['devorer', 'epargner']]);
   // refondé (décision 87 c) : avant, le Détour finissait à 5 520 et son objectif était { relie, 3, [3 599, 5 399], duree 120 }
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [6300, 7200, 7200]);
+  // refondé (décision 72 du J3) : avant, [6300, 7200, 7200] ; Premier contact finit à 6 000
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [6300, 6000, 7200]);
   assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 900, une: true });
   assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
   // refondé (décision 88 c) : avant, { type: 'tenir', gisement: 3 } ; désormais gagné seulement après la première lampe

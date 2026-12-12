@@ -180,9 +180,14 @@ test('I5 : une ligne à la fois, 6 s chacune, dans l\'ordre de leurs événement
 test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier contact (aucun Dévorer) — porte « eteinte », page du jour 5 et carte de fin « éteinte », jamais « dévorée »', () => {
   // le bloc de Premier contact de tests/donnees/j2-campagne-g1.json, rejoué : Azur meurt au tic 6 379 sans être à merci
   // (aucun événement devore) ; le relevé de la nuit 3 (batteries.md, J2-53) lisait « Elle a dévoré la bleue » sur une telle fin
-  const J = JSON.parse(readFileSync(join(RACINE, 'tests/donnees/j2-campagne-g1.json'), 'utf8')), b = J.lieux[2];
-  assert.equal(b.lieu, 'contact');
-  const P = creerPartie(JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8')), { graine: b.graine, porte: b.porte, journal: b.journal });
+  // Refondu par la décision 72 du J3 : la fin datée de Premier contact passe à 6 000 et le Scripté porte P1 ; la campagne g1
+  // réenregistrée gagne Premier contact à 3 840, et Azur ne s'y éteint plus. Le bloc d'avant est gardé tel quel dans
+  // tests/donnees/j2-campagne-g1-contact-7200.json et rejoué sous la fin de 7 200 qu'il porte (celle de contact.json avant la
+  // décision 72). Ancienne forme : `J = JSON.parse(… 'tests/donnees/j2-campagne-g1.json' …), b = J.lieux[2]`, joué sous
+  // contact.json tel quel.
+  const b = JSON.parse(readFileSync(join(RACINE, 'tests/donnees/j2-campagne-g1-contact-7200.json'), 'utf8'));
+  assert.equal(b.lieu, 'contact'); assert.equal(b.fin, 7200);
+  const P = creerPartie({ ...JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8')), fin: b.fin }, { graine: b.graine, porte: b.porte, journal: b.journal });
   const m = mondeDe(P);
   let devore = 0;
   for (let t = 0; t < b.duree; t++) { avancerPartie(P, 1); for (const e of m.evenements) if (e.type === 'devore' && e.tic === m.tic - 1) devore++; }

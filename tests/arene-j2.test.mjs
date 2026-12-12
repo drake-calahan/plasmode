@@ -389,6 +389,19 @@ test('arène J2 : des parties gagnées entières (Éveil, Scripté et expert ; P
       assert.deepEqual(sans, attendu, `${quoi} : la ligne de la course T2`);
       continue;
     }
+    // Refondu par la décision 72 du J3 (Premier contact : fin datée à 6 000, Scripté sous P1) : le score lit la fin du lieu,
+    // l'empreinte hache l'état du lieu (sa fin comprise) ; la partie n'est plus celle de la nuit 1. Elle se compare à la
+    // ligne du run 48905713030 de la tâche T5 (docs/v2/j3/batteries/t5-2026-12-12/, essai P60, J2-38 Premier contact, Scripté,
+    // machines de GitHub), empreinte comprise. Ancienne forme : la ligne de la nuit 1 (n1-J2-38), empreinte refigée par la
+    // décision 58, comme les autres lignes ci-dessous.
+    if (lieu === 'contact') {
+      const t5 = fileURLToPath(new URL('../docs/v2/j3/batteries/t5-2026-12-12/', import.meta.url));
+      const r5 = readdirSync(t5).filter(f => f.startsWith('c-P60~J2-38~contact~scripte~')).flatMap(f => lire(path.join(t5, f))).find(x => x.critere === critere && x.variante === variante && x.graine === graine);
+      assert.ok(r5, `${quoi} : relevé de la tâche T5`);
+      const { temps: _t1, ...sans } = l, { temps: _t2, ...attendu } = r5;
+      assert.deepEqual(sans, attendu, `${quoi} : la ligne de la course T5`);
+      continue;
+    }
     const r = releve('n1-' + critere, critere, lieu, variante, graine);
     assert.ok(r, `${quoi} : relevé`);
     // Refondu par la décision 58 du J3 (la clé plafondActeI sort de org.P, que l'empreinte hache). Ancienne forme : la
