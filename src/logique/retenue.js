@@ -5,7 +5,8 @@
 // {capacite, taux1000}`, r = taux1000/1000). À chaque tic, à l'étape du lieu (après les effets datés de l'observateur ;
 // cahier, § 3.3, étape 3), N (la réserve de son nutriment sur ses cellules de sol) reçoit (r/60)·N·(1 − N/K_col),
 // réparti à parts égales entre ses cellules de sol (décision 8), et compté dans monde.apporte au même tic. Vidée (N sous
-// SEUIL_LYSAT), elle devient un lysat stérile qui ne repousse plus, et l'événement `lysat` (39) est publié une fois.
+// SEUIL_LYSAT), elle devient un lysat stérile qui ne repousse plus, le reste de ses cellules de sol passe au brûlé du
+// même tic (décision 78 b du J3 ; la matière reste exacte), et l'événement `lysat` (39) est publié une fois.
 // État déclaré : monde.etatJ2.colonieK, colonieTaux et sterile, une entrée par gisement (numéro du monde ; 0 : il ne
 // repousse pas), comme sansTache (corps.js, installerEtatJ2 ; sol.js, poserGisement).
 //
@@ -98,8 +99,8 @@ function sommer(monde, g) {
 /**
  * Étape du lieu (§ 3.3, étape 3, après les effets datés) : chaque colonie qui n'est pas stérile repousse de
  * (r/60)·N·(1 − N/K) à parts égales sur ses cellules de sol, compté dans monde.apporte ; vidée (N < SEUIL_LYSAT), elle
- * devient stérile et `lysat` { gisement (numéro du monde), k } est publié. Rien sans colonie. Aucune allocation hors de
- * l'événement.
+ * devient stérile, le reste de ses cellules de sol passe au brûlé (décision 78 b du J3) et `lysat` { gisement (numéro du
+ * monde), k } est publié. Rien sans colonie. Aucune allocation hors de l'événement.
  */
 export function repousserColonies(monde) {
   const J = monde.etatJ2, CK = J.colonieK;
@@ -115,13 +116,19 @@ export function repousserColonies(monde) {
 function repousser(monde, g, K, r) {
   sommer(monde, g);
   const S = monde.travail.sommeColonie, N = S[0], c = S[1], f = monde.etat.gisements[g];
+  const { L, gisement } = monde, reserve = monde.reserve[f.k];
+  const y0 = Math.max(1, f.y - f.rayon), y1 = Math.min(monde.H - 2, f.y + f.rayon), x0 = Math.max(1, f.x - f.rayon), x1 = Math.min(L - 2, f.x + f.rayon);
   if (N < SEUIL_LYSAT || c === 0) {
+    // décision 78 (b) du J3 : le reste (sous SEUIL_LYSAT) des cellules de la colonie passe au brûlé au tic du lysat ; la
+    // matière reste exacte (ce qui quitte la réserve du sol entre au brûlé du même nutriment)
+    let reste = 0;
+    for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) { const i = Y * L + X; if (gisement[i] === g) { reste += reserve[i]; reserve[i] = 0; } }
+    monde.brule[f.k] += reste;
     monde.etatJ2.sterile[g] = 1;
     publier(monde, 'lysat', { gisement: g, k: f.k });
     return;
   }
-  const dN = (r / 60) * N * (1 - N / K), part = dN / c, { L, gisement } = monde, reserve = monde.reserve[f.k];
-  const y0 = Math.max(1, f.y - f.rayon), y1 = Math.min(monde.H - 2, f.y + f.rayon), x0 = Math.max(1, f.x - f.rayon), x1 = Math.min(L - 2, f.x + f.rayon);
+  const dN = (r / 60) * N * (1 - N / K), part = dN / c;
   for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) { const i = Y * L + X; if (gisement[i] === g) reserve[i] += part; }
   monde.apporte[f.k] += part * c;
 }

@@ -1140,8 +1140,10 @@ Cahier du jalon 3, partie 1 § 2.5 et § 5.1 à § 5.4 ; J3-05, J3-06. **La colo
 (données du lieu `colonie: { capacite, taux1000 }` : K_col, r = taux1000/1000 par pouls ; `poserColonie`). À l'étape du
 lieu (étape 3, après les effets datés), N, la réserve de P sur ses cellules de sol, reçoit (r/60)·N·(1 − N/K_col), à
 parts égales entre ses cellules, compté dans `apporte[1]` au même tic. Vidée (N < 1e-6), elle devient un lysat stérile
-(`etatJ2.sterile`) qui ne repousse plus, et `lysat` est publié une fois. État déclaré : `etatJ2.colonieK`,
-`colonieTaux`, `sterile`, une entrée par gisement (0 : il ne repousse pas). **La Retenue** : champ d'organisme
+(`etatJ2.sterile`) qui ne repousse plus, le reste de P de ses cellules de sol (sous 1e-6) passe au brûlé au même tic
+(décision 78 b du J3 ; la matière reste exacte), et `lysat` est publié une fois. État déclaré : `etatJ2.colonieK`,
+`colonieTaux`, `sterile`, une entrée par gisement (0 : il ne repousse pas) ; ils restent dans `etatJ2`, déclarés à l'état
+et portés par l'instantané, et le § 5.2 de la partie 1 du cahier du J3 se lit ainsi (décision 78 c du J3). **La Retenue** : champ d'organisme
 `retenue` (Uint8 × 32, indexé par le numéro du gisement dans le lieu, défaut 2) ; crans 0 Cueillir (2 P par pouls au plus),
 1 Récolter (4), 2 Piller (sans plafond). Au transport, juste avant d'appliquer les transferts, la demande d'absorption de
 chaque cellule de l'organisme posée sur une colonie de ce nutriment (le calcul de l'absorption, lampe comprise, au plus la
@@ -1217,7 +1219,7 @@ liste vide). Chacun porte `tic` et `type`.
 |---|---|---|
 | `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
-| `lysat` | gisement (numéro du monde), k | une fois par colonie : vidée (N < 1e-6), elle devient un lysat stérile (§ 3.16) |
+| `lysat` | gisement (numéro du monde), k | une fois par colonie : vidée (N < 1e-6), elle devient un lysat stérile, son reste au brûlé (§ 3.16) |
 | `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
