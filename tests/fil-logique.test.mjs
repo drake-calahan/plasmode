@@ -220,3 +220,19 @@ test('repli (décision 12) : la création du fil lève, ou il ne répond pas : m
   assert.equal(PORTAIL.choisirFil(new URLSearchParams('banc'), 'local'), 'local');
   assert.equal(PORTAIL.choisirFil(new URLSearchParams('banc'), 'fil'), 'fil');
 });
+
+test('tools/fil-node.mjs, importé depuis un autre Worker (celui de tools/tests-fil.mjs), ne s\'installe pas sur son port : ce Worker sort', async () => {
+  const { Worker } = await import('node:worker_threads');
+  const source = `import { ouvrirPortail } from ${JSON.stringify(new URL('../src/jeu/portail.js', import.meta.url).href)};
+import { filNode } from ${JSON.stringify(new URL('../tools/fil-node.mjs', import.meta.url).href)};
+const p = await ouvrirPortail({ fabrique: filNode });
+if (p.mode !== 'fil') throw new Error('mode ' + p.mode);
+await p.fermer();`;
+  const w = new Worker(new URL(`data:text/javascript,${encodeURIComponent(source)}`));
+  const code = await new Promise((ok, ko) => {
+    const minuterie = setTimeout(() => { w.terminate(); ko(new Error('le Worker ne sort pas en 20 s : un port reste ouvert')); }, 20000);
+    w.on('exit', c => { clearTimeout(minuterie); ok(c); });
+    w.on('error', e => { clearTimeout(minuterie); ko(e); });
+  });
+  assert.equal(code, 0);
+});
