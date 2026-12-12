@@ -50,3 +50,28 @@ test('décision 92 (d) : chaque carte a sa planche A (sauvage) et B (allèle), �
     assert.deepEqual([pa.largeur, pa.hauteur], [pb.largeur, pb.hauteur], `${a.nom} : même échelle`);
   }
 });
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md, défaut 3 :
+// l'essai précédent ne lit que l'existence et la taille des planches ; une planche B tirée du sauvage, ou d'un autre tic,
+// passerait. Celui-ci lit l'image : (1) l'outil (planchesDe, la fonction du mode planches) refait les planches A et B
+// d'Arythmie (1-3) à l'octet près de celles du dépôt ; (2) pour chaque carte, les pixels de B diffèrent de ceux de A sur 1 %
+// de l'image au moins (pixelsPng, le décodeur de l'outil : RVB 8 bits, filtre nul, la forme qu'écrit tools/png.mjs).
+// Mutation qui le fait échouer : B tirée du sauvage (monde('sauvage') pour les deux) ; ou une planche du dépôt changée.
+test('décision 93 (c) du J2, contre-d92 défaut 3 : les planches se lisent ; l\'outil refait celles d\'Arythmie à l\'octet près, et B diffère de A sur 1 % des pixels au moins pour chaque carte', async () => {
+  const { planchesDe, pixelsPng } = await import('../tools/pioche-cartes.mjs');
+  assert.equal(typeof planchesDe, 'function', 'planchesDe exportée par l\'outil');
+  const a = LOT_PIOCHE.find(x => x.locus === 1 && x.allele === 3);
+  const p = await planchesDe(a, { graine: TABLE.planches.graine, tic: TABLE.planches.tic });
+  for (const [cote, png] of [['A', p.A], ['B', p.B]]) {
+    const depot = readFileSync(new URL(`assets/pioche/1-3-${cote}.png`, racine));
+    assert.ok(Buffer.compare(Buffer.from(png), depot) === 0, `Arythmie, planche ${cote} : l'outil la refait à l'octet près (${png.length} et ${depot.length} octets)`);
+  }
+  for (const x of LOT_PIOCHE) {
+    const A = pixelsPng(readFileSync(new URL(`assets/pioche/${x.locus}-${x.allele}-A.png`, racine)));
+    const B = pixelsPng(readFileSync(new URL(`assets/pioche/${x.locus}-${x.allele}-B.png`, racine)));
+    assert.equal(A.px.length, 3 * A.largeur * A.hauteur);
+    let n = 0;
+    for (let i = 0; i < A.px.length; i += 3) if (A.px[i] !== B.px[i] || A.px[i + 1] !== B.px[i + 1] || A.px[i + 2] !== B.px[i + 2]) n++;
+    assert.ok(n >= 0.01 * A.largeur * A.hauteur, `${x.nom} : ${n} pixels de B diffèrent de A (sur ${A.largeur * A.hauteur})`);
+  }
+});
