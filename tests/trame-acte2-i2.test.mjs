@@ -160,3 +160,60 @@ test('J3-85 (39 à 42, 45) : une trame de la logique porte 0 aux champs réserv�
     }
   }
 });
+
+// Ajout après la contre-épreuve d'I2 (contre-i2.md, m1) : la garde « cellule vivante du joueur » des bits 0 à 6 du champ
+// 43. Une cellule morte n'a plus de hab (retirer, monde.js, remet les champs « vivants » à 0 : la coupe d'une cellule
+// habituée le montre) ; mais habituer (sel.js) habitue les cellules de tous les organismes, et une rivale sur du sel a
+// donc un hab non nul que le champ 43, qui ne parle que du joueur, ne doit pas porter. Montage : la maille d'Éveil à
+// l'acte II, une rivale (souche 3) sur un gisement à l'est, du sel sous elle.
+function lieuRivaleSalee() {
+  const d = eveil();
+  d.nom = 'essaiSelRivale'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.observateur = null;
+  const g = d.gisements.length;
+  d.gisements.push({ numero: g, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });
+  d.notions = ['appel', 'cran', 'poussee', 'coupe'];
+  d.rivales = [{ souche: 3, numero: 2, depart: { x: 86, y: 52 }, goutte: 40, gisementSous: g, jetons: 3, humeur: 0, genome: 'sauvage', retenue: 1,
+    notions: ['appel', 'cran', 'poussee', 'coupe'] }];
+  d.fin = 3000;
+  d.objectif = { type: 'stock', k: 1, quantite: 100, colonies: 0, a: 2400 };
+  return d;
+}
+
+test('J3-85 (43) : les bits 0 à 6 ne portent que le hab des cellules vivantes du joueur — 0 sur une rivale habituée, 0 sur une cellule coupée', () => {
+  const lecteur = creerLecteur();
+  // une rivale habituée au sel
+  const P = PARTIE.creerPartie(lieuRivaleSalee(), { graine: 1 }), monde = PARTIE.mondeDe(P), L = monde.L;
+  for (let y = 40; y <= 64; y++) for (let x = 74; x <= 98; x++) monde.sel[y * L + x] |= 1;
+  let rivales = 0;
+  for (const tic of [60, 300]) {
+    while (monde.tic < tic) PARTIE.avancerPartie(P, 1);
+    PARTIE.republierTrame(P);
+    const t = PARTIE.prendreTrame(P), v = lecteur.lire(t.buffer);
+    for (let i = 0; i < monde.N; i++) {
+      if (monde.proprio[i] !== 2 || !(monde.hab[i] > 0)) continue;
+      rivales++;
+      assert.equal(v.selHab[i] & F.SH_HAB, 0, `tic ${monde.tic}, cellule ${i} de la rivale (hab ${monde.hab[i]})`);
+    }
+    PARTIE.rendreTrame(P, t.buffer);
+  }
+  assert.ok(rivales > 0, 'des cellules de la rivale habituées');
+  // une cellule habituée du joueur, coupée : plus de hab, 0 au champ 43
+  const Q = PARTIE.creerPartie(lieuCouloir(), { graine: 1 }), mq = PARTIE.mondeDe(Q), Lq = mq.L;
+  for (let y = 46; y <= 58; y++) for (let x = 50; x <= 56; x++) mq.sel[y * Lq + x] |= 1;
+  PARTIE.avancerPartie(Q, 600);
+  const visees = [];
+  for (let i = 0; i < mq.N; i++) if (mq.proprio[i] === 1 && mq.hab[i] > 0 && Math.abs(i % Lq - 57) <= 1 && Math.abs((i - i % Lq) / Lq - 58) <= 1) visees.push(i);
+  assert.ok(visees.length > 0, 'des cellules habituées autour de (57, 58)');
+  PARTIE.soumettreJoueur(Q, { type: 'couper', x0: 57, y0: 58, x1: 57, y1: 58 });
+  PARTIE.avancerPartie(Q, 1);
+  PARTIE.republierTrame(Q);
+  const v = lecteur.lire(PARTIE.prendreTrame(Q).buffer);
+  let coupees = 0;
+  for (const i of visees) {
+    if (mq.proprio[i] === 1) continue;
+    coupees++;
+    assert.equal(mq.hab[i], 0, `cellule ${i} coupée : hab remis à 0`);
+    assert.equal(v.selHab[i] & F.SH_HAB, 0, `cellule ${i} coupée : 0 au champ 43`);
+  }
+  assert.ok(coupees > 0, 'des cellules habituées coupées');
+});

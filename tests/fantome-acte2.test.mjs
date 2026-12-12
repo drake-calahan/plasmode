@@ -92,3 +92,63 @@ test('J3-96 (a) : après un fantôme prêt et non annulé, chaque trame des tics
     assert.deepEqual(apercu(P, lecteur), [0, 0, 0, 0, 0, 0, 0, 0], `tic ${monde.tic}`);
   }
 });
+
+// Ajouts après la contre-épreuve d'I2 (contre-i2.md, m2) : un refus prévu se sait dès le lancement (la commande est
+// appliquée dans la jumelle avant tout tic) ; le Choix du lot I2 porté au directeur (lot-i2.md § 4, point 3) dit « refus :
+// k1, x et coût à 0 », donc x vaut 0 pendant le calcul comme une fois prêt (et non −1, la marque d'un fantôme qui calcule
+// des pas restants qu'un refus n'a pas). Une cible hors de la maille (x ou y hors de 0 … L − 1, 0 … H − 1, ou non entier)
+// donne la cible −1 et la raison « invalide ».
+test('J3-96 (a) : un refus prévu porte k1, x et coût à 0 pendant le calcul comme une fois prêt ; une cible hors de la maille : cible −1, « invalide »', () => {
+  const lecteur = creerLecteur(), P = partie(), monde = PARTIE.mondeDe(P), L = monde.L, H = monde.H;
+  const cas = [
+    [{ x: 80, y: 52 }, 52 * L + 80, F.RAISONS.cibleInvalide],   // dans le couloir, hors du corps
+    [{ x: L, y: 52 }, -1, F.RAISONS.invalide],
+    [{ x: -1, y: 52 }, -1, F.RAISONS.invalide],
+    [{ x: 52, y: H }, -1, F.RAISONS.invalide],
+    [{ x: 52, y: -1 }, -1, F.RAISONS.invalide],
+    [{ x: 52.5, y: 52 }, -1, F.RAISONS.invalide],
+  ];
+  for (const [xy, cible, raison] of cas) {
+    const Fa = lancerFantome(P, { type: 'deplacerCoeur', coeur: 0, ...xy }, { mode: 'complet', tics: 10 });
+    ecrireFantome(P, Fa);
+    const attendu = [F.COMMANDES.deplacerCoeur, cible, 0, 0, 0, 0, 0, raison];
+    assert.deepEqual(apercu(P, lecteur), attendu, `${JSON.stringify(xy)} : en calcul`);
+    while (!avancerFantome(Fa, 1e9).fini);
+    ecrireFantome(P, Fa);
+    assert.deepEqual(apercu(P, lecteur), attendu, `${JSON.stringify(xy)} : prêt`);
+    annulerFantome(Fa); ecrireFantome(P, Fa);
+  }
+});
+
+// Ajout après la contre-épreuve d'I2 (contre-i2.md, m3) : le coût du champ 45 se compare au S que les pas brûlent dans la
+// partie rejouée jusqu'à l'arrivée du cœur, mesuré sur l'étape des cœurs (cumul.pertes[0] de l'organisme avant et après
+// elle, aux tics où elle publie un pas « coeurDeplace » de cause « commande »), et non à la formule 2 000 × k1. Aux autres
+// tics, l'étape des cœurs ne fait rien perdre (pas de greffe de trésor, pas de fonte, sur le couloir).
+test('J3-96 (a) : le coût du champ 45 égale le S brûlé par les pas de l\'exécution jusqu\'à l\'arrivée (S × 1 000)', () => {
+  const lecteur = creerLecteur(), P = partie(), monde = PARTIE.mondeDe(P), { t, d } = cibleLoin(monde), L = monde.L;
+  const commande = { type: 'deplacerCoeur', coeur: 0, x: t % L, y: (t - t % L) / L };
+  const Fa = lancerFantome(P, commande, { mode: 'complet', tics: 60 });
+  while (!avancerFantome(Fa, 1e9).fini);
+  ecrireFantome(P, Fa);
+  const a = apercu(P, lecteur);
+  assert.equal(a[F.AA_K1], d);
+  // l'exécution, jusqu'à l'arrivée
+  const Q = partie(), mq = PARTIE.mondeDe(Q), org = mq.organismes[1], H = org.etat.coeurs[0];
+  const e = mq.etapes.find(x => x.nom === 'coeurs'), f = e.fonction;
+  let brule = 0, pas = 0, ailleurs = 0;
+  e.fonction = m => {
+    const p0 = org.etat.cumul.pertes[0], n0 = m.evenements.length;
+    f(m);
+    const q = org.etat.cumul.pertes[0] - p0;
+    let k = 0;
+    for (let j = n0; j < m.evenements.length; j++) { const v = m.evenements[j]; if (v.type === 'coeurDeplace' && v.cause === 'commande' && v.org === 1) k++; }
+    if (k > 0) { brule += q; pas += k; } else ailleurs += Math.abs(q);
+  };
+  PARTIE.soumettreJoueur(Q, commande);
+  for (let k = 0; k < 600 && (k === 0 || H.deplacement.actif === 1); k++) PARTIE.avancerPartie(Q, 1);
+  assert.equal(H.deplacement.actif, 0, 'le déplacement est fini');
+  assert.equal(H.cellule, t, 'le cœur est arrivé');
+  assert.equal(pas, d, `${pas} pas faits pour ${d} prévus`);
+  assert.equal(ailleurs, 0, 'aucune perte de l\'étape des cœurs hors des pas');
+  assert.equal(a[F.AA_COUT], Math.round(1000 * brule), `coût ${a[F.AA_COUT]} contre ${brule} S brûlés`);
+});
