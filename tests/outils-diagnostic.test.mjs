@@ -440,6 +440,26 @@ test('fumée : tools/sondes/mutations-l1.mjs (lot L1) porte les dix-neuf mutatio
   assert.equal(noeud(['tools/sondes/mutations-l1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
 
+// Lot A1 du J3 (décisions 78 f et 86 j) : la sonde des mutations du lot, tools/sondes/mutations-a1.mjs, dont le rapport
+// (docs/v2/j3/lot-a1.md) cite les prises. L'essai lit sa forme (les identifiants, un motif unique par mutation, les essais
+// nommés) et ses refus (le dépôt lui-même, l'usage), pas les prises. Mutations qui le font échouer : une mutation ôtée ou
+// renommée ; un motif qui ne se trouve plus, ou deux fois ; le refus du dépôt ôté.
+test('fumée : tools/sondes/mutations-a1.mjs (lot A1) porte les seize mutations du lot (arène de l\'acte II, candidats de l\'expert), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-a1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  const ids = ['A1a', 'A1b', 'A1c', 'A1d', 'A1e', 'A1f', 'A1g', 'A1h', 'A1i', 'X1a', 'X1b', 'X1c', 'X1d', 'X1e', 'X1f', 'X1g'];
+  assert.deepEqual(l.map(x => x.id), ids);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-a1.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-a1.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-a1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
 // Décision 80 du J3 (tâche C1e) : le jugement (1') de la gaine se refait sur un petit corps nourri à deux dimensions, un
 // disque de rayon 3 (29 cellules) posé sur un gisement de S et de P de rayon 1 (5 cellules), nourri 1 200 tics, sans
 // montage ; au plus la moitié de ses cellules sont gaines aux tics 599, 899 et 1 199. La sonde de la gaine le dessine
