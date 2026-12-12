@@ -4,14 +4,18 @@
 // mêmes scènes, mêmes échantillons, mêmes colonnes ; s'y ajoutent les trois candidats de la décision 77 et le compte
 // des gaines réelles (typeTissu = 6) sous la règle du dépôt lu.
 //
-// Usage : node tools/sondes/gaine.mjs [<dépôt>] [scenes|eveil|bande|tout] [--court] [--json] [--sans-structures]
+// Usage : node tools/sondes/gaine.mjs [<dépôt>] [scenes|eveil|bande|disque3|tout] [--court] [--json] [--sans-structures]
 //                                      [--diviseur=<x>]
 //   <dépôt> : la racine du dépôt dont on lit src/ (par défaut, celui de la sonde) ; une copie jetable dont la règle de
 //   la gaine est changée se mesure ainsi avec la même sonde. scenes : les cinq scènes dessinées du tableau de lot-c1.md
 //   § 12.5 ; eveil : la sixième ; bande : la bande nourrie seule, sans montage, 3 000 tics (gaines et greniers ; le
 //   grenier sans montage de lot-c1.md § 12.10, point 5 ; et grenierT de ses 8 cellules, de x = 2 à 9) ; tout : scenes
-//   puis eveil. Les copies jetables des candidats se font par tools/sondes/gaine-candidat.mjs. --court : 100 tics par scène (200
-//   pour le disque, 300 pour la bande), 600 tics d'Éveil (essai de fumée). --json : une ligne JSON par échantillon.
+//   puis eveil. disque3 : le petit corps nourri à deux dimensions de la décision 80 (tâche C1e) : un disque de rayon 3
+//   (29 cellules) sur un gisement de S et de P de rayon 1 (5 cellules), sans murs, nourri 1 200 tics sans montage,
+//   échantillonné tous les 100 tics, après une ligne de scène ; puis la ligne du jugement (1') : gaines sur cellules aux
+//   tics 599, 899 et 1 199, tenu si au plus la moitié à chacun (pas sous --court). Les copies jetables des candidats se
+//   font par tools/sondes/gaine-candidat.mjs. --court : 100 tics par scène (200
+//   pour le disque, 300 pour la bande et le disque de rayon 3), 600 tics d'Éveil (essai de fumée). --json : une ligne JSON par échantillon.
 //   --sans-structures : les scènes dessinées posées sans les structures, comme les essais (la colonne c3 vaut alors 0).
 //   --diviseur=<x> : une colonne de plus, cx et cxQ, pour D > max(25 ; Dmax/x) (exploration hors décision).
 //
@@ -38,8 +42,8 @@ const quoi = pos[1] ?? 'tout';
 const court = options.has('--court'), json = options.has('--json');
 const optDiv = [...options].find(o => o.startsWith('--diviseur=')), diviseur = optDiv ? Number(optDiv.slice(11)) : null;
 const connues = o => ['--court', '--json', '--sans-structures'].includes(o) || o === optDiv;
-if (!['scenes', 'eveil', 'bande', 'tout'].includes(quoi) || ![...options].every(connues) || (diviseur !== null && !(diviseur > 0))) {
-  console.error('usage : node tools/sondes/gaine.mjs [<dépôt>] [scenes|eveil|bande|tout] [--court] [--json] [--sans-structures] [--diviseur=<x>]');
+if (!['scenes', 'eveil', 'bande', 'disque3', 'tout'].includes(quoi) || ![...options].every(connues) || (diviseur !== null && !(diviseur > 0))) {
+  console.error('usage : node tools/sondes/gaine.mjs [<dépôt>] [scenes|eveil|bande|disque3|tout] [--court] [--json] [--sans-structures] [--diviseur=<x>]');
   process.exit(2);
 }
 const src = f => pathToFileURL(`${R}/src/${f}`).href;
@@ -139,11 +143,14 @@ function corps(monde, nom, cel, { joueur = true, souche = null } = {}) {
 }
 const gis = (monde, cel) => { for (const [x, y] of cel) for (const k of [0, 1]) poserGisement(monde, { k, x, y, rayon: 0, quantite: 50, richesse: 1.5, odorat: 0 }); };
 // (cs : des cellules dont on rend aussi grenierT, dans leur ordre)
+// (rend les échantillons, { tic, n, gaines, … })
 function jouer(nom, monde, org, tics, pas = 100, cs = null) {
+  const vus = [];
   for (let t = 0; t < tics; t++) {
     avancer(monde); monde.evenements.length = 0;
-    if (monde.tic % pas === 0) { const g = mesurer(monde, org); if (cs) g.grenierT = cs.map(i => monde.grenierT[i]); ecrire(nom, monde.tic - 1, g); }
+    if (monde.tic % pas === 0) { const g = mesurer(monde, org); if (cs) g.grenierT = cs.map(i => monde.grenierT[i]); ecrire(nom, monde.tic - 1, g); vus.push({ tic: monde.tic - 1, n: g.n, gaines: g.c.gaines }); }
   }
+  return vus;
 }
 const borne = t => (court ? Math.min(t, 100) : t);
 
@@ -174,6 +181,25 @@ if (quoi === 'tout' || quoi === 'scenes') {
     const { org } = corps(monde, 'disque', [[15, 15], ...A.filter(([x, y]) => !(x === 15 && y === 15))]);
     for (const k of [0, 1]) poserGisement(monde, { k, x: 15, y: 15, rayon: 2, quantite: 200, richesse: 1.5, odorat: 0 });
     jouer('disque-r5', monde, org, court ? 200 : 1200, 200);
+  }
+}
+if (quoi === 'disque3') {
+  // (décision 80 du J3) un disque de rayon 3 centré en (15, 15), dans un monde de 30 × 30 sans murs, cœur au centre, sur
+  // un gisement de S et de P de rayon 1 (200 par cellule, richesse 1,5) ; nourri 1 200 tics, sans montage
+  const W = 30, H = 30, A = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x - 15) ** 2 + (y - 15) ** 2 <= 9) A.push([x, y]);
+  const monde = creerMonde({ largeur: W, hauteur: H, graine: 1, nutriments: 2 });
+  installerRegles(monde, avecStructures ? {} : { structures: false }); monde.etat.acte = 2;
+  const { org } = corps(monde, 'disque3', [[15, 15], ...A.filter(([x, y]) => !(x === 15 && y === 15))]);
+  for (const k of [0, 1]) poserGisement(monde, { k, x: 15, y: 15, rayon: 1, quantite: 200, richesse: 1.5, odorat: 0 });
+  let gis = 0; for (let i = 0; i < monde.N; i++) gis += monde.gisement[i] !== 0;
+  const tics = 1200, tete = { scene: 'disque-r3', cellules: org.n, gisement: gis, tics };
+  console.log(json ? JSON.stringify(tete) : `disque-r3\tscène : ${org.n} cellules, gisement de ${gis} cellules (S et P), ${tics} tics`);
+  const vus = jouer('disque-r3', monde, org, court ? 300 : tics, 100);
+  const juges = vus.filter(v => [599, 899, 1199].includes(v.tic));
+  if (juges.length === 3) {
+    const tenu = juges.every(v => 2 * v.gaines <= v.n);
+    if (json) console.log(JSON.stringify({ scene: 'disque-r3', jugement: "1'", tics: juges.map(v => v.tic), gaines: juges.map(v => v.gaines), n: juges.map(v => v.n), tenu }));
+    else console.log(`disque-r3\tjugement (1') : ${juges.map(v => `tic ${v.tic} : ${v.gaines}/${v.n}`).join(' ; ')} : ${tenu ? 'tenu' : 'non tenu'}`);
   }
 }
 if (quoi === 'bande') { // la bande nourrie de J3-04, sans montage, sur gisements, 3 000 tics
