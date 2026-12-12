@@ -273,7 +273,9 @@ export const LARGEUR_ICONES = 72;
  * du J2), remplie à trésor sur plafond ; les icônes chiffrées : les cœurs repus dans le nutriment choisi (bit repu_k du
  * champ 11, sur tout cœur) et les corps déliés du champ 13 (delieN). Places (`places` : celles de la disposition) :
  * paysage, les puces à l'étage 1 après l'addition, les icônes à la place de l'alternance ; portrait, les puces à l'étage
- * 2 de gauche (la place de l'alternance), puis les icônes. À K = 1, `b.acte2` vaut null et le bandeau du J2 reste.
+ * 2 de gauche (la place de l'alternance), puis les icônes ; portrait du J2 (places.menace), les icônes à la place de
+ * l'alternance et les puces au rang sous le marqueur de menace (D1 de la contre-épreuve du lot I1). À K = 1, `b.acte2`
+ * vaut null et le bandeau du J2 reste.
  * Les objets et les listes de `b.acte2` sont repris d'un appel à l'autre.
  */
 function acte2Dans(vue, nutriment, portrait, places, b) {
@@ -291,15 +293,19 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
   b.addition = vue.tic < 59 && B[o + BI_REVENU] === 0 && B[o + BI_ENTRETIEN] === 0 && B[o + BI_PERTES] === 0 && B[o + BI_ECHANGES] === 0
     ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_COURTE(r, e, p, x) : ADDITION(r, e, p, x);
   b.tresor = null; b.alterne = null;
-  // les puces des autres nutriments, et leurs places
-  const A = places.addition, L = places.alterne;
+  // les puces des autres nutriments, et leurs places. (Contre-épreuve du lot I1, D1) Dans la disposition du J2, le
+  // marqueur de menace prend l'étage 2 de gauche (0 à 90 px) et l'objectif 189 à 369 px : il n'y reste que 99 px, pour une
+  // puce et les icônes (128 px). Au portrait du J2, les icônes prennent donc la place de l'alternance, comme au paysage, et
+  // les puces passent au rang sous l'étage 2, sous le marqueur de menace, de gauche à droite (Choix, au directeur :
+  // docs/v2/j3/lot-i1.md, corrections après contre-épreuve)
+  const A = places.addition, L = places.alterne, M = places.menace ?? null, sousMenace = portrait && M !== null;
   let n = 0;
   for (let k = 0; k < K; k++) {
     if (k === choisi) continue;
     const q = a.reservePuces[n], surplus = B[BI_LARGEUR * k + BI_SURPLUS];
     q.k = k; q.lettre = NUTRIMENTS[k]; q.texte = PUCES_NUTRIMENT[n](k, rnd(surplus) | 0); q.ton = tonSurplus(surplus);
-    q.place.x = portrait ? L.x + n * (PUCE_TOUCHER + ECART) : A.x + A.l + ECART + n * (PUCE_TOUCHER + ECART);
-    q.place.y = portrait ? L.y : A.y;
+    q.place.x = sousMenace ? M.x + n * (PUCE_TOUCHER + ECART) : portrait ? L.x + n * (PUCE_TOUCHER + ECART) : A.x + A.l + ECART + n * (PUCE_TOUCHER + ECART);
+    q.place.y = sousMenace ? M.y + M.h : portrait ? L.y : A.y;
     a.puces[n++] = q;
   }
   tronquer(a.puces, n);
@@ -318,7 +324,7 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
   tronquer(a.jauges, premier < 0 ? 0 : K);
   const I = a.icones;
   I.repus = repus; I.delies = Math.round(vue.delieN) | 0;
-  if (portrait) { I.place.x = L.x + n * (PUCE_TOUCHER + ECART); I.place.y = L.y; I.place.l = LARGEUR_ICONES; I.place.h = ETAGE; }
+  if (portrait && !sousMenace) { I.place.x = L.x + n * (PUCE_TOUCHER + ECART); I.place.y = L.y; I.place.l = LARGEUR_ICONES; I.place.h = ETAGE; }
   else { I.place.x = L.x; I.place.y = L.y; I.place.l = L.l; I.place.h = L.h; }
   b.acte2 = a;
   return b;
