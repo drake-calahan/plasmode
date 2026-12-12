@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations du lot I1 du J3 (lot-i1.md § 2 et ses corrections après contre-épreuve ; contre-i1.md § 4),
 // versées au dépôt par la décision 78 (f) du cahier du J3 (mineur m6 de la contre-épreuve) : réécrites d'après le script
 // jetable de la tâche I1 (mutations-i1.py, hors dépôt), mêmes motifs, mêmes essais, plus les mutations C3 et C5 de la
-// contre-épreuve (qui survivaient) et celle du défaut D1.
+// contre-épreuve (qui survivaient) et celle du défaut D1 ; puis celles de la seconde partie (I1b, décision 82 c, d, f, h).
 //
 // Usage : node tools/sondes/mutations-i1.mjs <copie> [--json] [--seules=M1,C3,…]
 //         node tools/sondes/mutations-i1.mjs <dépôt> --verifier [--json]
@@ -46,6 +46,15 @@ const MUTATIONS = [
     ['tests/hud-acte2.test.mjs', 'tests/controle-j2.test.mjs']],
   ['D1', 'D1 de contre-i1 : au portrait du J2, la forme de 1adc282 (puces à l\'étage 2, icônes à leur suite sans borne)', 'src/interface/hud.js',
     'sousMenace = portrait && M !== null;', 'sousMenace = false;', ['tests/hud-acte2.test.mjs']],
+  // la seconde partie (I1b, décision 82 du cahier du J3)
+  ['B82c', 'décision 82 (c) : la commande retenue ne recalcule plus l\'aperçu de sa ligne', 'src/logique/retenue.js',
+    '  apercuLigne(monde, org, numero + 1);\n', '', ['tests/trame-j3.test.mjs']],
+  ['B82d', 'décision 82 (d) : RE_EQ_k au plafond du cran, sans la demande du dernier pouls', 'src/logique/retenue.js',
+    'c = demande < pk ? demande : pk,', 'c = pk,', ['tests/trame-j3.test.mjs']],
+  ['B82f', 'décision 82 (f) : [Appel] ne ferme plus la feuille', 'src/interface/controle.js',
+    "        feuille = null;\n        appel({ x, y, typeAppel: 'gisement' });", "        appel({ x, y, typeAppel: 'gisement' });", ['tests/feuilles-acte2.test.mjs']],
+  ['B82h', 'décision 82 (h) : au portrait du J2 à K = 2, la forme de 5f7609c (icônes à l\'alternance, puce sous la menace)', 'src/interface/hud.js',
+    'const iconesSousMenace = sousMenace && K === 2;', 'const iconesSousMenace = false;', ['tests/hud-acte2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

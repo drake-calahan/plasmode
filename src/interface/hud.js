@@ -263,6 +263,9 @@ function iconesChiffrees() {
 
 /** La largeur de la place des icônes chiffrées en portrait (px) : deux icônes de 14 px et leurs chiffres. */
 export const LARGEUR_ICONES = 72;
+/** (Décision 82 h du J3) La largeur des icônes chiffrées sous le marqueur de menace, au portrait du J2 à K = 2 (px) : 64,
+ * la mesure à 0 px² sur le disque (72 px en couvrent 2 ; docs/v2/j3/lot-i1.md, tableau des candidats). */
+export const LARGEUR_ICONES_MENACE = 64;
 
 /**
  * Le bandeau à K ≥ 2 (§ 2.1 ; K lu par nutrimentsEnJeu) : l'addition de l'étage 1 devient celle du nutriment choisi
@@ -273,8 +276,10 @@ export const LARGEUR_ICONES = 72;
  * du J2), remplie à trésor sur plafond ; les icônes chiffrées : les cœurs repus dans le nutriment choisi (bit repu_k du
  * champ 11, sur tout cœur) et les corps déliés du champ 13 (delieN). Places (`places` : celles de la disposition) :
  * paysage, les puces à l'étage 1 après l'addition, les icônes à la place de l'alternance ; portrait, les puces à l'étage
- * 2 de gauche (la place de l'alternance), puis les icônes ; portrait du J2 (places.menace), les icônes à la place de
- * l'alternance et les puces au rang sous le marqueur de menace (D1 de la contre-épreuve du lot I1). À K = 1, `b.acte2`
+ * 2 de gauche (la place de l'alternance), puis les icônes ; portrait du J2 (places.menace) à K = 2 (décision 82 h du
+ * J3), la puce à l'étage 2 (la place de l'alternance, x 90) et les icônes, de LARGEUR_ICONES_MENACE px, sous le marqueur
+ * de menace ; à K = 3, les icônes à la place de l'alternance et les puces au rang sous le marqueur de menace (D1 de la
+ * contre-épreuve du lot I1 ; tranché à I6, J3-93). À K = 1, `b.acte2`
  * vaut null et le bandeau du J2 reste.
  * Les objets et les listes de `b.acte2` sont repris d'un appel à l'autre.
  */
@@ -297,15 +302,18 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
   // marqueur de menace prend l'étage 2 de gauche (0 à 90 px) et l'objectif 189 à 369 px : il n'y reste que 99 px, pour une
   // puce et les icônes (128 px). Au portrait du J2, les icônes prennent donc la place de l'alternance, comme au paysage, et
   // les puces passent au rang sous l'étage 2, sous le marqueur de menace, de gauche à droite (Choix, au directeur :
-  // docs/v2/j3/lot-i1.md, corrections après contre-épreuve)
+  // docs/v2/j3/lot-i1.md, corrections après contre-épreuve). (Décision 82 h du J3) À K = 2, la forme la plus proche du
+  // § 2.1, mesurée sans chevauchement et à 0 px² sur le disque : la puce à l'étage 2 (la place de l'alternance), les
+  // icônes de 64 px sous le marqueur de menace. K = 3 reste tel que livré, tranché à I6.
   const A = places.addition, L = places.alterne, M = places.menace ?? null, sousMenace = portrait && M !== null;
+  const iconesSousMenace = sousMenace && K === 2;
   let n = 0;
   for (let k = 0; k < K; k++) {
     if (k === choisi) continue;
     const q = a.reservePuces[n], surplus = B[BI_LARGEUR * k + BI_SURPLUS];
     q.k = k; q.lettre = NUTRIMENTS[k]; q.texte = PUCES_NUTRIMENT[n](k, rnd(surplus) | 0); q.ton = tonSurplus(surplus);
-    q.place.x = sousMenace ? M.x + n * (PUCE_TOUCHER + ECART) : portrait ? L.x + n * (PUCE_TOUCHER + ECART) : A.x + A.l + ECART + n * (PUCE_TOUCHER + ECART);
-    q.place.y = sousMenace ? M.y + M.h : portrait ? L.y : A.y;
+    q.place.x = iconesSousMenace ? L.x : sousMenace ? M.x + n * (PUCE_TOUCHER + ECART) : portrait ? L.x + n * (PUCE_TOUCHER + ECART) : A.x + A.l + ECART + n * (PUCE_TOUCHER + ECART);
+    q.place.y = iconesSousMenace ? L.y : sousMenace ? M.y + M.h : portrait ? L.y : A.y;
     a.puces[n++] = q;
   }
   tronquer(a.puces, n);
@@ -325,6 +333,7 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
   const I = a.icones;
   I.repus = repus; I.delies = Math.round(vue.delieN) | 0;
   if (portrait && !sousMenace) { I.place.x = L.x + n * (PUCE_TOUCHER + ECART); I.place.y = L.y; I.place.l = LARGEUR_ICONES; I.place.h = ETAGE; }
+  else if (iconesSousMenace) { I.place.x = M.x; I.place.y = M.y + M.h; I.place.l = LARGEUR_ICONES_MENACE; I.place.h = ETAGE; }
   else { I.place.x = L.x; I.place.y = L.y; I.place.l = L.l; I.place.h = L.h; }
   b.acte2 = a;
   return b;

@@ -9,6 +9,8 @@
 //   (px²) avec toute autre place de la disposition (l'alternance exceptée, que les icônes remplacent) et entre elles, et
 //   son aire sur le disque (px² de pixels dont le centre tombe dans le cercle du disque). Puis, au portrait, des places
 //   candidates pour le directeur (lot-i1.md, corrections après contre-épreuve), mesurées de même.
+//   (Décision 82 h du cahier du J3) Le portrait à K = 2 livré est la puce à l'étage 2 (x 90) et les icônes de 64 px
+//   sous la menace ; K = 3 reste celui de 5f7609c (tranché à I6). Les candidats gardent leurs places d'origine.
 //   --json : une ligne JSON par cas ({ genre: 'cas', K, largeur, hauteur, puces, icones, chevauchements, disque }) et par
 //   candidat ({ genre: 'candidat', nom, places, chevauchements, disque }).
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -69,11 +71,11 @@ const pc = (x, y) => ({ x, y, l: 48, h: 40 }), ic = (x, y, l) => ({ x, y, l, h: 
 const CANDIDATS = [
   ['forme de 1adc282, K = 2 : puce à l\'étage 2 (x 90), icônes à sa suite (72 px)', [['puce 0', pc(90, 40)], ['icônes', ic(146, 40, 72)]]],
   ['forme de 1adc282, K = 3', [['puce 0', pc(90, 40)], ['puce 1', pc(146, 40)], ['icônes', ic(202, 40, 72)]]],
-  ['livrée, K = 2 : icônes à l\'alternance, puce sous la menace', [['icônes', P.alterne], ['puce 0', pc(0, 80)]]],
+  ['forme de 5f7609c (livrée à I1, avant la décision 82 h), K = 2 : icônes à l\'alternance, puce sous la menace', [['icônes', P.alterne], ['puce 0', pc(0, 80)]]],
   ['livrée, K = 3 : la seconde puce à sa droite', [['icônes', P.alterne], ['puce 0', pc(0, 80)], ['puce 1', pc(56, 80)]]],
   ['K = 3 : la seconde puce sous la première', [['icônes', P.alterne], ['puce 0', pc(0, 80)], ['puce 1', pc(0, 128)]]],
   ['K = 3 : la seconde puce au coin droit, sous l\'objectif', [['icônes', P.alterne], ['puce 0', pc(0, 80)], ['puce 1', pc(369 - 48, P.objectif.y + P.objectif.h)]]],
-  ['K = 2 : puce à l\'étage 2 (x 90), icônes sous la menace (64 px)', [['puce 0', pc(90, 40)], ['icônes', ic(0, 80, 64)]]],
+  ['K = 2 : puce à l\'étage 2 (x 90), icônes sous la menace (64 px) ; livrée par la décision 82 h', [['puce 0', pc(90, 40)], ['icônes', ic(0, 80, 64)]]],
   ['K = 2 : puce à l\'étage 2 (x 90), icônes sous la menace (72 px)', [['puce 0', pc(90, 40)], ['icônes', ic(0, 80, 72)]]],
   ['K = 2 : puce à la place de la menace (quand elle est vide), icônes à l\'alternance', [['puce 0', pc(0, 40)], ['icônes', P.alterne]]],
 ];
