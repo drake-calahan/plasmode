@@ -266,6 +266,12 @@ test('J3-04, décision 73 (c) : au passage, les demandes de cuirasse et de greni
   memeMatiere(monde, M0, 'retrait');
 });
 
+// Refonte du montage par la décision 73 (e) du J3 (le grenier lit l'usage hors absorption). Forme d'avant (6947dd6,
+// 2239e9d) : l'étape d'essai écrivait usage = u. L'usage lu par le grenier est désormais l'usage moins la part de
+// l'absorption du tic (monde.travail.absorbe, remplie par le transport) : l'étape tient cet usage-là à u (usage = u +
+// absorbe), pour que les essais du point 3 tiennent ce que la règle lit ; sans tableau absorbe, l'étape d'avant.
+const usageTenu = (m, i, u) => u + (m.travail.absorbe ? m.travail.absorbe[i] : 0);
+
 // ---- la bande du grenier : 8 cellules en ligne, y = 2, x de 2 à 9, sur des gisements de S et de P ----
 function sceneBande() {
   const A = [];
@@ -285,7 +291,7 @@ test('J3-04, point 3 : une bande de 8 cellules nourrie, d\'usage tenu sous use0,
   apres(monde, 'veines', 'veineTenue', m => {
     for (const i of a.cs) for (let d = 0; d < 8; d++) if (m.proprio[i + m.voisin[d]] === a.org.id) { const e = arete(m, i, d); m.D[e] = 1; m.Qm[0][e] = 0; m.Qm[1][e] = 0; }
   });
-  apres(monde, 'tissu', 'usageTenu', m => { for (const i of a.cs) m.usage[i] = tenu.u; });
+  apres(monde, 'tissu', 'usageTenu', m => { for (const i of a.cs) m.usage[i] = usageTenu(m, i, tenu.u); });
   const passages = espionner(monde, a.cs), M0 = matieres(monde);
   assert.equal(typeof TRANSPORT.capaciteReserve, 'function', 'transport.js doit exporter capaciteReserve(monde, k, i)');
   const cap0 = a.cs.map(i => TRANSPORT.capaciteReserve(monde, 1, i) / monde.m[i]);
@@ -312,7 +318,7 @@ test('J3-04, point 3 : un usage sous use0 interrompu par un passage au-dessus re
   apres(monde, 'veines', 'veineTenue', m => {
     for (const i of a.cs) for (let d = 0; d < 8; d++) if (m.proprio[i + m.voisin[d]] === a.org.id) { const e = arete(m, i, d); m.D[e] = 1; m.Qm[0][e] = 0; m.Qm[1][e] = 0; }
   });
-  apres(monde, 'tissu', 'usageTenu', m => { for (const i of a.cs) m.usage[i] = tenu.u; });
+  apres(monde, 'tissu', 'usageTenu', m => { for (const i of a.cs) m.usage[i] = usageTenu(m, i, tenu.u); });
   const passages = espionner(monde, a.cs), M0 = matieres(monde);
   for (let t = 0; t < 1010; t++) {
     tenu.u = t >= 400 && t < 410 ? 0.07 : 0.02;
@@ -325,6 +331,40 @@ test('J3-04, point 3 : un usage sous use0 interrompu par un passage au-dessus re
   assert.ok(premier, 'un grenier');
   assert.equal(premier.tic, 1009, 'au passage qui suit 600 tics continus d\'usage sous use0, comptés depuis l\'interruption');
   assert.ok(premier.apres.every(c => c.type === GRENIER && c.cible === AUCUNE), 'les 8 cellules, au passage même');
+});
+
+// Décision 73 (e) du J3 (§ 0.11 ; lot-c1.md § 10.6, point 6) : le grenier lit l'usage hors absorption. Avant elle, une
+// cellule nourrie sur son gisement avait un usage porté au-dessus de use0 par sa propre absorption, et aucun grenier ne
+// venait sans tenir l'usage (mesures : aucun dans la bande nourrie ni dans le disque nourri ci-dessous, en 3 000 tics).
+test('J3-04, décision 73 (e) : la bande sur ses gisements, veines tenues (D = 1, Qm = 0) mais usage non tenu, devient grenier au passage du tic 599 : sa propre absorption ne compte pas dans l\'usage du grenier', () => {
+  const { monde, a } = sceneBande();
+  apres(monde, 'veines', 'veineTenue', m => {
+    for (const i of a.cs) for (let d = 0; d < 8; d++) if (m.proprio[i + m.voisin[d]] === a.org.id) { const e = arete(m, i, d); m.D[e] = 1; m.Qm[0][e] = 0; m.Qm[1][e] = 0; }
+  });
+  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+  for (let t = 0; t < 700; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `tic ${monde.tic}`); }
+  const premier = passages.find(p => p.apres.some(c => c.type === GRENIER || c.cible === GRENIER));
+  assert.ok(premier, 'un grenier');
+  assert.equal(premier.tic, 599, 'au passage qui suit 600 tics d\'usage hors absorption sous use0');
+  assert.ok(premier.apres.filter(c => c.type === GRENIER).length >= 4, `au moins la moitié de la bande : ${premier.apres.map(c => c.type)}`);
+});
+
+test('J3-04, décision 73 (e) : un grenier vient dans un corps nourri sans montage (un disque de rayon 5 sur un gisement de S et de P de rayon 2, 3 000 tics) ; matière exacte par k à chaque tic', () => {
+  const W = 30, H = 30, A = [[15, 15]];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x - 15) ** 2 + (y - 15) ** 2 <= 25 && !(x === 15 && y === 15)) A.push([x, y]);
+  const monde = creerMonde({ largeur: W, hauteur: H, graine: 1, nutriments: 2 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 2;
+  const a = corps(monde, 'disque', A);
+  for (let k = 0; k < 2; k++) poserGisement(monde, { k, x: 15, y: 15, rayon: 2, quantite: 200, richesse: 1.5, odorat: 0 });
+  const M0 = matieres(monde);
+  let premier = -1;
+  for (let t = 0; t < 3000 && premier < 0; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${monde.tic}`);
+    for (let r = 0; r < a.org.n; r++) if (monde.typeTissu[a.org.liste[r]] === GRENIER) premier = monde.tic - 1;
+  }
+  assert.ok(premier > 0, 'un grenier vient');
 });
 
 test('J3-04, point 3 : la distance au gisement (6 cellules au plus, Chebyshev) est lue au passage', () => {
