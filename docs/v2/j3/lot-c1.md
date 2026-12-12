@@ -305,6 +305,13 @@ Relevées par `grep -n "Divergence\|D-[0-9]" SPEC.md` (§ [P1 § 7]) et les comm
 | Bande hors gisement, à côté d'un gisement, usage | 0,004 à 0,18 ; les cellules maigrissent (8 → 5 vivantes au tic 809) | grenier2.mjs (scratchpad) |
 | Suite complète | 1 596 essais, 1 590 réussis, 6 échecs (la dette nommée), 760 s, 36 min de temps processeur | `nice -n 19 npm test` |
 
+Errata du 12/12/2026 (décision 81 b du J3, tâche C1e) : les sondes de ce tableau marquées « scratchpad » (mesures-j304.mjs,
+grenier.mjs, grenier2.mjs, blocage.mjs, blocage2.mjs) ont été retrouvées au scratchpad de la session (dossier `c1b`) et
+versées au dépôt en un outil : `nice -n 19 node tools/sondes/tissus-c1b.mjs <dépôt> j304|grenier|grenier2|blocage|blocage2|tout`
+(essai de fumée dans tests/outils-diagnostic.test.mjs). Sur une copie de 6504be4, ses sorties sont égales, ligne à ligne,
+à celles des sondes d'origine (`diff` vide pour les cinq) : les chiffres de ce tableau se rejouent depuis le dépôt seul.
+À une tête plus récente, ils changent avec les règles (§ 14.4).
+
 ### 10.6 Écarts, et ce qui va au directeur
 
 1. **Le périssable bloque tout paiement de P (J3-03, et la cuirasse de J3-04).** Le transport plafonne le chantier au
@@ -598,6 +605,13 @@ l'usage) ; `tissusPassifs` lit usage − absorbe pour grenierT. **Choix (au dire
 useH) lit le même usage hors absorption (sinon un grenier posé sur son gisement repartirait au passage suivant, porté
 par sa propre absorption : l'essai de 5cca3a2 le montre, l'usage lu passe 0,1 pendant les 300 tics où le grenier reste).
 
+Errata du 12/12/2026 (décision 80 du J3, tâche C1e) : la phrase « la bande nourrie de J3-04 n'a toujours pas de grenier
+sans montage, mais à cause de la gaine (point (d)), non de l'absorption » est fausse. Sans aucune gaine (candidat (iii) de
+la décision 77), la bande n'a toujours aucun grenier : c'est sa forme, une chaîne dont les deux bouts n'ont qu'une voisine
+chacun et que l'inhibition latérale retient, et dont les six cellules du milieu portent le débit du cœur (§ 13.4). Le
+grenier sans montage reste montré par le disque nourri (rayon 5 sur un gisement de rayon 2 : 4 greniers, le premier au
+tic 2 649), et la bande nourrie n'en est plus la preuve (décision 80).
+
 ### 12.7 (g), (h) et les mutations
 
 - **(g)** : aucune scène dessinée ne change ; `sceneContact` est inchangée (`git diff 988cd80..HEAD --stat` ne touche pas
@@ -671,6 +685,10 @@ contre-épreuve de cette tâche (décision 70 f), la gaine n'étant lue par aucu
 4. **Titre de l'essai du point 5** (« Q ≥ 0,5 ») : à renommer par décision (§ 12.8, point 2).
 5. La bande nourrie de J3-04 n'a de grenier sans montage qu'une fois la gaine tranchée : à remesurer avec (d).
 
+Errata du 12/12/2026 (décision 80 du J3, tâche C1e) : le point 5 est sans objet. La bande nourrie n'a de grenier sans
+montage sous aucune règle de la gaine (§ 13.4 ; 0 grenier en 3 000 tics sous la règle adoptée, § 14.3) ; le disque
+nourri reste la preuve du grenier sans montage.
+
 ### 12.11 Mesures (sous charge)
 
 | Quoi | Valeur | Commande |
@@ -688,6 +706,17 @@ d'origine sur le même dépôt) ; (d) : `nice -n 19 node tools/sondes/gaine.mjs 
 versée par C1d, § 13.2) ; (e) : `nice -n 19 node tools/sondes/grenier.mjs <dépôt> scenes|eveil|veines|disque`
 (c1c/sonde-e.mjs, sonde-e2.mjs et sonde-e3.mjs ; sorties égales). Chacune a son essai de fumée dans
 tests/outils-diagnostic.test.mjs. `c1c/muts.sh` (mutations dans une copie jetable) n'est pas une sonde et reste hors dépôt.
+
+Errata du 12/12/2026 (décision 81 c du J3, tâche C1e ; m3 de contre-t6) : deux chiffres de C1c ont dérivé depuis le commit
+où ils ont été mesurés, et l'errata ci-dessus ne le disait pas. (1) Les cuirasses du front sous le périssable : 325 à
+**329** au § 12.2 et dans ce tableau (mesuré à a6af18d), 325 à **328** aujourd'hui (une cellule, 329 → 328). (2) Le
+compteur hors absorption du disque de rayon 5, au tableau du § 12.6 : au plus **2 260** (mesuré à a6af18d), **2 230**
+aujourd'hui. Cause, par la même sonde du dépôt rejouée sur chaque commit de src/ entre a6af18d et 2573dfe
+(`tools/sondes/paiement-p.mjs <copie> front` et `tools/sondes/grenier.mjs <copie> scenes`, § 14.6) : la première dérive
+vient à **8284c54** (décision 73 b, seuil de l'inhibition latérale Q ≥ 0,2 au lieu de 0,5), la seconde à **74bb5cc**
+(décision 73 e, le grenier lu hors absorption : sous cette règle, le disque a ses 4 greniers réels à partir du tic 2 649,
+et le compteur de la sonde, qui court jusqu'au tic 2 999, ne monte plus aussi haut ; mécanisme lu, non mesuré pas à pas).
+Les deux chiffres du corps étaient justes à leur commit ; ni l'un ni l'autre ne change à 2ea1096 (règle de la décision 80).
 
 ### 12.12 Vérifications finales (à 5cca3a2, code de 74bb5cc)
 
@@ -846,6 +875,9 @@ contre 0.050087151643860316 » (1,6 % de trop, l'écart que contre-c1c disait).
    la décision 73 (d), refondue par la décision 77, n'est pas tranchée. C1 se ferme avec la décision sur la gaine (une
    tâche courte : un essai, la règle, la remesure).
 
+*Tranché par la décision 80 du J3 (12/12) : la proposition A, avec un jugement (1') sur un petit corps nourri à deux
+dimensions ; mesuré et adopté par la tâche C1e (§ 14), qui ferme le lot C1.*
+
 ### 13.7 Écarts
 
 1. **Deux outils commis dans la tâche** (tools/sondes/gaine.mjs et gaine-candidat.mjs), chacun après son essai de fumée
@@ -879,3 +911,186 @@ contre 0.050087151643860316 » (1,6 % de trop, l'écart que contre-c1c disait).
 - `node tools/verif-j3.mjs --taches` : ok, aucune violation ; attentes : P0-2 (sans commit sur j3) et C1-7 (sa
   contre-épreuve).
 - `git diff 0ebaaa5..HEAD --stat -- src` : vide.
+
+## 14. Cinquième partie (C1e) : décisions 80 et 81 (b, c) ; le lot C1 fermé
+
+Tâche C1-8 du registre, sur `j3`, partie de e918a6e (la seconde contre-épreuve de I1). Cadre : décision 80 du § 0.13 du
+cahier (la gaine fermée par règle fixe : le jugement (1') refait sur un disque de rayon 3 posé sur un gisement de rayon 1,
+nourri 1 200 tics sans montage ; si le candidat (i) le tient, (i) est adopté, sinon la règle de C1b est gardée ; le lot C1
+se ferme dans les deux cas ; mineur m1 de contre-c1d), décision 81 (b) (sondes de C1b) et (c) (errata du § 12.11),
+décision 83 (ordre : C1e, puis I1b). Toutes les durées sont prises **sous charge** (4 cœurs partagés, `nice -n 19`) et ne
+font pas verdict. Aucun run de CI : tout le travail est local.
+
+**Verdict : le candidat (i) tient le jugement (1') (5 gaines sur 21 cellules aux tics 599, 899 et 1 199). La règle de la
+gaine est désormais D > max(25 ; Dmax/4), sans la condition |Qm[S]| > 0,1, Dmax lu par organisme au passage. Le lot C1
+est fermé : J3-01 à J3-04 sont passés au registre des critères.**
+
+### 14.1 Commits
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 677a851 | essais | fumée de `tools/sondes/gaine.mjs disque3` ; gaines réelles des copies de `gaine-candidat.mjs` (m1 de contre-c1d) ; fumée de `tools/sondes/tissus-c1b.mjs`. Vus en échec : 2 sur 3 (disque3 : code 2 au lieu de 0 ; « Cannot find module …/tools/sondes/tissus-c1b.mjs ») ; l'essai m1 passe sur l'outil commis (garde) et échoue sous ses deux mutations (§ 14.5) |
+| c1a4b50 | outil | le mode `disque3` de la sonde de la gaine ; `tools/sondes/tissus-c1b.mjs` (sondes de C1b versées) |
+| 46eff3c | essais | six essais de la décision 80 (tests/tissus-passifs.test.mjs). Vus en échec sur c1a4b50 : 3 sur 6 (« types 6,6,6,6,6,6,6,6,6 » pour le terme en Qm et pour le seuil relatif ; le retour d'une gaine) ; les trois autres gardent ce que la règle doit tenir (plancher de 25, Dmax par organisme, jugement (1')) |
+| 5427567 | code | la règle (i) : tissu.js, parametres.js, modele.md ; `gaine-candidat.mjs` reconnaît la base de la décision 80 |
+| 2ea1096 | essai | après le code (écart 1, § 14.7) : le seuil relatif est Dmax/4 et non Dmax/2 |
+| (ce commit) | rapport | ce § 14 et les errata des § 10.5, 12.6, 12.10, 12.11 et 13.6 ; le registre des tâches (ligne C1-8 ; hash de la seconde contre-épreuve de I1 reporté : e918a6e) ; le registre des critères (J3-01 à J3-04) ; le budget |
+
+### 14.2 Le jugement (1') : la scène et sa mesure
+
+Scène (décision 80), dessinée dans la sonde de la gaine (`disque3`) et dans l'essai du jugement : un monde de 30 × 30 sans
+murs, K = 2, acte II ; un disque de rayon 3 centré en (15, 15) (29 cellules, m = 1, stocks à 1, sans périssable ni
+exploratrice, cœur au centre) ; un gisement de S et de P de rayon 1 au centre (5 cellules, 200 par cellule, richesse
+1,5, odorat 0) ; 1 200 tics sans aucune étape d'essai. Échantillon tous les 100 tics (état après le tic 99, 199…).
+
+`nice -n 19 node tools/sondes/gaine.mjs <dépôt> disque3`, à c1a4b50 (règle de C1b) et dans une copie jetable de c1a4b50
+réécrite par `node tools/sondes/gaine-candidat.mjs <copie> i` (candidat (i)) :
+
+| Tic | 99 | 199 | 299 | 399 | 499 | **599** | 699 | 799 | **899** | 999 | 1 099 | **1 199** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Cellules | 29 | 29 | 21 | 21 | 21 | **21** | 21 | 21 | **21** | 21 | 21 | **21** |
+| Dmax | 11,4 | 52,6 | 58,7 | 66,8 | 70,6 | 55,9 | 51,6 | 62,3 | 52,8 | 66,2 | 63,9 | 40,4 |
+| Gaines, candidat (i) | 0 | 5 | 5 | 5 | 5 | **5** | 5 | 5 | **5** | 5 | 5 | **5** |
+| Gaines, règle de C1b | 0 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| Greniers | 0 | 0 | 0 | 0 | 0 | 12 | 12 | 12 | 12 | 12 | 12 | 12 |
+
+Les deux sorties sont égales, colonne pour colonne. Ligne du jugement, dans les deux : « jugement (1') : tic 599 : 5/21 ;
+tic 899 : 5/21 ; tic 1199 : 5/21 : tenu » (au plus 10,5 cellules sur 21 exigées) ; de même avec `--sans-structures`.
+**(1') est tenu par (i)** : la décision 80 adopte (i). Le disque perd 8 de ses 29 cellules entre les tics 199 et 299 et
+garde ensuite 21 cellules ; 12 d'entre elles deviennent grenier au passage du tic 599, sans montage.
+
+### 14.3 La règle (i) écrite
+
+- **tissu.js, `tissusPassifs`** : dans la boucle de chaque organisme, `qGaine[i]` reçoit d'abord le plus fort D des
+  arêtes de la cellule vers ses voisines de l'organisme, et `dmax` le plus fort de l'organisme ; à la fin de la boucle,
+  `qGaine` est divisé, sur la même liste, par max(`dGaine` ; dmax/`diviseurGaine`) = max(25 ; Dmax/4). Le terme en
+  |Qm[S]| est ôté. Aucun tableau neuf (un scalaire par organisme, le tableau de travail `qGaine` existant) ; Dmax est
+  remis à 0 pour chaque organisme. L'entrée (q > 1 et qualité des voisines ≥ 0,2), les priorités et le retour (plus
+  aucune arête au seuil) ne changent pas.
+- **parametres.js, `TISSUS_PASSIFS`** : `qmGaine` (0,1) ôté, `diviseurGaine` (4) ajouté ; `dGaine` (25) garde son sens
+  de plancher.
+- **modele.md** : le paragraphe des tissus passifs dit la gaine de la décision 80.
+- **Équivalence avec la copie mesurée par C1d** : `nice -n 19 node tools/sondes/gaine.mjs <r> tout --sans-structures` et
+  `… bande`, sur j3 à 2ea1096 et sur une copie de e918a6e réécrite en (i) par l'outil : `diff` vide pour les deux
+  (toutes les colonnes). Le tableau du § 13.3, colonne (i), est donc celui de la règle du dépôt : bande nourrie 6 à 7
+  gaines sur 8 (sur 3 000 tics : 6 à 10 échantillons, 7 à 20 ; 0 grenier), front d'une colonne 0 à 5, front adossé 5 à 8,
+  plaque 4 à 7, disque de rayon 5 : 13 ; Éveil 18,3 à 46,7 % des cellules au critère. Les jugements (2), (3) et (4) de la
+  décision 77 restent ceux du § 13.3 ; (3) et (4) sont tenus par la suite des essais de J3-04 (27 sur 27, § 14.9).
+- **Essais de la décision 80** (tests/tissus-passifs.test.mjs, plaques 3 × 3 closes, un passage appelé à la main) :
+  |Qm[S]| = 0,5 à D = 1 ne fait plus gaine ; une arête à 200 parmi des arêtes à 30 : gaine aux deux bouts seulement ;
+  plancher de 25 (D = 1 partout : aucune gaine, D = 30 partout : 9) ; deux plaques au même passage, l'une à 200, l'autre à
+  22 sauf une arête à 40 : 9 et 2 gaines, dans les deux ordres des organismes ; une gaine dont plus aucune arête ne passe le
+  seuil relatif revient à l'ordinaire ; le jugement (1') sur le disque, matière exacte par k à chaque tic ; et, après le
+  code (2ea1096), une arête à 60 entre Dmax/4 et Dmax/2 fait gaine.
+
+Mutations de la règle, une à la fois dans une copie jetable de 5427567 avec les essais de 2ea1096 (`muts-regle.py`,
+scratchpad ; `nice -n 19 node --test --test-concurrency=1 tests/tissus-passifs.test.mjs`, 27 essais) :
+
+| Mutation | Échecs |
+|---|---|
+| aucune | 0 |
+| le terme en Qm remis (une arête à \|Qm[S]\| > 0,1 fait gaine) | 1 (« \|Qm[S]\| > 0,1 ne fait plus gaine ») |
+| Dmax un pour tous les organismes d'un passage (non remis à 0 par organisme) | 1 (« Dmax se lit par organisme ») |
+| seuil min(25 ; Dmax/4) au lieu de max | 14 |
+| Dmax/2 au lieu de Dmax/4 | 1 (l'essai de 2ea1096 ; **survivait** aux 26 essais d'avant) |
+| q non divisé par le seuil | 6 |
+| plancher de 25 ôté (seuil Dmax/4 seul) | 11 |
+
+### 14.4 Les sondes de C1b versées (décision 81 b)
+
+Les cinq sondes que le § 10.5 cite au scratchpad ont été retrouvées (dossier `c1b` du scratchpad de la session :
+mesures-j304.mjs, grenier.mjs, grenier2.mjs, blocage.mjs et blocage2.mjs ; la décision 81 b en nomme quatre, blocage.mjs
+est cité au même tableau). Elles sont versées en un outil, `tools/sondes/tissus-c1b.mjs <dépôt> j304|grenier|grenier2|
+blocage|blocage2|tout [--json]`, mêmes scènes, mêmes tics, mêmes lignes ; seul le dépôt lu devient un argument (grenier.mjs
+et grenier2.mjs lisaient un chemin écrit en dur). Sur une copie de 6504be4 (le code de C1b), les sorties de l'outil et
+des sondes d'origine (leur chemin remplacé par l'argument) sont égales ligne à ligne, pour les cinq (`diff` vide), et
+redonnent le § 10.5 : demande au tic 179, cuirasses au tic 310 ; Q de 0,217 à 0,260 et aucune cuirasse pour 2, 3 et 5
+colonnes ; première gaine au tic 39, 8 gaines sur 8 au tic 300, D max 424,5, usage min 0,349 ; organes aux tics 134 et
+142 sans périssable, aucun avec, chantier / manque 0,998267 ; bande hors gisement à 5 cellules au tic 809, usage au plus
+0,185.
+
+Rejouées à 2ea1096 (`nice -n 19 node tools/sondes/tissus-c1b.mjs`, 0,8 s), elles diffèrent de 6504be4 en trois points,
+chacun par une décision : les fronts de 2, 3 et 5 colonnes ont leurs 6 cuirasses (décision 73 b, Q ≥ 0,2) ; la bande
+nourrie a 6 gaines sur 8 au tic 300 au lieu de 8 (décision 80 ; 8 encore à e918a6e) ; sous le périssable, les organes
+viennent aux tics 150 à 162 et le chantier / manque vaut 0 au tic 1 000 (décision 73 a). grenier et grenier2 sont égales.
+
+### 14.5 Le mineur m1 de contre-c1d
+
+Essai neuf (677a851) : sur une copie de src/ réécrite par l'outil pour (i) et pour (ii), `tissusPassifs` est appelé une
+fois sur deux plaques de deux organismes (l'une à D = 200 partout, l'autre à D = 22 sauf une arête à 40) ; attendu
+[9, 2] gaines, et les deux bouts de l'arête à 40. Sous les deux mutations de l'outil que contre-c1d disait survivre,
+jouées dans le dépôt puis rendues (`git checkout`) : branches du seuil permutées (D > min(25 ; Dmax/x)) : [9, 9] ; Dmax
+déclaré au niveau du module de la copie : [9, 0] ; prises toutes deux. Après 5427567, l'outil reconnaît deux textes de
+départ (champ `base` : « c1b » pour e918a6e et d'avant, « 80 » pour la règle adoptée) ; la mutation des branches
+permutées, appliquée aux deux gabarits, est encore prise ([9, 9]). Sur la base « 80 », Dmax est lu par tissu.js même, et
+sa mutation est celle de la règle (§ 14.3).
+
+### 14.6 Errata (décisions 80 et 81 c)
+
+Écrits sous les paragraphes visés, datés : § 10.5 (sondes de C1b au dépôt) ; § 12.6 (la phrase sur la bande et la gaine,
+fausse) ; § 12.10, point 5 (sans objet) ; § 12.11 (les deux dérives) ; § 13.6 (tranché par la décision 80). Les dérives du
+§ 12.11, par les sondes du dépôt rejouées sur chacun des 12 commits de src/ de a6af18d à 2573dfe (copie jetable,
+`paiement-p.mjs <copie> front --json` et `grenier.mjs <copie> scenes --json`) :
+
+| Commit | Cuirasses du front (périssable) | Disque de rayon 5, compteur hors absorption au plus | Greniers réels du disque |
+|---|---|---|---|
+| a6af18d (C1c, a) | 328 **329** 327 326 325 325 | **2 260** | — |
+| 8284c54 (C1c, b : Q ≥ 0,2) | 328 **328** 327 326 325 325 | 2 260 | — |
+| d7398f9 (C1c, c) | 328 328 … | 2 260 | 0 |
+| 74bb5cc (C1c, e : grenier hors absorption) | 328 328 … | **2 230** | 4, le premier au tic 2 649 |
+| 6b3e9b1 à 2573dfe (C2, T6 : 8 commits) | 328 328 … | 2 230 | 4 (à e918a6e et 2ea1096 aussi) |
+
+### 14.7 Écarts
+
+1. **Un essai après son code** (2ea1096) : la mutation « Dmax/2 » survivait aux six essais de 46eff3c (aucune de leurs
+   arêtes ne tombait entre Dmax/4 et Dmax/2) ; l'essai neuf passe sur 5427567 et la prend (1 échec sur 27). verif-j3 ne
+   le relève pas (la tâche a des essais seuls avant son code).
+2. **Un outil changé dans le commit de code** (5427567, `gaine-candidat.mjs`) : sans ce changement, les essais de fumée
+   de l'outil (celui de C1d et celui de m1, commis avant) échouaient sur le texte neuf de tissu.js ; ils passent après.
+3. **`TISSUS_PASSIFS.qmGaine` ôté** : le paramètre n'était lu que par la condition que la décision 80 ôte ; aucun essai
+   ne le lisait (`grep -rn qmGaine src tests tools` : plus que le commentaire de parametres.js qui dit son retrait).
+4. **Une suite complète perdue** : lancée dans une copie jetable de (i) avant la règle, elle a été coupée à mi-course
+   (la copie retirée par erreur pendant qu'elle tournait) ; ses 969 premiers essais (5 échecs, ceux de la dette) ne sont
+   cités nulle part comme preuve.
+5. Le titre de l'essai du point 4 (« une plaque dont les arêtes ont D > 25 devient gaine ») reste vrai sous la règle (Dmax
+   = 30, seuil 25) et n'est pas renommé ; l'en-tête du fichier d'essais dit la règle de la décision 80.
+
+### 14.8 Ce qui va au directeur (aucun retour n'est demandé pour fermer C1)
+
+1. **(1') ne départage pas (i) de la règle de C1b sur cette scène** (5 sur 21 sous l'une et l'autre, § 14.2) : la
+   décision ne demandait que (i) ; le départage reste celui du § 13.3 (bande nourrie 6 à 7 contre 8 ; Éveil 18 à 47 %
+   contre 35 à 82 %). Pour mémoire, sans proposition.
+2. **Le disque de rayon 3 fait 12 greniers au tic 599, sans montage**, sous les deux règles : une seconde preuve du
+   grenier sans montage, plus petite et plus tôt que le disque de rayon 5 (4 au tic 2 649). Proposition : aucune (la
+   décision 80 garde le disque de rayon 5 pour preuve) ; l'essai du jugement (1') ne le vérifie pas.
+3. **La dette R2 (dette.md, « L'intermittent R2 d'allocation »)** nomme encore le lot C1 (« qui le diagnostique et le
+   corrige ») ; le harnais de la décision 60 est au § 2, et l'intermittent reste admis par les règles de travail.
+   Proposition : la ligne passe au lot qui la tiendra (C4, ou le contrôle final Z1), par décision ; non touchée ici.
+4. **Le lot C1 est fermé** : J3-01 à J3-04 sont « passe » au registre des critères (criteres.json, puis criteres.md rendu
+   par `node tools/verif-j3.mjs --criteres-md`), valeur et commit de 2ea1096 ; aucun run (règles déterministes, essais
+   de `npm test`).
+
+### 14.9 Mesures (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Jugement (1'), (i) et règle de C1b | 5/21 aux tics 599, 899 et 1 199 : tenu | `nice -n 19 node tools/sondes/gaine.mjs <dépôt ou copie> disque3` (copie : `node tools/sondes/gaine-candidat.mjs <copie> i`) |
+| La règle contre la copie (i) de e918a6e | `diff` vide (tout, bande) | `nice -n 19 node tools/sondes/gaine.mjs <r> tout --sans-structures` et `… bande` |
+| Essais de la décision 80, avant le code | 3 échecs sur 6 | `nice -n 19 node --test --test-concurrency=1 --test-name-pattern="décision 80" tests/tissus-passifs.test.mjs` (à 46eff3c) |
+| Essais de J3-01 à J3-04 à 2ea1096 | 6/6, 13/13, 18/18, 27/27 | `nice -n 19 node --test --test-concurrency=1 tests/<fichier>.test.mjs` |
+| Mutations de la règle | tableau du § 14.3 | `muts-regle.py` (scratchpad), copie jetable de 5427567 |
+| Mutations de l'outil (m1) | [9, 9] et [9, 0] : prises | `mut-outil.py` (scratchpad), dans le dépôt puis rendu |
+| Sondes de C1b, d'origine contre l'outil, sur 6504be4 | `diff` vide (5 sur 5) | `node tools/sondes/tissus-c1b.mjs <copie> <mode>` |
+| Sondes de C1b à 2ea1096 | § 14.4 ; 0,8 s | `nice -n 19 node tools/sondes/tissus-c1b.mjs` |
+| Dérives du § 12.11 | tableau du § 14.6 | `paiement-p.mjs <copie> front --json`, `grenier.mjs <copie> scenes --json` sur 12 commits |
+
+### 14.10 Vérifications finales (sous charge)
+
+- `nice -n 19 npm test` sur l'arbre de travail (code de 2ea1096, documents de ce rapport non encore commis) : 1 704
+  essais, 1 698 passent, 6 échouent, les six de la dette nommée et eux seuls (coupe de tronc contournée, vraie boucle,
+  exploration clairsemée, les deux famines du tiers lointain, « trésor : à deux nutriments … ») ; aucun échec R2.
+  Durée : 11 min 48 s réelles, 33 min 33 s de processeur, sous charge (sans verdict de temps).
+- `nice -n 19 npm run verifier` : code de sortie 0 (« vérification : 193 fichiers, syntaxe correcte »).
+- `node tools/verif-j3.mjs --taches` : `ok` vrai ; attentes P0-2 (contre-épreuve à désigner) et C1-8 (aucune
+  contre-épreuve inscrite : elle revient au directeur).
+- `node tools/verif-j3.mjs --registre` : `ok` vrai, 114 critères (5 « passe », 4 « en cours », 105 « à faire »).
