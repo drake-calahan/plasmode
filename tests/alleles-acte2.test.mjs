@@ -233,7 +233,7 @@ test('J3-40 (3) Horloge interne : la zone gèle à prevu − 60, pointes gelées
   const jouer = n => { for (let t = 0; t < n; t++) { for (const s of tous) pas(s); tous.forEach((s, k) => { const e = Math.abs(matiere(s.monde, 0) - depart[k]) / depart[k]; if (e > pire) pire = e; }); } };
   jouer(1800);
   RP.chocSubi(A.monde, 1, RP.CHOCS.lampe, ...ZI); RP.chocSubi(Z.monde, 1, RP.CHOCS.lampe, ...ZT);
-  const H = s => s.org.etatJ2.evolution.horloge;
+  const H = s => s.org.etatJ2.horloge;
   assert.equal(H(A).type, -1, 'un seul choc : pas d\'horloge');
   jouer(600);
   RP.chocSubi(A.monde, 1, RP.CHOCS.lampe, ...ZI); RP.chocSubi(Z.monde, 1, RP.CHOCS.lampe, ...ZT);
@@ -282,12 +282,12 @@ test('J3-40 (3) Horloge interne : la zone gèle à prevu − 60, pointes gelées
 });
 
 test('J3-40 (3) Horloge interne : un choc à ± 60 tics de prevu remet manques à 0 et devient t2 ; sans l\'allèle, rien', () => {
-  const { monde, org } = sceneDisqueNourri({ cellules: 60 }), H = () => org.etatJ2.evolution.horloge;
+  const { monde, org } = sceneDisqueNourri({ cellules: 60 }), H = () => org.etatJ2.horloge;
   const e0 = empreinteMonde(monde);
   // sans Horloge interne : le choc n'est pas compté, l'état reste à sa valeur de chargement
   monde.tic = 100; RP.chocSubi(monde, 1, RP.CHOCS.coupe, 1, 1, 5, 5);
   monde.tic = 200; RP.chocSubi(monde, 1, RP.CHOCS.coupe, 1, 1, 5, 5);
-  assert.equal(H().type, -1); assert.ok(org.etatJ2.evolution.chocs.every(v => v === -1));
+  assert.equal(H().type, -1); assert.ok(org.etatJ2.chocs.every(v => v === -1));
   monde.tic = 0; assert.equal(empreinteMonde(monde), e0, 'aucun état sans l\'allèle');
   org.genome[L_MEMOIRE] = 2;
   const a = (t, type = RP.CHOCS.coupe) => { for (; monde.tic < t; monde.tic++) RP.horlogeInterne(monde, 1); RP.chocSubi(monde, 1, type, 2, 2, 6, 6); };
@@ -304,7 +304,7 @@ test('J3-40 (3) Horloge interne : un choc à ± 60 tics de prevu remet manques �
   // deux chocs au même tic comptent pour un (sinon la période serait nulle)
   a(560, RP.CHOCS.lampe); assert.deepEqual([H().t1, H().t2], [500, 560]);
   // les chocs : t1, t2 par type, dans l'ordre lampe, sel, vapeur, chasse, jet, coupe
-  assert.deepEqual(org.etatJ2.evolution.chocs, [500, 560, -1, -1, -1, -1, -1, -1, -1, -1, 200, 430]);
+  assert.deepEqual(org.etatJ2.chocs, [500, 560, -1, -1, -1, -1, -1, -1, -1, -1, 200, 430]);
 });
 
 test('J3-40 (5) Horloge interne : même empreinte à 3 000 tics pour deux mondes de même graine, et l\'instantané pris pendant le gel redonne la même suite', () => {
