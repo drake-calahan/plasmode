@@ -496,3 +496,26 @@ test('fumée : tools/sondes/tissus-c1b.mjs (décision 81 b) rejoue les sondes de
   assert.equal(noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'nulle-part']).status, 2);
   assert.equal(noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'j304', '--inconnu']).status, 2);
 });
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d91b-corrections.md,
+// mineur 1 : la sonde du cran que lot-d91b.md cite n'était pas rejouable (son patch d'objectifs.js avait disparu avec la
+// copie jetable). Le patch reconstruit par la contre-épreuve (bloc-notes ccorr/poser-sondes.py et sonde-cran-moi.mjs, sur
+// une copie à 4ba0478) est versé sous tools/sondes/sonde-cran-d91b.mjs (décision 78 f du J3) : poserSonde(texte) pose le
+// patch dans le texte d'objectifs.js (chaque motif une fois, sinon une erreur), et la ligne de commande le pose dans une
+// copie jetable puis joue J2-07 au Détour (variante avec) graine par graine. La fumée lit la pose sur un texte qui porte
+// les deux motifs, le refus d'un texte qui ne les porte pas (le objectifs.js d'aujourd'hui, changé depuis 4ba0478), et
+// les codes de sortie (usage, dépôt lui-même refusé). Mutations qui la font échouer : un motif oublié ; le dépôt accepté.
+test('fumée : tools/sondes/sonde-cran-d91b.mjs (décision 93 c du J2, contre-d91b-corrections mineur 1) pose le patch de la sonde du cran, refuse un objectifs.js sans ses motifs et le dépôt lui-même', async () => {
+  const chemin = new URL('../tools/sondes/sonde-cran-d91b.mjs', import.meta.url);
+  const { poserSonde, MOTIFS_SONDE } = await import(chemin.href);
+  assert.ok(Array.isArray(MOTIFS_SONDE) && MOTIFS_SONDE.length === 2);
+  const texte = `// avant\n${MOTIFS_SONDE[0]}  return 0;\n}\nfunction f() {\n  if (x) {\n${MOTIFS_SONDE[1]}  return apres;\n}\n`;
+  const pose = poserSonde(texte);
+  assert.match(pose, /globalThis\.__sonde/); assert.match(pose, /function estimerRelieBase\(monde, L, ob, o, c, H, forcer\) \{/);
+  assert.match(pose, /if \(forcer\) apres = 1;/);
+  assert.throws(() => poserSonde(pose), /motif/, 'une seconde pose est refusée');
+  assert.throws(() => poserSonde(readFileSync(new URL('../src/logique/lieux/objectifs.js', import.meta.url), 'utf8')), /motif/, 'objectifs.js d\'aujourd\'hui : refusé');
+  assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs']).status, 2, 'usage');
+  assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE, '--graines=x']).status, 2);
+});
