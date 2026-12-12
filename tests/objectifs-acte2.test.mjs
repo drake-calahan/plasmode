@@ -386,3 +386,45 @@ test('J3-62 (1, 8) : sain perd à la première évaluation où ι ≥ 0,5 au cœ
     assert.equal(a(monde, 100).etat, etat, `stock au tic a, quantité + ${dq}`);
   }
 });
+
+// Décision 89 (j) du cahier du J3 (mineur n1 de la seconde contre-épreuve de L1, contre-l1-b.md : « diagonale fermée par
+// un mur de coin ignorée dans longueurSortie », 0 échec sur 10) : longueurSortie suit les pas que seul un mur ferme, et une
+// diagonale est fermée si l'une de ses deux cellules de coin est un mur (comme ouverte() pour les murs, comme le « BFS sur
+// la grille, 8 voisines, diagonale fermée » du Dédale). Le cœur de départ posé en (58, 52), au bout de la salle (état
+// fabriqué) : L = 15 dans le couloir droit (premier pas dehors en (73, 52)), L0 = 21.
+//   (a) un mur en (61, 52), la case (61, 51) ouverte : le seul passage est une diagonale dont les deux cellules de coin
+//       sont des murs, de (60, 52) à (61, 51) puis à (62, 52) ; aucun chemin : l'avancement reste 0, jamais gagné ;
+//   (b) un mur en (61, 52), les cases (60, 51), (61, 51) et (62, 51) ouvertes : chaque diagonale autour de (61, 52) n'a
+//       qu'une cellule de coin murée et reste fermée ; le chemin passe par (60, 51), (61, 51), (62, 51) : L = 17.
+// Mutation qui doit faire échouer l'essai : la condition des cellules de coin ôtée de longueurSortie (le chemin passerait
+// en diagonale : L = 15 dans les deux cas).
+test('J3-62 (1), décision 89 (j) : longueurSortie ferme une diagonale dont une cellule de coin est un mur (aucun chemin par deux coins murés ; un détour de 2 pas par un seul)', () => {
+  const zone = { cx: 52, cy: 52, rayon: 20 };
+  const poser = () => {
+    const { monde, org, L } = couloirSortie({ type: 'sortie', zone });
+    const cl = monde.L, H = COEUR.coeurDeDepart(org);
+    assert.equal(L.etatObjectif.l0, 21);
+    for (let x = 53; x <= 58; x++) { const i = 52 * cl + x; if (monde.proprio[i] === 0) naitre(monde, org, i, 1); }
+    monde.tissu[H.cellule] = 0; H.cellule = 52 * cl + 58; monde.tissu[H.cellule] = 1;
+    assert.equal(a(monde, 10).etat, 'enCours');
+    assert.equal(L.etatObjectif.progres, Math.floor(1000 * (1 - 15 / 21)), 'couloir droit : L = 15');
+    return { monde, L, cl };
+  };
+  {
+    const { monde, L, cl } = poser();
+    monde.mur[52 * cl + 61] = 1; monde.mur[51 * cl + 61] = 0;
+    assert.equal(monde.mur[51 * cl + 60] | monde.mur[51 * cl + 62], 1, 'les cellules de coin (60, 51) et (62, 51) sont des murs');
+    for (const t of [20, 30]) {
+      const I = a(monde, t);
+      assert.equal(I.etat, 'enCours', `diagonale entre deux coins murés, tic ${t} : ${JSON.stringify(I)}`);
+      assert.equal(L.etatObjectif.progres, 0, 'aucun chemin vers le dehors : aucun avancement');
+    }
+  }
+  {
+    const { monde, L, cl } = poser();
+    monde.mur[52 * cl + 61] = 1; monde.mur[51 * cl + 60] = 0; monde.mur[51 * cl + 61] = 0; monde.mur[51 * cl + 62] = 0;
+    const I = a(monde, 20);
+    assert.equal(I.etat, 'enCours');
+    assert.equal(L.etatObjectif.progres, Math.floor(1000 * (1 - 17 / 21)), 'un seul coin muré ferme la diagonale : L = 17, par (60, 51), (61, 51), (62, 51)');
+  }
+});
