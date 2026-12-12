@@ -29,6 +29,8 @@ export const BOUTONS = gele({
   retracter: 'Rétracter', trancher: 'Trancher', lever: 'Lever', poussee: 'Poussée ici', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
+  // (décision 93 a du J2, dette du premier lot d'interface du J3) le bouton de la carte de titre qui ouvre l'aide des gestes
+  gestes: 'Gestes',
 });
 
 /**
@@ -60,8 +62,11 @@ export const deSouche = nom => (/^[AEIOUÉÈÊÂÎÔÛaeiouéèêâîôû]/.test
  * L'aide des gestes de l'acte I, voix de l'instinct : les gestes du § 6.1 et les deux règles que la décision 92 (c)
  * confirme : le toucher sur le sol d'un gisement révélé, au bord du corps (ou sur une cellule du corps qui en porte un),
  * donne l'Appel quand seules tes structures sont candidates (2c96fc3) ; l'appui long (500 ms) ouvre la feuille de toute
- * structure du joueur (variante B, 851804e). Le jeu n'a pas encore d'écran d'aide où la montrer (rapport du lot d92).
+ * structure du joueur (variante B, 851804e). Son écran (décision 93 a du J2, tâche I1b du J3) : la carte « Les gestes »
+ * de l'écran du J2, ouverte par [Gestes] sur la carte de titre de chaque lieu (ecran-j2.js), une ligne par geste, dans
+ * l'ordre de cet objet.
  */
+export const AIDE_TITRE = 'Les gestes';
 export const AIDE_GESTES = gele({
   appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi.',
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',

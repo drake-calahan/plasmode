@@ -16,7 +16,7 @@
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
 import { couchesJ2, couchesActe2, largeurTexte } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE } from './textes/acte1.js';
+import { bouton as texteBouton, PIOCHE, AIDE_GESTES, AIDE_TITRE } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
 import { titreLieu } from './textes/campagne.js';
 
@@ -106,7 +106,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   pioche.addEventListener('pointerdown', () => { const p = A.progression(); if (p > 0 && p < 1) A.annulerFantomeCarte(); }, true);
   // les cartes pleines
   const titre = creer('div', 'cartePleine', 'titre-j2', hud), fin = creer('div', 'cartePleine', 'fin-j2', hud), acte = creer('div', 'cartePleine', 'fin-acte', hud);
-  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte]) e.hidden = true;
+  // (décision 93 a du J2) l'aide des gestes : une carte pleine, ouverte par [Gestes] de la carte de titre
+  const aide = creer('div', 'cartePleine', 'aide-gestes', hud);
+  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide]) e.hidden = true;
 
   let d = disposition(0, 0, { j2: true }), montree = null;
   // (contre-épreuve du lot C2) les éléments du HUD que l'écran du J2 replace : « Cœur repu » / Délié à droite du marqueur
@@ -426,12 +428,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // ---------------------------------------------------------------- les cartes pleines
   function remplir(carte, elements) { carte.replaceChildren(...elements); }
   const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
-  function cacher() { for (const e of [titre, fin, acte]) montrer(e, false); montree = null; }
-  /** La carte de titre du lieu (`t` : seance.carteTitre()) ; [Continuer] s'il y a une sauvegarde. */
+  function cacher() { for (const e of [titre, fin, acte, aide]) montrer(e, false); montree = null; }
+  /** La carte de titre du lieu (`t` : seance.carteTitre()) ; [Continuer] s'il y a une sauvegarde ; [Gestes] ouvre l'aide. */
   function montrerTitre(t, { sauvegarde = false } = {}) {
     const boutons = creer('div', 'boutons');
     if (sauvegarde) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.reprendre());
     bouton(null, 'commencer', boutons, ETIQUETTES.commencer, () => A.commencer());
+    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }));
     const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
     cacher(); montrer(titre, true); montree = 'titre';
@@ -454,5 +457,21 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(acte, true); montree = 'acte';
   }
-  return { disposer, image, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, cacher, carteMontree: () => montree, disposition: () => d };
+  /**
+   * (Décision 93 a du J2) L'aide des gestes : « Les gestes », une ligne par geste de AIDE_GESTES (dans son ordre), et
+   * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache).
+   */
+  function montrerAide(retour = cacher) {
+    const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
+    const lignes = creer('div', 'lignes');
+    for (const [cle, t] of Object.entries(AIDE_GESTES)) {
+      const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = t;
+      l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
+    }
+    const boutons = creer('div', 'boutons');
+    bouton(null, 'fermer', boutons, texteBouton('fermer'), () => retour());
+    remplir(aide, [h, lignes, boutons]);
+    cacher(); montrer(aide, true); montree = 'aide';
+  }
+  return { disposer, image, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, carteMontree: () => montree, disposition: () => d };
 }
