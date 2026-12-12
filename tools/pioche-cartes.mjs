@@ -16,6 +16,7 @@
 // Aucune règle du monde ni donnée de lieu n'est lue ou changée ici : l'outil ne fait que jouer l'arène et rassembler.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALLELES } from '../src/logique/evolution/alleles.js';
@@ -87,31 +88,70 @@ function modeTable() {
   console.log(`assets/pioche/chiffres.json : ${LOT.length} allèles, graines ${table.graines.join('-')}`);
 }
 
-async function modePlanches() {
-  const graine = Number(opt('graine', PLANCHES.graine)), tic = Number(opt('tic', PLANCHES.tic));
+/**
+ * Les pixels d'un PNG RVB 8 bits à filtre nul (la forme qu'écrit tools/png.mjs) : `{ largeur, hauteur, px }`, px en RVB,
+ * ligne par ligne (Uint8Array). Refuse un autre format (décision 93 c du J2 : l'essai des planches lit l'image).
+ */
+export function pixelsPng(octets) {
+  const b = octets instanceof Uint8Array ? octets : new Uint8Array(octets), { largeur, hauteur } = lirePng(b);
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), idat = [];
+  if (b[24] !== 8 || b[25] !== 2) throw new Error('pioche-cartes : PNG RVB 8 bits attendu');
+  for (let i = 8; i + 8 <= b.length;) {
+    const n = dv.getUint32(i), type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+    if (type === 'IDAT') idat.push(b.subarray(i + 8, i + 8 + n));
+    i += 12 + n;
+  }
+  const brut = inflateSync(Buffer.concat(idat)), ligne = 1 + 3 * largeur, px = new Uint8Array(3 * largeur * hauteur);
+  for (let y = 0; y < hauteur; y++) {
+    if (brut[y * ligne] !== 0) throw new Error('pioche-cartes : filtre nul attendu');
+    px.set(brut.subarray(y * ligne + 1, (y + 1) * ligne), 3 * largeur * y);
+  }
+  return { largeur, hauteur, px };
+}
+
+// le monde de l'arène de J2-27 (variante v) au tic `tic`, comme partie27 d'arene-j2-suite.mjs, et la boîte du joueur
+async function arene({ graine, tic }) {
   const { jouer, SOURCE_OUVRAGE, NOTIONS_OUVRAGE, porte27 } = await import('./arene-j2-suite.mjs');
   const { creerExpert } = await import('../src/jeu/automates/expert.js');
   const { mondeDe } = await import('../src/jeu/partie.js');
-  const { image, ecrireImage } = await import('./voir.mjs');
-  // le monde de l'arène de J2-27 (variante v) au tic `tic`, comme partie27 d'arene-j2-suite.mjs
-  const monde = v => jouer({ source: SOURCE_OUVRAGE, graine, porte: porte27(v), automates: [creerExpert(1)], notions: NOTIONS_OUVRAGE, duree: tic, auDela: true }).P;
+  const monde = v => mondeDe(jouer({ source: SOURCE_OUVRAGE, graine, porte: porte27(v), automates: [creerExpert(1)], notions: NOTIONS_OUVRAGE, duree: tic, auDela: true }).P);
   const boite = m => {
     const o = m.organismes[1]; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let a = 0; a < o.n; a++) { const i = o.liste[a], x = i % m.L, y = (i / m.L) | 0; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
     return [x0, y0, x1 + 1, y1 + 1];
   };
-  const mA = mondeDe(monde('sauvage')), bA = boite(mA);
+  const mA = monde('sauvage');
+  return { monde, boite, mA, bA: boite(mA) };
+}
+
+/**
+ * Les planches A (le sauvage) et B (l'allèle `a`, une entrée du lot) d'une carte, au tic `tic` de la graine `graine` :
+ * `{ A, B, cadre, S }`, A et B en octets PNG (ceux que le mode planches écrit). `prep` : l'arène déjà jouée pour le sauvage
+ * (le mode planches la partage entre les cartes).
+ */
+export async function planchesDe(a, { graine = PLANCHES.graine, tic = PLANCHES.tic } = {}, prep = null) {
+  const { image } = await import('./voir.mjs');
+  const { encoderPNG } = await import('./png.mjs');
+  const { monde, boite, mA, bA } = prep ?? await arene({ graine, tic });
+  const mB = monde(nomVariante(a.nom)), bB = boite(mB), M = 4;
+  // le même cadre pour les deux corps (la réunion des deux boîtes, marge M, dans la maille), carré
+  let x0 = Math.min(bA[0], bB[0]) - M, y0 = Math.min(bA[1], bB[1]) - M, x1 = Math.max(bA[2], bB[2]) + M, y1 = Math.max(bA[3], bB[3]) + M;
+  const c = Math.max(x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  x0 = Math.max(0, Math.round(cx - c / 2)); y0 = Math.max(0, Math.round(cy - c / 2));
+  x1 = Math.min(mA.L, x0 + c); y1 = Math.min(mA.H, y0 + c);
+  const S = Math.max(2, Math.floor(320 / Math.max(1, x1 - x0))), o = { S, cadre: [x0, y0, x1, y1], legendeCalibres: false };
+  const png = m => { const i = image(m, o); return encoderPNG(i.w, i.h, i.px); };
+  return { A: png(mA), B: png(mB), cadre: [x0, y0, x1, y1], S };
+}
+
+async function modePlanches() {
+  const graine = Number(opt('graine', PLANCHES.graine)), tic = Number(opt('tic', PLANCHES.tic));
+  const prep = await arene({ graine, tic });
   mkdirSync(path.join(RACINE, 'assets/pioche'), { recursive: true });
   for (const a of LOT) {
-    const mB = mondeDe(monde(nomVariante(a.nom))), bB = boite(mB), M = 4;
-    // le même cadre pour les deux corps (la réunion des deux boîtes, marge M, dans la maille), carré
-    let x0 = Math.min(bA[0], bB[0]) - M, y0 = Math.min(bA[1], bB[1]) - M, x1 = Math.max(bA[2], bB[2]) + M, y1 = Math.max(bA[3], bB[3]) + M;
-    const c = Math.max(x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    x0 = Math.max(0, Math.round(cx - c / 2)); y0 = Math.max(0, Math.round(cy - c / 2));
-    x1 = Math.min(mA.L, x0 + c); y1 = Math.min(mA.H, y0 + c);
-    const S = Math.max(2, Math.floor(320 / Math.max(1, x1 - x0))), o = { S, cadre: [x0, y0, x1, y1], legendeCalibres: false };
-    ecrireImage(path.join(RACINE, `assets/pioche/${a.locus}-${a.allele}-A.png`), image(mA, o));
-    ecrireImage(path.join(RACINE, `assets/pioche/${a.locus}-${a.allele}-B.png`), image(mB, o));
+    const { A, B, cadre: [x0, y0, x1, y1], S } = await planchesDe(a, { graine, tic }, prep);
+    writeFileSync(path.join(RACINE, `assets/pioche/${a.locus}-${a.allele}-A.png`), A);
+    writeFileSync(path.join(RACINE, `assets/pioche/${a.locus}-${a.allele}-B.png`), B);
     console.log(`${a.locus}-${a.allele} ${a.nom} : cadre ${x0},${y0}–${x1},${y1}, ${S} px par cellule`);
   }
 }
