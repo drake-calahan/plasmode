@@ -47,7 +47,7 @@ function lieuFactice(nom, rang, rivales) {
   d.fin = 7210;
   d.objectif = { type: 'stock', k: 1, quantite: 100, colonies: 60, a: 7200 };
   d.observateur = copie(LABORANTIN); d.vigilanceDepart = 0;
-  d.ambitions = [1, 3, 4, 5, 6, 7];
+  d.ambitions = rivales.length > 0 ? [1, 3, 4, 5, 6, 7] : [1, 2, 5, 6, 7];   // (ni Affamer ni Bon voisin sans rivale)
   d.marquesOffertes = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17, 18, 21]; d.pioche = true;
   return d;
 }
@@ -152,9 +152,10 @@ test('J3-63 (3) : les champs neufs passent d\'un lieu au suivant (rivales[souche
     assert.equal(p.marquesDepuisPioche, 4, `${nom} : marquesDepuisPioche (sans remise à 0 au changement de lieu, partie 3 § 2.5)`);
     assert.equal(p.habSel, Math.fround(h), `${nom} : habSel = habMoyenne à la fin du lieu`);
     assert.deepEqual(Object.keys(p.rivales).sort(), ['2', '3', '4'], `${nom} : rivales par souche`);
+    if (r < 5) assert.equal(p.rivales[4], null, `${nom} : le Lichen pas encore rencontré`);
   }
   assert.deepEqual(c.porte.rivales[3], { sort: null, humeur: 2 }, 'Carmin de L\'étau (Humeur de ses données, non touchée)');
-  assert.deepEqual(c.porte.rivales[4], { sort: null, humeur: -1 }, 'le Lichen de Trois cœurs');
+  assert.deepEqual(c.porte.rivales[4], { sort: null, humeur: 1 }, 'le Lichen : l\'Humeur 1 de Mer de sel, reçue à Trois cœurs (dont les données disent −1)');
   // sans valeur portée, les champs neufs valent 0 (aucun) à la sortie de Carmin
   const d = aCarmin(7, { ...porteFinLampe(), lampeEvitee: undefined, marquesDepuisPioche: undefined });
   const P = partieDuLieu(d); issue(P, 'gagne', 'objectif'); finirLieu(d, P);
@@ -234,7 +235,7 @@ test('J3-63 (6) : une défaite n\'avance pas ; [Rejouer] rend l\'empreinte du ti
 });
 
 test('J3-63 (7) : le bloc de campagne de l\'acte II fait l\'aller-retour avec les champs neufs, et relit un bloc du J2', () => {
-  assert.equal(TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE + 12, 'le bloc du J2 (58 octets), puis 12 octets');
+  assert.equal(TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE + 14, 'le bloc du J2 (58 octets), puis 14 octets (version, trois rivales, lampeEvitee, fievre, marquesDepuisPioche, habSel Float32)');
   // une campagne jouée jusqu'à L'étau (rang 9), avec des valeurs fabriquées dans chaque champ neuf
   const c = aCarmin(0xA1B2C3D4, { ...porteFinLampe(), fievre: 1 });
   for (let r = 4; r < 9; r++) {
@@ -259,14 +260,17 @@ test('J3-63 (7) : le bloc de campagne de l\'acte II fait l\'aller-retour avec le
   assert.equal(r.porte.habSel, 0.375);
   assert.equal(r.porte.fievre, 1); assert.equal(r.porte.lampeEvitee, 1); assert.equal(r.porte.marquesDepuisPioche, 4);
   assert.equal(empreintePartie(partieDuLieu(r)), empreintePartie(partieDuLieu(c)), 'la campagne relue rend la même partie');
-  // tous les sorts (aucun, dévorée, épargnée, éteinte, fusionnée) font l'aller-retour
+  // tous les sorts (aucun, dévorée, épargnée, éteinte, fusionnée) font l'aller-retour, et « jamais rencontrée » (null)
+  { const d = { ...c, porte: { ...c.porte, rivales: { ...c.porte.rivales, 3: null } } };
+    ecrireBlocCampagneII(d, vue, 0); assert.equal(lireBlocCampagneII(vue, 0).porte.rivales[3], null, 'jamais rencontrée'); }
   for (const sort of [null, 'devoree', 'epargnee', 'eteinte', 'fusionnee']) {
     const h = sort === 'devoree' || sort === 'fusionnee' ? 0 : -5;
     const d = { ...c, porte: { ...c.porte, rivales: { ...c.porte.rivales, 4: { sort, humeur: h } } } };
     ecrireBlocCampagneII(d, vue, 0);
     assert.deepEqual(lireBlocCampagneII(vue, 0).porte.rivales[4], { sort, humeur: h }, `sort ${sort}`);
   }
-  // un bloc du J2 (58 octets) se relit : Azur depuis le sort et l'Humeur du J2, les autres rivales et les champs neufs à 0
+  // un bloc du J2 (58 octets) se relit : Azur depuis le sort et l'Humeur du J2 (rencontrée dès le rang 3), les autres
+  // rivales jamais rencontrées (null), les champs neufs à 0
   const j2 = creerCampagne({ graine: 77, lieux: LIEUX });
   j2.rang = 4; j2.essais = 2;
   j2.porte = { ...porteFinLampe(), azur: { sort: 'devoree', humeur: -2 } };
@@ -277,8 +281,8 @@ test('J3-63 (7) : le bloc de campagne de l\'acte II fait l\'aller-retour avec le
   assert.deepEqual([r2.rang, r2.graine, r2.essais], [4, 77, 2]);
   assert.deepEqual(r2.porte.azur, { sort: 'devoree', humeur: -2 });
   assert.deepEqual(r2.porte.rivales[2], { sort: 'devoree', humeur: -2 });
-  assert.deepEqual(r2.porte.rivales[3], { sort: null, humeur: 0 });
-  assert.deepEqual(r2.porte.rivales[4], { sort: null, humeur: 0 });
+  assert.equal(r2.porte.rivales[3], null, 'Carmin jamais rencontrée');
+  assert.equal(r2.porte.rivales[4], null, 'le Lichen jamais rencontré');
   assert.deepEqual([r2.porte.lampeEvitee, r2.porte.fievre, r2.porte.habSel, r2.porte.marquesDepuisPioche], [0, 0, 0, 0]);
   assert.deepEqual(r2.porte.genome, porteFinLampe().genome);
   assert.equal(instantanePartie(partieDuLieu(r2)).lieu, 'carmin', 'la campagne du J2 relue entre dans Carmin');
@@ -286,7 +290,7 @@ test('J3-63 (7) : le bloc de campagne de l\'acte II fait l\'aller-retour avec le
   const faux = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II));
   ecrireBlocCampagneII(c, faux, 0);
   faux.setUint8(0, 11); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'rang > 10');
-  faux.setUint8(0, 9); faux.setUint8(TAILLE_BLOC_CAMPAGNE + 1, 5); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'sort > 4');
+  faux.setUint8(0, 9); faux.setUint8(TAILLE_BLOC_CAMPAGNE + 1, 5); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'sort de 5 à 254');
   ecrireBlocCampagneII(c, faux, 0); faux.setUint8(TAILLE_BLOC_CAMPAGNE, 9); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'version');
   assert.throws(() => ecrireBlocCampagneII(c, new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II - 1)), 0), RangeError);
 });

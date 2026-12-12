@@ -162,11 +162,26 @@ function appliquerPorte(monde, porte) {
     if (porte.marques) o1.marques.set(porte.marques);
     if (porte.profil) o1.profil.set(porte.profil);
   }
-  if (az && porte.azur) {
+  if (monde.etat.acte >= 2) appliquerRivales(monde, porte);
+  else if (az && porte.azur) {
     if (Number.isInteger(porte.azur.humeur)) az.humeur[0] = porte.azur.humeur;
     if (porte.azur.sort === 'epargnee') az.etatJ2.epargnee = true;
   }
   if (Number.isInteger(porte.devoresAPorter)) monde.etatJ2.observateur.devoresAPorter = porte.devoresAPorter;
+}
+// À l'acte II (cahier du J3, partie 4 § 4 ; lot L1) : chaque rivale reçoit, par sa souche, le sort et l'Humeur portés
+// (rivales[souche], ou azur du J2 pour Azur quand l'état porté vient de La lampe) ; une rivale jamais rencontrée (null)
+// garde ceux de ses données.
+function appliquerRivales(monde, porte) {
+  for (let a = 2; a < monde.organismes.length; a++) {
+    const o = monde.organismes[a];
+    if (!o || !o.etatJ2 || !o.etatJ2.rivale) continue;
+    const s = o.etatJ2.souche;
+    const r = porte.rivales ? porte.rivales[s] : s === 2 ? porte.azur : null;
+    if (!r) continue;
+    if (Number.isInteger(r.humeur)) o.humeur[0] = r.humeur;
+    if (r.sort === 'epargnee') o.etatJ2.epargnee = true;
+  }
 }
 const VERROU_FORCE = 0x3fffffff;
 function forcerReglages(monde, reglagesForces) {
