@@ -176,7 +176,9 @@ test('I3 : l\'écran de la pioche — « Choisis une règle », le profil des ma
   // en fraction (trame-format.js, profilFin ; trame.js l'écrit par evolution/marques.js, profilFin), pas en millièmes
   const m = piocheModele(vue({ pioche: P, profil: [0.3, 0.1, 0.2, 0.25, 0.1, 0.05] }), d, { focus: -1 });
   assert.equal(m.titre, 'Choisis une règle');
-  assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %']);
+  // (décision 93 c du J2, tâche I1b du J3) chaque article insécable (U+00A0). Refondu une fois ; forme d'avant :
+  //   assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %']);
+  assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %'].map(t => t.replace(/ /g, '\u00a0')));
   // (décision 92 d, lot d92) les noms suivent le lot des allèles (alleles.js, ALLELES) : l'allèle k d'un locus est le k-e
   // de ce locus. Forme d'avant (fausse : l'allèle pris au rang k de toute la famille Allèles du lexique) :
   //   assert.deepEqual(m.cartes.map(c => c.nom), ['Plasticité · Tranchante', 'Rythme · Fidèle', 'Largeur · Tachycarde']);
@@ -187,7 +189,8 @@ test('I3 : l\'écran de la pioche — « Choisis une règle », le profil des ma
   assert.equal(piocheModele(vue({ pioche: P }), d, { focus: 1 }).prendre.actif, true);
   // la carte prise : « En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80 S »
   const pris = piocheModele(vue({ pioche: [2, 3, 0, 2, 0, 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 1, 0, 2, -1].map((v, k) => (k === 18 ? 0 : k === 19 ? 2 : v)) }), d, { focus: 1 });
-  assert.equal(pris.attente, 'En attente : s\'exprimera au premier pouls de Carmin où le trésor atteint 80 S');
+  // (décision 93 c du J2) « 80 S » insécable. Refondu une fois ; forme d'avant : « … le trésor atteint 80 S') » (espace ordinaire)
+  assert.equal(pris.attente, 'En attente : s\'exprimera au premier pouls de Carmin où le trésor atteint 80\u00a0S');
   garder(m.titre, m.profil, m.cartes.map(c => c.nom), pris.attente);
 });
 
@@ -195,11 +198,13 @@ test('I3 : la carte « Fin de l\'acte I » — sort d\'Azur, profil des marques,
   const c = carteFinActeModele({ sort: 'epargnee', profil: [300, 100, 200, 250, 100, 50], locus: 0, allele: 2 });
   assert.equal(c.titre, 'Fin de l\'acte I');
   assert.ok(c.lignes.includes('Azur épargnée'));
-  assert.ok(c.lignes.some(l => l.includes('Réseau 30 %')));
+  // (décision 93 c du J2) insécables. Refondu une fois ; forme d'avant : l.includes('Réseau 30 %') (espaces ordinaires)
+  assert.ok(c.lignes.some(l => l.includes('Réseau\u00a030\u00a0%')));
   // (décision 92 d, lot d92) l'allèle 2 de Plasticité est Fidèle, et son revers est écrit sous la ligne d'attente. Forme
   // d'avant (nom faux, pas de revers) :
   //   assert.ok(c.lignes.some(l => l.includes('Plasticité · Tranchante') && l.includes('80 S au trésor de Carmin')));
-  assert.ok(c.lignes.some(l => l.includes('Plasticité · Fidèle') && l.includes('80 S au trésor de Carmin')));
+  // (décision 93 c du J2) Refondu une fois ; forme d'avant : l.includes('80 S au trésor de Carmin') (espace ordinaire)
+  assert.ok(c.lignes.some(l => l.includes('Plasticité · Fidèle') && l.includes('80\u00a0S au trésor de Carmin')));
   assert.ok(c.lignes.includes(reversCarte(0, 2)), 'le revers de l\'allèle en attente');
   assert.equal(carteFinActeModele({ sort: 'eteinte', profil: [0, 0, 0, 0, 0, 0] }).lignes[0], 'Azur éteinte');
   assert.equal(c.bouton.nom, 'rejouerActe');
