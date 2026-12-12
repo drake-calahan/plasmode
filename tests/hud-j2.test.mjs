@@ -232,8 +232,10 @@ test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytiqu
     for (const c of m.cartes) {
       const [locus, allele] = [P[2 + 3 * c.k], P[3 + 3 * c.k]];
       assert.equal(c.revers, reversCarte(locus, allele), `${forme} : revers de la carte ${c.k}`);
-      // la planche : le sauvage (A) et l'allèle (B) de l'arène, au même instant ; A montrée d'abord
-      assert.deepEqual(c.planche, { a: `assets/pioche/${locus}-${allele}-A.png`, b: `assets/pioche/${locus}-${allele}-B.png`, montree: 'A',
+      // la planche : le sauvage (A) et l'allèle (B) de l'arène, au même instant ; la vignette de la petite carte montre B
+      // (décision 93 c du J2, dette du premier lot d'interface du J3 : « vignettes toutes en planche A »). Refondu une fois ;
+      // forme d'avant (A montrée d'abord) : « …, b: `assets/pioche/${locus}-${allele}-B.png`, montree: 'A', »
+      assert.deepEqual(c.planche, { a: `assets/pioche/${locus}-${allele}-A.png`, b: `assets/pioche/${locus}-${allele}-B.png`, montree: 'B',
         legendes: ['A · sauvage', `B · ${ALLELES.find(x => x.locus === locus && x.allele === allele).nom}`] }, `${forme} : planche ${c.k}`);
       for (const f of [c.planche.a, c.planche.b]) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
       // la vignette de la planche tient dans la carte, sous ses textes
@@ -309,4 +311,32 @@ test('I3 : aucun texte sous 14 px, les places neuves ont leur style, et tous les
   for (const classe of ['menace', 'pouls', 'lame', 'pioche', 'cran']) assert.match(STYLE, new RegExp(`\\.${classe}\\b`), classe);
   assert.ok(tous.length > 30, `${tous.length} textes relevés`);
   for (const s of tous) { const m = relever(s, { cartes: true }); assert.equal(m.length, 0, decrireManques(s, m)); }
+});
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md (au
+// directeur) et controle-final-3.md : les vignettes des petites cartes montraient toutes la planche A, la même image du
+// sauvage, et ne distinguaient pas les cartes. La vignette de chaque petite carte montre B, l'allèle (la proposition de
+// contre-d92), que la planche du contrôle soit A ou B ; la carte en grand garde les deux corps et la bascule A/B (§ 5.6 :
+// « toucher la planche bascule A et B »), A montrée tant qu'on n'a pas basculé. (Choix, au directeur.)
+// Mutation qui le fait échouer : montree: planche === 'B' ? 'B' : 'A' pour les petites cartes (la forme d'avant).
+test('décision 93 (c) du J2 : chaque petite carte de la pioche montre en vignette la planche B (l\'allèle), la planche du contrôle A ou B ; la carte en grand bascule toujours A et B', async () => {
+  const { creerHud } = await import('../src/interface/hud.js');
+  const { creerEcranJ2 } = await import('../src/interface/ecran-j2.js');
+  const { creerDocument, chercher } = await import('./aides/dom.mjs');
+  const P = [1, 4, 0, 1, 1, 2, 1, 2, 3, 2, 4, 1, 0, 0, 0, 0, -1, -1, -1, -1];
+  const d = disposition(823, 707, { j2: true });
+  for (const planche of ['A', 'B']) {
+    const m = piocheModele(vue({ pioche: P }), d, { focus: -1, planche });
+    assert.ok(m.cartes.length > 0);
+    assert.ok(m.cartes.every(c => c.planche.montree === 'B'), `planche du contrôle ${planche} : les vignettes montrent B`);
+    const document = creerDocument(), controle = { bouton: () => true };
+    const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle, actions: { progression: () => 0 } });
+    hud.disposer(823, 707); ecran.disposer(823, 707);
+    ecran.image({ boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: m }, null, null, {}, {});
+    const v = chercher(document.body, e => e.getAttribute && e.getAttribute('data-role') === 'vignette');
+    assert.deepEqual(v.map(e => e.getAttribute('src')), m.cartes.map(c => c.planche.b), `planche ${planche} : la page montre B`);
+    // la carte en grand : la planche du contrôle est celle qu'elle montre
+    const g = piocheModele(vue({ pioche: P }), d, { focus: 1, grande: true, planche });
+    assert.equal(g.planche, planche);
+  }
 });
