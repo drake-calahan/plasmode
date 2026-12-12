@@ -84,6 +84,12 @@ par JSON, `restaurerPartie` ; empreinte égale au tic 1 500, puis au tic 3 000 c
 Le coût de chargement est sous le seuil d'un facteur 3,4 ; le départ coûte moins que le jeu en direct parce qu'il
 n'écrit pas de trame. La dette datée de J3-11 (mesure au substitut au plus tard à la fin de C4) reste ouverte.
 
+### 2 bis. npm test et vérificateur
+
+`nice -n 19 npm test` à 67344dd : 1 861 essais, 1 855 passent, 6 échouent, les six de la dette nommée (dette.md :
+émergence 322, 323, 410, 412, 413 et trésor 1414 du registre ; aucun intermittent). `npm run verifier` : 202 fichiers,
+syntaxe correcte. `node tools/verif-j3.mjs --taches` : 0 violation ; C3-1 attend sa contre-épreuve.
+
 ## 3. Non fait
 
 - **J3-10 (a)** (`tests/matiere-acte2.test.mjs`, 6 000 tics, 3 souches, K = 3, mutations 1 à 6) : non fait au lot C3,
@@ -121,6 +127,11 @@ n'écrit pas de trame. La dette datée de J3-11 (mesure au substitut au plus tar
    corps ne l'entame pas avant le tic 1 500 (db8540e).
 6. **J3-18 (3)** : le changement de type en attente est demandé à la main (typeCible) au tic 1 500, dans les deux
    parties : l'essai porte sur l'instantané, pas sur la règle qui demande un type.
+
+7. **Correction après le npm test du lot** : le premier `npm test` complet (0754ecf, nice -n 19) a rendu 7 échecs, les
+   six essais de la dette nommée (dette.md) et l'essai « tri déterministe » de `tests/etat.test.mjs` : depart.js rangeait
+   le journal par `.sort(`. Corrigé par `trier` (alea.js) au commit suivant ; l'essai passe (16 sur 16 avec
+   tests/depart-simule.test.mjs), le second `npm test` est au § 2 bis.
 
 ## 5. Au directeur
 
