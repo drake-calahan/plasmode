@@ -135,7 +135,7 @@ function repousser(monde, g, K, r) {
  * demande et la part permise. `finirRetenue` remet les facteurs à 1 après l'application. Rend 1 si un facteur a été posé
  * (une colonie de ce nutriment sous l'organisme), 0 sinon. Aucune allocation.
  */
-export function plafonnerRetenue(monde, org, k, n, psit, jxF, absorption, fAbs) {
+export function plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs) {
   const CK = monde.etatJ2.colonieK;
   if (CK === undefined) return 0;
   const T = monde.travail, dem = T.demandeRetenue, fR = T.facteurRetenue, G = monde.etat.gisements, nG = CK.length;
@@ -143,6 +143,9 @@ export function plafonnerRetenue(monde, org, k, n, psit, jxF, absorption, fAbs) 
   let vu = 0;
   for (let g = 1; g < nG; g++) if (CK[g] > 0 && G[g].k === k) { vu = 1; dem[g] = 0; }
   if (vu === 0) return 0;
+  // (l'absorption du transport, absorption·dt, recalculée ici et non passée en argument : un nombre à virgule passé à une
+  // fonction non intégrée est mis en boîte, 16 octets par appel, à chaque tic, colonie ou non)
+  const absorption = org.P.absorption * monde.dt;
   for (let a = 0; a < n; a++) {
     const i = liste[a], g = gis[i];
     if (g === 0 || !(CK[g] > 0) || G[g].k !== k) continue;

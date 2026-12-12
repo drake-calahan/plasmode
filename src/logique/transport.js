@@ -668,7 +668,7 @@ function transporterOrganisme(monde, org) {
     let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, extraitG = -0, brDelie = -0;
     // le plafond de la Retenue sur les colonies (J3-05 ; retenue.js) : le facteur de chaque gisement, 1 hors d'une colonie
     // plafonnée (et xa·1 = xa : le tic du J2 est inchangé) ; posé avant l'application, remis à 1 après
-    const fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, absorption, fAbs);
+    const fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs);
     for (let a = 0; a < n; a++) {
       const i = liste[a], s = sK[i], pointe = qP[a], ech = qR[a];
       // les transferts, appliqués (les sorties multipliées par le theta de son corps)
