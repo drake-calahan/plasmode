@@ -31,6 +31,9 @@
 //       contact d'un joueur de 2 000 cellules, K = 2, au moins 10 Ponts visibles, structures à jour ; lot R)
 //   node tools/perf.mjs --copie [--graine 1] [--tics 4800] [--executions 3]   (§ 3.8 : copierEtat à Éveil, scripté d'Éveil,
 //       une copie à chaque fin de seconde, après 4 000 copies de chauffe hors partie ; médiane des exécutions par copie)
+//   node tools/perf.mjs --fil --scene grandCorps --K 2 --cellules 5000 [--chauffe 600] [--tics 600] [--executions 5]
+//       (J3-14 c, lot C4 : le tic au Worker de node:worker_threads contre le tic au fil principal, paires entrelacées,
+//       médiane des rapports ; refus sous 4 900 cellules vivantes ; tools/perf-fil.mjs)
 //   --structures : avec la reconnaissance des structures (par défaut le corps seul, comme le prototype du corps ; le coût
 //   des structures se mesure avec tools/cout-structures.mjs)
 //
@@ -310,7 +313,8 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--cellules') o.cellules = suite().split(',').map(Number);
   else if (v === '--K') o.Kj = Number(suite());
   else if (v === '--graine') o.graine = Number(suite());
-  else if (v === '--executions') o.executions = Number(suite());
+  else if (v === '--executions') { o.executions = Number(suite()); o.executionsDonnees = true; }
+  else if (v === '--fil') o.fil = true;
   else if (v === '--temoin') o.temoin = suite();
   else if (v === '--temoin-partie') o.temoinPartie = suite();
   else if (v === '--lieu') o.lieu = suite();
@@ -325,7 +329,8 @@ for (let a = 0; a < args.length; a++) {
 }
 const params = Object.keys(o.surcharges).length ? ', paramètres ' + JSON.stringify(o.surcharges) : '';
 
-if (o.rivale) await mesurerRivale(o);
+if (o.fil) await (await import('./perf-fil.mjs')).mesurerFil(o);
+else if (o.rivale) await mesurerRivale(o);
 else if (o.expert) await mesurerExpertPartie(o);
 else if (o.lieu || (o.sceneDonnee && ['contact', 'duelMiroir'].includes(o.scene))) await mesurerPartieJ2(o);
 else if (o.combiner) {
