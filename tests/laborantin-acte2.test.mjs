@@ -105,6 +105,49 @@ test('J3-61 (4, 7) : l\'intervention 2 pose le sel (rayon 12) sur le gisement le
   assert.equal(empreinteMonde(b), e1, 'instantané pris pendant le sel (tic 4 000), rejoué : même empreinte');
 });
 
+// Essai neuf de la contre-épreuve de L1 (docs/v2/j3/contre-l1.md, m1 ; mutation C8, la repose d'un sel encore actif
+// ôtée de retirerSelPose, survivait) : deux interventions 2 de suite, la seconde annoncée à la chute de la première, sur
+// un autre gisement ; à la fin de la première, son disque est retiré et celui de la seconde gardé (les deux se recoupent).
+test('J3-61 (4, 7) : deux interventions 2 de suite : le premier disque retiré, le second gardé, puis retiré à son tour ; matière exacte', () => {
+  const monde = chargerLieu(lieu(), { graine: 1 }), L = monde.L;
+  const selLieu = Uint8Array.from(monde.sel, v => v & 1);
+  const M0 = [matiere(monde, 0), matiere(monde, 1)];
+  const verifier = () => { for (let k = 0; k < 2; k++) assert.ok(proche(matiere(monde, k), M0[k]), `tic ${monde.tic}, matière ${k}`); };
+  const disque = (cx, cy) => i => { const dx = i % L - cx, dy = ((i / L) | 0) - cy; return dx * dx + dy * dy <= 144; };
+  const d1 = disque(10, 52), d2 = disque(30, 52);
+  const O = finDeRonde1(monde, 24, { [G3]: 1000, [G5]: 10 });
+  assert.equal(O.niveau, 2, `niveau 2 (points ${O.points})`);
+  const a1 = annonceDe(O, F.GENRES_ANNONCE.sel);
+  assert.equal(a1.cible, G3);
+  // la fin de la ronde 2 : le premier sel tombe, le second est annoncé, sur la colonie (G5) cette fois
+  while (monde.tic < 3599) { avancer(monde); verifier(); }
+  O.points = 24;
+  O.accumulateurs.gisements[G3] = 10; O.accumulateurs.gisements[G5] = 1000;
+  avancer(monde); verifier();
+  assert.equal(O.niveau, 2, `niveau 2 à la fin de la ronde 2 (points ${O.points})`);
+  assert.equal(a1.etat, 1, 'le premier sel est tombé');
+  const a2 = O.annonces.find(a => a.genre === F.GENRES_ANNONCE.sel && a !== a1 && a.tAnnonce === 3599);
+  assert.ok(a2, 'le second sel est annoncé à la fin de la ronde 2');
+  assert.deepEqual([a2.tEffet, a2.fin, a2.cible, a2.cx, a2.cy, a2.n], [5399, 5399 + 1800, G5, 30, 52, 12]);
+  let commun = 0; for (let i = 0; i < monde.N; i++) commun += d1(i) && d2(i);
+  assert.ok(commun > 0, 'les deux disques se recoupent');
+  // jusqu'à la fin du premier : le second est posé, le premier retiré
+  while (a1.etat !== 2 && monde.tic < 5410) { avancer(monde); verifier(); }
+  assert.equal(a1.etat, 2, `le premier sel finit (tic ${monde.tic})`);
+  assert.equal(a2.etat, 1, 'le second sel est tombé et dure');
+  for (let i = 0; i < monde.N; i++) {
+    assert.equal((monde.sel[i] & 2) !== 0, d2(i), `case ${i} : le disque du second sel seul reste posé`);
+    assert.equal(monde.sel[i] & 1, selLieu[i], `case ${i} : le sel du lieu reste`);
+  }
+  // jusqu'à la fin du second : plus rien de posé
+  while (a2.etat !== 2 && monde.tic < 7210) { avancer(monde); verifier(); }
+  assert.equal(a2.etat, 2, `le second sel finit (tic ${monde.tic})`);
+  for (let i = 0; i < monde.N; i++) {
+    assert.equal(monde.sel[i] & 2, 0, `case ${i} : le second disque retiré`);
+    assert.equal(monde.sel[i] & 1, selLieu[i], `case ${i} : le sel du lieu reste`);
+  }
+});
+
 test('J3-61 (5, 7) : l\'intervention 3 brûle la moitié du P de la colonie la plus extraite et triple la perte de P (rayon 20) pendant 1 800 tics ; matière exacte', () => {
   assert.equal(F.GENRES_ANNONCE.antibiotique, 4, 'genre d\'annonce 4 : antibiotique (trame-format.js)');
   const monde = chargerLieu(lieu(), { graine: 2 }), L = monde.L;

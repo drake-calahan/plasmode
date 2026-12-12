@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, soumettre, instantane, restaurer, empreinteMonde, matiere, retirer } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import * as COEUR from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import * as SCENES from '../src/logique/scenes.js';
@@ -116,6 +116,34 @@ test('J3-83 (4, 5) : 2 S par pas, pris au trésor et brûlés exactement ; sous 
   H.tresor[0] = 50;
   COEUR.avancerDeplacements(monde);
   assert.equal(H.tresor[0], 48, 'le trésor revenu, le pas reprend');
+});
+
+// Essai neuf de la contre-épreuve de L1 (docs/v2/j3/contre-l1.md, m3 ; mutation C4, le prix pris avant de savoir si la
+// case est libre, survivait) : un autre cœur sur la case suivante fait attendre le pas, qui ne coûte alors rien.
+test('J3-83 (4, 5) : un pas bloqué par un autre cœur sur la case suivante attend et ne coûte rien ; la case libérée, il reprend', () => {
+  const { monde, org, H } = scene();
+  const L = monde.L, cible = 8 * L + 19;
+  soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
+  avancer(monde);
+  monde.tic = 9;
+  H.tresor[0] = 5;
+  // un cœur sur chaque voisine du cœur plus proche d'un pas de la cible (le pas suivant, quel qu'il soit)
+  const c0 = H.cellule, dc = distanceCorps(monde, org, c0, cible), autres = [];
+  for (let d = 0; d < 8; d++) { const v = c0 + monde.voisin[d]; if (monde.proprio[v] === org.id && distanceCorps(monde, org, v, cible) === dc - 1) autres.push(v); }
+  assert.ok(autres.length > 0, 'au moins une case suivante');
+  for (const v of autres) org.etat.coeurs.push(nouveauCoeur(2, v, 0, 0));
+  const M0 = matiere(monde, 0), b0 = monde.brule[0], p0 = org.etat.cumul.pertes[0];
+  COEUR.avancerDeplacements(monde);
+  assert.equal(H.cellule, c0, 'la case suivante occupée : le pas attend');
+  assert.equal(H.tresor[0], 5, 'le pas qui attend ne coûte rien');
+  assert.equal(monde.brule[0], b0, 'rien au brûlé');
+  assert.equal(org.etat.cumul.pertes[0], p0, 'rien aux Pertes');
+  assert.equal(H.deplacement.actif, 1, 'le déplacement reste actif');
+  assert.ok(proche(matiere(monde, 0), M0), 'matière exacte');
+  org.etat.coeurs.length = 1;
+  COEUR.avancerDeplacements(monde);
+  assert.notEqual(H.cellule, c0, 'la case libérée : le pas reprend');
+  assert.equal(H.tresor[0], 3, '2 S pour ce pas');
 });
 
 test('J3-83 (7) : un cœur ne change jamais de corps : une cible dans un autre corps est refusée ; un chemin coupé arrête le déplacement', () => {

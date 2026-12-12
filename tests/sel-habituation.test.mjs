@@ -65,6 +65,26 @@ test('J3-61 (1) : 60 tics d\'autodigestion sur le sel donnent m0·(1 − 0,005(1
   }
 });
 
+// Essai neuf de la contre-épreuve de L1 (docs/v2/j3/contre-l1.md, m2 ; mutation C11, la perte hors des Pertes de
+// l'organisme, survivait) : la perte d'autodigestion entre aux Pertes de l'organisme (cumul `pertes`), et aux Pertes du
+// délié (`pertesDelie`) pour une cellule déliée seulement. (Le cahier écrit une ligne « Autodigestion » des Pertes : L1
+// n'en fait pas une ligne propre, écart au rapport, au directeur.)
+test('J3-61 (1) : la perte d\'autodigestion entre aux Pertes de l\'organisme, et aux Pertes du délié pour une cellule déliée', () => {
+  for (const delie of [false, true]) {
+    const { monde, org, i } = celluleIsolee(0);
+    if (delie) monde.tDelie[i] = 0;
+    const cu = org.etat.cumul, mt0 = [matiereTissu(monde, 0, i), matiereTissu(monde, 1, i)];
+    const p0 = Array.from(cu.pertes), pd0 = Array.from(cu.pertesDelie);
+    for (let t = 0; t < 60; t++) SEL.autodigerer(monde);
+    for (let k = 0; k < 2; k++) {
+      const perte = mt0[k] - matiereTissu(monde, k, i);
+      assert.ok(perte > 0, `k ${k} : une perte`);
+      assert.ok(proche(cu.pertes[k] - p0[k], perte), `délié ${delie}, k ${k} : aux Pertes (${cu.pertes[k] - p0[k]} contre ${perte})`);
+      assert.ok(proche(cu.pertesDelie[k] - pd0[k], delie ? perte : 0), `délié ${delie}, k ${k} : aux Pertes du délié seulement pour une cellule déliée`);
+    }
+  }
+});
+
 test('J3-61 (1) : hors du sel, une cellule ne perd rien ; une case de sel sans cellule ne fait rien', () => {
   const { monde, i } = celluleIsolee(0);
   monde.sel[i] = 0; monde.sel[i + 1] = 1;
