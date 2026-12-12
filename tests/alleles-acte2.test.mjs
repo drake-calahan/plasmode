@@ -914,3 +914,124 @@ test('J3-40 (4, 5) Trésor gonflé : matière à 1e-12 à chaque tic ; même emp
   jouerMonde(C.monde, 3000);
   assert.equal(empreinteMonde(C.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
 });
+
+// ---------------------------------------------------------------- Arborescence (greffe 1 ; lot E1b, décision 86 k)
+//
+// Partie 3 § 2.4 : « entretien des veines × 0,85 ; une pointe exclut une voisine qui touche une cellule de son corps à
+// plus de 20 cellules d'elle dans le corps » ; contrepartie : « aucune Boucle ne se ferme ». Places `entretienVeine`
+// (facteur, déjà écrit dans org.P par appliquerJeu au lot E1) et `greffeArbo` (drapeau). Choix (lot-e1.md, seconde
+// partie) : la distance dans le corps est le nombre de pas d'une cellule à l'autre par les cellules de l'organisme (pas
+// ouverts, diagonales comprises), cherché jusqu'à 20 ; « son corps » : le champ corps (composerCorps, une fois par
+// seconde ; une cellule née depuis en est) ; l'exclusion joue dans les deux règles des pointes (la meilleure note ; le cap
+// continu), et la croissance la revoit au tic de la naissance (la note a jusqu'à 3 tics).
+import { evaluerPointes } from '../src/logique/pointes.js';
+import { exprimerGenome } from '../src/logique/evolution/alleles.js';
+import { sceneObstacle } from './aides-structures.mjs';
+import { ouverte } from '../src/logique/monde.js';
+
+// un anneau carré de côté s (4s cellules sur son pourtour, coin haut gauche en (10, 10)) moins une cellule j, au milieu du
+// côté du haut ; i et k, ses deux voisines sur l'anneau, sont à 4s − 5 pas l'une de l'autre par l'anneau (trois coins se
+// coupent en diagonale ; le coin haut gauche non, un mur posé près de i ferme sa diagonale). Murs autour de
+// i, sauf j : j est la seule voisine admise de i. `cap` : le cap continu, le cap de i tourné vers j.
+function anneau(s, arbo, cap = false) {
+  const L = 40, monde = creerMonde({ largeur: L, hauteur: 40, graine: 5 });
+  installerRegles(monde, { structures: false });
+  const org = creerCorps(monde, { surcharges: { gExploratrice: 0, capContinu: cap ? 1 : 0 } });
+  if (arbo) org.greffes[0] = 1;
+  const x0 = 10, y0 = 10, m = 3, ix = (x, y) => y * L + x, j = ix(x0 + m, y0), i = ix(x0 + m - 1, y0), k = ix(x0 + m + 1, y0);
+  for (let x = x0; x <= x0 + s; x++) for (const y of [y0, y0 + s]) if (ix(x, y) !== j) naitre(monde, org, ix(x, y), 1);
+  for (let y = y0 + 1; y < y0 + s; y++) for (const x of [x0, x0 + s]) naitre(monde, org, ix(x, y), 1);
+  for (const y of [y0 - 1, y0 + 1]) for (let x = x0 + m - 2; x <= x0 + m; x++) monde.mur[ix(x, y)] = 1;
+  placerCoeur(monde, org, ix(x0, y0 + s));
+  composerCorps(monde);
+  const E = [0, 1, 2, 3, 4, 5, 6, 7].find(d => monde.voisin[d] === 1);
+  if (cap) { monde.capX[i] = 256; monde.capY[i] = 0; }
+  return { monde, org, i, j, k, E, n: org.n };
+}
+
+test('J3-40 (3) Arborescence : une pointe n\'entre pas dans une voisine qui touche une cellule de son corps à plus de 20 pas (anneau de côté 7 : 23 pas) ; à 19 pas (côté 6), si ; sans la greffe, toujours', () => {
+  for (const cap of [false, true]) {
+    for (const [s, arbo, attendu] of [[7, false, 1], [7, true, 0], [6, false, 1], [6, true, 1]]) {
+      const a = anneau(s, arbo, cap);
+      assert.equal(a.n, 4 * s - 1, 'l\'anneau moins j');
+      assert.equal(a.monde.corps[a.i], a.monde.corps[a.k], 'i et k dans le même corps');
+      assert.equal(distanceCorps(a.monde, a.org.id, a.i, a.k), 4 * s - 5, 'pas de i à k par l\'anneau');
+      assert.equal((a.monde.tic - a.monde.ne[a.i]) & 3, 0, 'i note à ce tic');
+      evaluerPointes(a.monde);
+      const nom = `${cap ? 'cap continu' : 'meilleure note'}, côté ${s}, ${arbo ? 'Arborescence' : 'sauvage'}`;
+      assert.equal(a.monde.front[a.i], attendu, `${nom} : pointe`);
+      if (attendu === 1) assert.equal(a.monde.bdir[a.i], a.E, `${nom} : vers j`);
+    }
+  }
+});
+
+test('J3-40 (3) Arborescence : entretien des veines × 0,85 dans org.P (appliquerJeu) ; × 0,9775 avec l\'Arythmie', () => {
+  const base = creerCorps(creerMondeArbo(), {}).P.entretienVeine[0];
+  const m = creerMondeArbo(), org = creerCorps(m, {});
+  org.greffes[0] = 1; exprimerGenome(org);
+  assert.ok(Math.abs(org.P.entretienVeine[0] - 0.85 * base) <= 1e-15, `${org.P.entretienVeine[0]} contre ${0.85 * base}`);
+  const m2 = creerMondeArbo(), o2 = creerCorps(m2, {});
+  o2.greffes[0] = 1; o2.genome[L_RYTHME] = 3; exprimerGenome(o2);
+  assert.ok(Math.abs(o2.P.entretienVeine[0] - 0.9775 * base) <= 1e-15, `${o2.P.entretienVeine[0]} contre ${0.9775 * base}`);
+});
+function creerMondeArbo() { const m = creerMonde({ largeur: 20, hauteur: 20, graine: 1 }); installerRegles(m, { structures: false }); return m; }
+
+// la distance de a à b dans le corps de l'organisme `id` (pas ouverts entre ses cellules, sans la cellule `sans`)
+function distanceCorps(monde, id, a, b, sans = -1) {
+  const D = new Map([[a, 0]]), F = [a];
+  for (let h = 0; h < F.length; h++) {
+    const c = F[h]; if (c === b) return D.get(c);
+    for (let d = 0; d < 8; d++) { const v = c + monde.voisin[d]; if (v === sans || monde.proprio[v] !== id || D.has(v) || !ouverte(monde, c, d)) continue; D.set(v, D.get(c) + 1); F.push(v); }
+  }
+  return Infinity;
+}
+
+test('J3-40 (3, 4, 5) Arborescence, scène avec obstacle (graine 7, 600 s) : aucune naissance ne ferme une boucle de plus de 21 cellules (le sauvage en ferme) ; matière à 1e-12 à chaque tic ; même empreinte à 3 000 tics, et l\'instantané repris redonne la même suite', () => {
+  // une naissance ferme une boucle de plus de 21 cellules quand, pour chacune de ses voisines a de l'organisme, une autre
+  // voisine b est à plus de 20 pas de a dans le corps sans elle (mesuré juste après l'étape de croissance ; rejoindre un
+  // autre corps de l'organisme n'en ferme pas)
+  const partie = arbo => { const s = sceneObstacle({ graine: 7 }); if (arbo) { s.org.greffes[0] = 1; exprimerGenome(s.org); } return s; };
+  const W = partie(false), A = partie(true), B = partie(true), M0 = matiere(A.monde, 0);
+  let pire = 0;
+  const fermetures = (s, avant) => {
+    const m = s.monde, id = s.org.id; let f = 0;
+    for (let j = 0; j < m.N; j++) {
+      if (m.proprio[j] !== id || avant[j] === 1) continue;
+      const nb = []; for (let d = 0; d < 8; d++) { const k = j + m.voisin[d]; if (m.proprio[k] === id && ouverte(m, j, d)) nb.push(k); }
+      // (deux voisines que rien ne relie sans j sont de deux corps : les rejoindre ne ferme pas de boucle)
+      const loin = (a, b) => { const x = distanceCorps(m, id, a, b, j); return x > 20 && x !== Infinity; };
+      if (nb.length > 1 && nb.every(a => nb.some(b => loin(a, b)))) f++;
+    }
+    return f;
+  };
+  const jouer = (s, t, compter) => {
+    const m = s.monde, avant = new Uint8Array(m.N); let f = 0;
+    while (m.tic < t) {
+      s.joueur.tic(); const tic = m.tic;
+      if (compter) for (let i = 0; i < m.N; i++) avant[i] = m.proprio[i] === s.org.id ? 1 : 0;
+      for (const e of m.etapes) {
+        if (!(e.periode === 1 || tic % e.periode === e.phase)) continue;
+        e.fonction(m);
+        if (compter && e.nom === 'croissance') f += fermetures(s, avant);
+      }
+      m.tic = tic + 1;
+      if (s === A) { const e = Math.abs(matiere(m, 0) - M0) / M0; if (e > pire) pire = e; }
+    }
+    return f;
+  };
+  let fW = jouer(W, 1500, true), fA = jouer(A, 1500, true); jouer(B, 1500, false);
+  const texte = JSON.stringify(instantane(A.monde)), avant = empreinteMonde(A.monde);
+  fA += jouer(A, 3000, true); jouer(B, 3000, false);
+  assert.equal(empreinteMonde(A.monde), empreinteMonde(B.monde), 'même empreinte à 3 000 tics');
+  const C = sceneObstacle({ graine: 99 });
+  restaurer(C.monde, JSON.parse(texte));
+  assert.equal(empreinteMonde(C.monde), avant, 'l\'instantané redonne l\'état du tic 1 500');
+  const C2 = { monde: C.monde, org: C.monde.organismes[1], joueur: creerJoueurPrototype(C.monde, C.monde.organismes[1]) };
+  jouer(C2, 3000, false);
+  assert.equal(empreinteMonde(C2.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
+  fW += jouer(W, 6000, true); fA += jouer(A, 6000, true);
+  console.log(`J3-40 (3) Arborescence, obstacle graine 7, 600 s : ${fW} naissance(s) ferment une boucle de plus de 21 cellules sans la greffe, ${fA} avec`);
+  assert.ok(fW > 0, 'le sauvage ferme des boucles');
+  assert.equal(fA, 0, 'aucune boucle de plus de 21 cellules ne se ferme avec l\'Arborescence');
+  assert.ok(pire <= 1e-12, `écart relatif ${pire}`);
+});
