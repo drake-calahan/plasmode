@@ -16,6 +16,7 @@ import { traiter as traiterRegle } from './traiter.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
+import { distanceDansCorps } from './coeur.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -58,7 +59,10 @@ const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2,
 
 /** La notion `notion` est-elle ouverte dans ce monde ? (monde.notions null : toutes celles que les règles connaissent) */
 export function notionOuverte(monde, notion) {
-  return NOTIONS_CONNUES.includes(notion) && (monde.notions === null || monde.notions.includes(notion));
+  // (deplacerCoeur, J3-83 : une notion de l'acte II, connue des règles à l'acte II seulement ; fermée dans tout monde de
+  // l'acte I, même quand il ouvre tout ou la nomme, comme au J1)
+  const connue = NOTIONS_CONNUES.includes(notion) || (notion === 'deplacerCoeur' && monde.etat.acte >= 2);
+  return connue && (monde.notions === null || monde.notions.includes(notion));
 }
 
 /** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
@@ -202,8 +206,23 @@ function regler(monde, c) {
   E[p] = v; E.verrous[p] = monde.tic + VERROU_REGLAGE;
 }
 
-/** `{ type: 'deplacerCoeur', org, coeur, x, y }` : commande du J3 ; sa notion est fermée dans tout lieu du J1. */
-function deplacerCoeur(monde, c) { fermee(monde, c, 'deplacerCoeur'); }
+/**
+ * `{ type: 'deplacerCoeur', org, coeur, x, y }` (J3-83 ; cahier du J3, partie 4, § 12 et § 18 du modèle) : le cœur de rang
+ * `coeur` part vers la cellule (x, y) de son corps, un pas par seconde (coeur.js, avancerDeplacements), 2 S par pas pris à
+ * son trésor. Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
+ * « coordonnées invalides » ; « cible invalide » pour une cible hors de son corps (Choix du lot L1 : la raison 18
+ * existante ; l'écran écrit « hors du corps », partie 5 § 3.3). Une commande neuve remplace la cible en cours.
+ */
+function deplacerCoeur(monde, c) {
+  if (fermee(monde, c, 'deplacerCoeur')) return;
+  const org = organismeDe(monde, c); if (org === null) return;
+  const cs = org.etat.coeurs, h = c.coeur;
+  if (!(Number.isInteger(h) && h >= 0 && h < cs.length)) { refuser(monde, c, org.id, 'invalide'); return; }
+  if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
+  const i = c.y * monde.L + c.x;
+  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }
+  const D = cs[h].deplacement; D.actif = 1; D.x = c.x; D.y = c.y;
+}
 
 // ---------------------------------------------------------------- commandes du J2 (cahier du jalon 2, § 3.4)
 // Chacune vérifie sa notion, puis l'organisme, puis ses arguments ; la règle est celle de son module (souche neutre à la

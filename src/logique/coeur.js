@@ -13,7 +13,7 @@
 // tombe au sol, et aucun cœur mort ne renaît. rassemblerCoeurs, l'ancienne règle des outils (hors du tic), fait passer le
 // cœur de départ séparé du gros du corps dans un morceau 1,5 fois plus grand.
 
-import { publierSi, publier, auDeces, champ, VX, VY } from './monde.js';
+import { publierSi, publier, auDeces, champ, VX, VY, ouverte } from './monde.js';
 import { nouveauCoeur } from './corps.js';
 import { prixExpression } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
@@ -908,6 +908,8 @@ export function migrerCoeurs(monde) {
 export function etapeCoeurs(monde) {
   const neuf = monde.tic % 10 === 9;
   if (neuf) composerCorps(monde);
+  // J3-83 (cahier du J3, § 3.3, étape 11) : les pas des deplacerCoeur, au tic ≡ 9, avant la migration de faim
+  if (neuf) avancerDeplacements(monde);
   migrerCoeurs(monde);
   if (neuf) coeursProvisoires(monde);
   if (monde.tic % 60 === 59) brulerTresorsGonfles(monde);
@@ -994,5 +996,71 @@ export function rassemblerCoeurs(monde) {
     if (org.P.coeurMorceau !== 1) continue;
     const de = celluleCoeur(org);
     if (rassemblerCoeur(monde, org)) publier(monde, 'coeurDeplace', { org: id, coeur: 0, de, vers: celluleCoeur(org), cause: 'morceau' });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- deplacerCoeur (J3-83)
+
+/** Le prix d'un pas de deplacerCoeur, en S pris au trésor du cœur et brûlé (cahier du J3, partie 4, § 12 du modèle). */
+export const PRIX_PAS_COEUR = 2;
+
+// distances (pas, 8 voisines, pas ouverts) dans le corps de org depuis la cellule `depuis` : travail.deplacer.dist
+function distancesDepuis(monde, org, depuis) {
+  const T = monde.travail;
+  if (!T.deplacer || T.deplacer.dist.length !== monde.N) T.deplacer = { dist: new Int32Array(monde.N), file: new Int32Array(monde.N), gen: new Int32Array(monde.N), g: 0 };
+  const X = T.deplacer, dist = X.dist, file = X.file, gen = X.gen, { proprio, voisin } = monde, id = org.id;
+  X.g = X.g >= 0x3fffffff ? 1 : X.g + 1;
+  if (X.g === 1) gen.fill(0);
+  const g = X.g;
+  if (depuis < 0 || proprio[depuis] !== id) return X;
+  let debut = 0, fin = 0;
+  gen[depuis] = g; dist[depuis] = 0; file[fin++] = depuis;
+  while (debut < fin) {
+    const i = file[debut++];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (gen[j] === g || proprio[j] !== id || !ouverte(monde, i, d)) continue;
+      gen[j] = g; dist[j] = dist[i] + 1; file[fin++] = j;
+    }
+  }
+  return X;
+}
+
+/** Le nombre de pas dans le corps de org de la cellule a à la cellule b (8 voisines, pas ouverts) ; −1 hors de son corps. */
+export function distanceDansCorps(monde, org, a, b) {
+  const X = distancesDepuis(monde, org, a);
+  return b >= 0 && X.gen[b] === X.g ? X.dist[b] : -1;
+}
+
+/**
+ * Étape des cœurs, tic ≡ 9 (mod 10), avant la migration de faim (J3-83) : chaque cœur dont le deplacerCoeur est actif
+ * fait un pas vers sa cible, le long d'un plus court chemin dans son corps (la voisine la plus proche de la cible, la
+ * première dans l'ordre des voisines), s'il a PRIX_PAS_COEUR S au trésor : ils sont brûlés (Pertes de l'organisme), et
+ * coeurDeplace { cause: 'commande' } est publié. Sous 2 S, ou si la case suivante porte un autre cœur, le pas attend.
+ * La cible atteinte, sortie du corps ou coupée de lui : le déplacement finit. Un cœur ne change jamais de corps.
+ */
+export function avancerDeplacements(monde) {
+  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu, voisin = monde.voisin, proprio = monde.proprio;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], cs = org.etat.coeurs;
+    for (let h = 0; h < cs.length; h++) {
+      const H = cs[h], D = H.deplacement;
+      if (D.actif !== 1) continue;
+      const t = D.y * L + D.x, c = H.cellule;
+      if (c === t || c < 0 || proprio[t] !== id) { D.actif = 0; continue; }
+      const X = distancesDepuis(monde, org, t), dist = X.dist, gen = X.gen, g = X.g;
+      if (gen[c] !== g) { D.actif = 0; continue; }
+      if (!(H.tresor[0] >= PRIX_PAS_COEUR)) continue;
+      let j = -1;
+      for (let d = 0; d < 8 && j < 0; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) j = v; }
+      if (j < 0) continue;
+      let occupe = false;
+      for (let q = 0; q < cs.length; q++) if (q !== h && cs[q].cellule === j) occupe = true;
+      if (occupe) continue;
+      H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR;
+      tissu[c] = 0; tissu[j] = 1; H.cellule = j;
+      publier(monde, 'coeurDeplace', { org: id, coeur: h, vers: j, cause: 'commande' });
+      if (j === t) D.actif = 0;
+    }
   }
 }
