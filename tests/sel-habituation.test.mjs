@@ -181,3 +181,35 @@ test('J3-61 (7) : la matière est exacte à chaque tic d\'une scène salée ; un
   while (b.tic < 400) avancer(b);
   assert.equal(empreinteMonde(b), e1, 'instantané au tic 150 rejoué : même empreinte au tic 400');
 });
+
+// Décision 89 (g) (lot I2) : la perte d'autodigestion a son cumul propre, `autodigestion[k]`, compté dans les Pertes
+// (il en est une part : cumul.pertes reçoit la même quantité, essai ci-dessus). Mesure faite avant (lot-i2.md § 3) : une
+// clé de plus dans org.etat.cumul change les empreintes des journaux du J2 (J2-45, 4 échecs sur 6) ; la clé va donc
+// dans l'état du J2, org.etatJ2.autodigestion, un tableau de K nombres, porté par l'instantané.
+test('J3-61 (1), décision 89 (g) : etatJ2.autodigestion[k] reçoit exactement la perte d\'autodigestion, la même part que les Pertes, et l\'instantané le porte', () => {
+  const { monde, org, i } = celluleIsolee(0.25);
+  const A = org.etatJ2.autodigestion;
+  assert.ok(A !== undefined && A.length === 2, 'etatJ2.autodigestion : un nombre par nutriment');
+  assert.deepEqual(Array.from(A), [0, 0], 'à 0 avant le sel');
+  const cu = org.etat.cumul, p0 = Array.from(cu.pertes), mt0 = [matiereTissu(monde, 0, i), matiereTissu(monde, 1, i)];
+  for (let t = 0; t < 60; t++) SEL.autodigerer(monde);
+  for (let k = 0; k < 2; k++) {
+    const perte = mt0[k] - matiereTissu(monde, k, i);
+    assert.ok(perte > 0, `k ${k} : une perte`);
+    assert.ok(proche(org.etatJ2.autodigestion[k], perte), `k ${k} : autodigestion ${org.etatJ2.autodigestion[k]} contre ${perte}`);
+    assert.ok(proche(org.etatJ2.autodigestion[k], cu.pertes[k] - p0[k]), `k ${k} : la même part que les Pertes (comptée dedans)`);
+  }
+  const s = instantane(monde), b = creerMonde({ largeur: 9, hauteur: 9, graine: 1, nutriments: 2 });
+  installerRegles(b, { structures: false });
+  restaurer(b, s);
+  assert.deepEqual(Array.from(b.organismes[org.id].etatJ2.autodigestion), Array.from(org.etatJ2.autodigestion), 'l\'instantané porte le cumul');
+});
+
+test('décision 89 (g) : à l\'acte I, etatJ2.autodigestion reste à 0 (le sel est de l\'acte II)', () => {
+  const { monde, org } = celluleIsolee(0);
+  monde.etat.acte = 1;
+  for (let t = 0; t < 60; t++) SEL.autodigerer(monde);
+  const A = org.etatJ2.autodigestion;
+  assert.ok(A !== undefined && A.length === 2, 'etatJ2.autodigestion déclaré à l\'acte I aussi');
+  assert.deepEqual(Array.from(A), [0, 0]);
+});
