@@ -95,8 +95,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   piocheProfil.style.cssText = 'text-align:center;margin:4px 12px;font-size:14px;opacity:0.85';
   const piocheCartes = creer('div', null, 'cartes', pioche);
   // (décision 92 d) la carte ouverte en grand : nom, revers, aperçu, chiffres d'arène, planche A/B pleine largeur, [Fermer]
+  // (décision 93 c du J2, contre-d92 défaut 6) sur un fond opaque : les petites cartes ne se devinent plus au travers
   const grande = creer('div', 'carteGrande', 'pioche-grande', pioche);
-  grande.style.cssText = 'position:absolute;box-sizing:border-box;padding:12px;font-size:14px;line-height:18px;background:rgba(24,20,15,0.98);border:1px solid #ece5d0;border-radius:12px;overflow:hidden';
+  grande.style.cssText = 'position:absolute;box-sizing:border-box;padding:12px;font-size:14px;line-height:18px;background:rgb(24,20,15);border:1px solid #ece5d0;border-radius:12px;overflow:hidden';
   grande.hidden = true;
   const piocheBas = creer('div', null, 'pioche-bas', pioche);
   piocheBas.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center';
