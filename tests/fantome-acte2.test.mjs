@@ -77,3 +77,18 @@ test('J3-96 (a) : une cible hors du corps — refus prévu « cible invalide »,
   ecrireFantome(P, Fb);
   assert.deepEqual(apercu(P, lecteur), [0, 0, 0, 0, 0, 0, 0, 0]);
 });
+
+// Ajout du lot I2 après la mutation T3 de tools/sondes/mutations-i2.mjs (le champ 45 non remis à 0 par ecrireJ3), qui
+// survivait au premier essai : un fantôme prêt, non annulé, puis quatre tics joués — chacune des trames suivantes (les
+// trois tampons de la partie tournent) porte 0 au champ 45.
+test('J3-96 (a) : après un fantôme prêt et non annulé, chaque trame des tics suivants porte 0 au champ 45 (les trois tampons)', () => {
+  const lecteur = creerLecteur(), P = partie(), monde = PARTIE.mondeDe(P), { t } = cibleLoin(monde), L = monde.L;
+  const Fa = lancerFantome(P, { type: 'deplacerCoeur', coeur: 0, x: t % L, y: (t - t % L) / L }, { mode: 'complet', tics: 10 });
+  while (!avancerFantome(Fa, 1e9).fini);
+  ecrireFantome(P, Fa);
+  assert.equal(apercu(P, lecteur)[0], F.COMMANDES.deplacerCoeur);
+  for (let k = 0; k < 4; k++) {
+    PARTIE.avancerPartie(P, 1);
+    assert.deepEqual(apercu(P, lecteur), [0, 0, 0, 0, 0, 0, 0, 0], `tic ${monde.tic}`);
+  }
+});
