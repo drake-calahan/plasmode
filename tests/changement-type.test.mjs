@@ -260,6 +260,40 @@ test('J3-03, point 6 : sous le périssable de P (0,0174), la même bande garde l
   assert.ok(b.org.etat.cumul.perissable[1] > 0, 'du P a péri');
 });
 
+// Décision 73 (a) du J3 (§ 0.11, proposition B de lot-c1.md § 10.6, point 1) : sous le périssable, la part de type du
+// besoin du chantier est divisée par (1 − perteCellule·dt) ; le chantier compense ce qui périt pendant qu'il se remplit.
+// Avant elle, le transport plafonnait le chantier au manque, perirHorsTissu l'entamait avant changerTypes (chantier /
+// manque = 0,998267) et aucun organe ne venait en 3 000 tics. L'essai d'au-dessus (sous le périssable, la matière et mt
+// seuls) reste tel quel ; ceux-ci jugent le paiement.
+test('J3-03, décision 73 (a) : sous le périssable de P, une cellule dont le chantier déborde garde, après le transport et le périssable, exactement le manque du type demandé ; la demande est servie au tic même', () => {
+  for (const sansPerte of [true, false]) {
+    const { monde, org, cs } = bande(1, { perte: sansPerte });
+    const i = cs[0];
+    assert.equal(org.P.perte[1] > 0, !sansPerte);
+    demander(monde, i, ORGANE);
+    monde.cible[i] = 0; monde.front[i] = 0;   // (aucune croissance : le besoin est la seule part de type)
+    monde.chantier[1][i] = 3; monde.phi[1][i] = 1;
+    const M0 = matieres(monde);
+    transporter(monde);
+    const manque = 0.5 * monde.m[i];
+    assert.ok(proche(monde.chantier[1][i], manque), `perte ${org.P.perte[1]} : chantier de P après le périssable ${monde.chantier[1][i]} contre le manque ${manque}`);
+    changer(monde);
+    assert.equal(monde.typeTissu[i], ORGANE, `perte ${org.P.perte[1]} : servie`);
+    assert.ok(proche(mt(monde, 1, i), 0.5 * monde.m[i]));
+    memeMatiere(monde, M0, `perte ${org.P.perte[1]}`);
+  }
+});
+
+test('J3-03, décision 73 (a) : sous le périssable de P (0,0174), la bande nourrie qui demande l\'organe le devient, par l\'appétit de son chantier ; matière exacte par k à chaque tic et mt = comp(type) × m', () => {
+  const b = bandeNourrie(false), { monde, org, cs } = b;
+  assert.ok(org.P.perte[1] > 0);
+  const premier = jouerBande(b, 900);
+  assert.ok(premier > 11, `un organe vient, payé au chantier sous le périssable (premier au tic ${premier})`);
+  const vivantes = cs.filter(i => monde.proprio[i] === org.id);
+  assert.ok(vivantes.length > 0 && vivantes.every(i => monde.typeTissu[i] === ORGANE && monde.typeCible[i] === AUCUNE), `toutes organes : ${vivantes.map(i => monde.typeTissu[i])}`);
+  assert.ok(org.etat.cumul.perissable[1] > 0, 'du P a péri');
+});
+
 // Ajoutés après la contre-épreuve de C1b (docs/v2/j3/contre-c1b.md, m3) : le signe de mtEcart dans le manque que le
 // transport tire vers le chantier (max(0 ; SC[cible]·m − mtEcart)) n'était joué dans aucun tic où mtEcart ≠ 0 ; la
 // mutation « + mtEcart » passait tous les essais. Deux cas, un de chaque signe de l'écart.

@@ -54,8 +54,9 @@ function mondeClos(W, H, ouvertes) {
   return monde;
 }
 // un corps sur des cellules (x, y), à m = 1, stocks à 1, cœur sur la première ; un gisement de S et de P sous chacune
-function corps(monde, nom, cellules, { joueur = true, souche = null } = {}) {
-  const org = creerCorps(monde, { nom, joueur, surcharges: { gExploratrice: 0, perte: [0, 0] } });
+// (perissable : le périssable de l'organisme gardé, décision 73 a ; sans lui par défaut)
+function corps(monde, nom, cellules, { joueur = true, souche = null, perissable = false } = {}) {
+  const org = creerCorps(monde, { nom, joueur, surcharges: perissable ? { gExploratrice: 0 } : { gExploratrice: 0, perte: [0, 0] } });
   if (souche !== null) org.etatJ2.souche = souche;
   const L = monde.L, cs = [];
   for (const [x, y] of cellules) {
@@ -95,13 +96,13 @@ function champsNeufs(monde) {
 }
 
 // ---- le front : corps 1 en colonne x = 2, y de 2 à 7 (6 cellules) ; rivale en colonne x = 3, y de 1 à 8 (8 cellules) ----
-function sceneFront() {
+function sceneFront({ perissable = false } = {}) {
   const A = [], B = [];
   for (let y = 2; y <= 7; y++) A.push([2, y]);
   for (let y = 1; y <= 8; y++) B.push([3, y]);
   const monde = mondeClos(6, 10, [...A, ...B]);
   gisements(monde, [...A, ...B]);
-  const a = corps(monde, 'front', A), b = corps(monde, 'rivale', B, { joueur: false, souche: 3 });
+  const a = corps(monde, 'front', A, { perissable }), b = corps(monde, 'rivale', B, { joueur: false, souche: 3, perissable });
   champsNeufs(monde);
   return { monde, a, b };
 }
@@ -163,6 +164,26 @@ test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du 
       assert.ok(monde.typeTissu[i] !== CUIRASSE && monde.typeCible[i] !== CUIRASSE, `tic ${monde.tic} : le front séparé ne se recuirasse pas (type ${monde.typeTissu[i]}, demande ${monde.typeCible[i]})`);
     }
   }
+}));
+
+// Décision 73 (a) du J3 (§ 0.11) : la cuirasse payée en P sous le périssable. Avant elle, le chantier plafonné au manque
+// puis entamé par perirHorsTissu ne le couvrait jamais (lot-c1.md § 10.6, point 1) : les scènes de cet essai jouaient
+// sans périssable. Ici le front et la rivale gardent le périssable de leur organisme (perte[P] = 0,0174).
+test('J3-04, décision 73 (a) : sous le périssable de P, le front pose la demande de cuirasse au passage du tic 179 et devient cuirasse, payée en P au chantier ; matière exacte par k à chaque tic', () => sansMorsure(() => {
+  const { monde, a } = sceneFront({ perissable: true });
+  assert.ok(a.org.P.perte[1] > 0, 'le périssable de P');
+  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+  let tCuirasse = -1;
+  for (let t = 0; t < 900 && tCuirasse < 0; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${t + 1}`);
+    if (a.cs.every(i => monde.typeTissu[i] === CUIRASSE)) tCuirasse = monde.tic - 1;
+  }
+  const premier = passages.find(p => p.apres.some(c => c.cible === CUIRASSE || c.type === CUIRASSE));
+  assert.ok(premier && premier.tic === 179, `la demande au passage du tic 179 (${premier?.tic})`);
+  assert.ok(tCuirasse > 179, `les 6 cellules du front deviennent cuirasse, payées au chantier (tic ${tCuirasse})`);
+  for (const i of a.cs) assert.ok(proche(TISSU.matiereTissu(monde, 1, i), monde.m[i]), 'mt[P] = 1 × m');
+  assert.ok(a.org.etat.cumul.perissable[1] > 0, 'du P a péri');
 }));
 
 // Ajouté après la contre-épreuve de C1b (docs/v2/j3/contre-c1b.md, m1) : la mutation qui oublie de remettre sansContact
