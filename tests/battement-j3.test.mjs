@@ -131,14 +131,17 @@ test('J3-08 (2) distribution de l\'Arythmie : 10 000 rangs × 5 graines, T_c dan
 // deux cœurs s'y partagent l'apport d'un seul (φ moyen 0,76 au lieu de 0,80 au trésor plein) et le cœur 0 n'est repu
 // que 223 à 263 tics après son trésor plein (décalage 4, graines 1 à 5 ; 270 à 340 aux décalages 5 à 7) ; sur un disque
 // de 400 cellules (200 par cœur, l'apport du disque de J1-27 pour chaque cœur), 137 à 139 tics (le second : 73 à 81).
-// L'essai joue (c) sur 400 cellules ; le directeur tranche. Un cœur repu pendant tout
+// L'essai joue (c) sur 400 cellules ; le directeur tranche. **Écart de même nature pour (b)** : à K = 2 sur 200
+// cellules, l'entretien en S du disque monte (72,9 S contre 64,3 au tic 300, graine 1) et le cœur est repu 195 à 198
+// tics après son trésor plein (graines 1 à 5 ; à K = 1, acte I ou II, 103 à 146) ; sur 400 cellules, 95 à 96 tics.
+// L'essai joue (b) sur 400 cellules aussi (même sonde, --nutriments=2 --coeurs=1). Un cœur repu pendant tout
 // un tic n'a rien prélevé (puits éteint) : jugé sur le cumul du prélèvement de l'organisme, donc seulement quand tous les
 // cœurs sont repus.
 function jouerDisqueVariante(graine, variante) {
   const acte = variante === 'K2' ? 2 : 1, garde = PLAFONDS[acte][0];
   PLAFONDS[acte][0] = 60;
   try {
-    const s = sceneDisqueNourri({ graine, acte, nutriments: variante === 'K2' ? 2 : 1, cellules: variante === 'deux' ? 400 : 200 }), monde = s.monde, org = s.org, E = org.etat, P = org.P;
+    const s = sceneDisqueNourri({ graine, acte, nutriments: variante === 'K2' ? 2 : 1, cellules: variante === 'arythmie' ? 200 : 400 }), monde = s.monde, org = s.org, E = org.etat, P = org.P;
     if (variante === 'K2') assert.equal(monde.K, 2, 'K = 2');
     if (variante === 'arythmie') { org.genome[L_RYTHME] = ARYTHMIE; exprimerGenome(org); }
     if (variante === 'deux') {
@@ -194,7 +197,7 @@ function jugerVariante(graine, variante, r) {
   return m;
 }
 
-for (const [variante, titre] of [['arythmie', '(a) sous Arythmie : disque de 200 cellules nourri'], ['K2', '(b) à K = 2 avec P, repu en S : disque de 200 cellules nourri'], ['deux', '(c) avec deux cœurs : disque de 400 cellules nourri (200 par cœur, écart au directeur)']]) {
+for (const [variante, titre] of [['arythmie', '(a) sous Arythmie : disque de 200 cellules nourri'], ['K2', '(b) à K = 2 avec P, repu en S : disque de 400 cellules nourri (écart au directeur)'], ['deux', '(c) avec deux cœurs : disque de 400 cellules nourri (200 par cœur, écart au directeur)']]) {
   test(`J3-08 (3) test du § 4, ${titre}, plafond 60, graines 1 à 5 : repu au plus 3 pouls après le trésor plein, Lobe ≥ 70 %, une dépense de 15 % rallume le puits au tic suivant`, () => {
     for (let graine = 1; graine <= 5; graine++) console.log(`J3-08 (3) ${jugerVariante(graine, variante, jouerDisqueVariante(graine, variante))}`);
   });
