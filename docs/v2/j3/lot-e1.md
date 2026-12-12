@@ -150,6 +150,27 @@ et de la Fusion.
 4. Le découpage : E1 tient en deux parties au moins ; trois règles (Anastomose, Phototrophe, Symbiose) ne peuvent pas
    être faites avant la lumière et la Fusion de la partie 2. Proposition : J3-40 (3) mesuré règle par règle à leur
    livraison, et E1 fermé quand les cinq autres le sont.
+5. (ajouté après la contre-épreuve, m3) **L'état de l'Horloge hors d'`etatJ2.evolution`** (écart 3). Le § 5.2 de la
+   partie 3 range `horloge` et `chocs` dans `etatJ2.evolution` ; ils sont deux clés à part, `etatJ2.chocs` et
+   `etatJ2.horloge`. Mesure : les deux clés ajoutées sous `evolution` dans une copie de 4b9f238, `nice -n 19 node --test
+   tests/journaux-j2.test.mjs` donne 4 échecs sur 6 (J2-45 au Détour, à Premier contact, à La lampe et à la campagne,
+   « empreinte de la seconde 6 (tic 59) différente ») ; la contre-épreuve l'a reproduit aussi (contre-e1.md § 4).
+   Proposition : lire au § 5.2 « `etatJ2` gagne `horloge` et `chocs` », plutôt que de refiger les journaux du J2.
+6. (ajouté après la contre-épreuve, m3) **Deux nombres de plus dans `horloge`** : `finGel` (premier tic dégelé) et `gelDe`
+   (prevu du dernier gel), absents de la liste du § 5.2 (`{type, t1, t2, prevu, manques, x0, y0, x1, y1}`). Raison :
+   le gel dure 120 tics depuis le tic où il commence, qui n'est prevu − 60 que si l'horloge est posée avant ce tic ; une
+   horloge posée à moins de 60 tics de son prevu (période t2 − t1 < 60) gèle au tic suivant, et la fin ne se déduit plus
+   de prevu ; `gelDe` empêche un second gel pour le même prevu. Proposition : ajouter les deux au § 5.2.
+7. (ajouté après la contre-épreuve, m3) **Le gel des pointes au transport, pas à l'étape 5** (écart 5). Le § 5.3 de la
+   partie 3 (et la l. 3131 de la partie 1) met le gel de la zone à l'étape 5, pointes ; il est fait au transport, au même
+   endroit que le gel des pointes d'un délié (front remis à 0, après l'évaluation des pointes), et l'horloge avance à
+   l'étape 3. Les essais (3) et (5) de J3-40 le tiennent (aucune pointe dans la zone pendant les tics 2 940 à 3 059 ;
+   des pointes au tic 3 060). Proposition : accepter ce placement, ou dire où le mettre.
+8. (remarque n1 de la contre-épreuve) **La place `horloge` du jeu n'a pas de lecteur** : le § 2.2 la dit « drapeau de
+   règle », mais la règle lit le génome (`porteHorloge`), donc l'Horloge joue sur tout le corps dès que le génome change
+   au paiement, sans attendre l'onde d'expression. Proposition : garder la lecture du génome (Choix de l'écart 4, une
+   horloge par organisme, sans cellule où lire le drapeau), et le dire au § 2.2 ; sinon, trancher quelle cellule lit le
+   drapeau.
 
 ## 7. Suite complète, vérificateur, registre (sous charge)
 
@@ -161,3 +182,48 @@ et de la Fusion.
   `--criteres-md`).
 - Registres : taches.md (ligne E1-1 ; hash 8bc957e de la contre-épreuve d'I1b reporté), batteries/budget.md (ligne E1,
   0 run).
+
+## 8. Corrections après contre-épreuve
+
+La contre-épreuve (docs/v2/j3/contre-e1.md, commit 4b9f238) rend E1-1 **non tenu** : un majeur (D1) et trois mineurs
+(m1 à m3), plus une remarque (n1). Chaque défaut a été rejoué avant d'être corrigé. Aucun ne venait d'une faute du code :
+le code de b6de0c5 n'a pas changé ; les trois défauts d'essai sont corrigés par des essais seuls (200fc57), vus échouer
+sur des copies mutées, et m3 par ce rapport.
+
+### 8.1 Défauts et corrections
+
+| Défaut | Reproduction rejouée | Correction | Preuve |
+|---|---|---|---|
+| D1 (majeur) : les trois sources de chocs (laborantin, bruler, couperEtranger) sans essai | Les trois essais de l'Horloge d'avant appellent `RP.chocSubi` à la main (`git show 4b9f238:tests/alleles-acte2.test.mjs | grep -n RP.chocSubi` : l. 235, 239, 288, 289, 293, 314, 315) ; `git grep -n L_MEMOIRE 4b9f238 -- tests/` : Mémoire 2 n'est posée que dans ce fichier, et glyphes.test.mjs la pose sans monde. Réel | Trois essais seuls neufs (200fc57) qui passent par les appels du jeu. **Lampe en octants** (bloc de 480 cellules, observateur du laborantin, Vigilance 40) : aucun choc à l'annonce (tic 1 799) ; un choc de lampe au tic de la chute (3 599), aucun autre type ; la 2e chute (5 399) pose l'horloge {lampe, 3 599, 5 399, prevu 7 199, manques 0} sur le rectangle des cellules éclairées par cette chute, et elle gèle au tic 7 139 ; sans l'allèle, rien ; sous `sansIntervention`, rien. **Lampe qui brûle** (gisement de rayon 2 en (28, 20), lampe de rayon 4) : choc au tic 3 599, horloge à 5 399 sur le carré [24, 16, 32, 24] ; sans l'allèle, rien. **Coupe étrangère** (la rivale 2 sur le joueur 1, segment (18,5 ; 12)–(18,5 ; 17)) : l'entaille du tic 100 (aucune cellule ôtée) note un choc de coupe ; la coupe du tic 400 pose l'horloge {coupe, 100, 400, prevu 700} sur [16, 10, 21, 19] (rayon de coupe de la cible 1,5, arrondi à 2) ; sans l'allèle, rien | Copie de 4b9f238 (worktree `/home/user/e1-mut`) avec le fichier d'essais de 200fc57, une mutation à la fois, `nice -n 19 node --test tests/alleles-acte2.test.mjs` : appel ôté dans laborantin, 13 sur 14, « choc de lampe au tic 3 599 » ; dans bruler, 13 sur 14, même message ; dans couperEtranger, 13 sur 14, « choc de coupe au tic 100 ». Sans mutation : 14 sur 14 |
+| m1 : gel de 119 ou de 121 tics non pris | Avant : les pointes de Z lues après les tics 2 940 à 3 058 et `horlogeGele` au tic 3 061 seulement (contre-e1.md § 3) | Essai (3) « la zone gèle à prevu − 60 » renforcé (rien retiré, forme d'avant citée au commit 200fc57) : `horlogeGele` vaut 1 quand le tic 3 059 va être joué, aucune pointe dans Z après lui, `horlogeGele` vaut 0 au tic 3 060, et Z a des pointes dès ce premier tic dégelé | Même copie : `gel: 119`, 13 sur 14, « le tic 3 059 est encore gelé » ; `gel: 121`, 13 sur 14, « le tic 3 060 est dégelé » |
+| m2 : « sans l'allèle, l'horloge s'efface » non gardé | Ligne ôtée : 10 sur 10 (contre-e1.md § 3) | Essai seul neuf : sur `disqueNourri`, horloge de sel posée (chocs 100 et 200), gelée au tic 250 ; Mémoire remise à 0 : au tic suivant l'horloge est `horlogeNeuve()`, plus de gel, zone vide ; un choc de plus ne la repose pas | Même copie : la ligne `if (porteHorloge(org) === 0) { effacer(H); return; }` ôtée, 13 sur 14, « horloge à sa valeur de chargement » |
+| m3 : trois écarts au contrat absents d'« Au directeur » | § 6 d'avant : quatre points, sans l'état hors d'`evolution`, `finGel` et `gelDe`, ni le gel au transport | § 6, points 5 à 7, chacun avec sa mesure ou sa raison et une proposition ; point 8 pour n1 | Mesure du point 5 rejouée : les deux clés sous `evolution` dans une copie de 4b9f238, `node --test tests/journaux-j2.test.mjs` : 4 échecs sur 6 (« empreinte de la seconde 6 (tic 59) différente ») |
+| n1 (remarque) : la place `horloge` sans lecteur | — | Au directeur, § 6 point 8 | — |
+
+### 8.2 Ce qui reste un Choix (au directeur, § 6 point 3)
+
+Les essais de D1 et de m2 gardent les Choix de l'écart 4 tels qu'ils sont codés, sans les trancher : la zone de chaque
+source (rectangle des cellules éclairées ; carré du disque ; segment élargi du rayon de coupe de la cible) ; une entaille
+sans cellule ôtée compte comme coupe ; la lampe annoncée mais non tombée (`sansIntervention`) n'est pas un choc ;
+l'allèle ôté efface l'horloge mais garde `chocs` (un allèle rendu plus tard reprendrait les deux derniers chocs notés).
+Ce dernier point n'était pas écrit : proposition, effacer aussi `chocs` avec l'horloge si le directeur préfère qu'un
+allèle rendu reparte de rien. Un changement de Choix changera ces essais, refondus en citant leur forme d'avant.
+
+### 8.3 Suite complète, vérificateur, registres (sous charge)
+
+- `time nice -n 19 npm test` à 200fc57 (avec ce rapport et les registres, que `tests/verif-j3.test.mjs` lit) :
+  **1 737 essais, 1 731 passent, 6 échouent, 0 annulé, 0 sauté, 0 todo** ; les six sont la dette nommée (n° 364 et
+  365, coupe de tronc contournée et vraie boucle ; 467, exploration clairsemée ; 469 et 470, famines du tiers lointain
+  sur 5 et 20 graines ; 1645, « trésor : à deux nutriments … base de non-régression prise à 05807ab ») ; aucun
+  intermittent R2. 12 min 36 s de mur, 36 min 24 s de processeur, sous charge. 1 737 = 1 733 + les quatre essais neufs.
+- `tests/alleles-acte2.test.mjs` seul : 14 sur 14.
+- `nice -n 19 npm run verifier` : « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 196 fichiers, syntaxe
+  correcte » ; code 0.
+- `node tools/verif-j3.mjs --registre --cahier <cahier du J3>` : ok, 114 critères (5 passés, 5 en cours, 104 à faire) ;
+  J3-40 reste en cours.
+- `node tools/verif-j3.mjs --taches` : ok, aucune violation ; la ligne E1-1 de taches.md porte la reprise, la ligne de
+  la contre-épreuve son hash (4b9f238) ; l'attente « E1-1 » reste jusqu'à la seconde contre-épreuve (décision 83).
+- batteries/budget.md : ligne « E1 (corrections après contre-épreuve) », 0 run, ≈ 0,7 heure-cœur au conteneur (la
+  suite, 36 min de processeur ; douze passages d'un fichier d'essais pour les mutations, quelques secondes chacun ; les
+  journaux du J2 une fois ; sondes).
+
