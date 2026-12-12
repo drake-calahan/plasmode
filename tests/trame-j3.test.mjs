@@ -54,6 +54,7 @@ test('J3-19 (1) : champs 36 à 38 aux décalages, types et largeurs du § 5.4 ; 
     }
     assert.equal(d.champs[35].decalage, d.champs[34].decalage + d.champs[34].longueur, `${nom} : le champ 36 suit le champ 35`);
     assert.equal(d.champs[37].decalage + d.champs[37].longueur, 76 * N + 14964, `${nom} : fin des champs 36 à 38`);
+    // (tâche I2 : la trame ne finit plus au champ 38 ; la ligne suivante est inchangée, elle compare deux fonctions)
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // colonnes (§ 5.4)

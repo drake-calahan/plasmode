@@ -71,14 +71,16 @@ test('trame-j2 : 63·N + 13 812 octets (832 560 à 114 × 114, 695 220 à Éveil
     const N = W * H, d = F.disposition(W, H);
     assert.equal(d.champs[35].decalage, 63 * N + 13812, `${W} × ${H} : les champs du J2`);
     // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14580 » aux deux lignes
-    assert.equal(F.tailleTrame(W, H), 76 * N + 14964, `${W} × ${H}`);
-    assert.equal(d.taille, 76 * N + 14964, `${W} × ${H}`);
+    // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » aux deux lignes
+    assert.equal(F.tailleTrame(W, H), 78 * N + 17412, `${W} × ${H}`);
+    assert.equal(d.taille, 78 * N + 17412, `${W} × ${H}`);
   }
   assert.equal(F.disposition(114, 114).champs[35].decalage, 832560);
   assert.equal(F.disposition(104, 104).champs[35].decalage, 695220);
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « 1002276 » et « 836596 »
-  assert.equal(F.tailleTrame(114, 114), 1002660);
-  assert.equal(F.tailleTrame(104, 104), 836980);
+  // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 1002660 » et « 836980 »
+  assert.equal(F.tailleTrame(114, 114), 1031100);
+  assert.equal(F.tailleTrame(104, 104), 861060);
 });
 
 test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tableau du § 3.5', () => {
@@ -88,7 +90,8 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H;
     // (lot C2 du J3 : 38 champs avec ceux de l'acte II ; forme d'avant : « assert.equal(d.champs.length, 35, '35 champs') »)
-    assert.equal(d.champs.length, 38, '38 champs');
+    // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs.length, 38, '38 champs') »)
+    assert.equal(d.champs.length, 45, '45 champs');
     for (const l of lignes) {
       const c = d.champs[l.numero - 1], nom = `champ ${l.numero} (${l.champ}), ${W} × ${H}`;
       assert.equal(c.numero, l.numero, nom);
@@ -212,7 +215,8 @@ test('trame-j2 : docs/v2/trame.md relu contre trame-format.js, les 35 champs', (
   const lignes = lireTableau(readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'));
   // (lot C2 du J3 : le document porte aussi les champs 36 à 38 ; forme d'avant : « assert.equal(lignes.length, 35,
   // 'docs/v2/trame.md porte les 35 champs du § 3.5') »)
-  assert.equal(lignes.length, 38, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 38');
+  // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(lignes.length, 38, '… puis les champs 36 à 38') »)
+  assert.equal(lignes.length, 45, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 45');
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H;
     lignes.forEach((l, k) => {

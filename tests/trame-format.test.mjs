@@ -75,8 +75,11 @@ const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 
 // désormais à 63·N + 13 812, où commence le champ 36.
 function comparer(lignes, W, H, titres) {
   const d = F.disposition(W, H), N = W * H, n = lignes.length;
-  assert.ok(n === 19 || n === 35 || n === 38, `le tableau a 19 champs (J1), 35 (J2) ou 38 (acte II, partie 1), pas ${n}`);
-  assert.equal(d.champs.length, 38);
+  // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.ok(n === 19 || n === 35 || n === 38, …) ; assert.equal(d.champs.length, 38) » et,
+  // pour 38 lignes, « assert.equal(fin, d.taille, `… : la trame finit avec le champ 38`) » ; 38 lignes finissent
+  // désormais à 76·N + 14 964, où commence le champ 39
+  assert.ok(n === 19 || n === 35 || n === 38 || n === 45, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1) ou 45 (acte II), pas ${n}`);
+  assert.equal(d.champs.length, 45);
   let fin = 0;
   for (let k = 0; k < n; k++) {
     const l = lignes[k], c = d.champs[k], nom = `champ ${k + 1} (${l.champ}), maille ${W} × ${H}`;
@@ -101,7 +104,8 @@ function comparer(lignes, W, H, titres) {
   }
   if (n === 19) assert.equal(fin, 9788 + 59 * N, `maille ${W} × ${H} : les 19 champs du J1 finissent à 59·N + 9 788, où commence le champ 20`);
   else if (n === 35) assert.equal(fin, 13812 + 63 * N, `maille ${W} × ${H} : les 35 champs du J2 finissent à 63·N + 13 812, où commence le champ 36`);
-  else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 38`);
+  else if (n === 38) assert.equal(fin, 14964 + 76 * N, `maille ${W} × ${H} : les 38 champs finissent à 76·N + 14 964, où commence le champ 39`);
+  else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 45`);
 }
 
 const MAILLES = [[2, 2], [4, 6], [104, 104], [120, 90], [118, 118], [2, 1000], [1000, 2]];
@@ -120,12 +124,15 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
     // 695220, 'Éveil : 695 220 octets') »
     assert.equal(d.champs[35].decalage, 63 * N + 13812, `maille ${W} × ${H} : les champs du J2 font 63·N + 13 812 octets`);
     // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.taille, 76 * N + 14580, `maille … : 76·N + 14 580 octets`) »
-    assert.equal(d.taille, 76 * N + 14964, `maille ${W} × ${H} : 76·N + 14 964 octets`);
+    // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.taille, 76 * N + 14964, `maille … : 76·N + 14 964 octets`) »
+    assert.equal(d.champs[38].decalage, 76 * N + 14964, `maille ${W} × ${H} : le champ 39 commence à 76·N + 14 964 (85 d)`);
+    assert.equal(d.taille, 78 * N + 17412, `maille ${W} × ${H} : 78·N + 17 412 octets`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2');
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 836596, 'Éveil : 836 596 octets') »
-  assert.equal(F.tailleTrame(104, 104), 836980, 'Éveil : 836 980 octets');
+  // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 836980, 'Éveil : 836 980 octets') »
+  assert.equal(F.tailleTrame(104, 104), 861060, 'Éveil : 861 060 octets');
   // La lecture du tableau elle-même : une expression mal écrite est refusée, pas lue de travers.
   assert.deepEqual(expression('1 236 + 55N'), [1236, 55]);
   assert.deepEqual(expression('N'), [0, 1]);
@@ -152,6 +159,9 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // forme d'avant : la liste close sur epinglesJetons
     // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « retenue: ['Float32', 32, 6] »
     cellulesP: ['Float32', N, 3], tissus: ['Uint8', N, 1], retenue: ['Float32', 32, 9],
+    // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : la liste close sur retenue
+    relations: ['Int32', 4, 19], phage: ['Uint8', N, 1], sitesOrgane: ['Int32', 32, 16], ambitions: ['Int32', 1, 8],
+    selHab: ['Uint8', N, 1], objectifActe: ['Int32', 1, 8], apercuActe: ['Int32', 1, 8],
   };
   assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
@@ -164,7 +174,9 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     'territoire', 'contact', 'fantome', 'souches', 'intentionsAutres', 'feuilles', 'observateur', 'poussees', 'mercisCicatrices',
     'tableauBord', 'pioche', 'pause', 'structuresAutres', 'marques', 'contacts', 'epinglesJetons',
     // refondu au J3 (correction de C2, J3-19) : les champs 36 à 38 ; forme d'avant : la liste close sur epinglesJetons
-    'cellulesP', 'tissus', 'retenue']);
+    'cellulesP', 'tissus', 'retenue',
+    // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : la liste close sur 'retenue'
+    'relations', 'phage', 'sitesOrgane', 'ambitions', 'selHab', 'objectifActe', 'apercuActe']);
   assert.equal(d.parties.resteSol.decalage, 20 + 51 * N, 'resteSol suit les N octets de revele');
   assert.equal(d.parties.delieX.decalage, 1736 + 55 * N);
 

@@ -181,13 +181,16 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 63 * N + 13812);
   assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 695220);
   // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14580 » et « 836596 »
-  assert.equal(tailleTrame(monde.L, monde.H), 76 * N + 14964);
-  assert.equal(tailleTrame(monde.L, monde.H), 836980);
+  // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » et « 836980 »
+  assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17412);
+  assert.equal(tailleTrame(monde.L, monde.H), 861060);
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « new ArrayBuffer(836595) » refusé, trois « new ArrayBuffer(836596) » acceptés
-  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836979)]), RangeError);
+  // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(836979) » refusé, trois « new ArrayBuffer(836980) » acceptés
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861059)]), RangeError);
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836980)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695220)]), RangeError);
   assert.throws(() => creerEcrivain(monde, []), RangeError);
-  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(836980), new ArrayBuffer(836980), new ArrayBuffer(836980)]));
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861060), new ArrayBuffer(861060), new ArrayBuffer(861060)]));
 });
 
 test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {

@@ -42,7 +42,9 @@
 //   un tableau de N valeurs) et `retenue` (une liste de 32 lignes au plus, chacune [cran, plafond, colonie, équilibre,
 //   épuisement, prévu, N* de Cueillir, de Récolter, de Piller] (les trois dernières depuis la tâche I1b, décision 82 d ;
 //   une colonne non donnée vaut −1), null pour une ligne vide). Sans description, chaque ligne du champ 38 porte −1 partout, comme une
-//   trame écrite sans colonie (trame.js, ecrireJ3) ; les champs 36 et 37 valent 0.
+//   trame écrite sans colonie (trame.js, ecrireJ3) ; les champs 36 et 37 valent 0. Champs 43 à 45 (lot I2) : `selHab`
+//   (un nombre, une fonction (x, y, i) ou un tableau de N valeurs, sur toutes les cellules), `objectifActe` et
+//   `apercuActe` (une ligne de 8 entiers au plus) ; sans description, 0. Les champs 39 à 42 valent 0.
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -284,7 +286,8 @@ export function fabriquerTrame(d, tampon) {
   }
   // 36 à 38. Champs de l'acte II (lot I1, J3-85).
   const j3 = d.j3 ?? {};
-  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
+  // (lot I2 : selHab, objectifActe et apercuActe, champs 43 à 45 ; les champs 39 à 42 restent à 0)
+  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue', 'selHab', 'objectifActe', 'apercuActe'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
   if (j3.cellulesP !== undefined) {
     const v = j3.cellulesP;
     if (estTableau(v)) {
@@ -310,6 +313,21 @@ export function fabriquerTrame(d, tampon) {
       if (l.length > P.retenue.largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans retenue, ${P.retenue.largeur} au plus`);
       for (let c = 0; c < P.retenue.largeur; c++) ecrire('retenue', r * P.retenue.largeur + c, l[c] ?? -1);
     });
+  }
+  // 43 à 45 (lot I2) : selHab, un nombre ou une fonction (x, y, i) sur toutes les cellules, ou un tableau de N valeurs ;
+  // objectifActe et apercuActe, une ligne de 8 entiers au plus (les colonnes non données à 0)
+  if (j3.selHab !== undefined) {
+    const v = j3.selHab;
+    if (estTableau(v)) {
+      if (v.length !== N) throw new RangeError(`fabrique : selHab de ${v.length} valeurs, N = ${N}`);
+      for (let i = 0; i < N; i++) ecrire('selHab', i, v[i]);
+    } else for (let i = 0; i < N; i++) { const x = i % W, y = (i - x) / W; ecrire('selHab', i, valeur(v, x, y, i)); }
+  }
+  for (const nom of ['objectifActe', 'apercuActe']) {
+    const l = j3[nom];
+    if (l === undefined) continue;
+    if (!estTableau(l) || l.length > P[nom].largeur) throw new RangeError(`fabrique : ${nom}, une ligne de ${P[nom].largeur} entiers au plus`);
+    for (let c = 0; c < l.length; c++) ecrire(nom, c, l[c]);
   }
   return t;
 }
