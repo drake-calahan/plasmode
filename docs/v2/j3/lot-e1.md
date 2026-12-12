@@ -227,3 +227,146 @@ allèle rendu reparte de rien. Un changement de Choix changera ces essais, refon
   suite, 36 min de processeur ; douze passages d'un fichier d'essais pour les mutations, quelques secondes chacun ; les
   journaux du J2 une fois ; sondes).
 
+
+## 9. Seconde partie (E1b)
+
+Décision 87 du cahier du J3 : E1b fait les restes de C1e (84 a, b, c, d), d'I1b (85 c) et d'E1 (86 h, j), puis la
+seconde partie du lot (86 k) : Autotomie, Quorum, Trésor gonflé, Arborescence, dans cet ordre, chacune essai d'abord,
+J3-40 (3) mesuré règle par règle. Anastomose, Phototrophe et Symbiose ne sont pas faites (§ 9.3). Aucun run de CI,
+aucune poussée vers `essais/**` ni `batteries/**`. Toutes les durées sont sous charge (4 cœurs partagés, `nice -n 19`).
+
+### 9.1 Commits (dans l'ordre, sur `j3`, après e06bd5c)
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 97afe37 | essais seuls | 84 (a) : les trois mineurs m1, m2, m3 de contre-c1e (tests/tissus-passifs.test.mjs). Aucune règle ne change ; ils passent ; pris sous leur mutation (C1m1 à C1m3, § 9.5) |
+| 70858ca | essai seul | 84 (b) : gaine-candidat.mjs refuse une copie à la règle de C1b (tests/outils-diagnostic.test.mjs) ; vu en échec avant 1e429a3 |
+| 1e429a3 | outil | 84 (b) : la branche « c1b » de tools/sondes/gaine-candidat.mjs est retirée ; errata du § 14.2 de lot-c1.md (la colonne se rejoue à d78e196) |
+| 86a241c | essai seul | 85 (c) : deux images qui ne diffèrent que par N\*, la seconde ligne d'aperçu relue (tests/feuilles-acte2.test.mjs) ; pris sous la mutation I1m1 |
+| c76e43d | essai seul | 86 (h) : quand Mémoire 2 est ôté, `horloge` et `chocs` s'effacent tous deux ; vu en échec avant f701d75 |
+| f701d75 | code | 86 (h) : regles-propres.js (`horlogeInterne`), modele.md § 3.17 |
+| 82f9e38 | essai seul | 86 (j) : fumée de tools/sondes/mutations-e1.mjs (tests/outils-diagnostic.test.mjs) ; vu en échec avant 5e78018 |
+| 5e78018 | outil | 86 (j) : tools/sondes/mutations-e1.mjs, M1 à M6 du § 8.1, sur le modèle de mutations-i1.mjs |
+| 562ce05 | registre | 84 (c) : la ligne R2 de dette.md passe au lot Z1 |
+| 79f92af | essais seuls | Autotomie, 5 essais ; vus en échec sur 562ce05 : 5 sur 5 |
+| de2272a | code | Autotomie : `placeJeu` (regles-propres.js), rendre.js, corps.js, tissu.js ; un essai du J2 refondu une fois (§ 9.4, écart 1) |
+| 3c261db | essais seuls | Quorum, 4 essais ; vus en échec sur de2272a : 3 sur 4 (l'essai du seuil de 30 cellules passe avant comme après : à 20 cellules, rien) |
+| bad1db8 | code | Quorum : coeur.js (`quorum`, `coeursProvisoires`, `fondreCoeur`, `oterCoeur`) |
+| 78a4127 | essais seuls | Trésor gonflé, 4 essais ; vus en échec sur bad1db8 : 3 sur 4 (l'essai de déterminisme passe avant) |
+| 6c3bd84 | code | Trésor gonflé : coeur.js (`plafondCoeur`, `brulerTresorsGonfles`), poussee.js |
+| bb5a81d | essais seuls | Arborescence, 3 essais ; vus en échec sur 6c3bd84 : l'anneau et la scène avec obstacle (« meilleure note, côté 7, Arborescence : pointe » ; 9 boucles fermées avec la greffe) ; l'entretien × 0,85 passe avant (appliquerJeu d'E1) |
+| 5195c2d | code | Arborescence : pointes.js (`ARBO_PAS`, `arboExclue`), croissance.js |
+| 05eb1b9 | essai ajouté | Arborescence : la borne de 20 pas au pas près (19, 20, 21, 22 pas), après le code (écart 2) |
+| 6934fde | outil | mutations-e1.mjs : C1m1 à C1m3, I1m1, H86h et A1 à A4, Q1 à Q3, T1 à T4, R1 à R6 |
+| 12786ab | essai ajouté | Arborescence : la revue au tic de la naissance ; R5 survivait (écart 2) |
+
+84 (d) : la contre-épreuve de C1e (contre-c1e.md, e740a54) est inscrite à taches.md comme celle de la tâche C1-8 ; sa
+ligne y était déjà, la mention de la décision y est ajoutée. Le hash de la seconde contre-épreuve d'E1 (8962040, et
+e06bd5c pour sa lecture de la CI) est reporté à sa ligne.
+
+### 9.2 J3-40 (3), (4), (5), règle par règle
+
+Les quatre règles lisent le jeu de la cellule par `placeJeu` (regles-propres.js ; modele.md § 3.18) : le sauvage tant
+que `org.P` fait foi, le jeu du corps, ou celui de la cellule pendant une onde d'expression. Chaque règle a ses essais
+de scène (point 3), la matière à 1e-12 par k à chaque tic (point 4) et l'empreinte à 3 000 tics avec un instantané pris
+pendant l'effet (point 5). Fichier `tests/alleles-acte2.test.mjs` à 12786ab : 33 sur 33, 21,4 s de mur, 23,5 s de
+processeur.
+
+| Règle | Essais | Ce qui est tenu (sortie des essais) | Durée des essais |
+|---|---|---|---|
+| Autotomie (Reproduction 3) | 5 | Fonte de Rétracter : part rendue en 150 tics 0,7357 sans l'allèle, 0,8736 avec, égale à 0,95 × (1 − (1 − dt/τM)^150) à 1e-12 ; sous mMort, la voisine reçoit 0,95 ; aperçu 0,95 × (1 − e^−3) × M ; cellule déliée à jeun : la faim × 2, la résorption inchangée ; scène de référence graine 1, branche T1 rendue au tic 1 500 : recyclé / pertes en 180 tics 1,877 sauvage, 2,248 avec l'allèle ; empreinte à 3 000 tics, instantané au tic 1 540 | 2,1 s |
+| Quorum (Conduction 3) | 4 | Corps délié de 30 cellules sans gisement : cœur provisoire au 180e tic, jamais sans l'allèle ; à 20 cellules, rien ; à la fonte (acte 0), le trésor du provisoire brûle (pertes) au lieu de passer au cœur 0 ; matière ; empreinte, instantané au tic 400 | 0,8 s |
+| Trésor gonflé (greffe 2) | 4 | Plafond × 1,5 aux actes 1 à 3 (acte 0 : sans plafond) ; Poussée jusqu'à 60 S (40 sans la greffe) ; 2 % du trésor brûlés aux tics ≡ 59 (mod 60), aux pertes ; disqueNourri de 60 cellules à 120 s : trésor 15,00 S sauvage, 22,05 S avec la greffe ; empreinte, instantané au tic 1 000 | 0,8 s |
+| Arborescence (greffe 1) | 5 | Anneau : à 23 pas, la pointe n'entre pas (les deux règles des pointes), à 19 pas si ; borne au pas près (20 non exclue, 21 exclue) ; revue à la naissance ; entretien des veines × 0,85 (× 0,9775 avec l'Arythmie) ; scène avec obstacle, graine 7, 600 s : 5 naissances ferment une boucle de plus de 21 cellules sans la greffe, 0 avec ; matière ; empreinte, instantané au tic 1 500 | 10,9 s |
+
+J3-40 reste « en cours » : cinq règles propres sur huit livrées (Horloge interne, Autotomie, Quorum, Trésor gonflé,
+Arborescence) ; les trois autres viennent avec la Fusion et la lumière (décision 86 k).
+
+### 9.3 Non fait
+
+- Anastomose, Phototrophe et Symbiose : hors de la tâche (décision 86 k, partie 2 rangs 13 et 18).
+- Les seuils de J3-50 (Quorum ≥ 30 % de cellules sauvées, Autotomie ≥ 15 % de matière rendue, Arborescence ≥ 15 %
+  d'entretien en moins et aucune Boucle, Trésor gonflé ≥ 15 % de trésor tenu) ne sont pas jugés ici : ils sont d'un autre
+  critère et d'un autre lot. Les sorties du § 9.2 n'en tiennent pas lieu.
+- Le coût de `arboExclue` (une recherche en largeur, bornée à 20 pas, par pointe qui note) n'est pas mesuré au banc ;
+  il ne joue qu'avec la greffe.
+
+### 9.4 Écarts
+
+1. **Un essai du J2 refondu dans le commit du code** (de2272a, Autotomie) : l'assertion « pertes du délié doublées »
+   (la faim et la résorption doublées) devient « pertes du délié : la faim en plus » ; le cahier dit kFaim × 2, la
+   résorption ne change pas. L'ancienne forme est citée en commentaire à côté de l'essai. Elle aurait dû partir dans le
+   commit des essais.
+2. **Deux essais écrits après le code** (05eb1b9 et 12786ab, Arborescence) : la borne de 20 pas au pas près, et la revue
+   au tic de la naissance, que la mutation R5 montrait sans garde (0 échec sur 32). Les deux passent à leur commit ; R5
+   est prise depuis (§ 9.5).
+3. **Méthode** : une suite complète lancée à bad1db8 a été invalidée (la copie de travail a changé de commit pendant le
+   run) ; elle a été relancée, et la suite de 5195c2d est celle qui compte (§ 9.6).
+
+Choix, à confirmer (§ 9.7) : la lecture du jeu par cellule ; pour le Quorum, les 180 tics et le droit gardés, 30
+cellules comptées à la naissance, le drapeau lu à la cellule `plusGrossesVeines`, et le trésor brûlé à la fonte de tout
+cœur provisoire dont la cellule porte le drapeau, y compris un cœur né sur un gisement ; pour le Trésor gonflé, le
+plafond de tous les cœurs, provisoires compris, « par pouls » lu aux tics ≡ 59 (mod 60) pour tous les nutriments, la
+Poussée lue au cœur qui paie ; pour l'Autotomie, l'aperçu qui suit ; pour l'Arborescence, la distance par les pas
+ouverts entre cellules de l'organisme, « son corps » le champ `corps` plus les cellules nées depuis le dernier
+`composerCorps`, un autre corps du même organisme rejoint sans exclusion, la revue au tic de la naissance, et deux
+naissances du même tic non revues l'une contre l'autre.
+
+### 9.5 Mutations (tools/sondes/mutations-e1.mjs, décisions 78 f et 86 j)
+
+`nice -n 19 node tools/sondes/mutations-e1.mjs /home/user/e1b-mut2 --json`, dans une copie jetable de 12786ab (git
+worktree), une mutation à la fois, ses essais nommés seulement : **28 sur 28 prises**, 9 min 23 s de processeur, 8 min
+25 s de mur. `--verifier` sur le dépôt : chaque motif trouvé une fois, code 0.
+
+| Mutation | Ce qu'elle change | Échecs | Essai qui la prend |
+|---|---|---|---|
+| M1, M2, M3 | appel de `chocSubi` ôté (laborantin, bruler, couperEtranger) | 1 sur 33 chacune | les trois sources de chocs de l'Horloge |
+| M4, M5 | gel de 119, de 121 tics | 1 sur 33 chacune | « la zone gèle à prevu − 60 » |
+| M6 | horloge gardée sans l'allèle | 2 sur 33 | les deux essais de l'allèle ôté |
+| C1m1, C1m2, C1m3 | mineurs m1 à m3 de contre-c1e (84 a) | 1 sur 30 chacune | « J3-04, décision 84 (a), m1 » (m2, m3) |
+| H86h | les chocs gardés sans Mémoire 2 (86 h) | 1 sur 33 | « décision 86 h » |
+| I1m1 | clé du cache des boutons sans N\* (85 c) | 1 sur 10 | « décision 85 (c) » |
+| A1, A2, A3 | recyclage sauvage 0,8 à la fonte, au legs, dans l'aperçu | 1 sur 33 chacune | les essais de la fonte, de mMort, de l'aperçu |
+| A4 | faim d'une cellule déliée sans `faimDelie` | 1 sur 33 | « une cellule déliée à jeun » |
+| Q1 | plus de cœur provisoire sans gisement | 2 sur 33 | Quorum (3) et (4, 5) |
+| Q2 | à la fonte, le trésor passe à l'autre cœur | 1 sur 33 | « à sa fonte » |
+| Q3 | seuil de 30 cellules à 20 | 1 sur 33 | « doit compter 30 cellules » |
+| T1, T2 | plafond sans facteur ; Poussée au plus 40 S | 1 sur 33 chacune | plafond × 1,5 ; Poussée 60 S |
+| T3, T4 | 1 % brûlé ; brûlé aux tics ≡ 0 | 1 sur 33 chacune | « à chaque pouls » |
+| R1, R2 | exclusion ôtée de la meilleure note, du cap continu | 1 sur 33 chacune | l'anneau |
+| R3, R4 | borne à 21, à 19 pas | 1 sur 33 chacune | « la borne au pas près » |
+| R5 | revue à la naissance ôtée | 1 sur 33 | « née entre la note et la naissance » |
+| R6 | les cellules de corps 0 ne comptent plus | 2 sur 33 | scène avec obstacle ; revue à la naissance |
+
+Une première passe des 17 mutations des règles, à 6934fde (32 essais), en prenait 16 : R5 survivait, 0 échec sur 32.
+L'essai de 12786ab la prend (écart 2).
+
+### 9.6 Suite complète, vérificateur, registres
+
+SUITE_E1B
+
+### 9.7 Au directeur
+
+1. **Points 86 (a) à (g) adoptés.** Le code les tenait déjà : 41 places, GREFFES à trois entrées (4 à 7 réservés),
+   première pioche du J2, `horloge` et `chocs` hors d'`evolution` avec `finGel` et `gelDe`, gel au transport, place
+   `horloge` sans lecteur, Choix de l'Horloge. Aucun essai ni code n'a changé pour eux.
+2. **Lecture du jeu par cellule** (`placeJeu`) pour les quatre règles, et non par le génome comme l'Horloge (86 f).
+   Raison : ce sont des places du jeu (§ 2.2) qui changent des grandeurs lues aux cellules (recyclage, kFaim, plafond,
+   Poussée, entretien), et l'onde d'expression doit les faire passer cellule par cellule comme les autres places.
+   Proposition : l'écrire au § 2.2.
+3. **Quorum.** (a) 180 tics et droit gardés, comme le cœur provisoire sur gisement. (b) 30 cellules comptées au tic de la
+   naissance ; un corps qui rétrécit ensuite suit les règles ordinaires de la fonte. (c) Le drapeau est lu à la cellule
+   où naîtrait le cœur. (d) Tout cœur provisoire dont la cellule porte le drapeau brûle son trésor à la fonte, même né
+   sur un gisement. Proposition : confirmer (a) à (c) ; pour (d), confirmer, ou restreindre aux cœurs nés par le Quorum,
+   ce qui demande un état neuf du cœur (déclaré, instantané, empreinte).
+4. **Trésor gonflé.** « Par pouls » est lu aux tics ≡ 59 (mod 60), le pas de migration, pour chaque nutriment, aux pertes
+   de l'organisme ; le plafond × 1,5 vaut pour tous les cœurs, provisoires compris ; la Poussée lit le jeu à la cellule
+   du cœur qui paie. Proposition : confirmer.
+5. **Arborescence.** La distance est le nombre de pas ouverts entre cellules de l'organisme (une diagonale fermée par un
+   mur ou un autre organisme ne compte pas) ; « son corps » est le champ `corps` (une cellule née depuis le dernier
+   `composerCorps` en est) ; rejoindre un autre corps du même organisme reste permis ; deux naissances du même tic ne se
+   revoient pas l'une l'autre. Mesure : sur la scène avec obstacle, 0 boucle de plus de 21 cellules fermée en 600 s
+   (5 sans la greffe). Le cahier dit « aucune Boucle ne se ferme » : l'essai compte les naissances qui ferment un cycle
+   de plus de 21 cellules dans le corps, plutôt que le détecteur des structures. Proposition : accepter cette mesure
+   pour J3-40 (3), et laisser au critère de J3-50 le compte des Boucles.
+6. **J3-40 reste « en cours »** jusqu'à Anastomose, Phototrophe et Symbiose (décision 86 k).

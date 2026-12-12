@@ -1181,6 +1181,30 @@ gelées au transport comme celles d'un délié, mC × 0,5 au tissu), choc ou non
 tic suivant (décision 86 h du J3 : un allèle rendu repart de rien). `chocs` et `horloge` sont deux clés à part de
 `etatJ2` (pas dans `evolution`, que l'empreinte hache en entier : les journaux du J2 gardent leur empreinte).
 
+### 3.18 Autotomie, Quorum, Trésor gonflé, Arborescence (`evolution/regles-propres.js`, jalon 3, lot E1b)
+
+Cahier du jalon 3, partie 3 § 2.2 et § 2.4 ; J3-40 (3), décision 86 k (une règle à sa livraison). Ces quatre règles
+lisent le jeu de la cellule, et non le génome comme l'Horloge : `placeJeu(monde, org, i, p)` rend la place `p` du jeu
+sauvage quand `org.P` fait foi (mode 0 de `modeJeu`, appels.js), celle du jeu du corps (mode 1), celle du jeu de la
+cellule i pendant une onde d'expression (mode 2), sans allocation. **Autotomie** (Reproduction 3 ; places `recyclage`
+0,95 et `faimDelie` 2) : la fonte de Rétracter rend au corps `recyclage` du jeu au lieu de 0,8 (rendre.js, `fonteRendre` ;
+l'aperçu `apercuRendre` suit), une cellule rendue qui meurt lègue avec ce recyclage (corps.js, `leguer`), et une cellule
+déliée à jeun s'autodigère avec kFaim × `faimDelie` (tissu.js ; la résorption ne change pas). **Quorum** (Conduction 3 ;
+place `quorum`) : un corps délié qui a ses 180 tics et son droit reçoit un cœur provisoire sans gisement s'il compte 30
+cellules au moins et si le jeu de la cellule où naîtrait le cœur (`plusGrossesVeines`) porte le drapeau ; à la fonte d'un
+cœur provisoire dont le jeu de la cellule porte le drapeau, son trésor brûle (`monde.brule`, `cumul.pertes`) au lieu de
+passer à l'autre cœur (coeur.js, `fondreCoeur`, `oterCoeur`). **Trésor gonflé** (greffe 2 ; `plafondTresor` 1,5, `poussee`
+60) : le plafond de chaque cœur, provisoire compris, est multiplié par `plafondTresor` du jeu de sa cellule
+(`plafondCoeur`) ; la Poussée prend jusqu'à `poussee` S au cœur qui paie (poussee.js) ; à chaque pouls (tics ≡ 59 mod 60,
+fin de l'étape des cœurs), 2 % du trésor de chaque cœur dont le jeu porte `greffeTresor` brûlent, pour chaque nutriment
+(`brulerTresorsGonfles`). **Arborescence** (greffe 1 ; `entretienVeine` × 0,85 par `appliquerJeu`, drapeau
+`greffeArbo`) : une pointe n'admet pas une voisine libre j qui touche une cellule k de son corps (champ `corps`, une
+cellule née depuis le dernier `composerCorps` comptée) à plus de 20 pas (`ARBO_PAS`) de la pointe dans le corps
+(`arboExclue`, pointes.js : recherche en largeur par les pas ouverts entre cellules de l'organisme, arrêtée à 20) ; elle
+joue dans les deux règles des pointes (meilleure note, cap continu) et se revérifie à la naissance (croissance.js, phase 1 :
+la pointe s'éteint comme devant une voisine prise), la note pouvant dater de trois tics. Rejoindre un autre corps de
+l'organisme reste permis. Anastomose, Phototrophe et Symbiose viennent avec la Fusion et la lumière (décision 86 k).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
