@@ -451,7 +451,9 @@ export function placeCarteGrande(d) {
 export function piocheModele(vue, d, { focus = -1, defilement = 0, planche = 'A', grande = false } = {}, chiffres = null) {
   const p = piocheDe(vue), m = marquesDe(vue);
   const cartes = cartesPioche(d, p.nombre, defilement).map(c => {
-    const k = contenuCarte(p, c.k, planche, chiffres), t = c.l - 2 * CARTE_MARGE;
+    // (décision 93 c du J2) la vignette de la petite carte montre B, l'allèle : en A, les vignettes étaient toutes la même
+    // image du sauvage ; la carte en grand garde la bascule A/B (§ 5.6)
+    const k = contenuCarte(p, c.k, 'B', chiffres), t = c.l - 2 * CARTE_MARGE;
     // la vignette de la planche : ce qui reste de la carte sous ses textes, carrée, au plus la largeur du texte
     const reste = c.h - 2 * CARTE_MARGE - CARTE_NOM - CARTE_LIGNE * (lignesTexte(k.revers, t) + lignesTexte(k.apercu, t)) - 2 * CARTE_ECART - (k.fantome ? CARTE_FANTOME : 0);
     return { ...c, ...k, vignette: Math.max(0, Math.floor(Math.min(t, reste))) };

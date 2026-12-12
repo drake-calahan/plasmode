@@ -357,7 +357,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           e.style.left = px(c.x); e.style.top = px(c.y); e.style.width = px(c.l); e.style.height = px(c.h);
           if (P.focus === c.k) e.style.borderColor = '#ece5d0';
           const n = creer('div', null, null, e); n.textContent = c.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
-          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (A ou B) : la toucher ouvre la
+          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (B, l'allèle : décision 93 c du J2) : la toucher ouvre la
           // carte comme ailleurs sur elle ; la bascule A et B se fait sur la planche de la carte en grand
           if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = c.revers; r.style.marginBottom = '6px'; }
           if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = c.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
