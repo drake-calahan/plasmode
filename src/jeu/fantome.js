@@ -17,6 +17,7 @@ import { COMMANDES } from '../logique/commandes.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
+import { distanceDansCorps, PRIX_PAS_COEUR } from '../logique/coeur.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31. */
 export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500 });
@@ -55,7 +56,8 @@ function creerContexte(P) {
     direct: new Uint8Array(N),       // effet direct : bit 0 meurt, bit 1 tombe
     region: new Uint8Array(N),
     termes0: new Float64Array(4), termes1: new Float64Array(4), humeur0: new Int32Array(8),
-    trame: { bits: new Uint8Array(N), entiers: new Int32Array(4), reels: new Float32Array(8) },
+    // acte : le champ 45 (apercuActe, lot I2), recopié par republierTrame
+    trame: { bits: new Uint8Array(N), entiers: new Int32Array(4), reels: new Float32Array(8), acte: new Int32Array(8) },
     options: { fantome: null, carte: null },
     copie: { region: null },
     morts: new Int32Array(N), chutes: new Int32Array(N),
@@ -70,6 +72,8 @@ function creerContexte(P) {
     tics: FANTOME.tics, joues: 0, milieu: false, fini: true, annule: false, moyenneTic: 0,
     regionCellules: 0, region: c.region, nMorts: 0, nChutes: 0, humeur: 0,
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
+    // l'aperçu de l'acte de l'acte II (champ 45 ; lot I2) : code (0 sans acte de l'acte II), cible, pas, pas restants
+    acteCode: 0, acteCible: -1, actePas: 0, acteReste: -1,
   };
   return c;
 }
@@ -139,6 +143,7 @@ export function lancerFantome(P, commande, options) {
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
   F.refus = refusDuJoueur(m, c);
+  apercuActe(m, F, c);
   effetDirect(C, F);
   // la région de l'acte (§ 6.3) ; au-delà de celluleMax cellules vivantes, le fantôme complet
   C.region.fill(0); F.regionCellules = 0;
@@ -158,6 +163,27 @@ export function lancerFantome(P, commande, options) {
   // le premier tic reste au milieu : avancerFantome le finit (lancerFantome ne joue aucune étape du corps)
   F.milieu = true;
   return F;
+}
+
+// Le champ 45 (lot I2 ; partie 5 § 2.5) au lancement, dans la jumelle où la commande vient d'être appliquée : pour
+// deplacerCoeur, la cible (y·L + x ; −1 hors de la maille) et le nombre de pas dans le corps jusqu'à elle (0 refusée) ;
+// les pas restants se lisent à la fin du fantôme (conclure). Les autres actes de l'acte II viendront avec leurs lots.
+function apercuActe(m, F, c) {
+  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1;
+  if (c === null || c.type !== 'deplacerCoeur') return;
+  F.acteCode = COMMANDES.deplacerCoeur;
+  const L = m.L;
+  if (Number.isInteger(c.x) && Number.isInteger(c.y) && c.x >= 0 && c.y >= 0 && c.x < L && c.y < m.H) F.acteCible = c.y * L + c.x;
+  if (F.refus !== 0) { F.acteReste = 0; return; }
+  const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
+  F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
+}
+
+// les pas qui restent au cœur à la fin du fantôme (deplacerCoeur), dans la jumelle : 0 arrivé ou arrêté
+function resteActe(m, F) {
+  if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0) return;
+  const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
+  F.acteReste = H !== undefined && H.deplacement.actif === 1 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
 }
 
 // la fin du premier tic de la jumelle, après les commandes (comme monde.js, avancer ; les événements ne sont pas gardés)
@@ -379,6 +405,7 @@ function conclure(C, F) {
   let h = 0;
   for (let o = 2; o < m.organismes.length && o < C.humeur0.length; o++) if (F.cible === 0 || F.cible === o) h += m.organismes[o].humeur[0] - C.humeur0[o];
   F.humeur = h;
+  resteActe(m, F);
   void t1;
   F.statut = PRET; F.fini = true;
 }
@@ -405,13 +432,19 @@ export function resultatFantome(F) {
  * la région du fantôme local. Sans allocation.
  */
 export function ecrireFantome(P, F) {
-  const C = contexte(P), T = C.trame, b = T.bits, e = T.entiers, r = T.reels, N = C.N;
+  const C = contexte(P), T = C.trame, b = T.bits, e = T.entiers, r = T.reels, a = T.acte, N = C.N;
   if (F.annule || F.statut === AUCUN) {
-    b.fill(0); e.fill(0); r.fill(0);
+    b.fill(0); e.fill(0); r.fill(0); a.fill(0);
     republierTrame(P, C.options);
     return;
   }
   const vu = C.vu, region = C.region, direct = C.direct;
+  // champ 45 (lot I2) : l'aperçu de l'acte de l'acte II, 0 sans acte ; x à −1 tant que le fantôme calcule
+  a.fill(0);
+  if (F.acteCode !== 0) {
+    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini ? F.acteReste : -1;
+    a[6] = 1000 * PRIX_PAS_COEUR * F.actePas; a[7] = F.refus;
+  }
   if (!F.fini) {
     let n0 = 0, n1 = 0;
     for (let i = 0; i < N; i++) {

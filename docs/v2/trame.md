@@ -209,7 +209,9 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 - **Acte II (champs 39 à 45, lot I2).** 39 à 42 restent à 0. `ecrireJ3` écrit le champ 43 (sel sur les cases révélées,
   hab des cellules du joueur) et le champ 44 (`colonnesObjectifActe` de lieux/objectifs-acte2.js, depuis l'objectif du
   lieu et son état), et remet le champ 45 à 0 ; une trame republiée avec un fantôme de l'acte II (`republierTrame(P,
-  { fantome })`, `fantome.acte`) y recopie les 8 entiers de l'aperçu (fantome.js, `ecrireFantome`).
+  { fantome })`, `fantome.acte`) y recopie les 8 entiers de l'aperçu (fantome.js, `ecrireFantome`). Pour
+  `deplacerCoeur`, le fantôme compte les pas dans la jumelle au lancement (k1) et ceux qui restent à sa fin (x, −1 tant
+  qu'il calcule) ; le coût est 2 000 × k1 ; un refus prévu porte sa raison, sans pas ni coût.
 - **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
   `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
 

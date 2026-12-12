@@ -324,6 +324,9 @@ export function republierTrame(P, { fantome = null, carte = null } = {}) {
     const pa = v.pause, af = v.additionFantome, fe = fantome.entiers, fr = fantome.reels;
     for (let c = 1; c < pa.length; c++) pa[c] = fe[c]; pa[PA_REPUBLIEE] = 1;
     for (let c = 0; c < af.length; c++) af[c] = fr[c];
+    // champ 45 (apercuActe, lot I2) : l'aperçu de l'acte de l'acte II, s'il y en a un (fantome.js) ; 0 sinon (ecrireJ3)
+    const aa = v.apercuActe, fa2 = fantome.acte;
+    if (fa2 !== undefined) for (let c = 0; c < aa.length; c++) aa[c] = fa2[c];
   }
 }
 
