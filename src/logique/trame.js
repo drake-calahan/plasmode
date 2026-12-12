@@ -468,7 +468,8 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     let tresor = 0;
     if (x.etat.coeurs !== undefined) for (let h = 0; h < x.etat.coeurs.length; h++) tresor += x.etat.coeurs[h].tresor[0];
     so[b] = o; so[b + 1] = x.etatJ2.souche; so[b + 2] = per; so[b + 3] = H0 !== null ? H0.prochain - per : -1;
-    so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6;
+    // (lot E1 du J3, partie 3 § 2.10 et § 5.4 : les glyphes Métabolisme, bits 8-9, et Reproduction, bits 10-11)
+    so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6 | (g[4] & 3) << 8 | (g[7] & 3) << 10;
     so[b + 5] = o === 1 ? 0 : x.humeur[0];
     so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3);
     so[b + 7] = vues; so[b + 8] = x.etat.bilan !== undefined ? milliemes(x.etat.bilan.matiere[0]) : 0; so[b + 9] = milliemes(tresor);

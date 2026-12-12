@@ -167,7 +167,8 @@ export const CONTACT_SANS_PERTE = 255;
 /** Champ 22 : bit 0 meurt, bit 1 tombe, bit 2 dans la région du fantôme ; aperçu de Plasticité sur 2 bits par arête E, S, SE,
  * SO, à partir du bit FA_APERCU_DECALAGE (0 rien, 1 hausse, 2 baisse, 3 stable). */
 export const FA_MEURT = 1, FA_TOMBE = 2, FA_REGION = 4, FA_APERCU_DECALAGE = 3;
-/** Champ 23, 4 lignes par numéro d'organisme : numéro, souche, période, phase, allèles visibles, Humeur, état (bits),
+/** Champ 23, 4 lignes par numéro d'organisme : numéro, souche, période, phase, allèles visibles (bits 0-1 Plasticité, 2-3
+ * Rythme, 4-5 Largeur, 6-7 Paroi, 8-9 Métabolisme, 10-11 Reproduction : lot E1 du J3), Humeur, état (bits),
  * cellules vivantes, matière totale (millièmes de S), trésor S (millièmes) ; ligne à VIDE pour une souche jamais vue. */
 export const SO_NUMERO = 0, SO_SOUCHE = 1, SO_PERIODE = 2, SO_PHASE = 3, SO_ALLELES = 4, SO_HUMEUR = 5, SO_ETAT = 6, SO_CELLULES = 7,
   SO_MATIERE = 8, SO_TRESOR = 9, SO_LARGEUR = 10, SO_LIGNES = 4;
