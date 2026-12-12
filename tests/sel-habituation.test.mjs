@@ -199,8 +199,9 @@ test('J3-61 (1), décision 89 (g) : etatJ2.autodigestion[k] reçoit exactement l
     assert.ok(proche(org.etatJ2.autodigestion[k], perte), `k ${k} : autodigestion ${org.etatJ2.autodigestion[k]} contre ${perte}`);
     assert.ok(proche(org.etatJ2.autodigestion[k], cu.pertes[k] - p0[k]), `k ${k} : la même part que les Pertes (comptée dedans)`);
   }
-  const s = instantane(monde), b = creerMonde({ largeur: 9, hauteur: 9, graine: 1, nutriments: 2 });
-  installerRegles(b, { structures: false });
+  // (forme de 49807ef : un monde vide en cible, refusé par restaurer, « instantané d'un autre nombre d'organismes » ;
+  // la cible est une seconde cellule isolée, aux mêmes organismes)
+  const s = instantane(monde), b = celluleIsolee(0.25).monde;
   restaurer(b, s);
   assert.deepEqual(Array.from(b.organismes[org.id].etatJ2.autodigestion), Array.from(org.etatJ2.autodigestion), 'l\'instantané porte le cumul');
 });
