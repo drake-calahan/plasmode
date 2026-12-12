@@ -378,3 +378,20 @@ test('décision 93 (c) du J2, contre-d92 défaut 7 : à la souris (1 280 × 720)
   assert.deepEqual(cartesPioche(disposition(823, 707, { j2: true }), 5, 0).map(c => c.x), [19.5, 217.5, 415.5, 613.5]);
   assert.deepEqual(cartesPioche(disposition(369, 905, { j2: true }), 5, 0).map(c => [c.x, c.y]).slice(0, 2), [[8.5, 80], [188.5, 80]]);
 });
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md, défaut 6 :
+// la carte en grand avait un fond rgba(24, 20, 15, 0.98), et les noms et revers des petites cartes se devinaient sous sa
+// table et sous la planche A. Son fond est opaque (alpha 1, ou une couleur sans alpha).
+// Mutation qui le fait échouer : le fond rgba(24,20,15,0.98) (la forme d'avant).
+test('décision 93 (c) du J2, contre-d92 défaut 6 : la carte en grand de la pioche a un fond opaque', async () => {
+  const { role } = await import('./aides/dom.mjs');
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  creerEcranJ2({ document, hud: hud.racine, controle });
+  const g = role(document.body, 'pioche-grande');
+  const css = String(g.style.cssText ?? ''), fond = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/.exec(css);
+  assert.ok(fond, `un fond déclaré : ${css}`);
+  const v = fond[1].trim(), a = /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)$/.exec(v);
+  assert.ok(a === null || Number(a[1]) === 1, `fond opaque : ${v}`);
+  assert.ok(!/transparent|hsla|\/\s*0?\.\d/.test(v), `fond opaque : ${v}`);
+});
