@@ -30,14 +30,17 @@ const CARTE = [
   '##########',
 ];
 const W = 10, H = 6;
-// des satisfactions qui couvrent les crans, et deux hors de [0, 1] (bornées : la teinte du cran 0 ou du dernier)
+// des satisfactions qui couvrent les crans, et deux hors de [0, 1] (bornées : la teinte du cran 0 ou du dernier), une
+// par cellule du joueur dans l'ordre des cellules (forme d'origine, commit c67cdb8 : `SAT[i % SAT.length]`, qui ne
+// donnait aux dix cellules du joueur que 0,04 à 0,5 et ne pouvait pas atteindre les crans extrêmes que l'essai vérifie)
 const SAT = [0, 0.04, 0.05, 0.26, 0.5, 0.74, 0.95, 1, -0.3, 1.7];
-const CP = (x, y, i) => [0.5, SAT[i % SAT.length], 3 * i + 0.25];
 const joueurs = () => {
   const l = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (CARTE[y][x] === '1') l.push(y * W + x);
   return l;
 };
+const RANGS = new Map(joueurs().map((i, r) => [i, r]));
+const CP = (x, y, i) => [0.5, SAT[RANGS.get(i) % SAT.length], 3 * i + 0.25];
 const vueFabriquee = () => creerLecteur().lire(fabriquerTrame({
   carte: CARTE, tic: 600, revele: true, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }],
   j3: { cellulesP: CP },
