@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const copie = o => JSON.parse(JSON.stringify(o));
 
-// le journal du départ : deux Appels au tic 0 (le gisement de P, colonie, à 22 cellules du départ, et le gisement 1),
+// le journal du départ : deux Appels au tic 0 (le gisement de P, colonie, à 12 cellules du départ, et le gisement 1),
 // un Appel d'étendue au tic 120 (une commande au milieu du départ)
 export const JOURNAL = [
-  { tic: 0, commande: { type: 'appeler', x: 30, y: 52, typeAppel: 'gisement' } },
+  { tic: 0, commande: { type: 'appeler', x: 40, y: 52, typeAppel: 'gisement' } },
   { tic: 0, commande: { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' } },
   { tic: 120, commande: { type: 'appeler', x: 52, y: 70, typeAppel: 'etendue' } },
 ];
@@ -18,7 +18,7 @@ export const JOURNAL = [
 export function lieuDepart(tics, journal = JOURNAL) {
   const d = lireJSON('eveil');
   d.nom = 'essaiDepart'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
-  d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
+  d.gisements.push({ numero: 5, x: 40, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.notions = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue'];
   d.aides = ['rendre', 'garde', 'exprimer'];
   d.lentilles = ['flux', 'solidite', 'besoins'];
