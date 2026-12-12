@@ -121,24 +121,32 @@ function polesTenus(monde, org, ob) {
   return n;
 }
 
-// la longueur du plus court chemin à pied (8 voisines, entre les murs) de la cellule c au premier pas hors du disque
+// la cellule i est-elle hors du disque z (dx² + dy² > rayon², § 2.4) ?
+function horsDisque(i, L, z) { const dx = i % L - z.cx, dy = ((i / L) | 0) - z.cy; return dx * dx + dy * dy > z.rayon * z.rayon; }
+
+// la longueur du plus court chemin à pied de la cellule c au premier pas hors du disque, « entre les murs » (§ 2.4) : 8
+// voisines, un pas fermé par un mur seulement (une diagonale l'est si l'une de ses deux cellules de coin est un mur, comme
+// dans ouverte), aucun organisme ne barre le chemin ; 0 si c est déjà hors du disque, −1 si aucun chemin n'existe
+// (contre-épreuve de L1, D1 : le parcours passait par ouverte(), qu'une branche du joueur coupée en travers d'un couloir
+// fermait, et « aucun chemin » se lisait comme une victoire)
 function longueurSortie(monde, c, z) {
-  if (c < 0) return 0;
-  const X = travail(monde), gen = generation(X), vu = X.vu, file = X.file, dist = X.dist, L = monde.L, R2 = z.rayon * z.rayon;
-  const hors = i => { const dx = i % L - z.cx, dy = ((i / L) | 0) - z.cy; return dx * dx + dy * dy > R2; };
-  if (hors(c)) return 0;
+  if (c < 0) return -1;
+  const L = monde.L;
+  if (horsDisque(c, L, z)) return 0;
+  const X = travail(monde), gen = generation(X), vu = X.vu, file = X.file, dist = X.dist;
+  const { mur, voisin, pasX, pasY } = monde;
   let debut = 0, fin = 0;
   vu[c] = gen; dist[c] = 0; file[fin++] = c;
   while (debut < fin) {
     const i = file[debut++];
     for (let d = 0; d < 8; d++) {
-      const j = i + monde.voisin[d];
-      if (vu[j] === gen || monde.mur[j] !== 0 || !ouverte(monde, i, d)) continue;
-      if (hors(j)) return dist[i] + 1;
+      const j = i + voisin[d];
+      if (vu[j] === gen || (mur[j] | mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0) continue;
+      if (horsDisque(j, L, z)) return dist[i] + 1;
       vu[j] = gen; dist[j] = dist[i] + 1; file[fin++] = j;
     }
   }
-  return 0;
+  return -1;
 }
 
 const extraitTotal = org => { const c = org.etat.cumul.extraitGisement; let s = 0; for (let k = 0; k < c.length; k++) s += c[k]; return s; };
@@ -150,7 +158,7 @@ export function preparerActeII(monde, L) {
   if (o.type === 'rive' || o.type === 'poles') { E.tenus = 0; E.debut = -1; }
   if (o.type === 'rive') { E.d0 = 0; if (org !== undefined) { marquerCorps(monde, org); dansZone(monde, o.zone); E.d0 = travail(monde).dZone; } }
   if (o.type === 'sain') E.iotaMax = 0;
-  if (o.type === 'sortie') { const H = org !== undefined ? coeurDeDepart(org) : null; E.l0 = H === null ? 0 : longueurSortie(monde, H.cellule, o.zone); }
+  if (o.type === 'sortie') { const H = org !== undefined ? coeurDeDepart(org) : null; E.l0 = H === null ? 0 : Math.max(0, longueurSortie(monde, H.cellule, o.zone)); }
   if (o.type === 'revenu') { E.revenus = [0.5, 0, 0, 0, 0, 0]; E.revenus[0] = 0; E.cumul0 = org !== undefined ? extraitTotal(org) : 0; }
 }
 
@@ -206,9 +214,11 @@ export function evaluerActeII(monde, L, org) {
     case 'sortie': {
       const H = coeurDeDepart(org);
       if (H === null) { issue = CAUSES_PERTE.coeurDepartMort; break; }
+      // la victoire se décide par la position de la cellule du cœur de départ, jamais par la longueur du chemin : un
+      // chemin introuvable (l < 0) n'avance rien et ne gagne pas
+      if (horsDisque(H.cellule, monde.L, o.zone)) { issue = 1; break; }
       const l = longueurSortie(monde, H.cellule, o.zone);
-      if (l === 0) { issue = 1; break; }
-      av = E.l0 > 0 ? Math.max(0, 1 - l / E.l0) : 0;
+      av = E.l0 > 0 && l >= 0 ? Math.max(0, 1 - l / E.l0) : 0;
       if (o.avant !== undefined && tic >= o.avant) issue = CAUSES_PERTE.objectifManque;
       break;
     }
