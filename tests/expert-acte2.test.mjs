@@ -117,6 +117,32 @@ test('A1 (3) : retenue — chaque autre cran d\'une colonie révélée (indice 3
   assert.throws(() => candidatsExpert(monde, 1, { retenueImposee: 3 }), RangeError);
 });
 
+// Contre-épreuve du lot A1 (docs/v2/j3/contre-a1.md, m1) : estimerActeII valorise la Retenue sous `stock` et sous `sain`
+// (Choix A1-4), mais l'essai A1 (3) ne jouait que `stock` ; la mutation C8 (le type `sain` ôté de la condition du gain de
+// la Retenue) survivait. Sous `sain`, f(S) = min(1 ; (tic + 60·H)/a)·min(1 ; S/quantite), le stock S prévu à H pouls
+// recevant H × parPouls du cran ; ΔA = f(cran neuf) − f(cran tenu). Mutation qui doit faire échouer l'essai : C8.
+const SAIN = { type: 'sain', iota1000: 500, k: 1, quantite: 100, a: 7200 };
+
+test('A1 (3, sain) : retenue sous sain — ΔA = min(1 ; (tic + 60·H)/a)·(min(1 ; (S + H·p(neuf))/q) − min(1 ; (S + H·p(tenu))/q)), au tic 0 et au tic 6 000', () => {
+  const { monde, org } = colonie(SAIN);
+  monde.etat.gisementsReveles[6] |= 1;
+  assert.equal(org.retenue[5], 2, 'Piller au départ');
+  // demande de 3 P par pouls, stock vide : Cueillir prend 2 par pouls, Récolter et Piller 3
+  org.retenueSuivi[5 * SUIVI_LARGEUR + SU_DEMANDE_DER] = 3; org.etat.coeurs[0].tresor[1] = 0;
+  const H = 10, p = k => prevoirColonie(monde, org, 5, k, H).parPouls;
+  assert.deepEqual([p(0), p(1), p(2)], [2, 3, 3]);
+  for (const tic of [0, 6000]) {
+    monde.tic = tic;
+    const fac = Math.min(1, (tic + 60 * H) / SAIN.a), f = k => fac * Math.min(1, H * p(k) / SAIN.quantite);
+    const v = de(evaluerExpert(monde, 1), COMMANDES.retenue);
+    assert.deepEqual(v.map(c => c.commande.cran), [0, 1]);
+    assert.ok(proche(v[0].dA, f(0) - f(2), 1e-9), `tic ${tic} : ΔA(Cueillir) ${v[0].dA}, attendu ${f(0) - f(2)}`);
+    assert.ok(v[0].dA < 0, `tic ${tic} : Cueillir prend moins`);
+    assert.ok(proche(v[1].dA, 0, 1e-9), `tic ${tic} : ΔA(Récolter) ${v[1].dA}`);
+    assert.ok(proche(v[0].V, 1000 * v[0].dA, 1e-9), `tic ${tic} : V ${v[0].V}`);
+  }
+});
+
 test('A1 (4) : regler {garde} — les trois crans à l\'acte II ; gardeImposee ramène au cran imposé, forcé ; le cran reste candidat', () => {
   const { monde, org } = colonie(STOCK);
   const gardes = o => candidatsExpert(monde, 1, o).filter(c => c.code === COMMANDES.regler && c.commande.parametre === 'garde').map(c => c.commande.valeur);
