@@ -13,7 +13,8 @@
 // du J2 finissent à 63·N + 13 812 octets.
 //
 // Acte II (cahier du jalon 3, § 3.1 ; partie 1 § 5.4 ; J3-19) : les champs 36 à 38 (P des cellules, tissus, Retenue)
-// suivent, à partir de 63·N + 13 812 ; la trame fait alors 76·N + 14 580 octets. Les champs 39 à 45 des parties 2 à 5
+// suivent, à partir de 63·N + 13 812 ; la trame fait alors 76·N + 14 964 octets (14 580 avant que le champ 38 gagne les
+// colonnes RE_EQ_0 à RE_EQ_2, décision 82 d du J3). Les champs 39 à 45 des parties 2 à 5
 // viendront après eux, avec leurs lots.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
@@ -64,7 +65,7 @@ const CHAMPS = [
   // décision 70 c) ; les titres sont des Choix du lot C2 (le cahier ne donne que les noms)
   [36, 'cellulesP', 'P des cellules', [['cellulesP', 'Float32', 0, 3]]],
   [37, 'tissus', 'Tissus', [['tissus', 'Uint8', 0, 1]]],
-  [38, 'retenue', 'Retenue', [['retenue', 'Float32', 32, 6]]],
+  [38, 'retenue', 'Retenue', [['retenue', 'Float32', 32, 9]]],
 ];
 
 function verifierMaille(W, H) {
@@ -72,11 +73,11 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 76·N + 14 580 (champs 1 à 38 ; au J2 : 63·N + 13 812 ; au J1 :
- * 59·N + 9 788). */
+/** La taille d'une trame de la maille W × H, en octets : 76·N + 14 964 (champs 1 à 38 ; au lot C2 du J3 : 76·N + 14 580 ;
+ * au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 76 * W * H + 14580;
+  return 76 * W * H + 14964;
 }
 
 /**
@@ -232,8 +233,11 @@ export const CP_MT = 0, CP_SAT = 1, CP_STOCK = 2, CP_LARGEUR = 3;
 export const TI_TYPE = 7, TI_ATTENTE = 128;
 /** Champ 38, 32 lignes alignées sur celles du champ 7 (le gisement de la ligne r du champ 7) : cran (0, 1, 2), plafond (P
  * par pouls ; −1 sans plafond), N de la colonie, équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le
- * lysat (−1 jamais), P par pouls prévu au cran ; une ligne sans colonie (ou sans gisement) porte −1 partout. */
-export const RE_CRAN = 0, RE_PLAFOND = 1, RE_COLONIE = 2, RE_EQUILIBRE = 3, RE_EPUISEMENT = 4, RE_PREVU = 5, RE_LARGEUR = 6, RE_LIGNES = 32;
+ * lysat (−1 jamais), P par pouls prévu au cran ; puis (décision 82 d du J3, tâche I1b) N* de chaque cran, Cueillir,
+ * Récolter, Piller (RE_EQ_0 + cran ; −1 s'il n'existe pas), l'équilibre de apercuRetenue à ce cran ; une ligne sans colonie
+ * (ou sans gisement) porte −1 partout. */
+export const RE_CRAN = 0, RE_PLAFOND = 1, RE_COLONIE = 2, RE_EQUILIBRE = 3, RE_EPUISEMENT = 4, RE_PREVU = 5;
+export const RE_EQ_0 = 6, RE_EQ_1 = 7, RE_EQ_2 = 8, RE_LARGEUR = 9, RE_LIGNES = 32;
 /** (Lot I1, J3-88) Le plafond de chaque cran de la Retenue, dans l'ordre des codes (Cueillir, Récolter, Piller), en P par
  * pouls comme RE_PLAFOND (−1 sans plafond) : la table CRANS_POULS de retenue.js, que l'écran ne lit pas (frontière), et
  * dont un essai vérifie l'égalité (tests/feuilles-acte2.test.mjs). */

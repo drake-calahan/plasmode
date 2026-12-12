@@ -253,25 +253,35 @@ export function calculerApercusRetenue(monde) {
  * (numéro du monde ; 0 : la ligne n'a pas de gisement) et l'organisme `org` (le joueur), à partir de `o` dans `re`
  * (Float32Array) : cran, plafond (P par pouls ; −1 sous Piller), N de la colonie (la réserve de son nutriment, au tic),
  * équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le lysat et P par pouls prévu au cran (SU_EPUISEMENT et
- * SU_PREVU, écrits en fin de pouls par calculerApercusRetenue). Une ligne sans colonie, ou sans organisme qui la retient,
+ * SU_PREVU, écrits en fin de pouls par calculerApercusRetenue, et par la commande au tic où elle change le cran), puis
+ * (décision 82 d du J3) N* de chaque cran, l'équilibre de apercuRetenue(monde, org, numero, k) pour k = 0, 1, 2 (la
+ * demande du dernier pouls bornée par le plafond du cran). Une ligne sans colonie, ou sans organisme qui la retient,
  * porte −1 partout. Aucune allocation : aucun nombre à virgule n'est passé à une fonction ni rendu par elle.
  */
 export function ecrireRetenueTrame(monde, org, g, re, o) {
   const CK = monde.etatJ2 !== undefined ? monde.etatJ2.colonieK : undefined;
   if (CK === undefined || org === null || org.retenue === undefined || !(g >= 1 && g < CK.length && CK[g] > 0)) {
-    for (let c = 0; c < 6; c++) re[o + c] = -1;
+    for (let c = 0; c < 9; c++) re[o + c] = -1;
     return;
   }
   const ligne = g - 1, cran = ligne < RETENUE_LIGNES ? org.retenue[ligne] : CRAN_DEPART, plafond = CRANS_POULS[cran];
   const J = monde.etatJ2, K = CK[g], r = J.colonieTaux[g];
   sommer(monde, g);
   const N = monde.travail.sommeColonie[0];
-  let prevu = 0, epuisement = -1;
-  if (ligne < RETENUE_LIGNES) { const b = ligne * SUIVI_LARGEUR, s = org.retenueSuivi; prevu = s[b + SU_PREVU]; epuisement = s[b + SU_EPUISEMENT]; }
+  let prevu = 0, epuisement = -1, demande = 0;
+  if (ligne < RETENUE_LIGNES) {
+    const b = ligne * SUIVI_LARGEUR, s = org.retenueSuivi;
+    prevu = s[b + SU_PREVU]; epuisement = s[b + SU_EPUISEMENT]; demande = s[b + SU_DEMANDE_DER];
+  }
   // N* = K/2·(1 + √(1 − 4c/(r·K))) au rythme prévu, ou −1 (equilibreColonie, écrit ici sans appel)
   const d = 1 - (4 * prevu) / (r * K);
   re[o] = cran; re[o + 1] = plafond === Infinity ? -1 : plafond; re[o + 2] = N;
   re[o + 3] = d < 0 ? -1 : (K / 2) * (1 + Math.sqrt(d)); re[o + 4] = epuisement; re[o + 5] = prevu;
+  // (décision 82 d) N* de chaque cran, comme apercuRetenue : c = la demande du dernier pouls bornée par le plafond du cran
+  for (let k = 0; k < 3; k++) {
+    const pk = CRANS_POULS[k], c = demande < pk ? demande : pk, dk = 1 - (4 * c) / (r * K);
+    re[o + 6 + k] = dk < 0 ? -1 : (K / 2) * (1 + Math.sqrt(dk));
+  }
 }
 
 /**

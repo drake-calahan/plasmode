@@ -17,7 +17,7 @@ import {
   PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
   PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_APERCUS, AC_PROGRESSION, AC_PERTE, MA_LIEU, MA_CAMPAGNE, PF_LARGEUR,
   typeDeCode, classeDeCode, sursisDe, longueurDe, CO_PLAFOND, CP_MT, CP_SAT, CP_STOCK, CP_LARGEUR, TI_TYPE, TI_ATTENTE, RE_CRAN,
-  RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_LARGEUR, RE_LIGNES,
+  RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -530,4 +530,15 @@ export function retenueDe(vue, rang, sortie) {
   s.cran = R[b + RE_CRAN]; s.plafond = R[b + RE_PLAFOND]; s.colonie = R[b + RE_COLONIE]; s.equilibre = R[b + RE_EQUILIBRE];
   s.epuisement = R[b + RE_EPUISEMENT]; s.prevu = R[b + RE_PREVU];
   return s;
+}
+
+/**
+ * (Décision 82 d du J3, tâche I1b) N* du cran `cran` (0 Cueillir, 1 Récolter, 2 Piller) sur la colonie de la ligne `rang`
+ * du champ 7 (champ 38, RE_EQ_0 + cran ; −1 s'il n'existe pas), ou null sans colonie, hors des 32 lignes ou des crans.
+ */
+export function equilibreCran(vue, rang, cran) {
+  if (!((rang | 0) === rang && rang >= 0 && rang < RE_LIGNES) || !(cran === 0 || cran === 1 || cran === 2)) return null;
+  const R = vue.retenue, b = RE_LARGEUR * rang;
+  if (!(R[b + RE_CRAN] >= 0) || vue.gisements[GI_LARGEUR * rang + GI_NUMERO] < 0) return null;
+  return R[b + RE_EQ_0 + cran];
 }

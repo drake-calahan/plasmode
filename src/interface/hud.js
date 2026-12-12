@@ -43,8 +43,8 @@ import {
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { nutrimentsEnJeu, retenueDe } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, apercuRetenue, feuilleGisement, PUCE_GISEMENT } from './textes/acte2.js';
+import { nutrimentsEnJeu, retenueDe, equilibreCran } from './vue-ecran.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -768,7 +768,11 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       if (!l) return null;
       const reste = vue.gisements[r * GI_LARGEUR + GI_RESTE];
       const g = { numero: l.numero, reste, cran: l.cran, plafond: l.plafond, colonie: l.colonie, equilibre: l.equilibre, epuisement: l.epuisement, prevu: l.prevu };
-      const decisions = ouverte('retenue') ? CRANS_RETENUE.map((nom, k) => ({ nom, texte: BOUTONS_RETENUE[nom], cran: k, plafond: RE_POULS[k], apercu: apercuRetenue(RE_POULS[k]), tenu: k === l.cran })) : [];
+      // (décision 82 d) chaque bouton porte son plafond (RE_POULS) et son N* (RE_EQ_0 + cran, champ 38)
+      const decisions = ouverte('retenue') ? CRANS_RETENUE.map((nom, k) => {
+        const equilibre = equilibreCran(vue, r, k);
+        return { nom, texte: BOUTONS_RETENUE[nom], cran: k, plafond: RE_POULS[k], apercu: apercuRetenue(RE_POULS[k]), equilibre, apercuEquilibre: equilibreRetenue(equilibre), tenu: k === l.cran };
+      }) : [];
       return { ...avec(feuilleGisement(g), decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre } };
     }
     case 'observateur': {
@@ -1407,6 +1411,9 @@ export const STYLE = `
 .hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }
 .hud .feuille .action .apercu { display: block; font-size: 14px; font-weight: 400; opacity: 0.8; }
 .hud .feuille .action[data-tenu="1"] { box-shadow: inset 0 0 0 2px rgba(244, 234, 208, 0.9); }
+.hud .feuille-j2[data-grille="1"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
+.hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.vu { flex: 1 0 100%; }
+.hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.decision { flex: 1 0 100%; order: 2; }
 .hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
 .hud .feuille-j2[data-forme="portrait"] section.pourquoi { flex: 1 0 100%; order: 3; }
 .hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }

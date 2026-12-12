@@ -233,12 +233,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ctx.setLineDash(PLEIN);
   }
 
-  // Un bouton de décision de la feuille ; (J3, § 2.3) avec son aperçu sous son nom (les crans de la Retenue) et, s'il est le
-  // cran tenu, data-tenu à 1.
+  // Un bouton de décision de la feuille ; (J3, § 2.3) avec son aperçu sous son nom (les crans de la Retenue : le plafond,
+  // puis N* du cran, décision 82 d) et, s'il est le cran tenu, data-tenu à 1.
   function decisionDe(x) {
     const b = bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom));
     if (x.apercu !== undefined) {
       creer('span', 'apercu', 'apercu', b).textContent = x.apercu;
+      if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = x.apercuEquilibre;
       b.setAttribute('data-tenu', x.tenu ? '1' : '0'); b.setAttribute('aria-pressed', x.tenu ? 'true' : 'false');
     }
     return b;
@@ -273,8 +274,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
     ouvrir(cleDecisions);
-    for (let k = 0; k < D.length; k++) { poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].tenu); }
+    let grille = false;
+    for (let k = 0; k < D.length; k++) {
+      poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu);
+      if (D[k].apercu !== undefined) grille = true;
+    }
     if (fermer(cleDecisions)) listeDecisions.replaceChildren(...D.map(decisionDe));
+    // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
+    if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : '0');
     montrer(decisions, D.length > 0 && !m.fantome);
     // le panneau Pouls
     const rangees = m.pouls ? m.pouls.rangees : AUCUNE;

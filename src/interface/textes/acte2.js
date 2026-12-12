@@ -28,10 +28,15 @@ export const PUCE_GISEMENT = 'Colonie';
 export const BOUTONS_RETENUE = gele({ cueillir: 'Cueillir', recolter: 'Récolter', piller: 'Piller' });
 
 /**
- * L'aperçu d'un bouton de la Retenue (§ 2.3) : le plafond de son cran, « 2 P par pouls au plus », ou « sans plafond »
- * (plafond −1). Le P prévu et l'équilibre du cran tenu (champ 38) sont dans la feuille (feuilleGisement).
+ * L'aperçu d'un bouton de la Retenue (§ 2.3), sa première ligne : le plafond de son cran, « ≤ 2 P par pouls », ou « sans
+ * plafond » (plafond −1). (Tâche I1b, décision 82 d : « 2 P par pouls au plus » avant ; raccourci pour que N* tienne sur
+ * la ligne suivante et que les boutons tiennent sur deux colonnes.) Le P prévu et l'équilibre du cran tenu (champ 38)
+ * sont dans la feuille (feuilleGisement).
  */
-export const apercuRetenue = plafond => (plafond < 0 ? 'sans plafond' : `${entier(plafond)} P par pouls au plus`);
+export const apercuRetenue = plafond => (plafond < 0 ? 'sans plafond' : `≤ ${entier(plafond)} P par pouls`);
+/** (Décision 82 d) La seconde ligne de l'aperçu d'un bouton de la Retenue : N* de son cran, « équilibre 105 P », ou
+ * « aucun équilibre » (−1). */
+export const equilibreRetenue = n => (n < 0 ? 'aucun équilibre' : `équilibre ${entier(n)} P`);
 
 /**
  * La feuille du gisement à colonie (§ 2.3) : `{ vu, pourquoi }`. Vu : le reste du gisement (champ 7) et la colonie N ;
