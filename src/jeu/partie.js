@@ -14,7 +14,7 @@ import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeD
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import {
-  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie,
+  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps,
 } from '../logique/scenes.js';
 import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
@@ -92,6 +92,13 @@ function construire(source, graine, bruitLongueur, { heritages = null, depart = 
       break;
     }
     case 'barre': monde = sceneBarre({ graine: g }).monde; break;
+    // la scène de mesure du tic de J3-14 (lot C4 du J3) : options cellules (5 000 par défaut) et K (2 par défaut) ;
+    // acte I à K = 1, acte II sinon (scenes.js)
+    case 'grandCorps': {
+      const r = sceneGrandCorps({ graine: g, cellules: source.cellules ?? 5000, K: source.K ?? 2, bruitLongueur: bruitLongueur ?? 0.15 });
+      monde = r.monde; monde.notions = Object.freeze([]); acte = monde.etat.acte;
+      break;
+    }
     case 'disqueNourri': monde = sceneDisqueNourri({ graine: g, bruitLongueur: bruitLongueur ?? 0 }).monde; monde.notions = Object.freeze([]); break;
     case 'contact': {
       const { paroi, morsure, veine, miroir } = source;
