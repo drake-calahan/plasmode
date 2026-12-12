@@ -297,6 +297,10 @@ const EXCLUS = [
   // une colonie ; la scène n'en a aucune. tests/retenue.test.mjs et tests/retenue-apercu.test.mjs les voient changer (liste
   // étendue de ces deux champs neufs, rien d'autre ; forme d'avant : la liste close sur les compteurs des tissus passifs)
   ['organismes[].retenue', 'notion d\'après : cran de la Retenue de l\'acte II'], ['organismes[].retenueSuivi', 'notion d\'après : suivi de la Retenue de l\'acte II'],
+  // l'attente d'un changement de type (correction de C2, J3-19, décision 73 f) : elle n'avance que sur une demande non
+  // payée de l'acte II ; la scène est à l'acte I. tests/trame-j3.test.mjs la voit changer (liste étendue de ce champ neuf,
+  // rien d'autre ; forme d'avant : la liste close sur organismes[].retenueSuivi)
+  ['champs.attenteType', 'notion d\'après : attente d\'un changement de type de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé

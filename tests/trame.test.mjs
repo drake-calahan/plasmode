@@ -13,7 +13,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { lobeDe, LOBE_MAX } from '../src/interface/vue-ecran.js';
 import {
   tailleTrame, EVENEMENTS, COMMANDES, RAISONS, GENRES, TYPES_STRUCTURE, CLASSES_STRUCTURE, CAUSES_PERTE, CAUSES_DEPLACEMENT,
-  DEBORDEMENTS, OBJECTIFS, cleSelection, coderStructure, coderEtat, coderTenu, VIDE,
+  DEBORDEMENTS, OBJECTIFS, cleSelection, coderStructure, coderEtat, coderTenu, VIDE, disposition,
 } from '../src/logique/trame-format.js';
 import { lobeGras, plafondCoeur } from '../src/logique/coeur.js';
 import { tache } from '../src/logique/sol.js';
@@ -172,12 +172,20 @@ function comparer(v, monde) {
 }
 
 // Refondu au J2 (cahier du jalon 2, § 3.5) : au J1, 59·N + 9 788 octets, 647 932 à Éveil.
+// Refondu au J3 (correction de C2, J3-19 : champs 36 à 38 de l'acte II, cellulesP 12·N, tissus N, retenue 768 octets) ;
+// forme d'avant : tailleTrame = 695 220 à Éveil, un tampon de 695 219 octets refusé, trois de 695 220 acceptés. Le titre
+// garde sa forme ; la part du J2 (63·N + 13 812, 695 220) est encore vérifiée : c'est le décalage du champ 36.
 test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647 932) ; un tampon trop court est refusé', () => {
   const monde = chargerLieu(eveil(), { graine: 1 });
-  assert.equal(tailleTrame(monde.L, monde.H), 695220);
-  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695219)]), RangeError);
+  const N = monde.L * monde.H;
+  assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 63 * N + 13812);
+  assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 695220);
+  assert.equal(tailleTrame(monde.L, monde.H), 76 * N + 14580);
+  assert.equal(tailleTrame(monde.L, monde.H), 836596);
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836595)]), RangeError);
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695220)]), RangeError);
   assert.throws(() => creerEcrivain(monde, []), RangeError);
-  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(695220), new ArrayBuffer(695220), new ArrayBuffer(695220)]));
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(836596), new ArrayBuffer(836596), new ArrayBuffer(836596)]));
 });
 
 test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {

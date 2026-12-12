@@ -61,14 +61,22 @@ function lireTableau(texte) {
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 const MAILLES = [[2, 2], [4, 6], [104, 104], [114, 114], [120, 90], [60, 20], [120, 120], [2, 1000]];
 
+// Refondu au lot C2 du J3 (J3-19, décision 70 c : les six essais de taille refondus une fois) : les champs 1 à 35 du J2
+// gardent leurs 63·N + 13 812 octets (le champ 36 commence là), et la trame fait 76·N + 14 580 octets avec les champs 36
+// à 38 de l'acte II (tests/trame-j3.test.mjs). Forme d'avant : « assert.equal(F.tailleTrame(W, H), 63 * N + 13812) ;
+// assert.equal(F.disposition(W, H).taille, 63 * N + 13812) ; assert.equal(F.tailleTrame(114, 114), 832560) ;
+// assert.equal(F.tailleTrame(104, 104), 695220) ».
 test('trame-j2 : 63·N + 13 812 octets (832 560 à 114 × 114, 695 220 à Éveil)', () => {
   for (const [W, H] of MAILLES) {
-    const N = W * H;
-    assert.equal(F.tailleTrame(W, H), 63 * N + 13812, `${W} × ${H}`);
-    assert.equal(F.disposition(W, H).taille, 63 * N + 13812, `${W} × ${H}`);
+    const N = W * H, d = F.disposition(W, H);
+    assert.equal(d.champs[35].decalage, 63 * N + 13812, `${W} × ${H} : les champs du J2`);
+    assert.equal(F.tailleTrame(W, H), 76 * N + 14580, `${W} × ${H}`);
+    assert.equal(d.taille, 76 * N + 14580, `${W} × ${H}`);
   }
-  assert.equal(F.tailleTrame(114, 114), 832560);
-  assert.equal(F.tailleTrame(104, 104), 695220);
+  assert.equal(F.disposition(114, 114).champs[35].decalage, 832560);
+  assert.equal(F.disposition(104, 104).champs[35].decalage, 695220);
+  assert.equal(F.tailleTrame(114, 114), 1002276);
+  assert.equal(F.tailleTrame(104, 104), 836596);
 });
 
 test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tableau du § 3.5', () => {
@@ -77,7 +85,8 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
   assert.deepEqual(expression('1 080 + B + 4N'), [1080 + 9788, 63]);
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H;
-    assert.equal(d.champs.length, 35, '35 champs');
+    // (lot C2 du J3 : 38 champs avec ceux de l'acte II ; forme d'avant : « assert.equal(d.champs.length, 35, '35 champs') »)
+    assert.equal(d.champs.length, 38, '38 champs');
     for (const l of lignes) {
       const c = d.champs[l.numero - 1], nom = `champ ${l.numero} (${l.champ}), ${W} × ${H}`;
       assert.equal(c.numero, l.numero, nom);
@@ -96,7 +105,10 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
     }
     // les 19 champs du J1 gardent leurs décalages : le champ 20 commence à B
     assert.equal(d.champs[19].decalage, 9788 + 59 * N);
-    assert.equal(d.champs[34].decalage + d.champs[34].longueur, d.taille, 'la trame finit avec le champ 35');
+    // (lot C2 du J3 : le champ 36 suit le champ 35 ; forme d'avant : « assert.equal(d.champs[34].decalage +
+    // d.champs[34].longueur, d.taille, 'la trame finit avec le champ 35') »)
+    assert.equal(d.champs[34].decalage + d.champs[34].longueur, d.champs[35].decalage, 'le champ 36 suit le champ 35');
+    assert.equal(d.champs[37].decalage + d.champs[37].longueur, d.taille, 'la trame finit avec le champ 38');
   }
 });
 
@@ -111,12 +123,16 @@ test('trame-j2 : parties et colonnes des champs 20 à 35', () => {
     epinglesJetons: ['Int32', 12, 3],
   };
   const noms = Object.keys(d.parties);
-  assert.deepEqual(noms.slice(noms.indexOf('phi') + 1), Object.keys(attendu), 'les parties neuves suivent phi, dans l\'ordre');
+  // (lot C2 du J3 : les parties des champs 36 à 38 suivent celles du J2 ; forme d'avant : « assert.deepEqual(noms.slice(
+  // noms.indexOf('phi') + 1), Object.keys(attendu), …) »)
+  assert.deepEqual(noms.slice(noms.indexOf('phi') + 1, noms.indexOf('epinglesJetons') + 1), Object.keys(attendu), 'les parties neuves suivent phi, dans l\'ordre');
+  assert.deepEqual(noms.slice(noms.indexOf('epinglesJetons') + 1), ['cellulesP', 'tissus', 'retenue'], 'puis celles de l\'acte II');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
     const p = d.parties[nom];
     assert.deepEqual([p.type, p.lignes, p.largeur], [type, lignes, largeur], nom);
   }
-  assert.deepEqual(d.champs.slice(19).map(c => c.nom), ['territoire', 'contact', 'fantome', 'souches', 'intentionsAutres', 'feuilles',
+  // (lot C2 du J3 : slice(19, 35), les champs 36 à 38 suivent ; forme d'avant : « d.champs.slice(19) »)
+  assert.deepEqual(d.champs.slice(19, 35).map(c => c.nom), ['territoire', 'contact', 'fantome', 'souches', 'intentionsAutres', 'feuilles',
     'observateur', 'poussees', 'mercisCicatrices', 'tableauBord', 'pioche', 'pause', 'structuresAutres', 'marques', 'contacts', 'epinglesJetons']);
   // colonnes, dans l'ordre du contenu de chaque champ du § 3.5
   assert.deepEqual([F.SO_NUMERO, F.SO_SOUCHE, F.SO_PERIODE, F.SO_PHASE, F.SO_ALLELES, F.SO_HUMEUR, F.SO_ETAT, F.SO_CELLULES, F.SO_MATIERE,
@@ -164,7 +180,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   ev.forEach((n, k) => { assert.equal(F.EVENEMENTS[n], 22 + k, n); assert.equal(F.NOMS_EVENEMENTS[22 + k], n); });
   // (décision 68 a du J3 : coeurSuccede, code 59, s'ajoute aux 37 ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 37) »)
   // (J3-05, lot C2 : lysat, code 39, s'ajoute aux 38 ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 38) »)
-  assert.equal(Object.keys(F.EVENEMENTS).length, 39);
+  // (décision 73 f, lot C2 du J3 : typeEnAttente, code 38, s'ajoute aux 39 ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 39) »)
+  assert.equal(Object.keys(F.EVENEMENTS).length, 40);
+  assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);
   for (const [n, c] of [['rendre', 8], ['pousser', 9], ['mordre', 10], ['traiter', 11], ['exprimer', 12], ['pioche', 13]]) assert.equal(F.COMMANDES[n], c, n);
@@ -185,7 +203,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
 
 test('trame-j2 : docs/v2/trame.md relu contre trame-format.js, les 35 champs', () => {
   const lignes = lireTableau(readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'));
-  assert.equal(lignes.length, 35, 'docs/v2/trame.md porte les 35 champs du § 3.5');
+  // (lot C2 du J3 : le document porte aussi les champs 36 à 38 ; forme d'avant : « assert.equal(lignes.length, 35,
+  // 'docs/v2/trame.md porte les 35 champs du § 3.5') »)
+  assert.equal(lignes.length, 38, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 38');
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H;
     lignes.forEach((l, k) => {

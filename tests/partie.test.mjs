@@ -47,7 +47,10 @@ test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tam
   assert.deepEqual(soumettreJoueur(P, { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' }), { tic: 0 });
   assert.equal(avancerPartie(P, 1), 1);
   const t = prendreTrame(P);
-  assert.equal(t.tic, 0); assert.equal(t.buffer.byteLength, tailleTrame(104, 104)); assert.equal(t.buffer.byteLength, 695220);
+  // refondu au lot C2 du J3 (J3-19, décision 70 c : les six essais de taille refondus une fois) : 76·N + 14 580 octets
+  // avec les champs 36 à 38 de l'acte II ; forme d'avant : « assert.equal(t.buffer.byteLength, 695220) » (63·N + 13 812)
+  assert.equal(t.tic, 0); assert.equal(t.buffer.byteLength, tailleTrame(104, 104)); assert.equal(t.buffer.byteLength, 836596);
+  assert.equal(t.buffer.byteLength - (13 * 104 * 104 + 768), 695220, 'les champs du J2 : 63·N + 13 812 octets');
   assert.equal(prendreTrame(P), null, 'la même trame ne se prend pas deux fois');
   rendreTrame(P, t.buffer);
   assert.throws(() => rendreTrame(P, t.buffer), RangeError);

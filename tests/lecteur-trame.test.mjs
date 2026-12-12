@@ -105,7 +105,9 @@ test('lecteur : aller-retour fabrique → lecteur, champ par champ', () => {
 
 test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur, petit-boutistes)', () => {
   const t = fabriquerTrame(RICHE), o = new DataView(t), n = N;
-  assert.equal(t.byteLength, 63 * n + 13812, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788');
+  // refondu au lot C2 du J3 (J3-19, décision 70 c : les six essais de taille refondus une fois ; champs 36 à 38) ; forme
+  // d'avant : « assert.equal(t.byteLength, 63 * n + 13812, 'refondu au J2 … : 63·N + 13 812 octets, au J1 59·N + 9 788') »
+  assert.equal(t.byteLength, 76 * n + 14580, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580');
   assert.deepEqual([0, 4, 8, 12, 16].map(a => o.getUint32(a, true)), [125, 2, W, H, 10]);
   const i = id(2, 3);
   assert.equal(o.getFloat32(20 + 16 * i + 4, true), f32(0.5 + 2 / 16), 'sat de (2, 3)');
@@ -163,7 +165,10 @@ test('lecteur : une vue par tampon, trois au plus, recâblée sur son tampon', (
     // les parties des champs 20 à 35, dans l'ordre de la disposition ; l'ancienne liste s'arrêtait à phi
     'territoire', 'contact', 'fantome', 'souches', 'intentionsAutres', 'feuilles', 'observateur', 'annonces', 'poussees',
     'mercisCicatrices', 'tableauBord', 'pioche', 'apercusCartes', 'pause', 'additionFantome', 'structuresAutres', 'marques', 'profilFin',
-    'contactIndices', 'contactForces', 'epinglesJetons'], 'les champs de la vue (§ 3.7 du J1, § 3.5 du J2), et N');
+    'contactIndices', 'contactForces', 'epinglesJetons',
+    // refondu au lot C2 du J3 (J3-19, point 4 : lecteur-trame.js lit les champs neufs par nom ; cahier du jalon 3, partie 1
+    // § 5.4) : la vue porte aussi les parties des champs 36 à 38 ; l'ancienne liste s'arrêtait à epinglesJetons
+    'cellulesP', 'tissus', 'retenue'], 'les champs de la vue (§ 3.7 du J1, § 3.5 du J2, § 5.4 de la partie 1 du J3), et N');
   const n = 24, longueurs = { cellules: 4 * n, proprio: n, structure: n, veines: 8 * n, revele: n, resteSol: n, gisements: 224, taches: 160,
     epingles: 30, jetons: 25, coeurs: 48, bilan: 21, objectif: 4, structures: 320, troncons: 1536, evenements: 128, lignes: 24, phi: n };
   const types = { cellules: Float32Array, proprio: Uint8Array, structure: Uint8Array, veines: Float32Array, revele: Uint8Array, resteSol: Float32Array,
