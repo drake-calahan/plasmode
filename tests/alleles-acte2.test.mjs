@@ -172,7 +172,7 @@ test('greffes : la table d\'exclusion du § 2.4 (Arborescence, Symbiose ; Tréso
 });
 
 test('état : org.greffes (Uint8 × 2, déclaré), neutre dans l\'empreinte, porté par l\'instantané', () => {
-  const m = sceneDisqueNourri({ cellules: 60 }), org = m.organismes[1];
+  const { monde: m, org } = sceneDisqueNourri({ cellules: 60 });
   assert.ok(org.greffes instanceof Uint8Array && org.greffes.length === 2);
   assert.deepEqual([...org.greffes], [0, 0]);
   const e0 = empreinteMonde(m), s = instantane(m);
@@ -186,7 +186,7 @@ test('état : org.greffes (Uint8 × 2, déclaré), neutre dans l\'empreinte, por
 });
 
 test('état : un jeu exprimé d\'avant le J3 (16 places) se relit au jeu entier, les places neuves au sauvage', () => {
-  const m = sceneDisqueNourri({ cellules: 60 }), org = m.organismes[1];
+  const { monde: m, org } = sceneDisqueNourri({ cellules: 60 });
   const s = instantane(m);
   const vieux = Array.from(SAUVAGE).slice(0, 16); vieux[0] = 0.75;   // Maillée, écrite par une sauvegarde du J2
   s.organismes[0].etatJ2.parametresExprimes = [vieux];
