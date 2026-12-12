@@ -13,7 +13,9 @@
 // evenements, lignes, phi, puis ceux des champs 20 à 35 du J2 (cahier du jalon 2, § 3.5 ; tâche I0 du lot I), sous le nom
 // de leur partie : territoire, contact, fantome, souches, intentionsAutres, feuilles, observateur, annonces, poussees,
 // mercisCicatrices, tableauBord, pioche, apercusCartes, pause, additionFantome, structuresAutres, marques, profilFin,
-// contactIndices, contactForces, epinglesJetons. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…, EVENEMENTS…).
+// contactIndices, contactForces, epinglesJetons, puis ceux des champs 36 à 38 de l'acte II (cahier du jalon 3, partie 1
+// § 5.4 ; J3-19) : cellulesP, tissus, retenue. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…,
+// CP_, TI_, RE_, EVENEMENTS…).
 export * from '../logique/trame-format.js';
 import { disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, EN_LARGEUR } from '../logique/trame-format.js';
 
@@ -47,6 +49,8 @@ function creerPlace(tampon, entete) {
     structuresAutres: tableau(tampon, P.structuresAutres), marques: tableau(tampon, P.marques), profilFin: tableau(tampon, P.profilFin),
     contactIndices: tableau(tampon, P.contactIndices), contactForces: tableau(tampon, P.contactForces),
     epinglesJetons: tableau(tampon, P.epinglesJetons),
+    // champs 36 à 38 de l'acte II (cahier du jalon 3, partie 1 § 5.4 ; J3-19)
+    cellulesP: tableau(tampon, P.cellulesP), tissus: tableau(tampon, P.tissus), retenue: tableau(tampon, P.retenue),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

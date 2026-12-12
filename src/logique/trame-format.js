@@ -4,20 +4,24 @@
 // tests/trame-format.test.mjs relit docs/v2/trame.md contre lui. Il n'importe rien : l'interface le charge par le lecteur
 // sans rien tirer d'autre de src/logique/.
 //
-// La trame tient en 35 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
+// La trame tient en 38 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
 // les champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), à partir de B = 9 788 + 59N. N = W·H ; W et H sont pairs, donc N
 // est multiple de 4 et tous les décalages le sont aussi (le champ 22, Uint16 × N, garde les suivants alignés sur 4). Les
 // blocs par cellule sont entrelacés par cellule (i = y·W + x). Une liste a une taille fixe ; une ligne vide porte VIDE
 // (−1) dans son premier champ, 0 pour le type d'un événement. Les données sont celles que voit le joueur (organisme 1) :
-// les siennes, et celles de toute souche sur les cellules qui lui sont révélées (masque de pénombre, § 3.5). Une trame
-// fait 63·N + 13 812 octets.
+// les siennes, et celles de toute souche sur les cellules qui lui sont révélées (masque de pénombre, § 3.5). Les champs
+// du J2 finissent à 63·N + 13 812 octets.
+//
+// Acte II (cahier du jalon 3, § 3.1 ; partie 1 § 5.4 ; J3-19) : les champs 36 à 38 (P des cellules, tissus, Retenue)
+// suivent, à partir de 63·N + 13 812 ; la trame fait alors 76·N + 14 580 octets. Les champs 39 à 45 des parties 2 à 5
+// viendront après eux, avec leurs lots.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 35 champs du § 3.5, dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 38 champs (35 du § 3.5 du J2, 36 à 38 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -56,6 +60,11 @@ const CHAMPS = [
   [33, 'marques', 'Marques', [['marques', 'Int32', 1, 14], ['profilFin', 'Float32', 1, 6]]],
   [34, 'contacts', 'Contact', [['contactIndices', 'Int32', 64, 1], ['contactForces', 'Float32', 64, 2]]],
   [35, 'epinglesJetons', 'Épingles et jetons du joueur', [['epinglesJetons', 'Int32', 12, 3]]],
+  // champs de l'acte II, partie 1 (cahier du jalon 3, § 3.1 et partie 1 § 5.4 ; J3-19, écrits en une fois au lot C2 par la
+  // décision 70 c) ; les titres sont des Choix du lot C2 (le cahier ne donne que les noms)
+  [36, 'cellulesP', 'P des cellules', [['cellulesP', 'Float32', 0, 3]]],
+  [37, 'tissus', 'Tissus', [['tissus', 'Uint8', 0, 1]]],
+  [38, 'retenue', 'Retenue', [['retenue', 'Float32', 32, 6]]],
 ];
 
 function verifierMaille(W, H) {
@@ -63,19 +72,20 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 63·N + 13 812 (au J1 : 59·N + 9 788). */
+/** La taille d'une trame de la maille W × H, en octets : 76·N + 14 580 (champs 1 à 38 ; au J2 : 63·N + 13 812 ; au J1 :
+ * 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 63 * W * H + 13812;
+  return 76 * W * H + 14580;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 35 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 38 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 38), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -214,6 +224,16 @@ export const CT_LIGNES = 64, CT_TENUE = 0, CT_PRESSION = 1, CT_LARGEUR = 2;
  * fin de l'état, cause : CAUSES_JETON). */
 export const EJ_NUMERO = 0, EJ_TYPE = 1, EJ_VISE = 2, EJ_LARGEUR = 3, EJ_LIGNES = 6;
 export const JJ_ETAT = 0, JJ_FIN = 1, JJ_CAUSE = 2, JJ_PREMIERE = 6, JJ_LIGNES = 6;
+/** Champ 36, par cellule (cahier du jalon 3, partie 1 § 5.4) : mt[1] (la matière de P du tissu), satisfaction en P,
+ * stock de P (stock mobile et réserve) ; 0 hors des cellules vivantes du joueur, et partout à K = 1. */
+export const CP_MT = 0, CP_SAT = 1, CP_STOCK = 2, CP_LARGEUR = 3;
+/** Champ 37, par cellule : bits 0 à 2, typeTissu (0 à 6) ; bit 7, un changement de type en attente ; bits 3 à 6 à 0. 0 hors
+ * des cellules vivantes du joueur, et partout à K = 1. */
+export const TI_TYPE = 7, TI_ATTENTE = 128;
+/** Champ 38, 32 lignes alignées sur celles du champ 7 (le gisement de la ligne r du champ 7) : cran (0, 1, 2), plafond (P
+ * par pouls ; −1 sans plafond), N de la colonie, équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le
+ * lysat (−1 jamais), P par pouls prévu au cran ; une ligne sans colonie (ou sans gisement) porte −1 partout. */
+export const RE_CRAN = 0, RE_PLAFOND = 1, RE_COLONIE = 2, RE_EQUILIBRE = 3, RE_EPUISEMENT = 4, RE_PREVU = 5, RE_LARGEUR = 6, RE_LIGNES = 32;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -243,6 +263,9 @@ export const EVENEMENTS = Object.freeze({
   coeurSuccede: 59,
   // lot C2 : la colonie vidée (39 : a1 le numéro du gisement dans le lieu, a2 le nutriment)
   lysat: 39,
+  // lot C2, décision 73 (f) : un changement de type qui attend depuis plus de 20 pouls (38 : a1 la cellule, a2 le type
+  // visé, a3 l'organisme)
+  typeEnAttente: 38,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({

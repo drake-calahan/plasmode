@@ -1,11 +1,11 @@
-# La trame du J1 et du J2
+# La trame du J1, du J2 et de l'acte II
 
 La trame est la seule chose que l'interface et la peau lisent de la logique. Ce document reproduit le § 3.5 (disposition) et
 le § 3.6 (événements) du cahier du jalon 1, et leurs ajouts du cahier du jalon 2 (§ 3.5, § 3.6 : champs 20 à 35, codes 22 à
-37), puis dit comment `src/logique/trame.js` l'écrit et comment `src/jeu/partie.js`
-la publie. `src/logique/trame-format.js` est la seule source des décalages, des colonnes et des codes : `trame.js` et le
+37), puis les champs 36 à 38 et les codes 38 et 39 du cahier du jalon 3 (partie 1 § 5.4, décision 73 f), et dit comment
+`src/logique/trame.js` l'écrit et comment `src/jeu/partie.js` la publie. `src/logique/trame-format.js` est la seule source des décalages, des colonnes et des codes : `trame.js` et le
 lecteur (`src/interface/lecteur-trame.js`) l'importent, et `tests/trame-format.test.mjs` relit le tableau ci-dessous
-contre lui (les 35 champs), comme `tests/trame-j2.test.mjs`.
+contre lui (les 38 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.test.mjs` vérifie les champs 36 à 38.
 
 ## Disposition (§ 3.5)
 
@@ -54,9 +54,15 @@ contre lui (les 35 champs), comme `tests/trame-j2.test.mjs`.
 | 33 | Marques | Marques du lieu par catégorie (7), de la campagne (7) ; puis s_c des 6 catégories de fin | Int32 × 14 ; Float32 × 6 | 80 | 12 820 + 63N |
 | 34 | Contact | 64 lignes, les cellules au contact révélées à l'organisme 1, triées par indice : les 64 indices (Int32), puis les 64 couples tenue R_j, pression N_j (S/s) | Int32 ; Float32 × 2 | 768 | 12 900 + 63N |
 | 35 | Épingles et jetons du joueur | 6 lignes d'épingles, dans l'ordre du champ 9 : numéro, type (1 à 4 ; 5 Morsure), organisme visé (0 hors Morsure) ; puis 6 lignes de jetons, dans l'ordre du champ 10 : état (0 libre, 1 pris, 2 immobilisé, 3 verrouillé), fin de l'état (−1 sans fin), cause (0 aucune, 1 Poussée, 2 coupe étrangère, 3 Morsure) | Int32 × 3 × 12 | 144 | 13 668 + 63N |
+| 36 | P des cellules | Acte II (cahier du jalon 3, partie 1 § 5.4 ; J3-19) : mt[1], la matière de P du tissu (composition[1]·m + mtEcart[1]) ; satisfaction en P du dernier transport (sK[1]) ; stock de P (stock mobile (capacite[1]·m + capaciteVeine[1]·vol)·φ[1] plus la réserve provision[1]) ; 0 hors des cellules vivantes du joueur, et partout à K = 1 | Float32 × 3 | 12·N | 13 812 + 63N |
+| 37 | Tissus | Bits 0 à 2 : typeTissu (0 à 6) ; bit 7 : un changement de type en attente (typeCible ≠ 255 et ≠ typeTissu) ; bits 3 à 6 à 0 ; 0 hors des cellules vivantes du joueur, et partout à K = 1 | Uint8 | N | 13 812 + 75N |
+| 38 | Retenue | 32 lignes alignées sur celles du champ 7 (le gisement de la ligne r) : cran (0, 1, 2), plafond (P par pouls ; −1 sans plafond, Piller), N de la colonie (sa réserve, au tic), équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le lysat (−1 jamais), P par pouls prévu au cran ; les trois dernières colonnes sont celles de l'aperçu, recalculé en fin de pouls (J3-06) ; une ligne sans colonie, sans gisement ou à K = 1 porte −1 partout | Float32 × 6 | 768 | 13 812 + 76N |
 
-Une trame fait **63·N + 13 812 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N + 9 788) : 832 560 octets (0,83 Mo) dans un
-lieu de 114 × 114 (N = 12 996), et 695 220 octets à Éveil (N = 10 816). B = 9 788 + 59N est le début du champ 20.
+Une trame fait **76·N + 14 580 octets** (cahier du jalon 3, partie 1 § 5.4 : les champs 36 à 38 de l'acte II, écrits à
+tout acte, à 0 ou −1 à K = 1) : 1 002 276 octets (1,0 Mo) dans un lieu de 114 × 114 (N = 12 996), et 836 596 octets à
+Éveil (N = 10 816). Les champs du J2 (1 à 35) font **63·N + 13 812 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N +
+9 788) : 832 560 octets à 114 × 114, 695 220 à Éveil ; le champ 36 commence là. B = 9 788 + 59N est le début du champ 20.
+Les champs 39 à 45 des parties 2 à 5 du jalon 3 viendront à partir de 76·N + 14 580, avec leurs lots.
 
 **Le J2 (lot 0a, tâche 1).**
 - *Masque de pénombre.* Sur une cellule non révélée à l'organisme 1, les champs 2, 3 (0, sauf mur 255), 5, 20, 21 et 34 ne
@@ -142,8 +148,9 @@ lieu de 114 × 114 (N = 12 996), et 695 220 octets à Éveil (N = 10 816). B = 9
 | epargne | 35 | org épargné | par | — |
 | contactNoue | 36 | org | autre org | — |
 | merciLeve | 37 | cœur | org | — |
+| typeEnAttente | 38 | cellule | type visé | org, toujours 1 (décision 73 f du J3 : un changement de type qui attend depuis plus de 20 pouls, publié une fois au 21e pouls d'attente ; champ attenteType, en tics ; seul celui du joueur entre dans la trame, Choix du lot C2) |
 | lysat | 39 | gisement (numéro dans le lieu) | nutriment | — (J3-05, lot C2 : la colonie vidée devient un lysat stérile) |
-| coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 38 à 58 sont ceux de l'acte II) |
+| coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 40 à 58 sont ceux des lots suivants de l'acte II) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
 numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
@@ -152,7 +159,7 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 ## Écriture (`src/logique/trame.js`)
 
 - `creerEcrivain(monde, tampons)` fait une fois les vues typées de chaque partie de la trame sur chaque tampon (un
-  ArrayBuffer d'au moins 59·N + 9 788 octets) ; ensuite, rien n'est alloué.
+  ArrayBuffer d'au moins `tailleTrame(W, H)` octets, 76·N + 14 580) ; ensuite, rien n'est alloué.
 - `ecrireTrame(E, rang)` écrit dans `tampons[rang]` l'état à la fin du dernier tic joué (`monde.tic − 1`) et rend le nombre
   d'événements portés. Les données par cellule (champs 2, 5 et 19) ne sont écrites que sur les cellules du joueur
   (`org.liste`), après une remise à zéro ; une arête du champ 5 n'est écrite que si ses deux cellules sont au joueur.
@@ -183,6 +190,11 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   recopie à chaque tic. Une ligne : x0, y0 (première cellule), x1, y1 (dernière), débit, classe.
 - **Délié.** n compte les corps du joueur dont les cellules ont `tDelie` ≥ 0 et qui en ont au moins 3 (champs `corps` et
   `tDelie`, recalculés aux tics ≡ 9) ; x est `bilan.delie[0]`, la perte affichée des corps déliés sur le dernier pouls.
+- **Acte II (champs 36 à 38).** `ecrireJ3` écrit les champs 36 et 37 sur les cellules vivantes du joueur (0 ailleurs) ;
+  à K < 2 ils restent à 0, remis à 0 une fois par tampon. Le champ 38 a une ligne par ligne du champ 7 : `ecrireRetenueTrame`
+  (retenue.js) y écrit le cran, le plafond et N au tic, puis l'équilibre, l'épuisement et le prévu de l'aperçu
+  (`retenueSuivi`, recalculé en fin de pouls) ; −1 partout sans colonie. Aucun nombre à virgule n'y passe par un appel de
+  fonction (pas d'allocation).
 - **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
   `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
 

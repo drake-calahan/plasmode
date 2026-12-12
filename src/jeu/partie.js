@@ -14,7 +14,7 @@ import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeD
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import {
-  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir,
+  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie,
 } from '../logique/scenes.js';
 import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
@@ -100,6 +100,15 @@ function construire(source, graine, bruitLongueur) {
     // chaque goutte
     // option disposition (J2-03) : 'base', 'permutee' ou 'tournee' (scenes.js, DISPOSITIONS_DUEL)
     case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base', souche2: source.souche2 ?? 3 }).monde; break;
+    // la scène de la colonie (J3-05, J3-06 ; J3-19 : la trame de l'acte II écrite dans une partie) : acte II, K = 2 ;
+    // options cran (0, 1, 2 ; 2, Piller, par défaut) et delta (1 à 13 ; 6 par défaut)
+    case 'colonie': {
+      const cran = source.cran ?? 2, delta = source.delta ?? 6;
+      if (!(cran === 0 || cran === 1 || cran === 2)) throw new RangeError(`partie : cran ${cran} (0, 1 ou 2)`);
+      monde = sceneColonie({ graine: g, cran, delta, bruitLongueur: bruitLongueur ?? 0.15 }).monde;
+      acte = 2;
+      break;
+    }
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
   // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif (seules les défaites les

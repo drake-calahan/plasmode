@@ -17,7 +17,7 @@
 // stocké, et non mt lui-même, pour qu'une cellule ordinaire calcule bit pour bit ce qu'elle calculait au J2 (à K = 1, et
 // dans les journaux enregistrés, aucun mtEcart n'est jamais écrit : le champ, déclaré j2, reste neutre).
 
-import { ordre, arete } from './monde.js';
+import { ordre, arete, publier } from './monde.js';
 import { estNeutre, modeJeu } from './appels.js';
 import { verserBrule } from './corps.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
@@ -76,17 +76,22 @@ export function ajusterTissu(monde) {
   // (point d'appel fonteRendre du J2 : la fonte des branches rendues, rendre.js ; neutre, rien)
   if (monde.appels !== null) monde.appels.fonteRendre(monde);
   verserBrule(monde);
-  // J3-03 (partie 1 § 5.3, étape 8 : « retrait de mt dans ajusterTissu, puis changerTypes ») : sans demande, rien
-  changerTypes(monde);
+  // J3-03 (partie 1 § 5.3, étape 8 : « retrait de mt dans ajusterTissu, puis changerTypes ») : sans demande, rien ;
+  // l'attente des demandes non servies avance ici, une fois par tic (décision 73 f)
+  changerTypes(monde, 1);
 }
 
 /** Aucune demande de changement de type (typeCible). */
 export const SANS_DEMANDE = 255;
 const KYSTE = 4;
+/** L'attente (attenteType, en tics) à laquelle l'événement typeEnAttente est publié : le premier tic du 21e pouls
+ * d'attente, une attente de plus de 20 pouls de 60 tics (partie 1 § 2.3 ; décision 73 f). */
+export const ATTENTE_PUBLIEE = 20 * 60 + 1;
+const ATTENTE_MAX = 65535;
 
 /**
  * La cellule vivante i attend-elle un changement de type ? (une demande, typeCible ≠ 255, d'un autre type que le sien ;
- * J3-03, point 4 : l'attente est visible. Le bit 7 du champ 37 de la trame la lira, avec J3-19 au lot C2, décision 70 c.)
+ * J3-03, point 4 : l'attente est visible ; le bit 7 du champ 37 de la trame la lit, J3-19 au lot C2, décision 70 c.)
  */
 export function typeEnAttente(monde, i) {
   const c = monde.typeCible[i];
@@ -104,25 +109,35 @@ export function typeEnAttente(monde, i) {
  * mt = composition·m + mtEcart et mt' = (composition + SC[c])·m : le manque vaut SC[c][k]·m − mtEcart[k] et l'écart servi
  * devient SC[c][k]·m (SC : le surcoût du type sur l'ordinaire de l'organisme, compType ; décision 70 b). Aucune
  * allocation ; rien ne brûle (la matière passe du chantier au tissu, du tissu à la réserve).
+ * L'attente (décision 73 f) : `compter` vaut 1 au passage de l'étape du tissu (une fois par tic), 0 à celui des tissus
+ * passifs. Une cellule qui attend voit attenteType avancer de 1 (au passage qui compte), saturé à 65 535 ; il atteint
+ * ATTENTE_PUBLIEE au premier tic de son 21e pouls d'attente, et l'événement typeEnAttente { org, cellule, vise } (le type
+ * visé) est publié, une fois. Une cellule qui n'attend pas (sans demande, servie, demande effacée) a attenteType à 0.
  */
-export function changerTypes(monde) {
-  const K = monde.K, typeCible = monde.typeCible, typeTissu = monde.typeTissu, m = monde.m, ecart = monde.mtEcart;
-  const chantier = monde.chantier, provision = monde.provision, NT = COMPOSITIONS.length;
+export function changerTypes(monde, compter = 0) {
+  const K = monde.K, typeCible = monde.typeCible, typeTissu = monde.typeTissu, m = monde.m, ecart = monde.mtEcart, attente = monde.attenteType;
+  const chantier = monde.chantier, provision = monde.provision, NT = COMPOSITIONS.length, pas = compter === 1 ? 1 : 0;
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id], n = org.n, liste = org.liste, P = org.P, cu = org.etat.cumul;
     for (let a = 0; a < n; a++) {
       const i = liste[a], c = typeCible[i];
-      if (c === SANS_DEMANDE) continue;
+      if (c === SANS_DEMANDE) { attente[i] = 0; continue; }
       const t = typeTissu[i];
-      if (c === t || c >= NT) { typeCible[i] = SANS_DEMANDE; continue; }
-      if (c === KYSTE) { typeTissu[i] = c; typeCible[i] = SANS_DEMANDE; continue; }
+      if (c === t || c >= NT) { typeCible[i] = SANS_DEMANDE; attente[i] = 0; continue; }
+      if (c === KYSTE) { typeTissu[i] = c; typeCible[i] = SANS_DEMANDE; attente[i] = 0; continue; }
       const mi = m[i];
       let paye = 1;
       for (let k = 0; k < K; k++) {
         const d = surcout(P, c, k) * mi - ecart[k][i];
         if (d > 0 && !(chantier[k][i] >= d)) paye = 0;
       }
-      if (paye === 0) continue;
+      if (paye === 0) {
+        const w = attente[i] + pas;
+        attente[i] = w < ATTENTE_MAX ? w : ATTENTE_MAX;
+        if (pas === 1 && w === ATTENTE_PUBLIEE) publier(monde, 'typeEnAttente', { org: id, cellule: i, vise: c });
+        continue;
+      }
+      attente[i] = 0;
       for (let k = 0; k < K; k++) {
         const vise = surcout(P, c, k) * mi, d = vise - ecart[k][i];
         if (d > 0) { chantier[k][i] -= d; cu.construit[k] += d; } else if (d < 0) { provision[k][i] -= d; cu.recycle[k] -= d; }
@@ -201,7 +216,7 @@ export function tissusPassifs(monde) {
       else if ((t === CUIRASSE && sansContact[i] >= R.retourCuirasse) || (t === GAINE && !(qG[i] > 1)) || (t === GRENIER && usage[i] - absorbe[i] > R.useH)) typeCible[i] = ORDINAIRE;
     }
   }
-  changerTypes(monde);
+  changerTypes(monde, 0);
 }
 
 // la qualité des voisines de la cellule i (inhibition latérale) : 0,65·moyenne + 0,35·minimum des q bornés à 1 de ses

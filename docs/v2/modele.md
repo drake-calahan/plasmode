@@ -458,7 +458,12 @@ max(0 ; mt'[k] − mt[k]) = max(0 ; SC[cible][k]·m − `mtEcart`[k]) entre dans
 l'appétit de l'épaississement remplit (dk/τM) et que la fin du transport ne rend pas au stock. À l'étape du tissu, après
 `ajusterTissu`, `changerTypes` paie d'un bloc : si chaque chantier couvre son manque, tous sont pris au même tic (compte
 `construit`) et l'excédent max(0 ; mt[k] − mt'[k]) va à la réserve (compte `recycle`), l'écart devient SC[cible]·m et le
-type change ; sinon rien n'est pris et la cellule attend (`typeEnAttente`), avec son type et son entretien. Un kyste ne
+type change ; sinon rien n'est pris et la cellule attend (`typeEnAttente`), avec son type et son entretien. L'attente se
+compte (décision 73 f du J3) : `attenteType`[i] (Uint16, en tics, saturé à 65 535) avance de 1 à chaque passage de
+l'étape du tissu où la cellule attend, et revient à 0 dès qu'elle n'attend plus (servie, demande effacée ou sans
+demande) ; quand il atteint 20·60 + 1 (`ATTENTE_PUBLIEE`, le premier tic du 21e pouls d'attente), l'événement
+`typeEnAttente` { org, cellule, vise } (code 38 ; a1 la cellule, a2 le type visé) est publié, une fois. Le passage des
+tissus passifs (1/s) sert les demandes sans compter l'attente. Un kyste ne
 paie ni ne rend. L'expression d'un allèle de composition (`changerComposition`) change l'ordinaire de l'organisme et
 retire Δcomposition·m à chaque écart : mt reste inchangé, et ce qui se construit ensuite se construit à la nouvelle
 composition, plus le surcoût du type. Sous le périssable (décision 73 a du J3, proposition B), la part de type du besoin
@@ -1402,10 +1407,12 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
   maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille, r un
   entier positif ou nul et m un nombre fini positif ou nul, sinon une erreur est levée et rien n'est semé.
 - `sceneDisqueNourri({ graine, cellules = 200, phi = 0,8, acte = 1, bruitLongueur = 0,15 })` : la scène de J1-27 (cahier du jalon 1, § 2.2) ; elle dépend de la graine par les longueurs des arêtes (0,15 par défaut, arbitrage 6 du directeur sur le lot 0a : J1-27 se juge sur cinq parties distinctes).
-- `sceneColonie({ graine, K = 2, cran = 2, delta = 6, N0 = 120, organisme = true })` : la scène de J3-05 et J3-06 (jalon 3, lot C2) : maille de 32 × 16, acte II, un disque de rayon 3 en (8, 8) sur un gisement de S inépuisable, un pont de x = 12 à 19 sur y = 8 et les `delta` cellules d'une colonie de P (K_col 120, taux1000 150, N0 à parts égales) les plus proches du pont ; tout le reste est mur ; la Retenue de l'organisme sur la colonie est `cran`. Le Delta n'est pas demandé aux structures (lot C2, rapport).
   Maille de 26 × 26 ; les 200 cellules les plus proches du centre (distance au carré, puis indice) forment le corps
   (m = 1, φ = 0,8, réserve au niveau ψ = 0,8), toutes les autres sont des murs ; un gisement de sucre inépuisable
   (10 000, richesse φ) couvre le disque ; le cœur est au centre ; acte I (plafond 60).
+- `sceneColonie({ graine, K = 2, cran = 2, delta = 6, N0 = 120, organisme = true })` : la scène de J3-05 et J3-06 (jalon 3, lot C2) : maille de 32 × 16, acte II, un disque de rayon 3 en (8, 8) sur un gisement de S inépuisable, un pont de x = 12 à 19 sur y = 8 et les `delta` cellules d'une colonie de P (K_col 120, taux1000 150, N0 à parts égales) les plus proches du pont ; tout le reste est mur ; la Retenue de l'organisme sur la colonie est `cran`. Le Delta n'est pas demandé aux structures (lot C2, rapport).
+  Une partie la joue par `creerPartie({ scene: 'colonie', cran, delta })` (src/jeu/partie.js ; cran 2 et delta 6 par
+  défaut ; acte II) : la trame de l'acte II (champs 36 à 38, J3-19) y est écrite.
 - `sceneCordon({ deuxGisements })` : l'expérience 1a du prototype, une bande de tissu de 11 × 52 cellules entre un
   gisement inépuisable et le cœur fixe, sans exploratrice ; avec `deuxGisements`, un second gisement sous le cœur.
 - `sceneBarre({ graine })` : la scène `barre` de J1-09 (cahier du jalon 1, § 2.2 et § 2.3). Maille de 60 × 20, toute en
