@@ -677,3 +677,40 @@ test('J3-04, décision 80 : le seuil relatif est Dmax/4, non Dmax/2 : une plaque
   passage(monde);
   assert.deepEqual(gainesDe(monde, a), [c0, c1, c6, c7], `types ${a.cs.map(i => monde.typeTissu[i])}`);
 });
+
+// ---- restes de C1e (décision 84 a du J3 ; mineurs m1, m2 et m3 de docs/v2/j3/contre-c1e.md) : aucune règle ne change ;
+// trois essais qui gardent la lettre de la décision 80. Chacun est vu échouer sous la mutation de la contre-épreuve qu'il
+// vise (copie jetable ; tools/sondes/mutations-e1.mjs, mutations C1m1, C1m2, C1m3).
+test('J3-04, décision 84 (a), m1 de contre-c1e : Dmax se lit sur l\'organisme entier avant le seuil : une plaque dont l\'arête forte (D = 200) est entre les deux dernières cellules de la liste, les autres à 30, n\'a de gaine qu\'aux deux bouts de cette arête', () => {
+  // (mutation d'ordre : chaque cellule divisée au fil de la liste par le seuil du Dmax vu jusqu'à elle ; les cellules
+  // d'avant la paire forte, lues sous un Dmax de 30, seraient gaines à 30/25)
+  const { monde, os: [a] } = plaques(1);
+  const n = a.cs.length, cA = a.org.liste[n - 2], cB = a.org.liste[n - 1], fort = lArete(cA, cB);
+  assert.ok(monde.voisin.some(v => cA + v === cB), 'les deux dernières cellules de la liste sont voisines');
+  tenirAretes(monde, a, (i, j) => (fort(i, j) ? 200 : 30));
+  passage(monde);
+  assert.deepEqual(gainesDe(monde, a).sort((x, y) => x - y), [cA, cB].sort((x, y) => x - y), `types ${a.cs.map(i => monde.typeTissu[i])}`);
+});
+
+test('J3-04, décision 84 (a), m2 de contre-c1e : l\'inégalité est stricte, D > max(25 ; Dmax/4) : une plaque à D = 25 exactement partout (q = 1) ne devient pas gaine', () => {
+  const { monde, os: [a] } = plaques(1);
+  tenirAretes(monde, a, () => 25);
+  passage(monde);
+  assert.deepEqual(gainesDe(monde, a), [], `types ${a.cs.map(i => monde.typeTissu[i])}`);
+  assert.ok(a.cs.every(i => monde.travail.qGaine[i] === 1), 'q = 1 exactement, au seuil');
+});
+
+test('J3-04, décision 84 (a), m3 de contre-c1e : l\'indicateur de la gaine repart de 0 à chaque passage : deux passages sur la même plaque, le second sous 1, aucune gaine restante et q = D/25 recalculé', () => {
+  // premier passage, D = 200 partout : la plaque entière devient gaine (q = 200/50 = 4) ; second passage, les arêtes à
+  // 0,5 : q = 0,5/25 = 0,02 pour chaque cellule (une mutation qui partirait du q du passage d'avant garderait 4/25), et
+  // plus aucune gaine
+  const { monde, os: [a] } = plaques(1);
+  tenirAretes(monde, a, () => 200);
+  passage(monde);
+  assert.equal(gainesDe(monde, a).length, 9, 'premier passage : la plaque entière');
+  assert.ok(a.cs.every(i => monde.travail.qGaine[i] === 4), 'premier passage : q = 4');
+  tenirAretes(monde, a, () => 0.5);
+  passage(monde);
+  assert.deepEqual(gainesDe(monde, a), [], `second passage : types ${a.cs.map(i => monde.typeTissu[i])}`);
+  assert.deepEqual(a.cs.map(i => monde.travail.qGaine[i]), a.cs.map(() => 0.5 / 25), 'second passage : q recalculé de 0');
+});
