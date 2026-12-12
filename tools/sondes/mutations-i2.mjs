@@ -27,9 +27,11 @@ const MUTATIONS = [
   ['T2', 'champ 44 : fin de stock oubliée', 'src/logique/lieux/objectifs-acte2.js',
     "case 'stock': sortie[o0 + 3] = o.quantite; sortie[o0 + 7] = o.a; break;", "case 'stock': sortie[o0 + 3] = o.quantite; break;", ['tests/trame-acte2-i2.test.mjs']],
   ['T3', 'champ 45 non remis à 0', 'src/logique/trame.js',
-    '  v.apercuActe.fill(0);\n}', '}', ['tests/fantome-acte2.test.mjs', 'tests/trame-acte2-i2.test.mjs']],
-  ['F1', 'pas restants lus avant la fin du fantôme', 'src/jeu/fantome.js',
-    'a[3] = F.fini ? F.acteReste : -1;', 'a[3] = F.acteReste;', ['tests/fantome-acte2.test.mjs']],
+    '  v.apercuActe.fill(0);\n}', '}', ['tests/fantome-acte2.test.mjs', 'tests/trame-acte2-i2.test.mjs']],   // (survivait avant l'essai « les trois tampons »)
+  // (F1 de la première passe, « a[3] = F.fini ? F.acteReste : -1 » → « a[3] = F.acteReste », survivait : équivalente,
+  // acteReste vaut −1 jusqu'à conclure ; remplacée par l'oubli du calcul des pas restants)
+  ['F1', 'pas restants jamais lus à la fin du fantôme', 'src/jeu/fantome.js',
+    '  resteActe(m, F);\n', '', ['tests/fantome-acte2.test.mjs']],
   ['F2', 'coût sans le prix du pas', 'src/jeu/fantome.js',
     'a[6] = 1000 * PRIX_PAS_COEUR * F.actePas;', 'a[6] = 1000 * F.actePas;', ['tests/fantome-acte2.test.mjs']],
   ['L1', 'Traces dans la rotation sans le lieu', 'src/interface/controle.js',
