@@ -430,7 +430,11 @@ export function tuerCoeur(monde, org, h) {
   // d'une vraie mort, désoptimiserait la fonction le jour de la première mort d'un cœur)
   for (let a = 0; a < n; a++) { const s = a + ((e === 1) & (a >= hv) ? 1 : 0), lu = s < n ? s : a; coeurs[a] = coeurs[lu]; }
   coeurs.length = n - e;
-  if (e === 1) suivreDepart(monde, org, hv);
+  // (J3-62) le rang du cœur de départ suit, à l'acte II, comme les lignes de merci ci-dessous : sans branche propre à une
+  // vraie mort (la forme « if (e === 1) suivreDepart(monde, org, hv) » désoptimisait tuerCoeur à la première mort : le tic
+  // seul de la partie graine 1 allouait 313 Ko sur 5 000 tics, tests/tic.test.mjs, seuil 34 Ko)
+  const J = org.etatJ2;
+  if (J !== undefined) { const rd = J.coeurDepart, sd = (e === 1) & (monde.etat.acte >= 2 ? 1 : 0); J.coeurDepart = sd === 1 ? (rd === hv ? -1 : rd > hv ? rd - 1 : rd) : rd; }
   // les lignes de merci de l'organisme suivent le rang de leur cœur ; celle du cœur tué passe au rang −1 (levée à l'étape
   // du lieu : traiter.js, finirMercis)
   const M = monde.etatJ2.mercis, id = org.id;
