@@ -644,7 +644,9 @@ test('fumée : tools/sondes/mutations-i2.mjs (lot I2) trouve chaque motif une fo
   const r = noeud(['tools/sondes/mutations-i2.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['G1', 'J1', 'A1', 'T1', 'T2', 'T3', 'F1', 'F2', 'L1', 'L2']);
+  // (forme de 06cfb7a : « ['G1', 'J1', 'A1', 'T1', 'T2', 'T3', 'F1', 'F2', 'L1', 'L2'] » ; les corrections après la
+  // contre-épreuve d'I2 ajoutent T4 (m1), F3 et F4 (m2), F5 (m3) et L3 (D1), sans rien ôter)
+  assert.deepEqual(l.map(x => x.id), ['G1', 'J1', 'A1', 'T1', 'T2', 'T3', 'T4', 'F1', 'F2', 'F3', 'F4', 'F5', 'L1', 'L2', 'L3']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
