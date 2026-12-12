@@ -28,6 +28,7 @@ import { T_TRONC } from '../structures/types.js';
 import { evaluerMarques } from '../evolution/marques.js';
 import { ouvrirPioche } from '../evolution/pioche.js';
 import { declarerObjectif, preparerObjectif, suivreObjectif, evaluerObjectif } from './objectifs.js';
+import { NOMS_CAUSES_PERTE } from '../trame-format.js';
 
 /** Le nombre de cellules qui tiennent un flocon (§ 4.6). */
 export const TENU_MIN = 8;
@@ -90,6 +91,9 @@ export function etapeObjectifs(monde) {
   const L = monde.etat.lieu;
   if (L === undefined || L === null) return;
   const org = monde.organismes[1], tic = monde.tic;
+  // (lu à chaque tic, pas dans la branche rare de la succession : la lecture garde son retour de type dès le premier tic,
+  // et la version optimisée ne repasse pas par l'interpréteur au premier cœur perdu, J2-43 b)
+  const succession = monde.succession === true;
   if (org === undefined) return;
   if (L.premierTronc === 0) chercherPremierTronc(monde, L, org);
   debits(monde, L, tic % 60 === 59 ? 1 : 0);   // (même après l'issue : la trame continue de les montrer, outils et mode banc)
@@ -99,6 +103,11 @@ export function etapeObjectifs(monde) {
   let coeur = 0;
   const cs = org.etat.coeurs;
   for (let h = 0; h < cs.length; h++) if (cs[h].provisoire === 0) coeur = 1;
+  // décision 63 (e) du cahier du J3 : aux lieux qui portent succession: true (monde.succession, les quatre de l'acte I), le
+  // premier cœur provisoire de coeurs[] devient cœur (provisoire = 0) au lieu de la défaite ; coeurSuccede est publié
+  if (coeur === 0 && succession) {
+    for (let h = 0; h < cs.length; h++) if (cs[h].provisoire === 1) { cs[h].provisoire = 0; coeur = 1; publier(monde, 'coeurSuccede', { org: org.id, coeur: h, cellule: cs[h].cellule }); break; }
+  }
   if (coeur === 0) { perdre(monde, L, 'plusDeCoeur'); return; }
   // (le pic des cellules d'Azur, à chaque tic : objectif rivale du J2)
   suivreObjectif(monde, L);
@@ -159,6 +168,8 @@ function evaluer(monde, L, org) {
     const r = evaluerObjectif(monde, L, org);
     if (r === 1) gagner(monde, L, id, L.etatObjectif.progres);
     else if (r === 2) perdre(monde, L, 'objectifManque');
+    // (J3-62 : les objectifs de l'acte II rendent le code de leur cause, CAUSES_PERTE 4 à 9 ; objectifs-acte2.js)
+    else if (r >= 4) perdre(monde, L, NOMS_CAUSES_PERTE[r]);
     return;
   }
   const E = L.etatObjectif;

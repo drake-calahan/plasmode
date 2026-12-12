@@ -21,19 +21,24 @@ export const ORGANISMES_MAX = 4;
  * diagonales). 0 par défaut : longueurs exactes, 1 et √2.
  * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number, bruitLongueur?: number }} o
  */
-export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0, notions = null }) {
+export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0, notions = null, succession = false }) {
   const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments;
   if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
   // (de 1 à 4, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création)
   if (!(Number.isInteger(K) && K >= 1 && K <= 4)) throw new RangeError(`monde : de 1 à 4 nutriments (${nutriments})`);
   if (!(typeof bruitLongueur === 'number' && bruitLongueur >= 0 && bruitLongueur < 1)) throw new RangeError('monde : bruitLongueur va de 0 à moins de 1');
   if (notions !== null && !(Array.isArray(notions) && notions.every(n => typeof n === 'string'))) throw new TypeError('monde : notions est une liste de noms, ou null');
+  if (typeof succession !== 'boolean') throw new TypeError('monde : succession est un booléen');
   const monde = {
     L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,
     // notions ouvertes par le lieu ou la scène (cahier du jalon 1, § 3.4 : les commandes d'une notion fermée sont refusées,
     // commandes.js) ; null : toutes celles que les règles connaissent (scènes d'essai et outils). Une donnée de la partie,
     // comme la graine : ni sauvegardée ni restaurée
     notions: notions === null ? null : Object.freeze(notions.slice()),
+    // succession d'un cœur provisoire (décision 63 e du cahier du J3 ; lieux/regle.js) : portée par les lieux qui la
+    // déclarent (succession: true, les quatre de l'acte I), fermée ailleurs. Une donnée de la partie, comme les notions :
+    // ni sauvegardée ni restaurée
+    succession,
     voisin: Int32Array.from(VX, (vx, d) => vx + L * VY[d]),   // décalage d'indice vers la voisine d
     // composantes horizontale et verticale de ce décalage : un pas (une arête) de i dans la direction d est fermé si la
     // cellule i + pasX[d] ou i + pasY[d] est un mur — pour une diagonale, ses deux cellules de coin (un mur en
@@ -102,7 +107,7 @@ function calculerLongueurs(monde) {
  *   vivant : le champ appartient à la cellule vivante ; il revient à `defaut` quand elle meurt (pour une arête :
  *   quand l'une de ses deux cellules meurt). Mettre false pour ce qui appartient au sol (murs, gisements, mucus).
  */
-export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutriment = false, defaut = 0, vivant = true, j2 = false } = {}) {
+export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutriment = false, defaut = 0, vivant = true, j2 = false, j3 = false } = {}) {
   if (nom in monde) throw new Error(`monde : le champ « ${nom} » existe déjà`);
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   const taille = par === 'arete' ? 4 * monde.N : monde.N;
@@ -112,7 +117,9 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
   Object.defineProperty(monde, nom, { value: nutriment ? Array.from({ length: monde.K }, creer) : creer(), writable: true, enumerable: true, configurable: true });
   // j2 : un champ du J2 (cahier du jalon 2, § 3.7) ; l'empreinte ne le compte que s'il s'écarte de sa valeur par défaut, et
   // un état creux de versionEtat 1 (J1) ne le porte pas (src/jeu/creux.js)
-  monde.champs.push({ nom, par, nutriment, defaut, vivant, j2 });
+  // j3 : un champ de l'acte II (cahier du jalon 3, partie 1 § 5.2), compté comme un champ du J2 (j2 implicite) ; un état
+  // du J1 ou du J2 (instantané sans lui, état creux de version 1 à 3) ne le porte pas, et il prend sa valeur de chargement
+  monde.champs.push({ nom, par, nutriment, defaut, vivant, j2: j2 || j3, j3 });
   return monde[nom];
 }
 
@@ -138,12 +145,14 @@ const CHAMPS_DE_L_ORGANISME = ['id', 'nom', 'joueur', 'P', 'etat', 'etatJ2', 'li
  * `taille` : un tableau de taille fixe (par exemple une table de pistes), créé avec l'organisme, sauvegardé et restauré
  * comme les autres.
  */
-export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N, j2 = false } = {}) {
+export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N, j2 = false, j3 = false } = {}) {
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   if (monde.champsOrganisme.some(c => c.nom === nom)) throw new Error(`monde : le champ d'organisme « ${nom} » existe déjà`);
   if (CHAMPS_DE_L_ORGANISME.includes(nom)) throw new Error(`monde : « ${nom} » est un nom réservé de l'organisme`);
   if (!Number.isInteger(taille) || taille < 1) throw new RangeError(`monde : taille du champ d'organisme « ${nom} » invalide`);
-  monde.champsOrganisme.push({ nom, type, defaut, taille, j2 });
+  // j3 : un champ d'organisme de l'acte II (cahier du jalon 3, partie 1 § 5.2 : retenue), compté comme un champ du J2 (j2
+  // implicite) ; un état du J1 ou du J2 (instantané sans lui, état creux de version 1 à 3) ne le porte pas
+  monde.champsOrganisme.push({ nom, type, defaut, taille, j2: j2 || j3, j3 });
 }
 
 /** Ajoute une étape au tic. `periode` : une fois tous les `periode` tics (10 = une fois par seconde), au tic de reste `phase`. */
@@ -445,6 +454,13 @@ function neutre(v, t) {
   return false;
 }
 function tableauNeutre(t, defaut) { for (let a = 0; a < t.length; a++) if (t[a] !== defaut) return false; return true; }
+// un champ déclaré j2 : neutre s'il est partout à sa valeur par défaut ; un champ par nutriment (une liste de tableaux,
+// mtEcart du J3) l'est si chacun de ses tableaux l'est (J3-02, lot C1)
+function champNeutre(c, t) {
+  if (!c.nutriment) return tableauNeutre(t, c.defaut);
+  for (let k = 0; k < t.length; k++) if (!tableauNeutre(t[k], c.defaut)) return false;
+  return true;
+}
 // Les parties du J2 que l'empreinte compte : chaque clé de l'état simple du J2 qui n'est pas à sa valeur de chargement, et
 // chaque champ du J2 qui n'est pas partout à sa valeur par défaut, en entier, sous son nom.
 function partiesJ2(etatJ2, modele, parties) {
@@ -461,7 +477,7 @@ export function empreinteMonde(monde) {
   const parties = [monde.tic, monde.alea.etat, monde.brule, monde.apporte, monde.etat];
   const j2 = [];
   for (const c of monde.champs) {
-    if (c.j2) { const t = monde[c.nom]; if (!tableauNeutre(t, c.defaut)) j2.push(c.nom, t); continue; }
+    if (c.j2) { const t = monde[c.nom]; if (!champNeutre(c, t)) j2.push(c.nom, ...(c.nutriment ? t : [t])); continue; }
     if (c.nutriment) parties.push(...monde[c.nom]); else parties.push(monde[c.nom]);
   }
   const modele = monde.neutreJ2;
@@ -666,7 +682,7 @@ function verifierInstantane(monde, s) {
   if (s.etatJ2 !== undefined && (!s.etatJ2 || typeof s.etatJ2 !== 'object')) throw new TypeError('monde : instantané invalide, etatJ2');
   for (const c of monde.champs) {
     const src = s.champs[c.nom];
-    if (src === undefined && c.j2 && s.etatJ2 === undefined) continue;   // état du J1 : le champ du J2 prend sa valeur de chargement
+    if (src === undefined && c.j2 && (s.etatJ2 === undefined || c.j3)) continue;   // état du J1 (du J2 pour un champ de l'acte II) : valeur de chargement
     if (src === undefined) throw new Error(`monde : instantané invalide, le champ « ${c.nom} » manque`);
     const n = c.par === 'arete' ? 4 * N : N;
     if (c.nutriment) {
@@ -684,7 +700,7 @@ function verifierInstantane(monde, s) {
       const i = o.liste[b];
       if (!(i >= 0 && i < N) || (proprio && proprio[i] !== id) || (pos && pos[i] !== b)) throw new RangeError(`monde : instantané invalide, ${chemin}.liste[${b}] = ${i} ne dit pas comme proprio et pos`);
     }
-    for (const c of monde.champsOrganisme) { if (o[c.nom] === undefined && c.j2 && o.etatJ2 === undefined) continue; verifierListe(o[c.nom], c.taille, org[c.nom], `${chemin}.${c.nom}`); }
+    for (const c of monde.champsOrganisme) { if (o[c.nom] === undefined && c.j2 && (o.etatJ2 === undefined || c.j3)) continue; verifierListe(o[c.nom], c.taille, org[c.nom], `${chemin}.${c.nom}`); }
     // les cœurs (coeur.js) : une cellule de la maille, un trésor de K nombres finis et positifs ou nuls
     const coeurs = o.etat.coeurs;
     if (coeurs !== undefined) {
@@ -727,7 +743,7 @@ export function restaurer(monde, s) {
   monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat); monde.etatJ2 = copie(s.etatJ2 ?? {});
   for (const c of monde.champs) {
     const src = s.champs[c.nom];
-    if (src === undefined) { monde[c.nom].fill(c.defaut); continue; }   // champ du J2 absent d'un état du J1
+    if (src === undefined) { if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].fill(c.defaut); else monde[c.nom].fill(c.defaut); continue; }   // champ du J2 absent d'un état du J1 (de l'acte II, d'un état du J2)
     if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].set(src[k]); else monde[c.nom].set(src);
   }
   s.organismes.forEach((o, a) => {

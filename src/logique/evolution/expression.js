@@ -103,7 +103,7 @@ export function jeuDeCellule(monde, o, i) {
  */
 export function parametresCellule(monde, o, i, sortie) {
   const org = monde.organismes[o], jeux = org.etatJ2.parametresExprimes;
-  if (jeux.length === 0) { jeuGenome(org.genome, sortie); return sortie; }
+  if (jeux.length === 0) { jeuGenome(org.genome, sortie, org.greffes); return sortie; }
   const j = jeux[jeux.length === 2 ? jeuDeCellule(monde, o, i) : 0];
   for (let c = 0; c < PC_TAILLE; c++) sortie[c] = j[c];
   return sortie;
@@ -157,9 +157,9 @@ export function etapeExpression(monde) {
     J.accusFlux.depense += q * fluxOuvert(monde);   // J2-23 (lot 0a) : exprimer, quand il s'exécute, est une dépense
     // l'ancien jeu : celui en place, sinon (aucune expression encore) celui du génome ; le jeu neuf, celui du génome changé
     const T = travail(monde), L = J.parametresExprimes;
-    if (L.length === 0) L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu)));
+    if (L.length === 0) L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu, org.greffes)));
     org.genome[X.locus] = X.allele;
-    L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu)));
+    L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu, org.greffes)));
     J.onde.depart = H.cellule; J.onde.rayon = 0;
     J.expressionEnAttente = null;
     publier(monde, 'expression', { org: o, locus: X.locus, allele: X.allele });

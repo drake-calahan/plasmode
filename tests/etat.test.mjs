@@ -49,7 +49,10 @@ test('état déclaré : l\'instantané garde coeurs[] (tous ses champs), corps, 
     for (const nom of ['baryPoids', 'baryX', 'baryY']) assert.equal(typeof o.etat[nom], 'number', nom);
     const B = o.etat.bilan;
     for (const [nom, n] of [['cumul', 8 * K], ['cumulDelie', K], ['cumulPouls', 4 * K], ['ecart', K], ['arrondi', K]]) assert.equal(B[nom]?.length, n, `bilan.${nom}`);
-    for (const nom of ['retenueLobe', 'rendreTresor', 'preconditionneur', 'departExtrapole', 'coeurMorceau', 'plafondActeI', 'pasFaim']) assert.equal(typeof o.P[nom], 'number', `interrupteur ${nom}`);
+    // décision 6 du J3 : plafondActeI n'est plus un interrupteur (ancienne forme : il était dans cette liste) ; le plafond
+    // de l'acte I est la ligne PLAFONDS[1] de la table, et le paramètre ne doit plus paraître dans l'état
+    for (const nom of ['retenueLobe', 'rendreTresor', 'preconditionneur', 'departExtrapole', 'coeurMorceau', 'pasFaim']) assert.equal(typeof o.P[nom], 'number', `interrupteur ${nom}`);
+    assert.equal('plafondActeI' in o.P, false, 'plafondActeI retiré (décision 6 du J3)');
   }
 });
 
@@ -278,10 +281,42 @@ const EXCLUS = [
   // compteurs des types de structures du J2 (la Veine en déclin, lot 0b du J2, tâche 2) : la scène n'en confirme aucune ;
   // tests/structures-suivi.test.mjs les voit changer (J2-20 c)
   ['organismes[].structJ2', 'notion d\'après : compteurs des types de structures du J2'],
+  // les champs de l'acte II (cahier du jalon 3, partie 1 § 5.2 ; lot C1, J3-02) : le type de tissu et l'écart de mt ne
+  // changent que par un type posé (le changement de type payé au chantier est J3-03) ; la scène, à K = 1, n'en pose aucun.
+  // tests/tissu-types.test.mjs les voit changer (lot C1 : liste étendue de ces deux champs neufs, rien d'autre)
+  ['champs.typeTissu', 'notion d\'après : type de tissu de l\'acte II'], ['champs.mtEcart[0]', 'notion d\'après : matière de tissu de l\'acte II'],
+  // la demande de changement de type (lot C1, seconde partie, J3-03) : posée par un tissu passif ou une vocation de l'acte
+  // II, jamais à K = 1 ; tests/changement-type.test.mjs la voit changer (liste étendue de ce champ neuf, rien d'autre ;
+  // forme d'avant : les deux champs typeTissu et mtEcart[0] seuls)
+  ['champs.typeCible', 'notion d\'après : demande de changement de type de l\'acte II'],
+  // les compteurs des tissus passifs (lot C1, seconde partie, J3-04) : ils n'avancent qu'à l'acte II, à K ≥ 2 ; la scène
+  // est à l'acte I et K = 1. tests/tissus-passifs.test.mjs les voit changer (liste étendue de ces trois champs neufs, rien
+  // d'autre ; forme d'avant : la liste close sur champs.typeCible)
+  ...['stress', 'sansContact', 'grenierT'].map(c => [`champs.${c}`, 'notion d\'après : compteur des tissus passifs de l\'acte II']),
+  // la Retenue (lot C2, J3-05 et J3-06) : le cran ne change que par la commande retenue sur une colonie, le suivi que sur
+  // une colonie ; la scène n'en a aucune. tests/retenue.test.mjs et tests/retenue-apercu.test.mjs les voient changer (liste
+  // étendue de ces deux champs neufs, rien d'autre ; forme d'avant : la liste close sur les compteurs des tissus passifs)
+  ['organismes[].retenue', 'notion d\'après : cran de la Retenue de l\'acte II'], ['organismes[].retenueSuivi', 'notion d\'après : suivi de la Retenue de l\'acte II'],
+  // l'attente d'un changement de type (correction de C2, J3-19, décision 73 f) : elle n'avance que sur une demande non
+  // payée de l'acte II ; la scène est à l'acte I. tests/trame-j3.test.mjs la voit changer (liste étendue de ce champ neuf,
+  // rien d'autre ; forme d'avant : la liste close sur organismes[].retenueSuivi)
+  ['champs.attenteType', 'notion d\'après : attente d\'un changement de type de l\'acte II'],
+  // les cases de greffe du génome (lot E1 du J3, partie 3 § 5.2) : elles ne changent qu'à l'expression d'une greffe (lot
+  // E2) ; la scène n'en a aucune. tests/alleles-acte2.test.mjs les voit changer (liste étendue de ce champ neuf, rien
+  // d'autre ; forme d'avant : la liste close sur champs.attenteType)
+  ['organismes[].greffes', 'notion d\'après : cases de greffe du génome de l\'acte II'],
+  // le sel et l'habituation (lot L1 du J3, partie 4 § 2.3, J3-61) : le sel n'est posé que par un lieu de l'acte II ou une
+  // intervention du laborantin, l'habituation n'avance qu'à l'acte II ; la scène est à l'acte I et sans sel.
+  // tests/sel-habituation.test.mjs les voit changer (liste étendue de ces deux champs neufs, rien d'autre ; forme d'avant :
+  // la liste close sur organismes[].greffes)
+  ['champs.sel', 'notion d\'après : sel de l\'acte II'], ['champs.hab', 'notion d\'après : habituation au sel de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
   if (chemin === 'etatJ2.sansTache') return null;
+  // de même les entrées des colonies (lot C2, J3-05 : poserGisement en pose une par gisement, 0, il ne repousse pas) ;
+  // ajout du lot C2, forme d'avant : sansTache seul
+  if (chemin === 'etatJ2.colonieK' || chemin === 'etatJ2.colonieTaux' || chemin === 'etatJ2.sterile') return null;
   // les lignes de cicatrice (toute coupe, règle de la tâche 4 du lot 0a) : la scène coupe, elles sont donc exigées
   if (chemin.startsWith('etatJ2.cicatrices[].')) return null;
   // les accus du flux (J2-23, J2-24) : le prélèvement du cœur (crediterTresor) et le temps repu (evaluerRepu), règles du

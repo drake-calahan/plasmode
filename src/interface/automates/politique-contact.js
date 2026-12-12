@@ -11,7 +11,8 @@
 //    au contact de son corps (une même cellule au plus une fois par DELAI_MORSURE_F2) ;
 // 2 bis. (décision 79 b) F2 tenu, la brèche pas encore coupée, un jeton libre : Appel d'étendue sur la bouche de la brèche
 //    (boucheBreche : hors du rectangle, du côté opposé au cœur d'Azur, rangée du milieu), une fois ; rien si la bouche est
-//    hors de l'écran ou un mur ;
+//    hors de l'écran ou un mur ; (décision 72 du J3, a1) l'Appel part aussi sans F2 tenu dès le tic DEBUT_BOUCHE (2 400) ;
+//    pas quand F2 est seulement pris par Azur (la branche a2 de la décision 67 a n'est pas adoptée) ;
 // 3. télégraphe d'une Morsure d'Azur sur une de ses cellules : rien (il garde ses jetons pour la coupe) ;
 // 4. (décision 75 a, d'abord) une cellule d'Azur visible dans la brèche de l'objectif (option `breche`, celle de
 //    contact.json par défaut), un bout de la coupe à 2 cellules au plus de son corps ou dans son territoire : couper la
@@ -20,9 +21,12 @@
 //    un Pont d'Azur visible (champ 32) dont la puce est à 2 cellules au plus de son corps (distance d'écran) ou dans son
 //    territoire (champ 20) : couper en travers à sa puce, de puce − 2·n à puce + 2·n (n la normale du champ 32, arrondi
 //    aux cellules), cible Azur ; le coup suivant dès qu'un jeton est libre, tant que le pont tient (sa ligne au champ 32) ;
-// 4 bis. (décision 91 a, J2-38) Azur dans la brèche, l'Appel de la bouche fait (2 bis), aucun bout de la coupe à portée
-//    mais l'un à PROCHE_BOUT au plus (distance d'écran bloquée) depuis DELAI_BOUT tics : Appel d'étendue sur la cellule
-//    libre voisine de ce bout (8 voisines), hors du rectangle, de plus petite distance d'écran ; une fois ;
+// 4 bis. (décision 91 a, J2-38 ; décision 72 du J3) Azur dans la brèche, l'Appel de la bouche fait (2 bis), aucun bout de
+//    la coupe à portée mais l'un à PROCHE_BOUT au plus (distance d'écran bloquée ; 8 cellules depuis la décision 72) pendant
+//    DELAI_BOUT tics cumulés (la proximité se compte en cumul, remis à 0 à chaque Appel sur un bout et à la coupe) : Appel
+//    d'étendue sur la cellule libre voisine de ce bout (8 voisines), hors du rectangle, de plus petite distance d'écran ;
+//    répétable ; sans jeton libre, l'épingle de la bouche posée depuis plus de DELAI_F2 tics est relevée (remplacer) sur
+//    cette cellule ;
 // 5. pont d'Azur coupé par lui tombé (sa ligne disparue) et cicatrice finie (aucune ligne du champ 28 dont la fin est à
 //    venir) : Appel d'étendue sur la cellule libre voisine du cœur d'Azur la plus proche de son corps (Choix : l'anneau
 //    de cellules à r = 1, 2… du cœur, le premier qui porte une cellule libre, et sur cet anneau la cellule de plus petite
@@ -46,8 +50,13 @@ import {
 export const AZUR = 2, F2 = 2, PORTEE_PONT = 10;
 /** Décision 86 (c) : le délai (tics) avant de rappeler F2 ou de relever ses épingles ; avant de remordre une même cellule sur F2. */
 export const DELAI_F2 = 600, DELAI_MORSURE_F2 = 300;
-/** Décision 91 (a), étape 4 bis : un bout « proche » (cinquièmes : 5 cellules) ; le délai (tics) avant l'Appel sur ce bout. */
-export const PROCHE_BOUT = 25, DELAI_BOUT = 600;
+/**
+ * Décision 91 (a), étape 4 bis : un bout « proche » (cinquièmes : 8 cellules depuis la décision 72 du J3 ; 5 cellules, 25,
+ * avant) ; les tics de proximité cumulés avant l'Appel sur ce bout.
+ */
+export const PROCHE_BOUT = 40, DELAI_BOUT = 600;
+/** Décision 72 du J3 (a1) : le tic dès lequel l'Appel de la bouche (2 bis) part sans F2 tenu. */
+export const DEBUT_BOUCHE = 2400;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 /** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
@@ -56,7 +65,7 @@ export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
 /** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, procheDepuis: -1, approcheBout: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, f2t: -1, f2r: -1, mordF2: {} };
+  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, f2t: -1, f2r: -1, mordF2: {} };
 }
 
 // une cellule du joueur parmi les 8 voisines de (x, y) ?
@@ -129,13 +138,14 @@ export function politiqueContact(vue, distances, sortie, memoire) {
     const c = centreTache(vue, t); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'etendue' }); libres--;
     break;
   }
-  // 2 bis (décision 79 b). F2 tenu, la brèche pas coupée : un Appel d'étendue sur sa bouche, une fois
+  // 2 bis (décision 79 b). F2 tenu (ou, décision 72 du J3, dès le tic DEBUT_BOUCHE), la brèche pas coupée : un Appel
+  // d'étendue sur sa bouche, une fois
   if (!memoire.approche && !memoire.coupeBreche && libres > 0) {
     const g = ligneGisement(vue, F2);
-    if (g >= 0 && tenu(vue, g)) {
+    if ((g >= 0 && tenu(vue, g)) || vue.tic >= DEBUT_BOUCHE) {
       const b = boucheBreche(memoire.breche, memoire.coeurAzur);
       if (b.x >= 0 && b.y >= 0 && b.x < W && b.y < H && P[b.y * W + b.x] !== PROPRIO_MUR) {
-        memoire.approche = true;
+        memoire.approche = true; memoire.bouche = vue.tic;
         sortie.push({ type: 'appeler', x: b.x, y: b.y, typeAppel: 'etendue' }); libres--;
       }
     }
@@ -174,21 +184,26 @@ export function politiqueContact(vue, distances, sortie, memoire) {
   // court, par son centre, prolongé d'une cellule), quelle que soit la classe du lien ; tant qu'Azur y a une cellule
   {
     const B = memoire.breche, azurDans = azurDansBreche(P, W, B);
-    if (azurDans && libres > 0) {
+    let suivi = false;
+    if (azurDans) {
       const cx = (B.x0 + B.x1) >> 1, cy = (B.y0 + B.y1) >> 1;
       const s = B.x1 - B.x0 >= B.y1 - B.y0 ? { x0: cx, y0: B.y0 - 1, x1: cx, y1: B.y1 + 1 } : { x0: B.x0 - 1, y0: cy, x1: B.x1 + 1, y1: cy };
       const aPortee = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (distanceBloquee(vue, distances, x, y) <= PORTEE_PONT || vue.territoire[y * W + x] === JOUEUR);
       if (aPortee(s.x0, s.y0) || aPortee(s.x1, s.y1)) {
-        sortie.push({ type: 'couper', x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, cible: AZUR }); libres--;
-        memoire.coupeBreche = true;
-        memoire.procheDepuis = -1;
-      } else if (memoire.approche && !memoire.approcheBout) {
-        // 4 bis : un bout à PROCHE_BOUT au plus sans être à portée, depuis DELAI_BOUT : Appel d'étendue à la voisine libre
-        // de ce bout, hors du rectangle, la plus proche du corps ; une fois
+        if (libres > 0) {
+          sortie.push({ type: 'couper', x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, cible: AZUR }); libres--;
+          memoire.coupeBreche = true;
+          memoire.procheCumul = 0;
+        }
+      } else if (memoire.approche) {
+        // 4 bis (décision 72 du J3 : répétable, proximité en cumul) : un bout à PROCHE_BOUT au plus sans être à portée,
+        // DELAI_BOUT tics cumulés : Appel d'étendue à la voisine libre de ce bout, hors du rectangle, la plus proche du corps
         const d0 = distanceBloquee(vue, distances, s.x0, s.y0), d1 = distanceBloquee(vue, distances, s.x1, s.y1);
         if (Math.min(d0, d1) <= PROCHE_BOUT) {
-          if (!(memoire.procheDepuis >= 0)) memoire.procheDepuis = vue.tic;
-          if (vue.tic - memoire.procheDepuis >= DELAI_BOUT) {
+          suivi = true;
+          if (memoire.procheVu >= 0) memoire.procheCumul += vue.tic - memoire.procheVu;
+          memoire.procheVu = vue.tic;
+          if (memoire.procheCumul >= DELAI_BOUT) {
             const bx = d0 <= d1 ? s.x0 : s.x1, by = d0 <= d1 ? s.y0 : s.y1;
             let m = -1, dm = LOIN;
             for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
@@ -198,11 +213,26 @@ export function politiqueContact(vue, distances, sortie, memoire) {
               if (P[i] !== PROPRIO_LIBRE || !(distances[i] < dm)) continue;
               m = i; dm = distances[i];
             }
-            if (m >= 0) { memoire.approcheBout = true; sortie.push({ type: 'appeler', x: m % W, y: (m - (m % W)) / W, typeAppel: 'etendue' }); libres--; }
+            if (m >= 0) {
+              const ax = m % W, ay = (m - (m % W)) / W;
+              if (libres > 0) { memoire.procheCumul = 0; sortie.push({ type: 'appeler', x: ax, y: ay, typeAppel: 'etendue' }); libres--; }
+              else if (memoire.bouche >= 0 && vue.tic - memoire.bouche > DELAI_F2) {
+                // aucun jeton libre : l'épingle de la bouche, posée depuis plus de DELAI_F2, est relevée pour cet Appel
+                const b = boucheBreche(B, memoire.coeurAzur), E = vue.epingles;
+                for (let p = 0; p < EP_LIGNES; p++) {
+                  const q = p * EP_LARGEUR, n = E[q + EP_NUMERO];
+                  if (n === VIDE || E[q + EP_X] !== b.x || E[q + EP_Y] !== b.y) continue;
+                  memoire.bouche = -1; memoire.procheCumul = 0;
+                  lever(memoire.suivi, n); sortie.push({ type: 'remplacer', epingle: n, x: ax, y: ay });
+                  break;
+                }
+              }
+            }
           }
-        } else memoire.procheDepuis = -1;
+        }
       }
     }
+    if (!suivi) memoire.procheVu = -1;
     if (memoire.coupeBreche && !azurDans) memoire.tombe = true;
   }
   // 4. un Pont d'Azur à portée : couper en travers à sa puce

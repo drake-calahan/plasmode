@@ -123,3 +123,38 @@ test('partie jouée : aucun état neuf (même empreinte que l\'expert joué seul
   assert.throws(() => V.jouerContact({ graine: 0, automate: 'novice' }), RangeError);
   assert.throws(() => V.jouerContact({ graine: 1, automate: 'scripte' }), RangeError);
 });
+
+// Décision 76 (b) du J3 : tools/verif-contact.mjs lit la fin dans les données du lieu (contact.json), plus jamais en dur
+// (forme d'avant : `const FIN = 7200`, horizon par défaut des parties ; le verdict ne lisait aucune fin). La fin de Premier
+// contact est 6 000 (décision 72) : une merci (ou une extinction d'Azur) au tic 6 100 vient après la fin datée, la partie
+// est une défaite, et le verdict la compte comme une merci manquée ; avant 6 000, elle compte. Une fin passée au verdict
+// (option `fin`) l'emporte, pour relire des relevés d'une autre fin. Mutations : la fin remise en dur à 7 200 ; le verdict
+// qui ne lit pas la fin ; la borne prise au sens large (merci au tic de la fin comptée).
+test('décision 76 (b) du J3 : la vérification lit la fin dans contact.json ; une partie mise à merci au tic 6 100 est une défaite au verdict', () => {
+  assert.equal(typeof V.finContact, 'function', 'tools/verif-contact.mjs doit exporter finContact');
+  assert.equal(V.finContact(), contact().fin);
+  assert.equal(V.finContact(), 6000);
+  const fin = contact().fin;
+  // une merci au tic 6 100 : défaite ; au tic 5 999 : merci
+  const tard = V.verdictContact([...cinq('expert', g => (g === 3 ? { merci: 6100 } : {})), ...cinq('novice')]);
+  assert.equal(tard.passe, false);
+  assert.deepEqual(tard.manques, [{ automate: 'expert', graine: 3, manque: 'merci' }]);
+  assert.equal(tard.expert.mercis, 4);
+  const juste = V.verdictContact([...cinq('expert', g => (g === 3 ? { merci: fin - 1 } : {})), ...cinq('novice')]);
+  assert.equal(juste.passe, true, JSON.stringify(juste.manques));
+  const auBord = V.verdictContact([...cinq('expert', g => (g === 3 ? { merci: fin } : {})), ...cinq('novice')]);
+  assert.deepEqual(auBord.manques, [{ automate: 'expert', graine: 3, manque: 'merci' }], 'au tic de la fin, la partie est déjà perdue');
+  // une extinction d'Azur après la fin ne compte pas non plus ; le novice à 3 mercis dont une après la fin : 2 sur 5
+  const ext = V.verdictContact([...cinq('expert', g => (g === 4 ? { merci: -1, ext: 6100 } : {})), ...cinq('novice')]);
+  assert.deepEqual(ext.manques, [{ automate: 'expert', graine: 4, manque: 'merci' }]);
+  const nov = V.verdictContact([...cinq('expert'), ...cinq('novice', g => (g <= 2 ? { merci: -1 } : g === 5 ? { merci: 6100 } : {}))]);
+  assert.deepEqual(nov.manques, [{ automate: 'novice', graine: null, manque: 'merci sur 2 graines sur 5 (au moins 3)' }]);
+  // la merci atteinte d'un relevé suit la même fin
+  const r = V.nouveauReleve(); r.ticMerci = 6100;
+  assert.equal(V.mercieAtteinte(r), false);
+  assert.equal(V.mercieAtteinte(r, 7200), true);
+  // une fin passée au verdict l'emporte (relevés d'une autre fin)
+  assert.equal(V.verdictContact([...cinq('expert', g => (g === 3 ? { merci: 6100 } : {})), ...cinq('novice')], { fin: 7200 }).passe, true);
+  // plus aucune fin écrite en dur dans l'outil
+  assert.doesNotMatch(readFileSync(new URL('../tools/verif-contact.mjs', import.meta.url), 'utf8'), /\b(FIN\s*=\s*7200|7200\b)/);
+});

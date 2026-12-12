@@ -13,6 +13,7 @@
 import { champ, champOrganisme, compte, publier, publierSi, aLaNaissance, apresRestauration, variables } from './monde.js';
 import { hache } from './alea.js';
 import { LOIN } from './distances.js';
+import { agrandirTravail } from './retenue.js';
 
 /** Déclare les champs du sol et son compte de matière. `regles` : options des règles (richesse des détritus, mucus). */
 export function installerSol(monde, regles) {
@@ -73,6 +74,11 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   monde.etat.gisements.push(fiche);
   // drapeau sansTache du gisement (cahier du jalon 2, § 3.7 ; 0 par défaut, le chargeur des lieux le copie du JSON)
   if (monde.etatJ2.sansTache) monde.etatJ2.sansTache.push(0);
+  // la colonie du gisement (J3-05, retenue.js : 0, il ne repousse pas ; poserColonie la pose) ; les tableaux de travail de
+  // la Retenue suivent le nombre de gisements
+  const J2 = monde.etatJ2;
+  if (J2.colonieK) { J2.colonieK.push(0); J2.colonieTaux.push(0); J2.sterile.push(0); }
+  agrandirTravail(monde, numero + 1);
   monde.etat.gisementsReveles.push(0);
   preparerAnnonces(monde, fiche);
   if (!fiche.epuise) peindreOdeur(monde, fiche);
@@ -257,7 +263,7 @@ export function revelerAutour(monde, org, i) {
 /** Recherche de Dial (pas entiers 5 et 7) depuis `source` ; rend le nombre de gisements candidats rangés dans gisRev. */
 function revelerDial(monde, T, org, source) {
   const { voisin, pasX, pasY, mur, gisement } = monde, de = T.eRev, vus = T.vusRev, seaux = T.seauxRev, taille = T.tailleRev, gis = T.gisRev;
-  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
+  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1), st = monde.etatJ2.sansTache;
   let nv = 1, ng = 0, attente = 1;
   de[source] = 0; vus[0] = source; seaux[0][0] = source; taille[0] = 1;
   for (let d = 0; attente > 0; d++) {
@@ -265,8 +271,9 @@ function revelerDial(monde, T, org, source) {
     for (let a = 0; a < n; a++) {
       const i = seau[a]; if (de[i] !== d) continue;   // entrée périmée : la cellule a été atteinte par plus court
       revele[i] = 1;
-      // (sans branche : le gisement est rangé à chaque fois, la place n'est gardée que s'il n'est pas encore révélé)
-      const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0);
+      // (sans branche : le gisement est rangé à chaque fois, la place n'est gardée que s'il n'est pas encore révélé ; un
+      // gisement sansTache ne se révèle pas ainsi : décision 63 b du J3, revelerParExploratrices)
+      const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0) & (st[g] !== 1);
       for (let v = 0; v < 8; v++) {
         const j = i + voisin[v], nd = d + (v < 4 ? 5 : 7);
         if (((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) | (nd > RAYON_REVELATION) | (nd >= de[j])) continue;
@@ -318,19 +325,45 @@ function relacherR(monde, T, i) {
 /** Recherche de Dijkstra (pas 5·f et 7·f) depuis `source` ; rend le nombre de gisements candidats rangés dans gisRev. */
 function revelerDijkstra(monde, T, org, source) {
   const dist = T.dRev, place = T.placeRev, tas = T.tasRev, vus = T.vusRev, nR = T.nRev, gis = T.gisRev, gisement = monde.gisement;
-  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
+  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1), st = monde.etatJ2.sansTache;
   let ng = 0;
   nR[0] = 1; nR[1] = 1; dist[source] = 0; vus[0] = source; tas[0] = source; place[source] = 0;
   while (nR[0] > 0) {
     const i = tas[0], n = nR[0] - 1; place[i] = -1; nR[0] = n;
     if (n > 0) { tas[0] = tas[n]; descendreR(T, 0, n); }
     revele[i] = 1;
-    const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0);
+    const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0) & (st[g] !== 1);
     relacherR(monde, T, i);
   }
   const nv = nR[1];
   for (let a = 0; a < nv; a++) { dist[vus[a]] = LOIN; place[vus[a]] = -1; }
   return ng;
+}
+
+/** Décision 63 (b) du cahier du J3 : la distance (cellules, euclidienne) d'une exploratrice qui révèle un gisement sansTache. */
+export const RAYON_EXPLORATRICE = 16;
+
+/**
+ * Décision 63 (b) du cahier du J3, pour tout lieu et toute scène (étape « lieu » du tic, regles.js) : un gisement
+ * sansTache ne se révèle pas par les cellules nées (revelerAutour) ; il se révèle au joueur (organisme 1) au tic où l'une
+ * de ses cellules élues exploratrices (monde.elu, élection du tic précédent : transport.js), avec gExploratrice > 0
+ * (Curiosité 1 ou 2), est à RAYON_EXPLORATRICE cellules au plus de son centre (dx² + dy² ≤ 256) ; gisementRevele est
+ * publié (annoncerGisement). Aucune allocation hors de l'annonce.
+ */
+export function revelerParExploratrices(monde) {
+  const org = monde.organismes[1];
+  if (org === undefined || org === null || org.n === 0 || !(org.P.gExploratrice > 0)) return;
+  const st = monde.etatJ2.sansTache, G = monde.etat.gisements, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
+  const L = monde.L, elu = monde.elu, liste = org.liste, n = org.n, R2 = RAYON_EXPLORATRICE * RAYON_EXPLORATRICE;
+  for (let g = 1; g < G.length; g++) {
+    if (st[g] !== 1 || (rp[g] & bit) !== 0) continue;
+    const gx = G[g].x, gy = G[g].y;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a]; if (elu[i] === 0) continue;
+      const dx = i % L - gx, dy = ((i / L) | 0) - gy;
+      if (dx * dx + dy * dy <= R2) { annoncerGisement(monde, org, g); break; }
+    }
+  }
 }
 
 // les 113 vecteurs entiers (dx, dy) de dx² + dy² ≤ 36, rangés par (dy, dx) croissant : décalage du centre d'une tache

@@ -55,7 +55,7 @@ import { matiere } from '../src/logique/monde.js';
 import { lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
 import { appliquerReglage } from '../src/logique/parametres.js';
 import { hash32, LOCUS } from '../src/logique/evolution/genome.js';
-import { ALLELES } from '../src/logique/evolution/alleles.js';
+import { LOT_PREMIERE_PIOCHE as ALLELES } from '../src/logique/evolution/alleles.js';   // (lot E1 du J3 : le lot de la première pioche, les 11 du J2)
 import { puissance } from '../src/logique/alea.js';
 import { lancerFantomeCarte, avancerFantomeCarte, resultatFantomeCarte } from '../src/logique/evolution/apercus-cartes.js';
 import { TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_GARDE } from '../src/logique/trame-format.js';

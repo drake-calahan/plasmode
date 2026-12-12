@@ -12,7 +12,7 @@ import {
 } from '../src/interface/hud.js';
 import { nomCarte, reversCarte } from '../src/interface/textes/acte1.js';
 import { LEXIQUE } from '../src/interface/textes/lexique.js';
-import { ALLELES } from '../src/logique/evolution/alleles.js';
+import { ALLELES, LOT_PREMIERE_PIOCHE } from '../src/logique/evolution/alleles.js';
 import { creerLecteur, coderStructure, coderEtat, TYPES_STRUCTURE, GENRES_INTENTION, GENRES_ANNONCE, CAUSES_JETON, VIDE } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
@@ -176,7 +176,9 @@ test('I3 : l\'écran de la pioche — « Choisis une règle », le profil des ma
   // en fraction (trame-format.js, profilFin ; trame.js l'écrit par evolution/marques.js, profilFin), pas en millièmes
   const m = piocheModele(vue({ pioche: P, profil: [0.3, 0.1, 0.2, 0.25, 0.1, 0.05] }), d, { focus: -1 });
   assert.equal(m.titre, 'Choisis une règle');
-  assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %']);
+  // (décision 93 c du J2, tâche I1b du J3) chaque article insécable (U+00A0). Refondu une fois ; forme d'avant :
+  //   assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %']);
+  assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %'].map(t => t.replace(/ /g, '\u00a0')));
   // (décision 92 d, lot d92) les noms suivent le lot des allèles (alleles.js, ALLELES) : l'allèle k d'un locus est le k-e
   // de ce locus. Forme d'avant (fausse : l'allèle pris au rang k de toute la famille Allèles du lexique) :
   //   assert.deepEqual(m.cartes.map(c => c.nom), ['Plasticité · Tranchante', 'Rythme · Fidèle', 'Largeur · Tachycarde']);
@@ -187,7 +189,8 @@ test('I3 : l\'écran de la pioche — « Choisis une règle », le profil des ma
   assert.equal(piocheModele(vue({ pioche: P }), d, { focus: 1 }).prendre.actif, true);
   // la carte prise : « En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80 S »
   const pris = piocheModele(vue({ pioche: [2, 3, 0, 2, 0, 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 1, 0, 2, -1].map((v, k) => (k === 18 ? 0 : k === 19 ? 2 : v)) }), d, { focus: 1 });
-  assert.equal(pris.attente, 'En attente : s\'exprimera au premier pouls de Carmin où le trésor atteint 80 S');
+  // (décision 93 c du J2) « 80 S » insécable. Refondu une fois ; forme d'avant : « … le trésor atteint 80 S') » (espace ordinaire)
+  assert.equal(pris.attente, 'En attente : s\'exprimera au premier pouls de Carmin où le trésor atteint 80\u00a0S');
   garder(m.titre, m.profil, m.cartes.map(c => c.nom), pris.attente);
 });
 
@@ -195,11 +198,13 @@ test('I3 : la carte « Fin de l\'acte I » — sort d\'Azur, profil des marques,
   const c = carteFinActeModele({ sort: 'epargnee', profil: [300, 100, 200, 250, 100, 50], locus: 0, allele: 2 });
   assert.equal(c.titre, 'Fin de l\'acte I');
   assert.ok(c.lignes.includes('Azur épargnée'));
-  assert.ok(c.lignes.some(l => l.includes('Réseau 30 %')));
+  // (décision 93 c du J2) insécables. Refondu une fois ; forme d'avant : l.includes('Réseau 30 %') (espaces ordinaires)
+  assert.ok(c.lignes.some(l => l.includes('Réseau\u00a030\u00a0%')));
   // (décision 92 d, lot d92) l'allèle 2 de Plasticité est Fidèle, et son revers est écrit sous la ligne d'attente. Forme
   // d'avant (nom faux, pas de revers) :
   //   assert.ok(c.lignes.some(l => l.includes('Plasticité · Tranchante') && l.includes('80 S au trésor de Carmin')));
-  assert.ok(c.lignes.some(l => l.includes('Plasticité · Fidèle') && l.includes('80 S au trésor de Carmin')));
+  // (décision 93 c du J2) Refondu une fois ; forme d'avant : l.includes('80 S au trésor de Carmin') (espace ordinaire)
+  assert.ok(c.lignes.some(l => l.includes('Plasticité · Fidèle') && l.includes('80\u00a0S au trésor de Carmin')));
   assert.ok(c.lignes.includes(reversCarte(0, 2)), 'le revers de l\'allèle en attente');
   assert.equal(carteFinActeModele({ sort: 'eteinte', profil: [0, 0, 0, 0, 0, 0] }).lignes[0], 'Azur éteinte');
   assert.equal(c.bouton.nom, 'rejouerActe');
@@ -209,13 +214,19 @@ test('I3 : la carte « Fin de l\'acte I » — sort d\'Azur, profil des marques,
 
 test('décision 92 (d) : le nom de chaque carte suit le lot des allèles, et chaque allèle du lot a son revers écrit', () => {
   const revers = new Set();
-  for (const a of ALLELES) {
+  // (lot E1 du J3, partie 3 § 2.1) ALLELES est devenu le lot de l'acte II (21) ; les noms et revers des 10 allèles neufs
+  // sont de l'écran de l'acte II (lot I3, partie 5) : l'essai garde le lot de la première pioche, LOT_PREMIERE_PIOCHE (les
+  // 11 du J2). Refondu une fois ; forme d'avant :
+  //   for (const a of ALLELES) {
+  //   …
+  //   assert.equal(revers.size, LOT_PREMIERE_PIOCHE.length, 'un revers par allèle');
+  for (const a of LOT_PREMIERE_PIOCHE) {
     assert.equal(nomCarte(a.locus, a.allele), `${LEXIQUE.Locus[a.locus]} · ${a.nom}`, `(${a.locus}, ${a.allele})`);
     const r = reversCarte(a.locus, a.allele);
     assert.ok(typeof r === 'string' && r.length > 20, `revers de ${a.nom} : ${r}`);
     revers.add(r); garder(r);
   }
-  assert.equal(revers.size, ALLELES.length, 'un revers par allèle');
+  assert.equal(revers.size, LOT_PREMIERE_PIOCHE.length, 'un revers par allèle');
 });
 
 test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytique, chiffres d\'arène à 5, 10 et 15 min contre le sauvage, planche A/B ; toucher l\'ouvre en grand', () => {
@@ -232,8 +243,10 @@ test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytiqu
     for (const c of m.cartes) {
       const [locus, allele] = [P[2 + 3 * c.k], P[3 + 3 * c.k]];
       assert.equal(c.revers, reversCarte(locus, allele), `${forme} : revers de la carte ${c.k}`);
-      // la planche : le sauvage (A) et l'allèle (B) de l'arène, au même instant ; A montrée d'abord
-      assert.deepEqual(c.planche, { a: `assets/pioche/${locus}-${allele}-A.png`, b: `assets/pioche/${locus}-${allele}-B.png`, montree: 'A',
+      // la planche : le sauvage (A) et l'allèle (B) de l'arène, au même instant ; la vignette de la petite carte montre B
+      // (décision 93 c du J2, dette du premier lot d'interface du J3 : « vignettes toutes en planche A »). Refondu une fois ;
+      // forme d'avant (A montrée d'abord) : « …, b: `assets/pioche/${locus}-${allele}-B.png`, montree: 'A', »
+      assert.deepEqual(c.planche, { a: `assets/pioche/${locus}-${allele}-A.png`, b: `assets/pioche/${locus}-${allele}-B.png`, montree: 'B',
         legendes: ['A · sauvage', `B · ${ALLELES.find(x => x.locus === locus && x.allele === allele).nom}`] }, `${forme} : planche ${c.k}`);
       for (const f of [c.planche.a, c.planche.b]) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
       // la vignette de la planche tient dans la carte, sous ses textes
@@ -291,11 +304,14 @@ test('§ 5.1 : l\'objectif abrégé de chaque lieu au bandeau (§ 4.3 à § 4.5)
   // (partie du Scripté, graine 1 : le prélèvement du tic 5 399 est annoncé au tic 3 599)
   assert.deepEqual(ob('detour', 600), ['Flocon riche relié après 2 prélèvements', '']);
   assert.deepEqual(ob('detour', 3700, true), ['Flocon riche relié après 2 prélèvements', '2:50'], 'prélèvement du tic 5 399, au tic 3 699');
-  // Premier contact : « Azur : épargnée ou plus de cellule », puis le temps restant (fin datée à 7 200)
-  assert.deepEqual(ob('contact', 600), ['Azur : épargnée ou plus de cellule', '11:00']);
-  // La lampe : « Flocon d'en face tenu après la lampe » (décision 90 f ; avant : « Flocon d'en face tenu »), puis le temps
-  // restant
-  assert.deepEqual(ob('lampe', 600), ['Flocon d\'en face tenu après la lampe', '11:00']);
+  // Premier contact : « Azur : épargnée ou plus de cellule », puis le temps restant (fin datée à 6 000, décision 72 du J3 ;
+  // refondu : avant, fin datée à 7 200 et « 11:00 » au tic 600)
+  assert.deepEqual(ob('contact', 600), ['Azur : épargnée ou plus de cellule', '9:00']);
+  // La lampe : « Caché touché, riche tenu après la lampe » (décision 63 c du J3 : l'objectif demande de toucher le
+  // garde-manger caché, F6, et de tenir F3, la tache riche, après la lampe ; 40 caractères au plus sur deux lignes, § 5.1 ;
+  // avant : « Flocon d'en face tenu après
+  // la lampe », décision 90 f du J2, et avant elle « Flocon d'en face tenu »), puis le temps restant
+  assert.deepEqual(ob('lampe', 600), ['Caché touché, riche tenu après la lampe', '11:00']);
   for (const [n, t] of [['detour', 600], ['contact', 600], ['lampe', 600]]) assert.ok(!ob(n, t)[0].includes('Flocons tenus'), n);
   garder(ob('detour', 3700, true), ob('contact', 600), ob('lampe', 600));
 });
@@ -306,4 +322,32 @@ test('I3 : aucun texte sous 14 px, les places neuves ont leur style, et tous les
   for (const classe of ['menace', 'pouls', 'lame', 'pioche', 'cran']) assert.match(STYLE, new RegExp(`\\.${classe}\\b`), classe);
   assert.ok(tous.length > 30, `${tous.length} textes relevés`);
   for (const s of tous) { const m = relever(s, { cartes: true }); assert.equal(m.length, 0, decrireManques(s, m)); }
+});
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md (au
+// directeur) et controle-final-3.md : les vignettes des petites cartes montraient toutes la planche A, la même image du
+// sauvage, et ne distinguaient pas les cartes. La vignette de chaque petite carte montre B, l'allèle (la proposition de
+// contre-d92), que la planche du contrôle soit A ou B ; la carte en grand garde les deux corps et la bascule A/B (§ 5.6 :
+// « toucher la planche bascule A et B »), A montrée tant qu'on n'a pas basculé. (Choix, au directeur.)
+// Mutation qui le fait échouer : montree: planche === 'B' ? 'B' : 'A' pour les petites cartes (la forme d'avant).
+test('décision 93 (c) du J2 : chaque petite carte de la pioche montre en vignette la planche B (l\'allèle), la planche du contrôle A ou B ; la carte en grand bascule toujours A et B', async () => {
+  const { creerHud } = await import('../src/interface/hud.js');
+  const { creerEcranJ2 } = await import('../src/interface/ecran-j2.js');
+  const { creerDocument, chercher } = await import('./aides/dom.mjs');
+  const P = [1, 4, 0, 1, 1, 2, 1, 2, 3, 2, 4, 1, 0, 0, 0, 0, -1, -1, -1, -1];
+  const d = disposition(823, 707, { j2: true });
+  for (const planche of ['A', 'B']) {
+    const m = piocheModele(vue({ pioche: P }), d, { focus: -1, planche });
+    assert.ok(m.cartes.length > 0);
+    assert.ok(m.cartes.every(c => c.planche.montree === 'B'), `planche du contrôle ${planche} : les vignettes montrent B`);
+    const document = creerDocument(), controle = { bouton: () => true };
+    const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle, actions: { progression: () => 0 } });
+    hud.disposer(823, 707); ecran.disposer(823, 707);
+    ecran.image({ boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: m }, null, null, {}, {});
+    const v = chercher(document.body, e => e.getAttribute && e.getAttribute('data-role') === 'vignette');
+    assert.deepEqual(v.map(e => e.getAttribute('src')), m.cartes.map(c => c.planche.b), `planche ${planche} : la page montre B`);
+    // la carte en grand : la planche du contrôle est celle qu'elle montre
+    const g = piocheModele(vue({ pioche: P }), d, { focus: 1, grande: true, planche });
+    assert.equal(g.planche, planche);
+  }
 });

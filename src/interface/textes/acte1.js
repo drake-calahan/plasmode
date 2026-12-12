@@ -29,6 +29,8 @@ export const BOUTONS = gele({
   retracter: 'Rétracter', trancher: 'Trancher', lever: 'Lever', poussee: 'Poussée ici', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
+  // (décision 93 a du J2, dette du premier lot d'interface du J3) le bouton de la carte de titre qui ouvre l'aide des gestes
+  gestes: 'Gestes',
 });
 
 /**
@@ -60,8 +62,11 @@ export const deSouche = nom => (/^[AEIOUÉÈÊÂÎÔÛaeiouéèêâîôû]/.test
  * L'aide des gestes de l'acte I, voix de l'instinct : les gestes du § 6.1 et les deux règles que la décision 92 (c)
  * confirme : le toucher sur le sol d'un gisement révélé, au bord du corps (ou sur une cellule du corps qui en porte un),
  * donne l'Appel quand seules tes structures sont candidates (2c96fc3) ; l'appui long (500 ms) ouvre la feuille de toute
- * structure du joueur (variante B, 851804e). Le jeu n'a pas encore d'écran d'aide où la montrer (rapport du lot d92).
+ * structure du joueur (variante B, 851804e). Son écran (décision 93 a du J2, tâche I1b du J3) : la carte « Les gestes »
+ * de l'écran du J2, ouverte par [Gestes] sur la carte de titre de chaque lieu (ecran-j2.js), une ligne par geste, dans
+ * l'ordre de cet objet.
  */
+export const AIDE_TITRE = 'Les gestes';
 export const AIDE_GESTES = gele({
   appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi.',
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
@@ -85,7 +90,7 @@ export const menaceVigilance = (v, plafond = 6) => `Vigilance ${Math.round(v)}/$
  * champ 14 : la première ligne ; la seconde est le décompte (au Détour, celui du prochain prélèvement annoncé ; ailleurs,
  * le temps restant).
  */
-export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : épargnée ou plus de cellule', tenir: "Flocon d'en face tenu après la lampe" });
+export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : épargnée ou plus de cellule', tenir: 'Caché touché, riche tenu après la lampe' });
 // ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
 
 /** « tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N. */
@@ -165,7 +170,9 @@ export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 export const PIOCHE = gele({ titre: 'Choisis une règle' });
 /** Les catégories du profil des marques, dans l'ordre du champ 33 (s_c des 6 catégories de la campagne). */
 export const CATEGORIES_PROFIL = gele(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage']);
-export const ligneProfil = (k, milliemes) => `${CATEGORIES_PROFIL[k]} ${Math.round(milliemes / 10)} %`;
+// (décision 93 c du J2) chaque article insécable (U+00A0) : le profil ne se coupe qu'aux « · » (au portrait, le dernier
+// « % » finissait seul sur une troisième ligne, contre les cartes)
+export const ligneProfil = (k, milliemes) => `${CATEGORIES_PROFIL[k]}\u00a0${Math.round(milliemes / 10)}\u00a0%`;
 // (décision 92 d, lot d92) Les allèles du lot de la première pioche par locus, pris dans la famille Allèles du lexique :
 // NOMS_ALLELES[locus][allèle] (l'allèle 0 est le sauvage). Le lot est celui d'evolution/alleles.js (ALLELES), que
 // textes-j2 et hud-j2 confrontent à cette table (l'écran ne lit pas la logique). Avant, nomCarte prenait le k-e terme de
@@ -224,9 +231,10 @@ export const CHIFFRES_CARTE = gele({
 export const legendesPlanche = (locus, allele) => gele(['A · sauvage', `B · ${nomAllele(locus, allele) ?? ''}`]);
 /** Les locus dont la carte porte le fantôme de 10 pouls : Plasticité, Rythme, Largeur. */
 export const LOCUS_FANTOME = gele([0, 1, 2]);
-export const attenteCarte = () => "En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80 S";
+// (décision 93 c du J2) « 80 S » insécable (U+00A0) : la carte de fin du portrait le coupait entre deux lignes
+export const attenteCarte = () => "En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80\u00a0S";
 export const FIN_ACTE = gele({ titre: "Fin de l'acte I", devoree: 'Azur dévorée', eteinte: 'Azur éteinte', epargnee: 'Azur épargnée', sans: 'Azur jamais rencontrée' });
-export const ligneAttenteFin = (locus, allele) => `En attente : ${nomCarte(locus, allele)} · son prix : 80 S au trésor de Carmin`;
+export const ligneAttenteFin = (locus, allele) => `En attente : ${nomCarte(locus, allele)} · son prix : 80\u00a0S au trésor de Carmin`;
 
 // ---------------------------------------------------------------- le carnet de l'acte I (§ 4.7)
 
@@ -269,6 +277,8 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),
   ligne('detour.intervention', 'aparte', 'Trois coups de scalpel. Elle referme ailleurs.'),
   ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
+  ligne('detour.succession', 'aparte', 'Un autre cœur a pris le relais.'),
   ligne('detour.gagne', 'aparte', 'Le grain derrière la pierre est resté relié.'),
   ligne('detour.perdu', 'aparte', 'Le grain derrière la pierre lui a échappé.'),
   ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
@@ -277,15 +287,21 @@ export const LIGNES_ACTE_I = gele([
   ligne('contact.pont', 'conseil', `Arme la Lame et traverse son pont, puis [${bouton('confirmer')}]. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
   ligne('contact.merci', 'aparte', 'Le cœur bleu ne tient plus.'),
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
+  ligne('contact.succession', 'aparte', 'Un autre cœur a pris le relais.'),
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),
   ligne('contact.perdu', 'aparte', 'La bleue tient toujours sa part de la boîte.'),
-  ligne('lampe.debut', 'conseil', 'Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls.'),
+  // (décision 68 c du J3 ; avant, « Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls. »)
+  ligne('lampe.debut', 'conseil', 'Curiosité : tes cellules en quête trouvent ce qui ne sent rien. Bouton Pouls.'),
   ligne('lampe.annonce.aparte', 'aparte', 'Je règle la lampe sur le grain riche.'),
   ligne('lampe.annonce.conseil', 'conseil', "Lampe à la fin de la ronde sur le grain marqué : elle y brûle tout sauf les cœurs pendant 12 pouls, puis y laisse une cicatrice 10 pouls."),
   ligne('lampe.intervention', 'aparte', 'La lampe chauffe le grain. Tout ce qui y pousse brûle.'),
   ligne('lampe.finLampe', 'conseil', 'Garde Faible : ton cœur garde moins, tes pointes reçoivent plus. Bouton Pouls.'),
-  ligne('lampe.gagne', 'aparte', "Elle a atteint le grain d'en face."),
+  // (décision 68 c du J3 ; avant, « Elle a atteint le grain d'en face. »)
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
+  ligne('lampe.succession', 'aparte', 'Un autre cœur a pris le relais.'),
+  ligne('lampe.gagne', 'aparte', 'Elle a trouvé le garde-manger, puis tenu le grain riche.'),
   ligne('lampe.perdu', 'aparte', "Elle n'a pas traversé la boîte."),
 ]);
 /** Le nom d'un Tronc en sursis (une puce, J2-58). */

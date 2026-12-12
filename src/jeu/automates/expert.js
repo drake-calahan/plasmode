@@ -16,7 +16,14 @@
 //     puce + 2·n arrondi aux cellules, n la normale unitaire au squelette à la puce (calculée comme structures/autres.js),
 //     si un bout est acceptable (§ 3.10.3 : à ≤ 2 cellules d'une cellule de o, ou dans son territoire) ; indice : la puce ;
 //   5 regler — chaque autre valeur des réglages ouverts hors verrou (cran, curiosite, garde) ; indice : 100 × rang du
-//     réglage + rang de la valeur ; option cranBloque : aucun réglage du cran, sauf le retour à sa valeur ;
+//     réglage + rang de la valeur ; option cranBloque : aucun réglage du cran, sauf le retour à sa valeur ; option
+//     gardeImposee (lot A1 du J3, pour J3-17) : de même pour la Garde (les trois crans 0,45, 0,6, 0,8) ;
+//   6 deplacerCoeur (lot A1 du J3 ; cahier du J3, partie 4 § 2.6) — le cœur de départ, s'il n'a aucun déplacement en
+//     cours, vers deux cibles de son corps (celles que distanceDansCorps atteint) : la cellule la plus proche du
+//     barycentre de l'absorption (le barycentre lissé du corps, baryX/baryPoids, celui de la migration de faim ; Choix,
+//     au directeur : le cahier dit « de l'extraction du dernier pouls », que l'état ne garde pas), et, sous l'objectif
+//     sortie, la cellule de plus petit L (longueursSortie ; départage par indice) si L y est plus petit qu'au cœur ;
+//     indice : la cellule ;
 //   8 rendre — chaque structure visible de o dont l'empreinte ne porte aucune cellule de cœur, les 8 de plus petit revenu
 //     estimé (Σ q_ref·richesse des gisements non vides que touche sa branche aval, celle que rendre marquerait : décision
 //     91 b ; avant, l'empreinte seule ; départage par numéro) ; indice : numéro ;
@@ -24,7 +31,10 @@
 //   10 mordre — s'il a un jeton libre, les cellules révélées d'une autre souche au contact (pas ouvert) d'une des siennes,
 //     les 8 plus proches (euclidiennes) de la cellule de cœur révélée de leur souche (sans cœur révélé : par indice) ;
 //   11 traiter — Dévorer et Épargner (actes ouverts du lieu ; option sort : un seul) quand un cœur est à merci de o ;
-//     Épargner ne l'est plus pour une souche déjà épargnée ; indice : la souche ; acte : Dévorer (0) avant Épargner (1).
+//     Épargner ne l'est plus pour une souche déjà épargnée ; indice : la souche ; acte : Dévorer (0) avant Épargner (1) ;
+//   14 retenue (lot A1 du J3) — pour chaque colonie révélée à o (numéro du lieu < 32), chaque autre cran (0 Cueillir, 1
+//     Récolter, 2 Piller) ; indice : 3 × numéro + cran ; option retenueImposee (pour J3-07) : seulement le retour de
+//     chaque colonie au cran imposé, forcé.
 //
 // Valeur (§ 2.2) : V(c) = 1 000 × ΔA + ΔR − ΔE − prix, en S, sur l'horizon H.
 //   ΔA = estimerAvancement(lieu, monde, c, H) − estimerAvancement(lieu, monde, rien, H) (lieux/objectifs.js ; option
@@ -45,12 +55,17 @@
 //     branche ; ΔE = moins l'entretien de ces Appels ; prix = la matière brûlée, 0,2 × matière de la branche (avant : la
 //     branche était l'empreinte, et le prix ajoutait e × ses cellules, que g_P compte déjà : V était toujours négative) ;
 //   - regler cran : ΔR = g_P, ΔE = le prix de l'estimateur (veines plus longues) ; curiosite et garde : 0 ;
-//   - traiter : 0 (sa valeur est dans ΔA).
+//   - traiter : 0 (sa valeur est dans ΔA) ;
+//   - deplacerCoeur (lot A1) : ΔR = ΔE = 0 ; prix = PRIX_PAS_COEUR × les pas faits sur l'horizon (pasDeplacement : au plus
+//     6 par pouls et ⌊trésor/2⌋), un prix d'une fois ; ΔA : objectifs-acte2.js, estimerActeII (sortie) ;
+//   - retenue (lot A1) : ΔR = ΔE = prix = 0 ; ΔA : estimerActeII (stock et sain).
 // Départage : (V décroissant, code croissant, indice de cible croissant, acte : Dévorer avant Épargner ; § 0.6, décision
 // 24 b). Rien (V = 0, code 0) l'emporte sur toute commande de valeur nulle.
 //
 // Options : horizon (10 ; 1 : le novice), cranBloque (1 : le joueur à charges fixes, cadran bloqué sur Calme), objectif
-// (objet d'objectif, § 3.10.9), sort ('epargner' : le Symbiote ; 'devorer' : le Prédateur).
+// (objet d'objectif, § 3.10.9), sort ('epargner' : le Symbiote ; 'devorer' : le Prédateur) ; lot A1 du J3 : gardeImposee
+// (0,45, 0,6 ou 0,8 : la Garde imposée, J3-17) et retenueImposee (0, 1 ou 2 : le cran de la Retenue imposé à toutes les
+// colonies, J3-07).
 // Pioche : hors de ce module (la pioche ouverte suspend les décisions : etatPartie(partie).pioche).
 //
 // État : aucun dans le monde (la décision ne change ni l'empreinte ni l'instantané) ; l'automate garde sa dernière
@@ -70,6 +85,10 @@ import { aMerci, acteOuvert } from '../../logique/traiter.js';
 import { lireStructures } from '../../logique/structures/index.js';
 import { poussee } from '../../logique/poussee.js';
 import { brancheRendre } from '../../logique/rendre.js';
+import { coeurDeDepart, PRIX_PAS_COEUR } from '../../logique/coeur.js';
+import { ouverte } from '../../logique/monde.js';
+import { estColonie, RETENUE_LIGNES } from '../../logique/retenue.js';
+import { longueursSortie, pasDeplacement } from '../../logique/lieux/objectifs-acte2.js';
 
 const D = DONNEES_RIVALES.estimateurs, GI = GENRES_INTENTION;
 
@@ -110,11 +129,13 @@ function autres(monde, o) {
   return r;
 }
 function verifierOptions(options) {
-  const { horizon = C.horizon, cranBloque = null, sort = null } = options;
+  const { horizon = C.horizon, cranBloque = null, sort = null, gardeImposee = null, retenueImposee = null } = options;
   if (!(Number.isInteger(horizon) && horizon >= 1)) throw new RangeError(`expert : horizon ${horizon} (un entier ≥ 1)`);
   if (cranBloque !== null && !REGLAGES.cran.includes(cranBloque)) throw new RangeError(`expert : cranBloque ${cranBloque} (${REGLAGES.cran.join(', ')})`);
   if (sort !== null && !SORTS.includes(sort)) throw new RangeError(`expert : sort ${sort} (${SORTS.join(', ')})`);
-  return { horizon, cranBloque, sort, objectif: options.objectif ?? null };
+  if (gardeImposee !== null && !REGLAGES.garde.includes(gardeImposee)) throw new RangeError(`expert : gardeImposee ${gardeImposee} (${REGLAGES.garde.join(', ')})`);
+  if (retenueImposee !== null && !(retenueImposee === 0 || retenueImposee === 1 || retenueImposee === 2)) throw new RangeError(`expert : retenueImposee ${retenueImposee} (0, 1, 2)`);
+  return { horizon, cranBloque, sort, gardeImposee, retenueImposee, objectif: options.objectif ?? null };
 }
 
 // ----------------------------------------------------------------------------------------------------- candidats
@@ -338,14 +359,18 @@ export function candidatsExpert(monde, o, options = {}) {
     const p = PARAMETRES[r];
     if (!notionOuverte(monde, p) || monde.tic < (E.verrous[p] ?? 0)) continue;
     const V = REGLAGES[p];
+    // (cranBloque, gardeImposee : le réglage bloqué n'a que le retour à sa valeur pour candidat, forcé)
+    const bloque = p === 'cran' ? opt.cranBloque : p === 'garde' ? opt.gardeImposee : null;
     for (let k = 0; k < V.length; k++) {
       if (V[k] === E[p]) continue;
-      if (p === 'cran' && opt.cranBloque !== null && V[k] !== opt.cranBloque) continue;
+      if (bloque !== null && V[k] !== bloque) continue;
       const c = candidat(CODE.regler, 100 * r + k, { type: 'regler', org: o, parametre: p, valeur: V[k] }, p === 'cran' ? estimation(GENRE_CRAN, V[k], -1, -1) : null);
-      if (p === 'cran' && opt.cranBloque !== null) c.force = true;
+      if (bloque !== null) c.force = true;
       liste.push(c);
     }
   }
+  // 6 : deplacerCoeur (lot A1 du J3)
+  if (notionOuverte(monde, 'deplacerCoeur')) liste.push(...candidatsDeplacer(monde, org, opt));
   // 8 : rendre
   if (notionOuverte(monde, 'rendre') && org.structEtat) {
     const S = [], n = lireStructures(monde, org, S), coeurs = new Set(), Gs = monde.etat.gisements, rd = [], br = new Int32Array(org.n);
@@ -413,7 +438,79 @@ export function candidatsExpert(monde, o, options = {}) {
       }
     }
   }
+  // 14 : retenue (lot A1 du J3)
+  if (notionOuverte(monde, 'retenue') && org.retenue !== undefined) {
+    const Gs = monde.etat.gisements;
+    for (let g = 1; g < Gs.length && g <= RETENUE_LIGNES; g++) {
+      if (!estColonie(monde, g) || !gisementRevele(monde, g, org)) continue;
+      const n = g - 1, tenu = org.retenue[n];
+      for (let cran = 0; cran < 3; cran++) {
+        if (cran === tenu || (opt.retenueImposee !== null && cran !== opt.retenueImposee)) continue;
+        const c = candidat(CODE.retenue, 3 * n + cran, { type: 'retenue', org: o, gisement: n, cran });
+        if (opt.retenueImposee !== null) c.force = true;
+        liste.push(c);
+      }
+    }
+  }
   return liste.length > C.candidatsMax ? liste.slice(0, C.candidatsMax) : liste;
+}
+
+// Lot A1 du J3 : les pas dans le corps de org depuis la cellule c0 (8 voisines, pas ouverts, comme distanceDansCorps de
+// coeur.js), d'un seul parcours ; −1 hors de ce corps
+function pasDansCorps(monde, org, c0) {
+  const N = monde.N, dist = new Int32Array(N).fill(-1), file = new Int32Array(org.n + 1), { proprio, voisin } = monde, id = org.id;
+  let debut = 0, fin = 0;
+  dist[c0] = 0; file[fin++] = c0;
+  while (debut < fin) {
+    const i = file[debut++];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (dist[j] >= 0 || proprio[j] !== id || !ouverte(monde, i, d)) continue;
+      dist[j] = dist[i] + 1; file[fin++] = j;
+    }
+  }
+  return dist;
+}
+
+// Lot A1 du J3 : les cibles de deplacerCoeur du cœur de départ (voir l'en-tête) ; aucune si un déplacement est en cours
+function candidatsDeplacer(monde, org, opt) {
+  const H = coeurDeDepart(org), r = [];
+  if (H === null || H.cellule < 0 || H.deplacement === undefined || H.deplacement.actif === 1) return r;
+  if (monde.proprio[H.cellule] !== org.id) return r;
+  const rang = org.etat.coeurs.indexOf(H), L = monde.L, liste = org.liste, c0 = H.cellule, cibles = [];
+  const pas = pasDansCorps(monde, org, c0);
+  // (a) la cellule du corps du cœur la plus proche du barycentre de l'absorption (dx² + dy², départage par indice)
+  const E = org.etat;
+  if (E.baryPoids > 0) {
+    const tx = E.baryX / E.baryPoids, ty = E.baryY / E.baryPoids;
+    let b = -1, bd = Infinity;
+    for (let a = 0; a < org.n; a++) {
+      const i = liste[a]; if (pas[i] < 0) continue;
+      const dx = i % L - tx, dy = ((i / L) | 0) - ty, d = dx * dx + dy * dy;
+      if (d < bd || (d === bd && i < b)) { bd = d; b = i; }
+    }
+    if (b >= 0 && b !== c0) cibles.push(b);
+  }
+  // (b) sous l'objectif sortie, la cellule du corps du cœur de plus petit L, s'il est plus petit qu'au cœur (départage par
+  // indice)
+  const ob = opt.objectif ?? (monde.etat.lieu ? monde.etat.lieu.objectif : null);
+  if (ob && ob.type === 'sortie' && ob.zone) {
+    const Ls = longueursSortie(monde, ob.zone);
+    let b = -1, bl = Ls[c0] >= 0 ? Ls[c0] : Infinity;
+    for (let a = 0; a < org.n; a++) {
+      const i = liste[a], l = Ls[i];
+      if (l < 0 || pas[i] < 0) continue;
+      if (l < bl || (l === bl && b >= 0 && i < b)) { bl = l; b = i; }
+    }
+    if (b >= 0 && !cibles.includes(b)) cibles.push(b);
+  }
+  cibles.sort((p, q) => p - q);
+  for (const i of cibles) {
+    const x = i % L, y = (i - x) / L, c = candidat(CODE.deplacerCoeur, i, { type: 'deplacerCoeur', org: org.id, coeur: rang, x, y });
+    c.pasD = pas[i];
+    r.push(c);
+  }
+  return r;
 }
 
 // ------------------------------------------------------------------------------------------------------- valeur
@@ -519,6 +616,8 @@ function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
         break;
       }
       case CODE.regler: if (e !== null) { e.valeur = rIso(monde, org); estimerCandidat(monde, o, e, g5); dR = g5[G_P]; dE = e.prix; } break;
+      // (lot A1 du J3) les pas faits sur l'horizon, payés une fois
+      case CODE.deplacerCoeur: { const Hc = org.etat.coeurs[c.commande.coeur]; fixe = PRIX_PAS_COEUR * pasDeplacement(c.pasD, H, Hc.tresor[0]); break; }
       default: break;
     }
     if (!jouable) { c.V = -Infinity; continue; }

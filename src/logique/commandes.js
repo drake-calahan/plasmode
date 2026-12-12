@@ -15,6 +15,8 @@ import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
+import { reglerRetenue } from './retenue.js';
+import { distanceDansCorps } from './coeur.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -33,6 +35,8 @@ export const RAISONS = Object.freeze({
 export const COMMANDES = Object.freeze({
   appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6,
   rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,
+  // J3 (cahier du jalon 3, § 3.2) : la Retenue (lot C2)
+  retenue: 14,
 });
 /**
  * Les notions qu'un lieu du J1 peut ouvrir (§ 3.4) : appel (appeler, remplacer, rappeler), coupe (couper, scènes d'essai),
@@ -45,12 +49,20 @@ export const NOTIONS_J1 = Object.freeze(['appel', 'coupe', 'cran', 'curiosite', 
  * 'exprimer' dans les lieux de l'acte I (aucun ne la nomme).
  */
 export const NOTIONS_J2 = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde', 'exprimer']);
-/** Les notions que les règles connaissent : celles du J1 et du J2. */
-const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2])]);
+/**
+ * Les notions de l'acte II livrées par les lots du jalon 3 (cahier du jalon 3, § 3.2) : 'retenue' (lot C2, retenue.js) ;
+ * les suivantes viennent avec leurs lots.
+ */
+export const NOTIONS_J3 = Object.freeze(['retenue']);
+/** Les notions que les règles connaissent : celles du J1, du J2 et celles de l'acte II déjà livrées. */
+const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3])]);
 
 /** La notion `notion` est-elle ouverte dans ce monde ? (monde.notions null : toutes celles que les règles connaissent) */
 export function notionOuverte(monde, notion) {
-  return NOTIONS_CONNUES.includes(notion) && (monde.notions === null || monde.notions.includes(notion));
+  // (deplacerCoeur, J3-83 : une notion de l'acte II, connue des règles à l'acte II seulement ; fermée dans tout monde de
+  // l'acte I, même quand il ouvre tout ou la nomme, comme au J1)
+  const connue = NOTIONS_CONNUES.includes(notion) || (notion === 'deplacerCoeur' && monde.etat.acte >= 2);
+  return connue && (monde.notions === null || monde.notions.includes(notion));
 }
 
 /** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
@@ -194,8 +206,23 @@ function regler(monde, c) {
   E[p] = v; E.verrous[p] = monde.tic + VERROU_REGLAGE;
 }
 
-/** `{ type: 'deplacerCoeur', org, coeur, x, y }` : commande du J3 ; sa notion est fermée dans tout lieu du J1. */
-function deplacerCoeur(monde, c) { fermee(monde, c, 'deplacerCoeur'); }
+/**
+ * `{ type: 'deplacerCoeur', org, coeur, x, y }` (J3-83 ; cahier du J3, partie 4, § 12 et § 18 du modèle) : le cœur de rang
+ * `coeur` part vers la cellule (x, y) de son corps, un pas par seconde (coeur.js, avancerDeplacements), 2 S par pas pris à
+ * son trésor. Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
+ * « coordonnées invalides » ; « cible invalide » pour une cible hors de son corps (Choix du lot L1 : la raison 18
+ * existante ; l'écran écrit « hors du corps », partie 5 § 3.3). Une commande neuve remplace la cible en cours.
+ */
+function deplacerCoeur(monde, c) {
+  if (fermee(monde, c, 'deplacerCoeur')) return;
+  const org = organismeDe(monde, c); if (org === null) return;
+  const cs = org.etat.coeurs, h = c.coeur;
+  if (!(Number.isInteger(h) && h >= 0 && h < cs.length)) { refuser(monde, c, org.id, 'invalide'); return; }
+  if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
+  const i = c.y * monde.L + c.x;
+  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }
+  const D = cs[h].deplacement; D.actif = 1; D.x = c.x; D.y = c.y;
+}
 
 // ---------------------------------------------------------------- commandes du J2 (cahier du jalon 2, § 3.4)
 // Chacune vérifie sa notion, puis l'organisme, puis ses arguments ; la règle est celle de son module (souche neutre à la
@@ -264,6 +291,19 @@ function pioche(monde, c) {
   piocherRegle(monde, c);   // (la règle : evolution/pioche.js, lot E)
 }
 
+/**
+ * `{ type: 'retenue', org, gisement, cran }` (code 14 ; cahier du jalon 3, partie 1 § 2.5 et § 5.2) : le cran de la
+ * Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de numéro `gisement` dans le lieu (celui du
+ * champ 7 de la trame, GI_NUMERO). Refus : 'notion fermée' (retenue), 'organisme inconnu', 'organisme mort', 'invalide'
+ * (un gisement qui n'est pas une colonie, décision 13 : sans code neuf), 'valeur invalide' (un cran hors de 0, 1, 2).
+ */
+function retenue(monde, c) {
+  if (fermee(monde, c, 'retenue')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  const raison = reglerRetenue(monde, org, c.gisement, c.cran);
+  if (raison !== null) refuser(monde, c, org.id, raison);
+}
+
 /** Installe les exécuteurs des commandes. */
 export function installerCommandes(monde) {
   executeur(monde, 'appeler', appeler);
@@ -278,4 +318,5 @@ export function installerCommandes(monde) {
   executeur(monde, 'traiter', traiter);
   executeur(monde, 'exprimer', exprimer);
   executeur(monde, 'pioche', pioche);
+  executeur(monde, 'retenue', retenue);
 }

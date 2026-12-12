@@ -39,8 +39,10 @@ import {
   TB_COUT, TB_LONGUEUR, TB_DETOUR, TB_FRAGILITE, TB_DEPENDANCE, TB_ALPHA,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
-  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, GENRES_INTENTION, TYPE_MORSURE,
+  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR,
+  GI_LARGEUR,
 } from './trame-format.js';
+import { ecrireRetenueTrame } from './retenue.js';
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
@@ -66,6 +68,8 @@ function vues(tampon, d) {
   v.joueurAvant = new Uint8Array(d.N).fill(1);
   // champ 22 (fantôme et aperçu) : écrit par une trame republiée seulement ; remis à zéro ici, une fois par tampon
   v.fantome.fill(0); v.fantomeSale = false;
+  // champs 36 et 37 : déjà à zéro dans ce tampon (à K = 1, écrits une fois : ecrireJ3)
+  v.j3Vide = false;
   return v;
 }
 
@@ -226,6 +230,13 @@ function coderJ2(E, e, T) {
     case 'epargne': ranger(E, T, e.org | 0, e.par | 0, 0); break;
     case 'contactNoue': ranger(E, T, e.org | 0, e.autre | 0, 0); break;
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
+    // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
+    case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
+    // lot C2 : la colonie vidée, a1 le numéro du gisement dans le lieu (celui du champ 7), a2 le nutriment
+    case 'lysat': ranger(E, T, e.gisement - 1, e.k | 0, 0); break;
+    // lot C2, décision 73 (f) : a1 la cellule, a2 le type visé, a3 l'organisme ; celui du joueur seulement (la cellule
+    // d'une autre souche peut être cachée par la pénombre : Choix du lot C2, porté au directeur)
+    case 'typeEnAttente': if ((e.org | 0) === 1) ranger(E, T, e.cellule | 0, e.vise | 0, 1); break;
     default: break;
   }
 }
@@ -401,7 +412,35 @@ export function ecrireTrame(E, rang) {
   }
   // 23 à 35 : les champs du J2, depuis l'état déclaré
   ecrireJ2(E, v, monde, org, tic, W);
+  // 36 à 38 : les champs de l'acte II, partie 1 (J3-19)
+  ecrireJ3(v, monde, org);
   return nEv;
+}
+
+// Champs 36 à 38 (cahier du jalon 3, partie 1 § 5.4 ; J3-19 ; docs/v2/trame.md), depuis l'état déclaré. 36 et 37 : sur
+// les cellules vivantes du joueur seulement (0 ailleurs), et à 0 partout à K = 1 (écrits une fois par tampon) ; 36 : mt[1]
+// (composition[1]·m + mtEcart[1]), la satisfaction en P du dernier transport (travail sK, gardé par l'instantané), le
+// stock de P (stock mobile (capacite·m + capaciteVeine·vol)·φ plus la réserve) ; 37 : typeTissu, et le bit 7 quand la
+// cellule attend un changement de type (tissu.js, typeEnAttente). 38 : une ligne par ligne du champ 7, écrite par
+// retenue.js (ecrireRetenueTrame) ; −1 partout sans colonie.
+function ecrireJ3(v, monde, org) {
+  const cp = v.cellulesP, ti = v.tissus, re = v.retenue, gi = v.gisements, N = monde.N;
+  if (monde.K < 2 || org === null) {
+    if (v.j3Vide !== true) { cp.fill(0); ti.fill(0); v.j3Vide = true; }
+  } else {
+    v.j3Vide = false;
+    const proprio = monde.proprio, m = monde.m, vol = monde.vol, ecart = monde.mtEcart[1], phi = monde.phi[1], prov = monde.provision[1];
+    const tt = monde.typeTissu, tc = monde.typeCible, T = monde.travail, sK = T !== undefined && T.sK !== undefined ? T.sK[1] : null, P = org.P;
+    const comp = P.composition[1], cap = P.capacite[1], capV = P.capaciteVeine[1];
+    for (let i = 0; i < N; i++) {
+      const j = CP_LARGEUR * i;
+      if (proprio[i] !== 1) { cp[j] = 0; cp[j + 1] = 0; cp[j + 2] = 0; ti[i] = 0; continue; }
+      const mi = m[i], t = tt[i], c = tc[i];
+      cp[j] = comp * mi + ecart[i]; cp[j + 1] = sK !== null ? sK[i] : 0; cp[j + 2] = (cap * mi + capV * vol[i]) * phi[i] + prov[i];
+      ti[i] = t | ((c !== 255) & (c !== t) ? TI_ATTENTE : 0);
+    }
+  }
+  for (let r = 0; r < RE_LIGNES; r++) { const n = gi[GI_LARGEUR * r]; ecrireRetenueTrame(monde, org, n >= 0 ? n + 1 : 0, re, RE_LARGEUR * r); }
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.
@@ -429,7 +468,8 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     let tresor = 0;
     if (x.etat.coeurs !== undefined) for (let h = 0; h < x.etat.coeurs.length; h++) tresor += x.etat.coeurs[h].tresor[0];
     so[b] = o; so[b + 1] = x.etatJ2.souche; so[b + 2] = per; so[b + 3] = H0 !== null ? H0.prochain - per : -1;
-    so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6;
+    // (lot E1 du J3, partie 3 § 2.10 et § 5.4 : les glyphes Métabolisme, bits 8-9, et Reproduction, bits 10-11)
+    so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6 | (g[4] & 3) << 8 | (g[7] & 3) << 10;
     so[b + 5] = o === 1 ? 0 : x.humeur[0];
     so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3);
     so[b + 7] = vues; so[b + 8] = x.etat.bilan !== undefined ? milliemes(x.etat.bilan.matiere[0]) : 0; so[b + 9] = milliemes(tresor);

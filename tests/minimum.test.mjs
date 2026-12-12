@@ -20,6 +20,7 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { semer, creerJoueurIntentions, sceneDeuxNutriments, GISEMENTS2 } from '../src/logique/scenes.js';
+import { CORPS_J2 } from './aides.mjs';
 import { plafondCoeur } from '../src/logique/coeur.js';
 
 /** Stock mobile et réserve de sucre du corps, recomptés depuis l'état (les bilans à 1 Hz, qui les portaient, sont retirés). */
@@ -83,7 +84,9 @@ function sansSecond(graine, vide, acte = 0) {
   installerRegles(monde);
   monde.etat.acte = acte;
   for (const [k, x, y, rayon, q] of GISEMENTS2) if (k === 0) poserGisement(monde, { k, x, y, rayon, quantite: q, richesse: 1.5, odorat: 6 });
-  const org = creerCorps(monde, { nom: 'joueur', joueur: true });
+  // (refonte du lot C1 du jalon 3 : le corps du J2, CORPS_J2 ; forme d'avant : creerCorps(monde, { nom: 'joueur', joueur: true }),
+  // dont les valeurs par défaut étaient alors celles-là)
+  const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: CORPS_J2 });
   semer(monde, org, 35, 35, 3);
   if (vide) for (let a = 0; a < org.n; a++) { const i = org.liste[a]; monde.provision[1][i] = 0; monde.phi[1][i] = 0; }
   return { monde, org, joueur: creerJoueurIntentions(monde, org) };
@@ -128,7 +131,7 @@ test('loi du minimum : sans gisement du second nutriment, le corps pousse de son
 
 test('loi du minimum : le second nutriment retiré du sol à 240 s, la construction ne dépasse plus le stock du corps (5 graines)', () => {
   for (const graine of GRAINES) {
-    const { monde, org, joueurs } = sceneDeuxNutriments({ graine }), m = `graine ${graine}`;
+    const { monde, org, joueurs } = sceneDeuxNutriments({ graine, surcharges: CORPS_J2 }), m = `graine ${graine}`;   // (refonte C1 : CORPS_J2, voir sansSecond)
     for (let t = 0; t < 2400; t++) {
       for (const j of joueurs) j.tic(); avancer(monde);
       verifier(monde, org, 1, releve(monde, org, 1), m);   // (les chantiers seulement : le relevé est celui du tic)

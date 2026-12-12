@@ -106,7 +106,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic (matière de
@@ -131,6 +131,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
 | `intentions` | `verifierIntentions` (`intention.js`) | épingles atteintes retirées, leurs jetons libres | 3.10 |
+| `tissusPassifs` | `tissusPassifs` (`tissu.js`) | J3-04 : cuirasse, grenier, gaine (demandes de type, servies au passage si gratuites) | J3 partie 1 § 2.4 |
 | `structuresDues` | (`structures/installation.js`) | fait jouer `structures` à ce tic s'il est celui de la passe d'un organisme : tic ≡ 2o − 1 (mod 10) pour l'organisme o | [structures.md](structures.md) |
 | `structures` | `passeDuTic` (`structures/installation.js`) | la passe de l'organisme o, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) : reconnaissance des structures de son réseau, sans effet sur le corps ; absente (avec `structuresDues`) si `installerRegles` reçoit `structures: false`. Suivi selon D5 (lot 0b, tâche 13) : une structure absente reste visible 10 passes, quel que soit son type, latente jusqu'à 25 (55 pour Pont et Charnière), puis finie ; elle finit aussitôt si une cellule de son empreinte est morte ou si une arête entre deux de ses cellules a été coupée depuis sa dernière observation ; toute fin est datée de la dernière observation. Démentis par le nœud entier (lot 0b, restes du contrôle des structures) : une structure en sursis n'est jamais affichée sur une structure contraire observée qui passe par le même nœud, son disque de gisement et les jonctions qu'il a absorbées compris. Un gisement épuisé reste un site, et son amas ne change pas | [structures.md](structures.md), § 2 et § 5 |
 | `objectifs` | `etapeObjectifs` (`lieux/regle.js`) | règle du lieu (§ 3.2 du cahier du jalon 1) : débits des gisements à chaque tic ≡ 59, défaites plusDeCellule et plusDeCoeur, flocons tenus et objectif aux tics ≡ 0 (cellules reliées à un cœur non provisoire, au moins `TENU_MIN` = 8 sur le gisement), fin datée ; sans effet si le monde n'a pas de lieu | jalon 1 |
@@ -429,8 +430,71 @@ s'assure que trois mutations la font échouer (interrupteurs `MUTATIONS` de tran
 l'épaississement crédité deux fois ; `debitOublie`, l'absorption non retirée du sol ; `phiEtoileDenominateur`,
 s = φ*⁺/(K½ + φ*⁺) ; 0 en jeu).
 
-**Le périssable** (si `perte` > 0) : `perte`·dt de la part positive du contenu mobile et de la réserve brûle
-(`cumul.perissable`). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines).
+**Le périssable** (si la perte de la cellule est > 0) : `perte`·dt de la part positive du contenu mobile et de la
+réserve brûle (`cumul.perissable`), après la correction ; la perte de la cellule est celle de l'organisme (`perte` : 0 pour
+S, 0,0174 par seconde pour P, soit 9,9 % par pouls, 0 pour M ; `PERTE_PAR_K`), changée cellule par cellule par le point
+d'appel `tauxPerte` (Citerne 0,0085, antibiotique 0,052 : `PERISSABLE` ; tissu.js, `perteCellule` ; J3-01, cahier du
+jalon 3, partie 1 § 2.1). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines). À la fin de `transporter`,
+après tous les organismes, `perirHorsTissu` (perir.js) fait périr de même le chantier de chaque cellule et le trésor de
+chaque cœur (à la perte de la cellule du cœur), au brûlé et à `cumul.perissable` (à `pertesDelie` aussi pour une
+cellule d'un corps délié) ; le tissu ne périt jamais.
+
+**La matière de tissu et les types** (J3-02, cahier du jalon 3, partie 1 § 2.2). Chaque cellule a un type de tissu,
+`typeTissu` (0 ordinaire, 1 organe, 2 cuirasse, 3 blindé, 4 kyste, 5 grenier, 6 gaine ; le champ `tissu` garde la
+vocation, Divergence D-2), et une matière de tissu par nutriment, mt[k] = `composition`[k]·m + `mtEcart`[k] (tissu.js,
+`matiereTissu`) : `composition` est l'ordinaire de l'organisme ([1,5 ; 0] depuis la Divergence D-1 : le tissu ordinaire
+ne contient pas de P), `mtEcart` l'écart d'une cellule d'un autre type (un organe de m = 1 : 0,5 de P). Un type t se
+construit à comp_k(t) = `composition`[k] + `COMPOSITIONS`[t][k] − `COMPOSITIONS`[0][k] (`compType`) : l'épaississement
+prend comp(t)·Δm au chantier et verse le surcoût à l'écart ; la cellule neuve d'une pointe est ordinaire. Toute perte de
+biomasse Δm (résorption, autodigestion, fonte de Rendre, morsure) rend `composition`·Δm plus la part Δm/m de l'écart :
+chaque mt[k] perd Δm/m. La matière d'un organisme, la mort, la sortie, le prélèvement de l'observateur et la merci
+comptent mt. Un organe entretient aussi P (`ENTRETIEN_TYPE`, 0,010 par seconde et par unité de biomasse : `entretienType`),
+et sa satisfaction est le minimum sur S et P. Une cellule ordinaire a un écart nul : elle calcule ce qu'elle calculait au
+J2, bit pour bit.
+
+**Le changement de type** (J3-03, cahier du jalon 3, partie 1 § 2.3 ; décision 70 b). Une demande pose `typeCible`[i]
+(255, `SANS_DEMANDE` : aucune). La cible vaut mt'[k] = comp_k(cible)·m, relue à chaque tic. Le manque
+max(0 ; mt'[k] − mt[k]) = max(0 ; SC[cible][k]·m − `mtEcart`[k]) entre dans le besoin du chantier de la cellule, que
+l'appétit de l'épaississement remplit (dk/τM) et que la fin du transport ne rend pas au stock. À l'étape du tissu, après
+`ajusterTissu`, `changerTypes` paie d'un bloc : si chaque chantier couvre son manque, tous sont pris au même tic (compte
+`construit`) et l'excédent max(0 ; mt[k] − mt'[k]) va à la réserve (compte `recycle`), l'écart devient SC[cible]·m et le
+type change ; sinon rien n'est pris et la cellule attend (`typeEnAttente`), avec son type et son entretien. L'attente se
+compte (décision 73 f du J3) : `attenteType`[i] (Uint16, en tics, saturé à 65 535) avance de 1 à chaque passage de
+l'étape du tissu où la cellule attend, et revient à 0 dès qu'elle n'attend plus (servie, demande effacée ou sans
+demande) ; quand il atteint 20·60 + 1 (`ATTENTE_PUBLIEE`, le premier tic du 21e pouls d'attente), l'événement
+`typeEnAttente` { org, cellule, vise } (code 38 ; a1 la cellule, a2 le type visé) est publié, une fois. Le passage des
+tissus passifs (1/s) sert les demandes sans compter l'attente. Un kyste ne
+paie ni ne rend. L'expression d'un allèle de composition (`changerComposition`) change l'ordinaire de l'organisme et
+retire Δcomposition·m à chaque écart : mt reste inchangé, et ce qui se construit ensuite se construit à la nouvelle
+composition, plus le surcoût du type. Sous le périssable (décision 73 a du J3, proposition B), la part de type du besoin
+est divisée par (1 − perte·dt) de la cellule (`perteCellule`), dans l'appétit comme au plafond de la fin du transport :
+le chantier plafonné au besoin, puis entamé par `perirHorsTissu`, couvre encore exactement le manque (sans périssable, la
+division par 1 est exacte, et le tic ne change pas).
+
+**Les tissus passifs** (J3-04, cahier du jalon 3, partie 1 § 2.4 ; seuils `TISSUS_PASSIFS`). Rien avant l'acte II ni à
+K = 1. À chaque contact (tics ≡ 1), une cellule au contact d'une souche étrangère avance `stress` de 10 et remet
+`sansContact` à 0, une autre fait l'inverse (contact.js ; Uint16 saturés). Au bloc 1/s (tics ≡ 9, étape `tissusPassifs`
+après les intentions), `grenierT` avance de 10 si l'usage hors absorption est sous use0 (0,05), sinon revient à 0
+(décision 73 e du J3 : l'usage moins la part que l'absorption du tic y a mise, Σk poidsFlux[k]·absorbé[k]/dt, tableau de
+travail `absorbe` rempli par le transport ; le retour du grenier lit le même usage) ; chaque cellule a ses
+indicateurs q : stress/180, grenierT/600, et pour la gaine D/max(25 ; Dmax/4) au plus fort de ses arêtes vers ses
+voisines de l'organisme, Dmax étant la plus grande conductance des arêtes internes de l'organisme à ce passage (décision
+80 du J3 : candidat (i) de la décision 77, adopté par règle fixe ; la condition |Qm[S]| > 0,1 de C1b est ôtée ; le
+plancher de 25 garde une plaque aux conductances égales et faibles hors de la gaine, et le seuil relatif ne prend, dans
+un corps à hiérarchie de veines, que les plus grosses ; Dmax est lu par organisme, sans tableau neuf : `qGaine` reçoit
+d'abord le plus fort D de chaque cellule, puis est divisé par le seuil de son organisme). Une
+cellule sans demande en cours, ordinaire ou d'un tissu passif de rang moindre, entre dans la cuirasse (q ≥ 1), sinon la
+gaine (q > 1 : une arête passe le seuil), sinon, ordinaire seulement, le grenier (q ≥ 1 et un gisement à 6 cellules au
+plus, Chebyshev), si Q = 0,65·moyenne + 0,35·min des q bornés à 1 de ses voisines vivantes de l'organisme vaut au moins
+0,2 (décision 11 ; seuil de la décision 73 b du J3, 0,5 avant elle : un front adossé à un corps épais a Q de 0,22 à
+0,26 ; sans voisine, Q = 0). Elle revient à l'ordinaire par sa condition propre : cuirasse, sansContact ≥ 300 ;
+gaine, plus aucune arête au seuil ; grenier, usage hors absorption > useH (0,1). Les demandes sont servies au passage par `changerTypes`
+quand elles peuvent l'être (grenier, gaine et retours gratuits ; la cuirasse attend 1 P par unité au chantier, et son
+retour rend 1 P par unité à la réserve). Une demande de cuirasse, de gaine ou de grenier dont l'indicateur q est passé sous
+1 est retirée au passage (décision 73 c du J3 : contact perdu, usage repassé ; le P versé reste au chantier, et la
+cellule sans demande est évaluée au même passage) ; une demande de vocation (un organe) ne l'est jamais. Une cellule organe, blindée ou kyste n'entre jamais. Le grenier double sa
+capacité de réserve Rc (`capaciteReserve` ; le facteur du Lobe gras s'y multiplie). La paroi 2 de la cuirasse appartient à
+la partie 2.
 
 **Épaississement, satisfaction, chantiers.** Après tous les nutriments, cellule par cellule :
 
@@ -617,7 +681,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   Rien ne brûle au cœur : `cumul.gaspille` reste nul. `cumul.coeur` += q ; pour l'organisme, `prelevement` = Σ q / dt sur
   ses cœurs et `revenu` += (`prelevement` − `revenu`)·dt / `tauRevenu`, à chaque tic.
 - **Plafond** (`plafondCoeur(monde, org, k, c = 0)`) : il vient de l'acte du lieu, `monde.etat.acte`. Il vaut
-  [`plafondActeI`, 0, 0] à l'acte I (`plafondActeI` = 15 au jeu depuis la chronique recalée, arbitrage 2 du directeur sur la correction du lot A ; 60, la valeur d'avant, à laquelle J1-27 se juge ; 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et
+  [15, 0, 0] à l'acte I (15 S depuis la chronique recalée, arbitrage 2 du directeur sur la correction du lot A ; décision 58
+  du jalon 3 : la ligne `PLAFONDS[1]` de la table est le seul plafond de l'acte I, le paramètre `plafondActeI` est retiré,
+  et le repli « puits éteint » à 120 avec lui ; J1-27, qui se juge à 60, pose `PLAFONDS[1][0]` = 60 le temps de sa partie), [120, 60, 0] à l'acte II et
   [200, 80, 45] à l'acte III et après ; [40, 20, 15] pour un cœur provisoire, à tout acte ; 0 pour un quatrième nutriment.
   Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses outils), le trésor n'a pas de plafond et les cœurs n'ont
   pas de Lobe gras. Décision 46 (jalon 2) : tant qu'une carte attend son expression (`etatJ2.expressionEnAttente`), le
@@ -652,8 +718,7 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   comme avant. Sans cette règle, la boîte de J1-08 (référence sans joueur) finissait aux graines 2 à 5 avec un
   organisme d'une ou deux cellules, le cœur repu, 15 S gelés et la cellule tenue à m = 0,60 par le plancher : ni perdue,
   ni gagnée (docs/v2/j1/lot-a.md, § 15.2).
-- **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf `retenueLobe`) : `plafondActeI`
-  (ci-dessus), `retenueLobe` (§ 3.3 ; 1 par défaut, en jeu comme dans les essais : J1-27 manque sans lui, arbitrage 5
+- **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf `retenueLobe`) : `retenueLobe` (§ 3.3 ; 1 par défaut, en jeu comme dans les essais : J1-27 manque sans lui, arbitrage 5
   du directeur sur le lot 0a), `rendreTresor` et `pasFaim` (ci-dessous). Avec `rendreTresor` = 1, un cœur dont la faim vaut 3 ou
   plus (migration de faim, ci-dessous) rend à chaque tic, dans l'étape des cœurs, au stock mobile de sa cellule c une part
   de son trésor de chaque nutriment : q = min(trésor_k, (`phiCoeur`_k − φ_k(c))⁺·g·dt·C/(C + g·dt)), g = `prelevement`_k,
@@ -1074,6 +1139,72 @@ tissu au prorata de leurs termes du dernier tic (**Choix**, au rapport du lot 0b
 les cumuls de la fin du pouls précédent. `monde.travail.apercus` (Float32Array(24)) n'est qu'une copie refaite pour la
 trame, et `apresRestauration` / `apresCopie` la refont.
 
+### 3.16 Les colonies de P et la Retenue (`retenue.js`, jalon 3, lot C2)
+
+Cahier du jalon 3, partie 1 § 2.5 et § 5.1 à § 5.4 ; J3-05, J3-06. **La colonie** est un gisement de P qui repousse
+(données du lieu `colonie: { capacite, taux1000 }` : K_col, r = taux1000/1000 par pouls ; `poserColonie`). À l'étape du
+lieu (étape 3, après les effets datés), N, la réserve de P sur ses cellules de sol, reçoit (r/60)·N·(1 − N/K_col), à
+parts égales entre ses cellules, compté dans `apporte[1]` au même tic. Vidée (N < 1e-6), elle devient un lysat stérile
+(`etatJ2.sterile`) qui ne repousse plus, le reste de P de ses cellules de sol (sous 1e-6) passe au brûlé au même tic
+(décision 78 b du J3 ; la matière reste exacte), et `lysat` est publié une fois. État déclaré : `etatJ2.colonieK`,
+`colonieTaux`, `sterile`, une entrée par gisement (0 : il ne repousse pas) ; ils restent dans `etatJ2`, déclarés à l'état
+et portés par l'instantané, et le § 5.2 de la partie 1 du cahier du J3 se lit ainsi (décision 78 c du J3). **La Retenue** : champ d'organisme
+`retenue` (Uint8 × 32, indexé par le numéro du gisement dans le lieu, défaut 2) ; crans 0 Cueillir (2 P par pouls au plus),
+1 Récolter (4), 2 Piller (sans plafond). Au transport, juste avant d'appliquer les transferts, la demande d'absorption de
+chaque cellule de l'organisme posée sur une colonie de ce nutriment (le calcul de l'absorption, lampe comprise, au plus la
+réserve du sol) est sommée par gisement ; quand elle dépasse le plafond (cran/60 par tic), l'absorption de chaque cellule
+est multipliée par plafond/demande (au prorata de la demande ; 1 sinon, et le tic du J2 est inchangé). Sur un gisement qui
+ne repousse pas, rien ne change. **L'aperçu** : le champ d'organisme `retenueSuivi` (Float64 × 32 × 6) cumule sur le pouls
+la demande et la part permise ; en fin de pouls (`calculerApercusRetenue`, étape 19) ils deviennent ceux du dernier pouls,
+et l'extraction prévue au cran (la demande du dernier pouls bornée par le plafond) et les pouls avant le lysat à ce rythme
+(−1 jamais ; 600 au plus) sont écrits ; la commande `retenue` les récrit pour sa ligne au tic où elle pose le cran
+(décision 82 c du J3 : la trame qui suit porte l'aperçu du cran neuf). `apercuRetenue(monde, org, numero, cran)` rend { parPouls, equilibre (N* =
+K/2·(1 + √(1 − 4c/(r·K))), −1 sans racine), epuisement, dixPouls (N prévu à 10 pouls, la règle simulée par tic) }.
+
+### 3.17 Les places de l'acte II et l'Horloge interne (`evolution/`, jalon 3, lot E1)
+
+Cahier du jalon 3, partie 3 § 2.1, § 2.2, § 2.4 et § 2.10 ; J3-40. **Le jeu** compte 41 places (`PC_TAILLE`) : les 16 du
+J2, puis les 25 du tableau du § 2.2 (paroi, tissuS, mucus, évitements, facteurLampe, vigilanceRonde, gainPhoto,
+entretienSombre, oubli, tissuAncien, horloge, habGain, habPerte, quorum, glyphesFusion, masseTolerance, recyclage,
+faimDelie, les trois drapeaux de greffe, plafondTresor, poussee, morsure) ; `ALLELES` a 21 entrées (les 11 du J2, acte 1,
+et 10 de l'acte II), la première pioche garde les 11 (`LOT_PREMIERE_PIOCHE`) ; `GREFFES` (`greffes.js`) en a 3, portées
+par `org.greffes` (Uint8 × 2, champ déclaré j3) et appliquées après les allèles par `jeuGenome(genome, sortie, greffes)` ;
+`EXCLUSIONS` et `exclue(org, carte)` lisent la table du § 2.4 dans les deux sens. Un jeu exprimé d'avant E1 (16 places)
+est complété au sauvage à la restauration. **Glyphes** (`glyphes.js`) : Paroi, Rythme, Métabolisme et Reproduction, 2 bits
+chacun ; le champ 23 de la trame porte Métabolisme (bits 8-9) et Reproduction (bits 10-11). **Horloge interne**
+(`regles-propres.js`, Mémoire 2) : `chocSubi(monde, o, type, x0, y0, x1, y1)` note les deux derniers chocs de chaque type
+(`etatJ2.chocs` ; lampe à la chute de la lampe, octants ou disque, observateur.js ; coupe étrangère, entaille ou coupe,
+coupe.js ; sel, vapeur, chasse et jet à venir avec leurs lieux) ; au 2e choc d'un type, `etatJ2.horloge` = {type, t1, t2,
+prevu = 2·t2 − t1, manques 0, zone}. À l'étape du lieu, `horlogeInterne` gèle la zone de prevu − 60 à prevu + 59 (pointes
+gelées au transport comme celles d'un délié, mC × 0,5 au tissu), choc ou non ; à prevu + 60, un manque (prevu += t2 − t1) ;
+à 2 manques, l'horloge s'efface. Sans l'allèle, rien n'est noté, et l'horloge et les chocs notés s'effacent tous deux au
+tic suivant (décision 86 h du J3 : un allèle rendu repart de rien). `chocs` et `horloge` sont deux clés à part de
+`etatJ2` (pas dans `evolution`, que l'empreinte hache en entier : les journaux du J2 gardent leur empreinte).
+
+### 3.18 Autotomie, Quorum, Trésor gonflé, Arborescence (`evolution/regles-propres.js`, jalon 3, lot E1b)
+
+Cahier du jalon 3, partie 3 § 2.2 et § 2.4 ; J3-40 (3), décision 86 k (une règle à sa livraison). Ces quatre règles
+lisent le jeu de la cellule, et non le génome comme l'Horloge : `placeJeu(monde, org, i, p)` rend la place `p` du jeu
+sauvage quand `org.P` fait foi (mode 0 de `modeJeu`, appels.js), celle du jeu du corps (mode 1), celle du jeu de la
+cellule i pendant une onde d'expression (mode 2), sans allocation. **Autotomie** (Reproduction 3 ; places `recyclage`
+0,95 et `faimDelie` 2) : la fonte de Rétracter rend au corps `recyclage` du jeu au lieu de 0,8 (rendre.js, `fonteRendre` ;
+l'aperçu `apercuRendre` suit), une cellule rendue qui meurt lègue avec ce recyclage (corps.js, `leguer`), et une cellule
+déliée à jeun s'autodigère avec kFaim × `faimDelie` (tissu.js ; la résorption ne change pas). **Quorum** (Conduction 3 ;
+place `quorum`) : un corps délié qui a ses 180 tics et son droit reçoit un cœur provisoire sans gisement s'il compte 30
+cellules au moins et si le jeu de la cellule où naîtrait le cœur (`plusGrossesVeines`) porte le drapeau ; à la fonte d'un
+cœur provisoire dont le jeu de la cellule porte le drapeau, son trésor brûle (`monde.brule`, `cumul.pertes`) au lieu de
+passer à l'autre cœur (coeur.js, `fondreCoeur`, `oterCoeur`). **Trésor gonflé** (greffe 2 ; `plafondTresor` 1,5, `poussee`
+60) : le plafond de chaque cœur, provisoire compris, est multiplié par `plafondTresor` du jeu de sa cellule
+(`plafondCoeur`) ; la Poussée prend jusqu'à `poussee` S au cœur qui paie (poussee.js) ; à chaque pouls (tics ≡ 59 mod 60,
+fin de l'étape des cœurs), 2 % du trésor de chaque cœur dont le jeu porte `greffeTresor` brûlent, pour chaque nutriment
+(`brulerTresorsGonfles`). **Arborescence** (greffe 1 ; `entretienVeine` × 0,85 par `appliquerJeu`, drapeau
+`greffeArbo`) : une pointe n'admet pas une voisine libre j qui touche une cellule k de son corps (champ `corps`, une
+cellule née depuis le dernier `composerCorps` comptée) à plus de 20 pas (`ARBO_PAS`) de la pointe dans le corps
+(`arboExclue`, pointes.js : recherche en largeur par les pas ouverts entre cellules de l'organisme, arrêtée à 20) ; elle
+joue dans les deux règles des pointes (meilleure note, cap continu) et se revérifie à la naissance (croissance.js, phase 1 :
+la pointe s'éteint comme devant une voisine prise), la note pouvant dater de trois tics. Rejoindre un autre corps de
+l'organisme reste permis. Anastomose, Phototrophe et Symbiose viennent avec la Fusion et la lumière (décision 86 k).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1126,6 +1257,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » | — |
 | `{ type: 'exprimer', org, locus, allele }` | J2 : demande l'expression d'un allèle (evolution/, souche) | « notion fermée » (exprimer), « expression en attente » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
+| `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
@@ -1137,6 +1269,7 @@ liste vide). Chacun porte `tic` et `type`.
 |---|---|---|
 | `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
+| `lysat` | gisement (numéro du monde), k | une fois par colonie : vidée (N < 1e-6), elle devient un lysat stérile, son reste au brûlé (§ 3.16) |
 | `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
@@ -1200,7 +1333,7 @@ Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la
 pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
 une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
 `pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau`, `delieGele`, `preconditionneur`, `retenueLobe` et
-`rendreTresor` = 0 ou 1, `plafondActeI` = 15, 60 ou 120, au moins un nutriment
+`rendreTresor` = 0 ou 1, au moins un nutriment
 dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
 4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0), `notions` (null : toutes, § 4). La colonne
 « Réglage » nomme le réglage de la commande `regler` qui change le paramètre (§ 4) ; les autres ne se règlent pas en partie.
@@ -1272,7 +1405,6 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `delieGele` | 1 | - | 1 (règle du jeu, cahier du jalon 1, § 7.3, tâche 2) : les pointes d'un corps délié (sans cœur, tDelie ≥ 0) sont gelées, il ne pousse pas ; 0 : elles poussent comme les autres (option des essais seulement : l'exploration sans cible d'emergence.test.mjs juge le réseau du prototype, qui n'a pas de délié ; arbitrage 2 du directeur sur la correction 5 du lot A) | non |
 | `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | non |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
-| `plafondActeI` | 15 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 15 (chronique recalée, arbitrage 2 du directeur sur la correction du lot A : le cœur repu avant la victoire), 60 (valeur du cahier d'avant cet arbitrage, celle de J1-27) ou 120 (repli « puits éteint ») | non |
 | `retenueLobe` | 1 | - | 1 (par défaut : arbitrage 5 du lot 0a, J1-27) : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
 | `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
 | `pasFaim` | 60 | tics | un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié ») | non |
@@ -1293,10 +1425,10 @@ Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur 
 | `demiSaturation` | 0,2 ; 0,2 | concentration | demi-saturation de la consommation (Michaelis-Menten linéarisé) | non |
 | `entretien` | 0,01 ; 0 | matière/(biomasse·s) | entretien du tissu : brûle ce nutriment (0 : le nutriment n'entretient pas) | `curiosite` |
 | `entretienVeine` | 0,001 ; 0 | matière/(volume·s) | entretien des veines (× volume de veine) | non |
-| `composition` | 1,5 ; 0,5 | matière/biomasse | matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts) | non |
+| `composition` | 1,5 ; 0 | matière/biomasse | matière de ce nutriment dans une unité de biomasse du tissu ordinaire (construire en exige toutes les parts ; J3-02, Divergence D-1 : [1,5 ; 0], le P n'est que dans les organes et la cuirasse, COMPOSITIONS) | non |
 | `prelevement` | 8 ; 8 | conductance | appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu'au plafond de l'acte, le reste va aux réserves de son Lobe gras | non |
 | `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | non |
-| `perte` | 0 ; 0 | 1/s | périssable : part du stock mobile et des réserves qui périt par seconde | non |
+| `perte` | 0 ; 0,0174 | 1/s | périssable : part du stock mobile, de la réserve, du chantier et du trésor qui périt par seconde, jamais du tissu (J3-01 : 0 pour S, 0,0174 pour P, soit 9,9 % par pouls de 60 tics ; 0 pour M, k = 2 : PERTE_PAR_K) | non |
 | `poidsFlux` | 1 ; 1 | - | poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l'usage du tissu | non |
 
 Options des règles (communes à tous les organismes, `installerRegles(monde, options)`, gardées dans `monde.etat.regles`) :
@@ -1330,6 +1462,9 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
   Maille de 26 × 26 ; les 200 cellules les plus proches du centre (distance au carré, puis indice) forment le corps
   (m = 1, φ = 0,8, réserve au niveau ψ = 0,8), toutes les autres sont des murs ; un gisement de sucre inépuisable
   (10 000, richesse φ) couvre le disque ; le cœur est au centre ; acte I (plafond 60).
+- `sceneColonie({ graine, K = 2, cran = 2, delta = 6, N0 = 120, organisme = true })` : la scène de J3-05 et J3-06 (jalon 3, lot C2) : maille de 32 × 16, acte II, un disque de rayon 3 en (8, 8) sur un gisement de S inépuisable, un pont de x = 12 à 19 sur y = 8 et les `delta` cellules d'une colonie de P (K_col 120, taux1000 150, N0 à parts égales) les plus proches du pont ; tout le reste est mur ; la Retenue de l'organisme sur la colonie est `cran`. Le Delta n'est pas demandé aux structures (lot C2, rapport).
+  Une partie la joue par `creerPartie({ scene: 'colonie', cran, delta })` (src/jeu/partie.js ; cran 2 et delta 6 par
+  défaut ; acte II) : la trame de l'acte II (champs 36 à 38, J3-19) y est écrite.
 - `sceneCordon({ deuxGisements })` : l'expérience 1a du prototype, une bande de tissu de 11 × 52 cellules entre un
   gisement inépuisable et le cœur fixe, sans exploratrice ; avec `deuxGisements`, un second gisement sous le cœur.
 - `sceneBarre({ graine })` : la scène `barre` de J1-09 (cahier du jalon 1, § 2.2 et § 2.3). Maille de 60 × 20, toute en
@@ -1411,8 +1546,8 @@ Paramètres : `cap` → `capacite`, `capV` → `capaciteVeine`, `K` → `demiSat
 `mPompe1`, `gCoeur` → `prelevement`, `phiC` → `phiCoeur`, `pCoeur` → `modulationCoeur`, `tauBary` → `tauBarycentre`,
 `tol` → `tolerance` (critère d'arrêt différent : § 9, 3), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
 autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`, `delieGele`, `pasFaim`,
-`intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les interrupteurs des replis (`plafondActeI`,
-`retenueLobe`, `rendreTresor`), les options des règles et `bruitLongueur`.
+`intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les interrupteurs des replis (`retenueLobe`,
+`rendreTresor`), les options des règles et `bruitLongueur`.
 
 ## 11. Ce que le code garantit en plus des règles
 
@@ -1434,7 +1569,9 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   `restaurer` le remet après l'avoir vérifié en entier (type, longueur et valeurs de chaque champ, listes des organismes
   d'accord avec `proprio` et `pos`, cœurs de chaque organisme sur une cellule de la maille et trésors de K nombres finis
   positifs ou nuls), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la géométrie des arêtes
-  se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie. Les champs déclarés du
+  se refont). La clé `plafondActeI`, retirée de `org.P` par la décision 58 du jalon 3, est ignorée à la relecture des
+  sauvegardes du J1 et du J2 qui la portent encore (tests/plafond.test.mjs : une sauvegarde du J1 et une du J2 rejouent
+  600 tics égaux). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie. Les champs déclarés du
   jalon 1 (cahier, § 7.3, tâche 9) : `coeurs[]` (tous ses champs), les champs `corps`, `tDelie` et `droitProvisoire`, `baryPoids`, `baryX`,
   `baryY`, `bilan` { `cumul`, `cumulDelie`, `cumulPouls`, `ecart`, `arrondi` }, et les interrupteurs des replis dans
   `org.P`. Le harnais `harnaisInstantane` (tests/aides.mjs) : un instantané pris à chacun des 10 tics d'une seconde,

@@ -295,3 +295,18 @@ code (3938416) : la vignette n'a plus de toucher à elle.
   souris, ce qui allonge sa durée (1 206 s).
 - Les chiffres d'arène sont ceux de l'expert sur la place de référence : ils ne disent pas ce que ferait l'allèle dans
   la partie du joueur. Les planches viennent de la seule graine 1, au tic 3 000.
+
+## Errata (tâche I1b du J3, dette du premier lot d'interface)
+
+Décision 93 (c) du J2 ; contre-d92.md, défaut 1 ; docs/v2/j3/dette.md § 3, « Source des 2 735 s ». La ligne « Arène
+J2-27 sur GitHub Actions » des Mesures cite `gh api …/runs/48710017245/jobs` pour 2 735 s. Ce point ne donne que le mur
+des jobs. Les deux chiffres et leurs sources, relus le 12/12/2026 :
+
+| Quoi | Valeur | Source (commande) |
+|---|---|---|
+| Somme des `temps` des parties (les 12 lignes « @@ resume.txt » des journaux) | 2 735 s = 0,76 heure-cœur | `gh api repos/drake-calahan/plasmode/actions/jobs/<id>/logs` pour chacun des 12 jobs « essai », champ `temps` de la ligne `@@ resume.txt` |
+| Mur des 12 jobs « essai » (fin moins début) | 861 s (contre-d92 lisait 866 s) | `gh api repos/drake-calahan/plasmode/actions/runs/48710017245/jobs`, `completed_at − started_at` |
+| Occupation des machines, si chaque job joue 4 tranches de 5 graines en parallèle (contre-d92) | 861 s × 4 ≈ 0,96 heure-cœur | le mur ci-dessus |
+
+Les deux lectures restent au-dessus de 0,5 heure-cœur (le calcul devait passer sur GitHub Actions) et loin des 40 du
+budget du J2. Le texte des sections Fait et Mesures n'est pas réécrit.

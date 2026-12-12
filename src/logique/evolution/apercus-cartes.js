@@ -57,7 +57,7 @@ function carteDe(monde, c) {
 function jeux(monde, org, C) {
   const T = travail(monde), G = T.evoGenome;
   for (let l = 0; l < LOCUS; l++) G[l] = org.genome[l];
-  jeuGenome(G, T.evoJeuA); G[C.locus] = C.allele; jeuGenome(G, T.evoJeuB);
+  jeuGenome(G, T.evoJeuA, org.greffes); G[C.locus] = C.allele; jeuGenome(G, T.evoJeuB, org.greffes);
   return T;
 }
 
@@ -179,7 +179,7 @@ export function lancerFantomeCarte(jumelle, monde, carte, { pouls = POULS_FANTOM
   jumelle.travail.bordFige = jumelle.appels !== null ? jumelle.appels.bordFige : null;
   const o = jumelle.organismes[1], X = o.etatJ2;
   o.genome[C.locus] = C.allele;
-  appliquerJeu(o.P, jeuGenome(o.genome, new Float64Array(PC_TAILLE)), o.etat.entretien1, o.etat.curiosite);
+  appliquerJeu(o.P, jeuGenome(o.genome, new Float64Array(PC_TAILLE), o.greffes), o.etat.entretien1, o.etat.curiosite);
   X.parametresExprimes.length = 0; X.onde.depart = -1; X.onde.rayon = 0; X.expressionEnAttente = null;
   const org = monde.organismes[1];
   monde.travail.progressionCarte = 0;

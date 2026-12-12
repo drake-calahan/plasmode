@@ -38,7 +38,7 @@ import { performance } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, mondeDe, creerJumelle } from '../src/jeu/partie.js';
 import { puissance } from '../src/logique/alea.js';
 import { lancerFantomeCarte, avancerFantomeCarte, resultatFantomeCarte } from '../src/logique/evolution/apercus-cartes.js';
-import { ALLELES } from '../src/logique/evolution/alleles.js';
+import { LOT_PREMIERE_PIOCHE as ALLELES } from '../src/logique/evolution/alleles.js';   // (lot E1 du J3 : les 11 du J2 ; les modes de l'acte II sont au lot E6)
 
 const args = process.argv.slice(2), mode = args[0];
 const opt = (nom, defaut) => { const k = args.indexOf(`--${nom}`); return k >= 0 ? args[k + 1] : defaut; };

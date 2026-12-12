@@ -1,0 +1,47 @@
+{
+ "run": 48767352421,
+ "depot": "drake-calahan/plasmode",
+ "workflow": "Batteries J3",
+ "branche": "batteries/j3-k1-2026-12-11-refus",
+ "commit": "3aa273a79c3d080b61b20c46eeb29c0bcdcfea16",
+ "evenement": "push",
+ "conclusion": "failure",
+ "cree": "2026-12-11T10:49:44Z",
+ "taches": [
+  {
+   "id": 149922364976,
+   "nom": "plan",
+   "conclusion": "failure",
+   "debut": "2026-12-11T10:49:47Z",
+   "fin": "2026-12-11T10:49:53Z",
+   "duree": 6
+  },
+  {
+   "id": 149922448581,
+   "nom": "tranche",
+   "conclusion": "skipped",
+   "debut": "2026-12-11T10:49:54Z",
+   "fin": "2026-12-11T10:49:54Z",
+   "duree": 0
+  },
+  {
+   "id": 149922449102,
+   "nom": "agreger",
+   "conclusion": "skipped",
+   "debut": "2026-12-11T10:49:54Z",
+   "fin": "2026-12-11T10:49:54Z",
+   "duree": 0
+  }
+ ],
+ "tempsCalcul": {
+  "secondes": 0,
+  "heuresCoeur": 0
+ },
+ "occupation": {
+  "secondes": 6,
+  "vcpu": 4,
+  "heuresCoeur": 0.006666666666666667
+ },
+ "verdicts": [],
+ "cles": {}
+}

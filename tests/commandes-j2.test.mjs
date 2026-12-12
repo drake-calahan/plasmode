@@ -29,8 +29,10 @@ function jouer(monde, commande) {
 }
 
 test('commandes-j2 : codes de commande 8 à 13 et raisons 11 à 20, nommés (§ 3.4)', () => {
+  // refondu au lot C2 du J3 (cahier du jalon 3, § 3.2 : `retenue` a le code 14) ; forme d'avant : la même table sans
+  // `retenue: 14`, close sur pioche: 13
   assert.deepEqual(COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, rendre: 8, pousser: 9,
-    mordre: 10, traiter: 11, exprimer: 12, pioche: 13 });
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14 });
   const raisons = [['hors territoire', 11], ['lieu gagné', 12], ['exclu', 13], ['pas à merci', 14], ['déjà épargnée', 15],
     ['structure inconnue', 16], ['trésor vide', 17], ['cible invalide', 18], ['pas de pioche', 19], ['expression en attente', 20]];
   for (const [nom, code] of raisons) assert.equal(RAISONS[nom], code, nom);

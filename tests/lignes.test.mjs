@@ -63,14 +63,14 @@ function photo(monde) {
 }
 
 /** Plafond du trésor du nutriment k du cœur H, écrit à part (cahier, § 2.2) : sans plafond hors d'un lieu ; 40, 20, 15 pour
- * un cœur provisoire ; à l'acte I, plafondActeI de sucre et rien d'autre ; aux actes suivants, la table des actes. */
+ * un cœur provisoire ; à chaque acte, la table des actes (décision 6 du J3 : à l'acte I, [15, 0, 0] ; ancienne forme,
+ * plafondActeI de sucre et rien d'autre). */
 function plafondDe(monde, org, H, k) {
   const acte = monde.etat.acte | 0;
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
   if (H.provisoire === 1) return [40, 20, 15][k];
-  if (acte === 1) return k === 0 ? org.P.plafondActeI : 0;
-  return [[60, 0, 0], [120, 60, 0], [200, 80, 45]][Math.min(acte, 3) - 1][k];
+  return [[15, 0, 0], [120, 60, 0], [200, 80, 45]][Math.min(acte, 3) - 1][k];
 }
 const plafondAPart = (monde, org, k, h) => plafondDe(monde, org, org.etat.coeurs[h], k);
 
@@ -293,6 +293,16 @@ function recalculer(av, monde, org) {
       const besoin = P.composition[k] * ((reste > 0 ? reste : 0) + prix), ch = r.chantier[k][i];
       if (ch > besoin) { r.chantier[k][i] = besoin; r.phi[k][i] += (ch - besoin) / (P.capacite[k] * mi + P.capaciteVeine[k] * av.vol[i]); }
     }
+  }
+  // J3-01 (cahier du jalon 3, partie 1 § 2.1) : à la fin du transport, le chantier de chaque cellule et le trésor de
+  // chaque cœur périssent à la perte de l'organisme (perirHorsTissu, perir.js), comptés au périssable. (Forme d'avant :
+  // le recalcul s'arrêtait aux chantiers devenus inutiles, et le trésor n'avait que le prélèvement : rien ne périssait
+  // hors du stock mobile et de la réserve.)
+  for (let k = 0; k < K; k++) {
+    const pk = P.perte[k] * dt;
+    if (!(pk > 0)) continue;
+    for (let a = 0; a < n; a++) { const i = liste[a], c = r.chantier[k][i]; if (c > 0) { const q = pk * c; r.chantier[k][i] = c - q; r.lignes[k].perissable += q; } }
+    coeurs.forEach((H, h) => { const t = H.tresor[k] + r.tresor[h][k]; if (t > 0) { const q = pk * t; r.tresor[h][k] -= q; r.lignes[k].perissable += q; } });
   }
   r.m = mN;
   return r;

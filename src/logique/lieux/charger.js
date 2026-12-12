@@ -7,8 +7,7 @@
 // Jalon 2 (cahier du jalon 2, § 4 ; § 7.7, tâche 1 du lot L) : les champs neufs des lieux de l'acte I — la roche
 // (murs.rectangles), les anneaux et leurs brèches (murs.anneaux), les aides (des commandes ouvertes hors du plafond des
 // notions : monde.notions = notions ∪ aides), les rivales (organismes 2 et suivants, posés comme le joueur), l'observateur
-// (configurerObservateur), le plafond de l'acte I (plafondActeI, 15 par défaut, porté par chaque organisme : décisions 32
-// et 42 a), gisements[].sansTache (copié dans monde.etatJ2.sansTache, décision 26 b), et monde.etatJ2.lieu : rang, actes
+// (configurerObservateur), gisements[].sansTache (copié dans monde.etatJ2.sansTache, décision 26 b), et monde.etatJ2.lieu : rang, actes
 // (['devorer', 'epargner'] par défaut, décision 61), brèche de l'objectif rivale (null ailleurs), pioche, marquesOffertes et
 // longueurCible10 (décision 47). Un lieu sans ces champs (Éveil du J1) se charge comme au J1 : l'état du J2 reste à sa
 // valeur de chargement, et l'empreinte celle du J1.
@@ -21,11 +20,14 @@ import { creerMonde } from '../monde.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre } from '../corps.js';
 import { poserGisement } from '../sol.js';
+import { poserColonie } from '../retenue.js';
 import { placerCoeur } from '../coeur.js';
 import { trier } from '../alea.js';
 import { appliquerReglage, REGLAGES } from '../parametres.js';
-import { configurerObservateur } from '../observateur.js';
-import { JETONS_ACTE_I } from '../intention.js';
+import { configurerObservateur, verifierInterventions, tauxPerteAntibiotique } from '../observateur.js';
+import { poserSelLieu } from '../sel.js';
+import { JETONS_ACTE_I, JETONS_ACTE_II, nouveauJeton } from '../intention.js';
+import { NOTIONS_J1, NOTIONS_J2, NOTIONS_J3 } from '../commandes.js';
 import { ORGANISMES_MAX } from '../monde.js';
 import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
@@ -51,10 +53,88 @@ export function controlerStabilite(P, dt) {
 
 const entier = v => typeof v === 'number' && Number.isInteger(v);
 
-/** Vérifie la forme du lieu (entiers, maille paire, boîte, numéros) ; lève une erreur claire sinon. */
-function verifierLieu(d) {
+/** La réserve des ambitions (cahier du J3, partie 3 § 2.7 : ids 1 à 8) ; Affamer (3) et Bon voisin (4) demandent une rivale. */
+export const AMBITIONS_RESERVE = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
+const AMBITIONS_RIVALE = Object.freeze({ 3: 'Affamer', 4: 'Bon voisin' });
+/** Les lentilles qu'un lieu peut ouvrir (`lentilles`, lues par l'écran ; acte I : flux, solidite, soliditeReduite ; acte II, § 2.5 : besoins, traces, tracesComplete). */
+export const LENTILLES = Object.freeze(['flux', 'solidite', 'soliditeReduite', 'besoins', 'traces', 'tracesComplete']);
+/** Le plus grand numéro de fait d'une marque offerte (cahier du J3, § 3.2 : faits 18 à 23, FAITS = 24 à la partie 3). */
+export const FAIT_MAX = 23;
+/**
+ * Les types d'objectif (trame-format.js, OBJECTIFS ; 6, le duel, n'a pas de lieu) et leurs champs entiers requis ; les
+ * types 7 à 12 (cahier du J3, partie 4 § 2.4) ne sont permis qu'à l'acte II.
+ */
+const TYPES_ACTE_I = Object.freeze(['flocons', 'relie', 'rivale', 'tenir', 'ouvrage']);
+const CHAMPS_OBJECTIF = Object.freeze({
+  stock: ['k', 'quantite', 'colonies', 'a'], rive: ['cellules', 'duree'], sain: ['iota1000', 'k', 'quantite', 'a'],
+  poles: ['n', 'rayon', 'dCalibre', 'duree'], sortie: [], revenu: ['rondeRef', 'ronde', 'part1000', 'plancher10'],
+});
+/**
+ * Les identifiants de notions et d'aides que le jeu connaît ou que le cahier du J3 ouvre à l'acte II (§ 2.5) : une
+ * métrique (objectif, objectifVariante) ne nomme aucun d'eux (J3-60, point 4 ; J2-50).
+ */
+export const NOMS_NOTIONS = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3, 'deplacerCoeur', 'phaseRelais',
+  'retenue', 'citerne', 'troc', 'pacte', 'tribut', 'sphincter', 'relais', 'soin', 'fusionner', 'bouche', 'jardin', 'enclos', 'exprimer', 'ambition', 'vouer'])]);
+
+// un rectangle { x0, y0, x1, y1 } dans la maille W × H, bornes comprises
+const dansMaille = (r, W, H) => r && entier(r.x0) && entier(r.y0) && entier(r.x1) && entier(r.y1) && r.x0 <= r.x1 && r.y0 <= r.y1 && r.x0 >= 0 && r.y0 >= 0 && r.x1 < W && r.y1 < H;
+const pointMaille = (p, W, H) => p && entier(p.x) && entier(p.y) && p.x >= 0 && p.y >= 0 && p.x < W && p.y < H;
+
+// les noms (clés et valeurs textuelles) d'une métrique, récursivement
+function nomsDe(v, sortie) {
+  if (typeof v === 'string') sortie.push(v);
+  else if (Array.isArray(v)) for (const e of v) nomsDe(e, sortie);
+  else if (v && typeof v === 'object') for (const [c, e] of Object.entries(v)) { sortie.push(c); nomsDe(e, sortie); }
+  return sortie;
+}
+
+// vérifie un objectif (`nom` : 'objectif' ou 'objectifVariante') du lieu d
+function verifierObjectif(o, nom, d) {
+  const pre = nom === 'objectif' ? 'lieu : ' : `lieu : ${nom} : `;
+  if (!o || typeof o !== 'object') throw new TypeError(`${pre}un objet attendu`);
+  const t = o.type;
+  if (!TYPES_ACTE_I.includes(t) && !Object.hasOwn(CHAMPS_OBJECTIF, t)) throw new RangeError(`${pre}type d'objectif « ${t} » inconnu`);
+  // aucune métrique ne nomme une notion ni une aide (J3-60, point 4)
+  const interdits = new Set([...NOMS_NOTIONS, ...(d.notions ?? []), ...(d.aides ?? [])]);
+  for (const n of nomsDe(o, [])) if (interdits.has(n)) throw new RangeError(`lieu : ${nom} nomme « ${n} », une notion ou une aide (une métrique ne nomme aucune notion, J3-60)`);
+  if (TYPES_ACTE_I.includes(t)) return;
+  const p = `lieu : ${nom} ${t} : `, W = d.largeur, H = d.hauteur;
+  if (d.acte !== 2) throw new RangeError(`lieu : ${nom} ${t} à l'acte ${d.acte} (types 7 à 12 : acte II)`);
+  for (const c of CHAMPS_OBJECTIF[t]) {
+    if (o[c] === undefined) throw new RangeError(`${p}${c} manquant`);
+    if (!(entier(o[c]) && o[c] >= 0)) throw new RangeError(`${p}${c} ${JSON.stringify(o[c])} (un entier positif ou nul)`);
+  }
+  const K = d.nutriments ?? 1;
+  if (o.k !== undefined && !(o.k < K)) throw new RangeError(`${p}k ${o.k} (un nutriment du lieu, 0 à ${K - 1})`);
+  for (const c of ['a', 'duree', 'cellules', 'n', 'rayon', 'rondeRef']) if (o[c] !== undefined && o[c] < 1) throw new RangeError(`${p}${c} ${o[c]} (au moins 1)`);
+  if (t === 'sain' && o.iota1000 > 1000) throw new RangeError(`${p}iota1000 ${o.iota1000} (1 à 1 000)`);
+  if (t === 'rive' && !dansMaille(o.zone, W, H)) throw new RangeError(`${p}zone ${JSON.stringify(o.zone)} hors de la maille ({ x0, y0, x1, y1 }, bornes comprises)`);
+  if (t === 'poles' && o.exclus !== undefined && !(Array.isArray(o.exclus) && o.exclus.every(g => entier(g) && g >= 0 && g < d.gisements.length)))
+    throw new RangeError(`${p}exclus ${JSON.stringify(o.exclus)} (des numéros de gisement du lieu)`);
+  if (t === 'sortie') {
+    const z = o.zone;
+    if (!(z && entier(z.cx) && entier(z.cy) && entier(z.rayon) && z.rayon >= 1 && pointMaille({ x: z.cx, y: z.cy }, W, H))) throw new RangeError(`${p}zone ${JSON.stringify(z)} ({ cx, cy, rayon ≥ 1 }, centre dans la maille)`);
+    if (o.avant !== undefined && !(entier(o.avant) && o.avant >= 1)) throw new RangeError(`${p}avant ${o.avant}`);
+  }
+  if (t === 'revenu' && !(o.ronde > o.rondeRef)) throw new RangeError(`${p}ronde ${o.ronde} (après rondeRef ${o.rondeRef})`);
+}
+
+/** Les jetons d'une rivale à l'acte `acte` (cahier du J3, § 2.1 : ceux du joueur, 2 à l'acte I, 3 dès l'acte II). */
+const jetonsActe = acte => (acte >= 2 ? JETONS_ACTE_II : JETONS_ACTE_I);
+
+/**
+ * Vérifie la forme du lieu (entiers, maille paire, boîte, numéros ; à l'acte II, les champs du § 2.1 de la partie 4 du
+ * cahier du J3) ; lève une erreur claire, en français, sinon ; rend true.
+ */
+export function verifierLieu(d) {
   if (!d || typeof d !== 'object') throw new TypeError('lieu : pas un objet');
   const tousEntiers = v => typeof v === 'number' ? Number.isInteger(v) : Array.isArray(v) ? v.every(tousEntiers) : v && typeof v === 'object' ? Object.values(v).every(tousEntiers) : true;
+  // décision 63 (c) du cahier du J3 : toucher, le numéro d'un autre gisement du lieu (vu avant le contrôle des entiers, pour
+  // que l'erreur le nomme)
+  const o = d.objectif;
+  if (o && typeof o === 'object' && o.toucher !== undefined
+    && !(entier(o.toucher) && o.toucher !== o.gisement && Array.isArray(d.gisements) && d.gisements.some(g => g && g.numero === o.toucher)))
+    throw new RangeError(`lieu : toucher ${JSON.stringify(o.toucher)} (le numéro d'un gisement du lieu, autre que celui de l'objectif)`);
   if (!tousEntiers(d)) throw new RangeError('lieu : un nombre du lieu n\'est pas entier (les lieux sont des données entières)');
   if (typeof d.nom !== 'string' || d.nom === '') throw new TypeError('lieu : nom manquant');
   if (!(entier(d.largeur) && entier(d.hauteur) && d.largeur >= 4 && d.hauteur >= 4 && d.largeur % 2 === 0 && d.hauteur % 2 === 0))
@@ -77,22 +157,125 @@ function verifierLieu(d) {
   }
   if (d.objectif && d.objectif.breche !== undefined && d.objectif.breche !== null && !rect(d.objectif.breche)) throw new RangeError(`lieu : brèche de l'objectif ${JSON.stringify(d.objectif.breche)}`);
   if (d.rang !== undefined && !(entier(d.rang) && d.rang >= 0)) throw new RangeError(`lieu : rang ${d.rang}`);
-  if (d.marquesOffertes !== undefined && !(Array.isArray(d.marquesOffertes) && d.marquesOffertes.every(f => entier(f) && f >= 1 && f <= 17))) throw new RangeError('lieu : marquesOffertes, des numéros de faits (1 à 17)');
+  if (d.marquesOffertes !== undefined && !(Array.isArray(d.marquesOffertes) && d.marquesOffertes.every(f => entier(f) && f >= 1 && f <= FAIT_MAX))) throw new RangeError(`lieu : marquesOffertes, des numéros de faits (1 à ${FAIT_MAX})`);
   if (d.longueurCible10 !== undefined && !(entier(d.longueurCible10) && d.longueurCible10 > 0)) throw new RangeError(`lieu : longueurCible10 ${d.longueurCible10}`);
   if (d.pioche !== undefined && typeof d.pioche !== 'boolean') throw new TypeError('lieu : pioche, un booléen');
   if (d.rivales !== undefined && !Array.isArray(d.rivales)) throw new TypeError('lieu : rivales, une liste');
   for (const g of d.gisements) if (g.sansTache !== undefined && typeof g.sansTache !== 'boolean') throw new TypeError(`lieu : sansTache du gisement ${g.numero}, un booléen`);
+  // décision 63 du cahier du J3 : succession (e), un booléen
+  if (d.succession !== undefined && typeof d.succession !== 'boolean') throw new TypeError('lieu : succession, un booléen');
+  // lot C2 du J3 (partie 1 § 5.1) : nutriments (1 ou 2 ; 1 par défaut) ; colonie { capacite, taux1000 } d'un gisement, des
+  // entiers positifs, à deux nutriments seulement (la colonie est un gisement de P) ; plafond [s, p] du trésor, des entiers
+  // positifs ou nuls, à l'acte II seulement (§ 2.6)
+  if (d.nutriments !== undefined && !(d.nutriments === 1 || d.nutriments === 2)) throw new RangeError(`lieu : nutriments ${d.nutriments} (1 ou 2)`);
+  for (const g of d.gisements) {
+    if (g.colonie === undefined) continue;
+    const c = g.colonie;
+    if (!c || typeof c !== 'object' || !(entier(c.capacite) && c.capacite >= 1) || !(entier(c.taux1000) && c.taux1000 >= 1))
+      throw new RangeError(`lieu : colonie du gisement ${g.numero} ${JSON.stringify(c)} ({ capacite, taux1000 }, des entiers positifs)`);
+    if (d.nutriments !== 2) throw new RangeError(`lieu : la colonie du gisement ${g.numero} est un gisement de P (nutriments: 2 attendu)`);
+  }
+  if (d.plafond !== undefined) {
+    if (!(Array.isArray(d.plafond) && d.plafond.length === 2 && d.plafond.every(v => entier(v) && v >= 0)))
+      throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} ([s, p], deux entiers positifs ou nuls)`);
+    if (d.acte !== 2) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (à l'acte II seulement)`);
+  }
+  // les objectifs (types connus ; types 7 à 12 à l'acte II, avec leurs champs ; aucune notion nommée)
+  if (d.objectif !== undefined && d.objectif !== null) verifierObjectif(d.objectif, 'objectif', d);
+  if (d.objectifVariante !== undefined) verifierObjectif(d.objectifVariante, 'objectifVariante', d);
+  verifierActeII(d);
+  return true;
 }
+
+// Les champs neufs de l'acte II (cahier du J3, partie 4 § 2.1 et § 2.5 ; J3-60) : lentilles, ambitions, rivales (jetons
+// de l'acte, cran de Retenue de départ), sel, lumière, gué, Phage, étendue, raids, départ pré-simulé.
+function verifierActeII(d) {
+  const W = d.largeur, H = d.hauteur;
+  if (d.observateur && typeof d.observateur === 'object') verifierInterventions(d.observateur);
+  if (d.lentilles !== undefined) {
+    if (!(Array.isArray(d.lentilles) && d.lentilles.every(n => typeof n === 'string'))) throw new TypeError('lieu : lentilles, une liste de noms');
+    for (const n of d.lentilles) if (!LENTILLES.includes(n)) throw new RangeError(`lieu : lentille « ${n} » inconnue (${LENTILLES.join(', ')})`);
+  }
+  const rivales = Array.isArray(d.rivales) ? d.rivales : [];
+  if (d.ambitions !== undefined) {
+    if (!Array.isArray(d.ambitions)) throw new TypeError('lieu : ambitions, une liste d\'ids');
+    for (const a of d.ambitions) if (!AMBITIONS_RESERVE.includes(a)) throw new RangeError(`lieu : ambition ${a} hors de la réserve (1 à ${AMBITIONS_RESERVE.length})`);
+    if (d.ambitions.length < 3) throw new RangeError(`lieu : ${d.ambitions.length} ambitions (au moins 3)`);
+    if (rivales.length === 0) for (const a of d.ambitions) if (Object.hasOwn(AMBITIONS_RIVALE, a)) throw new RangeError(`lieu : ambition ${a} (${AMBITIONS_RIVALE[a]}) sans rivale`);
+  }
+  for (const r of rivales) {
+    if (!r || typeof r !== 'object') continue;   // (poserRivale le refuse)
+    const voulus = jetonsActe(d.acte);
+    if (r.jetons === undefined) throw new RangeError(`lieu : jetons de rivale absents (${voulus} à l'acte ${d.acte})`);
+    if (r.jetons !== voulus) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${voulus} à l'acte ${d.acte})`);
+    if (r.retenue !== undefined) {
+      if (!(r.retenue === 0 || r.retenue === 1 || r.retenue === 2)) throw new RangeError(`lieu : retenue de rivale ${r.retenue} (0, 1 ou 2)`);
+      if (d.acte !== 2) throw new RangeError(`lieu : retenue de rivale à l'acte ${d.acte} (à l'acte II seulement)`);
+    }
+  }
+  if (d.sel !== undefined) {
+    const s = d.sel;
+    if (!s || !Array.isArray(s.zones)) throw new TypeError('lieu : sel { zones: [{ x0, y0, x1, y1 }], valeur10 } attendu');
+    for (const z of s.zones) if (!dansMaille(z, W, H)) throw new RangeError(`lieu : zone de sel ${JSON.stringify(z)} hors de la maille ({ x0, y0, x1, y1 }, bornes comprises)`);
+    if (!(entier(s.valeur10) && s.valeur10 >= 1)) throw new RangeError(`lieu : sel.valeur10 ${s.valeur10} (un entier ≥ 1)`);
+  }
+  if (d.lumiere !== undefined) {
+    if (!Array.isArray(d.lumiere)) throw new TypeError('lieu : lumiere, une liste de zones { x0, y0, x1, y1, valeur10 }');
+    for (const z of d.lumiere) {
+      if (!dansMaille(z, W, H)) throw new RangeError(`lieu : zone de lumière ${JSON.stringify(z)} hors de la maille ({ x0, y0, x1, y1 }, bornes comprises)`);
+      if (!(entier(z.valeur10) && z.valeur10 >= 0)) throw new RangeError(`lieu : lumière valeur10 ${z.valeur10}`);
+    }
+  }
+  if (d.gue !== undefined && !pointMaille(d.gue, W, H)) throw new RangeError(`lieu : gue ${JSON.stringify(d.gue)} hors de la maille`);
+  if (d.phage !== undefined) {
+    const s = d.phage && d.phage.source;
+    if (!(Array.isArray(s) && s.length === 3 && s.every(p => pointMaille(p, W, H)))) throw new RangeError(`lieu : phage.source ${JSON.stringify(s)} (trois points de la maille)`);
+  }
+  if (d.etendue !== undefined) {
+    const e = d.etendue;
+    if (!(e && Array.isArray(e.souches) && e.souches.length > 0 && e.souches.every(x => x === 2 || x === 3 || x === 4))) throw new RangeError(`lieu : etendue.souches ${JSON.stringify(e && e.souches)} (2, 3 ou 4)`);
+    if (!(entier(e.facteur10) && e.facteur10 >= 10)) throw new RangeError(`lieu : etendue.facteur10 ${e.facteur10} (au moins 10)`);
+  }
+  if (d.raids !== undefined && !(d.raids && entier(d.raids.desRonde) && d.raids.desRonde >= 1)) throw new RangeError(`lieu : raids.desRonde ${d.raids && d.raids.desRonde} (au moins 1)`);
+  if (d.departSimule !== undefined) {
+    const s = d.departSimule;
+    if (!s || typeof s !== 'object' || s.journal === undefined) throw new TypeError('lieu : departSimule { journal, tics } attendu');
+    if (!(entier(s.tics) && s.tics >= 1 && s.tics <= 1200)) throw new RangeError(`lieu : departSimule.tics ${s.tics} (au plus 1 200)`);
+  }
+}
+
+/**
+ * Les champs du § 2.1 dont la règle n'est pas encore jouée : leurs lots les liront. Un lieu qui les porte est refusé au
+ * chargement plutôt que joué sans eux (lot L1 du J3 ; aucun lieu livré ne les porte avant son lot).
+ */
+const CHAMPS_EN_ATTENTE = Object.freeze({
+  departSimule: 'le lot C3 (partie 1, J3-11)', lumiere: 'la partie 2 (Lichen, rang 13)', gue: 'la partie 2 (Lichen, rang 13)',
+  phage: 'la partie 2 (Phage, rang 13)', etendue: 'la partie 2 (étendue, rang 18)', raids: 'la partie 2 (raid, rang 18)',
+});
 
 /** Les souches des rivales et leur nom d'organisme (décision 49 : 2 Azur, 3 Carmin, 4 Lichen). */
 const NOMS_SOUCHES = Object.freeze({ 2: 'azur', 3: 'carmin', 4: 'lichen' });
 
 /**
+ * Les notions neuves de l'acte I dont la nécessité est reportée à l'acte II (décision 66 du cahier du J3) : elles restent
+ * jouables neuves dans leur lieu, avec leur règle, mais sans phrase de nécessité ni critère de l'acte I ; J3-71 les mesure
+ * dans le lieu nommé ici. Avant la décision 66, la Poussée et le cran du Détour avaient leur phrase et les critères J2-33 et
+ * J2-41.
+ */
+export const NECESSITES_REPORTEES = Object.freeze({
+  detour: Object.freeze({
+    cran: Object.freeze({ decision: '66 du J3', lieu: 'troiscoeurs', lot: 'L6', critere: 'J3-71' }),
+    poussee: Object.freeze({ decision: '66 du J3', lieu: 'carmin', lot: 'L3', critere: 'J3-71' }),
+  }),
+});
+
+/**
  * Vérifie la table des notions de l'acte I (src/logique/lieux/notions.json, § 4.1 ; J2-50) : `{ lieux: [{ nom, neuves,
- * aides, necessite: { notion: phrase }, criteres: { notion: [critères] }, regles: { notion: chemin dans le JSON du lieu } }] }`.
+ * aides, necessite: { notion: phrase }, criteres: { notion: [critères] }, regles: { notion: chemin dans le JSON du lieu, ou nom d'une règle du code (décision 68 b du J3 : revelerParExploratrices) } }] }`.
  * Au plus 3 notions jouables neuves par lieu ; chacune a sa phrase de nécessité, au moins un critère qui la mesure et une
  * règle du lieu ; une notion n'est neuve qu'une fois (ouverte, elle le reste) ; une aide n'est pas une notion neuve.
- * Lève une RangeError nommée sinon.
+ * Décision 66 du J3 : une notion de NECESSITES_REPORTEES est neuve dans son lieu, garde sa règle, et n'a ni phrase ni
+ * critère dans la table. Lève une RangeError nommée sinon.
  */
 export function verifierNotions(table) {
   if (!table || !Array.isArray(table.lieux)) throw new TypeError('notions : { lieux: [...] } attendu');
@@ -101,8 +284,18 @@ export function verifierNotions(table) {
     const nom = l && l.nom;
     if (!Array.isArray(l.neuves) || !Array.isArray(l.aides)) throw new TypeError(`notions, ${nom} : neuves et aides, deux listes`);
     if (l.neuves.length > 3) throw new RangeError(`notions, ${nom} : ${l.neuves.length} notions jouables neuves (au plus 3)`);
+    const reportees = Object.hasOwn(NECESSITES_REPORTEES, nom) ? NECESSITES_REPORTEES[nom] : {};
+    for (const n of Object.keys(reportees)) if (!l.neuves.includes(n)) throw new RangeError(`notions, ${nom} : « ${n} », à nécessité reportée (décision ${reportees[n].decision}), n'est pas neuve ici`);
     for (const n of l.neuves) {
       if (ouvertes.has(n)) throw new RangeError(`notions, ${nom} : « ${n} » déjà ouverte dans un lieu précédent`);
+      if (Object.hasOwn(reportees, n)) {
+        const R = reportees[n];
+        if (l.necessite && l.necessite[n] !== undefined) throw new RangeError(`notions, ${nom} : « ${n} » a une phrase de nécessité, or sa nécessité est reportée à ${R.lieu} (${R.lot}, ${R.critere}, décision ${R.decision})`);
+        if (l.criteres && l.criteres[n] !== undefined) throw new RangeError(`notions, ${nom} : « ${n} » a un critère de l'acte I, or sa nécessité est reportée à ${R.lieu} (${R.lot}, ${R.critere}, décision ${R.decision})`);
+        if (typeof (l.regles && l.regles[n]) !== 'string') throw new RangeError(`notions, ${nom} : « ${n} » sans règle du lieu`);
+        ouvertes.add(n);
+        continue;
+      }
       const p = l.necessite && l.necessite[n];
       if (typeof p !== 'string' || p.length === 0) throw new RangeError(`notions, ${nom} : « ${n} » sans phrase de nécessité`);
       const c = l.criteres && l.criteres[n];
@@ -133,17 +326,29 @@ function poserGoutte(monde, org, x0, y0, n) {
   placerCoeur(monde, org, depart);
 }
 
+// les cellules libres (ni mur ni bordure) du disque de rayon r autour de (x, y) : celles que poserGisement remplit
+function cellulesDuDisque(monde, x, y, r) {
+  let n = 0;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const X = x + dx, Y = y + dy;
+    if (X < 1 || Y < 1 || X >= monde.L - 1 || Y >= monde.H - 1 || dx * dx + dy * dy > r * r) continue;
+    if (!monde.mur[Y * monde.L + X]) n++;
+  }
+  if (n === 0) throw new RangeError(`lieu : la colonie en (${x}, ${y}) n'a aucune cellule libre`);
+  return n;
+}
+
 // pose la curiosité de départ sur un organisme
 function poserCuriosite(org, curiosite) { appliquerReglage(org.P, 'curiosite', curiosite, org.etat.entretien1); org.etat.curiosite = curiosite; }
 
 // vérifie et pose la rivale `r` du lieu `d` (organisme r.numero)
-function poserRivale(monde, d, r, surcharges, curiosite, ouvertes) {
+function poserRivale(monde, d, r, curiosite, ouvertes) {
   const W = monde.L, H = monde.H;
   if (!r || typeof r !== 'object') throw new TypeError('lieu : une rivale est un objet');
   if (!NOMS_SOUCHES[r.souche]) throw new RangeError(`lieu : souche de rivale ${r.souche} (2, 3 ou 4)`);
   if (r.numero !== monde.organismes.length || r.numero >= ORGANISMES_MAX + 1) throw new RangeError(`lieu : rivale de numéro ${r.numero} (les rivales suivent le joueur : ${monde.organismes.length})`);
-  if (r.genome !== 'sauvage') throw new RangeError(`lieu : génome de rivale « ${r.genome} » (« sauvage » seul à l'acte I)`);
-  if (r.jetons !== JETONS_ACTE_I) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${JETONS_ACTE_I} à l'acte I)`);
+  if (r.genome !== 'sauvage') throw new RangeError(`lieu : génome de rivale « ${r.genome} » (« sauvage » seul aux actes I et II tant que la partie 3 ne donne pas le génome des rivales, O-9)`);
+  if (r.jetons !== jetonsActe(d.acte)) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${jetonsActe(d.acte)} à l'acte ${d.acte})`);
   if (!(entier(r.goutte) && r.goutte >= 1)) throw new RangeError(`lieu : goutte de rivale ${r.goutte}`);
   if (!(entier(r.humeur) && r.humeur >= -127 && r.humeur <= 127)) throw new RangeError(`lieu : Humeur de rivale ${r.humeur}`);
   if (!Array.isArray(r.notions)) throw new TypeError('lieu : notions de rivale, une liste');
@@ -152,13 +357,19 @@ function poserRivale(monde, d, r, surcharges, curiosite, ouvertes) {
   if (!(entier(x0) && entier(y0) && x0 > 0 && y0 > 0 && x0 < W - 1 && y0 < H - 1) || monde.mur[y0 * W + x0] || monde.proprio[y0 * W + x0] !== 0) throw new RangeError(`lieu : départ de rivale (${x0}, ${y0}) hors de la boîte ou pris`);
   const g = d.gisements[r.gisementSous];
   if (!g || g.x !== x0 || g.y !== y0) throw new RangeError(`lieu : gisement ${r.gisementSous} sous la goutte de la rivale : son centre n'est pas son départ`);
-  const org = creerCorps(monde, { nom: NOMS_SOUCHES[r.souche], surcharges });
+  const org = creerCorps(monde, { nom: NOMS_SOUCHES[r.souche] });
   org.etatJ2.souche = r.souche; org.etatJ2.rivale = true;
   poserCuriosite(org, curiosite);
   org.humeur[0] = r.humeur;
   poserGoutte(monde, org, x0, y0, r.goutte);
+  poserJetons(org, r.jetons);
+  // le cran de Retenue de départ de la rivale sur toute colonie (cahier du J3, § 2.1 : rivales[].retenue ; Piller sinon)
+  if (r.retenue !== undefined) org.retenue.fill(r.retenue);
   return org;
 }
+
+// porte les jetons de `org` à n (les jetons de départ sont ceux de l'acte I ; § 2.1 : 3 dès l'acte II)
+function poserJetons(org, n) { const J = org.etat.jetons; while (J.length < n) J.push(nouveauJeton()); }
 
 /**
  * Charge le lieu `donnees` (l'objet JSON du § 4.2) et rend le monde, prêt pour son premier tic : murs rastérisés, gisements
@@ -172,6 +383,7 @@ function poserRivale(monde, d, r, surcharges, curiosite, ouvertes) {
  */
 export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) {
   verifierLieu(donnees);
+  for (const [c, lot] of Object.entries(CHAMPS_EN_ATTENTE)) if (donnees[c] !== undefined) throw new RangeError(`lieu : ${c} n'est pas joué avant ${lot} : le lieu ne se charge pas sans sa règle`);
   // (la chauffe de l'étape des objectifs, une fois par processus, avant le premier lieu chargé : chauffe-objectifs.js ;
   // elle charge ses propres petits lieux par cette fonction, sur ses mondes, sans rien toucher ici)
   chaufferObjectifs();
@@ -179,9 +391,13 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   // les aides sont des commandes ouvertes hors du plafond des notions (§ 4.1) : le monde les ouvre avec les notions
   const ouvertes = [...d.notions];
   for (const a of d.aides ?? []) if (!ouvertes.includes(a)) ouvertes.push(a);
-  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: 1, bruitLongueur, notions: ouvertes });
-  installerRegles(monde);
+  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: d.nutriments ?? 1, bruitLongueur, notions: ouvertes, succession: d.succession === true });
+  // (l'antibiotique du laborantin de l'acte II, J3-61 : le point d'appel tauxPerte, posé seulement dans un lieu qui l'a)
+  const abLieu = d.observateur && d.observateur.type === 'laborantin' && d.observateur.antibiotique !== undefined;
+  installerRegles(monde, abLieu ? { appels: { tauxPerte: tauxPerteAntibiotique } } : {});
   monde.etat.acte = d.acte;
+  // les zones de sel du lieu (J3-61 ; partie 4 § 2.3 : bit 0 du champ sel, sel.js)
+  if (d.sel !== undefined) poserSelLieu(monde, d.sel.zones);
   // murs : hors du disque de la boîte (le bord de la maille est déjà en murs), la roche (rectangles, bornes comprises), les
   // anneaux (rayonInterieur² < d² ≤ rayonExterieur²) hors de leurs brèches ; avant les gisements (leur odeur suit les murs)
   const { cx, cy, rayon } = d.murs.boiteRonde, R2 = rayon * rayon, mur = monde.mur;
@@ -195,12 +411,20 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
       if (d2 > ri2 && d2 <= re2 && !B.some(r => dans(r, x, y))) mur[y * W + x] = 1;
     }
   }
-  for (const g of d.gisements) poserGisement(monde, { k: 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat });
+  // (une colonie, lot C2 : un gisement de P qui repousse ; sans parCellule, N0 = capacite à parts égales sur ses cellules
+  // libres, Choix du lot C2 ; retenue.js, poserColonie)
+  for (const g of d.gisements) {
+    if (g.colonie === undefined) { poserGisement(monde, { k: 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat }); continue; }
+    const quantite = g.parCellule ?? g.colonie.capacite / cellulesDuDisque(monde, g.x, g.y, g.rayon);
+    const numero = poserGisement(monde, { k: 1, x: g.x, y: g.y, rayon: g.rayon, quantite, richesse: g.richesse10 / 10, odorat: g.odorat });
+    poserColonie(monde, numero, { capacite: g.colonie.capacite, taux: g.colonie.taux1000 / 1000 });
+  }
   // sansTache (§ 3.7 ; décision 26 b) : indexé par le numéro du monde (numéro du lieu + 1)
   for (const g of d.gisements) if (g.sansTache === true) monde.etatJ2.sansTache[g.numero + 1] = 1;
-  // le plafond de l'acte I (décisions 32 et 42 a) : une donnée du lieu, portée par chaque organisme ; 15 par défaut
-  const surcharges = d.plafondActeI === undefined ? {} : { plafondActeI: d.plafondActeI };
-  const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
+  // le plafond du trésor est une règle d'acte (coeur.js, PLAFONDS) : le champ plafondActeI des lieux de l'acte I est retiré
+  // (décision 6 du jalon 3, voie a de la décision 58) ; un lieu qui le porte encore est refusé, pour qu'il ne se joue pas en silence à un autre plafond
+  if (d.plafondActeI !== undefined) throw new RangeError('lieu : plafondActeI est retiré (décisions 6 et 58 du jalon 3 : le plafond de l\'acte I est PLAFONDS[1])');
+  const org = creerCorps(monde, { nom: 'joueur', joueur: true });
   // la curiosité de départ, et le contrôle de stabilité au cran le plus fort que le lieu permet
   const curiosite = d.curiositeDepart ?? 1;
   if (!REGLAGES.curiosite.includes(curiosite)) throw new RangeError(`lieu : curiositeDepart ${curiosite}`);
@@ -212,8 +436,10 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   const { x: x0, y: y0 } = d.depart, depart = y0 * W + x0;
   if (!(entier(x0) && entier(y0) && x0 > 0 && y0 > 0 && x0 < W - 1 && y0 < H - 1) || mur[depart]) throw new RangeError(`lieu : départ (${x0}, ${y0}) hors de la boîte`);
   poserGoutte(monde, org, x0, y0, d.goutte);
+  // les jetons du joueur : 2 à l'acte I, 3 dès que acte ≥ 2 (cahier du J3, partie 4 § 2.1, Choix : une règle d'acte)
+  poserJetons(org, jetonsActe(d.acte));
   // les rivales (organismes 2 et suivants), dans l'ordre du lieu, chacune révélée depuis sa goutte comme le joueur
-  for (const r of d.rivales ?? []) poserRivale(monde, d, r, surcharges, curiosite, ouvertes);
+  for (const r of d.rivales ?? []) poserRivale(monde, d, r, curiosite, ouvertes);
   monde.etat.cadre = [cx - rayon - 1, cy - rayon - 1, cx + rayon + 2, cy + rayon + 2];
   // l'état déclaré du lieu (§ 3.7 ; décisions 47 et 61)
   const L = monde.etatJ2.lieu, b = d.objectif && d.objectif.breche;
@@ -223,6 +449,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   if (d.pioche !== undefined) L.pioche = d.pioche;
   if (Array.isArray(d.marquesOffertes)) { L.marquesOffertes.length = 0; for (const f of d.marquesOffertes) L.marquesOffertes.push(f); }
   if (d.longueurCible10 !== undefined) L.longueurCible10 = d.longueurCible10;
+  // le plafond du trésor du lieu à l'acte II (J3-09 ; coeur.js, plafondCoeur)
+  if (d.plafond !== undefined) L.plafond = [d.plafond[0], d.plafond[1]];
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);

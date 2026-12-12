@@ -58,7 +58,7 @@ export function chaufferObjectifs() {
 function lieu(objectif) {
   const rivale = objectif.type === 'rivale';
   return {
-    nom: 'chauffe', rang: 1, refLieu: 2000, acte: 1, plafondActeI: 15, largeur: 40, hauteur: 40,
+    nom: 'chauffe', rang: 1, refLieu: 2000, acte: 1, largeur: 40, hauteur: 40,
     murs: { boiteRonde: { cx: 20, cy: 20, rayon: 18 } },
     depart: { x: 12, y: 20 }, goutte: 40,
     gisements: [

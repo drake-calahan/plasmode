@@ -158,7 +158,7 @@ function devorer(monde, o, org) {
   for (let a = org.n - 1; a >= 0; a--) {
     const i = liste[a], mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
     for (let k = 0; k < K; k++) {
-      const v = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+      const v = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
       monde.reserve[k][i] += v;
       if (monde.richesse[k][i] < r2) monde.richesse[k][i] = r2;
       cumul.detritus[k] += v; cumul.pertesDelie[k] += delie ? v : 0;

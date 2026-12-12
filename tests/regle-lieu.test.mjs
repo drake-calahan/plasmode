@@ -79,12 +79,27 @@ test('règle du lieu : avec exclus [0], tenir F0 seul laisse progres à 0 ; floc
   assert.equal(monde.etat.lieu.gisements.tenu[2], 0);
 });
 
-test('règle du lieu : un flocon tenu par un corps sans cœur non provisoire ne compte pas', () => {
-  const monde = chargerLieu(lieuEssai(), { graine: 1 }), org = monde.organismes[1];
+// Refondu par la tâche T2 du J3 (décision 63 e : les quatre lieux de l'acte I, Éveil compris, portent succession: true ;
+// le lieu d'essai est fait des données d'Éveil). Ancienne forme : le même essai sur lieuEssai() tel quel, sans la clé —
+// progrès 0 et défaite plusDeCoeur. Avec la succession, le cœur provisoire devient cœur et tient les 3 flocons (mesuré
+// au commit ffd8625 : progrès 3, gagné au tic 0). L'ancienne forme est gardée sur le lieu sans succession ; la
+// succession est vue à côté.
+test('règle du lieu : un flocon tenu par un corps sans cœur non provisoire ne compte pas (lieu sans succession) ; avec succession: true (Éveil), le cœur provisoire succède (coeurSuccede), tient les flocons et gagne', () => {
+  const sans = lieuEssai(); sans.succession = false;
+  const monde = chargerLieu(sans, { graine: 1 }), org = monde.organismes[1];
   org.etat.coeurs[0].provisoire = 1;   // le cœur devient provisoire : il ne tient aucun flocon, et c'est la défaite « plus de cœur »
   avancer(monde);
   assert.equal(monde.etat.lieu.etatObjectif.progres, 0);
   assert.equal(monde.etat.lieu.issue.etat, 'perdu'); assert.equal(monde.etat.lieu.issue.cause, 'plusDeCoeur');
+  assert.equal(evts(monde, 'coeurSuccede').length, 0);
+  const avec = chargerLieu(lieuEssai(), { graine: 1 });
+  assert.equal(avec.succession, true);
+  avec.organismes[1].etat.coeurs[0].provisoire = 1;
+  avancer(avec);
+  assert.equal(avec.organismes[1].etat.coeurs[0].provisoire, 0);
+  assert.equal(evts(avec, 'coeurSuccede').length, 1);
+  assert.equal(avec.etat.lieu.etatObjectif.progres, 3);
+  assert.equal(avec.etat.lieu.issue.etat, 'gagne');   // les 3 flocons de l'objectif, tenus dès le tic 0
 });
 
 test('règle du lieu : défaite à la fin datée au tic fin − 1, après l\'évaluation ; la partie a joué les tics 0 à fin − 1', () => {

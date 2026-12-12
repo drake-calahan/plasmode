@@ -313,3 +313,122 @@ test('décision 91 a, c2-8 : au portrait, l\'étiquette « Cœur affamé » ne c
   const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(principal, /entreeLentilles\.eviter\s*=/, 'principal.js donne à la toile les places à éviter');
 });
+
+// Décision 93 (a) du J2 (dette du premier lot d'interface, docs/v2/j3/dette.md § 3 ; décision 82 k du J3) : AIDE_GESTES
+// a son écran. La carte de titre de chaque lieu (l'accueil du lieu) porte [Gestes] ; le toucher ouvre la carte « Les
+// gestes », qui écrit chaque geste de AIDE_GESTES dans son ordre, et [Fermer] rend la carte de titre telle qu'elle était
+// ([Continuer] compris). Les textes passent le relevé du lexique. (Choix : l'écran est une carte pleine de l'écran du J2,
+// ouverte depuis la carte de titre ; au directeur, lot-i1.md, seconde partie.)
+// Mutation qui le fait échouer : le bouton [Gestes] ôté de la carte de titre, ou une ligne de AIDE_GESTES sautée.
+test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'aide des gestes (AIDE_GESTES, dans son ordre) ; [Fermer] rend la carte de titre', async () => {
+  const { AIDE_GESTES, AIDE_TITRE, bouton: texteDe } = await import('../src/interface/textes/acte1.js');
+  const { relever, decrireManques } = await import('./aides/lexique.mjs');
+  const { chercher, role, visible } = await import('./aides/dom.mjs');
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'] };
+  const nommes = (racine, n) => chercher(racine, e => e.getAttribute && e.getAttribute('data-nom') === n);
+  for (const sauvegarde of [false, true]) {
+    ecran.titre(t, { sauvegarde });
+    const carte = role(document.body, 'titre-j2'), aide = role(document.body, 'aide-gestes');
+    assert.ok(aide, 'la carte de l\'aide des gestes existe');
+    const [g] = nommes(carte, 'gestes');
+    assert.ok(g, '[Gestes] sur la carte de titre');
+    assert.equal(g.textContent, texteDe('gestes'));
+    assert.ok(!visible(aide));
+    g.declencher('click');
+    assert.equal(ecran.carteMontree(), 'aide');
+    assert.ok(visible(aide) && !visible(carte), 'l\'aide remplace la carte de titre');
+    assert.equal(role(aide, 'aide-titre').textContent, AIDE_TITRE);
+    const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste');
+    assert.deepEqual(lignes.map(e => e.textContent), Object.values(AIDE_GESTES), 'chaque geste, dans l\'ordre de AIDE_GESTES');
+    assert.deepEqual(lignes.map(e => e.getAttribute('data-geste')), Object.keys(AIDE_GESTES));
+    const [f] = nommes(aide, 'fermer');
+    assert.equal(f.textContent, texteDe('fermer'));
+    f.declencher('click');
+    assert.equal(ecran.carteMontree(), 'titre');
+    assert.ok(visible(role(document.body, 'titre-j2')) && !visible(aide), '[Fermer] rend la carte de titre');
+    assert.equal(nommes(role(document.body, 'titre-j2'), 'continuer').length, sauvegarde ? 1 : 0, '[Continuer] comme avant');
+    assert.equal(nommes(role(document.body, 'titre-j2'), 'gestes').length, 1);
+  }
+  for (const x of [AIDE_TITRE, texteDe('gestes')]) { const m = relever(x); assert.equal(m.length, 0, decrireManques(x, m)); }
+  // l'aide ne s'ouvre pas sur une autre carte : cacher() la ferme
+  ecran.aide();
+  assert.equal(ecran.carteMontree(), 'aide');
+  ecran.cacher();
+  assert.ok(!visible(role(document.body, 'aide-gestes')) && ecran.carteMontree() === null);
+});
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md, défaut 7 :
+// à la souris (1 280 × 720), la rangée des 5 cartes n'était pas centrée (248 px à gauche, 50 px à droite) : elle se
+// centrait sur 4 cartes quelle que soit la largeur. La rangée se centre sur les cartes qui tiennent (toutes, si elles
+// tiennent) : à 1 280 × 720, les marges gauche et droite des 5 cartes sont égales à 1 px près ; à 823 × 707 (4 cartes
+// tiennent) et au portrait, les places ne changent pas ; 3 cartes à la souris sont centrées de même.
+// Mutation qui le fait échouer : x0 = (largeur − 4 l − 3 ECART) / 2 (la forme d'avant).
+test('décision 93 (c) du J2, contre-d92 défaut 7 : à la souris (1 280 × 720), la rangée des cartes de la pioche est centrée ; paysage et portrait du J2 inchangés', () => {
+  const marges = (cs, L) => [cs[0].x, L - (cs[cs.length - 1].x + cs[cs.length - 1].l)];
+  const d = disposition(1280, 720, { j2: true });
+  for (const n of [5, 3]) {
+    const cs = cartesPioche(d, n, 0);
+    assert.equal(cs.length, n, `${n} cartes visibles à la souris`);
+    const [g, dr] = marges(cs, 1280);
+    assert.ok(Math.abs(g - dr) <= 1, `${n} cartes : ${g} px à gauche, ${dr} px à droite`);
+  }
+  // 823 × 707 : quatre cartes tiennent, la rangée garde ses places (x0 = 19,5)
+  assert.deepEqual(cartesPioche(disposition(823, 707, { j2: true }), 5, 0).map(c => c.x), [19.5, 217.5, 415.5, 613.5]);
+  assert.deepEqual(cartesPioche(disposition(369, 905, { j2: true }), 5, 0).map(c => [c.x, c.y]).slice(0, 2), [[8.5, 80], [188.5, 80]]);
+});
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md, défaut 6 :
+// la carte en grand avait un fond rgba(24, 20, 15, 0.98), et les noms et revers des petites cartes se devinaient sous sa
+// table et sous la planche A. Son fond est opaque (alpha 1, ou une couleur sans alpha).
+// Mutation qui le fait échouer : le fond rgba(24,20,15,0.98) (la forme d'avant).
+test('décision 93 (c) du J2, contre-d92 défaut 6 : la carte en grand de la pioche a un fond opaque', async () => {
+  const { role } = await import('./aides/dom.mjs');
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  creerEcranJ2({ document, hud: hud.racine, controle });
+  const g = role(document.body, 'pioche-grande');
+  const css = String(g.style.cssText ?? ''), fond = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/.exec(css);
+  assert.ok(fond, `un fond déclaré : ${css}`);
+  const v = fond[1].trim(), a = /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)$/.exec(v);
+  assert.ok(a === null || Number(a[1]) === 1, `fond opaque : ${v}`);
+  assert.ok(!/transparent|hsla|\/\s*0?\.\d/.test(v), `fond opaque : ${v}`);
+});
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; controle-final-3.md : au
+// portrait, la carte de fin coupait « 80 S » entre deux lignes (« son prix : 80 » / « S au trésor de Carmin »), et le
+// dernier « % » du profil de la pioche, seul sur sa troisième ligne, touchait le haut des cartes. Les nombres et leur unité
+// sont liés par une espace insécable (U+00A0) : « 80 S » dans ligneAttenteFin et attenteCarte, chaque article du profil
+// (« Réseau 8 % ») insécable, coupé seulement aux « · » ; et l'en-tête de la pioche (titre et profil, lus à leurs
+// line-height et marges) tient au-dessus de la première carte au portrait, le profil le plus long (« 88 % » partout) pris
+// sur la largeur estimée (largeurTexte : 8 px par signe et 8) et coupé aux « · ».
+// Mutation qui le fait échouer : l'espace ordinaire remise devant « S » ou « % », ou la marge haute du titre à 8 px.
+test('décision 93 (c) du J2, contrôle final 3 : « 80 S » et « 8 % » insécables ; au portrait, l\'en-tête de la pioche tient au-dessus des cartes', async () => {
+  const A = await import('../src/interface/textes/acte1.js');
+  const { role } = await import('./aides/dom.mjs');
+  for (const t of [A.ligneAttenteFin(1, 1), A.attenteCarte()]) {
+    assert.ok(t.includes('80 S'), `« 80 S » insécable : ${JSON.stringify(t)}`);
+    assert.ok(!/80 S/.test(t), t);
+  }
+  for (let k = 0; k < 6; k++) {
+    const l = A.ligneProfil(k, 884);
+    assert.equal(l, `${A.CATEGORIES_PROFIL[k]} 88 %`, 'un article du profil, insécable');
+  }
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  creerEcranJ2({ document, hud: hud.racine, controle });
+  const pioche = role(document.body, 'pioche'), titre = pioche.children.find(e => e.tagName === 'H2'), profil = role(pioche, 'profil');
+  const lu = (e, p) => { const m = new RegExp(`(?:^|;)\\s*${p}\\s*:\\s*([^;]+)`).exec(String(e.style.cssText ?? '')); assert.ok(m, `${p} déclaré : ${e.style.cssText}`); return m[1].trim().split(/\s+/).map(parseFloat); };
+  const [mtTitre] = lu(titre, 'margin'), [lhTitre] = lu(titre, 'line-height'), [mtProfil, mxProfil] = lu(profil, 'margin'), [lhProfil] = lu(profil, 'line-height');
+  for (const [forme, L, H] of FORMES) {
+    const largeur = L - 2 * mxProfil, articles = A.CATEGORIES_PROFIL.map((_, k) => A.ligneProfil(k, 884));
+    let n = 1, ligne = '';
+    for (const a of articles) {
+      const essai = ligne ? `${ligne} · ${a}` : a;
+      if (ligne && largeurTexte(essai) > largeur) { n++; ligne = a; } else ligne = essai;
+    }
+    const bas = mtTitre + lhTitre + mtProfil + n * lhProfil, haut = cartesPioche(disposition(L, H, { j2: true }), 5, 0)[0].y;
+    assert.ok(bas <= haut, `${forme} : l'en-tête finit à ${bas} px (${n} lignes de profil), la première carte commence à ${haut} px`);
+  }
+});

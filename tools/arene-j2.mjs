@@ -11,10 +11,11 @@
 //   J2-39  inerte, lieux 2 à 4, graines 1 à 10 : défaite sur chaque graine ;
 //   J2-38  Scripté, lieux 2 à 4 (graines 1 à 10 pour le seuil, 1 à 100 publiées) ; ses parties portent aussi J2-40 (les
 //          instants de la chronique de chaque lieu, première occurrence) et les lignes de J2-41 qui se lisent sur le
-//          Scripté complet (Le détour : repu, F3 tenu ; Premier contact : pont d'Azur dans la brèche à 4:00, Traiter) ;
-//   J2-40  lu sur les parties de J2-38 (joueAvec) ;
-//   J2-41  les variantes de la table de nécessité : Le détour sans Poussée, au cran bloqué sur Calme ; Premier contact,
-//          l'expert sans Trancher ; La lampe, Curiosité forcée à 1 et à 0, la ruée, avance au tic 5 400 et le Scripté
+//          Scripté complet (Le détour : repu, F3 tenu ; Premier contact : Traiter ; le pont d'Azur dans la brèche à 4:00
+//          reste relevé, sa ligne est retirée par la décision 64 e du J3) ;
+//   J2-40  lu sur les parties de J2-38 (joueAvec ; méthode de J3-80 depuis la décision 64 d du J3) ;
+//   J2-41  les variantes de la table de nécessité : Premier contact, l'expert sans Trancher (Le détour sans Poussée et au
+//          cran bloqué sur Calme sont retirés par la décision 66 du J3) ; La lampe, Curiosité forcée à 1 et à 0, la ruée, avance au tic 5 400 et le Scripté
 //          complet (par tools/verif-lampe.mjs, jouerLampe, l'outil de la décision 89) ;
 //   J2-32  novice et expert, les 4 lieux ;
 //   J2-33  le novice privé de la notion, sur le lieu qui l'introduit (ABLATIONS) ;
@@ -256,20 +257,28 @@ function casTraiter(source, sauvegarde) {
 
 // ------------------------------------------------------------------------------------------------ les critères
 
-/** Les 7 ablations de J2-33 (§ 2.3, J2-33 ; Choix 68) : la notion, son lieu, et comment le novice en est privé. */
+/**
+ * Les 4 ablations de J2-33 (§ 2.3, J2-33 ; Choix 68) : la notion, son lieu, et comment le novice en est privé. Décision 64
+ * (f) du J3 : la Morsure sort des ablations de l'acte I (96 parties sur 100 identiques sans elle ; elle se mesure avec
+ * Carmin à L3) ; avant, 7 ablations, « morsure: { lieu: 'contact', fermees: ['morsure'] } » entre coupe et traiter.
+ * Décision 66 du J3 : la Poussée et le cran sortent aussi (la Poussée se mesure à Carmin, L3, le cran à Trois cœurs, L6,
+ * sous J3-71 ; l'ablation du cran au Détour est retirée sans remplaçant) ; avant, 6 ablations, avec « cran: { lieu:
+ * 'detour', reglagesForces: { cran: 1 } } » et « poussee: { lieu: 'detour', fermees: ['poussee'] } » après appel.
+ */
 export const ABLATIONS = Object.freeze({
   appel: { lieu: 'eveil', fermees: ['appel'] },
-  cran: { lieu: 'detour', reglagesForces: { cran: 1 } },
-  poussee: { lieu: 'detour', fermees: ['poussee'] },
   coupe: { lieu: 'contact', fermees: ['coupe'] },
-  morsure: { lieu: 'contact', fermees: ['morsure'] },
   traiter: { lieu: 'contact', fermees: ['traiter'] },
   curiosite: { lieu: 'lampe', reglagesForces: { curiosite: 0 } },
 });
 
-/** Les variantes de J2-41 jouées ici (le Scripté complet du Détour et de Premier contact se lit sur J2-38). */
+/**
+ * Les variantes de J2-41 jouées ici (le Scripté complet du Détour et de Premier contact se lit sur J2-38). Décision 66 du
+ * J3 : Le détour n'en a plus ; avant, « detour: { sansPoussee: { automate: 'scripte', fermees: ['poussee'] }, cranCalme: {
+ * automate: 'scripte', reglagesForces: { cran: 1 } } } ».
+ */
 export const VARIANTES_41 = Object.freeze({
-  detour: { sansPoussee: { automate: 'scripte', fermees: ['poussee'] }, cranCalme: { automate: 'scripte', reglagesForces: { cran: 1 } } },
+  detour: {},
   contact: { sansCoupe: { automate: 'expert', fermees: ['coupe'] } },
   lampe: {
     curiosite1: { automate: 'scripte', reglagesForces: { curiosite: 1 } }, curiosite0: { automate: 'scripte', reglagesForces: { curiosite: 0 } },
@@ -318,12 +327,16 @@ async function partie41(base, duree) {
     };
   }
   const f3 = lieu === 'detour' ? suiviF3() : null, annonces = [];
-  let dansAnneau = null;
+  // (décision 64 e du J3 : la ligne Curiosité 0 se lit sur la première révélation de F6 au joueur, numéro 6 du lieu)
+  let dansAnneau = null, revelationF6 = null;
   const anneau = lieu === 'contact' ? lireLieu('contact').murs.anneaux[0] : null;
   const r = jouerLieu({
     lieu, graine, automate: V.automate, fermees: V.fermees ?? [], reglagesForces: V.reglagesForces, duree,
     suivre(P, ev, t) {
-      for (const e of ev) if (e.type === 'annonce' && e.genre === 2) annonces.push(e.tic);
+      for (const e of ev) {
+        if (e.type === 'annonce' && e.genre === 2) annonces.push(e.tic);
+        if (e.type === 'gisementRevele' && e.gisement === 6 && e.org === 1 && revelationF6 === null) revelationF6 = e.tic;
+      }
       if (f3 !== null) f3.suivre(P, t);
       if (anneau !== null && dansAnneau === null && t < 5400) {
         const m = mondeDe(P), o = m.organismes[1], r2 = anneau.rayonInterieur * anneau.rayonInterieur;
@@ -334,7 +347,7 @@ async function partie41(base, duree) {
   const l = ligneDe({ ...base, automate: V.automate }, r);
   if (f3 !== null) l.f3 = f3.resultat();
   if (lieu === 'contact') l.dansAnneauAvant5400 = dansAnneau;
-  if (lieu === 'lampe') l.annonces = annonces;
+  if (lieu === 'lampe') { l.annonces = annonces; l.revelationF6 = revelationF6; }
   return l;
 }
 
@@ -421,15 +434,25 @@ export function agregerJ2(toutes) {
     }
     r['J2-38'] = { lieux, passe: Object.values(lieux).every(x => x.dix.parties === 10 && x.dix.tenues === 10), heures: heures(de(L, 'J2-38')) };
   }
-  // J2-40 : chaque événement mesuré à 30 % près de la chronique, sur chaque graine de 1 à 5 ; médianes des 100 graines
+  // J2-40, refondu par la décision 64 (d) du J3 sur la méthode de J3-80 : l'instant de chaque événement est recalé sur la
+  // médiane du Scripté aux graines 1 à 10, puis jugé à 30 % près de cette médiane sur chaque graine de 11 à 15 (absent :
+  // hors du seuil ; il faut les 5 graines) ; présent dans moins de 8 des graines 1 à 10, l'événement est hors mesure (tenu
+  // indéfini). Ancienne forme : à 30 % près de l'instant écrit de la chronique, sur chaque graine de 1 à 5. Médianes des
+  // 100 graines publiées.
   {
     const lieux = {};
     for (const lieu of CRITERES_J2['J2-40'].lieux) {
-      const v = de(L, 'J2-38', lieu), cinq = v.filter(l => l.graine <= 5), evs = {};
+      const v = de(L, 'J2-38', lieu), dix = v.filter(l => l.graine <= 10), juges = v.filter(l => l.graine >= 11 && l.graine <= 15), evs = {};
+      const t = (l, nom) => { const x = l.chronique?.[nom]; return x === null || x === undefined ? null : x; };
       for (const c of CHRONIQUES[lieu]) {
-        const tics = v.map(l => l.chronique?.[c.nom]).filter(x => x !== null && x !== undefined);
-        const hors = cinq.filter(l => { const t = l.chronique?.[c.nom]; return t === null || t === undefined || Math.abs(t - c.t) > 0.3 * c.t; }).map(l => [l.graine, l.chronique?.[c.nom] ?? null]);
-        evs[c.nom] = { chronique: c.t, mediane: mediane(tics), min: tics.length ? Math.min(...tics) : null, max: tics.length ? Math.max(...tics) : null, presents: tics.length, parties: v.length, horsSeuil30: hors, tenu: cinq.length === 5 && hors.length === 0 };
+        const tics = v.map(l => t(l, c.nom)).filter(x => x !== null);
+        const p10 = dix.map(l => t(l, c.nom)).filter(x => x !== null), horsMesure = p10.length < 8;
+        const recale = horsMesure ? null : mediane(p10);
+        const hors = horsMesure ? [] : juges.filter(l => { const x = t(l, c.nom); return x === null || Math.abs(x - recale) > 0.3 * recale; }).map(l => [l.graine, t(l, c.nom)]);
+        evs[c.nom] = {
+          chronique: c.t, recale, presents10: p10.length, horsMesure, horsSeuil30: hors, tenu: horsMesure ? undefined : juges.length === 5 && hors.length === 0,
+          mediane: mediane(tics), min: tics.length ? Math.min(...tics) : null, max: tics.length ? Math.max(...tics) : null, presents: tics.length, parties: v.length,
+        };
       }
       if (lieu === 'lampe') { const f6 = v.map(l => l.revelationF6).filter(x => x !== null && x !== undefined); evs['gisementRevele F6 (hors mesure)'] = { mediane: mediane(f6), presents: f6.length, parties: v.length }; }
       lieux[lieu] = { evenements: evs, passe: Object.values(evs).every(e => e.tenu !== false) };
@@ -439,23 +462,20 @@ export function agregerJ2(toutes) {
   // J2-41 : chaque ligne
   {
     const lignes = {}, part = (v, f) => ({ n: v.length, k: v.filter(f).length });
-    const det = de(L, 'J2-38', 'detour').filter(l => l.graine <= 20), sp = de(L, 'J2-41', 'detour', 'sansPoussee'), cc = de(L, 'J2-41', 'detour', 'cranCalme');
+    const det = de(L, 'J2-38', 'detour').filter(l => l.graine <= 20);
     const repu = det.map(l => l.premierRepu).filter(x => x !== null && x !== undefined), medRepu = mediane(repu);
     lignes['detour Poussee : premier coeurRepu du Scripte a 30 % de 4:40 (mediane)'] = { mediane: medRepu, cible: 2800, presents: repu.length, parties: det.length, passe: medRepu !== null && Math.abs(medRepu - 2800) <= 840 };
-    const nonTenu3600 = part(sp, l => l.f3?.t3600 === false || (l.f3?.t3600 === null && !l.gagne));
-    lignes['detour Poussee : sans Poussee, F3 non tenu a 3 600 (18/20)'] = { ...nonTenu3600, passe: nonTenu3600.n === 20 && nonTenu3600.k >= 18 };
-    const tenu3600 = part(det, l => l.f3?.tous3600_3719 === true);
-    lignes['detour Poussee : complet, F3 tenu a chaque evaluation de [3 600, 3 719] (18/20)'] = { ...tenu3600, passe: tenu3600.n === 20 && tenu3600.k >= 18 };
-    lignes['detour Poussee, lecture de la decision 87 : complet, F3 tenu au moins une fois dans [3 600, 4 499] (publie)'] = part(det, l => l.f3?.un3600_4499 === true);
-    lignes['detour Poussee, lecture de la decision 87 : sans Poussee, F3 jamais tenu dans [3 600, 4 499] (publie)'] = part(sp, l => l.f3?.un3600_4499 !== true);
-    const calme = part(cc, l => l.f3?.tous5400_5519 !== true);
-    lignes['detour cran : Calme, F3 non tenu dans [5 400, 5 519] (18/20 ; partie perdue avant comptee non tenue)'] = { ...calme, perduesAvant: cc.filter(l => l.f3?.tous5400_5519 === null).map(l => l.graine), passe: calme.n === 20 && calme.k >= 18 };
-    lignes['detour cran, lecture de la decision 87 : Calme, perd (publie)'] = part(cc, l => !l.gagne);
+    // (décision 66 du J3 : les lignes de nécessité de la Poussée et du cran au Détour sont retirées, comme la Morsure par
+    // 64 f ; formes retirées : « detour Poussee : sans Poussee, F3 non tenu a 3 600 (18/20) », « detour Poussee : complet,
+    // F3 tenu a chaque evaluation de [3 600, 3 719] (18/20) », les deux lectures publiées de la décision 87 (« complet, F3
+    // tenu au moins une fois dans [3 600, 4 499] » et « sans Poussee, F3 jamais tenu dans [3 600, 4 499] »), « detour cran :
+    // Calme, F3 non tenu dans [5 400, 5 519] (18/20 ; partie perdue avant comptee non tenue) » et « detour cran, lecture de
+    // la decision 87 : Calme, perd (publie) » ; la Poussée se mesure à Carmin, L3, le cran à Trois cœurs, L6, sous J3-71)
     const vic = part(det, l => l.ticGagne === 6290);
     lignes['detour cran : complet, victoire au tic 6 290 (decision 87 c ; 5 510 avant) (18/20)'] = { ...vic, passe: vic.n === 20 && vic.k >= 18 };
     const con = de(L, 'J2-38', 'contact').filter(l => l.graine <= 20);
-    const pont = part(con, l => l.pontBreche2400 !== null && l.pontBreche2400 >= 0.5);
-    lignes['contact Trancher : pont d Azur dans la breche, D >= 0,5 Dmax a 4:00 (16/20)'] = { ...pont, valeurs: resumeNum(con.map(l => l.pontBreche2400).filter(x => x !== null && x !== undefined)), passe: pont.n === 20 && pont.k >= 16 };
+    // (décision 64 e du J3 : la ligne « contact Trancher : pont d'Azur dans la brèche, D ≥ 0,5·Dmax à 4:00 (16/20) » est
+    // retirée : les données d'Azur n'ont pas de Pont ; la mesure pontBreche2400 reste dans les lignes de J2-38)
     const sc = de(L, 'J2-41', 'contact', 'sansCoupe'), hors = part(sc, l => l.dansAnneauAvant5400 === null);
     lignes['contact Trancher : expert sans Trancher, aucune cellule dans l anneau avant 5 400 (16/20)'] = { ...hors, passe: hors.n === 20 && hors.k >= 16 };
     const cas = con.filter(l => l.traiter);
@@ -465,7 +485,11 @@ export function agregerJ2(toutes) {
     const c1 = de(L, 'J2-41', 'lampe', 'curiosite1'), c0 = de(L, 'J2-41', 'lampe', 'curiosite0'), fin1 = l => l.annonces?.length > 0 && l.annonces[0] <= 1800;
     const p1 = part(c1, fin1), p0 = part(c0, fin1);
     lignes['lampe Curiosite : forcee a 1, lampe annoncee a la fin de la ronde 1 (18/20)'] = { ...p1, passe: p1.n === 20 && p1.k >= 18 };
-    lignes['lampe Curiosite : forcee a 0, lampe annoncee a la fin de la ronde 1 (au plus 2/20)'] = { ...p0, passe: p0.n === 20 && p0.k <= 2 };
+    // (décision 64 e du J3 : la ligne Curiosité 0 devient « F6 jamais révélé dans au moins 18 graines sur 20 » ; ancienne
+    // forme : « forcée à 0, lampe annoncée à la fin de la ronde 1 (au plus 2/20) », que la lampe datée rendait sans objet ;
+    // une ligne sans la mesure revelationF6, relevée avant la décision, n'est pas comptée)
+    const c0f6 = c0.filter(l => l.revelationF6 !== undefined), jamais = part(c0f6, l => l.revelationF6 === null);
+    lignes['lampe Curiosite : forcee a 0, F6 jamais revele (18/20)'] = { ...jamais, lampeFinRonde1: p0, passe: jamais.n === 20 && jamais.k >= 18 };
     const comp = new Map(de(L, 'J2-41', 'lampe', 'complet').map(l => [l.graine, l]));
     for (const va of ['ruee', 'avance5400']) {
       const v = de(L, 'J2-41', 'lampe', va), tard = l => { const c = comp.get(l.graine); if (!c) return false; if (!l.gagne) return true; if (!c.gagne) return false; return l.ticGagne >= 1.1 * c.ticGagne; };

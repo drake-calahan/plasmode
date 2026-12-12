@@ -42,12 +42,45 @@
 
 import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
+import { perirHorsTissu } from './perir.js';
+import { plafonnerRetenue, finirRetenue } from './retenue.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
 import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
+import { zoneGel } from './evolution/regles-propres.js';
+import { COMPOSITIONS, ENTRETIEN_TYPE } from './parametres.js';
+
+// les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
+// composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
+const ET = ENTRETIEN_TYPE;
+const SC = Object.freeze(COMPOSITIONS.map(c => Object.freeze(c.map((v, k) => v - COMPOSITIONS[0][k]))));
+// le grenier (J3-04, partie 1 § 2.4) double la capacité de réserve Rc de sa cellule (et le Lobe gras la double aussi :
+// Choix, les deux facteurs se multiplient)
+const GRENIER = 5;
+
+/**
+ * La capacité de réserve Rc du nutriment k dans la cellule vivante i hors du transport : capaciteReserve[k]·m, doublée
+ * pour un grenier (J3-04). (Pendant le transport, le Lobe gras la double encore : transporter la calcule de même avec sa
+ * marque du Lobe, qui n'existe que dans l'étape.) 0 pour une cellule morte.
+ */
+export function capaciteReserve(monde, k, i) {
+  const id = monde.proprio[i]; if (id === 0) return 0;
+  return (monde.typeTissu[i] === GRENIER ? 2 : 1) * monde.organismes[id].P.capaciteReserve[k] * monde.m[i];
+}
+
+/**
+ * Le manque en nutriment k d'un changement de type demandé (J3-03 ; cahier du jalon 3, partie 1 § 2.3) : max(0 ; mt'[k] −
+ * mt[k]) = max(0 ; SC[cible][k]·m − mtEcart[k]), car mt = composition·m + mtEcart et mt' = (composition + SC[cible])·m.
+ * 0 sans demande (255), pour une demande déjà servie (cible = type), vers un kyste (il ne paie ni ne rend) ou un type
+ * inconnu. Le même calcul que changerTypes (tissu.js), qui paie.
+ */
+function manqueType(tc, ty, k, mi, e) {
+  const d = tc !== 255 && tc !== ty && tc !== 4 && tc < SC.length ? (k < 3 ? SC[tc][k] : 0) * mi - e : 0;
+  return d > 0 ? d : 0;
+}
 
 /**
  * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
@@ -92,7 +125,9 @@ export function installerTransport(monde) {
   // cellules de l'organisme dans l'ordre de la maille (tri par comptage : par colonne, puis par ligne)
   T.tri = new Int32Array(N); T.triX = new Int32Array(N); T.compteX = new Int32Array(monde.L + 1); T.compteY = new Int32Array(monde.H + 1);
   // par cellule de la maille, lus par les étapes suivantes du même tic
-  for (const nom of ['usageAvant', 'volA']) T[nom] = f();
+  // (absorbe : la part de l'absorption dans l'usage de chaque cellule au tic, Σk poidsFlux[k]·absorbé[k]/dt, que le grenier
+  // retire de l'usage qu'il lit : décision 73 e du J3, tissu.js)
+  for (const nom of ['usageAvant', 'volA', 'absorbe']) T[nom] = f();
   T.sK = Array.from({ length: monde.K }, f);               // satisfaction de chaque nutriment au dernier transport
   // (lue au tic suivant par le contact, contact.js, et la demande de contact : de l'état, gardé par la sauvegarde ;
   // décision 91 a du cahier du jalon 2)
@@ -244,6 +279,8 @@ function retenir(T, n, liste, chan, prov) {
 export function transporter(monde) {
   const orgs = ordre(monde), e0 = monde.evenements.length;
   for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
+  // le chantier et le trésor périssent après le transport de tous les organismes (J3-01 ; perir.js)
+  perirHorsTissu(monde);
   verserBrule(monde); rangerAnnonces(monde, e0);
 }
 
@@ -269,13 +306,16 @@ function transporterOrganisme(monde, org) {
   const T = monde.travail, P = org.P, E = org.etat, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = monde.tic, id = org.id;
   const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin, mur = monde.mur, pasX = monde.pasX, pasY = monde.pasY;
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
-  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie;
+  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie, typeTissu = monde.typeTissu, typeCible = monde.typeCible;
   // pointes gelées du corps délié (delieGele = 1, la règle du jeu ; 0 : option des essais, arbitrage 2 du directeur sur la
   // correction 5 du lot A)
   const gele = P.delieGele === 0 ? 0 : 1;
   // (point d'appel facteurAbsorption du J2 : la lampe du laborantin coupe l'absorption, décision 88 a ; appelé seulement
   // s'il n'est pas neutre, comme facteurEntretien dans tissu.js)
   const fAbs = monde.appels === null || estNeutre(monde, 'facteurAbsorption') ? null : monde.appels.facteurAbsorption;
+  // (point d'appel tauxPerte du J3 : la perte de la cellule, Citerne et antibiotique, J3-01 ; appelé seulement s'il n'est
+  // pas neutre : sinon la perte de l'organisme, org.P.perte[k], pour toute cellule)
+  const fPerte = monde.appels === null || estNeutre(monde, 'tauxPerte') ? null : monde.appels.tauxPerte;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
   if (T.identite.length < (id + 1) * 8 * K) { const t = new Float64Array(2 * (id + 1) * 8 * K); t.set(T.identite); T.identite = t; }
   const identite = T.identite, ecartB = E.bilan.ecart;
@@ -329,7 +369,10 @@ function transporterOrganisme(monde, org) {
   const explo = mode === 1 ? jeu[PC.coutExploration] : 1, riD = mode === 1 ? jeu[PC.richesseDetritus] : 1, flF = mode === 1 ? jeu[PC.floconsFrais] : 1;
   const jxE = T.jxExplo, jxD = T.jxDetritus, jxF = T.jxFlocon, cur2 = E.curiosite === 2, nbTaille = parCellule ? nombreBlocs(monde, taille) : 0;
   const blocNote = T.blocNote, blocElu = T.blocElu, cand = T.candidates, candBloc = T.candBloc;
-  const phi0 = monde.phi[0], w = T.w, fm = T.fm, aGt = T.aG, prt = T.pr, volA = T.volA, uA = T.usageAvant;
+  const phi0 = monde.phi[0], w = T.w, fm = T.fm, aGt = T.aG, prt = T.pr, volA = T.volA, uA = T.usageAvant, absorbe = T.absorbe;
+  // la zone gelée de l'Horloge interne (lot E1 du J3, partie 3 § 2.2 ; regles-propres.js) : ses pointes gelées, comme
+  // celles d'un corps délié ; sans gel, un rectangle vide (calculé pour toute cellule, sans branche)
+  const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
   let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mi = m[i], ph = phi0[i];
@@ -342,7 +385,8 @@ function transporterOrganisme(monde, org) {
     w[a] = wi;
     let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
     let aG = 0, pr = 0;
-    front[i] = (tDelie[i] >= 0) & (gele === 1) ? 0 : front[i];
+    const xg = i % LG, yg = (i / LG) | 0, dansGel = (xg >= gx0) & (xg <= gx1) & (yg >= gy0) & (yg <= gy1);
+    front[i] = ((tDelie[i] >= 0) & (gele === 1)) | dansGel ? 0 : front[i];
     let seuil = seuil0, tA = taille, decal = 0;
     // (les trois places du jeu sont écrites et lues pour toute cellule, à tout mode : une lecture faite seulement au
     // premier détritus ou à la première exploratrice désoptimiserait la fonction ce jour-là)
@@ -371,7 +415,7 @@ function transporterOrganisme(monde, org) {
     }
     aGt[a] = aG; prt[a] = pr;
     phiSomme += ph * mi; mSomme += mi;
-    volA[i] = vol[i]; uA[i] = usage[i]; usage[i] = 0;
+    volA[i] = vol[i]; uA[i] = usage[i]; usage[i] = 0; absorbe[i] = 0;
   }
   // les élues de ce tic serviront au prochain
   for (let a = 0; a < n; a++) elu[liste[a]] = 0;
@@ -448,11 +492,11 @@ function transporterOrganisme(monde, org) {
   let bruleContact = -0;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
   for (let k = 0; k < K; k++) {
-    const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k];
+    const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k], ecartK = monde.mtEcart[k];
     const solution = monde.solution[k], variation = monde.variation[k];
     const sol = monde.reserve[k], richesse = monde.richesse[k], gis = monde.gisement;
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
-    const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
+    const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perteK = P.perte[k], perte = perteK * dt;
     const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], gC = P.prelevement[k];
     // le puits d'un cœur, gCoeur·(1 + pCoeur·w_c), est éteint quand il est repu de ce nutriment (repu et trésor à 0,9 du
     // plafond au moins : une dépense sous ce seuil le rallume au tic suivant) ; retenueLobe : la réserve d'une cellule du
@@ -468,16 +512,26 @@ function transporterOrganisme(monde, org) {
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
       const ph = phi[i], phr = ph > 0 ? ph : 0;
-      let d0 = u0 * mi + u1 * vi;
+      // (l'entretien propre du type de la cellule, J3-02 : 0,010 de P par unité de biomasse pour un organe ; 0 sinon, et
+      // d0 + 0 = d0)
+      const ty = typeTissu[i], uT = ET[ty] !== undefined && k < 3 ? ET[ty][k] : 0, sc = SC[ty] !== undefined && k < 3 ? SC[ty][k] : 0;
+      let d0 = u0 * mi + u1 * vi + uT * mi;
       if (nEntretien > 1 && entretient) { const sk = phr / (Kh + phr); if (sk > 0) d0 *= sigma[a] / sk; }
       // (le prix d'une cellule neuve d'une exploratrice, pointe non dirigée : coutExploration fois le prix, Éclaireuse ;
       // croissance.js)
       const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
-      const manque = cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ouvert = chan[i] < besoin;
-      const dT = manque > 0 && ouvert ? comp * manque * iTauM : 0;
+      // (le tissu manquant se construit à comp(type) de la cellule, la cellule neuve d'une pointe à l'ordinaire : J3-02)
+      const manque = cible[i] - mi, mq = manque > 0 ? manque : 0, prixP = front[i] !== 0 ? mNeuve * cE : 0;
+      // (un changement de type demandé, J3-03 : le manque du type visé, SC[cible]·m − mtEcart, tiré vers le chantier par le
+      // même appétit que l'épaississement ; 0 sans demande, et besoin + 0 = besoin : le tic du J2 est inchangé)
+      // (décision 73 a du J3 : sous le périssable, cette part est divisée par 1 − perte·dt de la cellule, pour que le chantier
+      // couvre encore le manque après perirHorsTissu ; sans périssable, la division par 1 est exacte)
+      const dk = manqueType(typeCible[i], ty, k, mi, ecartK[i]) / (1 - (fPerte === null ? perte : fPerte(monde, k, i, perteK) * dt));
+      const besoin = (sc === 0 ? comp * (mq + prixP) : (comp + sc) * mq + comp * prixP) + dk, ouvert = chan[i] < besoin;
+      const dT = (manque > 0 && ouvert ? (comp + sc) * manque * iTauM : 0) + (ouvert ? dk * iTauM : 0);
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
       const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
-      const dansLobe = lobe[i] !== 0, cR = dansLobe ? 2 * capR * mi : capR * mi, cPsi = mutPsi === 1 ? capR * mi : cR;
+      const dansLobe = lobe[i] !== 0, cR = (dansLobe ? 2 : 1) * (typeTissu[i] === GRENIER ? 2 : 1) * capR * mi, cPsi = mutPsi === 1 ? capR * mi : cR;
       const pv = prov[i], psi = pv > 0 ? pv / cPsi : 0;
       let kr = cR * (phr < psi ? iTauOut : iTauIn), J = 0;
       const wi = w[a], f = fm[a];
@@ -617,6 +671,9 @@ function transporterOrganisme(monde, org) {
     // cellule ne mange sur un gisement ou n'est déliée, ils seraient compilés en entiers, et le premier nombre à virgule
     // désoptimiserait la fonction ; −0 + 0 = +0, rien ne change aux sommes)
     let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, extraitG = -0, brDelie = -0;
+    // le plafond de la Retenue sur les colonies (J3-05 ; retenue.js) : le facteur de chaque gisement, 1 hors d'une colonie
+    // plafonnée (et xa·1 = xa : le tic du J2 est inchangé) ; posé avant l'application, remis à 1 après
+    const fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs);
     for (let a = 0; a < n; a++) {
       const i = liste[a], s = sK[i], pointe = qP[a], ech = qR[a];
       // les transferts, appliqués (les sorties multipliées par le theta de son corps)
@@ -642,7 +699,7 @@ function transporterOrganisme(monde, org) {
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
         const xF = xa * jxF[a]; xa = surG ? xF : xa;
         if (fAbs !== null) xa *= fAbs(monde, i);
-        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
+        if (xa > 0) { if (xa > rs) xa = rs; xa *= fR[gis[i]]; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
       prov[i] = pv;
@@ -655,10 +712,12 @@ function transporterOrganisme(monde, org) {
       // contenu mobile : le contenu provisoire, corrigé
       const ra = rac[a], Sa = cPro[ra] > 0 ? S[a] : C[a];
       let st = Sa * cFac[ra];
-      // le périssable : une part du stock mobile et de la réserve périt (brûle)
+      // le périssable : une part du stock mobile et de la réserve périt (brûle), après la correction du transport (J3-01 ;
+      // le chantier et le trésor périssent à la fin de transporter, perirHorsTissu) ; la perte de la cellule (tauxPerte)
       let perC = 0;
-      if (perte > 0) {
-        const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0;
+      const pc = fPerte === null ? perte : fPerte(monde, k, i, perteK) * dt;
+      if (pc > 0) {
+        const ps = st > 0 ? pc * st : 0, pp = pv > 0 ? pc * pv : 0;
         st -= ps; brPerissable += ps + pp; prov[i] = pv - pp; perC = ps + pp;
       }
       // (la somme est faite pour toute cellule : faite dans la seule branche d'un corps délié, elle désoptimiserait la
@@ -666,6 +725,7 @@ function transporterOrganisme(monde, org) {
       const pd = brule + (Jd - gain * Jd) + perC; brDelie += tDelie[i] >= 0 ? pd : 0;
       const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
     }
+    if (plafonne === 1) finirRetenue(monde);
     // Ma < 0 (d'un corps) : le brûlé (L2) et l'écart reçoivent ce Ma ; sinon l'écart reçoit R
     T.bruleOrg[id * K + k] += brEntretien + brPompe + brPerissable + dL2;   // (versé à monde.brule par transporter)
     const cu = E.cumul;
@@ -720,21 +780,24 @@ function transporterOrganisme(monde, org) {
     }
     return;
   }
+  // (le type de la cellule, J3-02 : la satisfaction est le minimum sur les nutriments que son tissu entretient, ceux de
+  // l'organisme et ceux de son type ; la construction prend comp(type)·Δm, le surcoût du type allant à l'écart mtEcart)
   for (let a = 0; a < n; a++) {
-    const i = liste[a];
+    const i = liste[a], ty = typeTissu[i], etT = ET[ty], scT = SC[ty];
     let s = 1;
-    for (let k = 0; k < K; k++) if (P.entretien[k] > 0 || P.entretienVeine[k] > 0) { const sk = T.sK[k][i]; if (sk < s) s = sk; }
+    for (let k = 0; k < K; k++) if (P.entretien[k] > 0 || P.entretienVeine[k] > 0 || (k < 3 && etT[k] > 0)) { const sk = T.sK[k][i]; if (sk < s) s = sk; }
     sat[i] = s;
     let mi = m[i];
     const manque = cible[i] - mi;
     if (manque > 0) {
-      let sMax = 0; for (let k = 0; k < K; k++) if (P.composition[k] > 0 && T.sK[k][i] > sMax) sMax = T.sK[k][i];
+      let sMax = 0; for (let k = 0; k < K; k++) if (P.composition[k] + (k < 3 ? scT[k] : 0) > 0 && T.sK[k][i] > sMax) sMax = T.sK[k][i];
       let dm = manque * kM * sMax;
-      for (let k = 0; k < K; k++) { const c = P.composition[k]; if (c > 0) { const q = monde.chantier[k][i] / c; if (q < dm) dm = q; } }
+      for (let k = 0; k < K; k++) { const c = P.composition[k] + (k < 3 ? scT[k] : 0); if (c > 0) { const q = monde.chantier[k][i] / c; if (q < dm) dm = q; } }
       if (dm > 0) {
         const mAvant = mi, vi = vol[i]; mi += dm; m[i] = mi;
         for (let k = 0; k < K; k++) {
-          const c = P.composition[k]; if (c > 0) { const q = c * dm; monde.chantier[k][i] -= q; cu.construit[k] += q; }
+          const sk = k < 3 ? scT[k] : 0, c = P.composition[k] + sk;
+          if (c > 0) { const q = c * dm; monde.chantier[k][i] -= q; cu.construit[k] += q; monde.mtEcart[k][i] += sk * dm; }
           // la capacité a changé : la concentration suit, pour que le stock mobile reste le même
           const cap = P.capacite[k], capV = P.capaciteVeine[k];
           monde.phi[k][i] *= (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
@@ -742,9 +805,12 @@ function transporterOrganisme(monde, org) {
       }
     }
     const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
-    const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0;
+    const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0, rp = reste > 0 ? reste : 0;
     for (let k = 0; k < K; k++) {
-      const besoin = P.composition[k] * ((reste > 0 ? reste : 0) + prix), ch = monde.chantier[k][i];
+      // (et le manque d'un changement de type demandé, J3-03, relu à la biomasse de fin d'épaississement)
+      // (divisé par 1 − perte·dt de la cellule, décision 73 a, comme dans l'appétit)
+      const pk = P.perte[k] * dt, sk = k < 3 ? scT[k] : 0, dk = manqueType(typeCible[i], ty, k, mi, monde.mtEcart[k][i]) / (1 - (fPerte === null ? pk : fPerte(monde, k, i, P.perte[k]) * dt));
+      const besoin = (sk === 0 ? P.composition[k] * (rp + prix) : (P.composition[k] + sk) * rp + P.composition[k] * prix) + dk, ch = monde.chantier[k][i];
       if (ch > besoin) {
         const trop = ch - besoin, Cm = P.capacite[k] * mi + P.capaciteVeine[k] * vol[i];
         monde.chantier[k][i] = besoin; monde.phi[k][i] += trop / Cm;

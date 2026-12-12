@@ -1,4 +1,4 @@
-{ "nom": "detour", "rang": 1, "refLieu": 2000, "acte": 1, "plafondActeI": 15, "largeur": 114, "hauteur": 114,
+{ "nom": "detour", "rang": 1, "refLieu": 2000, "acte": 1, "succession": true, "largeur": 114, "hauteur": 114,
   "murs": { "boiteRonde": { "cx": 57, "cy": 57, "rayon": 55 },
             "rectangles": [ { "x0": 46, "y0": 50, "x1": 67, "y1": 63 } ] },
   "depart": { "x": 57, "y": 20 }, "goutte": 40,

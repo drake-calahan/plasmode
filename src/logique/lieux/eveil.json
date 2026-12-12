@@ -1,4 +1,4 @@
-{ "nom": "eveil", "rang": 0, "refLieu": 2000, "acte": 1, "plafondActeI": 15, "largeur": 104, "hauteur": 104,
+{ "nom": "eveil", "rang": 0, "refLieu": 2000, "acte": 1, "succession": true, "largeur": 104, "hauteur": 104,
   "murs": { "boiteRonde": { "cx": 52, "cy": 52, "rayon": 50 } },
   "depart": { "x": 52, "y": 52 }, "goutte": 40,
   "gisements": [

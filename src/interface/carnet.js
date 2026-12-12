@@ -340,6 +340,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     }
     return false;
   }),
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
+  'detour.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'detour.gagne': evenement(E.lieuGagne),
   'detour.perdu': evenement(E.lieuPerdu),
   'contact.noue.aparte': evenement(E.contactNoue),
@@ -356,6 +358,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   }),
   'contact.entaille': evenement(E.entaille, a1 => a1 !== JOUEUR),
   'contact.merci': evenement(E.coeurAMerci, (a1, a2, a3) => a3 === JOUEUR),
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
+  'contact.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'contact.devore': evenement(E.devore, (a1, a2) => a2 === JOUEUR),
   'contact.epargne': evenement(E.epargne, (a1, a2) => a2 === JOUEUR),
   'contact.perdu': evenement(E.lieuPerdu),
@@ -369,6 +373,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     for (let k = 0; k < O.n; k++) if (O.annonces[k].genre === GENRES_ANNONCE.lampe && O.annonces[k].etat === 2) return true;
     return false;
   }),
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
+  'lampe.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'lampe.gagne': evenement(E.lieuGagne),
   'lampe.perdu': evenement(E.lieuPerdu),
 });
@@ -395,6 +401,9 @@ export function grandeursTrame(vue) {
 export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
   const lignes = LIGNES_ACTE_I.filter(l => l.lieu === lieu), declenchees = new Set(), attente = [], file = [], historique = [];
   const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {} };
+  // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
+  // organisme) ; la première sort la ligne `<lieu>.succession` (décision 74 b, par ANCRAGES_ACTE_I)
+  const successions = [];
   let premiere = true, courante = null;
   const prete = (l, g) => l.structures.every(t => puces.has(t)) && l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
   function montrer(temps) {
@@ -420,6 +429,7 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR;
       if (V[b + EV_TYPE] === E.structure && V[b + EV_A1] === GENRES.premier) puces.add(V[b + EV_A3] & 15);
+      else if (V[b + EV_TYPE] === E.coeurSuccede && V[b + EV_A3] === JOUEUR) successions.push({ coeur: V[b + EV_A1], cellule: V[b + EV_A2], temps });
     }
     const A = structuresAutres(vue, ctx.autres);
     for (let k = 0; k < A.n; k++) puces.add(A.lignes[k].t);
@@ -453,5 +463,7 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
     get historique() { return historique.slice(); },
     /** Les lignes dont l'événement est venu et qui attendent une puce ou une grandeur. */
     attente: () => attente.map(l => l.id),
+    /** Les successions d'un cœur provisoire du joueur lues (coeurSuccede, décision 68 a du J3) : [{ coeur, cellule, temps }]. */
+    successions: () => successions.map(s => ({ ...s })),
   };
 }

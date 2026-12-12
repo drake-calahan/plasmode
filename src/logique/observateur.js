@@ -25,7 +25,10 @@
 
 import { champ, publier, retirer } from './monde.js';
 import { cicatriser, COUPE } from './coupe.js';
+import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { TYPES, T_PONT, T_TRONC } from './structures/types.js';
+import { SEL } from './sel.js';
+import { estColonie } from './retenue.js';
 import { E_NPISTES, NF, P_TYPE, P_NUM, P_DEB, P_N, P_CONFIRME, P_LATENT, P_ETEINTE } from './structures/etat.js';
 
 /** Constantes : durée d'une ronde (tics), lignes des accumulateurs de structures, demi-largeur du couloir (pas de 5). */
@@ -86,6 +89,25 @@ function doubles(n, v = 0) { const t = []; for (let a = 0; a < n; a++) t.push(0.
 function entiers(n, v) { const t = []; for (let a = 0; a < n; a++) t.push(v); return t; }
 
 /**
+ * Vérifie les interventions 2 (sel) et 3 (antibiotique) du laborantin de l'acte II (cahier du J3, partie 4 § 2.2), dans
+ * les données `observateur` d'un lieu ; lève une RangeError (« observateur : … ») sinon. Lue aussi par verifierLieu.
+ */
+export function verifierInterventions(d) {
+  if (!d || d.type !== 'laborantin') return;
+  if (d.sel !== undefined) {
+    const v = d.sel;
+    if (!v || !entier(v.rayon) || v.rayon < 1) refuser(`sel.rayon ${v && v.rayon} (un entier ≥ 1)`);
+    if (!entier(v.duree) || v.duree < 1) refuser(`sel.duree ${v.duree} (un entier ≥ 1)`);
+  }
+  if (d.antibiotique !== undefined) {
+    const v = d.antibiotique;
+    if (!v || !entier(v.rayon) || v.rayon < 1) refuser(`antibiotique.rayon ${v && v.rayon} (un entier ≥ 1)`);
+    if (!entier(v.duree) || v.duree < 1) refuser(`antibiotique.duree ${v.duree} (un entier ≥ 1)`);
+    if (!entier(v.perte10) || v.perte10 < 1) refuser(`antibiotique.perte10 ${v.perte10} (un entier ≥ 1 : la perte de P multipliée par perte10/10)`);
+  }
+}
+
+/**
  * Configure l'observateur du lieu : `donnees` est le champ `observateur` du JSON du lieu (null : aucun, rien ne change),
  * `vigilanceDepart` et `refLieu` ceux du lieu ; `sansIntervention` (option d'essai de J2-15) : les annonces sont faites,
  * mais aucune intervention n'est appliquée. Lève une RangeError sur une donnée fausse.
@@ -116,6 +138,7 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
     if (!l) refuser('lampe absente');
     if (!entier(l.duree) || l.duree < 1 || l.duree >= OBSERVATEUR.ronde) refuser(`lampe.duree ${l.duree}`);
     if (l.forme !== undefined && l.forme !== 'gisement') refuser(`lampe.forme ${l.forme} ('gisement', ou absente : les octants)`);
+    verifierInterventions(d);
   } else refuser(`type « ${d.type} »`);
   if (genre === 2 && d.lampe.forme === 'gisement') {
     // décision 89 (a) : la lampe qui brûle le disque du gisement visé ; ni octants, ni famine, ni entretien, ni paillasse
@@ -143,6 +166,14 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
   O.fu10 = fu10; O.duree = duree; O.absorption10 = absorption10; O.abriX = abriX; O.abriY = abriY; O.abriR = abriR; O.refLieu = refLieu; O.sansIntervention = sansIntervention ? 1 : 0;
   // décision 89 (a) : forme 0, les octants (décision 88) ; 1, le disque du gisement visé (numéro du monde), qui brûle
   O.forme = forme; O.lampeGisement = lampeGisement; O.lampeRayon = lampeRayon; O.lampeCicatrice = lampeCicatrice;
+  // les interventions 2 (sel) et 3 (antibiotique) du laborantin de l'acte II (cahier du J3, partie 4 § 2.2 ; lot L1) :
+  // dans une partie à part de l'état (monde.etatJ2.interventions), neutre sans elles, pour que l'observateur de La lampe
+  // garde son empreinte
+  if (genre === 2) {
+    const I = monde.etatJ2.interventions;
+    if (d.sel !== undefined) { I.selRayon = d.sel.rayon; I.selDuree = d.sel.duree; }
+    if (d.antibiotique !== undefined) { I.abRayon = d.antibiotique.rayon; I.abDuree = d.antibiotique.duree; I.abPerte10 = d.antibiotique.perte10; }
+  }
   const L = OBSERVATEUR.lignes, G = monde.etat.gisements.length + 1;
   O.accumulateurs = {
     sType: entiers(L, -1), sNum: entiers(L, -1), sSomme: doubles(L), gisements: doubles(G), octants: doubles(8),
@@ -171,6 +202,10 @@ export function effetsDates(monde) {
   for (let r = 0; r < An.length; r++) {
     const a = An[r];
     if (a.genre === 2 && a.etat === 1 && tic > a.fin) { monde.lampe.fill(0); a.etat = 2; }
+    // J3-61 : l'antibiotique et le sel posé finissent après leur durée (tic fin compris) ; le sel posé est retiré (bit 1
+    // seulement : les zones du lieu restent), puis reposé sur le disque d'un sel encore actif
+    if (a.genre === GENRE_ANTIBIOTIQUE && a.etat === 1 && tic > a.fin) a.etat = 2;
+    if (a.genre === GENRE_SEL && a.etat === 1 && tic > a.fin) { a.etat = 2; retirerSelPose(monde, O); }
   }
   if (org === undefined) return;
   // décision 89 (a) : la lampe qui brûle, allumée (des tics tEffet + 1 à fin) : le disque brûle à chaque tic
@@ -416,7 +451,7 @@ function prelever(monde, O, org, tic) {
     const i = zone[z]; if (i < 0 || monde.proprio[i] !== org.id || estCoeur(org, i)) continue;
     const mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
     for (let k = 0; k < K; k++) {
-      const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+      const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
       sorti[k] += q; cu.pertes[k] += q; if (delie) cu.pertesDelie[k] += q; total += q;
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
@@ -439,12 +474,14 @@ function centreGisement(monde, g, a) {
  * cicatrice), pour l'écran ; la brûlure elle-même joue à l'étape 3, du tic tEffet + 1 à la fin (brulerDisque).
  */
 function bruler(monde, O, org, a) {
-  void org;
   publier(monde, 'intervention', { genre: 2, cellules: 0, matiere: 0 });
   const lignes = monde.etatJ2.cicatrices; if (!lignes || a.cx < 0) return;
   let k = 0;
   for (let b = 1; b < lignes.length; b++) if (lignes[b].fin < lignes[k].fin) k = b;
   const l = lignes[k]; l.fin = a.fin + 1 + O.lampeCicatrice; l.x = a.cx; l.y = a.cy; l.rayon = O.lampeRayon;
+  // un choc de lampe pour l'Horloge interne (lot E1 du J3, partie 3 § 2.2) : la zone, le carré du disque qui brûlera
+  const R = O.lampeRayon;
+  chocSubi(monde, org.id, CHOCS.lampe, a.cx - R, a.cy - R, a.cx + R, a.cy + R);
 }
 
 /**
@@ -462,7 +499,7 @@ function brulerDisque(monde, O, org, a) {
     if (dx * dx + dy * dy > R2 || estCoeur(org, i)) continue;
     const mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
     for (let q = 0; q < K; q++) {
-      const v = P.composition[q] * mi + (P.capacite[q] * mi + P.capaciteVeine[q] * vi) * monde.phi[q][i] + monde.provision[q][i] + monde.chantier[q][i];
+      const v = P.composition[q] * mi + monde.mtEcart[q][i] + (P.capacite[q] * mi + P.capaciteVeine[q] * vi) * monde.phi[q][i] + monde.provision[q][i] + monde.chantier[q][i];
       sorti[q] += v; cu.pertes[q] += v; if (delie) cu.pertesDelie[q] += v; total += v;
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
@@ -477,19 +514,27 @@ function laborantin(monde, O, org, tic) {
   // 1. la lampe annoncée à la fin de la ronde précédente tombe, sur les cellules du joueur des deux octants
   for (let r = 0; r < An.length; r++) {
     const a = An[r];
-    if (a.genre !== 2 || a.etat !== 0 || a.tEffet !== tic) continue;
+    if (a.genre < 2 || a.etat !== 0 || a.tEffet !== tic) continue;
     a.etat = 1;
     if (O.sansIntervention === 1) continue;
+    if (a.genre === GENRE_SEL) { poserSel(monde, a); publier(monde, 'intervention', { genre: GENRE_SEL, cellules: 0, matiere: 0 }); continue; }
+    if (a.genre === GENRE_ANTIBIOTIQUE) { antibiotique(monde, a); continue; }
     if (O.forme === 1) { bruler(monde, O, org, a); continue; }
     const lampe = monde.lampe, liste = org.liste, fu = O.fu10, ax = O.abriX, ay = O.abriY, r2 = O.abriR * O.abriR; let n = 0;
+    let bx0 = L, by0 = monde.H, bx1 = -1, by1 = -1;
     for (let k = 0; k < org.n; k++) {
       const i = liste[k], x = i % L, y = (i / L) | 0, o = octant(x - a.cx, y - a.cy);
       // (décision 88 a : la paillasse, disque de l'abri, reste dans l'ombre ; sans abri, r2 = 0 et ax = −1 : aucune cellule)
       const dx = x - ax, dy = y - ay;
       if (ax >= 0 && dx * dx + dy * dy <= r2) continue;
-      if ((a.cible >> o) & 1) { lampe[i] = fu; n++; }
+      if ((a.cible >> o) & 1) {
+        lampe[i] = fu; n++;
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
+      }
     }
     publier(monde, 'intervention', { genre: 2, cellules: n, matiere: 0 });
+    // un choc de lampe pour l'Horloge interne (lot E1 du J3, partie 3 § 2.2) : la zone, le rectangle des cellules éclairées
+    if (n > 0) chocSubi(monde, org.id, CHOCS.lampe, bx0, by0, bx1, by1);
   }
   // 2. points ← floor(points/2) + gains(r)
   let tous = 0; const orgs = monde.organismes;
@@ -503,6 +548,9 @@ function laborantin(monde, O, org, tic) {
   O.niveau = nv < O.plafond ? nv : O.plafond;
   // 4. une lampe annoncée pour la fin de la ronde suivante, sur la paire d'octants voisins de plus grande extraction
   if (O.niveau < 1) return;
+  // J3-61 (partie 4 § 2.2) : au niveau 3, l'antibiotique sur la colonie la plus extraite de la ronde ; sans colonie, ou au
+  // niveau 2, le sel sur le gisement le plus extrait ; sinon (niveau 1, ou un lieu sans ces interventions), la lampe
+  if (O.niveau >= 2 && annoncerActeII(monde, O, tic)) return;
   const cs = org.etat.coeurs, c = cs.length > 0 ? cs[0].cellule : -1;
   if (c < 0) return;
   const Oc = A.octants; let o0 = 0, bs = -1;
@@ -513,4 +561,88 @@ function laborantin(monde, O, org, tic) {
   // décision 89 (a) : la lampe qui brûle vise le barycentre du gisement (arrondi) ; la cellule visée, pour l'écran
   if (O.forme === 1) { centreGisement(monde, O.lampeGisement, a); a.cible = O.lampeRayon; }
   publier(monde, 'annonce', { genre: 2, tEffet, cible: a.cible });
+}
+
+// ---------------------------------------------------------------------------------------------- acte II (J3-61)
+
+/** Genres d'annonce de l'acte II (trame-format.js, GENRES_ANNONCE) : 3, le sel posé ; 4, l'antibiotique. */
+const GENRE_SEL = 3, GENRE_ANTIBIOTIQUE = 4;
+
+// le numéro du gisement le plus extrait de la ronde (accumulateur A.gisements), parmi les colonies vivantes si `colonies` ;
+// départage : le plus petit numéro ; −1 s'il n'y en a aucun
+function plusExtrait(monde, A, colonies) {
+  const G = A.gisements, n = Math.min(G.length, monde.etat.gisements.length), J = monde.etatJ2;
+  let g0 = -1, best = -1;
+  for (let g = 1; g < n; g++) {
+    if (colonies && (!estColonie(monde, g) || J.sterile[g] !== 0)) continue;
+    if (G[g] > best) { best = G[g]; g0 = g; }
+  }
+  return g0;
+}
+
+/**
+ * L'annonce de l'acte II à la fin de ronde (niveau ≥ 2) : rend false si le lieu n'a pas l'intervention voulue (la lampe
+ * est alors annoncée). Choix du lot L1 (au rapport) : la cible est lue à l'annonce, sur l'accumulateur de la ronde qui
+ * finit, et le disque est centré sur le centre déclaré du gisement ; l'effet tombe à la fin de la ronde suivante.
+ */
+function annoncerActeII(monde, O, tic) {
+  const I = monde.etatJ2.interventions, A = O.accumulateurs, L = monde.L;
+  let genre = 0, g = -1, rayon = 0, duree = 0;
+  if (O.niveau >= 3 && I.abRayon > 0) { g = plusExtrait(monde, A, true); if (g > 0) { genre = GENRE_ANTIBIOTIQUE; rayon = I.abRayon; duree = I.abDuree; } }
+  if (genre === 0 && I.selRayon > 0) { g = plusExtrait(monde, A, false); if (g > 0) { genre = GENRE_SEL; rayon = I.selRayon; duree = I.selDuree; } }
+  if (genre === 0) return false;
+  const f = monde.etat.gisements[g], a = ligneAnnonce(O), tEffet = tic + OBSERVATEUR.ronde;
+  a.genre = genre; a.tAnnonce = tic; a.tEffet = tEffet; a.fin = tEffet + duree; a.cible = g;
+  a.cx = f.x; a.cy = f.y; a.n = rayon; a.c0 = f.y * L + f.x; a.c1 = -1; a.c2 = -1; a.etat = 0;
+  publier(monde, 'annonce', { genre, tEffet, cible: g });
+  return true;
+}
+
+// pose le bit « sel posé » sur le disque de l'annonce a (cases de la maille ; murs compris, sans effet)
+function poserSel(monde, a) {
+  const L = monde.L, H = monde.H, sel = monde.sel, R = a.n, R2 = R * R;
+  for (let y = Math.max(0, a.cy - R); y <= Math.min(H - 1, a.cy + R); y++) for (let x = Math.max(0, a.cx - R); x <= Math.min(L - 1, a.cx + R); x++) {
+    const dx = x - a.cx, dy = y - a.cy;
+    if (dx * dx + dy * dy <= R2) sel[y * L + x] |= SEL.pose;
+  }
+}
+
+// retire le sel posé partout, puis le repose sous chaque sel encore actif (deux disques peuvent se suivre et se recouper)
+function retirerSelPose(monde, O) {
+  const sel = monde.sel, masque = ~SEL.pose & 0xff;
+  for (let i = 0; i < sel.length; i++) sel[i] &= masque;
+  const An = O.annonces;
+  for (let r = 0; r < An.length; r++) if (An[r].genre === GENRE_SEL && An[r].etat === 1) poserSel(monde, An[r]);
+}
+
+// la chute de l'antibiotique : la moitié du P de la colonie visée passe au brûlé (hors bandeau), sur chacune de ses cases
+// de sol ; la perte de P × perte10/10 dans le disque joue ensuite par le point d'appel tauxPerte (tauxPerteAntibiotique)
+function antibiotique(monde, a) {
+  const g = a.cible, f = monde.etat.gisements[g], L = monde.L, gis = monde.gisement, reserve = monde.reserve[f.k];
+  let avant = 0, moitie = 0;
+  for (let y = Math.max(1, f.y - f.rayon); y <= Math.min(monde.H - 2, f.y + f.rayon); y++) for (let x = Math.max(1, f.x - f.rayon); x <= Math.min(L - 2, f.x + f.rayon); x++) {
+    const i = y * L + x; if (gis[i] !== g) continue;
+    const v = reserve[i], q = v / 2; avant += v; moitie += q; reserve[i] = v - q;
+  }
+  monde.brule[f.k] += moitie;
+  publier(monde, 'intervention', { genre: GENRE_ANTIBIOTIQUE, gisement: g, avant, matiere: moitie, cellules: 0 });
+}
+
+/**
+ * Point d'appel tauxPerte (tissu.js, perteCellule ; perir.js) d'un lieu à antibiotique : la perte de P (k = 1) d'une
+ * case du disque d'un antibiotique tombé est multipliée par perte10/10 (3 : 0,0174 → 0,0522), des tics tEffet + 1 à fin.
+ * Installé par le chargeur seulement quand le lieu a l'intervention (ailleurs, le point d'appel reste neutre).
+ */
+export function tauxPerteAntibiotique(monde, k, i, taux) {
+  if (k !== 1) return taux;
+  const J = monde.etatJ2, O = J.observateur;
+  if (O.sansIntervention === 1) return taux;
+  const An = O.annonces, L = monde.L;
+  for (let r = 0; r < An.length; r++) {
+    const a = An[r];
+    if (a.genre !== GENRE_ANTIBIOTIQUE || a.etat !== 1) continue;
+    const dx = i % L - a.cx, dy = ((i / L) | 0) - a.cy;
+    if (dx * dx + dy * dy <= a.n * a.n) return taux * J.interventions.abPerte10 / 10;
+  }
+  return taux;
 }

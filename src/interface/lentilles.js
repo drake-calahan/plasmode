@@ -18,10 +18,12 @@ import {
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
+  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
+import { LENTILLE_BESOINS } from './controle.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
 export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
@@ -609,6 +611,52 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     o.x = p.x; o.y = p.y; o.r = l.rayon * ech;
   }
   tronquer(cic, n);
+  return sortie;
+}
+
+// ---------------------------------------------------------------- l'acte II : la lentille Besoins (J3, § 2.2)
+
+// (J3, § 2.2) L'index de la lentille Besoins dans la rotation du bouton Lentille (controle.js) : aucune 0, Flux 1,
+// Solidité 2, Besoins 3.
+export { LENTILLE_BESOINS };
+/** (J3, § 2.2) Les crans de la teinte de Besoins : la satisfaction en P, bornée à [0, 1], arrondie au dixième. */
+export const CRANS_BESOINS = 10;
+/** Le cran de la teinte d'une satisfaction en P (CP_SAT, champ 36) : 0 à CRANS_BESOINS ; 0 pour une valeur non finie. */
+export const cranBesoins = sat => Math.round((sat > 0 ? (sat < 1 ? sat : 1) : 0) * CRANS_BESOINS);
+/** Les teintes de Besoins, une par cran, faites une fois : du rouge (cellule à jeun de P, cran 0) au vert (satisfaite). */
+export const TEINTES_BESOINS = Object.freeze(Array.from({ length: CRANS_BESOINS + 1 }, (_, k) => {
+  const u = k / CRANS_BESOINS, m = (a, b) => Math.round(a + (b - a) * u);
+  return `rgba(${m(214, 96)}, ${m(72, 206)}, ${m(64, 120)}, 0.55)`;
+}));
+
+/**
+ * (J3, lot I1, § 2.2) Les couches de l'acte II, en px de l'écran. `etat` : controle.etat() ; `besoins` : le lieu ouvre la
+ * lentille Besoins. Rend `{ besoins }` :
+ * - besoins (lentille LENTILLE_BESOINS et lentille ouverte, null sinon) : `{ cellules: [{ i, x, y, l, sat, cran, teinte,
+ *   stock }], stockMax }` : une entrée par cellule du joueur dont la case touche l'écran, dans l'ordre des cellules, centrée
+ *   en (x, y), de côté l (une cellule) ; sat : CP_SAT (champ 36), cran : cranBesoins(sat), teinte : TEINTES_BESOINS[cran] ;
+ *   stock : CP_STOCK, le stock de P de la cellule ; stockMax : le plus grand des stocks listés (0 sans cellule).
+ *   La barre du Front commun (champ 39) est au lot I4.
+ * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes et ses objets.
+ */
+export function couchesActe2(vue, etat = {}, camera, { besoins = false, sortie = {} } = {}) {
+  const e = etat ?? {};
+  if (!(besoins && e.lentille === LENTILLE_BESOINS && vue.cellulesP)) { sortie.besoins = null; return sortie; }
+  const B = (sortie.besoinsGardes ??= { cellules: [], reserve: [], stockMax: 0, p: { x: 0, y: 0 } });
+  const W = vue.W, P = vue.proprio, CP = vue.cellulesP, ech = camera.echelle, L = camera.largeurEcran, H = camera.hauteurEcran, p = B.p;
+  let n = 0, max = 0;
+  for (let i = 0; i < vue.N; i++) {
+    if (P[i] !== JOUEUR) continue;
+    const x = i % W, y = (i - x) / W;
+    centreDans(camera, x, y, p);
+    if (!(p.x + ech / 2 > 0 && p.x - ech / 2 < L && p.y + ech / 2 > 0 && p.y - ech / 2 < H)) continue;
+    const o = objet(B.reserve, B.cellules, n++), sat = CP[CP_LARGEUR * i + CP_SAT], stock = CP[CP_LARGEUR * i + CP_STOCK];
+    o.i = i; o.x = p.x; o.y = p.y; o.l = ech; o.sat = sat; o.cran = cranBesoins(sat); o.teinte = TEINTES_BESOINS[o.cran]; o.stock = stock;
+    if (stock > max) max = stock;
+  }
+  tronquer(B.cellules, n);
+  B.stockMax = max;
+  sortie.besoins = B;
   return sortie;
 }
 

@@ -438,10 +438,13 @@ test('ordre du J2 : les étapes neuves à leur place, avec leurs congruences (§
   const monde = creerMonde({ largeur: 30, hauteur: 20, graine: 3 });
   installerRegles(monde);
   const etapes = monde.etapes.map(e => e.nom);
+  // (lot C1 du J3, seconde partie, J3-04 : l'étape tissusPassifs du bloc 1/s, après les intentions ; forme d'avant : la
+  // même liste sans elle, 'intentions' suivie de 'contacts')
   assert.deepEqual(etapes, ['jetons', 'commandes', 'lieu', 'pouls', 'pointes', 'transport', 'veines', 'tissu', 'croissance', 'morts',
-    'enterrer', 'coeurs', 'mucus', 'gisements', 'intentions', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
+    'enterrer', 'coeurs', 'mucus', 'gisements', 'intentions', 'tissusPassifs', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
     'objectifs', 'bilans', 'finDePouls', 'observateur']);
   const e = nom => monde.etapes.find(x => x.nom === nom);
+  assert.deepEqual([e('tissusPassifs').periode, e('tissusPassifs').phase], [10, 9], 'tissus passifs au bloc 1/s (tic ≡ 9)');
   assert.deepEqual([e('contacts').periode, e('contacts').phase], [10, 1], 'contacts au tic ≡ 1');
   assert.deepEqual([e('finDePouls').periode, e('finDePouls').phase], [60, 59], 'expression, marques, aperçus et Humeur en fin de pouls');
   assert.equal(e('lieu').periode, 1); assert.equal(e('observateur').periode, 1);

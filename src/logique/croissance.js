@@ -9,6 +9,8 @@
 // croissant de la cellule neuve : elle reçoit le prix comme tissu et le reste du chantier, et partage avec sa mère le
 // stock mobile de celle-ci ; ne0 = tic (sa première note au tic + 4 : pointes.js) ; la révélation autour d'elle suit
 // (sol.js, au crochet de naissance). Une pointe qui n'a pas sa cellule cesse d'être une pointe (jusqu'à sa note suivante).
+// Arborescence (lot E1b du J3) : en phase 1, une pointe dont la voisine visée est exclue (pointes.js, arboExclue : elle
+// touche une cellule du corps à plus de 20 pas de la pointe, depuis la note) cesse d'être une pointe.
 // Morts. Phase 1 : on relève les cellules dont la biomasse est à mMort ou dessous. Phase 2 : elles meurent, organisme
 // par organisme par numéro croissant (corps.js : leur matière va à leurs seules voisines vivantes, une voisine qui
 // meurt au même tic ne recevant rien, ou au sol si elles n'en ont aucune).
@@ -19,6 +21,7 @@ import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { naitre, mourir, leguer } from './corps.js';
 import { refugierCoeurs } from './coeur.js';
 import { EGALITE_NAISSANCE } from './contact.js';
+import { arboExclue } from './pointes.js';
 
 const UX = Int32Array.from(VX), UY = Int32Array.from(VY);   // pas (dx, dy) de chaque direction
 
@@ -85,6 +88,8 @@ function demander(monde, org) {
   const permise = monde.appels === null || estNeutre(monde, 'naissancePermise') ? null : monde.appels.naissancePermise;
   const valOrg = T.valeurOrg, NN = monde.N, baseOrg = id * NN;
   const jeu = T.jeuCroissance, mode = jeu === undefined ? 0 : modeJeu(monde, org, jeu);
+  // l'Arborescence (lot E1b du J3 ; drapeau greffeArbo du jeu du corps, ou de la cellule pendant une onde)
+  const arbo1 = mode === 1 ? jeu[PC.greffeArbo] : 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (front[i] !== 1) continue;
@@ -99,6 +104,11 @@ function demander(monde, org) {
     const prise = ((mur[j] | proprio[j]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id));
     front[i] = prise ? 0 : 1;
     if (prise) continue;
+    // (Arborescence : la voisine visée touche, depuis la note, une cellule de son corps à plus de 20 pas de la pointe ;
+    // la pointe s'éteint, comme devant une voisine prise : pointes.js, arboExclue)
+    let arbo = arbo1;
+    if (mode === 2) { monde.appels.parametresCellule(monde, id, i, jeu); arbo = jeu[PC.greffeArbo]; }
+    if (arbo === 1 && arboExclue(monde, id, i, j) === 1) { front[i] = 0; continue; }
     // (point d'appel naissancePermise du J2 : cicatrice, règle d'Azur ; appelé seulement s'il n'est pas neutre)
     if (permise !== null && !permise(monde, id, j)) continue;
     let v = Infinity;
@@ -151,7 +161,7 @@ function rangerCibles(t, n) {
 function naissances(monde) {
   const T = monde.travail, nC = T.nCibles, nD = T.nDemandeurs;
   const cibles = T.demandees, demandeurs = T.demandeurs, valeur = T.valeurDemande, qui = T.quiDemande, egal = T.egaliteDemande, annule = T.annuleDemande;
-  const { proprio, voisin, pasX, pasY, front, bdir, dir, m, vol, capX, capY, ecart } = monde, K = monde.K;
+  const { proprio, voisin, pasX, pasY, front, bdir, dir, m, vol, capX, capY, ecart, hab } = monde, K = monde.K;
   // les cellules demandées par indice croissant (et l'essai du tri, sur deux cases dans le désordre)
   const essai = T.essaiCibles; essai[0] = 1; essai[1] = 0; rangerCibles(essai, 2);
   rangerCibles(cibles, nC);
@@ -183,6 +193,8 @@ function naissances(monde) {
     // cap × u = cx·uy − cy·ux) ; règle éteinte, le cap reste nul et l'écart aussi
     const cx = capX[i], cy = capY[i];
     dir[j] = d; capX[j] = cx; capY[j] = cy; ecart[j] = ecart[i] + cx * UY[d] - cy * UX[d];
+    // J3-61 (partie 4 § 2.3, Choix) : la neuve prend l'habituation au sel de sa mère (0 hors de l'acte II)
+    hab[j] = hab[i];
     for (let k = 0; k < K; k++) {
       const prix = comp[k] * mNeuve, chi = monde.chantier[k];
       const surplus = (ce - 1) * prix;

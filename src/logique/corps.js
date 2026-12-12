@@ -6,11 +6,11 @@
 // aucune.
 
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
-import { parametres, RENDRE } from './parametres.js';
-
-const RECYCLAGE_RENDRE = RENDRE.recyclage;
+import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
+import { PC, PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
+import { chocsNeufs, horlogeNeuve, placeJeu } from './evolution/regles-propres.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -28,6 +28,28 @@ export function installerCorps(monde) {
   champ(monde, 'usage');                                    // usage du tissu au dernier tic (flux net, appétits, absorption)
   champ(monde, 'sat', { defaut: 1 });                       // satisfaction de l'entretien au dernier tic, de 0 à 1
   champ(monde, 'tissu', { type: Uint8Array });              // vocation (0 : tissu ordinaire, 1 : cœur)
+  // le type de tissu de l'acte II (J3-02, cahier du jalon 3, partie 1 § 2.2 et § 5.2 ; Divergence D-2 : le champ tissu garde
+  // la vocation) : 0 ordinaire, 1 organe, 2 cuirasse, 3 blindé, 4 kyste, 5 grenier, 6 gaine (TYPES_TISSU) ; et l'écart de
+  // la matière du tissu de la cellule à un tissu ordinaire de même biomasse : mt[k] = composition[k]·m + mtEcart[k]
+  // (tissu.js, matiereTissu). Déclarés j3 (comptés comme ceux du J2 : l'empreinte ne les lit que s'ils ne sont pas
+  // neutres, 0 tant qu'aucune cellule n'a d'autre type que l'ordinaire ; un état du J1 ou du J2 relu les met à 0).
+  champ(monde, 'typeTissu', { type: Uint8Array, j3: true });
+  champ(monde, 'mtEcart', { nutriment: true, j3: true });
+  // la demande de changement de type (J3-03, partie 1 § 2.3 et § 5.2) : le type visé, servi au chantier par changerTypes
+  // (tissu.js) ; 255 (SANS_DEMANDE) : aucune demande. Déclaré j3, neutre à 255.
+  champ(monde, 'typeCible', { type: Uint8Array, defaut: 255, j3: true });
+  // l'attente d'un changement de type (décision 73 f du cahier du jalon 3), en tics, saturée à 65 535 : avancée de 1 à
+  // chaque tic où la cellule attend son type (tissu.js, changerTypes à l'étape du tissu), remise à 0 dès qu'elle n'attend
+  // plus ; l'événement typeEnAttente (38) est publié une fois, au 21e pouls d'attente (ATTENTE_PUBLIEE). Déclaré j3,
+  // neutre à 0.
+  champ(monde, 'attenteType', { type: Uint16Array, j3: true });
+  // les compteurs des tissus passifs (J3-04, partie 1 § 2.4 et § 5.2), en tics, saturés à 65 535 : stress (contact
+  // continu) et sansContact (absence de contact continue), avancés de 10 à chaque contact (contact.js, tics ≡ 1) ;
+  // grenierT (usage continu sous use0), avancé de 10 à chaque passage 1/s (tissu.js, tissusPassifs). Neutres à 0 ; ils
+  // ne bougent qu'à l'acte II, à K ≥ 2.
+  champ(monde, 'stress', { type: Uint16Array, j3: true });
+  champ(monde, 'sansContact', { type: Uint16Array, j3: true });
+  champ(monde, 'grenierT', { type: Uint16Array, j3: true });
   champ(monde, 'front', { type: Uint8Array });              // 0 : pas une pointe, 1 : pointe, 2 : née, pas encore évaluée
   champ(monde, 'score');                                    // note de la meilleure voisine libre d'une pointe
   champ(monde, 'bdir', { type: Uint8Array });               // direction de cette voisine (0 à 7)
@@ -67,10 +89,13 @@ export function installerCorps(monde) {
 
   // les paramètres et l'état d'un organisme restauré sont refaits comme à la création, avec les valeurs lues :
   // parametres() pour les paramètres, un état neuf rempli clé par clé pour l'état (un champ à virgule qui vaut un entier
-  // dans l'instantané serait sinon rangé en entier : voir etatOrganisme)
+  // dans l'instantané serait sinon rangé en entier : voir etatOrganisme). Décision 58 du jalon 3 : la clé plafondActeI,
+  // retirée des paramètres, est ignorée à la relecture des sauvegardes du J1 et du J2 qui la portent encore (conteneurs
+  // de version 1 et 2, états creux de version 1 à 3) ; aucune sauvegarde écrite depuis ne la porte
   apresRestauration(monde, m => {
     for (let id = 1; id < m.organismes.length; id++) {
       const org = m.organismes[id];
+      if ('plafondActeI' in org.P) delete org.P.plafondActeI;
       org.P = parametres(org.P, m.K); m.travail.D0[id] = org.P.D0;
       org.etat = remplir(etatOrganisme(m.K), org.etat);
     }
@@ -90,7 +115,7 @@ export function installerCorps(monde) {
   compte(monde, 'chantiers', (m, k) => somme(m, m.chantier[k]));
   compte(monde, 'tissus', (m, k) => {
     let s = 0;
-    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; let b = 0; for (let a = 0; a < org.n; a++) b += m.m[org.liste[a]]; s += org.P.composition[k] * b; }
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; let b = 0, e = 0; for (let a = 0; a < org.n; a++) { const i = org.liste[a]; b += m.m[i]; e += m.mtEcart[k][i]; } s += org.P.composition[k] * b + e; }
     return s;
   });
   compte(monde, 'tresors', (m, k) => {
@@ -257,6 +282,10 @@ export function etatMondeJ2(monde) {
       points: 0, niveau: 0, plafond: 0, finRonde: 1799, vigilanceDepart: 0, devoresAPorter: 0, accumulateurs: {},
       annonces: lignes(ANNONCES_MAX, () => ({ genre: 0, tAnnonce: -1, tEffet: -1, fin: -1, cible: -1, cx: -1, cy: -1, n: 0, c0: -1, c1: -1, c2: -1, etat: 0 })),
     },
+    // les interventions 2 (sel) et 3 (antibiotique) du laborantin de l'acte II (cahier du J3, partie 4 § 2.2 ; lot L1),
+    // copiées du lieu par configurerObservateur : rayon et durée (0, pas d'intervention), perte de P × perte10/10 ; à
+    // part de l'observateur, pour que celui de La lampe garde son empreinte
+    interventions: { selRayon: 0, selDuree: 0, abRayon: 0, abDuree: 0, abPerte10: 10 },
     sorti: nombres(monde.K),
     poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1 })),
     mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
@@ -269,10 +298,16 @@ export function etatMondeJ2(monde) {
     // brèche (§ 4.4) ou null, pioche à la victoire, faits offerts (§ 3.10.15) et L* en dixièmes (décision 47 : copiés du
     // lieu par le chargeur, lot L ; 35, la valeur de la place de référence, sans lieu) ; les notions du lieu restent
     // monde.notions (une donnée de la partie, comme au J1). Éveil a ces valeurs : son empreinte reste celle du J1.
+    // (le plafond du trésor [s, p] d'un lieu de l'acte II, J3-09, partie 1 § 2.6 : lieu.plafond, posé par le chargeur
+    // seulement quand le lieu le donne ; absent, celui de l'acte, PLAFONDS ; coeur.js, plafondCoeur. Il n'est pas dans ce
+    // modèle : l'objet lieu, haché en entier dans l'empreinte dès qu'un lieu le change, garde ainsi celle des lieux du J2)
     lieu: { rang: 0, actes: ['devorer', 'epargner'], breche: null, pioche: false, marquesOffertes: [], longueurCible10: 35 },
     brecheE: 0, brecheC: 0,
     // sansTache[numero] du gisement numéro (1 : pas de tache floue tant qu'il n'est pas révélé ; sol.js, poserGisement)
     sansTache: [],
+    // les colonies (J3-05, cahier du jalon 3, partie 1 § 2.5 et § 5.2 ; retenue.js) : par gisement numéro, capacité K_col
+    // et taux r par pouls (0 : il ne repousse pas), lysat stérile (1) ; comme sansTache, une entrée par gisement posé
+    colonieK: [], colonieTaux: [], sterile: [],
   };
 }
 
@@ -287,6 +322,10 @@ export function etatOrganismeJ2(org) {
     // souche ; lot R) ; prise : la matière que le joueur lui a prise dans le lieu, contact et coupes (§ 3.10.6, § 3.10.8 ;
     // le contact et les coupes du lot 0a l'augmentent)
     souche: 1, epargnee: false, touchees: 0, rivale: false, prise: 0,
+    // le cœur de départ (J3-62, cahier du J3 partie 4 § 2.4) : son rang dans coeurs[] (0 au départ, −1 mort), tenu à jour
+    // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
+    // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)
+    coeurDepart: 0,
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
@@ -313,6 +352,12 @@ export function etatOrganismeJ2(org) {
       faits: 0, offertes: 0, picBiomasse: 0, morsure: 0, coupes: 0, fourche: -1, evalue: -1, exploration: 0,
       ronde: { revenu: 0, pertes: 0, repu: 1, calme: 1 }, relies: 0, perte: -1, perdus: 0,
     },
+    // Horloge interne (cahier du J3, partie 3 § 2.2, lot E1 ; evolution/regles-propres.js) : chocs, t1 et t2 des deux
+    // derniers chocs subis par type (lampe, sel, vapeur, chasse, jet, coupe étrangère ; −1 : aucun), et l'horloge posée
+    // (type −1 : aucune ; prevu, manques, zone x0 y0 x1 y1, fin du gel en cours, prevu du dernier gel). Deux clés à part,
+    // hors d'`evolution` : l'empreinte hache une clé en entier dès qu'elle quitte sa valeur de chargement, et une clé neuve
+    // dans `evolution` changerait celle des journaux du J2 (J2-45)
+    chocs: chocsNeufs(), horloge: horlogeNeuve(),
   };
 }
 
@@ -333,6 +378,13 @@ function remplirJ2(neuf, lu) {
   return neuf;
 }
 
+// un jeu exprimé d'un état d'avant le lot E1 du J3 (16 places) : les places de l'acte II prennent leur valeur sauvage
+// (evolution/alleles.js, SAUVAGE ; partie 3 § 2.2), aucun allèle de l'acte I ne les touchant
+function completerJeux(jeux) {
+  if (!Array.isArray(jeux)) return;
+  for (let j = 0; j < jeux.length; j++) { const t = jeux[j]; if (Array.isArray(t)) while (t.length < PC_TAILLE) t.push(SAUVAGE_JEU[t.length]); }
+}
+
 /**
  * Déclare l'état du J2 (§ 3.7) : les champs du monde (territoire, contactN, cicatrice, entaillee), ceux des organismes
  * (humeur, livre, pasContactSuite, genome, marques, profil), tous j2, et l'état simple du monde et des organismes.
@@ -348,17 +400,22 @@ export function installerEtatJ2(monde) {
   champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, numéro de l'organisme visé (§ 3.10.3, décision 56)
   champOrganisme(monde, 'pasContactSuite', { type: Uint8Array, taille: ORGANISMES_MAX, j2: true });
   champOrganisme(monde, 'genome', { type: Uint8Array, taille: 8, j2: true });
+  // les deux cases de greffe du génome (cases 9 et 10 ; 0 : vide ; cahier du J3, partie 3 § 5.2, lot E1 ; evolution/greffes.js)
+  champOrganisme(monde, 'greffes', { type: Uint8Array, taille: 2, j3: true });
   champOrganisme(monde, 'marques', { type: Uint8Array, taille: 2 * CATEGORIES, j2: true });   // lieu (7), campagne (7)
   champOrganisme(monde, 'profil', { type: Uint16Array, taille: 2 * CATEGORIES_FIN, j2: true }); // offertes (6), obtenues (6)
   monde.neutreJ2 = { monde: etatMondeJ2(monde), organisme: etatOrganismeJ2 };
   monde.etatJ2 = etatMondeJ2(monde);
   // un drapeau sansTache à 0 par gisement déjà posé (poserGisement ajoute les suivants)
   for (let g = 0; g < monde.etat.gisements.length; g++) monde.etatJ2.sansTache.push(0);
+  const parGisement = m => { const J = m.etatJ2, n = m.etat.gisements.length; for (const cle of ['sansTache', 'colonieK', 'colonieTaux', 'sterile']) { const t = J[cle]; while (t.length < n) t.push(0); } };
+  parGisement(monde);
   apresRestauration(monde, m => {
     m.etatJ2 = remplirJ2(etatMondeJ2(m), m.etatJ2);
-    // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement
-    const st = m.etatJ2.sansTache; while (st.length < m.etat.gisements.length) st.push(0);
-    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); }
+    // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement ; un état sans les colonies (J1, J2,
+    // C1 du J3) : une colonie à 0 par gisement
+    parGisement(m);
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); completerJeux(org.etatJ2.parametresExprimes); }
   });
 }
 
@@ -410,13 +467,14 @@ export function leguer(monde, org, i, ecrire) {
   // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
   for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
-  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; en
-  // arithmétique, sans branche : la première mort d'une cellule rendue, tardive, ne désoptimise pas leguer)
-  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * RECYCLAGE_RENDRE;
+  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; celui du
+  // jeu de la cellule, 0,95 avec l'Autotomie : lot E1b du J3 ; en arithmétique, sans branche : la première mort d'une
+  // cellule rendue, tardive, ne désoptimise pas leguer)
+  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * placeJeu(monde, org, i, PC.recyclage);
   const seule = nb === 0, mi = monde.m[i], vi = monde.vol[i], recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
-    const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
+    const bio = P.composition[k] * mi + monde.mtEcart[k][i], stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
     const total = recy * bio + stock + monde.provision[k][i] + monde.chantier[k][i], part = total / nb, prov = monde.provision[k];
     let reste = total, vus = 0;
     for (let d = 0; d < 8; d++) {
@@ -444,7 +502,7 @@ export function leguer(monde, org, i, ecrire) {
 export function sortirCellule(monde, org, i) {
   const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0, sorti = monde.etatJ2.sorti;
   for (let k = 0; k < monde.K; k++) {
-    const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
     sorti[k] += q; cumul.pertes[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
   }
   retirer(monde, i);
@@ -458,7 +516,7 @@ export function sortirCellule(monde, org, i) {
 export function mourirAuSol(monde, org, i, mucus = 1) {
   const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < monde.K; k++) {
-    const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
     // (point d'appel solDe du J2 : sol ordinaire, lysat, sol « combat » ; neutre : les détritus ; appels.js)
     if (monde.appels === null) deposerDetritus(monde, i, k, q); else monde.appels.solDe(monde, i, k, q, 0);
     cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;

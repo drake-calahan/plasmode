@@ -5,7 +5,8 @@
 // en pause (partie.js : avancerPartie rend 0). 4 cartes, 5 si perte ≥ 0,4, où perte = (pic de biomasse du lieu −
 // biomasse à la victoire)/pic (Choix du cahier) ; le pic est relevé à chaque fin de pouls (suivrePic, appelée par
 // etapeExpression, dans un lieu à pioche seulement) et à l'ouverture (**Choix** de lecture : le cahier ne date pas le relevé). Tirage : la carte de rang i
-// est l'allèle de rang hash32(graine, rang du lieu, i) mod n parmi les n allèles du lot ni portés ni déjà tirés, rangés
+// est l'allèle de rang hash32(graine, rang du lieu, i) mod n parmi les n allèles du lot de la première pioche (les 11 du
+// J2, LOT_PREMIERE_PIOCHE : elle reste celle du J2, cahier du J3, partie 3 § 2.5) ni portés ni déjà tirés, rangés
 // par (locus, allèle). La 4e carte serait une greffe d'une souche touchée dans le lieu ; l'acte I n'en a aucune (les
 // greffes sont du J3) : elle vient des locus, comme les autres.
 // pioche { carte } pose expressionEnAttente { locus, allele } et pioche.etat = 2 ; le génome ne change qu'à
@@ -13,7 +14,7 @@
 
 import { publier } from '../monde.js';
 import { refuser } from '../commandes.js';
-import { ALLELES } from './alleles.js';
+import { LOT_PREMIERE_PIOCHE } from './alleles.js';
 import { hash32 } from './genome.js';
 import { CARTES_MAX } from '../corps.js';
 import { calculerApercusCartes } from './apercus-cartes.js';
@@ -47,7 +48,7 @@ export function ouvrirPioche(monde) {
   const E = org.etatJ2.evolution, b = biomasse(monde, org);
   if (b > E.picBiomasse) E.picBiomasse = b;
   const pic = E.picBiomasse, perte = pic > 0 ? (pic - b) / pic : 0, n = perte >= SEUIL_PERTE ? 5 : 4;
-  const restants = ALLELES.filter(a => org.genome[a.locus] !== a.allele);
+  const restants = LOT_PREMIERE_PIOCHE.filter(a => org.genome[a.locus] !== a.allele);
   const rang = monde.etatJ2.lieu.rang | 0;
   for (let i = 0; i < CARTES_MAX; i++) {
     const C = Pi.cartes[i];

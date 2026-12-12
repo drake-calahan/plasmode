@@ -16,6 +16,13 @@
 //   node tools/arene-ecran.mjs --critere 36 --lieu detour|contact|lampe --graines 1-10 [--profil paysage|portrait] [--sortie f.jsonl]
 //   node tools/arene-ecran.mjs --agreger36 f1.jsonl f2.jsonl …   (J2-36 : part de victoires par lieu, règle D13 au seuil 0,5)
 //   node tools/arene-ecran.mjs --critere 60 --campagnes 1-5        (J2-60 : graineDuLieu(g, rang) des lieux 2 à 4, et Éveil)
+// (J3, lot A1, rang 7 bis) Les options de l'arène de l'acte II, lues comme tools/arene.mjs : --lieu (les six lieux de
+// l'acte II), --fermer <notion> (alias --ablation) avec son bras muni apparié, --critere lu en chaîne (« 36c », « 73c » ;
+// une chaîne de chiffres seuls reste un nombre : 11, 36, 60). L'automate à l'écran d'un lieu de l'acte II est la politique
+// de son Scripté sur observer() (partie 4 § 2.6), qui vient avec la tâche 4 de son lot : un lieu dont les données
+// manquent est refusé « pas encore livré » avec son lot, un lieu chargeable sans politique écran l'est aussi, code 2,
+// sans rien écrire. Une option inconnue est refusée (code 2).
+//   node tools/arene-ecran.mjs --lieu <lieu de l'acte II> [--fermer <notion>] [--critere <chaîne>] [--graines a-b] …
 import { readFileSync, appendFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +43,9 @@ import { distancesCorps, LOIN } from '../src/interface/vue-ecran.js';
 import { creerDistances, LOIN as LOIN_LOGIQUE } from '../src/logique/distances.js';
 import { creerAlea } from '../src/logique/alea.js';
 import { lireLieu, regleD13 } from './arene.mjs';
+import { RefusArene, enteteActe2, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
+import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
+import { NOMS_NOTIONS } from '../src/logique/lieux/charger.js';
 import { toucherGraine } from '../tests/aides/touchers.mjs';
 import { ticInstant } from '../tests/aides/eveil-trame.mjs';
 
@@ -115,7 +125,11 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
 
 /** (J2-36) Réunit des lignes .jsonl du critère 36 : par lieu (et profil), part de victoires et règle D13 au seuil 0,5. */
 export function agreger36(fichiers) {
-  const lignes = fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))).filter(l => l.critere === 36);
+  return agreger36Lignes(fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))));
+}
+/** (J2-36) La même agrégation sur des lignes déjà lues (tools/arene.mjs --agreger, batteries du J3). */
+export function agreger36Lignes(toutes) {
+  const lignes = toutes.filter(l => l.critere === 36);
   const groupes = {};
   for (const l of lignes) (groupes[`${l.lieu} ${l.profil}`] ??= new Map()).set(l.graine, l);
   return Object.entries(groupes).map(([cle, m]) => {
@@ -141,7 +155,10 @@ export function campagneEcran(g, options = {}) {
 
 /** Réunit des lignes .jsonl de J1-11 : par forme, part de victoires et règle D13 (max 240). */
 export function agreger(fichiers) {
-  const lignes = fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)));
+  return agregerLignes(fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))));
+}
+/** (J1-11) La même agrégation sur des lignes déjà lues (tools/arene.mjs --agreger, batteries du J3). */
+export function agregerLignes(lignes) {
   const formes = {};
   for (const l of lignes) (formes[l.forme] ??= new Map()).set(l.graine, l);
   return Object.entries(formes).map(([forme, m]) => {
@@ -235,11 +252,33 @@ export function distance(graine, { instants = 10, tirages = 1000 } = {}) {
   return { graine, facteur: [+fmin.toFixed(4), +fmax.toFixed(4)], instants: resultats, rapportMin: +rmin.toFixed(4), rapportMax: +rmax.toFixed(4), hors, total, passe: hors === 0 };
 }
 
-function options(argv) {
+// la valeur de l'option `nom` (refus si elle manque)
+function valeur(argv, a, nom) {
+  const v = argv[a];
+  if (v === undefined || v.startsWith('--')) throw new RefusArene(`arene-ecran : ${nom} attend une valeur`);
+  return v;
+}
+
+/**
+ * Lit les options de la ligne de commande ; RefusArene pour une option, un lieu, une notion ou un critère inconnus (lot
+ * A1 du J3 : --critere en chaîne, à e28af5e lu par Number ; --lieu des lieux de l'acte I et de l'acte II ; --fermer et
+ * son alias --ablation, sur un lieu de l'acte II).
+ */
+export function lireOptions(argv) {
   const o = {};
   for (let a = 0; a < argv.length; a++) {
     const v = argv[a];
-    if (v === '--critere') o.critere = Number(argv[++a]);
+    if (v === '--critere') {
+      const c = valeur(argv, ++a, v);
+      if (!/^\d+[a-z]*$/.test(c)) throw new RefusArene(`arene-ecran : critère « ${c} » illisible (11, 36, 60, ou un critère du J3 avec son bras : 36c, 73c)`);
+      o.critereTexte = c; o.critere = /^\d+$/.test(c) ? Number(c) : c;
+    }
+    else if (v === '--fermer' || v === '--ablation') {
+      const n = valeur(argv, ++a, v);
+      if (!NOMS_NOTIONS.includes(n)) throw new RefusArene(`arene-ecran : ${v} ${n} : notion inconnue`);
+      if (o.fermer !== undefined && o.fermer !== n) throw new RefusArene('arene-ecran : une seule notion fermée à la fois');
+      o.fermer = n;
+    }
     else if (v === '--graines') { const [g0, g1] = argv[++a].split('-').map(Number); o.graines = [g0, g1 ?? g0]; }
     else if (v === '--forme') o.forme = argv[++a];
     else if (v === '--sortie') o.sortie = argv[++a];
@@ -250,16 +289,33 @@ function options(argv) {
     else if (v === '--tirages') o.tirages = Number(argv[++a]);
     else if (v === '--agreger') { o.agreger = argv.slice(a + 1); break; }
     else if (v === '--agreger36') { o.agreger36 = argv.slice(a + 1); break; }
-    else if (v === '--lieu') o.lieu = argv[++a];
+    else if (v === '--lieu') {
+      o.lieu = valeur(argv, ++a, v);
+      if (!LIEUX_ACTE_I.includes(o.lieu) && !LIEUX_ACTE_II.includes(o.lieu)) throw new RefusArene(`arene-ecran : lieu « ${o.lieu} » inconnu (${[...LIEUX_ACTE_I, ...LIEUX_ACTE_II].join(', ')})`);
+    }
     else if (v === '--profil') o.profil = argv[++a];
     else if (v === '--campagnes') { const [g0, g1] = argv[++a].split('-').map(Number); o.campagnes = [g0, g1 ?? g0]; }
-    else throw new Error(`arene-ecran : option inconnue ${v}`);
+    else throw new RefusArene(`arene-ecran : option inconnue ${v}`);
   }
+  if (o.fermer !== undefined && !LIEUX_ACTE_II.includes(o.lieu)) throw new RefusArene(`arene-ecran : --fermer ${o.fermer} se joue sur un lieu de l'acte II (--lieu ${LIEUX_ACTE_II.join('|')})`);
   return o;
 }
 
+/** La ligne d'en-tête JSONL de l'automate à l'écran sur un lieu de l'acte II (lot A1) pour les options lues `o`. */
+export const entete = o => enteteActe2({ ...o, automate: 'ecran' }, 'arene-ecran');
+
+/**
+ * Lot A1 : l'automate à l'écran sur un lieu de l'acte II. Refus (RefusArene) tant que le lieu n'a pas ses données, puis
+ * tant qu'il n'a pas de politique écran (tâche 4 de son lot) : aucun ne l'a au lot A1.
+ */
+export function verifierLieuEcran(lieu) {
+  lireLieuActe2(lieu);
+  throw new RefusArene(`arene-ecran : le lieu « ${lieu} » n'a pas encore d'automate à l'écran : sa politique écran vient de la tâche 4 du lot ${LOT_DU_LIEU[lieu]}`);
+}
+
 function principal() {
-  const o = options(process.argv.slice(2));
+  const o = lireOptions(process.argv.slice(2));
+  if (LIEUX_ACTE_II.includes(o.lieu)) verifierLieuEcran(o.lieu);
   if (o.agreger) { console.log(JSON.stringify(agreger(o.agreger), null, 1)); return; }
   if (o.agreger36) { console.log(JSON.stringify(agreger36(o.agreger36), null, 1)); return; }
   if (o.critere === 36) {
@@ -298,4 +354,7 @@ function principal() {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) principal();
+// (lot A1) un refus d'usage s'écrit sans pile, code 2
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  try { principal(); } catch (e) { if (e instanceof RefusArene) { console.error(e.message); process.exit(2); } throw e; }
+}

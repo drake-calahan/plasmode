@@ -9,6 +9,12 @@
 //    proche), puis de F5 (la petite tache la plus proche). Avec `avance` à 0, l'étape 4 se joue au tic 0 à la place du
 //    second Appel : Appel d'étendue au centre de F1, puis garde à 0,8 et Appel d'étendue au centre de la tache riche ; pas
 //    d'Appel sur F5 ; la Curiosité reste à 1 ;
+// 1 ter. garde-manger (décision 63 d du J3 ; patch SF6 de essais/lampe-3), avec parade, de la première annonce d'une lampe
+//    qui brûle (point d'attente posé) à l'extinction, puis après elle tant qu'aucun gisement qu'il a appelé n'est vu
+//    tenu : le premier gisement révélé non tenu (ordre de la trame) à 20 cellules au plus du point d'attente, hors du
+//    disque de la lampe (r + 2), non épinglé et non appelé par lui depuis moins de 600 tics, reçoit un Appel de
+//    gisement ; sans jeton libre, l'épingle la plus ancienne (t0) qui n'est pas au point d'attente est rappelée d'abord
+//    (aucune : il attend). Elle se joue avant la tenue ;
 // 1 bis. tenue (décision 88 b), après l'étape 4 : le corps à plus de 4 cellules du centre de la tache riche et aucune
 //    épingle à ce centre, un jeton libre la rappelle (Appel d'étendue) ; la lampe tombe en dehors de la paillasse et le
 //    corps qui s'en est éloigné y revient ;
@@ -33,7 +39,7 @@
 // 6. pioche ouverte (champ 30) : la carte 0 (Choix : la trame ne porte pas les chiffres d'arène à 600 s, au directeur),
 //    sur la première trame où elle est ouverte, quel que soit le tic.
 import {
-  AN_GENRE, AN_T_ANNONCE, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES,
+  AN_GENRE, AN_T_ANNONCE, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES,
   GENRES_ANNONCE, VIDE, PI_ETAT, AN_C0, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, tenuDe,
 } from '../lecteur-trame.js';
 import {
@@ -70,6 +76,8 @@ export function creerMemoireLampe({ curiosite = 1, avance = 'annonce', parade = 
     curiosite, avance, parade, debut: false, suivi: creerSuivi(), riche: null, etape4: false, annonces: [], finLampe: -1, repuAvant: false, pousserEnAttente: false, pioche: false, appels: [],
     // décision 89 (b) : départ du corps ; lampe qui brûle (centre, rayon), point d'attente, point au-delà, extinction passée
     depart: null, disque: null, attente: null, audela: null, eteinte: false,
+    // décision 63 (d) du J3 : le garde-manger — gisements appelés (x, y, tic à la suite), un d'eux vu tenu
+    gm: [], gmFait: false,
   };
 }
 
@@ -134,6 +142,37 @@ function visTenu(vue, d) {
   return bb >= 0 && tenuDe(G[bb + GI_TENU_RAYON]) === 1;
 }
 
+/** L'étape 1 ter, le garde-manger (décision 63 d du J3) ; rend le nombre de jetons libres. */
+function gardeManger(vue, sortie, memoire, libres) {
+  const G = vue.gisements, at = memoire.attente, dq = memoire.disque, gm = memoire.gm;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] < 0) continue;
+    const gx = G[b + GI_X], gy = G[b + GI_Y];
+    if (tenuDe(G[b + GI_TENU_RAYON]) === 1) {
+      for (let q = 0; q < gm.length; q += 3) if (gm[q] === gx && gm[q + 1] === gy) memoire.gmFait = true;
+      continue;
+    }
+    if (Math.hypot(gx - at.x, gy - at.y) > 20 || Math.hypot(gx - dq.x, gy - dq.y) <= dq.r + 2) continue;
+    let k = -1; for (let q = 0; q < gm.length; q += 3) if (gm[q] === gx && gm[q + 1] === gy) k = q;
+    if (k >= 0 && vue.tic - gm[k + 2] < APPEL_VAIN) continue;
+    if (epinglee(vue, gx, gy)) continue;
+    if (libres <= 0) {
+      const E = vue.epingles; let pm = -1, t0 = 0;
+      for (let p = 0; p < EP_LIGNES; p++) {
+        const e = p * EP_LARGEUR;
+        if (E[e + EP_NUMERO] === VIDE || (E[e + EP_X] === at.x && E[e + EP_Y] === at.y)) continue;
+        if (pm < 0 || E[e + EP_T0] < t0) { pm = p; t0 = E[e + EP_T0]; }
+      }
+      if (pm < 0) break;
+      const n = E[pm * EP_LARGEUR + EP_NUMERO]; lever(memoire.suivi, n); sortie.push({ type: 'rappeler', epingle: n }); libres++;
+    }
+    if (k >= 0) gm[k + 2] = vue.tic; else gm.push(gx, gy, vue.tic);
+    sortie.push({ type: 'appeler', x: gx, y: gy, typeAppel: 'gisement' }); libres--;
+    break;
+  }
+  return libres;
+}
+
 /** L'étape 4 : garde 0,8 puis l'Appel de la cible (ou le remplacement de l'épingle la plus ancienne). */
 function avancer(vue, sortie, memoire, libres) {
   memoire.etape4 = true;
@@ -190,6 +229,8 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
       lever(memoire.suivi, n); sortie.push({ type: 'rappeler', epingle: n }); libres++;
     }
   }
+  // 1 ter. garde-manger (décision 63 d du J3)
+  if (memoire.parade && memoire.attente !== null && (!memoire.eteinte || !memoire.gmFait)) libres = gardeManger(vue, sortie, memoire, libres);
   // 1 bis. tenue (décision 88 b) : le corps loin de la cible (la tache riche) et aucune épingle à ce point ; après
   // l'extinction d'une lampe qui brûle (décision 89 b), le point au-delà tant que le gisement visé n'est pas tenu
   const cb = memoire.riche === null ? null : cible(memoire);

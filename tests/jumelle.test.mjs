@@ -115,7 +115,10 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   assert.equal(empreinteAvec(Q, accus(P)), empreintePartie(P), 'tic 600 : l\'état relu est celui de la partie rejouée, hors accusFlux');
   const ecart = (A, B) => A.map((a, i) => [a.depense - B[i].depense, a.prelevement - B[i].prelevement, a.tempsRepu - B[i].tempsRepu]);
   const ecart600 = ecart(accus(Q), accus(P));
-  assert.equal(empreintePartie(P), 1552108506, 'tic 600 : l\'empreinte du J1');
+  // refigé par la décision 58 du J3 : 1552108506 avant (la clé plafondActeI de la sauvegarde du J1 hachée), 427303872
+  // après (la clé ignorée à la relecture) ; la seule différence est la clé : l'empreinte de l'état relu par le code d'avant,
+  // la clé ôtée, vaut 427303872 (docs/v2/j3/lot-t1.md)
+  assert.equal(empreintePartie(P), 427303872, 'tic 600 : l\'empreinte du J1');
   const m = mondeDe(P), n = mondeDe(Q);
   const sansAccus = t => { const u = structuredClone(t); for (const o of u.organismes ?? []) if (o && o.etatJ2) delete o.etatJ2.accusFlux; return u; };
   assert.deepEqual(sansAccus(instantane(m)).etatJ2, sansAccus(instantane(n)).etatJ2, 'état neuf : valeurs de chargement');
@@ -126,9 +129,11 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   assert.equal(empreintePartie(Q), enregistre[1], 'tic 1 200 : la partie rejouée a l\'empreinte enregistrée de la minute 2');
   // et l'état du J2 se réécrit puis se relit (versionEtat 3). Refondu à la décision 91 a (sK gardé, l'état creux passe à
   // la version 3) ; la forme d'avant : « (versionEtat 2) … assert.equal(new DataView(tampon).getUint32(4, true), 2,
-  // 'versionEtat 2') ».
+  // 'versionEtat 2') ». Refondu au lot C1 du jalon 3 (J3-02 : les champs de l'acte II, typeTissu et mtEcart, entrent dans
+  // l'état creux, qui passe à la version 4) ; la forme d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 3,
+  // 'versionEtat 3') ».
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 3, 'versionEtat 3');
+  assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4');
   const R = restaurerPartie(eveil(), tampon.slice(0, nb));
   assert.equal(empreintePartie(R), empreintePartie(P));
 });

@@ -14,9 +14,9 @@
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
-import { couchesJ2, largeurTexte } from './lentilles.js';
+import { couchesJ2, couchesActe2, largeurTexte } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE } from './textes/acte1.js';
+import { bouton as texteBouton, PIOCHE, AIDE_GESTES, AIDE_TITRE } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
 import { titreLieu } from './textes/campagne.js';
 
@@ -26,6 +26,7 @@ export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 const COULEURS = {
   meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', region: 'rgba(240, 232, 205, 0.10)',
   solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)',
+  stock: 'rgba(250, 244, 226, 0.7)',
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
   fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0', hausse: 'rgba(120, 235, 160, 0.55)', baisse: 'rgba(255, 110, 90, 0.55)',
 };
@@ -90,12 +91,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
   const piocheTitre = creer('h2', null, null, pioche), piocheProfil = creer('div', null, 'profil', pioche);
-  piocheTitre.style.cssText = 'margin:8px 0 0;text-align:center;font-size:18px;font-weight:600';
-  piocheProfil.style.cssText = 'text-align:center;margin:4px 12px;font-size:14px;opacity:0.85';
+  // (décision 93 c du J2) l'en-tête tient au-dessus des cartes du portrait (2 étages, 80 px) : 4 + 20 + 2 + 3 × 17 = 77 px
+  piocheTitre.style.cssText = 'margin:4px 0 0;line-height:20px;text-align:center;font-size:18px;font-weight:600';
+  piocheProfil.style.cssText = 'text-align:center;margin:2px 12px 0;line-height:17px;font-size:14px;opacity:0.85';
   const piocheCartes = creer('div', null, 'cartes', pioche);
   // (décision 92 d) la carte ouverte en grand : nom, revers, aperçu, chiffres d'arène, planche A/B pleine largeur, [Fermer]
+  // (décision 93 c du J2, contre-d92 défaut 6) sur un fond opaque : les petites cartes ne se devinent plus au travers
   const grande = creer('div', 'carteGrande', 'pioche-grande', pioche);
-  grande.style.cssText = 'position:absolute;box-sizing:border-box;padding:12px;font-size:14px;line-height:18px;background:rgba(24,20,15,0.98);border:1px solid #ece5d0;border-radius:12px;overflow:hidden';
+  grande.style.cssText = 'position:absolute;box-sizing:border-box;padding:12px;font-size:14px;line-height:18px;background:rgb(24,20,15);border:1px solid #ece5d0;border-radius:12px;overflow:hidden';
   grande.hidden = true;
   const piocheBas = creer('div', null, 'pioche-bas', pioche);
   piocheBas.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center';
@@ -105,7 +108,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   pioche.addEventListener('pointerdown', () => { const p = A.progression(); if (p > 0 && p < 1) A.annulerFantomeCarte(); }, true);
   // les cartes pleines
   const titre = creer('div', 'cartePleine', 'titre-j2', hud), fin = creer('div', 'cartePleine', 'fin-j2', hud), acte = creer('div', 'cartePleine', 'fin-acte', hud);
-  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte]) e.hidden = true;
+  // (décision 93 a du J2) l'aide des gestes : une carte pleine, ouverte par [Gestes] de la carte de titre
+  const aide = creer('div', 'cartePleine', 'aide-gestes', hud);
+  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide]) e.hidden = true;
 
   let d = disposition(0, 0, { j2: true }), montree = null;
   // (contre-épreuve du lot C2) les éléments du HUD que l'écran du J2 replace : « Cœur repu » / Délié à droite du marqueur
@@ -154,6 +159,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (contre-épreuve du lot C2) le contexte du dessin en cours : traits et etiquette sont faites une fois, pas à chaque dessin
   let ctx = null;
   const optionsCouches = { solidite: 0, mesurer: largeurTexte, sortie: sortieCouches };
+  const sortieActe2 = {}, optionsActe2 = { besoins: false, sortie: sortieActe2 };   // (J3, § 2.2) la lentille Besoins
   function traits(segments, couleur, largeur, tirets) {
     if (!segments.length) return;
     ctx.strokeStyle = couleur; ctx.lineWidth = largeur; ctx.setLineDash(tirets); ctx.beginPath();
@@ -165,7 +171,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
     ctx.fillStyle = COULEURS.texte; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
   }
-  function dessiner(vue, camera, etat, solidite) {
+  function dessiner(vue, camera, etat, solidite, besoins) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
     const w = Math.max(1, Math.round(L * dpr)), h = Math.max(1, Math.round(H * dpr));
     if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
@@ -192,6 +198,22 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         }
       }
     }
+    // (J3, § 2.2) la lentille Besoins : une case de la teinte de sa satisfaction en P sur chaque cellule du joueur, et un
+    // point pâle dont l'aire suit son stock de P (rapporté au plus grand stock à l'écran)
+    optionsActe2.besoins = besoins;
+    const A2 = couchesActe2(vue, etat, camera, optionsActe2).besoins;
+    if (A2) {
+      const Cb = A2.cellules;
+      for (let k = 0; k < Cb.length; k++) { const c = Cb[k]; ctx.fillStyle = c.teinte; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }
+      if (A2.stockMax > 0) {
+        ctx.fillStyle = COULEURS.stock; ctx.beginPath();
+        for (let k = 0; k < Cb.length; k++) {
+          const c = Cb[k], r = 0.35 * c.l * Math.sqrt(Math.max(0, c.stock) / A2.stockMax);
+          if (r >= 0.5) { ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); }
+        }
+        ctx.fill();
+      }
+    }
     optionsCouches.solidite = solidite;
     const C = couchesJ2(vue, etat, camera, optionsCouches);
     for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
@@ -215,6 +237,18 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ctx.setLineDash(PLEIN);
   }
 
+  // Un bouton de décision de la feuille ; (J3, § 2.3) avec son aperçu sous son nom (les crans de la Retenue : le plafond,
+  // puis N* du cran, décision 82 d) et, s'il est le cran tenu, data-tenu à 1.
+  function decisionDe(x) {
+    const b = bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom));
+    if (x.apercu !== undefined) {
+      creer('span', 'apercu', 'apercu', b).textContent = x.apercu;
+      if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = x.apercuEquilibre;
+      b.setAttribute('data-tenu', x.tenu ? '1' : '0'); b.setAttribute('aria-pressed', x.tenu ? 'true' : 'false');
+    }
+    return b;
+  }
+
   // ---------------------------------------------------------------- l'image
   // (contre-épreuve du lot C2) les clés des listes refaites (décisions, crans, cartes, profil, addition du fantôme) sont
   // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
@@ -229,9 +263,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
 
   /**
    * Pose le modèle du J2 (`m` : modeleHud avec notions) ; `vue`, `camera`, `etat` (controle.etat()) ; options : { solidite
-   * (0, 1, 2), fantome (le résultat lu au champ 31 par observer, ou null), carteResultat }.
+   * (0, 1, 2), besoins (J3 : le lieu ouvre la lentille Besoins), fantome (le résultat lu au champ 31 par observer, ou null), carteResultat }.
    */
-  function image(m, vue, camera, etat, { solidite = 0, carteResultat = null } = {}) {
+  function image(m, vue, camera, etat, { solidite = 0, besoins = false, carteResultat = null } = {}) {
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
@@ -244,9 +278,21 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
     ouvrir(cleDecisions);
-    for (let k = 0; k < D.length; k++) { poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); }
-    if (fermer(cleDecisions)) listeDecisions.replaceChildren(...D.map(x => bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom))));
-    montrer(decisions, D.length > 0 && !m.fantome);
+    let grille = false;
+    for (let k = 0; k < D.length; k++) {
+      poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu);
+      if (D[k].apercu !== undefined) grille = true;
+    }
+    // (décision 82 f) [Appel] de la feuille du gisement à colonie, après les crans
+    const ap = m.feuille && m.feuille.appel ? m.feuille.appel : null;
+    poser(cleDecisions, ap !== null ? ap.texte : null);
+    if (fermer(cleDecisions)) {
+      if (ap !== null) listeDecisions.replaceChildren(...D.map(decisionDe), decisionDe(ap));
+      else listeDecisions.replaceChildren(...D.map(decisionDe));
+    }
+    // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
+    if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : '0');
+    montrer(decisions, (D.length > 0 || ap !== null) && !m.fantome);
     // le panneau Pouls
     const rangees = m.pouls ? m.pouls.rangees : AUCUNE;
     montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);
@@ -312,7 +358,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           e.style.left = px(c.x); e.style.top = px(c.y); e.style.width = px(c.l); e.style.height = px(c.h);
           if (P.focus === c.k) e.style.borderColor = '#ece5d0';
           const n = creer('div', null, null, e); n.textContent = c.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
-          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (A ou B) : la toucher ouvre la
+          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (B, l'allèle : décision 93 c du J2) : la toucher ouvre la
           // carte comme ailleurs sur elle ; la bascule A et B se fait sur la planche de la carte en grand
           if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = c.revers; r.style.marginBottom = '6px'; }
           if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = c.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
@@ -349,7 +395,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       prendre.disabled = !P.prendre.actif;
       montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
     }
-    if (vue && camera) dessiner(vue, camera, etat, solidite);
+    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins);
   }
 
   // (décision 92 d) Remplit la carte en grand `G` (piocheModele : place, cote, carte) : nom, revers, aperçu, la table des
@@ -384,12 +430,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // ---------------------------------------------------------------- les cartes pleines
   function remplir(carte, elements) { carte.replaceChildren(...elements); }
   const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
-  function cacher() { for (const e of [titre, fin, acte]) montrer(e, false); montree = null; }
-  /** La carte de titre du lieu (`t` : seance.carteTitre()) ; [Continuer] s'il y a une sauvegarde. */
+  function cacher() { for (const e of [titre, fin, acte, aide]) montrer(e, false); montree = null; }
+  /** La carte de titre du lieu (`t` : seance.carteTitre()) ; [Continuer] s'il y a une sauvegarde ; [Gestes] ouvre l'aide. */
   function montrerTitre(t, { sauvegarde = false } = {}) {
     const boutons = creer('div', 'boutons');
     if (sauvegarde) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.reprendre());
     bouton(null, 'commencer', boutons, ETIQUETTES.commencer, () => A.commencer());
+    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }));
     const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
     cacher(); montrer(titre, true); montree = 'titre';
@@ -412,5 +459,21 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(acte, true); montree = 'acte';
   }
-  return { disposer, image, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, cacher, carteMontree: () => montree, disposition: () => d };
+  /**
+   * (Décision 93 a du J2) L'aide des gestes : « Les gestes », une ligne par geste de AIDE_GESTES (dans son ordre), et
+   * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache).
+   */
+  function montrerAide(retour = cacher) {
+    const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
+    const lignes = creer('div', 'lignes');
+    for (const [cle, t] of Object.entries(AIDE_GESTES)) {
+      const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = t;
+      l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
+    }
+    const boutons = creer('div', 'boutons');
+    bouton(null, 'fermer', boutons, texteBouton('fermer'), () => retour());
+    remplir(aide, [h, lignes, boutons]);
+    cacher(); montrer(aide, true); montree = 'aide';
+  }
+  return { disposer, image, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, carteMontree: () => montree, disposition: () => d };
 }

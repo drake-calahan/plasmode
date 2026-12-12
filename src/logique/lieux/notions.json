@@ -4,20 +4,18 @@
     "criteres": { "appel": ["J1-02", "J2-33"] },
     "regles": { "appel": "fin" } },
   { "nom": "detour", "neuves": ["cran", "poussee"], "aides": ["rendre"],
-    "necessite": {
-      "cran": "Au Calme, cran de départ, l'Anneau de la roche maigrit en Pont, que le scalpel coupe. Seul un second chemin tenu au Franc ou au Fort garde F3 relié",
-      "poussee": "Trésor plein vers 4:40 : le puits s'éteint. F3 est placé pour que la croissance seule le relie après 6:12, et la Poussée de 40 S avant" },
-    "criteres": { "cran": ["J2-33", "J2-41"], "poussee": ["J2-33", "J2-41"] },
-    "regles": { "cran": "observateur", "poussee": "plafondActeI" } },
+    "necessite": {},
+    "criteres": {},
+    "regles": { "cran": "observateur", "poussee": "acte" } },
   { "nom": "contact", "neuves": ["coupe", "morsure", "traiter"], "aides": [],
     "necessite": {
-      "coupe": "Le cœur d'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce pas avant la ronde 4",
+      "coupe": "Le cœur d'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce presque jamais avant la fin datée",
       "morsure": "Une voisine du cœur d'Azur tient 1,25 en systole : sans Morsure, la mettre à merci demande φ ≥ 5,6 ; avec elle, φ 1 suffit (pression 1,33)",
       "traiter": "Seul Dévorer ôte d'un coup toutes les cellules d'Azur ; seul Épargner porte son Humeur à +3, Troc et Tribut étant fermés" },
-    "criteres": { "coupe": ["J2-33", "J2-41"], "morsure": ["J2-33", "J2-41"], "traiter": ["J2-33", "J2-41"] },
+    "criteres": { "coupe": ["J2-33", "J2-41"], "morsure": ["J2-41"], "traiter": ["J2-33", "J2-41"] },
     "regles": { "coupe": "murs.anneaux", "morsure": "rivales", "traiter": "actes" } },
   { "nom": "lampe", "neuves": ["curiosite"], "aides": ["garde"],
     "necessite": {
-      "curiosite": "Vigilance de départ 8. Au cran 1, les exploratrices portent ta part visible à 24 % dès la ronde 1, soit 2 points, et la lampe tombe. Au cran 0, non (données du lieu)" },
+      "curiosite": "Au cran 1, tes cellules en quête trouvent le garde-manger sans odeur (F6) à 16 cellules ; il faut l'avoir touché pour gagner. Au cran 0, il ne se révèle jamais" },
     "criteres": { "curiosite": ["J2-33", "J2-41"] },
-    "regles": { "curiosite": "vigilanceDepart" } } ] }
+    "regles": { "curiosite": "revelerParExploratrices" } } ] }

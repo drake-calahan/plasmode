@@ -288,12 +288,15 @@ test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700
   }
 });
 
-test('J2-46 : l\'état creux est de version 3 et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
-  assert.equal(VERSION_CREUX, 3);
+// Refondu au lot C1 du jalon 3 (J3-02 : les champs de l'acte II entrent dans l'état creux, version 4 ; les versions 1 à 3 se
+// relisent) ; la forme d'avant : « l'état creux est de version 3 … assert.equal(VERSION_CREUX, 3) … getUint32(4, true), 3,
+// 'versionEtat 3 à l'en-tête' ». La propriété éprouvée (sK gardé tel quel, l'empreinte ne le lit pas) est inchangée.
+test('J2-46 : l\'état creux est de version 4 (3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
+  assert.equal(VERSION_CREUX, 4);
   const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
   avancerPartie(P, 2700, { auDela: true });
   const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 3, 'versionEtat 3 à l\'en-tête');
+  assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4 à l\'en-tête');
   const R = restaurerPartie(LIEUX.contact, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 2700) });
   const a = mondeDe(P).travail.sK, b = mondeDe(R).travail.sK;
   assert.equal(b.length, a.length);
@@ -313,8 +316,54 @@ test('J2-46 : un état de version 2 (Premier contact, tic 1 000, tests/donnees/s
   const r = decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });
   assert.equal(new DataView(r.etat).getUint32(4, true), 2, 'versionEtat 2');
   assert.deepEqual({ nom: r.nom, tic: r.tic }, { nom: 'contact', tic: 1000 });
-  const d = premierContact(), R = restaurerPartie(LIEUX.contact, r.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
-  assert.equal(empreintePartie(R), d.empreintes[99], 'empreinte du journal au tic 1 000');
-  avancerPartie(R, 600, { auDela: true });
-  assert.equal(empreintePartie(R), d.empreintes[159], 'empreinte du journal au tic 1 600');
+  // Refondu par la décision 72 du J3 : l'état de version 2 porte l'état du lieu de son temps, fin datée à 7 200 comprise
+  // (monde.etat.lieu.fin, que l'empreinte hache) ; contact.json finit désormais à 6 000 et le journal j2-contact-g1,
+  // réenregistré sous cette fin avec les mêmes commandes, porte d'autres empreintes. L'état relu se compare donc à la partie
+  // du journal rejouée sous la fin de 7 200, écrite ici (contact7200), aux tics 1 000 et 1 600. Ancienne forme :
+  // R restauré sous LIEUX.contact, comparé à d.empreintes[99] puis d.empreintes[159].
+  // (Commentaire corrigé par la décision 76 (h) du J3, mineur m1 de contre-t5.md : contact7200 ne fait rien à R, l'état
+  // restauré garde la fin de sa sauvegarde, quel que soit le lieu passé à restaurerPartie (la sauvegarde fait foi) ; il
+  // ne sert qu'à Q, la partie neuve rejouée du journal, qui doit se jouer sous la fin de 7 200 de la sauvegarde. Essai de
+  // la règle : « décision 76 (h) du J3 », plus bas.)
+  const contact7200 = { ...LIEUX.contact, fin: 7200 };
+  const d = premierContact(), R = restaurerPartie(contact7200, r.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
+  const Q = creerPartie(contact7200, { graine: d.graine, journal: d.journal });
+  avancerPartie(Q, 1000, { auDela: true });
+  assert.equal(empreintePartie(R), empreintePartie(Q), 'empreinte de la partie du journal au tic 1 000 (fin de 7 200)');
+  avancerPartie(R, 600, { auDela: true }); avancerPartie(Q, 600, { auDela: true });
+  assert.equal(empreintePartie(R), empreintePartie(Q), 'empreinte de la partie du journal au tic 1 600 (fin de 7 200)');
+});
+
+// Décision 76 (h) du J3 : une partie reprend la fin de son état sauvegardé (la sauvegarde fait foi, comme pour toute
+// donnée de lieu figée au départ). La sauvegarde du J2 (version 2, Premier contact au tic 1 000, faite sous la fin de
+// 7 200) restaurée sous contact.json d'aujourd'hui (fin 6 000) garde la fin de 7 200 : jouée sans commande, elle passe le
+// tic 6 000 en cours et finit gagnée au tic 6 290 (sous la fin de 6 000, elle aurait été perdue au tic 5 999). Une partie
+// neuve prend la fin de contact.json : 6 000 ; le novice privé de Trancher (graine 1) y perd par la fin datée au tic 5 999.
+// Et l'état d'une partie neuve, restauré avec un lieu à 7 200, garde 6 000. Mutation : restaurerPartie qui relit la fin
+// dans le lieu passé (monde.etat.lieu.fin = source.fin après restaurer) fait échouer cet essai.
+test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa fin de 7 200 (la sauvegarde fait foi) ; une partie neuve finit à 6 000', { timeout: 120000 }, async () => {
+  const { creerExpertPrive } = await import('../tools/arene-j2.mjs');
+  assert.equal(LIEUX.contact.fin, 6000);
+  const brut = readFileSync(new URL('./donnees/sauvegarde-j2-contact-v2.plsm', import.meta.url));
+  const r = decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });
+  const R = restaurerPartie(LIEUX.contact, r.etat, { queue: [] });
+  assert.equal(mondeDe(R).etat.lieu.fin, 7200, 'la fin relue est celle de la sauvegarde');
+  avancerPartie(R, 6001 - mondeDe(R).tic);
+  assert.equal(etatPartie(R).etat, 'enCours', 'au tic 6 001, la partie restaurée est encore en cours');
+  while (etatPartie(R).etat === 'enCours' && mondeDe(R).tic < 7300) avancerPartie(R, 10);
+  const fR = etatPartie(R);
+  assert.deepEqual([fR.etat, fR.tic, fR.cause], ['gagne', 6290, 'objectif'], 'gagnée après 6 000, sous sa fin de 7 200');
+  // une partie neuve : la fin de contact.json, 6 000 ; le novice privé de Trancher, graine 1, perd par la fin datée
+  const Q = creerPartie(LIEUX.contact, { graine: 1 });
+  assert.equal(mondeDe(Q).etat.lieu.fin, 6000);
+  const X = creerExpertPrive(1, ['coupe']);
+  while (etatPartie(Q).etat === 'enCours' && mondeDe(Q).tic < 7300) { X.avant(Q); if (avancerPartie(Q, 1) === 0) break; X.apres(Q); }
+  const fQ = etatPartie(Q);
+  assert.deepEqual([fQ.etat, fQ.tic, fQ.cause], ['perdu', 5999, 'finDatee'], 'partie neuve : fin datée au tic 5 999');
+  // l'état d'une partie neuve restauré avec un lieu à 7 200 garde 6 000 : le lieu passé n'y fait rien
+  const N = creerPartie(LIEUX.contact, { graine: 2 });
+  avancerPartie(N, 60);
+  const tampon = new ArrayBuffer(tailleEtat(N)), n = copierEtat(N, tampon);
+  const N2 = restaurerPartie({ ...LIEUX.contact, fin: 7200 }, tampon.slice(0, n), { queue: [] });
+  assert.equal(mondeDe(N2).etat.lieu.fin, 6000);
 });

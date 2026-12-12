@@ -1,0 +1,296 @@
+// J3-63 (cahier du jalon 3, partie 4 § 4) : la campagne de l'acte II. Lot L1 : le squelette, sur six lieux factices de
+// l'acte II (fabriqués sur la maille d'Éveil, comme tests/lieux-acte2.test.mjs) ; L8 rejoue ces points avec les six lieux
+// livrés. Sept points :
+//   (1) l'ordre des 10 lieux et les rangs ;
+//   (2) depuis un état porté fabriqué de fin de La lampe, et non joué, l'entrée dans Carmin garde le génome, l'expression en
+//       attente, les marques, le profil, Azur et devoresAPorter ;
+//   (3) les champs neufs passent d'un lieu au suivant : rivales[souche], lampeEvitee, fievre, habSel, marquesDepuisPioche ;
+//   (4) le Lichen de Trois cœurs reçoit l'Humeur de Mer de sel, bornée ; Azur et Carmin de L'étau reçoivent les leurs ; une
+//       rivale dévorée revient à 0 ;
+//   (5) chaque lieu part de sa goutte de 40, de 3 jetons et d'un trésor 0 en S et en P (décision 5) ;
+//   (6) une défaite n'avance pas, et [Rejouer] rend l'empreinte du tic 0 de la première entrée ;
+//   (7) le bloc de sauvegarde fait l'aller-retour avec les champs neufs, et relit un bloc du J2.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  LIEUX_ACTE_I, LIEUX_ACTE_II, LIEUX_CAMPAGNE, creerCampagne, partieDuLieu, finirLieu, rejouer, graineDuLieu,
+  ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II,
+} from '../src/jeu/campagne.js';
+import { avancerPartie, etatPartie, empreintePartie, mondeDe, instantanePartie } from '../src/jeu/partie.js';
+
+const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
+const copie = o => JSON.parse(JSON.stringify(o));
+
+const LABORANTIN = {
+  type: 'laborantin', plafond: 3, seuilNiveau: 6,
+  lampe: { fu10: 40, duree: 720, octants: 2, absorption10: 0 },
+  sel: { rayon: 12, duree: 1800 },
+  antibiotique: { rayon: 20, duree: 1800, perte10: 30 },
+};
+const NOTIONS_RIVALE = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'rendre', 'traiter', 'retenue'];
+const rivale = (souche, numero, x, gisementSous, humeur) => ({
+  souche, numero, depart: { x, y: 52 }, goutte: 40, gisementSous, jetons: 3, humeur, genome: 'sauvage', notions: NOTIONS_RIVALE,
+});
+
+// Un lieu factice de l'acte II, de nom et de rang donnés, avec ses rivales (souche 2 Azur, 3 Carmin, 4 Lichen)
+function lieuFactice(nom, rang, rivales) {
+  const d = lireJSON('eveil');
+  d.nom = nom; d.rang = rang; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
+  d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
+  d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });
+  d.gisements.push({ numero: 7, x: 70, y: 80, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });
+  d.notions = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue'];
+  d.aides = ['rendre', 'garde', 'exprimer'];
+  d.lentilles = ['flux', 'solidite', 'besoins'];
+  d.rivales = rivales;
+  d.fin = 7210;
+  d.objectif = { type: 'stock', k: 1, quantite: 100, colonies: 60, a: 7200 };
+  d.observateur = copie(LABORANTIN); d.vigilanceDepart = 0;
+  d.ambitions = rivales.length > 0 ? [1, 3, 4, 5, 6, 7] : [1, 2, 5, 6, 7];   // (ni Affamer ni Bon voisin sans rivale)
+  d.marquesOffertes = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17, 18, 21]; d.pioche = true;
+  return d;
+}
+const RIVALES_FACTICES = {
+  carmin: [rivale(3, 2, 86, 6, 2)],
+  merdesel: [rivale(4, 2, 86, 6, 1)],
+  fievre: [],
+  troiscoeurs: [rivale(4, 2, 86, 6, -1)],
+  dedale: [],
+  etau: [rivale(2, 2, 86, 6, 1), { ...rivale(3, 3, 70, 7, 2), depart: { x: 70, y: 80 } }],
+};
+const LIEUX = {
+  ...Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lireJSON(n)])),
+  ...Object.fromEntries(LIEUX_ACTE_II.map((n, a) => [n, lieuFactice(n, 4 + a, RIVALES_FACTICES[n])])),
+};
+
+/** Une issue fabriquée (l'issue posée à la main, comme la règle du lieu la poserait). */
+function issue(P, etat, cause) {
+  const I = mondeDe(P).etat.lieu.issue;
+  I.etat = etat; I.cause = cause; I.tic = mondeDe(P).tic;
+}
+const tresor = (o, k) => { let s = 0; for (const c of o.etat.coeurs) s += c.tresor[k]; return s; };
+const rivaleDe = (m, souche) => m.organismes.find((o, a) => a > 1 && o && o.etatJ2 && o.etatJ2.souche === souche) ?? null;
+/** Un état porté fabriqué de fin de La lampe (forme du J2, plus les champs neufs que La lampe et la pioche écrivent). */
+const porteFinLampe = () => ({
+  genome: [1, 0, 2, 0, 0, 0, 0, 0],
+  expressionEnAttente: { locus: 2, allele: 1 },
+  marques: [0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 1, 0],
+  profil: [4, 2, 1, 3, 5, 0, 1, 1, 0, 2, 1, 0],
+  azur: { sort: 'epargnee', humeur: 3 },
+  devoresAPorter: 1,
+  lampeEvitee: 1,
+  marquesDepuisPioche: 4,
+});
+/** La campagne entrée à Carmin (rang 4) avec un état porté de fin de La lampe. */
+function aCarmin(graine = 3, porte = porteFinLampe()) {
+  const c = creerCampagne({ graine, lieux: LIEUX });
+  c.rang = 4; c.porte = porte;
+  return c;
+}
+/** Pose hab à v sur les cellules du joueur (l'habituation fabriquée d'un lieu non joué). */
+function poserHab(m, v) { const o = m.organismes[1]; for (let a = 0; a < o.n; a++) m.hab[o.liste[a]] = v; }
+
+test('J3-63 (1) : l\'ordre des 10 lieux et les rangs (acte I 0 à 3, acte II 4 à 9) ; la graine du lieu reste celle du J2 ; après L\'étau, plus de lieu', () => {
+  assert.deepEqual([...LIEUX_ACTE_II], ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'dedale', 'etau']);
+  assert.deepEqual([...LIEUX_CAMPAGNE], [...LIEUX_ACTE_I, ...LIEUX_ACTE_II]);
+  assert.equal(LIEUX_CAMPAGNE.length, 10);
+  const c = creerCampagne({ graine: 5, lieux: LIEUX }), vus = [];
+  for (let r = 0; r < 10; r++) {
+    const P = partieDuLieu(c), s = instantanePartie(P);
+    vus.push(s.lieu);
+    assert.equal(s.graine, graineDuLieu(5, r), `${s.lieu} : graine du lieu de rang ${r}`);
+    assert.equal(mondeDe(P).etat.acte, r < 4 ? 1 : 2, `${s.lieu} : acte`);
+    issue(P, 'gagne', 'objectif');
+    finirLieu(c, P);
+    assert.equal(c.rang, r + 1);
+  }
+  assert.deepEqual(vus, [...LIEUX_CAMPAGNE]);
+  assert.equal(partieDuLieu(c), null, 'fin de l\'acte II : plus de lieu (carte de fin d\'acte, partie 5)');
+  // sans les données de l'acte II, la campagne du J2 finit à La lampe (rang 4), comme au J2
+  const j2 = creerCampagne({ graine: 5, lieux: Object.fromEntries(LIEUX_ACTE_I.map(n => [n, LIEUX[n]])) });
+  j2.rang = 4; j2.porte = porteFinLampe();
+  assert.equal(partieDuLieu(j2), null);
+  // des données au mauvais rang sont refusées
+  const faux = creerCampagne({ graine: 5, lieux: { ...LIEUX, carmin: LIEUX.merdesel } });
+  faux.rang = 4; faux.porte = porteFinLampe();
+  assert.throws(() => partieDuLieu(faux), TypeError);
+});
+
+test('J3-63 (2) : depuis un état porté fabriqué de fin de La lampe, non joué, l\'entrée dans Carmin garde génome, expression en attente, marques, profil, Azur et devoresAPorter', () => {
+  const c = aCarmin(), P = partieDuLieu(c), m = mondeDe(P), o1 = m.organismes[1], f = porteFinLampe();
+  assert.equal(m.tic, 0);
+  assert.equal(instantanePartie(P).lieu, 'carmin');
+  assert.deepEqual(Array.from(o1.genome), f.genome);
+  assert.deepEqual(o1.etatJ2.expressionEnAttente, f.expressionEnAttente);
+  assert.deepEqual(Array.from(o1.marques), f.marques);
+  assert.deepEqual(Array.from(o1.profil), f.profil);
+  assert.equal(m.etatJ2.observateur.devoresAPorter, 1);
+  issue(P, 'gagne', 'objectif');
+  finirLieu(c, P);
+  assert.equal(c.rang, 5);
+  assert.deepEqual(c.porte.genome, f.genome);
+  assert.deepEqual(c.porte.expressionEnAttente, f.expressionEnAttente);
+  assert.deepEqual(c.porte.marques, [0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 1, 0], 'les marques du lieu repartent de 0, celles de la campagne passent');
+  assert.deepEqual(c.porte.profil, f.profil);
+  assert.deepEqual(c.porte.rivales[2], { sort: 'epargnee', humeur: 3 }, 'Azur, absente de Carmin, passe telle quelle');
+  assert.deepEqual(c.porte.azur, { sort: 'epargnee', humeur: 3 }, 'azur (le champ du J2) suit rivales[2]');
+  assert.equal(c.porte.devoresAPorter, 1);
+  assert.ok(Object.isFrozen(c.porte) && Object.isFrozen(c.porte.rivales) && Object.isFrozen(c.porte.rivales[3]));
+});
+
+test('J3-63 (3) : les champs neufs passent d\'un lieu au suivant (rivales[souche], lampeEvitee, fievre, habSel, marquesDepuisPioche)', () => {
+  const c = aCarmin(7, { ...porteFinLampe(), fievre: 2 });
+  for (let r = 4; r < 10; r++) {
+    const P = partieDuLieu(c), m = mondeDe(P), nom = LIEUX_ACTE_II[r - 4], h = (r - 3) / 8;
+    poserHab(m, h);
+    issue(P, 'gagne', 'objectif');
+    finirLieu(c, P);
+    const p = c.porte;
+    assert.equal(p.lampeEvitee, 1, `${nom} : lampeEvitee`);
+    assert.equal(p.fievre, 2, `${nom} : fievre`);
+    assert.equal(p.marquesDepuisPioche, 4, `${nom} : marquesDepuisPioche (sans remise à 0 au changement de lieu, partie 3 § 2.5)`);
+    assert.equal(p.habSel, Math.fround(h), `${nom} : habSel = habMoyenne à la fin du lieu`);
+    assert.deepEqual(Object.keys(p.rivales).sort(), ['2', '3', '4'], `${nom} : rivales par souche`);
+    if (r < 5) assert.equal(p.rivales[4], null, `${nom} : le Lichen pas encore rencontré`);
+  }
+  assert.deepEqual(c.porte.rivales[3], { sort: null, humeur: 2 }, 'Carmin de L\'étau (Humeur de ses données, non touchée)');
+  assert.deepEqual(c.porte.rivales[4], { sort: null, humeur: 1 }, 'le Lichen : l\'Humeur 1 de Mer de sel, reçue à Trois cœurs (dont les données disent −1)');
+  // sans valeur portée, les champs neufs valent 0 (aucun) à la sortie de Carmin
+  const d = aCarmin(7, { ...porteFinLampe(), lampeEvitee: undefined, marquesDepuisPioche: undefined });
+  const P = partieDuLieu(d); issue(P, 'gagne', 'objectif'); finirLieu(d, P);
+  assert.equal(d.porte.lampeEvitee, 0); assert.equal(d.porte.fievre, 0); assert.equal(d.porte.marquesDepuisPioche, 0);
+});
+
+test('J3-63 (4) : le Lichen de Trois cœurs reçoit l\'Humeur de Mer de sel, bornée à [−5 ; +5] ; Azur et Carmin de L\'étau reçoivent les leurs ; une rivale dévorée revient à 0', () => {
+  for (const [hMer, attendu] of [[9, 5], [-8, -5], [3, 3]]) {
+    const c = aCarmin(11);
+    // Carmin : Humeur 4, puis dévorée (cellules à 0, touchée, un dévoré à porter) ; une seconde campagne la garde vivante
+    let P = partieDuLieu(c), m = mondeDe(P);
+    const ca = rivaleDe(m, 3);
+    ca.humeur[0] = 4;
+    issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+    assert.deepEqual(c.porte.rivales[3], { sort: null, humeur: 4 }, 'Carmin vivante : son Humeur');
+    // Mer de sel : le Lichen à hMer
+    P = partieDuLieu(c); m = mondeDe(P);
+    rivaleDe(m, 4).humeur[0] = hMer;
+    issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+    assert.deepEqual(c.porte.rivales[4], { sort: null, humeur: attendu }, `Mer de sel : ${hMer} borné à ${attendu}`);
+    P = partieDuLieu(c); issue(P, 'gagne', 'objectif'); finirLieu(c, P);   // La fièvre, sans rivale
+    P = partieDuLieu(c); m = mondeDe(P);
+    assert.equal(rivaleDe(m, 4).humeur[0], attendu, 'le Lichen de Trois cœurs reçoit l\'Humeur de Mer de sel');
+    issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+    P = partieDuLieu(c); issue(P, 'gagne', 'objectif'); finirLieu(c, P);   // Le dédale
+    P = partieDuLieu(c); m = mondeDe(P);
+    assert.equal(instantanePartie(P).lieu, 'etau');
+    const az = rivaleDe(m, 2), cb = rivaleDe(m, 3);
+    assert.equal(az.humeur[0], 3, 'Azur de L\'étau : l\'Humeur portée depuis Premier contact');
+    assert.equal(az.etatJ2.epargnee, true, 'Azur épargnée le reste');
+    assert.equal(cb.humeur[0], 4, 'Carmin de L\'étau : l\'Humeur portée depuis Carmin');
+  }
+  // une rivale dévorée revient à 0 : Carmin dévorée à Carmin, son Humeur 4 n'arrive pas à L'étau (ses données disent 2)
+  const c = aCarmin(13);
+  let P = partieDuLieu(c), m = mondeDe(P);
+  const ca = rivaleDe(m, 3);
+  ca.humeur[0] = 4; ca.n = 0; ca.etatJ2.touchees = 1; m.etatJ2.observateur.devoresAPorter = 2;
+  issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+  assert.deepEqual(c.porte.rivales[3], { sort: 'devoree', humeur: 0 }, 'dévorée : Humeur 0');
+  for (let r = 5; r < 9; r++) { P = partieDuLieu(c); issue(P, 'gagne', 'objectif'); finirLieu(c, P); }
+  m = mondeDe(partieDuLieu(c));
+  assert.equal(rivaleDe(m, 3).humeur[0], 0, 'Carmin de L\'étau : Humeur 0');
+});
+
+test('J3-63 (5) : chaque lieu de l\'acte II part de sa goutte de 40, de 3 jetons libres et d\'un trésor 0 en S et en P, état porté ou non', () => {
+  for (let r = 4; r < 10; r++) for (const porte of [null, porteFinLampe()]) {
+    const c = creerCampagne({ graine: 2, lieux: LIEUX });
+    c.rang = r; c.porte = porte;
+    const P = partieDuLieu(c), m = mondeDe(P), o1 = m.organismes[1], nom = LIEUX_CAMPAGNE[r];
+    assert.equal(m.tic, 0, nom);
+    assert.equal(o1.n, 40, `${nom} : goutte`);
+    assert.equal(tresor(o1, 0), 0, `${nom} : trésor S`);
+    assert.equal(tresor(o1, 1), 0, `${nom} : trésor P`);
+    assert.equal(o1.etat.jetons.length, 3, `${nom} : 3 jetons`);
+    assert.ok(o1.etat.jetons.every(j => j.etat === 0), `${nom} : jetons libres`);
+    assert.equal(etatPartie(P).etat, 'enCours');
+  }
+});
+
+test('J3-63 (6) : une défaite n\'avance pas ; [Rejouer] rend l\'empreinte du tic 0 de la première entrée', () => {
+  const c = aCarmin(4), porte0 = c.porte;
+  const P = partieDuLieu(c), e0 = empreintePartie(P);
+  avancerPartie(P, 30);
+  assert.notEqual(empreintePartie(P), e0);
+  assert.throws(() => finirLieu(c, P), RangeError, 'partie en cours');
+  issue(P, 'perdu', 'plusDeCellule');
+  finirLieu(c, P);
+  assert.equal(c.rang, 4, 'une défaite n\'avance pas');
+  assert.equal(c.essais, 1);
+  assert.equal(c.porte, porte0, 'l\'état porté ne change pas');
+  const R = rejouer(c);
+  assert.equal(mondeDe(R).tic, 0);
+  assert.equal(empreintePartie(R), e0, '[Rejouer] : l\'empreinte du tic 0 de la première entrée');
+  avancerPartie(R, 10); issue(R, 'perdu', 'finDatee'); finirLieu(c, R);
+  assert.equal(c.essais, 2);
+  assert.equal(empreintePartie(rejouer(c)), e0);
+});
+
+test('J3-63 (7) : le bloc de campagne de l\'acte II fait l\'aller-retour avec les champs neufs, et relit un bloc du J2', () => {
+  assert.equal(TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE + 14, 'le bloc du J2 (58 octets), puis 14 octets (version, trois rivales, lampeEvitee, fievre, marquesDepuisPioche, habSel Float32)');
+  // une campagne jouée jusqu'à L'étau (rang 9), avec des valeurs fabriquées dans chaque champ neuf
+  const c = aCarmin(0xA1B2C3D4, { ...porteFinLampe(), fievre: 1 });
+  for (let r = 4; r < 9; r++) {
+    const P = partieDuLieu(c), m = mondeDe(P);
+    if (r === 4) rivaleDe(m, 3).humeur[0] = -3;
+    if (r === 5) rivaleDe(m, 4).humeur[0] = 4;
+    poserHab(m, 0.375);
+    issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+  }
+  c.essais = 513;
+  assert.equal(c.rang, 9);
+  const buf = new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II + 20), u = new Uint8Array(buf);
+  u.fill(0xEE);
+  const vue = new DataView(buf);
+  assert.equal(ecrireBlocCampagneII(c, vue, 10), 10 + TAILLE_BLOC_CAMPAGNE_II, 'rend la fin du bloc');
+  assert.ok(u.subarray(0, 10).every(x => x === 0xEE) && u.subarray(10 + TAILLE_BLOC_CAMPAGNE_II).every(x => x === 0xEE), 'rien hors du bloc');
+  const r = lireBlocCampagneII(vue, 10, { lieux: LIEUX });
+  assert.deepEqual({ ...r, porte: null }, { ...c, porte: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(r.porte)), JSON.parse(JSON.stringify(c.porte)));
+  assert.deepEqual(r.porte.rivales[3], { sort: null, humeur: -3 });
+  assert.deepEqual(r.porte.rivales[4], { sort: null, humeur: 4 });
+  assert.equal(r.porte.habSel, 0.375);
+  assert.equal(r.porte.fievre, 1); assert.equal(r.porte.lampeEvitee, 1); assert.equal(r.porte.marquesDepuisPioche, 4);
+  assert.equal(empreintePartie(partieDuLieu(r)), empreintePartie(partieDuLieu(c)), 'la campagne relue rend la même partie');
+  // tous les sorts (aucun, dévorée, épargnée, éteinte, fusionnée) font l'aller-retour, et « jamais rencontrée » (null)
+  { const d = { ...c, porte: { ...c.porte, rivales: { ...c.porte.rivales, 3: null } } };
+    ecrireBlocCampagneII(d, vue, 0); assert.equal(lireBlocCampagneII(vue, 0).porte.rivales[3], null, 'jamais rencontrée'); }
+  for (const sort of [null, 'devoree', 'epargnee', 'eteinte', 'fusionnee']) {
+    const h = sort === 'devoree' || sort === 'fusionnee' ? 0 : -5;
+    const d = { ...c, porte: { ...c.porte, rivales: { ...c.porte.rivales, 4: { sort, humeur: h } } } };
+    ecrireBlocCampagneII(d, vue, 0);
+    assert.deepEqual(lireBlocCampagneII(vue, 0).porte.rivales[4], { sort, humeur: h }, `sort ${sort}`);
+  }
+  // un bloc du J2 (58 octets) se relit : Azur depuis le sort et l'Humeur du J2 (rencontrée dès le rang 3), les autres
+  // rivales jamais rencontrées (null), les champs neufs à 0
+  const j2 = creerCampagne({ graine: 77, lieux: LIEUX });
+  j2.rang = 4; j2.essais = 2;
+  j2.porte = { ...porteFinLampe(), azur: { sort: 'devoree', humeur: -2 } };
+  delete j2.porte.lampeEvitee; delete j2.porte.marquesDepuisPioche;
+  const v2 = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE));
+  ecrireBlocCampagne(j2, v2, 0);
+  const r2 = lireBlocCampagneII(v2, 0, { lieux: LIEUX });
+  assert.deepEqual([r2.rang, r2.graine, r2.essais], [4, 77, 2]);
+  assert.deepEqual(r2.porte.azur, { sort: 'devoree', humeur: -2 });
+  assert.deepEqual(r2.porte.rivales[2], { sort: 'devoree', humeur: -2 });
+  assert.equal(r2.porte.rivales[3], null, 'Carmin jamais rencontrée');
+  assert.equal(r2.porte.rivales[4], null, 'le Lichen jamais rencontré');
+  assert.deepEqual([r2.porte.lampeEvitee, r2.porte.fievre, r2.porte.habSel, r2.porte.marquesDepuisPioche], [0, 0, 0, 0]);
+  assert.deepEqual(r2.porte.genome, porteFinLampe().genome);
+  assert.equal(instantanePartie(partieDuLieu(r2)).lieu, 'carmin', 'la campagne du J2 relue entre dans Carmin');
+  // un bloc faux est refusé : rang au-delà de 10, sort au-delà de 4, version inconnue, bloc trop court
+  const faux = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II));
+  ecrireBlocCampagneII(c, faux, 0);
+  faux.setUint8(0, 11); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'rang > 10');
+  faux.setUint8(0, 9); faux.setUint8(TAILLE_BLOC_CAMPAGNE + 1, 5); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'sort de 5 à 254');
+  ecrireBlocCampagneII(c, faux, 0); faux.setUint8(TAILLE_BLOC_CAMPAGNE, 9); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'version');
+  assert.throws(() => ecrireBlocCampagneII(c, new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II - 1)), 0), RangeError);
+});

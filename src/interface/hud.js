@@ -34,7 +34,7 @@ import {
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
-  TB_VERROU, OBJECTIFS,
+  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS,
 } from './lecteur-trame.js';
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
@@ -43,6 +43,9 @@ import {
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
+import { nutrimentsEnJeu, retenueDe, equilibreCran } from './vue-ecran.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT } from './textes/acte2.js';
+import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -104,7 +107,10 @@ export function cartesPioche(d, nombre, defilement = 0) {
       if (y >= 0 && y + h <= bas) cartes.push({ k, x, y, l, h });
     }
   } else {
-    const x0 = (d.largeur - 4 * l - 3 * ECART) / 2, y = Math.max(2 * ETAGE, Math.min(Math.round((d.hauteur - h) / 2), bas - h));
+    // (décision 93 c du J2, contre-d92 défaut 7) la rangée se centre sur les cartes qui tiennent dans la largeur (toutes,
+    // si elles tiennent) et non plus sur 4 : à la souris, 1 280 px, les 5 cartes centrées (248 et 50 px de marges avant)
+    const m = Math.max(1, Math.min(nombre, Math.floor((d.largeur + ECART) / (l + ECART))));
+    const x0 = (d.largeur - m * l - (m - 1) * ECART) / 2, y = Math.max(2 * ETAGE, Math.min(Math.round((d.hauteur - h) / 2), bas - h));
     for (let k = 0; k < nombre; k++) {
       const x = x0 + k * (l + ECART) - dec;
       if (x >= 0 && x + l <= d.largeur && y + h <= bas) cartes.push({ k, x, y, l, h });
@@ -237,10 +243,103 @@ function travailBandeau(b) {
  * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif). `sortie` : le bandeau
  * écrit, repris d'un appel à l'autre (ses listes aussi ; un objet neuf par défaut).
  */
-export function bandeau(vue, temps, { portrait = false, j2 = false } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null }) {
+export function bandeau(vue, temps, { portrait = false, j2 = false, nutriment = 0, disposition: d = null } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null }) {
   bandeauDans(vue, phaseDe(temps), portrait, sortie);
+  const places = d !== null ? d.places : disposition(portrait ? 369 : 823, portrait ? 905 : 707, { j2 }).places;
+  acte2Dans(vue, nutriment | 0, portrait, places, sortie);
   if (j2) immobilisesDans(vue, sortie);
   return sortie;
+}
+
+// ---------------------------------------------------------------- le bandeau à K ≥ 2 (cahier du jalon 3, partie 5 § 2.1 ; J3-86)
+
+// Les textes des puces (une table par place de puce) et des jauges (une par nutriment), gardés par ce qu'ils affichent.
+const PUCES_NUTRIMENT = [0, 1].map(() => memoire((k, surplus) => puceNutriment(NUTRIMENTS[k], surplus)));
+const JAUGES = [0, 1, 2].map(k => memoire(t => texteJauge(t, NUTRIMENTS[k])));
+/** Les icônes chiffrées `{ repus, delies }` ; leur place est une propriété non énumérable (elle se lit, sans compter
+ * dans l'égalité profonde des chiffres). */
+function iconesChiffrees() {
+  const I = { repus: 0, delies: 0 };
+  Object.defineProperty(I, 'place', { value: rect(0, 0, 0, 0), enumerable: false, writable: false });
+  return I;
+}
+
+/** La largeur de la place des icônes chiffrées en portrait (px) : deux icônes de 14 px et leurs chiffres. */
+export const LARGEUR_ICONES = 72;
+/** (Décision 82 h du J3) La largeur des icônes chiffrées sous le marqueur de menace, au portrait du J2 à K = 2 (px) : 64,
+ * la mesure à 0 px² sur le disque (72 px en couvrent 2 ; docs/v2/j3/lot-i1.md, tableau des candidats). */
+export const LARGEUR_ICONES_MENACE = 64;
+
+/**
+ * Le bandeau à K ≥ 2 (§ 2.1 ; K lu par nutrimentsEnJeu) : l'addition de l'étage 1 devient celle du nutriment choisi
+ * `nutriment` (S, 0, s'il n'est pas en jeu), le texte du trésor et l'alternance « Cœur repu » / Délié s'effacent, et
+ * `b.acte2` porte `{ K, nutriment, puces: [{ k, lettre, texte, ton, place }], jauges: [{ k, lettre, tresor, plafond, part,
+ * texte }], icones: { repus, delies, place } }` : une puce par autre nutriment (le surplus du dernier pouls arrondi, au
+ * ton de son signe : 'hausse', 'baisse', 'neutre') ; une jauge par nutriment, celle du premier cœur (le trésor du bandeau
+ * du J2), remplie à trésor sur plafond ; les icônes chiffrées : les cœurs repus dans le nutriment choisi (bit repu_k du
+ * champ 11, sur tout cœur) et les corps déliés du champ 13 (delieN). Places (`places` : celles de la disposition) :
+ * paysage, les puces à l'étage 1 après l'addition, les icônes à la place de l'alternance ; portrait, les puces à l'étage
+ * 2 de gauche (la place de l'alternance), puis les icônes ; portrait du J2 (places.menace) à K = 2 (décision 82 h du
+ * J3), la puce à l'étage 2 (la place de l'alternance, x 90) et les icônes, de LARGEUR_ICONES_MENACE px, sous le marqueur
+ * de menace ; à K = 3, les icônes à la place de l'alternance et les puces au rang sous le marqueur de menace (D1 de la
+ * contre-épreuve du lot I1 ; tranché à I6, J3-93). À K = 1, `b.acte2`
+ * vaut null et le bandeau du J2 reste.
+ * Les objets et les listes de `b.acte2` sont repris d'un appel à l'autre.
+ */
+function acte2Dans(vue, nutriment, portrait, places, b) {
+  const K = nutrimentsEnJeu(vue);
+  if (K < 2) { b.acte2 = null; return b; }
+  const a = b.acte2Gardes ?? (b.acte2Gardes = {
+    K: 2, nutriment: 0, puces: [], jauges: [], icones: iconesChiffrees(),
+    reservePuces: [0, 1].map(() => ({ k: 0, lettre: '', texte: '', ton: '', place: rect(0, 0, PUCE_TOUCHER, ETAGE) })),
+    reserveJauges: [0, 1, 2].map(k => ({ k, lettre: NUTRIMENTS[k], tresor: 0, plafond: 0, part: 0, texte: '' })),
+  });
+  const choisi = nutriment >= 0 && nutriment < K ? nutriment : 0, B = vue.bilan, C = vue.coeurs, o = BI_LARGEUR * choisi;
+  a.K = K; a.nutriment = choisi;
+  // l'addition du nutriment choisi (l'attente du premier pouls, comme au J2, quand ses termes sont tous nuls)
+  const r = rnd(B[o + BI_REVENU]) | 0, e = rnd(B[o + BI_ENTRETIEN]) | 0, p = rnd(B[o + BI_PERTES]) | 0, x = rnd(B[o + BI_ECHANGES]) | 0;
+  b.addition = vue.tic < 59 && B[o + BI_REVENU] === 0 && B[o + BI_ENTRETIEN] === 0 && B[o + BI_PERTES] === 0 && B[o + BI_ECHANGES] === 0
+    ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_COURTE(r, e, p, x) : ADDITION(r, e, p, x);
+  b.tresor = null; b.alterne = null;
+  // les puces des autres nutriments, et leurs places. (Contre-épreuve du lot I1, D1) Dans la disposition du J2, le
+  // marqueur de menace prend l'étage 2 de gauche (0 à 90 px) et l'objectif 189 à 369 px : il n'y reste que 99 px, pour une
+  // puce et les icônes (128 px). Au portrait du J2, les icônes prennent donc la place de l'alternance, comme au paysage, et
+  // les puces passent au rang sous l'étage 2, sous le marqueur de menace, de gauche à droite (Choix, au directeur :
+  // docs/v2/j3/lot-i1.md, corrections après contre-épreuve). (Décision 82 h du J3) À K = 2, la forme la plus proche du
+  // § 2.1, mesurée sans chevauchement et à 0 px² sur le disque : la puce à l'étage 2 (la place de l'alternance), les
+  // icônes de 64 px sous le marqueur de menace. K = 3 reste tel que livré, tranché à I6.
+  const A = places.addition, L = places.alterne, M = places.menace ?? null, sousMenace = portrait && M !== null;
+  const iconesSousMenace = sousMenace && K === 2;
+  let n = 0;
+  for (let k = 0; k < K; k++) {
+    if (k === choisi) continue;
+    const q = a.reservePuces[n], surplus = B[BI_LARGEUR * k + BI_SURPLUS];
+    q.k = k; q.lettre = NUTRIMENTS[k]; q.texte = PUCES_NUTRIMENT[n](k, rnd(surplus) | 0); q.ton = tonSurplus(surplus);
+    q.place.x = iconesSousMenace ? L.x : sousMenace ? M.x + n * (PUCE_TOUCHER + ECART) : portrait ? L.x + n * (PUCE_TOUCHER + ECART) : A.x + A.l + ECART + n * (PUCE_TOUCHER + ECART);
+    q.place.y = iconesSousMenace ? L.y : sousMenace ? M.y + M.h : portrait ? L.y : A.y;
+    a.puces[n++] = q;
+  }
+  tronquer(a.puces, n);
+  // les jauges du premier cœur
+  let premier = -1, repus = 0;
+  for (let h = 0; h < CO_LIGNES; h++) {
+    if (C[h * CO_LARGEUR + CO_X] < 0) continue;
+    if (premier < 0) premier = h;
+    repus += (C[h * CO_LARGEUR + CO_REPU] >> choisi) & 1;
+  }
+  for (let k = 0; k < K; k++) {
+    const j = a.reserveJauges[k], t = premier < 0 ? 0 : C[premier * CO_LARGEUR + CO_TRESOR + k], pl = premier < 0 ? 0 : C[premier * CO_LARGEUR + CO_PLAFOND + k];
+    j.tresor = t; j.plafond = pl; j.part = pl > 0 ? Math.min(1, Math.max(0, t / pl)) : 0; j.texte = JAUGES[k](Math.round(t) | 0);
+    a.jauges[k] = j;
+  }
+  tronquer(a.jauges, premier < 0 ? 0 : K);
+  const I = a.icones;
+  I.repus = repus; I.delies = Math.round(vue.delieN) | 0;
+  if (portrait && !sousMenace) { I.place.x = L.x + n * (PUCE_TOUCHER + ECART); I.place.y = L.y; I.place.l = LARGEUR_ICONES; I.place.h = ETAGE; }
+  else if (iconesSousMenace) { I.place.x = M.x; I.place.y = M.y + M.h; I.place.l = LARGEUR_ICONES_MENACE; I.place.h = ETAGE; }
+  else { I.place.x = L.x; I.place.y = L.y; I.place.l = L.l; I.place.h = L.h; }
+  b.acte2 = a;
+  return b;
 }
 
 /**
@@ -352,7 +451,9 @@ export function placeCarteGrande(d) {
 export function piocheModele(vue, d, { focus = -1, defilement = 0, planche = 'A', grande = false } = {}, chiffres = null) {
   const p = piocheDe(vue), m = marquesDe(vue);
   const cartes = cartesPioche(d, p.nombre, defilement).map(c => {
-    const k = contenuCarte(p, c.k, planche, chiffres), t = c.l - 2 * CARTE_MARGE;
+    // (décision 93 c du J2) la vignette de la petite carte montre B, l'allèle : en A, les vignettes étaient toutes la même
+    // image du sauvage ; la carte en grand garde la bascule A/B (§ 5.6)
+    const k = contenuCarte(p, c.k, 'B', chiffres), t = c.l - 2 * CARTE_MARGE;
     // la vignette de la planche : ce qui reste de la carte sous ses textes, carrée, au plus la largeur du texte
     const reste = c.h - 2 * CARTE_MARGE - CARTE_NOM - CARTE_LIGNE * (lignesTexte(k.revers, t) + lignesTexte(k.apercu, t)) - 2 * CARTE_ECART - (k.fantome ? CARTE_FANTOME : 0);
     return { ...c, ...k, vignette: Math.max(0, Math.floor(Math.min(t, reste))) };
@@ -675,6 +776,20 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       const decisions = ouverte('traiter') ? ['devorer', 'epargner'].filter(a => actes.includes(a)).map(decision) : [];
       return avec(feuilleTraiter({ souche: r.souche, reste: m ? m.decompte : 0, cellules: r.cellules, tresor: r.tresor, humeur: r.humeur }), decisions);
     }
+    case 'gisement': {
+      // (J3, lot I1, § 2.3) le gisement à colonie : champs 7 et 38 ; [Cueillir] [Récolter] [Piller] avec la notion retenue
+      const r = ligneGisement(vue, feuille.numero), l = r < 0 ? null : retenueDe(vue, r);
+      if (!l) return null;
+      const reste = vue.gisements[r * GI_LARGEUR + GI_RESTE];
+      const g = { numero: l.numero, reste, cran: l.cran, plafond: l.plafond, colonie: l.colonie, equilibre: l.equilibre, epuisement: l.epuisement, prevu: l.prevu };
+      // (décision 82 d) chaque bouton porte son plafond (RE_POULS) et son N* (RE_EQ_0 + cran, champ 38)
+      const decisions = ouverte('retenue') ? CRANS_RETENUE.map((nom, k) => {
+        const equilibre = equilibreCran(vue, r, k);
+        return { nom, texte: BOUTONS_RETENUE[nom], cran: k, plafond: RE_POULS[k], apercu: apercuRetenue(RE_POULS[k]), equilibre, apercuEquilibre: equilibreRetenue(equilibre), tenu: k === l.cran };
+      }) : [];
+      // (décision 82 f) [Appel] pose l'Appel sur le gisement : le geste du J2 à un toucher de plus, avec ou sans la Retenue
+      return { ...avec(feuilleGisement(g), decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
+    }
     case 'observateur': {
       const o = observateurDe(vue), m = marqueurMenace(vue);
       return avec(feuilleObservateur({ points: o.points, niveau: o.niveau, plafond: o.plafond, annonce: m && m.genre !== 'vigilance' ? m.texte : null, gains: o.gains, part: o.part, extraction: o.extraction }), []);
@@ -684,6 +799,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       return base ? { ...base, decisions: base.decision ? [base.decision] : [] } : null;
     }
   }
+}
+// (J3) La ligne du champ 7 du gisement de numéro `numero` (GI_NUMERO), ou −1.
+function ligneGisement(vue, numero) {
+  if (!(numero >= 0)) return -1;
+  for (let r = 0; r < GI_LIGNES; r++) if (vue.gisements[r * GI_LARGEUR + GI_NUMERO] === numero) return r;
+  return -1;
 }
 // La merci posée par toi (l'attaquante est le joueur) sur le cœur de l'organisme org : sa ligne, ou null.
 function merciDeToi(vue, org) {
@@ -904,7 +1025,7 @@ export function pucesRangee(vue, feuille) {
   if (!feuille || !Array.isArray(feuille.puces) || feuille.puces.length === 0) return [];
   return feuille.puces.slice(0, PUCES).map((p, k) => {
     const r = p.genre === 'structure' ? ligneStructure(vue, p.numero, p.t) : -1;
-    const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : r >= 0 ? nomDe(vue, r) : '';
+    const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : p.genre === 'gisement' ? PUCE_GISEMENT : r >= 0 ? nomDe(vue, r) : '';
     return { k, texte, ouverte: memeCible(p, feuille) };
   });
 }
@@ -1080,6 +1201,8 @@ const px = n => (n >= PX_MIN && n < 8192 ? PX[n - PX_MIN] : `${n}px`);
 
 // La vitesse du bouton Temps, gardée par la vitesse choisie et l'effective au dixième (garde.js).
 const AUCUNE = Object.freeze([]);   // pas d'étiquettes de la toile
+// (J3) le remplissage d'une jauge, « 0% 100% » à « 100% 100% », et les chiffres des icônes, écrits d'avance
+const POURCENTS = Array.from({ length: 101 }, (_, k) => `${k}% 100%`), CHIFFRES = tableEntiers(n => String(n), 999);
 const VITESSE = memoire((choisie, dixiemes) => texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10));
 const TRAVAUX_HUD = new WeakMap();
 function travailHud(m) {
@@ -1195,6 +1318,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
   bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau);
+  acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   m.temps.pause = pause;
   const effective = pause ? null : vitesse?.effective ?? null;
   m.temps.vitesse = VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
@@ -1275,6 +1399,12 @@ export const STYLE = `
 .hud .jeton[data-etat="verrou"] { opacity: 0.65; background: linear-gradient(to top right, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%); }
 .hud .decompte { display: block; }
 .hud .coin { font-size: 14px; letter-spacing: -0.2px; }
+.hud .nutriment { position: absolute; box-sizing: border-box; min-width: 48px; min-height: 40px; font-size: 14px; }
+.hud .nutriment[data-ton="hausse"] { color: #9be8b0; } .hud .nutriment[data-ton="baisse"] { color: #ff9a86; }
+.hud .jauges { display: inline-flex; gap: 6px; margin-right: 6px; }
+.hud .jauge { display: inline-block; min-width: 44px; padding: 2px 4px; font-size: 14px; border: 1px solid rgba(236, 229, 208, 0.32); border-radius: 4px; background-image: linear-gradient(rgba(236, 229, 208, 0.28), rgba(236, 229, 208, 0.28)); background-repeat: no-repeat; background-size: 0% 100%; }
+.hud .icones { display: flex; gap: 10px; align-items: center; }
+.hud .icone { font-size: 14px; } .hud .icone[data-icone="repus"]::before { content: "♥ "; } .hud .icone[data-icone="delies"]::before { content: "◌ "; }
 .hud .menace { padding: 3px 8px; font-size: 14px; line-height: 17px; overflow: hidden; }
 .hud .pouls, .hud .lame { font-size: 14px; }
 .hud .lame[data-armee="1"] { border-color: #ece5d0; }
@@ -1294,6 +1424,11 @@ export const STYLE = `
 .hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .feuille-j2 section.pourquoi { flex: 2 1 0; }
 .hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }
+.hud .feuille .action .apercu { display: block; font-size: 14px; font-weight: 400; opacity: 0.8; }
+.hud .feuille .action[data-tenu="1"] { box-shadow: inset 0 0 0 2px rgba(244, 234, 208, 0.9); }
+.hud .feuille-j2[data-grille="1"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
+.hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.vu { flex: 1 0 100%; }
+.hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.decision { flex: 1 0 100%; order: 2; }
 .hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
 .hud .feuille-j2[data-forme="portrait"] section.pourquoi { flex: 1 0 100%; order: 3; }
 .hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }
@@ -1411,6 +1546,13 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const alterne = creer('div', 'place etage2', 'alterne', hud);
   const tresorP = creer('div', 'place tresor', 'tresor', hud);
   const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP);
+  // (J3, § 2.1) le bandeau à K ≥ 2 : les puces des autres nutriments, les jauges du trésor, les icônes chiffrées
+  const nutrimentsP = creer('div', 'nutriments', 'nutriments', hud);
+  const jaugesP = creer('span', 'jauges', 'jauges', tresorP);
+  const iconesP = creer('div', 'place icones', 'icones', hud);
+  const iconeRepus = creer('span', 'icone', 'icone-repus', iconesP), iconeDelies = creer('span', 'icone', 'icone-delies', iconesP);
+  iconeRepus.setAttribute('data-icone', 'repus'); iconeRepus.setAttribute('aria-label', ICONES.repus);
+  iconeDelies.setAttribute('data-icone', 'delies'); iconeDelies.setAttribute('aria-label', ICONES.delies);
   const objectif = creer('div', 'place etage2', 'objectif', hud);
   const objectif1 = creer('span', 'ligne', null, objectif), objectif2 = creer('span', 'ligne', null, objectif);
   // les boutons de coin et de marge
@@ -1510,6 +1652,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     c.setAttribute('data-puce', String(k)); c.setAttribute('aria-pressed', String(p.ouverte));
     return c;
   });
+  // (J3) les puces des nutriments, gardées (la j-ième au rang j), et les jauges (la k-ième pour le nutriment k)
+  const boutonsNutriment = [], elementsJauge = [];
+  const boutonNutriment = () => { const c = bouton('place nutriment', null, null, undefined, () => controle.bouton('nutriment', c.kHud)); return c; };
   const boutonsApparitions = [];
   const boutonApparition = () => { const c = bouton('puce', null, null, undefined, () => controle.bouton('structure', c.numeroHud, c.tHud)); return c; };
   const cadre = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };   // le cadre d'une loupe
@@ -1523,6 +1668,34 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0);
     liste(jetonsP, b.jetons, memesTextes, copieTextes, fabriquerJetons);
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
+    // (J3, § 2.1) le bandeau à K ≥ 2
+    const a2 = b.acte2 ?? null;
+    montrer(nutrimentsP, a2 !== null); montrer(jaugesP, a2 !== null); montrer(iconesP, a2 !== null);
+    if (a2 !== null) {
+      montrer(tresorP, true);
+      for (let j = 0; j < a2.puces.length; j++) {
+        const q = a2.puces[j];
+        let c = boutonsNutriment[j];
+        if (c === undefined) { c = boutonNutriment(); boutonsNutriment[j] = c; }
+        if (nutrimentsP.children[j] !== c) nutrimentsP.appendChild(c);
+        c.kHud = q.k;
+        attribut(c, 'data-nutriment', q.k); attribut(c, 'data-ton', q.ton);
+        poser(c, q.texte); placer(c, q.place);
+      }
+      while (nutrimentsP.children.length > a2.puces.length) nutrimentsP.removeChild(nutrimentsP.children[nutrimentsP.children.length - 1]);
+      for (let k = 0; k < a2.jauges.length; k++) {
+        const g = a2.jauges[k];
+        let c = elementsJauge[k];
+        if (c === undefined) { c = creer('span', 'jauge'); c.setAttribute('data-jauge', String(k)); elementsJauge[k] = c; }
+        if (jaugesP.children[k] !== c) jaugesP.appendChild(c);
+        poser(c, g.texte);
+        const pc = Math.round(100 * g.part) | 0;
+        if (c.partHud !== pc) { c.partHud = pc; c.style.backgroundSize = POURCENTS[pc]; }
+      }
+      while (jaugesP.children.length > a2.jauges.length) jaugesP.removeChild(jaugesP.children[jaugesP.children.length - 1]);
+      poser(iconeRepus, CHIFFRES(a2.icones.repus)); poser(iconeDelies, CHIFFRES(a2.icones.delies));
+      placer(iconesP, a2.icones.place);
+    }
     poser(objectif1, b.objectif ? b.objectif[0] : ''); poser(objectif2, b.objectif ? b.objectif[1] : ''); montrer(objectif, b.objectif !== null);
     // les boutons
     attribut(lentille, 'aria-pressed', m.lentille.active);

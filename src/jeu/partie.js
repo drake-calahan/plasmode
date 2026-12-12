@@ -14,7 +14,7 @@ import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeD
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import {
-  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir,
+  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie,
 } from '../logique/scenes.js';
 import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
@@ -100,6 +100,15 @@ function construire(source, graine, bruitLongueur) {
     // chaque goutte
     // option disposition (J2-03) : 'base', 'permutee' ou 'tournee' (scenes.js, DISPOSITIONS_DUEL)
     case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base', souche2: source.souche2 ?? 3 }).monde; break;
+    // la scène de la colonie (J3-05, J3-06 ; J3-19 : la trame de l'acte II écrite dans une partie) : acte II, K = 2 ;
+    // options cran (0, 1, 2 ; 2, Piller, par défaut) et delta (1 à 13 ; 6 par défaut)
+    case 'colonie': {
+      const cran = source.cran ?? 2, delta = source.delta ?? 6;
+      if (!(cran === 0 || cran === 1 || cran === 2)) throw new RangeError(`partie : cran ${cran} (0, 1 ou 2)`);
+      monde = sceneColonie({ graine: g, cran, delta, bruitLongueur: bruitLongueur ?? 0.15 }).monde;
+      acte = 2;
+      break;
+    }
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
   // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif (seules les défaites les
@@ -153,11 +162,26 @@ function appliquerPorte(monde, porte) {
     if (porte.marques) o1.marques.set(porte.marques);
     if (porte.profil) o1.profil.set(porte.profil);
   }
-  if (az && porte.azur) {
+  if (monde.etat.acte >= 2) appliquerRivales(monde, porte);
+  else if (az && porte.azur) {
     if (Number.isInteger(porte.azur.humeur)) az.humeur[0] = porte.azur.humeur;
     if (porte.azur.sort === 'epargnee') az.etatJ2.epargnee = true;
   }
   if (Number.isInteger(porte.devoresAPorter)) monde.etatJ2.observateur.devoresAPorter = porte.devoresAPorter;
+}
+// À l'acte II (cahier du J3, partie 4 § 4 ; lot L1) : chaque rivale reçoit, par sa souche, le sort et l'Humeur portés
+// (rivales[souche], ou azur du J2 pour Azur quand l'état porté vient de La lampe) ; une rivale jamais rencontrée (null)
+// garde ceux de ses données.
+function appliquerRivales(monde, porte) {
+  for (let a = 2; a < monde.organismes.length; a++) {
+    const o = monde.organismes[a];
+    if (!o || !o.etatJ2 || !o.etatJ2.rivale) continue;
+    const s = o.etatJ2.souche;
+    const r = porte.rivales ? porte.rivales[s] : s === 2 ? porte.azur : null;
+    if (!r) continue;
+    if (Number.isInteger(r.humeur)) o.humeur[0] = r.humeur;
+    if (r.sort === 'epargnee') o.etatJ2.epargnee = true;
+  }
 }
 const VERROU_FORCE = 0x3fffffff;
 function forcerReglages(monde, reglagesForces) {

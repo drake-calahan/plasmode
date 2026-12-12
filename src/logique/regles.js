@@ -22,13 +22,14 @@
 // fonctions optimisées tôt (longues boucles, ou appelées à chaque tic).
 
 import { etape, ORGANISMES_MAX } from './monde.js';
-import { installerSol, effacerMucus, releverGisements } from './sol.js';
+import { installerSol, effacerMucus, releverGisements, revelerParExploratrices } from './sol.js';
 import { installerCorps } from './corps.js';
+import { horlogeInterne } from './evolution/regles-propres.js';
 import { installerPouls, battre } from './pouls.js';
 import { evaluerPointes } from './pointes.js';
 import { installerTransport, transporter } from './transport.js';
 import { installerVeines, adapterVeines } from './veines.js';
-import { ajusterTissu } from './tissu.js';
+import { ajusterTissu, installerTissusPassifs, tissusPassifs } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { installerCoeur, etapeCoeurs } from './coeur.js';
 import { installerIntention, verifierIntentions, finirVerrous, entretenirMorsures } from './intention.js';
@@ -43,6 +44,7 @@ import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
 import { fonteRendre, installerRendre } from './rendre.js';
+import { installerSel, autodigerer, habituer } from './sel.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
@@ -50,6 +52,7 @@ import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
+import { installerRetenue, repousserColonies, calculerApercusRetenue } from './retenue.js';
 
 /**
  * Point d'appel naissancePermise (appels.js) : les deux règles de l'étape 9 (§ 3.2) qui l'occupent, sans en changer
@@ -101,6 +104,10 @@ export function installerRegles(monde, options = {}) {
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
+  // les colonies et la Retenue (retenue.js, lot C2 du jalon 3) : champs d'organisme retenue et retenueSuivi, travail
+  installerRetenue(monde);
+  // le sel et l'habituation de l'acte II (sel.js ; cahier du J3, partie 4 § 2.3, lot L1) : champs sel (sol) et hab
+  installerSel(monde);
   installerPouls(monde);
   installerTransport(monde);
   installerVeines(monde);
@@ -132,6 +139,9 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
+  // J3-04 : les tissus passifs (cuirasse, grenier, gaine), au bloc 1/s, après les intentions (tissu.js) ; rien avant l'acte II
+  installerTissusPassifs(monde);
+  etape(monde, 'tissusPassifs', tissusPassifs, { periode: 10, phase: 9 });
   // J2, étape 11 : les contacts entre organismes, aux tics ≡ 1 (mod 10), avant la passe des structures de l'organisme 1
   installerContacts(monde);
   etape(monde, 'contacts', etapeContacts, { periode: 10, phase: 1 });
@@ -161,7 +171,17 @@ export function installerRegles(monde, options = {}) {
 
 function etapeLieu(monde) {
   effetsDates(monde);
+  // J3-05 (cahier du jalon 3, § 3.3, étape 3) : la repousse des colonies, après les effets datés (retenue.js)
+  repousserColonies(monde);
+  // décision 63 (b) du cahier du J3 : les gisements sansTache révélés par les exploratrices élues (sol.js)
+  revelerParExploratrices(monde);
   finirMercis(monde);
+  // lot E1 du J3 (partie 3 § 2.2) : l'Horloge interne de chaque organisme (gel à prevu − 60, manques ; regles-propres.js),
+  // avant le transport et le tissu qui lisent la zone gelée
+  const nO = monde.organismes.length;
+  for (let o = 1; o < nO; o++) if (monde.organismes[o].etatJ2 !== undefined) horlogeInterne(monde, o);
+  // J3-61 (cahier du J3, § 3.3, étape 3, en dernier) : l'autodigestion des cellules sur le sel (sel.js ; acte II)
+  autodigerer(monde);
 }
 
 function etapeTerritoires(monde) {
@@ -175,10 +195,14 @@ function etapeRivales(monde) {
 }
 
 function finDePouls(monde) {
+  // J3-61 (cahier du J3, § 3.3, étape 19, en tête ; DA-7 : après le bilan) : l'habituation au sel (sel.js ; acte II)
+  habituer(monde);
   etapeExpression(monde);
   evaluerMarques(monde);
   const nO = monde.organismes.length, sortie = monde.travail.apercus;
   for (let o = 1; o < nO; o++) calculerApercus(monde, o, sortie);
+  // J3-06 : les aperçus de la Retenue écrits pour la trame (retenue.js ; § 3.3, étape 19)
+  calculerApercusRetenue(monde);
   // les épingles de Morsure dont la cible est morte tombent, les couloirs sont recalculés (intention.js), puis l'Humeur
   entretenirMorsures(monde);
   humeurFinDePouls(monde);

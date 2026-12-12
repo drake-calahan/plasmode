@@ -1,0 +1,51 @@
+{
+ "run": 48759286397,
+ "depot": "drake-calahan/plasmode",
+ "workflow": "Essais",
+ "branche": "essais/j3-k1-essai",
+ "commit": "095648b71b67997779375aa8fd7d83baab5d1db2",
+ "evenement": "push",
+ "conclusion": "success",
+ "cree": "2026-12-11T09:59:17Z",
+ "taches": [
+  {
+   "id": 149894757488,
+   "nom": "plan",
+   "conclusion": "success",
+   "debut": "2026-12-11T09:59:20Z",
+   "fin": "2026-12-11T09:59:30Z",
+   "duree": 10
+  },
+  {
+   "id": 149894864139,
+   "nom": "essai (k1-J2-38-contact-2)",
+   "conclusion": "success",
+   "debut": "2026-12-11T09:59:33Z",
+   "fin": "2026-12-11T09:59:49Z",
+   "duree": 16
+  },
+  {
+   "id": 149894864175,
+   "nom": "essai (k1-J2-38-contact-1)",
+   "conclusion": "success",
+   "debut": "2026-12-11T09:59:33Z",
+   "fin": "2026-12-11T09:59:49Z",
+   "duree": 16
+  }
+ ],
+ "tempsCalcul": {
+  "secondes": 11.5,
+  "heuresCoeur": 0.0031944444444444446
+ },
+ "occupation": {
+  "secondes": 42,
+  "vcpu": 4,
+  "heuresCoeur": 0.04666666666666667
+ },
+ "verdicts": [],
+ "cles": {
+  "resume.txt": 2,
+  "c-J2-38-contact-scripte-2-2.jsonl": 1,
+  "c-J2-38-contact-scripte-1-1.jsonl": 1
+ }
+}

@@ -180,9 +180,14 @@ test('I5 : une ligne à la fois, 6 s chacune, dans l\'ordre de leurs événement
 test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier contact (aucun Dévorer) — porte « eteinte », page du jour 5 et carte de fin « éteinte », jamais « dévorée »', () => {
   // le bloc de Premier contact de tests/donnees/j2-campagne-g1.json, rejoué : Azur meurt au tic 6 379 sans être à merci
   // (aucun événement devore) ; le relevé de la nuit 3 (batteries.md, J2-53) lisait « Elle a dévoré la bleue » sur une telle fin
-  const J = JSON.parse(readFileSync(join(RACINE, 'tests/donnees/j2-campagne-g1.json'), 'utf8')), b = J.lieux[2];
-  assert.equal(b.lieu, 'contact');
-  const P = creerPartie(JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8')), { graine: b.graine, porte: b.porte, journal: b.journal });
+  // Refondu par la décision 72 du J3 : la fin datée de Premier contact passe à 6 000 et le Scripté porte P1 ; la campagne g1
+  // réenregistrée gagne Premier contact à 3 840, et Azur ne s'y éteint plus. Le bloc d'avant est gardé tel quel dans
+  // tests/donnees/j2-campagne-g1-contact-7200.json et rejoué sous la fin de 7 200 qu'il porte (celle de contact.json avant la
+  // décision 72). Ancienne forme : `J = JSON.parse(… 'tests/donnees/j2-campagne-g1.json' …), b = J.lieux[2]`, joué sous
+  // contact.json tel quel.
+  const b = JSON.parse(readFileSync(join(RACINE, 'tests/donnees/j2-campagne-g1-contact-7200.json'), 'utf8'));
+  assert.equal(b.lieu, 'contact'); assert.equal(b.fin, 7200);
+  const P = creerPartie({ ...JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8')), fin: b.fin }, { graine: b.graine, porte: b.porte, journal: b.journal });
   const m = mondeDe(P);
   let devore = 0;
   for (let t = 0; t < b.duree; t++) { avancerPartie(P, 1); for (const e of m.evenements) if (e.type === 'devore' && e.tic === m.tic - 1) devore++; }
@@ -202,4 +207,52 @@ test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier c
   const vue = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE));
   ecrireBlocCampagne(c, vue, 0);
   assert.equal(lireBlocCampagne(vue, 0).porte.azur.sort, 'eteinte');
+});
+
+// Décision 68 (a) du J3 : coeurSuccede (code 59 du champ 17 ; a1 le cœur, a2 la cellule, a3 l'organisme) est lu par le
+// carnet de l'acte I. Aucune ligne ne lui est attachée (la décision n'en écrit pas, et aucun texte ne s'invente : le
+// rapport de T3 en propose une au directeur) : le carnet relève les successions du joueur, dans l'ordre, avec leur
+// instant (successions()), et ignore celles d'un autre organisme ; ses lignes ne changent pas. Mutation : un carnet qui
+// ne lit pas le code 59 (ou qui lit celui d'une rivale) fait échouer cet essai.
+// (renommé par la décision 76 (d) du J3 : la ligne de la décision 74 (b) existe, l'essai la met à part. Titre d'avant :
+// « décision 68 (a) du J3 : le carnet de l'acte I lit coeurSuccede (code 59) du joueur — cœur, cellule, instant — sans
+// ligne neuve ».)
+test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59) du joueur — cœur, cellule, instant — ; aucune ligne neuve hors celle de la décision 74 (b)', () => {
+  for (const lieu of ['detour', 'contact', 'lampe']) {
+    const c = creerCarnetActe1({ lieu, grandeurs: GRANDEURS });
+    assert.equal(typeof c.successions, 'function', 'le carnet de l\'acte I rend ses successions lues');
+    assert.deepEqual(c.successions(), []);
+    c.trame(trame({ evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 2 }] }), 1, { notions: [] });
+    assert.deepEqual(c.successions(), [], 'la succession d\'un autre organisme n\'est pas celle du joueur');
+    c.trame(trame({ tic: 110, evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 1 }] }), 2, { notions: [] });
+    c.trame(trame({ tic: 120, evenements: [{ type: 59, a1: 0, a2: 53 * W + 48, a3: 1 }] }), 3, { notions: [] });
+    assert.deepEqual(c.successions(), [{ coeur: 1, cellule: 52 * W + 50, temps: 2 }, { coeur: 0, cellule: 53 * W + 48, temps: 3 }], lieu);
+    const vide = creerCarnetActe1({ lieu, grandeurs: GRANDEURS });
+    vide.trame(trame({}), 1, { notions: [] }); vide.trame(trame({ tic: 110 }), 2, { notions: [] }); vide.trame(trame({ tic: 120 }), 3, { notions: [] });
+    for (let k = 0; k < 40 * DUREE_LIGNE; k++) { c.avancer(3 + k); vide.avancer(3 + k); }
+    // (refondu par la décision 74 (b) du J3, qui attache à la première succession du joueur la ligne `<lieu>.succession` :
+    // hors d'elle, les lignes ne changent pas. Forme d'avant : « assert.deepEqual(ids(c), ids(vide), `${lieu} : les lignes
+    // ne changent pas`) ».)
+    assert.deepEqual(ids(c).filter(id => id !== `${lieu}.succession`), ids(vide), `${lieu} : les autres lignes ne changent pas`);
+  }
+});
+
+// Décision 74 (b) du J3 : la ligne du carnet pour coeurSuccede, « Un autre cœur a pris le relais. », au relevé du lexique
+// d'abord (tests/textes-j2.test.mjs). Elle sort à la première succession du joueur (code 59, a3 = 1), une fois par lieu
+// (Le détour, Premier contact, La lampe : les lieux du carnet de l'acte I, Éveil ayant le carnet du J1) ; la succession
+// d'une rivale ne la sort pas. Mutations : l'ancrage sur toute succession (a3 ignoré) ; la ligne à chaque succession ; une
+// autre voix.
+test('décision 74 (b) du J3 : la première succession du joueur sort « Un autre cœur a pris le relais. », une fois par lieu ; celle d\'une rivale, non', () => {
+  for (const lieu of ['detour', 'contact', 'lampe']) {
+    // (corrigé avant son code : la première trame de La lampe sort son conseil du tic 0, lampe.debut, qui n'est pas lu ici)
+    const sansDebut = c => ids(c).filter(id => id !== 'lampe.debut');
+    const rivale = { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 2 }] };
+    assert.deepEqual(sansDebut(jouer(lieu, [rivale, rivale])), [], `${lieu} : la succession d'une rivale ne dit rien`);
+    const c = jouer(lieu, [rivale, { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 1 }] }, { evenements: [{ type: 59, a1: 0, a2: 53 * W + 48, a3: 1 }] }]);
+    assert.deepEqual(sansDebut(c), [`${lieu}.succession`], lieu);
+    const h = c.historique.find(x => x.id === `${lieu}.succession`);
+    assert.equal(h.texte, 'Un autre cœur a pris le relais.');
+    assert.equal(h.voix, 'aparte');
+    assert.ok(h.debut >= 3 * DUREE_LIGNE, `${lieu} : après la succession du joueur (trame du temps ${3 * DUREE_LIGNE}), pas à celle de la rivale`);
+  }
 });

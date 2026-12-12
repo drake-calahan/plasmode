@@ -13,7 +13,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { lobeDe, LOBE_MAX } from '../src/interface/vue-ecran.js';
 import {
   tailleTrame, EVENEMENTS, COMMANDES, RAISONS, GENRES, TYPES_STRUCTURE, CLASSES_STRUCTURE, CAUSES_PERTE, CAUSES_DEPLACEMENT,
-  DEBORDEMENTS, OBJECTIFS, cleSelection, coderStructure, coderEtat, coderTenu, VIDE,
+  DEBORDEMENTS, OBJECTIFS, cleSelection, coderStructure, coderEtat, coderTenu, VIDE, disposition,
 } from '../src/logique/trame-format.js';
 import { lobeGras, plafondCoeur } from '../src/logique/coeur.js';
 import { tache } from '../src/logique/sol.js';
@@ -172,12 +172,22 @@ function comparer(v, monde) {
 }
 
 // Refondu au J2 (cahier du jalon 2, § 3.5) : au J1, 59·N + 9 788 octets, 647 932 à Éveil.
+// Refondu au J3 (correction de C2, J3-19 : champs 36 à 38 de l'acte II, cellulesP 12·N, tissus N, retenue 768 octets) ;
+// forme d'avant : tailleTrame = 695 220 à Éveil, un tampon de 695 219 octets refusé, trois de 695 220 acceptés. Le titre
+// garde sa forme ; la part du J2 (63·N + 13 812, 695 220) est encore vérifiée : c'est le décalage du champ 36.
 test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647 932) ; un tampon trop court est refusé', () => {
   const monde = chargerLieu(eveil(), { graine: 1 });
-  assert.equal(tailleTrame(monde.L, monde.H), 695220);
-  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695219)]), RangeError);
+  const N = monde.L * monde.H;
+  assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 63 * N + 13812);
+  assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 695220);
+  // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14580 » et « 836596 »
+  assert.equal(tailleTrame(monde.L, monde.H), 76 * N + 14964);
+  assert.equal(tailleTrame(monde.L, monde.H), 836980);
+  // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « new ArrayBuffer(836595) » refusé, trois « new ArrayBuffer(836596) » acceptés
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836979)]), RangeError);
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695220)]), RangeError);
   assert.throws(() => creerEcrivain(monde, []), RangeError);
-  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(695220), new ArrayBuffer(695220), new ArrayBuffer(695220)]));
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(836980), new ArrayBuffer(836980), new ArrayBuffer(836980)]));
 });
 
 test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {
@@ -262,4 +272,20 @@ test('trame : aux tics ≡ 9 (mod 10), lobeDe sur la trame rend pour chaque cœu
     }
   }
   assert.ok(comparaisons >= 120, `${comparaisons} comparaisons`);
+});
+
+// Décision 68 (a) du J3 : coeurSuccede (la succession d'un cœur provisoire, décision 63 e) entre dans la trame sous le code
+// 59 du champ 17, a1 = le cœur (rang dans coeurs[]), a2 = la cellule ; a3 porte l'organisme, comme les autres événements
+// d'un cœur (coeurProvisoire, coeurPerdu). Mutation : l'écarter de la trame (code absent d'EVENEMENTS, ou aucun cas dans
+// le codage) fait échouer cet essai.
+test('trame, décision 68 (a) du J3 : coeurSuccede s\'écrit au champ 17 sous le code 59 (a1 cœur, a2 cellule, a3 organisme)', async () => {
+  const { publier } = await import('../src/logique/monde.js');
+  const monde = chargerLieu(eveil(), { graine: 1 }), tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H));
+  const E = creerEcrivain(monde, [tampon]), lecteur = creerLecteur();
+  avancer(monde);
+  publier(monde, 'coeurSuccede', { org: 1, coeur: 2, cellule: 52 * monde.L + 60 });
+  const n = ecrireTrame(E, 0), v = lecteur.lire(tampon);
+  const evs = []; for (let a = 0; a < n; a++) evs.push(Array.from(v.evenements.subarray(4 * a, 4 * a + 4)));
+  assert.equal(EVENEMENTS.coeurSuccede, 59);
+  assert.deepEqual(evs.filter(e => e[0] === 59), [[59, 2, 52 * monde.L + 60, 1]], JSON.stringify(evs));
 });

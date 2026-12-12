@@ -10,6 +10,7 @@ import { auDeces, publier } from './monde.js';
 import { jetonDans, LIBRE, IMMOBILISE } from './intention.js';
 import { changerHumeur, HUMEUR } from './humeur.js';
 import { refuser } from './commandes.js';
+import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 
 /**
  * Projection sur le segment (x0, y0)–(x1, y1) de la cellule i (L : largeur de la maille), bornée à [0, 1], et carré de sa
@@ -259,6 +260,10 @@ export function couperEtranger(monde, c) {
     cicatriser(monde, cellules);
   }
   if (org.joueur && !cib.joueur) changerHumeur(monde, q, HUMEUR.coupe, 'coupe');
+  // un choc de coupe étrangère pour l'Horloge interne de la cible (lot E1 du J3, partie 3 § 2.2 ; entaille ou coupe) : la
+  // zone, le rectangle du segment élargi du rayon de coupe
+  const rc = Math.ceil(cib.P.rayonCoupe);
+  chocSubi(monde, q, CHOCS.coupe, Math.floor(x0 < x1 ? x0 : x1) - rc, Math.floor(y0 < y1 ? y0 : y1) - rc, Math.ceil(x0 > x1 ? x0 : x1) + rc, Math.ceil(y0 > y1 ? y0 : y1) + rc);
   // point 2 : le jeton immobilisé 180 tics, cause coupe
   const jeton = org.etat.jetons[j], fin = monde.tic + COUPE.immobilisation;
   jeton.etat = IMMOBILISE; jeton.fin = fin;

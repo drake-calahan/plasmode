@@ -20,9 +20,14 @@
 
 import { creerPartie, etatPartie, porteePartie, mondeDe } from './partie.js';
 import { hache } from '../logique/alea.js';
+import { habMoyenne } from '../logique/sel.js';
 
 /** Les lieux de l'acte I, dans l'ordre de textes/campagne.js. */
 export const LIEUX_ACTE_I = Object.freeze(['eveil', 'detour', 'contact', 'lampe']);
+/** Les lieux de l'acte II, rangs 4 à 9 (cahier du J3, partie 4 § 4 ; lot L1 : la liste ; les lieux viennent avec L2 à L7). */
+export const LIEUX_ACTE_II = Object.freeze(['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'dedale', 'etau']);
+/** Les 10 lieux de la campagne, rangs 0 à 9 (acte I puis acte II). */
+export const LIEUX_CAMPAGNE = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ACTE_II]);
 
 const GENOME = 8, MARQUES = 14, MARQUES_LIEU = 7, PROFIL = 12, ESSAIS_MAX = 0xffff;
 const SORTS = [null, 'devoree', 'epargnee', 'eteinte'];
@@ -62,9 +67,11 @@ export function creerCampagne({ graine = 1, lieux = null } = {}) {
  * (rang 4).
  */
 export function partieDuLieu(campagne) {
-  const { rang } = campagne;
-  if (rang >= LIEUX_ACTE_I.length) return null;
-  const nom = LIEUX_ACTE_I[rang], lieux = campagne.lieux, d = lieux ? lieux[nom] : undefined;
+  const { rang } = campagne, lieux = campagne.lieux;
+  // (acte II, lot L1 du J3 : sans les données de Carmin, la campagne du J2 finit à La lampe ; après L'étau, fin de l'acte II)
+  if (rang >= LIEUX_CAMPAGNE.length) return null;
+  if (rang >= LIEUX_ACTE_I.length && !(lieux && lieux[LIEUX_ACTE_II[0]])) return null;
+  const nom = LIEUX_CAMPAGNE[rang], d = lieux ? lieux[nom] : undefined;
   if (d === undefined || d === null) throw new TypeError(`campagne : les données du lieu « ${nom} » manquent (creerCampagne({ lieux }))`);
   if (d.nom !== nom) throw new TypeError(`campagne : les données du rang ${rang} sont celles de « ${d.nom} », non de « ${nom} »`);
   return creerPartie(d, { graine: graineDuLieu(campagne.graine, rang), porte: campagne.porte });
@@ -73,8 +80,52 @@ export function partieDuLieu(campagne) {
 const geler = p => {
   Object.freeze(p.genome); Object.freeze(p.marques); Object.freeze(p.profil); Object.freeze(p.azur);
   if (p.expressionEnAttente !== null) Object.freeze(p.expressionEnAttente);
+  if (p.rivales) { for (const s of SOUCHES_RIVALES) if (p.rivales[s]) Object.freeze(p.rivales[s]); Object.freeze(p.rivales); }
   return Object.freeze(p);
 };
+
+// ---------------------------------------------------------------- l'état porté de l'acte II (cahier du J3, partie 4 § 4)
+//
+// À la fin d'un lieu de l'acte II, l'état porté du J2 gagne (lot L1, squelette) :
+// - rivales { 2 Azur, 3 Carmin, 4 Lichen } : null tant que la rivale n'a pas été rencontrée (Choix du lot L1 : le cahier
+//   n'écrit que « sort (épargnée, dévorée, fusionnée, aucun) » ; sans cette marque, la rivale d'un lieu où elle entre pour la
+//   première fois recevrait une Humeur 0 au lieu de celle de ses données) ; sinon { sort, humeur }, l'Humeur bornée à
+//   [−5 ; +5], 0 pour une rivale dévorée ou fusionnée (§ 19). Une rivale absente du lieu garde ce que le lieu d'avant
+//   portait ; Azur, portée par le J2 dans `azur`, est rencontrée dès le rang 3 (après Premier contact) ; `azur` suit
+//   rivales[2] (forme du J2, que le bloc du J2 garde) ;
+// - lampeEvitee, fievre, marquesDepuisPioche : la valeur du lieu quand le monde l'écrit (portes de La lampe et de La fièvre,
+//   lots I5 et L4 ; marques de la partie 3, lot E3), sinon celle du lieu d'avant, 0 sans ;
+// - habSel : habMoyenne du joueur à la fin du lieu (Float32, la précision du bloc).
+const SOUCHES_RIVALES = [2, 3, 4], HUMEUR_BORNE = 5;
+const borner = h => (h > HUMEUR_BORNE ? HUMEUR_BORNE : h < -HUMEUR_BORNE ? -HUMEUR_BORNE : h);
+/** Le sort d'une rivale à la fin d'un lieu (la règle du J2 pour Azur, porteePartie, étendue à la fusion). */
+function sortDe(m, o) {
+  if (o.etatJ2.epargnee) return 'epargnee';
+  if (o.etatJ2.fusionnee === true) return 'fusionnee';
+  if (o.n === 0) return o.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte';
+  return null;
+}
+const rivaleNeutre = r => (r ? { sort: r.sort, humeur: r.sort === 'devoree' || r.sort === 'fusionnee' ? 0 : borner(r.humeur) } : null);
+/** Les rivales portées avant ce lieu : celles de l'acte II, ou Azur du J2 (rencontrée dès le rang 3). */
+function rivalesAvant(avant, rang) {
+  if (avant && avant.rivales) return avant.rivales;
+  return { 2: avant && rang >= 3 ? { sort: avant.azur.sort, humeur: avant.azur.humeur } : null, 3: null, 4: null };
+}
+function porterActeII(p, m, avant, rang) {
+  const anciennes = rivalesAvant(avant, rang), rivales = {};
+  for (const s of SOUCHES_RIVALES) {
+    let o = null;
+    for (let a = 2; a < m.organismes.length; a++) { const g = m.organismes[a]; if (g && g.etatJ2 && g.etatJ2.rivale && g.etatJ2.souche === s) { o = g; break; } }
+    rivales[s] = rivaleNeutre(o ? { sort: sortDe(m, o), humeur: o.humeur[0] } : anciennes[s]);
+  }
+  p.rivales = rivales;
+  p.azur = rivales[2] ? { ...rivales[2] } : { sort: null, humeur: 0 };
+  const l = m.etat.lieu || {};
+  for (const c of ['lampeEvitee', 'fievre', 'marquesDepuisPioche']) {
+    p[c] = Number.isInteger(l[c]) ? l[c] : avant && Number.isInteger(avant[c]) ? avant[c] : 0;
+  }
+  p.habSel = Math.fround(habMoyenne(m, m.organismes[1]));
+}
 
 // l'état à porter au lieu suivant, depuis la partie gagnée (porteePartie) et l'état porté du lieu (voir l'en-tête)
 function porterDe(campagne, partie) {
@@ -83,6 +134,7 @@ function porterDe(campagne, partie) {
   let azur = false;
   for (let o = 1; o < m.organismes.length; o++) { const g = m.organismes[o]; if (g && g.etatJ2 && g.etatJ2.souche === 2) azur = true; }
   if (!azur) p.azur = avant ? { sort: avant.azur.sort, humeur: avant.azur.humeur } : { sort: null, humeur: 0 };
+  if (m.etat.acte >= 2) porterActeII(p, m, avant, campagne.rang);
   return geler(p);
 }
 
@@ -137,8 +189,11 @@ export function ecrireBlocCampagne(campagne, vue, decalage = 0) {
  */
 export function lireBlocCampagne(vue, decalage = 0, { lieux = null } = {}) {
   verifierVue(vue, decalage);
+  return lireBlocJ2(vue, decalage, lieux, LIEUX_ACTE_I.length);
+}
+function lireBlocJ2(vue, decalage, lieux, rangMax) {
   const b = decalage, rang = vue.getUint8(b), graine = vue.getUint32(b + 1, true), essais = vue.getUint16(b + 5, true);
-  if (rang > LIEUX_ACTE_I.length) throw new RangeError(`campagne : rang ${rang} dans le bloc (0 à ${LIEUX_ACTE_I.length})`);
+  if (rang > rangMax) throw new RangeError(`campagne : rang ${rang} dans le bloc (0 à ${rangMax})`);
   verifierGraine(graine);
   const sort = vue.getUint8(b + 55);
   if (sort >= SORTS.length) throw new RangeError(`campagne : sort ${sort} dans le bloc (0 à ${SORTS.length - 1})`);
@@ -155,4 +210,81 @@ export function lireBlocCampagne(vue, decalage = 0, { lieux = null } = {}) {
     });
   }
   return avecLieux({ rang, graine, porte, essais }, lieux);
+}
+
+// ---------------------------------------------------------------- le bloc de campagne de l'acte II (partie 4 § 4)
+//
+// Proposition du lot L1 (contrat avec la partie 5, qui l'inscrit dans le conteneur de sauvegarde) : le bloc du J2 (58
+// octets, ci-dessus ; son octet de sort d'Azur écrit 0 pour une Azur fusionnée, que le J2 ne connaît pas), puis 14 octets :
+//   58 version Uint8 (1) ; 59–64 rivales 2, 3, 4 : sort Uint8 (0 aucun, 1 dévorée, 2 épargnée, 3 éteinte, 4 fusionnée, 255
+//   jamais rencontrée), humeur Int8 ; 65 lampeEvitee Uint8 ; 66 fievre Uint8 ; 67 marquesDepuisPioche Uint8 ; 68–71 habSel
+//   Float32. Le rang va de 0 à 10 (10 : l'acte II fini). Un bloc du J2 (une vue de 58 octets exactement) se relit : Azur
+//   depuis son sort et son Humeur (rencontrée dès le rang 3), Carmin et le Lichen jamais rencontrés, les champs neufs à 0.
+const VERSION_BLOC_II = 1, JAMAIS = 255, SORTS_II = [null, 'devoree', 'epargnee', 'eteinte', 'fusionnee'];
+/** La taille du bloc de campagne de l'acte II, en octets. */
+export const TAILLE_BLOC_CAMPAGNE_II = TAILLE_BLOC_CAMPAGNE + 14;
+
+/** Écrit le bloc de campagne de l'acte II dans `vue` à partir de `decalage` ; rend le décalage de la fin du bloc. */
+export function ecrireBlocCampagneII(campagne, vue, decalage = 0) {
+  if (!(vue instanceof DataView)) throw new TypeError('campagne : le bloc s\'écrit dans une DataView');
+  if (!(Number.isInteger(decalage) && decalage >= 0 && decalage + TAILLE_BLOC_CAMPAGNE_II <= vue.byteLength)) {
+    throw new RangeError(`campagne : bloc de ${TAILLE_BLOC_CAMPAGNE_II} octets au décalage ${decalage}, la vue en a ${vue.byteLength}`);
+  }
+  const p = campagne.porte;
+  ecrireBlocCampagne(campagne, vue, decalage);
+  if (p && p.azur.sort === 'fusionnee') vue.setUint8(decalage + 55, 0);
+  const b = decalage + TAILLE_BLOC_CAMPAGNE, rivales = p ? rivalesAvant(p, campagne.rang) : { 2: null, 3: null, 4: null };
+  vue.setUint8(b, VERSION_BLOC_II);
+  SOUCHES_RIVALES.forEach((s, a) => {
+    const r = rivales[s];
+    vue.setUint8(b + 1 + 2 * a, r ? SORTS_II.indexOf(r.sort) : JAMAIS);
+    vue.setInt8(b + 2 + 2 * a, r ? r.humeur : 0);
+  });
+  vue.setUint8(b + 7, p && p.lampeEvitee ? p.lampeEvitee : 0);
+  vue.setUint8(b + 8, p && p.fievre ? p.fievre : 0);
+  vue.setUint8(b + 9, p && p.marquesDepuisPioche ? p.marquesDepuisPioche : 0);
+  vue.setFloat32(b + 10, p && p.habSel ? p.habSel : 0, true);
+  return decalage + TAILLE_BLOC_CAMPAGNE_II;
+}
+
+/**
+ * Relit un bloc de campagne de l'acte II (ou un bloc du J2 : une vue de 58 octets exactement après `decalage`) : la campagne
+ * `{ rang, graine, porte, essais }`, l'état porté avec rivales, lampeEvitee, fievre, habSel et marquesDepuisPioche. Un bloc
+ * faux (rang au-delà de 10, version inconnue, sort de 5 à 254) est refusé (RangeError).
+ */
+export function lireBlocCampagneII(vue, decalage = 0, { lieux = null } = {}) {
+  if (!(vue instanceof DataView)) throw new TypeError('campagne : le bloc se lit dans une DataView');
+  const reste = vue.byteLength - decalage;
+  if (Number.isInteger(decalage) && decalage >= 0 && reste === TAILLE_BLOC_CAMPAGNE) {
+    const c = lireBlocJ2(vue, decalage, lieux, LIEUX_ACTE_I.length);
+    if (c.porte) c.porte = geler(etendreDuJ2(c.porte, c.rang));
+    return c;
+  }
+  if (!(Number.isInteger(decalage) && decalage >= 0 && reste >= TAILLE_BLOC_CAMPAGNE_II)) {
+    throw new RangeError(`campagne : bloc de ${TAILLE_BLOC_CAMPAGNE_II} octets au décalage ${decalage}, la vue en a ${vue.byteLength}`);
+  }
+  const b = decalage + TAILLE_BLOC_CAMPAGNE, version = vue.getUint8(b);
+  if (version !== VERSION_BLOC_II) throw new RangeError(`campagne : version ${version} du bloc de l'acte II (${VERSION_BLOC_II})`);
+  const rivales = {};
+  SOUCHES_RIVALES.forEach((s, a) => {
+    const code = vue.getUint8(b + 1 + 2 * a);
+    if (code !== JAMAIS && code >= SORTS_II.length) throw new RangeError(`campagne : sort ${code} de la souche ${s} dans le bloc`);
+    rivales[s] = code === JAMAIS ? null : { sort: SORTS_II[code], humeur: vue.getInt8(b + 2 + 2 * a) };
+  });
+  const c = lireBlocJ2(vue, decalage, lieux, LIEUX_CAMPAGNE.length);
+  if (c.porte) {
+    const p = { ...c.porte };
+    p.rivales = rivales;
+    p.azur = rivales[2] ? { ...rivales[2] } : { sort: null, humeur: 0 };
+    p.lampeEvitee = vue.getUint8(b + 7); p.fievre = vue.getUint8(b + 8); p.marquesDepuisPioche = vue.getUint8(b + 9);
+    p.habSel = vue.getFloat32(b + 10, true);
+    c.porte = geler(p);
+  }
+  return c;
+}
+function etendreDuJ2(porte, rang) {
+  const p = { ...porte };
+  p.rivales = rivalesAvant(porte, rang);
+  p.lampeEvitee = 0; p.fievre = 0; p.habSel = 0; p.marquesDepuisPioche = 0;
+  return p;
 }

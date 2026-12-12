@@ -38,10 +38,12 @@ import {
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
-import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales } from './vue-ecran.js';
+import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe } from './vue-ecran.js';
+import { CRANS_RETENUE } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
+  GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
@@ -58,6 +60,8 @@ export const VITESSE_CLAVIER = 600;
 export const VITESSES = Object.freeze([1, 2, 4]);
 /** Le nombre de lentilles du J1 : aucune (0) et Flux (1). */
 export const LENTILLES = 2;
+/** (J3, § 2.2) L'index de la lentille Besoins (celui de lentilles.js, LENTILLE_BESOINS) : après la Solidité du J2 (2). */
+export const LENTILLE_BESOINS = 3;
 /** (J2) Les rangées du panneau Pouls et leurs crans (§ 5.3) : la notion qui ouvre la rangée et ses valeurs. */
 export const RANGEES = Object.freeze({
   cran: Object.freeze([1, 2, 4]), curiosite: Object.freeze([0, 1, 2]), garde: Object.freeze([0.45, 0.6, 0.8]),
@@ -92,7 +96,7 @@ const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { num
 export function creerControle({
   camera, soumettre = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE,
+  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -101,6 +105,7 @@ export function creerControle({
   let genre = 'doigt';                       // le genre du dernier contact posé : son aimant sert au toucher
   let feuille = null, question = null, loupe = null, ruban = null, lecture = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
+  let nutriment = 0;                         // (J3, § 2.1) le nutriment de l'addition du bandeau à K ≥ 2 : S au départ
   let consomme = false;                      // le glisser en cours a fermé un état : il ne fait rien d'autre
   let pincement = false, pinceX = NaN, pinceY = NaN, cumulMolette = 0;
   let enVol = 0;                             // Appels soumis que la trame ne montre pas encore
@@ -273,7 +278,13 @@ export function creerControle({
     memoire = vitesse;
     regler(vitesse);
   }
-  function lentilleSuivante() { lentille = (lentille + 1) % (LENTILLES + (j2 && solidite > 0 ? 1 : 0)); if (lentille === 1) compte.ouverturesFlux++; }
+  // La rotation du bouton Lentille : aucune (0), Flux (1), puis (J2) Solidité (2) et (J3, § 2.2) Besoins (3), chacune
+  // seulement si le lieu l'ouvre ; une lentille fermée est sautée.
+  const lentilleOuverte = k => k < LENTILLES || (k === 2 && j2 && solidite > 0) || (k === LENTILLE_BESOINS && j2 && besoins);
+  function lentilleSuivante() {
+    do lentille = (lentille + 1) % (LENTILLE_BESOINS + 1); while (!lentilleOuverte(lentille));
+    if (lentille === 1) compte.ouverturesFlux++;
+  }
 
   function action(nom, phase) {
     if (nom === 'lent') {
@@ -470,10 +481,12 @@ export function creerControle({
     vue = v; version++;
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; }
     if (j2) trameJ2(v);
+    if (nutriment > 0 && nutriment >= nutrimentsEnJeu(v)) nutriment = 0;   // (J3) un nutriment sorti du jeu : retour à S
     if (feuille && !feuille.leve) {
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
       else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
       else if (feuille.genre === 'coeur' && v.coeurs[feuille.rang * CO_LARGEUR + CO_X] < 0) feuille = null;
+      else if (feuille.genre === 'gisement' && colonieDe(v, feuille.numero) < 0) feuille = null;   // (J3) la colonie disparue
     }
   }
   // (J2) La pioche ouverte par la trame (champ 29) passe avant tout ; à coeurAMerci dont l'attaquante est le joueur, la
@@ -537,6 +550,11 @@ export function creerControle({
         feuille = { ...feuille, leve: true };
         return true;
       case 'bilan': loupe = null; question = null; feuille = { genre: 'bilan', leve: false, puces: [] }; return true;
+      // (J3, partie 5 § 2.1, J3-86) toucher la puce d'un nutriment en jeu passe l'addition du bandeau à lui, sans commande
+      case 'nutriment':
+        if (!vue || !Number.isInteger(k) || k < 0 || k >= nutrimentsEnJeu(vue)) return false;
+        nutriment = k;
+        return true;
       case 'puce': {
         const puces = feuille?.puces;
         if (!puces || puces.length === 0 || !vue) return false;
@@ -626,6 +644,24 @@ export function creerControle({
         if (fantome || !feuille || feuille.genre !== 'traiter' || !actes.includes(nom)) return false;
         lancer({ type: 'traiter', cible: feuille.org, acte: nom });
         return true;
+      // (J3, lot I1, partie 5 § 3.1) la Retenue : [Cueillir], [Récolter] ou [Piller] sur la feuille d'un gisement à colonie,
+      // sans fantôme (l'aperçu est sur chaque bouton) ; la feuille reste ouverte et montre le cran tenu à la trame suivante
+      case 'cueillir': case 'recolter': case 'piller': {
+        if (fantome || !vue || !ouverte('retenue') || !feuille || feuille.genre !== 'gisement' || colonieDe(vue, feuille.numero) < 0) return false;
+        soumettre({ type: 'retenue', gisement: feuille.numero, cran: CRANS_RETENUE.indexOf(nom) });
+        return true;
+      }
+      // (décision 82 f du J3, tâche I1b) [Appel] sur la feuille d'un gisement à colonie : l'Appel « gisement » sur son centre
+      // (champ 7), ou la question sans jeton libre ; la feuille se ferme
+      case 'appel': {
+        if (fantome || !vue || !feuille || feuille.genre !== 'gisement') return false;
+        const r = colonieDe(vue, feuille.numero);
+        if (r < 0) return false;
+        const x = vue.gisements[r * GI_LARGEUR + GI_X], y = vue.gisements[r * GI_LARGEUR + GI_Y];
+        feuille = null;
+        appel({ x, y, typeAppel: 'gisement' });
+        return true;
+      }
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
@@ -650,6 +686,11 @@ export function creerControle({
         if (pioche || (fantome && FEUILLE_J1.has(nom))) return false;
         return undefined;
     }
+  }
+  // (J3) La ligne du champ 7 du gisement de numéro `numero` s'il porte une colonie (champ 38), −1 sinon.
+  function colonieDe(v, numero) {
+    for (let r = 0; r < GI_LIGNES; r++) if (v.gisements[r * GI_LARGEUR + GI_NUMERO] === numero) return retenueDe(v, r, ligneRetenue) ? r : -1;
+    return -1;
   }
   // (J2) Le cœur du joueur est-il dans l'empreinte (champ 4) de la structure de rang r ? [Rétracter] est alors refusé.
   function coeurDans(r) {
@@ -685,6 +726,7 @@ export function creerControle({
     return c;
   }
   const lesMercis = { n: 0, lignes: [] }, rivalesVues = { n: 0, lignes: [] }, autresVues = { n: 0, lignes: [] };
+  const ligneRetenue = {};   // (J3) la ligne du champ 38 relue par colonieDe, reprise
   function aMerci(org) {
     mercis(vue, lesMercis);
     for (let r = 0; r < lesMercis.n; r++) if (lesMercis.lignes[r].org === org && lesMercis.lignes[r].attaquant === JOUEUR) return true;
@@ -707,6 +749,10 @@ export function creerControle({
       }
       return null;
     }
+    if (p.genre === 'gisement') {
+      const r = colonieDe(vue, p.numero);
+      return r < 0 ? null : { genre: 'gisement', numero: p.numero, rang: r, x: vue.gisements[r * GI_LARGEUR + GI_X], y: vue.gisements[r * GI_LARGEUR + GI_Y] };
+    }
     if (p.genre === 'epingle') {
       for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] === p.numero) return { genre: 'epingle', numero: p.numero, rang: r, x: vue.epingles[r * EP_LARGEUR + 1], y: vue.epingles[r * EP_LARGEUR + 2] };
     } else if (p.genre === 'coeur') {
@@ -720,7 +766,7 @@ export function creerControle({
 
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
-    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, palier: camera.palier ?? 0, ...compte,
+    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
       lame, fantome, pioche: pioche ? { ...pioche } : null };
   }
 

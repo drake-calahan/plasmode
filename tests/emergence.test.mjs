@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneCordon, sceneReference, creerJoueurPrototype, sceneDeuxNutriments } from '../src/logique/scenes.js';
+import { CORPS_J2 } from './aides.mjs';
 import { section, dMax, reliesEpais, geodesique, partInterieure, SEUIL } from './mesures.mjs';
 
 const GRAINES = [1, 2, 3, 4, 5];
@@ -259,9 +260,12 @@ test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le 
   assert.ok(moy(loin) <= moy(proche) - 0.03, `survie moyenne à +180 s : lointain ${moy(loin).toFixed(3)}, proche ${moy(proche).toFixed(3)}`);
 });
 
+// (Refonte du lot C1 du jalon 3, J3-01 et D-1 : la scène pose le corps du J2, CORPS_J2 de tests/aides.mjs, tissu à 0,5 du
+// second nutriment, rien ne périt ; forme d'avant : sceneDeuxNutriments({ graine }) avec les valeurs par défaut d'alors,
+// les mêmes. La propriété jugée est celle de ce corps ; les seuils ne changent pas.)
 test('émergence : avec deux nutriments, le corps relie les gisements de l\'un à ceux de l\'autre (600 s)', () => {
   for (const graine of GRAINES) {
-    const { monde, org, joueurs } = sceneDeuxNutriments({ graine });
+    const { monde, org, joueurs } = sceneDeuxNutriments({ graine, surcharges: CORPS_J2 });
     // l'extrait de la dernière seconde (5 990 à 6 000) : différence des cumuls (les bilans à 1 Hz, qui la portaient, sont
     // retirés du jeu)
     let extraitAvant = null;

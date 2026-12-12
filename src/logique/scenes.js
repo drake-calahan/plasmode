@@ -14,6 +14,7 @@ import { recalculerAttrait, appelerEpingle, typeDeCible } from './intention.js';
 import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
 import { trier } from './alea.js';
 import { chargerLieu } from './lieux/charger.js';
+import { poserColonie } from './retenue.js';
 
 /** Les 9 grains de la partie de référence : [x, y, rayon, quantité par cellule]. */
 export const GRAINS9 = [[60, 45, 2, 60], [38, 30, 3, 60], [84, 28, 3, 60], [88, 62, 3, 60], [40, 66, 3, 60], [60, 14, 2, 50], [26, 48, 2, 50], [62, 78, 2, 50], [96, 44, 2, 50]];
@@ -193,11 +194,12 @@ export const GISEMENTS2 = [
 
 /**
  * Un organisme et deux nutriments : une boîte de 140 × 70, les gisements de sucre (nutriment 0) à l'ouest, ceux du
- * second nutriment (nutriment 1) à l'est (le plus proche à 29 cellules du corps de départ, les autres de 55 à 85). Le
- * tissu contient les deux (composition 1,5 et 0,5 : construire exige les deux parts), seul le sucre l'entretient. Le
- * corps de départ, posé sur un gisement de sucre, a 29 cellules (disque de rayon 3) : c'est ce qu'il lui faut de second
- * nutriment en réserve pour pousser jusqu'au premier gisement de l'est (avec 13 cellules, il s'arrête en chemin, faute
- * de quoi construire). Son joueur scripté appelle d'abord un gisement du nutriment qu'il n'a jamais extrait, puis celui
+ * second nutriment (nutriment 1) à l'est (le plus proche à 29 cellules du corps de départ, les autres de 55 à 85).
+ * Refondue au jalon 3 (lot C1, Divergence D-1 du cahier, partie 1 § 2.5) : le tissu ordinaire ne contient que du sucre
+ * (composition [1,5 ; 0]) ; le second nutriment est P, qui périt (J3-01) et n'entre que dans les organes et la cuirasse
+ * (J3-02). Au J2, le tissu contenait les deux (composition 1,5 et 0,5 : construire exigeait les deux parts) et le corps
+ * de départ de 29 cellules (disque de rayon 3) portait ce qu'il lui fallait de second nutriment pour pousser jusqu'au
+ * premier gisement de l'est : les essais qui reposent sur ce corps-là le posent par CORPS_J2 (tests/aides.mjs). Son joueur scripté appelle d'abord un gisement du nutriment qu'il n'a jamais extrait, puis celui
  * qui lui manque le plus.
  * @returns {{ monde, org, joueurs }}
  */
@@ -580,4 +582,49 @@ export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {},
   placerCoeur(monde, a, image(ka)); placerCoeur(monde, b, image(kb));
   monde.etat.cadre = [0, 0, 120, 120];
   return { monde, orgs: [a, b] };
+}
+/** La colonie de sceneColonie (J3-05) : K_col 120, taux1000 150 (cahier du jalon 3, partie 1 § 2.5). */
+export const COLONIE_SCENE = Object.freeze({ capacite: 120, taux1000: 150 });
+
+/**
+ * La scène de la colonie de J3-05 et J3-06 (cahier du jalon 3, partie 1 § 5.1) : une maille de 32 × 16, acte II, K = 2
+ * (S et P), toute en murs sauf un disque de rayon 3 en (8, 8), un pont de x = 12 à 19 sur y = 8 et les `delta` cellules
+ * du disque de rayon 2 en (22, 8) les plus proches de l'extrémité du pont (19, 8), rangées par (dx² + dy², indice). Le
+ * disque est posé sur un gisement de S inépuisable (richesse 1,5) ; les `delta` cellules sont la colonie, un gisement de
+ * P (richesse 1,5, sans odeur) de N0 = `N0` (120, K_col, par défaut) réparti à parts égales, qui repousse (K_col 120,
+ * r = 0,15 par pouls). L'organisme (sans exploratrice) tient le disque, le pont et les `delta` cellules : aucune autre
+ * cellule n'est libre, il ne pousse nulle part ; son cœur est en (8, 8), ses cellules ont la biomasse 1, φ 0,8 et leurs
+ * réserves à 50 % ; sa Retenue sur la colonie (numéro 1 du lieu, ligne 1) est `cran` (2, Piller, par défaut).
+ * Le Delta du cahier (« un Delta de `delta` cellules ; s'il n'est pas reconnu, la scène pose 6 cellules sur le
+ * gisement ») : la scène pose les `delta` cellules sur le gisement sans demander aux structures de les reconnaître (lot
+ * C2, rapport). `organisme: false` : la colonie seule (J3-05, point 1).
+ * @returns {{ monde, org, colonie }} colonie : le numéro du gisement de P dans le monde (2) ; org null sans organisme.
+ */
+export function sceneColonie({ graine = 1, K = 2, cran = 2, delta = 6, N0 = COLONIE_SCENE.capacite, organisme = true, bruitLongueur = 0.15, surcharges = {}, regles = {} } = {}) {
+  if (K !== 2) throw new RangeError(`sceneColonie : K ${K} (2 : S et P)`);
+  if (!(Number.isInteger(delta) && delta >= 1 && delta <= 13)) throw new RangeError(`sceneColonie : delta ${delta} (un entier de 1 à 13)`);
+  const monde = creerMonde({ largeur: 32, hauteur: 16, graine, nutriments: 2, bruitLongueur });
+  installerRegles(monde, regles);
+  monde.etat.acte = 2;
+  const L = monde.L, libre = new Uint8Array(monde.N);
+  for (let y = 5; y <= 11; y++) for (let x = 5; x <= 11; x++) if ((x - 8) * (x - 8) + (y - 8) * (y - 8) <= 9) libre[y * L + x] = 1;
+  for (let x = 12; x <= 19; x++) libre[8 * L + x] = 1;
+  const disque = [];
+  for (let y = 6; y <= 10; y++) for (let x = 20; x <= 24; x++) if ((x - 22) * (x - 22) + (y - 8) * (y - 8) <= 4) disque.push(y * L + x);
+  const tenues = trier(disque, i => { const dx = i % L - 19, dy = ((i / L) | 0) - 8; return dx * dx + dy * dy; }).slice(0, delta);
+  for (const i of tenues) libre[i] = 1;
+  for (let i = 0; i < monde.N; i++) if (!libre[i]) monde.mur[i] = 1;
+  poserGisement(monde, { k: 0, x: 8, y: 8, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
+  const colonie = poserGisement(monde, { k: 1, x: 22, y: 8, rayon: 2, quantite: N0 / delta, richesse: 1.5, odorat: 0 });
+  poserColonie(monde, colonie, { capacite: COLONIE_SCENE.capacite, taux: COLONIE_SCENE.taux1000 / 1000 });
+  monde.etat.cadre = [0, 0, 32, 16];
+  if (!organisme) return { monde, org: null, colonie };
+  const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0, ...surcharges } });
+  for (let i = 0; i < monde.N; i++) {
+    if (!libre[i] || !naitre(monde, org, i, 1)) continue;
+    for (let k = 0; k < 2; k++) { monde.phi[k][i] = 0.8; monde.provision[k][i] = org.P.capaciteReserve[k] * 0.5; }
+  }
+  placerCoeur(monde, org, 8 * L + 8);
+  org.retenue[colonie - 1] = cran;
+  return { monde, org, colonie };
 }

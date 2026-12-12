@@ -2,7 +2,7 @@
 // § 4.5 ; § 0.6, décisions 17 et 18 ; § 0.7, décisions 25, 26, 28 et 29).
 //
 //   nice -n 19 node tools/verif-lampe.mjs --variante complet|sansParade|ruee|force0|avance0|avance5400|prive|niche0|niche1|niche2
-//        [--graines 1-20] [--essai nom] [--richesse10 15] [--quantite 0] [--richesseF6 20] [--place 10,43]
+//        [--graines 1-20] [--essai nom] [--richesse10 15] [--quantite 0] [--richesseF6 20] [--place 46,64]
 //        [--duree-lampe 720] [--sortie f.jsonl]
 //   node tools/verif-lampe.mjs --verdict f.jsonl          (les cinq lignes d'un essai ; code de sortie 1 si manqué)
 //   node tools/verif-lampe.mjs --prochain f1.jsonl f2.jsonl ...   (les essais joués, dans l'ordre : le levier suivant)
@@ -11,7 +11,8 @@
 // La lampe se joue seule, hors campagne (aucun état porté : devoresAPorter reste à 0), sur les graines 1 à 20, F6 dans
 // les données de base. Chaque essai joue, sur chaque graine :
 //   complet     le Scripté complet (politique-lampe.js, Curiosité 1, étape 4 à la première annonce de lampe, décision 88 b) :
-//               J2-38, condition (b), coût de la lampe avec la parade (publié), référence de « Quand avancer » ;
+//               J2-38, condition (b) (F6 tenu pendant la première lampe depuis la décision 63 du J3 ; avant, F6 tenu
+//               avant l'étape 4, publié sans seuil), coût de la lampe avec la parade (publié), référence de « Quand avancer » ;
 //   sansParade  le Scripté sans parade (option parade : false ; décision 88 b) : J2-15 (branche restaurée au tic
 //               d'application) ;
 //   force0      le Scripté forcé à la Curiosité 0 (option curiosite : 0, autres étapes inchangées) : condition (a) ;
@@ -20,7 +21,7 @@
 //   avance0     le Scripté, option avance : 0, avec sa parade (jouée, publiée, plus lue par le verdict depuis la décision
 //               89 c) ; avance5400 : option avance : 5 400 (« Quand avancer », J2-41) ;
 //   prive       le novice (l'expert à l'horizon 1), Curiosité forcée et verrouillée à 0 (reglagesForces) : J2-33 privé et
-//               condition (c) ;
+//               condition (c) (publiée sans seuil depuis la décision 63 du J3) ;
 // et, sur l'essai retenu seulement, niche0, niche1, niche2 : l'expert (horizon 10), Curiosité forcée à 0, 1 ou 2 (J2-26).
 //
 // Une ligne par partie : variante, graine, données de l'essai, issue, tic de victoire (lieuGagne), avancement final
@@ -59,7 +60,7 @@ const FIN = 7200, FENETRE = 1800, SEUIL_J238 = 6000, F6 = 6;
 /** Les graines de vérification (§ 4.5). */
 export const GRAINES_LAMPE = Object.freeze(Array.from({ length: 20 }, (_, k) => k + 1));
 /** Les données de La lampe au premier essai (lampe.json ; décisions 25, 28 a et 29 a ; durée de la lampe 720, décision 88 a). */
-export const DONNEES_BASE = Object.freeze({ richesse10: 15, pasQuantite: 0, richesseF6: 20, place: Object.freeze([10, 43]), dureeLampe: 720 });
+export const DONNEES_BASE = Object.freeze({ richesse10: 15, pasQuantite: 0, richesseF6: 20, place: Object.freeze([46, 64]), dureeLampe: 720 });
 const MAIGRES = [1, 2, 4, 5], FACTEURS = [1, 0.9, 0.8, 0.7, 0.6], DEPART = [57, 14];
 // les centres F1 à F5 sont lus dans lampe.json (F3 en (57, 80) depuis la décision 84 a ; avant, (57, 100))
 const G0 = JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8')).gisements;
@@ -94,6 +95,28 @@ export function placeValide([x, y]) {
   return { tient: manques.length === 0, manques, ...r };
 }
 
+/**
+ * Les dérogations à placeValide (décision 68 g du J3) : (lieu, gisement, décision). Seule F6 de La lampe y est, à la place
+ * que lui donne lampe.json, (46, 64), adoptée par la décision 63 (a) sans tenir les distances de la décision 25. Une place
+ * ne déroge que si elle est celle du gisement dans les données du lieu ; toute autre place invalide reste refusée.
+ */
+export const DEROGATIONS_PLACE = Object.freeze([Object.freeze({ lieu: 'lampe', gisement: F6, decision: '63 (a)' })]);
+
+const gisementsDu = lieu => lieu === 'lampe' ? G0
+  : JSON.parse(readFileSync(new URL(`../src/logique/lieux/${lieu}.json`, import.meta.url), 'utf8')).gisements;
+
+/** Une place du gisement `gisement` de `lieu` est admise si elle tient les distances (placeValide) ou si une dérogation de
+ * la table (DEROGATIONS_PLACE par défaut) nomme ce lieu et ce gisement, et que la place est la sienne dans les données
+ * du lieu. */
+export function placeAdmise(place, { lieu = 'lampe', gisement = F6, derogations = DEROGATIONS_PLACE } = {}) {
+  if (placeValide(place).tient) return true;
+  return derogations.some(d => {
+    if (d.lieu !== lieu || d.gisement !== gisement) return false;
+    const g = gisementsDu(lieu).find(gi => gi.numero === gisement);
+    return !!g && place[0] === g.x && place[1] === g.y;
+  });
+}
+
 /** Les places entières de la région ouest (x 6 à 16, y 24 à 45) qui tiennent les distances, par distance au départ
  * décroissante (à égalité : x puis y croissants). */
 export function regionOuest() {
@@ -104,6 +127,8 @@ export function regionOuest() {
 }
 
 /** Les 16 places du levier 3 (décision 29 b), dans l'ordre. */
+/** La place de F6 au J2 (décision 25 du J2, (10, 43)), base des essais d'avant la décision 63 du J3. */
+export const PLACE_J2 = Object.freeze([10, 43]);
 export const PLACES_OUEST = Object.freeze(regionOuest().slice(0, 16).map(p => Object.freeze(p)));
 
 // --------------------------------------------------------------------------------------------- données d'un essai
@@ -122,8 +147,12 @@ export function donneesEssai(lieu, donnees = DONNEES_BASE) {
   if (!entre(richesse10, 8, 15)) throw new RangeError(`La lampe : richesse10 ${richesse10} (un entier de 8 à 15)`);
   if (!entre(pasQuantite, 0, 4)) throw new RangeError(`La lampe : pas de quantité ${pasQuantite} (0 à 4)`);
   if (!entre(richesseF6, 20, 25)) throw new RangeError(`La lampe : richesse10 de F6 ${richesseF6} (20 à 25)`);
-  if (!Array.isArray(place) || !(memePlace(place, DONNEES_BASE.place) || PLACES_OUEST.some(p => memePlace(p, place))) || !placeValide(place).tient) {
-    throw new RangeError(`La lampe : place de F6 ${JSON.stringify(place)} (la place de départ ou l'une des 16 places du levier 3)`);
+  // (décision 63 a du J3 : la place de départ, (46, 64), est celle de lampe.json, adoptée sans placeValide ; depuis la
+  // décision 68 g, cette exception s'écrit dans la table DEROGATIONS_PLACE, que placeAdmise lit ; avant, la place de
+  // départ passait ici sans contrôle ; les places du levier 3 et la place du J2, PLACE_J2, restent contrôlées)
+  const connue = memePlace(place ?? [], DONNEES_BASE.place) || memePlace(place ?? [], PLACE_J2) || PLACES_OUEST.some(p => memePlace(p, place ?? []));
+  if (!Array.isArray(place) || !(connue && placeAdmise(place))) {
+    throw new RangeError(`La lampe : place de F6 ${JSON.stringify(place)} (la place de départ, celle du J2 ou l'une des 16 places du levier 3)`);
   }
   const d0 = DONNEES_BASE.dureeLampe;
   if (!(Number.isInteger(dureeLampe) && (dureeLampe - d0) % 60 === 0 && Math.abs(dureeLampe - d0) <= 240)) {
@@ -207,6 +236,8 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
   for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === gF6) f6.push(i % monde.L, (i / monde.L) | 0);
   const mat = suiviMatiere(monde), mesurerDistance = complet || variante === 'prive';
   let ticGagne = null, ticRevele = -1, ticTenu = -1, distMin = mesurerDistance ? Infinity : null;
+  // décision 63 du J3 (S8S) : F6 tenu pendant la première lampe (tics tEffet + 1 à tEffet + durée), son nombre de tics et le premier
+  let f6Lampe = 0, f6Lampe1 = -1;
   const lampe = { annonces: [], interventions: [] };
   const explo = complet ? { distMin: Infinity, auReveil: null } : null;
   let tEffet = -1, copie = null, departAvec = null, finAvec = null;
@@ -236,6 +267,7 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
       } else if (e.type === 'intervention' && e.genre === 2) lampe.interventions.push({ tic: e.tic, cellules: e.cellules });
     }
     if (ticTenu < 0 && org.n > 0 && gisementTenu(monde, org, gF6)) ticTenu = tic;
+    if (tEffet >= 0 && tic > tEffet && tic <= tEffet + dn.dureeLampe && org.n > 0 && gisementTenu(monde, org, gF6)) { f6Lampe++; if (f6Lampe1 < 0) f6Lampe1 = tic; }
     if (mesurerDistance) { const r = distanceF6(monde, org.liste, org.n, f6, null); if (r.d < distMin) distMin = r.d; }
     if (explo !== null) { const r = distanceF6(monde, org.liste, org.n, f6, i => monde.elu[i] !== 0); if (r.d < explo.distMin) explo.distMin = r.d; }
     if (monde.tic % 10 === 0) mat.relever();
@@ -280,7 +312,7 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
     lieu: 'lampe', variante, graine, donnees: dn, tics: monde.tic,
     issue: { etat: e.etat, tic: monde.etat.lieu.issue.tic, cause: e.cause }, ticGagne, avancement,
     score: scoreLieu({ ticGagne, avancement }), biomasse, cellulesFin: org.n, curiositeFin: org.etat.curiosite,
-    f6: { ticRevele, ticTenu, distMin }, ticEtape4, lampe, j215,
+    f6: { ticRevele, ticTenu, distMin, lampe: f6Lampe, lampe1: f6Lampe1 }, ticEtape4, lampe, j215,
     empreinteFin: empreintePartie(P), matiere: { ecartMax: mat.ecartMax },
   };
   if (explo !== null) ligne.exploratrices = explo;
@@ -312,13 +344,22 @@ function parGraine(lignes, variante) {
 }
 
 /**
- * Le verdict d'un essai sur les cinq lignes du § 4.5 (les graines 1 à 20 des variantes complet, sansParade, force0,
+ * Le verdict d'un essai sur les lignes du § 4.5 (les graines 1 à 20 des variantes complet, sansParade, force0,
  * ruee, avance5400 et prive ; RangeError sinon). « Quand avancer » se lit sur la ruée (décision 89 c ; avant, sur avance0).
  * J2-15 (refondé à la décision 89 c) : au plus 2 graines sans lampe sur sansParade ; le coût moyen sans parade (sansParade)
  * au moins le double du coût moyen avec la parade (complet), celui-ci au plus 20 % ; avant (décision 88 b), « moyenne
- * sansParade dans [8 %, 12 %] ». Rend { passe, tient : { j233, j215, j238, ruee, avance5400, a, b, c },
- * manques (noms des lignes qui manquent), detail (comptes, médianes, Wilson), j215 : { moyenne (sans parade), parade (avec),
- * min, max, sansLampe, cause : 'sansLampe' | 'bas' (sans < 2 × avec) | 'haut' (avec > 20 %) } }.
+ * sansParade dans [8 %, 12 %] ».
+ * (b), refondue par la décision 2 du § 0.8 du J3 (seuils de la passe de conception) et la décision 63 (S8S, critères de
+ * la tâche : « (b) F6 tenu pendant la première lampe ≥ 50 % ») : le Scripté complet tient F6 au moins un tic pendant la
+ * première lampe (f6.lampe > 0) dans au moins la moitié des graines (10 sur 20). Forme ancienne (décision 28 a du J2) :
+ * « F6 tenu avant l'étape 4, 16 sur 20 » ; elle est publiée sans seuil (detail.b.avantEtape4) : sous S8S l'étape 4 se
+ * joue à la première annonce et F6 n'est révélé qu'après (contre-t2.md, D1).
+ * (c) publiée sans seuil (même décisions : seuils (a) et (b) seuls ; « le novice privé de Curiosité ne gagne plus La
+ * lampe : c'est voulu ») : detail.c compte les graines où aucune cellule du novice privé ne vient à 12 cellules ou moins
+ * de F6. Forme ancienne (décision 28 a du J2) : « (c) au moins 18 sur 20 », une ligne de `tient`.
+ * Rend { passe, tient : { j233, j215, j238, ruee, avance5400, a, b }, manques (noms des lignes qui manquent), detail
+ * (comptes, médianes, Wilson), j215 : { moyenne (sans parade), parade (avec), min, max, sansLampe, cause : 'sansLampe' |
+ * 'bas' (sans < 2 × avec) | 'haut' (avec > 20 %) } }.
  */
 export function verdictLampe(lignes) {
   const C = parGraine(lignes, 'complet'), F0 = parGraine(lignes, 'force0'), A0 = parGraine(lignes, 'ruee');
@@ -330,6 +371,7 @@ export function verdictLampe(lignes) {
   const ruee = plusTard(A0), avance5400 = plusTard(A54);
   const forcePerd = compte(F0, l => !gagne(l));
   const f6Avant = compte(C, l => l.f6.ticTenu >= 0 && (l.ticEtape4 === null || l.ticEtape4 === undefined || l.f6.ticTenu < l.ticEtape4));
+  const f6Lampe = compte(C, l => (l.f6.lampe ?? 0) > 0), SEUIL_B = Math.ceil(n / 2);
   const loin = compte(PR, l => l.f6.distMin > 12);
   const coutsDe = L => L.filter(l => l.j215 !== null && l.j215 !== undefined).map(l => l.j215.cout);
   const couts = coutsDe(SP), sansLampe = n - couts.length, avecParade = coutsDe(C);
@@ -342,9 +384,9 @@ export function verdictLampe(lignes) {
   else if (moyenne < 2 * moyenneParade - EPS) cause = 'bas';
   const tient = {
     j233: priveePerd >= 16, j215: cause === null, j238: victoiresAvant === n, ruee: ruee >= 16, avance5400: avance5400 >= 16,
-    a: forcePerd >= 18, b: f6Avant >= 16, c: loin >= 18,
+    a: forcePerd >= 18, b: f6Lampe >= SEUIL_B,
   };
-  const NOMS = { j233: 'J2-33', j215: 'J2-15', j238: 'J2-38', ruee: 'ruee', avance5400: 'avance5400', a: 'a', b: 'b', c: 'c' };
+  const NOMS = { j233: 'J2-33', j215: 'J2-15', j238: 'J2-38', ruee: 'ruee', avance5400: 'avance5400', a: 'a', b: 'b' };
   const manques = Object.keys(tient).filter(k => !tient[k]).map(k => NOMS[k]);
   const tv = L => L.filter(gagne).map(l => l.ticGagne);
   const detail = {
@@ -353,8 +395,10 @@ export function verdictLampe(lignes) {
     ruee: { tenues: ruee, n, seuil: 16, victoires: tv(A0).length, medianeTv: mediane(tv(A0)) },
     avance5400: { tenues: avance5400, n, seuil: 16, victoires: tv(A54).length, medianeTv: mediane(tv(A54)) },
     a: { perdues: forcePerd, n, seuil: 18, victoires: tv(F0).length, medianeTv: mediane(tv(F0)) },
-    b: { tenues: f6Avant, n, seuil: 16, revele: compte(C, l => l.f6.ticRevele >= 0), medianeRevele: mediane(C.filter(l => l.f6.ticRevele >= 0).map(l => l.f6.ticRevele)) },
-    c: { tenues: loin, n, seuil: 18, distMin: Math.min(...PR.map(l => l.f6.distMin)) },
+    b: { tenues: f6Lampe, n, seuil: SEUIL_B, avantEtape4: f6Avant, revele: compte(C, l => l.f6.ticRevele >= 0), medianeRevele: mediane(C.filter(l => l.f6.ticRevele >= 0).map(l => l.f6.ticRevele)) },
+    c: { tenues: loin, n, distMin: Math.min(...PR.map(l => l.f6.distMin)) },
+    // décision 63 du J3 (S8S) : parties du Scripté complet où F6 est tenu au moins un tic pendant la première lampe
+    f6Lampe: { parties: C.length, tenues: f6Lampe },
     parade: { avec: moyenneParade, sans: moyenne, rapport: moyenneParade !== null && moyenne ? moyenneParade / moyenne : null },
   };
   return {
@@ -365,7 +409,8 @@ export function verdictLampe(lignes) {
 
 // --------------------------------------------------------------------------------------------- leviers
 
-const BAISSE = ['a', 'j233', 'ruee'], HAUSSE = ['j238', 'b'], SANS_LEVIER = ['avance5400'], ESSAIS_MAX = 37, PLAFOND = 40;
+// (décision 68 d du J3 : le levier (c) est retiré, (c) n'a plus de levier ; avant, SANS_LEVIER = ['avance5400'])
+const BAISSE = ['a', 'j233', 'ruee'], HAUSSE = ['j238', 'b'], SANS_LEVIER = ['avance5400', 'c'], ESSAIS_MAX = 37, PLAFOND = 40;
 const memesDonnees = (a, b) => a.richesse10 === b.richesse10 && a.pasQuantite === b.pasQuantite && a.richesseF6 === b.richesseF6
   && memePlace(a.place, b.place) && a.dureeLampe === b.dureeLampe;
 
@@ -376,6 +421,10 @@ const memesDonnees = (a, b) => a.richesse10 === b.richesse10 && a.pasQuantite ==
  * qu'aucun levier ne corrige (variante du tic 5 400, trop de graines sans lampe), une ligne neuve qui manque pendant le
  * levier 3 ou la Vigilance, et la borne de 37 essais reviennent au directeur ; un levier épuisé, ou dont la valeur
  * suivante a déjà été jouée, mène à l'échec publié.
+ * Depuis la décision 63 du J3 (contre-t2.md, D1), verdictLampe ne met plus (c) dans `tient` et (b) y est « F6 tenu pendant
+ * la première lampe » : les leviers de (b) (décisions 28 a, 29 et 76) jouent pour la ligne refondue. Décision 68 (d) du
+ * J3 : le levier (c) (levier 3 pour la ligne (c), décision 28 a) est retiré ; une ligne (c) qui manque, dans un verdict de
+ * la forme du J2, n'a plus de levier et va au directeur.
  */
 export function prochainEssai(essais, { projection = 0 } = {}) {
   const dernier = essais[essais.length - 1], t = dernier.verdict.tient, d = dernier.donnees;
@@ -400,13 +449,11 @@ export function prochainEssai(essais, { projection = 0 } = {}) {
   }
   if (enVigilance) return { action: 'directeur', raison: `${autres.join(', ')} manque pendant la Vigilance` };
   if (enPlace) {
-    if (autres.length === 1 && autres[0] === 'c') return placeSuivante(essais);
-    // décision 76 : à une place neuve, (b) encore (avec J2-38 ou (c)) → la place suivante
-    if (autres.includes('b') && autres.every(k => k === 'b' || k === 'c' || k === 'j238')) return placeSuivante(essais);
+    // décision 76 : à une place neuve, (b) encore (avec J2-38) → la place suivante
+    if (autres.includes('b') && autres.every(k => k === 'b' || k === 'j238')) return placeSuivante(essais);
     return { action: 'directeur', raison: `${autres.join(', ')} manque à une place neuve de F6` };
   }
-  const sansC = autres.filter(k => k !== 'c'), baisse = sansC.filter(k => BAISSE.includes(k)), hausse = sansC.filter(k => HAUSSE.includes(k));
-  if (sansC.length === 0) return placeSuivante(essais);
+  const baisse = autres.filter(k => BAISSE.includes(k)), hausse = autres.filter(k => HAUSSE.includes(k));
   // fin du levier 1 : (a) a manqué en même temps que J2-38 ou (b)
   const fin1 = essais.some(e => e.verdict.tient.a === false && (e.verdict.tient.j238 === false || e.verdict.tient.b === false));
   if (baisse.length > 0 && hausse.length > 0) {
@@ -528,7 +575,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const variantes = val('--variante', 'complet').split(','), [a, b] = val('--graines', '1-20').split('-').map(Number);
     const donnees = {
       richesse10: Number(val('--richesse10', 15)), pasQuantite: Number(val('--quantite', 0)), richesseF6: Number(val('--richesseF6', 20)),
-      place: val('--place', '10,43').split(',').map(Number), dureeLampe: Number(val('--duree-lampe', DONNEES_BASE.dureeLampe)), // (la base, 720 depuis la décision 88 a ; avant, 600 écrit ici)
+      place: val('--place', DONNEES_BASE.place.join(',')).split(',').map(Number), dureeLampe: Number(val('--duree-lampe', DONNEES_BASE.dureeLampe)), // (la base, 720 depuis la décision 88 a ; avant, 600 écrit ici)
     };
     const sortie = val('--sortie', null), essai = val('--essai', null);
     for (const variante of variantes) for (let g = a; g <= (b ?? a); g++) {

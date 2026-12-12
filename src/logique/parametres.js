@@ -79,7 +79,6 @@ export const SCALAIRES = {
   faimCoeur: [0.05, 'concentration', 'à chaque fin de pouls, la faim d\'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l\'absorption (migration de faim)'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf retenueLobe : arbitrage 5 du lot 0a) ---
-  plafondActeI: [15, 'matière', 'plafond du trésor de sucre d\'un cœur à l\'acte I : 15 (chronique recalée, arbitrage 2 du directeur sur la correction du lot A : le cœur repu avant la victoire), 60 (valeur du cahier d\'avant cet arbitrage, celle de J1-27) ou 120 (repli « puits éteint »)'],
   retenueLobe: [1, '-', '1 (par défaut : arbitrage 5 du lot 0a, J1-27) : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint'],
   rendreTresor: [0, '-', '1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint'],
   pasFaim: [60, 'tics', 'un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié »)'],
@@ -101,12 +100,69 @@ export const PAR_NUTRIMENT = {
   demiSaturation: [0.2, 0.2, 'concentration', 'demi-saturation de la consommation (Michaelis-Menten linéarisé)'],
   entretien: [0.01, 0, 'matière/(biomasse·s)', 'entretien du tissu : brûle ce nutriment (0 : le nutriment n\'entretient pas)'],
   entretienVeine: [0.001, 0, 'matière/(volume·s)', 'entretien des veines (× volume de veine)'],
-  composition: [1.5, 0.5, 'matière/biomasse', 'matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts)'],
+  composition: [1.5, 0, 'matière/biomasse', 'matière de ce nutriment dans une unité de biomasse du tissu ordinaire (construire en exige toutes les parts ; J3-02, Divergence D-1 : [1,5 ; 0], le P n\'est que dans les organes et la cuirasse, COMPOSITIONS)'],
   prelevement: [8, 8, 'conductance', 'appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu\'au plafond de l\'acte, le reste va aux réserves de son Lobe gras'],
   phiCoeur: [0.6, 0.6, 'concentration', 'le cœur ne prend que le surplus au-dessus de cette concentration'],
-  perte: [0, 0, '1/s', 'périssable : part du stock mobile et des réserves qui périt par seconde'],
+  perte: [0, 0.0174, '1/s', 'périssable : part du stock mobile, de la réserve, du chantier et du trésor qui périt par seconde, jamais du tissu (J3-01 : 0 pour S, 0,0174 pour P, soit 9,9 % par pouls de 60 tics ; 0 pour M, k = 2 : PERTE_PAR_K)'],
   poidsFlux: [1, 1, '-', 'poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l\'usage du tissu'],
 };
+
+/**
+ * Le périssable par nutriment (cahier du jalon 3, partie 1 § 2.1 ; J3-01) : S (k = 0) ne périt pas, P (k = 1) périt de
+ * 0,0174 par seconde, M (k = 2, acte III) ne périt pas. Il remplace la valeur « autres nutriments » de PAR_NUTRIMENT.perte.
+ * Sous une Citerne (organe, partie 3), la perte de P vaut perteCiterne (4,97 % par pouls) ; sous antibiotique (partie 4),
+ * perteAntibiotique (26,8 % par pouls) : la perte est un facteur par cellule (tissu.js, perteCellule ; point d'appel
+ * tauxPerte), posé par la règle qui l'installe.
+ */
+export const PERTE_PAR_K = Object.freeze([0, 0.0174, 0, 0]);
+
+/**
+ * Les types de tissu de l'acte II (cahier du jalon 3, partie 1 § 2.2 ; J3-02 ; champ typeTissu, Divergence D-2 : le champ
+ * `tissu` garde la vocation, 0 ordinaire et 1 cœur) : leur code est leur rang dans TYPES_TISSU.
+ */
+export const TYPES_TISSU = Object.freeze(['ordinaire', 'organe', 'cuirasse', 'blinde', 'kyste', 'grenier', 'gaine']);
+
+/**
+ * COMPOSITIONS[type][k] : la matière du nutriment k (S, P, M) dans une unité de biomasse de chaque type (partie 1 § 2.2,
+ * modèle formel § 2). Le kyste garde son mt (il ne paie ni ne rend : J3-03) ; sa ligne est celle de l'ordinaire.
+ * Choix (lot C1) : un organisme construit le type t à P.composition[k] + COMPOSITIONS[t][k] − COMPOSITIONS[0][k] (le
+ * surcoût du type sur l'ordinaire, compType de tissu.js) : la table de la conception quand P.composition est celle de
+ * l'ordinaire ([1,5 ; 0 ; 0]) ; un allèle de composition (Chitineuse, partie 3) déplace tous les types de son écart.
+ */
+export const COMPOSITIONS = Object.freeze([
+  Object.freeze([1.5, 0, 0]), Object.freeze([1.5, 0.5, 0]), Object.freeze([1.5, 1, 0]), Object.freeze([1.5, 0, 0.25]),
+  Object.freeze([1.5, 0, 0]), Object.freeze([1.5, 0, 0]), Object.freeze([1.5, 0, 0]),
+]);
+
+/**
+ * ENTRETIEN_TYPE[type][k] : l'entretien propre du type, en matière du nutriment k par seconde et par unité de biomasse
+ * (partie 1 § 2.2 ; u0_P = 0,010 de l'organe, modèle formel § 6), en plus de celui de l'organisme (P.entretien[k]).
+ */
+export const ENTRETIEN_TYPE = Object.freeze([
+  Object.freeze([0, 0, 0]), Object.freeze([0, 0.010, 0]), Object.freeze([0, 0, 0]), Object.freeze([0, 0, 0]),
+  Object.freeze([0, 0, 0]), Object.freeze([0, 0, 0]), Object.freeze([0, 0, 0]),
+]);
+
+/** L'entretien propre du type `type` en nutriment k (0 au-delà de M). */
+export function entretienType(type, k) { const e = ENTRETIEN_TYPE[type]; return e !== undefined && k < e.length ? e[k] : 0; }
+export const PERISSABLE = Object.freeze({ perteCiterne: 0.0085, perteAntibiotique: 0.052 });
+
+/**
+ * Les seuils des tissus passifs (J3-04 ; cahier du jalon 3, partie 1 § 2.4 ; modèle formel § 10 ; économie, « Tissus
+ * passifs »), évalués une fois par seconde (tissu.js, tissusPassifs). Cuirasse : stress ≥ stressCuirasse tics de contact
+ * (3 pouls), retour après sansContact ≥ retourCuirasse tics sans contact (5 pouls). Grenier : grenierT ≥ grenierT tics
+ * d'usage sous use0, à distanceGrenier cellules au plus d'un gisement (Chebyshev) ; retour quand l'usage passe useH.
+ * Gaine : une arête de la cellule où D > max(dGaine ; Dmax/diviseurGaine), Dmax étant la plus grande conductance des
+ * arêtes internes de l'organisme au passage (décision 80 du J3, candidat (i) de la décision 77 ; la condition |Qm[S]| >
+ * 0,1 de C1b, et son seuil qmGaine, sont ôtés) ; retour quand plus aucune. Inhibition
+ * latérale (décision 11, seuil changé par la décision 73 b du J3 : 0,2 au lieu de 0,5, mesuré sur les fronts adossés,
+ * Q de 0,22 à 0,26) : Q = poidsMoyenne·moyenne + poidsMinimum·minimum des q des voisines
+ * vivantes de l'organisme, bascule si q ≥ 1 et Q ≥ seuilQ.
+ */
+export const TISSUS_PASSIFS = Object.freeze({
+  stressCuirasse: 180, retourCuirasse: 300, grenierT: 600, distanceGrenier: 6, use0: 0.05, useH: 0.1, dGaine: 25, diviseurGaine: 4,
+  poidsMoyenne: 0.65, poidsMinimum: 0.35, seuilQ: 0.2, pasCompteur: 10,
+});
 
 /**
  * Bornes (comprises) et pas de paramètres du corps (0 : toute valeur ; 1 : un entier ; 1/8 : un multiple de 1/8 ; par
@@ -205,7 +261,7 @@ export function appliquerReglage(P, parametre, valeur, entretien1) {
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
 // les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1) : les
 // interrupteurs
-const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'delieGele', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
+const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'delieGele', 'preconditionneur', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -219,7 +275,7 @@ export function parametres(surcharges = {}, K = 1) {
   if (!(K >= 1 && K <= 4 && (K | 0) === K)) throw new RangeError('parametres : de 1 à 4 nutriments');
   const P = {};
   for (const nom of Object.keys(SCALAIRES)) P[nom] = SCALAIRES[nom][0];
-  for (const nom of Object.keys(PAR_NUTRIMENT)) { const [sucre, autre] = PAR_NUTRIMENT[nom]; P[nom] = Array.from({ length: K }, (_, k) => k === 0 ? sucre : autre); }
+  for (const nom of Object.keys(PAR_NUTRIMENT)) { const [sucre, autre] = PAR_NUTRIMENT[nom]; P[nom] = Array.from({ length: K }, (_, k) => nom === 'perte' ? PERTE_PAR_K[k] : k === 0 ? sucre : autre); }
   for (const nom of Object.keys(surcharges)) {
     const v = surcharges[nom];
     if (nom in SCALAIRES) {
@@ -236,7 +292,6 @@ export function parametres(surcharges = {}, K = 1) {
   if (P.coeurMorceau !== 0 && P.coeurMorceau !== 1) throw new RangeError('parametres : coeurMorceau vaut 0 ou 1');
   if (P.delieGele !== 0 && P.delieGele !== 1) throw new RangeError('parametres : delieGele vaut 0 ou 1');
   if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
-  if (P.plafondActeI !== 15 && P.plafondActeI !== 60 && P.plafondActeI !== 120) throw new RangeError('parametres : plafondActeI vaut 15, 60 ou 120');
   if (P.retenueLobe !== 0 && P.retenueLobe !== 1) throw new RangeError('parametres : retenueLobe vaut 0 ou 1');
   if (P.rendreTresor !== 0 && P.rendreTresor !== 1) throw new RangeError('parametres : rendreTresor vaut 0 ou 1');
   if (P.pasFaim !== 60 && P.pasFaim !== 30) throw new RangeError('parametres : pasFaim vaut 60 ou 30');

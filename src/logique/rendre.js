@@ -20,6 +20,8 @@ import { publier } from './monde.js';
 import { refuser } from './commandes.js';
 import { lireStructures } from './structures/api.js';
 import { RENDRE } from './parametres.js';
+import { modeJeu } from './appels.js';
+import { PC, PC_TAILLE } from './evolution/alleles.js';
 
 export { RENDRE };
 
@@ -121,23 +123,34 @@ export function rendre(monde, c) {
   publier(monde, 'retracte', { org: o, identite: s.numero, cellules: n });
 }
 
+// le jeu de paramètres d'un organisme ou d'une cellule, lu par fonteRendre et apercuRendre (appels.js, modeJeu)
+const JEU_FONTE = new Float64Array(PC_TAILLE);
+
 /**
  * Point d'appel fonteRendre (tissu.js, étape 8, après le tissu de chaque organisme et avant le versement du brûlé) : sur
- * chaque cellule rendue, m ← m − dt·m/τM ; RENDRE.recyclage de la matière libérée va à sa réserve (cumul recycle), le
- * reste brûle (cumul pertes, pertesDelie pour un corps délié) ; la concentration suit la capacité, comme au tissu.
+ * chaque cellule rendue, m ← m − dt·m/τM ; le recyclage du jeu de la cellule (RENDRE.recyclage, 0,8 ; 0,95 avec
+ * l'Autotomie, lot E1b) de la matière libérée va à sa réserve (cumul recycle), le reste brûle (cumul pertes,
+ * pertesDelie pour un corps délié) ; la concentration suit la capacité, comme au tissu.
  */
 export function fonteRendre(monde) {
   const O = monde.organismes, rendue = monde.rendue, m = monde.m, vol = monde.vol, tDelie = monde.tDelie, K = monde.K;
-  const k0 = monde.dt / RENDRE.tauM, recy = RENDRE.recyclage, bo = monde.travail.bruleOrg;
+  const k0 = monde.dt / RENDRE.tauM, bo = monde.travail.bruleOrg;
   for (let id = 1; id < O.length; id++) {
     const org = O[id], liste = org.liste, n = org.n, P = org.P, cu = org.etat.cumul, base = id * K;
+    // le recyclage du jeu (place `recyclage` : 0,8 sauvage, RENDRE.recyclage ; 0,95 avec l'Autotomie, lot E1b) : celui
+    // du corps, ou celui de chaque cellule pendant une onde d'expression (appels.js, modeJeu)
+    const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];
     // (toutes les cellules, sans branche : dm = 0 hors d'une branche rendue, et chaque ajout vaut alors 0 ; la première
     // branche rendue, souvent tardive, n'emprunte ainsi aucun chemin que la version optimisée n'a jamais vu)
     for (let a = 0; a < n; a++) {
       const i = liste[a], ri = rendue[i];
-      const mAvant = m[i], dm = mAvant * k0 * ri, mi = mAvant - dm, delie = tDelie[i] >= 0;
+      let recy = recyCorps;
+      if (mode === 2) { monde.appels.parametresCellule(monde, id, i, JEU_FONTE); recy = JEU_FONTE[PC.recyclage]; }
+      const mAvant = m[i], dm = mAvant * k0 * ri, mi = mAvant - dm, delie = tDelie[i] >= 0, f = k0 * ri;
       for (let k = 0; k < K; k++) {
-        const q = P.composition[k] * dm, r = recy * q, br = q - r;
+        // (mt perd la part Δm/m = k0·ri, J3-02 : composition·Δm plus la même part de l'écart)
+        const ek = monde.mtEcart[k], e = ek[i], qe = e * f; ek[i] = e - qe;
+        const q = P.composition[k] * dm + qe, r = recy * q, br = q - r;
         monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
       }
       m[i] = mi;
@@ -172,7 +185,8 @@ export function brancheRendre(monde, o, structure, sortie) {
 
 /**
  * L'aperçu de Rétracter (§ 5.8 ; décision 45) pour la structure `structure` de l'organisme o : sortie (Float64Array(4)) =
- * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière,
+ * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière (le
+ * recyclage du jeu : 0,95 avec l'Autotomie, lot E1b),
  * P.recyclage (0,6, la résorption) × (1 − e^(−18/P.tauTissu))]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
  * Ne change rien au monde.
  */
@@ -183,12 +197,19 @@ export function apercuRendre(monde, o, structure, sortie) {
   const s = structureDe(monde, org, structure);
   if (s === null || porteCoeur(monde, org, s)) return false;
   const n = marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, liste = org.liste, c0 = org.P.composition[0];
-  let M = 0;
-  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) M += c0 * monde.m[i]; }
+  // le recyclage du jeu (Autotomie : 0,95, lot E1b) : celui du corps, ou celui de chaque cellule pendant une onde
+  const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];
+  let M = 0, MR = 0;
+  const e0 = monde.mtEcart[0];
+  for (let a = 0; a < org.n; a++) {
+    const i = liste[a]; if (dansBranche(marque[i]) !== 1) continue;
+    const x = c0 * monde.m[i] + e0[i]; M += x;
+    if (mode === 2) { monde.appels.parametresCellule(monde, o, i, JEU_FONTE); MR += JEU_FONTE[PC.recyclage] * x; }
+  }
   effacer(monde, org);
   // Rétracter rend en 3 pouls 0,8 × (1 − e^−3) (τM = 6 s) ; laissée, la branche se résorbe en 180 tics de
   // 0,6 × (1 − e^(−18/tauTissu)) (le tissu suit sa cible en tauTissu : décision 54, ≈ 0,50 à 10 s)
   const f = UN_MOINS_E_M3, fT = unMoinsExpMoins(18 / org.P.tauTissu);
-  sortie[0] = n; sortie[1] = M; sortie[2] = RENDRE.recyclage * f * M; sortie[3] = org.P.recyclage * fT * M;
+  sortie[0] = n; sortie[1] = M; sortie[2] = mode === 2 ? f * MR : recyCorps * f * M; sortie[3] = org.P.recyclage * fT * M;
   return true;
 }

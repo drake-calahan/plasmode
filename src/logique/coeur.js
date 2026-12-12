@@ -13,20 +13,22 @@
 // tombe au sol, et aucun cœur mort ne renaît. rassemblerCoeurs, l'ancienne règle des outils (hors du tic), fait passer le
 // cœur de départ séparé du gros du corps dans un morceau 1,5 fois plus grand.
 
-import { publierSi, publier, auDeces, champ, VX, VY } from './monde.js';
+import { publierSi, publier, auDeces, champ, VX, VY, ouverte } from './monde.js';
 import { nouveauCoeur } from './corps.js';
 import { prixExpression } from './evolution/expression.js';
+import { placeJeu } from './evolution/regles-propres.js';
+import { PC } from './evolution/alleles.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
 /**
- * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [plafondActeI, 0, 0] à l'acte I (le
- * sucre : P.plafondActeI, 15 au jeu depuis la chronique recalée, 60 pour J1-27, 120 au repli « puits éteint » ; la ligne
- * de l'acte I de la table n'est pas lue), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
+ * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [15, 0, 0] à l'acte I (15 S depuis la
+ * chronique recalée, décisions 32 et 42 a du jalon 2 ; décisions 6 et 58 (voie a) du jalon 3 : la ligne de l'acte I de la table est le
+ * seul plafond de l'acte I, le paramètre plafondActeI est retiré), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
  * et après. L'acte vient du lieu (monde.etat.acte) ; hors d'un lieu (acte 0, les scènes des tests et des outils), le
  * trésor n'a pas de plafond (Infinity : le cœur n'est jamais repu).
  */
-export const PLAFONDS = [null, [60, 0, 0], [120, 60, 0], [200, 80, 45]];
+export const PLAFONDS = [null, [15, 0, 0], [120, 60, 0], [200, 80, 45]];
 /**
  * Cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A, 07/12, 16 h 10 ; révisé par l'arbitrage 2 sur
  * la correction 4, 07/12, 17 h 35). La détresse est un état du cœur (H.detresse), avec une hystérésis : un cœur y entre
@@ -47,14 +49,19 @@ export const PLAFOND_PROVISOIRE = [40, 20, 15];
  * paie l'évolution (cahier du jalon 2, § 0.9, décision 46) : tant qu'une carte attend son expression
  * (org.etatJ2.expressionEnAttente), le plafond du cœur de départ (coeurs[0], celui que l'expression paie) monte au prix
  * de l'expression à l'acte en cours, pour son nutriment (40 S à l'acte I : evolution/expression.js, prixExpression) ; il
- * revient au plafond de l'acte une fois le prix brûlé (l'attente levée).
+ * revient au plafond de l'acte une fois le prix brûlé (l'attente levée). Trésor gonflé (lot E1b du J3) : le plafond de
+ * l'acte (ou du cœur provisoire) est multiplié par le facteur `plafondTresor` du jeu de la cellule du cœur (1,5).
  */
 export function plafondCoeur(monde, org, k, c = 0) {
   const acte = monde.etat.acte | 0;
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
   const H = org.etat.coeurs[c];
-  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : acte === 1 ? (k === 0 ? org.P.plafondActeI : 0) : PLAFONDS[acte < 3 ? acte : 3][k];
+  // (J3-09 : à l'acte II, le plafond [s, p] du lieu, s'il en donne un : monde.etatJ2.lieu.plafond, posé par le chargeur)
+  const PL = acte === 2 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafond : null;
+  const base0 = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
+  // Trésor gonflé (lot E1b du J3) : le facteur `plafondTresor` du jeu de la cellule du cœur (× 1 sauvage, × 1,5)
+  const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);
   const J = org.etatJ2;
   if (c !== 0 || J === undefined || J.expressionEnAttente === null || J.expressionEnAttente === undefined) return base;
   const prix = prixExpression(acte);
@@ -289,11 +296,27 @@ export function gisementTenu(monde, org, numero, lab = 0) {
  * sinon il change de cellule, et garde son trésor et son battement. i = -1 : plus de cœur de départ (les suivants avancent
  * d'un rang).
  */
+/**
+ * Le cœur de départ de org (J3-62 ; cahier du J3, partie 4 § 2.4) : coeurs[org.etatJ2.coeurDepart], ou null s'il est mort
+ * (rang −1) ; `sain` et `sortie` le lisent, et non coeurs[0]. À l'acte I, coeurs[0].
+ */
+export function coeurDeDepart(org) {
+  const r = org.etatJ2 !== undefined && org.etatJ2.coeurDepart !== undefined ? org.etatJ2.coeurDepart : 0, cs = org.etat.coeurs;
+  return r >= 0 && r < cs.length ? cs[r] : null;
+}
+
+// (acte II : le rang du cœur de départ suit les rangs quand le cœur de rang h quitte coeurs[] ; le sien passe à −1)
+function suivreDepart(monde, org, h) {
+  if (!(monde.etat.acte >= 2) || org.etatJ2 === undefined) return;
+  const r = org.etatJ2.coeurDepart;
+  org.etatJ2.coeurDepart = r === h ? -1 : r > h ? r - 1 : r;
+}
+
 export function placerCoeur(monde, org, i) {
   if (i >= 0 && monde.proprio[i] !== org.id) throw new Error(`placerCoeur : la cellule ${i} n'est pas à l'organisme ${org.id}`);
   const coeurs = org.etat.coeurs, per = org.P.periodePouls | 0, tic = monde.tic;
   if (coeurs.length > 0) { const c = coeurs[0].cellule; if (c >= 0 && monde.proprio[c] === org.id) monde.tissu[c] = 0; }
-  if (i < 0) { if (coeurs.length > 0) { for (let a = 0; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1]; coeurs.length--; } return; }
+  if (i < 0) { if (coeurs.length > 0) { for (let a = 0; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1]; coeurs.length--; suivreDepart(monde, org, 0); } return; }
   if (coeurs.length === 0) coeurs.push(nouveauCoeur(monde.K, i, tic % per === 0 ? tic : tic - tic % per + per));
   else coeurs[0].cellule = i;
   monde.tissu[i] = 1;
@@ -407,6 +430,11 @@ export function tuerCoeur(monde, org, h) {
   // d'une vraie mort, désoptimiserait la fonction le jour de la première mort d'un cœur)
   for (let a = 0; a < n; a++) { const s = a + ((e === 1) & (a >= hv) ? 1 : 0), lu = s < n ? s : a; coeurs[a] = coeurs[lu]; }
   coeurs.length = n - e;
+  // (J3-62) le rang du cœur de départ suit, à l'acte II, comme les lignes de merci ci-dessous : sans branche propre à une
+  // vraie mort (la forme « if (e === 1) suivreDepart(monde, org, hv) » désoptimisait tuerCoeur à la première mort : le tic
+  // seul de la partie graine 1 allouait 313 Ko sur 5 000 tics, tests/tic.test.mjs, seuil 34 Ko)
+  const J = org.etatJ2;
+  if (J !== undefined) { const rd = J.coeurDepart, sd = (e === 1) & (monde.etat.acte >= 2 ? 1 : 0); J.coeurDepart = sd === 1 ? (rd === hv ? -1 : rd > hv ? rd - 1 : rd) : rd; }
   // les lignes de merci de l'organisme suivent le rang de leur cœur ; celle du cœur tué passe au rang −1 (levée à l'étape
   // du lieu : traiter.js, finirMercis)
   const M = monde.etatJ2.mercis, id = org.id;
@@ -624,6 +652,13 @@ function naitreProvisoire(monde, org, lab) {
  */
 function fondreCoeur(monde, org, p, r) {
   const T = monde.travail, E = org.etat, coeurs = E.coeurs, Pc = coeurs[p], R = coeurs[r], liste = T.lobeTmp;
+  // Quorum (lot E1b du J3, partie 3 § 2.2) : drapeau `quorum` du jeu de la cellule du cœur qui fond ; son trésor brûle
+  // (pertes de l'organisme) au lieu de passer à r
+  if (placeJeu(monde, org, Pc.cellule, PC.quorum) === 1) {
+    for (let k = 0; k < monde.K; k++) { const t = Pc.tresor[k]; monde.brule[k] += t; E.cumul.pertes[k] += t; Pc.tresor[k] = 0; }
+    oterCoeur(monde, org, p, r);
+    return;
+  }
   const n = (monde.etat.acte | 0) >= 1 ? lobeGras(monde, R.cellule, liste) : 0;
   for (let k = 0; k < monde.K; k++) {
     const t = Pc.tresor[k], place = plafondCoeur(monde, org, k, r) - R.tresor[k], vers = t < place ? t : place > 0 ? place : 0;
@@ -633,10 +668,23 @@ function fondreCoeur(monde, org, p, r) {
     monde.brule[k] += brule; E.cumul.tropPlein[k] += brule;
     Pc.tresor[k] = 0;
   }
-  monde.tissu[Pc.cellule] = 0;
+  oterCoeur(monde, org, p, r);
+}
+
+// le cœur p, fondu dans r, quitte coeurs[] ; sa cellule redevient tissu ; annonce coeurFondu
+function oterCoeur(monde, org, p, r) {
+  const coeurs = org.etat.coeurs;
+  monde.tissu[coeurs[p].cellule] = 0;
   for (let a = p; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1];
   coeurs.length--;
   publier(monde, 'coeurFondu', { org: org.id, coeur: p, recoit: r });
+}
+
+// Quorum (lot E1b du J3, partie 3 § 2.2) : le corps délié `lab` compte 30 cellules au moins, et le jeu de la cellule où
+// naîtrait son cœur provisoire (plusGrossesVeines) porte le drapeau `quorum` (Choix : lot-e1.md, seconde partie)
+function quorum(monde, org, lab) {
+  if (monde.travail.corpsTaille[lab] < 30) return false;
+  return placeJeu(monde, org, plusGrossesVeines(monde, org, monde.corps, lab, -1), PC.quorum) === 1;
 }
 
 /**
@@ -646,7 +694,8 @@ function fondreCoeur(monde, org, p, r) {
  * petit. Puis naissances : un corps délié depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
  * qui a son droit au cœur provisoire (né délié à 30 cellules au moins, encore 15 au moins : composerCorps), dont une
  * cellule touche un gisement non vide, reçoit un cœur provisoire (naitreProvisoire) ; jamais de
- * cinquième cœur.
+ * cinquième cœur. Quorum (lot E1b du J3) : sans gisement, un corps de 30 cellules au moins dont le jeu porte `quorum` ;
+ * à la fonte, le trésor d'un cœur provisoire dont le jeu porte `quorum` brûle (pertes) au lieu de passer à l'autre cœur.
  */
 export function coeursProvisoires(monde) {
   const T = monde.travail, corps = monde.corps, tic = monde.tic, orgs = monde.organismes, nb = T.nCorps;
@@ -665,7 +714,9 @@ export function coeursProvisoires(monde) {
     }
     for (let lab = 1; lab <= nb; lab++) {
       if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= 4) continue;
-      if (tic - T.corpsDepuis[lab] < 180 || T.corpsDroit[lab] === 0 || !surGisement(monde, org, lab)) continue;
+      if (tic - T.corpsDepuis[lab] < 180 || T.corpsDroit[lab] === 0) continue;
+      // un gisement non vide sous le corps ; ou, avec le Quorum, 30 cellules au moins (sans gisement)
+      if (!surGisement(monde, org, lab) && !quorum(monde, org, lab)) continue;
       naitreProvisoire(monde, org, lab);
     }
   }
@@ -861,8 +912,28 @@ export function migrerCoeurs(monde) {
 export function etapeCoeurs(monde) {
   const neuf = monde.tic % 10 === 9;
   if (neuf) composerCorps(monde);
+  // J3-83 (cahier du J3, § 3.3, étape 11) : les pas des deplacerCoeur, au tic ≡ 9, avant la migration de faim
+  if (neuf) avancerDeplacements(monde);
   migrerCoeurs(monde);
   if (neuf) coeursProvisoires(monde);
+  if (monde.tic % 60 === 59) brulerTresorsGonfles(monde);
+}
+
+/**
+ * Trésor gonflé (lot E1b du J3, partie 3 § 2.4) : à chaque pouls (tics ≡ 59 mod 60, comme le pas de migration), 2 % du
+ * trésor de chaque cœur dont le jeu de la cellule porte `greffeTresor` brûlent, pour chaque nutriment (monde.brule,
+ * cumul.pertes de l'organisme).
+ */
+export function brulerTresorsGonfles(monde) {
+  const orgs = monde.organismes;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], coeurs = org.etat.coeurs;
+    for (let h = 0; h < coeurs.length; h++) {
+      const H = coeurs[h];
+      if (placeJeu(monde, org, H.cellule, PC.greffeTresor) !== 1) continue;
+      for (let k = 0; k < monde.K; k++) { const q = 0.02 * H.tresor[k]; H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q; }
+    }
+  }
 }
 
 // ---------------------------------------------------------------- morceaux, l'ancienne règle des outils (hors du tic)
@@ -929,5 +1000,71 @@ export function rassemblerCoeurs(monde) {
     if (org.P.coeurMorceau !== 1) continue;
     const de = celluleCoeur(org);
     if (rassemblerCoeur(monde, org)) publier(monde, 'coeurDeplace', { org: id, coeur: 0, de, vers: celluleCoeur(org), cause: 'morceau' });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- deplacerCoeur (J3-83)
+
+/** Le prix d'un pas de deplacerCoeur, en S pris au trésor du cœur et brûlé (cahier du J3, partie 4, § 12 du modèle). */
+export const PRIX_PAS_COEUR = 2;
+
+// distances (pas, 8 voisines, pas ouverts) dans le corps de org depuis la cellule `depuis` : travail.deplacer.dist
+function distancesDepuis(monde, org, depuis) {
+  const T = monde.travail;
+  if (!T.deplacer || T.deplacer.dist.length !== monde.N) T.deplacer = { dist: new Int32Array(monde.N), file: new Int32Array(monde.N), gen: new Int32Array(monde.N), g: 0 };
+  const X = T.deplacer, dist = X.dist, file = X.file, gen = X.gen, { proprio, voisin } = monde, id = org.id;
+  X.g = X.g >= 0x3fffffff ? 1 : X.g + 1;
+  if (X.g === 1) gen.fill(0);
+  const g = X.g;
+  if (depuis < 0 || proprio[depuis] !== id) return X;
+  let debut = 0, fin = 0;
+  gen[depuis] = g; dist[depuis] = 0; file[fin++] = depuis;
+  while (debut < fin) {
+    const i = file[debut++];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (gen[j] === g || proprio[j] !== id || !ouverte(monde, i, d)) continue;
+      gen[j] = g; dist[j] = dist[i] + 1; file[fin++] = j;
+    }
+  }
+  return X;
+}
+
+/** Le nombre de pas dans le corps de org de la cellule a à la cellule b (8 voisines, pas ouverts) ; −1 hors de son corps. */
+export function distanceDansCorps(monde, org, a, b) {
+  const X = distancesDepuis(monde, org, a);
+  return b >= 0 && X.gen[b] === X.g ? X.dist[b] : -1;
+}
+
+/**
+ * Étape des cœurs, tic ≡ 9 (mod 10), avant la migration de faim (J3-83) : chaque cœur dont le deplacerCoeur est actif
+ * fait un pas vers sa cible, le long d'un plus court chemin dans son corps (la voisine la plus proche de la cible, la
+ * première dans l'ordre des voisines), s'il a PRIX_PAS_COEUR S au trésor : ils sont brûlés (Pertes de l'organisme), et
+ * coeurDeplace { cause: 'commande' } est publié. Sous 2 S, ou si la case suivante porte un autre cœur, le pas attend.
+ * La cible atteinte, sortie du corps ou coupée de lui : le déplacement finit. Un cœur ne change jamais de corps.
+ */
+export function avancerDeplacements(monde) {
+  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu, voisin = monde.voisin, proprio = monde.proprio;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], cs = org.etat.coeurs;
+    for (let h = 0; h < cs.length; h++) {
+      const H = cs[h], D = H.deplacement;
+      if (D.actif !== 1) continue;
+      const t = D.y * L + D.x, c = H.cellule;
+      if (c === t || c < 0 || proprio[t] !== id) { D.actif = 0; continue; }
+      const X = distancesDepuis(monde, org, t), dist = X.dist, gen = X.gen, g = X.g;
+      if (gen[c] !== g) { D.actif = 0; continue; }
+      if (!(H.tresor[0] >= PRIX_PAS_COEUR)) continue;
+      let j = -1;
+      for (let d = 0; d < 8 && j < 0; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) j = v; }
+      if (j < 0) continue;
+      let occupe = false;
+      for (let q = 0; q < cs.length; q++) if (q !== h && cs[q].cellule === j) occupe = true;
+      if (occupe) continue;
+      H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR;
+      tissu[c] = 0; tissu[j] = 1; H.cellule = j;
+      publier(monde, 'coeurDeplace', { org: id, coeur: h, vers: j, cause: 'commande' });
+      if (j === t) D.actif = 0;
+    }
   }
 }

@@ -1,0 +1,37 @@
+﻿2026-12-11T12:19:49.6484677Z Current runner version: '2.338.2'
+2026-12-11T12:19:53.3597401Z ##[group]Run node tools/verif-j3.mjs --branche origin/j3
+2026-12-11T12:19:53.3597796Z [36;1mnode tools/verif-j3.mjs --branche origin/j3[0m
+2026-12-11T12:19:53.3625882Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T12:19:53.3626294Z ##[endgroup]
+2026-12-11T12:19:53.3935271Z {"base":"origin/j3","ok":true,"fichiers":["batteries/plan.json"],"refus":[]}
+2026-12-11T12:19:53.3989528Z ##[group]Run node tools/verif-j3.mjs --batteries batteries/plan.json
+2026-12-11T12:19:53.3989954Z [36;1mnode tools/verif-j3.mjs --batteries batteries/plan.json[0m
+2026-12-11T12:19:53.4007085Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T12:19:53.4007399Z ##[endgroup]
+2026-12-11T12:19:53.4392659Z {"lot":"t1","poussee":1,"cases":2,"lieux":["eveil","contact"],"ok":true,"refus":[]}
+2026-12-11T12:19:53.4448623Z ##[group]Run m=$(node tools/verif-j3.mjs --matrice batteries/plan.json)
+2026-12-11T12:19:53.4449451Z [36;1mm=$(node tools/verif-j3.mjs --matrice batteries/plan.json)[0m
+2026-12-11T12:19:53.4449838Z [36;1mecho "matrice=$m" >> "$GITHUB_OUTPUT"[0m
+2026-12-11T12:19:53.4464055Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T12:19:53.4464373Z ##[endgroup]
+2026-12-11T12:19:53.4872167Z Post job cleanup.
+2026-12-11T12:19:53.5789364Z (node:2244) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-11T12:19:53.5790117Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-11T12:19:53.5971554Z Post job cleanup.
+2026-12-11T12:19:53.6604500Z [command]/usr/bin/git version
+2026-12-11T12:19:53.6634569Z git version 2.56.1
+2026-12-11T12:19:53.6659507Z Temporarily overriding HOME='/home/runner/work/_temp/fcafe71f-2130-47e6-bfaf-d35701e9fce4' before making global git config changes
+2026-12-11T12:19:53.6660828Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-11T12:19:53.6662324Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/plasmode/plasmode
+2026-12-11T12:19:53.6692192Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-11T12:19:53.6716749Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-11T12:19:53.6938269Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-11T12:19:53.6980455Z http.https://github.com/.extraheader
+2026-12-11T12:19:53.6983309Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-11T12:19:53.7014031Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-11T12:19:53.7211518Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T12:19:53.7238484Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-11T12:19:53.7542954Z Evaluate and set job outputs
+2026-12-11T12:19:53.7549647Z Set output 'matrice'
+2026-12-11T12:19:53.7551507Z Cleaning up orphan processes
+2026-12-11T12:19:53.7820981Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

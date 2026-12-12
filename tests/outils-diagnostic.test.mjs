@@ -1,0 +1,639 @@
+// PLASMODE v2 — essais de fumée des outils de diagnostic commis sur j3 sans essai (décision 62 a du cahier du J3, tâche
+// T1 ; manquement de 09a7fe2 relevé par `tools/verif-j3.mjs --taches`) : tools/repro-r2.mjs (lot P0, l'intermittent R2)
+// et tools/plafond-empreintes.mjs (lot P0, décision 6 ; tâche T1, décision 58). Hors réseau : chaque outil tourne sur la
+// copie du dépôt, sur de petites entrées, et l'essai vérifie la forme de ce qu'il rend et son code de sortie, pas une
+// mesure. Mutations qui doivent faire échouer ces essais : la sortie de repro-r2 sans ses champs (apres, nonNuls,
+// octetsApres) ou une erreur rendue comme une ligne ; la comparaison de plafond-empreintes qui compte l'empreinte complète
+// d'avant au lieu de l'empreinte sans la clé ; --comparer-journal qui rend 0 sur une différence autre que la clé ;
+// --refiger qui touche autre chose que les empreintes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, cpSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
+const noeud = (args, opts = {}) => spawnSync(process.execPath, args, { cwd: RACINE, encoding: 'utf8', timeout: 120000, ...opts });
+
+test('fumée : tools/repro-r2.mjs rejoue la passe des essais R2 (une reprise, sans délai) et rend une ligne par reprise', { timeout: 180000 }, () => {
+  const r = noeud(['tools/repro-r2.mjs', RACINE, 'aucun', '0', '1']);
+  assert.equal(r.status, 0, r.stderr);
+  const lignes = r.stdout.trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(lignes.length, 1);
+  const [l] = lignes;
+  assert.equal(l.erreur, undefined, l.erreur);
+  assert.deepEqual([l.essai, l.delai, l.reprise], ['aucun', '0', 1]);
+  for (const k of ['apres', 'nonNuls', 'octetsApres', 'mediane']) assert.ok(Number.isFinite(l[k]) && l[k] >= 0, `${k} : ${l[k]}`);
+  assert.equal(typeof l.premieres, 'string');
+});
+
+test('fumée : tools/plafond-empreintes.mjs compare des relevés du Scripté (--comparer) : l\'empreinte sans la clé d\'avant contre l\'empreinte complète d\'après', async () => {
+  const { comparer } = await import('../tools/plafond-empreintes.mjs');
+  const avant = [{ issue: 'gagne', ticGagne: 10, complete: [1, 2], sans: [5, 6], sansCle: [3, 4], finSans: 7, finSansCle: 9 }];
+  const apres = [{ issue: 'gagne', ticGagne: 10, complete: [3, 4], sans: [5, 6], sansCle: [3, 4], finSans: 7, finComplete: 9 }];
+  assert.deepEqual(comparer(avant, apres), { parties: 1, gagneesDesDeuxCotes: 1, ticsEgaux: 1, empreintesSansPEgales: 1, points: 2, pointsEmpreinteCompleteEgale: 0, pointsSansCleAvantEgauxCompletApres: 2, finsSansCleAvantEgalesCompletApres: 1 });
+  const autre = [{ ...apres[0], complete: [3, 8], ticGagne: 20 }];
+  const r = comparer(avant, autre);
+  assert.deepEqual([r.ticsEgaux, r.pointsSansCleAvantEgauxCompletApres], [0, 1]);
+  // par la ligne de commande, sur deux fichiers JSONL
+  const d = mkdtempSync(join(tmpdir(), 'plafond-'));
+  try {
+    writeFileSync(join(d, 'a.jsonl'), avant.map(x => JSON.stringify(x)).join('\n') + '\n');
+    writeFileSync(join(d, 'b.jsonl'), apres.map(x => JSON.stringify(x)).join('\n') + '\n');
+    const c = noeud(['tools/plafond-empreintes.mjs', '--comparer', join(d, 'a.jsonl'), join(d, 'b.jsonl')]);
+    assert.equal(c.status, 0, c.stderr);
+    assert.equal(JSON.parse(c.stdout).pointsSansCleAvantEgauxCompletApres, 2);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('fumée : tools/plafond-empreintes.mjs rejoue un journal court (--journal), le compare (--comparer-journal) et le refige (--refiger) sans toucher au reste', { timeout: 120000 }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'plafond-'));
+  try {
+    // 30 tics d'Éveil, sans commande, une empreinte par seconde (format de tools/journaux-j2.mjs)
+    const journal = { critere: 'J2-45', lieu: 'eveil', automate: 'scripte', graine: 1, porte: null, duree: 30, pas: 10, journal: [], empreintes: [1, 2, 3], empreinteFin: 4, issue: { etat: 'enCours' } };
+    const f = join(d, 'j.json');
+    writeFileSync(f, JSON.stringify(journal));
+    const r = noeud(['tools/plafond-empreintes.mjs', '--journal', RACINE, f]);
+    assert.equal(r.status, 0, r.stderr);
+    const rel = JSON.parse(r.stdout);
+    assert.equal(rel.blocs.length, 1);
+    const b = rel.blocs[0];
+    assert.equal(b.complete.length, 3);
+    for (const k of ['complete', 'sans', 'sansCle']) assert.ok(b[k].every(Number.isInteger), k);
+    // sur j3, org.P ne porte plus la clé : l'empreinte sans la clé est l'empreinte complète
+    assert.deepEqual(b.sansCle, b.complete);
+    assert.equal(b.finSansCle, b.finComplete);
+    assert.deepEqual(b.enregistrees, [1, 2, 3]);
+    // la comparaison d'un relevé à lui-même : la seule différence est la clé (aucune) ; code 0
+    writeFileSync(join(d, 'r.json'), r.stdout);
+    const c = noeud(['tools/plafond-empreintes.mjs', '--comparer-journal', join(d, 'r.json'), join(d, 'r.json')]);
+    assert.equal(c.status, 0, c.stdout + c.stderr);
+    assert.equal(JSON.parse(c.stdout).seuleDifferenceLaCle, true);
+    // une empreinte sans org.P qui change n'est pas la clé : code 1
+    const faux = JSON.parse(r.stdout); faux.blocs[0].sans[1] += 1;
+    writeFileSync(join(d, 'faux.json'), JSON.stringify(faux));
+    const c2 = noeud(['tools/plafond-empreintes.mjs', '--comparer-journal', join(d, 'r.json'), join(d, 'faux.json')]);
+    assert.equal(c2.status, 1, c2.stdout);
+    assert.equal(JSON.parse(c2.stdout).seuleDifferenceLaCle, false);
+    // --refiger écrit les empreintes du relevé, et rien d'autre
+    const g = noeud(['tools/plafond-empreintes.mjs', '--refiger', join(d, 'r.json'), f]);
+    assert.equal(g.status, 0, g.stderr);
+    const refige = JSON.parse(readFileSync(f, 'utf8'));
+    assert.deepEqual(refige.empreintes, b.complete);
+    assert.equal(refige.empreinteFin, b.finComplete);
+    const { empreintes: _e, empreinteFin: _f, ...reste } = refige, { empreintes: _e2, empreinteFin: _f2, ...resteAvant } = journal;
+    assert.deepEqual(reste, resteAvant);
+    assert.deepEqual(JSON.parse(g.stdout).cites[0].premiere, [1, b.complete[0]]);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('fumée : tools/plafond-empreintes.mjs sans mode connu rend un usage et le code 2', () => {
+  const r = noeud(['tools/plafond-empreintes.mjs', '--inconnu']);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /usage/);
+});
+
+// Décision 74 (e) du J3 (mineur m3 de contre-t4.md) : le bilan de T4, script exécutable commis sous docs/ sans essai
+// (docs/v2/j3/batteries/t4-2026-12-11/bilan-t4.mjs, a4e93a9), passe sous tools/ avec cet essai de fumée (décision 62 a).
+// Lecture seule, hors réseau : il relit le relevé commis du run 48877706546 et rend le bilan commis (bilan-t4.json), son
+// verdict compris. Mutations : le script laissé sous docs/ ; un dossier par défaut qui n'est plus celui du relevé ; une
+// sortie qui n'est plus celle de bilan-t4.json.
+test('fumée : tools/bilan-t4.mjs (décision 74 e du J3) relit le relevé de T4 et rend bilan-t4.json, verdict compris ; plus rien d\'exécutable sous docs/', () => {
+  const D = 'docs/v2/j3/batteries/t4-2026-12-11/';
+  const attendu = JSON.parse(readFileSync(join(RACINE, D, 'bilan-t4.json'), 'utf8'));
+  for (const args of [['tools/bilan-t4.mjs'], ['tools/bilan-t4.mjs', join(RACINE, D)]]) {
+    const r = noeud(args);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), attendu, args.join(' '));
+  }
+  assert.equal(attendu.regle, 'retour au directeur (ni 6 000 ni 5 400 ne tient les trois conditions)');
+  const executables = spawnSync('git', ['ls-files', 'docs/'], { cwd: RACINE, encoding: 'utf8' }).stdout.split('\n').filter(f => /\.(m?js|cjs|sh)$/.test(f));
+  assert.deepEqual(executables, [], 'aucun script exécutable commis sous docs/');
+});
+
+// Tâche T5 du J3 (décision 72) : le bilan de la remesure à la fin de 6 000 sous P1 (tools/bilan-t5.mjs), lu sur un relevé
+// de releve-ci (lignes « @@ » des journaux), avec son essai de fumée (décision 62 a). Lecture seule. Sur un relevé fabriqué
+// (graines 1 à 10 de chaque bras, deux campagnes) : comptes, Wilson à 95 % de « privé perd », J2-38 graines 1 à 10,
+// campagnes arrêtées à Premier contact par la fin datée, et la règle de la décision 72 (Wilson ≥ 0,80 et J2-38 10 sur 10 :
+// « 6000 » ; sinon « arrêt »). Mutations : Wilson sur les victoires du privé ; J2-38 lu sur toutes les graines ; une
+// campagne arrêtée avant Premier contact comptée comme arrêtée à Premier contact ; la règle sans la condition de J2-38.
+test('fumée : tools/bilan-t5.mjs (tâche T5, décision 72) lit un relevé à la fin de 6 000 : bras, Wilson du privé, J2-38 graines 1 à 10, campagnes, règle', () => {
+  const d = mkdtempSync(join(tmpdir(), 'bilan-t5-'));
+  try {
+    const ligne = (critere, variante, automate, g, gagne) => JSON.stringify({ critere, lieu: 'contact', automate, variante, graine: g, issue: gagne ? { etat: 'gagne', cause: 'objectif', tic: 3000 + g } : { etat: 'perdu', cause: 'finDatee', tic: 5999 }, gagne, ticGagne: gagne ? 3000 + g : null });
+    const ecrire = (f, lignes) => writeFileSync(join(d, f), lignes.join('\n') + '\n');
+    const G = Array.from({ length: 10 }, (_, i) => i + 1);
+    ecrire('c-P60~J2-33~contact~coupe~1-10.jsonl', G.map(g => ligne('J2-33', 'coupe', 'novice', g, g === 3)));
+    ecrire('c-P60~J2-32~contact~novice~1-10.jsonl', G.map(g => ligne('J2-32', 'novice', 'novice', g, g <= 8)));
+    ecrire('c-P60~J2-32~contact~expert~1-10.jsonl', G.map(g => ligne('J2-32', 'expert', 'expert', g, g !== 5)));
+    ecrire('c-P60~J2-38~contact~scripte~1-10.jsonl', G.map(g => ligne('J2-38', 'scripte', 'scripte', g, true)));
+    const camp = (c, lieux) => lieux.map(([lieu, gagne, cause]) => JSON.stringify({ critere: 'campagne', campagne: c, lieu, graine: 7, issue: gagne ? { etat: 'gagne', tic: 4000, cause: 'objectif' } : { etat: 'perdu', tic: cause === 'finDatee' ? 5999 : 3000, cause }, ticGagne: gagne ? 4000 : null, gagne }));
+    ecrire('c-P60~campagne~1.jsonl', camp(1, [['eveil', true], ['detour', true], ['contact', true], ['lampe', true]]));
+    ecrire('c-P60~campagne~2.jsonl', camp(2, [['eveil', true], ['detour', true], ['contact', false, 'finDatee']]));
+    ecrire('c-P60~campagne~3.jsonl', camp(3, [['eveil', true], ['detour', false, 'finDatee']]));
+    ecrire('resume.jsonl', ['{"resume":true}']);
+    const r = noeud(['tools/bilan-t5.mjs', d]);
+    assert.equal(r.status, 0, r.stderr);
+    const b = JSON.parse(r.stdout);
+    assert.deepEqual([b.prive.parties, b.prive.defaites, b.prive.gagnees], [10, 9, [[3, 3003]]]);
+    assert.deepEqual(b.prive.wilson, [0.596, 0.982]);
+    assert.deepEqual([b.novice.victoires, b.expert.victoires, b.scripte.victoires], [8, 9, 10]);
+    assert.deepEqual(b.expert.perdues, [5]);
+    assert.equal(b.j238dix, '10/10');
+    assert.deepEqual(b.campagnes, { 1: 'gagne 4000', 2: 'finDatee 5999', 3: 'arrêtée avant (detour finDatee)' });
+    assert.deepEqual(b.arreteesAuContact, [2]);
+    assert.deepEqual(b.conditions, { wilsonBas080: false, j238dixSurDix: true });
+    assert.equal(b.regle, 'arrêt (décision 72 : Wilson du privé sous 0,80 ou J2-38 sous 10 sur 10)');
+    // un privé qui perd 10 sur 10 : borne basse 0,722, sous 0,80 ; la règle dit encore « arrêt »
+    ecrire('c-P60~J2-33~contact~coupe~1-10.jsonl', G.map(g => ligne('J2-33', 'coupe', 'novice', g, false)));
+    const r2 = JSON.parse(noeud(['tools/bilan-t5.mjs', d]).stdout);
+    assert.deepEqual(r2.prive.wilson, [0.722, 1]);
+    assert.equal(r2.conditions.wilsonBas080, false);
+    // 40 graines de privé toutes perdues (Wilson 0,912) et J2-38 10 sur 10 : « 6000 »
+    ecrire('c-P60~J2-33~contact~coupe~1-10.jsonl', Array.from({ length: 40 }, (_, i) => ligne('J2-33', 'coupe', 'novice', i + 1, false)));
+    const r3 = JSON.parse(noeud(['tools/bilan-t5.mjs', d]).stdout);
+    assert.deepEqual([r3.prive.parties, r3.prive.wilson[0]], [40, 0.912]);
+    assert.equal(r3.regle, '6000');
+    // J2-38 : une graine de 1 à 10 perdue suffit à l'arrêt, une graine au-delà de 10 non
+    ecrire('c-P60~J2-38~contact~scripte~1-10.jsonl', [...G.map(g => ligne('J2-38', 'scripte', 'scripte', g, g !== 7)), ligne('J2-38', 'scripte', 'scripte', 11, false)]);
+    const r4 = JSON.parse(noeud(['tools/bilan-t5.mjs', d]).stdout);
+    assert.deepEqual([r4.j238dix, r4.scripte.parties, r4.scripte.victoires, r4.regle.startsWith('arrêt')], ['9/10', 11, 9, true]);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+// Décisions 77 et 78 (f) du J3 : la sonde de la gaine (tools/sondes/gaine.mjs), qui donne le tableau de lot-c1.md § 12.5
+// et celui de la tâche C1d (§ 13), est versée au dépôt avec cet essai de fumée. Il vérifie la forme et les bornes de ce
+// qu'elle rend sur des parties courtes (--court), pas une mesure : les cinq scènes dessinées, puis Éveil et la bande de
+// 3 000 tics ; chaque compte de cellules entre 0 et n ; les inclusions que les critères imposent (D > max(25 ; Dmax/2)
+// est plus étroit que D > max(25 ; Dmax/4), lui-même plus étroit que D > Dmax/4 et que D > 25 ; le candidat (iii) est
+// dans D > 25 et dans les troncs ; un candidat avec la qualité des voisines est dans le candidat seul) ; --sans-
+// structures rend c3 = 0 et les mêmes colonnes ailleurs ; un argument inconnu rend un usage et le code 2. Mutations qui
+// le font échouer (vues dans la tâche C1d) : les seuils de c1 et c2 permutés ; c3 compté hors des troncs ; une scène
+// oubliée.
+test('fumée : tools/sondes/gaine.mjs (décision 77) mesure les critères de la gaine sur les six scènes (--court) : une ligne JSON par échantillon, comptes bornés et emboîtés', { timeout: 180000 }, () => {
+  const lire = args => {
+    const r = noeud(['tools/sondes/gaine.mjs', RACINE, ...args, '--court', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim().split('\n').map(l => JSON.parse(l));
+  };
+  const scenes = lire(['scenes']);
+  assert.deepEqual([...new Set(scenes.map(l => l.scene))], ['bande-nourrie', 'front-1col', 'front-2col', 'plaque', 'disque-r5']);
+  const eveil = lire(['eveil']), bande = lire(['bande']);
+  assert.deepEqual([eveil.length, new Set(eveil.map(l => l.scene)).size, eveil[0].scene], [2, 1, 'eveil']);
+  assert.deepEqual([bande.length, bande[0].scene], [3, 'bande-3000']);
+  for (const l of [...scenes, ...eveil, ...bande]) {
+    const quoi = `${l.scene}, tic ${l.tic}`;
+    assert.ok(Number.isInteger(l.n) && l.n > 0 && Number.isFinite(l.Dmax) && l.Dmax >= 0, quoi);
+    for (const k of ['ancien', 'regle73d', 'dRel', 'qm', 'd25', 'c1', 'c2', 'c3', 'c1Q', 'c2Q', 'c3Q', 'gaines', 'greniers', 'troncs'])
+      assert.ok(Number.isInteger(l[k]) && l[k] >= 0 && l[k] <= l.n, `${quoi} : ${k} = ${l[k]} sur ${l.n}`);
+    assert.ok(l.c2 <= l.c1 && l.c1 <= l.dRel && l.c1 <= l.d25, `${quoi} : c2 ⊂ c1 ⊂ (D > Dmax/4) ∩ (D > 25)`);
+    assert.ok(l.c3 <= l.d25 && l.c3 <= l.troncs, `${quoi} : c3 ⊂ (D > 25) ∩ troncs`);
+    assert.ok(l.c1Q <= l.c1 && l.c2Q <= l.c2 && l.c3Q <= l.c3, `${quoi} : la qualité des voisines retranche`);
+    assert.ok(l.dRel <= l.regle73d && l.qm <= l.regle73d && l.d25 <= l.ancien && l.qm <= l.ancien, quoi);
+    for (const k of ['dRel', 'd25', 'c1', 'c2']) assert.ok(l.aretes[k] >= 0 && l.aretes[k] <= 100, `${quoi} : arêtes ${k}`);
+  }
+  const sans = lire(['scenes', '--sans-structures']);
+  assert.equal(sans.length, scenes.length);
+  sans.forEach((l, r) => {
+    assert.equal(l.c3, 0);
+    for (const k of ['n', 'Dmax', 'ancien', 'regle73d', 'c1', 'c2', 'c1Q', 'c2Q', 'gaines']) assert.equal(l[k], scenes[r][k], `${l.scene}, tic ${l.tic} : ${k} sans les structures`);
+  });
+  const div = lire(['scenes', '--diviseur=3']);
+  for (const l of div) assert.ok(l.c2 <= l.cx && l.cx <= l.c1 && l.cxQ <= l.cx, `${l.scene}, tic ${l.tic} : Dmax/3 entre Dmax/2 et Dmax/4`);
+  const faux = noeud(['tools/sondes/gaine.mjs', RACINE, 'nulle-part']);
+  assert.equal(faux.status, 2);
+  assert.match(faux.stderr, /usage/);
+});
+
+// Décision 77 du J3 (tâche C1d) : les copies jetables des trois candidats de la gaine sont faites par un outil du dépôt
+// (tools/sondes/gaine-candidat.mjs), pour que les gaines réelles du tableau de lot-c1.md § 13 se rejouent depuis le dépôt
+// seul (décision 78 f ; mineur m4 de contre-c1c). L'outil réécrit src/logique/tissu.js d'une copie : (i) q = D / max(25 ;
+// Dmax/4), (ii) q = D / max(25 ; Dmax/2), (iii) q = D / 25 dans l'empreinte d'un tronc visible, 0 ailleurs ; |Qm| ôté
+// des trois. Il refuse le dépôt lui-même (code 2) et une copie déjà réécrite (code 1). Hors réseau : sur une copie de
+// tissu.js dans un dossier temporaire, l'essai lit le texte rendu et sa syntaxe (node --check), pas une mesure.
+// Mutations qui le font échouer : le diviseur de (ii) écrit 4 ; le refus du dépôt ôté ; |Qm| gardé.
+test('fumée : tools/sondes/gaine-candidat.mjs (décision 77) réécrit la gaine d\'une copie jetable pour chacun des trois candidats ; refuse le dépôt lui-même et une copie déjà réécrite', () => {
+  const tissu = readFileSync(join(RACINE, 'src/logique/tissu.js'), 'utf8');
+  const attendu = { i: /Dmax \/ 4/, ii: /Dmax \/ 2/, iii: /lireStructures/ };
+  for (const c of ['i', 'ii', 'iii']) {
+    const d = mkdtempSync(join(tmpdir(), `gaine-${c}-`));
+    try {
+      mkdirSync(join(d, 'src/logique'), { recursive: true });
+      const f = join(d, 'src/logique/tissu.js');
+      writeFileSync(f, tissu);
+      const r = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(JSON.parse(r.stdout.trim()).candidat, c);
+      const neuf = readFileSync(f, 'utf8');
+      assert.notEqual(neuf, tissu, `${c} : tissu.js réécrit`);
+      assert.match(neuf, attendu[c], c);
+      assert.ok(!neuf.includes('Qm0[e] * iQ'), `${c} : |Qm| ôté de la gaine`);
+      assert.equal(noeud(['--check', f]).status, 0, `${c} : syntaxe`);
+      if (c === 'ii') assert.ok(!/Dmax \/ 4/.test(neuf), 'ii : Dmax/2, pas Dmax/4');
+      const deux = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(deux.status, 1, `${c} : une copie déjà réécrite est refusée`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
+  const r = noeud(['tools/sondes/gaine-candidat.mjs', RACINE, 'ii']);
+  assert.equal(r.status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(readFileSync(join(RACINE, 'src/logique/tissu.js'), 'utf8'), tissu, 'le dépôt est intact');
+  assert.equal(noeud(['tools/sondes/gaine-candidat.mjs']).status, 2);
+});
+
+// Décision 77 du J3 (tâche C1d) : la bande nourrie de 3 000 tics (mode bande de la sonde de la gaine) rend aussi le
+// compteur grenierT de chacune de ses 8 cellules, dans l'ordre de x = 2 à 9 (lot-c1.md § 13 : sans gaine, seules les
+// deux cellules des bouts passent 600). Mutation qui le fait échouer : grenierT lu sur les 7 premières cellules.
+test('fumée : tools/sondes/gaine.mjs bande (--court) rend grenierT des 8 cellules de la bande à chaque échantillon', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/gaine.mjs', RACINE, 'bande', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const lignes = r.stdout.trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(lignes.length, 3);
+  for (const l of lignes) {
+    assert.ok(Array.isArray(l.grenierT) && l.grenierT.length === 8, `tic ${l.tic} : ${l.grenierT}`);
+    for (const g of l.grenierT) assert.ok(Number.isInteger(g) && g >= 0 && g <= 65535 && g % 10 === 0, `tic ${l.tic} : grenierT ${g}`);
+  }
+  const texte = noeud(['tools/sondes/gaine.mjs', RACINE, 'bande', '--court']);
+  assert.match(texte.stdout.split('\n')[0], /\tgrenierT( \d+){8}$/);
+});
+
+// Décision 78 (f) du J3 (tâche T6) : les sondes dont les rapports de C1c (lot-c1.md § 12) et de C2 (lot-c2.md § 5) citent
+// les chiffres, versées au dépôt sous tools/sondes/ : paiement-p.mjs (§ 12.2, organes de la bande nourrie et cuirasses
+// du front sous le périssable), grenier.mjs (§ 12.6, compteurs du grenier, bande aux veines tenues, disque),
+// colonie.mjs (§ 5 de lot-c2.md et décision 78 a, tic du lysat sous Piller selon les cellules tenues), retenue-apercu.mjs
+// (§ 5 de lot-c2.md, écart de l'aperçu de la Retenue à l'effet mesuré). L'essai vérifie la forme de ce que chaque sonde
+// rend sur une entrée courte et son code de sortie (2 sur un usage faux), pas la mesure. Mutations qui le font échouer :
+// une sonde absente ; une ligne JSON sans un de ses champs ; un mode inconnu accepté.
+const lignesJson = r => r.stdout.trim().split('\n').map(l => JSON.parse(l));
+const entierTic = (t, max) => Number.isInteger(t) && t >= -1 && t <= max;
+
+test('fumée : tools/sondes/paiement-p.mjs (décision 78 f) rend les tics des organes de la bande et des cuirasses du front (--court)', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/paiement-p.mjs', RACINE, 'tout', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const [b, f, ...reste] = lignesJson(r);
+  assert.equal(reste.length, 0);
+  assert.equal(b.scene, 'bande');
+  assert.ok(Array.isArray(b.organes) && b.organes.length === 8 && b.organes.every(t => entierTic(t, b.tics)), `${b.organes}`);
+  assert.ok(Number.isFinite(b.perissableP) && b.perissableP >= 0);
+  assert.equal(f.scene, 'front');
+  assert.ok(entierTic(f.demande, f.tics));
+  assert.ok(Array.isArray(f.cuirasses) && f.cuirasses.length === 6 && f.cuirasses.every(t => entierTic(t, f.tics)), `${f.cuirasses}`);
+  assert.equal(noeud(['tools/sondes/paiement-p.mjs', RACINE, 'nulle-part']).status, 2);
+});
+
+test('fumée : tools/sondes/grenier.mjs (décision 78 f) rend les compteurs du grenier des trois scènes, de la bande aux veines tenues et du disque (--court)', { timeout: 180000 }, () => {
+  const r = noeud(['tools/sondes/grenier.mjs', RACINE, 'scenes', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const s = lignesJson(r);
+  assert.deepEqual(s.map(l => l.scene), ['bande-sur-gisements', 'bande-gisement-r4', 'disque-r5']);
+  for (const l of s) {
+    for (const c of [l.lu, l.hors]) {
+      assert.ok(Number.isInteger(c.max) && c.max >= 0 && c.max % 10 === 0, `${l.scene} : max ${c.max}`);
+      assert.ok(Number.isInteger(c.n600) && c.n600 >= 0 && entierTic(c.t600, 1e6), `${l.scene} : ${JSON.stringify(c)}`);
+    }
+    assert.ok(Number.isInteger(l.greniersMax) && entierTic(l.premierGrenier, 1e6));
+    assert.ok(Array.isArray(l.types) && l.types.length >= 1, `${l.scene} : types`);
+  }
+  const v = lignesJson(noeud(['tools/sondes/grenier.mjs', RACINE, 'veines', '--court', '--json']));
+  assert.equal(v.length, 1);
+  assert.equal(v[0].scene, 'bande-veines-tenues');
+  assert.ok(entierTic(v[0].premierGrenier, 1e6) && v[0].types.length === 8 && Number.isInteger(v[0].vivantes));
+  const d = lignesJson(noeud(['tools/sondes/grenier.mjs', RACINE, 'disque', '--court', '--json']));
+  assert.equal(d.length, 1);
+  assert.equal(d[0].scene, 'disque-r5-regle');
+  assert.ok(entierTic(d[0].premierGrenier, 1e6) && Number.isInteger(d[0].greniersMax) && Number.isInteger(d[0].n));
+  assert.equal(noeud(['tools/sondes/grenier.mjs', RACINE, 'nulle-part']).status, 2);
+});
+
+test('fumée : tools/sondes/colonie.mjs (décisions 78 a et f) rend le tic du lysat sous Piller selon les cellules tenues', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/colonie.mjs', RACINE, '--deltas=6,13', '--graines=1', '--tics=1200', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.delta, x.graine, x.cran, x.cellules]), [[6, 1, 2, 6], [13, 1, 2, 13]]);
+  for (const x of l) {
+    assert.ok(entierTic(x.lysat, 1200), `delta ${x.delta} : lysat ${x.lysat}`);
+    assert.ok(Array.isArray(x.parPouls) && x.parPouls.every(Number.isFinite));
+  }
+  assert.ok(l[1].lysat > 0, 'à 13 cellules, la colonie lyse avant 1 200 tics');
+  assert.equal(noeud(['tools/sondes/colonie.mjs', RACINE, '--deltas=0']).status, 2);
+  assert.equal(noeud(['tools/sondes/colonie.mjs', RACINE, '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/retenue-apercu.mjs (décision 78 f) rend, par cran, l\'écart de l\'aperçu de la Retenue à l\'effet mesuré', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/retenue-apercu.mjs', RACINE, '--graines=2', '--chauffe=60', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.cran, x.graines]), [[0, 2], [1, 2], [2, 2]]);
+  for (const x of l) for (const c of ['pMoy', 'pMax', 'nMoy', 'nMax']) assert.ok(Number.isFinite(x[c]) && x[c] >= 0, `cran ${x.cran} : ${c} ${x[c]}`);
+  assert.equal(noeud(['tools/sondes/retenue-apercu.mjs', RACINE, '--graines=0']).status, 2);
+});
+
+// Décision 78 (f) du J3, contre-épreuve du lot I1 (docs/v2/j3/contre-i1.md, mineur m6) : les sondes dont lot-i1.md et ses
+// corrections citent les chiffres, versées au dépôt sous tools/sondes/ : retenue-bout.mjs (la Retenue bout à bout par le
+// contrôle, lot-i1.md § 1.6 et § 5), retenue-suivi.mjs (quand l'aperçu du champ 38 suit un changement de cran, m3),
+// bandeau-places.mjs (places des puces et des icônes du bandeau à K ≥ 2 dans la disposition du J2, D1) et
+// mutations-i1.mjs (les mutations de lot-i1.md § 2 et de la contre-épreuve, sur une copie jetable). Hors réseau, petites
+// entrées ; l'essai lit la forme de ce que rend chaque sonde et son code de sortie, pas une mesure. Mutations qui les font
+// échouer : un champ ôté d'une ligne rendue ; une option fausse acceptée ; le dépôt lui-même accepté par mutations-i1.
+test('fumée : tools/sondes/retenue-bout.mjs (décision 78 f, lot I1) rend une ligne par bouton de la Retenue : feuille ouverte, une commande, cran et plafond relus à la trame', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/retenue-bout.mjs', RACINE, '--departs=1', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.depart, x.bouton]), [[1, 'cueillir'], [1, 'recolter'], [1, 'piller']]);
+  for (const x of l) {
+    for (const c of ['cranAvant', 'cranApres', 'plafondAvant', 'plafondApres', 'tic', 'commandes']) assert.ok(Number.isInteger(x[c]), `${x.bouton} : ${c} ${x[c]}`);
+    for (const c of ['prevu', 'equilibre']) assert.ok(Number.isFinite(x[c]), `${x.bouton} : ${c} ${x[c]}`);
+    assert.equal(typeof x.feuille, 'string'); assert.equal(typeof x.tenu, 'boolean');
+  }
+  assert.equal(noeud(['tools/sondes/retenue-bout.mjs', RACINE, '--departs=3']).status, 2);
+  assert.equal(noeud(['tools/sondes/retenue-bout.mjs', RACINE, '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/retenue-suivi.mjs (décision 78 f, m3 de contre-i1) rend, tic par tic après un changement de cran, le cran, le plafond et l\'aperçu du champ 38', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/retenue-suivi.mjs', RACINE, '--tics=12', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.ok(l.length >= 2, `${l.length} lignes`);
+  for (const x of l) {
+    for (const c of ['tic', 'cran', 'plafond', 'epuisement']) assert.ok(Number.isInteger(x[c]), `${c} ${x[c]}`);
+    for (const c of ['prevu', 'equilibre']) assert.ok(Number.isFinite(x[c]), `${c} ${x[c]}`);
+  }
+  assert.ok(l.every((x, k) => k === 0 || x.tic > l[k - 1].tic), 'les tics croissent');
+  assert.equal(noeud(['tools/sondes/retenue-suivi.mjs', RACINE, '--cran=5']).status, 2);
+});
+
+test('fumée : tools/sondes/bandeau-places.mjs (décision 78 f, D1 de contre-i1) rend, à K = 2 et 3 et dans les deux orientations de la disposition du J2, les places des puces et des icônes, leurs chevauchements et leur aire sur le disque', () => {
+  const r = noeud(['tools/sondes/bandeau-places.mjs', RACINE, '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), cas = l.filter(x => x.genre === 'cas');
+  assert.deepEqual(cas.map(x => [x.K, x.largeur, x.hauteur]), [[2, 823, 707], [2, 369, 905], [3, 823, 707], [3, 369, 905]]);
+  for (const x of cas) {
+    assert.equal(x.puces.length, x.K - 1);
+    for (const p of [...x.puces, x.icones]) for (const c of ['x', 'y', 'l', 'h']) assert.ok(Number.isFinite(p[c]), `${c} ${p[c]}`);
+    assert.ok(Array.isArray(x.chevauchements));
+    assert.ok(Number.isInteger(x.disque) && x.disque >= 0, `disque ${x.disque}`);
+  }
+  for (const x of l.filter(y => y.genre === 'candidat')) assert.ok(typeof x.nom === 'string' && Number.isInteger(x.disque) && Array.isArray(x.chevauchements));
+  assert.equal(noeud(['tools/sondes/bandeau-places.mjs', RACINE, '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/mutations-i1.mjs (décision 78 f, lot I1) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-i1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.ok(l.length >= 13, `${l.length} mutations`);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  const d = noeud(['tools/sondes/mutations-i1.mjs', RACINE]);
+  assert.equal(d.status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-i1.mjs']).status, 2);
+});
+
+// Décision 86 (j) du J3 (n1 de la seconde contre-épreuve d'E1, contre-e1-b.md ; décision 78 f) : le script des mutations
+// du lot E1, versé au dépôt sur le modèle de mutations-i1.mjs : M1 à M6 (lot-e1.md § 8.1), puis celles de la tâche E1b.
+// Hors réseau : --verifier compte chaque motif dans les sources du dépôt (1 attendu), sans rien muter ; le dépôt lui-même
+// est refusé pour une vraie passe (code 2), comme un usage faux. Mutations qui font échouer l'essai : le script absent ;
+// un motif qui ne se trouve plus (le code a changé sans que le script suive) ; M1 à M6 ôtées ; le dépôt accepté.
+test('fumée : tools/sondes/mutations-e1.mjs (décision 86 j, lot E1) porte M1 à M6, trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-e1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  for (const id of ['M1', 'M2', 'M3', 'M4', 'M5', 'M6']) assert.ok(l.some(x => x.id === id), `${id} dans le script`);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(new Set(l.map(x => x.id)).size, l.length, 'identifiants uniques');
+  assert.equal(noeud(['tools/sondes/mutations-e1.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-e1.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Décisions 78 (f) et 86 (j) du J3, lot L1 : le script des mutations du lot L1 (J3-61 a à e, J3-62 a à e, J3-83 a à d),
+// versé au dépôt parce que le rapport lot-l1.md en cite les chiffres. Hors réseau : --verifier compte chaque motif dans les
+// sources du dépôt (1 attendu), sans rien muter ; le dépôt lui-même est refusé pour une vraie passe (code 2), comme un
+// usage faux. Mutations qui font échouer l'essai : le script absent ; un motif qui ne se trouve plus ; une des dix-neuf
+// mutations ôtée ; le dépôt accepté.
+// Refonte après la contre-épreuve de L1 (contre-l1.md, D1, m1 à m3) : la sonde porte aussi les cinq mutations qui
+// survivaient ou que D1 nomme, S61f (repose d'un sel encore actif ôtée, C8), S61g (perte d'autodigestion hors des Pertes,
+// C11), O62f (sortie : un chemin introuvable lu comme une victoire), O62g (sortie : L par ouverte(), les cases d'un
+// organisme barrent) et D83e (prix pris avant de savoir la case libre, C4). Forme d'avant : le titre « porte les quatorze
+// mutations des J3-61, J3-62 et J3-83 » et la liste des quatorze, S61a à S61e, O62a à O62e, D83a à D83d.
+test('fumée : tools/sondes/mutations-l1.mjs (lot L1) porte les dix-neuf mutations des J3-61, J3-62 et J3-83, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  const ids = ['S61a', 'S61b', 'S61c', 'S61d', 'S61e', 'S61f', 'S61g', 'O62a', 'O62b', 'O62c', 'O62d', 'O62e', 'O62f', 'O62g', 'D83a', 'D83b', 'D83c', 'D83d', 'D83e'];
+  assert.deepEqual(l.map(x => x.id), ids);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l1.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l1.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Lot A1 du J3 (décisions 78 f et 86 j) : la sonde des mutations du lot, tools/sondes/mutations-a1.mjs, dont le rapport
+// (docs/v2/j3/lot-a1.md) cite les prises. L'essai lit sa forme (les identifiants, un motif unique par mutation, les essais
+// nommés) et ses refus (le dépôt lui-même, l'usage), pas les prises. Mutations qui le font échouer : une mutation ôtée ou
+// renommée ; un motif qui ne se trouve plus, ou deux fois ; le refus du dépôt ôté.
+// Refonte après la contre-épreuve de A1 (contre-a1.md, D1, D2, m1) : la sonde porte aussi les cinq mutations que la
+// contre-épreuve nomme ou que ses corrections visent : A1j (les places des critères du jalon 2 recopiées, « reference »
+// seule : D1), A1k (l'expert fermé qui ne filtre plus la notion : C5, D2), A1l (la notion ôtée du lieu malgré la rivale :
+// C6, D2), A1m (le refus d'une notion sans commande connue ôté : D2) et X1h (le gain de la Retenue sous sain ôté : C8,
+// m1). Forme d'avant : le titre « porte les seize mutations du lot (arène de l'acte II, candidats de l'expert) » et la
+// liste des seize, A1a à A1i, X1a à X1g.
+test('fumée : tools/sondes/mutations-a1.mjs (lot A1) porte les vingt et une mutations du lot et de sa contre-épreuve (arène de l\'acte II, candidats de l\'expert), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-a1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  const ids = ['A1a', 'A1b', 'A1c', 'A1d', 'A1e', 'A1f', 'A1g', 'A1h', 'A1i', 'A1j', 'A1k', 'A1l', 'A1m', 'X1a', 'X1b', 'X1c', 'X1d', 'X1e', 'X1f', 'X1g', 'X1h'];
+  assert.deepEqual(l.map(x => x.id), ids);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-a1.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-a1.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-a1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Lot A1 du J3 (décisions 78 f et 86 j) : la sonde de la scène de la sortie, tools/sondes/couloir-a1.mjs, dont le rapport
+// (docs/v2/j3/lot-a1.md) cite les chiffres (victoires, tics, commandes deplacerCoeur et pas du cœur, par automate et par
+// bras). L'essai lit sa forme sur la graine 1 (quatre lignes, expert et novice, bras privé puis muni ; aucune commande
+// deplacerCoeur au bras privé ; une ligne de résumé), pas la mesure. Mutations qui le font échouer : un bras ou un
+// automate ôté ; la notion non fermée au bras privé ; le résumé absent.
+test('fumée : tools/sondes/couloir-a1.mjs (lot A1) joue la scène de la sortie de L1 par l\'expert et le novice, bras privé de deplacerCoeur puis muni, et la résume', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/couloir-a1.mjs', '--graines', '1-1', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), parties = l.filter(x => x.resume === undefined), resume = l.filter(x => x.resume !== undefined);
+  assert.deepEqual(parties.map(x => [x.graine, x.automate, x.bras]), [[1, 'expert', 'prive'], [1, 'expert', 'muni'], [1, 'novice', 'prive'], [1, 'novice', 'muni']]);
+  for (const x of parties) {
+    assert.equal(typeof x.gagne, 'boolean'); assert.equal(typeof x.pasCoeur, 'number');
+    if (x.bras === 'prive') { assert.equal(x.commandes.deplacerCoeur ?? 0, 0, 'aucun deplacerCoeur au bras privé'); assert.ok(!x.notions.includes('deplacerCoeur')); }
+    else assert.ok(x.notions.includes('deplacerCoeur'));
+  }
+  assert.equal(resume.length, 1);
+  assert.deepEqual(Object.keys(resume[0].resume).sort(), ['expert/muni', 'expert/prive', 'novice/muni', 'novice/prive']);
+});
+
+// Décision 80 du J3 (tâche C1e) : le jugement (1') de la gaine se refait sur un petit corps nourri à deux dimensions, un
+// disque de rayon 3 (29 cellules) posé sur un gisement de S et de P de rayon 1 (5 cellules), nourri 1 200 tics, sans
+// montage ; au plus la moitié de ses cellules sont gaines aux tics 599, 899 et 1 199. La sonde de la gaine le dessine
+// (mode disque3) : une ligne de scène, un échantillon tous les 100 tics, puis, sans --court, la ligne du jugement (1').
+// L'essai lit la forme et la scène (29 cellules au départ, gisement de 5 cellules, 3 échantillons sous --court), pas la
+// mesure. Mutations qui le font échouer : le mode absent ; un disque de rayon 2 ou 4 ; un gisement de rayon 0 ou 2.
+test('fumée : tools/sondes/gaine.mjs disque3 (décision 80) dessine le disque de rayon 3 sur un gisement de rayon 1, nourri sans montage, et l\'échantillonne tous les 100 tics (--court)', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/gaine.mjs', RACINE, 'disque3', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const [tete, ...l] = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual([tete.scene, tete.cellules, tete.gisement, tete.tics], ['disque-r3', 29, 5, 1200], JSON.stringify(tete));
+  assert.deepEqual(l.map(x => [x.scene, x.tic]), [['disque-r3', 99], ['disque-r3', 199], ['disque-r3', 299]]);
+  assert.equal(l[0].n, 29, 'le disque entier au premier échantillon');
+  for (const x of l) for (const k of ['gaines', 'greniers', 'c1', 'c2', 'ancien']) assert.ok(Number.isInteger(x[k]) && x[k] >= 0 && x[k] <= x.n, `tic ${x.tic} : ${k} = ${x[k]}`);
+  assert.ok(!l.some(x => x.jugement), 'pas de jugement sous --court');
+  const texte = noeud(['tools/sondes/gaine.mjs', RACINE, 'disque3', '--court']);
+  assert.equal(texte.status, 0, texte.stderr);
+  assert.match(texte.stdout.split('\n')[1], /^disque-r3\ttic 99\tn 29\t/);
+});
+
+// Mineur m1 de contre-c1d.md (décision 80 du J3) : l'essai de fumée de tools/sondes/gaine-candidat.mjs garde aussi le
+// comptage des gaines réelles. Sur une copie de src/ réécrite par l'outil pour (i) et (ii), tissusPassifs est appelé une
+// fois sur deux plaques 3 × 3 closes, de deux organismes : la première, aux arêtes internes à D = 200 (Dmax = 200), la
+// seconde aux arêtes à D = 22, sauf une à D = 40 (Dmax = 40 : Dmax/4 = 10 et Dmax/2 = 20, sous 25). Attendu : 9 gaines
+// dans la première (200 > max(25 ; 50) et > max(25 ; 100)), 2 dans la seconde (les deux bouts de l'arête à 40 : seuil
+// max(25 ; Dmax/x) = 25 ; les arêtes à 22 restent sous lui). Mutations qui le font échouer (contre-c1d.md § 5) : les
+// branches du seuil permutées, D > min(25 ; Dmax/x) (la seconde plaque entière, 9) ; Dmax jamais remis à 0 (déclaré au
+// niveau du module, ou une fois pour tous les organismes : la seconde plaque lit Dmax = 200, aucune gaine).
+test('fumée : tools/sondes/gaine-candidat.mjs (m1 de contre-c1d, décision 80) : les copies (i) et (ii) comptent les gaines réelles, Dmax par organisme et seuil max(25 ; Dmax/x)', async () => {
+  for (const c of ['i', 'ii']) {
+    const d = mkdtempSync(join(tmpdir(), `gaine-reelle-${c}-`));
+    try {
+      cpSync(join(RACINE, 'src'), join(d, 'src'), { recursive: true });
+      const r = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(r.status, 0, r.stderr);
+      const u = f => pathToFileURL(join(d, 'src/logique', f)).href;
+      const { creerMonde, arete } = await import(u('monde.js'));
+      const { installerRegles } = await import(u('regles.js'));
+      const { creerCorps, naitre } = await import(u('corps.js'));
+      const { placerCoeur } = await import(u('coeur.js'));
+      const { tissusPassifs } = await import(u('tissu.js'));
+      const W = 12, H = 7, A = [], B = [];
+      for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) { A.push([x, y]); B.push([x + 5, y]); }
+      const monde = creerMonde({ largeur: W, hauteur: H, graine: 1, nutriments: 2 });
+      for (let i = 0; i < W * H; i++) monde.mur[i] = 1;
+      for (const [x, y] of [...A, ...B]) monde.mur[y * W + x] = 0;
+      installerRegles(monde, { structures: false });
+      monde.etat.acte = 2;
+      const poser = (nom, cel, joueur) => {
+        const org = creerCorps(monde, { nom, joueur, surcharges: { gExploratrice: 0, perte: [0, 0] } });
+        const cs = cel.map(([x, y]) => y * W + x);
+        for (const i of cs) assert.ok(naitre(monde, org, i, 1));
+        placerCoeur(monde, org, cs[0]);
+        return { org, cs };
+      };
+      const a = poser('grande', A, true), b = poser('petite', B, false);
+      const i0 = 2 * W + 7, j0 = 2 * W + 8;
+      const tenir = (o, f) => { for (const i of o.cs) for (let k = 0; k < 8; k++) { const j = i + monde.voisin[k]; if (monde.proprio[j] === o.org.id) monde.D[arete(monde, i, k)] = f(i, j); } };
+      tenir(a, () => 200);
+      tenir(b, (i, j) => ((i === i0 && j === j0) || (i === j0 && j === i0) ? 40 : 22));
+      monde.tic = 9;
+      tissusPassifs(monde);
+      const gaines = o => o.cs.filter(i => monde.typeTissu[i] === 6).length;
+      assert.deepEqual([gaines(a), gaines(b)], [9, 2], `${c} : gaines des deux plaques`);
+      assert.deepEqual(b.cs.filter(i => monde.typeTissu[i] === 6), [i0, j0], `${c} : les deux bouts de l'arête à D = 40`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
+});
+
+// Décision 84 (b) du J3 (m4 de contre-c1e) : la branche « c1b » de gaine-candidat.mjs (la règle de C1b, |Qm[S]| > 0,1 ou
+// D > 25, base des tableaux de lot-c1.md § 13 et § 14) est retirée de l'outil : plus aucun essai ne la jouait à la tête.
+// Une copie dont tissu.js est celui de e918a6e (règle de C1b, lu par git show) est refusée (code 1, texte attendu non
+// trouvé), sans être touchée ; la colonne (i) du § 14.2 se rejoue avec l'outil de d78e196 (errata du § 14.2). Mutation qui
+// fait échouer l'essai : la branche « c1b » gardée.
+test('fumée : tools/sondes/gaine-candidat.mjs (décision 84 b) refuse une copie à la règle de C1b (tissu.js de e918a6e) : la branche « c1b » est retirée', () => {
+  const ancien = spawnSync('git', ['show', 'e918a6e:src/logique/tissu.js'], { cwd: RACINE, encoding: 'utf8' });
+  assert.equal(ancien.status, 0, ancien.stderr);
+  assert.match(ancien.stdout, /Qm0\[e\] \* iQ/, 'tissu.js de e918a6e porte la règle de C1b');
+  for (const c of ['i', 'ii', 'iii']) {
+    const d = mkdtempSync(join(tmpdir(), `gaine-c1b-${c}-`));
+    try {
+      mkdirSync(join(d, 'src/logique'), { recursive: true });
+      const f = join(d, 'src/logique/tissu.js');
+      writeFileSync(f, ancien.stdout);
+      const r = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(r.status, 1, `${c} : une base « c1b » est refusée (${r.stdout.trim()})`);
+      assert.equal(readFileSync(f, 'utf8'), ancien.stdout, `${c} : la copie n'est pas touchée`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
+});
+
+// Décision 81 (b) du J3 (tâche C1e) : les sondes de la tâche C1b (lot-c1.md § 10.5 : mesures-j304, grenier, grenier2,
+// blocage et blocage2), retrouvées au scratchpad, versées au dépôt en un outil, tools/sondes/tissus-c1b.mjs. L'essai lit
+// la forme de ce qu'il rend (--json) et son code de sortie (2 sur un usage faux), pas la mesure. Mutations qui le font
+// échouer : la sonde absente ; un mode oublié de « tout » ; un champ ôté d'une ligne ; un mode inconnu accepté.
+test('fumée : tools/sondes/tissus-c1b.mjs (décision 81 b) rejoue les sondes de C1b : front mince, front épais et bande nourrie (j304), bandes du grenier, blocage du périssable', { timeout: 180000 }, () => {
+  const r = noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'tout', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), par = m => l.filter(x => x.mode === m);
+  assert.deepEqual([...new Set(l.map(x => x.mode))], ['j304', 'grenier', 'grenier2', 'blocage', 'blocage2']);
+  const j = par('j304');
+  assert.deepEqual(j.map(x => x.partie), ['a', 'b', 'b', 'b', 'b', 'c']);
+  assert.ok(entierTic(j[0].demande, 600) && entierTic(j[0].cuirasses, 600) && j[0].types.length === 6);
+  assert.deepEqual(j.slice(1, 5).map(x => x.epaisseur), [1, 2, 3, 5]);
+  for (const x of j.slice(1, 5)) assert.ok(Number.isInteger(x.contact) && Number.isInteger(x.cuirasses) && x.Q.length === x.contact && x.Q.every(Number.isFinite));
+  assert.ok(entierTic(j[5].premiereGaine, 300) && Number.isInteger(j[5].gaines) && Number.isFinite(j[5].Dmax) && Number.isFinite(j[5].usageMin));
+  const g = par('grenier');
+  assert.deepEqual(g.map(x => x.t), Array.from({ length: 14 }, (_, k) => 50 * k + 9));
+  for (const x of g) assert.ok(x.usage.length === 8 && x.usage.every(Number.isFinite) && Number.isFinite(x.m) && Array.isArray(x.repu));
+  const g2 = par('grenier2');
+  assert.equal(g2.length, 11);
+  assert.ok(Number.isInteger(g2[0].gisement) && Number.isFinite(g2[10].maxU));
+  for (const x of g2.slice(1, 10)) assert.ok(x.usage.length === 8 && x.m.length === 8 && x.tresor.length === 2);
+  const b = par('blocage');
+  assert.deepEqual(b.map(x => x.perteP), [0, 0.0174]);
+  for (const x of b) assert.ok(entierTic(x.premier, 3000) && entierTic(x.tous, 3000) && Number.isFinite(x.ratio));
+  const b2 = par('blocage2');
+  assert.deepEqual(b2.map(x => x.t), [250, 500, 750, 1000, 1250, 1500]);
+  for (const x of b2) for (const k of ['n', 'm', 'phiP', 'sP', 'chanP', 'manque', 'solP', 'provP']) assert.ok(Number.isFinite(x[k]), `t ${x.t} : ${k}`);
+  const texte = noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'j304']);
+  assert.equal(texte.status, 0, texte.stderr);
+  assert.match(texte.stdout.split('\n')[0], /^\(a\) front mince : demande au tic -?\d+, les 6 cuirasses au tic -?\d+/);
+  assert.equal(noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'nulle-part']).status, 2);
+  assert.equal(noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'j304', '--inconnu']).status, 2);
+});
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d91b-corrections.md,
+// mineur 1 : la sonde du cran que lot-d91b.md cite n'était pas rejouable (son patch d'objectifs.js avait disparu avec la
+// copie jetable). Le patch reconstruit par la contre-épreuve (bloc-notes ccorr/poser-sondes.py et sonde-cran-moi.mjs, sur
+// une copie à 4ba0478) est versé sous tools/sondes/sonde-cran-d91b.mjs (décision 78 f du J3) : poserSonde(texte) pose le
+// patch dans le texte d'objectifs.js (chaque motif une fois, sinon une erreur), et la ligne de commande le pose dans une
+// copie jetable puis joue J2-07 au Détour (variante avec) graine par graine. La fumée lit la pose sur un texte qui porte
+// les deux motifs, le refus d'un texte qui ne les porte pas (ou qui la porte déjà), et les codes de sortie (usage, dépôt
+// lui-même refusé). Mutations qui la font échouer : un motif oublié ; le dépôt accepté.
+test('fumée : tools/sondes/sonde-cran-d91b.mjs (décision 93 c du J2, contre-d91b-corrections mineur 1) pose le patch de la sonde du cran, refuse un objectifs.js sans ses motifs et le dépôt lui-même', async () => {
+  const chemin = new URL('../tools/sondes/sonde-cran-d91b.mjs', import.meta.url);
+  const { poserSonde, MOTIFS_SONDE } = await import(chemin.href);
+  assert.ok(Array.isArray(MOTIFS_SONDE) && MOTIFS_SONDE.length === 2);
+  const texte = `// avant\n${MOTIFS_SONDE[0]}  return 0;\n}\nfunction f() {\n  if (x) {\n${MOTIFS_SONDE[1]}  return apres;\n}\n`;
+  const pose = poserSonde(texte);
+  assert.match(pose, /globalThis\.__sonde/); assert.match(pose, /function estimerRelieBase\(monde, L, ob, o, c, H, forcer\) \{/);
+  assert.match(pose, /if \(forcer\) apres = 1;/);
+  assert.throws(() => poserSonde(pose), /motif/, 'une seconde pose est refusée');
+  // Refondu une fois, avant le code : objectifs.js d'aujourd'hui porte encore les deux motifs (le cran y est valu depuis
+  // 4ba0478), si bien que la pose ne le refuse pas ; la ligne de commande refuse une copie qui n'est pas à 4ba0478. Forme
+  // d'avant :
+  //   assert.throws(() => poserSonde(readFileSync(new URL('../src/logique/lieux/objectifs.js', import.meta.url), 'utf8')), /motif/, 'objectifs.js d\'aujourd\'hui : refusé');
+  for (const m of MOTIFS_SONDE) assert.throws(() => poserSonde(texte.replace(m, '')), /motif/, `sans le motif ${JSON.stringify(m)} : refusé`);
+  assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs']).status, 2, 'usage');
+  assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE, '--graines=x']).status, 2);
+});

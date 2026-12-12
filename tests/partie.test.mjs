@@ -47,7 +47,12 @@ test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tam
   assert.deepEqual(soumettreJoueur(P, { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' }), { tic: 0 });
   assert.equal(avancerPartie(P, 1), 1);
   const t = prendreTrame(P);
-  assert.equal(t.tic, 0); assert.equal(t.buffer.byteLength, tailleTrame(104, 104)); assert.equal(t.buffer.byteLength, 695220);
+  // refondu au lot C2 du J3 (J3-19, décision 70 c : les six essais de taille refondus une fois) : 76·N + 14 580 octets
+  // avec les champs 36 à 38 de l'acte II ; forme d'avant : « assert.equal(t.buffer.byteLength, 695220) » (63·N + 13 812)
+  // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.buffer.byteLength, 836596) ; assert.equal(t.buffer.byteLength - (13 * 104 * 104
+  // + 768), 695220, …) »
+  assert.equal(t.tic, 0); assert.equal(t.buffer.byteLength, tailleTrame(104, 104)); assert.equal(t.buffer.byteLength, 836980);
+  assert.equal(t.buffer.byteLength - (13 * 104 * 104 + 1152), 695220, 'les champs du J2 : 63·N + 13 812 octets');
   assert.equal(prendreTrame(P), null, 'la même trame ne se prend pas deux fois');
   rendreTrame(P, t.buffer);
   assert.throws(() => rendreTrame(P, t.buffer), RangeError);
@@ -149,7 +154,7 @@ test('partie : tableau tiré de la trame, événements aux numéros du lieu, jam
   assert.deepEqual(T.flocons.map(f => f.numero).slice(0, 2), [0, 1]);
   assert.equal(T.flocons[0].x, 52); assert.equal(T.flocons[1].x, 68); assert.equal(T.flocons[0].rayon, 2);
   assert.deepEqual(T.taches.map(t => t.numero), [2, 3, 4].filter(g => !T.flocons.some(f => f.numero === g)));
-  assert.ok(T.coeur && T.coeur.plafond[0] === 15);   // plafondActeI, 15 S au jeu (chronique recalée)
+  assert.ok(T.coeur && T.coeur.plafond[0] === 15);   // PLAFONDS[1] (décision 6 du J3 ; avant, plafondActeI), 15 S au jeu (chronique recalée)
   assert.deepEqual(Object.keys(T.bilan), ['S', 'P', 'M']); assert.equal(T.bilan.S.lignes.length, 8);
   assert.ok('libres' in T.jetons && 'attentes' in T.jetons);
   const e1 = evenements(P), e2 = evenements(P);

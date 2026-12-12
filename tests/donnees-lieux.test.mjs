@@ -1,6 +1,6 @@
 // PLASMODE v2 — les données des lieux de l'acte I et leur chargeur (cahier du jalon 2, § 4, § 4.1 à § 4.5 ; § 7.7, tâche 1 du
-// lot L ; J2-50). Décisions du directeur portées : 26 (b) (sansTache copié), 32 et 42 (a) (plafond de l'acte I dans les données
-// communes des lieux, P.plafondActeI à 15 par défaut), 47 (pioche, marquesOffertes, longueurCible10 copiés dans
+// lot L ; J2-50). Décisions du directeur portées : 26 (b) (sansTache copié), 32 et 42 (a) (plafond de l'acte I à 15 S ; il
+// était dans les données communes des lieux, P.plafondActeI ; décision 6 du J3 : la ligne PLAFONDS[1] de la table), 47 (pioche, marquesOffertes, longueurCible10 copiés dans
 // monde.etatJ2.lieu), 61 (actes recopiés, défaut ['devorer', 'epargner'] ; observateur configuré ; Traiter par une rivale
 // suit les actes du lieu ; 4 lignes de merci ; colonnes 0 à 5 du champ 29 écrites depuis le tableau de bord).
 // - J2-50 : au plus 3 notions jouables neuves par lieu (une quatrième est refusée) ; chaque notion neuve a sa phrase de
@@ -12,10 +12,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chargerLieu, verifierNotions } from '../src/logique/lieux/charger.js';
+import { chargerLieu, verifierNotions, NECESSITES_REPORTEES } from '../src/logique/lieux/charger.js';
 import { avancer, matiere, empreinteMonde, instantane, restaurer, creerMonde } from '../src/logique/monde.js';
 import { notionOuverte, NOTIONS_J1, NOTIONS_J2 } from '../src/logique/commandes.js';
 import { MERCIS_MAX, etatMondeJ2, creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
+import { PLAFONDS, plafondCoeur } from '../src/logique/coeur.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { JETONS_ACTE_I } from '../src/logique/intention.js';
 import { estSauvage } from '../src/logique/evolution/genome.js';
@@ -24,6 +25,7 @@ import { deciderRivale } from '../src/logique/rivales/rivale.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, republierTrame, mondeDe, copierEtat, tailleEtat, restaurerPartie, empreintePartie } from '../src/jeu/partie.js';
 import { rangLieu } from '../src/interface/textes/campagne.js';
+import * as SOL from '../src/logique/sol.js';
 
 const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const LIEUX = ['eveil', 'detour', 'contact', 'lampe'];
@@ -41,35 +43,126 @@ function d0Segment(x, y, ax, ay, bx, by) {
 
 // ------------------------------------------------------------------------------------------------- J2-50
 
+// Les règles du code qu'un chemin de règle de notions.json peut nommer (décision 68 b du J3) : la fonction de la règle et
+// la donnée du lieu sur laquelle elle agit. revelerParExploratrices (décision 63 b) révèle les gisements sansTache.
+const REGLES_DU_CODE = Object.freeze({
+  revelerParExploratrices: { regle: SOL.revelerParExploratrices, donnee: d => Array.isArray(d.gisements) && d.gisements.some(g => g.sansTache === true) },
+});
+
+// Refondu par la décision 66 du J3 : la table de nécessité du J2 (§ 4.1) retire les lignes « Poussée » et « Cran du pouls »
+// du Détour ; ces deux notions restent jouables neuves au Détour, sans phrase ni critère de l'acte I : leur nécessité est
+// reportée à l'acte II (Poussée à Carmin, lot L3 ; cran à Trois cœurs, lot L6 ; mesurées par J3-71), et la table
+// NECESSITES_REPORTEES du chargeur le dit. Forme d'avant 66 : chaque notion neuve, sans exception, « avec sa phrase, son
+// critère (J1-xx ou J2-xx) et une règle du lieu » ; le Détour portait cran ['J2-33', 'J2-41'] et poussee ['J2-33', 'J2-41'].
 test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune avec sa phrase, son critère et une règle du lieu qui existe', () => {
   const T = NOTIONS();
+  assert.deepEqual(JSON.parse(JSON.stringify(NECESSITES_REPORTEES)), {
+    detour: {
+      cran: { decision: '66 du J3', lieu: 'troiscoeurs', lot: 'L6', critere: 'J3-71' },
+      poussee: { decision: '66 du J3', lieu: 'carmin', lot: 'L3', critere: 'J3-71' },
+    },
+  });
   assert.deepEqual(T.lieux.map(l => l.nom), LIEUX, 'un lieu par rang, dans l\'ordre de la campagne');
   const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] };
   for (const l of T.lieux) {
     assert.deepEqual([l.neuves, l.aides], attendu[l.nom], `table du § 4.1, ${l.nom}`);
     assert.ok(l.neuves.length <= 3, `${l.nom} : ${l.neuves.length} notions neuves`);
     const d = lire(l.nom);
+    const reportees = NECESSITES_REPORTEES[l.nom] ?? {};
     for (const n of l.neuves) {
+      if (Object.hasOwn(reportees, n)) {
+        assert.equal(l.necessite[n], undefined, `${l.nom}, ${n} : nécessité reportée (décision 66), pas de phrase`);
+        assert.equal(l.criteres[n], undefined, `${l.nom}, ${n} : nécessité reportée (décision 66), pas de critère de l'acte I`);
+        assert.equal(typeof l.regles[n], 'string', `${l.nom}, ${n} : la règle du lieu reste`);
+        continue;
+      }
       assert.equal(typeof l.necessite[n], 'string', `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(l.necessite[n].length >= 20, `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^J[12]-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`);
-      // la règle ou la métrique du lieu, un chemin dans le JSON du lieu, qui existe et n'est pas vide
-      const chemin = l.regles[n], v = chemin.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), d);
+      // la règle ou la métrique du lieu, un chemin dans le JSON du lieu, qui existe et n'est pas vide ; ou (décision 68 b du
+      // J3) une règle du code nommée dans REGLES_DU_CODE, qui existe et dont le lieu porte la donnée sur laquelle elle agit
+      // (avant la décision 68 b, seul le chemin dans le JSON du lieu était lu)
+      const chemin = l.regles[n];
+      if (Object.hasOwn(REGLES_DU_CODE, chemin)) {
+        const r = REGLES_DU_CODE[chemin];
+        assert.equal(typeof r.regle, 'function', `${l.nom}, ${n} : la règle du code « ${chemin} » existe`);
+        assert.ok(r.donnee(d), `${l.nom}, ${n} : le lieu porte la donnée de la règle « ${chemin} »`);
+        continue;
+      }
+      const v = chemin.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), d);
       assert.ok(v !== undefined && v !== null && v !== 0 && v !== false && !(Array.isArray(v) && v.length === 0), `${l.nom}, ${n} : la règle « ${chemin} » existe dans le lieu`);
     }
-    assert.deepEqual(Object.keys(l.necessite).sort(), [...l.neuves].sort(), `${l.nom} : une phrase par notion neuve, aucune pour une aide`);
+    assert.deepEqual(Object.keys(l.necessite).sort(), l.neuves.filter(n => !Object.hasOwn(reportees, n)).sort(), `${l.nom} : une phrase par notion neuve non reportée, aucune pour une aide`);
     for (const a of l.aides) assert.ok(!l.neuves.includes(a), `${l.nom} : l'aide ${a} est hors du plafond des notions`);
   }
   assert.doesNotThrow(() => verifierNotions(T));
 });
 
+// Décision 68 (b) du J3 : la phrase de nécessité de la Curiosité à La lampe, son chemin de règle (revelerParExploratrices,
+// décision 63 b), ses critères inchangés ; « exploratrice » reste refusé à l'écran (décision 93 b du J2) et n'est pas dans
+// la phrase. Avant : « Vigilance de départ 8. Au cran 1, les exploratrices portent ta part visible à 24 % dès la ronde 1,
+// soit 2 points, et la lampe tombe. Au cran 0, non (données du lieu) », chemin « vigilanceDepart ». Mutation : remettre
+// l'ancienne phrase ou l'ancien chemin fait échouer cet essai ; un chemin de règle du code sans la donnée du lieu
+// (aucun gisement sansTache) fait échouer le précédent.
+test('décision 68 (b) du J3 : la Curiosité à La lampe — phrase de nécessité de la décision, chemin de règle revelerParExploratrices', () => {
+  const l = NOTIONS().lieux.find(x => x.nom === 'lampe');
+  assert.equal(l.necessite.curiosite, 'Au cran 1, tes cellules en quête trouvent le garde-manger sans odeur (F6) à 16 cellules ; il faut l\'avoir touché pour gagner. Au cran 0, il ne se révèle jamais');
+  assert.equal(l.regles.curiosite, 'revelerParExploratrices');
+  assert.deepEqual(l.criteres.curiosite, ['J2-33', 'J2-41']);
+  assert.ok(!/exploratrice/i.test(l.necessite.curiosite));
+  assert.equal(SOL.RAYON_EXPLORATRICE, 16, 'les 16 cellules de la phrase');
+  // la donnée de la règle : sans gisement sansTache, le chemin de règle du code ne vaut pas
+  assert.equal(REGLES_DU_CODE.revelerParExploratrices.donnee(lire('lampe')), true);
+  assert.equal(REGLES_DU_CODE.revelerParExploratrices.donnee(lire('detour')), false);
+});
+
+// Décision 76 (c) du J3 : la phrase de nécessité de la coupe à Premier contact suit la fin datée de 6 000 (décision 72).
+// Avant : « … La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce pas avant la ronde 4 » (la ronde 4 commence à
+// 5 400 et la partie finit à 6 000). Preuve citée par la décision : privé de Trancher, le novice perd 212 parties sur 240 à
+// 6 000 (run 48905713030 ; docs/v2/j3/batteries/t5-2026-12-12/, `node tools/bilan-t5.mjs`). Le chemin de règle et les
+// critères ne changent pas. Mutation : remettre l'ancienne phrase fait échouer cet essai.
+test('décision 76 (c) du J3 : la coupe à Premier contact — « la Morsure seule n\'y perce presque jamais avant la fin datée »', () => {
+  const l = NOTIONS().lieux.find(x => x.nom === 'contact');
+  assert.equal(l.necessite.coupe, 'Le cœur d\'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l\'ouvre en 2 coups ; la Morsure seule n\'y perce presque jamais avant la fin datée');
+  assert.ok(!/ronde 4/.test(l.necessite.coupe));
+  assert.equal(l.regles.coupe, 'murs.anneaux');
+  assert.deepEqual(l.criteres.coupe, ['J2-33', 'J2-41']);
+});
+
 test('J2-50 : le chargeur de la table refuse une quatrième notion neuve, une phrase manquante, une notion qui se referme', () => {
   const quatre = NOTIONS(); quatre.lieux[2].neuves.push('curiosite'); quatre.lieux[2].necessite.curiosite = 'une phrase assez longue pour passer'; quatre.lieux[2].criteres.curiosite = ['J2-33']; quatre.lieux[2].regles.curiosite = 'rivales';
   assert.throws(() => verifierNotions(quatre), /au plus 3/);
-  const sans = NOTIONS(); delete sans.lieux[1].necessite.cran;
+  // (refondu par la décision 66 du J3 : le cran du Détour n'a plus de phrase, sa nécessité est reportée ; la phrase ôtée est
+  // celle de Trancher à Premier contact. Forme d'avant 66 : « delete sans.lieux[1].necessite.cran »)
+  const sans = NOTIONS(); delete sans.lieux[2].necessite.coupe;
   assert.throws(() => verifierNotions(sans), /nécessité/);
   const double = NOTIONS(); double.lieux[3].neuves.push('appel'); double.lieux[3].necessite.appel = 'déjà ouverte au premier lieu, refusée'; double.lieux[3].criteres.appel = ['J2-33']; double.lieux[3].regles.appel = 'fin';
   assert.throws(() => verifierNotions(double), /déjà ouverte/);
+});
+
+// Décision 66 du J3 : une notion dont la nécessité est reportée (NECESSITES_REPORTEES) n'a ni phrase ni critère dans la
+// table ; le chargeur refuse une phrase ou un critère remis, une notion reportée qui n'est pas neuve dans son lieu, et une
+// autre notion sans phrase. Mutations : table vide ; phrase ou critère remis acceptés ; reportée non neuve acceptée.
+test('décision 66 du J3 : la table refuse une phrase ou un critère pour une notion à nécessité reportée, une reportée qui n\'est pas neuve ici, une autre notion sans phrase', () => {
+  assert.doesNotThrow(() => verifierNotions(NOTIONS()));
+  const phrase = NOTIONS(); phrase.lieux[1].necessite.poussee = 'Trésor plein vers 4:40 : le puits s\'éteint, et la suite';
+  assert.throws(() => verifierNotions(phrase), /reportée/);
+  const critere = NOTIONS(); critere.lieux[1].criteres.cran = ['J2-33'];
+  assert.throws(() => verifierNotions(critere), /reportée/);
+  // une autre notion sans phrase reste refusée (la table ne vaut que pour ses notions)
+  const autre = NOTIONS(); delete autre.lieux[0].necessite.appel;
+  assert.throws(() => verifierNotions(autre), /appel.*nécessité/);
+  // une reportée qui n'est pas neuve dans son lieu : refusée
+  const pasNeuve = NOTIONS(); pasNeuve.lieux[1].neuves = ['cran'];
+  assert.throws(() => verifierNotions(pasNeuve), /reportée/);
+  // (décision 74 (e) du J3, mineur m1 de contre-t4.md : la mutation « ouvertes.add ôté » de la branche des reportées
+  // survivait) une notion reportée reste ouverte : rouverte neuve dans un lieu suivant, avec phrase, critère et règle, elle
+  // est refusée « déjà ouverte »
+  for (const n of ['cran', 'poussee']) {
+    const rouverte = NOTIONS(); const L = rouverte.lieux[3];
+    L.neuves.push(n); L.necessite[n] = 'rouverte à La lampe, refusée : déjà ouverte au Détour'; L.criteres[n] = ['J2-33']; L.regles[n] = 'fin';
+    assert.throws(() => verifierNotions(rouverte), /déjà ouverte/, n);
+  }
 });
 
 test('J2-50 : chaque lieu ouvre exactement les notions et les aides cumulées de la table ; une notion ouverte le reste ; exprimer reste fermée', () => {
@@ -107,7 +200,10 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
     assert.equal(d.largeur % 2, 0); assert.equal(d.hauteur % 2, 0);
     assert.deepEqual(d.gisements.map(g => g.numero), d.gisements.map((g, a) => a), `${nom} : numéros`);
     assert.equal(d.rang, rangLieu(nom), `${nom} : rang dans la campagne`);
-    assert.equal(d.acte, 1); assert.equal(d.goutte, 40); assert.equal(d.plafondActeI, 15, `${nom} : plafond de l'acte I (décisions 32 et 42 a)`);
+    // décision 6 du J3 : le plafond de l'acte I n'est plus une donnée du lieu (ancienne forme : d.plafondActeI === 15,
+    // décisions 32 et 42 a) ; c'est la ligne PLAFONDS[1] = [15, 0, 0] de la table, lue à l'acte du lieu
+    assert.equal(d.acte, 1); assert.equal(d.goutte, 40); assert.equal(d.plafondActeI, undefined, `${nom} : plus de plafondActeI (décision 6 du J3)`);
+    assert.deepEqual(PLAFONDS[d.acte], [15, 0, 0], `${nom} : plafond de l'acte I (décisions 32 et 42 a du J2, 6 du J3)`);
     assert.equal(d.pioche, nom === 'lampe', `${nom} : pioche`);
     assert.ok(Array.isArray(d.marquesOffertes));
     if (nom === 'eveil') { assert.deepEqual(d.marquesOffertes, []); continue; }
@@ -121,11 +217,13 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
   assert.deepEqual(lire('lampe').marquesOffertes, [1, 2, 3, 4, 8, 9, 10, 11, 12, 13]);
   assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => lire(n).actes ?? null), [null, [], ['devorer', 'epargner'], ['devorer', 'epargner']]);
   // refondé (décision 87 c) : avant, le Détour finissait à 5 520 et son objectif était { relie, 3, [3 599, 5 399], duree 120 }
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [6300, 7200, 7200]);
+  // refondé (décision 72 du J3) : avant, [6300, 7200, 7200] ; Premier contact finit à 6 000
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [6300, 6000, 7200]);
   assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 900, une: true });
   assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
   // refondé (décision 88 c) : avant, { type: 'tenir', gisement: 3 } ; désormais gagné seulement après la première lampe
-  assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3, apres: 4320 });
+  // refondé (décision 63 c du J3) : avant, { type: 'tenir', gisement: 3, apres: 4320 } ; le garde-manger F6 à toucher
+  assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3, apres: 4320, toucher: 6 });
   assert.equal(lire('detour').vigilanceDepart, 0); assert.equal(lire('lampe').vigilanceDepart, 8);
 });
 
@@ -194,7 +292,8 @@ test('lieux : Premier contact charge Azur, organisme 2, souche 2, rivale, sa gou
   assert.equal(monde.gisement[57 * W + 92], r.gisementSous + 1, 'le gisement sous sa goutte (A0)');
   assert.equal(a.etat.jetons.length, JETONS_ACTE_I); assert.equal(JETONS_ACTE_I, r.jetons);
   assert.equal(a.humeur[0], 0); assert.ok(estSauvage(a.genome));
-  assert.equal(a.P.plafondActeI, 15); assert.equal(monde.organismes[1].P.plafondActeI, 15);
+  // ancienne forme (décision 6 du J3) : a.P.plafondActeI et monde.organismes[1].P.plafondActeI valaient 15
+  for (const o of [a, monde.organismes[1]]) { assert.equal('plafondActeI' in o.P, false); assert.equal(plafondCoeur(monde, o, 0), 15); }
   assert.equal(a.revele[57 * W + 92], 1, 'A0 révélé à Azur au chargement');
   assert.equal(monde.organismes[1].revele[57 * W + 92], 0, 'A0 caché au joueur');
   assert.ok(monde.evenements.some(e => e.type === 'gisementRevele' && e.tic === 0 && e.org === 2 && e.gisement === r.gisementSous + 1), 'gisementRevele d\'Azur au tic 0');
@@ -214,26 +313,32 @@ test('lieux : une rivale mal formée fait refuser le lieu (numéro, notion ferm�
   for (const [f, motif] of cas) { const d = lire('contact'); f(d.rivales[0]); assert.throws(() => chargerLieu(d, { graine: 1 }), motif); }
 });
 
-test('lieux : le plafond de l\'acte I vient des données du lieu (15 par défaut, 60 et 120 permis), pour chaque organisme', () => {
-  for (const v of [15, 60, 120]) {
-    const d = lire('contact'); d.plafondActeI = v;
-    const monde = chargerLieu(d, { graine: 1 });
-    assert.equal(monde.organismes[1].P.plafondActeI, v); assert.equal(monde.organismes[2].P.plafondActeI, v);
+// Refondu par la décision 6 du J3. Ancienne forme : « lieux : le plafond de l'acte I vient des données du lieu (15 par
+// défaut, 60 et 120 permis), pour chaque organisme » (plafondActeI 15, 60 ou 120 dans contact.json porté par les deux
+// organismes ; 15 sans le champ ; 30 refusé). Nouvelle forme : le plafond est la règle de l'acte, le même pour chaque
+// organisme ; un lieu qui porte encore le champ retiré est refusé, quelle que soit sa valeur.
+test('lieux : le plafond de l\'acte I est la règle de l\'acte (PLAFONDS[1], 15 S), pour chaque organisme ; un lieu qui porte encore plafondActeI est refusé (décision 6 du J3)', () => {
+  const monde = chargerLieu(lire('contact'), { graine: 1 });
+  for (const id of [1, 2]) for (let k = 0; k < 3; k++) assert.equal(plafondCoeur(monde, monde.organismes[id], k), PLAFONDS[1][k], `organisme ${id}, nutriment ${k}`);
+  for (const v of [15, 60, 120, 30]) {
+    const d = lire('detour'); d.plafondActeI = v;
+    assert.throws(() => chargerLieu(d, { graine: 1 }), /plafondActeI/, `plafondActeI ${v}`);
   }
-  const sans = lire('detour'); delete sans.plafondActeI;
-  assert.equal(chargerLieu(sans, { graine: 1 }).organismes[1].P.plafondActeI, 15);
-  const faux = lire('detour'); faux.plafondActeI = 30;
-  assert.throws(() => chargerLieu(faux, { graine: 1 }), /plafondActeI/);
 });
 
-test('lieux : La lampe, F6 numéro 6, 1 404 S, sansTache, aux distances du § 4.5 ; F1, F2, F4, F5 dans les bornes des décisions 25 et 28 ; F0 inchangé, F3 en (57, 80) (décision 84)', () => {
+// Refondu par la décision 63 (a) du J3 (variante S8S) : F6 passe de (10, 43) à (46, 64), place retenue sans les distances
+// de la décision 25 du J2 (la tâche T2 les mesure : segment 11, F1 26,4, F2 28,8, F3 20,4, F4 28,4 ; au directeur).
+// Ancienne forme : « aux distances du § 4.5 » — F6 à au moins 20 cellules du segment départ–F3 et à au moins 30 cellules
+// de F1 à F5 (chanfrein du § 0), dans la boîte.
+test('lieux : La lampe, F6 numéro 6, 1 404 S, sansTache, en (46, 64) (décision 63 a du J3) ; F1, F2, F4, F5 dans les bornes des décisions 25 et 28 ; F0 inchangé, F3 en (57, 80) (décision 84)', () => {
   const d = lire('lampe'), G = d.gisements;
   assert.equal(G.length, 7);
   const f6 = G[6];
   assert.equal(f6.numero, 6); assert.equal(13 * f6.parCellule, 1404); assert.equal(f6.sansTache, true);
   assert.ok(f6.richesse10 >= 20 && f6.richesse10 <= 25, `richesse10 de F6 ${f6.richesse10} (20 à 25, levier 2 bis)`);
-  assert.ok(d0Segment(f6.x, f6.y, 57, 14, G[3].x, G[3].y) >= 20, 'F6 à au moins 20 cellules du segment départ–F3');
-  for (let n = 1; n <= 5; n++) assert.ok(d0(f6.x - G[n].x, f6.y - G[n].y) >= 30, `F6 à au moins 30 cellules de F${n} (${d0(f6.x - G[n].x, f6.y - G[n].y)})`);
+  assert.deepEqual([f6.x, f6.y], [46, 64], 'décision 63 (a)');
+  assert.equal(Math.round(10 * d0Segment(f6.x, f6.y, 57, 14, G[3].x, G[3].y)) / 10, 11, 'à 11 cellules du segment départ–F3 (décision 25 : 20 au moins)');
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => Math.round(10 * d0(f6.x - G[n].x, f6.y - G[n].y)) / 10), [26.4, 28.8, 20.4, 28.4, 57.6], 'distances à F1..F5 (décision 25 : 30 au moins)');
   assert.ok((f6.x - 57) ** 2 + (f6.y - 57) ** 2 <= 53 * 53, 'F6 dans la boîte, disque compris');
   assert.deepEqual([G[0].x, G[0].y, G[0].parCellule, G[0].richesse10, G[0].sansTache ?? false], [57, 14, 23, 15, false]);
   // Refondé à la décision 84 (a) : l'ancienne forme attendait F3 en (57, 100) (« [57, 100, 108, 20, false] ») ; F3 passe en

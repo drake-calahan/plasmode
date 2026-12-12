@@ -1,0 +1,13 @@
+{
+ "id": 48696586848,
+ "name": "Essais",
+ "event": "push",
+ "head_branch": "essais/batteries-j2",
+ "head_sha": "f3115b5f7ba16f38bfd4c47bfce0896cd7dea9cd",
+ "status": "completed",
+ "conclusion": "success",
+ "created_at": "2026-12-11T02:14:43Z",
+ "updated_at": "2026-12-11T02:17:06Z",
+ "run_started_at": "2026-12-11T02:14:43Z",
+ "run_attempt": 1
+}
