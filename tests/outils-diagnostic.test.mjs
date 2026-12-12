@@ -673,3 +673,19 @@ test('fumée : tools/sondes/deux-coeurs-c3.mjs (lot C3, J3-08 point 3 c) rend, p
   assert.equal(noeud(['tools/sondes/deux-coeurs-c3.mjs', RACINE, '--decalages=0']).status, 2);
   assert.equal(noeud(['tools/sondes/deux-coeurs-c3.mjs', RACINE, '--inconnu']).status, 2);
 });
+
+test('fumée : tools/cout-depart.mjs (lot C3, J3-11) mesure, dans un Worker, le chargement d\'un départ pré-simulé et les mêmes tics joués en direct, entrelacés, et rend la charge, la voie et le verdict', { timeout: 120000 }, () => {
+  const r = noeud(['tools/cout-depart.mjs', RACINE, '--tics=60', '--mesures=1', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const [x] = lignesJson(r);
+  assert.equal(x.tics, 60);
+  assert.equal(x.worker, true, 'mesuré dans un Worker (node:worker_threads)');
+  for (const k of ['chargement', 'direct']) assert.ok(Array.isArray(x[k]) && x[k].length === 1 && x[k].every(v => v > 0), `${k} : ${x[k]}`);
+  for (const k of ['medianeChargement', 'medianeDirect', 'ratio', 'charge']) assert.ok(typeof x[k] === 'number' && Number.isFinite(x[k]), `${k} : ${x[k]}`);
+  assert.ok(x.voie === 2 || x.voie === 4, `voie ${x.voie} (2 : charge ≤ 1,5 ; 4 : publié sans verdict)`);
+  assert.ok(['passe', 'echoue', 'sans verdict'].includes(x.verdict));
+  assert.ok(['passe', 'echoue'].includes(x.gardeFou), 'le garde-fou de la voie 3 se juge à toute charge');
+  assert.equal(x.empreintesEgales, true, 'le chargement et la partie en direct finissent au même état');
+  assert.equal(noeud(['tools/cout-depart.mjs', RACINE, '--tics=1201']).status, 2);
+  assert.equal(noeud(['tools/cout-depart.mjs', RACINE, '--inconnu']).status, 2);
+});
