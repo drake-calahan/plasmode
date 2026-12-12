@@ -134,3 +134,21 @@ test('décision 68 (c) du J3 : lampe.debut et lampe.gagne au texte de la décisi
   conforme(A.texteLigne(gagne, GRANDEURS), { carnet: true });
   for (const l of [debut, gagne]) assert.equal(releverProvisoires(A.texteLigne(l, GRANDEURS)).length, 0, `${l.id} : aucun nom provisoire, « exploratrice » compris`);
 });
+
+// Décision 74 (b) du J3 : la ligne du carnet de l'acte I pour coeurSuccede (décision 68 a), « Un autre cœur a pris le
+// relais. », dans chaque lieu du carnet de l'acte I (Le détour, Premier contact, La lampe) ; aparté (la voix du laborantin,
+// qui constate ; Choix de T5) ; elle passe le relevé du lexique dans la voix du carnet, sans nom provisoire. Avant : aucune
+// ligne (décision 68 a, « sans ligne »). Mutation : un autre texte, une autre voix, un lieu sans la ligne.
+test('décision 74 (b) du J3 : la ligne de coeurSuccede, « Un autre cœur a pris le relais. », aparté, dans les trois lieux du carnet de l\'acte I, au relevé du lexique', () => {
+  for (const lieu of ['detour', 'contact', 'lampe']) {
+    const l = A.LIGNES_ACTE_I.find(x => x.id === `${lieu}.succession`);
+    assert.ok(l, `${lieu}.succession`);
+    assert.equal(l.lieu, lieu);
+    assert.equal(A.texteLigne(l, GRANDEURS), 'Un autre cœur a pris le relais.');
+    assert.equal(l.voix, 'aparte');
+    assert.deepEqual([l.structures, l.grandeurs], [[], []]);
+    conforme(A.texteLigne(l, GRANDEURS), { carnet: true });
+    assert.equal(releverProvisoires(A.texteLigne(l, GRANDEURS)).length, 0);
+  }
+  assert.equal(A.LIGNES_ACTE_I.filter(x => /\.succession$/.test(x.id)).length, 3);
+});

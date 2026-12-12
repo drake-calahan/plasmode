@@ -222,6 +222,26 @@ test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59)
     const vide = creerCarnetActe1({ lieu, grandeurs: GRANDEURS });
     vide.trame(trame({}), 1, { notions: [] }); vide.trame(trame({ tic: 110 }), 2, { notions: [] }); vide.trame(trame({ tic: 120 }), 3, { notions: [] });
     for (let k = 0; k < 40 * DUREE_LIGNE; k++) { c.avancer(3 + k); vide.avancer(3 + k); }
-    assert.deepEqual(ids(c), ids(vide), `${lieu} : les lignes ne changent pas`);
+    // (refondu par la décision 74 (b) du J3, qui attache à la première succession du joueur la ligne `<lieu>.succession` :
+    // hors d'elle, les lignes ne changent pas. Forme d'avant : « assert.deepEqual(ids(c), ids(vide), `${lieu} : les lignes
+    // ne changent pas`) ».)
+    assert.deepEqual(ids(c).filter(id => id !== `${lieu}.succession`), ids(vide), `${lieu} : les autres lignes ne changent pas`);
+  }
+});
+
+// Décision 74 (b) du J3 : la ligne du carnet pour coeurSuccede, « Un autre cœur a pris le relais. », au relevé du lexique
+// d'abord (tests/textes-j2.test.mjs). Elle sort à la première succession du joueur (code 59, a3 = 1), une fois par lieu
+// (Le détour, Premier contact, La lampe : les lieux du carnet de l'acte I, Éveil ayant le carnet du J1) ; la succession
+// d'une rivale ne la sort pas. Mutations : l'ancrage sur toute succession (a3 ignoré) ; la ligne à chaque succession ; une
+// autre voix.
+test('décision 74 (b) du J3 : la première succession du joueur sort « Un autre cœur a pris le relais. », une fois par lieu ; celle d\'une rivale, non', () => {
+  for (const lieu of ['detour', 'contact', 'lampe']) {
+    const rivale = { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 2 }] };
+    assert.deepEqual(ids(jouer(lieu, [rivale, rivale])), [], `${lieu} : la succession d'une rivale ne dit rien`);
+    const c = jouer(lieu, [rivale, { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 1 }] }, { evenements: [{ type: 59, a1: 0, a2: 53 * W + 48, a3: 1 }] }]);
+    assert.deepEqual(ids(c), [`${lieu}.succession`], lieu);
+    assert.equal(c.historique[0].texte, 'Un autre cœur a pris le relais.');
+    assert.equal(c.historique[0].voix, 'aparte');
+    assert.ok(c.historique[0].debut >= 3 * DUREE_LIGNE, `${lieu} : après la succession du joueur (trame du temps ${3 * DUREE_LIGNE}), pas à celle de la rivale`);
   }
 });

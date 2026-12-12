@@ -101,6 +101,13 @@ test('places de F6, décision 68 (g) du J3 : la table des dérogations (lieu, gi
   // la dérogation est celle du gisement F6 de La lampe : un autre gisement ou un autre lieu n'en a pas
   assert.equal(V.placeAdmise([46, 64], { gisement: 1 }), false);
   assert.equal(V.placeAdmise([46, 64], { lieu: 'detour' }), false);
+  // (décision 74 (e) du J3, mineur m1 de contre-t3.md : la mutation « dérogation lue sans le gisement » survivait) chaque
+  // autre gisement de La lampe, à sa propre place (qui manque les distances), reste refusé : la dérogation de F6 ne vaut pas
+  // pour lui
+  for (const g of V.lieuLampe().gisements.filter(g => g.numero !== 6)) {
+    assert.equal(V.placeValide([g.x, g.y]).tient, false, `F${g.numero}`);
+    assert.equal(V.placeAdmise([g.x, g.y], { gisement: g.numero }), false, `F${g.numero} en (${g.x}, ${g.y})`);
+  }
   // le contrôle des données d'un essai : la place de base passe par sa dérogation ; une autre place invalide est refusée
   const l = V.lieuLampe();
   assert.doesNotThrow(() => V.donneesEssai(l, BASE));

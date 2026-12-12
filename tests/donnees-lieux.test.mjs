@@ -142,6 +142,14 @@ test('décision 66 du J3 : la table refuse une phrase ou un critère pour une no
   // une reportée qui n'est pas neuve dans son lieu : refusée
   const pasNeuve = NOTIONS(); pasNeuve.lieux[1].neuves = ['cran'];
   assert.throws(() => verifierNotions(pasNeuve), /reportée/);
+  // (décision 74 (e) du J3, mineur m1 de contre-t4.md : la mutation « ouvertes.add ôté » de la branche des reportées
+  // survivait) une notion reportée reste ouverte : rouverte neuve dans un lieu suivant, avec phrase, critère et règle, elle
+  // est refusée « déjà ouverte »
+  for (const n of ['cran', 'poussee']) {
+    const rouverte = NOTIONS(); const L = rouverte.lieux[3];
+    L.neuves.push(n); L.necessite[n] = 'rouverte à La lampe, refusée : déjà ouverte au Détour'; L.criteres[n] = ['J2-33']; L.regles[n] = 'fin';
+    assert.throws(() => verifierNotions(rouverte), /déjà ouverte/, n);
+  }
 });
 
 test('J2-50 : chaque lieu ouvre exactement les notions et les aides cumulées de la table ; une notion ouverte le reste ; exprimer reste fermée', () => {

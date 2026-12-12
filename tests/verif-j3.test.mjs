@@ -312,9 +312,13 @@ test('J3-111 : l\'historique se lit par git log (commits depuis la base, fichier
 test('J3-111, décision 69 (f) du J3 : la table d\'exceptions n\'a que 09a7fe2 (essais avant le code) ; toute autre violation reste relevée', () => {
   const X = verif.EXCEPTIONS_TACHES;
   assert.ok(Array.isArray(X) && Object.isFrozen(X) && X.every(Object.isFrozen));
-  assert.deepEqual(X.map(e => [e.commit, e.regle, e.decision]), [['09a7fe2', 'essais avant le code', '69 (f)']]);
-  assert.deepEqual(Object.keys(X[0]).sort(), ['commit', 'decision', 'raison', 'regle']);
-  assert.match(X[0].raison, /sans essai/);
+  // (refondu par la décision 74 (a) du J3, qui inscrit 7ece9fa à la table : l'essai lit les entrées de la décision 69 (f).
+  // Forme d'avant : « assert.deepEqual(X.map(e => [e.commit, e.regle, e.decision]), [['09a7fe2', 'essais avant le code',
+  // '69 (f)']]) » et « Object.keys(X[0]) », « X[0].raison ».)
+  const X69 = X.filter(e => e.decision === '69 (f)');
+  assert.deepEqual(X69.map(e => [e.commit, e.regle, e.decision]), [['09a7fe2', 'essais avant le code', '69 (f)']]);
+  assert.deepEqual(Object.keys(X69[0]).sort(), ['commit', 'decision', 'raison', 'regle']);
+  assert.match(X69[0].raison, /sans essai/);
   const taches = TABLE(
     '| tâche | P0 | P0-1 : outils | agent P0 | 09a7fe2 | d2d2d2d | — | rendue | r |',
     '| contre-épreuve | P0 | P0-1 | agent X | cacacac | cacacac | — | tenu | c |',
@@ -352,7 +356,50 @@ test('J3-111, décision 69 (f) du J3 : la table d\'exceptions n\'a que 09a7fe2 (
   const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
   const sortie = JSON.parse(c.stdout);
   assert.ok(!sortie.violations.some(v => v.commit === '09a7fe2'), c.stdout);
-  assert.deepEqual(sortie.excusees.map(e => [e.regle, e.commit]), [['essais avant le code', '09a7fe2']]);
+  // (refondu par la décision 74 (a) du J3 : 7ece9fa est aussi excusée. Forme d'avant : « assert.deepEqual(sortie.excusees.map(e
+  // => [e.regle, e.commit]), [['essais avant le code', '09a7fe2']]) ».)
+  assert.deepEqual(sortie.excusees.filter(e => e.decision === '69 (f)').map(e => [e.regle, e.commit]), [['essais avant le code', '09a7fe2']]);
+});
+
+// Décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa, inscrite après 3b74829, le premier commit de C1) entre
+// dans la table d'exceptions, pour raison « ordonnancement du directeur » (décision 70 f) ; la violation « contre-épreuve
+// tardive » porte le commit de la contre-épreuve, que la table lit (même commit, même règle). Mutations : la violation
+// tardive sans son commit (la table ne la lit plus) ; la table lue sans la règle ; l'entrée sous une autre règle ; la table
+// qui excuse toute contre-épreuve tardive.
+test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa) est excusée par la table ; une violation tardive porte le commit de sa contre-épreuve ; toute autre reste relevée', () => {
+  const X = verif.EXCEPTIONS_TACHES;
+  assert.equal(X.length, 2, JSON.stringify(X));
+  const e = X.find(x => x.commit === '7ece9fa');
+  assert.ok(e, 'la table porte 7ece9fa');
+  assert.deepEqual([e.regle, e.decision], ['contre-épreuve tardive', '74 (a)']);
+  assert.deepEqual(Object.keys(e).sort(), ['commit', 'decision', 'raison', 'regle']);
+  assert.match(e.raison, /ordonnancement du directeur/);
+  assert.match(e.raison, /70 \(f\)/);
+  const taches = TABLE(
+    '| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |',
+    '| contre-épreuve | A | A-1 | agent X | cacacac | ca | — | tenu | c |',
+    '| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |',
+  );
+  // la contre-épreuve de A-1 après le premier commit de B-1 : tardive, et la violation porte son commit
+  const commits = [C('a1a1a1a', ['tests/a.test.mjs']), C('a2a2a2a', ['tools/a.mjs']), C('b1b1b1b', ['tests/b.test.mjs']), C('cacacac', ['docs/c.md']), C('b2b2b2b', ['src/b.js'])];
+  const r = verifierTaches(taches, commits, { exceptions: [] });
+  assert.deepEqual(r.violations.map(v => [v.regle, v.commit]), [['contre-épreuve tardive', 'cacacac']]);
+  // inscrite (même commit, même règle) : excusée, et dite telle
+  const ex = { commit: 'cacacac', regle: 'contre-épreuve tardive', raison: 'essai', decision: 'essai' };
+  const r2 = verifierTaches(taches, commits, { exceptions: [ex] });
+  assert.deepEqual(r2.violations, []);
+  assert.equal(r2.ok, true);
+  assert.deepEqual(r2.excusees.map(v => [v.regle, v.commit, v.decision]), [['contre-épreuve tardive', 'cacacac', 'essai']]);
+  // l'entrée sous une autre règle, ou pour un autre commit, n'excuse rien
+  assert.deepEqual(verifierTaches(taches, commits, { exceptions: [{ ...ex, regle: 'essais avant le code' }] }).violations.map(v => v.regle), ['contre-épreuve tardive']);
+  assert.deepEqual(verifierTaches(taches, commits, { exceptions: [{ ...ex, commit: 'cacacad' }] }).violations.map(v => v.regle), ['contre-épreuve tardive']);
+  // la table du code n'excuse pas une autre contre-épreuve tardive
+  assert.deepEqual(verifierTaches(taches, commits).violations.map(v => [v.regle, v.commit]), [['contre-épreuve tardive', 'cacacac']]);
+  // sur le dépôt : la contre-épreuve tardive de T2 n'est plus une violation, elle est dans les excusées
+  const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
+  const sortie = JSON.parse(c.stdout);
+  assert.ok(!sortie.violations.some(v => v.regle === 'contre-épreuve tardive' && v.tache === 'T2'), c.stdout);
+  assert.deepEqual(sortie.excusees.filter(x => x.commit === '7ece9fa').map(x => [x.regle, x.tache, x.decision]), [['contre-épreuve tardive', 'T2', '74 (a)']]);
 });
 
 // ------------------------------------------------------------------ ajoutés après la contre-épreuve de K1-1

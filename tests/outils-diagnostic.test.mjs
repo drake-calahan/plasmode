@@ -94,3 +94,21 @@ test('fumée : tools/plafond-empreintes.mjs sans mode connu rend un usage et le 
   assert.equal(r.status, 2);
   assert.match(r.stderr, /usage/);
 });
+
+// Décision 74 (e) du J3 (mineur m3 de contre-t4.md) : le bilan de T4, script exécutable commis sous docs/ sans essai
+// (docs/v2/j3/batteries/t4-2026-12-11/bilan-t4.mjs, a4e93a9), passe sous tools/ avec cet essai de fumée (décision 62 a).
+// Lecture seule, hors réseau : il relit le relevé commis du run 48877706546 et rend le bilan commis (bilan-t4.json), son
+// verdict compris. Mutations : le script laissé sous docs/ ; un dossier par défaut qui n'est plus celui du relevé ; une
+// sortie qui n'est plus celle de bilan-t4.json.
+test('fumée : tools/bilan-t4.mjs (décision 74 e du J3) relit le relevé de T4 et rend bilan-t4.json, verdict compris ; plus rien d\'exécutable sous docs/', () => {
+  const D = 'docs/v2/j3/batteries/t4-2026-12-11/';
+  const attendu = JSON.parse(readFileSync(join(RACINE, D, 'bilan-t4.json'), 'utf8'));
+  for (const args of [['tools/bilan-t4.mjs'], ['tools/bilan-t4.mjs', join(RACINE, D)]]) {
+    const r = noeud(args);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), attendu, args.join(' '));
+  }
+  assert.equal(attendu.regle, 'retour au directeur (ni 6 000 ni 5 400 ne tient les trois conditions)');
+  const executables = spawnSync('git', ['ls-files', 'docs/'], { cwd: RACINE, encoding: 'utf8' }).stdout.split('\n').filter(f => /\.(m?js|cjs|sh)$/.test(f));
+  assert.deepEqual(executables, [], 'aucun script exécutable commis sous docs/');
+});
