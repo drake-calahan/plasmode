@@ -301,6 +301,10 @@ const EXCLUS = [
   // payée de l'acte II ; la scène est à l'acte I. tests/trame-j3.test.mjs la voit changer (liste étendue de ce champ neuf,
   // rien d'autre ; forme d'avant : la liste close sur organismes[].retenueSuivi)
   ['champs.attenteType', 'notion d\'après : attente d\'un changement de type de l\'acte II'],
+  // les cases de greffe du génome (lot E1 du J3, partie 3 § 5.2) : elles ne changent qu'à l'expression d'une greffe (lot
+  // E2) ; la scène n'en a aucune. tests/alleles-acte2.test.mjs les voit changer (liste étendue de ce champ neuf, rien
+  // d'autre ; forme d'avant : la liste close sur champs.attenteType)
+  ['organismes[].greffes', 'notion d\'après : cases de greffe du génome de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
