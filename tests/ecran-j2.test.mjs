@@ -395,3 +395,40 @@ test('décision 93 (c) du J2, contre-d92 défaut 6 : la carte en grand de la pio
   assert.ok(a === null || Number(a[1]) === 1, `fond opaque : ${v}`);
   assert.ok(!/transparent|hsla|\/\s*0?\.\d/.test(v), `fond opaque : ${v}`);
 });
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; controle-final-3.md : au
+// portrait, la carte de fin coupait « 80 S » entre deux lignes (« son prix : 80 » / « S au trésor de Carmin »), et le
+// dernier « % » du profil de la pioche, seul sur sa troisième ligne, touchait le haut des cartes. Les nombres et leur unité
+// sont liés par une espace insécable (U+00A0) : « 80 S » dans ligneAttenteFin et attenteCarte, chaque article du profil
+// (« Réseau 8 % ») insécable, coupé seulement aux « · » ; et l'en-tête de la pioche (titre et profil, lus à leurs
+// line-height et marges) tient au-dessus de la première carte au portrait, le profil le plus long (« 88 % » partout) pris
+// sur la largeur estimée (largeurTexte : 8 px par signe et 8) et coupé aux « · ».
+// Mutation qui le fait échouer : l'espace ordinaire remise devant « S » ou « % », ou la marge haute du titre à 8 px.
+test('décision 93 (c) du J2, contrôle final 3 : « 80 S » et « 8 % » insécables ; au portrait, l\'en-tête de la pioche tient au-dessus des cartes', async () => {
+  const A = await import('../src/interface/textes/acte1.js');
+  const { role } = await import('./aides/dom.mjs');
+  for (const t of [A.ligneAttenteFin(1, 1), A.attenteCarte()]) {
+    assert.ok(t.includes('80 S'), `« 80 S » insécable : ${JSON.stringify(t)}`);
+    assert.ok(!/80 S/.test(t), t);
+  }
+  for (let k = 0; k < 6; k++) {
+    const l = A.ligneProfil(k, 884);
+    assert.equal(l, `${A.CATEGORIES_PROFIL[k]} 88 %`, 'un article du profil, insécable');
+  }
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  creerEcranJ2({ document, hud: hud.racine, controle });
+  const pioche = role(document.body, 'pioche'), titre = pioche.children.find(e => e.tagName === 'H2'), profil = role(pioche, 'profil');
+  const lu = (e, p) => { const m = new RegExp(`(?:^|;)\\s*${p}\\s*:\\s*([^;]+)`).exec(String(e.style.cssText ?? '')); assert.ok(m, `${p} déclaré : ${e.style.cssText}`); return m[1].trim().split(/\s+/).map(parseFloat); };
+  const [mtTitre] = lu(titre, 'margin'), [lhTitre] = lu(titre, 'line-height'), [mtProfil, mxProfil] = lu(profil, 'margin'), [lhProfil] = lu(profil, 'line-height');
+  for (const [forme, L, H] of FORMES) {
+    const largeur = L - 2 * mxProfil, articles = A.CATEGORIES_PROFIL.map((_, k) => A.ligneProfil(k, 884));
+    let n = 1, ligne = '';
+    for (const a of articles) {
+      const essai = ligne ? `${ligne} · ${a}` : a;
+      if (ligne && largeurTexte(essai) > largeur) { n++; ligne = a; } else ligne = essai;
+    }
+    const bas = mtTitre + lhTitre + mtProfil + n * lhProfil, haut = cartesPioche(disposition(L, H, { j2: true }), 5, 0)[0].y;
+    assert.ok(bas <= haut, `${forme} : l'en-tête finit à ${bas} px (${n} lignes de profil), la première carte commence à ${haut} px`);
+  }
+});
