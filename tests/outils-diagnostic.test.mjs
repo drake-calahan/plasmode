@@ -444,11 +444,17 @@ test('fumée : tools/sondes/mutations-l1.mjs (lot L1) porte les dix-neuf mutatio
 // (docs/v2/j3/lot-a1.md) cite les prises. L'essai lit sa forme (les identifiants, un motif unique par mutation, les essais
 // nommés) et ses refus (le dépôt lui-même, l'usage), pas les prises. Mutations qui le font échouer : une mutation ôtée ou
 // renommée ; un motif qui ne se trouve plus, ou deux fois ; le refus du dépôt ôté.
-test('fumée : tools/sondes/mutations-a1.mjs (lot A1) porte les seize mutations du lot (arène de l\'acte II, candidats de l\'expert), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+// Refonte après la contre-épreuve de A1 (contre-a1.md, D1, D2, m1) : la sonde porte aussi les cinq mutations que la
+// contre-épreuve nomme ou que ses corrections visent : A1j (les places des critères du jalon 2 recopiées, « reference »
+// seule : D1), A1k (l'expert fermé qui ne filtre plus la notion : C5, D2), A1l (la notion ôtée du lieu malgré la rivale :
+// C6, D2), A1m (le refus d'une notion sans commande connue ôté : D2) et X1h (le gain de la Retenue sous sain ôté : C8,
+// m1). Forme d'avant : le titre « porte les seize mutations du lot (arène de l'acte II, candidats de l'expert) » et la
+// liste des seize, A1a à A1i, X1a à X1g.
+test('fumée : tools/sondes/mutations-a1.mjs (lot A1) porte les vingt et une mutations du lot et de sa contre-épreuve (arène de l\'acte II, candidats de l\'expert), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-a1.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  const ids = ['A1a', 'A1b', 'A1c', 'A1d', 'A1e', 'A1f', 'A1g', 'A1h', 'A1i', 'X1a', 'X1b', 'X1c', 'X1d', 'X1e', 'X1f', 'X1g'];
+  const ids = ['A1a', 'A1b', 'A1c', 'A1d', 'A1e', 'A1f', 'A1g', 'A1h', 'A1i', 'A1j', 'A1k', 'A1l', 'A1m', 'X1a', 'X1b', 'X1c', 'X1d', 'X1e', 'X1f', 'X1g', 'X1h'];
   assert.deepEqual(l.map(x => x.id), ids);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
