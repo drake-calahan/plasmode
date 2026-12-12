@@ -667,3 +667,13 @@ test('J3-04, décision 80 (jugement 1\') : un disque de rayon 3 sur un gisement 
   }
   assert.equal(vus.length, 3, vus.join(' ; '));
 });
+
+// (ajouté après le code de la décision 80, écart déclaré à lot-c1.md § 14 : la mutation « Dmax/2 au lieu de Dmax/4 »
+// survivait aux six essais ci-dessus, dont aucune arête ne tombait entre Dmax/4 et Dmax/2)
+test('J3-04, décision 80 : le seuil relatif est Dmax/4, non Dmax/2 : une plaque à une arête de 200, une de 60 (entre 50 et 100) et les autres à 30 a ses gaines aux bouts des arêtes à 200 et à 60, pas ailleurs', () => {
+  const { monde, os: [a] } = plaques(1);
+  const [c0, c1, , , , , c6, c7] = a.cs, a200 = lArete(c0, c1), a60 = lArete(c6, c7);
+  tenirAretes(monde, a, (i, j) => (a200(i, j) ? 200 : a60(i, j) ? 60 : 30));
+  passage(monde);
+  assert.deepEqual(gainesDe(monde, a), [c0, c1, c6, c7], `types ${a.cs.map(i => monde.typeTissu[i])}`);
+});
