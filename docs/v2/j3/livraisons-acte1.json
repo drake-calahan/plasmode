@@ -26,11 +26,12 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décision 63 du J3 (tâche T2 ; relivraison selon la décision 62 d)",
-  "commit": "ffd8625",
-  "run": 48811256206,
+  "decision": "décision 72 du J3 (tâche T5 ; fin datée à 6 000 et Scripté sous P1 ; relivraison selon la décision 62 d ; lignes du run 48905713030 rejouées au conteneur à 3582d70, égales empreinte comprise, 10 sur 10)",
+  "commit": "3582d70",
+  "run": 48905713030,
   "releves": [
-   "docs/v2/j3/batteries/t2-2026-12-11/J2-38-contact-scripte-1-10.jsonl"
+   "docs/v2/j3/batteries/t5-2026-12-12/c-P60~J2-38~contact~scripte~1-5.jsonl",
+   "docs/v2/j3/batteries/t5-2026-12-12/c-P60~J2-38~contact~scripte~6-10.jsonl"
   ],
   "j238": {
    "parties": 10,
