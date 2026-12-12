@@ -116,6 +116,19 @@ test('décision 68 (b) du J3 : la Curiosité à La lampe — phrase de nécessit
   assert.equal(REGLES_DU_CODE.revelerParExploratrices.donnee(lire('detour')), false);
 });
 
+// Décision 76 (c) du J3 : la phrase de nécessité de la coupe à Premier contact suit la fin datée de 6 000 (décision 72).
+// Avant : « … La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce pas avant la ronde 4 » (la ronde 4 commence à
+// 5 400 et la partie finit à 6 000). Preuve citée par la décision : privé de Trancher, le novice perd 212 parties sur 240 à
+// 6 000 (run 48905713030 ; docs/v2/j3/batteries/t5-2026-12-12/, `node tools/bilan-t5.mjs`). Le chemin de règle et les
+// critères ne changent pas. Mutation : remettre l'ancienne phrase fait échouer cet essai.
+test('décision 76 (c) du J3 : la coupe à Premier contact — « la Morsure seule n\'y perce presque jamais avant la fin datée »', () => {
+  const l = NOTIONS().lieux.find(x => x.nom === 'contact');
+  assert.equal(l.necessite.coupe, 'Le cœur d\'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l\'ouvre en 2 coups ; la Morsure seule n\'y perce presque jamais avant la fin datée');
+  assert.ok(!/ronde 4/.test(l.necessite.coupe));
+  assert.equal(l.regles.coupe, 'murs.anneaux');
+  assert.deepEqual(l.criteres.coupe, ['J2-33', 'J2-41']);
+});
+
 test('J2-50 : le chargeur de la table refuse une quatrième notion neuve, une phrase manquante, une notion qui se referme', () => {
   const quatre = NOTIONS(); quatre.lieux[2].neuves.push('curiosite'); quatre.lieux[2].necessite.curiosite = 'une phrase assez longue pour passer'; quatre.lieux[2].criteres.curiosite = ['J2-33']; quatre.lieux[2].regles.curiosite = 'rivales';
   assert.throws(() => verifierNotions(quatre), /au plus 3/);

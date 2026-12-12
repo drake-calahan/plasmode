@@ -123,6 +123,8 @@ test('décision 58 du J3 : une sauvegarde du J1 (version 1) et une du J2 (versio
   // (monde.etat.lieu.fin, que l'empreinte hache) ; contact.json finit désormais à 6 000. La partie rejouée qui lui est
   // comparée se joue donc sous la fin de 7 200, écrite ici (contact7200) ; le journal j2-contact-g1 réenregistré garde les
   // mêmes commandes. Ancienne forme : LIEUX.contact tel quel pour R2, Q2 et R3.
+  // (Commentaire précisé avec la décision 76 (h) du J3, mineur m1 de contre-t5.md : passé à restaurerPartie (R2, R3),
+  // contact7200 ne fait rien, l'état restauré garde la fin de sa sauvegarde ; il ne vaut que pour Q2, la partie rejouée.)
   const contact7200 = { ...LIEUX.contact, fin: 7200 };
   const r2 = relire('sauvegarde-j2-contact-v2.plsm');
   assert.equal(new DataView(r2.etat).getUint32(4, true), 2, 'versionEtat 2');
