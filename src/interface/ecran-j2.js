@@ -279,10 +279,16 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu);
       if (D[k].apercu !== undefined) grille = true;
     }
-    if (fermer(cleDecisions)) listeDecisions.replaceChildren(...D.map(decisionDe));
+    // (décision 82 f) [Appel] de la feuille du gisement à colonie, après les crans
+    const ap = m.feuille && m.feuille.appel ? m.feuille.appel : null;
+    poser(cleDecisions, ap !== null ? ap.texte : null);
+    if (fermer(cleDecisions)) {
+      if (ap !== null) listeDecisions.replaceChildren(...D.map(decisionDe), decisionDe(ap));
+      else listeDecisions.replaceChildren(...D.map(decisionDe));
+    }
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
     if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : '0');
-    montrer(decisions, D.length > 0 && !m.fantome);
+    montrer(decisions, (D.length > 0 || ap !== null) && !m.fantome);
     // le panneau Pouls
     const rangees = m.pouls ? m.pouls.rangees : AUCUNE;
     montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);

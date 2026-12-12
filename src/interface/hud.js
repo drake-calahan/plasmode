@@ -44,7 +44,7 @@ import {
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT } from './textes/acte2.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -773,7 +773,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
         const equilibre = equilibreCran(vue, r, k);
         return { nom, texte: BOUTONS_RETENUE[nom], cran: k, plafond: RE_POULS[k], apercu: apercuRetenue(RE_POULS[k]), equilibre, apercuEquilibre: equilibreRetenue(equilibre), tenu: k === l.cran };
       }) : [];
-      return { ...avec(feuilleGisement(g), decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre } };
+      // (décision 82 f) [Appel] pose l'Appel sur le gisement : le geste du J2 à un toucher de plus, avec ou sans la Retenue
+      return { ...avec(feuilleGisement(g), decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
     }
     case 'observateur': {
       const o = observateurDe(vue), m = marqueurMenace(vue);

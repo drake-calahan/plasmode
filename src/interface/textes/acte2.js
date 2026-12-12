@@ -26,6 +26,8 @@ export const CRANS_RETENUE = gele(['cueillir', 'recolter', 'piller']);
 export const PUCE_GISEMENT = 'Colonie';
 /** Les boutons de la feuille du gisement à colonie (Crans et réglages du lexique). */
 export const BOUTONS_RETENUE = gele({ cueillir: 'Cueillir', recolter: 'Récolter', piller: 'Piller' });
+/** (Décision 82 f du J3, tâche I1b) Le bouton de la feuille du gisement à colonie qui pose l'Appel sur le gisement. */
+export const BOUTON_APPEL = 'Appel';
 
 /**
  * L'aperçu d'un bouton de la Retenue (§ 2.3), sa première ligne : le plafond de son cran, « ≤ 2 P par pouls », ou « sans

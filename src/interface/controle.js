@@ -651,6 +651,17 @@ export function creerControle({
         soumettre({ type: 'retenue', gisement: feuille.numero, cran: CRANS_RETENUE.indexOf(nom) });
         return true;
       }
+      // (décision 82 f du J3, tâche I1b) [Appel] sur la feuille d'un gisement à colonie : l'Appel « gisement » sur son centre
+      // (champ 7), ou la question sans jeton libre ; la feuille se ferme
+      case 'appel': {
+        if (fantome || !vue || !feuille || feuille.genre !== 'gisement') return false;
+        const r = colonieDe(vue, feuille.numero);
+        if (r < 0) return false;
+        const x = vue.gisements[r * GI_LARGEUR + GI_X], y = vue.gisements[r * GI_LARGEUR + GI_Y];
+        feuille = null;
+        appel({ x, y, typeAppel: 'gisement' });
+        return true;
+      }
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
