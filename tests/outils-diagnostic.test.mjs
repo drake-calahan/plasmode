@@ -328,3 +328,67 @@ test('fumée : tools/sondes/retenue-apercu.mjs (décision 78 f) rend, par cran, 
   for (const x of l) for (const c of ['pMoy', 'pMax', 'nMoy', 'nMax']) assert.ok(Number.isFinite(x[c]) && x[c] >= 0, `cran ${x.cran} : ${c} ${x[c]}`);
   assert.equal(noeud(['tools/sondes/retenue-apercu.mjs', RACINE, '--graines=0']).status, 2);
 });
+
+// Décision 78 (f) du J3, contre-épreuve du lot I1 (docs/v2/j3/contre-i1.md, mineur m6) : les sondes dont lot-i1.md et ses
+// corrections citent les chiffres, versées au dépôt sous tools/sondes/ : retenue-bout.mjs (la Retenue bout à bout par le
+// contrôle, lot-i1.md § 1.6 et § 5), retenue-suivi.mjs (quand l'aperçu du champ 38 suit un changement de cran, m3),
+// bandeau-places.mjs (places des puces et des icônes du bandeau à K ≥ 2 dans la disposition du J2, D1) et
+// mutations-i1.mjs (les mutations de lot-i1.md § 2 et de la contre-épreuve, sur une copie jetable). Hors réseau, petites
+// entrées ; l'essai lit la forme de ce que rend chaque sonde et son code de sortie, pas une mesure. Mutations qui les font
+// échouer : un champ ôté d'une ligne rendue ; une option fausse acceptée ; le dépôt lui-même accepté par mutations-i1.
+test('fumée : tools/sondes/retenue-bout.mjs (décision 78 f, lot I1) rend une ligne par bouton de la Retenue : feuille ouverte, une commande, cran et plafond relus à la trame', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/retenue-bout.mjs', RACINE, '--departs=1', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.depart, x.bouton]), [[1, 'cueillir'], [1, 'recolter'], [1, 'piller']]);
+  for (const x of l) {
+    for (const c of ['cranAvant', 'cranApres', 'plafondAvant', 'plafondApres', 'tic', 'commandes']) assert.ok(Number.isInteger(x[c]), `${x.bouton} : ${c} ${x[c]}`);
+    for (const c of ['prevu', 'equilibre']) assert.ok(Number.isFinite(x[c]), `${x.bouton} : ${c} ${x[c]}`);
+    assert.equal(typeof x.feuille, 'string'); assert.equal(typeof x.tenu, 'boolean');
+  }
+  assert.equal(noeud(['tools/sondes/retenue-bout.mjs', RACINE, '--departs=3']).status, 2);
+  assert.equal(noeud(['tools/sondes/retenue-bout.mjs', RACINE, '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/retenue-suivi.mjs (décision 78 f, m3 de contre-i1) rend, tic par tic après un changement de cran, le cran, le plafond et l\'aperçu du champ 38', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/retenue-suivi.mjs', RACINE, '--tics=12', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.ok(l.length >= 2, `${l.length} lignes`);
+  for (const x of l) {
+    for (const c of ['tic', 'cran', 'plafond', 'epuisement']) assert.ok(Number.isInteger(x[c]), `${c} ${x[c]}`);
+    for (const c of ['prevu', 'equilibre']) assert.ok(Number.isFinite(x[c]), `${c} ${x[c]}`);
+  }
+  assert.ok(l.every((x, k) => k === 0 || x.tic > l[k - 1].tic), 'les tics croissent');
+  assert.equal(noeud(['tools/sondes/retenue-suivi.mjs', RACINE, '--cran=5']).status, 2);
+});
+
+test('fumée : tools/sondes/bandeau-places.mjs (décision 78 f, D1 de contre-i1) rend, à K = 2 et 3 et dans les deux orientations de la disposition du J2, les places des puces et des icônes, leurs chevauchements et leur aire sur le disque', () => {
+  const r = noeud(['tools/sondes/bandeau-places.mjs', RACINE, '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), cas = l.filter(x => x.genre === 'cas');
+  assert.deepEqual(cas.map(x => [x.K, x.largeur, x.hauteur]), [[2, 823, 707], [2, 369, 905], [3, 823, 707], [3, 369, 905]]);
+  for (const x of cas) {
+    assert.equal(x.puces.length, x.K - 1);
+    for (const p of [...x.puces, x.icones]) for (const c of ['x', 'y', 'l', 'h']) assert.ok(Number.isFinite(p[c]), `${c} ${p[c]}`);
+    assert.ok(Array.isArray(x.chevauchements));
+    assert.ok(Number.isInteger(x.disque) && x.disque >= 0, `disque ${x.disque}`);
+  }
+  for (const x of l.filter(y => y.genre === 'candidat')) assert.ok(typeof x.nom === 'string' && Number.isInteger(x.disque) && Array.isArray(x.chevauchements));
+  assert.equal(noeud(['tools/sondes/bandeau-places.mjs', RACINE, '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/mutations-i1.mjs (décision 78 f, lot I1) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-i1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.ok(l.length >= 13, `${l.length} mutations`);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  const d = noeud(['tools/sondes/mutations-i1.mjs', RACINE]);
+  assert.equal(d.status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-i1.mjs']).status, 2);
+});
