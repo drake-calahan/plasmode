@@ -50,7 +50,7 @@ import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
-import { installerRetenue, repousserColonies } from './retenue.js';
+import { installerRetenue, repousserColonies, calculerApercusRetenue } from './retenue.js';
 
 /**
  * Point d'appel naissancePermise (appels.js) : les deux règles de l'étape 9 (§ 3.2) qui l'occupent, sans en changer
@@ -102,7 +102,7 @@ export function installerRegles(monde, options = {}) {
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
-  // les colonies et la Retenue (retenue.js, lot C2 du jalon 3) : champ d'organisme retenue, travail
+  // les colonies et la Retenue (retenue.js, lot C2 du jalon 3) : champs d'organisme retenue et retenueSuivi, travail
   installerRetenue(monde);
   installerPouls(monde);
   installerTransport(monde);
@@ -189,6 +189,8 @@ function finDePouls(monde) {
   evaluerMarques(monde);
   const nO = monde.organismes.length, sortie = monde.travail.apercus;
   for (let o = 1; o < nO; o++) calculerApercus(monde, o, sortie);
+  // J3-06 : les aperçus de la Retenue écrits pour la trame (retenue.js ; § 3.3, étape 19)
+  calculerApercusRetenue(monde);
   // les épingles de Morsure dont la cible est morte tombent, les couloirs sont recalculés (intention.js), puis l'Humeur
   entretenirMorsures(monde);
   humeurFinDePouls(monde);

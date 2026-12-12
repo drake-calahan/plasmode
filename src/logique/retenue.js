@@ -16,6 +16,11 @@
 // d'abord, le plafond borne ce qui reste : DA-15). Sur un gisement qui ne repousse pas, l'extraction suit les règles du
 // J2. État déclaré : le champ d'organisme `retenue` (Uint8 × 32, défaut 2), indexé par le numéro du gisement dans le lieu
 // (numéro du monde − 1 ; celui du champ 7 de la trame, GI_NUMERO) ; un gisement de numéro 32 ou plus est pillé.
+//
+// L'aperçu (J3-06). Le champ d'organisme `retenueSuivi` (Float64 × 32 × SUIVI_LARGEUR) cumule, sur le pouls en cours, la
+// demande d'absorption de l'organisme sur chaque colonie (avant le plafond) et l'absorption permise (après) ; à chaque
+// fin de pouls (calculerApercusRetenue, étape 19), les cumuls deviennent ceux du dernier pouls, et l'extraction prévue
+// au cran choisi et les pouls avant le lysat sont écrits pour la trame (champ 38). apercuRetenue lit le même état.
 
 import { champOrganisme, publier, apresRestauration } from './monde.js';
 
@@ -28,12 +33,17 @@ export const CRANS = Object.freeze({ cueillir: 0, recolter: 1, piller: 2 });
 export const CRAN_DEPART = 2;
 /** Les gisements qu'un organisme peut retenir (lignes du champ 7, numéros du lieu 0 à 31). */
 export const RETENUE_LIGNES = 32;
+/** Colonnes du suivi par gisement : cumuls du pouls en cours (demande, permise), du dernier pouls, prévu, épuisement. */
+export const SU_DEMANDE = 0, SU_PERMISE = 1, SU_DEMANDE_DER = 2, SU_PERMISE_DER = 3, SU_PREVU = 4, SU_EPUISEMENT = 5, SUIVI_LARGEUR = 6;
+/** Horizon de la recherche de l'épuisement, en pouls (au-delà : rendu comme EPUISEMENT_MAX). Choix du lot C2. */
+export const EPUISEMENT_MAX = 600;
 // taille des tableaux de travail par numéro de gisement du monde (agrandis à la pose d'un gisement au-delà)
 const GISEMENTS_TRAVAIL = 64;
 
 /** Installe les colonies et la Retenue (installerRegles, avant les organismes) : état déclaré des organismes, travail. */
 export function installerRetenue(monde) {
   champOrganisme(monde, 'retenue', { type: Uint8Array, taille: RETENUE_LIGNES, defaut: CRAN_DEPART, j3: true });
+  champOrganisme(monde, 'retenueSuivi', { type: Float64Array, taille: RETENUE_LIGNES * SUIVI_LARGEUR, j3: true });
   const T = monde.travail;
   // facteur du plafond de chaque gisement (1 hors d'une colonie plafonnée), demande et permise du tic en cours, par numéro
   // du monde ; la somme de N d'une colonie, la cellule en cours
@@ -121,7 +131,8 @@ function repousser(monde, g, K, r) {
  * les transferts) : la demande d'absorption de chaque cellule posée sur une colonie (le calcul de l'absorption du
  * transport : absorption·(1 − ψ/richesse), fois le flocon frais du Charognard, fois la lampe, au plus la réserve du sol)
  * est sommée par gisement ; le facteur du gisement (monde.travail.facteurRetenue[g]) vaut plafond/demande quand la demande
- * dépasse le plafond du cran (CRANS_POULS[cran]/60 par tic), 1 sinon. `finirRetenue` remet les facteurs à 1 après l'application. Rend 1 si un facteur a été posé
+ * dépasse le plafond du cran (CRANS_POULS[cran]/60 par tic), 1 sinon. Les cumuls du pouls (retenueSuivi) reçoivent la
+ * demande et la part permise. `finirRetenue` remet les facteurs à 1 après l'application. Rend 1 si un facteur a été posé
  * (une colonie de ce nutriment sous l'organisme), 0 sinon. Aucune allocation.
  */
 export function plafonnerRetenue(monde, org, k, n, psit, jxF, absorption, fAbs) {
@@ -143,11 +154,12 @@ export function plafonnerRetenue(monde, org, k, n, psit, jxF, absorption, fAbs) 
     if (fAbs !== null) xa *= fAbs(monde, i);
     if (xa > 0) dem[g] += xa > rs ? rs : xa;
   }
-  const retenue = org.retenue;
+  const retenue = org.retenue, suivi = org.retenueSuivi;
   for (let g = 1; g < nG; g++) {
     if (!(CK[g] > 0) || G[g].k !== k) continue;
     const ligne = g - 1, cran = ligne < RETENUE_LIGNES ? retenue[ligne] : CRAN_DEPART, plafond = CRANS_POULS[cran] / 60, d = dem[g];
     fR[g] = d > plafond ? plafond / d : 1;
+    if (ligne < RETENUE_LIGNES) { const o = ligne * SUIVI_LARGEUR; suivi[o + SU_DEMANDE] += d; suivi[o + SU_PERMISE] += d > plafond ? plafond : d; }
   }
   return 1;
 }
@@ -156,6 +168,75 @@ export function plafonnerRetenue(monde, org, k, n, psit, jxF, absorption, fAbs) 
 export function finirRetenue(monde) {
   const fR = monde.travail.facteurRetenue, CK = monde.etatJ2.colonieK;
   for (let g = 1; g < CK.length; g++) fR[g] = 1;
+}
+
+/** N* = K/2·(1 + √(1 − 4c/(r·K))) pour une extraction de c P par pouls ; −1 s'il n'existe pas (c > r·K/4). */
+export function equilibreColonie(K, r, c) {
+  const d = 1 - (4 * c) / (r * K);
+  if (d < 0) return -1;
+  return (K / 2) * (1 + Math.sqrt(d));
+}
+
+// N après `tics` tics de la règle (repousse, puis une extraction de c/60 par tic au plus N), depuis N0 ; rend N, ou −t si
+// la colonie est vidée au tic t (N sous SEUIL_LYSAT au début d'un tic)
+function simuler(N0, K, r, c, tics) {
+  let N = N0;
+  const e = c / 60, q = r / 60;
+  for (let t = 0; t < tics; t++) {
+    if (N < SEUIL_LYSAT) return -(t + 1);
+    N += q * N * (1 - N / K);
+    N -= e < N ? e : N;
+  }
+  return N;
+}
+
+/** Les pouls avant le lysat d'une colonie de N, à c P par pouls ; −1 s'il ne vient jamais ; EPUISEMENT_MAX au plus. */
+export function poulsAvantLysat(N, K, r, c) {
+  if (N < SEUIL_LYSAT) return 0;
+  // sous l'extraction soutenable, au-dessus du point d'équilibre instable : jamais
+  const d = 1 - (4 * c) / (r * K);
+  if (d >= 0 && N >= (K / 2) * (1 - Math.sqrt(d))) return -1;
+  const v = simuler(N, K, r, c, 60 * EPUISEMENT_MAX);
+  return v < 0 ? Math.ceil(-v / 60) : EPUISEMENT_MAX;
+}
+
+/**
+ * L'aperçu de la Retenue (J3-06) de l'organisme `org` sur le gisement de numéro `numero` dans le lieu, au cran `cran`
+ * (0, 1, 2) : `{ parPouls, equilibre, epuisement, dixPouls }`. parPouls : le P par pouls que l'organisme prendra au plus,
+ * la demande du dernier pouls bornée par le plafond du cran ; equilibre : N* à cette extraction, ou −1 ; epuisement : les
+ * pouls avant le lysat à ce rythme, ou −1 ; dixPouls : N prévu dans 10 pouls à ce rythme. null si le gisement n'est pas
+ * une colonie. Fonction pure de l'état déclaré.
+ */
+export function apercuRetenue(monde, org, numero, cran) {
+  const g = numero + 1;
+  if (!(Number.isInteger(numero) && numero >= 0 && numero < RETENUE_LIGNES) || !estColonie(monde, g) || !(cran === 0 || cran === 1 || cran === 2)) return null;
+  const J = monde.etatJ2, K = J.colonieK[g], r = J.colonieTaux[g], N = populationColonie(monde, g);
+  const demande = org.retenueSuivi[numero * SUIVI_LARGEUR + SU_DEMANDE_DER], plafond = CRANS_POULS[cran];
+  const c = demande < plafond ? demande : plafond;
+  const v = J.sterile[g] !== 0 ? 0 : simuler(N, K, r, c, 600);
+  return { parPouls: c, equilibre: equilibreColonie(K, r, c), epuisement: J.sterile[g] !== 0 ? 0 : poulsAvantLysat(N, K, r, c), dixPouls: v < 0 ? 0 : v };
+}
+
+/**
+ * Fin de pouls (étape 19) : pour chaque organisme et chaque colonie de ses lignes, les cumuls du pouls deviennent ceux du
+ * dernier pouls, puis l'extraction prévue au cran choisi (SU_PREVU) et les pouls avant le lysat à ce rythme
+ * (SU_EPUISEMENT ; −1 jamais) sont écrits pour la trame (champ 38). Rien sans colonie.
+ */
+export function calculerApercusRetenue(monde) {
+  const J = monde.etatJ2, CK = J.colonieK;
+  if (CK === undefined) return;
+  const nG = CK.length < RETENUE_LIGNES + 1 ? CK.length : RETENUE_LIGNES + 1;
+  for (let o = 1; o < monde.organismes.length; o++) {
+    const org = monde.organismes[o], suivi = org.retenueSuivi;
+    for (let g = 1; g < nG; g++) {
+      if (!(CK[g] > 0)) continue;
+      const b = (g - 1) * SUIVI_LARGEUR, d = suivi[b + SU_DEMANDE], p = suivi[b + SU_PERMISE];
+      suivi[b + SU_DEMANDE_DER] = d; suivi[b + SU_PERMISE_DER] = p; suivi[b + SU_DEMANDE] = 0; suivi[b + SU_PERMISE] = 0;
+      const plafond = CRANS_POULS[org.retenue[g - 1]], c = d < plafond ? d : plafond;
+      suivi[b + SU_PREVU] = c;
+      suivi[b + SU_EPUISEMENT] = J.sterile[g] !== 0 ? 0 : poulsAvantLysat(populationColonie(monde, g), CK[g], J.colonieTaux[g], c);
+    }
+  }
 }
 
 /**
