@@ -269,6 +269,8 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),
   ligne('detour.intervention', 'aparte', 'Trois coups de scalpel. Elle referme ailleurs.'),
   ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
+  ligne('detour.succession', 'aparte', 'Un autre cœur a pris le relais.'),
   ligne('detour.gagne', 'aparte', 'Le grain derrière la pierre est resté relié.'),
   ligne('detour.perdu', 'aparte', 'Le grain derrière la pierre lui a échappé.'),
   ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
@@ -277,6 +279,8 @@ export const LIGNES_ACTE_I = gele([
   ligne('contact.pont', 'conseil', `Arme la Lame et traverse son pont, puis [${bouton('confirmer')}]. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
   ligne('contact.merci', 'aparte', 'Le cœur bleu ne tient plus.'),
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
+  ligne('contact.succession', 'aparte', 'Un autre cœur a pris le relais.'),
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),
   ligne('contact.perdu', 'aparte', 'La bleue tient toujours sa part de la boîte.'),
@@ -287,6 +291,8 @@ export const LIGNES_ACTE_I = gele([
   ligne('lampe.intervention', 'aparte', 'La lampe chauffe le grain. Tout ce qui y pousse brûle.'),
   ligne('lampe.finLampe', 'conseil', 'Garde Faible : ton cœur garde moins, tes pointes reçoivent plus. Bouton Pouls.'),
   // (décision 68 c du J3 ; avant, « Elle a atteint le grain d'en face. »)
+  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
+  ligne('lampe.succession', 'aparte', 'Un autre cœur a pris le relais.'),
   ligne('lampe.gagne', 'aparte', 'Elle a trouvé le garde-manger, puis tenu le grain riche.'),
   ligne('lampe.perdu', 'aparte', "Elle n'a pas traversé la boîte."),
 ]);

@@ -1,16 +1,17 @@
 // PLASMODE v2 — le bilan de la tâche T4 du J3 (décision 67), lu sur le relevé du run d'essais de la branche
 // essais/contact-2026-12-11 (`node tools/releve-ci.mjs --run <id> --sortie docs/v2/j3/batteries/t4-2026-12-11/`).
-// Lecture seule : il ne joue aucune partie.
-//   node docs/v2/j3/batteries/t4-2026-12-11/bilan-t4.mjs [dossier du relevé]
+// Lecture seule : il ne joue aucune partie. Rangé sous docs/v2/j3/batteries/t4-2026-12-11/ par T4 (a4e93a9), passé sous
+// tools/ par la décision 74 (e) du J3, avec son essai de fumée (tests/outils-diagnostic.test.mjs).
+//   node tools/bilan-t4.mjs [dossier du relevé ; docs/v2/j3/batteries/t4-2026-12-11/ par défaut]
 // Essais : S0 (Scripté de j3), S1 (décision 67 a telle qu'écrite), P1 (proposition, hors décision), à la fin de j3 (7 200) ;
 // F60 et F54 : fin datée à 6 000 et à 5 400, Scripté de j3. Règle 67 (b) : (1) borne basse de Wilson à 95 % de « privé
 // perd » ≥ 0,80 ; (2) J2-38 10 sur 10 (graines 1 à 10) ; (3) aucune des campagnes 1 à 10 arrêtée à Premier contact par la
 // fin datée.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { wilson } from '../../../../../tools/arene.mjs';
+import { wilson } from './arene.mjs';
 
-const D = process.argv[2] ?? new URL('.', import.meta.url).pathname;
+const D = process.argv[2] ?? new URL('../docs/v2/j3/batteries/t4-2026-12-11/', import.meta.url).pathname;
 const lignes = {};
 for (const f of readdirSync(D).filter(f => f.startsWith('c-') && f.endsWith('.jsonl'))) {
   const essai = f.slice(2).split('~')[0];

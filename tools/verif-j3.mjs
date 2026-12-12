@@ -7,7 +7,7 @@
 //                                                          tâche plan) que batteries/plan.json (partie 5 § 7.2) ; sinon code 1
 //   node tools/verif-j3.mjs --verdict <lieu> [relevés…]    la livraison d'un lieu par son outil (tools/verif-<lieu>.mjs
 //                                                          --verdict sur les relevés donnés, ou sur ceux du registre)
-//   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md (les violations de la table EXCEPTIONS_TACHES, décision 69 f, sont rendues à part, dans `excusees`)
+//   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md (les violations de la table EXCEPTIONS_TACHES, décisions 69 f et 74 a, sont rendues à part, dans `excusees`)
 //   node tools/verif-j3.mjs --registre [--cahier <cahier du J3>]  le registre des critères contre la liste du cahier
 //   node tools/verif-j3.mjs --cahier <cahier du J3> --liste       la liste des critères du cahier (tests/donnees/…tsv)
 //   node tools/verif-j3.mjs --criteres-md                  réécrit docs/v2/j3/criteres.md depuis docs/v2/j3/criteres.json
@@ -283,12 +283,14 @@ export function lireTaches(texte) {
 }
 
 /**
- * Les exceptions de J3-111 (décision 69 f du J3) : (commit, règle, raison, décision). Seule y est la violation permanente
- * 09a7fe2 de P0 : deux outils de diagnostic commis sans essai, avant la décision 62 (a). Une exception n'excuse que ce
+ * Les exceptions de J3-111 (décision 69 f du J3) : (commit, règle, raison, décision). Y sont la violation permanente
+ * 09a7fe2 de P0 (deux outils de diagnostic commis sans essai, avant la décision 62 a ; décision 69 f) et la contre-épreuve
+ * tardive de T2, 7ece9fa, inscrite après 3b74829, le premier commit de C1 (décision 74 a). Une exception n'excuse que ce
  * commit sous cette règle ; tout autre manquement reste relevé.
  */
 export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '09a7fe2', regle: 'essais avant le code', raison: 'P0 : tools/repro-r2.mjs et tools/plafond-empreintes.mjs commis sans essai, avant la décision 62 (a) ; violation permanente de l\'historique', decision: '69 (f)' }),
+  Object.freeze({ commit: '7ece9fa', regle: 'contre-épreuve tardive', raison: 'T2 : seconde contre-épreuve inscrite après 3b74829, le premier commit de C1 ; ordonnancement du directeur (décision 70 (f)), pas une faute de C1', decision: '74 (a)' }),
 ]);
 
 // un commit de code touche un fichier hors de docs/ ; ses essais sont sous tests/ ; le reste (src/, tools/, .github/,
@@ -341,7 +343,8 @@ export function verifierTaches(taches, commits, { final = false, exceptions = EX
     const pc = pos(bonne.premier);
     if (pc < 0) { (t.p0 >= 0 && suivante ? violations : attentes).push({ regle: 'contre-épreuve', tache: nom, detail: 'contre-épreuve sans commit dans l\'historique' }); return; }
     if (t.p1 >= 0 && pc <= t.p1) violations.push({ regle: 'contre-épreuve prématurée', tache: nom, detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} avant le dernier commit de ${nom} (${commits[t.p1].hash.slice(0, 7)})` });
-    if (suivante && pc > suivante.p0) violations.push({ regle: 'contre-épreuve tardive', tache: nom, detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} après le premier commit de ${suivante.codes.join(', ')} (${commits[suivante.p0].hash.slice(0, 7)})` });
+    // (décision 74 a du J3) la violation porte le commit de la contre-épreuve, que la table d'exceptions lit
+    if (suivante && pc > suivante.p0) violations.push({ regle: 'contre-épreuve tardive', tache: nom, commit: commits[pc].hash.slice(0, 7), detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} après le premier commit de ${suivante.codes.join(', ')} (${commits[suivante.p0].hash.slice(0, 7)})` });
   });
   // (décision 69 f du J3) les violations inscrites dans la table d'exceptions sont excusées, et dites telles
   const excusees = [], relevees = [];
