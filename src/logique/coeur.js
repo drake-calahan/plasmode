@@ -16,6 +16,8 @@
 import { publierSi, publier, auDeces, champ, VX, VY } from './monde.js';
 import { nouveauCoeur } from './corps.js';
 import { prixExpression } from './evolution/expression.js';
+import { placeJeu } from './evolution/regles-propres.js';
+import { PC } from './evolution/alleles.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -626,6 +628,13 @@ function naitreProvisoire(monde, org, lab) {
  */
 function fondreCoeur(monde, org, p, r) {
   const T = monde.travail, E = org.etat, coeurs = E.coeurs, Pc = coeurs[p], R = coeurs[r], liste = T.lobeTmp;
+  // Quorum (lot E1b du J3, partie 3 § 2.2) : drapeau `quorum` du jeu de la cellule du cœur qui fond ; son trésor brûle
+  // (pertes de l'organisme) au lieu de passer à r
+  if (placeJeu(monde, org, Pc.cellule, PC.quorum) === 1) {
+    for (let k = 0; k < monde.K; k++) { const t = Pc.tresor[k]; monde.brule[k] += t; E.cumul.pertes[k] += t; Pc.tresor[k] = 0; }
+    oterCoeur(monde, org, p, r);
+    return;
+  }
   const n = (monde.etat.acte | 0) >= 1 ? lobeGras(monde, R.cellule, liste) : 0;
   for (let k = 0; k < monde.K; k++) {
     const t = Pc.tresor[k], place = plafondCoeur(monde, org, k, r) - R.tresor[k], vers = t < place ? t : place > 0 ? place : 0;
@@ -635,10 +644,23 @@ function fondreCoeur(monde, org, p, r) {
     monde.brule[k] += brule; E.cumul.tropPlein[k] += brule;
     Pc.tresor[k] = 0;
   }
-  monde.tissu[Pc.cellule] = 0;
+  oterCoeur(monde, org, p, r);
+}
+
+// le cœur p, fondu dans r, quitte coeurs[] ; sa cellule redevient tissu ; annonce coeurFondu
+function oterCoeur(monde, org, p, r) {
+  const coeurs = org.etat.coeurs;
+  monde.tissu[coeurs[p].cellule] = 0;
   for (let a = p; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1];
   coeurs.length--;
   publier(monde, 'coeurFondu', { org: org.id, coeur: p, recoit: r });
+}
+
+// Quorum (lot E1b du J3, partie 3 § 2.2) : le corps délié `lab` compte 30 cellules au moins, et le jeu de la cellule où
+// naîtrait son cœur provisoire (plusGrossesVeines) porte le drapeau `quorum` (Choix : lot-e1.md, seconde partie)
+function quorum(monde, org, lab) {
+  if (monde.travail.corpsTaille[lab] < 30) return false;
+  return placeJeu(monde, org, plusGrossesVeines(monde, org, monde.corps, lab, -1), PC.quorum) === 1;
 }
 
 /**
@@ -648,7 +670,8 @@ function fondreCoeur(monde, org, p, r) {
  * petit. Puis naissances : un corps délié depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
  * qui a son droit au cœur provisoire (né délié à 30 cellules au moins, encore 15 au moins : composerCorps), dont une
  * cellule touche un gisement non vide, reçoit un cœur provisoire (naitreProvisoire) ; jamais de
- * cinquième cœur.
+ * cinquième cœur. Quorum (lot E1b du J3) : sans gisement, un corps de 30 cellules au moins dont le jeu porte `quorum` ;
+ * à la fonte, le trésor d'un cœur provisoire dont le jeu porte `quorum` brûle (pertes) au lieu de passer à l'autre cœur.
  */
 export function coeursProvisoires(monde) {
   const T = monde.travail, corps = monde.corps, tic = monde.tic, orgs = monde.organismes, nb = T.nCorps;
@@ -667,7 +690,9 @@ export function coeursProvisoires(monde) {
     }
     for (let lab = 1; lab <= nb; lab++) {
       if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= 4) continue;
-      if (tic - T.corpsDepuis[lab] < 180 || T.corpsDroit[lab] === 0 || !surGisement(monde, org, lab)) continue;
+      if (tic - T.corpsDepuis[lab] < 180 || T.corpsDroit[lab] === 0) continue;
+      // un gisement non vide sous le corps ; ou, avec le Quorum, 30 cellules au moins (sans gisement)
+      if (!surGisement(monde, org, lab) && !quorum(monde, org, lab)) continue;
       naitreProvisoire(monde, org, lab);
     }
   }
