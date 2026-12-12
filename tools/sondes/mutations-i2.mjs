@@ -28,16 +28,32 @@ const MUTATIONS = [
     "case 'stock': sortie[o0 + 3] = o.quantite; sortie[o0 + 7] = o.a; break;", "case 'stock': sortie[o0 + 3] = o.quantite; break;", ['tests/trame-acte2-i2.test.mjs']],
   ['T3', 'champ 45 non remis à 0', 'src/logique/trame.js',
     '  v.apercuActe.fill(0);\n}', '}', ['tests/fantome-acte2.test.mjs', 'tests/trame-acte2-i2.test.mjs']],   // (survivait avant l'essai « les trois tampons »)
-  // (F1 de la première passe, « a[3] = F.fini ? F.acteReste : -1 » → « a[3] = F.acteReste », survivait : équivalente,
-  // acteReste vaut −1 jusqu'à conclure ; remplacée par l'oubli du calcul des pas restants)
+  // (contre-i2.md, m1 : survivait, aucun organisme autre que le joueur n'était habitué dans les essais)
+  ['T4', 'champ 43 : hab écrit hors des cellules du joueur', 'src/logique/trame.js',
+    'sh[i] = proprio[i] === 1 ? s | Math.round(100 * hab[i]) : s;', 'sh[i] = s | Math.round(100 * hab[i]);', ['tests/trame-acte2-i2.test.mjs', 'tests/lentille-traces.test.mjs']],
+  // (F1 de la première passe, « a[3] = F.fini ? F.acteReste : -1 » → « a[3] = F.acteReste », survivait. Le rapport la
+  // disait équivalente ; elle ne l'était pas : un refus prévu écrivait x = −1 en calcul, elle 0, et aucun essai ne
+  // regardait un refus en calcul (contre-i2.md, m2). Remplacée par l'oubli du calcul des pas restants. Depuis la
+  // correction de m2, qui pose x = 0 pour un refus dès le calcul, elle est équivalente au code : F3 tient la branche.)
   ['F1', 'pas restants jamais lus à la fin du fantôme', 'src/jeu/fantome.js',
     '  resteActe(m, F);\n', '', ['tests/fantome-acte2.test.mjs']],
   ['F2', 'coût sans le prix du pas', 'src/jeu/fantome.js',
     'a[6] = 1000 * PRIX_PAS_COEUR * F.actePas;', 'a[6] = 1000 * F.actePas;', ['tests/fantome-acte2.test.mjs']],
+  // (contre-i2.md, m2 et m3)
+  ['F3', 'champ 45 : x d\'un refus prévu à −1 pendant le calcul', 'src/jeu/fantome.js',
+    'a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;', 'a[3] = F.fini ? F.acteReste : -1;', ['tests/fantome-acte2.test.mjs']],
+  ['F4', 'champ 45 : cible hors de la maille non mise à −1', 'src/jeu/fantome.js',
+    'if (Number.isInteger(c.x) && Number.isInteger(c.y) && c.x >= 0 && c.y >= 0 && c.x < L && c.y < m.H) F.acteCible = c.y * L + c.x;',
+    'F.acteCible = c.y * L + c.x;', ['tests/fantome-acte2.test.mjs']],
+  ['F5', 'pas de deplacerCoeur brûlant plus que le coût annoncé', 'src/logique/coeur.js',
+    'org.etat.cumul.pertes[0] += PRIX_PAS_COEUR;', 'org.etat.cumul.pertes[0] += PRIX_PAS_COEUR + 1;', ['tests/fantome-acte2.test.mjs']],
   ['L1', 'Traces dans la rotation sans le lieu', 'src/interface/controle.js',
     '(k === LENTILLE_TRACES && j2 && traces)', '(k === LENTILLE_TRACES && j2)', ['tests/lentille-traces.test.mjs']],
   ['L2', 'Traces : le sel lu sur tout le champ', 'src/interface/lentilles.js',
     'o.sel = (v & SH_SEL) !== 0;', 'o.sel = v !== 0;', ['tests/lentille-traces.test.mjs']],
+  // (contre-i2.md, D1 : le facteur 0,6 du premier passage)
+  ['L3', 'Traces : opacité du voile à 0,6·hab', 'src/interface/lentilles.js',
+    'o.opacite = hab;', 'o.opacite = 0.6 * hab;', ['tests/lentille-traces.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
