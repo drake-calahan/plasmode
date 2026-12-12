@@ -22,6 +22,8 @@ autre commit. Toutes les durées sont mesurées **sous charge** (4 cœurs partag
 
 - **`--lieu`** accepte les six lieux de l'acte II (`LIEUX_ACTE_II` de `campagne.js`). Il accepte aussi les lieux de la
   campagne et `reference`, que les critères J2-16, J2-17, J2-27 et J2-34 emploient déjà. Un lieu inconnu est refusé.
+  *(Erratum, § 8.1 : la liste oubliait « duel » (J2-03) et « campagne » (J2-53) ; `--lieu` lit désormais les places des
+  critères du jalon 2 dans leurs tables.)*
 - **Un lieu pas encore livré** (ses données `src/logique/lieux/<lieu>.json` absentes) est refusé proprement : code 2,
   message sans pile, aucune ligne ni aucun fichier écrits, et le message nomme le lot qui le livre (`LOT_DU_LIEU` : dédale
   L2, carmin L3, fièvre L4, mer de sel L5, trois cœurs L6, étau L7). Au lot A1, les six lieux le sont, par les deux outils
@@ -234,3 +236,153 @@ V = 1 000·ΔA + ΔR − ΔE − prix, mais aucune forme de ΔA pour ces command
    (batteries), où l'expert de l'acte I est rejoué. Sinon, une décision qui dit quel changement de l'expert à l'acte I les
    solde.
 3. L'automate à l'écran de l'acte II (E3) attend la tâche 4 de chaque lot de lieu. L'arène le refuse d'ici là.
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j3/contre-a1.md (4006fe4), verdict **non tenu** : majeurs D1 et D2, mineurs m1 et m2. Chaque
+défaut a été rejoué avant d'être traité. Méthode : l'essai d'abord, vu en échec, commis seul ; puis le code dans un autre
+commit. Aucun essai n'est ôté, sauté ni affaibli ; la fumée de la sonde des mutations est refondue (§ 8.5), sa forme
+d'avant citée. Toutes les durées sont prises **sous charge** (4 cœurs partagés, `nice -n 19`).
+
+| Défaut | Rejoué | Essai (commit) | Code (commit) | Issue |
+|---|---|---|---|---|
+| D1 (majeur) : `--lieu duel` et `--lieu campagne` refusés, J2-03 et J2-53 ne se rejouent plus | oui | 923cc9d (vu en échec) | c13f088 | corrigé ; A1j prise |
+| D2 (majeur) : ablation d'une notion dont une rivale se sert sans essai ; notion sans commande connue jouée sans refus | oui (C5 et C6 survivent ; sonde ca1/rivale.mjs) | fe15cd3 (A1 (7) vu en échec sous C5 et C6, A1 (8) vu en échec au code d'avant) | 0546fd7 | corrigé ; A1k, A1l, A1m prises |
+| m1 : la Retenue sous `sain` sans essai | oui (C8 survit) | e1b9387 (vu en échec sous C8) | aucun (le code est juste) | couvert ; X1h prise |
+| m2 : l'essai « à Le dédale » ne se joue pas avant L2 | oui (`dedale.json` absent) | a02dde2 (essai armé pour L2) | aucun | couvert à A1 autant que possible ; rejoué par L2 (§ 8.4) |
+
+### 8.1 D1 : les places des critères du jalon 2
+
+**Rejoué.** À 4006fe4, `nice -n 19 node tools/arene.mjs --critere J2-03 --lieu duel --variante permutee --graines 1-1
+--duree 30` sort avec le code 2 : « arène : lieu « duel » inconnu (eveil, detour, contact, lampe, carmin, merdesel, fievre,
+troiscoeurs, dedale, etau, reference) » ; de même `--critere J2-53 --lieu campagne --variante symbiote`. À 25c29e9 (copie
+jetable), les deux jouent leur partie : « "parties":1 », code 0 (2,3 s et 2,2 s réel).
+
+**Racine.** `lireOptions` (7ebdc92) admettait les lieux de la campagne et une liste recopiée à la main,
+`LIEUX_J2_HORS_CAMPAGNE = ['reference']`. Les places des critères du jalon 2 sont écrites dans les tables `CRITERES_J2`
+(tools/arene-j2.mjs) et `CRITERES_SUITE` (tools/arene-j2-suite.mjs) ; la copie avait oublié `duel` (J2-03, l. 697) et
+`campagne` (J2-53, l. 706).
+
+**Essai** (923cc9d, A1 (6) de tests/arene-acte2.test.mjs) : `lireOptions` sur chaque (critère, lieu, variante) des deux
+tables ; puis les commandes de J2-03 et J2-53, une partie de 30 tics, code 0, résumé du bon critère et du bon lieu ; un lieu
+inconnu reste refusé. Vu en échec à 4006fe4 : « arène : lieu « duel » inconnu (…, reference) ».
+
+**Code** (c13f088, tools/arene.mjs) : `placesJ2()` lit les places dans les deux tables, à l'appel de `lireOptions`. Elle
+ne les lit pas au chargement du module : tools/arene-j2.mjs et tools/arene-j2-suite.mjs importent tools/arene.mjs
+(`wilson`, `regleD13`), et leurs tables ne sont pas encore évaluées quand ce module l'est par eux. Vérifié en important
+tour à tour arene-j2, arene-j2-suite, arene-ecran, arene-acte2, tranche-ci, journaux-j2, morceaux, apercus puis arene
+(sonde jetable `ca1corr/cycle.mjs` au scratchpad) : chaque fois, `placesJ2()` rend « detour, contact, lampe, eveil,
+reference, duel, campagne ».
+
+**Après.** Les deux commandes rejouent leur partie (code 0 ; J2-03 : « "victoires":1 », J2-53 : « "victoires":0 » à 30
+tics). tests/arene-acte2.test.mjs 6 sur 6 à c13f088 ; arene, arene-j2, arene-agreger-ecran et frontiere : 36 sur 36 (1 min
+32 s réel).
+
+### 8.2 D2 : fermer une notion au joueur seul
+
+**Rejoué.** `node ca1/rivale.mjs <dépôt>` (la sonde de la contre-épreuve, au scratchpad) à 4006fe4 : « auJoueur true » ;
+bras privé, 0 `deplacerCoeur` et 0 pas (graines 1 et 2) ; bras muni, 1 `deplacerCoeur` (graine 1 : 9 pas, gagnée ;
+graine 2 : 1 pas). Le chemin marche, mais aucun essai ne le tient : C5 et C6 survivaient.
+
+**Racine.** Deux manques. (a) Aucun essai ne posait de rivale. (b) La table `COMMANDES_NOTION` allait de la notion à ses
+commandes. Elle oubliait `rappeler` (appel), `exprimer` et les Appels de type « soin » et « route ». Et une notion qu'elle
+ne nommait pas (troc, pacte, citerne, tribut, sphincter, relais, bouche, jardin, enclos…) ne filtrait rien : le bras privé
+jouait comme le muni, sans refus ni trace.
+
+**Essais** (fe15cd3, tests/arene-acte2.test.mjs, scène neuve tests/aides/contact-rivale.mjs : Premier contact passé à
+l'acte II, la rivale Azur et le joueur ouvrant la notion, objectif `sortie` de rayon 12 autour de (22, 57), la scène de
+ca1/rivale.mjs) :
+- A1 (7) : `fermerNotion` rend `auJoueur` vrai, la notion reste au lieu et dans les notions de la rivale ; au bras privé,
+  pour le novice et pour l'expert, la notion est au lieu, aucune commande `deplacerCoeur` et aucun pas commandé ; au bras
+  muni, le joueur s'en sert. Il passait à 4006fe4 (le chemin marchait). Vu en échec sous C5 : « novice : le joueur privé
+  n'en joue aucune ({"appeler":5,"rappeler":1,"deplacerCoeur":1}) » ; sous C6 : « la notion reste au lieu ».
+- A1 (8) : `--fermer troc`, dont la rivale se sert, est refusé (RefusArene) par `fermerNotion` et par
+  `jouerTrancheActe2`, avant toute ligne ; sans rivale qui s'en sert, troc est ôté du lieu sans refus ; appel, coupe,
+  cran, garde, retenue et deplacerCoeur ne sont pas refusés. Vu en échec à 4006fe4 : « Missing expected exception. ».
+
+**Code** (0546fd7, tools/arene-acte2.mjs) : la table va désormais de la commande à sa notion (`NOTION_DE_COMMANDE`). C'est
+la notion que vérifie l'exécuteur de chaque commande dans src/logique/commandes.js (`fermee(monde, c, notion)`) :
+- `appeler` porte « soin » ou « route » selon son type d'Appel, et « appel » sinon ;
+- `remplacer` et `rappeler` portent « appel » ;
+- `regler` porte la notion de son paramètre (toutes les clés de `REGLAGES`) ;
+- `couper`, `deplacerCoeur`, `rendre`, `pousser`, `mordre`, `traiter`, `exprimer` et `retenue` portent leur notion.
+
+`interdite` se lit sur cette table. `fermerNotion` refuse une notion dont une rivale se sert et qui n'est pas dans
+`NOTIONS_FERMABLES_AU_JOUEUR`. Le message dit que ses commandes viennent avec son lot. Une notion dont aucune rivale ne se
+sert reste ôtée du lieu, comme avant (décision 17 du J2). Aucune règle du jeu ne change : c'est l'automate du bras privé.
+
+**Après.** tests/arene-acte2.test.mjs 8 sur 8. La mutation « le refus ôté » fait échouer A1 (8) (« Missing expected
+exception. »).
+
+### 8.3 m1 : la Retenue sous `sain`
+
+**Rejoué.** C8 (le type `sain` ôté de la condition de `estimerActeII`) survivait aux essais du lot : le code était juste,
+l'essai manquait.
+
+**Essai** (e1b9387, A1 (3, sain) de tests/expert-acte2.test.mjs, à côté de A1 (3), qui n'est pas touché) : la scène de la
+colonie de A1 (3) sous l'objectif `sain` (iota 0,5, P, quantité 100, a = 7 200) ; colonie révélée, demande du dernier pouls
+3, stock vide ; `prevoirColonie` rend 2, 3 et 3 P par pouls pour Cueillir, Récolter et Piller. Au tic 0 puis au tic 6 000,
+ΔA de Cueillir = min(1 ; (tic + 60·H)/a)·(min(1 ; H·2/100) − min(1 ; H·3/100)) (−0,00833 au tic 0, −0,0917 au tic 6 000),
+ΔA de Récolter = 0, V = 1 000·ΔA. Il passe à 0546fd7 ; sous C8 : « tic 0 : ΔA(Cueillir) 0, attendu -0.008333333333333331 ».
+
+### 8.4 m2 : l'essai à Le dédale
+
+**Rejoué.** `ls src/logique/lieux/dedale.json` : absent ; l'arène refuse le lieu (« … viennent du lot L2 »). L'écart E1
+(§ 5) tient : l'essai du § 7.1 ne peut pas se jouer à A1.
+
+**Essai** (a02dde2, A1 (5, dédale) de tests/expert-acte2.test.mjs). C'est la lettre du § 7.1, armée pour L2 :
+- tant que `dedale.json` manque, l'essai vérifie que l'arène refuse le lieu en nommant L2 (comme A1 (2) pour les lieux non
+  livrés) ;
+- dès que L2 pose les données, l'expert joue Le dédale sur les graines 1 à 5, sur toute la durée du lieu, et chacune doit
+  poser au moins un `deplacerCoeur` et faire faire au cœur au moins un pas commandé.
+
+La branche du dédale a été éprouvée dans une copie jetable (git worktree, retirée), avec un faux `dedale.json` (la scène du
+couloir, fin 1 500) : l'essai passe ; sous X1a (le candidat `deplacerCoeur` ôté), « 3 échec(s) sur 7 », dont
+A1 (5, dédale).
+
+**Ce qui reste à L2.** L'essai sera rejoué par L2 sur ses vraies données, sans rien faire de plus : il passe de lui-même
+sur la branche du dédale dès que le fichier existe. La ligne de la tâche L2 au registre des tâches doit le dire. Elle
+n'existe pas encore (une ligne s'écrit quand sa tâche se fait) : au directeur (§ 8.7, point 2). Si la durée du lieu rend
+l'essai trop long pour `npm test`, L2 le refond en citant cette forme.
+
+### 8.5 Sonde des mutations
+
+Fumée refondue (387f0b7, tests/outils-diagnostic.test.mjs) : vingt et une mutations au lieu de seize. Forme d'avant citée
+dans son commentaire : titre « porte les seize mutations du lot (arène de l'acte II, candidats de l'expert) », liste A1a à
+A1i, X1a à X1g. Vue en échec avant la sonde : la liste des identifiants diffère (« - 'A1j' … »). Sonde (5f8e9b9) :
+
+| Id | Mutation | Essai qui échoue | Échecs |
+|---|---|---|---|
+| A1j | les places du jalon 2 recopiées (« reference » seule ; D1) | arene-acte2 A1 (6) | 1 sur 8 |
+| A1k | l'expert fermé ne filtre plus la notion (C5) | arene-acte2 A1 (7) | 1 sur 8 |
+| A1l | la notion ôtée du lieu malgré la rivale (C6) | arene-acte2 A1 (7) | 1 sur 8 |
+| A1m | le refus d'une notion sans commande connue ôté (D2) | arene-acte2 A1 (8) | 1 sur 8 |
+| X1h | le gain de la Retenue sous `sain` ôté (C8) | expert-acte2 A1 (3, sain) | 1 sur 7 |
+
+`nice -n 19 node tools/sondes/mutations-a1.mjs <copie jetable de 387f0b7, sonde de 5f8e9b9>` : **21 sur 21 prises**, code 0,
+3 min 1 s réel. Les seize d'avant restent prises ; A1e et A1f font désormais échouer 2 essais sur 8 (A1 (3) et A1 (7)).
+`--verifier` des quatre sondes de mutations (a1, e1, i1, l1) : chaque motif trouvé une fois.
+
+### 8.6 Suite complète et vérificateur
+
+- `nice -n 19 npm test`, lancé à 5f8e9b9 (tous les essais et le code des corrections) : **1 829 essais, 1 823 réussis,
+  6 échecs, 0 annulé, 0 sauté**, 12 min 27 s réel, sous charge. 1 829 = 1 824 (contre-a1.md) + 3 (arene-acte2 : A1 (6),
+  (7), (8)) + 2 (expert-acte2 : A1 (3, sain), A1 (5, dédale)). Les six échecs sont ceux de la dette, et seulement eux
+  (n° 398, 399, 508, 510, 511 et 1732) : coupe de tronc contournée ; vraie boucle ; exploration clairsemée ; les deux
+  famines du tiers lointain (graines 1 à 5 et 1 à 20) ; « trésor : à deux nutriments … base de non-régression prise à
+  05807ab ». Aucun intermittent R2 d'allocation.
+- `nice -n 19 npm run verifier` à 5f8e9b9 : code 0, « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à
+  jour », « recalages : 0 lieu livré, 0 clé changée, toutes inscrites », « vérification : 200 fichiers, syntaxe
+  correcte ».
+- Aucun run de CI lancé à la main ; la poussée de `j3` en déclenche un, que la seconde contre-épreuve lira.
+
+### 8.7 Au directeur
+
+1. **A1-6 précisé.** Fermer une notion au joueur seul, quand une rivale s'en sert, passe par la commande que l'exécuteur
+   vérifie (`NOTION_DE_COMMANDE`). Une notion dont l'arène ne connaît aucune commande est refusée tant que son lot ne
+   l'ajoute pas. Cela touche J3-58 à Mer de sel (Troc, Pacte), Carmin (Citerne), La fièvre (Sphincter), Trois cœurs
+   (Cœur relais, Nourrir d'abord) et L'étau (Bouche, Jardin, Enclos), si une rivale de ces lieux emploie la notion.
+   *Proposition* : chaque lot qui livre la commande d'une notion l'ajoute à `NOTION_DE_COMMANDE`, avec un cas dans A1 (8).
+2. **m2.** La ligne de la tâche L2 au registre doit dire qu'elle rejoue A1 (5, dédale) sur ses données. *Proposition* :
+   l'écrire dans la consigne de L2.
+3. Restent ouverts du § 7 : les Choix A1-1 à A1-8, et la dette J2-32 à l'échéance A1 (proposition : la reporter à L8).
