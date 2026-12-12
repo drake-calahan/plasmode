@@ -42,6 +42,8 @@ import { T_TRONC } from '../src/logique/structures/types.js';
 import { LIEUX_CAMPAGNE, LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { NOMS_NOTIONS } from '../src/logique/lieux/charger.js';
 import { RefusArene, enteteActe2, jouerTrancheActe2, resumeActe2 } from './arene-acte2.mjs';
+import { CRITERES_J2 } from './arene-j2.mjs';
+import { CRITERES_SUITE } from './arene-j2-suite.mjs';
 
 const LIEUX = { eveil: new URL('../src/logique/lieux/eveil.json', import.meta.url) };
 export const lireLieu = nom => JSON.parse(readFileSync(LIEUX[nom], 'utf8'));
@@ -399,8 +401,16 @@ export function agreger(fichiers) {
 
 // ---------------------------------------------------------------- ligne de commande
 
-// les places des critères du jalon 2 qui ne sont pas des lieux de la campagne (tools/arene-j2-suite.mjs)
-const LIEUX_J2_HORS_CAMPAGNE = Object.freeze(['reference']);
+// Les places des critères du jalon 2 (contre-épreuve du lot A1, D1) : lues des tables CRITERES_J2 (tools/arene-j2.mjs) et
+// CRITERES_SUITE (tools/arene-j2-suite.mjs), et non recopiées : à 7ebdc92, la liste recopiée (« reference » seule) oubliait
+// « duel » (J2-03) et « campagne » (J2-53), qui ne se rejouaient plus. Lue à l'appel et non au chargement du module : ces
+// deux modules importent tools/arene.mjs (wilson, regleD13), et leurs tables ne sont pas encore évaluées quand ce module
+// l'est par eux.
+export function placesJ2() {
+  const p = new Set();
+  for (const T of [CRITERES_J2, CRITERES_SUITE]) for (const C of Object.values(T)) for (const l of C.lieux) p.add(l);
+  return [...p];
+}
 
 // la valeur de l'option `nom` (refus si elle manque)
 function valeur(argv, a, nom) {
@@ -424,9 +434,10 @@ export function lireOptions(argv) {
       o.critereTexte = c; o.critere = /^\d+$/.test(c) ? Number(c) : c;
     }
     else if (v === '--lieu') {
-      // (les dix lieux de la campagne, plus les places des critères du jalon 2 : « reference » de J2-16, J2-17, J2-27, J2-34)
+      // (les dix lieux de la campagne, plus les places des critères du jalon 2 : « reference », « duel », « campagne »…)
       o.lieu = valeur(argv, ++a, v);
-      if (!LIEUX_CAMPAGNE.includes(o.lieu) && !LIEUX_J2_HORS_CAMPAGNE.includes(o.lieu)) throw new RefusArene(`arène : lieu « ${o.lieu} » inconnu (${[...LIEUX_CAMPAGNE, ...LIEUX_J2_HORS_CAMPAGNE].join(', ')})`);
+      const admis = [...new Set([...LIEUX_CAMPAGNE, ...placesJ2()])];
+      if (!admis.includes(o.lieu)) throw new RefusArene(`arène : lieu « ${o.lieu} » inconnu (${admis.join(', ')})`);
     }
     else if (v === '--fermer' || v === '--ablation') {
       const n = valeur(argv, ++a, v);
