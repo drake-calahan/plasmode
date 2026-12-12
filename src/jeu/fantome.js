@@ -439,10 +439,11 @@ export function ecrireFantome(P, F) {
     return;
   }
   const vu = C.vu, region = C.region, direct = C.direct;
-  // champ 45 (lot I2) : l'aperçu de l'acte de l'acte II, 0 sans acte ; x à −1 tant que le fantôme calcule
+  // champ 45 (lot I2) : l'aperçu de l'acte de l'acte II, 0 sans acte ; x à −1 tant que le fantôme calcule les pas
+  // restants, 0 pour un refus prévu, connu dès le lancement (« refus : k1, x et coût à 0 » ; contre-i2.md, m2)
   a.fill(0);
   if (F.acteCode !== 0) {
-    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini ? F.acteReste : -1;
+    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;
     a[6] = 1000 * PRIX_PAS_COEUR * F.actePas; a[7] = F.refus;
   }
   if (!F.fini) {
