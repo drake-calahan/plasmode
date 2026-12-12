@@ -469,14 +469,16 @@ division par 1 est exacte, et le tic ne change pas).
 **Les tissus passifs** (J3-04, cahier du jalon 3, partie 1 § 2.4 ; seuils `TISSUS_PASSIFS`). Rien avant l'acte II ni à
 K = 1. À chaque contact (tics ≡ 1), une cellule au contact d'une souche étrangère avance `stress` de 10 et remet
 `sansContact` à 0, une autre fait l'inverse (contact.js ; Uint16 saturés). Au bloc 1/s (tics ≡ 9, étape `tissusPassifs`
-après les intentions), `grenierT` avance de 10 si l'usage est sous use0 (0,05), sinon revient à 0 ; chaque cellule a ses
+après les intentions), `grenierT` avance de 10 si l'usage hors absorption est sous use0 (0,05), sinon revient à 0
+(décision 73 e du J3 : l'usage moins la part que l'absorption du tic y a mise, Σk poidsFlux[k]·absorbé[k]/dt, tableau de
+travail `absorbe` rempli par le transport ; le retour du grenier lit le même usage) ; chaque cellule a ses
 indicateurs q : stress/180, grenierT/600, max(|Qm[S]|/0,1 ; D/25) sur ses arêtes vers ses voisines de l'organisme. Une
 cellule sans demande en cours, ordinaire ou d'un tissu passif de rang moindre, entre dans la cuirasse (q ≥ 1), sinon la
 gaine (q > 1 : une arête passe le seuil), sinon, ordinaire seulement, le grenier (q ≥ 1 et un gisement à 6 cellules au
 plus, Chebyshev), si Q = 0,65·moyenne + 0,35·min des q bornés à 1 de ses voisines vivantes de l'organisme vaut au moins
 0,2 (décision 11 ; seuil de la décision 73 b du J3, 0,5 avant elle : un front adossé à un corps épais a Q de 0,22 à
 0,26 ; sans voisine, Q = 0). Elle revient à l'ordinaire par sa condition propre : cuirasse, sansContact ≥ 300 ;
-gaine, plus aucune arête au seuil ; grenier, usage > useH (0,1). Les demandes sont servies au passage par `changerTypes`
+gaine, plus aucune arête au seuil ; grenier, usage hors absorption > useH (0,1). Les demandes sont servies au passage par `changerTypes`
 quand elles peuvent l'être (grenier, gaine et retours gratuits ; la cuirasse attend 1 P par unité au chantier, et son
 retour rend 1 P par unité à la réserve). Une demande de cuirasse, de gaine ou de grenier dont l'indicateur q est passé sous
 1 est retirée au passage (décision 73 c du J3 : contact perdu, usage repassé ; le P versé reste au chantier, et la

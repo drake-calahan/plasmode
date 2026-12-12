@@ -123,7 +123,9 @@ export function installerTransport(monde) {
   // cellules de l'organisme dans l'ordre de la maille (tri par comptage : par colonne, puis par ligne)
   T.tri = new Int32Array(N); T.triX = new Int32Array(N); T.compteX = new Int32Array(monde.L + 1); T.compteY = new Int32Array(monde.H + 1);
   // par cellule de la maille, lus par les étapes suivantes du même tic
-  for (const nom of ['usageAvant', 'volA']) T[nom] = f();
+  // (absorbe : la part de l'absorption dans l'usage de chaque cellule au tic, Σk poidsFlux[k]·absorbé[k]/dt, que le grenier
+  // retire de l'usage qu'il lit : décision 73 e du J3, tissu.js)
+  for (const nom of ['usageAvant', 'volA', 'absorbe']) T[nom] = f();
   T.sK = Array.from({ length: monde.K }, f);               // satisfaction de chaque nutriment au dernier transport
   // (lue au tic suivant par le contact, contact.js, et la demande de contact : de l'état, gardé par la sauvegarde ;
   // décision 91 a du cahier du jalon 2)
@@ -365,7 +367,7 @@ function transporterOrganisme(monde, org) {
   const explo = mode === 1 ? jeu[PC.coutExploration] : 1, riD = mode === 1 ? jeu[PC.richesseDetritus] : 1, flF = mode === 1 ? jeu[PC.floconsFrais] : 1;
   const jxE = T.jxExplo, jxD = T.jxDetritus, jxF = T.jxFlocon, cur2 = E.curiosite === 2, nbTaille = parCellule ? nombreBlocs(monde, taille) : 0;
   const blocNote = T.blocNote, blocElu = T.blocElu, cand = T.candidates, candBloc = T.candBloc;
-  const phi0 = monde.phi[0], w = T.w, fm = T.fm, aGt = T.aG, prt = T.pr, volA = T.volA, uA = T.usageAvant;
+  const phi0 = monde.phi[0], w = T.w, fm = T.fm, aGt = T.aG, prt = T.pr, volA = T.volA, uA = T.usageAvant, absorbe = T.absorbe;
   let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mi = m[i], ph = phi0[i];
@@ -407,7 +409,7 @@ function transporterOrganisme(monde, org) {
     }
     aGt[a] = aG; prt[a] = pr;
     phiSomme += ph * mi; mSomme += mi;
-    volA[i] = vol[i]; uA[i] = usage[i]; usage[i] = 0;
+    volA[i] = vol[i]; uA[i] = usage[i]; usage[i] = 0; absorbe[i] = 0;
   }
   // les élues de ce tic serviront au prochain
   for (let a = 0; a < n; a++) elu[liste[a]] = 0;
@@ -688,7 +690,7 @@ function transporterOrganisme(monde, org) {
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
         const xF = xa * jxF[a]; xa = surG ? xF : xa;
         if (fAbs !== null) xa *= fAbs(monde, i);
-        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
+        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
       prov[i] = pv;

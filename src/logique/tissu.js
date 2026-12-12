@@ -144,7 +144,8 @@ export function installerTissusPassifs(monde) {
 /**
  * Étape du bloc 1/s (tics ≡ 9 mod 10, après les intentions ; J3-04, cahier du jalon 3, partie 1 § 2.4 ; modèle formel
  * § 10) : les tissus passifs, sans décision du joueur. Rien avant l'acte II ni à K = 1. Trois temps, sur l'état figé :
- * (1) grenierT avance de 10 si l'usage de la cellule est sous use0, sinon revient à 0 ; chaque cellule vivante reçoit ses
+ * (1) grenierT avance de 10 si l'usage de la cellule hors absorption (usage − travail.absorbe, la part que son absorption
+ * du tic y a mise : décision 73 e du J3) est sous use0, sinon revient à 0 ; chaque cellule vivante reçoit ses
  * indicateurs q : stress/180 (cuirasse), grenierT/600 (grenier), max(|Qm[S]|/0,1 ; D/25) sur ses arêtes vers ses voisines
  * de l'organisme (gaine, non borné ici, borné à 1 dans la qualité) ; (2) une cellule sans demande en cours, ordinaire
  * ou d'un tissu passif de rang moindre (priorité cuirasse, puis gaine, puis grenier), entre dans un tissu passif si sa
@@ -152,7 +153,7 @@ export function installerTissusPassifs(monde) {
  * le grenier, un gisement à 6 cellules au plus, Chebyshev) et si la qualité de ses voisines, Q = 0,65·moyenne + 0,35·min
  * des q bornés à 1 des voisines vivantes de son organisme, vaut au moins 0,2 (décision 11, seuil de la décision 73 b ;
  * une cellule sans voisine ne bascule pas) ; une cellule passive revient à l'ordinaire par sa propre
- * condition (cuirasse : sansContact ≥ 300 ; gaine : plus aucune arête au seuil ; grenier : usage > useH), sans
+ * condition (cuirasse : sansContact ≥ 300 ; gaine : plus aucune arête au seuil ; grenier : usage hors absorption > useH), sans
  * inhibition ; (3) les demandes sont servies au passage même quand elles peuvent l'être (changerTypes : le grenier, la
  * gaine et le retour sont gratuits ; la cuirasse attend son P au chantier, J3-03). Choix (au directeur) : la vocation
  * l'emporte, car une cellule organe (ou blindée, ou kyste) n'entre jamais, et une demande déjà posée n'est jamais
@@ -163,13 +164,13 @@ export function installerTissusPassifs(monde) {
  */
 export function tissusPassifs(monde) {
   if ((monde.etat.acte | 0) < 2 || monde.K < 2) return;
-  const T = monde.travail, qC = T.qCuirasse, qG = T.qGaine, qR = T.qGrenier, R = TISSUS_PASSIFS;
+  const T = monde.travail, qC = T.qCuirasse, qG = T.qGaine, qR = T.qGrenier, R = TISSUS_PASSIFS, absorbe = T.absorbe;
   const { proprio, voisin, typeTissu, typeCible, stress, sansContact, grenierT, usage, D } = monde, Qm0 = monde.Qm[0], O = monde.organismes;
   const iS = 1 / R.stressCuirasse, iG = 1 / R.grenierT, iQ = 1 / R.qmGaine, iD = 1 / R.dGaine, pas = R.pasCompteur, use0 = R.use0;
   for (let id = 1; id < O.length; id++) {
     const org = O[id], liste = org.liste;
     for (let a = 0; a < org.n; a++) {
-      const i = liste[a], g = usage[i] < use0 ? grenierT[i] + pas : 0;
+      const i = liste[a], g = usage[i] - absorbe[i] < use0 ? grenierT[i] + pas : 0;
       grenierT[i] = g < 65535 ? g : 65535;
       qC[i] = stress[i] * iS; qR[i] = grenierT[i] * iG;
       let q = 0;
@@ -197,7 +198,7 @@ export function tissusPassifs(monde) {
       if (versC && qC[i] >= 1 && qualite(monde, i, id, qC) >= R.seuilQ) typeCible[i] = CUIRASSE;
       else if (versG && qG[i] > 1 && qualite(monde, i, id, qG) >= R.seuilQ) typeCible[i] = GAINE;
       else if (t === ORDINAIRE && qR[i] >= 1 && procheGisement(monde, i, R.distanceGrenier) && qualite(monde, i, id, qR) >= R.seuilQ) typeCible[i] = GRENIER;
-      else if ((t === CUIRASSE && sansContact[i] >= R.retourCuirasse) || (t === GAINE && !(qG[i] > 1)) || (t === GRENIER && usage[i] > R.useH)) typeCible[i] = ORDINAIRE;
+      else if ((t === CUIRASSE && sansContact[i] >= R.retourCuirasse) || (t === GAINE && !(qG[i] > 1)) || (t === GRENIER && usage[i] - absorbe[i] > R.useH)) typeCible[i] = ORDINAIRE;
     }
   }
   changerTypes(monde);
