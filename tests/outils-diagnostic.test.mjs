@@ -8,7 +8,7 @@
 // --refiger qui touche autre chose que les empreintes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -205,4 +205,55 @@ test('fumée : tools/sondes/gaine.mjs (décision 77) mesure les critères de la 
   const faux = noeud(['tools/sondes/gaine.mjs', RACINE, 'nulle-part']);
   assert.equal(faux.status, 2);
   assert.match(faux.stderr, /usage/);
+});
+
+// Décision 77 du J3 (tâche C1d) : les copies jetables des trois candidats de la gaine sont faites par un outil du dépôt
+// (tools/sondes/gaine-candidat.mjs), pour que les gaines réelles du tableau de lot-c1.md § 13 se rejouent depuis le dépôt
+// seul (décision 78 f ; mineur m4 de contre-c1c). L'outil réécrit src/logique/tissu.js d'une copie : (i) q = D / max(25 ;
+// Dmax/4), (ii) q = D / max(25 ; Dmax/2), (iii) q = D / 25 dans l'empreinte d'un tronc visible, 0 ailleurs ; |Qm| ôté
+// des trois. Il refuse le dépôt lui-même (code 2) et une copie déjà réécrite (code 1). Hors réseau : sur une copie de
+// tissu.js dans un dossier temporaire, l'essai lit le texte rendu et sa syntaxe (node --check), pas une mesure.
+// Mutations qui le font échouer : le diviseur de (ii) écrit 4 ; le refus du dépôt ôté ; |Qm| gardé.
+test('fumée : tools/sondes/gaine-candidat.mjs (décision 77) réécrit la gaine d\'une copie jetable pour chacun des trois candidats ; refuse le dépôt lui-même et une copie déjà réécrite', () => {
+  const tissu = readFileSync(join(RACINE, 'src/logique/tissu.js'), 'utf8');
+  const attendu = { i: /Dmax \/ 4/, ii: /Dmax \/ 2/, iii: /lireStructures/ };
+  for (const c of ['i', 'ii', 'iii']) {
+    const d = mkdtempSync(join(tmpdir(), `gaine-${c}-`));
+    try {
+      mkdirSync(join(d, 'src/logique'), { recursive: true });
+      const f = join(d, 'src/logique/tissu.js');
+      writeFileSync(f, tissu);
+      const r = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(JSON.parse(r.stdout.trim()).candidat, c);
+      const neuf = readFileSync(f, 'utf8');
+      assert.notEqual(neuf, tissu, `${c} : tissu.js réécrit`);
+      assert.match(neuf, attendu[c], c);
+      assert.ok(!neuf.includes('Qm0[e] * iQ'), `${c} : |Qm| ôté de la gaine`);
+      assert.equal(noeud(['--check', f]).status, 0, `${c} : syntaxe`);
+      if (c === 'ii') assert.ok(!/Dmax \/ 4/.test(neuf), 'ii : Dmax/2, pas Dmax/4');
+      const deux = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(deux.status, 1, `${c} : une copie déjà réécrite est refusée`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
+  const r = noeud(['tools/sondes/gaine-candidat.mjs', RACINE, 'ii']);
+  assert.equal(r.status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(readFileSync(join(RACINE, 'src/logique/tissu.js'), 'utf8'), tissu, 'le dépôt est intact');
+  assert.equal(noeud(['tools/sondes/gaine-candidat.mjs']).status, 2);
+});
+
+// Décision 77 du J3 (tâche C1d) : la bande nourrie de 3 000 tics (mode bande de la sonde de la gaine) rend aussi le
+// compteur grenierT de chacune de ses 8 cellules, dans l'ordre de x = 2 à 9 (lot-c1.md § 13 : sans gaine, seules les
+// deux cellules des bouts passent 600). Mutation qui le fait échouer : grenierT lu sur les 7 premières cellules.
+test('fumée : tools/sondes/gaine.mjs bande (--court) rend grenierT des 8 cellules de la bande à chaque échantillon', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/gaine.mjs', RACINE, 'bande', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const lignes = r.stdout.trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(lignes.length, 3);
+  for (const l of lignes) {
+    assert.ok(Array.isArray(l.grenierT) && l.grenierT.length === 8, `tic ${l.tic} : ${l.grenierT}`);
+    for (const g of l.grenierT) assert.ok(Number.isInteger(g) && g >= 0 && g <= 65535 && g % 10 === 0, `tic ${l.tic} : grenierT ${g}`);
+  }
+  const texte = noeud(['tools/sondes/gaine.mjs', RACINE, 'bande', '--court']);
+  assert.match(texte.stdout.split('\n')[0], /\tgrenierT( \d+){8}$/);
 });
