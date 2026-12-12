@@ -224,31 +224,32 @@ function dansZone(monde, org, z) {
 }
 
 test('J3-40 (3) Horloge interne : la zone gèle à prevu − 60, pointes gelées et mC divisée par 2, même si le choc est annulé', () => {
-  // trois mondes jumeaux : A (zone intérieure autour du cœur), Z (zone : toute la maille), B (aucun choc)
+  // trois mondes jumeaux : A (zone : un amas de tissu sans pointe, loin du front), Z (zone : toute la maille), B (aucun
+  // choc) ; chocs de lampe aux tics 1 800 et 2 400 : prevu = 3 000, gel de 2 940 à 3 059
   const A = sceneHorloge(), Z = sceneHorloge(), B = sceneHorloge();
-  const tous = [A, Z, B], ZI = [57, 42, 63, 48], ZT = [0, 0, 119, 89];
+  const tous = [A, Z, B], ZI = [39, 65, 41, 67], ZT = [0, 0, 119, 89];
   const depart = tous.map(s => matiere(s.monde, 0));
   let pire = 0;
   const jouer = n => { for (let t = 0; t < n; t++) { for (const s of tous) pas(s); tous.forEach((s, k) => { const e = Math.abs(matiere(s.monde, 0) - depart[k]) / depart[k]; if (e > pire) pire = e; }); } };
-  jouer(300);
+  jouer(1800);
   RP.chocSubi(A.monde, 1, RP.CHOCS.lampe, ...ZI); RP.chocSubi(Z.monde, 1, RP.CHOCS.lampe, ...ZT);
   const H = s => s.org.etatJ2.evolution.horloge;
   assert.equal(H(A).type, -1, 'un seul choc : pas d\'horloge');
-  jouer(300);
+  jouer(600);
   RP.chocSubi(A.monde, 1, RP.CHOCS.lampe, ...ZI); RP.chocSubi(Z.monde, 1, RP.CHOCS.lampe, ...ZT);
-  assert.deepEqual([H(A).type, H(A).t1, H(A).t2, H(A).prevu, H(A).manques], [RP.CHOCS.lampe, 300, 600, 900, 0]);
+  assert.deepEqual([H(A).type, H(A).t1, H(A).t2, H(A).prevu, H(A).manques], [RP.CHOCS.lampe, 1800, 2400, 3000, 0]);
   assert.deepEqual([H(A).x0, H(A).y0, H(A).x1, H(A).y1], ZI);
-  // jusqu'au tic 839 inclus, aucun gel : les trois corps sont les mêmes (le choc n'est que de l'état)
-  jouer(840 - A.monde.tic);
-  assert.equal(A.monde.tic, 840);
+  // jusqu'au tic 2 939 inclus, aucun gel : les trois corps sont les mêmes (le choc n'est que de l'état)
+  jouer(2940 - A.monde.tic);
+  assert.equal(A.monde.tic, 2940);
   assert.deepEqual([...A.monde.m], [...B.monde.m], 'A et B jumeaux avant le gel');
   assert.deepEqual([...Z.monde.cible], [...B.monde.cible], 'Z et B jumeaux avant le gel');
-  // le tic 840 = prevu − 60 : le gel commence, sans troisième choc (annulé)
+  // le tic 2 940 = prevu − 60 : le gel commence, sans troisième choc (annulé)
   jouer(1);
   assert.equal(RP.horlogeGele(A.monde, A.org), 1, 'gel au tic prevu − 60');
   const zi = dansZone(A.monde, A.org, ZI);
-  assert.ok(zi.length >= 20, `${zi.length} cellules dans la zone intérieure`);
-  assert.ok(zi.every(i => B.monde.front[i] === 0), 'zone intérieure sans pointe chez le jumeau (le transport est le même)');
+  assert.ok(zi.length >= 6, `${zi.length} cellules dans l'amas`);
+  assert.ok(zi.every(i => B.monde.front[i] === 0), 'amas sans pointe chez le jumeau (le transport est le même)');
   for (let i = 0; i < A.monde.N; i++) {
     const dedans = zi.includes(i);
     assert.equal(A.monde.cible[i], dedans ? 0.5 * B.monde.cible[i] : B.monde.cible[i], `cellule ${i} (${dedans ? 'zone' : 'hors zone'})`);
@@ -262,17 +263,18 @@ test('J3-40 (3) Horloge interne : la zone gèle à prevu − 60, pointes gelées
     jouer(1);
   }
   assert.ok(pointesB > 0, 'le jumeau a des pointes');
-  assert.equal(Z.monde.tic, 960);
-  // au tic 960 (prevu + 60), sans choc : un manque, prevu avance d'une période ; le gel de 120 tics est fini
-  assert.deepEqual([H(A).manques, H(A).prevu], [1, 1200]);
+  assert.equal(Z.monde.tic, 3060);
+  // le tic 3 060 (prevu + 60), sans choc : un manque, prevu avance d'une période ; le gel de 120 tics (2 940 à 3 059) est fini
+  assert.equal(H(A).manques, 0, 'pas de manque avant le tic prevu + 60');
   jouer(1);
+  assert.deepEqual([H(A).manques, H(A).prevu], [1, 3600]);
   assert.equal(RP.horlogeGele(Z.monde, Z.org), 0, 'gel fini après 120 tics');
   let pointesZ = 0; for (let t = 0; t < 40; t++) { jouer(1); for (let a = 0; a < Z.org.n; a++) pointesZ += Z.monde.front[Z.org.liste[a]]; }
   assert.ok(pointesZ > 0, 'les pointes reviennent après le gel');
-  // second gel à 1 140, puis au tic 1 260 le second manque efface l'horloge
-  jouer(1140 - A.monde.tic); jouer(1);
+  // second gel à 3 540, puis au tic 3 660 le second manque efface l'horloge
+  jouer(3540 - A.monde.tic); jouer(1);
   assert.equal(RP.horlogeGele(A.monde, A.org), 1, 'second gel à prevu − 60');
-  jouer(1261 - A.monde.tic);
+  jouer(3661 - A.monde.tic);
   assert.equal(H(A).type, -1, 'à 2 manques, l\'horloge s\'efface');
   assert.equal(RP.horlogeGele(A.monde, A.org), 0);
   // J3-40 (4) : matière exacte à chaque tic (tolérance de J3-10)
