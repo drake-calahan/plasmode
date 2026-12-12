@@ -198,6 +198,52 @@ test('J3-86 : dans la disposition du J2 (marqueur de menace), à K = 2 et 3, en 
   }
 });
 
+// Décision 82 (h) du cahier du J3 : au portrait du J2 à K = 2, la forme la plus proche de la lettre du § 2.1 de la
+// partie 5, mesurée sans chevauchement et à 0 px² sur le disque (lot-i1.md, tableau des candidats ; contre-i1-b n2), est
+// adoptée : la puce à l'étage 2 (x 90, la place de l'alternance), les icônes de 64 px sous la menace, en (0, 80). K = 3
+// reste tel que livré (puces sous la menace en (0, 80) et (56, 80), icônes à l'alternance), tranché à I6 (J3-93). Le
+// paysage ne change pas. Au modèle (bandeau) comme à la page (DOM).
+// Mutation qui le fait échouer : la branche « portrait du J2 à K = 2 » ôtée de acte2Dans (forme de 5f7609c).
+test('décision 82 (h) : au portrait du J2, à K = 2, la puce à l\'étage 2 (90, 40, 48 × 40) et les icônes de 64 px sous la menace (0, 80), à 0 px² sur le disque ; K = 3 et le paysage inchangés', () => {
+  const T2 = { S: TERMES(15, -2, 0, 0), P: TERMES(5, -1, 0, 0) }, T3 = { ...T2, M: TERMES(1, -9, 0, 0) };
+  const camera = banc().camera, sans = r => ({ x: r.x, y: r.y, l: r.l, h: r.h });
+  const surDisque = (r, D) => {
+    let n = 0;
+    for (let i = Math.floor(r.x); i < r.x + r.l; i++) for (let j = Math.floor(r.y); j < r.y + r.h; j++) {
+      const dx = i + 0.5 - D.cx, dy = j + 0.5 - D.cy;
+      if (dx * dx + dy * dy < D.rayon * D.rayon) n++;
+    }
+    return n;
+  };
+  const ATTENDU = {
+    '2 369': { puces: [{ x: 90, y: 40, l: 48, h: 40 }], icones: { x: 0, y: 80, l: 64, h: 40 } },
+    '3 369': { puces: [{ x: 0, y: 80, l: 48, h: 40 }, { x: 56, y: 80, l: 48, h: 40 }], icones: { x: 90, y: 40, l: 90, h: 40 } },
+    '2 823': { puces: [{ x: 248, y: 0, l: 48, h: 40 }], icones: { x: 90, y: 40, l: 90, h: 40 } },
+    '3 823': { puces: [{ x: 248, y: 0, l: 48, h: 40 }, { x: 304, y: 0, l: 48, h: 40 }], icones: { x: 90, y: 40, l: 90, h: 40 } },
+  };
+  for (const K of [2, 3]) {
+    const coeurs = [{ x: 52, y: 52, tresor: [50, 20, 9], plafond: K === 2 ? [120, 60, 0] : [200, 80, 45], repu: [true, true, true] }];
+    const v = creerLecteur().lire(trameEveil({ tic: 600, bilan: K === 2 ? T2 : T3, coeurs, delie: { n: 3, x: 20 }, objectif: { id: 1, progres: 0, cible: 3, fin: 6000 } }));
+    for (const [L, H] of [[823, 707], [369, 905]]) {
+      const att = ATTENDU[`${K} ${L}`];
+      const d = disposition(L, H, { j2: true }), b = bandeau(v, 0, { portrait: d.portrait, j2: true, disposition: d });
+      assert.deepEqual(b.acte2.puces.map(p => sans(p.place)), att.puces, `${L} × ${H}, K = ${K} : places des puces (modèle)`);
+      assert.deepEqual(sans(b.acte2.icones.place), att.icones, `${L} × ${H}, K = ${K} : place des icônes (modèle)`);
+      if (K === 2 && d.portrait) {
+        assert.equal([...att.puces, att.icones].reduce((s, r) => s + surDisque(r, d.disque), 0), 0, 'K = 2, portrait : 0 px² sur le disque');
+      }
+      const document = creerDocument(), controle = { bouton: () => true };
+      const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+      hud.disposer(L, H);
+      const dj = ecran.disposer(L, H);
+      hud.image(modeleHud({ vue: v, etat: { nutriment: 0 }, camera, disposition: dj, notions: ['appel', 'retenue'] }));
+      const boite = e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: parseFloat(e.style.height) });
+      assert.deepEqual(boite(role(document.body, 'icones')), att.icones, `page ${L} × ${H}, K = ${K} : place des icônes`);
+      assert.deepEqual([...role(document.body, 'nutriments').children].map(boite), att.puces, `page ${L} × ${H}, K = ${K} : places des puces`);
+    }
+  }
+});
+
 // Contre-épreuve du lot I1 (docs/v2/j3/contre-i1.md, mineur m2 ; mutation C5 qui survivait) : lot-i1.md § 1.3 dit que le
 // nutriment choisi revient à S quand il sort du jeu ; le contrôle le tient, lu à controle.etat().nutriment après une trame
 // où K est plus petit (le bandeau, lui, retombe sur S de lui-même : l'essai lit l'état du contrôle, pas le bandeau).
