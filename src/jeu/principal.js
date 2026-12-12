@@ -22,6 +22,11 @@
 //                             fait avancer le temps), auDela, reprendre ;
 //                             ni carte ni entrée ; &sauver=0 : pas de sauvegarde tous les 100 tics (seulement __v2.sauver())
 //   &f=0|1|2                  cran de finesse du profil (défaut 1) ; &profil=n ; &touch ; &pc
+//   &fil=1                    (J3, lot C4, § 5.5) au banc du J1 seulement : la logique tourne dans un Worker de module
+//                             (fil-logique.js, par portail.js et pilote-fil.js) ; l'horloge reste ici et demande avancer(n) ;
+//                             si le Worker ne se crée pas, repli au fil principal et événement filIndisponible (décision 12) ;
+//                             &fil=0 ou rien : le fil principal (défaut). En mode fil : ni sauvegarde ni reprise, ni empreintes
+//                             tous les 10 tics ; __v2.avancer, journal et empreinte rendent des promesses.
 // window.__v2 (avancer, info, capture, journal, empreintes, sauver ; au J2 fantome, pioche, campagne, observer, conseil,
 // jusquaConseil) sert au banc, en lecture et pour le temps ; window.__errs recueille les erreurs (index.html).
 import { createGL } from '../gl.js';
@@ -52,6 +57,8 @@ import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
 import { creerAutomateEcran } from '../interface/automates/ecran.js';
 import { decide } from '../interface/automates/scripte.js';
+import { ouvrirPortail, choisirFil } from './portail.js';
+import { creerPiloteFil, POLITIQUES_BANC } from './pilote-fil.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -106,6 +113,8 @@ export function boiteDe(vue) {
 async function sourceDe(nom) {
   if (nom === 'reference') return { scene: 'reference', joueur: q.get('automate') === 'joueur' };
   if (nom === 'disque') return { scene: 'disque', cellules: num('cellules', 2000), K: num('K', 1) };
+  // (J3, lot C4) la scène de la mesure du tic au Worker (J3-14) : 100 × 100, 5 000 cellules, K = 2
+  if (nom === 'grandCorps') return { scene: 'grandCorps', cellules: num('cellules', 5000), K: num('K', 2) };
   const r = await fetch(new URL('../logique/lieux/eveil.json', import.meta.url));
   if (!r.ok) throw new Error(`lieu « eveil » introuvable (${r.status})`);
   return r.json();
@@ -170,6 +179,15 @@ async function demarrer() {
     if (!Array.isArray(journalBanc)) journalBanc = journalBanc.journal || [];
   }
   const auDela = BANC && q.get('auDela') === '1';
+  // (J3, lot C4) &fil=1 au banc du J1 : le portail du fil de la logique ; repli au fil principal s'il ne s'ouvre pas
+  const evenementsFil = [];
+  let portail = null;
+  if (!J2 && BANC && choisirFil(q, 'local') === 'fil') {
+    portail = await ouvrirPortail({ mode: 'fil', surEvenement: e => { evenementsFil.push(e); (window.__errs || []).push(`fil : ${e.type} (${e.raison})`); } });
+    if (portail.mode !== 'fil') portail = null;
+  }
+  const FIL = portail !== null;
+  const automateBanc = BANC && !journalBanc.length ? adresse.automate : 'inerte';
 
   // la sauvegarde (§ 3.8) : IndexedDB et localStorage, sous try/catch ; au J2, celle de la campagne, avec son bloc
   let memoire = null; try { memoire = globalThis.localStorage; memoire.getItem('plasmode'); } catch { memoire = null; }
@@ -227,14 +245,24 @@ async function demarrer() {
     if (journalBanc.length) queue = queue.concat(journalBanc.filter(e => e.tic >= r.tic));
     return restaurerPartie(source, r.sauvegarde, { queue });
   }
+  // (J3, lot C4) en mode fil, la partie vit dans le Worker : le pilote reçoit ses trames (la politique du banc y décide)
+  let pilote = null, apresTrameFil = null;
+  const signalerFil = e => { (window.__errs || []).push(`fil : ${e && e.message ? e.message : e}`); };
   if (J2) P = seance.partie();
-  else {
+  else if (FIL) {
+    pilote = creerPiloteFil({
+      portail, politique: POLITIQUES_BANC[automateBanc] || null, auDela, signaler: signalerFil,
+      surTrame: (v, p) => { vue = v; prise = p; trames++; if (apresTrameFil !== null) apresTrameFil(); },
+    });
+    await pilote.demarrer(source, { ...options, journal: journalBanc });
+  } else {
     P = BANC && q.get('reprendre') === '1' ? await reprise() : null;
     if (P === null) P = creerPartie(source, { ...options, journal: journalBanc });
   }
   // une trame avant tout : le tic 0 joué (la goutte posée, la pénombre levée) ; sans lui rien ne se montre
-  // (une partie reprise en pause de pioche ou finie ne joue pas de tic : sa trame est republiée)
-  if (avancerPartie(P, 1, { auDela }) === 0 || !prendre()) { republierTrame(P); prendre(); }
+  // (une partie reprise en pause de pioche ou finie ne joue pas de tic : sa trame est republiée) ; en mode fil, le pilote
+  // l'a déjà reçue
+  if (!FIL && (avancerPartie(P, 1, { auDela }) === 0 || !prendre())) { republierTrame(P); prendre(); }
 
   function prendre() {
     const t = prendreTrame(P);
@@ -252,7 +280,7 @@ async function demarrer() {
   const controle = creerControle({
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
-    soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else soumettreJoueur(P, c); },
+    soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else if (FIL) portail.soumettre(c).catch(signalerFil); else soumettreJoueur(P, c); },
     regler: v => regler(horloge, v),
     ralentir: o => ralentir(horloge, o),
     notions, actes, solidite, besoins, traces,
@@ -319,7 +347,7 @@ async function demarrer() {
     if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
   }
   ajusterToile();
-  const M = creerMoteur({ canvas: toile, W, H, graine: P.graine, ech, boite });
+  const M = creerMoteur({ canvas: toile, W, H, graine: FIL ? graine : P.graine, ech, boite });
   M.ren.resize();
   const peau = M.peau, adaptateur = creerAdaptateur(W, H);
   // l'affichage courbé de la peau, pour la surcouche, la sélection et les gestes (camera.js)
@@ -357,7 +385,7 @@ async function demarrer() {
 
   // l'automate du banc : une politique de B0 sur la trame de chaque tic joué, avant le tic suivant (§ 3.9), aux tics où
   // l'arène la fait décider (tools/automates/automates.mjs : eveil aux fins de pouls, minimal aux tics ≡ 9 mod 10)
-  const automate = BANC && !journalBanc.length ? adresse.automate : 'inerte';
+  const automate = automateBanc;
   const politique = automate === 'eveil' ? { f: politiqueEveil, periode: 60, reste: 59 } : automate === 'minimal' ? { f: politiqueMinimale, periode: 10, reste: 9 } : null;
   // (J2) &automate=scripte : le Scripté du lieu joue par la séance ; &robot=1 : il conseille seulement (window.__v2.conseil)
   // (J2, § 3.9) &automate=expert|novice : l'expert du § 2.2 lit le monde et joue par la séance, au journal (page.js) ;
@@ -421,6 +449,25 @@ async function demarrer() {
     if (BANC && vue.tic % 10 === 9) empreintes.push({ tic: vue.tic, empreinte: empreintePartie(P) });
     return t1 - t0 + t3 - t2 + t4 - t3;
   }
+  // (J3, lot C4) en mode fil : ce qui suit chaque trame reçue du Worker (la politique a déjà décidé dans le pilote) ; le
+  // coût passé à l'horloge est celui du fil principal (écran, adaptateur, pilote de la peau), le tic tourne dans le Worker
+  let coutFil = 0;
+  function traiterTrameFil() {
+    const t2 = maintenant();
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    peau.tic(adaptateur.remplir(vue), net); net = false;
+    const t3 = maintenant();
+    S.pilote.noter(t3 - t2); coutFil += t3 - t2;
+  }
+  // une demande de n tics au Worker ; le temps de chaque tic est celui que le Worker mesure (avancerPartie)
+  async function avancerFil(n) {
+    coutFil = 0;
+    const r = await pilote.avancer(n);
+    for (let i = 0; i < r.joues; i++) S.tic.noter(r.duree / r.joues);
+    if (r.joues) S.ticPilote.noter(r.duree / r.joues + coutFil / r.joues);
+    fin();
+    return r;
+  }
   function remplacer(R) {
     if (prise !== null) { rendreTrame(P, prise.buffer); prise = null; }
     P = R; net = true; controleAJour = false;
@@ -441,7 +488,7 @@ async function demarrer() {
   function fin() {
     if (J2) return finJ2();
     if (BANC || finMontree) return;
-    const e = etatPartie(P);
+    const e = FIL ? pilote.etat() : etatPartie(P);
     if (e.etat === 'enCours') return;
     finMontree = true;
     // les flocons de l'objectif (F0 exclu), pas tous les gisements tenus
@@ -509,6 +556,9 @@ async function demarrer() {
   peau.tic(adaptateur.remplir(vue), true); net = false;
   let dernier = 0, coutTic = 0, acc = 0, rendu = 0;
   const imagePause = { intervalle: 0, rendu: 0 };   // (J2) l'image passée à la séance pendant une pause (reprise)
+  // (J3, lot C4) en mode fil : le temps d'image s'accumule pendant qu'une demande est au Worker (au plus 0,25 s)
+  let rdtFil = 0;
+  if (FIL) apresTrameFil = traiterTrameFil;
   function image(now) {
     requestAnimationFrame(image);
     const ti = maintenant();
@@ -528,6 +578,12 @@ async function demarrer() {
       tp = maintenant() - t0;
       lirePause();
       fin();
+    } else if (enJeu && FIL) {
+      rdtFil = Math.min(0.25, rdtFil + rdt);
+      if (!pilote.occupe()) {
+        const n = avancerHorloge(horloge, rdtFil, coutTic); rdtFil = 0;
+        if (n > 0) avancerFil(n).then(r => { if (r.joues) coutTic = coutTic ? 0.8 * coutTic + 0.2 * coutFil / r.joues : coutFil / r.joues; }, signalerFil);
+      }
     } else if (enJeu) {
       const n = J2 ? seance.ticsPermis(avancerHorloge(horloge, rdt, coutTic)) : avancerHorloge(horloge, rdt, coutTic);
       for (let i = 0; i < n; i++) { const c = jouerTic(); if (c < 0) break; tp += c; joues++; }
@@ -571,7 +627,7 @@ async function demarrer() {
 
   // le redimensionnement, la page cachée, les entrées
   addEventListener('resize', () => { disposer(); ajusterPalier(camera); ajusterToile(); M.ren.resize(); });
-  const cacher = () => { try { enreg.cacher(P); } catch { /* gardé */ } };
+  const cacher = () => { if (FIL) return; try { enreg.cacher(P); } catch { /* gardé */ } };
   addEventListener('pagehide', cacher);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cacher(); });
   if (ENTREES) ecouter(toile, controle.gestes, { fenetre: window });
@@ -597,6 +653,16 @@ async function demarrer() {
     /** Joue `secondes` de jeu tout de suite (mode banc), puis la peau repart nette. Rend le tic. */
     avancer(s) {
       const n = Math.round(s * 10);
+      // (J3, lot C4) en mode fil : une promesse du tic, après la demande en cours s'il y en a une
+      if (FIL) {
+        return (async () => {
+          while (pilote.occupe()) await new Promise(r => setTimeout(r, 1));
+          if (n > 0) await avancerFil(n);
+          fin();
+          peau.tic(adaptateur.remplir(vue), true);
+          return vue.tic;
+        })();
+      }
       // (J2) ni pendant une pause, ni hors du jeu (carte de titre ou de fin)
       for (let i = 0; i < n; i++) { if (J2 && (!enJeu || seance.ticsPermis(1) === 0)) break; if (jouerTic() < 0) break; fin(); }
       if (J2) fin();
@@ -647,7 +713,7 @@ async function demarrer() {
       return { tic: vue.tic, decision: decide(vue.tic), pause: seance.pause(), etat: seance.etat() };
     },
     info() {
-      const e = etatPartie(P), t = S.tic.resume(), ti = S.ticsImage.resume();
+      const e = FIL ? pilote.etat() : etatPartie(P), t = S.tic.resume(), ti = S.ticsImage.resume();
       let cellules = 0; for (let i = 0; i < vue.N; i++) cellules += vue.proprio[i] === 1 ? 1 : 0;
       return {
         tic: vue.tic, cellules, objectif: { id: vue.objectif[0], progres: vue.objectif[1], cible: vue.objectif[2], finTics: vue.objectif[3] },
@@ -656,10 +722,12 @@ async function demarrer() {
           tic: { moy: t.moy, p99: t.p99, pire: t.pire, n: t.n }, pilote: S.pilote.resume().moy, pilotePire: S.pilote.resume().pire,
           ticPilote: S.ticPilote.resume(), image: S.image.resume().moy, imageP99: S.image.resume().p99,
           surcouche: S.surcouche.resume(), ticsParImage: { moy: ti.moy, max: ti.pire }, vitesseEffective: vitesseEffective(horloge),
-          tramesSautees: mesuresPartie(P).tramesSautees, copie: enreg.mesures().copie, secondes: secondes.slice(),
+          tramesSautees: (FIL ? pilote.mesures() : mesuresPartie(P)).tramesSautees, copie: enreg.mesures().copie, secondes: secondes.slice(),
           crans: { res: crans.res(), fx: crans.fx(), finesse: crans.finesse }, profil: PROF.key, cran: CRAN, toile: [toile.width, toile.height],
           agents: M.sim.N, ech: +ech.toFixed(3), piste: [M.sim.TW, M.sim.TH],
         },
+        // (J3, lot C4) où tourne la logique, et les événements du portail (filIndisponible)
+        fil: { mode: FIL ? 'fil' : J2 ? 'seance' : 'local', evenements: evenementsFil.slice() },
       };
     },
     /** Vide les mesures (le banc mesure à partir d'un instant choisi). */
@@ -691,9 +759,16 @@ async function demarrer() {
         surcouche: { moy: s.moy, p99: s.p99 }, hud: { moy: h.moy, p99: h.p99 }, surcoucheHud: { moy: b.moy, p99: b.p99 }, n,
         profil: PROF.key, cran: CRAN, agents: M.sim.N };
     },
-    journal: () => journal(P),
+    journal: () => (FIL ? portail.journal() : journal(P)),
     empreintes: () => empreintes.slice(),
-    sauver: () => enreg.sauver(P).then(() => enreg.derniere()),
+    sauver: () => (FIL ? Promise.reject(new Error('fil : pas de sauvegarde en mode fil (lot C4)')) : enreg.sauver(P).then(() => enreg.derniere())),
+    /** (J3, lot C4) L'empreinte de la partie (empreintePartie), en promesse dans les deux modes. */
+    empreinte: () => (FIL ? portail.empreinte() : Promise.resolve(empreintePartie(P))),
+    /** (J3, lot C4, J3-13 b) Le SHA-256 (hexadécimal) des octets de la trame présente, en promesse. */
+    async empreinteTrame() {
+      const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(prise.buffer).slice()));
+      return Array.from(h, o => o.toString(16).padStart(2, '0')).join('');
+    },
     camera: () => ({ cx: camera.cx, cy: camera.cy, echelle: camera.echelle, marges: { ...camera.marges }, largeur: camera.largeurEcran, hauteur: camera.hauteurEcran }),
     controle: () => controle.etat(),
     /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */
