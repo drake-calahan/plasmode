@@ -11,6 +11,7 @@ import { parametres, RENDRE } from './parametres.js';
 const RECYCLAGE_RENDRE = RENDRE.recyclage;
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
+import { PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -364,6 +365,13 @@ function remplirJ2(neuf, lu) {
   return neuf;
 }
 
+// un jeu exprimé d'un état d'avant le lot E1 du J3 (16 places) : les places de l'acte II prennent leur valeur sauvage
+// (evolution/alleles.js, SAUVAGE ; partie 3 § 2.2), aucun allèle de l'acte I ne les touchant
+function completerJeux(jeux) {
+  if (!Array.isArray(jeux)) return;
+  for (let j = 0; j < jeux.length; j++) { const t = jeux[j]; if (Array.isArray(t)) while (t.length < PC_TAILLE) t.push(SAUVAGE_JEU[t.length]); }
+}
+
 /**
  * Déclare l'état du J2 (§ 3.7) : les champs du monde (territoire, contactN, cicatrice, entaillee), ceux des organismes
  * (humeur, livre, pasContactSuite, genome, marques, profil), tous j2, et l'état simple du monde et des organismes.
@@ -379,6 +387,8 @@ export function installerEtatJ2(monde) {
   champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, numéro de l'organisme visé (§ 3.10.3, décision 56)
   champOrganisme(monde, 'pasContactSuite', { type: Uint8Array, taille: ORGANISMES_MAX, j2: true });
   champOrganisme(monde, 'genome', { type: Uint8Array, taille: 8, j2: true });
+  // les deux cases de greffe du génome (cases 9 et 10 ; 0 : vide ; cahier du J3, partie 3 § 5.2, lot E1 ; evolution/greffes.js)
+  champOrganisme(monde, 'greffes', { type: Uint8Array, taille: 2, j3: true });
   champOrganisme(monde, 'marques', { type: Uint8Array, taille: 2 * CATEGORIES, j2: true });   // lieu (7), campagne (7)
   champOrganisme(monde, 'profil', { type: Uint16Array, taille: 2 * CATEGORIES_FIN, j2: true }); // offertes (6), obtenues (6)
   monde.neutreJ2 = { monde: etatMondeJ2(monde), organisme: etatOrganismeJ2 };
@@ -392,7 +402,7 @@ export function installerEtatJ2(monde) {
     // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement ; un état sans les colonies (J1, J2,
     // C1 du J3) : une colonie à 0 par gisement
     parGisement(m);
-    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); }
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); completerJeux(org.etatJ2.parametresExprimes); }
   });
 }
 

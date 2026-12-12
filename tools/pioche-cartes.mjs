@@ -19,7 +19,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALLELES } from '../src/logique/evolution/alleles.js';
+import { LOT_PREMIERE_PIOCHE } from '../src/logique/evolution/alleles.js';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Les relevés de l'arène que la table rassemble (chemin depuis la racine du dépôt). */
@@ -29,7 +29,7 @@ const COMMANDE_TABLE = `node tools/pioche-cartes.mjs table --releves ${RELEVES_T
 const PLANCHES = Object.freeze({ graine: 1, tic: 3000, commande: 'node tools/pioche-cartes.mjs planches --graine 1 --tic 3000' });
 const CLES = ['cellules', 'matiere', 'nourriture'], TEMPS = ['t300', 't600', 't900'];
 const arrondi = x => Math.round(x * 1000) / 1000;
-const LOT = ALLELES.filter(a => a.allele > 0);   // le lot de la première pioche, rangé par (locus, allèle)
+const LOT = LOT_PREMIERE_PIOCHE.filter(a => a.allele > 0);   // le lot de la première pioche, rangé par (locus, allèle)
 
 // les variantes de l'arène de J2-27 (le nom de l'allèle sans accent, en minuscule au début : arene-j2-suite.mjs)
 const nomVariante = nom => nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toLowerCase());
