@@ -16,7 +16,8 @@ import {
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
   PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
   PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_APERCUS, AC_PROGRESSION, AC_PERTE, MA_LIEU, MA_CAMPAGNE, PF_LARGEUR,
-  typeDeCode, classeDeCode, sursisDe, longueurDe,
+  typeDeCode, classeDeCode, sursisDe, longueurDe, CO_PLAFOND, CP_MT, CP_SAT, CP_STOCK, CP_LARGEUR, TI_TYPE, TI_ATTENTE, RE_CRAN,
+  RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_LARGEUR, RE_LIGNES,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -478,5 +479,55 @@ export function marquesDe(vue, sortie) {
   const M = vue.marques;
   for (let k = 0; k < 7; k++) { s.lieu[k] = M[MA_LIEU + k]; s.campagne[k] = M[MA_CAMPAGNE + k]; }
   for (let k = 0; k < PF_LARGEUR; k++) s.profil[k] = vue.profilFin[k];
+  return s;
+}
+
+// ---------------------------------------------------------------- l'acte II (cahier du jalon 3, partie 5 ; lot I1, J3-85)
+
+/**
+ * Les nutriments en jeu dans la trame (K, de 1 à 3) : la trame n'écrit le plafond du trésor d'un cœur (champ 11,
+ * CO_PLAFOND + k) que pour les nutriments du monde (k < K, trame.js), 0 au-delà ; K est donc 1 plus le plus grand k dont
+ * un cœur vivant a un plafond positif. Sans cœur : 1 (S seul). Lecture du lot I1 (la trame n'a pas de champ K).
+ */
+export function nutrimentsEnJeu(vue) {
+  const C = vue.coeurs;
+  let K = 1;
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const b = r * CO_LARGEUR;
+    if (C[b + CO_X] < 0) continue;
+    for (let k = K; k < 3; k++) if (C[b + CO_PLAFOND + k] > 0) K = k + 1;
+  }
+  return K;
+}
+
+/**
+ * Ce que l'écran lit d'une cellule aux champs 36 et 37 : `{ mt, sat, stock, type, attente }` (mt[1], satisfaction en P,
+ * stock de P ; type de tissu, bits 0 à 2 ; attente, le bit 7 : un changement de type en attente). 0 et faux hors des
+ * cellules vivantes du joueur, et partout à K = 1. Rend `sortie` (remplie ; un objet neuf sans elle), ou null hors de la
+ * maille.
+ */
+export function celluleActe2(vue, i, sortie) {
+  if (!((i | 0) === i && i >= 0 && i < vue.N)) return null;
+  const s = sortie !== undefined && sortie !== null ? sortie : {}, c = vue.cellulesP, t = vue.tissus[i];
+  s.mt = c[CP_LARGEUR * i + CP_MT]; s.sat = c[CP_LARGEUR * i + CP_SAT]; s.stock = c[CP_LARGEUR * i + CP_STOCK];
+  s.type = t & TI_TYPE; s.attente = (t & TI_ATTENTE) !== 0;
+  return s;
+}
+
+/**
+ * La Retenue de la ligne `rang` du champ 7 (champ 38, ligne pour ligne) : `{ rang, numero, cran, plafond, colonie,
+ * equilibre, epuisement, prevu }` (numero : GI_NUMERO, le numéro du gisement dans le lieu, celui de la commande
+ * `retenue` ; cran 0 Cueillir, 1 Récolter, 2 Piller ; plafond en P par pouls, −1 sans plafond ; colonie N ; équilibre N*
+ * au rythme prévu, −1 s'il n'existe pas ; épuisement en pouls, −1 jamais ; prévu en P par pouls), ou null sans colonie
+ * (RE_CRAN < 0) ou hors des 32 lignes. Rend `sortie` remplie, ou un objet neuf.
+ */
+export function retenueDe(vue, rang, sortie) {
+  if (!((rang | 0) === rang && rang >= 0 && rang < RE_LIGNES)) return null;
+  const R = vue.retenue, b = RE_LARGEUR * rang;
+  if (!(R[b + RE_CRAN] >= 0) || vue.gisements[GI_LARGEUR * rang + GI_NUMERO] < 0) return null;
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  s.rang = rang; s.numero = vue.gisements[GI_LARGEUR * rang + GI_NUMERO];
+  s.cran = R[b + RE_CRAN]; s.plafond = R[b + RE_PLAFOND]; s.colonie = R[b + RE_COLONIE]; s.equilibre = R[b + RE_EQUILIBRE];
+  s.epuisement = R[b + RE_EPUISEMENT]; s.prevu = R[b + RE_PREVU];
   return s;
 }
