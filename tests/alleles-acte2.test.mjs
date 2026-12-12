@@ -814,3 +814,103 @@ test('J3-40 (4, 5) Quorum : matière à 1e-12 à chaque tic ; même empreinte à
   jouerMonde(C.monde, 3000);
   assert.equal(empreinteMonde(C.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
 });
+
+// ---------------------------------------------------------------- Trésor gonflé (greffe 2 ; lot E1b, décision 86 k)
+//
+// Partie 3 § 2.4 : « plafond du trésor × 1,5 ; Poussée jusqu'à 60 S » ; contrepartie : « 2 % du trésor brûlés par pouls
+// (Pertes) ». Places `plafondTresor` (× 1,5), `poussee` (60 S) et `greffeTresor` (drapeau). Choix (lot-e1.md, seconde
+// partie) : le plafond de chaque cœur (provisoire compris) est multiplié, lu au jeu de la cellule du cœur ; la Poussée
+// prend au plus `poussee` du jeu de la cellule du cœur qui la paie ; « par pouls » : aux tics ≡ 59 (mod 60), comme la
+// migration de faim (étape des cœurs), 2 % du trésor de chaque cœur, chaque nutriment, brûlent (monde.brule, cumul.pertes).
+import { LIBRE } from '../src/logique/intention.js';
+
+// le petit corps de tests/accus-flux.test.mjs : 25 cellules, cœur au centre, un trésor, une intention ; acte I
+function scenePoussee(tresor, gonfle, acte = 1) {
+  const W = 40, monde = creerMonde({ largeur: W, hauteur: 30, graine: 1 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = acte;
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true });
+  if (gonfle) a.greffes[0] = 2;
+  for (let y = 13; y <= 17; y++) for (let x = 8; x <= 12; x++) naitre(monde, a, y * W + x, 1);
+  placerCoeur(monde, a, 15 * W + 10);
+  a.etat.coeurs[0].tresor[0] = tresor;
+  monde.executeurs.appeler(monde, { type: 'appeler', org: 1, x: 20, y: 15, typeAppel: 'etendue' });
+  return { monde, a, n: a.etat.intentions[0].n };
+}
+
+test('J3-40 (3) Trésor gonflé : le plafond du trésor × 1,5 (acte I : 22,5 S ; acte II : 180 S et 90 P) ; sans la greffe, celui de l\'acte', () => {
+  for (const [acte, sauvage] of [[1, [15, 0, 0]], [2, [120, 60, 0]], [3, [200, 80, 45]]]) {
+    const W = scenePoussee(0, false, acte), T = scenePoussee(0, true, acte);
+    assert.deepEqual([0, 1, 2].map(k => plafondCoeur(W.monde, W.a, k, 0)), sauvage, `acte ${acte}, sauvage`);
+    assert.deepEqual([0, 1, 2].map(k => plafondCoeur(T.monde, T.a, k, 0)), sauvage.map(v => 1.5 * v), `acte ${acte}, Trésor gonflé`);
+  }
+  // hors d'un lieu (acte 0) : pas de plafond, avec ou sans la greffe
+  assert.equal(plafondCoeur(scenePoussee(0, true, 0).monde, scenePoussee(0, true, 0).a, 0, 0), Infinity);
+});
+
+test('J3-40 (3) Trésor gonflé : la Poussée prend jusqu\'à 60 S du trésor (40 sans la greffe)', () => {
+  for (const [gonfle, attendu] of [[false, 40], [true, 60]]) {
+    const s = scenePoussee(80, gonfle);
+    s.a.etat.jetons[1].etat = LIBRE;
+    s.monde.executeurs.pousser(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+    assert.equal(s.monde.etatJ2.poussees.find(x => x.org === 1).reste, attendu, gonfle ? 'Trésor gonflé' : 'sauvage');
+    assert.equal(s.a.etat.coeurs[0].tresor[0], 80 - attendu);
+  }
+  // un trésor de 50 : tout part avec la greffe (au plus 60), 40 sans
+  const s = scenePoussee(50, true);
+  s.a.etat.jetons[1].etat = LIBRE;
+  s.monde.executeurs.pousser(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+  assert.equal(s.monde.etatJ2.poussees.find(x => x.org === 1).reste, 50);
+});
+
+// un tic joué étape par étape (comme avancer), avec une sonde autour de l'étape des cœurs
+function ticSonde(monde, avant, apres) {
+  const tic = monde.tic;
+  for (const e of monde.etapes) {
+    if (!(e.periode === 1 || tic % e.periode === e.phase)) continue;
+    if (e.nom === 'coeurs') avant();
+    e.fonction(monde);
+    if (e.nom === 'coeurs') apres();
+  }
+  monde.tic = tic + 1;
+}
+
+test('J3-40 (3) Trésor gonflé : à chaque pouls (tics ≡ 59 mod 60), 2 % du trésor brûlent, aux Pertes ; sans la greffe, rien ; matière à 1e-12', () => {
+  const mondes = [false, true].map(gonfle => {
+    const s = sceneDisqueNourri({ cellules: 60 });
+    if (gonfle) s.org.greffes[0] = 2;
+    s.M0 = matiere(s.monde, 0); s.pire = 0; s.brules = 0;
+    return s;
+  });
+  for (let t = 0; t < 1200; t++) for (const [g, s] of mondes.entries()) {
+    const H = s.org.etat.coeurs[0], cu = s.org.etat.cumul, m = s.monde;
+    let av = null;
+    ticSonde(m, () => { av = [H.tresor[0], cu.pertes[0], m.brule[0]]; }, () => {
+      const pouls = m.tic % 60 === 59, q = g === 1 && pouls ? 0.02 * av[0] : 0;
+      assert.ok(Math.abs(H.tresor[0] - (av[0] - q)) <= 1e-12 * Math.max(1, av[0]), `tic ${m.tic} : trésor ${H.tresor[0]}, attendu ${av[0] - q}`);
+      assert.ok(Math.abs(cu.pertes[0] - av[1] - q) <= 1e-12 && Math.abs(m.brule[0] - av[2] - q) <= 1e-12, `tic ${m.tic} : pertes et brûlé`);
+      if (q > 0) s.brules++;
+    });
+    const e = Math.abs(matiere(m, 0) - s.M0) / s.M0; if (e > s.pire) s.pire = e;
+  }
+  assert.ok(mondes[1].brules >= 15, `des pouls où le trésor brûle (${mondes[1].brules})`);
+  for (const s of mondes) assert.ok(s.pire <= 1e-12, `écart relatif ${s.pire}`);
+  console.log(`J3-40 (3) Trésor gonflé, disqueNourri 60 cellules à 120 s : trésor ${mondes[0].org.etat.coeurs[0].tresor[0].toFixed(2)} S sauvage, ${mondes[1].org.etat.coeurs[0].tresor[0].toFixed(2)} S avec la greffe`);
+});
+
+test('J3-40 (4, 5) Trésor gonflé : matière à 1e-12 à chaque tic ; même empreinte à 3 000 tics, et l\'instantané pris pendant la vie de la greffe redonne la même suite', () => {
+  const partie = () => { const s = sceneDisqueNourri({ cellules: 60 }); s.org.greffes[0] = 2; return s; };
+  const A = partie(), B = partie(), M0 = matiere(A.monde, 0);
+  let pire = 0; const suivre = () => { const e = Math.abs(matiere(A.monde, 0) - M0) / M0; if (e > pire) pire = e; };
+  jouerMonde(A.monde, 1000, suivre); jouerMonde(B.monde, 1000);
+  assert.ok(A.org.etat.coeurs[0].tresor[0] > 0, 'un trésor');
+  const texte = JSON.stringify(instantane(A.monde)), avant = empreinteMonde(A.monde);
+  jouerMonde(A.monde, 3000, suivre); jouerMonde(B.monde, 3000);
+  assert.ok(pire <= 1e-12, `écart relatif ${pire}`);
+  assert.equal(empreinteMonde(A.monde), empreinteMonde(B.monde), 'même empreinte à 3 000 tics');
+  const C = sceneDisqueNourri({ cellules: 60 });
+  restaurer(C.monde, JSON.parse(texte));
+  assert.equal(empreinteMonde(C.monde), avant, 'l\'instantané redonne l\'état du tic 1 000, greffe comprise');
+  jouerMonde(C.monde, 3000);
+  assert.equal(empreinteMonde(C.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
+});
