@@ -690,3 +690,184 @@ contre-épreuve de cette tâche (décision 70 f), la gaine n'étant lue par aucu
 - `nice -n 19 npm run verifier` : code 0 (« vérification : 191 fichiers, syntaxe correcte »).
 - `git diff 988cd80..HEAD --stat` ne touche pas src/logique/scenes.js : (g) tenu, scènes à K = 2 et sceneContact
   inchangée.
+
+## 13. Quatrième partie (C1d) : décision 77 (la gaine), sondes au dépôt, appétit de type sous le périssable
+
+Tâche C1-7 du registre, sur `j3`, partie de 0ebaaa5 (la seconde contre-épreuve de C2). Cadre : décision 77 du § 0.12 du
+cahier (la gaine : trois candidats mesurés dans l'ordre sur les six scènes du § 12.5, le premier qui tient les quatre
+jugements est adopté, sinon arrêt et retour au directeur avec le tableau ; le mineur m1 de contre-c1c), décision 78 (f)
+(sondes au dépôt) et décision 79 (ordre : C1d, puis T6). Toutes les durées sont prises **sous charge** (4 cœurs partagés,
+`nice -n 19`) et ne font pas verdict. Aucun run de CI : tout le travail est local.
+
+**Verdict : aucun des trois candidats ne tient les quatre jugements. Aucune règle n'est écrite ; la gaine reste
+`|Qm[S]| > 0,1 ou D > 25` (J3-04 tel qu'au lot C1b). Le tableau va au directeur (§ 13.6). Le lot C1 n'est pas fermé.**
+
+### 13.1 Commits
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 826727f | essais | fumée de la sonde de la gaine (tests/outils-diagnostic.test.mjs) ; grandeur de l'appétit de type sous le périssable (tests/changement-type.test.mjs, m1 de contre-c1c). Vu en échec : la fumée, « Cannot find module …/tools/sondes/gaine.mjs » (1 sur 1) ; l'appétit passe sur j3 (garde, pas de code) et échoue sous sa mutation (§ 13.5) |
+| f2cb971 | outil | tools/sondes/gaine.mjs, la sonde du § 12.5 versée au dépôt et étendue aux trois candidats |
+| 20f2b75 | essais | fumée de tools/sondes/gaine-candidat.mjs ; grenierT de la bande dans la sonde. Vus en échec : 2 sur 9 (« gaine-candidat » absent : code 1 au lieu de 0 ; « tic 99 : undefined ») |
+| 1011270 | outil | tools/sondes/gaine-candidat.mjs (les copies jetables des trois candidats) ; grenierT de la bande dans la sonde |
+| (ce commit) | rapport | ce § 13, le registre des tâches (ligne C1-7 ; hash de la seconde contre-épreuve de C2 reporté : 0ebaaa5) et le budget |
+
+Aucun fichier de src/ ne change dans cette tâche (`git diff 0ebaaa5..HEAD --stat -- src` est vide).
+
+### 13.2 Les sondes au dépôt (décision 78 f)
+
+La sonde d'origine (sonde-de.mjs, au scratchpad de C1c) a été retrouvée ; elle est réécrite sous
+`tools/sondes/gaine.mjs` avec les mêmes scènes, les mêmes échantillons et les mêmes colonnes, et rend en plus : les trois
+candidats (c1, c2, c3), chacun aussi avec la qualité des voisines (c1Q, c2Q, c3Q : Q ≥ 0,2 sur les q = D / seuil bornés
+à 1, comme `qualite` de tissu.js), les gaines et les greniers réels (types 6 et 5) sous la règle du dépôt lu, les cellules
+dans un tronc visible, la part des arêtes au-dessus de chaque seuil, une bande de 3 000 tics avec grenierT de ses 8
+cellules (mode `bande`) et une colonne d'exploration hors décision (`--diviseur=<x>` : D > max(25 ; Dmax/x)).
+Rejouée sur j3, elle rend les colonnes du § 12.5 à l'identique : `diff` des colonnes 1 à 9 (scène, tic, n, Dmax, ancien,
+règle 73 d, D > Dmax/4, |Qm|, D > 25) contre les sorties de la sonde d'origine, scènes et Éveil, vide.
+
+Les gaines réelles d'un candidat se mesurent dans une copie jetable : `git worktree add --detach <copie> HEAD`, puis
+`node tools/sondes/gaine-candidat.mjs <copie> i|ii|iii`, qui réécrit `tissusPassifs` de la copie (jamais le dépôt : code
+2) : (i) q = D / max(25 ; Dmax/4), (ii) q = D / max(25 ; Dmax/2), Dmax étant la plus grande conductance des arêtes
+internes de l'organisme au passage ; (iii) q = D / 25 pour une cellule dans l'empreinte d'un tronc visible
+(`lireStructures`), 0 ailleurs ; |Qm| est ôté des trois ; l'entrée (q > 1), la qualité des voisines, les priorités et le
+retour (q ≤ 1) ne changent pas. Puis `node tools/sondes/gaine.mjs <copie> tout|bande`.
+
+Les scènes dessinées sont posées par la sonde **avec** les structures (la colonne c3 en a besoin), alors que les essais
+les posent sans : l'essai de fumée vérifie que toutes les autres colonnes sont égales avec `--sans-structures`. Les
+critères (colonnes 1 à 15) sont égaux sur j3 et dans les trois copies : la gaine ne change ni D ni Qm dans ces scènes,
+seul le type change.
+
+### 13.3 Les trois candidats sur les six scènes
+
+`nice -n 19 node tools/sondes/gaine.mjs <dépôt ou copie> tout`, à 1011270. Pour chaque scène, le nombre de cellules du
+corps du joueur qui ont une arête interne au-dessus du seuil du candidat (« critère ») et, sous la règle du candidat
+dans sa copie, les cellules de type gaine (« gaines »). Éveil est à l'acte I et à K = 1 : la règle des tissus passifs
+n'y joue pas ; le jugement (2) s'y lit sur le critère (avec la qualité des voisines, colonnes c1Q à c3Q : de 0 à 5
+cellules de moins, et aucun jugement ne change).
+
+| Scène (tics échantillonnés) | Cellules | j3 (règle de C1b), gaines | (i) critère ; gaines | (ii) critère ; gaines | (iii) critère ; gaines |
+|---|---|---|---|---|---|
+| bande nourrie de J3-04, sans montage (99 à 899) | 8 | 8 | 6 à 7 ; **6 à 7** | 4 à 5 ; **4 à 5** (5 aux tics 99 et 899) | 0 ; 0 |
+| front d'une colonne (99 à 599) | 6 | 0 à 6 | 5 ; 0 à 5 | 3 à 4 ; 0 à 4 | 0 ; 0 |
+| front adossé de 2 colonnes (99 à 599) | 12 | 6 à 11 | 6 à 8 ; 5 à 8 | 4 ; 4 | 0 ; 0 |
+| plaque 3 × 3 du point 4, sans veine tenue (99 à 599) | 9 | 7 à 9 | 4 à 7 ; 4 à 7 | 2 à 4 ; 2 à 4 | 0 ; 0 |
+| disque de rayon 5 sur un gisement de rayon 2 (199 à 1 199) | 81 → 13 | 13 | 13 ; 13 | 5 à 13 ; 5 à 13 | 0 ; 0 |
+| Éveil, commandes de tests/partie.test.mjs (299 à 2 999) | 45 à 146 | — | 13 à 41 : **18,3 à 46,7 %** | 7 à 26 : **8,7 à 24,4 %** | 0 à 30 : **0 à 30,9 %** |
+
+Éveil, échantillon par échantillon (critère, en part des cellules du corps) :
+
+| Tic | 299 | 599 | 899 | 1 199 | 1 499 | 1 799 | 2 099 | 2 399 | 2 699 | 2 999 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cellules | 45 | 71 | 79 | 85 | 97 | 111 | 130 | 146 | 138 | 120 |
+| (i) | 46,7 % | 18,3 % | 26,6 % | 28,2 % | 41,2 % | 36,0 % | 31,5 % | 22,6 % | 18,8 % | 24,2 % |
+| (ii) | 24,4 % | **9,9 %** | 17,7 % | 14,1 % | 19,6 % | 23,4 % | 19,2 % | **8,9 %** | **8,7 %** | 15,0 % |
+| (iii) | **0 %** | 15,5 % | 30,4 % | 23,5 % | 30,9 % | 26,1 % | 20,0 % | 16,4 % | 11,6 % | **9,2 %** |
+
+Le front d'une colonne perd ses gaines au contact (la cuirasse passe avant la gaine : 0 gaine du tic 399 au tic 599). Aucune
+des cinq scènes dessinées n'a de tronc visible (colonne troncs à 0), même posée avec les structures : un corps clos de 6
+à 81 cellules n'en fait pas ; Éveil en a de 0 (tic 299) à 30 cellules.
+
+Les quatre jugements de la décision 77 :
+
+| Candidat | (1) bande nourrie : au plus 4 cellules sur 8 | (2) Éveil : 10 % à 50 % des cellules | (3) essai du grenier, point 3 (veines tenues à D = 1), sans changement | (4) plaque du point 4 (D = 30) gaine | Tenu |
+|---|---|---|---|---|---|
+| (i) D > max(25 ; Dmax/4) | **non** : 6 à 7 sur 8 (7 sur 8 à 20 des 30 échantillons de 3 000 tics) | oui : 18,3 à 46,7 % | oui | oui | non |
+| (ii) D > max(25 ; Dmax/2) | **non** : 5 sur 8 aux tics 99 et 899 ; sur 3 000 tics, 4 à 7 échantillons, 5 à 20, 6 à 3 | **non** : 9,9 %, 8,9 % et 8,7 % aux tics 599, 2 399 et 2 699 | oui | oui | non |
+| (iii) D > 25 dans un tronc | oui : 0 | **non** : 0 % au tic 299, 9,2 % au tic 2 999 | oui | **non** : l'essai du point 4 échoue (aucune gaine au passage du tic 9 : scène sans structures, et aucun tronc dans une plaque de 9 cellules) | non |
+
+(3) et (4) : `nice -n 19 node --test --test-concurrency=1 tests/tissus-passifs.test.mjs` dans chaque copie : (i) 20 sur
+20, (ii) 20 sur 20, (iii) 19 sur 20 (« J3-04, point 4 : une plaque dont les arêtes ont D > 25 devient gaine au premier
+passage » échoue).
+
+**Pourquoi aucune règle de la forme D > max(25 ; Dmax/x) ne peut tenir (1) et (2) ensemble** : le critère grandit avec x
+(le seuil baisse). À x = 2, la bande a déjà 5 cellules sur 8 aux tics 99 et 899, donc (1) demande x < 2 ; à x = 2, Éveil
+est déjà sous 10 % à trois tics, donc (2) demande x > 2. Mesuré entre les deux bornes, hors décision (`--diviseur=2.5` et
+`--diviseur=3`, sur j3, critère avec la qualité des voisines) : x = 2,5 : bande 5 à 6 sur 8, Éveil 10,9 à 27,9 % ; x = 3 :
+bande 5 à 6, Éveil 11,6 à 33,3 %. La bande est une chaîne de 8 cellules où tout le débit du cœur passe par chaque arête :
+ses conductances sont toutes du même ordre (Dmax de 228 à 487), et un seuil relatif au plus fort les prend en bloc ou
+pas du tout ; le corps d'Éveil a une hiérarchie de veines, et le même seuil n'y prend qu'une part.
+
+Rien n'a donc été écrit (décision 77 : « si aucun ne tient, arrêt et retour au directeur avec le tableau » ; § 6.2 de la
+partie 1). Les essais de J3-04 gardent la règle de C1b (point 4 : plaque tenue à D = 30, devient gaine sous D > 25).
+
+### 13.4 La bande nourrie sans montage : aucun grenier, avec ou sans gaine
+
+La remesure de la bande nourrie (grenier sans montage, § 12.10 point 5) n'est demandée que pour un candidat adopté ; je
+l'ai faite pour les quatre règles, parce qu'elle corrige une lecture du § 12.6. `nice -n 19 node tools/sondes/gaine.mjs
+<dépôt ou copie> bande` (3 000 tics, 30 échantillons) : **0 grenier** sous j3, (i), (ii) et (iii) ; sous (iii), la bande
+n'a **aucune gaine** et toujours aucun grenier. Le compteur grenierT (usage hors absorption sous use0, décision 73 e) ne
+monte qu'aux deux bouts de la bande : au tic 2 999, 1 450 sur la cellule du cœur (x = 2) et 1 550 sur l'autre bout (x =
+9), 10 à 20 sur les six cellules du milieu (au tic 1 999 : 450, 0, 0, 0, 0, 40, 40, 550). Chaque bout n'a qu'une voisine,
+dont q = grenierT/600 vaut au plus 0,08 : Q = 0,65 × 0,08 + 0,35 × 0,08 < 0,2, l'inhibition latérale le retient. Les six
+cellules du milieu portent le débit du cœur vers l'autre bout et gardent un usage au-dessus de use0. La phrase du § 12.6
+« la bande nourrie de J3-04 n'a toujours pas de grenier sans montage, mais à cause de la gaine » est donc fausse : la
+gaine n'y est pour rien ; c'est la forme de la bande (une chaîne, ses bouts isolés par l'inhibition latérale). Le grenier
+sans montage reste montré par le disque nourri (essai de la décision 73 e, 4 greniers au tic 2 649, § 12.6).
+
+### 13.5 La grandeur de l'appétit de type sous le périssable (m1 de contre-c1c)
+
+Essai neuf (826727f, tests/changement-type.test.mjs) : « J3-03, décision 77 : sous le périssable de P, l'appétit de
+type d'une cellule en demande tire, sur un tic, (0,5·m / (1 − perte·dt)) / tauTissu ; sans périssable, 0,5·m /
+tauTissu ». Une cellule seule qui demande l'organe, sans croissance (cible = 0), chantier vide ; après un transport, le
+terme d'épaississement du nutriment P (`travail.dT`, le dernier nutriment résolu) contre le calcul, à 1e-12, avec et sans
+périssable. Il passe sur j3. Sous la mutation « perteK au lieu de perte·dt » à l'appel de l'appétit (transport.js,
+`fPerte === null ? perteK : …`), dans une copie jetable : échec, « perte 0.0174 : appétit de type 0.05088540606554041
+contre 0.050087151643860316 » (1,6 % de trop, l'écart que contre-c1c disait).
+
+### 13.6 Au directeur
+
+1. **La gaine (décision 77)** : aucun candidat ne tient les quatre jugements (§ 13.3) ; (1) et (2) sont incompatibles
+   pour toute règle D > max(25 ; Dmax/x). Le plus proche est (ii) (un écart d'une cellule à deux échantillons sur 9 de la
+   bande, de 0,1 à 1,3 point sous 10 % à trois échantillons sur 10 d'Éveil ; mais 5 à 6 sur 8 sur 3 000 tics) ; (i)
+   tient (2), (3) et (4) et manque (1) de 2 à 3 cellules. Propositions, à trancher :
+   - **A** (proposée) : adopter (i), D > max(25 ; Dmax/4) sans |Qm|, et lire le jugement (1) autrement : la bande est
+     une chaîne où chaque arête porte tout le débit, il est juste qu'elle soit gaine presque entière ; (1) se jugerait
+     sur un petit corps nourri à deux dimensions, à dessiner (non mesuré : aucune des scènes du § 12.5 n'en est un, le
+     disque se réduit à ses 13 cellules sur le gisement, toutes gaines sous chaque règle sauf (iii)). (i) tient déjà
+     (2), (3) et (4) ; J3-04 point 4 inchangé (20 essais sur 20 dans la copie de (i)).
+   - **B** : adopter (ii) avec les jugements relâchés, (1) « au plus 6 sur 8 » et (2) « au moins 8 % ».
+   - **C** : garder la règle de C1b (|Qm| > 0,1 ou D > 25 ; bande 8 sur 8, Éveil 35 à 82 %) et fermer C1 sur elle.
+   Pour A ou B, l'essai d'abord : la plaque D = 30 reste gaine ; un corps aux conductances égales (D = 1) ne l'est pas ;
+   la bande (ou la scène choisie) et le seuil relatif lus à une cellule près ; puis la règle (tissu.js, Dmax par
+   organisme au passage, sans allocation) et modele.md.
+2. **Lecture du § 12.6 corrigée** (§ 13.4) : la bande nourrie n'a pas de grenier sans montage, même sans gaine ; le point
+   5 du § 12.10 (« à remesurer avec (d) ») n'a plus d'objet. Proposition : le grenier sans montage reste jugé sur le
+   disque nourri (essai de 73 e), aucun changement.
+3. **Le lot C1 n'est pas fermé** : J3-01, J3-02 et J3-03 sont tenus par leurs essais (§ 3, 4, 10.2, 12.2 ; et 13.5 pour
+   la grandeur de l'appétit) ; J3-04 est tenu à la lettre de la règle de C1b (points 1 à 6, § 12.9), mais la gaine de
+   la décision 73 (d), refondue par la décision 77, n'est pas tranchée. C1 se ferme avec la décision sur la gaine (une
+   tâche courte : un essai, la règle, la remesure).
+
+### 13.7 Écarts
+
+1. **Deux outils commis dans la tâche** (tools/sondes/gaine.mjs et gaine-candidat.mjs), chacun après son essai de fumée
+   vu en échec (826727f puis f2cb971 ; 20f2b75 puis 1011270) ; aucune règle du jeu ne change.
+2. **L'essai de l'appétit n'a pas de code** : il garde une règle déjà écrite (a6af18d). Il a été vu échouer sous sa
+   mutation, dans une copie jetable (§ 13.5), pas avant un code.
+3. **Mutations des outils** (copies des fichiers, rendues ensuite) : sonde, seuils de c1 et c2 permutés (« c2 ⊂ c1 »),
+   c3 compté hors des troncs (« c3 ⊂ (D > 25) ∩ troncs »), une scène oubliée (la plaque) : prises, 1 échec chacune ;
+   gaine-candidat, diviseur de (ii) écrit 4, |Qm| gardé : prises ; grenierT lu sur 7 cellules : prise. Le refus du dépôt
+   ôté n'a pas été joué (il réécrirait src/ du dépôt même).
+4. Le titre de l'essai du point 5 (« Q ≥ 0,5 ») n'est pas renommé ici : la décision 76 (d) le donne à la tâche T6.
+
+### 13.8 Mesures (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Colonnes du § 12.5, rejouées par la sonde du dépôt | égales (diff vide) | `nice -n 19 node tools/sondes/gaine.mjs /home/user/plasmode-j3 tout`, comparée à la sonde de C1c |
+| Les trois candidats, six scènes | tableaux du § 13.3 | `node tools/sondes/gaine-candidat.mjs <copie> i|ii|iii`, puis `nice -n 19 node tools/sondes/gaine.mjs <copie> tout` |
+| (3) et (4) dans chaque copie | (i) 20/20, (ii) 20/20, (iii) 19/20 | `nice -n 19 node --test --test-concurrency=1 tests/tissus-passifs.test.mjs` |
+| Bande nourrie, 3 000 tics | 0 grenier sous les quatre règles ; grenierT 1 450 et 1 550 aux bouts | `nice -n 19 node tools/sondes/gaine.mjs <dépôt ou copie> bande` |
+| Seuils hors décision Dmax/2,5 et Dmax/3 | bande 5 à 6 ; Éveil 10,9 à 27,9 % et 11,6 à 33,3 % | `… tout --diviseur=2.5`, `--diviseur=3` |
+| Appétit de type sous sa mutation | 0,050885 contre 0,050087 | essai de 826727f dans une copie mutée |
+
+### 13.9 Vérifications finales (à 1011270, avant le commit de ce rapport)
+
+- `nice -n 19 npm test` (sous charge, 723 s) : 1 652 essais, 1 646 passent, 6 échouent, les six de la dette nommés :
+  coupe de tronc contournée (350), vraie boucle (351), exploration clairsemée (448), les deux famines du tiers lointain
+  (450, 451) et « trésor : à deux nutriments … base de non-régression prise à 05807ab » (1561). Aucun essai
+  d'allocation R2 n'a échoué, aucun n'a donc été rejoué seul.
+- `nice -n 19 npm run verifier` : code 0 (« vérification : 192 fichiers, syntaxe correcte »).
+- `node tools/verif-j3.mjs --taches` : ok, aucune violation ; attentes : P0-2 (sans commit sur j3) et C1-7 (sa
+  contre-épreuve).
+- `git diff 0ebaaa5..HEAD --stat -- src` : vide.

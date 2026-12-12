@@ -45,6 +45,8 @@ Deux chiffres, nommés partout :
 | **C1 (troisième partie)** | | | | | | **0** | **0** | — |
 | C2 | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 5 de lot-c2.md) : ≈ 2 heures-cœur sous charge, estimées des durées des commandes × processus (trois suites complètes, dont une arrêtée en cours, 759 s chacune à 3 processus de `node --test` ; sondes de la colonie et de l'aperçu sur 10 et 20 graines ; dix mutations à 1 processus ; essais ciblés), non comptées au plafond des runs | 0 | 0 | — |
 | **C2** | | | | | | **0** | **0** | — |
+| C1 (quatrième partie, C1d) | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 13 de lot-c1.md) : ≈ 0,8 heure-cœur sous charge, estimée des durées des commandes × processus (une suite complète à 3 processus de `node --test` ; sondes de la gaine, quelques secondes chacune, sur j3 et trois copies jetables ; essais de tissus-passifs dans les trois copies ; mutations des outils et de l'appétit, essais ciblés), non comptée au plafond des runs ; aucune poussée vers essais/** ni batteries/**, donc aucune projection à écrire (décision 76 i) | 0 | 0 | — |
+| **C1 (quatrième partie)** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -59,7 +61,7 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 12/12/2026 (après T5, C1c et C2 ; C1, T3 et C2 n'ont lancé aucun run)
+## Cumul au 12/12/2026 (après T5, C1c, C2 et C1d ; C1, T3, C2 et C1d n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
