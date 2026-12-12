@@ -9,7 +9,8 @@
 // séparation, il redevient ordinaire au premier passage qui suit 300 tics sans contact et rend 1 P par unité à la
 // réserve ; (3) une bande de 8 cellules nourrie, d'usage tenu sous use0, à 6 cellules au plus d'un gisement, devient
 // grenier au passage du tic 599 (600 tics), et sa capacité de réserve double ; (4) une cellule voisine d'une arête de
-// D > 25 devient gaine ; (5) une cellule seule à remplir la condition, entourée de voisines à q = 0, ne bascule pas
+// D > 25 devient gaine (décision 80 du J3 : D > max(25 ; Dmax/4), Dmax de l'organisme, sans la condition |Qm[S]| > 0,1 ;
+// essais de la décision 80 en fin de fichier) ; (5) une cellule seule à remplir la condition, entourée de voisines à q = 0, ne bascule pas
 // (inhibition latérale, décision 11 : Q ≥ 0,5, puis Q ≥ 0,2 par la décision 73 b du J3 ; le titre de l'essai du point 5,
 // qui gardait « Q ≥ 0,5 », est renommé par la décision 76 d du J3) ; (6) une cellule organe ne devient pas cuirasse.
 //
@@ -560,4 +561,109 @@ test('J3-04, point 3 : le transport lit la capacité de réserve doublée du gre
   };
   const o = gain(false), g = gain(true);
   o.forEach((v, r) => assert.ok(g[r] > v, `cellule ${r} : réserve de S après un tic, grenier ${g[r]} contre ordinaire ${v}`));
+});
+
+// ---- décision 80 du J3 (tâche C1e) : la gaine à D > max(25 ; Dmax/4), sans la condition |Qm| (candidat (i) de la
+// décision 77, adopté par règle fixe après le jugement (1') ci-dessous) ; Dmax est la plus grande conductance des arêtes
+// internes de l'organisme au passage, lue par organisme. Forme d'avant (lot C1b) : |Qm[S]| > 0,1 ou D > 25.
+// Des plaques 3 × 3 closes de murs, posées côte à côte (x de 2 à 4, puis de 7 à 9 pour une seconde), chacune d'un
+// organisme ; les conductances des arêtes internes tenues à la main, puis un passage de tissusPassifs (tic 9).
+function plaques(n) {
+  const P = [];
+  for (let p = 0; p < n; p++) { const A = []; for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) A.push([x + 5 * p, y]); P.push(A); }
+  const monde = mondeClos(5 * n + 2, 7, P.flat());
+  const os = P.map((A, p) => corps(monde, `plaque${p}`, A, { joueur: p === 0 }));
+  champsNeufs(monde);
+  return { monde, os };
+}
+// D(i, j) sur chaque arête interne de l'organisme o (les deux sens) ; qm(i, j), s'il est donné, met Qm[S] de même
+function tenirAretes(monde, o, D, qm = null) {
+  for (const i of o.cs) for (let d = 0; d < 8; d++) {
+    const j = i + monde.voisin[d];
+    if (monde.proprio[j] !== o.org.id) continue;
+    const e = arete(monde, i, d);
+    monde.D[e] = D(i, j);
+    if (qm) monde.Qm[0][e] = qm(i, j);
+  }
+}
+const lArete = (a, b) => (i, j) => (i === a && j === b) || (i === b && j === a);
+const gainesDe = (monde, o) => o.cs.filter(i => monde.typeTissu[i] === GAINE);
+function passage(monde) { monde.tic = 9; TISSU.tissusPassifs(monde); }
+
+test('J3-04, décision 80 : |Qm[S]| > 0,1 ne fait plus gaine : une plaque aux arêtes à D = 1 et |Qm[S]| = 0,5 (des deux signes) ne devient pas gaine au passage', () => {
+  const { monde, os: [a] } = plaques(1);
+  tenirAretes(monde, a, () => 1, (i, j) => (i < j ? 0.5 : -0.5));
+  passage(monde);
+  assert.deepEqual(gainesDe(monde, a), [], `types ${a.cs.map(i => monde.typeTissu[i])}`);
+});
+
+test('J3-04, décision 80 : le seuil est relatif au calibre du corps : une plaque dont une arête a D = 200 et les autres D = 30 n\'a de gaine qu\'aux deux bouts de l\'arête à 200 (seuil max(25 ; 200/4) = 50)', () => {
+  const { monde, os: [a] } = plaques(1);
+  const [c0, c1] = a.cs, auBout = lArete(c0, c1);
+  tenirAretes(monde, a, (i, j) => (auBout(i, j) ? 200 : 30));
+  passage(monde);
+  assert.deepEqual(gainesDe(monde, a), [c0, c1], `types ${a.cs.map(i => monde.typeTissu[i])}`);
+});
+
+test('J3-04, décision 80 : le plancher de 25 reste : une plaque aux conductances égales (D = 1 partout, Dmax/4 = 0,25) ne devient pas gaine ; à D = 30 partout, elle le devient entière', () => {
+  for (const [D, attendu] of [[1, 0], [30, 9]]) {
+    const { monde, os: [a] } = plaques(1);
+    tenirAretes(monde, a, () => D);
+    passage(monde);
+    assert.equal(gainesDe(monde, a).length, attendu, `D = ${D} : types ${a.cs.map(i => monde.typeTissu[i])}`);
+  }
+});
+
+test('J3-04, décision 80 : Dmax se lit par organisme : deux plaques au même passage, l\'une à D = 200, l\'autre à D = 22 sauf une arête à 40, ont 9 et 2 gaines (seuils 50 et 25)', () => {
+  const { monde, os: [a, b] } = plaques(2);
+  const [c0, c1] = b.cs, auBout = lArete(c0, c1);
+  tenirAretes(monde, a, () => 200);
+  tenirAretes(monde, b, (i, j) => (auBout(i, j) ? 40 : 22));
+  passage(monde);
+  assert.equal(gainesDe(monde, a).length, 9);
+  assert.deepEqual(gainesDe(monde, b), [c0, c1]);
+  // et dans l'autre ordre des organismes (la petite plaque d'abord), le même compte
+  const s = plaques(2), [p, q] = s.os, [d0, d1] = p.cs;
+  tenirAretes(s.monde, p, (i, j) => (lArete(d0, d1)(i, j) ? 40 : 22));
+  tenirAretes(s.monde, q, () => 200);
+  passage(s.monde);
+  assert.deepEqual([gainesDe(s.monde, p), gainesDe(s.monde, q).length], [[d0, d1], 9]);
+});
+
+test('J3-04, décision 80 : une gaine revient à l\'ordinaire au passage quand plus aucune de ses arêtes ne passe max(25 ; Dmax/4) (une plaque gaine entière, une arête montée à 200, les autres à 30)', () => {
+  const { monde, os: [a] } = plaques(1);
+  for (const i of a.cs) assert.ok(TISSU.poserTypeTissu(monde, i, GAINE));
+  const [c0, c1] = a.cs, auBout = lArete(c0, c1);
+  tenirAretes(monde, a, (i, j) => (auBout(i, j) ? 200 : 30));
+  passage(monde);
+  assert.deepEqual(a.cs.map(i => monde.typeTissu[i]), [GAINE, GAINE, ORDINAIRE, ORDINAIRE, ORDINAIRE, ORDINAIRE, ORDINAIRE, ORDINAIRE, ORDINAIRE]);
+});
+
+// Le jugement (1') de la décision 80 : un petit corps nourri à deux dimensions, sans montage (aucune étape d'essai) :
+// un disque de rayon 3 (29 cellules) centré en (15, 15), dans un monde de 30 × 30 sans murs, sur un gisement de S et de
+// P de rayon 1 (5 cellules, 200 par cellule, richesse 1,5), cœur au centre. Au plus la moitié des cellules vivantes du
+// corps sont gaines aux tics 599, 899 et 1 199 (mesuré à la tâche C1e : 5 sur 21 aux trois tics, sous la règle de C1b
+// comme sous celle-ci ; lot-c1.md § 14). Matière exacte par k à chaque tic.
+test('J3-04, décision 80 (jugement 1\') : un disque de rayon 3 sur un gisement de rayon 1, nourri 1 200 tics sans montage, a au plus la moitié de ses cellules gaines aux tics 599, 899 et 1 199 ; matière exacte par k à chaque tic', () => {
+  const W = 30, H = 30, A = [[15, 15]];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x - 15) ** 2 + (y - 15) ** 2 <= 9 && !(x === 15 && y === 15)) A.push([x, y]);
+  assert.equal(A.length, 29);
+  const monde = creerMonde({ largeur: W, hauteur: H, graine: 1, nutriments: 2 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 2;
+  const a = corps(monde, 'disque3', A);
+  for (let k = 0; k < 2; k++) poserGisement(monde, { k, x: 15, y: 15, rayon: 1, quantite: 200, richesse: 1.5, odorat: 0 });
+  const M0 = matieres(monde), vus = [];
+  for (let t = 0; t < 1200; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${monde.tic}`);
+    if ([599, 899, 1199].includes(monde.tic - 1)) {
+      const n = a.org.n;
+      let g = 0;
+      for (let r = 0; r < n; r++) g += monde.typeTissu[a.org.liste[r]] === GAINE;
+      vus.push(`${monde.tic - 1} : ${g}/${n}`);
+      assert.ok(n > 0 && 2 * g <= n, `tic ${monde.tic - 1} : ${g} gaines sur ${n} cellules`);
+    }
+  }
+  assert.equal(vus.length, 3, vus.join(' ; '));
 });
