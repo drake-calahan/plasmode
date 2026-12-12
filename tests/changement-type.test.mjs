@@ -302,6 +302,30 @@ test('J3-03, décision 73 (a) : sous le périssable de P, un chantier qui vaut e
   memeMatiere(monde, M0, 'chantier au manque');
 });
 
+// Ajouté par la décision 77 du J3 (§ 0.12 ; mineur m1 de contre-c1c.md) : la grandeur de l'appétit de type sous le
+// périssable. Le plafond de la fin du transport ramène le chantier au manque exact, et l'essai d'au-dessus ne lit que
+// l'ouverture du chantier : un appétit qui divisait par 1 − perteK (le taux par seconde, dix fois trop) au lieu de
+// 1 − perte·dt passait tous les essais. Ici, sur un tic, ce que l'appétit tire vers le chantier (travail.dT, le terme
+// d'épaississement du nutriment P, le dernier résolu) contre le calcul, à 1e-12 : sans croissance (cible = 0), dT =
+// (0,5·m / (1 − perte[P]·dt)) / tauTissu ; sans périssable, la division par 1. Mutation qui doit le faire échouer :
+// « perteK au lieu de perte·dt » à l'appel de l'appétit (transport.js).
+test('J3-03, décision 77 : sous le périssable de P, l\'appétit de type d\'une cellule en demande tire, sur un tic, (0,5·m / (1 − perte·dt)) / tauTissu ; sans périssable, 0,5·m / tauTissu', () => {
+  for (const sansPerte of [false, true]) {
+    const { monde, org, cs } = bande(1, { perte: sansPerte });
+    const i = cs[0];
+    assert.equal(org.P.perte[1] > 0, !sansPerte);
+    demander(monde, i, ORGANE);
+    monde.cible[i] = 0; monde.front[i] = 0; monde.phi[1][i] = 1;
+    monde.chantier[1][i] = 0;   // (le chantier vide : ouvert)
+    const m = monde.m[i];
+    transporter(monde);
+    assert.ok(monde.travail.dT instanceof Float64Array, 'monde.travail.dT');
+    assert.equal(org.liste[0], i);
+    const attendu = (0.5 * m / (1 - org.P.perte[1] * monde.dt)) / org.P.tauTissu;
+    assert.ok(proche(monde.travail.dT[0], attendu), `perte ${org.P.perte[1]} : appétit de type ${monde.travail.dT[0]} contre ${attendu}`);
+  }
+});
+
 // Ajouté par la décision 73 (h) du J3 (le signe de mtEcart dans manqueType) : les deux essais de 2239e9d prennent le signe
 // changé dans manqueType et à l'appel de l'appétit, mais non à l'appel de la fin du transport (le plafond du chantier),
 // qui passait les essais (mutation de la tâche C1c). Le plafond est joué seul ici, des deux signes de l'écart, sans

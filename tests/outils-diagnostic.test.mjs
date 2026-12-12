@@ -162,3 +162,47 @@ test('fumée : tools/bilan-t5.mjs (tâche T5, décision 72) lit un relevé à la
     assert.deepEqual([r4.j238dix, r4.scripte.parties, r4.scripte.victoires, r4.regle.startsWith('arrêt')], ['9/10', 11, 9, true]);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+// Décisions 77 et 78 (f) du J3 : la sonde de la gaine (tools/sondes/gaine.mjs), qui donne le tableau de lot-c1.md § 12.5
+// et celui de la tâche C1d (§ 13), est versée au dépôt avec cet essai de fumée. Il vérifie la forme et les bornes de ce
+// qu'elle rend sur des parties courtes (--court), pas une mesure : les cinq scènes dessinées, puis Éveil et la bande de
+// 3 000 tics ; chaque compte de cellules entre 0 et n ; les inclusions que les critères imposent (D > max(25 ; Dmax/2)
+// est plus étroit que D > max(25 ; Dmax/4), lui-même plus étroit que D > Dmax/4 et que D > 25 ; le candidat (iii) est
+// dans D > 25 et dans les troncs ; un candidat avec la qualité des voisines est dans le candidat seul) ; --sans-
+// structures rend c3 = 0 et les mêmes colonnes ailleurs ; un argument inconnu rend un usage et le code 2. Mutations qui
+// le font échouer (vues dans la tâche C1d) : les seuils de c1 et c2 permutés ; c3 compté hors des troncs ; une scène
+// oubliée.
+test('fumée : tools/sondes/gaine.mjs (décision 77) mesure les critères de la gaine sur les six scènes (--court) : une ligne JSON par échantillon, comptes bornés et emboîtés', { timeout: 180000 }, () => {
+  const lire = args => {
+    const r = noeud(['tools/sondes/gaine.mjs', RACINE, ...args, '--court', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim().split('\n').map(l => JSON.parse(l));
+  };
+  const scenes = lire(['scenes']);
+  assert.deepEqual([...new Set(scenes.map(l => l.scene))], ['bande-nourrie', 'front-1col', 'front-2col', 'plaque', 'disque-r5']);
+  const eveil = lire(['eveil']), bande = lire(['bande']);
+  assert.deepEqual([eveil.length, new Set(eveil.map(l => l.scene)).size, eveil[0].scene], [2, 1, 'eveil']);
+  assert.deepEqual([bande.length, bande[0].scene], [3, 'bande-3000']);
+  for (const l of [...scenes, ...eveil, ...bande]) {
+    const quoi = `${l.scene}, tic ${l.tic}`;
+    assert.ok(Number.isInteger(l.n) && l.n > 0 && Number.isFinite(l.Dmax) && l.Dmax >= 0, quoi);
+    for (const k of ['ancien', 'regle73d', 'dRel', 'qm', 'd25', 'c1', 'c2', 'c3', 'c1Q', 'c2Q', 'c3Q', 'gaines', 'greniers', 'troncs'])
+      assert.ok(Number.isInteger(l[k]) && l[k] >= 0 && l[k] <= l.n, `${quoi} : ${k} = ${l[k]} sur ${l.n}`);
+    assert.ok(l.c2 <= l.c1 && l.c1 <= l.dRel && l.c1 <= l.d25, `${quoi} : c2 ⊂ c1 ⊂ (D > Dmax/4) ∩ (D > 25)`);
+    assert.ok(l.c3 <= l.d25 && l.c3 <= l.troncs, `${quoi} : c3 ⊂ (D > 25) ∩ troncs`);
+    assert.ok(l.c1Q <= l.c1 && l.c2Q <= l.c2 && l.c3Q <= l.c3, `${quoi} : la qualité des voisines retranche`);
+    assert.ok(l.dRel <= l.regle73d && l.qm <= l.regle73d && l.d25 <= l.ancien && l.qm <= l.ancien, quoi);
+    for (const k of ['dRel', 'd25', 'c1', 'c2']) assert.ok(l.aretes[k] >= 0 && l.aretes[k] <= 100, `${quoi} : arêtes ${k}`);
+  }
+  const sans = lire(['scenes', '--sans-structures']);
+  assert.equal(sans.length, scenes.length);
+  sans.forEach((l, r) => {
+    assert.equal(l.c3, 0);
+    for (const k of ['n', 'Dmax', 'ancien', 'regle73d', 'c1', 'c2', 'c1Q', 'c2Q', 'gaines']) assert.equal(l[k], scenes[r][k], `${l.scene}, tic ${l.tic} : ${k} sans les structures`);
+  });
+  const div = lire(['scenes', '--diviseur=3']);
+  for (const l of div) assert.ok(l.c2 <= l.cx && l.cx <= l.c1 && l.cxQ <= l.cx, `${l.scene}, tic ${l.tic} : Dmax/3 entre Dmax/2 et Dmax/4`);
+  const faux = noeud(['tools/sondes/gaine.mjs', RACINE, 'nulle-part']);
+  assert.equal(faux.status, 2);
+  assert.match(faux.stderr, /usage/);
+});
