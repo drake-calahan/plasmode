@@ -503,8 +503,8 @@ test('fumée : tools/sondes/tissus-c1b.mjs (décision 81 b) rejoue les sondes de
 // une copie à 4ba0478) est versé sous tools/sondes/sonde-cran-d91b.mjs (décision 78 f du J3) : poserSonde(texte) pose le
 // patch dans le texte d'objectifs.js (chaque motif une fois, sinon une erreur), et la ligne de commande le pose dans une
 // copie jetable puis joue J2-07 au Détour (variante avec) graine par graine. La fumée lit la pose sur un texte qui porte
-// les deux motifs, le refus d'un texte qui ne les porte pas (le objectifs.js d'aujourd'hui, changé depuis 4ba0478), et
-// les codes de sortie (usage, dépôt lui-même refusé). Mutations qui la font échouer : un motif oublié ; le dépôt accepté.
+// les deux motifs, le refus d'un texte qui ne les porte pas (ou qui la porte déjà), et les codes de sortie (usage, dépôt
+// lui-même refusé). Mutations qui la font échouer : un motif oublié ; le dépôt accepté.
 test('fumée : tools/sondes/sonde-cran-d91b.mjs (décision 93 c du J2, contre-d91b-corrections mineur 1) pose le patch de la sonde du cran, refuse un objectifs.js sans ses motifs et le dépôt lui-même', async () => {
   const chemin = new URL('../tools/sondes/sonde-cran-d91b.mjs', import.meta.url);
   const { poserSonde, MOTIFS_SONDE } = await import(chemin.href);
@@ -514,7 +514,11 @@ test('fumée : tools/sondes/sonde-cran-d91b.mjs (décision 93 c du J2, contre-d9
   assert.match(pose, /globalThis\.__sonde/); assert.match(pose, /function estimerRelieBase\(monde, L, ob, o, c, H, forcer\) \{/);
   assert.match(pose, /if \(forcer\) apres = 1;/);
   assert.throws(() => poserSonde(pose), /motif/, 'une seconde pose est refusée');
-  assert.throws(() => poserSonde(readFileSync(new URL('../src/logique/lieux/objectifs.js', import.meta.url), 'utf8')), /motif/, 'objectifs.js d\'aujourd\'hui : refusé');
+  // Refondu une fois, avant le code : objectifs.js d'aujourd'hui porte encore les deux motifs (le cran y est valu depuis
+  // 4ba0478), si bien que la pose ne le refuse pas ; la ligne de commande refuse une copie qui n'est pas à 4ba0478. Forme
+  // d'avant :
+  //   assert.throws(() => poserSonde(readFileSync(new URL('../src/logique/lieux/objectifs.js', import.meta.url), 'utf8')), /motif/, 'objectifs.js d\'aujourd\'hui : refusé');
+  for (const m of MOTIFS_SONDE) assert.throws(() => poserSonde(texte.replace(m, '')), /motif/, `sans le motif ${JSON.stringify(m)} : refusé`);
   assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs']).status, 2, 'usage');
   assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE, '--graines=x']).status, 2);
