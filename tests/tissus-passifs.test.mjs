@@ -272,6 +272,51 @@ test('J3-04, décision 73 (c) : au passage, les demandes de cuirasse et de greni
 // absorbe), pour que les essais du point 3 tiennent ce que la règle lit ; sans tableau absorbe, l'étape d'avant.
 const usageTenu = (m, i, u) => u + (m.travail.absorbe ? m.travail.absorbe[i] : 0);
 
+// Décision 73 (h) du J3 (contre-c1b-b.md, n1) : la mutation qui, au contact, divise sansContact par 2 au lieu de le
+// remettre à 0 passait l'essai d'au-dessus, dont le contact repris dure 200 tics (20 pas) : le compteur y retombait à 0.
+// Ici le contact n'est repris qu'un seul pas (10 tics, un seul tic ≡ 1) après 280 tics sans contact : sansContact doit
+// revenir à 0, et la cuirasse rester jusqu'à 300 tics sans contact comptés depuis la nouvelle coupure.
+test('J3-04, point 2 : un contact repris un seul pas (10 tics) après 280 tics sans contact remet sansContact à 0 ; la cuirasse reste 290 tics après la nouvelle coupure et revient à l\'ordinaire après 300', () => sansMorsure(() => {
+  const { monde, a, b } = sceneFront();
+  const M0 = matieres(monde), joue = (n, quoi, f) => {
+    for (let t = 0; t < n; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `${quoi}, tic ${monde.tic}`); if (f) f(); }
+  };
+  let t = 0;
+  while (!a.cs.every(i => monde.typeTissu[i] === CUIRASSE) && t++ < 600) joue(1, 'contact');
+  assert.ok(a.cs.every(i => monde.typeTissu[i] === CUIRASSE), 'le front devient cuirasse');
+  // l'avancée jusqu'à un tic ≡ 2 (juste après un contact) pour des fenêtres de pas entiers
+  while (monde.tic % 10 !== 2) joue(1, 'contact');
+  const souche = b.org.etatJ2.souche;
+  const cuirasse = quoi => () => { for (const i of a.cs) assert.equal(monde.typeTissu[i], CUIRASSE, `${quoi}, tic ${monde.tic} : le front reste cuirasse`); };
+  b.org.etatJ2.souche = a.org.etatJ2.souche;
+  joue(280, 'contact coupé', cuirasse('contact coupé'));
+  for (const i of a.cs) assert.equal(monde.sansContact[i], 280, '280 tics sans contact (28 pas)');
+  b.org.etatJ2.souche = souche;
+  joue(10, 'contact repris un pas', cuirasse('contact repris un pas'));
+  for (const i of a.cs) assert.deepEqual([monde.sansContact[i], monde.stress[i]], [0, 10], 'un seul pas de contact : sansContact remis à 0, stress à 10');
+  b.org.etatJ2.souche = a.org.etatJ2.souche;
+  joue(290, 'contact coupé de nouveau', cuirasse('contact coupé de nouveau'));
+  for (const i of a.cs) assert.equal(monde.sansContact[i], 290);
+  // le retour : au premier passage qui suit 300 tics sans contact
+  let retour = -1;
+  for (let n = 0; n < 30 && retour < 0; n++) { joue(1, 'retour'); if (a.cs.every(i => monde.typeTissu[i] !== CUIRASSE)) retour = monde.tic - 1; }
+  assert.ok(retour > 0, 'la cuirasse revient à l\'ordinaire');
+  for (const i of a.cs) assert.ok(monde.sansContact[i] >= 300, `retour après 300 tics sans contact (${monde.sansContact[i]})`);
+}));
+
+// Ajouté après le code de la décision 73 (c) (mutation de la tâche C1c qui survivait : le retrait suivi d'un « continue »).
+// Choix de la tâche C1c (au directeur) : la cellule dont la demande est retirée est sans demande, et elle est évaluée au
+// même passage, comme toute cellule sans demande.
+test('J3-04, décision 73 (c) : une cellule dont la demande de cuirasse est retirée (stress revenu à 0) et qui remplit la condition du grenier devient grenier au même passage', () => {
+  const { monde, a } = sceneBande();
+  for (const i of a.cs) { monde.grenierT[i] = 600; monde.usage[i] = 0.02; }
+  const i = a.cs[3];
+  monde.typeCible[i] = CUIRASSE; monde.stress[i] = 0;
+  monde.tic = 9;
+  TISSU.tissusPassifs(monde);
+  assert.deepEqual([monde.typeTissu[i], monde.typeCible[i]], [GRENIER, AUCUNE], 'retirée, puis grenier au même passage');
+});
+
 // ---- la bande du grenier : 8 cellules en ligne, y = 2, x de 2 à 9, sur des gisements de S et de P ----
 function sceneBande() {
   const A = [];
@@ -347,6 +392,51 @@ test('J3-04, décision 73 (e) : la bande sur ses gisements, veines tenues (D = 1
   assert.ok(premier, 'un grenier');
   assert.equal(premier.tic, 599, 'au passage qui suit 600 tics d\'usage hors absorption sous use0');
   assert.ok(premier.apres.filter(c => c.type === GRENIER).length >= 4, `au moins la moitié de la bande : ${premier.apres.map(c => c.type)}`);
+});
+
+// Ajoutés après le code de la décision 73 (e) (mutations de la tâche C1c qui survivaient : le retour du grenier sur
+// l'usage lu ; le tableau absorbe jamais remis à 0 ; absorbe sans le poids du flux).
+test('J3-04, décision 73 (e) : la bande devenue grenier sur ses gisements, veines tenues, le reste 300 tics : son retour lit aussi l\'usage hors absorption (l\'usage lu, absorption comprise, passe useH)', () => {
+  const { monde, a } = sceneBande();
+  apres(monde, 'veines', 'veineTenue', m => {
+    for (const i of a.cs) for (let d = 0; d < 8; d++) if (m.proprio[i + m.voisin[d]] === a.org.id) { const e = arete(m, i, d); m.D[e] = 1; m.Qm[0][e] = 0; m.Qm[1][e] = 0; }
+  });
+  const M0 = matieres(monde);
+  for (let t = 0; t < 600; t++) { avancer(monde); monde.evenements.length = 0; }
+  const greniers = a.cs.filter(i => monde.typeTissu[i] === GRENIER);
+  assert.ok(greniers.length >= 4, `des greniers au tic 600 : ${a.cs.map(i => monde.typeTissu[i])}`);
+  let luAuDessus = false;
+  for (let t = 0; t < 300; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${monde.tic}`);
+    for (const i of greniers) { assert.equal(monde.typeTissu[i], GRENIER, `tic ${monde.tic} : le grenier reste`); if (monde.usage[i] > 0.1) luAuDessus = true; }
+  }
+  assert.ok(luAuDessus, 'l\'usage lu, absorption comprise, passe useH pendant ces 300 tics');
+});
+
+test('J3-04, décision 73 (e) : à chaque tic, le tableau de travail absorbe vaut, pour chaque cellule, Σk poidsFlux[k] × absorbé[k] / dt (l\'absorbé lu sur la baisse du sol), sous des poids du flux différents (1 ; 0,5)', () => {
+  const A = [];
+  for (let x = 2; x <= 9; x++) A.push([x, 2]);
+  const monde = mondeClos(12, 5, A);
+  gisements(monde, A);
+  const org = creerCorps(monde, { nom: 'bande', joueur: true, surcharges: { gExploratrice: 0, perte: [0, 0], poidsFlux: [1, 0.5] } });
+  const cs = A.map(([x, y]) => y * monde.L + x);
+  for (const i of cs) { assert.ok(naitre(monde, org, i, 1)); monde.phi[0][i] = 1; monde.phi[1][i] = 1; }
+  placerCoeur(monde, org, cs[0]);
+  assert.deepEqual(Array.from(org.P.poidsFlux), [1, 0.5]);
+  let vu = 0;
+  for (let t = 0; t < 60; t++) {
+    const avant = monde.reserve.map(r => Float64Array.from(r));
+    avancer(monde); monde.evenements.length = 0;
+    assert.ok(monde.travail.absorbe instanceof Float64Array, 'monde.travail.absorbe');
+    for (const i of cs) {
+      let att = 0;
+      for (let k = 0; k < 2; k++) att += org.P.poidsFlux[k] * (avant[k][i] - monde.reserve[k][i]) / monde.dt;
+      assert.ok(Math.abs(monde.travail.absorbe[i] - att) <= 1e-9 * Math.max(1, att), `tic ${monde.tic}, cellule ${i} : absorbe ${monde.travail.absorbe[i]} contre ${att}`);
+      if (att > 0) vu++;
+    }
+  }
+  assert.ok(vu > 0, 'de l\'absorption');
 });
 
 test('J3-04, décision 73 (e) : un grenier vient dans un corps nourri sans montage (un disque de rayon 5 sur un gisement de S et de P de rayon 2, 3 000 tics) ; matière exacte par k à chaque tic', () => {

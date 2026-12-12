@@ -284,6 +284,58 @@ test('J3-03, décision 73 (a) : sous le périssable de P, une cellule dont le ch
   }
 });
 
+// Ajouté après le code de la décision 73 (a) (mutation de la tâche C1c qui survivait : la division ôtée de l'appétit du
+// chantier, seule la fin du transport la gardant). Un chantier qui vaut exactement le manque doit rester ouvert : sous le
+// périssable, il ne le couvrirait plus après perirHorsTissu, et la demande attendrait un tic de plus.
+test('J3-03, décision 73 (a) : sous le périssable de P, un chantier qui vaut exactement le manque tire encore du P (l\'appétit lit le besoin divisé par 1 − perte·dt) et couvre le manque après le périssable ; la demande est servie au tic même', () => {
+  const { monde, org, cs } = bande(1, { perte: false });
+  const i = cs[0];
+  assert.ok(org.P.perte[1] > 0);
+  demander(monde, i, ORGANE);
+  monde.cible[i] = 0; monde.front[i] = 0; monde.phi[1][i] = 1;
+  monde.chantier[1][i] = 0.5 * monde.m[i];
+  const M0 = matieres(monde);
+  transporter(monde);
+  assert.ok(proche(monde.chantier[1][i], 0.5 * monde.m[i]), `chantier de P après le périssable ${monde.chantier[1][i]} contre le manque ${0.5 * monde.m[i]}`);
+  changer(monde);
+  assert.equal(monde.typeTissu[i], ORGANE);
+  memeMatiere(monde, M0, 'chantier au manque');
+});
+
+// Ajouté par la décision 73 (h) du J3 (le signe de mtEcart dans manqueType) : les deux essais de 2239e9d prennent le signe
+// changé dans manqueType et à l'appel de l'appétit, mais non à l'appel de la fin du transport (le plafond du chantier),
+// qui passait les essais (mutation de la tâche C1c). Le plafond est joué seul ici, des deux signes de l'écart, sans
+// périssable : le chantier qui déborde est ramené exactement au manque, max(0 ; SC[cible]·m − mtEcart).
+test('J3-03, décision 73 (h) : à la fin du transport, un chantier qui déborde est ramené exactement au manque du type demandé, des deux signes de mtEcart (allèle S 1,8 : 0,3·m de S ; cuirasse vers organe : 0 de P)', () => {
+  // sous l'allèle S 1,8, une cellule ordinaire de l'ancienne composition (mtEcart[S] = −0,3·m) qui demande l'organe
+  {
+    const { monde, org, cs } = bande(1);
+    const i = cs[0];
+    assert.ok(TISSU.changerComposition(monde, org, [1.8, 0]));
+    demander(monde, i, ORGANE);
+    monde.cible[i] = 0; monde.front[i] = 0; monde.phi[0][i] = 1; monde.phi[1][i] = 1;
+    monde.chantier[0][i] = 3; monde.chantier[1][i] = 3;
+    const M0 = matieres(monde);
+    transporter(monde);
+    assert.ok(proche(monde.chantier[0][i], 0.3 * monde.m[i]), `chantier de S ${monde.chantier[0][i]} contre 0,3·m = ${0.3 * monde.m[i]}`);
+    assert.ok(proche(monde.chantier[1][i], 0.5 * monde.m[i]), `chantier de P ${monde.chantier[1][i]} contre 0,5·m`);
+    memeMatiere(monde, M0, 'allèle');
+  }
+  // une cuirasse (mtEcart[P] = m) qui demande l'organe : aucun manque de P, le chantier de P est rendu au stock
+  {
+    const { monde, cs } = bande(1);
+    const i = cs[0];
+    poser(monde, i, CUIRASSE);
+    demander(monde, i, ORGANE);
+    monde.cible[i] = 0; monde.front[i] = 0; monde.phi[1][i] = 1;
+    monde.chantier[1][i] = 3;
+    const M0 = matieres(monde);
+    transporter(monde);
+    assert.equal(monde.chantier[1][i], 0, `chantier de P ${monde.chantier[1][i]} contre 0`);
+    memeMatiere(monde, M0, 'cuirasse');
+  }
+});
+
 test('J3-03, décision 73 (a) : sous le périssable de P (0,0174), la bande nourrie qui demande l\'organe le devient, par l\'appétit de son chantier ; matière exacte par k à chaque tic et mt = comp(type) × m', () => {
   const b = bandeNourrie(false), { monde, org, cs } = b;
   assert.ok(org.P.perte[1] > 0);
