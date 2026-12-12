@@ -959,6 +959,11 @@ tic 899 : 5/21 ; tic 1199 : 5/21 : tenu » (au plus 10,5 cellules sur 21 exigée
 **(1') est tenu par (i)** : la décision 80 adopte (i). Le disque perd 8 de ses 29 cellules entre les tics 199 et 299 et
 garde ensuite 21 cellules ; 12 d'entre elles deviennent grenier au passage du tic 599, sans montage.
 
+Errata du 12/12/2026 (décision 84 b du J3, tâche E1b ; m4 de contre-c1e) : la branche « c1b » de
+tools/sondes/gaine-candidat.mjs est retirée de l'outil ; la colonne « Gaines, candidat (i) » se rejoue avec l'outil de
+d78e196 (`git show d78e196:tools/sondes/gaine-candidat.mjs > <fichier>`, puis `node <fichier> <copie de c1a4b50> i`) ;
+l'outil de la tête refuse une copie à la règle de C1b (code 1).
+
 ### 14.3 La règle (i) écrite
 
 - **tissu.js, `tissusPassifs`** : dans la boucle de chaque organisme, `qGaine[i]` reçoit d'abord le plus fort D des
