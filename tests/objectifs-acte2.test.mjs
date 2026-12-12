@@ -209,6 +209,23 @@ test('J3-62 (1, 4) : sortie se décide par la position du cœur de départ ; une
   }
 });
 
+// Suite de l'essai précédent (contre-épreuve de L1, D1) : l'avancement de `sortie`, 1 − L/L0, se mesure entre les murs. Le
+// cœur de départ posé dans le couloir, en (62, 52) (état fabriqué) : L = 11 (premier pas dehors en (73, 52)), L0 = 21 ;
+// une case vidée devant lui, en (64, 52), la branche au-delà restant au joueur, ne change ni L ni l'avancement (un parcours
+// que les cases d'un organisme barrent rendrait « aucun chemin », et un avancement nul).
+test('J3-62 (1) : l\'avancement de sortie se mesure entre les murs : une case vidée devant le cœur, la branche au-delà au joueur, ne le change pas', () => {
+  const { monde, org, L } = couloirSortie({ type: 'sortie', zone: { cx: 52, cy: 52, rayon: 20 } });
+  const cl = monde.L, H = COEUR.coeurDeDepart(org);
+  for (let x = 53; x <= 90; x++) { const i = 52 * cl + x; if (monde.proprio[i] === 0) naitre(monde, org, i, 1); }
+  monde.tissu[H.cellule] = 0; H.cellule = 52 * cl + 62; monde.tissu[H.cellule] = 1;
+  assert.equal(a(monde, 10).etat, 'enCours');
+  const attendu = Math.floor(1000 * (1 - 11 / 21));
+  assert.equal(L.etatObjectif.progres, attendu, 'L = 11 pour L0 = 21');
+  assert.ok(retirer(monde, 52 * cl + 64), 'la case (64, 52) vidée');
+  assert.equal(a(monde, 20).etat, 'enCours');
+  assert.equal(L.etatObjectif.progres, attendu, 'la coupe devant le cœur ne change pas L');
+});
+
 test('J3-62 (1, 5) : rive tient au seuil (± 1 cellule) et remet son compteur à 0 dès qu\'une évaluation manque', () => {
   const zone = { x0: 40, y0: 40, x1: 51, y1: 64 };
   const dans = (monde, i) => { const x = i % monde.L, y = (i / monde.L) | 0; return x >= zone.x0 && x <= zone.x1 && y >= zone.y0 && y <= zone.y1; };

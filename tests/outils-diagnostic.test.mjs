@@ -417,13 +417,18 @@ test('fumée : tools/sondes/mutations-e1.mjs (décision 86 j, lot E1) porte M1 �
 // Décisions 78 (f) et 86 (j) du J3, lot L1 : le script des mutations du lot L1 (J3-61 a à e, J3-62 a à e, J3-83 a à d),
 // versé au dépôt parce que le rapport lot-l1.md en cite les chiffres. Hors réseau : --verifier compte chaque motif dans les
 // sources du dépôt (1 attendu), sans rien muter ; le dépôt lui-même est refusé pour une vraie passe (code 2), comme un
-// usage faux. Mutations qui font échouer l'essai : le script absent ; un motif qui ne se trouve plus ; une des quatorze
+// usage faux. Mutations qui font échouer l'essai : le script absent ; un motif qui ne se trouve plus ; une des dix-neuf
 // mutations ôtée ; le dépôt accepté.
-test('fumée : tools/sondes/mutations-l1.mjs (lot L1) porte les quatorze mutations des J3-61, J3-62 et J3-83, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+// Refonte après la contre-épreuve de L1 (contre-l1.md, D1, m1 à m3) : la sonde porte aussi les cinq mutations qui
+// survivaient ou que D1 nomme, S61f (repose d'un sel encore actif ôtée, C8), S61g (perte d'autodigestion hors des Pertes,
+// C11), O62f (sortie : un chemin introuvable lu comme une victoire), O62g (sortie : L par ouverte(), les cases d'un
+// organisme barrent) et D83e (prix pris avant de savoir la case libre, C4). Forme d'avant : le titre « porte les quatorze
+// mutations des J3-61, J3-62 et J3-83 » et la liste des quatorze, S61a à S61e, O62a à O62e, D83a à D83d.
+test('fumée : tools/sondes/mutations-l1.mjs (lot L1) porte les dix-neuf mutations des J3-61, J3-62 et J3-83, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-l1.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  const ids = ['S61a', 'S61b', 'S61c', 'S61d', 'S61e', 'O62a', 'O62b', 'O62c', 'O62d', 'O62e', 'D83a', 'D83b', 'D83c', 'D83d'];
+  const ids = ['S61a', 'S61b', 'S61c', 'S61d', 'S61e', 'S61f', 'S61g', 'O62a', 'O62b', 'O62c', 'O62d', 'O62e', 'O62f', 'O62g', 'D83a', 'D83b', 'D83c', 'D83d', 'D83e'];
   assert.deepEqual(l.map(x => x.id), ids);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
