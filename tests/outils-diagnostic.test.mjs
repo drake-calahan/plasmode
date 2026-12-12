@@ -8,11 +8,11 @@
 // --refiger qui touche autre chose que les empreintes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const noeud = (args, opts = {}) => spawnSync(process.execPath, args, { cwd: RACINE, encoding: 'utf8', timeout: 120000, ...opts });
@@ -391,4 +391,108 @@ test('fumée : tools/sondes/mutations-i1.mjs (décision 78 f, lot I1) trouve cha
   const d = noeud(['tools/sondes/mutations-i1.mjs', RACINE]);
   assert.equal(d.status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/mutations-i1.mjs']).status, 2);
+});
+
+// Décision 80 du J3 (tâche C1e) : le jugement (1') de la gaine se refait sur un petit corps nourri à deux dimensions, un
+// disque de rayon 3 (29 cellules) posé sur un gisement de S et de P de rayon 1 (5 cellules), nourri 1 200 tics, sans
+// montage ; au plus la moitié de ses cellules sont gaines aux tics 599, 899 et 1 199. La sonde de la gaine le dessine
+// (mode disque3) : une ligne de scène, un échantillon tous les 100 tics, puis, sans --court, la ligne du jugement (1').
+// L'essai lit la forme et la scène (29 cellules au départ, gisement de 5 cellules, 3 échantillons sous --court), pas la
+// mesure. Mutations qui le font échouer : le mode absent ; un disque de rayon 2 ou 4 ; un gisement de rayon 0 ou 2.
+test('fumée : tools/sondes/gaine.mjs disque3 (décision 80) dessine le disque de rayon 3 sur un gisement de rayon 1, nourri sans montage, et l\'échantillonne tous les 100 tics (--court)', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/gaine.mjs', RACINE, 'disque3', '--court', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const [tete, ...l] = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual([tete.scene, tete.cellules, tete.gisement, tete.tics], ['disque-r3', 29, 5, 1200], JSON.stringify(tete));
+  assert.deepEqual(l.map(x => [x.scene, x.tic]), [['disque-r3', 99], ['disque-r3', 199], ['disque-r3', 299]]);
+  assert.equal(l[0].n, 29, 'le disque entier au premier échantillon');
+  for (const x of l) for (const k of ['gaines', 'greniers', 'c1', 'c2', 'ancien']) assert.ok(Number.isInteger(x[k]) && x[k] >= 0 && x[k] <= x.n, `tic ${x.tic} : ${k} = ${x[k]}`);
+  assert.ok(!l.some(x => x.jugement), 'pas de jugement sous --court');
+  const texte = noeud(['tools/sondes/gaine.mjs', RACINE, 'disque3', '--court']);
+  assert.equal(texte.status, 0, texte.stderr);
+  assert.match(texte.stdout.split('\n')[1], /^disque-r3\ttic 99\tn 29\t/);
+});
+
+// Mineur m1 de contre-c1d.md (décision 80 du J3) : l'essai de fumée de tools/sondes/gaine-candidat.mjs garde aussi le
+// comptage des gaines réelles. Sur une copie de src/ réécrite par l'outil pour (i) et (ii), tissusPassifs est appelé une
+// fois sur deux plaques 3 × 3 closes, de deux organismes : la première, aux arêtes internes à D = 200 (Dmax = 200), la
+// seconde aux arêtes à D = 22, sauf une à D = 40 (Dmax = 40 : Dmax/4 = 10 et Dmax/2 = 20, sous 25). Attendu : 9 gaines
+// dans la première (200 > max(25 ; 50) et > max(25 ; 100)), 2 dans la seconde (les deux bouts de l'arête à 40 : seuil
+// max(25 ; Dmax/x) = 25 ; les arêtes à 22 restent sous lui). Mutations qui le font échouer (contre-c1d.md § 5) : les
+// branches du seuil permutées, D > min(25 ; Dmax/x) (la seconde plaque entière, 9) ; Dmax jamais remis à 0 (déclaré au
+// niveau du module, ou une fois pour tous les organismes : la seconde plaque lit Dmax = 200, aucune gaine).
+test('fumée : tools/sondes/gaine-candidat.mjs (m1 de contre-c1d, décision 80) : les copies (i) et (ii) comptent les gaines réelles, Dmax par organisme et seuil max(25 ; Dmax/x)', async () => {
+  for (const c of ['i', 'ii']) {
+    const d = mkdtempSync(join(tmpdir(), `gaine-reelle-${c}-`));
+    try {
+      cpSync(join(RACINE, 'src'), join(d, 'src'), { recursive: true });
+      const r = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(r.status, 0, r.stderr);
+      const u = f => pathToFileURL(join(d, 'src/logique', f)).href;
+      const { creerMonde, arete } = await import(u('monde.js'));
+      const { installerRegles } = await import(u('regles.js'));
+      const { creerCorps, naitre } = await import(u('corps.js'));
+      const { placerCoeur } = await import(u('coeur.js'));
+      const { tissusPassifs } = await import(u('tissu.js'));
+      const W = 12, H = 7, A = [], B = [];
+      for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) { A.push([x, y]); B.push([x + 5, y]); }
+      const monde = creerMonde({ largeur: W, hauteur: H, graine: 1, nutriments: 2 });
+      for (let i = 0; i < W * H; i++) monde.mur[i] = 1;
+      for (const [x, y] of [...A, ...B]) monde.mur[y * W + x] = 0;
+      installerRegles(monde, { structures: false });
+      monde.etat.acte = 2;
+      const poser = (nom, cel, joueur) => {
+        const org = creerCorps(monde, { nom, joueur, surcharges: { gExploratrice: 0, perte: [0, 0] } });
+        const cs = cel.map(([x, y]) => y * W + x);
+        for (const i of cs) assert.ok(naitre(monde, org, i, 1));
+        placerCoeur(monde, org, cs[0]);
+        return { org, cs };
+      };
+      const a = poser('grande', A, true), b = poser('petite', B, false);
+      const i0 = 2 * W + 7, j0 = 2 * W + 8;
+      const tenir = (o, f) => { for (const i of o.cs) for (let k = 0; k < 8; k++) { const j = i + monde.voisin[k]; if (monde.proprio[j] === o.org.id) monde.D[arete(monde, i, k)] = f(i, j); } };
+      tenir(a, () => 200);
+      tenir(b, (i, j) => ((i === i0 && j === j0) || (i === j0 && j === i0) ? 40 : 22));
+      monde.tic = 9;
+      tissusPassifs(monde);
+      const gaines = o => o.cs.filter(i => monde.typeTissu[i] === 6).length;
+      assert.deepEqual([gaines(a), gaines(b)], [9, 2], `${c} : gaines des deux plaques`);
+      assert.deepEqual(b.cs.filter(i => monde.typeTissu[i] === 6), [i0, j0], `${c} : les deux bouts de l'arête à D = 40`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
+});
+
+// Décision 81 (b) du J3 (tâche C1e) : les sondes de la tâche C1b (lot-c1.md § 10.5 : mesures-j304, grenier, grenier2,
+// blocage et blocage2), retrouvées au scratchpad, versées au dépôt en un outil, tools/sondes/tissus-c1b.mjs. L'essai lit
+// la forme de ce qu'il rend (--json) et son code de sortie (2 sur un usage faux), pas la mesure. Mutations qui le font
+// échouer : la sonde absente ; un mode oublié de « tout » ; un champ ôté d'une ligne ; un mode inconnu accepté.
+test('fumée : tools/sondes/tissus-c1b.mjs (décision 81 b) rejoue les sondes de C1b : front mince, front épais et bande nourrie (j304), bandes du grenier, blocage du périssable', { timeout: 180000 }, () => {
+  const r = noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'tout', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), par = m => l.filter(x => x.mode === m);
+  assert.deepEqual([...new Set(l.map(x => x.mode))], ['j304', 'grenier', 'grenier2', 'blocage', 'blocage2']);
+  const j = par('j304');
+  assert.deepEqual(j.map(x => x.partie), ['a', 'b', 'b', 'b', 'b', 'c']);
+  assert.ok(entierTic(j[0].demande, 600) && entierTic(j[0].cuirasses, 600) && j[0].types.length === 6);
+  assert.deepEqual(j.slice(1, 5).map(x => x.epaisseur), [1, 2, 3, 5]);
+  for (const x of j.slice(1, 5)) assert.ok(Number.isInteger(x.contact) && Number.isInteger(x.cuirasses) && x.Q.length === x.contact && x.Q.every(Number.isFinite));
+  assert.ok(entierTic(j[5].premiereGaine, 300) && Number.isInteger(j[5].gaines) && Number.isFinite(j[5].Dmax) && Number.isFinite(j[5].usageMin));
+  const g = par('grenier');
+  assert.deepEqual(g.map(x => x.t), Array.from({ length: 14 }, (_, k) => 50 * k + 9));
+  for (const x of g) assert.ok(x.usage.length === 8 && x.usage.every(Number.isFinite) && Number.isFinite(x.m) && Array.isArray(x.repu));
+  const g2 = par('grenier2');
+  assert.equal(g2.length, 11);
+  assert.ok(Number.isInteger(g2[0].gisement) && Number.isFinite(g2[10].maxU));
+  for (const x of g2.slice(1, 10)) assert.ok(x.usage.length === 8 && x.m.length === 8 && x.tresor.length === 2);
+  const b = par('blocage');
+  assert.deepEqual(b.map(x => x.perteP), [0, 0.0174]);
+  for (const x of b) assert.ok(entierTic(x.premier, 3000) && entierTic(x.tous, 3000) && Number.isFinite(x.ratio));
+  const b2 = par('blocage2');
+  assert.deepEqual(b2.map(x => x.t), [250, 500, 750, 1000, 1250, 1500]);
+  for (const x of b2) for (const k of ['n', 'm', 'phiP', 'sP', 'chanP', 'manque', 'solP', 'provP']) assert.ok(Number.isFinite(x[k]), `t ${x.t} : ${k}`);
+  const texte = noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'j304']);
+  assert.equal(texte.status, 0, texte.stderr);
+  assert.match(texte.stdout.split('\n')[0], /^\(a\) front mince : demande au tic -?\d+, les 6 cuirasses au tic -?\d+/);
+  assert.equal(noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'nulle-part']).status, 2);
+  assert.equal(noeud(['tools/sondes/tissus-c1b.mjs', RACINE, 'j304', '--inconnu']).status, 2);
 });
