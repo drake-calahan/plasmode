@@ -293,10 +293,17 @@ const EXCLUS = [
   // est à l'acte I et K = 1. tests/tissus-passifs.test.mjs les voit changer (liste étendue de ces trois champs neufs, rien
   // d'autre ; forme d'avant : la liste close sur champs.typeCible)
   ...['stress', 'sansContact', 'grenierT'].map(c => [`champs.${c}`, 'notion d\'après : compteur des tissus passifs de l\'acte II']),
+  // la Retenue (lot C2, J3-05 et J3-06) : le cran ne change que par la commande retenue sur une colonie, le suivi que sur
+  // une colonie ; la scène n'en a aucune. tests/retenue.test.mjs et tests/retenue-apercu.test.mjs les voient changer (liste
+  // étendue de ces deux champs neufs, rien d'autre ; forme d'avant : la liste close sur les compteurs des tissus passifs)
+  ['organismes[].retenue', 'notion d\'après : cran de la Retenue de l\'acte II'], ['organismes[].retenueSuivi', 'notion d\'après : suivi de la Retenue de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
   if (chemin === 'etatJ2.sansTache') return null;
+  // de même les entrées des colonies (lot C2, J3-05 : poserGisement en pose une par gisement, 0, il ne repousse pas) ;
+  // ajout du lot C2, forme d'avant : sansTache seul
+  if (chemin === 'etatJ2.colonieK' || chemin === 'etatJ2.colonieTaux' || chemin === 'etatJ2.sterile') return null;
   // les lignes de cicatrice (toute coupe, règle de la tâche 4 du lot 0a) : la scène coupe, elles sont donc exigées
   if (chemin.startsWith('etatJ2.cicatrices[].')) return null;
   // les accus du flux (J2-23, J2-24) : le prélèvement du cœur (crediterTresor) et le temps repu (evaluerRepu), règles du
