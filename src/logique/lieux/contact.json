@@ -15,6 +15,6 @@
   "rivales": [ { "souche": 2, "numero": 2, "depart": { "x": 92, "y": 57 }, "goutte": 40, "gisementSous": 3,
                  "jetons": 2, "humeur": 0, "genome": "sauvage",
                  "notions": ["appel", "cran", "poussee", "coupe", "morsure", "rendre", "traiter"] } ],
-  "fin": 7200, "objectif": { "type": "rivale", "souche": 2, "breche": { "x0": 78, "y0": 56, "x1": 82, "y1": 57 } },
+  "fin": 6000, "objectif": { "type": "rivale", "souche": 2, "breche": { "x0": 78, "y0": 56, "x1": 82, "y1": 57 } },
   "observateur": null, "vigilanceDepart": 0, "curiositeDepart": 1, "zonesCachees": [], "longueurCible10": 35,
   "marquesOffertes": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17], "pioche": false }
