@@ -9,6 +9,9 @@
 //   expert (tests/expert-acte2.test.mjs) : X1a le candidat deplacerCoeur ôté ; X1b le prix des pas ignoré ; X1c les pas
 //         non bornés par le trésor ; X1d la cible de plus petit L prise au plus grand ; X1e le gain de la Retenue compté
 //         au cran tenu ; X1f gardeImposee non forcée ; X1g retenueImposee qui garde les autres crans.
+// Après la contre-épreuve (docs/v2/j3/contre-a1.md) : A1j les places des critères du jalon 2 recopiées (« reference »
+// seule, D1) ; A1k l'expert fermé qui ne filtre plus la notion (C5, D2) ; A1l la notion ôtée du lieu malgré la rivale
+// (C6, D2) ; A1m le refus d'une notion sans commande connue ôté (D2) ; X1h le gain de la Retenue sous sain ôté (C8, m1).
 //
 // Usage : node tools/sondes/mutations-a1.mjs <copie> [--json] [--seules=A1a,X1b,…]
 //         node tools/sondes/mutations-a1.mjs <dépôt> --verifier [--json]
@@ -43,6 +46,14 @@ const MUTATIONS = [
     'else throw new RefusArene(`arène : option inconnue ${v}`);', 'else { /* acceptée */ }', ARENE],
   ['A1i', 'arène : une option inconnue acceptée (tools/arene-ecran.mjs)', 'tools/arene-ecran.mjs',
     'else throw new RefusArene(`arene-ecran : option inconnue ${v}`);', 'else { /* acceptée */ }', ARENE],
+  ['A1j', 'arène : les places des critères du jalon 2 recopiées (« reference » seule ; contre-épreuve, D1)', 'tools/arene.mjs',
+    'const admis = [...new Set([...LIEUX_CAMPAGNE, ...placesJ2()])];', "const admis = [...LIEUX_CAMPAGNE, 'reference'];", ARENE],
+  ['A1k', 'arène : l\'expert fermé ne filtre plus les commandes de la notion (contre-épreuve, C5)', 'tools/arene-acte2.mjs',
+    '.filter(c => !interdite(notion, c.commande));', '.filter(c => true);', ARENE],
+  ['A1l', 'arène : la notion ôtée du lieu même quand une rivale s\'en sert (contre-épreuve, C6)', 'tools/arene-acte2.mjs',
+    'if (!auJoueur) d.notions = d.notions.filter(n => n !== notion);', 'd.notions = d.notions.filter(n => n !== notion);', ARENE],
+  ['A1m', 'arène : le refus d\'une notion sans commande connue, fermée au joueur seul, ôté (contre-épreuve, D2)', 'tools/arene-acte2.mjs',
+    '  if (auJoueur && !NOTIONS_FERMABLES_AU_JOUEUR.includes(notion)) throw', '  if (false) throw', ARENE],
   ['X1a', 'expert : le candidat deplacerCoeur ôté', 'src/jeu/automates/expert.js',
     "  if (notionOuverte(monde, 'deplacerCoeur')) liste.push(...candidatsDeplacer(monde, org, opt));\n", '', EXPERT],
   ['X1b', 'expert : le prix des pas ignoré', 'src/jeu/automates/expert.js',
@@ -57,6 +68,8 @@ const MUTATIONS = [
     "const bloque = p === 'cran' ? opt.cranBloque : p === 'garde' ? opt.gardeImposee : null;", "const bloque = p === 'cran' ? opt.cranBloque : null;", EXPERT],
   ['X1g', 'expert : retenueImposee qui garde les autres crans', 'src/jeu/automates/expert.js',
     'if (cran === tenu || (opt.retenueImposee !== null && cran !== opt.retenueImposee)) continue;', 'if (cran === tenu) continue;', EXPERT],
+  ['X1h', 'expert : le gain de la Retenue sous sain ôté (contre-épreuve, C8)', 'src/logique/lieux/objectifs-acte2.js',
+    "if (commande.type === 'retenue' && (ob.type === 'stock' || ob.type === 'sain'))", "if (commande.type === 'retenue' && (ob.type === 'stock'))", EXPERT],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
