@@ -49,7 +49,8 @@ export const PLAFOND_PROVISOIRE = [40, 20, 15];
  * paie l'évolution (cahier du jalon 2, § 0.9, décision 46) : tant qu'une carte attend son expression
  * (org.etatJ2.expressionEnAttente), le plafond du cœur de départ (coeurs[0], celui que l'expression paie) monte au prix
  * de l'expression à l'acte en cours, pour son nutriment (40 S à l'acte I : evolution/expression.js, prixExpression) ; il
- * revient au plafond de l'acte une fois le prix brûlé (l'attente levée).
+ * revient au plafond de l'acte une fois le prix brûlé (l'attente levée). Trésor gonflé (lot E1b du J3) : le plafond de
+ * l'acte (ou du cœur provisoire) est multiplié par le facteur `plafondTresor` du jeu de la cellule du cœur (1,5).
  */
 export function plafondCoeur(monde, org, k, c = 0) {
   const acte = monde.etat.acte | 0;
@@ -58,7 +59,9 @@ export function plafondCoeur(monde, org, k, c = 0) {
   const H = org.etat.coeurs[c];
   // (J3-09 : à l'acte II, le plafond [s, p] du lieu, s'il en donne un : monde.etatJ2.lieu.plafond, posé par le chargeur)
   const PL = acte === 2 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafond : null;
-  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
+  const base0 = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
+  // Trésor gonflé (lot E1b du J3) : le facteur `plafondTresor` du jeu de la cellule du cœur (× 1 sauvage, × 1,5)
+  const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);
   const J = org.etatJ2;
   if (c !== 0 || J === undefined || J.expressionEnAttente === null || J.expressionEnAttente === undefined) return base;
   const prix = prixExpression(acte);
@@ -890,6 +893,24 @@ export function etapeCoeurs(monde) {
   if (neuf) composerCorps(monde);
   migrerCoeurs(monde);
   if (neuf) coeursProvisoires(monde);
+  if (monde.tic % 60 === 59) brulerTresorsGonfles(monde);
+}
+
+/**
+ * Trésor gonflé (lot E1b du J3, partie 3 § 2.4) : à chaque pouls (tics ≡ 59 mod 60, comme le pas de migration), 2 % du
+ * trésor de chaque cœur dont le jeu de la cellule porte `greffeTresor` brûlent, pour chaque nutriment (monde.brule,
+ * cumul.pertes de l'organisme).
+ */
+export function brulerTresorsGonfles(monde) {
+  const orgs = monde.organismes;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], coeurs = org.etat.coeurs;
+    for (let h = 0; h < coeurs.length; h++) {
+      const H = coeurs[h];
+      if (placeJeu(monde, org, H.cellule, PC.greffeTresor) !== 1) continue;
+      for (let k = 0; k < monde.K; k++) { const q = 0.02 * H.tresor[k]; H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q; }
+    }
+  }
 }
 
 // ---------------------------------------------------------------- morceaux, l'ancienne règle des outils (hors du tic)
