@@ -358,3 +358,23 @@ test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'ai
   ecran.cacher();
   assert.ok(!visible(role(document.body, 'aide-gestes')) && ecran.carteMontree() === null);
 });
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; contre-d92.md, défaut 7 :
+// à la souris (1 280 × 720), la rangée des 5 cartes n'était pas centrée (248 px à gauche, 50 px à droite) : elle se
+// centrait sur 4 cartes quelle que soit la largeur. La rangée se centre sur les cartes qui tiennent (toutes, si elles
+// tiennent) : à 1 280 × 720, les marges gauche et droite des 5 cartes sont égales à 1 px près ; à 823 × 707 (4 cartes
+// tiennent) et au portrait, les places ne changent pas ; 3 cartes à la souris sont centrées de même.
+// Mutation qui le fait échouer : x0 = (largeur − 4 l − 3 ECART) / 2 (la forme d'avant).
+test('décision 93 (c) du J2, contre-d92 défaut 7 : à la souris (1 280 × 720), la rangée des cartes de la pioche est centrée ; paysage et portrait du J2 inchangés', () => {
+  const marges = (cs, L) => [cs[0].x, L - (cs[cs.length - 1].x + cs[cs.length - 1].l)];
+  const d = disposition(1280, 720, { j2: true });
+  for (const n of [5, 3]) {
+    const cs = cartesPioche(d, n, 0);
+    assert.equal(cs.length, n, `${n} cartes visibles à la souris`);
+    const [g, dr] = marges(cs, 1280);
+    assert.ok(Math.abs(g - dr) <= 1, `${n} cartes : ${g} px à gauche, ${dr} px à droite`);
+  }
+  // 823 × 707 : quatre cartes tiennent, la rangée garde ses places (x0 = 19,5)
+  assert.deepEqual(cartesPioche(disposition(823, 707, { j2: true }), 5, 0).map(c => c.x), [19.5, 217.5, 415.5, 613.5]);
+  assert.deepEqual(cartesPioche(disposition(369, 905, { j2: true }), 5, 0).map(c => [c.x, c.y]).slice(0, 2), [[8.5, 80], [188.5, 80]]);
+});
