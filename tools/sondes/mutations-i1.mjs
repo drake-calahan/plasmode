@@ -1,0 +1,86 @@
+// PLASMODE v2 — les mutations du lot I1 du J3 (lot-i1.md § 2 et ses corrections après contre-épreuve ; contre-i1.md § 4),
+// versées au dépôt par la décision 78 (f) du cahier du J3 (mineur m6 de la contre-épreuve) : réécrites d'après le script
+// jetable de la tâche I1 (mutations-i1.py, hors dépôt), mêmes motifs, mêmes essais, plus les mutations C3 et C5 de la
+// contre-épreuve (qui survivaient) et celle du défaut D1.
+//
+// Usage : node tools/sondes/mutations-i1.mjs <copie> [--json] [--seules=M1,C3,…]
+//         node tools/sondes/mutations-i1.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Une mutation à la fois : son motif, unique dans son fichier, est remplacé ; les essais nommés tournent (node
+//   --test, dans la copie) ; le fichier est rendu à son texte d'avant. Rend, par mutation, le nombre d'essais et
+//   d'échecs, et `prise` (au moins un échec). --verifier : sans rien changer, compte chaque motif dans son fichier (1
+//   attendu) ; code 1 si un motif manque ou se répète. Code 1 aussi si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const MUTATIONS = [
+  ['M1', 'J3-85 : celluleActe2 lit CP_STOCK pour la satisfaction', 'src/interface/vue-ecran.js',
+    's.sat = c[CP_LARGEUR * i + CP_SAT];', 's.sat = c[CP_LARGEUR * i + CP_STOCK];', ['tests/lecteur-trame-acte2.test.mjs']],
+  ['M2', 'J3-86 : ton du surplus inversé', 'src/interface/textes/acte2.js',
+    "return r > 0 ? 'hausse' : r < 0 ? 'baisse' : 'neutre';", "return r > 0 ? 'baisse' : r < 0 ? 'hausse' : 'neutre';", ['tests/hud-acte2.test.mjs']],
+  ['M3', 'J3-86 : nutriment accepté à k = K (borne)', 'src/interface/controle.js',
+    'k >= nutrimentsEnJeu(vue)) return false;', 'k > nutrimentsEnJeu(vue)) return false;', ['tests/hud-acte2.test.mjs']],
+  ['M4', 'J3-87 : cran de Besoins par Math.floor', 'src/interface/lentilles.js',
+    'export const cranBesoins = sat => Math.round(', 'export const cranBesoins = sat => Math.floor(', ['tests/lentilles-acte2.test.mjs']],
+  ['M5', 'J3-87 : Besoins toujours dans la rotation', 'src/interface/controle.js',
+    '(k === LENTILLE_BESOINS && j2 && besoins)', '(k === LENTILLE_BESOINS && j2)', ['tests/lentilles-acte2.test.mjs']],
+  ['M6', 'J3-88 : aperçu « prévu » lu à RE_EQUILIBRE', 'src/interface/hud.js',
+    'apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }', 'apercu: { cran: l.cran, prevu: l.equilibre, equilibre: l.equilibre }', ['tests/feuilles-acte2.test.mjs']],
+  ['M7', 'J3-88 : boutons de la Retenue sans la notion', 'src/interface/hud.js',
+    "const decisions = ouverte('retenue') ? CRANS_RETENUE", 'const decisions = true ? CRANS_RETENUE', ['tests/feuilles-acte2.test.mjs']],
+  ['M8', 'J3-88 : tout gisement candidat, colonie ou non', 'src/interface/selection.js',
+    'if (numero < 0 || !(R38[r * RE_LARGEUR + RE_CRAN] >= 0)) continue;', 'if (numero < 0) continue;', ['tests/feuilles-acte2.test.mjs']],
+  ['M9', 'J3-88 : feuille gardée quand la colonie disparaît (oubli d\'état)', 'src/interface/controle.js',
+    "else if (feuille.genre === 'gisement' && colonieDe(v, feuille.numero) < 0) feuille = null;", 'else if (false) feuille = null;', ['tests/feuilles-acte2.test.mjs']],
+  ['M10', 'J3-91 : cran décalé d\'un rang', 'src/interface/controle.js',
+    'cran: CRANS_RETENUE.indexOf(nom) });', 'cran: CRANS_RETENUE.indexOf(nom) + 1 });', ['tests/gestes-acte2.test.mjs']],
+  ['M11', 'J3-91 : Retenue sans la notion', 'src/interface/controle.js',
+    "if (fantome || !vue || !ouverte('retenue') || !feuille || feuille.genre !== 'gisement'", "if (fantome || !vue || !feuille || feuille.genre !== 'gisement'", ['tests/gestes-acte2.test.mjs']],
+  ['C3', 'm1 de contre-i1 : gisements à colonie poussés après les structures', 'src/interface/selection.js',
+    "  k = 0;\n  while (k < C.length && C[k].genre !== 'structure') k++;\n  C.splice(k, 0, ...colonies);", '  C.push(...colonies);',
+    ['tests/feuilles-acte2.test.mjs', 'tests/gestes-acte2.test.mjs', 'tests/selection-j2.test.mjs', 'tests/controle-j2.test.mjs']],
+  ['C5', 'm2 de contre-i1 : nutriment choisi jamais remis à S quand il sort du jeu', 'src/interface/controle.js',
+    '    if (nutriment > 0 && nutriment >= nutrimentsEnJeu(v)) nutriment = 0;   // (J3) un nutriment sorti du jeu : retour à S\n', '',
+    ['tests/hud-acte2.test.mjs', 'tests/controle-j2.test.mjs']],
+  ['D1', 'D1 de contre-i1 : au portrait du J2, la forme de 1adc282 (puces à l\'étage 2, icônes à leur suite sans borne)', 'src/interface/hud.js',
+    'sousMenace = portrait && M !== null;', 'sousMenace = false;', ['tests/hud-acte2.test.mjs']],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-i1.mjs <copie> [--json] [--seules=M1,C3,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-i1 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    if (n !== 1) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}`);
+    continue;
+  }
+  writeFileSync(p, avant.replace(motif, remplacement));
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 600000 }); }
+  finally { writeFileSync(p, avant); }
+  const lu = k => { const m = new RegExp(`^# ${k} (\\d+)$`, 'm').exec(r.stdout ?? ''); return m ? Number(m[1]) : -1; };
+  const echecs = lu('fail'), l = { id, nom, fichier, essais, motifs: 1, tests: lu('tests'), echecs, prise: echecs > 0, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${l.prise ? 'prise' : 'SURVIT'}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);
