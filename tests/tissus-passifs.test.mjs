@@ -10,8 +10,8 @@
 // réserve ; (3) une bande de 8 cellules nourrie, d'usage tenu sous use0, à 6 cellules au plus d'un gisement, devient
 // grenier au passage du tic 599 (600 tics), et sa capacité de réserve double ; (4) une cellule voisine d'une arête de
 // D > 25 devient gaine ; (5) une cellule seule à remplir la condition, entourée de voisines à q = 0, ne bascule pas
-// (inhibition latérale, décision 11 : Q ≥ 0,5, puis Q ≥ 0,2 par la décision 73 b du J3 ; le titre de l'essai du point 5
-// garde « Q ≥ 0,5 », un titre ne se renomme pas sans décision) ; (6) une cellule organe ne devient pas cuirasse.
+// (inhibition latérale, décision 11 : Q ≥ 0,5, puis Q ≥ 0,2 par la décision 73 b du J3 ; le titre de l'essai du point 5,
+// qui gardait « Q ≥ 0,5 », est renommé par la décision 76 d du J3) ; (6) une cellule organe ne devient pas cuirasse.
 //
 // Montage : des scènes dessinées, closes de murs (aucune croissance), K = 2, acte II, sans périssable, chaque corps avec
 // un cœur sur un gisement de S et de P ; la rivale est de souche 3 (aucune décision) ; la morsure est coupée pendant ces
@@ -488,7 +488,9 @@ test('J3-04, point 4 : une plaque dont les arêtes ont D > 25 devient gaine au p
   assert.ok(passages[0].apres.every(c => c.type === GAINE && c.cible === AUCUNE), `gaine au passage du tic 9 : ${passages[0].apres.map(c => c.type)}`);
 });
 
-test('J3-04, point 5 : une cellule seule au contact, entourée de voisines à q = 0, ne devient pas cuirasse (inhibition latérale, Q ≥ 0,5)', () => sansMorsure(() => {
+// (renommé par la décision 76 (d) du J3 : le seuil est Q ≥ 0,2 depuis la décision 73 (b). Titre d'avant : « J3-04, point
+// 5 : une cellule seule au contact, entourée de voisines à q = 0, ne devient pas cuirasse (inhibition latérale, Q ≥ 0,5) ».)
+test('J3-04, point 5 : une cellule seule au contact, entourée de voisines à q = 0, ne devient pas cuirasse (inhibition latérale, Q ≥ 0,2, décision 73 b)', () => sansMorsure(() => {
   // corps 1 : un bloc 3 × 3 (x de 2 à 4, y de 2 à 4) et une avancée en (5, 3) ; rivale en colonne x = 6, y de 2 à 4 :
   // seule l'avancée la touche ; ses trois voisines du corps 1 n'ont aucun contact (q = 0)
   const A = [[5, 3]], B = [];

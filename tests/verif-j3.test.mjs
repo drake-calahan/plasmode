@@ -309,7 +309,9 @@ test('J3-111 : l\'historique se lit par git log (commits depuis la base, fichier
 // inscrite dans une table d'exceptions de verif-j3 (commit, raison, décision 69) ; elle seule. Une exception excuse ce
 // commit sous cette règle : tout autre manquement (autre commit, autre règle, contre-épreuve) reste relevé. Mutations : la
 // table lue sans la règle (09a7fe2 hors tâche passerait) ; par préfixe de commit trop court ; la table ignorée.
-test('J3-111, décision 69 (f) du J3 : la table d\'exceptions n\'a que 09a7fe2 (essais avant le code) ; toute autre violation reste relevée', () => {
+// (renommé par la décision 76 (d) du J3 : la table porte aussi 7ece9fa, décision 74 (a). Titre d'avant : « J3-111, décision
+// 69 (f) du J3 : la table d'exceptions n'a que 09a7fe2 (essais avant le code) ; toute autre violation reste relevée ».)
+test('J3-111, décision 69 (f) du J3 : la table d\'exceptions n\'a, pour la décision 69 (f), que 09a7fe2 (essais avant le code) ; toute autre violation reste relevée', () => {
   const X = verif.EXCEPTIONS_TACHES;
   assert.ok(Array.isArray(X) && Object.isFrozen(X) && X.every(Object.isFrozen));
   // (refondu par la décision 74 (a) du J3, qui inscrit 7ece9fa à la table : l'essai lit les entrées de la décision 69 (f).

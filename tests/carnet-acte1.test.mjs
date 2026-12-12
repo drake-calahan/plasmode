@@ -214,7 +214,10 @@ test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier c
 // rapport de T3 en propose une au directeur) : le carnet relève les successions du joueur, dans l'ordre, avec leur
 // instant (successions()), et ignore celles d'un autre organisme ; ses lignes ne changent pas. Mutation : un carnet qui
 // ne lit pas le code 59 (ou qui lit celui d'une rivale) fait échouer cet essai.
-test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59) du joueur — cœur, cellule, instant — sans ligne neuve', () => {
+// (renommé par la décision 76 (d) du J3 : la ligne de la décision 74 (b) existe, l'essai la met à part. Titre d'avant :
+// « décision 68 (a) du J3 : le carnet de l'acte I lit coeurSuccede (code 59) du joueur — cœur, cellule, instant — sans
+// ligne neuve ».)
+test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59) du joueur — cœur, cellule, instant — ; aucune ligne neuve hors celle de la décision 74 (b)', () => {
   for (const lieu of ['detour', 'contact', 'lampe']) {
     const c = creerCarnetActe1({ lieu, grandeurs: GRANDEURS });
     assert.equal(typeof c.successions, 'function', 'le carnet de l\'acte I rend ses successions lues');
