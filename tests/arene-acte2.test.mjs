@@ -26,6 +26,8 @@ import { lireOptions as lireOptionsEcran, entete as enteteEcran } from '../tools
 import { jouerTrancheActe2, LOT_DU_LIEU, RefusArene } from '../tools/arene-acte2.mjs';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
+import { CRITERES_J2 } from '../tools/arene-j2.mjs';
+import { CRITERES_SUITE } from '../tools/arene-j2-suite.mjs';
 
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
 const ECRAN = fileURLToPath(new URL('../tools/arene-ecran.mjs', import.meta.url));
@@ -131,4 +133,31 @@ test('A1 (4) : --agreger saute la ligne d\'en-tête et sépare les bras', () => 
     const r = agreger([f]);
     assert.deepEqual(r.map(x => [x.partie, x.parties, x.victoires]), [['73c/dedale/novice/prive', 2, 0], ['73c/dedale/novice/muni', 2, 2]]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Contre-épreuve du lot A1 (docs/v2/j3/contre-a1.md, D1) : le parseur neuf de 7ebdc92 n'admettait pour --lieu que les
+// lieux de la campagne et « reference » ; J2-03 (« duel ») et J2-53 (« campagne », docs/v2/j2/controle-final-2.md l. 134)
+// ne se rejouaient plus par leur commande (code 2), alors qu'ils se jouaient à 25c29e9. Mutation qui doit faire échouer
+// l'essai : la liste des places des critères du jalon 2 recopiée à la main (« reference » seule).
+test('A1 (6) : --lieu admet chaque place des critères du jalon 2 (CRITERES_J2, CRITERES_SUITE : « duel » de J2-03, « campagne » de J2-53), et J2-03 et J2-53 se rejouent par leur commande', () => {
+  let n = 0;
+  for (const T of [CRITERES_J2, CRITERES_SUITE]) {
+    for (const [critere, C] of Object.entries(T)) {
+      for (const lieu of C.lieux) {
+        for (const variante of C.variantes(lieu)) {
+          const o = lireOptions(['--critere', critere, '--lieu', lieu, '--variante', variante, '--graines', '1-1']);
+          assert.deepEqual([o.critere, o.lieu, o.variante], [critere, lieu, variante]);
+          n++;
+        }
+      }
+    }
+  }
+  assert.ok(n > 0);
+  for (const [critere, lieu, variante] of [['J2-03', 'duel', 'permutee'], ['J2-53', 'campagne', 'symbiote']]) {
+    const r = noeud(ARENE, ['--critere', critere, '--lieu', lieu, '--variante', variante, '--graines', '1-1', '--duree', '30']);
+    assert.equal(r.status, 0, `${critere} --lieu ${lieu} : ${r.stderr}`);
+    const { resume } = JSON.parse(r.stdout.trim().split('\n').at(-1));
+    assert.deepEqual([resume.critere, resume.lieu, resume.variante, resume.parties], [critere, lieu, variante, 1]);
+  }
+  assert.throws(() => lireOptions(['--critere', 'J2-03', '--lieu', 'atlantide']), e => e instanceof RefusArene && /lieu « atlantide » inconnu/.test(e.message));
 });
