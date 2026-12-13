@@ -176,7 +176,7 @@ export function etapeContacts(monde) {
   const T = monde.travail, O = monde.organismes, nO = O.length, N = monde.N, K = monde.K, dt = monde.dt;
   const { proprio, voisin, m, vol } = monde, soucheDe = T.soucheDe, cF = T.cF, cK = T.cK, cA = T.cA, cDm = T.cDm, cQ = T.cQ;
   const contactN = monde.contactN, tenue = T.contactTenue, pression = T.contactPression, liste = T.cListe;
-  const ciO = T.organes.citerne;   // (les cellules des Citernes actives : lot E4 du J3, organes/organes.js)
+  const ciO = T.organes.citerne, fpO = T.organes.paroi;   // (les cellules des Citernes actives : lot E4 du J3, organes/organes.js)
   const kC = REGLAGE_CONTACT.kC, r0 = REGLAGE_CONTACT.r0, ePerte = REGLAGE_CONTACT.paroiPerte, paires = T.paires, LO = ORGANISMES_MAX + 1, sansK = (REGLAGE_CONTACT.force & 2) === 2 ? 1 : 0;
   contactN.fill(0); tenue.fill(0); pression.fill(0); paires.fill(0);
   // ---- phase 1 : forces propres, voisines étrangères, cellules au contact (par organisme croissant, liste dans l'ordre) ----
@@ -202,7 +202,8 @@ export function etapeContacts(monde) {
   // tenue, pression, perte, champ 21
   for (let c = 0; c < nL; c++) {
     const j = liste[c], org = O[proprio[j]], Nj = cA[j] - cF[j], sj = T.sK[0][j];
-    const paroi = org.etatJ2.paroi;
+    // (la paroi d'une cellule de Bouche active × 0,7, lot E4b : organes/organes.js ; 1 ailleurs, au bit près)
+    const paroi = org.etatJ2.paroi * fpO[j];
     let R = r0 * m[j] * paroi * (0.5 + sj);
     if (diastole(monde, org)) R *= 0.5;
     tenue[j] = R; pression[j] = Nj;

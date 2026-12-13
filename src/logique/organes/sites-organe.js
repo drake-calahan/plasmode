@@ -19,7 +19,7 @@ import { notionOuverte } from '../commandes.js';
 import { TYPE_SOIN } from '../intention.js';
 import { TYPES } from '../structures/types.js';
 import { NF, E_NPISTES, P_TYPE, P_NUM, P_T0, P_CONFIRME, P_LATENT, P_ETEINTE, P_DEB, P_N, P_A } from '../structures/etat.js';
-import { FACTEUR_FERME, FACTEUR_OUVERT } from './organes.js';
+import { FACTEUR_FERME, FACTEUR_OUVERT, FU_CITERNE, FU_BOUCHE, ABSORPTION_BOUCHE, PAROI_BOUCHE } from './organes.js';
 
 /** Sites par organisme, cellules d'empreinte gardées par site. */
 export const SITES_MAX = 32, CELLULES_SITE = 128;
@@ -59,7 +59,8 @@ export function installerSitesOrgane(monde) {
   const N = monde.N;
   monde.travail.organes = {
     facteurG: new Float64Array(N).fill(1), citerne: new Uint8Array(N), plancher: new Uint8Array(N),
-    marquees: new Int32Array(SITES_MAX * CELLULES_SITE), nMarquees: 0, nCiterne: 0,
+    fu: new Float64Array(N).fill(1), absorption: new Float64Array(N).fill(1), paroi: new Float64Array(N).fill(1),
+    marquees: new Int32Array(SITES_MAX * CELLULES_SITE), nMarquees: 0, nCiterne: 0, estMarquee: new Uint8Array(N),
     ouvertes: new Uint8Array(NOMS_VOCATIONS.length), vocs: new Int32Array(NOMS_VOCATIONS.length), cartes: new Int32Array(3),
     valeurs: new Float64Array(3),
     // (le marquage des receveuses de ρ_src, structures/scores.js : une cellule est receveuse du site en cours quand sa
@@ -188,7 +189,8 @@ export function refaireOrganes(monde) {
   const T = monde.travail.organes;
   if (T === undefined) return;
   const fG = T.facteurG, ci = T.citerne, pl = T.plancher, mq = T.marquees, proprio = monde.proprio, typeTissu = monde.typeTissu;
-  for (let a = 0; a < T.nMarquees; a++) { const i = mq[a]; fG[i] = 1; ci[i] = 0; pl[i] = 0; }
+  const fu = T.fu, fa = T.absorption, fp = T.paroi, em = T.estMarquee;
+  for (let a = 0; a < T.nMarquees; a++) { const i = mq[a]; fG[i] = 1; ci[i] = 0; pl[i] = 0; fu[i] = 1; fa[i] = 1; fp[i] = 1; em[i] = 0; }
   T.nMarquees = 0; T.nCiterne = 0;
   if (monde.organismes.length < 2) return;
   const org = monde.organismes[1], S = org.sitesOrgane, SC = org.sitesOrganeCellules;
@@ -209,9 +211,11 @@ export function refaireOrganes(monde) {
       // ne vaut que sous le soin)
       const organe = actif && proprio[i] === org.id && typeTissu[i] === ORGANE;
       if (!organe && !soin) continue;
-      if (fG[i] === 1 && ci[i] === 0 && pl[i] === 0) mq[T.nMarquees++] = i;
+      if (em[i] === 0) { em[i] = 1; mq[T.nMarquees++] = i; }
       if (organe && f < fG[i]) fG[i] = f;
-      if (organe && v === V.citerne && ci[i] === 0) { ci[i] = 1; T.nCiterne++; }
+      if (organe && v === V.citerne && ci[i] === 0) { ci[i] = 1; T.nCiterne++; fu[i] = FU_CITERNE; }
+      // la Bouche (§ 31 : absorption × 1,5 ; fu × 1,3 ; paroi × 0,7)
+      if (organe && v === V.bouche) { fu[i] = FU_BOUCHE; fa[i] = ABSORPTION_BOUCHE; fp[i] = PAROI_BOUCHE; }
       if (soin) pl[i] = 1;
     }
   }

@@ -10,9 +10,13 @@
 //   notion ouverte, décision 98 j) ; mordue au contact (contact.js, perte Δm), elle perd en plus la moitié de son stock
 //   mobile, partagée comme la Morsure (moitié au sol, moitié aux attaquantes au prorata de f_ij), à chaque pas de
 //   contact où elle perd Δm (lettre du § 31 : « qui perd Δm à un contact (§ 14) » ; décision 98 f).
+// - fu (Float64, 1 hors d'un organe qui le change) : le facteur de l'entretien du tissu, u0·m·fu (§ 6 du modèle ; le
+//   tissu organe compris), dans le transport : × 1,2 dans une Citerne, × 1,3 dans une Bouche.
+// - absorption, paroi (Float64, 1 ailleurs) : la Bouche, absorption × 1,5 (transport) et paroi × 0,7 (tenue et perte au
+//   contact, contact.js).
 // - plancher (Uint8) : la cellule est dans un site sous Nourrir d'abord ; sa biomasse visée est au moins MC_ORGANE
 //   (tissu.js). Le plancher ne vaut que sous le soin (lettre de J3-53 (2) ; décision 98 g).
-// Les autres effets (Citerne C × 4 et fu × 1,2, Cœur relais, Bouche, Jardin, Enclos) : voir docs/v2/j3/lot-e4b.md.
+// Non livrés (docs/v2/j3/lot-e4b.md) : Citerne C × 4, Cœur relais, Jardin, Enclos.
 
 /** Perte de P (k = 1) par seconde dans une cellule de Citerne active (0,0174 ailleurs : org.P.perte[1]). */
 export const PERTE_CITERNE = 0.0085;
@@ -20,6 +24,10 @@ export const PERTE_CITERNE = 0.0085;
 export const FACTEUR_FERME = 0.02, FACTEUR_OUVERT = 0.8;
 /** Part du stock mobile restant qu'une cellule de Citerne mordue perd en plus (partagée comme la Morsure). */
 export const PART_MORDUE = 0.5;
+/** Facteur fu de l'entretien du tissu dans une Citerne active, dans une Bouche active (§ 31). */
+export const FU_CITERNE = 1.2, FU_BOUCHE = 1.3;
+/** Bouche active : facteur de l'absorption, facteur de la paroi (§ 31). */
+export const ABSORPTION_BOUCHE = 1.5, PAROI_BOUCHE = 0.7;
 /** Biomasse visée au moins dans un site sous Nourrir d'abord (conception : mC 0,8). */
 export const MC_ORGANE = 0.8;
 

@@ -67,10 +67,10 @@ const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2,
 /**
  * Les notions de l'acte II connues des règles à l'acte II seulement (fermées dans tout monde de l'acte I, même quand il
  * ouvre tout ou les nomme, comme deplacerCoeur, J3-83) : deplacerCoeur, et celles du lot E4 (partie 3 § 2.8) : soin
- * (Nourrir d'abord), et les vocations livrées, citerne et sphincter. Les vocations relais, bouche, jardin et enclos
- * viennent avec le lot E4b ; vouer est ouvert dès qu'une vocation l'est (VOCATIONS_NOTIONS).
+ * (Nourrir d'abord), et les vocations livrées, citerne et sphincter, puis bouche (lot E4b). Les vocations relais, jardin
+ * et enclos viennent avec leur lot ; vouer est ouvert dès qu'une vocation l'est (VOCATIONS_NOTIONS).
  */
-export const NOTIONS_ACTE_II = Object.freeze(['deplacerCoeur', 'soin', 'citerne', 'sphincter']);
+export const NOTIONS_ACTE_II = Object.freeze(['deplacerCoeur', 'soin', 'citerne', 'sphincter', 'bouche']);
 /** Les notions des vocations, dans l'ordre de leurs codes (organes/sites-organe.js, VOCATIONS). */
 export const VOCATIONS_NOTIONS = Object.freeze(['citerne', 'sphincter', 'relais', 'bouche', 'jardin', 'enclos']);
 

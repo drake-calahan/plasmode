@@ -320,7 +320,7 @@ function transporterOrganisme(monde, org) {
   const fPerte = perteNeutre(monde) ? null : perteComposee;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
   // le facteur des Sphincters (lot E4 du J3, organes/organes.js) : g × min(fG_i, fG_j), 1 hors d'un Sphincter actif
-  const fG = T.organes.facteurG;
+  const fG = T.organes.facteurG, fuO = T.organes.fu, faO = T.organes.absorption;
   if (T.identite.length < (id + 1) * 8 * K) { const t = new Float64Array(2 * (id + 1) * 8 * K); t.set(T.identite); T.identite = t; }
   const identite = T.identite, ecartB = E.bilan.ecart;
   const mutCD = MUTATIONS.creditDouble | 0, mutDO = MUTATIONS.debitOublie | 0, mutPD = MUTATIONS.phiEtoileDenominateur | 0;
@@ -519,7 +519,9 @@ function transporterOrganisme(monde, org) {
       // (l'entretien propre du type de la cellule, J3-02 : 0,010 de P par unité de biomasse pour un organe ; 0 sinon, et
       // d0 + 0 = d0)
       const ty = typeTissu[i], uT = ET[ty] !== undefined && k < 3 ? ET[ty][k] : 0, sc = SC[ty] !== undefined && k < 3 ? SC[ty][k] : 0;
-      let d0 = u0 * mi + u1 * vi + uT * mi;
+      // (fu des organes, lot E4b : Citerne × 1,2, Bouche × 1,3 ; 1 ailleurs, et u0·m·1 = u0·m au bit près)
+      const fuI = fuO[i];
+      let d0 = u0 * mi * fuI + u1 * vi + uT * mi * fuI;
       if (nEntretien > 1 && entretient) { const sk = phr / (Kh + phr); if (sk > 0) d0 *= sigma[a] / sk; }
       // (le prix d'une cellule neuve d'une exploratrice, pointe non dirigée : coutExploration fois le prix, Éclaireuse ;
       // croissance.js)
@@ -703,6 +705,7 @@ function transporterOrganisme(monde, org) {
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
         const xF = xa * jxF[a]; xa = surG ? xF : xa;
         if (fAbs !== null) xa *= fAbs(monde, i);
+        xa *= faO[i];   // (la Bouche, lot E4b : absorption × 1,5 ; 1 ailleurs)
         if (xa > 0) { if (xa > rs) xa = rs; xa *= fR[gis[i]]; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
