@@ -659,12 +659,14 @@ test('fumée : tools/sondes/mutations-i2.mjs (lot I2) trouve chaque motif une fo
 
 // Décisions 78 (f) et 86 (j) du J3, lot I2b : le script des mutations dont lot-i2b.md cite les résultats
 // (tools/sondes/mutations-i2b.mjs, sur le modèle de mutations-i2.mjs). Mutations qui doivent faire échouer l'essai : une
-// mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+// mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté. Corrections après la
+// contre-épreuve d'I2b : neuf mutations de plus (D1, D2, N3, N5, P1, G1, G2, A1, T1), celles que lot-i2b.md § 7 cite
+// (forme d'avant de la liste attendue : de 'C1' à 'F1', 13 identifiants).
 test('fumée : tools/sondes/mutations-i2b.mjs (lot I2b) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-i2b.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['C1', 'C2', 'C3', 'H1', 'H2', 'H3', 'O1', 'O2', 'V1', 'E1', 'E2', 'E3', 'F1']);
+  assert.deepEqual(l.map(x => x.id), ['C1', 'C2', 'C3', 'H1', 'H2', 'H3', 'O1', 'O2', 'V1', 'E1', 'E2', 'E3', 'F1', 'D1', 'D2', 'N3', 'N5', 'P1', 'G1', 'G2', 'A1', 'T1']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
