@@ -193,3 +193,61 @@ test('décision 91 (b), J2-43 b : le transport n\'alloue rien dans la fenêtre d
   assert.ok(appels >= 2900, `${appels} tics sans événement`);
   assert.equal(nonNuls, 0, `${nonNuls} tics sur ${appels} allouent dans le transport (${octets} octets en tout)`);
 });
+
+// J3-15 (b) (cahier du J3, partie 1 ; lot C4) : les étapes neuves de l'acte II, « 0 octet alloué par tic, au sens des
+// tests existants » (le relevé et le comptage ci-dessus : un appel de l'étape qui alloue sans avoir publié d'événement).
+// Étapes et ce qu'elles portent : lieu (la repousse des colonies, retenue.js), transport (la Retenue, le périssable
+// étendu au chantier et au trésor par perirHorsTissu, la matière par mt), tissu (le changement de type), tissusPassifs
+// (les tissus passifs), avec croissance et morts. Scènes à K = 2, acte II : la colonie (Retenue au cran 2, Piller ; puis
+// au cran 0 et 1 dans la fenêtre, et le cran de transport à 4), et grandCorps (5 000 cellules nourries, 100 × 100).
+const SONDE_ACTE2 = (scene, chauffe, fenetre) => `
+  const { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe, soumettreJoueur } = await import('./src/jeu/partie.js');
+  const P = creerPartie(${JSON.stringify(scene)}, { graine: 1 }), m = mondeDe(P), A = { auDela: true };
+  const { createRequire } = await import('node:module');
+  const { internalBinding } = createRequire(process.cwd() + '/')('internal/test/binding');
+  const B8 = internalBinding('v8'), majTas = B8.updateHeapStatisticsBuffer, IU = 4 * B8.kUsedHeapSizeIndex;
+  const W = new Uint16Array(B8.heapStatisticsBuffer.buffer, B8.heapStatisticsBuffer.byteOffset, 4 * B8.heapStatisticsBuffer.length);
+  const tas = () => { majTas(); const h = W[IU + 3], e = (h >> 4) - 1023, t = (h & 0xf) | 0x10; if (h === 0) return 0;
+    return e <= 20 ? (t << (e - 4)) | (W[IU + 2] >> (20 - e)) : (t << (e - 4)) | (W[IU + 2] << (e - 20)) | (W[IU + 1] >> (36 - e)); };
+  const T = new Int32Array(3);
+  let actif = false;
+  const mesurer = (g, x) => { %DisableOptimizationFinalization(); for (let i = 0; i < 3; i++) { if (i === 2) g(x); T[i] = tas(); } %FinalizeOptimization(); return T[1] < T[0] || T[2] < T[1] ? NaN : (T[2] - T[1]) - (T[1] - T[0]); };
+  const res = {};
+  for (const e of m.etapes) if (['lieu', 'transport', 'tissu', 'tissusPassifs', 'croissance', 'morts'].includes(e.nom)) {
+    const f = e.fonction, r = res[e.nom] = { appels: 0, nonNuls: 0, octets: 0, avecEv: 0 };
+    e.fonction = mm => {
+      const n0 = mm.evenements.length, x = mesurer(f, mm);
+      if (!actif) return;
+      if (mm.evenements.length !== n0) { r.avecEv++; return; }
+      if (x === x) { r.appels++; if (x > 0) { r.nonNuls++; r.octets += x; } }
+    };
+  }
+  const pas = () => { avancerPartie(P, 1, A); const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer); };
+  for (let t = 0; t < ${chauffe}; t++) pas();
+  actif = true;
+  for (let t = 0; t < ${fenetre}; t++) {
+    if (t === 100) soumettreJoueur(P, { type: 'retenue', gisement: 1, cran: 0 });
+    if (t === 300) soumettreJoueur(P, { type: 'retenue', gisement: 1, cran: 1 });
+    if (t === 500) soumettreJoueur(P, { type: 'regler', reglage: 'cran', valeur: 4 });
+    pas();
+  }
+  let vivantes = 0; for (let i = 0; i < m.N; i++) if (m.proprio[i] !== 0) vivantes++;
+  console.log(JSON.stringify({ res, vivantes, acte: m.etat.acte, K: m.K }));
+`;
+for (const [nom, scene, chauffe, fenetre] of [['colonie', { scene: 'colonie' }, 2000, 3000], ['grandCorps', { scene: 'grandCorps', cellules: 5000, K: 2 }, 2000, 1000]]) {
+  test(`J3-15 (b) : les étapes neuves de l'acte II (repousse, Retenue, périssable étendu, changement de type, tissus passifs, matière par mt) n'allouent rien par tic (${nom}, K = 2, tics ${chauffe} à ${chauffe + fenetre})`, { timeout: 600000 }, () => {
+    const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE_ACTE2(scene, chauffe, fenetre)], { cwd: racine, encoding: 'utf8', timeout: 590000 });
+    assert.equal(r.status, 0, r.stderr);
+    const { res, vivantes, acte, K } = JSON.parse(r.stdout.trim().split('\n').pop());
+    assert.equal(acte, 2, "l'acte II");
+    assert.equal(K, 2);
+    assert.ok(vivantes > 0, 'des cellules vivantes');
+    for (const etape of ['lieu', 'transport', 'tissu', 'tissusPassifs', 'croissance', 'morts']) {
+      const e = res[etape];
+      assert.ok(e, `l'étape ${etape} existe`);
+      const attendus = etape === 'tissusPassifs' ? fenetre / 10 : fenetre;
+      assert.ok(e.appels >= 0.9 * attendus - e.avecEv, `${etape} : ${e.appels} appels sans événement (${e.avecEv} avec)`);
+      assert.equal(e.nonNuls, 0, `${etape} : ${e.nonNuls} appels sur ${e.appels} allouent (${e.octets} octets en tout)`);
+    }
+  });
+}
