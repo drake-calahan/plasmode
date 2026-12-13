@@ -5,7 +5,8 @@
 // 30e tic, la ligne « Mort par Phage » et l'événement mortPhage, le champ 40 de la trame et le chargeur des lieux.
 // P17 à P22 (après la contre-épreuve, docs/v2/j3/contre-r4.md) : C8 à C11 de la contre-épreuve, qui survivaient (ι et
 // tPhage non remis à 0 à la mort, une fuite de 1e-9 du stock de S, σ_i pris à la fin du transport), σ du début recalculé
-// à la fin, et tPhage non déterministe hors de la graine 1 (le point 6 ne jouait que la graine 1, m1).
+// à la fin, et tPhage non déterministe hors de la graine 1 (le point 6 ne jouait que la graine 1, m1). P23 (lot R34b,
+// décision 105 a) : la forme d'avant de l'étiquette sur un Sphincter ouvert (× 0,8) ; P5 suit le code neuf.
 //
 // Usage : node tools/sondes/mutations-r4.mjs <copie> [--json] [--seules=P1,P2,…]
 //         node tools/sondes/mutations-r4.mjs <dépôt> --verifier [--json]
@@ -29,8 +30,10 @@ const MUTATIONS = [
     '  for (let s = 0; s < 3; s++) { const i = Ph.source[s]; if (proprio[i] !== 0) iota[i] = PHAGE.source; }\n', '', R4],
   ['P3', 'la croissance logistique ôtée', PHAGE, 'iota[j] = v + PHAGE.taux * v * (1 - v) * dt;', 'iota[j] = v;', R4],
   ['P4', 'le dénominateur à la lettre (σ_j,nouveau seul)', PHAGE, 'den = litt ? sn : (sn > m ? sn : m);', 'den = sn;', R4],
+  // (P5 suit le code de la décision 105 a, lot R34b ; motif d'avant : « const fe = lireG === 1 ? (fG[i] < fG[j] ? fG[i] :
+  // fG[j]) : 1; »)
   ['P5', 'l\'étiquette ne lit pas le facteur de conductance du Sphincter', PHAGE,
-    'const fe = lireG === 1 ? (fG[i] < fG[j] ? fG[i] : fG[j]) : 1;', 'const fe = 1;', R4],
+    'const fe = lireG === 1 && (fG[i] < fG[j] ? fG[i] : fG[j]) === FACTEUR_FERME ? FACTEUR_FERME : 1;', 'const fe = 1;', R4],
   ['P6', 'le flux négatif d\'une arête n\'est pas cumulé (un seul sens)', PHAGE,
     'if (F > 0) fs[8 * i + 2 * k] += F; else if (F < 0) fs[8 * j + 2 * k + 1] -= F;', 'if (F > 0) fs[8 * i + 2 * k] += F;', R4],
   ['P7', 'le mélange sans le reste de la cellule (ι_j·σ_j,reste ôté)', PHAGE, 'v = (v * reste + qIn[j]) / den;', 'v = qIn[j] / den;', R4],
@@ -61,6 +64,11 @@ const MUTATIONS = [
   ['P22', 'tPhage non déterministe hors de la graine 1 (m1 de contre-r4.md)', PHAGE,
     'const i = liste[a], t = iota[i] > PHAGE.seuil ? (tP[i] < 255 ? tP[i] + 1 : 255) : 0;',
     'const i = liste[a], t = iota[i] > PHAGE.seuil ? (tP[i] < 255 ? tP[i] + 1 + (monde.graine !== 1 && Math.random() < 0.5 ? 1 : 0) : 255) : 0;', R4],
+  // lot R34b, décision 105 (a) : la forme d'avant (le Choix du lot R4), l'étiquette × min(facteurG_i ; facteurG_j) sur toute
+  // arête, donc × 0,8 sur un Sphincter ouvert
+  ['P23', 'l\'étiquette × facteurG sur un Sphincter ouvert (forme d\'avant de la décision 105 a)', PHAGE,
+    'const fe = lireG === 1 && (fG[i] < fG[j] ? fG[i] : fG[j]) === FACTEUR_FERME ? FACTEUR_FERME : 1;',
+    'const fe = lireG === 1 ? (fG[i] < fG[j] ? fG[i] : fG[j]) : 1;', R4],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
