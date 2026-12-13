@@ -802,3 +802,24 @@ test('fumée : tools/cout-tic.mjs et tools/cout-entrelace.mjs --scene grandCorps
   assert.equal(k1.status, 0, k1.stderr);
   assert.equal(JSON.parse(k1.stdout.trim().split('\n').pop()).seuil, 0.02);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot E2 : le script des mutations dont lot-e2.md cite les résultats
+// (tools/sondes/mutations-e2.mjs, sur le modèle de mutations-e1.mjs), dont la mutation nommée par la partie 3 § 6.1
+// (« E2, revérification au paiement ôtée », X1). Hors réseau : --verifier compte chaque motif dans les sources (1 attendu),
+// sans rien muter. Mutations qui doivent faire échouer l'essai : le script absent ; une mutation ôtée de la liste ; un motif
+// qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-e2.mjs (lot E2) porte X1 à X17, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-e2.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 17 }, (_, k) => `X${k + 1}`));
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-e2.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-e2.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e2.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e2.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
