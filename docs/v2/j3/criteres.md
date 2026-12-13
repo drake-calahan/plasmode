@@ -59,7 +59,7 @@ Les colonnes valeur, intervalle, charge, run et commit se remplissent au verdict
 | J3-50 | Distinction des locus et des greffes | 3 | E6 | tools/alleles.mjs | a faire | — | — | — | — | — |
 | J3-51 | Critère des 900 s | 3 | E6 (peut passer avant les lieux : la place de référence existe) | tools/alleles.mjs parties | a faire | — | — | — | — | — |
 | J3-52 | Phototrophe | 3 | E6, après le champ `lumiere` (partie 2, lot R3) | tools/alleles.mjs lumiere --part f | a faire | — | — | — | — | — |
-| J3-53 | Sites, vocations et organes : règles | 3 | E4 | tests/organes.test.mjs | a faire | — | — | — | — | — |
+| J3-53 | Sites, vocations et organes : règles | 3 | E4 | tests/organes.test.mjs | en cours | tests/organes.test.mjs : 12 essais sur 12 à 032629d, points 1 à 7 sur 9 (sites, maturité et Nourrir d'abord, cartes, vœu, construction et étiolement, Citerne, Sphincter ; matière exacte, déterminisme et instantané pour la Citerne et le Sphincter ; champ 41). Seuil 9 sur 9 non atteint : points 8 (Cœur relais) et 9 (Bouche, Jardin, Enclos) au lot E4b (lot-e4.md § 3) | règle déterministe (essais de npm test) | conteneur : sous charge, nice -n 19 (sans verdict de temps) | — | 032629d (j3 ; essais c3e045e et 89d1fd0, code 075ed23) |
 | J3-54 | Site mûr avant 6:00 | 3 | E7 | tools/campagne-arene.mjs --profil expert (tic du premier siteMur de chaque lieu) | a faire | — | — | — | — | — |
 | J3-55 | Vocations : choix par profil | 3 | E7 | tools/campagne-arene.mjs --profil expert\|predateur\|batisseur\|symbiote\|sobre (vocations par profil) | a faire | — | — | — | — | — |
 | J3-56 | Archétypes | 3 | E7, après J3-48 | tools/campagne-arene.mjs --profil predateur\|batisseur\|symbiote\|sobre | a faire | — | — | — | — | — |
