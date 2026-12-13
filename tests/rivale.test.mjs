@@ -637,7 +637,10 @@ test('rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision
 //   son sort.
 // - Sur 6 000 tics à trois souches (tests/aides/trois-souches.mjs) : la feuille (champ 25) porte g_0 à g_4, le genre, la
 //   cible, U et le prix à chaque décision ; décisions identiques entre deux processus ; aucune action sur une cellule que
-//   la rivale ne voit pas.
+//   la rivale ne voit pas ; et la partie éprouve les trois souches : les rivales se touchent, ont des candidats de Morsure
+//   l'une sur l'autre, et au moins une Morsure part sur une autre rivale (contre-r1.md, D1).
+// - Le sort, quand la rivale tient des cœurs de plusieurs adversaires au même tic : celui du premier par numéro croissant
+//   (Choix du lot R1, lot-r1.md § 1.3, porté au directeur ; contre-r1.md, m1).
 
 test('J3-23 (a) : poidsRivale rend la table du § 2.1 pour les souches 2, 3 et 4 ; les données du § 5.1 sont posées', () => {
   const table = { 2: [1.0, 1.2, 0.6, 0.8, 0.8], 3: [1.4, 0.8, 0.3, 1.2, 0.6], 4: [0.8, 0.6, 1.4, 0, 0.6] };
@@ -766,6 +769,13 @@ function jouerAPart(T, graine) {
   });
 }
 
+// Refondu après la contre-épreuve de R1 (contre-r1.md, D1). Forme d'avant : la même partie, Carmin partie de (60, 100), loin
+// d'Azur, et les six assertions ci-dessous jusqu'à `horsVue` ; `horsVue` ne regardait ni l'Appel d'étendue, ni l'Appel de
+// flair, ni la Poussée. Les rivales ne s'y touchaient jamais : l'essai passait avant le code du lot (4693a80) et sous
+// chacune des 19 mutations de la contre-épreuve. La scène pose désormais Carmin au contact d'Azur, `horsVue` couvre toute
+// action qui vise une cellule, et l'essai exige que la partie éprouve les trois souches. Mutation qui doit le faire
+// échouer : N9 de tools/sondes/mutations-r1.mjs (les Morsures du premier adversaire seulement) ; il échoue aussi sur le
+// code d'avant le lot (un seul adversaire, le joueur).
 test('J3-23 (a) : 6 000 tics à trois souches — feuille (champ 25) à chaque décision, décisions identiques entre deux processus, aucune action hors de la vue de la rivale', async () => {
   const [a, b] = await Promise.all([jouerAPart(6000, 1), jouerAPart(6000, 1)]);
   assert.deepEqual(a, b, 'deux processus, mêmes décisions et même monde');
@@ -774,4 +784,33 @@ test('J3-23 (a) : 6 000 tics à trois souches — feuille (champ 25) à chaque d
   assert.equal(a.feuilles, a.decisions - (a.parGenre[G.sort] ?? 0), 'une feuille par décision (hors sort)');
   assert.equal(a.feuillesFausses, 0, JSON.stringify(a.feuillesDetail));
   assert.equal(a.horsVue, 0, JSON.stringify(a.horsVueDetail));
+  // la partie éprouve les trois souches : candidats de Morsure sur une autre rivale, et des Morsures qui partent
+  assert.ok(a.candidats.morsureRivale > 0, `candidats de Morsure sur une autre rivale : ${JSON.stringify(a.candidats)}`);
+  assert.ok(a.candidats.decisionsSurRivale > 0, `décisions avec un candidat sur une autre rivale : ${JSON.stringify(a.candidats)}`);
+  assert.ok((a.surRivaleParGenre[G.morsure] ?? 0) >= 1, `Morsures sur une autre rivale : ${JSON.stringify(a.surRivaleParGenre)}`);
+  assert.ok(a.cellules.every(n => n > 0), `les trois souches vivent à la fin : ${a.cellules}`);
+});
+
+// Carmin tient à merci un cœur d'Azur (2) et un cœur du joueur (1) au même tic : le sort porte sur le joueur, premier
+// adversaire par numéro croissant, même si la merci d'Azur est rangée avant (Choix du lot R1, lot-r1.md § 1.3 ; porté au
+// directeur après la contre-épreuve, m1). Et Azur, tenant le joueur (1) et Carmin (3), porte son sort sur le joueur.
+// Mutation qui doit le faire échouer : N14 de tools/sondes/mutations-r1.mjs (MD de la contre-épreuve : la boucle des
+// adversaires décroissante).
+test('J3-23 (a) : deux cœurs à merci de deux adversaires au même tic — le sort porte sur le premier adversaire par numéro croissant', () => {
+  const { monde, joueur, azur, carmin } = mondeEntreDeux();
+  const M = monde.etatJ2.mercis;
+  Object.assign(M[0], { org: azur.id, coeur: 0, attaquant: carmin.id, fin: 300 });
+  Object.assign(M[1], { org: joueur.id, coeur: 0, attaquant: carmin.id, fin: 300 });
+  monde.tic = 4; let s = sortie();
+  assert.equal(deciderRivale(monde, carmin.id, s), G.sort);
+  assert.equal(s[3], joueur.id, 'Carmin : le joueur (1) avant Azur (2)'); assert.equal(s[1], 11); assert.equal(s[2], 20);
+  assert.ok(monde.evenements.some(e => e.type === 'sortAnnonce' && e.org === carmin.id && e.cible === joueur.id));
+  assert.ok(!monde.evenements.some(e => e.type === 'sortAnnonce' && e.cible === azur.id), 'un seul sort par décision');
+  // Azur tient le joueur (1) et Carmin (3)
+  monde.evenements.length = 0;
+  Object.assign(M[0], { org: carmin.id, coeur: 0, attaquant: azur.id, fin: 300 });
+  Object.assign(M[1], { org: joueur.id, coeur: 0, attaquant: azur.id, fin: 300 });
+  monde.tic = 2; s = sortie();
+  assert.equal(deciderRivale(monde, azur.id, s), G.sort);
+  assert.equal(s[3], joueur.id, 'Azur : le joueur (1) avant Carmin (3)');
 });

@@ -885,7 +885,8 @@ test('fumée : tools/sondes/maturite-e4b.mjs (lot E4b) rend une ligne JSON par g
 // false) ; le critère est remesuré à R9. Verdict : seulement si la charge relevée avant et après est ≤ 1,5 (voie 2 du
 // § 2.1), sinon null (voie 4, « sous charge »). Fumée sur peu de décisions : forme de la ligne, pas une mesure. Mutations
 // qui doivent faire échouer : une rivale manquante ; les cellules de Carmin non comptées ; le verdict rendu sous charge ;
-// l'option inconnue acceptée.
+// l'option inconnue acceptée ; (après la contre-épreuve, m3) les deux mondes laissés à l'acte 0 (forme d'avant : l'acte
+// n'était ni posé ni rendu ; le témoin s'appelait « à l'acte I » sans l'être).
 test('fumée : tools/perf.mjs --rivales (lot R1, J3-23 b) : coût par rivale et des deux au même tic à trois souches, rapport à Azur seule à l\'acte I, charge et voie', { timeout: 300000 }, () => {
   const r = noeud(['tools/perf.mjs', '--rivales', '--decisions', '60', '--executions', '1'], { timeout: 300000 });
   assert.equal(r.status, 0, r.stderr);
@@ -897,6 +898,7 @@ test('fumée : tools/perf.mjs --rivales (lot R1, J3-23 b) : coût par rivale et 
   for (const x of [...l.rivales, l.deuxMemeTic, l.azurSeuleActeI]) for (const k of ['moyenneMs', 'p99Ms', 'pireMs']) assert.ok(Number.isFinite(x[k]) && x[k] > 0, `${k} : ${JSON.stringify(x)}`);
   assert.ok(l.rivales.every(x => x.decisions === 10), 'les 50 premières décisions de chauffe ôtées');
   assert.ok(Number.isFinite(l.rapportAzur) && l.rapportAzur > 0);
+  assert.equal(l.acte, 2, 'la scène à trois souches est à l\'acte II'); assert.equal(l.azurSeuleActeI.acte, 1, 'le témoin est à l\'acte I');
   assert.equal(l.charge.length, 2);
   const calme = Math.max(...l.charge) <= 1.5;
   assert.equal(l.voie, calme ? 2 : 4);
@@ -907,14 +909,16 @@ test('fumée : tools/perf.mjs --rivales (lot R1, J3-23 b) : coût par rivale et 
 // Décisions 78 (f) et 86 (j) du J3, lot R1 : le script des mutations dont lot-r1.md cite les résultats
 // (tools/sondes/mutations-r1.mjs, sur le modèle de mutations-e2.mjs). La partie 2 § 6.1 ne nomme aucune mutation pour R1 ;
 // N1 à N13 portent sur les poids à trois souches, adversairesDe, l'Humeur nulle entre rivales, le sort d'une autre
-// rivale, les candidats par adversaire et vigilance. Hors réseau : --verifier compte chaque motif dans les sources (1
-// attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : le script absent ; une mutation ôtée de la
-// liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux accepté.
+// rivale, les candidats par adversaire et vigilance ; N14 (après la contre-épreuve, MD de contre-r1.md) sur l'ordre du
+// sort quand la rivale tient des cœurs de plusieurs adversaires. Hors réseau : --verifier compte chaque motif dans les
+// sources (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : le script absent ; une mutation ôtée
+// de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux accepté. Forme d'avant (lot
+// R1) : la liste attendue était N1 à N13 (`length: 13`), le nom de l'essai disait « porte N1 à N13 ».
 test('fumée : tools/sondes/mutations-r1.mjs (lot R1) porte N1 à N13, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-r1.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), Array.from({ length: 13 }, (_, k) => `N${k + 1}`));
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 14 }, (_, k) => `N${k + 1}`), 'N1 à N13, puis N14 (contre-r1.md, m1)');
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
