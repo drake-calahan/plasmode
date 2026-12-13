@@ -1,7 +1,8 @@
 // PLASMODE v2 — les mutations du lot R1 du J3 (lot-r1.md), versées au dépôt par les décisions 78 (f) et 86 (j) du cahier
 // du J3, sur le modèle de tools/sondes/mutations-e2.mjs. La partie 2 § 6.1 ne nomme aucune mutation pour R1 ; N1 à N13
 // portent chacune sur une règle livrée : les poids à trois souches, adversairesDe, l'Humeur nulle entre rivales, le sort
-// d'un cœur d'une autre rivale, les candidats de Morsure et de coupe sur chaque adversaire, et vigilance.
+// d'un cœur d'une autre rivale, les candidats de Morsure et de coupe sur chaque adversaire, et vigilance ; N14 (après la
+// contre-épreuve, contre-r1.md m1) sur l'ordre du sort quand la rivale tient des cœurs de plusieurs adversaires.
 //
 // Usage : node tools/sondes/mutations-r1.mjs <copie> [--json] [--seules=N1,N2,…]
 //         node tools/sondes/mutations-r1.mjs <dépôt> --verifier [--json]
@@ -42,6 +43,9 @@ const MUTATIONS = [
   ['N12', 'la vigilance non remise à 0 à la fin de ronde', OBS,
     'O.devoresAPorter = 0; monde.etatJ2.vigilanceAPorter = 0;', 'O.devoresAPorter = 0;', VIG],
   ['N13', 'le lysat sans son +2', 'src/logique/retenue.js', '    vigilance(monde, 2);\n', '', VIG],
+  // après la contre-épreuve (contre-r1.md, m1 : sa mutation MD survivait, 0 échec sur 33)
+  ['N14', 'le sort porte sur le dernier adversaire à merci (boucle décroissante)', RIV,
+    'for (let b = 0; b < nAdv && m === null; b++)', 'for (let b = nAdv - 1; b >= 0 && m === null; b--)', R1],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
