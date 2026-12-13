@@ -6,13 +6,12 @@
 // du bilan du pouls) ; pour une cellule d'un corps délié, aussi à `pertesDelie`, comme le périssable du transport. Le
 // reste d'une Poussée (poussee.js, nutriment 0) ne périt pas : seul S y est versé, et S ne périt pas (PERTE_PAR_K).
 
-import { estNeutre } from './appels.js';
-import { perteCellule } from './tissu.js';
+import { perteCellule, perteNeutre } from './tissu.js';
 
 /** Fait périr le chantier et le trésor (après le transport) ; aucune allocation. */
 export function perirHorsTissu(monde) {
   const K = monde.K, dt = monde.dt, chantier = monde.chantier, proprio = monde.proprio, tDelie = monde.tDelie;
-  const bruleOrg = monde.travail.bruleOrg, neutre = monde.appels === null || estNeutre(monde, 'tauxPerte');
+  const bruleOrg = monde.travail.bruleOrg, neutre = perteNeutre(monde);
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id], n = org.n, liste = org.liste, P = org.P, E = org.etat, cu = E.cumul, coeurs = E.coeurs;
     // (aucun saut pour un organisme sans cellule ni cœur : ses boucles sont vides ; un saut pris pour la première fois à la

@@ -52,6 +52,7 @@ import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
 import { COMPOSITIONS, ENTRETIEN_TYPE } from './parametres.js';
+import { perteComposee, perteNeutre } from './tissu.js';
 
 // les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
 // composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
@@ -315,7 +316,8 @@ function transporterOrganisme(monde, org) {
   const fAbs = monde.appels === null || estNeutre(monde, 'facteurAbsorption') ? null : monde.appels.facteurAbsorption;
   // (point d'appel tauxPerte du J3 : la perte de la cellule, Citerne et antibiotique, J3-01 ; appelé seulement s'il n'est
   // pas neutre : sinon la perte de l'organisme, org.P.perte[k], pour toute cellule)
-  const fPerte = monde.appels === null || estNeutre(monde, 'tauxPerte') ? null : monde.appels.tauxPerte;
+  // la Citerne active compte aussi, sans point d'appel : perteComposee de tissu.js, décision 98 j)
+  const fPerte = perteNeutre(monde) ? null : perteComposee;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
   // le facteur des Sphincters (lot E4 du J3, organes/organes.js) : g × min(fG_i, fG_j), 1 hors d'un Sphincter actif
   const fG = T.organes.facteurG;

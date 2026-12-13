@@ -22,7 +22,7 @@ import { estNeutre, modeJeu } from './appels.js';
 import { verserBrule } from './corps.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
-import { MC_ORGANE } from './organes/organes.js';
+import { MC_ORGANE, tauxPerteCiterne } from './organes/organes.js';
 import { COMPOSITIONS, entretienType, TISSUS_PASSIFS } from './parametres.js';
 
 // le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu), rempli puis lu
@@ -36,8 +36,23 @@ const JEU = new Float64Array(PC_TAILLE);
  * réserve) et par perirHorsTissu (chantier et trésor, perir.js).
  */
 export function perteCellule(monde, k, i) {
-  const taux = monde.organismes[monde.proprio[i]].P.perte[k];
-  return monde.appels === null || estNeutre(monde, 'tauxPerte') ? taux : monde.appels.tauxPerte(monde, k, i, taux);
+  return perteComposee(monde, k, i, monde.organismes[monde.proprio[i]].P.perte[k]);
+}
+
+/**
+ * La perte par seconde du nutriment k dans la cellule i, `taux` étant celle de son organisme : la Citerne active d'abord
+ * (organes/organes.js, tauxPerteCiterne : la règle suit la notion ouverte, décision 98 j du J3, et non plus un point
+ * d'appel posé par le seul chargeur de lieu), puis le point d'appel tauxPerte s'il n'est pas neutre (l'antibiotique).
+ */
+export function perteComposee(monde, k, i, taux) {
+  const O = monde.travail.organes, t = O !== undefined && O.nCiterne > 0 ? tauxPerteCiterne(monde, k, i, taux) : taux;
+  return monde.appels === null || estNeutre(monde, 'tauxPerte') ? t : monde.appels.tauxPerte(monde, k, i, t);
+}
+
+/** La perte de chaque cellule est-elle celle de son organisme (point d'appel neutre, aucune cellule de Citerne active) ? */
+export function perteNeutre(monde) {
+  const O = monde.travail.organes;
+  return (monde.appels === null || estNeutre(monde, 'tauxPerte')) && (O === undefined || O.nCiterne === 0);
 }
 
 /**
@@ -297,7 +312,7 @@ function tissuOrganisme(monde, org) {
   // la zone gelée de l'Horloge interne (lot E1 du J3, partie 3 § 2.2 ; regles-propres.js) : mC y est divisée par 2 ; sans
   // gel, un rectangle vide (calculé pour toute cellule, sans branche)
   const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
-  // le plancher des organes actifs et des sites sous Nourrir d'abord (lot E4 du J3, organes/organes.js) : mC ≥ 0,8
+  // le plancher des sites sous Nourrir d'abord (lots E4 et E4b du J3, organes/organes.js ; décision 98 g) : mC ≥ 0,8
   // (plancher vaut 0 ou 1 : un produit, sans branche, qu'une partie sans organe ne parcourrait jamais)
   const plO = T.organes.plancher, mcO = MC_ORGANE;
   for (let a = 0; a < n; a++) {

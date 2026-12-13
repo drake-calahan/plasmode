@@ -50,6 +50,7 @@ export const ELIGIBLES = Object.freeze([
 export const AGE_SITE = 300, MATURITE_MUR = 10, SEUIL_MATURITE = 0.5, SEUIL_TROISIEME = 0.9, SEUIL_ETIOLE = 0.3, POULS_ETIOLE = 5,
   VERROU_SITE = 300, PART_ACTIF = 0.8, BASCULE_MIN = 60;
 const { germe: GERME, mur: MUR, construction: CONSTRUCTION, actif: ACTIF, etiole: ETIOLE } = ETATS_SITE;
+const ORGANE = 1;   // (le type de tissu organe, parametres.js, COMPOSITIONS)
 
 /** Déclare l'état des sites et les tableaux des effets (installerRegles, avant les organismes). */
 export function installerSitesOrgane(monde) {
@@ -58,9 +59,12 @@ export function installerSitesOrgane(monde) {
   const N = monde.N;
   monde.travail.organes = {
     facteurG: new Float64Array(N).fill(1), citerne: new Uint8Array(N), plancher: new Uint8Array(N),
-    marquees: new Int32Array(SITES_MAX * CELLULES_SITE), nMarquees: 0,
+    marquees: new Int32Array(SITES_MAX * CELLULES_SITE), nMarquees: 0, nCiterne: 0,
     ouvertes: new Uint8Array(NOMS_VOCATIONS.length), vocs: new Int32Array(NOMS_VOCATIONS.length), cartes: new Int32Array(3),
     valeurs: new Float64Array(3),
+    // (le marquage des receveuses de ρ_src, structures/scores.js : une cellule est receveuse du site en cours quand sa
+    // marque vaut le tampon de l'appel)
+    marque: new Int32Array(N), tampon: 0,
   };
   apresRestauration(monde, refaireOrganes);
   apresCopie(monde, refaireOrganes);
@@ -183,9 +187,9 @@ function soigne(monde, org, s) {
 export function refaireOrganes(monde) {
   const T = monde.travail.organes;
   if (T === undefined) return;
-  const fG = T.facteurG, ci = T.citerne, pl = T.plancher, mq = T.marquees;
+  const fG = T.facteurG, ci = T.citerne, pl = T.plancher, mq = T.marquees, proprio = monde.proprio, typeTissu = monde.typeTissu;
   for (let a = 0; a < T.nMarquees; a++) { const i = mq[a]; fG[i] = 1; ci[i] = 0; pl[i] = 0; }
-  T.nMarquees = 0;
+  T.nMarquees = 0; T.nCiterne = 0;
   if (monde.organismes.length < 2) return;
   const org = monde.organismes[1], S = org.sitesOrgane, SC = org.sitesOrganeCellules;
   if (lignesOccupees(S) === 0) return;   // (sans site, rien à lire ligne à ligne : voir lignesOccupees)
@@ -200,10 +204,15 @@ export function refaireOrganes(monde) {
     const n = S[b + S_N], o = s * CELLULES_SITE;
     for (let c = 0; c < n; c++) {
       const i = SC[o + c];
+      // un organe n'agit que sur les cellules de tissu organe de son site, vivantes dans l'organisme (§ 31 du modèle ;
+      // décision 98 h) ; le plancher de Nourrir d'abord vaut pour toute l'empreinte d'un site soigné (décision 98 g : il
+      // ne vaut que sous le soin)
+      const organe = actif && proprio[i] === org.id && typeTissu[i] === ORGANE;
+      if (!organe && !soin) continue;
       if (fG[i] === 1 && ci[i] === 0 && pl[i] === 0) mq[T.nMarquees++] = i;
-      if (f < fG[i]) fG[i] = f;
-      if (actif && v === V.citerne) ci[i] = 1;
-      pl[i] = 1;
+      if (organe && f < fG[i]) fG[i] = f;
+      if (organe && v === V.citerne && ci[i] === 0) { ci[i] = 1; T.nCiterne++; }
+      if (soin) pl[i] = 1;
     }
   }
 }

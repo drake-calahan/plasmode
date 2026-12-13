@@ -25,7 +25,6 @@ import { placerCoeur } from '../coeur.js';
 import { trier } from '../alea.js';
 import { appliquerReglage, REGLAGES } from '../parametres.js';
 import { configurerObservateur, verifierInterventions, tauxPerteAntibiotique } from '../observateur.js';
-import { tauxPerteCiterne, tauxPerteCiterneEtAntibiotique } from '../organes/organes.js';
 import { poserSelLieu } from '../sel.js';
 import { JETONS_ACTE_I, JETONS_ACTE_II, nouveauJeton } from '../intention.js';
 import { NOTIONS_J1, NOTIONS_J2, NOTIONS_J3 } from '../commandes.js';
@@ -400,9 +399,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: d.nutriments ?? 1, bruitLongueur, notions: ouvertes, succession: d.succession === true });
   // (l'antibiotique du laborantin de l'acte II, J3-61 : le point d'appel tauxPerte, posé seulement dans un lieu qui l'a)
   const abLieu = d.observateur && d.observateur.type === 'laborantin' && d.observateur.antibiotique !== undefined;
-  // (la Citerne, lot E4 : le même point d'appel, posé dans un lieu qui ouvre la notion citerne, composé avec l'antibiotique)
-  const ciLieu = (d.notions ?? []).includes('citerne');
-  const tp = abLieu && ciLieu ? tauxPerteCiterneEtAntibiotique : abLieu ? tauxPerteAntibiotique : ciLieu ? tauxPerteCiterne : null;
+  // (la Citerne n'y passe plus : sa perte suit la notion ouverte, tissu.js, perteComposee ; décision 98 j du J3)
+  const tp = abLieu ? tauxPerteAntibiotique : null;
   installerRegles(monde, tp !== null ? { appels: { tauxPerte: tp } } : {});
   monde.etat.acte = d.acte;
   // les zones de sel du lieu (J3-61 ; partie 4 § 2.3 : bit 0 du champ sel, sel.js)
