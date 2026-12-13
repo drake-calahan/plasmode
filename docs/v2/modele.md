@@ -1336,7 +1336,9 @@ jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais 
   plus proche du gué en distance chanfrein (`chanfrein` de `poussee.js`), départagée par l'indice de l'arête ; le
   segment la traverse en son milieu, perpendiculaire, sur 3 cellules (bouts non entiers). Elle passe avant le sort et
   tout candidat, est télégraphiée 60 tics (ligne marquée `acte` = 1), et s'exécute à l'échéance sans l'acceptation d'une
-  coupe de rivale ; sans jeton libre (ou notion fermée) à l'échéance, elle tombe sans rien publier.
+  coupe de rivale ; sans jeton libre (ou notion fermée) à l'échéance, elle tombe sans rien publier. Elle passe par
+  l'entrée propre `couperDuGue` de `coupe.js`, que la file des commandes n'atteint pas : la commande `couper` (et
+  `couperEtranger`) garde toujours l'acceptation, quel que soit l'objet soumis (corrections de contre-r3, M1).
 - **Scène** : `sceneLichen({ graine, lumiere, gue, veine, notions })` (64 × 32, acte II, le joueur en barre, le Lichen en
   disque au bout de la barre ; option `veine` : une veine tenue sur la ligne y = 15, x de 30 à 45, montage déclaré).
 

@@ -63,6 +63,7 @@ import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
 import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue } from './lichen.js';
+import { couperDuGue } from '../coupe.js';
 
 const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIVALES.telegraphe;
 // (CANDIDATS_MAX : 128 pour un adversaire — le plafond du J2 —, plus 40 par adversaire de plus, ses 8 Morsures et ses 32
@@ -153,7 +154,7 @@ function travail(monde) {
     cRegler: { type: 'regler', org: 0, parametre: 'cran', valeur: 0 },
     cMordre: { type: 'mordre', org: 0, cible: 0, x: 0, y: 0 },
     cPousser: { type: 'pousser', org: 0, epingle: 0 },
-    cCouper: { type: 'couper', org: 0, x0: 0, y0: 0, x1: 0, y1: 0, cible: 0, gue: false },
+    cCouper: { type: 'couper', org: 0, x0: 0, y0: 0, x1: 0, y1: 0, cible: 0 },
     cTraiter: { type: 'traiter', org: 0, cible: 0, acte: 'devorer' },
     // le choix de chaque rivale, pris sur l'état figé et appliqué ensuite (deciderRivales ; décision 44)
     choix: Array.from({ length: ORGANISMES_MAX + 1 }, () => ({ genre: 0, sort: 0, actif: 0, cible: -1, x: -1, y: -1, x1: -1, y1: -1, acte: 0, id: null })),
@@ -527,11 +528,11 @@ function echeances(monde, org, T) {
       executer(monde, c);
     } else if (genre === G.coupeEtrangere && acte === ACTE_GUE) {
       // la coupe du gué (lot R3) : une règle du lieu, sans acceptation ; sans jeton libre ou sans notion coupe, elle tombe
-      // sans rien publier (partie 2 § 2.3)
-      const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible; c.gue = true;
-      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) { c.gue = false; continue; }
-      executer(monde, c);
-      c.gue = false;
+      // sans rien publier (partie 2 § 2.3). Elle passe par l'entrée propre couperDuGue (coupe.js), que la file des
+      // commandes n'atteint pas, et ne marque pas la commande de travail (contre-r3.md, M1 et C3)
+      const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
+      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) continue;
+      couperDuGue(monde, c);
     } else if (genre === G.coupeEtrangere) {
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
       preparerEstimateurs(monde, o);

@@ -204,13 +204,23 @@ export function naissanceCicatrice(monde, o, i) {
  * pouls, ⌊tic/60⌋) ; puis l'entaille ou la coupe, la matière au sol, les drapeaux de la brèche, l'Humeur, la cicatrice et
  * le jeton immobilisé 180 tics (cause 2).
  */
-export function couperEtranger(monde, c) {
+export function couperEtranger(monde, c) { coupeEtrangere(monde, c, false); }
+
+/**
+ * La coupe du gué du Lichen (partie 2 § 2.3, lot R3) : « une règle du lieu, pas une commande ». La coupe étrangère de
+ * couperEtranger, sans l'acceptation (Choix du lot R3, porté au directeur) ; appelée par la seule échéance de la garde du
+ * gué (rivales/rivale.js), jamais par la file des commandes : aucun champ de l'objet `c` ne l'ouvre (contre-r3.md, M1 ;
+ * avant, un champ `gue` de la commande sautait l'acceptation, et toute commande couper pouvait le porter).
+ */
+export function couperDuGue(monde, c) { coupeEtrangere(monde, c, true); }
+
+// la coupe étrangère ; `regleDuLieu` (vrai pour la seule coupe du gué) la dispense de l'acceptation
+function coupeEtrangere(monde, c, regleDuLieu) {
   const O = monde.organismes, org = O[c.org], o = org.id, q = c.cible, T = monde.travail;
   if (!(Number.isInteger(q) && q >= 1 && q < O.length && q !== o && O[q].n > 0)) { refuser(monde, c, o, 'cible invalide'); return; }
   const { x0, y0, x1, y1 } = c, L = monde.L;
   if (!(pointDe(monde, x0, y0) && pointDe(monde, x1, y1))) { refuser(monde, c, o, 'coordonnées invalides'); return; }
-  // (la coupe du gué du Lichen, c.gue = true, est une règle du lieu : sans acceptation ; partie 2 § 2.3, Choix du lot R3)
-  if (c.gue !== true && !acceptee(monde, T, org, c)) { refuser(monde, c, o, 'hors territoire'); return; }
+  if (!regleDuLieu && !acceptee(monde, T, org, c)) { refuser(monde, c, o, 'hors territoire'); return; }
   const j = jetonDans(org, LIBRE);
   if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
   const pouls = Math.floor(monde.tic / COUPE.pouls), E2 = org.etatJ2;
