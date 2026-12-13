@@ -30,6 +30,9 @@ import { bandeau } from '../src/interface/hud.js';
 import { duree, dixieme } from '../src/interface/textes/eveil.js';
 import { NOMS_NOTIONS } from '../src/logique/lieux/charger.js';
 import { virgule as virguleN } from '../src/interface/textes/acte1.js';
+import * as A2 from '../src/interface/textes/acte2.js';   // (lot I3) les textes des sites et des organes
+import { siteDe } from '../src/interface/vue-ecran.js';
+import { nomStructure } from '../src/interface/textes/eveil.js';
 
 const f32 = Math.fround;
 const CARTE = [
@@ -534,4 +537,195 @@ test('J3-88 (objectif) : les fiches 7 à 12 ne nomment aucune notion, passent le
       assert.ok(h <= p.h, `type ${o[0]}, ${forme} : ${h} px ≤ ${p.h} px`);
     }
   }
+});
+
+// ---------------------------------------------------------------- lot I3 : les feuilles du site (ou germe) et de l'organe
+// J3-88 (site, organe), lot I3 (partie 5 § 2.3) : toucher un site ouvre sa feuille, lue au champ 41 (siteDe) : type de
+// structure, maturité en %, état ; mûr, les cartes de vocation avec leur effet, chacune un bouton [vouer] si la notion de
+// sa vocation est ouverte ; [Nourrir d'abord] avec la notion soin (absent si le site est déjà sous Nourrir d'abord ; grisé
+// sans jeton libre). L'organe : vocation, état, construit en ‰ ; un Sphincter actif porte [Fermer] ou [Ouvrir] avec la notion
+// sphincter. Le fantôme d'un vœu ou d'une bascule (champ 45, code vouer, fermer ou ouvrir, k1 le site) s'écrit dans la
+// feuille de ce site : la vocation ou le flux à venir, ou le refus prévu.
+// Lignes du champ 41 : [piste, type, x, y, maturité, vocation, état, construit, c1, c2, c3, s1, s2, s3, fin du verrou, drapeaux]
+const T = F.TYPES_STRUCTURE;
+const SITES = [
+  [4, T.pont, 6, 5, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0],                                    // 0 : germe sur un Pont
+  [2, T.delta, 8, 2, 10, 0, 1, 0, 1, 4, 5, 930, 610, 520, -1, F.SG_TROISIEME | F.SG_SOIN],   // 1 : mûr, trois cartes, soigné
+  null,                                                                                      // 2 : vide
+  [6, T.pont, 9, 5, 10, 2, 3, 1000, 2, 0, 0, 810, 0, 0, -1, 0],                              // 3 : Sphincter actif, ouvert
+  [7, T.isthme, 10, 6, 10, 2, 3, 950, 2, 0, 0, 770, 0, 0, 1260, F.SG_FERME],                  // 4 : Sphincter actif, fermé
+  [3, T.fourche, 4, 6, 10, 1, 2, 437, 1, 3, 0, 640, 550, 0, 900, 0],                          // 5 : Citerne en construction
+  [9, T.delta, 7, 6, 10, 4, 4, 1000, 4, 0, 0, 120, 0, 0, -1, 0],                              // 6 : Bouche étiolée
+  [-1, T.tronc, 5, 3, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0],                                   // 7 : germe fabriqué, sans piste
+];
+const NOTIONS_SITES = ['appel', 'citerne', 'bouche', 'sphincter', 'soin'];
+const vueSites = (o = {}) => creerLecteur().lire(fabriquerTrame({
+  carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [COEUR], jetons: { libres: o.libres ?? 2 },
+  j3: { retenue: RETENUE, sitesOrgane: o.sites ?? SITES, ...(o.apercuActe ? { apercuActe: o.apercuActe } : {}) },
+}));
+const textesSite = f => [...f.vu, ...f.pourquoi, ...f.decisions.flatMap(d => [d.texte, d.apercu].filter(t => t !== undefined))];
+const decisionsDe = f => f.decisions.map(d => d.nom === 'vouer' ? [d.nom, d.k, d.carte, d.texte] : [d.nom, d.texte]);
+
+test('J3-85 (41), lot I3 : siteDe rend null sur une trame sans sites — ni une ligne à 0 (aucune structure ne porte le numéro 0), ni une ligne vide', () => {
+  const zero = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600 }));
+  assert.ok(zero.sitesOrgane.every(x => x === 0), 'la fabrique sans sitesOrgane écrit 0');
+  for (let r = 0; r < F.SG_LIGNES; r++) assert.equal(siteDe(zero, r), null, `ligne ${r} à 0`);
+  const v = vueSites();
+  assert.equal(siteDe(v, 2), null, 'la ligne vide');
+  for (let r = 8; r < F.SG_LIGNES; r++) assert.equal(siteDe(v, r), null, `ligne ${r} non donnée`);
+  assert.ok(siteDe(v, 7), 'le site fabriqué sans piste est lu');
+});
+
+test('J3-88 (site) : chaque chiffre de la feuille du site égale le champ 41 ; les cartes et [Nourrir d\'abord] selon les notions', () => {
+  const v = vueSites();
+  for (const r of [0, 1, 7]) {
+    const f = feuilleDe(v, { genre: 'site', numero: r }, { notions: NOTIONS_SITES }), s = siteDe(v, r);
+    assert.ok(f && f.genre === 'site', `site ${r} : une feuille`);
+    assert.deepEqual(f.site, s, `site ${r} : les nombres de la feuille sont ceux du champ 41`);
+    const t = [...f.vu, ...f.pourquoi].join('\n');
+    assert.ok(t.includes(`${10 * s.maturite} %`), `site ${r} : la maturité en % (${t})`);
+    assert.ok(t.includes(nomStructure(s.type, 0)), `site ${r} : le type de structure (${t})`);
+    assert.ok(t.includes(A2.ETATS_SITE_ECRAN?.[s.etat]), `site ${r} : l'état (${t})`);
+  }
+  // le germe : [Nourrir d'abord] seulement ; le site mûr : ses cartes ouvertes (Citerne, Bouche ; Jardin fermé), sans
+  // [Nourrir d'abord] puisqu'il est déjà nourri
+  const germe = feuilleDe(v, { genre: 'site', numero: 0 }, { notions: NOTIONS_SITES });
+  assert.deepEqual(decisionsDe(germe), [['nourrir', 'Nourrir d\'abord']]);
+  const mur = feuilleDe(v, { genre: 'site', numero: 1 }, { notions: NOTIONS_SITES });
+  assert.deepEqual(decisionsDe(mur), [['vouer', 0, 'citerne', 'Citerne'], ['vouer', 1, 'bouche', 'Bouche']]);
+  for (const d of mur.decisions) assert.equal(d.apercu, A2.EFFETS_VOCATION?.[F.VOCATIONS_SITE[d.carte]], `l'effet de ${d.carte} sur son bouton`);
+  const t = [...mur.vu, ...mur.pourquoi].join('\n');
+  for (const c of [1, 4, 5]) assert.ok(t.includes(A2.NOMS_VOCATIONS_ECRAN?.[c]), `les trois cartes nommées dans la feuille (${t})`);
+  assert.ok(t.includes('Nourrir d\'abord'), `le soin en cours écrit (${t})`);
+  // sans les notions : aucun bouton
+  assert.deepEqual(feuilleDe(v, { genre: 'site', numero: 0 }, { notions: ['appel'] }).decisions, []);
+  assert.deepEqual(feuilleDe(v, { genre: 'site', numero: 1 }, { notions: ['appel', 'soin'] }).decisions, []);
+  // sans jeton libre, [Nourrir d'abord] est grisé
+  const sans = feuilleDe(vueSites({ libres: 0 }), { genre: 'site', numero: 0 }, { notions: NOTIONS_SITES });
+  assert.deepEqual(sans.decisions.map(d => [d.nom, d.inactif]), [['nourrir', true]]);
+  // la feuille d'un site ne s'ouvre pas sur un organe, ni sur une ligne vide
+  assert.equal(feuilleDe(v, { genre: 'site', numero: 2 }, { notions: NOTIONS_SITES }), null);
+  assert.equal(feuilleDe(v, { genre: 'site', numero: 9 }, { notions: NOTIONS_SITES }), null);
+});
+
+test('J3-88 (organe) : vocation, état, construit en ‰ du champ 41 ; [Fermer] ou [Ouvrir] sur un Sphincter actif, avec la notion sphincter', () => {
+  const v = vueSites();
+  for (const r of [3, 4, 5, 6]) {
+    const f = feuilleDe(v, { genre: 'organe', numero: r }, { notions: NOTIONS_SITES }), s = siteDe(v, r);
+    assert.ok(f && f.genre === 'organe', `organe ${r} : une feuille`);
+    assert.deepEqual(f.site, s);
+    const t = [...f.vu, ...f.pourquoi].join('\n');
+    assert.ok(t.includes(A2.NOMS_VOCATIONS_ECRAN?.[s.vocation]) && t.includes(A2.ETATS_SITE_ECRAN?.[s.etat]) && t.includes(`${s.construit} ‰`), `organe ${r} (${t})`);
+  }
+  assert.deepEqual(decisionsDe(feuilleDe(v, { genre: 'organe', numero: 3 }, { notions: NOTIONS_SITES })), [['fermerSphincter', 'Fermer']]);
+  assert.deepEqual(decisionsDe(feuilleDe(v, { genre: 'organe', numero: 4 }, { notions: NOTIONS_SITES })), [['ouvrirSphincter', 'Ouvrir']]);
+  for (const r of [5, 6]) assert.deepEqual(feuilleDe(v, { genre: 'organe', numero: r }, { notions: NOTIONS_SITES }).decisions, [], `organe ${r} : aucun bouton`);
+  assert.deepEqual(feuilleDe(v, { genre: 'organe', numero: 3 }, { notions: ['appel', 'citerne'] }).decisions, [], 'sans la notion sphincter');
+  // un Sphincter en construction n'a pas de bouton
+  const construction = vueSites({ sites: [null, null, null, [6, T.pont, 9, 5, 10, 2, 2, 600, 2, 0, 0, 810, 0, 0, -1, 0]] });
+  assert.deepEqual(feuilleDe(construction, { genre: 'organe', numero: 3 }, { notions: NOTIONS_SITES }).decisions, []);
+  assert.equal(feuilleDe(v, { genre: 'organe', numero: 0 }, { notions: NOTIONS_SITES }), null, 'pas de feuille d\'organe sur un germe');
+});
+
+test('J3-88 (site, organe) : le fantôme d\'un vœu ou d\'une bascule (champ 45) s\'écrit dans la feuille de son site : l\'effet à venir ou le refus prévu', () => {
+  const C = F.COMMANDES, cas = [
+    [[C.vouer, 2 * W + 8, 1, 1, 0, 0, 0, 0], 'site', 1, 'Citerne'],
+    [[C.vouer, 5 * W + 6, 0, 0, 0, 0, 0, F.RAISONS.sitePasMur], 'site', 0, A2.TEXTES_REFUS?.[F.RAISONS.sitePasMur]],
+    [[C.fermer, 5 * W + 9, 3, 1, 0, 0, 0, 0], 'organe', 3, '2 %'],
+    [[C.ouvrir, 6 * W + 10, 4, 1, 0, 0, 0, F.RAISONS.verrou], 'organe', 4, A2.TEXTES_REFUS?.[F.RAISONS.verrou]],
+  ];
+  for (const [AA, genre, r, mot] of cas) {
+    const v = vueSites({ apercuActe: AA });
+    const f = feuilleDe(v, { genre, numero: r }, { notions: NOTIONS_SITES });
+    assert.deepEqual(f.apercu, { code: AA[F.AA_CODE], site: AA[F.AA_K1], x: AA[F.AA_X], raison: AA[F.AA_RAISON] }, `${genre} ${r}`);
+    const t = f.pourquoi.join('\n');
+    assert.ok(typeof mot === 'string' && t.includes(mot), `${genre} ${r} : « ${mot} » dans ${t}`);
+    // la feuille d'un autre site : pas d'aperçu
+    assert.equal(feuilleDe(v, { genre: 'site', numero: 7 }, { notions: NOTIONS_SITES }).apercu, null);
+  }
+  assert.equal(feuilleDe(vueSites(), { genre: 'site', numero: 1 }, { notions: NOTIONS_SITES }).apercu, null, 'hors du fantôme');
+});
+
+test('J3-88 (site, organe) : les feuilles tiennent dans 200 px en paysage et 344 px en portrait, leurs textes passent le lexique', () => {
+  const LIGNE = 17, TITRE = 20, BOUTON = 48, ECART_BOUTONS = 6, ECART = 14, MARGE_V = 10, MARGE_H = 14;
+  const lignes = (liste, l) => liste.reduce((n, t) => n + Math.max(1, Math.ceil(largeurTexte(t) / Math.max(1, l))), 0);
+  const C = F.COMMANDES, toutes = [...NOTIONS_SITES, 'jardin', 'enclos', 'relais'];
+  const longues = [[99, T.plexus, 8, 2, 10, 0, 1, 0, 6, 3, 1, 999, 999, 999, 99999, F.SG_TROISIEME]];
+  const cas = [
+    ...[0, 1, 7].map(r => [vueSites(), 'site', r]), ...[3, 4, 5, 6].map(r => [vueSites(), 'organe', r]),
+    [vueSites({ sites: longues }), 'site', 0],
+    [vueSites({ apercuActe: [C.vouer, 0, 1, 0, 0, 0, 0, F.RAISONS.notionFermee] }), 'site', 1],
+    [vueSites({ apercuActe: [C.ouvrir, 0, 4, 0, 0, 0, 0, 0] }), 'organe', 4],
+  ];
+  for (const [v, genre, r] of cas) {
+    const f = feuilleDe(v, { genre, numero: r }, { notions: toutes });
+    assert.ok(f, `${genre} ${r}`);
+    assert.deepEqual(textesSite(f).flatMap(t => relever(t)), [], `lexique : ${JSON.stringify(textesSite(f))}`);
+    const boutons = f.decisions, grille = boutons.some(b => b.apercu !== undefined);
+    const textesBouton = b => [b.texte, b.apercu].filter(t => t !== undefined);
+    const lBouton = boutons.length ? Math.max(96, 2 * MARGE_H + Math.max(...boutons.flatMap(b => textesBouton(b).map(largeurTexte)))) : 0;
+    const hBouton = b => Math.max(BOUTON, LIGNE * textesBouton(b).length);
+    const colonnes = grille ? 2 : 1, rangees = Math.ceil(boutons.length / colonnes), G = boutons.length ? colonnes * lBouton + (colonnes - 1) * ECART_BOUTONS : 0;
+    let hDecision = boutons.length ? TITRE + (rangees - 1) * ECART_BOUTONS : 0;
+    for (let k = 0; k < rangees; k++) hDecision += Math.max(...boutons.slice(k * colonnes, (k + 1) * colonnes).map(hBouton));
+    for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
+      const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;
+      let h;
+      if (forme === 'paysage') {
+        const reste = utile - G - 2 * ECART, lVu = reste / 3, lPourquoi = 2 * reste / 3;
+        h = 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), TITRE + LIGNE * lignes(f.pourquoi, lPourquoi), hDecision);
+      } else if (grille) {
+        h = 2 * MARGE_V + TITRE + LIGNE * lignes(f.vu, utile) + 10 + hDecision + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile);
+      } else {
+        const lVu = utile - G - ECART;
+        h = 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), hDecision) + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile);
+      }
+      assert.ok(h <= p.h, `${genre} ${r}, ${forme} : ${h} px ≤ ${p.h} px (${JSON.stringify(f.vu)} ; ${JSON.stringify(f.pourquoi)})`);
+    }
+  }
+});
+
+test('J3-88 (site, organe) : la sélection — organe ou germe après le cœur, avant le gisement à colonie et la structure (partie 5 § 3.4)', () => {
+  const v = vueSites(), genres = s => s.candidats.map(c => c.genre);
+  // le germe (6, 5) seul sous le doigt
+  const g = selectionnerJ2(v, 6.5, 5.5, 60, 14);
+  assert.equal(g.candidats[0]?.genre, 'site', `germe : ${genres(g)}`);
+  assert.deepEqual([g.candidats[0].numero, g.candidats[0].x, g.candidats[0].y], [0, 6, 5]);
+  // le Sphincter actif (9, 5) : un organe
+  const o = selectionnerJ2(v, 9.5, 5.5, 60, 14);
+  assert.equal(o.candidats[0]?.genre, 'organe', `organe : ${genres(o)}`);
+  assert.equal(o.candidats[0].numero, 3);
+  // le site mûr (8, 2) sur la source du gisement à colonie 0 : le site avant le gisement
+  const m = genres(selectionnerJ2(v, 8.5, 2.5, 60, 14));
+  assert.ok(m.includes('site') && m.includes('gisement') && m.indexOf('site') < m.indexOf('gisement'), `site avant gisement : ${m}`);
+  // un site sous le cœur (1, 1) : le cœur d'abord
+  const c = genres(selectionnerJ2(vueSites({ sites: [[4, T.pont, 1, 1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0]] }), 1.5, 1.5, 60, 14));
+  assert.ok(c.indexOf('coeur') === 0 && c.includes('site'), `cœur d'abord : ${c}`);
+  // aucune ligne vide (piste −1, 0 ailleurs) ni ligne à 0 n'est candidate : la cellule (0, 0) de la trame sans sites
+  assert.equal(genres(selectionnerJ2(creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600 })), 0.5, 0.5, 60, 14)).includes('site'), false);
+});
+
+test('J3-88 (site) : la page pose les cartes avec leur effet ; un toucher passe la carte (k) au contrôle ; [Nourrir d\'abord] grisé sans jeton', () => {
+  const cherche = (e, test) => { const l = []; for (const c of e.children ?? []) { if (test(c)) l.push(c); l.push(...cherche(c, test)); } return l; };
+  const monter = () => {
+    const document = creerDocument(), appels = [], controle = { bouton: (...a) => { appels.push(a); return true; } };
+    const hud = creerHud({ document, racine: document.body, controle });
+    const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(823, 707); ecran.disposer(823, 707);
+    return { hud, ecran, appels };
+  };
+  const { hud, ecran, appels } = monter();
+  const f = feuilleDe(vueSites(), { genre: 'site', numero: 1 }, { notions: NOTIONS_SITES });
+  ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: f, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  const cartes = cherche(hud.racine, c => c.getAttribute && c.getAttribute('data-nom') === 'vouer');
+  assert.equal(cartes.length, 2, 'deux cartes');
+  for (const [k, b] of cartes.entries()) assert.ok(b.textContent.includes(f.decisions[k].texte) && b.textContent.includes(f.decisions[k].apercu), `carte ${k} : « ${b.textContent} »`);
+  cartes[1].declencher('click');
+  assert.deepEqual(appels.at(-1), ['vouer', 1]);
+  const m = monter();
+  const g = feuilleDe(vueSites({ libres: 0 }), { genre: 'site', numero: 0 }, { notions: NOTIONS_SITES });
+  m.ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: g, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  const [soin] = cherche(m.hud.racine, c => c.getAttribute && c.getAttribute('data-nom') === 'nourrir');
+  assert.ok(soin, '[Nourrir d\'abord] posé');
+  assert.equal(soin.getAttribute('aria-disabled'), 'true', 'grisé sans jeton libre');
 });

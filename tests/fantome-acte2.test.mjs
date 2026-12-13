@@ -152,3 +152,70 @@ test('J3-96 (a) : le coût du champ 45 égale le S brûlé par les pas de l\'ex�
   assert.equal(ailleurs, 0, 'aucune perte de l\'étape des cœurs hors des pas');
   assert.equal(a[F.AA_COUT], Math.round(1000 * brule), `coût ${a[F.AA_COUT]} contre ${brule} S brûlés`);
 });
+
+// ---------------------------------------------------------------- lot I3 : vouer, fermer, ouvrir (J3-96 (a))
+// J3-96 (a), lot I3 (partie 5 § 3.1 : vouer, fermer et ouvrir sont des actes à fantôme) : le fantôme écrit le champ 45 —
+// code de l'acte, cible (la cellule de la place du site, y·L + x du champ 41 ; −1 pour un site absent), k1 le site, x
+// l'effet dans la jumelle après la commande (vouer : le code de la vocation du site, 0 sans vœu ; fermer et ouvrir : 1 si
+// le Sphincter est fermé, 0 sinon), k2, y et coût à 0, raison du refus prévu. Ces nombres égalent l'exécution de la même
+// commande dans la partie au tic suivant (site relu par lireSite, refus relu dans les événements). Choix du lot I3 pour
+// les colonnes (au directeur). Montage : la scène du Phage avec son Sphincter fermé au tic 0 (scenePhage, partie 2 § 5.6),
+// en partie (scène 'phage'), et un second site, un Pont fabriqué mûr sur la cellule 10, sa carte Sphincter posée par une
+// fin de pouls (majSitesOrgane).
+import { fabriquerSite, poserScore, majSitesOrgane, lireSite, ETATS_SITE, VOCATIONS } from '../src/logique/organes/sites-organe.js';
+
+function partiePhage(tic) {
+  const P = PARTIE.creerPartie({ scene: 'phage', sphincter: true }, { graine: 1 });
+  const monde = PARTIE.mondeDe(P), org = monde.organismes[1], L = monde.L;
+  const s = fabriquerSite(monde, org, { type: F.TYPES_STRUCTURE.pont, cellules: [4 * L + 4 + 9], maturite: 10, etat: ETATS_SITE.mur });
+  poserScore(org, s, 'pont', 1);
+  const g = fabriquerSite(monde, org, { type: F.TYPES_STRUCTURE.pont, cellules: [4 * L + 4 + 29], maturite: 2, etat: ETATS_SITE.germe });
+  poserScore(org, g, 'pont', 1);
+  majSitesOrgane(monde, org);
+  PARTIE.avancerPartie(P, tic);
+  return { P, monde, org, mur: s, germe: g };
+}
+// l'exécution : la commande soumise, un tic joué ; le refus du joueur (code), et le site relu
+function executer(tic, commande) {
+  const { P, monde, org } = partiePhage(tic), refus = [];
+  const e = monde.etapes.find(x => x.nom === 'commandes'), f = e.fonction;
+  e.fonction = m => { const k = m.evenements.length; f(m); for (let j = k; j < m.evenements.length; j++) if (m.evenements[j].type === 'refus') refus.push(m.evenements[j].code | 0); };
+  PARTIE.soumettreJoueur(P, commande);
+  PARTIE.avancerPartie(P, 1);
+  return { site: lireSite(org, commande.site), refus: refus[0] ?? 0, monde };
+}
+
+test('J3-96 (a) : le fantôme de vouer, fermer et ouvrir écrit le champ 45 ; effet et refus prévu égaux à l\'exécution au tic suivant', () => {
+  const lecteur = creerLecteur(), C = F.COMMANDES;
+  const { mur, germe } = partiePhage(0);
+  assert.deepEqual(lireSite(partiePhage(0).org, mur).cartes, ['sphincter'], 'le site mûr offre le Sphincter');
+  const cas = [
+    [120, { type: 'vouer', site: mur, carte: 'sphincter' }, s => VOCATIONS[s.vocation] ?? 0, 0],
+    [120, { type: 'vouer', site: mur, carte: 'citerne' }, s => VOCATIONS[s.vocation] ?? 0, F.RAISONS.invalide],
+    [120, { type: 'vouer', site: germe, carte: 'sphincter' }, s => VOCATIONS[s.vocation] ?? 0, F.RAISONS.sitePasMur],
+    [120, { type: 'ouvrir', site: 0 }, s => (s.ferme ? 1 : 0), 0],
+    [120, { type: 'fermer', site: 0 }, s => (s.ferme ? 1 : 0), 0],
+    [30, { type: 'ouvrir', site: 0 }, s => (s.ferme ? 1 : 0), F.RAISONS.verrou],
+    [120, { type: 'fermer', site: mur }, s => (s.ferme ? 1 : 0), F.RAISONS.invalide],
+  ];
+  for (const [tic, commande, effet, raison] of cas) {
+    const { P, monde, org } = partiePhage(tic), L = monde.L, s0 = lireSite(org, commande.site), cible = s0.y * L + s0.x;
+    const Fa = lancerFantome(P, commande, { mode: 'complet', tics: 10 });
+    ecrireFantome(P, Fa);
+    const a = apercu(P, lecteur);
+    const x = executer(tic, commande);
+    const attendu = [C[commande.type], cible, commande.site, effet(x.site), 0, 0, 0, x.refus];
+    assert.equal(x.refus, raison, `${JSON.stringify(commande)} au tic ${tic} : le refus de l'exécution`);
+    assert.deepEqual(a, attendu, `${JSON.stringify(commande)} au tic ${tic} : en calcul`);
+    while (!avancerFantome(Fa, 1e9).fini);
+    ecrireFantome(P, Fa);
+    assert.deepEqual(apercu(P, lecteur), attendu, `${JSON.stringify(commande)} au tic ${tic} : prêt`);
+    annulerFantome(Fa); ecrireFantome(P, Fa);
+    assert.deepEqual(apercu(P, lecteur), [0, 0, 0, 0, 0, 0, 0, 0], 'annulé : 0');
+  }
+  // un site absent : cible −1, refus « invalide »
+  const { P } = partiePhage(120);
+  const Fa = lancerFantome(P, { type: 'ouvrir', site: 30 }, { mode: 'complet', tics: 10 });
+  ecrireFantome(P, Fa);
+  assert.deepEqual(apercu(P, lecteur), [C.ouvrir, -1, 30, 0, 0, 0, 0, F.RAISONS.invalide]);
+});

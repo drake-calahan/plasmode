@@ -217,3 +217,115 @@ test('J3-88 (objectif) : toucher l\'objectif abrégé ouvre et ferme la fiche de
   assert.equal(ctl.bouton('objectif'), false, 'aucun objectif de l\'acte II : refusé');
   assert.equal(ctl.etat().feuille, null);
 });
+
+// ---------------------------------------------------------------- lot I3 : vouer, Sphincter, Soin (§ 3.1, § 10.B)
+// J3-91, lot I3 : « toucher le site, la carte, [Confirmer] » (vouer, 3 touchers) ; « toucher l'organe, [Fermer] ou
+// [Ouvrir], [Confirmer] » (Sphincter, 3) ; « [Nourrir d'abord] sur la feuille d'un site ou d'un germe » (Soin, 2). vouer,
+// fermer et ouvrir sont des actes à fantôme (§ 3.1) : la carte ou [Fermer] lance le fantôme, [Confirmer] soumet. Le Soin
+// est un Appel de soin (partie 3 § 2.8 : `appeler {typeAppel: 'soin'}` sur une cellule du corps) : sa cible est la cellule
+// du corps de la structure du site (champ 4 au rang de la ligne du champ 15 qui porte la piste et le type du site) la plus
+// proche de la place du site (x, y du champ 41), à égalité le plus petit indice ; pour un site sans piste, la place du
+// site si c'est une cellule du corps (Choix du lot I3 : la trame ne porte pas l'empreinte d'un site). Sans cellule, ou
+// sans jeton libre, [Nourrir d'abord] est grisé et ne soumet rien.
+// Mutations qui doivent faire échouer ces essais : la carte acceptée sans la notion de sa vocation ; [Fermer] sur un
+// Sphincter fermé ; la cible du Soin prise à la place du site hors du corps.
+const TS = { pont: 3, delta: 1 };
+// [piste, type, x, y, maturité, vocation, état, construit, c1, c2, c3, s1, s2, s3, fin du verrou, drapeaux]
+const SITES_GESTES = [
+  [4, TS.pont, 6, 5, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0],            // 0 : germe sur le Pont 4 (hors du corps)
+  [2, TS.delta, 9, 3, 10, 0, 1, 0, 1, 4, 0, 930, 610, 0, -1, 0],      // 1 : mûr, Citerne et Bouche
+  [6, TS.pont, 7, 6, 10, 2, 3, 1000, 2, 0, 0, 810, 0, 0, -1, 0],      // 2 : Sphincter actif, ouvert
+  [7, TS.pont, 10, 4, 10, 2, 3, 1000, 2, 0, 0, 810, 0, 0, -1, 1],     // 3 : Sphincter actif, fermé
+  [-1, TS.pont, 2, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0],           // 4 : germe fabriqué, sa place dans le corps
+  [-1, TS.pont, 9, 6, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0],           // 5 : germe fabriqué, sa place hors du corps
+];
+// le Pont 4 au champ 15 (ligne 0) ; ses cellules au champ 4 (rang 1) : (3, 2), (4, 2), (4, 1)
+const PONT4 = new Set([2 * W + 3, 2 * W + 4, 1 * W + 4]);
+const NOTIONS_SITES = ['appel', 'citerne', 'bouche', 'sphincter', 'soin'];
+function bancSites(notions = NOTIONS_SITES, { libres = 2 } = {}) {
+  const b = bancFantome(notions);
+  b.trame = () => {
+    b.ctl.trame(creerLecteur().lire(fabriquerTrame({
+      carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres },
+      structures: [{ numero: 4, t: 'pont', x: 4, y: 2 }], structure: (x, y, i) => (PONT4.has(i) ? 1 : 0), j3: { retenue: RETENUE, sitesOrgane: SITES_GESTES },
+    })));
+    return b;
+  };
+  return b.trame();
+}
+
+test('J3-91 (vouer) : toucher le site, la carte, [Confirmer] — 3 touchers, la commande champ par champ', () => {
+  for (const [k, carte] of [[0, 'citerne'], [1, 'bouche']]) {
+    const b = bancSites();
+    b.toucher(9, 3);
+    const f = b.ctl.etat().feuille;
+    assert.deepEqual([f?.genre, f?.numero], ['site', 1], 'la feuille du site mûr');
+    assert.ok(b.bouton('vouer', k), `la carte ${k}`);
+    const attendu = { type: 'vouer', site: 1, carte };
+    assert.deepEqual(b.ctl.etat().fantome, attendu, 'le fantôme du vœu');
+    assert.deepEqual(b.lances, [attendu]);
+    assert.deepEqual(b.soumis, [], 'rien avant [Confirmer]');
+    assert.ok(b.bouton('confirmer'));
+    assert.deepEqual(b.soumis, [attendu]);
+    assert.ok(b.touchers() <= 3, `${b.touchers()} touchers`);
+  }
+});
+
+test('J3-91 (vouer) : rien sans la notion de la vocation, hors d\'un site mûr, ni pour une carte absente', () => {
+  const sans = bancSites(['appel', 'bouche']);
+  sans.toucher(9, 3);
+  assert.equal(sans.ctl.bouton('vouer', 0), false, 'Citerne refusée sans la notion citerne');
+  assert.ok(sans.ctl.bouton('vouer', 1), 'Bouche acceptée avec la notion bouche');
+  const b = bancSites();
+  b.toucher(9, 3);
+  for (const k of [2, -1, 3, undefined, 0.5]) assert.equal(b.ctl.bouton('vouer', k), false, `carte ${k}`);
+  b.toucher(0, 0); b.toucher(6, 5);
+  assert.deepEqual([b.ctl.etat().feuille?.genre, b.ctl.etat().feuille?.numero], ['site', 0], 'la feuille du germe');
+  assert.equal(b.ctl.bouton('vouer', 0), false, 'un germe n\'a pas de carte');
+  const rien = bancSites();
+  assert.equal(rien.ctl.bouton('vouer', 0), false, 'sans feuille');
+  assert.deepEqual([sans.soumis, b.soumis, b.lances, rien.lances], [[], [], [], []]);
+});
+
+test('J3-91 (Sphincter) : toucher l\'organe, [Fermer] ou [Ouvrir], [Confirmer] — 3 touchers ; [Fermer] sur un Sphincter fermé refusé', () => {
+  for (const [x, y, site, nom, type] of [[7, 6, 2, 'fermerSphincter', 'fermer'], [10, 4, 3, 'ouvrirSphincter', 'ouvrir']]) {
+    const b = bancSites();
+    b.toucher(x, y);
+    assert.deepEqual([b.ctl.etat().feuille?.genre, b.ctl.etat().feuille?.numero], ['organe', site], 'la feuille de l\'organe');
+    assert.equal(b.ctl.bouton(nom === 'fermerSphincter' ? 'ouvrirSphincter' : 'fermerSphincter'), false, 'l\'autre bascule refusée');
+    assert.ok(b.bouton(nom));
+    const attendu = { type, site };
+    assert.deepEqual(b.lances, [attendu]);
+    assert.ok(b.bouton('confirmer'));
+    assert.deepEqual(b.soumis, [attendu]);
+    assert.ok(b.touchers() <= 3, `${b.touchers()} touchers`);
+  }
+  const sans = bancSites(['appel', 'citerne']);
+  sans.toucher(7, 6);
+  assert.equal(sans.ctl.bouton('fermerSphincter'), false, 'sans la notion sphincter');
+  assert.deepEqual(sans.lances, []);
+});
+
+test('J3-91 (Soin) : [Nourrir d\'abord] sur la feuille d\'un site — 2 touchers ; la cible est une cellule du corps de la structure du site', () => {
+  for (const [x, y, cible] of [[6, 5, [4, 2]], [2, 2, [2, 2]]]) {
+    const b = bancSites();
+    b.toucher(x, y);
+    assert.equal(b.ctl.etat().feuille?.genre, 'site', `(${x}, ${y}) : la feuille du site`);
+    assert.ok(b.bouton('nourrir'), '[Nourrir d\'abord] accepté');
+    assert.deepEqual(b.soumis, [{ type: 'appeler', typeAppel: 'soin', x: cible[0], y: cible[1] }], `(${x}, ${y})`);
+    assert.deepEqual(b.lances, [], 'sans fantôme');
+    assert.ok(b.touchers() <= 2, `${b.touchers()} touchers`);
+  }
+  // un site sans piste dont la place est hors du corps, sans jeton libre, sans la notion : rien
+  const hors = bancSites();
+  hors.toucher(9, 6);
+  assert.equal(hors.ctl.etat().feuille?.numero, 5);
+  assert.equal(hors.ctl.bouton('nourrir'), false, 'aucune cellule du corps');
+  const sansJeton = bancSites(NOTIONS_SITES, { libres: 0 });
+  sansJeton.toucher(6, 5);
+  assert.equal(sansJeton.ctl.bouton('nourrir'), false, 'sans jeton libre');
+  const sans = bancSites(['appel', 'citerne']);
+  sans.toucher(6, 5);
+  assert.equal(sans.ctl.bouton('nourrir'), false, 'sans la notion soin');
+  assert.deepEqual([hors.soumis, sansJeton.soumis, sans.soumis], [[], [], []]);
+});
