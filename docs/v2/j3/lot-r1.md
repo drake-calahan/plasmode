@@ -69,6 +69,12 @@ poids, ce qui rompait l'essai du miroir (deux souches aux poids différents ne d
   la mesure de R1 est faite sur une scène dessinée sans eux (`raid: false`, `frontCommun: false` dans la sortie) ; R9 la
   refait (cahier : « R1, puis remesuré à R9 »).
 - **Dévorer par `vigilance`** : le § 5.1 dit « Dévorer y passe ses +4 » ; écart au § 4.
+- **`prise` par paire** (partie 2 § 2.7 : « `prise` devient par paire : `etatJ2.prise` (Float64 × 5, indice = organisme
+  qui a pris) ») : non fait, c'est le lot R5 (« rivale contre rivale »). Reste connu, dit après la contre-épreuve (m2,
+  § 8.3) : R1 ouvre la Morsure, la coupe et le sort d'une rivale sur une autre, mais g_R du sort (`sortDuCoeur`,
+  rivale.js l. 477) et la Rancune d'un candidat (estimateurs.js l. 146) lisent encore un seul cumul, nourri, pour toute
+  victime qui n'est pas le joueur, par tout attaquant (contact.js l. 271) et par les coupes du joueur (coupe.js l. 258) :
+  la Rancune de Carmin envers Azur compte aussi la matière que le joueur lui a prise.
 
 ## 4. Écarts
 
@@ -166,8 +172,21 @@ refusé (code 2 : la sonde y reconnaît son propre dépôt) ; relancé du dépô
    propriétaire) ; sinon un champ de plus au lot R5 (champ 39).
 5. **Banc B1** : la feuille de Carmin et du Lichen à l'image (nom, Humeur 0 envers une rivale non affichée) ne se voit qu'à
    l'écran ; à ajouter à la liste du banc.
-6. **Scène de J3-23 (a)** (écart 4) : les rivales n'agissent qu'en Appels en 6 000 tics ; la Morsure entre rivales n'est
-   gardée que par des essais dessinés. *Proposition* : L3 (Carmin) la rejoue en partie.
+6. **Scène de J3-23 (a)** (écart 4) : ~~les rivales n'agissent qu'en Appels en 6 000 tics ; la Morsure entre rivales
+   n'est gardée que par des essais dessinés. *Proposition* : L3 (Carmin) la rejoue en partie.~~ Corrigé après la
+   contre-épreuve (D1, § 8.1) : Carmin part au contact d'Azur ; la partie met des candidats et des Morsures d'une rivale
+   sur l'autre. Le choix de la scène reste un **Choix** du lot (aucun lieu à trois souches avant L7), soumis ici.
+7. **Ordre du sort entre plusieurs mercis** (§ 1.3 ; contre-r1.md m1) : quand une rivale tient au même tic des cœurs de
+   plusieurs adversaires, elle traite celui du premier par numéro croissant (le joueur avant toute rivale), un seul par
+   décision ; les autres attendent que ce sort ait pris effet (un sort en attente bloque le suivant, `enAttente`), si
+   leur merci dure encore. Le cahier
+   ne le dit pas (§ 2.7 : « une rivale peut … traiter le cœur à merci d'une autre rivale »). **Choix**, gardé désormais
+   par un essai et la mutation N14 (§ 8.2). *Proposition* : l'adopter (déterministe, sans allocation, et le joueur, qui
+   joue, d'abord) ; sinon, le directeur nomme un autre ordre (par exemple la merci la plus proche de sa fin).
+8. **`prise` par paire** (§ 3 ; contre-r1.md m2) : à R5 comme le dit le § 9 du cahier ; d'ici là g_R et la Rancune
+   d'une rivale envers une autre rivale comptent la matière prise par tous. *Proposition* : R5 refond `prise` en Float64
+   × 5 (indice = organisme qui a pris), et l'essai de R5 met une rivale mordue par le joueur seulement, qui ne doit avoir
+   aucune Rancune envers l'autre rivale.
 
 ## 7. Suite complète, vérificateur, registres (sous charge)
 
@@ -184,3 +203,126 @@ refusé (code 2 : la sonde y reconnaît son propre dépôt) ; relancé du dépô
 - **Registres** : `node tools/verif-j3.mjs --taches` ok (aucune violation ; attentes : P0-2 et la contre-épreuve de R1-1) ;
   `--registre --cahier <cahier du J3>` ok (114 critères : 8 passe, 26 en cours, 79 à faire, 1 échoue) ; criteres.md
   régénéré par `--criteres-md` (J3-23 : en cours).
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j3/contre-r1.md` (99e50d4), verdict « renvoyé » : un majeur (D1), trois mineurs (m1 à m3).
+Chaque défaut a été rejoué avant d'être corrigé. Commits, après 99e50d4 : **95413a7** (essais seuls : D1, m1, m3, N14
+attendue), **57b756c** (code : `tools/perf.mjs`, m3), **4934f4b** (outil : `tools/sondes/mutations-r1.mjs`, N14), puis le
+commit de cette section et des registres. Copies jetables : `/home/user/r1c-mut` (4934f4b, mutations), `/home/user/r1c-avant`
+(4693a80, code d'avant le lot) ; retirées à la fin. Tout au conteneur, **sous charge** (4 cœurs partagés), `nice -n 19`,
+au plus deux processus lourds à la fois.
+
+### 8.1 D1 (majeur) : la partie de 6 000 tics n'éprouvait pas les trois souches — réel, corrigé
+
+**Rejoué.** La sonde de la contre-épreuve, adaptée (même lecture : `candidatsRivale` relu après chaque décision, cibles
+comptées), sur la scène d'avant (Carmin en (60, 100)), graine 1 : aucun candidat sur une autre rivale, 174 actions, toutes
+des Appels d'étendue. Le compte `horsVue` de l'aide ne regardait que Morsure, sort, coupe et Appel de gisement : le « 0
+hors de la vue » était un compte vide. Le défaut est réel : la scène et le compte sont à refaire, pas le code du lot.
+
+**Recherche de la scène** (sonde du scratchpad, 6 000 tics chacune, graine 1 sauf mention ; « cand. riv. » : candidats de
+Morsure ou de coupe sur une autre rivale, relus après chaque décision ; « act. riv. » : actions sur une autre rivale) :
+
+| Goutte de Carmin | Cand. riv. | Act. riv. | Décisions | Cellules (joueur, Azur, Carmin) |
+|---|---|---|---|---|
+| (60, 100), la scène d'avant | 0 | 0 | 1 200 | 632, 61, 121 |
+| (91, 85) | 15 | 0 | 1 200 | 662, 51, 135 |
+| (80, 60) | 195 | 0 | 1 200 | 708, 42, 134 |
+| (84, 66) | 279 | 0 | 1 200 | 703, 55, 128 |
+| (84, 60) | 91 | 1 (sort d'Azur sur Carmin, qui meurt) | 896 | 667, 79, 0 |
+| (86, 66) | 167 | 0 | 1 200 | 645, 46, 124 |
+| (89, 68) | 149 | 0 | 1 200 | 671, 61, 88 |
+| **(87, 68)** | **79** | **2 Morsures** | **1 200** | **733, 39, 112** |
+
+Treize autres positions (entre le joueur et le bloc central, au nord et au sud du bloc, autour d'Azur) : 0 à 117
+candidats sur une autre rivale ; deux ((88, 70) et (87, 64)) font un sort d'Azur sur Carmin, qui meurt avant la fin (907
+et 769 décisions) ; aucune ne fait partir une Morsure ou une coupe sur une autre rivale. Une Morsure demande U > 0 au prix 50 (`prixMorsure`) : g_R ≥ 42 (Rancune, w_R 1,2 de Carmin)
+ou g_V ≥ 38 ; les rivales de cette boîte restent petites (40 à 130 cellules), et peu de positions y arrivent en 6 000 tics.
+**Choix** : (87, 68), au sud de la goutte d'Azur (91, 60), sur son propre gisement de départ comme avant ; c'est la seule
+position essayée où, à la graine 1, les deux rivales vivent jusqu'au bout et où une Morsure part de l'une sur l'autre. La
+graine de l'essai reste 1 (règle du critère : une graine). Graines 2 à 4 sur la même scène, pour information (aide seule) :
+
+| Graine | Décisions | Actions (genres) | Act. riv. | Cand. de Morsure / coupe sur une rivale | horsVue | Feuilles fausses | Cellules |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 200 | 106 (95 étendue, 11 Morsures) | 2 Morsures | 79 / 0 (23 décisions) | 0 | 0 | 733, 39, 112 |
+| 2 | 896 | 69 (68 étendue, 1 sort) | 1 sort (Carmin dévorée) | 53 / 1 | 0 | 0 | 692, 55, 0 |
+| 3 | 1 200 | 133 (130 étendue, 3 Morsures sur le joueur) | 0 | 167 / 3 | 0 | 0 | 569, 57, 132 |
+| 4 | 1 200 | 210 (209 étendue, 1 coupe) | 1 coupe étrangère | 358 / 6 | 0 | 0 | 575, 78, 133 |
+
+**Correction** (95413a7, essais seuls ; le code du lot ne change pas) :
+- `tests/aides/trois-souches.mjs` : Carmin en (87, 68) (forme d'avant citée dans l'en-tête, et jouable par `cx`, `cy`) ;
+  `horsVue` couvre toute action qui vise une cellule : Appel d'étendue (la cellule), Appel de gisement et Poussée (le
+  gisement révélé si l'épingle en est un, sinon la cellule), Appel de flair (le gisement doit avoir une tache), Morsure et
+  sort (la cellule, le cœur), coupe (les cellules de la cible sur le segment) ; Rétracter et le cran ne visent aucune
+  cellule. Le relevé compte aussi les candidats de Morsure et de coupe par cible (relus par `candidatsRivale` après chaque
+  décision) et les actions sur une autre rivale par genre. La relecture ne change pas la partie : à (87, 68), graine 1,
+  l'aide d'avant (sans relecture) et la nouvelle rendent les mêmes empreintes (décisions 2399323008, monde 426525199).
+- `tests/rivale.test.mjs`, essai « 6 000 tics à trois souches » (nom inchangé ; forme d'avant citée en commentaire) :
+  les six assertions d'avant, plus : des candidats de Morsure sur une autre rivale, des décisions qui en ont, au moins
+  une Morsure sur une autre rivale, les trois souches vivantes à la fin.
+
+**Preuves.**
+- Sur le code (4934f4b) : l'essai passe ; deux processus, même ligne : 1 200 décisions, 106 actions, `horsVue` 0,
+  1 200 feuilles, 0 fausse, 2 Morsures sur une autre rivale, 79 candidats de Morsure sur une autre rivale (9,2 s réel).
+- **Vu échouer sur le code d'avant le lot** (copie jetable de 4693a80, l'aide et l'essai neufs copiés, un bouchon
+  d'export `adversairesDe`) : 6 échecs sur 34, dont l'essai des 6 000 tics, « candidats de Morsure sur une autre
+  rivale : {"morsureJoueur":0,"morsureRivale":0,"coupeJoueur":0,"coupeRivale":0,"decisionsSurRivale":0} » (avant le lot,
+  une rivale n'a qu'un adversaire, le joueur).
+- **Vu échouer sous N9** (Morsures du premier adversaire seulement) : 2 sur 34, l'essai des 6 000 tics compris (aucun
+  candidat de Morsure sur une rivale, `surRivale` 0) ; aussi sous N1 (Carmin aux poids sauvages : 2 sur 34) et N3
+  (`adversairesDe` réduit au joueur : 5 sur 34). N10 (coupes) ne le touche pas à la graine 1 (aucun candidat de coupe sur
+  une rivale) : N10 reste prise par l'essai dessiné de c93abfc. Avant la correction, aucune mutation ne touchait cet essai
+  (contre-r1.md § 3).
+
+### 8.2 m1 (mineur) : ordre du sort entre plusieurs mercis non gardé — réel, corrigé
+
+**Rejoué.** MD (boucle des adversaires décroissante dans `decider`) sur 7f73a82 : 0 échec sur 33 (contre-r1.md § 3.2) ;
+la règle « premier adversaire par numéro croissant » n'était gardée par aucun essai et n'était pas au directeur.
+**Correction.** Essai neuf (95413a7) : Carmin tient au même tic un cœur d'Azur (merci rangée en premier) et un cœur du
+joueur ; son sort porte sur le joueur, annoncé à lui seul ; Azur, tenant le joueur et Carmin, porte le sien sur le
+joueur. Mutation **N14** versée à `tools/sondes/mutations-r1.mjs` (4934f4b) ; la fumée attend N1 à N14 (forme d'avant :
+N1 à N13, citée). Le choix est porté au directeur (§ 6, point 7). **Preuve** : l'essai passe sur le code ; sous MD, dans
+la copie jetable : 1 échec sur 34, « Carmin : le joueur (1) avant Azur (2) » ; N14 par l'outil : 1 sur 34.
+
+### 8.3 m2 (mineur) : `prise` n'est pas par paire — réel, reste connu de R5
+
+**Rejoué.** `grep -rn "etatJ2.prise" src/logique` : lu par `sortDuCoeur` (rivale.js l. 477, g_R) et `rancune`
+(estimateurs.js l. 146) ; cumulé par contact.js l. 271 (`if (!vict.joueur) vict.etatJ2.prise += q`, tout attaquant) et
+coupe.js l. 258 (le joueur seul). Le cahier (partie 2 § 2.7) : « `prise` devient par paire : `etatJ2.prise` (Float64 × 5,
+indice = organisme qui a pris), au lieu d'un seul cumul » ; le § 9 met « rivale contre rivale » au lot R5. Rien n'est
+changé au code de R1 (ce serait faire R5 en avance, et changer l'état porté). **Correction** : dit au rapport comme reste
+connu (§ 3) et au directeur avec une proposition pour R5 (§ 6, point 8). La scène de D1 en est touchée : la Rancune de
+Carmin envers Azur y compte aussi la matière prise par le joueur.
+
+### 8.4 m3 (mineur) : le témoin « Azur seule à l'acte I » était joué à l'acte 0 — réel, corrigé
+
+**Rejoué.** `grep -n "etat.acte" src/logique/rivales/*.js` : rien ; `mesurerRivales` ne posait pas l'acte. **Correction**
+(essai 95413a7, vu échouer : la fumée de `perf --rivales`, « expected: 2 », 1 sur 1 ; code 57b756c) : la scène à trois
+souches est posée à l'acte II, le témoin à l'acte I (le cahier : « le rapport au coût de la décision d'Azur seule à
+l'acte I, même scène ») ; la ligne rend `acte` et `azurSeuleActeI.acte`. **Preuve** : la fumée passe ; une passe courte
+(`--decisions 60 --executions 1`, sous charge) rend les mêmes candidats qu'avant (Azur 42, Carmin 40, Azur seule 38 ;
+adversaires [1, 3], [1, 2], [1]) : l'acte ne change pas la décision mesurée. J3-23 (b) n'est pas remesuré (inchangé,
+« en cours », O-8).
+
+### 8.5 Mutations après correction (`tools/sondes/mutations-r1.mjs`, copie jetable de 4934f4b, une à la fois)
+
+Commande : `nice -n 19 node tools/sondes/mutations-r1.mjs /home/user/r1c-mut --json` (code 0). **14 sur 14 prises** : N1
+2 sur 34 (n° 28 et l'essai des 6 000 tics), N2 1, N3 5, N4 1, N5 5, N6 2, N7 1, N8 1, N9 2 (n° 30 et l'essai des 6 000
+tics), N10 1, N11 à N13 1 sur 3, N14 1 sur 34 (l'essai neuf de l'ordre du sort). `git status --short` de la copie vide
+après.
+
+### 8.6 Suite complète, vérificateur, registres (sous charge)
+
+- **`nice -n 19 npm test`** à 4934f4b (code et essais de la correction ; documents à part) : **1 983 essais** (1 982 au
+  lot, plus l'essai neuf de l'ordre du sort), 1 977 passent, **6 échouent, les six de la dette** : n° 421 (coupe de tronc
+  contournée), 422 (vraie boucle), 535 (exploration clairsemée), 537 et 538 (famines du tiers lointain), 1876 (trésor à
+  deux nutriments, base de 05807ab ; n° 1875 avant, décalé par l'essai neuf). Aucun intermittent d'allocation. 14 min 39 s
+  réel, 43 min 36 s de processeur.
+- **Rejoués seuls** : `tests/coupe.test.mjs` (2 sur 2 échouent, les deux de la dette), `tests/emergence.test.mjs` (3 sur
+  8 : exploration clairsemée, les deux famines), `tests/tresor.test.mjs --test-name-pattern="prélève chacun pour
+  lui-même"` (1 sur 1) : les mêmes six, rien d'autre.
+- **`npm run verifier`** : code 0 (« vérification : 217 fichiers, syntaxe correcte »).
+- **Registres** : `node tools/verif-j3.mjs --taches` ok (aucune violation ; attentes P0-2 et la contre-épreuve de R1-1,
+  que la reprise ne lève pas) ; `--registre --cahier <cahier du J3>` ok (114 critères : 8 passe, 26 en cours, 79 à faire,
+  1 échoue) ; J3-23 reste « en cours » ((a) tenu, valeur refaite ; (b) non tenu, inchangé) ; criteres.md régénéré par
+  `--criteres-md`. taches.md : ligne R1-1 reprise (dernier commit 4934f4b, mutations 14 sur 14, rapport § 8).
