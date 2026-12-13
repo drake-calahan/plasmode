@@ -296,3 +296,168 @@ ciblés, une passe de 13 mutations, verifier-ecran.
   - `--criteres-md` a réécrit `criteres.md`.
   J3-88, J3-89, J3-90, J3-91 et J3-100 sont « en cours », au commit 02fc437 (j3).
 - Poussée : `git push origin j3`. Aucune poussée vers `essais/**` ni `batteries/**`.
+
+## 7. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j3/contre-i2b.md (302e8d5), verdict **non tenu** : D1 majeur, mineurs m1 à m7. Chaque défaut a
+été rejoué avant d'être traité, dans une copie jetable de 302e8d5 (D1, N1, N3, N5) ou par une commande sur la tête (m4,
+m5, m6, m7). Méthode : l'essai d'abord, vu en échec (au code d'avant, ou sous la mutation qui survivait), commis seul ;
+puis le code dans un autre commit. Toutes les durées sont prises **sous charge** (4 cœurs partagés, `nice -n 19`). Aucun
+run de CI, aucune poussée vers `essais/**` ni `batteries/**`.
+
+| Défaut | Rejoué | Essai (commit) | Code (commit) | Issue |
+|---|---|---|---|---|
+| D1 (majeur) : verifier-ecran ne joue aucun lieu livré | oui : dédale tenu pour livré, politique `() => () => 0` ; la sortie tait le dédale, joue le couloir, « tous les seuils tiennent », code 0 | 6dd50ca, vu en échec (export `verifierLieux` absent) | 8b85c03 | corrigé : chaque lieu livré est joué par sa politique, graine 1, seuils appliqués ; le couloir seulement sans lieu livré |
+| m1 : N1 et N3 survivent | oui : N1 0 sur 4, N3 0 sur 4 | 8d89f84 (observer-acte2 : un essai neuf ; automate-ecran-acte2 : l'en-tête) | aucun (le code est juste) | N3 prise (1 sur 5) ; N1 ne peut pas être prise (§ 7.2) : l'en-tête ne la promet plus, forme d'avant citée |
+| m2 : le compte des refus « notion fermée » sans essai | oui : N5 0 sur 4 | c040fd8, vu en échec | 9d163a0 | corrigé : `compterRefus` exportée et éprouvée ; N5 prise (1 sur 6) |
+| m3 : notions de COMMANDES_ACTE2 | oui (lecture) ; en partie seulement (§ 7.3) | c040fd8, vu en échec | 9d163a0 | Passer sans notion (null, au directeur) ; troc, pacte, tribut, fusionner gardés (partie 4) ; défaut neuf corrigé : les commandes comptées par libellé |
+| m4 : libellé de trame.md | oui : « · Autodigestion n S » contre « · autodigestion du sel n S » | 7ab177a, vu en échec | 48f84bd (document) | corrigé |
+| m5 : deux comparaisons de J3-89 faibles | oui : `comparerActe2` rend `[]` dans les deux cas ; `acte2()` appelait `colonnesObjectifActe` | b49e048, vu en échec | 0d14b63 | corrigé : `objectifActe2` d'après la décision 92 (b) ; écart quand un côté est null |
+| m6 : l'outil dépend des aides des essais | oui : deux imports de `../tests/aides/` | e823f10, vu en échec | efe2c9c | corrigé : tools/couloir-ecran.mjs, réexporté par les deux aides |
+| m7 : observer() de l'automate sans fantôme, notions, nutriment | oui (lecture de l'appel) | acfb514, vu en échec | 71c8d99 | corrigé |
+
+### 7.1 D1 : chaque lieu livré est joué par sa politique écran
+
+**Rejoué.** Dans une copie jetable de 302e8d5, `POLITIQUES_ECRAN_ACTE2 = { dedale: () => () => 0 }` et le dédale tenu pour
+livré : `node tools/verifier-ecran.mjs` liste les cinq autres lieux, joue le couloir (« gagnée au tic 890 »), puis
+« tous les seuils tiennent », code 0. La boucle de `principal()` ne remplissait jamais `parties` pour un lieu livré.
+
+**Essai** (6dd50ca, `tests/verifier-ecran.test.mjs`, neuf). `verifierLieux` reçoit les lieux, ce qui dit qu'un lieu est
+livré, le chargeur et les politiques ; les essais posent un « dédale » livré fait du couloir, sans toucher aux données
+des lieux :
+- livré avec une politique qui ne décide rien : le chargeur lit le dédale seul, la politique est créée une fois avec la
+  graine 1, la partie est jouée et perdue, « dedale : partie non gagnée » est un manquement, et le couloir n'est pas
+  joué ;
+- livré avec la politique du couloir : gagné, aucun manquement ;
+- livré sans politique : le manquement « politique écran absente (lot L2, tâche 4) », aucune partie ;
+- aucun lieu livré : le couloir seul ;
+- `principal()` (`--duree 200`) : chaque lieu « pas encore livré », le couloir, code 1 quand la partie n'est pas gagnée.
+
+Vu en échec au code d'avant : « does not provide an export named 'verifierLieux' ».
+
+**Code** (8b85c03). `verifierLieux` (exportée) devient le cœur de l'outil. Pour un lieu livré avec sa politique
+(`POLITIQUES_ECRAN_ACTE2[nom]`, une fabrique `({ graine, lieu }) => decider`), elle charge les données (`lireLieuActe2`),
+joue la partie de la graine 1 par `partieEcranActe2` et applique `seuilsPartie`. Le couloir ne se joue que si aucun lieu
+n'est livré. `principal()` n'écrit plus que les lignes rendues. Le scénario de la contre-épreuve rend maintenant
+« dedale : partie non gagnée (perdu, finDatee, avancement 0) », sans partie du couloir. `npm run verifier-ecran` sur la
+tête : sortie inchangée (le couloir, gagné au tic 890 ; soumises `{ appeler: 1, deplacerCoeur: 3 }` ; 10 manquées ;
+21 pas ; 0 refus), code 0, 2 388 ms sous charge.
+
+### 7.2 m1 : N3 prise, N1 retirée de l'en-tête
+
+- **N3.** L'essai de la table ne regardait que la présence du chemin. Un essai neuf d'observer-acte2 lit, pour chacune
+  des 12 lignes qui ont un chemin, la valeur à ce chemin sous sa condition. Il la compare à la grandeur de la ligne,
+  écrite dans la trame fabriquée (Float32 à `Math.fround` près). L'essai passe au code. Sous N3 (`acte2.traces.hab` →
+  `acte2.traces.sel`) : « selHab (acte2.traces.sel)[14] : 1 au lieu de 0.37 », 1 échec sur 5. Sous
+  `acte2.bandeau.tresor` → `acte2.bandeau.plafond` : 1 échec sur 5.
+- **N1** (« le [Confirmer] du cœur sans contrôle du fantôme ») ne peut pas être prise, comme le note la contre-épreuve.
+  L'automate n'arrive à [Confirmer] qu'après avoir vérifié la feuille du cœur voulu (genre `coeur`, même rang) et touché
+  [Déplacer le cœur] sur elle. Le contrôle lance alors le fantôme de ce cœur, le seul possible. Le prédicat de
+  `confirmer` est une garde que rien ne met en défaut. L'en-tête d'automate-ecran-acte2 ne la nomme plus, dit pourquoi
+  et cite sa forme d'avant. La garde reste dans le code.
+
+### 7.3 m3 : ce qui est corrigé, ce qui ne l'est pas
+
+- **Passer** n'a pas de notion au cahier : la pioche n'en est pas une (`pioche { passer: true }`, partie 3 ; « la pioche
+  n'est pas une notion » dans ecran.js). `passer: 'troc'` était une notion sans décision. Elle devient `null` : Passer
+  est dit « sans notion décidée (non comptée, au directeur) » et n'est jamais compté absent (§ 7.8, point 1).
+- **Troc, Pacte, Tribut, Fusionner.** Ces noms ne sont pas inventés : ce sont ceux des données des lieux de la
+  partie 4. Mer de sel (§ 3.2) : `"notions": [… "troc", "pacte"]`, `"aides": [… "tribut"]`. Trois cœurs (§ 3.4) :
+  `"aides": [… "fusionner"]`. Le § 7.3 du cahier ([P2 § 9]) dit aussi : « notions `troc` et `pacte`, aide
+  `tribut` ». Le § 5.3 de la partie 5 ne cite que `accepter: 'troc'` parce qu'il ne liste que les commandes. Le § 3.1
+  range bien Tribut, Pacte et Fusionner sous Traiter, mais pour le geste ; leur notion est celle des données. Ces quatre
+  entrées sont gardées, avec leur source citée dans l'outil.
+- **Défaut neuf trouvé en chemin.** `commandesAbsentes` jugeait `soumises[type]`, compté par type de commande. Or Troc,
+  Tribut, Pacte et Fusionner se soumettent en `traiter { acte }` (partie 2), et Passer en `pioche { passer: true }`. Un
+  Troc soumis aurait donc été compté absent. `libelleCommande` lit maintenant le libellé du § 10.D sur la commande, et
+  `partieEcranActe2` compte ses `commandes` par libellé.
+
+### 7.4 m5 : l'objectif d'après la définition du lieu
+
+`objectifActe2(monde)` (tools/grandeurs.mjs) écrit les colonnes de l'objectif d'après la décision 92 (b), sans la
+fonction qui écrit le champ 44 :
+- **seuil** : quantite pour stock et sain, duree pour rive et pôles, l0 pour sortie, part1000 pour revenu ;
+- **fin** : a, avant, ronde·1 800, ou la fin du lieu ;
+- **R(2)** : le R de la ronde rondeRef.
+
+Sept mondes réduits l'éprouvent : stock, rive, sain, pôles, sortie, sortie avec avant, revenu. L'écrivain du champ 44 y
+dit la même chose. La comparaison de J3-89 éprouve maintenant la grandeur : sous une mutation de l'écrivain (seuil de la
+sortie écrit à 0, G1), observer-acte2 échoue, 1 sur 5 ; avant, l'écran et le monde passaient par la même fonction.
+
+`acte2(monde, { bilan })` rend l'autodigestion à null si `bilan` est faux. Le défaut est vrai, la feuille ouverte : les
+appels d'avant gardent leur sens. `comparerActe2` relève « traces » et « feuille.autodigestion » dès qu'un côté est null
+et l'autre non.
+
+### 7.5 m6 et m7
+
+- **m6.** Le couloir (`lieuCouloir`) et sa politique (`creerPolitiqueCouloir`) passent dans tools/couloir-ecran.mjs, au
+  texte inchangé. Seul le chemin relatif d'eveil.json suit le fichier. tests/aides/couloir-sortie.mjs et
+  tests/aides/politique-couloir.mjs les réexportent : les huit fichiers d'essais qui les importent ne changent pas,
+  98 sur 98. Reste hors de ce lot : tools/sondes/couloir-a1.mjs (lot A1) importe encore tests/aides/couloir-sortie.mjs.
+  Il marche par la réexportation.
+- **m7.** `trame()` de l'automate passe à observer() `fantome`, `notions` et `nutriment`, comme la page. Un essai neuf
+  d'automate-ecran-acte2 le prend sur deux cas :
+  - après la puce de P, le bandeau observé est celui de P ;
+  - après la feuille du cœur, [Déplacer le cœur] et la cible, le fantôme observé porte le champ 45.
+  
+  Avec le seul nutriment passé, l'essai échouait encore sur le fantôme (obtenu null). Seule la sortie `acte2` lit ces
+  trois entrées : la sortie du J2 est inchangée. automate-ecran-j2 et automate-ecran-lieux-j2 passent.
+
+### 7.6 Mutations (décisions 78 f et 86 j)
+
+`tools/sondes/mutations-i2b.mjs` gagne neuf mutations (5bf60ad) ; sa fumée (16459bc) les attend, avec la forme d'avant
+de la liste citée. Passage dans une copie jetable de 5bf60ad, une à la fois, 49,8 s réel, 1 min 16 s de processeur,
+sous charge : **22 prises sur 22**. Les 13 d'avant restent prises (O1 et O2 font maintenant échouer aussi l'essai neuf
+de m1).
+
+| Id | Mutation | Essais en échec |
+|---|---|---|
+| D1 | verifier-ecran : les seuils d'un lieu livré non appliqués | 1 sur 7 (verifier-ecran) |
+| D2 | verifier-ecran : le couloir joué alors qu'un lieu est livré | 2 sur 7 |
+| N3 | chemin présent mais faux (`acte2.traces.hab` → `acte2.traces.sel`) | 1 sur 5 (observer-acte2) |
+| N5 | refus « notion fermée » compté parmi les autres | 1 sur 7 (verifier-ecran) |
+| P1 | Passer rangé sous la notion du Troc | 1 sur 7 |
+| G1 | champ 44 : seuil de la sortie écrit à 0 | 1 sur 5 (observer-acte2) |
+| G2 | comparerActe2 : traces null d'un seul côté ignorées | 1 sur 2 (grandeurs-acte2) |
+| A1 | observer() de l'automate sans fantôme ni nutriment | 1 sur 5 (automate-ecran-acte2) |
+| T1 | trame.md : l'ancien libellé de l'autodigestion | 1 sur 6 (autodigestion-acte2) |
+
+### 7.7 Fin des corrections
+
+- `nice -n 19 npm test` à 5bf60ad : **1 926 essais, 1 920 passent, 6 échouent**. Ce sont les six de la dette, seuls :
+  421 et 422 (coupe de tronc contournée, vraie boucle), 535 (exploration clairsemée), 537 et 538 (les deux famines du
+  tiers lointain), 1822 (« trésor : à deux nutriments … base de non-régression prise à 05807ab »). Aucun intermittent
+  R2. Les 12 essais de plus sont ceux de ces corrections (7 de verifier-ecran, 2 de grandeurs-acte2, 1 chacun pour
+  automate-ecran-acte2, observer-acte2 et autodigestion-acte2). Temps sous charge : 13 min 20 s réel, 39 min 15 s de
+  temps utilisateur.
+- `nice -n 19 npm run verifier` : code 0 (« vérification : 212 fichiers, syntaxe correcte » ; « recalages : 0 lieu livré »).
+- `nice -n 19 npm run verifier-ecran` : code 0 ; le couloir, gagné au tic 890 ; « sans notion décidée (non comptées,
+  au directeur) : passer » ; « tous les seuils tiennent ».
+- Registres :
+  - `node tools/verif-j3.mjs --taches` : ok, 0 violation ; I2-2 en attente de sa seconde contre-épreuve ;
+  - `--registre` : ok, 114 critères (8 passent, 22 en cours, 83 à faire, 1 échoue) ;
+  - `--criteres-md` a réécrit `criteres.md`.
+  J3-89 et J3-100 restent « en cours », au commit 5bf60ad (j3) ; la ligne I2-2 de taches.md porte les commits des
+  corrections.
+- Heures-cœur (`docs/v2/j3/batteries/budget.md`, ligne « I2 (seconde partie, corrections après contre-épreuve) ») :
+  0 au plafond, aucun run. Travail local : environ 0,9 heure-cœur sous charge, estimé des temps processeur (une
+  suite complète ; une suite interrompue au début pour changer la sonde ; une passe de 22 mutations ; essais ciblés).
+
+### 7.8 Au directeur
+
+Chacun de ces points est une proposition ; rien n'est tranché ici.
+
+1. **La notion de Passer.** Le § 10.D veut que Passer paraisse « là où sa notion est ouverte ». Or Passer n'a pas de
+   notion. *Proposition* : tenir Passer pour ouvert dans toute partie où une pioche s'ouvre hors de la première
+   (« `passer` accepté hors de la première pioche », partie 3 § 5.5). verifier-ecran compterait alors Passer sur
+   ces parties-là. D'ici là, il est dit à part et non compté.
+2. **Les noms de notion de Troc, Pacte, Tribut et Fusionner** sont pris des données des lieux de la partie 4 (§ 7.3).
+   À confirmer avec les noms provisoires du § 5.3.
+3. **Le contrat des politiques écran des lieux** (lots L, tâche 4) : `POLITIQUES_ECRAN_ACTE2[nom]` est une fabrique
+   `({ graine, lieu }) => decider(o, sortie)`, jouée par `verifierLieux` à la graine 1. Le lot L2 l'écrira le premier.
+4. **La garde de [Confirmer] du cœur** (N1) reste dans le code sans essai qui la prenne : on ne peut pas la mettre en
+   défaut par l'écran.
+5. **Deux écritures de l'objectif.** `objectifActe2` répète, d'après 92 (b), ce que l'écrivain du champ 44 calcule. Une
+   décision qui changerait un seuil ou une fin devra changer les deux. C'est le prix d'une comparaison qui éprouve la
+   grandeur.
+6. **tools/sondes/couloir-a1.mjs** dépend encore de tests/aides (lot A1, hors de ces corrections).
