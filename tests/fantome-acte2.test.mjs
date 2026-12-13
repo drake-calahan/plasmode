@@ -44,7 +44,9 @@ test('J3-96 (a) : le fantôme de deplacerCoeur écrit pas, pas restants et coût
     const commande = { type: 'deplacerCoeur', coeur: 0, x: t % L, y: (t - t % L) / L };
     const Fa = lancerFantome(P, commande, { mode: 'complet', tics });
     ecrireFantome(P, Fa);
-    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 0, 0, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
+    // (décision 96 d, lot I3 : k2 porte le cœur déplacé, rang + 1) refondu une fois ; forme d'avant :
+    //   assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 0, 0, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
+    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, 0, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
     while (!avancerFantome(Fa, 1e9).fini);
     ecrireFantome(P, Fa);
     const a = apercu(P, lecteur);
@@ -54,7 +56,9 @@ test('J3-96 (a) : le fantôme de deplacerCoeur écrit pas, pas restants et coût
     PARTIE.avancerPartie(Q, tics);
     const H = org.etat.coeurs[0], reste = H.deplacement.actif === 1 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
     assert.ok(reste >= 0);
-    assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 0, 0, 2000 * d, 0], `${tics} tics : prêt`);
+    // (décision 96 d, lot I3) refondu une fois ; forme d'avant :
+    //   assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 0, 0, 2000 * d, 0], `${tics} tics : prêt`);
+    assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 1, 0, 2000 * d, 0], `${tics} tics : prêt`);
     if (tics === 30) assert.ok(reste > 0, 'à 30 tics, le cœur n\'est pas arrivé');
     // hors du fantôme, la trame suivante porte 0
     annulerFantome(Fa); ecrireFantome(P, Fa);
