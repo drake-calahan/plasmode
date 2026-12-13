@@ -1332,11 +1332,20 @@ jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais 
 - **Garde du gué** : si le lieu pose un gué (`etatJ2.lieu.gue`, du JSON `gue {x, y}`), hors Pacte (`etatJ2.pacte.fin` >
   tic : sous Pacte), à la première décision de chaque pouls du Lichen (tic ≡ 2 mod 120), avec un jeton libre, la notion
   coupe ouverte, aucune coupe déjà télégraphiée et une ligne de télégraphe libre, son choix est une coupe étrangère sur
-  la veine du joueur : `veineDuGue` prend l'arête du joueur (deux cellules à lui, révélées au Lichen) de D ≥ 0,5·Dmax la
-  plus proche du gué en distance chanfrein (`chanfrein` de `poussee.js`), départagée par l'indice de l'arête ; le
-  segment la traverse en son milieu, perpendiculaire, sur 3 cellules (bouts non entiers). Elle passe avant le sort et
-  tout candidat, est télégraphiée 60 tics (ligne marquée `acte` = 1), et s'exécute à l'échéance sans l'acceptation d'une
-  coupe de rivale ; sans jeton libre (ou notion fermée) à l'échéance, elle tombe sans rien publier. Elle passe par
+  la veine du joueur (décision 104 a, lot R34b ; avant, l'arête de D ≥ 0,5·Dmax la plus proche du gué en chanfrein) :
+  `veineDuGue` prend l'arête du joueur de plus fort D (D > 0) dont les deux cellules sont à lui, révélées au Lichen et
+  dans la **zone du gué**, le carré de demi-côté `RAYON_GUE` = 4 cellules autour du point `gue` (**Choix** du lot R34b),
+  **sans seuil absolu**, départagée par l'indice de l'arête ; le segment la traverse en son milieu, perpendiculaire, sur
+  3 cellules (bouts non entiers). À la décision, la garde est une **coupe** si D ≥ `SEUIL_COUPE_GUE`·Dmax (0,25·Dmax
+  du joueur), une **entaille** sinon : ligne de télégraphe marquée `acte` = `ACTES_GUE.coupe` (1) ou
+  `ACTES_GUE.entaille` (2). Elle passe avant le sort et tout candidat, est télégraphiée 60 tics, et s'exécute à
+  l'échéance sans l'acceptation d'une coupe de rivale : la coupe ôte la partie du joueur au-delà du segment **sans**
+  l'entaille du J2 des arêtes de D ≥ 0,5·Dmax ; l'entaille divise par 2 le D de la seule arête visée (retrouvée du
+  segment par `areteDuSegment`) si ses deux cellules sont encore au joueur, qu'elle n'est pas déjà entaillée et que le
+  cœur est au-delà du milieu (t* > 0,5), et coupe sinon. Sans jeton libre (ou notion fermée) à l'échéance, elle tombe
+  sans rien publier. **Jeton gardé** (décision 104 b) : dans un lieu à gué, le Lichen ne fait un candidat (Appel, etc.)
+  que s'il lui reste plus d'un jeton libre une fois ôtés ceux que ses télégraphes en attente (Morsure, Poussée, coupe
+  étrangère, la garde comprise) prendront (`reserveDuGue`, `jetonsDisponibles`). Elle passe par
   l'entrée propre `couperDuGue` de `coupe.js`, que la file des commandes n'atteint pas : la commande `couper` (et
   `couperEtranger`) garde toujours l'acceptation, quel que soit l'objet soumis (corrections de contre-r3, M1).
 - **Scène** : `sceneLichen({ graine, lumiere, gue, veine, notions })` (64 × 32, acte II, le joueur en barre, le Lichen en
@@ -1352,21 +1361,25 @@ jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais 
   Pertes : `cumul.detritus` la compte aussi).
 - **Flux** : avec un Phage, le transport cumule pour chaque arête et chaque sens Σ_k max(0 ; F_e,k), F_e,k =
   dt·g_e·(φ*_i − φ*_j) du système résolu (Sphincter compris), dans `monde.travail.fluxSortant` (Float64 × 8N, 8·i + d,
-  d la direction de `monde.voisin` ; travail, hors de l'instantané), remis à 0 au début de l'étape ; σ_i (stock mobile
-  Σ_k (capacite·m + capaciteVeine·vol)·φ) est pris au début et à la fin du transport.
+  d la direction de `monde.voisin` ; travail, hors de l'instantané ; décision 105 c), remis à 0 au début de l'étape ;
+  σ_i (stock mobile Σ_k (capacite·m + capaciteVeine·vol)·φ) est pris au début du transport (dans f_i et q_e ; décision
+  105 d), σ_j,nouveau à sa fin.
 - **Propagation** (`propagerPhage`, après le dernier k, avant `perirHorsTissu`) : la source occupée à ι = 1, les
   cellules qui ont absorbé sur son gisement à ι ≥ 0,5 ; O_i, f_i = min(1 ; O_i/σ_i), c_e = σ_i·f_i·F_e/O_i, q_e = ι_i·c_e
-  (au plus ι_i·F_e) ; sur une arête qui touche un Sphincter, q_e × min(facteurG_i ; facteurG_j) (× 0,02 fermé, × 0,8
-  ouvert : **Choix** au directeur, lot-r4.md) ; ι_j ← (ι_j·σ_j,reste + Σ q entrants)/max(σ_j,nouveau ; σ_j,reste + Σ c
-  entrants) (**Choix** : la lettre, σ_j,nouveau seul, sort de [0 ; 1]), inchangé si σ_j,nouveau = 0 ; puis ι +=
+  (au plus ι_i·F_e) ; sur une arête **fermée** (min(facteurG_i ; facteurG_j) = 0,02, un Sphincter fermé), q_e × 0,02 ;
+  sur toute autre arête, un Sphincter ouvert compris, l'étiquette suit le flux seul (décision 105 a, errata du § 2.4 de
+  la partie 2 : « la seule règle propre au Sphincter est l'étiquette réduite sur une arête fermée » ; avant, × 0,8 sur un
+  Sphincter ouvert) ; ι_j ← (ι_j·σ_j,reste + Σ q entrants)/max(σ_j,nouveau ; σ_j,reste + Σ c
+  entrants) (décision 105 b : la lettre, σ_j,nouveau seul, sort de [0 ; 1]), inchangé si σ_j,nouveau = 0 ; puis ι +=
   0,05·ι(1 − ι)·dt. `LECTURE_PHAGE` (litterale, facteurG) rend les deux lectures de la lettre, pour la mesure.
 - **Mort** (étape des morts) : `marquerMortsPhage` avant `enterrer` (tPhage += 1 si ι > 0,5, sinon 0 ; à 30, la
   cellule est marquée, sauf si la maigreur l'a déjà relevée) ; `enterrerPhage` après : `mourirAuSol`, toute la matière
   au sol et à la ligne « Mort par Phage » ; l'événement `mortPhage {cellules}` (code 49) au tic ≡ 59 (mod 60) s'il y en a.
+  ι et tPhage d'une cellule morte sont remis à 0 (champs vivants ; décision 105 d, essai J3-22 (mort, repousse)).
 - **Trame** : champ 40, round(255·ι) sur les cellules révélées au joueur et tenues, 0 ailleurs (tout à 0 sans Phage).
 - **Scène** : `scenePhage({ graine, sphincter })` (48 × 8, acte II, une ligne de 40 cellules du joueur, y = 4, x de 4 à
-  43 ; colonie de P infectée sous les cellules 1 à 3, qui sont les trois sources ; S inépuisable sous les cellules 38 à
-  40 ; cœur sur la 40 ; `sphincter` : un site de Sphincter fermé au tic 0 sur la cellule 20).
+  43 ; colonie de P infectée sous les cellules 1 à 3, qui sont les trois sources ; un gisement de S de 100 par case sous
+  les cellules 38 à 40 (décision 105 f ; avant, 1e7, dit « inépuisable ») ; cœur sur la 40 ; `sphincter` : un site de Sphincter fermé au tic 0 sur la cellule 20).
 
 ## 4. Les commandes (`commandes.js`)
 

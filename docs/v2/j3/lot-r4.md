@@ -75,7 +75,7 @@ Le cahier ne donne que « un organisme en ligne de 40 cellules sur une colonie i
 la cellule 20 (fabriqué par le drapeau de la partie 3) ». Choix : maille 48 × 8, acte II, K = 2, `installerRegles(monde,
 { structures: false })` (aucune passe ne réécrit le score du site fabriqué), murs partout sauf la ligne y = 4, x de 4 à
 43 (cellules 1 à 40) ; colonie de P (K_col 120, taux 0,15, comme `sceneColonie`) sous les cellules 1 à 3, qui sont les
-trois sources ; S inépuisable (1e7 ; 100 par case depuis le § 8.4) sous les cellules 38 à 40 ; cœur sur la cellule 40 ; le joueur en Piller ; biomasse
+trois sources ; un gisement de S de 100 par case (décision 105 f ; d'abord 1e7, dit « inépuisable », jusqu'au § 8.4) sous les cellules 38 à 40 ; cœur sur la cellule 40 ; le joueur en Piller ; biomasse
 1, φ 0,8, réserves à 50 %. `sphincter` : un Pont fabriqué d'une cellule (la 20), vocation sphincter, actif, tissu organe,
 fermé au tic 0 par `basculerSphincter` (le drapeau de la partie 3).
 
