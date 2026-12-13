@@ -936,11 +936,13 @@ test('fumée : tools/sondes/mutations-r1.mjs (lot R1) porte N1 à N13, trouve ch
 // attendu), sans rien muter ; la sonde joue une graine, 60 tics. Mutations qui doivent faire échouer l'essai : un script
 // absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux
 // accepté ; la sonde qui ne pose plus Carmin (pouls de 60 tics) ou ne rend plus son bilan.
+// Forme d'avant (lot R2) : la liste attendue était Q1 à Q7 (`length: 7`) ; MD s'y ajoute au lot R3 (décision 102 i,
+// mineur m1 de contre-r2.md), le nom de l'essai n'a pas changé.
 test('fumée : tools/sondes/mutations-r2.mjs (lot R2) porte Q1 à Q7, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-r2.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), Array.from({ length: 7 }, (_, k) => `Q${k + 1}`));
+  assert.deepEqual(l.map(x => x.id), [...Array.from({ length: 7 }, (_, k) => `Q${k + 1}`), 'MD'], 'Q1 à Q7, puis MD (contre-r2.md, m1)');
   assert.match(l[0].nom, /plafond fini pour Carmin/, 'Q1 : la mutation nommée par la partie 2 § 6.1');
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
