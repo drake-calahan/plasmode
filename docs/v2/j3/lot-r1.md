@@ -171,4 +171,16 @@ refusé (code 2 : la sonde y reconnaît son propre dépôt) ; relancé du dépô
 
 ## 7. Suite complète, vérificateur, registres (sous charge)
 
-(rempli au commit suivant, après la suite complète jouée au commit de ce rapport)
+- **`nice -n 19 npm test`** à a513ab9 (le commit du rapport et des registres ; code de cac0775, essai c93abfc) : 1 982
+  essais (1 971 au lot E4b, plus 11 : 6 de J3-23 (a) dans `tests/rivale.test.mjs`, 3 de `tests/vigilance.test.mjs`, les
+  fumées de `tools/perf.mjs --rivales` et de `tools/sondes/mutations-r1.mjs`), 1 976 passent, **6 échouent, les six de la
+  dette** : n° 421 (coupe de tronc contournée), 422 (vraie boucle), 535 (exploration clairsemée), 537 et 538 (famines du
+  tiers lointain), 1875 (trésor à deux nutriments, base de 05807ab ; n° 1867 au lot E4b, décalé par les essais neufs).
+  Aucun intermittent d'allocation. 14 min 33 s réel, 43 min 9 s de processeur (sous charge).
+- **Rejoués seuls** : `tests/coupe.test.mjs` (2 sur 2 échouent : les deux de la dette), `tests/emergence.test.mjs` (3 sur 8
+  échouent : exploration clairsemée, les deux famines), `tests/tresor.test.mjs --test-name-pattern="prélève chacun pour
+  lui-même"` (1 sur 1 échoue) : les mêmes six, rien d'autre.
+- **`npm run verifier`** à a513ab9 : code 0 (« vérification : 217 fichiers, syntaxe correcte »).
+- **Registres** : `node tools/verif-j3.mjs --taches` ok (aucune violation ; attentes : P0-2 et la contre-épreuve de R1-1) ;
+  `--registre --cahier <cahier du J3>` ok (114 critères : 8 passe, 26 en cours, 79 à faire, 1 échoue) ; criteres.md
+  régénéré par `--criteres-md` (J3-23 : en cours).
