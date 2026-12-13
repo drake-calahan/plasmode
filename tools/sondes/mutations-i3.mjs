@@ -1,6 +1,7 @@
 // PLASMODE v2 — les mutations du lot I3 du J3 (lot-i3.md), versées au dépôt par les décisions 78 (f) et 86 (j) du
 // cahier du J3 : chaque mutation dont le rapport cite le résultat (feuilles et gestes du site et de l'organe, fantôme des
-// actes de site, pioche passable, cartes de greffe, refus 29 à 31, décision 96 d), sur le modèle de mutations-i2b.mjs.
+// actes de site, pioche passable, cartes de greffe, refus 29 à 31, décision 96 d), sur le modèle de mutations-i2b.mjs ;
+// après la contre-épreuve (contre-i3.md), C4, C5, C6, C9, C10 et N1.
 //
 // Usage : node tools/sondes/mutations-i3.mjs <copie> [--json] [--seules=S1,P1,…]
 //         node tools/sondes/mutations-i3.mjs <dépôt> --verifier [--json]
@@ -53,6 +54,20 @@ const MUTATIONS = [
     'F.acteK2 = c.coeur + 1;', 'F.acteK2 = c.coeur;', ['tests/fantome-acte2.test.mjs']],
   ['D2', 'la feuille du cœur ne nomme pas le cœur déplacé', 'src/interface/textes/acte2.js',
     'apercu.coeur > 0 ?', 'apercu.coeur > 9 ?', ['tests/feuilles-acte2.test.mjs']],
+  // corrections après contre-épreuve (contre-i3.md) : les mutations de la contre-épreuve qui survivaient (C4, C5, C6, C9,
+  // C10), prises par les essais ajoutés ensuite ; N1, le nom du Phototrophe (m3)
+  ['C4', 'l\'annonce garde le premier refus du tic, pas le dernier', 'src/interface/controle.js',
+    'RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2])) {', 'RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2]) && !(refus && refus.tic === v.tic)) {', ['tests/refus-acte2.test.mjs']],
+  ['C5', 'la feuille ne passe plus de « site » à « organe » quand le site est voué', 'src/interface/controle.js',
+    "else { const g = l.etat <= ETATS_SITE.mur ? 'site' : 'organe'; if (g !== feuille.genre) feuille = { ...feuille, genre: g }; }", 'else { }', ['tests/gestes-acte2.test.mjs']],
+  ['C6', 'la feuille ne se ferme plus quand la piste de sa ligne change', 'src/interface/controle.js',
+    'if (l === null || l.piste !== feuille.piste) feuille = null;', 'if (l === null) feuille = null;', ['tests/gestes-acte2.test.mjs']],
+  ['C9', '[Fermer] ou [Ouvrir] permis sur un Sphincter qui n\'est pas actif', 'src/interface/controle.js',
+    '|| l.etat !== ETATS_SITE.actif ||', '||', ['tests/gestes-acte2.test.mjs']],
+  ['C10', '[Nourrir d\'abord] permis sur un site déjà soigné', 'src/interface/controle.js',
+    'if (l === null || l.soin) return false;', 'if (l === null) return false;', ['tests/gestes-acte2.test.mjs']],
+  ['N1', 'le Phototrophe sans nom de carte (« Exclue avec Métabolisme »)', 'src/interface/textes/acte1.js',
+    '4: gele([null, AL[12], AL[14], AL[13]]),', '4: gele([null, AL[12], AL[14]]),', ['tests/pioche-acte2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
