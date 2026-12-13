@@ -1,0 +1,115 @@
+// J3-100, la chaîne de l'automate à l'écran à l'acte II, part du lot I2 (cahier du jalon 3, partie 5 § 5.3 et § 10.D ;
+// décision 92 h, lot I2b). L'automate à l'écran (src/interface/automates/ecran.js) joue chaque commande de l'acte II par
+// les gestes de l'écran passés à controle.js, jamais par une commande directe :
+// - NOTIONS_COMMANDES gagne les commandes de l'acte II (§ 5.3) : retenue → 'retenue', vouer → 'citerne', fermer et
+//   ouvrir → 'sphincter', deplacerCoeur → 'deplacerCoeur', accepter → 'troc', ambition → 'ambition', exprimer →
+//   'exprimer' ;
+// - une politique passée (`decider`) se joue par gestes avec l'option `parGestes` (comme les politiques des lieux du J2) ;
+// - la Retenue : toucher la source du gisement (sa feuille), puis le bouton du cran ([Cueillir], [Récolter], [Piller]) ;
+// - Déplacer le cœur : toucher le cœur (sa feuille), [Déplacer le cœur], toucher la cible, [Confirmer] si le fantôme est
+//   celui voulu (même type, même cœur ; la cible bruitée de ± 12 px peut tomber sur une voisine du corps) ; un toucher
+//   hors du corps (refus « hors du corps ») est refait, 3 fois au plus.
+// Les gestes des autres commandes de l'acte II (vouer, fermer, ouvrir, Troc, Accepter, Tribut, Pacte, Fusionner,
+// ambition, exprimer) viennent avec leurs écrans (lots I3 et I4).
+//
+// Montage : aucun lieu de l'acte II n'est livré (lots L). La chaîne se joue sur le couloir des essais de sortie
+// (tests/aides/couloir-sortie.mjs), graine 1, avec la politique écran de l'objectif sortie des aides
+// (tests/aides/politique-couloir.mjs, sur observer() seul), par tools/verifier-ecran.mjs (partieEcranActe2), le moteur de
+// `npm run verifier-ecran`. Seuils mesurés ici (§ 10.D) : chaque commande soumise vient d'une suite de gestes passée par
+// controle.js ; deplacerCoeur paraît ; aucun refus « notion fermée ». « La partie de la graine 1 se gagne » est mesuré par
+// `npm run verifier-ecran` et dit au rapport du lot, non promis ici : la politique est celle des aides, pas celle d'un lieu.
+// Mutations qui doivent faire échouer ces essais : NOTIONS_COMMANDES sans deplacerCoeur (la décision est filtrée) ; le
+// [Confirmer] du cœur sans contrôle du fantôme ; la commande soumise directement (sans controle).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creerAutomateEcran, notionDe, NOTIONS_COMMANDES } from '../src/interface/automates/ecran.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerControle } from '../src/interface/controle.js';
+import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { partieEcranActe2 } from '../tools/verifier-ecran.mjs';
+import { lieuCouloir } from './aides/couloir-sortie.mjs';
+import { creerPolitiqueCouloir } from './aides/politique-couloir.mjs';
+import { fabriquerTrame } from './aides/fabrique-trame.mjs';
+
+const CARTE = [
+  '############',
+  '#1111......#',
+  '#1111......#',
+  '#11........#',
+  '#..........#',
+  '#..........#',
+  '#..........#',
+  '############',
+];
+const W = 12, H = 8;
+const GISEMENTS = [{ numero: 0, x: 8, y: 2, reste: 104.25, rayon: 2 }, { numero: 1, x: 4, y: 5, reste: 33.3, rayon: 2 }];
+const RETENUE = [[1, 4, 80.5, 79.6, -1, 3.94], [2, -1, 33.3, -1, 17, 6.46]];
+
+// le banc : une trame fabriquée à une fin de pouls, le contrôle (soumettre et le fantôme comptés), l'automate qui joue par
+// gestes la politique `decider`
+function banc({ notions = ['appel', 'retenue', 'deplacerCoeur'], decider, graine = 1, bruit = 12 } = {}) {
+  const camera = creerCamera({ largeur: W, hauteur: H });
+  redimensionner(camera, 823, 707);
+  poserBoite(camera, { cx: 6, cy: 4, rayon: 5 });
+  const soumis = [], lances = [];
+  const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
+  const automate = creerAutomateEcran({ controle, camera, graine, bruit, notions, decider, parGestes: true });
+  const vue = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 659, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }));
+  controle.trame(vue);
+  return { controle, automate, soumis, lances, vue, jouer() { automate.trame(vue); return this; } };
+}
+const une = d => (o, sortie) => { sortie.length = 0; sortie.push({ ...d }); return 1; };
+
+test('J3-100 (I2) : NOTIONS_COMMANDES gagne les commandes de l\'acte II (§ 5.3), et garde celles du J2', () => {
+  assert.deepEqual(['retenue', 'vouer', 'fermer', 'ouvrir', 'deplacerCoeur', 'accepter', 'ambition', 'exprimer'].map(notionDe),
+    ['retenue', 'citerne', 'sphincter', 'sphincter', 'deplacerCoeur', 'troc', 'ambition', 'exprimer']);
+  assert.deepEqual(['appeler', 'remplacer', 'rappeler', 'couper', 'regler', 'rendre', 'pousser', 'mordre', 'traiter'].map(notionDe),
+    ['appel', 'appel', 'appel', 'coupe', 'cran', 'rendre', 'poussee', 'morsure', 'traiter']);
+  assert.ok(Object.isFrozen(NOTIONS_COMMANDES));
+});
+
+test('J3-100 (I2) : la Retenue décidée se joue par gestes — la source touchée, puis le bouton du cran ; la commande champ par champ', () => {
+  for (const [gisement, cran, bouton] of [[0, 0, 'cueillir'], [0, 2, 'piller'], [1, 1, 'recolter']]) {
+    const b = banc({ decider: une({ type: 'retenue', gisement, cran }) }).jouer();
+    assert.deepEqual(b.soumis, [{ type: 'retenue', gisement, cran }], `gisement ${gisement}, cran ${cran}`);
+    assert.deepEqual(b.automate.bilan().jouees, { retenue: 1 });
+    const g = b.automate.gestes();
+    assert.ok(g.some(x => x.genre === 'toucher'), 'un toucher sur la source');
+    assert.ok(g.some(x => x.genre === 'bouton' && x.nom === bouton), `[${bouton}] touché`);
+  }
+  // sans la notion retenue, la décision n'est pas jouée
+  const sans = banc({ notions: ['appel', 'deplacerCoeur'], decider: une({ type: 'retenue', gisement: 0, cran: 1 }) }).jouer();
+  assert.deepEqual([sans.soumis, sans.automate.decisions()], [[], []]);
+});
+
+test('J3-100 (I2) : Déplacer le cœur décidé se joue en quatre touchers — le cœur, [Déplacer le cœur], la cible, [Confirmer]', () => {
+  for (const [x, y] of [[3, 2], [2, 3], [4, 1]]) {
+    const b = banc({ decider: une({ type: 'deplacerCoeur', coeur: 0, x, y }) }).jouer();
+    const attendu = { type: 'deplacerCoeur', coeur: 0, x, y };
+    assert.deepEqual(b.lances, [attendu], `(${x}, ${y}) : le fantôme lancé par le contrôle`);
+    assert.deepEqual(b.soumis, [attendu], `(${x}, ${y}) : la commande confirmée`);
+    assert.deepEqual(b.automate.bilan().jouees, { deplacerCoeur: 1 });
+    const g = b.automate.gestes().filter(e => e.genre !== 'touche');
+    assert.deepEqual(g.map(e => e.genre === 'bouton' ? e.nom : e.genre), ['toucher', 'deplacerCoeur', 'toucher', 'confirmer'], 'les quatre touchers');
+    assert.equal(b.controle.etat().fantome, null);
+  }
+  // sans la notion, rien ; une cible hors du corps (décision fausse) : refus « hors du corps », 3 essais, rien de soumis
+  const sans = banc({ notions: ['appel', 'retenue'], decider: une({ type: 'deplacerCoeur', coeur: 0, x: 3, y: 2 }) }).jouer();
+  assert.deepEqual([sans.soumis, sans.lances, sans.automate.decisions()], [[], [], []]);
+  const hors = banc({ decider: une({ type: 'deplacerCoeur', coeur: 0, x: 8, y: 5 }) }).jouer();
+  assert.deepEqual([hors.soumis, hors.lances], [[], []]);
+  assert.equal(hors.automate.bilan().manques.length, 1, 'la décision manquée au bilan');
+  assert.equal(hors.automate.gestes().filter(e => e.genre === 'bouton' && e.nom === 'deplacerCoeur').length, 3, '3 essais');
+});
+
+test('J3-100 (I2, couloir, graine 1) : la chaîne — chaque commande soumise vient de gestes passés par controle.js, deplacerCoeur paraît, aucun refus « notion fermée »', () => {
+  const r = partieEcranActe2({ source: lieuCouloir(), graine: 1, decider: creerPolitiqueCouloir(), duree: 1500 });
+  assert.equal(r.refus.notion, 0, `refus « notion fermée » : ${r.refus.notion}`);
+  assert.ok((r.soumises.deplacerCoeur ?? 0) >= 1, `soumises ${JSON.stringify(r.soumises)}`);
+  assert.ok(r.pasCoeur >= 1, `pas du cœur commandés : ${r.pasCoeur}`);
+  // l'automate n'a pas de soumettre : tout passe par le contrôle ; chaque commande jouée par gestes en a soumis une, et
+  // le contrôle n'a rien soumis que l'automate n'ait joué
+  assert.equal(r.directes, 0, 'aucune commande directe');
+  for (const [type, n] of Object.entries(r.soumises)) assert.equal(n, r.jouees[type] ?? 0, `${type} : ${n} soumises, ${r.jouees[type] ?? 0} jouées`);
+  for (const [type, n] of Object.entries(r.jouees)) assert.equal(r.soumises[type] ?? 0, n, `${type} : ${n} jouées`);
+});
