@@ -1,0 +1,85 @@
+// PLASMODE v2 — les mutations du lot R4 du J3 (le Phage ; lot-r4.md), versées au dépôt par les décisions 78 (f) et 86 (j)
+// du cahier du J3, sur le modèle de tools/sondes/mutations-r3.mjs. La partie 2 § 6.1 nomme pour R4 « f_i ôté de q_e » (P1) ;
+// P2 à P16 portent chacune sur une autre règle livrée : la source et les absorbeuses, la croissance logistique, le
+// dénominateur du mélange, le facteur de conductance du Sphincter, le flux sortant du transport, tPhage et la mort au
+// 30e tic, la ligne « Mort par Phage » et l'événement mortPhage, le champ 40 de la trame et le chargeur des lieux.
+//
+// Usage : node tools/sondes/mutations-r4.mjs <copie> [--json] [--seules=P1,P2,…]
+//         node tools/sondes/mutations-r4.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Une mutation à la fois : son motif, unique dans son fichier, est remplacé ; les essais nommés tournent (node
+//   --test, dans la copie) ; le fichier est rendu à son texte d'avant. Rend, par mutation, le nombre d'essais et
+//   d'échecs, et `prise` (au moins un échec). --verifier : sans rien changer, compte chaque motif dans son fichier (1
+//   attendu) ; code 1 si un motif manque ou se répète. Code 1 aussi si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const PHAGE = 'src/logique/rivales/phage.js';
+const R4 = ['tests/phage.test.mjs'];
+const MUTATIONS = [
+  ['P1', 'f_i ôté de q_e (partie 2 § 6.1)', PHAGE,
+    'part[i] = Oi > 0 ? s * f / Oi : 0; qOut[i] = iota[i] * s * f;', 'part[i] = Oi > 0 ? s / Oi : 0; qOut[i] = iota[i] * s;', R4],
+  ['P2', 'la source n\'est pas posée à ι = 1', PHAGE,
+    '  for (let s = 0; s < 3; s++) { const i = Ph.source[s]; if (proprio[i] !== 0) iota[i] = PHAGE.source; }\n', '', R4],
+  ['P3', 'la croissance logistique ôtée', PHAGE, 'iota[j] = v + PHAGE.taux * v * (1 - v) * dt;', 'iota[j] = v;', R4],
+  ['P4', 'le dénominateur à la lettre (σ_j,nouveau seul)', PHAGE, 'den = litt ? sn : (sn > m ? sn : m);', 'den = sn;', R4],
+  ['P5', 'l\'étiquette ne lit pas le facteur de conductance du Sphincter', PHAGE,
+    'const fe = lireG === 1 ? (fG[i] < fG[j] ? fG[i] : fG[j]) : 1;', 'const fe = 1;', R4],
+  ['P6', 'le flux négatif d\'une arête n\'est pas cumulé (un seul sens)', PHAGE,
+    'if (F > 0) fs[8 * i + 2 * k] += F; else if (F < 0) fs[8 * j + 2 * k + 1] -= F;', 'if (F > 0) fs[8 * i + 2 * k] += F;', R4],
+  ['P7', 'le mélange sans le reste de la cellule (ι_j·σ_j,reste ôté)', PHAGE, 'v = (v * reste + qIn[j]) / den;', 'v = qIn[j] / den;', R4],
+  ['P8', 'tPhage ne revient pas à 0 sous le seuil', PHAGE,
+    't = iota[i] > PHAGE.seuil ? (tP[i] < 255 ? tP[i] + 1 : 255) : 0;', 't = iota[i] > PHAGE.seuil ? (tP[i] < 255 ? tP[i] + 1 : 255) : tP[i];', R4],
+  ['P9', 'la mort au 31e tic', PHAGE, 'if (t >= PHAGE.tics && mourante[i] === 0)', 'if (t > PHAGE.tics && mourante[i] === 0)', R4],
+  ['P10', 'la cellule marquée ne meurt pas au même tic (enterrerPhage ôté de l\'étape des morts)', 'src/logique/regles.js',
+    '  enterrerPhage(monde);\n', '', R4],
+  ['P11', 'la ligne « Mort par Phage » ne compte pas la réserve', PHAGE,
+    'monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];\n    mourirAuSol', 'monde.phi[k][i] + monde.chantier[k][i];\n    mourirAuSol', R4],
+  ['P12', 'l\'événement mortPhage n\'est pas publié', PHAGE,
+    "publier(monde, 'mortPhage', { cellules: Ph.morts });", 'void 0;', R4],
+  ['P13', 'le seuil de mort à ι ≥ 0,5 (et non > 0,5)', PHAGE, 'iota[i] > PHAGE.seuil ?', 'iota[i] >= PHAGE.seuil ?', R4],
+  ['P14', 'le champ 40 sur toutes les cellules, révélées ou non', 'src/logique/trame.js',
+    'ph[i] = (revele[i] !== 0) & (proprio[i] !== 0) ? Math.round(255 * iota[i]) : 0;', 'ph[i] = proprio[i] !== 0 ? Math.round(255 * iota[i]) : 0;', R4],
+  ['P15', 'le chargeur ne pose pas le Phage', 'src/logique/lieux/charger.js', '  if (d.phage !== undefined) installerPhage(monde, d.phage);\n', '', R4],
+  ['P16', 'les absorbeuses du gisement source ne prennent pas ι ≥ 0,5', PHAGE,
+    'if (g > 0 && gis[i] === g && abs[i] > 0 && iota[i] < PHAGE.absorbe) iota[i] = PHAGE.absorbe;', 'void g;', R4],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-r4.mjs <copie> [--json] [--seules=P1,P2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-r4 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    if (n !== 1) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}`);
+    continue;
+  }
+  writeFileSync(p, avant.replace(motif, () => remplacement));
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const lu = k => { const m = new RegExp(`^# ${k} (\\d+)$`, 'm').exec(r.stdout ?? ''); return m ? Number(m[1]) : -1; };
+  const echecs = lu('fail'), l = { id, nom, fichier, essais, motifs: 1, tests: lu('tests'), echecs, prise: echecs > 0, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 160)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${l.prise ? 'prise' : 'SURVIT'}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);
