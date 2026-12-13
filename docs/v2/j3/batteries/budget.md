@@ -72,6 +72,8 @@ Deux chiffres, nommés partout :
 | **C3** | | | | | | **0** | **0** | — |
 | C4 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail (décision 76 i) : aucune poussée vers essais/** ni batteries/** ; J3-13 (a) (deux passes de la suite, dans le fil et sur le fil principal), J3-13 (b), J3-14 (c) et J3-15 (a) se jouent au conteneur, sous `nice -n 19`, au plus 2 processus lourds : 0 heure-cœur au plafond ; travail local estimé à ≈ 1,5 heure-cœur sous charge, non compté ; relevé en fin de lot : ≈ 4,7 heures-cœur locales (deux passes de tests-fil --comparer, dont une arrêtée sans résultat, npm test, bancs), non comptées (lot-c4.md § 6) | 0 | 0 | — |
 | **C4** | | | | | | **0** | **0** | — |
+| E2 | — (aucun run) | j3 | — | 0 | projection écrite avant toute poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-e2.md § 5) : ≈ 2,0 heures-cœur sous charge, estimées des temps processeur notés (deux suites complètes, 13 min 25 s réel et 39 min 38 s de processeur, puis 13 min 48 s réel et 40 min 33 s de processeur, et une troisième arrêtée au début ; une passe de tools/sondes/mutations-e2.mjs, 17 mutations, 2 min 0 s réel, 3 min 9 s de processeur ; essais ciblés, de quelques secondes à 1 min 31 s chacun), non comptée au plafond des runs | 0 | 0 | — |
+| **E2** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -86,12 +88,12 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 13/12/2026 (après T5, C1c, C2, C1d, T6, I1, C1e, I1b, E1 et ses corrections, E1b, L1, A1, I2 et ses corrections, C3, C4, I2b et ses corrections ; C1, T3, C2, C1d, T6, I1, C1e, I1b, E1, E1b, L1, A1, I2, C3, C4 et I2b n'ont lancé aucun run)
+## Cumul au 13/12/2026 (après T5, C1c, C2, C1d, T6, I1, C1e, I1b, E1 et ses corrections, E1b, L1, A1, I2 et ses corrections, C3, C4, I2b et ses corrections, E2 ; C1, T3, C2, C1d, T6, I1, C1e, I1b, E1, E1b, L1, A1, I2, C3, C4, I2b et E2 n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 32,50 (24,69 avant T2 ; 1,762 au run 48811256206 de T2 ; 4,383 au run 48877706546 de T4 ; 1,673 au run 48905713030 de T5) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3, C4 et I2b, corrections comprises) |
+| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3, C4 et I2b, corrections comprises, et E2) |
 | Plafond de premier passage (décision 49) | 219 |
