@@ -103,5 +103,5 @@ s'applique au total, essais et batteries ensemble »).
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 32,50 (24,69 avant T2 ; 1,762 au run 48811256206 de T2 ; 4,383 au run 48877706546 de T4 ; 1,673 au run 48905713030 de T5) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3, C4 et I2b, corrections comprises, E2, E4, E4b, R1, R2, R3 et R4 : aucun run de CI aux lots R3 et R4, 0 heure-cœur ; ses mesures au conteneur sont dans lot-r3.md § 5) |
+| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3, C4 et I2b, corrections comprises, E2, E4, E4b, R1, R2, R3, R4 et I3 : aucun run de CI aux lots R3, R4 et I3, 0 heure-cœur ; ses mesures au conteneur sont dans lot-r3.md § 5) |
 | Plafond de premier passage (décision 49) | 219 |
