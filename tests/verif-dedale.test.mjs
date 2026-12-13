@@ -7,17 +7,23 @@
 //   (2) une partie jouée rend sa ligne : l0 151, avance du corps, pas et commandes deplacerCoeur, trésor et prélèvement à
 //       chaque fin de pouls, traversée (J3-74), cœur de départ, matière exacte ; deux parties de la même graine ont la même
 //       empreinte ;
-//   (3) les variantes du Scripté (complet, sansDeplacer, autoCoupe) attendent la tâche 2 : refusées en la nommant ; une
-//       fabrique de Scripté passée par un essai est jouée ;
+//   (3) les variantes du Scripté (complet, sansDeplacer, autoCoupe) sont jouées par le Scripté du Dédale de la tâche 2
+//       (creerScripteLieu('dedale', options), politique-dedale.js) ; une fabrique de Scripté passée par un essai est jouée
+//       (refondu au lot L2, tâche 2 : avant, ces variantes étaient refusées en nommant la tâche) ;
 //   (4) le verdict sur des lignes fabriquées : J3-68 (victoire avant 7 200 sur les graines 1 à 10), J3-74 (moyenne de r
 //       ≥ 0,4 sur 1 à 20), J3-73 (a, b : le cœur de départ ne sort jamais ; c : lignes de l'arène, bras privé, aucune
 //       victoire), J3-70 (gradient sur 11 à 30) ; un critère sans ses lignes n'est pas jugé ; sans J3-68, refus ;
 //   (5) le levier suivant : 1, puis 2 (si r < 0,4 alors que G3 est tenu), puis 3 (directeur) ; J3-73 qui manque va au
 //       levier 4 (directeur, décision 38) ; au plus 8 essais ;
-//   (6) la ligne de commande : --verdict (code 0 ou 1), --longueurs, une option inconnue et le Scripté absent (code 2).
+//   (6) la ligne de commande : --verdict (code 0 ou 1), --longueurs, une option inconnue (code 2), la variante complet
+//       jouée (code 0 ; refondu au lot L2, tâche 2 : avant, le Scripté absent rendait le code 2) ;
+//   (7) (m1 de contre-l2-1.md) la fenêtre de r de J3-74 et le prélèvement par pouls de J3-68, sur une partie qui sort :
+//       traversee.preleve égale la différence des cumuls du cœur lus après le tic du premier pas commandé et au tic de la
+//       sortie ; la somme des prélèvements par pouls égale le cumul du cœur de la partie à la dernière fin de pouls.
 // Mutations qui doivent faire échouer ces essais : la borne 7 200 lue « au plus » (≤) ; r moyen pris sur les graines 1 à
 // 10 ; une sortie du cœur de départ non comptée sous sansDeplacer ; l'ordre des leviers 1 et 2 inversé ; la brèche
-// déplacée d'une rangée au lieu de deux ; le levier 4 rendu comme un essai de données.
+// déplacée d'une rangée au lieu de deux ; le levier 4 rendu comme un essai de données ; le cumul du début de fenêtre lu
+// avant le tic du premier pas ; le prélèvement d'un pouls lu sur le cumul total au lieu de sa différence.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -27,7 +33,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DONNEES_BASE, BRECHES_LEVIER_1, RICHESSE_LEVIER_2, donneesEssai, donneesDuLieu, longueurDepart, lieuDedale, jouerDedale,
-  verdictDedale, prochainEssai, RefusVerif, VARIANTES, ESSAIS_MAX,
+  verdictDedale, prochainEssai, RefusVerif, VARIANTES, ESSAIS_MAX, scripteDedale,
 } from '../tools/verif-dedale.mjs';
 import { clesChangees, lireRegistre } from '../tools/verifier-recalages.mjs';
 import { soumettreJoueur, mondeDe } from '../src/jeu/partie.js';
@@ -97,10 +103,23 @@ test('verif-dedale (2) : sous l\'expert (graine 1), la première commande deplac
   assert.ok(t.preleve > 0 && t.coeursMax >= 1 && t.exact === (t.coeursMax <= 1));
 });
 
-test('verif-dedale (3) : les variantes du Scripté attendent la tâche 2 (refus qui la nomme) ; une fabrique passée par un essai est jouée', () => {
+// Refondu au lot L2, tâche 2 (le Scripté du Dédale est écrit). Forme d'avant :
+//   test('verif-dedale (3) : les variantes du Scripté attendent la tâche 2 (refus qui la nomme) ; une fabrique passée par
+//   un essai est jouée', () => {
+//     for (const v of ['complet', 'sansDeplacer', 'autoCoupe']) {
+//       assert.equal(VARIANTES[v].automate, 'scripte');
+//       assert.throws(() => jouerDedale({ graine: 1, variante: v, duree: 10 }), e => e instanceof RefusVerif && /tâche 2 du lot L2/.test(e.message), v);
+//     }
+//     … (la suite inchangée)
+test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté du Dédale (tâche 2), avec leurs options ; une fabrique passée par un essai est jouée', () => {
   for (const v of ['complet', 'sansDeplacer', 'autoCoupe']) {
     assert.equal(VARIANTES[v].automate, 'scripte');
-    assert.throws(() => jouerDedale({ graine: 1, variante: v, duree: 10 }), e => e instanceof RefusVerif && /tâche 2 du lot L2/.test(e.message), v);
+    const S = scripteDedale(VARIANTES[v].options);
+    assert.equal(S.nom, 'dedale', v);
+    assert.deepEqual([S.memoire.parade, S.memoire.sansDeplacer, S.memoire.autoCoupe], [true, v === 'sansDeplacer', v === 'autoCoupe'], v);
+    const l = jouerDedale({ graine: 1, variante: v, duree: 10 });
+    assert.deepEqual([l.variante, l.graine, l.tics, l.l0], [v, 1, 10, 151], v);
+    assert.ok(l.commandes.appeler >= 1, `${v} : les Appels du tic 0 (${JSON.stringify(l.commandes)})`);
   }
   assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true });
   assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true });
@@ -226,7 +245,12 @@ test('verif-dedale (5) : le levier suivant — 1 (brèche C), puis 2 (G3) si r <
   assert.equal(prochainEssai(huit).action, 'directeur');
 });
 
-test('verif-dedale (6) : la ligne de commande — --verdict (code 0, puis 1 sur un relevé qui manque), --longueurs, option inconnue et Scripté absent (code 2)', () => {
+// Refondu au lot L2, tâche 2 (le Scripté du Dédale est écrit). Forme d'avant : le nom « … option inconnue et Scripté absent
+// (code 2) », et à la fin :
+//     const scripte = spawnSync(process.execPath, [OUTIL, '--variante', 'complet', '--graines', '1-1'], { encoding: 'utf8' });
+//     assert.equal(scripte.status, 2);
+//     assert.match(scripte.stderr, /tâche 2 du lot L2/);
+test('verif-dedale (6) : la ligne de commande — --verdict (code 0, puis 1 sur un relevé qui manque), --longueurs, option inconnue (code 2), la variante complet jouée (code 0)', () => {
   const d = mkdtempSync(join(tmpdir(), 'verif-dedale-'));
   try {
     const f = join(d, 'a.jsonl'), g = join(d, 'b.jsonl');
@@ -244,8 +268,48 @@ test('verif-dedale (6) : la ligne de commande — --verdict (code 0, puis 1 sur 
     const inconnue = spawnSync(process.execPath, [OUTIL, '--variante', 'inerte', '--inconnue'], { encoding: 'utf8' });
     assert.equal(inconnue.status, 2);
     assert.match(inconnue.stderr, /option inconnue --inconnue/);
-    const scripte = spawnSync(process.execPath, [OUTIL, '--variante', 'complet', '--graines', '1-1'], { encoding: 'utf8' });
-    assert.equal(scripte.status, 2);
-    assert.match(scripte.stderr, /tâche 2 du lot L2/);
+    const scripte = spawnSync(process.execPath, [OUTIL, '--variante', 'complet', '--graines', '1-1', '--duree', '20'], { encoding: 'utf8' });
+    assert.equal(scripte.status, 0, scripte.stderr);
+    const ls = scripte.stdout.trim().split('\n').map(x => JSON.parse(x));
+    assert.deepEqual(ls.map(x => [x.variante, x.graine, x.tics]), [['complet', 1, 20]]);
+    assert.match(scripte.stderr, /complet graine 1 :/);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+// m1 de contre-l2-1.md (avant la mesure de J3-74) : une partie qui sort — le départ déplacé en (102, 71), à 1 pas de la
+// sortie (données d'essai en mémoire) ; une fabrique de Scripté d'essai commande, tous les 30 tics, deplacerCoeur vers la
+// cellule de son corps la plus loin du centre du disque, et lit le cumul du cœur (org.etat.cumul.coeur) à chaque tic,
+// après l'outil (le même état : apres est appelé après le relevé du tic). L'outil lit le début de la fenêtre au tic où
+// il voit l'événement du premier pas (monde.tic = e.tic + 1) et sa fin au tic de la sortie (monde.tic).
+test('verif-dedale (7) : la fenêtre de r (J3-74) — traversee.preleve est la différence des cumuls du cœur après le premier pas et à la sortie ; la somme des prélèvements par pouls est le cumul du cœur à la dernière fin de pouls', () => {
+  const lieu = lieuDedale(); lieu.depart = { x: 102, y: 71 };
+  const C = new Map();
+  let premier = null, sortie = null;
+  const politique = () => ({
+    avant(P) { const m = mondeDe(P); C.set(m.tic, m.organismes[1].etat.cumul.coeur[0]); },
+    apres(P, ev) {
+      const m = mondeDe(P), org = m.organismes[1], H = coeurDeDepart(org);
+      C.set(m.tic, org.etat.cumul.coeur[0]);
+      for (const e of ev) if (e.type === 'coeurDeplace' && e.org === 1 && e.cause === 'commande' && premier === null) premier = e.tic;
+      if (H !== null && m.tic % 10 === 0 && sortie === null && (H.cellule % m.L - 62) ** 2 + (((H.cellule / m.L) | 0) - 62) ** 2 > 42 * 42) sortie = m.tic;
+      if (m.tic % 30 !== 0 || H === null) return;
+      let loin = -1, d2 = -1;
+      for (let a = 0; a < org.n; a++) { const i = org.liste[a], d = (i % m.L - 62) ** 2 + (((i / m.L) | 0) - 62) ** 2; if (d > d2) { d2 = d; loin = i; } }
+      if (loin !== H.cellule) soumettreJoueur(P, { type: 'deplacerCoeur', coeur: 0, x: loin % m.L, y: (loin / m.L) | 0 });
+    },
+  });
+  const l = jouerDedale({ graine: 1, variante: 'complet', lieu, duree: 600, politique });
+  assert.equal(l.l0, 1);
+  assert.equal(l.issue.etat, 'gagne', JSON.stringify(l.issue));
+  const t = l.traversee;
+  assert.ok(premier !== null && sortie !== null, `premier pas ${premier}, sortie ${sortie}`);
+  assert.deepEqual([t.debut, t.fin, l.ticSortie], [premier, sortie, sortie]);
+  assert.ok(C.has(t.debut + 1) && C.has(t.fin));
+  assert.equal(t.preleve, C.get(t.fin) - C.get(t.debut + 1), 'le cumul après le tic du premier pas, puis à la sortie');
+  assert.ok(t.preleve > 0 && t.preleve !== C.get(t.fin) - C.get(t.debut), 'la fenêtre ne commence pas avant le tic du pas');
+  const finPouls = Math.floor((l.tics - 1) / 60) * 60;
+  assert.equal(l.prelevement.length, finPouls / 60);
+  const somme = l.prelevement.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(somme - (C.get(finPouls) - C.get(0))) < 1e-9, `Σ prélèvement ${somme} ; cumul ${C.get(finPouls) - C.get(0)}`);
+  for (let k = 0; k < l.prelevement.length; k++) assert.ok(Math.abs(l.prelevement[k] - (C.get(60 * (k + 1)) - C.get(60 * k))) < 1e-12, `pouls ${k + 1}`);
 });

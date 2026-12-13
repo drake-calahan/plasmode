@@ -1159,3 +1159,24 @@ test('fumée : tools/sondes/prix-pas-l2.mjs (lot L2) réécrit le prix d\'un pas
   assert.equal(noeud(['tools/sondes/prix-pas-l2.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/prix-pas-l2.mjs', RACINE, '1.5', '--inconnue']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2 (tâche 2) : la sonde du budget de sucre du Dédale (tools/sondes/dedale-l2.mjs),
+// dont lot-l2-2.md cite les chiffres au directeur. Elle joue le Scripté complet sur des données d'essai tenues en mémoire
+// (dedale.json n'est pas touché). Mutations qui doivent faire échouer l'essai : une donnée d'essai ôtée ; le budget lu sur
+// un autre organisme ; dedale.json réécrit ; une option inconnue acceptée.
+test('fumée : tools/sondes/dedale-l2.mjs (lot L2) joue le Scripté du Dédale sur ses données d\'essai en mémoire et rend une ligne par partie, le budget de sucre et un résumé', { timeout: 180000 }, () => {
+  const avant = readFileSync(join(RACINE, 'src/logique/lieux/dedale.json'), 'utf8');
+  const r = noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'base,relais', '--graines', '1-1', '--duree', '60']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.donnees, x.resume ?? false]), [['base', false], ['base', true], ['relais', false], ['relais', true]]);
+  const [b, , rl] = l;
+  assert.deepEqual([b.graine, b.l0, b.tic, b.ticGagne, b.issue], [1, 151, -1, null, 'enCours'], 'en cours au tic 60 (tic d\'issue -1)');
+  for (const k of ['extrait', 'entretien', 'pompe', 'construit', 'pertes', 'perissable']) assert.equal(typeof b.budget[k], 'number', k);
+  assert.ok(b.cellulesMax >= 1 && b.avance >= 0);
+  assert.equal(rl.l0, 151, 'les relais ne changent pas le chemin');
+  assert.deepEqual([l[1].parties, l[1].victoires], [1, 0]);
+  assert.equal(readFileSync(join(RACINE, 'src/logique/lieux/dedale.json'), 'utf8'), avant, 'dedale.json est intact');
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'nulle']).status, 2);
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--inconnue']).status, 2);
+});
