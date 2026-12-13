@@ -1236,6 +1236,37 @@ Fusion (`offrirGreffe`) est acquise, marquée gratuite (`greffeOfferte`, bit n �
 monte pas le plafond du cœur) et passe en attente si rien n'attend, dans la première case vide (`caseLibre`) ; exclue, elle
 est refusée et publiée. Une greffe choisie à la pioche va aussi à `caseLibre`.
 
+### 3.21 Les sites d'organe, Nourrir d'abord, la Citerne et le Sphincter (`organes/`, jalon 3, lot E4)
+
+L'organisme 1 tient `sitesOrgane` (Float64, 32 lignes de 32 colonnes) et `sitesOrganeCellules` (Int32, 32 × 128 : l'empreinte
+de chaque site), champs déclarés du J3 (`organes/sites-organe.js`). À chaque fin de pouls, après `etapeExpression`,
+`majSitesOrgane` :
+- fait naître un site sur chaque piste visible des structures suivie depuis 300 tics (P_T0), d'un type qui a une vocation
+  éligible ouverte (Tronc : Citerne ; Delta : Bouche, Jardin, Citerne ; Étoile : relais ; Boucle : Enclos ; Fourche et
+  Plexus : relais, Citerne ; Pont, Charnière, Isthme : Sphincter), et publie `siteNe` ; un site non voué suit l'empreinte de
+  sa piste et meurt avec elle ;
+- règle la maturité d'un site non voué : +1 si le meilleur score de ses vocations éligibles ouvertes est ≥ 0,5, −1 sinon
+  (plancher 0 ; jamais de baisse sous Nourrir d'abord) ; mûr à 10 (`siteMur`, une fois) ; ses cartes sont les 2 meilleures
+  vocations (3 si un score dépasse 0,9 ; à égalité, le plus petit code) ;
+- d'un site voué, compte la part construite (cellules vivantes de l'empreinte au tissu organe, en ‰), l'active à 800 ‰
+  (`organeActif`) et l'étiole après 5 pouls de suite sous 0,3 sur le score de sa vocation (`organeEtiole`, définitif).
+Les scores sont écrits par la passe des structures de l'organisme 1 (`structures/scores.js`) : part = le plus fort débit
+d'une arête d'une cellule vivante de l'empreinte rapporté au débit puisé ; ρ_src = part ; ρ_pont = part sur un Pont, une
+Charnière ou un Isthme ; ρ_moy = min(1 ; (degré − 1)/2)·min(1 ; part/0,25) (degré 3 pour une Fourche, les branches d'un
+Plexus ou d'une Étoile) ; ρ_jar et ρ_enc valent 0 (lot E4b). `vouer {org, site, carte}` (16) pose la vocation d'un site mûr :
+ses cellules demandent le tissu organe (`typeCible`, payé au chantier), et le site est verrouillé 300 tics ; refus 31 « site
+pas mûr », 6 « verrou », 5 « invalide ». Nourrir d'abord est `appeler {typeAppel: 'soin'}` sur une cellule du corps : une
+épingle de type 3 qui prend un jeton, n'attire pas les pointes et n'est jamais atteinte, jusqu'à `rappeler`. Les tableaux
+des effets (`monde.travail.organes`, refaits par `refaireOrganes` après chaque changement, une restauration ou une copie) :
+- `plancher` : dans un organe actif ou un site sous soin, la biomasse visée est au moins 0,8 (tissu.js) ;
+- `citerne` : dans une Citerne active, la perte de P est 0,0085 au lieu de 0,0174 (point d'appel `tauxPerte`, posé par le
+  chargeur dans un lieu qui ouvre `citerne`) ; mordue au contact, la cellule cède en plus la moitié de son stock mobile
+  restant, partagée comme la Morsure (contact.js) ;
+- `facteurG` : g_e × min(fG_i, fG_j) dans le transport et les veines, fG = 0,02 dans un Sphincter actif fermé, 0,8 ouvert, 1
+  ailleurs ; `fermer` (17) et `ouvrir` (18) basculent un Sphincter actif, 60 tics au moins entre deux bascules (« verrou »).
+Restent au lot E4b : Citerne C × 4 et fu × 1,2, le Cœur relais, la Bouche, le Jardin et l'Enclos (leurs notions ne sont pas
+connues des règles : leurs vocations ne sont jamais offertes).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1289,6 +1320,8 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'exprimer', org, locus, allele }` ou `{ …, greffe, case }` | J2 : demande l'expression d'un allèle (evolution/, souche) ; J3 (lot E2) : ou d'une greffe dans une case, § 3.20 | « notion fermée » (exprimer), « expression en attente », « lieu gagné », « valeur invalide », « allèle non acquis », « greffe exclue » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
+| `{ type: 'vouer', org, site, carte }` | J3 (lot E4, code 16) : la vocation `carte` (nom : citerne, sphincter…) du site de ce rang (0 à 31), qui doit être mûr et l'offrir parmi ses cartes ; le site passe en construction et se verrouille 300 tics, ses cellules vivantes demandent le tissu organe (§ 3.21) | « notion fermée » (vouer : ouverte dès qu'une vocation l'est), « organisme inconnu », « organisme mort », puis dans l'ordre « invalide » (pas un site occupé, ou carte inconnue), « verrou », « site pas mûr » (31), « invalide » (carte absente des cartes du site : une vocation fermée n'y est jamais) | `voeu` |
+| `{ type: 'fermer', org, site }`, `{ type: 'ouvrir', org, site }` | J3 (lot E4, codes 17 et 18) : ferme (facteur 0,02) ou ouvre (0,8) un Sphincter actif (§ 3.21) ; sans effet s'il l'est déjà | « notion fermée » (sphincter), « organisme inconnu », « organisme mort », « invalide » (pas un Sphincter actif), « verrou » (moins de 60 tics depuis la dernière bascule) | `sphincter` |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
@@ -1312,6 +1345,12 @@ liste vide). Chacun porte `tic` et `type`.
 | `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, qui a son droit (né à 30 cellules ou plus, encore 15) et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
 | `refus` | commande, org, raison, code, epingle | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
+| `siteNe` | org, site, typeStructure | J3 (lot E4) : un site d'organe naît sur une piste suivie depuis 300 tics (typeStructure : indice du type de structure ; § 3.21) |
+| `siteMur` | org, site, cartes | le site atteint la maturité 10 (cartes : c1 + 8·c2 + 64·c3, codes des vocations, 0 sans carte) |
+| `voeu` | org, site, vocation | après un `vouer` accepté (vocation : son code) |
+| `organeActif` | org, site, vocation | la part construite du site voué atteint 80 % |
+| `organeEtiole` | org, site, vocation | le score de sa vocation est resté 5 pouls de suite sous 0,3 ; l'organe est étiolé pour de bon |
+| `sphincter` | org, site, ferme | après une bascule acceptée (`fermer` : 1, `ouvrir` : 0) |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
 | `debordement` | debordement (`stock`), org, k | la correction du transport trouve un contenu attendu négatif (Ma < 0, § 3.3) : les stocks de l'organisme sont mis à zéro, L2 et l'écart reçoivent Ma |
 

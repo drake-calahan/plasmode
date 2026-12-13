@@ -61,7 +61,7 @@ contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | 38 | Retenue | 32 lignes alignées sur celles du champ 7 (le gisement de la ligne r) : cran (0, 1, 2), plafond (P par pouls ; −1 sans plafond, Piller), N de la colonie (sa réserve, au tic), équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le lysat (−1 jamais), P par pouls prévu au cran ; ces trois colonnes sont celles de l'aperçu, recalculé en fin de pouls (J3-06) et au tic de la commande `retenue` (décision 82 c du J3) ; puis N* de chaque cran, Cueillir, Récolter, Piller (RE_EQ_0 à RE_EQ_2, −1 s'il n'existe pas : l'équilibre de `apercuRetenue` à ce cran, décision 82 d du J3) ; une ligne sans colonie, sans gisement ou à K = 1 porte −1 partout | Float32 × 9 | 1 152 | 13 812 + 76N |
 | 39 | Relations | Réservé (lot I2, décision 89 b) : à 0 jusqu'au lot de la partie 2 ; lignes : organismes 2 à 5 ; 16 colonnes de la partie 2, puis v_0, v_1, v_2 de la rivale (cahier du jalon 3, § 3.1) | Int32 × 19 × 4 | 304 | 14 964 + 76N |
 | 40 | Phage | Réservé (lot I2) : à 0 jusqu'au lot de la partie 2 ; round(255·ι) sur les cellules révélées au joueur | Uint8 | N | 15 268 + 76N |
-| 41 | Sites et organes | Réservé (lot I2) : à 0 jusqu'au lot de la partie 3 ; sites, vocations, organes (32 lignes de 16) | Int32 × 16 × 32 | 2 048 | 15 268 + 77N |
+| 41 | Sites et organes | Les sites d'organe du joueur (lot E4, partie 3 § 5 ; `ecrireSitesTrame` d'organes/sites-organe.js), une ligne par site : piste (numéro de la structure ; −1 pour une ligne vide, et pour un site fabriqué sans piste) ; type de structure ; x ; y ; maturité ; vocation (0 aucune, 1 Citerne, 2 Sphincter, 3 Cœur relais, 4 Bouche, 5 Jardin, 6 Enclos) ; état (0 germe, 1 mûr, 2 en construction, 3 actif, 4 étiolé) ; construit en ‰ ; cartes 1 à 3 ; scores des cartes × 1 000 ; fin du verrou (−1 sans verrou en cours) ; drapeaux (bit 0 Sphincter fermé, bit 1 Nourrir d'abord, bit 2 troisième carte) | Int32 × 16 × 32 | 2 048 | 15 268 + 77N |
 | 42 | Ambitions | Réservé (lot I2) : à 0 jusqu'au lot de la partie 3 ; ambitions et compteurs de pioche | Int32 × 8 | 32 | 17 316 + 77N |
 | 43 | Sel et habituation | Bit 7 : du sel sur la case (monde.sel ≠ 0), sur les cases révélées au joueur (champ 6) ; bits 0 à 6 : round(100·hab) sur les cellules vivantes du joueur, 0 ailleurs (Choix du lot I2 : le sel suit le masque de pénombre, comme le sol) | Uint8 | N | 17 348 + 77N |
 | 44 | Objectif de l'acte II | Types 7 à 12 (0 partout sinon) : type ; millièmes d'avancement (`etatObjectif.progres`) ; tenus (tics de la suite, rive et pôles ; 0 ailleurs) ; seuil (quantite pour stock et sain, duree pour rive et pôles, l0 pour sortie, part1000 pour revenu) ; R de la ronde de référence et R de la ronde en cours (revenu ; S × 1 000 par pouls) ; ι max au cœur × 1 000 (sain) ; tic de fin (a pour stock et sain, avant ou la fin du lieu pour sortie, ronde·1 800 pour revenu, la fin du lieu pour rive et pôles ; −1 sans fin). Seuil et fin par type : Choix du lot I2, portés au directeur | Int32 × 8 | 32 | 17 348 + 78N |
@@ -74,7 +74,8 @@ la décision 92 e : les champs 36 à 46 de l'acte II, écrits à tout acte, à 0
 45 font 78·N + 17 412 octets (lot I2) ; le champ 46 commence là. Les champs 1 à 38 font 76·N + 14 964 octets (76·N +
 14 580 avant les colonnes RE_EQ_0 à RE_EQ_2 de la décision 82 d du J3) ; le champ 39 commence là. Les champs du J2 (1 à 35) font **63·N + 13 812 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N +
 9 788) : 832 560 octets à 114 × 114, 695 220 à Éveil ; le champ 36 commence là. B = 9 788 + 59N est le début du champ 20.
-Les champs 39 à 42 sont réservés par le lot I2 à leur place et à leur taille (à 0) ; leurs lots les écriront.
+Les champs 39 à 42 sont réservés par le lot I2 à leur place et à leur taille (à 0) ; leurs lots les écriront. Le lot E4 écrit
+le champ 41 (−1 en colonne piste de chaque ligne vide, hors des lieux à sites compris).
 
 **Le J2 (lot 0a, tâche 1).**
 - *Masque de pénombre.* Sur une cellule non révélée à l'organisme 1, les champs 2, 3 (0, sauf mur 255), 5, 20, 21 et 34 ne
@@ -136,7 +137,7 @@ Les champs 39 à 42 sont réservés par le lot I2 à leur place et à leur taill
 | coeurFondu | 11 | cœur | rang du cœur qui reçoit | org |
 | coeurPerdu | 12 | cœur | cellule | org |
 | organismeMort | 13 | org | — | — |
-| refus | 14 | commande (1 appeler, 2 remplacer, 3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 autre, 8 rendre, 9 pousser, 10 mordre, 11 traiter, 12 exprimer, 13 pioche, 14 retenue) | raison (1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande inconnue, 5 invalide, 6 verrou, 7 épingle inconnue, 8 organisme inconnu, 9 organisme mort, 10 hors de portée, 11 hors territoire, 12 lieu gagné, 13 exclu, 14 pas à merci, 15 déjà épargnée, 16 structure inconnue, 17 trésor vide, 18 cible invalide, 19 pas de pioche, 20 expression en attente ; J3, lot E2 : 29 greffe exclue, 30 allèle non acquis) | épingle ou 0 |
+| refus | 14 | commande (1 appeler, 2 remplacer, 3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 autre, 8 rendre, 9 pousser, 10 mordre, 11 traiter, 12 exprimer, 13 pioche, 14 retenue ; lot E4 : 16 vouer, 17 fermer, 18 ouvrir) | raison (1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande inconnue, 5 invalide, 6 verrou, 7 épingle inconnue, 8 organisme inconnu, 9 organisme mort, 10 hors de portée, 11 hors territoire, 12 lieu gagné, 13 exclu, 14 pas à merci, 15 déjà épargnée, 16 structure inconnue, 17 trésor vide, 18 cible invalide, 19 pas de pioche, 20 expression en attente ; J3, lot E2 : 29 greffe exclue, 30 allèle non acquis ; lot E4 : 31 site pas mûr) | épingle ou 0 |
 | structure | 15 | genre (1 premier, 2 naissance, 3 fin, 4 retour, 5 classe, 6 reseau) | identité | type codé comme au champ 15 |
 | debordement | 16 | type (1 stock, 2 solveur, 10 et suivants : DEBORDEMENTS des structures dans leur ordre) | org | — |
 | objectifAtteint | 17 | objectif | progrès | — |
@@ -162,6 +163,12 @@ Les champs 39 à 42 sont réservés par le lot I2 à leur place et à leur taill
 | merciLeve | 37 | cœur | org | — |
 | typeEnAttente | 38 | cellule | type visé | org, toujours 1 (décision 73 f du J3 : un changement de type qui attend depuis plus de 20 pouls, publié une fois au 21e pouls d'attente ; champ attenteType, en tics ; seul celui du joueur entre dans la trame, Choix du lot C2) |
 | lysat | 39 | gisement (numéro dans le lieu) | nutriment | — (J3-05, lot C2 : la colonie vidée devient un lysat stérile) |
+| siteNe | 50 | site (0 à 31) | type de structure | org, toujours 1 (lot E4 : un site d'organe naît ; ceux du joueur seulement) |
+| siteMur | 51 | site | cartes : c1 + 8·c2 + 64·c3 (codes des vocations, 0 sans carte) | org, toujours 1 |
+| voeu | 52 | site | vocation | org, toujours 1 |
+| organeActif | 53 | site | vocation | org, toujours 1 (80 % de l'empreinte au tissu organe) |
+| organeEtiole | 54 | site | vocation | org, toujours 1 (5 pouls de suite sous 0,3) |
+| sphincter | 55 | site | 1 fermé, 0 ouvert | org, toujours 1 |
 | coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 40 à 58 sont ceux des lots suivants de l'acte II) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
@@ -208,7 +215,8 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   (`retenueSuivi`, recalculé en fin de pouls et au tic de la commande `retenue`), puis N* de chaque cran (la demande du
   dernier pouls bornée par le plafond du cran, comme `apercuRetenue`) ; −1 partout sans colonie. Aucun nombre à virgule n'y passe par un appel de
   fonction (pas d'allocation).
-- **Acte II (champs 39 à 45, lot I2).** 39 à 42 restent à 0. `ecrireJ3` écrit le champ 43 (sel sur les cases révélées,
+- **Acte II (champs 39 à 45, lot I2).** 39, 40 et 42 restent à 0 ; le lot E4 écrit le champ 41 (`ecrireSitesTrame`, sans
+  allocation). `ecrireJ3` écrit le champ 43 (sel sur les cases révélées,
   hab des cellules du joueur) et le champ 44 (`colonnesObjectifActe` de lieux/objectifs-acte2.js, depuis l'objectif du
   lieu et son état), et remet le champ 45 à 0 ; une trame republiée avec un fantôme de l'acte II (`republierTrame(P,
   { fantome })`, `fantome.acte`) y recopie les 8 entiers de l'aperçu (fantome.js, `ecrireFantome`). Pour
