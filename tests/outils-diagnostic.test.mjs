@@ -877,3 +877,51 @@ test('fumée : tools/sondes/maturite-e4b.mjs (lot E4b) rend une ligne JSON par g
   assert.equal(noeud(['tools/sondes/maturite-e4b.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/maturite-e4b.mjs', '--seuils=x']).status, 2);
 });
+
+// Lot R1 du J3 (partie 2 § 5.1, J3-23 b) : tools/perf.mjs --rivales, le coût de la décision des rivales à trois souches
+// (joueur, Azur et Carmin de 5 000 cellules chacune, scène dessinée), par rivale et pour les deux rivales au même tic
+// (deciderRivales), entrelacé avec la décision d'Azur seule à l'acte I sur la même scène (Carmin ôtée), garde-fou sans
+// seuil (reprise, M6). Le raid et le Front commun n'existent pas avant R9 et R5 : la sortie le dit (raid, frontCommun à
+// false) ; le critère est remesuré à R9. Verdict : seulement si la charge relevée avant et après est ≤ 1,5 (voie 2 du
+// § 2.1), sinon null (voie 4, « sous charge »). Fumée sur peu de décisions : forme de la ligne, pas une mesure. Mutations
+// qui doivent faire échouer : une rivale manquante ; les cellules de Carmin non comptées ; le verdict rendu sous charge ;
+// l'option inconnue acceptée.
+test('fumée : tools/perf.mjs --rivales (lot R1, J3-23 b) : coût par rivale et des deux au même tic à trois souches, rapport à Azur seule à l\'acte I, charge et voie', { timeout: 300000 }, () => {
+  const r = noeud(['tools/perf.mjs', '--rivales', '--decisions', '60', '--executions', '1'], { timeout: 300000 });
+  assert.equal(r.status, 0, r.stderr);
+  const l = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.match(l.mesure, /J3-23 \(b\)/);
+  assert.equal(l.souches, 3); assert.equal(l.raid, false); assert.equal(l.frontCommun, false);
+  for (const o of ['joueur', 'azur', 'carmin']) assert.ok(l.cellules[o] >= 4900, `${o} : ${l.cellules[o]} cellules`);
+  assert.deepEqual(l.rivales.map(x => x.souche), [2, 3]);
+  for (const x of [...l.rivales, l.deuxMemeTic, l.azurSeuleActeI]) for (const k of ['moyenneMs', 'p99Ms', 'pireMs']) assert.ok(Number.isFinite(x[k]) && x[k] > 0, `${k} : ${JSON.stringify(x)}`);
+  assert.ok(l.rivales.every(x => x.decisions === 10), 'les 50 premières décisions de chauffe ôtées');
+  assert.ok(Number.isFinite(l.rapportAzur) && l.rapportAzur > 0);
+  assert.equal(l.charge.length, 2);
+  const calme = Math.max(...l.charge) <= 1.5;
+  assert.equal(l.voie, calme ? 2 : 4);
+  if (calme) assert.equal(typeof l.verdict, 'boolean'); else assert.equal(l.verdict, null, 'sous charge : aucun verdict');
+  assert.equal(noeud(['tools/perf.mjs', '--rivales', '--inconnu']).status, 2);
+});
+
+// Décisions 78 (f) et 86 (j) du J3, lot R1 : le script des mutations dont lot-r1.md cite les résultats
+// (tools/sondes/mutations-r1.mjs, sur le modèle de mutations-e2.mjs). La partie 2 § 6.1 ne nomme aucune mutation pour R1 ;
+// N1 à N13 portent sur les poids à trois souches, adversairesDe, l'Humeur nulle entre rivales, le sort d'une autre
+// rivale, les candidats par adversaire et vigilance. Hors réseau : --verifier compte chaque motif dans les sources (1
+// attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : le script absent ; une mutation ôtée de la
+// liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-r1.mjs (lot R1) porte N1 à N13, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 13 }, (_, k) => `N${k + 1}`));
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r1.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r1.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r1.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});

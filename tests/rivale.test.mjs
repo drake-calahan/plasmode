@@ -8,10 +8,10 @@
 // - Elle ne lit que ses cellules révélées : changer une cellule cachée ne change aucune de ses décisions (J2-12 e).
 // - À H ≤ −5, ses candidats de Morsure se restreignent aux 4 cibles les plus proches de ta cellule de cœur la plus proche.
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer, empreinteMonde, instantane, restaurer, arete, VX, VY } from '../src/logique/monde.js';
+import { creerMonde, avancer, empreinteMonde, instantane, restaurer, arete, VX, VY, retirer, ORGANISMES_MAX } from '../src/logique/monde.js';
 import { passeStructures, lireStructures } from '../src/logique/structures/index.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
@@ -21,7 +21,7 @@ import { appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { estimer, preparerEstimateurs } from '../src/logique/rivales/estimateurs.js';
-import { deciderRivale, deciderRivales, PHASE_RIVALES, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale, sortDuCoeur, genresChauffes } from '../src/logique/rivales/rivale.js';
+import { deciderRivale, deciderRivales, PHASE_RIVALES, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale, sortDuCoeur, genresChauffes, adversairesDe } from '../src/logique/rivales/rivale.js';
 
 const pres = (a, b, quoi) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${quoi} : ${a} au lieu de ${b}`);
 const W = DONNEES_RIVALES.azur.poids;
@@ -304,8 +304,12 @@ test('rivale : la chauffe joue chaque genre de décision au chargement, sans tou
 // sauvages (souche 1, drapeau rivale ; l'organisme 1 n'est pas joué par le joueur) : un tic depuis l'état miroir rend l'état
 // miroir (organismes permutés : la cellule (x, y) de 1 est la cellule (119 − x, y) de 2) ; et à un état miroir, la décision
 // de l'une est l'image de la décision de l'autre. (L'écart des 600 tics à b = 0,15 est publié par tools/symetrie.mjs.)
+// (refondu au lot R1 du J3 : la souche 3 est désormais Carmin, avec ses poids (partie 2 § 2.1), et le défaut de
+// duelMiroir (souche2 3, décision 52 du J2) n'est plus une souche sans règle propre ; l'option souche2 1 rend les « deux
+// rivales sauvages » que cet en-tête décrit. Forme d'avant : « sceneDuelMiroir({ graine: 1, bruitLongueur: 0, regles:
+// { structures: false }, surcharges: { wBruit: 0, tolerance: 1e-12 } }) », sans souche2.)
 function duelRivales() {
-  const { monde, orgs } = sceneDuelMiroir({ graine: 1, bruitLongueur: 0, regles: { structures: false }, surcharges: { wBruit: 0, tolerance: 1e-12 } });
+  const { monde, orgs } = sceneDuelMiroir({ graine: 1, bruitLongueur: 0, regles: { structures: false }, surcharges: { wBruit: 0, tolerance: 1e-12 }, souche2: 1 });
   for (const o of orgs) { o.joueur = false; o.etatJ2.rivale = true; }
   return { monde, orgs };
 }
@@ -622,4 +626,131 @@ test('rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision
   const st = monde.etatJ2.sansTache, n = monde.etat.gisements.length;
   assert.ok(n >= 7);
   for (let g = 1; g < n; g++) assert.equal(st[g], 1, `gisement ${g}`);
+});
+
+// ---------------------------------------------------------------- lot R1 du J3 (partie 2 § 2.1, § 2.5 et § 5.1 ; J3-23 a)
+// - poidsRivale rend la table du § 2.1 pour les souches 2 (Azur), 3 (Carmin) et 4 (Lichen) ; la souche sauvage garde ses
+//   poids égaux ; les données du § 5.1 (carmin, lichen, raid, fusion, troc) sont dans DONNEES_RIVALES.
+// - adversairesDe(monde, r, sortie) : le joueur et toutes les autres rivales vivantes, par numéro croissant.
+// - À trois souches, une rivale a des candidats sur chaque adversaire à son contact ; entre deux rivales l'Humeur vaut 0
+//   (§ 2.7) : elle ne restreint pas les cibles et n'entre pas dans g_P du sort ; un cœur d'une autre rivale à merci reçoit
+//   son sort.
+// - Sur 6 000 tics à trois souches (tests/aides/trois-souches.mjs) : la feuille (champ 25) porte g_0 à g_4, le genre, la
+//   cible, U et le prix à chaque décision ; décisions identiques entre deux processus ; aucune action sur une cellule que
+//   la rivale ne voit pas.
+
+test('J3-23 (a) : poidsRivale rend la table du § 2.1 pour les souches 2, 3 et 4 ; les données du § 5.1 sont posées', () => {
+  const table = { 2: [1.0, 1.2, 0.6, 0.8, 0.8], 3: [1.4, 0.8, 0.3, 1.2, 0.6], 4: [0.8, 0.6, 1.4, 0, 0.6] };
+  for (const [souche, w] of Object.entries(table)) assert.deepEqual([...poidsRivale({ etatJ2: { souche: Number(souche) } })], w, `souche ${souche}`);
+  assert.deepEqual([...poidsRivale({ etatJ2: { souche: 1 } })], [1, 1, 1, 1, 1], 'la souche sauvage garde ses poids égaux');
+  const D = DONNEES_RIVALES;
+  assert.equal(D.carmin.souche, 3); assert.equal(D.carmin.periode, 30);
+  assert.equal(D.lichen.souche, 4); assert.equal(D.lichen.periode, 120);
+  assert.equal(D.azur.souche, 2); assert.equal(D.azur.periode, 60);
+  assert.deepEqual({ ...D.raid }, { poussee: 120, jetons: 3, duree: 360, annonce: 180 });
+  assert.deepEqual({ ...D.fusion }, { contactAmi: 5, cellules: 3 });
+  assert.deepEqual({ ...D.troc, tailles: [...D.troc.tailles] }, { tailles: [20, 40, 80], plafondHumeur: 3, ouverture: 180, exces: 0.8, manque: 0.5, partLibre: 0.5 });
+  assert.ok(Object.isFrozen(D.carmin.poids) && Object.isFrozen(D.lichen.poids) && Object.isFrozen(D.troc.tailles));
+});
+
+// quatre organismes : le joueur (1), Azur (2), Carmin (3), le Lichen (4), chacun un bloc de 3 × 3 loin des autres
+function mondeQuatre() {
+  const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1 });
+  installerRegles(monde, { structures: false });
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), O = [joueur];
+  for (const [nom, souche] of [['azur', 2], ['carmin', 3], ['lichen', 4]]) {
+    const r = creerCorps(monde, { nom }); r.etatJ2.souche = souche; r.etatJ2.rivale = true; O.push(r);
+  }
+  O.forEach((org, k) => bloc(monde, org, 5 + 14 * k, 5, 7 + 14 * k, 7));
+  return { monde, O };
+}
+const tuer = (monde, org) => { for (let a = org.n - 1; a >= 0; a--) retirer(monde, org.liste[a]); };
+
+test('J3-23 (a) : adversairesDe — le joueur et toutes les autres rivales vivantes, par numéro croissant (partie 2 § 2.5)', () => {
+  const { monde, O: [joueur, azur, carmin, lichen] } = mondeQuatre(), s = new Int32Array(ORGANISMES_MAX + 1);
+  const adv = o => { s.fill(-7); const n = adversairesDe(monde, o, s); return [...s.subarray(0, n)]; };
+  assert.deepEqual(adv(azur.id), [1, 3, 4]);
+  assert.deepEqual(adv(carmin.id), [1, 2, 4]);
+  assert.deepEqual(adv(lichen.id), [1, 2, 3]);
+  // une rivale morte n'est plus un adversaire
+  tuer(monde, lichen);
+  assert.equal(lichen.n, 0);
+  assert.deepEqual(adv(carmin.id), [1, 2]);
+  // un organisme vivant qui n'est ni le joueur ni une rivale n'en est pas un
+  bloc(monde, lichen, 47, 5, 49, 7); lichen.etatJ2.rivale = false; lichen.etatJ2.souche = 1;
+  assert.ok(lichen.n > 0 && !estRivale(monde, lichen.id));
+  assert.deepEqual(adv(carmin.id), [1, 2]);
+  // le joueur mort : il reste les autres rivales
+  tuer(monde, joueur);
+  assert.deepEqual(adv(carmin.id), [2]);
+  assert.deepEqual(adv(azur.id), [3]);
+  // duelMiroir à deux rivales (l'organisme 1 est une rivale, lot R du J2) : chacune a l'autre
+  const { monde: m2, orgs } = duelRivales();
+  assert.equal(adversairesDe(m2, orgs[0].id, s), 1); assert.equal(s[0], 2);
+  assert.equal(adversairesDe(m2, orgs[1].id, s), 1); assert.equal(s[0], 1);
+});
+
+// Carmin (x = 12) entre le joueur (x = 11) et Azur (x = 13), trois colonnes de y = 5 à 30 ; les deux cœurs en y = 20
+function mondeEntreDeux() {
+  const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
+  const carmin = creerCorps(monde, { nom: 'carmin' }); carmin.etatJ2.souche = 3; carmin.etatJ2.rivale = true;
+  bloc(monde, joueur, 11, 5, 11, 30); bloc(monde, carmin, 12, 5, 12, 30); bloc(monde, azur, 13, 5, 13, 30);
+  for (const org of [joueur, azur, carmin]) { org.etat.coeurs.push(nouveauCoeur(monde.K)); org.etat.coeurs[0].cellule = 20 * monde.L + (org === joueur ? 11 : org === carmin ? 12 : 13); }
+  return { monde, joueur, azur, carmin };
+}
+const morsuresPar = (monde, o) => {
+  const n = candidatsRivale(monde, o), L = listeCandidats(monde), t = {};
+  for (let a = 0; a < n; a++) if (L[a].genre === G.morsure) (t[L[a].cible] ??= []).push(L[a].y);
+  for (const k in t) t[k].sort((a, b) => a - b);
+  return t;
+};
+
+test('J3-23 (a) : à trois souches, une rivale a des candidats de Morsure sur chaque adversaire à son contact ; l\'Humeur envers le joueur ne restreint que ses cibles (§ 2.5, § 2.7)', () => {
+  const { monde, joueur, azur, carmin } = mondeEntreDeux();
+  assert.deepEqual(morsuresPar(monde, carmin.id), { [joueur.id]: [16, 17, 18, 19, 20, 21, 22, 23], [azur.id]: [16, 17, 18, 19, 20, 21, 22, 23] }, 'H = 0 : les 8 plus proches du cœur de chacun');
+  carmin.humeur[0] = -5;
+  assert.deepEqual(morsuresPar(monde, carmin.id), { [joueur.id]: [18, 19, 20, 21], [azur.id]: [16, 17, 18, 19, 20, 21, 22, 23] }, 'H = −5 envers le joueur : ses 4 cibles seulement ; entre rivales, l\'Humeur vaut 0');
+  // Azur, elle, mord Carmin (son seul adversaire au contact)
+  assert.deepEqual(Object.keys(morsuresPar(monde, azur.id)), [String(carmin.id)]);
+  // la décision de Carmin, qui a pris de la matière, choisit une Morsure sur l'un des deux, à une cellule qu'elle voit
+  carmin.etatJ2.prise = 100; monde.contactN[20 * monde.L + 12] = 3;
+  monde.tic = 4; const s = sortie();
+  assert.equal(deciderRivale(monde, carmin.id, s), G.morsure);
+  assert.ok(s[3] === joueur.id || s[3] === azur.id, `cible ${s[3]}`);
+  assert.equal(carmin.revele[s[2] * monde.L + s[1]], 1);
+});
+
+test('J3-23 (a) : le sort d\'un cœur d\'une autre rivale à merci — g_P = 20 (Humeur 0 entre rivales, § 2.7), annoncé à cette rivale', () => {
+  const { monde, joueur, azur, carmin } = mondeEntreDeux();
+  carmin.humeur[0] = 5;
+  const g = new Float64Array(3);
+  sortDuCoeur(monde, carmin.id, joueur.id, g); assert.equal(g[2], 20 + 10 * 5, 'envers le joueur : 20 + 10·H');
+  sortDuCoeur(monde, carmin.id, azur.id, g); assert.equal(g[2], 20, 'envers une rivale : 20');
+  // un cœur d'Azur à merci de Carmin : la décision de Carmin est son sort
+  const m = monde.etatJ2.mercis[0];
+  m.org = azur.id; m.coeur = 0; m.attaquant = carmin.id; m.fin = 300;
+  monde.tic = 4; const s = sortie();
+  assert.equal(deciderRivale(monde, carmin.id, s), G.sort);
+  assert.equal(s[3], azur.id); assert.equal(s[1], 13); assert.equal(s[2], 20);
+  assert.ok(monde.evenements.some(e => e.type === 'sortAnnonce' && e.org === carmin.id && e.cible === azur.id));
+});
+
+// la partie de tests/aides/trois-souches.mjs dans un processus à part ; rend sa ligne JSON
+function jouerAPart(T, graine) {
+  return new Promise((ok, ko) => {
+    const p = spawn('nice', ['-n', '19', process.execPath, fileURLToPath(new URL('./aides/trois-souches.mjs', import.meta.url)), String(T), String(graine)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
+    p.on('close', code => (code === 0 ? ok(JSON.parse(out.trim().split('\n').pop())) : ko(new Error(`code ${code} : ${err}`))));
+  });
+}
+
+test('J3-23 (a) : 6 000 tics à trois souches — feuille (champ 25) à chaque décision, décisions identiques entre deux processus, aucune action hors de la vue de la rivale', async () => {
+  const [a, b] = await Promise.all([jouerAPart(6000, 1), jouerAPart(6000, 1)]);
+  assert.deepEqual(a, b, 'deux processus, mêmes décisions et même monde');
+  assert.equal(a.decisions, 1200, `les deux rivales décident à chaque tic ≡ 2 (mod 10) : ${JSON.stringify(a)}`);
+  assert.ok(a.actions > 0, 'des actions');
+  assert.equal(a.feuilles, a.decisions - (a.parGenre[G.sort] ?? 0), 'une feuille par décision (hors sort)');
+  assert.equal(a.feuillesFausses, 0, JSON.stringify(a.feuillesDetail));
+  assert.equal(a.horsVue, 0, JSON.stringify(a.horsVueDetail));
 });
