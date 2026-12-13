@@ -1342,6 +1342,32 @@ jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais 
 - **Scène** : `sceneLichen({ graine, lumiere, gue, veine, notions })` (64 × 32, acte II, le joueur en barre, le Lichen en
   disque au bout de la barre ; option `veine` : une veine tenue sur la ligne y = 15, x de 30 à 45, montage déclaré).
 
+### 3.25 Le Phage (`rivales/phage.js`, `transport.js`, `regles.js`, jalon 3, lot R4, J3-22)
+
+- **Qui est le Phage** : une règle de lieu sans corps (partie 2 § 2.4 ; § 20 du modèle de la conception), posée par le
+  JSON du lieu (`phage: { source: [{x, y} × 3] }`, `installerPhage` au chargement, après les gisements) ou par
+  `scenePhage`. État du monde : `etatJ2.phage` `{ source[3] (indices), gisement (celui de la première source), morts
+  (du pouls en cours) }` ; champs vivants `iota` (Float64 × N) et `tPhage` (Uint8 × N), défaut 0, neutres dans
+  l'empreinte d'un monde sans Phage ; par organisme, `etatJ2.mortPhage[k]`, la ligne « Mort par Phage » (une part des
+  Pertes : `cumul.detritus` la compte aussi).
+- **Flux** : avec un Phage, le transport cumule pour chaque arête et chaque sens Σ_k max(0 ; F_e,k), F_e,k =
+  dt·g_e·(φ*_i − φ*_j) du système résolu (Sphincter compris), dans `monde.travail.fluxSortant` (Float64 × 8N, 8·i + d,
+  d la direction de `monde.voisin` ; travail, hors de l'instantané), remis à 0 au début de l'étape ; σ_i (stock mobile
+  Σ_k (capacite·m + capaciteVeine·vol)·φ) est pris au début et à la fin du transport.
+- **Propagation** (`propagerPhage`, après le dernier k, avant `perirHorsTissu`) : la source occupée à ι = 1, les
+  cellules qui ont absorbé sur son gisement à ι ≥ 0,5 ; O_i, f_i = min(1 ; O_i/σ_i), c_e = σ_i·f_i·F_e/O_i, q_e = ι_i·c_e
+  (au plus ι_i·F_e) ; sur une arête qui touche un Sphincter, q_e × min(facteurG_i ; facteurG_j) (× 0,02 fermé, × 0,8
+  ouvert : **Choix** au directeur, lot-r4.md) ; ι_j ← (ι_j·σ_j,reste + Σ q entrants)/max(σ_j,nouveau ; σ_j,reste + Σ c
+  entrants) (**Choix** : la lettre, σ_j,nouveau seul, sort de [0 ; 1]), inchangé si σ_j,nouveau = 0 ; puis ι +=
+  0,05·ι(1 − ι)·dt. `LECTURE_PHAGE` (litterale, facteurG) rend les deux lectures de la lettre, pour la mesure.
+- **Mort** (étape des morts) : `marquerMortsPhage` avant `enterrer` (tPhage += 1 si ι > 0,5, sinon 0 ; à 30, la
+  cellule est marquée, sauf si la maigreur l'a déjà relevée) ; `enterrerPhage` après : `mourirAuSol`, toute la matière
+  au sol et à la ligne « Mort par Phage » ; l'événement `mortPhage {cellules}` (code 49) au tic ≡ 59 (mod 60) s'il y en a.
+- **Trame** : champ 40, round(255·ι) sur les cellules révélées au joueur et tenues, 0 ailleurs (tout à 0 sans Phage).
+- **Scène** : `scenePhage({ graine, sphincter })` (48 × 8, acte II, une ligne de 40 cellules du joueur, y = 4, x de 4 à
+  43 ; colonie de P infectée sous les cellules 1 à 3, qui sont les trois sources ; S inépuisable sous les cellules 38 à
+  40 ; cœur sur la 40 ; `sphincter` : un site de Sphincter fermé au tic 0 sur la cellule 20).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,

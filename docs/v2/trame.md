@@ -60,7 +60,7 @@ contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | 37 | Tissus | Bits 0 à 2 : typeTissu (0 à 6) ; bit 7 : un changement de type en attente (typeCible ≠ 255 et ≠ typeTissu) ; bits 3 à 6 à 0 ; 0 hors des cellules vivantes du joueur, et partout à K = 1 | Uint8 | N | 13 812 + 75N |
 | 38 | Retenue | 32 lignes alignées sur celles du champ 7 (le gisement de la ligne r) : cran (0, 1, 2), plafond (P par pouls ; −1 sans plafond, Piller), N de la colonie (sa réserve, au tic), équilibre N* au rythme prévu (−1 s'il n'existe pas), pouls avant le lysat (−1 jamais), P par pouls prévu au cran ; ces trois colonnes sont celles de l'aperçu, recalculé en fin de pouls (J3-06) et au tic de la commande `retenue` (décision 82 c du J3) ; puis N* de chaque cran, Cueillir, Récolter, Piller (RE_EQ_0 à RE_EQ_2, −1 s'il n'existe pas : l'équilibre de `apercuRetenue` à ce cran, décision 82 d du J3) ; une ligne sans colonie, sans gisement ou à K = 1 porte −1 partout | Float32 × 9 | 1 152 | 13 812 + 76N |
 | 39 | Relations | Réservé (lot I2, décision 89 b) : à 0 jusqu'au lot de la partie 2 ; lignes : organismes 2 à 5 ; 16 colonnes de la partie 2, puis v_0, v_1, v_2 de la rivale (cahier du jalon 3, § 3.1) | Int32 × 19 × 4 | 304 | 14 964 + 76N |
-| 40 | Phage | Réservé (lot I2) : à 0 jusqu'au lot de la partie 2 ; round(255·ι) sur les cellules révélées au joueur | Uint8 | N | 15 268 + 76N |
+| 40 | Phage | round(255·ι) du Phage sur les cellules révélées au joueur (`org.revele` du joueur) et tenues par un organisme, 0 ailleurs ; tout à 0 dans un monde sans Phage (lot R4, J3-22 ; réservé à 0 par le lot I2 avant) | Uint8 | N | 15 268 + 76N |
 | 41 | Sites et organes | Les sites d'organe du joueur (lot E4, partie 3 § 5 ; `ecrireSitesTrame` d'organes/sites-organe.js), une ligne par site : piste (numéro de la structure ; −1 pour une ligne vide, et pour un site fabriqué sans piste) ; type de structure ; x ; y ; maturité ; vocation (0 aucune, 1 Citerne, 2 Sphincter, 3 Cœur relais, 4 Bouche, 5 Jardin, 6 Enclos) ; état (0 germe, 1 mûr, 2 en construction, 3 actif, 4 étiolé) ; construit en ‰ ; cartes 1 à 3 ; scores des cartes × 1 000 ; fin du verrou (−1 sans verrou en cours) ; drapeaux (bit 0 Sphincter fermé, bit 1 Nourrir d'abord, bit 2 troisième carte) | Int32 × 16 × 32 | 2 048 | 15 268 + 77N |
 | 42 | Ambitions | Réservé (lot I2) : à 0 jusqu'au lot de la partie 3 ; ambitions et compteurs de pioche | Int32 × 8 | 32 | 17 316 + 77N |
 | 43 | Sel et habituation | Bit 7 : du sel sur la case (monde.sel ≠ 0), sur les cases révélées au joueur (champ 6) ; bits 0 à 6 : round(100·hab) sur les cellules vivantes du joueur, 0 ailleurs (Choix du lot I2 : le sel suit le masque de pénombre, comme le sol) | Uint8 | N | 17 348 + 77N |
@@ -75,7 +75,8 @@ la décision 92 e : les champs 36 à 46 de l'acte II, écrits à tout acte, à 0
 14 580 avant les colonnes RE_EQ_0 à RE_EQ_2 de la décision 82 d du J3) ; le champ 39 commence là. Les champs du J2 (1 à 35) font **63·N + 13 812 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N +
 9 788) : 832 560 octets à 114 × 114, 695 220 à Éveil ; le champ 36 commence là. B = 9 788 + 59N est le début du champ 20.
 Les champs 39 à 42 sont réservés par le lot I2 à leur place et à leur taille (à 0) ; leurs lots les écriront. Le lot E4 écrit
-le champ 41 (−1 en colonne piste de chaque ligne vide, hors des lieux à sites compris).
+le champ 41 (−1 en colonne piste de chaque ligne vide, hors des lieux à sites compris). Le lot R4 écrit le champ 40 (ι du
+Phage).
 
 **Le J2 (lot 0a, tâche 1).**
 - *Masque de pénombre.* Sur une cellule non révélée à l'organisme 1, les champs 2, 3 (0, sauf mur 255), 5, 20, 21 et 34 ne
@@ -163,6 +164,7 @@ le champ 41 (−1 en colonne piste de chaque ligne vide, hors des lieux à sites
 | merciLeve | 37 | cœur | org | — |
 | typeEnAttente | 38 | cellule | type visé | org, toujours 1 (décision 73 f du J3 : un changement de type qui attend depuis plus de 20 pouls, publié une fois au 21e pouls d'attente ; champ attenteType, en tics ; seul celui du joueur entre dans la trame, Choix du lot C2) |
 | lysat | 39 | gisement (numéro dans le lieu) | nutriment | — (J3-05, lot C2 : la colonie vidée devient un lysat stérile) |
+| mortPhage | 49 | cellules mortes du Phage depuis le pouls d'avant (toutes souches) | — | — (lot R4, J3-22 : publié une fois par pouls, au tic ≡ 59 mod 60, s'il y en a) |
 | siteNe | 50 | site (0 à 31) | type de structure | org, toujours 1 (lot E4 : un site d'organe naît ; ceux du joueur seulement) |
 | siteMur | 51 | site | cartes : c1 + 8·c2 + 64·c3 (codes des vocations, 0 sans carte) | org, toujours 1 |
 | voeu | 52 | site | vocation | org, toujours 1 |
@@ -215,8 +217,9 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   (`retenueSuivi`, recalculé en fin de pouls et au tic de la commande `retenue`), puis N* de chaque cran (la demande du
   dernier pouls bornée par le plafond du cran, comme `apercuRetenue`) ; −1 partout sans colonie. Aucun nombre à virgule n'y passe par un appel de
   fonction (pas d'allocation).
-- **Acte II (champs 39 à 45, lot I2).** 39, 40 et 42 restent à 0 ; le lot E4 écrit le champ 41 (`ecrireSitesTrame`, sans
-  allocation). `ecrireJ3` écrit le champ 43 (sel sur les cases révélées,
+- **Acte II (champs 39 à 45, lot I2).** 39 et 42 restent à 0 ; le lot E4 écrit le champ 41 (`ecrireSitesTrame`, sans
+  allocation) ; le lot R4 écrit le champ 40 (round(255·ι) sur les cellules révélées au joueur et tenues ; remis à 0 une
+  fois dans un monde sans Phage). `ecrireJ3` écrit le champ 43 (sel sur les cases révélées,
   hab des cellules du joueur) et le champ 44 (`colonnesObjectifActe` de lieux/objectifs-acte2.js, depuis l'objectif du
   lieu et son état), et remet le champ 45 à 0 ; une trame republiée avec un fantôme de l'acte II (`republierTrame(P,
   { fantome })`, `fantome.acte`) y recopie les 8 entiers de l'aperçu (fantome.js, `ecrireFantome`). Pour
