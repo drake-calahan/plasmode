@@ -122,7 +122,9 @@ test('J3-53 (1) : un site naît sur une Fourche suivie depuis 300 tics, pas à 2
 // garde sa forme. Forme d'avant : « assert.ok(s.scores.src > 0 && s.scores.src <= 1, …) ; assert.ok(Math.abs(s.scores.moy
 // − Math.min(1, s.scores.src / 0.25)) <= 1e-12, …) » ; ρ_src valait la part, si bien que ρ_moy se lisait sur lui. La part
 // se calcule ici comme dans structures/scores.js : le plus fort débit d'une arête d'une cellule de l'empreinte, rapporté au
-// débit puisé de la passe.)
+// débit puisé de la passe. La Fourche dessinée ne touche aucun gisement (ses grains sont à 16 cellules) : aucun flux n'y
+// entre d'une cellule de gisement, et ρ_src, part du flux entrant qui vient des gisements, vaut 0 ; sa définition est
+// essayée seule dans tests/organes-e4b.test.mjs.)
 test('J3-53 (1, scores) : la passe des structures écrit ρ_src et ρ_moy du site de la Fourche, sans changer le corps ; ρ_moy = min(1 ; (3 − 1)/2)·min(1 ; part/0,25)', () => {
   const d = fourcheDessinee(), { monde, org, b } = d;
   monde.tic = org.structPistes[b + ET.P_T0] + 300;
@@ -130,7 +132,9 @@ test('J3-53 (1, scores) : la passe des structures écrit ρ_src et ρ_moy du sit
   const m0 = monde.m.slice(), D0 = monde.D.slice();
   passer(d, 1);
   const s = lireSite(org, sitesDeType(org, FOURCHE)[0]);
-  assert.ok(s.scores.src > 0 && s.scores.src <= 1, `ρ_src dans ]0 ; 1] (${s.scores.src})`);
+  const touche = s.cellules.some(i => monde.gisement[i] !== 0 || Array.from({ length: 8 }, (_, dd) => i + monde.voisin[dd]).some(j => monde.gisement[j] !== 0));
+  assert.equal(touche, false, 'la Fourche dessinée ne touche aucun gisement');
+  assert.equal(s.scores.src, 0, 'ρ_src : aucun flux n\'y entre d\'un gisement');
   let best = 0;
   for (const i of s.cellules) for (let dd = 0; dd < 8; dd++) if (monde.proprio[i + monde.voisin[dd]] === 1) best = Math.max(best, debit(monde, arete(monde, i, dd)));
   const part = Math.min(1, best / d.X.flux[0]);
@@ -309,6 +313,9 @@ test('J3-53 (6) : Citerne mordue — une cellule qui perd Δm au contact perd en
     for (let d = 0; d < 8; d++) if (monde.proprio[i + monde.voisin[d]] === 2) { front.push(i); break; }
   }
   assert.ok(front.length > 0, 'un front entre les deux corps');
+  // (refondu au lot E4b, décision 98 h : un organe n'agit que sur le tissu organe de son site ; le front est posé en tissu
+  // organe dans les deux jumeaux. Forme d'avant : le site fabriqué sur le front laissé au tissu ordinaire.)
+  for (const i of front) { poserTypeTissu(monde, i, ORGANE); poserTypeTissu(a.monde, i, ORGANE); }
   const s = fabriquerSite(monde, o1, { type: FOURCHE, cellules: front, maturite: 10, vocation: 'citerne', etat: ETATS_SITE.actif });
   assert.equal(lireSite(o1, s).etat, ETATS_SITE.actif);
   const M0 = [matiere(monde, 0)], ced0 = o1.etatJ2.contact.cede[0], cedA0 = a.orgs[0].etatJ2.contact.cede[0];
