@@ -459,6 +459,10 @@ function ecrireJ3(v, monde, org) {
   colonnesObjectifActe(monde, lieu, ob !== null && ob !== undefined && aCle(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0, v.objectifActe, 0);
   // 45 : l'aperçu de l'acte, 0 hors du fantôme (republierTrame le remplit après cette écriture)
   v.apercuActe.fill(0);
+  // 46 (décision 92 e, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment (bilan.js, bilanPouls, la tient
+  // dans etatJ2.autodigestionDernier) ; 0 sans organisme et au-delà de K
+  const ad = v.autodigestion, dernier = org !== null && org.etatJ2 ? org.etatJ2.autodigestionDernier : undefined, nK = dernier !== undefined ? dernier.length : 0;
+  for (let k = 0; k < 3; k++) ad[k] = k < nK ? dernier[k] : 0;
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

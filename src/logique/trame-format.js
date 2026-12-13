@@ -4,7 +4,7 @@
 // tests/trame-format.test.mjs relit docs/v2/trame.md contre lui. Il n'importe rien : l'interface le charge par le lecteur
 // sans rien tirer d'autre de src/logique/.
 //
-// La trame tient en 45 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
+// La trame tient en 46 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
 // les champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), à partir de B = 9 788 + 59N. N = W·H ; W et H sont pairs, donc N
 // est multiple de 4 et tous les décalages le sont aussi (le champ 22, Uint16 × N, garde les suivants alignés sur 4). Les
 // blocs par cellule sont entrelacés par cellule (i = y·W + x). Une liste a une taille fixe ; une ligne vide porte VIDE
@@ -17,14 +17,15 @@
 // colonnes RE_EQ_0 à RE_EQ_2, décision 82 d du J3). Les champs 39 à 45 (§ 3.1, décalages de la décision 85 d) les
 // suivent, à partir de 76·N + 14 964 : la trame de l'acte II fait 78·N + 17 412 octets. Le lot I2 pose 43 (selHab),
 // 44 (objectifActe) et 45 (apercuActe) ; 39 à 42 (relations, phage, sitesOrgane, ambitions) sont réservés à leur place
-// et à leur taille, à 0 tant que leurs lots (parties 2 et 3) ne les écrivent pas (décision 89 b).
+// et à leur taille, à 0 tant que leurs lots (parties 2 et 3) ne les écrivent pas (décision 89 b). Le champ 46
+// (autodigestion, Float32 × 3, décision 92 e) suit, à 78·N + 17 412 : la trame finit à 78·N + 17 424 (lot I2b).
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 45 champs (35 du § 3.5 du J2, 36 à 45 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 46 champs (35 du § 3.5 du J2, 36 à 46 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -77,6 +78,9 @@ const CHAMPS = [
   [43, 'selHab', 'Sel et habituation', [['selHab', 'Uint8', 0, 1]]],
   [44, 'objectifActe', 'Objectif de l\'acte II', [['objectifActe', 'Int32', 1, 8]]],
   [45, 'apercuActe', 'Aperçu de l\'acte', [['apercuActe', 'Int32', 1, 8]]],
+  // champ 46 (décision 92 e du J3, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment (la ligne
+  // « Autodigestion » sous Pertes) ; titre : Choix du lot I2b
+  [46, 'autodigestion', 'Autodigestion', [['autodigestion', 'Float32', 1, 3]]],
 ];
 
 function verifierMaille(W, H) {
@@ -84,20 +88,21 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 412 (champs 1 à 45, lot I2 du J3 ; champs 1 à 38 :
+/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 424 (champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
+ * 78·N + 17 412, lot I2 ; champs 1 à 38 :
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 17412;
+  return 78 * W * H + 17424;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 45 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 46 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 45), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 46), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */

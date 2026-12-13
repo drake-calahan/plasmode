@@ -107,6 +107,10 @@ export function bilanPouls(monde, org, fin) {
     const cd = cu.pertesDelie[k], dP = B.deliePouls[k], d0 = B.delie[k], d1 = rnd(cd) - rnd(dP); B.cumulDelie[k] = cd;
     B.delie[k] = f === 1 ? d1 : d0; B.deliePouls[k] = f === 1 ? cd : dP;
   }
+  // (décision 92 e, lot I2b) le champ 46 : la perte d'autodigestion du dernier pouls, différence d'etatJ2.autodigestion
+  // d'une fin de pouls à l'autre, prise au même instant que les lignes du champ 18
+  const J = org.etatJ2, ad = J.autodigestion, adP = J.autodigestionPouls, adD = J.autodigestionDernier;
+  if (adP !== undefined) for (let k = 0; k < K; k++) { const a = ad[k], p = adP[k], d = adD[k]; adD[k] = f === 1 ? a - p : d; adP[k] = f === 1 ? a : p; }
   const dep = B.depart, tp = B.ticPouls;
   B.depart = init === 1 ? tic : dep; B.ticPouls = f === 1 ? tic : tp;
 }

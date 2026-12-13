@@ -27,7 +27,8 @@ const MUTATIONS = [
   ['T2', 'champ 44 : fin de stock oubliée', 'src/logique/lieux/objectifs-acte2.js',
     "case 'stock': sortie[o0 + 3] = o.quantite; sortie[o0 + 7] = o.a; break;", "case 'stock': sortie[o0 + 3] = o.quantite; break;", ['tests/trame-acte2-i2.test.mjs']],
   ['T3', 'champ 45 non remis à 0', 'src/logique/trame.js',
-    '  v.apercuActe.fill(0);\n}', '}', ['tests/fantome-acte2.test.mjs', 'tests/trame-acte2-i2.test.mjs']],   // (survivait avant l'essai « les trois tampons »)
+    // (lot I2b : le champ 46 suit le champ 45 dans ecrireJ3 ; forme d'avant du motif : « '  v.apercuActe.fill(0);\n}' » → « '}' »)
+    '  v.apercuActe.fill(0);\n', '', ['tests/fantome-acte2.test.mjs', 'tests/trame-acte2-i2.test.mjs']],   // (survivait avant l'essai « les trois tampons »)
   // (contre-i2.md, m1 : survivait, aucun organisme autre que le joueur n'était habitué dans les essais)
   ['T4', 'champ 43 : hab écrit hors des cellules du joueur', 'src/logique/trame.js',
     'sh[i] = proprio[i] === 1 ? s | Math.round(100 * hab[i]) : s;', 'sh[i] = s | Math.round(100 * hab[i]);', ['tests/trame-acte2-i2.test.mjs', 'tests/lentille-traces.test.mjs']],

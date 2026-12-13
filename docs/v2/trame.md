@@ -2,12 +2,12 @@
 
 La trame est la seule chose que l'interface et la peau lisent de la logique. Ce document reproduit le § 3.5 (disposition) et
 le § 3.6 (événements) du cahier du jalon 1, et leurs ajouts du cahier du jalon 2 (§ 3.5, § 3.6 : champs 20 à 35, codes 22 à
-37), puis les champs 36 à 45 et les codes 38 et 39 du cahier du jalon 3 (§ 3.1, partie 1 § 5.4, partie 4 § 7.4, partie 5
-§ 2.5 ; décisions 73 f, 85 d et 89 b), et dit comment
+37), puis les champs 36 à 46 et les codes 38 et 39 du cahier du jalon 3 (§ 3.1, partie 1 § 5.4, partie 4 § 7.4, partie 5
+§ 2.5 ; décisions 73 f, 85 d, 89 b et 92 e), et dit comment
 `src/logique/trame.js` l'écrit et comment `src/jeu/partie.js` la publie. `src/logique/trame-format.js` est la seule source des décalages, des colonnes et des codes : `trame.js` et le
 lecteur (`src/interface/lecteur-trame.js`) l'importent, et `tests/trame-format.test.mjs` relit le tableau ci-dessous
-contre lui (les 45 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.test.mjs` vérifie les champs 36 à 38,
-`tests/trame-acte2-i2.test.mjs` les champs 39 à 45.
+contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.test.mjs` vérifie les champs 36 à 38,
+`tests/trame-acte2-i2.test.mjs` les champs 39 à 45, `tests/autodigestion-acte2.test.mjs` le champ 46.
 
 ## Disposition (§ 3.5)
 
@@ -66,10 +66,12 @@ contre lui (les 45 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | 43 | Sel et habituation | Bit 7 : du sel sur la case (monde.sel ≠ 0), sur les cases révélées au joueur (champ 6) ; bits 0 à 6 : round(100·hab) sur les cellules vivantes du joueur, 0 ailleurs (Choix du lot I2 : le sel suit le masque de pénombre, comme le sol) | Uint8 | N | 17 348 + 77N |
 | 44 | Objectif de l'acte II | Types 7 à 12 (0 partout sinon) : type ; millièmes d'avancement (`etatObjectif.progres`) ; tenus (tics de la suite, rive et pôles ; 0 ailleurs) ; seuil (quantite pour stock et sain, duree pour rive et pôles, l0 pour sortie, part1000 pour revenu) ; R de la ronde de référence et R de la ronde en cours (revenu ; S × 1 000 par pouls) ; ι max au cœur × 1 000 (sain) ; tic de fin (a pour stock et sain, avant ou la fin du lieu pour sortie, ronde·1 800 pour revenu, la fin du lieu pour rive et pôles ; −1 sans fin). Seuil et fin par type : Choix du lot I2, portés au directeur | Int32 × 8 | 32 | 17 348 + 78N |
 | 45 | Aperçu de l'acte | Le fantôme de l'acte II (0 hors du fantôme : remis à 0 à chaque trame écrite) : code de l'acte (COMMANDES ; 0 aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune) ; deplacerCoeur : k1 le nombre de pas, x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée » du cahier, partie 5 § 2.5), coût 2 S × pas | Int32 × 8 | 32 | 17 380 + 78N |
+| 46 | Autodigestion | La perte d'autodigestion du sel du dernier pouls, par nutriment (k = 0 à 2 ; 0 au-delà de K) : la différence d'`etatJ2.autodigestion` d'une fin de pouls à l'autre, prise par `bilanPouls` au même instant que les lignes du champ 18 ; une part de la ligne « part non recyclée » (L4) ; 0 hors du sel (décision 92 e du J3, lot I2b) | Float32 × 3 | 12 | 17 412 + 78N |
 
-Une trame fait **78·N + 17 412 octets** (cahier du jalon 3, § 3.1, avec l'errata de la décision 85 d : les champs 36 à
-45 de l'acte II, écrits à tout acte, à 0 ou −1 à K = 1 ou hors de l'acte II) : 1 031 100 octets (1,0 Mo) dans un lieu de
-114 × 114 (N = 12 996), et 861 060 octets à Éveil (N = 10 816). Les champs 1 à 38 font 76·N + 14 964 octets (76·N +
+Une trame fait **78·N + 17 424 octets** (cahier du jalon 3, § 3.1, avec l'errata de la décision 85 d et le champ 46 de
+la décision 92 e : les champs 36 à 46 de l'acte II, écrits à tout acte, à 0 ou −1 à K = 1 ou hors de l'acte II) :
+1 031 112 octets (1,0 Mo) dans un lieu de 114 × 114 (N = 12 996), et 861 072 octets à Éveil (N = 10 816). Les champs 1 à
+45 font 78·N + 17 412 octets (lot I2) ; le champ 46 commence là. Les champs 1 à 38 font 76·N + 14 964 octets (76·N +
 14 580 avant les colonnes RE_EQ_0 à RE_EQ_2 de la décision 82 d du J3) ; le champ 39 commence là. Les champs du J2 (1 à 35) font **63·N + 13 812 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N +
 9 788) : 832 560 octets à 114 × 114, 695 220 à Éveil ; le champ 36 commence là. B = 9 788 + 59N est le début du champ 20.
 Les champs 39 à 42 sont réservés par le lot I2 à leur place et à leur taille (à 0) ; leurs lots les écriront.
@@ -169,7 +171,7 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 ## Écriture (`src/logique/trame.js`)
 
 - `creerEcrivain(monde, tampons)` fait une fois les vues typées de chaque partie de la trame sur chaque tampon (un
-  ArrayBuffer d'au moins `tailleTrame(W, H)` octets, 78·N + 17 412) ; ensuite, rien n'est alloué.
+  ArrayBuffer d'au moins `tailleTrame(W, H)` octets, 78·N + 17 424) ; ensuite, rien n'est alloué.
 - `ecrireTrame(E, rang)` écrit dans `tampons[rang]` l'état à la fin du dernier tic joué (`monde.tic − 1`) et rend le nombre
   d'événements portés. Les données par cellule (champs 2, 5 et 19) ne sont écrites que sur les cellules du joueur
   (`org.liste`), après une remise à zéro ; une arête du champ 5 n'est écrite que si ses deux cellules sont au joueur.
@@ -213,6 +215,10 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   `deplacerCoeur`, le fantôme compte les pas dans la jumelle au lancement (k1) et ceux qui restent jusqu'à l'arrivée à
   sa fin (x, −1 tant qu'il calcule) ; le coût est 2 000 × k1 ; un refus prévu porte sa raison, avec k1, x et coût à 0
   dès le calcul ; une cible hors de la maille porte la cible −1.
+- **Champ 46 (lot I2b, décision 92 e).** `ecrireJ3` y recopie `org.etatJ2.autodigestionDernier` (K nombres, 0 au-delà),
+  que `bilanPouls` (bilan.js) tient à chaque fin de pouls : la différence d'`etatJ2.autodigestion` (sel.js, `autodigerer`)
+  depuis la fin de pouls d'avant (`autodigestionPouls`). La feuille du bilan l'écrit sous les lignes des Pertes,
+  « · Autodigestion n S », quand elle n'est pas nulle.
 - **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
   `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
 

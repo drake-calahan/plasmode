@@ -44,11 +44,14 @@ import {
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT } from './textes/acte2.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
+/** (Décision 92 e, lot I2b) Le rang de la ligne « Autodigestion » dans `vu` de la feuille du bilan : après les quatre
+ * lignes des Pertes (L4 à L7), avant le terme Échanges. */
+export const LIGNE_AUTODIGESTION_RANG = 11;
 /** Le côté de la zone de toucher d'une puce (px). */
 export const PUCE_TOUCHER = 48;
 /** La durée d'une puce de première apparition, en secondes d'affichage (au moins 3 s, § 5.7). */
@@ -720,8 +723,13 @@ export function feuilleDe(vue, feuille, options = null) {
     case 'bilan': {
       const B = vue.bilan, lignes = [];
       for (let k = 0; k < LI_LARGEUR; k++) lignes.push(vue.lignes[k]);
-      return forme(feuilleBilan({ revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], pertes: B[BI_PERTES], echanges: B[BI_ECHANGES], surplus: B[BI_SURPLUS],
+      const f = forme(feuilleBilan({ revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], pertes: B[BI_PERTES], echanges: B[BI_ECHANGES], surplus: B[BI_SURPLUS],
         arrondi: B[BI_ARRONDI], ecart: B[BI_ECART] }, lignes));
+      // (décision 92 e, lot I2b) la ligne « Autodigestion » sous les lignes des Pertes (après « vers le sol »), lue au
+      // champ 46, quand la perte du dernier pouls n'est pas nulle (Choix : hors du sel, la feuille reste celle du J1)
+      const a = vue.autodigestion !== undefined ? vue.autodigestion[0] : 0;
+      if (a !== 0) f.vu.splice(LIGNE_AUTODIGESTION_RANG, 0, ligneAutodigestion(a));
+      return f;
     }
     default: return null;
   }

@@ -3,7 +3,7 @@
 // boutons de la Retenue. Données et fonctions pures, sans DOM ni monde ; hud.js les met en page. Chaque texte passe le
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
-import { rnd } from './eveil.js';
+import { rnd, dixieme } from './eveil.js';
 import { virgule } from './acte1.js';
 
 const gele = o => Object.freeze(o);
@@ -55,3 +55,9 @@ export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuise
     ],
   };
 }
+
+/** (Décision 92 e, lot I2b) La ligne « Autodigestion » de la feuille du bilan, sous les lignes des Pertes : la perte
+ * d'autodigestion du sel du dernier pouls (champ 46), au dixième, comme les lignes du champ 18. En minuscules, comme les
+ * huit lignes du champ 18 (« autodigestion » en tête de phrase serait hors du lexique au milieu de la feuille) ; « du sel »
+ * la distingue de la ligne L5, « autodigestion et famine ». */
+export const ligneAutodigestion = a => `· autodigestion du sel ${dixieme(a)} S`;

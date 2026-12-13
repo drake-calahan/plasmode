@@ -57,6 +57,8 @@ function creerPlace(tampon, entete) {
     relations: tableau(tampon, P.relations), phage: tableau(tampon, P.phage), sitesOrgane: tableau(tampon, P.sitesOrgane),
     ambitions: tableau(tampon, P.ambitions), selHab: tableau(tampon, P.selHab), objectifActe: tableau(tampon, P.objectifActe),
     apercuActe: tableau(tampon, P.apercuActe),
+    // champ 46 (décision 92 e, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment
+    autodigestion: tableau(tampon, P.autodigestion),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

@@ -330,6 +330,10 @@ export function etatOrganismeJ2(org) {
     // (cumul.pertes reçoit la même quantité). Dans l'état du J2, pas dans cumul : une clé de plus dans cumul change les
     // empreintes des journaux du J2 (J2-45, mesuré au lot I2)
     autodigestion: nombres(K),
+    // (décision 92 e, lot I2b) le champ 46 : autodigestion[k] à la dernière fin de pouls (autodigestionPouls), et la perte
+    // du dernier pouls, sa différence d'un pouls à l'autre (autodigestionDernier) ; tenus par bilanPouls (bilan.js), à la
+    // fin du pouls, comme les lignes du champ 18. À 0 hors du sel : l'empreinte du J2 ne les voit pas (valeur neutre)
+    autodigestionPouls: nombres(K), autodigestionDernier: nombres(K),
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
