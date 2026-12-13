@@ -39,16 +39,18 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
 import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin } from './vue-ecran.js';
-import { CRANS_RETENUE } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
+import { CRANS_RETENUE, RAISONS_ANNONCEES } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
-  ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
+  ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES,
   OA_TYPE, VOCATIONS_SITE, ETATS_SITE,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
 export const LOUPE_RAYON = 80, LOUPE_FACTEUR = 2;
+/** (Lot I3, J3-95) Combien de tics l'annonce d'un refus reste écrite (90 tics : 3 s à la vitesse 1, un pouls et demi). */
+export const DUREE_REFUS = 90;
 /** La hauteur de la feuille du bas, au plus (§ 5.6). */
 export const HAUTEUR_FEUILLE = 200;
 /** (J2, § 5.7) En portrait, la loupe grossit × 3 (8 px par cellule au palier × 1) et la feuille du bas tient 344 px. */
@@ -505,13 +507,29 @@ export function creerControle({
   }
   // (J2) La pioche ouverte par la trame (champ 29) passe avant tout ; à coeurAMerci dont l'attaquante est le joueur, la
   // feuille Traiter s'ouvre seule et le jeu se met en pause (une fois par tic).
-  let ticMerci = -1;
+  let ticMerci = -1, piochePassable = false;
+  // (lot I3, J3-95) le dernier refus annoncé (raisons RAISONS_ANNONCEES) : { commande, raison, tic }, gardé DUREE_REFUS tics
+  let refus = null;
+  function refusDuTic(v) {
+    for (let r = 0; r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR;
+      if (v.evenements[b + EV_TYPE] === EVENEMENTS.refus && RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2])) {
+        refus = { commande: v.evenements[b + EV_A1], raison: v.evenements[b + EV_A2], tic: v.tic };
+      }
+    }
+    if (refus && (v.tic - refus.tic >= DUREE_REFUS || v.tic < refus.tic)) refus = null;
+  }
   function trameJ2(v) {
-    if (v.pioche[PI_ETAT] === 1) {
+    refusDuTic(v);
+    // (lot I3) la pioche passable (état 3, décision 96 h) s'ouvre comme l'ouverte ; passable : [Passer] y est permis
+    const e = v.pioche[PI_ETAT];
+    if (e === PI_OUVERTE || e === PI_PASSABLE) {
       if (!pioche) { pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; lame = false; feuille = null; loupe = null; question = null; }
       else pioche.nombre = v.pioche[PI_NOMBRE];
+      piochePassable = e === PI_PASSABLE;
       return;
     }
+    piochePassable = false;
     pioche = null;
     if (v.tic === ticMerci || !ouverte('traiter')) return;
     for (let r = 0; r < EV_LIGNES; r++) {
@@ -741,6 +759,10 @@ export function creerControle({
         if (!pioche || pioche.focus < 0) return false;
         soumettre({ type: 'pioche', carte: pioche.focus });
         return true;
+      case 'passer':   // (lot I3, décision 96 h) [Passer] de la pioche passable : 1 toucher
+        if (!pioche || !piochePassable) return false;
+        soumettre({ type: 'pioche', passer: true });
+        return true;
       default:
         if (pioche || (fantome && FEUILLE_J1.has(nom))) return false;
         return undefined;
@@ -845,7 +867,7 @@ export function creerControle({
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
     return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
-      lame, fantome, pioche: pioche ? { ...pioche } : null };
+      lame, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche

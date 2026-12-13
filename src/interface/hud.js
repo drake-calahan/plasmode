@@ -46,8 +46,9 @@ import {
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
-  NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite } from './textes/acte2.js';
-import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE } from './lecteur-trame.js';
+  NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
+  annonceRefus } from './textes/acte2.js';
+import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -430,11 +431,34 @@ function chiffresCarte(chiffres, locus, allele) {
   if (!c) return null;
   return { entetes: [...CHIFFRES_CARTE.entetes], lignes: CHIFFRES_CARTE.lignes.map(([cle, nom]) => [nom, ...CHIFFRES_CARTE.temps.map(t => (c[t] ? signeEntier(c[t][cle]) : '—'))]) };
 }
-// le contenu d'une carte (sans sa place) : nom, revers, aperçu, chiffres, planche, fantôme
-function contenuCarte(p, k, planche, chiffres) {
-  const { locus, allele } = p.cartes[k];
+// (lot I3) les allèles visibles du joueur (champ 23, ligne 0 : SO_ALLELES, 2 bits par locus 0 à 5) ; 0 sans sa ligne
+const allelesJoueur = vue => (vue.souches[0] === JOUEUR ? vue.souches[SO_ALLELES] : 0);
+// (lot I3, partie 3 § 2.4) le premier allèle visible (locus, allèle) qui exclut la greffe n, ou null ; les greffes
+// portées ne sont pas dans la trame (aucune source à l'écran : au directeur), leurs exclusions ne se voient donc pas
+function exclusionGreffe(n, alleles) {
+  const e = EXCLUSIONS_ECRAN[n];
+  if (!e) return null;
+  for (const [l, a] of e.alleles) if (((alleles >> (2 * l)) & 3) === a) return [l, a];
+  return null;
+}
+// (lot I3, décision 97 e) le contenu d'une carte de greffe (locus −1, allèle −1, greffe n) : son nom, le revers « Exclue
+// avec … » quand un allèle visible l'exclut, ni aperçu ni chiffres d'arène ni fantôme ; ses planches attendues sous
+// assets/pioche/greffe-<n>-A.png et -B.png (non livrées : banc B1)
+function contenuGreffe(n, planche, alleles) {
+  const x = exclusionGreffe(n, alleles), nom = NOMS_GREFFES_ECRAN[n] ?? `Greffe ${n}`;
   return {
-    nom: nomCarte(locus, allele), revers: reversCarte(locus, allele) ?? '', apercu: apercuCarte(locus, p.apercus[2 * k], p.apercus[2 * k + 1]),
+    nom, greffe: n, exclue: x !== null, revers: x !== null ? exclueAvec(nomCarte(x[0], x[1])) : '', apercu: '', chiffres: null, fantome: false,
+    planche: { a: `${PLANCHES}greffe-${n}-A.png`, b: `${PLANCHES}greffe-${n}-B.png`, montree: planche === 'B' ? 'B' : 'A', legendes: [nom, nom] },
+  };
+}
+// le contenu d'une carte (sans sa place) : nom, revers, aperçu, chiffres, planche, fantôme ; (lot I3) greffe et exclue
+function contenuCarte(p, k, planche, chiffres, alleles = 0) {
+  const { locus, allele, greffe } = p.cartes[k];
+  // (trame-format.js, PI_PASSABLE) une carte de greffe s'écrit locus −1, allèle −1, greffe n ; une carte d'allèle garde son
+  // locus, quelle que soit sa troisième colonne
+  if (locus < 0 && greffe > 0) return contenuGreffe(greffe, planche, alleles);
+  return {
+    greffe: 0, exclue: false, nom: nomCarte(locus, allele), revers: reversCarte(locus, allele) ?? '', apercu: apercuCarte(locus, p.apercus[2 * k], p.apercus[2 * k + 1]),
     chiffres: chiffresCarte(chiffres, locus, allele), fantome: LOCUS_FANTOME.includes(locus),
     planche: { a: `${PLANCHES}${locus}-${allele}-A.png`, b: `${PLANCHES}${locus}-${allele}-B.png`, montree: planche === 'B' ? 'B' : 'A', legendes: [...legendesPlanche(locus, allele)] },
   };
@@ -455,18 +479,18 @@ export function placeCarteGrande(d) {
  * `chiffres` : la table des chiffres d'arène (assets/pioche/chiffres.json), lue par la page (décision 92 d).
  */
 export function piocheModele(vue, d, { focus = -1, defilement = 0, planche = 'A', grande = false } = {}, chiffres = null) {
-  const p = piocheDe(vue), m = marquesDe(vue);
+  const p = piocheDe(vue), m = marquesDe(vue), alleles = allelesJoueur(vue);
   const cartes = cartesPioche(d, p.nombre, defilement).map(c => {
     // (décision 93 c du J2) la vignette de la petite carte montre B, l'allèle : en A, les vignettes étaient toutes la même
     // image du sauvage ; la carte en grand garde la bascule A/B (§ 5.6)
-    const k = contenuCarte(p, c.k, 'B', chiffres), t = c.l - 2 * CARTE_MARGE;
+    const k = contenuCarte(p, c.k, 'B', chiffres, alleles), t = c.l - 2 * CARTE_MARGE;
     // la vignette de la planche : ce qui reste de la carte sous ses textes, carrée, au plus la largeur du texte
     const reste = c.h - 2 * CARTE_MARGE - CARTE_NOM - CARTE_LIGNE * (lignesTexte(k.revers, t) + lignesTexte(k.apercu, t)) - 2 * CARTE_ECART - (k.fantome ? CARTE_FANTOME : 0);
     return { ...c, ...k, vignette: Math.max(0, Math.floor(Math.min(t, reste))) };
   });
   let g = null;
   if (grande && focus >= 0 && focus < p.nombre) {
-    const place = placeCarteGrande(d), carte = contenuCarte(p, focus, planche, chiffres), t = place.l - 2 * CARTE_MARGE;
+    const place = placeCarteGrande(d), carte = contenuCarte(p, focus, planche, chiffres, alleles), t = place.l - 2 * CARTE_MARGE;
     // les deux planches côte à côte (8 px entre elles), sous le nom, le revers, l'aperçu, les 4 lignes des chiffres et la
     // ligne des légendes, au-dessus de [Fermer]
     const reste = place.h - 2 * CARTE_MARGE - CARTE_NOM - CARTE_LIGNE * (lignesTexte(carte.revers, t) + lignesTexte(carte.apercu, t) + 4 + 1)
@@ -476,10 +500,16 @@ export function piocheModele(vue, d, { focus = -1, defilement = 0, planche = 'A'
   return {
     // (le champ 33 porte s_c en fraction ; ligneProfil écrit des millièmes, comme la carte de fin : contre-épreuve du lot C2)
     titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v))), cartes, focus, grande: g, planche: planche === 'B' ? 'B' : 'A',
-    prendre: { texte: texteBouton('prendre'), actif: p.etat === 1 && focus >= 0 && focus < p.nombre }, fantome: texteBouton('fantomeCarte'),
-    fermer: texteBouton('fermer'), attente: p.attente ? attenteCarte() : null,
+    // (lot I3) la pioche passable (état 3) se prend comme l'ouverte ; une greffe exclue par un allèle visible garde [Prendre] gris
+    prendre: { texte: texteBouton('prendre'), actif: (p.etat === PI_OUVERTE || p.etat === PI_PASSABLE) && focus >= 0 && focus < p.nombre && !exclueFocus(p, focus, alleles) },
+    fantome: texteBouton('fantomeCarte'), fermer: texteBouton('fermer'), attente: p.attente ? attenteCarte() : null,
+    // (lot I3, décision 96 h) [Passer] à la pioche passable seulement
+    passer: p.etat === PI_PASSABLE ? { texte: texteBouton('passer') } : null,
   };
 }
+
+// (lot I3) la carte au focus est-elle une greffe exclue par un allèle visible ?
+const exclueFocus = (p, k, alleles) => k >= 0 && k < p.nombre && p.cartes[k].locus < 0 && p.cartes[k].greffe > 0 && exclusionGreffe(p.cartes[k].greffe, alleles) !== null;
 
 /**
  * (J2, § 4.6) La carte « Fin de l'acte I » : sort d'Azur, profil des marques, l'allèle en attente, son prix et son revers
@@ -1441,6 +1471,8 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres) {
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions) : null;
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   m.fantome = e.fantome ? { confirmer: texteBouton('confirmer') } : null;
+  // (lot I3, J3-95) l'annonce du dernier refus gardé par le contrôle (raisons 29 à 31), à l'image qui suit son tic
+  m.refus = e.refus ? { texte: annonceRefus(e.refus.raison) } : null;
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */

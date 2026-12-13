@@ -186,3 +186,24 @@ export function feuilleOrgane({ vocation, etat, construit, ferme = false, apercu
   if (apercu !== null) pourquoi.push(apercu.raison !== 0 ? refusPrevu(apercu.raison) : apercu.x === 1 ? 'Fermer : le flux passe à 2 %.' : 'Ouvrir : le flux revient à 80 %.');
   return { vu: [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, `construit ${pourMille(construit)}`], pourquoi };
 }
+
+// ---------------------------------------------------------------- lot I3 : la pioche de l'acte II, les refus annoncés
+
+/** (Lot I3, décision 97 e) Les noms des greffes à l'écran, par numéro (lexique : Termes du J3). */
+export const NOMS_GREFFES_ECRAN = gele({ 1: 'Arborescence', 2: 'Trésor gonflé', 3: 'Symbiose' });
+/**
+ * (Lot I3) La table d'exclusion du § 2.4 de la partie 3, recopiée pour l'écran (qui ne lit pas la logique) : par greffe,
+ * les (locus, allèle) et les greffes avec lesquels elle est exclue. tests/pioche-acte2.test.mjs la confronte à
+ * EXCLUSIONS de src/logique/evolution/greffes.js, ligne à ligne.
+ */
+export const EXCLUSIONS_ECRAN = gele({
+  1: gele({ alleles: gele([gele([0, 1]), gele([0, 2]), gele([0, 3])]), greffes: gele([7]) }),
+  2: gele({ alleles: gele([]), greffes: gele([]) }),
+  3: gele({ alleles: gele([gele([4, 3])]), greffes: gele([]) }),
+});
+/** Le revers d'une greffe exclue par un allèle visible : « Exclue avec Plastique ». */
+export const exclueAvec = nom => `Exclue avec ${nom}`;
+/** (Lot I3, J3-95) Les raisons de refus que l'écran annonce au lot I3 (29 à 31) ; I4 ajoute 21 à 28 et 32. */
+export const RAISONS_ANNONCEES = gele([29, 30, 31]);
+/** L'annonce d'un refus : « Refus : site pas mûr ». */
+export const annonceRefus = raison => `Refus : ${TEXTES_REFUS[raison] ?? 'refusé'}`;

@@ -107,6 +107,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const piocheAttente = creer('div', null, 'attente', piocheBas);
   const prendre = bouton('action', 'prendre', piocheBas, texteBouton('prendre'), () => controle.bouton('prendre'));
   prendre.style.cssText = 'min-width:160px;min-height:48px;font-size:16px';
+  // (lot I3, décision 96 h) [Passer] à côté de [Prendre], à la pioche passable seulement
+  const passer = bouton('action', 'passer', piocheBas, texteBouton('passer'), () => controle.bouton('passer'));
+  passer.style.cssText = 'min-width:120px;min-height:48px;font-size:16px;margin-left:8px';
+  passer.setAttribute('data-role', 'passer'); passer.hidden = true;
+  // (lot I3, J3-95) l'annonce du dernier refus : une ligne sous le bandeau, en 16 px (14 px au moins), sans toucher
+  const refusLigne = creer('div', 'refus', 'refus', hud);
+  refusLigne.style.cssText = 'position:absolute;left:16px;right:16px;top:96px;text-align:center;pointer-events:none;color:#f0c0a8;text-shadow:0 1px 2px #000';
+  refusLigne.style.fontSize = '16px';
+  refusLigne.hidden = true;
   pioche.addEventListener('pointerdown', () => { const p = A.progression(); if (p > 0 && p < 1) A.annulerFantomeCarte(); }, true);
   // les cartes pleines
   const titre = creer('div', 'cartePleine', 'titre-j2', hud), fin = creer('div', 'cartePleine', 'fin-j2', hud), acte = creer('div', 'cartePleine', 'fin-acte', hud);
@@ -352,6 +361,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       if (fermer(cleFantome)) texte(fantomeTexte, pret ? `${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
         : `Fantôme ${cleFantome[1]} %`);
     }
+    // (lot I3, J3-95) l'annonce d'un refus
+    montrer(refusLigne, !!m.refus);
+    if (m.refus) texte(refusLigne, m.refus.texte);
     // la pioche
     montrer(pioche, !!m.pioche);
     if (m.pioche) {
@@ -410,6 +422,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         if (fermer(cleGrande)) remplirGrande(G, C, P);
       }
       prendre.disabled = !P.prendre.actif;
+      montrer(passer, !!P.passer);
       montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
     }
     if (vue && camera) dessiner(vue, camera, etat, solidite, besoins, traces);
