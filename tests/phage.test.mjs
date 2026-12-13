@@ -16,6 +16,7 @@
 // - point 1 : la sortie infectée de la cellule i (Σ q_e, monde.travail.phage.qSortant) est bornée par ι_i·σ_i (ι lu par
 //   la propagation, σ du début du transport), et Σ q_e recalculé ici de la règle (F_e lus dans monde.travail.fluxSortant,
 //   f_i = min(1 ; O_i/σ_i)) l'est aussi ; l'étiquette reçue par toutes les cellules n'excède pas l'étiquette envoyée ;
+//   et chaque arête emporte au plus ι_i·F_e (q_e = ι_i·F_e·σ_i·f_i/O_i, et σ_i·f_i ≤ O_i) ;
 // - point 3 : la tolérance de la matière exacte est celle des essais de matière du J3 (1e-12 en relatif, par nutriment,
 //   à chaque tic) ; « les cellules mortes du Phage » sont les cellules qui meurent avec tPhage ≥ 30 (relevées au crochet
 //   auDeces de monde.js, avant que leurs champs ne soient remis à zéro), leur matière celle de mourirAuSol (corps.js) ;
@@ -33,7 +34,7 @@ import { scenePhage, LIGNE_PHAGE } from '../src/logique/scenes.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { tailleTrame, disposition, EVENEMENTS } from '../src/logique/trame-format.js';
-import { PHAGE } from '../src/logique/rivales/phage.js';
+import { PHAGE, marquerMortsPhage, travailPhage, cumulerFlux } from '../src/logique/rivales/phage.js';
 
 const GRAINES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const TICS = 1200;
@@ -56,7 +57,7 @@ function jouer(graine, sphincter) {
     nMortes++;
     for (let k = 0; k < K; k++) mortes[k] += matiereCellule(m, o, i, k);
   });
-  let pire1 = -Infinity, pire1Regle = -Infinity, pireEtiquette = -Infinity, hors = 0, horsDetail = null;
+  let pire1 = -Infinity, pire1Regle = -Infinity, pireArete = -Infinity, pireEtiquette = -Infinity, hors = 0, horsDetail = null;
   let aval = 0, avalTic = -1, avalMax = 0, cellulesEvenement = 0, evenements = 0;
   for (let t = 1; t <= TICS; t++) {
     avancer(monde);
@@ -68,6 +69,8 @@ function jouer(graine, sphincter) {
       pire1 = Math.max(pire1, W.qSortant[i] - li * s);
       let O = 0; for (let d = 0; d < 8; d++) O += fs[8 * i + d];
       if (s > 0 && O > 0) { const f = Math.min(1, O / s); let q = 0; for (let d = 0; d < 8; d++) q += li * s * f * fs[8 * i + d] / O; pire1Regle = Math.max(pire1Regle, q - li * s); }
+      // q_e de chaque arête tel que la propagation l'envoie (ι lu × F_e × la part c_e/F_e) : jamais plus que ι_i·F_e
+      for (let d = 0; d < 8; d++) { const F = fs[8 * i + d]; if (F > 0) pireArete = Math.max(pireArete, li * F * W.part[i] - li * F); }
       envoye += W.qSortant[i]; recu += W.qEntrant[i];
     }
     pireEtiquette = Math.max(pireEtiquette, recu - envoye);
@@ -86,7 +89,7 @@ function jouer(graine, sphincter) {
   }
   const ligne = new Array(K).fill(0);
   for (let id = 1; id < monde.organismes.length; id++) { const o = monde.organismes[id]; for (let k = 0; k < K; k++) ligne[k] += o.etatJ2.mortPhage[k]; }
-  return { pire1, pire1Regle, pireEtiquette, hors, horsDetail, pireMatiere, mortes, nMortes, ligne, aval: avalMax, avalTic, evenements, cellulesEvenement };
+  return { pire1, pire1Regle, pireArete, pireEtiquette, hors, horsDetail, pireMatiere, mortes, nMortes, ligne, aval: avalMax, avalTic, evenements, cellulesEvenement };
 }
 
 const parties = new Map();
@@ -102,6 +105,9 @@ test('J3-22 (1) : à chaque tic et sur chaque cellule, Σ q_e ≤ ι_i·σ_i à 
     assert.ok(r.pire1 <= 1e-12, `graine ${g}, Sphincter ${s} : Σ q_e − ι·σ = ${r.pire1}`);
     assert.ok(r.pire1Regle <= 1e-12, `graine ${g}, Sphincter ${s} : (règle recalculée) Σ q_e − ι·σ = ${r.pire1Regle}`);
     assert.ok(r.pireEtiquette <= 1e-12, `graine ${g}, Sphincter ${s} : reçu − envoyé = ${r.pireEtiquette}`);
+    // (ajout du lot R4 après la mutation nommée par la partie 2 § 6.1 : « f_i ôté de q_e » laisse Σ q_e = ι_i·σ_i, à la
+    // borne, et passait les trois assertions d'avant ; elle fait porter à chaque arête plus que son flux)
+    assert.ok(r.pireArete <= 1e-12, `graine ${g}, Sphincter ${s} : q_e − ι_i·F_e = ${r.pireArete}`);
   }
 });
 
@@ -145,6 +151,58 @@ test('J3-22 (4) : une cellule à ι > 0,5 pendant 30 tics de suite meurt au 30e 
     assert.equal(monde.tPhage[b], 1, `graine ${g} : tPhage de la cellule 37 repart de 0 au 29e`);
     assert.ok(org.etatJ2.mortPhage[0] > 0 && org.etatJ2.mortPhage[1] > 0, `graine ${g} : la cellule 35 est à la ligne « Mort par Phage »`);
   }
+});
+
+// (ajout du lot R4, après les mutations P8, P9 et P13 de tools/sondes/mutations-r4.mjs : le seuil est strict, ι = 0,5 ne
+// compte pas ; l'essai d'avant, qui pose ι à la main avant le tic, ne peut pas tenir ι = 0,5 exactement après le tic)
+test('J3-22 (4, seuil) : marquerMortsPhage — ι = 0,5 remet tPhage à 0 ; ι > 0,5 au 30e tic de suite marque la cellule', () => {
+  const { monde, cellules } = scenePhage({ graine: 1 });
+  avancer(monde);
+  const a = cellules[30], b = cellules[31], W = monde.travail.phage;
+  monde.iota[a] = 0.5; monde.tPhage[a] = 29;
+  monde.iota[b] = 0.5000001; monde.tPhage[b] = 29;
+  marquerMortsPhage(monde);
+  assert.equal(monde.tPhage[a], 0, 'ι = 0,5 : tPhage revient à 0');
+  assert.equal(monde.tPhage[b], 30, 'ι > 0,5 : tPhage à 30');
+  assert.equal(W.nMorts, 1); assert.equal(W.morts[0], b, 'la cellule à 30 tics est marquée, et elle seule');
+  assert.equal(monde.travail.mourante[b], 1); assert.equal(monde.travail.mourante[a], 0);
+  monde.travail.mourante[b] = 0; W.nMorts = 0;
+});
+
+// (ajout du lot R4, après les mutations P2 et P16 de tools/sondes/mutations-r4.mjs : dans scenePhage, les seules cases du
+// gisement sont les trois sources ; ici les sources sont déplacées au bout de la ligne, et la colonie n'a plus que des
+// absorbeuses)
+test('J3-22 (source) : les trois sources sont à ι = 1 ; une cellule qui absorbe sur le gisement de la source prend ι ≥ 0,5', () => {
+  const { monde, cellules } = scenePhage({ graine: 1 });
+  const Ph = monde.etatJ2.phage;
+  Ph.source = [cellules[35], cellules[36], cellules[37]];
+  avancer(monde);
+  for (const i of Ph.source) assert.ok(monde.iota[i] > 0.9, `source ${i} : ι ${monde.iota[i]}`);
+  let absorbeuses = 0;
+  for (let n = 0; n < 3; n++) {
+    const i = cellules[n];
+    if (monde.travail.absorbe[i] > 0) { absorbeuses++; assert.ok(monde.iota[i] >= 0.45, `cellule ${n + 1} absorbe : ι ${monde.iota[i]}`); }
+  }
+  assert.ok(absorbeuses > 0, 'des cellules absorbent sur la colonie');
+  assert.equal(monde.iota[cellules[20]], 0, 'loin de tout : ι = 0');
+});
+
+// (ajout du lot R4, après la mutation P6 de tools/sondes/mutations-r4.mjs : dans scenePhage, le flux qui compte va vers le
+// cœur, à l'est ; un flux vers l'ouest perdu ne s'y voit pas)
+test('J3-22 (flux) : cumulerFlux range F > 0 du côté de a vers b, et F < 0 du côté de b vers a, en matière par tic', () => {
+  const { monde, cellules } = scenePhage({ graine: 1 });
+  travailPhage(monde);
+  const fs = monde.travail.fluxSortant, i = cellules[10], j = cellules[11], d = monde.voisin.indexOf(j - i), dt = monde.dt;
+  const liste = Int32Array.from([i, j]), ea = Int32Array.from([0]), eb = Int32Array.from([1]), eg = Float64Array.from([2]);
+  fs.fill(0);
+  cumulerFlux(monde, liste, 1, ea, eb, eg, Float64Array.from([0.7, 0.2]));
+  assert.ok(Math.abs(fs[8 * i + d] - dt * 2 * 0.5) < 1e-15, `de a vers b : ${fs[8 * i + d]}`);
+  fs[8 * i + d] = 0;
+  cumulerFlux(monde, liste, 1, ea, eb, eg, Float64Array.from([0.2, 0.7]));
+  assert.ok(Math.abs(fs[8 * j + (d ^ 1)] - dt * 2 * 0.5) < 1e-15, `de b vers a : ${fs[8 * j + (d ^ 1)]}`);
+  assert.equal(monde.voisin[d ^ 1], i - j);
+  fs[8 * j + (d ^ 1)] = 0;
+  assert.ok(fs.every(v => v === 0), 'rien d\'autre');
 });
 
 test('J3-22 (5) : avec le Sphincter fermé, ι en aval (cellules 21 à 40) reste sous 0,05 à partir de 180 tics après la fermeture ; sans Sphincter, il passe 0,05 (graines 1 à 10)', () => {
@@ -193,6 +251,11 @@ test('J3-22 (trame) : champ 40 = round(255·ι) sur les cellules révélées du 
   assert.equal(EVENEMENTS.mortPhage, 49);
   const { monde, org, cellules } = scenePhage({ graine: 1 });
   for (let t = 0; t < 120; t++) { avancer(monde); monde.evenements.length = 0; }
+  // (ajout du lot R4, après la mutation P14 de tools/sondes/mutations-r4.mjs : toutes les cellules du joueur sont révélées
+  // dans scenePhage ; une cellule infectée est cachée à la main, pour que « révélées » se voie)
+  const cachee = cellules.find(i => monde.iota[i] > 0.01);
+  assert.ok(cachee !== undefined, 'une cellule infectée');
+  org.revele[cachee] = 0;
   const tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]), d = disposition(monde.L, monde.H);
   ecrireTrame(E, 0);
   const ph = new Uint8Array(tampon, d.parties.phage.decalage, d.parties.phage.nombre), revele = org.revele;
@@ -204,5 +267,6 @@ test('J3-22 (trame) : champ 40 = round(255·ι) sur les cellules révélées du 
     if (attendu > 0) infectees++;
   }
   assert.ok(vues > 0 && infectees > 0, `des cellules vues (${vues}) et infectées (${infectees})`);
+  assert.equal(ph[cachee], 0, 'une cellule cachée : 0');
   assert.ok(cellules.length === LIGNE_PHAGE.n);
 });
