@@ -1,7 +1,8 @@
 // PLASMODE v2 — les mutations du lot R2 du J3 (Carmin ; lot-r2.md), versées au dépôt par les décisions 78 (f) et 86 (j)
 // du cahier du J3, sur le modèle de tools/sondes/mutations-r1.mjs. La partie 2 § 6.1 nomme pour R2 « plafond fini pour
 // Carmin » (Q1) ; Q2 à Q7 portent chacune sur une autre règle livrée : le relais de Carmin, le pouls de 30 tics et son
-// réfractaire, la lecture « souche 3 rivale », le chargeur des lieux et l'option carmin de duelMiroir.
+// réfractaire, la lecture « souche 3 rivale », le chargeur des lieux et l'option carmin de duelMiroir ; MD (contre-r2.md,
+// décision 102 i, ajoutée au lot R3) sur l'option carmin de la source duelMiroir de partie.js.
 //
 // Usage : node tools/sondes/mutations-r2.mjs <copie> [--json] [--seules=Q1,Q2,…]
 //         node tools/sondes/mutations-r2.mjs <dépôt> --verifier [--json]
@@ -28,6 +29,8 @@ const MUTATIONS = [
   ['Q6', 'le chargeur pose la rivale sans marquerRivale', 'src/logique/lieux/charger.js',
     '  marquerRivale(org, r.souche);\n', '  org.etatJ2.souche = r.souche; org.etatJ2.rivale = true;\n', R2],
   ['Q7', "l'option carmin de duelMiroir sans effet", 'src/logique/scenes.js', '  if (carmin) marquerRivale(b, SOUCHE_CARMIN);\n', '', R2],
+  // (décision 102 i du cahier du J3 : la mutation MD de contre-r2.md, prise par l'essai « J3-20 (partie) » du lot R3)
+  ['MD', "partie.js ne passe plus l'option carmin à duelMiroir", 'src/jeu/partie.js', ', carmin: source.carmin ?? false', '', R2],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
