@@ -177,9 +177,15 @@ export const ligneProfil = (k, milliemes) => `${CATEGORIES_PROFIL[k]}\u00a0${Mat
 // NOMS_ALLELES[locus][allèle] (l'allèle 0 est le sauvage). Le lot est celui d'evolution/alleles.js (ALLELES), que
 // textes-j2 et hud-j2 confrontent à cette table (l'écran ne lit pas la logique). Avant, nomCarte prenait le k-e terme de
 // toute la famille : (1, 1) s'écrivait « Rythme · Fidèle ».
+// (lot I3, après contre-i3.md m3) le lot de l'acte II (21 allèles) : Paroi, Métabolisme 3 (Phototrophe), Mémoire,
+// Conduction 3 (Quorum), Reproduction 1 et 3 ; les allèles du J4 (Myéline, Réflexe médullaire, Sporulation aisée) n'ont
+// pas de nom (null) tant qu'ils ne sont pas au lot. pioche-acte2 confronte la table au lot. Forme d'avant :
+//   4: gele([null, AL[12], AL[14]]),   (et rien pour les loci 3, 5, 6 et 7)
 const AL = LEXIQUE['Allèles'];
 export const NOMS_ALLELES = gele({
-  0: gele([null, AL[0], AL[1], AL[2]]), 1: gele([null, AL[3], AL[4], AL[5]]), 2: gele([null, AL[6], AL[7], AL[8]]), 4: gele([null, AL[12], AL[14]]),
+  0: gele([null, AL[0], AL[1], AL[2]]), 1: gele([null, AL[3], AL[4], AL[5]]), 2: gele([null, AL[6], AL[7], AL[8]]),
+  3: gele([null, AL[9], AL[10], AL[11]]), 4: gele([null, AL[12], AL[14], AL[13]]), 5: gele([null, AL[15], AL[16], AL[17]]),
+  6: gele([null, null, null, AL[20]]), 7: gele([null, AL[21], null, AL[23]]),
 });
 /** Le nom de l'allèle `allele` du locus `locus` dans le lot, ou null. */
 export const nomAllele = (locus, allele) => NOMS_ALLELES[locus | 0]?.[allele | 0] ?? null;
