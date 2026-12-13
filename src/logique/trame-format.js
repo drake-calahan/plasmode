@@ -219,6 +219,14 @@ export const TB_COUT = 0, TB_LONGUEUR = 1, TB_DETOUR = 2, TB_FRAGILITE = 3, TB_D
  * focus, locus et allèle en attente (−1). */
 export const PI_ETAT = 0, PI_NOMBRE = 1, PI_CARTES = 2, PI_CARTE_LARGEUR = 3, PI_FOCUS = 17, PI_LOCUS_ATTENTE = 18, PI_ALLELE_ATTENTE = 19,
   PI_LARGEUR = 20;
+/** (Lot I3 ; cahier du jalon 3, partie 3 § 5.4) Les états de la pioche (PI_ETAT) : fermée, ouverte, choisie, et (l'acte
+ * II, hors de la première pioche) ouverte et passable. Une carte est présente si locus ≥ 0 ou greffe > 0 (une carte
+ * greffe : locus −1, allèle −1, greffe = numéro). */
+export const PI_FERMEE = 0, PI_OUVERTE = 1, PI_CHOISIE = 2, PI_PASSABLE = 3;
+/** (Décision 97 e du J3, lot I3) Une greffe en attente (champ 30) ou exprimée (événement expression) s'écrit à la place de
+ * l'allèle : CASE_GREFFE + case en colonne du locus (8 ou 9 : les cases de greffe du génome), le numéro de la greffe en
+ * colonne de l'allèle. */
+export const CASE_GREFFE = 8;
 /** Champ 30, partie apercusCartes : 5 × 2 aperçus de carte, progression du fantôme de carte, perte de biomasse du lieu. */
 export const AC_APERCUS = 0, AC_PROGRESSION = 10, AC_PERTE = 11, AC_LARGEUR = 12;
 /** Champ 31, partie pause : republiée (0, 1), statut du fantôme (0 aucun, 1 local en calcul, 2 prêt, 3 complet en calcul),
@@ -267,6 +275,18 @@ export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF =
  * deplacerCoeur : k1 le nombre de pas, x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant
  * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas. */
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
+/** Champ 40 (lot R4 ; lot I3 pour la lecture) : round(PH_ECHELLE·ι) du Phage par cellule ; ι = octet / PH_ECHELLE. */
+export const PH_ECHELLE = 255;
+/** Champ 41, sites et organes du joueur (cahier du jalon 3, partie 3 § 5.4 ; lot E4, colonnes nommées au lot I3), 32 lignes
+ * de 16 : piste (−1 pour une ligne vide, et pour un site fabriqué sans piste), type de structure, x, y, maturité (mûr à
+ * SG_MATURITE_MUR), vocation (VOCATIONS_SITE ; 0 aucune), état (ETATS_SITE), construit en ‰, cartes 1 à 3 (codes des
+ * vocations, 0 sans carte), scores des cartes × 1 000, fin du verrou (−1), drapeaux (SG_FERME, SG_SOIN, SG_TROISIEME).
+ * Les codes sont ceux d'organes/sites-organe.js, dont un essai vérifie l'égalité (tests/trame-acte2-i3.test.mjs). */
+export const SG_PISTE = 0, SG_TYPE = 1, SG_X = 2, SG_Y = 3, SG_MATURITE = 4, SG_VOCATION = 5, SG_ETAT = 6, SG_CONSTRUIT = 7,
+  SG_CARTES = 8, SG_SCORES = 11, SG_VERROU = 14, SG_DRAPEAUX = 15, SG_LARGEUR = 16, SG_LIGNES = 32;
+export const SG_FERME = 1, SG_SOIN = 2, SG_TROISIEME = 4, SG_MATURITE_MUR = 10;
+export const VOCATIONS_SITE = Object.freeze({ citerne: 1, sphincter: 2, relais: 3, bouche: 4, jardin: 5, enclos: 6 });
+export const ETATS_SITE = Object.freeze({ germe: 0, mur: 1, construction: 2, actif: 3, etiole: 4 });
 /** (Lot I1, J3-88) Le plafond de chaque cran de la Retenue, dans l'ordre des codes (Cueillir, Récolter, Piller), en P par
  * pouls comme RE_PLAFOND (−1 sans plafond) : la table CRANS_POULS de retenue.js, que l'écran ne lit pas (frontière), et
  * dont un essai vérifie l'égalité (tests/feuilles-acte2.test.mjs). */

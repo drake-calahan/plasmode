@@ -18,6 +18,8 @@ import {
   PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_APERCUS, AC_PROGRESSION, AC_PERTE, MA_LIEU, MA_CAMPAGNE, PF_LARGEUR,
   typeDeCode, classeDeCode, sursisDe, longueurDe, CO_PLAFOND, CP_MT, CP_SAT, CP_STOCK, CP_LARGEUR, TI_TYPE, TI_ATTENTE, RE_CRAN,
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
+  CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
+  SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -449,20 +451,25 @@ export function structuresAutres(vue, sortie) {
 const ligneCarte = () => ({ locus: 0, allele: 0, greffe: 0 });
 /**
  * La pioche (champ 30) : `{ etat, nombre, cartes, focus, attente, apercus, progression, perte }`. etat : 0 fermée, 1 ouverte,
- * 2 choisie ; cartes : 5 objets `{ locus, allele, greffe }`, les `nombre` premiers valides ; attente : `{ locus, allele }`
- * de l'expression en attente, null sans ; apercus : les 5 × 2 aperçus de carte ; progression du fantôme de carte ; perte
+ * 2 choisie, 3 ouverte et passable (acte II) ; cartes : 5 objets `{ locus, allele, greffe }`, les `nombre` premiers
+ * valides ; attente : `{ locus, allele, greffe, case }` de l'expression en attente (une greffe : locus CASE_GREFFE + case,
+ * allèle et greffe son numéro ; un allèle : greffe 0, case −1), null sans ; apercus : les 5 × 2 aperçus de carte ; progression du fantôme de carte ; perte
  * de biomasse du lieu (part).
  */
 export function piocheDe(vue, sortie) {
   const s = sortie !== undefined && sortie !== null ? sortie : {};
   if (!Array.isArray(s.cartes) || s.cartes.length < 5) { s.cartes = []; for (let k = 0; k < 5; k++) s.cartes.push(ligneCarte()); }
   if (!Array.isArray(s.apercus) || s.apercus.length !== 10) s.apercus = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  if (s.reserveAttente === undefined) Object.defineProperty(s, 'reserveAttente', { value: { locus: -1, allele: -1 }, enumerable: false });
+  if (s.reserveAttente === undefined) Object.defineProperty(s, 'reserveAttente', { value: { locus: -1, allele: -1, greffe: 0, case: -1 }, enumerable: false });
   const P = vue.pioche, A = vue.apercusCartes;
   s.etat = P[0]; s.nombre = P[1];
   for (let k = 0; k < 5; k++) { const b = PI_CARTES + k * PI_CARTE_LARGEUR, c = s.cartes[k]; c.locus = P[b]; c.allele = P[b + 1]; c.greffe = P[b + 2]; }
   s.focus = P[PI_FOCUS];
-  if (P[PI_LOCUS_ATTENTE] >= 0) { s.reserveAttente.locus = P[PI_LOCUS_ATTENTE]; s.reserveAttente.allele = P[PI_ALLELE_ATTENTE]; s.attente = s.reserveAttente; }
+  // (décision 97 e du J3, lot I3) une greffe en attente : locus CASE_GREFFE + case, allèle son numéro
+  if (P[PI_LOCUS_ATTENTE] >= 0) {
+    const R = s.reserveAttente, l = P[PI_LOCUS_ATTENTE], g = l >= CASE_GREFFE;
+    R.locus = l; R.allele = P[PI_ALLELE_ATTENTE]; R.greffe = g ? R.allele : 0; R.case = g ? l - CASE_GREFFE : -1; s.attente = R;
+  }
   else s.attente = null;
   for (let k = 0; k < 10; k++) s.apercus[k] = A[AC_APERCUS + k];
   s.progression = A[AC_PROGRESSION]; s.perte = A[AC_PERTE];
@@ -541,4 +548,41 @@ export function equilibreCran(vue, rang, cran) {
   const R = vue.retenue, b = RE_LARGEUR * rang;
   if (!(R[b + RE_CRAN] >= 0) || vue.gisements[GI_LARGEUR * rang + GI_NUMERO] < 0) return null;
   return R[b + RE_EQ_0 + cran];
+}
+
+/**
+ * (Lot I3, J3-85) ι du Phage sur la cellule i (champ 40 : octet / PH_ECHELLE ; 0 sur une cellule cachée, sans organisme,
+ * ou hors de la maille).
+ */
+export function iotaDe(vue, i) {
+  if (!((i | 0) === i && i >= 0 && i < vue.N)) return 0;
+  return vue.phage[i] / PH_ECHELLE;
+}
+
+/**
+ * (Lot I3, J3-85) Le site d'organe de la ligne `rang` du champ 41, en clair : `{ rang, piste, type, x, y, maturite,
+ * vocation, etat, construit, cartes, scores, finVerrou, ferme, soin, troisieme }` (cartes : les codes des vocations
+ * offertes, dans l'ordre ; scores : leurs scores × 1 000), ou null pour une ligne vide (−1 en colonne piste et 0 ailleurs)
+ * ou hors des 32 lignes. Un site fabriqué sans piste (−1 en colonne piste, essais et scènes) a une place ou un type non nuls :
+ * il est lu (Choix du lot I3 ; écart 4 du lot E4). Rend `sortie` remplie, ou un objet neuf.
+ */
+export function siteDe(vue, rang, sortie) {
+  if (!((rang | 0) === rang && rang >= 0 && rang < SG_LIGNES)) return null;
+  const G = vue.sitesOrgane, b = rang * SG_LARGEUR;
+  if (G[b + SG_PISTE] === -1) {
+    let vide = true;
+    for (let c = 1; c < SG_LARGEUR; c++) if (G[b + c] !== 0) { vide = false; break; }
+    if (vide) return null;
+  }
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  if (!Array.isArray(s.cartes)) s.cartes = [];
+  if (!Array.isArray(s.scores)) s.scores = [];
+  s.rang = rang; s.piste = G[b + SG_PISTE]; s.type = G[b + SG_TYPE]; s.x = G[b + SG_X]; s.y = G[b + SG_Y];
+  s.maturite = G[b + SG_MATURITE]; s.vocation = G[b + SG_VOCATION]; s.etat = G[b + SG_ETAT]; s.construit = G[b + SG_CONSTRUIT];
+  s.cartes.length = 0; s.scores.length = 0;
+  for (let k = 0; k < 3; k++) if (G[b + SG_CARTES + k] > 0) { s.cartes.push(G[b + SG_CARTES + k]); s.scores.push(G[b + SG_SCORES + k]); }
+  s.finVerrou = G[b + SG_VERROU];
+  const d = G[b + SG_DRAPEAUX];
+  s.ferme = (d & SG_FERME) !== 0; s.soin = (d & SG_SOIN) !== 0; s.troisieme = (d & SG_TROISIEME) !== 0;
+  return s;
 }

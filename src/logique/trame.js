@@ -38,7 +38,7 @@ import {
   ACTES_SORT, GENRES_ANNONCE, CAUSES_HUMEUR, SO_LARGEUR, SO_LIGNES, IA_LARGEUR, IA_LIGNES, FE_LARGEUR, FE_LIGNES, 
   AN_LARGEUR, AN_LIGNES, PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_LIGNES, CI_PREMIERE, TB_LARGEUR, TB_CRAN, TB_CURIOSITE,
   TB_COUT, TB_LONGUEUR, TB_DETOUR, TB_FRAGILITE, TB_DEPENDANCE, TB_ALPHA,
-  TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
+  TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR,
@@ -226,7 +226,8 @@ function coderJ2(E, e, T) {
     case 'poussee': ranger(E, T, e.org | 0, e.epingle | 0, milliemes(e.quantite)); break;
     case 'retracte': ranger(E, T, e.org | 0, e.identite | 0, e.cellules | 0); break;
     case 'entaille': ranger(E, T, e.org | 0, e.cellule | 0, 0); break;
-    case 'expression': ranger(E, T, e.org | 0, e.locus | 0, e.allele | 0); break;
+    // (décision 97 e du J3, lot I3) une greffe : a2 = CASE_GREFFE + case, a3 = son numéro
+    case 'expression': if (e.greffe > 0) ranger(E, T, e.org | 0, CASE_GREFFE + (e.case | 0), e.greffe | 0); else ranger(E, T, e.org | 0, e.locus | 0, e.allele | 0); break;
     case 'humeur': ranger(E, T, e.org | 0, e.valeur | 0, code(CAUSES_HUMEUR, e.cause)); break;
     case 'devore': ranger(E, T, e.org | 0, e.par | 0, 0); break;
     case 'epargne': ranger(E, T, e.org | 0, e.par | 0, 0); break;
@@ -605,10 +606,13 @@ function ecrireJ2(E, v, monde, org, tic, W) {
   pi[0] = Pi.etat;
   for (let r = 0; r < Pi.cartes.length; r++) {
     const C = Pi.cartes[r], b = PI_CARTES + PI_CARTE_LARGEUR * r;
-    ncartes += C.locus >= 0 ? 1 : 0; pi[b] = C.locus; pi[b + 1] = C.allele; pi[b + 2] = C.greffe;
+    // (partie 3 § 5.4 ; lot I3) une carte est présente si locus ≥ 0 ou greffe > 0
+    ncartes += C.locus >= 0 || C.greffe > 0 ? 1 : 0; pi[b] = C.locus; pi[b + 1] = C.allele; pi[b + 2] = C.greffe;
   }
   pi[1] = ncartes; pi[PI_FOCUS] = Pi.focus;
-  pi[PI_LOCUS_ATTENTE] = X !== null ? X.locus : -1; pi[PI_ALLELE_ATTENTE] = X !== null ? X.allele : -1;
+  // (décision 97 e du J3) une greffe en attente : CASE_GREFFE + case, son numéro
+  const g = X !== null && X.greffe > 0;
+  pi[PI_LOCUS_ATTENTE] = X === null ? -1 : g ? CASE_GREFFE + X.case : X.locus; pi[PI_ALLELE_ATTENTE] = X === null ? -1 : g ? X.greffe : X.allele;
   for (let c = 0; c < AC_PROGRESSION; c++) ac[c] = Pi.apercus[c];
   // (la progression du fantôme de carte est tenue hors de l'état de la partie, décision 47 : progressionCarte)
   ac[AC_PROGRESSION] = progressionCarte(monde); ac[AC_PERTE] = Pi.perte;
