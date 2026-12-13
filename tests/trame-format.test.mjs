@@ -254,10 +254,14 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // forme d'avant : « assert.deepEqual(F.EVENEMENTS, { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59,
   // lysat: 39, typeEnAttente: 38 }) ; assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat',
   // ...new Array(58 - 39).fill(null), 'coeurSuccede']) »
+  // refondu au lot R4 du J3 (partie 2 § 5.4 : mortPhage 49) ; forme d'avant : « assert.deepEqual(F.EVENEMENTS, {
+  // ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59, lysat: 39, typeEnAttente: 38,
+  // ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])) }) ; assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev,
+  // 'typeEnAttente', 'lysat', ...new Array(49 - 39).fill(null), ...e4, null, null, null, 'coeurSuccede']) »
   const e4 = ['siteNe', 'siteMur', 'voeu', 'organeActif', 'organeEtiole', 'sphincter'];
   assert.deepEqual(F.EVENEMENTS, { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59, lysat: 39, typeEnAttente: 38,
-    ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])) });
-  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', ...new Array(49 - 39).fill(null), ...e4, null, null, null, 'coeurSuccede']);
+    ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49 });
+  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', ...new Array(48 - 39).fill(null), 'mortPhage', ...e4, null, null, null, 'coeurSuccede']);
   // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1 ; refondu au lot C2 du J3 (§ 3.2) :
   // `retenue` 14 (forme d'avant : la même table close sur pioche: 13)
   // ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18 (forme d'avant : la même table close sur retenue: 14)

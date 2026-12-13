@@ -324,6 +324,11 @@ const EXCLUS = [
   // posée (liste étendue de ce champ neuf, rien d'autre ; forme d'avant : la liste close sur
   // organismes[].sitesOrganeCellules)
   ['champs.lumiere', 'notion d\'après : lumière du sol de l\'acte II'],
+  // l'étiquette du Phage et son compte de tics (lot R4 du J3, partie 2 § 2.4, J3-22) : elles ne changent que dans un lieu
+  // qui a un Phage (La fièvre) ou une scène qui en pose un ; la scène est à l'acte I et sans Phage. tests/phage.test.mjs
+  // les voit changer (liste étendue de ces deux champs neufs, rien d'autre ; forme d'avant : la liste close sur
+  // champs.lumiere)
+  ['champs.iota', 'notion d\'après : étiquette du Phage de l\'acte II'], ['champs.tPhage', 'notion d\'après : tics du Phage au-dessus de 0,5'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
