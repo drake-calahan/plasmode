@@ -998,8 +998,11 @@ test('fumée : tools/sondes/mutations-r3.mjs (lot R3) porte L1 à L17, trouve ch
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
   // (refondu aux corrections de contre-r3 : L18 à L21 ajoutées, les mutations C2, C5, C7 et M1 de la contre-épreuve ;
-  // forme d'avant : « Array.from({ length: 17 }, (_, k) => `L${k + 1}`) »)
-  assert.deepEqual(l.map(x => x.id), Array.from({ length: 21 }, (_, k) => `L${k + 1}`));
+  // forme d'avant : « Array.from({ length: 17 }, (_, k) => `L${k + 1}`) » ; puis au lot R34b : L22 à L28, décision 104 a,
+  // b et g ; forme d'avant : « Array.from({ length: 21 }, (_, k) => `L${k + 1}`) »)
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 28 }, (_, k) => `L${k + 1}`));
+  assert.match(l[11].nom, /zone du gué/, 'L12 : la zone du gué (décision 104 a ; avant, le seuil de calibre de la veine)');
+  assert.ok(l[27].essais.includes('tests/lieux-acte2.test.mjs'), 'L28 (décision 104 g) joue J3-60 (2)');
   assert.match(l[0].nom, /Morsure du Lichen gardée/, 'L1 : la mutation nommée par la partie 2 § 6.1');
   assert.match(l[20].nom, /commande couper/, 'L21 : la commande couper atteint la coupe du gué (M1 de contre-r3)');
   for (const x of l) {
@@ -1024,10 +1027,16 @@ test('fumée : tools/sondes/lichen-r3.mjs (lot R3) joue une graine de duelMiroir
   // première forme de la sonde qui ne rendait que apporte[0] sous le nom sucre2)
   assert.ok(Math.abs(g.apporte - g.sucre2) <= 1e-6, `apporte[0] ${g.apporte}, sucre compté ${g.sucre2}`);
   assert.equal(g.poulsDecisions, 2, 'deux premières décisions de pouls (tics 2 et 122)');
-  assert.equal(g.seuilVeine, 1800);
-  for (const c of ['cellules1', 'cellules2', 'biomasse1', 'biomasse2', 'part1', 'coupesGue', 'actionsGue', 'refus2', 'poulsJetonLibre', 'maxDJoueur', 'maxVeinesJoueur', 'morsures2', 'devorer2', 'actions2', 'empreinte']) assert.equal(typeof g[c], 'number', c);
+  // (refondu au lot R34b, décision 104 a : plus de seuil de veine ; le seuil de coupe 0,25·Dmax, la zone du gué, les gardes
+  // en coupe et en entaille, les pouls où le joueur tient le gué ; forme d'avant : « assert.equal(g.seuilVeine, 1800); »)
+  assert.equal(g.seuilCoupe, 900); assert.equal(g.rayonGue, 4);
+  for (const c of ['cellules1', 'cellules2', 'biomasse1', 'biomasse2', 'part1', 'coupesGue', 'actionsGue', 'refus2', 'poulsJetonLibre', 'maxDJoueur', 'maxVeinesJoueur', 'morsures2', 'devorer2', 'actions2', 'empreinte',
+    'gardesCoupe', 'gardesEntaille', 'poulsGueTenu', 'poulsTenusAgis', 'maxDGue']) assert.equal(typeof g[c], 'number', c);
+  assert.equal(g.gardesCoupe + g.gardesEntaille, g.coupesGue, 'les gardes : coupes et entailles');
+  assert.equal(typeof g.gardee, 'boolean');
   assert.equal(b.bilan, true); assert.equal(b.graines, 1);
-  for (const c of ['partJoueur', 'victoiresLichen', 'lichenEteint', 'sucre2', 'coupesGue', 'maxDJoueur', 'grainesAvecVeine', 'poulsJetonLibre', 'morsures2', 'devorer2']) assert.equal(typeof b[c], 'number', c);
+  for (const c of ['partJoueur', 'victoiresLichen', 'lichenEteint', 'sucre2', 'coupesGue', 'maxDJoueur', 'grainesAvecVeine', 'poulsJetonLibre', 'morsures2', 'devorer2',
+    'gardesCoupe', 'gardesEntaille', 'poulsGueTenu', 'poulsTenusAgis', 'grainesGardees', 'grainesTenues']) assert.equal(typeof b[c], 'number', c);
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--graines', '0-1']).status, 2);
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--tics', '0']).status, 2);
