@@ -16,9 +16,11 @@ import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera
 import { creerControle } from '../src/interface/controle.js';
 import { piocheModele, disposition, creerHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
-import { nomCarte } from '../src/interface/textes/acte1.js';
+import { nomCarte, nomAllele } from '../src/interface/textes/acte1.js';
+import { LEXIQUE } from '../src/interface/textes/lexique.js';
 import * as A2 from '../src/interface/textes/acte2.js';
 import { EXCLUSIONS } from '../src/logique/evolution/greffes.js';
+import { ALLELES } from '../src/logique/evolution/alleles.js';
 import { creerDocument } from './aides/dom.mjs';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 
@@ -103,4 +105,24 @@ test('J3-88 : la table d\'exclusion et les noms des greffes de l\'écran égalen
     assert.deepEqual([...A2.EXCLUSIONS_ECRAN[n].greffes], [...EXCLUSIONS[n].greffes], `greffe ${n} : greffes`);
   }
   assert.deepEqual({ ...A2.NOMS_GREFFES_ECRAN }, { 1: 'Arborescence', 2: 'Trésor gonflé', 3: 'Symbiose' });
+});
+
+// m3 (contre-i3.md) : la Symbiose est exclue avec le Phototrophe, l'allèle 3 du Métabolisme (greffes.js, EXCLUSIONS[3] ;
+// alleles.js) ; son revers le nomme en clair. L'essai J3-88 plus haut compare à A2.exclueAvec(nomCarte(4, 3)), qui
+// rendait « Exclue avec Métabolisme » tant que nomCarte ne connaissait que les allèles de l'acte I. Le nom de chaque
+// allèle du lot de l'acte II (ALLELES, 21) est « <locus> · <allèle> » (lexique : Locus, Allèles) ; hors du lot (les
+// allèles du J4), aucun nom d'allèle.
+test('J3-88 (contre-i3 m3) : « Exclue avec Métabolisme · Phototrophe » ; chaque allèle du lot de l\'acte II a son nom de carte', () => {
+  const w = piocheModele(vueP(3, 3 << 8), D, { focus: 2 });
+  assert.equal(w.cartes[2].revers, 'Exclue avec Métabolisme · Phototrophe');
+  assert.equal(nomCarte(4, 3), 'Métabolisme · Phototrophe');
+  const lot = new Map(ALLELES.map(a => [`${a.locus}-${a.allele}`, a.nom]));
+  assert.equal(lot.size, 21);
+  for (let locus = 0; locus < 8; locus++) {
+    for (let allele = 1; allele <= 3; allele++) {
+      const nom = lot.get(`${locus}-${allele}`);
+      assert.equal(nomAllele(locus, allele), nom ?? null, `(${locus}, ${allele})`);
+      if (nom) assert.equal(nomCarte(locus, allele), `${LEXIQUE.Locus[locus]} · ${nom}`, `(${locus}, ${allele})`);
+    }
+  }
 });

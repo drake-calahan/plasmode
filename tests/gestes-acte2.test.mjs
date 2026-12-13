@@ -350,3 +350,60 @@ test('J3-91 (vouer) : un germe qui porte des cartes au champ 41 est refusé', ()
     assert.deepEqual([b.soumis, b.lances], [[], []]);
   } finally { SITES_GESTES[0] = avant; }
 });
+
+// ---------------------------------------------------------------- corrections après contre-épreuve (contre-i3.md)
+// D1 (majeur) : la feuille suit sa ligne du champ 41 (lot-i3.md § 1.2, controle.js, trame) — une feuille ouverte sur un
+// site mûr devient celle de l'organe, mêmes ligne et piste, quand la ligne passe à l'état 2 (voué, en construction) ; elle
+// se ferme quand la piste de sa ligne change (une autre structure a pris la ligne), et quand la ligne se vide.
+// Mutations qui doivent faire échouer cet essai : C5 (le passage de « site » à « organe » ôté) et C6 (la fermeture au
+// changement de piste ôtée), toutes deux dans tools/sondes/mutations-i3.mjs.
+test('J3-88 (suivi, contre-i3 D1) : la feuille d\'un site mûr devient celle de l\'organe quand il est voué, et se ferme quand sa piste change', () => {
+  const avant = [...SITES_GESTES[1]];
+  try {
+    const b = bancSites();
+    b.toucher(9, 3);
+    const f0 = b.ctl.etat().feuille;
+    assert.deepEqual([f0?.genre, f0?.numero, f0?.piste], ['site', 1, 2], 'la feuille du site mûr, ligne 1, piste 2');
+    // la ligne 1 vouée Citerne : état 2 (construction), vocation 1, construit 120 ‰, cartes effacées
+    SITES_GESTES[1] = [2, TS.delta, 9, 3, 10, 1, 2, 120, 0, 0, 0, 0, 0, 0, -1, 0];
+    b.trame();
+    const f1 = b.ctl.etat().feuille;
+    assert.deepEqual([f1?.genre, f1?.numero, f1?.piste], ['organe', 1, 2], 'vouée : la feuille de l\'organe, même ligne, même piste');
+    // la même ligne, une autre piste (la Citerne disparue, une autre structure sur la ligne) : la feuille se ferme
+    SITES_GESTES[1] = [5, TS.delta, 9, 3, 10, 1, 2, 120, 0, 0, 0, 0, 0, 0, -1, 0];
+    b.trame();
+    assert.equal(b.ctl.etat().feuille, null, 'piste changée : la feuille se ferme');
+    // une feuille d'organe ouverte, puis la ligne vidée : la feuille se ferme aussi
+    SITES_GESTES[1] = [2, TS.delta, 9, 3, 10, 1, 2, 120, 0, 0, 0, 0, 0, 0, -1, 0];
+    const c = bancSites();
+    c.toucher(9, 3);
+    assert.deepEqual([c.ctl.etat().feuille?.genre, c.ctl.etat().feuille?.numero], ['organe', 1]);
+    SITES_GESTES[1] = [-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    c.trame();
+    assert.equal(c.ctl.etat().feuille, null, 'ligne vide : la feuille se ferme');
+    assert.deepEqual([b.soumis, b.lances, c.soumis, c.lances], [[], [], [], []], 'le suivi ne soumet ni ne lance rien');
+  } finally { SITES_GESTES[1] = avant; }
+});
+
+// m1 : deux gardes écrites au § 1.2 de lot-i3.md — [Fermer] et [Ouvrir] ne passent que pour un Sphincter actif (un
+// Sphincter en construction, état 2, est refusé ; la logique le refuse aussi, « invalide ») ; [Nourrir d'abord] est
+// refusé sur un site déjà soigné (drapeau SG_SOIN du champ 41). Mutations qui doivent faire échouer cet essai : C9 (l'état
+// actif ôté de la garde du Sphincter) et C10 (le soin en cours ôté de la garde de [Nourrir d'abord]).
+test('J3-91 (gardes, contre-i3 m1) : [Fermer] et [Ouvrir] refusés sur un Sphincter en construction ; [Nourrir d\'abord] refusé sur un site déjà soigné', () => {
+  const avant2 = [...SITES_GESTES[2]], avant0 = [...SITES_GESTES[0]];
+  try {
+    SITES_GESTES[2] = [6, TS.pont, 7, 6, 10, 2, 2, 400, 0, 0, 0, 0, 0, 0, -1, 0];   // Sphincter en construction, ouvert
+    const b = bancSites();
+    b.toucher(7, 6);
+    assert.deepEqual([b.ctl.etat().feuille?.genre, b.ctl.etat().feuille?.numero], ['organe', 2], 'la feuille de l\'organe');
+    assert.equal(b.ctl.bouton('fermerSphincter'), false, 'en construction : [Fermer] refusé');
+    assert.equal(b.ctl.bouton('ouvrirSphincter'), false, 'en construction : [Ouvrir] refusé');
+    assert.deepEqual([b.soumis, b.lances], [[], []]);
+    SITES_GESTES[0] = [4, TS.pont, 6, 5, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 2];        // germe du Pont 4, déjà soigné (SG_SOIN)
+    const s = bancSites();
+    s.toucher(6, 5);
+    assert.deepEqual([s.ctl.etat().feuille?.genre, s.ctl.etat().feuille?.numero], ['site', 0], 'la feuille du germe');
+    assert.equal(s.ctl.bouton('nourrir'), false, 'déjà soigné : [Nourrir d\'abord] refusé');
+    assert.deepEqual([s.soumis, s.lances], [[], []]);
+  } finally { SITES_GESTES[2] = avant2; SITES_GESTES[0] = avant0; }
+});

@@ -85,3 +85,16 @@ test('J3-95 (29, 30) : « greffe exclue » et « carte non acquise » (trames fa
     assert.equal(fin.m.refus, null); assert.equal(fin.ligne.hidden, true);
   }
 });
+
+// m2 (contre-i3.md) : « le contrôle garde le dernier refus du tic » (lot-i3.md § 1.3). Deux refus annoncés au même tic :
+// l'annonce dit le second, dans les deux ordres. Mutation qui doit faire échouer cet essai : C4 (le premier refus du tic
+// gardé), dans tools/sondes/mutations-i3.mjs.
+test('J3-95 (contre-i3 m2) : deux refus annoncés au même tic — l\'annonce dit le dernier', () => {
+  const R = F.RAISONS, C = F.COMMANDES;
+  for (const [a, b] of [[[C.exprimer, R.greffeExclue], [C.vouer, R.sitePasMur]], [[C.vouer, R.sitePasMur], [C.pioche, R.alleleNonAcquis]]]) {
+    const p = page(823, 707);
+    const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: a[0], a2: a[1] }, { type: 'refus', a1: b[0], a2: b[1] }]));
+    assert.deepEqual(m.refus, { texte: annonceRefus(b[1]) }, `${a[1]} puis ${b[1]} : le second`);
+    assert.equal(ligne.textContent, annonceRefus(b[1]));
+  }
+});

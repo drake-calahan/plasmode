@@ -1096,7 +1096,11 @@ test('fumée : tools/sondes/mutations-i3.mjs (lot I3) trouve chaque motif une fo
   const r = noeud(['tools/sondes/mutations-i3.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'R1', 'R2', 'R3', 'D1', 'D2']);
+  // (corrections après contre-i3.md) C4, C5, C6, C9, C10 (les mutations de la contre-épreuve qui survivaient) et N1 (le
+  // nom du Phototrophe, m3) s'ajoutent. Refondu une fois ; forme d'avant :
+  //   assert.deepEqual(l.map(x => x.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'R1', 'R2', 'R3', 'D1', 'D2']);
+  assert.deepEqual(l.map(x => x.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'R1', 'R2', 'R3', 'D1', 'D2',
+    'C4', 'C5', 'C6', 'C9', 'C10', 'N1']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
