@@ -1,0 +1,174 @@
+# Lot R1 du J3 : données des rivales, poids, adversaires, feuille, coût, vigilance (§ 7.1, rang 13)
+
+Cahier du J3, partie 2 § 9 : « R1 | données, poids, `adversairesDe`, feuille, coût, `vigilance` | J3-23 ». Le lot suit C2
+(fait) ; ordre de la décision 99 : E4b → **R1** → R2 (Carmin). Critère J3-23 (`tests/rivale.test.mjs` étendu,
+`tools/perf.mjs --rivales`). Mutations dans `tools/sondes/mutations-r1.mjs` avec sa fumée (décisions 78 f et 86 j). Aucune
+notion de commande neuve (décision 90 e : rien à ajouter à `NOTION_DE_COMMANDE` ni à A1 (8)). Aucun run de CI, aucune
+poussée vers `essais/**` ni `batteries/**`.
+
+## 1. Fait
+
+### 1.1 Commits (dans l'ordre, sur `j3`, après 71155a5, la contre-épreuve d'E4b)
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 4693a80 | essais seuls | `tests/rivale.test.mjs` (5 essais J3-23 (a) ; une refonte citée, § 2) ; `tests/vigilance.test.mjs` neuf (3 essais) ; `tests/aides/trois-souches.mjs` neuf (la scène et la partie à trois souches) ; deux fumées dans `tests/outils-diagnostic.test.mjs` (`tools/perf.mjs --rivales`, `tools/sondes/mutations-r1.mjs`). Vus en échec : `rivale` et `vigilance` à l'import (« does not provide an export named 'adversairesDe' », « … 'vigilance' ») ; avec deux bouchons d'export posés dans une copie jetable, 7 sur 35 (28 à 31, 33 à 35) ; les deux fumées, 2 sur 2 |
+| cac0775 | code | `donnees.js` (carmin, lichen, raid, fusion, troc) ; `rivale.js` (poids à trois souches, `adversairesDe`, candidats par adversaire, Humeur 0 entre rivales, sort sur une autre rivale) ; `observateur.js` (`vigilance`, fin de ronde) ; `corps.js` (`vigilanceAPorter` déclaré) ; `retenue.js` (lysat +2) ; `tools/perf.mjs --rivales` ; `tools/symetrie.mjs` (`souche2: 1`, § 4) |
+| afe6f86 | outil | `tools/sondes/mutations-r1.mjs` (N1 à N13) ; sa fumée passe ; `--verifier` : chaque motif trouvé une fois |
+| c93abfc | essai seul | `tests/rivale.test.mjs` : coupe étrangère candidate sur chaque adversaire. Écrit **après le code**, parce que N10 survivait (§ 5.3) : il passe sur cac0775 et fait échouer N10 (1 sur 33, copie jetable de afe6f86) |
+| (le commit de ce rapport) | document | `docs/v2/modele.md` (§ 3.22, scène contact), ce rapport, registres (taches, budget, critères J3-23) |
+
+### 1.2 Données (partie 2 § 2.1 et § 5.1)
+
+`DONNEES_RIVALES` (`src/logique/rivales/donnees.js`, gelé) gagne `carmin` (souche 3, période 30, poids 1,4 / 0,8 / 0,3 /
+1,2 / 0,6), `lichen` (souche 4, période 120, poids 0,8 / 0,6 / 1,4 / 0 / 0,6), `raid: { poussee: 120, jetons: 3, duree:
+360, annonce: 180 }`, `fusion: { contactAmi: 5, cellules: 3 }`, `troc: { tailles: [20, 40, 80], plafondHumeur: 3,
+ouverture: 180, exces: 0.8, manque: 0.5, partLibre: 0.5 }` — les valeurs du § 5.1, lettre pour lettre. `raid`, `fusion`
+et `troc` ne sont lus par aucun code avant R5, R7 et R9.
+
+### 1.3 Poids et adversaires (§ 2.1, § 2.5, § 2.7)
+
+- `poidsRivale(org)` cherche la souche parmi Azur, Carmin, Lichen et la sauvage ; toute autre prend les poids égaux de
+  la sauvage (comme avant pour la souche 1).
+- `adversairesDe(monde, r, sortie)` (exporté) : le joueur (organisme 1) et toutes les autres rivales vivantes, par numéro
+  croissant ; un organisme mort, ou vivant sans être ni le joueur ni une rivale (`estRivale`), n'en est pas un ; rend le
+  nombre, remplit `sortie` (Int32Array), sans allocation. Dans duelMiroir à deux rivales (lot R du J2), chacune a l'autre :
+  c'est ce que faisait `adversaireDe` privé, qu'il remplace.
+- Les candidats de Morsure et de coupe étrangère se calculent pour chaque adversaire, chacun avec ses 8 Morsures et ses 32
+  coupes (4 et 4 à H ≤ −5). L'Humeur stockée est celle envers l'organisme 1 (`org.humeur[0]`, humeur.js) ; envers une
+  rivale elle vaut 0 (`humeurEnvers`) : la restriction des cibles à H ≤ −5 ne porte que sur le joueur, et `sortDuCoeur`
+  donne g_P = 20 envers une rivale (§ 2.7 : « Humeur = 0 entre rivales »).
+- Le sort d'un cœur à merci porte sur le premier adversaire, par numéro croissant, dont la rivale tient un cœur ; il est
+  annoncé à cette rivale (`sortAnnonce`, cible = son numéro).
+- La liste des candidats tient `128 + 40 × (adversaires − 1)` lignes (208 à `ORGANISMES_MAX` = 4). Avec un seul
+  adversaire, 128 : le plafond du J2, inchangé. La liste de passage de `T.liste` garde son début (`DEBUT_LIBRE` = 128).
+- La feuille (champ 25) était déjà écrite par rivale, organismes 2 à 4 (lot R du J2), et l'écran la lit déjà par la trame
+  (`feuilleRivale` de vue-ecran.js, organismes 2 à 4 ; nom de la souche par `nomSouche`) : rien n'a changé à l'interface,
+  `tests/frontiere.test.mjs` passe. La feuille de Carmin à l'image va au banc B1 (§ 6).
+
+### 1.4 Vigilance (§ 5.1, contrat de la partie 1 ; partie 1 § 2.5)
+
+`vigilance(monde, n)` (`observateur.js`) ajoute n à `monde.etatJ2.vigilanceAPorter` (état déclaré, `etatMondeJ2` de
+corps.js, 0 au chargement, à part de l'observateur pour que celui de La lampe garde son empreinte ; l'instantané le porte).
+La fin de ronde du laborantin fait `points ← floor(points/2) + part + extraction + 4 × devoresAPorter + vigilanceAPorter`,
+puis remet les deux à 0. Le lysat d'une colonie (`retenue.js`, branche stérile) appelle `vigilance(monde, 2)` (partie 1
+§ 2.5 : « la Vigilance gagne +2 »), une fois : la colonie stérile ne repousse plus.
+
+## 2. Essai refondu (une fois, forme d'avant citée dans l'essai)
+
+`tests/rivale.test.mjs`, `duelRivales()` : la scène duelMiroir à deux rivales prenait la souche 3 par défaut
+(`sceneDuelMiroir({ graine: 1, … })`, souche2 = 3, « sans règle propre » au J2) ; la souche 3 est désormais Carmin et a ses
+poids, ce qui rompait l'essai du miroir (deux souches aux poids différents ne décident plus en miroir). Refondu en
+`souche2: 1` (deux rivales sauvages, ce que l'essai voulait), l'ancienne forme citée en commentaire.
+
+## 3. Non fait
+
+- **Retenue des rivales** (partie 2 § 2.5, décision 16) : hors de la liste de R1 au § 9 ; à R2 ou R3 (au directeur, § 6).
+- **Champ 39** (relations) : réservé aux lots R5 et suivants (§ 5.1, ligne trame) ; rien d'écrit.
+- **J3-23 (b) avec le raid et le Front commun** et sur L'étau : ils n'existent pas avant R9, R5 et les données du lieu ;
+  la mesure de R1 est faite sur une scène dessinée sans eux (`raid: false`, `frontCommun: false` dans la sortie) ; R9 la
+  refait (cahier : « R1, puis remesuré à R9 »).
+- **Dévorer par `vigilance`** : le § 5.1 dit « Dévorer y passe ses +4 » ; écart au § 4.
+
+## 4. Écarts
+
+1. **Dévorer garde `devoresAPorter`.** Le § 5.1 (ligne observateur.js) dit que Dévorer « passe ses +4 » par l'accumulateur
+   de `vigilance`. `devoresAPorter` est l'état porté de la campagne (J2-37, `src/jeu/campagne.js`, octet 57, et
+   `partie.js`, sort d'Azur « dévorée ») : le remplacer change le format de la sauvegarde et les journaux du J2. Fait :
+   les deux comptes sont lus à la même fin de ronde, avec le même effet sur les points (+4 par Dévorer, + la vigilance).
+   Au directeur (§ 6).
+2. **`tools/symetrie.mjs`** passe `souche2: 1` à duelMiroir : son en-tête annonce « deux rivales sauvages » et la souche 3
+   en était une tant qu'elle n'avait pas de poids. Sans cela, l'outil mesurerait la symétrie entre une rivale sauvage et
+   Carmin.
+3. **J3-23 (a), « la cible » de la feuille** : le champ 25 porte la cellule visée (x, y), pas le numéro de l'organisme ;
+   l'essai des 6 000 tics compare g_0 à g_4, le genre, x, y, U et le prix à la décision. L'organisme visé se lit par le
+   propriétaire de la cellule (champ des propriétaires de la trame). Au directeur s'il faut un champ de plus (§ 6).
+4. **Scène de J3-23 (a)** : `tests/aides/trois-souches.mjs`, duelMiroir nourri à l'acte II, Azur (organisme 2) et Carmin
+   (organisme 3, goutte de 40 cellules en (60, 100) sur un gisement posé pour elle), joueur scripté. Sur 6 000 tics les
+   deux rivales ne font que des Appels (§ 5.2) : la Morsure et le sort sur une autre rivale sont gardés par les essais
+   dessinés (`mondeEntreDeux`), pas par la partie.
+5. **Un essai après le code** : c93abfc (coupe sur chaque adversaire) vient après cac0775, parce que la mutation N10
+   survivait au premier passage (§ 5.3). Il n'a pas été vu échouer sur le code du lot, seulement sous N10 (1 sur 33).
+6. **`tools/perf.mjs`** : une option inconnue sort en code 2 (au lieu de lever une erreur, code 1) ; la fumée de
+   `--rivales` le demande. Aucun essai ne lisait l'ancien code.
+
+## 5. Mesures (conteneur, 4 cœurs partagés, `nice -n 19`)
+
+### 5.1 J3-23 (a)
+
+`tests/rivale.test.mjs` : 33 essais, dont 6 de J3-23 (a) (les 5 de 4693a80 et celui de c93abfc), tous passent à
+c93abfc (suite complète, § 7). La partie à trois souches, `nice -n 19 node tests/aides/trois-souches.mjs 6000 1` à
+c93abfc (7,9 s réel) : 1 200 décisions (600 par rivale), 174 actions, toutes des Appels d'étendue (genre 2), 0 sur une
+autre rivale, **0 hors de la vue**, 1 200 feuilles du champ 25, **0 fausse** (g_0 à g_4, genre, x, y, U recalculé par
+`utilite`, prix), empreinte des décisions 2735191853, cellules finales 632 (joueur), 61 (Azur), 121 (Carmin). Avant le
+code (à 4693a80, Carmin aux poids sauvages) la même partie rendait 173 actions et l'empreinte 1503833985 : les poids de
+Carmin changent ses choix. Deux processus en parallèle rendent la même ligne (l'essai « 6 000 tics à trois souches »).
+
+### 5.2 J3-23 (b) : `nice -n 19 node tools/perf.mjs --rivales` (voie 2)
+
+Trois relevés de suite, chacun de 3 exécutions entrelacées de 1 050 décisions (50 de chauffe), médiane par décision, puis
+moyenne, p99 et pire (D10). Charge sur une minute avant → après : 0,84 → 0,91, 0,91 → 0,94, 0,94 → 0,97 : ≤ 1,5, donc
+voie 2 (verdict permis). Le 2026-12-13 (UTC), 09:38 à 09:40.
+
+| Relevé | Azur (souche 2) moy. / p99 / pire (ms) | Carmin (souche 3) | Deux au même tic | Azur seule, acte I | Rapport Azur / Azur seule |
+|---|---|---|---|---|---|
+| 1 | 1,995 / 2,221 / 3,065 | 1,250 / 1,354 / 1,578 | 3,191 / 3,506 / 4,039 | 1,858 / 2,006 | 1,074 |
+| 2 | 2,042 / 3,228 / 3,486 | 1,281 / 1,916 / 2,208 | 3,262 / 4,964 / 5,599 | 1,901 / 2,856 | 1,074 |
+| 3 | 2,121 / 3,076 / 3,497 | 1,328 / 1,896 / 2,000 | 3,385 / 4,846 / 5,568 | 1,977 / 2,863 | 1,073 |
+
+Scène : maille 220 × 160, K = 2 ; joueur 5 000 cellules (22 Ponts), Azur et Carmin 5 000 chacune, au contact du joueur et
+l'une de l'autre. Candidats (une décision) : Azur 42 (16 Morsures : 8 sur le joueur, 8 sur Carmin ; 12 coupes), Carmin 40,
+Azur seule 38 (8 Morsures). Seuils : moyenne ≤ 1 ms et p99 ≤ 2 ms par rivale, deux au même tic ≤ 2 ms en moyenne.
+**Non tenu** : Azur à 2,0 à 2,1 ms, deux au même tic à 3,2 à 3,4 ms. Le garde-fou dit que l'adversaire de plus coûte
++7 % à Azur (1,073 à 1,074) : la dette est celle de J2-12 g (Azur seule à l'acte I, 1,86 à 1,98 ms), pas celle des trois
+souches. Le cahier (O-8, § 0.3 point 21) : « si la moyenne ne tient pas en R1, R9 la remesure avec le Front commun et le
+raid ». J3-23 reste « en cours ».
+
+Commande d'un relevé : `nice -n 19 node tools/perf.mjs --rivales` (sortie JSON, une ligne ; `--decisions` et
+`--executions` pour la fumée).
+
+### 5.3 Mutations (`tools/sondes/mutations-r1.mjs`, une à la fois, copie jetable de afe6f86)
+
+Commande : `git worktree add --detach /home/user/r1-mutations afe6f86` puis, du dépôt,
+`nice -n 19 node tools/sondes/mutations-r1.mjs /home/user/r1-mutations --json` (le dépôt lui-même est refusé, code 2).
+La partie 2 § 6.1 ne nomme aucune mutation pour R1.
+
+| Id | Mutation | Essais | Échecs | Prise |
+|---|---|---|---|---|
+| N1 | Carmin prend les poids sauvages | rivale | 1 sur 32 | oui |
+| N2 | le Lichen prend les poids sauvages | rivale | 1 sur 32 | oui |
+| N3 | `adversairesDe` : le joueur seul | rivale | 3 sur 32 | oui |
+| N4 | `adversairesDe` : une rivale morte comptée | rivale | 1 sur 32 | oui |
+| N5 | `adversairesDe` : la rivale elle-même comptée | rivale | 5 sur 32 | oui |
+| N6 | l'Humeur envers le joueur vaut aussi envers les rivales | rivale | 2 sur 32 | oui |
+| N7 | `sortDuCoeur` : H envers une rivale non nulle | rivale | 1 sur 32 | oui |
+| N8 | le sort ne regarde que la merci du premier adversaire | rivale | 1 sur 32 | oui |
+| N9 | Morsure : premier adversaire seulement | rivale | 1 sur 32 | oui |
+| N10 | coupe étrangère : premier adversaire seulement | rivale | 0 sur 32 → 1 sur 33 avec c93abfc | **survivait** ; prise après c93abfc (`--seules=N10`, la copie portant l'essai neuf) |
+| N11 | la fin de ronde ne lit pas la vigilance | vigilance | 1 sur 3 | oui |
+| N12 | la vigilance non remise à 0 | vigilance | 1 sur 3 | oui |
+| N13 | le lysat sans son +2 | vigilance | 1 sur 3 | oui |
+
+13 sur 13 prises après c93abfc (12 sur 13 au premier passage). Le premier passage, lancé de la copie elle-même, a été
+refusé (code 2 : la sonde y reconnaît son propre dépôt) ; relancé du dépôt, il est celui du tableau.
+
+## 6. Au directeur
+
+1. **J3-23 (b) non tenu en voie 2** (§ 5.2) : Azur ≈ 2,0 ms, deux rivales au même tic ≈ 3,3 ms, sur une scène dessinée
+   sans raid ni Front commun. Le surcoût des trois souches est de 7 % ; le reste est la dette J2-12 g. *Proposition* :
+   suivre O-8 (R9 remesure ; si la moyenne ne tient toujours pas, choisir entre réécrire le calcul des candidats et dater la
+   dette au J4) ; R9 mesure sur L'étau quand ses données existent.
+2. **Dévorer et `vigilance`** (écart 1) : *proposition* : garder `devoresAPorter` (état porté de la campagne, J2-37) et
+   lire la lettre du § 5.1 comme « Dévorer entre à la même fin de ronde » ; sinon, une décision qui change le format porté.
+3. **Retenue des rivales** (§ 2.5, décision 16) : hors de R1 ; *proposition* : R2 (Carmin) ou R3 (Lichen), au premier lot
+   où une rivale tient une colonie.
+4. **« La cible » du champ 25** (écart 3) : *proposition* : la cellule (x, y) suffit (l'organisme se lit par son
+   propriétaire) ; sinon un champ de plus au lot R5 (champ 39).
+5. **Banc B1** : la feuille de Carmin et du Lichen à l'image (nom, Humeur 0 envers une rivale non affichée) ne se voit qu'à
+   l'écran ; à ajouter à la liste du banc.
+6. **Scène de J3-23 (a)** (écart 4) : les rivales n'agissent qu'en Appels en 6 000 tics ; la Morsure entre rivales n'est
+   gardée que par des essais dessinés. *Proposition* : L3 (Carmin) la rejoue en partie.
+
+## 7. Suite complète, vérificateur, registres (sous charge)
+
+(rempli au commit suivant, après la suite complète jouée au commit de ce rapport)

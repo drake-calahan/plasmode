@@ -1001,7 +1001,8 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   14 graines sur 20 percent, en 7,82 pouls (rapport 1,06 pour 1,5, écart −0,44) ; les 6 autres ne percent pas en
   1 200 tics. J2-02 a (rapport) entre à la dette nommée avec cet écart, à rejuger au lot L avec la Chitineuse jouée en
   lieu. La perte ne dépend que de kC·mordant/paroi^e (gain de la pression) et de kC·r0/paroi^(e−1) (gain de la tenue).
-- **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
+- **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3 — Carmin, ses poids depuis le lot R1 du J3, sans autre règle
+  propre avant R2 — en miroir ou par l'option `souche2`) ; la
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
   à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon). L'option `attaque`
   (1 ou 2 ; décision 63 du cahier du jalon 2, montage déclaré des scènes de J2-01 c, J2-01 d et J2-02 a) fait viser à
@@ -1279,6 +1280,24 @@ organisme (décision 98 h du J3) ; l'épingle de soin agit sur toute l'empreinte
   notion `bouche` est connue des règles à l'acte II (`NOTIONS_ACTE_II`, commandes.js).
 Restent après le lot E4b : Citerne C × 4, le Cœur relais, le Jardin et l'Enclos, ρ_jar et ρ_enc (leurs notions relais,
 jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais offertes).
+
+### 3.22 Les rivales à trois souches et la vigilance (`rivales/`, `observateur.js`, jalon 3, lot R1)
+
+- **Poids** (partie 2 § 2.1, `donnees.js`) : Azur (souche 2, battement 60 tics) 1,0 / 1,2 / 0,6 / 0,8 / 0,8 ; Carmin
+  (souche 3, 30 tics) 1,4 / 0,8 / 0,3 / 1,2 / 0,6 ; Lichen (souche 4, 120 tics) 0,8 / 0,6 / 1,4 / 0 / 0,6 (V, E, P, R, F) ;
+  toute autre souche, les poids égaux de la souche sauvage. Les données `raid`, `fusion` et `troc` du § 5.1 sont posées
+  (lues aux lots R5, R7, R9).
+- **Adversaires** (§ 2.5, `adversairesDe(monde, r, sortie)`) : le joueur et toutes les autres rivales vivantes, par numéro
+  croissant (un organisme mort, ou vivant sans être ni le joueur ni une rivale, n'en est pas un). Morsure et coupe
+  étrangère sont candidates sur chacun (8 Morsures et 32 coupes par adversaire ; 4 et 4 à H ≤ −5 envers le joueur). La
+  liste des candidats tient 128 + 40 × (adversaires − 1) lignes (128 au J2 : inchangé).
+- **Humeur entre rivales** (§ 2.7) : l'Humeur d'une rivale est celle envers l'organisme 1 ; envers une autre rivale elle
+  vaut 0 — la restriction des cibles à H ≤ −5 ne porte que sur le joueur, et le sort d'un cœur d'une rivale à merci a
+  g_P = 20. Le sort porte sur la merci du premier adversaire, par numéro croissant, dont elle tient un cœur.
+- **Vigilance** (§ 5.1, contrat de la partie 1) : `vigilance(monde, n)` ajoute n à `monde.etatJ2.vigilanceAPorter` (état
+  déclaré, 0 au chargement : l'empreinte du J2 ne change pas) ; la fin de ronde du laborantin l'ajoute à ses points avec les
+  +4 par Dévorer (`devoresAPorter`, inchangé), puis remet les deux à 0. Une colonie vidée (lysat stérile, `retenue.js`)
+  passe +2 par elle.
 
 ## 4. Les commandes (`commandes.js`)
 
