@@ -11,6 +11,7 @@
 // leurs empreintes.
 
 import { DONNEES_RIVALES } from './donnees.js';
+import { estLichen } from './lichen.js';
 
 /** La souche de Carmin, telle que le champ 23 la code (NOMS_SOUCHES, décision 49 du J2). */
 export const SOUCHE_CARMIN = DONNEES_RIVALES.carmin.souche;
@@ -22,7 +23,7 @@ export function estCarmin(org) {
 
 /**
  * Fait de `org` une rivale de la souche `souche` (etatJ2.souche, etatJ2.rivale) et pose ce que sa souche règle dans ses
- * paramètres : pour Carmin, le pouls de 30 tics et le réfractaire de 15. À appeler avant placerCoeur (le premier
+ * paramètres : pour Carmin, le pouls de 30 tics et le réfractaire de 15 ; pour le Lichen (lot R3), 120 et 60. À appeler avant placerCoeur (le premier
  * battement d'un cœur neuf tombe au premier multiple de la période). Rend org.
  */
 export function marquerRivale(org, souche) {
@@ -30,6 +31,13 @@ export function marquerRivale(org, souche) {
   org.etatJ2.rivale = true;
   if (estCarmin(org)) {
     const per = DONNEES_RIVALES.carmin.periode;
+    org.P.periodePouls = per;
+    org.P.refractaire = per / 2;
+  }
+  // le Lichen bat toutes les 12 s (décision 102 f du cahier du J3, lot R3 ; partie 2 § 2.1), réfractaire 60, la moitié de
+  // la période comme pour Carmin
+  if (estLichen(org)) {
+    const per = DONNEES_RIVALES.lichen.periode;
     org.P.periodePouls = per;
     org.P.refractaire = per / 2;
   }

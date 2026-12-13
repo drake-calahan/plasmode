@@ -62,6 +62,7 @@ import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
 import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
+import { estLichen, sousPacte, veineDuGue } from './lichen.js';
 
 const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIVALES.telegraphe;
 // (CANDIDATS_MAX : 128 pour un adversaire — le plafond du J2 —, plus 40 par adversaire de plus, ses 8 Morsures et ses 32
@@ -69,6 +70,9 @@ const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIV
 const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
+// la coupe du gué du Lichen (lot R3 du J3, partie 2 § 2.3) : la marque de sa ligne de télégraphe (acte, sans emploi pour
+// une coupe ordinaire, qui garde 0)
+const ACTE_GUE = 1;
 const POIDS = new Map();
 
 /** La phase (tic mod 10) où toutes les rivales décident (décision 44 du directeur, § 0.9). */
@@ -149,7 +153,7 @@ function travail(monde) {
     cRegler: { type: 'regler', org: 0, parametre: 'cran', valeur: 0 },
     cMordre: { type: 'mordre', org: 0, cible: 0, x: 0, y: 0 },
     cPousser: { type: 'pousser', org: 0, epingle: 0 },
-    cCouper: { type: 'couper', org: 0, x0: 0, y0: 0, x1: 0, y1: 0, cible: 0 },
+    cCouper: { type: 'couper', org: 0, x0: 0, y0: 0, x1: 0, y1: 0, cible: 0, gue: false },
     cTraiter: { type: 'traiter', org: 0, cible: 0, acte: 'devorer' },
     // le choix de chaque rivale, pris sur l'état figé et appliqué ensuite (deciderRivales ; décision 44)
     choix: Array.from({ length: ORGANISMES_MAX + 1 }, () => ({ genre: 0, sort: 0, actif: 0, cible: -1, x: -1, y: -1, x1: -1, y1: -1, acte: 0, id: null })),
@@ -270,7 +274,8 @@ function calculerCandidats(monde, o) {
     }
   }
   // Morsure : cellules vues de chaque adversaire au contact de r (lot R1 du J3 : chaque adversaire, son Humeur à lui)
-  if (nAdv > 0 && libre && notionOuverte(monde, 'morsure') && !enAttente(org, G.morsure)) for (let b = 0; b < nAdv; b++) {
+  // (le Lichen ne mord jamais : ses candidats Morsure sont retirés, et non rendus nuls par w_R = 0 ; partie 2 § 2.3, lot R3)
+  if (nAdv > 0 && libre && !estLichen(org) && notionOuverte(monde, 'morsure') && !enAttente(org, G.morsure)) for (let b = 0; b < nAdv; b++) {
     const q = adv[b], H = humeurEnvers(org, q);
     const h = coeurVu(monde, org, q), hx = h % L, hy = (h - hx) / L, m = H <= -5 ? MORSURES_COEUR : MORSURES_MAX;
     const liste = T.liste, cle = T.cle, marque = T.marque, ol = org.liste, on = org.n;
@@ -471,6 +476,8 @@ function rIso(monde, org, T) {
  */
 export function sortDuCoeur(monde, r, q, sortie) {
   const org = monde.organismes[r], Q = monde.organismes[q], w = poidsRivale(org), revele = org.revele, liste = Q.liste;
+  // le Lichen épargne toujours, sans calcul (partie 2 § 2.3 ; lot R3) : g_V, g_R et g_P ne sont pas calculés (0)
+  if (estLichen(org)) { sortie[0] = 0; sortie[1] = 0; sortie[2] = 0; return 'epargner'; }
   let vues = 0; for (let a = 0; a < Q.n; a++) vues += revele[liste[a]];
   let tresor = 0; const cs = Q.etat.coeurs; for (let k = 0; k < cs.length; k++) tresor += cs[k].tresor[0];
   const H = humeurEnvers(org, q);
@@ -518,6 +525,13 @@ function echeances(monde, org, T) {
       let existe = false; const I = org.etat.intentions; for (let b = 0; b < I.length; b++) if (I[b].n === cible) { existe = true; break; }
       if (!existe) { refuser(monde, c, o, 'intention inconnue'); continue; }
       executer(monde, c);
+    } else if (genre === G.coupeEtrangere && acte === ACTE_GUE) {
+      // la coupe du gué (lot R3) : une règle du lieu, sans acceptation ; sans jeton libre ou sans notion coupe, elle tombe
+      // sans rien publier (partie 2 § 2.3)
+      const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible; c.gue = true;
+      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) { c.gue = false; continue; }
+      executer(monde, c);
+      c.gue = false;
     } else if (genre === G.coupeEtrangere) {
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
       preparerEstimateurs(monde, o);
@@ -603,9 +617,35 @@ export function deciderRivales(monde, sortie) {
   return n;
 }
 
+// le segment de la coupe du gué (veineDuGue)
+const SEGMENT_GUE = new Float64Array(4);
+
+/**
+ * La garde du gué (partie 2 § 2.3 ; lot R3) : si o est le Lichen, si le lieu pose un gué (monde.etatJ2.lieu.gue), hors
+ * Pacte, à sa première décision du pouls (tic ≡ PHASE_RIVALES mod sa période), avec un jeton libre, la notion coupe
+ * ouverte, aucune coupe déjà télégraphiée et une ligne de télégraphe libre : son choix est la coupe étrangère du gué sur
+ * la veine de veineDuGue (acte ACTE_GUE), sa feuille dit son genre et son segment (g, U et prix à 0 : elle n'est pas
+ * pesée). Rend vrai si elle prend le créneau ; sinon rien n'est écrit ni publié.
+ */
+function gardeDuGue(monde, o, org, T, ch) {
+  if (!estLichen(org)) return false;
+  const lieu = monde.etatJ2.lieu, gue = lieu !== undefined ? lieu.gue : undefined, per = org.P.periodePouls | 0;
+  if (gue === undefined || gue === null || per <= 0 || monde.tic % per !== PHASE_RIVALES) return false;
+  if (sousPacte(monde, o) || jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe') || enAttente(org, G.coupeEtrangere) || !ligneLibre(org)) return false;
+  const S = SEGMENT_GUE;
+  if (veineDuGue(monde, o, gue, S) < 0) return false;
+  ch.genre = G.coupeEtrangere; ch.sort = 0; ch.x = S[0]; ch.y = S[1]; ch.cible = 1; ch.x1 = S[2]; ch.y1 = S[3]; ch.acte = ACTE_GUE; ch.id = null;
+  ecrireFeuille(org, null, T.g, false);
+  const F = org.etatJ2.feuille; F.genre = G.coupeEtrangere; F.x = S[0]; F.y = S[1];
+  return true;
+}
+
 // la décision de la rivale o, sans rien appliquer : remplit son choix `ch` (genre 0 : rien) et sa feuille
 function decider(monde, o, org, T, ch) {
   ch.genre = 0; ch.sort = 0;
+  // la garde du gué du Lichen (partie 2 § 2.3 ; lot R3) : à sa première décision du pouls, avant le sort et tout autre
+  // candidat
+  if (gardeDuGue(monde, o, org, T, ch)) return;
   // le sort d'un cœur à merci (si une ligne de télégraphe est libre pour l'annoncer) : la merci du premier adversaire,
   // par numéro croissant, dont elle tient un cœur (lot R1 du J3)
   const adv = T.adv, nAdv = adversairesDe(monde, o, adv);
@@ -613,7 +653,8 @@ function decider(monde, o, org, T, ch) {
   for (let b = 0; b < nAdv && m === null; b++) { m = merciDe(monde, o, adv[b]); if (m !== null) q = adv[b]; }
   // (décision 61 : le sort suit les actes du lieu ; l'acte de la formule fermé, l'autre le remplace s'il est ouvert ; aucun
   // des deux ouvert, aucun sort)
-  const ouvertD = m !== null ? acteOuvert(monde, 'devorer') : false, ouvertE = m !== null ? acteOuvert(monde, 'epargner') : false;
+  // (le Lichen ne dévore jamais, lot R3 : Épargner fermé, il n'a aucun sort, et Dévorer ne le remplace pas)
+  const ouvertD = m !== null && !estLichen(org) ? acteOuvert(monde, 'devorer') : false, ouvertE = m !== null ? acteOuvert(monde, 'epargner') : false;
   if (m !== null && (ouvertD || ouvertE) && !enAttente(org, G.sort) && ligneLibre(org)) {
     const formule = sortDuCoeur(monde, o, q, T.gs) === 'devorer' ? ACTES_SORT.devorer : ACTES_SORT.epargner;
     const acte = formule === ACTES_SORT.devorer ? (ouvertD ? ACTES_SORT.devorer : ACTES_SORT.epargner) : (ouvertE ? ACTES_SORT.epargner : ACTES_SORT.devorer);
@@ -667,7 +708,7 @@ function agir(monde, org, k, sortie, off, T) {
     case G.retracter: { const c = T.cRendre; c.org = o; c.structure = k.id; executer(monde, c); break; }
     case GENRE_CRAN: { const c = T.cRegler; c.org = o; c.valeur = k.cible; executer(monde, c); break; }
     case G.morsure: case G.poussee: case G.coupeEtrangere: {
-      const l = telegraphier(monde, org, k.genre, k.x, k.y, k.cible, k.x1, k.y1, 0);
+      const l = telegraphier(monde, org, k.genre, k.x, k.y, k.cible, k.x1, k.y1, k.genre === G.coupeEtrangere && k.acte === ACTE_GUE ? ACTE_GUE : 0);
       if (l === null) { if (ecrit) sortie[off] = 0; return 0; }
       if (ecrit) sortie[off + 4] = l.tEffet;
       break;

@@ -34,7 +34,8 @@ export function coeurPousse(monde, o) {
   return -1;
 }
 
-const chanfrein = (dx, dy) => { dx = dx < 0 ? -dx : dx; dy = dy < 0 ? -dy : dy; return dx > dy ? 5 * dx + 2 * dy : 5 * dy + 2 * dx; };
+/** Distance du chanfrein 5-7 en forme close (une cellule droite : 5, une diagonale : 7 ; § 0 du modèle). */
+export const chanfrein = (dx, dy) => { dx = dx < 0 ? -dx : dx; dy = dy < 0 ? -dy : dy; return dx > dy ? 5 * dx + 2 * dy : 5 * dy + 2 * dx; };
 
 /** Le cœur non provisoire de org dont le corps est le plus proche de (x, y), -1 si aucun. */
 function coeurPlusProche(monde, org, x, y) {

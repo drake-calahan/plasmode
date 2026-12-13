@@ -11,7 +11,8 @@ import { installerRegles } from './regles.js';
 import { creerCorps, naitre } from './corps.js';
 import { poserGisement, recalculerOdeur } from './sol.js';
 import { placerCoeur } from './coeur.js';
-import { recalculerAttrait, appelerEpingle, typeDeCible } from './intention.js';
+import { recalculerAttrait, appelerEpingle, typeDeCible, nouveauJeton } from './intention.js';
+import { SOUCHE_LICHEN } from './rivales/lichen.js';
 import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
 import { trier } from './alea.js';
 import { chargerLieu } from './lieux/charger.js';
@@ -682,3 +683,64 @@ export function sceneColonie({ graine = 1, K = 2, cran = 2, delta = 6, N0 = COLO
   org.retenue[colonie - 1] = cran;
   return { monde, org, colonie };
 }
+
+/** Les notions de sceneLichen par défaut : celles de duelMiroir (Appel, cran, Poussée, Rétracter, coupe, Morsure, Traiter). */
+export const NOTIONS_LICHEN = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter']);
+
+/**
+ * La scène du Lichen de J3-21 (cahier du J3, partie 2 § 2.3 et § 4 ; lot R3). **Choix** du lot (le cahier ne donne que
+ * sa signature, sceneLichen({ graine, lumiere, gue })) : maille 64 × 32 (bord en murs), acte II, K = 2 (S et P), b = 0,15 ;
+ * le joueur (organisme 1) en barre de x = 4 à 46 et de y = 13 à 18 (258 cellules), cœur en (6, 15) sur un gisement de S de
+ * rayon 2 (2 000 S par cellule) ; le Lichen (organisme 2, marquerRivale : souche 4, rivale, pouls de 120 tics) en disque
+ * de rayon 4 autour de (51, 15) (49 cellules), au contact du bout de la barre, cœur en (51, 15) sur un gisement de S de
+ * rayon 2 (200 S par cellule) ; m 0,6, φ 0,5, réserves à 50 % ; 3 jetons chacun (acte II). Options : `lumiere`, lum ∈
+ * [0 ; 1] posée sur toute la maille (une plaque) ; `gue`, null (aucun) ou { x, y }, posé dans monde.etatJ2.lieu.gue comme
+ * le chargeur le pose ; `notions`, NOTIONS_LICHEN par défaut. Aucun état neuf : la lumière, le gué et le drapeau de
+ * rivale sont déclarés.
+ * @returns {{ monde, joueur, lichen }}
+ */
+export function sceneLichen({ graine = 1, lumiere = 1, gue = null, veine = null, notions = NOTIONS_LICHEN, bruitLongueur = 0.15 } = {}) {
+  if (!(typeof lumiere === 'number' && lumiere >= 0 && lumiere <= 1)) throw new RangeError(`sceneLichen : lumiere ${lumiere} (dans [0 ; 1])`);
+  if (veine !== null && !(typeof veine === 'number' && veine > 0 && Number.isFinite(veine))) throw new RangeError(`sceneLichen : veine ${veine} (null ou un calibre D > 0)`);
+  if (gue !== null && !(gue && Number.isInteger(gue.x) && Number.isInteger(gue.y) && gue.x > 0 && gue.y > 0 && gue.x < 63 && gue.y < 31)) throw new RangeError(`sceneLichen : gue ${JSON.stringify(gue)} (null ou { x, y } dans la maille)`);
+  const monde = creerMonde({ largeur: 64, hauteur: 32, graine, nutriments: 2, bruitLongueur, notions: [...notions] });
+  installerRegles(monde);
+  monde.etat.acte = 2;
+  const L = monde.L;
+  monde.lumiere.fill(lumiere);
+  poserGisement(monde, { k: 0, x: 6, y: 15, rayon: 2, quantite: 2000, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: 51, y: 15, rayon: 2, quantite: 200, richesse: 1.5, odorat: 6 });
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), lichen = creerCorps(monde, { nom: 'lichen' });
+  marquerRivale(lichen, SOUCHE_LICHEN);
+  const barre = []; for (let y = 13; y <= 18; y++) for (let x = 4; x <= 46; x++) barre.push(y * L + x);
+  const disque = []; for (let y = 11; y <= 19; y++) for (let x = 47; x <= 55; x++) if ((x - 51) * (x - 51) + (y - 15) * (y - 15) <= 16) disque.push(y * L + x);
+  peupler(monde, joueur, barre); peupler(monde, lichen, disque);
+  placerCoeur(monde, joueur, 15 * L + 6); placerCoeur(monde, lichen, 15 * L + 51);
+  for (const o of [joueur, lichen]) { const J = o.etat.jetons; while (J.length < 3) J.push(nouveauJeton()); }
+  if (gue !== null) monde.etatJ2.lieu.gue = { x: gue.x, y: gue.y };
+  // la veine tenue (montage déclaré, comme celle de sceneContact, décision 43 du J2) : une étape juste après celle des
+  // veines, qui lit l'état déclaré monde.etat.veineTenue (0 : rien)
+  if (veine !== null) {
+    const rangV = monde.etapes.findIndex(e => e.nom === 'veines');
+    monde.etapes.splice(rangV + 1, 0, { nom: 'veineTenue', fonction: tenirVeineLichen, periode: 1, phase: 0 });
+    monde.etat.veineTenue = veine;
+    tenirVeineLichen(monde);
+  }
+  monde.etat.cadre = [0, 0, 64, 32];
+  return { monde, joueur, lichen };
+}
+
+/**
+ * Étape de sceneLichen, option veine (lot R3, J3-21 point 5) : après l'adaptation des veines, chaque arête vers l'est de
+ * la ligne y = 15, x de VEINE_LICHEN[0] à VEINE_LICHEN[1], dont les deux cellules sont au joueur et qui n'est pas
+ * entaillée, reprend D = monde.etat.veineTenue (comme tenirVeineContact : le volume des veines reste celui que l'étape
+ * des veines vient de compter ; la matière n'est pas touchée). Rien si veineTenue vaut 0.
+ */
+function tenirVeineLichen(monde) {
+  const D0 = monde.etat.veineTenue; if (!(D0 > 0)) return;
+  const L = monde.L, proprio = monde.proprio, D = monde.D, ent = monde.entaillee;
+  for (let x = VEINE_LICHEN[0]; x <= VEINE_LICHEN[1]; x++) { const i = 15 * L + x; if (proprio[i] === 1 && proprio[i + 1] === 1 && ent[4 * i] === 0) D[4 * i] = D0; }
+}
+
+/** Les arêtes de la veine tenue de sceneLichen : vers l'est, ligne y = 15, x de 30 à 45 (lot R3). */
+export const VEINE_LICHEN = Object.freeze([30, 45]);

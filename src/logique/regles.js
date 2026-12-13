@@ -49,6 +49,7 @@ import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe,
 import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
+import { sucreDeLumiere } from './rivales/lichen.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
@@ -178,6 +179,8 @@ function etapeLieu(monde) {
   effetsDates(monde);
   // J3-05 (cahier du jalon 3, § 3.3, étape 3) : la repousse des colonies, après les effets datés (retenue.js)
   repousserColonies(monde);
+  // J3-21 (cahier du J3, § 3.3, étape 3, après la repousse) : le sucre de lumière du Lichen (rivales/lichen.js ; lot R3)
+  sucreDeLumiere(monde);
   // décision 63 (b) du cahier du J3 : les gisements sansTache révélés par les exploratrices élues (sol.js)
   revelerParExploratrices(monde);
   finirMercis(monde);

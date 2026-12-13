@@ -20,7 +20,7 @@ import { creerMonde } from '../monde.js';
 import { marquerRivale } from '../rivales/carmin.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre } from '../corps.js';
-import { poserGisement } from '../sol.js';
+import { poserGisement, poserLumiereLieu } from '../sol.js';
 import { poserColonie } from '../retenue.js';
 import { placerCoeur } from '../coeur.js';
 import { trier } from '../alea.js';
@@ -250,8 +250,9 @@ function verifierActeII(d) {
  * chargement plutôt que joué sans eux (lot L1 du J3 ; aucun lieu livré ne les porte avant son lot).
  */
 const CHAMPS_EN_ATTENTE = Object.freeze({
-  // (departSimule en est sorti au lot C3, J3-11 : chargerLieu le joue, depart.js)
-  lumiere: 'la partie 2 (Lichen, rang 13)', gue: 'la partie 2 (Lichen, rang 13)',
+  // (departSimule en est sorti au lot C3, J3-11 : chargerLieu le joue, depart.js ; lumiere et gue au lot R3, J3-21 :
+  // chargerLieu pose la lumière du sol et le gué que garde le Lichen ; forme d'avant : « lumiere: 'la partie 2 (Lichen,
+  // rang 13)', gue: 'la partie 2 (Lichen, rang 13)', »)
   phage: 'la partie 2 (Phage, rang 13)', etendue: 'la partie 2 (étendue, rang 18)', raids: 'la partie 2 (raid, rang 18)',
 });
 
@@ -407,6 +408,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   monde.etat.acte = d.acte;
   // les zones de sel du lieu (J3-61 ; partie 4 § 2.3 : bit 0 du champ sel, sel.js)
   if (d.sel !== undefined) poserSelLieu(monde, d.sel.zones);
+  // la lumière du sol (J3-21, lot R3 ; partie 4 § 2.1 : lum = valeur10/10, dans [0 ; 1] par la partie 2 § 2.3 ; sol.js)
+  if (d.lumiere !== undefined) poserLumiereLieu(monde, d.lumiere);
   // murs : hors du disque de la boîte (le bord de la maille est déjà en murs), la roche (rectangles, bornes comprises), les
   // anneaux (rayonInterieur² < d² ≤ rayonExterieur²) hors de leurs brèches ; avant les gisements (leur odeur suit les murs)
   const { cx, cy, rayon } = d.murs.boiteRonde, R2 = rayon * rayon, mur = monde.mur;
@@ -460,6 +463,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.longueurCible10 !== undefined) L.longueurCible10 = d.longueurCible10;
   // le plafond du trésor du lieu à l'acte II (J3-09 ; coeur.js, plafondCoeur)
   if (d.plafond !== undefined) L.plafond = [d.plafond[0], d.plafond[1]];
+  // le gué que garde le Lichen (J3-21, lot R3 ; partie 2 § 2.3 : rivales/rivale.js, gardeDuGue)
+  if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);

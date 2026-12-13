@@ -525,7 +525,8 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     if (T2 === undefined) continue;
     for (let a = 0; a < T2.length && ni < IA_LIGNES; a++) {
       const t = T2[a];
-      if (t.genre === 0 || t.x < 0 || t.y < 0 || t.x >= W || revele[t.y * W + t.x] !== 1) continue;
+      // (les bouts d'une coupe du gué du Lichen ne sont pas entiers, lot R3 : la case du bout, arrondie vers le bas)
+      if (t.genre === 0 || t.x < 0 || t.y < 0 || t.x >= W || revele[Math.floor(t.y) * W + Math.floor(t.x)] !== 1) continue;
       const b = IA_LARGEUR * ni++;
       ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 4] = t.cible; ia[b + 5] = t.tEffet;
     }

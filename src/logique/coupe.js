@@ -209,7 +209,8 @@ export function couperEtranger(monde, c) {
   if (!(Number.isInteger(q) && q >= 1 && q < O.length && q !== o && O[q].n > 0)) { refuser(monde, c, o, 'cible invalide'); return; }
   const { x0, y0, x1, y1 } = c, L = monde.L;
   if (!(pointDe(monde, x0, y0) && pointDe(monde, x1, y1))) { refuser(monde, c, o, 'coordonnées invalides'); return; }
-  if (!acceptee(monde, T, org, c)) { refuser(monde, c, o, 'hors territoire'); return; }
+  // (la coupe du gué du Lichen, c.gue = true, est une règle du lieu : sans acceptation ; partie 2 § 2.3, Choix du lot R3)
+  if (c.gue !== true && !acceptee(monde, T, org, c)) { refuser(monde, c, o, 'hors territoire'); return; }
   const j = jetonDans(org, LIBRE);
   if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
   const pouls = Math.floor(monde.tic / COUPE.pouls), E2 = org.etatJ2;

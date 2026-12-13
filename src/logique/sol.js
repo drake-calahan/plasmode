@@ -22,6 +22,10 @@ export function installerSol(monde, regles) {
   champ(monde, 'odeur', { vivant: false });                       // odeur des gisements, de 0 à 1
   champ(monde, 'mucus', { vivant: false });                       // mucus des cellules mortes, de 0 à 1
   champ(monde, 'gisement', { type: Int32Array, vivant: false });  // numéro du gisement posé sur la cellule (0 : aucun)
+  // la lumière du sol (cahier du J3, partie 2 § 2.3 et § 5.2 ; lot R3) : lum ∈ [0 ; 1], 0 par défaut, posée par le JSON du
+  // lieu (`lumiere`, zones de valeur10/10) ; lue par le sucre du Lichen (rivales/lichen.js, sucreDeLumiere). Un champ de
+  // l'acte II (j3) : nul, il ne compte ni dans l'empreinte ni dans un état d'avant
+  champ(monde, 'lumiere', { type: Float32Array, vivant: false, j3: true });
   monde.etat.gisements = [null];                                  // monde.etat.gisements[numero], le premier numéro est 1
   // pénombre : revele[o][i] (1 : la cellule i est révélée à l'organisme o, pour toujours) ; gisementsReveles[numero] :
   // les organismes à qui le gisement est révélé, un bit par organisme (bit id − 1 ; l'entrée 0, sans gisement, vaut 0)
@@ -386,4 +390,18 @@ export function tache(monde, numero, sortie = {}) {
   sortie.cx = f.x + VECTEURS_TACHE[2 * r]; sortie.cy = f.y + VECTEURS_TACHE[2 * r + 1]; sortie.rayon = f.rayon + 6;
   sortie.classe = f.initial < 200 ? 0 : f.initial < 1000 ? 1 : 2;
   return sortie;
+}
+
+/**
+ * Pose la lumière du lieu (cahier du J3, partie 4 § 2.1 et partie 2 § 2.3 ; lot R3) : chaque rectangle `zones[a]`
+ * ({ x0, y0, x1, y1, valeur10 }, bornes comprises, dans la maille) reçoit lum = valeur10/10 ; une zone posée après une
+ * autre la remplace où elles se recouvrent (ordre du lieu). Le chargeur l'appelle ; lum doit être dans [0 ; 1].
+ */
+export function poserLumiereLieu(monde, zones) {
+  const L = monde.L, lum = monde.lumiere;
+  for (const z of zones) {
+    const v = z.valeur10 / 10;
+    if (!(v >= 0 && v <= 1)) throw new RangeError(`lumière : valeur10 ${z.valeur10} (lum = valeur10/10 dans [0 ; 1], partie 2 § 2.3)`);
+    for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) lum[y * L + x] = v;
+  }
 }
