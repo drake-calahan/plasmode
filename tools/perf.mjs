@@ -490,6 +490,9 @@ async function mesurerRivales(o) {
   const construire = avecCarmin => {
     const monde = creerMonde({ largeur: 220, hauteur: 160, graine: 1, nutriments: 2 });
     installerRegles(monde, { structures: {} });
+    // l'acte : II pour la scène à trois souches, I pour le témoin d'Azur seule (cahier, J3-23, reprise M6 ; contre-r1.md,
+    // m3 : les deux mondes restaient à l'acte 0). Le code des rivales ne lit pas l'acte : la mesure n'en dépend pas.
+    monde.etat.acte = avecCarmin ? 2 : 1;
     const J = corps(monde, { nom: 'joueur', joueur: true, surcharges: { Dmax: 400 } }), A = corps(monde, { nom: 'azur' });
     A.etatJ2.souche = 2; A.etatJ2.rivale = true;
     const C = avecCarmin ? corps(monde, { nom: 'carmin' }) : null;
@@ -543,11 +546,11 @@ async function mesurerRivales(o) {
     { nom: 'azur', souche: 2, cellules: trois.A.n, ...stats('azur'), ...candidats(trois.monde, trois.A) },
     { nom: 'carmin', souche: 3, cellules: trois.C.n, ...stats('carmin'), ...candidats(trois.monde, trois.C) },
   ];
-  const deuxMemeTic = stats('deux'), azurSeuleActeI = { cellules: un.A.n, ...stats('seule'), ...candidats(un.monde, un.A) };
+  const deuxMemeTic = stats('deux'), azurSeuleActeI = { acte: un.monde.etat.acte, cellules: un.A.n, ...stats('seule'), ...candidats(un.monde, un.A) };
   const calme = Math.max(c0, c1) <= 1.5;
   const verdict = calme ? rivales.every(r => r.moyenneMs <= 1 && r.p99Ms <= 2) && deuxMemeTic.moyenneMs <= 2 : null;
   console.log(JSON.stringify({ mesure: 'J3-23 (b) : décision des rivales à trois souches', protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire ; entrelacé',
-    scene: 'dessinée (220 × 160, K = 2), sans L\'étau', souches: 3, raid: false, frontCommun: false, K: trois.monde.K,
+    scene: 'dessinée (220 × 160, K = 2), sans L\'étau', acte: trois.monde.etat.acte, souches: 3, raid: false, frontCommun: false, K: trois.monde.K,
     cellules: { joueur: trois.J.n, azur: trois.A.n, carmin: trois.C.n }, executions: E, chauffe: CH,
     rivales, deuxMemeTic, azurSeuleActeI, rapportAzur: +(rivales[0].moyenneMs / azurSeuleActeI.moyenneMs).toFixed(3),
     seuils: { moyenneMs: 1, p99Ms: 2, deuxMemeTicMs: 2 }, charge: [+c0.toFixed(2), +c1.toFixed(2)], chargeTexte: [ch0, ch1],
