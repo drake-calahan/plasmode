@@ -26,6 +26,10 @@ import { CRANS_RETENUE, BOUTONS_RETENUE } from '../src/interface/textes/acte2.js
 import { creerDocument } from './aides/dom.mjs';
 import { relever } from './aides/lexique.mjs';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
+import { bandeau } from '../src/interface/hud.js';
+import { duree, dixieme } from '../src/interface/textes/eveil.js';
+import { NOMS_NOTIONS } from '../src/logique/lieux/charger.js';
+import { virgule as virguleN } from '../src/interface/textes/acte1.js';
 
 const f32 = Math.fround;
 const CARTE = [
@@ -459,6 +463,75 @@ test('J3-88 (cœur) : la feuille du cœur tient dans 200 px en paysage et 344 px
         h = 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), hDecision) + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile);
       }
       assert.ok(h <= p.h, `${forme} : ${h} px ≤ ${p.h} px (${JSON.stringify(f.vu)} ; ${JSON.stringify(f.pourquoi)})`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------- lot I2b : la fiche d'objectif (§ 2.3, champ 44)
+// J3-88 (objectif), lot I2b (décision 92 h) : à l'acte II, toucher l'objectif abrégé ouvre la fiche de l'objectif des types
+// 7 à 12 : le texte de l'objectif, l'avancement (millièmes, OA_PROGRES), les tenus (OA_TENUS), le seuil (OA_SEUIL), le temps
+// restant (OA_FIN − tic) ; au revenu, R de la ronde de référence et R de la ronde en cours (S × 1 000 par pouls) ; au sain,
+// ι max au cœur × 1 000. Chaque chiffre vient du champ 44 ; les mots ne nomment aucune notion (§ 2.3, règle de J2-50) :
+// ni un identifiant de NOMS_NOTIONS (lieux/charger.js), ni le nom à l'écran d'une notion ou d'une aide. L'objectif abrégé
+// du bandeau (§ 5.2 : « objectif abrégé ; toujours ») lit le même champ. Type 0 ou de l'acte I : pas de fiche.
+// [type, millièmes, tenus, seuil, R(réf.), R(ronde), ι max × 1 000, tic de fin]
+const OBJECTIFS_ACTE2 = [
+  [7, 412, 0, 150, 0, 0, 0, 5400], [8, 600, 900, 3000, 0, 0, 0, 7210], [9, 300, 0, 120, 0, 0, 450, 5400],
+  [10, 250, 300, 1800, 0, 0, 0, 7210], [11, 500, 0, 42, 0, 0, 0, 3600], [12, 700, 0, 800, 5200, 3100, 0, 9000],
+];
+const NOMS_ECRAN_NOTIONS = ['appel', 'cran', 'poussée', 'coupe', 'lame', 'morsure', 'traiter', 'curiosité', 'garde', 'retenue',
+  'déplacer le cœur', 'rétracter', 'rendre', 'citerne', 'sphincter', 'troc', 'tribut', 'ambition', 'exprimer', 'cueillir',
+  'récolter', 'piller', 'dévorer', 'épargner', 'pacte', 'fusionner', 'accepter', 'vouer', 'soin', 'route', 'relais'];
+const sansAccent = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae');
+function notionsNommees(texte) {
+  const t = ` ${sansAccent(texte).replace(/[^a-z0-9]+/g, ' ')} `;
+  return [...new Set([...NOMS_NOTIONS.map(n => sansAccent(n)), ...NOMS_ECRAN_NOTIONS.map(sansAccent)])].filter(n => t.includes(` ${n.replace(/[^a-z0-9]+/g, ' ').trim()} `));
+}
+const vueObjectif = o => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [COEUR], j3: { objectifActe: o } }));
+const textesObjectif = f => [...f.vu, ...f.pourquoi, ...f.decisions.map(d => d.texte)];
+
+test('J3-88 (objectif) : chaque chiffre de la fiche des types 7 à 12 égale le champ 44 ; aucune fiche pour un type 0 ou de l\'acte I', () => {
+  for (const o of OBJECTIFS_ACTE2) {
+    const v = vueObjectif(o), A = v.objectifActe;
+    const f = feuilleDe(v, { genre: 'objectif' }, { notions: NOTIONS_COEUR });
+    assert.ok(f && f.genre === 'objectif', `type ${o[0]} : une fiche`);
+    assert.deepEqual(f.objectif, { type: A[F.OA_TYPE], progres: A[F.OA_PROGRES], tenus: A[F.OA_TENUS], seuil: A[F.OA_SEUIL], rRef: A[F.OA_R_REF],
+      rRonde: A[F.OA_R_RONDE], iotaMax: A[F.OA_IOTA_MAX], fin: A[F.OA_FIN] }, `type ${o[0]} : les nombres du champ 44`);
+    assert.deepEqual(f.decisions, [], 'aucun bouton');
+    const t = [...f.vu, ...f.pourquoi].join('\n');
+    assert.ok(t.includes(`${Math.round(A[F.OA_PROGRES] / 10)} %`), `type ${o[0]} : l'avancement (${t})`);
+    assert.ok(t.includes(duree(A[F.OA_FIN] - v.tic)), `type ${o[0]} : le temps restant (${t})`);
+    const T = A[F.OA_TYPE];
+    if (T === F.OBJECTIFS.rive || T === F.OBJECTIFS.poles) assert.ok(t.includes(duree(A[F.OA_TENUS])) && t.includes(duree(A[F.OA_SEUIL])), `tenus et durée (${t})`);
+    if (T === F.OBJECTIFS.stock || T === F.OBJECTIFS.sain) assert.ok(t.includes(`${A[F.OA_SEUIL]}`), `le seuil (${t})`);
+    if (T === F.OBJECTIFS.sain) assert.ok(t.includes(virguleN(A[F.OA_IOTA_MAX] / 1000, 2)), `ι max au cœur (${t})`);
+    if (T === F.OBJECTIFS.sortie) assert.ok(t.includes(`${A[F.OA_SEUIL]} pas`), `L0 en pas (${t})`);
+    if (T === F.OBJECTIFS.revenu) assert.ok(t.includes(dixieme(A[F.OA_R_RONDE] / 1000)) && t.includes(dixieme(A[F.OA_R_REF] / 1000)) && t.includes(`${A[F.OA_SEUIL] / 10} %`), `R et part (${t})`);
+    // l'objectif abrégé du bandeau lit le même champ
+    const b = bandeau(v, 0, { j2: true });
+    assert.ok(b.objectif && b.objectif[0].includes(`${Math.round(A[F.OA_PROGRES] / 10)} %`) && b.objectif[1] === duree(A[F.OA_FIN] - v.tic), `type ${o[0]} : l'objectif abrégé (${b.objectif})`);
+  }
+  // sans fin (−1) : ni temps restant ni « 0:00 »
+  const sansFin = feuilleDe(vueObjectif([11, 500, 0, 42, 0, 0, 0, -1]), { genre: 'objectif' }, { notions: NOTIONS_COEUR });
+  assert.ok(![...sansFin.vu, ...sansFin.pourquoi].join('\n').includes('0:00'), 'sans fin, pas de temps restant');
+  for (const o of [[0, 0, 0, 0, 0, 0, 0, 0], [5, 300, 0, 0, 0, 0, 0, 900]]) assert.equal(feuilleDe(vueObjectif(o), { genre: 'objectif' }, { notions: NOTIONS_COEUR }), null, `type ${o[0]} : pas de fiche`);
+});
+
+test('J3-88 (objectif) : les fiches 7 à 12 ne nomment aucune notion, passent le lexique et tiennent dans 200 px en paysage et 344 px en portrait', () => {
+  assert.deepEqual(notionsNommees('Touche la Retenue puis Déplacer le cœur').sort(), ['deplacer le coeur', 'retenue'], 'le relevé des notions mord');
+  const LIGNE = 17, TITRE = 20, MARGE_V = 10, MARGE_H = 14, ECART = 14;
+  const lignes = (liste, l) => liste.reduce((n, t) => n + Math.max(1, Math.ceil(largeurTexte(t) / Math.max(1, l))), 0);
+  for (const o of [...OBJECTIFS_ACTE2, [12, 999, 99999, 9999, 999999, 999999, 0, 99999], [9, 999, 0, 99999, 0, 0, 99999, 99999]]) {
+    const v = vueObjectif(o), f = feuilleDe(v, { genre: 'objectif' }, { notions: NOTIONS_COEUR });
+    const textes = [...textesObjectif(f), ...bandeau(v, 0, { j2: true }).objectif];
+    assert.deepEqual(textes.flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
+    assert.deepEqual(textes.flatMap(t => relever(t)), [], `lexique, type ${o[0]} : ${JSON.stringify(textes)}`);
+    for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
+      const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;
+      const h = forme === 'paysage'
+        ? 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, (utile - ECART) / 3), TITRE + LIGNE * lignes(f.pourquoi, 2 * (utile - ECART) / 3))
+        : 2 * MARGE_V + TITRE + LIGNE * lignes(f.vu, utile) + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile);
+      assert.ok(h <= p.h, `type ${o[0]}, ${forme} : ${h} px ≤ ${p.h} px`);
     }
   }
 });

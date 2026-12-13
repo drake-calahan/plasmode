@@ -191,3 +191,26 @@ test('J3-91 (Déplacer le cœur) : pendant l\'attente de la cible, un glisser ne
   a.glisser([3, 2], [8, 2]);
   assert.deepEqual(a.soumis.map(c => c.type), ['appeler']);
 });
+
+// J3-88 (objectif), lot I2b : toucher l'objectif abrégé (bouton 'objectif' du contrôle, posé par la page sur l'objectif du
+// bandeau) ouvre la fiche de l'objectif des types 7 à 12 en 1 toucher ; le même toucher la ferme. À un objectif d'un autre
+// type (champ 44 à 0), rien.
+test('J3-88 (objectif) : toucher l\'objectif abrégé ouvre et ferme la fiche des types 7 à 12 ; rien hors de l\'acte II', () => {
+  const ouvrir = objectifActe => {
+    const camera = creerCamera({ largeur: W, hauteur: H });
+    redimensionner(camera, 823, 707); poserBoite(camera, { cx: 6, cy: 4, rayon: 5 });
+    const ctl = creerControle({ camera, notions: NOTIONS_DEPLACER, soumettre: () => {} });
+    ctl.trame(creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, coeurs: [{ x: 1, y: 1 }], j3: { objectifActe } })));
+    return ctl;
+  };
+  for (const type of [7, 8, 9, 10, 11, 12]) {
+    const ctl = ouvrir([type, 500, 0, 10, 0, 0, 0, 3600]);
+    assert.equal(ctl.bouton('objectif'), true, `type ${type} : accepté`);
+    assert.equal(ctl.etat().feuille?.genre, 'objectif', `type ${type} : la fiche ouverte`);
+    assert.equal(ctl.bouton('objectif'), true);
+    assert.equal(ctl.etat().feuille, null, `type ${type} : le même toucher la ferme`);
+  }
+  const ctl = ouvrir([0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(ctl.bouton('objectif'), false, 'aucun objectif de l\'acte II : refusé');
+  assert.equal(ctl.etat().feuille, null);
+});

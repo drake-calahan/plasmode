@@ -264,3 +264,15 @@ test('J3-86 : le nutriment choisi revient à S, à l\'état du contrôle, quand 
   assert.equal(ctl.etat().nutriment, 0, 'K = 1 : retour à S');
   assert.deepEqual(soumis, [], 'aucune commande de jeu');
 });
+
+// J3-88 (objectif), lot I2b : l'objectif abrégé du bandeau se touche ; le toucher passe par controle.bouton('objectif'),
+// qui ouvre la fiche (tests/gestes-acte2.test.mjs).
+test('J3-88 (objectif) : le DOM — toucher l\'objectif abrégé passe par controle.bouton(\'objectif\')', () => {
+  const document = creerDocument(), boutons = [];
+  const controle = { bouton: (nom, k) => { boutons.push([nom, k]); return true; } };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const d = hud.disposer(823, 707), camera = banc().camera;
+  hud.image(modeleHud({ vue: vueDe(), etat: {}, camera, disposition: d }));
+  role(document.body, 'objectif').declencher('click');
+  assert.deepEqual(boutons, [['objectif', undefined]]);
+});
