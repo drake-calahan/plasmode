@@ -13,7 +13,9 @@
 //   combien avaient un jeton libre ;
 // - les pouls où le joueur tient le gué (au moins une de ses cellules dans la zone du gué, le carré de demi-côté
 //   RAYON_GUE, à la décision du pouls) et, parmi eux, ceux où le Lichen pose une garde ; une graine est « gardée » si le
-//   joueur y tient le gué et que chacun de ces pouls a sa garde (la mesure de la décision 104 a, qui se fait à L5) ;
+//   joueur y tient le gué et que chacun de ces pouls a sa garde (la mesure de la décision 104 a, qui se fait à L5) ; parmi
+//   ces pouls, ceux où la veine est vue (veineDuGue rend une arête au début du tic : les deux cellules révélées au
+//   Lichen, Choix confirmé par la décision 104 c) ;
 // - le plus fort calibre D d'une arête du joueur, celui d'une arête du joueur dans la zone du gué, et le plus grand
 //   nombre d'arêtes du joueur de D ≥ 0,25·Dmax (le seuil de coupe du gué, décision 104 a ; avant le lot R34b, le seuil de
 //   la veine 0,5·Dmax de la partie 2 § 2.3), relevés tous les 10 tics ;
@@ -43,7 +45,7 @@ const { avancer, empreinteMonde } = await import(src('monde.js'));
 const { GENRES_INTENTION: G } = await import(src('trame-format.js'));
 const { PHASE_RIVALES } = await import(src('rivales/rivale.js'));
 const { marquerRivale } = await import(src('rivales/carmin.js'));
-const { SOUCHE_LICHEN, estLichen, RAYON_GUE, SEUIL_COUPE_GUE } = await import(src('rivales/lichen.js'));
+const { SOUCHE_LICHEN, estLichen, RAYON_GUE, SEUIL_COUPE_GUE, veineDuGue } = await import(src('rivales/lichen.js'));
 const { jetonDans, LIBRE } = await import(src('intention.js'));
 const nomGenre = Object.fromEntries(Object.entries(G).map(([k, v]) => [v, k]));
 const GUE = { x: 60, y: 60 };
@@ -66,7 +68,8 @@ function jouer(graine) {
   // (lot R34b, décision 104 a : le seuil de coupe 0,25·Dmax ; forme d'avant : « seuil = 0.5 * j.P.Dmax », le seuil de la veine)
   const script = creerJoueurIntentions(monde, j), parGenre = {}, seuil = SEUIL_COUPE_GUE * j.P.Dmax;
   let gardesCoupe = 0, gardesEntaille = 0, actionsGue = 0, refus = 0, morsures = 0, devorer = 0, actions = 0, poulsDecisions = 0, poulsJetonLibre = 0;
-  let maxD = 0, maxVeines = 0, maxDGue = 0, sucre = 0, poulsGueTenu = 0, poulsTenusAgis = 0;
+  let maxD = 0, maxVeines = 0, maxDGue = 0, sucre = 0, poulsGueTenu = 0, poulsTenusAgis = 0, poulsVeineVue = 0;
+  const segment = new Float64Array(4);
   const L = monde.L, dansGue = i => { const x = i % L, y = (i - x) / L; return Math.abs(x - GUE.x) <= RAYON_GUE && Math.abs(y - GUE.y) <= RAYON_GUE; };
   const per = b.P.periodePouls;
   for (let t = 0; t < opts.tics; t++) {
@@ -77,7 +80,7 @@ function jouer(graine) {
     if (pouls) {
       poulsDecisions++; if (jetonDans(b, LIBRE) >= 0) poulsJetonLibre++;
       for (let a = 0; a < j.n && !tenu; a++) if (dansGue(j.liste[a])) tenu = true;
-      if (tenu) poulsGueTenu++;
+      if (tenu) { poulsGueTenu++; if (veineDuGue(monde, b.id, GUE, segment) >= 0) poulsVeineVue++; }
     }
     for (let a = 0; a < b.n; a++) { const i = b.liste[a], m = monde.m[i]; if (m >= 0.5) sucre += 0.0015 * m * monde.lumiere[i]; }
     monde.evenements.length = 0;
@@ -117,7 +120,7 @@ function jouer(graine) {
     graine, tics: opts.tics, lichen: estLichen(b), periode2: per,
     cellules1: n1, cellules2: n2, biomasse1: +b1.toFixed(6), biomasse2: +b2.toFixed(6), part1: part(n1, n2, b1, b2),
     sucre2: +sucre.toFixed(6), apporte: +monde.apporte[0].toFixed(6), coupesGue: gardesCoupe + gardesEntaille, gardesCoupe, gardesEntaille,
-    actionsGue, refus2: refus, poulsDecisions, poulsJetonLibre, rayonGue: RAYON_GUE, poulsGueTenu, poulsTenusAgis,
+    actionsGue, refus2: refus, poulsDecisions, poulsJetonLibre, rayonGue: RAYON_GUE, poulsGueTenu, poulsVeineVue, poulsTenusAgis,
     gardee: poulsGueTenu > 0 && poulsTenusAgis === poulsGueTenu,
     maxDJoueur: +maxD.toFixed(1), maxDGue: +maxDGue.toFixed(1), seuilCoupe: seuil, maxVeinesJoueur: maxVeines,
     morsures2: morsures, devorer2: devorer, actions2: actions, parGenre2: parGenre, empreinte: empreinteMonde(monde),
@@ -127,7 +130,7 @@ function jouer(graine) {
 const lignes = [];
 for (let g = opts.graines[0]; g <= opts.graines[1]; g++) {
   const l = jouer(g); lignes.push(l);
-  console.log(opts.json ? JSON.stringify(l) : `graine ${g} : cellules ${l.cellules1} / ${l.cellules2}, part 1 ${l.part1}, sucre ${l.sucre2}, gardes du gué ${l.gardesCoupe} coupes et ${l.gardesEntaille} entailles, pouls tenus ${l.poulsTenusAgis}/${l.poulsGueTenu} gardés, D max du joueur ${l.maxDJoueur} (au gué ${l.maxDGue}, seuil de coupe ${l.seuilCoupe}), jeton libre ${l.poulsJetonLibre}/${l.poulsDecisions}, actions ${l.actions2} ${JSON.stringify(l.parGenre2)}`);
+  console.log(opts.json ? JSON.stringify(l) : `graine ${g} : cellules ${l.cellules1} / ${l.cellules2}, part 1 ${l.part1}, sucre ${l.sucre2}, gardes du gué ${l.gardesCoupe} coupes et ${l.gardesEntaille} entailles, pouls tenus ${l.poulsTenusAgis}/${l.poulsGueTenu} gardés (veine vue ${l.poulsVeineVue}), D max du joueur ${l.maxDJoueur} (au gué ${l.maxDGue}, seuil de coupe ${l.seuilCoupe}), jeton libre ${l.poulsJetonLibre}/${l.poulsDecisions}, actions ${l.actions2} ${JSON.stringify(l.parGenre2)}`);
 }
 const n = lignes.length, moy = f => +(lignes.reduce((s, l) => s + f(l), 0) / n).toFixed(3);
 const bilan = {
@@ -137,7 +140,7 @@ const bilan = {
   maxDJoueur: Math.max(...lignes.map(l => l.maxDJoueur)), grainesAvecVeine: lignes.filter(l => l.maxVeinesJoueur > 0).length,
   poulsJetonLibre: lignes.reduce((s, l) => s + l.poulsJetonLibre, 0), poulsDecisions: lignes.reduce((s, l) => s + l.poulsDecisions, 0),
   gardesCoupe: lignes.reduce((s, l) => s + l.gardesCoupe, 0), gardesEntaille: lignes.reduce((s, l) => s + l.gardesEntaille, 0),
-  poulsGueTenu: lignes.reduce((s, l) => s + l.poulsGueTenu, 0), poulsTenusAgis: lignes.reduce((s, l) => s + l.poulsTenusAgis, 0),
+  poulsGueTenu: lignes.reduce((s, l) => s + l.poulsGueTenu, 0), poulsVeineVue: lignes.reduce((s, l) => s + l.poulsVeineVue, 0), poulsTenusAgis: lignes.reduce((s, l) => s + l.poulsTenusAgis, 0),
   grainesTenues: lignes.filter(l => l.poulsGueTenu > 0).length, grainesGardees: lignes.filter(l => l.gardee).length,
   morsures2: lignes.reduce((s, l) => s + l.morsures2, 0), devorer2: lignes.reduce((s, l) => s + l.devorer2, 0), actions2: moy(l => l.actions2),
 };
