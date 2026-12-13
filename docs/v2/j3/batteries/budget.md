@@ -86,6 +86,8 @@ Deux chiffres, nommés partout :
 | **R34b** | | | | | | **0** | **0** | — |
 | L2 (tâche 1) | — (aucun run) | j3 | — | 0 | projection écrite avant toute poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/** (J3-110 : Le dédale n'est pas livré, aucune batterie ne s'y lance), 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur, sous `nice -n 19`, au plus 2 processus lourds (lot-l2-1.md § 4 et § 7) : relevé de tools/verif-dedale.mjs (5 variantes × 10 graines), arène J3-73 (c) en avant-goût (10 graines, deux bras), une passe de tools/sondes/prix-pas-l2.mjs (expert, 10 graines, copie jetable), essais ciblés, une suite complète, non comptés au plafond des runs | 0 | 0 | — |
 | **L2 (tâche 1)** | | | | | | **0** | **0** | — |
+| L2 (tâche 2) | — (aucun run) | j3 | — | 0 | projection écrite avant toute poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/** (J3-110 : Le dédale n'est pas livré, J3-68 manque), 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur, sous `nice -n 19`, au plus 2 processus lourds (lot-l2-2.md § 5 et § 7) : relevé de tools/verif-dedale.mjs (3 variantes du Scripté × 10 graines, puis le levier 1 × 10 graines), une passe de tools/sondes/prix-pas-l2.mjs (Scripté complet, 10 graines, copie jetable), tools/sondes/dedale-l2.mjs (9 données × 10 graines), essais ciblés, une suite complète, non comptés au plafond des runs | 0 | 0 | — |
+| **L2 (tâche 2)** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -107,5 +109,5 @@ s'applique au total, essais et batteries ensemble »).
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 32,50 (24,69 avant T2 ; 1,762 au run 48811256206 de T2 ; 4,383 au run 48877706546 de T4 ; 1,673 au run 48905713030 de T5) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3, C4 et I2b, corrections comprises, E2, E4, E4b, R1, R2, R3, R4, I3, R34b et L2 (tâche 1) : aucun run de CI aux lots R3, R4, I3, R34b et L2 (tâche 1), 0 heure-cœur ; ses mesures au conteneur sont dans lot-r3.md § 5) |
+| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3, C4 et I2b, corrections comprises, E2, E4, E4b, R1, R2, R3, R4, I3, R34b, L2 (tâche 1) et L2 (tâche 2) : aucun run de CI aux lots R3, R4, I3, R34b et L2 (tâches 1 et 2), 0 heure-cœur ; ses mesures au conteneur sont dans lot-r3.md § 5) |
 | Plafond de premier passage (décision 49) | 219 |
