@@ -207,7 +207,10 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   const raisons = ['horsTerritoire', 'lieuGagne', 'exclu', 'pasAMerci', 'dejaEpargnee', 'structureInconnue', 'tresorVide', 'cibleInvalide',
     'pasDePioche', 'expressionEnAttente'];
   raisons.forEach((n, k) => { assert.equal(F.RAISONS[n], 11 + k, n); assert.equal(F.NOMS_RAISONS[11 + k], n); });
-  assert.equal(Object.keys(F.RAISONS).length, 20);
+  // (lot E2 du J3, § 3.2 : greffeExclue 29 et alleleNonAcquis 30, de la partie 3, s'ajoutent aux 20 ; avant,
+  // « assert.equal(Object.keys(F.RAISONS).length, 20) »)
+  assert.equal(Object.keys(F.RAISONS).length, 22);
+  assert.equal(F.RAISONS.greffeExclue, 29); assert.equal(F.RAISONS.alleleNonAcquis, 30);
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))
   assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
