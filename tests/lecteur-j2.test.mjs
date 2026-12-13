@@ -147,7 +147,9 @@ test('I0 : piocheDe et marquesDe (champs 30 et 33)', () => {
   const p = piocheDe(v);
   assert.equal(p.etat, 1); assert.equal(p.nombre, 4); assert.equal(p.focus, 2);
   assert.deepEqual(p.cartes.slice(0, 4), [{ locus: 0, allele: 1, greffe: 0 }, { locus: 1, allele: 2, greffe: 0 }, { locus: 2, allele: 0, greffe: 0 }, { locus: 3, allele: 1, greffe: 1 }]);
-  assert.deepEqual(p.attente, { locus: 0, allele: 1 });
+  // (refondu au lot I3, décision 97 e du J3 : l'attente porte aussi greffe et case, 0 et −1 pour un allèle ; forme d'avant :
+  // assert.deepEqual(p.attente, { locus: 0, allele: 1 });)
+  assert.deepEqual(p.attente, { locus: 0, allele: 1, greffe: 0, case: -1 });
   assert.deepEqual(p.apercus, [0.25, 0.1, 0.3, 0.05, 0, 0, 0.5, 0.5, 0.2, 0.2].map(f32));
   assert.equal(p.progression, 0.375); assert.equal(p.perte, f32(0.42));
   assert.equal(piocheDe(v, p), p);
