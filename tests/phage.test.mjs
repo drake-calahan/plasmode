@@ -36,6 +36,7 @@ import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { tailleTrame, disposition, EVENEMENTS } from '../src/logique/trame-format.js';
 import { PHAGE, marquerMortsPhage, travailPhage, cumulerFlux, preparerPhage, propagerPhage } from '../src/logique/rivales/phage.js';
 import { naitre } from '../src/logique/corps.js';
+import { FACTEUR_FERME, FACTEUR_OUVERT } from '../src/logique/organes/organes.js';
 
 const GRAINES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const TICS = 1200;
@@ -369,5 +370,35 @@ test('J3-22 (σ) : σ_i est le stock mobile du début du transport, σ_j,nouveau
     const attenduJ = croitre((0.2 * sAj + 0.6 * F) / Math.max(sNj, sAj + F));
     assert.ok(Math.abs(monde.iota[i] - attenduI) <= 1e-12, `ι_i ${monde.iota[i]}, attendu ${attenduI}`);
     assert.ok(Math.abs(monde.iota[j] - attenduJ) <= 1e-12, `ι_j ${monde.iota[j]}, attendu ${attenduJ}`);
+  }
+});
+
+// (lot R34b, décision 105 a : l'étiquette du Phage est multipliée par facteurG seulement sur une arête de Sphincter
+// fermé (× 0,02) ; sur un Sphincter ouvert, elle suit le flux seul. Avant (lot R4, Choix) : q_e·min(facteurG_i ;
+// facteurG_j) sur toute arête, donc × 0,8 sur un Sphincter ouvert)
+test('J3-22 (Sphincter, décision 105 a) : l\'étiquette × 0,02 sur une arête de Sphincter fermé ; sur un Sphincter ouvert, elle suit le flux seul', () => {
+  const croitre = (monde, v) => v + PHAGE.taux * v * (1 - v) * monde.dt;
+  // [facteurG_i, facteurG_j, facteur attendu de l'étiquette]
+  const cas = [
+    [1, 1, 1], [FACTEUR_OUVERT, FACTEUR_OUVERT, 1], [FACTEUR_OUVERT, 1, 1], [1, FACTEUR_OUVERT, 1],
+    [FACTEUR_FERME, FACTEUR_FERME, FACTEUR_FERME], [FACTEUR_FERME, 1, FACTEUR_FERME], [FACTEUR_OUVERT, FACTEUR_FERME, FACTEUR_FERME],
+  ];
+  for (const [gi, gj, attendu] of cas) {
+    const { monde, cellules } = scenePhage({ graine: 1 });
+    avancer(monde); monde.evenements.length = 0;
+    const i = cellules[25], j = cellules[26], d = monde.voisin.indexOf(j - i), P = monde.organismes[monde.proprio[i]].P;
+    const fG = monde.travail.organes.facteurG;
+    fG[i] = gi; fG[j] = gj;
+    monde.iota[i] = 0.6; monde.iota[j] = 0.2;
+    preparerPhage(monde);
+    const sAj = stockMobile(monde, j);
+    const qi = P.capacite[0] * monde.m[i] + P.capaciteVeine[0] * monde.vol[i], qj = P.capacite[0] * monde.m[j] + P.capaciteVeine[0] * monde.vol[j];
+    const F = 0.3 * qi * monde.phi[0][i];
+    monde.phi[0][i] -= F / qi; monde.phi[0][j] += F / qj;
+    monde.travail.fluxSortant[8 * i + d] = F;
+    propagerPhage(monde);
+    const sNj = stockMobile(monde, j);
+    const attenduJ = croitre(monde, (0.2 * sAj + attendu * 0.6 * F) / Math.max(sNj, sAj + F));
+    assert.ok(Math.abs(monde.iota[j] - attenduJ) <= 1e-12, `facteurG ${gi} et ${gj} : ι_j ${monde.iota[j]}, attendu ${attenduJ} (étiquette × ${attendu})`);
   }
 });
