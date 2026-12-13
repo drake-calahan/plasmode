@@ -26,7 +26,9 @@ sonde dans `tools/sondes/` avec leurs fumées (décisions 78 f et 86 j). Aucune 
 | 39e3dcb | outils | `tools/sondes/mutations-r3.mjs` (L1 à L17), `tools/sondes/lichen-r3.mjs` ; les deux fumées passent |
 | c7fb8ba | essai seul | la fumée de `lichen-r3.mjs` attend le sucre compté à part, égal à apporte[0] ; vue en échec (`apporte[0] undefined`) |
 | d5f5bd6 | outil | `lichen-r3.mjs` compte le sucre à part et rend apporte[0] ; la fumée passe |
-| (le commit de ce rapport) | document | ce rapport, `lot-r2.md` § 4 point 1 (relevé corrigé), `docs/v2/modele.md` § 3.24, registres (taches, criteres.json et criteres.md, budget) |
+| 10086b9 | document | ce rapport, `lot-r2.md` § 4 point 1 (relevé corrigé), `docs/v2/modele.md` § 3.24, registres (taches, criteres.json et criteres.md, budget) |
+| a0ad17d | code | `rivales/carmin.js` : le réfractaire du Lichen écrit `0.5 * per` ; l'essai qui l'a vu en échec est la fumée de `mutations-r2.mjs` (§ 7) |
+| (le commit du § 7) | document | ce § 7, cette table, la ligne R3-1 de `taches.md` (dernier commit a0ad17d) |
 
 ### 1.2 Décision 102 (i)
 
@@ -225,4 +227,38 @@ Bilan : part du joueur 0,9 (le Lichen gagne la graine 7), Lichen jamais éteint,
 
 ## 7. Suite complète, vérificateur, registres
 
-(rempli après le passage, sur le commit de ce rapport)
+Toutes les durées sont sous charge (conteneur, 4 cœurs partagés, `nice -n 19`).
+
+**Premier passage complet, sur 10086b9** (`nice -n 19 npm test`) : `# tests 2002`, `# pass 1995`, `# fail 7`,
+`# duration_ms 985283`. Les six échecs de la dette (426 et 427 « coupe de tronc contournée » et « vraie boucle »,
+540 « exploration sans cible reste clairsemée », 542 et 543 « famine … le tiers lointain survit », 1895 « trésor : à
+deux nutriments … base de non-régression prise à 05807ab »), et un septième, de ce lot :
+`not ok 1257 - fumée : tools/sondes/mutations-r2.mjs (lot R2 …)`. Cause : le bloc du Lichen de `marquerRivale`
+écrivait `org.P.refractaire = per / 2;`, le texte exact du motif Q4 de `mutations-r2.mjs`, qui le trouvait alors deux
+fois dans `rivales/carmin.js`. Correction a0ad17d : le Lichen écrit `org.P.refractaire = 0.5 * per;` (même valeur,
+60 tics) ; ensuite `node tools/sondes/mutations-r2.mjs . --verifier` et `node tools/sondes/mutations-r3.mjs . --verifier`
+trouvent chaque motif 1 fois (Q1 à Q7 et MD, L1 à L17).
+
+**Second passage complet, sur a0ad17d** (`nice -n 19 npm test`) : `# tests 2002`, `# pass 1996`, `# fail 6`,
+`# skipped 0`, `# duration_ms 992452` (≈ 16,5 min sous charge). Les six échecs sont exactement ceux de la dette
+(426, 427, 540, 542, 543, 1895) ; aucun échec d'allocation intermittent à ce passage.
+
+**Échecs rejoués seuls, sur a0ad17d** (`nice -n 19 node --test --test-name-pattern=… <fichier>`) :
+
+| Commande | Résultat |
+|---|---|
+| `--test-name-pattern="coupe de tronc est contournée\|vraie boucle est contournée" tests/coupe.test.mjs` | `# tests 2`, `# fail 2` (les deux de la dette) |
+| `--test-name-pattern="prélève chacun pour lui-même" tests/tresor.test.mjs` | `# tests 1`, `# fail 1` (celui de la dette) |
+| `--test-name-pattern="exploration sans cible reste clairsemée\|le tiers lointain survit" tests/emergence.test.mjs` | `# tests 3`, `# fail 3` (les trois de la dette) |
+
+Ils échouent seuls comme dans la suite : ce sont les échecs connus, non nés de ce lot.
+
+**Vérificateur** (`nice -n 19 npm run verifier`, sur a0ad17d) : code 0 ; « documents : 6 actes, un épilogue, 23 lieux,
+tableau des actes à jour », « recalages : 0 lieu livré, 0 clé changée, toutes inscrites », « vérification : 219
+fichiers, syntaxe correcte ».
+
+**Registres** : `node tools/verif-j3.mjs --registre` rend `"ok":true`, 114 critères (`passe` 9, `a faire` 77,
+`en cours` 27, `echoue` 1). `node tools/verif-j3.mjs --taches` rendait d'abord `"ok":false` avec une violation
+« commit hors tâche » sur a0ad17d (la ligne R3-1 finissait à d5f5bd6) ; la ligne R3-1 porte maintenant a0ad17d pour
+dernier commit, et la commande rend `"ok":true`, aucune violation, deux attentes : P0-2 (« contre-épreuve « à faire »
+par à désigner ») et R3-1 (« aucune contre-épreuve inscrite »). La contre-épreuve de R3 reste à désigner.
