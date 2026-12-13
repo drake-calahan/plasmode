@@ -67,7 +67,7 @@ Deux chiffres, nommés partout :
 | **I2** | | | | | | **0** | **0** | — |
 | C3 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-c3.md § 6) : ≈ 0,6 heure-cœur sous charge, estimées des durées des commandes × processus, non comptées | 0 | 0 | — |
 | **C3** | | | | | | **0** | **0** | — |
-| C4 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail (décision 76 i) : aucune poussée vers essais/** ni batteries/** ; J3-13 (a) (deux passes de la suite, dans le fil et sur le fil principal), J3-13 (b), J3-14 (c) et J3-15 (a) se jouent au conteneur, sous `nice -n 19`, au plus 2 processus lourds : 0 heure-cœur au plafond ; travail local estimé à ≈ 1,5 heure-cœur sous charge, non compté (lot-c4.md, heures-cœur) | 0 | 0 | — |
+| C4 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail (décision 76 i) : aucune poussée vers essais/** ni batteries/** ; J3-13 (a) (deux passes de la suite, dans le fil et sur le fil principal), J3-13 (b), J3-14 (c) et J3-15 (a) se jouent au conteneur, sous `nice -n 19`, au plus 2 processus lourds : 0 heure-cœur au plafond ; travail local estimé à ≈ 1,5 heure-cœur sous charge, non compté ; relevé en fin de lot : ≈ 4,7 heures-cœur locales (deux passes de tests-fil --comparer, dont une arrêtée sans résultat, npm test, bancs), non comptées (lot-c4.md § 6) | 0 | 0 | — |
 | **C4** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
@@ -90,5 +90,5 @@ s'applique au total, essais et batteries ensemble »).
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 32,50 (24,69 avant T2 ; 1,762 au run 48811256206 de T2 ; 4,383 au run 48877706546 de T4 ; 1,673 au run 48905713030 de T5) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, et C3) |
+| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3 et C4) |
 | Plafond de premier passage (décision 49) | 219 |
