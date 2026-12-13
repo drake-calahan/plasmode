@@ -1031,12 +1031,13 @@ test('fumée : tools/sondes/lichen-r3.mjs (lot R3) joue une graine de duelMiroir
   // en coupe et en entaille, les pouls où le joueur tient le gué ; forme d'avant : « assert.equal(g.seuilVeine, 1800); »)
   assert.equal(g.seuilCoupe, 900); assert.equal(g.rayonGue, 4);
   for (const c of ['cellules1', 'cellules2', 'biomasse1', 'biomasse2', 'part1', 'coupesGue', 'actionsGue', 'refus2', 'poulsJetonLibre', 'maxDJoueur', 'maxVeinesJoueur', 'morsures2', 'devorer2', 'actions2', 'empreinte',
-    'gardesCoupe', 'gardesEntaille', 'poulsGueTenu', 'poulsTenusAgis', 'maxDGue']) assert.equal(typeof g[c], 'number', c);
+    'gardesCoupe', 'gardesEntaille', 'poulsGueTenu', 'poulsTenusAgis', 'maxDGue', 'poulsVeineVue']) assert.equal(typeof g[c], 'number', c);
+  assert.ok(g.poulsVeineVue <= g.poulsGueTenu, 'la veine vue : un pouls où le joueur tient le gué');
   assert.equal(g.gardesCoupe + g.gardesEntaille, g.coupesGue, 'les gardes : coupes et entailles');
   assert.equal(typeof g.gardee, 'boolean');
   assert.equal(b.bilan, true); assert.equal(b.graines, 1);
   for (const c of ['partJoueur', 'victoiresLichen', 'lichenEteint', 'sucre2', 'coupesGue', 'maxDJoueur', 'grainesAvecVeine', 'poulsJetonLibre', 'morsures2', 'devorer2',
-    'gardesCoupe', 'gardesEntaille', 'poulsGueTenu', 'poulsTenusAgis', 'grainesGardees', 'grainesTenues']) assert.equal(typeof b[c], 'number', c);
+    'gardesCoupe', 'gardesEntaille', 'poulsGueTenu', 'poulsTenusAgis', 'grainesGardees', 'grainesTenues', 'poulsVeineVue']) assert.equal(typeof b[c], 'number', c);
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--graines', '0-1']).status, 2);
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--tics', '0']).status, 2);
