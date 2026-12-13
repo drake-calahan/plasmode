@@ -218,7 +218,8 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 - **Champ 46 (lot I2b, décision 92 e).** `ecrireJ3` y recopie `org.etatJ2.autodigestionDernier` (K nombres, 0 au-delà),
   que `bilanPouls` (bilan.js) tient à chaque fin de pouls : la différence d'`etatJ2.autodigestion` (sel.js, `autodigerer`)
   depuis la fin de pouls d'avant (`autodigestionPouls`). La feuille du bilan l'écrit sous les lignes des Pertes,
-  « · Autodigestion n S », quand elle n'est pas nulle.
+  « · autodigestion du sel n S » (`ligneAutodigestion`, textes/acte2.js : en minuscules comme les lignes du champ 18,
+  « du sel » pour la distinguer de la ligne L5 ; Choix du lot I2b, au directeur), quand elle n'est pas nulle.
 - **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
   `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
 
