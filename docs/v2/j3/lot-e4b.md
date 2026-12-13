@@ -229,4 +229,16 @@ premier siteMur au tic 3 899 (lot-e4.md § 5.3 : ρ_src au plus 0,41 et 0,50, au
 
 ## 7. Suite complète, vérificateur, registres (sous charge)
 
-(Rempli après le commit du rapport et des registres.)
+- **`nice -n 19 npm test`** à 49b463a (le commit du rapport et des registres, code de df78ec9) : 1 971 essais (1 956 au
+  lot E4, plus 15 : 4 essais de la décision 97 i, 10 de `tests/organes-e4b.test.mjs`, la fumée de
+  `tools/sondes/maturite-e4b.mjs`), 1 965 passent, **6 échouent, les six de la dette** : n° 421 (coupe de tronc
+  contournée), 422 (vraie boucle), 535 (exploration clairsemée), 537 et 538 (famines du tiers lointain), 1867 (trésor à
+  deux nutriments, base de 05807ab ; n° 1852 au lot E4, décalé de 15 par les essais neufs). Aucun intermittent
+  d'allocation. 15 min 31 s réel, 48 min 10 s de processeur (sous charge).
+- **Rejoués seuls** : `tests/coupe.test.mjs` (2 sur 2 échouent : les deux de la dette), `tests/emergence.test.mjs` (3 sur 8
+  échouent : exploration clairsemée, les deux famines), `tests/tresor.test.mjs --test-name-pattern="prélève chacun pour
+  lui-même"` (1 sur 1 échoue) : les mêmes six, rien d'autre.
+- **`npm run verifier`** à 49b463a : code 0 (« vérification : 217 fichiers, syntaxe correcte »).
+- **Registres** : `node tools/verif-j3.mjs --taches` ok (aucune violation ; attente : la contre-épreuve d'E4b-1) ;
+  `--registre --cahier <cahier du J3>` ok (114 critères : 8 passe, 25 en cours, 80 à faire, 1 échoue) ; criteres.md
+  régénéré par `--criteres-md` (J3-53 : lots E4, E4b ; 22 essais sur 22).
