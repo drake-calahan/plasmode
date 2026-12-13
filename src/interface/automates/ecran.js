@@ -24,6 +24,7 @@ import { LOIN } from '../vue-ecran.js';
 import { JOUEUR } from '../lecteur-trame.js';
 import { decide } from './scripte.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from './politiques-ecran.js';
+import { CRANS_RETENUE } from '../textes/acte2.js';
 
 /**
  * (J2, I7) La notion de chaque commande (§ 3.4 ; les noms des notions du monde : 'rendre' pour Rétracter) : l'automate à
@@ -32,6 +33,11 @@ import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from './politiques-ecran.js';
 export const NOTIONS_COMMANDES = Object.freeze({
   appeler: 'appel', remplacer: 'appel', rappeler: 'appel', couper: 'coupe', regler: 'cran', rendre: 'rendre', pousser: 'poussee',
   mordre: 'morsure', traiter: 'traiter',
+  // (J3, lot I2b, partie 5 § 5.3) l'acte II : les notions de la partie 4 (provisoires) ; deplacerCoeur est l'identifiant
+  // du code (DA-9) ; ambition se lit « aide ambition » (DA-8). Les gestes de vouer, fermer, ouvrir, accepter, ambition et
+  // exprimer viennent avec leurs écrans (lots I3 et I4).
+  retenue: 'retenue', vouer: 'citerne', fermer: 'sphincter', ouvrir: 'sphincter', deplacerCoeur: 'deplacerCoeur',
+  accepter: 'troc', ambition: 'ambition', exprimer: 'exprimer',
 });
 /** La notion d'une commande (son type) ; null pour une commande sans notion. */
 export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
@@ -138,11 +144,15 @@ export function auCoeurDe(C, org, x, y) {
  * La page, l'arène ou un test appellent `trame(vue)` à chaque trame lue, après controle.trame(vue).
  * @returns {{ trame: Function, decisions: Function, gestes: Function }}
  */
-export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre', notions = null, decider = null, lieu = null, options = {} } = {}) {
+export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre', notions = null, decider = null, lieu = null, options = {}, parGestes = false } = {}) {
   const hasard = creerHasard(graine), decisions = [], j2 = Array.isArray(notions);
   // (J2) la politique du lieu sur observer() (décision 90 d) ; deciderEcran (Éveil) sinon
   const politiqueJ2 = decider === null && j2 && LIEUX_ECRAN_J2.includes(lieu) ? creerPolitiqueEcran(lieu, options) : null;
   const deciderLieu = decider ?? (politiqueJ2 ? politiqueJ2.decider : deciderEcran);
+  // (J3, lot I2b) `parGestes` : la politique passée (`decider`) se joue comme celle d'un lieu du J2, chaque commande par
+  // ses gestes (jouerJ2), aux mêmes instants (tic 0, fins de pouls, pioche ouverte) ; les politiques des lieux de l'acte II
+  // (lots L, tâche 4) passent par là
+  const gestesJ2 = politiqueJ2 !== null || (parGestes === true && j2);
   const bilan = { decidees: {}, jouees: {}, manques: [], coupes: [] };
   let t = 0, joues = [];
   // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
@@ -331,6 +341,28 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       }
       case 'pioche':
         return bouton('carte', d.carte) && bouton('prendre');
+      // (J3, lot I2b, partie 5 § 3.1) la Retenue : toucher la source du gisement (sa feuille), puis le bouton du cran
+      case 'retenue': {
+        const g = o.flocons.find(f => f.numero === d.gisement), nom = CRANS_RETENUE[d.cran];
+        if (!g || nom === undefined || !ouvrirFeuille(g.x, g.y, f => f.genre === 'gisement' && f.numero === d.gisement)) return false;
+        return bouton(nom);
+      }
+      // (J3, lot I2b, § 3.3) Déplacer le cœur : toucher le cœur (sa feuille), [Déplacer le cœur], toucher la cible,
+      // [Confirmer] si le fantôme est celui voulu (même cœur ; la cible bruitée peut tomber sur une voisine du corps) ; une
+      // cible hors du corps (refus écrit, sans fantôme) est refaite ; 3 essais
+      case 'deplacerCoeur': {
+        const c = C.coeurs[d.coeur];
+        if (!c) return false;
+        for (let k = 0; k < ESSAIS; k++) {
+          const e = controle.etat();
+          if (!(e.feuille?.genre === 'coeur' && e.feuille.rang === d.coeur && !e.fantome)
+            && !ouvrirFeuille(c.x, c.y, f => f.genre === 'coeur' && f.rang === d.coeur)) return false;
+          if (!bouton('deplacerCoeur')) return false;
+          toucher(point(d.x, d.y));
+          if (confirmer(f => f.type === 'deplacerCoeur' && f.coeur === d.coeur)) return true;
+        }
+        return false;
+      }
       default: return false;
     }
   }
@@ -340,14 +372,14 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       joues = [];
       const e = controle.etat();
       // (J2) une décision au tic 0, aux fins de pouls et quand la pioche est ouverte : l'écran n'est observé qu'alors
-      if (politiqueJ2 !== null && !decide(vue.tic) && !e.pioche) return 0;
+      if (gestesJ2 && !decide(vue.tic) && !e.pioche) return 0;
       const o = observer(vue, { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null, j2 });
       deciderLieu(o, decisions);
       // (J2) les seules notions ouvertes : une décision d'une notion fermée n'est pas jouée
       // (la pioche n'est pas une notion : elle se joue toujours)
       if (j2) { let n = 0; for (const d of decisions) if (notionCommande(d) === null || notions.includes(notionCommande(d))) decisions[n++] = d; decisions.length = n; }
       if (decisions.length === 0) return 0;
-      if (politiqueJ2 !== null) {
+      if (gestesJ2) {
         for (const d of decisions) {
           bilan.decidees[d.type] = (bilan.decidees[d.type] ?? 0) + 1;
           if (d.type !== 'pioche') fermer();
