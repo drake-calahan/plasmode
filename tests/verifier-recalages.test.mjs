@@ -114,3 +114,68 @@ test('J3-84 : le registre du dépôt existe, se lit, et npm run verifier appelle
   assert.equal(verifierRecalages({ racine }).erreurs.length, 0);
   assert.match(readFileSync(join(racine, 'tools/construire.mjs'), 'utf8'), /verifier-recalages\.mjs/);
 });
+
+// Lot L2, tâche 1 (« les leviers au registre », J3-84 ; partie 4 § 3 et § 8.2) : le tableau « Leviers » déclare, par lieu,
+// les leviers de recalage du § 3 — le numéro (« (directeur) » pour une règle de lieu), les clés de données qu'il change,
+// son pas et sa borne, sa condition, la décision. Seuils : un levier de données nomme au moins une clé ; un levier
+// directeur cite sa décision (« décision N ») ou dit qu'il va au directeur (« au directeur ») ; un levier n'est déclaré
+// qu'une fois ; pour un lieu livré qui déclare ses leviers, chaque ligne de recalage nomme un levier déclaré et une clé de ce
+// levier. Mutations qui doivent faire échouer l'essai : les clés lues sans ôter les accents graves ; la clé hors du levier
+// acceptée ; le levier directeur sans décision accepté.
+const LEVIERS = `
+## Leviers
+
+| Lieu | Levier | Clés | Pas et borne | Condition | Décision |
+|---|---|---|---|---|---|
+`;
+const ecrireTout = (d, livraisons, lignes, leviers) => writeFileSync(join(d, 'docs/v2/j3/recalages.md'), ENTETE + livraisons + RECALAGES + lignes + LEVIERS + leviers);
+
+test('J3-84 (L2) : lireRegistre lit le tableau « Leviers » (lieu, levier, clés, pas et borne, condition, décision) ; sans tableau, aucun levier', () => {
+  const r = lireRegistre(ENTETE + RECALAGES + LEVIERS
+    + '| carmin | 1 | `gisements[1].richesse10`, `objectif.quantite` | −2 par essai, 8 au plus | si J3-64 manque | — |\n'
+    + '| carmin | 2 (directeur) | — | 1 | si le niveau 3 tombe | au directeur |\n');
+  assert.deepEqual(r.leviers, [
+    { lieu: 'carmin', levier: '1', cles: ['gisements[1].richesse10', 'objectif.quantite'], pas: '−2 par essai, 8 au plus', condition: 'si J3-64 manque', decision: '—' },
+    { lieu: 'carmin', levier: '2 (directeur)', cles: [], pas: '1', condition: 'si le niveau 3 tombe', decision: 'au directeur' },
+  ]);
+  assert.deepEqual(lireRegistre(ENTETE + RECALAGES).leviers, []);
+});
+
+test('J3-84 (L2) : un levier de données nomme ses clés, un levier directeur cite sa décision ou va au directeur, un levier n\'est déclaré qu\'une fois ; chaque recalage d\'un lieu livré qui déclare ses leviers nomme un levier déclaré et une de ses clés', () => {
+  const { d, lieu, commit } = depot();
+  try {
+    const livr = `| carmin | ${commit} | décision 99 |\n`;
+    const lev1 = '| carmin | 1 | `gisements[1].richesse10` | −2 | si J3-64 manque | — |\n';
+    const lev2 = '| carmin | 2 (directeur) | — | 1 | si le niveau 3 tombe | %D |\n';
+    // la déclaration seule (lieu inchangé)
+    ecrireTout(d, livr, '', lev1 + lev2.replace('%D', 'décision 38'));
+    assert.deepEqual(verifierRecalages({ racine: d }), { lieux: 1, cles: 0, erreurs: [] });
+    ecrireTout(d, livr, '', lev1 + lev2.replace('%D', 'au directeur'));
+    assert.deepEqual(verifierRecalages({ racine: d }).erreurs, []);
+    ecrireTout(d, livr, '', lev1 + lev2.replace('%D', '—'));
+    assert.match(verifierRecalages({ racine: d }).erreurs.join('\n'), /carmin : le levier 2 \(directeur\) ne cite pas sa décision/);
+    ecrireTout(d, livr, '', '| carmin | 1 | — | −2 | si J3-64 manque | — |\n');
+    assert.match(verifierRecalages({ racine: d }).erreurs.join('\n'), /carmin : le levier 1 ne nomme aucune clé/);
+    ecrireTout(d, livr, '', lev1 + lev1);
+    assert.match(verifierRecalages({ racine: d }).erreurs.join('\n'), /carmin : le levier 1 est déclaré deux fois/);
+    // un recalage par le levier 1, sur sa clé : passe
+    const l2 = JSON.parse(JSON.stringify(lieu)); l2.gisements[1].richesse10 = 10; l2.objectif.quantite = 90;
+    ecrireLieu(d, l2);
+    const ligneG = '| carmin | 1 | `gisements[1].richesse10` | 12 | 10 | verif-carmin-1 | 1-10 | 10 sur 10 | — |\n';
+    const ligneO = '| carmin | %L | `objectif.quantite` | 100 | 90 | verif-carmin-1 | 1-10 | 10 sur 10 | — |\n';
+    ecrireTout(d, livr, ligneG + ligneO.replace('%L', '1'), lev1 + lev2.replace('%D', 'décision 38'));
+    let r = verifierRecalages({ racine: d });
+    assert.equal(r.erreurs.length, 1, r.erreurs.join('\n'));
+    assert.match(r.erreurs[0], /carmin : la clé objectif\.quantite n'est pas une clé du levier 1/);
+    ecrireTout(d, livr, ligneG + ligneO.replace('%L', '3'), lev1 + lev2.replace('%D', 'décision 38'));
+    r = verifierRecalages({ racine: d });
+    assert.equal(r.erreurs.length, 1, r.erreurs.join('\n'));
+    assert.match(r.erreurs[0], /carmin : la clé objectif\.quantite change par le levier 3, qui n'est pas déclaré/);
+    // la clé déclarée au levier : tout passe
+    ecrireTout(d, livr, ligneG + ligneO.replace('%L', '1'), '| carmin | 1 | `gisements[1].richesse10`, `objectif.quantite` | −2 | si J3-64 manque | — |\n' + lev2.replace('%D', 'décision 38'));
+    assert.deepEqual(verifierRecalages({ racine: d }), { lieux: 1, cles: 2, erreurs: [] });
+    // un lieu sans leviers déclarés garde la règle d'avant (le tableau « Recalages » seul)
+    ecrireTout(d, livr, ligneG + ligneO.replace('%L', '3'), '| dedale | 1 | `x` | 1 | — | — |\n');
+    assert.deepEqual(verifierRecalages({ racine: d }).erreurs, []);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});

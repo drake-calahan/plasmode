@@ -218,3 +218,26 @@ test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène 
   assert.equal(fermerNotion(lieuRivale({ notion: 'bouche' }), 'bouche').auJoueur, true, 'bouche');
   assert.equal(notionDeCommande({ type: 'inconnue' }), null);
 });
+
+// Lot L2, tâche 1 (cahier du J3, partie 4 § 5 et § 8.3) : les données d'un lieu présentes ne le livrent pas. L'arène joue
+// un lieu dès que ses données sont là (le relevé de son lot en a besoin) ; `npm run verifier-ecran` (J3-100) et ce qui
+// attend un lieu livré lisent lieuLivre : ses données chargeables ET sa ligne au tableau « Livraisons » du registre des
+// recalages (docs/v2/j3/recalages.md, J3-84), que le lot de livraison remplit. Mutations qui doivent faire échouer
+// l'essai : lieuLivre réduit à lieuChargeable ; la ligne de livraison lue sans les données.
+test('L2 (1) : lieuLivre — un lieu est livré quand ses données sont chargeables et que le registre des recalages porte sa livraison ; les données seules ne suffisent pas', async () => {
+  const { lieuLivre, lieuChargeable } = await import('../tools/arene-acte2.mjs');
+  assert.equal(typeof lieuLivre, 'function', 'lieuLivre exporté par tools/arene-acte2.mjs');
+  const registre = livraisons => `# Registre\n\n## Livraisons\n\n| Lieu | Commit de livraison | Décision |\n|---|---|---|\n${livraisons}\n## Recalages\n\n| Lieu | Levier | Clé | Avant | Après | Essai | Graines | Verdict | Décision |\n|---|---|---|---|---|---|---|---|---|\n`;
+  const charge = LIEUX_ACTE_II.find(n => lieuChargeable(n)), absent = LIEUX_ACTE_II.find(n => !lieuChargeable(n));
+  assert.ok(absent, 'un lieu de l\'acte II au moins sans données');
+  assert.equal(lieuLivre(absent, { texte: registre(`| ${absent} | abc1234 | décision 999 |\n`) }), false, 'une livraison sans données ne livre pas');
+  if (charge) {
+    assert.equal(lieuLivre(charge, { texte: registre('') }), false, `${charge} : des données sans livraison au registre ne livrent pas`);
+    assert.equal(lieuLivre(charge, { texte: registre(`| ${charge} | abc1234 | décision 999 |\n`) }), true, `${charge} : données et livraison`);
+  }
+  // le registre du dépôt (par défaut) : livré si et seulement si chargeable et inscrit au tableau « Livraisons »
+  const { lireRegistre } = await import('../tools/verifier-recalages.mjs');
+  const { readFileSync } = await import('node:fs');
+  const inscrits = lireRegistre(readFileSync(path.join(RACINE, 'docs/v2/j3/recalages.md'), 'utf8')).livraisons.map(l => l.lieu);
+  for (const n of LIEUX_ACTE_II) assert.equal(lieuLivre(n), lieuChargeable(n) && inscrits.includes(n), n);
+});

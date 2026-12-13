@@ -30,6 +30,8 @@ import * as SOL from '../src/logique/sol.js';
 const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const LIEUX = ['eveil', 'detour', 'contact', 'lampe'];
 const NOTIONS = () => lire('notions');
+// les lignes de la table des lieux de l'acte I (J2-50 ; refonte du lot L2 du J3, voir l'essai J2-50)
+const ACTE_I = T => ({ ...T, lieux: T.lieux.filter(l => LIEUX.includes(l.nom)) });
 const TOUTES_NOTIONS = [...new Set([...NOTIONS_J1, ...NOTIONS_J2, 'deplacerCoeur', 'phaseRelais'])];
 
 // la distance du § 0 (chanfrein 5-7) : max + 0,4·min
@@ -54,8 +56,14 @@ const REGLES_DU_CODE = Object.freeze({
 // reportée à l'acte II (Poussée à Carmin, lot L3 ; cran à Trois cœurs, lot L6 ; mesurées par J3-71), et la table
 // NECESSITES_REPORTEES du chargeur le dit. Forme d'avant 66 : chaque notion neuve, sans exception, « avec sa phrase, son
 // critère (J1-xx ou J2-xx) et une règle du lieu » ; le Détour portait cran ['J2-33', 'J2-41'] et poussee ['J2-33', 'J2-41'].
+// Refondu au lot L2 du J3 (tâche 1, ligne du Dédale de J3-60 (3)) : notions.json porte désormais des lignes de l'acte II
+// (partie 4 § 5, J3-60 (3) : « six lignes neuves », mesurées par des critères J3) ; J2-50 est un critère des lieux de
+// l'acte I, et l'essai se lit sur leurs lignes (ACTE_I : les lignes des lieux de LIEUX, en tête de la table). Les lignes de
+// l'acte II sont éprouvées par tests/lieux-acte2.test.mjs (J3-60 (3)). Forme d'avant : `const T = NOTIONS();` (toutes les
+// lignes) et « assert.deepEqual(T.lieux.map(l => l.nom), LIEUX, 'un lieu par rang, dans l'ordre de la campagne') ».
 test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune avec sa phrase, son critère et une règle du lieu qui existe', () => {
-  const T = NOTIONS();
+  const T = ACTE_I(NOTIONS());
+  assert.deepEqual(NOTIONS().lieux.slice(0, LIEUX.length).map(l => l.nom), LIEUX, 'les lieux de l\'acte I en tête de la table');
   assert.deepEqual(JSON.parse(JSON.stringify(NECESSITES_REPORTEES)), {
     detour: {
       cran: { decision: '66 du J3', lieu: 'troiscoeurs', lot: 'L6', critere: 'J3-71' },
@@ -165,8 +173,11 @@ test('décision 66 du J3 : la table refuse une phrase ou un critère pour une no
   }
 });
 
+// Refondu au lot L2 du J3 (comme l'essai J2-50 ci-dessus) : sur les lignes de l'acte I (ACTE_I) ; l'égalité des notions
+// cumulées d'un lieu de l'acte II attend les lignes de Carmin à Trois cœurs (lots L3 à L6) et se lit dans
+// tests/lieux-acte2.test.mjs (J3-60 (3)). Forme d'avant : `const T = NOTIONS();` (toutes les lignes de la table).
 test('J2-50 : chaque lieu ouvre exactement les notions et les aides cumulées de la table ; une notion ouverte le reste ; exprimer reste fermée', () => {
-  const T = NOTIONS();
+  const T = ACTE_I(NOTIONS());
   let notions = [], aides = [];
   for (const l of T.lieux) {
     notions = [...notions, ...l.neuves]; aides = [...aides, ...l.aides];

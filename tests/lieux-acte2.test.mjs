@@ -16,7 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { chargerLieu, verifierLieu, AMBITIONS_RESERVE, LENTILLES } from '../src/logique/lieux/charger.js';
+import { chargerLieu, verifierLieu, verifierNotions, AMBITIONS_RESERVE, LENTILLES } from '../src/logique/lieux/charger.js';
 import { empreinteMonde } from '../src/logique/monde.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 
@@ -165,4 +165,129 @@ test('J3-60 : les lieux de l\'acte II présents au dépôt (aucun à L1) se char
     assert.equal(d.rang, 4 + r, `${nom} : rang ${4 + r}`);
     for (const graine of [1, 2]) assert.equal(chargerLieu(d, { graine }).organismes[1].n, 40, `${nom}, graine ${graine}`);
   }
+});
+
+// ------------------------------------------------------------------------------------------------- Le dédale (lot L2)
+// J3-60, ligne du Dédale (lot L2, tâche 1 « relevé et données » ; partie 4 § 3.5 « Lieu 9, Le dédale » ; § 5 ; § 8.1) :
+// les points (1), (3), (4), (5), (6), (7) et (8) sur src/logique/lieux/dedale.json, et les repères du § 3.5 (longueurs
+// mesurées par le script de géométrie du cahier, rejouées ici sur la grille chargée avec la distance du § 0 du modèle :
+// 8 voisines, diagonale fermée si une cellule de coin est un mur, comme longueursSortie de objectifs-acte2.js).
+// Mutations qui doivent faire échouer ces essais : une brèche déplacée (longueurs), un gisement déplacé ou mal dosé, une
+// ambition 3 ou 4 sans rivale, un rang autre que 8, une phrase de nécessité qui n'est pas celle de la conception (l. 802
+// à 812), une notion de la table absente du lieu.
+const PAS_DEDALE = (m, x0, y0) => {
+  const { mur, voisin, pasX, pasY, N } = m, d = new Int32Array(N).fill(-1), f = new Int32Array(N);
+  let a = 0, b = 0; d[y0 * m.L + x0] = 0; f[b++] = y0 * m.L + x0;
+  while (a < b) {
+    const i = f[a++];
+    for (let k = 0; k < 8; k++) {
+      const j = i + voisin[k];
+      if (j < 0 || j >= N || d[j] >= 0 || (mur[j] | mur[i + pasX[k]] | mur[i + pasY[k]]) !== 0) continue;
+      d[j] = d[i] + 1; f[b++] = j;
+    }
+  }
+  return d;
+};
+
+test('J3-60 (1) et (8), Le dédale : dedale.json se charge aux graines 1 et 2 (même empreinte à la même graine), goutte de 40, 3 jetons, trésor 0, rang 8 de LIEUX_ACTE_II, maille 124 × 124 de boîte ronde (62, 62, 60)', () => {
+  const d = lireJSON('dedale');
+  assert.equal(verifierLieu(d), true);
+  assert.equal(d.rang, 4 + LIEUX_ACTE_II.indexOf('dedale'));
+  assert.equal(d.rang, 8);
+  assert.deepEqual([d.nom, d.acte, d.nutriments, d.largeur, d.hauteur, d.refLieu, d.fin], ['dedale', 2, 2, 124, 124, 300, 7200]);
+  assert.deepEqual(d.murs.boiteRonde, { cx: 62, cy: 62, rayon: 60 });
+  assert.deepEqual(d.rivales, []);
+  assert.deepEqual(d.observateur, LABORANTIN, 'le laborantin commun du § 2.2 (sans « abri », Choix du lot L1)');
+  const e = [];
+  for (const graine of [1, 2]) {
+    const a = chargerLieu(lireJSON('dedale'), { graine }), b = chargerLieu(lireJSON('dedale'), { graine });
+    assert.equal(empreinteMonde(a), empreinteMonde(b), `graine ${graine} : deux chargements, même empreinte`);
+    e.push(empreinteMonde(a));
+    const j = a.organismes[1];
+    assert.equal(j.n, 40, 'goutte de 40');
+    assert.equal(j.etat.jetons.length, 3);
+    for (const H of j.etat.coeurs) assert.deepEqual([...H.tresor], [0, 0], 'trésor 0 en S et en P (décision 5)');
+    assert.equal(a.organismes.length, 2, 'aucune rivale');
+  }
+  assert.notEqual(e[0], e[1]);
+});
+
+test('J3-60 (5), Le dédale : le plus court chemin à pied du départ au premier pas hors du disque de rayon 42 vaut 151 pas (borne 150 à 158), en (103, 72) ; repères du § 3.5 (b1 30, b2 81, G3 158, G5 202, G4 221, G6 263)', async () => {
+  const { longueursSortie } = await import('../src/logique/lieux/objectifs-acte2.js');
+  const d = lireJSON('dedale'), m = chargerLieu(d, { graine: 1 }), L = m.L;
+  assert.deepEqual(d.objectif, { type: 'sortie', zone: { cx: 62, cy: 62, rayon: 42 } });
+  assert.deepEqual(d.objectifVariante, { type: 'sortie', zone: { cx: 62, cy: 62, rayon: 42 }, avant: 6300 });
+  const l0 = longueursSortie(m, d.objectif.zone)[d.depart.y * L + d.depart.x];
+  assert.ok(l0 >= 150 && l0 <= 158, `L0 ${l0} (150 à 158)`);
+  assert.equal(l0, 151, 'le script du § 3.5');
+  // la même mesure par un parcours depuis le départ : le premier pas hors du disque, et sa cellule
+  const p = PAS_DEDALE(m, d.depart.x, d.depart.y);
+  let best = Infinity, cel = -1;
+  for (let i = 0; i < m.N; i++) {
+    if (p[i] < 0) continue;
+    const dx = i % L - 62, dy = ((i / L) | 0) - 62;
+    if (dx * dx + dy * dy > 42 * 42 && p[i] < best) { best = p[i]; cel = i; }
+  }
+  assert.equal(best, 151);
+  assert.deepEqual([cel % L, (cel / L) | 0], [103, 72]);
+  const attendu = { 0: 0, 1: 30, 2: 81, 3: 158, 4: 221, 5: 202, 6: 263 };
+  for (const g of d.gisements) assert.equal(p[g.y * L + g.x], attendu[g.numero], `gisement ${g.numero} : ${p[g.y * L + g.x]} pas`);
+});
+
+test('J3-60 (6), Le dédale : chaque gisement est dans la boîte, son disque de rayon 2 est libre de mur (13 cellules) ; quantités du § 3.5 (299, 1 404 et 988 S)', () => {
+  const d = lireJSON('dedale'), m = chargerLieu(d, { graine: 1 }), L = m.L;
+  const quantite = { 0: 299, 1: 299, 2: 299, 3: 1404, 4: 988, 5: 988, 6: 988 }, richesse = { 3: 20 };
+  assert.deepEqual(d.gisements.map(g => g.numero), [0, 1, 2, 3, 4, 5, 6]);
+  for (const g of d.gisements) {
+    let cellules = 0;
+    for (let y = g.y - g.rayon; y <= g.y + g.rayon; y++) for (let x = g.x - g.rayon; x <= g.x + g.rayon; x++) {
+      if ((x - g.x) ** 2 + (y - g.y) ** 2 > g.rayon * g.rayon) continue;
+      assert.ok((x - 62) ** 2 + (y - 62) ** 2 < 60 * 60, `gisement ${g.numero} : (${x}, ${y}) dans la boîte`);
+      assert.equal(m.mur[y * L + x], 0, `gisement ${g.numero} : (${x}, ${y}) libre de mur`);
+      cellules++;
+    }
+    assert.equal(cellules, 13);
+    assert.equal(cellules * g.parCellule, quantite[g.numero], `gisement ${g.numero} : quantité`);
+    assert.equal(g.richesse10, richesse[g.numero] ?? 15);
+    assert.equal(g.odorat, 6);
+  }
+});
+
+test('J3-60 (4) et (7), Le dédale : aucune métrique ne nomme une notion ; ambitions [1, 5, 6, 7, 8] dans la réserve, sans Affamer ni Bon voisin (aucune rivale) ; notions, aides, actes, lentilles et marques du § 3.5', () => {
+  const d = lireJSON('dedale');
+  const interdits = new Set([...d.notions, ...d.aides]);
+  const noms = v => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(noms) : v && typeof v === 'object' ? Object.entries(v).flatMap(([c, x]) => [c, ...noms(x)]) : []);
+  for (const champ of ['objectif', 'objectifVariante']) for (const n of noms(d[champ])) assert.ok(!interdits.has(n), `${champ} nomme ${n}`);
+  assert.deepEqual(d.ambitions, [1, 5, 6, 7, 8]);
+  assert.ok(d.ambitions.every(a => AMBITIONS_RESERVE.includes(a)) && !d.ambitions.includes(3) && !d.ambitions.includes(4));
+  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur']);
+  assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition', 'tribut', 'fusionner']);
+  assert.deepEqual(d.actes, ['devorer', 'epargner', 'troc', 'pacte', 'tribut', 'fusionner']);
+  assert.deepEqual(d.lentilles, ['flux', 'solidite', 'besoins', 'traces', 'tracesComplete']);
+  assert.deepEqual(d.marquesOffertes, [1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 18]);
+  assert.deepEqual([d.pioche, d.curiositeDepart, d.vigilanceDepart, d.longueurCible10, d.goutte], [true, 1, 0, 35, 40]);
+  assert.deepEqual(d.zonesCachees, []);
+  assert.equal(d.plafond, undefined, 'plafond du trésor : le défaut de l\'acte II, 120 S (§ 3.5)');
+});
+
+test('J3-60 (3), Le dédale : notions.json porte la ligne du Dédale (deplacerCoeur neuve, aucune aide neuve), la phrase de nécessité de la conception, ses critères (J3-73, J3-58) et sa règle (chemin dans dedale.json) ; la table reste valide', () => {
+  const T = lireJSON('notions'), l = T.lieux.find(x => x.nom === 'dedale');
+  assert.ok(l, 'la ligne du Dédale');
+  assert.deepEqual([l.neuves, l.aides], [['deplacerCoeur'], []]);
+  assert.equal(l.necessite.deplacerCoeur, 'La faim seule met 15 min ; couper refuse la cellule du cœur. Seul compte le cœur de départ : sa mort perd le lieu, même si un relais devient coeurs[0]. Un cœur provisoire ne compte jamais');
+  assert.deepEqual(l.criteres.deplacerCoeur, ['J3-73', 'J3-58']);
+  const d = lireJSON('dedale'), chemin = l.regles.deplacerCoeur;
+  const v = chemin.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), d);
+  assert.ok(Array.isArray(v) && v.length > 0, `la règle « ${chemin} » existe dans dedale.json`);
+  assert.ok(l.neuves.every(n => d.notions.includes(n)), 'la notion neuve est ouverte au Dédale');
+  // les lignes de l'acte II viennent après celles de l'acte I, dans l'ordre de LIEUX_ACTE_II
+  const noms = T.lieux.map(x => x.nom), acteII = noms.filter(n => LIEUX_ACTE_II.includes(n));
+  assert.deepEqual(acteII, LIEUX_ACTE_II.filter(n => acteII.includes(n)));
+  assert.ok(noms.indexOf('dedale') > noms.indexOf('lampe'));
+  // les notions cumulées de la table jusqu'au Dédale sont ouvertes au Dédale (égalité quand les lignes de Carmin à Trois
+  // cœurs seront là, lots L3 à L6)
+  const cumul = T.lieux.slice(0, noms.indexOf('dedale') + 1).flatMap(x => x.neuves);
+  for (const n of cumul) assert.ok(d.notions.includes(n), `${n} ouverte au Dédale`);
+  if (['carmin', 'merdesel', 'fievre', 'troiscoeurs'].every(n => noms.includes(n))) assert.deepEqual(d.notions, cumul);
+  assert.equal(verifierNotions(T), true);
 });
