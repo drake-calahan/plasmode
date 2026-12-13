@@ -19,10 +19,10 @@
 //   conductance réduite par le transport : il n'a aucune règle propre au Sphincter » (§ 2.4). **Choix** (au directeur) :
 //   l'étiquette qu'emporte une arête est q_e·min(facteurG_i ; facteurG_j), le facteur de conductance des organes
 //   (organes/organes.js) que le transport lit aussi (× 0,02 fermé, × 0,8 ouvert, 1 ailleurs) ; la matière, elle, suit le
-//   flux du transport. Raison, mesurée (lot-r4.md) : sur une ligne en série vers le cœur, g × 0,02 ne réduit le flux de
-//   l'arête que d'environ 40 % (le gradient monte), et la croissance logistique (× e^6 en 1 200 tics) amplifie toute
-//   fuite : avec le flux seul, ι en aval passe 0,05 dans 10 graines sur 10 (point 5 de J3-22) ; avec le facteur, ι en
-//   aval reste sous 5e-4. LECTURE_PHAGE.facteurG = 0 rend la lecture du flux seul.
+//   flux du transport. Raison, mesurée (lot-r4.md § 5.2) : sur une ligne en série vers le cœur, g × 0,02 ne réduit le flux
+//   moyen de l'arête 20 → 21 que de 33 % (1,30e-2 → 8,74e-3 par tic ; le gradient monte), et la croissance logistique
+//   (× e^6 en 1 200 tics) amplifie toute fuite : avec le flux seul, ι en aval passe 0,05 dans 10 graines sur 10 (point
+//   5 de J3-22) ; avec le facteur, ι en aval reste sous 5e-4. LECTURE_PHAGE.facteurG = 0 rend la lecture du flux seul.
 //
 // **Choix** du lot (portés au directeur, docs/v2/j3/lot-r4.md) :
 // - σ_i,k est le stock mobile (capacite·m + capaciteVeine·vol)·φ de la cellule ; σ_i (dans f_i et q_e) est celui du

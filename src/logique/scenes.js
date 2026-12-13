@@ -760,13 +760,18 @@ export const LIGNE_PHAGE = Object.freeze({ y: 4, x0: 4, n: 40 });
  * (aucune passe ne réécrit le score du site fabriqué) ; toute la maille en murs sauf la ligne y = 4, x de 4 à 43 (les
  * cellules 1 à 40) ; la colonie infectée sous les cellules 1 à 3 (gisement de P de rayon 1 en (5, 4) : seules ses trois
  * cases libres comptent ; colonie de K_col 120, taux 0,15 par pouls, N0 = 120 à parts égales, comme sceneColonie ; Retenue
- * du joueur en Piller), et ces trois cellules sont les sources du Phage ; un gisement de S inépuisable (1e7 S par case,
- * richesse 1,5) sous les cellules 38 à 40, le cœur sur la cellule 40 (43, 4) ; l'organisme (joueur, sans exploratrice)
+ * du joueur en Piller), et ces trois cellules sont les sources du Phage ; un gisement de S de 100 S par case (richesse 1,5)
+ * sous les cellules 38 à 40, le cœur sur la cellule 40 (43, 4) ; l'organisme (joueur, sans exploratrice)
  * tient les 40 cellules, biomasse 1, φ 0,8 et réserves à 50 % pour les deux nutriments. `sphincter` : un site de
  * Sphincter (Pont fabriqué, une cellule, la cellule 20 en (23, 4)), actif, son tissu organe posé, score ρ_pont 1, fermé
  * au tic 0 par basculerSphincter (le drapeau de la partie 3, organes/vouer.js) ; sinon aucun site. Notions : sphincter.
  * @returns {{ monde, org, cellules, site }} cellules : les 40 indices de la ligne, de la cellule 1 à la 40 ; site : le
  * rang du site du Sphincter (−1 sans).
+ * (Corrigé après contre-r4.md, m3. Forme d'avant : un gisement de S « inépuisable », `quantite: 1e7` par case ; la matière
+ * de S au départ valait alors 30 000 086,4, et l'écart relatif de 1e-12 des essais de matière (J3-22 (3), J3-38 (a))
+ * laissait passer 3e-5 S. L'absorption ne lit pas la quantité du sol tant qu'il en reste (transport.js) : les cellules 38 à
+ * 40 en prennent 16 à 18 S chacune en 1 200 tics (graines 1 à 10), et les empreintes de ι au tic 1 200 sont les mêmes
+ * qu'avec 1e7 ; à 100 S par case, le gisement tient environ 6 000 tics, et la matière de S au départ vaut 386,4.)
  */
 export function scenePhage({ graine = 1, sphincter = false, bruitLongueur = 0.15 } = {}) {
   const W = 48, H = 8, { y: Y, x0: X0, n: NL } = LIGNE_PHAGE;
@@ -779,7 +784,7 @@ export function scenePhage({ graine = 1, sphincter = false, bruitLongueur = 0.15
   for (let i = 0; i < monde.N; i++) if (!libre[i]) monde.mur[i] = 1;
   const colonie = poserGisement(monde, { k: 1, x: X0 + 1, y: Y, rayon: 1, quantite: 120 / 3, richesse: 1.5, odorat: 0 });
   poserColonie(monde, colonie, { capacite: 120, taux: 0.15 });
-  poserGisement(monde, { k: 0, x: X0 + NL - 2, y: Y, rayon: 1, quantite: 1e7, richesse: 1.5, odorat: 0 });
+  poserGisement(monde, { k: 0, x: X0 + NL - 2, y: Y, rayon: 1, quantite: 100, richesse: 1.5, odorat: 0 });
   installerPhage(monde, { source: [0, 1, 2].map(n => ({ x: X0 + n, y: Y })) });
   const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } });
   peupler(monde, org, cellules, { m: 1, phi: 0.8, psi: 0.5 });
