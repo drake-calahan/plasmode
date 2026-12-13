@@ -46,7 +46,7 @@ const MUTATIONS = [
   ['X13', 'une greffe choisie ou offerte va toujours à la case 0', EXPR,
     '  return org.greffes[0] === 0 ? 0 : org.greffes[1] === 0 ? 1 : 0;', '  return 0;', E2],
   ['X14', 'le bit d\'une greffe décalé d\'un rang', 'src/logique/evolution/acquis.js',
-    'return Number.isInteger(n) && n <= 7 ? 2 ** (23 + n) : 0;', 'return Number.isInteger(n) && n <= 7 ? 2 ** (24 + n) : 0;', E2],
+    'return Number.isInteger(n) && n <= 7 ? 1 << (23 + n) : 0;', 'return Number.isInteger(n) && n <= 7 ? 1 << (24 + n) : 0;', E2],
   ['X15', 'au paiement, le refus d\'exclusion n\'est pas publié', EXPR,
     "    if (exclue(org, X)) { J.expressionEnAttente = null; refuser(monde, EXPRIMER, o, 'greffe exclue'); continue; }", '    if (exclue(org, X)) { J.expressionEnAttente = null; continue; }', E2],
   ['X16', 'au paiement, l\'attente exclue reste posée (le refus revient à chaque pouls)', EXPR,

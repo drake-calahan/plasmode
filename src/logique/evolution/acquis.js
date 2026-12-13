@@ -10,11 +10,11 @@
 export function bitCarte(carte) {
   if (carte.greffe !== undefined && carte.greffe > 0) {
     const n = carte.greffe;
-    return Number.isInteger(n) && n <= 7 ? 2 ** (23 + n) : 0;
+    return Number.isInteger(n) && n <= 7 ? 1 << (23 + n) : 0;
   }
   const l = carte.locus, a = carte.allele;
   if (!(Number.isInteger(l) && l >= 0 && l < 8 && Number.isInteger(a) && a >= 1 && a <= 3)) return 0;
-  return 2 ** (3 * l + a - 1);
+  return 1 << (3 * l + a - 1); // décalage entier (au plus 30 : reste positif ; `**` est refusé par construire.mjs)
 }
 
 /** La carte est-elle acquise par `org` ? Le sauvage l'est toujours. */
