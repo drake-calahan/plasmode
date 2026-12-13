@@ -335,3 +335,18 @@ test('J3-91 (Soin) : [Nourrir d\'abord] sur la feuille d\'un site — 2 touchers
   assert.equal(sans.ctl.bouton('nourrir'), false, 'sans la notion soin');
   assert.deepEqual([hors.soumis, sansJeton.soumis, sans.soumis], [[], [], []]);
 });
+
+// Ajout après la sonde mutations-i3 (S2 survivait : le germe de SITES_GESTES n'a pas de carte, et l'essai plus haut ne
+// voyait que « carte absente ») : un germe dont la ligne du champ 41 porte des cartes (sites-organe.js garde les cartes
+// d'un site non voué à chaque pouls) n'est pas voué non plus — vouer attend un site mûr (partie 3 § 5).
+test('J3-91 (vouer) : un germe qui porte des cartes au champ 41 est refusé', () => {
+  const avant = [...SITES_GESTES[0]];
+  SITES_GESTES[0] = [4, TS.pont, 6, 5, 4, 0, 0, 0, 1, 4, 0, 500, 400, 0, -1, 0];   // germe, Citerne et Bouche en cartes
+  try {
+    const b = bancSites();
+    b.toucher(6, 5);
+    assert.deepEqual([b.ctl.etat().feuille?.genre, b.ctl.etat().feuille?.numero], ['site', 0], 'la feuille du germe');
+    assert.equal(b.ctl.bouton('vouer', 0), false, 'germe : vouer refusé');
+    assert.deepEqual([b.soumis, b.lances], [[], []]);
+  } finally { SITES_GESTES[0] = avant; }
+});
