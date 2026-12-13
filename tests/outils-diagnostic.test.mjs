@@ -1044,7 +1044,9 @@ test('fumée : tools/sondes/mutations-r4.mjs (lot R4) porte P1 à P16, trouve ch
   const r = noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), Array.from({ length: 16 }, (_, k) => `P${k + 1}`));
+  // (refondu après contre-r4.md : la forme d'avant, `assert.deepEqual(l.map(x => x.id), Array.from({ length: 16 }, (_, k) =>
+  // \`P${k + 1}\`))`, voulait P1 à P16 et rien d'autre ; P17 à P22 s'y ajoutent, l'essai suivant les compte)
+  assert.deepEqual(l.slice(0, 16).map(x => x.id), Array.from({ length: 16 }, (_, k) => `P${k + 1}`));
   assert.match(l[0].nom, /f_i ôté de q_e/, 'P1 : la mutation nommée par la partie 2 § 6.1');
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
@@ -1055,6 +1057,17 @@ test('fumée : tools/sondes/mutations-r4.mjs (lot R4) porte P1 à P16, trouve ch
   assert.equal(noeud(['tools/sondes/mutations-r4.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// (ajout après contre-r4.md : les mutations C8 à C11 de la contre-épreuve, qui survivaient, et la mutation qui sépare les
+// graines au point 6 (m1) ; chacune est prise par un essai neuf de tests/phage.test.mjs ou tests/rivales-matiere.test.mjs)
+test('fumée : tools/sondes/mutations-r4.mjs porte aussi P17 à P22 (contre-r4.md : C8, C9, C10, C11, σ du début, graines du point 6), et P19 joue l\'essai de J3-38 (a)', () => {
+  const r = noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 22 }, (_, k) => `P${k + 1}`));
+  for (const x of l.slice(16)) assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  assert.ok(l[18].essais.includes('tests/rivales-matiere.test.mjs'), 'P19 (fuite de matière) joue J3-38 (a)');
 });
 
 test('fumée : tools/sondes/phage-r4.mjs (lot R4) joue une graine de scenePhage, avec et sans Sphincter, et rend une ligne par partie et un bilan', () => {

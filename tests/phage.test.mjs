@@ -34,7 +34,8 @@ import { scenePhage, LIGNE_PHAGE } from '../src/logique/scenes.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { tailleTrame, disposition, EVENEMENTS } from '../src/logique/trame-format.js';
-import { PHAGE, marquerMortsPhage, travailPhage, cumulerFlux } from '../src/logique/rivales/phage.js';
+import { PHAGE, marquerMortsPhage, travailPhage, cumulerFlux, preparerPhage, propagerPhage } from '../src/logique/rivales/phage.js';
+import { naitre } from '../src/logique/corps.js';
 
 const GRAINES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const TICS = 1200;
@@ -89,7 +90,7 @@ function jouer(graine, sphincter) {
   }
   const ligne = new Array(K).fill(0);
   for (let id = 1; id < monde.organismes.length; id++) { const o = monde.organismes[id]; for (let k = 0; k < K; k++) ligne[k] += o.etatJ2.mortPhage[k]; }
-  return { pire1, pire1Regle, pireArete, pireEtiquette, hors, horsDetail, pireMatiere, mortes, nMortes, ligne, aval: avalMax, avalTic, evenements, cellulesEvenement };
+  return { pire1, pire1Regle, pireArete, pireEtiquette, hors, horsDetail, pireMatiere, depart, mortes, nMortes, ligne, aval: avalMax, avalTic, evenements, cellulesEvenement };
 }
 
 const parties = new Map();
@@ -123,6 +124,10 @@ test('J3-22 (3) : la matière est exacte, et la ligne « Mort par Phage » égal
     const r = partie(g, s);
     for (let k = 0; k < 2; k++) {
       assert.ok(r.pireMatiere[k] <= 1e-12, `graine ${g}, Sphincter ${s}, k ${k} : écart relatif de matière ${r.pireMatiere[k]}`);
+      // (ajout après contre-r4.md, m3 : avec 1e7 S par case de gisement, la matière de S au départ valait 30 000 086,4 et
+      // l'écart relatif de 1e-12 laissait passer 3e-5 S, et une fuite de 1e-9 S par tic ; l'écart se rapporte à une matière
+      // à l'échelle de la scène)
+      assert.ok(r.depart[k] <= 1000, `graine ${g}, Sphincter ${s}, k ${k} : matière de départ ${r.depart[k]} (au plus 1 000, sinon l'écart relatif est dilué)`);
       assert.ok(Math.abs(r.ligne[k] - r.mortes[k]) <= 1e-9 * Math.max(1, r.mortes[k]), `graine ${g}, Sphincter ${s}, k ${k} : ligne ${r.ligne[k]}, cellules mortes ${r.mortes[k]}`);
     }
     assert.ok(r.nMortes >= 3, `graine ${g}, Sphincter ${s} : des morts du Phage (${r.nMortes})`);
@@ -213,22 +218,35 @@ test('J3-22 (5) : avec le Sphincter fermé, ι en aval (cellules 21 à 40) reste
   }
 });
 
-// la partie de tests/aides/phage.mjs dans un processus à part ; rend sa ligne JSON
-function jouerAPart(T, graine, sphincter) {
+// les 20 parties de tests/aides/phage.mjs (mode serie) dans un processus à part ; rend leur liste
+function serieAPart(T) {
   return new Promise((ok, ko) => {
-    const p = spawn('nice', ['-n', '19', process.execPath, fileURLToPath(new URL('./aides/phage.mjs', import.meta.url)), String(T), String(graine), sphincter ? '1' : '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn('nice', ['-n', '19', process.execPath, fileURLToPath(new URL('./aides/phage.mjs', import.meta.url)), 'serie', String(T)], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
     p.on('close', code => (code === 0 ? ok(JSON.parse(out.trim().split('\n').pop())) : ko(new Error(`code ${code} : ${err}`))));
   });
 }
 
+// Refondu après contre-r4.md, m1. Forme d'avant (lot R4, 34305c4) : la graine 1 seule, avec et sans Sphincter, deux
+// processus (jouerAPart) comparés par leur relevé du tic 1 200 (empreintes de ι, de tPhage et du monde) ; or la règle de
+// J3-22 dit graines 1 à 10, et tPhage est nul sur toute la maille au tic 1 200 dans les 20 parties, si bien que son
+// empreinte n'éprouvait rien. Forme neuve : graines 1 à 10, avec et sans Sphincter, deux processus (serieAPart) qui
+// jouent chacun les 20 parties ; on compare le relevé du tic 1 200 (les assertions d'avant), celui du tic 20 (les trois
+// sources y ont tPhage = 20) et la suite des empreintes de ι et de tPhage à chaque tic (tPhage non nul aux tics 1 à 29,
+// et, sans Sphincter, de 1 044 à 1 174 selon la graine).
 test('J3-22 (6) : deux processus donnent la même empreinte de ι et de tPhage à 1 200 tics (avec et sans Sphincter)', async () => {
-  for (const s of [false, true]) {
-    const [a, b] = await Promise.all([jouerAPart(TICS, 1, s), jouerAPart(TICS, 1, s)]);
+  const [A, B] = await Promise.all([serieAPart(TICS), serieAPart(TICS)]);
+  assert.equal(A.length, 20, 'graines 1 à 10, sans et avec Sphincter');
+  for (let n = 0; n < A.length; n++) {
+    const a = A[n], b = B[n], s = a.sphincter, g = a.graine;
+    assert.equal(g, 1 + (n >> 1)); assert.equal(s, (n & 1) === 1);
     assert.equal(a.tic, TICS);
-    assert.deepEqual(a, b, `Sphincter ${s} : deux processus`);
-    assert.ok(a.infectees > 0 && a.max > 0, `Sphincter ${s} : de l'étiquette à 1 200 tics (${a.infectees} cellules)`);
+    assert.deepEqual(a, b, `graine ${g}, Sphincter ${s} : deux processus`);
+    assert.ok(a.infectees > 0 && a.max > 0, `graine ${g}, Sphincter ${s} : de l'étiquette à 1 200 tics (${a.infectees} cellules)`);
+    assert.equal(a.t20.tic, 20);
+    assert.ok(a.t20.tPhageNonNuls > 0, `graine ${g}, Sphincter ${s} : tPhage non nul au tic 20 (${a.t20.tPhageNonNuls} cellules)`);
+    assert.ok(a.ticsTPhage >= 29, `graine ${g}, Sphincter ${s} : tPhage non nul à ${a.ticsTPhage} tics`);
   }
 });
 
@@ -269,4 +287,87 @@ test('J3-22 (trame) : champ 40 = round(255·ι) sur les cellules révélées du 
   assert.ok(vues > 0 && infectees > 0, `des cellules vues (${vues}) et infectées (${infectees})`);
   assert.equal(ph[cachee], 0, 'une cellule cachée : 0');
   assert.ok(cellules.length === LIGNE_PHAGE.n);
+});
+
+// le stock mobile Σ_k (capacite·m + capaciteVeine·vol)·φ de la cellule i (la forme de σ_i du lot R4, lot-r4.md § 4.4),
+// recalculé ici
+function stockMobile(monde, i) {
+  const P = monde.organismes[monde.proprio[i]].P; let t = 0;
+  for (let k = 0; k < monde.K; k++) t += (P.capacite[k] * monde.m[i] + P.capaciteVeine[k] * monde.vol[i]) * monde.phi[k][i];
+  return t;
+}
+
+// (ajout après contre-r4.md, m2 : la mutation C8 (ι non remis à 0 à la mort) et la mutation C9 (tPhage de même)
+// survivaient à tous les essais ; ι et tPhage sont des champs vivants, « 0 à la naissance et à la mort », lot-r4.md § 1.2)
+test('J3-22 (mort, repousse) : une cellule morte du Phage a ι = 0 et tPhage = 0 ; repoussée à la même place, elle repart de 0 (graines 1 à 10)', () => {
+  for (const g of GRAINES) {
+    const { monde, org, cellules } = scenePhage({ graine: g });
+    const a = cellules[34];
+    for (let t = 1; t <= 30; t++) { monde.iota[a] = 1; avancer(monde); }
+    assert.equal(monde.proprio[a], 0, `graine ${g} : la cellule 35 meurt au 30e tic`);
+    assert.equal(monde.iota[a], 0, `graine ${g} : ι de la cellule morte`);
+    assert.equal(monde.tPhage[a], 0, `graine ${g} : tPhage de la cellule morte`);
+    assert.ok(naitre(monde, org, a, 1), `graine ${g} : la cellule 35 repousse`);
+    assert.equal(monde.iota[a], 0, `graine ${g} : ι de la cellule repoussée`);
+    assert.equal(monde.tPhage[a], 0, `graine ${g} : tPhage de la cellule repoussée`);
+    avancer(monde);
+    assert.equal(monde.proprio[a], org.id, `graine ${g} : la cellule repoussée vit un tic de plus`);
+    assert.equal(monde.tPhage[a], 0, `graine ${g} : tPhage de la cellule repoussée après un tic (ι = ${monde.iota[a]})`);
+    assert.ok(monde.iota[a] <= PHAGE.seuil, `graine ${g} : ι de la cellule repoussée après un tic : ${monde.iota[a]}`);
+  }
+});
+
+// (ajout après contre-r4.md, m2 : la mutation C11 (σ_i pris à la fin du transport) survivait ; elle laisse Σ q_e intact
+// tant que O_i < σ_i, mais change σ_i,reste = σ_i − O_i, donc le mélange)
+test('J3-22 (σ) : σ_i est le stock mobile du début du transport, σ_j,nouveau celui de sa fin ; le mélange les lit (Choix du lot, lot-r4.md § 4.4)', () => {
+  // 1. dans une partie : l'étape « transport » enveloppée, le stock relevé avant et après elle
+  {
+    const { monde } = scenePhage({ graine: 1 });
+    const e = monde.etapes.find(x => x.nom === 'transport'), f = e.fonction;
+    const avant = new Map(), apres = new Map();
+    e.fonction = m => {
+      avant.clear(); apres.clear();
+      const o = m.organismes[1];
+      for (let a = 0; a < o.n; a++) avant.set(o.liste[a], stockMobile(m, o.liste[a]));
+      f(m);
+      for (let a = 0; a < o.n; a++) apres.set(o.liste[a], stockMobile(m, o.liste[a]));
+    };
+    let differents = 0;
+    for (let t = 1; t <= 60; t++) {
+      avancer(monde); monde.evenements.length = 0;
+      const W = monde.travail.phage;
+      for (const [i, s] of avant) {
+        assert.ok(Math.abs(W.sigmaAvant[i] - s) <= 1e-12 * Math.max(1, s), `tic ${t}, cellule ${i} : σ du début ${W.sigmaAvant[i]}, attendu ${s}`);
+        const sn = apres.get(i);
+        assert.ok(Math.abs(W.sigmaApres[i] - sn) <= 1e-12 * Math.max(1, sn), `tic ${t}, cellule ${i} : σ de la fin ${W.sigmaApres[i]}, attendu ${sn}`);
+        if (Math.abs(s - sn) > 1e-6) differents++;
+      }
+    }
+    assert.ok(differents > 0, 'le transport change σ (sinon l\'essai ne dit rien)');
+  }
+  // 2. propagerPhage seul : le transport déplace F de S de la cellule i à sa voisine j ; ι_i et ι_j se calculent de σ du
+  // début (reste) et de σ de la fin (dénominateur ; σ_j,nouveau = σ_j,reste + c, les deux lectures du dénominateur
+  // s'accordent)
+  {
+    const { monde, cellules } = scenePhage({ graine: 1 });
+    avancer(monde); monde.evenements.length = 0;
+    const i = cellules[25], j = cellules[26], d = monde.voisin.indexOf(j - i), P = monde.organismes[monde.proprio[i]].P;
+    assert.ok(d >= 0);
+    assert.equal(monde.travail.organes.facteurG[i], 1); assert.equal(monde.travail.organes.facteurG[j], 1);
+    monde.iota[i] = 0.6; monde.iota[j] = 0.2;
+    preparerPhage(monde);
+    const sAi = stockMobile(monde, i), sAj = stockMobile(monde, j);
+    assert.equal(monde.travail.phage.sigmaAvant[i], sAi);
+    const qi = P.capacite[0] * monde.m[i] + P.capaciteVeine[0] * monde.vol[i], qj = P.capacite[0] * monde.m[j] + P.capaciteVeine[0] * monde.vol[j];
+    const F = 0.3 * qi * monde.phi[0][i];
+    monde.phi[0][i] -= F / qi; monde.phi[0][j] += F / qj;
+    monde.travail.fluxSortant[8 * i + d] = F;
+    propagerPhage(monde);
+    const sNi = stockMobile(monde, i), sNj = stockMobile(monde, j);
+    const croitre = v => v + PHAGE.taux * v * (1 - v) * monde.dt;
+    const resteI = sAi - F, attenduI = croitre(0.6 * resteI / Math.max(sNi, resteI));
+    const attenduJ = croitre((0.2 * sAj + 0.6 * F) / Math.max(sNj, sAj + F));
+    assert.ok(Math.abs(monde.iota[i] - attenduI) <= 1e-12, `ι_i ${monde.iota[i]}, attendu ${attenduI}`);
+    assert.ok(Math.abs(monde.iota[j] - attenduJ) <= 1e-12, `ι_j ${monde.iota[j]}, attendu ${attenduJ}`);
+  }
 });

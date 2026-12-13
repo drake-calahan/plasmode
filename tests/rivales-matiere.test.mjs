@@ -23,5 +23,9 @@ test('J3-38 (a, Phage) : 600 tics de Phage avec morts, matière exacte à 1e-12 
     }
     assert.ok(morts >= 3, `graine ${g}, Sphincter ${sphincter} : des morts du Phage (${morts})`);
     assert.ok(pire <= 1e-12, `graine ${g}, Sphincter ${sphincter} : écart relatif de matière ${pire}`);
+    // (ajout après contre-r4.md, m3 : avec 1e7 S par case de gisement, la matière de S au départ valait 30 000 086,4 et
+    // l'écart relatif de 1e-12 laissait passer 3e-5 S, et une fuite de 1e-9 S par tic ; l'écart se rapporte à une
+    // matière à l'échelle de la scène)
+    for (let k = 0; k < 2; k++) assert.ok(depart[k] <= 1000, `graine ${g}, Sphincter ${sphincter}, k ${k} : matière de départ ${depart[k]} (au plus 1 000, sinon l'écart relatif est dilué)`);
   }
 });
