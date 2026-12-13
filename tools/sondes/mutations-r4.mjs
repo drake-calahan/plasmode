@@ -3,6 +3,9 @@
 // P2 à P16 portent chacune sur une autre règle livrée : la source et les absorbeuses, la croissance logistique, le
 // dénominateur du mélange, le facteur de conductance du Sphincter, le flux sortant du transport, tPhage et la mort au
 // 30e tic, la ligne « Mort par Phage » et l'événement mortPhage, le champ 40 de la trame et le chargeur des lieux.
+// P17 à P22 (après la contre-épreuve, docs/v2/j3/contre-r4.md) : C8 à C11 de la contre-épreuve, qui survivaient (ι et
+// tPhage non remis à 0 à la mort, une fuite de 1e-9 du stock de S, σ_i pris à la fin du transport), σ du début recalculé
+// à la fin, et tPhage non déterministe hors de la graine 1 (le point 6 ne jouait que la graine 1, m1).
 //
 // Usage : node tools/sondes/mutations-r4.mjs <copie> [--json] [--seules=P1,P2,…]
 //         node tools/sondes/mutations-r4.mjs <dépôt> --verifier [--json]
@@ -18,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const PHAGE = 'src/logique/rivales/phage.js';
 const R4 = ['tests/phage.test.mjs'];
+const R4M = ['tests/phage.test.mjs', 'tests/rivales-matiere.test.mjs'];
 const MUTATIONS = [
   ['P1', 'f_i ôté de q_e (partie 2 § 6.1)', PHAGE,
     'part[i] = Oi > 0 ? s * f / Oi : 0; qOut[i] = iota[i] * s * f;', 'part[i] = Oi > 0 ? s / Oi : 0; qOut[i] = iota[i] * s;', R4],
@@ -45,6 +49,18 @@ const MUTATIONS = [
   ['P15', 'le chargeur ne pose pas le Phage', 'src/logique/lieux/charger.js', '  if (d.phage !== undefined) installerPhage(monde, d.phage);\n', '', R4],
   ['P16', 'les absorbeuses du gisement source ne prennent pas ι ≥ 0,5', PHAGE,
     'if (g > 0 && gis[i] === g && abs[i] > 0 && iota[i] < PHAGE.absorbe) iota[i] = PHAGE.absorbe;', 'void g;', R4],
+  ['P17', 'ι non remis à 0 à la mort (champ non vivant ; C8 de contre-r4.md)', PHAGE,
+    "champ(monde, 'iota', { j3: true });", "champ(monde, 'iota', { j3: true, vivant: false });", R4],
+  ['P18', 'tPhage non remis à 0 à la mort (champ non vivant ; C9 de contre-r4.md)', PHAGE,
+    "champ(monde, 'tPhage', { type: Uint8Array, j3: true });", "champ(monde, 'tPhage', { type: Uint8Array, j3: true, vivant: false });", R4],
+  ['P19', 'fuite de 1e-9 du stock de S d\'une cellule à chaque tic, dans propagerPhage (C10 de contre-r4.md)', PHAGE,
+    '  stocks(monde, sN);\n', '  stocks(monde, sN);\n  { const c0 = O[1].liste[0]; monde.phi[0][c0] *= 1 - 1e-9; }\n', R4M],
+  ['P20', 'σ_i pris à la fin du transport dans f_i, q_e et le reste (C11 de contre-r4.md)', PHAGE,
+    'const i = liste[a], b = 8 * i, s = sA[i];', 'const i = liste[a], b = 8 * i, s = sN[i];', R4],
+  ['P21', 'σ du début recalculé à la fin du transport', PHAGE, '  stocks(monde, sN);\n', '  stocks(monde, sN);\n  stocks(monde, sA);\n', R4],
+  ['P22', 'tPhage non déterministe hors de la graine 1 (m1 de contre-r4.md)', PHAGE,
+    'const i = liste[a], t = iota[i] > PHAGE.seuil ? (tP[i] < 255 ? tP[i] + 1 : 255) : 0;',
+    'const i = liste[a], t = iota[i] > PHAGE.seuil ? (tP[i] < 255 ? tP[i] + 1 + (monde.graine !== 1 && Math.random() < 0.5 ? 1 : 0) : 255) : 0;', R4],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
