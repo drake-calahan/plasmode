@@ -9,7 +9,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avancer, matiere, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
+import { avancer, matiere, instantane, restaurer, empreinteMonde, arete } from '../src/logique/monde.js';
+import { debit } from '../src/logique/structures/extraction.js';
 import { sceneDisqueNourri, sceneContact } from '../src/logique/scenes.js';
 import { poserTypeTissu, perteCellule } from '../src/logique/tissu.js';
 import { etapeContacts } from '../src/logique/contact.js';
@@ -117,6 +118,11 @@ test('J3-53 (1) : un site naît sur une Fourche suivie depuis 300 tics, pas à 2
   assert.deepEqual(sitesDeType(e.org, F.TYPES_STRUCTURE.tronc), [], 'ni sur un Tronc');
 });
 
+// (refondu au lot E4b, décision 98 a : ρ_src suit la définition de la conception et n'est plus la part de débit ; ρ_moy
+// garde sa forme. Forme d'avant : « assert.ok(s.scores.src > 0 && s.scores.src <= 1, …) ; assert.ok(Math.abs(s.scores.moy
+// − Math.min(1, s.scores.src / 0.25)) <= 1e-12, …) » ; ρ_src valait la part, si bien que ρ_moy se lisait sur lui. La part
+// se calcule ici comme dans structures/scores.js : le plus fort débit d'une arête d'une cellule de l'empreinte, rapporté au
+// débit puisé de la passe.)
 test('J3-53 (1, scores) : la passe des structures écrit ρ_src et ρ_moy du site de la Fourche, sans changer le corps ; ρ_moy = min(1 ; (3 − 1)/2)·min(1 ; part/0,25)', () => {
   const d = fourcheDessinee(), { monde, org, b } = d;
   monde.tic = org.structPistes[b + ET.P_T0] + 300;
@@ -125,7 +131,11 @@ test('J3-53 (1, scores) : la passe des structures écrit ρ_src et ρ_moy du sit
   passer(d, 1);
   const s = lireSite(org, sitesDeType(org, FOURCHE)[0]);
   assert.ok(s.scores.src > 0 && s.scores.src <= 1, `ρ_src dans ]0 ; 1] (${s.scores.src})`);
-  assert.ok(Math.abs(s.scores.moy - Math.min(1, s.scores.src / 0.25)) <= 1e-12, `ρ_moy ${s.scores.moy}, ρ_src ${s.scores.src}`);
+  let best = 0;
+  for (const i of s.cellules) for (let dd = 0; dd < 8; dd++) if (monde.proprio[i + monde.voisin[dd]] === 1) best = Math.max(best, debit(monde, arete(monde, i, dd)));
+  const part = Math.min(1, best / d.X.flux[0]);
+  assert.ok(part > 0, `part de débit ${part}`);
+  assert.ok(Math.abs(s.scores.moy - Math.min(1, part / 0.25)) <= 1e-12, `ρ_moy ${s.scores.moy}, part ${part}`);
   assert.equal(s.scores.pont, 0, 'ρ_pont nul hors d\'un Pont, d\'une Charnière ou d\'un Isthme');
   assert.deepEqual(monde.m, m0, 'la passe n\'écrit pas la biomasse');
   assert.deepEqual(monde.D, D0, 'ni les veines');
