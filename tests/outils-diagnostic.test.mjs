@@ -985,3 +985,44 @@ test('fumée : tools/sondes/trois-souches-carmin.mjs (lot R2) joue la scène à 
   assert.equal(noeud(['tools/sondes/trois-souches-carmin.mjs', '--positions', '0,0']).status, 2);
   assert.equal(noeud(['tools/sondes/trois-souches-carmin.mjs', '--inconnu']).status, 2);
 });
+
+// Lot R3 du J3 (le Lichen) : les mutations du lot (tools/sondes/mutations-r3.mjs, sur le modèle de mutations-r2.mjs ; la
+// partie 2 § 6.1 nomme « Morsure du Lichen gardée », L1) et la sonde de jeu dont lot-r3.md cite les chiffres
+// (tools/sondes/lichen-r3.mjs ; décisions 78 f et 86 j). Hors réseau : --verifier compte chaque motif dans les sources (1
+// attendu), sans rien muter ; la sonde joue une graine, 130 tics (une décision de pouls du Lichen au tic 122).
+// Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se
+// trouve plus ; le dépôt lui-même accepté ; un usage faux accepté ; la sonde qui ne pose plus le Lichen (pouls de 60
+// tics), plus la lumière (aucun sucre) ou ne rend plus son bilan.
+test('fumée : tools/sondes/mutations-r3.mjs (lot R3) porte L1 à L17, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r3.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 17 }, (_, k) => `L${k + 1}`));
+  assert.match(l[0].nom, /Morsure du Lichen gardée/, 'L1 : la mutation nommée par la partie 2 § 6.1');
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r3.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r3.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r3.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r3.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/lichen-r3.mjs (lot R3) joue une graine de duelMiroir contre le Lichen et rend une ligne par graine et un bilan', () => {
+  const r = noeud(['tools/sondes/lichen-r3.mjs', '--graines', '1-1', '--tics', '130', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [g, b] = lignesJson(r);
+  assert.equal(g.graine, 1); assert.equal(g.tics, 130);
+  assert.equal(g.lichen, true); assert.equal(g.periode2, 120, 'le Lichen bat à 120 tics');
+  assert.ok(g.sucre2 > 0, `du sucre de lumière : ${g.sucre2}`);
+  assert.equal(g.poulsDecisions, 2, 'deux premières décisions de pouls (tics 2 et 122)');
+  assert.equal(g.seuilVeine, 1800);
+  for (const c of ['cellules1', 'cellules2', 'biomasse1', 'biomasse2', 'part1', 'coupesGue', 'actionsGue', 'refus2', 'poulsJetonLibre', 'maxDJoueur', 'maxVeinesJoueur', 'morsures2', 'devorer2', 'actions2', 'empreinte']) assert.equal(typeof g[c], 'number', c);
+  assert.equal(b.bilan, true); assert.equal(b.graines, 1);
+  for (const c of ['partJoueur', 'victoiresLichen', 'lichenEteint', 'sucre2', 'coupesGue', 'maxDJoueur', 'grainesAvecVeine', 'poulsJetonLibre', 'morsures2', 'devorer2']) assert.equal(typeof b[c], 'number', c);
+  assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--tics', '0']).status, 2);
+});
