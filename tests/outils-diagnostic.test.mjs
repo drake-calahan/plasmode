@@ -1017,6 +1017,9 @@ test('fumée : tools/sondes/lichen-r3.mjs (lot R3) joue une graine de duelMiroir
   assert.equal(g.graine, 1); assert.equal(g.tics, 130);
   assert.equal(g.lichen, true); assert.equal(g.periode2, 120, 'le Lichen bat à 120 tics');
   assert.ok(g.sucre2 > 0, `du sucre de lumière : ${g.sucre2}`);
+  // (le sucre compté à part égale apporte[0] du monde : la scène n'a pas d'autre apport ; ajout du lot R3, après la
+  // première forme de la sonde qui ne rendait que apporte[0] sous le nom sucre2)
+  assert.ok(Math.abs(g.apporte - g.sucre2) <= 1e-6, `apporte[0] ${g.apporte}, sucre compté ${g.sucre2}`);
   assert.equal(g.poulsDecisions, 2, 'deux premières décisions de pouls (tics 2 et 122)');
   assert.equal(g.seuilVeine, 1800);
   for (const c of ['cellules1', 'cellules2', 'biomasse1', 'biomasse2', 'part1', 'coupesGue', 'actionsGue', 'refus2', 'poulsJetonLibre', 'maxDJoueur', 'maxVeinesJoueur', 'morsures2', 'devorer2', 'actions2', 'empreinte']) assert.equal(typeof g[c], 'number', c);
