@@ -18,14 +18,18 @@
 // `npm run verifier-ecran`. Seuils mesurés ici (§ 10.D) : chaque commande soumise vient d'une suite de gestes passée par
 // controle.js ; deplacerCoeur paraît ; aucun refus « notion fermée ». « La partie de la graine 1 se gagne » est mesuré par
 // `npm run verifier-ecran` et dit au rapport du lot, non promis ici : la politique est celle des aides, pas celle d'un lieu.
+// Corrections après la contre-épreuve (m7) : la politique lit observer() avec l'état complet de l'écran, comme le contrôle
+// le connaît — le fantôme en attente, les notions et aides du lieu, le nutriment choisi au bandeau (§ 5.1).
 // Mutations qui doivent faire échouer ces essais : NOTIONS_COMMANDES sans deplacerCoeur (la décision est filtrée) ; le
-// [Confirmer] du cœur sans contrôle du fantôme ; la commande soumise directement (sans controle).
+// [Confirmer] du cœur sans contrôle du fantôme ; la commande soumise directement (sans controle) ; observer() appelé
+// sans le fantôme ou sans le nutriment choisi.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerAutomateEcran, notionDe, NOTIONS_COMMANDES } from '../src/interface/automates/ecran.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerControle } from '../src/interface/controle.js';
-import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
+import * as F from '../src/logique/trame-format.js';
 import { partieEcranActe2 } from '../tools/verifier-ecran.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
 import { creerPolitiqueCouloir } from './aides/politique-couloir.mjs';
@@ -56,7 +60,7 @@ function banc({ notions = ['appel', 'retenue', 'deplacerCoeur'], decider, graine
   const automate = creerAutomateEcran({ controle, camera, graine, bruit, notions, decider, parGestes: true });
   const vue = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 659, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }));
   controle.trame(vue);
-  return { controle, automate, soumis, lances, vue, jouer() { automate.trame(vue); return this; } };
+  return { camera, controle, automate, soumis, lances, vue, jouer() { automate.trame(vue); return this; } };
 }
 const une = d => (o, sortie) => { sortie.length = 0; sortie.push({ ...d }); return 1; };
 
@@ -112,4 +116,30 @@ test('J3-100 (I2, couloir, graine 1) : la chaîne — chaque commande soumise vi
   assert.equal(r.directes, 0, 'aucune commande directe');
   for (const [type, n] of Object.entries(r.soumises)) assert.equal(n, r.jouees[type] ?? 0, `${type} : ${n} soumises, ${r.jouees[type] ?? 0} jouées`);
   for (const [type, n] of Object.entries(r.jouees)) assert.equal(r.soumises[type] ?? 0, n, `${type} : ${n} jouées`);
+});
+
+test('J3-100 (m7) : la politique lit observer() avec l\'état complet de l\'écran — le nutriment choisi au bandeau, le fantôme en attente', () => {
+  const vus = [];
+  const decider = (o, sortie) => { vus.push(o); sortie.length = 0; return 0; };
+  const b = banc({ decider });
+  // le nutriment choisi : P (toucher sa puce), puis une fin de pouls
+  assert.ok(b.controle.bouton('nutriment', 1), 'la puce de P passe l\'addition du bandeau à P');
+  b.jouer();
+  assert.equal(vus.length, 1);
+  assert.equal(vus[0].acte2.bandeau.nutriment, 1, 'le bandeau observé est celui de P');
+  // le fantôme en attente : la feuille du cœur, [Déplacer le cœur], la cible ; la trame porte l'aperçu (champ 45)
+  let t = 5000;
+  const p = (phase, x, y) => { const q = versEcran(b.camera, x + 0.5, y + 0.5); b.controle.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'doigt', bouton: 0 }); };
+  const toucher = (x, y) => { p('bas', x, y); t += 50; b.controle.image(t, 0.05); p('haut', x, y); t += 50; b.controle.image(t, 0.05); };
+  toucher(1, 1);
+  assert.equal(b.controle.etat().feuille?.genre, 'coeur', 'la feuille du cœur');
+  assert.ok(b.controle.bouton('deplacerCoeur'));
+  toucher(3, 2);
+  assert.ok(b.controle.etat().fantome, 'le fantôme en attente');
+  const AA = [F.COMMANDES.deplacerCoeur, 2 * W + 3, 2, -1, 0, 0, 4000, 0];
+  const vue = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 719, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE, apercuActe: AA } }));
+  b.controle.trame(vue);
+  b.automate.trame(vue);
+  assert.equal(vus.length, 2);
+  assert.deepEqual(vus[1].acte2.fantome, { code: F.COMMANDES.deplacerCoeur, cible: 2 * W + 3, pas: 2, restants: -1, cout: 4000, raison: 0 }, 'le fantôme observé (champ 45)');
 });
