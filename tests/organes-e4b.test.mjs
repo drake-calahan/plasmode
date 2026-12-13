@@ -85,12 +85,16 @@ test('J3-53 (2, plancher ; décision 98 g, m1) : sous Nourrir d\'abord, des cell
   });
   for (const [k, c] of S.cibles.entries()) if (c >= 0) assert.ok(c >= 0.8, `sous Nourrir d'abord, cellule ${cel[k]} : mC visée ${c}`);
   assert.ok(S.cibles.filter(c => c >= 0).length >= 4, 'des cellules du site vivent encore');
-  // un organe actif (Citerne, tissu organe posé), sans soin : aucun plancher, les cibles du témoin au bit près
+  // un organe actif (Citerne, tissu organe posé), sans soin : aucun plancher ; les cellules qui visent moins de 0,8 dans
+  // le témoin le visent encore (refondu au lot E4b, quand la Citerne a reçu fu × 1,2, qui change un peu les cibles ;
+  // forme d'avant : « assert.deepEqual(A.cibles, T.cibles) », les cibles du témoin au bit près)
   const A = jumeau((monde, org) => {
     for (const i of cel) poserTypeTissu(monde, i, ORGANE);
     fabriquerSite(monde, org, { type: TRONC, cellules: cel, maturite: 10, vocation: 'citerne', etat: ETATS_SITE.actif });
   });
-  assert.deepEqual(A.cibles, T.cibles, 'organe actif sans soin : pas de plancher mC 0,8');
+  let sous = 0;
+  for (const [k, c] of T.cibles.entries()) if (c >= 0 && c < 0.75 && A.cibles[k] >= 0) { sous++; assert.ok(A.cibles[k] < 0.8, `organe actif sans soin, cellule ${cel[k]} : mC visée ${A.cibles[k]} (témoin ${c})`); }
+  assert.ok(sous >= 4, `${sous} cellules sous 0,75 dans le témoin`);
 });
 
 // ---- 98 (h), m3 : un organe n'agit que sur le tissu organe de son site ----
@@ -193,10 +197,12 @@ test('J3-53 (scores ; décision 98 a) : ρ_src = flux entrant des cellules de gi
 
 // deux jumeaux du disque : A porte l'organe actif `carte` sur `n` cellules de tissu organe, B le même site en construction
 // (aucun effet) ; le tissu organe est posé dans les deux
+// (la réserve de ces cellules est vidée dans les deux, pour qu'elles absorbent : un disque nourri à φ = ψ n'absorbe pas ;
+// ajout au lot E4b après le premier essai de la Bouche, forme d'avant : la réserve laissée pleine)
 function jumeauxOrgane(carte, type, n = 20) {
   const faire = actif => {
     const { monde, org } = disque(), cel = cellulesDe(monde, org, n);
-    for (const i of cel) poserTypeTissu(monde, i, ORGANE);
+    for (const i of cel) { poserTypeTissu(monde, i, ORGANE); for (let k = 0; k < monde.K; k++) monde.provision[k][i] = 0; }
     fabriquerSite(monde, org, { type, cellules: cel, maturite: 10, vocation: carte, etat: actif ? ETATS_SITE.actif : ETATS_SITE.construction });
     return { monde, org, cel };
   };
