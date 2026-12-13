@@ -410,6 +410,12 @@ export function installerEtatJ2(monde) {
   champOrganisme(monde, 'genome', { type: Uint8Array, taille: 8, j2: true });
   // les deux cases de greffe du génome (cases 9 et 10 ; 0 : vide ; cahier du J3, partie 3 § 5.2, lot E1 ; evolution/greffes.js)
   champOrganisme(monde, 'greffes', { type: Uint8Array, taille: 2, j3: true });
+  // l'acquis (bits des cartes acquises : 3·l + a − 1 pour les allèles, 24 à 30 pour les greffes) et les greffes offertes
+  // par la Fusion (bit n − 1 : la première expression de la greffe n est gratuite) ; cahier du J3, partie 3 § 2.3, § 2.4 et
+  // § 5.2, lot E2 ; evolution/acquis.js, evolution/expression.js. Écrits à l'acte II seulement (lot-e2.md : une écriture à
+  // l'acte I change les empreintes des journaux du J2, J2-45, mesuré)
+  champOrganisme(monde, 'acquis', { type: Uint32Array, taille: 1, j3: true });
+  champOrganisme(monde, 'greffeOfferte', { type: Uint8Array, taille: 1, j3: true });
   champOrganisme(monde, 'marques', { type: Uint8Array, taille: 2 * CATEGORIES, j2: true });   // lieu (7), campagne (7)
   champOrganisme(monde, 'profil', { type: Uint16Array, taille: 2 * CATEGORIES_FIN, j2: true }); // offertes (6), obtenues (6)
   monde.neutreJ2 = { monde: etatMondeJ2(monde), organisme: etatOrganismeJ2 };

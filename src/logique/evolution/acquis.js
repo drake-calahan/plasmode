@@ -1,0 +1,31 @@
+// PLASMODE v2 — l'acquis du génome (cahier du jalon 3, partie 3 § 2.3 et § 5.2 ; lot E2).
+//
+// Chaque organisme tient `acquis` (org.acquis, Uint32 × 1, champ déclaré, corps.js) : un champ de bits de 32, bit
+// 3·l + (a − 1) pour l'allèle a (1 à 3) du locus l (0 à 7 : 24 bits), puis bits 24 à 30 pour les greffes 1 à 7. Le
+// sauvage (allèle 0) est toujours acquis : il n'a pas de bit. Une carte choisie à la pioche devient acquise, qu'elle
+// s'exprime ou non ; une greffe offerte par la Fusion aussi ; `exprimer` n'accepte qu'une carte acquise (expression.js).
+// Une carte : { locus, allele } ou { greffe } (numéro 1 à 7), comme les cartes de la pioche.
+
+/** Le bit de la carte dans l'acquis (0 pour le sauvage, ou une carte hors des bornes). */
+export function bitCarte(carte) {
+  if (carte.greffe !== undefined && carte.greffe > 0) {
+    const n = carte.greffe;
+    return Number.isInteger(n) && n <= 7 ? 2 ** (23 + n) : 0;
+  }
+  const l = carte.locus, a = carte.allele;
+  if (!(Number.isInteger(l) && l >= 0 && l < 8 && Number.isInteger(a) && a >= 1 && a <= 3)) return 0;
+  return 2 ** (3 * l + a - 1);
+}
+
+/** La carte est-elle acquise par `org` ? Le sauvage l'est toujours. */
+export function estAcquis(org, carte) {
+  const b = bitCarte(carte);
+  if (b === 0) return carte.greffe === undefined || carte.greffe === 0 ? carte.allele === 0 : false;
+  return ((org.acquis[0] >>> 0) & b) >>> 0 === b;
+}
+
+/** `org` acquiert la carte (rien pour le sauvage). */
+export function acquerir(org, carte) {
+  const b = bitCarte(carte);
+  if (b !== 0) org.acquis[0] = ((org.acquis[0] >>> 0) | b) >>> 0;
+}
