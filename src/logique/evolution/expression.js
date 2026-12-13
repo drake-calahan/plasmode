@@ -18,6 +18,18 @@
 // L'appartenance d'une cellule à l'onde se lit sur l'état courant (distances recalculées au plus une fois par tic et par
 // organisme, dans des tableaux de travail alloués à la première onde, ou par la chauffe) : elle ne dépend d'aucun état
 // caché, et l'instantané repris au milieu d'une onde la redonne au bit près.
+// Acte II (cahier du jalon 3, partie 3 § 2.3 et § 2.4 ; lot E2) :
+//   - une carte est un allèle { locus, allele } ou une greffe ; une greffe attend sous la forme { locus : −1, allele : −1,
+//     greffe, case } (case 0 ou 1 : les cases 9 et 10 du génome, org.greffes) ; à l'expression, elle prend sa case
+//     (l'ancienne greffe de la case reste acquise) ;
+//   - `exprimer` n'accepte qu'une carte acquise (acquis.js ; refus 30 « allèle non acquis », une greffe comprise : Choix
+//     du lot E2) et non exclue (greffes.js, exclue ; refus 29 « greffe exclue ») ; une greffe déjà portée dans l'autre case
+//     est refusée « valeur invalide » (Choix du lot E2 : une greffe ne se porte pas deux fois) ;
+//   - au pouls de paiement, l'exclusion est revérifiée contre le génome porté : si elle tient, rien n'est payé, l'attente
+//     est levée et le refus est publié (commande exprimer, raison 29) ; la carte reste acquise ;
+//   - une greffe offerte par la Fusion (offrirGreffe) est acquise et sa première expression est gratuite (bit
+//     org.greffeOfferte) ; elle passe tout de suite en attente si rien n'attend, dans la première case vide (Choix du lot
+//     E2 ; la case 0 si les deux sont pleines).
 // Aucune allocation dans le tic (§ 8) : le prix est une valeur gelée ; la liste des jeux est gardée ; l'onde finie rend
 // l'ancien jeu à une réserve de travail (monde.travail.evoLibres), où l'expression suivante reprend le tableau de son jeu
 // neuf (rempli en entier : la réserve n'est pas un état).
@@ -30,6 +42,8 @@ import { PC_TAILLE, jeuGenome, appliquerJeu } from './alleles.js';
 import { suivrePic } from './pioche.js';
 import { fluxOuvert } from '../coeur.js';
 import { installerMarques } from './marques.js';
+import { acquerir, estAcquis } from './acquis.js';
+import { greffe as greffeDe, exclue } from './greffes.js';
 
 /** L'onde gagne 4 cellules par pouls. */
 export const RAYON_PAR_POULS = 4;
@@ -41,6 +55,22 @@ const PRIX = Object.freeze([
 /** Le prix d'une expression à l'acte `acte` : { k (nutriment : 0 sucre, 2 minéraux), quantite }, objet gelé. */
 export function prixExpression(acte) {
   return PRIX[acte >= 3 ? 3 : acte >= 1 ? acte : 1];
+}
+// le prix d'une greffe offerte par la Fusion (sa première expression), gelé
+const GRATUIT = Object.freeze({ k: 0, quantite: 0 });
+// la commande au nom de laquelle la règle publie un refus hors d'une commande (revérification au paiement, offre)
+const EXPRIMER = Object.freeze({ type: 'exprimer' });
+// le bit de la greffe n dans org.greffeOfferte
+const bitOffert = n => 1 << (n - 1);
+
+/** L'expression en attente X (non null) est-elle une greffe offerte, à exprimer au prix 0 ? */
+export function attenteGratuite(org, X) {
+  return X.greffe !== undefined && X.greffe > 0 && org.greffeOfferte !== undefined && (org.greffeOfferte[0] & bitOffert(X.greffe)) !== 0;
+}
+
+/** La case où va une greffe choisie ou offerte : la première vide (0 puis 1), la case 0 si les deux sont pleines (Choix). */
+export function caseLibre(org) {
+  return org.greffes[0] === 0 ? 0 : org.greffes[1] === 0 ? 1 : 0;
 }
 
 // tableaux de travail de l'onde (alloués une fois par monde)
@@ -151,31 +181,67 @@ export function etapeExpression(monde) {
     if (X === null || J.onde.depart >= 0 || finie || org.n === 0) continue;
     const H = org.etat.coeurs[0];
     if (H === undefined || H.cellule < 0 || monde.proprio[H.cellule] !== o) continue;
-    const prix = prixExpression(monde.etat.acte ?? 1), k = prix.k, q = prix.quantite;
+    const gratuite = attenteGratuite(org, X), prix = gratuite ? GRATUIT : prixExpression(monde.etat.acte ?? 1), k = prix.k, q = prix.quantite;
     if (k >= monde.K || !(H.tresor[k] >= q)) continue;
-    H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q;
-    J.accusFlux.depense += q * fluxOuvert(monde);   // J2-23 (lot 0a) : exprimer, quand il s'exécute, est une dépense
+    // le pouls de paiement : l'exclusion revérifiée contre le génome porté (§ 2.4, point 2) ; si elle tient, rien n'est
+    // payé, l'attente est levée, le refus est publié, la carte reste acquise
+    if (exclue(org, X)) { J.expressionEnAttente = null; refuser(monde, EXPRIMER, o, 'greffe exclue'); continue; }
+    if (q > 0) {
+      H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q;
+      J.accusFlux.depense += q * fluxOuvert(monde);   // J2-23 (lot 0a) : exprimer, quand il s'exécute, est une dépense
+    }
     // l'ancien jeu : celui en place, sinon (aucune expression encore) celui du génome ; le jeu neuf, celui du génome changé
-    const T = travail(monde), L = J.parametresExprimes;
+    const T = travail(monde), L = J.parametresExprimes, g = X.greffe !== undefined && X.greffe > 0;
     if (L.length === 0) L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu, org.greffes)));
-    org.genome[X.locus] = X.allele;
+    if (g) { org.greffes[X.case] = X.greffe; if (gratuite) org.greffeOfferte[0] &= ~bitOffert(X.greffe); } else org.genome[X.locus] = X.allele;
     L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu, org.greffes)));
     J.onde.depart = H.cellule; J.onde.rayon = 0;
     J.expressionEnAttente = null;
-    publier(monde, 'expression', { org: o, locus: X.locus, allele: X.allele });
+    if (g) publier(monde, 'expression', { org: o, locus: -1, allele: -1, greffe: X.greffe, case: X.case });
+    else publier(monde, 'expression', { org: o, locus: X.locus, allele: X.allele });
   }
 }
 
 /**
- * La commande `{ type : 'exprimer', org, locus, allele }`, après les contrôles de commandes.js (notion, organisme,
- * expression déjà en attente : 20) : refus « lieu gagné » (12) après lieuGagne, « valeur invalide » (5) pour un locus
- * hors de 0 à 7 ou un allèle hors de 0 à 3 ; sinon l'expression attend. Revenir à l'allèle d'avant est une expression
- * neuve, au prix plein.
+ * La commande `{ type : 'exprimer', org, locus, allele }` ou `{ type : 'exprimer', org, greffe, case }`, après les
+ * contrôles de commandes.js (notion, organisme, expression déjà en attente : 20) : refus « lieu gagné » (12) après
+ * lieuGagne ; « valeur invalide » (5) pour un locus hors de 0 à 7, un allèle hors de 0 à 3, une greffe sans carte à cet
+ * acte (1 à 3 à l'acte II), une case hors de { 0, 1 }, ou une greffe déjà portée dans l'autre case ; « allèle non acquis »
+ * (30) pour une carte que l'organisme n'a pas acquise (le sauvage l'est toujours) ; « greffe exclue » (29) pour une carte
+ * exclue avec ce qu'il porte (§ 2.4, dans les deux sens) ; sinon l'expression attend. Revenir à l'allèle d'avant est une
+ * expression neuve, au prix plein.
  */
 export function exprimer(monde, c) {
   const org = monde.organismes[c.org], L = monde.etat.lieu;
   if (L !== undefined && L !== null && L.issue.etat === 'gagne') { refuser(monde, c, org.id, 'lieu gagné'); return; }
-  const l = c.locus, a = c.allele;
-  if (!(Number.isInteger(l) && l >= 0 && l < LOCUS && Number.isInteger(a) && a >= 0 && a <= ALLELE_MAX)) { refuser(monde, c, org.id, 'valeur invalide'); return; }
-  org.etatJ2.expressionEnAttente = { locus: l, allele: a };
+  let carte;
+  if (c.greffe !== undefined) {
+    const n = c.greffe, k = c.case;
+    if (!(Number.isInteger(n) && greffeDe(n) !== null && (k === 0 || k === 1)) || org.greffes[1 - k] === n) { refuser(monde, c, org.id, 'valeur invalide'); return; }
+    carte = { locus: -1, allele: -1, greffe: n, case: k };
+  } else {
+    const l = c.locus, a = c.allele;
+    if (!(Number.isInteger(l) && l >= 0 && l < LOCUS && Number.isInteger(a) && a >= 0 && a <= ALLELE_MAX)) { refuser(monde, c, org.id, 'valeur invalide'); return; }
+    carte = { locus: l, allele: a };
+  }
+  if (!estAcquis(org, carte)) { refuser(monde, c, org.id, 'allèle non acquis'); return; }
+  if (exclue(org, carte)) { refuser(monde, c, org.id, 'greffe exclue'); return; }
+  org.etatJ2.expressionEnAttente = carte;
+}
+
+/**
+ * La greffe `n` de la rivale fusionnée est offerte à l'organisme `o` (partie 3 § 2.4 ; appelée par la Fusion de la partie
+ * 2) : elle devient acquise et sa première expression est gratuite (bit de org.greffeOfferte). Si rien n'attend et qu'il
+ * ne la porte pas déjà, elle passe tout de suite en attente, au prix 0, dans la première case vide (caseLibre) ; si elle
+ * est exclue, le refus est publié (commande exprimer, raison 29) et elle reste acquise avec son bit gratuit.
+ */
+export function offrirGreffe(monde, o, n) {
+  const org = monde.organismes[o], J = org.etatJ2;
+  if (greffeDe(n) === null) throw new RangeError(`offrirGreffe : greffe ${n} (1 à 3 à l'acte II)`);
+  acquerir(org, { greffe: n });
+  org.greffeOfferte[0] |= bitOffert(n);
+  if (J.expressionEnAttente !== null || org.greffes[0] === n || org.greffes[1] === n) return;
+  const X = { locus: -1, allele: -1, greffe: n, case: caseLibre(org) };
+  if (exclue(org, X)) { refuser(monde, EXPRIMER, o, 'greffe exclue'); return; }
+  J.expressionEnAttente = X;
 }

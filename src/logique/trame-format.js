@@ -318,6 +318,8 @@ export const RAISONS = Object.freeze({
   // J2 (cahier du jalon 2, § 3.4)
   horsTerritoire: 11, lieuGagne: 12, exclu: 13, pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18,
   pasDePioche: 19, expressionEnAttente: 20,
+  // J3 (cahier du jalon 3, § 3.2 ; partie 3, lot E2)
+  greffeExclue: 29, alleleNonAcquis: 30,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });

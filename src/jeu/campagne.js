@@ -21,6 +21,7 @@
 import { creerPartie, etatPartie, porteePartie, mondeDe } from './partie.js';
 import { hache } from '../logique/alea.js';
 import { habMoyenne } from '../logique/sel.js';
+import { acquisDuPorte } from '../logique/evolution/acquis.js';
 
 /** Les lieux de l'acte I, dans l'ordre de textes/campagne.js. */
 export const LIEUX_ACTE_I = Object.freeze(['eveil', 'detour', 'contact', 'lampe']);
@@ -278,6 +279,10 @@ export function lireBlocCampagneII(vue, decalage = 0, { lieux = null } = {}) {
     p.azur = rivales[2] ? { ...rivales[2] } : { sort: null, humeur: 0 };
     p.lampeEvitee = vue.getUint8(b + 7); p.fievre = vue.getUint8(b + 8); p.marquesDepuisPioche = vue.getUint8(b + 9);
     p.habSel = vue.getFloat32(b + 10, true);
+    // l'acquis, les cases de greffe et les greffes offertes, que porteePartie donne après un lieu de l'acte II (lot E2 du
+    // J3), n'ont pas d'octet dans ce bloc (au directeur, lot-e2.md) : l'acquis se relit d'après le génome et la carte en
+    // attente (acquisDuPorte), les cases et les bits gratuits à 0
+    if (c.rang > LIEUX_ACTE_I.length) { p.acquis = acquisDuPorte(0, p.genome, null, p.expressionEnAttente); p.greffes = [0, 0]; p.greffeOfferte = 0; }
     c.porte = geler(p);
   }
   return c;

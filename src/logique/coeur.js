@@ -15,7 +15,7 @@
 
 import { publierSi, publier, auDeces, champ, VX, VY, ouverte } from './monde.js';
 import { nouveauCoeur } from './corps.js';
-import { prixExpression } from './evolution/expression.js';
+import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 
@@ -64,6 +64,8 @@ export function plafondCoeur(monde, org, k, c = 0) {
   const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);
   const J = org.etatJ2;
   if (c !== 0 || J === undefined || J.expressionEnAttente === null || J.expressionEnAttente === undefined) return base;
+  // (une greffe offerte par la Fusion attend au prix 0 : le plafond ne monte pas ; lot E2 du J3)
+  if (attenteGratuite(org, J.expressionEnAttente)) return base;
   const prix = prixExpression(acte);
   return prix.k === k && prix.quantite > base ? prix.quantite : base;
 }

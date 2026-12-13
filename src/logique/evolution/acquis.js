@@ -29,3 +29,17 @@ export function acquerir(org, carte) {
   const b = bitCarte(carte);
   if (b !== 0) org.acquis[0] = ((org.acquis[0] >>> 0) | b) >>> 0;
 }
+
+/**
+ * L'acquis à l'entrée d'un lieu de l'acte II, d'après l'état porté (Choix du lot E2) : `acquis` (un entier de 32 bits, 0
+ * s'il manque), plus les allèles du génome `genome`, les cases de greffe `greffes` (ou null) et la carte en attente
+ * `attente` (ou null) : ce qui est porté a été acquis. Rend l'entier, sans rien écrire.
+ */
+export function acquisDuPorte(acquis, genome, greffes, attente) {
+  let a = Number.isInteger(acquis) && acquis >= 0 ? acquis >>> 0 : 0;
+  const ou = b => { a = (a | b) >>> 0; };
+  for (let l = 0; l < genome.length; l++) ou(bitCarte({ locus: l, allele: genome[l] }));
+  if (greffes) for (let c = 0; c < greffes.length; c++) if (greffes[c] > 0) ou(bitCarte({ greffe: greffes[c] }));
+  if (attente) ou(bitCarte(attente.greffe > 0 ? { greffe: attente.greffe } : attente));
+  return a;
+}

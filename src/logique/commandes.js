@@ -30,6 +30,8 @@ export const RAISONS = Object.freeze({
   // J2 (cahier du jalon 2, § 3.4)
   'hors territoire': 11, 'lieu gagné': 12, 'exclu': 13, 'pas à merci': 14, 'déjà épargnée': 15, 'structure inconnue': 16,
   'trésor vide': 17, 'cible invalide': 18, 'pas de pioche': 19, 'expression en attente': 20,
+  // J3 (cahier du jalon 3, § 3.2 ; partie 3 § 5.5, lot E2) : les raisons 21 à 28 de la partie 2 viennent avec leurs lots
+  'greffe exclue': 29, 'allèle non acquis': 30,
 });
 /** Code de chaque commande dans l'événement refus de la trame (§ 3.6 ; J2 : 8 à 13, § 3.4) ; toute autre : 7. */
 export const COMMANDES = Object.freeze({
@@ -276,7 +278,8 @@ function traiter(monde, c) {
   traiterRegle(monde, c);
 }
 
-/** `{ type : 'exprimer', org, locus, allele }` : notion exprimer ; refus « expression en attente » si une attend déjà. */
+/** `{ type : 'exprimer', org, locus, allele }` ou `{ type : 'exprimer', org, greffe, case }` (acte II) : notion exprimer ;
+ * refus « expression en attente » si une attend déjà. */
 function exprimer(monde, c) {
   if (fermee(monde, c, 'exprimer')) return;
   const org = organismeDe(monde, c); if (!org) return;

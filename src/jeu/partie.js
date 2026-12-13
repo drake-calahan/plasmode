@@ -23,6 +23,7 @@ import {
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
+import { acquisDuPorte } from '../logique/evolution/acquis.js';
 import { piocher } from '../logique/evolution/pioche.js';
 import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
 import { chaufferEvolution } from '../logique/evolution/chauffe.js';
@@ -165,9 +166,14 @@ function appliquerPorte(monde, porte) {
   if (typeof porte !== 'object') throw new TypeError('partie : porte est l\'état porté de la campagne (porteePartie)');
   const o1 = monde.organismes[1], az = monde.organismes[2];
   if (o1) {
+    // (acte II, lot E2 du J3 : les cases de greffe portées, avant l'expression du génome qui les lit)
+    const acteII = monde.etat.acte >= 2;
+    if (acteII && Array.isArray(porte.greffes)) o1.greffes.set(porte.greffes);
     // (le génome porté est exprimé d'un coup avant le tic 0 : lot E, evolution/alleles.js)
     if (porte.genome) { o1.genome.set(porte.genome); exprimerGenome(o1); }
+    else if (acteII && Array.isArray(porte.greffes)) exprimerGenome(o1);
     if (porte.expressionEnAttente !== undefined) o1.etatJ2.expressionEnAttente = porte.expressionEnAttente === null ? null : { ...porte.expressionEnAttente };
+    if (acteII) porterAcquis(o1, porte);
     if (porte.marques) o1.marques.set(porte.marques);
     if (porte.profil) o1.profil.set(porte.profil);
   }
@@ -177,6 +183,15 @@ function appliquerPorte(monde, porte) {
     if (porte.azur.sort === 'epargnee') az.etatJ2.epargnee = true;
   }
   if (Number.isInteger(porte.devoresAPorter)) monde.etatJ2.observateur.devoresAPorter = porte.devoresAPorter;
+}
+// L'acquis à l'entrée d'un lieu de l'acte II (cahier du J3, partie 3 § 2.3 et § 2.11 ; lot E2) : celui de l'état porté
+// (porte.acquis, un entier de 32 bits ; 0 s'il manque, comme dans l'état porté de La lampe ou d'une sauvegarde du J2),
+// plus ce que l'état porté porte : les allèles du génome, les cases de greffe et la carte en attente (Choix du lot E2 : la
+// carte de la première pioche, choisie à l'acte I où l'acquis ne s'écrit pas, entre dans l'acquis ici). Les greffes
+// offertes (bits gratuits) passent telles quelles.
+function porterAcquis(o1, porte) {
+  o1.acquis[0] = acquisDuPorte(porte.acquis, o1.genome, o1.greffes, o1.etatJ2.expressionEnAttente);
+  if (Number.isInteger(porte.greffeOfferte)) o1.greffeOfferte[0] = porte.greffeOfferte;
 }
 // À l'acte II (cahier du J3, partie 4 § 4 ; lot L1) : chaque rivale reçoit, par sa souche, le sort et l'Humeur portés
 // (rivales[souche], ou azur du J2 pour Azur quand l'état porté vient de La lampe) ; une rivale jamais rencontrée (null)
@@ -411,6 +426,9 @@ export function porteePartie(P) {
     profil: o1 ? Array.from(o1.profil) : [],
     azur: { sort: az ? (az.etatJ2.epargnee ? 'epargnee' : az.n === 0 ? (az.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte') : null) : null, humeur: az ? az.humeur[0] : 0 },
     devoresAPorter: m.etatJ2.observateur.devoresAPorter,
+    // (acte II, lot E2 du J3 : l'acquis, les cases de greffe et les greffes offertes passent au lieu suivant ; absents à
+    // l'acte I, où ils ne s'écrivent pas et où l'état porté enregistré des journaux du J2 n'en a pas, J2-45)
+    ...(m.etat.acte >= 2 && o1 ? { acquis: o1.acquis[0], greffes: Array.from(o1.greffes), greffeOfferte: o1.greffeOfferte[0] } : {}),
   };
 }
 

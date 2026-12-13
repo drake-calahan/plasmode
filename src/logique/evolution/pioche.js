@@ -18,6 +18,8 @@ import { LOT_PREMIERE_PIOCHE } from './alleles.js';
 import { hash32 } from './genome.js';
 import { CARTES_MAX } from '../corps.js';
 import { calculerApercusCartes } from './apercus-cartes.js';
+import { acquerir } from './acquis.js';
+import { caseLibre } from './expression.js';
 
 /** La perte de biomasse à partir de laquelle la pioche montre 5 cartes au lieu de 4. */
 export const SEUIL_PERTE = 0.4;
@@ -73,7 +75,13 @@ export function piocher(monde, c) {
   const Pi = monde.etatJ2.pioche, org = monde.organismes[c.org];
   if (c.passer === true) { refuser(monde, c, org.id, 'invalide'); return; }
   const k = c.carte;
-  if (!(Number.isInteger(k) && k >= 0 && k < CARTES_MAX) || Pi.cartes[k].locus < 0) { refuser(monde, c, org.id, 'invalide'); return; }
-  org.etatJ2.expressionEnAttente = { locus: Pi.cartes[k].locus, allele: Pi.cartes[k].allele };
+  if (!(Number.isInteger(k) && k >= 0 && k < CARTES_MAX) || (Pi.cartes[k].locus < 0 && !(Pi.cartes[k].greffe > 0))) { refuser(monde, c, org.id, 'invalide'); return; }
+  const C = Pi.cartes[k];
+  // (une greffe, lot E2 du J3 : elle attend dans la première case vide, caseLibre ; la pioche ne vérifie pas l'exclusion,
+  // qui se vérifie au paiement : partie 3 § 2.4, le tirage n'écarte pas une greffe exclue)
+  org.etatJ2.expressionEnAttente = C.greffe > 0 ? { locus: -1, allele: -1, greffe: C.greffe, case: caseLibre(org) } : { locus: C.locus, allele: C.allele };
+  // la carte choisie devient acquise (partie 3 § 2.3) ; à l'acte II seulement : à l'acte I, l'écrire change les empreintes
+  // des journaux du J2 (J2-45, mesuré au lot E2) ; la carte de La lampe entre dans l'acquis avec l'état porté (partie.js)
+  if (monde.etat.acte >= 2) acquerir(org, C.greffe > 0 ? { greffe: C.greffe } : C);
   Pi.etat = 2;
 }

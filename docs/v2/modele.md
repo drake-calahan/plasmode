@@ -1219,6 +1219,23 @@ règle du lieu (objectifs, observateur) est installée avant le départ et joue 
 restauration d'une sauvegarde et la jumelle ne rejouent pas le départ (`chargerLieu(…, { jouerDepart: false })`) :
 l'instantané le porte.
 
+### 3.20 L'acquis, l'expression de l'acte II, les greffes et leurs exclusions (`evolution/`, jalon 3, lot E2)
+
+Chaque organisme tient `acquis` (Uint32 × 1, champ déclaré ; `evolution/acquis.js`) : bit 3·l + (a − 1) pour l'allèle a
+du locus l, bits 24 à 30 pour les greffes 1 à 7 ; le sauvage est toujours acquis. Une carte choisie à la pioche devient
+acquise à l'acte II (à l'acte I, l'acquis ne s'écrit pas : l'écrire change les empreintes des journaux du J2) ; à l'entrée
+d'un lieu de l'acte II, l'acquis vaut celui de l'état porté plus le génome, les cases de greffe et la carte en attente
+portés (`acquisDuPorte`). `exprimer {org, locus, allele}` ou `{org, greffe, case}` (case 0 ou 1 : `org.greffes`) est
+refusé après lieuGagne (12), pour une valeur invalide (5 : une greffe sans carte à l'acte II, une case hors de { 0, 1 },
+la greffe déjà portée dans l'autre case), pour une carte non acquise (30) ou exclue (29, `EXCLUSIONS` de
+`evolution/greffes.js`, lue dans les deux sens). Une greffe attend sous la forme `{ locus: −1, allele: −1, greffe, case }`
+; payée, elle prend sa case et l'onde la porte comme un allèle ; l'ancienne greffe de la case reste acquise. Au pouls de
+paiement (trésor au prix, aucune onde), l'exclusion est revérifiée contre le génome porté : si elle tient, rien n'est
+payé, l'attente est levée et `refus {commande exprimer, raison « greffe exclue »}` est publié. Une greffe offerte par la
+Fusion (`offrirGreffe`) est acquise, marquée gratuite (`greffeOfferte`, bit n − 1 ; sa première expression coûte 0 et ne
+monte pas le plafond du cœur) et passe en attente si rien n'attend, dans la première case vide (`caseLibre`) ; exclue, elle
+est refusée et publiée. Une greffe choisie à la pioche va aussi à `caseLibre`.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1269,7 +1286,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
 | `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » | — |
-| `{ type: 'exprimer', org, locus, allele }` | J2 : demande l'expression d'un allèle (evolution/, souche) | « notion fermée » (exprimer), « expression en attente » | — |
+| `{ type: 'exprimer', org, locus, allele }` ou `{ …, greffe, case }` | J2 : demande l'expression d'un allèle (evolution/, souche) ; J3 (lot E2) : ou d'une greffe dans une case, § 3.20 | « notion fermée » (exprimer), « expression en attente », « lieu gagné », « valeur invalide », « allèle non acquis », « greffe exclue » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
