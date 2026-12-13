@@ -110,11 +110,14 @@ export function repousserColonies(monde) {
   for (let g = 1; g < n; g++) {
     const K = CK[g];
     if (!(K > 0) || J.sterile[g] !== 0) continue;
-    repousser(monde, g, K, J.colonieTaux[g]);
+    repousser(monde, g, K);
   }
 }
 
-function repousser(monde, g, K, r) {
+// (lot C4, J3-15 b) le taux r est lu ici, non passé en argument : un décimal lu d'un tableau et passé à une fonction non
+// déroulée est mis en boîte (16 octets à chaque tic de la colonie)
+function repousser(monde, g, K) {
+  const r = monde.etatJ2.colonieTaux[g];
   sommer(monde, g);
   const S = monde.travail.sommeColonie, N = S[0], c = S[1], f = monde.etat.gisements[g];
   const { L, gisement } = monde, reserve = monde.reserve[f.k];
@@ -169,7 +172,11 @@ export function plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs) {
   for (let g = 1; g < nG; g++) {
     if (!(CK[g] > 0) || G[g].k !== k) continue;
     const ligne = g - 1, cran = ligne < RETENUE_LIGNES ? retenue[ligne] : CRAN_DEPART, plafond = CRANS_POULS[cran] / 60, d = dem[g];
-    fR[g] = d > plafond ? plafond / d : 1;
+    // (lot C4, J3-15 b) la division est faite à chaque passage : faite seulement au premier plafond atteint, elle
+    // désoptimisait la fonction ce jour-là (« Insufficient type feedback for binary operation »), et le transport, rendu à
+    // l'interpréteur, allouait 1 216 octets par tic pendant 179 tics (colonie, Retenue passée au cran 0) ; même valeur
+    const plafonne = d > plafond, q = plafond / (plafonne ? d : 1);
+    fR[g] = plafonne ? q : 1;
     if (ligne < RETENUE_LIGNES) { const o = ligne * SUIVI_LARGEUR; suivi[o + SU_DEMANDE] += d; suivi[o + SU_PERMISE] += d > plafond ? plafond : d; }
   }
   return 1;
