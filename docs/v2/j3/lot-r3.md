@@ -1,0 +1,228 @@
+# Lot R3 du J3 : le Lichen, lumière, ni Morsure ni Dévorer, garde du gué (§ 7.1, rang 13)
+
+Cahier du J3, partie 2 § 9 : « R3 | Lichen | J3-21 ». Le lot suit R2 (contre-épreuve tenue, contre-r2.md). En tête,
+décision 102 (i) (essai de `creerPartie` avec et sans `carmin`, mutation MD, relevé de lot-r2.md) et (f) (pouls de 120
+tics du Lichen posé par `marquerRivale`, essai d'abord). Critère J3-21 (`tests/lichen.test.mjs`, six points, seuil 6 sur
+6, graines 1 à 10 au point 5). Modèle : partie 2 § 2.3 (le Lichen), § 5.1 (`rivales/lichen.js`, `sol.js`, `scenes.js`)
+et § 5.2 (champ `lumiere`). Mutation nommée par la partie 2 § 6.1 : « R3 : Morsure du Lichen gardée ». Mutations et
+sonde dans `tools/sondes/` avec leurs fumées (décisions 78 f et 86 j). Aucune notion de commande neuve (rien à ajouter à
+`NOTION_DE_COMMANDE` ni à A1 (8)). Aucun run de CI, aucune poussée vers `essais/**` ni `batteries/**`. Tout au conteneur,
+**sous charge** (4 cœurs partagés), `nice -n 19`, au plus deux processus lourds à la fois.
+
+## 1. Fait
+
+### 1.1 Commits (dans l'ordre, sur `j3`, après 6638172, la contre-épreuve de R2)
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 6db4ce8 | essai seul | décision 102 (i) : « J3-20 (partie) : creerPartie({ scene: 'duelMiroir', carmin }) … » dans `tests/carmin.test.mjs` ; vu échouer sous MD (§ 4.1) |
+| 7846715 | essai seul | la fumée de `mutations-r2.mjs` attend Q1 à Q7 puis MD (forme d'avant citée) ; vue en échec (0 passe, 1 échec) avant l'outil |
+| 6cc0a91 | outil | MD dans `tools/sondes/mutations-r2.mjs` ; la fumée passe |
+| f69d16a | essais seuls | `tests/lichen.test.mjs` : pouls de 120 tics (102 f), chargeur (lumière, gué), J3-21 points 1 à 6 ; vu en échec (§ 1.6) |
+| ba2334f | essai seul | J3-21 (4, lieu sans Épargner) : le Lichen ne dévore jamais (Choix, § 3 point 6) ; vu en échec |
+| 38ff1bb | essai seul | `tests/etat.test.mjs` : la scène de tous les champs exclut `champs.lumiere` (notion d'après ; forme d'avant citée) ; vu en échec sur le code d'avant |
+| 70d51b4 | code | `rivales/lichen.js` (neuf), `sol.js`, `lieux/charger.js`, `rivales/rivale.js`, `coupe.js`, `rivales/carmin.js`, `regles.js`, `poussee.js`, `trame.js`, `scenes.js` |
+| 188ec87 | essais seuls | fumées de `mutations-r3.mjs` et `lichen-r3.mjs` ; vues en échec (scripts absents, 0 passe, 2 échecs) |
+| 39e3dcb | outils | `tools/sondes/mutations-r3.mjs` (L1 à L17), `tools/sondes/lichen-r3.mjs` ; les deux fumées passent |
+| c7fb8ba | essai seul | la fumée de `lichen-r3.mjs` attend le sucre compté à part, égal à apporte[0] ; vue en échec (`apporte[0] undefined`) |
+| d5f5bd6 | outil | `lichen-r3.mjs` compte le sucre à part et rend apporte[0] ; la fumée passe |
+| (le commit de ce rapport) | document | ce rapport, `lot-r2.md` § 4 point 1 (relevé corrigé), `docs/v2/modele.md` § 3.24, registres (taches, criteres.json et criteres.md, budget) |
+
+### 1.2 Décision 102 (i)
+
+- Essai « J3-20 (partie) » : `creerPartie({ scene: 'duelMiroir', carmin: true })` rend un organisme 2 qui est Carmin
+  (`estCarmin`, pouls 30, réfractaire 15) ; avec `carmin: false`, la souche 3 du J2 (pouls 60).
+- Mutation MD (« partie.js ne passe plus l'option carmin à duelMiroir ») ajoutée à `tools/sondes/mutations-r2.mjs`. Sur
+  une copie jetable de 6638172 portant `tests/carmin.test.mjs` de 6db4ce8 : `nice -n 19 node
+  tools/sondes/mutations-r2.mjs <copie> --seules=MD` donne « 1 échec(s) sur 5 — prise », `not ok 5 - J3-20 (partie)`.
+- Relevé de lot-r2.md § 4 point 1 corrigé (§ 4.2 ci-dessous).
+
+### 1.3 Pouls du Lichen (décision 102 f)
+
+`marquerRivale(org, 4)` pose `P.periodePouls` = 120 (`DONNEES_RIVALES.lichen.periode`) et `P.refractaire` = 60, comme
+pour Carmin (moitié de la période). L'essai voit les battements aux tics 0, 120, 240, 360 et 480 dans `sceneLichen`, et 5
+battements espacés de 120 tics pour la rivale de la souche 4 d'un lieu de l'acte II chargé ; une autre souche marquée
+(Azur) garde 60 et 30.
+
+### 1.4 Lumière, sucre, chargeur
+
+- `sol.js` : champ `lumiere` (Float32 × N, défaut 0), déclaré champ de l'acte II (`j3`) : neutre dans l'empreinte et
+  dans un état d'avant (traité par l'état creux comme tout champ j3). `poserLumiereLieu(monde, zones)` : lum =
+  valeur10/10 par rectangle, bornes comprises, dans l'ordre des zones ; RangeError si lum ∉ [0 ; 1].
+- `lieux/charger.js` : `lumiere` et `gue` sortent de `CHAMPS_EN_ATTENTE` (forme d'avant citée) ; le chargeur pose la
+  lumière après le sel, et `etatJ2.lieu.gue = { x, y }`.
+- `rivales/lichen.js` : `sucreDeLumiere(monde)`, appelé à l'étape 3 (`etapeLieu`) juste après `repousserColonies` : chaque
+  cellule du Lichen de biomasse m ≥ 0,5 reçoit 0,0015·m·lum S dans `provision[0]` (sa réserve) ; le total va à
+  `monde.apporte[0]`. Sans allocation.
+
+### 1.5 Ni Morsure, ni Dévorer, garde du gué (`rivales/rivale.js`, `coupe.js`)
+
+- `calculerCandidats` : aucun candidat Morsure pour le Lichen (`!estLichen(org)` dans la garde du bloc).
+- `sortDuCoeur` : Épargner sans calcul (g_V, g_R, g_P écrits à 0) ; `decider` : pour le Lichen, Dévorer n'est jamais
+  ouvert (Épargner fermé par le lieu, aucun sort).
+- `gardeDuGue`, appelée en tête de `decider` : Lichen, gué posé, tic ≡ 2 (mod 120), hors Pacte (`etatJ2.pacte.fin` >
+  tic), jeton libre, notion coupe ouverte, aucune coupe déjà télégraphiée, une ligne libre, et `veineDuGue` ≥ 0 : le
+  choix est une coupe étrangère sur le joueur, ligne de télégraphe marquée `acte` = 1, feuille à g, U et prix nuls.
+- `veineDuGue(monde, r, gue, sortie)` : l'arête e = 4·i + k du joueur (deux cellules à lui, révélées au Lichen) de D ≥
+  0,5·Dmax, de plus petit chanfrein au gué (la plus petite des deux cellules), départagée par e ; segment perpendiculaire
+  en son milieu, ± 1,5. `chanfrein` est exporté de `poussee.js`.
+- Échéance (`echeances`) : la coupe du gué passe `gue: true` à `couperEtranger`, qui saute l'acceptation ; sans jeton
+  libre ou notion fermée à l'échéance, la ligne est rendue sans rien publier.
+- `trame.js` (champ 24) : la case d'un télégraphe se lit à `Math.floor` de ses bouts (le segment du gué a des bouts non
+  entiers) ; le champ Int32 les tronque.
+
+### 1.6 Scène `sceneLichen({ graine, lumiere, gue, veine, notions })` et essais vus en échec
+
+- Maille 64 × 32, acte II, K = 2 ; joueur en barre (x 4 à 46, y 13 à 18, 258 cellules), cœur en (6, 15) sur 2 000 S par
+  cellule ; Lichen (`marquerRivale`, souche 4) en disque de rayon 4 autour de (51, 15) (49 cellules), sur 200 S par
+  cellule ; 3 jetons chacun ; `lumiere` sur toute la maille ; `gue` posé comme le chargeur ; option `veine` : les arêtes
+  vers l'est de y = 15, x de 30 à 45, tenues à D chaque tic après l'étape des veines (montage déclaré, comme la veine tenue
+  de sceneContact ; `monde.etat.veineTenue`).
+- f69d16a et ba2334f, sur le code d'avant : le fichier échoue à l'import (`ERR_MODULE_NOT_FOUND` :
+  `src/logique/rivales/lichen.js`), `# pass 0`, `# fail 1`. 38ff1bb, sur le code d'avant : « des exclus ne sont pas dans
+  l'instantané : champs.lumiere », `# fail 1`. Chaque point est en plus vu échouer sous une mutation (§ 5.1).
+
+## 2. J3-21 : ce que l'essai éprouve (`tests/lichen.test.mjs`, 9 essais)
+
+1. Plaque de lumière 1 : un appel de `sucreDeLumiere` donne 0,0015 S à la réserve d'une cellule du Lichen de m = 1 (à
+   1e-12), 0,00075 à lum 0,5, rien à m = 0,4, rien à une cellule du joueur, rien au stock mobile, rien sans lumière.
+2. 300 tics de `sceneLichen` : à chaque tic, apporte[0] du tic − sucre attendu (Σ 0,0015·m·lum des cellules du Lichen de
+   m ≥ 0,5, m lu au début du tic : rien ne change m avant l'étape 3) ≤ 1e-12 ; sucre total > 1 S ; matière exacte à 1e-12 ;
+   témoin sans lumière : apporte[0] = 0.
+3. Notion morsure seule, grief de 400 S (`etatJ2.prise`) : jusqu'à 100 décisions (tics ≡ 2 mod 10) où les candidats du
+   Lichen calculés sous la souche 2 (poids d'Azur) ont une Morsure de U > 0 ; à ces 100 décisions, sous la souche 4,
+   aucun candidat Morsure, et aucune Morsure télégraphiée sur toute la partie.
+4. Merci d'un cœur du joueur tenue par le Lichen : pour trésor ∈ {0, 50, 5 000}, prise ∈ {0, 100, 10 000}, H ∈ {−5,
+   0}, `sortDuCoeur` rend Épargner et la décision annonce Épargner (`sortAnnonce`, ligne de télégraphe, sortie) ; témoin
+   Carmin aux mêmes g_V et g_R : il dévore au moins une fois. (4, lieu sans Épargner) : le Lichen n'annonce aucun sort ;
+   Carmin dévore.
+5. Graines 1 à 10, gué (40, 24), veine tenue à 0,8·Dmax = 2 880, notion coupe seule : sur 10 pouls (1 261 tics), à chaque
+   pouls exactement un télégraphe de coupe du Lichen, au tic ≡ 2 (mod 120), tEffet = tic + 60, son segment passant au
+   milieu de l'arête prévue (recalculée par l'essai sans le code du Lichen), perpendiculaire, long de 3 ; exactement un
+   tic d'action (entaille ou coupe du Lichen), l'entaille sur la cellule de l'arête ; aucun refus. Sous Pacte (`pacte.fin`
+   = 1e6) : aucun télégraphe ni action. Témoin sans gué : aucun télégraphe. **10 graines sur 10.**
+6. Jetons du Lichen tous immobilisés : sur 10 pouls, ni télégraphe, ni refus, ni coupe, ni entaille. Un jeton libre à la
+   décision du tic 2, aucun à l'échéance : rien n'est publié et la ligne est rendue.
+
+Pouls (102 f) et lieu : § 1.3 ; le chargeur pose la lumière (1 dans la plaque, 0,4 dans la seconde zone, Float32), le gué,
+refuse valeur10 = 12, et un lieu sans lumière ni gué n'en a pas.
+
+## 3. Non fait
+
+- **Le Pacte** (`etatJ2.pacte`) : lot R7. La garde lit `etatJ2.pacte.fin` (contrat de la partie 2 § 5.2) ; aucun code ne
+  le pose encore ; l'essai le pose à la main.
+- **La lumière dans la trame** : le cahier ne la met dans aucun champ ; elle n'y entre pas (au directeur, § 6 point 8).
+- **Une ligne de bilan pour le sucre** : le bilan par organisme (`bilan.js`) n'a pas de terme d'apport extérieur à la
+  réserve ; le sucre y tombe dans l'arrondi du Lichen (au directeur, § 6 point 9). La matière du monde reste exacte.
+- **Retenue du Lichen** (Récolter, partie 2 § 2.5, O-6) : non faite, comme pour Carmin (décision 16 en attente).
+- **Phototrophe et Symbiose** (lumière, rangs 13 et 18 ; lot E6) : hors de ce lot.
+- **Décision 68 (f)** (« les rivales ne voient jamais un gisement sansTache : adopté jusqu'au lot R de Lichen, qui le
+  remesure ») : sans objet au lot R3. Les deux lieux du Lichen (Mer de sel et Trois cœurs, partie 4 § 3) n'ont aucun
+  gisement `sansTache` : le mot n'apparaît dans le cahier qu'aux lignes 531 (format), 952 (règle) et 1024 (décision 68),
+  aucune dans un JSON de lieu (`grep -n sansTache SPEC.md`). Rien à remesurer ; la règle reste adoptée.
+
+## 4. Écarts
+
+1. **Le point 5 se joue sur un montage.** Sans la veine tenue de `sceneLichen`, aucune veine du joueur n'atteint 0,5·Dmax
+   = 1 800 en partie (§ 5.2 : D max 1 318,3 sur 10 graines de 6 000 tics, aucune arête au seuil, **0 coupe du gué**). La notion coupe seule y est
+   ouverte : avec l'Appel, le Lichen engage ses jetons (§ 5.2 : un jeton libre à 162 premières décisions de pouls sur 500).
+   Le montage est déclaré dans l'en-tête de l'essai et la doc de la scène. Au directeur (§ 6 points 1 et 2).
+2. **Relevé de lot-r2.md § 4 point 1 corrigé** (décision 102 i ; contre-r2.md, m2). « 3 échecs sur 249 » venait d'une
+   écriture non commise : Q5 **et** pouls de 30 tics, réfractaire 15, pour toute souche 3, lus dans `pouls.js`. Rejouée
+   sur une copie jetable de 6638172 (les deux changements posés ; les 15 fichiers nommés, `nice -n 19 node --test
+   --test-concurrency=2 …`), elle donne `# tests 249`, `# fail 3` : not ok 32 (J2-01 a, état miroir), 52 (J2-01 Morsure
+   souche 2 ou 3) et 212 (J3-23 (a), 6 000 tics). Q5 seule : 1 sur 249 (contre-r2.md). Le point 1 de lot-r2.md dit
+   désormais 1 sur 249 et cite l'ancien relevé avec l'écriture qui le donne.
+3. **Point 3, lecture.** « Une Morsure aurait U > 0 avec les poids d'Azur » se lit : les candidats du Lichen recalculés
+   sous la souche 2 (mêmes cellules, poids d'Azur) ont une Morsure de U > 0. Il faut un grief (prise de 400 S) et la notion
+   morsure seule pour en trouver 100 sur une graine (l'essai s'arrête à la centième, borne de 20 000 tics, et exige 100).
+4. **Lumière hors de [0 ; 1].** `chargerLieu` refuse valeur10 > 10 (§ 2.3 : lum ∈ [0 ; 1]) ; `verifierLieu` l'accepte
+   (l'essai J3-60 (2) pose valeur10 = 20 et attend `true`, et je n'ai pas touché cet essai). Au directeur (§ 6 point 7).
+
+## 5. Mesures (conteneur, 4 cœurs partagés, `nice -n 19`, sous charge)
+
+### 5.1 Mutations (`tools/sondes/mutations-r3.mjs`, une à la fois, copie jetable de 188ec87)
+
+Commande : `git worktree add --detach /home/user/r3-mut 188ec87`, puis, du dépôt, `nice -n 19 node
+tools/sondes/mutations-r3.mjs /home/user/r3-mut --json` (code 0) ; `git status --short` de la copie vide après ; copie
+retirée. Échecs sur les 9 essais de `tests/lichen.test.mjs`.
+
+| Id | Mutation | Échecs | Essais pris | Prise |
+|---|---|---|---|---|
+| L1 | Morsure du Lichen gardée (**nommée par la partie 2 § 6.1**) | 1 | (3) | oui |
+| L2 | le sucre sans seuil de biomasse | 2 | (1), (2) | oui |
+| L3 | le sucre n'est pas apporté | 1 | (2) | oui |
+| L4 | le sucre dans le stock mobile | 2 | (1), (2) | oui |
+| L5 | le sucre deux fois par tic | 1 | (2) | oui |
+| L6 | Épargner calculé (la formule du sort pour le Lichen) | 1 | (4) | oui |
+| L7 | Dévorer remplace Épargner fermé pour le Lichen | 1 | (4, lieu sans Épargner) | oui |
+| L8 | la garde du gué sous Pacte | 1 | (5) | oui |
+| L9 | la garde sans jeton libre à la décision | 1 | (6) | oui |
+| L10 | sans jeton à l'échéance, le refus est publié | 1 | (6) | oui |
+| L11 | le départage par indice inversé | 1 | (5) | oui |
+| L12 | la veine sans seuil de calibre | 1 | (5) | oui |
+| L13 | la garde à chaque décision, et non une fois par pouls | 1 | (5) | oui |
+| L14 | la coupe du gué soumise à l'acceptation | 1 | (5) | oui |
+| L15 | le Lichen bat toutes les 60 tics | 2 | (pouls), (5) | oui |
+| L16 | le chargeur ne pose pas la lumière | 1 | (lieu) | oui |
+| L17 | le chargeur ne pose pas le gué | 1 | (lieu) | oui |
+
+**17 sur 17 prises.** MD (décision 102 i) : § 1.2.
+
+### 5.2 Le Lichen en partie : `tools/sondes/lichen-r3.mjs` (10 graines, 6 000 tics)
+
+Commande : `nice -n 19 node tools/sondes/lichen-r3.mjs --graines 1-10 --tics 6000 --json` (code 0, 51 s de mur sous
+charge, à d5f5bd6). duelMiroir nourrie à l'acte II, joueur scripté à intentions, organisme 2 fait Lichen par
+`marquerRivale` (après la scène : son premier battement tombe au tic 60), lumière 1 partout, gué en (60, 60). Le sucre est
+compté à part (Σ 0,0015·m·lum des cellules du Lichen de m ≥ 0,5, au début de chaque tic) ; il égale apporte[0] du monde à
+1e-6 près sur les 10 graines (la sonde rend les deux).
+
+| Graine | Cellules joueur / Lichen | Part du joueur | Sucre (S) | Coupes du gué | D max du joueur | Jeton libre au pouls | Actions du Lichen | Empreinte |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 621 / 87 | 1 | 450,5 | 0 | 1 318,3 | 16 / 50 | 132 appelEtendue | 3011994065 |
+| 2 | 398 / 201 | 1 | 714,6 | 0 | 1 138,1 | 19 / 50 | 148 appelEtendue | 75788011 |
+| 3 | 579 / 244 | 1 | 765,1 | 0 | 647,6 | 18 / 50 | 185 appelEtendue | 1462467376 |
+| 4 | 562 / 148 | 1 | 461,3 | 0 | 804,1 | 14 / 50 | 152 appelEtendue | 3405556606 |
+| 5 | 611 / 163 | 1 | 591,1 | 0 | 976,7 | 16 / 50 | 137 appelEtendue | 782436956 |
+| 6 | 663 / 149 | 1 | 581,3 | 0 | 867,9 | 20 / 50 | 166 appelEtendue | 701095984 |
+| 7 | 370 / 340 | 0 | 865,0 | 0 | 1 185,3 | 19 / 50 | 207 appelEtendue | 2248266228 |
+| 8 | 387 / 177 | 1 | 561,0 | 0 | 1 248,4 | 13 / 50 | 146 appelEtendue | 4064897163 |
+| 9 | 558 / 227 | 1 | 617,4 | 0 | 983,6 | 14 / 50 | 196 appelEtendue | 3450897703 |
+| 10 | 539 / 153 | 1 | 545,6 | 0 | 946,9 | 13 / 50 | 136 appelEtendue | 1911706573 |
+
+Bilan : part du joueur 0,9 (le Lichen gagne la graine 7), Lichen jamais éteint, sucre moyen 615,3 S, **0 coupe du gué**
+(aucune arête du joueur à D ≥ 1 800 sur les 10 graines, D max 1 318,3), jeton libre à 162 premières décisions de pouls sur
+500, **0 Morsure, 0 Dévorer**, 160,5 actions en moyenne, toutes des Appels d'étendue.
+
+## 6. Au directeur
+
+1. **Seuil de la veine du gué (0,5·Dmax).** En partie, aucune veine du joueur n'y arrive (§ 5.2 : D max 1 318,3 contre
+   1 800 sur 10 graines), donc la garde du gué ne coupe jamais, alors que la Mer de sel promet « le Lichen coupe ta veine au
+   gué à chaque pouls ». Proposition : viser l'arête de plus fort D du joueur dans un rayon donné du gué (sans seuil), la
+   coupe entaillant si elle croise une arête au seuil d'entaille, coupant sinon ; ou un seuil propre au gué. À trancher ;
+   rien n'est changé.
+2. **Jetons de la garde.** Avec l'Appel ouvert, le Lichen n'a un jeton libre qu'à 32 % des premières décisions de pouls
+   (162 sur 500). Proposition : le Lichen garde un jeton pour la garde quand le lieu a un gué (il n'appelle pas avec son
+   dernier jeton libre). À trancher.
+3. **Choix du lot** (dans `rivales/lichen.js` et `rivale.js`) : le pouls de la garde est celui du Lichen (120 tics ; le
+   verrou des coupes de rivale, 60 tics, ne joue pas) ; la veine visée est sur des cellules révélées au Lichen ; départage
+   par l'indice de l'arête (i puis k) ; segment aux bouts non entiers (le champ 24 les tronque) ; la coupe du gué passe
+   avant le sort d'un cœur à merci ; sa feuille porte g, U et prix nuls.
+4. **La coupe du gué sans acceptation.** Une coupe de rivale doit avoir un bout à 2 cellules au plus du corps ou dans son
+   territoire ; la coupe du gué en est dispensée (règle du lieu). Sans cela, la veine du point 5 (x 35 à 44, le Lichen à x
+   ≥ 47) est refusée « hors territoire » (mutation L14). À confirmer.
+5. **Le Pacte se lit dans `etatJ2.pacte.fin`** (contrat de la partie 2 § 5.2) : R7 doit le poser là, sinon la garde ne le
+   voit pas.
+6. **Épargner fermé** : le Lichen n'annonce aucun sort (Dévorer ne le remplace pas, contre la décision 61 pour les autres
+   rivales). Aucun lieu du cahier ne ferme Épargner avec un Lichen (Mer de sel ouvre les deux). À confirmer.
+7. **valeur10 de lumière** : `verifierLieu` accepte 20 (essai J3-60 (2)) quand `chargerLieu` refuse > 10. Proposition :
+   que `verifierLieu` refuse aussi valeur10 > 10 et que l'essai J3-60 (2) prenne 10 (refonte qui cite sa forme d'avant).
+8. **La lumière n'est pas dans la trame** (aucun champ du cahier ; la Mer de sel la dit « invisible (Traces) »). Si la
+   lentille Traces doit la montrer, il faut un champ.
+9. **Bilan par organisme** : aucune ligne pour le sucre (apport dans la réserve) ; l'arrondi du bilan du Lichen le porte.
+   Proposition : une ligne « apporté » au bilan par organisme, si le bilan du Lichen doit être montré.
+10. **Décision 68 (f)** : sans objet (aucun gisement `sansTache` dans les lieux du Lichen, § 3). La règle reste adoptée.
+
+## 7. Suite complète, vérificateur, registres
+
+(rempli après le passage, sur le commit de ce rapport)

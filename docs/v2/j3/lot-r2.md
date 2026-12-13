@@ -92,15 +92,23 @@ J3-20 est inscrit « en cours » (criteres.json) : points 1 à 3 tenus, 4 et 5 a
 ## 4. Écarts
 
 1. **« Carmin » = la souche 3 *rivale*.** Le cahier dit « un organisme de souche 3 » (§ 2.2) ; le code lit « souche 3 et
-   drapeau de rivale ». Raison, mesurée : avec la lecture littérale (toute souche 3, sans drapeau, essai fait dans le
-   dépôt avant les commits, puis rendu), 15 fichiers d'essais touchés par la souche 3 rejoués (`node --test` sur contact,
-   tissus-passifs, expert, lieux-acte2, trame-acte2-i2, rivale, fantome, alloc-rares, accus-flux, apercus, chauffe-corps,
-   formes-etat, frontiere, objectifs, ordre) : **3 échecs sur 249**, dont deux essais du J2 : « J2-01 a : depuis un état
-   miroir d'un tic ≡ 0 où les corps se touchent, un tic de contact rend un état miroir à 1e-9 » et « J2-01 : Morsure par la
-   commande mordre sur l'organisme 2, de souche 2 ou 3 » (la souche 3 y est « une souche étrangère sans règle propre »,
-   décision 52 du J2), et l'essai des 6 000 tics de J3-23 (a). Dans le jeu, toute souche 3 est une rivale posée par le
-   chargeur : les deux lectures ne diffèrent que dans les scènes du J2. La mutation Q5 (lecture littérale) est prise par
-   l'essai (témoins des points 1 et 2). Au directeur (§ 6 point 1).
+   drapeau de rivale ». Raison, mesurée : avec la lecture littérale (toute souche 3, sans drapeau : la mutation Q5,
+   `estCarmin` sans `etatJ2.rivale`), les 15 fichiers d'essais touchés par la souche 3 rejoués (`node --test
+   --test-concurrency=2` sur contact, tissus-passifs, expert, lieux-acte2, trame-acte2-i2, rivale, fantome, alloc-rares,
+   accus-flux, apercus, chauffe-corps, formes-etat, frontiere, objectifs, ordre) donnent **1 échec sur 249** : « J2-01 :
+   Morsure par la commande mordre sur l'organisme 2, de souche 2 ou 3 » (la souche 3 y est « une souche étrangère sans
+   règle propre », décision 52 du J2). Dans le jeu, toute souche 3 est une rivale posée par le chargeur : les deux
+   lectures ne diffèrent que dans les scènes du J2. La mutation Q5 est prise par l'essai (témoins des points 1 et 2). Au
+   directeur (§ 6 point 1).
+   - *Relevé corrigé au lot R3 (décision 102 i ; contre-r2.md, m2).* Ce point disait « **3 échecs sur 249** », avec
+     « J2-01 a : depuis un état miroir d'un tic ≡ 0 où les corps se touchent, un tic de contact rend un état miroir à
+     1e-9 » et l'essai des 6 000 tics de J3-23 (a) en plus. Ce relevé venait d'une écriture non commise qui changeait aussi
+     le pouls : Q5 **et** pouls de 30 tics, réfractaire 15, pour toute souche 3, lus dans `pouls.js` (`car = souche 3 ;
+     période = car ? 30 : P.periodePouls ; réfractaire = car ? 15 : P.refractaire`). Rejouée au lot R3 sur une copie
+     jetable de 6638172 (`git worktree add --detach`, les deux changements posés, les 15 fichiers par la même commande sous
+     `nice -n 19`), elle donne `# tests 249`, `# fail 3` : ces trois essais (not ok 32, 52 et 212). Q5 seule donne 1 sur
+     249 (contre-r2.md, m2, mesure du contradicteur).
+
 2. **La scène à trois souches de J3-23 (a) garde une Carmin au pouls de 60.** `tests/aides/trois-souches.mjs` (lot R1) pose
    Carmin par `etatJ2` sans `marquerRivale` ; depuis R2 elle y a le trésor sans plafond (même empreinte qu'avant :
    décisions 2399323008, monde 426525199, `node tests/aides/trois-souches.mjs 6000 1`), mais bat à 60 tics. Avec la vraie

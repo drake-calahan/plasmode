@@ -1314,6 +1314,32 @@ jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais 
 - Le Troc avec Carmin (y ≤ 0, « Troc refusé ») et son absence de Troc proposé suivent du plafond infini ; ils sont écrits
   et éprouvés avec le Troc (lot R6). Le raid est au lot R9.
 
+### 3.24 Le Lichen (`rivales/lichen.js`, `rivale.js`, `sol.js`, jalon 3, lot R3)
+
+- **Qui est le Lichen** : la rivale de la souche 4 (`estLichen` : `etatJ2.souche` = 4 et `etatJ2.rivale`), posée par
+  `marquerRivale(org, 4)` (chargeur des lieux, `sceneLichen`). `marquerRivale` lui pose `P.periodePouls` = 120
+  (`DONNEES_RIVALES.lichen.periode`) et `P.refractaire` = 60, avant `placerCoeur` (décision 102 f).
+- **Lumière** : un champ du sol, `lumiere` (Float32 × N, défaut 0 ; champ de l'acte II, neutre dans l'empreinte et dans
+  un état d'avant), posé par le JSON du lieu (`lumiere` : zones `{x0, y0, x1, y1, valeur10}`, lum = valeur10/10 ; le
+  chargeur refuse lum hors de [0 ; 1]). Il n'entre pas dans la trame (aucun champ du cahier ne le porte).
+- **Sucre de lumière** (partie 2 § 2.3) : à l'étape 3 (règles du lieu), après la repousse des colonies,
+  `sucreDeLumiere` donne à chaque cellule du Lichen de biomasse m ≥ 0,5 la quantité 0,0015·m·lum S, dans sa réserve
+  (`provision[0]`), et l'ajoute à `monde.apporte[0]` (dehors → réserve, apporté) : la matière reste exacte. Le bilan par
+  organisme n'a pas de ligne pour ce sucre.
+- **Ne mord jamais** : `calculerCandidats` ne fait aucun candidat Morsure pour le Lichen. **Épargne toujours** :
+  `sortDuCoeur` rend Épargner sans calcul (g_V, g_R, g_P à 0) ; si le lieu ferme Épargner, le Lichen n'annonce aucun sort
+  (Dévorer ne le remplace pas : **Choix** du lot R3).
+- **Garde du gué** : si le lieu pose un gué (`etatJ2.lieu.gue`, du JSON `gue {x, y}`), hors Pacte (`etatJ2.pacte.fin` >
+  tic : sous Pacte), à la première décision de chaque pouls du Lichen (tic ≡ 2 mod 120), avec un jeton libre, la notion
+  coupe ouverte, aucune coupe déjà télégraphiée et une ligne de télégraphe libre, son choix est une coupe étrangère sur
+  la veine du joueur : `veineDuGue` prend l'arête du joueur (deux cellules à lui, révélées au Lichen) de D ≥ 0,5·Dmax la
+  plus proche du gué en distance chanfrein (`chanfrein` de `poussee.js`), départagée par l'indice de l'arête ; le
+  segment la traverse en son milieu, perpendiculaire, sur 3 cellules (bouts non entiers). Elle passe avant le sort et
+  tout candidat, est télégraphiée 60 tics (ligne marquée `acte` = 1), et s'exécute à l'échéance sans l'acceptation d'une
+  coupe de rivale ; sans jeton libre (ou notion fermée) à l'échéance, elle tombe sans rien publier.
+- **Scène** : `sceneLichen({ graine, lumiere, gue, veine, notions })` (64 × 32, acte II, le joueur en barre, le Lichen en
+  disque au bout de la barre ; option `veine` : une veine tenue sur la ligne y = 15, x de 30 à 45, montage déclaré).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
