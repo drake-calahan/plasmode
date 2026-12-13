@@ -6,7 +6,10 @@
 // lieux (lumière, gué). L18 à L21 viennent des corrections de contre-r3 (mutations C2, C5, C7 et défaut M1 de la
 // contre-épreuve) : la garde avant le sort, la notion coupe lue à la décision, la case du télégraphe arrondie dans la
 // trame, et la commande couper qui ne doit jamais atteindre la coupe du gué ; L10 et L14 suivent l'entrée propre
-// couperDuGue (formes d'avant : « { c.gue = false; continue; } » et « if (c.gue !== true && !acceptee(…)) »).
+// couperDuGue (formes d'avant : « { c.gue = false; continue; } » et « if (c.gue !== true && !acceptee(…)) »). L22 à L28
+// viennent du lot R34b (décision 107 du cahier) : la garde du gué sans seuil absolu de la décision 104 (a) (seuil de
+// coupe 0,25·Dmax, coupe ou entaille, la seule arête visée), le jeton gardé de 104 (b) et le refus d'une lumière
+// valeur10 > 10 de 104 (g) ; L12 y est refondue sur la zone du gué (son ancien motif, le seuil de la veine, n'existe plus).
 //
 // Usage : node tools/sondes/mutations-r3.mjs <copie> [--json] [--seules=L1,L2,…]
 //         node tools/sondes/mutations-r3.mjs <dépôt> --verifier [--json]
@@ -38,7 +41,9 @@ const MUTATIONS = [
   ['L10', "sans jeton à l'échéance, le refus est publié", RIVALE,
     "      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) continue;\n", '', R3],
   ['L11', 'le départage par indice inversé', LICHEN, '(d === bd && e < best)', '(d === bd && e > best)', R3],
-  ['L12', 'la veine sans seuil de calibre', LICHEN, 'D[e] < seuil) continue;', 'D[e] < 0) continue;', R3],
+  // (refondue au lot R34b : la décision 104 a retire le seuil absolu de la veine ; forme d'avant : « 'la veine sans seuil
+  // de calibre', LICHEN, 'D[e] < seuil) continue;' → 'D[e] < 0) continue;' »)
+  ['L12', 'la zone du gué sans bord (la veine prise partout sur la maille)', LICHEN, 'export const RAYON_GUE = 4;', 'export const RAYON_GUE = 1e9;', R3],
   ['L13', 'la garde à chaque décision, et non une fois par pouls', RIVALE,
     'monde.tic % per !== PHASE_RIVALES) return false;', 'monde.tic % 10 !== PHASE_RIVALES) return false;', R3],
   ['L14', 'la coupe du gué soumise à l\'acceptation', 'src/logique/coupe.js',
@@ -56,6 +61,19 @@ const MUTATIONS = [
   ['L21', 'la commande couper atteint la coupe du gué par un champ gue (M1 de contre-r3)', 'src/logique/coupe.js',
     'export function couperEtranger(monde, c) { coupeEtrangere(monde, c, false); }',
     'export function couperEtranger(monde, c) { coupeEtrangere(monde, c, c.gue === true); }', R3],
+  // lot R34b (décision 107) : la garde du gué de la décision 104 (a) et (b), et le chargeur de la décision 104 (g)
+  ['L22', 'la garde coupe au seuil de 0,5·Dmax et non 0,25 (décision 104 a)', LICHEN, 'export const SEUIL_COUPE_GUE = 0.25;', 'export const SEUIL_COUPE_GUE = 0.5;', R3],
+  ['L23', 'coupe et entaille inversées : entaille si D ≥ 0,25·Dmax, coupe sinon (décision 104 a)', RIVALE,
+    '? ACTE_GUE : ACTE_GUE_ENTAILLE;', '? ACTE_GUE_ENTAILLE : ACTE_GUE;', R3],
+  ['L24', "la coupe du gué garde l'entaille du J2 (arêtes de D ≥ 0,5·Dmax croisées ; décision 104 a)", 'src/logique/coupe.js',
+    '  if (regleDuLieu) {', '  if (false) {', R3],
+  ['L25', "l'entaille du gué entaille encore une arête déjà entaillée (décision 104 a)", 'src/logique/coupe.js',
+    'ent[eGue] === 0 && 0.5 < tStar', '0.5 < tStar', R3],
+  ['L26', 'le Lichen ne réserve aucun jeton au gué (décision 104 b)', RIVALE, 'jetonsDisponibles(org) > 1', 'jetonsDisponibles(org) > 0', R3],
+  ['L27', 'la réserve du gué ne compte pas les télégraphes en attente (décision 104 b)', RIVALE,
+    'g === G.coupeEtrangere) n--;', 'g === G.coupeEtrangere) n -= 0;', R3],
+  ['L28', 'le chargeur accepte une lumière valeur10 > 10 (décision 104 g)', CHARGER,
+    'if (z.valeur10 > 10)', 'if (z.valeur10 > 1e9)', ['tests/lieux-acte2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
