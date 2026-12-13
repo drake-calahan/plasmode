@@ -337,6 +337,10 @@ export function etatOrganismeJ2(org) {
     // du dernier pouls, sa différence d'un pouls à l'autre (autodigestionDernier) ; tenus par bilanPouls (bilan.js), à la
     // fin du pouls, comme les lignes du champ 18. À 0 hors du sel : l'empreinte du J2 ne les voit pas (valeur neutre)
     autodigestionPouls: nombres(K), autodigestionDernier: nombres(K),
+    // la ligne « Mort par Phage » (J3-22, lot R4 ; rivales/phage.js, enterrerPhage), par nutriment : la matière des cellules
+    // de l'organisme mortes du Phage, toute laissée au sol (cumul.detritus la compte aussi, ligne L7 des Pertes). Dans
+    // l'état du J2, comme autodigestion : à 0 hors de La fièvre, l'empreinte du J2 ne la voit pas (valeur neutre)
+    mortPhage: nombres(K),
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),

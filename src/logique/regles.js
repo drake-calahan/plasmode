@@ -50,6 +50,7 @@ import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { sucreDeLumiere } from './rivales/lichen.js';
+import { installerChampsPhage, marquerMortsPhage, enterrerPhage } from './rivales/phage.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
@@ -114,6 +115,9 @@ export function installerRegles(monde, options = {}) {
   installerSitesOrgane(monde);
   // le sel et l'habituation de l'acte II (sel.js ; cahier du J3, partie 4 § 2.3, lot L1) : champs sel (sol) et hab
   installerSel(monde);
+  // le Phage de l'acte II (rivales/phage.js ; cahier du J3, partie 2 § 2.4 et § 5.2, lot R4) : champs iota et tPhage,
+  // neutres à 0 hors d'un lieu qui a un Phage
+  installerChampsPhage(monde);
   installerPouls(monde);
   installerTransport(monde);
   installerVeines(monde);
@@ -139,7 +143,9 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'tissu', ajusterTissu);
   etape(monde, 'croissance', bourgeonner);
   etape(monde, 'morts', releverMorts);
-  etape(monde, 'enterrer', enterrer);
+  // (J3-22, lot R4 : dans un lieu qui a un Phage, ses morts sont marquées en phase 1, après le relevé, et meurent en
+  // phase 2, après les morts de maigreur ; rivales/phage.js. Rien ailleurs)
+  etape(monde, 'enterrer', enterrerDuTic);
   // la migration de faim ne fait un pas qu'aux tics ≡ 59 (mod 60), mais son choix est calculé à chaque tic (coeur.js)
   etape(monde, 'coeurs', etapeCoeurs);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
@@ -173,6 +179,13 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'observateur', etapeObservateur);
   installerCommandes(monde);
   return monde;
+}
+
+// l'étape enterrer (phase 2 des morts), précédée des marques du Phage (phase 1) et suivie de ses morts (lot R4)
+function enterrerDuTic(monde) {
+  marquerMortsPhage(monde);
+  enterrer(monde);
+  enterrerPhage(monde);
 }
 
 function etapeLieu(monde) {

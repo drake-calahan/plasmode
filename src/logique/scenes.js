@@ -17,6 +17,11 @@ import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.
 import { trier } from './alea.js';
 import { chargerLieu } from './lieux/charger.js';
 import { poserColonie } from './retenue.js';
+import { installerPhage } from './rivales/phage.js';
+import { fabriquerSite, poserScore, ETATS_SITE } from './organes/sites-organe.js';
+import { basculerSphincter } from './organes/vouer.js';
+import { poserTypeTissu } from './tissu.js';
+import { TYPES_STRUCTURE } from './trame-format.js';
 
 /** Les 9 grains de la partie de référence : [x, y, rayon, quantité par cellule]. */
 export const GRAINS9 = [[60, 45, 2, 60], [38, 30, 3, 60], [84, 28, 3, 60], [88, 62, 3, 60], [40, 66, 3, 60], [60, 14, 2, 50], [26, 48, 2, 50], [62, 78, 2, 50], [96, 44, 2, 50]];
@@ -744,3 +749,51 @@ function tenirVeineLichen(monde) {
 
 /** Les arêtes de la veine tenue de sceneLichen : vers l'est, ligne y = 15, x de 30 à 45 (lot R3). */
 export const VEINE_LICHEN = Object.freeze([30, 45]);
+
+/** La ligne de scenePhage (lot R4) : y, x de la cellule 1, nombre de cellules ; la cellule n est en (X0 + n − 1, Y). */
+export const LIGNE_PHAGE = Object.freeze({ y: 4, x0: 4, n: 40 });
+
+/**
+ * La scène du Phage de J3-22 (cahier du J3, partie 2 § 2.4 et § 4 ; lot R4). Le cahier ne donne que sa signature et sa
+ * forme (« un organisme en ligne de 40 cellules sur une colonie infectée, avec ou sans un Sphincter fermé à la cellule
+ * 20 ») ; le reste est un **Choix** du lot : maille 48 × 8, acte II, K = 2 (S et P), b = 0,15, structures non installées
+ * (aucune passe ne réécrit le score du site fabriqué) ; toute la maille en murs sauf la ligne y = 4, x de 4 à 43 (les
+ * cellules 1 à 40) ; la colonie infectée sous les cellules 1 à 3 (gisement de P de rayon 1 en (5, 4) : seules ses trois
+ * cases libres comptent ; colonie de K_col 120, taux 0,15 par pouls, N0 = 120 à parts égales, comme sceneColonie ; Retenue
+ * du joueur en Piller), et ces trois cellules sont les sources du Phage ; un gisement de S inépuisable (1e7 S par case,
+ * richesse 1,5) sous les cellules 38 à 40, le cœur sur la cellule 40 (43, 4) ; l'organisme (joueur, sans exploratrice)
+ * tient les 40 cellules, biomasse 1, φ 0,8 et réserves à 50 % pour les deux nutriments. `sphincter` : un site de
+ * Sphincter (Pont fabriqué, une cellule, la cellule 20 en (23, 4)), actif, son tissu organe posé, score ρ_pont 1, fermé
+ * au tic 0 par basculerSphincter (le drapeau de la partie 3, organes/vouer.js) ; sinon aucun site. Notions : sphincter.
+ * @returns {{ monde, org, cellules, site }} cellules : les 40 indices de la ligne, de la cellule 1 à la 40 ; site : le
+ * rang du site du Sphincter (−1 sans).
+ */
+export function scenePhage({ graine = 1, sphincter = false, bruitLongueur = 0.15 } = {}) {
+  const W = 48, H = 8, { y: Y, x0: X0, n: NL } = LIGNE_PHAGE;
+  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: 2, bruitLongueur, notions: ['sphincter'] });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 2;
+  const cellules = [];
+  for (let n = 0; n < NL; n++) cellules.push(Y * W + X0 + n);
+  const libre = new Uint8Array(monde.N); for (const i of cellules) libre[i] = 1;
+  for (let i = 0; i < monde.N; i++) if (!libre[i]) monde.mur[i] = 1;
+  const colonie = poserGisement(monde, { k: 1, x: X0 + 1, y: Y, rayon: 1, quantite: 120 / 3, richesse: 1.5, odorat: 0 });
+  poserColonie(monde, colonie, { capacite: 120, taux: 0.15 });
+  poserGisement(monde, { k: 0, x: X0 + NL - 2, y: Y, rayon: 1, quantite: 1e7, richesse: 1.5, odorat: 0 });
+  installerPhage(monde, { source: [0, 1, 2].map(n => ({ x: X0 + n, y: Y })) });
+  const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } });
+  peupler(monde, org, cellules, { m: 1, phi: 0.8, psi: 0.5 });
+  placerCoeur(monde, org, cellules[NL - 1]);
+  org.retenue[colonie - 1] = 2;
+  let site = -1;
+  if (sphincter) {
+    const i20 = cellules[19];
+    site = fabriquerSite(monde, org, { type: TYPES_STRUCTURE.pont, cellules: [i20], maturite: 10, vocation: 'sphincter', etat: ETATS_SITE.actif });
+    poserTypeTissu(monde, i20, 1);
+    poserScore(org, site, 'pont', 1);
+    const r = basculerSphincter(monde, org, site, true);
+    if (r !== null) throw new Error(`scenePhage : le Sphincter ne se ferme pas (${r})`);
+  }
+  monde.etat.cadre = [0, 0, W, H];
+  return { monde, org, cellules, site };
+}

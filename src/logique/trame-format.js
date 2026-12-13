@@ -307,6 +307,8 @@ export const EVENEMENTS = Object.freeze({
   // structure, siteMur les cartes (c1 + 8·c2 + 64·c3, codes des vocations), voeu, organeActif et organeEtiole la
   // vocation, sphincter 1 fermé ou 0 ouvert
   siteNe: 50, siteMur: 51, voeu: 52, organeActif: 53, organeEtiole: 54, sphincter: 55,
+  // lot R4 (partie 2 § 5.6) : les morts du Phage d'un pouls, a1 le nombre de cellules (une fois par pouls où il y en a)
+  mortPhage: 49,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({

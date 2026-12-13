@@ -18,6 +18,7 @@
 
 import { creerMonde } from '../monde.js';
 import { marquerRivale } from '../rivales/carmin.js';
+import { installerPhage } from '../rivales/phage.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre } from '../corps.js';
 import { poserGisement, poserLumiereLieu } from '../sol.js';
@@ -252,8 +253,9 @@ function verifierActeII(d) {
 const CHAMPS_EN_ATTENTE = Object.freeze({
   // (departSimule en est sorti au lot C3, J3-11 : chargerLieu le joue, depart.js ; lumiere et gue au lot R3, J3-21 :
   // chargerLieu pose la lumière du sol et le gué que garde le Lichen ; forme d'avant : « lumiere: 'la partie 2 (Lichen,
-  // rang 13)', gue: 'la partie 2 (Lichen, rang 13)', »)
-  phage: 'la partie 2 (Phage, rang 13)', etendue: 'la partie 2 (étendue, rang 18)', raids: 'la partie 2 (raid, rang 18)',
+  // rang 13)', gue: 'la partie 2 (Lichen, rang 13)', » ; phage au lot R4, J3-22 : chargerLieu installe le Phage ; forme
+  // d'avant : « phage: 'la partie 2 (Phage, rang 13)', »)
+  etendue: 'la partie 2 (étendue, rang 18)', raids: 'la partie 2 (raid, rang 18)',
 });
 
 /** Les souches des rivales et leur nom d'organisme (décision 49 : 2 Azur, 3 Carmin, 4 Lichen). */
@@ -431,6 +433,9 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
     const numero = poserGisement(monde, { k: 1, x: g.x, y: g.y, rayon: g.rayon, quantite, richesse: g.richesse10 / 10, odorat: g.odorat });
     poserColonie(monde, numero, { capacite: g.colonie.capacite, taux: g.colonie.taux1000 / 1000 });
   }
+  // le Phage (J3-22, lot R4 ; partie 2 § 2.4, rivales/phage.js) : ses trois sources, après les gisements (la colonie
+  // infectée est celui de la première source)
+  if (d.phage !== undefined) installerPhage(monde, d.phage);
   // sansTache (§ 3.7 ; décision 26 b) : indexé par le numéro du monde (numéro du lieu + 1)
   for (const g of d.gisements) if (g.sansTache === true) monde.etatJ2.sansTache[g.numero + 1] = 1;
   // le plafond du trésor est une règle d'acte (coeur.js, PLAFONDS) : le champ plafondActeI des lieux de l'acte I est retiré

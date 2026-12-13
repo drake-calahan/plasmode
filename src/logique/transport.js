@@ -53,6 +53,7 @@ import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
 import { COMPOSITIONS, ENTRETIEN_TYPE } from './parametres.js';
 import { perteComposee, perteNeutre } from './tissu.js';
+import { preparerPhage, cumulerFlux, propagerPhage } from './rivales/phage.js';
 
 // les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
 // composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
@@ -106,6 +107,8 @@ export function installerTransport(monde) {
   T.bornes = new Float64Array(2); T.hK = new Float64Array(N); T.qC = new Float64Array(N);
   // le versement de la Poussée du tic (poussee.js) : indice local de la cellule du cœur (−1 : aucun) et quantité
   T.verse = new Float64Array(2);
+  // 1 pendant le transport d'un monde qui a un Phage (rivales/phage.js, lot R4) : les flux des systèmes sont cumulés
+  T.phageActif = 0;
   // les cœurs de l'organisme (au plus quatre), indexés par rang + 1 (l'indice 0 : pas de cœur) : rang + 1 de chaque
   // cellule (coeurDe) ; onde sur la phase du cœur, puits du nutriment en cours, repu, retenue du Lobe, prélèvement du tic
   T.coeurDe = new Uint8Array(N); T.ondeH = new Float64Array(5); T.hKH = new Float64Array(5); T.repuH = new Int32Array(5);
@@ -279,7 +282,12 @@ function retenir(T, n, liste, chan, prov) {
  */
 export function transporter(monde) {
   const orgs = ordre(monde), e0 = monde.evenements.length;
+  // le Phage (J3-22, lot R4 ; rivales/phage.js) : σ du début du tic et flux remis à 0, seulement dans un lieu qui en a un
+  const phage = preparerPhage(monde);
+  monde.travail.phageActif = phage;
   for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
+  // la propagation de l'étiquette du Phage, après le dernier k de tous les organismes, avant le périssable (partie 2 § 5.3)
+  if (phage === 1) propagerPhage(monde);
   // le chantier et le trésor périssent après le transport de tous les organismes (J3-01 ; perir.js)
   perirHorsTissu(monde);
   verserBrule(monde); rangerAnnonces(monde, e0);
@@ -576,6 +584,8 @@ function transporterOrganisme(monde, org) {
       passe = passe + 1;
       if (passe > PASSES_BORNES || retenir(T, n, liste, chan, prov) === 0) break;
     }
+    // le flux de chaque arête de ce système, cumulé pour le Phage (J3-22, lot R4) ; seulement dans un lieu qui en a un
+    if (T.phageActif === 1) cumulerFlux(monde, liste, nE, ea, eb, eg, x);
     // résidu vrai de la solution, r = b − A·φ* (A = diag(dg) + laplacien des arêtes, la matrice de la dernière
     // résolution), calculé dans q, libre après le solveur : Σ r, rᵀD⁻¹r (D : la diagonale de A) et Σ A_ii, pour
     // l'identité du transport et sa borne (cahier du jalon 1, § 7.3, tâche 8)

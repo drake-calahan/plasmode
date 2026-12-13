@@ -244,6 +244,8 @@ function coderJ2(E, e, T) {
     case 'siteMur': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.cartes | 0, 1); break;
     case 'voeu': case 'organeActif': case 'organeEtiole': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.vocation | 0, 1); break;
     case 'sphincter': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.ferme | 0, 1); break;
+    // lot R4 (partie 2 § 5.6) : les morts du Phage d'un pouls, a1 le nombre de cellules (toutes souches)
+    case 'mortPhage': ranger(E, T, e.cellules | 0, 0, 0); break;
     default: break;
   }
 }
@@ -448,7 +450,15 @@ function ecrireJ3(v, monde, org) {
     }
   }
   for (let r = 0; r < RE_LIGNES; r++) { const n = gi[GI_LARGEUR * r]; ecrireRetenueTrame(monde, org, n >= 0 ? n + 1 : 0, re, RE_LARGEUR * r); }
-  // 39, 40 et 42 : réservés (lot I2, décision 89 b), à 0 depuis la création du tampon ; aucune écriture
+  // 39 et 42 : réservés (lot I2, décision 89 b), à 0 depuis la création du tampon ; aucune écriture
+  // 40 (lot R4, partie 2 § 5.4) : round(255·ι) du Phage sur les cellules révélées au joueur, 0 ailleurs ; à 0 sans Phage
+  const ph = v.phage, iota = monde.iota;
+  if (org === null || iota === undefined || monde.etatJ2 === undefined || monde.etatJ2.phage === undefined) { if (v.phageVide !== true) { ph.fill(0); v.phageVide = true; } }
+  else {
+    v.phageVide = false;
+    const revele = org.revele, proprio = monde.proprio;
+    for (let i = 0; i < N; i++) ph[i] = (revele[i] !== 0) & (proprio[i] !== 0) ? Math.round(255 * iota[i]) : 0;
+  }
   // 41 : les sites d'organe du joueur (lot E4, partie 3 § 5 ; organes/sites-organe.js) ; −1 en colonne piste d'une ligne vide
   ecrireSitesTrame(monde, org, v.sitesOrgane);
   // 43 : le sel sur les cases révélées au joueur (bit 7), round(100·hab) sur ses cellules vivantes (bits 0 à 6)
