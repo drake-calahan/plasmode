@@ -208,14 +208,18 @@ export function couperEtranger(monde, c) { coupeEtrangere(monde, c, false); }
 
 /**
  * La coupe du gué du Lichen (partie 2 § 2.3, lot R3) : « une règle du lieu, pas une commande ». La coupe étrangère de
- * couperEtranger, sans l'acceptation (Choix du lot R3, porté au directeur) ; appelée par la seule échéance de la garde du
- * gué (rivales/rivale.js), jamais par la file des commandes : aucun champ de l'objet `c` ne l'ouvre (contre-r3.md, M1 ;
+ * couperEtranger, sans l'acceptation (décision 104 d) ; appelée par la seule échéance de la garde du gué
+ * (rivales/rivale.js), jamais par la file des commandes : aucun champ de l'objet `c` ne l'ouvre (contre-r3.md, M1 ;
  * avant, un champ `gue` de la commande sautait l'acceptation, et toute commande couper pouvait le porter).
+ * Décision 104 (a), lot R34b : `e` = −1, la coupe du segment, sans l'entaille du J2 (point 5 de couperEtranger) ; `e` ≥ 0,
+ * l'entaille de la seule arête e (D/2), si elle est encore au joueur visé, non entaillée et en deçà de t* (le milieu du
+ * segment, t = 0,5) ; sinon, la coupe. (Forme d'avant, lot R3 : la coupe étrangère entière, l'entaille du J2 comprise.)
  */
-export function couperDuGue(monde, c) { coupeEtrangere(monde, c, true); }
+export function couperDuGue(monde, c, e = -1) { coupeEtrangere(monde, c, true, e); }
 
-// la coupe étrangère ; `regleDuLieu` (vrai pour la seule coupe du gué) la dispense de l'acceptation
-function coupeEtrangere(monde, c, regleDuLieu) {
+// la coupe étrangère ; `regleDuLieu` (vrai pour la seule coupe du gué) la dispense de l'acceptation et de l'entaille du
+// J2 ; `eGue` : l'arête qu'entaille la coupe du gué (−1 : aucune, la coupe)
+function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
   const O = monde.organismes, org = O[c.org], o = org.id, q = c.cible, T = monde.travail;
   if (!(Number.isInteger(q) && q >= 1 && q < O.length && q !== o && O[q].n > 0)) { refuser(monde, c, o, 'cible invalide'); return; }
   const { x0, y0, x1, y1 } = c, L = monde.L;
@@ -231,7 +235,16 @@ function coupeEtrangere(monde, c, regleDuLieu) {
   const D = monde.D, ent = monde.entaillee, liste = cib.liste, proprio = monde.proprio, voisin = monde.voisin;
   const seuil = COUPE.entaille * cib.P.Dmax;
   let aEntailler = 0;
-  for (let pass = 0; pass < 2; pass++) {
+  if (regleDuLieu) {
+    // la coupe du gué (décision 104 a) : l'entaille de la seule arête visée, ou la coupe
+    if (eGue >= 0) {
+      const i = eGue >> 2, nb = i + voisin[2 * (eGue & 3)];
+      if (proprio[i] === q && proprio[nb] === q && ent[eGue] === 0 && 0.5 < tStar) {
+        D[eGue] /= 2; ent[eGue] = 1; aEntailler = 1;
+        publier(monde, 'entaille', { org: q, cellule: i, attaquant: o });
+      }
+    }
+  } else for (let pass = 0; pass < 2; pass++) {
     for (let a = 0; a < cib.n; a++) {
       const i = liste[a], xi = i % L, yi = (i / L) | 0;
       for (let k = 0; k < 4; k++) {

@@ -62,7 +62,7 @@ import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
 import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
-import { estLichen, sousPacte, veineDuGue } from './lichen.js';
+import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
 
 const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIVALES.telegraphe;
@@ -72,8 +72,9 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 // la coupe du gué du Lichen (lot R3 du J3, partie 2 § 2.3) : la marque de sa ligne de télégraphe (acte, sans emploi pour
-// une coupe ordinaire, qui garde 0)
-const ACTE_GUE = 1;
+// une coupe ordinaire, qui garde 0) ; coupe ou entaille (décision 104 a, lot R34b ; avant, ACTE_GUE = 1 seul)
+const ACTE_GUE = ACTES_GUE.coupe, ACTE_GUE_ENTAILLE = ACTES_GUE.entaille;
+const estActeGue = acte => acte === ACTE_GUE || acte === ACTE_GUE_ENTAILLE;
 const POIDS = new Map();
 
 /** La phase (tic mod 10) où toutes les rivales décident (décision 44 du directeur, § 0.9). */
@@ -232,7 +233,10 @@ function calculerCandidats(monde, o) {
   const T = travail(monde), org = monde.organismes[o], L = monde.L, E = org.etat, w = poidsRivale(org), g = T.g;
   T.n = 0;
   preparerEstimateurs(monde, o);
-  const libre = jetonDans(org, LIBRE) >= 0, revele = org.revele, adv = T.adv, nAdv = adversairesDe(monde, o, adv);
+  // (décision 104 b, lot R34b : le Lichen d'un lieu à gué garde un jeton pour la garde ; toute autre rivale, forme d'avant :
+  // « const libre = jetonDans(org, LIBRE) >= 0 »)
+  const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : jetonDans(org, LIBRE) >= 0;
+  const revele = org.revele, adv = T.adv, nAdv = adversairesDe(monde, o, adv);
   const { proprio, mur, territoire, voisin } = monde;
   // Appels
   if (libre && notionOuverte(monde, 'appel')) {
@@ -493,6 +497,16 @@ function merciDe(monde, r, q) {
   return null;
 }
 
+// (décision 104 b, lot R34b) les jetons libres de org que ses télégraphes en attente ne prendront pas à leur échéance :
+// libres − (Morsures, Poussées et coupes étrangères en attente, la coupe du gué comprise)
+function jetonsDisponibles(org) {
+  const J = org.etat.jetons, t = org.etatJ2.telegraphes;
+  let n = 0;
+  for (let a = 0; a < J.length; a++) if (J[a].etat === LIBRE) n++;
+  for (let a = 0; a < t.length; a++) { const g = t[a].genre; if (g === G.morsure || g === G.poussee || g === G.coupeEtrangere) n--; }
+  return n;
+}
+
 // pose un télégraphe ; rend la ligne, ou null si les lignes sont pleines
 function telegraphier(monde, org, genre, x, y, cible, x1, y1, acte) {
   const t = org.etatJ2.telegraphes;
@@ -526,13 +540,14 @@ function echeances(monde, org, T) {
       let existe = false; const I = org.etat.intentions; for (let b = 0; b < I.length; b++) if (I[b].n === cible) { existe = true; break; }
       if (!existe) { refuser(monde, c, o, 'intention inconnue'); continue; }
       executer(monde, c);
-    } else if (genre === G.coupeEtrangere && acte === ACTE_GUE) {
+    } else if (genre === G.coupeEtrangere && estActeGue(acte)) {
       // la coupe du gué (lot R3) : une règle du lieu, sans acceptation ; sans jeton libre ou sans notion coupe, elle tombe
       // sans rien publier (partie 2 § 2.3). Elle passe par l'entrée propre couperDuGue (coupe.js), que la file des
       // commandes n'atteint pas, et ne marque pas la commande de travail (contre-r3.md, M1 et C3)
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
       if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) continue;
-      couperDuGue(monde, c);
+      // (décision 104 a : la coupe, ou l'entaille de la seule arête visée, celle du milieu du segment)
+      couperDuGue(monde, c, acte === ACTE_GUE_ENTAILLE ? areteDuSegment(monde, x, y, x1, y1) : -1);
     } else if (genre === G.coupeEtrangere) {
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
       preparerEstimateurs(monde, o);
@@ -633,9 +648,11 @@ function gardeDuGue(monde, o, org, T, ch) {
   const lieu = monde.etatJ2.lieu, gue = lieu !== undefined ? lieu.gue : undefined, per = org.P.periodePouls | 0;
   if (gue === undefined || gue === null || per <= 0 || monde.tic % per !== PHASE_RIVALES) return false;
   if (sousPacte(monde, o) || jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe') || enAttente(org, G.coupeEtrangere) || !ligneLibre(org)) return false;
-  const S = SEGMENT_GUE;
-  if (veineDuGue(monde, o, gue, S) < 0) return false;
-  ch.genre = G.coupeEtrangere; ch.sort = 0; ch.x = S[0]; ch.y = S[1]; ch.cible = 1; ch.x1 = S[2]; ch.y1 = S[3]; ch.acte = ACTE_GUE; ch.id = null;
+  const S = SEGMENT_GUE, e = veineDuGue(monde, o, gue, S);
+  if (e < 0) return false;
+  // (décision 104 a : coupe si D ≥ 0,25·Dmax du joueur, entaille sinon ; décidé ici, sur le D de la décision)
+  const acte = monde.D[e] >= SEUIL_COUPE_GUE * monde.organismes[1].P.Dmax ? ACTE_GUE : ACTE_GUE_ENTAILLE;
+  ch.genre = G.coupeEtrangere; ch.sort = 0; ch.x = S[0]; ch.y = S[1]; ch.cible = 1; ch.x1 = S[2]; ch.y1 = S[3]; ch.acte = acte; ch.id = null;
   ecrireFeuille(org, null, T.g, false);
   const F = org.etatJ2.feuille; F.genre = G.coupeEtrangere; F.x = S[0]; F.y = S[1];
   return true;
@@ -709,7 +726,7 @@ function agir(monde, org, k, sortie, off, T) {
     case G.retracter: { const c = T.cRendre; c.org = o; c.structure = k.id; executer(monde, c); break; }
     case GENRE_CRAN: { const c = T.cRegler; c.org = o; c.valeur = k.cible; executer(monde, c); break; }
     case G.morsure: case G.poussee: case G.coupeEtrangere: {
-      const l = telegraphier(monde, org, k.genre, k.x, k.y, k.cible, k.x1, k.y1, k.genre === G.coupeEtrangere && k.acte === ACTE_GUE ? ACTE_GUE : 0);
+      const l = telegraphier(monde, org, k.genre, k.x, k.y, k.cible, k.x1, k.y1, k.genre === G.coupeEtrangere && estActeGue(k.acte) ? k.acte : 0);
       if (l === null) { if (ecrit) sortie[off] = 0; return 0; }
       if (ecrit) sortie[off + 4] = l.tEffet;
       break;
