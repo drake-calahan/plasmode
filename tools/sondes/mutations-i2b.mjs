@@ -1,6 +1,8 @@
 // PLASMODE v2 — les mutations du lot I2b du J3 (lot-i2b.md), versées au dépôt par les décisions 78 (f) et 86 (j) du
 // cahier du J3 : chaque mutation dont le rapport cite le résultat (feuille et geste du cœur, fiche d'objectif, observer()
-// de l'acte II, automate à l'écran, champ 46, voile de Traces, filIndisponible), sur le modèle de mutations-i2.mjs.
+// de l'acte II, automate à l'écran, champ 46, voile de Traces, filIndisponible), sur le modèle de mutations-i2.mjs ; puis
+// celles des corrections après la contre-épreuve (D1 à T1 : verifier-ecran, table des grandeurs, tools/grandeurs.mjs,
+// observer() de l'automate, trame.md).
 //
 // Usage : node tools/sondes/mutations-i2b.mjs <copie> [--json] [--seules=C1,C2,…]
 //         node tools/sondes/mutations-i2b.mjs <dépôt> --verifier [--json]
@@ -45,6 +47,25 @@ const MUTATIONS = [
     'soumises[c.type] = (soumises[c.type] ?? 0) + 1; parControle++;', 'soumises[c.type] = (soumises[c.type] ?? 0) + 1;', ['tests/automate-ecran-acte2.test.mjs']],
   ['F1', 'filIndisponible : tout événement accepté au carnet', 'src/interface/carnet.js',
     "if (!e || e.type !== 'filIndisponible') return false;", 'if (!e) return false;', ['tests/carnet-fil.test.mjs']],
+  // corrections après la contre-épreuve d'I2b (contre-i2b.md ; lot-i2b.md § 7)
+  ['D1', 'verifier-ecran : les seuils d\'un lieu livré non appliqués', 'tools/verifier-ecran.mjs',
+    '    for (const x of m) manquements.push(`${nom} : ${x}`);\n', '', ['tests/verifier-ecran.test.mjs']],
+  ['D2', 'verifier-ecran : le couloir joué alors qu\'un lieu est livré', 'tools/verifier-ecran.mjs',
+    'if (livres === 0 && substitut !== null) {', 'if (substitut !== null) {', ['tests/verifier-ecran.test.mjs']],
+  ['N3', 'chemin d\'une ligne présent mais faux (acte2.traces.hab → acte2.traces.sel)', 'src/interface/grandeurs-affichees.js',
+    "chemin: 'acte2.traces.hab'", "chemin: 'acte2.traces.sel'", ['tests/observer-acte2.test.mjs']],
+  ['N5', 'verifier-ecran : le refus « notion fermée » compté parmi les autres', 'tools/verifier-ecran.mjs',
+    'if (E[b + 2] === RAISONS.notionFermee) refus.notion++; else refus.autres++;', 'refus.autres++;', ['tests/verifier-ecran.test.mjs']],
+  ['P1', 'COMMANDES_ACTE2 : Passer rangé sous la notion du Troc', 'tools/verifier-ecran.mjs',
+    "ambition: 'ambition', passer: null });", "ambition: 'ambition', passer: 'troc' });", ['tests/verifier-ecran.test.mjs']],
+  ['G1', 'champ 44 : seuil de la sortie écrit à 0 (l\'écrivain de la trame)', 'src/logique/lieux/objectifs-acte2.js',
+    "case 'sortie': sortie[o0 + 3] = E.l0;", "case 'sortie': sortie[o0 + 3] = 0;", ['tests/observer-acte2.test.mjs']],
+  ['G2', 'comparerActe2 : des traces null d\'un seul côté ignorées', 'tools/grandeurs.mjs',
+    "  voir('traces', a.traces === null, g.traces === null);\n", '', ['tests/grandeurs-acte2.test.mjs']],
+  ['A1', 'automate : observer() sans le fantôme ni le nutriment choisi', 'src/interface/automates/ecran.js',
+    'fantome: e.fantome, notions, nutriment: e.nutriment });', 'notions });', ['tests/automate-ecran-acte2.test.mjs']],
+  ['T1', 'trame.md : l\'ancien libellé de l\'autodigestion', 'docs/v2/trame.md',
+    '« · autodigestion du sel n S » (`ligneAutodigestion`', '« · Autodigestion n S » (`ligneAutodigestion`', ['tests/autodigestion-acte2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
