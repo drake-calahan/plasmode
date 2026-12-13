@@ -731,3 +731,16 @@ test('J3-88 (site) : la page pose les cartes avec leur effet ; un toucher passe 
   assert.ok(soin, '[Nourrir d\'abord] posé');
   assert.equal(soin.getAttribute('aria-disabled'), 'true', 'grisé sans jeton libre');
 });
+
+// Décision 96 (d), lot I3 : l'aperçu « Déplacement : … » nomme le cœur déplacé. Le champ 45 porte en k2 (AA_K2) le numéro
+// du cœur déplacé, son rang plus 1 (0 : non nommé, comme un refus prévu ; src/jeu/fantome.js) ; la feuille écrit
+// « Déplacement du cœur n : … ».
+test('décision 96 (d) : l\'aperçu du déplacement nomme le cœur déplacé (champ 45, k2 = rang + 1)', () => {
+  for (const k2 of [1, 2]) {
+    const f = feuilleDe(vueCoeur({ apercuActe: [F.COMMANDES.deplacerCoeur, 2 * W + 3, 5, 3, k2, 0, 10000, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
+    const t = f.pourquoi.join('\n');
+    assert.ok(t.includes(`Déplacement du cœur ${k2} : 5 pas`), `cœur ${k2} nommé (${t})`);
+  }
+  const f0 = feuilleDe(vueCoeur({ apercuActe: [F.COMMANDES.deplacerCoeur, 2 * W + 3, 5, 3, 0, 0, 10000, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
+  assert.ok(f0.pourquoi.join('\n').includes('Déplacement : 5 pas'), 'k2 à 0 : non nommé');
+});

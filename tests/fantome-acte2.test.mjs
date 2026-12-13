@@ -219,3 +219,16 @@ test('J3-96 (a) : le fantôme de vouer, fermer et ouvrir écrit le champ 45 ; ef
   ecrireFantome(P, Fa);
   assert.deepEqual(apercu(P, lecteur), [C.ouvrir, -1, 30, 0, 0, 0, 0, F.RAISONS.invalide]);
 });
+
+// Décision 96 (d), lot I3 : le champ 45 d'un déplacement non refusé porte en k2 le numéro du cœur déplacé (rang + 1), en
+// calcul comme prêt ; un refus prévu garde k2 à 0 (l'essai des refus plus haut).
+test('décision 96 (d) : le fantôme du déplacement écrit le cœur déplacé en k2 (rang + 1)', () => {
+  const lecteur = creerLecteur(), P = partie(), monde = PARTIE.mondeDe(P), { t } = cibleLoin(monde), L = monde.L;
+  const Fa = lancerFantome(P, { type: 'deplacerCoeur', coeur: 0, x: t % L, y: (t - t % L) / L }, { mode: 'complet', tics: 10 });
+  ecrireFantome(P, Fa);
+  assert.equal(apercu(P, lecteur)[F.AA_K2], 1, 'en calcul');
+  while (!avancerFantome(Fa, 1e9).fini);
+  ecrireFantome(P, Fa);
+  assert.equal(apercu(P, lecteur)[F.AA_K2], 1, 'prêt');
+  annulerFantome(Fa);
+});
