@@ -34,7 +34,7 @@ import {
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
-  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS,
+  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, COMMANDES, RAISONS,
 } from './lecteur-trame.js';
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
@@ -44,7 +44,7 @@ import {
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion } from './textes/acte2.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2 } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -797,6 +797,23 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       }) : [];
       // (décision 82 f) [Appel] pose l'Appel sur le gisement : le geste du J2 à un toucher de plus, avec ou sans la Retenue
       return { ...avec(feuilleGisement(g), decisions), gisement: g, apercu: { cran: l.cran, prevu: l.prevu, equilibre: l.equilibre }, appel: { nom: 'appel', texte: BOUTON_APPEL } };
+    }
+    case 'coeur': {
+      // (J3, lot I2b, partie 5 § 2.3 et § 3.3) la feuille du cœur : trésor, repu, faim (champ 11) ; [Déplacer le cœur] avec
+      // la notion deplacerCoeur ; l'aperçu du fantôme du déplacement (champ 45), la cible attendue ou le refus « hors du
+      // corps ». À K = 1 sans la notion, la feuille d'Éveil (la feuille du J2, inchangée).
+      const C = vue.coeurs, rang = feuille.rang | 0, b = rang * CO_LARGEUR;
+      if (!(feuille.rang >= 0 && feuille.rang < CO_LIGNES) || C[b + CO_X] < 0) return null;
+      const decisions = ouverte('deplacerCoeur') ? [{ nom: 'deplacerCoeur', texte: BOUTON_DEPLACER }] : [];
+      if (decisions.length === 0 && nutrimentsEnJeu(vue) < 2) return { ...feuilleDe(vue, feuille), decisions };
+      const coeur = { rang, tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM] };
+      const A = vue.apercuActe;
+      const apercu = A !== undefined && A[AA_CODE] === COMMANDES.deplacerCoeur
+        ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
+      const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
+      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], etat,
+        apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide } });
+      return { ...avec(texte, decisions), coeur, apercu };
     }
     case 'observateur': {
       const o = observateurDe(vue), m = marqueurMenace(vue);

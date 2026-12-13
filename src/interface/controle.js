@@ -371,10 +371,12 @@ export function creerControle({
         if (pioche) return true;
         if (fantome) { annuler(); return true; }
         if (lame) { lame = false; return true; }
+        if (attenteCible()) { cibleCoeur(g.x, g.y); return true; }
         return false;
       case 'intention:debut':
         if (pioche) { consomme = true; return true; }
         if (fantome) { annuler(); consomme = true; return true; }
+        if (attenteCible()) { feuille = sansCible(feuille); consomme = true; return true; }   // (lot I2b) l'attente annulée, sans Appel
         return false;
       case 'intention:bouge':
         if (consomme || !vue) return true;
@@ -665,6 +667,12 @@ export function creerControle({
         appel({ x, y, typeAppel: 'gisement' });
         return true;
       }
+      // (J3, lot I2b, partie 5 § 3.3) [Déplacer le cœur] sur la feuille du cœur : la feuille attend la cible (état
+      // transitoire, Choix du § 3.3) ; le prochain toucher la donne (cibleCoeur)
+      case 'deplacerCoeur':
+        if (fantome || !vue || !ouverte('deplacerCoeur') || !feuille || feuille.genre !== 'coeur') return false;
+        feuille = { ...sansCible(feuille), cible: 'attente' };
+        return true;
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
@@ -689,6 +697,18 @@ export function creerControle({
         if (pioche || (fantome && FEUILLE_J1.has(nom))) return false;
         return undefined;
     }
+  }
+  // (J3, lot I2b) L'état transitoire de [Déplacer le cœur] : la feuille du cœur attend sa cible.
+  function attenteCible() { return feuille !== null && feuille.genre === 'coeur' && feuille.cible === 'attente'; }
+  // La feuille du cœur sans attente ni refus écrit.
+  function sansCible(f) { const { cible, refus, ...reste } = f; return reste; }
+  // (lot I2b, § 3.3) Le toucher de la cible : une cellule de ton corps (champ 3, propriétaire JOUEUR) lance le fantôme
+  // { type: 'deplacerCoeur', coeur, x, y } et la feuille reste pour son aperçu (champ 45) ; ailleurs, l'attente est
+  // annulée avec le refus écrit « hors du corps » (feuille.refus), sans fantôme ni commande.
+  function cibleCoeur(sx, sy) {
+    const [cx, cy] = mondeEntier(sx, sy), f = sansCible(feuille);
+    if (proprioSous(cx, cy) === JOUEUR) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: cx, y: cy }); }
+    else feuille = { ...f, refus: 'horsCorps' };
   }
   // (J3) La ligne du champ 7 du gisement de numéro `numero` s'il porte une colonie (champ 38), −1 sinon.
   function colonieDe(v, numero) {

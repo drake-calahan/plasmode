@@ -3,7 +3,7 @@
 // boutons de la Retenue. Données et fonctions pures, sans DOM ni monde ; hud.js les met en page. Chaque texte passe le
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
-import { rnd, dixieme } from './eveil.js';
+import { rnd, dixieme, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
 import { virgule } from './acte1.js';
 
 const gele = o => Object.freeze(o);
@@ -61,3 +61,33 @@ export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuise
  * huit lignes du champ 18 (« autodigestion » en tête de phrase serait hors du lexique au milieu de la feuille) ; « du sel »
  * la distingue de la ligne L5, « autodigestion et famine ». */
 export const ligneAutodigestion = a => `· autodigestion du sel ${dixieme(a)} S`;
+
+/** (Lot I2b, partie 5 § 2.3 et § 3.3) Le bouton de la feuille du cœur qui mène le cœur ailleurs dans le corps. */
+export const BOUTON_DEPLACER = 'Déplacer le cœur';
+/** (Lot I2b) Les lignes de l'état transitoire de [Déplacer le cœur] (§ 3.3, Choix) : la cible attendue, et le refus écrit
+ * d'un toucher hors du corps (« hors du corps »), qui annule. */
+export const LIGNES_DEPLACER = gele({
+  attente: 'Touche la cellule de ton corps où mener le cœur.',
+  horsCorps: 'Hors du corps : le cœur ne va que dans ton corps.',
+  refus: 'Le cœur ne peut pas y aller.',
+});
+
+/**
+ * (Lot I2b, partie 5 § 2.3) La feuille du cœur à l'acte II : `{ vu, pourquoi }`. Vu : le trésor sur le plafond, repu ou
+ * affamé (la feuille d'Éveil), et la faim en pouls de suite (champ 11, CO_FAIM). Pourquoi : le surplus du pouls, puis
+ * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, pas restants à la fin du fantôme, ou le refus
+ * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul), cout (S × 1 000),
+ * refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide ») }` ou null ; `etat` : null, 'attente',
+ * 'horsCorps'.
+ */
+export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, apercu = null, etat = null }) {
+  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus });
+  const pourquoi = [base.pourquoi];
+  if (etat === 'attente') pourquoi.push(LIGNES_DEPLACER.attente);
+  else if (etat === 'horsCorps') pourquoi.push(LIGNES_DEPLACER.horsCorps);
+  else if (apercu !== null) {
+    if (apercu.refus) pourquoi.push(apercu.horsCorps ? LIGNES_DEPLACER.horsCorps : LIGNES_DEPLACER.refus);
+    else pourquoi.push(`Déplacement : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
+  }
+  return { vu: [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
+}
