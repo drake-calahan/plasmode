@@ -319,6 +319,11 @@ const EXCLUS = [
   // est à l'acte I. tests/organes.test.mjs les voit changer (liste étendue de ces deux champs neufs, rien d'autre ; forme
   // d'avant : la liste close sur organismes[].greffeOfferte)
   ['organismes[].sitesOrgane', 'notion d\'après : sites d\'organe de l\'acte II'], ['organismes[].sitesOrganeCellules', 'notion d\'après : empreintes des sites d\'organe'],
+  // la lumière du sol (lot R3 du J3, partie 2 § 2.3, J3-21) : elle n'est posée que par un lieu de l'acte II (Mer de sel,
+  // Trois cœurs) ou une scène qui la demande ; la scène est à l'acte I et sans lumière. tests/lichen.test.mjs la voit
+  // posée (liste étendue de ce champ neuf, rien d'autre ; forme d'avant : la liste close sur
+  // organismes[].sitesOrganeCellules)
+  ['champs.lumiere', 'notion d\'après : lumière du sol de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
