@@ -108,8 +108,9 @@ function construire(source, graine, bruitLongueur, { heritages = null, depart = 
     }
     // option nourri (décision 66 : la fenêtre de J2-43 b dans un monde qui vit) : 10 fois la quantité du cahier sous
     // chaque goutte
-    // option disposition (J2-03) : 'base', 'permutee' ou 'tournee' (scenes.js, DISPOSITIONS_DUEL)
-    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base', souche2: source.souche2 ?? 3 }).monde; break;
+    // option disposition (J2-03) : 'base', 'permutee' ou 'tournee' (scenes.js, DISPOSITIONS_DUEL) ; option carmin (J3-20,
+    // lot R2 du J3) : l'organisme 2 est Carmin, rivale de la souche 3
+    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base', souche2: source.souche2 ?? 3, carmin: source.carmin ?? false }).monde; break;
     // la scène de la colonie (J3-05, J3-06 ; J3-19 : la trame de l'acte II écrite dans une partie) : acte II, K = 2 ;
     // options cran (0, 1, 2 ; 2, Piller, par défaut) et delta (1 à 13 ; 6 par défaut)
     case 'colonie': {

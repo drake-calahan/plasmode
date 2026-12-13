@@ -17,6 +17,7 @@
 // 2…, sinon le lieu est refusé) : numéro du monde = numéro du lieu + 1.
 
 import { creerMonde } from '../monde.js';
+import { marquerRivale } from '../rivales/carmin.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre } from '../corps.js';
 import { poserGisement } from '../sol.js';
@@ -359,7 +360,8 @@ function poserRivale(monde, d, r, curiosite, ouvertes) {
   const g = d.gisements[r.gisementSous];
   if (!g || g.x !== x0 || g.y !== y0) throw new RangeError(`lieu : gisement ${r.gisementSous} sous la goutte de la rivale : son centre n'est pas son départ`);
   const org = creerCorps(monde, { nom: NOMS_SOUCHES[r.souche] });
-  org.etatJ2.souche = r.souche; org.etatJ2.rivale = true;
+  // (marquerRivale : souche, drapeau de rivale et ce que la souche règle dans ses paramètres, le pouls de Carmin ; J3-20)
+  marquerRivale(org, r.souche);
   poserCuriosite(org, curiosite);
   org.humeur[0] = r.humeur;
   poserGoutte(monde, org, x0, y0, r.goutte);

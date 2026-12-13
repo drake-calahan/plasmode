@@ -6,6 +6,7 @@
 // appeler (creerJoueurIntentions). Et le cordon large de l'expérience 1a du prototype, qui se résorbe en un tronc.
 
 import { creerMonde, executeur, soumettre } from './monde.js';
+import { marquerRivale, SOUCHE_CARMIN } from './rivales/carmin.js';
 import { installerRegles } from './regles.js';
 import { creerCorps, naitre } from './corps.js';
 import { poserGisement, recalculerOdeur } from './sol.js';
@@ -590,9 +591,13 @@ export const DISPOSITIONS_DUEL = Object.freeze(['base', 'permutee', 'tournee']);
 // option souche2 (décision 91 b du cahier du jalon 2, J2-03 mesuré avec la même souche aux deux organismes) : la souche de
 // l'organisme 2, 3 par défaut (décision 52) ou 1, celle de l'organisme 1 (deux organismes de même souche ne se touchent
 // pas : la partie est alors une course) ; la souche 2 (Azur, sa règle propre) est refusée
-export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false, disposition = 'base', souche2 = 3 } = {}) {
+// option carmin (cahier du J3, J3-20 ; lot R2) : l'organisme 2 est Carmin, la rivale de la souche 3 (rivales/carmin.js,
+// marquerRivale : souche 3, rivale, pouls de 30 tics, trésor sans plafond) ; elle décide comme toute rivale. Sans l'option,
+// l'organisme 2 de la souche 3 n'est pas une rivale et n'a pas de règle propre (décision 52 du J2)
+export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false, disposition = 'base', souche2 = 3, carmin = false } = {}) {
   if (typeof nourri !== 'boolean') throw new RangeError(`duelMiroir : nourri ${nourri} (un booléen)`);
   if (souche2 !== 1 && souche2 !== 3) throw new RangeError(`duelMiroir : souche2 ${souche2} (1 ou 3)`);
+  if (typeof carmin !== 'boolean' || (carmin && souche2 !== 3)) throw new RangeError(`duelMiroir : carmin ${carmin} (un booléen ; Carmin est de la souche 3)`);
   if (!DISPOSITIONS_DUEL.includes(disposition)) throw new RangeError(`duelMiroir : disposition ${disposition} (${DISPOSITIONS_DUEL.join(', ')})`);
   const tourne = disposition === 'tournee', X = (x, y) => (tourne ? 119 - y : x), Y = (x, y) => (tourne ? x : y);
   const monde = creerMonde({ largeur: 120, hauteur: 120, graine, nutriments: 1, bruitLongueur,
@@ -623,6 +628,7 @@ export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {},
   // ne se touchent pas : ni contact, ni Morsure qui morde, ni merci) ; comme la scène contact en miroir, l'organisme 2 est
   // de la souche 3, sans règle propre (la règle d'Azur, souche 2, romprait la symétrie x ↔ 119 − x)
   b.etatJ2.souche = souche2;
+  if (carmin) marquerRivale(b, SOUCHE_CARMIN);
   const ga = goutte(monde, 28, 60, 40), gb = ga.map(i => ((i / L) | 0) * L + (119 - i % L));
   const image = i => { const x = i % L, y = (i / L) | 0; return Y(x, y) * L + X(x, y); };
   const [ca, cb] = disposition === 'permutee' ? [gb, ga] : [ga, gb], [ka, kb] = disposition === 'permutee' ? [60 * L + 91, 60 * L + 28] : [60 * L + 28, 60 * L + 91];

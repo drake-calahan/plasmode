@@ -18,6 +18,7 @@ import { nouveauCoeur } from './corps.js';
 import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
+import { estCarmin } from './rivales/carmin.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -51,12 +52,16 @@ export const PLAFOND_PROVISOIRE = [40, 20, 15];
  * de l'expression à l'acte en cours, pour son nutriment (40 S à l'acte I : evolution/expression.js, prixExpression) ; il
  * revient au plafond de l'acte une fois le prix brûlé (l'attente levée). Trésor gonflé (lot E1b du J3) : le plafond de
  * l'acte (ou du cœur provisoire) est multiplié par le facteur `plafondTresor` du jeu de la cellule du cœur (1,5).
+ * Carmin (cahier du J3, partie 2 § 2.2 ; J3-20) : Infinity pour tout cœur de Carmin qui n'est pas un relais, à tous les
+ * actes ; un relais de Carmin garde le plafond des relais.
  */
 export function plafondCoeur(monde, org, k, c = 0) {
   const acte = monde.etat.acte | 0;
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
   const H = org.etat.coeurs[c];
+  // (J3-20 : Carmin n'a pas de plafond, sauf sur un relais ; rivales/carmin.js)
+  if (estCarmin(org) && (H === undefined || H.provisoire !== 1)) return Infinity;
   // (J3-09 : à l'acte II, le plafond [s, p] du lieu, s'il en donne un : monde.etatJ2.lieu.plafond, posé par le chargeur)
   const PL = acte === 2 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafond : null;
   const base0 = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
