@@ -29,7 +29,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sceneLichen } from '../src/logique/scenes.js';
-import { avancer, matiere } from '../src/logique/monde.js';
+import { avancer, matiere, soumettre } from '../src/logique/monde.js';
+import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { chanfrein } from '../src/logique/poussee.js';
 import { IMMOBILISE } from '../src/logique/intention.js';
@@ -37,7 +38,7 @@ import { marquerRivale } from '../src/logique/rivales/carmin.js';
 import { SOUCHE_LICHEN, estLichen, sucreDeLumiere } from '../src/logique/rivales/lichen.js';
 import { candidatsRivale, listeCandidats, deciderRivale, sortDuCoeur, PHASE_RIVALES } from '../src/logique/rivales/rivale.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
-import { GENRES_INTENTION as G, ACTES_SORT } from '../src/logique/trame-format.js';
+import { GENRES_INTENTION as G, ACTES_SORT, disposition, tailleTrame, IA_LIGNES, IA_LARGEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET } from '../src/logique/trame-format.js';
 
 const sortie = () => new Int32Array(8);
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
@@ -328,4 +329,98 @@ test('J3-21 (6) : sans jeton libre, le Lichen ne coupe pas, et rien n\'est publi
   while (monde.tic <= l.tEffet + 1) { monde.evenements.length = 0; avancer(monde); for (const e of monde.evenements) if ((e.org === lichen.id || e.attaquant === lichen.id) && PUBLIES.has(e.type)) vus.push(e.type); }
   assert.deepEqual(vus, [], `publié à l'échéance : ${vus}`);
   assert.equal(lichen.etatJ2.telegraphes.some(x => x.genre === G.coupeEtrangere), false, 'la ligne est rendue');
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Corrections après la contre-épreuve de R3 (docs/v2/j3/contre-r3.md, défauts M1, m1, m2, m3 ; mutations C2, C3, C5, C7).
+// La coupe du gué est « une règle du lieu, pas une commande » (partie 2 § 2.3) : sa marque ne vient jamais de l'objet
+// d'une commande, et la file des commandes ne l'atteint pas.
+
+// joue la scène jusqu'au tic `fin` (exclu) ; rend les événements retenus par `garder`, sous la forme [tic, type, …]
+function relever(monde, fin, garder) {
+  const vus = [];
+  while (monde.tic < fin) {
+    monde.evenements.length = 0;
+    avancer(monde);
+    for (const e of monde.evenements) { const r = garder(e); if (r) vus.push(r); }
+  }
+  return vus;
+}
+
+test('J3-21 (gué, M1 de contre-r3) : une commande couper qui porte gue: true reste soumise à l\'acceptation (refus « hors territoire », le Lichen garde ses 49 cellules)', () => {
+  // la reproduction de contre-r3.md § 3 (M1) : le joueur coupe le bord est du Lichen, hors de son territoire
+  for (const marque of [undefined, true]) {
+    const { monde, joueur, lichen } = sceneLichen({ graine: 1, notions: ['coupe'] });
+    assert.equal(lichen.n, 49);
+    const c = { type: 'couper', org: joueur.id, x0: 54, y0: 12, x1: 54, y1: 18, cible: lichen.id };
+    if (marque !== undefined) c.gue = marque;
+    soumettre(monde, c);
+    const vus = relever(monde, 3, e => (e.type === 'refus' && e.org === joueur.id) ? ['refus', e.raison]
+      : ((e.type === 'coupe' || e.type === 'entaille') && e.attaquant === joueur.id) ? [e.type, e.cellules ?? e.cellule] : null);
+    assert.deepEqual(vus, [['refus', 'hors territoire']], `gue ${marque} : ${JSON.stringify(vus)}`);
+    assert.equal(lichen.n, 49, `gue ${marque} : le Lichen garde ses 49 cellules`);
+  }
+  // une commande soumise au nom du Lichen, gué posé, marquée gue: true, loin de son corps : refusée de même
+  const { monde, joueur, lichen } = sceneLichen({ graine: 1, gue: GUE, veine: VEINE, notions: ['coupe'] });
+  const n0 = joueur.n;
+  soumettre(monde, { type: 'couper', org: lichen.id, x0: 10, y0: 12, x1: 10, y1: 18, cible: joueur.id, gue: true });
+  const vus = relever(monde, 1, e => (e.type === 'refus' && e.org === lichen.id) ? ['refus', e.raison]
+    : ((e.type === 'coupe' || e.type === 'entaille') && e.attaquant === lichen.id) ? [e.type, e.tic] : null);
+  assert.deepEqual(vus, [['refus', 'hors territoire']], JSON.stringify(vus));
+  assert.equal(joueur.n, n0, 'le joueur garde ses cellules');
+});
+
+test('J3-21 (gué, C3 de contre-r3) : la coupe du gué ne laisse aucune marque sur la commande de travail des rivales ; après elle, cette commande hors territoire est refusée', () => {
+  const { monde, joueur, lichen } = sceneLichen({ graine: 1, gue: GUE, veine: VEINE, notions: ['coupe'] });
+  const actions = relever(monde, 64, e => ((e.type === 'coupe' || e.type === 'entaille') && e.attaquant === lichen.id) ? [e.tic, e.type] : null);
+  assert.ok(actions.length > 0 && actions.every(a => a[0] === 62), `la coupe du gué agit au tic 62 : ${JSON.stringify(actions)}`);
+  const c = monde.travail.rivale.cCouper;
+  assert.deepEqual(Object.keys(c).sort(), ['cible', 'org', 'type', 'x0', 'x1', 'y0', 'y1'], 'la commande de travail couper : les seuls champs d\'une commande couper');
+  // la même commande, rejouée telle quelle par l'exécuteur des commandes, loin du corps du Lichen
+  c.org = lichen.id; c.cible = joueur.id; c.x0 = 10; c.y0 = 12; c.x1 = 10; c.y1 = 18;
+  const n0 = joueur.n;
+  monde.evenements.length = 0;
+  monde.executeurs.couper(monde, c);
+  const vus = monde.evenements.filter(e => (e.type === 'refus' && e.org === lichen.id) || ((e.type === 'coupe' || e.type === 'entaille') && e.attaquant === lichen.id));
+  assert.deepEqual(vus.map(e => [e.type, e.raison]), [['refus', 'hors territoire']]);
+  assert.equal(joueur.n, n0);
+});
+
+// (Choix du lot R3, porté au directeur, lot-r3.md § 6 point 3 : « prend le créneau d'action du Lichen à sa première
+// décision du pouls, et passe avant tout autre candidat » se lit aussi avant le sort d'un cœur à merci ; si le directeur
+// tranche l'inverse, cet essai se refond en citant sa forme)
+test('J3-21 (gué, m1 de contre-r3) : à la première décision du pouls, la garde du gué prend le créneau avant le sort d\'un cœur à merci ; le sort vient à la décision suivante', () => {
+  const { monde, joueur, lichen } = sceneLichen({ graine: 1, gue: GUE, veine: VEINE, notions: ['coupe'] });
+  const m = monde.etatJ2.mercis[0];
+  m.org = joueur.id; m.coeur = 0; m.attaquant = lichen.id; m.fin = 1e6;
+  const vus = relever(monde, 13, e => e.org === lichen.id && (e.type === 'telegraphe' || e.type === 'sortAnnonce') ? [e.tic, e.type, e.type === 'telegraphe' ? e.genre : e.acte] : null);
+  assert.deepEqual(vus, [[2, 'telegraphe', G.coupeEtrangere], [12, 'telegraphe', G.sort], [12, 'sortAnnonce', 'epargner']]);
+  const l = lichen.etatJ2.telegraphes.find(x => x.genre === G.coupeEtrangere);
+  assert.ok(l && l.tEffet === 62, 'la coupe du gué, télégraphiée au tic 2');
+});
+
+test('J3-21 (gué, m2 de contre-r3) : notion coupe fermée, gué posé : ni télégraphe ni refus du Lichen sur deux pouls (témoin : notion ouverte, un télégraphe au tic 2)', () => {
+  const jouer = notions => {
+    const { monde, lichen } = sceneLichen({ graine: 1, gue: GUE, veine: VEINE, notions });
+    return relever(monde, 250, e => e.org === lichen.id && ((e.type === 'telegraphe' && e.genre === G.coupeEtrangere) || e.type === 'refus') ? [e.tic, e.type, e.raison ?? e.genre] : null);
+  };
+  assert.deepEqual(jouer([]), [], 'notion coupe fermée');
+  assert.deepEqual(jouer(['coupe']).slice(0, 1), [[2, 'telegraphe', G.coupeEtrangere]], 'témoin : notion coupe ouverte');
+});
+
+test('J3-21 (gué, m3 de contre-r3) : le télégraphe de la coupe du gué (bouts non entiers) figure au champ 24 de la trame, à la case de son bout', () => {
+  const { monde, lichen } = sceneLichen({ graine: 1, gue: GUE, veine: VEINE, notions: ['coupe'] });
+  for (let t = 0; t < 3; t++) avancer(monde);
+  const l = lichen.etatJ2.telegraphes.find(x => x.genre === G.coupeEtrangere);
+  assert.ok(l, 'la coupe du gué est télégraphiée au tic 2');
+  assert.ok(!Number.isInteger(l.x) || !Number.isInteger(l.y), `un bout non entier : (${l.x}, ${l.y})`);
+  const tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]), d = disposition(monde.L, monde.H);
+  ecrireTrame(E, 0);
+  const ia = new Int32Array(tampon, d.parties.intentionsAutres.decalage, d.parties.intentionsAutres.nombre), lignes = [];
+  for (let r = 0; r < IA_LIGNES; r++) {
+    const b = r * IA_LARGEUR;
+    if (ia[b + IA_ORG] === lichen.id && ia[b + IA_GENRE] === G.coupeEtrangere) lignes.push([ia[b + IA_X], ia[b + IA_Y], ia[b + IA_CIBLE], ia[b + IA_T_EFFET]]);
+  }
+  // (le champ est Int32 : le bout s'y écrit tronqué ; bouts positifs, donc à la case arrondie vers le bas)
+  assert.deepEqual(lignes, [[Math.floor(l.x), Math.floor(l.y), 1, l.tEffet]]);
 });
