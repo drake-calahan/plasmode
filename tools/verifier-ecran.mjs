@@ -8,12 +8,15 @@
 // notion est ouverte.
 //
 // Lot I2b : aucun lieu de l'acte II n'est livré (données des lots L2 à L7) et aucune politique écran de lieu n'est écrite
-// (lots L, tâche 4). L'outil le dit lieu par lieu, puis joue la chaîne sur le couloir des essais de sortie
-// (tests/aides/couloir-sortie.mjs) avec la politique écran de la sortie des aides (tests/aides/politique-couloir.mjs). Un
-// lieu livré sans politique écran est un échec (« politique écran absente ») ; tant qu'aucun n'est livré, la sortie vaut
-// celle du couloir. Les commandes de l'acte II dont les gestes manquent (vouer, fermer, ouvrir, Troc, Accepter, Tribut,
-// Pacte, Fusionner, ambition) attendent leurs écrans (lots I3, I4) : leur absence est dite, non comptée en échec, tant
-// qu'aucun lieu n'ouvre leur notion.
+// (lots L, tâche 4). `verifierLieux` (le cœur de l'outil, exporté et éprouvé par tests/verifier-ecran.test.mjs) parcourt
+// les lieux de l'acte II : un lieu non livré est dit « pas encore livré » ; un lieu livré sans politique écran est un
+// manquement (« politique écran absente ») ; un lieu livré avec sa politique (POLITIQUES_ECRAN_ACTE2[nom], une fabrique
+// `({ graine, lieu }) => decider`) est joué à la graine 1 par partieEcranActe2, et les seuils du § 10.D s'y appliquent.
+// Le couloir des essais de sortie, avec la politique écran de la sortie des aides, ne se joue qu'à la place d'aucun lieu
+// livré (corrections après la contre-épreuve, D1 : la boucle d'avant ne jouait jamais un lieu livré). Les commandes de
+// l'acte II dont les gestes manquent (vouer, fermer, ouvrir, Troc, Accepter, Tribut, Pacte, Fusionner, ambition, Passer)
+// attendent leurs écrans (lots I3, I4) : leur absence est dite, non comptée en échec, tant qu'aucun lieu n'ouvre leur
+// notion.
 //
 // Usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]
 //   (défaut : graine 1, la durée du lieu + 60 tics ; code 0 si tous les seuils tiennent, 1 sinon)
@@ -27,7 +30,7 @@ import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
-import { lieuChargeable, LOT_DU_LIEU } from './arene-acte2.mjs';
+import { lieuChargeable, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
 import { lieuCouloir } from '../tests/aides/couloir-sortie.mjs';
 import { creerPolitiqueCouloir } from '../tests/aides/politique-couloir.mjs';
 
@@ -107,6 +110,49 @@ export function commandesAbsentes(parties) {
   return absentes;
 }
 
+/**
+ * Le cœur de `npm run verifier-ecran` : pour chaque lieu de `lieux` (LIEUX_ACTE_II), dans l'ordre :
+ * - non livré (`livre(nom)` faux) : une ligne « pas encore livré », avec son lot ;
+ * - livré sans politique (`politiques[nom]` absente) : un manquement « politique écran absente » ;
+ * - livré avec sa politique : `charger(nom)` donne ses données, `politiques[nom]({ graine, lieu: nom })` sa politique,
+ *   partieEcranActe2 joue la partie de la graine `graine`, et chaque manquement de seuilsPartie est compté au lieu.
+ * Si aucun lieu n'est livré, `substitut` ({ nom, source(), politique() }, le couloir des aides) est joué à leur place.
+ * Puis le seuil « chaque commande paraît » sur l'ensemble des parties jouées. Rend { parties, manquements, lignes, sansNotion } ;
+ * chaque partie porte `nom` (le lieu, ou celui du substitut) et `substitut` (vrai pour le couloir).
+ */
+export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuChargeable, charger = lireLieuActe2, politiques = POLITIQUES_ECRAN_ACTE2,
+  graine = 1, duree = null, substitut = null } = {}) {
+  const parties = [], manquements = [], lignes = [];
+  let livres = 0;
+  for (const nom of lieux) {
+    if (!livre(nom)) { lignes.push({ lieu: nom, livre: false, lot: LOT_DU_LIEU[nom] ?? null }); continue; }
+    livres++;
+    if (typeof politiques[nom] !== 'function') {
+      manquements.push(`${nom} : politique écran absente (lot ${LOT_DU_LIEU[nom]}, tâche 4)`);
+      lignes.push({ lieu: nom, livre: true, politique: false });
+      continue;
+    }
+    const r = { ...partieEcranActe2({ source: charger(nom), graine, decider: politiques[nom]({ graine, lieu: nom }), duree }), nom, substitut: false };
+    parties.push(r);
+    const m = seuilsPartie(r);
+    for (const x of m) manquements.push(`${nom} : ${x}`);
+    lignes.push({ lieu: nom, livre: true, politique: true, partie: r, manquements: m });
+  }
+  if (livres === 0 && substitut !== null) {
+    const r = { ...partieEcranActe2({ source: substitut.source(), graine, decider: substitut.politique(), duree }), nom: substitut.nom, substitut: true };
+    parties.push(r);
+    const m = seuilsPartie(r);
+    for (const x of m) manquements.push(`${substitut.nom} : ${x}`);
+    lignes.push({ lieu: substitut.nom, substitut: true, partie: r, manquements: m });
+  }
+  for (const t of commandesAbsentes(parties)) manquements.push(`commande ${t} ouverte et jamais soumise`);
+  const sansNotion = Object.keys(COMMANDES_ACTE2).filter(t => !parties.some(r => r.notions.includes(COMMANDES_ACTE2[t])));
+  return { parties, manquements, lignes, sansNotion };
+}
+
+// une partie en une ligne de texte
+const resumePartie = r => `${r.gagne ? `gagnée au tic ${r.ticGagne}` : `${r.issue.etat}, avancement ${r.avancement}`} ; soumises ${JSON.stringify(r.soumises)} ; manquées ${r.manques} ; pas du cœur ${r.pasCoeur} ; refus ${JSON.stringify(r.refus)} ; ${r.temps} ms (sous charge)`;
+
 function principal(args) {
   const o = { graine: 1, duree: null, json: false };
   for (let a = 0; a < args.length; a++) {
@@ -116,24 +162,17 @@ function principal(args) {
     else if (v === '--duree' && /^\d+$/.test(args[a + 1] ?? '')) o.duree = Number(args[++a]);
     else { console.error('usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]'); return 2; }
   }
-  const ecrire = x => console.log(o.json ? JSON.stringify(x) : typeof x === 'string' ? x : JSON.stringify(x));
-  const parties = [], manquements = [];
-  for (const nom of LIEUX_ACTE_II) {
-    if (!lieuChargeable(nom)) { ecrire(o.json ? { lieu: nom, livre: false, lot: LOT_DU_LIEU[nom] } : `${nom} : pas encore livré (lot ${LOT_DU_LIEU[nom]})`); continue; }
-    if (!POLITIQUES_ECRAN_ACTE2[nom]) { manquements.push(`${nom} : politique écran absente (lot ${LOT_DU_LIEU[nom]}, tâche 4)`); ecrire(o.json ? { lieu: nom, livre: true, politique: false } : `${nom} : livré, politique écran absente`); }
+  const substitut = { nom: 'couloir', source: () => lieuCouloir(), politique: () => creerPolitiqueCouloir() };
+  const { parties, manquements, lignes, sansNotion } = verifierLieux({ graine: o.graine, duree: o.duree, substitut });
+  for (const l of lignes) {
+    if (o.json) { const { partie, ...reste } = l; console.log(JSON.stringify(partie ? { ...reste, ...partie } : reste)); continue; }
+    if (l.livre === false) console.log(`${l.lieu} : pas encore livré (lot ${l.lot})`);
+    else if (l.substitut) console.log(`${l.lieu} (aucun lieu de l'acte II livré ; politique des aides) : ${resumePartie(l.partie)}`);
+    else if (!l.politique) console.log(`${l.lieu} : livré, politique écran absente`);
+    else console.log(`${l.lieu} (graine ${o.graine}, politique écran du lieu) : ${resumePartie(l.partie)}`);
   }
-  if (parties.length === 0) {
-    const r = partieEcranActe2({ source: lieuCouloir(), graine: o.graine, decider: creerPolitiqueCouloir(), duree: o.duree });
-    parties.push(r);
-    const m = seuilsPartie(r);
-    for (const x of m) manquements.push(`couloir : ${x}`);
-    ecrire(o.json ? { ...r, substitut: 'couloir', manquements: m } : `couloir (aucun lieu de l'acte II livré ; politique des aides) : ${r.gagne ? `gagnée au tic ${r.ticGagne}` : `${r.issue.etat}, avancement ${r.avancement}`} ; soumises ${JSON.stringify(r.soumises)} ; manquées ${r.manques} ; pas du cœur ${r.pasCoeur} ; refus ${JSON.stringify(r.refus)} ; ${r.temps} ms (sous charge)`);
-  }
-  const absentes = commandesAbsentes(parties);
-  for (const t of absentes) manquements.push(`commande ${t} ouverte et jamais soumise`);
-  const sansNotion = Object.keys(COMMANDES_ACTE2).filter(t => !parties.some(r => r.notions.includes(COMMANDES_ACTE2[t])));
-  ecrire(o.json ? { resume: { parties: parties.length, manquements, sansNotion } }
-    : `résumé : ${parties.length} partie(s) ; commandes sans notion ouverte (non comptées) : ${sansNotion.join(', ')} ; ${manquements.length ? `manquements : ${manquements.join(' ; ')}` : 'tous les seuils tiennent'}`);
+  if (o.json) console.log(JSON.stringify({ resume: { parties: parties.length, manquements, sansNotion } }));
+  else console.log(`résumé : ${parties.length} partie(s) ; commandes sans notion ouverte (non comptées) : ${sansNotion.join(', ')} ; ${manquements.length ? `manquements : ${manquements.join(' ; ')}` : 'tous les seuils tiennent'}`);
   return manquements.length ? 1 : 0;
 }
 
