@@ -19,7 +19,7 @@ import {
   typeDeCode, classeDeCode, sursisDe, longueurDe, CO_PLAFOND, CP_MT, CP_SAT, CP_STOCK, CP_LARGEUR, TI_TYPE, TI_ATTENTE, RE_CRAN,
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
-  SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME,
+  SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -564,11 +564,14 @@ export function iotaDe(vue, i) {
  * vocation, etat, construit, cartes, scores, finVerrou, ferme, soin, troisieme }` (cartes : les codes des vocations
  * offertes, dans l'ordre ; scores : leurs scores × 1 000), ou null pour une ligne vide (−1 en colonne piste et 0 ailleurs)
  * ou hors des 32 lignes. Un site fabriqué sans piste (−1 en colonne piste, essais et scènes) a une place ou un type non nuls :
- * il est lu (Choix du lot I3 ; écart 4 du lot E4). Rend `sortie` remplie, ou un objet neuf.
+ * il est lu (Choix du lot I3 ; écart 4 du lot E4). Une ligne de piste 0 est vide aussi : la logique numérote les
+ * structures à partir de 1 (structures/suivi.js), et une trame fabriquée sans sites porte 0 partout. Rend `sortie`
+ * remplie, ou un objet neuf.
  */
 export function siteDe(vue, rang, sortie) {
   if (!((rang | 0) === rang && rang >= 0 && rang < SG_LIGNES)) return null;
   const G = vue.sitesOrgane, b = rang * SG_LARGEUR;
+  if (G[b + SG_PISTE] === 0) return null;
   if (G[b + SG_PISTE] === -1) {
     let vide = true;
     for (let c = 1; c < SG_LARGEUR; c++) if (G[b + c] !== 0) { vide = false; break; }
@@ -586,3 +589,32 @@ export function siteDe(vue, rang, sortie) {
   s.ferme = (d & SG_FERME) !== 0; s.soin = (d & SG_SOIN) !== 0; s.troisieme = (d & SG_TROISIEME) !== 0;
   return s;
 }
+
+/**
+ * (Lot I3, partie 5 § 3.1) La cellule de l'Appel de soin (Nourrir d'abord) du site de la ligne `rang` du champ 41 : la
+ * cellule du corps (propriétaire JOUEUR) de la structure du site — au champ 4, le rang de la ligne du champ 15 qui porte
+ * sa piste (numéro) et son type — la plus proche de la place du site (x, y), à égalité le plus petit indice ; pour un site
+ * sans piste, ou dont la structure n'est pas au champ 15, la place du site si c'est une cellule du corps. −1 sinon.
+ * Choix du lot I3 : la trame ne porte pas l'empreinte d'un site (128 cellules au plus de la piste, sites-organe.js), et la
+ * logique tient le soin quand l'épingle est sur une cellule de l'empreinte ; le champ 4 ne porte qu'un rang par cellule.
+ */
+export function cibleSoin(vue, rang) {
+  const G = vue.sitesOrgane, b = rang * SG_LARGEUR;
+  if (siteDe(vue, rang, celluleSite) === null) return -1;
+  const W = vue.W, sx = G[b + SG_X], sy = G[b + SG_Y], piste = G[b + SG_PISTE], type = G[b + SG_TYPE];
+  let r = -1;
+  if (piste > 0) for (let k = 0; k < ST_LIGNES; k++) {
+    const q = k * ST_LARGEUR;
+    if (vue.structures[q + ST_NUMERO] === piste && (vue.structures[q + ST_TYPE] & 15) === type) { r = k; break; }
+  }
+  let meilleure = -1, dMin = Infinity;
+  if (r >= 0) for (let i = 0; i < vue.N; i++) {
+    if (vue.structure[i] !== r + 1 || vue.proprio[i] !== JOUEUR) continue;
+    const x = i % W, y = (i - x) / W, d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
+    if (d < dMin) { dMin = d; meilleure = i; }
+  }
+  if (meilleure >= 0) return meilleure;
+  if (!(sx >= 0 && sy >= 0 && sx < W && sy < vue.H)) return -1;
+  return vue.proprio[sy * W + sx] === JOUEUR ? sy * W + sx : -1;
+}
+const celluleSite = {};

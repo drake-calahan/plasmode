@@ -44,9 +44,10 @@ import {
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { nutrimentsEnJeu, retenueDe, equilibreCran } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2 } from './textes/acte2.js';
-import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
+import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin } from './vue-ecran.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
+  NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite } from './textes/acte2.js';
+import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -823,6 +824,36 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
         apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide } });
       return { ...avec(texte, decisions), coeur, apercu };
     }
+    case 'site': case 'organe': {
+      // (J3, lot I3, partie 5 § 2.3) le site (germe ou mûr) et l'organe (voué : en construction, actif, étiolé), lus au
+      // champ 41 (siteDe) ; la feuille d'un site n'est pas celle d'un organe (le contrôle suit le genre à chaque trame)
+      const s = siteDe(vue, feuille.numero);
+      if (s === null || (feuille.genre === 'site') !== (s.etat <= ETATS_SITE.mur)) return null;
+      const A = vue.apercuActe, code = A !== undefined ? A[AA_CODE] : 0;
+      const apercu = (code === COMMANDES.vouer || code === COMMANDES.fermer || code === COMMANDES.ouvrir) && A[AA_K1] === s.rang
+        ? { code, site: A[AA_K1], x: A[AA_X], raison: A[AA_RAISON] } : null;
+      const decisions = [];
+      if (feuille.genre === 'site') {
+        // mûr : une carte par vocation offerte dont la notion est ouverte (vouer est ouvert dès qu'une l'est, partie 3 § 2.8)
+        if (s.etat === ETATS_SITE.mur) for (let k = 0; k < s.cartes.length; k++) {
+          const carte = NOMS_CARTES[s.cartes[k]];
+          if (carte && ouverte(carte)) decisions.push({ nom: 'vouer', k, carte, texte: NOMS_VOCATIONS_ECRAN[s.cartes[k]], apercu: EFFETS_VOCATION[s.cartes[k]] });
+        }
+        // [Nourrir d'abord] avec la notion soin, sauf sous un soin en cours ; grisé sans jeton libre ou sans cellule du corps
+        if (ouverte('soin') && !s.soin) {
+          const inactif = jetonsVus(vue, jetonsSoin).libres <= 0 || cibleSoin(vue, s.rang) < 0;
+          decisions.push({ nom: 'nourrir', texte: BOUTONS_SITE.nourrir, apercu: APERCU_SOIN, ...(inactif ? { inactif: true } : {}) });
+        }
+        const texte = feuilleSite({ nomType: nomStructure(s.type, 0), etat: s.etat, maturite: s.maturite, cartes: s.cartes, soin: s.soin, apercu });
+        return { ...avec(texte, decisions), site: s, apercu };
+      }
+      if (s.vocation === VOCATIONS_SITE.sphincter && s.etat === ETATS_SITE.actif && ouverte('sphincter')) {
+        const nom = s.ferme ? 'ouvrirSphincter' : 'fermerSphincter';
+        decisions.push({ nom, texte: BOUTONS_SITE[nom] });
+      }
+      const texte = feuilleOrgane({ vocation: s.vocation, etat: s.etat, construit: s.construit, ferme: s.ferme, apercu });
+      return { ...avec(texte, decisions), site: s, apercu };
+    }
     case 'objectif': {
       // (J3, lot I2b, partie 5 § 2.3) la fiche de l'objectif des types 7 à 12, lue au champ 44 ; aucun bouton
       const o = objectifActeDe(vue);
@@ -839,6 +870,10 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
     }
   }
 }
+// (lot I3) Les noms des vocations par leur code (les notions et les cartes de la commande vouer) ; les jetons relus pour
+// [Nourrir d'abord].
+const NOMS_CARTES = Object.freeze(Object.fromEntries(Object.entries(VOCATIONS_SITE).map(([n, c]) => [c, n])));
+const jetonsSoin = { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] };
 // (J3, lot I2b) L'objectif de l'acte II du champ 44, ou null hors des types 7 à 12.
 function objectifActeDe(vue) {
   const A = vue.objectifActe;
@@ -1070,7 +1105,9 @@ export function pucesRangee(vue, feuille) {
   if (!feuille || !Array.isArray(feuille.puces) || feuille.puces.length === 0) return [];
   return feuille.puces.slice(0, PUCES).map((p, k) => {
     const r = p.genre === 'structure' ? ligneStructure(vue, p.numero, p.t) : -1;
-    const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : p.genre === 'gisement' ? PUCE_GISEMENT : r >= 0 ? nomDe(vue, r) : '';
+    const s = p.genre === 'site' || p.genre === 'organe' ? siteDe(vue, p.numero) : null;   // (lot I3) le site : sa vocation, ou Germe
+    const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : p.genre === 'gisement' ? PUCE_GISEMENT
+      : s !== null ? puceSite(s.etat, s.vocation) : r >= 0 ? nomDe(vue, r) : '';
     return { k, texte, ouverte: memeCible(p, feuille) };
   });
 }

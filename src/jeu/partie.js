@@ -14,7 +14,7 @@ import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeD
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import {
-  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps,
+  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps, scenePhage,
 } from '../logique/scenes.js';
 import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
@@ -120,6 +120,12 @@ function construire(source, graine, bruitLongueur, { heritages = null, depart = 
       acte = 2;
       break;
     }
+    // (lot I3) la scène du Phage (partie 2 § 5.6, J3-22), acte II, K = 2, notion sphincter ; option sphincter (faux par
+    // défaut) : le site du Sphincter fermé au tic 0 (scenes.js) ; les essais du fantôme des actes de site (J3-96 (a))
+    case 'phage':
+      monde = scenePhage({ graine: g, sphincter: source.sphincter === true, bruitLongueur: bruitLongueur ?? 0.15 }).monde;
+      acte = 2;
+      break;
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
   // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif (seules les défaites les

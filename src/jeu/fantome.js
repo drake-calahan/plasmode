@@ -18,6 +18,7 @@ import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
 import { distanceDansCorps, PRIX_PAS_COEUR } from '../logique/coeur.js';
+import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31. */
 export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500 });
@@ -167,9 +168,13 @@ export function lancerFantome(P, commande, options) {
 
 // Le champ 45 (lot I2 ; partie 5 § 2.5) au lancement, dans la jumelle où la commande vient d'être appliquée : pour
 // deplacerCoeur, la cible (y·L + x ; −1 hors de la maille) et le nombre de pas dans le corps jusqu'à elle (0 refusée) ;
-// les pas restants se lisent à la fin du fantôme (conclure). Les autres actes de l'acte II viendront avec leurs lots.
+// les pas restants se lisent à la fin du fantôme (conclure). (Lot I3, J3-96 (a)) Pour vouer, fermer et ouvrir : la cible
+// est la cellule de la place du site (y·L + x de sa ligne ; −1 sans site), k1 le site, x l'effet dans la jumelle après
+// la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
+// Les autres actes de l'acte II viendront avec leurs lots.
 function apercuActe(m, F, c) {
-  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1;
+  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0;
+  if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
   if (c === null || c.type !== 'deplacerCoeur') return;
   F.acteCode = COMMANDES.deplacerCoeur;
   const L = m.L;
@@ -177,6 +182,18 @@ function apercuActe(m, F, c) {
   if (F.refus !== 0) { F.acteReste = 0; return; }
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
+}
+
+// (lot I3) le champ 45 d'un acte de site, lu dans la jumelle après la commande (sites-organe.js : S_OCCUPE, S_X, S_Y,
+// S_VOCATION, S_DRAPEAUX)
+function apercuSite(m, F, c) {
+  F.acteCode = COMMANDES[c.type];
+  F.acteK1 = Number.isInteger(c.site) ? c.site : -1;
+  const org = m.organismes[1], S = org !== undefined ? org.sitesOrgane : undefined, s = F.acteK1;
+  if (S === undefined || !(s >= 0 && s < SITES_MAX) || S[s * SO_LARGEUR + S_OCCUPE] === 0) return;
+  const b = s * SO_LARGEUR;
+  F.acteCible = S[b + S_Y] * m.L + S[b + S_X];
+  F.acteX = c.type === 'vouer' ? S[b + S_VOCATION] : (S[b + S_DRAPEAUX] & DR_FERME) !== 0 ? 1 : 0;
 }
 
 // les pas qui restent au cœur à la fin du fantôme (deplacerCoeur), dans la jumelle : 0 arrivé ou arrêté
@@ -442,9 +459,11 @@ export function ecrireFantome(P, F) {
   // champ 45 (lot I2) : l'aperçu de l'acte de l'acte II, 0 sans acte ; x à −1 tant que le fantôme calcule les pas
   // restants, 0 pour un refus prévu, connu dès le lancement (« refus : k1, x et coût à 0 » ; contre-i2.md, m2)
   a.fill(0);
-  if (F.acteCode !== 0) {
+  if (F.acteCode === COMMANDES.deplacerCoeur) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;
     a[6] = 1000 * PRIX_PAS_COEUR * F.actePas; a[7] = F.refus;
+  } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir : connus dès le lancement
+    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[7] = F.refus;
   }
   if (!F.fini) {
     let n0 = 0, n1 = 0;

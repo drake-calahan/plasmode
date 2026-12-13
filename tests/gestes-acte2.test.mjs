@@ -244,6 +244,12 @@ const PONT4 = new Set([2 * W + 3, 2 * W + 4, 1 * W + 4]);
 const NOTIONS_SITES = ['appel', 'citerne', 'bouche', 'sphincter', 'soin'];
 function bancSites(notions = NOTIONS_SITES, { libres = 2 } = {}) {
   const b = bancFantome(notions);
+  // (corrigé avant le code, lot I3 : le bouton de bancFantome ne passe pas k, la carte de vouer ; forme d'avant : le
+  // bouton de bancFantome, « bouton(nom) { touchers++; return ctl.bouton(nom); } », gardé tel quel)
+  let ajout = 0;
+  const avant = b.touchers;
+  b.touchers = () => avant() + ajout;
+  b.bouton = (nom, k) => { ajout++; return k === undefined ? b.ctl.bouton(nom) : b.ctl.bouton(nom, k); };
   b.trame = () => {
     b.ctl.trame(creerLecteur().lire(fabriquerTrame({
       carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres },

@@ -252,8 +252,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
 
   // Un bouton de décision de la feuille ; (J3, § 2.3) avec son aperçu sous son nom (les crans de la Retenue : le plafond,
   // puis N* du cran, décision 82 d) et, s'il est le cran tenu, data-tenu à 1.
+  // (lot I3) La carte d'un site passe son rang k au contrôle (controle.bouton('vouer', k)) ; un bouton grisé (inactif :
+  // [Nourrir d'abord] sans jeton libre) porte aria-disabled et data-inactif, et son toucher passe quand même au contrôle,
+  // qui le refuse.
   function decisionDe(x) {
-    const b = bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom));
+    const b = bouton('action', x.nom, null, x.texte, () => (x.k !== undefined ? controle.bouton(x.nom, x.k) : controle.bouton(x.nom)));
+    if (x.inactif) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-inactif', '1'); }
     if (x.apercu !== undefined) {
       creer('span', 'apercu', 'apercu', b).textContent = x.apercu;
       if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = x.apercuEquilibre;
@@ -293,7 +297,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ouvrir(cleDecisions);
     let grille = false;
     for (let k = 0; k < D.length; k++) {
-      poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu);
+      poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu); poser(cleDecisions, D[k].k); poser(cleDecisions, D[k].inactif);
       if (D[k].apercu !== undefined) grille = true;
     }
     // (décision 82 f) [Appel] de la feuille du gisement à colonie, après les crans

@@ -38,13 +38,13 @@ import {
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
-import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe } from './vue-ecran.js';
+import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin } from './vue-ecran.js';
 import { CRANS_RETENUE } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES,
-  OA_TYPE,
+  OA_TYPE, VOCATIONS_SITE, ETATS_SITE,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
@@ -85,9 +85,11 @@ const CRAN_PALIER = 100 * 0.002;              // un cran de molette de 100 px (o
 // La description courte d'un candidat, pour la rangée de puces.
 const puceDe = c => c.genre === 'coeur' ? { genre: c.genre, rang: c.rang } : c.genre === 'structure' ? { genre: c.genre, numero: c.numero, t: c.t, rang: c.rang }
   : c.genre === 'rivale' ? { genre: c.genre, org: c.org, x: c.x, y: c.y } : c.genre === 'epingleRivale' ? { genre: c.genre, org: c.org, rang: c.rang }
-    : c.genre === 'structureAutre' ? { genre: c.genre, org: c.org, numero: c.numero, t: c.t, rang: c.rang } : { genre: c.genre, numero: c.numero, rang: c.rang };
+    : c.genre === 'structureAutre' ? { genre: c.genre, org: c.org, numero: c.numero, t: c.t, rang: c.rang }
+      : c.genre === 'site' || c.genre === 'organe' ? { genre: c.genre, numero: c.numero, rang: c.rang, piste: c.piste } : { genre: c.genre, numero: c.numero, rang: c.rang };
 // Les champs d'identité d'une cible ouverte (une structure se nomme par son numéro et son type t, § 3.5).
 const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { numero: c.numero, t: c.t }
+  : c.genre === 'site' || c.genre === 'organe' ? { numero: c.numero, piste: c.piste }
   : c.genre === 'rivale' || c.genre === 'epingleRivale' ? { org: c.org }
     : c.genre === 'structureAutre' ? { org: c.org, numero: c.numero, t: c.t, nx: c.nx, ny: c.ny } : { numero: c.numero };
 
@@ -493,6 +495,12 @@ export function creerControle({
       else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
       else if (feuille.genre === 'coeur' && v.coeurs[feuille.rang * CO_LARGEUR + CO_X] < 0) feuille = null;
       else if (feuille.genre === 'gisement' && colonieDe(v, feuille.numero) < 0) feuille = null;   // (J3) la colonie disparue
+      // (lot I3) le site disparu, ou une autre piste sur sa ligne : la feuille se ferme ; voué, il passe à la feuille de l'organe
+      else if (feuille.genre === 'site' || feuille.genre === 'organe') {
+        const l = siteDe(v, feuille.numero, ligneSite);
+        if (l === null || l.piste !== feuille.piste) feuille = null;
+        else { const g = l.etat <= ETATS_SITE.mur ? 'site' : 'organe'; if (g !== feuille.genre) feuille = { ...feuille, genre: g }; }
+      }
     }
   }
   // (J2) La pioche ouverte par la trame (champ 29) passe avant tout ; à coeurAMerci dont l'attaquante est le joueur, la
@@ -674,6 +682,38 @@ export function creerControle({
         if (fantome || !vue || !ouverte('deplacerCoeur') || !feuille || feuille.genre !== 'coeur') return false;
         feuille = { ...sansCible(feuille), cible: 'attente' };
         return true;
+      // (J3, lot I3, partie 5 § 3.1) vouer : la carte k de la feuille d'un site mûr (champ 41), sa notion ouverte, lance le
+      // fantôme { type: 'vouer', site, carte } (la carte par son nom) ; [Confirmer] le soumet (3 touchers)
+      case 'vouer': {
+        if (fantome || !vue || !feuille || feuille.genre !== 'site' || !Number.isInteger(k)) return false;
+        const l = siteDe(vue, feuille.numero, ligneSite);
+        if (l === null || l.etat !== ETATS_SITE.mur || k < 0 || k >= l.cartes.length) return false;
+        const carte = NOMS_CARTES[l.cartes[k]];
+        if (!carte || !ouverte(carte)) return false;
+        lancer({ type: 'vouer', site: feuille.numero, carte });
+        return true;
+      }
+      // (lot I3, § 3.1) [Fermer] ou [Ouvrir] sur la feuille d'un Sphincter actif, la notion sphincter ouverte : le fantôme de
+      // { type: 'fermer' | 'ouvrir', site } ; [Confirmer] le soumet (3 touchers). [Fermer] d'un Sphincter fermé : refusé.
+      case 'fermerSphincter': case 'ouvrirSphincter': {
+        if (fantome || !vue || !ouverte('sphincter') || !feuille || feuille.genre !== 'organe') return false;
+        const l = siteDe(vue, feuille.numero, ligneSite);
+        if (l === null || l.vocation !== VOCATIONS_SITE.sphincter || l.etat !== ETATS_SITE.actif || l.ferme === (nom === 'fermerSphincter')) return false;
+        lancer({ type: nom === 'fermerSphincter' ? 'fermer' : 'ouvrir', site: feuille.numero });
+        return true;
+      }
+      // (lot I3, § 3.1) [Nourrir d'abord] sur la feuille d'un site, la notion soin ouverte : l'Appel de soin sur la cellule du
+      // corps de sa structure la plus proche de sa place (cibleSoin), sans fantôme (2 touchers) ; refusé sans jeton libre ou
+      // sans cellule ; la feuille reste ouverte (elle montre le soin à la trame suivante)
+      case 'nourrir': {
+        if (fantome || !vue || !ouverte('soin') || !feuille || feuille.genre !== 'site' || libres() <= 0) return false;
+        const l = siteDe(vue, feuille.numero, ligneSite);
+        if (l === null || l.soin) return false;
+        const i = cibleSoin(vue, feuille.numero);
+        if (i < 0) return false;
+        soumettre({ type: 'appeler', typeAppel: 'soin', x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); enVol++; compte.appels++;
+        return true;
+      }
       // (J3, lot I2b, § 2.3) toucher l'objectif abrégé : la fiche de l'objectif des types 7 à 12 (champ 44), ou la fermer
       case 'objectif': {
         if (pioche || fantome || !vue || !(vue.objectifActe[OA_TYPE] >= 7 && vue.objectifActe[OA_TYPE] <= 12)) return false;
@@ -758,6 +798,9 @@ export function creerControle({
   }
   const lesMercis = { n: 0, lignes: [] }, rivalesVues = { n: 0, lignes: [] }, autresVues = { n: 0, lignes: [] };
   const ligneRetenue = {};   // (J3) la ligne du champ 38 relue par colonieDe, reprise
+  const ligneSite = {};      // (lot I3) la ligne du champ 41 relue par siteDe, reprise
+  // (lot I3) le nom de chaque vocation par son code : la carte de vouer et sa notion (partie 3 § 2.8)
+  const NOMS_CARTES = Object.fromEntries(Object.entries(VOCATIONS_SITE).map(([n, c]) => [c, n]));
   function aMerci(org) {
     mercis(vue, lesMercis);
     for (let r = 0; r < lesMercis.n; r++) if (lesMercis.lignes[r].org === org && lesMercis.lignes[r].attaquant === JOUEUR) return true;
@@ -779,6 +822,10 @@ export function creerControle({
         if (l.org === p.org && l.numero === p.numero) { const n = Math.hypot(l.nx, l.ny) || 1; return { genre: 'structureAutre', org: l.org, numero: l.numero, t: l.t, rang: r, x: l.x, y: l.y, nx: l.nx / n, ny: l.ny / n }; }
       }
       return null;
+    }
+    if (p.genre === 'site' || p.genre === 'organe') {   // (lot I3) relu au champ 41 ; voué entre-temps, il est un organe
+      const l = siteDe(vue, p.numero, ligneSite);
+      return l === null || l.piste !== p.piste ? null : { genre: l.etat <= ETATS_SITE.mur ? 'site' : 'organe', numero: p.numero, rang: p.numero, piste: l.piste, x: l.x, y: l.y };
     }
     if (p.genre === 'gisement') {
       const r = colonieDe(vue, p.numero);

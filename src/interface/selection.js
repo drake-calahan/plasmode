@@ -13,7 +13,8 @@ import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
-import { gisementDe, tacheDe, epinglesRivales, structuresAutres } from './vue-ecran.js';
+import { gisementDe, tacheDe, epinglesRivales, structuresAutres, siteDe } from './vue-ecran.js';
+import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
 
 /** Le rayon du glyphe d'une épingle, en pixels : l'aimant s'y ajoute. */
 export const RAYON_EPINGLE = 8;
@@ -21,6 +22,9 @@ export const RAYON_EPINGLE = 8;
 export const RAYON_COEUR = 0.6, RAYON_COEUR_GONFLE = 1;
 /** Une structure est candidate quand une cellule de son empreinte, ou celle de sa puce, est à 1,5 cellule au plus du toucher. */
 export const PORTEE_STRUCTURE = 1.5;
+/** (Lot I3) Le rayon du glyphe d'un site ou d'un organe, en cellules, autour du centre de sa place (champ 41) : l'aimant s'y
+ * ajoute, comme au disque d'un gisement à colonie. */
+export const RAYON_SITE = 1;
 /** La loupe de sélection s'ouvre sur deux candidats au moins quand une cellule fait moins de 8 px. */
 export const ECHELLE_LOUPE = 8;
 /** La rangée de puces nomme 4 candidats au plus. */
@@ -127,7 +131,7 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
 
 // ---------------------------------------------------------------- (J2, cahier du jalon 2, § 6.1) les cibles neuves
 
-const intentions = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] };
+const intentions = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] }, ligneSite = {};
 /**
  * La sélection du J2 : celle du J1 (selectionner), dont la priorité dans l'aimant s'étend aux cibles neuves, dans cet
  * ordre : épingle (la tienne, puis celle d'une rivale, champ 24) > cœur > structure (la tienne, dans l'ordre de la
@@ -169,6 +173,21 @@ export function selectionnerJ2(vue, x, y, echelle, aimant) {
   k = 0;
   while (k < C.length && C[k].genre !== 'structure') k++;
   C.splice(k, 0, ...colonies);
+  // (J3, lot I3, partie 5 § 3.4 : épingle > cœur > organe ou germe > structure) les sites du champ 41, le plus proche
+  // d'abord, après les épingles et les cœurs, avant les gisements à colonie et les structures : le doigt à `aimant` px au
+  // plus du disque de RAYON_SITE autour de sa place. Genre 'site' (germe ou mûr) ou 'organe' (voué) ; numero : sa ligne au
+  // champ 41 (l'indice `site` des commandes vouer, fermer et ouvrir).
+  const sites = [];
+  if (vue.sitesOrgane) for (let r = 0; r < SG_LIGNES; r++) {
+    const l = siteDe(vue, r, ligneSite);
+    if (l === null) continue;
+    const d = Math.hypot(x - l.x - 0.5, y - l.y - 0.5) * echelle;
+    if (d <= a + RAYON_SITE * echelle) sites.push({ genre: l.etat <= ETATS_SITE.mur ? 'site' : 'organe', rang: r, numero: r, piste: l.piste, x: l.x, y: l.y, distance: d, rayon: RAYON_SITE });
+  }
+  sites.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
+  k = 0;
+  while (k < C.length && (C[k].genre === 'epingle' || C[k].genre === 'epingleRivale' || C[k].genre === 'coeur')) k++;
+  C.splice(k, 0, ...sites);
   // les structures des autres souches, dans l'ordre du champ 32
   structuresAutres(vue, autres);
   for (let r = 0; r < autres.n; r++) {
@@ -208,6 +227,7 @@ export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false } = {}) {
       : c.genre === 'coeur' ? Math.max(0, c.distance - rayonCoeur(vue, c.rang) * echelle)
         : c.genre === 'structureAutre' ? Math.max(0, c.distance - PORTEE_STRUCTURE) * echelle   // la puce et son voisinage dessiné
           : c.genre === 'gisement' ? Math.max(0, c.distance - c.rayon * echelle)   // (J3) le disque du gisement à colonie
+          : c.genre === 'site' || c.genre === 'organe' ? Math.max(0, c.distance - c.rayon * echelle)   // (lot I3) le glyphe du site
           : c.distance * echelle;
     if (d > a) continue;
     // entre deux structures à égalité, la puce la plus proche du doigt (la puce est dessinée ; la cellule d'une puce peut

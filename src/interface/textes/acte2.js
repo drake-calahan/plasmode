@@ -122,3 +122,67 @@ export function feuilleObjectif({ type, progres = 0, tenus = 0, seuil = 0, rRef 
   if (reste >= 0) pourquoi.push(tempsRestant(reste));
   return { vu: [TITRES_OBJECTIF[type] ?? '', `Avancement ${entier(progres / 10)} %`], pourquoi };
 }
+
+// ---------------------------------------------------------------- (lot I3, partie 5 § 2.3) les sites et les organes
+
+/** Les noms à l'écran des vocations, par leur code (champ 41, colonne vocation ; VOCATIONS_SITE de trame-format.js). */
+export const NOMS_VOCATIONS_ECRAN = gele({ 1: 'Citerne', 2: 'Sphincter', 3: 'Cœur relais', 4: 'Bouche', 5: 'Jardin', 6: 'Enclos' });
+/**
+ * L'effet de chaque vocation, sur sa carte (partie 3 § 2.8 et § 31 du modèle, en mots du lexique ; Choix du lot I3,
+ * provisoire, relu à I5 de chaque lieu ; 13 signes au plus, pour que deux cartes tiennent côte à côte dans la feuille de
+ * 583 px du paysage) : Citerne, stock × 4 (et perte de P moitié moindre) ; Sphincter, fermé, le flux à 2 % ; Cœur
+ * relais, un cœur et un jeton de plus ; Bouche, absorption × 1,5 ; Jardin, la colonie sous le site repousse ; Enclos, la
+ * Boucle fermée aux pointes étrangères.
+ */
+export const EFFETS_VOCATION = gele({ 1: 'stock × 4', 2: 'flux à 2 %', 3: 'cœur + jeton', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
+/** Les états d'un site, par leur code (champ 41, colonne état ; ETATS_SITE de trame-format.js). */
+export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif', 'étiolé']);
+/** Les boutons des feuilles du site et de l'organe (Commandes et boutons du lexique). */
+export const BOUTONS_SITE = gele({ nourrir: 'Nourrir d\'abord', fermerSphincter: 'Fermer', ouvrirSphincter: 'Ouvrir' });
+/** L'aperçu de [Nourrir d'abord] (§ 3.1 : « aperçu ») : son prix ; ce qu'il garde est écrit dans la feuille. */
+export const APERCU_SOIN = '1 jeton';
+/**
+ * (Lot I3, J3-95) Le texte de chaque raison de refus (RAISONS de trame-format.js, par code), en minuscules : la feuille
+ * l'écrit après « Refus prévu : » et l'annonce d'un refus après le nom de la commande. 29 à 31 : la partie 3 (« carte non
+ * acquise » est le nom du lexique de l'allèle non acquis).
+ */
+export const TEXTES_REFUS = gele({
+  1: 'notion fermée', 2: 'aucun jeton libre', 3: 'le cœur est là', 4: 'commande inconnue', 5: 'invalide', 6: 'verrou',
+  7: 'épingle inconnue', 8: 'souche inconnue', 9: 'souche morte', 10: 'hors de portée', 11: 'hors du territoire',
+  12: 'lieu déjà gagné', 13: 'exclu', 14: 'pas à ta merci', 15: 'déjà épargnée', 16: 'structure inconnue', 17: 'trésor vide',
+  18: 'cible invalide', 19: 'aucune pioche', 20: 'expression en attente', 29: 'greffe exclue', 30: 'carte non acquise',
+  31: 'site pas mûr',
+});
+/** « Refus prévu : site pas mûr » (une raison sans texte : « refusé »). */
+export const refusPrevu = raison => `Refus prévu : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
+/** Le nom de la puce d'un site ou d'un organe dans la rangée de puces : sa vocation, ou « Germe », « Site mûr ». */
+export const puceSite = (etat, vocation) => NOMS_VOCATIONS_ECRAN[vocation] ?? (etat === 1 ? 'Site mûr' : 'Germe');
+
+const pourMille = n => `${entier(n)} ‰`;
+const maturite = m => `maturité ${entier(10 * m)} %`;
+
+/**
+ * La feuille d'un site non voué, germe ou mûr (§ 2.3) : `{ vu, pourquoi }`. Vu : le type de structure (`nomType`) et
+ * l'état, la maturité en % (10 % par pouls, mûr à 100 %). Pourquoi : mûr, les cartes offertes (noms) ; germe, ce qui
+ * fait mûrir ; sous Nourrir d'abord, la maturité gardée ; puis l'aperçu du fantôme (`apercu` : { code, x, raison }).
+ */
+export function feuilleSite({ nomType, etat, maturite: m, cartes = [], soin = false, apercu = null }) {
+  const pourquoi = [];
+  if (etat === 1) pourquoi.push(`Mûr : ${cartes.map(c => NOMS_VOCATIONS_ECRAN[c] ?? '').join(', ')}.`);
+  else pourquoi.push('Sa maturité monte à chaque pouls où son score tient, et baisse sinon.');
+  if (soin) pourquoi.push('Nourrir d\'abord : sa maturité ne baisse pas.');
+  if (apercu !== null) pourquoi.push(apercu.raison !== 0 ? refusPrevu(apercu.raison) : `Vouer : ${NOMS_VOCATIONS_ECRAN[apercu.x] ?? ''}`);
+  return { vu: [`${nomType} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, maturite(m)], pourquoi };
+}
+
+/**
+ * La feuille d'un organe (§ 2.3) : `{ vu, pourquoi }`. Vu : la vocation et l'état, la part construite en ‰. Pourquoi :
+ * l'effet de la vocation ; un Sphincter, fermé ou ouvert ; puis l'aperçu du fantôme d'une bascule (`apercu` : { code, x
+ * (1 fermé), raison }).
+ */
+export function feuilleOrgane({ vocation, etat, construit, ferme = false, apercu = null }) {
+  const pourquoi = [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} : ${EFFETS_VOCATION[vocation] ?? ''}.`];
+  if (vocation === 2) pourquoi.push(ferme ? 'Fermé : le flux passe à 2 %.' : 'Ouvert : le flux passe à 80 %.');
+  if (apercu !== null) pourquoi.push(apercu.raison !== 0 ? refusPrevu(apercu.raison) : apercu.x === 1 ? 'Fermer : le flux passe à 2 %.' : 'Ouvrir : le flux revient à 80 %.');
+  return { vu: [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, `construit ${pourMille(construit)}`], pourquoi };
+}

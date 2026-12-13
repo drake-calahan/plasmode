@@ -665,7 +665,9 @@ test('J3-88 (site, organe) : les feuilles tiennent dans 200 px en paysage et 344
     const textesBouton = b => [b.texte, b.apercu].filter(t => t !== undefined);
     const lBouton = boutons.length ? Math.max(96, 2 * MARGE_H + Math.max(...boutons.flatMap(b => textesBouton(b).map(largeurTexte)))) : 0;
     const hBouton = b => Math.max(BOUTON, LIGNE * textesBouton(b).length);
-    const colonnes = grille ? 2 : 1, rangees = Math.ceil(boutons.length / colonnes), G = boutons.length ? colonnes * lBouton + (colonnes - 1) * ECART_BOUTONS : 0;
+    // (corrigé avant le code, lot I3 : une grille de deux colonnes à un seul bouton n'a qu'une colonne pleine, la seconde
+    // est vide, max-content ; forme d'avant : « const colonnes = grille ? 2 : 1, … »)
+    const colonnes = grille ? Math.min(2, boutons.length) : 1, rangees = Math.ceil(boutons.length / colonnes), G = boutons.length ? colonnes * lBouton + (colonnes - 1) * ECART_BOUTONS : 0;
     let hDecision = boutons.length ? TITRE + (rangees - 1) * ECART_BOUTONS : 0;
     for (let k = 0; k < rangees; k++) hDecision += Math.max(...boutons.slice(k * colonnes, (k + 1) * colonnes).map(hBouton));
     for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
