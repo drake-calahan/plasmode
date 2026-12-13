@@ -856,3 +856,21 @@ test('fumée : tools/sondes/scores-e4.mjs (lot E4) rend une ligne JSON par grain
   for (const k of ['nes', 'premierMur', 'mursFin', 'src', 'pont', 'moy', 'cellules']) assert.ok(k in l, k);
   assert.equal(noeud(['tools/sondes/scores-e4.mjs', '--inconnu']).status, 2);
 });
+
+// Lot E4b du J3 (décision 98 a ; décisions 78 f et 86 j) : la sonde de la maturité des sites sur la scène de référence
+// de l'acte II avec son joueur scripté (tools/sondes/maturite-e4b.mjs), dont lot-e4b.md cite les relevés. Fumée : 600
+// tics d'une graine rendent une ligne JSON de la forme attendue et le résumé ; le rejeu au seuil du jeu (0,5) s'accorde
+// au premier siteMur ; un usage faux rend 2.
+test('fumée : tools/sondes/maturite-e4b.mjs (lot E4b) rend une ligne JSON par graine, le résumé, et refuse un usage faux', () => {
+  const r = noeud(['tools/sondes/maturite-e4b.mjs', '--graines=3', '--tics=600', '--seuils=0.5,0.3', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [l, fin] = lignesJson(r);
+  assert.equal(l.graine, 3); assert.equal(l.tics, 600);
+  for (const k of ['cellules', 'nes', 'premierMur', 'typeMur', 'premierRejoue', 'accord', 'src']) assert.ok(k in l, k);
+  assert.deepEqual(Object.keys(l.premierRejoue).sort(), ['0.3', '0.5']);
+  assert.equal(l.accord, true, 'le rejeu au seuil 0,5 retrouve le premier siteMur du jeu');
+  assert.deepEqual(Object.keys(fin.resume).sort(), ['avant', 'graines', 'mur', 'parSeuil']);
+  assert.equal(fin.resume.graines, 1);
+  assert.equal(noeud(['tools/sondes/maturite-e4b.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/maturite-e4b.mjs', '--seuils=x']).status, 2);
+});
