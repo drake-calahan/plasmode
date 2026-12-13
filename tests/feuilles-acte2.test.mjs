@@ -370,3 +370,95 @@ test('décision 82 (f) : la feuille du gisement à colonie porte [Appel], qui po
     assert.deepEqual(appels.at(-1), ['appel']);
   }
 });
+
+// ---------------------------------------------------------------- lot I2b : la feuille du cœur (§ 2.3, champs 11 et 45)
+// J3-88 (cœur), lot I2b (décision 92 h) : toucher le cœur ouvre sa feuille ; à l'acte II (K ≥ 2) elle dit le trésor sur le
+// plafond, repu ou affamé, la faim (CO_FAIM, pouls de suite sous le seuil) et porte [Déplacer le cœur] si la notion
+// deplacerCoeur est ouverte dans le lieu. Le fantôme du déplacement (fantôme en attente) écrit ses chiffres du champ 45 :
+// pas (AA_K1), pas restants à la fin du fantôme (AA_X), coût en S × 1 000 (AA_COUT), refus prévu (AA_RAISON). Après
+// [Déplacer le cœur], la feuille attend la cible ; un toucher hors du corps l'annule avec le refus écrit « hors du corps »
+// (§ 3.3). Mutations qui doivent faire échouer ces essais : le bouton sans la notion ; le coût lu en S au lieu de S × 1 000.
+const NOTIONS_COEUR = ['appel', 'retenue', 'deplacerCoeur'];
+const COEUR = { x: 1, y: 1, tresor: [40.4, 12, 0], plafond: [120, 60, 0], faim: 2 };
+function vueCoeur(o = {}) {
+  return creerLecteur().lire(fabriquerTrame({
+    carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS,
+    coeurs: [{ ...COEUR, ...(o.coeur ?? {}) }],
+    j3: { retenue: RETENUE, ...(o.apercuActe ? { apercuActe: o.apercuActe } : {}) },
+  }));
+}
+const textesCoeur = f => [...f.vu, ...f.pourquoi, ...f.decisions.map(d => d.texte)];
+
+test('J3-88 (cœur) : chaque chiffre de la feuille du cœur égale le champ 11 ; [Déplacer le cœur] seulement avec la notion deplacerCoeur', () => {
+  for (const coeur of [{}, { repu: 1, faim: 0 }, { faim: 3 }, { faim: 7, tresor: [0.4, 99.6, 0] }]) {
+    const v = vueCoeur({ coeur }), C = v.coeurs;
+    const f = feuilleDe(v, { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
+    assert.ok(f && f.genre === 'coeur', 'une feuille');
+    assert.deepEqual(f.coeur, { rang: 0, tresor: C[F.CO_TRESOR], plafond: C[F.CO_PLAFOND], repu: (C[F.CO_REPU] & 1) === 1, faim: C[F.CO_FAIM] }, `les nombres de la feuille (${JSON.stringify(coeur)})`);
+    const t = [...f.vu, ...f.pourquoi].join('\n');
+    assert.ok(t.includes(`${Math.round(C[F.CO_TRESOR])} / ${Math.round(C[F.CO_PLAFOND])}`), `le trésor sur le plafond écrit (${t})`);
+    assert.ok(t.includes(`Faim : ${C[F.CO_FAIM]} pouls`), `la faim écrite (${t})`);
+    assert.deepEqual(f.decisions.map(d => [d.nom, d.texte]), [['deplacerCoeur', 'Déplacer le cœur']]);
+    assert.equal(f.apercu, null, 'aucun aperçu hors du fantôme');
+  }
+  const sans = feuilleDe(vueCoeur(), { genre: 'coeur', rang: 0 }, { notions: ['appel', 'retenue'] });
+  assert.ok(sans && sans.vu.length > 0, 'la feuille s\'ouvre sans la notion');
+  assert.deepEqual(sans.decisions, [], 'aucun bouton sans la notion deplacerCoeur');
+  assert.equal(feuilleDe(vueCoeur(), { genre: 'coeur', rang: 2 }, { notions: NOTIONS_COEUR }), null, 'un rang sans cœur : pas de feuille');
+});
+
+test('J3-88 (cœur) : le fantôme du déplacement écrit pas, pas restants, coût et refus prévu du champ 45 ; la cible attendue et le refus « hors du corps »', () => {
+  // [code, cible, k1, x, k2, y, coût en S × 1 000, raison]
+  const AA = [F.COMMANDES.deplacerCoeur, 2 * W + 3, 5, 3, 0, 0, 10000, 0];
+  const v = vueCoeur({ apercuActe: AA });
+  const f = feuilleDe(v, { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
+  assert.deepEqual(f.apercu, { cible: v.apercuActe[F.AA_CIBLE], pas: v.apercuActe[F.AA_K1], restants: v.apercuActe[F.AA_X], cout: v.apercuActe[F.AA_COUT], raison: v.apercuActe[F.AA_RAISON] });
+  const t = f.pourquoi.join('\n');
+  assert.ok(t.includes('5 pas') && t.includes('coût 10 S'), `pas et coût écrits (${t})`);
+  assert.ok(t.includes('3 pas restants'), `pas restants à la fin du fantôme (${t})`);
+  // en calcul (x = −1) : ni pas restants, ni « 0 »
+  const calc = feuilleDe(vueCoeur({ apercuActe: [AA[0], AA[1], 5, -1, 0, 0, 10000, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
+  assert.ok(!calc.pourquoi.join('\n').includes('restants'), 'en calcul, pas de pas restants');
+  // refus prévu (raison 18, cible hors du corps) : le refus écrit, sans coût
+  const refus = feuilleDe(vueCoeur({ apercuActe: [AA[0], AA[1], 0, 0, 0, 0, 0, F.RAISONS.cibleInvalide] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
+  assert.ok(refus.pourquoi.join('\n').includes('Hors du corps'), `le refus prévu écrit (${refus.pourquoi})`);
+  assert.ok(!refus.pourquoi.join('\n').includes('coût'), 'pas de coût pour un refus');
+  // un autre acte au champ 45 : pas d'aperçu dans la feuille du cœur
+  assert.equal(feuilleDe(vueCoeur({ apercuActe: [99, 0, 1, 1, 0, 0, 0, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR }).apercu, null);
+  // la feuille attend sa cible ; un toucher hors du corps l'annule avec le refus écrit
+  const attente = feuilleDe(v, { genre: 'coeur', rang: 0, cible: 'attente' }, { notions: NOTIONS_COEUR });
+  assert.ok(attente.pourquoi.join('\n').includes('Touche la cellule de ton corps'), `la cible attendue (${attente.pourquoi})`);
+  const hors = feuilleDe(v, { genre: 'coeur', rang: 0, refus: 'horsCorps' }, { notions: NOTIONS_COEUR });
+  assert.ok(hors.pourquoi.join('\n').includes('Hors du corps'), `le refus « hors du corps » (${hors.pourquoi})`);
+});
+
+test('J3-88 (cœur) : la feuille du cœur tient dans 200 px en paysage et 344 px en portrait, ses textes passent le lexique', () => {
+  const LIGNE = 17, TITRE = 20, BOUTON = 48, ECART = 14, MARGE_V = 10, MARGE_H = 14;
+  const lignes = (liste, l) => liste.reduce((n, t) => n + Math.max(1, Math.ceil(largeurTexte(t) / Math.max(1, l))), 0);
+  const AA = [F.COMMANDES.deplacerCoeur, 2 * W + 3, 99, 99, 0, 0, 198000, 0];
+  const cas = [
+    [vueCoeur(), { genre: 'coeur', rang: 0 }],
+    [vueCoeur({ coeur: { tresor: [99999, 0, 0], plafond: [99999, 60, 0], faim: 999, repu: 1 }, apercuActe: AA }), { genre: 'coeur', rang: 0 }],
+    [vueCoeur({ apercuActe: [AA[0], AA[1], 0, 0, 0, 0, 0, F.RAISONS.cibleInvalide] }), { genre: 'coeur', rang: 0 }],
+    [vueCoeur(), { genre: 'coeur', rang: 0, cible: 'attente' }],
+    [vueCoeur(), { genre: 'coeur', rang: 0, refus: 'horsCorps' }],
+  ];
+  for (const [v, e] of cas) {
+    const f = feuilleDe(v, e, { notions: NOTIONS_COEUR });
+    assert.deepEqual(textesCoeur(f).flatMap(t => relever(t)), [], `lexique : ${JSON.stringify(textesCoeur(f))}`);
+    const lBouton = Math.max(96, 2 * MARGE_H + Math.max(...f.decisions.map(d => largeurTexte(d.texte))));
+    const hDecision = TITRE + BOUTON * f.decisions.length;
+    for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
+      const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;
+      let h;
+      if (forme === 'paysage') {
+        const reste = utile - lBouton - 2 * ECART, lVu = reste / 3, lPourquoi = 2 * reste / 3;
+        h = 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), TITRE + LIGNE * lignes(f.pourquoi, lPourquoi), hDecision);
+      } else {
+        const lVu = utile - lBouton - ECART;
+        h = 2 * MARGE_V + Math.max(TITRE + LIGNE * lignes(f.vu, lVu), hDecision) + 10 + TITRE + LIGNE * lignes(f.pourquoi, utile);
+      }
+      assert.ok(h <= p.h, `${forme} : ${h} px ≤ ${p.h} px (${JSON.stringify(f.vu)} ; ${JSON.stringify(f.pourquoi)})`);
+    }
+  }
+});
