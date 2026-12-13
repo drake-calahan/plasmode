@@ -1065,9 +1065,22 @@ test('fumée : tools/sondes/mutations-r4.mjs porte aussi P17 à P22 (contre-r4.m
   const r = noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), Array.from({ length: 22 }, (_, k) => `P${k + 1}`));
-  for (const x of l.slice(16)) assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  // (refondu au lot R34b : P23 ajoutée, décision 105 a ; forme d'avant : « assert.deepEqual(l.map(x => x.id),
+  // Array.from({ length: 22 }, (_, k) => `P${k + 1}`)) » et « for (const x of l.slice(16)) »)
+  assert.deepEqual(l.slice(0, 22).map(x => x.id), Array.from({ length: 22 }, (_, k) => `P${k + 1}`));
+  for (const x of l.slice(16, 22)) assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
   assert.ok(l[18].essais.includes('tests/rivales-matiere.test.mjs'), 'P19 (fuite de matière) joue J3-38 (a)');
+});
+
+// (lot R34b, décision 105 a : l'étiquette × facteurG sur la seule arête fermée ; P5 suit le code neuf, P23 rend la forme
+// d'avant, × min(facteurG) sur toute arête, donc × 0,8 sur un Sphincter ouvert)
+test('fumée : tools/sondes/mutations-r4.mjs porte aussi P23 (décision 105 a : l\'étiquette × facteurG sur un Sphincter ouvert), et P5 suit le code neuf', () => {
+  const r = noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 23 }, (_, k) => `P${k + 1}`));
+  assert.match(l[22].nom, /Sphincter ouvert/, 'P23 : la forme d\'avant de la décision 105 (a)');
+  for (const x of [l[4], l[22]]) assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
 });
 
 test('fumée : tools/sondes/phage-r4.mjs (lot R4) joue une graine de scenePhage, avec et sans Sphincter, et rend une ligne par partie et un bilan', () => {
