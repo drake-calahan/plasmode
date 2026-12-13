@@ -3,7 +3,7 @@
 // `complet` de tools/verif-dedale.mjs, politique-dedale.js) sur des données d'essai tenues EN MÉMOIRE (jamais écrites :
 // dedale.json n'est pas touché), pour chiffrer au directeur la cause d'un J3-68 manqué : le budget de sucre du lieu.
 //
-//   nice -n 19 node tools/sondes/dedale-l2.mjs [--donnees base|leviers|triple|relais|relaisTriple] [--graines 1-10] [--duree t]
+//   nice -n 19 node tools/sondes/dedale-l2.mjs [--donnees base,relais,…] [--graines 1-10] [--duree t]
 //
 // Données d'essai (DONNEES_SONDE) :
 //   base          dedale.json tel quel ;
@@ -18,7 +18,8 @@
 //   relaisRichesG3  g3Dedans et les relais 7 et 8 à 897 S chacun.
 // Une ligne JSON par partie : la ligne de jouerDedale réduite (issue, tic de victoire, avance et tic100, pas, r) et le
 // budget de sucre de l'organisme du joueur sur la partie (cumul de l'état : extrait, entretien, pompe, construit, pertes,
-// périssable ; S), le trésor le plus haut aux fins de pouls, et les cellules au plus haut ; puis une ligne de résumé
+// périssable ; S), le trésor le plus haut aux fins de pouls, les cellules au plus haut et le plus grand rayon du cœur de
+// départ (rayonCoeurMax, cellules depuis (62, 62) ; il sort au-delà de 42) ; puis une ligne de résumé
 // (victoires, avance médiane et extrêmes, extrait et entretien médians). Aucun état neuf : la sonde lit le monde à la fin.
 import { fileURLToPath } from 'node:url';
 import { jouerDedale, lieuDedale } from '../verif-dedale.mjs';
@@ -62,7 +63,8 @@ export function jouerSonde(nom, graine, duree = null) {
   return {
     donnees: nom, graine, issue: l.issue.etat, cause: l.issue.cause, tic: l.issue.tic, ticGagne: l.ticGagne,
     avance: l.avance.max, tic100: l.avance.tic100, l0: l.l0, pas: l.deplacer.pas, r: l.traversee ? +l.traversee.r.toFixed(4) : null,
-    tresorMax: tresors.length ? +Math.max(...tresors).toFixed(1) : 0, cellulesMax: nMax, budget, etat: etatPartie(P).etat,
+    tresorMax: tresors.length ? +Math.max(...tresors).toFixed(1) : 0, cellulesMax: nMax,
+    rayonCoeurMax: +Math.sqrt(l.coeurDepart.rayon2Max).toFixed(1), budget, etat: etatPartie(P).etat,
   };
 }
 
@@ -74,6 +76,7 @@ export function resumer(lignes) {
     avance: { mediane: mediane(a), min: Math.min(...a), max: Math.max(...a) }, tic100: lignes.filter(l => l.tic100 !== null).length,
     extrait: mediane(lignes.map(l => l.budget.extrait)), entretien: mediane(lignes.map(l => l.budget.entretien)),
     tresorMax: Math.max(...lignes.map(l => l.tresorMax)), pas: mediane(lignes.map(l => l.pas)),
+    rayonCoeurMax: mediane(lignes.map(l => l.rayonCoeurMax)),
   };
 }
 
