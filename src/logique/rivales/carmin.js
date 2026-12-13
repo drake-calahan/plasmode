@@ -35,11 +35,12 @@ export function marquerRivale(org, souche) {
     org.P.refractaire = per / 2;
   }
   // le Lichen bat toutes les 12 s (décision 102 f du cahier du J3, lot R3 ; partie 2 § 2.1), réfractaire 60, la moitié de
-  // la période comme pour Carmin
+  // la période comme pour Carmin (écrit autrement que la ligne de Carmin : chaque motif de mutation reste unique dans ce
+  // fichier, tools/sondes/mutations-r2.mjs, Q4)
   if (estLichen(org)) {
     const per = DONNEES_RIVALES.lichen.periode;
     org.P.periodePouls = per;
-    org.P.refractaire = per / 2;
+    org.P.refractaire = 0.5 * per;
   }
   return org;
 }
