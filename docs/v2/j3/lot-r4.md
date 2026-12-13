@@ -241,3 +241,22 @@ rend `"ok":true`, aucune violation, deux attentes : P0-2 (contre-épreuve à dé
 inscrite »). `criteres.md` rendu par `node tools/verif-j3.mjs --criteres-md`. Budget : ligne R4, 0 run, 0 heure-cœur.
 
 **Passage complet sur la tête du lot** : § 7.1 (après le commit de ce rapport).
+
+### 7.1 Passage complet sur la tête du lot (acd7ae2)
+
+`nice -n 19 npm test`, sur acd7ae2 : `# tests 2021` (2 020 + l'essai de `tests/rivales-matiere.test.mjs`), `# pass 2015`,
+`# fail 6`, `# skipped 0`, `# todo 0`, `# duration_ms 1038165` (≈ 17,3 min sous charge). Les six échecs sont exactement
+ceux de la dette : 426, 427, 540, 542, 543, 1914 (« trésor : à deux nutriments … base de non-régression prise à
+05807ab ») ; aucun échec d'allocation intermittent à ce passage.
+
+**Échecs rejoués seuls, sur acd7ae2** (`nice -n 19 node --test --test-name-pattern=… <fichier>`) :
+
+| Commande | Résultat |
+|---|---|
+| `--test-name-pattern="coupe de tronc est contournée\|vraie boucle est contournée" tests/coupe.test.mjs` | `# tests 2`, `# fail 2` (les deux de la dette) |
+| `--test-name-pattern="prélève chacun pour lui-même" tests/tresor.test.mjs` | `# tests 1`, `# fail 1` (celui de la dette) |
+| `--test-name-pattern="exploration sans cible reste clairsemée\|le tiers lointain survit" tests/emergence.test.mjs` | `# tests 3`, `# fail 3` (les trois de la dette) |
+
+Ils échouent seuls comme dans la suite : ce sont les échecs connus, non nés de ce lot.
+
+`nice -n 19 node --test tests/phage.test.mjs` seul : `# tests 11`, `# pass 11`, 4,5 s (temps réel, sous charge).
