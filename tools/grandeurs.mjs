@@ -35,7 +35,6 @@ import { TENU_MIN } from '../src/logique/lieux/regle.js';
 import { CLASSES } from '../src/interface/textes/eveil.js';
 import { mondeDe } from '../src/jeu/partie.js';
 import { resultatFantome } from '../src/jeu/fantome.js';
-import { colonnesObjectifActe } from '../src/logique/lieux/objectifs-acte2.js';
 import { OBJECTIFS } from '../src/logique/trame-format.js';
 
 const LOIN = 0x3fffffff, PAS = 5, DIAGONALE = 7;
@@ -487,6 +486,40 @@ export function fantome(F) {
 
 // ---------------------------------------------------------------------------------------------- l'acte II (lot I2b)
 
+// une ronde de l'acte II : 1 800 tics, 30 pouls (décision 92 b : « ronde·1 800 »)
+const RONDE_ACTE2 = 1800, POULS_RONDE_ACTE2 = 30;
+
+/**
+ * (Contre-épreuve d'I2b, m5) L'objectif des types 7 à 12 sur le monde, d'après la définition du lieu
+ * (monde.etat.lieu.objectif), l'état de son évaluation (etatObjectif : progrès, tenus, l0, ι max, revenus) et la
+ * décision 92 (b) : seuil = quantite (stock, sain), duree (rive, pôles), l0 (sortie), part1000 (revenu) ; fin = a (stock,
+ * sain), avant (sortie qui en a un), ronde·1 800 (revenu), sinon la fin du lieu ; R de référence = le R de la ronde
+ * rondeRef, R de la ronde = l'extrait du joueur depuis le début de la ronde, par pouls ; ι max et R en millièmes. Rend
+ * { type, progres, tenus, seuil, rRef, rRonde, iotaMax, fin }, ou null hors des types 7 à 12. Écrit sans la fonction
+ * qui écrit le champ 44 (objectifs-acte2.js) : la comparaison de l'écran au monde éprouve la grandeur, pas seulement
+ * son transport par la trame.
+ */
+export function objectifActe2(monde) {
+  const L = monde.etat.lieu, ob = L ? L.objectif : null;
+  if (ob === null || ob === undefined || !Object.hasOwn(OBJECTIFS, ob.type) || !(OBJECTIFS[ob.type] >= 7 && OBJECTIFS[ob.type] <= 12)) return null;
+  const E = L.etatObjectif, m = x => Math.round(1000 * x);
+  const r = { type: OBJECTIFS[ob.type], progres: E.progres, tenus: 0, seuil: 0, rRef: 0, rRonde: 0, iotaMax: 0, fin: L.fin };
+  switch (ob.type) {
+    case 'stock': r.seuil = ob.quantite; r.fin = ob.a; break;
+    case 'sain': r.seuil = ob.quantite; r.iotaMax = m(E.iotaMax); r.fin = ob.a; break;
+    case 'rive': case 'poles': r.tenus = E.tenus; r.seuil = ob.duree; break;
+    case 'sortie': r.seuil = E.l0; if (ob.avant !== undefined) r.fin = ob.avant; break;
+    case 'revenu': {
+      const org = monde.organismes[1];
+      let extrait = E.cumul0;
+      if (org !== undefined && org !== null) { extrait = 0; for (const x of org.etat.cumul.extraitGisement) extrait += x; }
+      r.seuil = ob.part1000; r.rRef = m(E.revenus[ob.rondeRef - 1]); r.rRonde = m((extrait - E.cumul0) / POULS_RONDE_ACTE2); r.fin = RONDE_ACTE2 * ob.ronde;
+      break;
+    }
+  }
+  return r;
+}
+
 /**
  * Les grandeurs de l'acte II (cahier du jalon 3, partie 5 § 5.2 ; GRANDEURS_AFFICHEES, lot I2b), dans les noms et les
  * unités de la sortie `acte2` d'observer() : `K` (les nutriments dont un cœur a un plafond > 0, ce que l'écran compte),
@@ -495,7 +528,7 @@ export function fantome(F) {
  * centième), `objectif` (champ 44 des types 7 à 12, depuis l'objectif du lieu et son état), `autodigestion` (la perte du
  * dernier pouls, org.etatJ2.autodigestionDernier). Le fantôme se lit sur sa poignée (fantome(F)).
  */
-export function acte2(monde, { o = 1, nutriment = 0, traces = false } = {}) {
+export function acte2(monde, { o = 1, nutriment = 0, traces = false, bilan = true } = {}) {
   const org = organisme(monde, o), coeurs = org !== null && org.etat.coeurs ? org.etat.coeurs : [], Km = monde.K;
   let K = 1;
   for (let h = 0; h < Math.min(coeurs.length, 4); h++) for (let k = K; k < Math.min(3, Km); k++) if (plafondCoeur(monde, org, k, h) > 0) K = k + 1;
@@ -521,12 +554,10 @@ export function acte2(monde, { o = 1, nutriment = 0, traces = false } = {}) {
     }
     tr = { sel, hab };
   }
-  const lieu = monde.etat.lieu, ob = lieu ? lieu.objectif : null, code = ob !== null && ob !== undefined && Object.hasOwn(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0;
-  const c = new Int32Array(8);
-  colonnesObjectifActe(monde, lieu, code, c, 0);
-  const objectif = c[0] >= 7 && c[0] <= 12 ? { type: c[0], progres: c[1], tenus: c[2], seuil: c[3], rRef: c[4], rRonde: c[5], iotaMax: c[6], fin: c[7] } : null;
+  const objectif = objectifActe2(monde);
   const dernier = org !== null && org.etatJ2 ? org.etatJ2.autodigestionDernier : undefined;
-  const autodigestion = [0, 1, 2].map(k => (dernier !== undefined && k < dernier.length ? dernier[k] : 0));
+  // la feuille du bilan ouverte (`bilan`, par défaut) : l'autodigestion du dernier pouls ; fermée : null
+  const autodigestion = bilan ? [0, 1, 2].map(k => (dernier !== undefined && k < dernier.length ? dernier[k] : 0)) : null;
   return { K, bandeau, traces: tr, objectif, autodigestion };
 }
 
@@ -545,12 +576,16 @@ export function comparerActe2(a, g) {
     voir('bandeau.repus', a.bandeau.repus, g.bandeau.repus); voir('bandeau.delies', a.bandeau.delies, g.bandeau.delies);
   }
   voir('objectif', JSON.stringify(a.objectif), JSON.stringify(g.objectif));
+  // (contre-épreuve d'I2b, m5) un côté null et l'autre non est un écart
+  voir('traces', a.traces === null, g.traces === null);
   if (a.traces !== null && g.traces !== null) {
     let sel = 0, hab = 0;
     for (let i = 0; i < g.traces.sel.length; i++) { if (a.traces.sel[i] !== g.traces.sel[i]) sel++; if (a.traces.hab[i] !== g.traces.hab[i]) hab++; }
     voir('traces.sel (cases différentes)', sel, 0); voir('traces.hab (cases différentes)', hab, 0);
   }
-  if (a.feuille !== null && a.feuille.genre === 'bilan') for (let k = 0; k < 3; k++) voir(`feuille.autodigestion[${k}]`, a.feuille.autodigestion[k], g.autodigestion[k]);
+  const auto = a.feuille !== null && a.feuille !== undefined && a.feuille.genre === 'bilan' ? a.feuille.autodigestion : null;
+  voir('feuille.autodigestion', auto === null, g.autodigestion === null);
+  if (auto !== null && g.autodigestion !== null) for (let k = 0; k < 3; k++) voir(`feuille.autodigestion[${k}]`, auto[k], g.autodigestion[k]);
   return ecarts;
 }
 
