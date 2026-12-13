@@ -35,6 +35,8 @@ function executer(monde, c) {
   return monde.evenements.slice(n).filter(e => e.type === 'refus').map(e => [e.commande, e.raison, e.code]);
 }
 const publies = (monde, n, type) => monde.evenements.slice(n).filter(e => e.type === type);
+// les rangs des sites occupés de `org` de type `type`
+const sitesDeType = (org, type) => Array.from({ length: SITES_MAX }, (_, s) => s).filter(s => lireSite(org, s).occupe && lireSite(org, s).type === type);
 
 // le disque nourri de l'acte II, deux nutriments (S et P), la Citerne au point d'appel tauxPerte comme dans un lieu à sites
 function disque({ cellules = 200 } = {}) {
@@ -90,28 +92,29 @@ function fourcheDessinee() {
 test('J3-53 (1) : un site naît sur une Fourche suivie depuis 300 tics, pas à 299 ; sans vocation ouverte, il ne naît pas', () => {
   assert.equal(AGE_SITE, 300);
   const d = fourcheDessinee(), { monde, org, b } = d, t0 = org.structPistes[b + ET.P_T0];
+  // (les veines dessinées font aussi des Troncs, de la Citerne : leurs sites naissent à leur âge ; l'essai suit la Fourche)
   monde.tic = t0 + 299;
   let n = monde.evenements.length;
   majSitesOrgane(monde, org);
-  assert.equal(lireSite(org, 0).occupe, false, 'à 299 tics, aucun site');
-  assert.equal(publies(monde, n, 'siteNe').length, 0);
+  assert.deepEqual(sitesDeType(org, FOURCHE), [], 'à 299 tics, aucun site sur la Fourche');
+  assert.equal(publies(monde, n, 'siteNe').filter(e => e.typeStructure === FOURCHE).length, 0);
   monde.tic = t0 + 300; n = monde.evenements.length;
   majSitesOrgane(monde, org);
-  const s = lireSite(org, 0);
-  assert.equal(s.occupe, true, 'à 300 tics, un site');
-  assert.equal(s.type, FOURCHE);
+  const [r] = sitesDeType(org, FOURCHE), s = lireSite(org, r);
+  assert.equal(sitesDeType(org, FOURCHE).length, 1, 'à 300 tics, un site sur la Fourche');
   assert.equal(s.piste, org.structPistes[b + ET.P_NUM], 'la piste du site est le numéro de la Fourche');
   assert.ok(s.cellules.length > 0 && s.cellules.every(i => monde.proprio[i] === 1), 'son empreinte est celle de la Fourche, au corps');
-  assert.deepEqual(publies(monde, n, 'siteNe').map(e => [e.org, e.site, e.type]), [[1, 0, FOURCHE]]);
+  assert.deepEqual(publies(monde, n, 'siteNe').filter(e => e.typeStructure === FOURCHE).map(e => [e.org, e.site, e.typeStructure]), [[1, r, FOURCHE]]);
   // une seconde fin de pouls ne refait pas le site
   monde.tic += 60; majSitesOrgane(monde, org);
-  assert.equal(lireSite(org, 1).occupe, false, 'un seul site par piste');
+  assert.deepEqual(sitesDeType(org, FOURCHE), [r], 'un seul site par piste');
   // Fourche : Cœur relais et Citerne ; aucune des deux ouverte (le lieu n'ouvre que le Sphincter) : pas de site
   const e = fourcheDessinee();
   e.monde.notions = ['sphincter'];
   e.monde.tic = e.org.structPistes[e.b + ET.P_T0] + 300;
   majSitesOrgane(e.monde, e.org);
-  assert.equal(lireSite(e.org, 0).occupe, false, 'Fourche sans vocation ouverte : aucun site');
+  assert.deepEqual(sitesDeType(e.org, FOURCHE), [], 'Fourche sans vocation ouverte : aucun site');
+  assert.deepEqual(sitesDeType(e.org, F.TYPES_STRUCTURE.tronc), [], 'ni sur un Tronc');
 });
 
 test('J3-53 (1, scores) : la passe des structures écrit ρ_src et ρ_moy du site de la Fourche, sans changer le corps ; ρ_moy = min(1 ; (3 − 1)/2)·min(1 ; part/0,25)', () => {
@@ -120,7 +123,7 @@ test('J3-53 (1, scores) : la passe des structures écrit ρ_src et ρ_moy du sit
   majSitesOrgane(monde, org);
   const m0 = monde.m.slice(), D0 = monde.D.slice();
   passer(d, 1);
-  const s = lireSite(org, 0);
+  const s = lireSite(org, sitesDeType(org, FOURCHE)[0]);
   assert.ok(s.scores.src > 0 && s.scores.src <= 1, `ρ_src dans ]0 ; 1] (${s.scores.src})`);
   assert.ok(Math.abs(s.scores.moy - Math.min(1, s.scores.src / 0.25)) <= 1e-12, `ρ_moy ${s.scores.moy}, ρ_src ${s.scores.src}`);
   assert.equal(s.scores.pont, 0, 'ρ_pont nul hors d\'un Pont, d\'une Charnière ou d\'un Isthme');
@@ -402,11 +405,13 @@ test('J3-53 (champ 41) : la ligne d\'un site (piste, type, x, y, maturité, voca
   const d = fourcheDessinee(), { monde, org, b } = d;
   monde.tic = org.structPistes[b + ET.P_T0] + 300;
   majSitesOrgane(monde, org);
-  poserScore(org, 0, 'src', 0.95); majSitesOrgane(monde, org);
+  const f = sitesDeType(org, FOURCHE)[0], occupes = Array.from({ length: SITES_MAX }, (_, s) => s).filter(s => lireSite(org, s).occupe);
+  poserScore(org, f, 'src', 0.95); majSitesOrgane(monde, org);
   const tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]);
   monde.tic++; ecrireTrame(E, 0);
-  const v = E.places[0].sitesOrgane, s = lireSite(org, 0);
+  const v = E.places[0].sitesOrgane, s = lireSite(org, f);
   assert.equal(v.length, 32 * 16);
-  assert.deepEqual([...v.subarray(0, 16)], [s.piste, FOURCHE, s.x, s.y, 1, 0, 0, 0, VOCATIONS.citerne, 0, 0, 950, 0, 0, -1, 0]);
-  for (let r = 1; r < 32; r++) assert.deepEqual([...v.subarray(16 * r, 16 * r + 16)], [-1, ...new Array(15).fill(0)], `ligne ${r}`);
+  assert.deepEqual([...v.subarray(16 * f, 16 * f + 16)], [s.piste, FOURCHE, s.x, s.y, 1, 0, 0, 0, VOCATIONS.citerne, 0, 0, 950, 0, 0, -1, 0]);
+  for (let r = 0; r < 32; r++) if (!occupes.includes(r)) assert.deepEqual([...v.subarray(16 * r, 16 * r + 16)], [-1, ...new Array(15).fill(0)], `ligne ${r}`);
+  for (const r of occupes) assert.equal(v[16 * r], lireSite(org, r).piste, `ligne ${r} : sa piste`);
 });

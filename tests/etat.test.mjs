@@ -315,6 +315,10 @@ const EXCLUS = [
   // l'acte I. tests/expression-acte2.test.mjs et tests/greffes.test.mjs les voient changer (liste étendue de ces deux
   // champs neufs, rien d'autre ; forme d'avant : la liste close sur champs.hab)
   ['organismes[].acquis', 'notion d\'après : cartes acquises de l\'acte II'], ['organismes[].greffeOfferte', 'notion d\'après : greffes offertes par la Fusion'],
+  // les sites d'organe (lot E4 du J3, partie 3 § 2.8) : ils ne naissent qu'à l'acte II, sur une vocation ouverte ; la scène
+  // est à l'acte I. tests/organes.test.mjs les voit changer (liste étendue de ces deux champs neufs, rien d'autre ; forme
+  // d'avant : la liste close sur organismes[].greffeOfferte)
+  ['organismes[].sitesOrgane', 'notion d\'après : sites d\'organe de l\'acte II'], ['organismes[].sitesOrganeCellules', 'notion d\'après : empreintes des sites d\'organe'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
