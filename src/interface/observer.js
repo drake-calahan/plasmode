@@ -14,11 +14,15 @@ import {
   longueurDe, sursisDe, GENRES_ANNONCE, NOMS_COMMANDES, TB_FRAGILITE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES,
   TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, PA_STATUT, PA_PROGRESSION, PA_COMMANDE, AF_REVENU, AF_ENTRETIEN,
   AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
+  BI_LARGEUR, CP_LARGEUR, CP_SAT, CP_STOCK, SH_SEL, SH_HAB, OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
+  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON,
 } from './lecteur-trame.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
-  observateurDe, piocheDe,
+  observateurDe, piocheDe, nutrimentsEnJeu,
 } from './vue-ecran.js';
+import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
+import { feuilleDe } from './hud.js';
 import { nomSouche } from './textes/acte1.js';
 import { CLASSES, nomStructure } from './textes/eveil.js';
 import { enScene, STRUCTURES_PUCE_J2 } from './selection.js';
@@ -113,8 +117,76 @@ export function observer(vue, ecran = {}) {
     structures,
     ligne: ecran.ligne ?? null,
   };
-  if (ecran.j2 === true) champsJ2(vue, sortie);
+  if (ecran.j2 === true) { champsJ2(vue, sortie); sortie.acte2 = champsActe2(vue, ecran); }
   return sortie;
+}
+
+// ---------------------------------------------------------------- l'acte II (cahier du jalon 3, partie 5 § 5.1 ; lot I2b)
+
+/**
+ * Les sorties de l'acte II d'observer (§ 5.1), chacune lue dans la trame et seulement quand l'écran la montre (null
+ * sinon) ; leurs lignes sont celles de GRANDEURS_AFFICHEES (grandeurs-affichees.js) :
+ * - `K` : les nutriments en jeu (champ 11) ;
+ * - `bandeau` (K ≥ 2) : `{ nutriment, termes: { revenu, entretien, pertes, echanges, surplus }, surplus: [K], tresor: [K],
+ *   plafond: [K], repus, delies }` — l'addition du nutriment choisi (`ecran.nutriment`, champ 12), le surplus de chaque
+ *   nutriment, trésor et plafond du premier cœur (champ 11), les cœurs repus du nutriment choisi, les déliés (champ 13) ;
+ * - `tissus` (K ≥ 2) : le type de tissu de chaque case (champ 37), copié ;
+ * - `besoins` (lentille Besoins) : `{ sat, stock }` par case (champ 36) ;
+ * - `traces` (lentille Traces) : `{ sel (0 ou 1), hab }` par case (champ 43 ; hab en centièmes relus) ;
+ * - `feuille` (feuille ouverte) : `{ genre, gisement | coeur et apercu | objectif | autodigestion }`, les nombres de la
+ *   feuille (feuilleDe de hud.js, avec `ecran.notions`) ; null pour une autre feuille ;
+ * - `fantome` (fantôme en attente, `ecran.fantome`) : `{ code, cible, pas, restants, cout, raison }` du champ 45, null
+ *   sans acte de l'acte II ;
+ * - `objectif` (toujours) : le champ 44 des types 7 à 12, null sinon.
+ */
+function champsActe2(vue, ecran) {
+  const K = nutrimentsEnJeu(vue), N = vue.N, lentille = ecran.lentille | 0, B = vue.bilan, C = vue.coeurs;
+  let bandeau = null, tissus = null;
+  if (K >= 2) {
+    const choisi = ecran.nutriment >= 0 && ecran.nutriment < K ? ecran.nutriment | 0 : 0, o = BI_LARGEUR * choisi;
+    let premier = -1, repus = 0;
+    for (let h = 0; h < CO_LIGNES; h++) {
+      if (C[h * CO_LARGEUR + CO_X] < 0) continue;
+      if (premier < 0) premier = h;
+      repus += (C[h * CO_LARGEUR + CO_REPU] >> choisi) & 1;
+    }
+    const b = premier < 0 ? -1 : premier * CO_LARGEUR, surplus = [], tresor = [], plafond = [];
+    for (let k = 0; k < K; k++) {
+      surplus.push(B[BI_LARGEUR * k + BI_SURPLUS]);
+      tresor.push(b < 0 ? 0 : C[b + CO_TRESOR + k]); plafond.push(b < 0 ? 0 : C[b + CO_PLAFOND + k]);
+    }
+    bandeau = { nutriment: choisi, termes: { revenu: B[o + BI_REVENU], entretien: B[o + BI_ENTRETIEN], pertes: B[o + BI_PERTES], echanges: B[o + BI_ECHANGES], surplus: B[o + BI_SURPLUS] },
+      surplus, tresor, plafond, repus, delies: vue.delieN };
+    tissus = Uint8Array.from(vue.tissus);
+  }
+  let besoins = null, traces = null;
+  if (lentille === LENTILLE_BESOINS) {
+    const sat = new Float32Array(N), stock = new Float32Array(N), cp = vue.cellulesP;
+    for (let i = 0; i < N; i++) { sat[i] = cp[CP_LARGEUR * i + CP_SAT]; stock[i] = cp[CP_LARGEUR * i + CP_STOCK]; }
+    besoins = { sat, stock };
+  } else if (lentille === LENTILLE_TRACES) {
+    const sel = new Uint8Array(N), hab = new Float64Array(N), sh = vue.selHab;
+    for (let i = 0; i < N; i++) { sel[i] = (sh[i] & SH_SEL) !== 0 ? 1 : 0; hab[i] = (sh[i] & SH_HAB) / 100; }
+    traces = { sel, hab };
+  }
+  let feuille = null;
+  const fe = ecran.feuille ?? null;
+  if (fe !== null && fe !== undefined) {
+    if (fe.genre === 'bilan') feuille = { genre: 'bilan', autodigestion: Array.from(vue.autodigestion) };
+    else if (fe.genre === 'gisement' || fe.genre === 'coeur' || fe.genre === 'objectif') {
+      const f = feuilleDe(vue, fe, { notions: Array.isArray(ecran.notions) ? ecran.notions : [] });
+      if (f !== null) feuille = fe.genre === 'gisement' ? { genre: 'gisement', gisement: { ...f.gisement } }
+        : fe.genre === 'coeur' ? { genre: 'coeur', coeur: { ...f.coeur }, apercu: f.apercu ? { ...f.apercu } : null }
+          : { genre: 'objectif', objectif: { ...f.objectif } };
+    }
+  }
+  const A = vue.apercuActe;
+  const fantome = ecran.fantome && A[AA_CODE] !== 0
+    ? { code: A[AA_CODE], cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
+  const O = vue.objectifActe;
+  const objectif = O[OA_TYPE] >= 7 && O[OA_TYPE] <= 12
+    ? { type: O[OA_TYPE], progres: O[OA_PROGRES], tenus: O[OA_TENUS], seuil: O[OA_SEUIL], rRef: O[OA_R_REF], rRonde: O[OA_R_RONDE], iotaMax: O[OA_IOTA_MAX], fin: O[OA_FIN] } : null;
+  return { K, bandeau, tissus, besoins, traces, feuille, fantome, objectif };
 }
 
 // ---------------------------------------------------------------- le J2 (cahier du jalon 2, § 5.8)

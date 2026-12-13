@@ -35,6 +35,8 @@ import { TENU_MIN } from '../src/logique/lieux/regle.js';
 import { CLASSES } from '../src/interface/textes/eveil.js';
 import { mondeDe } from '../src/jeu/partie.js';
 import { resultatFantome } from '../src/jeu/fantome.js';
+import { colonnesObjectifActe } from '../src/logique/lieux/objectifs-acte2.js';
+import { OBJECTIFS } from '../src/logique/trame-format.js';
 
 const LOIN = 0x3fffffff, PAS = 5, DIAGONALE = 7;
 // 1 − e^−3 (rendre.js : écrit en littéral, Math.exp n'étant pas tenu pour déterministe)
@@ -481,6 +483,75 @@ export function fantome(F) {
   const R = resultatFantome(F);
   if (R === null) return null;
   return { ...R.addition, meurent: R.morts.length, tombent: R.chutes.length, humeur: R.humeur };
+}
+
+// ---------------------------------------------------------------------------------------------- l'acte II (lot I2b)
+
+/**
+ * Les grandeurs de l'acte II (cahier du jalon 3, partie 5 § 5.2 ; GRANDEURS_AFFICHEES, lot I2b), dans les noms et les
+ * unités de la sortie `acte2` d'observer() : `K` (les nutriments dont un cœur a un plafond > 0, ce que l'écran compte),
+ * `bandeau` (K ≥ 2 : l'addition du nutriment choisi, les surplus, trésor et plafond du premier cœur, les cœurs repus du
+ * nutriment choisi, les déliés), `traces` (avec `traces` : le sel sur les cases révélées, l'habituation de ses cellules au
+ * centième), `objectif` (champ 44 des types 7 à 12, depuis l'objectif du lieu et son état), `autodigestion` (la perte du
+ * dernier pouls, org.etatJ2.autodigestionDernier). Le fantôme se lit sur sa poignée (fantome(F)).
+ */
+export function acte2(monde, { o = 1, nutriment = 0, traces = false } = {}) {
+  const org = organisme(monde, o), coeurs = org !== null && org.etat.coeurs ? org.etat.coeurs : [], Km = monde.K;
+  let K = 1;
+  for (let h = 0; h < Math.min(coeurs.length, 4); h++) for (let k = K; k < Math.min(3, Km); k++) if (plafondCoeur(monde, org, k, h) > 0) K = k + 1;
+  let bandeau = null;
+  if (K >= 2 && org !== null) {
+    const B = org.etat.bilan, choisi = nutriment >= 0 && nutriment < K ? nutriment : 0, H = coeurs.length > 0 ? coeurs[0] : null;
+    bandeau = {
+      nutriment: choisi,
+      termes: { revenu: B.termes[4 * choisi], entretien: B.termes[4 * choisi + 1], pertes: B.termes[4 * choisi + 2], echanges: B.termes[4 * choisi + 3], surplus: B.surplus[choisi] },
+      surplus: Array.from({ length: K }, (_, k) => B.surplus[k]),
+      tresor: Array.from({ length: K }, (_, k) => (H !== null ? H.tresor[k] : 0)),
+      plafond: Array.from({ length: K }, (_, k) => (H !== null ? plafondCoeur(monde, org, k, 0) : 0)),
+      repus: coeurs.slice(0, 4).filter(C => C.repu[choisi]).length,
+      delies: delie(monde, o).n,
+    };
+  }
+  let tr = null;
+  if (traces && org !== null && monde.sel !== undefined && monde.hab !== undefined) {
+    const N = monde.N, sel = new Uint8Array(N), hab = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      sel[i] = org.revele[i] !== 0 && monde.sel[i] !== 0 ? 1 : 0;
+      hab[i] = monde.proprio[i] === o ? Math.round(100 * monde.hab[i]) / 100 : 0;
+    }
+    tr = { sel, hab };
+  }
+  const lieu = monde.etat.lieu, ob = lieu ? lieu.objectif : null, code = ob !== null && ob !== undefined && Object.hasOwn(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0;
+  const c = new Int32Array(8);
+  colonnesObjectifActe(monde, lieu, code, c, 0);
+  const objectif = c[0] >= 7 && c[0] <= 12 ? { type: c[0], progres: c[1], tenus: c[2], seuil: c[3], rRef: c[4], rRonde: c[5], iotaMax: c[6], fin: c[7] } : null;
+  const dernier = org !== null && org.etatJ2 ? org.etatJ2.autodigestionDernier : undefined;
+  const autodigestion = [0, 1, 2].map(k => (dernier !== undefined && k < dernier.length ? dernier[k] : 0));
+  return { K, bandeau, traces: tr, objectif, autodigestion };
+}
+
+/**
+ * Compare la sortie `a` = observer(vue, écran).acte2 et les grandeurs `g` = acte2(monde, …) du même tic : rend la liste
+ * des écarts `[{ champ, ecran, monde }]` (vide : tout est égal ; Float32 de la trame : à Math.fround près).
+ */
+export function comparerActe2(a, g) {
+  const ecarts = [], voir = (champ, e, m) => { if (!egal(e, m)) ecarts.push({ champ, ecran: e, monde: m }); };
+  voir('K', a.K, g.K);
+  voir('bandeau', a.bandeau === null, g.bandeau === null);
+  if (a.bandeau !== null && g.bandeau !== null) {
+    voir('bandeau.nutriment', a.bandeau.nutriment, g.bandeau.nutriment);
+    for (const k of ['revenu', 'entretien', 'pertes', 'echanges', 'surplus']) voir(`bandeau.termes.${k}`, a.bandeau.termes[k], g.bandeau.termes[k]);
+    for (const cle of ['surplus', 'tresor', 'plafond']) for (let k = 0; k < g.K; k++) voir(`bandeau.${cle}[${k}]`, a.bandeau[cle][k], g.bandeau[cle][k]);
+    voir('bandeau.repus', a.bandeau.repus, g.bandeau.repus); voir('bandeau.delies', a.bandeau.delies, g.bandeau.delies);
+  }
+  voir('objectif', JSON.stringify(a.objectif), JSON.stringify(g.objectif));
+  if (a.traces !== null && g.traces !== null) {
+    let sel = 0, hab = 0;
+    for (let i = 0; i < g.traces.sel.length; i++) { if (a.traces.sel[i] !== g.traces.sel[i]) sel++; if (a.traces.hab[i] !== g.traces.hab[i]) hab++; }
+    voir('traces.sel (cases différentes)', sel, 0); voir('traces.hab (cases différentes)', hab, 0);
+  }
+  if (a.feuille !== null && a.feuille.genre === 'bilan') for (let k = 0; k < 3; k++) voir(`feuille.autodigestion[${k}]`, a.feuille.autodigestion[k], g.autodigestion[k]);
+  return ecarts;
 }
 
 // ---------------------------------------------------------------------------------------------- tout
