@@ -214,6 +214,25 @@ test('J3-21 (4) : face à un cœur à merci, le Lichen annonce Épargner, quels 
   assert.ok(devoreCarmin >= 1, `témoin : aux mêmes g_V et g_R, Carmin dévore ${devoreCarmin} fois`);
 });
 
+// (Choix du lot R3, porté au directeur : « épargne toujours » ; l'acte Épargner fermé par le lieu, le Lichen n'a aucun
+// sort, et Dévorer ne le remplace pas, quand il remplace Épargner pour toute autre rivale, décision 61)
+test('J3-21 (4, lieu sans Épargner) : le Lichen ne dévore jamais ; Épargner fermé, il n\'annonce aucun sort (témoin : Carmin dévore)', () => {
+  for (const souche of [SOUCHE_LICHEN, 3]) {
+    const { monde, joueur, lichen } = sceneLichen({ graine: 1 });
+    lichen.etatJ2.souche = souche;
+    monde.etatJ2.lieu.actes = ['devorer'];
+    const m = monde.etatJ2.mercis[0];
+    m.org = joueur.id; m.coeur = 0; m.attaquant = lichen.id; m.fin = 300;
+    monde.tic = 4; monde.evenements.length = 0;
+    deciderRivale(monde, lichen.id, sortie());
+    const annonce = monde.evenements.find(e => e.type === 'sortAnnonce' && e.org === lichen.id);
+    if (souche === SOUCHE_LICHEN) {
+      assert.equal(annonce, undefined, 'Lichen : aucun sort annoncé');
+      assert.equal(lichen.etatJ2.telegraphes.some(x => x.genre === G.sort), false);
+    } else assert.equal(annonce?.acte, 'devorer', 'témoin : Carmin, Épargner fermé, dévore');
+  }
+});
+
 // l'arête prévue au § 2.3, recalculée sans le code du Lichen (voir l'en-tête) : [e, x0, y0, x1, y1] ou null
 function areteAttendue(monde, lichen, gue) {
   const J = monde.organismes[1], { L, N, D, proprio, voisin } = monde, rev = lichen.revele, seuil = 0.5 * J.P.Dmax;
