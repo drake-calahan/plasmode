@@ -4,6 +4,8 @@
 // I2), au même instant que les lignes du champ 18 ; la feuille du bilan l'écrit sous les lignes des Pertes. Les
 // La ligne s'écrit « · autodigestion du sel n S », en minuscules comme les huit lignes du champ 18 (Choix du lot I2b).
 // Les empreintes du J2 ne changent pas (tests/journaux-j2.test.mjs, dans npm test, et l'essai 4 ci-dessous).
+// docs/v2/trame.md (champ 46) écrit le même libellé que le code (contre-épreuve d'I2b, m4 : il écrivait « · Autodigestion
+// n S »).
 // Montage : aucun lieu de l'acte II n'est livré (Mer de sel non plus) ; la partie réelle tourne sur le couloir des essais
 // de sortie (tests/aides/couloir-sortie.mjs), salé par l'essai, comme tests/trame-acte2-i2.test.mjs.
 import test from 'node:test';
@@ -100,4 +102,13 @@ test('ligne « Autodigestion » sous Pertes : la feuille du bilan l\'écrit apr�
   const g = feuilleDe(sans, { genre: 'bilan' });
   assert.ok(!g.vu.some(l => l.includes('autodigestion du sel')), 'aucune ligne hors du sel');
   assert.equal(g.vu.length, f.vu.length - 1);
+});
+
+test('ligne d\'autodigestion : docs/v2/trame.md (champ 46) écrit le libellé du code (contre-épreuve d\'I2b, m4)', async () => {
+  const { ligneAutodigestion } = await import('../src/interface/textes/acte2.js');
+  const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8');
+  const libelle = ligneAutodigestion(1.5).replace('1,5', 'n');
+  assert.equal(libelle, '· autodigestion du sel n S');
+  assert.ok(doc.includes(`« ${libelle} »`), `trame.md écrit « ${libelle} »`);
+  assert.ok(!doc.includes('« · Autodigestion n S »'), 'plus l\'ancien libellé');
 });
