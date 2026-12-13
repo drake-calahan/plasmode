@@ -216,3 +216,45 @@ test('J3-42 (6) : matière exacte à chaque tic et déterminisme sur la scène d
   jouer(C, 300);
   assert.equal(empreinteMonde(C.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
 });
+
+// ---- décision 97 (i) du cahier du J3 : les mineurs m1 et m3 de contre-e2.md, essayés au lot E4b ----
+
+test('J3-42 (3, pouls de paiement ; décision 97 i, m1) : une greffe exclue qui attend sous le prix (trésor 10) n\'est pas refusée ; le refus vient, une fois, au pouls où le trésor atteint 80', () => {
+  const { monde: m, org } = scenePioche();
+  org.genome[L_METABOLISME] = 3;
+  assert.deepEqual(executer(m, { type: 'pioche', org: 1, carte: 0 }), []);
+  const X = { locus: -1, allele: -1, greffe: SYMBIOSE, case: 0 };
+  assert.deepEqual(org.etatJ2.expressionEnAttente, X);
+  const H = org.etat.coeurs[0];
+  // sous le prix : ni refus ni paiement, l'attente tient, à chaque fin de pouls
+  for (let p = 0; p < 3; p++) {
+    H.tresor[0] = 10;
+    const e = finDePoulsSeule(m);
+    assert.deepEqual(e.filter(x => x.type === 'refus'), [], `pouls ${p} sous le prix : aucun refus`);
+    assert.deepEqual(org.etatJ2.expressionEnAttente, X, 'l\'attente tient sous le prix');
+    assert.equal(H.tresor[0], 10, 'rien n\'est payé');
+  }
+  // le trésor atteint 80 : le pouls de paiement revérifie l'exclusion, refuse une fois et lève l'attente
+  H.tresor[0] = 80;
+  const e = finDePoulsSeule(m);
+  assert.deepEqual(e.filter(x => x.type === 'refus').map(x => [x.commande, x.raison, x.code]), [EXCLUE]);
+  assert.equal(org.etatJ2.expressionEnAttente, null);
+  assert.equal(H.tresor[0], 80, 'rien n\'est payé au pouls de paiement non plus');
+  assert.deepEqual(finDePoulsSeule(m).filter(x => x.type === 'refus'), [], 'publié une fois');
+});
+
+test('J3-42 (4, décision 97 c et i, m3) : offrirGreffe ne met pas en attente une greffe déjà portée dans une case ; elle devient acquise avec son bit gratuit', () => {
+  const { monde: m, org } = mondeOuvert();
+  org.greffes[1] = TRESOR;
+  const n = m.evenements.length;
+  offrirGreffe(m, 1, TRESOR);
+  assert.deepEqual(refusDe(m, n), []);
+  assert.equal(org.etatJ2.expressionEnAttente, null, 'déjà portée : rien n\'attend');
+  assert.ok(estAcquis(org, { greffe: TRESOR }));
+  assert.equal(org.greffeOfferte[0], 1 << (TRESOR - 1), 'le bit gratuit est posé');
+  assert.deepEqual([...org.greffes], [0, TRESOR], 'les cases ne changent pas');
+  // la même greffe non portée, offerte au même monde : elle attend (témoin)
+  const t = mondeOuvert();
+  offrirGreffe(t.monde, 1, TRESOR);
+  assert.deepEqual(t.org.etatJ2.expressionEnAttente, { locus: -1, allele: -1, greffe: TRESOR, case: 0 });
+});

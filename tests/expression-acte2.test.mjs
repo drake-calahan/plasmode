@@ -12,7 +12,7 @@
 // les greffes 1 à 7 ; le sauvage est toujours acquis.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avancer, soumettre, matiere, empreinteMonde } from '../src/logique/monde.js';
+import { avancer, soumettre, matiere, empreinteMonde, instantane, restaurer } from '../src/logique/monde.js';
 import { sceneReference } from '../src/logique/scenes.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
 import { acquerir, estAcquis, bitCarte } from '../src/logique/evolution/acquis.js';
@@ -243,4 +243,43 @@ test('décision 88 (e) : l\'onde d\'expression du Trésor gonflé passe cellule 
   assert.ok(avantOnde >= 3 && apresOnde >= 1, `pouls avant l'onde ${avantOnde}, après ${apresOnde}`);
   assert.equal(org.etatJ2.onde.depart, -1);
   assert.equal(plafondCoeur(m, org, 0, 1), 180, 'l\'onde finie : un seul jeu');
+});
+
+// ---- décision 97 (i) du cahier du J3 : les mineurs m2 et m4 de contre-e2.md, essayés au lot E4b ----
+
+test('J3-41 (3, débit ; décision 97 i, m4) : sur la scène du point 3, le pouls de paiement débite 80 S du trésor (jumeau sans attente, restauré du même instantané)', () => {
+  const porte = { genome: [0, 0, 0, 0, 0, 0, 0, 0], expressionEnAttente: { locus: 2, allele: 3 } };
+  const P = creerPartie({ scene: 'suiteActeII', joueur: true }, { graine: 7, porte }), m = mondeDe(P), o = m.organismes[1];
+  evenements(P);
+  let photo = null, r = null;
+  for (let t = 0; t < 6000 && r === null; t++) {
+    if (m.tic % 60 === 59) photo = JSON.stringify(instantane(m));
+    avancerPartie(P, 1, { auDela: true });
+    if (evenements(P).some(x => x.type === 'expression')) r = { tresor: o.etat.coeurs[0].tresor[0], tic: m.tic };
+  }
+  assert.ok(r !== null && photo !== null, 'l\'expression a lieu');
+  // le même tic rejoué de l'instantané pris juste avant, avec l'attente (A) et sans elle (B)
+  const jumeau = sans => {
+    const q = mondeDe(creerPartie({ scene: 'suiteActeII', joueur: true }, { graine: 7, porte }));
+    restaurer(q, JSON.parse(photo));
+    if (sans) q.organismes[1].etatJ2.expressionEnAttente = null;
+    const n = q.evenements.length; avancer(q);
+    return { tresor: q.organismes[1].etat.coeurs[0].tresor[0], expressions: q.evenements.slice(n).filter(x => x.type === 'expression').length, tic: q.tic };
+  };
+  const A = jumeau(false), B = jumeau(true);
+  assert.deepEqual([A.expressions, B.expressions, A.tic], [1, 0, r.tic]);
+  assert.equal(A.tresor, r.tresor, 'le jumeau A rejoue le tic de la partie');
+  assert.ok(Math.abs(B.tresor - A.tresor - 80) <= 1e-9, `débit du trésor au pouls de paiement : ${B.tresor - A.tresor} (attendu 80)`);
+});
+
+test('J3-41 (acquis porté ; décision 97 i, m2) : l\'état porté rend greffeOfferte et l\'acquis d\'une greffe portée dans une case absente de l\'acquis', () => {
+  const porte = { genome: [0, 0, 0, 0, 0, 0, 0, 0], acquis: 0, greffes: [0, 2], greffeOfferte: 1 << 2 };
+  const P = creerPartie({ scene: 'suiteActeII', joueur: true }, { graine: 7, porte }), o = mondeDe(P).organismes[1];
+  assert.deepEqual([...o.greffes], [0, 2]);
+  assert.ok(estAcquis(o, { greffe: 2 }), 'la greffe de la case 1 est acquise (acquisDuPorte)');
+  assert.ok(!estAcquis(o, { greffe: 3 }), 'la greffe 3, ni portée ni acquise, ne l\'est pas');
+  assert.equal(o.greffeOfferte[0], 1 << 2, 'le bit gratuit porté est posé (porterAcquis)');
+  const p = porteePartie(P);
+  assert.equal(p.greffeOfferte, 1 << 2); assert.deepEqual(p.greffes, [0, 2]);
+  assert.equal(p.acquis & bitCarte({ greffe: 2 }), bitCarte({ greffe: 2 }));
 });
