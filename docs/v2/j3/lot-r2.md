@@ -212,4 +212,21 @@ la fois.
 
 ## 7. Suite complète, vérificateur, registres
 
-(Rempli après le passage, plus bas.)
+Passage fait sur 8967307 (le code et les essais du lot, plus ce rapport et les registres ; ce § 7 seul vient après).
+
+- `nice -n 19 npm test` : 1 990 essais, 1 984 passent, 6 échouent, aucun sauté ; 876 s de mur, sous charge (`# duration_ms 876147`).
+  Les six échecs sont exactement les six essais de la dette nommée :
+  - `not ok 425` émergence : une coupe de tronc est contournée s'il existe une boucle (…) ;
+  - `not ok 426` émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas (…) ;
+  - `not ok 539` émergence : l'exploration sans cible reste clairsemée (…) ;
+  - `not ok 541` et `not ok 542` émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche (graines 1 à 5, puis 1 à 20) ;
+  - `not ok 1883` trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; (…) base de non-régression prise à 05807ab (graines 1 à 3).
+
+  Aucun essai d'allocation n'a raté dans ce passage, et aucun essai du lot R2 non plus.
+- Les six, rejoués seuls (sous `nice -n 19`, sous charge), échouent de même :
+  - `node --test tests/coupe.test.mjs` donne 0 passe et 2 échecs (les deux coupes, 24 s, en même temps que le suivant) ;
+  - `node --test --test-name-pattern="prélève chacun pour lui-même" tests/tresor.test.mjs` donne 1 échec ;
+  - `node --test --test-name-pattern="exploration sans cible reste clairsemée|le tiers lointain survit" tests/emergence.test.mjs` donne 3 échecs sur 3 (45 s).
+- `nice -n 19 npm run verifier` sort avec le code 0 : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour », « recalages : 0 lieu livré, 0 clé changée, toutes inscrites », « vérification : 218 fichiers, syntaxe correcte ».
+- `node tools/verif-j3.mjs --registre --cahier <SPEC du jalon 3>` donne `"ok":true`, aucun manquant, aucun doublon, aucun critère hors cahier, 114 critères (8 passe, 78 à faire, 27 en cours, 1 échoue).
+- `node tools/verif-j3.mjs --taches` donne `"ok": true` et aucune violation. Il reste deux attentes : P0-2 (contre-épreuve à désigner, antérieure à ce lot) et R2-1 (« aucune contre-épreuve inscrite », qui attend le directeur).
