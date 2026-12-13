@@ -1,0 +1,85 @@
+// PLASMODE v2 — les mutations du lot I2b du J3 (lot-i2b.md), versées au dépôt par les décisions 78 (f) et 86 (j) du
+// cahier du J3 : chaque mutation dont le rapport cite le résultat (feuille et geste du cœur, fiche d'objectif, observer()
+// de l'acte II, automate à l'écran, champ 46, voile de Traces, filIndisponible), sur le modèle de mutations-i2.mjs.
+//
+// Usage : node tools/sondes/mutations-i2b.mjs <copie> [--json] [--seules=C1,C2,…]
+//         node tools/sondes/mutations-i2b.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Une mutation à la fois : son motif, unique dans son fichier, est remplacé ; les essais nommés tournent (node
+//   --test, dans la copie) ; le fichier est rendu à son texte d'avant. Rend, par mutation, le nombre d'essais et
+//   d'échecs, et `prise` (au moins un échec). --verifier : sans rien changer, compte chaque motif dans son fichier (1
+//   attendu) ; code 1 si un motif manque ou se répète. Code 1 aussi si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  ['C1', '[Déplacer le cœur] accepté sans la notion', 'src/interface/controle.js',
+    "if (fantome || !vue || !ouverte('deplacerCoeur') || !feuille || feuille.genre !== 'coeur') return false;",
+    "if (fantome || !vue || !feuille || feuille.genre !== 'coeur') return false;", ['tests/gestes-acte2.test.mjs']],
+  ['C2', 'cible hors du corps acceptée', 'src/interface/controle.js',
+    'if (proprioSous(cx, cy) === JOUEUR) { feuille = f;', 'if (proprioSous(cx, cy) >= 0) { feuille = f;', ['tests/gestes-acte2.test.mjs']],
+  // (C3 : survivait au premier passage, l'essai ne regardait que l'attente annulée ; le geste ordinaire qui suit ferme la
+  // feuille sans poser d'Appel. L'essai garde maintenant la feuille du cœur ouverte, Choix du § 3.3)
+  ['C3', 'le glisser pendant l\'attente passe au geste ordinaire (la feuille du cœur fermée)', 'src/interface/controle.js',
+    'if (attenteCible()) { feuille = sansCible(feuille); consomme = true; return true; }', 'if (attenteCible()) { feuille = sansCible(feuille); }', ['tests/gestes-acte2.test.mjs']],
+  ['H1', 'aperçu du cœur : coût lu en S (sans /1000)', 'src/interface/textes/acte2.js',
+    'coût ${entier(apercu.cout / 1000)} S', 'coût ${entier(apercu.cout)} S', ['tests/feuilles-acte2.test.mjs']],
+  ['H2', 'fiche de la sortie : seuil ignoré', 'src/interface/textes/acte2.js',
+    'Mener le cœur de départ hors de la zone : ${entier(seuil)} pas au départ.', 'Mener le cœur de départ hors de la zone.', ['tests/feuilles-acte2.test.mjs']],
+  ['H3', 'ligne d\'autodigestion montrée à 0', 'src/interface/hud.js',
+    'if (a !== 0) f.vu.splice(LIGNE_AUTODIGESTION_RANG, 0, ligneAutodigestion(a));', 'f.vu.splice(LIGNE_AUTODIGESTION_RANG, 0, ligneAutodigestion(a));', ['tests/autodigestion-acte2.test.mjs']],
+  ['O1', 'lentille Besoins rendue sans condition', 'src/interface/observer.js',
+    'if (lentille === LENTILLE_BESOINS) {', 'if (true) {', ['tests/observer-acte2.test.mjs']],
+  ['O2', 'nutriment choisi ignoré (toujours S)', 'src/interface/observer.js',
+    'const choisi = ecran.nutriment >= 0 && ecran.nutriment < K ? ecran.nutriment | 0 : 0,', 'const choisi = 0,', ['tests/observer-acte2.test.mjs']],
+  ['V1', 'voile de Traces dessiné à 0,6·hab (n1)', 'src/interface/ecran-j2.js',
+    'ctx.globalAlpha = c.opacite;', 'ctx.globalAlpha = 0.6 * c.opacite;', ['tests/lentille-traces-dessin.test.mjs']],
+  ['E1', 'NOTIONS_COMMANDES sans deplacerCoeur', 'src/interface/automates/ecran.js',
+    " deplacerCoeur: 'deplacerCoeur',\n", '\n', ['tests/automate-ecran-acte2.test.mjs']],
+  ['E2', 'cible hors du corps non refaite (1 essai)', 'src/interface/automates/ecran.js',
+    'for (let k = 0; k < ESSAIS; k++) {\n          const e = controle.etat();', 'for (let k = 0; k < 1; k++) {\n          const e = controle.etat();', ['tests/automate-ecran-acte2.test.mjs']],
+  ['E3', 'une commande soumise hors du contrôle non comptée', 'tools/verifier-ecran.mjs',
+    'soumises[c.type] = (soumises[c.type] ?? 0) + 1; parControle++;', 'soumises[c.type] = (soumises[c.type] ?? 0) + 1;', ['tests/automate-ecran-acte2.test.mjs']],
+  ['F1', 'filIndisponible : tout événement accepté au carnet', 'src/interface/carnet.js',
+    "if (!e || e.type !== 'filIndisponible') return false;", 'if (!e) return false;', ['tests/carnet-fil.test.mjs']],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-i2b.mjs <copie> [--json] [--seules=G1,J1,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-i2b : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    if (n !== 1) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}`);
+    continue;
+  }
+  writeFileSync(p, avant.replace(motif, remplacement));
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 600000 }); }
+  finally { writeFileSync(p, avant); }
+  const lu = k => { const m = new RegExp(`^# ${k} (\\d+)$`, 'm').exec(r.stdout ?? ''); return m ? Number(m[1]) : -1; };
+  const echecs = lu('fail'), l = { id, nom, fichier, essais, motifs: 1, tests: lu('tests'), echecs, prise: echecs > 0, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${l.prise ? 'prise' : 'SURVIT'}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);
