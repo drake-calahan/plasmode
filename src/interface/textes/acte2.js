@@ -77,7 +77,8 @@ export const LIGNES_DEPLACER = gele({
  * affamé (la feuille d'Éveil), et la faim en pouls de suite (champ 11, CO_FAIM). Pourquoi : le surplus du pouls, puis
  * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, pas restants à la fin du fantôme, ou le refus
  * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul), cout (S × 1 000),
- * refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide ») }` ou null ; `etat` : null, 'attente',
+ * refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide »), coeur (le cœur déplacé, rang + 1 ;
+ * 0 ou absent : non nommé) }` ou null ; `etat` : null, 'attente',
  * 'horsCorps'.
  */
 export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, apercu = null, etat = null }) {
@@ -87,7 +88,8 @@ export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, apercu
   else if (etat === 'horsCorps') pourquoi.push(LIGNES_DEPLACER.horsCorps);
   else if (apercu !== null) {
     if (apercu.refus) pourquoi.push(apercu.horsCorps ? LIGNES_DEPLACER.horsCorps : LIGNES_DEPLACER.refus);
-    else pourquoi.push(`Déplacement : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
+    // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
+    else pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
   }
   return { vu: [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
 }

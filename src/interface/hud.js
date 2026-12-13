@@ -34,7 +34,7 @@ import {
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
-  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, COMMANDES, RAISONS,
+  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_COUT, AA_RAISON, COMMANDES, RAISONS,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
 import {
@@ -851,7 +851,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
         ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
       const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], etat,
-        apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide } });
+        apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
       return { ...avec(texte, decisions), coeur, apercu };
     }
     case 'site': case 'organe': {

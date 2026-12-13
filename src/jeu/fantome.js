@@ -74,7 +74,7 @@ function creerContexte(P) {
     regionCellules: 0, region: c.region, nMorts: 0, nChutes: 0, humeur: 0,
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
     // l'aperçu de l'acte de l'acte II (champ 45 ; lot I2) : code (0 sans acte de l'acte II), cible, pas, pas restants
-    acteCode: 0, acteCible: -1, actePas: 0, acteReste: -1,
+    acteCode: 0, acteCible: -1, actePas: 0, acteReste: -1, acteK2: 0,
   };
   return c;
 }
@@ -173,7 +173,7 @@ export function lancerFantome(P, commande, options) {
 // la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
 // Les autres actes de l'acte II viendront avec leurs lots.
 function apercuActe(m, F, c) {
-  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0;
+  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0;
   if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
   if (c === null || c.type !== 'deplacerCoeur') return;
   F.acteCode = COMMANDES.deplacerCoeur;
@@ -182,6 +182,7 @@ function apercuActe(m, F, c) {
   if (F.refus !== 0) { F.acteReste = 0; return; }
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
+  F.acteK2 = c.coeur + 1;   // (décision 96 d, lot I3) le cœur déplacé, rang + 1 ; 0 pour un refus prévu
 }
 
 // (lot I3) le champ 45 d'un acte de site, lu dans la jumelle après la commande (sites-organe.js : S_OCCUPE, S_X, S_Y,
@@ -461,6 +462,7 @@ export function ecrireFantome(P, F) {
   a.fill(0);
   if (F.acteCode === COMMANDES.deplacerCoeur) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;
+    a[4] = F.refus !== 0 ? 0 : F.acteK2;
     a[6] = 1000 * PRIX_PAS_COEUR * F.actePas; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[7] = F.refus;

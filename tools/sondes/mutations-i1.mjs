@@ -70,7 +70,9 @@ const MUTATIONS = [
   ['K6', 'dette 93 c : « 80 S » à espace ordinaire sur la carte de fin', 'src/interface/textes/acte1.js',
     '80\\u00a0S au trésor', '80 S au trésor', ['tests/ecran-j2.test.mjs', 'tests/hud-j2.test.mjs']],
   ['K7', 'dette 93 c : les vignettes suivent la planche du contrôle (A d\'abord)', 'src/interface/hud.js',
-    "const k = contenuCarte(p, c.k, 'B', chiffres)", 'const k = contenuCarte(p, c.k, planche, chiffres)', ['tests/hud-j2.test.mjs']],
+    // (lot I3 : contenuCarte prend aussi les allèles visibles du joueur ; motif suivi, forme d'avant :
+    //   "const k = contenuCarte(p, c.k, 'B', chiffres)", 'const k = contenuCarte(p, c.k, planche, chiffres)')
+    "const k = contenuCarte(p, c.k, 'B', chiffres, alleles)", 'const k = contenuCarte(p, c.k, planche, chiffres, alleles)', ['tests/hud-j2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
