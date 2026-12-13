@@ -173,4 +173,13 @@ Avec cette lecture des scores, aucun site ne mûrit en 6 000 tics sur la scène 
 
 ## 7. Suite complète, vérificateur, registres (sous charge)
 
-(rempli après la suite complète finale)
+- **`nice -n 19 npm test`** à c25a172 (le commit du rapport et des registres, code de 032629d) : 1 956 essais, 1 950
+  passent, **6 échouent, les six de la dette** : n° 421 (coupe de tronc contournée), 422 (vraie boucle), 535
+  (exploration clairsemée), 537 et 538 (famines du tiers lointain), 1852 (trésor à deux nutriments, base de 05807ab).
+  Aucun intermittent d'allocation. 14 min 35 s réel, 43 min 11 s de processeur (sous charge).
+- À 075ed23 (avant 032629d et b36327c), la suite avait 13 échecs sur 1 956 : les six de la dette et 7 neufs (§ 4,
+  écart 5), corrigés depuis.
+- **`npm run verifier`** à c25a172 : code 0 (« vérification : 217 fichiers, syntaxe correcte »).
+- **Registres** : `node tools/verif-j3.mjs --taches` ok (aucune violation ; attente : la contre-épreuve d'E4-1) ;
+  `--registre --cahier <cahier du J3>` ok (114 critères : 8 passe, 25 en cours, 80 à faire, 1 échoue) ; criteres.md
+  régénéré par `--criteres-md`.
