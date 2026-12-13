@@ -343,11 +343,15 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
     // vues par tests/greffes.test.mjs et tests/expression-acte2.test.mjs (forme d'avant : la même table close sur
     // 'expression en attente': 20)
     'greffe exclue': 29, 'allèle non acquis': 30,
+    // refondu au lot E4 du J3 (partie 3 § 5, J3-53) : 31 site pas mûr, vue par tests/organes.test.mjs (forme d'avant : la
+    // même table close sur 'allèle non acquis': 30)
+    'site pas mûr': 31,
   });
   // refondu au J2 (§ 3.4) : codes 8 à 13 ; refondu au lot C2 du J3 (cahier du jalon 3, § 3.2) : `retenue` 14 (forme
-  // d'avant : la même table close sur pioche: 13)
+  // d'avant : la même table close sur pioche: 13) ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18
+  // (forme d'avant : la même table close sur retenue: 14)
   assert.deepEqual({ ...COMMANDES }, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, rendre: 8, pousser: 9,
-    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14 });
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, vouer: 16, fermer: 17, ouvrir: 18 });
   const { monde } = petitMonde(), vus = new Set();
   const voir = (c, raison, epingle = 0) => {
     const e = refus(jouer(monde, c));

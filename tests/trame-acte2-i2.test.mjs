@@ -150,6 +150,10 @@ test('J3-85 (43) : selHab — bit 7 du sel sur les cases révélées, round(100�
   assert.ok(salees > 0 && habs > 0, `des cases salées vues (${salees}) et des hab non nuls (${habs})`);
 });
 
+// Refondu au lot E4 du J3 (partie 3 § 5 : « hors des lieux à sites, le champ 41 existe et vaut −1 sur la colonne piste ») :
+// sitesOrgane porte −1 en colonne piste de chaque ligne vide, 0 ailleurs. Forme d'avant : sitesOrgane dans la liste des
+// champs tout à 0, « for (const nom of ['relations', 'phage', 'sitesOrgane', 'ambitions', 'apercuActe']) assert.ok(v[nom].every(x
+// => x === 0), ...) ».
 test('J3-85 (39 à 42, 45) : une trame de la logique porte 0 aux champs réservés et à apercuActe hors du fantôme', () => {
   const P = PARTIE.creerPartie(lieuCouloir(), { graine: 1 }), monde = PARTIE.mondeDe(P), lecteur = creerLecteur();
   for (const tic of [1, 60, 61, 600]) {
@@ -159,7 +163,8 @@ test('J3-85 (39 à 42, 45) : une trame de la logique porte 0 aux champs réserv�
       const t = PARTIE.prendreTrame(P);
       if (t === null) continue;
       const v = lecteur.lire(t.buffer);
-      for (const nom of ['relations', 'phage', 'sitesOrgane', 'ambitions', 'apercuActe']) assert.ok(v[nom].every(x => x === 0), `tic ${monde.tic}, ${nom} à 0`);
+      for (const nom of ['relations', 'phage', 'ambitions', 'apercuActe']) assert.ok(v[nom].every(x => x === 0), `tic ${monde.tic}, ${nom} à 0`);
+      assert.ok(v.sitesOrgane.every((x, k) => x === (k % 16 === 0 ? -1 : 0)), `tic ${monde.tic}, sitesOrgane : −1 en colonne piste, 0 ailleurs`);
       PARTIE.rendreTrame(P, t.buffer);
     }
   }

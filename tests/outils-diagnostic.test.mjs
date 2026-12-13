@@ -823,3 +823,25 @@ test('fumée : tools/sondes/mutations-e2.mjs (lot E2) porte X1 à X17, trouve ch
   assert.equal(noeud(['tools/sondes/mutations-e2.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-e2.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot E4 : le script des mutations dont lot-e4.md cite les résultats
+// (tools/sondes/mutations-e4.mjs, sur le modèle de mutations-e2.mjs), dont la mutation nommée par la partie 3 § 6.1
+// (« E4, maturité qui baisse sous Nourrir d'abord », M1). Hors réseau : --verifier compte chaque motif dans les sources
+// (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : le script absent ; une mutation ôtée de la
+// liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-e4.mjs (lot E4) porte M1 à M12, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-e4.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 12 }, (_, k) => `M${k + 1}`));
+  assert.match(l[0].nom, /maturité qui baisse sous Nourrir d'abord/);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-e4.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-e4.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e4.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e4.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});

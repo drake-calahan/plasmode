@@ -23,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { lireOptions, entete, agreger } from '../tools/arene.mjs';
 import { lireOptions as lireOptionsEcran, entete as enteteEcran } from '../tools/arene-ecran.mjs';
-import { jouerTrancheActe2, fermerNotion, LOT_DU_LIEU, RefusArene } from '../tools/arene-acte2.mjs';
+import { jouerTrancheActe2, fermerNotion, notionDeCommande, LOT_DU_LIEU, RefusArene } from '../tools/arene-acte2.mjs';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
 import { lieuRivale } from './aides/contact-rivale.mjs';
@@ -202,5 +202,15 @@ test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène 
   assert.equal(f.auJoueur, false);
   assert.equal(f.source.notions.includes('troc'), false);
   // les notions dont l'arène connaît les commandes ne sont pas refusées quand une rivale s'en sert
-  for (const n of ['appel', 'coupe', 'cran', 'garde', 'retenue', 'deplacerCoeur']) assert.equal(fermerNotion(lieuRivale({ notion: n }), n).auJoueur, true, n);
+  // (lot E4, décision 90 e : les notions des commandes vouer, fermer et ouvrir, citerne et sphincter, s'ajoutent ; forme
+  // d'avant : la même boucle sur ['appel', 'coupe', 'cran', 'garde', 'retenue', 'deplacerCoeur'])
+  for (const n of ['appel', 'coupe', 'cran', 'garde', 'retenue', 'deplacerCoeur', 'citerne', 'sphincter']) assert.equal(fermerNotion(lieuRivale({ notion: n }), n).auJoueur, true, n);
+  // (lot E4) la notion de chaque commande neuve : vouer porte celle de sa carte, fermer et ouvrir celle du Sphincter, un
+  // Appel de soin la notion soin
+  assert.equal(notionDeCommande({ type: 'vouer', org: 1, site: 0, carte: 'citerne' }), 'citerne');
+  assert.equal(notionDeCommande({ type: 'vouer', org: 1, site: 0, carte: 'sphincter' }), 'sphincter');
+  assert.equal(notionDeCommande({ type: 'fermer', org: 1, site: 0 }), 'sphincter');
+  assert.equal(notionDeCommande({ type: 'ouvrir', org: 1, site: 0 }), 'sphincter');
+  assert.equal(notionDeCommande({ type: 'appeler', org: 1, x: 0, y: 0, typeAppel: 'soin' }), 'soin');
+  assert.equal(notionDeCommande({ type: 'inconnue' }), null);
 });
