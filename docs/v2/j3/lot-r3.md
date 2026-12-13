@@ -68,7 +68,8 @@ battements espacés de 120 tics pour la rivale de la souche 4 d'un lieu de l'act
 - `veineDuGue(monde, r, gue, sortie)` : l'arête e = 4·i + k du joueur (deux cellules à lui, révélées au Lichen) de D ≥
   0,5·Dmax, de plus petit chanfrein au gué (la plus petite des deux cellules), départagée par e ; segment perpendiculaire
   en son milieu, ± 1,5. `chanfrein` est exporté de `poussee.js`.
-- Échéance (`echeances`) : la coupe du gué passe `gue: true` à `couperEtranger`, qui saute l'acceptation ; sans jeton
+- Échéance (`echeances`) : la coupe du gué passe `gue: true` à `couperEtranger`, qui saute l'acceptation (défaut M1 de
+  contre-r3 : corrigé au § 8, entrée propre `couperDuGue`) ; sans jeton
   libre ou notion fermée à l'échéance, la ligne est rendue sans rien publier.
 - `trame.js` (champ 24) : la case d'un télégraphe se lit à `Math.floor` de ses bouts (le segment du gué a des bouts non
   entiers) ; le champ Int32 les tronque.
@@ -262,3 +263,107 @@ fichiers, syntaxe correcte ».
 « commit hors tâche » sur a0ad17d (la ligne R3-1 finissait à d5f5bd6) ; la ligne R3-1 porte maintenant a0ad17d pour
 dernier commit, et la commande rend `"ok":true`, aucune violation, deux attentes : P0-2 (« contre-épreuve « à faire »
 par à désigner ») et R3-1 (« aucune contre-épreuve inscrite »). La contre-épreuve de R3 reste à désigner.
+
+## 8. Corrections après contre-épreuve (contre-r3.md)
+
+La contre-épreuve (`docs/v2/j3/contre-r3.md`, 2fd47fd) renvoie R3 : un majeur (M1) et quatre mineurs (m1 à m4). Chaque
+reproduction est rejouée ; chaque défaut réel a d'abord son essai, vu en échec et commis seul, puis la correction dans un
+autre commit. Tout au conteneur, **sous charge** (4 cœurs partagés), `nice -n 19`, au plus deux processus lourds à la fois.
+
+### 8.1 Commits (sur `j3`, après 2fd47fd)
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 4367ccf | essais seuls | `tests/lichen.test.mjs` : cinq essais neufs (M1, C3, m1, m2, m3), aucun ancien touché ; sur le code d'avant : `# tests 5`, `# pass 3`, `# fail 2` (M1 et C3) |
+| bc21b83 | code | `coupe.js` : `couperEtranger` garde toujours l'acceptation ; entrée neuve `couperDuGue` ; `rivale.js` : `cCouper` sans champ `gue`, l'échéance de la coupe du gué appelle `couperDuGue` ; `modele.md` § 3.24 |
+| c04742f | essai seul | la fumée de `mutations-r3.mjs` attend L1 à L21 (forme d'avant citée : `length: 17`) ; vue en échec (`# fail 1` : L10 et L14 « motifs : 0 », 17 identifiants) |
+| 39ca49b | outil | `mutations-r3.mjs` : L10 et L14 sur le code neuf (formes d'avant citées), L18 à L21 ; la fumée passe |
+| b131a88 | registres | J3-21 (réserve du Pacte, m4 ; L1 à L21) dans `criteres.json` et `criteres.md` ; ligne R3-1 de `taches.md` |
+| (le commit de ce § 8) | document | ce § 8 |
+
+### 8.2 M1 (majeur) : une commande `couper` qui porte `gue: true` sautait l'acceptation
+
+**Rejoué** : la reproduction de contre-r3.md § 3, écrite en essai (« J3-21 (gué, M1 de contre-r3) ») et lancée sur le code
+d'avant : sans le champ, `refus : hors territoire` ; avec `gue: true`, `gue true : [["coupe",13]]` (la coupe de 13 cellules
+du Lichen, comme la contre-épreuve). Réel.
+
+**Correction, à la racine** (bc21b83). Le cahier dit la coupe du gué « règle du lieu, pas une commande » (partie 2 § 2.3 :
+« le refus n'est pas publié (règle du lieu, pas une commande) »). Elle ne lit donc plus rien de l'objet de commande :
+- `couperEtranger(monde, c)`, l'entrée de la commande `couper` (`commandes.js`), appelle le corps commun
+  `coupeEtrangere(monde, c, false)` : l'acceptation tient toujours, quel que soit le champ que porte l'objet soumis ;
+- `couperDuGue(monde, c)`, entrée neuve de `coupe.js`, appelle `coupeEtrangere(monde, c, true)` ; seule l'échéance de la
+  garde du gué (`rivale.js`, `echeances`) l'appelle ; aucun exécuteur de la file des commandes ne la nomme ;
+- la commande de travail `cCouper` des rivales perd son champ `gue` (il n'y a plus d'état à remettre).
+
+L'essai M1 pose deux cas : le joueur sur le bord est du Lichen (le cas de la contre-épreuve), et une commande soumise au nom
+du Lichen, gué posé, loin de son corps ; les deux, avec `gue: true`, sont refusés « hors territoire » et rien n'est coupé.
+
+**C3** (le drapeau non remis à `false`) n'a plus d'objet : il n'y a plus de drapeau. Son essai (« J3-21 (gué, C3 de
+contre-r3) ») garde la frontière : après la coupe du gué (tic 62), la commande de travail n'a que les champs d'une commande
+`couper`, et, rejouée telle quelle par l'exécuteur loin du corps, elle est refusée. Sur le code d'avant il échoue (le champ
+`gue` en plus) ; sa moitié de comportement seule passe sur le code d'avant et échoue sous C3 (vérifié dans une copie
+jetable, le contrôle des champs ôté : `ok 1` sans mutation, `not ok 1` sous C3).
+
+### 8.3 m1, m2, m3 : les essais manquants
+
+Chaque essai passe sur le code (il garde un comportement déjà là) ; il est vu échouer sous la mutation de la contre-épreuve,
+appliquée seule dans une copie jetable de 4367ccf (script de mon bloc-notes, fichier rendu après chaque mutation ; `node
+--test --test-name-pattern=contre-r3 tests/lichen.test.mjs`) :
+
+| Défaut | Essai | Mutation | Résultat sous la mutation |
+|---|---|---|---|
+| m1 | « J3-21 (gué, m1 de contre-r3) » : cœur du joueur à merci du Lichen, gué posé ; au tic 2, le télégraphe de la coupe du gué ; au tic 12, le sort (télégraphe et `sortAnnonce` Épargner) | C2 : la garde déplacée juste avant `calculerCandidats` | `not ok 3` (et M1, C3, qui échouaient déjà) |
+| m2 | « J3-21 (gué, m2 de contre-r3) » : notion coupe fermée, gué posé, 250 tics : ni télégraphe de coupe ni refus du Lichen ; témoin, notion ouverte : un télégraphe au tic 2 | C5 : `!notionOuverte(monde, 'coupe') \|\|` ôté de `gardeDuGue` | `not ok 4` |
+| m3 | « J3-21 (gué, m3 de contre-r3) » : au tic 3, le télégraphe de la coupe du gué (un bout non entier) est au champ 24 : `[⌊x⌋, ⌊y⌋, 1, tEffet]` | C7 : `revele[t.y * W + t.x]` (forme d'avant de 70d51b4) | `not ok 5` |
+
+**m1 reste un Choix au directeur.** L'essai fixe la lecture du lot (« prend le créneau d'action du Lichen à sa première
+décision du pouls, et passe avant tout autre candidat », partie 2 § 2.3, lue aussi avant le sort) ; aucune décision
+postérieure (§ 0.18 est la dernière) ne tranche. Si le directeur tranche l'inverse, l'essai se refond en citant sa forme
+(son en-tête le dit).
+
+### 8.4 m4 : la réserve du Pacte au registre
+
+`criteres.json` (et `criteres.md`, rendu par `node tools/verif-j3.mjs --criteres-md`), J3-21 : « réserve (contre-r3, m4) :
+le Pacte du point 5 est posé à la main (`lichen.etatJ2.pacte = { fin: 1e6 }`), aucun code ne pose `etatJ2.pacte` avant le
+lot R7, qui rejoue le point 5 avec un vrai Pacte ». Au directeur : que le lot R7 porte ce rejeu (§ 8.7).
+
+### 8.5 Mutations et sonde après corrections
+
+`tools/sondes/mutations-r3.mjs` : L10 et L14 suivent l'entrée propre (formes d'avant citées dans l'en-tête) ; L18 (C2,
+émulée en un motif : la garde cède quand le Lichen tient un cœur du joueur à merci), L19 (C5), L20 (C7), L21 (M1 : la
+commande couper atteint la coupe du gué par `c.gue === true`, la forme du défaut). Commande : copie jetable `git worktree
+add --detach /home/user/r3c-mut` à 769d56d (même arbre que 39ca49b : seul le message du commit a été refait), puis `nice -n
+19 node tools/sondes/mutations-r3.mjs /home/user/r3c-mut --json` : code 0, **21 sur 21 prises** sur 14 essais ; L2, L4, L14
+(dont l'essai C3), L15 : 2 échecs ; les autres : 1 ; `git status` de la copie vide après ; copie retirée.
+`node tools/sondes/mutations-r3.mjs . --verifier` et le `--verifier` des dix autres outils de mutations (a1 à r2) : code 0.
+
+Sonde de jeu rejouée après bc21b83 (`nice -n 19 node tools/sondes/lichen-r3.mjs --graines 1-10 --tics 6000 --json`, code
+0) : mêmes chiffres qu'au § 5.2 et **mêmes empreintes** pour les 10 graines (3011994065 … 1911706573) ; 0 coupe du gué,
+D max 1 318,3. La correction ne change rien au jeu (la coupe du gué n'agit jamais en partie, point 1 du § 6).
+
+### 8.6 Suite complète, vérificateur, registres (après b131a88)
+
+Toutes les durées sont sous charge (conteneur, 4 cœurs partagés, `nice -n 19`).
+
+- `nice -n 19 npm test`, sur b131a88 : `# tests 2007` (2 002 + les 5 essais de 4367ccf), `# pass 2001`, `# fail 6`,
+  `# skipped 0`, `# duration_ms 981597`. Les six échecs sont ceux de la dette, et eux seuls : 426 et 427 (« coupe de
+  tronc est contournée », « vraie boucle est contournée »), 540 (exploration sans cible clairsemée), 542 et 543 (famine,
+  tiers lointain), 1900 (« trésor : à deux nutriments … base de non-régression prise à 05807ab » ; 1895 avant, décalé de
+  cinq par les essais neufs). Aucun échec d'allocation intermittent à ce passage.
+- Rejoués seuls (`nice -n 19 node --test --test-name-pattern=… <fichier>`) : `tests/coupe.test.mjs` (les deux de la
+  coupe) `# tests 2`, `# fail 2` ; `tests/tresor.test.mjs` (« prélève chacun pour lui-même ») `# tests 1`, `# fail 1` ;
+  `tests/emergence.test.mjs` (« exploration sans cible reste clairsemée|le tiers lointain survit ») `# tests 3`,
+  `# fail 3`. Ils échouent seuls comme dans la suite : la dette connue, non née de ces corrections.
+- `nice -n 19 npm run verifier` : code 0 ; « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour »,
+  « recalages : 0 lieu livré, 0 clé changée, toutes inscrites », « vérification : 219 fichiers, syntaxe correcte ».
+- `node tools/verif-j3.mjs --registre` : `"ok":true`, 114 critères (passe 9, a faire 77, en cours 27, echoue 1).
+  `node tools/verif-j3.mjs --taches` : `"ok":true`, aucune violation ; attentes P0-2 et R3-1 (la contre-épreuve inscrite
+  est « non tenu » : une seconde contre-épreuve de R3 est à désigner).
+
+### 8.7 Au directeur (en plus du § 6)
+
+1. **m1, l'ordre garde du gué puis sort** : l'essai fixe la lecture du lot (la garde d'abord). À trancher ; s'il faut
+   l'inverse, l'essai et L18 se refondent.
+2. **m4, le Pacte** : que le lot R7 rejoue J3-21 (5) « sous Pacte » avec un Pacte signé par Traiter, et non posé à la main.
+3. **La garde du gué ne coupe jamais en partie** (§ 6 point 1, rejoint par contre-r3 § 4) : inchangé par ces corrections
+   (sonde rejouée, mêmes empreintes, 0 coupe, D max 1 318,3 pour un seuil de 1 800).
