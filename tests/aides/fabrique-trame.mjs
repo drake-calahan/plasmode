@@ -289,7 +289,10 @@ export function fabriquerTrame(d, tampon) {
   const j3 = d.j3 ?? {};
   // (lot I2 : selHab, objectifActe et apercuActe, champs 43 à 45 ; les champs 39 à 42 restent à 0)
   // (lot I2b : autodigestion, champ 46)
-  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue', 'selHab', 'objectifActe', 'apercuActe', 'autodigestion'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
+  // (lot I3 : phage, champ 40, un nombre, une fonction (x, y, i) ou un tableau de N octets, sur toutes les cellules ;
+  // sitesOrgane, champ 41, une liste de 32 lignes de 16 entiers au plus (null : ligne vide, −1 en colonne piste et 0
+  // ailleurs ; les lignes non données, vides de même))
+  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue', 'selHab', 'objectifActe', 'apercuActe', 'autodigestion', 'phage', 'sitesOrgane'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
   if (j3.cellulesP !== undefined) {
     const v = j3.cellulesP;
     if (estTableau(v)) {
@@ -324,6 +327,21 @@ export function fabriquerTrame(d, tampon) {
       if (v.length !== N) throw new RangeError(`fabrique : selHab de ${v.length} valeurs, N = ${N}`);
       for (let i = 0; i < N; i++) ecrire('selHab', i, v[i]);
     } else for (let i = 0; i < N; i++) { const x = i % W, y = (i - x) / W; ecrire('selHab', i, valeur(v, x, y, i)); }
+  }
+  if (j3.phage !== undefined) {
+    const v = j3.phage;
+    if (estTableau(v)) {
+      if (v.length !== N) throw new RangeError(`fabrique : phage de ${v.length} valeurs, N = ${N}`);
+      for (let i = 0; i < N; i++) ecrire('phage', i, v[i]);
+    } else for (let i = 0; i < N; i++) { const x = i % W, y = (i - x) / W; ecrire('phage', i, valeur(v, x, y, i)); }
+  }
+  if (j3.sitesOrgane !== undefined) {
+    const lignes = liste(j3.sitesOrgane, P.sitesOrgane.lignes, 'lignes des sites');
+    for (let r = 0; r < P.sitesOrgane.lignes; r++) {
+      const l = r < lignes.length ? lignes[r] : null;
+      if (l !== null && l !== undefined && l.length > P.sitesOrgane.largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans sitesOrgane, ${P.sitesOrgane.largeur} au plus`);
+      for (let c = 0; c < P.sitesOrgane.largeur; c++) ecrire('sitesOrgane', r * P.sitesOrgane.largeur + c, l === null || l === undefined ? (c === 0 ? -1 : 0) : (l[c] ?? 0));
+    }
   }
   for (const nom of ['objectifActe', 'apercuActe', 'autodigestion']) {
     const l = j3[nom];
