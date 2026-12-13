@@ -17,7 +17,7 @@ Chaque paire suit la méthode : l'essai d'abord, vu échouer et commis seul, pui
 |---|---|---|
 | 1. Trame : champs 40 et 41, décision 97 (e) | 6c2f076, 4b6ab06 | 66c1e43 |
 | 2. Feuilles du site et de l'organe, sélection, gestes vouer, Sphincter et Soin, fantôme des actes de site | 534b1da (12 sur 39 en échec avant le code) | ebd9489 |
-| 3. Pioche passable, cartes de greffe, refus 29 à 31 | 22db0ac (5 sur 5 en échec) | 98edc3a |
+| 3. Pioche passable, cartes de greffe, refus 29 à 31 | 22db0ac (4 en échec pour node : pioche-acte2 3 sur 3 ; refus-acte2 en échec d'import, `DUREE_REFUS` absent, ses 2 essais non vus échouer sur leurs assertions ; relevé corrigé après contre-i3.md m5, forme d'avant « 5 sur 5 en échec ») | 98edc3a |
 | Décision 96 (d) | bd59acd (2 sur 2 en échec), 42a6a0f (essai refondu) | d125668 |
 | Sonde des mutations | 7171f32 (fumée, vue échouer sans le script), 288e193 (essai ajouté après la sonde) | 3175754 |
 
@@ -113,6 +113,11 @@ Ces points du lot I3 restent à faire. Rien n'en est commencé dans le code.
    notion de commande. Je n'ai pas vérifié que soin, vouer et sphincter y sont déjà.
 7. **J3-95 au complet** : I4 porte les raisons 21 à 28 et 32, et les annonces. La liste RAISONS_ANNONCEES s'y allonge.
 8. **observer() de la pioche** ne rend pas encore la greffe des cartes.
+9. **J3-92, les lignes neuves d'I3** de la table état × geste (partie 5 § 3.3 : « Les gestes neufs sans étape (Retenue,
+   vouer, Sphincter, Déplacer le cœur, Accepter, Tribut, Ambition, [Passer]) s'ajoutent en lignes de la table du J2 ») :
+   `tests/controle-acte2.test.mjs` n'existe pas. Les lignes de vouer, du Sphincter et de [Passer] ne sont pas écrites,
+   pas plus que celles de la Retenue (I1) et de Déplacer le cœur (I2). Ajouté après contre-i3.md (m6) ; proposition au
+   § 5, point 11.
 
 ## 3. Écarts
 
@@ -167,6 +172,17 @@ Ces points du lot I3 restent à faire. Rien n'en est commencé dans le code.
 7. **Ce qui ne se voit qu'à l'image** va au banc B1 : ligne du refus, [Passer], feuilles, disque du site, et les planches
    des greffes absentes. Rien de cela n'est déclaré tenu.
 8. **Textes provisoires** : effets des vocations, « Refus : … », « Exclue avec … ».
+9. **DUREE_REFUS = 90 tics** (`controle.js`, Choix du lot) : l'annonce d'un refus 29 à 31 reste 90 tics (9 s à × 1), puis
+   se retire ; le cahier dit « au plus tard à l'image qui suit le tic du refus » pour son
+   apparition (J3-95), rien pour sa durée. Proposition : la garder ; l'essai n'exige que ≥ 30 tics. Ajouté après
+   contre-i3.md (m7).
+10. **RAYON_SITE = 1 cellule** (`selection.js`, Choix du lot) : le disque de sélection d'un site ou d'un organe autour de
+   sa place (x, y du champ 41), plus l'aimant ; la trame ne porte pas l'empreinte du site. Proposition : le garder
+   jusqu'aux 1 000 touchers bruités de J3-93 (I6), qui le jugeront. Ajouté après contre-i3.md (m7).
+11. **J3-92, lignes neuves d'I1 à I3** (§ 2, point 9) : la table du § 3.3 ne donne pas les cases de ces lignes (« bouton
+   de la feuille, puis fantôme en attente pour les actes à fantôme »). Proposition : I4, qui crée
+   `tests/controle-acte2.test.mjs` pour le Troc, y écrit aussi les lignes de la Retenue, de Déplacer le cœur, de vouer,
+   du Sphincter et de [Passer], chaque case non écrite au cahier portée au directeur comme Choix.
 
 ## 6. À rejouer sur L2
 
@@ -193,3 +209,110 @@ Trois fichiers relus après les dernières retouches de trame.md et des registre
 `tests/trame-format.test.mjs`, `tests/criteres-j3.test.mjs` et `tests/frontiere.test.mjs`, 32 sur 32.
 
 `nice -n 19 npm run verifier` : code 0, « vérification : 220 fichiers, syntaxe correcte ».
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j3/contre-i3.md (acad803), verdict **non tenu** : D1 majeur, mineurs m1 à m7. Chaque défaut a été
+rejoué avant d'être traité, dans une copie jetable d'acad803 (`git worktree add --detach /home/user/ci3-mut`, retirée à
+la fin), ou par une commande sur la tête. Méthode : l'essai d'abord, vu en échec (au code d'avant, ou sous la mutation
+qui survivait), commis seul ; puis le code dans un autre commit. Toutes les durées sont prises **sous charge** (4 cœurs
+partagés, `nice -n 19`). Aucune batterie, aucune poussée vers `essais/**` ni `batteries/**` ; la poussée de j3 lance la
+vérification de CI, dont ce rapport ne cite aucun résultat.
+
+| Défaut | Rejoué | Essai (commit) | Code (commit) | Issue |
+|---|---|---|---|---|
+| D1 (majeur) : le suivi de la feuille par sa ligne du champ 41 sans essai | oui : C5 0 échec sur 37, C6 0 sur 35 | 0de0b65, vu en échec sous C5 et C6 (1 sur 40, 1 sur 37) | d8fed5b (C5, C6 à la sonde) ; le code était juste | corrigé : C5 et C6 prises (1 sur 14 chacune) |
+| m1 : gardes C9 et C10 sans essai | oui : C9 et C10 0 sur 12 | 0de0b65, vu en échec sous C9 et C10 (1 sur 14) | d8fed5b (C9, C10) | corrigé |
+| m2 : « le dernier refus du tic » sans essai | oui : C4 0 sur 2 | 0de0b65, vu en échec sous C4 (1 sur 3) | d8fed5b (C4) | corrigé |
+| m3 : « Exclue avec Métabolisme » | oui : « Exclue avec Métabolisme » | 0de0b65, vu en échec au code (1 sur 4) | 321610b, puis N1 à la sonde (d8fed5b) | corrigé : « Exclue avec Métabolisme · Phototrophe » |
+| m4 : `verif-j3 --taches` rouge | oui : `"ok": false`, « commit hors tâche » b74166b | — | — (registre) | corrigé : la ligne I3-1 porte d8fed5b en « Dernier commit », et un verdict de la forme (« rendue, partielle ») ; `--taches` rend `ok: true` (attentes : P0-2, et la seconde contre-épreuve d'I3-1) |
+| m5 : relevé « 5 sur 5 » de 22db0ac | oui : à 22db0ac, node rend 4 essais, 4 échecs, dont `tests/refus-acte2.test.mjs` en échec d'import (« does not provide an export named 'DUREE_REFUS' ») | — | — (rapport) | corrigé au § 1 (forme d'avant citée) ; le message du commit 22db0ac reste tel quel (pas de réécriture de l'historique) |
+| m6 : J3-92 non dit | oui : pas de `tests/controle-acte2.test.mjs`, aucun « J3-92 » au rapport | — | — | dit au § 2 (point 9), proposé au § 5 (point 11) ; les lignes ne sont pas écrites |
+| m7 : DUREE_REFUS et RAYON_SITE non portés | oui (lecture des § 1.3 et § 5) | — | — | portés au § 5 (points 9 et 10) |
+
+### 8.1 D1 : la feuille suit sa ligne du champ 41
+
+**Rejoué.** Dans la copie jetable d'acad803, une à la fois : C5 (`else { … genre: g … }` → `else { }`) laisse passer
+feuilles-acte2, gestes-acte2 et refus-acte2 (0 échec sur 37) ; C6 (`if (l === null || l.piste !== feuille.piste)` →
+`if (l === null)`) laisse passer feuilles-acte2 et gestes-acte2 (0 sur 35). Le code était juste ; c'est l'essai qui
+manquait.
+
+**Essai** (0de0b65, `tests/gestes-acte2.test.mjs`, « J3-88 (suivi, contre-i3 D1) »). Sur le banc des sites :
+- la feuille ouverte sur le site mûr de la ligne 1 (piste 2) ;
+- une trame où la ligne 1 passe à l'état 2 (vouée Citerne, en construction) : la feuille devient `organe`, ligne 1,
+  piste 2 ;
+- une trame où la même ligne porte la piste 5 : la feuille se ferme ;
+- une feuille d'organe ouverte, puis la ligne vidée (piste −1, colonnes nulles) : la feuille se ferme ;
+- rien n'est soumis ni lancé.
+
+Il passe au code, et échoue sous C5 et sous C6 (1 échec chacune). Sous C5, l'essai dit « vouée : la feuille de
+l'organe, même ligne, même piste » (site au lieu d'organe). Remarque : [Confirmer] ferme la feuille (`case 'confirmer'`,
+`feuille = null`) ; le passage de « site » à « organe » sert donc quand la ligne change sous une feuille ouverte sans que
+le joueur ait confirmé ce vœu (une commande d'avant, ou l'automate).
+
+### 8.2 m1, m2 : trois gardes éprouvées
+
+- **m1** (0de0b65, gestes-acte2, « J3-91 (gardes, contre-i3 m1) ») : le Sphincter de la ligne 2 posé en construction
+  (état 2) — sa feuille est celle de l'organe, et [Fermer] comme [Ouvrir] sont refusés ; le germe de la ligne 0 posé au
+  drapeau SG_SOIN — [Nourrir d'abord] est refusé. Vu en échec sous C9 et sous C10 (1 sur 14 chacune).
+- **m2** (0de0b65, refus-acte2, « J3-95 (contre-i3 m2) ») : deux refus annoncés au même tic, dans deux ordres (29 puis
+  31, 31 puis 30) ; l'annonce et la ligne de la page disent le second. Vu en échec sous C4 (1 sur 3).
+
+### 8.3 m3 : les noms des allèles de l'acte II
+
+`nomCarte(4, 3)` rendait « Métabolisme » : NOMS_ALLELES (textes/acte1.js) ne portait que les allèles de l'acte I.
+L'essai (0de0b65, pioche-acte2, « J3-88 (contre-i3 m3) ») attend en clair « Exclue avec Métabolisme · Phototrophe » au
+revers de la Symbiose, et, pour chaque (locus, allèle) de 0 à 7 × 1 à 3, le nom du lot ALLELES (21 allèles) ou null
+hors du lot. Vu en échec au code : `'Exclue avec Métabolisme'` au lieu de `'Exclue avec Métabolisme · Phototrophe'`.
+
+Le code (321610b) ajoute à NOMS_ALLELES les allèles de l'acte II, pris dans la famille « Allèles » du lexique : Paroi
+(Chitineuse, Mucilage, Pigmentée), Métabolisme 3 (Phototrophe), Mémoire (Empreintes longues, Horloge interne,
+Accoutumance vive), Conduction 3 (Quorum), Reproduction 1 et 3 (Anastomose, Autotomie). Les allèles du J4 (Myéline,
+Réflexe médullaire, Sporulation aisée) restent sans nom. Forme d'avant citée dans le code. Les revers écrits
+(`reversCarte`) des allèles de l'acte II ne sont pas faits : textes de l'acte II, I5. L'essai J3-88 du § 1.3
+(`A2.exclueAvec(nomCarte(4, 3))`) n'est pas touché ; il dit maintenant le même texte que l'essai neuf.
+
+### 8.4 La sonde
+
+`tools/sondes/mutations-i3.mjs` gagne C4, C5, C6, C9, C10 (les mutations de la contre-épreuve) et N1 (le Phototrophe
+sans nom), outil d8fed5b ; sa fumée (`tests/outils-diagnostic.test.mjs`) est refondue une fois, forme d'avant citée, et
+vue en échec avant l'outil. `node tools/sondes/mutations-i3.mjs . --verifier` : chaque motif trouvé une fois (23).
+
+`nice -n 19 node tools/sondes/mutations-i3.mjs /home/user/ci3-mut` (copie jetable de d8fed5b, `git status --short` vide
+après) : **23 sur 23 prises**, code 0 :
+
+| Id | Essais en échec |
+|---|---|
+| S1, S2, S3, S4 | 1 sur 14 chacune (gestes-acte2) |
+| S5 | 2 sur 23 (feuilles-acte2) |
+| S6 | 1 sur 7 (fantome-acte2) |
+| P1, P2, P3, P5 | 1 sur 4 chacune (pioche-acte2) |
+| P4 | 2 sur 4 |
+| P6 | 3 sur 4 |
+| R1 | 1 sur 3 (refus-acte2) |
+| R2, R3 | 2 sur 3 |
+| D1 | 2 sur 7 (fantome-acte2) |
+| D2 | 1 sur 23 (feuilles-acte2) |
+| C4 | 1 sur 3 (refus-acte2) |
+| C5, C6, C9, C10 | 1 sur 14 chacune (gestes-acte2) |
+| N1 | 1 sur 4 (pioche-acte2) |
+
+### 8.5 npm test et npm run verifier
+
+`nice -n 19 npm test` à d8fed5b (lancé avant les retouches de ce § 8 et des registres, la sonde des mutations en
+parallèle dans la copie jetable ; charge 0,24 au départ) : **2 054 essais**, 2 048 passent, 6 échouent, 0 annulé, 0
+sauté. Les 6 échecs sont la dette admise, ni plus ni moins : 426 (coupe de tronc contournée), 427 (vraie boucle), 540
+(exploration clairsemée), 542 et 543 (famines du tiers lointain), 1947 (« trésor : à deux nutriments … base de
+non-régression prise à 05807ab », numéro 1943 avant les 4 essais neufs). Aucune intermittence d'allocation R2. Durée :
+16 min 6 s réel, sous charge.
+
+Les fichiers d'essais qui lisent les registres ou ce rapport, rejoués sur l'arbre final (registres et § 8 retouchés) :
+arene-j2, criteres-j3, gestes-acte2, lampe-s8s, outils-diagnostic, refus-acte2, verif-j3, workflows-j3, pioche-acte2,
+frontiere et trame-format, **153 sur 153** (1 min 52 s réel, sous charge).
+
+`nice -n 19 npm run verifier` : code 0, « recalages : 0 lieu livré, 0 clé changée, toutes inscrites », « vérification :
+220 fichiers, syntaxe correcte » (5,1 s réel, sous charge).
+
+`node tools/verif-j3.mjs --taches` : `ok: true`, aucune violation ; attentes P0-2 et I3-1 (la seconde contre-épreuve).
+`--registre` : ok, 114 critères. `--criteres-md` réécrit criteres.md depuis criteres.json (J3-88, J3-91, J3-95 : la
+valeur gagne les corrections, commit d8fed5b).
