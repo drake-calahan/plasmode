@@ -2,7 +2,7 @@
 // deux temps. Ce fichier porte les points 1 à 7 (sites, maturité, Nourrir d'abord, cartes, vœu, construction, étiolement,
 // Citerne, Sphincter), avec, pour les organes livrés, la matière exacte par nutriment, le déterminisme et un instantané
 // pris pendant l'effet. Les points 8 (Cœur relais) et 9 (Bouche, Jardin, Enclos) restent au lot E4b (docs/v2/j3/lot-e4.md,
-// § 3) : leurs notions ne sont pas connues des règles, si bien que leurs vocations ne sont jamais offertes.
+// § 3) ; le lot E4b livre la Bouche (tests/organes-e4b.test.mjs), dont la notion devient connue des règles.
 // Les sites se fabriquent (fabriquerSite) pour les points 2 à 7, sauf le point 1, qui part d'une Fourche dessinée et suivie
 // par la passe des structures. majSitesOrgane est la fin de pouls d'un site : l'essai l'appelle directement, une fois par
 // pouls, avec les scores qu'il pose (poserScore) ; la passe des structures, qui les écrit en jeu, n'est alors pas jouée.
@@ -213,11 +213,13 @@ test('J3-53 (3) : les 2 meilleurs scores éligibles ouverts, 3 si un score dépa
   assert.equal(cartesDe([V.bouche, V.jardin, V.citerne], sc, cartes, valeurs), 3);
   assert.deepEqual([...cartes], [V.jardin, V.citerne, V.bouche]);
   assert.equal(cartesDe([V.citerne], sc, cartes, valeurs), 1, 'une seule vocation éligible ouverte : une carte');
-  // dans le monde : un Delta mûr n'offre que la Citerne (Bouche et Jardin, au lot E4b, ne sont pas des notions connues)
+  // dans le monde : un Delta mûr offre la Citerne et la Bouche (Jardin n'est pas une notion connue des règles)
+  // (refondu au lot E4b, qui livre la Bouche ; forme d'avant : « notionOuverte(monde, 'bouche') false ; … cartes
+  // ['citerne'] », la Bouche n'étant pas connue au lot E4)
   const { monde, org } = disque();
-  assert.equal(notionOuverte(monde, 'bouche'), false); assert.equal(notionOuverte(monde, 'jardin'), false);
+  assert.equal(notionOuverte(monde, 'bouche'), true); assert.equal(notionOuverte(monde, 'jardin'), false);
   const s = siteMur(monde, org, DELTA, cellulesDe(monde, org, 8), 'src', 0.95);
-  assert.deepEqual(lireSite(org, s).cartes, ['citerne']);
+  assert.deepEqual(lireSite(org, s).cartes, ['citerne', 'bouche']);
   assert.equal(lireSite(org, s).troisieme, false);
   // la Citerne fermée par le lieu : le site n'offre plus rien
   monde.notions = ['soin', 'sphincter'];

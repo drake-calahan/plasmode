@@ -212,5 +212,9 @@ test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène 
   assert.equal(notionDeCommande({ type: 'fermer', org: 1, site: 0 }), 'sphincter');
   assert.equal(notionDeCommande({ type: 'ouvrir', org: 1, site: 0 }), 'sphincter');
   assert.equal(notionDeCommande({ type: 'appeler', org: 1, x: 0, y: 0, typeAppel: 'soin' }), 'soin');
+  // (lot E4b, décision 90 e : la Bouche, vocation livrée ; vouer porte sa notion, que l'arène sait fermer au joueur seul.
+  // Ajout : la forme d'avant n'avait pas ces deux lignes.)
+  assert.equal(notionDeCommande({ type: 'vouer', org: 1, site: 0, carte: 'bouche' }), 'bouche');
+  assert.equal(fermerNotion(lieuRivale({ notion: 'bouche' }), 'bouche').auJoueur, true, 'bouche');
   assert.equal(notionDeCommande({ type: 'inconnue' }), null);
 });
