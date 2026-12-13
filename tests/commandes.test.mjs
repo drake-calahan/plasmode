@@ -339,6 +339,10 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
     // refondu au J2 (cahier du jalon 2, § 3.4) : raisons 11 à 20 (tests/commandes-j2.test.mjs)
     'hors territoire': 11, 'lieu gagné': 12, 'exclu': 13, 'pas à merci': 14, 'déjà épargnée': 15, 'structure inconnue': 16,
     'trésor vide': 17, 'cible invalide': 18, 'pas de pioche': 19, 'expression en attente': 20,
+    // refondu au lot E2 du J3 (cahier du jalon 3, partie 3, J3-41 et J3-42) : 29 greffe exclue, 30 allèle non acquis,
+    // vues par tests/greffes.test.mjs et tests/expression-acte2.test.mjs (forme d'avant : la même table close sur
+    // 'expression en attente': 20)
+    'greffe exclue': 29, 'allèle non acquis': 30,
   });
   // refondu au J2 (§ 3.4) : codes 8 à 13 ; refondu au lot C2 du J3 (cahier du jalon 3, § 3.2) : `retenue` 14 (forme
   // d'avant : la même table close sur pioche: 13)
