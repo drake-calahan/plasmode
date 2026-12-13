@@ -829,11 +829,14 @@ test('fumée : tools/sondes/mutations-e2.mjs (lot E2) porte X1 à X17, trouve ch
 // (« E4, maturité qui baisse sous Nourrir d'abord », M1). Hors réseau : --verifier compte chaque motif dans les sources
 // (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : le script absent ; une mutation ôtée de la
 // liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux accepté.
-test('fumée : tools/sondes/mutations-e4.mjs (lot E4) porte M1 à M12, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+// (refondu au lot E4b, qui complète la sonde de M13 à M26 : les points 98 a, g à j, la Citerne fu × 1,2, la Bouche et
+// les mineurs m1 à m4 de contre-e2.md (97 i). Forme d'avant : « porte M1 à M12 » et
+// « assert.deepEqual(l.map(x => x.id), Array.from({ length: 12 }, …)) ».)
+test('fumée : tools/sondes/mutations-e4.mjs (lots E4 et E4b) porte M1 à M26, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-e4.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), Array.from({ length: 12 }, (_, k) => `M${k + 1}`));
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 26 }, (_, k) => `M${k + 1}`));
   assert.match(l[0].nom, /maturité qui baisse sous Nourrir d'abord/);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
