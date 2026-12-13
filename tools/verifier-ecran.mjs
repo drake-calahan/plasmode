@@ -12,11 +12,11 @@
 // les lieux de l'acte II : un lieu non livré est dit « pas encore livré » ; un lieu livré sans politique écran est un
 // manquement (« politique écran absente ») ; un lieu livré avec sa politique (POLITIQUES_ECRAN_ACTE2[nom], une fabrique
 // `({ graine, lieu }) => decider`) est joué à la graine 1 par partieEcranActe2, et les seuils du § 10.D s'y appliquent.
-// Le couloir des essais de sortie, avec la politique écran de la sortie des aides, ne se joue qu'à la place d'aucun lieu
-// livré (corrections après la contre-épreuve, D1 : la boucle d'avant ne jouait jamais un lieu livré). Les commandes de
-// l'acte II dont les gestes manquent (vouer, fermer, ouvrir, Troc, Accepter, Tribut, Pacte, Fusionner, ambition, Passer)
-// attendent leurs écrans (lots I3, I4) : leur absence est dite, non comptée en échec, tant qu'aucun lieu n'ouvre leur
-// notion.
+// Le couloir des essais de sortie, avec la politique écran de la sortie (tools/couloir-ecran.mjs, données de l'outil),
+// ne se joue qu'à la place d'aucun lieu livré (corrections après la contre-épreuve, D1 : la boucle d'avant ne jouait
+// jamais un lieu livré). Les commandes de l'acte II dont les gestes manquent (vouer, fermer, ouvrir, Troc, Accepter,
+// Tribut, Pacte, Fusionner, ambition, Passer) attendent leurs écrans (lots I3, I4) : leur absence est dite, non comptée
+// en échec, tant qu'aucun lieu n'ouvre leur notion.
 //
 // Usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]
 //   (défaut : graine 1, la durée du lieu + 60 tics ; code 0 si tous les seuils tiennent, 1 sinon)
@@ -31,8 +31,7 @@ import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { lieuChargeable, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
-import { lieuCouloir } from '../tests/aides/couloir-sortie.mjs';
-import { creerPolitiqueCouloir } from '../tests/aides/politique-couloir.mjs';
+import { lieuCouloir, creerPolitiqueCouloir } from './couloir-ecran.mjs';
 
 /**
  * Les commandes de l'acte II que J3-100 veut voir paraître (§ 10.D), par libellé, avec la notion qui les ouvre :
