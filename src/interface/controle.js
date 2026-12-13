@@ -44,6 +44,7 @@ import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES,
+  OA_TYPE,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
@@ -673,6 +674,13 @@ export function creerControle({
         if (fantome || !vue || !ouverte('deplacerCoeur') || !feuille || feuille.genre !== 'coeur') return false;
         feuille = { ...sansCible(feuille), cible: 'attente' };
         return true;
+      // (J3, lot I2b, § 2.3) toucher l'objectif abrégé : la fiche de l'objectif des types 7 à 12 (champ 44), ou la fermer
+      case 'objectif': {
+        if (pioche || fantome || !vue || !(vue.objectifActe[OA_TYPE] >= 7 && vue.objectifActe[OA_TYPE] <= 12)) return false;
+        loupe = null; question = null;
+        feuille = feuille && feuille.genre === 'objectif' ? null : { genre: 'objectif', leve: false, puces: [] };
+        return true;
+      }
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;

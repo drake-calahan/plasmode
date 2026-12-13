@@ -35,6 +35,7 @@ import {
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, COMMANDES, RAISONS,
+  OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
@@ -44,7 +45,7 @@ import {
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2 } from './textes/acte2.js';
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2 } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -231,6 +232,7 @@ const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, re
 const RESTE_OBJECTIF = tableEntiers(sec => objectifAbrege({ resteTics: 10 * sec })[1], 1200);
 // (J2) le décompte seul des lieux 2 à 4 (§ 4.3 à § 4.5), écrit d'avance jusqu'à 20 minutes
 const DECOMPTE_OBJECTIF = tableEntiers(sec => duree(10 * sec), 1200);
+const OBJECTIF_ACTE2 = memoire((type, progres) => objectifAbregeActe2(type, progres));
 const TRAVAUX_BANDEAU = new WeakMap();   // pour chaque bandeau : les jetons vus, la paire de lignes de l'objectif
 function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
@@ -518,8 +520,14 @@ function bandeauDans(vue, phase, portrait, b) {
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
   b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? ANNONCE : DECOMPTE(Math.max(0, Math.ceil(reste / 10)) | 0);
-  const id = O[OB_ID] | 0;
-  if (id === OBJECTIFS.relie || id === OBJECTIFS.rivale || id === OBJECTIFS.tenir) {
+  const id = O[OB_ID] | 0, OA = vue.objectifActe, typeActe = OA !== undefined ? OA[OA_TYPE] | 0 : 0;
+  if (typeActe >= 7 && typeActe <= 12) {
+    // (J3, lot I2b, § 5.2) l'objectif abrégé de l'acte II, lu au champ 44 : le titre et l'avancement, le temps restant
+    const paire = t.paire;
+    paire[0] = OBJECTIF_ACTE2(typeActe, Math.round(OA[OA_PROGRES] / 10) * 10);
+    paire[1] = OA[OA_FIN] >= 0 ? DECOMPTE_OBJECTIF(Math.floor(Math.max(0, OA[OA_FIN] - vue.tic) / 10) | 0) : '';
+    b.objectif = paire;
+  } else if (id === OBJECTIFS.relie || id === OBJECTIFS.rivale || id === OBJECTIFS.tenir) {
     // (J2, § 5.1) l'objectif abrégé du lieu : au Détour, le décompte du prochain prélèvement, une fois annoncé (rien avant
     // l'annonce : l'écran ne le connaît pas) ; à Premier contact et à La lampe, le temps restant jusqu'à la fin datée
     const paire = t.paire;
@@ -815,6 +823,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
         apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide } });
       return { ...avec(texte, decisions), coeur, apercu };
     }
+    case 'objectif': {
+      // (J3, lot I2b, partie 5 § 2.3) la fiche de l'objectif des types 7 à 12, lue au champ 44 ; aucun bouton
+      const o = objectifActeDe(vue);
+      if (o === null) return null;
+      return { ...avec(feuilleObjectif({ ...o, reste: o.fin >= 0 ? Math.max(0, o.fin - vue.tic) : -1 }), []), objectif: o };
+    }
     case 'observateur': {
       const o = observateurDe(vue), m = marqueurMenace(vue);
       return avec(feuilleObservateur({ points: o.points, niveau: o.niveau, plafond: o.plafond, annonce: m && m.genre !== 'vigilance' ? m.texte : null, gains: o.gains, part: o.part, extraction: o.extraction }), []);
@@ -824,6 +838,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       return base ? { ...base, decisions: base.decision ? [base.decision] : [] } : null;
     }
   }
+}
+// (J3, lot I2b) L'objectif de l'acte II du champ 44, ou null hors des types 7 à 12.
+function objectifActeDe(vue) {
+  const A = vue.objectifActe;
+  if (A === undefined || !(A[OA_TYPE] >= 7 && A[OA_TYPE] <= 12)) return null;
+  return { type: A[OA_TYPE], progres: A[OA_PROGRES], tenus: A[OA_TENUS], seuil: A[OA_SEUIL], rRef: A[OA_R_REF], rRonde: A[OA_R_RONDE], iotaMax: A[OA_IOTA_MAX], fin: A[OA_FIN] };
 }
 // (J3) La ligne du champ 7 du gisement de numéro `numero` (GI_NUMERO), ou −1.
 function ligneGisement(vue, numero) {
@@ -1579,6 +1599,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   iconeRepus.setAttribute('data-icone', 'repus'); iconeRepus.setAttribute('aria-label', ICONES.repus);
   iconeDelies.setAttribute('data-icone', 'delies'); iconeDelies.setAttribute('aria-label', ICONES.delies);
   const objectif = creer('div', 'place etage2', 'objectif', hud);
+  // (J3, lot I2b, § 2.3) toucher l'objectif abrégé ouvre la fiche de l'objectif (le contrôle la refuse hors de l'acte II)
+  objectif.addEventListener('click', () => controle.bouton('objectif'));
   const objectif1 = creer('span', 'ligne', null, objectif), objectif2 = creer('span', 'ligne', null, objectif);
   // les boutons de coin et de marge
   const lentille = bouton('place coin', 'lentille', hud, ETIQUETTES.lentille, () => controle.bouton('lentille'));

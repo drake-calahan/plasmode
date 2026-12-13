@@ -3,7 +3,7 @@
 // boutons de la Retenue. Données et fonctions pures, sans DOM ni monde ; hud.js les met en page. Chaque texte passe le
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
-import { rnd, dixieme, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
+import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
 import { virgule } from './acte1.js';
 
 const gele = o => Object.freeze(o);
@@ -90,4 +90,35 @@ export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, apercu
     else pourquoi.push(`Déplacement : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
   }
   return { vu: [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
+}
+
+/**
+ * (Lot I2b, partie 5 § 2.3, J3-88) Les titres des objectifs de l'acte II, par leur code (champ 44, OA_TYPE ; OBJECTIFS de
+ * trame-format.js : 7 stock, 8 rive, 9 sain, 10 poles, 11 sortie, 12 revenu). Choix du lot I2b (au directeur) : aucun mot
+ * ne nomme une notion (§ 2.3, règle de J2-50).
+ */
+export const TITRES_OBJECTIF = gele({ 7: 'Amasser un stock', 8: 'Tenir l’autre rive', 9: 'Garder le cœur sain', 10: 'Tenir des pôles', 11: 'Sortir le cœur', 12: 'Tenir le revenu' });
+/** L'objectif abrégé du bandeau à l'acte II, sa première ligne : « Tenir l’autre rive · 60 % » (la seconde : le temps restant). */
+export const objectifAbregeActe2 = (type, progres) => `${TITRES_OBJECTIF[type] ?? ''} · ${entier(progres / 10)} %`;
+/** Le temps restant d'un objectif de l'acte II, dans sa fiche. */
+export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
+
+/**
+ * (Lot I2b, partie 5 § 2.3) La fiche d'un objectif de l'acte II : `{ vu, pourquoi }`, lue au champ 44 : `type`, `progres`
+ * (millièmes), `tenus` (tics), `seuil` (quantite, duree, L0 ou part1000 selon le type), `rRef` et `rRonde` (S × 1 000 par
+ * pouls), `iotaMax` (× 1 000), `reste` (tics jusqu'à la fin ; −1 sans fin). Vu : le titre et l'avancement ; Pourquoi : ce
+ * qu'il faut tenir, avec les chiffres du champ, puis le temps restant.
+ */
+export function feuilleObjectif({ type, progres = 0, tenus = 0, seuil = 0, rRef = 0, rRonde = 0, iotaMax = 0, reste = -1 }) {
+  const pourquoi = [];
+  switch (type) {
+    case 7: pourquoi.push(`À la fin : un stock d’au moins ${entier(seuil)} dans ton corps, et chaque colonie au-dessus de son seuil.`); break;
+    case 8: pourquoi.push(`Garder assez de cellules dans la zone, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
+    case 9: pourquoi.push(`Le cœur de départ reste sain jusqu’à la fin, puis un stock d’au moins ${entier(seuil)}.`, `ι la plus haute au cœur : ${virgule(iotaMax / 1000, 2)}`); break;
+    case 10: pourquoi.push(`Tenir des gisements reliés au cœur par des veines larges, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
+    case 11: pourquoi.push(`Mener le cœur de départ hors de la zone : ${entier(seuil)} pas au départ.`); break;
+    case 12: pourquoi.push(`Revenu de la ronde : ${dixieme(rRonde / 1000)} par pouls, pour ${entier(seuil / 10)} % de celui de la ronde de référence, ${dixieme(rRef / 1000)}.`); break;
+  }
+  if (reste >= 0) pourquoi.push(tempsRestant(reste));
+  return { vu: [TITRES_OBJECTIF[type] ?? '', `Avancement ${entier(progres / 10)} %`], pourquoi };
 }
