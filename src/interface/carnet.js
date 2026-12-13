@@ -51,7 +51,7 @@ import {
   JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, tenuDe,
 } from './lecteur-trame.js';
 import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
-import { APARTES, CONSEILS } from './textes/eveil.js';
+import { APARTES, CONSEILS, LIGNES_PAGE } from './textes/eveil.js';
 import {
   GENRES, GENRES_ANNONCE, GENRES_INTENTION, TYPES_STRUCTURE, ST_NUMERO, ST_TYPE, ST_ETAT, ST_LARGEUR, ST_LIGNES, TB_APERCU_CRAN, sursisDe,
 } from './lecteur-trame.js';
@@ -118,7 +118,7 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
     sortis.add(cle);
     // un conseil nouveau remplace celui qui attendait sa reprise
     if (voix === 'conseil') for (let k = file.length - 1; k >= 0; k--) if (file[k].reprise) file.splice(k, 1);
-    file.push({ cle, voix, texte: voix === 'aparte' ? APARTES[cle] : CONSEILS[cle], arrivee: temps, ...(puce ? { puce } : {}),
+    file.push({ cle, voix, texte: voix === 'aparte' ? APARTES[cle] ?? LIGNES_PAGE[cle] : CONSEILS[cle], arrivee: temps, ...(puce ? { puce } : {}),
       ...(CONSEILS_CARNET.includes(cle) ? { carnet: true } : {}) });
   }
   // Un conseil s'efface (§ 5.3, colonne « Effacé ») : il quitte la file s'il n'est pas sorti ou attend sa reprise ; s'il est
@@ -295,6 +295,16 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 
     /** La ligne affichée à l'instant donné (null : aucune). */
     avancer,
+    /**
+     * (Décision 94 f du J3, lot I2b) Un événement d'interface, qui ne vient pas de la trame (`{ type, raison }`, publié par
+     * le portail du fil, portail.js) : `filIndisponible` entre dans la file une fois par partie, en ligne à durée fixe
+     * (voix « aparté », texte de LIGNES_PAGE). Rend vrai si l'événement est connu du carnet.
+     */
+    evenement(e, temps) {
+      if (!e || e.type !== 'filIndisponible') return false;
+      mettre('filIndisponible', 'aparte', temps);
+      return true;
+    },
     /**
      * La ligne affichée : `{ cle, voix: 'aparte' | 'conseil', texte, debut, fin, puce?, reprise?, carnet? }` (puce : celle
      * du premier Tronc ; fin vaut Infinity pour un conseil qui attend son événement ; reprise : un conseil revenu après un

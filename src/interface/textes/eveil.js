@@ -29,6 +29,15 @@ export const APARTES = gele({
   inerte: 'Boîte 7 inerte ce matin. Je réensemence.',
 });
 
+/**
+ * (Décision 94 f du J3, lot I2b) Les lignes de la page, par clé : dites par le carnet du J1 (carnet.js, `evenement`) aux
+ * événements d'interface, qui ne viennent pas de la trame. `filIndisponible` : le fil de la logique ne s'est pas ouvert,
+ * la logique tourne au fil principal (portail.js, décision 12 du J3). Texte : Choix du lot I2b, porté au directeur.
+ */
+export const LIGNES_PAGE = gele({
+  filIndisponible: 'Le calcul reste sur la page : l’image peut ralentir.',
+});
+
 /** Les conseils, par clé : ceux du § 5.3 dans son ordre (voix de l'instinct), puis les deux gestes (voix du carnet). */
 export const CONSEILS = gele({
   appel: 'Glisse depuis ton corps vers un flocon.',

@@ -478,6 +478,8 @@ async function demarrer() {
   function commencer() {
     enJeu = true;
     carnet.commencer(temps);
+    // (décision 94 f du J3, lot I2b) les événements du portail (filIndisponible), publiés avant la partie : au carnet du J1
+    if (typeof carnet.evenement === 'function') for (const e of evenementsFil) carnet.evenement(e, temps);
     regler(horloge, BANC ? vitesseBanc() : 1);
     // (J2) la sauvegarde à l'entrée du lieu (§ 4.6)
     if (J2 && sauverPeriodique) enreg.sauver(P).catch(() => {});
