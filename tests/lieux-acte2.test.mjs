@@ -82,7 +82,9 @@ test('J3-60 (1) : un lieu de l\'acte I garde ses 2 jetons (JETONS_ACTE_I) ; Éve
 test('J3-60 (2) : verifierLieu accepte les champs neufs du § 2.1 (sel, lumière, gué, Phage, étendue, raids, départ pré-simulé)', () => {
   const d = lieuActe2({
     sel: { zones: [{ x0: 40, y0: 60, x1: 50, y1: 70 }], valeur10: 10 },
-    lumiere: [{ x0: 60, y0: 30, x1: 70, y1: 40, valeur10: 20 }],
+    // (refondu au lot R34b, décision 104 g : verifierLieu refuse une lumière valeur10 > 10 (lum = valeur10/10 dans
+    // [0 ; 1], partie 2 § 2.3) ; forme d'avant, du lot L1 : « lumiere: [{ x0: 60, y0: 30, x1: 70, y1: 40, valeur10: 20 }] »)
+    lumiere: [{ x0: 60, y0: 30, x1: 70, y1: 40, valeur10: 10 }],
     gue: { x: 52, y: 70 }, phage: { source: [{ x: 40, y: 40 }, { x: 41, y: 40 }, { x: 42, y: 40 }] },
     etendue: { souches: [2, 3], facteur10: 20 }, raids: { desRonde: 3 }, plafond: [120, 60],
     // (refondu au lot C3, J3-11 : le journal a le format de journal(partie), une liste [{ tic, commande }] ; ancienne
@@ -117,6 +119,17 @@ test('J3-60 (2) : verifierLieu refuse, en français, ce que le § 2.1 interdit',
   // un objectif des types 7 à 12 n'est permis qu'à l'acte II
   const a1 = lireJSON('eveil'); a1.objectif = { type: 'sortie', zone: { cx: 52, cy: 52, rayon: 42 } };
   assert.throws(() => verifierLieu(a1), /lieu : objectif sortie à l'acte 1 \(types 7 à 12 : acte II\)/);
+});
+
+// (lot R34b, décision 104 g : verifierLieu refuse une lumière valeur10 > 10, comme chargerLieu le faisait déjà par
+// poserLumiereLieu ; lum = valeur10/10 dans [0 ; 1], partie 2 § 2.3)
+test('J3-60 (2, décision 104 g) : verifierLieu refuse une lumière valeur10 > 10 (11, 20), et chargerLieu de même ; 0 et 10 passent', () => {
+  for (const v of [11, 20]) {
+    const d = lieuActe2({ lumiere: [{ x0: 60, y0: 30, x1: 70, y1: 40, valeur10: v }] });
+    assert.throws(() => verifierLieu(d), new RegExp(`lieu : lumière : valeur10 ${v} \\(un entier de 0 à 10\\)`), `valeur10 ${v}`);
+    assert.throws(() => chargerLieu(d), new RegExp(`lumière : valeur10 ${v}`), `valeur10 ${v} (au chargement)`);
+  }
+  for (const v of [0, 10]) assert.equal(verifierLieu(lieuActe2({ lumiere: [{ x0: 60, y0: 30, x1: 70, y1: 40, valeur10: v }] })), true, `valeur10 ${v}`);
 });
 
 test('J3-60 (4) : aucune métrique ne nomme une notion ni une aide (clés et valeurs de objectif et objectifVariante)', () => {
