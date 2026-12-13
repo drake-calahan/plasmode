@@ -6,7 +6,8 @@
 // un gué au centre (60, 60) (monde.etatJ2.lieu.gue, comme le chargeur le pose). Elle relève par graine, sur T tics :
 // - les cellules et la biomasse vivante des deux organismes, et la part du duel de l'organisme 1 (règle de l'arène du
 //   J2, comme tools/sondes/carmin-r2.mjs) ;
-// - le sucre de lumière du Lichen (la somme des apporte[0] du monde : la scène n'a pas d'autre apport) ;
+// - le sucre de lumière du Lichen, compté à part (Σ 0,0015·m·lum de ses cellules de m ≥ 0,5, m lu au début du tic,
+//   comme l'essai J3-21 (2)) et apporte[0] du monde à la fin (égal au sucre si la scène n'a pas d'autre apport) ;
 // - les coupes de la garde du gué (télégraphes de coupe du Lichen), leurs actions (entailles ou coupes du Lichen) et
 //   ses refus publiés ; aux premières décisions de ses pouls, combien avaient un jeton libre ;
 // - le plus fort calibre D d'une arête du joueur et le plus grand nombre de ses arêtes de D ≥ 0,5·Dmax (le seuil de la
@@ -59,12 +60,13 @@ function jouer(graine) {
   monde.etatJ2.lieu.gue = { x: GUE.x, y: GUE.y };
   const script = creerJoueurIntentions(monde, j), parGenre = {}, seuil = 0.5 * j.P.Dmax;
   let coupesGue = 0, actionsGue = 0, refus = 0, morsures = 0, devorer = 0, actions = 0, poulsDecisions = 0, poulsJetonLibre = 0;
-  let maxD = 0, maxVeines = 0;
+  let maxD = 0, maxVeines = 0, sucre = 0;
   const per = b.P.periodePouls;
   for (let t = 0; t < opts.tics; t++) {
     script.tic();
     const tic = monde.tic, decide = tic % 10 === PHASE_RIVALES;
     if (tic % per === PHASE_RIVALES && b.n > 0) { poulsDecisions++; if (jetonDans(b, LIBRE) >= 0) poulsJetonLibre++; }
+    for (let a = 0; a < b.n; a++) { const i = b.liste[a], m = monde.m[i]; if (m >= 0.5) sucre += 0.0015 * m * monde.lumiere[i]; }
     monde.evenements.length = 0;
     avancer(monde);
     for (const e of monde.evenements) {
@@ -93,7 +95,7 @@ function jouer(graine) {
   return {
     graine, tics: opts.tics, lichen: estLichen(b), periode2: per,
     cellules1: n1, cellules2: n2, biomasse1: +b1.toFixed(6), biomasse2: +b2.toFixed(6), part1: part(n1, n2, b1, b2),
-    sucre2: +monde.apporte[0].toFixed(6), coupesGue, actionsGue, refus2: refus, poulsDecisions, poulsJetonLibre,
+    sucre2: +sucre.toFixed(6), apporte: +monde.apporte[0].toFixed(6), coupesGue, actionsGue, refus2: refus, poulsDecisions, poulsJetonLibre,
     maxDJoueur: +maxD.toFixed(1), seuilVeine: seuil, maxVeinesJoueur: maxVeines,
     morsures2: morsures, devorer2: devorer, actions2: actions, parGenre2: parGenre, empreinte: empreinteMonde(monde),
   };
