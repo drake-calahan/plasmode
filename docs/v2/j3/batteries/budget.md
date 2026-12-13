@@ -65,6 +65,8 @@ Deux chiffres, nommés partout :
 | I2 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-i2.md § 5 et § 6) : au moins 0,9 heure-cœur sous charge, estimée des durées notées (une suite complète, 752 s réel à 3 processus de `node --test` ; une boucle d'essai sans fin, environ 15 min à 1 processus, tuée ; journaux-j2, 65 s) plus deux passes de tools/sondes/mutations-i2.mjs non chronométrées, non comptée au plafond des runs | 0 | 0 | — |
 | I2 (corrections après contre-épreuve) | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-i2.md § 7) : ≈ 0,7 heure-cœur sous charge, mesurée des temps processeur notés (une suite complète, 12 min 33 s réel, 36 min 20 s de processeur ; une passe de tools/sondes/mutations-i2.mjs, 53 s réel, 1 min 27 s de processeur ; essais ciblés et sondes, quelques secondes chacun), non comptée au plafond des runs | 0 | 0 | — |
 | **I2** | | | | | | **0** | **0** | — |
+| I2 (seconde partie, I2b) | — (aucun run) | j3 | — | 0 | projection écrite avant toute poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-i2b.md § 5) : ≈ 1,2 heure-cœur sous charge, estimée des temps des commandes (une suite complète, voir § 6 de lot-i2b.md ; une passe de tools/sondes/mutations-i2b.mjs, 13 mutations ; essais ciblés, de quelques secondes à 30 s chacun ; npm run verifier-ecran, 2,5 s), non comptée au plafond des runs | 0 | 0 | — |
+| **I2 (seconde partie)** | | | | | | **0** | **0** | — |
 | C3 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-c3.md § 6) : ≈ 0,6 heure-cœur sous charge, estimées des durées des commandes × processus, non comptées | 0 | 0 | — |
 | **C3** | | | | | | **0** | **0** | — |
 | C4 | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail (décision 76 i) : aucune poussée vers essais/** ni batteries/** ; J3-13 (a) (deux passes de la suite, dans le fil et sur le fil principal), J3-13 (b), J3-14 (c) et J3-15 (a) se jouent au conteneur, sous `nice -n 19`, au plus 2 processus lourds : 0 heure-cœur au plafond ; travail local estimé à ≈ 1,5 heure-cœur sous charge, non compté ; relevé en fin de lot : ≈ 4,7 heures-cœur locales (deux passes de tests-fil --comparer, dont une arrêtée sans résultat, npm test, bancs), non comptées (lot-c4.md § 6) | 0 | 0 | — |
@@ -83,12 +85,12 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 12/12/2026 (après T5, C1c, C2, C1d, T6, I1, C1e, I1b, E1 et ses corrections, E1b, L1, A1, I2 et ses corrections ; C1, T3, C2, C1d, T6, I1, C1e, I1b, E1, E1b, L1, A1 et I2 n'ont lancé aucun run)
+## Cumul au 13/12/2026 (après T5, C1c, C2, C1d, T6, I1, C1e, I1b, E1 et ses corrections, E1b, L1, A1, I2 et ses corrections, C3, C4, I2b ; C1, T3, C2, C1d, T6, I1, C1e, I1b, E1, E1b, L1, A1, I2, C3, C4 et I2b n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 32,50 (24,69 avant T2 ; 1,762 au run 48811256206 de T2 ; 4,383 au run 48877706546 de T4 ; 1,673 au run 48905713030 de T5) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3 et C4) |
+| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b, E1, corrections comprises, E1b, L1, A1 et I2, corrections comprises, C3, C4 et I2b) |
 | Plafond de premier passage (décision 49) | 219 |
