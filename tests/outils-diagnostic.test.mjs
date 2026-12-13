@@ -1032,3 +1032,46 @@ test('fumée : tools/sondes/lichen-r3.mjs (lot R3) joue une graine de duelMiroir
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/lichen-r3.mjs', '--tics', '0']).status, 2);
 });
+
+// Lot R4 du J3 (le Phage) : les mutations du lot (tools/sondes/mutations-r4.mjs, sur le modèle de mutations-r3.mjs ; la
+// partie 2 § 6.1 nomme « f_i ôté de q_e », P1) et la sonde de jeu dont lot-r4.md cite les chiffres
+// (tools/sondes/phage-r4.mjs ; décisions 78 f et 86 j). Hors réseau : --verifier compte chaque motif dans les sources (1
+// attendu), sans rien muter ; la sonde joue une graine, 240 tics, avec et sans le Sphincter.
+// Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se
+// trouve plus ; le dépôt lui-même accepté ; un usage faux accepté ; la sonde qui ne lit plus ses lectures (--litterale,
+// --sans-facteur) ou ne rend plus son bilan.
+test('fumée : tools/sondes/mutations-r4.mjs (lot R4) porte P1 à P16, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 16 }, (_, k) => `P${k + 1}`));
+  assert.match(l[0].nom, /f_i ôté de q_e/, 'P1 : la mutation nommée par la partie 2 § 6.1');
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r4.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r4.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r4.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/phage-r4.mjs (lot R4) joue une graine de scenePhage, avec et sans Sphincter, et rend une ligne par partie et un bilan', () => {
+  const r = noeud(['tools/sondes/phage-r4.mjs', '--graines', '1-1', '--tics', '240', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [t, s, b] = lignesJson(r);
+  assert.equal(t.graine, 1); assert.equal(t.sphincter, false); assert.equal(s.sphincter, true); assert.equal(t.tics, 240);
+  assert.equal(t.litterale, 0); assert.equal(t.facteurG, 1);
+  assert.ok(t.mortsPhage >= 3, `des morts du Phage : ${t.mortsPhage}`);
+  assert.ok(t.mortPhageP > 0, 'la ligne « Mort par Phage » compte du P');
+  assert.ok(t.pireMatiere <= 1e-12, `matière : ${t.pireMatiere}`);
+  for (const c of ['aval', 'avalTic', 'max', 'min', 'ticsHors', 'evenements', 'mortPhageS', 'cellules', 'flux20', 'ms']) assert.equal(typeof t[c], 'number', c);
+  assert.equal(b.bilan, true); assert.equal(b.graines, 1);
+  for (const c of ['point5', 'avalMaxSphincter', 'temoinAuDessus', 'ticsHors', 'maxIota', 'minIota', 'mortsPhage', 'pireMatiere', 'flux20Temoin', 'flux20Sphincter', 'ms']) assert.equal(typeof b[c], 'number', c);
+  const l = lignesJson(noeud(['tools/sondes/phage-r4.mjs', '--graines', '1-1', '--tics', '30', '--litterale', '--sans-facteur', '--json']));
+  assert.equal(l[0].litterale, 1); assert.equal(l[0].facteurG, 0, 'les lectures se choisissent');
+  assert.equal(noeud(['tools/sondes/phage-r4.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/sondes/phage-r4.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/phage-r4.mjs', '--tics', '0']).status, 2);
+});
