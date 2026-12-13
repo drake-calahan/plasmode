@@ -3,7 +3,10 @@
 // gardée » (L1) ; L2 à L17 portent chacune sur une autre règle livrée : le sucre de lumière (seuil de biomasse, apport,
 // réserve, une fois par tic), Épargner sans calcul et jamais Dévorer, la garde du gué (Pacte, jeton à la décision et à
 // l'échéance, départage, seuil de veine, une fois par pouls, sans acceptation), le pouls de 120 tics et le chargeur des
-// lieux (lumière, gué).
+// lieux (lumière, gué). L18 à L21 viennent des corrections de contre-r3 (mutations C2, C5, C7 et défaut M1 de la
+// contre-épreuve) : la garde avant le sort, la notion coupe lue à la décision, la case du télégraphe arrondie dans la
+// trame, et la commande couper qui ne doit jamais atteindre la coupe du gué ; L10 et L14 suivent l'entrée propre
+// couperDuGue (formes d'avant : « { c.gue = false; continue; } » et « if (c.gue !== true && !acceptee(…)) »).
 //
 // Usage : node tools/sondes/mutations-r3.mjs <copie> [--json] [--seules=L1,L2,…]
 //         node tools/sondes/mutations-r3.mjs <dépôt> --verifier [--json]
@@ -33,16 +36,26 @@ const MUTATIONS = [
   ['L8', 'la garde du gué sous Pacte', RIVALE, 'if (sousPacte(monde, o) || ', 'if (', R3],
   ['L9', 'la garde sans jeton libre à la décision', RIVALE, 'sousPacte(monde, o) || jetonDans(org, LIBRE) < 0 || ', 'sousPacte(monde, o) || ', R3],
   ['L10', "sans jeton à l'échéance, le refus est publié", RIVALE,
-    "      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) { c.gue = false; continue; }\n", '', R3],
+    "      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) continue;\n", '', R3],
   ['L11', 'le départage par indice inversé', LICHEN, '(d === bd && e < best)', '(d === bd && e > best)', R3],
   ['L12', 'la veine sans seuil de calibre', LICHEN, 'D[e] < seuil) continue;', 'D[e] < 0) continue;', R3],
   ['L13', 'la garde à chaque décision, et non une fois par pouls', RIVALE,
     'monde.tic % per !== PHASE_RIVALES) return false;', 'monde.tic % 10 !== PHASE_RIVALES) return false;', R3],
   ['L14', 'la coupe du gué soumise à l\'acceptation', 'src/logique/coupe.js',
-    'if (c.gue !== true && !acceptee(monde, T, org, c))', 'if (!acceptee(monde, T, org, c))', R3],
+    'if (!regleDuLieu && !acceptee(monde, T, org, c))', 'if (!acceptee(monde, T, org, c))', R3],
   ['L15', 'le Lichen bat toutes les 60 tics', 'src/logique/rivales/carmin.js', 'const per = DONNEES_RIVALES.lichen.periode;', 'const per = 60;', R3],
   ['L16', 'le chargeur ne pose pas la lumière', CHARGER, '  if (d.lumiere !== undefined) poserLumiereLieu(monde, d.lumiere);\n', '', R3],
   ['L17', 'le chargeur ne pose pas le gué', CHARGER, '  if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };\n', '', R3],
+  // corrections de contre-r3 (docs/v2/j3/contre-r3.md) : les mutations C2, C5, C7 de la contre-épreuve, et M1
+  ['L18', "le sort d'un cœur à merci passe avant la garde du gué (C2 de contre-r3)", RIVALE,
+    '  if (gardeDuGue(monde, o, org, T, ch)) return;', '  if (merciDe(monde, o, 1) === null && gardeDuGue(monde, o, org, T, ch)) return;', R3],
+  ['L19', 'la garde ne lit pas la notion coupe à la décision (C5 de contre-r3)', RIVALE,
+    "jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe') || enAttente", 'jetonDans(org, LIBRE) < 0 || enAttente', R3],
+  ['L20', 'la trame lit la case du télégraphe sans arrondi (C7 de contre-r3)', 'src/logique/trame.js',
+    'revele[Math.floor(t.y) * W + Math.floor(t.x)] !== 1', 'revele[t.y * W + t.x] !== 1', R3],
+  ['L21', 'la commande couper atteint la coupe du gué par un champ gue (M1 de contre-r3)', 'src/logique/coupe.js',
+    'export function couperEtranger(monde, c) { coupeEtrangere(monde, c, false); }',
+    'export function couperEtranger(monde, c) { coupeEtrangere(monde, c, c.gue === true); }', R3],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
