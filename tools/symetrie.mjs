@@ -17,7 +17,9 @@ for (let a = 0; a < args.length; a++) {
 const surcharges = {};
 if (o.sansBruit) surcharges.wBruit = 0;
 if (o.tolerance !== null) surcharges.tolerance = o.tolerance;
-const { monde, orgs } = sceneDuelMiroir({ graine: o.graine, bruitLongueur: o.b, regles: { structures: false }, surcharges });
+// (souche2: 1 — lot R1 du J3 : la souche 3, sans règle propre au J2, est Carmin et a ses poids ; les deux rivales restent
+// sauvages, comme l'annonce l'en-tête)
+const { monde, orgs } = sceneDuelMiroir({ graine: o.graine, bruitLongueur: o.b, regles: { structures: false }, surcharges, souche2: 1 });
 for (const g of orgs) { g.joueur = false; g.etatJ2.rivale = true; }
 if (o.sansTaches) for (let g = 0; g < monde.etatJ2.sansTache.length; g++) monde.etatJ2.sansTache[g] = 1;
 

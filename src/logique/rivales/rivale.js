@@ -38,6 +38,13 @@
 //   ≥ 1 et aucune Poussée en cours.
 // - L'« indice de cible » du départage est l'indice de la cellule visée (y·L + x) ; pour Rétracter, le numéro de la
 //   structure ; pour un cran, sa valeur.
+//
+// Lot R1 du J3 (partie 2 § 2.1, § 2.5, § 2.7) : trois souches (Azur 2, Carmin 3, Lichen 4) ont leurs poids ; les
+// adversaires d'une rivale sont le joueur et toutes les autres rivales vivantes (adversairesDe). Morsure et coupe
+// étrangère sont candidates sur chacun, chacun avec ses 8 Morsures et ses 32 coupes (4 et 4 à H ≤ −5 envers le
+// joueur : l'Humeur, envers l'organisme 1, ne restreint que les cibles du joueur ; entre rivales elle vaut 0) ; le sort
+// d'un cœur à merci porte sur le premier adversaire, par numéro croissant, dont elle tient un cœur, avec g_P = 20 envers
+// une rivale.
 
 import { DONNEES_RIVALES } from './donnees.js';
 import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from './estimateurs.js';
@@ -57,19 +64,27 @@ import { poserGisement } from '../sol.js';
 import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
 
 const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIVALES.telegraphe;
-const CANDIDATS_MAX = 128, MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
+// (CANDIDATS_MAX : 128 pour un adversaire — le plafond du J2 —, plus 40 par adversaire de plus, ses 8 Morsures et ses 32
+// coupes, lot R1 du J3 ; DEBUT_LIBRE : le début de la part de T.liste qui sert de liste de passage, inchangé)
+const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
+const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 const POIDS = new Map();
 
 /** La phase (tic mod 10) où toutes les rivales décident (décision 44 du directeur, § 0.9). */
 export const PHASE_RIVALES = 2;
 
-/** Les poids w_p de la rivale (Float64Array(5), ordre V, E, P, R, F), ceux de sa souche. */
+// les souches qui ont leurs poids (partie 2 § 2.1 du J3) ; toute autre prend ceux de la souche sauvage
+const SOUCHES = [DONNEES_RIVALES.azur, DONNEES_RIVALES.carmin, DONNEES_RIVALES.lichen, DONNEES_RIVALES.sauvage];
+
+/** Les poids w_p de la rivale (Float64Array(5), ordre V, E, P, R, F), ceux de sa souche (2 Azur, 3 Carmin, 4 Lichen). */
 export function poidsRivale(org) {
   const s = org.etatJ2.souche | 0;
   let w = POIDS.get(s);
   if (w) return w;
-  const P = (s === DONNEES_RIVALES.azur.souche ? DONNEES_RIVALES.azur : DONNEES_RIVALES.sauvage).poids;
+  let D = DONNEES_RIVALES.sauvage;
+  for (let a = 0; a < SOUCHES.length; a++) if (SOUCHES[a].souche === s) { D = SOUCHES[a]; break; }
+  const P = D.poids;
   w = Float64Array.of(P.voracite, P.expansion, P.prudence, P.rancune, P.flair);
   POIDS.set(s, w);
   return w;
@@ -121,7 +136,7 @@ function travail(monde) {
   if (T) return T;
   const N = monde.N;
   T = monde.travail.rivale = {
-    candidats: Array.from({ length: CANDIDATS_MAX }, nouveauCandidat), n: 0, g: new Float64Array(5),
+    candidats: Array.from({ length: CANDIDATS_MAX }, nouveauCandidat), n: 0, g: new Float64Array(5), adv: new Int32Array(ORGANISMES_MAX + 1),
     marque: new Uint8Array(N), liste: new Int32Array(N), cle: new Float64Array(N),
     structsR: [], t: { cx: 0, cy: 0, rayon: 0, classe: 0 }, gs: new Float64Array(3),
     // Ponts vus (coupe étrangère) : Tarjan itératif sur les cellules vues du joueur, puis les morceaux de cellules de coupe
@@ -177,12 +192,25 @@ function coeurVu(monde, org, q) {
   return best;
 }
 
-// l'adversaire de la rivale o : le joueur (organisme 1) ; pour une rivale à la place de l'organisme 1 (duelMiroir à deux
-// rivales), l'organisme 2 (Choix) ; 0 s'il n'est pas vivant
-function adversaireDe(monde, o) {
-  const q = o === 1 ? 2 : 1, O = monde.organismes;
-  return q < O.length && O[q].n > 0 ? q : 0;
+/**
+ * Les adversaires de la rivale r (partie 2 § 2.5 du J3) : le joueur (organisme 1) et toutes les autres rivales vivantes,
+ * par numéro croissant ; un organisme mort, ou vivant sans être ni le joueur ni une rivale, n'en est pas un. Pour une
+ * rivale à la place de l'organisme 1 (duelMiroir à deux rivales, lot R du J2), l'autre rivale. `sortie` (Int32Array de
+ * ORGANISMES_MAX + 1 au moins) reçoit leurs numéros ; rend leur nombre. Sans allocation.
+ */
+export function adversairesDe(monde, r, sortie) {
+  const O = monde.organismes;
+  let n = 0;
+  for (let q = 1; q < O.length; q++) {
+    if (q === r || O[q].n === 0) continue;
+    if (q === 1 || estRivale(monde, q)) sortie[n++] = q;
+  }
+  return n;
 }
+
+// l'Humeur de la rivale org envers l'adversaire q : son Humeur (envers l'organisme 1) pour le joueur, 0 entre rivales
+// (partie 2 § 2.7 du J3)
+const humeurEnvers = (org, q) => (q === 1 && org.humeur ? org.humeur[0] : 0);
 
 /**
  * Calcule les candidats de la rivale o (et leur U) : rend leur nombre ; la liste est listeCandidats(monde). d_r est
@@ -199,7 +227,7 @@ function calculerCandidats(monde, o) {
   const T = travail(monde), org = monde.organismes[o], L = monde.L, E = org.etat, w = poidsRivale(org), g = T.g;
   T.n = 0;
   preparerEstimateurs(monde, o);
-  const libre = jetonDans(org, LIBRE) >= 0, q = adversaireDe(monde, o), H = org.humeur ? org.humeur[0] : 0, revele = org.revele;
+  const libre = jetonDans(org, LIBRE) >= 0, revele = org.revele, adv = T.adv, nAdv = adversairesDe(monde, o, adv);
   const { proprio, mur, territoire, voisin } = monde;
   // Appels
   if (libre && notionOuverte(monde, 'appel')) {
@@ -222,11 +250,11 @@ function calculerCandidats(monde, o) {
       for (let d = 0; d < 8; d++) {
         const j = i + voisin[d];
         if (marque[j] || mur[j] || proprio[j] !== 0 || territoire[j] === o || !ouvert(monde, i, d)) continue;
-        marque[j] = 1; T.liste[CANDIDATS_MAX + nm++] = j;
+        marque[j] = 1; T.liste[DEBUT_LIBRE + nm++] = j;
       }
     }
     for (let a = 0; a < nm; a++) {
-      const j = T.liste[CANDIDATS_MAX + a]; marque[j] = 0;
+      const j = T.liste[DEBUT_LIBRE + a]; marque[j] = 0;
       const x = j % L, y = (j - x) / L;
       nb = garder(liste, cle, nb, ETENDUES_MAX, j, -comptageHors(monde, o, x, y));
     }
@@ -241,8 +269,9 @@ function calculerCandidats(monde, o) {
       ajouter(T, G.appelFlair, k, t.cx, t.cy, i); nt++;
     }
   }
-  // Morsure : cellules vues du joueur au contact de r
-  if (q !== 0 && libre && notionOuverte(monde, 'morsure') && !enAttente(org, G.morsure)) {
+  // Morsure : cellules vues de chaque adversaire au contact de r (lot R1 du J3 : chaque adversaire, son Humeur à lui)
+  if (nAdv > 0 && libre && notionOuverte(monde, 'morsure') && !enAttente(org, G.morsure)) for (let b = 0; b < nAdv; b++) {
+    const q = adv[b], H = humeurEnvers(org, q);
     const h = coeurVu(monde, org, q), hx = h % L, hy = (h - hx) / L, m = H <= -5 ? MORSURES_COEUR : MORSURES_MAX;
     const liste = T.liste, cle = T.cle, marque = T.marque, ol = org.liste, on = org.n;
     let n = 0, nv = 0;
@@ -251,18 +280,20 @@ function calculerCandidats(monde, o) {
       for (let d = 0; d < 8; d++) {
         const j = i + voisin[d];
         if (marque[j] || proprio[j] !== q || revele[j] === 0 || !ouvert(monde, i, d)) continue;
-        marque[j] = 1; T.liste[CANDIDATS_MAX + nv++] = j;
+        marque[j] = 1; T.liste[DEBUT_LIBRE + nv++] = j;
       }
     }
     for (let a = 0; a < nv; a++) {
-      const j = T.liste[CANDIDATS_MAX + a]; marque[j] = 0;
+      const j = T.liste[DEBUT_LIBRE + a]; marque[j] = 0;
       const x = j % L, y = (j - x) / L, k = h < 0 ? 0 : (x - hx) * (x - hx) + (y - hy) * (y - hy);
       n = garder(liste, cle, n, m, j, k);
     }
     for (let a = 0; a < n; a++) { const j = liste[a], x = j % L; ajouter(T, G.morsure, q, x, (j - x) / L, j); }
   }
-  // coupe étrangère : à travers chaque Pont vu du joueur (reconnu sur ses cellules vues), parmi les coupes acceptables
-  if (q !== 0 && libre && notionOuverte(monde, 'coupe') && !enAttente(org, G.coupeEtrangere)) {
+  // coupe étrangère : à travers chaque Pont vu de chaque adversaire (reconnu sur ses cellules vues), parmi les coupes
+  // acceptables
+  if (nAdv > 0 && libre && notionOuverte(monde, 'coupe') && !enAttente(org, G.coupeEtrangere)) for (let b = 0; b < nAdv; b++) {
+    const q = adv[b], H = humeurEnvers(org, q);
     const np = pontsVus(monde, org, q, T), h = coeurVu(monde, org, q), hx = h % L, hy = (h - hx) / L;
     const liste = T.liste, cle = T.cle, m = H <= -5 ? MORSURES_COEUR : COUPES_MAX;
     let nc = 0;
@@ -433,15 +464,16 @@ function rIso(monde, org, T) {
 }
 
 /**
- * Le sort d'un cœur du joueur q à merci de la rivale r (§ 3.10.6) : g_V = 0,75 × les cellules vues de q + son trésor S ;
- * g_R = la matière que q a prise à r dans le lieu ; g_P = 20 + 10·max(0 ; H). Elle dévore si w_V·g_V + w_R·g_R ≥ w_P·g_P.
+ * Le sort d'un cœur de l'adversaire q à merci de la rivale r (§ 3.10.6) : g_V = 0,75 × les cellules vues de q + son trésor S ;
+ * g_R = la matière que q a prise à r dans le lieu ; g_P = 20 + 10·max(0 ; H), H l'Humeur de r envers le joueur si q
+ * est le joueur, 0 si q est une rivale (partie 2 § 2.7 du J3). Elle dévore si w_V·g_V + w_R·g_R ≥ w_P·g_P.
  * `sortie` (Float64Array(3)) reçoit g_V, g_R, g_P ; rend 'devorer' ou 'epargner'.
  */
 export function sortDuCoeur(monde, r, q, sortie) {
   const org = monde.organismes[r], Q = monde.organismes[q], w = poidsRivale(org), revele = org.revele, liste = Q.liste;
   let vues = 0; for (let a = 0; a < Q.n; a++) vues += revele[liste[a]];
   let tresor = 0; const cs = Q.etat.coeurs; for (let k = 0; k < cs.length; k++) tresor += cs[k].tresor[0];
-  const H = org.humeur ? org.humeur[0] : 0;
+  const H = humeurEnvers(org, q);
   sortie[0] = 0.75 * vues + tresor; sortie[1] = org.etatJ2.prise; sortie[2] = 20 + 10 * Math.max(0, H);
   return w[0] * sortie[0] + w[3] * sortie[1] >= w[2] * sortie[2] ? 'devorer' : 'epargner';
 }
@@ -574,8 +606,11 @@ export function deciderRivales(monde, sortie) {
 // la décision de la rivale o, sans rien appliquer : remplit son choix `ch` (genre 0 : rien) et sa feuille
 function decider(monde, o, org, T, ch) {
   ch.genre = 0; ch.sort = 0;
-  // le sort d'un cœur à merci (si une ligne de télégraphe est libre pour l'annoncer)
-  const q = adversaireDe(monde, o), m = q !== 0 ? merciDe(monde, o, q) : null;
+  // le sort d'un cœur à merci (si une ligne de télégraphe est libre pour l'annoncer) : la merci du premier adversaire,
+  // par numéro croissant, dont elle tient un cœur (lot R1 du J3)
+  const adv = T.adv, nAdv = adversairesDe(monde, o, adv);
+  let q = 0, m = null;
+  for (let b = 0; b < nAdv && m === null; b++) { m = merciDe(monde, o, adv[b]); if (m !== null) q = adv[b]; }
   // (décision 61 : le sort suit les actes du lieu ; l'acte de la formule fermé, l'autre le remplace s'il est ouvert ; aucun
   // des deux ouvert, aucun sort)
   const ouvertD = m !== null ? acteOuvert(monde, 'devorer') : false, ouvertE = m !== null ? acteOuvert(monde, 'epargner') : false;

@@ -13,6 +13,10 @@ export const DONNEES_RIVALES = gel({
     // battement de 6 s (tics)
     periode: 60,
   }),
+  // Carmin et le Lichen (lot R1 du J3, partie 2 § 2.1) : la table des souches ; Carmin bat toutes les 3 s, le Lichen
+  // toutes les 12 s
+  carmin: gel({ souche: 3, poids: gel({ voracite: 1.4, expansion: 0.8, prudence: 0.3, rancune: 1.2, flair: 0.6 }), periode: 30 }),
+  lichen: gel({ souche: 4, poids: gel({ voracite: 0.8, expansion: 0.6, prudence: 1.4, rancune: 0, flair: 0.6 }), periode: 120 }),
   // une rivale de la souche sauvage (souche 1 ; duelMiroir à deux rivales, tâche 6) : poids égaux (Choix : la révision 3
   // ne donne pas de poids à la souche sauvage ; question au directeur)
   sauvage: gel({ souche: 1, poids: gel({ voracite: 1, expansion: 1, prudence: 1, rancune: 1, flair: 1 }), periode: 60 }),
@@ -40,4 +44,11 @@ export const DONNEES_RIVALES = gel({
   }),
   // télégraphe : délai entre la décision et l'effet (tics)
   telegraphe: 60,
+  // les données du J3 (partie 2 § 5.1 ; posées au lot R1, lues aux lots R5, R7 et R9) :
+  // raid : la Poussée du raid (S), les jetons qu'il prend, sa durée et son annonce (tics)
+  raid: gel({ poussee: 120, jetons: 3, duree: 360, annonce: 180 }),
+  // fusion : le contact ami qui l'ouvre (pouls) et les cellules d'un lien
+  fusion: gel({ contactAmi: 5, cellules: 3 }),
+  // Troc : les tailles d'une offre, le plafond d'Humeur, l'ouverture (tics), les parts d'excès et de manque, la part libre
+  troc: gel({ tailles: gel([20, 40, 80]), plafondHumeur: 3, ouverture: 180, exces: 0.8, manque: 0.5, partLibre: 0.5 }),
 });

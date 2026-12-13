@@ -36,6 +36,15 @@ export const OBSERVATEUR = Object.freeze({ ronde: 1800, lignes: 64, couloir: 15,
 
 const LOIN = 0x3fffffff;
 
+/**
+ * Ajoute n à la vigilance de la ronde (monde.etatJ2.vigilanceAPorter, état déclaré), que la fin de ronde du laborantin
+ * ajoute à ses points, comme les +4 d'un Dévorer, puis remet à 0 (lot R1 du J3 ; contrat de la partie 2 § 5.1 pour la
+ * partie 1 : une colonie vidée y passe +2, retenue.js). Sans laborantin, l'accumulateur n'est pas lu.
+ */
+export function vigilance(monde, n) {
+  monde.etatJ2.vigilanceAPorter += n;
+}
+
 /** L'octant (0 à 7) du vecteur (dx, dy), sans angle : floor(θ/45°), θ = atan2(dy, dx) dans [0°, 360°) ; (0, 0) : 0. */
 export function octant(dx, dy) {
   if (dy > 0 || (dy === 0 && dx > 0)) {
@@ -540,9 +549,11 @@ function laborantin(monde, O, org, tic) {
   let tous = 0; const orgs = monde.organismes;
   for (let o = 1; o < orgs.length; o++) tous += orgs[o].n;
   const den = tous > O.refLieu ? tous : O.refLieu;
+  // (lot R1 du J3 : la vigilance de la ronde, partie 2 § 5.1 ; lue et remise à 0 avec les dévorés)
   const part = Math.floor(100 * org.n / (12 * den)), extraction = Math.floor(A.extraction[0] / 30 / 25), devores = 4 * O.devoresAPorter;
-  O.devoresAPorter = 0;
-  O.points = Math.floor(O.points / 2) + part + extraction + devores;
+  const vig = monde.etatJ2.vigilanceAPorter;
+  O.devoresAPorter = 0; monde.etatJ2.vigilanceAPorter = 0;
+  O.points = Math.floor(O.points / 2) + part + extraction + devores + vig;
   // 3. niveau
   const nv = Math.floor(O.points / O.seuilNiveau);
   O.niveau = nv < O.plafond ? nv : O.plafond;

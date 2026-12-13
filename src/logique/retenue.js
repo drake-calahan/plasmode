@@ -25,6 +25,7 @@
 // où elle change le cran (décision 82 c du J3). apercuRetenue lit le même état.
 
 import { champOrganisme, publier, apresRestauration } from './monde.js';
+import { vigilance } from './observateur.js';
 
 /** Sous ce N, une colonie est vidée : elle devient un lysat stérile (§ 2.5). */
 export const SEUIL_LYSAT = 1e-6;
@@ -130,6 +131,8 @@ function repousser(monde, g, K) {
     monde.brule[f.k] += reste;
     monde.etatJ2.sterile[g] = 1;
     publier(monde, 'lysat', { gisement: g, k: f.k });
+    // partie 1 § 2.5 : « la Vigilance gagne +2 » (lot R1, par le contrat vigilance de la partie 2 § 5.1)
+    vigilance(monde, 2);
     return;
   }
   const dN = (r / 60) * N * (1 - N / K), part = dN / c;

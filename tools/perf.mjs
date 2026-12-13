@@ -29,6 +29,10 @@
 //     une partie de Premier contact ou de duelMiroir, par tranche de 1 000 cellules)
 //   node tools/perf.mjs --rivale [--decisions 300] [--executions 3]   (J2-12 g : une décision d'Azur de 5 000 cellules au
 //       contact d'un joueur de 2 000 cellules, K = 2, au moins 10 Ponts visibles, structures à jour ; lot R)
+//   node tools/perf.mjs --rivales [--decisions 1050] [--executions 3]   (J3-23 b, lot R1 : à trois souches, Azur et Carmin
+//       de 5 000 cellules au contact d'un joueur de 5 000 cellules et l'une de l'autre ; la décision de chaque rivale, des
+//       deux au même tic, et d'Azur seule à l'acte I sur la même scène sans Carmin, entrelacées ; une option inconnue
+//       sort en code 2)
 //   node tools/perf.mjs --copie [--graine 1] [--tics 4800] [--executions 3]   (§ 3.8 : copierEtat à Éveil, scripté d'Éveil,
 //       une copie à chaque fin de seconde, après 4 000 copies de chauffe hors partie ; médiane des exécutions par copie)
 //   node tools/perf.mjs --fil --scene grandCorps --K 2 --cellules 5000 [--chauffe 600] [--tics 600] [--executions 5]
@@ -323,13 +327,15 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--appels') o.appels = Number(suite());
   else if (v === '--sources') o.sources = Number(suite());
   else if (v === '--rivale') o.rivale = true;
+  else if (v === '--rivales') o.rivales = true;
   else if (v === '--expert') { o.expert = suite(); if (o.expert === 'azur' || o.expert === 'joueur') o.rivale = true; }
   else if (v === '--decisions') o.decisions = Number(suite());
-  else throw new Error(`perf : option inconnue ${v}`);
+  else { console.error(`perf : option inconnue ${v}`); process.exit(2); }
 }
 const params = Object.keys(o.surcharges).length ? ', paramètres ' + JSON.stringify(o.surcharges) : '';
 
 if (o.fil) await (await import('./perf-fil.mjs')).mesurerFil(o);
+else if (o.rivales) await mesurerRivales(o);
 else if (o.rivale) await mesurerRivale(o);
 else if (o.expert) await mesurerExpertPartie(o);
 else if (o.lieu || (o.sceneDonnee && ['contact', 'duelMiroir'].includes(o.scene))) await mesurerPartieJ2(o);
@@ -454,6 +460,98 @@ async function mesurerRivale(o) {
   console.log(JSON.stringify({ mesure: 'décision de rivale (J2-12 g)', protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire', azur: A.n, joueur: J.n, K: monde.K, pontsJoueur: ponts.length, pontsVus: vus,
     candidats: n, parGenre: genres, executions: E, decisions: N0 - 50, moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
     valide, sousCharge: !valide, tenu: valide && st.pire <= 1, charge: [ch0, charge()] }));
+}
+
+// ---------------------------------------------- jalon 3 : coût de la décision des rivales à trois souches (J3-23 b, lot R1)
+// Scène dessinée (le lieu L'étau n'existe pas avant le lot de ses données : la scène de --rivale élargie) : maille 220 × 160,
+// K = 2. Le joueur (organisme 1) : le tissu, le tronc en y = 82 et les 22 branches finies chacune par un grain en y = 96 de
+// --rivale (22 Ponts), son tissu complété par des rangées de x = 12 à 209 au-dessus de lui jusqu'à 5 000 cellules. Azur
+// (organisme 2, souche 2) : le bloc x = 10 à 109, y = 99 à 148 (5 000 cellules) ; Carmin (organisme 3, souche 3) : le bloc
+// x = 110 à 209, mêmes rangées (5 000 cellules) ; elles touchent les grains du joueur et l'une l'autre (x = 109 | 110).
+// Chaque rivale a un cœur au milieu de son bloc (trésor 10) ; territoires posés à la main sur les 6 rangées libres au-dessus
+// de chacune ; structures à jour (40 passes). Le témoin « Azur seule à l'acte I » : la même scène sans Carmin (un second
+// monde, le joueur seul adversaire d'Azur). Le raid (R9) et le Front commun (R5) n'existent pas encore : la sortie le dit
+// (raid, frontCommun : false) ; le critère est remesuré à R9.
+// Protocole D10 (§ 2.1 du cahier du J2, repris par le J3) : la même suite de `decisions` décisions (1 050 par défaut : 50 de
+// chauffe, puis les 1 000 du critère) est jouée `executions` fois (3) ; à chaque pas, entrelacés : la décision d'Azur, celle
+// de Carmin (deciderRivale), celle des deux au même tic (deciderRivales), celle d'Azur seule à l'acte I ; chacune part du
+// même état (jetons libérés, télégraphes et intentions vidés). Pour chaque décision, la médiane des exécutions, puis la
+// moyenne, le p99 et le pire. Verdict (J3-23 b : moyenne ≤ 1 ms et p99 ≤ 2 ms par rivale, deux au même tic ≤ 2 ms en
+// moyenne) seulement si la charge sur une minute relevée avant et après est ≤ 1,5 (voie 2 du § 2.1, « Temps », du cahier du
+// J3) ; sinon voie 4 : publié « sous charge », sans verdict (null). Le rapport à Azur seule (voie 3) est un garde-fou, sans
+// seuil.
+async function mesurerRivales(o) {
+  const { creerCorps: corps, naitre, nouveauCoeur } = await import('../src/logique/corps.js');
+  const { arete, VX, VY, ORGANISMES_MAX } = await import('../src/logique/monde.js');
+  const { passeStructures } = await import('../src/logique/structures/index.js');
+  const { deciderRivale, deciderRivales, candidatsRivale, listeCandidats, adversairesDe } = await import('../src/logique/rivales/rivale.js');
+  const N0 = o.decisions || 1050, E = o.executions || 3, CH = 50;
+  if (!(Number.isInteger(N0) && N0 > CH)) { console.error(`perf --rivales : --decisions ${o.decisions} (entier > ${CH})`); process.exit(2); }
+  const construire = avecCarmin => {
+    const monde = creerMonde({ largeur: 220, hauteur: 160, graine: 1, nutriments: 2 });
+    installerRegles(monde, { structures: {} });
+    const J = corps(monde, { nom: 'joueur', joueur: true, surcharges: { Dmax: 400 } }), A = corps(monde, { nom: 'azur' });
+    A.etatJ2.souche = 2; A.etatJ2.rivale = true;
+    const C = avecCarmin ? corps(monde, { nom: 'carmin' }) : null;
+    if (C) { C.etatJ2.souche = 3; C.etatJ2.rivale = true; }
+    const L = monde.L, vivant = (org, x, y) => { const i = y * L + x; if (!monde.proprio[i] && !monde.mur[i]) naitre(monde, org, i, 1); return i; };
+    const lier = (a, b, D) => { const dx = b % L - a % L, dy = ((b / L) | 0) - ((a / L) | 0); for (let k = 0; k < 8; k++) if (VX[k] === dx && VY[k] === dy) { const e = arete(monde, a, k); monde.D[e] = D; monde.Qm[0][e] = 1; return; } };
+    const veine = (x0, y0, x1, y1, D) => { let p = -1; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let t = 0; t <= n; t++) { const i = vivant(J, Math.round(x0 + (x1 - x0) * t / n), Math.round(y0 + (y1 - y0) * t / n)); if (p >= 0 && p !== i) lier(p, i, D); p = i; } };
+    const coeur = (org, x, y, tresor) => { const c = nouveauCoeur(monde.K); c.cellule = y * L + x; c.tresor[0] = tresor; org.etat.coeurs.push(c); };
+    for (let y = 58; y <= 81; y++) for (let x = 12; x <= 60; x++) vivant(J, x, y);
+    coeur(J, 36, 70, 0);
+    veine(36, 70, 36, 82, 200); veine(36, 82, 205, 82, 200);
+    for (let b = 0; b < 22; b++) {
+      const x = 20 + 8 * b; veine(x, 82, x, 95, 60);
+      poserGisement(monde, { k: 0, x, y: 96, rayon: 2, quantite: 50, richesse: 1.5, odorat: 0 });
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 4) vivant(J, x + dx, 96 + dy);
+    }
+    for (let y = 57; y >= 2 && J.n < 5000; y--) for (let x = 12; x <= 209 && J.n < 5000; x++) vivant(J, x, y);
+    for (let y = 99; y <= 148; y++) for (let x = 10; x <= 109; x++) vivant(A, x, y);
+    coeur(A, 60, 124, 10);
+    if (C) { for (let y = 99; y <= 148; y++) for (let x = 110; x <= 209; x++) vivant(C, x, y); coeur(C, 160, 124, 10); }
+    for (let y = 93; y <= 98; y++) for (let x = 10; x <= 209; x++) if (monde.proprio[y * L + x] === 0) monde.territoire[y * L + x] = x <= 109 || !C ? A.id : C.id;
+    for (let k = 0; k < 40; k++) { monde.tic += 10; passeStructures(monde); monde.evenements.length = 0; }
+    return { monde, J, A, C };
+  };
+  const trois = construire(true), un = construire(false);
+  const remettre = (...orgs) => { for (const R of orgs) { R.etat.intentions.length = 0; for (const j of R.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; } for (const t of R.etatJ2.telegraphes) { t.genre = 0; t.tEffet = -1; } } };
+  const s = new Int32Array(8), sTous = new Int32Array(8 * (ORGANISMES_MAX + 1));
+  const execs = { azur: [], carmin: [], deux: [], seule: [] };
+  const c0 = chargeMoyenne(), ch0 = charge();
+  for (let e = 0; e < E; e++) {
+    const d = { azur: new Float64Array(N0 - CH), carmin: new Float64Array(N0 - CH), deux: new Float64Array(N0 - CH), seule: new Float64Array(N0 - CH) };
+    for (let k = 0; k < N0; k++) {
+      const m = trois.monde, tic = 2 + 10 * k;
+      const chrono = (nom, f, monde) => { const t0 = performance.now(); f(); const t1 = performance.now(); monde.evenements.length = 0; if (k >= CH) d[nom][k - CH] = t1 - t0; };
+      remettre(trois.A, trois.C); m.tic = tic; chrono('azur', () => deciderRivale(m, trois.A.id, s), m);
+      remettre(trois.A, trois.C); m.tic = tic; chrono('carmin', () => deciderRivale(m, trois.C.id, s), m);
+      remettre(trois.A, trois.C); m.tic = tic; chrono('deux', () => deciderRivales(m, sTous), m);
+      remettre(un.A); un.monde.tic = tic; chrono('seule', () => deciderRivale(un.monde, un.A.id, s), un.monde);
+    }
+    for (const nom in d) execs[nom].push(d[nom]);
+  }
+  const c1 = chargeMoyenne(), ch1 = charge();
+  const stats = nom => { const st = statsTics(medianes(execs[nom])); return { decisions: N0 - CH, moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4) }; };
+  const candidats = (monde, R) => {
+    remettre(R); const n = candidatsRivale(monde, R.id), parGenre = {};
+    for (const k of listeCandidats(monde).slice(0, n)) parGenre[k.genre] = (parGenre[k.genre] || 0) + 1;
+    const adv = new Int32Array(ORGANISMES_MAX + 1), na = adversairesDe(monde, R.id, adv);
+    return { candidats: n, parGenre, adversaires: [...adv.subarray(0, na)] };
+  };
+  const rivales = [
+    { nom: 'azur', souche: 2, cellules: trois.A.n, ...stats('azur'), ...candidats(trois.monde, trois.A) },
+    { nom: 'carmin', souche: 3, cellules: trois.C.n, ...stats('carmin'), ...candidats(trois.monde, trois.C) },
+  ];
+  const deuxMemeTic = stats('deux'), azurSeuleActeI = { cellules: un.A.n, ...stats('seule'), ...candidats(un.monde, un.A) };
+  const calme = Math.max(c0, c1) <= 1.5;
+  const verdict = calme ? rivales.every(r => r.moyenneMs <= 1 && r.p99Ms <= 2) && deuxMemeTic.moyenneMs <= 2 : null;
+  console.log(JSON.stringify({ mesure: 'J3-23 (b) : décision des rivales à trois souches', protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire ; entrelacé',
+    scene: 'dessinée (220 × 160, K = 2), sans L\'étau', souches: 3, raid: false, frontCommun: false, K: trois.monde.K,
+    cellules: { joueur: trois.J.n, azur: trois.A.n, carmin: trois.C.n }, executions: E, chauffe: CH,
+    rivales, deuxMemeTic, azurSeuleActeI, rapportAzur: +(rivales[0].moyenneMs / azurSeuleActeI.moyenneMs).toFixed(3),
+    seuils: { moyenneMs: 1, p99Ms: 2, deuxMemeTicMs: 2 }, charge: [+c0.toFixed(2), +c1.toFixed(2)], chargeTexte: [ch0, ch1],
+    voie: calme ? 2 : 4, sousCharge: !calme, verdict, date: new Date().toISOString() }));
 }
 
 // ------------------------------------------------- jalon 2 : coût d'une décision de l'expert (J2-43 g, lot L, tâche 4)

@@ -286,6 +286,9 @@ export function etatMondeJ2(monde) {
     // copiées du lieu par configurerObservateur : rayon et durée (0, pas d'intervention), perte de P × perte10/10 ; à
     // part de l'observateur, pour que celui de La lampe garde son empreinte
     interventions: { selRayon: 0, selDuree: 0, abRayon: 0, abDuree: 0, abPerte10: 10 },
+    // la vigilance de la ronde (lot R1 du J3, partie 2 § 5.1 : vigilance(monde, n), observateur.js), lue et remise à 0 par
+    // la fin de ronde du laborantin ; à part de l'observateur, pour que celui de La lampe garde son empreinte ; à 0, neutre
+    vigilanceAPorter: 0,
     sorti: nombres(monde.K),
     poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1 })),
     mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
