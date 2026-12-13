@@ -433,8 +433,9 @@ s = φ*⁺/(K½ + φ*⁺) ; 0 en jeu).
 **Le périssable** (si la perte de la cellule est > 0) : `perte`·dt de la part positive du contenu mobile et de la
 réserve brûle (`cumul.perissable`), après la correction ; la perte de la cellule est celle de l'organisme (`perte` : 0 pour
 S, 0,0174 par seconde pour P, soit 9,9 % par pouls, 0 pour M ; `PERTE_PAR_K`), changée cellule par cellule par le point
-d'appel `tauxPerte` (Citerne 0,0085, antibiotique 0,052 : `PERISSABLE` ; tissu.js, `perteCellule` ; J3-01, cahier du
-jalon 3, partie 1 § 2.1). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines). À la fin de `transporter`,
+d'appel `tauxPerte` (antibiotique 0,052 : `PERISSABLE` ; tissu.js, `perteCellule` ; J3-01, cahier du jalon 3, partie 1
+§ 2.1), après la Citerne active (0,0085 pour P, qui suit la notion ouverte et non le chargeur : `perteComposee`, décision
+98 j du J3, § 3.21). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines). À la fin de `transporter`,
 après tous les organismes, `perirHorsTissu` (perir.js) fait périr de même le chantier de chaque cellule et le trésor de
 chaque cœur (à la perte de la cellule du cœur), au brûlé et à `cumul.perissable` (à `pertesDelie` aussi pour une
 cellule d'un corps délié) ; le tissu ne périt jamais.
@@ -1236,7 +1237,7 @@ Fusion (`offrirGreffe`) est acquise, marquée gratuite (`greffeOfferte`, bit n �
 monte pas le plafond du cœur) et passe en attente si rien n'attend, dans la première case vide (`caseLibre`) ; exclue, elle
 est refusée et publiée. Une greffe choisie à la pioche va aussi à `caseLibre`.
 
-### 3.21 Les sites d'organe, Nourrir d'abord, la Citerne et le Sphincter (`organes/`, jalon 3, lot E4)
+### 3.21 Les sites d'organe, Nourrir d'abord, la Citerne, le Sphincter et la Bouche (`organes/`, jalon 3, lots E4 et E4b)
 
 L'organisme 1 tient `sitesOrgane` (Float64, 32 lignes de 32 colonnes) et `sitesOrganeCellules` (Int32, 32 × 128 : l'empreinte
 de chaque site), champs déclarés du J3 (`organes/sites-organe.js`). À chaque fin de pouls, après `etapeExpression`,
@@ -1250,22 +1251,34 @@ de chaque site), champs déclarés du J3 (`organes/sites-organe.js`). À chaque 
   vocations (3 si un score dépasse 0,9 ; à égalité, le plus petit code) ;
 - d'un site voué, compte la part construite (cellules vivantes de l'empreinte au tissu organe, en ‰), l'active à 800 ‰
   (`organeActif`) et l'étiole après 5 pouls de suite sous 0,3 sur le score de sa vocation (`organeEtiole`, définitif).
-Les scores sont écrits par la passe des structures de l'organisme 1 (`structures/scores.js`) : part = le plus fort débit
-d'une arête d'une cellule vivante de l'empreinte rapporté au débit puisé ; ρ_src = part ; ρ_pont = part sur un Pont, une
+Les scores sont écrits par la passe des structures de l'organisme 1 (`structures/scores.js`) : ρ_src est la part du flux
+entrant du site qui vient des gisements (conception, révision 3, l. 396 ; décision 98 a du J3, lot E4b) : sur chaque
+arête d'une cellule vivante de l'empreinte hors gisement (une receveuse) vers une cellule du corps qui n'en est pas une, la
+part positive du flux lissé Qm qui entre dans la receveuse, sommée sur les nutriments ; ρ_src = ce qui vient d'une cellule
+sur gisement / tout l'entrant (0 sans entrant). part = le plus fort débit
+d'une arête d'une cellule vivante de l'empreinte rapporté au débit puisé ; ρ_pont = part sur un Pont, une
 Charnière ou un Isthme ; ρ_moy = min(1 ; (degré − 1)/2)·min(1 ; part/0,25) (degré 3 pour une Fourche, les branches d'un
 Plexus ou d'une Étoile) ; ρ_jar et ρ_enc valent 0 (lot E4b). `vouer {org, site, carte}` (16) pose la vocation d'un site mûr :
 ses cellules demandent le tissu organe (`typeCible`, payé au chantier), et le site est verrouillé 300 tics ; refus 31 « site
 pas mûr », 6 « verrou », 5 « invalide ». Nourrir d'abord est `appeler {typeAppel: 'soin'}` sur une cellule du corps : une
 épingle de type 3 qui prend un jeton, n'attire pas les pointes et n'est jamais atteinte, jusqu'à `rappeler`. Les tableaux
-des effets (`monde.travail.organes`, refaits par `refaireOrganes` après chaque changement, une restauration ou une copie) :
-- `plancher` : dans un organe actif ou un site sous soin, la biomasse visée est au moins 0,8 (tissu.js) ;
-- `citerne` : dans une Citerne active, la perte de P est 0,0085 au lieu de 0,0174 (point d'appel `tauxPerte`, posé par le
-  chargeur dans un lieu qui ouvre `citerne`) ; mordue au contact, la cellule cède en plus la moitié de son stock mobile
-  restant, partagée comme la Morsure (contact.js) ;
-- `facteurG` : g_e × min(fG_i, fG_j) dans le transport et les veines, fG = 0,02 dans un Sphincter actif fermé, 0,8 ouvert, 1
-  ailleurs ; `fermer` (17) et `ouvrir` (18) basculent un Sphincter actif, 60 tics au moins entre deux bascules (« verrou »).
-Restent au lot E4b : Citerne C × 4 et fu × 1,2, le Cœur relais, la Bouche, le Jardin et l'Enclos (leurs notions ne sont pas
-connues des règles : leurs vocations ne sont jamais offertes).
+des effets (`monde.travail.organes`, refaits par `refaireOrganes` après chaque changement, une restauration ou une copie,
+et à chaque fin de pouls). Un organe actif n'agit que sur les cellules de tissu organe de son site, celles de son
+organisme (décision 98 h du J3) ; l'épingle de soin agit sur toute l'empreinte :
+- `plancher` : seulement sous Nourrir d'abord (une épingle de soin sur le site), la biomasse visée est au moins 0,8
+  (tissu.js ; décision 98 g du J3 : plus dans un organe actif sans soin) ;
+- `citerne` : dans une Citerne active, la perte de P est 0,0085 au lieu de 0,0174 (`perteComposee` de tissu.js, dès que
+  la notion `citerne` est ouverte et sans point d'appel : décision 98 j du J3) et l'entretien u0·m·fu y a fu = 1,2 ;
+  mordue au contact, à chaque pas de contact où elle perd Δm (lettre du § 31 ; tic ≡ 1), la cellule cède en plus la
+  moitié de son stock mobile restant, partagée comme la Morsure (contact.js ; décision 98 f du J3) ;
+- `facteurG` : g_e × min(fG_i, fG_j) dans le transport et les veines (décision 98 i : gardé par un essai des veines), fG
+  = 0,02 dans un Sphincter actif fermé, 0,8 ouvert, 1 ailleurs ; `fermer` (17) et `ouvrir` (18) basculent un Sphincter
+  actif, 60 tics au moins entre deux bascules (« verrou ») ;
+- `fu`, `absorption`, `paroi` (lot E4b) : dans une Bouche active, l'entretien u0·m·fu (et uT·m·fu) a fu = 1,3,
+  l'absorption du sol est multipliée par 1,5 (transport.js) et la paroi du contact par 0,7 (contact.js : la tenue R) ; la
+  notion `bouche` est connue des règles à l'acte II (`NOTIONS_ACTE_II`, commandes.js).
+Restent après le lot E4b : Citerne C × 4, le Cœur relais, le Jardin et l'Enclos, ρ_jar et ρ_enc (leurs notions relais,
+jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais offertes).
 
 ## 4. Les commandes (`commandes.js`)
 
