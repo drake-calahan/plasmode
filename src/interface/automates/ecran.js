@@ -373,7 +373,10 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       const e = controle.etat();
       // (J2) une décision au tic 0, aux fins de pouls et quand la pioche est ouverte : l'écran n'est observé qu'alors
       if (gestesJ2 && !decide(vue.tic) && !e.pioche) return 0;
-      const o = observer(vue, { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null, j2 });
+      // (J3, contre-épreuve d'I2b, m7) l'écran complet, comme le contrôle le connaît : le fantôme en attente, les notions et
+      // aides du lieu, le nutriment choisi au bandeau (partie 5 § 5.1)
+      const o = observer(vue, { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null, j2,
+        fantome: e.fantome, notions, nutriment: e.nutriment });
       deciderLieu(o, decisions);
       // (J2) les seules notions ouvertes : une décision d'une notion fermée n'est pas jouée
       // (la pioche n'est pas une notion : elle se joue toujours)
