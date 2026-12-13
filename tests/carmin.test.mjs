@@ -31,6 +31,7 @@ import { nouveauCoeur } from '../src/logique/corps.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { SOUCHE_CARMIN, estCarmin, marquerRivale } from '../src/logique/rivales/carmin.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
+import { creerPartie } from '../src/jeu/partie.js';
 
 const duel = (o = {}) => sceneDuelMiroir({ graine: 1, carmin: true, ...o });
 
@@ -162,4 +163,15 @@ test('J3-20 : marquerRivale pose la souche et le drapeau ; elle ne touche pas au
   assert.equal(b.P.periodePouls, 60); assert.equal(b.P.refractaire, 30);
   assert.throws(() => sceneDuelMiroir({ graine: 1, souche2: 1, carmin: true }), RangeError);
   assert.throws(() => sceneDuelMiroir({ graine: 1, carmin: 1 }), RangeError);
+});
+
+// (décision 102 i du cahier du J3, mineur m1 de contre-r2.md : l'option carmin de la source duelMiroir de partie.js
+// n'était gardée par aucun essai ; la mutation MD de tools/sondes/mutations-r2.mjs la retire)
+test('J3-20 (partie) : creerPartie({ scene: \'duelMiroir\', carmin }) : avec carmin, l\'organisme 2 est Carmin (pouls 30) ; sans, la souche 3 du J2 (pouls 60)', () => {
+  const P = creerPartie({ scene: 'duelMiroir', carmin: true }, { graine: 1 }), b = P.monde.organismes[2];
+  assert.equal(estCarmin(b), true, 'carmin: true : l\'organisme 2 est Carmin');
+  assert.equal(b.P.periodePouls, 30); assert.equal(b.P.refractaire, 15);
+  const Q = creerPartie({ scene: 'duelMiroir', carmin: false }, { graine: 1 }), c = Q.monde.organismes[2];
+  assert.equal(estCarmin(c), false, 'carmin: false : la souche 3 du J2, sans règle propre');
+  assert.equal(c.etatJ2.souche, 3); assert.equal(c.P.periodePouls, 60);
 });
