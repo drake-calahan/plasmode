@@ -997,8 +997,11 @@ test('fumée : tools/sondes/mutations-r3.mjs (lot R3) porte L1 à L17, trouve ch
   const r = noeud(['tools/sondes/mutations-r3.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), Array.from({ length: 17 }, (_, k) => `L${k + 1}`));
+  // (refondu aux corrections de contre-r3 : L18 à L21 ajoutées, les mutations C2, C5, C7 et M1 de la contre-épreuve ;
+  // forme d'avant : « Array.from({ length: 17 }, (_, k) => `L${k + 1}`) »)
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 21 }, (_, k) => `L${k + 1}`));
   assert.match(l[0].nom, /Morsure du Lichen gardée/, 'L1 : la mutation nommée par la partie 2 § 6.1');
+  assert.match(l[20].nom, /commande couper/, 'L21 : la commande couper atteint la coupe du gué (M1 de contre-r3)');
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
