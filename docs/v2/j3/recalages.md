@@ -16,6 +16,14 @@ Mode d'emploi :
 
 Au lot L1, aucun lieu de l'acte II n'est livré : les deux tableaux sont vides.
 
+Tableau « Leviers » (lot L2, tâche 1) : la tâche de relevé d'un lieu y déclare ses leviers du § 3 de la partie 4, dans
+leur ordre : le numéro (« (directeur) » pour une règle de lieu, § 8.2), les clés de données qu'il change (« — » pour une
+règle), son pas et sa borne, sa condition, la décision. L'outil refuse un levier de données sans clé, un levier directeur
+qui ne cite ni sa décision ni « au directeur », un levier déclaré deux fois ; pour un lieu livré qui déclare ses leviers,
+une ligne de recalage qui nomme un levier non déclaré ou une clé hors de son levier. Les leviers de Le dédale sont lus par
+`tools/verif-dedale.mjs` (`--prochain`) et éprouvés par `tests/verif-dedale.test.mjs` (1). Le dédale n'est pas livré : sa
+ligne au tableau « Livraisons » vient de la tâche 2 du lot L2 (Scripté et parade jusqu'à J3-68).
+
 ## Livraisons
 
 | Lieu | Commit de livraison | Décision |
@@ -25,3 +33,12 @@ Au lot L1, aucun lieu de l'acte II n'est livré : les deux tableaux sont vides.
 
 | Lieu | Levier | Clé | Avant | Après | Essai | Graines | Verdict | Décision |
 |---|---|---|---|---|---|---|---|---|
+
+## Leviers
+
+| Lieu | Levier | Clés | Pas et borne | Condition | Décision |
+|---|---|---|---|---|---|
+| dedale | 1 | `murs.anneaux[2].breches[0].y0`, `murs.anneaux[2].breches[0].y1` | la brèche de l'anneau C glisse de 2 rangées (y 70 à 74 → y 68 à 72, L0 151 → 150) ; borne : J3-60 (5), L0 de 150 à 158 pas, soit y0 68 seul (mesure du lot L2, `node tools/verif-dedale.mjs --longueurs`) ; au-delà, au directeur | J3-74 manque (r < 0,4) ou le Scripté sort après 11:00 | — |
+| dedale | 2 | `gisements[3].richesse10` | G3 de 20 à 25 (richesse 2,5), une fois | r < 0,4 alors que le corps tient G3 | — |
+| dedale | 3 (directeur) | — | prix d'un pas du cœur de 2 S à 1,5 S (règle, `PRIX_PAS_COEUR` de `src/logique/coeur.js`) | après les leviers 1 et 2, J3-74 ou J3-68 manque encore | au directeur (aucune décision au cahier ; docs/v2/j3/lot-l2-1.md) |
+| dedale | 4 (directeur) | — | règle du lieu `migrationBornee {cx, cy, rayon}` : la migration de faim du cœur de départ ne sort pas du disque (62, 62, 42) | J3-73 manque (le cœur de départ sort sans `deplacerCoeur`) ; décision 38 : seulement si J3-73 (c) manque | décision 38 |

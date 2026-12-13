@@ -33,6 +33,7 @@ import { goal } from '../src/logique/lieux/objectifs.js';
 import { coeurDeDepart } from '../src/logique/coeur.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { REGLAGES } from '../src/logique/parametres.js';
+import { lireRegistre, FICHIER_REGISTRE } from './verifier-recalages.mjs';
 
 /** Le lot qui livre les données de chaque lieu de l'acte II (§ 7.1). */
 export const LOT_DU_LIEU = Object.freeze({ dedale: 'L2', carmin: 'L3', fievre: 'L4', merdesel: 'L5', troiscoeurs: 'L6', etau: 'L7' });
@@ -46,8 +47,25 @@ export class RefusArene extends Error {}
 
 const cheminLieu = nom => fileURLToPath(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url));
 
-/** Le lieu `nom` de l'acte II a-t-il ses données ? */
+/** Le lieu `nom` de l'acte II a-t-il ses données ? (L'arène le joue alors : le relevé de son lot en a besoin.) */
 export const lieuChargeable = nom => existsSync(cheminLieu(nom));
+
+/**
+ * Le lieu `nom` de l'acte II est-il livré ? Ses données sont chargeables ET le tableau « Livraisons » du registre des
+ * recalages (docs/v2/j3/recalages.md, J3-84) porte sa ligne, que le lot de livraison écrit (partie 4 § 5 et § 8.3 : des
+ * données posées par la tâche 1 d'un lot ne livrent pas le lieu). `texte` : le registre (lu au dépôt par défaut).
+ * Choix du lot L2 (tâche 1), au directeur : `npm run verifier-ecran` (J3-100) lit ce prédicat et non plus lieuChargeable.
+ */
+export function lieuLivre(nom, { texte = null } = {}) {
+  if (!lieuChargeable(nom)) return false;
+  let t = texte;
+  if (t === null) {
+    const f = fileURLToPath(new URL(`../${FICHIER_REGISTRE}`, import.meta.url));
+    if (!existsSync(f)) return false;
+    t = readFileSync(f, 'utf8');
+  }
+  return lireRegistre(t).livraisons.some(l => l.lieu === nom);
+}
 
 /**
  * Les données du lieu `nom` de l'acte II (copie neuve) ; RefusArene pour un lieu inconnu, ou pas encore livré (ses

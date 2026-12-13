@@ -30,7 +30,7 @@ import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
-import { lieuChargeable, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
+import { lieuLivre, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
 import { lieuCouloir, creerPolitiqueCouloir } from './couloir-ecran.mjs';
 
 /**
@@ -149,7 +149,8 @@ export function commandesAbsentes(parties) {
 
 /**
  * Le cœur de `npm run verifier-ecran` : pour chaque lieu de `lieux` (LIEUX_ACTE_II), dans l'ordre :
- * - non livré (`livre(nom)` faux) : une ligne « pas encore livré », avec son lot ;
+ * - non livré (`livre(nom)` faux ; par défaut lieuLivre : données chargeables et ligne au tableau « Livraisons » du
+ *   registre des recalages, choix du lot L2) : une ligne « pas encore livré », avec son lot ;
  * - livré sans politique (`politiques[nom]` absente) : un manquement « politique écran absente » ;
  * - livré avec sa politique : `charger(nom)` donne ses données, `politiques[nom]({ graine, lieu: nom })` sa politique,
  *   partieEcranActe2 joue la partie de la graine `graine`, et chaque manquement de seuilsPartie est compté au lieu.
@@ -158,7 +159,7 @@ export function commandesAbsentes(parties) {
  * nonDecidees } (les commandes sans notion ouverte, et celles sans notion décidée) ;
  * chaque partie porte `nom` (le lieu, ou celui du substitut) et `substitut` (vrai pour le couloir).
  */
-export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuChargeable, charger = lireLieuActe2, politiques = POLITIQUES_ECRAN_ACTE2,
+export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuLivre, charger = lireLieuActe2, politiques = POLITIQUES_ECRAN_ACTE2,
   graine = 1, duree = null, substitut = null } = {}) {
   const parties = [], manquements = [], lignes = [];
   let livres = 0;
