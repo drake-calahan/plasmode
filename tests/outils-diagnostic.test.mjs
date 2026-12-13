@@ -845,3 +845,14 @@ test('fumée : tools/sondes/mutations-e4.mjs (lot E4) porte M1 à M12, trouve ch
   assert.equal(noeud(['tools/sondes/mutations-e4.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-e4.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
+
+// Lot E4 du J3 : la sonde des scores des sites (tools/sondes/scores-e4.mjs), dont lot-e4.md cite les relevés (§ 5).
+// Fumée : 600 tics de la scène de référence à l'acte II rendent une ligne JSON de la forme attendue ; un usage faux rend 2.
+test('fumée : tools/sondes/scores-e4.mjs (lot E4) rend une ligne JSON par graine et refuse un usage faux', () => {
+  const r = noeud(['tools/sondes/scores-e4.mjs', '--graines=7', '--tics=600', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [l] = lignesJson(r);
+  assert.equal(l.graine, 7); assert.equal(l.tics, 600);
+  for (const k of ['nes', 'premierMur', 'mursFin', 'src', 'pont', 'moy', 'cellules']) assert.ok(k in l, k);
+  assert.equal(noeud(['tools/sondes/scores-e4.mjs', '--inconnu']).status, 2);
+});
