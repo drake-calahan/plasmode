@@ -33,6 +33,7 @@
 // Les règles du contact jouent dans un lieu ou une scène du J2 (monde.etat.acte ≥ 1, comme le Lobe gras) : à l'acte 0, les
 // mondes du J1 à deux organismes gardent leur tic au bit près (Choix, signalé au directeur).
 
+import { PART_MORDUE } from './organes/organes.js';
 import { ORGANISMES_MAX, publier } from './monde.js';
 import { mourir } from './corps.js';
 import { evaluerMercis } from './traiter.js';
@@ -175,6 +176,7 @@ export function etapeContacts(monde) {
   const T = monde.travail, O = monde.organismes, nO = O.length, N = monde.N, K = monde.K, dt = monde.dt;
   const { proprio, voisin, m, vol } = monde, soucheDe = T.soucheDe, cF = T.cF, cK = T.cK, cA = T.cA, cDm = T.cDm, cQ = T.cQ;
   const contactN = monde.contactN, tenue = T.contactTenue, pression = T.contactPression, liste = T.cListe;
+  const ciO = T.organes.citerne;   // (les cellules des Citernes actives : lot E4 du J3, organes/organes.js)
   const kC = REGLAGE_CONTACT.kC, r0 = REGLAGE_CONTACT.r0, ePerte = REGLAGE_CONTACT.paroiPerte, paires = T.paires, LO = ORGANISMES_MAX + 1, sansK = (REGLAGE_CONTACT.force & 2) === 2 ? 1 : 0;
   contactN.fill(0); tenue.fill(0); pression.fill(0); paires.fill(0);
   // ---- phase 1 : forces propres, voisines étrangères, cellules au contact (par organisme croissant, liste dans l'ordre) ----
@@ -220,7 +222,13 @@ export function etapeContacts(monde) {
   for (let c = 0; c < nL; c++) {
     const j = liste[c], dm = cDm[j]; if (!(dm > 0)) continue;
     const P = O[proprio[j]].P, r = dm / m[j];
-    for (let k = 0; k < K; k++) cQ[k][j] = r * (P.composition[k] * m[j] + monde.mtEcart[k][j] + (P.capacite[k] * m[j] + P.capaciteVeine[k] * vol[j]) * monde.phi[k][j] + monde.provision[k][j]);
+    // (Citerne mordue, lot E4 du J3 : la cellule d'une Citerne active cède en plus la moitié de son stock mobile restant,
+    // partagée comme le reste ; 0 ailleurs)
+    const fc = ciO[j] === 1 ? PART_MORDUE : 0;
+    for (let k = 0; k < K; k++) {
+      const st = (P.capacite[k] * m[j] + P.capaciteVeine[k] * vol[j]) * monde.phi[k][j];
+      cQ[k][j] = r * (P.composition[k] * m[j] + monde.mtEcart[k][j] + st + monde.provision[k][j]) + fc * (1 - r) * st;
+    }
   }
   // retraits : le tissu, le stock mobile (la concentration suit la capacité), la réserve ; la moitié au sol
   for (let c = 0; c < nL; c++) {
@@ -228,7 +236,7 @@ export function etapeContacts(monde) {
     const org = O[proprio[j]], P = org.P, r = dm / m[j], mAvant = m[j], mApres = mAvant - dm, cx = org.etatJ2.contact;
     for (let k = 0; k < K; k++) {
       const Cav = P.capacite[k] * mAvant + P.capaciteVeine[k] * vol[j], Cap = P.capacite[k] * mApres + P.capaciteVeine[k] * vol[j];
-      const stock = Cav * monde.phi[k][j] * (1 - r);
+      const stock = Cav * monde.phi[k][j] * (1 - r) * (ciO[j] === 1 ? 1 - PART_MORDUE : 1);
       monde.phi[k][j] = Cap > 0 ? stock / Cap : 0;
       monde.provision[k][j] *= 1 - r;
       monde.mtEcart[k][j] *= 1 - r;   // (mt perd la part Δm/m, J3-02 : l'écart aussi)

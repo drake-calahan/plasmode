@@ -30,6 +30,7 @@
 // 20 à 35 sont écrits depuis l'état déclaré du J2 (monde.etatJ2, org.etatJ2 et les champs j2) ; le champ 22 n'est écrit
 // que par une trame republiée (partie.js, republierTrame : E.republiee), 0 dans la trame d'un tic.
 
+import { ecrireSitesTrame } from './organes/sites-organe.js';
 import {
   disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, PROPRIO_MUR, VIDE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES,
   ST_LIGNES, TR_LIGNES, TR_LARGEUR, EV_LIGNES, EVENEMENTS, COMMANDES, GENRES, TYPES_STRUCTURE, CLASSES_STRUCTURE, CAUSES_PERTE,
@@ -238,6 +239,11 @@ function coderJ2(E, e, T) {
     // lot C2, décision 73 (f) : a1 la cellule, a2 le type visé, a3 l'organisme ; celui du joueur seulement (la cellule
     // d'une autre souche peut être cachée par la pénombre : Choix du lot C2, porté au directeur)
     case 'typeEnAttente': if ((e.org | 0) === 1) ranger(E, T, e.cellule | 0, e.vise | 0, 1); break;
+    // lot E4 (partie 3 § 5) : les sites d'organe, ceux du joueur seulement (a1 le site, a3 l'organisme)
+    case 'siteNe': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.typeStructure | 0, 1); break;
+    case 'siteMur': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.cartes | 0, 1); break;
+    case 'voeu': case 'organeActif': case 'organeEtiole': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.vocation | 0, 1); break;
+    case 'sphincter': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.ferme | 0, 1); break;
     default: break;
   }
 }
@@ -442,7 +448,9 @@ function ecrireJ3(v, monde, org) {
     }
   }
   for (let r = 0; r < RE_LIGNES; r++) { const n = gi[GI_LARGEUR * r]; ecrireRetenueTrame(monde, org, n >= 0 ? n + 1 : 0, re, RE_LARGEUR * r); }
-  // 39 à 42 : réservés (lot I2, décision 89 b), à 0 depuis la création du tampon ; aucune écriture
+  // 39, 40 et 42 : réservés (lot I2, décision 89 b), à 0 depuis la création du tampon ; aucune écriture
+  // 41 : les sites d'organe du joueur (lot E4, partie 3 § 5 ; organes/sites-organe.js) ; −1 en colonne piste d'une ligne vide
+  ecrireSitesTrame(monde, org, v.sitesOrgane);
   // 43 : le sel sur les cases révélées au joueur (bit 7), round(100·hab) sur ses cellules vivantes (bits 0 à 6)
   const sh = v.selHab, sel = monde.sel, hab = monde.hab;
   if (org === null || sel === undefined || hab === undefined) { if (v.selHabVide !== true) { sh.fill(0); v.selHabVide = true; } }

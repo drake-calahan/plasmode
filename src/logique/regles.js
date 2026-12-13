@@ -53,6 +53,7 @@ import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
 import { installerRetenue, repousserColonies, calculerApercusRetenue } from './retenue.js';
+import { installerSitesOrgane, majSitesOrgane } from './organes/sites-organe.js';
 
 /**
  * Point d'appel naissancePermise (appels.js) : les deux règles de l'étape 9 (§ 3.2) qui l'occupent, sans en changer
@@ -106,6 +107,10 @@ export function installerRegles(monde, options = {}) {
   installerCorps(monde);
   // les colonies et la Retenue (retenue.js, lot C2 du jalon 3) : champs d'organisme retenue et retenueSuivi, travail
   installerRetenue(monde);
+  // les sites d'organe de l'acte II (organes/sites-organe.js ; cahier du J3, partie 3 § 2.8, lot E4) : champs d'organisme
+  // sitesOrgane et sitesOrganeCellules, tableaux des effets (facteurG, citerne, plancher) lus par le transport, les veines,
+  // le tissu et le contact
+  installerSitesOrgane(monde);
   // le sel et l'habituation de l'acte II (sel.js ; cahier du J3, partie 4 § 2.3, lot L1) : champs sel (sol) et hab
   installerSel(monde);
   installerPouls(monde);
@@ -198,8 +203,11 @@ function finDePouls(monde) {
   // J3-61 (cahier du J3, § 3.3, étape 19, en tête ; DA-7 : après le bilan) : l'habituation au sel (sel.js ; acte II)
   habituer(monde);
   etapeExpression(monde);
-  evaluerMarques(monde);
+  // les sites d'organe du joueur (lot E4 du J3, partie 3 § 5 : après etapeExpression) : naissance, maturité, siteMur,
+  // actif, étiolé ; les coûts des organes livrés (Citerne, Sphincter) sont l'entretien de leur tissu organe (tissu.js)
   const nO = monde.organismes.length, sortie = monde.travail.apercus;
+  if (nO > 1) majSitesOrgane(monde, monde.organismes[1]);
+  evaluerMarques(monde);
   for (let o = 1; o < nO; o++) calculerApercus(monde, o, sortie);
   // J3-06 : les aperçus de la Retenue écrits pour la trame (retenue.js ; § 3.3, étape 19)
   calculerApercusRetenue(monde);

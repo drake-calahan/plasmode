@@ -1,0 +1,83 @@
+// PLASMODE v2 — les mutations du lot E4 du J3 (lot-e4.md), versées au dépôt par les décisions 78 (f) et 86 (j) du cahier
+// du J3, sur le modèle de tools/sondes/mutations-e2.mjs. M1 est la mutation nommée par la partie 3 § 6.1 (« E4, maturité
+// qui baisse sous Nourrir d'abord ») ; M2 à M12, une par règle livrée : naissance à 300 tics, seuil et plancher de la
+// maturité, vocation fermée hors des cartes, refus du vœu (site pas mûr, verrou), activation à 80 %, étiolement à 5
+// pouls, perte de la Citerne, Citerne mordue, facteur du Sphincter.
+//
+// Usage : node tools/sondes/mutations-e4.mjs <copie> [--json] [--seules=M1,M2,…]
+//         node tools/sondes/mutations-e4.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Une mutation à la fois : son motif, unique dans son fichier, est remplacé ; les essais nommés tournent (node
+//   --test, dans la copie) ; le fichier est rendu à son texte d'avant. Rend, par mutation, le nombre d'essais et
+//   d'échecs, et `prise` (au moins un échec). --verifier : sans rien changer, compte chaque motif dans son fichier (1
+//   attendu) ; code 1 si un motif manque ou se répète. Code 1 aussi si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const E4 = ['tests/organes.test.mjs'];
+const SITES = 'src/logique/organes/sites-organe.js', VOUER = 'src/logique/organes/vouer.js';
+const MUTATIONS = [
+  ['M1', 'partie 3 § 6.1 : maturité qui baisse sous Nourrir d\'abord', SITES,
+    '  else if ((S[b + S_DRAPEAUX] & DR_SOIN) === 0) m = m > 0 ? m - 1 : 0;', '  else m = m > 0 ? m - 1 : 0;', E4],
+  ['M2', 'un site naît à 299 tics de suivi', SITES,
+    'if (tic - Pi[b + P_T0] < AGE_SITE ||', 'if (tic - Pi[b + P_T0] < AGE_SITE - 1 ||', E4],
+  ['M3', 'la maturité monte au-dessus de 0,5 seulement (0,5 compte pour −1)', SITES,
+    'if (meilleur >= SEUIL_MATURITE) m =', 'if (meilleur > SEUIL_MATURITE) m =', E4],
+  ['M4', 'la maturité sans plancher 0', SITES,
+    'm = m > 0 ? m - 1 : 0;', 'm = m - 1;', E4],
+  ['M5', 'une vocation fermée reste éligible (cartes, naissance)', SITES,
+    'return l.filter(v => ouvertes[v] === 1);', 'return l.slice();', E4],
+  ['M6', 'vouer sur un site pas mûr accepté', VOUER,
+    "  if (S[b + S_ETAT] !== ETATS_SITE.mur) return 'site pas mûr';\n", '', E4],
+  ['M7', 'le verrou de 5 pouls après un vœu ôté', VOUER,
+    "  if (S[b + S_VERROU] > monde.tic) return 'verrou';\n", '', E4],
+  ['M8', 'l\'organe actif à 79 % construit', SITES,
+    'construit >= 1000 * PART_ACTIF', 'construit >= 1000 * PART_ACTIF - 10', E4],
+  ['M9', 'l\'organe étiolé après 4 pouls sous 0,3', SITES,
+    'if (S[b + S_SOUS03] >= POULS_ETIOLE)', 'if (S[b + S_SOUS03] >= POULS_ETIOLE - 1)', E4],
+  ['M10', 'la Citerne garde la perte de P de l\'organisme', 'src/logique/organes/organes.js',
+    'return k === 1 && monde.travail.organes.citerne[i] === 1 ? PERTE_CITERNE : taux;', 'return taux;', E4],
+  ['M11', 'la Citerne mordue ne perd que sa part Δm/m', 'src/logique/contact.js',
+    'const fc = ciO[j] === 1 ? PART_MORDUE : 0;', 'const fc = 0;', E4],
+  ['M12', 'le facteur du Sphincter ôté du transport', 'src/logique/transport.js',
+    '* (fi < fj ? fi : fj), bj = pos[j];', ', bj = pos[j];', E4],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-e4.mjs <copie> [--json] [--seules=M1,M2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-e4 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    if (n !== 1) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}`);
+    continue;
+  }
+  writeFileSync(p, avant.replace(motif, () => remplacement));
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const lu = k => { const m = new RegExp(`^# ${k} (\\d+)$`, 'm').exec(r.stdout ?? ''); return m ? Number(m[1]) : -1; };
+  const echecs = lu('fail'), l = { id, nom, fichier, essais, motifs: 1, tests: lu('tests'), echecs, prise: echecs > 0, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 160)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${l.prise ? 'prise' : 'SURVIT'}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);

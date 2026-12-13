@@ -99,8 +99,9 @@ function plusProcheBloc(m, liste, dist, a, b) {
 export function recalculerAttrait(monde, org) {
   const c = monde.travail.cibles, L = monde.L, E = org.etat, liste = E.intentions;
   let n = 0;
-  // (une épingle de Morsure n'attire pas les pointes : le contact et son couloir font son effet)
-  for (let a = 0; a < liste.length; a++) if (liste[a].type !== TYPE_MORSURE) c[n++] = liste[a].y * L + liste[a].x;
+  // (une épingle de Morsure n'attire pas les pointes : le contact et son couloir font son effet ; une épingle de soin non
+  // plus, posée sur le corps : lot E4 du J3, Nourrir d'abord)
+  for (let a = 0; a < liste.length; a++) if ((liste[a].type !== TYPE_MORSURE) & (liste[a].type !== TYPE_SOIN)) c[n++] = liste[a].y * L + liste[a].x;
   if (E.visee >= 0) c[n++] = E.visee;
   calculerAttrait(monde, org, c, n);
 }
@@ -111,6 +112,12 @@ export const LIBRE = 0, PRIS = 1, IMMOBILISE = 2, VERROUILLE = 3;
 export const TYPE_GISEMENT = 1, TYPE_ETENDUE = 2;
 /** Type d'une épingle de Morsure (cahier du jalon 2, § 3.4) : elle porte aussi `cible`, la souche visée. */
 export const TYPE_MORSURE = 5;
+/**
+ * Type d'une épingle de soin, Nourrir d'abord (cahier du jalon 3, partie 3 § 2.8 ; lot E4 ; TYPES_EPINGLE.soin de la
+ * trame) : posée sur une cellule du corps, jamais atteinte, elle n'attire pas les pointes ; son jeton reste pris jusqu'à
+ * rappeler. Les sites d'organe la lisent (organes/sites-organe.js).
+ */
+export const TYPE_SOIN = 3;
 /** Causes d'une immobilisation (org.etatJ2.jetons[j].cause) : 1 Poussée, 2 coupe étrangère, 3 Morsure. */
 export const CAUSE_POUSSEE = 1, CAUSE_COUPE = 2, CAUSE_MORSURE = 3;
 /** Jetons d'un organisme à l'acte I (le seul du J1 ; les relais en ajoutent dès le J3). */
@@ -185,6 +192,20 @@ export function appelerEpingle(monde, org, x, y, type) {
   const j = jetonDans(org, LIBRE);
   if (j < 0) return -1;
   return poserEpingle(monde, org, j, x, y, type, monde.tic);
+}
+
+/**
+ * Appel de soin de `org` sur sa cellule (x, y), déjà validée, avec son premier jeton libre : l'épingle prend le numéro
+ * suivant et le jeton est pris (jamais atteinte : verifierIntentions l'ignore ; l'attrait ne change pas). @returns le
+ * numéro de l'épingle, ou -1 sans jeton libre (rien ne change).
+ */
+export function poserSoin(monde, org, x, y) {
+  const j = jetonDans(org, LIBRE);
+  if (j < 0) return -1;
+  const E = org.etat, n = ++E.numeroIntention, jeton = E.jetons[j];
+  jeton.etat = PRIS; jeton.fin = -1; jeton.x = -1; jeton.y = -1; jeton.type = 0;
+  E.intentions.push({ n, x: x | 0, y: y | 0, type: TYPE_SOIN, t0: monde.tic });
+  return n;
 }
 
 /** Lève l'épingle de numéro `n` : elle part, son jeton est verrouillé 60 tics. @returns false si elle n'existe pas. */
@@ -345,7 +366,8 @@ export function verifierIntentions(monde) {
     let retirees = 0;
     for (let a = 0; a < liste.length;) {
       const t = liste[a];
-      if (t.type === TYPE_MORSURE || proprio[t.y * L + t.x] !== id) { a++; continue; }   // une Morsure n'est jamais atteinte
+      // (une Morsure n'est jamais atteinte, un soin non plus : lot E4 du J3)
+      if (t.type === TYPE_MORSURE || t.type === TYPE_SOIN || proprio[t.y * L + t.x] !== id) { a++; continue; }
       retirerEpingle(org, a); retirees++;
       org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
       publier(monde, 'intentionAtteinte', { org: id, epingle: t.n, x: t.x, y: t.y });

@@ -317,6 +317,8 @@ function transporterOrganisme(monde, org) {
   // pas neutre : sinon la perte de l'organisme, org.P.perte[k], pour toute cellule)
   const fPerte = monde.appels === null || estNeutre(monde, 'tauxPerte') ? null : monde.appels.tauxPerte;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
+  // le facteur des Sphincters (lot E4 du J3, organes/organes.js) : g × min(fG_i, fG_j), 1 hors d'un Sphincter actif
+  const fG = T.organes.facteurG;
   if (T.identite.length < (id + 1) * 8 * K) { const t = new Float64Array(2 * (id + 1) * 8 * K); t.set(T.identite); T.identite = t; }
   const identite = T.identite, ecartB = E.bilan.ecart;
   const mutCD = MUTATIONS.creditDouble | 0, mutDO = MUTATIONS.debitOublie | 0, mutPD = MUTATIONS.phiEtoileDenominateur | 0;
@@ -339,7 +341,7 @@ function transporterOrganisme(monde, org) {
     for (let k = 0; k < 4; k++) {
       const j = i + voisin[2 * k], ca = i + pasX[2 * k], cb = i + pasY[2 * k], pa = proprio[ca], pb = proprio[cb];
       if ((proprio[j] !== id) | ((mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
-      const e = 4 * i + k, g = D[e] * inverseLongueur[e], bj = pos[j];
+      const fi = fG[i], fj = fG[j], e = 4 * i + k, g = D[e] * inverseLongueur[e] * (fi < fj ? fi : fj), bj = pos[j];
       ea[nE] = a; eb[nE] = bj; eg[nE] = g; nE++; sg[a] += g; sg[bj] += g;
     }
   }

@@ -22,6 +22,7 @@ import { estNeutre, modeJeu } from './appels.js';
 import { verserBrule } from './corps.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
+import { MC_ORGANE } from './organes/organes.js';
 import { COMPOSITIONS, entretienType, TISSUS_PASSIFS } from './parametres.js';
 
 // le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu), rempli puis lu
@@ -296,6 +297,8 @@ function tissuOrganisme(monde, org) {
   // la zone gelée de l'Horloge interne (lot E1 du J3, partie 3 § 2.2 ; regles-propres.js) : mC y est divisée par 2 ; sans
   // gel, un rectangle vide (calculé pour toute cellule, sans branche)
   const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
+  // le plancher des organes actifs et des sites sous Nourrir d'abord (lot E4 du J3, organes/organes.js) : mC ≥ 0,8
+  const plO = T.organes.plancher;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mAvant = m[i], delie = tDelie[i] >= 0;
     let entretient0 = e0, fD = fD0;
@@ -307,6 +310,7 @@ function tissuOrganisme(monde, org) {
     if (pI > 0) { const pim = pI * imx[i]; if (pim > t) t = pim; }
     // la cellule d'un cœur repu : au moins la cible d'une empreinte pleine
     const pc = repuIci[i] === 1 ? pI : 0; if (pc > t) t = pc;
+    const po = plO[i] === 1 ? MC_ORGANE : 0; if (po > t) t = po;
     if (t < mAlim) {   // sans court-circuit (un gisement épuisé ne désoptimise pas la fonction au bout de quelques minutes)
       let nourrie = false;
       for (let k = 0; k < K; k++) if ((gisement[i] !== 0) & (monde.reserve[k][i] > 0)) nourrie = true;

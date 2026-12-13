@@ -19,6 +19,7 @@ import { rangerSelection, refaireSelection } from './selection.js';
 import { lignesAutres, AU_LIGNES, AU_LARGEUR } from './autres.js';
 import { majSites, etatSites } from './sites.js';
 import { extraire } from './extraction.js';
+import { scoresSites } from './scores.js';
 import { tarjan, ossature, faces, corps } from './analyse.js';
 import { DETECTEURS } from './detecteurs.js';
 import { tableau, evenementsReseau } from './tableau.js';
@@ -142,6 +143,8 @@ function passeOrganisme(monde, X, org) {
   rangerTroncons(monde, X, org);
   // les structures visibles du joueur dans l'ordre de la Sélection, recopiées par la trame (champs 15 et 4 ; décision 59)
   if (org.id === 1) rangerSelection(X, org);
+  // les scores des sites d'organe du joueur (lot E4 du J3, partie 3 § 2.8 ; scores.js), en lisant sans écrire le monde
+  if (org.id === 1) scoresSites(monde, X, org);
 }
 
 /** Lignes des tronçons épais gardés par organisme (champ 16 de la trame), et valeurs par ligne. */

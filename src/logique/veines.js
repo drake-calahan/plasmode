@@ -36,6 +36,7 @@ function veinesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, id = org.id, liste = org.liste;
   const { proprio, voisin, mur, pasX, pasY, D, Q, empreinte, vol, usage, demiLongueur, inverseLongueur } = monde, Qm = monde.Qm, pF = P.poidsFlux;
+  const fG = monde.travail.organes.facteurG;   // (les Sphincters, lot E4 du J3 : organes/organes.js)
   const T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx, uA = T.usageAvant, phiFin = T.phiFin, kQ = dt / P.tauFluxNet;
   const kUp = dt / P.tauMonte, kDown = dt / P.tauDescend, kI = dt / P.tauMarquage, kO = dt / P.tauOubli, kImp = P.kEmpreinte, Dimp = P.Dempreinte;
   // (point d'appel bornesVeines du J2 : Dmax et Qh lus par l'étape, préremplis des valeurs de l'organisme ; appels.js)
@@ -63,7 +64,8 @@ function veinesOrganisme(monde, org) {
       // reste à 0, coupée quand elle s'est fermée ; monde.js, ouverte et fermerCoins)
       const j = i + voisin[2 * k], ca = i + pasX[2 * k], cb = i + pasY[2 * k], pa = proprio[ca], pb = proprio[cb];
       if ((proprio[j] !== id) | ((mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
-      const e = 4 * i + k, g = D[e] * inverseLongueur[e];
+      // (le facteur des Sphincters, lot E4 du J3 : comme dans le transport, g × min(fG_i, fG_j))
+      const fi = fG[i], fj = fG[j], e = 4 * i + k, g = D[e] * inverseLongueur[e] * (fi < fj ? fi : fj);
       let h8 = h80, iQh = iQh0;
       if (parCellule) {
         monde.appels.parametresCellule(monde, id, i, jc);

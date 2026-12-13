@@ -8,7 +8,9 @@
 
 import { executeur, publier, REFUS_COMMANDE_INCONNUE } from './monde.js';
 import { REGLAGES, VERROU_REGLAGE, appliquerReglage } from './parametres.js';
-import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
+import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, poserSoin, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
+import { vouerSite, basculerSphincter } from './organes/vouer.js';
+import { refaireOrganes } from './organes/sites-organe.js';
 import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './coupe.js';
 import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
@@ -32,6 +34,8 @@ export const RAISONS = Object.freeze({
   'trésor vide': 17, 'cible invalide': 18, 'pas de pioche': 19, 'expression en attente': 20,
   // J3 (cahier du jalon 3, § 3.2 ; partie 3 § 5.5, lot E2) : les raisons 21 à 28 de la partie 2 viennent avec leurs lots
   'greffe exclue': 29, 'allèle non acquis': 30,
+  // partie 3 § 5, lot E4 : vouer sur un site qui n'est pas mûr
+  'site pas mûr': 31,
 });
 /** Code de chaque commande dans l'événement refus de la trame (§ 3.6 ; J2 : 8 à 13, § 3.4) ; toute autre : 7. */
 export const COMMANDES = Object.freeze({
@@ -39,6 +43,8 @@ export const COMMANDES = Object.freeze({
   rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,
   // J3 (cahier du jalon 3, § 3.2) : la Retenue (lot C2)
   retenue: 14,
+  // J3, partie 3 § 5 (lot E4) : les sites d'organe
+  vouer: 16, fermer: 17, ouvrir: 18,
 });
 /**
  * Les notions qu'un lieu du J1 peut ouvrir (§ 3.4) : appel (appeler, remplacer, rappeler), coupe (couper, scènes d'essai),
@@ -58,12 +64,24 @@ export const NOTIONS_J2 = Object.freeze(['appel', 'cran', 'poussee', 'rendre', '
 export const NOTIONS_J3 = Object.freeze(['retenue']);
 /** Les notions que les règles connaissent : celles du J1, du J2 et celles de l'acte II déjà livrées. */
 const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3])]);
+/**
+ * Les notions de l'acte II connues des règles à l'acte II seulement (fermées dans tout monde de l'acte I, même quand il
+ * ouvre tout ou les nomme, comme deplacerCoeur, J3-83) : deplacerCoeur, et celles du lot E4 (partie 3 § 2.8) : soin
+ * (Nourrir d'abord), et les vocations livrées, citerne et sphincter. Les vocations relais, bouche, jardin et enclos
+ * viennent avec le lot E4b ; vouer est ouvert dès qu'une vocation l'est (VOCATIONS_NOTIONS).
+ */
+export const NOTIONS_ACTE_II = Object.freeze(['deplacerCoeur', 'soin', 'citerne', 'sphincter']);
+/** Les notions des vocations, dans l'ordre de leurs codes (organes/sites-organe.js, VOCATIONS). */
+export const VOCATIONS_NOTIONS = Object.freeze(['citerne', 'sphincter', 'relais', 'bouche', 'jardin', 'enclos']);
 
 /** La notion `notion` est-elle ouverte dans ce monde ? (monde.notions null : toutes celles que les règles connaissent) */
 export function notionOuverte(monde, notion) {
-  // (deplacerCoeur, J3-83 : une notion de l'acte II, connue des règles à l'acte II seulement ; fermée dans tout monde de
-  // l'acte I, même quand il ouvre tout ou la nomme, comme au J1)
-  const connue = NOTIONS_CONNUES.includes(notion) || (notion === 'deplacerCoeur' && monde.etat.acte >= 2);
+  // (vouer, lot E4 : ouvert dès qu'une vocation l'est ; un choix du cahier, partie 3 § 2.8, pour que l'ablation prive
+  // d'une vocation sans fermer les autres)
+  if (notion === 'vouer') return VOCATIONS_NOTIONS.some(n => notionOuverte(monde, n));
+  // (deplacerCoeur, J3-83, et les notions du lot E4 : des notions de l'acte II, connues des règles à l'acte II seulement ;
+  // fermées dans tout monde de l'acte I, même quand il ouvre tout ou les nomme, comme au J1)
+  const connue = NOTIONS_CONNUES.includes(notion) || (NOTIONS_ACTE_II.includes(notion) && monde.etat.acte >= 2);
   return connue && (monde.notions === null || monde.notions.includes(notion));
 }
 
@@ -113,10 +131,17 @@ function pointValide(monde, x, y) {
  * jeton'.
  */
 function appeler(monde, c) {
-  // (les Appels « soin » et « route » sont des notions fermées au J1)
+  // (les Appels « soin » et « route » sont des notions fermées au J1 ; soin s'ouvre à l'acte II, lot E4)
   if (fermee(monde, c, c.typeAppel === 'soin' || c.typeAppel === 'route' ? c.typeAppel : 'appel')) return;
   const org = organismeDe(monde, c); if (!org) return;
   if (!cibleValide(monde, c, org)) return;
+  // Nourrir d'abord (lot E4, partie 3 § 2.8) : sur une cellule du corps (sinon 'invalide'), avec un jeton libre
+  if (c.typeAppel === 'soin') {
+    if (monde.proprio[c.y * monde.L + c.x] !== org.id) { refuser(monde, c, org.id, 'invalide'); return; }
+    if (poserSoin(monde, org, c.x, c.y) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
+    refaireOrganes(monde);
+    return;
+  }
   let type = typeDeCible(monde, org, c.x, c.y);
   if (c.typeAppel === 'gisement') { if (type !== TYPE_GISEMENT) { refuser(monde, c, org.id, 'invalide'); return; } }
   else if (c.typeAppel === 'etendue') type = TYPE_ETENDUE;
@@ -146,6 +171,7 @@ function remplacer(monde, c) {
   if (!cibleValide(monde, c, org)) return;
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
   remplacerEpingle(monde, org, c.epingle, c.x, c.y);
+  refaireOrganes(monde);   // (une épingle de soin remplacée : lot E4)
 }
 
 /**
@@ -156,8 +182,10 @@ function remplacer(monde, c) {
 function rappeler(monde, c) {
   if (fermee(monde, c, 'appel')) return;
   const org = organismeDe(monde, c); if (!org) return;
-  if (c.tout === true) { leverTout(monde, org); return; }
+  if (c.tout === true) { leverTout(monde, org); refaireOrganes(monde); return; }
   if (!(Number.isInteger(c.epingle) && leverEpingle(monde, org, c.epingle))) refuser(monde, c, org.id, 'intention inconnue');
+  // (une épingle de soin levée : le site n'est plus sous Nourrir d'abord ; lot E4)
+  else refaireOrganes(monde);
 }
 
 /**
@@ -307,6 +335,33 @@ function retenue(monde, c) {
   if (raison !== null) refuser(monde, c, org.id, raison);
 }
 
+/**
+ * `{ type: 'vouer', org, site, carte }` (lot E4 ; partie 3 § 2.8) : la vocation `carte` (son nom : 'citerne',
+ * 'sphincter'…) au site mûr `site` de l'organisme (organes/vouer.js). Refus : 'notion fermée' (aucune vocation ouverte),
+ * 'organisme inconnu', 'organisme mort', 'invalide' (site inconnu, carte qui n'est pas au site), 'verrou' (site verrouillé
+ * 5 pouls après un vœu), 'site pas mûr'.
+ */
+function vouer(monde, c) {
+  if (fermee(monde, c, 'vouer')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  const raison = vouerSite(monde, org, c.site, c.carte);
+  if (raison !== null) refuser(monde, c, org.id, raison);
+}
+
+/**
+ * `{ type: 'fermer', org, site }` et `{ type: 'ouvrir', org, site }` (lot E4) : le Sphincter actif `site`. Refus : 'notion
+ * fermée' (sphincter), 'organisme inconnu', 'organisme mort', 'invalide' (pas un Sphincter actif), 'verrou' (moins de 60
+ * tics depuis la dernière bascule).
+ */
+function fermer(monde, c) { basculer(monde, c, true); }
+function ouvrir(monde, c) { basculer(monde, c, false); }
+function basculer(monde, c, ferme) {
+  if (fermee(monde, c, 'sphincter')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  const raison = basculerSphincter(monde, org, c.site, ferme);
+  if (raison !== null) refuser(monde, c, org.id, raison);
+}
+
 /** Installe les exécuteurs des commandes. */
 export function installerCommandes(monde) {
   executeur(monde, 'appeler', appeler);
@@ -322,4 +377,7 @@ export function installerCommandes(monde) {
   executeur(monde, 'exprimer', exprimer);
   executeur(monde, 'pioche', pioche);
   executeur(monde, 'retenue', retenue);
+  executeur(monde, 'vouer', vouer);
+  executeur(monde, 'fermer', fermer);
+  executeur(monde, 'ouvrir', ouvrir);
 }

@@ -83,11 +83,16 @@ const NOTION_DE_COMMANDE = Object.freeze({
   appeler: c => (c.typeAppel === 'soin' || c.typeAppel === 'route' ? c.typeAppel : 'appel'), remplacer: () => 'appel', rappeler: () => 'appel',
   couper: () => 'coupe', regler: c => c.parametre, deplacerCoeur: () => 'deplacerCoeur', rendre: () => 'rendre', pousser: () => 'poussee',
   mordre: () => 'morsure', traiter: () => 'traiter', exprimer: () => 'exprimer', retenue: () => 'retenue',
+  // lot E4 (décision 90 e) : vouer porte la notion de sa carte (une vocation : citerne, sphincter…), fermer et ouvrir celle
+  // du Sphincter
+  vouer: c => (typeof c.carte === 'string' ? c.carte : null), fermer: () => 'sphincter', ouvrir: () => 'sphincter',
 });
+/** La notion que porte la commande `c` (NOTION_DE_COMMANDE), null pour une commande que l'arène ne connaît pas. */
+export function notionDeCommande(c) { return c !== null && Object.hasOwn(NOTION_DE_COMMANDE, c.type) ? NOTION_DE_COMMANDE[c.type](c) : null; }
 /** Les notions que l'arène sait fermer au joueur seul : celles d'une commande (NOTION_DE_COMMANDE) et les réglages. */
 export const NOTIONS_FERMABLES_AU_JOUEUR = Object.freeze([...new Set(['appel', 'soin', 'route', 'coupe', ...Object.keys(REGLAGES), 'deplacerCoeur',
-  'rendre', 'poussee', 'morsure', 'traiter', 'exprimer', 'retenue'])]);
-const interdite = (notion, c) => c !== null && Object.hasOwn(NOTION_DE_COMMANDE, c.type) && NOTION_DE_COMMANDE[c.type](c) === notion;
+  'rendre', 'poussee', 'morsure', 'traiter', 'exprimer', 'retenue', 'citerne', 'sphincter'])]);
+const interdite = (notion, c) => notionDeCommande(c) === notion;
 
 // l'expert (horizon H) qui ne joue aucune commande de la notion fermée (une rivale du lieu s'en sert)
 function creerExpertFerme(H, notion) {

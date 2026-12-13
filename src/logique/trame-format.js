@@ -303,12 +303,17 @@ export const EVENEMENTS = Object.freeze({
   // lot C2, décision 73 (f) : un changement de type qui attend depuis plus de 20 pouls (38 : a1 la cellule, a2 le type
   // visé, a3 l'organisme)
   typeEnAttente: 38,
+  // lot E4 (partie 3 § 5) : les sites d'organe du joueur ; a1 le site (0 à 31), a3 l'organisme ; a2 : siteNe le type de
+  // structure, siteMur les cartes (c1 + 8·c2 + 64·c3, codes des vocations), voeu, organeActif et organeEtiole la
+  // vocation, sphincter 1 fermé ou 0 ouvert
+  siteNe: 50, siteMur: 51, voeu: 52, organeActif: 53, organeEtiole: 54, sphincter: 55,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
   appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7,
   rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,   // J2 (§ 3.4)
   retenue: 14,   // J3 (cahier du jalon 3, § 3.2 ; lot C2)
+  vouer: 16, fermer: 17, ouvrir: 18,   // J3, partie 3 § 5 (lot E4)
 });
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
  * épingle inconnue, organisme inconnu, organisme mort, hors de portée). */
@@ -320,6 +325,8 @@ export const RAISONS = Object.freeze({
   pasDePioche: 19, expressionEnAttente: 20,
   // J3 (cahier du jalon 3, § 3.2 ; partie 3, lot E2)
   greffeExclue: 29, alleleNonAcquis: 30,
+  // J3, partie 3 § 5 (lot E4)
+  sitePasMur: 31,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
