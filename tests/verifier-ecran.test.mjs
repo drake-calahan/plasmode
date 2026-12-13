@@ -13,7 +13,9 @@
 //   `fusionner`). Troc, Tribut, Pacte et Fusionner se soumettent en `traiter { acte }` (partie 2), Passer en
 //   `pioche { passer: true }` (partie 3) : une commande se compte par son libellé (libelleCommande), non par son type.
 //   Passer n'a pas de notion au cahier (la pioche n'en est pas une) : elle est dite « notion non décidée » et non
-//   comptée, au directeur.
+//   comptée, au directeur ;
+// - m6 : l'outil ne dépend pas des aides des essais : le couloir et sa politique écran sont des données de l'outil
+//   (tools/couloir-ecran.mjs), que tests/aides/couloir-sortie.mjs et tests/aides/politique-couloir.mjs réexportent.
 // Mutations qui doivent faire échouer ces essais : un lieu livré avec sa politique non joué (la boucle d'avant, contre-
 // épreuve D1) ; le couloir joué alors qu'un lieu est livré ; les seuils non appliqués à un lieu ; le refus « notion
 // fermée » compté parmi les autres (contre-épreuve N5) ; Passer rangé sous la notion du Troc ; un Troc compté par le type
@@ -21,6 +23,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { verifierLieux, compterRefus, COMMANDES_ACTE2, libelleCommande, commandesAbsentes, partieEcranActe2 } from '../tools/verifier-ecran.mjs';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
@@ -108,4 +111,14 @@ test('J3-100 (m3) : les commandes de l\'acte II du § 10.D, leur notion, et leur
   // la partie compte ses commandes par libellé
   const r = partieEcranActe2({ source: lieuCouloir(), graine: 1, decider: creerPolitiqueCouloir(), duree: 400 });
   assert.deepEqual(r.commandes, r.soumises.deplacerCoeur ? { deplacerCoeur: r.soumises.deplacerCoeur } : {}, `soumises ${JSON.stringify(r.soumises)}`);
+});
+
+test('J3-100 (m6) : l\'outil ne dépend pas des aides des essais — le couloir et sa politique sont des données de l\'outil, que les aides réexportent', async () => {
+  const imports = f => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/^import .* from '([^']+)';/gm)].map(m => m[1]);
+  for (const f of ['../tools/verifier-ecran.mjs', '../tools/couloir-ecran.mjs']) {
+    assert.deepEqual(imports(f).filter(c => c.includes('tests/')), [], `${f} : aucun import de tests/`);
+  }
+  const outil = await import('../tools/couloir-ecran.mjs');
+  assert.equal(lieuCouloir, outil.lieuCouloir, 'tests/aides/couloir-sortie.mjs réexporte le couloir de l\'outil');
+  assert.equal(creerPolitiqueCouloir, outil.creerPolitiqueCouloir, 'tests/aides/politique-couloir.mjs réexporte sa politique');
 });
