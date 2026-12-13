@@ -1,0 +1,87 @@
+// J3-95, refus lisibles, raisons 29 à 31 (cahier du jalon 3, partie 5 § 10.B ; lot I3 ; I4 porte 21 à 28, 32 et les
+// annonces) : chaque refus affiche son texte écrit dans textes/ (TEXTES_REFUS d'acte2.js), en 14 px au moins, au plus
+// tard à l'image qui suit le tic du refus.
+//   - 31 « site pas mûr » vient d'une partie : la scène du Phage (scène 'phage'), un germe fabriqué (fabriquerSite), la
+//     commande vouer sur lui, un tic joué ; la trame publiée passe au contrôle, puis au modèle du HUD et à la page ;
+//   - 29 « greffe exclue » et 30 « carte non acquise » viennent de trames fabriquées (événement refus, a1 la commande,
+//     a2 la raison) : aucune partie de l'acte II n'ouvre encore de pioche à greffes (lot E3). Écart dit au rapport.
+// L'annonce reste DUREE_REFUS tics (le contrôle la garde), puis se retire.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/logique/trame-format.js';
+import * as PARTIE from '../src/jeu/partie.js';
+import { fabriquerSite, poserScore, majSitesOrgane, ETATS_SITE } from '../src/logique/organes/sites-organe.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerControle, DUREE_REFUS } from '../src/interface/controle.js';
+import { modeleHud, disposition, creerHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { TEXTES_REFUS, annonceRefus } from '../src/interface/textes/acte2.js';
+import { creerDocument } from './aides/dom.mjs';
+import { fabriquerTrame } from './aides/fabrique-trame.mjs';
+
+const NOTIONS = ['appel', 'vouer', 'citerne', 'sphincter', 'soin'];
+const CARTE = ['##########', '#111.....#', '#111.....#', '#........#', '#........#', '##########'];
+function cherche(e, role) { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === role) return c; const r = cherche(c, role); if (r) return r; } return null; }
+
+// le contrôle, le HUD et la page de l'écran du J2 ; `voir(vue)` : la trame lue, l'image qui suit peinte ; rend la ligne
+function page(L, H) {
+  const camera = creerCamera({ largeur: 10, hauteur: 6 });
+  redimensionner(camera, L, H); poserBoite(camera, { cx: 5, cy: 3, rayon: 4 });
+  const ctl = creerControle({ camera, notions: NOTIONS, soumettre: () => {} });
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle, actions: { progression: () => 0 } });
+  hud.disposer(L, H); const d = ecran.disposer(L, H);
+  return {
+    ctl,
+    voir(vue) {
+      ctl.trame(vue);
+      const m = modeleHud({ vue, etat: ctl.etat(), camera, disposition: d, notions: NOTIONS });
+      ecran.image(m, null, null, {}, {});
+      return { m, ligne: cherche(hud.racine, 'refus') };
+    },
+  };
+}
+const trameRefus = (tic, evenements) => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic, revele: true, coeurs: [{ x: 2, y: 2, tresor: [10, 0, 0] }], evenements }));
+
+test('J3-95 (31) : vouer un germe dans une partie — « site pas mûr » écrit en 14 px au moins à l\'image qui suit le tic', () => {
+  const P = PARTIE.creerPartie({ scene: 'phage', sphincter: true }, { graine: 1 });
+  const monde = PARTIE.mondeDe(P), org = monde.organismes[1], L = monde.L;
+  const g = fabriquerSite(monde, org, { type: F.TYPES_STRUCTURE.pont, cellules: [4 * L + 4 + 29], maturite: 2, etat: ETATS_SITE.germe });
+  poserScore(org, g, 'pont', 1);
+  majSitesOrgane(monde, org);
+  PARTIE.avancerPartie(P, 30);
+  PARTIE.soumettreJoueur(P, { type: 'vouer', site: g, carte: 'citerne' });
+  PARTIE.avancerPartie(P, 1);
+  const prise = PARTIE.prendreTrame(P), vue = creerLecteur().lire(prise.buffer);
+  let vu = false;
+  for (let r = 0; r < F.EV_LIGNES; r++) {
+    const b = r * F.EV_LARGEUR;
+    if (vue.evenements[b + F.EV_TYPE] === F.EVENEMENTS.refus && vue.evenements[b + F.EV_A2] === F.RAISONS.sitePasMur) vu = true;
+  }
+  assert.ok(vu, 'la trame du tic porte le refus 31');
+  for (const [L0, H0] of [[823, 707], [369, 905]]) {
+    const { m, ligne } = page(L0, H0).voir(vue);
+    assert.deepEqual(m.refus, { texte: annonceRefus(F.RAISONS.sitePasMur) });
+    assert.match(m.refus.texte, new RegExp(TEXTES_REFUS[31]));
+    assert.ok(ligne && !ligne.hidden, 'la ligne du refus est montrée');
+    assert.equal(ligne.textContent, m.refus.texte);
+    assert.ok(parseFloat(ligne.style.fontSize) >= 14, `${ligne.style.fontSize} : 14 px au moins`);
+  }
+});
+
+test('J3-95 (29, 30) : « greffe exclue » et « carte non acquise » (trames fabriquées), puis retirés après DUREE_REFUS tics', () => {
+  assert.ok(Number.isInteger(DUREE_REFUS) && DUREE_REFUS >= 30, 'l\'annonce dure au moins un pouls');
+  for (const [commande, raison] of [[F.COMMANDES.exprimer, F.RAISONS.greffeExclue], [F.COMMANDES.pioche, F.RAISONS.alleleNonAcquis]]) {
+    const p = page(823, 707);
+    const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: commande, a2: raison }]));
+    assert.deepEqual(m.refus, { texte: annonceRefus(raison) }, `raison ${raison}`);
+    assert.ok(m.refus.texte.includes(TEXTES_REFUS[raison]));
+    assert.ok(ligne && !ligne.hidden && ligne.textContent === m.refus.texte && parseFloat(ligne.style.fontSize) >= 14);
+    // le tic d'après, sans événement : l'annonce reste ; DUREE_REFUS tics après, elle se retire
+    assert.deepEqual(p.voir(trameRefus(601, [])).m.refus, { texte: annonceRefus(raison) });
+    const fin = p.voir(trameRefus(600 + DUREE_REFUS, []));
+    assert.equal(fin.m.refus, null); assert.equal(fin.ligne.hidden, true);
+  }
+});
