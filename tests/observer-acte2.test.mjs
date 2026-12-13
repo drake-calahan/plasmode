@@ -20,8 +20,12 @@
 // Montage : aucun lieu de l'acte II n'est livré ; la partie réelle tourne sur le couloir des essais de sortie
 // (tests/aides/couloir-sortie.mjs, K = 2, objectif sortie), salé comme tests/autodigestion-acte2.test.mjs. À chaque fin
 // de pouls, la sortie d'observer égale les grandeurs du monde (tools/grandeurs.mjs, acte2 et comparerActe2).
+// Corrections après la contre-épreuve (m1, N3) : un essai neuf lit, pour chaque ligne qui a un chemin, la valeur à ce
+// chemin sous sa condition et la compare à la grandeur de la ligne, écrite dans la trame fabriquée ; l'essai de la table
+// ne regardait que la présence du chemin (un chemin présent mais faux survivait).
 // Mutations qui doivent faire échouer ces essais : la lentille Besoins rendue sans condition ; le nutriment choisi
-// ignoré (toujours S) ; le chemin d'une ligne de la table faux.
+// ignoré (toujours S) ; le chemin d'une ligne de la table faux, absent de la sortie ou présent mais menant à une autre
+// grandeur (`acte2.traces.hab` → `acte2.traces.sel`).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -183,4 +187,38 @@ test('J3-89 (I2, couloir) : à chaque fin de pouls d\'une partie réelle, observ
   o.bandeau.tresor[0] += 1;
   assert.ok(comparerActe2(o, g).some(e => e.champ === 'bandeau.tresor[0]'), 'un trésor faux est relevé');
   PARTIE.rendreTrame(P, t.buffer);
+});
+
+test('J3-90 (I2, contre-épreuve m1) : la valeur au chemin de chaque ligne de la table est la grandeur de la ligne, telle que la trame la porte', () => {
+  // (les Float32 de la trame : à Math.fround près)
+  const v = vueActe2(), proche = (a, b) => a === Math.fround(b) || Math.abs(a - b) <= 1e-9;
+  const joueur = i => CARTE[Math.floor(i / W)][i % W] === '1';
+  const parCellule = (f, defaut = 0) => Array.from({ length: N }, (_, i) => (joueur(i) ? f(i % W, Math.floor(i / W), i) : defaut));
+  // la grandeur de chaque ligne, d'après la description de la trame fabriquée (et non d'après observer)
+  const ATTENDU = {
+    additionNutriment: [ecranDe({ nutriment: 1 }), BILAN.P],
+    surplusNutriments: [ecranDe(), [BILAN.S.surplus, BILAN.P.surplus]],
+    tresorPlafond: [ecranDe(), COEURS[0].tresor.slice(0, 2)],
+    repusDelies: [ecranDe(), COEURS.filter(c => c.repu[0]).length],
+    satisfactionP: [ecranDe({ lentille: LENTILLE_BESOINS }), parCellule((x, y, i) => cellulesP(x, y, i)[1])],
+    stockP: [ecranDe({ lentille: LENTILLE_BESOINS }), parCellule((x, y, i) => cellulesP(x, y, i)[2])],
+    typeTissu: [ecranDe(), parCellule(tissus)],
+    retenue: [ecranDe({ feuille: { genre: 'gisement', numero: 0 } }), { numero: 0, reste: 104.25, cran: RETENUE[0][0], plafond: RETENUE[0][1], colonie: RETENUE[0][2], equilibre: RETENUE[0][3], epuisement: RETENUE[0][4], prevu: RETENUE[0][5] }],
+    selHab: [ecranDe({ lentille: LENTILLE_TRACES }), Array.from({ length: N }, (_, i) => (selHab(i % W, Math.floor(i / W)) & F.SH_HAB) / 100)],
+    objectifActe: [ecranDe(), { type: OBJ[0], progres: OBJ[1], tenus: OBJ[2], seuil: OBJ[3], rRef: OBJ[4], rRonde: OBJ[5], iotaMax: OBJ[6], fin: OBJ[7] }],
+    apercuActe: [ecranDe({ fantome: { type: 'deplacerCoeur', coeur: 0, x: 3, y: 2 } }), { code: AA[0], cible: AA[1], pas: AA[2], restants: AA[3], cout: AA[6], raison: AA[7] }],
+    autodigestion: [ecranDe({ feuille: { genre: 'bilan' } }), [1.5, 0.25, 0]],
+  };
+  const avecChemin = GRANDEURS_AFFICHEES.filter(l => l.chemin !== null);
+  assert.deepEqual(avecChemin.map(l => l.id).sort(), Object.keys(ATTENDU).sort(), 'une valeur attendue par ligne qui a un chemin');
+  const egal = (a, b, ou) => {
+    if (typeof b === 'number') { assert.equal(typeof a, 'number', ou); assert.ok(proche(a, b), `${ou} : ${a} au lieu de ${b}`); return; }
+    if (Array.isArray(b)) { assert.equal(a?.length, b.length, `${ou} : longueur`); for (let i = 0; i < b.length; i++) egal(a[i], b[i], `${ou}[${i}]`); return; }
+    assert.deepEqual(Object.keys(a ?? {}).sort(), Object.keys(b).sort(), `${ou} : clés`);
+    for (const k of Object.keys(b)) egal(a[k], b[k], `${ou}.${k}`);
+  };
+  for (const l of avecChemin) {
+    const [ecran, attendu] = ATTENDU[l.id];
+    egal(au(observer(v, ecran), l.chemin), attendu, `${l.id} (${l.chemin})`);
+  }
 });

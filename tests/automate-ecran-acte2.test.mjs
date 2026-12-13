@@ -20,9 +20,13 @@
 // `npm run verifier-ecran` et dit au rapport du lot, non promis ici : la politique est celle des aides, pas celle d'un lieu.
 // Corrections après la contre-épreuve (m7) : la politique lit observer() avec l'état complet de l'écran, comme le contrôle
 // le connaît — le fantôme en attente, les notions et aides du lieu, le nutriment choisi au bandeau (§ 5.1).
-// Mutations qui doivent faire échouer ces essais : NOTIONS_COMMANDES sans deplacerCoeur (la décision est filtrée) ; le
-// [Confirmer] du cœur sans contrôle du fantôme ; la commande soumise directement (sans controle) ; observer() appelé
-// sans le fantôme ou sans le nutriment choisi.
+// Mutations qui doivent faire échouer ces essais : NOTIONS_COMMANDES sans deplacerCoeur (la décision est filtrée) ; la
+// commande soumise directement (sans controle) ; observer() appelé sans le fantôme ou sans le nutriment choisi.
+// (Forme d'avant, contre-épreuve m1, N1 : la liste nommait aussi « le [Confirmer] du cœur sans contrôle du fantôme ».
+// Cette mutation survit, 0 sur 4, et ne peut pas être prise : l'automate n'arrive à [Confirmer] qu'après avoir vérifié
+// la feuille du cœur voulu (genre coeur, même rang) et touché [Déplacer le cœur] sur elle ; le contrôle lance alors le
+// fantôme de ce cœur-là, seul possible. Le contrôle du fantôme (même type, même cœur) est une garde, que rien ici ne
+// peut mettre en défaut ; l'en-tête ne la promet plus.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerAutomateEcran, notionDe, NOTIONS_COMMANDES } from '../src/interface/automates/ecran.js';
