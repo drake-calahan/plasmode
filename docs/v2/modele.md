@@ -1001,8 +1001,8 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   14 graines sur 20 percent, en 7,82 pouls (rapport 1,06 pour 1,5, écart −0,44) ; les 6 autres ne percent pas en
   1 200 tics. J2-02 a (rapport) entre à la dette nommée avec cet écart, à rejuger au lot L avec la Chitineuse jouée en
   lieu. La perte ne dépend que de kC·mordant/paroi^e (gain de la pression) et de kC·r0/paroi^(e−1) (gain de la tenue).
-- **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3 — Carmin, ses poids depuis le lot R1 du J3, sans autre règle
-  propre avant R2 — en miroir ou par l'option `souche2`) ; la
+- **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3 — ses poids sont ceux de Carmin depuis le lot R1 du J3 ; elle
+  n'est pas une rivale et ne prend donc aucune règle de Carmin du lot R2, § 3.23 — en miroir ou par l'option `souche2`) ; la
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
   à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon). L'option `attaque`
   (1 ou 2 ; décision 63 du cahier du jalon 2, montage déclaré des scènes de J2-01 c, J2-01 d et J2-02 a) fait viser à
@@ -1298,6 +1298,21 @@ jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais 
   déclaré, 0 au chargement : l'empreinte du J2 ne change pas) ; la fin de ronde du laborantin l'ajoute à ses points avec les
   +4 par Dévorer (`devoresAPorter`, inchangé), puis remet les deux à 0. Une colonie vidée (lysat stérile, `retenue.js`)
   passe +2 par elle.
+
+### 3.23 Carmin (`rivales/carmin.js`, `coeur.js`, jalon 3, lot R2)
+
+- **Qui est Carmin** : la rivale de la souche 3 (`estCarmin` : `etatJ2.souche` = 3 et `etatJ2.rivale`). Le chargeur des
+  lieux pose toute rivale par `marquerRivale(org, souche)` ; `sceneDuelMiroir` le fait pour l'organisme 2 avec l'option
+  `carmin`. L'organisme de la souche 3 des scènes du J2 (contact en miroir, duelMiroir sans l'option) n'est pas une rivale
+  et n'a pas de règle propre (décision 52 du J2) : **Choix** du lot R2, au directeur (lot-r2.md).
+- **Trésor sans plafond** (partie 2 § 2.2) : `plafondCoeur` rend Infinity pour tout cœur de Carmin qui n'est pas un relais
+  (cœur provisoire), à tous les actes ; un relais garde `PLAFOND_PROVISOIRE`. Son cœur n'est donc jamais repu et rien ne
+  passe à son Lobe gras.
+- **Pouls de 3 s** : `marquerRivale` pose `P.periodePouls` = 30 (`DONNEES_RIVALES.carmin.periode`) et `P.refractaire` = 15
+  (la moitié, comme `appliquerJeu`), avant `placerCoeur`. L'instantané porte `P` et `etatJ2` : un monde restauré garde
+  Carmin.
+- Le Troc avec Carmin (y ≤ 0, « Troc refusé ») et son absence de Troc proposé suivent du plafond infini ; ils sont écrits
+  et éprouvés avec le Troc (lot R6). Le raid est au lot R9.
 
 ## 4. Les commandes (`commandes.js`)
 
