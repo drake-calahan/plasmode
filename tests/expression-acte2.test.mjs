@@ -18,8 +18,10 @@ import { installerLieu } from '../src/logique/lieux/regle.js';
 import { acquerir, estAcquis, bitCarte } from '../src/logique/evolution/acquis.js';
 import { etapeExpression, prixExpression } from '../src/logique/evolution/expression.js';
 import { exprimerGenome, PC, PC_TAILLE } from '../src/logique/evolution/alleles.js';
-import { plafondCoeur } from '../src/logique/coeur.js';
-import { nouveauCoeur } from '../src/logique/corps.js';
+import { plafondCoeur, placerCoeur } from '../src/logique/coeur.js';
+import { nouveauCoeur, creerCorps, naitre } from '../src/logique/corps.js';
+import { creerMonde } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
 import { creerDistances, LOIN, PAS } from '../src/logique/distances.js';
 import { modeJeu } from '../src/logique/appels.js';
 import { placeJeu } from '../src/logique/evolution/regles-propres.js';
@@ -206,15 +208,21 @@ test('J3-41 (6) : pendant l\'attente, le plafond du cœur vaut le prix (décisio
 // cœur de départ (d'où l'onde part) a le plafond × 1,5 dès le pouls du prix ; un second cœur, loin dans le corps, garde
 // le plafond sauvage tant que l'onde ne l'a pas atteint, puis prend le × 1,5 au pouls où elle l'atteint.
 test('décision 88 (e) : l\'onde d\'expression du Trésor gonflé passe cellule par cellule ; le second cœur prend le plafond × 1,5 quand l\'onde l\'atteint', () => {
-  const { monde: m, org } = mondeOuvert();
+  // une barre de 3 × 64 cellules, cœur de départ à un bout, acte II (le petit corps de l'essai de la Poussée, allongé)
+  const W = 80, m = creerMonde({ largeur: W, hauteur: 13, graine: 1 });
+  installerRegles(m, { structures: false });
+  m.etat.acte = 2;
+  const org = creerCorps(m, { nom: 'joueur', joueur: true });
+  for (let y = 5; y <= 7; y++) for (let x = 6; x <= 69; x++) naitre(m, org, y * W + x, 1);
+  placerCoeur(m, org, 6 * W + 7);
   const H0 = org.etat.coeurs[0];
-  // le second cœur : la cellule de l'organisme la plus loin du cœur de départ, dans le corps
+  // le second cœur, loin du cœur de départ dans le corps
   const D = creerDistances(m.L, m.H), bloque = new Uint8Array(m.N);
   for (let i = 0; i < m.N; i++) bloque[i] = m.mur[i] | (m.proprio[i] !== 0 && m.proprio[i] !== 1 ? 1 : 0);
   D.calculer(bloque, Int32Array.of(H0.cellule), 1, LOIN, m.bruitLongueur > 0 ? m.facteurLongueur : null);
-  let loin = -1, dl = -1;
-  for (let a = 0; a < org.n; a++) { const i = org.liste[a], d = D.dist[i]; if (d !== LOIN && d > dl) { dl = d; loin = i; } }
-  assert.ok(dl > 3 * PAS * 4, `le second cœur est à plus de trois pouls d'onde (${dl / PAS} cellules)`);
+  // (aux trois quarts de la barre : l'onde l'atteint avant de couvrir le corps)
+  const loin = 6 * W + 52, dl = D.dist[loin];
+  assert.ok(dl !== LOIN && dl > 3 * PAS * 4, `le second cœur est à plus de trois pouls d'onde (${dl / PAS} cellules)`);
   org.etat.coeurs.push(nouveauCoeur(m.K, loin, H0.prochain, 0, H0.phase)); m.tissu[loin] = 1;
   assert.equal(plafondCoeur(m, org, 0, 1), 120, 'sauvage : le plafond de l\'acte II');
   acquerir(org, { greffe: 2 });
