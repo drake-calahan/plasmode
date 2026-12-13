@@ -720,6 +720,27 @@ test('J3-23 (a) : à trois souches, une rivale a des candidats de Morsure sur ch
   assert.equal(carmin.revele[s[2] * monde.L + s[1]], 1);
 });
 
+// Carmin entre deux Ponts : la branche du joueur (x = 25) et celle d'Azur (x = 50), chacune finie sur un gisement, sous un
+// tronc horizontal en y = 15 ; une cellule de Carmin sous chaque branche (y = 20), son territoire en y = 17. Mutation qui
+// doit le faire échouer (N10 de tools/sondes/mutations-r1.mjs) : les coupes du premier adversaire seulement.
+test('J3-23 (a) : à trois souches, une rivale a des candidats de coupe étrangère à travers les Ponts vus de chaque adversaire (§ 2.5)', () => {
+  const monde = creerMonde({ largeur: 70, hauteur: 40, graine: 1 });
+  installerRegles(monde, { structures: false });
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' }), carmin = creerCorps(monde, { nom: 'carmin' });
+  azur.etatJ2.souche = 2; azur.etatJ2.rivale = true; carmin.etatJ2.souche = 3; carmin.etatJ2.rivale = true;
+  const L = monde.L;
+  for (const [org, x0] of [[joueur, 20], [azur, 45]]) {
+    poserGisement(monde, { quantite: 50, rayon: 1, x: x0 + 5, y: 18 });
+    bloc(monde, org, x0, 15, x0 + 10, 15); bloc(monde, org, x0 + 5, 16, x0 + 5, 18);
+    const c = nouveauCoeur(monde.K); c.cellule = 15 * L + x0; c.tresor[0] = 5; org.etat.coeurs.push(c);
+    for (let x = x0; x <= x0 + 10; x++) monde.territoire[17 * L + x] = carmin.id;
+  }
+  bloc(monde, carmin, 25, 20, 25, 20); bloc(monde, carmin, 50, 20, 50, 20);
+  const n = candidatsRivale(monde, carmin.id), t = {};
+  for (const c of listeCandidats(monde).slice(0, n)) if (c.genre === G.coupeEtrangere) (t[c.cible] ??= []).push([c.x, c.y, c.x1, c.y1]);
+  assert.deepEqual(t, { [joueur.id]: [[26, 15, 24, 19]], [azur.id]: [[51, 15, 49, 19]] }, 'une coupe à travers chaque branche, une par adversaire');
+});
+
 test('J3-23 (a) : le sort d\'un cœur d\'une autre rivale à merci — g_P = 20 (Humeur 0 entre rivales, § 2.7), annoncé à cette rivale', () => {
   const { monde, joueur, azur, carmin } = mondeEntreDeux();
   carmin.humeur[0] = 5;
