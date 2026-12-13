@@ -28,7 +28,7 @@ const MUTATIONS = [
   ['M4', 'la maturité sans plancher 0', SITES,
     'm = m > 0 ? m - 1 : 0;', 'm = m - 1;', E4],
   ['M5', 'une vocation fermée reste éligible (cartes, naissance)', SITES,
-    'return l.filter(v => ouvertes[v] === 1);', 'return l.slice();', E4],
+    'for (let k = 0; k < l.length; k++) if (ouvertes[l[k]] === 1) vocs[n++] = l[k];', 'for (let k = 0; k < l.length; k++) vocs[n++] = l[k];', E4],
   ['M6', 'vouer sur un site pas mûr accepté', VOUER,
     "  if (S[b + S_ETAT] !== ETATS_SITE.mur) return 'site pas mûr';\n", '', E4],
   ['M7', 'le verrou de 5 pouls après un vœu ôté', VOUER,
@@ -40,9 +40,9 @@ const MUTATIONS = [
   ['M10', 'la Citerne garde la perte de P de l\'organisme', 'src/logique/organes/organes.js',
     'return k === 1 && monde.travail.organes.citerne[i] === 1 ? PERTE_CITERNE : taux;', 'return taux;', E4],
   ['M11', 'la Citerne mordue ne perd que sa part Δm/m', 'src/logique/contact.js',
-    'const fc = ciO[j] === 1 ? PART_MORDUE : 0;', 'const fc = 0;', E4],
+    'const fc = PART_MORDUE * ciO[j];', 'const fc = 0;', E4],
   ['M12', 'le facteur du Sphincter ôté du transport', 'src/logique/transport.js',
-    '* (fi < fj ? fi : fj), bj = pos[j];', ', bj = pos[j];', E4],
+    '* Math.min(fi, fj), bj = pos[j];', ', bj = pos[j];', E4],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

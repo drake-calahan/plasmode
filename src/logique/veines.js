@@ -65,7 +65,7 @@ function veinesOrganisme(monde, org) {
       const j = i + voisin[2 * k], ca = i + pasX[2 * k], cb = i + pasY[2 * k], pa = proprio[ca], pb = proprio[cb];
       if ((proprio[j] !== id) | ((mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
       // (le facteur des Sphincters, lot E4 du J3 : comme dans le transport, g × min(fG_i, fG_j))
-      const fi = fG[i], fj = fG[j], e = 4 * i + k, g = D[e] * inverseLongueur[e] * (fi < fj ? fi : fj);
+      const fi = fG[i], fj = fG[j], e = 4 * i + k, g = D[e] * inverseLongueur[e] * Math.min(fi, fj);
       let h8 = h80, iQh = iQh0;
       if (parCellule) {
         monde.appels.parametresCellule(monde, id, i, jc);

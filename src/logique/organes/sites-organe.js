@@ -59,10 +59,30 @@ export function installerSitesOrgane(monde) {
   monde.travail.organes = {
     facteurG: new Float64Array(N).fill(1), citerne: new Uint8Array(N), plancher: new Uint8Array(N),
     marquees: new Int32Array(SITES_MAX * CELLULES_SITE), nMarquees: 0,
-    ouvertes: new Uint8Array(NOMS_VOCATIONS.length), cartes: new Int32Array(3), valeurs: new Float64Array(3),
+    ouvertes: new Uint8Array(NOMS_VOCATIONS.length), vocs: new Int32Array(NOMS_VOCATIONS.length), cartes: new Int32Array(3),
+    valeurs: new Float64Array(3),
   };
   apresRestauration(monde, refaireOrganes);
   apresCopie(monde, refaireOrganes);
+  prechaufferSites();
+}
+
+// La fin de pouls des sites joue une fois par pouls et reste longtemps interprétée ; l'interpréteur met en boîte chaque
+// nombre qu'il lit d'un Float64Array (16 octets) : parcourir les 32 lignes de sitesOrgane à chaque pouls allouait ainsi
+// 1,8 Ko par pouls dans une partie sans aucun site (tests/tic.test.mjs, allocations). Le compte des lignes occupées est
+// fait par un noyau qui ne lit que le tableau, chauffé une fois par processus (comme les noyaux des aperçus, apercus.js) ;
+// sans site, sans vocation ouverte et sans cellule marquée, la fin de pouls s'arrête là.
+function lignesOccupees(S) {
+  let n = 0;
+  for (let s = 0; s < SITES_MAX; s++) if (S[s * SO_LARGEUR + S_OCCUPE] !== 0) n++;
+  return n;
+}
+let chauffee = false;
+function prechaufferSites() {
+  if (chauffee) return;
+  chauffee = true;
+  const S = new Float64Array(SITES_MAX * SO_LARGEUR);
+  for (let t = 0; t < 5000; t++) { S[(t % SITES_MAX) * SO_LARGEUR + S_OCCUPE] = t & 1; lignesOccupees(S); }
 }
 
 /** Les vocations ouvertes dans ce monde (ouvertes[v] = 1) ; rend leur nombre. */
@@ -78,26 +98,34 @@ function vocationsOuvertes(monde, ouvertes) {
  * valeurs[0..n−1] ; rend n.
  */
 export function cartesDe(vocations, scores, cartes, valeurs) {
-  let n = 0, troisieme = false;
-  for (let k = 0; k < vocations.length; k++) if (scores[SCORE_DE_VOCATION[vocations[k]]] > SEUIL_TROISIEME) troisieme = true;
-  const max = troisieme ? 3 : 2, pris = [];
+  return cartesLigne(vocations, vocations.length, scores, 0, cartes, valeurs);
+}
+// cartesDe sur les vocations vocs[0..nV−1] et les scores lus à partir de scores[base] (sans allocation : les vocations
+// déjà prises sont des bits de `pris`)
+function cartesLigne(vocs, nV, scores, base, cartes, valeurs) {
+  let n = 0, troisieme = false, pris = 0;
+  for (let k = 0; k < nV; k++) if (scores[base + SCORE_DE_VOCATION[vocs[k]]] > SEUIL_TROISIEME) troisieme = true;
+  const max = troisieme ? 3 : 2;
   while (n < max) {
     let best = -1, bs = -Infinity;
-    for (let k = 0; k < vocations.length; k++) {
-      const v = vocations[k], s = scores[SCORE_DE_VOCATION[v]];
-      if (pris.includes(v)) continue;
-      if (s > bs || (s === bs && v < best)) { best = v; bs = s; }
+    for (let k = 0; k < nV; k++) {
+      const v = vocs[k], sv = scores[base + SCORE_DE_VOCATION[v]];
+      if ((pris & (1 << v)) !== 0) continue;
+      if (sv > bs || (sv === bs && v < best)) { best = v; bs = sv; }
     }
     if (best < 0) break;
-    pris.push(best); cartes[n] = best; valeurs[n] = bs; n++;
+    pris |= 1 << best; cartes[n] = best; valeurs[n] = bs; n++;
   }
   return n;
 }
 
-// les vocations éligibles et ouvertes du type `type`
-function eligiblesOuvertes(type, ouvertes) {
-  const l = type >= 0 && type < ELIGIBLES.length ? ELIGIBLES[type] : [];
-  return l.filter(v => ouvertes[v] === 1);
+// les vocations éligibles et ouvertes du type `type`, écrites dans vocs[0..n−1] ; rend n (sans allocation)
+function eligiblesOuvertes(type, ouvertes, vocs) {
+  if (!(type >= 0 && type < ELIGIBLES.length)) return 0;
+  const l = ELIGIBLES[type];
+  let n = 0;
+  for (let k = 0; k < l.length; k++) if (ouvertes[l[k]] === 1) vocs[n++] = l[k];
+  return n;
 }
 
 // le rang de la piste (type, num) visible de `org` dans structPistes (multiple de NF), −1 si aucune
@@ -160,6 +188,7 @@ export function refaireOrganes(monde) {
   T.nMarquees = 0;
   if (monde.organismes.length < 2) return;
   const org = monde.organismes[1], S = org.sitesOrgane, SC = org.sitesOrganeCellules;
+  if (lignesOccupees(S) === 0) return;   // (sans site, rien à lire ligne à ligne : voir lignesOccupees)
   for (let s = 0; s < SITES_MAX; s++) {
     const b = s * SO_LARGEUR;
     if (S[b + S_OCCUPE] === 0) continue;
@@ -187,8 +216,10 @@ export function refaireOrganes(monde) {
 export function majSitesOrgane(monde, org) {
   const T = monde.travail.organes;
   if (T === undefined || org === undefined || org.sitesOrgane === undefined) return;
+  const ouvertes = T.ouvertes, nOuvertes = vocationsOuvertes(monde, ouvertes);
+  if (nOuvertes === 0 && T.nMarquees === 0 && lignesOccupees(org.sitesOrgane) === 0) return;
   refaireOrganes(monde);
-  const S = org.sitesOrgane, tic = monde.tic, ouvertes = T.ouvertes, nOuvertes = vocationsOuvertes(monde, ouvertes);
+  const S = org.sitesOrgane, tic = monde.tic;
   const aPistes = org.structPistes !== undefined;
   for (let s = 0; s < SITES_MAX; s++) {
     const b = s * SO_LARGEUR;
@@ -208,16 +239,16 @@ function majGerme(monde, org, s, ouvertes, aPistes) {
     if (p < 0) { for (let c = 0; c < SO_LARGEUR; c++) S[b + c] = 0; poserEmpreinte(monde, org, s, 0); return; }
     copierEmpreinte(monde, org, s, p);
   }
-  const vocs = eligiblesOuvertes(type, ouvertes), sc = S.subarray(b + S_SCORES, b + S_SCORES + 11);
+  const T = monde.travail.organes, vocs = T.vocs, nV = eligiblesOuvertes(type, ouvertes, vocs), sc = b + S_SCORES;
   let meilleur = -Infinity;
-  for (const v of vocs) if (sc[SCORE_DE_VOCATION[v]] > meilleur) meilleur = sc[SCORE_DE_VOCATION[v]];
+  for (let k = 0; k < nV; k++) if (S[sc + SCORE_DE_VOCATION[vocs[k]]] > meilleur) meilleur = S[sc + SCORE_DE_VOCATION[vocs[k]]];
   let m = S[b + S_MATURITE];
   if (meilleur >= SEUIL_MATURITE) m = m + 1 < MATURITE_MUR ? m + 1 : MATURITE_MUR;
   // Nourrir d'abord : la maturité ne baisse pas
   else if ((S[b + S_DRAPEAUX] & DR_SOIN) === 0) m = m > 0 ? m - 1 : 0;
   const etait = S[b + S_ETAT];
   S[b + S_MATURITE] = m; S[b + S_ETAT] = m >= MATURITE_MUR ? MUR : GERME;
-  const T = monde.travail.organes, n = cartesDe(vocs, sc, T.cartes, T.valeurs);
+  const n = cartesLigne(vocs, nV, S, sc, T.cartes, T.valeurs);
   for (let k = 0; k < 3; k++) { S[b + S_CARTE + k] = k < n ? T.cartes[k] : 0; S[b + S_SCORE_CARTE + k] = k < n ? T.valeurs[k] : 0; }
   S[b + S_DRAPEAUX] = n === 3 ? S[b + S_DRAPEAUX] | DR_TROISIEME : S[b + S_DRAPEAUX] & ~DR_TROISIEME;
   if (etait !== MUR && m >= MATURITE_MUR) {
@@ -254,7 +285,7 @@ function naissances(monde, org, ouvertes, tic) {
   for (let p = 0; p < n; p++) {
     const b = p * NF, type = Pi[b + P_TYPE], num = Pi[b + P_NUM];
     if (!(Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 && Pi[b + P_ETEINTE] === 0)) continue;
-    if (tic - Pi[b + P_T0] < AGE_SITE || eligiblesOuvertes(type, ouvertes).length === 0) continue;
+    if (tic - Pi[b + P_T0] < AGE_SITE || eligiblesOuvertes(type, ouvertes, monde.travail.organes.vocs) === 0) continue;
     let existe = false;
     for (let s = 0; s < SITES_MAX; s++) { const q = s * SO_LARGEUR; if (S[q + S_OCCUPE] !== 0 && S[q + S_TYPE] === type && S[q + S_NUM] === num) existe = true; }
     if (existe) continue;

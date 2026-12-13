@@ -223,8 +223,9 @@ export function etapeContacts(monde) {
     const j = liste[c], dm = cDm[j]; if (!(dm > 0)) continue;
     const P = O[proprio[j]].P, r = dm / m[j];
     // (Citerne mordue, lot E4 du J3 : la cellule d'une Citerne active cède en plus la moitié de son stock mobile restant,
-    // partagée comme le reste ; 0 ailleurs)
-    const fc = ciO[j] === 1 ? PART_MORDUE : 0;
+    // partagée comme le reste ; 0 ailleurs ; un produit sans branche, citerne valant 0 ou 1 : une branche jamais prise
+    // désoptimiserait l'étape à la première Citerne mordue)
+    const fc = PART_MORDUE * ciO[j];
     for (let k = 0; k < K; k++) {
       const st = (P.capacite[k] * m[j] + P.capaciteVeine[k] * vol[j]) * monde.phi[k][j];
       cQ[k][j] = r * (P.composition[k] * m[j] + monde.mtEcart[k][j] + st + monde.provision[k][j]) + fc * (1 - r) * st;
@@ -236,7 +237,7 @@ export function etapeContacts(monde) {
     const org = O[proprio[j]], P = org.P, r = dm / m[j], mAvant = m[j], mApres = mAvant - dm, cx = org.etatJ2.contact;
     for (let k = 0; k < K; k++) {
       const Cav = P.capacite[k] * mAvant + P.capaciteVeine[k] * vol[j], Cap = P.capacite[k] * mApres + P.capaciteVeine[k] * vol[j];
-      const stock = Cav * monde.phi[k][j] * (1 - r) * (ciO[j] === 1 ? 1 - PART_MORDUE : 1);
+      const stock = Cav * monde.phi[k][j] * (1 - r) * (1 - PART_MORDUE * ciO[j]);
       monde.phi[k][j] = Cap > 0 ? stock / Cap : 0;
       monde.provision[k][j] *= 1 - r;
       monde.mtEcart[k][j] *= 1 - r;   // (mt perd la part Δm/m, J3-02 : l'écart aussi)

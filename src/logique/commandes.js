@@ -78,11 +78,19 @@ export const VOCATIONS_NOTIONS = Object.freeze(['citerne', 'sphincter', 'relais'
 export function notionOuverte(monde, notion) {
   // (vouer, lot E4 : ouvert dès qu'une vocation l'est ; un choix du cahier, partie 3 § 2.8, pour que l'ablation prive
   // d'une vocation sans fermer les autres)
-  if (notion === 'vouer') return VOCATIONS_NOTIONS.some(n => notionOuverte(monde, n));
+  // (une boucle dans une fonction à part, sans fonction fléchée : une fermeture sur `monde` ferait allouer un contexte à
+  // chaque appel de notionOuverte, y compris par les étapes d'une fois par pouls, interprétées)
+  if (notion === 'vouer') return uneVocationOuverte(monde);
   // (deplacerCoeur, J3-83, et les notions du lot E4 : des notions de l'acte II, connues des règles à l'acte II seulement ;
   // fermées dans tout monde de l'acte I, même quand il ouvre tout ou les nomme, comme au J1)
   const connue = NOTIONS_CONNUES.includes(notion) || (NOTIONS_ACTE_II.includes(notion) && monde.etat.acte >= 2);
   return connue && (monde.notions === null || monde.notions.includes(notion));
+}
+
+// une vocation au moins est-elle ouverte ?
+function uneVocationOuverte(monde) {
+  for (let k = 0; k < VOCATIONS_NOTIONS.length; k++) if (notionOuverte(monde, VOCATIONS_NOTIONS[k])) return true;
+  return false;
 }
 
 /** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */

@@ -341,7 +341,7 @@ function transporterOrganisme(monde, org) {
     for (let k = 0; k < 4; k++) {
       const j = i + voisin[2 * k], ca = i + pasX[2 * k], cb = i + pasY[2 * k], pa = proprio[ca], pb = proprio[cb];
       if ((proprio[j] !== id) | ((mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
-      const fi = fG[i], fj = fG[j], e = 4 * i + k, g = D[e] * inverseLongueur[e] * (fi < fj ? fi : fj), bj = pos[j];
+      const fi = fG[i], fj = fG[j], e = 4 * i + k, g = D[e] * inverseLongueur[e] * Math.min(fi, fj), bj = pos[j];
       ea[nE] = a; eb[nE] = bj; eg[nE] = g; nE++; sg[a] += g; sg[bj] += g;
     }
   }

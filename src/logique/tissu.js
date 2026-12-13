@@ -298,7 +298,8 @@ function tissuOrganisme(monde, org) {
   // gel, un rectangle vide (calculé pour toute cellule, sans branche)
   const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
   // le plancher des organes actifs et des sites sous Nourrir d'abord (lot E4 du J3, organes/organes.js) : mC ≥ 0,8
-  const plO = T.organes.plancher;
+  // (plancher vaut 0 ou 1 : un produit, sans branche, qu'une partie sans organe ne parcourrait jamais)
+  const plO = T.organes.plancher, mcO = MC_ORGANE;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mAvant = m[i], delie = tDelie[i] >= 0;
     let entretient0 = e0, fD = fD0;
@@ -310,7 +311,7 @@ function tissuOrganisme(monde, org) {
     if (pI > 0) { const pim = pI * imx[i]; if (pim > t) t = pim; }
     // la cellule d'un cœur repu : au moins la cible d'une empreinte pleine
     const pc = repuIci[i] === 1 ? pI : 0; if (pc > t) t = pc;
-    const po = plO[i] === 1 ? MC_ORGANE : 0; if (po > t) t = po;
+    const po = mcO * plO[i]; if (po > t) t = po;
     if (t < mAlim) {   // sans court-circuit (un gisement épuisé ne désoptimise pas la fonction au bout de quelques minutes)
       let nourrie = false;
       for (let k = 0; k < K; k++) if ((gisement[i] !== 0) & (monde.reserve[k][i] > 0)) nourrie = true;
