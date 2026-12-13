@@ -657,6 +657,24 @@ test('fumée : tools/sondes/mutations-i2.mjs (lot I2) trouve chaque motif une fo
   assert.equal(noeud(['tools/sondes/mutations-i2.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
 
+// Décisions 78 (f) et 86 (j) du J3, lot I2b : le script des mutations dont lot-i2b.md cite les résultats
+// (tools/sondes/mutations-i2b.mjs, sur le modèle de mutations-i2.mjs). Mutations qui doivent faire échouer l'essai : une
+// mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+test('fumée : tools/sondes/mutations-i2b.mjs (lot I2b) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-i2b.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['C1', 'C2', 'C3', 'H1', 'H2', 'H3', 'O1', 'O2', 'V1', 'E1', 'E2', 'E3', 'F1']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-i2b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-i2b.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-i2b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});
+
 // Lot C3 (décision 78 f) : la sonde des deux cœurs du test du § 4 (J3-08, point 3, variante c ; lot-c3.md), dont le
 // rapport cite les tics « trésor plein » et « repu » de chaque cœur selon la taille du disque et la place du second cœur.
 // Mutations qui doivent faire échouer l'essai : la sonde absente ; une ligne sans ses champs ; le second cœur oublié (un
