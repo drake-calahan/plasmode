@@ -34,9 +34,43 @@ import { lieuChargeable, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
 import { lieuCouloir } from '../tests/aides/couloir-sortie.mjs';
 import { creerPolitiqueCouloir } from '../tests/aides/politique-couloir.mjs';
 
-/** Les commandes de l'acte II que J3-100 veut voir paraître (§ 10.D), avec leur notion. */
+/**
+ * Les commandes de l'acte II que J3-100 veut voir paraître (§ 10.D), par libellé, avec la notion qui les ouvre :
+ * celles du § 5.3 (retenue, vouer → citerne, fermer et ouvrir → sphincter, deplacerCoeur, accepter → troc, ambition,
+ * une aide) ; Troc, Pacte, Tribut et Fusionner : les noms des données des lieux (partie 4 § 3.2, Mer de sel : notions
+ * `troc` et `pacte`, aide `tribut` ; § 3.4, Trois cœurs : aide `fusionner`). Passer (`pioche { passer: true }`) n'a pas
+ * de notion au cahier (la pioche n'en est pas une) : null, « notion non décidée », non comptée (au directeur).
+ * (Avant la contre-épreuve, m3 : `passer: 'troc'`, et les libellés comptés par le type de la commande.)
+ */
 export const COMMANDES_ACTE2 = Object.freeze({ retenue: 'retenue', vouer: 'citerne', fermer: 'sphincter', ouvrir: 'sphincter', deplacerCoeur: 'deplacerCoeur',
-  troc: 'troc', accepter: 'troc', tribut: 'tribut', pacte: 'pacte', fusionner: 'fusionner', ambition: 'ambition', passer: 'troc' });
+  troc: 'troc', accepter: 'troc', tribut: 'tribut', pacte: 'pacte', fusionner: 'fusionner', ambition: 'ambition', passer: null });
+// les actes de traiter qui sont des commandes de l'acte II (partie 2 : traiter { acte: 'troc' | 'tribut' | 'pacte' | 'fusionner' })
+const ACTES_ACTE2 = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']);
+
+/**
+ * Le libellé de COMMANDES_ACTE2 de la commande soumise `c`, ou null si elle n'en est pas une : `traiter { acte }` se lit
+ * par son acte, `pioche { passer: true }` est Passer, les autres par leur type.
+ */
+export function libelleCommande(c) {
+  if (c.type === 'traiter') return ACTES_ACTE2.includes(c.acte) ? c.acte : null;
+  if (c.type === 'pioche') return c.passer === true ? 'passer' : null;
+  return Object.hasOwn(COMMANDES_ACTE2, c.type) ? c.type : null;
+}
+
+/**
+ * Compte dans `refus` ({ notion, autres }) les refus des événements de la vue `vue` (champ des événements, EVENEMENTS.refus :
+ * a1 la commande, a2 la raison) : la raison « notion fermée » à part (le seuil « aucun refus notion fermée » du § 10.D).
+ */
+export function compterRefus(vue, refus) {
+  const E = vue.evenements;
+  for (let r = 0; r < EV_LIGNES; r++) {
+    const b = r * EV_LARGEUR;
+    if (E[b] !== EVENEMENTS.refus) continue;
+    if (E[b + 2] === RAISONS.notionFermee) refus.notion++; else refus.autres++;
+  }
+  return refus;
+}
+
 /** Les politiques écran des lieux de l'acte II (lots L, tâche 4) : aucune au lot I2b. */
 export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({});
 
@@ -44,7 +78,7 @@ export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({});
  * Une partie de l'acte II jouée par l'automate à l'écran : `source` (données de lieu), `graine`, `decider(o, sortie)` (la
  * politique sur observer()), `duree` (tics ; la fin du lieu + 60 par défaut). La caméra de la page au téléphone cible
  * (823 × 707, disposition du J2), le contrôle avec les notions et les aides du lieu, l'automate par gestes (parGestes).
- * Rend { gagne, ticGagne, issue, avancement, soumises, jouees, decidees, manques, directes, refus, pasCoeur, notions,
+ * Rend { gagne, ticGagne, issue, avancement, soumises, commandes (par libellé, libelleCommande), jouees, decidees, manques, directes, refus, pasCoeur, notions,
  * temps } ; `directes` : les commandes du journal de la partie que le contrôle n'a pas soumises (0 attendu).
  */
 export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12 }) {
@@ -52,10 +86,12 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
   const notions = [...(lieu.notions ?? []), ...(lieu.aides ?? [])];
   const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur, j2: true }), boite = lieu.murs.boiteRonde;
   redimensionner(camera, largeur, hauteur, disposition(largeur, hauteur, { j2: true }).marges); poserBoite(camera, { cx: boite.cx, cy: boite.cy, rayon: boite.rayon });
-  const soumises = {}, refus = { notion: 0, autres: 0 };
+  const soumises = {}, commandes = {}, refus = { notion: 0, autres: 0 };
   let parControle = 0, ticGagne = null, pasCoeur = 0, pioche = null;
   const soumettre = c => {
     soumises[c.type] = (soumises[c.type] ?? 0) + 1; parControle++;
+    const l = libelleCommande(c);
+    if (l !== null) commandes[l] = (commandes[l] ?? 0) + 1;
     if (c.type === 'pioche') { pioche = c.carte; choisirCarte(P, { carte: c.carte }); } else soumettreJoueur(P, c);
   };
   const controle = creerControle({ camera, soumettre, notions, actes: lieu.actes ?? [] });
@@ -71,11 +107,8 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
       if (ev.type === 'coeurDeplace' && ev.org === 1 && ev.cause === 'commande') pasCoeur++;
     }
     for (let pris = prendreTrame(P); pris; pris = prendreTrame(P)) {
-      const vue = lecteur.lire(pris.buffer), E = vue.evenements;
-      for (let r = 0; r < EV_LIGNES; r++) {
-        const b = r * EV_LARGEUR;
-        if (E[b] === EVENEMENTS.refus) { if (E[b + 2] === RAISONS.notionFermee) refus.notion++; else refus.autres++; }
-      }
+      const vue = lecteur.lire(pris.buffer);
+      compterRefus(vue, refus);
       controle.trame(vue); automate.trame(vue);
       rendreTrame(P, pris.buffer);
     }
@@ -84,7 +117,7 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
   const issue = etatPartie(P), b = automate.bilan(), g = goal(mondeDe(P), 1);
   return { lieu: lieu.nom, graine, duree: fin, gagne: issue.etat === 'gagne' || ticGagne !== null, ticGagne,
     issue: { etat: issue.etat, cause: issue.cause ?? null, tic: issue.tic ?? null }, avancement: g.avancement ?? null,
-    soumises, jouees: b.jouees, decidees: b.decidees, manques: b.manques.length, directes: journal(P).length - parControle,
+    soumises, commandes, jouees: b.jouees, decidees: b.decidees, manques: b.manques.length, directes: journal(P).length - parControle,
     refus, pasCoeur, notions, temps: Math.round(performance.now() - t0) };
 }
 
@@ -100,12 +133,17 @@ export function seuilsPartie(r) {
   return m;
 }
 
-/** Les commandes de l'acte II ouvertes sur les parties jouées et jamais soumises (le seuil « chaque commande paraît »). */
+/**
+ * Les commandes de l'acte II ouvertes sur les parties jouées et jamais soumises (le seuil « chaque commande paraît ») :
+ * chaque partie porte `notions` et `commandes` (les soumises par libellé, libelleCommande) ; une commande sans notion
+ * décidée (Passer) n'est pas jugée.
+ */
 export function commandesAbsentes(parties) {
   const absentes = [];
-  for (const [type, notion] of Object.entries(COMMANDES_ACTE2)) {
+  for (const [libelle, notion] of Object.entries(COMMANDES_ACTE2)) {
+    if (notion === null) continue;
     const ouverte = parties.some(r => r.notions.includes(notion));
-    if (ouverte && !parties.some(r => (r.soumises[type] ?? 0) > 0)) absentes.push(type);
+    if (ouverte && !parties.some(r => (r.commandes?.[libelle] ?? 0) > 0)) absentes.push(libelle);
   }
   return absentes;
 }
@@ -117,7 +155,8 @@ export function commandesAbsentes(parties) {
  * - livré avec sa politique : `charger(nom)` donne ses données, `politiques[nom]({ graine, lieu: nom })` sa politique,
  *   partieEcranActe2 joue la partie de la graine `graine`, et chaque manquement de seuilsPartie est compté au lieu.
  * Si aucun lieu n'est livré, `substitut` ({ nom, source(), politique() }, le couloir des aides) est joué à leur place.
- * Puis le seuil « chaque commande paraît » sur l'ensemble des parties jouées. Rend { parties, manquements, lignes, sansNotion } ;
+ * Puis le seuil « chaque commande paraît » sur l'ensemble des parties jouées. Rend { parties, manquements, lignes, sansNotion,
+ * nonDecidees } (les commandes sans notion ouverte, et celles sans notion décidée) ;
  * chaque partie porte `nom` (le lieu, ou celui du substitut) et `substitut` (vrai pour le couloir).
  */
 export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuChargeable, charger = lireLieuActe2, politiques = POLITIQUES_ECRAN_ACTE2,
@@ -146,8 +185,9 @@ export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuChargeable, c
     lignes.push({ lieu: substitut.nom, substitut: true, partie: r, manquements: m });
   }
   for (const t of commandesAbsentes(parties)) manquements.push(`commande ${t} ouverte et jamais soumise`);
-  const sansNotion = Object.keys(COMMANDES_ACTE2).filter(t => !parties.some(r => r.notions.includes(COMMANDES_ACTE2[t])));
-  return { parties, manquements, lignes, sansNotion };
+  const nonDecidees = Object.keys(COMMANDES_ACTE2).filter(t => COMMANDES_ACTE2[t] === null);
+  const sansNotion = Object.keys(COMMANDES_ACTE2).filter(t => COMMANDES_ACTE2[t] !== null && !parties.some(r => r.notions.includes(COMMANDES_ACTE2[t])));
+  return { parties, manquements, lignes, sansNotion, nonDecidees };
 }
 
 // une partie en une ligne de texte
@@ -163,16 +203,16 @@ function principal(args) {
     else { console.error('usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]'); return 2; }
   }
   const substitut = { nom: 'couloir', source: () => lieuCouloir(), politique: () => creerPolitiqueCouloir() };
-  const { parties, manquements, lignes, sansNotion } = verifierLieux({ graine: o.graine, duree: o.duree, substitut });
+  const { parties, manquements, lignes, sansNotion, nonDecidees } = verifierLieux({ graine: o.graine, duree: o.duree, substitut });
   for (const l of lignes) {
-    if (o.json) { const { partie, ...reste } = l; console.log(JSON.stringify(partie ? { ...reste, ...partie } : reste)); continue; }
+    if (o.json) { const { partie, ...reste } = l; console.log(JSON.stringify(partie ? { ...partie, ...reste } : reste)); continue; }
     if (l.livre === false) console.log(`${l.lieu} : pas encore livré (lot ${l.lot})`);
     else if (l.substitut) console.log(`${l.lieu} (aucun lieu de l'acte II livré ; politique des aides) : ${resumePartie(l.partie)}`);
     else if (!l.politique) console.log(`${l.lieu} : livré, politique écran absente`);
     else console.log(`${l.lieu} (graine ${o.graine}, politique écran du lieu) : ${resumePartie(l.partie)}`);
   }
-  if (o.json) console.log(JSON.stringify({ resume: { parties: parties.length, manquements, sansNotion } }));
-  else console.log(`résumé : ${parties.length} partie(s) ; commandes sans notion ouverte (non comptées) : ${sansNotion.join(', ')} ; ${manquements.length ? `manquements : ${manquements.join(' ; ')}` : 'tous les seuils tiennent'}`);
+  if (o.json) console.log(JSON.stringify({ resume: { parties: parties.length, manquements, sansNotion, nonDecidees } }));
+  else console.log(`résumé : ${parties.length} partie(s) ; commandes sans notion ouverte (non comptées) : ${sansNotion.join(', ')} ; sans notion décidée (non comptées, au directeur) : ${nonDecidees.join(', ')} ; ${manquements.length ? `manquements : ${manquements.join(' ; ')}` : 'tous les seuils tiennent'}`);
   return manquements.length ? 1 : 0;
 }
 
