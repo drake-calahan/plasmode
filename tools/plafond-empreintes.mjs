@@ -118,7 +118,10 @@ export async function releverLignes(racine, cas) {
   });
 }
 
-/** Joue le Scripté des quatre lieux, graines 1 à 10, sur la copie `racine` ; écrit une ligne JSON par partie. */
+/**
+ * Joue le Scripté de chaque lieu de SCRIPTES (tools/automates/scriptes.mjs : les quatre lieux de l'acte I, et le Dédale
+ * depuis le lot L2, tâche 2), graines 1 à 10, sur la copie `racine` ; écrit une ligne JSON par partie.
+ */
 export async function releverScriptes(racine, { graines = 10, ecrire = l => console.log(l) } = {}) {
   const { empreinteMonde, partie, imp } = await modules(racine);
   const { jouerScripte, SCRIPTES } = await imp('tools/automates/scriptes.mjs');

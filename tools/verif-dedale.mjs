@@ -15,9 +15,10 @@
 //   autoCoupe     le Scripté, option autoCoupe (à 3:00, couper à 40 cellules du front, cœur jamais déplacé) : J3-73 (b) ;
 //   naif, aleatoire, inerte   les automates du J2 (src/jeu/automates/), sans changement : J3-70 ;
 //   expert, novice            l'expert à l'horizon 10 et 1 (publiés, sans verdict ici : J3-76 et J3-77 sont des batteries).
-// Le Scripté vient de la tâche 2 du lot L2 : tant que tools/automates/scriptes.mjs ne connaît pas « dedale », les trois
-// variantes du Scripté sont refusées (RefusVerif, code 2) en nommant la tâche ; un essai peut lui passer une fabrique
-// `politique(options)` (un automate { avant(P), apres(P, evenements) }).
+// Le Scripté vient de la tâche 2 du lot L2 (src/interface/automates/politique-dedale.js, connu de
+// tools/automates/scriptes.mjs sous « dedale ») ; si scriptes.mjs ne le connaissait pas, les trois variantes du Scripté
+// seraient refusées (RefusVerif, code 2) en nommant la tâche ; un essai peut lui passer une fabrique `politique(options)`
+// (un automate { avant(P), apres(P, evenements) }).
 //
 // Une ligne par partie : variante, graine, données de l'essai, l0 (plus court chemin à pied du cœur de départ au premier pas
 // hors du disque de rayon 42, au tic 0), issue, tic de victoire (lieuGagne), tic de sortie (première évaluation, tic ≡ 0
