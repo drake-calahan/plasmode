@@ -1133,3 +1133,29 @@ test('fumée : tools/sondes/mutations-i3.mjs (lot I3) trouve chaque motif une fo
   assert.equal(noeud(['tools/sondes/mutations-i3.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-i3.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2 (tâche 1) : la sonde du levier 3 du Dédale (tools/sondes/prix-pas-l2.mjs),
+// dont lot-l2-1.md cite les chiffres au directeur. Elle réécrit PRIX_PAS_COEUR dans une copie jetable seulement, puis y
+// joue tools/verif-dedale.mjs. Hors réseau : sur une copie de src/, tools/ et package.json dans un dossier temporaire, une
+// partie inerte de 60 tics. Mutations qui doivent faire échouer l'essai : le refus du dépôt ôté ; le prix non écrit dans
+// la copie ; le prix d'avant mal relu.
+test('fumée : tools/sondes/prix-pas-l2.mjs (lot L2) réécrit le prix d\'un pas du cœur dans une copie jetable, y joue le relevé du Dédale, et refuse le dépôt lui-même', { timeout: 180000 }, () => {
+  const coeur = readFileSync(join(RACINE, 'src/logique/coeur.js'), 'utf8');
+  const d = mkdtempSync(join(tmpdir(), 'prix-pas-'));
+  try {
+    for (const x of ['src', 'tools']) cpSync(join(RACINE, x), join(d, x), { recursive: true });
+    cpSync(join(RACINE, 'package.json'), join(d, 'package.json'));
+    const r = noeud(['tools/sondes/prix-pas-l2.mjs', d, '1,5', '--variante', 'inerte', '--graines', '1-1', '--duree', '60', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    const l = lignesJson(r);
+    assert.deepEqual([l[0].prix, l[0].variante, l[0].graine, l[0].l0, l[0].pas], [1.5, 'inerte', 1, 151, 0]);
+    assert.deepEqual([l[1].resume.prix, l[1].resume.prixAvant, l[1].resume.parties], [1.5, 2, 1]);
+    assert.match(readFileSync(join(d, 'src/logique/coeur.js'), 'utf8'), /^export const PRIX_PAS_COEUR = 1\.5;$/m, 'la copie porte le prix');
+    const deux = lignesJson(noeud(['tools/sondes/prix-pas-l2.mjs', d, '2', '--variante', 'inerte', '--graines', '1-1', '--duree', '10', '--json']));
+    assert.equal(deux.at(-1).resume.prixAvant, 1.5, 'le prix d\'avant est relu dans la copie');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  assert.equal(noeud(['tools/sondes/prix-pas-l2.mjs', RACINE, '1.5']).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(readFileSync(join(RACINE, 'src/logique/coeur.js'), 'utf8'), coeur, 'le dépôt est intact');
+  assert.equal(noeud(['tools/sondes/prix-pas-l2.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/prix-pas-l2.mjs', RACINE, '1.5', '--inconnue']).status, 2);
+});
