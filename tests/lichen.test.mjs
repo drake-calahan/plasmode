@@ -17,12 +17,17 @@
 //   avec la seule notion morsure et un grief de 400 S (etatJ2.prise), les candidats du Lichen calculés sous la souche 2
 //   (Azur : mêmes cellules, poids d'Azur) comptent au moins une Morsure de U > 0 ; sous la souche 4, aucun candidat
 //   Morsure ; jusqu'à 100 telles décisions ;
-// - « l'arête prévue au § 2.3 » : l'arête du joueur (ses deux cellules à lui et vues du Lichen) de D ≥ 0,5·Dmax la plus
-//   proche du gué en distance chanfrein (la plus petite des deux cellules), départagée par l'indice de l'arête,
-//   recalculée ici sans le code du Lichen ; le segment la traverse en son milieu, perpendiculaire, sur 3 cellules ;
+// - « l'arête prévue au § 2.3 », refondue au lot R34b par la décision 104 (a) : l'arête du joueur (ses deux cellules à
+//   lui et vues du Lichen) de plus fort D (D > 0) qui traverse le gué (ses deux cellules dans le carré de demi-côté 4
+//   autour du point gue, Choix du lot R34b), départagée par l'indice de l'arête, recalculée ici sans le code du Lichen,
+//   juste avant l'étape des rivales du tic de la décision ; une coupe si son D ≥ 0,25·Dmax, l'entaille de cette arête
+//   sinon ; le segment la traverse en son milieu, perpendiculaire, sur 3 cellules. (Forme d'avant, lot R3 : « l'arête de
+//   D ≥ 0,5·Dmax la plus proche du gué en distance chanfrein (la plus petite des deux cellules) », recalculée avant le
+//   tic, le gué en (40, 24), hors du corps du joueur, et l'action « entaille ou coupe », l'entaille sur la cellule de
+//   l'arête.)
 // - la scène du point 5 tient une veine épaisse (option veine de sceneLichen, montage déclaré comme la veine tenue de
-//   sceneContact) : sans elle, aucune veine du joueur n'atteint 0,5·Dmax (mesure du lot, lot-r3.md) ; la seule notion
-//   coupe y est ouverte, pour que le Lichen garde ses jetons (sans Appel, il vit de sa lumière) ;
+//   sceneContact) ; la seule notion coupe y est ouverte, pour que le Lichen garde ses jetons (sans Appel, il vit de sa
+//   lumière) ;
 // - « sous Pacte » : etatJ2.pacte.fin du Lichen au-delà de la fenêtre (contrat de la partie 2 § 5.2 ; le Pacte est du
 //   lot R7).
 import test from 'node:test';
@@ -32,10 +37,10 @@ import { sceneLichen } from '../src/logique/scenes.js';
 import { avancer, matiere, soumettre } from '../src/logique/monde.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
-import { chanfrein } from '../src/logique/poussee.js';
 import { IMMOBILISE } from '../src/logique/intention.js';
 import { marquerRivale } from '../src/logique/rivales/carmin.js';
 import { SOUCHE_LICHEN, estLichen, sucreDeLumiere } from '../src/logique/rivales/lichen.js';
+import { LIBRE } from '../src/logique/intention.js';
 import { candidatsRivale, listeCandidats, deciderRivale, sortDuCoeur, PHASE_RIVALES } from '../src/logique/rivales/rivale.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { GENRES_INTENTION as G, ACTES_SORT, disposition, tailleTrame, IA_LIGNES, IA_LARGEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET } from '../src/logique/trame-format.js';
@@ -234,41 +239,54 @@ test('J3-21 (4, lieu sans Épargner) : le Lichen ne dévore jamais ; Épargner f
   }
 });
 
-// l'arête prévue au § 2.3, recalculée sans le code du Lichen (voir l'en-tête) : [e, x0, y0, x1, y1] ou null
+// l'arête prévue au § 2.3 et à la décision 104 (a), recalculée sans le code du Lichen (voir l'en-tête) ; null sans arête.
+// (Forme d'avant, lot R3 : D ≥ 0,5·Dmax, la plus petite distance chanfrein au gué, sans zone.)
 function areteAttendue(monde, lichen, gue) {
-  const J = monde.organismes[1], { L, N, D, proprio, voisin } = monde, rev = lichen.revele, seuil = 0.5 * J.P.Dmax;
+  const J = monde.organismes[1], { L, N, D, proprio, voisin } = monde, rev = lichen.revele;
+  const dans = c => Math.abs(c % L - gue.x) <= 4 && Math.abs(Math.floor(c / L) - gue.y) <= 4;
   let best = null;
   for (let i = 0; i < N; i++) {
-    if (proprio[i] !== 1 || rev[i] !== 1) continue;
+    if (proprio[i] !== 1 || rev[i] !== 1 || !dans(i)) continue;
     for (let k = 0; k < 4; k++) {
       const j = i + voisin[2 * k], e = 4 * i + k;
-      if (proprio[j] !== 1 || rev[j] !== 1 || !(D[e] >= seuil)) continue;
-      const d = Math.min(chanfrein(i % L - gue.x, Math.floor(i / L) - gue.y), chanfrein(j % L - gue.x, Math.floor(j / L) - gue.y));
-      if (best === null || d < best.d || (d === best.d && e < best.e)) best = { d, e, i, j };
+      if (proprio[j] !== 1 || rev[j] !== 1 || !dans(j) || !(D[e] > 0)) continue;
+      if (best === null || D[e] > best.D || (D[e] === best.D && e < best.e)) best = { D: D[e], e, i, j };
     }
   }
   if (best === null) return null;
   const xi = best.i % L, yi = Math.floor(best.i / L), xj = best.j % L, yj = Math.floor(best.j / L);
-  return { e: best.e, i: best.i, j: best.j, mx: (xi + xj) / 2, my: (yi + yj) / 2, dx: xj - xi, dy: yj - yi };
+  // (coupe : D ≥ 0,25·Dmax ; une arête déjà entaillée est coupée à l'échéance, coupe.js, couperDuGue)
+  return { e: best.e, i: best.i, j: best.j, D: best.D, coupe: best.D >= 0.25 * J.P.Dmax || monde.entaillee[best.e] === 1, mx: (xi + xj) / 2, my: (yi + yj) / 2, dx: xj - xi, dy: yj - yi };
 }
 
-const GUE = { x: 40, y: 24 }, VEINE = 0.8 * 3600, POULS = 10;
+// relève, juste avant l'étape des rivales de chaque tic, ce que rend `f(monde)` ; rend la Map tic → valeur
+function avantRivales(monde, f) {
+  const e = monde.etapes.find(x => x.nom === 'rivales'), g = e.fonction, vus = new Map();
+  e.fonction = m => { vus.set(m.tic, f(m)); g(m); };
+  return vus;
+}
+
+// (refondu au lot R34b, décision 104 a : le gué traversé par la veine tenue, au milieu de la barre du joueur ; forme
+// d'avant, lot R3 : « const GUE = { x: 40, y: 24 } », un gué hors du corps du joueur, que la règle d'avant (la veine la
+// plus proche) atteignait)
+const GUE = { x: 40, y: 15 }, VEINE = 0.8 * 3600, POULS = 10;
+// (lot R34b, décision 104 a) une veine tenue sous 0,25·Dmax : la garde l'entaille (le point 5 se joue sur elle : la coupe
+// d'une veine tenue au-dessus sépare l'aval de la barre, qui meurt, et le joueur ne tient plus le gué au troisième pouls)
+const VEINE_ENTAILLE = 0.2 * 3600;
 // ce qu'une coupe de rivale publie (télégraphe, refus, entaille, coupe) ; la vie du corps (gisementAtteint, delie, …)
 // n'en est pas
 const PUBLIES = new Set(['telegraphe', 'refus', 'entaille', 'coupe']);
 
 // joue `POULS` pouls du Lichen (+ 60 tics pour la dernière échéance) ; rend, par pouls, les télégraphes de coupe du
 // Lichen, les tics où sa coupe agit (entaille ou coupe), ses refus et les écarts à l'arête prévue
-function garde(graine, { pacte = false, sansJeton = false } = {}) {
-  const { monde, joueur, lichen } = sceneLichen({ graine, gue: GUE, veine: VEINE, notions: ['coupe'] });
+function garde(graine, { pacte = false, sansJeton = false, veine = VEINE } = {}) {
+  const { monde, joueur, lichen } = sceneLichen({ graine, gue: GUE, veine, notions: ['coupe'] });
   assert.equal(joueur.P.Dmax, 3600);
   if (pacte) lichen.etatJ2.pacte = { fin: 1e6 };
   if (sansJeton) for (const j of lichen.etat.jetons) { j.etat = IMMOBILISE; j.fin = 1e6; }
-  const per = lichen.P.periodePouls, pouls = Array.from({ length: POULS }, () => ({ telegraphes: 0, actions: new Set(), refus: 0, publie: 0, fautes: [] }));
-  const attendues = new Map();
+  const per = lichen.P.periodePouls, pouls = Array.from({ length: POULS }, () => ({ telegraphes: 0, actions: new Set(), refus: 0, publie: 0, fautes: [], coupes: 0 }));
+  const attendues = avantRivales(monde, m => (m.tic % per === PHASE_RIVALES ? areteAttendue(m, lichen, GUE) : undefined));
   for (let t = 0; t < POULS * per + 61; t++) {
-    const tic = monde.tic, p = Math.floor(tic / per);
-    if (tic % per === PHASE_RIVALES && p < POULS) attendues.set(tic, areteAttendue(monde, lichen, GUE));
     monde.evenements.length = 0;
     avancer(monde);
     for (const e of monde.evenements) {
@@ -290,6 +308,9 @@ function garde(graine, { pacte = false, sansJeton = false } = {}) {
       if ((e.type === 'entaille' || e.type === 'coupe') && e.attaquant === lichen.id) {
         P.actions.add(e.tic);
         if (e.type === 'entaille' && P.arete && e.cellule !== P.arete.i) P.fautes.push(`tic ${e.tic} : entaille de la cellule ${e.cellule}, arête prévue ${P.arete.e}`);
+        // (décision 104 a, lot R34b) la coupe si D ≥ 0,25·Dmax à la décision, l'entaille sinon
+        if (P.arete && (e.type === 'coupe') !== P.arete.coupe) P.fautes.push(`tic ${e.tic} : ${e.type}, D de l'arête prévue ${P.arete.D} (coupe attendue : ${P.arete.coupe})`);
+        if (e.type === 'coupe') P.coupes++;
       }
       if (e.type === 'refus' && e.org === lichen.id) P.refus++;
     }
@@ -299,11 +320,13 @@ function garde(graine, { pacte = false, sansJeton = false } = {}) {
 
 test('J3-21 (5) : gué posé, hors Pacte : exactement une coupe étrangère par pouls sur l\'arête prévue, 10 pouls ; sous Pacte, aucune (graines 1 à 10)', () => {
   let reussies = 0;
+  // (refondu au lot R34b : la veine tenue sous 0,25·Dmax, VEINE_ENTAILLE ; forme d'avant : « garde(graine) », la veine à
+  // 0,8·Dmax, que la règle d'avant entaillait)
   for (let graine = 1; graine <= 10; graine++) {
-    const P = garde(graine);
+    const P = garde(graine, { veine: VEINE_ENTAILLE });
     const ok = P.every(p => p.telegraphes === 1 && p.actions.size === 1 && p.refus === 0 && p.fautes.length === 0);
     assert.deepEqual(P.map(p => [p.telegraphes, p.actions.size, p.refus, p.fautes.join(' ; ')]), P.map(() => [1, 1, 0, '']), `graine ${graine}, hors Pacte`);
-    const S = garde(graine, { pacte: true });
+    const S = garde(graine, { pacte: true, veine: VEINE_ENTAILLE });
     assert.deepEqual(S.map(p => [p.telegraphes, p.actions.size]), S.map(() => [0, 0]), `graine ${graine}, sous Pacte`);
     if (ok) reussies++;
   }
@@ -423,4 +446,89 @@ test('J3-21 (gué, m3 de contre-r3) : le télégraphe de la coupe du gué (bouts
   }
   // (le champ est Int32 : le bout s'y écrit tronqué ; bouts positifs, donc à la case arrondie vers le bas)
   assert.deepEqual(lignes, [[Math.floor(l.x), Math.floor(l.y), 1, l.tEffet]]);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Lot R34b (décision 104 du cahier du J3, § 0.19) : (a) la garde du gué vise, sans seuil absolu, l'arête du joueur de plus
+// fort D qui traverse le gué (Choix du lot : ses deux cellules dans le carré de demi-côté 4 autour du point gue) ; une
+// coupe si D ≥ 0,25·Dmax, l'entaille de cette arête sinon ; (b) le Lichen d'un lieu à gué garde un jeton pour la garde.
+
+// les actions du Lichen (coupe, entaille) et ses télégraphes de coupe jusqu'au tic `fin`
+const actionsLichen = (monde, lichen, fin) => relever(monde, fin, e => ((e.type === 'coupe' || e.type === 'entaille') && e.attaquant === lichen.id) ? [e.tic, e.type, e.type === 'coupe' ? e.cellules : e.cellule]
+  : (e.type === 'telegraphe' && e.org === lichen.id && e.genre === G.coupeEtrangere) ? [e.tic, 'telegraphe'] : null);
+
+test('J3-21 (gué, décision 104 a : coupe ou entaille) : coupe si D ≥ 0,25·Dmax (sans l\'entaille du J2 au-delà de 0,5·Dmax) ; entaille de la seule arête visée sinon', () => {
+  const L = 64, i = 15 * L + 36, e = 4 * i;   // l'arête visée : (36, 15) → (37, 15), la première de la veine dans la zone
+  for (const [veine, coupe] of [[0.8 * 3600, true], [900, true], [899, false], [720, false]]) {
+    const { monde, joueur, lichen } = sceneLichen({ graine: 1, gue: GUE, veine, notions: ['coupe'] });
+    const n0 = joueur.n;
+    const vus = actionsLichen(monde, lichen, 63);
+    const l = vus.filter(v => v[1] !== 'telegraphe');
+    assert.deepEqual(vus[0], [2, 'telegraphe'], `veine ${veine} : la garde au tic 2`);
+    if (coupe) {
+      assert.equal(l.length, 1, `veine ${veine} : ${JSON.stringify(vus)}`);
+      assert.equal(l[0][0], 62); assert.equal(l[0][1], 'coupe', `veine ${veine} : une coupe (${JSON.stringify(l)})`);
+      assert.ok(l[0][2] > 0 && joueur.n < n0, `veine ${veine} : des cellules coupées (${l[0][2]})`);
+      assert.equal(monde.entaillee[e], 0, `veine ${veine} : aucune entaille`);
+    } else {
+      assert.deepEqual(l, [[62, 'entaille', i]], `veine ${veine} : l'entaille de la seule arête visée (${JSON.stringify(vus)})`);
+      assert.equal(monde.entaillee[e], 1);
+      assert.equal(monde.D[e], veine / 2, `veine ${veine} : D/2`);
+      assert.equal(joueur.n >= n0 - 2, true, 'aucune coupe');
+      let autres = 0; for (let a = 0; a < monde.entaillee.length; a++) if (a !== e && monde.entaillee[a] === 1) autres++;
+      assert.equal(autres, 0, 'aucune autre arête entaillée');
+    }
+  }
+});
+
+test('J3-21 (gué, décision 104 a : zone, sans seuil absolu) : la garde vise l\'arête de plus fort D dans la zone du gué, même faible ; rien hors de la zone', () => {
+  // sans veine tenue (D ≤ 2 au tic 2, loin de 0,5·Dmax = 1 800) : la garde agit quand même (une entaille)
+  {
+    const { monde, lichen } = sceneLichen({ graine: 1, gue: GUE, notions: ['coupe'] });
+    const vus = actionsLichen(monde, lichen, 63);
+    assert.equal(vus.length, 2, JSON.stringify(vus));
+    assert.deepEqual(vus[0], [2, 'telegraphe']); assert.equal(vus[1][0], 62); assert.equal(vus[1][1], 'entaille');
+  }
+  // un gué hors du corps du joueur (l'ancien gué de l'essai, (40, 24) : la zone, y de 20 à 28, n'a aucune cellule du
+  // joueur) : aucune garde, quand la règle d'avant (la veine la plus proche) coupait la veine tenue
+  {
+    const { monde, lichen } = sceneLichen({ graine: 1, gue: { x: 40, y: 24 }, veine: VEINE, notions: ['coupe'] });
+    assert.deepEqual(actionsLichen(monde, lichen, 250), []);
+  }
+  // un gué en (43, 20) (zone x de 39 à 47, y de 16 à 24) : la veine tenue (y = 15) est hors de la zone, à une rangée ; la
+  // garde vise une arête de la zone (les rangées 16 à 18 de la barre), et non la veine la plus proche ; une entaille
+  {
+    const { monde, lichen } = sceneLichen({ graine: 1, gue: { x: 43, y: 20 }, veine: VEINE, notions: ['coupe'] });
+    const vus = actionsLichen(monde, lichen, 3);
+    assert.deepEqual(vus, [[2, 'telegraphe']]);
+    const t = lichen.etatJ2.telegraphes.find(x => x.genre === G.coupeEtrangere);
+    const mx = (t.x + t.x1) / 2, my = (t.y + t.y1) / 2;
+    assert.ok(Math.abs(mx - 43) <= 4 && Math.abs(my - 20) <= 4 && my > 15, `le milieu du segment (${mx}, ${my}) est dans la zone du gué, hors de la veine`);
+    const suite = actionsLichen(monde, lichen, 63);
+    assert.equal(suite.length, 1, JSON.stringify(suite)); assert.equal(suite[0][1], 'entaille');
+  }
+});
+
+test('J3-21 (gué, décision 104 b) : le Lichen d\'un lieu à gué garde un jeton : avec un seul jeton disponible, aucun Appel ; sans gué, ou avec deux, des Appels', () => {
+  const appels = (gue, libres, enAttente = false) => {
+    const { monde, lichen } = sceneLichen({ graine: 1, gue, notions: ['appel', 'coupe'] });
+    const J = lichen.etat.jetons;
+    for (let a = libres; a < J.length; a++) { J[a].etat = IMMOBILISE; J[a].fin = 1e6; }
+    if (enAttente) { const l = lichen.etatJ2.telegraphes[0]; l.genre = G.coupeEtrangere; l.x = 36; l.y = 13.5; l.x1 = 36; l.y1 = 16.5; l.cible = 1; l.tEffet = 1e6; l.acte = 1; }
+    const n = candidatsRivale(monde, lichen.id), Lc = listeCandidats(monde);
+    let k = 0; for (let a = 0; a < n; a++) if (Lc[a].genre === G.appelEtendue || Lc[a].genre === G.appelGisement || Lc[a].genre === G.appelFlair) k++;
+    return k;
+  };
+  assert.equal(appels(GUE, 1), 0, 'gué, un jeton libre : aucun Appel');
+  assert.ok(appels(null, 1) > 0, 'témoin : sans gué, un jeton libre : des Appels');
+  assert.ok(appels(GUE, 2) > 0, 'gué, deux jetons libres : des Appels');
+  assert.equal(appels(GUE, 2, true), 0, 'gué, deux jetons libres dont un promis à une coupe télégraphiée : aucun Appel');
+  assert.ok(appels(GUE, 3, true) > 0, 'gué, trois jetons libres dont un promis : des Appels');
+  // en partie (notions appel et coupe, veine tenue sous 0,25·Dmax) : la garde a un jeton libre à chaque pouls, 10 pouls,
+  // graines 1 à 10 (sans la réserve, le Lichen appelle de ses derniers jetons : 2 à 8 pouls sur 11 seulement)
+  for (let g = 1; g <= 10; g++) {
+    const { monde, lichen } = sceneLichen({ graine: g, gue: GUE, veine: VEINE_ENTAILLE, notions: ['appel', 'coupe'] });
+    const gardes = relever(monde, 10 * 120 + 3, e => (e.type === 'telegraphe' && e.org === lichen.id && e.genre === G.coupeEtrangere && e.tic % 120 === PHASE_RIVALES) ? e.tic : null);
+    assert.deepEqual(gardes, Array.from({ length: 11 }, (_, p) => 120 * p + PHASE_RIVALES), `graine ${g} : une garde à chaque pouls`);
+  }
 });
