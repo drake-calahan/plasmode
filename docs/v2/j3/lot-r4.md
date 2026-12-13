@@ -75,7 +75,7 @@ Le cahier ne donne que « un organisme en ligne de 40 cellules sur une colonie i
 la cellule 20 (fabriqué par le drapeau de la partie 3) ». Choix : maille 48 × 8, acte II, K = 2, `installerRegles(monde,
 { structures: false })` (aucune passe ne réécrit le score du site fabriqué), murs partout sauf la ligne y = 4, x de 4 à
 43 (cellules 1 à 40) ; colonie de P (K_col 120, taux 0,15, comme `sceneColonie`) sous les cellules 1 à 3, qui sont les
-trois sources ; S inépuisable (1e7) sous les cellules 38 à 40 ; cœur sur la cellule 40 ; le joueur en Piller ; biomasse
+trois sources ; S inépuisable (1e7 ; 100 par case depuis le § 8.4) sous les cellules 38 à 40 ; cœur sur la cellule 40 ; le joueur en Piller ; biomasse
 1, φ 0,8, réserves à 50 %. `sphincter` : un Pont fabriqué d'une cellule (la 20), vocation sphincter, actif, tissu organe,
 fermé au tic 0 par `basculerSphincter` (le drapeau de la partie 3).
 
@@ -260,3 +260,140 @@ ceux de la dette : 426, 427, 540, 542, 543, 1914 (« trésor : à deux nutriment
 Ils échouent seuls comme dans la suite : ce sont les échecs connus, non nés de ce lot.
 
 `nice -n 19 node --test tests/phage.test.mjs` seul : `# tests 11`, `# pass 11`, 4,5 s (temps réel, sous charge).
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j3/contre-r4.md (c1d6375), « non tenu » : un majeur (D1), cinq mineurs (m1 à m5). Chaque
+reproduction est rejouée d'abord, sur j3 à c1d6375 ou dans la copie jetable /home/user/r4c-essai ; tout est au conteneur,
+**sous charge**, `nice -n 19`, au plus deux processus lourds. Commits, dans l'ordre :
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 0a9d59e | essais seuls | J3-22 (3) et J3-38 (a, Phage) : matière de départ ≤ 1 000 par nutriment (m3) ; J3-22 (6) refondu, forme d'avant citée (m1) ; J3-22 (mort, repousse) et J3-22 (σ) (m2) ; `tests/aides/phage.mjs`, mode `serie` ; fumée de P17 à P22 (l'essai d'avant refondu en citant sa forme) |
+| 4279743 | code | `scenePhage` : gisement de S de 100 par case au lieu de 1e7 (m3, forme d'avant citée) ; commentaire de phage.js à −33 % (m5) |
+| 106feab | outil | `tools/sondes/mutations-r4.mjs` : P17 à P22 |
+| (le commit de ce paragraphe) | document | ce § 8, criteres.json et criteres.md (J3-22 « en cours », J3-38), taches.md (R4-1) |
+
+### 8.1 D1 (majeur) : J3-22 inscrit « passe » avant la décision sur les deux Choix
+
+**Rejoué, réel.** Dans la copie, `const fe = 1;` (la lettre, « aucune règle propre au Sphincter ») : `not ok 1 - J3-22
+(5)`, « graine 1 : ι en aval, Sphincter fermé : 0.47638619598090504 (passe 0,05 au tic 750) ». `den = sn;` (σ_j,nouveau
+seul) : `not ok 1 - J3-22 (2)`, « graine 1, Sphincter false : {"t":1,"i":196,"v":1.0125057603830374} ». La sonde, sur
+4279743 (`nice -n 19 node tools/sondes/phage-r4.mjs --graines 1-10 --tics 1200 --json`, puis avec les lectures) :
+
+| Lecture | point5 | avalMaxSphincter | ticsHors | maxIota | mortsPhage | pireMatiere | flux20 témoin / Sphincter |
+|---|---|---|---|---|---|---|---|
+| le lot | 10 | 4,928e-4 | 0 | 1 | 82 | 3,87e-15 | 1,3005e-2 / 8,7445e-3 |
+| `--sans-facteur` | **0** | 0,5436 | 0 | 1 | 108 | 3,68e-15 | 1,3005e-2 / 8,7501e-3 |
+| `--litterale` | 10 | 4,84e-3 | **490** | **1,9787** | 267 | 3,68e-15 | 1,1742e-2 / 7,4635e-3 |
+| `--litterale --sans-facteur` | **0** | 0,7643 | 490 | 1,9787 | 376 | 3,68e-15 | 1,1742e-2 / 7,1771e-3 |
+
+Les chiffres sont ceux de la contre-épreuve et du § 5.2, le gisement fini compris (pireMatiere est celui de P, que m3 ne
+change pas). **Correction** : le défaut n'est pas dans le code mais dans l'état inscrit. Le § 6.2 de la partie 2 dit :
+« La décision s'écrit au § 0 du cahier du J3 avant le code ». Aucune des décisions 58 à 103 ne pose le facteur sur
+l'étiquette ni le dénominateur, et la décision 99 (i) (« Le facteur du Sphincter vaut aussi dans les veines, g × min(fG_i,
+fG_j) (§ 9) ») porte sur la conductance du transport, non sur l'étiquette. J3-22 est donc remis **« en cours »** dans
+criteres.json et criteres.md. Sa valeur dit que les points 2 et 5 attendent la décision sur les deux Choix, avec les
+mesures à la lettre. C'est la forme de contre-i2.md D1 (J3-87 « en cours » jusqu'à la décision). Le code garde les deux
+Choix : il ne change pas avant la décision (§ 6.2 de la partie 1). Si la décision adopte les deux Choix, J3-22 passe à
+« passe ». Sinon, le code (phage.js l. 182 et 193) et les essais (5) et (2) suivent la décision, refondus en citant leur
+forme d'avant.
+
+### 8.2 m1 : point 6 sur la seule graine 1, et tPhage nul au tic 1 200
+
+**Rejoué, réel** (`scratchpad/r4c/tp2.mjs`, les plages de tics où tPhage n'est pas nul partout) : tics 1 à 29 dans les 20
+parties (les trois sources), puis, sans Sphincter seulement, de 1 044 à 1 174 selon la graine (graine 1 : 1 078 à 1 106 et
+1 108 à 1 151) ; rien au tic 1 200. **Correction** (essai seul, 0a9d59e) : J3-22 (6) refondu, forme d'avant citée en
+commentaire. Il joue maintenant les graines 1 à 10, avec et sans Sphincter, en deux processus (`tests/aides/phage.mjs
+serie 1200`). Il compare le relevé du tic 1 200 (les assertions d'avant sont gardées), celui du tic 20 (tPhage non nul y
+est exigé) et la suite des empreintes de ι et de tPhage à chaque tic. Il exige aussi au moins 29 tics à tPhage non nul.
+**Vu échouer** sous une mutation qui rend tPhage non déterministe hors de la graine 1 (P22) : forme neuve `not ok`,
+« graine 2, Sphincter false : deux processus » ; la forme d'avant passe (`# pass 1`, `# fail 0`).
+
+### 8.3 m2 : remises à 0 à la mort et σ_i sans essai
+
+**Rejoué, réel** : C8, C9 et C11 survivaient aux 12 essais (contre-r4.md § 1.5). **Correction** (essais seuls, 0a9d59e ;
+le code était juste, rien n'y change) :
+- J3-22 (mort, repousse), graines 1 à 10 : la cellule 35, tenue à ι = 1, meurt au 30e tic ; elle a alors ι = 0 et
+  tPhage = 0. `naitre` la fait repousser au même endroit, où elle a ι = 0 et tPhage = 0. Un tic plus tard, elle vit, avec
+  tPhage = 0 et ι ≤ 0,5. Sous C8 (P17) : « graine 1 : ι de la cellule morte » ; sous C9 (P18) : « graine 1 : tPhage de la
+  cellule morte ».
+- J3-22 (σ) : (1) dans une partie, l'étape `transport` est enveloppée, et le stock mobile est recalculé avant et après
+  elle. Sur 60 tics, `sigmaAvant` = le stock du début et `sigmaApres` = celui de la fin, à 1e-12 ; le transport change σ.
+  (2) `propagerPhage` seul : le transport déplace F = 0,3·σ_S de la cellule 26 à la 27, avec ι 0,6 et 0,2. On vérifie ι
+  après le mélange et la croissance, à 1e-12, calculé avec σ_i,reste = σ_i,début − F. Les valeurs sont prises telles que
+  les deux lectures du dénominateur s'accordent, donc l'essai ne dépend pas du Choix de D1. Sous C11 (P20) : « ι_i
+  0.4955620478628662, attendu 0.6012 » ; sous σ du début recalculé à la fin (P21) : « tic 1, cellule 196 : σ du début
+  0.31602772199857926, attendu 0.32000000000000006 ».
+
+### 8.4 m3 : tolérance de matière diluée par le gisement de S
+
+**Rejoué, réel** (`scratchpad/r4c/gis.mjs`) : matière de S au départ 30 000 086,4 ; l'écart absolu de S va de 1,9e-8 à
+7,5e-8 sur 1 200 tics. C'est le bruit d'arrondi d'un sol de 1e7 (ulp 1,9e-9), si bien qu'aucune tolérance sur cette scène
+ne peut prendre une fuite de 1e-9 par tic. Rapporter l'écart à la matière hors du gisement n'y change rien : le bruit vient
+du gisement lui-même. **Correction** : on pose un gisement de S fini. Essai d'abord (0a9d59e) : J3-22 (3) et J3-38 (a,
+Phage) exigent une matière de départ ≤ 1 000 par nutriment. Ils échouent sur le code d'avant, « graine 1, Sphincter false,
+k 0 : matière de départ 30000086.4 (au plus 1 000, sinon l'écart relatif est dilué) ». Puis le code (4279743) :
+`scenePhage`, `quantite: 100` par case, forme d'avant citée. L'absorption ne lit pas la quantité du sol tant qu'il en
+reste (transport.js, l. 708 à 719) : les cellules 38 à 40 prennent de 16,0 à 18,1 S chacune en 1 200 tics. Les empreintes
+de ι et de tPhage au tic 1 200 sont identiques à 100 et à 1e7, sur les 20 parties, et les morts aussi (graine 1 : 6 et
+3). La matière de S au départ vaut 386,4 ; l'écart absolu de S tombe à 2,3e-13 à 8,5e-13 et l'écart relatif à 2,2e-15
+au plus. Le gisement tient environ 6 000 tics. C10 (P19) est prise par 3 essais sur 14 : J3-22 (3), J3-22 (σ) et J3-38
+(a). Ce n'est pas une donnée de lieu : `scenePhage` est un Choix de ce lot (§ 1.5).
+
+### 8.5 m4 : J3-38 (a) écrit après son code — au directeur
+
+**Rejoué** : `git log --oneline 59c8d1e..4fb20ba` met a7d90c0 (essai) après 5273321 (code). C'est déclaré (§ 4.9). **Non
+corrigé ici** : l'histoire de j3 ne se réécrit pas (aucune poussée forcée). L'essai a été vu échouer sur le code d'avant
+(scène absente) et sous une perte de matière (§ 1.6). Depuis 0a9d59e, il est aussi vu échouer, avant le code 4279743, par
+son assertion d'échelle. P19 le prend. Proposition au directeur : l'excuser comme 69 (f) l'a fait pour P0.
+
+### 8.6 m5 : le commentaire de phage.js
+
+**Rejoué, réel** : flux20Temoin 1,3005e-2 et flux20Sphincter 8,7445e-3 (§ 8.1), soit −32,8 %. **Correction** (4279743) :
+« ne réduit le flux moyen de l'arête 20 → 21 que de 33 % (1,30e-2 → 8,74e-3 par tic) ». C'est un commentaire, sans essai.
+
+### 8.7 Mutations après correction
+
+`nice -n 19 node tools/sondes/mutations-r4.mjs /home/user/r4c-essai --json` (copie jetable à 106feab, une à la fois ;
+code 0 ; 2 min 21 s sous charge ; `git status --short` de la copie vide après) : **22 sur 22 prises**. Essais :
+tests/phage.test.mjs, 13 essais ; P19 joue aussi tests/rivales-matiere.test.mjs.
+
+| Id | Échecs | Id | Échecs | Id | Échecs |
+|---|---|---|---|---|---|
+| P1 (nommée) | 6 sur 13 | P9 | 3 | P17 (C8) | 1 : (mort, repousse) |
+| P2 | 3 | P10 | 3 | P18 (C9) | 1 : (mort, repousse) |
+| P3 | 2 | P11 à P16 | 1 chacune | P19 (C10) | 3 sur 14 : (3), (σ), J3-38 (a) |
+| P4 | 2 | | | P20 (C11) | 1 : (σ) |
+| P5 | 1 : (5) | | | P21 (σ du début à la fin) | 1 : (σ) |
+| P6 | 1 | | | P22 (graines du point 6) | 4 : (1), (4), (6), (mort, repousse) |
+| P7 | 7 | | | | |
+| P8 | 2 | | | | |
+
+### 8.8 Au directeur (en plus du § 6)
+
+1. **D1, les deux Choix** (§ 6, points 1 et 2) : J3-22 reste « en cours » jusqu'à la décision. Pour le Sphincter, la
+   décision dit aussi ce que fait un Sphincter **ouvert**. Le Choix y passe l'étiquette à × 0,8, et le cahier ne prévoit
+   rien pour ce cas ; ce n'est pas mesuré ici. Voie possible : le facteur seulement sur une arête fermée (× 0,02), 1 sur
+   une arête ouverte.
+2. **m4** : J3-38 (a) écrit après son code (a7d90c0 après 5273321), à excuser ou à faire refaire.
+3. **Ordre « propagerPhage avant perirHorsTissu »** (contre-r4.md § 5 point 2) : il ne change rien avec le σ du lot
+   (C3 équivalente), et aucun essai ne peut le garder. Il est tenu au code, comme le § 5.3 le pose.
+
+### 8.9 Suite complète, vérificateur, registres (sur 106feab et les documents de ce § 8)
+
+Toutes les durées sont prises **sous charge** (conteneur, 4 cœurs partagés, `nice -n 19`).
+
+- `nice -n 19 npm test` : `# tests 2024`, soit 2 021 et les trois essais neufs (J3-22 (mort, repousse), J3-22 (σ), et la
+  fumée de P17 à P22). `# pass 2018`, `# fail 6`, `# skipped 0`, `# todo 0`, `# duration_ms 1039186` (≈ 17,3 min). Les six
+  échecs sont ceux de la dette : 426, 427, 540, 542, 543 et 1917 (« trésor : à deux nutriments … base de non-régression
+  prise à 05807ab »). Aucun échec d'allocation.
+- Rejoués seuls (`nice -n 19 node --test --test-name-pattern=…`) : coupe.test.mjs, les deux coupes, `# fail 2` sur 2 ;
+  tresor.test.mjs, « prélève chacun pour lui-même », `# fail 1` sur 1 ; emergence.test.mjs, l'exploration clairsemée et
+  les deux famines, `# fail 3` sur 3. Ce sont les échecs connus, non nés de ce lot.
+- `nice -n 19 npm run verifier` : code 0. « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour »,
+  « recalages : 0 lieu livré, 0 clé changée, toutes inscrites », « vérification : 220 fichiers, syntaxe correcte ».
+- `node tools/verif-j3.mjs --registre` : `"ok":true`, 114 critères (passe 9, a faire 75, en cours 29, echoue 1) ; J3-22
+  passe de « passe » à « en cours ». `node tools/verif-j3.mjs --taches` : `"ok":true`, aucune violation ; attentes P0-2
+  et R4-1 (seconde contre-épreuve à faire). `criteres.md` est rendu par `--criteres-md`.
+- `nice -n 19 node --test tests/phage.test.mjs tests/rivales-matiere.test.mjs` : `# tests 14`, `# pass 14`.
