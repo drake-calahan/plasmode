@@ -62,7 +62,13 @@ async function charger(a, origine, requete) {
     await a.sleep(100);
     let pret = false;
     try { pret = await a.eval('!!(window.__v2 && window.__v2.info)'); } catch { pret = false; }
-    if (pret) return;
+    if (pret) {
+      // au conteneur, la peau en rendu logiciel prend tout le processus de la carte : une image par seconde laisse passer
+      // les messages du fil et les tics du fil principal (FIL_IMAGES=1 garde la cadence de la page) ; rien ne change à la
+      // logique ni aux trames
+      if (process.env.FIL_IMAGES !== '1') await a.eval('window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 1000), 1');
+      return;
+    }
   }
   throw new Error(`la page ne s'ouvre pas en 60 s : ${requete} (${await a.eval('(window.__errs || []).join(" | ")')})`);
 }
