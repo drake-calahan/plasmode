@@ -929,3 +929,40 @@ test('fumée : tools/sondes/mutations-r1.mjs (lot R1) porte N1 à N13, trouve ch
   assert.equal(noeud(['tools/sondes/mutations-r1.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-r1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
+
+// Lot R2 du J3 (Carmin) : les mutations du lot (tools/sondes/mutations-r2.mjs, sur le modèle de mutations-r1.mjs ; la
+// partie 2 § 6.1 nomme « plafond fini pour Carmin », Q1) et la sonde de jeu dont lot-r2.md cite les chiffres
+// (tools/sondes/carmin-r2.mjs ; décisions 78 f et 86 j). Hors réseau : --verifier compte chaque motif dans les sources (1
+// attendu), sans rien muter ; la sonde joue une graine, 60 tics. Mutations qui doivent faire échouer l'essai : un script
+// absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux
+// accepté ; la sonde qui ne pose plus Carmin (pouls de 60 tics) ou ne rend plus son bilan.
+test('fumée : tools/sondes/mutations-r2.mjs (lot R2) porte Q1 à Q7, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r2.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from({ length: 7 }, (_, k) => `Q${k + 1}`));
+  assert.match(l[0].nom, /plafond fini pour Carmin/, 'Q1 : la mutation nommée par la partie 2 § 6.1');
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r2.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r2.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r2.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r2.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/carmin-r2.mjs (lot R2) joue une graine de duelMiroir avec Carmin et rend une ligne par graine et un bilan', () => {
+  const r = noeud(['tools/sondes/carmin-r2.mjs', '--graines', '1-1', '--tics', '60', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [g, b] = lignesJson(r);
+  assert.equal(g.graine, 1); assert.equal(g.tics, 60);
+  assert.equal(g.marquerRivale, true); assert.equal(g.periode2, 30, 'Carmin bat à 30 tics');
+  for (const c of ['cellules1', 'cellules2', 'biomasse1', 'biomasse2', 'part1', 'tresorMax2', 'actions2', 'morsuresSurJoueur', 'empreinte']) assert.equal(typeof g[c], 'number', c);
+  assert.equal(b.bilan, true); assert.equal(b.graines, 1);
+  for (const c of ['partJoueur', 'victoiresCarmin', 'carminEteinte', 'tresorMax2', 'actions2']) assert.equal(typeof b[c], 'number', c);
+  assert.equal(noeud(['tools/sondes/carmin-r2.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/sondes/carmin-r2.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/carmin-r2.mjs', '--depot', '/nulle/part']).status, 2);
+});
