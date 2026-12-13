@@ -228,6 +228,9 @@ function verifierActeII(d) {
     for (const z of d.lumiere) {
       if (!dansMaille(z, W, H)) throw new RangeError(`lieu : zone de lumière ${JSON.stringify(z)} hors de la maille ({ x0, y0, x1, y1 }, bornes comprises)`);
       if (!(entier(z.valeur10) && z.valeur10 >= 0)) throw new RangeError(`lieu : lumière valeur10 ${z.valeur10}`);
+      // (décision 104 g, lot R34b : lum = valeur10/10 dans [0 ; 1], partie 2 § 2.3 ; avant, seul chargerLieu le refusait,
+      // par poserLumiereLieu)
+      if (z.valeur10 > 10) throw new RangeError(`lieu : lumière : valeur10 ${z.valeur10} (un entier de 0 à 10)`);
     }
   }
   if (d.gue !== undefined && !pointMaille(d.gue, W, H)) throw new RangeError(`lieu : gue ${JSON.stringify(d.gue)} hors de la maille`);
