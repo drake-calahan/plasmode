@@ -16,15 +16,18 @@
 //   Phage » de son organisme (etatJ2.mortPhage[k], une part des Pertes, comme etatJ2.autodigestion). Événement
 //   mortPhage {cellules}, une fois par pouls (tic ≡ 59 mod 60) où il y en a.
 // - Sphincter : « un Sphincter fermé réduit le flux de ses arêtes à 2 %, donc l'étiquette aussi. Le Phage lit la
-//   conductance réduite par le transport : il n'a aucune règle propre au Sphincter » (§ 2.4). **Choix** (au directeur) :
-//   l'étiquette qu'emporte une arête est q_e·min(facteurG_i ; facteurG_j), le facteur de conductance des organes
-//   (organes/organes.js) que le transport lit aussi (× 0,02 fermé, × 0,8 ouvert, 1 ailleurs) ; la matière, elle, suit le
-//   flux du transport. Raison, mesurée (lot-r4.md § 5.2) : sur une ligne en série vers le cœur, g × 0,02 ne réduit le flux
-//   moyen de l'arête 20 → 21 que de 33 % (1,30e-2 → 8,74e-3 par tic ; le gradient monte), et la croissance logistique
-//   (× e^6 en 1 200 tics) amplifie toute fuite : avec le flux seul, ι en aval passe 0,05 dans 10 graines sur 10 (point
-//   5 de J3-22) ; avec le facteur, ι en aval reste sous 5e-4. LECTURE_PHAGE.facteurG = 0 rend la lecture du flux seul.
+//   conductance réduite par le transport : il n'a aucune règle propre au Sphincter » (§ 2.4). **Décision 105 (a)**
+//   (errata du § 2.4 : « la seule règle propre au Sphincter est l'étiquette réduite sur une arête fermée ») : l'étiquette
+//   qu'emporte une arête fermée, min(facteurG_i ; facteurG_j) = 0,02 (organes/organes.js, FACTEUR_FERME), est
+//   q_e·0,02 ; sur toute autre arête (un Sphincter ouvert compris, × 0,8 pour le transport), elle suit le flux seul ; la
+//   matière, elle, suit le flux du transport. (Forme d'avant, Choix du lot R4 : q_e·min(facteurG_i ; facteurG_j) sur
+//   toute arête, donc × 0,8 sur un Sphincter ouvert.) Raison, mesurée (lot-r4.md § 5.2) : sur une ligne en série vers
+//   le cœur, g × 0,02 ne réduit le flux moyen de l'arête 20 → 21 que de 33 % (1,30e-2 → 8,74e-3 par tic ; le gradient
+//   monte), et la croissance logistique (× e^6 en 1 200 tics) amplifie toute fuite : avec le flux seul, ι en aval passe
+//   0,05 dans 10 graines sur 10 (point 5 de J3-22) ; avec le facteur, ι en aval reste sous 5e-4. LECTURE_PHAGE.facteurG = 0 rend la lecture du flux seul.
 //
-// **Choix** du lot (portés au directeur, docs/v2/j3/lot-r4.md) :
+// **Choix** du lot R4 (portés au directeur, docs/v2/j3/lot-r4.md ; σ_i du début du transport, dénominateur et
+// fluxSortant en 8N adoptés par la décision 105, b à d) :
 // - σ_i,k est le stock mobile (capacite·m + capaciteVeine·vol)·φ de la cellule ; σ_i (dans f_i et q_e) est celui du
 //   début du transport, σ_j,nouveau celui de sa fin (avant le périssable du chantier et du trésor, perirHorsTissu, qui ne
 //   touche pas le stock mobile) ; σ_j,reste = σ_j·(1 − f_j) = max(0 ; σ_j − O_j).
@@ -43,6 +46,7 @@
 
 import { publier, champ } from '../monde.js';
 import { mourirAuSol } from '../corps.js';
+import { FACTEUR_FERME } from '../organes/organes.js';
 
 /** Constantes du Phage (§ 20 du modèle) : ι d'une source, plancher d'une absorbeuse, seuil de mort, tics au seuil, taux de la croissance logistique (par seconde). */
 export const PHAGE = Object.freeze({ source: 1, absorbe: 0.5, seuil: 0.5, tics: 30, taux: 0.05 });
@@ -179,7 +183,9 @@ export function propagerPhage(monde) {
       for (let d = 0; d < 8; d++) {
         const F = fs[b + d]; if (F <= 0) continue;
         const j = i + voisin[d], c = F * p; cIn[j] += c;
-        const fe = lireG === 1 ? (fG[i] < fG[j] ? fG[i] : fG[j]) : 1;
+        // (décision 105 a : le facteur sur la seule arête fermée ; forme d'avant, lot R4 :
+        // « const fe = lireG === 1 ? (fG[i] < fG[j] ? fG[i] : fG[j]) : 1; », × 0,8 aussi sur un Sphincter ouvert)
+        const fe = lireG === 1 && (fG[i] < fG[j] ? fG[i] : fG[j]) === FACTEUR_FERME ? FACTEUR_FERME : 1;
         qIn[j] += fe * li * c;
       }
     }
