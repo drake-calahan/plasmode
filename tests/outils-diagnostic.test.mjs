@@ -966,3 +966,20 @@ test('fumée : tools/sondes/carmin-r2.mjs (lot R2) joue une graine de duelMiroir
   assert.equal(noeud(['tools/sondes/carmin-r2.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/carmin-r2.mjs', '--depot', '/nulle/part']).status, 2);
 });
+
+// Lot R2 du J3 : la sonde de la scène à trois souches avec la vraie Carmin (tools/sondes/trois-souches-carmin.mjs ;
+// lot-r2.md § 4 en cite les chiffres ; décisions 78 f et 86 j). Mutations qui doivent faire échouer l'essai : le script
+// absent ; Carmin non posée par marquerRivale (pouls de 60 tics) ; le bilan ou un usage faux accepté.
+test('fumée : tools/sondes/trois-souches-carmin.mjs (lot R2) joue la scène à trois souches avec Carmin au pouls de 30 tics', () => {
+  const r = noeud(['tools/sondes/trois-souches-carmin.mjs', '--tics', '60', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [l, b] = lignesJson(r);
+  assert.equal(l.graine, 1); assert.equal(l.cx, 87); assert.equal(l.cy, 68);
+  assert.equal(l.periodeCarmin, 30, 'Carmin posée par marquerRivale');
+  assert.equal(l.decisions, 12, 'deux rivales, six décisions chacune en 60 tics');
+  for (const c of ['morsuresSurRivale', 'sortsSurRivale', 'coupesSurRivale']) assert.equal(typeof l[c], 'number', c);
+  assert.equal(l.cellules.length, 3); assert.equal(typeof l.assertion, 'boolean');
+  assert.equal(b.bilan, true); assert.equal(b.parties, 1);
+  assert.equal(noeud(['tools/sondes/trois-souches-carmin.mjs', '--positions', '0,0']).status, 2);
+  assert.equal(noeud(['tools/sondes/trois-souches-carmin.mjs', '--inconnu']).status, 2);
+});
