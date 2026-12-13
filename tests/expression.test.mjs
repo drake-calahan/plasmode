@@ -12,6 +12,7 @@ import { creerDistances, LOIN } from '../src/logique/distances.js';
 import { PC, PC_TAILLE } from '../src/logique/evolution/alleles.js';
 import { prixExpression, jeuDeCellule, parametresCellule, RAYON_PAR_POULS, installerEvolution } from '../src/logique/evolution/expression.js';
 import { ORGANISMES_MAX } from '../src/logique/monde.js';
+import { acquerir } from '../src/logique/evolution/acquis.js';
 
 // joue la partie jusqu'à l'événement expression (au plus `max` tics) ; rend { tic, tresorAvant, matiereAvant } du tic
 function jusquA(P, max = 6000) {
@@ -155,8 +156,12 @@ function mondeOuvert() {
 }
 const refus = m => m.evenements.filter(e => e.type === 'refus' && e.tic === m.tic - 1).map(e => e.code);
 
+// Refondu au lot E2 du J3 (partie 3 § 2.3, J3-41 : exprimer n'accepte qu'un allèle acquis, sinon « allèle non acquis ») :
+// les deux allèles de l'essai sont acquis avant les commandes (acquerir). Forme d'avant : la même scène sans les deux
+// appels à acquerir (au J2, tout allèle s'exprimait).
 test('expression : exprimer pose l\'expression en attente ; refus 20 (une attend déjà) et 12 (lieu gagné), état intact', () => {
   const { monde: m, org } = mondeOuvert();
+  acquerir(org, { locus: 0, allele: 2 }); acquerir(org, { locus: 1, allele: 1 });
   soumettre(m, { type: 'exprimer', org: 1, locus: 0, allele: 2 }); avancer(m);
   assert.deepEqual(refus(m), []);
   assert.deepEqual(org.etatJ2.expressionEnAttente, { locus: 0, allele: 2 });

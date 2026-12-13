@@ -256,9 +256,12 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // `retenue` 14 (forme d'avant : la même table close sur pioche: 13)
   assert.deepEqual(F.COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7, rendre: 8, pousser: 9,
     mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14 });
+  // refondu au lot E2 du J3 (§ 3.2 du cahier du J3 : raisons 29 greffeExclue et 30 alleleNonAcquis de la partie 3 ; les
+  // raisons 21 à 28 de la partie 2 viennent avec leurs lots) ; forme d'avant : la même table close sur expressionEnAttente: 20
   assert.deepEqual(F.RAISONS, { notionFermee: 1, aucunJeton: 2, coeur: 3, commandeInconnue: 4, invalide: 5, verrou: 6,
     epingleInconnue: 7, organismeInconnu: 8, organismeMort: 9, horsDePortee: 10, horsTerritoire: 11, lieuGagne: 12, exclu: 13,
-    pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20 });
+    pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20,
+    greffeExclue: 29, alleleNonAcquis: 30 });
   assert.deepEqual(F.GENRES, { premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
   assert.deepEqual(F.TYPES_EPINGLE, { gisement: 1, etendue: 2, soin: 3, route: 4 });
   assert.deepEqual(F.CLASSES_TACHE, { petite: 0, moyenne: 1, riche: 2 });

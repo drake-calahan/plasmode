@@ -310,6 +310,11 @@ const EXCLUS = [
   // tests/sel-habituation.test.mjs les voit changer (liste étendue de ces deux champs neufs, rien d'autre ; forme d'avant :
   // la liste close sur organismes[].greffes)
   ['champs.sel', 'notion d\'après : sel de l\'acte II'], ['champs.hab', 'notion d\'après : habituation au sel de l\'acte II'],
+  // l'acquis et les greffes offertes (lot E2 du J3, partie 3 § 2.3, § 2.4 et § 5.2) : l'acquis ne s'écrit qu'à l'acte II
+  // (une carte choisie, l'état porté, une greffe offerte par la Fusion), le bit gratuit qu'à la Fusion ; la scène est à
+  // l'acte I. tests/expression-acte2.test.mjs et tests/greffes.test.mjs les voient changer (liste étendue de ces deux
+  // champs neufs, rien d'autre ; forme d'avant : la liste close sur champs.hab)
+  ['organismes[].acquis', 'notion d\'après : cartes acquises de l\'acte II'], ['organismes[].greffeOfferte', 'notion d\'après : greffes offertes par la Fusion'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
