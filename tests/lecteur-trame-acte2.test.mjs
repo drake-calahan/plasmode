@@ -77,7 +77,8 @@ test('J3-85 (36 à 38) : la taille de la trame égale la formule de la dispositi
     const d = F.disposition(w, h), n = w * h;
     // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * n + 14580 »
     // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * n + 14964 »
-    assert.equal(d.taille, 78 * n + 17412, `${w} × ${h} : taille`);
+    // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.taille, 78 * n + 17412, …) »
+    assert.equal(d.taille, 78 * n + 17424, `${w} × ${h} : taille`);
     assert.equal(F.tailleTrame(w, h), d.taille);
     for (const nom of ['cellulesP', 'tissus', 'retenue']) assert.equal(d.parties[nom].decalage % 4, 0, `${w} × ${h} : ${nom} aligné sur 4`);
     const v = creerLecteur().lire(fabriquerTrame({ W: w, H: h }));

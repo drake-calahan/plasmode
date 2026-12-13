@@ -52,7 +52,8 @@ test('perf --trame : une trame du J2 remplie (63·N + 13 812 octets), moyenne, p
   // à 38 de l'acte II ; forme d'avant : « assert.equal(t.octets, 63 * t.N + 13812, 'la trame du J2') »
   // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.octets, 76 * t.N + 14580, …) »
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.octets, 76 * t.N + 14964, '… et les champs 36 à 38') »
-  assert.equal(t.octets, 78 * t.N + 17412, 'la trame du J2 (63·N + 13 812 octets) et les champs 36 à 45');
+  // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.octets, 78 * t.N + 17412, '… et les champs 36 à 45') »
+  assert.equal(t.octets, 78 * t.N + 17424, 'la trame du J2 (63·N + 13 812 octets) et les champs 36 à 46');
   assert.equal(t.appels, 20); assert.equal(t.executions, 1);
   assert.ok(Array.isArray(t.charge) && t.charge.length === 2 && t.charge.every(fini), 'charge avant et après');
 });

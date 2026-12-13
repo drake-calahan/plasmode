@@ -109,7 +109,8 @@ test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur
   // d'avant : « assert.equal(t.byteLength, 63 * n + 13812, 'refondu au J2 … : 63·N + 13 812 octets, au J1 59·N + 9 788') »
   // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 76 * n + 14580, '… au lot C2 du J3 : 76·N + 14 580') »
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 76 * n + 14964, … ; à I1b : 76·N + 14 964') »
-  assert.equal(t.byteLength, 78 * n + 17412, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412');
+  // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 78 * n + 17412, … ; à I2 : 78·N + 17 412') »
+  assert.equal(t.byteLength, 78 * n + 17424, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424');
   assert.deepEqual([0, 4, 8, 12, 16].map(a => o.getUint32(a, true)), [125, 2, W, H, 10]);
   const i = id(2, 3);
   assert.equal(o.getFloat32(20 + 16 * i + 4, true), f32(0.5 + 2 / 16), 'sat de (2, 3)');
@@ -172,7 +173,9 @@ test('lecteur : une vue par tampon, trois au plus, recâblée sur son tampon', (
     // § 5.4) : la vue porte aussi les parties des champs 36 à 38 ; l'ancienne liste s'arrêtait à epinglesJetons
     'cellulesP', 'tissus', 'retenue',
     // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38) : la vue porte les parties des champs 39 à 45 ; la liste d'avant s'arrêtait à 'retenue'
-    'relations', 'phage', 'sitesOrgane', 'ambitions', 'selHab', 'objectifActe', 'apercuActe'],
+    'relations', 'phage', 'sitesOrgane', 'ambitions', 'selHab', 'objectifActe', 'apercuActe',
+    // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : la liste close sur 'apercuActe'
+    'autodigestion'],
     'les champs de la vue (§ 3.7 du J1, § 3.5 du J2, § 5.4 de la partie 1 du J3, § 3.1 du J3), et N');
   const n = 24, longueurs = { cellules: 4 * n, proprio: n, structure: n, veines: 8 * n, revele: n, resteSol: n, gisements: 224, taches: 160,
     epingles: 30, jetons: 25, coeurs: 48, bilan: 21, objectif: 4, structures: 320, troncons: 1536, evenements: 128, lignes: 24, phi: n };

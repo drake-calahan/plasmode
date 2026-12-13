@@ -44,7 +44,8 @@
 //   une colonne non donnée vaut −1), null pour une ligne vide). Sans description, chaque ligne du champ 38 porte −1 partout, comme une
 //   trame écrite sans colonie (trame.js, ecrireJ3) ; les champs 36 et 37 valent 0. Champs 43 à 45 (lot I2) : `selHab`
 //   (un nombre, une fonction (x, y, i) ou un tableau de N valeurs, sur toutes les cellules), `objectifActe` et
-//   `apercuActe` (une ligne de 8 entiers au plus) ; sans description, 0. Les champs 39 à 42 valent 0.
+//   `apercuActe` (une ligne de 8 entiers au plus) ; sans description, 0. Les champs 39 à 42 valent 0. Champ 46 (lot
+//   I2b, décision 92 e) : `autodigestion`, une ligne de 3 nombres au plus (la perte du dernier pouls, par nutriment).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -287,7 +288,8 @@ export function fabriquerTrame(d, tampon) {
   // 36 à 38. Champs de l'acte II (lot I1, J3-85).
   const j3 = d.j3 ?? {};
   // (lot I2 : selHab, objectifActe et apercuActe, champs 43 à 45 ; les champs 39 à 42 restent à 0)
-  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue', 'selHab', 'objectifActe', 'apercuActe'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
+  // (lot I2b : autodigestion, champ 46)
+  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue', 'selHab', 'objectifActe', 'apercuActe', 'autodigestion'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
   if (j3.cellulesP !== undefined) {
     const v = j3.cellulesP;
     if (estTableau(v)) {
@@ -323,10 +325,11 @@ export function fabriquerTrame(d, tampon) {
       for (let i = 0; i < N; i++) ecrire('selHab', i, v[i]);
     } else for (let i = 0; i < N; i++) { const x = i % W, y = (i - x) / W; ecrire('selHab', i, valeur(v, x, y, i)); }
   }
-  for (const nom of ['objectifActe', 'apercuActe']) {
+  for (const nom of ['objectifActe', 'apercuActe', 'autodigestion']) {
     const l = j3[nom];
     if (l === undefined) continue;
-    if (!estTableau(l) || l.length > P[nom].largeur) throw new RangeError(`fabrique : ${nom}, une ligne de ${P[nom].largeur} entiers au plus`);
+    if (P[nom] === undefined) throw new RangeError(`fabrique : ${nom} n'est pas dans la disposition de la trame`);
+    if (!estTableau(l) || l.length > P[nom].largeur) throw new RangeError(`fabrique : ${nom}, une ligne de ${P[nom].largeur} valeurs au plus`);
     for (let c = 0; c < l.length; c++) ecrire(nom, c, l[c]);
   }
   return t;
