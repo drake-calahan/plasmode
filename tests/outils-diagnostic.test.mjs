@@ -1493,3 +1493,24 @@ test('fumée : tools/sondes/aides-dedale-l25.mjs (lot L2-5, 119 g) relève les s
   assert.equal(resume.parties, 1);
   for (const args of [['--graines', '3-1'], ['--inconnu'], ['--duree', '0']]) assert.equal(noeud(['tools/sondes/aides-dedale-l25.mjs', ...args]).status, 2, args.join(' '));
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2-5 : le script des mutations dont lot-l2-5.md cite les résultats
+// (tools/sondes/mutations-l25.mjs ; les mutations nommées dans les en-têtes des essais écrits à L2-5 : 118 a, 119 b, c, e,
+// g, 120 b, h). Fumée sans muter : chaque motif une fois, chaque texte muté se lit (le juge commun, 120 h) ; le dépôt
+// lui-même est refusé ; une mutation inconnue rend 2. Mutations qui doivent faire échouer l'essai : une mutation ôtée de
+// la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+test('fumée : tools/sondes/mutations-l25.mjs (lot L2-5) trouve chaque motif une fois, chaque texte muté se lit (--verifier), et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l25.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'N11', 'N12', 'N13']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length === 2 && x.essais[0].startsWith('--test-name-pattern='), x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.nom} : ${x.erreur}`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l25.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l25.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l25.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
+});
