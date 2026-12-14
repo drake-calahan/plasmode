@@ -1664,3 +1664,61 @@ test('fumée : tools/sondes/mutations-p1.mjs (lot P1) trouve chaque motif une fo
   assert.equal(noeud(['tools/sondes/mutations-p1.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-p1.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
 });
+
+// Lot R9 du J3 (J3-23 b, décision 101 a) : tools/perf.mjs --rivales --raid --front, la remesure avec le raid de Carmin
+// (le lieu donne raids, desRonde 1 ; les 3 jetons de l'acte II) et le Front commun actif. Fumée sur peu de décisions :
+// forme de la ligne, pas une mesure. Mutations qui doivent faire échouer : --raid sans effet (aucun candidat de genre 10
+// chez Carmin) ; raid ou frontCommun rendus à false ; un candidat raid chez Azur.
+test('fumée : tools/perf.mjs --rivales --raid --front (lot R9, J3-23 b) : Carmin calcule son candidat raid, le Front commun est actif, la sortie le dit', { timeout: 300000 }, () => {
+  const r = noeud(['tools/perf.mjs', '--rivales', '--raid', '--front', '--decisions', '55', '--executions', '1'], { timeout: 300000 });
+  assert.equal(r.status, 0, r.stderr);
+  const l = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.equal(l.raid, true); assert.equal(l.frontCommun, true);
+  const [azur, carmin] = l.rivales;
+  assert.equal(carmin.parGenre['10'], 1, `Carmin : un candidat raid (${JSON.stringify(carmin.parGenre)})`);
+  assert.equal(azur.parGenre['10'], undefined, 'Azur n\'a pas de raid');
+  for (const x of [...l.rivales, l.deuxMemeTic]) assert.ok(Number.isFinite(x.moyenneMs) && x.moyenneMs > 0);
+});
+
+// Lot R9 du J3 (J3-34 b) : tools/parade-raid.mjs, la table de parade (parade-raid.md cite ses chiffres). Fumée sur une
+// graine et deux parades : une ligne par partie (t_A, cellules de front, tic de la première perdue, issue publiée par
+// raidFini), puis un bilan par parade ; usage faux en code 2. Mutations qui doivent faire échouer : l'issue lue sans
+// raidFini ; la parade non transmise à la scène ; la ligne de bilan absente ; une parade inconnue acceptée.
+test('fumée : tools/parade-raid.mjs (lot R9, J3-34 b) joue sceneRaid sans parade à la graine 1 et rend t_A, le front, la première cellule perdue et l\'issue', { timeout: 300000 }, () => {
+  const r = noeud(['tools/parade-raid.mjs', '--graines', '1-1', '--parades', 'aucune', '--json'], { timeout: 300000 });
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.equal(l.length, 2);
+  const [p, b] = l;
+  assert.deepEqual([p.graine, p.parade, p.lecture], [1, 'aucune', 'front']);
+  assert.ok(p.tA >= 600 && p.front > 0, JSON.stringify(p));
+  assert.ok(p.perteFront > p.tA, 'une cellule de front perdue après t_A');
+  assert.ok(['sauvé', 'tombé'].includes(p.issue) && typeof p.sauve === 'boolean' && Number.isInteger(p.pertes) && p.fini === p.tA + 420, JSON.stringify(p));
+  assert.deepEqual([b.bilan.parade, b.bilan.parties, b.bilan.raids], ['aucune', 1, 1]);
+  const t = noeud(['tools/parade-raid.mjs', '--graines', '1-1', '--parades', 'aucune', '--table'], { timeout: 300000 });
+  assert.equal(t.status, 0, t.stderr);
+  assert.match(t.stdout, /^\| Parade \| g1 \| Sauvé \|/);
+  assert.equal(noeud(['tools/parade-raid.mjs', '--parades', 'inconnue']).status, 2);
+  assert.equal(noeud(['tools/parade-raid.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/parade-raid.mjs', '--inconnu']).status, 2);
+});
+
+// lot R9 (le raid de Carmin, J3-34 ; décision 130 d ; décisions 78 f et 86 j) : les mutations du lot
+// (tools/sondes/mutations-r9.mjs), dont lot-r9.md cite les chiffres. Hors réseau : --verifier compte chaque motif (1
+// attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la
+// liste ; un motif qui ne se trouve plus (ou se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-r9.mjs (lot R9) porte D1 à D10, T1, T2, C1 et C2, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r9.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), [...Array.from({ length: 10 }, (_, k) => `D${k + 1}`), 'T1', 'T2', 'C1', 'C2']);
+  assert.equal(l[0].nom, 'coupe 2 ôtée (partie 2 § 6.1)', 'D1 : la mutation que nomme le cahier pour R9');
+  for (const x of l) {
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r9.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r9.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r9.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});

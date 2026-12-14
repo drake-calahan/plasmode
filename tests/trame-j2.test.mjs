@@ -160,7 +160,8 @@ test('trame-j2 : parties et colonnes des champs 20 à 35', () => {
   // (décision 45 du cahier, § 0.9 : le genre du cran, 9, entre dans les codes de la feuille, champ 25)
   // (refondu au lot R6 du J3, partie 2 § 5.4 : le genre 11, trocPropose, s'ajoute ; forme d'avant :
   // « assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9 }) »)
-  assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9, trocPropose: 11 });
+  // (refondu au lot R9 du J3, partie 2 § 2.8 : le genre 10, raid, s'ajoute ; forme d'avant : la même table sans « raid: 10 »)
+  assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9, raid: 10, trocPropose: 11 });
   assert.deepEqual([F.FE_VORACITE, F.FE_EXPANSION, F.FE_PRUDENCE, F.FE_RANCUNE, F.FE_FLAIR, F.FE_GENRE, F.FE_X, F.FE_Y, F.FE_U, F.FE_PRIX,
     F.FE_LARGEUR, F.FE_LIGNES], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 3]);
   assert.deepEqual([F.OBS_POINTS, F.OBS_NIVEAU, F.OBS_PLAFOND, F.OBS_FIN_RONDE, F.OBS_PART, F.OBS_EXTRACTION, F.OBS_GAINS, F.OBS_VIGILANCE,
@@ -206,7 +207,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 48) »)
   // (lot R7 du J3, partie 2 § 5.6 : tribut 44, pacte 45 et pacteRompu 46 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 50) »)
   // (lot R8 du J3, partie 2 § 5.6 : fusion 47 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 53) »)
-  assert.equal(Object.keys(F.EVENEMENTS).length, 54);
+  // (lot R9 du J3, partie 2 § 2.8 : raidAnnonce 40 et raidFini 41 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 54) »)
+  assert.equal(Object.keys(F.EVENEMENTS).length, 56);
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);
