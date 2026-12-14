@@ -145,3 +145,21 @@ test('P1 (3), décision 122 (a) : l\'appel — principal.js remplit les murs au 
   assert.match(fs, /float murM = smoothstep\(0\.42, 0\.58, mr\);/, 'le bord du mur comme wallM de la v1');
   assert.match(fs, /col = mix\(col, rock, murM\);/, 'la roche posée sur la gélose');
 });
+
+// (Ajout du lot P1, après la sonde mutations-p1 : M2, « les cellules d'un autre organisme comptées comme murs »,
+// survivait à (1) et (2), dont les trames du tic 1 n'ont que le joueur.) Une trame fabriquée : le bord en murs, un mur
+// intérieur (une rangée), le joueur (1), une rivale (2), un Phage ou une troisième souche (3, 4) ; seul le mur intérieur
+// est au masque. Mutation qui doit faire échouer l'essai : M2 (tools/sondes/mutations-p1.mjs).
+test('P1 (4), décision 122 (a) : masqueMurs ne prend que PROPRIO_MUR — ni le joueur, ni une rivale, ni une autre souche', async () => {
+  const { masqueMurs } = await murs();
+  const { fabriquerTrame } = await import('./aides/fabrique-trame.mjs');
+  const W = 24, H = 12;
+  const carte = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => (x === 0 || y === 0 || x === W - 1 || y === H - 1 ? '#'
+    : y === 6 && x >= 8 && x <= 15 ? '#' : y === 3 && x >= 3 && x <= 6 ? '1' : y === 3 && x >= 14 && x <= 17 ? '2' : y === 9 && x >= 3 && x <= 6 ? '3' : y === 9 && x >= 14 && x <= 17 ? '4' : '.')).join(''));
+  const vue = creerLecteur().lire(fabriquerTrame({ carte, tic: 0 }));
+  const valeurs = new Set(vue.proprio);
+  for (const v of [0, 1, 2, 3, 4, PROPRIO_MUR]) assert.ok(valeurs.has(v), `la trame porte la valeur ${v}`);
+  const m = masqueMurs(vue), au = [];
+  for (let i = 0; i < vue.N; i++) if (m[i] === 255) au.push([i % W, (i - (i % W)) / W]);
+  assert.deepEqual(au, Array.from({ length: 8 }, (_, k) => [8 + k, 6]), 'le seul mur intérieur, rien des organismes');
+});
