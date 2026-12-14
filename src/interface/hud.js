@@ -13,6 +13,7 @@
 // la question et les cartes les prennent, et ce qui tombe ailleurs va à la toile, que gestes.js écoute. Aucun bouton ne
 // prend le focus du clavier (Espace reste la pause, Tab la lentille).
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
+import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES } from './controle.js';
 import { memeCible, ligneStructure, enScene, PUCES, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -67,9 +68,10 @@ export const ALTERNANCE = 3;
 export const CARTE_LARGEUR = 240;
 
 const ECART = 8;                 // px entre deux places voisines
-const LARGEUR_ADDITION = 240, LARGEUR_ETAGE = 180;
+// (lot U1a, U1-1) les tailles de base de la mise en page (à l'échelle 1) ; disposition() les met à l'échelle e
+const ETAGE_BASE = ETAGE, ADDITION_BASE = 240, ETAGE_LARGEUR_BASE = 180, FEUILLE_BASE = HAUTEUR_FEUILLE;
 const LIGNE = 18, MARGE_CARTE = 12, SIGNES_PAR_LIGNE = 27, DECALAGE_SOURIS = 16, ECART_LOUPE = 24;
-const LIGNE_CARNET = 40;         // deux lignes de 14 px au plus
+const CARNET_BASE = 40;          // la ligne du carnet : deux lignes de 14 px au plus (à l'échelle 1)
 const LIGNE_CARNET_PORTRAIT = 72;   // (J2) quatre lignes de 18 px
 
 const rect = (x, y, l, h) => ({ x, y, l, h });
@@ -83,12 +85,12 @@ export const LARGEUR_MENACE = 90;
 // (J2, contre-épreuve du lot C2, c2-3, c2-4, c2-12) l'objectif abrégé du lieu va jusqu'à 40 caractères (§ 5.1) : sa
 // première ligne passe sur deux, le temps restant dessous ; la carte prend une ligne de plus que l'étage
 const LIGNE_OBJECTIF = 17;
-function menaceA(places) {
-  const o = places.objectif;
-  places.objectif = rect(o.x, o.y, o.l, o.h + LIGNE_OBJECTIF);
+function menaceA(places, e = 1) {
+  const o = places.objectif, lm = aEchelle(LARGEUR_MENACE, e);
+  places.objectif = rect(o.x, o.y, o.l, o.h + aEchelle(LIGNE_OBJECTIF, e));
   const a = places.alterne;
-  places.menace = rect(a.x, a.y, LARGEUR_MENACE, a.h);
-  places.alterne = rect(a.x + LARGEUR_MENACE, a.y, LARGEUR_MENACE, a.h);
+  places.menace = rect(a.x, a.y, lm, a.h);
+  places.alterne = rect(a.x + lm, a.y, lm, a.h);
 }
 
 /** (J2, § 5.6) Les cartes de la pioche : 190 × 420 px en paysage (4 visibles), 172 × 400 px en portrait (2 par rangée). */
@@ -135,7 +137,9 @@ export function cransPouls(d, rangees) {
   for (const parametre of ['cran', 'curiosite', 'garde']) if (rangees.includes(parametre)) n++;
   // (contre-épreuve du lot C2, c2-7) la hauteur d'un cran : la feuille partagée entre les rangées (56 px au moins, 112 au
   // plus), pour que l'aperçu tienne sur ses lignes (au portrait, trois colonnes de 112 px en prennent cinq)
-  const h = Math.max(HAUTEUR_CRAN, Math.min(2 * HAUTEUR_CRAN, Math.floor((f.h - 2 * marge - (n - 1) * marge) / Math.max(1, n))));
+  // (lot U1a, U1-1) à l'échelle de l'écran : 56 px à e = 1, 76 px à 1,35
+  const hc = aEchelle(HAUTEUR_CRAN, d.e ?? 1);
+  const h = Math.max(hc, Math.min(2 * hc, Math.floor((f.h - 2 * marge - (n - 1) * marge) / Math.max(1, n))));
   let r = 0;
   for (const parametre of ['cran', 'curiosite', 'garde']) {
     if (!rangees.includes(parametre)) continue;
@@ -177,6 +181,11 @@ export function placeSous(rects, x, y) {
 export function disposition(largeur, hauteur, { j2 = false } = {}) {
   const L = Number.isFinite(largeur) && largeur > 0 ? largeur : 0, H = Number.isFinite(hauteur) && hauteur > 0 ? hauteur : 0;
   const portrait = H > L;
+  // (lot U1a, U1-1 ; décision 125 e) l'échelle de l'écran : 1 à 823 × 707 et en portrait, 1,35 à 1400 × 966 ; chaque taille
+  // de la mise en page la suit (les étages, les boutons, les largeurs du bandeau, la feuille, la ligne du carnet)
+  const e = echelleEcran(L, H), tailles = taillesEcran(e);
+  const BOUTON = tailles.bouton, ETAGE = aEchelle(ETAGE_BASE, e), LARGEUR_ADDITION = aEchelle(ADDITION_BASE, e), LARGEUR_ETAGE = aEchelle(ETAGE_LARGEUR_BASE, e);
+  const HAUTEUR_FEUILLE = aEchelle(FEUILLE_BASE, e), LIGNE_CARNET = aEchelle(CARNET_BASE, e);
   let disque, places, marges;
   if (!portrait) {
     disque = { cx: L / 2, cy: H / 2, rayon: H / 2 };
@@ -191,7 +200,7 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
       feuille, puces: rect(feuille.x, feuille.y - PUCE_TOUCHER - ECART, feuille.l, PUCE_TOUCHER),
       carnet: rect(Math.round(disque.cx - lc / 2), H - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
     };
-    if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); menaceA(places); }
+    if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); menaceA(places, e); }
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
     // (J2, contre-épreuve du lot C2, c2-7) la ligne du carnet du portrait prend toute la largeur et quatre lignes : les
@@ -212,11 +221,11 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
     if (j2) {
       places.pouls = rect(BOUTON, bas, BOUTON, BOUTON); places.lame = rect(2 * BOUTON, bas, BOUTON, BOUTON);
       places.puces = rect(0, bas + BOUTON + (BOUTON - PUCE_TOUCHER) / 2, L - 2 * BOUTON - ECART, PUCE_TOUCHER);   // à gauche de Temps
-      menaceA(places);
+      menaceA(places, e);
     }
     marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
   }
-  return { largeur: L, hauteur: H, portrait, disque, marges, places };
+  return { largeur: L, hauteur: H, portrait, e, tailles, disque, marges, places };
 }
 
 // ---------------------------------------------------------------- le bandeau
@@ -1497,10 +1506,11 @@ export function carteFinModele(fin, planche = []) {
 
 /** La feuille de style du bandeau : aucun texte sous 14 px, les puces à 48 px au toucher, les boutons de coin de 56 px. */
 export const STYLE = `
-.hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 17px; color: #ece5d0; user-select: none; -webkit-user-select: none; }
+.hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); color: #ece5d0; user-select: none; -webkit-user-select: none; }
 .hud [hidden] { display: none !important; }
+.hud .gros { font-size: var(--t-gros, 18px); line-height: calc(22px * var(--e, 1)); font-weight: 700; }
 .hud .place { position: absolute; box-sizing: border-box; }
-.hud button { pointer-events: auto; font: inherit; font-size: 14px; color: inherit; background: rgba(22, 19, 14, 0.74); border: 1px solid rgba(236, 229, 208, 0.32); border-radius: 8px; padding: 0; margin: 0; touch-action: manipulation; cursor: pointer; }
+.hud button { pointer-events: auto; font: inherit; font-size: var(--t, 14px); color: inherit; background: rgba(22, 19, 14, 0.74); border: 1px solid rgba(236, 229, 208, 0.32); border-radius: 8px; padding: 0; margin: 0; touch-action: manipulation; cursor: pointer; }
 .hud .addition { text-align: left; padding: 0 10px; white-space: nowrap; border-radius: 0 0 8px 0; }
 .hud .etage2 { padding: 3px 10px; overflow: hidden; }
 .hud .etage2 .ligne { display: block; white-space: nowrap; }
@@ -1512,33 +1522,33 @@ export const STYLE = `
 .hud .jeton[data-etat="libre"] { background: currentColor; }
 .hud .jeton[data-etat="verrou"] { opacity: 0.65; background: linear-gradient(to top right, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%); }
 .hud .decompte { display: block; }
-.hud .coin { font-size: 14px; letter-spacing: -0.2px; }
+.hud .coin { font-size: var(--t, 14px); letter-spacing: -0.2px; }
 .hud .nutriment { position: absolute; box-sizing: border-box; min-width: 48px; min-height: 40px; font-size: 14px; }
 .hud .nutriment[data-ton="hausse"] { color: #9be8b0; } .hud .nutriment[data-ton="baisse"] { color: #ff9a86; }
 .hud .jauges { display: inline-flex; gap: 6px; margin-right: 6px; }
 .hud .jauge { display: inline-block; min-width: 44px; padding: 2px 4px; font-size: 14px; border: 1px solid rgba(236, 229, 208, 0.32); border-radius: 4px; background-image: linear-gradient(rgba(236, 229, 208, 0.28), rgba(236, 229, 208, 0.28)); background-repeat: no-repeat; background-size: 0% 100%; }
 .hud .icones { display: flex; gap: 10px; align-items: center; }
 .hud .icone { font-size: 14px; } .hud .icone[data-icone="repus"]::before { content: "♥ "; } .hud .icone[data-icone="delies"]::before { content: "◌ "; }
-.hud .menace { padding: 3px 8px; font-size: 14px; line-height: 17px; overflow: hidden; }
-.hud .pouls, .hud .lame { font-size: 14px; }
+.hud .menace { padding: 3px 8px; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); overflow: hidden; }
+.hud .pouls, .hud .lame { font-size: var(--t, 14px); }
 .hud .lame[data-armee="1"] { border-color: #ece5d0; }
-.hud .cran { min-height: 56px; font-size: 14px; line-height: 16px; text-align: left; padding: 4px 8px; }
+.hud .cran { min-height: 56px; font-size: var(--t, 14px); line-height: 16px; line-height: calc(16px * var(--e, 1)); text-align: left; padding: 4px 8px; }
 .hud .cran[data-courant="1"] { border-color: #ece5d0; }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
 .hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
 .hud .temps { display: flex; }
-.hud .moitie { width: 56px; height: 56px; white-space: pre-line; line-height: 16px; }
-.hud .carnet { text-align: center; font-size: 14px; line-height: 18px; text-shadow: 0 1px 3px #000, 0 0 2px #000; overflow: hidden; }
+.hud .moitie { width: var(--bouton, 56px); height: var(--bouton, 56px); white-space: pre-line; line-height: calc(16px * var(--e, 1)); }
+.hud .carnet { text-align: center; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); text-shadow: 0 1px 3px #000, 0 0 2px #000; overflow: hidden; }
 .hud .carnet[data-voix="aparte"], .hud .carnet[data-voix="carnet"] { font-style: italic; }
 .hud .feuille { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; display: flex; gap: 14px; }
 .hud .feuille section { flex: 1 1 0; min-width: 0; }
 .hud .feuille section.decision { flex: 0 0 auto; }
-.hud .feuille h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; opacity: 0.7; }
+.hud .feuille h3 { margin: 0 0 6px; font-size: var(--t, 14px); font-weight: 600; opacity: 0.7; }
 .hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .feuille-j2 section.pourquoi { flex: 2 1 0; }
 .hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }
-.hud .feuille .action .apercu { display: block; font-size: 14px; font-weight: 400; opacity: 0.8; }
+.hud .feuille .action .apercu { display: block; font-size: var(--t, 14px); font-weight: 400; opacity: 0.8; }
 .hud .feuille .action[data-tenu="1"] { box-shadow: inset 0 0 0 2px rgba(244, 234, 208, 0.9); }
 .hud .feuille-j2[data-grille="1"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
 .hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.vu { flex: 1 0 100%; }
@@ -1560,18 +1570,18 @@ export const STYLE = `
 .hud .loupe[data-cadre="plein"] { border: 2px solid #f2e7c6; }
 .hud .loupe[data-cadre="pointille"] { border: 2px dashed #f2e7c6; }
 .hud .loupe canvas { display: block; width: 100%; height: 100%; }
-.hud .carte { position: absolute; box-sizing: border-box; width: 240px; padding: 12px; background: rgba(18, 16, 12, 0.9); border-radius: 8px; font-size: 14px; line-height: 18px; }
+.hud .carte { position: absolute; box-sizing: border-box; width: 240px; padding: 12px; background: rgba(18, 16, 12, 0.9); border-radius: 8px; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); }
 .hud .cartePleine { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; pointer-events: auto; background: rgba(10, 9, 7, 0.95); text-align: center; padding: 48px 16px; }
-.hud .cartePleine h1 { margin: 0 0 6px; font-size: 40px; line-height: 44px; letter-spacing: 0.18em; font-weight: 600; }
-.hud .cartePleine h2 { margin: 0 0 18px; font-size: 22px; line-height: 28px; font-weight: 400; }
-.hud .cartePleine h3 { margin: 18px 0 4px; font-size: 16px; font-weight: 600; }
-.hud .cartePleine p { margin: 0 auto 18px; max-width: 32em; font-size: 16px; line-height: 24px; font-style: italic; }
-.hud .cartePleine .lignes div { font-size: 16px; line-height: 24px; }
-.hud .cartePleine button { min-width: 160px; min-height: 48px; margin: 8px; font-size: 16px; padding: 0 18px; }
+.hud .cartePleine h1 { margin: 0 0 6px; font-size: calc(40px * var(--e, 1)); line-height: calc(44px * var(--e, 1)); letter-spacing: 0.18em; font-weight: 600; }
+.hud .cartePleine h2 { margin: 0 0 18px; font-size: calc(22px * var(--e, 1)); line-height: calc(28px * var(--e, 1)); font-weight: 400; }
+.hud .cartePleine h3 { margin: 18px 0 4px; font-size: var(--t-titre, 16px); font-weight: 600; }
+.hud .cartePleine p { margin: 0 auto 18px; max-width: 32em; font-size: var(--t-titre, 16px); line-height: calc(24px * var(--e, 1)); font-style: italic; }
+.hud .cartePleine .lignes div { font-size: var(--t-titre, 16px); line-height: calc(24px * var(--e, 1)); }
+.hud .cartePleine button { min-width: 160px; min-height: 48px; margin: 8px; font-size: var(--t-titre, 16px); padding: 0 18px; }
 .hud .planche { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 8px; }
 .hud .planche figure { margin: 0; width: 160px; }
 .hud .planche img, .hud .planche canvas, .hud .planche .vide { display: block; width: 160px; height: 160px; object-fit: cover; border-radius: 8px; background: #1a1712; }
-.hud .planche figcaption { font-size: 14px; margin-top: 4px; }
+.hud .planche figcaption { font-size: var(--t, 14px); margin-top: 4px; }
 `;
 
 /**
@@ -1731,9 +1741,18 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     }
   }
 
+  // (lot U1a, U1-1) les variables de la feuille de style, posées sur la racine du HUD à chaque disposition (seulement quand
+  // elles changent) : --e l'échelle, --t le plus petit texte, --t-titre, --t-gros, --bouton
+  const variable = (nom, v) => {
+    const g = (hud.variablesHud ??= {});
+    if (g[nom] === v) return;
+    g[nom] = v;
+    if (typeof hud.style.setProperty === 'function') hud.style.setProperty(nom, v); else hud.style[nom] = v;
+  };
   function disposer(largeur, hauteur) {
     d = disposition(largeur, hauteur);
-    const P = d.places;
+    const P = d.places, T = d.tailles;
+    variable('--e', String(T.e)); variable('--t', px(T.texte)); variable('--t-titre', px(T.titre)); variable('--t-gros', px(T.gros)); variable('--bouton', px(T.bouton));
     placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
     placer(lentille, P.lentille); placer(temps, P.temps); placer(plus, P.plus); placer(moins, P.moins);
     placer(carnet, P.carnet); placer(feuille, P.feuille); placer(question, P.feuille); placer(puces, P.puces);

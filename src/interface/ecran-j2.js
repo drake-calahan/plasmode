@@ -217,10 +217,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     for (const s of segments) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
     ctx.stroke();
   }
+  // (lot U1a, U1-1) la police et la hauteur des étiquettes à l'échelle de l'écran (refaites quand la disposition change)
+  let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
   function etiquette(t, x, y) {
-    const l = largeurTexte(t);
-    ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
-    ctx.fillStyle = COULEURS.texte; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+    if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
+    const l = Math.round(largeurTexte(t) * d.e);
+    ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
+    ctx.fillStyle = COULEURS.texte; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
   }
   function dessiner(vue, camera, etat, solidite, besoins, traces) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;

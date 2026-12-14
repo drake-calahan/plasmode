@@ -31,6 +31,8 @@ export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
 export const largeurTexte = texte => 8 * [...String(texte)].length + 8;
 
 const POLICE = `600 ${TAILLE_TEXTE}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+/** (Lot U1a, U1-1) La police des étiquettes de la toile à l'échelle e de l'écran (echelle.js) : 14 px à 1, 19 px à 1,35. */
+export const policeToile = e => (e === 1 ? POLICE : `600 ${Math.round(TAILLE_TEXTE * e)}px system-ui, -apple-system, "Segoe UI", sans-serif`);
 const AUCUNE_PLACE = Object.freeze([]);   // (décision 91 a) aucune place du bandeau à éviter
 const DECALAGE_FLECHE = 12;   // px : l'étiquette de la flèche, au-dessus de son milieu
 
@@ -787,12 +789,20 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // neuf ; un reste qui baisse fait un texte neuf à chaque cellule de sucre), plus 4 px de chaque côté ; 8 px par signe
   // sans toile pour mesurer (largeurTexte).
   const avances = new Map();
+  // (lot U1a, U1-1) la police et la hauteur des étiquettes suivent l'échelle de l'écran ; les avances mesurées sont
+  // oubliées quand elle change (seulement alors : un redessin à la même échelle n'alloue rien)
+  let echelleToile = 1, police = POLICE, hauteurEtiquette = HAUTEUR_ETIQUETTE;
+  const echelleA = e => {
+    const v = Number.isFinite(e) && e > 0 ? e : 1;
+    if (v === echelleToile) return;
+    echelleToile = v; police = policeToile(v); hauteurEtiquette = Math.round(HAUTEUR_ETIQUETTE * v); avances.clear();
+  };
   const avance = code => {
     let a = avances.get(code);
     if (a === undefined) {
       a = 8;
       if (ctx && typeof ctx.measureText === 'function') {
-        ctx.font = POLICE;
+        ctx.font = police;
         const m = ctx.measureText(String.fromCharCode(code));
         if (m && Number.isFinite(m.width)) a = m.width;
       }
@@ -846,7 +856,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // une étiquette : le texte t centré en (e.x, e.y), sur un fond de e.l × 18 px
   function texte(t, e) {
     ctx.fillStyle = COULEURS.fond;
-    ctx.fillRect(e.x - e.l / 2, e.y - HAUTEUR_ETIQUETTE / 2, e.l, HAUTEUR_ETIQUETTE);
+    ctx.fillRect(e.x - e.l / 2, e.y - hauteurEtiquette / 2, e.l, hauteurEtiquette);
     ctx.fillStyle = COULEURS.texte;
     ctx.fillText(t, e.x, e.y);
   }
@@ -889,8 +899,9 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
   let camera0 = null;
 
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1 } = {}) {
     d = densite() || 1;
+    echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
     if (toile.width !== l) toile.width = l;
     if (toile.height !== h) toile.height = h;
@@ -903,7 +914,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.clearRect(0, 0, l, h);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.font = POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = police; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // les taches floues : un disque fondu, plus dense pour une classe plus riche
     for (let k = 0; k < s.taches.length; k++) {
       const t = s.taches[k];

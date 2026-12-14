@@ -32,6 +32,7 @@
 // vue (le bouton du milieu la bouge). Un glisser depuis le corps relâché sur une cellule étrangère est une Morsure.
 // (Décision 90 a) Au J2, toucher une cellule de son corps qui porte un gisement révélé donne l'Appel « gisement » quand
 // aucun autre candidat n'est sous le doigt (appelSurCorps) ; (décision 90 b) Lame armée, le jeu du doigt est de 4 px.
+import { echelleEcran } from './echelle.js';
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import {
   versMonde, versEcran, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
@@ -123,7 +124,9 @@ export function creerControle({
   const aimant = () => (genre === 'souris' ? AIMANT_SOURIS : AIMANT_DOIGT);
   const choisir = j2 ? selectionnerJ2 : selectionner;
   // (J2) en portrait, la feuille du bas tient 344 px, sauf si la page en donne une autre hauteur
-  const hFeuille = () => (j2 && estPortrait(camera) && hauteurFeuille === HAUTEUR_FEUILLE ? HAUTEUR_FEUILLE_PORTRAIT : hauteurFeuille);
+  // (lot U1a, U1-1) la feuille de 200 px suit l'échelle de l'écran (270 px à 1400 × 966, comme disposition() de hud.js)
+  const hFeuille = () => (j2 && estPortrait(camera) && hauteurFeuille === HAUTEUR_FEUILLE ? HAUTEUR_FEUILLE_PORTRAIT
+    : hauteurFeuille === HAUTEUR_FEUILLE ? Math.round(HAUTEUR_FEUILLE * echelleEcran(camera.largeurEcran, camera.hauteurEcran)) : hauteurFeuille);
   const centreUtile = () => versEcran(camera, camera.cx, camera.cy);
   // Un glisser part du corps à rayon px au plus d'une cellule du joueur, jamais dans les marges de 58 px (§ 6.2).
   function corpsSous(x, y, rayon) {
