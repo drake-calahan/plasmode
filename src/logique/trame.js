@@ -247,6 +247,8 @@ function coderJ2(E, e, T) {
     case 'sphincter': if ((e.org | 0) === 1) ranger(E, T, e.site | 0, e.ferme | 0, 1); break;
     // lot R4 (partie 2 § 5.6) : les morts du Phage d'un pouls, a1 le nombre de cellules (toutes souches)
     case 'mortPhage': ranger(E, T, e.cellules | 0, 0, 0); break;
+    // lot R5 (partie 2 § 2.6) : l'entrée ou la sortie du Front commun, a1 actif, a2 part × 1 000, a3 seuil × 1 000
+    case 'frontCommun': ranger(E, T, e.actif | 0, Math.round(1000 * e.part), Math.round(1000 * e.seuil)); break;
     default: break;
   }
 }

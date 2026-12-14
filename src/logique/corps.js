@@ -311,6 +311,9 @@ export function etatMondeJ2(monde) {
     // les colonies (J3-05, cahier du jalon 3, partie 1 § 2.5 et § 5.2 ; retenue.js) : par gisement numéro, capacité K_col
     // et taux r par pouls (0 : il ne repousse pas), lysat stérile (1) ; comme sansTache, une entrée par gisement posé
     colonieK: [], colonieTaux: [], sterile: [],
+    // le Front commun (J3-24, partie 2 § 2.6 et § 5.2 ; lot R5 ; rivales/front-commun.js) : actif (0 ou 1), part du joueur
+    // et seuil d'entrée, calculés à la fin de chaque pouls de l'acte II ; {0, 0, 0} hors de l'acte II (valeur neutre)
+    frontCommun: { actif: 0, part: 0, seuil: 0 },
   };
 }
 
@@ -328,6 +331,9 @@ export function etatOrganismeJ2(org) {
     // nombre, la matière que le joueur seul lui avait prise (décision 45 du J2) ; un état qui le porte se relit à l'indice
     // du joueur (priseParPaire)
     souche: 1, epargnee: false, touchees: 0, rivale: false, prise: nombres(ORGANISMES_MAX + 1),
+    // le Pacte rompu (partie 2 § 2.12 et § 5.2) : fin = tic de la rupture + 9 000 (posé par R7), −1 sans ; lu par le Front
+    // commun (rivales/front-commun.js, lot R5)
+    pacteRompu: { fin: -1 },
     // le cœur de départ (J3-62, cahier du J3 partie 4 § 2.4) : son rang dans coeurs[] (0 au départ, −1 mort), tenu à jour
     // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
     // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)

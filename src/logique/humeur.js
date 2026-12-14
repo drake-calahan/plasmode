@@ -11,6 +11,7 @@
 // Comme le contact, l'Humeur ne bouge à la fin de pouls qu'à l'acte ≥ 1 avec deux organismes au moins.
 
 import { publier } from './monde.js';
+import { etatFrontCommun } from './rivales/front-commun.js';
 
 export const HUMEUR = Object.freeze({ min: -10, max: 10, morsure: -2, chevauchement: -1, coupe: -3, seuilChevauchement: 20, portee: 30, cibleCoeur: -5 });
 const TYPE_MORSURE = 5, LOIN = 0x3fffffff;
@@ -67,4 +68,6 @@ export function humeurFinDePouls(monde) {
     if (joueur.n > HUMEUR.seuilChevauchement && chevauchement(monde, r) > HUMEUR.seuilChevauchement) changerHumeur(monde, r, HUMEUR.chevauchement, 'chevauchement');
     if (finRonde) { const h = O[r].humeur[0]; if (h !== 0) changerHumeur(monde, r, h > 0 ? -1 : 1, 'retour'); }
   }
+  // le Front commun (J3-24, lot R5 ; rivales/front-commun.js), à l'acte II seulement ; l'Humeur n'y entre pas
+  if ((monde.etat.acte | 0) >= 2) etatFrontCommun(monde);
 }

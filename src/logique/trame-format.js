@@ -329,6 +329,9 @@ export const EVENEMENTS = Object.freeze({
   siteNe: 50, siteMur: 51, voeu: 52, organeActif: 53, organeEtiole: 54, sphincter: 55,
   // lot R4 (partie 2 § 5.6) : les morts du Phage d'un pouls, a1 le nombre de cellules (une fois par pouls où il y en a)
   mortPhage: 49,
+  // lot R5 (partie 2 § 2.6) : l'entrée ou la sortie du Front commun, a1 actif (0 ou 1), a2 part du joueur × 1 000, a3
+  // seuil × 1 000 (arrondis)
+  frontCommun: 48,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({

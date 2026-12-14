@@ -46,6 +46,7 @@
 // d'un cœur à merci porte sur le premier adversaire, par numéro croissant, dont elle tient un cœur, avec g_P = 20 envers
 // une rivale.
 
+import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
 import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from './estimateurs.js';
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
@@ -344,6 +345,11 @@ function calculerCandidats(monde, o) {
     }
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
+  // le Front commun (J3-24, partie 2 § 2.6 ; lot R5) : U × 2 sur le joueur, × 0,25 sur une autre rivale ; l'Humeur n'y
+  // entre pas
+  if (monde.etatJ2.frontCommun.actif === 1) {
+    for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (c.genre === G.morsure || c.genre === G.coupeEtrangere) c.U *= facteurFront(monde, c.cible); }
+  }
   return T.n;
 }
 
