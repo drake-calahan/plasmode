@@ -1447,3 +1447,25 @@ test('fumée : tools/sondes/mutations-i5d.mjs (lot I5-dédale) trouve chaque mot
   assert.equal(noeud(['tools/sondes/mutations-i5d.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-i5d.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2-5 (décision 118 b) : la sonde de la première divergence d'état entre la partie
+// par gestes et celle du Scripté au Dédale (tools/sondes/divergence-l25.mjs), dont lot-l2-5.md cite les chiffres. Fumée sur
+// 120 tics : sans bruit, aucune divergence et les mêmes journaux ; au bruit de J3-100 (12 px), la divergence est relevée au
+// tic 1 (le premier Appel d'étendue), avec la commande de chaque partie ; des arguments mal formés rendent 2. Mutations
+// qui doivent faire échouer l'essai : le bruit ignoré ; la comparaison des empreintes ôtée ; la ligne sans sa commande.
+test('fumée : tools/sondes/divergence-l25.mjs (lot L2-5, 118 b) relève la première divergence entre gestes et Scripté, et rien sans bruit', { timeout: 180000 }, () => {
+  const sans = noeud(['tools/sondes/divergence-l25.mjs', '--graines', '9-9', '--bruit', '0', '--duree', '120', '--json'], { timeout: 170000 });
+  assert.equal(sans.status, 0, sans.stderr + sans.stdout);
+  const [a] = lignesJson(sans);
+  assert.deepEqual([a.graine, a.bruit, a.premierTic, a.premierEcart], [9, 0, null, null], JSON.stringify(a));
+  assert.equal(a.gestes.commandes, a.scripte.commandes);
+  const avec = noeud(['tools/sondes/divergence-l25.mjs', '--graines', '9-9', '--duree', '120', '--json'], { timeout: 170000 });
+  assert.equal(avec.status, 0, avec.stderr + avec.stdout);
+  const [b] = lignesJson(avec);
+  assert.deepEqual([b.graine, b.bruit, b.bruitGraine, b.premierTic], [9, 12, 9, 1], JSON.stringify(b));
+  assert.equal(b.premierEcart.rang, 0);
+  assert.deepEqual([b.premierEcart.gestes.commande.type, b.premierEcart.scripte.commande.type], ['appeler', 'appeler']);
+  assert.notDeepEqual([b.premierEcart.gestes.commande.x, b.premierEcart.gestes.commande.y], [b.premierEcart.scripte.commande.x, b.premierEcart.scripte.commande.y]);
+  for (const c of ['gagne', 'ticGagne', 'issue', 'commandes', 'manques', 'manquesParType']) assert.ok(c in b.gestes, `gestes.${c}`);
+  for (const args of [['--graines', '0-1'], ['--inconnu'], ['--bruit', '-1'], ['--exact', 'nimporte']]) assert.equal(noeud(['tools/sondes/divergence-l25.mjs', ...args]).status, 2, args.join(' '));
+});

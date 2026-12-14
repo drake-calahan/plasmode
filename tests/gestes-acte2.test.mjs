@@ -470,3 +470,39 @@ test('J3-91 (Déplacer le cœur, décision 96 g) : la cible s\'aimante au corps 
     assert.equal(loin.ctl.etat().feuille?.refus, 'horsCorps', `couloir ${nom}, 30 px : hors du corps`);
   }
 });
+
+// Décision 120 (b) (lot L2-5) : l'aimant de 96 (g) est adopté, y compris sur un mur ; à égalité de distance, la cellule de
+// plus petit indice (Choix du lot I3b, gardé par aucun essai : M4 de contre-i3b.md, `c < meilleure` → `c > meilleure`,
+// survivait, m2). Deux couloirs parallèles du corps séparés d'une case vide, verticaux (x = 30 et x = 32) puis horizontaux
+// (y = 60 et y = 62) : un point au milieu de la case vide est à égale distance (0,5 cellule) des deux couloirs ; la cible
+// est la cellule du couloir de plus petit indice (x = 30 ; y = 60). Par celluleCorpsAimantee (selection.js) et par le geste
+// de Déplacer le cœur au contrôle (palier × 1, toucher sans bruit au point d'égalité). Mutation qui doit faire échouer
+// l'essai : M4 (tools/sondes/mutations-l25.mjs).
+const EGAL = Array.from({ length: CH }, (_, y) => Array.from({ length: CW }, (_, x) => (x === 0 || y === 0 || x === CW - 1 || y === CH - 1 ? '#'
+  : ((x === 30 || x === 32) && y >= 20 && y <= 50) || ((y === 60 || y === 62) && x >= 40 && x <= 90) || (y === 50 && x >= 30 && x <= 40) || (x === 40 && y >= 50 && y <= 62) ? '1' : '.')).join(''));
+test('J3-91 (aimant, décision 120 b) : à égalité de distance entre deux couloirs, la cible est la cellule de plus petit indice', async () => {
+  const { celluleCorpsAimantee } = await import('../src/interface/selection.js');
+  const vue = creerLecteur().lire(fabriquerTrame({ carte: EGAL, tic: 600, revele: true, coeurs: [{ x: 31, y: 50, tresor: [40, 0, 0], plafond: [120, 0, 0] }], jetons: { libres: 2 } }));
+  const W = vue.W;
+  assert.equal(vue.proprio[40 * W + 31] === 1, false, 'la case entre les deux couloirs verticaux est vide');
+  assert.equal(vue.proprio[61 * W + 60] === 1, false, 'la case entre les deux couloirs horizontaux est vide');
+  // verticaux : (31,5 ; 40,5) à 0,5 de (30, 40) et de (32, 40) ; horizontaux : (60,5 ; 61,5) à 0,5 de (60, 60) et de (60, 62)
+  assert.equal(celluleCorpsAimantee(vue, 31.5, 40.5, 7, 14), 40 * W + 30, 'couloirs verticaux : x = 30, le plus petit indice');
+  assert.equal(celluleCorpsAimantee(vue, 60.5, 61.5, 7, 14), 60 * W + 60, 'couloirs horizontaux : y = 60, le plus petit indice');
+  // au contrôle : le geste de Déplacer le cœur, toucher sans bruit au point d'égalité
+  for (const [px, py, ex, ey] of [[31.5, 40.5, 30, 40], [60.5, 61.5, 60, 60]]) {
+    const camera = creerCamera({ largeur: CW, hauteur: CH });
+    redimensionner(camera, 823, 707);
+    poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const lances = [], ctl = creerControle({ camera, notions: NOTIONS_DEPLACER, soumettre: () => {}, lancerFantome: c => lances.push(c), annulerFantome: () => {} });
+    ctl.trame(creerLecteur().lire(fabriquerTrame({ carte: EGAL, tic: 600, revele: true, coeurs: [{ x: 31, y: 50, tresor: [40, 0, 0], plafond: [120, 0, 0] }], jetons: { libres: 2 } })));
+    let t = 1000;
+    const toucherEcran = q => { for (const phase of ['bas', 'haut']) { ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'doigt', bouton: 0 }); t += 50; ctl.image(t, 0.05); } };
+    toucherEcran(versEcran(camera, 31.5, 50.5));
+    assert.equal(ctl.etat().feuille?.genre, 'coeur', 'la feuille du cœur');
+    assert.ok(ctl.bouton('deplacerCoeur'));
+    toucherEcran(versEcran(camera, px, py));
+    const f = ctl.etat().fantome;
+    assert.deepEqual(f && [f.type, f.x, f.y], ['deplacerCoeur', ex, ey], `toucher en (${px} ; ${py}) : la cellule (${ex}, ${ey})`);
+  }
+});

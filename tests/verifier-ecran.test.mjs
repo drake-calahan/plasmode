@@ -129,3 +129,65 @@ test('J3-100 (m6) : l\'outil ne dépend pas des aides des essais — le couloir 
   assert.equal(lieuCouloir, outil.lieuCouloir, 'tests/aides/couloir-sortie.mjs réexporte le couloir de l\'outil');
   assert.equal(creerPolitiqueCouloir, outil.creerPolitiqueCouloir, 'tests/aides/politique-couloir.mjs réexporte sa politique');
 });
+
+// Décision 118 (a) (lot L2-5 ; D1 de lot-l2-4.md) : dans un lieu, une commande ne compte que si sa notion est ouverte ET
+// si le Scripté du lieu la porte (une étape ou une option qui l'émet) ; la couverture de toutes les commandes de l'acte II
+// se juge sur les six lieux, en Z1. Le Scripté du Dédale dit les types qu'il émet (COMMANDES_DEDALE, relus ici dans sa
+// source) ; politiques-ecran.js les range par lieu (COMMANDES_SCRIPTE_ACTE2) ; verifier-ecran les lit en libellés
+// (libellesPortes) et pose sur chaque partie d'un lieu `portees`. Une partie sans `portees` (le couloir des aides, les
+// essais m3 plus haut) garde la règle d'avant : toute notion ouverte compte. Forme d'avant (lot I2b) : au Dédale, vouer,
+// fermer, ouvrir, Troc, Accepter, Tribut, Pacte, Fusionner, ambition et retenue, ouverts et jamais soumis, faisaient
+// rendre 1 à `npm run verifier-ecran` (lot-l2-4.md, D1).
+// Mutations qui doivent faire échouer ces essais : `portees` ignorée (la règle d'avant partout) ; la règle de Z1 appliquée
+// avant Z1 ; un type émis par le Scripté absent de COMMANDES_DEDALE.
+const DEDALE_OUVERTES = Object.freeze({ notions: ['appel', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur', 'ambition', 'tribut', 'fusionner'], portees: ['deplacerCoeur'] });
+const NON_PORTEES_DEDALE = ['retenue', 'vouer', 'fermer', 'ouvrir', 'troc', 'accepter', 'tribut', 'pacte', 'fusionner', 'ambition'];
+test('J3-100 (118 a) : dans un lieu, une commande compte si sa notion est ouverte et si le Scripté du lieu la porte ; en Z1, la couverture des six lieux', async () => {
+  const { COMMANDES_DEDALE } = await import('../src/interface/automates/politique-dedale.js');
+  const { COMMANDES_SCRIPTE_ACTE2 } = await import('../src/interface/automates/politiques-ecran.js');
+  const V = await import('../tools/verifier-ecran.mjs');
+  // les types émis par le Scripté du Dédale, relus dans sa source (chaque `sortie.push({ type: '…'`)
+  const source = readFileSync(new URL('../src/interface/automates/politique-dedale.js', import.meta.url), 'utf8');
+  const emis = [...new Set([...source.matchAll(/sortie\.push\(\{ type: '(\w+)'/g)].map(m => m[1]))].sort();
+  assert.ok(emis.includes('deplacerCoeur') && emis.includes('appeler'), emis.join(', '));
+  assert.deepEqual([...COMMANDES_DEDALE].sort(), emis, 'COMMANDES_DEDALE : les types que le Scripté émet, sous toutes ses options');
+  assert.deepEqual(COMMANDES_SCRIPTE_ACTE2.dedale, COMMANDES_DEDALE);
+  assert.deepEqual(V.libellesPortes(COMMANDES_DEDALE), ['deplacerCoeur'], 'de COMMANDES_ACTE2, le Scripté du Dédale ne porte que Déplacer le cœur');
+  assert.deepEqual(V.libellesPortes(['traiter', 'pioche', 'vouer', 'fermer']), ['vouer', 'fermer']);
+  // au Dédale : seule Déplacer le cœur compte ; soumise, rien ne manque ; jamais soumise, elle manque
+  assert.deepEqual(commandesAbsentes([{ ...DEDALE_OUVERTES, commandes: { deplacerCoeur: 3 } }]), []);
+  assert.deepEqual(commandesAbsentes([{ ...DEDALE_OUVERTES, commandes: {} }]), ['deplacerCoeur']);
+  // en Z1 (les six lieux joués), toute commande ouverte quelque part doit paraître
+  assert.deepEqual(commandesAbsentes([{ ...DEDALE_OUVERTES, commandes: { deplacerCoeur: 3 } }], { z1: true }), NON_PORTEES_DEDALE);
+  // une partie sans `portees` : la règle d'avant
+  assert.deepEqual(commandesAbsentes([{ notions: ['citerne', 'deplacerCoeur'], commandes: { deplacerCoeur: 1 } }]), ['vouer']);
+  // une commande portée par le Scripté d'un lieu et soumise dans un autre paraît
+  assert.deepEqual(commandesAbsentes([{ notions: ['troc'], portees: ['troc'], commandes: {} }, { notions: ['troc'], portees: [], commandes: { troc: 1 } }]), []);
+  // verifierLieux : la partie du Dédale (5 tics) porte `portees` ; les commandes ouvertes non portées sont dites, jugées en Z1
+  const r = verifierLieux({ lieux: ['dedale'], livre: () => true, duree: 5, substitut: SUBSTITUT });
+  assert.deepEqual(r.parties.map(p => p.portees), [['deplacerCoeur']]);
+  assert.ok(r.manquements.includes('commande deplacerCoeur ouverte et jamais soumise'), r.manquements.join(' ; '));
+  assert.deepEqual(r.manquements.filter(m => /^commande /.test(m)), ['commande deplacerCoeur ouverte et jamais soumise']);
+  assert.deepEqual(r.nonPortees, NON_PORTEES_DEDALE);
+  assert.equal(r.z1, false, 'un lieu joué sur six : pas encore Z1');
+});
+
+test('J3-100 (118 a) : les six lieux de l\'acte II joués (Z1) — une commande ouverte et jamais soumise sur les six est un manquement, portée ou non', async () => {
+  const { LIEUX_ACTE_II } = await import('../src/jeu/campagne.js');
+  const politiques = Object.fromEntries(LIEUX_ACTE_II.map(n => [n, () => inerte()]));
+  const r = verifierLieux({ lieux: LIEUX_ACTE_II, livre: () => true, charger: () => lieuCouloir(), politiques, portees: {}, duree: 5, substitut: SUBSTITUT });
+  assert.equal(r.parties.length, 6);
+  assert.equal(r.z1, true);
+  const ouvertes = Object.entries(COMMANDES_ACTE2).filter(([, n]) => n !== null && r.parties.some(p => p.notions.includes(n))).map(([l]) => l);
+  assert.ok(ouvertes.length >= 1, 'le couloir ouvre au moins une notion de l\'acte II');
+  assert.deepEqual(r.manquements.filter(m => /^commande /.test(m)), ouvertes.map(l => `commande ${l} jamais soumise sur les six lieux (Z1)`));
+});
+
+test('J3-100 (118 a) : `npm run verifier-ecran` rend 0 au Dédale (graine 1, durée du lieu + 60 tics)', () => {
+  const outil = fileURLToPath(new URL('../tools/verifier-ecran.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [outil], { encoding: 'utf8' });
+  assert.equal(r.status, 0, `code ${r.status} ; ${r.stdout}${r.stderr}`);
+  assert.match(r.stdout, /^dedale \(graine 1, politique écran du lieu\) : gagnée au tic \d+/m);
+  assert.match(r.stdout, /ouvertes et non portées par le Scripté de leur lieu \(jugées en Z1\) : retenue, vouer, fermer, ouvrir, troc, accepter, tribut, pacte, fusionner, ambition/);
+  assert.match(r.stdout, /tous les seuils tiennent/);
+});

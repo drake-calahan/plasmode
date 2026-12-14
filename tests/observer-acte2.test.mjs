@@ -232,3 +232,43 @@ test('J3-90 (I2, contre-épreuve m1) : la valeur au chemin de chaque ligne de la
     egal(au(observer(v, ecran), l.chemin), attendu, `${l.id} (${l.chemin})`);
   }
 });
+
+// Décision 118 (f) (lot L2-5 ; D6 de lot-l2-4.md) : J3-89, la ligne du Dédale, sur les ancrages d'I5-dédale (les tics
+// des lignes du carnet de l'acte II sur la partie du Scripté, graine 1 complet : tools/sondes/carnet-dedale-i5.mjs,
+// jouerAvecCarnet). À chaque ancrage, la trame de ce tic lue par observer(vue, écran) sous la lentille Traces et la
+// feuille du bilan (les grandeurs de la chronique, partie 4 § 3.5 : jetons, trésor et plafond du cœur, pas vers la sortie,
+// Traces, prélèvement) égale les grandeurs du monde de tools/grandeurs.mjs : celles du J2 (comparer : jetons, épingles,
+// cœur, gisements et leurs distances, bilan, objectif) et celles de l'acte II (comparerActe2 : bandeau, objectif de la
+// sortie, Traces). Le fantôme (« coût 2 S × pas », 3:00 de la chronique) n'a pas de grandeur au monde (limite écrite au
+// rapport, lot-l2-5.md) ; l'arène des graines 1 à 10 reste à L8.
+test('J3-89 (Le dédale, décision 118 f) : à chaque ancrage d\'I5-dédale de la partie du Scripté (graine 1), observer() égale les grandeurs du monde', async () => {
+  const { jouerAvecCarnet } = await import('../tools/sondes/carnet-dedale-i5.mjs');
+  const { jouerScripte } = await import('../tools/automates/scriptes.mjs');
+  const { decide } = await import('../src/interface/automates/scripte.js');
+  const { grandeurs, comparer } = await import('../tools/grandeurs.mjs');
+  const dedale = (await import('../tools/arene-acte2.mjs')).lireLieuActe2('dedale');
+  const notions = [...dedale.notions, ...dedale.aides];
+  const ancrages = jouerAvecCarnet(1).ancrages;
+  assert.deepEqual(Object.keys(ancrages).sort(), ['dedale.debut', 'dedale.faim', 'dedale.gagne', 'dedale.marche', 'dedale.siteMur']);
+  const tics = new Set(Object.values(ancrages)), compares = new Map(), lecteur = creerLecteur();
+  let P = null;
+  const comparerA = lue => {
+    if (!tics.has(lue.tic) || compares.has(lue.tic)) return;
+    const monde = PARTIE.mondeDe(P), o = observer(lue, ecranDe({ notions, lentille: LENTILLE_TRACES, feuille: { genre: 'bilan' } }));
+    const ecarts = [...comparer(o, grandeurs(monde), monde), ...comparerActe2(o.acte2, grandeursActe2(monde, { nutriment: 0, traces: true }))];
+    compares.set(lue.tic, ecarts);
+  };
+  const suivre = (p, ev) => {
+    P = p;
+    const e = PARTIE.etatPartie(p);
+    if (decide(e.tic) || e.pioche) return;   // la trame de ce tic est celle du Scripté (envelopper)
+    const t = PARTIE.prendreTrame(p);
+    if (t === null) return;
+    comparerA(lecteur.lire(t.buffer));
+    PARTIE.rendreTrame(p, t.buffer);
+  };
+  const r = jouerScripte('dedale', { graine: 1, duree: 7300, suivre, options: { envelopper: lue => { comparerA(lue); return lue; } } });
+  assert.equal(r.issue.etat, 'gagne');
+  assert.deepEqual([...compares.keys()].sort((a, b) => a - b), [...tics].sort((a, b) => a - b), 'chaque ancrage comparé');
+  for (const [tic, ecarts] of compares) assert.deepEqual(ecarts, [], `tic ${tic}`);
+});

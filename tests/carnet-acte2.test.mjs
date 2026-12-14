@@ -122,15 +122,17 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   assert.deepEqual(culs.map(g => [g.numero, g.x, g.y]), [[1, 84, 58], [2, 31, 66]], 'b1 et b2 de dedale.json (§ 0.22)');
   const lecteur = creerLecteur();
   // (reprise D2) le carnet nourri d'une trame fabriquée, rendu tel quel (sa page, `page()`)
-  const nourri = evs => {
+  // (lot L2-5, décision 119 b) les notions ouvertes passées au carnet (`notions`, [] par défaut) ; forme d'avant : toujours
+  // `{ notions: [] }`, et `const carnet = evs => nourri(evs)…`
+  const nourri = (evs, notions = []) => {
     const c = creerCarnetActe2({ lieu: 'dedale' });
     // (forme d'avant, au commit des essais : lecteur.lire(fabriquerTrame({ tic: 10, evenements: evs }).buffer), sans maille,
     // que la fabrique refuse, et `.buffer` d'une trame que la fabrique rend déjà en ArrayBuffer)
-    c.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 10, evenements: evs })), 1, { notions: [] });
+    c.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 10, evenements: evs })), 1, { notions });
     for (let t = 2; t < 200; t++) c.avancer(t);
     return c;
   };
-  const carnet = evs => nourri(evs).historique.map(h => h.id).filter(id => id !== 'dedale.debut');
+  const carnet = (evs, notions = []) => nourri(evs, notions).historique.map(h => h.id).filter(id => id !== 'dedale.debut');
   const atteint = n => ({ type: EVENEMENTS.gisementAtteint, a1: n, a2: 1, a3: 0 });
   assert.deepEqual(carnet([atteint(2)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
   assert.deepEqual(carnet([atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
@@ -139,11 +141,25 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), ['dedale.faim']);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.commande }]), ['dedale.marche']);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.morceau }]), []);
-  // (reprise D1) le premier site mûr du joueur (siteMur : a1 le site, a2 les cartes, a3 l'organisme), une fois
-  const murDe = (site, org) => ({ type: EVENEMENTS.siteMur, a1: site, a2: 1, a3: org });
-  assert.deepEqual(carnet([murDe(0, 1)]), ['dedale.siteMur']);
-  assert.deepEqual(carnet([murDe(0, 1), murDe(1, 1)]), ['dedale.siteMur'], 'une fois');
-  assert.deepEqual(carnet([murDe(0, 2)]), [], 'un site mûr qui n\'est pas du joueur');
+  // (reprise D1) le premier site mûr du joueur (siteMur : a1 le site, a2 les cartes, a3 l'organisme), une fois.
+  // (Refondu au lot L2-5, décision 119 b, R1 b d'I5-dédale) le conseil ne sort que si la notion d'au moins une carte offerte
+  // est ouverte : a2 = c1 + 8·c2 + 64·c3 (codes VOCATIONS_SITE : citerne 1, sphincter 2, relais 3, bouche 4, jardin 5,
+  // enclos 6 ; la notion d'une carte est son nom, comme pour [Vouer]). Forme d'avant, le carnet nourri sans notion :
+  //     const murDe = (site, org) => ({ type: EVENEMENTS.siteMur, a1: site, a2: 1, a3: org });
+  //     assert.deepEqual(carnet([murDe(0, 1)]), ['dedale.siteMur']);
+  //     assert.deepEqual(carnet([murDe(0, 1), murDe(1, 1)]), ['dedale.siteMur'], 'une fois');
+  //     assert.deepEqual(carnet([murDe(0, 2)]), [], 'un site mûr qui n\'est pas du joueur');
+  const murDe = (site, org, cartes = 1) => ({ type: EVENEMENTS.siteMur, a1: site, a2: cartes, a3: org });
+  const OUVERTES = dedale.notions;
+  assert.deepEqual(carnet([murDe(0, 1)], OUVERTES), ['dedale.siteMur']);
+  assert.deepEqual(carnet([murDe(0, 1), murDe(1, 1)], OUVERTES), ['dedale.siteMur'], 'une fois');
+  assert.deepEqual(carnet([murDe(0, 2)], OUVERTES), [], 'un site mûr qui n\'est pas du joueur');
+  assert.deepEqual(carnet([murDe(0, 1)], []), [], 'Citerne offerte, sa notion fermée : pas de conseil');
+  assert.deepEqual(carnet([murDe(0, 1, 4 + 8 * 5 + 64 * 6)], OUVERTES), [], 'Bouche, Jardin et Enclos offertes : aucune notion ouverte au Dédale');
+  assert.deepEqual(carnet([murDe(0, 1, 4 + 8 * 3)], ['relais']), ['dedale.siteMur'], 'la seconde carte (Relais) ouverte');
+  assert.deepEqual(carnet([murDe(0, 1, 5 + 64 * 2)], ['sphincter']), ['dedale.siteMur'], 'la troisième carte (Sphincter) ouverte');
+  assert.deepEqual(carnet([murDe(0, 1, 2)], ['citerne', 'relais']), [], 'Sphincter seule offerte, sa notion fermée');
+  assert.deepEqual(carnet([murDe(0, 1, 4), murDe(1, 1, 1)], ['citerne']), ['dedale.siteMur'], 'un premier site sans carte ouverte, puis un second avec');
   // (reprise D2) la page du jour 13 : ouverte par un cul-de-sac atteint (b2 ou b1), au temps de sa trame ; ni par G3, ni sans
   // événement ; une fois ouverte, elle le reste (le premier cul-de-sac la date)
   assert.deepEqual(nourri([atteint(2)]).page(), { jour: 13, temps: 1 });
@@ -232,10 +248,94 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), Object.entries(AIDE_GESTES));
   const ouvertes = [...dedale.notions, ...dedale.aides];
   const a = aideGestes(ouvertes);
-  assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur]]);
+  // (refondu au lot L2-5, décision 119 g : les aides de vouer, par la notion citerne, et de [Nourrir d'abord], par la
+  // notion soin, proposées au directeur, s'ajoutent après Déplacer le cœur ; forme d'avant :
+  //     assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur]]);)
+  assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur],
+    ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin]]);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Déplacer le cœur\]/);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Confirmer\]/);
   conforme(AIDE_GESTES_ACTE_II.deplacerCoeur);
+  // (lot L2-5, décision 119 g) vouer : la feuille d'un site mûr, une carte, [Confirmer] (les trois touchers du contrôle,
+  // lot I3) ; le soin : [Nourrir d'abord] sur la feuille d'un site (BOUTONS_SITE.nourrir), un jeton ; chacune seulement
+  // avec sa notion
+  assert.match(AIDE_GESTES_ACTE_II.citerne ?? '', /mûr/);
+  assert.match(AIDE_GESTES_ACTE_II.citerne ?? '', /\[Confirmer\]/);
+  assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /\[Nourrir d'abord\]/);
+  assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /jeton/);
+  for (const cle of ['citerne', 'soin']) conforme(AIDE_GESTES_ACTE_II[cle] ?? '');
+  assert.deepEqual(aideGestes(['appel', 'citerne']).map(([c]) => c).slice(-1), ['citerne']);
+  assert.deepEqual(aideGestes(['appel', 'soin']).map(([c]) => c).slice(-1), ['soin']);
+  assert.ok(!aideGestes(['appel', 'deplacerCoeur']).some(([c]) => c === 'citerne' || c === 'soin'), 'sans leur notion, ni vouer ni le soin');
+});
+
+// Décision 119 (c) (lot L2-5 ; Choix C1 d'I5-dédale) : la page du jour 13 — au premier cul-de-sac atteint par le joueur,
+// le bouton du carnet se marque « page neuve », sans pause ni carte qui couvre le jeu ; la page reste lisible après la fin ;
+// aucune marque dans une partie sans cul-de-sac. Le modèle (boutonCarnetModele d'ecran-j2.js) : montré dans un lieu de
+// l'acte II qui a sa page ; marqué tant que la page ouverte par le carnet (`page()`) n'est pas lue. Sur la page factice
+// (tests/aides/dom.mjs) : `ecran.carnet({ rang, page })` à chaque image (principal.js, comme ligne du carnet) ; le bouton
+// [Carnet] ouvre la page ([Fermer] la referme) ; la carte de fin porte [Carnet] quand la page s'est ouverte.
+// Mutations qui doivent faire échouer l'essai : la marque posée sans page ; la marque qui ouvre une carte ; [Carnet] absent
+// de la carte de fin.
+test('I5-dédale (9), décision 119 c : au premier cul-de-sac, le bouton du carnet se marque « page neuve », sans pause ni carte ; la page se lit après la fin ; aucune marque sans cul-de-sac', async () => {
+  const E = await import('../src/interface/ecran-j2.js');
+  const { CARNET_ACTE_II } = await import('../src/interface/textes/acte2.js');
+  const { creerDocument, chercher, role, visible } = await import('./aides/dom.mjs');
+  const { creerHud } = await import('../src/interface/hud.js');
+  assert.equal(typeof E.boutonCarnetModele, 'function');
+  assert.equal(CARNET_ACTE_II.pageNeuve, 'page neuve');
+  conforme(CARNET_ACTE_II.bouton); conforme(CARNET_ACTE_II.pageNeuve);
+  const PAGE = { jour: 13, temps: 515.9 };
+  assert.deepEqual(E.boutonCarnetModele({ rang: R, page: null }), { montre: true, marque: null }, 'avant le cul-de-sac : pas de marque');
+  assert.deepEqual(E.boutonCarnetModele({ rang: R, page: PAGE }), { montre: true, marque: 'page neuve' });
+  assert.deepEqual(E.boutonCarnetModele({ rang: R, page: PAGE, lue: true }), { montre: true, marque: null }, 'lue : la marque s\'efface');
+  assert.deepEqual(E.boutonCarnetModele({ rang: 1, page: PAGE }), { montre: false, marque: null }, 'un lieu de l\'acte I : pas de bouton');
+  // la partie du Scripté sans cul-de-sac (graine 1 complet : page13 null, essai (5)) : aucune marque
+  assert.equal(E.boutonCarnetModele({ rang: R, page: null }).marque, null);
+  // sur la page factice
+  const nommes = (racine, n) => chercher(racine, e => e.getAttribute && e.getAttribute('data-nom') === n);
+  const document = creerDocument(), appels = [], controle = { bouton: n => { appels.push(n); return true; } };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = E.creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); ecran.disposer(823, 707);
+  ecran.carnet({ rang: R, page: null });
+  const b = role(document.body, 'carnet-page');
+  assert.ok(b && visible(b), 'le bouton du carnet, au Dédale');
+  assert.equal(b.getAttribute('data-marque'), null, 'pas de marque avant le cul-de-sac');
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.equal(b.getAttribute('data-marque'), 'page neuve');
+  assert.match(b.textContent, /page neuve/);
+  assert.equal(ecran.carteMontree(), null, 'la marque n\'ouvre aucune carte');
+  assert.deepEqual(appels, [], 'ni pause ni autre bouton du contrôle');
+  b.declencher('click');
+  assert.equal(ecran.carteMontree(), 'page');
+  const carte = role(document.body, 'page-carnet'), p = pageDuLieu(R);
+  assert.ok(visible(carte));
+  assert.ok(carte.textContent.includes(p.titre) && carte.textContent.includes(p.texte), 'la page du jour 13');
+  nommes(carte, 'fermer')[0].declencher('click');
+  assert.equal(ecran.carteMontree(), null);
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.equal(b.getAttribute('data-marque'), null, 'lue : plus de marque');
+  // après la fin : la carte de fin porte [Carnet], qui ouvre la page, et [Fermer] rend la carte de fin
+  ecran.fin({ rang: R, cause: 'objectif', tic: 5760, pic: 285, boutons: ['rejouer'] });
+  const fin = role(document.body, 'fin-j2'), [c] = nommes(fin, 'carnet');
+  assert.ok(c, '[Carnet] sur la carte de fin');
+  c.declencher('click');
+  assert.equal(ecran.carteMontree(), 'page');
+  nommes(role(document.body, 'page-carnet'), 'fermer')[0].declencher('click');
+  assert.equal(ecran.carteMontree(), 'fin');
+  // une partie sans cul-de-sac : ni marque ni [Carnet] à la fin
+  const d2 = creerDocument(), h2 = creerHud({ document: d2, racine: d2.body, controle }), e2 = E.creerEcranJ2({ document: d2, hud: h2.racine, controle });
+  h2.disposer(823, 707); e2.disposer(823, 707);
+  e2.carnet({ rang: R, page: null });
+  assert.equal(role(d2.body, 'carnet-page').getAttribute('data-marque'), null);
+  e2.fin({ rang: R, cause: 'objectif', tic: 5760, pic: 285, boutons: ['rejouer'] });
+  assert.equal(nommes(role(d2.body, 'fin-j2'), 'carnet').length, 0);
+  // un lieu de l'acte I : pas de bouton
+  e2.carnet({ rang: 1, page: null });
+  assert.ok(!visible(role(d2.body, 'carnet-page')));
+  // principal.js nourrit l'écran de la page du carnet à chaque image
+  const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(principal, /ecranJ2\.carnet\(\{ rang: rangJ2, page: carnet\.page\(\) \}\)/);
 });
 
 test('I5-dédale (8) : fumée de tools/sondes/carnet-dedale-i5.mjs — une graine abrégée, une ligne JSON par partie, puis le résumé', () => {

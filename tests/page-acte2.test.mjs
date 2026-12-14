@@ -103,4 +103,27 @@ test('I5-dédale (5) : la sauvegarde de la page — un lieu de l\'acte I se sauv
   const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(principal, /const sauveLieu = !J2 \|\| sauvegardeLieu\(rangJ2\), sauverLieu = sauverPeriodique && sauveLieu;/);
   assert.match(principal, /const cacher = \(\) => \{ if \(FIL \|\| !sauveLieu\) return;/);
+  // (lot L2-5, décision 119 e ; mineur de la seconde contre-épreuve) les deux lectures de sauverLieu : la sauvegarde
+  // périodique (après chaque tic) et la sauvegarde d'entrée du lieu
+  assert.match(principal, /\n {4}if \(sauverLieu\) enreg\.apresTic\(P\);\n/);
+  assert.match(principal, /\n {4}if \(J2 && sauverLieu\) enreg\.sauver\(P\)\.catch\(\(\) => \{\}\);\n/);
+  assert.equal(principal.match(/enreg\.apresTic\(/g)?.length, 1, 'une seule sauvegarde périodique');
+  assert.equal(principal.match(/enreg\.sauver\(P\)/g)?.length, 2, 'la sauvegarde d\'entrée et le crochet de banc sauver(), seuls');
+});
+
+// Décision 119 (e) (lot L2-5 ; C5 adopté) : le crochet de banc `sauver()` refuse à l'acte II au lieu d'écrire un bloc
+// illisible (lot-i5-dedale.md § 7, point 6) : refusSauver de page.js dit le refus (le mode fil, puis l'acte II), et
+// principal.js le lit. Forme d'avant : `sauver: () => (FIL ? Promise.reject(new Error('fil : pas de sauvegarde en mode fil
+// (lot C4)')) : enreg.sauver(P).then(() => enreg.derniere()))`, qui sauvait Le dédale dans le bloc du J2.
+// Mutations qui doivent faire échouer l'essai : le refus de l'acte II ôté ; sauver() qui ne lit plus refusSauver.
+test('I5-dédale (5 b), décision 119 e : le crochet de banc sauver() refuse à l\'acte II, au lieu d\'écrire un bloc illisible', async () => {
+  const { refusSauver } = await import('../src/jeu/page.js');
+  assert.equal(typeof refusSauver, 'function');
+  assert.equal(refusSauver({ j2: true, rang: R }), 'acte II : pas de sauvegarde (Choix C5, décision 119 e)');
+  for (const r of LIEUX_ACTE_I.keys()) assert.equal(refusSauver({ j2: true, rang: r }), null, `rang ${r} : l'acte I se sauve`);
+  assert.equal(refusSauver({ j2: false, rang: 0 }), null, 'le banc du J1');
+  assert.equal(refusSauver({ fil: true, j2: true, rang: 1 }), 'fil : pas de sauvegarde en mode fil (lot C4)');
+  assert.equal(refusSauver({ fil: true, j2: true, rang: R }), 'fil : pas de sauvegarde en mode fil (lot C4)');
+  const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(principal, /sauver: \(\) => \{ const refus = refusSauver\(\{ fil: FIL, j2: J2, rang: rangJ2 \}\); return refus \? Promise\.reject\(new Error\(refus\)\) : enreg\.sauver\(P\)\.then\(\(\) => enreg\.derniere\(\)\); \},/);
 });

@@ -81,7 +81,12 @@ test('J3-90, Le dédale, graine 1 : chaque clé lue par le Scripté est un champ
       const c = champDe[k];
       assert.ok(c !== undefined && champsLU.has(c), `tic ${tic} : « ${k} » (champ ${c}) lu, absent de LU`);
       vusChamps.add(c);
-      assert.ok(vus.get(tic)[cle(grandeurDe(c).chemin)] !== undefined, `tic ${tic} : observer() sans la grandeur du champ ${c}`);
+      // (lot L2-5, décision 118 h ; m-2 de contre-l2-4.md) la grandeur est présente ET non nulle ; forme d'avant :
+      //     assert.ok(vus.get(tic)[cle(grandeurDe(c).chemin)] !== undefined, `tic ${tic} : observer() sans la grandeur du champ ${c}`);
+      // où une grandeur null (par exemple `coeur: null`) passait. La condition « sous une lentille ou une feuille ouverte à
+      // cet ancrage » n'est pas éprouvée ici (observer(vue, { j2: true }), sans état d'écran) : limite dite au rapport.
+      const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
+      assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
     }
   }
   assert.deepEqual([...champsLU].filter(c => !vusChamps.has(c)), [], 'chaque champ de LU est lu');
