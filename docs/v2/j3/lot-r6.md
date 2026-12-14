@@ -55,8 +55,9 @@ aucune proposition (trame-rivales, troc-propose : « au moins un tic où la riva
   proposition ouverte, une fois par ronde, au premier couple (k1, k2) où v(k1) = 0 et v(k2) = 2 ; x le plus grand de
   {20, 40, 80} sous t1 − 0,5·p1 ; y sur les valeurs du joueur. `etatJ2.trocPropose`, événement `trocPropose` (42),
   ligne d'intention genre 11 au champ 24 tant que tic < fin.
-- `accepter { org: 1, rivale }` (code 15) : refus « pas de proposition » (25), « trésor insuffisant » (32), « y changé »
-  (21), « Troc refusé » (22).
+- `accepter { org: 1, rivale }` (code 15) : refus « pas de proposition » (25), « y changé » (21), « Troc refusé » (22).
+  (Corrigé après la contre-épreuve, § 8.2 D3 : la première forme refusait aussi « trésor insuffisant » (32), avant « y
+  changé », ce que la reprise M2 du § 3.3 exclut.)
 - `finDeRondeTroc` (regles.js, tic ≡ 1 799 mod 1 800) remet donsRonde à 0.
 
 ### 1.5 J3-20 points 4 et 5 (Carmin)
@@ -251,3 +252,140 @@ Récolter.
 - Heures-cœur du lot, au conteneur (non comptées au plafond des runs) : environ 2,0 heures-cœur de processeur : deux suites
   complètes (0,94 et 0,84), mutations 0,07 (3 min 21 s) et un second passage, sondes 0,01 (11,7 s et 10,8 s), essais
   ciblés et copies jetables le reste. Aucune poussée vers `essais/**` ni `batteries/**`, 0 run de CI.
+
+## 8. Corrections après contre-épreuve
+
+La contre-épreuve (docs/v2/j3/contre-r6.md, commit 429489e) a renvoyé le lot : trois défauts majeurs (D1, D2, D3) et
+deux mineurs (m1, m2). Chaque reproduction a été rejouée sur 429489e avec la sonde de la contre-épreuve (`cas.mjs`, au
+bloc-notes de la session) : cas A, Humeur +1 ; cas B, « y changé » (21) ; cas C, second accepter refusé « pas de
+proposition », Échanges du joueur [40, −30] ; cas D, « trésor insuffisant » (32). Les cinq défauts sont réels. Travail
+sur `j3`, au conteneur, `nice -n 19`, tous les temps **sous charge**.
+
+### 8.1 Commits (après 429489e)
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 95548fe | essais d'abord | `tests/troc.test.mjs` : J3-27 (5) suite (m2) et J3-27 (6) suite (D1) ; `tests/troc-propose.test.mjs` : J3-28 (2) suite (D2), J3-28 (3) suite (D3), J3-28 (6) suite (D1) ; `tests/trame-rivales.test.mjs` : J3-28 (5) suite (D2) ; fumée de mutations-r6 refondue (titre gardé, forme d'avant citée) pour T15, T16, P8, P9. Sur le code de 429489e : 1 échec sur 22 (J3-28 (3) suite, « trésor insuffisant » au lieu de « y changé ») et la fumée (1 sur 1). |
+| 11797ff | code | `accepterTroc` sans la raison 32 (D3) ; commentaires de commandes.js ; docs/v2/modele.md (§ 3.26, table des commandes) |
+| 39354d7 | outil | `tools/sondes/mutations-r6.mjs` : T15 (signe, M1 de la contre-épreuve), T16 (ordre, M2), P8 (fermeture, M3), P9 (le refus 32 d'accepter remis) |
+| d148c05 | fumée d'abord | `tools/sondes/satisfaction-s-r6.mjs` (m1) ; vue échouer (script absent, statut 1) |
+| cda9f49 | outil | la sonde `satisfaction-s-r6.mjs` (décision 78 f : ses chiffres sont cités au § 8.3) |
+
+Puis le commit de cette section et des registres (taches.md, criteres.json, criteres.md).
+
+Les essais de D1, D2 et m2 gardent un code déjà juste : ils passent sur 429489e et ont été vus échouer sous les
+mutations de la contre-épreuve (sa sonde `muter.mjs`, copie jetable `git worktree add --detach` de 429489e où les trois
+fichiers d'essais de 95548fe étaient posés ; `git status --short` n'y montrait que ces trois fichiers après chaque
+mutation ; 27 s sous charge) :
+
+| Mutation | Échecs | Essais neufs tombés |
+|---|---|---|
+| M1, net = v(k1)·x + v(k2)·y | 3 sur 22 | J3-27 (6) suite, J3-28 (6) suite (et J3-28 (3) suite, qui échouait déjà sur le code, D3) |
+| M2, « Troc refusé » vérifié avant « y changé » | 1 sur 17 | J3-27 (5) suite |
+| M3, `fermer(P)` ôté d'accepter | 3 sur 12 | J3-28 (2) suite, J3-28 (5) suite (et J3-28 (3) suite, idem) |
+
+### 8.2 Par défaut
+
+**D1 (majeur), corrigé : la valeur nette avec v(k2) ≥ 1.**
+- J3-27 (6) suite : quatre Trocs de 20 P où la rivale donne du S qui vaut pour elle, Humeur attendue par la formule du
+  § 3.2 et écrite en clair : [70 S, 30 P], satisfaction S 0,7 et P 0,3, v(P) = 2, v(S) = 1, y = 10, +1 (le cas A) ;
+  satisfactions 0,3 et 0,3, v = (2, 2), y = 10, +1 ; 0,3 et 0,7, v = (1, 2), y = 10, 0 ; [90 S, 30 P], v = (2, 1),
+  y = 30, 0. Le signe inverse donne +2, +3, +2 et +3.
+- J3-28 (6) suite : la même règle par accepter. La rivale n'a plus que 90 S au tic d'accepter (sous 0,8 × 120) :
+  v(S) = 1 et v(P) = 2 chez elle (mesuré : satisfaction en S 0,756, en P 0,479, graine 1, tic 463). Elle reçoit 30 P et
+  donne 40 S : +floor((2·30 − 1·40)/20) = +1 ; le signe inverse donne +3 (5 plafonné).
+- Par construction, une proposition donne un k1 à v = 0 chez la rivale : par accepter, le terme v(k2)·y ne s'éprouve
+  que si le trésor de la rivale a baissé entre la proposition et l'acceptation, ce que fait cet essai.
+
+**D2 (majeur), corrigé : la fermeture de la proposition après accepter.**
+- J3-28 (2) suite : deux accepter, aux tics t + 1 et t + 2 de la proposition du tic t (462) : le premier fait le Troc,
+  le second est refusé « pas de proposition » (25), sans Troc ; `trocPropose.fin` vaut −1 ; Échanges du joueur
+  [40, −30].
+- J3-28 (5) suite : dans la trame du tic de l'acceptation et dans la suivante, colonnes 6 à 10 du champ 39 à
+  [0, 0, 0, 0, −1] et aucune ligne de genre 11 au champ 24 (avant l'acceptation : [0, 40, 1, 30, t + 180] et une ligne).
+
+**D3 (majeur), corrigé à la racine : accepter ne refuse plus « trésor insuffisant ».**
+- Le cahier (partie 2 § 3.3, commande `accepter`) : « *(Reprise, M2 : `accepter` n'a pas besoin de la raison 32. y est
+  borné par la part du trésor du cœur qui traite […] au-dessus de 50 % de son plafond, et recalculé à l'exécution : un
+  trésor qui a baissé change y, d'où « y changé ».)* » ; J3-28 (3) : « `accepter` après un changement du trésor du
+  joueur est refusé « y changé » » ; la feuille de Troc, étape 5 : « le refus 21 « y changé » avec le nouveau y et
+  [Refaire] ».
+- La ligne « `if (hj < 0 || !(J.etat.coeurs[hj].tresor[k2] >= P.y)) return 'trésor insuffisant';` » est ôtée
+  d'`accepterTroc`. Elle n'était jamais seule à refuser : y = min(… ; floor(t2 − 0,5·p2)) ≤ t2, donc un trésor sous le
+  y proposé rend un y recalculé plus petit, et « y changé » ; un y recalculé égal au y proposé est toujours couvert par
+  le trésor (la matière reste exacte). Sans cœur du joueur (hj = −1), y recalculé vaut 0 et le y proposé 1 au moins :
+  « y changé » aussi.
+- J3-28 (3) suite : le trésor de P du joueur posé à 20 puis à 0 pour y = 30, au tic t + 10 : « y changé » (21), sans
+  Troc, Échanges [0, 0]. Vu échouer sur le code de 429489e (« trésor insuffisant »).
+- La raison 32 reste celle du Troc du joueur et du Tribut (décision 55) : J3-27 (8) inchangé.
+- La mutation P9 de la sonde remet l'ancienne ligne : prise (J3-28 (3) suite).
+
+**m2 (mineur), corrigé : l'ordre des refus en entier.**
+- J3-27 (5) suite : chaque paire voisine de l'ordre de la reprise M2 du § 3.2 (notion fermée, pas de contact, Humeur
+  insuffisante, trésor insuffisant, y changé, Troc refusé) jouée avec ses deux refus vrais à la fois ; le premier est
+  rendu, état inchangé (empreinte) : « notion fermée » (1), « pas de contact » (23), « Humeur insuffisante » (24),
+  « trésor insuffisant » (32), et le cas B, « y changé » (21) pour y envoyé 5 et rendu 0 ; le même cas à y envoyé 0
+  rend « Troc refusé » (22), ce qui montre les deux refus vrais ensemble.
+
+**m1 (mineur), non corrigé ici : au directeur, avec mesures.**
+- La décision 102 (d) demandait de proposer la satisfaction_k d'un organisme « au directeur avec mesures avant de coder
+  valeurNutriment, et [de s'arrêter] sur ce point » ; la décision 116 (b) ne l'a tranchée que pour P (moyenne sur les
+  cellules). Le lot l'a étendue à S (Choix déclaré, § 4.1 et § 6.1) sans mesure. Trancher pour S est une règle : elle
+  revient au directeur (§ 6.2 de la partie 1). Le code garde le Choix ; J3-27 et J3-28 sont inscrits « passe sous
+  réserve de 102 (d) pour k = S » au registre (criteres.json, champ valeur ; l'état garde « passe »).
+- Les mesures sont au § 8.3. Proposition : adopter la moyenne de sK[k] sur les cellules pour tout k (la lecture (a)),
+  comme pour P. Raisons mesurées : sous (a), le joueur du lieu d'essai n'a jamais v(S) = 2 (sa satisfaction en S reste
+  à 0,768 en moyenne) ; sous (b), le min de S et P, il a v(S) = 2 à 72 pouls sur 500, parce que son manque de P
+  (et non de S) tire la lecture vers le bas : v(S) parlerait alors du P. Chez une Azur affamée de P (colonie pauvre),
+  (b) donne v(S) = 2 à 255 pouls sur 473, alors que sa satisfaction en S est 0,674 : elle troquerait du P contre du S
+  dont elle ne manque pas.
+
+### 8.3 Mesures
+
+- **Mutations** : `nice -n 19 node tools/sondes/mutations-r6.mjs /home/user/r6c-mut` sur une copie jetable de 39354d7
+  (git worktree, retirée ensuite ; `git status --short` vide après la sonde), 200 s sous charge : **35 sur 37 prises**.
+  T15 2 échecs sur 18 (J3-27 (6) suite, J3-28 (6) suite) ; T16 1 sur 10 (J3-27 (5) suite) ; P8 2 sur 12 (J3-28 (2)
+  suite, J3-28 (5) suite) ; P9 1 sur 8 (J3-28 (3) suite). T3 et J1 survivent, équivalentes (§ 5.1, et contre-r6.md
+  § 3 l'a vérifié). `--verifier` : 37 motifs trouvés une fois, code 0.
+- **Satisfaction en S** (m1) : `nice -n 19 node tools/sondes/satisfaction-s-r6.mjs --graines 1-10 --tics 3000`, 8,5 s
+  sous charge, puis avec `--colonie 2,5`, 9,3 s. Aux premières décisions du pouls d'Azur ; (a) la lecture du lot,
+  moyenne de sK[0] ; (b) la moyenne de min(sK[0], sK[1]).
+
+| Lieu | Organisme | Pouls | (a) moyenne | (a) sous 0,5 | (b) moyenne | (b) sous 0,5 | v_S = 0/1/2 sous (a) | sous (b) | v_S différents |
+|---|---|---|---|---|---|---|---|---|---|
+| lieu d'essai | joueur | 500 | 0,768 | 0 | 0,183 | 0,86 | 358/142/0 | 358/70/72 | 72 |
+| lieu d'essai | Azur | 500 | 0,25 | 0,722 | 0,25 | 0,722 | 0/139/361 | 0/139/361 | 0 |
+| colonie 2,5 | joueur | 500 | 0,767 | 0 | 0,183 | 0,86 | 358/142/0 | 358/70/72 | 72 |
+| colonie 2,5 | Azur | 473 | 0,674 | 0 | 0,365 | 0,543 | 2/471/0 | 2/216/255 | 255 |
+
+  Dans le lieu d'essai, Azur manque de S (0,25) et non de P (0,825, § 5.2) : les deux lectures s'accordent. Elles
+  divergent dès qu'un organisme manque de l'autre nutriment (le joueur ; Azur sous la colonie pauvre).
+- **Suite, vérificateur, registres** : § 8.5.
+
+### 8.4 Au directeur
+
+1. **m1, satisfaction_k pour k = S** (décision 102 d) : proposition (a), la moyenne sur les cellules pour tout k, avec
+   les mesures du § 8.3. D'ici la décision, J3-27 et J3-28 se lisent « passe sous réserve de 102 (d) pour k = S ».
+2. **La lecture d'Azur à peu de cellules** (contre-r6.md § 5) : dans le lieu d'essai, Azur finit à 1 à 6 cellules
+   (graines 1 à 10) avec une satisfaction moyenne en P de 0,80 à 0,84 ; la moyenne sur peu de cellules ne dit pas
+   qu'elle dépérit. Cela pèse sur la remesure de la Retenue d'Azur prévue à R9 (§ 6.2). Rien n'est changé ici.
+3. Les points 1 à 5 du § 6 restent ouverts.
+4. **J3-28 (3)** : le cahier ne joue qu'un trésor du joueur changé ; l'essai neuf ajoute le trésor tombé sous y, que
+   la reprise M2 nomme. Aucun critère n'est changé.
+
+### 8.5 Suite complète, vérificateur, registres
+
+- `nice -n 19 node --test --test-concurrency=2 "tests/**/*.test.mjs"` (la commande de `npm test`, à 2 processus), sur
+  l'arbre de cda9f49 et ces registres : **2 228 essais, 2 222 passent, 6 échouent**, en 21 min 1 s sous charge. Les
+  six sont la dette : 450 coupe de tronc contournée, 451 vraie boucle, 568 exploration clairsemée, 570 et 571 famines
+  du tiers lointain, 2078 « trésor : à deux nutriments … base de non-régression prise à 05807ab ». Aucun échec
+  d'allocation R2. Les sept essais neufs passent (2 221 + 7).
+- `nice -n 19 npm run verifier` : « vérification : 224 fichiers, syntaxe correcte », code 0.
+- `node tools/verif-j3.mjs --registre --cahier <cahier du J3>` : ok, 114 critères ; criteres.md rendu par
+  `--criteres-md`.
+- `node tools/verif-j3.mjs --taches` : `ok: false` par la seule violation d'avant R6 (« essais avant le code », L2-5,
+  f68eda0, décision 123 c) ; aucune violation du lot (la ligne R6-1 de taches.md va jusqu'à cda9f49) ; attente : la
+  seconde contre-épreuve de R6-1.
+- Heures-cœur des corrections, au conteneur : environ 0,9 (la suite 0,6 ; une suite arrêtée avant sa fin pour verser la
+  sonde de m1, 0,1 ; mutations 0,1 ; sondes et essais ciblés le reste). Aucun run de CI, aucune poussée vers `essais/**`
+  ni `batteries/**`.
