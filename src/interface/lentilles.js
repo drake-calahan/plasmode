@@ -300,14 +300,15 @@ export const rayonMenace = e => Math.round(30 + ((Number.isFinite(e) && e > 1 ? 
 const TIRETS_MENACE = [10, 6], COULEUR_MENACE = '#ff6a4d';
 /**
  * (Lot U1a du J3, U1-4 ; audit D3, § 3.4) Trace une menace de couchesJ2 sur `ctx` : un halo rouge de 18 px, un liseré noir
- * de 2 px de chaque côté, des tirets #ff6a4d de 4 px, sur chaque cellule de la cible (rayon `o.r`) ; au-dessus de la
- * première, la plaque rouge pleine (« ✂ Scalpel 2:59 »), texte #1b0703 en gras, à l'échelle `e`. `mesurer` : la largeur
+ * de 2 px de chaque côté, des tirets #ff6a4d de 4 px, un cercle sur la cible (`m.x`, `m.y`, `m.r`) ; au-dessus, la plaque
+ * rouge pleine (« ✂ Scalpel 2:59 »), texte #1b0703 en gras, à l'échelle `e`. `mesurer` : la largeur
  * d'un texte à 14 px.
  */
 export function tracerMenace(ctx, m, e = 1, mesurer = largeurTexte) {
   const C = m.cellules;
-  for (let q = 0; q < C.length; q++) {
-    const o = C[q];
+  if (C.length === 0) return;
+  {
+    const o = m;
     ctx.setLineDash(PLEIN_MENACE);
     ctx.strokeStyle = 'rgba(255, 106, 77, 0.22)'; ctx.lineWidth = 18;
     ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.stroke();
@@ -318,7 +319,7 @@ export function tracerMenace(ctx, m, e = 1, mesurer = largeurTexte) {
   }
   ctx.setLineDash(PLEIN_MENACE);
   if (!m.etiquette || C.length === 0) return;
-  const o = C[0], h = Math.round(18 * e), l = Math.round(mesurer(m.etiquette) * e * 1.08 + 16 * e), y = o.y - o.r - 8 - h / 2;
+  const o = m, h = Math.round(18 * e), l = Math.round(mesurer(m.etiquette) * e * 1.08 + 16 * e), y = o.y - o.r - 8 - h / 2;
   ctx.fillStyle = COULEUR_MENACE; ctx.fillRect(o.x - l / 2, y - h / 2 - 2, l, h + 4);
   ctx.fillStyle = '#1b0703'; ctx.font = `700 ${Math.round(14 * e)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(m.etiquette, o.x, y);
@@ -545,8 +546,10 @@ function fronts(t, vue, camera, mesurer, liste) {
  *   pouls » par front (champ 21), les contours de territoire par souche (champ 20) et les structures des autres souches
  *   (champ 32). Les structures se lisent au champ 15 par type (STRUCTURES_EN_SCENE n'a ni Pont, ni Boucle, ni Charnière).
  *   En portrait sous le palier × 3, aucune étiquette « tombe ».
- * - menaces (toujours) : la cible de chaque annonce de l'observateur (champ 26) non finie, `{ genre, cellules: [{ x, y, l }],
- *   tirets: true, texte }` (texte : le décompte avant l'effet, null en cours).
+ * - menaces (toujours) : la cible de chaque annonce de l'observateur (champ 26) non finie, `{ genre, cellules: [{ x, y, l, r }],
+ *   tirets: true, texte, etiquette, x, y, r }` (lot U1a, U1-4 : texte, le temps qui reste lu par resteMenace, jusqu'à la
+ *   fin pour une annonce en cours ; etiquette, la plaque « ✂ Scalpel 2:59 » ; x, y, r, le cercle de la cible ; une cible
+ *   visée par deux annonces n'a que la marque de la première. Avant : texte, le décompte avant l'effet, null en cours).
  * - epinglesRivales (toujours, champ 24) : `{ org, genre: 'appel' | 'morsure' | …, x, y, texte }` (« dans 10 s » quand elle
  *   est télégraphiée, null sinon).
  * - poussees (champ 27) : `{ org, x, y, texte }` sur leur épingle (« 30 S » : le reste).
@@ -634,6 +637,12 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     m.genre = a.genre === GENRES_ANNONCE.lampe ? 'lampe' : 'scalpel'; m.tirets = true;
     // (lot U1a, U1-4) le temps qui reste, lu par resteMenace comme le panneau (la lampe allumée : jusqu'à sa fin ; avant :
     // « a.etat === 0 ? decompteMenace(a.decompte) : null ») ; la plaque de la toile, « ✂ Scalpel 2:59 » ou « Lampe 1:11 »
+    // un seul cercle pour la cible (vu au banc, detour-14 : trois cercles d'une cellule se chevauchaient ; la maquette
+    // detour-2-scalpel en trace un) : au centre de ses cellules, assez grand pour les couvrir, 30 px × e au moins
+    let sx = 0, sy = 0;
+    for (let j = 0; j < q; j++) { sx += cellules[j].x; sy += cellules[j].y; }
+    m.x = q > 0 ? sx / q : 0; m.y = q > 0 ? sy / q : 0; m.r = rMin;
+    for (let j = 0; j < q; j++) { const o = cellules[j], dd = Math.hypot(o.x - m.x, o.y - m.y) + 2 * ech; if (dd > m.r) m.r = dd; }
     const reste = resteMenace(a, vue.tic);
     m.texte = decompteMenace(reste);
     m.etiquette = m.genre === 'lampe' ? plaqueLampe(reste) : plaqueScalpel(reste);
