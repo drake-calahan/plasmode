@@ -613,3 +613,35 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   assert.ok(n.l.length >= 1 && n.l.every(x => x === 1), `affamé seul : le trait à 1 (${n.l})`);
   assert.ok(n.ecrits.some(t => /Cœur affamé/.test(t)), 'affamé seul : « Cœur affamé » écrit');
 });
+
+// (Lot U1b, U1-6, banc) Le banc du Détour (rapport du lot u1b) montre le conseil de l'annonce « Dans 3:00, … » au tic 1 880,
+// quand le panneau Menace dit 2:52 : la ligne était écrite à l'instant où elle entrait dans la file (tic 1 800), et
+// l'aparté de l'annonce passe d'abord, 6 s. Le conseil qui montre le temps du scalpel le suit donc tant qu'il est à
+// l'écran : son texte est relu à chaque trame, à la seconde (une chaîne neuve par seconde, pas par image). Mutations qui
+// doivent faire échouer l'essai : le texte gardé de l'entrée dans la file ; relu à l'entrée à l'écran seulement.
+import { segment } from './aides/eveil-trame.mjs';
+import { GENRES_ANNONCE, GENRES, TYPES_STRUCTURE, coderStructure } from '../src/interface/lecteur-trame.js';
+
+test('U1-6 : le conseil de l\'annonce suit le temps qui reste au scalpel tant qu\'il est à l\'écran (la même heure que le panneau Menace)', () => {
+  const lecteur = creerLecteur(), corps = [...segment(44, 52, 60, 52), ...segment(44, 53, 60, 53)];
+  const lire = (tic, evenements = []) => lecteur.lire(trameEveil({ tic, corps, evenements,
+    j2: { territoire: () => 1, annonces: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], structuresAutres: [], tableauBord: [new Array(24).fill(0)] } }));
+  // le prélèvement du tic 3 600 : la grandeur lue à chaque trame
+  const c = creerCarnetActe1({ lieu: 'detour', grandeurs: v => ({ r80: null, r60: null, e2: null, scalpel: 3600 - v.tic }) });
+  c.trame(lire(1), 0, { notions: [] });
+  const annonce = { type: 'annonce', a1: GENRES_ANNONCE.prelevement, a2: 1000, a3: 5 };
+  const pont = { type: 'structure', a1: GENRES.premier, a2: 4, a3: coderStructure(TYPES_STRUCTURE.pont, 0) };
+  const vus = new Map();
+  for (let k = 0; k <= 200; k++) {
+    const temps = 10 + k / 10, tic = 1800 + k;
+    c.trame(lire(tic, k === 0 ? [pont, annonce] : []), temps, { notions: [] });
+    c.avancer(temps);
+    const l = c.ligne();
+    if (l && l.id === 'detour.annonce.conseil' && Number.isInteger(temps)) vus.set(temps, l.texte);
+  }
+  assert.ok(vus.size >= 5, `le conseil à l'écran (${[...vus.keys()]})`);
+  for (const [temps, texte] of vus) {
+    const tic = 1800 + Math.round((temps - 10) * 10);
+    assert.equal(texte, texteLigne(LIGNES_ACTE_I.find(x => x.id === 'detour.annonce.conseil'), { scalpel: 3600 - tic }), `au temps ${temps} (tic ${tic})`);
+  }
+});
