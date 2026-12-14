@@ -32,7 +32,7 @@ const MUTATIONS = [
   ['M1', 'masqueMurs : le bord de la boîte compté comme mur intérieur', 'src/peau/murs.js',
     'for (let i = 0; i < N; i++) if (sortie[i] === 1) sortie[i] = 0;', 'for (let i = 0; i < N; i++) if (sortie[i] === 1) sortie[i] = MUR_INTERIEUR;', MURS('1|2')],
   ['M2', 'masqueMurs : les cellules d\'un autre organisme comptées comme murs', 'src/peau/murs.js',
-    'if (pr[i] === PROPRIO_MUR) sortie[i] = MUR_INTERIEUR;', 'if (pr[i] === PROPRIO_MUR || pr[i] > 1) sortie[i] = MUR_INTERIEUR;', MURS('1|2')],
+    'if (pr[i] === PROPRIO_MUR) sortie[i] = MUR_INTERIEUR;', 'if (pr[i] === PROPRIO_MUR || pr[i] > 1) sortie[i] = MUR_INTERIEUR;', MURS('1|2|4')],
   ['M3', 'creerMoteur sans les murs', 'src/jeu/principal.js',
     'if (murs !== null) sim.setMurs(murs);', 'if (false) sim.setMurs(murs);', MURS('3')],
   ['M4', 'remplacer() sans les murs de la partie reprise', 'src/jeu/principal.js',
