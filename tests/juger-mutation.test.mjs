@@ -85,3 +85,28 @@ test('120 (h) (4) : mutations-i2b.mjs --verifier — chaque motif une fois, chaq
   assert.ok(lignes.some(l => l.id === 'C2'), 'C2 gardée');
   assert.equal(r.status, 0, r.stderr);
 });
+
+// Lot L2-5, après contre-épreuve (m2 de contre-l2-5.md) : compileApres n'était appelé qu'avec --verifier. Une mutation qui
+// ne compile pas, dans un module que l'essai charge dans son corps (import() : juger-mutation.mjs, ecran-j2.js…), fait
+// échouer l'essai par son nom, et le juge la disait « prise ». Chaque sonde lit désormais le texte muté par compileApres
+// avant de le jouer, et avecCompilation dit la mutation invalide s'il ne se lit pas, quel que soit le sort des essais.
+// Mutation qui doit faire échouer l'essai : avecCompilation qui rend le jugement tel quel.
+test('120 (h) (5), m2 de contre-l2-5.md : une mutation dont le texte ne compile pas est invalide, même si un essai nommé échoue ; chaque sonde lit le texte muté avant de le jouer', async () => {
+  const { jugerEssais, verdictMutation, compileApres, avecCompilation } = await juge();
+  assert.equal(typeof avecCompilation, 'function', 'avecCompilation exporté par le juge commun');
+  const casse = compileApres('tools/sondes/juger-mutation.mjs', 'export function f(n) {\n  if (n) fichiers.push(n); } else nommes.push(n);\n}\n');
+  assert.equal(casse.compile, false);
+  const j = avecCompilation(jugerEssais(NOMME), casse);
+  assert.deepEqual([j.invalide, j.prise], [true, false], 'un essai nommé en échec ne rachète pas un texte qui ne se lit pas');
+  assert.equal(verdictMutation(j), 'MUTATION INVALIDE');
+  assert.match(j.erreur ?? '', /SyntaxError/);
+  const bon = avecCompilation(jugerEssais(NOMME), { compile: true, erreur: null });
+  assert.deepEqual([bon.invalide, bon.prise], [false, true], 'un texte qui se lit : le jugement des essais');
+  assert.equal(avecCompilation(jugerEssais(FICHIER), { compile: true, erreur: null }).invalide, true, 'un fichier en échec reste invalide');
+  for (const f of SONDES) {
+    const t = readFileSync(new URL(`../tools/sondes/${f}`, import.meta.url), 'utf8');
+    assert.match(t, /const mute = avant\.replace\(motif, (\(\) => )?remplacement\), lu = compileApres\(fichier, mute\);/, `${f} : le texte muté lu avant d'être joué`);
+    assert.match(t, /writeFileSync\(p, mute\)/, `${f} : le texte joué est celui qui a été lu`);
+    assert.match(t, /const j = avecCompilation\(jugerEssais\(r\.stdout\), lu\)/, `${f} : le jugement tient compte de la lecture`);
+  }
+});
