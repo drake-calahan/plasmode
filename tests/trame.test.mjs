@@ -140,7 +140,8 @@ function comparer(v, monde) {
   for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (monde.tDelie[i] >= 0) tailles.set(monde.corps[i], (tailles.get(monde.corps[i]) ?? 0) + 1); }
   assert.equal(v.delieN, [...tailles.values()].filter(n => n >= 3).length);
   assert.equal(v.delieX, f32(B.delie[0]));
-  assert.deepEqual(Array.from(v.objectif), [OBJECTIFS[L.objectif.type], L.etatObjectif.progres, L.objectif.n, L.fin]);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.deepEqual(Array.from(v.objectif), [OBJECTIFS[L.objectif.type], L.etatObjectif.progres, L.objectif.n, L.fin]); »
+  assert.deepEqual(Array.from(v.objectif), [OBJECTIFS[L.objectif.type], L.etatObjectif.progres, L.objectif.n, L.fin, -1, -1], 'Éveil (flocons) : ni gisement visé ni prélèvements');
   // structures visibles (ordre de la Sélection), rangs par cellule, tronçons
   const Pi = org.structPistes, S = org.structEtat, Ce = org.structCellules, vis = [];
   for (let k = 0; k < S[E_NPISTES]; k++) {
@@ -180,7 +181,8 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   const N = monde.L * monde.H;
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 63 * N + 13812); »
   assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 63 * N + 13820);
-  assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 695220);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 695220); »
+  assert.equal(disposition(monde.L, monde.H).champs[35].decalage, 695228);
   // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14580 » et « 836596 »
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » et « 836980 »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « 78 * N + 17412 » et « 861060 »

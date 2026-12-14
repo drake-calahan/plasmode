@@ -33,12 +33,18 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     const attendu = [
       // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [39, 'relations', 76 * N + 14964, 304, [['relations', 'Int32', 4, 19]]], »
       [39, 'relations', 76 * N + 14972, 304, [['relations', 'Int32', 4, 19]]],
-      [40, 'phage', 76 * N + 15268, N, [['phage', 'Uint8', N, 1]]],
-      [41, 'sitesOrgane', 77 * N + 15268, 2048, [['sitesOrgane', 'Int32', 32, 16]]],
-      [42, 'ambitions', 77 * N + 17316, 32, [['ambitions', 'Int32', 1, 8]]],
-      [43, 'selHab', 77 * N + 17348, N, [['selHab', 'Uint8', N, 1]]],
-      [44, 'objectifActe', 78 * N + 17348, 32, [['objectifActe', 'Int32', 1, 8]]],
-      [45, 'apercuActe', 78 * N + 17380, 32, [['apercuActe', 'Int32', 1, 8]]],
+      // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [40, 'phage', 76 * N + 15268, N, [['phage', 'Uint8', N, 1]]], »
+      [40, 'phage', 76 * N + 15276, N, [['phage', 'Uint8', N, 1]]],
+      // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [41, 'sitesOrgane', 77 * N + 15268, 2048, [['sitesOrgane', 'Int32', 32, 16]]], »
+      [41, 'sitesOrgane', 77 * N + 15276, 2048, [['sitesOrgane', 'Int32', 32, 16]]],
+      // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [42, 'ambitions', 77 * N + 17316, 32, [['ambitions', 'Int32', 1, 8]]], »
+      [42, 'ambitions', 77 * N + 17324, 32, [['ambitions', 'Int32', 1, 8]]],
+      // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [43, 'selHab', 77 * N + 17348, N, [['selHab', 'Uint8', N, 1]]], »
+      [43, 'selHab', 77 * N + 17356, N, [['selHab', 'Uint8', N, 1]]],
+      // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [44, 'objectifActe', 78 * N + 17348, 32, [['objectifActe', 'Int32', 1, 8]]], »
+      [44, 'objectifActe', 78 * N + 17356, 32, [['objectifActe', 'Int32', 1, 8]]],
+      // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [45, 'apercuActe', 78 * N + 17380, 32, [['apercuActe', 'Int32', 1, 8]]], »
+      [45, 'apercuActe', 78 * N + 17388, 32, [['apercuActe', 'Int32', 1, 8]]],
     ];
     for (const [numero, nomChamp, decalage, longueur, parties] of attendu) {
       const c = d.champs[numero - 1];

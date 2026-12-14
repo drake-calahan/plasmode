@@ -33,7 +33,8 @@ test('champ 46 (décision 92 e) : autodigestion, Float32 × 3 à 78·N + 17 412 
     assert.equal(c.decalage % 4, 0, `${nom} : aligné sur 4`);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['autodigestion', 'Float32', 1, 3]]);
     // le champ 45 ne bouge pas
-    assert.equal(d.champs[44].decalage, 78 * N + 17380, `${nom} : le champ 45 garde sa place`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[44].decalage, 78 * N + 17380, `${nom} : le champ 45 garde sa place`); »
+    assert.equal(d.champs[44].decalage, 78 * N + 17388, `${nom} : le champ 45 garde sa place`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
     assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
