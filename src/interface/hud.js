@@ -44,7 +44,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
-  objectifPanneau, etapeFlocons,
+  objectifPanneau, etapeFlocons, surplusPouls, additionTermes, tresorNomme, appelsLibres, delieEtat,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin } from './vue-ecran.js';
@@ -100,7 +100,7 @@ function menaceA(places, e = 1) {
 // de haut à l'échelle (mesuré au banc avec la barre du progrès ; l'audit plaçait la menace à 142, sans la barre) ; la Menace dessous, à 8 px × e, même largeur, 104 px de haut à l'échelle. L'addition, le trésor et
 // l'alternance passent en colonne au coin haut droit (le panneau Économie de U1-5 les remplacera). Le portrait et l'acte
 // II gardent la disposition d'avant (décision 128 : la grammaire vient à l'acte II avec I4 et I5).
-const OBJECTIF_U1 = Object.freeze({ largeur: 262, hauteur: 136, menace: 104, marge: 8 });
+const OBJECTIF_U1 = Object.freeze({ largeur: 262, hauteur: 136, menace: 104, marge: 8, economie: 212, hauteurEconomie: 156 });
 function panneauxU1(places, L, e, j2) {
   const m = Math.round(OBJECTIF_U1.marge + (e - 1) * 80 / 7), lo = Math.round(OBJECTIF_U1.largeur + (e - 1) * 760 / 7);
   const ho = aEchelle(OBJECTIF_U1.hauteur, e), ecart = aEchelle(ECART_U1, e), A = places.addition, a = places.alterne;
@@ -109,6 +109,12 @@ function panneauxU1(places, L, e, j2) {
   places.tresor = rect(L - m - A.l, m + A.h, A.l, A.h);
   places.alterne = rect(L - m - a.l, m + 2 * A.h, a.l, a.h);
   if (j2) places.menace = rect(m, m + ho + ecart, lo, aEchelle(OBJECTIF_U1.menace, e));
+  // (lot U1b, U1-5 ; audit D6, § 3.2) le panneau Économie au coin haut droit : 212 px de large à e = 1, 288 px à e = 1,35
+  // (maquette detour-3-flux-joueur-1400), ancré à droite ; c'est la largeur la plus petite : le DOM l'élargit vers la
+  // gauche quand une puce d'état est plus longue (« largeur libre, jamais coupées »). La hauteur est celle du panneau avec
+  // ses deux puces empilées (la place que les puces de premières apparitions évitent).
+  const le = Math.round(OBJECTIF_U1.economie + (e - 1) * 1520 / 7);
+  places.economie = rect(L - m - le, m, le, aEchelle(OBJECTIF_U1.hauteurEconomie, e));
 }
 const ECART_U1 = 8;
 
@@ -270,12 +276,19 @@ const ETAPE_PRELEVEMENTS = tableEntiers(k => etapePrelevements(k, PRELEVEMENTS_D
 const TEMPS_RESTANT = tableEntiers(sec => tempsRestant(10 * sec), 1200);
 const BUT_FLOCONS = memoire(n => objectifPanneau(n).but), CONDITION_FLOCONS = objectifPanneau(3).condition;
 const ETAPE_FLOCONS = memoire((p, n) => etapeFlocons(p, n));
+// (lot U1b, U1-5) les textes du panneau Économie, gardés de même
+const SURPLUS = memoire(n => surplusPouls(n));
+const ADDITION_TERMES = memoire((r, e, p, x) => additionTermes({ revenu: r, entretien: e, pertes: p, echanges: x }));
+const TRESOR_NOMME = memoire((t, plafond) => tresorNomme(t, plafond));
+const APPELS = tableEntiers(n => appelsLibres(n), 8);
+const DELIE_ETAT = memoire((n, x) => delieEtat(n, x));
 const TRAVAUX_BANDEAU = new WeakMap();   // pour chaque bandeau : les jetons vus, la paire de lignes de l'objectif
 function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
   if (t === undefined) {
     t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''],
-      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', pastilles: { faites: 0, total: 0 }, progres: 0 } };
+      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
+      economie: { surplus: '', ton: 'attente', addition: '', tresor: null, jauge: 0, appels: '', puces: { repu: false, delie: null } } };
     TRAVAUX_BANDEAU.set(b, t);
   }
   return t;
@@ -289,7 +302,7 @@ function travailBandeau(b) {
  * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif). `sortie` : le bandeau
  * écrit, repris d'un appel à l'autre (ses listes aussi ; un objet neuf par défaut).
  */
-export function bandeau(vue, temps, { portrait = false, j2 = false, nutriment = 0, disposition: d = null } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null }) {
+export function bandeau(vue, temps, { portrait = false, j2 = false, nutriment = 0, disposition: d = null } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null }) {
   bandeauDans(vue, phaseDe(temps), portrait, sortie);
   const places = d !== null ? d.places : disposition(portrait ? 369 : 823, portrait ? 905 : 707, { j2 }).places;
   acte2Dans(vue, nutriment | 0, portrait, places, sortie);
@@ -599,6 +612,24 @@ function bandeauDans(vue, phase, portrait, b) {
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
   b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? ANNONCE : DECOMPTE(Math.max(0, Math.ceil(reste / 10)) | 0);
+  // (lot U1b, U1-5 ; audit D6, D7) le panneau Économie de l'acte I : le surplus par pouls en tête (l'attente du premier
+  // pouls avant lui), l'addition sans son total, le trésor nommé et sa jauge en millièmes, les Appels libres, et les deux
+  // puces d'état, « Cœur repu » et Délié, montrées ensemble (elles ne s'alternent plus)
+  const ec = t.economie;
+  if (vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0) {
+    ec.surplus = ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0); ec.ton = 'attente'; ec.addition = '';
+  } else {
+    const somme = (r + e + p + x) | 0;
+    ec.surplus = SURPLUS(somme); ec.ton = somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre'; ec.addition = ADDITION_TERMES(r, e, p, x);
+  }
+  if (premier < 0) { ec.tresor = null; ec.jauge = 0; } else {
+    const tr = Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, pl = Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0;
+    ec.tresor = TRESOR_NOMME(tr, pl); ec.jauge = pl > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * tr / pl))) | 0 : 0;
+  }
+  ec.appels = APPELS(j.libres | 0);
+  ec.puces.repu = repu;
+  ec.puces.delie = vue.delieN >= 1 ? DELIE_ETAT(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0) : null;
+  b.economie = ec;
   const id = O[OB_ID] | 0, OA = vue.objectifActe, typeActe = OA !== undefined ? OA[OA_TYPE] | 0 : 0;
   if (typeActe >= 7 && typeActe <= 12) {
     // (J3, lot I2b, § 5.2) l'objectif abrégé de l'acte II, lu au champ 44 : le titre et l'avancement, le temps restant
@@ -1423,7 +1454,7 @@ function travailHud(m) {
   return t;
 }
 const nouveauModele = () => ({
-  bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null },
+  bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
   feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [],
 });
@@ -1606,6 +1637,19 @@ export const STYLE = `
 .hud .objectif.u1 .barre { height: calc(6px * var(--e, 1)); margin-top: 6px; border-radius: 3px; background: rgba(241, 234, 214, 0.16); overflow: hidden; }
 .hud .objectif.u1 .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
+.hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
+.hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
+.hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
+.hud .economie .jaugeTresor { display: inline-block; box-sizing: border-box; width: calc(96px * var(--e, 1)); height: calc(10px * var(--e, 1)); margin-left: 6px; vertical-align: middle; border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 5px; }
+.hud .economie .jaugeTresor > span { display: block; width: 0; height: 100%; border-radius: 4px; background: #ffcf5a; }
+.hud .economie .jeton { width: calc(11px * var(--e, 1)); height: calc(14px * var(--e, 1)); }
+.hud .economie .pucesEtat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
+.hud .economie .puceEtat { display: inline-block; padding: 3px 10px; border-radius: 14px; font-size: var(--t, 14px); font-weight: 600; white-space: nowrap; }
+.hud .economie .puceEtat[data-etat="repu"] { background: rgba(255, 207, 90, 0.18); border: 1px solid #ffcf5a; color: #ffcf5a; }
+.hud .economie .puceEtat[data-etat="repu"]::before { content: "♥ "; }
+.hud .economie .puceEtat[data-etat="delie"] { background: rgba(255, 154, 134, 0.15); border: 1px solid #ff9a86; color: #ff9a86; }
+.hud .economie .puceEtat[data-etat="delie"]::before { content: "◌ "; }
 .hud .jetons { margin-left: 8px; }
 .hud .jeton { display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-left: 4px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 6px 6px 6px 0; }
 .hud .jeton[data-etat="libre"] { background: currentColor; }
@@ -1770,6 +1814,21 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const iconeRepus = creer('span', 'icone', 'icone-repus', iconesP), iconeDelies = creer('span', 'icone', 'icone-delies', iconesP);
   iconeRepus.setAttribute('data-icone', 'repus'); iconeRepus.setAttribute('aria-label', ICONES.repus);
   iconeDelies.setAttribute('data-icone', 'delies'); iconeDelies.setAttribute('aria-label', ICONES.delies);
+  // (lot U1b, U1-5 ; audit D6, D7) le panneau Économie de l'acte I en paysage (disposition u1) : le surplus en tête, l'addition
+  // sans total, le trésor et sa jauge, les Appels libres et leurs jetons, les deux puces d'état empilées ; le toucher ouvre la
+  // feuille du bilan, comme l'addition d'avant. Caché hors de u1 (l'addition, le trésor et l'alternance d'avant).
+  const economie = creer('div', 'place economie', 'economie', hud);
+  economie.addEventListener('click', () => controle.bouton('bilan'));
+  const ecSurplus = creer('div', 'surplus', 'economie-surplus', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
+  const ecTresor = creer('div', 'ligne', 'economie-tresor', economie), ecTresorTexte = creer('span', null, 'economie-tresor-texte', ecTresor);
+  const ecJauge = creer('span', 'jaugeTresor', 'economie-jauge', ecTresor), ecJaugePleine = creer('span', null, null, ecJauge);
+  const ecAppels = creer('div', 'ligne', 'economie-appels', economie), ecAppelsTexte = creer('span', null, 'economie-appels-texte', ecAppels);
+  const ecJetons = creer('span', 'jetons', 'economie-jetons', ecAppels), ecDecompte = creer('span', 'decompte', 'economie-decompte', ecAppels);
+  const ecPuces = creer('div', 'pucesEtat', 'economie-puces', economie);
+  const puceRepu = creer('span', 'puceEtat', 'puce-repu', ecPuces), puceDelie = creer('span', 'puceEtat', 'puce-delie', ecPuces);
+  puceRepu.setAttribute('data-etat', 'repu'); puceDelie.setAttribute('data-etat', 'delie');
+  economie.hidden = true;
+  let jaugeEco = -1;
   const objectif = creer('div', 'place etage2', 'objectif', hud);
   // (J3, lot I2b, § 2.3) toucher l'objectif abrégé ouvre la fiche de l'objectif (le contrôle la refuse hors de l'acte II)
   objectif.addEventListener('click', () => controle.bouton('objectif'));
@@ -1859,6 +1918,13 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     const P = d.places, T = d.tailles;
     variable('--e', String(T.e)); variable('--t', px(T.texte)); variable('--t-titre', px(T.titre)); variable('--t-gros', px(T.gros)); variable('--bouton', px(T.bouton));
     placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
+    // (lot U1b, U1-5) l'Économie ancrée à droite, à sa largeur la plus petite (le contenu l'élargit vers la gauche)
+    const ce = d.u1 ? 'place economie u1' : 'place economie';
+    if (economie.className !== ce) economie.className = ce;
+    if (P.economie) {
+      const E = P.economie;
+      economie.style.right = px(Math.round(d.largeur - E.x - E.l)); economie.style.top = px(E.y); economie.style.minWidth = px(E.l);
+    }
     placer(lentille, P.lentille); placer(temps, P.temps); placer(plus, P.plus); placer(moins, P.moins);
     placer(carnet, P.carnet); placer(feuille, P.feuille); placer(question, P.feuille); placer(puces, P.puces);
     return d;
@@ -1924,6 +1990,23 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     poser(additionB, b.addition);
     poser(alterne, b.alterne); montrer(alterne, b.alterne !== null);
     poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0);
+    // (lot U1b, U1-5) sous u1, l'Économie remplace l'addition, le trésor et l'alternance d'avant
+    const ec = d.u1 && b.acte2 == null ? b.economie : null;
+    montrer(economie, ec != null);
+    if (ec != null) {
+      montrer(additionB, false); montrer(alterne, false); montrer(tresorP, false);
+      poser(ecSurplus, ec.surplus); attribut(ecSurplus, 'data-ton', ec.ton);
+      poser(ecAddition, ec.addition); montrer(ecAddition, ec.addition !== '');
+      poser(ecTresorTexte, ec.tresor); montrer(ecTresor, ec.tresor !== null);
+      const cent = Math.max(0, Math.min(100, Math.round(ec.jauge / 10))) | 0;
+      if (cent !== jaugeEco) { jaugeEco = cent; ecJaugePleine.style.width = LARGEURS_BARRE[cent]; }
+      poser(ecAppelsTexte, ec.appels);
+      liste(ecJetons, b.jetons, memesTextes, copieTextes, fabriquerJetons);
+      poser(ecDecompte, b.decompte); montrer(ecDecompte, b.decompte !== null);
+      montrer(puceRepu, ec.puces.repu); poser(puceRepu, ETIQUETTES.coeurRepu);
+      montrer(puceDelie, ec.puces.delie !== null); poser(puceDelie, ec.puces.delie);
+      montrer(ecPuces, ec.puces.repu || ec.puces.delie !== null);
+    } else montrer(additionB, true);
     liste(jetonsP, b.jetons, memesTextes, copieTextes, fabriquerJetons);
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
     // (J3, § 2.1) le bandeau à K ≥ 2

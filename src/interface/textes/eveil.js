@@ -124,6 +124,18 @@ export const tresor = (t, plafond) => `${entier(t)} / ${entier(plafond)} S`;
 /** La ligne Délié : « Délié : 2 corps déliés, −14 S » (x : les pertes des corps déliés sur le dernier pouls). */
 // des pertes arrondies à zéro s'écrivent « ± 0 S », comme un terme nul de l'addition, jamais « −0 S »
 export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
+// (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
+// l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
+/** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */
+export const surplusPouls = n => `${signe(rnd(n))} S par pouls`;
+/** L'addition du pouls sans son total (le surplus est en tête du panneau) : « + 28 − 16 − 3 ± 0 ». */
+export const additionTermes = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => [revenu, entretien, pertes, echanges].map(x => signe(rnd(x))).join(' ');
+/** Le trésor nommé : « Trésor 15 / 15 S ». */
+export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
+/** Les jetons libres nommés : « Appels libres : 2 ». */
+export const appelsLibres = n => `Appels libres : ${entier(n)}`;
+/** La puce Délié : « 1 corps délié · −9 S par pouls » (x : les pertes des corps déliés sur le dernier pouls). */
+export const delieEtat = (n, x) => `${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
 /**
  * L'objectif abrégé d'Éveil, sur deux lignes de 40 caractères au plus en tout : « Flocons tenus 1/3 », puis
  * « hors le premier · 8:00 » (le temps restant avant la fin datée).
