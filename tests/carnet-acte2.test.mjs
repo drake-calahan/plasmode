@@ -361,3 +361,37 @@ test('I5-dédale (8) : fumée de tools/sondes/carnet-dedale-i5.mjs — une grain
   assert.deepEqual(lignes[1].resume.parties, 1);
   assert.equal(typeof attendues, 'function');
 });
+
+// Lot L2-5, après contre-épreuve (m1 de contre-l2-5.md : la mutation X4 survivait). La lecture de la page s'efface quand la
+// page redevient null (une autre partie, [Rejouer] sans rechargement) ou que le rang change (un autre lieu) : la page neuve de
+// la partie suivante se marque de nouveau. Mutation qui doit faire échouer l'essai : la remise à zéro de la lecture ôtée de
+// carnetImage (X4 : « if (page === null || rang !== etatCarnet.rang) etatCarnet.lue = false; »).
+test('I5-dédale (10), décision 119 c (m1 de contre-l2-5.md) : page lue, puis page null (une autre partie), puis page — la marque « page neuve » revient ; de même au changement de lieu', async () => {
+  const E = await import('../src/interface/ecran-j2.js');
+  const { creerDocument, chercher, role } = await import('./aides/dom.mjs');
+  const { creerHud } = await import('../src/interface/hud.js');
+  const nommes = (racine, n) => chercher(racine, e => e.getAttribute && e.getAttribute('data-nom') === n);
+  const PAGE = { jour: 13, temps: 515.9 };
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = E.creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); ecran.disposer(823, 707);
+  const b = role(document.body, 'carnet-page');
+  const lire = () => { b.declencher('click'); assert.equal(ecran.carteMontree(), 'page'); nommes(role(document.body, 'page-carnet'), 'fermer')[0].declencher('click'); };
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.equal(b.getAttribute('data-marque'), 'page neuve');
+  lire();
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.equal(b.getAttribute('data-marque'), null, 'lue');
+  // une autre partie : la page redevient null, puis s'ouvre au cul-de-sac
+  ecran.carnet({ rang: R, page: null });
+  assert.equal(b.getAttribute('data-marque'), null, 'pas de page : pas de marque');
+  ecran.carnet({ rang: R, page: { jour: 13, temps: 600.2 } });
+  assert.equal(b.getAttribute('data-marque'), 'page neuve', 'la page de la partie suivante se marque de nouveau');
+  // lue, puis un autre rang (un autre lieu de l'acte II qui aurait sa page), puis le Dédale avec sa page : marquée
+  lire();
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.equal(b.getAttribute('data-marque'), null, 'lue');
+  ecran.carnet({ rang: R + 1, page: PAGE });
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.equal(b.getAttribute('data-marque'), 'page neuve', 'le rang a changé : la lecture s\'efface');
+});
