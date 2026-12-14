@@ -470,7 +470,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
       for (const [jour, a] of Object.entries(pages)) {
         for (let r = 0; r < EV_LIGNES && pageOuverte === null; r++) {
           const b = r * EV_LARGEUR;
-          if (V[b + EV_TYPE] === a.evenement && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx)) pageOuverte = { jour: Number(jour), temps };
+          if (V[b + EV_TYPE] === a.evenement && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx)) pageOuverte = Object.freeze({ jour: Number(jour), temps });
         }
         if (pageOuverte !== null) break;
       }
@@ -497,6 +497,11 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     successions: () => successions.map(s => ({ ...s })),
     /** (Lot I5-dédale) La page du carnet ouverte par son événement : `{ jour, temps }`, ou null (aucune, ou pas encore). */
     page: () => (pageOuverte === null ? null : { ...pageOuverte }),
+    /**
+     * (Lot L2-5, après contre-épreuve : m3 de contre-l2-5.md) La même page, sans copie : l'objet figé lui-même, le même à
+     * chaque appel, ou null. Pour l'appel de chaque image (principal.js → ecranJ2.carnet), qui n'alloue rien (J1-21).
+     */
+    pageVue: () => pageOuverte,
   };
 }
 

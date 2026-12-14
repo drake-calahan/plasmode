@@ -298,9 +298,10 @@ async function demarrer() {
   // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
   const carnet = J2 && rangJ2 > 0 ? (() => {
     const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: LIEUX_CAMPAGNE[rangJ2] }), ctx = { notions };
-    // (lot L2-5, 119 c) page() : la page du lieu ouverte par son événement (le carnet de l'acte I n'en a pas : null)
-    return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), fin() {} };
-  })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null });
+    // (lot L2-5, 119 c) page() : la page du lieu ouverte par son événement (le carnet de l'acte I n'en a pas : null) ;
+    // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
+    return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
+  })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null });
   let enJeu = BANC && !CARTES, finMontree = false;
   const hud = creerHud({
     document, racine, controle, toiles: [toile, toile2d],
@@ -552,15 +553,18 @@ async function demarrer() {
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
-      // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve »
-      ecranJ2.carnet({ rang: rangJ2, page: carnet.page() });
+      // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
+      // allocation : l'entrée est reprise d'une image à l'autre, et pageVue() rend la page sans copie
+      entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
+      ecranJ2.carnet(entreeCarnet);
     }
     return tl;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [] }, sortieHud = {};
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
-  const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
+  const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null };
+  const entreeCarnet = { rang: -1, page: null };   // (m3 de contre-l2-5.md) reprise d'une image à l'autre   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], notions, actes: notions ? actes : undefined, chiffresPioche };
 
   // la boucle
