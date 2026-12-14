@@ -158,7 +158,9 @@ test('trame-j2 : parties et colonnes des champs 20 à 35', () => {
   assert.deepEqual([F.SO_VIVANT, F.SO_EPARGNEE, F.SO_DEVOREE, F.SO_A_MERCI], [1, 2, 4, 8], 'état : bits 0 à 3');
   assert.deepEqual([F.IA_ORG, F.IA_GENRE, F.IA_X, F.IA_Y, F.IA_CIBLE, F.IA_T_EFFET, F.IA_LARGEUR, F.IA_LIGNES], [0, 1, 2, 3, 4, 5, 6, 24]);
   // (décision 45 du cahier, § 0.9 : le genre du cran, 9, entre dans les codes de la feuille, champ 25)
-  assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9 });
+  // (refondu au lot R6 du J3, partie 2 § 5.4 : le genre 11, trocPropose, s'ajoute ; forme d'avant :
+  // « assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9 }) »)
+  assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9, trocPropose: 11 });
   assert.deepEqual([F.FE_VORACITE, F.FE_EXPANSION, F.FE_PRUDENCE, F.FE_RANCUNE, F.FE_FLAIR, F.FE_GENRE, F.FE_X, F.FE_Y, F.FE_U, F.FE_PRIX,
     F.FE_LARGEUR, F.FE_LIGNES], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 3]);
   assert.deepEqual([F.OBS_POINTS, F.OBS_NIVEAU, F.OBS_PLAFOND, F.OBS_FIN_RONDE, F.OBS_PART, F.OBS_EXTRACTION, F.OBS_GAINS, F.OBS_VIGILANCE,
@@ -201,7 +203,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot E4 du J3, partie 3 § 5 : siteNe 50 à sphincter 55 s'ajoutent aux 40 ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 40) »)
   // (lot R4 du J3, partie 2 § 5.4 : mortPhage 49 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 46) »)
   // (lot R5 du J3, partie 2 § 5.4 : frontCommun 48 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 47) »)
-  assert.equal(Object.keys(F.EVENEMENTS).length, 48);
+  // (lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 48) »)
+  assert.equal(Object.keys(F.EVENEMENTS).length, 50);
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);
@@ -213,7 +216,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot E2 du J3, § 3.2 : greffeExclue 29 et alleleNonAcquis 30, de la partie 3, s'ajoutent aux 20 ; avant,
   // « assert.equal(Object.keys(F.RAISONS).length, 20) »)
   // (lot E4 du J3, partie 3 § 5 : sitePasMur 31 s'ajoute ; avant, « assert.equal(Object.keys(F.RAISONS).length, 22) »)
-  assert.equal(Object.keys(F.RAISONS).length, 23);
+  // (lot R6 du J3, § 3.2 : yChange 21 à pasDeProposition 25 et tresorInsuffisant 32 s'ajoutent ; avant,
+  // « assert.equal(Object.keys(F.RAISONS).length, 23) »)
+  assert.equal(Object.keys(F.RAISONS).length, 29);
   assert.equal(F.RAISONS.greffeExclue, 29); assert.equal(F.RAISONS.alleleNonAcquis, 30);
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))
@@ -224,7 +229,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // § 2.2, s'ajoutent ; forme d'avant : assert.deepEqual(F.GENRES_ANNONCE, { prelevement: 1, lampe: 2 }) ; les codes 1 et
   // 2 restent)
   assert.deepEqual(F.GENRES_ANNONCE, { prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
-  assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5 });
+  // (refondu au lot R6 du J3 : la cause 6, troc, de l'Humeur gagnée par un Troc, Choix du lot ; forme d'avant :
+  // « assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5 }) »)
+  assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6 });
   const codes = F.disposition(4, 4).codes;
   for (const nom of ['genresIntention', 'categoriesMarque', 'causesJeton', 'actesSort', 'genresAnnonce', 'causesHumeur'])
     assert.ok(codes[nom] && Object.isFrozen(codes[nom]), nom);

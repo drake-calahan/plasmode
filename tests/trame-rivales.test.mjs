@@ -1,0 +1,103 @@
+// La trame des rivales (lot R6 du J3 ; cahier du J3, § 3.1 et § 3.2 ; partie 2 § 5.4 à § 5.6) :
+// - J3-28 (5) : pendant toute la fenêtre d'un Troc proposé, la ligne de la rivale du champ 39 porte k1, x, k2, y et fin,
+//   et le champ 24 porte une ligne de genre 11 (trocPropose) de la rivale, cible 1 (le joueur), tEffet = fin ; après la
+//   fenêtre, ni l'un ni l'autre ;
+// - décision 116 (d) : les colonnes Front commun du champ 39 (état, seuil × 1 000, part × 1 000), écrites à R6 ;
+// - les autres colonnes que R6 tient : Humeur, fin du Pacte rompu, donsRonde, v_0, v_1, v_2 de la rivale (−1 pour un
+//   nutriment absent du lieu) ; les colonnes des lots R7 à R9 (fin du Pacte, phase du raid, pont, t_A, contactAmi) à 0 ;
+//   une ligne sans organisme à 0 ; à l'acte I, tout le champ à 0 ;
+// - les événements trocPropose (42) et troc (43) au champ 17 : a1 la rivale, a2 = k1 + 4·k2 + 16·x, a3 = y
+//   (trocPropose) ou 4·y + gain d'Humeur (troc) ; Choix du lot R6 (le cahier ne donne que leurs champs, § 5.6).
+// Le champ garde sa taille (Int32, 4 × 19) : aucun errata de trame (décision 116 d).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { avancer, soumettre } from '../src/logique/monde.js';
+import * as F from '../src/logique/trame-format.js';
+import { creerEcrivain, ecrireTrame, validerEvenements } from '../src/logique/trame.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { sceneDuelMiroir } from '../src/logique/scenes.js';
+import { sceneTroc, poserTresor, valeurAttendue } from './aides/troc.mjs';
+
+const L19 = 19;
+
+// la partie épinglée de troc-propose.test.mjs (joueur [50, 60], rivale Azur [110, 0]), une trame écrite après chaque tic
+function partie() {
+  const s = sceneTroc({ souche: 2 }), { monde } = s;
+  const tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]), lecteur = creerLecteur();
+  const tic = (avant = () => {}) => {
+    poserTresor(s.joueur, 0, [50, 60]); poserTresor(s.lichen, 0, [110, 0]);
+    avant();
+    avancer(monde);
+    // (chaque trame est prise : ses événements sont validés, la suivante ne porte que ceux de son tic)
+    validerEvenements(E, ecrireTrame(E, 0));
+    return lecteur.lire(tampon);
+  };
+  return { ...s, tic };
+}
+
+const ligne = (v, r) => Array.from(v.relations.subarray(L19 * r, L19 * r + L19));
+const lignes11 = v => { const ia = v.intentionsAutres, l = []; for (let r = 0; r < F.IA_LIGNES; r++) { const b = F.IA_LARGEUR * r; if (ia[b] === 2 && ia[b + 1] === 11) l.push(Array.from(ia.subarray(b, b + F.IA_LARGEUR))); } return l; };
+
+test('J3-28 (5) : champ 39 (k1, x, k2, y, fin) et genre 11 au champ 24 pendant toute la fenêtre, puis plus rien', () => {
+  const p = partie(), { monde } = p;
+  let t = -1, v = null;
+  while (t < 0 && monde.tic < 900) {
+    const n = monde.evenements.length, tic = monde.tic;
+    v = p.tic();
+    if (monde.evenements.slice(n).some(e => e.type === 'trocPropose')) t = tic;
+  }
+  assert.ok(t >= 0, 'une proposition');
+  const fin = t + 180, c = 15 * monde.L + 46;
+  // la trame du tic t (tic de la proposition) puis jusqu'à t + 178 : la proposition est ouverte au tic suivant
+  for (let tic = t; tic <= t + 178; tic++) {
+    if (tic > t) v = p.tic();
+    assert.deepEqual(ligne(v, 0).slice(6, 11), [0, 40, 1, 30, fin], `trame du tic ${tic} : colonnes 6 à 10`);
+    assert.deepEqual(lignes11(v), [[2, 11, c % monde.L, (c - c % monde.L) / monde.L, 1, fin]], `trame du tic ${tic} : champ 24`);
+  }
+  // la trame du tic t + 179 : accepter au tic t + 180 serait refusé, la proposition n'est plus montrée
+  v = p.tic();
+  assert.deepEqual(ligne(v, 0).slice(6, 11), [0, 0, 0, 0, -1], 'après la fenêtre');
+  assert.deepEqual(lignes11(v), []);
+});
+
+test('décision 116 (d) : les colonnes Front commun du champ 39 (état, seuil × 1 000, part × 1 000) et les colonnes tenues par R6', () => {
+  const p = partie(), { monde, lichen } = p;
+  let vus = 0;
+  for (let n = 0; n < 240; n++) {
+    const v = p.tic();
+    const FC = monde.etatJ2.frontCommun, l = ligne(v, 0);
+    assert.deepEqual(l.slice(3, 6), [FC.actif, Math.round(1000 * FC.seuil), Math.round(1000 * FC.part)], `tic ${monde.tic - 1} : Front commun`);
+    if (FC.seuil > 0) vus++;
+    assert.equal(l[0], lichen.humeur[0], 'Humeur');
+    assert.equal(l[1], 0, 'fin du Pacte (lot R7) : 0');
+    assert.equal(l[2], lichen.etatJ2.pacteRompu.fin, 'fin du Pacte rompu');
+    assert.equal(l[11], lichen.etatJ2.donsRonde, 'donsRonde');
+    assert.deepEqual(l.slice(12, 16), [0, 0, 0, 0], 'raid et fusion (lots R7 à R9) : 0');
+    assert.deepEqual(l.slice(16, 19), [valeurAttendue(monde, lichen, 0), valeurAttendue(monde, lichen, 1), -1], 'v_0, v_1, v_2');
+    for (const r of [1, 2, 3]) assert.ok(ligne(v, r).every(x => x === 0), `ligne ${r} sans organisme : 0`);
+  }
+  assert.ok(vus > 0, 'le Front commun calculé au moins une fois (fin de pouls)');
+  // à l'acte I, tout le champ à 0
+  const { monde: m1 } = sceneDuelMiroir({ graine: 1, carmin: true });
+  const tampon = new ArrayBuffer(F.tailleTrame(m1.L, m1.H)), E = creerEcrivain(m1, [tampon]);
+  for (let t = 0; t < 70; t++) avancer(m1);
+  ecrireTrame(E, 0);
+  assert.ok(creerLecteur().lire(tampon).relations.every(x => x === 0), 'acte I : 0');
+});
+
+test('trame : trocPropose (42) et troc (43) au champ 17 — a1 la rivale, a2 = k1 + 4·k2 + 16·x, a3 = y ou 4·y + gain', () => {
+  assert.equal(F.EVENEMENTS.trocPropose, 42); assert.equal(F.EVENEMENTS.troc, 43);
+  assert.equal(F.GENRES_INTENTION.trocPropose, 11); assert.equal(F.COMMANDES.accepter, 15);
+  const p = partie(), { monde } = p, lus = [];
+  const lire = v => { const ev = v.evenements; for (let r = 0; r < ev.length / 4 && ev[4 * r] !== 0; r++) if (ev[4 * r] === 42 || ev[4 * r] === 43) lus.push(Array.from(ev.subarray(4 * r, 4 * r + 4))); };
+  let t = -1;
+  while (t < 0 && monde.tic < 900) {
+    const n = monde.evenements.length, tic = monde.tic;
+    lire(p.tic());
+    if (monde.evenements.slice(n).some(e => e.type === 'trocPropose')) t = tic;
+  }
+  assert.ok(t >= 0);
+  lire(p.tic(() => soumettre(monde, { type: 'accepter', org: 1, rivale: 2 })));
+  // trocPropose : S (0) contre P (1), x 40, y 30 ; troc vu du joueur : il donne 30 P (k1 1), reçoit 40 S (k2 0), gain 3
+  assert.deepEqual(lus, [[42, 2, 0 + 4 * 1 + 16 * 40, 30], [43, 2, 1 + 4 * 0 + 16 * 30, 4 * 40 + 3]]);
+});

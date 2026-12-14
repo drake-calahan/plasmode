@@ -264,19 +264,25 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // ...ev, 'typeEnAttente', 'lysat', ...new Array(48 - 39).fill(null), 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »
   const e4 = ['siteNe', 'siteMur', 'voeu', 'organeActif', 'organeEtiole', 'sphincter'];
   assert.deepEqual(F.EVENEMENTS, { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59, lysat: 39, typeEnAttente: 38,
-    ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49, frontCommun: 48 });
-  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', ...new Array(47 - 39).fill(null), 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']);
+    ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49, frontCommun: 48, trocPropose: 42, troc: 43 });
+  // (refondu au lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 ; forme d'avant : la table sans eux, et
+  // « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', ...new Array(47 - 39).fill(null), 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
+  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', null, null, 'trocPropose', 'troc', null, null, null, null, 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']);
   // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1 ; refondu au lot C2 du J3 (§ 3.2) :
   // `retenue` 14 (forme d'avant : la même table close sur pioche: 13)
   // ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18 (forme d'avant : la même table close sur retenue: 14)
+  // ; refondu au lot R6 du J3 (§ 3.2) : accepter 15 (forme d'avant : la même table sans accepter: 15)
   assert.deepEqual(F.COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7, rendre: 8, pousser: 9,
-    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, vouer: 16, fermer: 17, ouvrir: 18 });
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, accepter: 15, vouer: 16, fermer: 17, ouvrir: 18 });
   // refondu au lot E2 du J3 (§ 3.2 du cahier du J3 : raisons 29 greffeExclue et 30 alleleNonAcquis de la partie 3 ; les
   // raisons 21 à 28 de la partie 2 viennent avec leurs lots) ; forme d'avant : la même table close sur expressionEnAttente: 20
   assert.deepEqual(F.RAISONS, { notionFermee: 1, aucunJeton: 2, coeur: 3, commandeInconnue: 4, invalide: 5, verrou: 6,
     epingleInconnue: 7, organismeInconnu: 8, organismeMort: 9, horsDePortee: 10, horsTerritoire: 11, lieuGagne: 12, exclu: 13,
     pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20,
-    greffeExclue: 29, alleleNonAcquis: 30, sitePasMur: 31 });
+    greffeExclue: 29, alleleNonAcquis: 30, sitePasMur: 31,
+    yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32 });
+  // (refondu au lot R6 du J3, § 3.2 : les raisons 21 à 25 et 32 du Troc ; forme d'avant : la même table close sur
+  // sitePasMur: 31)
   // (refondu au lot E4 du J3, partie 3 § 5 : sitePasMur 31 ; forme d'avant : la même table close sur alleleNonAcquis: 30)
   assert.deepEqual(F.GENRES, { premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
   assert.deepEqual(F.TYPES_EPINGLE, { gisement: 1, etendue: 2, soin: 3, route: 4 });

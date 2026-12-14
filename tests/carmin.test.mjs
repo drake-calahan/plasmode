@@ -6,9 +6,12 @@
 //   3. les battements du cœur de Carmin tombent tous les 30 tics (empreinte des tics de pouls.js sur 600 tics) ;
 //   4. trocRendu avec Carmin rend y ≤ 0 pour tout k1, k2 et x, et la commande est refusée « Troc refusé » ;
 //   5. Carmin ne publie jamais trocPropose sur 6 000 tics.
-// Les points 4 et 5 ne sont pas dans ce fichier au lot R2 : trocRendu, la commande de Troc et le Troc proposé sont du
-// lot R6 (partie 2 § 5.1 et § 6.1 ; `src/logique/troc.js` n'existe pas encore). Ils sont portés au directeur
-// (lot-r2.md) : R6 les écrit ici, et J3-20 reste « en cours » jusque-là.
+// Les points 4 et 5 n'étaient pas dans ce fichier au lot R2 : trocRendu, la commande de Troc et le Troc proposé sont du
+// lot R6 (partie 2 § 5.1 et § 6.1), qui les écrit ici (décision 102 d). Lectures du lot R6 (docs/v2/j3/lot-r6.md) :
+// duelMiroir n'a qu'un nutriment (K = 1), où le seul couple est k1 = k2 = 0 ; « pour tout k1, k2 » se lit aussi sur le
+// lieu de l'acte II à deux nutriments de ce fichier (lieuAvecCarmin), où la commande est jouée (contact forcé : une
+// cellule du joueur posée contre Carmin) ; le point 5 se joue sur ce lieu, Carmin nourrie de 1 000 S à chaque tic (un
+// excès pour toute autre rivale), le joueur au contact, avec pour témoin le même lieu dont la rivale est Azur.
 //
 // Lectures du lot R2 (Choix portés au directeur, lot-r2.md) :
 // - « Carmin » est la souche 3 **rivale** (rivales/carmin.js, estCarmin) : une rivale de la souche 3 posée par un lieu
@@ -32,6 +35,9 @@ import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { SOUCHE_CARMIN, estCarmin, marquerRivale } from '../src/logique/rivales/carmin.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { creerPartie } from '../src/jeu/partie.js';
+import { naitre as naitreCellule } from '../src/logique/corps.js';
+import { trocRendu, valeurNutriment } from '../src/logique/troc.js';
+import { poserSatisfaction, executer, refusDe, TAILLES } from './aides/troc.mjs';
 
 const duel = (o = {}) => sceneDuelMiroir({ graine: 1, carmin: true, ...o });
 
@@ -174,4 +180,73 @@ test('J3-20 (partie) : creerPartie({ scene: \'duelMiroir\', carmin }) : avec car
   const Q = creerPartie({ scene: 'duelMiroir', carmin: false }, { graine: 1 }), c = Q.monde.organismes[2];
   assert.equal(estCarmin(c), false, 'carmin: false : la souche 3 du J2, sans règle propre');
   assert.equal(c.etatJ2.souche, 3); assert.equal(c.P.periodePouls, 60);
+});
+
+// une cellule du joueur posée sur une case libre voisine (4-voisinage) d'une cellule de r, s'il n'y en a pas déjà une ;
+// rend la cellule de contact du joueur
+function forcerContact(monde, r) {
+  const L = monde.L, R = monde.organismes[r], J = monde.organismes[1];
+  for (let a = 0; a < R.n; a++) for (const d of [1, -1, L, -L]) if (monde.proprio[R.liste[a] + d] === 1) return R.liste[a] + d;
+  for (let a = 0; a < R.n; a++) for (const d of [1, -1, L, -L]) {
+    const i = R.liste[a] + d;
+    if (monde.proprio[i] === 0 && monde.mur[i] === 0 && naitreCellule(monde, J, i, 1)) return i;
+  }
+  return -1;
+}
+
+const lieuTroc = (souche = 3) => {
+  const d = lieuAvecCarmin(); d.notions = [...d.notions, 'troc']; d.rivales[0].souche = souche;
+  return chargerLieu(d, { graine: 1 });
+};
+
+test('J3-20 (4) : trocRendu avec Carmin rend y ≤ 0 pour tout k1, k2 et x ; la commande est refusée « Troc refusé »', () => {
+  // duelMiroir (K = 1) : le seul couple, k1 = k2 = 0, à l'acte II
+  const { monde, orgs: [, carmin] } = duel();
+  monde.etat.acte = 2;
+  for (const t of [0, 100, 1e4, 1e6]) {
+    carmin.etat.coeurs[0].tresor[0] = t;
+    for (const x of TAILLES) assert.ok(trocRendu(monde, 2, 0, x, 0) <= 0, `duelMiroir, trésor ${t}, x ${x}`);
+  }
+  // le lieu de l'acte II à deux nutriments
+  const m = lieuTroc(), c = m.organismes[2], j = m.organismes[1];
+  assert.ok(estCarmin(c));
+  let n = 0;
+  for (const [k1, k2] of [[0, 1], [1, 0]]) for (const x of TAILLES) for (const t of [0, 100, 1e4, 1e6]) for (const s of [0.3, 0.7]) {
+    c.etat.coeurs[0].tresor[0] = t; c.etat.coeurs[0].tresor[1] = t;
+    poserSatisfaction(m, c, 0, s); poserSatisfaction(m, c, 1, s);
+    assert.ok(trocRendu(m, 2, k1, x, k2) <= 0, `lieu, k1 ${k1}, k2 ${k2}, x ${x}, trésor ${t}, satisfaction ${s}`);
+    // (le v de Carmin n'est jamais 0 : son plafond est infini)
+    assert.notEqual(valeurNutriment(m, c, k1), 0);
+    n++;
+  }
+  assert.equal(n, 48);
+  // la commande, au contact, Humeur 0, trésor du joueur suffisant : « Troc refusé »
+  assert.ok(forcerContact(m, 2) >= 0, 'contact forcé');
+  c.humeur[0] = 0;
+  for (const [k1, k2] of [[0, 1], [1, 0]]) for (const x of TAILLES) {
+    j.etat.coeurs[0].tresor[0] = 80; j.etat.coeurs[0].tresor[1] = 80;
+    const r = refusDe(executer(m, { type: 'traiter', org: 1, cible: 2, acte: 'troc', k1, x, k2, y: trocRendu(m, 2, k1, x, k2) }));
+    assert.ok(r !== null, `k1 ${k1}, x ${x} : refusé`); assert.equal(r.raison, 'Troc refusé'); assert.equal(r.code, 22);
+  }
+});
+
+// joue le lieu (souche de la rivale), Carmin ou Azur nourrie de 1 000 S à chaque tic, le joueur au contact avec 50 S et
+// 60 P ; rend les propositions publiées (arrêt à la première si `premiere`)
+function proposer(souche, tics, premiere) {
+  const m = lieuTroc(souche), c = m.organismes[2], j = m.organismes[1], vus = [];
+  for (let t = 0; t < tics; t++) {
+    c.etat.coeurs[0].tresor[0] = 1000;
+    j.etat.coeurs[0].tresor[0] = 50; j.etat.coeurs[0].tresor[1] = 60;
+    forcerContact(m, 2);
+    const n = m.evenements.length;
+    avancer(m);
+    for (let a = n; a < m.evenements.length; a++) if (m.evenements[a].type === 'trocPropose') vus.push(m.evenements[a]);
+    if (premiere && vus.length > 0) break;
+  }
+  return vus;
+}
+
+test('J3-20 (5) : Carmin ne publie jamais trocPropose sur 6 000 tics (témoin : Azur, au même lieu, propose)', () => {
+  assert.equal(proposer(3, 6000, false).length, 0, 'Carmin');
+  assert.ok(proposer(2, 6000, true).length >= 1, 'témoin : Azur propose');
 });
