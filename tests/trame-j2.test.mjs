@@ -200,7 +200,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (décision 73 f, lot C2 du J3 : typeEnAttente, code 38, s'ajoute aux 39 ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 39) »)
   // (lot E4 du J3, partie 3 § 5 : siteNe 50 à sphincter 55 s'ajoutent aux 40 ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 40) »)
   // (lot R4 du J3, partie 2 § 5.4 : mortPhage 49 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 46) »)
-  assert.equal(Object.keys(F.EVENEMENTS).length, 47);
+  // (lot R5 du J3, partie 2 § 5.4 : frontCommun 48 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 47) »)
+  assert.equal(Object.keys(F.EVENEMENTS).length, 48);
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);
