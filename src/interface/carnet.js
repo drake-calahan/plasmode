@@ -448,13 +448,20 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   let premiere = true, courante = null;
   // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, VIVANTES) : sa définition et la
   // dernière seconde écrite ; son texte est relu à chaque trame, réécrit seulement quand la seconde change
-  let couranteDef = null, couranteSeconde = -1;
+  let couranteDef = null, couranteSeconde = -1, derniereVue = null;
+  // le texte d'une ligne vivante relu dans la dernière trame lue (à sa sortie, même entre deux trames, et à chaque trame)
+  function relire() {
+    if (courante === null || couranteDef === null || derniereVue === null) return;
+    const v = grandeurs(derniereVue), s = v !== null && Number.isFinite(v.scalpel) ? Math.floor(v.scalpel / 10) : -1;
+    if (s >= 0 && s !== couranteSeconde) { couranteSeconde = s; courante.texte = texteLigne(couranteDef, v); }
+  }
   const prete = (l, g) => l.structures.every(t => puces.has(t)) && l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
   function montrer(temps) {
     if (courante !== null || file.length === 0) return;
     const l = file.shift();
     courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
     couranteDef = l.def.grandeurs.some(n => VIVANTES.includes(n)) ? l.def : null; couranteSeconde = -1;
+    relire();
     historique.push(courante);
   }
   function avancer(temps) {
@@ -467,6 +474,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     return courante;
   }
   function trame(vue, temps, ecran = {}) {
+    derniereVue = vue;
     avancer(temps);
     ctx.notions = Array.isArray(ecran?.notions) ? ecran.notions : [];
     const V = vue.evenements;
@@ -510,10 +518,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     montrer(temps);
     // (lot U1b, U1-6) la ligne qui montre le temps du scalpel le suit tant qu'elle est à l'écran (le panneau Menace et elle
     // disent la même heure) ; la grandeur absente (l'annonce finie), le texte reste le dernier écrit
-    if (courante !== null && couranteDef !== null) {
-      const v = grandeurs(vue), s = v !== null && Number.isFinite(v.scalpel) ? Math.floor(v.scalpel / 10) : -1;
-      if (s >= 0 && s !== couranteSeconde) { couranteSeconde = s; courante.texte = texteLigne(couranteDef, v); }
-    }
+    relire();
   }
   return {
     trame, avancer,
