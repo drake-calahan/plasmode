@@ -39,7 +39,7 @@ import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { IMMOBILISE } from '../src/logique/intention.js';
 import { marquerRivale } from '../src/logique/rivales/carmin.js';
-import { SOUCHE_LICHEN, estLichen, sucreDeLumiere } from '../src/logique/rivales/lichen.js';
+import { SOUCHE_LICHEN, estLichen, sucreDeLumiere, areteDuSegment, DEMI_COUPE_GUE } from '../src/logique/rivales/lichen.js';
 import { LIBRE } from '../src/logique/intention.js';
 import { candidatsRivale, listeCandidats, deciderRivale, sortDuCoeur, PHASE_RIVALES } from '../src/logique/rivales/rivale.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
@@ -525,10 +525,68 @@ test('J3-21 (gué, décision 104 b) : le Lichen d\'un lieu à gué garde un jeto
   assert.equal(appels(GUE, 2, true), 0, 'gué, deux jetons libres dont un promis à une coupe télégraphiée : aucun Appel');
   assert.ok(appels(GUE, 3, true) > 0, 'gué, trois jetons libres dont un promis : des Appels');
   // en partie (notions appel et coupe, veine tenue sous 0,25·Dmax) : la garde a un jeton libre à chaque pouls, 10 pouls,
-  // graines 1 à 10 (sans la réserve, le Lichen appelle de ses derniers jetons : 2 à 8 pouls sur 11 seulement)
+  // graines 1 à 10 (sans la réserve, le Lichen appelle de ses derniers jetons : la garde n'a un jeton libre qu'à 2 à 10
+  // pouls sur 11, selon la graine, mesuré par la contre-épreuve de R34b, contre-r34b.md m3, sonde reserve.mjs de la
+  // contre-épreuve, réserve forcée à 0, graines 1 à 10 : 3 7 8 6 5 10 9 7 2 9 ; décision 110 m3, lot R5. Forme d'avant :
+  // « 2 à 8 pouls sur 11 seulement », un chiffre non mesuré)
   for (let g = 1; g <= 10; g++) {
     const { monde, lichen } = sceneLichen({ graine: g, gue: GUE, veine: VEINE_ENTAILLE, notions: ['appel', 'coupe'] });
     const gardes = relever(monde, 10 * 120 + 3, e => (e.type === 'telegraphe' && e.org === lichen.id && e.genre === G.coupeEtrangere && e.tic % 120 === PHASE_RIVALES) ? e.tic : null);
     assert.deepEqual(gardes, Array.from({ length: 11 }, (_, p) => 120 * p + PHASE_RIVALES), `graine ${g} : une garde à chaque pouls`);
   }
+});
+
+// Décision 110 (m1), lot R5 (contre-r34b.md, m1 et mutation M5) : areteDuSegment rend, pour le segment de coupe de chaque
+// arête de la maille (milieu de l'arête, perpendiculaire, ± DEMI_COUPE_GUE, comme veineDuGue le trace), cette arête même,
+// dans les 4 directions (droite, bas, et les deux diagonales), quel que soit le sens du segment.
+test('J3-21 (gué, décision 110 m1) : areteDuSegment rend l\'arête de son segment dans les 4 directions, diagonales comprises', () => {
+  const { monde } = sceneLichen({ graine: 1, gue: GUE, notions: ['coupe'] });
+  const { L, H, voisin } = monde, parDirection = [0, 0, 0, 0];
+  for (let i = 0; i < L * H; i++) {
+    const xi = i % L, yi = (i - xi) / L;
+    for (let k = 0; k < 4; k++) {
+      const j = i + voisin[2 * k], xj = xi + (k === 0 ? 1 : k === 1 ? 0 : k === 2 ? 1 : -1), yj = yi + (k === 0 ? 0 : 1);
+      if (xj < 0 || xj >= L || yj >= H || j !== yj * L + xj) continue;
+      const dx = xj - xi, dy = yj - yi, nn = Math.sqrt(dx * dx + dy * dy), mx = (xi + xj) / 2, my = (yi + yj) / 2;
+      const nx = -dy / nn * DEMI_COUPE_GUE, ny = dx / nn * DEMI_COUPE_GUE;
+      assert.equal(areteDuSegment(monde, mx - nx, my - ny, mx + nx, my + ny), 4 * i + k, `arête ${4 * i + k} (${xi}, ${yi}) → (${xj}, ${yj})`);
+      assert.equal(areteDuSegment(monde, mx + nx, my + ny, mx - nx, my - ny), 4 * i + k, `arête ${4 * i + k}, segment retourné`);
+      parDirection[k]++;
+    }
+  }
+  assert.ok(parDirection.every(n => n > 1000), `les 4 directions jouées : ${parDirection}`);
+  assert.deepEqual([0, 2, 4, 6].map(d => [monde.pasX[d], monde.pasY[d] / L]), [[1, 0], [0, 1], [1, 1], [-1, 1]], 'directions paires : droite, bas, deux diagonales');
+});
+
+// Décision 110 (m2), lot R5 (contre-r34b.md, m2 et mutation M4) : le seuil de la coupe du gué, 0,25·Dmax, est celui du
+// joueur, pas du Lichen ; un Dmax du Lichen différent n'y change rien.
+test('J3-21 (gué, décision 110 m2) : coupe ou entaille selon 0,25·Dmax du joueur, avec un Dmax du Lichen différent (100 ou 100 000)', () => {
+  const L = 64, i = 15 * L + 36, e = 4 * i;
+  for (const [veine, dmaxLichen, coupe] of [[900, 100000, true], [720, 100, false], [899, 1, false], [3000, 1e7, true]]) {
+    const { monde, joueur, lichen } = sceneLichen({ graine: 1, gue: GUE, veine, notions: ['coupe'] });
+    lichen.P.Dmax = dmaxLichen;
+    assert.equal(joueur.P.Dmax, 3600);
+    const l = actionsLichen(monde, lichen, 63).filter(v => v[1] !== 'telegraphe');
+    assert.equal(l.length, 1, `veine ${veine}, Dmax du Lichen ${dmaxLichen} : ${JSON.stringify(l)}`);
+    assert.equal(l[0][1], coupe ? 'coupe' : 'entaille', `veine ${veine}, Dmax du Lichen ${dmaxLichen} : seuil 0,25 × 3 600 du joueur = 900`);
+    if (!coupe) assert.equal(monde.entaillee[e], 1);
+  }
+});
+
+// Décision 104 (i), lot R5 : le bilan par organisme a une ligne « apporté » pour le sucre (etatJ2.apporte, par nutriment :
+// le sucre reçu par les cellules de cet organisme, cumulé ; 0 pour tout autre organisme), et le sucre entre au Revenu du
+// bilan du pouls : l'arrondi du Lichen ne le porte plus (lot-r3.md § 6, point 9 : « l'arrondi du bilan du Lichen le
+// porte »).
+test('J3-21 (bilan, décision 104 i) : la ligne « apporté » du Lichen égale le sucre apporté ; le sucre entre au Revenu, l\'arrondi reste sous 2', () => {
+  const { monde, joueur, lichen } = sceneLichen({ graine: 1, lumiere: 1 });
+  assert.deepEqual([...lichen.etatJ2.apporte], [0, 0], 'à 0 au chargement, par nutriment');
+  for (let t = 0; t < 1200; t++) avancer(monde);
+  assert.ok(monde.apporte[0] > 10, `du sucre : ${monde.apporte[0]} S`);
+  assert.ok(Math.abs(lichen.etatJ2.apporte[0] - monde.apporte[0]) <= 1e-9, `ligne « apporté » ${lichen.etatJ2.apporte[0]} = sucre du monde ${monde.apporte[0]}`);
+  assert.equal(lichen.etatJ2.apporte[1], 0);
+  assert.deepEqual([...joueur.etatJ2.apporte], [0, 0], 'le joueur : rien d\'apporté');
+  // le bilan du pouls du Lichen (fin de pouls au tic 1 199, période 120) : l'arrondi reste celui des quatre termes
+  const B = lichen.etat.bilan;
+  assert.ok(Math.abs(B.arrondi[0]) <= 2, `arrondi du Lichen en S : ${B.arrondi[0]} (sans la ligne, environ −${monde.apporte[0].toFixed(0)})`);
+  assert.ok(B.termes[0] > 0, `Revenu du dernier pouls : ${B.termes[0]}`);
 });
