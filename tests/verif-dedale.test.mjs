@@ -552,10 +552,12 @@ test('verif-dedale (4) quater : la publication — culs-de-sac atteints, rendus 
   assert.equal(n.sorties.victoires, 19);
   assert.deepEqual(n.sorties.tics.slice(0, 3), [[1, 5100], [2, 5200], [3, 5300]]);
   assert.deepEqual(n.sorties.tics[6], [7, null]);
-  assert.deepEqual([n.sorties.min, n.sorties.max, n.sorties.mediane], [5100, 7000, 6000]);
+  // (corrigé au commit du code : l'essai d'abord attendait 6 000 et 5 550, faute de calcul ; sans la graine 7, la médiane
+  // des 19 tics est le 10e, 6 100, et celle des 9 tics de 1 à 10 le 5e, 5 500)
+  assert.deepEqual([n.sorties.min, n.sorties.max, n.sorties.mediane], [5100, 7000, 6100]);
   assert.equal(n.rendre, 40);
   assert.equal(p.livraison.n, 10);
-  assert.equal(p.livraison.sorties.mediane, 5550);
+  assert.equal(p.livraison.sorties.mediane, 5500);
   // atteint puis tenu compte ; les lignes sans suivi ne sont pas suivies
   const T = serie('complet', [1, 10], g => ({ ...gagnee(6000), ...(g === 1 ? { culsDeSac: { b1: null, b2: 3000, b1Fin: false, b2Fin: true }, ...suivi(2000, null) } : {}) }));
   const q = publicationDedale(T).livraison.culsDeSac;

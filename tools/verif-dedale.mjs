@@ -42,7 +42,10 @@
 //   g3           le premier tic où G3 (gisement 3) est tenu (gisementTenu) : le levier 2 se lit « si r < 0,4 alors que le
 //                corps tient G3 » ;
 //   culsDeSac    (lot L2D, décision 112 e) b1 et b2 (gisements 1 et 2) : le premier tic d'une fin de pouls (tic ≡ 0 mod 60)
-//                où le corps les tient, et s'il les tient à la dernière (b1Fin, b2Fin) ; plus `fin`, la fin du lieu.
+//                où le corps les tient, et s'il les tient à la dernière (b1Fin, b2Fin) ; plus `fin`, la fin du lieu ;
+//   suiviCulsDeSac (lot L2, tâche 3) b1 et b2 : le tic où le joueur les atteint (gisementAtteint ; b1Atteint, b2Atteint)
+//                et la première fin de pouls, après l'atteinte, où aucune de ses cellules n'est plus dessus (b1Rendu,
+//                b2Rendu : le corps l'a quitté, par rendre, coupe ou mort).
 // Plus les commandes soumises par type (journal et décisions des automates), l'empreinte finale, la matière (écart relatif le plus grand, toutes les
 // 10 tics) et la durée du calcul. Aucun état neuf : l'outil lit le monde après chaque tic.
 //
@@ -60,6 +63,8 @@
 // complet gagne les 10 ; son tic de victoire médian est de 0,75 à 0,96 de la fin ; r moyen ≥ 0,4 S/s ; aucune sortie du cœur
 // de départ sous sansDeplacer ni sous autoCoupe, aucune victoire du novice privé de deplacerCoeur (arène, bras privé) ; un
 // cul-de-sac (b1 ou b2) tenu dans 5 parties au moins du Scripté complet.
+// Publication (publicationDedale, lot L2, tâche 3 ; publiée par --verdict sous `publication`, sans verdict) : par plage de
+// graines du Scripté complet, les culs-de-sac atteints, tenus, rendus et tenus à la fin, les tics de sortie, les rendre.
 // Leviers (prochainEssai ; § 3.5, J3-68, J3-74 ; registre des recalages, tableau « Leviers ») : J3-68 ou J3-74 qui manque,
 // ou le Scripté qui sort après 11:00 (tic 6 600), appelle le levier 1 (la brèche de l'anneau C glisse vers l'est de 2
 // rangées, tant que L0 reste dans la borne de J3-60 (5), L0 adopté ± 3 depuis la décision 112 a, 148 à 154 pas : y 68 à
@@ -186,6 +191,16 @@ function automateDe(V, graine, politique) {
   }
 }
 
+// (lot L2, tâche 3) une cellule de l'organisme `org` est-elle sur le gisement `numero` (numéro du monde) ?
+function surGisement(monde, org, numero) {
+  const f = monde.etat.gisements[numero], { L, H, gisement, proprio } = monde;
+  for (let y = Math.max(1, f.y - f.rayon); y <= Math.min(H - 2, f.y + f.rayon); y++) for (let x = Math.max(1, f.x - f.rayon); x <= Math.min(L - 2, f.x + f.rayon); x++) {
+    const i = y * L + x;
+    if (gisement[i] === numero && proprio[i] === org.id) return true;
+  }
+  return false;
+}
+
 const hors = (i, L) => { const dx = i % L - ZONE.cx, dy = ((i / L) | 0) - ZONE.cy; return dx * dx + dy * dy; };
 
 /**
@@ -212,6 +227,9 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
   const cumulCoeur = () => org.etat.cumul.coeur[0];
   let ticGagne = null, ticSortie = null, avanceMax = 0, tic100 = null, premierPas = null, pas = 0, ticTenuG3 = null;
   const culsDeSac = { b1: null, b2: null, b1Fin: false, b2Fin: false };
+  // (lot L2, tâche 3) atteint : l'événement gisementAtteint du joueur (numéros du lieu) ; rendu : la première fin de pouls,
+  // après l'atteinte, où aucune cellule du joueur n'est plus sur le gisement
+  const suiviCulsDeSac = { b1Atteint: null, b2Atteint: null, b1Rendu: null, b2Rendu: null };
   let rayon2Max = hors(H0.cellule, L), mort = null, coeursMax = 0, prelevePas = null, coeursFenetre = 0, cumulSortie = null;
   const tresor = [], prelevement = [], commandes = {};
   let premiereCommande = null, derniere = null;
@@ -223,6 +241,9 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
     const ev = evenements(P), tic = monde.tic;
     for (const e of ev) {
       if (e.type === 'lieuGagne' && ticGagne === null) ticGagne = e.tic;
+      else if (e.type === 'gisementAtteint' && e.org === 1) {
+        for (const [k, g] of CULS_DE_SAC) if (e.numero === g && suiviCulsDeSac[`${k}Atteint`] === null) suiviCulsDeSac[`${k}Atteint`] = e.tic;
+      }
       else if (e.type === 'coeurDeplace' && e.org === 1 && e.cause === 'commande') {
         pas++;
         if (premierPas === null) { premierPas = e.tic; prelevePas = cumulCoeur(); }
@@ -248,6 +269,7 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
     if (tic % 60 === 0) {
       // (lot L2D) b1 et b2, gisements 1 et 2 : gisementTenu lit le numéro de ligne + 1
       for (const [k, g] of CULS_DE_SAC) { const t = org.n > 0 && gisementTenu(monde, org, g + 1); if (t && culsDeSac[k] === null) culsDeSac[k] = tic; culsDeSac[`${k}Fin`] = t; }
+      for (const [k, g] of CULS_DE_SAC) if (suiviCulsDeSac[`${k}Atteint`] !== null && suiviCulsDeSac[`${k}Rendu`] === null && !surGisement(monde, org, g + 1)) suiviCulsDeSac[`${k}Rendu`] = tic;
       const c = cumulCoeur();
       tresor.push(H === null ? null : H.tresor[0]); prelevement.push(c - cumulPouls); cumulPouls = c;
     }
@@ -290,7 +312,7 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
     avance: { max: avanceMax, tic100 },
     deplacer: { premiereCommande, premierPas, pas, commandes: commandes.deplacerCoeur ?? 0 },
     tresor, prelevement, traversee,
-    coeurDepart: { rayon2Max, sortie: ticSortie, mort }, coeursMax, g3: { ticTenu: ticTenuG3 }, culsDeSac, fin,
+    coeurDepart: { rayon2Max, sortie: ticSortie, mort }, coeursMax, g3: { ticTenu: ticTenuG3 }, culsDeSac, suiviCulsDeSac, fin,
     commandes, cellulesFin: org.n, empreinteFin: empreintePartie(P), matiere: { ecartMax },
   };
   ligne.secondes = +((performance.now() - t0) / 1000).toFixed(2);
@@ -402,6 +424,39 @@ export function seuilL2d(lignes) {
   return { tient: t.includes(false) ? false : t.includes(null) ? null : true, conditions, absents };
 }
 
+/**
+ * (Lot L2, tâche 3) La publication de la vérification, sans verdict : sur les parties du Scripté complet, pour chaque plage
+ * de graines entière (livraison 1 à 10, nécessité 1 à 20, vérification 11 à 30 ; une plage dont une graine manque n'est
+ * pas publiée) : { n, culsDeSac : { b1, b2 : { atteints, tenus, rendus, tenusFin }, parties (un cul-de-sac atteint, puis
+ * rendu ou tenu), suivies (les lignes qui portent suiviCulsDeSac) }, sorties : { tics ([graine, tic de victoire ou null]),
+ * victoires, mediane, min, max }, rendre (la somme des commandes rendre) }.
+ */
+export function publicationDedale(lignes) {
+  const plages = { livraison: GRAINES_LIVRAISON, necessite: GRAINES_NECESSITE, verification: GRAINES_VERIFICATION }, p = {};
+  for (const [nom, plage] of Object.entries(plages)) {
+    const C = graines(lignes, deVariante('complet'), plage, 'complet');
+    if (C === null) continue;
+    const cds = {}, suivi = l => l.suiviCulsDeSac ?? null;
+    for (const k of ['b1', 'b2']) {
+      cds[k] = {
+        atteints: C.filter(l => suivi(l)?.[`${k}Atteint`] != null).length,
+        tenus: C.filter(l => l.culsDeSac?.[k] != null).length,
+        rendus: C.filter(l => suivi(l)?.[`${k}Rendu`] != null).length,
+        tenusFin: C.filter(l => l.culsDeSac?.[`${k}Fin`] === true).length,
+      };
+    }
+    cds.parties = C.filter(l => ['b1', 'b2'].some(k => suivi(l)?.[`${k}Atteint`] != null && (suivi(l)[`${k}Rendu`] != null || l.culsDeSac?.[k] != null))).length;
+    cds.suivies = C.filter(l => suivi(l) !== null).length;
+    const tv = C.filter(gagne).map(l => l.ticGagne);
+    p[nom] = {
+      n: C.length, culsDeSac: cds,
+      sorties: { tics: C.map(l => [l.graine, gagne(l) ? l.ticGagne : null]), victoires: tv.length, mediane: mediane(tv), min: tv.length ? Math.min(...tv) : null, max: tv.length ? Math.max(...tv) : null },
+      rendre: C.reduce((s, l) => s + (l.commandes?.rendre ?? 0), 0),
+    };
+  }
+  return p;
+}
+
 // --------------------------------------------------------------------------------------------- leviers
 
 const memesDonnees = (a, b) => a.brecheC === b.brecheC && a.richesseG3 === b.richesseG3 && a.relais === b.relais;
@@ -460,7 +515,7 @@ function principal(args) {
     const fichiers = args.slice(args.indexOf('--verdict') + 1).filter(a => !a.startsWith('--'));
     if (!fichiers.length) throw new RefusVerif('Le dédale : --verdict attend au moins un relevé');
     const lignes = fichiers.flatMap(lireReleve), v = verdictDedale(lignes);
-    console.log(JSON.stringify({ donnees: lignes.find(l => l.donnees)?.donnees ?? null, parties: lignes.length, ...v, seuil112: seuilL2d(lignes) }));
+    console.log(JSON.stringify({ donnees: lignes.find(l => l.donnees)?.donnees ?? null, parties: lignes.length, ...v, seuil112: seuilL2d(lignes), publication: publicationDedale(lignes) }));
     return v.passe ? 0 : 1;
   }
   if (args.includes('--prochain')) {
