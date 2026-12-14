@@ -41,6 +41,7 @@ export function attendues(evenements, premier = 0) {
     else if (e.type === 'coeurDeplace' && e.cause === 'commande') poser(['dedale.marche'], e.tic);
     else if (e.type === 'gisementAtteint' && e.org === 1 && CULS_DE_SAC_DEDALE.includes(e.numero)) poser(['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil'], e.tic);
     else if (e.type === 'retracte' && e.org === 1) poser(['dedale.rendu.aparte', 'dedale.rendu.conseil'], e.tic);
+    else if (e.type === 'siteMur' && e.org === 1) poser(['dedale.siteMur'], e.tic);
     else if (e.type === 'lieuGagne') poser(['dedale.gagne'], e.tic);
     else if (e.type === 'lieuPerdu') poser(['dedale.perdu'], e.tic);
   }

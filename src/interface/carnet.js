@@ -516,6 +516,8 @@ const culDeSac = (a1, a2) => a2 === JOUEUR && CULS_DE_SAC_DEDALE.includes(a1);
  *   marche        le premier déplacement commandé (coeurDeplace, cause commande)
  *   culDeSac      le premier gisement b1 ou b2 atteint par le joueur (115 c)
  *   rendu         la première rétractation du joueur (retracte, a1 l'organisme)
+ *   siteMur       le premier site mûr du joueur (siteMur : a1 le site, a2 les cartes, a3 l'organisme ; § 4.4, reprise
+ *                 après la contre-épreuve, D1)
  *   gagne, perdu  lieuGagne, lieuPerdu
  */
 export const ANCRAGES_ACTE_II = Object.freeze({
@@ -526,6 +528,7 @@ export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.culDeSac.conseil': evenement(E.gisementAtteint, culDeSac),
   'dedale.rendu.aparte': evenement(E.retracte, a1 => a1 === JOUEUR),
   'dedale.rendu.conseil': evenement(E.retracte, a1 => a1 === JOUEUR),
+  'dedale.siteMur': evenement(E.siteMur, (a1, a2, a3) => a3 === JOUEUR),
   'dedale.gagne': evenement(E.lieuGagne),
   'dedale.perdu': evenement(E.lieuPerdu),
 });

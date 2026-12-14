@@ -233,7 +233,9 @@ const ligne = (id, voix, texte) => gele({ id, lieu: id.split('.')[0], voix, text
  * (texteLigne d'acte1.js les écrit). Le dédale : le départ ; le premier pas de faim du cœur ; le premier déplacement
  * commandé (§ 4.4 : « premier déplacement du cœur ») ; le premier cul-de-sac atteint, b1 ou b2 (115 c : il se lit comme
  * un chemin qui ne mène nulle part) ; la première branche rendue (le mucus du noyau, § 3.5 de la partie 4 : la trace
- * repousse les pointes) ; la fin.
+ * repousse les pointes) ; le premier site mûr du joueur (§ 4.4 : `siteMur` ; reprise après la contre-épreuve, D1 : un
+ * conseil, voix de l'instinct, car la voix du carnet n'emploie pas « site » ; il dit le geste de vouer, la feuille du
+ * site, une carte, [Confirmer], comme le contrôle du lot I3) ; la fin.
  */
 export const LIGNES_ACTE_II = gele([
   ligne('dedale.debut', 'conseil', 'Seul ton cœur de départ compte : mène-le hors du dernier cercle de murs. Touche-le, puis [Déplacer le cœur].'),
@@ -243,6 +245,7 @@ export const LIGNES_ACTE_II = gele([
   ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),
   ligne('dedale.rendu.aparte', 'aparte', 'Elle a retiré une branche. Là où elle est passée, elle ne repousse pas.'),
   ligne('dedale.rendu.conseil', 'conseil', 'Une branche rendue laisse sa trace : tes pointes n\'y repoussent pas de sitôt. La lentille Traces la montre.'),
+  ligne('dedale.siteMur', 'conseil', 'Un site de ton corps est mûr. Touche-le : sa feuille montre ce qu\'il peut devenir. Touche une carte, puis [Confirmer].'),
   ligne('dedale.gagne', 'aparte', 'Son premier cœur a passé le dernier cercle.'),
   ligne('dedale.perdu', 'aparte', "Son premier cœur n'a pas passé le dernier cercle."),
 ]);

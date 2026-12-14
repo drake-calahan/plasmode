@@ -1,6 +1,8 @@
 // PLASMODE v2 — les mutations du lot I5-dédale du J3 (lot-i5-dedale.md, « Mesures »), versées au dépôt par les décisions
 // 78 (f) et 86 (j) du cahier du J3 : les mutations nommées dans l'en-tête de tests/carnet-acte2.test.mjs et de
-// tests/page-acte2.test.mjs, et celle du titre de coeurDepartMort, sur le modèle de mutations-l2d.mjs.
+// tests/page-acte2.test.mjs, et celle du titre de coeurDepartMort, sur le modèle de mutations-l2d.mjs. Reprise après la
+// contre-épreuve (contre-i5-dedale.md) : M10, la page du jour 13 jamais retenue (sa mutation C3, D2) ; M11, le conseil du
+// site mûr ancré sur un siteMur qui n'est pas du joueur (D1).
 //
 // Usage : node tools/sondes/mutations-i5d.mjs <copie> [--json] [--seules=M1,M2,…]
 //         node tools/sondes/mutations-i5d.mjs <dépôt> --verifier [--json]
@@ -29,6 +31,8 @@ const MUTATIONS = [
   ['M7', 'le bloc du J2 au rang du Dédale', G, 'if (acteIIEcran(c.rang)) {', 'if (false) {', TG('4')],
   ['M8', 'la carte de titre lue au rang de LIEUX_ACTE_I', G, 'd = lieux[LIEUX_CAMPAGNE[r]] ?? {};', 'd = lieux[LIEUX_ACTE_I[r]] ?? {};', TG('2')],
   ['M9', 'le titre de coeurDepartMort oublié (« Fin datée »)', E, '?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ??', '?? ISSUES_J2[carte.cause] ??', TC('6')],
+  ['M10', 'la page du jour 13 jamais retenue (pageOuverte reste null)', C, 'pageOuverte = { jour: Number(jour), temps };', 'void ({ jour: Number(jour), temps });', TC('4|5')],
+  ['M11', 'le conseil du site mûr ancré sur un siteMur qui n\'est pas du joueur', C, "'dedale.siteMur': evenement(E.siteMur, (a1, a2, a3) => a3 === JOUEUR),", "'dedale.siteMur': evenement(E.siteMur, (a1, a2, a3) => a3 !== JOUEUR),", TC('4|5')],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
