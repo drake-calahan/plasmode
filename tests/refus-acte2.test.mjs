@@ -4,7 +4,8 @@
 //   - 31 « site pas mûr » vient d'une partie : la scène du Phage (scène 'phage'), un germe fabriqué (fabriquerSite), la
 //     commande vouer sur lui, un tic joué ; la trame publiée passe au contrôle, puis au modèle du HUD et à la page ;
 //   - 29 « greffe exclue » et 30 « carte non acquise » viennent de trames fabriquées (événement refus, a1 la commande,
-//     a2 la raison) : aucune partie de l'acte II n'ouvre encore de pioche à greffes (lot E3). Écart dit au rapport.
+//     a2 la raison, a3 l'organisme : 1, le joueur — décision 106 d, lot I3b) : aucune partie de l'acte II n'ouvre encore
+//     de pioche à greffes (lot E3). Écart dit au rapport.
 // L'annonce reste DUREE_REFUS tics (le contrôle la garde), puis se retire.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,7 +76,9 @@ test('J3-95 (29, 30) : « greffe exclue » et « carte non acquise » (trames fa
   assert.ok(Number.isInteger(DUREE_REFUS) && DUREE_REFUS >= 30, 'l\'annonce dure au moins un pouls');
   for (const [commande, raison] of [[F.COMMANDES.exprimer, F.RAISONS.greffeExclue], [F.COMMANDES.pioche, F.RAISONS.alleleNonAcquis]]) {
     const p = page(823, 707);
-    const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: commande, a2: raison }]));
+    // (lot I3b, décision 106 d : a3 = organisme pour les refus 29 à 32 ; forme d'avant :
+    // « p.voir(trameRefus(600, [{ type: 'refus', a1: commande, a2: raison }])) », a3 à 0)
+    const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: commande, a2: raison, a3: 1 }]));
     assert.deepEqual(m.refus, { texte: annonceRefus(raison) }, `raison ${raison}`);
     assert.ok(m.refus.texte.includes(TEXTES_REFUS[raison]));
     assert.ok(ligne && !ligne.hidden && ligne.textContent === m.refus.texte && parseFloat(ligne.style.fontSize) >= 14);
@@ -93,8 +96,43 @@ test('J3-95 (contre-i3 m2) : deux refus annoncés au même tic — l\'annonce di
   const R = F.RAISONS, C = F.COMMANDES;
   for (const [a, b] of [[[C.exprimer, R.greffeExclue], [C.vouer, R.sitePasMur]], [[C.vouer, R.sitePasMur], [C.pioche, R.alleleNonAcquis]]]) {
     const p = page(823, 707);
-    const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: a[0], a2: a[1] }, { type: 'refus', a1: b[0], a2: b[1] }]));
+    // (lot I3b, décision 106 d : a3 = 1, le joueur ; forme d'avant : les deux événements sans a3, à 0)
+    const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: a[0], a2: a[1], a3: 1 }, { type: 'refus', a1: b[0], a2: b[1], a3: 1 }]));
     assert.deepEqual(m.refus, { texte: annonceRefus(b[1]) }, `${a[1]} puis ${b[1]} : le second`);
     assert.equal(ligne.textContent, annonceRefus(b[1]));
   }
+});
+
+// Lot I3b, décision 106 (d) : « Refus 29 à 32 : a3 = organisme » (errata de trame ; lot-i3.md § 3, écart 3, et § 5,
+// point 5). L'événement refus d'une raison 29 à 32 porte en a3 l'organisme refusé ; les autres refus gardent l'épingle en
+// a3 (0 sans épingle). Le contrôle n'annonce un refus 29 à 32 que si a3 est le joueur (1) : un refus d'une rivale, ou
+// d'un organisme inconnu (a3 = 0), n'est pas annoncé. Mutations qui doivent faire échouer l'essai : a3 laissé à
+// l'épingle (0) pour 29 à 32 dans trame.js ; le contrôle qui annonce sans lire a3.
+test('J3-95 (décision 106 d) : refus 29 à 32, a3 = organisme — la trame d\'une partie le porte ; le contrôle n\'annonce que ceux du joueur', () => {
+  const P = PARTIE.creerPartie({ scene: 'phage', sphincter: true }, { graine: 1 });
+  const monde = PARTIE.mondeDe(P), org = monde.organismes[1], L = monde.L;
+  const g = fabriquerSite(monde, org, { type: F.TYPES_STRUCTURE.pont, cellules: [4 * L + 4 + 29], maturite: 2, etat: ETATS_SITE.germe });
+  poserScore(org, g, 'pont', 1);
+  majSitesOrgane(monde, org);
+  PARTIE.avancerPartie(P, 30);
+  PARTIE.soumettreJoueur(P, { type: 'vouer', site: g, carte: 'citerne' });
+  PARTIE.soumettreJoueur(P, { type: 'rappeler', epingle: 7 });
+  PARTIE.avancerPartie(P, 1);
+  const vue = creerLecteur().lire(PARTIE.prendreTrame(P).buffer), refus = [];
+  for (let r = 0; r < F.EV_LIGNES; r++) {
+    const b = r * F.EV_LARGEUR;
+    if (vue.evenements[b + F.EV_TYPE] === F.EVENEMENTS.refus) refus.push([vue.evenements[b + F.EV_A1], vue.evenements[b + F.EV_A2], vue.evenements[b + F.EV_A3]]);
+  }
+  assert.deepEqual(refus.find(e => e[1] === F.RAISONS.sitePasMur), [F.COMMANDES.vouer, F.RAISONS.sitePasMur, 1], 'refus 31 : a3 = 1, le joueur');
+  const autre = refus.find(e => e[0] === F.COMMANDES.rappeler);
+  assert.ok(autre, `le refus de rappeler (${JSON.stringify(refus)})`);
+  assert.equal(autre[2], 7, 'un refus hors de 29 à 32 garde l\'épingle en a3');
+  // le contrôle : un refus 29 à 31 d'une rivale (a3 = 2) ou d'aucun organisme (a3 = 0) n'est pas annoncé
+  for (const a3 of [2, 3, 0]) {
+    const { m, ligne } = page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: F.COMMANDES.exprimer, a2: F.RAISONS.greffeExclue, a3 }]));
+    assert.equal(m.refus, null, `a3 = ${a3} : pas d'annonce`);
+    assert.ok(!ligne || ligne.hidden, `a3 = ${a3} : la ligne cachée`);
+  }
+  const { m } = page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: F.COMMANDES.exprimer, a2: F.RAISONS.greffeExclue, a3: 1 }]));
+  assert.deepEqual(m.refus, { texte: annonceRefus(F.RAISONS.greffeExclue) }, 'a3 = 1 : annoncé');
 });

@@ -407,3 +407,66 @@ test('J3-91 (gardes, contre-i3 m1) : [Fermer] et [Ouvrir] refusés sur un Sphinc
     assert.deepEqual([s.soumis, s.lances], [[], []]);
   } finally { SITES_GESTES[2] = avant2; SITES_GESTES[0] = avant0; }
 });
+
+// ---------------------------------------------------------------- lot I3b (décision 106 h)
+// n1 de la seconde contre-épreuve d'I3 (contre-i3-b.md § 2) : la feuille d'un site mûr reste celle du site tant que sa
+// ligne du champ 41 reste mûre. L'essai de D1 passe tout de suite à une trame où la ligne est vouée ; aucun essai ne jouait
+// une trame sans changement sous une feuille ouverte. Ici : le toucher, une trame identique, la feuille toujours
+// ['site', 1, 2], puis [Vouer] accepté après cette trame. Mutation qui doit faire échouer l'essai : X1
+// (`l.etat <= ETATS_SITE.mur` → `l.etat < ETATS_SITE.mur` dans le suivi de controle.js, le site mûr passé à « organe »),
+// dans tools/sondes/mutations-i3b.mjs.
+test('J3-88 (suivi, contre-i3-b n1) : une trame sans changement laisse la feuille d\'un site mûr à « site », et [Vouer] passe après elle', () => {
+  const b = bancSites();
+  b.toucher(9, 3);
+  b.trame();
+  const f = b.ctl.etat().feuille;
+  assert.deepEqual([f?.genre, f?.numero, f?.piste], ['site', 1, 2], 'la ligne reste mûre : la feuille reste celle du site');
+  b.trame();
+  assert.ok(b.bouton('vouer', 0), '[Vouer] accepté après deux trames sans changement');
+  assert.deepEqual(b.lances, [{ type: 'vouer', site: 1, carte: 'citerne' }]);
+});
+
+// Décision 96 (g) : la cible de Déplacer le cœur s'aimante à la cellule du corps la plus proche à 14 px (AIMANT_DOIGT),
+// comme l'Appel. Essai sur un couloir du corps d'une case de large, au palier × 1 (la boîte de 50 cellules dans l'écran
+// de 823 × 707 : une cellule y fait environ 7 px) : 13 touchers en travers du couloir, de −12 à +12 px par pas de 2 px,
+// sur un couloir horizontal (écart en y) et sur un couloir vertical (écart en x). Seuil : au moins 12 sur 13 lancent le
+// fantôme du déplacement sur la cellule du couloir sous le doigt (la cellule du couloir la plus proche du toucher). Un
+// toucher à 30 px du couloir reste hors du corps (refus écrit). Mutation qui doit faire échouer l'essai : l'aimant ôté
+// (la cible prise sous le doigt seulement, comme avant la décision 96 g).
+const CW = 104, CH = 104;
+const COULOIRS = Array.from({ length: CH }, (_, y) => Array.from({ length: CW }, (_, x) => (x === 0 || y === 0 || x === CW - 1 || y === CH - 1 ? '#'
+  : (y === 52 && x >= 20 && x <= 90) || (x === 30 && y >= 20 && y <= 90) ? '1' : '.')).join(''));
+function bancCouloirs() {
+  const camera = creerCamera({ largeur: CW, hauteur: CH });
+  redimensionner(camera, 823, 707);
+  poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+  const lances = [], ctl = creerControle({ camera, notions: NOTIONS_DEPLACER, soumettre: () => {}, lancerFantome: c => lances.push(c), annulerFantome: () => {} });
+  ctl.trame(creerLecteur().lire(fabriquerTrame({ carte: COULOIRS, tic: 600, revele: true, coeurs: [{ x: 50, y: 52, tresor: [40, 0, 0], plafond: [120, 0, 0] }], jetons: { libres: 2 } })));
+  let t = 1000;
+  const p = (phase, q) => ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'doigt', bouton: 0 });
+  const toucherEcran = q => { p('bas', q); t += 50; ctl.image(t, 0.05); p('haut', q); t += 50; ctl.image(t, 0.05); };
+  return { camera, ctl, lances, toucherEcran, toucher: (x, y, dx = 0, dy = 0) => { const q = versEcran(camera, x + 0.5, y + 0.5); toucherEcran({ x: q.x + dx, y: q.y + dy }); } };
+}
+test('J3-91 (Déplacer le cœur, décision 96 g) : la cible s\'aimante au corps à 14 px — couloir d\'une case, ± 12 px, au moins 12 sur 13', () => {
+  const b0 = bancCouloirs();
+  assert.ok(b0.camera.echelle < 8, `palier × 1 : ${b0.camera.echelle} px par cellule`);
+  for (const [nom, x, y, ex, ey] of [['horizontal', 70, 52, 0, 1], ['vertical', 30, 70, 1, 0]]) {
+    let justes = 0;
+    for (let k = -6; k <= 6; k++) {
+      const b = bancCouloirs();
+      b.toucher(50, 52);
+      assert.equal(b.ctl.etat().feuille?.genre, 'coeur', 'la feuille du cœur');
+      assert.ok(b.ctl.bouton('deplacerCoeur'));
+      b.toucher(x, y, 2 * k * ex, 2 * k * ey);
+      const f = b.ctl.etat().fantome;
+      if (f && f.type === 'deplacerCoeur' && f.x === x && f.y === y) justes++;
+    }
+    assert.ok(justes >= 12, `couloir ${nom} : ${justes} sur 13 touchers lancent le déplacement sur la cellule du couloir`);
+    // à 30 px du couloir, l'aimant n'attire plus : le refus écrit
+    const loin = bancCouloirs();
+    loin.toucher(50, 52); loin.ctl.bouton('deplacerCoeur');
+    loin.toucher(x, y, 30 * ex, 30 * ey);
+    assert.equal(loin.ctl.etat().fantome, null, `couloir ${nom}, 30 px : aucun fantôme`);
+    assert.equal(loin.ctl.etat().feuille?.refus, 'horsCorps', `couloir ${nom}, 30 px : hors du corps`);
+  }
+});
