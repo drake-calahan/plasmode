@@ -1228,3 +1228,21 @@ test('fumée : tools/sondes/dedale-l2.mjs (lot L2R) joue les morceaux de la marc
   assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--prix', '1']).status, 2, 'un prix sans copie est refusé');
   assert.equal(readFileSync(join(RACINE, 'src/logique/coeur.js'), 'utf8'), coeur, 'le dépôt est intact');
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2R : le script des mutations dont lot-l2r.md cite les résultats
+// (tools/sondes/mutations-l2r.mjs, sur le modèle de mutations-i3.mjs). Mutations qui doivent faire échouer l'essai : une
+// mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+test('fumée : tools/sondes/mutations-l2r.mjs (lot L2R) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l2r.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['A4', 'A4b', 'O2', 'M3', 'T1', 'T2', 'R1', 'R2', 'R3', 'G1', 'G2', 'S1', 'F5', 'F6', 'F7', 'F8', 'D5', 'V1', 'V2', 'V3']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l2r.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l2r.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l2r.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});
