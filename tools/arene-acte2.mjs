@@ -108,8 +108,9 @@ const NOTION_DE_COMMANDE = Object.freeze({
   // du Sphincter
   vouer: c => (typeof c.carte === 'string' ? c.carte : null), fermer: () => 'sphincter', ouvrir: () => 'sphincter',
 });
-// (lot R7, décision 90 e) les actes de traiter qui portent leur propre notion : le Tribut (une aide) et le Pacte
-const ACTES_DE_NOTION = Object.freeze(['tribut', 'pacte']);
+// (lot R7, décision 90 e) les actes de traiter qui portent leur propre notion : le Tribut (une aide) et le Pacte ; (lot R8)
+// la Fusion (une aide)
+const ACTES_DE_NOTION = Object.freeze(['tribut', 'pacte', 'fusionner']);
 /** La notion que porte la commande `c` (NOTION_DE_COMMANDE), null pour une commande que l'arène ne connaît pas. */
 export function notionDeCommande(c) {
   if (c !== null && c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte)) return c.acte;
@@ -117,7 +118,7 @@ export function notionDeCommande(c) {
 }
 /** Les notions que l'arène sait fermer au joueur seul : celles d'une commande (NOTION_DE_COMMANDE) et les réglages. */
 export const NOTIONS_FERMABLES_AU_JOUEUR = Object.freeze([...new Set(['appel', 'soin', 'route', 'coupe', ...Object.keys(REGLAGES), 'deplacerCoeur',
-  'rendre', 'poussee', 'morsure', 'traiter', 'exprimer', 'retenue', 'citerne', 'sphincter', 'bouche', 'troc', 'tribut', 'pacte'])]);
+  'rendre', 'poussee', 'morsure', 'traiter', 'exprimer', 'retenue', 'citerne', 'sphincter', 'bouche', 'troc', 'tribut', 'pacte', 'fusionner'])]);
 const interdite = (notion, c) => notionDeCommande(c) === notion;
 
 // l'expert (horizon H) qui ne joue aucune commande de la notion fermée (une rivale du lieu s'en sert)

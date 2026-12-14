@@ -40,7 +40,7 @@ import {
   TB_COUT, TB_LONGUEUR, TB_DETOUR, TB_FRAGILITE, TB_DEPENDANCE, TB_ALPHA,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
-  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
+  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR,
 } from './trame-format.js';
 import { ecrireRetenueTrame } from './retenue.js';
@@ -173,6 +173,12 @@ function ranger(E, type, a1, a2, a3) {
 
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32
 const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32;
+// a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
+function tresorFusion(t) {
+  if (t === undefined || t === null) return 0;
+  const s = Math.min(65535, Math.max(0, Math.round(t[0] ?? 0))), p = Math.min(32767, Math.max(0, Math.round(t[1] ?? 0)));
+  return s + 65536 * p;
+}
 
 // code l'événement e du monde (§ 3.6) et le range, s'il est du joueur (ou sans organisme)
 function coder(E, e, L) {
@@ -263,6 +269,9 @@ function coderJ2(E, e, T) {
     case 'tribut': ranger(E, T, e.rivale | 0, (e.k1 | 0) + 16 * (e.x | 0), e.humeur | 0); break;
     case 'pacte': ranger(E, T, e.rivale | 0, e.fin | 0, 0); break;
     case 'pacteRompu': ranger(E, T, e.rivale | 0, 0, 0); break;
+    // lot R8 (partie 2 § 3.6, § 5.6 ; encodage : Choix du lot) : a1 la rivale, a2 les cellules passées, a3 = round(S) +
+    // 65 536·round(P) du trésor passé (S borné à [0 ; 65 535], P à [0 ; 32 767])
+    case 'fusion': ranger(E, T, e.rivale | 0, e.cellules | 0, tresorFusion(e.tresor)); break;
     default: break;
   }
 }
@@ -518,7 +527,10 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     }
     // (les deux comparaisons sont toujours évaluées, sans court-circuit : une souche qui sort de la vue du joueur, chemin
     // rare, ne désoptimise pas la fonction ; décision 66 du cahier du jalon 2, révélé au point du contact de la décision 71)
-    const cachee = (vues === 0) & (o !== 1);
+    // (lot R8 du J3, partie 2 § 5.4 : une souche fusionnée dans le joueur, sans cellule, garde sa ligne, bit 4 de l'état ;
+    // Choix du lot)
+    const fondue = x !== null && x.etatJ2 !== undefined && x.etatJ2.fusionnee === true ? 1 : 0;
+    const cachee = (vues === 0) & (o !== 1) & (fondue === 0);
     if (x === null || x.etatJ2 === undefined || cachee === 1) { so[b] = VIDE; for (let c = 1; c < SO_LARGEUR; c++) so[b + c] = 0; continue; }
     const H0 = x.etat.coeurs !== undefined && x.etat.coeurs.length > 0 ? x.etat.coeurs[0] : null, per = x.P.periodePouls | 0;
     const g = x.genome;
@@ -531,7 +543,7 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6 | (g[4] & 3) << 8 | (g[7] & 3) << 10;
     so[b + 5] = o === 1 ? 0 : x.humeur[0];
     // (lot R7 du J3, partie 2 § 5.4 : bit 5, sous Pacte avec le joueur ; etatJ2.pacte.fin vaut −1 pour le joueur)
-    so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3) | (x.etatJ2.pacte.fin > tic ? SO_PACTE : 0);
+    so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3) | (x.etatJ2.pacte.fin > tic ? SO_PACTE : 0) | (x.etatJ2.fusionnee === true ? SO_FUSIONNEE : 0);
     so[b + 7] = vues; so[b + 8] = x.etat.bilan !== undefined ? milliemes(x.etat.bilan.matiere[0]) : 0; so[b + 9] = milliemes(tresor);
   }
   // 24. intentions des autres souches : leurs épingles dont la cible est révélée au joueur (genre 1 ou 2, tEffet −1)

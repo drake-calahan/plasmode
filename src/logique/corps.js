@@ -314,6 +314,9 @@ export function etatMondeJ2(monde) {
     // le Front commun (J3-24, partie 2 § 2.6 et § 5.2 ; lot R5 ; rivales/front-commun.js) : actif (0 ou 1), part du joueur
     // et seuil d'entrée, calculés à la fin de chaque pouls de l'acte II ; {0, 0, 0} hors de l'acte II (valeur neutre)
     frontCommun: { actif: 0, part: 0, seuil: 0 },
+    // la fusion faite dans l'acte (lot R8 du J3, partie 2 § 3.6 et § 5.2 ; fusion.js) : 1 après une Fusion, 0 sinon (valeur
+    // neutre : l'empreinte des journaux du J2 ne la voit pas)
+    fusionFaite: 0,
   };
 }
 
@@ -338,6 +341,11 @@ export function etatOrganismeJ2(org) {
     // 9 000, −1 sans Pacte (remis à −1 à la fin du pouls où il expire, et à la rupture). Valeur neutre hors du Pacte :
     // l'empreinte des journaux du J2 ne la voit pas
     pacte: { fin: -1 },
+    // la Fusion (lot R8 du J3, partie 2 § 3.6 et § 5.2 ; fusion.js) : contactAmi, les pouls de suite de contact ami avec le
+    // joueur (fin de pouls, acte II) ; derniereMorsure, le tic de la dernière Morsure entre elle et le joueur (−1 : aucune ;
+    // posée à l'acte II seulement) ; fusionnee, la rivale fusionnée dans le joueur (un booléen, comme epargnee : la
+    // campagne le lit, campagne.js, sortDe ; écart au § 5.2, qui dit Uint8). Valeurs neutres hors de la Fusion
+    contactAmi: 0, derniereMorsure: -1, fusionnee: false,
     // le cœur de départ (J3-62, cahier du J3 partie 4 § 2.4) : son rang dans coeurs[] (0 au départ, −1 mort), tenu à jour
     // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
     // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)

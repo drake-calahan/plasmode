@@ -49,6 +49,7 @@ import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe,
 import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
 import { finDeRondeTroc, finDePacte } from './troc.js';
+import { avancerContactAmi } from './fusion.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { sucreDeLumiere } from './rivales/lichen.js';
 import { installerChampsPhage, marquerMortsPhage, enterrerPhage } from './rivales/phage.js';
@@ -233,6 +234,8 @@ function finDePouls(monde) {
   humeurFinDePouls(monde);
   // (lot R7 du J3, partie 2 § 5.3, étape 19 : les fins de Pacte ; troc.js)
   if ((monde.etat.acte | 0) >= 2) finDePacte(monde);
+  // (lot R8 du J3, partie 2 § 3.6, étape 19 : le contact ami de chaque rivale, que la Fusion lit ; fusion.js)
+  if ((monde.etat.acte | 0) >= 2) avancerContactAmi(monde);
 }
 
 function etapeObservateur(monde) {

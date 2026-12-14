@@ -189,9 +189,9 @@ export const FA_MEURT = 1, FA_TOMBE = 2, FA_REGION = 4, FA_APERCU_DECALAGE = 3;
 export const SO_NUMERO = 0, SO_SOUCHE = 1, SO_PERIODE = 2, SO_PHASE = 3, SO_ALLELES = 4, SO_HUMEUR = 5, SO_ETAT = 6, SO_CELLULES = 7,
   SO_MATIERE = 8, SO_TRESOR = 9, SO_LARGEUR = 10, SO_LIGNES = 4;
 export const SOUCHE_JOUEUR = 1, SOUCHE_AZUR = 2;
-/** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci ; bit 5 sous Pacte avec le
- * joueur (lot R7 du J3, partie 2 § 5.4 ; le bit 4, fusionnée, vient avec le lot R8). */
-export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8, SO_PACTE = 32;
+/** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci ; bit 4 fusionnée dans le joueur
+ * (lot R8 du J3, partie 2 § 5.4) ; bit 5 sous Pacte avec le joueur (lot R7). */
+export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8, SO_FUSIONNEE = 16, SO_PACTE = 32;
 /** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). */
 export const IA_ORG = 0, IA_GENRE = 1, IA_X = 2, IA_Y = 3, IA_CIBLE = 4, IA_T_EFFET = 5, IA_LARGEUR = 6, IA_LIGNES = 24;
 /** Champ 25, 3 lignes (organismes 2 à 4) : les cinq g_p (S sur 10 pouls), genre de l'action préparée, x, y, U, prix. */
@@ -280,9 +280,10 @@ export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5
  * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; −1 sans
  * Pacte, etatJ2.pacte.fin), fin du Pacte rompu (−1 sans), Front commun (actif, round(1 000·seuil), round(1 000·part), le même sur chaque ligne), Troc
  * proposé ouvert (k1, x, k2, y, fin ; 0, 0, 0, 0, −1 sans), donsRonde (Humeur gagnée au Troc dans la ronde), quatre
- * colonnes des lots R7 à R9 (raid, fusion : 0), v_0, v_1, v_2 de la rivale (troc.js ; −1 pour k ≥ K). */
+ * colonnes des lots R8 et R9 (12 à 14 le raid, lot R9 : 0 ; 15 contactAmi, lot R8), v_0, v_1, v_2 de la rivale (troc.js ;
+ * −1 pour k ≥ K). */
 export const RL_HUMEUR = 0, RL_PACTE = 1, RL_PACTE_ROMPU = 2, RL_FC_ACTIF = 3, RL_FC_SEUIL = 4, RL_FC_PART = 5, RL_K1 = 6, RL_X = 7,
-  RL_K2 = 8, RL_Y = 9, RL_FIN = 10, RL_DONS = 11, RL_RESERVE = 12, RL_V = 16, RL_LARGEUR = 19, RL_LIGNES = 4;
+  RL_K2 = 8, RL_Y = 9, RL_FIN = 10, RL_DONS = 11, RL_RESERVE = 12, RL_CONTACT_AMI = 15, RL_V = 16, RL_LARGEUR = 19, RL_LIGNES = 4;
 /** Champ 40 (lot R4 ; lot I3 pour la lecture) : round(PH_ECHELLE·ι) du Phage par cellule ; ι = octet / PH_ECHELLE. */
 export const PH_ECHELLE = 255;
 /** Champ 41, sites et organes du joueur (cahier du jalon 3, partie 3 § 5.4 ; lot E4, colonnes nommées au lot I3), 32 lignes
@@ -350,6 +351,9 @@ export const EVENEMENTS = Object.freeze({
   // une coupe du joueur (a1 la rivale). Encodages : Choix du lot R7 (le cahier ne donne que leurs champs ; a2 du Tribut
   // se lit comme celui du Troc, k2 = 0)
   tribut: 44, pacte: 45, pacteRompu: 46,
+  // lot R8 (partie 2 § 3.6 et § 5.6) : fusion, la Fusion du joueur avec une rivale (a1 la rivale, a2 les cellules passées,
+  // a3 = round(S) + 65 536·round(P) du trésor passé, chacun borné à [0 ; 65 535] et [0 ; 32 767] ; encodage : Choix du lot)
+  fusion: 47,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -375,6 +379,8 @@ export const RAISONS = Object.freeze({
   yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32,
   // lot R7 (partie 2 § 3.5 et § 5.5) : un Pacte déjà en cours
   pacteEnCours: 28,
+  // lot R8 (partie 2 § 3.6 et § 5.5) : la Fusion refusée (une condition manque) ; une fusion déjà faite dans l'acte
+  fusionImpossible: 26, fusionDejaFaite: 27,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });

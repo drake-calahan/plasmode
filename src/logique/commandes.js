@@ -20,6 +20,7 @@ import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
 import { distanceDansCorps } from './coeur.js';
 import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
+import { fusionner, noterMorsure } from './fusion.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -38,6 +39,8 @@ export const RAISONS = Object.freeze({
   'y changé': 21, 'Troc refusé': 22, 'pas de contact': 23, 'Humeur insuffisante': 24, 'pas de proposition': 25, 'trésor insuffisant': 32,
   // (lot R7 : un Pacte en cours, partie 2 § 3.5 et § 5.5)
   'pacte en cours': 28,
+  // (lot R8 : la Fusion, partie 2 § 3.6 et § 5.5)
+  'fusion impossible': 26, 'fusion déjà faite': 27,
   'greffe exclue': 29, 'allèle non acquis': 30,
   // partie 3 § 5, lot E4 : vouer sur un site qui n'est pas mûr
   'site pas mûr': 31,
@@ -80,7 +83,7 @@ const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2,
  * aide du lieu, comptée parmi les notions du monde comme toute aide) et pacte (traiter { acte: 'tribut' } et
  * traiter { acte: 'pacte' }).
  */
-export const NOTIONS_ACTE_II = Object.freeze(['deplacerCoeur', 'soin', 'citerne', 'sphincter', 'bouche', 'troc', 'tribut', 'pacte']);
+export const NOTIONS_ACTE_II = Object.freeze(['deplacerCoeur', 'soin', 'citerne', 'sphincter', 'bouche', 'troc', 'tribut', 'pacte', 'fusionner']);
 /** Les notions des vocations, dans l'ordre de leurs codes (organes/sites-organe.js, VOCATIONS). */
 export const VOCATIONS_NOTIONS = Object.freeze(['citerne', 'sphincter', 'relais', 'bouche', 'jardin', 'enclos']);
 
@@ -313,18 +316,22 @@ function mordre(monde, c) {
   if (monde.proprio[i] !== c.cible || !org.revele[i]) { refuser(monde, c, org.id, 'invalide'); return; }
   if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
   poserMorsure(monde, org, c.x, c.y, c.cible);
+  // (lot R8, partie 2 § 3.6 : le tic d'une Morsure entre le joueur et une rivale, que la Fusion lit ; fusion.js)
+  noterMorsure(monde, org.id, c.cible);
   // (lot R7, partie 2 § 3.5 : une Morsure du joueur sur une rivale sous Pacte n'est pas refusée ; elle rompt le Pacte)
   rompreSiPacte(monde, org.id, c.cible);
 }
 
 /** `{ type : 'traiter', org, cible, acte }` : notion traiter, acte 'devorer' ou 'epargner' (traiter.js) ; acte 'troc' :
  * le Troc (lot R6), notion troc (troquer), à l'acte II seulement ; actes 'tribut' et 'pacte' (lot R7), notions tribut et
- * pacte (tributer, pactiser), à l'acte II seulement. À l'acte I, ces actes n'existent pas : ils y suivent le chemin du J2
- * (refus « invalide », code 5, comme les relevés du J2 et de la tâche T5 le portent). */
+ * pacte (tributer, pactiser), à l'acte II seulement ; acte 'fusionner' (lot R8), notion fusionner (fusionnerC), à l'acte II
+ * seulement. À l'acte I, ces actes n'existent pas : ils y suivent le chemin du J2 (refus « invalide », code 5, comme les
+ * relevés du J2 et de la tâche T5 le portent). */
 function traiter(monde, c) {
   if (c.acte === 'troc' && monde.etat.acte >= 2) { troquer(monde, c); return; }
   if (c.acte === 'tribut' && monde.etat.acte >= 2) { tributer(monde, c); return; }
   if (c.acte === 'pacte' && monde.etat.acte >= 2) { pactiser(monde, c); return; }
+  if (c.acte === 'fusionner' && monde.etat.acte >= 2) { fusionnerC(monde, c); return; }
   if (fermee(monde, c, 'traiter')) return;
   const org = organismeDe(monde, c); if (!org) return;
   if (!cibleSouche(monde, c, org)) return;
@@ -387,6 +394,23 @@ function pactiser(monde, c) {
   if (!org.joueur) { refuser(monde, c, org.id, 'invalide'); return; }
   if (!cibleRivale(monde, c, org, c.cible)) return;
   const raison = pacte(monde, c);
+  if (raison !== null) refuser(monde, c, org.id, raison);
+}
+
+/**
+ * `{ type: 'traiter', org, cible, acte: 'fusionner' }` (code 11 ; partie 2 § 3.6 ; lot R8) : la Fusion du joueur avec la
+ * rivale `cible` (fusion.js, fusionner). Refus, dans l'ordre : 'notion fermée' (fusionner), 'organisme inconnu',
+ * 'organisme mort', 'invalide' (pas le joueur), 'fusion déjà faite' (une fusion faite dans l'acte, quelle que soit la
+ * cible : Choix du lot R8), 'cible invalide' (pas une rivale vivante), puis ceux de fusionner : 'pas de contact', 'fusion
+ * impossible'.
+ */
+function fusionnerC(monde, c) {
+  if (fermee(monde, c, 'fusionner')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  if (!org.joueur) { refuser(monde, c, org.id, 'invalide'); return; }
+  if ((monde.etatJ2.fusionFaite | 0) !== 0) { refuser(monde, c, org.id, 'fusion déjà faite'); return; }
+  if (!cibleRivale(monde, c, org, c.cible)) return;
+  const raison = fusionner(monde, c);
   if (raison !== null) refuser(monde, c, org.id, raison);
 }
 

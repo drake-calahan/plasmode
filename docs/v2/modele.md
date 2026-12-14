@@ -1442,6 +1442,31 @@ Partie 2 § 3.4 et § 3.5 du cahier du J3. Notions `tribut` et `pacte`, de l'act
 - **Trame** : champ 23 bit 5 (sous Pacte), champ 39 colonne 1 (`etatJ2.pacte.fin`, −1 sans Pacte), événements 44 à 46,
   raison 28, causes d'Humeur 7 et 8 (docs/v2/trame.md).
 
+### 3.28 Fusionner (`fusion.js`, `commandes.js`, `regles.js`, jalon 3, lot R8, J3-30)
+
+Partie 2 § 3.6 du cahier du J3. Notion `fusionner`, de l'acte II seulement (`NOTIONS_ACTE_II`), par
+`traiter { acte: 'fusionner', cible }` (code 11). Données : `FUSION` (fusion.js) = Humeur +5, 5 pouls de contact ami
+(`DONNEES_RIVALES.fusion.contactAmi`), 3 cellules (`…fusion.cellules`), 300 tics sans Morsure, 4 cœurs au plus.
+
+- **Contact ami** (`avancerContactAmi`, étape 19, fin de chaque pouls, à l'acte II) : `etatJ2.contactAmi` de chaque
+  rivale vivante + 1 (borné à 255) si au moins 3 cellules du joueur touchent une de ses cellules (4 voisines) et
+  qu'aucune Morsure n'a eu lieu entre eux dans le pouls (`etatJ2.derniereMorsure` ≥ tic − 59, noté par `noterMorsure`
+  à chaque Morsure posée par `mordre`, dans un sens ou dans l'autre ; ou une épingle de Morsure tenue entre eux) ; 0 sinon.
+- **Conditions** (`conditionsFusion(monde, r, sortie)`, sortie[0..4] à 0 ou 1) : Humeur ≥ +5 ; `glyphesCommuns` ≥
+  `glyphesFusion` (3, l'Anastomose 2 : jeu du génome du joueur) ; contactAmi ≥ 5, sans Morsure entre eux depuis moins de
+  300 tics ni épingle de Morsure tenue ; biomasse du joueur (Σ m) ≥ celle de la rivale ; `monde.etatJ2.fusionFaite` = 0.
+- **Refus**, dans l'ordre : « notion fermée » (fusionner), « invalide » (pas le joueur), « fusion déjà faite » (27),
+  « cible invalide », « pas de contact » (23), « fusion impossible » (26, une condition manque ; l'état est inchangé).
+- **Effets** (`fusionner`) : les cellules de la rivale passent au joueur, révélées, sans changer de matière (la part que
+  lisent les paramètres de l'organisme passe à `mtEcart`) ; tout son trésor (cœurs et reste d'une Poussée) s'ajoute au
+  cœur du joueur qui traite (`coeurJoueur`, comme au Troc), au-delà du plafond (décision 17) ; son cœur devient un cœur
+  du joueur (non provisoire) s'il en a moins de 4, sinon du tissu ; l'allèle de greffe de sa souche est offert sans prix
+  (`offrirGreffe`) ; la rivale a n = 0, `etatJ2.fusionnee` = true, sans `organismeMort` ; ses épingles, télégraphes,
+  Troc proposé, Pacte et lignes de merci sont levés ; `monde.etatJ2.fusionFaite` = 1 ; événement `fusion` (47) ; la
+  ligne Échanges des deux bilans porte la matière passée (+ au joueur, − à la rivale ; somme nulle).
+- **Trame** : champ 23 bit 4 (fusionnée ; la ligne de la souche reste écrite), champ 39 colonne 15 (contactAmi),
+  événement 47, raisons 26 et 27 (docs/v2/trame.md).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1491,7 +1516,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
-| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) ; J3, acte II : acte 'troc' avec k1, x, k2, y, le Troc (notion troc, § 3.26) ; lot R7 : acte 'tribut' avec k1, x, le Tribut (notion tribut), acte 'pacte', le Pacte (notion pacte, § 3.27) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » ; Troc : « notion fermée » (troc), « invalide », « cible invalide », « pas de contact », « Humeur insuffisante », « trésor insuffisant », « y changé », « Troc refusé » ; Tribut : « notion fermée » (tribut), « invalide », « cible invalide », « pas de contact », « trésor insuffisant », « Troc refusé » ; Pacte : « notion fermée » (pacte), « invalide », « cible invalide », « pas de contact », « pacte en cours », « Humeur insuffisante » | `troc`, `tribut`, `pacte` |
+| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) ; J3, acte II : acte 'troc' avec k1, x, k2, y, le Troc (notion troc, § 3.26) ; lot R7 : acte 'tribut' avec k1, x, le Tribut (notion tribut), acte 'pacte', le Pacte (notion pacte, § 3.27) ; lot R8 : acte 'fusionner', Fusionner (notion fusionner, § 3.28) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » ; Troc : « notion fermée » (troc), « invalide », « cible invalide », « pas de contact », « Humeur insuffisante », « trésor insuffisant », « y changé », « Troc refusé » ; Tribut : « notion fermée » (tribut), « invalide », « cible invalide », « pas de contact », « trésor insuffisant », « Troc refusé » ; Pacte : « notion fermée » (pacte), « invalide », « cible invalide », « pas de contact », « pacte en cours », « Humeur insuffisante » ; Fusionner : « notion fermée » (fusionner), « invalide », « fusion déjà faite », « cible invalide », « pas de contact », « fusion impossible » | `troc`, `tribut`, `pacte`, `fusion` |
 | `{ type: 'accepter', org, rivale }` | J3 (lot R6, code 15) : accepter le Troc proposé ouvert de la rivale (§ 3.26) | « notion fermée » (troc), « organisme inconnu », « organisme mort », « invalide » (pas le joueur), « cible invalide », « pas de proposition », « y changé », « Troc refusé » | `troc` |
 | `{ type: 'exprimer', org, locus, allele }` ou `{ …, greffe, case }` | J2 : demande l'expression d'un allèle (evolution/, souche) ; J3 (lot E2) : ou d'une greffe dans une case, § 3.20 | « notion fermée » (exprimer), « expression en attente », « lieu gagné », « valeur invalide », « allèle non acquis », « greffe exclue » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
@@ -1532,6 +1557,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `tribut` | org (1), rivale, k1, x, humeur | J3 (lot R7, code 44) : un Tribut du joueur (§ 3.27) ; humeur : le gain d'Humeur fait |
 | `pacte` | org (1), rivale, fin | J3 (lot R7, code 45) : un Pacte signé, jusqu'au tic fin − 1 (§ 3.27) |
 | `pacteRompu` | org (1), rivale | J3 (lot R7, code 46) : une Morsure ou une coupe du joueur rompt le Pacte (§ 3.27) |
+| `fusion` | org (1), rivale, cellules, tresor ([S, P, …] ajouté au cœur du joueur) | J3 (lot R8, code 47) : Fusionner accepté (§ 3.28) ; la rivale sort sans `organismeMort` |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
 | `debordement` | debordement (`stock`), org, k | la correction du transport trouve un contenu attendu négatif (Ma < 0, § 3.3) : les stocks de l'organisme sont mis à zéro, L2 et l'écart reçoivent Ma |
 
