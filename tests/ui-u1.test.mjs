@@ -490,7 +490,8 @@ test('U1-6 : la place du carnet au-dessus des boutons, en 823 × 707 et 1400 × 
       assert.ok(q.l >= borne - 2, `${cas} : la largeur prend l'écart (${q.l})`);
       assert.ok(Math.abs(q.x + q.l / 2 - d.disque.cx) <= 1, `${cas} : centré sur le disque`);
       assert.ok(q.h >= 3 * Math.round(1.35 * d.tailles.titre), `${cas} : trois lignes de ${d.tailles.titre} px au moins (${q.h})`);
-      for (const nom of ['objectif', 'menace', 'economie']) assert.ok(!recouvre(q, P[nom]), `${cas} : ${nom}`);
+      // (corrigé avant son code : sans Lame, disposition() n'a pas de place menace)
+      for (const nom of ['objectif', 'menace', 'economie']) if (P[nom]) assert.ok(!recouvre(q, P[nom]), `${cas} : ${nom}`);
     }
   }
   // sans u1 (portrait, acte II) : la place d'avant
@@ -535,8 +536,10 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   assert.ok(l('detour.debut'), 'la ligne detour.debut');
   assert.equal(l('detour.debut').voix, 'conseil'); assert.equal(texteLigne(l('detour.debut')), DEBUT);
   assert.deepEqual(ANCRAGES_ACTE_I['detour.debut'], { debut: true }, 'ancrée à la première trame du lieu');
+  // (corrigé avant son code : la partie ne rend pas de trame avant son premier tic ; la première trame du lieu est celle du
+  // tic 1, la première que la page prend)
   const c = creerCarnetActe1({ lieu: 'detour' });
-  c.trame(vueDuLieu('detour', 0), 0, { notions: [] });
+  c.trame(vueDuLieu('detour', 1), 0, { notions: [] });
   assert.equal(c.ligne()?.id, 'detour.debut', 'la ligne du tic 0');
   assert.equal(c.ligne().texte, DEBUT);
   // les conseils réécrits (§ 3.8, D9 ; maquettes/textes.mjs)
@@ -552,9 +555,11 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   // la grandeur `scalpel`, lue dans la trame : le temps qui reste au prélèvement annoncé (resteMenace, comme le panneau
   // Menace) ; null sans annonce
   assert.equal(grandeursTrame(vueDuLieu('detour', 1)).scalpel, null, 'pas d\'annonce au tic 1');
-  const v = vueDuLieu('detour', 1800), o = VE.observateurDe(v, {});
+  // (corrigé avant son code : la partie sans commande n'annonce rien au tic 1 800 ; la vue est celle de l'essai U1-4, la
+  // partie du Scripté au tic 3 600, le prélèvement du tic 5 399 annoncé)
+  const v = vueDuLieu('detour', 3601, true), o = VE.observateurDe(v, {});
   const a = o.annonces.slice(0, o.n).find(x => x.etat !== 2);
-  assert.ok(a, 'l\'annonce du tic 1 799');
+  assert.ok(a, 'l\'annonce du prélèvement du tic 5 399');
   assert.equal(grandeursTrame(v).scalpel, VE.resteMenace(a, v.tic));
   assert.equal(grandeursTrame(v).scalpel, 1799);
   assert.equal(marqueurMenace(v).titre, 'Scalpel dans 2:59', 'la même heure que le panneau Menace');
