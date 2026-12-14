@@ -7,7 +7,9 @@
 // en Piller, les cellules d'Azur à la fin, le temps (ms,
 // sous charge).
 //
-// Usage : node tools/sondes/retenue-azur-r6.mjs [--graines a-b] [--tics T] [--json]
+// Usage : node tools/sondes/retenue-azur-r6.mjs [--graines a-b] [--tics T] [--colonie c,t] [--json]
+//   --colonie c,t : la colonie 6 (sous Azur) de capacité c et de taux t ‰ (défaut 120,150, celle de l'essai ; 2,5 : la
+//   colonie pauvre de l'essai 21d426d, où la satisfaction en P d'Azur passe sous 0,5).
 //   → une ligne par graine, puis une ligne de bilan. Code 2 sur un usage faux.
 import { readFileSync } from 'node:fs';
 import { avancer } from '../../src/logique/monde.js';
@@ -17,17 +19,18 @@ import { satisfactionOrganisme } from '../../src/logique/troc.js';
 import { estColonie } from '../../src/logique/retenue.js';
 
 const args = process.argv.slice(2);
-const opts = { a: 1, b: 10, tics: 3000, json: false };
+const opts = { a: 1, b: 10, tics: 3000, json: false, colonie: { capacite: 120, taux1000: 150 } };
 let ok = true;
 for (let k = 0; k < args.length; k++) {
   const a = args[k];
   if (a === '--json') opts.json = true;
   else if (a === '--graines' && /^\d+-\d+$/.test(args[k + 1] ?? '')) { [opts.a, opts.b] = args[++k].split('-').map(Number); }
   else if (a === '--tics' && /^\d+$/.test(args[k + 1] ?? '')) opts.tics = Number(args[++k]);
+  else if (a === '--colonie' && /^\d+(\.\d+)?,\d+$/.test(args[k + 1] ?? '')) { const [c, t] = args[++k].split(',').map(Number); opts.colonie = { capacite: c, taux1000: t }; }
   else ok = false;
 }
 if (!ok || opts.a < 1 || opts.b < opts.a || opts.tics < 1) {
-  console.error('usage : node tools/sondes/retenue-azur-r6.mjs [--graines a-b] [--tics T] [--json]');
+  console.error('usage : node tools/sondes/retenue-azur-r6.mjs [--graines a-b] [--tics T] [--colonie c,t] [--json]');
   process.exit(2);
 }
 
@@ -36,7 +39,7 @@ function lieu(graine) {
   const d = JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
   d.nom = 'essaiRetenue'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
-  d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
+  d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { ...opts.colonie } });
   d.notions = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue'];
   d.aides = ['rendre', 'garde', 'exprimer'];
   d.lentilles = ['flux', 'solidite', 'besoins'];
@@ -55,7 +58,7 @@ function lieu(graine) {
 const arrondi = x => Math.round(1000 * x) / 1000;
 function jouer(graine) {
   const t0 = performance.now(), m = lieu(graine), r = m.organismes[2], per = r.P.periodePouls;
-  const l = { graine, tics: opts.tics, pouls: 0, sMin: Infinity, sMoy: 0, sMax: -Infinity, sousSeuil: 0, commandes: 0, refus: 0, bascules: 0, pillerSous: 0, cellules: 0, ms: 0 };
+  const l = { graine, tics: opts.tics, colonie: { ...opts.colonie }, pouls: 0, sMin: Infinity, sMoy: 0, sMax: -Infinity, sousSeuil: 0, commandes: 0, refus: 0, bascules: 0, pillerSous: 0, cellules: 0, ms: 0 };
   // les lignes de Retenue des colonies (numéro du monde − 1) ; la dernière, la colonie 6 du lieu, est sous Azur
   const lignes = [];
   for (let g = 1; g < m.etat.gisements.length; g++) if (estColonie(m, g)) lignes.push(g - 1);
@@ -84,7 +87,7 @@ const lignes = [];
 for (let g = opts.a; g <= opts.b; g++) {
   const l = jouer(g);
   lignes.push(l);
-  console.log(opts.json ? JSON.stringify(l) : `graine ${g} : satisfaction P ${l.sMin} / ${l.sMoy} / ${l.sMax} (min / moy / max sur ${l.pouls} pouls, ${l.sousSeuil} sous 0,5) ; ${l.commandes} réglages, ${l.refus} refus, ${l.bascules} bascules du cran voulu ; colonie sous Azur en Piller ${l.pillerSous} des tics ; ${l.cellules} cellules ; ${l.ms} ms (sous charge)`);
+  console.log(opts.json ? JSON.stringify(l) : `graine ${g} : satisfaction P ${l.sMin} / ${l.sMoy} / ${l.sMax} (min / moy / max sur ${l.pouls} pouls, ${l.sousSeuil} sous 0,5) ; ${l.commandes} réglages, ${l.refus} refus, ${l.bascules} bascules du cran voulu ; colonie sous Azur en Piller ${l.pillerSous} des tics ; ${l.cellules} cellules ; colonie ${l.colonie.capacite},${l.colonie.taux1000} ; ${l.ms} ms (sous charge)`);
 }
 const b = { bilan: true, graines: lignes.length, commandes: lignes.reduce((s, l) => s + l.commandes, 0), refus: lignes.reduce((s, l) => s + l.refus, 0),
   grainesAvecReglage: lignes.filter(l => l.commandes > 0).length, grainesDeuxCrans: lignes.filter(l => l.sousSeuil > 0 && l.sousSeuil < l.pouls).length,
