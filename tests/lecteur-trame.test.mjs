@@ -110,7 +110,8 @@ test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur
   // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 76 * n + 14580, '… au lot C2 du J3 : 76·N + 14 580') »
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 76 * n + 14964, … ; à I1b : 76·N + 14 964') »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 78 * n + 17412, … ; à I2 : 78·N + 17 412') »
-  assert.equal(t.byteLength, 78 * n + 17424, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(t.byteLength, 78 * n + 17424, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424'); »
+  assert.equal(t.byteLength, 78 * n + 17432, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 820 octets, au J1 59·N + 9 796 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 972 ; à I2 : 78·N + 17 420 ; à I2b : 78·N + 17 432');
   assert.deepEqual([0, 4, 8, 12, 16].map(a => o.getUint32(a, true)), [125, 2, W, H, 10]);
   const i = id(2, 3);
   assert.equal(o.getFloat32(20 + 16 * i + 4, true), f32(0.5 + 2 / 16), 'sat de (2, 3)');
@@ -136,12 +137,15 @@ test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur
   assert.equal(o.getInt32(1732 + 55 * n, true), 2, 'délié : n');
   assert.equal(o.getFloat32(1736 + 55 * n, true), 4.75, 'délié : x');
   assert.equal(o.getInt32(1740 + 55 * n + 12, true), 4800, 'objectif : fin');
-  assert.equal(o.getInt32(1756 + 55 * n + 4, true), 16, 'structure 0 : Artère');
-  assert.equal(o.getInt32(1756 + 55 * n + 20 + 16, true), 6, 'structure 1 : état');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getInt32(1756 + 55 * n + 4, true), 16, 'structure 0 : Artère'); »
+  assert.equal(o.getInt32(1764 + 55 * n + 4, true), 16, 'structure 0 : Artère');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getInt32(1756 + 55 * n + 20 + 16, true), 6, 'structure 1 : état'); »
+  assert.equal(o.getInt32(1764 + 55 * n + 20 + 16, true), 6, 'structure 1 : état');
   assert.equal(o.getFloat32(3036 + 55 * n + 20, true), 2, 'tronçon 0 : classe');
   assert.equal(o.getInt32(9180 + 55 * n + 16 + 4, true), 1, 'événement 1 : a1');
   assert.equal(o.getFloat32(9692 + 55 * n + 4 * 23, true), 9.5, 'lignes : L7 de M');
-  assert.equal(o.getFloat32(9788 + 55 * n + 4 * id(6, 4), true), f32(0.25 + 6 / 32), 'phi de (6, 4)');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getFloat32(9788 + 55 * n + 4 * id(6, 4), true), f32(0.25 + 6 / 32), 'phi de (6, 4)'); »
+  assert.equal(o.getFloat32(9796 + 55 * n + 4 * id(6, 4), true), f32(0.25 + 6 / 32), 'phi de (6, 4)');
 });
 
 test('fabrique : description refusée', () => {

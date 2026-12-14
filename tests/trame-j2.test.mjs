@@ -37,7 +37,8 @@ function expression(texte) {
   for (const terme of t.split('+')) {
     const m = /^(\d*)[·*×]?N$/.exec(terme);
     if (m) b += m[1] === '' ? 1 : Number(m[1]);
-    else if (terme === 'B') { a += 9788; b += 59; }
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « else if (terme === 'B') { a += 9788; b += 59; } »
+    else if (terme === 'B') { a += 9796; b += 59; }
     else if (/^\d+$/.test(terme)) a += Number(terme);
     else throw new Error(`expression illisible : « ${texte} »`);
   }
@@ -69,26 +70,32 @@ const MAILLES = [[2, 2], [4, 6], [104, 104], [114, 114], [120, 90], [60, 20], [1
 test('trame-j2 : 63·N + 13 812 octets (832 560 à 114 × 114, 695 220 à Éveil)', () => {
   for (const [W, H] of MAILLES) {
     const N = W * H, d = F.disposition(W, H);
-    assert.equal(d.champs[35].decalage, 63 * N + 13812, `${W} × ${H} : les champs du J2`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[35].decalage, 63 * N + 13812, `${W} × ${H} : les champs du J2`); »
+    assert.equal(d.champs[35].decalage, 63 * N + 13820, `${W} × ${H} : les champs du J2`);
     // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14580 » aux deux lignes
     // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » aux deux lignes
     // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « 78 * N + 17412 » aux deux lignes
-    assert.equal(F.tailleTrame(W, H), 78 * N + 17424, `${W} × ${H}`);
-    assert.equal(d.taille, 78 * N + 17424, `${W} × ${H}`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(W, H), 78 * N + 17424, `${W} × ${H}`); »
+    assert.equal(F.tailleTrame(W, H), 78 * N + 17432, `${W} × ${H}`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${W} × ${H}`); »
+    assert.equal(d.taille, 78 * N + 17432, `${W} × ${H}`);
   }
   assert.equal(F.disposition(114, 114).champs[35].decalage, 832560);
   assert.equal(F.disposition(104, 104).champs[35].decalage, 695220);
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « 1002276 » et « 836596 »
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 1002660 » et « 836980 »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois ; oublié au commit d'essai précédent) ; forme d'avant : « 1031100 » et « 861060 »
-  assert.equal(F.tailleTrame(114, 114), 1031112);
-  assert.equal(F.tailleTrame(104, 104), 861072);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031112); »
+  assert.equal(F.tailleTrame(114, 114), 1031120);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861072); »
+  assert.equal(F.tailleTrame(104, 104), 861080);
 });
 
 test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tableau du § 3.5', () => {
   const lignes = lireTableau(TABLEAU_J2);
   assert.equal(lignes.length, 16);
-  assert.deepEqual(expression('1 080 + B + 4N'), [1080 + 9788, 63]);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.deepEqual(expression('1 080 + B + 4N'), [1080 + 9788, 63]); »
+  assert.deepEqual(expression('1 080 + B + 4N'), [1080 + 9796, 63]);
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H;
     // (lot C2 du J3 : 38 champs avec ceux de l'acte II ; forme d'avant : « assert.equal(d.champs.length, 35, '35 champs') »)
@@ -112,7 +119,8 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
       assert.equal(p0, c.decalage + c.longueur, `${nom} : les parties remplissent le champ`);
     }
     // les 19 champs du J1 gardent leurs décalages : le champ 20 commence à B
-    assert.equal(d.champs[19].decalage, 9788 + 59 * N);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[19].decalage, 9788 + 59 * N); »
+    assert.equal(d.champs[19].decalage, 9796 + 59 * N);
     // (lot C2 du J3 : le champ 36 suit le champ 35 ; forme d'avant : « assert.equal(d.champs[34].decalage +
     // d.champs[34].longueur, d.taille, 'la trame finit avec le champ 35') »)
     assert.equal(d.champs[34].decalage + d.champs[34].longueur, d.champs[35].decalage, 'le champ 36 suit le champ 35');

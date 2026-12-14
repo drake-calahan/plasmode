@@ -31,7 +31,8 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     // `${nom} : fin de la trame`) » : le champ 45 finit à 78·N + 17 412, où commence le champ 46
     assert.equal(d.champs.length, 46, `${nom} : 46 champs`);
     const attendu = [
-      [39, 'relations', 76 * N + 14964, 304, [['relations', 'Int32', 4, 19]]],
+      // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [39, 'relations', 76 * N + 14964, 304, [['relations', 'Int32', 4, 19]]], »
+      [39, 'relations', 76 * N + 14972, 304, [['relations', 'Int32', 4, 19]]],
       [40, 'phage', 76 * N + 15268, N, [['phage', 'Uint8', N, 1]]],
       [41, 'sitesOrgane', 77 * N + 15268, 2048, [['sitesOrgane', 'Int32', 32, 16]]],
       [42, 'ambitions', 77 * N + 17316, 32, [['ambitions', 'Int32', 1, 8]]],
@@ -48,9 +49,12 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
       assert.equal(c.decalage % 4, 0, `${nom}, champ ${numero} : aligné sur 4`);
       assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), parties, `${nom}, champ ${numero} : parties`);
     }
-    assert.equal(d.champs[44].decalage + d.champs[44].longueur, 78 * N + 17412, `${nom} : le champ 45 finit à 78·N + 17 412`);
-    assert.equal(d.champs[45].decalage, 78 * N + 17412, `${nom} : le champ 46 commence là`);
-    assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[44].decalage + d.champs[44].longueur, 78 * N + 17412, `${nom} : le champ 45 finit à 78·N + 17 412`); »
+    assert.equal(d.champs[44].decalage + d.champs[44].longueur, 78 * N + 17420, `${nom} : le champ 45 finit à 78·N + 17 420`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[45].decalage, 78 * N + 17412, `${nom} : le champ 46 commence là`); »
+    assert.equal(d.champs[45].decalage, 78 * N + 17420, `${nom} : le champ 46 commence là`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // colonnes

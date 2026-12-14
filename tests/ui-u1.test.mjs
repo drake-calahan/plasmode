@@ -7,12 +7,13 @@ import { readFileSync } from 'node:fs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { disposition, creerHud, STYLE, bandeau, modeleHud } from '../src/interface/hud.js';
-import { creerCamera } from '../src/interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
+import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { echelleEcran, taillesEcran } from '../src/interface/echelle.js';
-import { policeToile } from '../src/interface/lentilles.js';
+import { policeToile, scene } from '../src/interface/lentilles.js';
 
 // U1-1 (125 e ; audit § 3.3, D10). Mutations qui doivent faire échouer l'essai : l'échelle non arrondie au vingtième ;
 // le portrait mis à l'échelle ; les boutons à 76 px (56 × 1,35 arrondi) au lieu du pas de 8 ; une place qui garde sa
@@ -168,4 +169,45 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 114, hauteur: 114 }), disposition: d2 }));
   assert.doesNotMatch(o.className, /\bu1\b/);
   assert.ok(!visible(role(o, 'objectif-but')));
+});
+
+// ---------------------------------------------------------------- U1-3 la cible de l'objectif (champ 14)
+
+// U1-3 (décision 125 b ; audit D1). Mutations qui doivent faire échouer l'essai : OB_GISEMENT écrit en numéro de 1 à n
+// (g au lieu de g − 1) ; −1 oublié hors de relie et tenir ; OB_ETAPE compté aux fenêtres passées (fin de fenêtre) au
+// lieu des prélèvements passés ; l'anneau posé sur le premier flocon révélé au lieu du gisement visé ; l'anneau absent
+// quand le gisement n'est encore qu'une tache floue.
+test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) et OB_ETAPE (prélèvements passés) ; la trame grandit de 8 octets', () => {
+  assert.equal(F.OB_GISEMENT, 4); assert.equal(F.OB_ETAPE, 5);
+  const d = F.disposition(104, 104), c14 = d.champs[13];
+  assert.deepEqual([c14.numero, c14.nom, c14.longueur], [14, 'objectif', 24]);
+  assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 072 + 8 octets');
+  assert.equal(F.tailleTrame(114, 114), 1031120);
+  const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
+  assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
+  assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');
+  assert.deepEqual(ob('contact', 1).slice(4), [-1, -1], 'Premier contact : pas de gisement visé');
+  assert.deepEqual(ob('eveil', 1).slice(4), [-1, -1], 'Éveil : pas de gisement visé');
+  // au tic 3 699 du Scripté (graine 1) : le prélèvement du tic 3 599 est passé (le champ 26 ne le porte pas, U1-2)
+  assert.equal(ob('detour', 3700, true)[5], 1);
+  assert.equal(ob('detour', 3500, true)[5], 0);
+  const b = bandeau(vueDuLieu('detour', 3700, true), 0, { j2: true }).panneau;
+  assert.equal(b.etape, 'Prélèvements : 1 sur 2'); assert.deepEqual({ ...b.pastilles }, { faites: 1, total: 2 });
+});
+
+test('U1-3 : sur la toile, l\'anneau or et l\'étiquette « Objectif · flocon riche » sur le centre du gisement visé, dès le tic 0 (tache floue), rayon 34 px à e = 1 et 40 px à e = 1,35', () => {
+  const v = vueDuLieu('detour', 1), camera = creerCamera({ largeur: 114, hauteur: 114, j2: true });
+  redimensionner(camera, 823, 707); poserBoite(camera, { cx: 57, cy: 57, rayon: 55 });
+  // le gisement 3 n'est qu'une tache floue au début : son centre est celui de la tache (champ 8)
+  let cx = null, cy = null;
+  for (let r = 0; r < v.taches.length / 5; r++) if (v.taches[5 * r] === 3) { cx = v.taches[5 * r + 1]; cy = v.taches[5 * r + 2]; }
+  assert.notEqual(cx, null, 'la tache floue du gisement 3 au tic 0');
+  const s = scene(v, {}, camera), p = versEcran(camera, cx + 0.5, cy + 0.5);
+  assert.ok(s.objectif, 'l\'anneau de l\'objectif');
+  assert.ok(Math.abs(s.objectif.x - p.x) < 1 && Math.abs(s.objectif.y - p.y) < 1, `centre ${s.objectif.x}, ${s.objectif.y} contre ${p.x}, ${p.y}`);
+  assert.equal(s.objectif.r, 34); assert.equal(s.objectif.texte, 'Objectif · flocon riche');
+  assert.equal(scene(v, {}, camera, { echelle: 1.35 }).objectif.r, 40);
+  // sans gisement visé (Premier contact) : pas d'anneau
+  assert.equal(scene(vueDuLieu('contact', 1), {}, camera).objectif, null);
+  for (const t of ['Objectif · flocon riche']) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
 });
