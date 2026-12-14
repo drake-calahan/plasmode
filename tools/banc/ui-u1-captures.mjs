@@ -85,9 +85,9 @@ export const TEXTES = `(() => {
 // Le relevé des seuils (décisions 125 e et 127 a), dans la page : la plus petite taille de police d'un texte montré (et
 // son texte), les textes coupés (un élément montré qui porte un texte direct et dont scrollWidth dépasse clientWidth de
 // plus de 1 px, ou scrollHeight clientHeight quand il cache ce qui déborde) et les rectangles des places du bandeau
-// montrées (data-role : objectif, menace, addition, alterne, tresor, carnet, et les boutons de coin), que chevauchements()
+// montrées (data-role : objectif, menace, economie, legende, addition, alterne, tresor, carnet, et les boutons de coin), que chevauchements()
 // compare sous Node.
-export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page']);
+export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page']);
 export const RELEVE = `(() => {
   const visible = e => { if (!e.getClientRects().length) return false; for (let x = e; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.opacity === '0' || s.display === 'none') return false; } return true; };
   let min = Infinity, minTexte = '';
