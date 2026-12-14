@@ -45,6 +45,7 @@ import { creerEnregistrement } from './enregistrement.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
+import { masqueMurs } from '../peau/murs.js';
 import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
@@ -77,13 +78,16 @@ const maintenant = () => performance.now();
 /**
  * GL, SimPeau, pilote et rendu pour une maille W × H, sur `canvas`. ech : l'échelle des agents (src/v2/demo.js).
  * Rend { gl, sim, peau, ren, E, pas(), dessiner(temps), boite } ; boite : la boîte ronde des murs { cx, cy, rayon } (cellules).
+ * murs : (lot P1, décision 122 a) le masque des murs intérieurs de la trame (masqueMurs, src/peau/murs.js), que la peau
+ * dessine en rocher ; null : aucun (la mesure du banc, les scènes sans lieu).
  */
-export function creerMoteur({ canvas, W, H, graine = 1, ech = 0.9, cran = CRAN, profil = PROF, boite }) {
+export function creerMoteur({ canvas, W, H, graine = 1, ech = 0.9, cran = CRAN, profil = PROF, boite, murs = null }) {
   const AG = profil.agents[cran];
   const gl = createGL(canvas);
   setWorldSize(W * CELL, H * CELL);
   const sim = new SimPeau(gl, AG[0], AG[1], 1.5, { W, H, cell: CELL, finesse: num('fin', AG[2] / ech) });
   const peau = new Peau({ W, H, cell: CELL, agents: sim.N, finesse: sim.finesse, graine, ech });
+  if (murs !== null) sim.setMurs(murs);
   const ren = new Renderer(gl, canvas, { peau: true });
   ren.setLite(profil.lite); ren.bloomMips = profil.bloomMips;
   ren.deep.set([0.26, 0.09, 0.00]); ren.mid.set([1.00, 0.60, 0.05]); ren.hot.set([1.00, 0.95, 0.62]);   // l'or de la v1
@@ -355,7 +359,9 @@ async function demarrer() {
     if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
   }
   ajusterToile();
-  const M = creerMoteur({ canvas: toile, W, H, graine: FIL ? graine : P.graine, ech, boite });
+  // (lot P1, décision 122 a) les murs intérieurs de la trame du tic 0, dessinés en rocher par la peau ; refaits à la reprise
+  const masque = new Uint8Array(W * H);
+  const M = creerMoteur({ canvas: toile, W, H, graine: FIL ? graine : P.graine, ech, boite, murs: masqueMurs(vue, masque) });
   M.ren.resize();
   const peau = M.peau, adaptateur = creerAdaptateur(W, H);
   // l'affichage courbé de la peau, pour la surcouche, la sélection et les gestes (camera.js)
@@ -481,6 +487,7 @@ async function demarrer() {
     P = R; net = true; controleAJour = false;
     avancerPartie(P, 0);
     if (!prendre()) { avancerPartie(P, 1, { auDela }); prendre(); }
+    M.sim.setMurs(masqueMurs(vue, masque));   // (lot P1, décision 122 a) les murs de la partie reprise
     peau.tic(adaptateur.remplir(vue), true); net = false;
   }
   function commencer() {
@@ -748,6 +755,44 @@ async function demarrer() {
     /** Vide les mesures (le banc mesure à partir d'un instant choisi). */
     vider() { for (const k in S) S[k].vider(); secondes.length = 0; },
     capture() { M.dessiner(temps); return toile.toDataURL('image/jpeg', 0.9); },
+    /**
+     * (Lot P1, décision 122 b) Le relevé des murs à l'écran, à la cellule près : la composition est dessinée deux fois au même
+     * instant, avec les murs puis sans eux (la texture vidée, puis remise) ; au centre affiché de chaque cellule de la maille
+     * qui tombe dans la toile, l'écart de couleur entre les deux images (moyenne des trois canaux, de 0 à 1). Rend
+     * `{ W, H, toile, seuil, murs, vus, manques, enTrop, hors }` (et `ecarts`, l'écart de chaque cellule, −1 hors de la toile,
+     * sur demande) : `murs` le nombre de cellules du masque dans la toile, `vus` celles dont l'écart dépasse `seuil`,
+     * `manques` (mur sans écart) et `enTrop` (écart hors d'un mur) en listes [x, y, écart, bord] (`bord` : une des quatre
+     * voisines est de l'autre sorte, mur contre non-mur), `hors` les cellules hors de la toile. Le seuil de 0,01 (un écart
+     * de 1 %) : relevé du lot P1, lot-p1.md § 2. Diagnostic de banc : rien n'en est lu par le jeu.
+     */
+    releveMurs(seuil = 0.01, { ecarts = false } = {}) {
+      const gl = M.gl, w = toile.width, h = toile.height, A = new Uint8Array(w * h * 4), B = new Uint8Array(w * h * 4);
+      M.dessiner(temps); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, A);
+      M.sim.setMurs(new Uint8Array(W * H));
+      M.dessiner(temps); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, B);
+      M.sim.setMurs(masqueMurs(vue, masque));
+      M.dessiner(temps);
+      const k = w / camera.largeurEcran, mg = camera.marges;
+      const ux = mg.gauche + (camera.largeurEcran - mg.gauche - mg.droite) / 2, uy = mg.haut + (camera.hauteurEcran - mg.haut - mg.bas) / 2;
+      const r = { W, H, toile: [w, h], seuil, murs: 0, vus: 0, manques: [], enTrop: [], hors: 0 };
+      const E = ecarts ? new Array(W * H).fill(-1) : null;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const p = camera.ondes.versAffiche(x + 0.5, y + 0.5);
+        const sx = Math.round((ux + (p[0] - camera.cx) * camera.echelle) * k), sy = Math.round((uy + (p[1] - camera.cy) * camera.echelle) * k);
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) { r.hors++; continue; }
+        const o = ((h - 1 - sy) * w + sx) * 4, e = (Math.abs(A[o] - B[o]) + Math.abs(A[o + 1] - B[o + 1]) + Math.abs(A[o + 2] - B[o + 2])) / (3 * 255);
+        if (E !== null) E[y * W + x] = +e.toFixed(4);
+        const i = y * W + x, mur = masque[i] === 255, vu = e > seuil;
+        const bord = (x > 0 && masque[i - 1] !== masque[i]) || (x < W - 1 && masque[i + 1] !== masque[i])
+          || (y > 0 && masque[i - W] !== masque[i]) || (y < H - 1 && masque[i + W] !== masque[i]);
+        if (mur) r.murs++;
+        if (vu && mur) r.vus++;
+        if (mur && !vu) r.manques.push([x, y, +e.toFixed(4), bord]);
+        if (!mur && vu) r.enTrop.push([x, y, +e.toFixed(4), bord]);
+      }
+      if (E !== null) r.ecarts = E;
+      return r;
+    },
     /**
      * J1-21 : `n` images enchaînées sans tic, chacune un pas de peau, la composition, l'attente de la carte (lecture d'un
      * pixel : la carte a fini la composition), la surcouche 2D et le HUD. Rend en ms, par image : { image: { moy, p99, pire }

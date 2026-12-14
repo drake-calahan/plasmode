@@ -981,6 +981,9 @@ export class SimPeau {
     this.dentelle = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);    // présence, amplitude de veine, niveau, présence du tissu
     this.onde = tex(gl, this.W, this.H, gl.R32F, gl.RED, F, NEAR);          // distance de l'onde du pouls (unités)
     this.forme = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, NEAR);      // peau par souche : organisme (R) et souche (G) de chaque cellule
+    // (lot P1 du J3, décision 122 a) les murs intérieurs (src/peau/murs.js, masqueMurs : 255 sur un mur, 0 ailleurs), filtrés :
+    // le bord d'un mur passe à mi-chemin entre deux cellules ; la composition de la peau y pose la roche de la v1
+    this.murs = tex(gl, this.W, this.H, gl.R8, gl.RED, UB, LIN);
     this.Ppeau = null;                        // les nombres du pas du pilote (peau.P) : la composition y lit la peau par souche
     // le champ, dans le plan affiché, à LK texels par cellule (deux cibles : voir PEAU_CHAMP_FS), refait à chaque tic
     this.LK = 4; this.LW = this.W * this.LK; this.LH = this.H * this.LK;
@@ -1014,6 +1017,18 @@ export class SimPeau {
     for (const f of [this.trail.a.f, this.trail.b.f, this.champ.f]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.version = -1;
+  }
+
+  // (lot P1 du J3, décision 122 a) les murs intérieurs de la maille (masqueMurs : W × H octets), envoyés au chargement d'un lieu
+  // et à chaque reprise (principal.js), jamais par tic : les murs ne changent pas en cours de partie. Une ligne de W octets
+  // n'est pas toujours alignée sur 4 : l'alignement passe à 1 le temps de l'envoi
+  setMurs(masque) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.murs);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RED, gl.UNSIGNED_BYTE, masque);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 
   // envoie les textures du pilote si elles ont changé (une fois par tic logique : 4 × W × H texels, plus l'onde), puis refait le champ
