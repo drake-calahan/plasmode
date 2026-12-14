@@ -148,6 +148,35 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   }
 });
 
+// m1 de la contre-épreuve d'u1a (contre-u1a.md § 4) : le jeu reprend la même sortie d'un lieu à l'autre (modeleHud et sa
+// sortie, principal.js), et le panneau Objectif est repris avec elle ; les essais ci-dessus passaient une sortie neuve à
+// chaque appel. Mutation qui doit faire échouer l'essai : M3, la remise à zéro de l'étape et des pastilles ôtée de
+// panneauDans (Premier contact garderait « Prélèvements : 1 sur 2 » du Détour).
+test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier contact puis La lampe : étape vide, pastilles à 0', () => {
+  const vd = vueDuLieu('detour', 3700, true), vc = vueDuLieu('contact', 600), vl = vueDuLieu('lampe', 600);
+  // par bandeau(), la sortie passée à chaque appel
+  const s = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null };
+  assert.equal(bandeau(vd, 0, { j2: true }, s).panneau.etape, 'Prélèvements : 1 sur 2');
+  assert.deepEqual({ ...s.panneau.pastilles }, { faites: 1, total: 2 });
+  for (const [nom, v] of [['Premier contact', vc], ['La lampe', vl]]) {
+    const p = bandeau(v, 0, { j2: true }, s).panneau;
+    assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`);
+    assert.deepEqual({ ...p.pastilles }, { faites: 0, total: 0 }, `${nom} : les pastilles du Détour sont restées`);
+  }
+  // par modeleHud et le DOM, comme le jeu : une sortie gardée d'une image à l'autre
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), d = hud.disposer(823, 707, { u1: true });
+  const camera = creerCamera({ largeur: 114, hauteur: 114 }), sortie = modeleHud({ vue: vd, etat: {}, camera, disposition: d });
+  hud.image(sortie);
+  const o = role(document.body, 'objectif');
+  assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 1 sur 2');
+  hud.image(modeleHud({ vue: vc, etat: {}, camera, disposition: d }, sortie));
+  assert.equal(sortie.bandeau.panneau.etape, '', 'Premier contact, la sortie reprise : l\'étape du Détour est restée');
+  assert.deepEqual({ ...sortie.bandeau.panneau.pastilles }, { faites: 0, total: 0 });
+  assert.ok(!visible(role(o, 'objectif-etape')) || role(o, 'objectif-etape').textContent === '', 'Premier contact : pas d\'étape au panneau');
+  assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).filter(visible).length, 0, 'Premier contact : pas de pastille');
+});
+
 test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, mot « Objectif », but en gros, pastilles, barre) ; les deux lignes d\'avant cachées', () => {
   const document = creerDocument(), controle = { bouton: () => true };
   const hud = creerHud({ document, racine: document.body, controle });
