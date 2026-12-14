@@ -666,3 +666,92 @@ test('U1-6 : sous u1, la ligne du carnet se tait quand une feuille ou une questi
   const m0 = modeleHud({ vue: v, etat: { feuille: { genre: 'coeur', rang: 0 } }, ligne, camera: cam, disposition: d0 });
   assert.ok(m0.carnet && m0.carnet.place.y + m0.carnet.place.h <= d0.places.puces.y, 'sans u1 : au-dessus des puces, comme avant');
 });
+
+// ---------------------------------------------------------------- U1-8 la légende de lentille
+
+// (Lot U1b, U1-8 ; audit-design.md D4, L2, maquette detour-3-flux-joueur-1400) Tant qu'une lentille est allumée (acte I,
+// paysage : u1), une légende : « Lentille Flux », « Ce que portent tes veines », trois rangées (échantillon de plaque et
+// sens) ; la Solidité : « Lentille Solidité », « Ce qui tombe si on coupe ici ». Elle reste les 10 premières secondes de
+// chaque allumage (DUREE_LEGENDE), puis se replie en une ligne (« Flux », « Solidité ») qu'un toucher rouvre (10 s de
+// plus). Place : en 1400 × 966, au coin bas droit au-dessus des boutons (x 1072, 316 px, bas à H − 2 × BOUTON − 8) ; en
+// 823 × 707, à gauche au-dessus du bouton Lentille (x 8, 262 px), son bas au-dessus du carnet (le coin droit n'a pas la
+// place à côté du carnet). Mutations qui doivent faire échouer l'essai : la légende montrée sans lentille ; jamais repliée ;
+// repliée dès l'allumage ; le repli gardé à un nouvel allumage ; le toucher sans effet ; la place sur le carnet en 823.
+import * as HUD from '../src/interface/hud.js';
+const rouvrirLegende = m => HUD.rouvrirLegende(m);
+
+test('U1-8 : les textes de la légende (Flux, Solidité) passent le relevé du lexique', () => {
+  const L = TE.LEGENDES_LENTILLE;
+  assert.ok(L && Object.isFrozen(L), 'LEGENDES_LENTILLE, gelée, dans textes/eveil.js');
+  assert.deepEqual({ titre: L[1].titre, ligne: L[1].ligne, repli: L[1].repli }, { titre: 'Lentille Flux', ligne: 'Ce que portent tes veines', repli: 'Flux' });
+  assert.deepEqual(L[1].rangs.map(r => [...r]), [['1 256 S', 'ce qui reste dans un flocon'], ['3', 'S par pouls dans la veine'], ['+ 28 S', 'Revenu du dernier pouls, sous le cœur']]);
+  assert.deepEqual({ titre: L[2].titre, ligne: L[2].ligne, repli: L[2].repli }, { titre: 'Lentille Solidité', ligne: 'Ce qui tombe si on coupe ici', repli: 'Solidité' });
+  for (const k of [1, 2]) for (const t of [L[k].titre, L[k].ligne, L[k].repli, ...L[k].rangs.map(r => `${r[0]} : ${r[1]}`)]) {
+    const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m));
+  }
+});
+
+test('U1-8 : la légende existe si et seulement si une lentille est allumée ; repliée après 10 s de chaque allumage ; un toucher la rouvre', () => {
+  assert.equal(HUD.DUREE_LEGENDE, 10, 'DUREE_LEGENDE, dans hud.js');
+  assert.equal(typeof HUD.rouvrirLegende, 'function', 'rouvrirLegende, dans hud.js');
+  const v = vueDuLieu('detour', 1), cam = creerCamera({ largeur: v.W, hauteur: v.H });
+  const d = disposition(823, 707, { j2: true, u1: true });
+  const m = modeleHud({ vue: v, etat: { lentille: 0 }, temps: 0, camera: cam, disposition: d });
+  const voir = (lentille, temps) => modeleHud({ vue: v, etat: { lentille }, temps, camera: cam, disposition: d }, m).legende;
+  assert.equal(m.legende, null, 'sans lentille, pas de légende');
+  let l = voir(1, 100);
+  assert.ok(l, 'Flux allumée : la légende');
+  assert.equal(l.titre, 'Lentille Flux'); assert.equal(l.rangs.length, 3); assert.equal(l.replie, false);
+  assert.equal(voir(1, 109.9).replie, false, 'les 10 premières secondes');
+  assert.equal(voir(1, 110).replie, true, 'repliée après 10 s');
+  assert.equal(voir(1, 110).repli, 'Flux');
+  rouvrirLegende(m);
+  assert.equal(voir(1, 111).replie, false, 'un toucher la rouvre');
+  assert.equal(voir(1, 120.9).replie, false);
+  assert.equal(voir(1, 121).replie, true, '10 s après le toucher, repliée');
+  l = voir(2, 122);
+  assert.equal(l.titre, 'Lentille Solidité'); assert.equal(l.replie, false, 'un nouvel allumage : dépliée');
+  assert.equal(voir(0, 123), null, 'éteinte : rien');
+  assert.equal(voir(1, 130).replie, false, 'rallumée : dépliée');
+  // sans u1 (portrait, acte II) : pas de légende
+  assert.equal(modeleHud({ vue: v, etat: { lentille: 1 }, temps: 0, camera: cam, disposition: disposition(823, 707, { j2: true }) }).legende, null);
+});
+
+test('U1-8 : la place de la légende — 1400 × 966 au coin bas droit (x 1072, 316 px) ; 823 × 707 à gauche (x 8, 262 px) au-dessus du carnet ; sans rien couvrir', () => {
+  const P = disposition(823, 707, { j2: true, u1: true }).places, Q = disposition(1400, 966, { j2: true, u1: true }).places;
+  assert.ok(P.legende && Q.legende, 'places.legende');
+  assert.deepEqual([Q.legende.x, Q.legende.l, Q.legende.y + Q.legende.h], [1072, 316, 966 - 2 * 72 - 8]);
+  assert.deepEqual([P.legende.x, P.legende.l, P.legende.y + P.legende.h], [8, 262, P.carnet.y - 8]);
+  for (const X of [P, Q]) for (const nom of ['carnet', 'objectif', 'menace', 'economie', ...BOUTONS_COIN]) if (X[nom]) assert.ok(!recouvre(X.legende, X[nom]), nom);
+  assert.equal(disposition(823, 707, { j2: true }).places.legende, undefined, 'sans u1 : pas de place');
+});
+
+test('U1-8 : le DOM — la légende ancrée par son bas, ses rangées, son repli en une ligne ; un toucher la rouvre', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const d = hud.disposer(1400, 966, { u1: true }); ecran.disposer(1400, 966, { u1: true });
+  const v = vueDuLieu('detour', 1), cam = creerCamera({ largeur: v.W, hauteur: v.H });
+  const m = modeleHud({ vue: v, etat: { lentille: 1 }, temps: 0, camera: cam, disposition: d });
+  hud.image(m);
+  const G = role(document.body, 'legende');
+  assert.ok(G && visible(G), 'la légende');
+  assert.equal(G.style.left, '1072px'); assert.equal(G.style.bottom, `${966 - (d.places.legende.y + d.places.legende.h)}px`);
+  assert.equal(G.style.width, '316px');
+  assert.equal(role(G, 'legende-titre').textContent, 'Lentille Flux');
+  assert.equal(role(G, 'legende-ligne').textContent, 'Ce que portent tes veines');
+  const rangs = chercher(G, x => x.getAttribute && x.getAttribute('data-role') === 'legende-rang');
+  assert.deepEqual(rangs.filter(visible).map(r => r.textContent), ['1 256 Sce qui reste dans un flocon', '3S par pouls dans la veine', '+ 28 SRevenu du dernier pouls, sous le cœur']);
+  assert.ok(!visible(role(G, 'legende-repli')));
+  // repliée : une ligne
+  hud.image(modeleHud({ vue: v, etat: { lentille: 1 }, temps: 10, camera: cam, disposition: d }, m));
+  assert.ok(visible(role(G, 'legende-repli')) && role(G, 'legende-repli').textContent === 'Flux');
+  assert.ok(!visible(role(G, 'legende-titre')) && !visible(role(G, 'legende-ligne')), 'le reste caché');
+  // un toucher la rouvre
+  G.declencher('click');
+  hud.image(modeleHud({ vue: v, etat: { lentille: 1 }, temps: 11, camera: cam, disposition: d }, m));
+  assert.ok(visible(role(G, 'legende-titre')), 'rouverte');
+  // éteinte : cachée
+  hud.image(modeleHud({ vue: v, etat: { lentille: 0 }, temps: 12, camera: cam, disposition: d }, m));
+  assert.ok(!visible(G));
+  for (const sel of ['.hud .legende', 'rgba(12, 12, 10, 0.86)']) assert.ok(STYLE.includes(sel), sel);
+});
