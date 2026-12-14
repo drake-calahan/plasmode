@@ -13,7 +13,9 @@
 // remplacement par le glisser puis l'épingle choisie dans la question ; Lever et Poussée ici par la feuille de l'épingle ;
 // Rétracter par la feuille de la structure ; le cran par le bouton Pouls ; la coupe d'un pont par [Trancher] dans sa
 // feuille, une autre coupe par la Lame armée et un glisser ; la Morsure par un glisser relâché sur une cellule d'Azur à 2
-// cellules au moins de son bord (décision 90 c) ; Traiter par sa feuille ; la pioche par la carte puis [Prendre]. Chaque
+// cellules au moins de son bord (décision 90 c) ; Traiter par sa feuille ; la pioche par la carte puis [Prendre], ou
+// [Passer] (lot I3b) ; vouer, fermer et ouvrir par la feuille du site ou de l'organe, le Soin par [Nourrir d'abord] (lot
+// I3b, décision 106 h). Chaque
 // acte à fantôme est confirmé par [Confirmer] quand le fantôme est celui voulu (sinon annulé, et le geste refait, 3 fois au
 // plus) ; un toucher qui ouvre la loupe est suivi d'un toucher sur l'image de la cible dans la loupe ; une feuille ouverte
 // sur une autre cible que la voulue passe par ses puces, puis est fermée et le toucher refait (3 fois au plus) ; un Appel
@@ -21,7 +23,7 @@
 import { observer } from '../observer.js';
 import { versEcran } from '../camera.js';
 import { LOIN } from '../vue-ecran.js';
-import { JOUEUR } from '../lecteur-trame.js';
+import { JOUEUR, VOCATIONS_SITE } from '../lecteur-trame.js';
 import { decide } from './scripte.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from './politiques-ecran.js';
 import { CRANS_RETENUE } from '../textes/acte2.js';
@@ -34,16 +36,23 @@ export const NOTIONS_COMMANDES = Object.freeze({
   appeler: 'appel', remplacer: 'appel', rappeler: 'appel', couper: 'coupe', regler: 'cran', rendre: 'rendre', pousser: 'poussee',
   mordre: 'morsure', traiter: 'traiter',
   // (J3, lot I2b, partie 5 § 5.3) l'acte II : les notions de la partie 4 (provisoires) ; deplacerCoeur est l'identifiant
-  // du code (DA-9) ; ambition se lit « aide ambition » (DA-8). Les gestes de vouer, fermer, ouvrir, accepter, ambition et
-  // exprimer viennent avec leurs écrans (lots I3 et I4).
+  // du code (DA-9) ; ambition se lit « aide ambition » (DA-8). Les gestes de vouer, fermer et ouvrir sont venus au lot I3b
+  // (jouerJ2 ; vouer porte la notion de sa carte, notionCommande) ; ceux d'accepter, ambition et exprimer viennent avec
+  // leurs écrans (lot I4).
   retenue: 'retenue', vouer: 'citerne', fermer: 'sphincter', ouvrir: 'sphincter', deplacerCoeur: 'deplacerCoeur',
   accepter: 'troc', ambition: 'ambition', exprimer: 'exprimer',
 });
 /** La notion d'une commande (son type) ; null pour une commande sans notion. */
 export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
 // la notion d'un réglage : le cran, la Curiosité ou la Garde, selon ce qu'il règle
+// (lot I3b, décision 90 e, comme NOTION_DE_COMMANDE de tools/arene-acte2.mjs) vouer porte la notion de sa carte (une
+// vocation : citerne, bouche, sphincter…) ; l'Appel de soin, la notion soin
 const notionCommande = c => (c.type === 'regler' && (c.curiosite !== undefined || c.reglage === 'curiosite') ? 'curiosite'
-  : c.type === 'regler' && (c.garde !== undefined || c.reglage === 'garde') ? 'garde' : notionDe(c.type));
+  : c.type === 'regler' && (c.garde !== undefined || c.reglage === 'garde') ? 'garde'
+    : c.type === 'vouer' && typeof c.carte === 'string' ? c.carte
+      : c.type === 'appeler' && c.typeAppel === 'soin' ? 'soin' : notionDe(c.type));
+// (lot I3b) le nom de la carte de code `code` (champ 41 : le code de la vocation, VOCATIONS_SITE)
+const NOMS_CARTES = Object.freeze(Object.fromEntries(Object.entries(VOCATIONS_SITE).map(([n, c]) => [c, n])));
 
 /** Au plus 2 Appels à la fois ; le meilleur candidat remplace l'épingle la plus faible s'il la dépasse d'au moins 50 %. */
 export const APPELS_MAX = 2, MARGE_REMPLACEMENT = 1.5;
@@ -249,11 +258,30 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   }
   const bouton = (nom, k, v) => { joues.push({ genre: 'bouton', nom }); return controle.bouton(nom, k, v); };
 
+  // (lot I3b) le site de rang `rang` du champ 41 (observer().acte2.sites), ou null
+  const siteDeRang = (o, rang) => (o.acte2 ? o.acte2.sites.find(s => s.rang === rang) ?? null : null);
+  // (lot I3b) le site d'une décision de soin : `site` (le rang de sa ligne du champ 41) ; sans `site`, celui dont la place
+  // est la plus proche de (x, y), à égalité le plus petit rang (Choix du lot I3b) ; null sans site
+  function siteSoin(o, d) {
+    if (Number.isInteger(d.site)) return siteDeRang(o, d.site);
+    let m = null, dm = Infinity;
+    for (const s of o.acte2 ? o.acte2.sites : []) {
+      const e = (s.x - d.x) * (s.x - d.x) + (s.y - d.y) * (s.y - d.y);
+      if (e < dm) { dm = e; m = s; }
+    }
+    return m;
+  }
+
   /** Joue la commande `d` par gestes (J2) ; `o` : la sortie d'observer() de la décision. Rend vrai si elle est soumise. */
   function jouerJ2(d, o) {
     const C = o.carte;
     switch (d.type) {
       case 'appeler': {
+        // (lot I3b) l'Appel de soin : [Nourrir d'abord] sur la feuille du site (siteSoin)
+        if (d.typeAppel === 'soin') {
+          const s = siteSoin(o, d);
+          return s !== null && ouvrirFeuille(s.x, s.y, f => f.genre === 'site' && f.numero === s.rang) && bouton('nourrir');
+        }
         // décision 90 (a) : un toucher sur une cellule de son corps qui porte le gisement ; sinon (ou s'il ouvre une
         // feuille), un glisser depuis le corps ; 3 essais
         const avant = controle.etat().appels, de = departJ2(C, d.x, d.y);
@@ -339,8 +367,24 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
         }
         return bouton(d.acte) && confirmer(f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte);
       }
+      // (lot I3b) Passer : [Passer] de la pioche passable (1 toucher) ; sinon la carte, puis [Prendre]
       case 'pioche':
+        if (d.passer === true) return bouton('passer');
         return bouton('carte', d.carte) && bouton('prendre');
+      // (lot I3b, § 3.1) vouer : toucher la place du site (sa feuille), la carte de ce nom parmi celles de sa ligne du champ
+      // 41, [Confirmer] si le fantôme est celui voulu
+      case 'vouer': {
+        const s = siteDeRang(o, d.site), k = s === null ? -1 : s.cartes.findIndex(c => NOMS_CARTES[c] === d.carte);
+        if (k < 0 || !ouvrirFeuille(s.x, s.y, f => f.genre === 'site' && f.numero === d.site)) return false;
+        return bouton('vouer', k) && confirmer(f => f.type === 'vouer' && f.site === d.site && f.carte === d.carte);
+      }
+      // (lot I3b, § 3.1) fermer et ouvrir le Sphincter : toucher la place du site (la feuille de l'organe), [Fermer] ou
+      // [Ouvrir], [Confirmer]
+      case 'fermer': case 'ouvrir': {
+        const s = siteDeRang(o, d.site);
+        if (s === null || !ouvrirFeuille(s.x, s.y, f => f.genre === 'organe' && f.numero === d.site)) return false;
+        return bouton(d.type === 'fermer' ? 'fermerSphincter' : 'ouvrirSphincter') && confirmer(f => f.type === d.type && f.site === d.site);
+      }
       // (J3, lot I2b, partie 5 § 3.1) la Retenue : toucher la source du gisement (sa feuille), puis le bouton du cran
       case 'retenue': {
         const g = o.flocons.find(f => f.numero === d.gisement), nom = CRANS_RETENUE[d.cran];
