@@ -631,7 +631,8 @@ test('J2-01 : Morsure par la commande mordre sur l\'organisme 2, de souche 2 ou 
     for (let t = 0; t < 600; t++) { avancer(monde); if (a.couloir.some(v => ((v >> 2) & 1) === 1)) tics++; }
     assert.ok(tics > 500, `souche ${souche2} : couloir vers l'organisme 2 tracé (${tics} tics sur 600)`);
     assert.ok(a.etatJ2.evolution.morsure > 0, `souche ${souche2} : fait 6 (${a.etatJ2.evolution.morsure})`);
-    r.push([tics, a.etatJ2.evolution.morsure, b.etatJ2.prise]);
+    // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « b.etatJ2.prise »)
+    r.push([tics, a.etatJ2.evolution.morsure, b.etatJ2.prise[1]]);
   }
   assert.deepEqual(r[0], r[1], 'souche 2 et souche 3 : même partie');
 });

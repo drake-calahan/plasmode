@@ -121,7 +121,7 @@ test('estimateurs : Morsure — g_R = prise × 1 ou 0,5 ; g_V = 0,5 × Σ couloi
   // cellule du joueur ; φ du joueur 0,3 : sa propre force est nulle ; R = r0·m·paroi·(0,5 + s) = 1·1·1·(0,5 + 0,5) = 1
   for (const i of [at(10, 10), at(10, 11)]) monde.phi[0][i] = 1.3;
   for (const i of [at(11, 10), at(11, 11)]) { monde.phi[0][i] = 0.3; monde.sat[i] = 0.5; monde.provision[0][i] = 0.5; }
-  azur.etatJ2.prise = 40;
+  azur.etatJ2.prise[joueur.id] = 40;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 40 »)
   monde.contactN[at(10, 10)] = 7;   // une cellule d'Azur au contact tombe dans 7 pouls
   const { g: s, prix } = cas(monde, azur, { genre: G.morsure, cible: joueur.id, x: 11, y: 10 });
   pres(s[R], 40, 'g_R (× 1)');
@@ -185,7 +185,7 @@ test('estimateurs : coupe étrangère — g_R comme la Morsure ; g_E = e × cell
   bloc(monde, azur, 25, 20, 25, 20);
   bloc(monde, joueur, 20, 15, 30, 15);
   joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 15 * L + 20;
-  azur.etatJ2.prise = 10;
+  azur.etatJ2.prise[joueur.id] = 10;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 10 »)
   // le segment x = 25, y de 13 à 17 ôte (24..26, 15) ; (27..30, 15) sont déliées du cœur
   const { g: s, prix } = cas(monde, azur, { genre: G.coupeEtrangere, cible: joueur.id, x: 25, y: 13, x1: 25, y1: 17 });
   pres(s[E], 0.6 * 4, 'g_E'); pres(s[R], 5, 'g_R (× 0,5)');

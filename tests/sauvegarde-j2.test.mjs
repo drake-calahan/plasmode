@@ -291,12 +291,15 @@ test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700
 // Refondu au lot C1 du jalon 3 (J3-02 : les champs de l'acte II entrent dans l'état creux, version 4 ; les versions 1 à 3 se
 // relisent) ; la forme d'avant : « l'état creux est de version 3 … assert.equal(VERSION_CREUX, 3) … getUint32(4, true), 3,
 // 'versionEtat 3 à l'en-tête' ». La propriété éprouvée (sK gardé tel quel, l'empreinte ne le lit pas) est inchangée.
-test('J2-46 : l\'état creux est de version 4 (3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
-  assert.equal(VERSION_CREUX, 4);
+// Refondu au lot R5 du jalon 3 (décision 101 e : etatJ2.prise par paire, l'état creux passe à la version 5) ; la forme
+// d'avant : « l'état creux est de version 4 (3 avant l'acte II) … assert.equal(VERSION_CREUX, 4) … getUint32(4, true), 4,
+// 'versionEtat 4 à l'en-tête' ».
+test('J2-46 : l\'état creux est de version 5 (4 avant la prise par paire, 3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
+  assert.equal(VERSION_CREUX, 5);
   const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
   avancerPartie(P, 2700, { auDela: true });
   const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4 à l\'en-tête');
+  assert.equal(new DataView(tampon).getUint32(4, true), 5, 'versionEtat 5 à l\'en-tête');
   const R = restaurerPartie(LIEUX.contact, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 2700) });
   const a = mondeDe(P).travail.sK, b = mondeDe(R).travail.sK;
   assert.equal(b.length, a.length);
@@ -366,4 +369,26 @@ test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa 
   const tampon = new ArrayBuffer(tailleEtat(N)), n = copierEtat(N, tampon);
   const N2 = restaurerPartie({ ...LIEUX.contact, fin: 7200 }, tampon.slice(0, n), { queue: [] });
   assert.equal(mondeDe(N2).etat.lieu.fin, 6000);
+});
+
+// Décision 101 (e) du J3, lot R5 : `etatJ2.prise` devient par paire (5 nombres, indice = l'organisme qui a pris ; partie 2
+// § 2.7) et l'état creux passe à la version 5. Un état de version 4 ou moins porte un seul cumul, la matière que le joueur
+// a prise (décision 45 du J2 : seul le joueur y comptait) : il se relit à l'indice du joueur, et rien n'est perdu (même
+// empreinte que la partie d'où il vient). L'état de version 4 est fabriqué : la prise remise en un nombre, l'en-tête à 4.
+test('décision 101 (e) : un état de version 4, où la prise est un seul nombre, se relit à l\'indice du joueur, sans perte', () => {
+  const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
+  avancerPartie(P, 1500, { auDela: true });
+  const az = mondeDe(P).organismes[2], p = az.etatJ2.prise[1];
+  assert.ok(p > 0, `Azur a perdu du S au joueur (prise[1] = ${p})`);
+  assert.deepEqual([...az.etatJ2.prise].map((v, a) => (a === 1 ? 0 : v)), [0, 0, 0, 0, 0], 'seul le joueur a pris à Azur');
+  const e = empreintePartie(P), garde = az.etatJ2.prise;
+  az.etatJ2.prise = p;
+  const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
+  az.etatJ2.prise = garde;
+  new DataView(tampon).setUint32(4, 4, true);
+  const R = restaurerPartie(LIEUX.contact, tampon.slice(0, nb), { queue: d.journal.filter(x => x.tic >= 1500) });
+  assert.deepEqual([...mondeDe(R).organismes[2].etatJ2.prise], [0, p, 0, 0, 0], 'relue à l\'indice du joueur');
+  assert.equal(empreintePartie(R), e, 'même empreinte que la partie d\'où vient l\'état');
+  avancerPartie(P, 300, { auDela: true }); avancerPartie(R, 300, { auDela: true });
+  assert.equal(empreintePartie(R), empreintePartie(P), '300 tics plus loin');
 });

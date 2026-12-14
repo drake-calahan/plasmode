@@ -71,7 +71,8 @@ test('décision 45 : parametresCellule est installé par installerRegles (point 
 test('décision 45 : état neuf déclaré à sa valeur de chargement (source du fait 9, prise)', () => {
   const { monde, org } = place(0);
   assert.equal(org.etatJ2.evolution.exploration, 0, 'evolution.exploration : 0 à la création');
-  assert.equal(org.etatJ2.prise, 0);
+  // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « assert.equal(org.etatJ2.prise, 0) »)
+  assert.deepEqual([...org.etatJ2.prise], [0, 0, 0, 0, 0]);
   assert.equal(monde.travail.exploration, undefined, 'rien dans monde.travail');
 });
 
@@ -269,9 +270,11 @@ test('décision 45 : contact — la prise de la rivale et le compte de Morsure d
   avancerPartie(P, 600, { auDela: true });
   const recu = j.etatJ2.contact.recu[0];
   assert.ok(recu > 0, 'le joueur a reçu du S d\'Azur');
-  assert.ok(Math.abs(az.etatJ2.prise - recu) <= 1e-9 * recu, `prise d'Azur ${az.etatJ2.prise} = S reçu par le joueur ${recu}`);
+  // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « az.etatJ2.prise - recu », un seul cumul)
+  assert.ok(Math.abs(az.etatJ2.prise[1] - recu) <= 1e-9 * recu, `prise d'Azur à l'indice du joueur ${az.etatJ2.prise[1]} = S reçu par le joueur ${recu}`);
   assert.ok(Math.abs(j.etatJ2.evolution.morsure - recu) <= 1e-9 * recu, 'tout le contact mord (option morsure) : compté au fait 6');
-  assert.equal(j.etatJ2.prise, 0, 'une rivale ne compte pas de prise sur le joueur');
+  // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « assert.equal(j.etatJ2.prise, 0, … ») »)
+  assert.deepEqual([...j.etatJ2.prise], [0, 0, 0, 0, 0], 'une rivale ne compte pas de prise sur le joueur');
 });
 
 test('décision 45 : coupe étrangère du joueur — la prise de la rivale compte le S des cellules coupées', () => {
@@ -289,10 +292,11 @@ test('décision 45 : coupe étrangère du joueur — la prise de la rivale compt
   monde.executeurs.couper(monde, { type: 'couper', org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
   const coupe = b.etat.cumul.detritus[0] - d0;
   assert.ok(coupe > 0, 'des cellules d\'Azur coupées');
-  assert.ok(Math.abs(b.etatJ2.prise - coupe) <= 1e-12, `prise ${b.etatJ2.prise} = S coupé ${coupe}`);
+  // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « b.etatJ2.prise - coupe »)
+  assert.ok(Math.abs(b.etatJ2.prise[1] - coupe) <= 1e-12, `prise à l'indice du joueur ${b.etatJ2.prise[1]} = S coupé ${coupe}`);
   // une coupe d'une rivale sur le joueur ne compte pas
-  const p1 = a.etatJ2.prise;
-  assert.equal(p1, 0);
+  // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « const p1 = a.etatJ2.prise; assert.equal(p1, 0) »)
+  assert.deepEqual([...a.etatJ2.prise], [0, 0, 0, 0, 0]);
 });
 
 test('décision 45 : fait 9 — une cellule née d\'une exploratrice sur un gisement en est la source ; la marque suit', () => {

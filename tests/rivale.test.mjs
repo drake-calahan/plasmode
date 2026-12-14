@@ -119,7 +119,7 @@ test('rivale : télégraphe de Morsure — épingle montrée 60 tics, revalidée
   const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
   bloc(monde, azur, 10, 10, 12, 12);
   bloc(monde, joueur, 13, 11, 13, 11);
-  azur.etatJ2.prise = 100;          // g_R = 100 × 0,5 = 50 : U = 0,8 × 50 − 50 < 0… avec une cellule qui tombe : 100
+  azur.etatJ2.prise[1] = 100;       // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 100 ») g_R = 100 × 0,5 = 50 : U = 0,8 × 50 − 50 < 0… avec une cellule qui tombe : 100
   monde.contactN[11 * monde.L + 12] = 3;
   monde.tic = 4;
   const s = sortie();
@@ -143,7 +143,7 @@ test('rivale : la Morsure revalidée à tEffet part (aucun refus) ; son télégr
   const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
   bloc(monde, azur, 10, 10, 12, 12);
   bloc(monde, joueur, 13, 11, 13, 11);
-  azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;
+  azur.etatJ2.prise[1] = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 100 »)
   deciderRivale(monde, azur.id, sortie());
   monde.evenements.length = 0; monde.tic = 64;
   deciderRivale(monde, azur.id, sortie());
@@ -163,7 +163,7 @@ test('rivale : elle ne lit que ses cellules révélées — changer une cellule 
     poserGisement(monde, { x: 85, y: 20, rayon: 2, quantite: 300 });   // caché
     // trois riches cachés : leur tache est la meilleure cible (flair), derrière le mur caché de la mutation
     for (const y of [14, 20, 26]) poserGisement(monde, { x: 50, y, rayon: 1, quantite: 300 });
-    azur.etatJ2.prise = 30;
+    azur.etatJ2.prise[1] = 30;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 30 »)
     if (muter) { const i = 20 * monde.L + 85; assert.equal(azur.revele[i], 0); monde.m[i] = 9; naitre(monde, joueur, 20 * monde.L + 92, 1); monde.phi[0][20 * monde.L + 84] = 5;
       // un mur de cellules du joueur que la rivale ne voit pas, entre elle et la tache : il ne bloque pas d_r
       for (let y = 1; y < 39; y++) { assert.equal(azur.revele[y * monde.L + 35], 0); naitre(monde, joueur, y * monde.L + 35, 1); } }
@@ -179,7 +179,7 @@ test('rivale : à H ≤ −5, les cibles de Morsure se restreignent aux 4 plus p
   bloc(monde, azur, 10, 5, 10, 30);
   bloc(monde, joueur, 11, 5, 11, 30);
   joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 20 * monde.L + 11;
-  azur.etatJ2.prise = 100; monde.contactN[20 * monde.L + 10] = 3;
+  azur.etatJ2.prise[1] = 100; monde.contactN[20 * monde.L + 10] = 3;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 100 »)
   const cibles = () => {
     const n = candidatsRivale(monde, azur.id), L = listeCandidats(monde), t = [];
     for (let a = 0; a < n; a++) if (L[a].genre === G.morsure) t.push(L[a].y);
@@ -233,7 +233,7 @@ function merci({ cellules, tresor, prise, H, fin = 4 + 180 }) {
   // (en colonnes de 10 : toutes révélées à Azur)
   bloc(monde, joueur, 15, 10, 15 + Math.ceil(cellules / 10) - 1, 10 + Math.min(cellules, 10) - 1);
   joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 10 * monde.L + 15; joueur.etat.coeurs[0].tresor[0] = tresor;
-  azur.etatJ2.prise = prise; azur.humeur[0] = H;
+  azur.etatJ2.prise[1] = prise; azur.humeur[0] = H;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = prise »)
   const m = monde.etatJ2.mercis[0]; m.org = joueur.id; m.coeur = 0; m.fin = fin; m.attaquant = azur.id;
   monde.tic = 4;
   return { monde, joueur, azur, m };
@@ -481,7 +481,8 @@ test('rivale : état déclaré du lot R — rivale, prise et les lignes de tél�
   const { monde, joueur, azur } = faire();
   for (const org of [joueur, azur]) {
     assert.equal(org.etatJ2.rivale, false, 'rivale : false au chargement');
-    assert.equal(org.etatJ2.prise, 0, 'prise : 0 au chargement');
+    // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « assert.equal(org.etatJ2.prise, 0, 'prise : 0 au chargement') »)
+    assert.deepEqual([...org.etatJ2.prise], [0, 0, 0, 0, 0], 'prise : 0 au chargement, par paire');
     assert.ok(org.etatJ2.telegraphes.length > 0);
     for (const l of org.etatJ2.telegraphes) { assert.equal(l.x1, -1); assert.equal(l.y1, -1); assert.equal(l.acte, 0); }
   }
@@ -499,7 +500,9 @@ test('rivale : état déclaré du lot R — rivale, prise et les lignes de tél�
   // l'empreinte suit chaque champ neuf
   const { monde: m2, azur: a2 } = faire(), e0 = empreinteMonde(m2);
   for (const [poser, remettre] of [
-    [() => { a2.etatJ2.prise = 7.5; }, () => { a2.etatJ2.prise = 0; }],
+    // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « a2.etatJ2.prise = 7.5 … = 0 »)
+    [() => { a2.etatJ2.prise[1] = 7.5; }, () => { a2.etatJ2.prise[1] = 0; }],
+    [() => { a2.etatJ2.prise[3] = 2; }, () => { a2.etatJ2.prise[3] = 0; }],
     [() => { a2.etatJ2.rivale = true; }, () => { a2.etatJ2.rivale = false; }],
     [() => { a2.etatJ2.telegraphes[1].x1 = 3; }, () => { a2.etatJ2.telegraphes[1].x1 = -1; }],
     [() => { a2.etatJ2.telegraphes[1].y1 = 4; }, () => { a2.etatJ2.telegraphes[1].y1 = -1; }],
@@ -508,11 +511,12 @@ test('rivale : état déclaré du lot R — rivale, prise et les lignes de tél�
     poser(); assert.notEqual(empreinteMonde(m2), e0, 'l\'empreinte change'); remettre(); assert.equal(empreinteMonde(m2), e0, 'et revient');
   }
   // instantané puis restauration dans un monde neuf : les champs neufs passent, l'empreinte est la même
-  a2.etatJ2.prise = 7.5; a2.etatJ2.rivale = true; Object.assign(a2.etatJ2.telegraphes[2], { genre: G.coupeEtrangere, x: 5, y: 6, cible: 1, tEffet: 70, x1: 3, y1: 4, acte: 0 });
+  a2.etatJ2.prise[1] = 7.5; a2.etatJ2.prise[3] = 2; a2.etatJ2.rivale = true;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « a2.etatJ2.prise = 7.5 »)
+  Object.assign(a2.etatJ2.telegraphes[2], { genre: G.coupeEtrangere, x: 5, y: 6, cible: 1, tEffet: 70, x1: 3, y1: 4, acte: 0 });
   Object.assign(a2.etatJ2.telegraphes[3], { genre: G.sort, x: 13, y: 11, cible: 1, tEffet: 80, x1: -1, y1: -1, acte: 2 });
   const s = instantane(m2), { monde: m3, azur: a3 } = faire();
   restaurer(m3, JSON.parse(JSON.stringify(s)));
-  assert.equal(a3.etatJ2.prise, 7.5); assert.equal(a3.etatJ2.rivale, true);
+  assert.deepEqual([...a3.etatJ2.prise], [0, 7.5, 0, 2, 0]); assert.equal(a3.etatJ2.rivale, true);   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « assert.equal(a3.etatJ2.prise, 7.5) »)
   assert.deepEqual({ ...m3.organismes[a3.id].etatJ2.telegraphes[2] }, { genre: G.coupeEtrangere, x: 5, y: 6, cible: 1, tEffet: 70, x1: 3, y1: 4, acte: 0 });
   assert.equal(m3.organismes[a3.id].etatJ2.telegraphes[3].acte, 2);
   assert.equal(empreinteMonde(m3), empreinteMonde(m2));
@@ -524,7 +528,7 @@ test('rivale : après l\'effet d\'une Morsure revalidée, une Morsure au plus re
   const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
   bloc(monde, azur, 10, 10, 12, 12);
   bloc(monde, joueur, 13, 11, 13, 11);
-  azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;
+  azur.etatJ2.prise[1] = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 100 »)
   deciderRivale(monde, azur.id, sortie());
   monde.evenements.length = 0; monde.tic = 64;
   deciderRivale(monde, azur.id, sortie());
@@ -596,7 +600,7 @@ test('rivale : à tEffet, la Morsure part avant la décision du tic, qui peut en
   const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
   bloc(monde, azur, 10, 10, 12, 12);
   bloc(monde, joueur, 13, 11, 13, 11);
-  azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;
+  azur.etatJ2.prise[1] = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « azur.etatJ2.prise = 100 »)
   assert.equal(deciderRivale(monde, azur.id, sortie()), G.morsure);
   monde.evenements.length = 0; monde.tic = 64;
   const s = sortie();
@@ -716,7 +720,7 @@ test('J3-23 (a) : à trois souches, une rivale a des candidats de Morsure sur ch
   // Azur, elle, mord Carmin (son seul adversaire au contact)
   assert.deepEqual(Object.keys(morsuresPar(monde, azur.id)), [String(carmin.id)]);
   // la décision de Carmin, qui a pris de la matière, choisit une Morsure sur l'un des deux, à une cellule qu'elle voit
-  carmin.etatJ2.prise = 100; monde.contactN[20 * monde.L + 12] = 3;
+  carmin.etatJ2.prise[joueur.id] = 100; carmin.etatJ2.prise[azur.id] = 100; monde.contactN[20 * monde.L + 12] = 3;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « carmin.etatJ2.prise = 100 », un cumul pour les deux)
   monde.tic = 4; const s = sortie();
   assert.equal(deciderRivale(monde, carmin.id, s), G.morsure);
   assert.ok(s[3] === joueur.id || s[3] === azur.id, `cible ${s[3]}`);

@@ -170,7 +170,7 @@ test('J3-21 (2) : le sucre est compté dans apporte[0] au même tic, et la mati�
 
 test('J3-21 (3) : sur 100 décisions où une Morsure aurait U > 0 avec les poids d\'Azur, aucun candidat Morsure du Lichen', () => {
   const { monde, lichen } = sceneLichen({ graine: 1, notions: ['morsure'] });
-  lichen.etatJ2.prise = 400;
+  lichen.etatJ2.prise[1] = 400;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « lichen.etatJ2.prise = 400 »)
   let decisions = 0, morsuresLichen = 0, telegraphes = 0;
   for (let t = 0; t < 20000 && decisions < 100; t++) {
     if (monde.tic % 10 === PHASE_RIVALES) {
@@ -198,7 +198,7 @@ test('J3-21 (4) : face à un cœur à merci, le Lichen annonce Épargner, quels 
   for (const tresor of [0, 50, 5000]) for (const prise of [0, 100, 10000]) for (const H of [-5, 0]) for (const souche of [SOUCHE_LICHEN, 3]) {
     const { monde, joueur, lichen } = sceneLichen({ graine: 1 });
     lichen.etatJ2.souche = souche;
-    joueur.etat.coeurs[0].tresor[0] = tresor; lichen.etatJ2.prise = prise; lichen.humeur[0] = H;
+    joueur.etat.coeurs[0].tresor[0] = tresor; lichen.etatJ2.prise[1] = prise; lichen.humeur[0] = H;   // (décision 101 e, lot R5 : prise par paire, indice = l'organisme qui a pris ; forme d'avant : « lichen.etatJ2.prise = prise »)
     const m = monde.etatJ2.mercis[0];
     m.org = joueur.id; m.coeur = 0; m.attaquant = lichen.id; m.fin = 300;
     monde.tic = 4;
