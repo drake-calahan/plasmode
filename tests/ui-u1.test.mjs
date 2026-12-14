@@ -369,3 +369,93 @@ test('U1-4 : le DOM — le panneau Menace sous l\'objectif (fond rouge sombre, b
   assert.ok(!visible(p), 'sans annonce : pas de panneau');
   void d;
 });
+
+// ---------------------------------------------------------------- U1-5 l'Économie et les puces d'état (lot U1b)
+
+// U1-5 (audit D6, D7, § 3.2, § 3.4, § 3.8 ; décision 125 c). Mutations qui doivent faire échouer l'essai : l'alternance
+// gardée (une seule puce à la fois) ; le surplus laissé à la fin de l'addition (« = + 7 ») ; le ton du surplus lu à
+// l'envers ; la ligne Délié d'avant (« Délié : 1 corps délié, −9 S ») ; le panneau gardé à la largeur fixe (une puce
+// plus longue y serait coupée) ; la place gardée à gauche ; l'addition, le trésor et l'alternance d'avant laissés montrés
+// sous u1.
+import * as TE from '../src/interface/textes/eveil.js';
+
+test('U1-5 : les textes de l\'Économie — surplus par pouls en tête, l\'addition sans total, « Trésor », « Appels libres », la puce Délié entière', () => {
+  for (const f of ['surplusPouls', 'additionTermes', 'tresorNomme', 'appelsLibres', 'delieEtat']) assert.equal(typeof TE[f], 'function', `${f}, dans textes/eveil.js`);
+  assert.equal(TE.surplusPouls(9), '+ 9 S par pouls');
+  assert.equal(TE.surplusPouls(-1), '− 1 S par pouls');
+  assert.equal(TE.surplusPouls(0), '± 0 S par pouls');
+  assert.equal(TE.additionTermes({ revenu: 28, entretien: -16, pertes: -3, echanges: 0 }), '+ 28 − 16 − 3 ± 0');
+  assert.equal(TE.additionTermes({ revenu: 12.4, entretien: -12.2, pertes: -0.6, echanges: 0.3 }), '+ 12 − 12 − 1 ± 0', 'chaque terme arrondi par rnd');
+  assert.equal(TE.tresorNomme(15, 15), 'Trésor 15 / 15 S');
+  assert.equal(TE.appelsLibres(2), 'Appels libres : 2');
+  assert.equal(TE.delieEtat(1, 9), '1 corps délié · −9 S par pouls');
+  assert.equal(TE.delieEtat(2, -14.4), '2 corps déliés · −14 S par pouls');
+  assert.equal(TE.delieEtat(1, 0.3), '1 corps délié · ± 0 S par pouls');
+  for (const t of [TE.surplusPouls(9), TE.surplusPouls(-1), TE.additionTermes({ revenu: 28, entretien: -16, pertes: -3 }), TE.tresorNomme(15, 15),
+    TE.appelsLibres(2), TE.delieEtat(1, 9), TE.delieEtat(2, 14)]) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
+});
+
+test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa jauge, Appels libres, « Cœur repu » et Délié ensemble (plus d\'alternance)', () => {
+  // le Détour, partie du Scripté, tic 3 899 : le cœur repu et un corps délié (sonde du lot, sonde-etats.mjs)
+  const v = vueDuLieu('detour', 3900, true), B = v.bilan, r = TE.rnd;
+  const termes = [B[0], B[1], B[2], B[3]].map(r), somme = termes.reduce((s, x) => s + x, 0);
+  assert.ok(v.delieN >= 1, 'un corps délié à ce tic');
+  const vues = [0, 3, 6].map(temps => { const e = bandeau(v, temps, { j2: true }).economie; return e === undefined ? undefined : JSON.parse(JSON.stringify(e)); });
+  const e = vues[0];
+  assert.ok(e, 'bandeau().economie');
+  assert.equal(e.surplus, TE.surplusPouls(somme));
+  assert.equal(e.ton, somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre');
+  assert.equal(e.addition, TE.additionTermes({ revenu: B[0], entretien: B[1], pertes: B[2], echanges: B[3] }));
+  assert.doesNotMatch(e.addition, /=/, 'le surplus ne finit plus l\'addition : il est en tête');
+  assert.match(e.tresor, /^Trésor \d+ \/ \d+ S$/);
+  assert.ok(e.jauge >= 0 && e.jauge <= 1000);
+  assert.match(e.appels, /^Appels libres : \d$/);
+  assert.equal(e.puces.repu, true, '« Cœur repu »');
+  assert.equal(e.puces.delie, TE.delieEtat(Math.round(v.delieN), Math.abs(v.delieX)));
+  for (const autre of vues.slice(1)) assert.deepEqual(autre.puces, e.puces, 'les deux puces s\'empilent à tout instant (plus d\'alternance toutes les 3 s)');
+  // avant le premier pouls : l'attente en tête, pas d'addition
+  const d = bandeau(vueDuLieu('detour', 1), 0, { j2: true }).economie;
+  assert.equal(d.surplus, 'Premier pouls dans 0:06'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
+  assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 2');
+  assert.deepEqual({ ...d.puces }, { repu: false, delie: null });
+});
+
+test('U1-5 : la place de l\'Économie en haut à droite (212 px à e = 1, 288 px à e = 1,35), sans toucher l\'Objectif ni la Menace', () => {
+  const P = disposition(823, 707, { j2: true, u1: true }).places;
+  assert.ok(P.economie, 'places.economie');
+  assert.deepEqual([P.economie.x, P.economie.y, P.economie.l], [603, 8, 212]);
+  const Q = disposition(1400, 966, { j2: true, u1: true }).places;
+  assert.deepEqual([Q.economie.x, Q.economie.y, Q.economie.l], [1100, 12, 288]);
+  for (const X of [P, Q]) for (const nom of ['objectif', 'menace', 'lentille', 'pouls', 'plus', 'moins']) assert.ok(!recouvre(X.economie, X[nom]), nom);
+  // sans u1 : pas d'Économie
+  assert.equal(disposition(823, 707, { j2: true }).places.economie, undefined);
+});
+
+test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 212 px et libre au-delà (rien de coupé) ; l\'addition, le trésor et l\'alternance d\'avant cachés sous u1', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const d = hud.disposer(823, 707, { u1: true }); ecran.disposer(823, 707, { u1: true });
+  const v = vueDuLieu('detour', 3900, true);
+  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d }));
+  const E = role(document.body, 'economie');
+  assert.ok(E && visible(E), 'le panneau Économie');
+  assert.equal(E.style.right, '8px'); assert.equal(E.style.top, '8px'); assert.equal(E.style.minWidth, '212px');
+  assert.ok(!E.style.left && !E.style.width, 'ni gauche ni largeur fixées : le panneau s\'élargit vers la gauche');
+  const b = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d }).bandeau.economie;
+  assert.equal(role(E, 'economie-surplus').textContent, b.surplus);
+  assert.equal(role(E, 'economie-surplus').getAttribute('data-ton'), b.ton);
+  assert.equal(role(E, 'economie-addition').textContent, b.addition);
+  assert.equal(role(E, 'economie-tresor-texte').textContent, b.tresor);
+  assert.ok(visible(role(E, 'economie-jauge')));
+  assert.equal(role(E, 'economie-appels-texte').textContent, b.appels);
+  assert.ok(chercher(role(E, 'economie-jetons'), x => x.getAttribute('data-etat') !== null).length >= 1, 'les jetons');
+  assert.ok(visible(role(E, 'puce-repu')) && role(E, 'puce-repu').textContent === 'Cœur repu');
+  assert.ok(visible(role(E, 'puce-delie')) && role(E, 'puce-delie').textContent === b.puces.delie);
+  for (const r of ['addition', 'alterne', 'tresor']) assert.ok(!visible(role(document.body, r)), `${r} d'avant caché sous u1`);
+  for (const sel of ['.hud .economie.u1', 'width: max-content', 'white-space: nowrap', '#9be8b0', '#ff9a86', '#ffcf5a', 'rgba(255, 207, 90, 0.18)', 'rgba(255, 154, 134, 0.15)']) assert.ok(STYLE.includes(sel), sel);
+  assert.ok(!/\.hud \.economie[^{]*\{[^}]*overflow: hidden/.test(STYLE), 'rien de caché dans l\'Économie');
+  // sans u1 : l'Économie cachée, l'addition d'avant montrée
+  const d2 = hud.disposer(823, 707);
+  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d2 }));
+  assert.ok(!visible(E)); assert.ok(visible(role(document.body, 'addition')));
+});
