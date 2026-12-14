@@ -432,3 +432,41 @@ test('décision 93 (c) du J2, contrôle final 3 : « 80 S » et « 8 % » inséc
     assert.ok(bas <= haut, `${forme} : l'en-tête finit à ${bas} px (${n} lignes de profil), la première carte commence à ${haut} px`);
   }
 });
+
+// (Lot P1 du J3, décision 122 c) La carte de fin et la pioche de fin de lieu viennent l'une après l'autre, dans l'ordre du
+// cahier du J2 (« À la victoire, la pioche s'ouvre en pause … puis la carte « Fin de l'acte I » ») : la pioche d'abord
+// (seance.issue() rend null tant qu'elle est ouverte, page.js), la carte ensuite ; aucune ne se voit à travers l'autre.
+// Vu au conteneur (lot L2-5) : le Scripté choisit sa carte dans lirePause (principal.js, decider), la trame republiée
+// n'était plus lue (la carte de fin montrée, enJeu faux) et l'écran gardait la pioche du contrôle derrière la carte.
+// Deux gardes : l'écran ne montre jamais la pioche sous une carte pleine, et lirePause relit la trame après le choix.
+test('décision 122 (c) : sous la carte de fin (lieu ou acte), la pioche ne se montre pas, même si le contrôle la garde', async () => {
+  const { role, visible } = await import('./aides/dom.mjs');
+  const fins = [
+    ['fin-j2', e => e.fin({ genre: 'lieu', victoire: true, cause: 'objectif', tic: 5760, pic: 285, rang: 2, boutons: ['continuer', 'rejouer'] })],
+    ['fin-acte', e => e.finActe({ genre: 'acte', sort: 'sans', profil: [0.3, 0.1, 0.2, 0.25, 0.1, 0.05], locus: null, allele: null, boutons: ['rejouerActe'] })],
+  ];
+  for (const [nom, montrerFin] of fins) for (const [forme, L, H] of FORMES) {
+    const { document, ecran, d } = page(L, H);
+    const m = { boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null,
+      pioche: piocheModele(vuePioche(), d, { focus: -1 }, CHIFFRES) };
+    ecran.image(m, null, null, {}, {});
+    const pioche = role(document.body, 'pioche');
+    assert.ok(visible(pioche), `${nom}, ${forme} : la pioche ouverte d'abord`);
+    montrerFin(ecran);
+    assert.ok(visible(role(document.body, nom)), `${nom}, ${forme} : la carte de fin`);
+    assert.ok(!visible(pioche), `${nom}, ${forme} : la pioche cachée sous la carte de fin`);
+    // le contrôle qui garde sa pioche (la trame d'avant le choix) ne la remontre pas par-dessus la carte
+    ecran.image(m, null, null, {}, {});
+    assert.ok(!visible(pioche), `${nom}, ${forme} : une image de plus ne remontre pas la pioche sous la carte`);
+    assert.ok(visible(role(document.body, nom)), `${nom}, ${forme} : la carte reste`);
+  }
+});
+
+test('décision 122 (c) : principal.js relit la trame après le choix de carte du Scripté, avant que le contrôle la lise', () => {
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  const corps = /function lirePause\(\) \{([\s\S]*?)\n  \}/.exec(src)?.[1] ?? '';
+  assert.ok(corps, 'lirePause dans principal.js');
+  assert.match(corps, /if \(conseil !== null && seance\.pause\(\) === 'pioche'\) \{ decider\(\); prendre\(\); \}/,
+    'après decider (le Scripté choisit, la trame se republie), prendre() relit la trame');
+  assert.ok(corps.indexOf('prendre(); }') < corps.indexOf('controle.trame(vue)'), 'relue avant que le contrôle la lise');
+});
