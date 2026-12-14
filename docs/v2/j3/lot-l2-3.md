@@ -129,7 +129,8 @@ Lecture :
 - **b2 n'est jamais rendu.** Le corps garde des cellules sur b2 jusqu'à la fin dans les 21 parties où il l'atteint. Dans
   la moitié d'entre elles, b2 n'est plus tenu à la fin (`b2Fin` faux) : ses cellules ne sont plus dans un corps qui porte
   un cœur.
-- **Peu de `rendre`** : 17 sur 30 parties, au plus 2 par partie (graines 27 et 29).
+- **Peu de `rendre`** : 17 `rendre` en 15 parties sur 30, au plus 2 par partie (graines 27 et 29) (errata du lot L2, tâche 4,
+  décision 115 g ; m-2 de contre-l2-3.md ; forme d'avant : « 17 sur 30 parties »).
 - La condition 112 (e) (« atteint, puis rendu ou tenu », lue « tenu » par l'E3 de L2D) tient par « tenu » seul. Le
   « rendu » de la question du lieu (« Que vaut un chemin qui ne mène nulle part ? ») n'est jamais vu (§ 7, D1).
 

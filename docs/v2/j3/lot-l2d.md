@@ -88,8 +88,9 @@ sans `dehors`, 6 victoires sur 10 ; dans les 4 parties perdues (graines 3, 5, 7,
   `rendus`. Rejoué sur une copie : F7, F8, D5, V1, V2, V3, 6 sur 6 prises, copie propre après (`git status`).
 - **m2** (essai de valeur pour b1 et b2 tenus, mutation B1c) : verif-dedale (8) place b2 en (62, 67), à 5 cellules
   du départ, et joue le lieu `brut` (variante inerte, 130 tics). b2 est tenu au tic 60, b1 jamais (`{b1: null, b2: 60}`). La fumée L2D de la
-  sonde fait la même vérification sur `adopte;D1;base:b2@62,67`. Mutations Y2 (verif, g au lieu de g + 1) et Z1 (sonde,
-  idem) : prises.
+  sonde fait la même vérification sur `adopte;base:r40-75-110@598:g3@130:b1@84,58:b2@31,66;base:b2@62,67` (errata du lot
+  L2, tâche 4, décision 115 g ; m-c de contre-l2d.md ; forme d'avant : « sur `adopte;D1;base:b2@62,67` »). Mutations Y2
+  (verif, g au lieu de g + 1) et Z1 (sonde, idem) : prises.
 - **m3** : la sonde rend à la copie le prix qu'elle avait (`finally`, `prixAvant`). Fumée : au prix 1,5, `prixJeu`
   vaut 1,5, la copie revient à 2, et une copie réutilisée donne `prixAvant` 2. Mutation Z2 : prise.
 - V2 de mutations-l2r suit les relais neufs : motif `Object.freeze([9, 71, 32])` → `[9, 71, 34]` (forme d'avant citée).
