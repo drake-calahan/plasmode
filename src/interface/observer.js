@@ -15,11 +15,11 @@ import {
   TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, PA_STATUT, PA_PROGRESSION, PA_COMMANDE, AF_REVENU, AF_ENTRETIEN,
   AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
   BI_LARGEUR, CP_LARGEUR, CP_SAT, CP_STOCK, SH_SEL, SH_HAB, OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
-  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON,
+  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES,
 } from './lecteur-trame.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
-  observateurDe, piocheDe, nutrimentsEnJeu,
+  observateurDe, piocheDe, nutrimentsEnJeu, siteDe,
 } from './vue-ecran.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { feuilleDe } from './hud.js';
@@ -137,7 +137,11 @@ export function observer(vue, ecran = {}) {
  *   feuille (feuilleDe de hud.js, avec `ecran.notions`) ; null pour une autre feuille ;
  * - `fantome` (fantôme en attente, `ecran.fantome`) : `{ code, cible, pas, restants, cout, raison }` du champ 45, null
  *   sans acte de l'acte II ;
- * - `objectif` (toujours) : le champ 44 des types 7 à 12, null sinon.
+ * - `objectif` (toujours) : le champ 44 des types 7 à 12, null sinon ;
+ * - (lot I3b) `phage` (toujours, une annonce) : `{ iota }`, ι par case (champ 40 : octet / PH_ECHELLE ; 0 sur une case
+ *   cachée) ; `sites` (toujours : la puce du site) : les lignes lues du champ 41, `[{ rang, piste, type, x, y, maturite,
+ *   vocation, etat, construit, cartes, scores, finVerrou, ferme, soin, troisieme }]` (siteDe) ; la feuille d'un site ou
+ *   d'un organe ouverte : `{ genre, site }`, les nombres de sa ligne.
  */
 function champsActe2(vue, ecran) {
   const K = nutrimentsEnJeu(vue), N = vue.N, lentille = ecran.lentille | 0, B = vue.bilan, C = vue.coeurs;
@@ -173,7 +177,11 @@ function champsActe2(vue, ecran) {
   const fe = ecran.feuille ?? null;
   if (fe !== null && fe !== undefined) {
     if (fe.genre === 'bilan') feuille = { genre: 'bilan', autodigestion: Array.from(vue.autodigestion) };
-    else if (fe.genre === 'gisement' || fe.genre === 'coeur' || fe.genre === 'objectif') {
+    // (lot I3b) la feuille d'un site ou d'un organe : les nombres de sa ligne du champ 41 (feuilleDe de hud.js)
+    else if (fe.genre === 'site' || fe.genre === 'organe') {
+      const f = feuilleDe(vue, fe, { notions: Array.isArray(ecran.notions) ? ecran.notions : [] });
+      if (f !== null && f.site) feuille = { genre: fe.genre, site: copieSite(f.site) };
+    } else if (fe.genre === 'gisement' || fe.genre === 'coeur' || fe.genre === 'objectif') {
       const f = feuilleDe(vue, fe, { notions: Array.isArray(ecran.notions) ? ecran.notions : [] });
       if (f !== null) feuille = fe.genre === 'gisement' ? { genre: 'gisement', gisement: { ...f.gisement } }
         : fe.genre === 'coeur' ? { genre: 'coeur', coeur: { ...f.coeur }, apercu: f.apercu ? { ...f.apercu } : null }
@@ -186,8 +194,14 @@ function champsActe2(vue, ecran) {
   const O = vue.objectifActe;
   const objectif = O[OA_TYPE] >= 7 && O[OA_TYPE] <= 12
     ? { type: O[OA_TYPE], progres: O[OA_PROGRES], tenus: O[OA_TENUS], seuil: O[OA_SEUIL], rRef: O[OA_R_REF], rRonde: O[OA_R_RONDE], iotaMax: O[OA_IOTA_MAX], fin: O[OA_FIN] } : null;
-  return { K, bandeau, tissus, besoins, traces, feuille, fantome, objectif };
+  const iota = new Float64Array(N), Ph = vue.phage;
+  for (let i = 0; i < N; i++) iota[i] = Ph[i] / PH_ECHELLE;
+  const sites = [];
+  for (let r = 0; r < SG_LIGNES; r++) { const s = siteDe(vue, r); if (s !== null) sites.push(copieSite(s)); }
+  return { K, bandeau, tissus, besoins, traces, feuille, fantome, objectif, phage: { iota }, sites };
 }
+// (lot I3b) une ligne du champ 41 en clair, copiée (ses listes aussi)
+const copieSite = s => ({ ...s, cartes: s.cartes.slice(), scores: s.scores.slice() });
 
 // ---------------------------------------------------------------- le J2 (cahier du jalon 2, § 5.8)
 

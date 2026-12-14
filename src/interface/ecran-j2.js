@@ -41,6 +41,8 @@ export function carteFinLieuModele(carte) {
 const COULEURS = {
   // (lot I2) la lentille Traces : le voile de l'habituation, les points du sel
   voileTraces: 'rgb(236, 230, 214)', selTraces: 'rgba(255, 255, 255, 0.9)',
+  // (lot I3b) le voile du Phage (§ 2.4) ; le glyphe des sites (trait et remplissage d'un organe)
+  voilePhage: 'rgb(150, 80, 210)', site: 'rgba(255, 236, 170, 0.95)', organe: 'rgba(255, 236, 170, 0.35)',
   meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', region: 'rgba(240, 232, 205, 0.10)',
   solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)',
   stock: 'rgba(250, 244, 226, 0.7)',
@@ -239,6 +241,21 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       for (let k = 0; k < Ct.length; k++) { const c = Ct[k]; if (c.sel) { const r = Math.max(1, 0.15 * c.l); ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); } }
       ctx.fill();
     }
+    // (lot I3b, § 2.4) le Phage : un voile violet d'opacité ι (1 au clignotement), sous toute lentille
+    if (S2.phage) {
+      const Cp = S2.phage.cellules;
+      for (let k = 0; k < Cp.length; k++) { const c = Cp[k]; ctx.globalAlpha = c.opacite; ctx.fillStyle = COULEURS.voilePhage; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }
+      ctx.globalAlpha = 1;
+    }
+    // (lot I3b, § 5.2) le glyphe de chaque site : germe en tirets, mûr en trait plein, organe rempli
+    for (let k = 0; k < S2.sites.length; k++) {
+      const g = S2.sites[k];
+      ctx.setLineDash(g.genre === 'germe' ? TIRETS : PLEIN); ctx.strokeStyle = COULEURS.site; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, 2 * Math.PI);
+      if (g.genre === 'organe') { ctx.fillStyle = COULEURS.organe; ctx.fill(); }
+      ctx.stroke();
+    }
+    ctx.setLineDash(PLEIN);
     if (A2) {
       const Cb = A2.cellules;
       for (let k = 0; k < Cb.length; k++) { const c = Cb[k]; ctx.fillStyle = c.teinte; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }

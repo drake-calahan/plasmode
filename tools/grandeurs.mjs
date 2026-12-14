@@ -35,7 +35,9 @@ import { TENU_MIN } from '../src/logique/lieux/regle.js';
 import { CLASSES } from '../src/interface/textes/eveil.js';
 import { mondeDe } from '../src/jeu/partie.js';
 import { resultatFantome } from '../src/jeu/fantome.js';
-import { OBJECTIFS } from '../src/logique/trame-format.js';
+import { OBJECTIFS, TI_ATTENTE } from '../src/logique/trame-format.js';
+import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_TYPE, S_NUM, S_X, S_Y, S_MATURITE, S_VOCATION, S_ETAT, S_CONSTRUIT, S_CARTE, S_SCORE_CARTE, S_VERROU, S_DRAPEAUX, DR_FERME, DR_SOIN, DR_TROISIEME } from '../src/logique/organes/sites-organe.js';
+import { CRANS_POULS, CRAN_DEPART, RETENUE_LIGNES, SU_PREVU, SU_EPUISEMENT, SUIVI_LARGEUR, equilibreColonie } from '../src/logique/retenue.js';
 
 const LOIN = 0x3fffffff, PAS = 5, DIAGONALE = 7;
 // 1 − e^−3 (rendre.js : écrit en littéral, Math.exp n'étant pas tenu pour déterministe)
@@ -527,8 +529,26 @@ export function objectifActe2(monde) {
  * nutriment choisi, les déliés), `traces` (avec `traces` : le sel sur les cases révélées, l'habituation de ses cellules au
  * centième), `objectif` (champ 44 des types 7 à 12, depuis l'objectif du lieu et son état), `autodigestion` (la perte du
  * dernier pouls, org.etatJ2.autodigestionDernier). Le fantôme se lit sur sa poignée (fantome(F)).
+ *
+ * (Lot I3b, décision 96 f et lignes 40 et 41 de GRANDEURS_AFFICHEES) Calculés ici sur le monde, sans les fonctions qui
+ * écrivent la trame (trame.js ecrireJ3, retenue.js ecrireRetenueTrame, sites-organe.js ecrireSitesTrame) :
+ * - `tissus` (K ≥ 2 ; null sinon) : sur les cellules vivantes de l'organisme, monde.typeTissu, plus TI_ATTENTE quand
+ *   monde.typeCible (≠ 255) en diffère ; 0 ailleurs ;
+ * - `besoins` (avec `besoins`, la lentille Besoins ; null sinon) : `{ sat, stock }` par case, sur les cellules vivantes de
+ *   l'organisme (0 ailleurs, et partout à monde.K < 2) : sat = monde.travail.sK[1] (la satisfaction en P du dernier
+ *   transport), stock = (capacite[1]·m + capaciteVeine[1]·vol)·phi[1] + provision[1] ;
+ * - `phage` : `{ iota }`, ι du Phage (monde.iota) sur les cases révélées à l'organisme et tenues par un organisme, 0
+ *   ailleurs et partout sans Phage (l'écran le lit à 1/255 près : octet de la trame) ;
+ * - `sites` : les sites d'organe occupés de org.sitesOrgane, dans l'ordre des lignes, `{ rang, piste, type, x, y,
+ *   maturite, vocation, etat, construit, cartes, scores, finVerrou, ferme, soin, troisieme }` (scores au millième ;
+ *   finVerrou : la fin du verrou si elle n'est pas passée au tic du monde, −1 sinon) ; un site de piste 0 n'est pas montré
+ *   (siteDe de vue-ecran.js) ;
+ * - `gisement` (avec `gisement`, le numéro du lieu d'un gisement à colonie ; null sinon ou sans colonie) : la feuille du
+ *   gisement, `{ numero, reste, cran, plafond, colonie, equilibre, epuisement, prevu }` : le cran de org.retenue
+ *   (CRAN_DEPART au-delà des 32 lignes), son plafond par pouls (CRANS_POULS, −1 sans plafond), N (la réserve des cases
+ *   du gisement), N* au P prévu (equilibreColonie, −1 s'il n'existe pas), épuisement et P prévu de org.retenueSuivi.
  */
-export function acte2(monde, { o = 1, nutriment = 0, traces = false, bilan = true } = {}) {
+export function acte2(monde, { o = 1, nutriment = 0, traces = false, bilan = true, besoins = false, gisement = null } = {}) {
   const org = organisme(monde, o), coeurs = org !== null && org.etat.coeurs ? org.etat.coeurs : [], Km = monde.K;
   let K = 1;
   for (let h = 0; h < Math.min(coeurs.length, 4); h++) for (let k = K; k < Math.min(3, Km); k++) if (plafondCoeur(monde, org, k, h) > 0) K = k + 1;
@@ -558,7 +578,58 @@ export function acte2(monde, { o = 1, nutriment = 0, traces = false, bilan = tru
   const dernier = org !== null && org.etatJ2 ? org.etatJ2.autodigestionDernier : undefined;
   // la feuille du bilan ouverte (`bilan`, par défaut) : l'autodigestion du dernier pouls ; fermée : null
   const autodigestion = bilan ? [0, 1, 2].map(k => (dernier !== undefined && k < dernier.length ? dernier[k] : 0)) : null;
-  return { K, bandeau, traces: tr, objectif, autodigestion };
+  const N = monde.N, proprio = monde.proprio;
+  let tissus = null;
+  if (K >= 2) {
+    tissus = new Uint8Array(N);
+    if (org !== null && monde.K >= 2) for (let i = 0; i < N; i++) {
+      if (proprio[i] !== o) continue;
+      const t = monde.typeTissu[i], c = monde.typeCible[i];
+      tissus[i] = c !== 255 && c !== t ? t | TI_ATTENTE : t;
+    }
+  }
+  let be = null;
+  if (besoins) {
+    const sat = new Float64Array(N), stock = new Float64Array(N), T = monde.travail;
+    if (org !== null && monde.K >= 2) {
+      const sK = T !== undefined && T.sK !== undefined ? T.sK[1] : null, P = org.P, cap = P.capacite[1], capV = P.capaciteVeine[1];
+      for (let i = 0; i < N; i++) {
+        if (proprio[i] !== o) continue;
+        sat[i] = sK !== null ? sK[i] : 0;
+        stock[i] = (cap * monde.m[i] + capV * monde.vol[i]) * monde.phi[1][i] + monde.provision[1][i];
+      }
+    }
+    be = { sat, stock };
+  }
+  const iota = new Float64Array(N);
+  if (org !== null && monde.iota !== undefined && monde.etatJ2 !== undefined && monde.etatJ2.phage !== undefined) {
+    for (let i = 0; i < N; i++) if (org.revele[i] !== 0 && proprio[i] !== 0) iota[i] = monde.iota[i];
+  }
+  const sites = [], S = org !== null ? org.sitesOrgane : undefined;
+  if (S !== undefined) for (let r = 0; r < SITES_MAX; r++) {
+    const b = r * SO_LARGEUR;
+    if (S[b + S_OCCUPE] === 0 || S[b + S_NUM] === 0) continue;
+    const cartes = [], scores = [];
+    for (let k = 0; k < 3; k++) if (S[b + S_CARTE + k] > 0) { cartes.push(S[b + S_CARTE + k]); scores.push(Math.round(1000 * S[b + S_SCORE_CARTE + k])); }
+    const d = S[b + S_DRAPEAUX];
+    sites.push({ rang: r, piste: S[b + S_NUM], type: S[b + S_TYPE], x: S[b + S_X], y: S[b + S_Y], maturite: S[b + S_MATURITE],
+      vocation: S[b + S_VOCATION], etat: S[b + S_ETAT], construit: S[b + S_CONSTRUIT], cartes, scores,
+      finVerrou: S[b + S_VERROU] >= monde.tic ? S[b + S_VERROU] : -1, ferme: (d & DR_FERME) !== 0, soin: (d & DR_SOIN) !== 0, troisieme: (d & DR_TROISIEME) !== 0 });
+  }
+  return { K, bandeau, traces: tr, objectif, autodigestion, tissus, besoins: be, phage: { iota }, sites, gisement: feuilleGisementMonde(monde, org, gisement) };
+}
+
+// (lot I3b, décision 96 f) la feuille du gisement à colonie de numéro `numero` dans le lieu, ou null
+function feuilleGisementMonde(monde, org, numero) {
+  const J = monde.etatJ2, g = numero === null || numero === undefined ? -1 : numero + 1;
+  if (org === null || org.retenue === undefined || J === undefined || J.colonieK === undefined || !(g >= 1 && g < J.colonieK.length && J.colonieK[g] > 0)) return null;
+  const f = monde.etat.gisements[g], cran = numero < RETENUE_LIGNES ? org.retenue[numero] : CRAN_DEPART, plafond = CRANS_POULS[cran];
+  let colonie = -0;
+  const reserve = monde.reserve[f.k];
+  for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === g) colonie += reserve[i];
+  let prevu = 0, epuisement = -1;
+  if (numero < RETENUE_LIGNES) { const b = numero * SUIVI_LARGEUR; prevu = org.retenueSuivi[b + SU_PREVU]; epuisement = org.retenueSuivi[b + SU_EPUISEMENT]; }
+  return { numero, reste: f.reste, cran, plafond: plafond === Infinity ? -1 : plafond, colonie, equilibre: equilibreColonie(J.colonieK[g], J.colonieTaux[g], prevu), epuisement, prevu };
 }
 
 /**
@@ -586,6 +657,44 @@ export function comparerActe2(a, g) {
   const auto = a.feuille !== null && a.feuille !== undefined && a.feuille.genre === 'bilan' ? a.feuille.autodigestion : null;
   voir('feuille.autodigestion', auto === null, g.autodigestion === null);
   if (auto !== null && g.autodigestion !== null) for (let k = 0; k < 3; k++) voir(`feuille.autodigestion[${k}]`, auto[k], g.autodigestion[k]);
+  // (lot I3b, décision 96 f) le tissu, les Besoins (Float32 de la trame), la feuille du gisement ; un champ absent d'un
+  // côté vaut null (les sorties faites à la main des essais m5 n'en portent pas)
+  const nul = x => (x === undefined ? null : x);
+  const ta = nul(a.tissus), tg = nul(g.tissus);
+  voir('tissus', ta === null, tg === null);
+  if (ta !== null && tg !== null) {
+    let n = 0;
+    for (let i = 0; i < tg.length; i++) if (ta[i] !== tg[i]) n++;
+    voir('tissus (cases différentes)', n, 0);
+  }
+  const ba = nul(a.besoins), bg = nul(g.besoins);
+  voir('besoins', ba === null, bg === null);
+  if (ba !== null && bg !== null) for (const cle of ['sat', 'stock']) {
+    let n = 0;
+    for (let i = 0; i < bg[cle].length; i++) if (ba[cle][i] !== Math.fround(bg[cle][i])) n++;
+    voir(`besoins.${cle} (cases différentes)`, n, 0);
+  }
+  const gi = a.feuille !== null && a.feuille !== undefined && a.feuille.genre === 'gisement' ? a.feuille.gisement : null, gm = nul(g.gisement);
+  voir('feuille.gisement', gi === null, gm === null);
+  if (gi !== null && gm !== null) for (const cle of ['numero', 'reste', 'cran', 'plafond', 'colonie', 'equilibre', 'epuisement', 'prevu']) voir(`feuille.gisement.${cle}`, gi[cle], gm[cle]);
+  // (lot I3b, lignes 40 et 41) ι du Phage (octet de la trame : à un demi-octet près, l'arrondi) et les sites
+  const pa = nul(a.phage), pg = nul(g.phage);
+  voir('phage', pa === null, pg === null);
+  if (pa !== null && pg !== null) {
+    let n = 0;
+    for (let i = 0; i < pg.iota.length; i++) if (!(Math.abs(pa.iota[i] - pg.iota[i]) <= 0.5 / 255 + 1e-9)) n++;
+    voir('phage.iota (cases différentes)', n, 0);
+  }
+  const sa = nul(a.sites), sg = nul(g.sites);
+  voir('sites', sa === null, sg === null);
+  if (sa !== null && sg !== null) {
+    voir('sites.length', sa.length, sg.length);
+    for (let s = 0; s < Math.min(sa.length, sg.length); s++) {
+      const e = sa[s], m = sg[s];
+      for (const cle of ['rang', 'piste', 'type', 'x', 'y', 'maturite', 'vocation', 'etat', 'construit', 'finVerrou', 'ferme', 'soin', 'troisieme']) voir(`sites[${s}].${cle}`, e[cle], m[cle]);
+      voir(`sites[${s}].cartes`, JSON.stringify(e.cartes), JSON.stringify(m.cartes)); voir(`sites[${s}].scores`, JSON.stringify(e.scores), JSON.stringify(m.scores));
+    }
+  }
   return ecarts;
 }
 

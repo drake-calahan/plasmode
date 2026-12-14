@@ -10,15 +10,15 @@
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
-import { RAYON_EPINGLE, rayonCoeur, ligneStructure } from './selection.js';
-import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, poussees, cicatrices, structuresAutres } from './vue-ecran.js';
+import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
+import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, poussees, cicatrices, structuresAutres, siteDe } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB,
+  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace } from './textes/acte1.js';
@@ -641,6 +641,9 @@ export const TEINTES_BESOINS = Object.freeze(Array.from({ length: CRANS_BESOINS 
  */
 export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces = false, sortie = {} } = {}) {
   const e = etat ?? {};
+  // (lot I3b) l'annonce du Phage et les glyphes des sites, sous toute lentille
+  sortie.phage = vue.phage ? couchesPhage(vue, camera, sortie) : null;
+  sortie.sites = vue.sitesOrgane ? glyphesSites(vue, camera, sortie) : AUCUN_SITE;
   // (lot I2) la lentille Traces, à part de Besoins (une seule lentille à la fois)
   sortie.traces = traces && e.lentille === LENTILLE_TRACES && vue.selHab ? couchesTraces(vue, camera, sortie) : null;
   if (!(besoins && e.lentille === LENTILLE_BESOINS && vue.cellulesP)) { sortie.besoins = null; return sortie; }
@@ -683,6 +686,58 @@ function couchesTraces(vue, camera, sortie) {
   }
   tronquer(T.cellules, n);
   return T;
+}
+
+/**
+ * (Lot I3b, Choix) Combien de tics, au début de chaque pouls (tic mod 60), une cellule à ι > SEUIL_CLIGNOTEMENT_PHAGE est
+ * posée à l'opacité 1 : « une cellule à ι > 0,5 clignote une fois par pouls » (partie 5 § 2.4). 6 tics : 0,6 s à × 1.
+ */
+export const CLIGNOTEMENT_PHAGE = 6, SEUIL_CLIGNOTEMENT_PHAGE = 0.5;
+const POULS_TICS = 60, AUCUN_SITE = Object.freeze([]);
+
+/**
+ * (Lot I3b, partie 5 § 2.4) L'annonce du Phage : `{ cellules: [{ i, x, y, l, iota, opacite }] }`, une entrée par case dont
+ * l'octet du champ 40 n'est pas nul (la logique ne l'écrit que sur les cellules révélées) et qui touche l'écran, dans
+ * l'ordre des cellules, centrée en (x, y), de côté l ; iota : octet / PH_ECHELLE ; opacite : iota, ou 1 pendant les
+ * CLIGNOTEMENT_PHAGE premiers tics du pouls si iota > SEUIL_CLIGNOTEMENT_PHAGE. Objets repris d'un appel à l'autre.
+ */
+function couchesPhage(vue, camera, sortie) {
+  const T = (sortie.phageGardes ??= { cellules: [], reserve: [], p: { x: 0, y: 0 } });
+  const W = vue.W, Ph = vue.phage, ech = camera.echelle, L = camera.largeurEcran, H = camera.hauteurEcran, p = T.p;
+  const clignote = vue.tic % POULS_TICS < CLIGNOTEMENT_PHAGE;
+  let n = 0;
+  for (let i = 0; i < vue.N; i++) {
+    const v = Ph[i];
+    if (v === 0) continue;
+    const x = i % W, y = (i - x) / W;
+    centreDans(camera, x, y, p);
+    if (!(p.x + ech / 2 > 0 && p.x - ech / 2 < L && p.y + ech / 2 > 0 && p.y - ech / 2 < H)) continue;
+    const o = objet(T.reserve, T.cellules, n++), iota = v / PH_ECHELLE;
+    o.i = i; o.x = p.x; o.y = p.y; o.l = ech; o.iota = iota; o.opacite = clignote && iota > SEUIL_CLIGNOTEMENT_PHAGE ? 1 : iota;
+  }
+  tronquer(T.cellules, n);
+  return T;
+}
+
+/**
+ * (Lot I3b, § 5.2 : « puce du site toujours ») Les glyphes des sites du champ 41 : `[{ rang, x, y, r, genre, vocation }]`,
+ * un par ligne lue (siteDe), dans l'ordre des lignes, centré sur la place du site, de rayon RAYON_SITE cellule (le disque
+ * de sélection ; 4 px au moins) ; genre 'germe', 'mur' ou 'organe' (voué : construction, actif, étiolé). Objets repris.
+ */
+function glyphesSites(vue, camera, sortie) {
+  const T = (sortie.sitesGardes ??= { liste: [], reserve: [], p: { x: 0, y: 0 }, ligne: {} });
+  const p = T.p, r = Math.max(4, RAYON_SITE * camera.echelle);
+  let n = 0;
+  for (let k = 0; k < SG_LIGNES; k++) {
+    const l = siteDe(vue, k, T.ligne);
+    if (l === null) continue;
+    centreDans(camera, l.x, l.y, p);
+    const o = objet(T.reserve, T.liste, n++);
+    o.rang = k; o.x = p.x; o.y = p.y; o.r = r; o.vocation = l.vocation;
+    o.genre = l.etat === ETATS_SITE.germe ? 'germe' : l.etat === ETATS_SITE.mur ? 'mur' : 'organe';
+  }
+  tronquer(T.liste, n);
+  return T.liste;
 }
 
 // ---------------------------------------------------------------- le dessin
