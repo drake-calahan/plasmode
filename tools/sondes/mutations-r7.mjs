@@ -85,7 +85,8 @@ const MUTATIONS = [
   ['C1', 'la paire sous Pacte n\'est pas sautée au contact', 'src/logique/contact.js',
     'if (T.unPacte === 0) return true;', 'return true;', T_TP],
   ['C2', 'la merci de la paire sous Pacte évaluée', 'src/logique/traiter.js',
-    'if (T.unPacte === 1 && ((o === 1 && T.pacteDe[q] === 1) || (q === 1 && T.pacteDe[o] === 1))) continue;', '', T_TP],
+    'if (T.unPacte === 1 && ((o === 1 && T.pacteDe[q] === 1) || (q === 1 && T.pacteDe[o] === 1))) continue;', '',
+    [...T_TP, 'tests/traiter.test.mjs']],
   // la trame
   ['T1', 'champ 23 : le bit 5 (sous Pacte) jamais posé', TRAME,
     ' | (x.etatJ2.pacte.fin > tic ? SO_PACTE : 0)', '', T_TP],
