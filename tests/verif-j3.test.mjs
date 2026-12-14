@@ -372,8 +372,9 @@ test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa
   const X = verif.EXCEPTIONS_TACHES;
   // (refondu par la décision 123 (c) du J3, lot P1, qui inscrit f68eda0 à la table : la liste entière des commits, dans
   // l'ordre, garde toujours contre une entrée ajoutée en silence. Forme d'avant : « assert.equal(X.length, 2,
-  // JSON.stringify(X)) ».)
-  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0'], JSON.stringify(X));
+  // JSON.stringify(X)) ». Refondu encore par la décision 129 (a), qui inscrit la fusion de j3-murs 738d478 et la
+  // contre-épreuve de R7 df0687b ; forme d'avant : « ['09a7fe2', '7ece9fa', 'f68eda0'] ».)
+  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b'], JSON.stringify(X));
   const e = X.find(x => x.commit === '7ece9fa');
   assert.ok(e, 'la table porte 7ece9fa');
   assert.deepEqual([e.regle, e.decision], ['contre-épreuve tardive', '74 (a)']);
@@ -503,4 +504,20 @@ test('J3-110 : la branche de batteries se lit depuis sa base commune avec j3, m�
     writeFileSync(join(d, 'a.txt'), '3\n'); g('commit', '-q', '-am', 'de trop');
     assert.equal(verifierBranche(fichiersDepuis('j3', d)).ok, false);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+// Décision 129 (a) du J3 : la fusion de j3-murs (lot P1, mené en parallèle sur sa branche, décision 124) dans j3 est le
+// commit 738d478 ; J3-111 refuse toute fusion, et la contre-épreuve de R7 (df0687b) se lit après le premier commit de P1
+// dans l'ordre de l'historique fusionné. Les deux sont excusées par la table, chacune sous sa seule règle. Mutations :
+// une entrée ôtée ; une entrée sous une autre règle ; la décision changée.
+test('J3-111, décision 129 (a) du J3 : la fusion de j3-murs (738d478) et la contre-épreuve de R7 qu\'elle fait lire tardive (df0687b) sont excusées, chacune sous sa règle', () => {
+  const X = verif.EXCEPTIONS_TACHES;
+  const f = X.find(x => x.commit === '738d478'), t = X.find(x => x.commit === 'df0687b');
+  assert.ok(f && t, JSON.stringify(X));
+  assert.deepEqual([f.regle, f.decision], ['fusion', '129 (a)']);
+  assert.deepEqual([t.regle, t.decision], ['contre-épreuve tardive', '129 (a)']);
+  assert.match(f.raison, /j3-murs/); assert.match(t.raison, /P1/);
+  const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
+  const sortie = JSON.parse(c.stdout);
+  assert.ok(!sortie.violations.some(v => v.commit === '738d478' || v.commit === 'df0687b'), c.stdout);
 });
