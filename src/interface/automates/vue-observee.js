@@ -9,7 +9,12 @@
 //   venue ; l'identité d'une annonce est donc son tic d'effet (une menace par tic d'effet) ;
 // - les cellules d'une annonce : celles qu'observer() rend (indices valides seulement, dans l'ordre).
 // Les champs refaits : tic, W, H, N, proprio, territoire, gisements, taches, epingles, jetons, coeurs, delieN, structures,
-// structuresAutres, mercisCicatrices, annonces, pioche (ceux que les Scriptés lisent, J2-52).
+// structuresAutres, mercisCicatrices, annonces, pioche (ceux que les Scriptés lisent, J2-52). Lot L2, tâche 4 (la politique
+// écran du Dédale, cahier du J3, partie 4 § 8.1) : le Scripté du Dédale lit aussi le trésor et le plafond de S du premier
+// cœur (champ 11, CO_TRESOR et CO_PLAFOND : la jauge, `coeur` d'observer) et, au tableau de bord (champ 29), le cran, la
+// Curiosité et φC de la Garde (TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR : les réglages des aperçus, `apercus.reglages`) ; la
+// vue observée les refait de ces sorties (le reste du tableau de bord reste à 0). Forme d'avant : ni tableauBord, ni
+// trésor, ni plafond (0).
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
   TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER,
@@ -17,7 +22,7 @@ import {
   ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_ETAT, SA_NX, SA_NY, SA_CELLULES, SA_LARGEUR,
   SA_LIGNES, ME_ORG, ME_COEUR, ME_FIN, ME_ATTAQUANT, ME_LIGNES, CI_X, CI_Y, CI_RAYON, CI_FIN, CI_PREMIERE, CI_LIGNES, MC_LARGEUR,
   AN_GENRE, AN_T_ANNONCE, AN_T_EFFET, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_N, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, PI_ETAT,
-  PI_NOMBRE, PI_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
+  PI_NOMBRE, PI_LARGEUR, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
   coderStructure, coderEtat,
 } from '../lecteur-trame.js';
 
@@ -41,7 +46,7 @@ export function creerVueObservee() {
       epingles: new Int32Array(EP_LIGNES * EP_LARGEUR), jetons: new Int32Array(JE_PREMIER + JE_LIGNES * JE_LARGEUR),
       coeurs: new Float64Array(CO_LIGNES * CO_LARGEUR), structures: new Int32Array(ST_LIGNES * ST_LARGEUR),
       structuresAutres: new Int32Array(SA_LIGNES * SA_LARGEUR), mercisCicatrices: new Int32Array((ME_LIGNES + CI_LIGNES) * MC_LARGEUR),
-      annonces: new Int32Array(AN_LIGNES * AN_LARGEUR), pioche: new Int32Array(PI_LARGEUR),
+      annonces: new Int32Array(AN_LIGNES * AN_LARGEUR), pioche: new Int32Array(PI_LARGEUR), tableauBord: new Float64Array(TB_LARGEUR),
     };
   }
   function lire(o) {
@@ -81,7 +86,13 @@ export function creerVueObservee() {
     const C = remplir(v.coeurs, 0);
     for (let r = 0; r < CO_LIGNES; r++) { C[r * CO_LARGEUR + CO_X] = -1; C[r * CO_LARGEUR + CO_Y] = -1; }
     (c.coeurs ?? []).slice(0, CO_LIGNES).forEach((k, r) => { C[r * CO_LARGEUR + CO_X] = k.x; C[r * CO_LARGEUR + CO_Y] = k.y; });
-    if (o.coeur) { C[CO_X] = o.coeur.x; C[CO_Y] = o.coeur.y; C[CO_REPU] = o.coeur.repu ? 1 : 0; C[CO_FAIM] = o.coeur.affame ? 3 : 0; }
+    if (o.coeur) {
+      C[CO_X] = o.coeur.x; C[CO_Y] = o.coeur.y; C[CO_REPU] = o.coeur.repu ? 1 : 0; C[CO_FAIM] = o.coeur.affame ? 3 : 0;
+      C[CO_TRESOR] = o.coeur.tresor ?? 0; C[CO_PLAFOND] = o.coeur.plafond ?? 0;
+    }
+    // champ 29 : les réglages des aperçus (lot L2, tâche 4)
+    const TB = remplir(v.tableauBord, 0), rg = o.apercus?.reglages;
+    if (rg) { TB[TB_CRAN] = rg.cran ?? 0; TB[TB_CURIOSITE] = rg.curiosite ?? 0; TB[TB_PHI_COEUR] = rg.phiCoeur ?? 0; }
     // champ 13 : le corps délié
     v.delieN = o.delie.n; v.delieX = o.delie.x;
     // champ 15 : les structures que l'écran nomme

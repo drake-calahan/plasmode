@@ -29,6 +29,7 @@ import { creerLecteur, EVENEMENTS, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
+import { creerPolitiqueEcran } from '../src/interface/automates/politiques-ecran.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { lieuLivre, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
 import { lieuCouloir, creerPolitiqueCouloir } from './couloir-ecran.mjs';
@@ -70,8 +71,14 @@ export function compterRefus(vue, refus) {
   return refus;
 }
 
-/** Les politiques écran des lieux de l'acte II (lots L, tâche 4) : aucune au lot I2b. */
-export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({});
+/**
+ * Les politiques écran des lieux de l'acte II (lots L, tâche 4), fabriques `({ graine, lieu }) => decider(o, sortie)`
+ * (décision 96 i) : Le dédale (lot L2, tâche 4), la politique de son Scripté sur la vue observée (creerPolitiqueEcran,
+ * politiques-ecran.js ; options par défaut, décision 115 a). Forme d'avant (lot I2b) : aucune.
+ */
+export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({
+  dedale: () => { const p = creerPolitiqueEcran('dedale'); return (o, sortie) => p.decider(o, sortie); },
+});
 
 /**
  * Une partie de l'acte II jouée par l'automate à l'écran : `source` (données de lieu), `graine`, `decider(o, sortie)` (la

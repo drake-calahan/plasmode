@@ -27,14 +27,16 @@
 //    d'avant (sa longueur de sortie n'a pas baissé : le déplacement a fini sans l'atteindre, la migration de faim l'ayant
 //    écarté, ou le pas attend le trésor) ; la commande neuve remplace la cible en cours (commandes.js) ;
 // 6. ni Poussée ni regler { garde } : le Scripté n'en émet jamais (§ 3.5, Choix ; J3-74 le vérifie), sauf l'option garde
-//    ci-dessous, fausse par défaut ;
+//    ci-dessous, vraie par défaut depuis la décision 115 (a) (forme d'avant : fausse par défaut) ;
 // 7. option autoCoupe : à la décision du tic 1 799 (3:00), couper le corps en travers du chemin à COUPE_FRONT (40) pas
 //    derrière la cellule la plus avancée (segment perpendiculaire au chemin, DEMI_COUPE cellules de part et d'autre),
 //    une fois ; le cœur n'est jamais déplacé ;
 // 8. pioche ouverte (champ 30) : la carte 0 (le Choix de La lampe, cahier du J2 § 4.5), à chaque ouverture vue.
-// Marche économe (lot L2R, décision 108 a ; options fausses par défaut, mesurées par tools/sondes/dedale-l2.mjs --scripte ;
-// au lot L2D, décision 112 d, garde et dehors sont les options des variantes du Scripté de tools/verif-dedale.mjs, le plus
-// simple qui tient le seuil 112 (e), lot-l2d.md) :
+// Marche économe (lot L2R, décision 108 a ; options mesurées par tools/sondes/dedale-l2.mjs --scripte ; au lot L2D,
+// décision 112 d, garde et dehors étaient les options des variantes du Scripté de tools/verif-dedale.mjs, le plus simple
+// qui tient le seuil 112 (e), lot-l2d.md). Décision 115 (a), lot L2, tâche 4 : garde et dehors sont des morceaux du
+// Scripté, vrais par défaut ici, et l'outil ne les porte plus ; remplir, sansGrandir et traine restent faux par défaut
+// (forme d'avant : les cinq faux par défaut) :
 //   garde       au déclencheur de l'étape 4, regler { garde: GARDE_BASSE } (φC le plus bas de REGLAGES.garde), une fois ;
 //   remplir     au déclencheur, rappeler les épingles d'étendue et regler { curiosite: 0 }, le cœur gardé (étape 4 tenue)
 //               jusqu'à un trésor de PART_REMPLIR (0,9) du plafond ou DUREE_REMPLIR (600) tics ; puis la Curiosité d'avant ;
@@ -42,7 +44,7 @@
 //               épingles d'étendue rappelées ;
 //   traine      pendant la marche, rendre toute structure dont la puce est derrière le cœur de plus que sa longueur + 2
 //               (champ 15, état) et derrière laquelle aucun gisement tenu non vide n'est ; une fois par numéro ;
-//   dehors      (lot L2D, Choix au directeur) au tic 0, un point hors du disque : la cellule libre, de longueur de sortie
+//   dehors      (lot L2D ; adopté, décision 115 a) au tic 0, un point hors du disque : la cellule libre, de longueur de sortie
 //               0, la plus loin à DELA_SORTIE (8) cellules au plus au-delà de la dernière cellule du chemin, dans la
 //               direction du centre du disque vers elle ; à l'étape 2, il est Appelé comme un point de passage (4
 //               cellules au moins du corps, à portée, deux Appels de chemin au plus). Sans lui, le corps qui atteint la
@@ -59,6 +61,26 @@ import {
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
 import { decide, jetonsLibres, creerSuivi, suivreAtteintes, finDecision, ligneGisement, lever } from './scripte.js';
+
+/**
+ * LU (J3-81 b, partie 4 § 5 ; lot L2, tâche 4) : les champs de la trame que le Scripté lit pour décider, toutes options
+ * comprises — `champ` (son numéro, trame-format.js), `nom` (la partie du champ, la clé de la vue du lecteur) et `colonnes`
+ * (les colonnes lues, noms des constantes de trame-format.js ; vide pour un champ par cellule). Chacun figure dans la table
+ * des grandeurs affichées (src/interface/grandeurs-affichees.js : GRANDEURS_AFFICHEES de l'acte II, GRANDEURS_J2 du § 5.8
+ * du cahier du J2), ce que tests/donnees-lus.test.mjs vérifie ; le même essai relève, sur la graine 1, les clés de la vue
+ * lues en jeu (J3-90) et les trouve ici.
+ */
+export const LU = Object.freeze([
+  Object.freeze({ champ: 1, nom: 'entete', colonnes: Object.freeze(['EN_TIC', 'EN_W', 'EN_H']) }),
+  Object.freeze({ champ: 3, nom: 'proprio', colonnes: Object.freeze([]) }),
+  Object.freeze({ champ: 7, nom: 'gisements', colonnes: Object.freeze(['GI_NUMERO', 'GI_X', 'GI_Y', 'GI_RESTE', 'GI_TENU_RAYON']) }),
+  Object.freeze({ champ: 9, nom: 'epingles', colonnes: Object.freeze(['EP_NUMERO', 'EP_X', 'EP_Y', 'EP_TYPE', 'EP_T0']) }),
+  Object.freeze({ champ: 10, nom: 'jetons', colonnes: Object.freeze(['JE_LIBRES', 'JE_X', 'JE_Y']) }),
+  Object.freeze({ champ: 11, nom: 'coeurs', colonnes: Object.freeze(['CO_X', 'CO_Y', 'CO_TRESOR', 'CO_PLAFOND']) }),
+  Object.freeze({ champ: 15, nom: 'structures', colonnes: Object.freeze(['ST_NUMERO', 'ST_X', 'ST_Y', 'ST_ETAT']) }),
+  Object.freeze({ champ: 29, nom: 'tableauBord', colonnes: Object.freeze(['TB_CURIOSITE', 'TB_PHI_COEUR']) }),
+  Object.freeze({ champ: 30, nom: 'pioche', colonnes: Object.freeze(['PI_ETAT']) }),
+]);
 
 /** Le disque de l'objectif `sortie` du Dédale (dedale.json, objectif.zone) : la constante du lieu. */
 export const ZONE = Object.freeze({ cx: 62, cy: 62, rayon: 42 });
@@ -82,11 +104,12 @@ export const PART_REMPLIR = 0.9, DUREE_REMPLIR = 600, GARDE_BASSE = 0.45;
 const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 
 /**
- * La mémoire neuve du Scripté du Dédale ; options `parade` (true par défaut), `sansDeplacer`, `autoCoupe`, `remplir`, `sansGrandir`, `traine`, `garde`, `dehors` (false par
- * défaut), booléens (RangeError sinon) ; `zone` ({ cx, cy, rayon } : le disque de l'objectif, ZONE par défaut ; une autre
+ * La mémoire neuve du Scripté du Dédale ; options `parade`, `garde` et `dehors` (true par défaut ; garde et dehors depuis la
+ * décision 115 a, lot L2, tâche 4 — forme d'avant : false par défaut, portées par les variantes de tools/verif-dedale.mjs),
+ * `sansDeplacer`, `autoCoupe`, `remplir`, `sansGrandir`, `traine` (false par défaut), booléens (RangeError sinon) ; `zone` ({ cx, cy, rayon } : le disque de l'objectif, ZONE par défaut ; une autre
  * zone sert aux essais sur des trames fabriquées).
  */
-export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, remplir = false, sansGrandir = false, traine = false, garde = false, dehors = false, zone = ZONE } = {}) {
+export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, remplir = false, sansGrandir = false, traine = false, garde = true, dehors = true, zone = ZONE } = {}) {
   for (const [n, v] of [['parade', parade], ['sansDeplacer', sansDeplacer], ['autoCoupe', autoCoupe], ['remplir', remplir], ['sansGrandir', sansGrandir], ['traine', traine], ['garde', garde], ['dehors', dehors]]) {
     if (typeof v !== 'boolean') throw new RangeError(`politiqueDedale : ${n} ${v} (true ou false)`);
   }

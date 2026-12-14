@@ -6,12 +6,15 @@
 //        [--richesse-g3 20] [--relais 299|598|897] [--duree t] [--sortie f.jsonl]
 //   node tools/verif-dedale.mjs --verdict f.jsonl [g.jsonl …]   (les critères dont les lignes sont là ; code 1 si l'un manque)
 //   node tools/verif-dedale.mjs --prochain f1.jsonl f2.jsonl …   (les essais joués, dans l'ordre : le levier suivant)
+//                                    (« f.jsonl+arene.jsonl » : un essai fait de deux relevés ; décision 115 e : aucun levier
+//                                    quand le seuil 112 (e) tient)
 //   node tools/verif-dedale.mjs --longueurs                       (L0 du départ pour chaque pas du levier 1, J3-60 (5))
 //
 // Le Dédale se joue seul, hors campagne, au porté neutre, sur les données de src/logique/lieux/dedale.json et les données
 // de l'essai (DONNEES_BASE, puis les leviers 1 et 2 du § 3.5). Variantes :
-//   complet       le Scripté et sa parade (politique-dedale.js), options garde et dehors (lot L2D, décision 112 d : le plus
-//                 simple qui tient le seuil 112 e) : J3-68 (graines 1 à 10), J3-70 (11 à 30), J3-74 (1 à 20) ;
+//   complet       le Scripté et sa parade (politique-dedale.js), ses options par défaut, dont garde et dehors (décision
+//                 115 a ; au lot L2D, l'outil les portait, décision 112 d) : J3-68 (graines 1 à 10), J3-70 (11 à 30),
+//                 J3-74 (1 à 20) ;
 //   sansDeplacer  le même Scripté, option sansDeplacer en plus (jamais de deplacerCoeur) : J3-73 (a), graines 1 à 20 ;
 //   autoCoupe     le même Scripté, option autoCoupe en plus (à 3:00, couper à 40 cellules du front, cœur jamais déplacé) :
 //                 J3-73 (b) ;
@@ -96,7 +99,8 @@ export class RefusVerif extends Error {}
 export const GRAINES_LIVRAISON = Object.freeze([1, 10]);
 export const GRAINES_VERIFICATION = Object.freeze([11, 30]);
 export const GRAINES_NECESSITE = Object.freeze([1, 20]);
-/** Le tic après lequel une sortie du Scripté appelle le levier 1 (§ 3.5 : « si le Scripté sort après 11:00 »). */
+/** Le tic après lequel la sortie du Scripté appelle le levier 1 (§ 3.5 : « si le Scripté sort après 11:00 ») ; lu sur la
+ * médiane des tics de sortie (décision 115 e ; forme d'avant : une seule sortie après ce tic suffisait). */
 export const TIC_SORTIE_TARDIVE = 6600;
 /** La borne de J3-60 (5) : L0 adopté ± 3 (décision 112 a ; L0 151), 148 à 154 pas. Forme d'avant : 150 à 158. */
 export const L0_MIN = 148, L0_MAX = 154;
@@ -167,10 +171,13 @@ export function longueurDepart(lieu) {
 
 /** Les variantes (voir l'en-tête). */
 export const VARIANTES = Object.freeze({
-  // (lot L2D, décision 112 d : garde et dehors. Forme d'avant : options {}, { sansDeplacer: true }, { autoCoupe: true })
-  complet: { automate: 'scripte', options: { garde: true, dehors: true } },
-  sansDeplacer: { automate: 'scripte', options: { sansDeplacer: true, garde: true, dehors: true } },
-  autoCoupe: { automate: 'scripte', options: { autoCoupe: true, garde: true, dehors: true } },
+  // (décision 115 a, lot L2, tâche 4 : garde et dehors sont les défauts de la politique, politique-dedale.js ; l'outil ne
+  // les porte plus. Forme d'avant, lot L2D, décision 112 d : options { garde: true, dehors: true },
+  // { sansDeplacer: true, garde: true, dehors: true }, { autoCoupe: true, garde: true, dehors: true } ; et avant L2D : {},
+  // { sansDeplacer: true }, { autoCoupe: true })
+  complet: { automate: 'scripte', options: {} },
+  sansDeplacer: { automate: 'scripte', options: { sansDeplacer: true } },
+  autoCoupe: { automate: 'scripte', options: { autoCoupe: true } },
   naif: { automate: 'naif' }, aleatoire: { automate: 'aleatoire' }, inerte: { automate: 'inerte' },
   expert: { automate: 'expert', horizon: 10 }, novice: { automate: 'expert', horizon: 1 },
 });
@@ -462,13 +469,20 @@ export function publicationDedale(lignes) {
 const memesDonnees = (a, b) => a.brecheC === b.brecheC && a.richesseG3 === b.richesseG3 && a.relais === b.relais;
 
 /**
- * Le levier suivant (voir l'en-tête), d'après les essais joués dans l'ordre ([{ donnees, verdict }]). Rend { action :
- * 'tenu' | 'essai' | 'echec' | 'directeur', levier, donnees, raison }.
+ * Le levier suivant (voir l'en-tête), d'après les essais joués dans l'ordre ([{ donnees, verdict, seuil }] ; `seuil` :
+ * seuilL2d des mêmes lignes, ou absent). Rend { action : 'tenu' | 'essai' | 'echec' | 'directeur', levier, donnees,
+ * raison }. Décision 115 (e) : « sort après 11:00 » se lit sur le tic de sortie médian des graines 1 à 10 (forme d'avant :
+ * une sortie après 11:00 suffisait) ; quand le seuil 112 (e) tient, aucun levier n'est proposé — tenu si aucun critère jugé
+ * ne manque, au directeur sinon (Choix de L2-4 : la décision ne dit pas l'issue d'un critère qui manque sous le seuil tenu).
  */
 export function prochainEssai(essais) {
   const dernier = essais[essais.length - 1], v = dernier.verdict, t = v.tient, d = { ...DONNEES_BASE, ...dernier.donnees };
   const manque = Object.keys(t).filter(k => t[k] === false);
-  const tard = (v.detail?.j368?.apres1100 ?? 0) > 0;
+  const med = v.detail?.j368?.medianeTv ?? null, tard = med !== null && med > TIC_SORTIE_TARDIVE;
+  if (dernier.seuil?.tient === true) {
+    if (manque.length === 0) return { action: 'tenu', raison: `seuil 112 (e) tenu, aucun levier (décision 115 e) ; tiennent : ${v.juges.join(', ')}` };
+    return { action: 'directeur', raison: `seuil 112 (e) tenu, aucun levier (décision 115 e) ; manque : ${manque.map(k => ({ j368: 'J3-68', j374: 'J3-74', j370: 'J3-70' }[k] ?? `J3-73 ${k.slice(-1)}`)).join(', ')}` };
+  }
   if (manque.length === 0 && !tard) return { action: 'tenu', raison: `tiennent : ${v.juges.join(', ')}` };
   const n373 = manque.filter(k => k.startsWith('j373'));
   if (n373.length > 0) {
@@ -476,7 +490,7 @@ export function prochainEssai(essais) {
   }
   if (essais.length >= ESSAIS_MAX) return { action: 'directeur', raison: `borne de ${ESSAIS_MAX} essais atteinte` };
   const joue = c => essais.some(e => memesDonnees({ ...DONNEES_BASE, ...e.donnees }, c));
-  const pourquoi = [...manque.map(k => ({ j368: 'J3-68', j374: 'J3-74', j370: 'J3-70' }[k] ?? k)), ...(tard ? ['sortie après 11:00'] : [])].join(', ');
+  const pourquoi = [...manque.map(k => ({ j368: 'J3-68', j374: 'J3-74', j370: 'J3-70' }[k] ?? k)), ...(tard ? ['sortie médiane après 11:00'] : [])].join(', ');
   const suivante = BRECHES_LEVIER_1.find(y => y < d.brecheC);
   if (suivante !== undefined) {
     const c = { ...d, brecheC: suivante };
@@ -520,7 +534,9 @@ function principal(args) {
   }
   if (args.includes('--prochain')) {
     const fichiers = args.slice(args.indexOf('--prochain') + 1).filter(a => !a.startsWith('--'));
-    const essais = fichiers.map(f => { const L = lireReleve(f); return { donnees: L.find(l => l.donnees)?.donnees ?? DONNEES_BASE, verdict: verdictDedale(L) }; });
+    // (décision 115 e) le seuil 112 (e) de chaque essai, lu sur ses lignes ; « a.jsonl+b.jsonl » est un seul essai fait des
+    // deux relevés (les parties du Scripté et les lignes de l'arène du novice privé, J3-73 c, que le seuil lit aussi)
+    const essais = fichiers.map(f => { const L = f.split('+').flatMap(lireReleve); return { donnees: L.find(l => l.donnees)?.donnees ?? DONNEES_BASE, verdict: verdictDedale(L), seuil: seuilL2d(L) }; });
     console.log(JSON.stringify(prochainEssai(essais)));
     return 0;
   }

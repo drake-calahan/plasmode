@@ -4,19 +4,26 @@
 // vue observée (vue-observee.js), refaite de la seule sortie d'observer(vue, { j2: true }), et la distance d'écran de ses
 // cellules (distancesCorps sur cette vue). Éveil garde la politique de l'automate à l'écran du J1 (deciderEcran).
 // Les décisions se prennent au tic 0, aux fins de pouls et sur la première trame où la pioche est ouverte (scripte.js).
+// Acte II (cahier du jalon 3, partie 4 § 8.1, tâche 4 de chaque lot de lieu ; partie 5 § 5.3 ; J3-100) : Le dédale (lot L2,
+// tâche 4) joue de même la politique de son Scripté (politique-dedale.js, ses options par défaut : garde et dehors,
+// décision 115 a) sur la vue observée ; LIEUX_ECRAN_ACTE2 nomme les lieux de l'acte II qui ont la leur (tools/
+// verifier-ecran.mjs les joue, POLITIQUES_ECRAN_ACTE2).
 import { distancesCorps } from '../vue-ecran.js';
 import { creerVueObservee } from './vue-observee.js';
 import { decide } from './scripte.js';
 import { politiqueDetour, creerMemoireDetour } from './politique-detour.js';
 import { politiqueContact, creerMemoireContact } from './politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from './politique-lampe.js';
+import { politiqueDedale, creerMemoireDedale } from './politique-dedale.js';
 
 /** Les lieux du J2 dont l'automate à l'écran a une politique. */
 export const LIEUX_ECRAN_J2 = Object.freeze(['detour', 'contact', 'lampe']);
+/** Les lieux de l'acte II dont l'automate à l'écran a une politique (lots L, tâche 4). */
+export const LIEUX_ECRAN_ACTE2 = Object.freeze(['dedale']);
 
 /**
- * La politique à l'écran du lieu `lieu` ('detour', 'contact' ou 'lampe') ; `options` : celles du Scripté (contact : sort ;
- * lampe : curiosite, avance, parade). Rend `{ decider(o, sortie), memoire, vue() }` : decider remplit `sortie` (vidée
+ * La politique à l'écran du lieu `lieu` ('detour', 'contact', 'lampe' ou, à l'acte II, 'dedale') ; `options` : celles du
+ * Scripté (contact : sort ; lampe : curiosite, avance, parade ; dedale : celles de creerMemoireDedale). Rend `{ decider(o, sortie), memoire, vue() }` : decider remplit `sortie` (vidée
  * d'abord) des commandes de la politique pour la sortie d'observer `o`, et rend leur nombre ; vue() rend la dernière vue
  * observée (pour le relevé de J2-52).
  */
@@ -26,7 +33,8 @@ export function creerPolitiqueEcran(lieu, options = {}) {
     case 'detour': politique = politiqueDetour; memoire = creerMemoireDetour(); break;
     case 'contact': politique = politiqueContact; memoire = creerMemoireContact(options); break;
     case 'lampe': politique = politiqueLampe; memoire = creerMemoireLampe(options); break;
-    default: throw new RangeError(`creerPolitiqueEcran : lieu « ${lieu} » (${LIEUX_ECRAN_J2.join(', ')})`);
+    case 'dedale': politique = politiqueDedale; memoire = creerMemoireDedale(options); break;
+    default: throw new RangeError(`creerPolitiqueEcran : lieu « ${lieu} » (${[...LIEUX_ECRAN_J2, ...LIEUX_ECRAN_ACTE2].join(', ')})`);
   }
   const vo = creerVueObservee();
   let distances = new Int32Array(0), derniere = null;

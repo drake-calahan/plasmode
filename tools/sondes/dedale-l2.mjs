@@ -159,6 +159,8 @@ function lieuDe(nom) {
 export const MORCEAUX = Object.freeze(['remplir', 'sansGrandir', 'traine', 'garde']);
 /** Les morceaux acceptés : les quatre et dehors (lot L2D). */
 export const MORCEAUX_L2D = Object.freeze([...MORCEAUX, 'dehors']);
+/** Tous les morceaux posés faux (décision 115 a : la politique prend garde et dehors par défaut). */
+const SANS_MORCEAU = Object.freeze(Object.fromEntries(MORCEAUX_L2D.map(n => [n, false])));
 /** Les options du Scripté pour la liste `texte` de morceaux (« » : aucun ; « econome » : les quatre). */
 export function optionsScripte(texte) {
   const noms = texte === '' || texte === 'aucun' ? [] : texte === 'econome' ? MORCEAUX : texte.split(',');
@@ -177,7 +179,9 @@ export function jouerSonde(nom, graine, duree = null, { variante = 'complet', sc
   let P = null, nMax = 0, A = null;
   const tenus = { b1: null, b2: null }, tenusFin = { b1: false, b2: false }, sauts = { commande: 0, faim: 0, morceau: 0, refuge: 0 };
   const politique = options => {
-    A = creerScripteLieu('dedale', { ...options, ...scripte });
+    // (décision 115 a : garde et dehors sont vrais par défaut dans la politique) les morceaux non nommés sont posés faux, pour
+    // que « aucun » reste le Scripté sans morceau. Forme d'avant : creerScripteLieu('dedale', { ...options, ...scripte })
+    A = creerScripteLieu('dedale', { ...SANS_MORCEAU, ...options, ...scripte });
     return {
       avant(p) { P = p; },
       apres(p, ev) {

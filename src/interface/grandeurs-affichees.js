@@ -48,3 +48,32 @@ export const GRANDEURS_AFFICHEES = Object.freeze([
   ligne({ id: 'autodigestion', grandeur: 'perte d\'autodigestion du sel du dernier pouls', champs: [46], colonnes: ['autodigestion[k]'],
     ou: 'feuille du bilan, sous les Pertes', condition: 'feuille du bilan', chemin: 'acte2.feuille.autodigestion', lot: 'I2b', definition: 'acte2(monde).autodigestion' }),
 ]);
+
+/**
+ * Les grandeurs du J2 (§ 5.8 du cahier du J2), qui « restent » au J3 (partie 5 § 5.2) : la table que J3-81 (b) lit avec
+ * GRANDEURS_AFFICHEES pour les champs d'un Scripté (sa liste LU) qui ne sont pas de l'acte II (lot L2, tâche 4 ; Choix, au
+ * directeur : le § 5.8 du J2 est une table du cahier, sans module). Chaque ligne : `id`, `grandeur` (le nom du § 5.8),
+ * `champs` (numéros de la trame), `chemin` (la clé de la sortie d'observer(vue, { j2: true }) qui la montre) ; plus
+ * l'écran lui-même (en-tête : tic, dimensions) et la carte que l'écran dessine (décision 90 d du J2, lot I7 : le
+ * propriétaire de chaque cellule, champ 3, et les cœurs, champ 11).
+ */
+export const GRANDEURS_J2 = Object.freeze([
+  ligne({ id: 'ecran', grandeur: 'tic et dimensions de l\'écran', champs: [1], chemin: 'tic' }),
+  ligne({ id: 'carte', grandeur: 'la carte que l\'écran dessine : propriétaire, territoire, cœurs (décision 90 d du J2)', champs: [3, 20, 11], chemin: 'carte' }),
+  ligne({ id: 'flocons', grandeur: 'centre, rayon, classe et reste d\'un gisement révélé ; flocon tenu', champs: [7], chemin: 'flocons' }),
+  ligne({ id: 'taches', grandeur: 'centre, rayon et classe d\'une tache', champs: [8], chemin: 'taches' }),
+  ligne({ id: 'jetons', grandeur: 'jetons libres, pris, verrouillés ; cibles en attente', champs: [10], chemin: 'jetons' }),
+  ligne({ id: 'epingles', grandeur: 'épingles', champs: [9], chemin: 'epingles' }),
+  ligne({ id: 'coeur', grandeur: 'trésor sur son plafond, repu', champs: [11], chemin: 'coeur' }),
+  ligne({ id: 'bilan', grandeur: 'Addition, Entretien', champs: [12], chemin: 'bilan' }),
+  ligne({ id: 'delie', grandeur: 'Délié (n, x)', champs: [13], chemin: 'delie' }),
+  ligne({ id: 'objectif', grandeur: 'Objectif', champs: [14], chemin: 'objectif' }),
+  ligne({ id: 'structures', grandeur: 'structures visibles ; Veine en déclin ; Fragilité ; cran', champs: [15], chemin: 'structures' }),
+  ligne({ id: 'apercus', grandeur: 'aperçus des crans, de la Curiosité, de la Garde et de Rétracter ; réglages', champs: [29], chemin: 'apercus' }),
+  ligne({ id: 'pioche', grandeur: 'cartes de la pioche', champs: [30], chemin: 'pioche' }),
+  ligne({ id: 'territoires', grandeur: 'territoires', champs: [20], chemin: 'territoires' }),
+  ligne({ id: 'contact', grandeur: 'cellules au contact ; fin de la cicatrice, de la merci', champs: [21, 34, 28], chemin: 'contact' }),
+  ligne({ id: 'rivales', grandeur: 'Humeur, cellules et trésor d\'Azur ; épingles, g_p, U et prix', champs: [23, 24, 25, 32], chemin: 'rivales' }),
+  ligne({ id: 'observateur', grandeur: 'annonces, points, niveau, lampe', champs: [26], chemin: 'observateur' }),
+  ligne({ id: 'fantome', grandeur: 'addition du fantôme de la Poussée', champs: [31], chemin: 'fantome' }),
+]);

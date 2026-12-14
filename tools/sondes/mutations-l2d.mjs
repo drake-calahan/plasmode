@@ -33,7 +33,9 @@ const MUTATIONS = [
   // seuil 112 (e), culs-de-sac, variantes, levier 1, brut (verif-dedale.mjs)
   ['Y1', 'seuil : la fenêtre du tic médian lue de 0,75 à 1', V, 'FENETRE_L2D = Object.freeze([0.75, 0.96])', 'FENETRE_L2D = Object.freeze([0.75, 1])', TV],
   ['Y2', 'culs-de-sac : le gisement d\'à côté (g au lieu de g + 1)', V, 'gisementTenu(monde, org, g + 1); if (t && culsDeSac[k] === null)', 'gisementTenu(monde, org, g); if (t && culsDeSac[k] === null)', TV],
-  ['Y3', 'variante complet sans dehors', V, "complet: { automate: 'scripte', options: { garde: true, dehors: true } },", "complet: { automate: 'scripte', options: { garde: true } },", TV],
+  // (décision 115 a, lot L2, tâche 4 : l'outil ne porte plus garde et dehors, défauts de la politique. Forme d'avant : motif
+  // "complet: { automate: 'scripte', options: { garde: true, dehors: true } }," remplacé par "… options: { garde: true } },")
+  ['Y3', 'variante complet sans dehors', V, "complet: { automate: 'scripte', options: {} },", "complet: { automate: 'scripte', options: { dehors: false } },", TV],
   ['Y4', 'levier 1 arrêté à y 68 (la borne d\'avant)', V, 'BRECHES_LEVIER_1 = Object.freeze([68, 66])', 'BRECHES_LEVIER_1 = Object.freeze([68])', TV],
   ['Y5', 'seuil : 4 culs-de-sac suffisent', V, 'CULS_DE_SAC_L2D = 5', 'CULS_DE_SAC_L2D = 4', TV],
   ['Y6', 'brut sans effet (les données d\'essai appliquées)', V, 'source = brut ? structuredClone(lieu) : donneesEssai(', 'source = false ? structuredClone(lieu) : donneesEssai(', TV],

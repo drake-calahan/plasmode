@@ -25,13 +25,16 @@ leur ordre : le numéro (« (directeur) » pour une règle de lieu, § 8.2), les
 règle), son pas et sa borne, sa condition, la décision. L'outil refuse un levier de données sans clé, un levier directeur
 qui ne cite ni sa décision ni « au directeur », un levier déclaré deux fois ; pour un lieu livré qui déclare ses leviers,
 une ligne de recalage qui nomme un levier non déclaré ou une clé hors de son levier. Les leviers de Le dédale sont lus par
-`tools/verif-dedale.mjs` (`--prochain`) et éprouvés par `tests/verif-dedale.test.mjs` (1). Le dédale n'est pas livré : sa
-ligne au tableau « Livraisons » vient de la tâche 2 du lot L2 (Scripté et parade jusqu'à J3-68).
+`tools/verif-dedale.mjs` (`--prochain`) et éprouvés par `tests/verif-dedale.test.mjs` (1). Le dédale est livré au sens
+du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68, J3-70, J3-73 et J3-74 tiennent, contre-éprouvés
+(§ 0.22, décision 115) ; sa ligne au tableau « Livraisons » nomme le commit dont les relevés de la tâche 3 ont été joués
+(forme d'avant : « Le dédale n'est pas livré : sa ligne au tableau « Livraisons » vient de la tâche 2 du lot L2 »).
 
 ## Livraisons
 
 | Lieu | Commit de livraison | Décision |
 |---|---|---|
+| dedale | 01e9f05 | décision 115 (§ 0.22) : la refonte tient, contre-éprouvée (L2D, L2 tâche 3) ; livré à L2 tâche 4 |
 
 ## Recalages
 

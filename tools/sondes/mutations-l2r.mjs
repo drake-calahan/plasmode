@@ -42,7 +42,9 @@ const MUTATIONS = [
   ['S1', 'sansGrandir ôté', P, 'if (memoire.sansGrandir && memoire.deplacements > 0 && best <= 0)', 'if (false)', TP],
   // sonde (F5 de contre-l2-2.md, options neuves)
   ['F5', 'sonde : le rayon du cœur lu au carré', S, '+Math.sqrt(l.coeurDepart.rayon2Max).toFixed(1)', '+(l.coeurDepart.rayon2Max).toFixed(1)', TF],
-  ['F6', 'sonde : --scripte sans effet', S, "A = creerScripteLieu('dedale', { ...options, ...scripte });", "A = creerScripteLieu('dedale', { ...options });", TF],
+  // (décision 115 a, lot L2, tâche 4 : la sonde pose faux les morceaux non nommés. Forme d'avant : motif
+  // "A = creerScripteLieu('dedale', { ...options, ...scripte });" remplacé par "… { ...options });")
+  ['F6', 'sonde : --scripte sans effet', S, "A = creerScripteLieu('dedale', { ...SANS_MORCEAU, ...options, ...scripte });", "A = creerScripteLieu('dedale', { ...SANS_MORCEAU, ...options });", TF],
   ['F7', 'sonde : le prix non écrit dans la copie', S, 'if (prixAvant !== prix) writeFileSync', 'if (false) writeFileSync', TF],
   ['F8', 'sonde : le dépôt accepté comme copie', S, 'if (racine === depot) throw', 'if (false) throw', TF],
   // verif-dedale (D5, levier 5)
