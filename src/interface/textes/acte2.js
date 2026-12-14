@@ -269,10 +269,16 @@ export const ligneIssue = (lieu, cause) => LIGNES_ISSUE[lieu]?.[cause] ?? null;
 /**
  * (Lot I5-dédale) L'aide des gestes de l'acte II, voix de l'instinct : une ligne par geste neuf, par la notion qui l'ouvre
  * (la suite de touchers de l'automate à l'écran, J3-91 : le cœur, [Déplacer le cœur], la cible, [Confirmer]). Les gestes
- * des autres notions de l'acte II (Retenue, vouer, Sphincter, Troc…) viennent à l'I5 du premier lieu qui les sert.
+ * des autres notions de l'acte II (Retenue, Sphincter, Troc…) viennent à l'I5 du premier lieu qui les sert ; vouer (notion
+ * citerne) et le soin (notion soin) s'y ajoutent au lot L2-5 (décision 119 g).
  */
 export const AIDE_GESTES_ACTE_II = gele({
   deplacerCoeur: 'Touche ton cœur : sa feuille. [Déplacer le cœur], puis touche la cellule de ton corps où le mener ; le fantôme dit ses pas et leur prix, puis [Confirmer].',
+  // (lot L2-5, décision 119 g, proposées au directeur) vouer, par la notion citerne : les trois touchers du contrôle (la
+  // feuille d'un site mûr, une carte, [Confirmer]) ; le soin : [Nourrir d'abord] de la feuille d'un site (BOUTONS_SITE),
+  // son prix (APERCU_SOIN) et ce qu'il garde (la ligne de feuilleSite)
+  citerne: 'Touche un site mûr de ton corps : sa feuille montre ses cartes. Touche une carte, puis [Confirmer] : le site devient cet organe.',
+  soin: 'Touche un site de ton corps : sa feuille. [Nourrir d\'abord] y pose un jeton : sa maturité ne baisse pas.',
 });
 /**
  * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : celles de l'acte I (AIDE_GESTES), puis
