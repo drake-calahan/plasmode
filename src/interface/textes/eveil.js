@@ -135,6 +135,16 @@ export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */
 export const appelsLibres = n => `Appels libres : ${entier(n)}`;
 /** La puce Délié : « 1 corps délié · −9 S par pouls » (x : les pertes des corps déliés sur le dernier pouls). */
+/**
+ * (Lot U1b, U1-8 ; audit-design.md D4, L2, maquette detour-3-flux-joueur-1400) La légende de chaque lentille de l'acte I,
+ * par son index (1 : Flux, 2 : Solidité) : `{ titre, ligne, rangs: [[échantillon, sens]], repli }` ; repli : la ligne
+ * seule de la légende repliée. Les échantillons sont ceux de la maquette (des plaques d'exemple, pas des chiffres lus).
+ */
+export const LEGENDES_LENTILLE = gele({
+  1: gele({ titre: 'Lentille Flux', ligne: 'Ce que portent tes veines', repli: 'Flux',
+    rangs: gele([gele(['1 256 S', 'ce qui reste dans un flocon']), gele(['3', 'S par pouls dans la veine']), gele(['+ 28 S', 'Revenu du dernier pouls, sous le cœur'])]) }),
+  2: gele({ titre: 'Lentille Solidité', ligne: 'Ce qui tombe si on coupe ici', repli: 'Solidité', rangs: gele([]) }),
+});
 export const delieEtat = (n, x) => `${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
 /**
  * L'objectif abrégé d'Éveil, sur deux lignes de 40 caractères au plus en tout : « Flocons tenus 1/3 », puis

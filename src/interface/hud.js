@@ -44,7 +44,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
-  objectifPanneau, etapeFlocons, surplusPouls, additionTermes, tresorNomme, appelsLibres, delieEtat,
+  objectifPanneau, etapeFlocons, surplusPouls, additionTermes, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin } from './vue-ecran.js';
@@ -125,6 +125,18 @@ const ECART_U1 = 8;
 // ses lignes : l'audit place le haut à y 548 pour une ligne de 40 px, la place garde ici celle de trois lignes (Choix,
 // rapport du lot u1b).
 const CARNET_U1 = Object.freeze({ largeur: 530, hauteur: 80 });
+// (Lot U1b, U1-8 ; audit-design.md D4) La place de la légende de lentille : 262 px à e = 1, 316 px à e = 1,35 (maquette
+// detour-3-flux-joueur-1400 : x 1072, y 560) ; une hauteur nominale de 150 px à l'échelle (le DOM l'ancre par son bas, sa
+// hauteur suit ses lignes). Au coin bas droit au-dessus des boutons quand elle y tient à côté du carnet (1400 × 966) ;
+// sinon à gauche, au-dessus du bouton Lentille, son bas au-dessus du carnet (823 × 707, audit D4).
+const LEGENDE_U1 = Object.freeze({ largeur: 262, hauteur: 150 });
+function legendeU1(places, L, H, BOUTON, e) {
+  const m = Math.round(OBJECTIF_U1.marge + (e - 1) * 80 / 7), ll = Math.round(LEGENDE_U1.largeur + (e - 1) * 1080 / 7), hl = aEchelle(LEGENDE_U1.hauteur, e);
+  const c = places.carnet, droite = L - m - ll;
+  return droite >= c.x + c.l + ECART ? rect(droite, H - 2 * BOUTON - ECART - hl, ll, hl) : rect(m, c.y - ECART - hl, ll, hl);
+}
+/** (Lot U1b, U1-8) La légende d'une lentille reste dépliée DUREE_LEGENDE secondes après chaque allumage ou toucher. */
+export const DUREE_LEGENDE = 10;
 function carnetU1(disque, H, BOUTON, e) {
   const lc = Math.min(Math.round(1.6 * disque.rayon), Math.round(CARNET_U1.largeur + (e - 1) * 200 / 7)), hc = aEchelle(CARNET_U1.hauteur, e);
   return rect(Math.round(disque.cx - lc / 2), H - 2 * BOUTON - ECART - hc, lc, hc);
@@ -238,7 +250,7 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false } = {}) {
       carnet: rect(Math.round(disque.cx - lc / 2), H - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
     };
     if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); }
-    if (u1) { panneauxU1(places, L, e, j2); places.carnet = carnetU1(disque, H, BOUTON, e); }
+    if (u1) { panneauxU1(places, L, e, j2); places.carnet = carnetU1(disque, H, BOUTON, e); places.legende = legendeU1(places, L, H, BOUTON, e); }
     else if (j2) menaceA(places, e);
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
@@ -1450,6 +1462,9 @@ function travailHud(m) {
   if (t === undefined) {
     t = {
       carnet: { voix: '', texte: '', place: { x: 0, y: 0, l: 0, h: 0 } },
+      // (lot U1b, U1-8) la légende de lentille : la lentille vue à l'image précédente, l'instant de son allumage (ou du
+      // dernier toucher), le toucher en attente, et l'objet rendu (repris)
+      legende: { vue: 0, depuis: 0, rouvrir: false, l: { lentille: 0, titre: '', ligne: '', rangs: AUCUNE_LEGENDE, repli: '', replie: false, place: null } },
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       reserveEmergences: [],
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
@@ -1468,8 +1483,13 @@ function travailHud(m) {
 const nouveauModele = () => ({
   bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
-  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [],
+  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null,
 });
+/**
+ * (Lot U1b, U1-8) Un toucher sur la légende repliée la rouvre : elle reste dépliée DUREE_LEGENDE secondes de plus, à
+ * compter de l'image suivante du modèle `m` (celui que la page garde d'une image à l'autre).
+ */
+export function rouvrirLegende(m) { if (m) travailHud(m).legende.rouvrir = true; }
 // La feuille de l'état f, gardée tant que la cible de f et ce qu'elle affiche (signatureFeuille) ne changent pas : une trame
 // nouvelle la relit sans la refaire ; elle n'est refaite (feuilleDe) que quand son contenu change (troisième contrôle du lot C,
 // arbitrage 2 du 08/12 à 3 h 30).
@@ -1539,6 +1559,7 @@ function lectureGardee(c, vue, l, camera, d) {
   return (c.valeur = carteDans(vue, l, camera, d, c.travail));
 }
 const AUCUNE_PUCE = Object.freeze([]);
+const AUCUNE_LEGENDE = Object.freeze([]);
 
 /**
  * Ce que l'écran montre à une image. Entrées : `vue` (la dernière trame lue), `etat` (controle.etat()), `ligne`
@@ -1575,6 +1596,17 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     placeCarnet(d, e, c.place);
     c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
     m.carnet = c;
+  }
+  // (lot U1b, U1-8 ; audit D4) la légende de la lentille allumée (acte I en paysage, u1) : dépliée DUREE_LEGENDE secondes
+  // après chaque allumage ou toucher, puis repliée en une ligne
+  m.legende = null;
+  const tl = t.legende, kl = e.lentille | 0, Lg = d.u1 === true && kl > 0 ? LEGENDES_LENTILLE[kl] : undefined, tps = Number.isFinite(temps) ? temps : 0;
+  if (kl !== tl.vue || tl.rouvrir) { tl.vue = kl; tl.depuis = tps; tl.rouvrir = false; }
+  if (Lg !== undefined) {
+    const o = tl.l;
+    o.lentille = kl; o.titre = Lg.titre; o.ligne = Lg.ligne; o.rangs = Lg.rangs; o.repli = Lg.repli;
+    o.replie = tps - tl.depuis >= DUREE_LEGENDE; o.place = d.places.legende;
+    m.legende = o;
   }
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
   const l = e.loupe;
@@ -1652,6 +1684,11 @@ export const STYLE = `
 .hud .objectif.u1 .barre { height: calc(6px * var(--e, 1)); margin-top: 6px; border-radius: 3px; background: rgba(241, 234, 214, 0.16); overflow: hidden; }
 .hud .objectif.u1 .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
+.hud .legende { box-sizing: border-box; height: auto; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; pointer-events: auto; cursor: pointer; }
+.hud .legende .kicker, .hud .legende .repli { letter-spacing: 0.12em; text-transform: uppercase; color: #ffd27a; font-weight: 600; }
+.hud .legende .ligne { margin-top: 2px; }
+.hud .legende .rang { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.hud .legende .ech { flex: none; padding: 0 4px; border: 1px solid rgba(241, 234, 214, 0.5); border-radius: 3px; background: rgba(10, 9, 7, 0.9); font-weight: 700; white-space: nowrap; }
 .hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
@@ -1834,6 +1871,14 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // (lot U1b, U1-5 ; audit D6, D7) le panneau Économie de l'acte I en paysage (disposition u1) : le surplus en tête, l'addition
   // sans total, le trésor et sa jauge, les Appels libres et leurs jetons, les deux puces d'état empilées ; le toucher ouvre la
   // feuille du bilan, comme l'addition d'avant. Caché hors de u1 (l'addition, le trésor et l'alternance d'avant).
+  // (lot U1b, U1-8) la légende de lentille : son titre, sa ligne, trois rangées (échantillon, sens), sa ligne repliée ; un
+  // toucher la rouvre
+  const legende = creer('div', 'place legende', 'legende', hud);
+  const lgTitre = creer('div', 'kicker', 'legende-titre', legende), lgLigne = creer('div', 'ligne', 'legende-ligne', legende);
+  const lgRangs = [0, 1, 2].map(() => { const r = creer('div', 'rang', 'legende-rang', legende); return { r, ech: creer('span', 'ech', null, r), sens: creer('span', 'sens', null, r) }; });
+  const lgRepli = creer('div', 'repli', 'legende-repli', legende);
+  legende.addEventListener('click', () => { if (dernier) rouvrirLegende(dernier); });
+  legende.hidden = true;
   const economie = creer('div', 'place economie', 'economie', hud);
   economie.addEventListener('click', () => controle.bouton('bilan'));
   const ecSurplus = creer('div', 'surplus', 'economie-surplus', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
@@ -2008,6 +2053,26 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   function image(m) {
     dernier = m;
     const b = m.bandeau;
+    // (lot U1b, U1-8) la légende de lentille, ancrée par son bas (sa hauteur suit ses lignes)
+    const lg = m.legende ?? null;
+    montrer(legende, lg !== null);
+    if (lg !== null) {
+      const q = lg.place;
+      if (q) {
+        gauche(legende, q);
+        const bas = Math.round(d.hauteur - q.y - q.h) | 0, l = Math.round(q.l) | 0;
+        if (legende.basHud !== bas) { legende.basHud = bas; legende.style.bottom = px(bas); }
+        if (legende.largeurHud !== l) { legende.largeurHud = l; legende.style.width = px(l); }
+      }
+      attribut(legende, 'data-replie', lg.replie);
+      montrer(lgTitre, !lg.replie); montrer(lgLigne, !lg.replie); montrer(lgRepli, lg.replie);
+      poser(lgTitre, lg.titre); poser(lgLigne, lg.ligne); poser(lgRepli, lg.repli);
+      for (let k = 0; k < lgRangs.length; k++) {
+        const r = lgRangs[k], x = k < lg.rangs.length ? lg.rangs[k] : null;
+        montrer(r.r, x !== null && !lg.replie);
+        if (x !== null) { poser(r.ech, x[0]); poser(r.sens, x[1]); }
+      }
+    }
     poser(additionB, b.addition);
     poser(alterne, b.alterne); montrer(alterne, b.alterne !== null);
     poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0);
