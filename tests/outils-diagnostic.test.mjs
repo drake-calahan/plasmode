@@ -1597,3 +1597,27 @@ test('fumée : tools/sondes/satisfaction-s-r6.mjs (lot R6, m1) rend, par graine,
   assert.equal(noeud(['tools/sondes/satisfaction-s-r6.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/satisfaction-s-r6.mjs', '--tics', '0']).status, 2);
 });
+
+// lot R7 (Tribut et Pacte, J3-29 ; décision 104 e ; décision 110 m4 ; n1 de contre-r6-b ; décisions 78 f et 86 j) : les
+// mutations du lot (tools/sondes/mutations-r7.mjs), dont lot-r7.md cite les chiffres. Hors réseau : --verifier compte
+// chaque motif (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation
+// ôtée de la liste ; un motif qui ne se trouve plus (ou se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux
+// accepté.
+test('fumée : tools/sondes/mutations-r7.mjs (lot R7) porte B1 à B8, K1 à K11, N1 à N6, G1, C1, C2, T1 à T3, A1, X6 et X8, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r7.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  const ids = [...Array.from({ length: 8 }, (_, k) => `B${k + 1}`), ...Array.from({ length: 11 }, (_, k) => `K${k + 1}`),
+    ...Array.from({ length: 6 }, (_, k) => `N${k + 1}`), 'G1', 'C1', 'C2', 'T1', 'T2', 'T3', 'A1', 'X6', 'X8'];
+  assert.deepEqual(l.map(x => x.id), ids);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r7.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r7.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r7.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r7.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});

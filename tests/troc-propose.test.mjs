@@ -192,3 +192,24 @@ test('J3-28 (6) suite : acceptée quand le nutriment que donne la rivale vaut po
   const hu = a.evs.filter(e => e.type === 'humeur' && e.cause === 'troc');
   assert.equal(hu.length, 1); assert.equal(a.lichen.etatJ2.donsRonde, 1);
 });
+
+// Ajouté au lot R7, en tête du lot, sur la proposition de la seconde contre-épreuve du lot R6 (docs/v2/j3/contre-r6-b.md,
+// défaut n1 ; cas E) : « y changé » d'accepter n'était éprouvé que pour un trésor du joueur qui baisse ; la mutation X6
+// (« refuser seulement si y < P.y ») survivait. Ici, le joueur tient 45,5 P jusqu'à la proposition (y demandé 15 P), puis
+// 60,5 P : y recalculé monte à 30, refus « y changé » (21), aucun Troc, rien d'échangé.
+test('J3-28 (3) suite (contre-r6-b n1, cas E) : un trésor du joueur monté après la proposition (y a monté) fait refuser accepter « y changé »', () => {
+  const s = jouer({ tics: 900, tresorJoueur: [50, 45.5], arret: (tic, sc, ps) => ps.length > 0 });
+  assert.equal(s.propositions.length, 1);
+  const p = s.propositions[0], t = p.tic;
+  assert.equal(p.y, 15, 'y demandé à 45,5 P : 15');
+  let evs = null;
+  const a = jouer({ tics: t + 11, tresorJoueur: [50, 45.5], avant: (tic, sc) => {
+    if (tic > t) sc.joueur.etat.coeurs[0].tresor[1] = 60.5;
+    if (tic === t + 10) { soumettre(sc.monde, { type: 'accepter', org: 1, rivale: 2 }); sc.n0 = sc.monde.evenements.length; }
+  } });
+  evs = a.monde.evenements.slice(a.n0);
+  const r = evs.find(e => e.type === 'refus');
+  assert.ok(r !== undefined, 'accepter refusé'); assert.equal(r.raison, 'y changé'); assert.equal(r.code, 21);
+  assert.equal(evs.some(e => e.type === 'troc'), false);
+  assert.deepEqual(Array.from(a.joueur.etatJ2.echange), [0, 0], 'rien n\'est échangé');
+});

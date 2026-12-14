@@ -288,3 +288,18 @@ test('J3-27 (6) suite : la valeur nette ôte v(k2)·y quand la rivale donne un n
     assert.equal(lichen.etatJ2.donsRonde, gain, `${nom} : donsRonde`);
   }
 });
+
+// Ajouté au lot R7, en tête du lot, sur la proposition de la seconde contre-épreuve du lot R6 (docs/v2/j3/contre-r6-b.md,
+// défaut n1 ; cas F) : « y changé » n'était éprouvé que pour un y qui baisse entre le fantôme et l'exécution ; la mutation
+// X8 (« refuser seulement si y < c.y ») survivait. La règle est symétrique (§ 3.2 : « s'il diffère du y envoyé ») : ici,
+// y de l'exécution 40 et y envoyé 39, refus « y changé » (21), état inchangé, aucun Troc.
+test('J3-27 (4) suite (contre-r6-b n1, cas F) : un y envoyé sous le y de l\'exécution (y a monté) est refusé « y changé », état inchangé', () => {
+  const { monde, joueur, lichen } = sceneTroc();
+  poserTresor(lichen, 0, [100, 0]); poserTresor(joueur, 0, [20, 30]);
+  const y = trocRendu(monde, 2, 1, 20, 0);
+  assert.equal(y, 40, 'y de l\'exécution : 40 (la part de S au-dessus de 50 %)');
+  const avant = empreinteMonde(monde), evs = executer(monde, troc(1, 20, 0, y - 1)), r = refusDe(evs);
+  assert.ok(r !== null, 'y envoyé 39 : refusé'); assert.equal(r.raison, 'y changé'); assert.equal(r.code, 21);
+  assert.equal(evs.some(e => e.type === 'troc'), false);
+  assert.equal(empreinteMonde(monde), avant, 'état inchangé');
+});

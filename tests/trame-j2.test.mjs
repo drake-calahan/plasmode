@@ -204,7 +204,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot R4 du J3, partie 2 § 5.4 : mortPhage 49 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 46) »)
   // (lot R5 du J3, partie 2 § 5.4 : frontCommun 48 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 47) »)
   // (lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 48) »)
-  assert.equal(Object.keys(F.EVENEMENTS).length, 50);
+  // (lot R7 du J3, partie 2 § 5.6 : tribut 44, pacte 45 et pacteRompu 46 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 50) »)
+  assert.equal(Object.keys(F.EVENEMENTS).length, 53);
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);
@@ -218,7 +219,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot E4 du J3, partie 3 § 5 : sitePasMur 31 s'ajoute ; avant, « assert.equal(Object.keys(F.RAISONS).length, 22) »)
   // (lot R6 du J3, § 3.2 : yChange 21 à pasDeProposition 25 et tresorInsuffisant 32 s'ajoutent ; avant,
   // « assert.equal(Object.keys(F.RAISONS).length, 23) »)
-  assert.equal(Object.keys(F.RAISONS).length, 29);
+  // (lot R7 du J3, partie 2 § 5.5 : pacteEnCours 28 s'ajoute ; avant, « assert.equal(Object.keys(F.RAISONS).length, 29) »)
+  assert.equal(Object.keys(F.RAISONS).length, 30);
   assert.equal(F.RAISONS.greffeExclue, 29); assert.equal(F.RAISONS.alleleNonAcquis, 30);
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))
@@ -231,7 +233,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   assert.deepEqual(F.GENRES_ANNONCE, { prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
   // (refondu au lot R6 du J3 : la cause 6, troc, de l'Humeur gagnée par un Troc, Choix du lot ; forme d'avant :
   // « assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5 }) »)
-  assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6 });
+  // (refondu au lot R7 du J3 : les causes 7, tribut, et 8, pacteRompu, Choix du lot ; forme d'avant :
+  // « assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6 }) »)
+  assert.deepEqual(F.CAUSES_HUMEUR, { morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6, tribut: 7, pacteRompu: 8 });
   const codes = F.disposition(4, 4).codes;
   for (const nom of ['genresIntention', 'categoriesMarque', 'causesJeton', 'actesSort', 'genresAnnonce', 'causesHumeur'])
     assert.ok(codes[nom] && Object.isFrozen(codes[nom]), nom);

@@ -78,7 +78,9 @@ test('décision 116 (d) : les colonnes Front commun du champ 39 (état, seuil ×
     assert.deepEqual(l.slice(3, 6), [FC.actif, Math.round(1000 * FC.seuil), Math.round(1000 * FC.part)], `tic ${monde.tic - 1} : Front commun`);
     if (FC.seuil > 0) vus++;
     assert.equal(l[0], lichen.humeur[0], 'Humeur');
-    assert.equal(l[1], 0, 'fin du Pacte (lot R7) : 0');
+    // (refondu au lot R7 : la colonne 1 porte etatJ2.pacte.fin, −1 sans Pacte ; forme d'avant : « assert.equal(l[1], 0,
+    // 'fin du Pacte (lot R7) : 0'); »)
+    assert.equal(l[1], lichen.etatJ2.pacte.fin, 'fin du Pacte (lot R7)'); assert.equal(l[1], -1, 'sans Pacte : −1');
     assert.equal(l[2], lichen.etatJ2.pacteRompu.fin, 'fin du Pacte rompu');
     assert.equal(l[11], lichen.etatJ2.donsRonde, 'donsRonde');
     assert.deepEqual(l.slice(12, 16), [0, 0, 0, 0], 'raid et fusion (lots R7 à R9) : 0');

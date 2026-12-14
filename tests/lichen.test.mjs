@@ -39,7 +39,7 @@ import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { IMMOBILISE } from '../src/logique/intention.js';
 import { marquerRivale } from '../src/logique/rivales/carmin.js';
-import { SOUCHE_LICHEN, estLichen, sucreDeLumiere, areteDuSegment, DEMI_COUPE_GUE } from '../src/logique/rivales/lichen.js';
+import { SOUCHE_LICHEN, estLichen, sucreDeLumiere, areteDuSegment, DEMI_COUPE_GUE, reserveDuGue } from '../src/logique/rivales/lichen.js';
 import { LIBRE } from '../src/logique/intention.js';
 import { candidatsRivale, listeCandidats, deciderRivale, sortDuCoeur, PHASE_RIVALES } from '../src/logique/rivales/rivale.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
@@ -279,10 +279,19 @@ const PUBLIES = new Set(['telegraphe', 'refus', 'entaille', 'coupe']);
 
 // joue `POULS` pouls du Lichen (+ 60 tics pour la dernière échéance) ; rend, par pouls, les télégraphes de coupe du
 // Lichen, les tics où sa coupe agit (entaille ou coupe), ses refus et les écarts à l'arête prévue
+// (lot R7, décision 104 e : `pacte: 'signe'`, le Pacte signé au tic 0 par la commande traiter { acte: 'pacte' } du joueur,
+// à Humeur +5, la notion pacte ouverte en plus de coupe ; `pacte: true` garde la forme d'avant, etatJ2.pacte posé à la
+// main, « if (pacte) lichen.etatJ2.pacte = { fin: 1e6 }; »)
 function garde(graine, { pacte = false, sansJeton = false, veine = VEINE } = {}) {
-  const { monde, joueur, lichen } = sceneLichen({ graine, gue: GUE, veine, notions: ['coupe'] });
+  const { monde, joueur, lichen } = sceneLichen({ graine, gue: GUE, veine, notions: pacte === 'signe' ? ['coupe', 'pacte'] : ['coupe'] });
   assert.equal(joueur.P.Dmax, 3600);
-  if (pacte) lichen.etatJ2.pacte = { fin: 1e6 };
+  if (pacte === 'signe') {
+    lichen.humeur[0] = 5;
+    const n = monde.evenements.length;
+    monde.executeurs.traiter(monde, { type: 'traiter', org: 1, cible: lichen.id, acte: 'pacte' });
+    assert.deepEqual(monde.evenements.slice(n).map(e => [e.type, e.fin]), [['pacte', 9000]], `graine ${graine} : le Pacte signé par Traiter`);
+    assert.equal(lichen.etatJ2.pacte.fin, 9000);
+  } else if (pacte) lichen.etatJ2.pacte = { fin: 1e6 };
   if (sansJeton) for (const j of lichen.etat.jetons) { j.etat = IMMOBILISE; j.fin = 1e6; }
   const per = lichen.P.periodePouls, pouls = Array.from({ length: POULS }, () => ({ telegraphes: 0, actions: new Set(), refus: 0, publie: 0, fautes: [], coupes: 0 }));
   const attendues = avantRivales(monde, m => (m.tic % per === PHASE_RIVALES ? areteAttendue(m, lichen, GUE) : undefined));
@@ -589,4 +598,47 @@ test('J3-21 (bilan, décision 104 i) : la ligne « apporté » du Lichen égale 
   const B = lichen.etat.bilan;
   assert.ok(Math.abs(B.arrondi[0]) <= 2, `arrondi du Lichen en S : ${B.arrondi[0]} (sans la ligne, environ −${monde.apporte[0].toFixed(0)})`);
   assert.ok(B.termes[0] > 0, `Revenu du dernier pouls : ${B.termes[0]}`);
+});
+
+// Décision 104 (e), lot R7 : J3-21 (5) rejoué sous un Pacte signé par Traiter (la commande du joueur, et non plus
+// etatJ2.pacte posé à la main) : aucune coupe du gué, ni télégraphe, ni refus, pendant 10 pouls, graines 1 à 10. Et une
+// coupe du gué télégraphiée avant le Pacte, venue à échéance sous Pacte, tombe sans rien publier (Choix du lot R7).
+test('J3-21 (5) sous un Pacte signé par Traiter (décision 104 e) : aucune coupe du gué, 10 pouls, graines 1 à 10 ; la coupe télégraphiée avant le Pacte tombe', () => {
+  for (let graine = 1; graine <= 10; graine++) {
+    const S = garde(graine, { pacte: 'signe', veine: VEINE_ENTAILLE });
+    assert.deepEqual(S.map(p => [p.telegraphes, p.actions.size, p.refus, p.publie]), S.map(() => [0, 0, 0, 0]), `graine ${graine}, sous Pacte signé`);
+  }
+  // la garde télégraphie au tic 2 (échéance au tic 62) ; le Pacte est signé au tic 3
+  const { monde, lichen } = sceneLichen({ graine: 1, gue: GUE, veine: VEINE_ENTAILLE, notions: ['coupe', 'pacte'] });
+  assert.deepEqual(actionsLichen(monde, lichen, 3), [[2, 'telegraphe']]);
+  lichen.humeur[0] = 5;
+  monde.executeurs.traiter(monde, { type: 'traiter', org: 1, cible: lichen.id, acte: 'pacte' });
+  assert.equal(lichen.etatJ2.pacte.fin, 3 + 9000);
+  const suite = relever(monde, 130, e => ((e.org === lichen.id || e.attaquant === lichen.id) && PUBLIES.has(e.type)) ? [e.tic, e.type] : null);
+  assert.deepEqual(suite, [], 'ni coupe, ni entaille, ni refus, ni télégraphe après le Pacte');
+  // témoin : sans Pacte, l'échéance du tic 62 agit
+  const t = sceneLichen({ graine: 1, gue: GUE, veine: VEINE_ENTAILLE, notions: ['coupe', 'pacte'] });
+  const v = actionsLichen(t.monde, t.lichen, 63).filter(x => x[1] !== 'telegraphe');
+  assert.deepEqual(v.map(x => x[0]), [62], 'témoin : la coupe du gué au tic 62');
+});
+
+// Décision 110 (m4), lot R7 : sous Pacte, la garde du gué est éteinte, donc la réserve du jeton aussi : le Lichen d'un lieu
+// à gué, avec un seul jeton libre, propose des Appels (sans Pacte : aucun, décision 104 b).
+test('J3-21 (gué, décision 110 m4) : sous Pacte, la réserve du jeton de la garde tombe — un seul jeton libre suffit aux Appels', () => {
+  const appels = (signe, libres) => {
+    const { monde, lichen } = sceneLichen({ graine: 1, gue: GUE, notions: ['appel', 'coupe', 'pacte'] });
+    if (signe) {
+      lichen.humeur[0] = 5;
+      monde.executeurs.traiter(monde, { type: 'traiter', org: 1, cible: lichen.id, acte: 'pacte' });
+      assert.equal(lichen.etatJ2.pacte.fin, 9000, 'le Pacte signé');
+    }
+    const J = lichen.etat.jetons;
+    for (let a = libres; a < J.length; a++) { J[a].etat = IMMOBILISE; J[a].fin = 1e6; }
+    const n = candidatsRivale(monde, lichen.id), Lc = listeCandidats(monde);
+    let k = 0; for (let a = 0; a < n; a++) if (Lc[a].genre === G.appelEtendue || Lc[a].genre === G.appelGisement || Lc[a].genre === G.appelFlair) k++;
+    return { k, reserve: reserveDuGue(monde, lichen) };
+  };
+  const sans = appels(false, 1), sous = appels(true, 1);
+  assert.equal(sans.reserve, 1, 'hors Pacte : un jeton réservé'); assert.equal(sans.k, 0, 'hors Pacte, un jeton libre : aucun Appel');
+  assert.equal(sous.reserve, 0, 'sous Pacte : aucune réserve'); assert.ok(sous.k > 0, `sous Pacte, un jeton libre : des Appels (${sous.k})`);
 });

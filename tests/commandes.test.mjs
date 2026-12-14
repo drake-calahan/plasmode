@@ -350,6 +350,9 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
     // 24 Humeur insuffisante, 25 pas de proposition, 32 trésor insuffisant, vues par tests/troc.test.mjs et
     // tests/troc-propose.test.mjs (forme d'avant : la même table close sur 'site pas mûr': 31)
     'y changé': 21, 'Troc refusé': 22, 'pas de contact': 23, 'Humeur insuffisante': 24, 'pas de proposition': 25, 'trésor insuffisant': 32,
+    // refondu au lot R7 du J3 (partie 2 § 3.5 et § 5.5, J3-29) : 28 pacte en cours, vue par tests/tribut-pacte.test.mjs
+    // (forme d'avant : la même table close sur 'trésor insuffisant': 32)
+    'pacte en cours': 28,
   });
   // refondu au J2 (§ 3.4) : codes 8 à 13 ; refondu au lot C2 du J3 (cahier du jalon 3, § 3.2) : `retenue` 14 (forme
   // d'avant : la même table close sur pioche: 13) ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18
