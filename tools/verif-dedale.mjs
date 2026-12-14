@@ -3,7 +3,7 @@
 // tools/verif-lampe.mjs (--variante, --essai, --verdict, --prochain).
 //
 //   nice -n 19 node tools/verif-dedale.mjs --variante complet[,naif,…] [--graines 1-10] [--essai nom] [--breche-c 70]
-//        [--richesse-g3 20] [--duree t] [--sortie f.jsonl]
+//        [--richesse-g3 20] [--relais 0|299|598|897] [--duree t] [--sortie f.jsonl]
 //   node tools/verif-dedale.mjs --verdict f.jsonl [g.jsonl …]   (les critères dont les lignes sont là ; code 1 si l'un manque)
 //   node tools/verif-dedale.mjs --prochain f1.jsonl f2.jsonl …   (les essais joués, dans l'ordre : le levier suivant)
 //   node tools/verif-dedale.mjs --longueurs                       (L0 du départ pour chaque pas du levier 1, J3-60 (5))
@@ -55,7 +55,9 @@
 // Leviers (prochainEssai ; § 3.5, J3-68, J3-74 ; registre des recalages, tableau « Leviers ») : J3-68 ou J3-74 qui manque,
 // ou le Scripté qui sort après 11:00 (tic 6 600), appelle le levier 1 (la brèche de l'anneau C glisse vers l'est de 2
 // rangées, tant que L0 reste dans la borne de J3-60 (5), 150 à 158 pas : un seul pas, y 68 à 72, L0 150), puis le levier 2
-// (G3 en richesse 2,5) si r < 0,4 alors que le corps tient G3, puis le levier 3 (prix du pas, règle : directeur). J3-73 qui
+// (G3 en richesse 2,5) si r < 0,4 alors que le corps tient G3, puis le levier 5 (décisions 108 b et 109 D1 : trois
+// gisements relais sur le chemin, aux pas 40, 75 et 140, 299, puis 598, puis 897 S chacun), puis le levier 3 (prix du pas,
+// règle : directeur ; décision 108 h : l'ordre 1, 2, 5, 3). J3-73 qui
 // manque va au levier 4 (règle : directeur ; décision 38 du § 0.8, migrationBornee, adoptée sous la condition « si J3-73
 // (c) manque »). Au plus 8 essais (J3-64 : « au plus 8 essais »).
 import { readFileSync, appendFileSync } from 'node:fs';
@@ -84,12 +86,19 @@ export const GRAINES_NECESSITE = Object.freeze([1, 20]);
 export const TIC_SORTIE_TARDIVE = 6600;
 /** La borne de J3-60 (5) : L0 de 150 à 158 pas. */
 export const L0_MIN = 150, L0_MAX = 158;
-/** Les données de l'essai de base (dedale.json) : rangée haute de la brèche de l'anneau C (y0), richesse10 de G3. */
-export const DONNEES_BASE = Object.freeze({ brecheC: 70, richesseG3: 20 });
+/** Les données de l'essai de base (dedale.json) : rangée haute de la brèche de l'anneau C (y0), richesse10 de G3, S par
+ * relais du levier 5 (0 : aucun relais). */
+export const DONNEES_BASE = Object.freeze({ brecheC: 70, richesseG3: 20, relais: 0 });
 /** Les pas du levier 1 dans la borne de J3-60 (5) (y0 de la brèche C ; 70 est la base). */
 export const BRECHES_LEVIER_1 = Object.freeze([68]);
 /** Le levier 2 : G3 en richesse 2,5. */
 export const RICHESSE_LEVIER_2 = 25;
+/** Le levier 5 (décision 108 b) : S par relais, dans l'ordre essayé (comme b1 : rayon 2, parCellule 23, 46, 69 sur 13
+ * cellules). */
+export const RELAIS_LEVIER_5 = Object.freeze([299, 598, 897]);
+/** Les relais du levier 5 : [numéro, x, y], aux pas 40, 75 et 140 du plus court chemin (couloirs A, B, C ; jamais dans un
+ * cul-de-sac ; disques libres de mur ; le chemin reste de 151 pas). */
+export const PLACES_RELAIS = Object.freeze([Object.freeze([7, 55, 77]), Object.freeze([8, 37, 46]), Object.freeze([9, 92, 61])]);
 /** Au plus 8 essais (J3-64, « au plus 8 essais », repris par J3-68). */
 export const ESSAIS_MAX = 8;
 const G3 = 3, ANNEAU_C = 2, ZONE = Object.freeze({ cx: 62, cy: 62, rayon: 42 });
@@ -100,24 +109,31 @@ export const lieuDedale = () => JSON.parse(readFileSync(new URL('../src/logique/
 
 /**
  * Les données du Dédale pour un essai (copie de `lieu`) : la brèche de l'anneau C sur les rangées y0 à y0 + 4 (la base, 70,
- * ou un pas du levier 1), la richesse10 de G3 (20, ou 25 au levier 2). RangeError hors de ces valeurs.
+ * ou un pas du levier 1), la richesse10 de G3 (20, ou 25 au levier 2), les relais du levier 5 (0, ou une quantité de
+ * RELAIS_LEVIER_5 : les gisements 7, 8 et 9 de PLACES_RELAIS, rayon 2, richesse 1,5, odorat 6, comme b1). RangeError hors
+ * de ces valeurs.
  */
 export function donneesEssai(lieu, donnees = DONNEES_BASE) {
-  const { brecheC, richesseG3 } = { ...DONNEES_BASE, ...donnees };
+  const { brecheC, richesseG3, relais } = { ...DONNEES_BASE, ...donnees };
   if (!(brecheC === DONNEES_BASE.brecheC || BRECHES_LEVIER_1.includes(brecheC))) {
     throw new RangeError(`Le dédale : brèche de l'anneau C à y ${brecheC} (la base ${DONNEES_BASE.brecheC}, ou un pas du levier 1 : ${BRECHES_LEVIER_1.join(', ')} ; plus à l'est, L0 sort de la borne de J3-60 (5), ${L0_MIN} à ${L0_MAX} pas)`);
   }
   if (!(richesseG3 === DONNEES_BASE.richesseG3 || richesseG3 === RICHESSE_LEVIER_2)) {
     throw new RangeError(`Le dédale : richesse10 de G3 ${richesseG3} (${DONNEES_BASE.richesseG3}, ou ${RICHESSE_LEVIER_2} au levier 2)`);
   }
+  if (!(relais === DONNEES_BASE.relais || RELAIS_LEVIER_5.includes(relais))) {
+    throw new RangeError(`Le dédale : relais de ${relais} S (${DONNEES_BASE.relais}, ou au levier 5 : ${RELAIS_LEVIER_5.join(', ')})`);
+  }
   const d = structuredClone(lieu), b = d.murs.anneaux[ANNEAU_C].breches[0], g = d.gisements.find(x => x.numero === G3);
   b.y0 = brecheC; b.y1 = brecheC + 4; g.richesse10 = richesseG3;
+  if (relais > 0) for (const [numero, x, y] of PLACES_RELAIS) d.gisements.push({ numero, x, y, rayon: 2, parCellule: relais / 13, richesse10: 15, odorat: 6 });
   return d;
 }
 
-/** Les données d'un essai lues dans le lieu (la brèche C et la richesse de G3). */
+/** Les données d'un essai lues dans le lieu (la brèche C, la richesse de G3, les S d'un relais du levier 5). */
 export function donneesDuLieu(lieu) {
-  return { brecheC: lieu.murs.anneaux[ANNEAU_C].breches[0].y0, richesseG3: lieu.gisements.find(x => x.numero === G3).richesse10 };
+  const r = lieu.gisements.find(x => x.numero === PLACES_RELAIS[0][0]);
+  return { brecheC: lieu.murs.anneaux[ANNEAU_C].breches[0].y0, richesseG3: lieu.gisements.find(x => x.numero === G3).richesse10, relais: r ? Math.round(r.parCellule * 13) : 0 };
 }
 
 /** L0 : le plus court chemin à pied du départ au premier pas hors du disque (longueursSortie, sur la grille chargée). */
@@ -238,7 +254,10 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
   }
   let traversee = null;
   if (premierPas !== null) {
-    const finT = ticSortie ?? dernier, secondes = (finT - premierPas) / 10, preleve = (cumulSortie ?? cumulCoeur()) - prelevePas;
+    // (lot L2R, D5 de lot-l2-2.md) la durée compte les tics du cumul : de premierPas + 1 (le tic où l'outil voit le pas et
+    // lit prelevePas) au tic de la lecture finale (ticSortie, où cumulSortie est lu ; sans sortie, monde.tic = dernier + 1).
+    // Forme d'avant : (finT − premierPas) / 10, un tic de trop à la sortie.
+    const finT = ticSortie ?? dernier, finLecture = ticSortie ?? monde.tic, secondes = (finLecture - premierPas - 1) / 10, preleve = (cumulSortie ?? cumulCoeur()) - prelevePas;
     traversee = { debut: premierPas, fin: finT, preleve, secondes, r: secondes > 0 ? preleve / secondes : 0, coeursMax: coeursFenetre, exact: coeursFenetre <= 1 };
   }
   const avancement = goal(monde, 1).avancement;
@@ -335,7 +354,7 @@ export function verdictDedale(lignes) {
 
 // --------------------------------------------------------------------------------------------- leviers
 
-const memesDonnees = (a, b) => a.brecheC === b.brecheC && a.richesseG3 === b.richesseG3;
+const memesDonnees = (a, b) => a.brecheC === b.brecheC && a.richesseG3 === b.richesseG3 && a.relais === b.relais;
 
 /**
  * Le levier suivant (voir l'en-tête), d'après les essais joués dans l'ordre ([{ donnees, verdict }]). Rend { action :
@@ -365,6 +384,12 @@ export function prochainEssai(essais) {
     if (joue(c)) return { action: 'echec', raison: `${pourquoi} : levier 2, valeur déjà jouée` };
     return { action: 'essai', levier: '2', donnees: c, raison: `${pourquoi} (r ${r.toFixed(3)} < 0,4, G3 tenu) : G3 en richesse 2,5` };
   }
+  const q = RELAIS_LEVIER_5.find(x => x > d.relais);
+  if (q !== undefined) {
+    const c = { ...d, relais: q };
+    if (joue(c)) return { action: 'echec', raison: `${pourquoi} : levier 5, valeur déjà jouée` };
+    return { action: 'essai', levier: '5', donnees: c, raison: `${pourquoi} : trois relais sur le chemin (pas 40, 75, 140), ${q} S chacun` };
+  }
   return { action: 'directeur', levier: '3 (directeur)', raison: `${pourquoi} après les leviers de données : levier 3, le prix d'un pas du cœur de 2 S à 1,5 S (règle, PRIX_PAS_COEUR de coeur.js)` };
 }
 
@@ -375,7 +400,7 @@ export const lireReleve = f => readFileSync(f, 'utf8').split('\n').filter(x => x
 
 function principal(args) {
   const val = (n, d) => { const k = args.indexOf(n); return k >= 0 ? args[k + 1] : d; };
-  const connues = ['--variante', '--graines', '--essai', '--breche-c', '--richesse-g3', '--duree', '--sortie', '--verdict', '--prochain', '--longueurs'];
+  const connues = ['--variante', '--graines', '--essai', '--breche-c', '--richesse-g3', '--relais', '--duree', '--sortie', '--verdict', '--prochain', '--longueurs'];
   for (const a of args) if (a.startsWith('--') && !connues.includes(a)) throw new RefusVerif(`Le dédale : option inconnue ${a} (${connues.join(', ')})`);
   if (args.includes('--longueurs')) {
     for (const y of [DONNEES_BASE.brecheC, ...BRECHES_LEVIER_1]) console.log(JSON.stringify({ brecheC: y, l0: longueurDepart(donneesEssai(lieuDedale(), { brecheC: y })) }));
@@ -397,7 +422,7 @@ function principal(args) {
   const variantes = val('--variante', 'complet').split(','), [a, b] = val('--graines', '1-10').split('-').map(Number);
   for (const v of variantes) if (!Object.hasOwn(VARIANTES, v)) throw new RefusVerif(`Le dédale : variante ${v} (${Object.keys(VARIANTES).join(', ')})`);
   if (variantes.some(v => VARIANTES[v].automate === 'scripte')) scripteDedale({});   // (refus avant toute partie)
-  const donnees = { brecheC: Number(val('--breche-c', DONNEES_BASE.brecheC)), richesseG3: Number(val('--richesse-g3', DONNEES_BASE.richesseG3)) };
+  const donnees = { brecheC: Number(val('--breche-c', DONNEES_BASE.brecheC)), richesseG3: Number(val('--richesse-g3', DONNEES_BASE.richesseG3)), relais: Number(val('--relais', DONNEES_BASE.relais)) };
   const sortie = val('--sortie', null), essai = val('--essai', null), duree = val('--duree', null);
   for (const variante of variantes) for (let g = a; g <= (b ?? a); g++) {
     const l = jouerDedale({ graine: g, variante, donnees, duree: duree === null ? null : Number(duree) });

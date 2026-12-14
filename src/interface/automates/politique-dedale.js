@@ -11,7 +11,8 @@
 //    corps (décision 42 du § 0.8 : jamais d'Appel à moins de 4 cellules du corps) et à portée (distance d'écran sous
 //    PORTEE_APPEL : un point plus loin attend, au lieu du refus « hors de portée ») ; un point déjà épinglé (épingle, cible
 //    en attente ou Appel de cette décision à RAYON_EPINGLE près) est gardé ; sans jeton libre, l'épingle la plus ancienne
-//    qui ne sert aucun point voulu ni G3 est relevée (remplacer). Le troisième jeton sert l'Appel de gisement sur G3 dès
+//    qui ne sert aucun point voulu ni G3 est relevée (remplacer ; une épingle par commande de la décision : lot L2R, m3 de
+//    contre-l2-2.md, la même épingle était relevée pour deux points). Le troisième jeton sert l'Appel de gisement sur G3 dès
 //    qu'il est révélé (non vide, non tenu, non épinglé, à portée) ;
 // 3. (parade) toute branche du corps qui s'écarte du chemin de plus de ECART_RENDRE (6) cellules et ne porte pas de
 //    gisement tenu : rendre (une structure du champ 15 dont la puce est à plus de 6 cellules du chemin, distance à pied,
@@ -25,19 +26,29 @@
 //    n'est plus une cellule du corps, ou quand le cœur, pas encore arrivé, n'a pas avancé sur le chemin depuis la décision
 //    d'avant (sa longueur de sortie n'a pas baissé : le déplacement a fini sans l'atteindre, la migration de faim l'ayant
 //    écarté, ou le pas attend le trésor) ; la commande neuve remplace la cible en cours (commandes.js) ;
-// 6. ni Poussée ni regler { garde } : le Scripté n'en émet jamais (§ 3.5, Choix ; J3-74 le vérifie) ;
+// 6. ni Poussée ni regler { garde } : le Scripté n'en émet jamais (§ 3.5, Choix ; J3-74 le vérifie), sauf l'option garde
+//    ci-dessous, fausse par défaut ;
 // 7. option autoCoupe : à la décision du tic 1 799 (3:00), couper le corps en travers du chemin à COUPE_FRONT (40) pas
 //    derrière la cellule la plus avancée (segment perpendiculaire au chemin, DEMI_COUPE cellules de part et d'autre),
 //    une fois ; le cœur n'est jamais déplacé ;
 // 8. pioche ouverte (champ 30) : la carte 0 (le Choix de La lampe, cahier du J2 § 4.5), à chaque ouverture vue.
+// Marche économe (lot L2R, décision 108 a ; options fausses par défaut, mesurées par tools/sondes/dedale-l2.mjs --scripte,
+// adoptées par aucune variante de tools/verif-dedale.mjs : aucun échelon ne tient, lot-l2r.md) :
+//   garde       au déclencheur de l'étape 4, regler { garde: GARDE_BASSE } (φC le plus bas de REGLAGES.garde), une fois ;
+//   remplir     au déclencheur, rappeler les épingles d'étendue et regler { curiosite: 0 }, le cœur gardé (étape 4 tenue)
+//               jusqu'à un trésor de PART_REMPLIR (0,9) du plafond ou DUREE_REMPLIR (600) tics ; puis la Curiosité d'avant ;
+//   sansGrandir pendant la marche (un deplacerCoeur fait), le front au pas l0 (la sortie) : plus d'Appel d'étendue, les
+//               épingles d'étendue rappelées ;
+//   traine      pendant la marche, rendre toute structure dont la puce est derrière le cœur de plus que sa longueur + 2
+//               (champ 15, état) et derrière laquelle aucun gisement tenu non vide n'est ; une fois par numéro.
 // Option parade false (Choix, au directeur : le § 3.5 nomme l'option sans la décrire) : ni l'étape 3 ni les étapes 4 et 5
 // (le corps sans rendre, le cœur jamais déplacé).
 // Le cœur de départ est la première ligne du champ 11 (rang 0 de coeurs[]) : le Scripté du Dédale ne fait ni relais ni
 // fusion ; sous autoCoupe, le cœur provisoire d'un corps délié vient après lui.
 import {
-  PROPRIO_MUR, PROPRIO_LIBRE, JOUEUR, CO_X, CO_Y, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES,
-  GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, ST_NUMERO, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, VIDE, PI_ETAT,
-  PI_OUVERTE, tenuDe, rayonDe,
+  PROPRIO_MUR, PROPRIO_LIBRE, JOUEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES,
+  GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, ST_NUMERO, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, VIDE, PI_ETAT,
+  PI_OUVERTE, TB_CURIOSITE, TB_PHI_COEUR, TYPES_EPINGLE, tenuDe, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
 import { decide, jetonsLibres, creerSuivi, suivreAtteintes, finDecision, ligneGisement, lever } from './scripte.js';
@@ -57,6 +68,10 @@ export const SEUIL_DEPLACER = 100, TIC_DEPLACER = 1800;
 /** Étape 7 : le tic de la coupe (3:00), sa distance au front (pas du chemin), sa demi-longueur (cellules). */
 export const TIC_AUTOCOUPE = 1800, COUPE_FRONT = 40, DEMI_COUPE = 7;
 
+/** Marche économe (décision 108 a) : remplir le trésor jusqu'à PART_REMPLIR du plafond, au plus DUREE_REMPLIR tics ; la Garde
+ * qui tire le plus de sucre au cœur (φC le plus bas de REGLAGES.garde, parametres.js). */
+export const PART_REMPLIR = 0.9, DUREE_REMPLIR = 600, GARDE_BASSE = 0.45;
+
 const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 
 /**
@@ -64,13 +79,15 @@ const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
  * défaut), booléens (RangeError sinon) ; `zone` ({ cx, cy, rayon } : le disque de l'objectif, ZONE par défaut ; une autre
  * zone sert aux essais sur des trames fabriquées).
  */
-export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, zone = ZONE } = {}) {
-  for (const [n, v] of [['parade', parade], ['sansDeplacer', sansDeplacer], ['autoCoupe', autoCoupe]]) {
+export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, remplir = false, sansGrandir = false, traine = false, garde = false, zone = ZONE } = {}) {
+  for (const [n, v] of [['parade', parade], ['sansDeplacer', sansDeplacer], ['autoCoupe', autoCoupe], ['remplir', remplir], ['sansGrandir', sansGrandir], ['traine', traine], ['garde', garde]]) {
     if (typeof v !== 'boolean') throw new RangeError(`politiqueDedale : ${n} ${v} (true ou false)`);
   }
   if (!(zone && Number.isInteger(zone.cx) && Number.isInteger(zone.cy) && zone.rayon > 0)) throw new RangeError(`politiqueDedale : zone ${JSON.stringify(zone)}`);
   return {
-    parade, sansDeplacer, autoCoupe, zone, debut: false, suivi: creerSuivi(),
+    parade, sansDeplacer, autoCoupe, remplir, sansGrandir, traine, garde, zone, debut: false, suivi: creerSuivi(),
+    // marche économe : phase (0 avant le déclencheur, 1 remplir, 2 marche), tic du début du remplissage, Curiosité d'avant
+    phase: 0, debutRemplir: -1, curiositeAvant: -1, rappelees: 0, rendre3: 0, rendreTraine: 0,
     // étape 1 : longueur de sortie par cellule (−1 : mur ou hors d'atteinte), chemin (cellules du cœur à la sortie), points
     longueur: null, chemin: null, points: null, l0: -1, ecart: null,
     // étapes 3 à 5 et 7
@@ -199,13 +216,14 @@ function epingleA(vue, x, y, r, sortie) {
   return false;
 }
 
-// l'épingle la plus ancienne (t0, puis numéro) qui n'est à RAYON_EPINGLE d'aucun des points `gardes` ({x, y}), ou -1
-function epingleLibre(vue, gardes) {
+// l'épingle la plus ancienne (t0, puis numéro) qui n'est à RAYON_EPINGLE d'aucun des points `gardes` ({x, y}) et qu'aucune
+// commande de `sortie` ne relève déjà (remplacer, rappeler : une épingle par point ; lot L2R, m3 de contre-l2-2.md), ou -1
+function epingleLibre(vue, gardes, sortie) {
   const E = vue.epingles, r2 = RAYON_EPINGLE * RAYON_EPINGLE;
   let meilleure = -1, t0 = 0, nM = 0;
   for (let p = 0; p < EP_LIGNES; p++) {
     const b = p * EP_LARGEUR, n = E[b + EP_NUMERO];
-    if (n === VIDE) continue;
+    if (n === VIDE || sortie.some(c => (c.type === 'remplacer' || c.type === 'rappeler') && c.epingle === n)) continue;
     if (gardes.some(g => (E[b + EP_X] - g.x) ** 2 + (E[b + EP_Y] - g.y) ** 2 <= r2)) continue;
     if (meilleure < 0 || E[b + EP_T0] < t0 || (E[b + EP_T0] === t0 && n < nM)) { meilleure = p; t0 = E[b + EP_T0]; nM = n; }
   }
@@ -238,10 +256,11 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
   suivreAtteintes(vue, memoire.suivi);
   let libres = jetonsLibres(vue);
   const Lg = memoire.longueur, best = avanceCorps(vue, Lg);
+  const appelsEtendue = econome(vue, sortie, memoire, best);
   // 2. deux Appels d'étendue sur les deux prochains points non atteints, à 4 cellules au moins du corps
   const voulus = [];
   for (const p of memoire.points) {
-    if (voulus.length >= APPELS_CHEMIN) break;
+    if (!appelsEtendue || voulus.length >= APPELS_CHEMIN) break;
     if (!(Lg[p] < best) || distances[p] < DISTANCE_MIN_APPEL || !(distances[p] < PORTEE_APPEL)) continue;
     voulus.push({ x: p % W, y: (p - p % W) / W });
   }
@@ -251,7 +270,7 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
   for (const v of voulus) {
     if (epingleA(vue, v.x, v.y, RAYON_EPINGLE, sortie)) continue;
     if (libres > 0) { sortie.push({ type: 'appeler', x: v.x, y: v.y, typeAppel: 'etendue' }); libres--; continue; }
-    const p = epingleLibre(vue, gardes);
+    const p = epingleLibre(vue, gardes, sortie);
     if (p < 0) break;
     const n = vue.epingles[p * EP_LARGEUR + EP_NUMERO];
     lever(memoire.suivi, n);
@@ -271,6 +290,55 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     if (c !== null) sortie.push(c);
   }
   return finDecision(memoire.suivi, sortie);
+}
+
+// le déclencheur de l'étape 4 : une cellule du corps reliée au cœur à SEUIL_DEPLACER pas du départ, ou le tic 1 799
+function declencheur(vue, memoire) {
+  const W = vue.W, Lg = memoire.longueur, c = vue.coeurs[CO_Y] * W + vue.coeurs[CO_X], a = plusAvanceeReliee(vue, Lg, c);
+  return (a >= 0 && memoire.l0 - Lg[a] >= SEUIL_DEPLACER) || vue.tic + 1 >= TIC_DEPLACER;
+}
+
+// rappeler toutes les épingles d'étendue (champ 9) ; rend leur nombre
+function rappelerEtendue(vue, sortie, memoire) {
+  const E = vue.epingles;
+  let n = 0;
+  for (let p = 0; p < EP_LIGNES; p++) {
+    const b = p * EP_LARGEUR;
+    if (E[b + EP_NUMERO] === VIDE || E[b + EP_TYPE] !== TYPES_EPINGLE.etendue) continue;
+    lever(memoire.suivi, E[b + EP_NUMERO]);
+    sortie.push({ type: 'rappeler', epingle: E[b + EP_NUMERO] }); n++;
+  }
+  return n;
+}
+
+/**
+ * La marche économe (décision 108 a), avant l'étape 2 : au déclencheur de l'étape 4, la Garde la plus basse (option garde)
+ * et, option remplir, les épingles d'étendue rappelées et la Curiosité à 0 jusqu'à un trésor de PART_REMPLIR du plafond ou
+ * DUREE_REMPLIR tics, puis la Curiosité d'avant ; option sansGrandir, pendant la marche, plus d'Appel d'étendue une fois le
+ * front au pas l0 (la sortie). Rend vrai si l'étape 2 garde ses Appels d'étendue.
+ */
+function econome(vue, sortie, memoire, best) {
+  if (!memoire.parade || memoire.sansDeplacer || memoire.autoCoupe) return true;
+  const tb = vue.tableauBord;
+  if (memoire.phase === 0) {
+    if (!declencheur(vue, memoire)) return true;
+    memoire.phase = memoire.remplir ? 1 : 2;
+    if (memoire.garde && tb[TB_PHI_COEUR] > GARDE_BASSE + 1e-9) sortie.push({ type: 'regler', parametre: 'garde', valeur: GARDE_BASSE });
+    if (memoire.remplir) {
+      memoire.debutRemplir = vue.tic; memoire.curiositeAvant = tb[TB_CURIOSITE];
+      memoire.rappelees += rappelerEtendue(vue, sortie, memoire);
+      if (tb[TB_CURIOSITE] !== 0) sortie.push({ type: 'regler', parametre: 'curiosite', valeur: 0 });
+      return false;
+    }
+  }
+  if (memoire.phase === 1) {
+    const t = vue.coeurs[CO_TRESOR], p = vue.coeurs[CO_PLAFOND];
+    if (t < PART_REMPLIR * p && vue.tic - memoire.debutRemplir < DUREE_REMPLIR) return false;
+    memoire.phase = 2;
+    if (memoire.curiositeAvant > 0) sortie.push({ type: 'regler', parametre: 'curiosite', valeur: memoire.curiositeAvant });
+  }
+  if (memoire.sansGrandir && memoire.deplacements > 0 && best <= 0) { memoire.rappelees += rappelerEtendue(vue, sortie, memoire); return false; }
+  return true;
 }
 
 /**
@@ -297,16 +365,33 @@ export function paradeDedale(vue, sortie, memoire) {
       if ((G[g + GI_X] - x) ** 2 + (G[g + GI_Y] - y) ** 2 <= rr * rr) surTenu = true;
     }
     if (surTenu) continue;
-    memoire.rendues.push(id);
+    memoire.rendues.push(id); memoire.rendre3++;
     sortie.push({ type: 'rendre', structure: id });
   }
   if (memoire.sansDeplacer || memoire.autoCoupe) return;
+  // marche économe, rendre la traîne (lot L2R) : pendant la marche, toute structure dont la puce est derrière le cœur de
+  // plus que sa longueur + 2 (longueur de sortie plus grande) et derrière laquelle aucun gisement tenu non vide n'est
+  if (memoire.traine && memoire.deplacements > 0) {
+    const lc = Lg[vue.coeurs[CO_Y] * W + vue.coeurs[CO_X]];
+    for (let s = 0; s < ST_LIGNES; s++) {
+      const b = s * ST_LARGEUR, id = S[b + ST_NUMERO];
+      if (id === VIDE || memoire.rendues.includes(id)) continue;
+      const x = S[b + ST_X], y = S[b + ST_Y];
+      // derrière le cœur de plus que la longueur de la structure (champ 15, état) : son empreinte ne touche pas le cœur
+      // ni ses voisines, et ne coupe pas le cœur du front
+      const ls = Lg[y * W + x], longueur = S[b + ST_ETAT] >> 1;
+      if (x < 0 || y < 0 || x >= W || y >= vue.H || !(ls - lc > longueur + 2) || porteGisementTenu(G, Lg, W, ls)) continue;
+      memoire.rendues.push(id); memoire.rendreTraine++;
+      sortie.push({ type: 'rendre', structure: id });
+    }
+  }
   // 4 et 5. le cœur vers la cellule la plus avancée reliée à lui
   const c = vue.coeurs[CO_Y] * W + vue.coeurs[CO_X];
   const a = plusAvanceeReliee(vue, Lg, c);
   if (a < 0 || a === c || !(Lg[a] < Lg[c])) return;
   if (memoire.deplacements === 0) {
     if (!(memoire.l0 - Lg[a] >= SEUIL_DEPLACER || vue.tic + 1 >= TIC_DEPLACER)) return;
+    if (memoire.phase === 1) return;   // marche économe : le trésor se remplit d'abord
   } else {
     const t = memoire.cible, arrive = t === c, perdue = t >= 0 && vue.proprio[t] !== JOUEUR;
     const arrete = !arrive && Lg[c] >= memoire.lCoeur;
@@ -316,6 +401,18 @@ export function paradeDedale(vue, sortie, memoire) {
   memoire.lCoeur = Lg[c];
   memoire.cible = a; memoire.deplacements++;
   sortie.push({ type: 'deplacerCoeur', coeur: 0, x: a % W, y: (a - a % W) / W });
+}
+
+// un gisement tenu et non vide est-il à la longueur de sortie `l` ou derrière (le chemin est un couloir : la branche aval
+// d'une structure de la traîne porte ce qui est derrière sa puce) ?
+function porteGisementTenu(G, Lg, W, l) {
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const g = r * GI_LARGEUR;
+    if (G[g + GI_NUMERO] < 0 || tenuDe(G[g + GI_TENU_RAYON]) !== 1 || !(G[g + GI_RESTE] > 0)) continue;
+    const lg = Lg[G[g + GI_Y] * W + G[g + GI_X]];
+    if (lg >= l - rayonDe(G[g + GI_TENU_RAYON]) - 2) return true;
+  }
+  return false;
 }
 
 // 7. le segment de la coupe : en travers du chemin, à COUPE_FRONT pas derrière la cellule la plus avancée ; null sans corps
