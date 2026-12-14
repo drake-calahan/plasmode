@@ -1467,6 +1467,27 @@ Partie 2 § 3.6 du cahier du J3. Notion `fusionner`, de l'acte II seulement (`NO
 - **Trame** : champ 23 bit 4 (fusionnée ; la ligne de la souche reste écrite), champ 39 colonne 15 (contactAmi),
   événement 47, raisons 26 et 27 (docs/v2/trame.md).
 
+### 3.29 Le raid de Carmin (`rivales/carmin.js`, `rivale.js`, `poussee.js`, jalon 3, lot R9, J3-34)
+
+Partie 2 § 2.8 du cahier du J3. Le raid est un candidat de genre 10 de Carmin (souche 3, rivale), à l'acte II, dans un lieu
+qui donne `raids: { desRonde }` (posé par `chargerLieu` dans `monde.etatJ2.lieu.raids`), à la ronde `desRonde` ou après
+(ronde de 1 800 tics, `rondeDe`), au plus un par ronde (`etatJ2.dernierRaidRonde`), hors Pacte, notions appel, poussee,
+morsure et coupe ouvertes, 3 jetons disponibles.
+
+- **Cible** : parmi les Ponts visibles du joueur (`lireStructures`, `isole ≥ 1`) à portée (60, le plus petit d_r des
+  cellules à ≤ 2 d'une cellule du pont), ceux dont le côté isolé (les cellules du joueur que la recherche depuis ses cœurs
+  non provisoires n'atteint plus, le pont et ses voisines ôtés) touche au moins un gisement ; le pont visé porte la plus
+  grande matière de gisement de ce côté (restes des gisements distincts, 8 au plus), départagé par le numéro de structure.
+- **Valeur** : la somme des estimateurs de ses parts (Poussée vers l'épingle, `estimerPousseeRaid` ; Morsure ; deux coupes
+  étrangères) ; prix 5 + 50 + 2 × 15 = 85.
+- **Calendrier** depuis t_A : Appel d'étendue à ≤ 2 cellules du pont et `raidAnnonce` ; t_A + 180, Poussée de
+  min(120 ; trésor S) (`pousser(monde, c, quantiteRaid)`, durée 60 et facteur 3 gardés) ; t_A + 240, l'épingle levée,
+  Morsure sur la cellule du joueur la plus proche, coupe 1 ; t_A + 300, coupe 2 ; t_A + 360, Morsure retirée, pertes
+  comptées (fenêtre 7 × 7 du masque de t_A + 240) ; t_A + 420, `raidFini { sauve, pertes }` (`pontSauve` : chaque gisement
+  servi à t_A reste relié à un cœur non provisoire et le joueur n'a perdu aucun cœur).
+- **Pendant le raid** (`enRaid`, de t_A à t_A + 360 compris), la décision de Carmin ne joue que le raid (feuille de genre 10).
+- **Retenue de départ** (décision 130 d) : sans cran du lieu, le Lichen est à Récolter (`retenue.fill(1)`), Carmin à Piller.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,

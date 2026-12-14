@@ -77,6 +77,11 @@ la décision 92 e : les champs 36 à 46 de l'acte II, écrits à tout acte, à 0
 Les champs 39 à 42 sont réservés par le lot I2 à leur place et à leur taille (à 0) ; leurs lots les écriront. Le lot E4 écrit
 le champ 41 (−1 en colonne piste de chaque ligne vide, hors des lieux à sites compris). Le lot R4 écrit le champ 40 (ι du
 Phage). Le lot R6 écrit le champ 39 (relations ; décision 116 d), à sa taille.
+Le lot R9 (raid de Carmin, J3-34) y écrit les colonnes 12 à 14 de la ligne de chaque rivale (RL_RAID_PHASE,
+RL_RAID_PONT, RL_RAID_TA de trame-format.js) : la phase du raid (1 annoncé, 2 Poussée, 3 Morsure et coupe 1, 4 coupe 2,
+5 fin, en attente du verdict ; 0 sans raid), la cellule du pont visé et t_A ; 0 sans raid. Au champ 24, le raid est une
+ligne de genre 10 (GENRES_INTENTION.raid) : x, y l'épingle du raid, cible 1, t_effet t_A + 180, de la trame du tic t_A à
+celle du tic t_A + 360 compris.
 
 **Le J2 (lot 0a, tâche 1).**
 - *Masque de pénombre.* Sur une cellule non révélée à l'organisme 1, les champs 2, 3 (0, sauf mur 255), 5, 20, 21 et 34 ne
@@ -164,6 +169,8 @@ Phage). Le lot R6 écrit le champ 39 (relations ; décision 116 d), à sa taille
 | merciLeve | 37 | cœur | org | — |
 | typeEnAttente | 38 | cellule | type visé | org, toujours 1 (décision 73 f du J3 : un changement de type qui attend depuis plus de 20 pouls, publié une fois au 21e pouls d'attente ; champ attenteType, en tics ; seul celui du joueur entre dans la trame, Choix du lot C2) |
 | lysat | 39 | gisement (numéro dans le lieu) | nutriment | — (J3-05, lot C2 : la colonie vidée devient un lysat stérile) |
+| raidAnnonce | 40 | rivale | cellule du pont visé (indice) | tEffet = t_A + 180, le tic de la Poussée (lot R9, partie 2 § 2.8 ; J3-34) |
+| raidFini | 41 | rivale | 1 sauvé, 0 tombé | pertes : cellules du joueur à ≤ 3 de l'épingle du raid perdues de t_A + 240 à t_A + 360 (lot R9 ; publié à t_A + 420) |
 | trocPropose | 42 | rivale | k1 + 4·k2 + 16·x (elle donne x de k1, demande y de k2) | y (lot R6, partie 2 § 3.3 ; encodage : Choix du lot R6) |
 | troc | 43 | rivale | k1 + 4·k2 + 16·x, vu du joueur (il donne x de k1, reçoit y de k2) | 4·y + gain d'Humeur de la rivale (0 à 3) (lot R6 ; Choix du lot R6) |
 | tribut | 44 | rivale | k1 + 16·x (le joueur donne x de k1) | gain d'Humeur de la rivale (0 à 3) (lot R7, partie 2 § 3.4 ; encodage : Choix du lot R7) |

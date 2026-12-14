@@ -29,7 +29,7 @@
 //     une partie de Premier contact ou de duelMiroir, par tranche de 1 000 cellules)
 //   node tools/perf.mjs --rivale [--decisions 300] [--executions 3]   (J2-12 g : une décision d'Azur de 5 000 cellules au
 //       contact d'un joueur de 2 000 cellules, K = 2, au moins 10 Ponts visibles, structures à jour ; lot R)
-//   node tools/perf.mjs --rivales [--decisions 1050] [--executions 3]   (J3-23 b, lot R1 : à trois souches, Azur et Carmin
+//   node tools/perf.mjs --rivales [--raid] [--front] [--decisions 1050] [--executions 3]   (J3-23 b, lot R1 : à trois souches, Azur et Carmin
 //       de 5 000 cellules au contact d'un joueur de 5 000 cellules et l'une de l'autre ; la décision de chaque rivale, des
 //       deux au même tic, et d'Azur seule à l'acte I sur la même scène sans Carmin, entrelacées ; une option inconnue
 //       sort en code 2)
@@ -328,6 +328,8 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--sources') o.sources = Number(suite());
   else if (v === '--rivale') o.rivale = true;
   else if (v === '--rivales') o.rivales = true;
+  else if (v === '--raid') o.raid = true;
+  else if (v === '--front') o.front = true;
   else if (v === '--expert') { o.expert = suite(); if (o.expert === 'azur' || o.expert === 'joueur') o.rivale = true; }
   else if (v === '--decisions') o.decisions = Number(suite());
   else { console.error(`perf : option inconnue ${v}`); process.exit(2); }
@@ -472,6 +474,12 @@ async function mesurerRivale(o) {
 // de chacune ; structures à jour (40 passes). Le témoin « Azur seule à l'acte I » : la même scène sans Carmin (un second
 // monde, le joueur seul adversaire d'Azur). Le raid (R9) et le Front commun (R5) n'existent pas encore : la sortie le dit
 // (raid, frontCommun : false) ; le critère est remesuré à R9.
+// (lot R9, J3-23 b ; décision 101 a) `--raid` : le lieu donne `raids: { desRonde: 1 }` (monde.etatJ2.lieu.raids) ; Carmin
+// calcule alors son candidat raid à chaque décision (les 22 Ponts du joueur servent chacun un gisement, à portée) ; les
+// trois organismes ont les 3 jetons de l'acte II (le raid en exige 3 libres) ; et
+// l'état du raid est remis à 0 avant chaque décision comme les jetons (un raid lancé ne fait pas sauter les suivantes).
+// `--front` : le Front commun est actif (monde.etatJ2.frontCommun.actif = 1) dans le monde à trois souches. La sortie
+// porte raid et frontCommun, et les candidats par genre (le genre 10 est le raid).
 // Protocole D10 (§ 2.1 du cahier du J2, repris par le J3) : la même suite de `decisions` décisions (1 050 par défaut : 50 de
 // chauffe, puis les 1 000 du critère) est jouée `executions` fois (3) ; à chaque pas, entrelacés : la décision d'Azur, celle
 // de Carmin (deciderRivale), celle des deux au même tic (deciderRivales), celle d'Azur seule à l'acte I ; chacune part du
@@ -485,6 +493,8 @@ async function mesurerRivales(o) {
   const { arete, VX, VY, ORGANISMES_MAX } = await import('../src/logique/monde.js');
   const { passeStructures } = await import('../src/logique/structures/index.js');
   const { deciderRivale, deciderRivales, candidatsRivale, listeCandidats, adversairesDe } = await import('../src/logique/rivales/rivale.js');
+  const { viderRaid } = await import('../src/logique/rivales/carmin.js');
+  const { nouveauJeton } = await import('../src/logique/intention.js');
   const N0 = o.decisions || 1050, E = o.executions || 3, CH = 50;
   if (!(Number.isInteger(N0) && N0 > CH)) { console.error(`perf --rivales : --decisions ${o.decisions} (entier > ${CH})`); process.exit(2); }
   const construire = avecCarmin => {
@@ -515,10 +525,17 @@ async function mesurerRivales(o) {
     if (C) { for (let y = 99; y <= 148; y++) for (let x = 110; x <= 209; x++) vivant(C, x, y); coeur(C, 160, 124, 10); }
     for (let y = 93; y <= 98; y++) for (let x = 10; x <= 209; x++) if (monde.proprio[y * L + x] === 0) monde.territoire[y * L + x] = x <= 109 || !C ? A.id : C.id;
     for (let k = 0; k < 40; k++) { monde.tic += 10; passeStructures(monde); monde.evenements.length = 0; }
+    if (avecCarmin && o.raid) {
+      if (monde.etatJ2.lieu === undefined || monde.etatJ2.lieu === null) monde.etatJ2.lieu = {};
+      monde.etatJ2.lieu.raids = { desRonde: 1 };
+      // les 3 jetons de l'acte II (JETONS_ACTE_II, chargeur des lieux) : le raid en exige 3 libres (partie 2 § 2.8)
+      for (const org of [J, A, C]) while (org.etat.jetons.length < 3) org.etat.jetons.push(nouveauJeton());
+    }
+    if (avecCarmin && o.front) { const F = monde.etatJ2.frontCommun; F.actif = 1; F.part = 0.75; F.seuil = 0.53; }
     return { monde, J, A, C };
   };
   const trois = construire(true), un = construire(false);
-  const remettre = (...orgs) => { for (const R of orgs) { R.etat.intentions.length = 0; for (const j of R.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; } for (const t of R.etatJ2.telegraphes) { t.genre = 0; t.tEffet = -1; } } };
+  const remettre = (...orgs) => { for (const R of orgs) { R.etat.intentions.length = 0; for (const j of R.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; } for (const t of R.etatJ2.telegraphes) { t.genre = 0; t.tEffet = -1; } if (R.etatJ2.raid !== undefined) { viderRaid(R.etatJ2.raid); R.etatJ2.dernierRaidRonde = 0; } } };
   const s = new Int32Array(8), sTous = new Int32Array(8 * (ORGANISMES_MAX + 1));
   const execs = { azur: [], carmin: [], deux: [], seule: [] };
   const c0 = chargeMoyenne(), ch0 = charge();
@@ -550,7 +567,7 @@ async function mesurerRivales(o) {
   const calme = Math.max(c0, c1) <= 1.5;
   const verdict = calme ? rivales.every(r => r.moyenneMs <= 1 && r.p99Ms <= 2) && deuxMemeTic.moyenneMs <= 2 : null;
   console.log(JSON.stringify({ mesure: 'J3-23 (b) : décision des rivales à trois souches', protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire ; entrelacé',
-    scene: 'dessinée (220 × 160, K = 2), sans L\'étau', acte: trois.monde.etat.acte, souches: 3, raid: false, frontCommun: false, K: trois.monde.K,
+    scene: 'dessinée (220 × 160, K = 2), sans L\'étau', acte: trois.monde.etat.acte, souches: 3, raid: o.raid === true, frontCommun: o.front === true, K: trois.monde.K,
     cellules: { joueur: trois.J.n, azur: trois.A.n, carmin: trois.C.n }, executions: E, chauffe: CH,
     rivales, deuxMemeTic, azurSeuleActeI, rapportAzur: +(rivales[0].moyenneMs / azurSeuleActeI.moyenneMs).toFixed(3),
     seuils: { moyenneMs: 1, p99Ms: 2, deuxMemeTicMs: 2 }, charge: [+c0.toFixed(2), +c1.toFixed(2)], chargeTexte: [ch0, ch1],

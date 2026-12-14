@@ -76,10 +76,11 @@ export function pontAttendu(monde) {
  * (matière après le tic t), avant[t] (à l'étape sonde des tics ≡ 2 : jetons libres de Carmin, pont attendu), epingles[t]
  * (épingles de Carmin après le tic : [n, type, cellule]), cibleMorsure[t] ([n, propriétaire après le tic de la cible de
  * chaque Morsure de Carmin du tic t − 1]), feuille[t] (genre de sa feuille après le tic), trame[t] (si `trame` :
- * lignes du champ 24 de Carmin et lignes du champ 17, après le tic). `parade` : jouerParadeRaid à chaque tic. `monter(s)` :
+ * lignes du champ 24 de Carmin et lignes du champ 17, après le tic). `parade` : jouerParadeRaid à chaque tic (`lecture` de
+ * la contre-Poussée : 'front' ou 'litterale'). `monter(s)` :
  * un montage de la scène avant le premier tic (état déclaré seulement).
  */
-export function jouerRaid({ jusqua = 1100, arret = true, trame = false, parade = null, sonde = true, monter = null, ...o } = {}) {
+export function jouerRaid({ jusqua = 1100, arret = true, trame = false, parade = null, lecture = 'front', sonde = true, monter = null, ...o } = {}) {
   const s = sceneRaid({ parade: parade ?? 'aucune', ...o }), { monde, carmin } = s;
   if (monter !== null) monter(s);
   const R = { s, evs: [], mat: [[], []], depart: [matiere(monde, 0), matiere(monde, 1)], avant: new Map(), epingles: [], cibleMorsure: [], feuille: [], trame: [], tA: -1, fini: -1 };
@@ -93,7 +94,7 @@ export function jouerRaid({ jusqua = 1100, arret = true, trame = false, parade =
   }
   let E = null, lecteur = null, tampon = null;
   if (trame) { tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)); E = creerEcrivain(monde, [tampon]); lecteur = creerLecteur(); }
-  const etatParade = { numero: 0 };
+  const etatParade = { numero: 0, lecture };
   while (monde.tic < jusqua) {
     const t = monde.tic, n0 = monde.evenements.length;
     if (parade !== null) jouerParadeRaid(monde, s, parade, R, etatParade);
@@ -135,11 +136,28 @@ function plusProche(monde, org1, org2, x, y, rayon = 12) {
   return b;
 }
 
+// la cellule ni mur ni à org la plus proche (euclidienne) de (x, y) ; départage par indice ; −1 sans
+function plusProcheLibre(monde, org, x, y, rayon = 12) {
+  const L = monde.L; let b = -1, bd = Infinity;
+  for (let dy = -rayon; dy <= rayon; dy++) for (let dx = -rayon; dx <= rayon; dx++) {
+    const X = x + dx, Y = y + dy; if (X < 1 || Y < 1 || X >= L - 1 || Y >= monde.H - 1) continue;
+    const i = Y * L + X, d = dx * dx + dy * dy; if (monde.mur[i] !== 0 || monde.proprio[i] === org.id) continue;
+    if (d < bd || (d === bd && i < b)) { bd = d; b = i; }
+  }
+  return b;
+}
+
 /**
  * Les parts « à l'annonce » et « au raid » de la parade (§ 2.9, sans soin : décision 14 du cahier, « Appel de gisement
  * sur la colonie servie, puis Poussée », et contre-Morsure). Soumises avant le tic où elles jouent :
- * - contre-Poussée (contrePoussee, deux) : au tic t_A + 1, un Appel de gisement du joueur sur le centre du gisement de P
- *   de la salle est (la colonie que le pont sert) ; au tic t_A + 180, la Poussée vers cette épingle ;
+ * - contre-Poussée (contrePoussee, deux), deux lectures (etat.lecture) :
+ *   'litterale' (la lettre de la décision 14) : au tic t_A + 1, un Appel de gisement du joueur sur le centre du gisement
+ *   de P de la salle est (la colonie que le pont sert) ; au tic t_A + 180, la Poussée vers cette épingle. Sur sceneRaid,
+ *   le joueur couvre déjà ce gisement : l'épingle est atteinte aussitôt (intention.js, poserEpingle) et la Poussée est
+ *   refusée (refus 7, « intention inconnue » ; graine 1, tic 782 : lot-r9.md) ;
+ *   'front' (défaut, Choix du lot R9, au directeur) : au tic t_A + 180, un Appel du joueur (type selon la cible) sur la
+ *   cellule ni mur ni au joueur la plus proche de l'épingle du raid (euclidienne ; départage par indice), puis, au même
+ *   tic et dans cet ordre, la Poussée vers cette épingle (son numéro : numeroIntention + 1) ;
  * - contre-Morsure (contreMorsure, deux, cuirasseMorsure) : au tic t_A + 240, une Morsure du joueur sur la cellule de
  *   Carmin révélée au joueur la plus proche de l'épingle du raid.
  * t_A est lu sur l'événement raidAnnonce (R.tA, relevé par jouerRaid au tic de l'annonce).
@@ -147,9 +165,18 @@ function plusProche(monde, org1, org2, x, y, rayon = 12) {
 export function jouerParadeRaid(monde, s, parade, R, etat) {
   const t = monde.tic, tA = R.tA; if (tA < 0) return;
   const poussee = parade === 'contrePoussee' || parade === 'deux', morsure = parade === 'contreMorsure' || parade === 'deux' || parade === 'cuirasseMorsure';
-  if (poussee && t === tA + 1) { soumettre(monde, { type: 'appeler', org: JOUEUR, x: PLAN_RAID.est.x, y: PLAN_RAID.est.y, typeAppel: 'gisement' }); etat.attendre = true; }
-  else if (poussee && etat.attendre && t === tA + 2) { etat.numero = s.joueur.etat.numeroIntention; etat.attendre = false; }
-  if (poussee && t === tA + 180 && etat.numero > 0) soumettre(monde, { type: 'pousser', org: JOUEUR, epingle: etat.numero });
+  if (etat.lecture === 'litterale') {
+    if (poussee && t === tA + 1) { soumettre(monde, { type: 'appeler', org: JOUEUR, x: PLAN_RAID.est.x, y: PLAN_RAID.est.y, typeAppel: 'gisement' }); etat.attendre = true; }
+    else if (poussee && etat.attendre && t === tA + 2) { etat.numero = s.joueur.etat.numeroIntention; etat.attendre = false; }
+    if (poussee && t === tA + 180 && etat.numero > 0) soumettre(monde, { type: 'pousser', org: JOUEUR, epingle: etat.numero });
+  } else if (poussee && t === tA + 180) {
+    const Rd = s.carmin.etatJ2.raid, c = plusProcheLibre(monde, s.joueur, Rd.cibleX, Rd.cibleY);
+    if (c >= 0) {
+      soumettre(monde, { type: 'appeler', org: JOUEUR, x: c % monde.L, y: (c - (c % monde.L)) / monde.L });
+      etat.numero = s.joueur.etat.numeroIntention + 1;
+      soumettre(monde, { type: 'pousser', org: JOUEUR, epingle: etat.numero });
+    }
+  }
   if (morsure && t === tA + 240) {
     const Rd = s.carmin.etatJ2.raid, c = plusProche(monde, s.joueur, s.carmin, Rd.cibleX, Rd.cibleY);
     if (c >= 0) soumettre(monde, { type: 'mordre', org: JOUEUR, cible: CARMIN, x: c % monde.L, y: (c - (c % monde.L)) / monde.L });

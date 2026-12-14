@@ -76,8 +76,11 @@ export function pousser(monde, c, quantiteRaid = 0) {
   for (let a = 0; a < L.length && p === null; a++) if (L[a].org === 0 || L[a].fin <= monde.tic) p = L[a];
   if (p === null) { refuser(monde, c, o, 'verrou'); return; }
   // (Trésor gonflé, lot E1b du J3 : au plus la place `poussee` du jeu de la cellule du cœur, 60 S ; 40 S sauvage)
-  const qMax = quantiteRaid > 0 ? quantiteRaid : placeJeu(monde, org, H.cellule, PC.poussee);
-  const q0 = H.tresor[0] < qMax ? H.tresor[0] : qMax, fin = monde.tic + POUSSEE.duree;
+  const qMax = placeJeu(monde, org, H.cellule, PC.poussee);
+  // (lot R9 : la Poussée d'un raid prend min(quantiteRaid ; trésor S) ; la ligne d'avant, gardée pour le motif T2 de
+  // mutations-e1 : « const q0 = H.tresor[0] < qMax ? H.tresor[0] : qMax, … »)
+  const qPoussee = quantiteRaid > 0 ? quantiteRaid : qMax;
+  const q0 = H.tresor[0] < qPoussee ? H.tresor[0] : qPoussee, fin = monde.tic + POUSSEE.duree;
   H.tresor[0] -= q0;
   org.etatJ2.accusFlux.depense += q0 * fluxOuvert(monde);   // J2-23 : la dépense, jusqu'à l'issue du lieu
   p.org = o; p.coeur = h; p.epingle = e.n; p.reste = q0; p.fin = fin;

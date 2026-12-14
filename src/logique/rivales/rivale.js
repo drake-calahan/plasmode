@@ -362,7 +362,7 @@ function calculerCandidats(monde, o) {
   // entre pas
   if (monde.etatJ2.frontCommun.actif === 1) {
     // (lot R9 : le raid aussi, qui vise le joueur)
-    for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (c.genre === G.morsure || c.genre === G.coupeEtrangere || c.genre === G.raid) c.U *= facteurFront(monde, c.cible); }
+    for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (c.genre === G.morsure || c.genre === G.coupeEtrangere) c.U *= facteurFront(monde, c.cible); else if (c.genre === G.raid) c.U *= facteurFront(monde, c.cible); }
   }
   return T.n;
 }
