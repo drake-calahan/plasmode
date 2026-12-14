@@ -28,9 +28,11 @@ const ECRAN = essais('tests/verifier-ecran.test.mjs', '118 a');
 const JUGE = essais('tests/juger-mutation.test.mjs', '120 \\(h\\) \\(1\\)');
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
+  // (lot P1, 122 d : l'aimant ne garde que les cellules valides, `valide(c)`) motif d'avant : 'if (vue.proprio[c] !==
+  // JOUEUR) continue;\n    const d = …' (le reste inchangé)
   ['N1', 'l\'aimant de Déplacer le cœur garde, à égalité, la cellule de plus grand indice', 'src/interface/selection.js',
-    'if (vue.proprio[c] !== JOUEUR) continue;\n    const d = distanceCellule(x, y, k, j);\n    if (d <= portee && (d < dMin || (d === dMin && c < meilleure)))',
-    'if (vue.proprio[c] !== JOUEUR) continue;\n    const d = distanceCellule(x, y, k, j);\n    if (d <= portee && (d < dMin || (d === dMin && c > meilleure)))', AIMANT],
+    'if (!valide(c)) continue;\n    const d = distanceCellule(x, y, k, j);\n    if (d <= portee && (d < dMin || (d === dMin && c < meilleure)))',
+    'if (!valide(c)) continue;\n    const d = distanceCellule(x, y, k, j);\n    if (d <= portee && (d < dMin || (d === dMin && c > meilleure)))', AIMANT],
   ['N2', 'le conseil du site mûr sans regarder les notions de ses cartes', 'src/interface/carnet.js',
     'a3 === JOUEUR && cartesSiteMur(a2).some(n => (ctx?.notions ?? []).includes(n));', 'a3 === JOUEUR;', CARNET('4')],
   ['N3', 'les cartes d\'un siteMur réduites à la première', 'src/interface/carnet.js',

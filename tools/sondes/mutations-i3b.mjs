@@ -26,10 +26,12 @@ const MUTATIONS = [
   // paire A : n1, décision 96 (g), décision 106 (d)
   ['X1', 'n1 : la feuille d\'un site mûr passe à l\'organe', 'src/interface/controle.js',
     "else { const g = l.etat <= ETATS_SITE.mur ? 'site' : 'organe';", "else { const g = l.etat < ETATS_SITE.mur ? 'site' : 'organe';", GESTES],
+  // (lot P1, 122 d : cibleCoeur passe la cellule du cœur, `depuis`) motifs d'avant : 'celluleCorpsAimantee(vue, w.x, w.y,
+  // camera.echelle, aimant())' → '…, 0)' (A1) et '…, 3)' (A2)
   ['A1', '96 g : la cible de Déplacer le cœur sans aimant', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant())', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 0)', GESTES],
+    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 0, depuis)', GESTES],
   ['A2', '96 g : l\'aimant de la cible à 3 px (souris) au doigt', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant())', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 3)', GESTES],
+    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 3, depuis)', GESTES],
   ['T1', '106 d : a3 des refus 29 à 32 resté l\'épingle', 'src/logique/trame.js',
     'r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0', 'e.epingle | 0', REFUS],
   ['T2', '106 d : l\'écran annonce aussi les refus d\'un autre organisme', 'src/interface/controle.js',

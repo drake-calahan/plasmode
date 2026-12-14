@@ -31,9 +31,12 @@ const MUTATIONS = [
   // suivante orphelin (SyntaxError), et la sonde la comptait prise sur l'échec du fichier entier. Forme d'avant :
   //   "if (i >= 0) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); }"
   //   → "{ const j = i >= 0 ? i : Math.floor(w.y) * vue.W + Math.floor(w.x); feuille = f; lancer({ … x: j % vue.W, … }); }"
+  // (lot P1, 122 d : cibleCoeur passe la cellule du cœur, `depuis`) motif d'avant :
+  // 'i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant()), f = sansCible(feuille);' →
+  // 'i = (k => (k >= 0 ? k : Math.floor(w.y) * vue.W + Math.floor(w.x)))(celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant())), f = sansCible(feuille);'
   ['C2', 'cible hors du corps acceptée', 'src/interface/controle.js',
-    'i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant()), f = sansCible(feuille);',
-    'i = (k => (k >= 0 ? k : Math.floor(w.y) * vue.W + Math.floor(w.x)))(celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant())), f = sansCible(feuille);', ['tests/gestes-acte2.test.mjs']],
+    'i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis);',
+    'i = (k => (k >= 0 ? k : Math.floor(w.y) * vue.W + Math.floor(w.x)))(celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis));', ['tests/gestes-acte2.test.mjs']],
   // (C3 : survivait au premier passage, l'essai ne regardait que l'attente annulée ; le geste ordinaire qui suit ferme la
   // feuille sans poser d'Appel. L'essai garde maintenant la feuille du cœur ouverte, Choix du § 3.3)
   ['C3', 'le glisser pendant l\'attente passe au geste ordinaire (la feuille du cœur fermée)', 'src/interface/controle.js',
