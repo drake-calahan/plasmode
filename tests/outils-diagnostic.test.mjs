@@ -1621,3 +1621,24 @@ test('fumée : tools/sondes/mutations-r7.mjs (lot R7) porte B1 à B8, K1 à K11,
   assert.equal(noeud(['tools/sondes/mutations-r7.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-r7.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot P1 : le script des mutations dont lot-p1.md cite les résultats
+// (tools/sondes/mutations-p1.mjs ; les mutations nommées dans les en-têtes des essais écrits à P1 : 122 a, c, d ; 123 a,
+// c, d). Fumée sans muter : chaque motif une fois, chaque texte muté se lit (le juge commun, 120 h ; 123 d) ; le dépôt
+// lui-même est refusé ; une mutation inconnue rend 2. Mutations qui doivent faire échouer l'essai : une mutation ôtée de
+// la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+test('fumée : tools/sondes/mutations-p1.mjs (lot P1) trouve chaque motif une fois, chaque texte muté se lit (--verifier), et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-p1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'Y3', 'Y4', 'X1', 'X2', 'Z1', 'Z2']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length === 2 && x.essais[0].startsWith('--test-name-pattern='), x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.nom} : ${x.erreur}`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-p1.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-p1.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-p1.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
+});

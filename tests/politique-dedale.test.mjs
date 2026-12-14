@@ -528,3 +528,51 @@ test('politique-dedale (17) : D1 de contre-l2-5.md — pendant la marche, le cor
   decider(entier, { tic: 1799, corps: CORPS16 });
   assert.deepEqual(raccords(entier, { tic: 1859, corps: [...BLOB, ...rangee(3, 22), ...Array.from({ length: 11 }, (_, k) => [23 + k, 11 - k])], corpsCoeurTete: 22 }), [], 'un seul tenant');
 });
+
+// (Lot P1 du J3, décision 123 a ; n1 de la seconde contre-épreuve du lot L2-5, contre-l2-5-b.md § 4) Le raccord est Appelé
+// en tête des Appels d'étendue (`voulus.unshift`). L'ordre compte quand un point de passage reste en avant du front
+// coupé : le morceau délié court, de (26, 8) à (28, 6), laisse le dernier point (33, 1) à 5 pas du front (35 cinquièmes,
+// Appelé ; (30, 4), à 14, ne l'est pas). Avec un seul jeton libre, c'est le raccord qui part, pas (33, 1) ; avec trois,
+// le raccord part le premier. Mutation qui doit le faire échouer : Y3 (`push` au lieu de `unshift`, mutations-p1.mjs).
+const DELIE_COURT = [[26, 8], [27, 7], [28, 6]];
+test('politique-dedale (18) : n1 de contre-l2-5-b.md — le raccord en tête : avec un jeton libre, il part avant le point de passage resté en avant du front ; avec trois, il part le premier', () => {
+  const coupe = [...BLOB, ...rangee(3, 10), ...DELIE_COURT];
+  for (const [libres, attendu] of [[1, 1], [3, 2]]) {
+    const m = memoireCouloir();
+    assert.deepEqual(seuls(decider(m, { tic: 1799, corps: CORPS16 }), 'deplacerCoeur'), [deplacer(16, 12)], 'la marche commence');
+    const s = seuls(decider(m, { tic: 1859, corps: coupe, jetons: { libres } }), 'appeler'), L = m.longueur;
+    const front = Math.min(...coupe.map(([x, y]) => L[y * W + x])), a = L[12 * W + 10];
+    const estRaccord = c => { const l = L[c.y * W + c.x]; return l > front && l < a && m.chemin.includes(c.y * W + c.x); };
+    assert.equal(s.length, attendu, `${libres} jeton(s) libre(s) : ${JSON.stringify(s)}`);
+    assert.ok(estRaccord(s[0]), `${libres} jeton(s) : le premier Appel est le raccord (${JSON.stringify(s[0])})`);
+    if (libres === 3) assert.deepEqual([s[1].x, s[1].y], [33, 1], 'puis le point de passage (33, 1)');
+    else assert.ok(!s.some(c => c.x === 33 && c.y === 1), 'un jeton : le point (33, 1) attend');
+  }
+});
+
+// (Lot P1, 123 a ; n2 de contre-l2-5-b.md) La garde de portée du raccord (`distances[i] < PORTEE_APPEL`). Le couloir ne
+// met aucune cellule à 55 cellules du corps : les distances sont celles du jeu (distancesCorps), sauf les cellules du
+// chemin dans l'écart, posées à PORTEE_APPEL (hors de portée) : aucun raccord ; une seule à PORTEE_APPEL − 5 : le raccord
+// est celle-là. Mutation qui doit le faire échouer : Y4 (la garde ôtée, mutations-p1.mjs).
+test('politique-dedale (19) : n2 de contre-l2-5-b.md — une cellule de l\'écart hors de portée (PORTEE_APPEL) n\'est pas le raccord ; à portée, elle l\'est', () => {
+  const coupe = [...BLOB, ...rangee(3, 10), ...DELIE];
+  const deciderAvec = (m, poser) => {
+    const vue = lecteur.lire(fabriquerTrame({ W, H, tic: 1859, proprio: proprio(coupe), coeurs: [{ x: 5, y: 12 }], jetons: { libres: 3 } }));
+    const distances = distancesCorps(vue, new Int32Array(N)), sortie = [];
+    poser(distances);
+    PD.politiqueDedale(vue, distances, sortie, m);
+    return seuls(sortie.map(c => ({ ...c })), 'appeler');
+  };
+  const preparer = () => { const m = memoireCouloir(); decider(m, { tic: 1799, corps: CORPS16 }); return m; };
+  const m0 = preparer(), L = m0.longueur, front = Math.min(...coupe.map(([x, y]) => L[y * W + x])), a = L[12 * W + 10];
+  const ecart = m0.chemin.filter(j => L[j] > front && L[j] < a);
+  assert.ok(ecart.length >= 3, `des cellules du chemin dans l'écart (${ecart.length})`);
+  const dansEcart = c => ecart.includes(c.y * W + c.x);
+  // toutes hors de portée : aucun raccord
+  const hors = deciderAvec(preparer(), d => { for (const j of ecart) d[j] = PD.PORTEE_APPEL; });
+  assert.deepEqual(hors.filter(dansEcart), [], `hors de portée : aucun raccord (${JSON.stringify(hors)})`);
+  // une seule à portée (PORTEE_APPEL − 5), la plus loin du corps parmi celles à portée : le raccord
+  const k = ecart[ecart.length >> 1];
+  const une = deciderAvec(preparer(), d => { for (const j of ecart) d[j] = j === k ? PD.PORTEE_APPEL - 5 : PD.PORTEE_APPEL; });
+  assert.deepEqual(une.filter(dansEcart).map(c => c.y * W + c.x), [k], `à portée : le raccord est la cellule ${k}`);
+});

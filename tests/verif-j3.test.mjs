@@ -370,7 +370,10 @@ test('J3-111, décision 69 (f) du J3 : la table d\'exceptions n\'a, pour la déc
 // qui excuse toute contre-épreuve tardive.
 test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa) est excusée par la table ; une violation tardive porte le commit de sa contre-épreuve ; toute autre reste relevée', () => {
   const X = verif.EXCEPTIONS_TACHES;
-  assert.equal(X.length, 2, JSON.stringify(X));
+  // (refondu par la décision 123 (c) du J3, lot P1, qui inscrit f68eda0 à la table : la liste entière des commits, dans
+  // l'ordre, garde toujours contre une entrée ajoutée en silence. Forme d'avant : « assert.equal(X.length, 2,
+  // JSON.stringify(X)) ».)
+  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0'], JSON.stringify(X));
   const e = X.find(x => x.commit === '7ece9fa');
   assert.ok(e, 'la table porte 7ece9fa');
   assert.deepEqual([e.regle, e.decision], ['contre-épreuve tardive', '74 (a)']);
@@ -402,6 +405,25 @@ test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa
   const sortie = JSON.parse(c.stdout);
   assert.ok(!sortie.violations.some(v => v.regle === 'contre-épreuve tardive' && v.tache === 'T2'), c.stdout);
   assert.deepEqual(sortie.excusees.filter(x => x.commit === '7ece9fa').map(x => [x.regle, x.tache, x.decision]), [['contre-épreuve tardive', 'T2', '74 (a)']]);
+});
+
+// Décision 123 (c) du J3 (lot P1) : f68eda0 (lot L2-5, 118 b) commet la sonde tools/sondes/divergence-l25.mjs avant son
+// essai de fumée, venu avec c93b5ba ; la règle violée est « essais avant le code ». La table l'inscrit (commit, règle,
+// raison, décision 123 (c)) ; sur le dépôt, verif-j3 --taches ne la relève plus et la dit excusée, sous la tâche L2-5.
+// Mutations : l'entrée ôtée ; l'entrée sous une autre règle.
+test('J3-111, décision 123 (c) du J3 : f68eda0 (la sonde divergence-l25.mjs avant son essai, c93b5ba) est dans la table, sous « essais avant le code » ; verif-j3 --taches la dit excusée', () => {
+  const X = verif.EXCEPTIONS_TACHES;
+  const e = X.find(x => x.commit === 'f68eda0');
+  assert.ok(e, 'la table porte f68eda0');
+  assert.ok(Object.isFrozen(e));
+  assert.deepEqual([e.regle, e.decision], ['essais avant le code', '123 (c)']);
+  assert.deepEqual(Object.keys(e).sort(), ['commit', 'decision', 'raison', 'regle']);
+  assert.match(e.raison, /divergence-l25\.mjs/);
+  assert.match(e.raison, /c93b5ba/);
+  const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
+  const sortie = JSON.parse(c.stdout);
+  assert.ok(!sortie.violations.some(v => v.commit === 'f68eda0'), c.stdout);
+  assert.deepEqual(sortie.excusees.filter(x => x.commit === 'f68eda0').map(x => [x.regle, x.tache, x.decision]), [['essais avant le code', 'L2-5', '123 (c)']]);
 });
 
 // ------------------------------------------------------------------ ajoutés après la contre-épreuve de K1-1

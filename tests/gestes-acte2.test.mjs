@@ -506,3 +506,47 @@ test('J3-91 (aimant, décision 120 b) : à égalité de distance entre deux coul
     assert.deepEqual(f && [f.type, f.x, f.y], ['deplacerCoeur', ex, ey], `toucher en (${px} ; ${py}) : la cellule (${ex}, ${ey})`);
   }
 });
+
+// (Lot P1 du J3, décision 122 d) La cible bruitée ou aimantée de Déplacer le cœur ne tombe jamais sur une cellule que la
+// logique refuse (« cible invalide », commandes.js deplacerCoeur : une cellule que le cœur n'atteint pas dans son corps,
+// coeur.js distanceDansCorps — huit voisines, une diagonale fermée par un coin de mur ou d'un autre organisme). Vu à la
+// sonde dedale-ecran-l24, graine 9, tic 6 180 (lot L2-5). L'aimant garde la cellule valide la plus proche ; sans elle, le
+// refus écrit « hors du corps ». Carte : le corps sur la rangée y = 52 (x de 40 à 60, le cœur en (50, 52)) ; un fragment
+// détaché en y = 55 (x de 48 à 54 ; deux rangées vides entre eux) ; une cellule (61, 53) reliée à (60, 52) par la seule
+// diagonale, fermée par le mur en (61, 52).
+const FRAG = Array.from({ length: CH }, (_, y) => Array.from({ length: CW }, (_, x) => (x === 0 || y === 0 || x === CW - 1 || y === CH - 1 || (x === 61 && y === 52) ? '#'
+  : (y === 52 && x >= 40 && x <= 60) || (y === 55 && x >= 48 && x <= 54) || (x === 61 && y === 53) ? '1' : '.')).join(''));
+const trameFrag = () => creerLecteur().lire(fabriquerTrame({ carte: FRAG, tic: 600, revele: true, coeurs: [{ x: 50, y: 52, tresor: [40, 0, 0], plafond: [120, 0, 0] }], jetons: { libres: 2 } }));
+test('décision 122 (d) : la cible aimantée de Déplacer le cœur reste dans la part du corps que le cœur atteint (fragment détaché, coin de mur)', async () => {
+  const { celluleCorpsAimantee } = await import('../src/interface/selection.js');
+  const vue = trameFrag(), W = vue.W, coeur = 52 * W + 50;
+  assert.equal(vue.proprio[55 * W + 51], 1, 'le fragment est au joueur');
+  assert.equal(vue.proprio[53 * W + 61], 1, 'la cellule du coin est au joueur');
+  // le point à 0,8 cellule du fragment et à 1,2 cellule du corps (8,4 px au palier de 7 px) : le corps, pas le fragment
+  assert.equal(celluleCorpsAimantee(vue, 51.5, 54.2, 7, 14, coeur), 52 * W + 51, 'près du fragment : la cellule du corps la plus proche');
+  // sur le fragment, à 2,5 cellules du corps (17,5 px, au-delà des 14 px de l'aimant) : aucune cellule valide
+  assert.equal(celluleCorpsAimantee(vue, 51.5, 55.5, 7, 14, coeur), -1, 'sur le fragment, loin du corps : rien');
+  // sur la cellule du coin : (60, 52), à 0,71 cellule, la plus proche que le cœur atteint
+  assert.equal(celluleCorpsAimantee(vue, 61.5, 53.5, 7, 14, coeur), 52 * W + 60, 'au coin de mur : la cellule du corps voisine');
+  // une cellule valide sous le doigt reste la cible
+  assert.equal(celluleCorpsAimantee(vue, 45.5, 52.5, 7, 14, coeur), 52 * W + 45);
+  // au contrôle : le geste, palier × 1, toucher au centre de la cellule
+  for (const [px, py, attendu] of [[61.5, 53.5, [60, 52]], [51.5, 54.2, [51, 52]], [51.5, 55.5, null]]) {
+    const camera = creerCamera({ largeur: CW, hauteur: CH });
+    redimensionner(camera, 823, 707);
+    poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const ctl = creerControle({ camera, notions: NOTIONS_DEPLACER, soumettre: () => {}, lancerFantome: () => {}, annulerFantome: () => {} });
+    ctl.trame(trameFrag());
+    let t = 1000;
+    const toucherEcran = q => { for (const phase of ['bas', 'haut']) { ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'doigt', bouton: 0 }); t += 50; ctl.image(t, 0.05); } };
+    toucherEcran(versEcran(camera, 50.5, 52.5));
+    assert.equal(ctl.etat().feuille?.genre, 'coeur', 'la feuille du cœur');
+    assert.ok(ctl.bouton('deplacerCoeur'));
+    toucherEcran(versEcran(camera, px, py));
+    const f = ctl.etat().fantome;
+    if (attendu === null) {
+      assert.equal(f, null, `(${px} ; ${py}) : aucun fantôme`);
+      assert.equal(ctl.etat().feuille?.refus, 'horsCorps', `(${px} ; ${py}) : hors du corps`);
+    } else assert.deepEqual(f && [f.type, f.x, f.y], ['deplacerCoeur', ...attendu], `(${px} ; ${py}) : la cellule (${attendu})`);
+  }
+});

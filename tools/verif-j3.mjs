@@ -285,12 +285,14 @@ export function lireTaches(texte) {
 /**
  * Les exceptions de J3-111 (décision 69 f du J3) : (commit, règle, raison, décision). Y sont la violation permanente
  * 09a7fe2 de P0 (deux outils de diagnostic commis sans essai, avant la décision 62 a ; décision 69 f) et la contre-épreuve
- * tardive de T2, 7ece9fa, inscrite après 3b74829, le premier commit de C1 (décision 74 a). Une exception n'excuse que ce
- * commit sous cette règle ; tout autre manquement reste relevé.
+ * tardive de T2, 7ece9fa, inscrite après 3b74829, le premier commit de C1 (décision 74 a), et f68eda0 de L2-5, la sonde
+ * divergence-l25.mjs avant son essai de fumée c93b5ba (décision 123 c). Une exception n'excuse que ce commit sous cette
+ * règle ; tout autre manquement reste relevé.
  */
 export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '09a7fe2', regle: 'essais avant le code', raison: 'P0 : tools/repro-r2.mjs et tools/plafond-empreintes.mjs commis sans essai, avant la décision 62 (a) ; violation permanente de l\'historique', decision: '69 (f)' }),
   Object.freeze({ commit: '7ece9fa', regle: 'contre-épreuve tardive', raison: 'T2 : seconde contre-épreuve inscrite après 3b74829, le premier commit de C1 ; ordonnancement du directeur (décision 70 (f)), pas une faute de C1', decision: '74 (a)' }),
+  Object.freeze({ commit: 'f68eda0', regle: 'essais avant le code', raison: 'L2-5 : la sonde tools/sondes/divergence-l25.mjs commise avant son essai de fumée, venu avec c93b5ba', decision: '123 (c)' }),
 ]);
 
 // un commit de code touche un fichier hors de docs/ ; ses essais sont sous tests/ ; le reste (src/, tools/, .github/,

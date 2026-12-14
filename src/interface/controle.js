@@ -778,8 +778,12 @@ export function creerControle({
   // annulée avec le refus écrit « hors du corps » (feuille.refus), sans fantôme ni commande.
   // (lot I3b, décision 96 g) la cible s'aimante à la cellule du corps la plus proche à `aimant` px (14 au doigt), comme
   // l'Appel (celluleCorpsAimantee de selection.js) ; forme d'avant : la cellule sous le doigt seulement
+  // (lot P1, décision 122 d) seules les cellules que le cœur atteint dans son corps (sa cellule : champ 15, la ligne de son
+  // rang) : la cible bruitée ou aimantée ne tombe plus sur une cellule que la logique refuse (« cible invalide »)
   function cibleCoeur(sx, sy) {
-    const w = versMonde(camera, sx, sy), i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant()), f = sansCible(feuille);
+    const f = sansCible(feuille), hx = vue.coeurs[f.rang * CO_LARGEUR + CO_X], hy = vue.coeurs[f.rang * CO_LARGEUR + CO_Y];
+    const depuis = hx >= 0 && hy >= 0 && hx < vue.W && hy < vue.H ? hy * vue.W + hx : vue.N;
+    const w = versMonde(camera, sx, sy), i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis);
     if (i >= 0) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); }
     else feuille = { ...f, refus: 'horsCorps' };
   }

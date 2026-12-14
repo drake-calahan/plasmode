@@ -400,7 +400,7 @@ const COMPOSE_PEAU_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
-uniform sampler2D uTrail, uChamp1, uCorps, uAretes, uForme;
+uniform sampler2D uTrail, uChamp1, uCorps, uAretes, uForme, uMur;   // uMur : les murs intérieurs (lot P1, décision 122 a)
 uniform vec4 uSystoles, uSouches, uStries;   // peau par souche, par organisme 1 à 4 : systole² (l'onde du pouls), souche, stries
 uniform vec4 uStrie;      // pas des stries (unités de monde), angle (radians), -, -
 uniform vec4 uTons;       // genou et pente des tons de la matière (J2-71) : au-dessus du genou, la lumière monte pente fois moins vite ;
@@ -536,7 +536,9 @@ void main(){
     float s1 = texture(uTrail, uv - vec2(4.0, 6.0)*uMatiere.x*px).r*uVoir.y, s2 = texture(uTrail, uv - vec2(9.0, 13.0)*uMatiere.x*px).r*uVoir.y;
     float sh1 = 1.0 - exp(-s1*0.9), sh2 = 1.0 - exp(-s2*0.9);
     float wsh = smoothstep(-3.0, 5.0, length(dc - vec2(6.0, 9.0)) - uDisque.z)*uDisque.w;
-    col *= 1.0 - 0.34*sh1 - 0.22*sh2 - 0.18*wsh;
+    // (lot P1, décision 122 a) les murs intérieurs portent l'ombre de la v1 (décalage (7, 10) unités de la v1, × 0,6 sur la gélose)
+    float msh = smoothstep(0.42, 0.58, texture(uMur, clamp((p - vec2(7.0, 10.0)*uMatiere.x)/uSim, 0.0, 1.0)).r);
+    col *= 1.0 - 0.34*sh1 - 0.22*sh2 - 0.18*wsh - 0.18*msh;
   }
 #endif
   col = col*(1.0-cover*0.92) + body*(0.5 + 0.7*diff);
@@ -558,6 +560,42 @@ void main(){
     float an = exp(-pow((cd - r0)*uView.z/max(1.6, 0.06*uCible.z*uView.z), 2.0));
     col = mix(col, vec3(0.62, 0.95, 1.0), clamp(an*uCible.w, 0.0, 1.0)*0.9);
     col += vec3(0.10, 0.26, 0.32)*smoothstep(r0, 0.0, cd)*uCible.w*(0.6 + 0.4*sin(uTime*3.2));
+  }
+
+  // --- les murs intérieurs (lot P1 du J3, décision 122 a) : les cellules PROPRIO_MUR du dedans de la boîte (src/peau/murs.js),
+  // lues au point logique sous le pixel (celui du corps : les ondes courbent la maille), en rocher comme la v1 (wallM, la boîte
+  // de Petri : des éclats de verre posés dans la gélose, arête claire vers la lumière, la lueur du corps voisin sur la roche) ---
+  if(!seule){
+    float mr = texture(uMur, clamp(p/uSim, 0.0, 1.0)).r;
+    float murM = smoothstep(0.42, 0.58, mr);
+    if(murM > 0.0){
+      vec2 mu = p/uSim;
+      float gx = texture(uMur, mu+vec2(px.x*3.0,0.0)).r - texture(uMur, mu-vec2(px.x*3.0,0.0)).r;
+      float gy = texture(uMur, mu+vec2(0.0,px.y*3.0)).r - texture(uMur, mu-vec2(0.0,px.y*3.0)).r;
+      vec3 wn = normalize(vec3(-gx*3.0, -gy*3.0, 0.6));
+      float edgeK = smoothstep(1.0, 0.45, mr);
+      vec2 vg = w*0.024; vec2 vi = floor(vg), vf = fract(vg);
+      float v1 = 9.0, v2 = 9.0, vid = 0.0;
+      for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+        vec2 o = vec2(float(x), float(y));
+        vec2 pnt = o + vec2(hash21(vi+o), hash21(vi+o+7.7)) - vf;
+        float dd = dot(pnt, pnt);
+        if(dd < v1){ v2 = v1; v1 = dd; vid = hash21(vi+o+3.1); } else if(dd < v2) v2 = dd;
+      }
+      float vedge = 1.0 - smoothstep(0.0, 0.07, sqrt(v2) - sqrt(v1));
+      vec3 fn = normalize(vec3(cos(vid*6.2832)*0.55, sin(vid*6.2832)*0.55, 1.0));
+      float fl = clamp(dot(fn, L), 0.0, 1.0);
+      vec3 rock = vec3(0.012,0.017,0.027) + vec3(0.030,0.042,0.062)*fl*fl + col*0.30;
+      rock += vec3(0.20,0.30,0.40)*vedge*0.20;
+      rock += vec3(0.55,0.75,1.0)*pow(fl, 30.0)*0.22*(0.6 + 0.4*sin(uTime*0.6 + vid*40.0));
+      float rim = clamp(dot(wn, L), 0.0, 1.0) * edgeK;
+      rock += vec3(0.20,0.30,0.42)*rim*0.9 + vec3(0.06,0.09,0.13)*edgeK*0.6;
+      // la lueur de l'organisme voisin lèche la roche
+      float near = texture(uTrail, uv - wn.xy*px*7.0).r*uVoir.y;
+      rock += uMid*(1.0-exp(-near*0.8))*0.22*edgeK;
+      col = mix(col, rock, murM);
+      cover *= 1.0 - murM;
+    }
   }
 
   // --- le verre de la boîte ronde : rien de la matière n'y paraît ---
@@ -1110,6 +1148,7 @@ export class Renderer {
     bindTex(gl, 2, sim.corps, pr.u.uCorps);
     bindTex(gl, 3, sim.aretes, pr.u.uAretes);
     bindTex(gl, 4, sim.forme, pr.u.uForme);
+    bindTex(gl, 5, sim.murs, pr.u.uMur);                // (lot P1, décision 122 a) les murs intérieurs
     const Pp = sim.Ppeau;                                // peau par souche (src/v2/peau.js) ; sans pilote : l'onde d'avant pour tous
     if (Pp && Pp.systoles) { gl.uniform4fv(pr.u.uSystoles, Pp.systoles); gl.uniform4fv(pr.u.uSouches, Pp.souches); gl.uniform4fv(pr.u.uStries, Pp.stries); gl.uniform4fv(pr.u.uStrie, Pp.strie); gl.uniform4fv(pr.u.uTons, Pp.tons); }
     else { const a = E.pulsation[3]; gl.uniform4f(pr.u.uSystoles, a, a, a, a); gl.uniform4f(pr.u.uSouches, 1, 1, 1, 1); gl.uniform4f(pr.u.uStries, 0, 0, 0, 0); gl.uniform4f(pr.u.uStrie, 1, 0, 0, 0); gl.uniform4f(pr.u.uTons, 1, 1, 0, 0); }

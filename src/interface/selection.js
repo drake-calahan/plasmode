@@ -274,22 +274,56 @@ export function cibleAppel(vue, x, y, echelle, aimant) {
  * sous le point, sinon la cellule du corps la plus proche à `aimant` px au plus (distance du point au carré de la cellule,
  * à égalité le plus petit indice), comme l'aimant de l'Appel (cibleAppel) ; un point sur un mur est attiré de même
  * (Choix du lot I3b : au Dédale, les couloirs du corps longent les murs). Rend l'indice de la cellule, −1 sans cellule.
+ * (Lot P1, décision 122 d) `depuis` : la cellule du cœur déplacé ; donnée (≥ 0), seules comptent les cellules que le cœur
+ * atteint dans son corps, comme la logique les juge (coeur.js distanceDansCorps : huit voisines au joueur, une diagonale
+ * fermée par un coin de mur ou d'un autre organisme ; commandes.js refuse les autres, « cible invalide ») : une cellule
+ * sous le doigt hors de cette part du corps cède à l'aimant, qui garde la plus proche des valides. Forme d'avant (sans
+ * `depuis`, toujours possible) : toute cellule du joueur.
  */
-export function celluleCorpsAimantee(vue, x, y, echelle, aimant) {
+export function celluleCorpsAimantee(vue, x, y, echelle, aimant, depuis = -1) {
   if (!fini(x) || !fini(y)) return -1;
+  const g = depuis >= 0 ? atteintesDuCoeur(vue, depuis) : 0, valide = c => vue.proprio[c] === JOUEUR && (g === 0 || atteinte.marques[c] === g);
   const i = celluleSous(vue, x, y);
-  if (i >= 0 && vue.proprio[i] === JOUEUR) return i;
+  if (i >= 0 && valide(i)) return i;
   const portee = echelle > 0 && fini(aimant) && aimant > 0 ? aimant / echelle : 0;
   if (portee <= 0) return -1;
   const W = vue.W, cx = Math.floor(x), cy = Math.floor(y), r = Math.ceil(portee) + 1;
   let meilleure = -1, dMin = Infinity;
   for (let j = Math.max(0, cy - r); j <= Math.min(vue.H - 1, cy + r); j++) for (let k = Math.max(0, cx - r); k <= Math.min(W - 1, cx + r); k++) {
     const c = j * W + k;
-    if (vue.proprio[c] !== JOUEUR) continue;
+    if (!valide(c)) continue;
     const d = distanceCellule(x, y, k, j);
     if (d <= portee && (d < dMin || (d === dMin && c < meilleure))) { dMin = d; meilleure = c; }
   }
   return meilleure;
+}
+
+// (122 d) Les cellules du corps que le cœur en `depuis` atteint : parcours en largeur sur les huit voisines au joueur, une
+// diagonale fermée si l'un de ses deux coins est un mur ou un autre organisme (proprio > JOUEUR ; vue-ecran.js
+// distancesCorps, coeur.js ouverte). Marque les cellules atteintes de la génération rendue (tableaux repris d'un appel à
+// l'autre) ; aucune si `depuis` n'est pas au joueur.
+const atteinte = { marques: new Int32Array(0), file: new Int32Array(0), g: 0 };
+function atteintesDuCoeur(vue, depuis) {
+  const N = vue.N, W = vue.W, H = vue.H, pr = vue.proprio;
+  if (atteinte.marques.length !== N) { atteinte.marques = new Int32Array(N); atteinte.file = new Int32Array(N); atteinte.g = 0; }
+  if (atteinte.g >= 0x3fffffff) { atteinte.marques.fill(0); atteinte.g = 0; }
+  const g = ++atteinte.g, M = atteinte.marques, F = atteinte.file;
+  if (!(Number.isInteger(depuis) && depuis < N) || pr[depuis] !== JOUEUR) return g;
+  let debut = 0, fin = 0;
+  M[depuis] = g; F[fin++] = depuis;
+  while (debut < fin) {
+    const i = F[debut++], ix = i % W, iy = (i - ix) / W;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = ix + dx, ny = iy + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = ny * W + nx;
+      if (M[j] === g || pr[j] !== JOUEUR) continue;
+      if (dx !== 0 && dy !== 0 && (pr[iy * W + nx] > JOUEUR || pr[ny * W + ix] > JOUEUR)) continue;
+      M[j] = g; F[fin++] = j;
+    }
+  }
+  return g;
 }
 
 /**
