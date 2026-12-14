@@ -564,3 +564,52 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   assert.equal(grandeursTrame(v).scalpel, 1799);
   assert.equal(marqueurMenace(v).titre, 'Scalpel dans 2:59', 'la même heure que le panneau Menace');
 });
+
+// ---------------------------------------------------------------- U1-7 « Cœur repu » et « Cœur affamé » jamais ensemble
+
+// (Lot U1b, U1-7 ; audit-design.md D7, maquette detour-2-scalpel-823) Un cœur repu (CO_REPU, bit du nutriment S) et affamé
+// (CO_FAIM ≥ FAIM_AFFAME) à la fois : la puce « Cœur repu » du panneau Économie le dit ; sur la toile, la flèche de faim
+// reste, sans texte, à 50 % d'opacité, et n'entre pas dans les étiquettes que les puces évitent. Sans trait (pas de cible),
+// rien. Le cœur affamé non repu garde sa flèche et son texte. Mutations qui doivent faire échouer l'essai : flecheFaim qui
+// ne lit pas CO_REPU ; le texte gardé ; l'opacité laissée à 1 ; l'étiquette vide gardée dans etiquettesScene.
+import { trameEveil } from './aides/eveil-trame.mjs';
+import { etiquettesScene, creerLentilles } from '../src/interface/lentilles.js';
+
+test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opacité, hors des étiquettes ; sans cible, rien ; affamé seul, inchangé', () => {
+  const lecteur = creerLecteur(), vueDe = o => lecteur.lire(trameEveil(o));
+  const cam = creerCamera({ largeur: 104, hauteur: 104 });
+  redimensionner(cam, 823, 707, disposition(823, 707).marges); poserBoite(cam, { cx: 52, cy: 52, rayon: 50 });
+  const coeur = { x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], faim: 5, cible: [68, 52] };
+  const repu = vueDe({ tic: 600, coeurs: [{ ...coeur, repu: 1 }] }), affame = vueDe({ tic: 600, coeurs: [{ ...coeur, repu: 0 }] });
+  const s = scene(repu, { lentille: 0 }, cam);
+  assert.ok(s.fleche, 'la flèche reste');
+  assert.equal(s.fleche.trait, true);
+  assert.equal(s.fleche.texte, '', '« Cœur affamé » se tait quand le cœur est repu');
+  assert.equal(s.fleche.repu, true, 'la flèche marquée repu (50 % au dessin)');
+  assert.ok(!etiquettesScene(s, []).includes(s.fleche), 'pas d\'étiquette à éviter');
+  // sans cible ni flocon : pas de trait, donc rien
+  assert.equal(scene(vueDe({ tic: 600, coeurs: [{ ...coeur, cible: undefined, repu: 1 }] }), { lentille: 0 }, cam).fleche, null);
+  // affamé seul : la flèche et son texte, comme avant
+  const a = scene(affame, { lentille: 0 }, cam).fleche;
+  assert.match(a.texte, /^Cœur affamé/); assert.ok(!a.repu);
+  // au dessin : le trait or à 50 % d'opacité, aucun « Cœur affamé » écrit ; affamé seul, à 100 % avec son texte
+  const traits = v => {
+    const toile = creerDocument().createElement('canvas');
+    creerLentilles({ toile, densite: () => 1 }).dessiner(v, { lentille: 0 }, cam, { largeur: 823, hauteur: 707 });
+    const A = toile.getContext('2d').appels, l = [], ecrits = [];
+    let style = null, alpha = 1, epaisseur = 1;
+    for (const x of A) {
+      if (x[0] === '=strokeStyle') style = x[1];
+      else if (x[0] === '=globalAlpha') alpha = x[1];
+      else if (x[0] === '=lineWidth') epaisseur = x[1];
+      else if (x[0] === 'stroke' && style === '#ffcf5a' && epaisseur === 3) l.push(alpha);
+      else if (x[0] === 'fillText') ecrits.push(x[1]);
+    }
+    return { l, ecrits };
+  };
+  const r = traits(repu), n = traits(affame);
+  assert.ok(r.l.length >= 1 && r.l.every(x => x === 0.5), `le trait de la flèche du cœur repu à 0,5 (${r.l})`);
+  assert.ok(!r.ecrits.some(t => /Cœur affamé/.test(t)), 'aucun « Cœur affamé » écrit');
+  assert.ok(n.l.length >= 1 && n.l.every(x => x === 1), `affamé seul : le trait à 1 (${n.l})`);
+  assert.ok(n.ecrits.some(t => /Cœur affamé/.test(t)), 'affamé seul : « Cœur affamé » écrit');
+});
