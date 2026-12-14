@@ -365,3 +365,17 @@ test('trame (lot R8) : fusion (47) au champ 17 ; raisons 26 et 27 ; champ 23 bit
   assert.equal(etat(v) & F.SO_VIVANT, 0, 'champ 23 : plus vivante');
   assert.deepEqual(lus, [[47, 2, n, 30 + 65536 * 26]], 'a1 la rivale, a2 les cellules, a3 = round(S) + 65 536·round(P)');
 });
+
+// Essai après le code (lot R8, lot-r8.md § 5.1) : la mutation F15 (« les cellules reçues ne sont pas révélées au joueur »)
+// survivait, toutes les cellules du Lichen étant déjà révélées au joueur sur cette scène. Ici, celles qui ne touchent pas
+// le joueur lui sont cachées avant la fusion.
+test('J3-30 (3) suite : les cellules reçues, même cachées avant la fusion, sont révélées au joueur', () => {
+  const s = pret(scene()), { monde, joueur, lichen } = s, L = monde.L, p = monde.proprio;
+  const cellules = Array.from(lichen.liste.subarray(0, lichen.n));
+  const loin = cellules.filter(i => p[i - 1] !== 1 && p[i + 1] !== 1 && p[i - L] !== 1 && p[i + L] !== 1);
+  assert.ok(loin.length > 0 && loin.length < cellules.length, 'des cellules de la rivale loin du joueur');
+  for (const i of loin) joueur.revele[i] = 0;
+  assert.equal(refusDe(executer(monde, fusion())), null, 'la fusion passe, ses cellules de contact restent révélées');
+  assert.equal(lichen.n, 0);
+  for (const i of cellules) assert.equal(joueur.revele[i], 1, `cellule ${i} révélée au joueur`);
+});
