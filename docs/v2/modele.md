@@ -1381,6 +1381,40 @@ jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais 
   43 ; colonie de P infectée sous les cellules 1 à 3, qui sont les trois sources ; un gisement de S de 100 par case sous
   les cellules 38 à 40 (décision 105 f ; avant, 1e7, dit « inépuisable ») ; cœur sur la 40 ; `sphincter` : un site de Sphincter fermé au tic 0 sur la cellule 20).
 
+### 3.26 Le Troc (`troc.js`, jalon 3, lot R6, J3-27, J3-28)
+
+Partie 2 § 3.1 à § 3.3 du cahier du J3 (données : `DONNEES_RIVALES.troc`, tailles {20, 40, 80}, excès 0,8, manque 0,5,
+part libre 0,5, ouverture 180 tics, plafond d'Humeur +3 par ronde). Notion `troc`, de l'acte II seulement
+(`NOTIONS_ACTE_II`).
+
+- **Valeur** v_k d'un organisme (cœur h) : 0 si trésor_k(h) ≥ 0,8 × plafond_k(h) ; sinon 2 si la satisfaction en k de
+  l'organisme est < 0,5 ; 1 sinon. **Satisfaction d'organisme** (décision 116 b pour P ; lot R6 pour tout k) : la moyenne,
+  sur ses cellules, de sK[k] du dernier transport (`satisfactionOrganisme`). Rivale : son cœur principal (premier cœur
+  qui n'est pas un relais) ; joueur : son cœur le plus proche de la cellule de contact (`coeurPlusProche`).
+- **y** (`trocRendu`) : y = max(0 ; min(floor(v(k1)·x / max(1 ; v(k2))) ; floor(trésor_k2 − 0,5 × plafond_k2))), valeurs
+  et trésor lus chez la rivale. Cellule de contact : la cellule du joueur de plus petit indice 4-voisine d'une cellule de
+  la rivale.
+- **Troc du joueur** (`traiter { acte: 'troc' }`, à l'acte II) : refus dans l'ordre « pas de contact » (23),
+  « Humeur insuffisante » (24, Humeur de la rivale envers le joueur < 0), « trésor insuffisant » (32, trésor_k1 du joueur
+  < x), « y changé » (21, y de la commande ≠ y rendu), « Troc refusé » (22, y < 1, ou un trésor qui déborderait de son
+  plafond : la rivale en k1, le joueur en k2).
+  Accepté : x de k1 passe du cœur du joueur à celui de la rivale, y de k2 en sens inverse (rien par mt : matière exacte),
+  `etatJ2.echange[k]` (ligne Échanges des bilans) des deux ; la rivale gagne floor(net/20) d'Humeur, net = v(k1)·x −
+  v(k2)·y (ses valeurs avant l'échange), au plus 3 − donsRonde ; événement `troc` (43), puis l'Humeur (cause 6).
+  À l'acte I, l'acte 'troc' suit le chemin du J2 (« invalide »).
+- **Troc proposé** (`proposerTroc`, au tic de décision de la rivale, après ses actions, sans prendre leur créneau) : une
+  rivale au contact du joueur, à Humeur ≥ 0, sans proposition ouverte, à v(k1) = 0 et v(k2) = 2 (premier couple dans l'ordre k1 puis k2), une fois par ronde au plus, propose x le plus
+  grand de {20, 40, 80} sous trésor_k1 − 0,5 × plafond_k1, y par la formule sur les valeurs du joueur ; `etatJ2.trocPropose`
+  {k1, x, k2, y, fin = t + 180, ronde, cellule}, événement `trocPropose` (42), ligne d'intention genre 11 au champ 24
+  tant que le tic < fin. `accepter { rivale }` (15) : refus « pas de proposition » (25), « trésor insuffisant » (32, le joueur a moins de y de k2),
+  « y changé » (21, y recalculé ≠ y proposé), « Troc refusé » (22) ; accepté, l'échange ci-dessus. `finDeRondeTroc`
+  remet donsRonde à 0 au tic ≡ 1 799 (mod 1 800).
+- **Retenue d'Azur** (décision 116 b ; `rivale.js`, `retenueAzur`) : à la première décision de chaque pouls, à l'acte II,
+  sans retenue posée par le lieu, Azur (souche 2) veut Piller (2) si sa satisfaction en P < 0,5, sinon Récolter (1), et
+  pose ce cran par une commande `retenue` sur la première colonie qui lui est révélée et dont le cran diffère.
+- **Trame** : champ 39 (`ecrireRelations`), par rivale : Humeur, Front commun (état, seuil × 1 000, part × 1 000),
+  proposition (k1, x, k2, y, fin), v_k (docs/v2/trame.md).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1430,7 +1464,8 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
-| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » | — |
+| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) ; J3, acte II : acte 'troc' avec k1, x, k2, y, le Troc (notion troc, § 3.26) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » ; Troc : « notion fermée » (troc), « invalide », « cible invalide », « pas de contact », « Humeur insuffisante », « trésor insuffisant », « y changé », « Troc refusé » | `troc` |
+| `{ type: 'accepter', org, rivale }` | J3 (lot R6, code 15) : accepter le Troc proposé ouvert de la rivale (§ 3.26) | « notion fermée » (troc), « organisme inconnu », « organisme mort », « invalide » (pas le joueur), « cible invalide », « pas de proposition », « trésor insuffisant », « y changé », « Troc refusé » | `troc` |
 | `{ type: 'exprimer', org, locus, allele }` ou `{ …, greffe, case }` | J2 : demande l'expression d'un allèle (evolution/, souche) ; J3 (lot E2) : ou d'une greffe dans une case, § 3.20 | « notion fermée » (exprimer), « expression en attente », « lieu gagné », « valeur invalide », « allèle non acquis », « greffe exclue » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
@@ -1465,6 +1500,8 @@ liste vide). Chacun porte `tic` et `type`.
 | `organeActif` | org, site, vocation | la part construite du site voué atteint 80 % |
 | `organeEtiole` | org, site, vocation | le score de sa vocation est resté 5 pouls de suite sous 0,3 ; l'organe est étiolé pour de bon |
 | `sphincter` | org, site, ferme | après une bascule acceptée (`fermer` : 1, `ouvrir` : 0) |
+| `trocPropose` | org, rivale (toutes deux la rivale qui propose), k1, x, k2, y, fin | J3 (lot R6, code 42) : une rivale propose un Troc au joueur (§ 3.26) ; ouvert jusqu'au tic fin − 1 |
+| `troc` | org (1), rivale, k1, x, k2, y, humeur | J3 (lot R6, code 43) : un Troc accepté (du joueur ou par `accepter`) ; k1, x : ce que le joueur donne ; humeur : le gain d'Humeur fait |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
 | `debordement` | debordement (`stock`), org, k | la correction du transport trouve un contenu attendu négatif (Ma < 0, § 3.3) : les stocks de l'organisme sont mis à zéro, L2 et l'écart reçoivent Ma |
 
