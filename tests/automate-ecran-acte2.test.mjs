@@ -142,6 +142,21 @@ test('J3-100 (L2-4, Le dédale, graine 1) : livré, joué par sa politique écra
   for (const t of new Set([...Object.keys(r.soumises), ...Object.keys(r.jouees)])) assert.equal(r.soumises[t] ?? 0, r.jouees[t] ?? 0, t);
 });
 
+// Lot L2-5, après contre-épreuve (D1 de contre-l2-5.md ; décision 118 b) : la graine 9, jouée par gestes (bruit 12, graine
+// du bruit 9), était perdue (fin datée, avancement 0,384) : au tic 4 119, le corps du cœur se coupe du front, et le
+// Scripté, qui lisait l'avance de tout le corps, n'Appelait plus rien ; le cœur oscillait entre Déplacer le cœur et la
+// faim (pas du cœur : commande 74, faim 25). Avec le raccord (politique-dedale (17)), elle est gagnée. Mutation : le raccord
+// ôté de politique-dedale.js.
+test('J3-100 (L2-5, Le dédale, graine 9, décision 118 b) : la partie par gestes de la graine 9 est gagnée — le corps du cœur coupé du front se raccorde ; aucune commande directe ni refus « notion fermée »', async () => {
+  const { verifierLieux } = await import('../tools/verifier-ecran.mjs');
+  const v = verifierLieux({ lieux: ['dedale'], graine: 9 });
+  const r = v.parties[0];
+  assert.equal(r.gagne, true, JSON.stringify({ issue: r.issue, pasCoeur: r.pasCoeur, soumises: r.soumises }));
+  assert.deepEqual(v.manquements.filter(m => m.startsWith('dedale')), []);
+  assert.equal(r.refus.notion, 0);
+  assert.equal(r.directes, 0);
+});
+
 test('J3-100 (m7) : la politique lit observer() avec l\'état complet de l\'écran — le nutriment choisi au bandeau, le fantôme en attente', () => {
   const vus = [];
   const decider = (o, sortie) => { vus.push(o); sortie.length = 0; return 0; };

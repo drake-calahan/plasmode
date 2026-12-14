@@ -476,3 +476,55 @@ test('politique-dedale (16) : J3-81 (b) — LU, les champs lus par le Scripté d
   assert.deepEqual(PD.LU.find(l => l.nom === 'tableauBord').colonnes, ['TB_CURIOSITE', 'TB_PHI_COEUR']);
   assert.deepEqual(PD.LU.find(l => l.nom === 'coeurs').colonnes, ['CO_X', 'CO_Y', 'CO_TRESOR', 'CO_PLAFOND']);
 });
+
+// ---------------------------------------------------------------- lot L2-5, après contre-épreuve (D1 de contre-l2-5.md)
+
+// 118 (b), D1 de contre-l2-5.md : l'impasse du Scripté. Pendant la marche, le corps du cœur peut se couper du front (graine 9
+// par gestes, bruit 12 : au tic 4 119, un corps de 87 cellules se délie en avant ; le cœur reste dans un morceau arrière
+// sans gisement). Le Scripté lisait l'avance de tout le corps (le morceau délié a passé tous les points de passage) : plus
+// aucun Appel de chemin, et le cœur, poussé vers la tête de son morceau puis ramené d'un pas par la faim, oscillait 2 460
+// tics (41 cycles) jusqu'à la fin datée. Le raccord : pendant la marche (un deplacerCoeur fait), quand la cellule la plus
+// avancée du corps est en avant de la plus avancée reliée au cœur, un Appel d'étendue sur la cellule du chemin entre les deux
+// la plus loin du corps (distance d'écran), à 4 cellules au moins du corps (décision 42) et à portée ; rien avant la marche,
+// ni sous sansDeplacer ni sous autoCoupe (le corps y est coupé exprès), ni si l'écart est trop étroit.
+// Le couloir de (4) : le chemin suit la rangée 12 jusqu'en (22, 12), puis la diagonale jusqu'en (33, 1). Le morceau du
+// cœur : BLOB et la rangée 12 de x 3 à 10 ; le morceau délié : la diagonale de (26, 8) à (33, 1).
+// Mutations qui doivent le faire échouer : le raccord ôté ; le raccord avant la marche ; le raccord à moins de 4 cellules du
+// corps. (Sous sansDeplacer et autoCoupe, la marche ne commence jamais : la garde de la marche les couvre.)
+const DELIE = Array.from({ length: 8 }, (_, k) => [26 + k, 8 - k]);
+function raccords(m, d) {
+  const s = decider(m, d), L = m.longueur, a = L[12 * W + d.corpsCoeurTete];
+  const front = Math.min(...d.corps.map(([x, y]) => L[y * W + x]));
+  return seuls(s, 'appeler').filter(c => { const l = L[c.y * W + c.x]; return l > front && l < a && m.chemin.includes(c.y * W + c.x); });
+}
+test('politique-dedale (17) : D1 de contre-l2-5.md — pendant la marche, le corps du cœur coupé du front : un Appel d\'étendue sur la cellule du chemin entre les deux la plus loin du corps, à 4 cellules au moins ; rien avant la marche, sous sansDeplacer ni autoCoupe, ni dans un écart étroit', () => {
+  const coupe = [...BLOB, ...rangee(3, 10), ...DELIE];
+  const m = memoireCouloir();
+  assert.deepEqual(seuls(decider(m, { tic: 1799, corps: CORPS16 }), 'deplacerCoeur'), [deplacer(16, 12)], 'la marche commence');
+  const r = raccords(m, { tic: 1859, corps: coupe, corpsCoeurTete: 10 });
+  assert.equal(r.length, 1, 'un Appel de raccord');
+  assert.equal(r[0].typeAppel, 'etendue');
+  // la cellule du chemin entre les deux morceaux la plus loin du corps, à 4 cellules au moins (20 cinquièmes)
+  const v = lecteur.lire(fabriquerTrame({ W, H, tic: 1859, proprio: proprio(coupe), coeurs: [{ x: 5, y: 12 }], jetons: { libres: 3 } }));
+  const dist = distancesCorps(v, new Int32Array(N)), L = m.longueur, i = r[0].y * W + r[0].x;
+  assert.ok(dist[i] >= 20, `à 4 cellules au moins du corps (${dist[i]})`);
+  const entre = m.chemin.filter(j => L[j] > 0 && L[j] < L[12 * W + 10]);
+  assert.ok(entre.every(j => dist[j] <= dist[i]), 'la plus loin du corps');
+  // avant la marche : rien
+  assert.deepEqual(raccords(memoireCouloir(), { tic: 1739, corps: coupe, corpsCoeurTete: 10 }), [], 'avant la marche');
+  // sansDeplacer, autoCoupe : rien
+  for (const o of [{ sansDeplacer: true }, { autoCoupe: true }]) {
+    const k = memoireCouloir(o);
+    decider(k, { tic: 1799, corps: CORPS16 });
+    assert.deepEqual(raccords(k, { tic: 1859, corps: coupe, corpsCoeurTete: 10 }), [], JSON.stringify(o));
+  }
+  // un écart étroit (le morceau du cœur jusqu'en x 20, le morceau délié dès (23, 11)) : aucune cellule entre les deux à
+  // 4 cellules du corps, rien (décision 42)
+  const etroit = memoireCouloir();
+  decider(etroit, { tic: 1799, corps: CORPS16 });
+  assert.deepEqual(raccords(etroit, { tic: 1859, corps: [...BLOB, ...rangee(3, 20), ...Array.from({ length: 11 }, (_, k) => [23 + k, 11 - k])], corpsCoeurTete: 20 }), [], 'écart étroit');
+  // le corps d'un seul tenant (la rangée 12 jusqu'en x 22, puis toute la diagonale) : aucun raccord
+  const entier = memoireCouloir();
+  decider(entier, { tic: 1799, corps: CORPS16 });
+  assert.deepEqual(raccords(entier, { tic: 1859, corps: [...BLOB, ...rangee(3, 22), ...Array.from({ length: 11 }, (_, k) => [23 + k, 11 - k])], corpsCoeurTete: 22 }), [], 'un seul tenant');
+});
