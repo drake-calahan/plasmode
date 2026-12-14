@@ -11,7 +11,7 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, poussees, cicatrices, structuresAutres, siteDe } from './vue-ecran.js';
+import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
@@ -21,7 +21,7 @@ import {
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
@@ -295,6 +295,35 @@ function ajouterContour(t, vue, camera, contours, numero, st, choisi, emergence)
 const lobe = new Int32Array(LOBE_MAX);
 
 /** (Lot U1a, U1-3 ; audit D1) Le rayon de l'anneau de l'objectif à l'écran : 34 px à e = 1, 40 px à e = 1,35. */
+/** (Lot U1a du J3, U1-4 ; audit § 3.4) Le rayon minimal du cercle d'une menace, en px : 30 à l'échelle 1, 46 à 1,35. */
+export const rayonMenace = e => Math.round(30 + ((Number.isFinite(e) && e > 1 ? e : 1) - 1) * 320 / 7);
+const TIRETS_MENACE = [10, 6], COULEUR_MENACE = '#ff6a4d';
+/**
+ * (Lot U1a du J3, U1-4 ; audit D3, § 3.4) Trace une menace de couchesJ2 sur `ctx` : un halo rouge de 18 px, un liseré noir
+ * de 2 px de chaque côté, des tirets #ff6a4d de 4 px, sur chaque cellule de la cible (rayon `o.r`) ; au-dessus de la
+ * première, la plaque rouge pleine (« ✂ Scalpel 2:59 »), texte #1b0703 en gras, à l'échelle `e`. `mesurer` : la largeur
+ * d'un texte à 14 px.
+ */
+export function tracerMenace(ctx, m, e = 1, mesurer = largeurTexte) {
+  const C = m.cellules;
+  for (let q = 0; q < C.length; q++) {
+    const o = C[q];
+    ctx.setLineDash(PLEIN_MENACE);
+    ctx.strokeStyle = 'rgba(255, 106, 77, 0.22)'; ctx.lineWidth = 18;
+    ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = COULEUR_MENACE; ctx.lineWidth = 4; ctx.setLineDash(TIRETS_MENACE);
+    ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.stroke();
+  }
+  ctx.setLineDash(PLEIN_MENACE);
+  if (!m.etiquette || C.length === 0) return;
+  const o = C[0], h = Math.round(18 * e), l = Math.round(mesurer(m.etiquette) * e * 1.08 + 16 * e), y = o.y - o.r - 8 - h / 2;
+  ctx.fillStyle = COULEUR_MENACE; ctx.fillRect(o.x - l / 2, y - h / 2 - 2, l, h + 4);
+  ctx.fillStyle = '#1b0703'; ctx.font = `700 ${Math.round(14 * e)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(m.etiquette, o.x, y);
+}
+const PLEIN_MENACE = [];
 export const rayonAnneauObjectif = e => Math.round(34 + ((Number.isFinite(e) && e > 1 ? e : 1) - 1) * 120 / 7);
 // L'anneau de l'objectif : `{ x, y, r, texte }` sur le centre du gisement visé (OB_GISEMENT du champ 14), son flocon
 // révélé (champ 7) ou, avant, sa tache floue (champ 8) ; null sans gisement visé ou s'il n'est ni l'un ni l'autre
@@ -524,7 +553,7 @@ function fronts(t, vue, camera, mesurer, liste) {
  * - cicatrices (champ 28) : `{ x, y, r }`, un disque pâle de leur rayon.
  * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes.
  */
-export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = largeurTexte, sortie = {} } = {}) {
+export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = largeurTexte, sortie = {}, echelle = 1 } = {}) {
   const e = etat ?? {}, t = travailJ2(sortie), R = t.reserve, p = t.p, ech = camera.echelle, W = vue.W;
   t.nCotes = 0;
   tailles(t, vue.N);
@@ -579,9 +608,15 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
   // les menaces : la cible de chaque annonce non finie, en tirets
   const menaces = (sortie.menaces ??= []), O = observateurDe(vue, t.observateur);
   let n = 0, nc = 0;
+  const rMin = rayonMenace(echelle);
   for (let k = 0; k < O.n; k++) {
     const a = O.annonces[k];
     if (a.etat === 2) continue;
+    // (lot U1a, U1-4 ; audit M6) une cible ne porte qu'une marque : celle de la première annonce non finie, que le panneau
+    // Menace montre aussi (La lampe : la lampe allumée et la suivante, annoncée, visent la même cellule)
+    let deja = false;
+    for (let j = 0; j < k && !deja; j++) { const b = O.annonces[j]; if (b.etat !== 2 && b.cellules[0] === a.cellules[0]) deja = true; }
+    if (deja) continue;
     const m = objet(R.menaces, menaces, n++), cellules = (m.cellules ??= []);
     let q = 0;
     for (let j = 0; j < 3; j++) {
@@ -593,11 +628,15 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
       nc++; cellules[q++] = o;
       const x = i % W, y = (i - x) / W;
       centreDans(camera, x, y, p);
-      o.x = p.x; o.y = p.y; o.l = ech;
+      o.x = p.x; o.y = p.y; o.l = ech; o.r = Math.max(rMin, 3 * ech);
     }
     tronquer(cellules, q);
     m.genre = a.genre === GENRES_ANNONCE.lampe ? 'lampe' : 'scalpel'; m.tirets = true;
-    m.texte = a.etat === 0 ? decompteMenace(a.decompte) : null;
+    // (lot U1a, U1-4) le temps qui reste, lu par resteMenace comme le panneau (la lampe allumée : jusqu'à sa fin ; avant :
+    // « a.etat === 0 ? decompteMenace(a.decompte) : null ») ; la plaque de la toile, « ✂ Scalpel 2:59 » ou « Lampe 1:11 »
+    const reste = resteMenace(a, vue.tic);
+    m.texte = decompteMenace(reste);
+    m.etiquette = m.genre === 'lampe' ? plaqueLampe(reste) : plaqueScalpel(reste);
   }
   tronquer(menaces, n);
   // les épingles des rivales et leur décompte
@@ -883,7 +922,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   const placer = (x, y, l) => { place.x = x; place.y = y; place.l = l; return place; };
 
   // (J2) les couches de couchesJ2, reprises d'une image à l'autre
-  const sortieJ2 = {}, optionsJ2 = { solidite: 0, mesurer, sortie: sortieJ2 };
+  const sortieJ2 = {}, optionsJ2 = { solidite: 0, mesurer, sortie: sortieJ2, echelle: 1 };
   function dessinerJ2(c) {
     for (let k = 0; k < c.cicatrices.length; k++) {
       const o = c.cicatrices[k];
@@ -901,13 +940,9 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       for (let k = 0; k < s.tombe.length; k++) { const o = s.tombe[k]; texte(o.texte, o); }
       if (s.fragilite) texte(s.fragilite, placer(camera0.largeurEcran / 2, HAUTEUR_ETIQUETTE, mesurer(s.fragilite)));
     }
-    for (let k = 0; k < c.menaces.length; k++) {
-      const m = c.menaces[k];
-      ctx.strokeStyle = COULEURS.menace; ctx.lineWidth = 2; ctx.setLineDash(TIRETS_ATTENTE);
-      for (let q = 0; q < m.cellules.length; q++) { const o = m.cellules[q]; ctx.strokeRect(o.x - o.l / 2, o.y - o.l / 2, o.l, o.l); }
-      ctx.setLineDash(PLEIN);
-      if (m.texte && m.cellules.length > 0) { const o = m.cellules[0]; texte(m.texte, placer(o.x, o.y - o.l - HAUTEUR_ETIQUETTE / 2, mesurer(m.texte))); }
-    }
+    // (lot U1a, U1-4) les menaces : le même tracé que l'écran du J2 (tracerMenace) ; avant, un carré de tirets de 2 px par
+    // cellule et le décompte seul au-dessus
+    for (let k = 0; k < c.menaces.length; k++) { tracerMenace(ctx, c.menaces[k], echelleToile); ctx.font = police; }
     for (let k = 0; k < c.epinglesRivales.length; k++) {
       const o = c.epinglesRivales[k];
       ctx.lineWidth = 2; ctx.strokeStyle = COULEURS.souches[o.org] ?? COULEURS.epingle;
@@ -1004,7 +1039,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     // la lentille Flux
     if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices
-    if (j2) { optionsJ2.solidite = j2.solidite | 0; camera0 = camera; dessinerJ2(couchesJ2(vue, etat, camera, optionsJ2)); }
+    if (j2) { optionsJ2.solidite = j2.solidite | 0; optionsJ2.echelle = echelleToile; camera0 = camera; dessinerJ2(couchesJ2(vue, etat, camera, optionsJ2)); }
     if (s.objectif) anneauObjectif(s.objectif);
     return s;
   }

@@ -381,6 +381,15 @@ export function observateurDe(vue, sortie) {
   return s;
 }
 
+/**
+ * (Lot U1a du J3, U1-4 ; audit M6) Le temps qui reste à une annonce de l'observateur (une ligne d'observateurDe), en tics :
+ * annoncée (état 0), jusqu'à son effet (tEffet − tic) ; en cours (état 1 : la lampe allumée), jusqu'à sa fin (fin − tic) ;
+ * 0 au-delà. Le panneau Menace et la toile la lisent tous deux : une seule heure à l'écran.
+ */
+export function resteMenace(a, tic) {
+  return Math.max(0, (a.etat === 1 ? a.fin : a.tEffet) - tic);
+}
+
 const lignePoussee = () => ({ org: 0, coeur: 0, epingle: 0, reste: 0, fin: 0 });
 /** Les Poussées en cours (champ 27) : `{ n, lignes }`, chaque ligne `{ org, coeur, epingle, reste, fin }` (org > 0). */
 export function poussees(vue, sortie) {

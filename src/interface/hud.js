@@ -17,11 +17,12 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES } from './controle.js';
 import { memeCible, ligneStructure, enScene, PUCES, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
-  distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, mercis, structuresAutres, epinglesRivales, piocheDe,
+  distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
   marquesDe,
 } from './vue-ecran.js';
 import {
-  bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
+  bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
+  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
@@ -418,11 +419,20 @@ export function marqueurMenace(vue) {
   for (let k = 0; k < o.n; k++) {
     const a = o.annonces[k];
     if (a.etat === 2) continue;
-    const reste = a.etat === 1 ? Math.max(0, a.fin - vue.tic) : a.decompte;
-    if (a.genre === GENRES_ANNONCE.prelevement) return { genre: 'scalpel', texte: menaceScalpel(reste) };
-    if (a.genre === GENRES_ANNONCE.lampe) return { genre: 'lampe', texte: menaceLampe(reste) };
+    // (lot U1a, U1-4) le temps qui reste, lu par la même fonction que la toile (resteMenace) ; le panneau Menace porte un
+    // mot d'en-tête, un titre et une ligne (audit D3), le marqueur d'avant garde son texte (portrait, acte II)
+    const reste = resteMenace(a, vue.tic);
+    if (a.genre === GENRES_ANNONCE.prelevement)
+      return { genre: 'scalpel', texte: menaceScalpel(reste), mot: `${SIGNE_SCALPEL} ${MOT_MENACE}`, titre: titreScalpel(reste), ligne: LIGNE_SCALPEL, reste };
+    if (a.genre === GENRES_ANNONCE.lampe) {
+      const allumee = a.etat === 1;
+      return { genre: 'lampe', texte: menaceLampe(reste), mot: MOT_MENACE, titre: allumee ? titreLampeAllumee(reste) : titreLampe(reste),
+        ligne: allumee ? LIGNE_LAMPE_ALLUMEE : LIGNE_LAMPE, reste };
+    }
   }
-  return o.vigilance > 0 ? { genre: 'vigilance', texte: menaceVigilance(o.vigilance) } : null;
+  if (!(o.vigilance > 0)) return null;
+  const t = menaceVigilance(o.vigilance);
+  return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0 };
 }
 const travailMenace = {}, travailObjectif = {};
 
@@ -1609,6 +1619,10 @@ export const STYLE = `
 .hud .icones { display: flex; gap: 10px; align-items: center; }
 .hud .icone { font-size: 14px; } .hud .icone[data-icone="repus"]::before { content: "♥ "; } .hud .icone[data-icone="delies"]::before { content: "◌ "; }
 .hud .menace { padding: 3px 8px; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); overflow: hidden; }
+.hud .menace.u1 { height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(92, 20, 10, 0.92); border: 2px solid #ff6a4d; border-radius: 10px; line-height: 1.3; overflow: visible; }
+.hud .menace.u1 .kicker { display: block; color: #ff6a4d; font-size: var(--t, 14px); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.hud .menace.u1 .titre { display: block; color: #fff1ec; font-size: var(--t-gros, 18px); line-height: calc(22px * var(--e, 1)); font-weight: 700; }
+.hud .menace.u1 .ligne { display: block; color: #ffd9cf; font-size: var(--t, 14px); }
 .hud .pouls, .hud .lame { font-size: var(--t, 14px); }
 .hud .lame[data-armee="1"] { border-color: #ece5d0; }
 .hud .cran { min-height: 56px; font-size: var(--t, 14px); line-height: 16px; line-height: calc(16px * var(--e, 1)); text-align: left; padding: 4px 8px; }

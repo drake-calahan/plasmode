@@ -84,6 +84,20 @@ export const AIDE_GESTES = gele({
 /** Le marqueur de menace : le scalpel annoncé, la Vigilance permanente, la lampe annoncée ou allumée. */
 export const menaceScalpel = tics => `Scalpel · ${duree(tics)}`;
 export const menaceLampe = tics => `Lampe · ${duree(tics)}`;
+/** (Lot U1a du J3, U1-4 ; audit D3, M6, § 3.8) Le panneau Menace : le mot d'en-tête, le titre (le temps qui reste, en
+ * clair) et la ligne qui dit ce que fait la menace ; sur la toile, la plaque du cercle. La lampe allumée (Choix du lot
+ * U1a, au directeur : l'audit n'écrit que la lampe annoncée) : « Lampe allumée, encore 1:11 », « Elle brûle le flocon
+ * marqué. » */
+export const MOT_MENACE = 'Menace';
+export const SIGNE_SCALPEL = '\u2702';
+export const titreScalpel = tics => `Scalpel dans ${duree(tics)}`;
+export const titreLampe = tics => `Lampe dans ${duree(tics)}`;
+export const titreLampeAllumee = tics => `Lampe allumée, encore ${duree(tics)}`;
+export const LIGNE_SCALPEL = 'Il coupera le chemin où passe le plus.';
+export const LIGNE_LAMPE = 'Elle brûlera le flocon marqué.';
+export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';
+export const plaqueScalpel = tics => `${SIGNE_SCALPEL} Scalpel ${duree(tics)}`;
+export const plaqueLampe = tics => `Lampe ${duree(tics)}`;
 export const menaceVigilance = (v, plafond = 6) => `Vigilance ${Math.round(v)}/${plafond}`;
 /**
  * L'objectif abrégé des lieux 2 à 4 (§ 4.3 à § 4.5 ; Éveil garde objectifAbrege de eveil.js), par le type d'objectif du

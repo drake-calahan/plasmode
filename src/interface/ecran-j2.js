@@ -14,7 +14,7 @@
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
-import { couchesJ2, couchesActe2, largeurTexte } from './lentilles.js';
+import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
 import { bouton as texteBouton, PIOCHE, AIDE_TITRE } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
@@ -101,6 +101,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
   hud.insertBefore(toile, hud.firstChild && hud.firstChild.nextSibling ? hud.firstChild.nextSibling : null);
   const menace = creer('div', 'place menace', 'menace', hud);
+  // (lot U1a, U1-4) le panneau Menace de la disposition u1 : mot d'en-tête, titre, ligne (montés quand u1 est posé ; le
+  // marqueur d'une ligne d'avant les remplace par son texte hors de u1)
+  const menaceMot = creer('span', 'kicker', 'menace-kicker'), menaceTitre = creer('span', 'titre', 'menace-titre'), menaceLigne = creer('span', 'ligne', 'menace-ligne');
   const pouls = bouton('place coin pouls', 'pouls', hud, texteBouton('pouls'), () => controle.bouton('pouls'));
   pouls.setAttribute('data-role', 'pouls');
   const lame = bouton('place coin lame', 'lame', hud, texteBouton('lame'), () => controle.bouton('lame'));
@@ -180,6 +183,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     d = disposition(largeur, hauteur, { j2: true, u1 });
     const P = d.places;
     if (P.menace) placer(menace, P.menace);
+    const classeMenace = d.u1 ? 'place menace u1' : 'place menace';
+    if (menace.className !== classeMenace) menace.className = classeMenace;
     if (P.pouls) placer(pouls, P.pouls);
     if (P.lame) placer(lame, P.lame);
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
@@ -295,7 +300,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         ctx.fill();
       }
     }
-    optionsCouches.solidite = solidite;
+    optionsCouches.solidite = solidite; optionsCouches.echelle = d.e;
     const C = couchesJ2(vue, etat, camera, optionsCouches);
     for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
     if (C.solidite) {
@@ -305,11 +310,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       for (const a of C.solidite.autres) etiquette(a.nom, a.x, a.y);
       if (C.solidite.fragilite) etiquette(C.solidite.fragilite, L / 2, d.places.carnet ? d.places.carnet.y - 14 : H - 80);
     }
-    for (const m of C.menaces) {
-      ctx.strokeStyle = COULEURS.menace; ctx.lineWidth = 2; ctx.setLineDash(TIRETS);
-      for (const c of m.cellules) { const r = Math.max(10, 3 * c.l); ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); ctx.stroke(); }
-      if (m.texte && m.cellules.length) etiquette(m.texte, m.cellules[0].x, m.cellules[0].y - Math.max(10, 3 * m.cellules[0].l) - 12);
-    }
+    // (lot U1a, U1-4) les menaces : cercles de 30 px × e au moins, liserés noirs, tirets rouges, plaque « ✂ Scalpel 2:59 »
+    for (const m of C.menaces) tracerMenace(ctx, m, d.e, largeurTexte);
     for (const e of C.epinglesRivales) {
       ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
       if (e.texte) etiquette(e.texte, e.x, e.y - 18);
@@ -355,7 +357,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
     montrer(menace, !!m.menace);
-    if (m.menace) { texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre); }
+    if (m.menace && d.u1) {
+      // (lot U1a, U1-4) le panneau Menace : mot, titre (le temps qui reste, lu par resteMenace comme la toile) et ligne
+      if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }
+      texte(menaceMot, m.menace.mot); texte(menaceTitre, m.menace.titre); texte(menaceLigne, m.menace.ligne); montrer(menaceLigne, !!m.menace.ligne);
+      attribut(menace, 'data-genre', m.menace.genre);
+    } else if (m.menace) {
+      if (menaceMot.parentNode === menace) menace.texteJ2 = undefined;
+      texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre);
+    }
     // Pouls et Lame
     const B = m.boutons ?? BOUTONS_AUCUN;
     montrer(pouls, B.pouls); montrer(lame, B.lame);
