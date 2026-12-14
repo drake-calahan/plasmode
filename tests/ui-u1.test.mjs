@@ -83,10 +83,14 @@ const recouvre = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) >
 test('U1-2 : la place du panneau Objectif en haut à gauche (262 px, 300 px en 1400 × 966), la Menace dessous ; acte II et portrait inchangés', () => {
   const d = disposition(823, 707, { j2: true, u1: true }), P = d.places;
   assert.equal(d.u1, true);
-  assert.deepEqual(P.objectif, { x: 8, y: 8, l: 262, h: 126 });
-  assert.deepEqual(P.menace, { x: 8, y: 142, l: 262, h: 104 }, 'audit § 1, D3 : 8, 142');
+  // (Refondu avant le code : la forme d'avant attendait l'objectif { x: 8, y: 8, l: 262, h: 126 } et la menace
+  // { x: 8, y: 142, l: 262, h: 104 }, la place de l'audit (D3 : 8, 142). Le banc (captures/u1-2, detour-03) mesure le
+  // panneau rendu à 136 px de haut avec la barre du progrès (§ 3.9), que la maquette du début n'a pas : la menace descend
+  // de 10 px, écart rapporté au directeur.)
+  assert.deepEqual(P.objectif, { x: 8, y: 8, l: 262, h: 136 });
+  assert.deepEqual(P.menace, { x: 8, y: 152, l: 262, h: 104 });
   const pc = disposition(1400, 966, { j2: true, u1: true }).places;
-  assert.deepEqual(pc.objectif, { x: 12, y: 12, l: 300, h: 170 });
+  assert.deepEqual(pc.objectif, { x: 12, y: 12, l: 300, h: 184 });
   assert.deepEqual([pc.menace.x, pc.menace.l], [12, 300]);
   // aucune place du bandeau ne recouvre l'objectif ni la menace, en 823 × 707 et 1400 × 966, Éveil (J1) compris
   for (const [L, H] of [[823, 707], [1400, 966]]) for (const j2 of [false, true]) {
@@ -111,8 +115,15 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Garde-le relié après 2 prélèvements',
     etape: 'Prélèvements : 0 sur 2', temps: '', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
-  // son décompte (2:50) n'est plus dans l'objectif
-  const p1 = pan('detour', 3700, true);
+  // son décompte (2:50) n'est plus dans l'objectif.
+  // (Refondu avant le code : la forme d'avant lisait la vraie trame, `const p1 = pan('detour', 3700, true)`. Dans cette
+  // partie, la sonde montre que le champ 26 au tic 3 699 ne porte que l'annonce du tic 5 399 (état 0) : la ronde du tic
+  // 1 799 n'a rien annoncé, et le prélèvement passé ne se lit pas aux annonces. La lecture par la trame vraie passe à
+  // U1-3 (OB_ETAPE, décision 125 b) ; ici, la ligne de l'annonce finie est posée dans la vue de ce tic.)
+  const v1 = vueDuLieu('detour', 3700, true), A = v1.annonces, L = A.length / 4;
+  for (let c = L; c < 2 * L; c++) A[c] = A[c - L];          // l'annonce du tic 5 399 passe à la ligne 1
+  [1, 1799, 3599, 3599].forEach((x, c) => { A[c] = x; }); A[L - 1] = 2;   // la ligne 0 : le prélèvement du tic 3 599, fini
+  const b1 = bandeau(v1, 0, { j2: true }).panneau, p1 = { ...b1, pastilles: { ...b1.pastilles } };
   assert.equal(p1.etape, 'Prélèvements : 1 sur 2'); assert.deepEqual(p1.pastilles, { faites: 1, total: 2 });
   assert.equal(p1.temps, '', 'le décompte du prélèvement quitte l\'objectif (audit D1)');
   const c = pan('contact', 600);
@@ -139,8 +150,8 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   const document = creerDocument(), controle = { bouton: () => true };
   const hud = creerHud({ document, racine: document.body, controle });
   const d = hud.disposer(823, 707, { u1: true }), v = vueDuLieu('detour', 600);
-  assert.deepEqual(d.places.objectif, { x: 8, y: 8, l: 262, h: 126 });
-  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera(), disposition: d }));
+  assert.deepEqual(d.places.objectif, { x: 8, y: 8, l: 262, h: 136 });
+  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.L ?? 114, hauteur: v.H ?? 114 }), disposition: d }));
   const o = role(document.body, 'objectif');
   assert.ok(visible(o)); assert.match(o.className, /\bu1\b/);
   assert.equal(o.style.left, '8px'); assert.equal(o.style.top, '8px'); assert.equal(o.style.width, '262px');
@@ -154,7 +165,7 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   for (const sel of ['.hud .objectif.u1', 'border-left', '#ffd27a', 'rgba(12, 12, 10, 0.86)', 'letter-spacing: 0.12em']) assert.ok(STYLE.includes(sel), sel);
   // sans u1 : les deux lignes d'avant, sans le panneau
   const d2 = hud.disposer(823, 707);
-  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera(), disposition: d2 }));
+  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 114, hauteur: 114 }), disposition: d2 }));
   assert.doesNotMatch(o.className, /\bu1\b/);
   assert.ok(!visible(role(o, 'objectif-but')));
 });
