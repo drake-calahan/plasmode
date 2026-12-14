@@ -8,9 +8,12 @@
 //       l'écran (Choix d'I5-dédale) ; la cause est celle de la partie ;
 //   (4) le bloc de la séance : celui de l'acte II (72 octets) au rang du Dédale, relu par creerSeance({ bloc }) au même
 //       rang, à la même carte de titre ; un lieu de l'acte I garde le bloc du J2 (58 octets).
+//   (5) (reprise après la contre-épreuve, m1 de contre-i5-dedale.md) la sauvegarde de la page : un lieu de l'acte I se
+//       sauve (périodiquement, à l'entrée, à la page cachée), un lieu de l'acte II non (Choix C5 d'I5-dédale) ; principal.js
+//       lit cette règle (sauvegardeLieu), qui n'est plus écrite dans la page seule.
 // Le reste de J3-99 (la carte de fin de l'acte II, la reprise, le passage de La lampe à Carmin) vient avec I5-etau (§ 7.1).
 // Mutations qui doivent faire échouer ces essais : [Continuer] offert après Le dédale ; le bloc du J2 au rang 8 ; la carte
-// de titre lue au rang de LIEUX_ACTE_I.
+// de titre lue au rang de LIEUX_ACTE_I ; la sauvegarde gardée à l'acte II.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -86,4 +89,18 @@ test('I5-dédale (4) : le bloc de la séance au Dédale est celui de l\'acte II,
   assert.equal(T.graineSeule(), 7);
   assert.deepEqual(T.carteTitre().titre, S.carteTitre().titre);
   assert.equal(creerSeance({ lieux: LIEUX, lieu: 'detour' }).bloc().byteLength, TAILLE_BLOC_CAMPAGNE);
+});
+
+test('I5-dédale (5) : la sauvegarde de la page — un lieu de l\'acte I se sauve, un lieu de l\'acte II non (Choix C5)', async () => {
+  // (import dans l'essai : avant le code de la reprise, page.js n'exporte pas sauvegardeLieu, et seul cet essai échoue)
+  const { sauvegardeLieu } = await import('../src/jeu/page.js');
+  assert.equal(typeof sauvegardeLieu, 'function');
+  assert.deepEqual(LIEUX_CAMPAGNE.map((_, r) => sauvegardeLieu(r)), LIEUX_CAMPAGNE.map((_, r) => r < LIEUX_ACTE_I.length));
+  assert.equal(sauvegardeLieu(R), false, 'Le dédale ne se sauve pas');
+  assert.equal(sauvegardeLieu(0), true, 'Éveil se sauve');
+  assert.equal(sauvegardeLieu(LIEUX_ACTE_I.length - 1), true, 'La lampe se sauve');
+  // la règle lue par principal.js (la page elle-même n'a pas d'essai sous Node : m1 de la contre-épreuve)
+  const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(principal, /const sauveLieu = !J2 \|\| sauvegardeLieu\(rangJ2\), sauverLieu = sauverPeriodique && sauveLieu;/);
+  assert.match(principal, /const cacher = \(\) => \{ if \(FIL \|\| !sauveLieu\) return;/);
 });

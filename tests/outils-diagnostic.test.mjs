@@ -1415,8 +1415,9 @@ test('fumée : tools/sondes/mutations-i5d.mjs (lot I5-dédale) trouve chaque mot
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
   // (forme d'avant la reprise après contre-épreuve, contre-i5-dedale.md : ['M1', …, 'M9'] ; M10, la page du jour 13 jamais
-  // retenue, C3 de la contre-épreuve, D2 ; M11, le conseil du site mûr ancré hors du joueur, D1)
-  assert.deepEqual(l.map(x => x.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11']);
+  // retenue, C3 de la contre-épreuve, D2 ; M11, le conseil du site mûr ancré hors du joueur, D1 ; M12, la sauvegarde gardée
+  // à l'acte II, m1 ; forme intermédiaire de la reprise : ['M1', …, 'M11'])
+  assert.deepEqual(l.map(x => x.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
