@@ -26,8 +26,9 @@
 //                 (b1, b2 déplacés), odorat<n> (de b1 et b2), fin<t>, plafond<S> ([S, 60]). Une liste de variantes
 //                 écrites se sépare par « ; » (--donnees 'adopte;base:r40-75-110@598:g3@130:b1@84,58:b2@31,66') ;
 //   le morceau dehors du Scripté (politique-dedale.js, lot L2D) s'ajoute aux quatre de L2R (« econome » : les quatre) ;
-//   chaque ligne porte tenusFin (b1, b2 tenus à la dernière fin de pouls), l'empreinte finale et prixJeu (le prix d'un pas
-//   lu par la sonde) ; le résumé, culsDeSac (parties où b1 ou b2 est tenu) et fracMediane (tic de victoire médian / fin) ;
+//   chaque ligne porte tenusFin (b1, b2 tenus à la dernière fin de pouls), l'empreinte finale, prixJeu (le prix d'un pas
+//   lu par la sonde) et sauts (les déplacements du cœur de départ, rang 0, par cause de coeurDeplace : commande,
+//   faim — la migration de faim —, morceau — le saut vers le plus grand morceau, coeurMorceau = 1 —, refuge) ; le résumé, culsDeSac (parties où b1 ou b2 est tenu) et fracMediane (tic de victoire médian / fin) ;
 //   m3 de contre-l2r.md : --copie rend à la copie son prix d'avant après la passe (prixAvant est le prix d'origine même
 //   quand la copie sert deux fois).
 //
@@ -174,7 +175,7 @@ export function jouerSonde(nom, graine, duree = null, { variante = 'complet', sc
   if (!['complet', 'sansDeplacer', 'autoCoupe'].includes(variante)) throw new RangeError(`dedale-l2 : variante ${variante} (complet, sansDeplacer, autoCoupe)`);
   const lieu = lieuDe(nom);
   let P = null, nMax = 0, A = null;
-  const tenus = { b1: null, b2: null }, tenusFin = { b1: false, b2: false };
+  const tenus = { b1: null, b2: null }, tenusFin = { b1: false, b2: false }, sauts = { commande: 0, faim: 0, morceau: 0, refuge: 0 };
   const politique = options => {
     A = creerScripteLieu('dedale', { ...options, ...scripte });
     return {
@@ -182,6 +183,7 @@ export function jouerSonde(nom, graine, duree = null, { variante = 'complet', sc
       apres(p, ev) {
         const m = mondeDe(p), org = m.organismes[1];
         if (org.n > nMax) nMax = org.n;
+        for (const e of ev) if (e.type === 'coeurDeplace' && e.org === 1 && e.coeur === 0 && Object.hasOwn(sauts, e.cause)) sauts[e.cause]++;
         if (m.tic % 60 === 0 && org.n > 0) for (const [k, g] of [['b1', 1], ['b2', 2]]) { const t = gisementTenu(m, org, g + 1); if (tenus[k] === null && t) tenus[k] = m.tic; tenusFin[k] = t; }
         A.apres(p, ev);
       },
@@ -205,7 +207,7 @@ export function jouerSonde(nom, graine, duree = null, { variante = 'complet', sc
     coeurSorti: l.coeurDepart.sortie !== null, rendre3: M.rendre3 ?? 0, rendreTraine: M.rendreTraine ?? 0, tenus,
     premierDeplacer: l.deplacer.premiereCommande, commandes: l.commandes,
     // (lot L2D) b1 et b2 tenus à la dernière fin de pouls, l'empreinte finale, le prix d'un pas lu, la fin du lieu
-    tenusFin, empreinte: l.empreinteFin, prixJeu: PRIX_PAS_COEUR, fin: l.fin,
+    tenusFin, empreinte: l.empreinteFin, prixJeu: PRIX_PAS_COEUR, fin: l.fin, sauts,
   };
 }
 
