@@ -13,7 +13,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { echelleEcran, taillesEcran } from '../src/interface/echelle.js';
-import { policeToile, scene, couchesJ2 } from '../src/interface/lentilles.js';
+import { policeToile, scene, couchesJ2, tracerMenace, rayonMenace } from '../src/interface/lentilles.js';
 import * as VE from '../src/interface/vue-ecran.js';
 
 // U1-1 (125 e ; audit § 3.3, D10). Mutations qui doivent faire échouer l'essai : l'échelle non arrondie au vingtième ;
@@ -259,6 +259,66 @@ test('U1-4 : le cercle de la menace — rayon d\'au moins 30 px à e = 1 et 46 p
   for (const o of c1.cellules) assert.ok(o.r >= 30, `rayon ${o.r} à e = 1`);
   const c2 = couchesJ2(vd, {}, cameraDe(vd, 1400, 966), { echelle: 1.35 }).menaces[0];
   for (const o of c2.cellules) assert.ok(o.r >= 46, `rayon ${o.r} à e = 1,35`);
+});
+
+// un contexte 2D factice : il garde chaque arc tracé (centre, rayon, épaisseur, tirets) et chaque plaque
+function contexteFactice() {
+  const arcs = [], plaques = [], textes = [];
+  let tirets = [];
+  const ctx = {
+    strokeStyle: '', fillStyle: '', lineWidth: 1, font: '', textAlign: '', textBaseline: '',
+    setLineDash(d) { tirets = [...d]; }, beginPath() {}, stroke() {},
+    arc(x, y, r) { arcs.push({ x, y, r, epaisseur: this.lineWidth, tirets: tirets.length > 0 }); },
+    fillRect(x, y, l, h) { plaques.push({ x, y, l, h }); },
+    fillText(t, x, y) { textes.push({ t, x, y }); },
+  };
+  return { ctx, arcs, plaques, textes };
+}
+
+// D1 de la contre-épreuve d'u1a (contre-u1a.md § 4) : 927a9d4 a changé le tracé (un cercle par cible, m.x, m.y, m.r) sans
+// essai ; l'essai du rayon ci-dessus lit cellules[k].r, que le tracé n'emploie plus. Celui-ci lit le cercle tracé : dans
+// couchesJ2, un objet par cible, m.r ≥ rayonMenace(e) et le cercle couvre chaque cellule de la cible ; dans tracerMenace,
+// un contexte factice compte les arcs et lit leur centre et leur rayon. Mutations qui doivent le faire échouer : M4 (le
+// cercle tracé de 10 px, « m.r = 10 ») ; M10 (927a9d4 défait : un cercle par cellule dans tracerMenace) ; le cercle centré
+// sur la première cellule ; la plaque posée sur le cercle au lieu d'au-dessus.
+test('U1-4 : le cercle tracé — un seul cercle par cible (m.x, m.y, m.r), rayon d\'au moins 30 px à e = 1 et 46 px à e = 1,35, qui couvre chaque cellule ; tracerMenace en trace trois arcs (halo, liseré, tirets), la plaque au-dessus', () => {
+  const vd = vueDuLieu('detour', 3601, true);
+  for (const [L, H, e, rMin] of [[823, 707, 1, 30], [1400, 966, 1.35, 46]]) {
+    const C = couchesJ2(vd, {}, cameraDe(vd, L, H), { echelle: e });
+    assert.equal(C.menaces.length, 1, `${L} × ${H} : un objet par cible`);
+    const m = C.menaces[0];
+    assert.equal(m.cellules.length, 3, 'les trois cellules de la cible du scalpel');
+    for (const k of ['x', 'y', 'r']) assert.ok(Number.isFinite(m[k]), `${L} × ${H} : m.${k} (le cercle de la cible)`);
+    assert.equal(rayonMenace(e), rMin);
+    assert.ok(m.r >= rMin, `${L} × ${H} : rayon tracé ${m.r} < ${rMin}`);
+    // le centre est celui des cellules de la cible, et chaque cellule (son carré de côté l) tient dans le cercle
+    const cx = m.cellules.reduce((s, o) => s + o.x, 0) / 3, cy = m.cellules.reduce((s, o) => s + o.y, 0) / 3;
+    assert.ok(Math.abs(m.x - cx) < 1e-9 && Math.abs(m.y - cy) < 1e-9, `${L} × ${H} : le centre (${m.x}, ${m.y}) n'est pas celui de la cible (${cx}, ${cy})`);
+    for (const o of m.cellules) assert.ok(Math.hypot(o.x - m.x, o.y - m.y) + o.l * Math.SQRT1_2 <= m.r, `${L} × ${H} : la cellule (${o.x}, ${o.y}) déborde le cercle`);
+    // le tracé : trois arcs, tous sur ce cercle (halo de 18 px, liseré de 8 px, tirets de 4 px), une plaque au-dessus
+    const f = contexteFactice();
+    tracerMenace(f.ctx, m, e);
+    assert.equal(f.arcs.length, 3, `${L} × ${H} : ${f.arcs.length} arcs tracés pour une cible (3 attendus : halo, liseré, tirets)`);
+    for (const a of f.arcs) assert.deepEqual([a.x, a.y, a.r], [m.x, m.y, m.r], `${L} × ${H} : arc hors du cercle de la cible`);
+    assert.deepEqual(f.arcs.map(a => [a.epaisseur, a.tirets]), [[18, false], [8, false], [4, true]]);
+    assert.ok(f.arcs.every(a => a.r >= rMin), `${L} × ${H} : arc de rayon < ${rMin}`);
+    assert.equal(f.plaques.length, 1); assert.equal(f.textes.length, 1);
+    assert.equal(f.textes[0].t, '✂ Scalpel 2:59');
+    const p = f.plaques[0];
+    assert.ok(p.y + p.h <= m.y - m.r, `${L} × ${H} : la plaque (bas ${p.y + p.h}) sur le cercle (haut ${m.y - m.r})`);
+    assert.ok(Math.abs(p.x + p.l / 2 - m.x) < 1e-9, 'la plaque centrée sur le cercle');
+  }
+  // au plus près (une boîte de 6 cellules sur la cible : 59 px par cellule), le rayon minimal ne couvre plus la cible ; le
+  // cercle grandit pour la couvrir (mutation : le rayon minimal seul, sans la boucle des cellules)
+  const zoom = creerCamera({ largeur: vd.W, hauteur: vd.H, j2: true }); redimensionner(zoom, 823, 707);
+  const ann = VE.observateurDe(vd).annonces[0], ci = [0, 1, 2].map(j => ann.cellules[j]);
+  poserBoite(zoom, { cx: ci.reduce((s, i) => s + i % vd.W, 0) / 3, cy: ci.reduce((s, i) => s + Math.floor(i / vd.W), 0) / 3, rayon: 6 });
+  const mz = couchesJ2(vd, {}, zoom).menaces[0];
+  assert.ok(mz.cellules[0].l > 50, `cellule de ${mz.cellules[0].l} px`);
+  for (const o of mz.cellules) assert.ok(Math.hypot(o.x - mz.x, o.y - mz.y) + o.l * Math.SQRT1_2 <= mz.r, `au plus près : la cellule (${o.x}, ${o.y}) déborde le cercle de ${mz.r} px`);
+  const fz = contexteFactice();
+  tracerMenace(fz.ctx, mz, 1);
+  assert.equal(fz.arcs.length, 3); assert.ok(fz.arcs.every(a => a.r === mz.r && a.x === mz.x && a.y === mz.y));
 });
 
 test('U1-4 : le DOM — le panneau Menace sous l\'objectif (fond rouge sombre, bord #ff6a4d, « ✂ Menace », titre, ligne) ; sans annonce, rien', () => {
