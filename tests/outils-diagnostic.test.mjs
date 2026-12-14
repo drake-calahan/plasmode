@@ -1336,11 +1336,11 @@ test('fumée : tools/sondes/mutations-l23.mjs (lot L2, tâche 3) trouve chaque m
 // la sonde joue une graine, 120 tics, avec et sans le Front commun. Mutations qui doivent faire échouer l'essai : un script
 // absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux
 // accepté ; la sonde qui ne rend plus ses deux parties ou son bilan.
-test('fumée : tools/sondes/mutations-r5.mjs (lot R5) porte F1 à F11, Q1 à Q5, M4, M5, A1 et A2, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+test('fumée : tools/sondes/mutations-r5.mjs (lot R5) porte F1 à F11, Q1 à Q5, M4, M5, A1, A2, E1, C1 et C2, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-r5.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), [...Array.from({ length: 11 }, (_, k) => `F${k + 1}`), 'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'M4', 'M5', 'A1', 'A2']);
+  assert.deepEqual(l.map(x => x.id), [...Array.from({ length: 11 }, (_, k) => `F${k + 1}`), 'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'M4', 'M5', 'A1', 'A2', 'E1', 'C1', 'C2']);
   assert.match(l[0].nom, /× 0,25 ôté/, 'F1 : la mutation nommée par la partie 2 § 6.1');
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
