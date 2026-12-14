@@ -59,7 +59,7 @@ import { structuresAutres, observateurDe } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT } from './lecteur-trame.js';
+import { CAUSES_DEPLACEMENT, VOCATIONS_SITE } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -509,6 +509,14 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
 export const CULS_DE_SAC_DEDALE = Object.freeze([1, 2]);
 const culDeSac = (a1, a2) => a2 === JOUEUR && CULS_DE_SAC_DEDALE.includes(a1);
 /**
+ * (Lot L2-5, décision 119 b) Les cartes d'un siteMur : a2 = c1 + 8·c2 + 64·c3 (0 : pas de carte), chaque code une
+ * vocation de VOCATIONS_SITE ; rend leurs noms, qui sont ceux de leurs notions.
+ */
+const NOMS_VOCATIONS = Object.freeze(Object.fromEntries(Object.entries(VOCATIONS_SITE).map(([n, c]) => [c, n])));
+export const cartesSiteMur = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].filter(c => c > 0).map(c => NOMS_VOCATIONS[c]).filter(Boolean);
+/** Le site mûr compte pour le carnet s'il est du joueur et qu'au moins une de ses cartes a sa notion ouverte (119 b). */
+const siteMurOuvert = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).some(n => (ctx?.notions ?? []).includes(n));
+/**
  * Les ancrages des lignes de l'acte II (LIGNES_ACTE_II d'acte2.js), de la forme d'ANCRAGES_ACTE_I. Le dédale (§ 4.4 :
  * « premier déplacement du cœur » ; les autres sont des **Choix** d'I5-dédale, mesurés sur les parties du Scripté) :
  *   debut         la première trame du lieu
@@ -517,7 +525,7 @@ const culDeSac = (a1, a2) => a2 === JOUEUR && CULS_DE_SAC_DEDALE.includes(a1);
  *   culDeSac      le premier gisement b1 ou b2 atteint par le joueur (115 c)
  *   rendu         la première rétractation du joueur (retracte, a1 l'organisme)
  *   siteMur       le premier site mûr du joueur (siteMur : a1 le site, a2 les cartes, a3 l'organisme ; § 4.4, reprise
- *                 après la contre-épreuve, D1)
+ *                 après la contre-épreuve, D1) dont une carte au moins a sa notion ouverte (lot L2-5, 119 b)
  *   gagne, perdu  lieuGagne, lieuPerdu
  */
 export const ANCRAGES_ACTE_II = Object.freeze({
@@ -528,7 +536,9 @@ export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.culDeSac.conseil': evenement(E.gisementAtteint, culDeSac),
   'dedale.rendu.aparte': evenement(E.retracte, a1 => a1 === JOUEUR),
   'dedale.rendu.conseil': evenement(E.retracte, a1 => a1 === JOUEUR),
-  'dedale.siteMur': evenement(E.siteMur, (a1, a2, a3) => a3 === JOUEUR),
+  // (Lot L2-5, 119 b) forme d'avant : `evenement(E.siteMur, (a1, a2, a3) => a3 === JOUEUR)` ; le conseil nomme les
+  // cartes, il attend qu'une d'elles soit ouverte.
+  'dedale.siteMur': evenement(E.siteMur, siteMurOuvert),
   'dedale.gagne': evenement(E.lieuGagne),
   'dedale.perdu': evenement(E.lieuPerdu),
 });
