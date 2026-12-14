@@ -755,3 +755,24 @@ test('U1-8 : le DOM — la légende ancrée par son bas, ses rangées, son repli
   assert.ok(!visible(G));
   for (const sel of ['.hud .legende', 'rgba(12, 12, 10, 0.86)']) assert.ok(STYLE.includes(sel), sel);
 });
+
+// (Lot U1b, U1-6, second banc) Le banc rejoué à 6947e81 montre encore « Dans 3:00 » au tic 1 880 (panneau Menace : 2:51) :
+// la ligne sort dans avancer(), entre deux trames, et la capture est prise en pause, avant la trame suivante. Le texte
+// d'une ligne vivante est donc écrit dès sa sortie, avec la grandeur de la dernière trame lue. Mutation : le texte relu
+// à la trame seulement.
+test('U1-6 : le conseil de l\'annonce, sorti entre deux trames, porte déjà le temps de la dernière trame lue', () => {
+  const lecteur = creerLecteur(), corps = [...segment(44, 52, 60, 52), ...segment(44, 53, 60, 53)];
+  const lire = (tic, evenements = []) => lecteur.lire(trameEveil({ tic, corps, evenements,
+    j2: { territoire: () => 1, annonces: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], structuresAutres: [], tableauBord: [new Array(24).fill(0)] } }));
+  const c = creerCarnetActe1({ lieu: 'detour', grandeurs: v => ({ r80: null, r60: null, e2: null, scalpel: 3600 - v.tic }) });
+  c.trame(lire(1), 0, { notions: [] });
+  const annonce = { type: 'annonce', a1: GENRES_ANNONCE.prelevement, a2: 1000, a3: 5 };
+  const pont = { type: 'structure', a1: GENRES.premier, a2: 4, a3: coderStructure(TYPES_STRUCTURE.pont, 0) };
+  // les trames du tic 1 800 au tic 1 859 (temps 10 à 15,9) : l'aparté de l'annonce à l'écran
+  for (let k = 0; k < 60; k++) { c.trame(lire(1800 + k, k === 0 ? [pont, annonce] : []), 10 + k / 10, { notions: [] }); c.avancer(10 + k / 10); }
+  assert.equal(c.ligne()?.id, 'detour.annonce.aparte');
+  // le temps 16 sans trame (la pause) : le conseil sort, au temps de la trame du tic 1 859 (1 741 tics : 2:54)
+  const l = c.avancer(16);
+  assert.equal(l?.id, 'detour.annonce.conseil');
+  assert.equal(l.texte, texteLigne(LIGNES_ACTE_I.find(x => x.id === 'detour.annonce.conseil'), { scalpel: 3600 - 1859 }));
+});
