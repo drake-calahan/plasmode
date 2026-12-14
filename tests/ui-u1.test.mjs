@@ -6,14 +6,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
-import { disposition, creerHud, STYLE, bandeau, modeleHud } from '../src/interface/hud.js';
+import { disposition, creerHud, STYLE, bandeau, modeleHud, marqueurMenace } from '../src/interface/hud.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { echelleEcran, taillesEcran } from '../src/interface/echelle.js';
-import { policeToile, scene } from '../src/interface/lentilles.js';
+import { policeToile, scene, couchesJ2 } from '../src/interface/lentilles.js';
+import * as VE from '../src/interface/vue-ecran.js';
 
 // U1-1 (125 e ; audit § 3.3, D10). Mutations qui doivent faire échouer l'essai : l'échelle non arrondie au vingtième ;
 // le portrait mis à l'échelle ; les boutons à 76 px (56 × 1,35 arrondi) au lieu du pas de 8 ; une place qui garde sa
@@ -210,4 +211,72 @@ test('U1-3 : sur la toile, l\'anneau or et l\'étiquette « Objectif · flocon r
   // sans gisement visé (Premier contact) : pas d'anneau
   assert.equal(scene(vueDuLieu('contact', 1), {}, camera).objectif, null);
   for (const t of ['Objectif · flocon riche']) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
+});
+
+// ---------------------------------------------------------------- U1-4 la Menace (panneau, cercle, une seule heure)
+
+// la caméra du J2 d'une vue, posée sur un écran L × H (comme le banc : boîte sur le disque du lieu)
+function cameraDe(v, L, H) {
+  const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
+  return c;
+}
+
+// U1-4 (audit D3, M6, § 3.4 ; tâche U1-4 du § 5). Mutations qui doivent faire échouer l'essai : le titre gardé « Scalpel ·
+// 2:59 » ; la toile qui lit le décompte (tEffet − tic) d'une lampe allumée au lieu de sa fin ; deux marques sur la même
+// cible ; le rayon gardé à 3 cellules (10 px au moins) ; le rayon non mis à l'échelle ; la plaque sans le signe du scalpel.
+test('U1-4 : marqueurMenace rend titre et ligne (« Scalpel dans 2:59 », « Il coupera le chemin où passe le plus. ») ; une seule heure au panneau et sur la toile (La lampe, tic 3 600 : 1:11 aux deux)', () => {
+  // le Détour, partie du Scripté, tic 3 600 : le prélèvement du tic 5 399 annoncé (état 0)
+  const vd = vueDuLieu('detour', 3601, true), md = marqueurMenace(vd);
+  assert.equal(md.genre, 'scalpel');
+  assert.equal(md.titre, 'Scalpel dans 2:59'); assert.equal(md.ligne, 'Il coupera le chemin où passe le plus.');
+  // La lampe, tic 1 800 : la lampe du tic 3 599 annoncée
+  const l1 = marqueurMenace(vueDuLieu('lampe', 1801, true));
+  assert.deepEqual([l1.genre, l1.titre, l1.ligne], ['lampe', 'Lampe dans 2:59', 'Elle brûlera le flocon marqué.']);
+  // La lampe, tic 3 600 : la lampe du tic 3 599 allumée jusqu'au tic 4 319, la suivante annoncée pour le tic 5 399, sur la
+  // même cellule. Le bandeau disait 1:11 et la toile 2:59 (audit M6, lampe-16) : deux annonces, l'une allumée, l'autre
+  // annoncée. Une seule fonction donne le temps qui reste à une annonce (état 0 : jusqu'à son effet ; état 1 : jusqu'à sa
+  // fin), le panneau et la toile la lisent, et une cible ne porte qu'une marque, celle de l'annonce que montre le panneau.
+  const vl = vueDuLieu('lampe', 3601, true), O = VE.observateurDe(vl);
+  assert.equal(O.n, 2);
+  assert.equal(typeof VE.resteMenace, 'function', 'resteMenace, dans vue-ecran.js');
+  assert.deepEqual([VE.resteMenace(O.annonces[0], vl.tic), VE.resteMenace(O.annonces[1], vl.tic)], [719, 1799]);
+  const ml = marqueurMenace(vl);
+  assert.deepEqual([ml.genre, ml.titre, ml.ligne], ['lampe', 'Lampe allumée, encore 1:11', 'Elle brûle le flocon marqué.']);
+  const c = couchesJ2(vl, {}, cameraDe(vl, 823, 707));
+  assert.equal(c.menaces.length, 1, 'une seule marque sur la cible des deux annonces');
+  assert.equal(c.menaces[0].texte, '1:11', 'la toile dit l\'heure du panneau');
+  assert.equal(c.menaces[0].etiquette, 'Lampe 1:11');
+  const cd = couchesJ2(vd, {}, cameraDe(vd, 823, 707));
+  assert.equal(cd.menaces.length, 1); assert.equal(cd.menaces[0].etiquette, '✂ Scalpel 2:59');
+  for (const t of [md.titre, md.ligne, l1.titre, l1.ligne, ml.titre, ml.ligne, 'Menace']) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
+});
+
+test('U1-4 : le cercle de la menace — rayon d\'au moins 30 px à e = 1 et 46 px à e = 1,35, sur chaque cellule de la cible', () => {
+  const vd = vueDuLieu('detour', 3601, true);
+  const c1 = couchesJ2(vd, {}, cameraDe(vd, 823, 707)).menaces[0];
+  assert.equal(c1.cellules.length, 3);
+  for (const o of c1.cellules) assert.ok(o.r >= 30, `rayon ${o.r} à e = 1`);
+  const c2 = couchesJ2(vd, {}, cameraDe(vd, 1400, 966), { echelle: 1.35 }).menaces[0];
+  for (const o of c2.cellules) assert.ok(o.r >= 46, `rayon ${o.r} à e = 1,35`);
+});
+
+test('U1-4 : le DOM — le panneau Menace sous l\'objectif (fond rouge sombre, bord #ff6a4d, « ✂ Menace », titre, ligne) ; sans annonce, rien', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const d = hud.disposer(823, 707, { u1: true }), dj = ecran.disposer(823, 707, { u1: true });
+  assert.deepEqual(dj.places.menace, { x: 8, y: 152, l: 262, h: 104 });
+  const vd = vueDuLieu('detour', 3601, true);
+  const image = v => ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: marqueurMenace(v), feuille: null, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  image(vd);
+  const p = role(document.body, 'menace');
+  assert.ok(visible(p)); assert.match(p.className, /\bu1\b/);
+  assert.equal(p.style.left, '8px'); assert.equal(p.style.top, '152px'); assert.equal(p.style.width, '262px');
+  assert.equal(role(p, 'menace-kicker').textContent, '✂ Menace');
+  assert.equal(role(p, 'menace-titre').textContent, 'Scalpel dans 2:59');
+  assert.equal(role(p, 'menace-ligne').textContent, 'Il coupera le chemin où passe le plus.');
+  for (const sel of ['.hud .menace.u1', 'rgba(92, 20, 10, 0.92)', '#ff6a4d', '#fff1ec', '#ffd9cf']) assert.ok(STYLE.includes(sel), sel);
+  image(vueDuLieu('detour', 600));
+  assert.ok(!visible(p), 'sans annonce : pas de panneau');
+  void d;
 });
