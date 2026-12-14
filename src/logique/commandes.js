@@ -19,7 +19,7 @@ import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
 import { distanceDansCorps } from './coeur.js';
-import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC } from './troc.js';
+import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -36,6 +36,8 @@ export const RAISONS = Object.freeze({
   // J3 (cahier du jalon 3, § 3.2 ; partie 3 § 5.5, lot E2) : les raisons 21 à 28 de la partie 2 viennent avec leurs lots
   // (lot R6 : celles du Troc, 21 à 25, et 32 ; partie 2 § 3.2 et § 3.3)
   'y changé': 21, 'Troc refusé': 22, 'pas de contact': 23, 'Humeur insuffisante': 24, 'pas de proposition': 25, 'trésor insuffisant': 32,
+  // (lot R7 : un Pacte en cours, partie 2 § 3.5 et § 5.5)
+  'pacte en cours': 28,
   'greffe exclue': 29, 'allèle non acquis': 30,
   // partie 3 § 5, lot E4 : vouer sur un site qui n'est pas mûr
   'site pas mûr': 31,
@@ -74,9 +76,11 @@ const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2,
  * ouvre tout ou les nomme, comme deplacerCoeur, J3-83) : deplacerCoeur, et celles du lot E4 (partie 3 § 2.8) : soin
  * (Nourrir d'abord), et les vocations livrées, citerne et sphincter, puis bouche (lot E4b). Les vocations relais, jardin
  * et enclos viennent avec leur lot ; vouer est ouvert dès qu'une vocation l'est (VOCATIONS_NOTIONS). Lot R6 (partie 2 § 3) :
- * troc (traiter { acte: 'troc' }, accepter, le Troc proposé des rivales).
+ * troc (traiter { acte: 'troc' }, accepter, le Troc proposé des rivales). Lot R7 (partie 2 § 3.4 et § 3.5) : tribut (une
+ * aide du lieu, comptée parmi les notions du monde comme toute aide) et pacte (traiter { acte: 'tribut' } et
+ * traiter { acte: 'pacte' }).
  */
-export const NOTIONS_ACTE_II = Object.freeze(['deplacerCoeur', 'soin', 'citerne', 'sphincter', 'bouche', 'troc']);
+export const NOTIONS_ACTE_II = Object.freeze(['deplacerCoeur', 'soin', 'citerne', 'sphincter', 'bouche', 'troc', 'tribut', 'pacte']);
 /** Les notions des vocations, dans l'ordre de leurs codes (organes/sites-organe.js, VOCATIONS). */
 export const VOCATIONS_NOTIONS = Object.freeze(['citerne', 'sphincter', 'relais', 'bouche', 'jardin', 'enclos']);
 
@@ -309,13 +313,18 @@ function mordre(monde, c) {
   if (monde.proprio[i] !== c.cible || !org.revele[i]) { refuser(monde, c, org.id, 'invalide'); return; }
   if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
   poserMorsure(monde, org, c.x, c.y, c.cible);
+  // (lot R7, partie 2 § 3.5 : une Morsure du joueur sur une rivale sous Pacte n'est pas refusée ; elle rompt le Pacte)
+  rompreSiPacte(monde, org.id, c.cible);
 }
 
 /** `{ type : 'traiter', org, cible, acte }` : notion traiter, acte 'devorer' ou 'epargner' (traiter.js) ; acte 'troc' :
- * le Troc (lot R6), notion troc (troquer), à l'acte II seulement. À l'acte I, le Troc n'existe pas : l'acte 'troc' y suit
- * le chemin du J2 (refus « invalide », code 5, comme les relevés du J2 et de la tâche T5 le portent). */
+ * le Troc (lot R6), notion troc (troquer), à l'acte II seulement ; actes 'tribut' et 'pacte' (lot R7), notions tribut et
+ * pacte (tributer, pactiser), à l'acte II seulement. À l'acte I, ces actes n'existent pas : ils y suivent le chemin du J2
+ * (refus « invalide », code 5, comme les relevés du J2 et de la tâche T5 le portent). */
 function traiter(monde, c) {
   if (c.acte === 'troc' && monde.etat.acte >= 2) { troquer(monde, c); return; }
+  if (c.acte === 'tribut' && monde.etat.acte >= 2) { tributer(monde, c); return; }
+  if (c.acte === 'pacte' && monde.etat.acte >= 2) { pactiser(monde, c); return; }
   if (fermee(monde, c, 'traiter')) return;
   const org = organismeDe(monde, c); if (!org) return;
   if (!cibleSouche(monde, c, org)) return;
@@ -347,6 +356,37 @@ function troquer(monde, c) {
     || !TAILLES_TROC.includes(c.x) || !Number.isInteger(c.y)) { refuser(monde, c, org.id, 'invalide'); return; }
   if (!cibleRivale(monde, c, org, c.cible)) return;
   const raison = trocJoueur(monde, c);
+  if (raison !== null) refuser(monde, c, org.id, raison);
+}
+
+/**
+ * `{ type: 'traiter', org, cible, acte: 'tribut', k1, x }` (code 11 ; partie 2 § 3.4 ; lot R7) : le joueur donne x de k1
+ * (x ∈ {20, 40, 80}) à la rivale `cible` (troc.js, tribut). Refus, dans l'ordre : 'notion fermée' (tribut), 'organisme
+ * inconnu', 'organisme mort', 'invalide' (pas le joueur, comme le Troc ; ou k1 hors de [0, K), x hors de la table),
+ * 'cible invalide' (pas une rivale vivante), puis ceux de tribut : 'pas de contact', 'trésor insuffisant', 'Troc refusé'.
+ */
+function tributer(monde, c) {
+  if (fermee(monde, c, 'tribut')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  const k1 = c.k1;
+  if (!org.joueur || !(Number.isInteger(k1) && k1 >= 0 && k1 < monde.K) || !TAILLES_TROC.includes(c.x)) { refuser(monde, c, org.id, 'invalide'); return; }
+  if (!cibleRivale(monde, c, org, c.cible)) return;
+  const raison = tribut(monde, c);
+  if (raison !== null) refuser(monde, c, org.id, raison);
+}
+
+/**
+ * `{ type: 'traiter', org, cible, acte: 'pacte' }` (code 11 ; partie 2 § 3.5 ; lot R7) : le Pacte du joueur avec la
+ * rivale `cible` (troc.js, pacte). Refus, dans l'ordre : 'notion fermée' (pacte), 'organisme inconnu', 'organisme mort',
+ * 'invalide' (pas le joueur), 'cible invalide' (pas une rivale vivante), puis ceux de pacte : 'pas de contact', 'pacte en
+ * cours', 'Humeur insuffisante'.
+ */
+function pactiser(monde, c) {
+  if (fermee(monde, c, 'pacte')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  if (!org.joueur) { refuser(monde, c, org.id, 'invalide'); return; }
+  if (!cibleRivale(monde, c, org, c.cible)) return;
+  const raison = pacte(monde, c);
   if (raison !== null) refuser(monde, c, org.id, raison);
 }
 

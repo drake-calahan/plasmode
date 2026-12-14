@@ -79,6 +79,8 @@ export function evaluerMercis(monde, sansK) {
       if (c < 0 || proprio[c] !== q) continue;
       for (let o = 1; o < nO; o++) {
         if (o === q || soucheDe[o] === sq) continue;
+        // (lot R7 : la paire du joueur et d'une rivale sous Pacte est sautée, contact.js ; remplie par remplirSouches)
+        if (T.unPacte === 1 && ((o === 1 && T.pacteDe[q] === 1) || (q === 1 && T.pacteDe[o] === 1))) continue;
         // une voisine j de c (cellule de q, pas ouvert) où la pression nette de o dépasse la tenue
         let presse = 0;
         for (let d = 0; d < 8 && presse === 0; d++) {

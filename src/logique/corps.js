@@ -334,6 +334,10 @@ export function etatOrganismeJ2(org) {
     // le Pacte rompu (partie 2 § 2.12 et § 5.2) : fin = tic de la rupture + 9 000 (posé par R7), −1 sans ; lu par le Front
     // commun (rivales/front-commun.js, lot R5)
     pacteRompu: { fin: -1 },
+    // le Pacte du joueur avec cette rivale (lot R7 du J3, partie 2 § 3.5 et § 5.2 ; troc.js) : fin = tic de la signature +
+    // 9 000, −1 sans Pacte (remis à −1 à la fin du pouls où il expire, et à la rupture). Valeur neutre hors du Pacte :
+    // l'empreinte des journaux du J2 ne la voit pas
+    pacte: { fin: -1 },
     // le cœur de départ (J3-62, cahier du J3 partie 4 § 2.4) : son rang dans coeurs[] (0 au départ, −1 mort), tenu à jour
     // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
     // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)

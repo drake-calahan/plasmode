@@ -11,6 +11,7 @@ import { jetonDans, LIBRE, IMMOBILISE } from './intention.js';
 import { changerHumeur, HUMEUR } from './humeur.js';
 import { refuser } from './commandes.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
+import { rompreSiPacte } from './troc.js';
 
 /**
  * Projection sur le segment (x0, y0)–(x1, y1) de la cellule i (L : largeur de la maille), bornée à [0, 1], et carré de sa
@@ -286,6 +287,9 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
     cicatriser(monde, cellules);
   }
   if (org.joueur && !cib.joueur) changerHumeur(monde, q, HUMEUR.coupe, 'coupe');
+  // (lot R7, partie 2 § 3.5 : une coupe du joueur sur une rivale sous Pacte n'est pas refusée ; elle rompt le Pacte,
+  // après l'Humeur de la coupe)
+  if (org.joueur) rompreSiPacte(monde, o, q);
   // un choc de coupe étrangère pour l'Horloge interne de la cible (lot E1 du J3, partie 3 § 2.2 ; entaille ou coupe) : la
   // zone, le rectangle du segment élargi du rayon de coupe
   const rc = Math.ceil(cib.P.rayonCoupe);

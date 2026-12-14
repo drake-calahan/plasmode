@@ -151,10 +151,13 @@ export function areteDuSegment(monde, x0, y0, x1, y1) {
 }
 
 /**
- * Le nombre de jetons que le Lichen org garde pour la garde du gué (décision 104 b) : 1 si org est le Lichen et que le
- * lieu pose un gué, 0 sinon (toute autre rivale, ou un lieu sans gué).
+ * Le nombre de jetons que le Lichen org garde pour la garde du gué (décision 104 b) : 1 si org est le Lichen, que le
+ * lieu pose un gué et qu'il n'est pas sous Pacte avec le joueur (décision 110 m4), 0 sinon (toute autre rivale, un lieu
+ * sans gué, ou sous Pacte).
  */
 export function reserveDuGue(monde, org) {
   const lieu = monde.etatJ2.lieu;
-  return estLichen(org) && lieu !== undefined && lieu.gue !== undefined && lieu.gue !== null ? 1 : 0;
+  // (décision 110 m4, lot R7 : sous Pacte, la garde du gué est éteinte, donc la réserve du jeton aussi ; forme d'avant :
+  // la même condition sans « !sousPacte(monde, org.id) »)
+  return estLichen(org) && lieu !== undefined && lieu.gue !== undefined && lieu.gue !== null && !sousPacte(monde, org.id) ? 1 : 0;
 }

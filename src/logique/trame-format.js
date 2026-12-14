@@ -189,8 +189,9 @@ export const FA_MEURT = 1, FA_TOMBE = 2, FA_REGION = 4, FA_APERCU_DECALAGE = 3;
 export const SO_NUMERO = 0, SO_SOUCHE = 1, SO_PERIODE = 2, SO_PHASE = 3, SO_ALLELES = 4, SO_HUMEUR = 5, SO_ETAT = 6, SO_CELLULES = 7,
   SO_MATIERE = 8, SO_TRESOR = 9, SO_LARGEUR = 10, SO_LIGNES = 4;
 export const SOUCHE_JOUEUR = 1, SOUCHE_AZUR = 2;
-/** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci. */
-export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8;
+/** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci ; bit 5 sous Pacte avec le
+ * joueur (lot R7 du J3, partie 2 § 5.4 ; le bit 4, fusionnée, vient avec le lot R8). */
+export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8, SO_PACTE = 32;
 /** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). */
 export const IA_ORG = 0, IA_GENRE = 1, IA_X = 2, IA_Y = 3, IA_CIBLE = 4, IA_T_EFFET = 5, IA_LARGEUR = 6, IA_LIGNES = 24;
 /** Champ 25, 3 lignes (organismes 2 à 4) : les cinq g_p (S sur 10 pouls), genre de l'action préparée, x, y, U, prix. */
@@ -276,8 +277,8 @@ export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF =
  * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas. */
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
 /** Champ 39, relations des rivales (lot R6 ; cahier du J3, partie 2 § 5.4 ; décision 116 d), une ligne par organisme 2 à
- * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; 0), fin
- * du Pacte rompu (−1 sans), Front commun (actif, round(1 000·seuil), round(1 000·part), le même sur chaque ligne), Troc
+ * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; −1 sans
+ * Pacte, etatJ2.pacte.fin), fin du Pacte rompu (−1 sans), Front commun (actif, round(1 000·seuil), round(1 000·part), le même sur chaque ligne), Troc
  * proposé ouvert (k1, x, k2, y, fin ; 0, 0, 0, 0, −1 sans), donsRonde (Humeur gagnée au Troc dans la ronde), quatre
  * colonnes des lots R7 à R9 (raid, fusion : 0), v_0, v_1, v_2 de la rivale (troc.js ; −1 pour k ≥ K). */
 export const RL_HUMEUR = 0, RL_PACTE = 1, RL_PACTE_ROMPU = 2, RL_FC_ACTIF = 3, RL_FC_SEUIL = 4, RL_FC_PART = 5, RL_K1 = 6, RL_X = 7,
@@ -344,6 +345,11 @@ export const EVENEMENTS = Object.freeze({
   // k1 + 4·k2 + 16·x, a3 = 4·y + gain d'Humeur ; k1 et x ce que le joueur donne, k2 et y ce qu'il reçoit). Encodages :
   // Choix du lot R6 (le cahier ne donne que leurs champs)
   trocPropose: 42, troc: 43,
+  // lot R7 (partie 2 § 3.4, § 3.5 et § 5.6) : tribut, un Tribut du joueur (a1 la rivale, a2 = k1 + 16·x, a3 = gain
+  // d'Humeur) ; pacte, un Pacte signé (a1 la rivale, a2 la fin du Pacte) ; pacteRompu, un Pacte rompu par une Morsure ou
+  // une coupe du joueur (a1 la rivale). Encodages : Choix du lot R7 (le cahier ne donne que leurs champs ; a2 du Tribut
+  // se lit comme celui du Troc, k2 = 0)
+  tribut: 44, pacte: 45, pacteRompu: 46,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -367,6 +373,8 @@ export const RAISONS = Object.freeze({
   sitePasMur: 31,
   // J3, § 3.2 (lot R6) : le Troc ; trésor insuffisant (32) se lit avec a3 = l'organisme, comme 29 à 31 (REFUS_ORGANISME)
   yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32,
+  // lot R7 (partie 2 § 3.5 et § 5.5) : un Pacte déjà en cours
+  pacteEnCours: 28,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
@@ -403,7 +411,8 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */
-export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6 });
+// (lot R7 : tribut 7, l'Humeur gagnée par un Tribut ; pacteRompu 8, la rupture d'un Pacte ; Choix du lot)
+export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6, tribut: 7, pacteRompu: 8 });
 /** Les types de structures, dans l'ordre de TYPES (structures/types.js) : t, de 0 à 12 (12 : la Veine en déclin, lot 0b du J2). */
 export const TYPES_STRUCTURE = Object.freeze({
   tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11, declin: 12,

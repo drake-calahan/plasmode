@@ -30,6 +30,10 @@
 // si la meilleure demande d'un autre organisme en est à 1e-12 ou moins, à personne (les chantiers restent).
 // Souche touchée : deux organismes au contact à 6 pas de suite (un pouls) ont touché la souche l'un de l'autre
 // (etatJ2.touchees, bit de la souche) ; contactNoue { org, autre } est publié au premier contact de la paire.
+// Paire sautée sous Pacte (lot R7 du J3, partie 2 § 3.5 et § 5.3, étape 13) : une cellule de la rivale sous Pacte avec le
+// joueur n'est pas une voisine étrangère d'une cellule du joueur, ni l'inverse (etrangere) ; la paire n'a ni demande γ, ni
+// force, ni perte, ni part reçue, ni merci, ni contact compté (touchées, nouées, stress). Les autres paires gardent leur
+// contact. Choix du lot R7 (au directeur) : toute la paire est sautée, et pas seulement ses pertes.
 // Les règles du contact jouent dans un lieu ou une scène du J2 (monde.etat.acte ≥ 1, comme le Lobe gras) : à l'acte 0, les
 // mondes du J1 à deux organismes gardent leur tic au bit près (Choix, signalé au directeur).
 
@@ -38,6 +42,7 @@ import { ORGANISMES_MAX, publier } from './monde.js';
 import { mourir } from './corps.js';
 import { evaluerMercis } from './traiter.js';
 import { TYPE_MORSURE } from './intention.js';
+import { sousPacte } from './rivales/lichen.js';
 
 /** Les constantes du cahier (§ 3.10.1). */
 export const CONTACT = Object.freeze({ gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
@@ -86,8 +91,10 @@ export function installerContacts(monde) {
   const N = monde.N, T = monde.travail;
   // demande du système en cours, par indice local (transport.js la lit pour la consommation) ; φM pour transport.js
   T.gC = new Float64Array(N); T.phiM = CONTACT.phiM;
-  // souche de chaque numéro d'organisme
+  // souche de chaque numéro d'organisme ; (lot R7) 1 pour une rivale sous Pacte avec le joueur, et T.unPacte, 1 si une au
+  // moins l'est
   T.soucheDe = new Int32Array(ORGANISMES_MAX + 1);
+  T.pacteDe = new Uint8Array(ORGANISMES_MAX + 1); T.unPacte = 0;
   // phase 1 : force propre, nombre de voisines étrangères, force reçue, perte ; phase 2 : part du tissu à retirer et parts
   // de chaque nutriment
   T.cF = new Float64Array(N); T.cK = new Uint8Array(N); T.cA = new Float64Array(N); T.cDm = new Float64Array(N);
@@ -104,15 +111,28 @@ export function installerContacts(monde) {
 }
 
 function remplirSouches(monde) {
-  const s = monde.travail.soucheDe, O = monde.organismes;
+  const T = monde.travail, s = T.soucheDe, pd = T.pacteDe, O = monde.organismes;
   s[0] = 0;
-  for (let id = 1; id < O.length; id++) s[id] = O[id].etatJ2.souche | 0;
+  let un = 0;
+  for (let id = 1; id < O.length; id++) {
+    s[id] = O[id].etatJ2.souche | 0;
+    const p = id >= 2 && sousPacte(monde, id) ? 1 : 0;
+    pd[id] = p; un |= p;
+  }
+  T.unPacte = un;
 }
 
-/** La cellule j est-elle une voisine d'une autre souche de i (souche si), par le pas d ? (j vivante, pas ouvert) */
+/**
+ * La cellule j est-elle une voisine d'une autre souche de i (souche si), par le pas d ? (j vivante, pas ouvert ; lot R7 :
+ * pas entre le joueur et une rivale sous Pacte avec lui)
+ */
 function etrangere(monde, i, d, si, soucheDe) {
   const j = i + monde.voisin[d], p = monde.proprio[j], mur = monde.mur;
-  return p !== 0 && soucheDe[p] !== si && (mur[i + monde.pasX[d]] | mur[i + monde.pasY[d]]) === 0;
+  if (!(p !== 0 && soucheDe[p] !== si && (mur[i + monde.pasX[d]] | mur[i + monde.pasY[d]]) === 0)) return false;
+  const T = monde.travail;
+  if (T.unPacte === 0) return true;
+  const a = monde.proprio[i], pd = T.pacteDe;
+  return !((a === 1 && pd[p] === 1) || (p === 1 && pd[a] === 1));
 }
 
 /**

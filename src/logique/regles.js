@@ -48,7 +48,7 @@ import { installerSel, autodigerer, habituer } from './sel.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
-import { finDeRondeTroc } from './troc.js';
+import { finDeRondeTroc, finDePacte } from './troc.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { sucreDeLumiere } from './rivales/lichen.js';
 import { installerChampsPhage, marquerMortsPhage, enterrerPhage } from './rivales/phage.js';
@@ -231,6 +231,8 @@ function finDePouls(monde) {
   // les épingles de Morsure dont la cible est morte tombent, les couloirs sont recalculés (intention.js), puis l'Humeur
   entretenirMorsures(monde);
   humeurFinDePouls(monde);
+  // (lot R7 du J3, partie 2 § 5.3, étape 19 : les fins de Pacte ; troc.js)
+  if ((monde.etat.acte | 0) >= 2) finDePacte(monde);
 }
 
 function etapeObservateur(monde) {

@@ -40,7 +40,7 @@ import {
   TB_COUT, TB_LONGUEUR, TB_DETOUR, TB_FRAGILITE, TB_DEPENDANCE, TB_ALPHA,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
-  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
+  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR,
 } from './trame-format.js';
 import { ecrireRetenueTrame } from './retenue.js';
@@ -258,6 +258,11 @@ function coderJ2(E, e, T) {
     // proposition) ou 4·y + gain d'Humeur (le Troc, vu du joueur : il donne x de k1, reçoit y de k2)
     case 'trocPropose': ranger(E, T, e.rivale | 0, (e.k1 | 0) + 4 * (e.k2 | 0) + 16 * (e.x | 0), e.y | 0); break;
     case 'troc': ranger(E, T, e.rivale | 0, (e.k1 | 0) + 4 * (e.k2 | 0) + 16 * (e.x | 0), 4 * (e.y | 0) + (e.humeur | 0)); break;
+    // lot R7 (partie 2 § 3.4, § 3.5, § 5.6 ; encodages : Choix du lot) : tribut, a1 la rivale, a2 = k1 + 16·x, a3 le gain
+    // d'Humeur ; pacte, a1 la rivale, a2 la fin ; pacteRompu, a1 la rivale
+    case 'tribut': ranger(E, T, e.rivale | 0, (e.k1 | 0) + 16 * (e.x | 0), e.humeur | 0); break;
+    case 'pacte': ranger(E, T, e.rivale | 0, e.fin | 0, 0); break;
+    case 'pacteRompu': ranger(E, T, e.rivale | 0, 0, 0); break;
     default: break;
   }
 }
@@ -525,7 +530,8 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     // (lot E1 du J3, partie 3 § 2.10 et § 5.4 : les glyphes Métabolisme, bits 8-9, et Reproduction, bits 10-11)
     so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6 | (g[4] & 3) << 8 | (g[7] & 3) << 10;
     so[b + 5] = o === 1 ? 0 : x.humeur[0];
-    so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3);
+    // (lot R7 du J3, partie 2 § 5.4 : bit 5, sous Pacte avec le joueur ; etatJ2.pacte.fin vaut −1 pour le joueur)
+    so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3) | (x.etatJ2.pacte.fin > tic ? SO_PACTE : 0);
     so[b + 7] = vues; so[b + 8] = x.etat.bilan !== undefined ? milliemes(x.etat.bilan.matiere[0]) : 0; so[b + 9] = milliemes(tresor);
   }
   // 24. intentions des autres souches : leurs épingles dont la cible est révélée au joueur (genre 1 ou 2, tEffet −1)

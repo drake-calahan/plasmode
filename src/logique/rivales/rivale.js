@@ -243,6 +243,9 @@ function calculerCandidats(monde, o) {
   const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : jetonDans(org, LIBRE) >= 0;
   const revele = org.revele, adv = T.adv, nAdv = adversairesDe(monde, o, adv);
   const { proprio, mur, territoire, voisin } = monde;
+  // (lot R7, partie 2 § 3.5 : sous Pacte avec le joueur, ni Morsure ni coupe étrangère sur lui, ni Appel de gisement sur un
+  // gisement où il a une cellule)
+  const pacte = sousPacte(monde, o);
   // Appels
   if (libre && notionOuverte(monde, 'appel')) {
     const Gs = monde.etat.gisements, I = E.intentions;
@@ -252,7 +255,7 @@ function calculerCandidats(monde, o) {
       if (f.epuise || !gisementRevele(monde, k, org) || !(f.reste > 0)) continue;
       let pris = false;
       for (let a = 0; a < I.length; a++) if (monde.gisement[I[a].y * L + I[a].x] === k) { pris = true; break; }
-      if (pris || tient(monde, f, o)) continue;
+      if (pris || tient(monde, f, o) || (pacte && tient(monde, f, 1))) continue;
       const i = f.y * L + f.x; if (mur[i] || distanceRivale(monde, i) === Infinity) continue;
       ajouter(T, G.appelGisement, k, f.x, f.y, i); ng++;
     }
@@ -286,6 +289,7 @@ function calculerCandidats(monde, o) {
   // Morsure : cellules vues de chaque adversaire au contact de r (lot R1 du J3 : chaque adversaire, son Humeur à lui)
   // (le Lichen ne mord jamais : ses candidats Morsure sont retirés, et non rendus nuls par w_R = 0 ; partie 2 § 2.3, lot R3)
   if (nAdv > 0 && libre && !estLichen(org) && notionOuverte(monde, 'morsure') && !enAttente(org, G.morsure)) for (let b = 0; b < nAdv; b++) {
+    if (pacte && adv[b] === 1) continue;
     const q = adv[b], H = humeurEnvers(org, q);
     const h = coeurVu(monde, org, q), hx = h % L, hy = (h - hx) / L, m = H <= -5 ? MORSURES_COEUR : MORSURES_MAX;
     const liste = T.liste, cle = T.cle, marque = T.marque, ol = org.liste, on = org.n;
@@ -308,6 +312,7 @@ function calculerCandidats(monde, o) {
   // coupe étrangère : à travers chaque Pont vu de chaque adversaire (reconnu sur ses cellules vues), parmi les coupes
   // acceptables
   if (nAdv > 0 && libre && notionOuverte(monde, 'coupe') && !enAttente(org, G.coupeEtrangere)) for (let b = 0; b < nAdv; b++) {
+    if (pacte && adv[b] === 1) continue;
     const q = adv[b], H = humeurEnvers(org, q);
     const np = pontsVus(monde, org, q, T), h = coeurVu(monde, org, q), hx = h % L, hy = (h - hx) / L;
     const liste = T.liste, cle = T.cle, m = H <= -5 ? MORSURES_COEUR : COUPES_MAX;
@@ -543,6 +548,8 @@ function echeances(monde, org, T) {
     vider(l);
     if (genre === G.morsure) {
       const c = T.cMordre, i = y * L + x; c.org = o; c.cible = cible; c.x = x; c.y = y;
+      // (lot R7 : une Morsure télégraphiée avant le Pacte, venue à échéance sous Pacte, est refusée « pacte en cours »)
+      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); continue; }
       if (monde.proprio[i] !== cible || org.revele[i] === 0) { refuser(monde, c, o, 'cible invalide'); continue; }
       if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, o, 'aucun jeton'); continue; }
       executer(monde, c);
@@ -557,10 +564,15 @@ function echeances(monde, org, T) {
       // commandes n'atteint pas, et ne marque pas la commande de travail (contre-r3.md, M1 et C3)
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
       if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) continue;
+      // (lot R7 : sous Pacte, la garde du gué est éteinte ; une coupe du gué télégraphiée avant le Pacte tombe de même,
+      // sans rien publier)
+      if (sousPacte(monde, o)) continue;
       // (décision 104 a : la coupe, ou l'entaille de la seule arête visée, celle du milieu du segment)
       couperDuGue(monde, c, acte === ACTE_GUE_ENTAILLE ? areteDuSegment(monde, x, y, x1, y1) : -1);
     } else if (genre === G.coupeEtrangere) {
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
+      // (lot R7 : une coupe télégraphiée avant le Pacte, venue à échéance sous Pacte, est refusée « pacte en cours »)
+      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); continue; }
       preparerEstimateurs(monde, o);
       if (!acceptable(monde, o, x, y) && !acceptable(monde, o, x1, y1)) { refuser(monde, c, o, 'hors territoire'); continue; }
       executer(monde, c);
