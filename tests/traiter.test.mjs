@@ -328,3 +328,19 @@ test('décision 86 (a) : le siège — brèche coupée et Azur sur aucun gisemen
     assert.equal(ligneDe(monde, 2, 1).compte, 1, 'le gisement vide ne nourrit plus');
   }
 });
+
+// Lot R7 du J3 (partie 2 § 3.5 ; Choix du lot, lot-r7.md : sous Pacte, la paire du joueur et de la rivale est sautée en
+// entier, merci comprise). Écrit après le code, contre la mutation C2 de tools/sondes/mutations-r7.mjs (la merci de la
+// paire sous Pacte évaluée), qui survivait. Le même montage que J2-10 a : six pas où le joueur presse le cœur d'Azur ;
+// sous Pacte, aucune ligne de merci ni coeurAMerci ; le témoin sans Pacte est à merci au sixième pas (tic 51).
+test('J3-29 (3) suite (lot R7) : sous Pacte, le cœur de la rivale pressé par le joueur six pas de suite n\'est pas mis à merci ; le témoin sans Pacte l\'est', () => {
+  for (const pacte of [true, false]) {
+    const s = scene(), { monde, b } = s;
+    if (pacte) b.etatJ2.pacte.fin = 100000;
+    for (let p = 0; p < 6; p++) pas(s, 1 + 10 * p, 3);
+    if (pacte) {
+      assert.equal(evs(monde, 'coeurAMerci').length, 0, 'sous Pacte : aucune merci');
+      assert.equal(ligneDe(monde, 2, 1), undefined, 'sous Pacte : aucun compte');
+    } else assert.deepEqual(evs(monde, 'coeurAMerci').map(e => [e.tic, e.org, e.attaquant]), [[51, 2, 1]], 'témoin');
+  }
+});
