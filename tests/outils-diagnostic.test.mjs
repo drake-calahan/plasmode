@@ -1222,7 +1222,14 @@ test('fumée : tools/sondes/dedale-l2.mjs (lot L2R) joue les morceaux de la marc
     const lp = lignesJson(p);
     assert.deepEqual(lp.map(x => [x.prix, x.resume ?? false]), [[1.5, false], [1.5, true]]);
     assert.equal(lp[1].prixAvant, 2);
-    assert.match(readFileSync(join(d, 'src/logique/coeur.js'), 'utf8'), /^export const PRIX_PAS_COEUR = 1\.5;$/m, 'la copie porte le prix');
+    // Refondu au lot L2D (m3 de contre-l2r.md : une copie réutilisée rendait en prixAvant le prix de la passe d'avant). La
+    // sonde rend à la copie son prix d'avant après la passe ; le prix joué se lit dans les lignes (prixJeu, la constante
+    // importée par la sonde de la copie). Forme d'avant :
+    //     assert.match(readFileSync(join(d, 'src/logique/coeur.js'), 'utf8'), /^export const PRIX_PAS_COEUR = 1\.5;$/m, 'la copie porte le prix');
+    assert.equal(lp[0].prixJeu, 1.5, 'la partie est jouée au prix réécrit');
+    assert.match(readFileSync(join(d, 'src/logique/coeur.js'), 'utf8'), /^export const PRIX_PAS_COEUR = 2;$/m, 'la copie rendue à son prix d\'avant');
+    const p2 = lignesJson(noeud(['tools/sondes/dedale-l2.mjs', '--copie', d, '--prix', '1', '--donnees', 'base', '--graines', '1-1', '--duree', '10']));
+    assert.deepEqual([p2[0].prixJeu, p2[1].prixAvant], [1, 2], 'la copie réutilisée : prixAvant est le prix d\'origine');
   } finally { rmSync(d, { recursive: true, force: true }); }
   assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--copie', RACINE, '--prix', '1']).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--prix', '1']).status, 2, 'un prix sans copie est refusé');
@@ -1232,11 +1239,14 @@ test('fumée : tools/sondes/dedale-l2.mjs (lot L2R) joue les morceaux de la marc
 // Décisions 78 (f) et 86 (j) du J3, lot L2R : le script des mutations dont lot-l2r.md cite les résultats
 // (tools/sondes/mutations-l2r.mjs, sur le modèle de mutations-i3.mjs). Mutations qui doivent faire échouer l'essai : une
 // mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+// Lot L2D (m1 de contre-l2r.md : après F8, la copie restait au prix 1 pour les mutations suivantes) : chaque mutation rend
+// aussi src/logique/coeur.js à son texte d'avant (`rendus`).
 test('fumée : tools/sondes/mutations-l2r.mjs (lot L2R) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-l2r.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
   assert.deepEqual(l.map(x => x.id), ['A4', 'A4b', 'O2', 'M3', 'T1', 'T2', 'R1', 'R2', 'R3', 'G1', 'G2', 'S1', 'F5', 'F6', 'F7', 'F8', 'D5', 'V1', 'V2', 'V3']);
+  for (const x of l) assert.deepEqual(x.rendus, [...new Set([x.fichier, 'src/logique/coeur.js'])], `${x.id} : les fichiers rendus après la mutation`);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
@@ -1245,4 +1255,52 @@ test('fumée : tools/sondes/mutations-l2r.mjs (lot L2R) trouve chaque motif une 
   assert.equal(noeud(['tools/sondes/mutations-l2r.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/mutations-l2r.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-l2r.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});
+
+// Décisions 78 (f), 86 (j) et 112 du J3, lot L2D : la sonde du Dédale étendue (tools/sondes/dedale-l2.mjs), dont lot-l2d.md
+// cite les chiffres. Données neuves : « adopte » (dedale.json tel quel) et des variantes écrites (« geom:morceau:… »,
+// varianteL2d) sur le lieu d'avant la refonte (lieuAvant : les gisements du § 3.5, sans relais), si bien que les noms du lot
+// L2R rejouent les mêmes parties ; le morceau dehors ; b1 et b2 tenus (m2 de contre-l2r.md, l'essai de valeur : b2 sous la
+// goutte est tenu à la fin du premier pouls, b1 jamais). Mutations qui doivent faire échouer l'essai : le gisement d'à côté
+// lu (g au lieu de g + 1, B1c) ; lieuAvant sans G3 remis ; une variante écrite qui n'est pas le lieu adopté ; dehors refusé.
+test('fumée : tools/sondes/dedale-l2.mjs (lot L2D) joue le lieu adopté et des variantes écrites sur le lieu d\'avant, le morceau dehors, et relève b1 et b2 tenus', { timeout: 180000 }, async () => {
+  const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/dedale-l2.mjs')).href);
+  const av = S.lieuAvant().gisements.map(g => [g.numero, g.x, g.y, g.parCellule * 13]);
+  assert.deepEqual(av, [[0, 62, 62, 299], [1, 70, 44, 299], [2, 40, 84, 299], [3, 110, 72, 1404], [4, 62, 10, 988], [5, 62, 112, 988], [6, 16, 62, 988]], 'les gisements du § 3.5 (lot L2R)');
+  const adopte = JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/dedale.json'), 'utf8'));
+  assert.deepEqual(S.varianteL2d('base:r40-75-110@598:g3@130:b1@84,58:b2@31,66'), adopte, 'la variante écrite D1 est le lieu adopté');
+  assert.deepEqual([...S.MORCEAUX], ['remplir', 'sansGrandir', 'traine', 'garde']);
+  assert.deepEqual(S.optionsScripte('garde,dehors'), { garde: true, dehors: true });
+  assert.deepEqual(Object.keys(S.optionsScripte('econome')), ['remplir', 'sansGrandir', 'traine', 'garde'], 'econome : les quatre de L2R');
+  const r = noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'adopte;base:r40-75-110@598:g3@130:b1@84,58:b2@31,66;base:b2@62,67', '--graines', '1-1', '--duree', '130', '--scripte', 'garde,dehors']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r).filter(x => !x.resume);
+  assert.deepEqual(l.map(x => [x.donnees, x.scripte]), [['adopte', 'garde,dehors'], ['base:r40-75-110@598:g3@130:b1@84,58:b2@31,66', 'garde,dehors'], ['base:b2@62,67', 'garde,dehors']]);
+  assert.equal(l[0].empreinte, l[1].empreinte, 'la même partie');
+  assert.deepEqual([l[0].tenus, l[2].tenus], [{ b1: null, b2: null }, { b1: null, b2: 60 }], 'b2 sous la goutte : tenu à la fin du premier pouls ; b1 jamais');
+  assert.deepEqual(l[2].tenusFin, { b1: false, b2: true });
+  const res = lignesJson(r).filter(x => x.resume);
+  for (const k of ['culsDeSac', 'fracMediane']) assert.ok(k in res[0], k);
+  assert.equal(res[2].culsDeSac, 1);
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'base:x9']).status, 2, 'un morceau inconnu');
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'nulle:r40@598']).status, 2, 'une géométrie inconnue');
+});
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2D : le script des mutations dont lot-l2d.md cite les résultats
+// (tools/sondes/mutations-l2d.mjs). Mutations qui doivent faire échouer l'essai : une mutation ôtée de la liste ; un motif
+// qui ne se trouve plus ; le dépôt lui-même accepté ; coeur.js non rendu.
+test('fumée : tools/sondes/mutations-l2d.mjs (lot L2D) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l2d.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['X1', 'X2', 'X3', 'X4', 'Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'Z1', 'Z2', 'Z3', 'W1']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.deepEqual(x.rendus, [...new Set([x.fichier, 'src/logique/coeur.js'])]);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l2d.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l2d.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l2d.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
 });

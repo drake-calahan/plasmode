@@ -22,6 +22,9 @@
 //       deplacerCoeur au plus tard à la décision du tic 1 799 ; sansDeplacer : aucun ; autoCoupe : une coupe à 1 799 ; le
 //       Scripté est connu de tools/automates/scriptes.mjs.
 //   (2) bis : un point à moins de 4 cellules du corps n'est pas Appelé, le suivant l'est (trame fabriquée) ;
+//   (14) (lot L2D, décision 112) l'option dehors : un point hors du disque, DELA_SORTIE (8) cellules au plus au-delà de la
+//       dernière cellule du chemin, dans la direction du centre du disque vers elle, libre de mur ; Appelé comme un point de
+//       passage (à 4 cellules au moins du corps, deux Appels de chemin au plus), jamais sans l'option.
 // Mutations qui doivent faire échouer ces essais : la diagonale ouverte malgré un coin de mur (marche) ; les points tous
 // les 24 pas ; l'Appel à moins de 4 cellules du corps ; le seuil de l'étape 4 lu « l0 − L > 100 » ou le tic 1 860 ; la
 // cible prise hors du corps relié au cœur ; la diagonale du corps fermée faute d'un coin au joueur ; le cœur arrêté non relancé (la correction ôtée) ; l'écart de l'étape 3 lu
@@ -392,4 +395,37 @@ test('politique-dedale (13) : sansGrandir — pendant la marche, le front au pas
     assert.ok(Math.min(...corps.map(([x, y]) => m.longueur[y * W + x])) === 0, 'le front à la sortie');
     assert.deepEqual(seuls(s, 'rappeler'), attendu, JSON.stringify(o));
   }
+});
+
+// Lot L2D (décision 112 ; Choix au directeur, lot-l2d.md) : l'option dehors. Sans elle, le corps qui atteint la sortie n'a
+// plus de point où grandir (le dernier point de passage est atteint) : il se replie hors du disque et le cœur, qui suit la
+// cellule la plus avancée, s'arrête au bord (mesuré au lot L2D, rayon 39,6 à 41). Le couloir étroit de (4) (rangées 11 à
+// 13 ouvertes), le cœur en (2, 12), le disque (2, 12, 35) : le chemin finit en (37, 13), l0 35 ; le point dehors est à
+// 8 cellules au-delà, en (45, 13), hors du disque, libre.
+test('politique-dedale (14) : dehors — un point hors du disque, 8 cellules au plus au-delà de la sortie du chemin, Appelé comme un point de passage (4 cellules au moins du corps, deux Appels au plus) ; faux par défaut, booléen', () => {
+  assert.equal(PD.DELA_SORTIE, 8);
+  assert.equal(creerMemoireDedale().dehors, false);
+  assert.throws(() => creerMemoireDedale({ dehors: 1 }), RangeError);
+  const murs = [];
+  for (let y = 1; y < H - 1; y++) if (y < 11 || y > 13) for (let x = 1; x < W - 1; x++) murs.push([x, y]);
+  const appels = (dehors, x1) => {
+    const m = creerMemoireDedale({ zone: { cx: 2, cy: 12, rayon: 35 }, dehors });
+    const v = lecteur.lire(fabriquerTrame({ W, H, tic: 0, proprio: proprio(rangee(1, x1), murs), coeurs: [{ x: 2, y: 12 }], jetons: { libres: 3 } })), s = [];
+    politiqueDedale(v, distancesCorps(v, new Int32Array(N)), s, m);
+    return { m, a: seuls(s.map(c => ({ ...c })), 'appeler').map(c => [c.x, c.y]) };
+  };
+  const { m } = appels(true, 10);
+  assert.equal(m.l0, 35);
+  assert.deepEqual(m.chemin.slice(-1).map(i => [i % W, (i / W) | 0]), [[37, 13]]);
+  assert.deepEqual([m.pointDehors % W, (m.pointDehors / W) | 0], [45, 13]);
+  assert.equal(appels(false, 10).m.pointDehors, -1, 'sans l\'option, aucun point dehors');
+  // deux Appels de chemin au plus : les deux points de passage d'abord
+  assert.deepEqual(appels(true, 10).a, [[27, 12], [37, 13]]);
+  // le premier point atteint : le dernier point de passage, puis le point dehors
+  assert.deepEqual(appels(true, 30).a, [[37, 13], [45, 13]]);
+  assert.deepEqual(appels(false, 30).a, [[37, 13]], 'sans l\'option');
+  // le dernier point à moins de 4 cellules du corps : le point dehors seul ; puis lui aussi trop près : rien
+  assert.deepEqual(appels(true, 34).a, [[45, 13]]);
+  assert.deepEqual(appels(false, 34).a, []);
+  assert.deepEqual(appels(true, 42).a, [], 'le point dehors à moins de 4 cellules du corps');
 });

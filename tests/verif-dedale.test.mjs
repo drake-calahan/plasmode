@@ -17,13 +17,20 @@
 //       levier 4 (directeur, décision 38) ; au plus 8 essais ;
 //   (6) la ligne de commande : --verdict (code 0 ou 1), --longueurs, une option inconnue (code 2), la variante complet
 //       jouée (code 0 ; refondu au lot L2, tâche 2 : avant, le Scripté absent rendait le code 2) ;
+//   (4) ter (lot L2D, décision 112 e) : le seuil d'adoption sur les graines 1 à 10 (seuilL2d) — 10 victoires du Scripté
+//       complet, tic de sortie médian de 0,75 à 0,96 de la fin, r moyen ≥ 0,4, aucune sortie sous sansDeplacer, autoCoupe
+//       ni pour le novice privé de deplacerCoeur, un cul-de-sac (b1 ou b2) tenu dans 5 parties au moins ;
+//   (8) (lot L2D) la ligne porte les culs-de-sac (b1, b2 : premier tic tenu aux fins de pouls, tenu à la fin) et la fin du
+//       lieu ; `brut` joue un lieu tel quel, sans les données d'essai ;
 //   (7) (m1 de contre-l2-1.md) la fenêtre de r de J3-74 et le prélèvement par pouls de J3-68, sur une partie qui sort :
 //       traversee.preleve égale la différence des cumuls du cœur lus après le tic du premier pas commandé et au tic de la
 //       sortie ; la somme des prélèvements par pouls égale le cumul du cœur de la partie à la dernière fin de pouls.
 // Mutations qui doivent faire échouer ces essais : la borne 7 200 lue « au plus » (≤) ; r moyen pris sur les graines 1 à
 // 10 ; une sortie du cœur de départ non comptée sous sansDeplacer ; l'ordre des leviers 1 et 2 inversé ; la brèche
 // déplacée d'une rangée au lieu de deux ; le levier 4 rendu comme un essai de données ; le cumul du début de fenêtre lu
-// avant le tic du premier pas ; le prélèvement d'un pouls lu sur le cumul total au lieu de sa différence.
+// avant le tic du premier pas ; le prélèvement d'un pouls lu sur le cumul total au lieu de sa différence ; (L2D) la
+// fenêtre du tic médian lue de 0,75 à 1 ; un cul-de-sac lu sur le gisement d'à côté (g au lieu de g + 1) ; les variantes
+// du Scripté sans garde ni dehors ; le levier 1 arrêté à y 68.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -45,6 +52,8 @@ import { coeurDeDepart } from '../src/logique/coeur.js';
 // (lot L2R) le levier 5 : les quantités essayées et les places des relais (lus par l'espace de noms, pour qu'un essai
 // échoue seul tant que l'outil ne les exporte pas)
 const { RELAIS_LEVIER_5, PLACES_RELAIS } = VD;
+// (lot L2D) le seuil d'adoption de la décision 112 (e) et la borne rouverte de J3-60 (5)
+const { seuilL2d, L0_MIN, L0_MAX } = VD;
 const OUTIL = fileURLToPath(new URL('../tools/verif-dedale.mjs', import.meta.url));
 const REGISTRE = fileURLToPath(new URL('../docs/v2/j3/recalages.md', import.meta.url));
 
@@ -53,10 +62,13 @@ const REGISTRE = fileURLToPath(new URL('../docs/v2/j3/recalages.md', import.meta
 // règles du directeur », et
 //     assert.deepEqual(DONNEES_BASE, { brecheC: 70, richesseG3: 20 });
 //     assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)']);
+// Refondu au lot L2D (décision 112 b : les relais de 598 S sont au lieu ; le levier 5 change leur quantité). Forme d'avant :
+//     assert.deepEqual(DONNEES_BASE, { brecheC: 70, richesseG3: 20, relais: 0 });
+//     for (const q of RELAIS_LEVIER_5) assert.deepEqual(clesChangees(base, donneesEssai(base, { relais: q })).sort(), de('5').cles.sort(), …);
 test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne changent que les clés que le registre des recalages (tableau « Leviers ») donne au Dédale ; 3 et 4 y sont des règles du directeur', () => {
   const base = lieuDedale();
   assert.deepEqual(donneesDuLieu(base), DONNEES_BASE);
-  assert.deepEqual(DONNEES_BASE, { brecheC: 70, richesseG3: 20, relais: 0 });
+  assert.deepEqual(DONNEES_BASE, { brecheC: 70, richesseG3: 20, relais: 598 });
   assert.deepEqual(clesChangees(base, donneesEssai(base, DONNEES_BASE)), [], 'l\'essai de base est le lieu');
   const l1 = donneesEssai(base, { brecheC: 68 });
   assert.deepEqual(l1.murs.anneaux[2].breches[0], { x0: 96, y0: 68, x1: 106, y1: 72 }, 'deux rangées vers l\'est (vers y 62)');
@@ -67,18 +79,27 @@ test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne chan
   assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5']);
   assert.deepEqual(clesChangees(base, l1).sort(), de('1').cles.sort(), 'levier 1 : ses clés au registre');
   assert.deepEqual(clesChangees(base, l2).sort(), de('2').cles.sort(), 'levier 2 : ses clés au registre');
-  for (const q of RELAIS_LEVIER_5) assert.deepEqual(clesChangees(base, donneesEssai(base, { relais: q })).sort(), de('5').cles.sort(), `levier 5 (${q} S) : ses clés au registre`);
+  for (const q of RELAIS_LEVIER_5.filter(x => x !== DONNEES_BASE.relais)) assert.deepEqual(clesChangees(base, donneesEssai(base, { relais: q })).sort(), de('5').cles.sort(), `levier 5 (${q} S) : ses clés au registre`);
+  assert.match(de('5').decision, /décision 112/);
+  assert.match(de('1').pas, /148 à 154/, 'levier 1 : la borne rouverte de J3-60 (5)');
   assert.match(de('5').decision, /décision 108/);
   assert.deepEqual([de('3').cles, de('4').cles], [[], []], 'leviers 3 et 4 : des règles, aucune clé de données');
   assert.match(de('4').decision, /décision 38/);
 });
 
-test('verif-dedale (1) : le levier 1 reste dans la borne de J3-60 (5) (L0 151 à la base, 150 à y 68) ; toute autre valeur est refusée', () => {
+// Refondu au lot L2D (décision 112 a : la borne de J3-60 (5) devient « L0 adopté ± 3 », 148 à 154 pas ; le levier 1
+// garde ses pas de 2 rangées dans la borne : y 68, L0 150, puis y 66, L0 148). Forme d'avant : le nom « … (L0 151 à la
+// base, 150 à y 68) … », et
+//     assert.deepEqual([...BRECHES_LEVIER_1], [68]);
+//     for (const v of [69, 66, 64, 72]) assert.throws(() => donneesEssai(base, { brecheC: v }), /brèche de l'anneau C/, `brèche ${v}`);
+test('verif-dedale (1) : le levier 1 reste dans la borne de J3-60 (5), L0 adopté ± 3 (148 à 154 ; L0 151 à la base, 150 à y 68, 148 à y 66) ; toute autre valeur est refusée', () => {
   const base = lieuDedale();
   assert.equal(longueurDepart(base), 151);
-  assert.deepEqual([...BRECHES_LEVIER_1], [68]);
+  assert.deepEqual([L0_MIN, L0_MAX], [148, 154]);
+  assert.deepEqual([...BRECHES_LEVIER_1], [68, 66]);
   assert.equal(longueurDepart(donneesEssai(base, { brecheC: 68 })), 150);
-  for (const v of [69, 66, 64, 72]) assert.throws(() => donneesEssai(base, { brecheC: v }), /brèche de l'anneau C/, `brèche ${v}`);
+  assert.equal(longueurDepart(donneesEssai(base, { brecheC: 66 })), 148);
+  for (const v of [69, 64, 72]) assert.throws(() => donneesEssai(base, { brecheC: v }), /brèche de l'anneau C/, `brèche ${v}`);
   for (const v of [15, 21, 30]) assert.throws(() => donneesEssai(base, { richesseG3: v }), /richesse10 de G3/, `richesse ${v}`);
 });
 
@@ -86,23 +107,29 @@ test('verif-dedale (1) : le levier 1 reste dans la borne de J3-60 (5) (L0 151 à
 // pas 40, 75 et 140, en (55, 77), (37, 46) et (92, 61), gisements 7, 8 et 9 ; 299, puis 598, puis 897 S par relais (comme
 // b1 : rayon 2, richesse 1,5, odorat 6 ; parCellule 23, 46, 69 sur 13 cellules) ; jamais dans un cul-de-sac ; le chemin
 // (151 pas) ne change pas.
-test('verif-dedale (1) bis : le levier 5 — trois relais sur le chemin (pas 40, 75, 140), disques libres de mur, 299, 598 puis 897 S ; le chemin reste de 151 pas ; toute autre quantité est refusée', () => {
+// Refondu au lot L2D (décision 112 b : les relais sont au lieu, 598 S, aux pas 41, 76 et 109 ; G3 au pas 128). Forme
+// d'avant : le nom « … (pas 40, 75, 140) … », et
+//     assert.deepEqual(PLACES_RELAIS.map(r => [...r]), [[7, 55, 77], [8, 37, 46], [9, 92, 61]]);
+//     assert.deepEqual(PLACES_RELAIS.map(([, x, y]) => 151 - L[y * m.L + x]), [40, 75, 140], 'aux pas 40, 75, 140 du chemin');
+//     assert.deepEqual(donneesEssai(base, { relais: 0 }).gisements.length, 7, 'sans relais, les 7 gisements du § 3.5');
+test('verif-dedale (1) bis : le levier 5 — trois relais sur le chemin (pas 41, 76, 109), disques libres de mur, 598 S au lieu, 299 ou 897 S à l\'essai ; le chemin reste de 151 pas ; toute autre quantité est refusée', () => {
   const base = lieuDedale();
   assert.deepEqual([...RELAIS_LEVIER_5], [299, 598, 897]);
-  assert.deepEqual(PLACES_RELAIS.map(r => [...r]), [[7, 55, 77], [8, 37, 46], [9, 92, 61]]);
+  assert.deepEqual(PLACES_RELAIS.map(r => [...r]), [[7, 54, 77], [8, 36, 45], [9, 71, 32]]);
+  assert.deepEqual(base.gisements.slice(7), PLACES_RELAIS.map(([numero, x, y]) => ({ numero, x, y, rayon: 2, parCellule: 46, richesse10: 15, odorat: 6 })), 'au lieu : 598 S');
   for (const q of RELAIS_LEVIER_5) {
     const d = donneesEssai(base, { relais: q });
     assert.deepEqual(d.gisements.slice(7), PLACES_RELAIS.map(([numero, x, y]) => ({ numero, x, y, rayon: 2, parCellule: q / 13, richesse10: 15, odorat: 6 })), `${q} S`);
     assert.deepEqual(donneesDuLieu(d), { ...DONNEES_BASE, relais: q });
     const m = chargerLieu(structuredClone(d), { graine: 1 }), L = longueursSortie(m, d.objectif.zone);
     assert.equal(L[62 * m.L + 62], 151, 'le chemin ne change pas');
-    assert.deepEqual(PLACES_RELAIS.map(([, x, y]) => 151 - L[y * m.L + x]), [40, 75, 140], 'aux pas 40, 75, 140 du chemin');
+    assert.deepEqual(PLACES_RELAIS.map(([, x, y]) => 151 - L[y * m.L + x]), [41, 74, 109], 'aux pas 41, 76 (2 pas de détour) et 109 du chemin');
     for (const [, x, y] of PLACES_RELAIS) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       if (dx * dx + dy * dy <= 4) assert.notEqual(m.mur[(y + dy) * m.L + x + dx], 1, `relais (${x}, ${y}) : (${x + dx}, ${y + dy}) libre`);
     }
   }
-  assert.deepEqual(donneesEssai(base, { relais: 0 }).gisements.length, 7, 'sans relais, les 7 gisements du § 3.5');
-  for (const v of [100, 300, 1196]) assert.throws(() => donneesEssai(base, { relais: v }), /relais/, `relais ${v}`);
+  assert.equal(base.gisements.length, 10, 'les 7 gisements du § 3.5 et les trois relais');
+  for (const v of [0, 100, 300, 1196]) assert.throws(() => donneesEssai(base, { relais: v }), /relais/, `relais ${v}`);
 });
 
 test('verif-dedale (2) : une partie rend sa ligne (l0, avance, deplacer, trésor et prélèvement par pouls, traversée, cœur de départ, matière) ; même graine, même empreinte', () => {
@@ -147,18 +174,25 @@ test('verif-dedale (2) : sous l\'expert (graine 1), la première commande deplac
 //       assert.throws(() => jouerDedale({ graine: 1, variante: v, duree: 10 }), e => e instanceof RefusVerif && /tâche 2 du lot L2/.test(e.message), v);
 //     }
 //     … (la suite inchangée)
-test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté du Dédale (tâche 2), avec leurs options ; une fabrique passée par un essai est jouée', () => {
+// Refondu au lot L2D (décision 112 d : le Scripté garde ses morceaux en options, le plus simple qui tient est pris par
+// défaut ; garde et dehors tiennent le seuil (e)). Forme d'avant :
+//     assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true });
+//     assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true });
+//     assert.deepEqual(recues, [{ sansDeplacer: true }]);
+test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté du Dédale (tâche 2), avec leurs options (garde et dehors : lot L2D) ; une fabrique passée par un essai est jouée', () => {
   for (const v of ['complet', 'sansDeplacer', 'autoCoupe']) {
     assert.equal(VARIANTES[v].automate, 'scripte');
     const S = scripteDedale(VARIANTES[v].options);
     assert.equal(S.nom, 'dedale', v);
     assert.deepEqual([S.memoire.parade, S.memoire.sansDeplacer, S.memoire.autoCoupe], [true, v === 'sansDeplacer', v === 'autoCoupe'], v);
+    assert.deepEqual([S.memoire.garde, S.memoire.dehors, S.memoire.remplir, S.memoire.sansGrandir, S.memoire.traine], [true, true, false, false, false], v);
     const l = jouerDedale({ graine: 1, variante: v, duree: 10 });
     assert.deepEqual([l.variante, l.graine, l.tics, l.l0], [v, 1, 10, 151], v);
     assert.ok(l.commandes.appeler >= 1, `${v} : les Appels du tic 0 (${JSON.stringify(l.commandes)})`);
   }
-  assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true });
-  assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true });
+  assert.deepEqual(VARIANTES.complet.options, { garde: true, dehors: true });
+  assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true, garde: true, dehors: true });
+  assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true, garde: true, dehors: true });
   // un « Scripté » d'essai : au tic 300, deplacerCoeur vers une cellule de son corps ; il reçoit les options de la variante
   const recues = [];
   const politique = options => {
@@ -173,7 +207,7 @@ test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté 
     } };
   };
   const l = jouerDedale({ graine: 1, variante: 'sansDeplacer', duree: 400, politique });
-  assert.deepEqual(recues, [{ sansDeplacer: true }]);
+  assert.deepEqual(recues, [{ sansDeplacer: true, garde: true, dehors: true }]);
   assert.equal(l.deplacer.premiereCommande, 300);
   assert.ok(l.deplacer.pas >= 1, `pas ${l.deplacer.pas}`);
   assert.ok(l.coeurDepart.rayon2Max > 0, 'le cœur de départ a bougé');
@@ -261,33 +295,80 @@ test('verif-dedale (4) : J3-70 — sur 11 à 30, le Scripté gagne ≥ 18, inert
 //     const p4 = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent), essai(p2.donnees, lent)]);
 //     assert.deepEqual([p4.action, p4.levier], ['directeur', '3 (directeur)']);
 // et les données attendues de p1 et p2 sans `relais` ({ brecheC: 68, richesseG3: 20 }, { brecheC: 68, richesseG3: 25 }).
-test('verif-dedale (5) : le levier suivant — 1 (brèche C), puis 2 (G3) si r < 0,4 alors que G3 est tenu, puis 5 (relais, 299, 598, 897 S), puis 3 (directeur) ; J3-73 qui manque : levier 4 (directeur, décision 38) ; tenu ; au plus 8 essais', () => {
+// Lot L2D (décision 112 e) : le seuil d'adoption d'une variante du Dédale, sur les graines 1 à 10 — le Scripté complet gagne
+// les 10 ; son tic de sortie médian est de 0,75 à 0,96 de la fin (5 400 à 6 912 pour 7 200) ; r moyen ≥ 0,4 S/s ; aucune
+// sortie sous sansDeplacer, sous autoCoupe, ni pour le novice privé de deplacerCoeur (arène, bras privé) ; un cul-de-sac
+// (b1 ou b2) tenu dans 5 parties au moins du Scripté complet. Une condition sans ses lignes n'est pas jugée (tient null).
+const cds = tic => ({ culsDeSac: { b1: tic, b2: null, b1Fin: false, b2Fin: false } });
+test('verif-dedale (4) ter : le seuil d\'adoption de la décision 112 (e) — 10 victoires, tic médian de 0,75 à 0,96 de la fin, r moyen ≥ 0,4, aucune sortie sous sansDeplacer, autoCoupe et pour le novice privé, un cul-de-sac tenu dans 5 parties sur 10', () => {
+  const C = (f = () => ({})) => serie('complet', [1, 10], g => ({ ...gagnee(6000, 0.5), ...(g <= 5 ? cds(1200) : {}), ...f(g) }));
+  const sd = serie('sansDeplacer', [1, 10]), ac = serie('autoCoupe', [1, 10]), nv = Array.from({ length: 10 }, (_, k) => arene(k + 1, false));
+  const S = (c = C(), o = {}) => seuilL2d([...c, ...(o.sd ?? sd), ...(o.ac ?? ac), ...(o.nv ?? nv)]);
+  const v = S();
+  assert.equal(v.tient, true, JSON.stringify(v));
+  assert.deepEqual(v.absents, []);
+  assert.deepEqual([v.conditions.victoires.valeur, v.conditions.culsDeSac.valeur], [10, 5]);
+  assert.ok(Math.abs(v.conditions.fenetre.valeur - 6000 / 7200) < 1e-12);
+  assert.ok(Math.abs(v.conditions.r.valeur - 0.5) < 1e-12);
+  // la fenêtre du tic médian, bornes comprises
+  assert.equal(S(C(() => gagnee(6912, 0.5))).tient, true, '0,96 de la fin');
+  assert.equal(S(C(() => gagnee(6920, 0.5))).conditions.fenetre.tient, false, 'au-delà de 0,96');
+  assert.equal(S(C(() => gagnee(5400, 0.5))).tient, true, '0,75 de la fin');
+  assert.equal(S(C(() => gagnee(5390, 0.5))).tient, false, 'avant 0,75');
+  // r moyen
+  assert.equal(S(C(() => gagnee(6000, 0.399))).conditions.r.tient, false);
+  // une partie perdue
+  const perdue = S(C(g => (g === 8 ? { ticGagne: null, traversee: null } : {})));
+  assert.deepEqual([perdue.tient, perdue.conditions.victoires.valeur], [false, 9]);
+  // les culs-de-sac : 4 parties ne suffisent pas ; b2 compte comme b1
+  assert.equal(S(C(g => (g === 5 ? { culsDeSac: { b1: null, b2: null, b1Fin: false, b2Fin: false } } : {}))).conditions.culsDeSac.tient, false);
+  assert.equal(S(C(g => (g === 5 ? { culsDeSac: { b1: null, b2: 3000, b1Fin: false, b2Fin: true } } : {}))).tient, true);
+  // les sorties sans deplacerCoeur
+  const sort = S(C(), { sd: serie('sansDeplacer', [1, 10], g => (g === 4 ? { coeurDepart: { rayon2Max: 1800, sortie: 6100, mort: null } } : {})) });
+  assert.deepEqual([sort.tient, sort.conditions.sansDeplacer.valeur], [false, [4]]);
+  assert.equal(S(C(), { ac: serie('autoCoupe', [1, 10], g => (g === 6 ? gagnee(7000) : {})) }).conditions.autoCoupe.tient, false);
+  assert.deepEqual(S(C(), { nv: nv.map(l => (l.graine === 3 ? { ...l, gagne: true } : l)) }).conditions.novice.valeur, [3]);
+  // une variante sans ses lignes : non jugée
+  const sans = S(C(), { ac: [] });
+  assert.deepEqual([sans.tient, sans.absents, sans.conditions.autoCoupe.tient], [null, ['autoCoupe'], null]);
+  // la fin lue dans la ligne (décision 112 c : la fin du lieu peut changer)
+  assert.equal(S(C(() => ({ ...gagnee(8000, 0.5), fin: 9000 }))).conditions.fenetre.tient, true, '8 000 / 9 000');
+});
+
+// Refondu au lot L2D (décision 112 : les relais de 598 S au lieu, la borne de J3-60 (5) à 148 à 154 ; le levier 1 a deux pas,
+// y 68 puis y 66 ; le levier 5 n'a plus que 897 S au-dessus de la base). Forme d'avant (lot L2R) :
+//     assert.deepEqual([p1.action, p1.levier, p1.donnees], ['essai', '1', { brecheC: 68, richesseG3: 20, relais: 0 }]);
+//     const p2 = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent)]);
+//     assert.deepEqual([p2.action, p2.levier, p2.donnees], ['essai', '2', { brecheC: 68, richesseG3: 25, relais: 0 }]);
+//     const p3 = prochainEssai([essai(DONNEES_BASE, sansG3), essai(p1.donnees, sansG3)]);
+//     assert.deepEqual([p3.action, p3.levier, p3.donnees], ['essai', '5', { brecheC: 68, richesseG3: 20, relais: 299 }]);
+//     (puis 598, puis 897, puis le levier 3) ; après le levier 2 :
+//     assert.deepEqual([p4.action, p4.levier, p4.donnees], ['essai', '5', { brecheC: 68, richesseG3: 25, relais: 299 }]);
+test('verif-dedale (5) : le levier suivant — 1 (brèche C, y 68 puis 66), puis 2 (G3) si r < 0,4 alors que G3 est tenu, puis 5 (relais à 897 S), puis 3 (directeur) ; J3-73 qui manque : levier 4 (directeur, décision 38) ; tenu ; au plus 8 essais', () => {
   const essai = (donnees, lignes) => ({ donnees, verdict: verdictDedale(lignes) });
   const tenu = serie('complet', [1, 10], () => gagnee(6000, 0.5));
   assert.equal(prochainEssai([essai(DONNEES_BASE, tenu)]).action, 'tenu');
   const lent = serie('complet', [1, 10], g => (g === 3 ? {} : gagnee(6000, 0.3)));
   const p1 = prochainEssai([essai(DONNEES_BASE, lent)]);
-  assert.deepEqual([p1.action, p1.levier, p1.donnees], ['essai', '1', { brecheC: 68, richesseG3: 20, relais: 0 }]);
+  assert.deepEqual([p1.action, p1.levier, p1.donnees], ['essai', '1', { brecheC: 68, richesseG3: 20, relais: 598 }]);
   // une sortie après 11:00, toutes gagnées : le levier 1 aussi (§ 3.5)
   const tard = serie('complet', [1, 10], g => gagnee(g === 5 ? 6800 : 6000, 0.5));
   assert.equal(prochainEssai([essai(DONNEES_BASE, tard)]).levier, '1');
-  const p2 = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent)]);
-  assert.deepEqual([p2.action, p2.levier, p2.donnees], ['essai', '2', { brecheC: 68, richesseG3: 25, relais: 0 }]);
-  // G3 jamais tenu : le levier 2 ne s'applique pas, le suivant est le 3, une règle
+  const p1b = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent)]);
+  assert.deepEqual([p1b.action, p1b.levier, p1b.donnees], ['essai', '1', { brecheC: 66, richesseG3: 20, relais: 598 }], 'le second pas du levier 1, dans la borne rouverte');
+  const p2 = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent), essai(p1b.donnees, lent)]);
+  assert.deepEqual([p2.action, p2.levier, p2.donnees], ['essai', '2', { brecheC: 66, richesseG3: 25, relais: 598 }]);
+  // G3 jamais tenu : le levier 2 ne s'applique pas, le suivant est le 5 (897 S : la base en porte 598), puis le 3
   const sansG3 = lent.map(l => ({ ...l, g3: { ticTenu: null } }));
-  // G3 jamais tenu : le levier 2 ne s'applique pas, le suivant est le 5 (relais : 299, puis 598, puis 897 S), puis le 3
-  const p3 = prochainEssai([essai(DONNEES_BASE, sansG3), essai(p1.donnees, sansG3)]);
-  assert.deepEqual([p3.action, p3.levier, p3.donnees], ['essai', '5', { brecheC: 68, richesseG3: 20, relais: 299 }]);
-  const p3b = prochainEssai([essai(DONNEES_BASE, sansG3), essai(p1.donnees, sansG3), essai(p3.donnees, sansG3)]);
-  assert.deepEqual([p3b.action, p3b.levier, p3b.donnees.relais], ['essai', '5', 598]);
-  const p3c = prochainEssai([essai(DONNEES_BASE, sansG3), essai(p1.donnees, sansG3), essai(p3.donnees, sansG3), essai(p3b.donnees, sansG3)]);
-  assert.deepEqual([p3c.action, p3c.levier, p3c.donnees.relais], ['essai', '5', 897]);
-  const p3d = prochainEssai([essai(DONNEES_BASE, sansG3), essai(p1.donnees, sansG3), essai(p3.donnees, sansG3), essai(p3b.donnees, sansG3), essai(p3c.donnees, sansG3)]);
+  const p3 = prochainEssai([essai(DONNEES_BASE, sansG3), essai(p1.donnees, sansG3), essai(p1b.donnees, sansG3)]);
+  assert.deepEqual([p3.action, p3.levier, p3.donnees], ['essai', '5', { brecheC: 66, richesseG3: 20, relais: 897 }]);
+  assert.match(p3.raison, /pas 41, 76, 109/);
+  const p3d = prochainEssai([essai(DONNEES_BASE, sansG3), essai(p1.donnees, sansG3), essai(p1b.donnees, sansG3), essai(p3.donnees, sansG3)]);
   assert.deepEqual([p3d.action, p3d.levier], ['directeur', '3 (directeur)']);
   assert.match(p3d.raison, /prix d'un pas du cœur/);
   // après le levier 2, le levier 5 (avant le 3)
-  const p4 = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent), essai(p2.donnees, lent)]);
-  assert.deepEqual([p4.action, p4.levier, p4.donnees], ['essai', '5', { brecheC: 68, richesseG3: 25, relais: 299 }]);
+  const p4 = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent), essai(p1b.donnees, lent), essai(p2.donnees, lent)]);
+  assert.deepEqual([p4.action, p4.levier, p4.donnees], ['essai', '5', { brecheC: 66, richesseG3: 25, relais: 897 }]);
   // J3-73 qui manque, quel que soit J3-68 : levier 4
   const sort = [...tenu, ...serie('sansDeplacer', [1, 20], g => (g === 2 ? { coeurDepart: { rayon2Max: 1800, sortie: 5000, mort: null } } : {}))];
   const p5 = prochainEssai([essai(DONNEES_BASE, sort)]);
@@ -311,12 +392,14 @@ test('verif-dedale (6) : la ligne de commande — --verdict (code 0, puis 1 sur 
     const ok = spawnSync(process.execPath, [OUTIL, '--verdict', f], { encoding: 'utf8' });
     assert.equal(ok.status, 0, ok.stdout + ok.stderr);
     assert.equal(JSON.parse(ok.stdout).tient.j368, true);
+    assert.deepEqual(JSON.parse(ok.stdout).seuil112.absents, ['sansDeplacer', 'autoCoupe', 'novice'], '(lot L2D) le seuil de la décision 112 (e), publié');
     const deux = spawnSync(process.execPath, [OUTIL, '--verdict', f, g], { encoding: 'utf8' });
     assert.equal(deux.status, 1, 'le bras (c) de J3-73 manque (graine 5)');
     assert.deepEqual(JSON.parse(deux.stdout).manques, ['J3-73 c']);
     const lg = spawnSync(process.execPath, [OUTIL, '--longueurs'], { encoding: 'utf8' });
     assert.equal(lg.status, 0);
-    assert.deepEqual(lg.stdout.trim().split('\n').map(x => JSON.parse(x)), [{ brecheC: 70, l0: 151 }, { brecheC: 68, l0: 150 }]);
+    // (lot L2D : le second pas du levier 1. Forme d'avant : [{ brecheC: 70, l0: 151 }, { brecheC: 68, l0: 150 }])
+    assert.deepEqual(lg.stdout.trim().split('\n').map(x => JSON.parse(x)), [{ brecheC: 70, l0: 151 }, { brecheC: 68, l0: 150 }, { brecheC: 66, l0: 148 }]);
     const inconnue = spawnSync(process.execPath, [OUTIL, '--variante', 'inerte', '--inconnue'], { encoding: 'utf8' });
     assert.equal(inconnue.status, 2);
     assert.match(inconnue.stderr, /option inconnue --inconnue/);
@@ -387,4 +470,23 @@ test('verif-dedale (7) bis : la durée de la fenêtre de r (J3-74) compte les ti
   assert.equal(t.fin, l.ticSortie);
   assert.equal(t.secondes, (t.fin - t.debut - 1) / 10, `fenêtre ${t.debut} → ${t.fin} : ${t.secondes} s`);
   assert.ok(Math.abs(t.r - t.preleve / t.secondes) < 1e-12);
+});
+
+// Lot L2D (décision 112 e ; m2 de contre-l2r.md, l'essai de valeur des culs-de-sac) : la ligne porte b1 et b2 tenus (premier
+// tic aux fins de pouls, tenu à la fin) et la fin du lieu ; `brut` joue le lieu tel quel (sans donneesEssai). b2 posé sous la
+// goutte, en (62, 67) : tenu dès la fin du premier pouls ; b1, au loin, jamais. Lire le gisement d'à côté (g au lieu de
+// g + 1, mutation B1c) rendrait b1 tenu (G0) et b2 jamais (b1).
+test('verif-dedale (8) : la ligne porte les culs-de-sac (b1, b2 : premier tic tenu, tenu à la fin) et la fin ; un lieu brut est joué tel quel', () => {
+  const lieu = lieuDedale(), b2 = lieu.gisements.find(g => g.numero === 2);
+  b2.x = 62; b2.y = 67;
+  const l = jouerDedale({ graine: 1, variante: 'inerte', lieu, duree: 130, brut: true });
+  assert.deepEqual(l.culsDeSac, { b1: null, b2: 60, b1Fin: false, b2Fin: true });
+  assert.equal(l.fin, 7200);
+  // brut : les données d'essai ne s'appliquent pas (la brèche C d'un lieu brut reste où elle est)
+  const autre = lieuDedale(); autre.murs.anneaux[2].breches[0] = { x0: 96, y0: 64, x1: 106, y1: 68 };
+  assert.equal(jouerDedale({ graine: 1, variante: 'inerte', lieu: autre, duree: 10 }).l0, 151, 'sans brut, les données d\'essai remettent la brèche à y 70');
+  const b = jouerDedale({ graine: 1, variante: 'inerte', lieu: autre, duree: 10, brut: true });
+  assert.equal(b.l0, 146, 'brut : la brèche à y 64, L0 146');
+  const base = jouerDedale({ graine: 1, variante: 'inerte', duree: 130 });
+  assert.deepEqual(base.culsDeSac, { b1: null, b2: null, b1Fin: false, b2Fin: false });
 });

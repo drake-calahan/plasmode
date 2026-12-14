@@ -212,14 +212,19 @@ test('J3-60 (1) et (8), Le dédale : dedale.json se charge aux graines 1 et 2 (m
   assert.notEqual(e[0], e[1]);
 });
 
-test('J3-60 (5), Le dédale : le plus court chemin à pied du départ au premier pas hors du disque de rayon 42 vaut 151 pas (borne 150 à 158), en (103, 72) ; repères du § 3.5 (b1 30, b2 81, G3 158, G5 202, G4 221, G6 263)', async () => {
+// Refondu au lot L2D (décision 112 a et b : la borne de J3-60 (5) devient « L0 adopté ± 3 », soit 148 à 154 pas pour L0
+// 151 ; b1 et b2 au bord du chemin, G3 dans le dédale, trois relais de 598 S sur le chemin). Forme d'avant : le nom
+// « … vaut 151 pas (borne 150 à 158), en (103, 72) ; repères du § 3.5 (b1 30, b2 81, G3 158, G5 202, G4 221, G6 263) », et
+//     assert.ok(l0 >= 150 && l0 <= 158, `L0 ${l0} (150 à 158)`);
+//     const attendu = { 0: 0, 1: 30, 2: 81, 3: 158, 4: 221, 5: 202, 6: 263 };
+test('J3-60 (5), Le dédale : le plus court chemin à pied du départ au premier pas hors du disque de rayon 42 vaut 151 pas (borne : L0 adopté ± 3, 148 à 154, décision 112 a), en (103, 72) ; repères de la refonte L2D (b1 22, b2 64, relais 41, 76, 109, G3 128, G5 202, G4 221, G6 263)', async () => {
   const { longueursSortie } = await import('../src/logique/lieux/objectifs-acte2.js');
   const d = lireJSON('dedale'), m = chargerLieu(d, { graine: 1 }), L = m.L;
   assert.deepEqual(d.objectif, { type: 'sortie', zone: { cx: 62, cy: 62, rayon: 42 } });
   assert.deepEqual(d.objectifVariante, { type: 'sortie', zone: { cx: 62, cy: 62, rayon: 42 }, avant: 6300 });
-  const l0 = longueursSortie(m, d.objectif.zone)[d.depart.y * L + d.depart.x];
-  assert.ok(l0 >= 150 && l0 <= 158, `L0 ${l0} (150 à 158)`);
-  assert.equal(l0, 151, 'le script du § 3.5');
+  const ls = longueursSortie(m, d.objectif.zone), l0 = ls[d.depart.y * L + d.depart.x];
+  assert.ok(l0 >= 148 && l0 <= 154, `L0 ${l0} (148 à 154)`);
+  assert.equal(l0, 151, 'le script du § 3.5, la géométrie gardée par la refonte');
   // la même mesure par un parcours depuis le départ : le premier pas hors du disque, et sa cellule
   const p = PAS_DEDALE(m, d.depart.x, d.depart.y);
   let best = Infinity, cel = -1;
@@ -230,14 +235,22 @@ test('J3-60 (5), Le dédale : le plus court chemin à pied du départ au premier
   }
   assert.equal(best, 151);
   assert.deepEqual([cel % L, (cel / L) | 0], [103, 72]);
-  const attendu = { 0: 0, 1: 30, 2: 81, 3: 158, 4: 221, 5: 202, 6: 263 };
+  const attendu = { 0: 0, 1: 22, 2: 64, 3: 128, 4: 221, 5: 202, 6: 263, 7: 41, 8: 76, 9: 109 };
   for (const g of d.gisements) assert.equal(p[g.y * L + g.x], attendu[g.numero], `gisement ${g.numero} : ${p[g.y * L + g.x]} pas`);
+  // G3 et les relais 7 et 9 sur le chemin (pas + longueur de sortie = L0), le relais 8 à 2 pas de plus ; b1 et b2, des
+  // culs-de-sac ouverts sur lui (14 et 9 pas de détour : ils ne mènent pas à la sortie)
+  const detour = n => { const g = d.gisements.find(x => x.numero === n); return p[g.y * L + g.x] + ls[g.y * L + g.x] - l0; };
+  assert.deepEqual([3, 7, 8, 9, 1, 2].map(detour), [0, 0, 2, 0, 14, 9]);
 });
 
-test('J3-60 (6), Le dédale : chaque gisement est dans la boîte, son disque de rayon 2 est libre de mur (13 cellules) ; quantités du § 3.5 (299, 1 404 et 988 S)', () => {
+// Refondu au lot L2D (décision 112 b : les relais du levier 5 au lieu, gisements 7 à 9 de 598 S). Forme d'avant :
+//     const quantite = { 0: 299, 1: 299, 2: 299, 3: 1404, 4: 988, 5: 988, 6: 988 }, richesse = { 3: 20 };
+//     assert.deepEqual(d.gisements.map(g => g.numero), [0, 1, 2, 3, 4, 5, 6]);
+// et le nom « … quantités du § 3.5 (299, 1 404 et 988 S) ».
+test('J3-60 (6), Le dédale : chaque gisement est dans la boîte, son disque de rayon 2 est libre de mur (13 cellules) ; quantités du § 3.5 (299, 1 404 et 988 S) et des relais de la refonte L2D (598 S)', () => {
   const d = lireJSON('dedale'), m = chargerLieu(d, { graine: 1 }), L = m.L;
-  const quantite = { 0: 299, 1: 299, 2: 299, 3: 1404, 4: 988, 5: 988, 6: 988 }, richesse = { 3: 20 };
-  assert.deepEqual(d.gisements.map(g => g.numero), [0, 1, 2, 3, 4, 5, 6]);
+  const quantite = { 0: 299, 1: 299, 2: 299, 3: 1404, 4: 988, 5: 988, 6: 988, 7: 598, 8: 598, 9: 598 }, richesse = { 3: 20 };
+  assert.deepEqual(d.gisements.map(g => g.numero), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   for (const g of d.gisements) {
     let cellules = 0;
     for (let y = g.y - g.rayon; y <= g.y + g.rayon; y++) for (let x = g.x - g.rayon; x <= g.x + g.rayon; x++) {
