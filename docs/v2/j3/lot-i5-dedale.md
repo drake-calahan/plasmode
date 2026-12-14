@@ -250,6 +250,9 @@ sous charge ; le chemin reste au banc.)*
 ## 8. Non fait
 
 - Captures de la carte de titre, du carnet et de la carte de fin : aucun navigateur au conteneur dans ce lot (B1, B2).
+  *(Note de correction, lot L2-5, décision 119 j, n2 de la seconde contre-épreuve : la phrase est fausse. Le conteneur a
+  un navigateur, Chromium sans tête par `tools/conteneur.mjs`, comme le rectifie le § 10.3. Les captures n'ont pas été
+  prises à ce lot ; L2-5 les prend (décision 119 i, `docs/v2/j3/lot-l2-5.md`).)*
 - La page qui s'ouvre au cul-de-sac (C1), les lignes communes du laborantin (point 8), la ligne de J3-89 (point 9).
 - La reprise et le conteneur de sauvegarde de l'acte II, la carte de fin de l'acte II, le passage de La lampe à Carmin
   (J3-99, I5-etau).
