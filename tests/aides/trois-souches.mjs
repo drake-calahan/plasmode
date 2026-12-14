@@ -27,6 +27,7 @@
 // - les actions sur une autre rivale, par genre (`surRivaleParGenre`), et les candidats de Morsure et de coupe étrangère
 //   par cible (`candidats`), relus par candidatsRivale après chaque décision, sur l'état d'après (la relecture ne change
 //   rien au monde : mêmes empreintes qu'une partie sans relecture, rapport lot-r1.md § 8) ;
+// - le Front commun (lot R5) : ses entrées et sorties publiées, et les décisions prises quand il est actif ;
 // - l'empreinte de la suite des décisions (FNV-1a 32 bits sur les entiers de sortie) et celle du monde à la fin.
 // Lancée seule : node tests/aides/trois-souches.mjs [T] [graine] [cx cy] → une ligne JSON (deux processus comparés par le
 // test).
@@ -81,6 +82,8 @@ export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false 
     // candidats de Morsure et de coupe étrangère : sur le joueur, sur une autre rivale ; décisions qui en ont un sur une
     // autre rivale
     candidats: { morsureJoueur: 0, morsureRivale: 0, coupeJoueur: 0, coupeRivale: 0, decisionsSurRivale: 0 },
+    // le Front commun (lot R5, J3-24) : entrées et sorties publiées, décisions prises sous le Front commun actif
+    frontCommun: { entrees: 0, sorties: 0, decisionsActif: 0 },
   };
   const st = monde.etatJ2.sansTache, lus = [0, 0];
   // la cellule (x, y) est-elle hors de la vue de org ? (un gisement : révélé ou non)
@@ -95,7 +98,9 @@ export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false 
     script.tic();
     const decide = monde.tic % 10 === PHASE_RIVALES, tic = monde.tic;
     avancer(monde);
+    for (const e of monde.evenements) if (e.type === 'frontCommun' && e.tic === tic) { if (e.actif === 1) r.frontCommun.entrees++; else r.frontCommun.sorties++; }
     if (!decide) continue;
+    if (monde.etatJ2.frontCommun.actif === 1) r.frontCommun.decisionsActif++;
     const s = monde.travail.decisionRivale;
     ecrireTrame(E, 0);
     const fe = E.places[0].feuilles;

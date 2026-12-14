@@ -781,7 +781,13 @@ function jouerAPart(T, graine) {
 // est désormais posée par marquerRivale (vraie Carmin, 30 tics) ; la Morsure sur une autre rivale devient « au moins une
 // action sur une autre rivale » (Morsure, coupe étrangère ou sort), et une passe sur les graines 1 à 4 exige, à chaque
 // graine, des candidats sur une autre rivale (décision 102 h). La vie des trois souches reste exigée à la graine 1 ; à la
-// graine 4, Carmin meurt avant 6 000 tics (rapport lot-r5.md). Refondu d'abord après la contre-épreuve de R1 (contre-r1.md,
+// graine 4, Carmin meurt avant 6 000 tics (rapport lot-r5.md). Puis, au même lot, avec le Front commun (J3-24) : à la
+// graine 1, le joueur tient plus de 53,33 % des cellules, le Front commun entre et multiplie par 0,25 l'U des candidats sur
+// une autre rivale ; aucune action ne part plus sur une autre rivale à cette graine (13 Morsures et 2 coupes sans le Front
+// commun, 0 avec, rapport lot-r5.md). Forme d'avant, à la graine 1 :
+//   assert.ok(surRivale >= 1, `actions (Morsure, coupe, sort) sur une autre rivale : …`);
+// L'essai exige désormais, à la graine 1, que le Front commun soit entré, et la passe des graines 1 à 4 exige au moins une
+// action sur une autre rivale en tout. Refondu d'abord après la contre-épreuve de R1 (contre-r1.md,
 // D1) : la goutte de Carmin était en (60, 100), loin d'Azur, et `horsVue` ne regardait ni l'Appel d'étendue, ni l'Appel de
 // flair, ni la Poussée. Mutation qui doit le faire échouer : N9 de tools/sondes/mutations-r1.mjs.
 test('J3-23 (a) : 6 000 tics à trois souches — feuille (champ 25) à chaque décision, décisions identiques entre deux processus, aucune action hors de la vue de la rivale', async () => {
@@ -796,13 +802,14 @@ test('J3-23 (a) : 6 000 tics à trois souches — feuille (champ 25) à chaque d
   // la partie éprouve les trois souches : candidats de Morsure sur une autre rivale, et des actions qui partent
   assert.ok(a.candidats.morsureRivale > 0, `candidats de Morsure sur une autre rivale : ${JSON.stringify(a.candidats)}`);
   assert.ok(a.candidats.decisionsSurRivale > 0, `décisions avec un candidat sur une autre rivale : ${JSON.stringify(a.candidats)}`);
-  const surRivale = [G.morsure, G.coupeEtrangere, G.sort].reduce((t, g) => t + (a.surRivaleParGenre[g] ?? 0), 0);
-  assert.ok(surRivale >= 1, `actions (Morsure, coupe, sort) sur une autre rivale : ${JSON.stringify(a.surRivaleParGenre)}`);
+  assert.ok(a.frontCommun.entrees >= 1 && a.frontCommun.decisionsActif > 0, `le Front commun entre : ${JSON.stringify(a.frontCommun)}`);
   assert.ok(a.cellules.every(n => n > 0), `les trois souches vivent à la fin : ${a.cellules}`);
 });
 
 // Décision 102 (h) : la scène de la vraie Carmin, graines 1 à 4 — à chaque graine, des candidats sur une autre rivale
-// (Morsure ou coupe étrangère) et des décisions qui en ont ; feuilles justes et rien hors de la vue de la rivale.
+// (Morsure ou coupe étrangère) et des décisions qui en ont ; feuilles justes et rien hors de la vue de la rivale ; et, sur
+// les quatre graines, au moins une action (Morsure, coupe étrangère, sort) sur une autre rivale (venue de l'essai de la
+// graine 1 ci-dessus, avec le Front commun).
 test('J3-23 (a), décision 102 (h) : graines 1 à 4, la vraie Carmin a des candidats sur une autre rivale à chaque graine', async () => {
   const parties = [];
   for (const paire of [[1, 2], [3, 4]]) parties.push(...await Promise.all(paire.map(g => jouerAPart(6000, g))));
@@ -814,6 +821,8 @@ test('J3-23 (a), décision 102 (h) : graines 1 à 4, la vraie Carmin a des candi
     assert.equal(a.feuillesFausses, 0, `graine ${g} : ${JSON.stringify(a.feuillesDetail)}`);
     assert.equal(a.horsVue, 0, `graine ${g} : ${JSON.stringify(a.horsVueDetail)}`);
   });
+  const surRivale = parties.reduce((t, a) => t + [G.morsure, G.coupeEtrangere, G.sort].reduce((u, g) => u + (a.surRivaleParGenre[g] ?? 0), 0), 0);
+  assert.ok(surRivale >= 1, `actions sur une autre rivale, graines 1 à 4 : ${JSON.stringify(parties.map(a => a.surRivaleParGenre))}`);
 });
 
 // Carmin tient à merci un cœur d'Azur (2) et un cœur du joueur (1) au même tic : le sort porte sur le joueur, premier
