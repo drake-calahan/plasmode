@@ -39,6 +39,8 @@ import { SCRIPTES, creerScripteLieu, jouerScripte } from '../tools/automates/scr
 import { creerPartie, prendreTrame, rendreTrame, mondeDe, avancerPartie, evenements } from '../src/jeu/partie.js';
 import { longueursSortie } from '../src/logique/lieux/objectifs-acte2.js';
 import { lieuDedale } from '../tools/verif-dedale.mjs';
+import * as PD from '../src/interface/automates/politique-dedale.js';
+import { REGLAGES } from '../src/logique/parametres.js';
 
 const lecteur = creerLecteur();
 
@@ -253,4 +255,141 @@ test('politique-dedale (8) : graine 1, 1 900 tics — décisions au tic 0 et aux
   const coupes = a.scripte.decisions.filter(d => d.commandes.some(k => k.type === 'couper'));
   assert.deepEqual(coupes.map(d => d.tic), [1799]);
   assert.ok(!types(a).includes('deplacerCoeur'));
+});
+
+// ---------------------------------------------------------------- lot L2R (décision 108 f : mineurs m1 et m3 de contre-l2-2.md)
+
+// m1 : le déclencheur des 100 pas de l'étape 4, sur un couloir où l0 > 100 (mutations A4 « l0 − L > 100 » et A4b « le
+// déclencheur ôté » de contre-l2-2.md, qui survivaient : le couloir des essais d'avant a l0 = 28). Un couloir de 120 × 10,
+// le cœur en (2, 4), le disque (2, 4, 110) : la sortie la plus proche à 110 pas.
+const LW = 120, LH = 10, LN = LW * LH, LZ = { cx: 2, cy: 4, rayon: 110 };
+function longCouloir(tic, x1, o = {}) {
+  const p = new Uint8Array(LN);
+  for (let x = 0; x < LW; x++) { p[x] = 255; p[(LH - 1) * LW + x] = 255; }
+  for (let y = 0; y < LH; y++) { p[y * LW] = 255; p[y * LW + LW - 1] = 255; }
+  for (let x = 1; x <= x1; x++) p[4 * LW + x] = 1;
+  for (const [x, y] of [[1, 3], [2, 3], [3, 3], [1, 5], [2, 5], [3, 5]]) p[y * LW + x] = 1;
+  return fabriquerTrame({ W: LW, H: LH, tic, proprio: p, coeurs: [{ x: 2, y: 4 }], jetons: { libres: 3 }, ...o });
+}
+function deciderLong(m, tic, x1, o) {
+  const v = lecteur.lire(longCouloir(tic, x1, o)), s = [];
+  politiqueDedale(v, distancesCorps(v, new Int32Array(LN)), s, m);
+  return s.map(c => ({ ...c }));
+}
+
+test('politique-dedale (4) ter : le déclencheur des 100 pas — une cellule du corps reliée au cœur à l0 − L = 100 déclenche le deplacerCoeur avant le tic 1 799 ; à 99, rien (m1 de contre-l2-2.md)', () => {
+  const m = creerMemoireDedale({ zone: LZ });
+  deciderLong(m, 0, 4);
+  assert.ok(m.l0 > SEUIL_DEPLACER, `l0 ${m.l0}`);
+  const L = m.longueur, x100 = Array.from({ length: LW }, (_, x) => x).find(x => L[4 * LW + x] === m.l0 - SEUIL_DEPLACER);
+  assert.ok(x100 > 2, `la cellule à 100 pas : x ${x100}`);
+  assert.deepEqual(seuls(deciderLong(m, 59, x100 - 1), 'deplacerCoeur'), [], 'à 99 pas, au tic 59 : rien');
+  assert.deepEqual(seuls(deciderLong(m, 119, x100), 'deplacerCoeur'), [deplacer(x100, 4)], 'à 100 pas, au tic 119 : le cœur part');
+});
+
+// m3 : le remplacer de l'étape 2 (mutation O2 de contre-l2-2.md, l'épingle la plus récente relevée au lieu de la plus
+// ancienne, qui survivait). Sans jeton libre, les deux points voulus du couloir ((30, 4) puis (33, 1), essai (2) bis) et
+// trois épingles hors des points : la plus ancienne est relevée pour le premier point, la suivante pour le second (une
+// épingle n'est relevée qu'une fois par décision) ; une épingle sur un point voulu est gardée.
+test('politique-dedale (2) ter : sans jeton libre, remplacer relève l\'épingle la plus ancienne qui ne sert aucun point voulu, une épingle par point (m3 de contre-l2-2.md)', () => {
+  const m = creerMemoireDedale({ zone: ZC });
+  const epingles = [
+    { numero: 4, x: 12, y: 20, type: 'etendue', t0: 300 },
+    { numero: 5, x: 14, y: 20, type: 'etendue', t0: 100 },
+    { numero: 6, x: 16, y: 20, type: 'etendue', t0: 200 },
+  ];
+  const s = decider(m, { tic: 0, corps: [...BLOB, ...rangee(3, 7)], epingles, jetons: { libres: 0 } });
+  assert.deepEqual(seuls(s, 'remplacer'), [{ type: 'remplacer', epingle: 5, x: 30, y: 4 }, { type: 'remplacer', epingle: 6, x: 33, y: 1 }]);
+  const g = creerMemoireDedale({ zone: ZC });
+  const s2 = decider(g, { tic: 0, corps: [...BLOB, ...rangee(3, 7)], epingles: [{ numero: 5, x: 30, y: 4, type: 'etendue', t0: 10 }, ...epingles.slice(0, 1)], jetons: { libres: 0 } });
+  assert.deepEqual(seuls(s2, 'remplacer'), [{ type: 'remplacer', epingle: 4, x: 33, y: 1 }], 'l\'épingle du premier point est gardée');
+});
+
+// ---------------------------------------------------------------- lot L2R (décision 108 a : la marche économe, options)
+
+// Les quatre morceaux de la marche économe, options du Scripté (faux par défaut : le Scripté complet de L2-2 est inchangé
+// tant qu'aucun échelon n'est adopté) ; la sonde du lot (tools/sondes/dedale-l2.mjs, --scripte) les joue seuls puis ensemble.
+// Sur le couloir : le déclencheur de l'étape 4 au tic 1 799, le cœur en (5, 12), le corps jusqu'en (16, 12). Le tableau de
+// bord (champ 29) porte la Curiosité (colonne 21) et φC (colonne 22).
+const tableauBord = (curiosite = 1, phiC = 0.6) => { const t = new Array(24).fill(0); t[21] = curiosite; t[22] = phiC; return t; };
+const avecTb = (curiosite = 1, phiC = 0.6) => ({ j2: { tableauBord: tableauBord(curiosite, phiC) } });
+const CORPS16 = [...BLOB, ...rangee(3, 16)];
+
+test('politique-dedale (9) : la marche économe — options remplir, sansGrandir, traine, garde (faux par défaut, booléens) ; PART_REMPLIR 0,9, DUREE_REMPLIR 600, GARDE_BASSE le φC le plus bas de REGLAGES.garde', () => {
+  const m = creerMemoireDedale();
+  assert.deepEqual([m.remplir, m.sansGrandir, m.traine, m.garde], [false, false, false, false]);
+  for (const n of ['remplir', 'sansGrandir', 'traine', 'garde']) {
+    assert.throws(() => creerMemoireDedale({ [n]: 1 }), RangeError, n);
+    assert.equal(creerMemoireDedale({ [n]: true })[n], true, n);
+  }
+  assert.deepEqual([PD.PART_REMPLIR, PD.DUREE_REMPLIR], [0.9, 600]);
+  assert.equal(PD.GARDE_BASSE, Math.min(...REGLAGES.garde));
+});
+
+test('politique-dedale (10) : garde — au déclencheur de l\'étape 4, regler { garde } vers le φC le plus bas, une fois, si le cran n\'y est pas ; le cœur part au même tic', () => {
+  const m = memoireCouloir({ garde: true });
+  assert.deepEqual(seuls(decider(m, { tic: 1739, corps: CORPS16, ...avecTb() }), 'regler'), [], 'avant le déclencheur');
+  const s = decider(m, { tic: 1799, corps: CORPS16, ...avecTb() });
+  assert.deepEqual(seuls(s, 'regler'), [{ type: 'regler', parametre: 'garde', valeur: PD.GARDE_BASSE }]);
+  assert.deepEqual(seuls(s, 'deplacerCoeur'), [deplacer(16, 12)]);
+  assert.deepEqual(seuls(decider(m, { tic: 1859, corps: [...BLOB, ...rangee(3, 18)], coeur: [16, 12], ...avecTb() }), 'regler'), [], 'une fois');
+  const b = memoireCouloir({ garde: true });
+  assert.deepEqual(seuls(decider(b, { tic: 1799, corps: CORPS16, ...avecTb(1, PD.GARDE_BASSE) }), 'regler'), [], 'le cran y est déjà');
+  const sans = memoireCouloir();
+  assert.deepEqual(seuls(decider(sans, { tic: 1799, corps: CORPS16, ...avecTb() }), 'regler'), [], 'sans l\'option');
+});
+
+test('politique-dedale (11) : remplir — au déclencheur, les épingles d\'étendue rappelées (pas celle d\'un gisement) et la Curiosité à 0, le cœur gardé ; puis, au trésor de 0,9 × plafond ou après 600 tics, la Curiosité d\'avant et le départ', () => {
+  const epingles = [{ numero: 1, x: 20, y: 12, type: 'etendue', t0: 900 }, { numero: 2, x: 20, y: 14, type: 'gisement', t0: 950 }];
+  const coeurT = t => ({ coeurs: [{ x: 5, y: 12, tresor: [t, 0, 0], plafond: [120, 60, 0] }] });
+  const m = memoireCouloir({ remplir: true });
+  const s = decider(m, { tic: 1799, corps: CORPS16, epingles, ...coeurT(10), ...avecTb() });
+  assert.deepEqual(seuls(s, 'rappeler'), [{ type: 'rappeler', epingle: 1 }], 'l\'épingle d\'étendue seule');
+  assert.deepEqual(seuls(s, 'regler'), [{ type: 'regler', parametre: 'curiosite', valeur: 0 }]);
+  assert.deepEqual(seuls(s, 'deplacerCoeur'), [], 'le trésor se remplit d\'abord');
+  assert.deepEqual(s.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue'), [], 'aucun Appel d\'étendue');
+  const t1 = decider(m, { tic: 1859, corps: CORPS16, ...coeurT(107), ...avecTb(0) });
+  assert.deepEqual([seuls(t1, 'deplacerCoeur'), seuls(t1, 'regler'), t1.filter(c => c.typeAppel === 'etendue')], [[], [], []], 'sous 0,9 × 120 S');
+  const t2 = decider(m, { tic: 1919, corps: CORPS16, ...coeurT(108), ...avecTb(0) });
+  assert.deepEqual(seuls(t2, 'regler'), [{ type: 'regler', parametre: 'curiosite', valeur: 1 }]);
+  assert.deepEqual(seuls(t2, 'deplacerCoeur'), [deplacer(16, 12)]);
+  // le trésor ne monte pas : le départ 600 tics après le déclencheur
+  const d = memoireCouloir({ remplir: true });
+  decider(d, { tic: 1799, corps: CORPS16, ...coeurT(0), ...avecTb() });
+  assert.deepEqual(seuls(decider(d, { tic: 2339, corps: CORPS16, ...coeurT(5), ...avecTb(0) }), 'deplacerCoeur'), [], 'à 540 tics');
+  assert.deepEqual(seuls(decider(d, { tic: 2399, corps: CORPS16, ...coeurT(5), ...avecTb(0) }), 'deplacerCoeur'), [deplacer(16, 12)], 'à 600 tics');
+});
+
+test('politique-dedale (12) : traine — pendant la marche, rendre une structure derrière le cœur de plus que sa longueur + 2, une fois ; pas une plus proche ; pas une derrière laquelle un gisement tenu non vide est ; rien avant la marche', () => {
+  const m = memoireCouloir({ traine: true });
+  const structures = [{ numero: 7, t: 'tronc', x: 6, y: 12, longueur: 5 }, { numero: 8, t: 'tronc', x: 12, y: 12, longueur: 5 }];
+  assert.deepEqual(seuls(decider(m, { tic: 1739, corps: CORPS16, structures }), 'rendre'), [], 'avant la marche');
+  decider(m, { tic: 1799, corps: CORPS16, structures });
+  const L = m.longueur, l = (x, y) => L[y * W + x];
+  assert.ok(l(6, 12) - l(16, 12) > 5 + 2 && !(l(12, 12) - l(16, 12) > 5 + 2), 'la géométrie de l\'essai');
+  const corps = [...BLOB, ...rangee(3, 20)];
+  assert.deepEqual(seuls(decider(m, { tic: 1859, corps, coeur: [16, 12], structures }), 'rendre'), [{ type: 'rendre', structure: 7 }]);
+  assert.deepEqual(seuls(decider(m, { tic: 1919, corps, coeur: [16, 12], structures }), 'rendre'), [], 'une fois');
+  const g = memoireCouloir({ traine: true });
+  decider(g, { tic: 1799, corps: CORPS16, structures });
+  const gisements = [{ numero: 0, x: 4, y: 12, reste: 50, tenu: 1 }];
+  assert.deepEqual(seuls(decider(g, { tic: 1859, corps, coeur: [16, 12], structures, gisements }), 'rendre'), [], 'un gisement tenu non vide derrière');
+  const vide = memoireCouloir({ traine: true });
+  decider(vide, { tic: 1799, corps: CORPS16, structures });
+  assert.deepEqual(seuls(decider(vide, { tic: 1859, corps, coeur: [16, 12], structures, gisements: [{ ...gisements[0], reste: 0 }] }), 'rendre'), [{ type: 'rendre', structure: 7 }], 'un gisement vide ne retient pas');
+  const sans = memoireCouloir();
+  decider(sans, { tic: 1799, corps: CORPS16, structures });
+  assert.deepEqual(seuls(decider(sans, { tic: 1859, corps, coeur: [16, 12], structures }), 'rendre'), [], 'sans l\'option');
+});
+
+test('politique-dedale (13) : sansGrandir — pendant la marche, le front au pas l0 (la sortie), les épingles d\'étendue rappelées ; sans l\'option, gardées', () => {
+  const epingles = [{ numero: 3, x: 30, y: 4, type: 'etendue', t0: 1700 }];
+  const corps = [...BLOB, ...rangee(3, 36)];
+  for (const [o, attendu] of [[{ sansGrandir: true }, [{ type: 'rappeler', epingle: 3 }]], [{}, []]]) {
+    const m = memoireCouloir(o);
+    decider(m, { tic: 1799, corps: CORPS16 });
+    const s = decider(m, { tic: 1859, corps, coeur: [16, 12], epingles });
+    assert.ok(Math.min(...corps.map(([x, y]) => m.longueur[y * W + x])) === 0, 'le front à la sortie');
+    assert.deepEqual(seuls(s, 'rappeler'), attendu, JSON.stringify(o));
+  }
 });

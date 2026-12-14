@@ -1184,3 +1184,47 @@ test('fumée : tools/sondes/dedale-l2.mjs (lot L2) joue le Scripté du Dédale s
   assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'nulle']).status, 2);
   assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--inconnue']).status, 2);
 });
+
+// Décisions 78 (f), 86 (j) et 108 du J3, lot L2R : la sonde du Dédale étendue (tools/sondes/dedale-l2.mjs), dont lot-l2r.md
+// cite les chiffres des échelons a à c. Mineur F5 de contre-l2-2.md : l'essai d'avant lisait le rayon du cœur à 0 (départ)
+// ou par son seul type, si bien que « le rayon lu au carré » passait ; ici le cœur a bougé et la ligne porte rayon2Max, le
+// carré relu de jouerDedale. Options neuves : --scripte (morceaux de la marche économe, listes séparées par « ; »),
+// --variante (complet, sansDeplacer, autoCoupe), --copie et --prix (le prix d'un pas réécrit dans une copie jetable, comme
+// tools/sondes/prix-pas-l2.mjs ; le dépôt refusé). Mutations qui doivent faire échouer l'essai : le rayon lu au carré ;
+// --scripte sans effet ; le prix non écrit dans la copie ; le refus du dépôt ôté ; un morceau inconnu accepté.
+test('fumée : tools/sondes/dedale-l2.mjs (lot L2R) joue les morceaux de la marche économe, les variantes et un prix réécrit dans une copie jetable, et lit le rayon du cœur à la racine', { timeout: 180000 }, () => {
+  const r = noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'relais', '--graines', '1-1', '--duree', '1900', '--scripte', 'aucun;garde']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.scripte, x.variante, x.resume ?? false]), [['aucun', 'complet', false], ['aucun', 'complet', true], ['garde', 'complet', false], ['garde', 'complet', true]]);
+  const [a, , g] = l;
+  for (const x of [a, g]) {
+    assert.ok(x.rayon2Max > 1, `le cœur a bougé (rayon2Max ${x.rayon2Max})`);
+    assert.equal(x.rayonCoeurMax, +Math.sqrt(x.rayon2Max).toFixed(1), 'le rayon est la racine du carré relu');
+    assert.equal(typeof x.rendre3, 'number');
+    assert.equal(typeof x.rendreTraine, 'number');
+    assert.deepEqual(Object.keys(x.tenus), ['b1', 'b2']);
+  }
+  assert.equal(a.commandes.regler, undefined, 'sans morceau, aucun regler');
+  assert.ok(g.commandes.regler >= 1, 'la garde règle φC');
+  for (const k of ['avant7200', 'ticSortieMedian', 'rMoyen', 'coeursSortis', 'rendre3', 'rendreTraine', 'b1Tenu', 'b2Tenu']) assert.ok(k in l[1], k);
+  const s = lignesJson(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'relaisDoubles,relaisDoublesG3', '--graines', '1-1', '--duree', '30', '--scripte', 'econome', '--variante', 'sansDeplacer']));
+  assert.deepEqual(s.filter(x => !x.resume).map(x => [x.donnees, x.scripte, x.variante]), [['relaisDoubles', 'remplir,sansGrandir,traine,garde', 'sansDeplacer'], ['relaisDoublesG3', 'remplir,sansGrandir,traine,garde', 'sansDeplacer']]);
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--scripte', 'voler']).status, 2);
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--variante', 'nulle']).status, 2);
+  const coeur = readFileSync(join(RACINE, 'src/logique/coeur.js'), 'utf8');
+  const d = mkdtempSync(join(tmpdir(), 'dedale-l2r-'));
+  try {
+    for (const x of ['src', 'tools']) cpSync(join(RACINE, x), join(d, x), { recursive: true });
+    cpSync(join(RACINE, 'package.json'), join(d, 'package.json'));
+    const p = noeud(['tools/sondes/dedale-l2.mjs', '--copie', d, '--prix', '1,5', '--donnees', 'base', '--graines', '1-1', '--duree', '60']);
+    assert.equal(p.status, 0, p.stderr);
+    const lp = lignesJson(p);
+    assert.deepEqual(lp.map(x => [x.prix, x.resume ?? false]), [[1.5, false], [1.5, true]]);
+    assert.equal(lp[1].prixAvant, 2);
+    assert.match(readFileSync(join(d, 'src/logique/coeur.js'), 'utf8'), /^export const PRIX_PAS_COEUR = 1\.5;$/m, 'la copie porte le prix');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--copie', RACINE, '--prix', '1']).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--prix', '1']).status, 2, 'un prix sans copie est refusé');
+  assert.equal(readFileSync(join(RACINE, 'src/logique/coeur.js'), 'utf8'), coeur, 'le dépôt est intact');
+});
