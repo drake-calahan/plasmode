@@ -16,6 +16,10 @@ Mode d'emploi :
 
 Au lot L1, aucun lieu de l'acte II n'est livré : les deux tableaux sont vides.
 
+Lot L2D (décision 112, refonte du Dédale) : les clés changées de `dedale.json` sont inscrites au tableau « Recalages »
+avant toute livraison, pour la trace (l'outil ne les juge que pour un lieu livré) ; la colonne « Levier » y nomme la
+partie de la décision 112 (a : culs-de-sac, b : G3) ou le levier 5 (les relais).
+
 Tableau « Leviers » (lot L2, tâche 1) : la tâche de relevé d'un lieu y déclare ses leviers du § 3 de la partie 4, dans
 leur ordre : le numéro (« (directeur) » pour une règle de lieu, § 8.2), les clés de données qu'il change (« — » pour une
 règle), son pas et sa borne, sa condition, la décision. L'outil refuse un levier de données sans clé, un levier directeur
@@ -33,6 +37,15 @@ ligne au tableau « Livraisons » vient de la tâche 2 du lot L2 (Scripté et pa
 
 | Lieu | Levier | Clé | Avant | Après | Essai | Graines | Verdict | Décision |
 |---|---|---|---|---|---|---|---|---|
+| dedale | refonte (112 a) | `gisements[1].x` | 70 | 84 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 a) | `gisements[1].y` | 44 | 58 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 a) | `gisements[2].x` | 40 | 31 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 a) | `gisements[2].y` | 84 | 66 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 b) | `gisements[3].x` | 110 | 90 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 b) | `gisements[3].y` | 72 | 49 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | 5 | `gisements[7]` | absent | { numero 7, (54, 77), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | 5 | `gisements[8]` | absent | { numero 8, (36, 45), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | 5 | `gisements[9]` | absent | { numero 9, (71, 32), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
 
 ## Leviers
 
