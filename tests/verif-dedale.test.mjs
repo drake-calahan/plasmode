@@ -22,6 +22,10 @@
 //       ni pour le novice privé de deplacerCoeur, un cul-de-sac (b1 ou b2) tenu dans 5 parties au moins ;
 //   (8) (lot L2D) la ligne porte les culs-de-sac (b1, b2 : premier tic tenu aux fins de pouls, tenu à la fin) et la fin du
 //       lieu ; `brut` joue un lieu tel quel, sans les données d'essai ;
+//   (8) bis (lot L2, tâche 3) le suivi des culs-de-sac : atteint (gisementAtteint), rendu (le corps l'a quitté), et le
+//       « tenu à la fin » remis à faux (m-a de contre-l2d.md) ;
+//   (4) quater (lot L2, tâche 3) la publication de la vérification : culs-de-sac atteints, rendus ou tenus, tics de
+//       sortie et commandes rendre du Scripté complet, par plage de graines (publicationDedale, --verdict) ;
 //   (7) (m1 de contre-l2-1.md) la fenêtre de r de J3-74 et le prélèvement par pouls de J3-68, sur une partie qui sort :
 //       traversee.preleve égale la différence des cumuls du cœur lus après le tic du premier pas commandé et au tic de la
 //       sortie ; la somme des prélèvements par pouls égale le cumul du cœur de la partie à la dernière fin de pouls.
@@ -489,4 +493,79 @@ test('verif-dedale (8) : la ligne porte les culs-de-sac (b1, b2 : premier tic te
   assert.equal(b.l0, 146, 'brut : la brèche à y 64, L0 146');
   const base = jouerDedale({ graine: 1, variante: 'inerte', duree: 130 });
   assert.deepEqual(base.culsDeSac, { b1: null, b2: null, b1Fin: false, b2Fin: false });
+});
+
+// Lot L2, tâche 3 (vérification ; décision 111, 112 e : « un cul-de-sac atteint, puis rendu ou tenu » ; m-a de
+// contre-l2d.md : b2Fin remis à faux quand b2 n'est plus tenu). La ligne porte le suivi des culs-de-sac :
+// suiviCulsDeSac { b1Atteint, b2Atteint } (tic de l'événement gisementAtteint du joueur sur b1 ou b2, numéros du lieu 1
+// et 2) et { b1Rendu, b2Rendu } (première fin de pouls, après l'atteinte, où aucune cellule du joueur n'est plus sur le
+// gisement : le corps l'a quitté). b2 placé en (62, 67), sous la goutte : atteint au premier relevé du sol (tic 9), tenu
+// au tic 60 ; une coupe de (50, 64) à (74, 64) au tic 70 sépare b2 du cœur, et le morceau coupé meurt (mesuré : aucune
+// cellule du joueur sur b2 dès le tic 80) : rendu au tic 120, plus tenu à la fin. Sans la coupe : ni rendu, tenu à la fin.
+test('verif-dedale (8) bis : la ligne suit les culs-de-sac — atteint (événement gisementAtteint), rendu (le corps l\'a quitté, première fin de pouls), tenu à la fin remis à faux', () => {
+  const lieu = lieuDedale(), b2 = lieu.gisements.find(g => g.numero === 2);
+  b2.x = 62; b2.y = 67;
+  const joue = coupe => {
+    const vus = [];
+    const politique = () => ({
+      apres(P, ev) {
+        for (const e of ev) if (e.type === 'gisementAtteint' && e.org === 1) vus.push([e.numero, e.tic]);
+        if (coupe && mondeDe(P).tic === 70) soumettreJoueur(P, { type: 'couper', x0: 50, y0: 64, x1: 74, y1: 64 });
+      },
+    });
+    return { l: jouerDedale({ graine: 1, variante: 'complet', lieu, duree: 190, brut: true, politique }), vus };
+  };
+  const a = joue(true);
+  assert.deepEqual(a.vus.filter(([n]) => n === 2), [[2, 9]], 'b2 atteint au tic 9 (l\'événement, numéro du lieu)');
+  assert.deepEqual(a.l.culsDeSac, { b1: null, b2: 60, b1Fin: false, b2Fin: false }, 'tenu au tic 60, plus tenu à la fin');
+  assert.deepEqual(a.l.suiviCulsDeSac, { b1Atteint: null, b2Atteint: 9, b1Rendu: null, b2Rendu: 120 });
+  const b = joue(false);
+  assert.deepEqual(b.l.culsDeSac, { b1: null, b2: 60, b1Fin: false, b2Fin: true });
+  assert.deepEqual(b.l.suiviCulsDeSac, { b1Atteint: null, b2Atteint: 9, b1Rendu: null, b2Rendu: null });
+  // le lieu adopté, l'inerte : rien n'est atteint
+  assert.deepEqual(jouerDedale({ graine: 1, variante: 'inerte', duree: 130 }).suiviCulsDeSac, { b1Atteint: null, b2Atteint: null, b1Rendu: null, b2Rendu: null });
+});
+
+// Lot L2, tâche 3 : la publication de la vérification (publicationDedale, publiée par --verdict sous `publication`), sur
+// les parties du Scripté complet, par plage de graines entière (livraison 1 à 10, nécessité 1 à 20, vérification 11 à
+// 30 ; une plage dont une graine manque n'est pas publiée) : les culs-de-sac (b1 et b2 : parties où il est atteint, tenu,
+// rendu, tenu à la fin ; `parties` : celles où un cul-de-sac est atteint, puis rendu ou tenu ; `suivies` : les parties
+// dont la ligne porte le suivi, les relevés d'avant la tâche 3 ne l'ont pas), les tics de sortie (par graine, médiane,
+// plus tôt, plus tard, victoires) et la somme des commandes rendre.
+test('verif-dedale (4) quater : la publication — culs-de-sac atteints, rendus ou tenus, tics de sortie, rendre, par plage de graines', () => {
+  const { publicationDedale } = VD;
+  assert.equal(typeof publicationDedale, 'function', 'publicationDedale exportée');
+  const suivi = (b2Atteint, b2Rendu) => ({ suiviCulsDeSac: { b1Atteint: null, b2Atteint, b1Rendu: null, b2Rendu } });
+  const C = serie('complet', [1, 20], g => ({
+    ...(g === 7 ? {} : gagnee(5000 + 100 * g)), commandes: { rendre: 2 },
+    ...(g <= 4 ? { ...cds(3000), ...suivi(2000, null) } : g <= 6 ? suivi(2500, 4000) : g === 8 ? suivi(1500, null) : suivi(null, null)),
+  }));
+  // cds(3000) met b1 tenu (champ culsDeSac.b1) : 4 parties ; b2 atteint dans 7, rendu dans 2
+  const p = publicationDedale(C);
+  assert.deepEqual(Object.keys(p).sort(), ['livraison', 'necessite']);
+  const n = p.necessite;
+  assert.equal(n.n, 20);
+  assert.deepEqual(n.culsDeSac.b1, { atteints: 0, tenus: 4, rendus: 0, tenusFin: 0 });
+  assert.deepEqual(n.culsDeSac.b2, { atteints: 7, tenus: 0, rendus: 2, tenusFin: 0 });
+  assert.equal(n.culsDeSac.parties, 2, 'atteint puis rendu (graines 5 et 6) ; b1 tenu sans atteinte relevée ne compte pas');
+  assert.equal(n.culsDeSac.suivies, 20);
+  assert.equal(n.sorties.victoires, 19);
+  assert.deepEqual(n.sorties.tics.slice(0, 3), [[1, 5100], [2, 5200], [3, 5300]]);
+  assert.deepEqual(n.sorties.tics[6], [7, null]);
+  assert.deepEqual([n.sorties.min, n.sorties.max, n.sorties.mediane], [5100, 7000, 6000]);
+  assert.equal(n.rendre, 40);
+  assert.equal(p.livraison.n, 10);
+  assert.equal(p.livraison.sorties.mediane, 5550);
+  // atteint puis tenu compte ; les lignes sans suivi ne sont pas suivies
+  const T = serie('complet', [1, 10], g => ({ ...gagnee(6000), ...(g === 1 ? { culsDeSac: { b1: null, b2: 3000, b1Fin: false, b2Fin: true }, ...suivi(2000, null) } : {}) }));
+  const q = publicationDedale(T).livraison.culsDeSac;
+  assert.deepEqual([q.parties, q.suivies, q.b2.tenusFin], [1, 1, 1]);
+  // --verdict publie
+  const d = mkdtempSync(join(tmpdir(), 'verif-dedale-'));
+  try {
+    const f = join(d, 'a.jsonl');
+    writeFileSync(f, C.map(l => JSON.stringify(l)).join('\n') + '\n');
+    const r = spawnSync(process.execPath, [OUTIL, '--verdict', f], { encoding: 'utf8' });
+    assert.equal(JSON.parse(r.stdout).publication.necessite.culsDeSac.parties, 2, r.stderr);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
