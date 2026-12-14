@@ -26,6 +26,13 @@
 //    n'est plus une cellule du corps, ou quand le cœur, pas encore arrivé, n'a pas avancé sur le chemin depuis la décision
 //    d'avant (sa longueur de sortie n'a pas baissé : le déplacement a fini sans l'atteindre, la migration de faim l'ayant
 //    écarté, ou le pas attend le trésor) ; la commande neuve remplace la cible en cours (commandes.js) ;
+// 5 bis. (lot L2-5, après contre-épreuve : D1 de contre-l2-5.md, décision 118 b) le raccord : pendant la marche (un
+//    deplacerCoeur fait), quand la cellule la plus avancée du corps est en avant de la plus avancée reliée au cœur (le corps
+//    du cœur s'est coupé du front : un morceau délié est passé devant), un Appel d'étendue, à l'étape 2 et avant les points
+//    de passage, sur la cellule du chemin entre les deux la plus loin du corps (distance d'écran ; à égalité, la première du
+//    chemin), à 4 cellules au moins du corps et à portée. Sans lui, les points de passage, tous derrière le morceau délié,
+//    n'étaient plus Appelés : le cœur, poussé vers la tête de son morceau sans gisement, ramené d'un pas par la faim,
+//    oscillait jusqu'à la fin datée (graine 9 par gestes : 41 cycles de 60 tics, du tic 4 740 au tic 7 199) ;
 // 6. ni Poussée ni regler { garde } : le Scripté n'en émet jamais (§ 3.5, Choix ; J3-74 le vérifie), sauf l'option garde
 //    ci-dessous, vraie par défaut depuis la décision 115 (a) (forme d'avant : fausse par défaut) ;
 // 7. option autoCoupe : à la décision du tic 1 799 (3:00), couper le corps en travers du chemin à COUPE_FRONT (40) pas
@@ -301,6 +308,10 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     if (!(Lg[p] < best) || distances[p] < DISTANCE_MIN_APPEL || !(distances[p] < PORTEE_APPEL)) continue;
     voulus.push({ x: p % W, y: (p - p % W) / W });
   }
+  //    5 bis. le raccord (lot L2-5, D1 de contre-l2-5.md) : pendant la marche (deplacements > 0, jamais sous sansDeplacer
+  //    ni autoCoupe), le corps du cœur coupé du front ; la cellule du chemin entre les deux la plus loin du corps, en tête
+  const r = memoire.deplacements > 0 && appelsEtendue ? raccord(vue, distances, memoire, best) : -1;
+  if (r >= 0) voulus.unshift({ x: r % W, y: (r - r % W) / W });
   //    (option dehors, lot L2D) le point au-delà de la sortie, tant que le corps en est à 4 cellules ou plus
   const pd = memoire.pointDehors;
   if (pd >= 0 && appelsEtendue && voulus.length < APPELS_CHEMIN && distances[pd] >= DISTANCE_MIN_APPEL && distances[pd] < PORTEE_APPEL) voulus.push({ x: pd % W, y: (pd - pd % W) / W });
@@ -330,6 +341,20 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     if (c !== null) sortie.push(c);
   }
   return finDecision(memoire.suivi, sortie);
+}
+
+// 5 bis. le raccord : si la cellule la plus avancée reliée au cœur est derrière le front du corps (`best`), la cellule du
+// chemin de longueur de sortie strictement entre les deux, à DISTANCE_MIN_APPEL au moins du corps et sous PORTEE_APPEL, la
+// plus loin du corps (à égalité, la première du chemin) ; −1 sinon
+function raccord(vue, distances, memoire, best) {
+  const Lg = memoire.longueur, a = plusAvanceeReliee(vue, Lg, vue.coeurs[CO_Y] * vue.W + vue.coeurs[CO_X]);
+  if (a < 0 || !(best < Lg[a])) return -1;
+  let m = -1;
+  for (const i of memoire.chemin) {
+    if (!(Lg[i] > best && Lg[i] < Lg[a]) || distances[i] < DISTANCE_MIN_APPEL || !(distances[i] < PORTEE_APPEL)) continue;
+    if (m < 0 || distances[i] > distances[m]) m = i;
+  }
+  return m;
 }
 
 /** (option dehors, lot L2D) le point dehors est à DELA_SORTIE cellules au plus au-delà de la sortie du chemin. */
