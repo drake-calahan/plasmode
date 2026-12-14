@@ -14,6 +14,10 @@ import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+// (lot L2-5, décision 120 h) le juge commun : une mutation est prise si un essai nommé échoue ; un fichier d'essais qui ne
+// se charge pas la dit invalide (code 1) ; --verifier dit si le texte muté se lit. Forme d'avant : la prise lue sur le
+// seul « # fail » de node --test, qui compte aussi l'échec d'un fichier.
+import { jugerEssais, verdictMutation, compileApres } from './juger-mutation.mjs';
 
 const PD = 'src/interface/automates/politique-dedale.js', V = 'tools/verif-dedale.mjs', VO = 'src/interface/automates/vue-observee.js';
 const essai = (motif, fichier) => [`--test-name-pattern=${motif}`, fichier];
@@ -72,18 +76,18 @@ const compte = (s, a) => s.split(a).length - 1;
 for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
   const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
   if (opts.verifier || n !== 1) {
-    if (n !== 1) code = 1;
-    const l = { id, nom, fichier, essais, motifs: n };
-    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}`);
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
     continue;
   }
   writeFileSync(p, avant.replace(motif, remplacement));
   let r;
   try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
   finally { writeFileSync(p, avant); }
-  const lu = k => { const m = new RegExp(`^# ${k} (\\d+)$`, 'm').exec(r.stdout ?? ''); return m ? Number(m[1]) : -1; };
-  const echecs = lu('fail'), l = { id, nom, fichier, essais, motifs: 1, tests: lu('tests'), echecs, prise: echecs > 0, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  const j = jugerEssais(r.stdout), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
   if (!l.prise) code = 1;
-  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${l.prise ? 'prise' : 'SURVIT'}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
 }
 process.exit(code);
