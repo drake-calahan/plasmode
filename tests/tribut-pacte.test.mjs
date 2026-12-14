@@ -356,6 +356,48 @@ test('J3-29 (4) suite : une coupe du joueur rompt aussi le Pacte (−3 de la cou
   }
 });
 
+// Décision 131 (d) du J3 (m1 de docs/v2/j3/contre-r7.md) : l'effet du Pacte sur le contact cesse à sa fin. Sur le montage
+// du contact forcé (contactForce, ci-dessus), le Pacte est signé au tic 0, puis rompu par une Morsure du joueur au tic 600,
+// ou laissé expirer (tic 9 000) ; la paire ne perd rien sous Pacte, et perd de nouveau, au contact, après sa fin. La
+// mutation E1 de la contre-épreuve (pacteDe jamais remis à 0 dans remplirSouches, contact.js : la paire reste sautée après
+// la fin) fait échouer cet essai.
+function apresLePacte(fin) {
+  const s = scene({ lumiere: 1 }), { monde, joueur, lichen } = s;
+  joueur.etatJ2.morsure = 1; lichen.etatJ2.morsure = 1;
+  assert.equal(refusDe(signer(s, 5)), null);
+  const pertes = () => { let p = 0; for (const o of [joueur, lichen]) { const c = o.etatJ2.contact; p += c.mortes; for (let k = 0; k < monde.K; k++) p += c.cede[k] + c.recu[k] + c.sol[k] + c.brule[k]; } return p; };
+  const tFin = fin === 'rupture' ? 600 : 9000;
+  let sous = 0, contactSous = 0, contactApres = 0, rompu = false;
+  while (monde.tic < tFin + 1200) {
+    const T = joueur.etat.coeurs[0].tresor; T[0] = 50; T[1] = 60.5;
+    if (fin === 'rupture' && monde.tic === tFin) {
+      // une cellule du Lichen révélée, 4-voisine de la cellule de contact du joueur
+      const c = celluleContact(monde, 2), L = monde.L;
+      assert.ok(c >= 0, 'au contact au tic de la rupture');
+      const j = [c - 1, c + 1, c - L, c + L].find(v => monde.proprio[v] === 2 && joueur.revele[v] === 1);
+      assert.ok(j !== undefined, 'une cellule du Lichen à mordre');
+      const evs = executer(monde, { type: 'mordre', org: 1, cible: 2, x: j % L, y: (j - j % L) / L });
+      assert.equal(refusDe(evs), null);
+      assert.ok(evs.some(e => e.type === 'pacteRompu'), 'la Morsure rompt le Pacte');
+      sous = pertes(); rompu = true;
+    }
+    if (fin === 'expiration' && monde.tic === tFin) { assert.equal(sousPacte(monde, 2), false, 'le Pacte a expiré'); sous = pertes(); rompu = true; }
+    if (celluleContact(monde, 2) >= 0) { if (rompu) contactApres++; else contactSous++; }
+    avancer(monde);
+  }
+  return { sous, apres: pertes() - sous, contactSous, contactApres };
+}
+
+test('J3-29 (4) suite : après la rupture ou l\'expiration du Pacte, la paire perd de nouveau au contact (décision 131 d ; m1 de contre-r7.md)', () => {
+  for (const fin of ['rupture', 'expiration']) {
+    const r = apresLePacte(fin);
+    assert.ok(r.contactSous > 0, `${fin} : en contact sous Pacte (${r.contactSous} tics)`);
+    assert.equal(r.sous, 0, `${fin} : aucune perte de la paire sous Pacte`);
+    assert.ok(r.contactApres > 0, `${fin} : en contact après la fin (${r.contactApres} tics)`);
+    assert.ok(r.apres > 0, `${fin} : pertes de la paire après la fin du Pacte ${r.apres} (${r.contactApres} tics de contact)`);
+  }
+});
+
 test('J3-29 (5) : matière exacte pendant le Tribut, ligne Échanges de somme nulle, rien ne passe par mt', () => {
   const jouer = avecTribut => {
     const { monde, joueur, lichen } = scene();
