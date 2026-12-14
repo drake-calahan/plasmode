@@ -1469,3 +1469,27 @@ test('fumée : tools/sondes/divergence-l25.mjs (lot L2-5, 118 b) relève la prem
   for (const c of ['gagne', 'ticGagne', 'issue', 'commandes', 'manques', 'manquesParType']) assert.ok(c in b.gestes, `gestes.${c}`);
   for (const args of [['--graines', '0-1'], ['--inconnu'], ['--bruit', '-1'], ['--exact', 'nimporte']]) assert.equal(noeud(['tools/sondes/divergence-l25.mjs', ...args]).status, 2, args.join(' '));
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2-5 (décision 119 g) : la sonde des aides de vouer et du soin au Dédale
+// (tools/sondes/aides-dedale-l25.mjs), dont lot-l2-5.md cite les chiffres. Fumée sur la graine 1, 2 600 tics (le premier
+// siteMur du joueur vient au tic 2 459, carnet-acte2 (5)) : une ligne par graine, le premier site mûr et ses cartes, le
+// conseil qui sortirait (une carte ouverte), les gestes vouer et soin comptés dans le journal ; des arguments mal formés
+// rendent 2. Mutations qui doivent faire échouer l'essai : les cartes non décodées ; le site mûr d'un autre organisme
+// compté ; le conseil sans carte ouverte.
+test('fumée : tools/sondes/aides-dedale-l25.mjs (lot L2-5, 119 g) relève les sites mûrs, leurs cartes ouvertes et les gestes vouer et soin du Scripté', { timeout: 300000 }, () => {
+  const r = noeud(['tools/sondes/aides-dedale-l25.mjs', '--graines', '1-1', '--duree', '2600'], { timeout: 290000 });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [a, { resume }] = lignesJson(r);
+  assert.equal(a.graine, 1);
+  assert.equal(a.premierMur, 2459, JSON.stringify(a));
+  assert.ok(a.sitesMurs >= 1 && a.murs.length === a.sitesMurs && a.murs[0].tic === 2459, JSON.stringify(a));
+  const vocations = ['citerne', 'sphincter', 'relais', 'bouche', 'jardin', 'enclos'];
+  for (const m of a.murs) {
+    assert.ok(m.cartes.length >= 1 && m.cartes.every(n => vocations.includes(n)), JSON.stringify(m));
+    assert.ok(m.ouvertes.every(n => m.cartes.includes(n)), JSON.stringify(m));
+  }
+  assert.equal(a.conseilSiteMur, a.murs.find(m => m.ouvertes.length > 0)?.tic ?? null);
+  assert.ok(Number.isInteger(a.vouer) && Number.isInteger(a.soin));
+  assert.equal(resume.parties, 1);
+  for (const args of [['--graines', '3-1'], ['--inconnu'], ['--duree', '0']]) assert.equal(noeud(['tools/sondes/aides-dedale-l25.mjs', ...args]).status, 2, args.join(' '));
+});
