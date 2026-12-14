@@ -526,7 +526,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     etatCarnet.rang = rang; etatCarnet.page = page;
     // (sans allocation : la règle des redessins, J1-21) la logique de boutonCarnetModele, sans son objet
     const montre = carnetMontre(rang), marque = marqueCarnet(montre, page, etatCarnet.lue);
-    montrer(carnetPage, montre);
+    // (vu au conteneur) une carte pleine montrée (titre, aide, fin, page) cache le bouton
+    montrer(carnetPage, montre && montree === null);
     const cle = marque ?? '';
     if (cle !== etatCarnet.cle) {
       etatCarnet.cle = cle;
