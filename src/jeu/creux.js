@@ -23,8 +23,13 @@
 // restaurer les met à leur valeur de chargement.
 
 export const SIGNATURE_CREUX = 0x45534c50;   // « PLSE »
-export const VERSION_CREUX = 4;
-const VERSIONS_LUES = [1, 2, 3, 4];
+//
+// Version 5 (cahier du jalon 3, décision 101 e ; lot R5) : org.etatJ2.prise devient par paire (5 nombres, indice =
+// l'organisme qui a pris). La forme de l'état simple ne change pas (il s'écrit valeur par valeur) : la version dit
+// seulement qu'un état de version 1 à 4 porte un seul nombre, que restaurer remet à l'indice du joueur (corps.js).
+
+export const VERSION_CREUX = 5;
+const VERSIONS_LUES = [1, 2, 3, 4, 5];
 /** Place réservée à l'état simple (octets). */
 export const ETAT_SIMPLE_MAX = 1 << 20;
 const NOM_MAX = 32, ENTETE = 16 + 2 * NOM_MAX + 16;

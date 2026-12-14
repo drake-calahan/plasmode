@@ -279,7 +279,9 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
     // rivale, § 3.10.6)
     const d0 = cib.etat.cumul.detritus[0];
     cellules = couperSegment(monde, cib, x0, y0, x1, y1, cib.P.rayonCoupe, 1, tStar);
-    if (org.joueur && !cib.joueur) cib.etatJ2.prise += cib.etat.cumul.detritus[0] - d0;
+    // (décision 101 e du J3, lot R5 : à l'indice de qui coupe, joueur ou rivale ; forme d'avant : « if (org.joueur &&
+    // !cib.joueur) cib.etatJ2.prise += … », le joueur seul)
+    if (!cib.joueur) cib.etatJ2.prise[o] += cib.etat.cumul.detritus[0] - d0;
     publier(monde, 'coupe', { org: q, cellules, x0, y0, x1, y1, partiel, attaquant: o });
     cicatriser(monde, cellules);
   }

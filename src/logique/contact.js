@@ -265,11 +265,13 @@ export function etapeContacts(monde) {
         const att = O[proprio[i]];
         monde.provision[k][i] += q; att.etatJ2.contact.recu[k] += q;
         // (décision 45 : le S que le joueur prend à une rivale compte à sa prise, § 3.10.6 ; celui qu'une cellule du joueur
-        // prend en mordant, option morsure ou couloir de Morsure vers la mordue, est la source du fait 6, marques.js)
-        if (k === 0 && att.joueur) {
+        // prend en mordant, option morsure ou couloir de Morsure vers la mordue, est la source du fait 6, marques.js.
+        // Décision 101 e du J3, lot R5 : la prise est par paire, à l'indice de l'attaquante, joueur ou rivale ; forme
+        // d'avant : « if (k === 0 && att.joueur) { … if (!vict.joueur) vict.etatJ2.prise += q; … } », le joueur seul)
+        if (k === 0) {
           const vict = O[proprio[j]];
-          if (!vict.joueur) vict.etatJ2.prise += q;
-          if (att.etatJ2.morsure === 1 || ((att.couloir[i] >> proprio[j]) & 1) === 1) att.etatJ2.evolution.morsure += q;
+          if (!vict.joueur) vict.etatJ2.prise[proprio[i]] += q;
+          if (att.joueur && (att.etatJ2.morsure === 1 || ((att.couloir[i] >> proprio[j]) & 1) === 1)) att.etatJ2.evolution.morsure += q;
         }
       }
     }

@@ -322,9 +322,12 @@ export function etatOrganismeJ2(org) {
     // (rivales/azur.js) sont posées par la scène ou le lieu qui l'accueille (sceneReference, option souche ; le chargeur
     // des lieux) : un second organisme des scènes du J1 et de duelMiroir n'est pas Azur (lot R, tâche 1)
     // rivale : l'organisme est joué par la décision des rivales (rivales/rivale.js ; posé par la scène ou le lieu, avec sa
-    // souche ; lot R) ; prise : la matière que le joueur lui a prise dans le lieu, contact et coupes (§ 3.10.6, § 3.10.8 ;
-    // le contact et les coupes du lot 0a l'augmentent)
-    souche: 1, epargnee: false, touchees: 0, rivale: false, prise: 0,
+    // souche ; lot R) ; prise : la matière que chaque organisme lui a prise dans le lieu, contact et coupes, par paire (5
+    // nombres, indice = l'organisme qui a pris ; décision 101 e du J3, partie 2 § 2.7 ; § 3.10.6, § 3.10.8 du J2 ; le
+    // contact et les coupes l'augmentent pour une victime qui n'est pas le joueur). Forme d'avant (lot R1) : un seul
+    // nombre, la matière que le joueur seul lui avait prise (décision 45 du J2) ; un état qui le porte se relit à l'indice
+    // du joueur (priseParPaire)
+    souche: 1, epargnee: false, touchees: 0, rivale: false, prise: nombres(ORGANISMES_MAX + 1),
     // le cœur de départ (J3-62, cahier du J3 partie 4 § 2.4) : son rang dans coeurs[] (0 au départ, −1 mort), tenu à jour
     // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
     // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)
@@ -379,6 +382,13 @@ export function etatOrganismeJ2(org) {
 // remplit l'état neuf `neuf` avec les valeurs lues `lu` (restauration ; un état de versionEtat 1 n'a pas de clés du J2 :
 // elles gardent leur valeur de chargement). Une liste de même longueur est remplie élément par élément ; une liste d'une
 // autre longueur (parametresExprimes, sansTache) est reprise telle quelle.
+// (décision 101 e du J3, lot R5) la prise d'un état d'avant la prise par paire (état creux de version 4 ou moins, instantané
+// JSON du J2) est un seul nombre, la matière que le joueur avait prise (décision 45 du J2) : elle passe à l'indice du joueur
+function priseParPaire(lu) {
+  if (lu === null || typeof lu !== 'object' || typeof lu.prise !== 'number') return;
+  const p = lu.prise; lu.prise = nombres(ORGANISMES_MAX + 1); lu.prise[1] = p;
+}
+
 function remplirJ2(neuf, lu) {
   if (lu === null || typeof lu !== 'object') return neuf;
   for (const cle of Object.keys(neuf)) {
@@ -436,7 +446,7 @@ export function installerEtatJ2(monde) {
     // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement ; un état sans les colonies (J1, J2,
     // C1 du J3) : une colonie à 0 par gisement
     parGisement(m);
-    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); completerJeux(org.etatJ2.parametresExprimes); }
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; priseParPaire(org.etatJ2); org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); completerJeux(org.etatJ2.parametresExprimes); }
   });
 }
 

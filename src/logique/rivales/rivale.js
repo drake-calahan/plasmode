@@ -475,7 +475,7 @@ function rIso(monde, org, T) {
 
 /**
  * Le sort d'un cœur de l'adversaire q à merci de la rivale r (§ 3.10.6) : g_V = 0,75 × les cellules vues de q + son trésor S ;
- * g_R = la matière que q a prise à r dans le lieu ; g_P = 20 + 10·max(0 ; H), H l'Humeur de r envers le joueur si q
+ * g_R = la matière que q a prise à r dans le lieu (etatJ2.prise[q], par paire) ; g_P = 20 + 10·max(0 ; H), H l'Humeur de r envers le joueur si q
  * est le joueur, 0 si q est une rivale (partie 2 § 2.7 du J3). Elle dévore si w_V·g_V + w_R·g_R ≥ w_P·g_P.
  * `sortie` (Float64Array(3)) reçoit g_V, g_R, g_P ; rend 'devorer' ou 'epargner'.
  */
@@ -486,7 +486,8 @@ export function sortDuCoeur(monde, r, q, sortie) {
   let vues = 0; for (let a = 0; a < Q.n; a++) vues += revele[liste[a]];
   let tresor = 0; const cs = Q.etat.coeurs; for (let k = 0; k < cs.length; k++) tresor += cs[k].tresor[0];
   const H = humeurEnvers(org, q);
-  sortie[0] = 0.75 * vues + tresor; sortie[1] = org.etatJ2.prise; sortie[2] = 20 + 10 * Math.max(0, H);
+  // (g_R : la prise de r à l'indice de q, décision 101 e du J3, lot R5 ; forme d'avant : « org.etatJ2.prise », un cumul)
+  sortie[0] = 0.75 * vues + tresor; sortie[1] = org.etatJ2.prise[q]; sortie[2] = 20 + 10 * Math.max(0, H);
   return w[0] * sortie[0] + w[3] * sortie[1] >= w[2] * sortie[2] ? 'devorer' : 'epargner';
 }
 
@@ -772,7 +773,7 @@ export function prechaufferRivales(modele) {
     // Morsure
     { const { monde, joueur, azur } = mondeChauffe(modele, ['morsure']);
       remplir(monde, azur, 10, 10, 12, 12); remplir(monde, joueur, 13, 10, 13, 12); coeur(monde, joueur, 13, 11, 5);
-      azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.phi[0][11 * monde.L + 12] = 1.3;
+      azur.etatJ2.prise[joueur.id] = 100; monde.contactN[11 * monde.L + 12] = 3; monde.phi[0][11 * monde.L + 12] = 1.3;
       tours(monde, azur.id, s, () => liberer(azur)); }
     // Poussée
     { const { monde, azur } = mondeChauffe(modele, ['poussee']);
@@ -794,7 +795,7 @@ export function prechaufferRivales(modele) {
       poserGisement(monde, { quantite: 50, rayon: 1, x: 25, y: 18 });
       remplir(monde, azur, 25, 20, 25, 20); remplir(monde, joueur, 20, 15, 30, 15); remplir(monde, joueur, 25, 16, 25, 18); coeur(monde, joueur, 20, 15, 5);
       for (let x = 20; x <= 30; x++) monde.territoire[17 * monde.L + x] = azur.id;
-      azur.etatJ2.prise = 10;
+      azur.etatJ2.prise[joueur.id] = 10;
       const T = travail(monde), k = T.candidats[0], g = T.g, branche = Int32Array.of(20 * monde.L + 25);
       for (let t = 0; t < TOURS; t++) { monde.tic = 4 + 10 * t; liberer(azur); calculerCandidats(monde, azur.id); invaliderEstimateurs(monde); }
       for (let t = 0; t < TOURS; t++) {

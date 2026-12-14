@@ -137,13 +137,14 @@ function horsTerritoire(monde, o, x, y) {
   return n;
 }
 
-// le gain de Rancune : la matière que le joueur a prise à r dans le lieu, × 1 si une cellule de r au contact tombe dans
-// 10 pouls ou moins, × 0,5 sinon
-function rancune(monde, org) {
+// le gain de Rancune : la matière que l'adversaire visé q a prise à r dans le lieu (sa prise par paire, décision 101 e du
+// J3 ; forme d'avant, lot R1 : « org.etatJ2.prise », la matière prise par le joueur seul), × 1 si une cellule de r au
+// contact tombe dans 10 pouls ou moins, × 0,5 sinon
+function rancune(monde, org, q) {
   const liste = org.liste, n = org.n, cN = monde.contactN;
   let tombe = 0;
   for (let a = 0; a < n; a++) { const v = cN[liste[a]]; if (v >= 1 && v <= 10) { tombe = 1; break; } }
-  return org.etatJ2.prise * (tombe === 1 ? 1 : 0.5);
+  return org.etatJ2.prise[q] * (tombe === 1 ? 1 : 0.5);
 }
 
 // le pas d de i vers sa voisine est-il ouvert ? (une diagonale est fermée si une cellule de coin est un mur)
@@ -288,12 +289,12 @@ export function estimerCandidat(monde, o, candidat, sortie) {
     }
     case G.morsure: {
       const j = c.y * L + c.x;
-      sortie[G_R] = rancune(monde, org);
+      sortie[G_R] = rancune(monde, org, c.cible);
       sortie[G_V] = voraciteMorsure(monde, o, c.cible, j);
       { c.prix = D.prixMorsure; return; }
     }
     case G.coupeEtrangere: {
-      sortie[G_R] = rancune(monde, org);
+      sortie[G_R] = rancune(monde, org, c.cible);
       sortie[G_E] = D.e * deliees(monde, o, c.cible, c.x, c.y, c.x1, c.y1);
       { c.prix = D.prixCoupe; return; }
     }
