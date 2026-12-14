@@ -86,8 +86,8 @@ sans `dehors`, 6 victoires sur 10 ; dans les 4 parties perdues (graines 3, 5, 7,
 
 - **m1** : `mutations-l2r.mjs` rend `src/logique/coeur.js` (`GARDES`) après chaque mutation, et chaque ligne porte
   `rendus`. Rejoué sur une copie : F7, F8, D5, V1, V2, V3, 6 sur 6 prises, copie propre après (`git status`).
-- **m2** (essai de valeur pour b1 et b2 tenus, mutation B1c) : verif-dedale (8) place b2 en (62, 67), sur la cellule
-  voisine du départ, et joue le lieu `brut`. b2 est tenu au tic 60, b1 jamais (`{b1: null, b2: 60}`). La fumée L2D de la
+- **m2** (essai de valeur pour b1 et b2 tenus, mutation B1c) : verif-dedale (8) place b2 en (62, 67), à 5 cellules
+  du départ, et joue le lieu `brut` (variante inerte, 130 tics). b2 est tenu au tic 60, b1 jamais (`{b1: null, b2: 60}`). La fumée L2D de la
   sonde fait la même vérification sur `adopte;D1;base:b2@62,67`. Mutations Y2 (verif, g au lieu de g + 1) et Z1 (sonde,
   idem) : prises.
 - **m3** : la sonde rend à la copie le prix qu'elle avait (`finally`, `prixAvant`). Fumée : au prix 1,5, `prixJeu`
@@ -322,4 +322,18 @@ et `lieuGagne` à 10:19.
 
 ## 10. Suite complète, vérificateur, registres
 
-(Rempli au § 10 bis après la suite.)
+- `nice -n 19 npm test` (sur 019b3fd, le commit des relevés et des registres ; seul processus lourd ; 880 s réelles, sous
+  charge) : 2 109 essais, 2 103 passent, 6 échouent. Ce sont les six de la dette, seuls : 427 et 428 (coupe de tronc
+  contournée, vraie boucle), 541 (exploration clairsemée), 543 et 544 (les deux famines du tiers lointain) et 1984
+  (« trésor : à deux nutriments, … la base de non-régression prise à 05807ab » ; numéro 1981 à L2R, décalé par les essais
+  neufs). Aucun échec intermittent d'allocation R2.
+- `nice -n 19 npm run verifier` : code 0 (« recalages : 0 lieu livré, 0 clé changée, toutes inscrites » ;
+  « vérification : 222 fichiers, syntaxe correcte »). Le Dédale n'est pas livré, si bien que l'outil ne juge pas encore
+  les 9 lignes « Recalages » (`node tools/verifier-recalages.mjs` : même sortie, code 0).
+- Registres :
+  - `criteres.json` : J3-68 « passe », valeur complétée, commit fbc0d2d, relevés l2d ;
+  - `criteres.md` : rendu par `node tools/verif-j3.mjs --criteres-md` ;
+  - `taches.md` : ligne L2D (`node tools/verif-j3.mjs --taches` : ok, aucune violation ; attente « aucune
+    contre-épreuve inscrite ») ;
+  - `batteries/budget.md` : projection écrite avant toute poussée (aucune vers essais/** ni batteries/**), 0 heure-cœur.
+- Copies jetables (`git worktree`) `l2d-essai`, `l2d-mut1` et `l2d-mut2` : retirées après usage.
