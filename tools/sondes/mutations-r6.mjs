@@ -1,9 +1,11 @@
 // PLASMODE v2 — les mutations du lot R6 du J3 (le Troc, J3-27 ; le Troc proposé, J3-28 ; J3-20 points 4 et 5 ; la
 // Retenue dynamique d'Azur, décision 116 b ; les colonnes du champ 39, décision 116 d ; lot-r6.md), versées au dépôt par
 // les décisions 78 (f) et 86 (j) du cahier du J3, sur le modèle de tools/sondes/mutations-r5.mjs. T1 à T14 portent sur le
-// Troc du joueur (valeurs, formule de y, refus, Humeur, Échanges, bilan), P1 à P7 sur le Troc proposé (fenêtre, ronde, x,
-// y du joueur, créneau d'action, accepter), R1 à R4 sur la Retenue d'Azur, C1 à C5 sur la trame (champ 39, champ 24,
-// événements), F1 sur le fantôme, A1 sur l'arène (NOTION_DE_COMMANDE, décision 90 e).
+// Troc du joueur (valeurs, formule de y, refus, Humeur, Échanges, bilan ; T15 et T16 après la contre-épreuve : signe de
+// la valeur nette, ordre « y changé » puis « Troc refusé »), P1 à P9 sur le Troc proposé (fenêtre, ronde, x, y du joueur,
+// créneau d'action, accepter ; P8 et P9 après la contre-épreuve : fermeture à l'acceptation, pas de raison 32), R1 à R4
+// sur la Retenue d'Azur, C1 à C5 sur la trame (champ 39, champ 24, événements), F1 sur le fantôme, A1 sur l'arène
+// (NOTION_DE_COMMANDE, décision 90 e).
 //
 // Usage : node tools/sondes/mutations-r6.mjs <copie> [--json] [--seules=T1,T2,…]
 //         node tools/sondes/mutations-r6.mjs <dépôt> --verifier [--json]
@@ -50,6 +52,12 @@ const MUTATIONS = [
     'ej[k1] -= x; ej[k2] += y; er[k1] += x; er[k2] -= y;', '', T_TROC],
   ['T14', 'le Troc n\'entre pas aux Échanges du bilan', 'src/logique/bilan.js',
     '+ cx.sol[k] + ec[k], M', '+ cx.sol[k], M', T_TROC],
+  // (après la contre-épreuve du lot R6, contre-r6.md : M1, M2 de la contre-épreuve, devenues T15 et T16)
+  ['T15', 'signe : net = v(k1)·x + v(k2)·y', TROC,
+    'net = vr1 * x - vr2 * y;', 'net = vr1 * x + vr2 * y;', [...T_TROC, ...T_PROP]],
+  ['T16', 'ordre : « Troc refusé » vérifié avant « y changé » (Troc du joueur)', TROC,
+    "  if (y !== c.y) return 'y changé';\n  if (y < 1 || R.etat.coeurs[hr].tresor[k1] + x > plafondCoeur(monde, R, k1, hr) || J.etat.coeurs[hj].tresor[k2] + y > plafondCoeur(monde, J, k2, hj)) return 'Troc refusé';",
+    "  if (y < 1 || R.etat.coeurs[hr].tresor[k1] + x > plafondCoeur(monde, R, k1, hr) || J.etat.coeurs[hj].tresor[k2] + y > plafondCoeur(monde, J, k2, hj)) return 'Troc refusé';\n  if (y !== c.y) return 'y changé';", T_TROC],
   ['P1', 'la fenêtre de la proposition dure 179 tics', TROC,
     'P.fin = monde.tic + OUVERTURE;', 'P.fin = monde.tic + OUVERTURE - 1;', T_PROP],
   ['P2', 'plus d\'une proposition par ronde', TROC,
@@ -64,6 +72,11 @@ const MUTATIONS = [
     "if (y !== P.y) return 'y changé';", '', T_PROP],
   ['P7', 'l\'Humeur d\'accepter lit les valeurs à l\'envers', TROC,
     'echanger(monde, r, hj, hr, k2, y, k1, x, vr2, vr1);', 'echanger(monde, r, hj, hr, k2, y, k1, x, vr1, vr2);', T_PROP],
+  // (après la contre-épreuve du lot R6, contre-r6.md : M3 de la contre-épreuve, devenue P8 ; P9, le refus 32 d'avant D3)
+  ['P8', 'accepter ne ferme pas la proposition', TROC,
+    '  fermer(P);\n', '', [...T_PROP, ...T_TRAME]],
+  ['P9', 'accepter refuse « trésor insuffisant » (32) avant « y changé »', TROC,
+    '  const y = yDe(monde, J, hj, k1, x, k2);\n  if (y !== P.y)', "  if (hj < 0 || !(J.etat.coeurs[hj].tresor[k2] >= P.y)) return 'trésor insuffisant';\n  const y = yDe(monde, J, hj, k1, x, k2);\n  if (y !== P.y)", T_PROP],
   ['R1', 'Azur récolte sous 0,5 et pille au-dessus', RIV,
     'satisfactionOrganisme(monde, org, 1) < 0.5 ? 2 : 1', 'satisfactionOrganisme(monde, org, 1) < 0.5 ? 1 : 2', T_AZUR],
   ['R2', 'le cran du lieu (rivales[].retenue) ne retient plus la règle', RIV,
