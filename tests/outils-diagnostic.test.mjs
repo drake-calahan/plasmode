@@ -1329,3 +1329,42 @@ test('fumée : tools/sondes/mutations-l23.mjs (lot L2, tâche 3) trouve chaque m
   assert.equal(noeud(['tools/sondes/mutations-l23.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-l23.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
 });
+
+// Lot R5 du J3 (Front commun, rivale contre rivale, prise par paire ; décisions 78 f et 86 j) : les mutations du lot
+// (tools/sondes/mutations-r5.mjs ; la partie 2 § 6.1 nomme « × 0,25 ôté », F1) et la sonde de jeu dont lot-r5.md cite les
+// chiffres (tools/sondes/front-commun-r5.mjs). Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter ;
+// la sonde joue une graine, 120 tics, avec et sans le Front commun. Mutations qui doivent faire échouer l'essai : un script
+// absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux
+// accepté ; la sonde qui ne rend plus ses deux parties ou son bilan.
+test('fumée : tools/sondes/mutations-r5.mjs (lot R5) porte F1 à F11, Q1 à Q5, M4, M5, A1 et A2, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r5.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), [...Array.from({ length: 11 }, (_, k) => `F${k + 1}`), 'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'M4', 'M5', 'A1', 'A2']);
+  assert.match(l[0].nom, /× 0,25 ôté/, 'F1 : la mutation nommée par la partie 2 § 6.1');
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r5.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r5.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r5.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r5.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/front-commun-r5.mjs (lot R5) joue une graine de la scène à trois souches, avec et sans le Front commun, et rend une ligne par partie et un bilan', () => {
+  const r = noeud(['tools/sondes/front-commun-r5.mjs', '--graines', '1-1', '--tics', '120', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [a, s, b] = lignesJson(r);
+  assert.equal(a.graine, 1); assert.equal(a.front, true); assert.equal(s.front, false); assert.equal(a.tics, 120);
+  assert.equal(a.decisions, 24, 'deux rivales, 12 décisions chacune en 120 tics');
+  for (const c of ['entrees', 'sorties', 'premiereEntree', 'decisionsActif', 'part', 'seuil', 'surJoueur', 'surRivale', 'morsuresSurRivale', 'ms']) assert.equal(typeof a[c], 'number', c);
+  assert.equal(a.cellules.length, 3);
+  assert.equal(s.decisionsActif, 0, 'sans le Front commun : aucune décision sous lui');
+  assert.equal(b.bilan, true); assert.equal(b.graines, 1);
+  for (const c of ['grainesEntrees', 'decisionsActif', 'decisions', 'surRivaleAvec', 'surRivaleSans', 'surJoueurAvec', 'surJoueurSans', 'morsuresSurRivaleAvec', 'morsuresSurRivaleSans', 'ms']) assert.equal(typeof b[c], 'number', c);
+  assert.equal(noeud(['tools/sondes/front-commun-r5.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/sondes/front-commun-r5.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/front-commun-r5.mjs', '--tics', '0']).status, 2);
+});
