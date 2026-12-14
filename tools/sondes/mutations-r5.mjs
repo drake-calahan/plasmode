@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 // (lot L2-5, décision 120 h) le juge commun : une mutation est prise si un essai nommé échoue ; un fichier d'essais qui ne
 // se charge pas la dit invalide (code 1) ; --verifier dit si le texte muté se lit. Forme d'avant : la prise lue sur le
 // seul « # fail » de node --test, qui compte aussi l'échec d'un fichier.
-import { jugerEssais, verdictMutation, compileApres } from './juger-mutation.mjs';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const FC = 'src/logique/rivales/front-commun.js', RIV = 'src/logique/rivales/rivale.js', LICHEN = 'src/logique/rivales/lichen.js';
 const T_FC = ['tests/front-commun.test.mjs'];
@@ -106,11 +106,12 @@ for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
     console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
     continue;
   }
-  writeFileSync(p, avant.replace(motif, () => remplacement));
+  const mute = avant.replace(motif, () => remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
   let r;
   try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
   finally { writeFileSync(p, avant); }
-  const j = jugerEssais(r.stdout), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 160)) };
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 160)) };
   if (!l.prise) code = 1;
   console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
 }

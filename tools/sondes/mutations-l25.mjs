@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { jugerEssais, verdictMutation, compileApres } from './juger-mutation.mjs';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const essais = (fichier, motif) => [`--test-name-pattern=${motif}`, fichier];
 const CARNET = m => essais('tests/carnet-acte2.test.mjs', `I5-dédale \\((${m})\\)`);
@@ -84,11 +84,12 @@ for (const [id, nom, fichier, motif, remplacement, essaisDe] of liste) {
     console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
     continue;
   }
-  writeFileSync(p, avant.replace(motif, remplacement));
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
   let r;
   try { r = spawnSync(process.execPath, ['--test', ...essaisDe], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
   finally { writeFileSync(p, avant); }
-  const j = jugerEssais(r.stdout), l = { id, nom, fichier, essais: essaisDe, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: j.lignes.map(x => x.slice(0, 120)) };
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais: essaisDe, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: j.lignes.map(x => x.slice(0, 120)) };
   if (!l.prise) code = 1;
   console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
 }

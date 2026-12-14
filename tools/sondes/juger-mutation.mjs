@@ -45,3 +45,13 @@ export function compileApres(fichier, texte) {
   const e = (r.stderr ?? '').split('\n').find(x => /Error/.test(x)) ?? `code ${r.status}`;
   return { compile: false, erreur: e.trim().slice(0, 160) };
 }
+
+// (Lot L2-5, après contre-épreuve : m2 de contre-l2-5.md) Le jugement `j` (jugerEssais) d'une mutation dont le texte muté a
+// été lu par compileApres (`lu`) : tel quel si le texte se lit ; sinon « mutation invalide » (invalide, non prise, avec
+// l'erreur de lecture), même si un essai nommé a échoué — un module chargé dans le corps d'un essai (import()) ne fait pas
+// échouer le fichier, et l'essai échouait par son nom. Chaque sonde lit le texte muté avant de le jouer (avant : seulement
+// sous --verifier).
+export function avecCompilation(j, lu) {
+  if (lu && lu.compile) return j;
+  return { ...j, invalide: true, prise: false, compile: false, erreur: lu ? lu.erreur : null };
+}
