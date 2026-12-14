@@ -117,6 +117,18 @@ function panneauxU1(places, L, e, j2) {
   places.economie = rect(L - m - le, m, le, aEchelle(OBJECTIF_U1.hauteurEconomie, e));
 }
 const ECART_U1 = 8;
+// (Lot U1b, U1-6 ; audit-design.md C3/D8, § 3.2) La place du carnet en paysage de l'acte I : au-dessus de la seconde
+// rangée de boutons (son bas à H − 2 × BOUTON − 8 : y 587 en 823 × 707, y 814 en 1400 × 966), jamais sous un bouton, avec
+// ou sans Lame ; sa largeur bornée à l'écart entre les colonnes de boutons, 530 px à e = 1 et 540 px à e = 1,35 (audit
+// C3), centrée sur le disque. Sa hauteur, 80 px à l'échelle, tient trois lignes de 16 px sur leur plaque (les lignes de
+// l'acte I vont jusqu'à 137 caractères) ; la plaque se pose au bas de cette place (le DOM l'aligne en bas) et remonte avec
+// ses lignes : l'audit place le haut à y 548 pour une ligne de 40 px, la place garde ici celle de trois lignes (Choix,
+// rapport du lot u1b).
+const CARNET_U1 = Object.freeze({ largeur: 530, hauteur: 80 });
+function carnetU1(disque, H, BOUTON, e) {
+  const lc = Math.min(Math.round(1.6 * disque.rayon), Math.round(CARNET_U1.largeur + (e - 1) * 200 / 7)), hc = aEchelle(CARNET_U1.hauteur, e);
+  return rect(Math.round(disque.cx - lc / 2), H - 2 * BOUTON - ECART - hc, lc, hc);
+}
 
 /** (J2, § 5.6) Les cartes de la pioche : 190 × 420 px en paysage (4 visibles), 172 × 400 px en portrait (2 par rangée). */
 export const CARTE_PIOCHE = Object.freeze({ paysage: Object.freeze([190, 420]), portrait: Object.freeze([172, 400]) });
@@ -226,7 +238,7 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false } = {}) {
       carnet: rect(Math.round(disque.cx - lc / 2), H - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
     };
     if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); }
-    if (u1) panneauxU1(places, L, e, j2);
+    if (u1) { panneauxU1(places, L, e, j2); places.carnet = carnetU1(disque, H, BOUTON, e); }
     else if (j2) menaceA(places, e);
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
@@ -1678,6 +1690,8 @@ export const STYLE = `
 .hud .moitie { width: var(--bouton, 56px); height: var(--bouton, 56px); white-space: pre-line; line-height: calc(16px * var(--e, 1)); }
 .hud .carnet { text-align: center; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); text-shadow: 0 1px 3px #000, 0 0 2px #000; overflow: hidden; }
 .hud .carnet[data-voix="aparte"], .hud .carnet[data-voix="carnet"] { font-style: italic; }
+.hud .carnet.u1 { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: var(--t-titre, 16px); line-height: 1.35; text-shadow: none; overflow: visible; }
+.hud .carnet.u1 > span { display: block; box-sizing: border-box; max-width: 100%; padding: calc(6px * var(--e, 1)) calc(14px * var(--e, 1)); border-radius: 10px; background: rgba(10, 9, 7, 0.78); color: #f1ead6; }
 .hud .feuille { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; display: flex; gap: 14px; }
 .hud .feuille section { flex: 1 1 0; min-width: 0; }
 .hud .feuille section.decision { flex: 0 0 auto; }
@@ -1853,6 +1867,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   temps.setAttribute('aria-label', ETIQUETTES.temps); vitesseB.setAttribute('aria-label', ETIQUETTES.temps);
   // la ligne du carnet
   const carnet = creer('div', 'place carnet', 'carnet', hud);
+  // (lot U1b, U1-6) le texte du carnet dans son propre élément : la plaque sous u1 (audit C3), un simple texte sinon
+  const carnetTexte = creer('span', null, 'carnet-texte', carnet);
   // la feuille du bas
   const feuille = creer('div', 'place feuille', 'feuille', hud);
   const section = (role, titre) => { const s = creer('section', role, role, feuille); creer('h3', null, null, s).textContent = titre; return s; };
@@ -1926,6 +1942,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       economie.style.right = px(Math.round(d.largeur - E.x - E.l)); economie.style.top = px(E.y); economie.style.minWidth = px(E.l);
     }
     placer(lentille, P.lentille); placer(temps, P.temps); placer(plus, P.plus); placer(moins, P.moins);
+    const cc = d.u1 ? 'place carnet u1' : 'place carnet';
+    if (carnet.className !== cc) carnet.className = cc;
     placer(carnet, P.carnet); placer(feuille, P.feuille); placer(question, P.feuille); placer(puces, P.puces);
     return d;
   }
@@ -2048,7 +2066,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     attribut(pauseB, 'aria-label', m.temps.pause ? ETIQUETTES.reprendre : ETIQUETTES.pause);
     poser(vitesseB, VITESSE_BOUTON(m.temps.vitesse));
     // la ligne du carnet
-    if (m.carnet) { poser(carnet, m.carnet.texte); attribut(carnet, 'data-voix', m.carnet.voix); placer(carnet, m.carnet.place); }
+    if (m.carnet) { poser(carnetTexte, m.carnet.texte); attribut(carnet, 'data-voix', m.carnet.voix); placer(carnet, m.carnet.place); }
     montrer(carnet, m.carnet !== null);
     // la feuille, ou la question (la plus haute des deux)
     const f = m.question ? null : m.feuille;

@@ -303,14 +303,21 @@ const ligne = (id, voix, texte, { structures = [], grandeurs = [] } = {}) => gel
  * Les apartés (voix du laborantin) et les conseils (voix de l'instinct) de l'acte I, dans l'ordre du § 4.7 : `{ id, lieu,
  * voix: 'aparte' | 'conseil', texte, structures, grandeurs }`. texte : une chaîne, ou une fonction des grandeurs lues dans
  * la trame (r80, r60 : ce que [Rétracter] rend en 3 pouls, ce que la branche laissée rendrait ; e2 : l'Entretien de plus au
- * Franc) ; structures : les types (TYPES_STRUCTURE) que la ligne nomme, qui ne sort qu'après leur puce ; grandeurs : celles
+ * Franc ; scalpel : le temps qui reste au prélèvement annoncé, en tics) ; structures : les types (TYPES_STRUCTURE) que la ligne nomme, qui ne sort qu'après leur puce ; grandeurs : celles
  * dont elle a besoin. Les ancrages sont dans carnet.js (ANCRAGES_ACTE_I).
  */
 export const LIGNES_ACTE_I = gele([
+  // (lot U1b, U1-6 ; décision 125 c, audit-design.md D1) le conseil du tic 0 du Détour, ligne neuve
+  ligne('detour.debut', 'conseil', "Le flocon riche est derrière la pierre. Glisse vers lui par un côté, puis par l'autre."),
   ligne('detour.annonce.aparte', 'aparte', "Je note l'endroit où elle fait passer le plus."),
-  ligne('detour.annonce.conseil', 'conseil', 'Le scalpel prendra ce pont à la fin de la ronde. Un second chemin le double.', { structures: [TYPES_STRUCTURE.pont] }),
+  // (lot U1b, U1-6 ; décision 125 c, audit § 3.8 : « ronde » n'est pas montrée à l'écran ; le temps qui reste au scalpel,
+  // grandeur `scalpel` lue dans la trame. Avant, « Le scalpel prendra ce pont à la fin de la ronde. Un second chemin le
+  // double. »)
+  ligne('detour.annonce.conseil', 'conseil', g => `Dans ${duree(g.scalpel)}, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.`, { structures: [TYPES_STRUCTURE.pont], grandeurs: ['scalpel'] }),
   ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 3 pouls ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
-  ligne('detour.repu', 'conseil', `Ton cœur est repu : il ne tire plus. Touche une épingle, puis [${bouton('poussee')}] : 40 S partent vers elle.`),
+  // (lot U1b, U1-6 ; décision 125 c, audit D9 : le bouton nommé paraît avec la feuille de l'épingle. Avant, « Ton cœur est
+  // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
+  ligne('detour.repu', 'conseil', `Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et [${bouton('poussee')}] y envoie 40 S.`),
   ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
   ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),
@@ -321,7 +328,9 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.gagne', 'aparte', 'Le grain derrière la pierre est resté relié.'),
   ligne('detour.perdu', 'aparte', 'Le grain derrière la pierre lui a échappé.'),
   ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
-  ligne('contact.noue.conseil', 'conseil', "Glisse depuis ton corps et relâche sur Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls."),
+  // (lot U1b, U1-6 ; décision 125 c, maquette contact-1-azur-823. Avant, « Glisse depuis ton corps et relâche sur Azur :
+  // une Morsure. … »)
+  ligne('contact.noue.conseil', 'conseil', "Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls."),
   ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
   ligne('contact.pont', 'conseil', `Arme la Lame et traverse son pont, puis [${bouton('confirmer')}]. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
