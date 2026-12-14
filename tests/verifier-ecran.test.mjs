@@ -146,9 +146,12 @@ test('J3-100 (118 a) : dans un lieu, une commande compte si sa notion est ouvert
   const { COMMANDES_DEDALE } = await import('../src/interface/automates/politique-dedale.js');
   const { COMMANDES_SCRIPTE_ACTE2 } = await import('../src/interface/automates/politiques-ecran.js');
   const V = await import('../tools/verifier-ecran.mjs');
-  // les types émis par le Scripté du Dédale, relus dans sa source (chaque `sortie.push({ type: '…'`)
+  // les types émis par le Scripté du Dédale, relus dans sa source : chaque littéral de commande `{ type: '…'` (la coupe
+  // d'autoCoupe est construite à part puis poussée ; forme d'avant, au commit des essais : `sortie.push({ type: '…'`
+  // seulement, qui ne voyait pas la coupe)
   const source = readFileSync(new URL('../src/interface/automates/politique-dedale.js', import.meta.url), 'utf8');
-  const emis = [...new Set([...source.matchAll(/sortie\.push\(\{ type: '(\w+)'/g)].map(m => m[1]))].sort();
+  const emis = [...new Set([...source.matchAll(/\{ type: '(\w+)'/g)].map(m => m[1]))].sort();
+  assert.ok(emis.includes('couper'), 'la coupe d\'autoCoupe');
   assert.ok(emis.includes('deplacerCoeur') && emis.includes('appeler'), emis.join(', '));
   assert.deepEqual([...COMMANDES_DEDALE].sort(), emis, 'COMMANDES_DEDALE : les types que le Scripté émet, sous toutes ses options');
   assert.deepEqual(COMMANDES_SCRIPTE_ACTE2.dedale, COMMANDES_DEDALE);
