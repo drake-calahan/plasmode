@@ -1,0 +1,205 @@
+// I5-dédale (cahier du jalon 3, partie 5 § 4 et § 10.C, J3-97 et J3-98 pour Le dédale ; décisions 44, 108 i et 115 c ;
+// lot I5-dédale, rang 16 du § 7.1) : les textes du Dédale et leur carnet.
+//   (1) CAMPAGNE gagne les six lieux de l'acte II (§ 4.2), dans l'ordre de LIEUX_ACTE_II, rangs 4 à 9, acte 2, jours 7,
+//       9, 10, 12, 13 et 15 (§ 4.1), titre « Acte II · Jour n · Nom », la question de chaque lieu (partie 4 § 3) ; seul
+//       Le dédale a sa page (les autres viennent à leur I5) ;
+//   (2) la page du jour 13 : voix du laborantin (aucun terme interdit au carnet, aucun hors du lexique), elle dit le
+//       chemin qui ne mène nulle part (115 c) ; son événement d'ancrage est un cul-de-sac atteint (b1 ou b2) ;
+//   (3) aucun autre fichier de src/ n'écrit « Le dédale » (la source unique, J3-97) ;
+//   (4) les lignes du Dédale (LIGNES_ACTE_II) : un identifiant par ligne, un ancrage par ligne (ANCRAGES_ACTE_II) ;
+//       apartés à la voix du carnet ; conseils au lexique ; les lignes du cul-de-sac le disent (« ne mène nulle part ») et
+//       s'ancrent sur les gisements 1 et 2 de dedale.json, b1 et b2 (115 c) ;
+//   (5) les parties du Scripté (graines 1 et 2, complet ; graine 1, autoCoupe) jouées avec le carnet de l'acte II nourri
+//       d'une trame par tic : chaque ligne dont l'événement vient sort une fois, jamais avant lui, et aucune autre (J3-98) ;
+//   (6) la carte de fin du lieu (108 i) : « Ton cœur de départ est mort. » quand la défaite vient de sa mort, par
+//       plusDeCoeur comme par coeurDepartMort ; la carte de la partie autoCoupe (graine 1) le dit ;
+//   (7) l'aide des gestes : Déplacer le cœur s'y ajoute quand la notion est ouverte, et seulement alors ;
+//   (8) fumée de la sonde tools/sondes/carnet-dedale-i5.mjs (décisions 78 f et 86 j).
+// Mutations qui doivent faire échouer ces essais : l'ancrage du cul-de-sac sur un autre gisement (3 au lieu de 2) ; une
+// ligne qui sort deux fois (déclenchée non retenue) ; la cause coeurDepartMort sans sa ligne ; Déplacer le cœur dans l'aide
+// sans la notion ; la page du jour 13 sans « nulle part ».
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { CAMPAGNE, pageDuLieu, titreLieu, rangLieu } from '../src/interface/textes/campagne.js';
+import {
+  PAGES_ACTE_II, LIGNES_ACTE_II, ISSUES_ACTE_II, ligneIssue, AIDE_GESTES_ACTE_II, aideGestes,
+} from '../src/interface/textes/acte2.js';
+import { AIDE_GESTES, texteLigne } from '../src/interface/textes/acte1.js';
+import { ANCRAGES_ACTE_II, ANCRAGES_PAGES_ACTE_II, CULS_DE_SAC_DEDALE, creerCarnetActe2, DUREE_LIGNE } from '../src/interface/carnet.js';
+import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
+import { LIEUX_ACTE_II, LIEUX_CAMPAGNE } from '../src/jeu/campagne.js';
+import { creerLecteur, EVENEMENTS, CAUSES_DEPLACEMENT } from '../src/interface/lecteur-trame.js';
+import { fabriquerTrame } from './aides/fabrique-trame.mjs';
+import { relever } from './aides/lexique.mjs';
+import { jouerAvecCarnet, attendues } from '../tools/sondes/carnet-dedale-i5.mjs';
+
+const RACINE = new URL('..', import.meta.url).pathname;
+const dedale = JSON.parse(readFileSync(new URL('../src/logique/lieux/dedale.json', import.meta.url), 'utf8'));
+const conforme = (t, o = {}) => assert.deepEqual(relever(t, o), [], t);
+const R = LIEUX_CAMPAGNE.indexOf('dedale');
+
+test('I5-dédale (1) : CAMPAGNE gagne les six lieux de l\'acte II — rangs 4 à 9, acte 2, jours 7 à 15, titres « Acte II · Jour n · Nom », questions de la partie 4 § 3', () => {
+  const II = CAMPAGNE.slice(4);
+  assert.deepEqual(CAMPAGNE.map(c => c.lieu), [...LIEUX_CAMPAGNE]);
+  assert.deepEqual(II.map(c => c.lieu), [...LIEUX_ACTE_II]);
+  assert.ok(II.every(c => c.acte === 2));
+  assert.deepEqual(II.map(c => c.jour), [7, 9, 10, 12, 13, 15]);
+  assert.deepEqual(II.map(c => c.nom), ['Carmin', 'Mer de sel', 'La fièvre', 'Trois cœurs', 'Le dédale', 'L\'étau']);
+  assert.deepEqual(II.map(c => c.titre), II.map(c => `Acte II · Jour ${c.jour} · ${c.nom}`));
+  assert.deepEqual(II.map(c => c.question), ['Que gardes-tu, sachant que ça pourrit ?', 'Que paies-tu pour passer ?',
+    'Que sacrifies-tu pour sauver le reste ?', 'Jusqu\'où un seul cœur te tient-il ?', 'Que vaut un chemin qui ne mène nulle part ?', 'Où te replies-tu ?']);
+  assert.ok(Object.isFrozen(CAMPAGNE) && CAMPAGNE.every(Object.isFrozen));
+  assert.equal(R, 8);
+  assert.equal(rangLieu('dedale'), R);
+  assert.equal(titreLieu(R), 'Acte II · Jour 13 · Le dédale');
+  assert.equal(CAMPAGNE[R].page, PAGES_ACTE_II[13]);
+  // les autres lieux de l'acte II n'ont pas encore de page (leur I5) : la page est vide, sans erreur
+  for (const r of [4, 5, 6, 7, 9]) assert.deepEqual(pageDuLieu(r), { titre: '', texte: '' });
+});
+
+test('I5-dédale (2) : la page du jour 13 — voix du laborantin, le chemin qui ne mène nulle part (115 c), son ancrage : un cul-de-sac atteint', () => {
+  const p = pageDuLieu(R);
+  assert.equal(p.titre, 'Jour 13');
+  assert.equal(p, pageDuLieu(R, { sort: 'devoree' }), 'aucune porte : une seule page');
+  assert.deepEqual(p, { titre: PAGES_ACTE_II[13].titre, texte: PAGES_ACTE_II[13].texte });
+  conforme(`${p.titre}\n${p.texte}`, { carnet: true });
+  assert.match(p.texte, /ne mènent nulle part/);
+  assert.match(p.texte, /cœur/);
+  assert.equal(ANCRAGES_PAGES_ACTE_II[13].evenement, EVENEMENTS.gisementAtteint);
+  assert.equal(ANCRAGES_PAGES_ACTE_II[13].si(2, 1, 0), true, 'b2 atteint par le joueur');
+  assert.equal(ANCRAGES_PAGES_ACTE_II[13].si(1, 1, 0), true, 'b1 atteint par le joueur');
+  assert.equal(ANCRAGES_PAGES_ACTE_II[13].si(3, 1, 0), false, 'G3 n\'est pas un cul-de-sac');
+});
+
+test('I5-dédale (3) : aucun autre fichier de src/ n\'écrit « Le dédale » (hors commentaires ; campagne.js et le lexique exceptés)', () => {
+  const fichiers = [];
+  const parcourir = d => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) parcourir(p); else if (/\.(m?js|json)$/.test(f)) fichiers.push(p); } };
+  for (const d of ['interface', 'jeu', 'logique', 'peau']) parcourir(join(RACINE, 'src', d));
+  const exceptes = ['src/interface/textes/campagne.js', 'src/interface/textes/lexique.js'];
+  const sansCommentaires = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+  const trouves = [];
+  for (const f of fichiers) {
+    const r = relative(RACINE, f);
+    if (exceptes.includes(r)) continue;
+    if (/(?<![\p{L}])Le\s+dédale(?![\p{L}])/u.test(sansCommentaires(readFileSync(f, 'utf8')))) trouves.push(r);
+  }
+  assert.deepEqual(trouves, []);
+});
+
+test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage par ligne, apartés au carnet, conseils au lexique, le cul-de-sac sur b1 et b2', () => {
+  const ids = LIGNES_ACTE_II.map(l => l.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const l of LIGNES_ACTE_II) {
+    assert.equal(l.lieu, 'dedale', l.id);
+    assert.ok(['aparte', 'conseil'].includes(l.voix), l.id);
+    assert.ok(ANCRAGES_ACTE_II[l.id], `l'ancrage de ${l.id}`);
+    const t = texteLigne(l, {});
+    assert.ok(typeof t === 'string' && t.length > 0 && !/\{|undefined|NaN/.test(t), l.id);
+    conforme(t, { carnet: l.voix === 'aparte' });
+  }
+  for (const id of Object.keys(ANCRAGES_ACTE_II)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
+  assert.deepEqual(LIGNES_ACTE_II.filter(l => l.voix === 'aparte').map(l => l.id),
+    ['dedale.marche', 'dedale.culDeSac.aparte', 'dedale.rendu.aparte', 'dedale.gagne', 'dedale.perdu']);
+  assert.deepEqual(LIGNES_ACTE_II.filter(l => l.voix === 'conseil').map(l => l.id),
+    ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.conseil', 'dedale.rendu.conseil']);
+  // 115 (c) : b2 (et b1) se lisent comme des culs-de-sac
+  for (const id of ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']) assert.match(texteLigne(LIGNES_ACTE_II.find(l => l.id === id), {}), /ne mène nulle part/, id);
+  const culs = dedale.gisements.filter(g => CULS_DE_SAC_DEDALE.includes(g.numero));
+  assert.deepEqual(culs.map(g => [g.numero, g.x, g.y]), [[1, 84, 58], [2, 31, 66]], 'b1 et b2 de dedale.json (§ 0.22)');
+  const lecteur = creerLecteur();
+  const carnet = evs => {
+    const c = creerCarnetActe2({ lieu: 'dedale' });
+    c.trame(lecteur.lire(fabriquerTrame({ tic: 10, evenements: evs }).buffer), 1, { notions: [] });
+    for (let t = 2; t < 200; t++) c.avancer(t);
+    return c.historique.map(h => h.id).filter(id => id !== 'dedale.debut');
+  };
+  const atteint = n => ({ type: EVENEMENTS.gisementAtteint, a1: n, a2: 1, a3: 0 });
+  assert.deepEqual(carnet([atteint(2)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
+  assert.deepEqual(carnet([atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
+  assert.deepEqual(carnet([atteint(3)]), [], 'G3, sur le chemin, n\'est pas un cul-de-sac');
+  assert.deepEqual(carnet([atteint(2), atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil'], 'une fois');
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), ['dedale.faim']);
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.commande }]), ['dedale.marche']);
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.morceau }]), []);
+});
+
+// (5) les parties du Scripté : chaque ligne dont l'événement vient sort une fois, jamais avant lui, et aucune autre
+function verifierPartie(graine, options, attendu) {
+  const r = jouerAvecCarnet(graine, { options });
+  const sorties = r.historique.map(h => h.id);
+  assert.equal(new Set(sorties).size, sorties.length, `graine ${graine} : une ligne sort une fois`);
+  assert.deepEqual([...sorties].sort(), Object.keys(r.ancrages).sort(), `graine ${graine} : les lignes sorties sont celles dont l'événement est venu`);
+  for (const h of r.historique) {
+    const t = r.ancrages[h.id] / 10;
+    assert.ok(h.debut >= t, `${h.id} : sortie à ${h.debut} s, son événement à ${t} s`);
+    assert.ok(h.debut <= t + DUREE_LIGNE * sorties.length, `${h.id} : sortie à ${h.debut} s, trop tard après ${t} s`);
+  }
+  for (let k = 1; k < r.historique.length; k++) assert.ok(r.historique[k].debut >= r.historique[k - 1].debut + DUREE_LIGNE, 'deux lignes passent l\'une après l\'autre');
+  assert.deepEqual([...sorties].sort(), [...attendu].sort(), `graine ${graine}`);
+  return r;
+}
+
+test('I5-dédale (5) : J3-98 — Scripté complet, graines 1 et 2, et autoCoupe, graine 1 : chaque ligne une fois, à son événement', () => {
+  const g1 = verifierPartie(1, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.gagne']);
+  assert.equal(g1.issue.etat, 'gagne');
+  const g2 = verifierPartie(2, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil',
+    'dedale.rendu.aparte', 'dedale.rendu.conseil', 'dedale.gagne']);
+  assert.equal(g2.issue.etat, 'gagne');
+  const coupe = verifierPartie(1, { autoCoupe: true }, ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu']);
+  assert.equal(coupe.issue.etat, 'perdu');
+  // (6) la carte de fin de cette partie dit la mort du cœur de départ (108 i)
+  assert.equal(coupe.issue.cause, 'plusDeCoeur');
+  const c = carteFinLieuModele({ rang: R, cause: coupe.issue.cause, tic: coupe.issue.tic, pic: coupe.issue.pic });
+  assert.ok(c.lignes.includes('Ton cœur de départ est mort.'), JSON.stringify(c));
+});
+
+test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ est mort » par plusDeCoeur comme par coeurDepartMort (108 i) ; titre de chaque cause', () => {
+  for (const cause of ['plusDeCoeur', 'coeurDepartMort']) {
+    assert.equal(ligneIssue('dedale', cause), 'Ton cœur de départ est mort.', cause);
+    const c = carteFinLieuModele({ rang: R, cause, tic: 4716, pic: 251 });
+    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:52', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
+  }
+  assert.equal(carteFinLieuModele({ rang: R, cause: 'plusDeCoeur', tic: 1, pic: 1 }).titre, 'Plus de cœur');
+  assert.equal(carteFinLieuModele({ rang: R, cause: 'coeurDepartMort', tic: 1, pic: 1 }).titre, ISSUES_ACTE_II.coeurDepartMort);
+  assert.equal(ISSUES_ACTE_II.coeurDepartMort, 'Cœur de départ mort');
+  assert.equal(ligneIssue('dedale', 'objectif'), 'Ton cœur de départ est sorti.');
+  assert.equal(ligneIssue('dedale', 'finDatee'), 'Ton cœur de départ n\'est pas sorti à temps.');
+  assert.equal(ligneIssue('dedale', 'objectifManque'), 'Ton cœur de départ n\'est pas sorti à temps.');
+  assert.equal(carteFinLieuModele({ rang: R, cause: 'objectif', tic: 5770, pic: 285 }).titre, 'Objectif tenu');
+  assert.equal(carteFinLieuModele({ rang: R, cause: 'objectifManque', tic: 6300, pic: 285 }).titre, 'Objectif manqué');
+  // un lieu de l'acte I garde sa carte : aucune ligne de plus
+  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120']);
+  assert.equal(ligneIssue('detour', 'finDatee'), null);
+  for (const cause of ['objectif', 'plusDeCoeur', 'coeurDepartMort', 'finDatee', 'objectifManque']) {
+    conforme(ligneIssue('dedale', cause));
+    conforme(carteFinLieuModele({ rang: R, cause, tic: 10, pic: 1 }).titre);
+  }
+});
+
+test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion est ouverte, et seulement alors', () => {
+  assert.deepEqual(aideGestes([]), Object.entries(AIDE_GESTES), 'sans notion de l\'acte II : l\'aide de l\'acte I, inchangée');
+  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), Object.entries(AIDE_GESTES));
+  const ouvertes = [...dedale.notions, ...dedale.aides];
+  const a = aideGestes(ouvertes);
+  assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur]]);
+  assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Déplacer le cœur\]/);
+  assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Confirmer\]/);
+  conforme(AIDE_GESTES_ACTE_II.deplacerCoeur);
+});
+
+test('I5-dédale (8) : fumée de tools/sondes/carnet-dedale-i5.mjs — une graine abrégée, une ligne JSON par partie, puis le résumé', () => {
+  const sortie = execFileSync(process.execPath, [join(RACINE, 'tools/sondes/carnet-dedale-i5.mjs'), '--graines', '1-1', '--variantes', 'complet', '--duree', '1300'], { encoding: 'utf8' });
+  const lignes = sortie.trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(lignes.length, 2);
+  assert.equal(lignes[0].graine, 1);
+  assert.equal(lignes[0].variante, 'complet');
+  assert.deepEqual(Object.keys(lignes[0].ancrages).sort(), ['dedale.debut', 'dedale.faim']);
+  assert.deepEqual(lignes[0].sorties, ['dedale.debut', 'dedale.faim']);
+  assert.equal(lignes[0].page13, null, 'aucun cul-de-sac avant le tic 1 300');
+  assert.ok(lignes[1].resume);
+  assert.deepEqual(lignes[1].resume.parties, 1);
+  assert.equal(typeof attendues, 'function');
+});

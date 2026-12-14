@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { CAMPAGNE, pageDuLieu, titreLieu } from '../src/interface/textes/campagne.js';
+const TOUTE = CAMPAGNE;
 import { LIGNES_ACTE_I, texteLigne, PAGES_ACTE_I } from '../src/interface/textes/acte1.js';
 import { PAGE_JOUR_1 } from '../src/interface/textes/eveil.js';
 import { creerCarnetActe1, DUREE_LIGNE } from '../src/interface/carnet.js';
@@ -22,18 +23,26 @@ import { relever } from './aides/lexique.mjs';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 
+// (Refondu au lot I5-dédale du J3 : CAMPAGNE gagne les six lieux de l'acte II, partie 5 § 4.2 ; l'essai lit les lieux de
+// l'acte I, les quatre premiers, et vérifie qu'ils sont ceux de LIEUX_ACTE_I. Forme d'avant : « const CAMPAGNE » était la
+// table entière, et « assert.deepEqual(CAMPAGNE.map(c => c.lieu), [...LIEUX_ACTE_I]) » ouvrait l'essai.)
 test('I5 : CAMPAGNE, la source unique — ordre de LIEUX_ACTE_I, jours 1, 2, 3, 5, titres « Acte I · Jour n · Nom », questions du § 1', () => {
+  assert.deepEqual(TOUTE.slice(0, LIEUX_ACTE_I.length).map(c => c.lieu), [...LIEUX_ACTE_I]);
+  assert.ok(TOUTE.slice(LIEUX_ACTE_I.length).every(c => c.acte === 2), 'après l\'acte I, les lieux de l\'acte II');
+  const CAMPAGNE = TOUTE.filter(c => c.acte === 1);
   assert.deepEqual(CAMPAGNE.map(c => c.lieu), [...LIEUX_ACTE_I]);
   assert.deepEqual(CAMPAGNE.map(c => c.jour), [1, 2, 3, 5]);
   assert.ok(CAMPAGNE.every(c => c.acte === 1));
   assert.deepEqual(CAMPAGNE.map(c => c.titre), CAMPAGNE.map(c => `Acte I · Jour ${c.jour} · ${c.nom}`));
   assert.deepEqual(CAMPAGNE.map(c => c.question), ['Où as-tu faim ?', 'Un chemin ou deux ?', 'Dévorer ou épargner ?', 'Quand avancer ?']);
   assert.deepEqual(CAMPAGNE.map((_, r) => titreLieu(r)), CAMPAGNE.map(c => c.titre));
-  assert.ok(Object.isFrozen(CAMPAGNE) && CAMPAGNE.every(Object.isFrozen));
+  assert.ok(Object.isFrozen(TOUTE) && TOUTE.every(Object.isFrozen));
 });
 
+// (Refondu au lot I5-dédale du J3 : les noms lus sont ceux de l'acte I ; ceux de l'acte II sont vérifiés à l'I5 de chaque
+// lieu, tests/carnet-acte2.test.mjs pour Le dédale. Forme d'avant : « const noms = CAMPAGNE.map(c => c.nom) ».)
 test('I5 : aucun autre fichier de src/ n\'écrit un nom de lieu de l\'acte I (hors commentaires ; le lexique et la v1 exceptés)', () => {
-  const noms = CAMPAGNE.map(c => c.nom), fichiers = [];
+  const noms = CAMPAGNE.filter(c => c.acte === 1).map(c => c.nom), fichiers = [];
   const parcourir = d => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) parcourir(p); else if (/\.(m?js|json)$/.test(f)) fichiers.push(p); } };
   for (const d of ['interface', 'jeu', 'logique', 'peau']) parcourir(join(RACINE, 'src', d));
   const exceptes = ['src/interface/textes/campagne.js', 'src/interface/textes/lexique.js'];

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  LIEUX_ACTE_I, creerCampagne, partieDuLieu, finirLieu, rejouer, graineDuLieu, ecrireBlocCampagne, lireBlocCampagne,
+  LIEUX_ACTE_I, LIEUX_ACTE_II, creerCampagne, partieDuLieu, finirLieu, rejouer, graineDuLieu, ecrireBlocCampagne, lireBlocCampagne,
   TAILLE_BLOC_CAMPAGNE,
 } from '../src/jeu/campagne.js';
 import { CAMPAGNE } from '../src/interface/textes/campagne.js';
@@ -59,7 +59,10 @@ test('décision 77 (b) : graineDuLieu mélange ses deux arguments (aucune collis
 });
 
 test('J2-37 : l\'ordre des lieux est celui de textes/campagne.js ; creerCampagne rend { rang, graine, porte, essais } ; la graine d\'un lieu vaut hache(rang, hache(graine, SEL_LIEU)) (décision 77 b ; avant : hash32(graine, rang))', () => {
-  assert.deepEqual([...LIEUX_ACTE_I], CAMPAGNE.map(c => c.lieu));
+  // (lot I5-dédale du J3 : CAMPAGNE gagne les six lieux de l'acte II, à la suite ; forme d'avant :
+  // « assert.deepEqual([...LIEUX_ACTE_I], CAMPAGNE.map(c => c.lieu)) ».)
+  assert.deepEqual([...LIEUX_ACTE_I], CAMPAGNE.filter(c => c.acte === 1).map(c => c.lieu));
+  assert.deepEqual([...LIEUX_ACTE_I, ...LIEUX_ACTE_II], CAMPAGNE.map(c => c.lieu));
   assert.deepEqual([...LIEUX_ACTE_I], ['eveil', 'detour', 'contact', 'lampe']);
   const c = creerCampagne({ graine: 5, lieux: LIEUX });
   assert.deepEqual(Object.keys(c), ['rang', 'graine', 'porte', 'essais']);

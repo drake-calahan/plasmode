@@ -40,7 +40,9 @@ test('I5 : le relevé refuse les noms provisoires — bouton sans crochets, phra
 });
 
 test('I5 : pages et apartés de l\'acte I — aucun terme hors du lexique, aucun terme interdit du carnet', () => {
-  for (let r = 0; r < CAMPAGNE.length; r++) {
+  // (lot I5-dédale du J3 : CAMPAGNE gagne l'acte II ; ses pages sont relevées par tests/carnet-acte2.test.mjs. Forme
+  // d'avant : « for (let r = 0; r < CAMPAGNE.length; r++) », la table n'avait que l'acte I.)
+  for (let r = 0; r < CAMPAGNE.filter(c => c.acte === 1).length; r++) {
     for (const porte of [{ sort: 'devoree' }, { sort: 'epargnee' }]) {
       const p = pageDuLieu(r, porte);
       conforme(`${p.titre}\n${p.texte}`, { carnet: true });
@@ -64,7 +66,10 @@ test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioch
   }
   // « Acte I » : le chiffre romain n'est pas un terme du lexique (relevé : hors-lexique) ; le titre est imposé par le § 4.6,
   // la question est soumise au directeur (rapport du lot I) ; le reste du titre passe le relevé
-  for (const c of CAMPAGNE) { assert.ok(c.titre.startsWith('Acte I · ')); conforme(c.titre.slice('Acte I · '.length)); conforme(c.question); }
+  // (lot I5-dédale du J3 : les lieux de l'acte I seuls, CAMPAGNE gagnant l'acte II, dont les titres commencent par
+  // « Acte II · » ; forme d'avant : « for (const c of CAMPAGNE) ».)
+  for (const c of CAMPAGNE.filter(x => x.acte === 1)) { assert.ok(c.titre.startsWith('Acte I · ')); conforme(c.titre.slice('Acte I · '.length)); conforme(c.question); }
+  for (const c of CAMPAGNE.filter(x => x.acte === 2)) { assert.ok(c.titre.startsWith('Acte II · ')); conforme(c.titre.slice('Acte II · '.length)); conforme(c.question); }
   for (const nom of Object.keys(A.BOUTONS)) conforme(A.bouton(nom), { bouton: true });
   const textes = [
     A.menaceScalpel(400), A.menaceLampe(1200), A.menaceVigilance(3), A.decompteImmobilise(55),

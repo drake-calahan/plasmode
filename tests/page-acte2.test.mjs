@@ -1,0 +1,89 @@
+// I5-dédale (cahier du jalon 3, partie 5 § 4.5 et J3-99, la part du Dédale ; lot I5-dédale) : la campagne à l'écran pour
+// Le dédale, le premier lieu de l'acte II livré. La séance de la page (src/jeu/page.js) joue Le dédale seul au banc
+// (&lieu=dedale), comme un lieu de l'acte I :
+//   (1) l'adresse admet les lieux de l'acte II livrés à l'écran (LIEUX_ECRAN_ACTE_II : Le dédale), et refuse les autres ;
+//   (2) la carte de titre : « Acte II · Jour 13 · Le dédale », la question du lieu, la page du jour 13 (textes/campagne.js),
+//       et les notions ouvertes du lieu (l'aide des gestes les lit : Déplacer le cœur) ;
+//   (3) la carte de fin : défaite, [Rejouer] seul ; victoire, [Rejouer] seul aussi, tant que L'étau n'est pas livré à
+//       l'écran (Choix d'I5-dédale) ; la cause est celle de la partie ;
+//   (4) le bloc de la séance : celui de l'acte II (72 octets) au rang du Dédale, relu par creerSeance({ bloc }) au même
+//       rang, à la même carte de titre ; un lieu de l'acte I garde le bloc du J2 (58 octets).
+// Le reste de J3-99 (la carte de fin de l'acte II, la reprise, le passage de La lampe à Carmin) vient avec I5-etau (§ 7.1).
+// Mutations qui doivent faire échouer ces essais : [Continuer] offert après Le dédale ; le bloc du J2 au rang 8 ; la carte
+// de titre lue au rang de LIEUX_ACTE_I.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { lireAdresse, creerSeance, LIEUX_ECRAN_ACTE_II } from '../src/jeu/page.js';
+import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, TAILLE_BLOC_CAMPAGNE, TAILLE_BLOC_CAMPAGNE_II } from '../src/jeu/campagne.js';
+import { pageDuLieu } from '../src/interface/textes/campagne.js';
+import { jouerScripte } from '../tools/automates/scriptes.mjs';
+
+const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
+const LIEUX = Object.fromEntries([...LIEUX_ACTE_I, 'dedale'].map(n => [n, lire(n)]));
+const R = LIEUX_CAMPAGNE.indexOf('dedale');
+
+test('I5-dédale (1) : l\'adresse admet Le dédale, livré à l\'écran, et refuse les lieux de l\'acte II qui ne le sont pas', () => {
+  assert.deepEqual([...LIEUX_ECRAN_ACTE_II], ['dedale']);
+  assert.equal(lireAdresse('?banc&lieu=dedale').lieu, 'dedale');
+  for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);
+  assert.equal(lireAdresse('?banc&lieu=lampe').lieu, 'lampe', 'l\'acte I inchangé');
+});
+
+test('I5-dédale (2) : la carte de titre du Dédale — titre, question, page du jour 13, notions ouvertes', () => {
+  const S = creerSeance({ lieux: LIEUX, lieu: 'dedale', titre: true });
+  assert.equal(S.etat(), 'titre');
+  assert.equal(S.rang(), R);
+  const t = S.carteTitre();
+  assert.equal(t.rang, R);
+  assert.equal(t.lieu, 'dedale');
+  assert.equal(t.titre, 'Acte II · Jour 13 · Le dédale');
+  assert.equal(t.question, 'Que vaut un chemin qui ne mène nulle part ?');
+  assert.deepEqual(t.page, pageDuLieu(R));
+  assert.ok(t.page.texte.length > 0);
+  assert.deepEqual(t.boutons, ['commencer']);
+  assert.ok(t.notions.includes('deplacerCoeur'));
+  assert.deepEqual(t.notions, [...LIEUX.dedale.notions, ...LIEUX.dedale.aides]);
+  // la partie est celle du Dédale (maille 124 × 124), graine donnée, sans état porté
+  assert.equal(S.partie().monde.L, 124);
+  S.commencer();
+  assert.equal(S.etat(), 'jeu');
+  // un lieu de l'acte I : ses notions aussi (Le détour)
+  assert.deepEqual(creerSeance({ lieux: LIEUX, lieu: 'detour', titre: true }).carteTitre().notions, [...LIEUX.detour.notions, ...(LIEUX.detour.aides ?? [])]);
+});
+
+test('I5-dédale (3) : la carte de fin du Dédale — [Rejouer] seul, à la victoire comme à la défaite ; la cause de la partie', () => {
+  const perdue = jouerScripte('dedale', { graine: 1, duree: 7300, options: { autoCoupe: true } });
+  assert.equal(perdue.issue.etat, 'perdu');
+  const S = creerSeance({ lieux: LIEUX, lieu: 'dedale', partie: perdue.P });
+  const c = S.issue();
+  assert.equal(c.genre, 'lieu');
+  assert.equal(c.victoire, false);
+  assert.equal(c.cause, 'plusDeCoeur');
+  assert.equal(c.rang, R);
+  assert.deepEqual(c.boutons, ['rejouer']);
+  S.rejouer();
+  assert.equal(S.etat(), 'jeu');
+  assert.equal(S.rang(), R, '[Rejouer] reste au Dédale');
+  const gagnee = jouerScripte('dedale', { graine: 1, duree: 7300 });
+  assert.equal(gagnee.issue.etat, 'gagne');
+  const V = creerSeance({ lieux: LIEUX, lieu: 'dedale', partie: gagnee.P });
+  // la pioche de la victoire s'ouvre : elle se ferme d'abord (passée)
+  const cv = V.issue() ?? (V.soumettre({ type: 'pioche', carte: 0 }), V.issue());
+  assert.equal(cv.victoire, true);
+  assert.equal(cv.cause, 'objectif');
+  assert.deepEqual(cv.boutons, ['rejouer'], 'L\'étau n\'est pas livré à l\'écran : pas de [Continuer]');
+  assert.throws(() => V.continuer(), RangeError);
+});
+
+test('I5-dédale (4) : le bloc de la séance au Dédale est celui de l\'acte II, relu au même rang et à la même carte de titre ; l\'acte I garde le sien', () => {
+  const S = creerSeance({ lieux: LIEUX, lieu: 'dedale', graine: 7, titre: true });
+  const b = S.bloc();
+  assert.equal(b.byteLength, TAILLE_BLOC_CAMPAGNE_II);
+  assert.equal(b[0], R);
+  const T = creerSeance({ lieux: LIEUX, bloc: b, titre: true, seul: 7 });
+  assert.equal(T.rang(), R);
+  assert.equal(T.graineSeule(), 7);
+  assert.deepEqual(T.carteTitre().titre, S.carteTitre().titre);
+  assert.equal(creerSeance({ lieux: LIEUX, lieu: 'detour' }).bloc().byteLength, TAILLE_BLOC_CAMPAGNE);
+});
