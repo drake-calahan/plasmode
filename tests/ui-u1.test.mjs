@@ -3,8 +3,13 @@
 // 14) ; U1-4 le panneau Menace et une seule heure partout. Le rendu à l'œil est vu au banc (tools/banc/ui-u1-captures.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerDocument } from './aides/dom.mjs';
-import { disposition, creerHud, STYLE } from '../src/interface/hud.js';
+import { readFileSync } from 'node:fs';
+import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { disposition, creerHud, STYLE, bandeau, modeleHud } from '../src/interface/hud.js';
+import { creerCamera } from '../src/interface/camera.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { echelleEcran, taillesEcran } from '../src/interface/echelle.js';
 import { policeToile } from '../src/interface/lentilles.js';
@@ -55,4 +60,101 @@ test('U1-1 : l\'échelle e = clamp(1, H/707, 1,4) au vingtième ; 823 × 707 gar
   // la toile écrit ses étiquettes à la même échelle
   assert.match(policeToile(1), /^600 14px /);
   assert.match(policeToile(1.35), /^600 19px /);
+});
+
+// ---------------------------------------------------------------- U1-2 le panneau Objectif
+
+// la vue d'un lieu joué sans commande jusqu'au tic `tic` (graine 1), par sa vraie trame (avec `journal` : la partie du
+// Scripté, tests/donnees/j2-<lieu>-g1.json), comme dans hud-j2.test.mjs
+function vueDuLieu(nom, tic, journal = false) {
+  const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+  const P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
+  avancerPartie(P, tic);
+  const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
+  rendreTrame(P, T.buffer);
+  return v;
+}
+const recouvre = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 0 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0;
+
+// U1-2 (audit D1, § 3.2, § 3.9 ; décision 125 c). Mutations qui doivent faire échouer l'essai : le panneau gardé à
+// droite (x = L − 180) ; sa largeur non mise à l'échelle (262 en 1400 × 966) ; le décompte du prélèvement laissé dans
+// l'objectif ; les prélèvements passés comptés aux annonces en cours (état 0) au lieu des annonces finies (état 2) ;
+// la barre lue à OB_PROGRES sans OB_CIBLE ; la disposition de l'acte II ou du portrait changée par l'option u1.
+test('U1-2 : la place du panneau Objectif en haut à gauche (262 px, 300 px en 1400 × 966), la Menace dessous ; acte II et portrait inchangés', () => {
+  const d = disposition(823, 707, { j2: true, u1: true }), P = d.places;
+  assert.equal(d.u1, true);
+  assert.deepEqual(P.objectif, { x: 8, y: 8, l: 262, h: 126 });
+  assert.deepEqual(P.menace, { x: 8, y: 142, l: 262, h: 104 }, 'audit § 1, D3 : 8, 142');
+  const pc = disposition(1400, 966, { j2: true, u1: true }).places;
+  assert.deepEqual(pc.objectif, { x: 12, y: 12, l: 300, h: 170 });
+  assert.deepEqual([pc.menace.x, pc.menace.l], [12, 300]);
+  // aucune place du bandeau ne recouvre l'objectif ni la menace, en 823 × 707 et 1400 × 966, Éveil (J1) compris
+  for (const [L, H] of [[823, 707], [1400, 966]]) for (const j2 of [false, true]) {
+    const Q = disposition(L, H, { j2, u1: true }).places;
+    for (const nom of ['addition', 'alterne', 'tresor', 'lentille', 'pouls', 'carnet']) {
+      if (!Q[nom]) continue;
+      assert.ok(!recouvre(Q[nom], Q.objectif), `${L} × ${H}, j2 ${j2} : ${nom} sur l'objectif`);
+      if (Q.menace) assert.ok(!recouvre(Q[nom], Q.menace), `${L} × ${H} : ${nom} sur la menace`);
+    }
+    if (Q.menace) assert.ok(!recouvre(Q.objectif, Q.menace));
+  }
+  // sans u1 (acte II) et au portrait : les places d'avant
+  assert.equal(disposition(823, 707, { j2: true }).u1, false);
+  assert.deepEqual(disposition(823, 707, { j2: true }).places.objectif, { x: 643, y: 40, l: 180, h: 57 });
+  assert.deepEqual(disposition(369, 905, { j2: true, u1: true }).places, disposition(369, 905, { j2: true }).places);
+  assert.equal(disposition(369, 905, { j2: true, u1: true }).u1, false);
+});
+
+test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant, pastilles et progrès lus au champ 14 ; le décompte quitte l\'objectif', () => {
+  const pan = (nom, tic, journal) => { const p = bandeau(vueDuLieu(nom, tic, journal), 0, { j2: true }).panneau; return p === null ? null : { ...p, pastilles: { ...p.pastilles } }; };
+  const v0 = vueDuLieu('detour', 600), O = v0.objectif;
+  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Garde-le relié après 2 prélèvements',
+    etape: 'Prélèvements : 0 sur 2', temps: '', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
+  // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
+  // son décompte (2:50) n'est plus dans l'objectif
+  const p1 = pan('detour', 3700, true);
+  assert.equal(p1.etape, 'Prélèvements : 1 sur 2'); assert.deepEqual(p1.pastilles, { faites: 1, total: 2 });
+  assert.equal(p1.temps, '', 'le décompte du prélèvement quitte l\'objectif (audit D1)');
+  const c = pan('contact', 600);
+  assert.equal(c.but, 'Azur : l\'épargner, ou ne lui laisser aucune cellule'); assert.equal(c.condition, ''); assert.equal(c.etape, '');
+  assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
+  const l = pan('lampe', 600);
+  assert.equal(l.but, 'Touche le flocon caché, puis tiens le riche après la lampe'); assert.equal(l.temps, 'Temps restant 11:00');
+  const e = pan('eveil', 600), vE = vueDuLieu('eveil', 600);
+  assert.equal(e.but, 'Tiens 3 flocons à la fois'); assert.equal(e.condition, 'hors le premier');
+  assert.equal(e.etape, `Flocons tenus : ${vE.objectif[1]} sur 3`); assert.deepEqual(e.pastilles, { faites: vE.objectif[1], total: 3 });
+  assert.match(e.temps, /^Temps restant \d+:\d\d$/);
+  for (const p of [c, l, e]) assert.ok(p.progres >= 0 && p.progres <= 1000);
+  // le nombre de prélèvements écrit dans la condition est celui du lieu (detour.json)
+  const detour = JSON.parse(readFileSync(new URL('../src/logique/lieux/detour.json', import.meta.url), 'utf8'));
+  assert.equal(detour.objectif.prelevements.length, 2);
+  // les textes neufs passent le lexique (décision 125 c)
+  for (const p of [pan('detour', 600), p1, c, l, e]) for (const t of [p.titre, p.but, p.condition, p.etape, p.temps]) {
+    if (!t) continue;
+    const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m));
+  }
+});
+
+test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, mot « Objectif », but en gros, pastilles, barre) ; les deux lignes d\'avant cachées', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const d = hud.disposer(823, 707, { u1: true }), v = vueDuLieu('detour', 600);
+  assert.deepEqual(d.places.objectif, { x: 8, y: 8, l: 262, h: 126 });
+  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera(), disposition: d }));
+  const o = role(document.body, 'objectif');
+  assert.ok(visible(o)); assert.match(o.className, /\bu1\b/);
+  assert.equal(o.style.left, '8px'); assert.equal(o.style.top, '8px'); assert.equal(o.style.width, '262px');
+  assert.equal(role(o, 'objectif-titre').textContent, 'Objectif');
+  assert.equal(role(o, 'objectif-but').textContent, 'Relie le flocon riche');
+  assert.equal(role(o, 'objectif-condition').textContent, 'Garde-le relié après 2 prélèvements');
+  assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 0 sur 2');
+  assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).length, 2);
+  assert.ok(visible(role(o, 'objectif-barre')));
+  assert.ok(!visible(role(o, 'objectif-temps')), 'pas de temps restant au Détour');
+  for (const sel of ['.hud .objectif.u1', 'border-left', '#ffd27a', 'rgba(12, 12, 10, 0.86)', 'letter-spacing: 0.12em']) assert.ok(STYLE.includes(sel), sel);
+  // sans u1 : les deux lignes d'avant, sans le panneau
+  const d2 = hud.disposer(823, 707);
+  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera(), disposition: d2 }));
+  assert.doesNotMatch(o.className, /\bu1\b/);
+  assert.ok(!visible(role(o, 'objectif-but')));
 });
