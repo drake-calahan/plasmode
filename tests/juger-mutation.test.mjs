@@ -110,3 +110,29 @@ test('120 (h) (5), m2 de contre-l2-5.md : une mutation dont le texte ne compile 
     assert.match(t, /const j = avecCompilation\(jugerEssais\(r\.stdout\), lu\)/, `${f} : le jugement tient compte de la lecture`);
   }
 });
+
+// Décision 123 (d) du cahier du J3 (lot P1) : « mutation invalide » (120 h) devient une règle du cahier pour toutes les
+// sondes : une mutation dont le texte muté ne se lit pas est déclarée invalide et ne compte jamais comme prise. (3) et (5)
+// lisent le juge commun et le texte muté lu avant d'être joué ; cet essai garde le reste, dans chaque sonde :
+//   - la ligne de la mutation jouée tient sa prise du jugement lu (`prise: j.prise, invalide: j.invalide`), et d'aucun
+//     autre calcul ; une mutation non prise (invalide comprise) rend un code non nul (`if (!l.prise) code = 1;`) ;
+//   - --verifier rend un code non nul si un motif n'est pas trouvé une fois ou si un texte muté ne se lit pas ;
+//   - sur le dépôt, --verifier de chaque sonde trouve chaque motif une fois et lit chaque texte muté (code 0) : aucune
+//     mutation d'aucune sonde n'est invalide par construction, et un motif que le code a déplacé se voit ici.
+// Mutations qui doivent faire échouer l'essai : une sonde qui écrit `prise: j.echecs > 0` ; un motif qui ne se trouve plus.
+test('123 (d) : « mutation invalide » dans toutes les sondes — la prise vient du jugement lu, une mutation non prise fait échouer la sonde, et --verifier lit chaque mutation de chaque sonde', () => {
+  assert.ok(SONDES.length >= 21, `${SONDES.length} sondes`);
+  for (const f of SONDES) {
+    const t = readFileSync(new URL(`../tools/sondes/${f}`, import.meta.url), 'utf8');
+    assert.match(t, /prise: j\.prise, invalide: j\.invalide/, `${f} : la prise et l'invalidité du jugement lu`);
+    assert.deepEqual(t.match(/prise: [^,}]+/g), ['prise: j.prise'], `${f} : aucune autre prise`);
+    assert.match(t, /if \(!l\.prise\) code = 1;/, `${f} : une mutation non prise fait échouer la sonde`);
+    assert.match(t, /if \(n !== 1 \|\| !c\.compile\) code = 1;/, `${f} : --verifier échoue sur un motif absent ou un texte qui ne se lit pas`);
+    const r = spawnSync(process.execPath, [`tools/sondes/${f}`, RACINE, '--verifier', '--json'], { cwd: RACINE, encoding: 'utf8' });
+    const lignes = r.stdout.trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+    assert.ok(lignes.length > 0, `${f} : des mutations`);
+    const fautes = lignes.filter(l => l.motifs !== 1 || l.compile !== true).map(l => `${l.id} (motifs ${l.motifs}, compile ${l.compile}${l.erreur ? ', ' + l.erreur : ''})`);
+    assert.deepEqual(fautes, [], `${f} : mutations invalides ou motifs perdus`);
+    assert.equal(r.status, 0, `${f} : ${r.stderr}`);
+  }
+});
