@@ -35,7 +35,9 @@ const MUTATIONS = [
   ['M7', 'le bloc du J2 au rang du Dédale', G, 'if (acteIIEcran(c.rang)) {', 'if (false) {', TG('4')],
   ['M8', 'la carte de titre lue au rang de LIEUX_ACTE_I', G, 'd = lieux[LIEUX_CAMPAGNE[r]] ?? {};', 'd = lieux[LIEUX_ACTE_I[r]] ?? {};', TG('2')],
   ['M9', 'le titre de coeurDepartMort oublié (« Fin datée »)', E, '?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ??', '?? ISSUES_J2[carte.cause] ??', TC('6')],
-  ['M10', 'la page du jour 13 jamais retenue (pageOuverte reste null)', C, 'pageOuverte = { jour: Number(jour), temps };', 'void ({ jour: Number(jour), temps });', TC('4|5')],
+  // (lot L2-5, après contre-épreuve : m3 de contre-l2-5.md, b6617a4) la page ouverte est figée ; motif d'avant :
+  // 'pageOuverte = { jour: Number(jour), temps };' → 'void ({ jour: Number(jour), temps });'
+  ['M10', 'la page du jour 13 jamais retenue (pageOuverte reste null)', C, 'pageOuverte = Object.freeze({ jour: Number(jour), temps });', 'void Object.freeze({ jour: Number(jour), temps });', TC('4|5')],
   // (lot L2-5, 119 b) forme d'avant du motif : "'dedale.siteMur': evenement(E.siteMur, (a1, a2, a3) => a3 === JOUEUR)," ;
   // l'ancrage lit désormais siteMurOuvert, dont le premier terme reste « du joueur ».
   ['M11', 'le conseil du site mûr ancré sur un siteMur qui n\'est pas du joueur', C, "const siteMurOuvert = (a1, a2, a3, ctx) => a3 === JOUEUR &&", "const siteMurOuvert = (a1, a2, a3, ctx) => a3 !== JOUEUR &&", TC('4|5')],
