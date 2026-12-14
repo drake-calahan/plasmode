@@ -130,6 +130,36 @@ test('J3-24 (2) : actif, U d\'un candidat qui vise le joueur × 2, U d\'un candi
   assert.deepEqual(retour, avant);
 });
 
+// Ajouté après la mutation F11 de tools/sondes/mutations-r5.mjs, qui survivait : le facteur ne vaut que pour les
+// candidats qui visent un organisme (Morsure, coupe étrangère) ; une Poussée dont le numéro d'intention vaut 1 ou 2
+// (le numéro d'un organisme) garde son U.
+test('J3-24 (2) : actif, une Poussée dont l\'intention porte le numéro 1 ou 2 garde son U (seuls Morsure et coupe étrangère visent un organisme)', () => {
+  const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['morsure', 'coupe', 'appel', 'poussee'] });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 2;
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' }), carmin = creerCorps(monde, { nom: 'carmin' });
+  marquerRivale(azur, 2); marquerRivale(carmin, 3);
+  for (const [org, x] of [[joueur, 11], [carmin, 12], [azur, 13]]) {
+    for (let y = 5; y <= 30; y++) naitre(monde, org, y * monde.L + x, 1);
+    const c = nouveauCoeur(monde.K); c.cellule = 20 * monde.L + x; org.etat.coeurs.push(c);
+  }
+  for (const c of carmin.etat.coeurs) c.tresor[0] = 50;
+  carmin.etat.intentions.push({ n: 1, x: 12, y: 8 }, { n: 2, x: 12, y: 25 });
+  const n0 = candidatsRivale(monde, carmin.id), avant = copie(listeCandidats(monde), n0);
+  monde.etatJ2.frontCommun.actif = 1;
+  const n1 = candidatsRivale(monde, carmin.id), apres = copie(listeCandidats(monde), n1);
+  assert.equal(n1, n0, 'mêmes candidats');
+  let poussees = 0;
+  for (let a = 0; a < n0; a++) {
+    if (avant[a].genre !== G.poussee) continue;
+    assert.ok(avant[a].cible === 1 || avant[a].cible === 2);
+    assert.ok(avant[a].U !== 0, 'U non nul');
+    assert.equal(apres[a].U, avant[a].U, `Poussée vers l'intention ${avant[a].cible} : U inchangé`);
+    poussees++;
+  }
+  assert.equal(poussees, 2, 'deux Poussées candidates');
+});
+
 test('J3-24 (3) : après un Pacte rompu, le seuil d\'entrée baisse de 0,10 pendant 9 000 tics, puis revient', () => {
   const s = scene(3, 164), { monde, rivales } = s, FC = monde.etatJ2.frontCommun;   // part 164/364 = 0,4505
   assert.deepEqual({ ...rivales[0].etatJ2.pacteRompu }, { fin: -1 }, 'sans Pacte rompu au chargement');

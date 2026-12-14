@@ -110,6 +110,29 @@ test('J3-25 (2) et décision 101 (e) : au contact entre deux rivales, `prise` s\
   assert.ok([...joueur.etatJ2.prise].every(v => v === 0), 'le joueur (inerte, loin) : prise nulle');
 });
 
+// Ajouté après la mutation Q2 de tools/sondes/mutations-r5.mjs, qui survivait (aucun essai ne faisait couper une rivale
+// par une autre) : la scène de tests/branchements.test.mjs (« décision 45 : coupe étrangère du joueur »), la coupe donnée
+// par Carmin au lieu du joueur.
+test('J3-25 (2) et décision 101 (e) : une coupe étrangère de Carmin sur Azur s\'inscrit à la prise d\'Azur à l\'indice de Carmin', () => {
+  const W = 40, monde = creerMonde({ largeur: W, hauteur: 30, graine: 1 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 1;
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' }), carmin = creerCorps(monde, { nom: 'carmin' });
+  marquerRivale(azur, 2); marquerRivale(carmin, 3);
+  const ix = (x, y) => y * W + x;
+  naitre(monde, joueur, ix(3, 3), 1); placerCoeur(monde, joueur, ix(3, 3));
+  for (const [x, y] of [[5, 15], [19, 10]]) naitre(monde, carmin, ix(x, y), 1);
+  placerCoeur(monde, carmin, ix(5, 15));
+  for (let x = 15; x <= 25; x++) naitre(monde, azur, ix(x, 15), 1);
+  placerCoeur(monde, azur, ix(25, 15));
+  const d0 = azur.etat.cumul.detritus[0];
+  monde.executeurs.couper(monde, { type: 'couper', org: carmin.id, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: azur.id });
+  const coupe = azur.etat.cumul.detritus[0] - d0;
+  assert.ok(coupe > 0, 'des cellules d\'Azur coupées');
+  assert.ok(Math.abs(azur.etatJ2.prise[carmin.id] - coupe) <= 1e-12, `prise d'Azur à l'indice de Carmin ${azur.etatJ2.prise[carmin.id]} = S coupé ${coupe}`);
+  assert.equal(azur.etatJ2.prise[joueur.id], 0, 'rien à l\'indice du joueur');
+});
+
 // Carmin (x = 12) entre le joueur (x = 11) et Azur (x = 13), trois colonnes de y = 5 à 30 ; les cœurs en y = 20 (la scène
 // de tests/rivale.test.mjs, J3-23 a)
 function mondeEntreDeux(notions = ['morsure', 'coupe']) {
