@@ -122,6 +122,26 @@ test('J3-100 (I2, couloir, graine 1) : la chaîne — chaque commande soumise vi
   for (const [type, n] of Object.entries(r.jouees)) assert.equal(r.soumises[type] ?? 0, n, `${type} : ${n} jouées`);
 });
 
+// Lot L2, tâche 4 (partie 4 § 8.1 ; J3-100) : Le dédale est livré, et sa politique écran (creerPolitiqueEcran('dedale') :
+// le Scripté du lieu, nourri de la vue rebâtie d'observer() seul) se joue par gestes sur la graine 1, par le moteur de
+// `npm run verifier-ecran` avec ses défauts (lieuLivre, POLITIQUES_ECRAN_ACTE2). Seuils : la partie se gagne (mesuré au
+// lot : tic 5 770) ; chaque commande soumise vient de gestes ; deplacerCoeur paraît ; aucun refus « notion fermée ».
+// Mutations : la politique écran du Dédale ôtée de POLITIQUES_ECRAN_ACTE2 ; la ligne de livraison ôtée du registre.
+test('J3-100 (L2-4, Le dédale, graine 1) : livré, joué par sa politique écran à gestes — gagné, deplacerCoeur paraît, aucune commande directe ni refus « notion fermée »', async () => {
+  const { verifierLieux, POLITIQUES_ECRAN_ACTE2 } = await import('../tools/verifier-ecran.mjs');
+  assert.equal(typeof POLITIQUES_ECRAN_ACTE2.dedale, 'function', 'la politique écran du Dédale');
+  const v = verifierLieux({ lieux: ['dedale'] });
+  assert.deepEqual(v.lignes.map(l => [l.lieu, l.livre, l.politique]), [['dedale', true, true]]);
+  assert.deepEqual(v.manquements.filter(m => m.startsWith('dedale')), []);
+  const r = v.parties[0];
+  assert.equal(r.gagne, true, JSON.stringify(r.issue));
+  assert.ok((r.soumises.deplacerCoeur ?? 0) >= 1, JSON.stringify(r.soumises));
+  assert.ok(r.pasCoeur >= 1);
+  assert.equal(r.refus.notion, 0);
+  assert.equal(r.directes, 0);
+  for (const t of new Set([...Object.keys(r.soumises), ...Object.keys(r.jouees)])) assert.equal(r.soumises[t] ?? 0, r.jouees[t] ?? 0, t);
+});
+
 test('J3-100 (m7) : la politique lit observer() avec l\'état complet de l\'écran — le nutriment choisi au bandeau, le fantôme en attente', () => {
   const vus = [];
   const decider = (o, sortie) => { vus.push(o); sortie.length = 0; return 0; };

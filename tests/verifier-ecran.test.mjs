@@ -68,13 +68,20 @@ test('J3-100 (D1) : sans lieu livré, le couloir des aides se joue à leur place
   assert.deepEqual(r.lignes.filter(l => l.livre === false).map(l => l.lieu), ['carmin', 'dedale']);
 });
 
-test('J3-100 (D1) : `npm run verifier-ecran` (principal) dit chaque lieu, joue le couloir faute de lieu livré, et rend 1 quand un seuil manque', () => {
+// Refondu au lot L2, tâche 4 (Le dédale livré, sa politique écran écrite : J3-100 joue chaque lieu livré). Forme d'avant
+// (aucun lieu livré) : le nom « … joue le couloir faute de lieu livré, et rend 1 quand un seuil manque », et
+//     for (const nom of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'dedale', 'etau']) assert.match(r.stdout, new RegExp(`^${nom} : pas encore livré`, 'm'));
+//     assert.match(r.stdout, /^couloir \(aucun lieu de l'acte II livré/m);
+//     assert.match(r.stdout, /manquements : couloir : partie non gagnée/);
+// Sur 200 tics, la partie du Dédale ne se gagne pas : le code 1 vient de ce seuil.
+test('J3-100 (D1) : `npm run verifier-ecran` (principal) dit chaque lieu, joue Le dédale livré par sa politique écran (le couloir n\'est plus joué), et rend 1 quand un seuil manque', () => {
   const outil = fileURLToPath(new URL('../tools/verifier-ecran.mjs', import.meta.url));
   const r = spawnSync(process.execPath, [outil, '--duree', '200'], { encoding: 'utf8' });
   assert.equal(r.status, 1, `code ${r.status} ; ${r.stdout}${r.stderr}`);
-  for (const nom of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'dedale', 'etau']) assert.match(r.stdout, new RegExp(`^${nom} : pas encore livré`, 'm'));
-  assert.match(r.stdout, /^couloir \(aucun lieu de l'acte II livré/m);
-  assert.match(r.stdout, /manquements : couloir : partie non gagnée/);
+  for (const nom of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.match(r.stdout, new RegExp(`^${nom} : pas encore livré`, 'm'));
+  assert.match(r.stdout, /^dedale \(graine 1, politique écran du lieu\) : /m);
+  assert.doesNotMatch(r.stdout, /^couloir/m);
+  assert.match(r.stdout, /manquements : dedale : partie non gagnée/);
 });
 
 test('J3-100 (m2) : compterRefus compte les refus « notion fermée » des événements d\'une trame, à part des autres refus', () => {

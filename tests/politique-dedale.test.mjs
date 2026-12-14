@@ -243,14 +243,22 @@ test('politique-dedale (7) : la pioche ouverte — la carte 0, même hors des fi
 
 // ---------------------------------------------------------------- (8) partie réelle
 
-test('politique-dedale (8) : graine 1, 1 900 tics — décisions au tic 0 et aux fins de pouls ; ni Poussée ni regler ; le premier deplacerCoeur au plus tard à 1 799 ; sansDeplacer : aucun ; autoCoupe : une coupe à 1 799 ; le Scripté est connu de l\'outil', () => {
+// Refondu au lot L2, tâche 4 (décision 115 a : garde par défaut). Forme d'avant : « ni Poussée ni regler », par
+//   assert.ok(!types(c).some(t => t === 'pousser' || t === 'regler'), JSON.stringify(types(c)));
+// Le seul regler est désormais celui de la garde, au déclencheur de l'étape 4 (le tic du premier deplacerCoeur) ; sous
+// { garde: false }, la forme d'avant tient encore.
+test('politique-dedale (8) : graine 1, 1 900 tics — décisions au tic 0 et aux fins de pouls ; ni Poussée, et pour seul regler celui de la garde au tic du premier deplacerCoeur (aucun sous garde false) ; le premier deplacerCoeur au plus tard à 1 799 ; sansDeplacer : aucun ; autoCoupe : une coupe à 1 799 ; le Scripté est connu de l\'outil', () => {
   assert.ok(SCRIPTES.includes('dedale'));
   const types = r => r.scripte.decisions.flatMap(d => d.commandes.map(c => c.type));
   const c = jouerScripte('dedale', { graine: 1, duree: 1900, source: lieuDedale() });
   for (const d of c.scripte.decisions) assert.ok(d.tic === 0 || d.tic % 60 === 59, `tic ${d.tic}`);
-  assert.ok(!types(c).some(t => t === 'pousser' || t === 'regler'), JSON.stringify(types(c)));
+  assert.ok(!types(c).includes('pousser'), JSON.stringify(types(c)));
   const premier = c.scripte.decisions.find(d => d.commandes.some(k => k.type === 'deplacerCoeur'));
   assert.ok(premier && premier.tic <= 1799, JSON.stringify(premier));
+  const reglers = c.scripte.decisions.flatMap(d => d.commandes.filter(k => k.type === 'regler').map(k => ({ tic: d.tic, parametre: k.parametre, valeur: k.valeur })));
+  assert.deepEqual(reglers, [{ tic: premier.tic, parametre: 'garde', valeur: PD.GARDE_BASSE }], 'la garde, une fois, au départ du cœur');
+  const g = jouerScripte('dedale', { graine: 1, duree: 1900, source: lieuDedale(), options: { garde: false } });
+  assert.ok(!types(g).some(t => t === 'pousser' || t === 'regler'), JSON.stringify(types(g)));
   const s = jouerScripte('dedale', { graine: 1, duree: 1900, source: lieuDedale(), options: { sansDeplacer: true } });
   assert.equal(s.scripte.memoire.sansDeplacer, true);
   assert.ok(!types(s).includes('deplacerCoeur'));
@@ -318,9 +326,12 @@ const tableauBord = (curiosite = 1, phiC = 0.6) => { const t = new Array(24).fil
 const avecTb = (curiosite = 1, phiC = 0.6) => ({ j2: { tableauBord: tableauBord(curiosite, phiC) } });
 const CORPS16 = [...BLOB, ...rangee(3, 16)];
 
-test('politique-dedale (9) : la marche économe — options remplir, sansGrandir, traine, garde (faux par défaut, booléens) ; PART_REMPLIR 0,9, DUREE_REMPLIR 600, GARDE_BASSE le φC le plus bas de REGLAGES.garde', () => {
+// (9) refondu au lot L2, tâche 4 (décision 115 a : garde vraie par défaut). Forme d'avant : « (faux par défaut, booléens) »,
+//   assert.deepEqual([m.remplir, m.sansGrandir, m.traine, m.garde], [false, false, false, false]);
+test('politique-dedale (9) : la marche économe — options remplir, sansGrandir, traine (faux par défaut), garde (vrai par défaut, décision 115 a), booléens ; PART_REMPLIR 0,9, DUREE_REMPLIR 600, GARDE_BASSE le φC le plus bas de REGLAGES.garde', () => {
   const m = creerMemoireDedale();
-  assert.deepEqual([m.remplir, m.sansGrandir, m.traine, m.garde], [false, false, false, false]);
+  assert.deepEqual([m.remplir, m.sansGrandir, m.traine, m.garde], [false, false, false, true]);
+  assert.equal(creerMemoireDedale({ garde: false }).garde, false);
   for (const n of ['remplir', 'sansGrandir', 'traine', 'garde']) {
     assert.throws(() => creerMemoireDedale({ [n]: 1 }), RangeError, n);
     assert.equal(creerMemoireDedale({ [n]: true })[n], true, n);
@@ -338,14 +349,19 @@ test('politique-dedale (10) : garde — au déclencheur de l\'étape 4, regler {
   assert.deepEqual(seuls(decider(m, { tic: 1859, corps: [...BLOB, ...rangee(3, 18)], coeur: [16, 12], ...avecTb() }), 'regler'), [], 'une fois');
   const b = memoireCouloir({ garde: true });
   assert.deepEqual(seuls(decider(b, { tic: 1799, corps: CORPS16, ...avecTb(1, PD.GARDE_BASSE) }), 'regler'), [], 'le cran y est déjà');
-  const sans = memoireCouloir();
+  // refondu au lot L2, tâche 4 (décision 115 a) ; forme d'avant : « const sans = memoireCouloir(); » (garde fausse par défaut)
+  const sans = memoireCouloir({ garde: false });
   assert.deepEqual(seuls(decider(sans, { tic: 1799, corps: CORPS16, ...avecTb() }), 'regler'), [], 'sans l\'option');
+  const defaut = memoireCouloir();
+  assert.deepEqual(seuls(decider(defaut, { tic: 1799, corps: CORPS16, ...avecTb() }), 'regler'), [{ type: 'regler', parametre: 'garde', valeur: PD.GARDE_BASSE }], 'par défaut (décision 115 a)');
 });
 
 test('politique-dedale (11) : remplir — au déclencheur, les épingles d\'étendue rappelées (pas celle d\'un gisement) et la Curiosité à 0, le cœur gardé ; puis, au trésor de 0,9 × plafond ou après 600 tics, la Curiosité d\'avant et le départ', () => {
   const epingles = [{ numero: 1, x: 20, y: 12, type: 'etendue', t0: 900 }, { numero: 2, x: 20, y: 14, type: 'gisement', t0: 950 }];
   const coeurT = t => ({ coeurs: [{ x: 5, y: 12, tresor: [t, 0, 0], plafond: [120, 60, 0] }] });
-  const m = memoireCouloir({ remplir: true });
+  // remplir seul : { garde: false } depuis le lot L2, tâche 4 (décision 115 a, la garde vraie par défaut ajouterait son
+  // regler) ; formes d'avant : « memoireCouloir({ remplir: true }) » ici et pour d plus bas.
+  const m = memoireCouloir({ remplir: true, garde: false });
   const s = decider(m, { tic: 1799, corps: CORPS16, epingles, ...coeurT(10), ...avecTb() });
   assert.deepEqual(seuls(s, 'rappeler'), [{ type: 'rappeler', epingle: 1 }], 'l\'épingle d\'étendue seule');
   assert.deepEqual(seuls(s, 'regler'), [{ type: 'regler', parametre: 'curiosite', valeur: 0 }]);
@@ -357,7 +373,7 @@ test('politique-dedale (11) : remplir — au déclencheur, les épingles d\'éte
   assert.deepEqual(seuls(t2, 'regler'), [{ type: 'regler', parametre: 'curiosite', valeur: 1 }]);
   assert.deepEqual(seuls(t2, 'deplacerCoeur'), [deplacer(16, 12)]);
   // le trésor ne monte pas : le départ 600 tics après le déclencheur
-  const d = memoireCouloir({ remplir: true });
+  const d = memoireCouloir({ remplir: true, garde: false });
   decider(d, { tic: 1799, corps: CORPS16, ...coeurT(0), ...avecTb() });
   assert.deepEqual(seuls(decider(d, { tic: 2339, corps: CORPS16, ...coeurT(5), ...avecTb(0) }), 'deplacerCoeur'), [], 'à 540 tics');
   assert.deepEqual(seuls(decider(d, { tic: 2399, corps: CORPS16, ...coeurT(5), ...avecTb(0) }), 'deplacerCoeur'), [deplacer(16, 12)], 'à 600 tics');
@@ -402,9 +418,12 @@ test('politique-dedale (13) : sansGrandir — pendant la marche, le front au pas
 // cellule la plus avancée, s'arrête au bord (mesuré au lot L2D, rayon 39,6 à 41). Le couloir étroit de (4) (rangées 11 à
 // 13 ouvertes), le cœur en (2, 12), le disque (2, 12, 35) : le chemin finit en (37, 13), l0 35 ; le point dehors est à
 // 8 cellules au-delà, en (45, 13), hors du disque, libre.
-test('politique-dedale (14) : dehors — un point hors du disque, 8 cellules au plus au-delà de la sortie du chemin, Appelé comme un point de passage (4 cellules au moins du corps, deux Appels au plus) ; faux par défaut, booléen', () => {
+// (14) refondu au lot L2, tâche 4 (décision 115 a : dehors vrai par défaut). Forme d'avant : « faux par défaut, booléen »,
+//   assert.equal(creerMemoireDedale().dehors, false);
+test('politique-dedale (14) : dehors — un point hors du disque, 8 cellules au plus au-delà de la sortie du chemin, Appelé comme un point de passage (4 cellules au moins du corps, deux Appels au plus) ; vrai par défaut (décision 115 a), booléen', () => {
   assert.equal(PD.DELA_SORTIE, 8);
-  assert.equal(creerMemoireDedale().dehors, false);
+  assert.equal(creerMemoireDedale().dehors, true);
+  assert.equal(creerMemoireDedale({ dehors: false }).dehors, false);
   assert.throws(() => creerMemoireDedale({ dehors: 1 }), RangeError);
   const murs = [];
   for (let y = 1; y < H - 1; y++) if (y < 11 || y > 13) for (let x = 1; x < W - 1; x++) murs.push([x, y]);
@@ -428,4 +447,32 @@ test('politique-dedale (14) : dehors — un point hors du disque, 8 cellules au 
   assert.deepEqual(appels(true, 34).a, [[45, 13]]);
   assert.deepEqual(appels(false, 34).a, []);
   assert.deepEqual(appels(true, 42).a, [], 'le point dehors à moins de 4 cellules du corps');
+});
+
+// ---------------------------------------------------------------- lot L2, tâche 4 (décision 115 a ; J3-81 b)
+
+// 115 (a) : l'option dehors est un morceau adopté ; la politique prend garde et dehors par défaut, et l'outil ne les porte
+// plus à sa place (tools/verif-dedale.mjs : VARIANTES.complet sans options, essai verif-dedale (3)). Le Scripté de l'outil
+// (creerScripteLieu, sans option) joue donc garde et dehors ; les autres morceaux de la marche économe restent faux.
+// Mutations qui doivent le faire échouer : un défaut remis à faux (garde ou dehors).
+test('politique-dedale (15) : décision 115 (a) — garde et dehors vrais par défaut, dans la mémoire comme dans le Scripté de l\'outil ; remplir, sansGrandir, traine, sansDeplacer, autoCoupe faux ; parade vraie', () => {
+  const m = creerMemoireDedale();
+  assert.deepEqual({ garde: m.garde, dehors: m.dehors, remplir: m.remplir, sansGrandir: m.sansGrandir, traine: m.traine, sansDeplacer: m.sansDeplacer, autoCoupe: m.autoCoupe, parade: m.parade },
+    { garde: true, dehors: true, remplir: false, sansGrandir: false, traine: false, sansDeplacer: false, autoCoupe: false, parade: true });
+  const A = creerScripteLieu('dedale');
+  assert.deepEqual([A.memoire.garde, A.memoire.dehors], [true, true], 'le Scripté sans option');
+  const B = creerScripteLieu('dedale', { garde: false, dehors: false });
+  assert.deepEqual([B.memoire.garde, B.memoire.dehors], [false, false], 'les deux morceaux se retirent un à un');
+});
+
+// J3-81 (b) (partie 4 § 8.1, partie 5 § 5.2) : le Scripté déclare LU, les champs de la trame qu'il lit, avec leurs colonnes.
+// Chaque entrée : champ (numéro de trame-format.js), nom (la clé de la vue du lecteur), colonnes (noms exportés par
+// lecteur-trame.js, rangés). La table est figée. L'essai donnees-lus (tests/donnees-lus.test.mjs) confronte LU à la trame
+// et aux grandeurs affichées. Mutations : une entrée ôtée (tableauBord), un champ faux.
+test('politique-dedale (16) : J3-81 (b) — LU, les champs lus par le Scripté du Dédale (entête, proprio, gisements, épingles, jetons, cœurs, structures, tableau de bord, pioche), figé', () => {
+  assert.ok(Array.isArray(PD.LU) && Object.isFrozen(PD.LU), 'LU exporté, figé');
+  assert.deepEqual(PD.LU.map(l => [l.champ, l.nom]), [[1, 'entete'], [3, 'proprio'], [7, 'gisements'], [9, 'epingles'], [10, 'jetons'], [11, 'coeurs'], [15, 'structures'], [29, 'tableauBord'], [30, 'pioche']]);
+  for (const l of PD.LU) { assert.ok(Object.isFrozen(l), l.nom); assert.ok(Array.isArray(l.colonnes), l.nom); }
+  assert.deepEqual(PD.LU.find(l => l.nom === 'tableauBord').colonnes, ['TB_CURIOSITE', 'TB_PHI_COEUR']);
+  assert.deepEqual(PD.LU.find(l => l.nom === 'coeurs').colonnes, ['CO_X', 'CO_Y', 'CO_TRESOR', 'CO_PLAFOND']);
 });

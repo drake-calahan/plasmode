@@ -183,7 +183,14 @@ test('verif-dedale (2) : sous l\'expert (graine 1), la première commande deplac
 //     assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true });
 //     assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true });
 //     assert.deepEqual(recues, [{ sansDeplacer: true }]);
-test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté du Dédale (tâche 2), avec leurs options (garde et dehors : lot L2D) ; une fabrique passée par un essai est jouée', () => {
+// Refondu au lot L2, tâche 4 (décision 115 a : la politique prend garde et dehors par défaut, l'outil ne les porte plus).
+// Formes d'avant (lot L2D) :
+//     assert.deepEqual(VARIANTES.complet.options, { garde: true, dehors: true });
+//     assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true, garde: true, dehors: true });
+//     assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true, garde: true, dehors: true });
+//     assert.deepEqual(recues, [{ sansDeplacer: true, garde: true, dehors: true }]);
+// Le Scripté de chaque variante joue toujours garde et dehors (assertion sur la mémoire, inchangée).
+test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté du Dédale (tâche 2), garde et dehors par défaut de la politique (décision 115 a), l\'outil ne portant que l\'option de la variante ; une fabrique passée par un essai est jouée', () => {
   for (const v of ['complet', 'sansDeplacer', 'autoCoupe']) {
     assert.equal(VARIANTES[v].automate, 'scripte');
     const S = scripteDedale(VARIANTES[v].options);
@@ -194,9 +201,9 @@ test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté 
     assert.deepEqual([l.variante, l.graine, l.tics, l.l0], [v, 1, 10, 151], v);
     assert.ok(l.commandes.appeler >= 1, `${v} : les Appels du tic 0 (${JSON.stringify(l.commandes)})`);
   }
-  assert.deepEqual(VARIANTES.complet.options, { garde: true, dehors: true });
-  assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true, garde: true, dehors: true });
-  assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true, garde: true, dehors: true });
+  assert.deepEqual(VARIANTES.complet.options, {});
+  assert.deepEqual(VARIANTES.sansDeplacer.options, { sansDeplacer: true });
+  assert.deepEqual(VARIANTES.autoCoupe.options, { autoCoupe: true });
   // un « Scripté » d'essai : au tic 300, deplacerCoeur vers une cellule de son corps ; il reçoit les options de la variante
   const recues = [];
   const politique = options => {
@@ -211,7 +218,7 @@ test('verif-dedale (3) : les variantes du Scripté sont jouées par le Scripté 
     } };
   };
   const l = jouerDedale({ graine: 1, variante: 'sansDeplacer', duree: 400, politique });
-  assert.deepEqual(recues, [{ sansDeplacer: true, garde: true, dehors: true }]);
+  assert.deepEqual(recues, [{ sansDeplacer: true }]);
   assert.equal(l.deplacer.premiereCommande, 300);
   assert.ok(l.deplacer.pas >= 1, `pas ${l.deplacer.pas}`);
   assert.ok(l.coeurDepart.rayon2Max > 0, 'le cœur de départ a bougé');
@@ -355,9 +362,16 @@ test('verif-dedale (5) : le levier suivant — 1 (brèche C, y 68 puis 66), puis
   const lent = serie('complet', [1, 10], g => (g === 3 ? {} : gagnee(6000, 0.3)));
   const p1 = prochainEssai([essai(DONNEES_BASE, lent)]);
   assert.deepEqual([p1.action, p1.levier, p1.donnees], ['essai', '1', { brecheC: 68, richesseG3: 20, relais: 598 }]);
-  // une sortie après 11:00, toutes gagnées : le levier 1 aussi (§ 3.5)
-  const tard = serie('complet', [1, 10], g => gagnee(g === 5 ? 6800 : 6000, 0.5));
-  assert.equal(prochainEssai([essai(DONNEES_BASE, tard)]).levier, '1');
+  // une sortie médiane après 11:00, toutes gagnées : le levier 1 aussi (§ 3.5 ; décision 115 e : « sort après 11:00 » se
+  // lit sur la médiane). Refondu au lot L2, tâche 4 ; forme d'avant (une seule sortie tardive suffisait) :
+  //     const tard = serie('complet', [1, 10], g => gagnee(g === 5 ? 6800 : 6000, 0.5));
+  //     assert.equal(prochainEssai([essai(DONNEES_BASE, tard)]).levier, '1');
+  const tard = serie('complet', [1, 10], g => gagnee(g <= 4 ? 6000 : 6700, 0.5));
+  assert.equal(prochainEssai([essai(DONNEES_BASE, tard)]).levier, '1', 'médiane 6 700 > 6 600');
+  const uneTard = serie('complet', [1, 10], g => gagnee(g === 5 ? 6800 : 6000, 0.5));
+  assert.equal(prochainEssai([essai(DONNEES_BASE, uneTard)]).action, 'tenu', 'une sortie après 11:00, médiane 6 000 : tenu');
+  const bord = serie('complet', [1, 10], g => gagnee(g <= 5 ? 6000 : 7200 - 1, 0.5));
+  assert.equal(prochainEssai([essai(DONNEES_BASE, bord)]).action, 'tenu', 'médiane (6 000 + 7 199) / 2 = 6 599,5 : tenu');
   const p1b = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent)]);
   assert.deepEqual([p1b.action, p1b.levier, p1b.donnees], ['essai', '1', { brecheC: 66, richesseG3: 20, relais: 598 }], 'le second pas du levier 1, dans la borne rouverte');
   const p2 = prochainEssai([essai(DONNEES_BASE, lent), essai(p1.donnees, lent), essai(p1b.donnees, lent)]);
@@ -380,6 +394,38 @@ test('verif-dedale (5) : le levier suivant — 1 (brèche C, y 68 puis 66), puis
   assert.match(p5.raison, /décision 38/);
   const huit = Array.from({ length: ESSAIS_MAX }, () => essai(DONNEES_BASE, lent));
   assert.equal(prochainEssai(huit).action, 'directeur');
+});
+
+// Lot L2, tâche 4 (décision 115 e) : prochainEssai ne propose plus de levier quand le seuil 112 (e) tient (l'essai porte
+// `seuil`, le résultat de seuilL2d sur ses lignes ; --prochain le lit, « a.jsonl+b.jsonl » joignant le relevé du Scripté et
+// les lignes de l'arène du novice privé). Seuil tenu et critères tenus : « tenu », même si la médiane sort après 11:00 ;
+// seuil tenu et un critère qui manque : au directeur, sans levier (Choix du lot, lot-l2-4.md). Seuil non tenu ou non jugé :
+// les leviers comme avant. Le relevé de la tâche 3 (verif-dedale-l2-3.jsonl et arene-dedale-73c-l2-3.jsonl) : tenu, sans
+// levier. Mutations qui doivent le faire échouer : le seuil ignoré ; un levier proposé sous seuil tenu ; la médiane lue
+// « une sortie après 11:00 » (max) ; « + » non joint.
+test('verif-dedale (5) bis : décision 115 (e) — aucun levier quand le seuil 112 (e) tient ; « sort après 11:00 » lu sur la médiane ; --prochain lit le seuil de chaque essai', () => {
+  const essai = (donnees, lignes, seuil) => ({ donnees, verdict: verdictDedale(lignes), ...(seuil === undefined ? {} : { seuil }) });
+  const tardMed = serie('complet', [1, 10], g => gagnee(g <= 4 ? 6000 : 6700, 0.5));
+  assert.equal(prochainEssai([essai(DONNEES_BASE, tardMed)]).levier, '1', 'sans seuil : le levier 1');
+  assert.equal(prochainEssai([essai(DONNEES_BASE, tardMed, { tient: null })]).levier, '1', 'seuil non jugé : le levier 1');
+  assert.equal(prochainEssai([essai(DONNEES_BASE, tardMed, { tient: false })]).levier, '1', 'seuil non tenu : le levier 1');
+  const t = prochainEssai([essai(DONNEES_BASE, tardMed, { tient: true })]);
+  assert.deepEqual([t.action, t.levier], ['tenu', undefined], JSON.stringify(t));
+  assert.match(t.raison, /seuil 112 \(e\) tenu.*décision 115 e/);
+  const lent = serie('complet', [1, 10], g => (g === 3 ? {} : gagnee(6000, 0.3)));
+  const d = prochainEssai([essai(DONNEES_BASE, lent, { tient: true })]);
+  assert.deepEqual([d.action, d.levier, d.donnees], ['directeur', undefined, undefined], JSON.stringify(d));
+  assert.match(d.raison, /manque : J3-68/);
+  // la ligne de commande, sur le relevé de la tâche 3
+  const OUTIL = fileURLToPath(new URL('../tools/verif-dedale.mjs', import.meta.url));
+  const R = f => fileURLToPath(new URL(`../docs/v2/j3/${f}`, import.meta.url));
+  const joint = spawnSync(process.execPath, [OUTIL, '--prochain', `${R('verif-dedale-l2-3.jsonl')}+${R('arene-dedale-73c-l2-3.jsonl')}`], { encoding: 'utf8' });
+  assert.equal(joint.status, 0, joint.stderr);
+  const pj = JSON.parse(joint.stdout);
+  assert.equal(pj.action, 'tenu', joint.stdout);
+  assert.match(pj.raison, /seuil 112 \(e\) tenu.*J3-73 c/);
+  const seul = spawnSync(process.execPath, [OUTIL, '--prochain', R('verif-dedale-l2-3.jsonl')], { encoding: 'utf8' });
+  assert.equal(JSON.parse(seul.stdout).action, 'tenu', `médiane 6 190 : ${seul.stdout}`);
 });
 
 // Refondu au lot L2, tâche 2 (le Scripté du Dédale est écrit). Forme d'avant : le nom « … option inconnue et Scripté absent
@@ -524,6 +570,26 @@ test('verif-dedale (8) bis : la ligne suit les culs-de-sac — atteint (événem
   assert.deepEqual(b.l.suiviCulsDeSac, { b1Atteint: null, b2Atteint: 9, b1Rendu: null, b2Rendu: null });
   // le lieu adopté, l'inerte : rien n'est atteint
   assert.deepEqual(jouerDedale({ graine: 1, variante: 'inerte', duree: 130 }).suiviCulsDeSac, { b1Atteint: null, b2Atteint: null, b1Rendu: null, b2Rendu: null });
+});
+
+// Lot L2, tâche 4 (décision 115 g ; m-a de contre-l2d.md : la mutation C3, « b1Fin/b2Fin jamais remis à faux », survivait) :
+// b1Fin et b2Fin ont chacun leur essai. (8) bis tient b2 sous la goutte ; ici b1 est posé en (62, 67) (b2 reste à sa
+// place, au loin) : tenu au tic 60, puis la coupe du tic 70 le sépare du cœur — b1Fin faux, b2Fin faux ; sans la coupe,
+// b1Fin vrai. Une clé échangée (b1Fin écrit dans b2Fin) ou l'oubli de la remise à faux le font échouer. L'essai garde un
+// comportement déjà là (il passe sur le code d'avant) : sa valeur se lit par mutation (mutations-l24, K1).
+test('verif-dedale (8) ter : b1Fin — b1 tenu à la fin quand le corps le garde, remis à faux quand il le perd ; b2Fin reste faux', () => {
+  const lieu = lieuDedale(), b1 = lieu.gisements.find(g => g.numero === 1);
+  b1.x = 62; b1.y = 67;
+  const joue = coupe => jouerDedale({ graine: 1, variante: 'complet', lieu, duree: 190, brut: true, politique: () => ({
+    apres(P) { if (coupe && mondeDe(P).tic === 70) soumettreJoueur(P, { type: 'couper', x0: 50, y0: 64, x1: 74, y1: 64 }); },
+  }) });
+  const a = joue(true);
+  assert.deepEqual(a.culsDeSac, { b1: 60, b2: null, b1Fin: false, b2Fin: false }, 'tenu au tic 60, plus tenu à la fin');
+  assert.equal(a.suiviCulsDeSac.b1Atteint, 9);
+  assert.equal(a.suiviCulsDeSac.b1Rendu, 120);
+  const b = joue(false);
+  assert.deepEqual(b.culsDeSac, { b1: 60, b2: null, b1Fin: true, b2Fin: false });
+  assert.equal(b.suiviCulsDeSac.b1Rendu, null);
 });
 
 // Lot L2, tâche 3 : la publication de la vérification (publicationDedale, publiée par --verdict sous `publication`), sur
