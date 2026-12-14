@@ -124,11 +124,15 @@ test('J3-27 (4) : un trésor changé entre le calcul de y et l\'exécution fait 
 });
 
 test('J3-27 (5) : sans cellule de contact, « pas de contact » ; à Humeur < 0, « Humeur insuffisante » ; dans cet ordre, après « notion fermée »', () => {
+  // (Refondu au lot R6 avant tout code vert : la première forme assertait « état inchangé » pour tous les cas, témoin
+  // compris, « assert.equal(empreinteMonde(s.monde), avant, 'état inchangé'); » sans condition, alors que le témoin est un
+  // Troc qui passe ; un refus laisse l'état inchangé, un Troc qui passe le change.)
   const cas = (prep) => {
     const s = sceneTroc(); poserTresor(s.lichen, 0, [100, 0]); poserTresor(s.joueur, 0, [20, 30]);
     const y = trocRendu(s.monde, 2, 1, 20, 0); prep(s);
     const avant = empreinteMonde(s.monde), r = refusDe(executer(s.monde, troc(1, 20, 0, y)));
-    assert.equal(empreinteMonde(s.monde), avant, 'état inchangé');
+    if (r !== null) assert.equal(empreinteMonde(s.monde), avant, 'refus : état inchangé');
+    else assert.notEqual(empreinteMonde(s.monde), avant, 'Troc passé : l\'état change');
     return r;
   };
   const sansContact = ({ monde }) => { const i = 15 * monde.L + 46; assert.equal(monde.proprio[i], 1); retirer(monde, i); };

@@ -1514,3 +1514,44 @@ test('fumée : tools/sondes/mutations-l25.mjs (lot L2-5) trouve chaque motif une
   assert.equal(noeud(['tools/sondes/mutations-l25.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-l25.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
 });
+
+// Lot R6 du J3 (le Troc, J3-27 et J3-28 ; J3-20 points 4 et 5 ; la Retenue dynamique d'Azur, décision 116 b ; le champ 39,
+// décision 116 d ; décisions 78 f et 86 j) : les mutations du lot (tools/sondes/mutations-r6.mjs) et la sonde dont
+// lot-r6.md cite les chiffres (tools/sondes/retenue-azur-r6.mjs : la satisfaction en P d'Azur et ses réglages de Retenue
+// dans le lieu de tests/retenue-azur.test.mjs). Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter ;
+// la sonde joue une graine, 120 tics. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de
+// la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux accepté ; la sonde qui ne rend plus
+// sa partie ou son bilan.
+test('fumée : tools/sondes/mutations-r6.mjs (lot R6) porte T1 à T14, P1 à P7, R1 à R4, C1 à C5, F1, A1 et J1, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r6.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  const ids = [...Array.from({ length: 14 }, (_, k) => `T${k + 1}`), ...Array.from({ length: 7 }, (_, k) => `P${k + 1}`),
+    'R1', 'R2', 'R3', 'R4', 'C1', 'C2', 'C3', 'C4', 'C5', 'F1', 'A1', 'J1'];
+  assert.deepEqual(l.map(x => x.id), ids);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r6.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r6.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r6.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r6.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+test('fumée : tools/sondes/retenue-azur-r6.mjs (lot R6) joue une graine du lieu de la Retenue d\'Azur et rend une ligne par partie et un bilan', () => {
+  const r = noeud(['tools/sondes/retenue-azur-r6.mjs', '--graines', '1-1', '--tics', '120', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [a, b] = lignesJson(r);
+  assert.equal(a.graine, 1); assert.equal(a.tics, 120);
+  assert.equal(a.pouls, 2, 'deux premières décisions du pouls en 120 tics (tics 2 et 62)');
+  for (const c of ['sMin', 'sMoy', 'sMax', 'sousSeuil', 'commandes', 'refus', 'bascules', 'pillerSous', 'cellules', 'ms']) assert.equal(typeof a[c], 'number', c);
+  assert.ok(a.sMin <= a.sMoy && a.sMoy <= a.sMax);
+  assert.equal(b.bilan, true); assert.equal(b.graines, 1);
+  for (const c of ['commandes', 'refus', 'grainesAvecReglage', 'grainesDeuxCrans', 'sMoy', 'ms']) assert.equal(typeof b[c], 'number', c);
+  assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--tics', '0']).status, 2);
+});

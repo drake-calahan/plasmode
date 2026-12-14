@@ -231,10 +231,17 @@ test('J3-20 (4) : trocRendu avec Carmin rend y ≤ 0 pour tout k1, k2 et x ; la 
 });
 
 // joue le lieu (souche de la rivale), Carmin ou Azur nourrie de 1 000 S à chaque tic, le joueur au contact avec 50 S et
-// 60 P ; rend les propositions publiées (arrêt à la première si `premiere`)
+// 60 P ; rend les propositions publiées (arrêt à la première si `premiere`) et le nombre de parties jouées. Le joueur, sans
+// commande, finit par perdre son cœur (mesuré : au tic 3 641 de la graine 1, lieu perdu « plusDeCoeur », avec ou sans le
+// code du lot R6) : la partie est alors rechargée, et les tics comptés continuent, jusqu'à `tics` tics joués au contact.
+// (Refondu au lot R6 avant tout code vert : la première forme jouait une seule partie et lisait le trésor d'un cœur mort,
+// « const m = lieuTroc(souche), c = m.organismes[2], j = m.organismes[1], vus = []; for (let t = 0; t < tics; t++) {
+// c.etat.coeurs[0].tresor[0] = 1000; … } return vus; », et levait une TypeError au tic 3 642.)
 function proposer(souche, tics, premiere) {
-  const m = lieuTroc(souche), c = m.organismes[2], j = m.organismes[1], vus = [];
+  const vus = [];
+  let m = null, c = null, j = null, parties = 0;
   for (let t = 0; t < tics; t++) {
+    if (m === null || c.etat.coeurs.length === 0 || j.etat.coeurs.length === 0) { m = lieuTroc(souche); c = m.organismes[2]; j = m.organismes[1]; parties++; }
     c.etat.coeurs[0].tresor[0] = 1000;
     j.etat.coeurs[0].tresor[0] = 50; j.etat.coeurs[0].tresor[1] = 60;
     forcerContact(m, 2);
@@ -243,10 +250,13 @@ function proposer(souche, tics, premiere) {
     for (let a = n; a < m.evenements.length; a++) if (m.evenements[a].type === 'trocPropose') vus.push(m.evenements[a]);
     if (premiere && vus.length > 0) break;
   }
+  vus.parties = parties;
   return vus;
 }
 
 test('J3-20 (5) : Carmin ne publie jamais trocPropose sur 6 000 tics (témoin : Azur, au même lieu, propose)', () => {
-  assert.equal(proposer(3, 6000, false).length, 0, 'Carmin');
+  const carmin = proposer(3, 6000, false);
+  assert.equal(carmin.length, 0, 'Carmin');
+  assert.ok(carmin.parties >= 1, `${carmin.parties} parties`);
   assert.ok(proposer(2, 6000, true).length >= 1, 'témoin : Azur propose');
 });

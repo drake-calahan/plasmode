@@ -20,12 +20,13 @@ import { sceneTroc, poserTresor, valeurAttendue } from './aides/troc.mjs';
 
 const L19 = 19;
 
-// la partie épinglée de troc-propose.test.mjs (joueur [50, 60], rivale Azur [110, 0]), une trame écrite après chaque tic
+// la partie épinglée de troc-propose.test.mjs (joueur [50, 60,5], rivale Azur [110, 0]), une trame écrite après chaque tic
+// (refondu au lot R6 avant tout code vert, comme troc-propose.test.mjs : la première forme épinglait le joueur à [50, 60])
 function partie() {
   const s = sceneTroc({ souche: 2 }), { monde } = s;
   const tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]), lecteur = creerLecteur();
   const tic = (avant = () => {}) => {
-    poserTresor(s.joueur, 0, [50, 60]); poserTresor(s.lichen, 0, [110, 0]);
+    poserTresor(s.joueur, 0, [50, 60.5]); poserTresor(s.lichen, 0, [110, 0]);
     avant();
     avancer(monde);
     // (chaque trame est prise : ses événements sont validés, la suivante ne porte que ceux de son tic)
@@ -47,7 +48,15 @@ test('J3-28 (5) : champ 39 (k1, x, k2, y, fin) et genre 11 au champ 24 pendant t
     if (monde.evenements.slice(n).some(e => e.type === 'trocPropose')) t = tic;
   }
   assert.ok(t >= 0, 'une proposition');
-  const fin = t + 180, c = 15 * monde.L + 46;
+  // la cellule de contact (Choix du lot R6) : la cellule du joueur de plus petit indice 4-voisine d'une cellule de la
+  // rivale, lue ici après le tic de la proposition (aucune étape après celle des rivales ne change les cellules), et tenue
+  // toute la fenêtre. (Refondu au lot R6 avant tout code vert : la première forme la fixait à la paire de départ de la
+  // scène, « c = 15 * monde.L + 46 » ; mesuré à la graine 1, la proposition vient au tic 462 et le contact y est en (46, 20).)
+  const L = monde.L, pr = monde.proprio, J = p.joueur;
+  let c = -1;
+  for (let a = 0; a < J.n; a++) { const i = J.liste[a]; if ((pr[i - 1] === 2 || pr[i + 1] === 2 || pr[i - L] === 2 || pr[i + L] === 2) && (c < 0 || i < c)) c = i; }
+  assert.ok(c >= 0, 'contact à la proposition');
+  const fin = t + 180;
   // la trame du tic t (tic de la proposition) puis jusqu'à t + 178 : la proposition est ouverte au tic suivant
   for (let tic = t; tic <= t + 178; tic++) {
     if (tic > t) v = p.tic();

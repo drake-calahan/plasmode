@@ -7,10 +7,14 @@
 //   4. la proposition ne prend pas le créneau d'action : la rivale agit au même tic de décision, si un candidat a U > 0 ;
 //   6. acceptée, la matière est exacte, et l'Humeur suit la règle du Troc.
 // Montage : tests/aides/troc.mjs, la scène avec Azur (souche 2) pour rivale. Les trésors sont épinglés avant chaque tic :
-// le joueur [50 S, 60 P], la rivale [110 S, 0 P]. Chez la rivale, v(S) = 0 (110 ≥ 0,8 × 120) et v(P) = 2 quand sa
+// le joueur [50 S, 60,5 P], la rivale [110 S, 0 P]. Chez la rivale, v(S) = 0 (110 ≥ 0,8 × 120) et v(P) = 2 quand sa
 // satisfaction en P est sous 0,5 (sans P dans la scène, elle y tombe) : elle propose S contre P, x = 40 (le plus grand de
-// {20, 40, 80} sous 110 − 60 = 50) et y = min(v_joueur(S)·40 / max(1 ; v_joueur(P)) ; 60 − 30) = 30 (v_joueur(P) = 0, le
-// trésor de P du joueur étant à 60 ≥ 48).
+// {20, 40, 80} sous 110 − 60 = 50) et y = min(v_joueur(S)·40 / max(1 ; v_joueur(P)) ; floor(P − 30)) = 30 (v_joueur(P) =
+// 0, le trésor de P du joueur étant au-dessus de 48).
+// (Refondu au lot R6 avant tout code vert : la première forme épinglait 60 P, « tresorJoueur = [50, 60] ». Le cœur du
+// joueur dépense de son P pendant le tic, avant l'étape des rivales (mesuré : 60 → 59,8956 au tic 462 de la graine 1,
+// sonde de la session) : y valait 29 à la proposition et 30 à accepter, épinglé de nouveau à 60, d'où « y changé ». À
+// 60,5 P, les deux lectures donnent 30.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, matiere, soumettre } from '../src/logique/monde.js';
@@ -21,7 +25,7 @@ const SANS_TROC = NOTIONS_TROC.filter(n => n !== 'troc');
 
 // une partie épinglée : `tresorRivale(tic)` donne le S de la rivale avant le tic (110 par défaut) ; `avant(tic)` est
 // appelée après l'épinglage, avant le tic ; rend la scène et les propositions vues (événements trocPropose)
-function jouer({ tics, notions = NOTIONS_TROC, tresorJoueur = [50, 60], tresorRivale = () => 110, avant = () => {}, arret = () => false }) {
+function jouer({ tics, notions = NOTIONS_TROC, tresorJoueur = [50, 60.5], tresorRivale = () => 110, avant = () => {}, arret = () => false }) {
   const s = sceneTroc({ souche: 2, notions }), { monde, joueur, lichen } = s, propositions = [], decisions = new Map();
   for (let t = 0; t < tics; t++) {
     const tic = monde.tic;
@@ -88,7 +92,7 @@ test('J3-28 (2) : la proposition reste ouverte 180 tics — accepter à t + 179 
 
 test('J3-28 (3) : accepter après un changement du trésor du joueur est refusé « y changé »', () => {
   const t = premiere();
-  // 40 P au lieu de 60 : la part libre du joueur tombe à 10, y passe de 30 à 10 (et v_joueur(P) de 0 à 1 ou 2)
+  // 40 P au lieu de 60,5 : la part libre du joueur tombe à 10, y passe de 30 à 10 (et v_joueur(P) de 0 à 1 ou 2)
   const a = accepterAu(t + 10, { avant: sc => { sc.joueur.etat.coeurs[0].tresor[1] = 40; } }), r = a.evs.find(e => e.type === 'refus');
   assert.ok(r !== undefined); assert.equal(r.raison, 'y changé'); assert.equal(r.code, 21);
   assert.equal(a.evs.some(e => e.type === 'troc'), false);
@@ -101,8 +105,13 @@ test('J3-28 (4) : la proposition ne prend pas le créneau d\'action — la rival
   const base = jouer({ tics: 600, tresorRivale: () => 50, notions: SANS_TROC });
   const actifs = [...base.decisions].filter(([, d]) => d.genre !== 0 && d.U > 0).map(([t]) => t);
   assert.ok(actifs.length > 0, 'Azur agit au moins une fois en 600 tics');
+  // (Refondu au lot R6 avant tout code vert : la première forme ne prenait que les quatre premiers tics d'action,
+  // « for (const b of actifs.slice(0, 4)) { » ; mesuré à la graine 1, ce sont 192, 202, 212 et 262, où la rivale n'est
+  // pas au contact du joueur (le contact de départ se perd au tic 42 et revient aux tics 282 à 302, puis 402 à 542) : aucun
+  // n'admet de proposition. Tous les tics d'action des 600 tics sont pris, jusqu'à deux où elle propose et agit.)
   let vu = 0;
-  for (const b of actifs.slice(0, 4)) {
+  for (const b of actifs) {
+    if (vu >= 2) break;
     const bascule = tic => (tic >= b ? 110 : 50);
     const avec = jouer({ tics: b + 1, tresorRivale: bascule }), sans = jouer({ tics: b + 1, tresorRivale: bascule, notions: SANS_TROC });
     if (avec.propositions.length !== 1 || avec.propositions[0].tic !== b) continue;
