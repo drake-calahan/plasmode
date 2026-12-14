@@ -5,7 +5,9 @@
 // seuils du § 10.D, par lieu : chaque commande soumise vient d'une suite de gestes passée par controle.js (aucune
 // commande directe, et autant de commandes soumises que jouées, type par type) ; aucun refus « notion fermée » ; la partie
 // de la graine 1 se gagne ; et, sur l'ensemble des lieux, chaque commande de l'acte II paraît au moins une fois là où sa
-// notion est ouverte.
+// notion est ouverte. (Lot L2-5, décision 118 a) Dans un lieu, une commande ne compte que si sa notion est ouverte ET si le
+// Scripté du lieu la porte (COMMANDES_SCRIPTE_ACTE2 de politiques-ecran.js : une étape ou une option qui l'émet) ; les
+// commandes ouvertes et non portées sont dites, et la couverture de toutes se juge sur les six lieux, en Z1.
 //
 // Lot I2b : aucun lieu de l'acte II n'est livré (données des lots L2 à L7) et aucune politique écran de lieu n'est écrite
 // (lots L, tâche 4). `verifierLieux` (le cœur de l'outil, exporté et éprouvé par tests/verifier-ecran.test.mjs) parcourt
@@ -29,7 +31,7 @@ import { creerLecteur, EVENEMENTS, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
-import { creerPolitiqueEcran } from '../src/interface/automates/politiques-ecran.js';
+import { creerPolitiqueEcran, COMMANDES_SCRIPTE_ACTE2 } from '../src/interface/automates/politiques-ecran.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
 import { lieuLivre, lireLieuActe2, LOT_DU_LIEU } from './arene-acte2.mjs';
 import { lieuCouloir, creerPolitiqueCouloir } from './couloir-ecran.mjs';
@@ -69,6 +71,16 @@ export function compterRefus(vue, refus) {
     if (E[b + 2] === RAISONS.notionFermee) refus.notion++; else refus.autres++;
   }
   return refus;
+}
+
+/**
+ * (Lot L2-5, décision 118 a) Les libellés de COMMANDES_ACTE2 que portent les types de commande `types` (ceux qu'émet le
+ * Scripté d'un lieu, COMMANDES_SCRIPTE_ACTE2), dans l'ordre de COMMANDES_ACTE2. `traiter` et `pioche` ne portent aucun
+ * libellé par leur seul type (leur acte, leur `passer`) : un Scripté qui en émet dira lesquels à son lot.
+ */
+export function libellesPortes(types) {
+  const t = Array.isArray(types) ? types : [];
+  return Object.keys(COMMANDES_ACTE2).filter(l => t.includes(l));
 }
 
 /**
@@ -140,18 +152,32 @@ export function seuilsPartie(r) {
 }
 
 /**
- * Les commandes de l'acte II ouvertes sur les parties jouées et jamais soumises (le seuil « chaque commande paraît ») :
+ * Les commandes de l'acte II attendues sur les parties jouées et jamais soumises (le seuil « chaque commande paraît ») :
  * chaque partie porte `notions` et `commandes` (les soumises par libellé, libelleCommande) ; une commande sans notion
- * décidée (Passer) n'est pas jugée.
+ * décidée (Passer) n'est pas jugée. (Lot L2-5, décision 118 a) Dans une partie qui porte `portees` (les libellés que le
+ * Scripté de son lieu émet, libellesPortes), une commande n'est attendue que si sa notion y est ouverte ET si elle est
+ * portée ; une partie sans `portees` (le couloir des aides) garde la règle d'avant (toute notion ouverte). En Z1 (`z1` :
+ * les six lieux joués), la couverture de toutes les commandes : attendue dès que sa notion est ouverte quelque part,
+ * portée ou non. Une commande attendue est absente si elle n'est soumise dans aucune partie.
+ * (Forme d'avant : `commandesAbsentes(parties)`, la règle d'avant pour toute partie.)
  */
-export function commandesAbsentes(parties) {
+export function commandesAbsentes(parties, { z1 = false } = {}) {
   const absentes = [];
   for (const [libelle, notion] of Object.entries(COMMANDES_ACTE2)) {
     if (notion === null) continue;
-    const ouverte = parties.some(r => r.notions.includes(notion));
-    if (ouverte && !parties.some(r => (r.commandes?.[libelle] ?? 0) > 0)) absentes.push(libelle);
+    const attendue = parties.some(r => r.notions.includes(notion) && (z1 || !Array.isArray(r.portees) || r.portees.includes(libelle)));
+    if (attendue && !parties.some(r => (r.commandes?.[libelle] ?? 0) > 0)) absentes.push(libelle);
   }
   return absentes;
+}
+
+/**
+ * (Lot L2-5, décision 118 a) Les commandes de l'acte II ouvertes dans une partie d'un lieu dont le Scripté ne les porte
+ * pas : non comptées au lieu, elles se jugent en Z1, sur les six lieux.
+ */
+export function commandesNonPortees(parties) {
+  return Object.keys(COMMANDES_ACTE2).filter(l => COMMANDES_ACTE2[l] !== null
+    && parties.some(r => Array.isArray(r.portees) && r.notions.includes(COMMANDES_ACTE2[l]) && !r.portees.includes(l)));
 }
 
 /**
@@ -162,12 +188,14 @@ export function commandesAbsentes(parties) {
  * - livré avec sa politique : `charger(nom)` donne ses données, `politiques[nom]({ graine, lieu: nom })` sa politique,
  *   partieEcranActe2 joue la partie de la graine `graine`, et chaque manquement de seuilsPartie est compté au lieu.
  * Si aucun lieu n'est livré, `substitut` ({ nom, source(), politique() }, le couloir des aides) est joué à leur place.
- * Puis le seuil « chaque commande paraît » sur l'ensemble des parties jouées. Rend { parties, manquements, lignes, sansNotion,
- * nonDecidees } (les commandes sans notion ouverte, et celles sans notion décidée) ;
+ * Puis le seuil « chaque commande paraît » sur l'ensemble des parties jouées (commandesAbsentes ; `portees` : les types émis
+ * par le Scripté de chaque lieu, COMMANDES_SCRIPTE_ACTE2). Rend { parties, manquements, lignes, sansNotion, nonDecidees,
+ * nonPortees, z1 } (les commandes sans notion ouverte, celles sans notion décidée, celles ouvertes et non portées par le
+ * Scripté de leur lieu, jugées en Z1 ; z1 : les six lieux joués) ;
  * chaque partie porte `nom` (le lieu, ou celui du substitut) et `substitut` (vrai pour le couloir).
  */
 export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuLivre, charger = lireLieuActe2, politiques = POLITIQUES_ECRAN_ACTE2,
-  graine = 1, duree = null, substitut = null } = {}) {
+  portees = COMMANDES_SCRIPTE_ACTE2, graine = 1, duree = null, substitut = null } = {}) {
   const parties = [], manquements = [], lignes = [];
   let livres = 0;
   for (const nom of lieux) {
@@ -178,7 +206,8 @@ export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuLivre, charge
       lignes.push({ lieu: nom, livre: true, politique: false });
       continue;
     }
-    const r = { ...partieEcranActe2({ source: charger(nom), graine, decider: politiques[nom]({ graine, lieu: nom }), duree }), nom, substitut: false };
+    const r = { ...partieEcranActe2({ source: charger(nom), graine, decider: politiques[nom]({ graine, lieu: nom }), duree }), nom, substitut: false,
+      portees: libellesPortes(portees[nom]) };
     parties.push(r);
     const m = seuilsPartie(r);
     for (const x of m) manquements.push(`${nom} : ${x}`);
@@ -191,10 +220,12 @@ export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuLivre, charge
     for (const x of m) manquements.push(`${substitut.nom} : ${x}`);
     lignes.push({ lieu: substitut.nom, substitut: true, partie: r, manquements: m });
   }
-  for (const t of commandesAbsentes(parties)) manquements.push(`commande ${t} ouverte et jamais soumise`);
+  // (lot L2-5, décision 118 a) Z1 : les six lieux de l'acte II joués ; la couverture de toutes les commandes s'y juge
+  const z1 = LIEUX_ACTE_II.every(n => parties.some(r => r.nom === n && !r.substitut));
+  for (const t of commandesAbsentes(parties, { z1 })) manquements.push(z1 ? `commande ${t} jamais soumise sur les six lieux (Z1)` : `commande ${t} ouverte et jamais soumise`);
   const nonDecidees = Object.keys(COMMANDES_ACTE2).filter(t => COMMANDES_ACTE2[t] === null);
   const sansNotion = Object.keys(COMMANDES_ACTE2).filter(t => COMMANDES_ACTE2[t] !== null && !parties.some(r => r.notions.includes(COMMANDES_ACTE2[t])));
-  return { parties, manquements, lignes, sansNotion, nonDecidees };
+  return { parties, manquements, lignes, sansNotion, nonDecidees, nonPortees: z1 ? [] : commandesNonPortees(parties), z1 };
 }
 
 // une partie en une ligne de texte
@@ -210,7 +241,7 @@ function principal(args) {
     else { console.error('usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]'); return 2; }
   }
   const substitut = { nom: 'couloir', source: () => lieuCouloir(), politique: () => creerPolitiqueCouloir() };
-  const { parties, manquements, lignes, sansNotion, nonDecidees } = verifierLieux({ graine: o.graine, duree: o.duree, substitut });
+  const { parties, manquements, lignes, sansNotion, nonDecidees, nonPortees } = verifierLieux({ graine: o.graine, duree: o.duree, substitut });
   for (const l of lignes) {
     if (o.json) { const { partie, ...reste } = l; console.log(JSON.stringify(partie ? { ...partie, ...reste } : reste)); continue; }
     if (l.livre === false) console.log(`${l.lieu} : pas encore livré (lot ${l.lot})`);
@@ -218,8 +249,8 @@ function principal(args) {
     else if (!l.politique) console.log(`${l.lieu} : livré, politique écran absente`);
     else console.log(`${l.lieu} (graine ${o.graine}, politique écran du lieu) : ${resumePartie(l.partie)}`);
   }
-  if (o.json) console.log(JSON.stringify({ resume: { parties: parties.length, manquements, sansNotion, nonDecidees } }));
-  else console.log(`résumé : ${parties.length} partie(s) ; commandes sans notion ouverte (non comptées) : ${sansNotion.join(', ')} ; sans notion décidée (non comptées, au directeur) : ${nonDecidees.join(', ')} ; ${manquements.length ? `manquements : ${manquements.join(' ; ')}` : 'tous les seuils tiennent'}`);
+  if (o.json) console.log(JSON.stringify({ resume: { parties: parties.length, manquements, sansNotion, nonDecidees, nonPortees } }));
+  else console.log(`résumé : ${parties.length} partie(s) ; commandes sans notion ouverte (non comptées) : ${sansNotion.join(', ')} ; sans notion décidée (non comptées, au directeur) : ${nonDecidees.join(', ')} ; ouvertes et non portées par le Scripté de leur lieu (jugées en Z1) : ${nonPortees.join(', ')} ; ${manquements.length ? `manquements : ${manquements.join(' ; ')}` : 'tous les seuils tiennent'}`);
   return manquements.length ? 1 : 0;
 }
 

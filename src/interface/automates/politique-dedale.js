@@ -86,6 +86,12 @@ export const LU = Object.freeze([
 export const ZONE = Object.freeze({ cx: 62, cy: 62, rayon: 42 });
 /** Le numéro de G3, le gisement de la sortie (dedale.json). */
 export const G3 = 3;
+/**
+ * (Lot L2-5, décision 118 a) Les types des commandes que ce Scripté émet, sous toutes ses options (chaque `sortie.push`
+ * de ce fichier : étapes 2 à 8, garde, dehors, autoCoupe) ; tools/verifier-ecran.mjs en tire les commandes de l'acte II que
+ * le lieu porte (une commande ne compte dans un lieu que si sa notion est ouverte et si le Scripté du lieu la porte).
+ */
+export const COMMANDES_DEDALE = Object.freeze(['appeler', 'remplacer', 'rappeler', 'regler', 'rendre', 'deplacerCoeur', 'couper', 'pioche']);
 /** Étape 1 : un point de passage tous les PAS_POINTS pas. Étape 2 : deux Appels de chemin ; 4 cellules au moins du corps
  * (en cinquièmes : 20) ; un point épinglé à RAYON_EPINGLE cellules près ; un Appel (point ou G3) seulement sous PORTEE_APPEL
  * (cinquièmes, 55 cellules : la portée d'une intention, 60 cellules, moins une marge ; au-delà, « hors de portée »). */

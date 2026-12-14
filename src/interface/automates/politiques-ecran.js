@@ -14,12 +14,17 @@ import { decide } from './scripte.js';
 import { politiqueDetour, creerMemoireDetour } from './politique-detour.js';
 import { politiqueContact, creerMemoireContact } from './politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from './politique-lampe.js';
-import { politiqueDedale, creerMemoireDedale } from './politique-dedale.js';
+import { politiqueDedale, creerMemoireDedale, COMMANDES_DEDALE } from './politique-dedale.js';
 
 /** Les lieux du J2 dont l'automate à l'écran a une politique. */
 export const LIEUX_ECRAN_J2 = Object.freeze(['detour', 'contact', 'lampe']);
 /** Les lieux de l'acte II dont l'automate à l'écran a une politique (lots L, tâche 4). */
 export const LIEUX_ECRAN_ACTE2 = Object.freeze(['dedale']);
+/**
+ * (Lot L2-5, décision 118 a) Les types des commandes qu'émet le Scripté de chaque lieu de l'acte II qui a sa politique
+ * (COMMANDES_DEDALE…) : ce que le Scripté du lieu « porte » pour le seuil « chaque commande paraît » de verifier-ecran.
+ */
+export const COMMANDES_SCRIPTE_ACTE2 = Object.freeze({ dedale: COMMANDES_DEDALE });
 
 /**
  * La politique à l'écran du lieu `lieu` ('detour', 'contact', 'lampe' ou, à l'acte II, 'dedale') ; `options` : celles du
