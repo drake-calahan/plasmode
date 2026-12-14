@@ -275,6 +275,13 @@ export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF =
  * deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé (rang + 1 ; 0 au refus prévu : décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant
  * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas. */
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
+/** Champ 39, relations des rivales (lot R6 ; cahier du J3, partie 2 § 5.4 ; décision 116 d), une ligne par organisme 2 à
+ * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; 0), fin
+ * du Pacte rompu (−1 sans), Front commun (actif, round(1 000·seuil), round(1 000·part), le même sur chaque ligne), Troc
+ * proposé ouvert (k1, x, k2, y, fin ; 0, 0, 0, 0, −1 sans), donsRonde (Humeur gagnée au Troc dans la ronde), quatre
+ * colonnes des lots R7 à R9 (raid, fusion : 0), v_0, v_1, v_2 de la rivale (troc.js ; −1 pour k ≥ K). */
+export const RL_HUMEUR = 0, RL_PACTE = 1, RL_PACTE_ROMPU = 2, RL_FC_ACTIF = 3, RL_FC_SEUIL = 4, RL_FC_PART = 5, RL_K1 = 6, RL_X = 7,
+  RL_K2 = 8, RL_Y = 9, RL_FIN = 10, RL_DONS = 11, RL_RESERVE = 12, RL_V = 16, RL_LARGEUR = 19, RL_LIGNES = 4;
 /** Champ 40 (lot R4 ; lot I3 pour la lecture) : round(PH_ECHELLE·ι) du Phage par cellule ; ι = octet / PH_ECHELLE. */
 export const PH_ECHELLE = 255;
 /** Champ 41, sites et organes du joueur (cahier du jalon 3, partie 3 § 5.4 ; lot E4, colonnes nommées au lot I3), 32 lignes
@@ -332,12 +339,18 @@ export const EVENEMENTS = Object.freeze({
   // lot R5 (partie 2 § 2.6) : l'entrée ou la sortie du Front commun, a1 actif (0 ou 1), a2 part du joueur × 1 000, a3
   // seuil × 1 000 (arrondis)
   frontCommun: 48,
+  // lot R6 (partie 2 § 3.3 et § 5.6) : le Troc. trocPropose, une rivale propose (a1 la rivale, a2 = k1 + 4·k2 + 16·x, a3 =
+  // y ; k1 et x ce qu'elle donne, k2 et y ce qu'elle demande) ; troc, un Troc a eu lieu, vu du joueur (a1 la rivale, a2 =
+  // k1 + 4·k2 + 16·x, a3 = 4·y + gain d'Humeur ; k1 et x ce que le joueur donne, k2 et y ce qu'il reçoit). Encodages :
+  // Choix du lot R6 (le cahier ne donne que leurs champs)
+  trocPropose: 42, troc: 43,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
   appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7,
   rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,   // J2 (§ 3.4)
   retenue: 14,   // J3 (cahier du jalon 3, § 3.2 ; lot C2)
+  accepter: 15,   // J3, § 3.2 (lot R6) : accepter un Troc proposé
   vouer: 16, fermer: 17, ouvrir: 18,   // J3, partie 3 § 5 (lot E4)
 });
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
@@ -352,6 +365,8 @@ export const RAISONS = Object.freeze({
   greffeExclue: 29, alleleNonAcquis: 30,
   // J3, partie 3 § 5 (lot E4)
   sitePasMur: 31,
+  // J3, § 3.2 (lot R6) : le Troc ; trésor insuffisant (32) se lit avec a3 = l'organisme, comme 29 à 31 (REFUS_ORGANISME)
+  yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
@@ -376,7 +391,9 @@ export const CAUSES_DEPLACEMENT = Object.freeze({ faim: 1, commande: 2, refuge: 
 export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
 /** Champ 24 : le genre d'une intention (et l'action préparée du champ 25, le genre de l'événement telegraphe) ; cran : le
  * genre d'un réglage de cran dans la feuille d'une rivale (décision 45). */
-export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9 });
+export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9,
+  // lot R6 (partie 2 § 5.4) : un Troc proposé par une rivale, cible 1 (le joueur), tEffet = fin de la fenêtre
+  trocPropose: 11 });
 /** Champ 33 et événement marque : les catégories de marques. */
 export const CATEGORIES_MARQUE = Object.freeze({ reseau: 1, predation: 2, alliance: 3, exploration: 4, sobriete: 5, apprentissage: 6, organes: 7 });
 /** Champ 35 : la cause de l'état d'un jeton. */
@@ -386,7 +403,7 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */
-export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5 });
+export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6 });
 /** Les types de structures, dans l'ordre de TYPES (structures/types.js) : t, de 0 à 12 (12 : la Veine en déclin, lot 0b du J2). */
 export const TYPES_STRUCTURE = Object.freeze({
   tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11, declin: 12,

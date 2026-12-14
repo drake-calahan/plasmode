@@ -65,6 +65,8 @@ import { poserGisement } from '../sol.js';
 import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
+import { proposerTroc, satisfactionOrganisme } from '../troc.js';
+import { estColonie } from '../retenue.js';
 
 const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIVALES.telegraphe;
 // (CANDIDATS_MAX : 128 pour un adversaire — le plafond du J2 —, plus 40 par adversaire de plus, ses 8 Morsures et ses 32
@@ -158,6 +160,8 @@ function travail(monde) {
     cPousser: { type: 'pousser', org: 0, epingle: 0 },
     cCouper: { type: 'couper', org: 0, x0: 0, y0: 0, x1: 0, y1: 0, cible: 0 },
     cTraiter: { type: 'traiter', org: 0, cible: 0, acte: 'devorer' },
+    // (lot R6, décision 116 b) la Retenue dynamique d'Azur
+    cRetenue: { type: 'retenue', org: 0, gisement: 0, cran: 0 },
     // le choix de chaque rivale, pris sur l'état figé et appliqué ensuite (deciderRivales ; décision 44)
     choix: Array.from({ length: ORGANISMES_MAX + 1 }, () => ({ genre: 0, sort: 0, actif: 0, cible: -1, x: -1, y: -1, x1: -1, y1: -1, acte: 0, id: null })),
   };
@@ -630,14 +634,42 @@ export function deciderRivales(monde, sortie) {
     try { decider(monde, o, O[o], T, ch); } finally { invaliderEstimateurs(monde); }
     ch.actif = 1;
   }
-  // 3. les actions, dans l'ordre des indices
+  // 3. les actions, dans l'ordre des indices ; puis, hors du créneau d'action (lot R6), le Troc proposé (partie 2 § 3.3 ;
+  // troc.js) et la Retenue dynamique d'Azur (décision 116 b), dans l'ordre des indices
   let n = 0;
   for (let o = 1; o < nO; o++) {
     const ch = T.choix[o];
     if (ch.actif === 0 || !estRivale(monde, o)) continue;
     if (appliquer(monde, O[o], ch, sortie, 8 * o, T) !== 0) n++;
   }
+  const troc = notionOuverte(monde, 'troc');
+  for (let o = 1; o < nO; o++) {
+    if (T.choix[o].actif === 0 || !estRivale(monde, o)) continue;
+    if (troc) proposerTroc(monde, o);
+    retenueAzur(monde, O[o], T);
+  }
   return n;
+}
+
+/**
+ * La Retenue dynamique d'Azur (décision 116 b du cahier du J3 ; décision 102 e ; partie 2 § 2.5) : Azur (souche 2) pille
+ * (cran 2) si sa satisfaction en P (la moyenne sur ses cellules, troc.js) est < 0,5, récolte (cran 1) sinon, par la
+ * commande `retenue`, hors de son créneau d'action, à l'acte II, notion retenue ouverte, sauf quand le lieu donne son cran
+ * (rivales[].retenue, décision 16 : etatJ2.retenueLieu). **Choix** du lot R6 : à sa première décision du pouls (tic ≡
+ * PHASE_RIVALES mod sa période, comme la garde du gué du Lichen), une commande au plus, sur la première colonie (par
+ * numéro du lieu) révélée à Azur dont le cran diffère du cran voulu ; les autres suivent aux pouls suivants.
+ */
+function retenueAzur(monde, org, T) {
+  const E = org.etatJ2, per = org.P.periodePouls | 0;
+  if ((E.souche | 0) !== DONNEES_RIVALES.azur.souche || E.retenueLieu === true || (monde.etat.acte | 0) < 2 || monde.K < 2) return;
+  if (per <= 0 || monde.tic % per !== PHASE_RIVALES || !notionOuverte(monde, 'retenue')) return;
+  const voulu = satisfactionOrganisme(monde, org, 1) < 0.5 ? 2 : 1, nG = monde.etat.gisements.length, R = org.retenue;
+  for (let g = 1; g < nG && g - 1 < R.length; g++) {
+    if (!estColonie(monde, g) || !gisementRevele(monde, g, org) || R[g - 1] === voulu) continue;
+    const c = T.cRetenue; c.org = org.id; c.gisement = g - 1; c.cran = voulu;
+    executer(monde, c);
+    return;
+  }
 }
 
 // le segment de la coupe du gué (veineDuGue)

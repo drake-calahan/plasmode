@@ -373,7 +373,8 @@ function poserRivale(monde, d, r, curiosite, ouvertes) {
   poserGoutte(monde, org, x0, y0, r.goutte);
   poserJetons(org, r.jetons);
   // le cran de Retenue de départ de la rivale sur toute colonie (cahier du J3, § 2.1 : rivales[].retenue ; Piller sinon)
-  if (r.retenue !== undefined) org.retenue.fill(r.retenue);
+  // (lot R6, décision 116 b : ce cran vaut pour toute la partie, la Retenue dynamique d'Azur ne joue pas)
+  if (r.retenue !== undefined) { org.retenue.fill(r.retenue); org.etatJ2.retenueLieu = true; }
   return org;
 }
 

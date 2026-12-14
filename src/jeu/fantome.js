@@ -18,6 +18,7 @@ import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
 import { distanceDansCorps, PRIX_PAS_COEUR } from '../logique/coeur.js';
+import { trocRendu } from '../logique/troc.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31. */
@@ -74,7 +75,7 @@ function creerContexte(P) {
     regionCellules: 0, region: c.region, nMorts: 0, nChutes: 0, humeur: 0,
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
     // l'aperçu de l'acte de l'acte II (champ 45 ; lot I2) : code (0 sans acte de l'acte II), cible, pas, pas restants
-    acteCode: 0, acteCible: -1, actePas: 0, acteReste: -1, acteK2: 0,
+    acteCode: 0, acteCible: -1, actePas: 0, acteReste: -1, acteK2: 0, acteK1: 0, acteX: 0, acteY: 0,
   };
   return c;
 }
@@ -137,6 +138,8 @@ export function lancerFantome(P, commande, options) {
   // la commande du joueur (org 1)
   let c = null;
   if (commande !== null && typeof commande === 'object') { c = { ...commande, org: 1 }; }
+  // (lot R6) le Troc sans y : le y que la règle calcule sur la partie (troc.js, trocRendu), celui que l'écran soumettra
+  if (c !== null && c.type === 'traiter' && c.acte === 'troc' && c.y === undefined) c.y = trocRendu(src, c.cible, c.k1, c.x, c.k2);
   F.commande = c; F.code = c !== null && typeof c.type === 'string' && COMMANDES[c.type] !== undefined ? COMMANDES[c.type] : (c === null ? 0 : 7);
   F.cible = c !== null && Number.isInteger(c.cible) ? c.cible : 0;
   F.tics = tics; F.joues = 0; F.fini = false; F.annule = false; F.moyenneTic = 0; F.refus = 0;
@@ -144,7 +147,7 @@ export function lancerFantome(P, commande, options) {
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
   F.refus = refusDuJoueur(m, c);
-  apercuActe(m, F, c);
+  apercuActe(m, F, c, src);
   effetDirect(C, F);
   // la région de l'acte (§ 6.3) ; au-delà de celluleMax cellules vivantes, le fantôme complet
   C.region.fill(0); F.regionCellules = 0;
@@ -172,8 +175,9 @@ export function lancerFantome(P, commande, options) {
 // est la cellule de la place du site (y·L + x de sa ligne ; −1 sans site), k1 le site, x l'effet dans la jumelle après
 // la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
 // Les autres actes de l'acte II viendront avec leurs lots.
-function apercuActe(m, F, c) {
-  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0;
+function apercuActe(m, F, c, src) {
+  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
+  if (c !== null && ((c.type === 'traiter' && c.acte === 'troc') || c.type === 'accepter')) { apercuTroc(src, F, c); return; }
   if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
   if (c === null || c.type !== 'deplacerCoeur') return;
   F.acteCode = COMMANDES.deplacerCoeur;
@@ -195,6 +199,22 @@ function apercuSite(m, F, c) {
   const b = s * SO_LARGEUR;
   F.acteCible = S[b + S_Y] * m.L + S[b + S_X];
   F.acteX = c.type === 'vouer' ? S[b + S_VOCATION] : (S[b + S_DRAPEAUX] & DR_FERME) !== 0 ? 1 : 0;
+}
+
+// (lot R6) le champ 45 du Troc : code (traiter 11 ou accepter 15), cible la rivale (son numéro d'organisme : Choix du lot
+// R6, le champ porte une cellule pour les autres actes), k1, x, k2, y vus du joueur (il donne x de k1, reçoit y de k2 ;
+// pour accepter, la proposition ouverte de la rivale, lue dans la partie avant l'acte), coût 0
+function apercuTroc(src, F, c) {
+  if (c.type === 'traiter') {
+    F.acteCode = COMMANDES.traiter; F.acteCible = Number.isInteger(c.cible) ? c.cible : -1;
+    F.acteK1 = c.k1 | 0; F.acteX = c.x | 0; F.acteK2 = c.k2 | 0; F.acteY = c.y | 0;
+    return;
+  }
+  F.acteCode = COMMANDES.accepter; F.acteCible = Number.isInteger(c.rivale) ? c.rivale : -1;
+  const R = F.acteCible >= 2 && F.acteCible < src.organismes.length ? src.organismes[F.acteCible] : undefined;
+  const Pr = R !== undefined && R.etatJ2 !== undefined ? R.etatJ2.trocPropose : undefined;
+  if (Pr === undefined || Pr.fin < 0 || src.tic >= Pr.fin) return;
+  F.acteK1 = Pr.k2; F.acteX = Pr.y; F.acteK2 = Pr.k1; F.acteY = Pr.x;
 }
 
 // les pas qui restent au cœur à la fin du fantôme (deplacerCoeur), dans la jumelle : 0 arrivé ou arrêté
@@ -464,6 +484,8 @@ export function ecrireFantome(P, F) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;
     a[4] = F.refus !== 0 ? 0 : F.acteK2;
     a[6] = 1000 * PRIX_PAS_COEUR * F.actePas; a[7] = F.refus;
+  } else if (F.acteCode === COMMANDES.traiter || F.acteCode === COMMANDES.accepter) {   // (lot R6) le Troc
+    a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[7] = F.refus;
   }

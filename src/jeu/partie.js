@@ -14,7 +14,7 @@ import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeD
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import {
-  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps, scenePhage,
+  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps, scenePhage, sceneLichen,
 } from '../logique/scenes.js';
 import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
@@ -125,6 +125,12 @@ function construire(source, graine, bruitLongueur, { heritages = null, depart = 
     // défaut) : le site du Sphincter fermé au tic 0 (scenes.js) ; les essais du fantôme des actes de site (J3-96 (a))
     case 'phage':
       monde = scenePhage({ graine: g, sphincter: source.sphincter === true, bruitLongueur: bruitLongueur ?? 0.15 }).monde;
+      acte = 2;
+      break;
+    // (lot R6) la scène du Lichen (lot R3, J3-21), acte II, K = 2 ; options graine, lumiere, gue, notions, souche (4 ou 2) :
+    // les essais du fantôme du Troc (J3-27 (3))
+    case 'lichen':
+      monde = sceneLichen({ graine: g, lumiere: source.lumiere ?? 1, gue: source.gue ?? null, notions: source.notions ?? undefined, souche: source.souche ?? undefined, bruitLongueur: bruitLongueur ?? 0.15 }).monde;
       acte = 2;
       break;
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);

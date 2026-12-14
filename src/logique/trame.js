@@ -44,6 +44,7 @@ import {
   GI_LARGEUR,
 } from './trame-format.js';
 import { ecrireRetenueTrame } from './retenue.js';
+import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
@@ -253,6 +254,10 @@ function coderJ2(E, e, T) {
     case 'mortPhage': ranger(E, T, e.cellules | 0, 0, 0); break;
     // lot R5 (partie 2 § 2.6) : l'entrée ou la sortie du Front commun, a1 actif, a2 part × 1 000, a3 seuil × 1 000
     case 'frontCommun': ranger(E, T, e.actif | 0, Math.round(1000 * e.part), Math.round(1000 * e.seuil)); break;
+    // lot R6 (partie 2 § 3.3, § 5.6 ; encodages : Choix du lot) : a1 la rivale, a2 = k1 + 4·k2 + 16·x ; a3 = y (la
+    // proposition) ou 4·y + gain d'Humeur (le Troc, vu du joueur : il donne x de k1, reçoit y de k2)
+    case 'trocPropose': ranger(E, T, e.rivale | 0, (e.k1 | 0) + 4 * (e.k2 | 0) + 16 * (e.x | 0), e.y | 0); break;
+    case 'troc': ranger(E, T, e.rivale | 0, (e.k1 | 0) + 4 * (e.k2 | 0) + 16 * (e.x | 0), 4 * (e.y | 0) + (e.humeur | 0)); break;
     default: break;
   }
 }
@@ -457,7 +462,9 @@ function ecrireJ3(v, monde, org) {
     }
   }
   for (let r = 0; r < RE_LIGNES; r++) { const n = gi[GI_LARGEUR * r]; ecrireRetenueTrame(monde, org, n >= 0 ? n + 1 : 0, re, RE_LARGEUR * r); }
-  // 39 et 42 : réservés (lot I2, décision 89 b), à 0 depuis la création du tampon ; aucune écriture
+  // 39 (lot R6 ; décision 116 d) : les relations des rivales (troc.js, ecrireRelations), 0 à l'acte I ; 42 : réservé (lot
+  // I2, décision 89 b), à 0 depuis la création du tampon, aucune écriture
+  ecrireRelations(monde, v.relations);
   // 40 (lot R4, partie 2 § 5.4) : round(255·ι) du Phage sur les cellules révélées au joueur, 0 ailleurs ; à 0 sans Phage
   const ph = v.phage, iota = monde.iota;
   if (org === null || iota === undefined || monde.etatJ2 === undefined || monde.etatJ2.phage === undefined) { if (v.phageVide !== true) { ph.fill(0); v.phageVide = true; } }
@@ -547,6 +554,14 @@ function ecrireJ2(E, v, monde, org, tic, W) {
       const b = IA_LARGEUR * ni++;
       ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 4] = t.cible; ia[b + 5] = t.tEffet;
     }
+  }
+  // puis (lot R6, partie 2 § 5.4) le Troc proposé ouvert de chaque rivale : genre 11, la cellule de contact du joueur à la
+  // proposition (x, y), cible 1, tEffet = fin (le premier tic où accepter est refusé)
+  for (let o = 2; o < nO && revele !== null; o++) {
+    const Pr = orgs[o].etatJ2 !== undefined ? orgs[o].etatJ2.trocPropose : undefined;
+    if (Pr === undefined || Pr.fin < 0 || monde.tic >= Pr.fin || Pr.cellule < 0 || ni >= IA_LIGNES) continue;
+    const b = IA_LARGEUR * ni++, cx = Pr.cellule % W;
+    ia[b] = o; ia[b + 1] = GENRES_INTENTION.trocPropose; ia[b + 2] = cx; ia[b + 3] = (Pr.cellule - cx) / W; ia[b + 4] = 1; ia[b + 5] = Pr.fin;
   }
   for (let r = ni; r < IA_LIGNES; r++) { const b = IA_LARGEUR * r; ia[b] = VIDE; for (let c = 1; c < IA_LARGEUR; c++) ia[b + c] = 0; }
   // 25. feuille des rivales (organismes 2 à 4) : leur feuille (org.etatJ2.feuille), 0 sans rivale

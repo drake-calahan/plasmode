@@ -704,7 +704,10 @@ export const NOTIONS_LICHEN = Object.freeze(['appel', 'cran', 'poussee', 'rendre
  * rivale sont déclarés.
  * @returns {{ monde, joueur, lichen }}
  */
-export function sceneLichen({ graine = 1, lumiere = 1, gue = null, veine = null, notions = NOTIONS_LICHEN, bruitLongueur = 0.15 } = {}) {
+export function sceneLichen({ graine = 1, lumiere = 1, gue = null, veine = null, notions = NOTIONS_LICHEN, bruitLongueur = 0.15, souche = SOUCHE_LICHEN } = {}) {
+  // (lot R6 : l'option souche, 4 le Lichen par défaut, ou 2 Azur, une rivale qui agit plus souvent, pour les essais du
+  // Troc proposé, J3-28 ; Azur garde le pouls par défaut, 60 tics)
+  if (souche !== SOUCHE_LICHEN && souche !== 2) throw new RangeError(`sceneLichen : souche ${souche} (4, le Lichen, ou 2, Azur)`);
   if (!(typeof lumiere === 'number' && lumiere >= 0 && lumiere <= 1)) throw new RangeError(`sceneLichen : lumiere ${lumiere} (dans [0 ; 1])`);
   if (veine !== null && !(typeof veine === 'number' && veine > 0 && Number.isFinite(veine))) throw new RangeError(`sceneLichen : veine ${veine} (null ou un calibre D > 0)`);
   if (gue !== null && !(gue && Number.isInteger(gue.x) && Number.isInteger(gue.y) && gue.x > 0 && gue.y > 0 && gue.x < 63 && gue.y < 31)) throw new RangeError(`sceneLichen : gue ${JSON.stringify(gue)} (null ou { x, y } dans la maille)`);
@@ -716,7 +719,7 @@ export function sceneLichen({ graine = 1, lumiere = 1, gue = null, veine = null,
   poserGisement(monde, { k: 0, x: 6, y: 15, rayon: 2, quantite: 2000, richesse: 1.5, odorat: 6 });
   poserGisement(monde, { k: 0, x: 51, y: 15, rayon: 2, quantite: 200, richesse: 1.5, odorat: 6 });
   const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), lichen = creerCorps(monde, { nom: 'lichen' });
-  marquerRivale(lichen, SOUCHE_LICHEN);
+  marquerRivale(lichen, souche);
   const barre = []; for (let y = 13; y <= 18; y++) for (let x = 4; x <= 46; x++) barre.push(y * L + x);
   const disque = []; for (let y = 11; y <= 19; y++) for (let x = 47; x <= 55; x++) if ((x - 51) * (x - 51) + (y - 15) * (y - 15) <= 16) disque.push(y * L + x);
   peupler(monde, joueur, barre); peupler(monde, lichen, disque);

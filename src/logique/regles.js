@@ -48,6 +48,7 @@ import { installerSel, autodigerer, habituer } from './sel.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
+import { finDeRondeTroc } from './troc.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { sucreDeLumiere } from './rivales/lichen.js';
 import { installerChampsPhage, marquerMortsPhage, enterrerPhage } from './rivales/phage.js';
@@ -237,5 +238,6 @@ function etapeObservateur(monde) {
   // faits 5 et 17 ; traiter.js)
   marquesDeLActe(monde, evaluerMarques);
   accumuler(monde);
-  if (monde.tic % 1800 === 1799) finDeRonde(monde);
+  // (lot R6 : le plafond d'Humeur du Troc, +3 par ronde et par rivale, repart en fin de ronde ; troc.js)
+  if (monde.tic % 1800 === 1799) { finDeRonde(monde); finDeRondeTroc(monde); }
 }

@@ -38,7 +38,7 @@ export function coeurPousse(monde, o) {
 export const chanfrein = (dx, dy) => { dx = dx < 0 ? -dx : dx; dy = dy < 0 ? -dy : dy; return dx > dy ? 5 * dx + 2 * dy : 5 * dy + 2 * dx; };
 
 /** Le cœur non provisoire de org dont le corps est le plus proche de (x, y), -1 si aucun. */
-function coeurPlusProche(monde, org, x, y) {
+export function coeurPlusProche(monde, org, x, y) {
   const coeurs = org.etat.coeurs, L = monde.L, corps = monde.corps, liste = org.liste;
   let meilleur = -1, dMin = Infinity;
   for (let h = 0; h < coeurs.length; h++) {

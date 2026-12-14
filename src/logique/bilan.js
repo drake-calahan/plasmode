@@ -89,11 +89,13 @@ export function bilanPouls(monde, org, fin) {
   const cx = org.etatJ2.contact;
   // la ligne « apporté » (décision 104 i, lot R5 : le sucre du Lichen) entre au Revenu ; 0 ailleurs (x + 0 = x)
   const ap = org.etatJ2.apporte ?? ZEROS;
+  // les Trocs (lot R6 du J3 ; troc.js) entrent aux Échanges, + reçu, − donné ; 0 hors du Troc (x + 0 = x)
+  const ec = org.etatJ2.echange ?? ZEROS;
   for (let k = 0; k < K; k++) {
     const l0 = cu.extraitGisement[k], l1 = cu.extrait[k] - l0, l2 = cu.entretien[k], l3 = cu.pompe[k], l4 = cu.pertes[k];
     const l5 = cu.faim[k] + cu.perissable[k], l6 = cu.tropPlein[k] + cu.gaspille[k], l7 = cu.detritus[k] + cx.sol[k], b = k * NL;
     L[b] = l0; L[b + 1] = l1; L[b + 2] = l2; L[b + 3] = l3; L[b + 4] = l4; L[b + 5] = l5; L[b + 6] = l6; L[b + 7] = l7;
-    const tR = l0 + l1 + ap[k], tE = 0 - (l2 + l3), tP = 0 - (l4 + l5 + l6 + l7), tX = cx.recu[k] - cx.cede[k] - cu.depense[k] + cx.sol[k], M = B.matiere[k];   // (0 − x : aucun zéro négatif)
+    const tR = l0 + l1 + ap[k], tE = 0 - (l2 + l3), tP = 0 - (l4 + l5 + l6 + l7), tX = cx.recu[k] - cx.cede[k] - cu.depense[k] + cx.sol[k] + ec[k], M = B.matiere[k];   // (0 − x : aucun zéro négatif)
     const m0 = B.matiere0[k], m0n = M - (tR + tE + tP + tX); B.matiere0[k] = init === 1 ? m0n : m0;
     // fin de pouls : termes affichés, surplus, lignes et échanges du pouls, puis cumulPouls et lignesPouls
     const c = k * NT, p0 = CP[c], p1 = CP[c + 1], p2 = CP[c + 2], p3 = CP[c + 3];

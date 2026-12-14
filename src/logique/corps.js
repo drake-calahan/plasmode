@@ -354,6 +354,15 @@ export function etatOrganismeJ2(org) {
     // cellules, le sucre du Lichen (rivales/lichen.js, sucreDeLumiere) ; elle entre au Revenu de son bilan du pouls
     // (bilan.js). Dans l'état du J2, comme mortPhage : à 0 hors du Lichen, l'empreinte du J2 ne la voit pas
     apporte: nombres(K),
+    // le Troc (lot R6 du J3, partie 2 § 3.2 et § 3.3 ; troc.js) : le Troc proposé par cette rivale (k1, x donnés ; k2, y
+    // demandés ; fin : premier tic où accepter est refusé, −1 sans proposition ; ronde : la dernière ronde où elle a
+    // proposé ; cellule : la cellule de contact du joueur à la proposition), l'Humeur gagnée par le Troc dans la ronde
+    // (plafond +3), et la ligne Échanges des Trocs par nutriment (+ reçu, − donné ; bilan.js). Valeurs neutres hors du
+    // Troc : l'empreinte des journaux du J2 ne les voit pas
+    trocPropose: { k1: 0, x: 0, k2: 0, y: 0, fin: -1, ronde: -1, cellule: -1 }, donsRonde: 0, echange: nombres(K),
+    // (lot R6, décision 116 b) le cran de Retenue de la rivale est donné par le lieu (rivales[].retenue, décision 16) : la
+    // Retenue dynamique d'Azur ne joue pas (rivales/rivale.js)
+    retenueLieu: false,
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
