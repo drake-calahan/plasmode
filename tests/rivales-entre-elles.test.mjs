@@ -10,7 +10,7 @@
 // une rivale mordue par le joueur seul n'a aucune Rancune envers l'autre rivale.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer, soumettre, ORGANISMES_MAX } from '../src/logique/monde.js';
+import { creerMonde, avancer, soumettre, ORGANISMES_MAX, empreinteMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
@@ -196,4 +196,20 @@ test('J3-25 (4) : aucun Troc, Tribut ni Pacte entre deux rivales n\'est candidat
   }
   assert.ok(vus > 0 && surRivale > 0, `des candidats, dont sur l'autre rivale (${vus}, ${surRivale})`);
   assert.ok(poidsRivale(monde.organismes[3]).length === 5);
+});
+
+// Décision 101 (e) et empreintes du J2 (lot R5) : une prise par paire où seul le joueur a pris (le seul cas du J2, à
+// deux organismes) entre à l'empreinte comme le nombre du J2 ; les journaux du J2 gardent leurs empreintes (relevés des
+// batteries, tests/arene-j2.test.mjs, J2-38). Une prise d'une autre rivale change l'empreinte.
+test('décision 101 (e) : une prise par paire du seul joueur garde l\'empreinte du J2 (le nombre) ; une prise d\'une autre rivale la change', () => {
+  const { monde, azur, carmin } = scene();
+  azur.etatJ2.prise[1] = 7.5;
+  const parPaire = empreinteMonde(monde);
+  azur.etatJ2.prise = 7.5;   // la forme du J2 (lot R1 à R4)
+  assert.equal(empreinteMonde(monde), parPaire, 'seul le joueur a pris : même empreinte que le nombre du J2');
+  azur.etatJ2.prise = [0, 7.5, 0, 0, 0]; azur.etatJ2.prise[3] = 2;
+  const avecCarmin = empreinteMonde(monde);
+  assert.notEqual(avecCarmin, parPaire, 'Carmin a pris aussi : l\'empreinte change');
+  azur.etatJ2.prise = [0, 0, 0, 0, 0]; carmin.etatJ2.prise[2] = 7.5;
+  assert.notEqual(empreinteMonde(monde), parPaire, 'la même quantité prise par une autre paire : une autre empreinte');
 });
