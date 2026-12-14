@@ -264,12 +264,15 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // ...ev, 'typeEnAttente', 'lysat', ...new Array(48 - 39).fill(null), 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »
   const e4 = ['siteNe', 'siteMur', 'voeu', 'organeActif', 'organeEtiole', 'sphincter'];
   assert.deepEqual(F.EVENEMENTS, { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59, lysat: 39, typeEnAttente: 38,
-    ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49, frontCommun: 48, trocPropose: 42, troc: 43, tribut: 44, pacte: 45, pacteRompu: 46 });
+    ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49, frontCommun: 48, trocPropose: 42, troc: 43, tribut: 44, pacte: 45, pacteRompu: 46,
+    fusion: 47 });
   // (refondu au lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 ; forme d'avant : la table sans eux, et
   // « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', ...new Array(47 - 39).fill(null), 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
   // (refondu au lot R7 du J3, partie 2 § 5.6 : tribut 44, pacte 45 et pacteRompu 46 ; forme d'avant : la table close sur
   // « troc: 43 », et « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', null, null, 'trocPropose', 'troc', null, null, null, null, 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
-  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', null, null, 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', null, 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']);
+  // (refondu au lot R8 du J3, partie 2 § 5.6 : fusion 47 ; forme d'avant : la table close sur « pacteRompu: 46 », et
+  // « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', null, null, 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', null, 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
+  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', null, null, 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']);
   // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1 ; refondu au lot C2 du J3 (§ 3.2) :
   // `retenue` 14 (forme d'avant : la même table close sur pioche: 13)
   // ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18 (forme d'avant : la même table close sur retenue: 14)
@@ -282,7 +285,10 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
     epingleInconnue: 7, organismeInconnu: 8, organismeMort: 9, horsDePortee: 10, horsTerritoire: 11, lieuGagne: 12, exclu: 13,
     pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20,
     greffeExclue: 29, alleleNonAcquis: 30, sitePasMur: 31,
-    yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32, pacteEnCours: 28 });
+    yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32, pacteEnCours: 28,
+    fusionImpossible: 26, fusionDejaFaite: 27 });
+  // (refondu au lot R8 du J3, partie 2 § 5.5 : les raisons 26 fusionImpossible et 27 fusionDejaFaite ; forme d'avant : la
+  // même table close sur pacteEnCours: 28)
   // (refondu au lot R7 du J3, partie 2 § 5.5 : la raison 28 pacteEnCours ; forme d'avant : la même table close sur
   // tresorInsuffisant: 32)
   // (refondu au lot R6 du J3, § 3.2 : les raisons 21 à 25 et 32 du Troc ; forme d'avant : la même table close sur

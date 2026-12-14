@@ -200,17 +200,23 @@ test('A1 (7) : sous --fermer, une notion dont une rivale se sert reste au lieu e
 // même suite avec 'pacte' partout où figure ici 'fusionner' : « const d = lieuRivale({ notion: 'pacte' }); »,
 // « assert.throws(() => fermerNotion(d, 'pacte'), e => … /pacte/.test(e.message) … ) », « lireOptions([…, '--fermer',
 // 'pacte', …]) », « r.notions.filter(n => n !== 'pacte') », « fermerNotion(s, 'pacte') », « f.source.notions.includes('pacte') ».)
+// (Refondu au lot R8 du J3, décision 90 e : fusionner a désormais sa commande, traiter { acte: 'fusionner' } ; l'exemple
+// d'une notion sans commande connue devient relais (le Cœur relais, non livré : lot-e4b.md). Forme d'avant : la même suite
+// avec 'fusionner' partout où figure ici 'relais' : « const d = lieuRivale({ notion: 'fusionner' }); »,
+// « assert.throws(() => fermerNotion(d, 'fusionner'), e => … /fusionner/.test(e.message) … ) », « lireOptions([…,
+// '--fermer', 'fusionner', …]) », « r.notions.filter(n => n !== 'fusionner') », « fermerNotion(s, 'fusionner') »,
+// « f.source.notions.includes('fusionner') ».)
 test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène ne sait fermer aucune commande au joueur seul est refusé, avant toute ligne ; sans rivale qui s\'en sert, elle est ôtée du lieu', () => {
-  const d = lieuRivale({ notion: 'fusionner' });
-  assert.throws(() => fermerNotion(d, 'fusionner'), e => e instanceof RefusArene && /fusionner/.test(e.message) && /joueur seul/.test(e.message));
-  const o = lireOptions(['--lieu', 'carmin', '--fermer', 'fusionner', '--critere', '58', '--graines', '1-1']);
+  const d = lieuRivale({ notion: 'relais' });
+  assert.throws(() => fermerNotion(d, 'relais'), e => e instanceof RefusArene && /relais/.test(e.message) && /joueur seul/.test(e.message));
+  const o = lireOptions(['--lieu', 'carmin', '--fermer', 'relais', '--critere', '58', '--graines', '1-1']);
   assert.throws(() => jouerTrancheActe2(o, () => assert.fail('aucune ligne'), { source: d }), e => e instanceof RefusArene && /joueur seul/.test(e.message));
   // aucune rivale ne s'en sert : la notion est ôtée du lieu, sans refus
   const s = structuredClone(d);
-  for (const r of s.rivales) r.notions = r.notions.filter(n => n !== 'fusionner');
-  const f = fermerNotion(s, 'fusionner');
+  for (const r of s.rivales) r.notions = r.notions.filter(n => n !== 'relais');
+  const f = fermerNotion(s, 'relais');
   assert.equal(f.auJoueur, false);
-  assert.equal(f.source.notions.includes('fusionner'), false);
+  assert.equal(f.source.notions.includes('relais'), false);
   // les notions dont l'arène connaît les commandes ne sont pas refusées quand une rivale s'en sert
   // (lot E4, décision 90 e : les notions des commandes vouer, fermer et ouvrir, citerne et sphincter, s'ajoutent ; forme
   // d'avant : la même boucle sur ['appel', 'coupe', 'cran', 'garde', 'retenue', 'deplacerCoeur'])
@@ -238,6 +244,10 @@ test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène 
   assert.equal(notionDeCommande({ type: 'traiter', org: 1, cible: 2, acte: 'pacte' }), 'pacte');
   assert.equal(notionDeCommande({ type: 'traiter', org: 1, cible: 2, acte: 'epargner' }), 'traiter');
   for (const n of ['tribut', 'pacte']) assert.equal(fermerNotion(lieuRivale({ notion: n }), n).auJoueur, true, n);
+  // (lot R8, décision 90 e : la Fusion. traiter porte la notion fusionner pour l'acte fusionner ; l'arène sait la fermer
+  // au joueur seul. Ajout : la forme d'avant n'avait pas ces lignes.)
+  assert.equal(notionDeCommande({ type: 'traiter', org: 1, cible: 2, acte: 'fusionner' }), 'fusionner');
+  assert.equal(fermerNotion(lieuRivale({ notion: 'fusionner' }), 'fusionner').auJoueur, true, 'fusionner');
   assert.equal(notionDeCommande({ type: 'inconnue' }), null);
 });
 

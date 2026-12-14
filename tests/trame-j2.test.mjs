@@ -205,7 +205,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot R5 du J3, partie 2 § 5.4 : frontCommun 48 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 47) »)
   // (lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 48) »)
   // (lot R7 du J3, partie 2 § 5.6 : tribut 44, pacte 45 et pacteRompu 46 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 50) »)
-  assert.equal(Object.keys(F.EVENEMENTS).length, 53);
+  // (lot R8 du J3, partie 2 § 5.6 : fusion 47 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 53) »)
+  assert.equal(Object.keys(F.EVENEMENTS).length, 54);
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);
@@ -220,7 +221,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot R6 du J3, § 3.2 : yChange 21 à pasDeProposition 25 et tresorInsuffisant 32 s'ajoutent ; avant,
   // « assert.equal(Object.keys(F.RAISONS).length, 23) »)
   // (lot R7 du J3, partie 2 § 5.5 : pacteEnCours 28 s'ajoute ; avant, « assert.equal(Object.keys(F.RAISONS).length, 29) »)
-  assert.equal(Object.keys(F.RAISONS).length, 30);
+  // (lot R8 du J3, partie 2 § 5.5 : fusionImpossible 26 et fusionDejaFaite 27 s'ajoutent ; avant,
+  // « assert.equal(Object.keys(F.RAISONS).length, 30) »)
+  assert.equal(Object.keys(F.RAISONS).length, 32);
   assert.equal(F.RAISONS.greffeExclue, 29); assert.equal(F.RAISONS.alleleNonAcquis, 30);
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))

@@ -4,7 +4,8 @@
 //   fenêtre, ni l'un ni l'autre ;
 // - décision 116 (d) : les colonnes Front commun du champ 39 (état, seuil × 1 000, part × 1 000), écrites à R6 ;
 // - les autres colonnes que R6 tient : Humeur, fin du Pacte rompu, donsRonde, v_0, v_1, v_2 de la rivale (−1 pour un
-//   nutriment absent du lieu) ; les colonnes des lots R7 à R9 (fin du Pacte, phase du raid, pont, t_A, contactAmi) à 0 ;
+//   nutriment absent du lieu) ; les colonnes des lots R7 à R9 (fin du Pacte, phase du raid, pont, t_A, contactAmi) à 0
+//   (refondu aux lots R7 et R8 : la fin du Pacte et contactAmi sont désormais écrits) ;
 //   une ligne sans organisme à 0 ; à l'acte I, tout le champ à 0 ;
 // - les événements trocPropose (42) et troc (43) au champ 17 : a1 la rivale, a2 = k1 + 4·k2 + 16·x, a3 = y
 //   (trocPropose) ou 4·y + gain d'Humeur (troc) ; Choix du lot R6 (le cahier ne donne que leurs champs, § 5.6).
@@ -83,7 +84,10 @@ test('décision 116 (d) : les colonnes Front commun du champ 39 (état, seuil ×
     assert.equal(l[1], lichen.etatJ2.pacte.fin, 'fin du Pacte (lot R7)'); assert.equal(l[1], -1, 'sans Pacte : −1');
     assert.equal(l[2], lichen.etatJ2.pacteRompu.fin, 'fin du Pacte rompu');
     assert.equal(l[11], lichen.etatJ2.donsRonde, 'donsRonde');
-    assert.deepEqual(l.slice(12, 16), [0, 0, 0, 0], 'raid et fusion (lots R7 à R9) : 0');
+    // (refondu au lot R8 : la colonne 15 porte etatJ2.contactAmi de la rivale ; forme d'avant : « assert.deepEqual(l.slice(12,
+    // 16), [0, 0, 0, 0], 'raid et fusion (lots R7 à R9) : 0'); »)
+    assert.deepEqual(l.slice(12, 15), [0, 0, 0], 'raid (lot R9) : 0');
+    assert.equal(l[15], lichen.etatJ2.contactAmi, 'contactAmi (lot R8)');
     assert.deepEqual(l.slice(16, 19), [valeurAttendue(monde, lichen, 0), valeurAttendue(monde, lichen, 1), -1], 'v_0, v_1, v_2');
     for (const r of [1, 2, 3]) assert.ok(ligne(v, r).every(x => x === 0), `ligne ${r} sans organisme : 0`);
   }

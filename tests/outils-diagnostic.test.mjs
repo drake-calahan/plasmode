@@ -1622,6 +1622,28 @@ test('fumée : tools/sondes/mutations-r7.mjs (lot R7) porte B1 à B8, K1 à K11,
   assert.equal(noeud(['tools/sondes/mutations-r7.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
 
+// lot R8 (Fusionner, J3-30 ; décision 131 d ; décisions 78 f et 86 j) : les mutations du lot (tools/sondes/mutations-r8.mjs),
+// dont lot-r8.md cite les chiffres. Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter. Mutations
+// qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus (ou
+// se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-r8.mjs (lot R8) porte F1 à F15, T1 à T3, A1 et E1, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r8.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), [...Array.from({ length: 15 }, (_, k) => `F${k + 1}`), 'T1', 'T2', 'T3', 'A1', 'E1']);
+  assert.equal(l[0].nom, 'contactAmi non remis à 0 par une Morsure (partie 2 § 6.1)', 'F1 : la mutation que nomme le cahier pour R8');
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r8.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r8.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r8.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r8.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
 // Décisions 78 (f) et 86 (j) du J3, lot P1 : le script des mutations dont lot-p1.md cite les résultats
 // (tools/sondes/mutations-p1.mjs ; les mutations nommées dans les en-têtes des essais écrits à P1 : 122 a, c, d ; 123 a,
 // c, d). Fumée sans muter : chaque motif une fois, chaque texte muté se lit (le juge commun, 120 h ; 123 d) ; le dépôt
