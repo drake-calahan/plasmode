@@ -343,9 +343,13 @@ test('I5-dédale (9), décision 119 c : au premier cul-de-sac, le bouton du carn
   // un lieu de l'acte I : pas de bouton
   e2.carnet({ rang: 1, page: null });
   assert.ok(!visible(role(d2.body, 'carnet-page')));
-  // principal.js nourrit l'écran de la page du carnet à chaque image
+  // principal.js nourrit l'écran de la page du carnet à chaque image.
+  // (Refondu après la contre-épreuve du lot L2-5, m3 de contre-l2-5.md : l'appel allouait un objet par image, plus la copie
+  // de page(). Il passe désormais une entrée reprise d'une image à l'autre et la vue de la page sans copie, pageVue() ;
+  // I5-dédale (11). Forme d'avant :
+  //     assert.match(principal, /ecranJ2\.carnet\(\{ rang: rangJ2, page: carnet\.page\(\) \}\)/);)
   const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
-  assert.match(principal, /ecranJ2\.carnet\(\{ rang: rangJ2, page: carnet\.page\(\) \}\)/);
+  assert.match(principal, /entreeCarnet\.rang = rangJ2; entreeCarnet\.page = carnet\.pageVue\(\);\s*ecranJ2\.carnet\(entreeCarnet\);/);
 });
 
 test('I5-dédale (8) : fumée de tools/sondes/carnet-dedale-i5.mjs — une graine abrégée, une ligne JSON par partie, puis le résumé', () => {
@@ -394,4 +398,34 @@ test('I5-dédale (10), décision 119 c (m1 de contre-l2-5.md) : page lue, puis p
   ecran.carnet({ rang: R + 1, page: PAGE });
   ecran.carnet({ rang: R, page: PAGE });
   assert.equal(b.getAttribute('data-marque'), 'page neuve', 'le rang a changé : la lecture s\'efface');
+});
+
+// Lot L2-5, après contre-épreuve (m3 de contre-l2-5.md) : principal.js appelait ecranJ2.carnet({ rang, page: carnet.page() })
+// à chaque image, soit un objet par image, plus la copie de page() une fois la page ouverte, alors que carnetImage se dit sans
+// allocation (J1-21). Le carnet rend désormais pageVue() : la page ouverte elle-même, figée, le même objet à chaque appel
+// (aucune copie), ou null ; page() rend toujours une copie (essai (4)). principal.js passe une entrée qu'il reprend d'une
+// image à l'autre (essai (9)). Mutations qui doivent faire échouer l'essai : pageVue() qui rend une copie ; la page non figée.
+test('I5-dédale (11), m3 de contre-l2-5.md : pageVue() rend la page ouverte sans copie — le même objet, figé, égal à page() ; null avant ; l\'écran du carnet la lit comme page()', async () => {
+  const lecteur = creerLecteur();
+  const atteint = n => ({ type: EVENEMENTS.gisementAtteint, a1: n, a2: 1, a3: 0 });
+  const c = creerCarnetActe2({ lieu: 'dedale' });
+  assert.equal(typeof c.pageVue, 'function', 'pageVue au carnet');
+  assert.equal(c.pageVue(), null, 'avant le cul-de-sac');
+  c.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 20, evenements: [atteint(2)] })), 2, { notions: [] });
+  const v = c.pageVue();
+  assert.deepEqual(v, { jour: 13, temps: 2 });
+  assert.deepEqual(v, c.page(), 'la même page que page()');
+  assert.equal(c.pageVue(), v, 'le même objet à chaque image : aucune copie');
+  assert.ok(Object.isFrozen(v), 'figée : l\'écran ne peut pas la changer');
+  assert.notEqual(c.page(), v, 'page() rend toujours une copie');
+  // l'écran du carnet lit pageVue() comme page() : la marque, puis la lecture
+  const E = await import('../src/interface/ecran-j2.js');
+  const { creerDocument, role } = await import('./aides/dom.mjs');
+  const { creerHud } = await import('../src/interface/hud.js');
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = E.creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); ecran.disposer(823, 707);
+  const entree = { rang: R, page: c.pageVue() };
+  ecran.carnet(entree);
+  assert.equal(role(document.body, 'carnet-page').getAttribute('data-marque'), 'page neuve');
 });
