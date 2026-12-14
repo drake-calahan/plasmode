@@ -346,12 +346,17 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
     // refondu au lot E4 du J3 (partie 3 § 5, J3-53) : 31 site pas mûr, vue par tests/organes.test.mjs (forme d'avant : la
     // même table close sur 'allèle non acquis': 30)
     'site pas mûr': 31,
+    // refondu au lot R6 du J3 (partie 2 § 3.2 et § 3.3, J3-27 et J3-28) : 21 y changé, 22 Troc refusé, 23 pas de contact,
+    // 24 Humeur insuffisante, 25 pas de proposition, 32 trésor insuffisant, vues par tests/troc.test.mjs et
+    // tests/troc-propose.test.mjs (forme d'avant : la même table close sur 'site pas mûr': 31)
+    'y changé': 21, 'Troc refusé': 22, 'pas de contact': 23, 'Humeur insuffisante': 24, 'pas de proposition': 25, 'trésor insuffisant': 32,
   });
   // refondu au J2 (§ 3.4) : codes 8 à 13 ; refondu au lot C2 du J3 (cahier du jalon 3, § 3.2) : `retenue` 14 (forme
   // d'avant : la même table close sur pioche: 13) ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18
-  // (forme d'avant : la même table close sur retenue: 14)
+  // (forme d'avant : la même table close sur retenue: 14) ; refondu au lot R6 du J3 (partie 2 § 3.3) : accepter 15 (forme
+  // d'avant : la même table sans accepter)
   assert.deepEqual({ ...COMMANDES }, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, rendre: 8, pousser: 9,
-    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, vouer: 16, fermer: 17, ouvrir: 18 });
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, accepter: 15, vouer: 16, fermer: 17, ouvrir: 18 });
   const { monde } = petitMonde(), vus = new Set();
   const voir = (c, raison, epingle = 0) => {
     const e = refus(jouer(monde, c));
