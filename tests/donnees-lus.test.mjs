@@ -89,3 +89,24 @@ test('J3-90, Le dédale, graine 1 : chaque clé lue par le Scripté est un champ
   assert.ok(vrai.size >= 20, `${vrai.size} décisions`);
   for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
 });
+
+// Lot L2, tâche 4 : la vue observée (src/interface/automates/vue-observee.js) refait d'observer() ce que le Scripté du
+// Dédale lit en plus des Scriptés du J2 — le trésor et le plafond de S du premier cœur (champ 11 : la jauge, `coeur`) et,
+// au tableau de bord (champ 29), le cran, la Curiosité et φC (`apercus.reglages`) ; le reste du tableau de bord reste à 0.
+// Sur la trame du Dédale, graine 1, au tic 600 (trésor non nul), les valeurs refaites égalent celles de la trame. Essai
+// écrit après le code de la tâche (écart déclaré au rapport, lot-l2-4.md), vu en échec sur la vue observée d'avant.
+// Mutations : le trésor ou le plafond non recopiés ; les réglages non recopiés.
+test('J3-81 (vue observée) : trésor et plafond du cœur, cran, Curiosité et φC du tableau de bord refaits d\'observer() égaux à la trame (Le dédale, graine 1, tic 600)', async () => {
+  const P = await import('../src/jeu/partie.js');
+  const { creerVueObservee } = await import('../src/interface/automates/vue-observee.js');
+  const { lireLieuActe2 } = await import('../tools/arene-acte2.mjs');
+  const partie = P.creerPartie(lireLieuActe2('dedale'), { graine: 1 });
+  P.avancerPartie(partie, 601);
+  const vue = LT.creerLecteur().lire(P.prendreTrame(partie).buffer);
+  const v = creerVueObservee().lire(observer(vue, { j2: true }));
+  assert.ok(vue.coeurs[LT.CO_TRESOR] > 0, `trésor ${vue.coeurs[LT.CO_TRESOR]}`);
+  assert.deepEqual([v.coeurs[LT.CO_TRESOR], v.coeurs[LT.CO_PLAFOND]], [vue.coeurs[LT.CO_TRESOR], vue.coeurs[LT.CO_PLAFOND]], 'trésor et plafond de S');
+  assert.ok(v.tableauBord, 'la vue observée porte le tableau de bord');
+  for (const k of ['TB_CRAN', 'TB_CURIOSITE', 'TB_PHI_COEUR']) assert.equal(v.tableauBord[LT[k]], vue.tableauBord[LT[k]], k);
+  for (let i = 0; i < LT.TB_LARGEUR; i++) if (![LT.TB_CRAN, LT.TB_CURIOSITE, LT.TB_PHI_COEUR].includes(i)) assert.equal(v.tableauBord[i], 0, `colonne ${i}`);
+});
