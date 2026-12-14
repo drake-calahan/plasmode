@@ -1405,3 +1405,23 @@ test('fumée : tools/sondes/dedale-ecran-l24.mjs (lot L2, tâche 4) joue la poli
   assert.equal(noeud(['tools/sondes/dedale-ecran-l24.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/dedale-ecran-l24.mjs', '--duree', '0']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot I5-dédale : le script des mutations dont lot-i5-dedale.md cite les résultats
+// (tools/sondes/mutations-i5d.mjs ; les mutations nommées dans l'en-tête de tests/carnet-acte2.test.mjs et de
+// tests/page-acte2.test.mjs). Mutations qui doivent faire échouer l'essai : une mutation ôtée de la liste ; un motif qui ne se
+// trouve plus ; le dépôt lui-même accepté.
+test('fumée : tools/sondes/mutations-i5d.mjs (lot I5-dédale) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-i5d.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.deepEqual(x.rendus, [x.fichier]);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-i5d.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-i5d.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-i5d.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
+});
