@@ -11,9 +11,15 @@
 // - Passer, `pioche { passer: true }` : [Passer] (1 toucher) ;
 // - la notion d'une décision : vouer porte celle de sa carte (citerne, bouche, sphincter…), le Soin la notion soin, comme
 //   NOTION_DE_COMMANDE de tools/arene-acte2.mjs (décision 90 e) ; une décision d'une notion fermée n'est pas jouée.
-// Mutations qui doivent faire échouer ces essais : la notion de vouer prise à 'citerne' quelle que soit la carte ; le Soin
-// gardé sous la notion appel ; la carte prise par son rang dans la décision et non par son nom ; [Confirmer] sans contrôle
-// du site du fantôme ; [Passer] remplacé par [Prendre] ; un cas de jouerJ2 ôté.
+// Mutations qui doivent faire échouer ces essais (tools/sondes/mutations-i3b.mjs, J1 à J7) : la notion de vouer prise à
+// 'citerne' quelle que soit la carte ; le Soin gardé sous la notion appel ; la première carte du site prise quel que soit
+// son nom ; [Passer] remplacé par [Prendre] ; le cas fermer et ouvrir ôté ; le Soin joué comme un Appel ordinaire ; le
+// Soin sans site porté au premier site et non au plus proche.
+// (Forme d'avant, corrigée après la sonde : la liste nommait « la carte prise par son rang dans la décision et non par son
+// nom » et « [Confirmer] sans contrôle du site du fantôme ». La seconde survit, 0 échec sur 4 : l'automate n'arrive à
+// [Confirmer] qu'après la feuille du site voulu et la carte de ce site ; le contrôle lance alors le fantôme de ce site-là,
+// seul possible. Le contrôle du fantôme est une garde que rien ici ne peut mettre en défaut, comme au N1 de
+// automate-ecran-acte2.test.mjs.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';

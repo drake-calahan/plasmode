@@ -21,8 +21,11 @@ const MUTATIONS = [
   ['C1', '[Déplacer le cœur] accepté sans la notion', 'src/interface/controle.js',
     "if (fantome || !vue || !ouverte('deplacerCoeur') || !feuille || feuille.genre !== 'coeur') return false;",
     "if (fantome || !vue || !feuille || feuille.genre !== 'coeur') return false;", ['tests/gestes-acte2.test.mjs']],
+  // (lot I3b, décision 96 g : cibleCoeur passe par celluleCorpsAimantee ; motif suivi, forme d'avant :
+  //   'if (proprioSous(cx, cy) === JOUEUR) { feuille = f;' → 'if (proprioSous(cx, cy) >= 0) { feuille = f;')
   ['C2', 'cible hors du corps acceptée', 'src/interface/controle.js',
-    'if (proprioSous(cx, cy) === JOUEUR) { feuille = f;', 'if (proprioSous(cx, cy) >= 0) { feuille = f;', ['tests/gestes-acte2.test.mjs']],
+    "if (i >= 0) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); }",
+    "{ const j = i >= 0 ? i : Math.floor(w.y) * vue.W + Math.floor(w.x); feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: j % vue.W, y: (j - (j % vue.W)) / vue.W }); }", ['tests/gestes-acte2.test.mjs']],
   // (C3 : survivait au premier passage, l'essai ne regardait que l'attente annulée ; le geste ordinaire qui suit ferme la
   // feuille sans poser d'Appel. L'essai garde maintenant la feuille du cœur ouverte, Choix du § 3.3)
   ['C3', 'le glisser pendant l\'attente passe au geste ordinaire (la feuille du cœur fermée)', 'src/interface/controle.js',
@@ -37,8 +40,10 @@ const MUTATIONS = [
     'if (lentille === LENTILLE_BESOINS) {', 'if (true) {', ['tests/observer-acte2.test.mjs']],
   ['O2', 'nutriment choisi ignoré (toujours S)', 'src/interface/observer.js',
     'const choisi = ecran.nutriment >= 0 && ecran.nutriment < K ? ecran.nutriment | 0 : 0,', 'const choisi = 0,', ['tests/observer-acte2.test.mjs']],
+  // (lot I3b : le voile du Phage porte la même instruction ; motif allongé au voile des Traces, forme d'avant :
+  //   'ctx.globalAlpha = c.opacite;' → 'ctx.globalAlpha = 0.6 * c.opacite;')
   ['V1', 'voile de Traces dessiné à 0,6·hab (n1)', 'src/interface/ecran-j2.js',
-    'ctx.globalAlpha = c.opacite;', 'ctx.globalAlpha = 0.6 * c.opacite;', ['tests/lentille-traces-dessin.test.mjs']],
+    'ctx.globalAlpha = c.opacite; ctx.fillStyle = COULEURS.voileTraces;', 'ctx.globalAlpha = 0.6 * c.opacite; ctx.fillStyle = COULEURS.voileTraces;', ['tests/lentille-traces-dessin.test.mjs']],
   ['E1', 'NOTIONS_COMMANDES sans deplacerCoeur', 'src/interface/automates/ecran.js',
     " deplacerCoeur: 'deplacerCoeur',\n", '\n', ['tests/automate-ecran-acte2.test.mjs']],
   ['E2', 'cible hors du corps non refaite (1 essai)', 'src/interface/automates/ecran.js',

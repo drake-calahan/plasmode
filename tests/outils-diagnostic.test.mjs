@@ -1134,6 +1134,25 @@ test('fumée : tools/sondes/mutations-i3.mjs (lot I3) trouve chaque motif une fo
   assert.equal(noeud(['tools/sondes/mutations-i3.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
 
+// Décisions 78 (f) et 86 (j) du J3, lot I3b : le script des mutations dont lot-i3b.md cite les résultats
+// (tools/sondes/mutations-i3b.mjs, sur le modèle de mutations-i3.mjs). Mutations qui doivent faire échouer l'essai : une
+// mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+test('fumée : tools/sondes/mutations-i3b.mjs (lot I3b) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-i3b.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['X1', 'A1', 'A2', 'T1', 'T2', 'P1', 'P2', 'P3', 'P4', 'G1', 'G2', 'G3', 'O1', 'Q1', 'Q2', 'Q3', 'Q4', 'Q5',
+    'W1', 'W2', 'W4', 'L1', 'J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-i3b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-i3b.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-i3b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});
+
 // Décisions 78 (f) et 86 (j) du J3, lot L2 (tâche 1) : la sonde du levier 3 du Dédale (tools/sondes/prix-pas-l2.mjs),
 // dont lot-l2-1.md cite les chiffres au directeur. Elle réécrit PRIX_PAS_COEUR dans une copie jetable seulement, puis y
 // joue tools/verif-dedale.mjs. Hors réseau : sur une copie de src/, tools/ et package.json dans un dossier temporaire, une

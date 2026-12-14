@@ -204,3 +204,30 @@ test('J3-89 (lot I3b, lignes 40 et 41, décision 96 f) : sur la scène du Phage,
   fausse('feuille.gisement', o => { o.feuille.gisement.cran = (o.feuille.gisement.cran + 1) % 3; });
   PARTIE.rendreTrame(P, t.buffer);
 });
+
+// Ajout après la sonde mutations-i3b (W2 et W4 survivaient : la scène du Phage n'a ni cellule tenue cachée au joueur, ni
+// cellule qui attend un changement de type). Le monde de la scène, arrêté au tic 600, est retouché à la main, puis la
+// trame republiée : une cellule tenue où ι > 0 rendue cachée au joueur (le champ 40 y porte 0), une cellule du joueur dont
+// le type visé diffère (le champ 37 y porte le bit d'attente). observer() égale encore tools/grandeurs.mjs, et les deux
+// disent ce que la trame porte. Mutations qui doivent faire échouer l'essai : ι du Phage pris sur les cases cachées aussi
+// (W2) ; le bit d'attente du tissu oublié (W4).
+test('J3-89 (lot I3b, ajout après la sonde) : une cellule tenue cachée au joueur (ι à 0) et une cellule en attente de type (bit 7) — observer() égale tools/grandeurs.mjs', () => {
+  const P = PARTIE.creerPartie({ scene: 'phage', sphincter: true }, { graine: 1 }), monde = PARTIE.mondeDe(P), org = monde.organismes[1];
+  const colonie = monde.etat.gisements.findIndex((g, k) => k >= 1 && monde.etatJ2.colonieK[k] > 0) - 1;
+  PARTIE.avancerPartie(P, 600);
+  const cache = Array.prototype.findIndex.call(monde.iota, (x, i) => x > 0.01 && monde.proprio[i] !== 0);
+  const attente = Array.prototype.findIndex.call(monde.proprio, (p, i) => p === 1 && i !== cache);
+  assert.ok(cache >= 0 && attente >= 0, 'une cellule sous le Phage, une autre du joueur');
+  org.revele[cache] = 0;
+  monde.typeCible[attente] = (monde.typeTissu[attente] + 1) % 4;
+  PARTIE.republierTrame(P);
+  const t = PARTIE.prendreTrame(P), v = creerLecteur().lire(t.buffer);
+  const ecran = { j2: true, notions: ['appel', 'sphincter', 'retenue'], nutriment: 0, lentille: LENTILLE_BESOINS, feuille: { genre: 'gisement', numero: colonie }, fantome: null };
+  const o = observer(v, ecran).acte2, g = grandeursActe2(monde, { nutriment: 0, besoins: true, gisement: colonie, bilan: false });
+  assert.equal(o.phage.iota[cache], 0, 'la cellule cachée : ι à 0 à l\'écran');
+  assert.equal(g.phage.iota[cache], 0, 'et au monde vu du joueur');
+  assert.equal(o.tissus[attente] & F.TI_ATTENTE, F.TI_ATTENTE, 'le bit d\'attente à l\'écran');
+  assert.equal(g.tissus[attente] & F.TI_ATTENTE, F.TI_ATTENTE, 'et au monde');
+  assert.deepEqual(comparerActe2(o, g), []);
+  PARTIE.rendreTrame(P, t.buffer);
+});

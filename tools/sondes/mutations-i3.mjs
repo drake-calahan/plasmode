@@ -56,8 +56,10 @@ const MUTATIONS = [
     'apercu.coeur > 0 ?', 'apercu.coeur > 9 ?', ['tests/feuilles-acte2.test.mjs']],
   // corrections après contre-épreuve (contre-i3.md) : les mutations de la contre-épreuve qui survivaient (C4, C5, C6, C9,
   // C10), prises par les essais ajoutés ensuite ; N1, le nom du Phototrophe (m3)
+  // (lot I3b, décision 106 d : la ligne gagne la garde « a3 = joueur » ; motif suivi, forme d'avant :
+  //   'RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2])) {' → '… && !(refus && refus.tic === v.tic)) {')
   ['C4', 'l\'annonce garde le premier refus du tic, pas le dernier', 'src/interface/controle.js',
-    'RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2])) {', 'RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2]) && !(refus && refus.tic === v.tic)) {', ['tests/refus-acte2.test.mjs']],
+    'RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2]) && v.evenements[b + EV_A3] === JOUEUR) {', 'RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2]) && v.evenements[b + EV_A3] === JOUEUR && !(refus && refus.tic === v.tic)) {', ['tests/refus-acte2.test.mjs']],
   ['C5', 'la feuille ne passe plus de « site » à « organe » quand le site est voué', 'src/interface/controle.js',
     "else { const g = l.etat <= ETATS_SITE.mur ? 'site' : 'organe'; if (g !== feuille.genre) feuille = { ...feuille, genre: g }; }", 'else { }', ['tests/gestes-acte2.test.mjs']],
   ['C6', 'la feuille ne se ferme plus quand la piste de sa ligne change', 'src/interface/controle.js',
