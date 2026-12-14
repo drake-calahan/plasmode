@@ -69,7 +69,8 @@ export function sousPacte(monde, r) {
 
 /**
  * Étape du lieu (étape 3, après repousserColonies) : le sucre de chaque Lichen vivant. Chaque cellule de biomasse
- * m ≥ 0,5 reçoit SUCRE.parTic·m·lum S dans sa réserve (provision[0]) ; le total est apporté (monde.apporte[0]). Rien sur
+ * m ≥ 0,5 reçoit SUCRE.parTic·m·lum S dans sa réserve (provision[0]) ; le total est apporté (monde.apporte[0], et la ligne
+ * « apporté » du Lichen, etatJ2.apporte[0] : décision 104 i, lot R5). Rien sur
  * une cellule sans lumière ni hors du Lichen. Sans allocation.
  */
 export function sucreDeLumiere(monde) {
@@ -86,6 +87,8 @@ export function sucreDeLumiere(monde) {
       prov[i] += s; total += s;
     }
     monde.apporte[0] += total;
+    // la ligne « apporté » de son bilan (décision 104 i, lot R5)
+    org.etatJ2.apporte[0] += total;
   }
 }
 

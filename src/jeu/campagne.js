@@ -49,8 +49,11 @@ const SEL_LIEU = 0x4C494555;
  */
 export function graineDuLieu(graine, rang) { return hache(rang, hache(graine, SEL_LIEU)) || 1; }
 
-function avecLieux(c, lieux) {
+function avecLieux(c, lieux, contres = null) {
   Object.defineProperty(c, 'lieux', { value: lieux, enumerable: false, writable: true, configurable: true });
+  // la table des contre-allèles (partie 3, assets/arene/contres.json au lot E7 ; J3-26, lot R5) : une donnée comme les
+  // lieux, hors de l'état sauvé ; null sans table
+  Object.defineProperty(c, 'contres', { value: contres, enumerable: false, writable: true, configurable: true });
   return c;
 }
 
@@ -58,9 +61,9 @@ function avecLieux(c, lieux) {
  * Une campagne neuve, au rang 0 (Éveil), rien de porté. `lieux` : les données des lieux par nom ({ eveil, detour, contact,
  * lampe }, les JSON du § 4), lues par partieDuLieu.
  */
-export function creerCampagne({ graine = 1, lieux = null } = {}) {
+export function creerCampagne({ graine = 1, lieux = null, contres = null } = {}) {
   verifierGraine(graine);
-  return avecLieux({ rang: 0, graine, porte: null, essais: 0 }, lieux);
+  return avecLieux({ rang: 0, graine, porte: null, essais: 0 }, lieux, contres);
 }
 
 /**
@@ -75,7 +78,7 @@ export function partieDuLieu(campagne) {
   const nom = LIEUX_CAMPAGNE[rang], d = lieux ? lieux[nom] : undefined;
   if (d === undefined || d === null) throw new TypeError(`campagne : les données du lieu « ${nom} » manquent (creerCampagne({ lieux }))`);
   if (d.nom !== nom) throw new TypeError(`campagne : les données du rang ${rang} sont celles de « ${d.nom} », non de « ${nom} »`);
-  return creerPartie(d, { graine: graineDuLieu(campagne.graine, rang), porte: campagne.porte });
+  return creerPartie(d, { graine: graineDuLieu(campagne.graine, rang), porte: campagne.porte, contres: campagne.contres ?? null });
 }
 
 const geler = p => {

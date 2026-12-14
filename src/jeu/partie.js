@@ -23,6 +23,7 @@ import {
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
+import { appliquerContre } from '../logique/evolution/glyphes.js';
 import { acquisDuPorte } from '../logique/evolution/acquis.js';
 import { piocher } from '../logique/evolution/pioche.js';
 import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
@@ -168,7 +169,7 @@ function nouvellePartie(source, b) {
 
 // L'état porté de la campagne (§ 3.3, § 3.10.6), appliqué avant le tic 0 ; reglagesForces { cran, curiosite } : fixés au
 // tic 0 et verrouillés pour toute la partie (outils seulement).
-function appliquerPorte(monde, porte) {
+function appliquerPorte(monde, porte, contres = null) {
   if (porte === undefined || porte === null) return;
   if (typeof porte !== 'object') throw new TypeError('partie : porte est l\'état porté de la campagne (porteePartie)');
   const o1 = monde.organismes[1], az = monde.organismes[2];
@@ -184,7 +185,7 @@ function appliquerPorte(monde, porte) {
     if (porte.marques) o1.marques.set(porte.marques);
     if (porte.profil) o1.profil.set(porte.profil);
   }
-  if (monde.etat.acte >= 2) appliquerRivales(monde, porte);
+  if (monde.etat.acte >= 2) appliquerRivales(monde, porte, contres);
   else if (az && porte.azur) {
     if (Number.isInteger(porte.azur.humeur)) az.humeur[0] = porte.azur.humeur;
     if (porte.azur.sort === 'epargnee') az.etatJ2.epargnee = true;
@@ -202,8 +203,11 @@ function porterAcquis(o1, porte) {
 }
 // À l'acte II (cahier du J3, partie 4 § 4 ; lot L1) : chaque rivale reçoit, par sa souche, le sort et l'Humeur portés
 // (rivales[souche], ou azur du J2 pour Azur quand l'état porté vient de La lampe) ; une rivale jamais rencontrée (null)
-// garde ceux de ses données.
-function appliquerRivales(monde, porte) {
+// garde ceux de ses données. Une rivale qui revient (rencontrée avant, quel que soit son sort) reçoit le contre-allèle de
+// la famille dominante du joueur, lu dans la table `contres` (partie 2 § 3.7, partie 3 ; J3-26, lot R5 ;
+// evolution/glyphes.js, appliquerContre), exprimé aussitôt ; sans table (null, tant que assets/arene/contres.json n'est
+// pas livré, lot E7), rien.
+function appliquerRivales(monde, porte, contres = null) {
   for (let a = 2; a < monde.organismes.length; a++) {
     const o = monde.organismes[a];
     if (!o || !o.etatJ2 || !o.etatJ2.rivale) continue;
@@ -212,6 +216,7 @@ function appliquerRivales(monde, porte) {
     if (!r) continue;
     if (Number.isInteger(r.humeur)) o.humeur[0] = r.humeur;
     if (r.sort === 'epargnee') o.etatJ2.epargnee = true;
+    if (contres !== null && appliquerContre(monde, a, contres) !== null) exprimerGenome(o);
   }
 }
 const VERROU_FORCE = 0x3fffffff;
@@ -239,13 +244,13 @@ function inscrireRejeu(P, entrees) {
  * 'disqueNourri', ... } (§ 2.2) ; graine ≥ 1 (1 par défaut, 7 pour reference) ; journal [{ tic, commande }] à rejouer ;
  * bruitLongueur (0,15 pour un lieu et pour reference, 0 pour les autres scènes). Rien n'est publié avant le premier tic.
  */
-export function creerPartie(source, { graine, journal = [], bruitLongueur, porte, reglagesForces } = {}) {
+export function creerPartie(source, { graine, journal = [], bruitLongueur, porte, reglagesForces, contres = null } = {}) {
   verifierJournal(journal);
   chaufferEvolution();   // (une fois par processus : evolution/chauffe.js, lot E)
   chaufferCorps();       // (une fois par processus : chauffe-corps.js, lot 0a, tâche 9)
   // l'état porté et les réglages forcés, avant le tic 0 : pour un lieu, chargerLieu les pose avant de jouer son départ
   // pré-simulé (J3-11, lot C3 : le départ se joue avec le génome et les héritages de la partie)
-  const poser = m => { appliquerPorte(m, porte); forcerReglages(m, reglagesForces); };
+  const poser = m => { appliquerPorte(m, porte, contres); forcerReglages(m, reglagesForces); };
   const lieu = estLieu(source);
   const b = construire(source, graine, bruitLongueur, { heritages: lieu ? poser : null });
   if (!lieu) poser(b.monde);

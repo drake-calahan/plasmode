@@ -464,7 +464,15 @@ function champNeutre(c, t) {
 // Les parties du J2 que l'empreinte compte : chaque clé de l'état simple du J2 qui n'est pas à sa valeur de chargement, et
 // chaque champ du J2 qui n'est pas partout à sa valeur par défaut, en entier, sous son nom.
 function partiesJ2(etatJ2, modele, parties) {
-  for (const k of trier(Object.keys(etatJ2), c => c)) if (!neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, etatJ2[k]);
+  for (const k of trier(Object.keys(etatJ2), c => c)) if (!neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, k === 'prise' ? priseEmpreinte(etatJ2[k]) : etatJ2[k]);
+}
+// (décision 101 e du J3, lot R5) la prise par paire (5 nombres, indice = l'organisme qui a pris) entre à l'empreinte comme
+// le nombre du J2 quand seul le joueur (indice 1) a pris, le seul cas d'une partie du J2 : les journaux du J2 gardent
+// leurs empreintes (relevés des batteries, J2-38) ; sinon, la liste entière
+function priseEmpreinte(p) {
+  if (typeof p === 'number' || p === null || typeof p !== 'object' || p.length === undefined) return p;
+  for (let a = 0; a < p.length; a++) if (a !== 1 && p[a] !== 0) return p;
+  return p[1];
 }
 
 /**

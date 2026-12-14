@@ -350,6 +350,10 @@ export function etatOrganismeJ2(org) {
     // de l'organisme mortes du Phage, toute laissée au sol (cumul.detritus la compte aussi, ligne L7 des Pertes). Dans
     // l'état du J2, comme autodigestion : à 0 hors de La fièvre, l'empreinte du J2 ne la voit pas (valeur neutre)
     mortPhage: nombres(K),
+    // la ligne « apporté » (décision 104 i du J3, lot R5), par nutriment : la matière apportée de l'extérieur à ses
+    // cellules, le sucre du Lichen (rivales/lichen.js, sucreDeLumiere) ; elle entre au Revenu de son bilan du pouls
+    // (bilan.js). Dans l'état du J2, comme mortPhage : à 0 hors du Lichen, l'empreinte du J2 ne la voit pas
+    apporte: nombres(K),
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
