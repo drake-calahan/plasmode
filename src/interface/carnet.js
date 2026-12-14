@@ -57,6 +57,9 @@ import {
 } from './lecteur-trame.js';
 import { structuresAutres, observateurDe } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
+import { LIGNES_ACTE_II } from './textes/acte2.js';
+import { CAMPAGNE } from './textes/campagne.js';
+import { CAUSES_DEPLACEMENT } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -409,7 +412,15 @@ export function grandeursTrame(vue) {
  * `avancer(temps)` à chaque image ; `ligne()` : `{ id, voix, texte, debut }` ou null ; `historique` : les lignes sorties.
  */
 export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
-  const lignes = LIGNES_ACTE_I.filter(l => l.lieu === lieu), declenchees = new Set(), attente = [], file = [], historique = [];
+  return carnetDeLignes(LIGNES_ACTE_I.filter(l => l.lieu === lieu), ANCRAGES_ACTE_I, grandeurs);
+}
+
+// (Lot I5-dédale) Le corps du carnet d'un lieu, commun aux deux actes : les lignes du lieu, leurs ancrages, la lecture des
+// grandeurs ; `pages` (facultatif) : les ancrages des pages du carnet par jour (ANCRAGES_PAGES_ACTE_II), dont le premier
+// événement ouvre la page (`page()`).
+function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
+  const declenchees = new Set(), attente = [], file = [], historique = [];
+  let pageOuverte = null;
   const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {} };
   // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
   // organisme) ; la première sort la ligne `<lieu>.succession` (décision 74 b, par ANCRAGES_ACTE_I)
@@ -445,7 +456,7 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
     for (let k = 0; k < A.n; k++) puces.add(A.lignes[k].t);
     for (const l of lignes) {
       if (declenchees.has(l.id)) continue;
-      const a = ANCRAGES_ACTE_I[l.id];
+      const a = ancrages[l.id];
       let vu = false;
       if (a.debut) vu = premiere;
       else if (a.etat) vu = a.etat(vue, ctx);
@@ -454,6 +465,15 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
         vu = V[b + EV_TYPE] === a.evenement && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
       }
       if (vu) { declenchees.add(l.id); attente.push(l); }
+    }
+    if (pageOuverte === null) {
+      for (const [jour, a] of Object.entries(pages)) {
+        for (let r = 0; r < EV_LIGNES && pageOuverte === null; r++) {
+          const b = r * EV_LARGEUR;
+          if (V[b + EV_TYPE] === a.evenement && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx)) pageOuverte = { jour: Number(jour), temps };
+        }
+        if (pageOuverte !== null) break;
+      }
     }
     premiere = false;
     const g = attente.length > 0 ? grandeurs(vue) : null;
@@ -475,5 +495,51 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
     attente: () => attente.map(l => l.id),
     /** Les successions d'un cœur provisoire du joueur lues (coeurSuccede, décision 68 a du J3) : [{ coeur, cellule, temps }]. */
     successions: () => successions.map(s => ({ ...s })),
+    /** (Lot I5-dédale) La page du carnet ouverte par son événement : `{ jour, temps }`, ou null (aucune, ou pas encore). */
+    page: () => (pageOuverte === null ? null : { ...pageOuverte }),
   };
+}
+
+// ---------------------------------------------------------------- le carnet de l'acte II (lot I5-dédale ; partie 5 § 4)
+
+/**
+ * Les gisements du Dédale qui se lisent comme des culs-de-sac (décision 115 c, § 0.22) : b1 et b2, numéros 1 et 2 de
+ * dedale.json ; un événement gisementAtteint porte ce numéro en a1 (le joueur en a2).
+ */
+export const CULS_DE_SAC_DEDALE = Object.freeze([1, 2]);
+const culDeSac = (a1, a2) => a2 === JOUEUR && CULS_DE_SAC_DEDALE.includes(a1);
+/**
+ * Les ancrages des lignes de l'acte II (LIGNES_ACTE_II d'acte2.js), de la forme d'ANCRAGES_ACTE_I. Le dédale (§ 4.4 :
+ * « premier déplacement du cœur » ; les autres sont des **Choix** d'I5-dédale, mesurés sur les parties du Scripté) :
+ *   debut         la première trame du lieu
+ *   faim          le premier pas de faim d'un cœur (coeurDeplace, cause faim)
+ *   marche        le premier déplacement commandé (coeurDeplace, cause commande)
+ *   culDeSac      le premier gisement b1 ou b2 atteint par le joueur (115 c)
+ *   rendu         la première rétractation du joueur (retracte, a1 l'organisme)
+ *   gagne, perdu  lieuGagne, lieuPerdu
+ */
+export const ANCRAGES_ACTE_II = Object.freeze({
+  'dedale.debut': Object.freeze({ debut: true }),
+  'dedale.faim': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.faim),
+  'dedale.marche': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.commande),
+  'dedale.culDeSac.aparte': evenement(E.gisementAtteint, culDeSac),
+  'dedale.culDeSac.conseil': evenement(E.gisementAtteint, culDeSac),
+  'dedale.rendu.aparte': evenement(E.retracte, a1 => a1 === JOUEUR),
+  'dedale.rendu.conseil': evenement(E.retracte, a1 => a1 === JOUEUR),
+  'dedale.gagne': evenement(E.lieuGagne),
+  'dedale.perdu': evenement(E.lieuPerdu),
+});
+/** Les ancrages des pages du carnet de l'acte II, par jour (Choix d'I5-dédale) : jour 13, un cul-de-sac atteint. */
+export const ANCRAGES_PAGES_ACTE_II = Object.freeze({
+  13: evenement(E.gisementAtteint, culDeSac),
+});
+
+/**
+ * Le carnet d'un lieu de l'acte II : comme creerCarnetActe1, sur LIGNES_ACTE_II et ANCRAGES_ACTE_II ; `page()` dit la page
+ * du jour du lieu ouverte par son événement (ANCRAGES_PAGES_ACTE_II), `{ jour, temps }` ou null.
+ */
+export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
+  const jour = CAMPAGNE.find(c => c.lieu === lieu)?.jour;
+  const pages = ANCRAGES_PAGES_ACTE_II[jour] ? { [jour]: ANCRAGES_PAGES_ACTE_II[jour] } : {};
+  return carnetDeLignes(LIGNES_ACTE_II.filter(l => l.lieu === lieu), ANCRAGES_ACTE_II, grandeurs, pages);
 }

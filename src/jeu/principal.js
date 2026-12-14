@@ -38,8 +38,8 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe } from './page.js';
-import { LIEUX_ACTE_I, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II } from './page.js';
+import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
@@ -50,7 +50,7 @@ import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene } from '../interface/lentilles.js';
-import { creerCarnet, creerCarnetActe1, memoireLocale } from '../interface/carnet.js';
+import { creerCarnet, creerCarnetActe1, creerCarnetActe2, memoireLocale } from '../interface/carnet.js';
 import { creerEcranJ2 } from '../interface/ecran-j2.js';
 import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
@@ -139,9 +139,9 @@ function creerSerie(taille = 1 << 14) {
 
 // ---------------------------------------------------------------- la page
 
-// (J2) les données des quatre lieux de l'acte I
+// (J2) les données des quatre lieux de l'acte I ; (lot I5-dédale) et des lieux de l'acte II livrés à l'écran (Le dédale)
 async function chargerLieux() {
-  const l = await Promise.all(LIEUX_ACTE_I.map(async nom => {
+  const l = await Promise.all([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II].map(async nom => {
     const r = await fetch(new URL(`../logique/lieux/${nom}.json`, import.meta.url));
     if (!r.ok) throw new Error(`lieu « ${nom} » introuvable (${r.status})`);
     return [nom, await r.json()];
@@ -213,9 +213,12 @@ async function demarrer() {
   }
   if (J2 && seance === null) {
     seance = creerSeance({ lieux, graine: adresse.graine, campagne: adresse.campagne, lieu: adresse.lieu, titre: CARTES, fantome: adresse.fantome,
-      journal: journalDu(adresse.lieu ? LIEUX_ACTE_I.indexOf(adresse.lieu) : 0) });
+      journal: journalDu(adresse.lieu ? LIEUX_CAMPAGNE.indexOf(adresse.lieu) : 0) });
   }
-  const lieu = J2 ? lieux[LIEUX_ACTE_I[seance.rang()]] : null, rangJ2 = J2 ? seance.rang() : -1;
+  const lieu = J2 ? lieux[LIEUX_CAMPAGNE[seance.rang()]] : null, rangJ2 = J2 ? seance.rang() : -1;
+  // (lot I5-dédale) un lieu de l'acte II : pas de sauvegarde périodique ni à l'entrée (Choix : le conteneur de l'acte II et la
+  // reprise sont de J3-99, avec I5-etau ; la sauvegarde du J2 n'en relit pas le rang)
+  const acteII = J2 && rangJ2 >= LIEUX_ACTE_I.length, sauverLieu = sauverPeriodique && !acteII;
   // (J2) les notions du lieu : au contrôle du J2 dès Le détour ; Éveil garde la table du J1 (§ 1 : rien ne change)
   const notions = J2 && rangJ2 > 0 ? [...lieu.notions, ...(lieu.aides || [])] : null;
   const actes = J2 && Array.isArray(lieu.actes) ? lieu.actes : [];
@@ -289,9 +292,10 @@ async function demarrer() {
     confirmerFantome: c => { if (J2) seance.confirmerFantome(c); },
     choisirCarte: choix => { if (J2) seance.choisir(choix); },
   });
-  // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1
+  // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1 ; (lot
+  // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
   const carnet = J2 && rangJ2 > 0 ? (() => {
-    const c = creerCarnetActe1({ lieu: LIEUX_ACTE_I[rangJ2] }), ctx = { notions };
+    const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: LIEUX_CAMPAGNE[rangJ2] }), ctx = { notions };
     return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), fin() {} };
   })() : creerCarnet({ memoire: memoireLocale() });
   let enJeu = BANC && !CARTES, finMontree = false;
@@ -393,8 +397,8 @@ async function demarrer() {
   // du lieu : celle du Scripté réécrite sur observer() aux lieux 2 à 4, décision 90 d ; celle d'Éveil sinon)
   if (J2 && BANC && automate === 'joueur') (window.__errs || []).push("banc : l'automate « joueur » est celui du J1, sans lieu du J2");
   const automateMonde = J2 ? creerAutomateMonde(automate) : null;
-  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: LIEUX_ACTE_I[rangJ2] }) : null;
-  const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(LIEUX_ACTE_I[rangJ2]) : null;
+  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: LIEUX_CAMPAGNE[rangJ2] }) : null;
+  const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(LIEUX_CAMPAGNE[rangJ2]) : null;
   let conseilVu = { tic: -1, commandes: [] };
   let distances = null;
   const sortie = [];
@@ -441,7 +445,7 @@ async function demarrer() {
     const t2 = maintenant();
     peau.tic(adaptateur.remplir(vue), net); net = false;
     const t3 = maintenant();
-    if (sauverPeriodique) enreg.apresTic(P);
+    if (sauverLieu) enreg.apresTic(P);
     // la copie de la sauvegarde (copierEtat, tous les 100 tics) tourne sur le fil : elle compte dans le coût du tic où
     // elle tombe, donc dans l'image et dans le coût passé à l'horloge (§ 3.8, J1-24)
     const t4 = maintenant();
@@ -482,7 +486,7 @@ async function demarrer() {
     if (typeof carnet.evenement === 'function') for (const e of evenementsFil) carnet.evenement(e, temps);
     regler(horloge, BANC ? vitesseBanc() : 1);
     // (J2) la sauvegarde à l'entrée du lieu (§ 4.6)
-    if (J2 && sauverPeriodique) enreg.sauver(P).catch(() => {});
+    if (J2 && sauverLieu) enreg.sauver(P).catch(() => {});
   }
   function vitesseBanc() { const v = num('vitesse', 1); return [0, 1, 2, 4].includes(v) ? v : 1; }
 
@@ -629,7 +633,7 @@ async function demarrer() {
 
   // le redimensionnement, la page cachée, les entrées
   addEventListener('resize', () => { disposer(); ajusterPalier(camera); ajusterToile(); M.ren.resize(); });
-  const cacher = () => { if (FIL) return; try { enreg.cacher(P); } catch { /* gardé */ } };
+  const cacher = () => { if (FIL || acteII) return; try { enreg.cacher(P); } catch { /* gardé */ } };
   addEventListener('pagehide', cacher);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cacher(); });
   if (ENTREES) ecouter(toile, controle.gestes, { fenetre: window });

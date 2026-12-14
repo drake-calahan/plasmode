@@ -18,7 +18,8 @@
 // de campagne (bloc()), que creerSeance({ bloc }) relit.
 import { profilFin } from '../logique/evolution/marques.js';
 import {
-  LIEUX_ACTE_I, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
+  LIEUX_ACTE_I, LIEUX_CAMPAGNE, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
+  ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II,
 } from './campagne.js';
 import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from './fantome.js';
@@ -33,6 +34,7 @@ import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueDetour, creerMemoireDetour } from '../interface/automates/politique-detour.js';
 import { politiqueContact, creerMemoireContact } from '../interface/automates/politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
+import { politiqueDedale, creerMemoireDedale } from '../interface/automates/politique-dedale.js';
 import { deciderExpert, CONSTANTES_EXPERT } from './automates/expert.js';
 
 /** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
@@ -78,11 +80,20 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
  * de location.search ou un URLSearchParams. Une valeur inconnue de lieu, automate, fantome ou graine est refusée
  * (RangeError). Hors banc, campagne vaut vrai ; au banc, elle se demande par &campagne=1.
  */
+/**
+ * (Lot I5-dédale, J3-99 pour Le dédale) Les lieux de l'acte II livrés à l'écran : l'adresse les admet (&lieu=), la séance
+ * les joue seuls, et [Continuer] mène à l'un d'eux seulement. Chaque lot I5 y ajoute son lieu.
+ */
+export const LIEUX_ECRAN_ACTE_II = Object.freeze(['dedale']);
+const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II]);
+/** Un lieu de l'acte II livré à l'écran, au rang r de la campagne. */
+const acteIIEcran = r => r >= LIEUX_ACTE_I.length && LIEUX_ECRAN_ACTE_II.includes(LIEUX_CAMPAGNE[r]);
+
 export function lireAdresse(recherche) {
   const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');
   const banc = q.has('banc'), mesure = q.has('mesure');
   const lieu = q.get('lieu') || null;
-  if (lieu !== null && !LIEUX_ACTE_I.includes(lieu)) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ACTE_I.join(', ')})`);
+  if (lieu !== null && !LIEUX_ECRAN.includes(lieu)) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ECRAN.join(', ')})`);
   const automate = q.get('automate') || 'inerte';
   if (!AUTOMATES_PAGE.includes(automate)) throw new RangeError(`adresse : automate « ${automate} » inconnu (${AUTOMATES_PAGE.join(', ')})`);
   const fantome = q.get('fantome') || 'complet';
@@ -122,13 +133,14 @@ export function creerSeance({
   if (!MODES_FANTOME.includes(fantome)) throw new RangeError(`séance : fantôme « ${fantome} » inconnu`);
   let c, seul = -1;   // seul : le rang joué seul (graine donnée, sans état porté), −1 sinon
   if (bloc !== null) {
-    const b = bloc instanceof Uint8Array ? bloc : new Uint8Array(bloc);
-    c = lireBlocCampagne(new DataView(b.buffer, b.byteOffset, b.byteLength), 0, { lieux });
+    const b = bloc instanceof Uint8Array ? bloc : new Uint8Array(bloc), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    // (lot I5-dédale) le bloc de l'acte II (72 octets) d'un lieu de l'acte II livré à l'écran ; sinon celui du J2
+    c = b.byteLength === TAILLE_BLOC_CAMPAGNE_II ? lireBlocCampagneII(v, 0, { lieux }) : lireBlocCampagne(v, 0, { lieux });
     if (Number.isInteger(graineSeule) && graineSeule >= 1) { graine = graineSeule; seul = c.rang; }
   } else {
     c = creerCampagne({ graine, lieux });
     if (lieu !== null && !campagne) {
-      const r = LIEUX_ACTE_I.indexOf(lieu);
+      const r = LIEUX_ECRAN.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
       if (r < 0) throw new RangeError(`séance : lieu « ${lieu} » inconnu`);
       c.rang = r; seul = r;
     }
@@ -144,7 +156,7 @@ export function creerSeance({
   const bitsCarte = { bits: null };
 
   function nouvellePartie() {
-    const nom = LIEUX_ACTE_I[c.rang], d = lieux[nom];
+    const nom = LIEUX_CAMPAGNE[c.rang], d = lieux[nom];
     if (!d) throw new TypeError(`séance : les données du lieu « ${nom} » manquent`);
     const j = journal !== null ? journal(c.rang) ?? [] : [];
     // (comme partieDuLieu de campagne.js, avec le journal du banc) ; un lieu joué seul : la graine donnée, sans porte
@@ -172,10 +184,14 @@ export function creerSeance({
     carte: () => carte,
     vu: () => vu,
     stats: () => stats,
-    /** La carte de titre du lieu courant (textes/campagne.js). */
+    /**
+     * La carte de titre du lieu courant (textes/campagne.js) ; (lot I5-dédale) `notions` : les notions et les aides du lieu
+     * (ses données), que l'aide des gestes lit (textes/acte2.js, aideGestes).
+     */
     carteTitre() {
-      const r = c.rang;
-      return { rang: r, lieu: CAMPAGNE[r].lieu, titre: titreLieu(r), question: CAMPAGNE[r].question, page: pageDuLieu(r, portePage()), boutons: ['commencer'] };
+      const r = c.rang, d = lieux[LIEUX_CAMPAGNE[r]] ?? {};
+      const notions = [...(Array.isArray(d.notions) ? d.notions : []), ...(Array.isArray(d.aides) ? d.aides : [])];
+      return { rang: r, lieu: CAMPAGNE[r].lieu, titre: titreLieu(r), question: CAMPAGNE[r].question, page: pageDuLieu(r, portePage()), boutons: ['commencer'], notions };
     },
     commencer() { if (etat === 'titre') etat = 'jeu'; },
     /** 'fantome', 'pioche' ou null. */
@@ -228,13 +244,17 @@ export function creerSeance({
         return carte;
       }
       const victoire = e.etat === 'gagne';
-      carte = { genre: 'lieu', victoire, cause: e.cause, tic: e.tic, pic: e.pic, rang: c.rang, boutons: victoire ? ['continuer', 'rejouer'] : ['rejouer'] };
+      // (lot I5-dédale) après un lieu de l'acte II, [Continuer] seulement vers un lieu livré à l'écran dont les données sont
+      // là (Choix : après Le dédale, L'étau ne l'est pas encore) ; l'acte I inchangé
+      const suite = c.rang < LIEUX_ACTE_I.length || (acteIIEcran(c.rang + 1) && !!lieux[LIEUX_CAMPAGNE[c.rang + 1]]);
+      carte = { genre: 'lieu', victoire, cause: e.cause, tic: e.tic, pic: e.pic, rang: c.rang, boutons: victoire && suite ? ['continuer', 'rejouer'] : ['rejouer'] };
       etat = 'finLieu';
       return carte;
     },
     /** [Continuer] (victoire) : l'état porté passe, le lieu suivant attend sur sa carte de titre. */
     continuer() {
       if (etat !== 'finLieu' || !carte || !carte.victoire) throw new RangeError('séance : [Continuer] suit une victoire');
+      if (!carte.boutons.includes('continuer')) throw new RangeError('séance : aucun lieu suivant livré à l\'écran');
       finirLieu(c, P); seul = -1;
       nouvellePartie(); etat = 'titre';
     },
@@ -249,8 +269,16 @@ export function creerSeance({
       c = creerCampagne({ graine: c.graine + 1 > 0xffffffff ? 1 : c.graine + 1, lieux }); seul = -1;
       nouvellePartie(); etat = 'titre';
     },
-    /** Le bloc de campagne (TAILLE_BLOC_CAMPAGNE octets). */
+    /**
+     * Le bloc de campagne (TAILLE_BLOC_CAMPAGNE octets) ; (lot I5-dédale) au rang d'un lieu de l'acte II livré à l'écran, le
+     * bloc de l'acte II (TAILLE_BLOC_CAMPAGNE_II octets), que creerSeance({ bloc }) relit par sa taille.
+     */
     bloc() {
+      if (acteIIEcran(c.rang)) {
+        const b = new Uint8Array(TAILLE_BLOC_CAMPAGNE_II);
+        ecrireBlocCampagneII(c, new DataView(b.buffer), 0);
+        return b;
+      }
       const b = new Uint8Array(TAILLE_BLOC_CAMPAGNE);
       ecrireBlocCampagne(c, new DataView(b.buffer), 0);
       return b;
@@ -342,7 +370,7 @@ export function crochetsBanc({ seance, vue = () => null, ecran = () => ({}) }) {
     /** `{ rang, lieu, graine, essais, porte, etat }`. */
     campagne() {
       const c = S.campagne();
-      return { rang: c.rang, lieu: LIEUX_ACTE_I[c.rang] ?? null, graine: c.graine, essais: c.essais, porte: c.porte ? JSON.parse(JSON.stringify(c.porte)) : null, etat: S.etat() };
+      return { rang: c.rang, lieu: LIEUX_CAMPAGNE[c.rang] ?? null, graine: c.graine, essais: c.essais, porte: c.porte ? JSON.parse(JSON.stringify(c.porte)) : null, etat: S.etat() };
     },
     /** observer(vue, écran) : ce que l'écran montre (src/interface/observer.js). */
     observer() { const v = vue(); return v ? observer(v, { j2: true, ...ecran() }) : null; },
@@ -357,6 +385,8 @@ function politiqueDe(nom, options) {
     case 'detour': { const m = creerMemoireDetour(); return (vue, d, s) => politiqueDetour(vue, d, s, m); }
     case 'contact': { const m = creerMemoireContact(options); return (vue, d, s) => politiqueContact(vue, d, s, m); }
     case 'lampe': { const m = creerMemoireLampe(options); return (vue, d, s) => politiqueLampe(vue, d, s, m); }
+    // (lot I5-dédale) le Scripté du Dédale (lot L2 ; tools/automates/scriptes.mjs le joue de même)
+    case 'dedale': { const m = creerMemoireDedale(options); return (vue, d, s) => politiqueDedale(vue, d, s, m); }
     default: throw new RangeError(`conseil : Scripté inconnu « ${nom} »`);
   }
 }

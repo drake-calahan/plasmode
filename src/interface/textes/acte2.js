@@ -4,7 +4,7 @@
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
 import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
-import { virgule } from './acte1.js';
+import { virgule, AIDE_GESTES } from './acte1.js';
 
 const gele = o => Object.freeze(o);
 const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
@@ -209,3 +209,73 @@ export const exclueAvec = nom => `Exclue avec ${nom}`;
 export const RAISONS_ANNONCEES = gele([29, 30, 31]);
 /** L'annonce d'un refus : « Refus : site pas mûr ». */
 export const annonceRefus = raison => `Refus : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
+
+// ---------------------------------------------------------------- lot I5-dédale (partie 5 § 4 ; décisions 44, 108 i, 115 c)
+//
+// Les textes du Dédale, le premier lieu de l'acte II livré. Ils sont proposés au directeur (décision 44 : écrits dans la
+// voix du laborantin pour les pages et les apartés, de l'instinct pour les conseils, chacun avec son événement d'ancrage
+// mesuré sur les parties du Scripté ; tools/sondes/carnet-dedale-i5.mjs, rapport docs/v2/j3/lot-i5-dedale.md). Chaque
+// texte est sur une ligne de ces tables : le directeur le change là seulement. Les ancrages sont dans carnet.js
+// (ANCRAGES_ACTE_II, ANCRAGES_PAGES_ACTE_II). Les pages des jours 7, 9, 10, 12 et 15 viennent à l'I5 de leur lieu.
+
+/**
+ * Les pages du carnet de l'acte II par jour : `{ titre, texte }`. Jour 13, Le dédale (Choix d'I5-dédale, § 4.1) : une
+ * seule page, sans porte ; elle dit la question du lieu (115 c : les couloirs qui ne mènent nulle part) et ce qui compte
+ * (le premier cœur). Son événement d'ancrage : un cul-de-sac atteint (b1 ou b2, carnet.js).
+ */
+export const PAGES_ACTE_II = gele({
+  13: gele({ titre: 'Jour 13', texte: "Trois cercles de verre autour d'elle, chacun ouvert d'un seul côté. Au fond de deux couloirs, j'ai mis un grain : ces couloirs ne mènent nulle part. Je ne note qu'une chose, le moment où son premier cœur passe le dernier cercle." }),
+});
+
+const ligne = (id, voix, texte) => gele({ id, lieu: id.split('.')[0], voix, texte, structures: gele([]), grandeurs: gele([]) });
+/**
+ * Les apartés (voix du laborantin) et les conseils (voix de l'instinct) de l'acte II, de la forme de LIGNES_ACTE_I
+ * (texteLigne d'acte1.js les écrit). Le dédale : le départ ; le premier pas de faim du cœur ; le premier déplacement
+ * commandé (§ 4.4 : « premier déplacement du cœur ») ; le premier cul-de-sac atteint, b1 ou b2 (115 c : il se lit comme
+ * un chemin qui ne mène nulle part) ; la première branche rendue (le mucus du noyau, § 3.5 de la partie 4 : la trace
+ * repousse les pointes) ; la fin.
+ */
+export const LIGNES_ACTE_II = gele([
+  ligne('dedale.debut', 'conseil', 'Seul ton cœur de départ compte : mène-le hors du dernier cercle de murs. Touche-le, puis [Déplacer le cœur].'),
+  ligne('dedale.faim', 'conseil', 'Ton cœur affamé avance seul, d\'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur].'),
+  ligne('dedale.marche', 'aparte', 'Son cœur se met en route. Il suit ses propres fils.'),
+  ligne('dedale.culDeSac.aparte', 'aparte', "Le couloir s'arrête sur le grain. Il ne mène nulle part."),
+  ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),
+  ligne('dedale.rendu.aparte', 'aparte', 'Elle a retiré une branche. Là où elle est passée, elle ne repousse pas.'),
+  ligne('dedale.rendu.conseil', 'conseil', 'Une branche rendue laisse sa trace : tes pointes n\'y repoussent pas de sitôt. La lentille Traces la montre.'),
+  ligne('dedale.gagne', 'aparte', 'Son premier cœur a passé le dernier cercle.'),
+  ligne('dedale.perdu', 'aparte', "Son premier cœur n'a pas passé le dernier cercle."),
+]);
+
+/** (Lot I5-dédale) Les titres de la carte de fin des causes de l'acte II qu'Éveil et le J2 n'ont pas (ISSUES, ISSUES_J2). */
+export const ISSUES_ACTE_II = gele({ coeurDepartMort: 'Cœur de départ mort' });
+/**
+ * (Lot I5-dédale ; décision 108 i) La ligne de la carte de fin d'un lieu de l'acte II, par cause : au Dédale, « Ton cœur
+ * de départ est mort. » quand la défaite vient de sa mort, qu'il soit seul (plusDeCoeur) ou non (coeurDepartMort).
+ */
+export const LIGNES_ISSUE = gele({
+  dedale: gele({
+    objectif: 'Ton cœur de départ est sorti.',
+    plusDeCoeur: 'Ton cœur de départ est mort.', coeurDepartMort: 'Ton cœur de départ est mort.',
+    finDatee: 'Ton cœur de départ n\'est pas sorti à temps.', objectifManque: 'Ton cœur de départ n\'est pas sorti à temps.',
+  }),
+});
+/** La ligne de fin du lieu `lieu` pour la cause `cause`, ou null (un lieu sans ligne : l'acte I). */
+export const ligneIssue = (lieu, cause) => LIGNES_ISSUE[lieu]?.[cause] ?? null;
+
+/**
+ * (Lot I5-dédale) L'aide des gestes de l'acte II, voix de l'instinct : une ligne par geste neuf, par la notion qui l'ouvre
+ * (la suite de touchers de l'automate à l'écran, J3-91 : le cœur, [Déplacer le cœur], la cible, [Confirmer]). Les gestes
+ * des autres notions de l'acte II (Retenue, vouer, Sphincter, Troc…) viennent à l'I5 du premier lieu qui les sert.
+ */
+export const AIDE_GESTES_ACTE_II = gele({
+  deplacerCoeur: 'Touche ton cœur : sa feuille. [Déplacer le cœur], puis touche la cellule de ton corps où le mener ; le fantôme dit ses pas et leur prix, puis [Confirmer].',
+});
+/**
+ * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : celles de l'acte I (AIDE_GESTES), puis
+ * chaque geste de l'acte II dont la notion est ouverte (`notions` : notions et aides du lieu).
+ */
+export function aideGestes(notions = []) {
+  const n = Array.isArray(notions) ? notions : [];
+  return [...Object.entries(AIDE_GESTES), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+}

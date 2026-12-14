@@ -16,12 +16,27 @@
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
 import { couchesJ2, couchesActe2, largeurTexte } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE, AIDE_GESTES, AIDE_TITRE } from './textes/acte1.js';
+import { bouton as texteBouton, PIOCHE, AIDE_TITRE } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
-import { titreLieu } from './textes/campagne.js';
+import { titreLieu, CAMPAGNE } from './textes/campagne.js';
+import { ISSUES_ACTE_II, ligneIssue, aideGestes } from './textes/acte2.js';
 
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
+
+/**
+ * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic) : `{ titre,
+ * lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
+ * le titre du lieu, la durée, le pic, puis la ligne du lieu pour cette cause s'il en a une (décision 108 i : au Dédale,
+ * « Ton cœur de départ est mort. ») ; un lieu de l'acte I garde ses trois lignes.
+ */
+export function carteFinLieuModele(carte) {
+  const titre = ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
+  const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
+  const l = ligneIssue(CAMPAGNE[carte.rang]?.lieu, carte.cause);
+  if (l !== null) lignes.push(l);
+  return { titre, lignes };
+}
 /** Les couleurs de la toile du J2 (cellules du fantôme, menaces, souches). */
 const COULEURS = {
   // (lot I2) la lentille Traces : le voile de l'habituation, les points du sel
@@ -466,18 +481,18 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const boutons = creer('div', 'boutons');
     if (sauvegarde) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.reprendre());
     bouton(null, 'commencer', boutons, ETIQUETTES.commencer, () => A.commencer());
-    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }));
+    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions));
     const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
     cacher(); montrer(titre, true); montree = 'titre';
   }
   /** La carte de fin d'un lieu (`carte` : seance.issue()). */
   function montrerFin(carte) {
-    const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
-    for (const l of [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`]) creer('div', null, null, lignes).textContent = l;
+    const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
     if (carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, 'rejouer', boutons, ETIQUETTES.rejouer, () => A.rejouer());
-    remplir(fin, [titreDe('h2', ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES.finDatee), lignes, boutons]);
+    remplir(fin, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(fin, true); montree = 'fin';
   }
   /** La carte « Fin de l'acte I » (`carte` : seance.issue() de genre 'acte'). */
@@ -491,12 +506,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   }
   /**
    * (Décision 93 a du J2) L'aide des gestes : « Les gestes », une ligne par geste de AIDE_GESTES (dans son ordre), et
-   * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache).
+   * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache). (Lot I5-dédale)
+   * `notions` : celles du lieu (carteTitre().notions) ; un geste de l'acte II s'ajoute quand sa notion est ouverte (aideGestes).
    */
-  function montrerAide(retour = cacher) {
+  function montrerAide(retour = cacher, notions = []) {
     const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
     const lignes = creer('div', 'lignes');
-    for (const [cle, t] of Object.entries(AIDE_GESTES)) {
+    for (const [cle, t] of aideGestes(notions)) {
       const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = t;
       l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
     }
