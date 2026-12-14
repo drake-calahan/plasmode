@@ -286,13 +286,16 @@ export function lireTaches(texte) {
  * Les exceptions de J3-111 (décision 69 f du J3) : (commit, règle, raison, décision). Y sont la violation permanente
  * 09a7fe2 de P0 (deux outils de diagnostic commis sans essai, avant la décision 62 a ; décision 69 f) et la contre-épreuve
  * tardive de T2, 7ece9fa, inscrite après 3b74829, le premier commit de C1 (décision 74 a), et f68eda0 de L2-5, la sonde
- * divergence-l25.mjs avant son essai de fumée c93b5ba (décision 123 c). Une exception n'excuse que ce commit sous cette
+ * divergence-l25.mjs avant son essai de fumée c93b5ba (décision 123 c) ; la fusion de j3-murs 738d478 et la contre-épreuve de R7
+ * df0687b qu'elle fait lire tardive (décision 129 a). Une exception n'excuse que ce commit sous cette
  * règle ; tout autre manquement reste relevé.
  */
 export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '09a7fe2', regle: 'essais avant le code', raison: 'P0 : tools/repro-r2.mjs et tools/plafond-empreintes.mjs commis sans essai, avant la décision 62 (a) ; violation permanente de l\'historique', decision: '69 (f)' }),
   Object.freeze({ commit: '7ece9fa', regle: 'contre-épreuve tardive', raison: 'T2 : seconde contre-épreuve inscrite après 3b74829, le premier commit de C1 ; ordonnancement du directeur (décision 70 (f)), pas une faute de C1', decision: '74 (a)' }),
   Object.freeze({ commit: 'f68eda0', regle: 'essais avant le code', raison: 'L2-5 : la sonde tools/sondes/divergence-l25.mjs commise avant son essai de fumée, venu avec c93b5ba', decision: '123 (c)' }),
+  Object.freeze({ commit: '738d478', regle: 'fusion', raison: 'fusion de j3-murs (lot P1, mené sur sa branche en parallèle de la suite 15, décision 124) dans j3 par le directeur', decision: '129 (a)' }),
+  Object.freeze({ commit: 'df0687b', regle: 'contre-épreuve tardive', raison: 'R7 : sa contre-épreuve se lit après le premier commit de P1 dans l\'historique fusionné (P1 mené en parallèle) ; ordonnancement du directeur', decision: '129 (a)' }),
 ]);
 
 // un commit de code touche un fichier hors de docs/ ; ses essais sont sous tests/ ; le reste (src/, tools/, .github/,
