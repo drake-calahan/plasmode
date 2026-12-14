@@ -270,6 +270,29 @@ export function cibleAppel(vue, x, y, echelle, aimant) {
 }
 
 /**
+ * (Lot I3b, décision 96 g) La cible de Déplacer le cœur sous le point (x, y) : la cellule du corps (propriétaire JOUEUR)
+ * sous le point, sinon la cellule du corps la plus proche à `aimant` px au plus (distance du point au carré de la cellule,
+ * à égalité le plus petit indice), comme l'aimant de l'Appel (cibleAppel) ; un point sur un mur est attiré de même
+ * (Choix du lot I3b : au Dédale, les couloirs du corps longent les murs). Rend l'indice de la cellule, −1 sans cellule.
+ */
+export function celluleCorpsAimantee(vue, x, y, echelle, aimant) {
+  if (!fini(x) || !fini(y)) return -1;
+  const i = celluleSous(vue, x, y);
+  if (i >= 0 && vue.proprio[i] === JOUEUR) return i;
+  const portee = echelle > 0 && fini(aimant) && aimant > 0 ? aimant / echelle : 0;
+  if (portee <= 0) return -1;
+  const W = vue.W, cx = Math.floor(x), cy = Math.floor(y), r = Math.ceil(portee) + 1;
+  let meilleure = -1, dMin = Infinity;
+  for (let j = Math.max(0, cy - r); j <= Math.min(vue.H - 1, cy + r); j++) for (let k = Math.max(0, cx - r); k <= Math.min(W - 1, cx + r); k++) {
+    const c = j * W + k;
+    if (vue.proprio[c] !== JOUEUR) continue;
+    const d = distanceCellule(x, y, k, j);
+    if (d <= portee && (d < dMin || (d === dMin && c < meilleure))) { dMin = d; meilleure = c; }
+  }
+  return meilleure;
+}
+
+/**
  * Le flocon révélé dessiné sous le point (x, y) : la lentille dessine un flocon de rayon r comme un cercle de rayon r + ½
  * autour du centre de sa cellule, plus large que le disque des cellules de la règle (gisementDe : centre de la cellule à r
  * au plus). Rend `{ x, y, typeAppel: 'gisement' }`, la cellule du disque la plus proche du point (à égalité, le plus petit

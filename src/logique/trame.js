@@ -170,6 +170,9 @@ function ranger(E, type, a1, a2, a3) {
   E.fin++;
 }
 
+// (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32;
+
 // code l'événement e du monde (§ 3.6) et le range, s'il est du joueur (ou sans organisme)
 function coder(E, e, L) {
   const org = e.org, type = e.type;
@@ -191,7 +194,8 @@ function coder(E, e, L) {
     case 'coeurFondu': ranger(E, T, e.coeur | 0, e.recoit | 0, org | 0); break;
     case 'coeurPerdu': ranger(E, T, e.coeur | 0, e.cellule | 0, org | 0); break;
     case 'organismeMort': ranger(E, T, org | 0, 0, 0); break;
-    case 'refus': ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, e.code | 0, e.epingle | 0); break;
+    // (décision 106 d du J3, lot I3b) les refus 29 à 32 portent en a3 l'organisme refusé, les autres l'épingle (0 sans)
+    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0); break; }
     case 'structure': {
       const nom = e.structure, t = aCle(TYPES_STRUCTURE, nom) ? TYPES_STRUCTURE[nom] : -1;
       const c = t >= 0 ? CLASSES_STRUCTURE[t].indexOf(e.classe) : 0;

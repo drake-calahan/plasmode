@@ -37,7 +37,7 @@ import {
   versMonde, versEcran, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
-import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
+import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
 import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
@@ -513,7 +513,8 @@ export function creerControle({
   function refusDuTic(v) {
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR;
-      if (v.evenements[b + EV_TYPE] === EVENEMENTS.refus && RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2])) {
+      // (lot I3b, décision 106 d) a3 porte l'organisme d'un refus 29 à 32 : seuls ceux du joueur sont annoncés
+      if (v.evenements[b + EV_TYPE] === EVENEMENTS.refus && RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2]) && v.evenements[b + EV_A3] === JOUEUR) {
         refus = { commande: v.evenements[b + EV_A1], raison: v.evenements[b + EV_A2], tic: v.tic };
       }
     }
@@ -775,9 +776,11 @@ export function creerControle({
   // (lot I2b, § 3.3) Le toucher de la cible : une cellule de ton corps (champ 3, propriétaire JOUEUR) lance le fantôme
   // { type: 'deplacerCoeur', coeur, x, y } et la feuille reste pour son aperçu (champ 45) ; ailleurs, l'attente est
   // annulée avec le refus écrit « hors du corps » (feuille.refus), sans fantôme ni commande.
+  // (lot I3b, décision 96 g) la cible s'aimante à la cellule du corps la plus proche à `aimant` px (14 au doigt), comme
+  // l'Appel (celluleCorpsAimantee de selection.js) ; forme d'avant : la cellule sous le doigt seulement
   function cibleCoeur(sx, sy) {
-    const [cx, cy] = mondeEntier(sx, sy), f = sansCible(feuille);
-    if (proprioSous(cx, cy) === JOUEUR) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: cx, y: cy }); }
+    const w = versMonde(camera, sx, sy), i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant()), f = sansCible(feuille);
+    if (i >= 0) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); }
     else feuille = { ...f, refus: 'horsCorps' };
   }
   // (J3) La ligne du champ 7 du gisement de numéro `numero` s'il porte une colonie (champ 38), −1 sinon.
