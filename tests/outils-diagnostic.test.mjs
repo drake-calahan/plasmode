@@ -1555,3 +1555,18 @@ test('fumée : tools/sondes/retenue-azur-r6.mjs (lot R6) joue une graine du lieu
   assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--inconnu']).status, 2);
   assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--tics', '0']).status, 2);
 });
+
+// lot R6, après la mutation R3 (lot-r6.md § 5.1) : la sonde joue aussi la colonie pauvre sous Azur de l'essai 21d426d
+// (--colonie capacité,taux1000), et la ligne porte la colonie jouée. Mutations qui doivent faire échouer l'essai :
+// l'option refusée ; l'option sans effet sur la colonie ; un usage faux accepté.
+test('fumée : tools/sondes/retenue-azur-r6.mjs --colonie 2,5 joue la colonie pauvre sous Azur et la porte dans sa ligne', () => {
+  const r = noeud(['tools/sondes/retenue-azur-r6.mjs', '--graines', '1-1', '--tics', '120', '--colonie', '2,5', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [a, b] = lignesJson(r);
+  assert.deepEqual(a.colonie, { capacite: 2, taux1000: 5 });
+  assert.equal(a.pouls, 2); assert.equal(b.bilan, true);
+  const d = lignesJson(noeud(['tools/sondes/retenue-azur-r6.mjs', '--graines', '1-1', '--tics', '120', '--json']))[0];
+  assert.deepEqual(d.colonie, { capacite: 120, taux1000: 150 }, 'la colonie du lieu de l\'essai par défaut');
+  assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--colonie', '2']).status, 2);
+  assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--colonie', 'a,b']).status, 2);
+});
