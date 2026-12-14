@@ -59,10 +59,14 @@ const AA = [F.COMMANDES.deplacerCoeur, 2 * W + 3, 5, 3, 0, 0, 10000, 0];
 const selHab = (x, y) => (x === 2 && y === 1 ? F.SH_SEL | 37 : x === 7 && y === 4 ? F.SH_SEL : x === 1 && y === 2 ? 64 : 0);
 const cellulesP = (x, y, i) => [0.5 + i / 100, (i % 7) / 10, 2 + i / 10];
 const tissus = (x, y, i) => (i % 3);
+// (lot I3b) l'octet du champ 40 et deux lignes du champ 41 (un germe ; un Sphincter actif fermé)
+const PHAGE = (x, y, i) => (CARTE[y][x] === '1' ? (17 * i) % 256 : 0);
+const SITES = [[4, 3, 2, 1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0], null, [6, 3, 3, 2, 10, 2, 3, 1000, 2, 0, 0, 810, 0, 0, -1, 1]];
 function vueActe2(o = {}) {
   return creerLecteur().lire(fabriquerTrame({
     carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: o.coeurs ?? COEURS, bilan: o.bilan ?? BILAN, delie: { n: 2, x: 14 },
-    j3: { retenue: RETENUE, selHab, cellulesP, tissus, objectifActe: o.objectifActe ?? OBJ, apercuActe: o.apercuActe ?? AA, autodigestion: [1.5, 0.25, 0] },
+    // (lot I3b : le Phage, champ 40, et les sites, champ 41, ajoutés ; forme d'avant : la même clé j3 sans phage ni sitesOrgane)
+    j3: { retenue: RETENUE, selHab, cellulesP, tissus, objectifActe: o.objectifActe ?? OBJ, apercuActe: o.apercuActe ?? AA, autodigestion: [1.5, 0.25, 0], phage: PHAGE, sitesOrgane: SITES },
   }));
 }
 const NOTIONS = ['appel', 'retenue', 'deplacerCoeur'];
@@ -208,6 +212,12 @@ test('J3-90 (I2, contre-épreuve m1) : la valeur au chemin de chaque ligne de la
     objectifActe: [ecranDe(), { type: OBJ[0], progres: OBJ[1], tenus: OBJ[2], seuil: OBJ[3], rRef: OBJ[4], rRonde: OBJ[5], iotaMax: OBJ[6], fin: OBJ[7] }],
     apercuActe: [ecranDe({ fantome: { type: 'deplacerCoeur', coeur: 0, x: 3, y: 2 } }), { code: AA[0], cible: AA[1], pas: AA[2], restants: AA[3], cout: AA[6], raison: AA[7] }],
     autodigestion: [ecranDe({ feuille: { genre: 'bilan' } }), [1.5, 0.25, 0]],
+    // (lot I3b : les lignes 40 et 41 gagnent leur chemin ; forme d'avant : ATTENDU sans ces deux lignes)
+    phage: [ecranDe(), Array.from({ length: N }, (_, i) => PHAGE(i % W, Math.floor(i / W), i) / 255)],
+    site: [ecranDe(), [
+      { rang: 0, piste: 4, type: 3, x: 2, y: 1, maturite: 4, vocation: 0, etat: 0, construit: 0, cartes: [], scores: [], finVerrou: -1, ferme: false, soin: false, troisieme: false },
+      { rang: 2, piste: 6, type: 3, x: 3, y: 2, maturite: 10, vocation: 2, etat: 3, construit: 1000, cartes: [2], scores: [810], finVerrou: -1, ferme: true, soin: false, troisieme: false },
+    ]],
   };
   const avecChemin = GRANDEURS_AFFICHEES.filter(l => l.chemin !== null);
   assert.deepEqual(avecChemin.map(l => l.id).sort(), Object.keys(ATTENDU).sort(), 'une valeur attendue par ligne qui a un chemin');
