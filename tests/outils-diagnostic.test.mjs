@@ -1261,8 +1261,10 @@ test('fumée : tools/sondes/mutations-l2r.mjs (lot L2R) trouve chaque motif une 
 // cite les chiffres. Données neuves : « adopte » (dedale.json tel quel) et des variantes écrites (« geom:morceau:… »,
 // varianteL2d) sur le lieu d'avant la refonte (lieuAvant : les gisements du § 3.5, sans relais), si bien que les noms du lot
 // L2R rejouent les mêmes parties ; le morceau dehors ; b1 et b2 tenus (m2 de contre-l2r.md, l'essai de valeur : b2 sous la
-// goutte est tenu à la fin du premier pouls, b1 jamais). Mutations qui doivent faire échouer l'essai : le gisement d'à côté
-// lu (g au lieu de g + 1, B1c) ; lieuAvant sans G3 remis ; une variante écrite qui n'est pas le lieu adopté ; dehors refusé.
+// goutte est tenu à la fin du premier pouls, b1 jamais) ; les pas du cœur de départ par cause (sauts : la migration de faim
+// et le saut de morceau, coeurMorceau = 1, déplacent le cœur sans deplacerCoeur). Mutations qui doivent faire échouer
+// l'essai : le gisement d'à côté lu (g au lieu de g + 1, B1c) ; lieuAvant sans G3 remis ; une variante écrite qui n'est pas
+// le lieu adopté ; dehors refusé ; les sauts comptés pour un autre cœur.
 test('fumée : tools/sondes/dedale-l2.mjs (lot L2D) joue le lieu adopté et des variantes écrites sur le lieu d\'avant, le morceau dehors, et relève b1 et b2 tenus', { timeout: 180000 }, async () => {
   const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/dedale-l2.mjs')).href);
   const av = S.lieuAvant().gisements.map(g => [g.numero, g.x, g.y, g.parCellule * 13]);
@@ -1282,6 +1284,11 @@ test('fumée : tools/sondes/dedale-l2.mjs (lot L2D) joue le lieu adopté et des 
   const res = lignesJson(r).filter(x => x.resume);
   for (const k of ['culsDeSac', 'fracMediane']) assert.ok(k in res[0], k);
   assert.equal(res[2].culsDeSac, 1);
+  // les pas du cœur de départ par cause (coeurDeplace : commande, faim, morceau, refuge) : sous la commande, autant que les
+  // pas relevés par jouerDedale
+  const m = lignesJson(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'adopte', '--graines', '1-1', '--duree', '1900', '--scripte', 'garde,dehors']))[0];
+  assert.deepEqual(Object.keys(m.sauts), ['commande', 'faim', 'morceau', 'refuge']);
+  assert.ok(m.pas >= 1 && m.sauts.commande === m.pas, `pas ${m.pas}, sauts ${JSON.stringify(m.sauts)}`);
   assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'base:x9']).status, 2, 'un morceau inconnu');
   assert.equal(noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'nulle:r40@598']).status, 2, 'une géométrie inconnue');
 });
