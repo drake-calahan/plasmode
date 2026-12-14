@@ -410,6 +410,13 @@ export function ecrireTrame(E, rang) {
   ob[0] = objectif !== null && aCle(OBJECTIFS, objectif.type) ? OBJECTIFS[objectif.type] : 0;
   // cible : n des flocons ; 1 000 pour les types 2 à 5, dont le progrès est en millièmes (décision 77 d du cahier du jalon 2)
   ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif === null ? 0 : ob[0] === OBJECTIFS.flocons ? objectif.n : 1000; ob[3] = lieu ? lieu.fin : -1;
+  // (lot U1a du J3, U1-3, décision 125 b) le gisement visé par relie et tenir (son numéro, celui des champs 7 et 8), −1
+  // sinon ; les prélèvements passés de relie (les t_p déjà joués), −1 sinon
+  const typeOb = objectif !== null ? objectif.type : '';
+  ob[4] = (typeOb === 'relie' || typeOb === 'tenir') && Number.isInteger(objectif.gisement) ? objectif.gisement : -1;
+  let etape = -1;
+  if (typeOb === 'relie' && Array.isArray(objectif.prelevements)) { etape = 0; for (let k = 0; k < objectif.prelevements.length; k++) if (objectif.prelevements[k] <= monde.tic) etape++; }
+  ob[5] = etape;
   // 15, 4 : structures visibles dans l'ordre de la Sélection, rang par cellule
   ecrireStructures(E, v, monde);
   // 16. tronçons épais

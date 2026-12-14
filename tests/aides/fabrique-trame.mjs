@@ -24,7 +24,7 @@
 // - `coeurs` : [{ x, y, tresor = [0, 0, 0], plafond = [60, 0, 0], repu (bits, ou trois booléens), provisoire = false,
 //   faim = 0, cible = [-1, -1] }] (4 au plus) ;
 // - `bilan` : { S, P, M }, chacun { revenu, entretien, pertes, echanges, surplus, arrondi, ecart } ; `lignes` :
-//   { S, P, M }, chacun 8 valeurs ; `delie` : { n, x } ; `objectif` : { id = 0, progres = 0, cible = 0, fin = -1 } ;
+//   { S, P, M }, chacun 8 valeurs ; `delie` : { n, x } ; `objectif` : { id = 0, progres = 0, cible = 0, fin = -1, gisement = -1, etape = -1 } ;
 // - `structures` : [{ numero, t, c = 0, x, y, sursis = false, longueur = 0 }] (t et c : rangs ou noms ; 64 au plus,
 //   dans l'ordre donné) ; `troncons` : [{ x0, y0, x1, y1, debit = 0, classe = 1 }] (256 au plus) ;
 // - `evenements` : [{ type, a1 = 0, a2 = 0, a3 = 0 }] (type : code ou nom ; 32 au plus) ;
@@ -228,7 +228,8 @@ export function fabriquerTrame(d, tampon) {
   // 13, 14. Délié et objectif.
   i32('delieN', 0, d.delie?.n ?? 0); f32('delieX', 0, d.delie?.x ?? 0);
   const ob = d.objectif ?? {};
-  [ob.id ?? 0, ob.progres ?? 0, ob.cible ?? 0, ob.fin ?? -1].forEach((v, c) => i32('objectif', c, v));
+  // (lot U1a du J3, U1-3) les colonnes OB_GISEMENT et OB_ETAPE, −1 par défaut
+  [ob.id ?? 0, ob.progres ?? 0, ob.cible ?? 0, ob.fin ?? -1, ob.gisement ?? -1, ob.etape ?? -1].forEach((v, c) => i32('objectif', c, v));
   // 15. Structures visibles.
   const structures = liste(d.structures, ST_LIGNES, 'structures');
   for (let r = 0; r < ST_LIGNES; r++) {

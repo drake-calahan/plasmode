@@ -102,6 +102,8 @@ export const OBJECTIFS_PANNEAU = gele({
   rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '' }),
   tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
 });
+/** (U1-3) L'étiquette de l'anneau de l'objectif sur la toile, sous le gisement visé (OB_GISEMENT). */
+export const ETIQUETTE_OBJECTIF = 'Objectif · flocon riche';
 /** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
 export const PRELEVEMENTS_DETOUR = 2;
 /** « Prélèvements : 1 sur 2 » : les prélèvements passés (annonces finies du champ 26) sur ceux du lieu. */

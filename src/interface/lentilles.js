@@ -14,14 +14,14 @@ import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selecti
 import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, poussees, cicatrices, structuresAutres, siteDe } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
-  VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
+  VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
@@ -31,6 +31,8 @@ export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
 export const largeurTexte = texte => 8 * [...String(texte)].length + 8;
 
 const POLICE = `600 ${TAILLE_TEXTE}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+// (lot U1a, U1-3 ; audit § 3.4) l'or de l'objectif : l'anneau et la plaque de son étiquette sur la toile
+const COULEUR_OBJECTIF = '#ffd27a';
 /** (Lot U1a, U1-1) La police des étiquettes de la toile à l'échelle e de l'écran (echelle.js) : 14 px à 1, 19 px à 1,35. */
 export const policeToile = e => (e === 1 ? POLICE : `600 ${Math.round(TAILLE_TEXTE * e)}px system-ui, -apple-system, "Segoe UI", sans-serif`);
 const AUCUNE_PLACE = Object.freeze([]);   // (décision 91 a) aucune place du bandeau à éviter
@@ -292,6 +294,22 @@ function ajouterContour(t, vue, camera, contours, numero, st, choisi, emergence)
 
 const lobe = new Int32Array(LOBE_MAX);
 
+/** (Lot U1a, U1-3 ; audit D1) Le rayon de l'anneau de l'objectif à l'écran : 34 px à e = 1, 40 px à e = 1,35. */
+export const rayonAnneauObjectif = e => Math.round(34 + ((Number.isFinite(e) && e > 1 ? e : 1) - 1) * 120 / 7);
+// L'anneau de l'objectif : `{ x, y, r, texte }` sur le centre du gisement visé (OB_GISEMENT du champ 14), son flocon
+// révélé (champ 7) ou, avant, sa tache floue (champ 8) ; null sans gisement visé ou s'il n'est ni l'un ni l'autre
+function anneauObjectifDans(vue, camera, echelle, t) {
+  const g = vue.objectif[OB_GISEMENT] | 0;
+  if (g < 0) return null;
+  const a = t.anneau ?? (t.anneau = { x: 0, y: 0, r: 34, texte: ETIQUETTE_OBJECTIF }), p = t.p, G = vue.gisements, T = vue.taches;
+  let vu = false;
+  for (let r = 0; r < GI_LIGNES && !vu; r++) { const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] === g) { centreDans(camera, G[b + GI_X], G[b + GI_Y], p); vu = true; } }
+  for (let r = 0; r < TA_LIGNES && !vu; r++) { const b = r * TA_LARGEUR; if (T[b + TA_NUMERO] === g) { centreDans(camera, T[b + TA_CX], T[b + TA_CY], p); vu = true; } }
+  if (!vu) return null;
+  a.x = p.x; a.y = p.y; a.r = rayonAnneauObjectif(echelle);
+  return a;
+}
+
 /**
  * Ce que la toile dessine, en px de l'écran. `etat` : controle.etat() (feuille, lentille, ruban) ; `options.emergences` :
  * les puces des premières apparitions (actives() du suivi de hud.js), dont la structure reçoit son contour. Rend
@@ -303,7 +321,7 @@ const lobe = new Int32Array(LOBE_MAX);
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, echelle = 1 } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -328,6 +346,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
   }
   tronquer(flocons, n);
+  sortie.objectif = anneauObjectifDans(vue, camera, echelle, t);
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
   n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
@@ -791,11 +810,11 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   const avances = new Map();
   // (lot U1a, U1-1) la police et la hauteur des étiquettes suivent l'échelle de l'écran ; les avances mesurées sont
   // oubliées quand elle change (seulement alors : un redessin à la même échelle n'alloue rien)
-  let echelleToile = 1, police = POLICE, hauteurEtiquette = HAUTEUR_ETIQUETTE;
+  let echelleToile = 1, police = POLICE, policeGrasse = POLICE.replace(/^600 /, '700 '), hauteurEtiquette = HAUTEUR_ETIQUETTE;
   const echelleA = e => {
     const v = Number.isFinite(e) && e > 0 ? e : 1;
     if (v === echelleToile) return;
-    echelleToile = v; police = policeToile(v); hauteurEtiquette = Math.round(HAUTEUR_ETIQUETTE * v); avances.clear();
+    echelleToile = v; police = policeToile(v); policeGrasse = police.replace(/^600 /, '700 '); hauteurEtiquette = Math.round(HAUTEUR_ETIQUETTE * v); avances.clear();
   };
   const avance = code => {
     let a = avances.get(code);
@@ -836,7 +855,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, echelle: 1 };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -907,7 +926,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences; optionsScene.eviter = eviter;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.echelle = echelleToile;
     const s = scene(vue, etat, camera, optionsScene);
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -986,7 +1005,20 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices
     if (j2) { optionsJ2.solidite = j2.solidite | 0; camera0 = camera; dessinerJ2(couchesJ2(vue, etat, camera, optionsJ2)); }
+    if (s.objectif) anneauObjectif(s.objectif);
     return s;
+  }
+  // (lot U1a, U1-3 ; audit D1) l'anneau or de 3 px de l'objectif, cerné d'un liseré noir de 2 px dedans et dehors, et son
+  // étiquette sous lui (fond or, texte sombre, gras)
+  function anneauObjectif(a) {
+    ctx.setLineDash(PLEIN);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = COULEUR_OBJECTIF; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
+    const l = Math.round(mesurer(a.texte) * 1.08 + 16 * echelleToile), y = a.y + a.r + 6 + hauteurEtiquette / 2;
+    ctx.fillStyle = COULEUR_OBJECTIF; ctx.fillRect(a.x - l / 2, y - hauteurEtiquette / 2 - 2, l, hauteurEtiquette + 4);
+    ctx.fillStyle = '#1b1203'; ctx.font = policeGrasse; ctx.fillText(a.texte, a.x, y); ctx.font = police;
   }
 
   return { dessiner };

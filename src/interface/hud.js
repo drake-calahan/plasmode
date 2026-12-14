@@ -32,7 +32,7 @@ import {
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
-  OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
+  OB_FIN, OB_ETAPE, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_COUT, AA_RAISON, COMMANDES, RAISONS,
@@ -640,9 +640,13 @@ function panneauDans(vue, id, p) {
     p.but = BUT_FLOCONS(n); p.condition = CONDITION_FLOCONS; p.etape = ETAPE_FLOCONS(k, n);
     p.pastilles.faites = k; p.pastilles.total = n;
   } else if (id === OBJECTIFS.relie) {
-    const o = observateurDe(vue, travailObjectif);
-    let k = 0;
-    for (let j = 0; j < o.n; j++) { const a = o.annonces[j]; if (a.genre === GENRES_ANNONCE.prelevement && a.etat === 2) k++; }
+    // (U1-3) les prélèvements passés lus à OB_ETAPE ; une trame sans la colonne (−1) les compte aux annonces finies
+    let k = O[OB_ETAPE] | 0;
+    if (k < 0) {
+      const o = observateurDe(vue, travailObjectif);
+      k = 0;
+      for (let j = 0; j < o.n; j++) { const a = o.annonces[j]; if (a.genre === GENRES_ANNONCE.prelevement && a.etat === 2) k++; }
+    }
     if (k > PRELEVEMENTS_DETOUR) k = PRELEVEMENTS_DETOUR;
     p.but = OBJECTIFS_PANNEAU.relie.but; p.condition = OBJECTIFS_PANNEAU.relie.condition; p.etape = ETAPE_PRELEVEMENTS(k);
     p.pastilles.faites = k; p.pastilles.total = PRELEVEMENTS_DETOUR;

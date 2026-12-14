@@ -19,6 +19,12 @@
 // 44 (objectifActe) et 45 (apercuActe) ; 39 à 42 (relations, phage, sitesOrgane, ambitions) sont réservés à leur place
 // et à leur taille, à 0 tant que leurs lots (parties 2 et 3) ne les écrivent pas (décision 89 b). Le champ 46
 // (autodigestion, Float32 × 3, décision 92 e) suit, à 78·N + 17 412 : la trame finit à 78·N + 17 424 (lot I2b).
+//
+// Errata de la taille (lot U1a du J3, U1-3, décision 125 b) : le champ 14 gagne deux Int32 (OB_GISEMENT, le gisement
+// visé par relie et tenir, −1 sinon ; OB_ETAPE, les prélèvements passés du Détour, −1 ailleurs) ; les champs 15 à 46
+// passent 8 octets plus loin, et chaque nombre ci-dessus qui suit le champ 14 gagne 8 : les champs du J1 finissent à
+// 59·N + 9 796 (B), ceux du J2 à 63·N + 13 820, ceux de la partie 1 à 76·N + 14 972, les champs 1 à 45 à 78·N + 17 420,
+// et la trame à 78·N + 17 432.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
@@ -41,7 +47,7 @@ const CHAMPS = [
   [11, 'coeurs', 'Cœurs', [['coeurs', 'Float32', 4, 12]]],
   [12, 'bilan', 'Bilan du pouls', [['bilan', 'Float32', 3, 7]]],
   [13, 'delie', 'Délié', [['delieN', 'Int32', 1, 1], ['delieX', 'Float32', 1, 1]]],
-  [14, 'objectif', 'Objectif', [['objectif', 'Int32', 1, 4]]],
+  [14, 'objectif', 'Objectif', [['objectif', 'Int32', 1, 6]]],
   [15, 'structures', 'Structures visibles', [['structures', 'Int32', 64, 5]]],
   [16, 'troncons', 'Tronçons épais', [['troncons', 'Float32', 256, 6]]],
   [17, 'evenements', 'Événements du tic', [['evenements', 'Int32', 32, 4]]],
@@ -88,12 +94,13 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 424 (champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
+/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 432 (lot U1a du J3, champ 14 à six Int32 ; avant :
+ * 78·N + 17 424, champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
  * 78·N + 17 412, lot I2 ; champs 1 à 38 :
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 17424;
+  return 78 * W * H + 17432;
 }
 
 /**
@@ -162,6 +169,9 @@ export const BI_REVENU = 0, BI_ENTRETIEN = 1, BI_PERTES = 2, BI_ECHANGES = 3, BI
 export const NUTRIMENTS = Object.freeze(['S', 'P', 'M']);
 /** Champ 14 : identifiant (OBJECTIFS), progrès, cible n, fin datée en tics (−1 sans fin). */
 export const OB_ID = 0, OB_PROGRES = 1, OB_CIBLE = 2, OB_FIN = 3;
+/** (Lot U1a du J3, décision 125 b) Champ 14 : le gisement visé (relie, tenir ; −1 sinon) et les prélèvements passés (relie ;
+ * −1 sinon), le nombre de tics t_p du lieu déjà joués. */
+export const OB_GISEMENT = 4, OB_ETAPE = 5;
 /**
  * Champ 15, 64 lignes dans l'ordre de la Sélection (cleSelection) : numéro, type codé (coderStructure), x et y de la
  * puce, état (coderEtat).
