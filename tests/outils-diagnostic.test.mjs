@@ -1311,3 +1311,21 @@ test('fumée : tools/sondes/mutations-l2d.mjs (lot L2D) trouve chaque motif une 
   assert.equal(noeud(['tools/sondes/mutations-l2d.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-l2d.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L2, tâche 3 : le script des mutations dont lot-l2-3.md cite les résultats
+// (tools/sondes/mutations-l23.mjs : suivi des culs-de-sac et publication de tools/verif-dedale.mjs). Mutations qui doivent
+// faire échouer l'essai : une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté.
+test('fumée : tools/sondes/mutations-l23.mjs (lot L2, tâche 3) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l23.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['S1', 'S2', 'S3', 'S4', 'P1', 'P2', 'P3']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(x.fichier, 'tools/verif-dedale.mjs');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l23.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l23.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l23.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
+});
