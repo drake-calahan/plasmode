@@ -645,3 +645,24 @@ test('U1-6 : le conseil de l\'annonce suit le temps qui reste au scalpel tant qu
     assert.equal(texte, texteLigne(LIGNES_ACTE_I.find(x => x.id === 'detour.annonce.conseil'), { scalpel: 3600 - tic }), `au temps ${temps} (tic ${tic})`);
   }
 });
+
+// (Lot U1b, U1-6, banc) Le banc du Détour (detour-13-feuille-epingle-repu, rapport du lot u1b) montre la ligne du carnet
+// remontée sur la toile au-dessus de la feuille ouverte, sur l'épingle et l'anneau de l'objectif : le défaut D9 de
+// l'audit, que la règle du § 3.6 interdit (« Le carnet ne passe jamais sous un bouton ni sur la toile au-dessus d'une
+// feuille ouverte »). Sous u1, la ligne se tait tant qu'une feuille ou une question est ouverte (son temps court) ; le
+// portrait et l'acte II gardent la règle d'avant (au-dessus de la rangée de puces). Mutations qui doivent faire échouer
+// l'essai : la ligne montée au-dessus des puces sous u1 ; la ligne cachée aussi sans u1.
+test('U1-6 : sous u1, la ligne du carnet se tait quand une feuille ou une question est ouverte (ni sous la feuille, ni sur la toile au-dessus)', () => {
+  const v = vueDuLieu('detour', 1), cam = creerCamera({ largeur: v.W, hauteur: v.H });
+  const ligne = { id: 'detour.repu', voix: 'conseil', texte: 'Ton cœur est repu.', debut: 0 };
+  for (const [L, H] of [[823, 707], [1400, 966]]) {
+    const d = disposition(L, H, { j2: true, u1: true });
+    assert.ok(modeleHud({ vue: v, etat: {}, ligne, camera: cam, disposition: d }).carnet, `${L} × ${H} : sans feuille, la ligne`);
+    for (const etat of [{ feuille: { genre: 'coeur', rang: 0 } }, { question: { genre: 'remplacer' } }])
+      assert.equal(modeleHud({ vue: v, etat, ligne, camera: cam, disposition: d }).carnet, null, `${L} × ${H} : ${Object.keys(etat)[0]} ouverte`);
+  }
+  // sans u1 : la règle d'avant, la ligne au-dessus de la rangée de puces
+  const d0 = disposition(823, 707, { j2: true });
+  const m0 = modeleHud({ vue: v, etat: { feuille: { genre: 'coeur', rang: 0 } }, ligne, camera: cam, disposition: d0 });
+  assert.ok(m0.carnet && m0.carnet.place.y + m0.carnet.place.h <= d0.places.puces.y, 'sans u1 : au-dessus des puces, comme avant');
+});
