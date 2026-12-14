@@ -91,6 +91,23 @@ export const menaceVigilance = (v, plafond = 6) => `Vigilance ${Math.round(v)}/$
  * le temps restant).
  */
 export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : épargnée ou plus de cellule', tenir: 'Caché touché, riche tenu après la lampe' });
+/**
+ * (Lot U1a, U1-2 ; audit-design.md D1, C1, M6 et § 3.8 ; décision 125 c) Le panneau Objectif de l'acte I en paysage : le
+ * mot d'en-tête, puis le but en gros et sa condition, par le type d'objectif du champ 14 ; l'étape et le temps restant
+ * sont écrits à part (etapePrelevements, tempsRestant). OBJECTIFS_ABREGES reste la carte du portrait.
+ */
+export const MOT_OBJECTIF = 'Objectif';
+export const OBJECTIFS_PANNEAU = gele({
+  relie: gele({ but: 'Relie le flocon riche', condition: 'Garde-le relié après 2 prélèvements' }),
+  rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '' }),
+  tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
+});
+/** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
+export const PRELEVEMENTS_DETOUR = 2;
+/** « Prélèvements : 1 sur 2 » : les prélèvements passés (annonces finies du champ 26) sur ceux du lieu. */
+export const etapePrelevements = (k, n) => `Prélèvements : ${k} sur ${n}`;
+/** « Temps restant 8:34 » : jusqu'à la fin datée du lieu (champ 14, OB_FIN). */
+export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
 // ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
 
 /** « tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N. */

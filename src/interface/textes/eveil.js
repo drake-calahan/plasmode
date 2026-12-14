@@ -129,6 +129,10 @@ export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round
  * « hors le premier · 8:00 » (le temps restant avant la fin datée).
  */
 export const objectifAbrege = ({ progres = 0, cible = 0, resteTics = 0 } = {}) => [`Flocons tenus ${entier(progres)}/${entier(cible)}`, `hors le premier · ${duree(resteTics)}`];
+/** (Lot U1a, U1-2 ; audit § 5, U1-2) Le panneau Objectif d'Éveil : « Tiens 3 flocons à la fois » / « hors le premier ». */
+export const objectifPanneau = n => ({ but: `Tiens ${entier(n)} flocons à la fois`, condition: 'hors le premier' });
+/** « Flocons tenus : 1 sur 3 », l'étape du panneau d'Éveil. */
+export const etapeFlocons = (p, n) => `Flocons tenus : ${entier(p)} sur ${entier(n)}`;
 /** Le décompte du verrou d'un jeton : « jeton libre dans 1 pouls » au retrait, puis les secondes qui restent. */
 /** Avant la fin du premier pouls (tic 59), l'addition n'existe pas encore : « Premier pouls dans 0:04 ». */
 export const attentePouls = tic => `Premier pouls dans ${duree(10 * Math.ceil(Math.max(0, 59 - tic) / 10))}`;

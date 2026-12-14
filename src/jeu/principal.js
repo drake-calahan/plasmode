@@ -339,8 +339,9 @@ async function demarrer() {
   let d = null;
   function disposer() {
     const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
-    d = hud.disposer(w, h);
-    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h);   // (J2) les places du J2 (la feuille du portrait sous les boutons)
+    // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
+    d = hud.disposer(w, h, { u1: !acteII });
+    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: !acteII });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
     redimensionner(camera, w, h, d.marges);
     return { w, h };
   }

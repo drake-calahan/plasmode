@@ -176,8 +176,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
 
-  function disposer(largeur, hauteur) {
-    d = disposition(largeur, hauteur, { j2: true });
+  function disposer(largeur, hauteur, { u1 = false } = {}) {
+    d = disposition(largeur, hauteur, { j2: true, u1 });
     const P = d.places;
     if (P.menace) placer(menace, P.menace);
     if (P.pouls) placer(pouls, P.pouls);
@@ -185,7 +185,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
     if (duHud.objectif) placer(duHud.objectif, P.objectif);
     // (119 c) le bouton du carnet : 112 × 48, aligné à droite de l'objectif, sous la ligne des refus (top 96, 16 px)
-    const o = P.objectif;
+    // (lot U1a, U1-2) dans la disposition u1, l'objectif est à gauche : le bouton passe sous la colonne de droite
+    const o = d.u1 ? P.alterne : P.objectif;
     placeCarnet.x = o.x + o.l - 112; placeCarnet.y = o.y + o.h + 28; placeCarnet.l = 112; placeCarnet.h = 48;
     placer(carnetPage, placeCarnet);
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)

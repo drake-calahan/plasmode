@@ -24,7 +24,7 @@ import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
-  OBJECTIFS_ABREGES, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
+  OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
@@ -43,6 +43,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
+  objectifPanneau, etapeFlocons,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin } from './vue-ecran.js';
@@ -92,6 +93,23 @@ function menaceA(places, e = 1) {
   places.menace = rect(a.x, a.y, lm, a.h);
   places.alterne = rect(a.x + lm, a.y, lm, a.h);
 }
+
+// (Lot U1a, U1-2 ; audit-design.md § 3.2, D1, D3) La disposition de l'acte I en paysage (option u1) : le panneau
+// Objectif en haut à gauche (8, 8), 262 px de large à e = 1 et 300 px à e = 1,35 (la marge passe de 8 à 12 px), 136 px
+// de haut à l'échelle (mesuré au banc avec la barre du progrès ; l'audit plaçait la menace à 142, sans la barre) ; la Menace dessous, à 8 px × e, même largeur, 104 px de haut à l'échelle. L'addition, le trésor et
+// l'alternance passent en colonne au coin haut droit (le panneau Économie de U1-5 les remplacera). Le portrait et l'acte
+// II gardent la disposition d'avant (décision 128 : la grammaire vient à l'acte II avec I4 et I5).
+const OBJECTIF_U1 = Object.freeze({ largeur: 262, hauteur: 136, menace: 104, marge: 8 });
+function panneauxU1(places, L, e, j2) {
+  const m = Math.round(OBJECTIF_U1.marge + (e - 1) * 80 / 7), lo = Math.round(OBJECTIF_U1.largeur + (e - 1) * 760 / 7);
+  const ho = aEchelle(OBJECTIF_U1.hauteur, e), ecart = aEchelle(ECART_U1, e), A = places.addition, a = places.alterne;
+  places.objectif = rect(m, m, lo, ho);
+  places.addition = rect(L - m - A.l, m, A.l, A.h);
+  places.tresor = rect(L - m - A.l, m + A.h, A.l, A.h);
+  places.alterne = rect(L - m - a.l, m + 2 * A.h, a.l, a.h);
+  if (j2) places.menace = rect(m, m + ho + ecart, lo, aEchelle(OBJECTIF_U1.menace, e));
+}
+const ECART_U1 = 8;
 
 /** (J2, § 5.6) Les cartes de la pioche : 190 × 420 px en paysage (4 visibles), 172 × 400 px en portrait (2 par rangée). */
 export const CARTE_PIOCHE = Object.freeze({ paysage: Object.freeze([190, 420]), portrait: Object.freeze([172, 400]) });
@@ -178,7 +196,7 @@ export function placeSous(rects, x, y) {
  * Paysage : le disque occupe toute la hauteur, le bandeau tient sur deux étages de 40 px de chaque côté du disque, les
  * boutons aux coins du bas. Portrait : le bandeau passe au-dessus du disque, les boutons au-dessous, la feuille en bas.
  */
-export function disposition(largeur, hauteur, { j2 = false } = {}) {
+export function disposition(largeur, hauteur, { j2 = false, u1 = false } = {}) {
   const L = Number.isFinite(largeur) && largeur > 0 ? largeur : 0, H = Number.isFinite(hauteur) && hauteur > 0 ? hauteur : 0;
   const portrait = H > L;
   // (lot U1a, U1-1 ; décision 125 e) l'échelle de l'écran : 1 à 823 × 707 et en portrait, 1,35 à 1400 × 966 ; chaque taille
@@ -200,7 +218,9 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
       feuille, puces: rect(feuille.x, feuille.y - PUCE_TOUCHER - ECART, feuille.l, PUCE_TOUCHER),
       carnet: rect(Math.round(disque.cx - lc / 2), H - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
     };
-    if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); menaceA(places, e); }
+    if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); }
+    if (u1) panneauxU1(places, L, e, j2);
+    else if (j2) menaceA(places, e);
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
     // (J2, contre-épreuve du lot C2, c2-7) la ligne du carnet du portrait prend toute la largeur et quatre lignes : les
@@ -225,7 +245,7 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
     }
     marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
   }
-  return { largeur: L, hauteur: H, portrait, e, tailles, disque, marges, places };
+  return { largeur: L, hauteur: H, portrait, u1: u1 && !portrait, e, tailles, disque, marges, places };
 }
 
 // ---------------------------------------------------------------- le bandeau
@@ -244,10 +264,19 @@ const RESTE_OBJECTIF = tableEntiers(sec => objectifAbrege({ resteTics: 10 * sec 
 // (J2) le décompte seul des lieux 2 à 4 (§ 4.3 à § 4.5), écrit d'avance jusqu'à 20 minutes
 const DECOMPTE_OBJECTIF = tableEntiers(sec => duree(10 * sec), 1200);
 const OBJECTIF_ACTE2 = memoire((type, progres) => objectifAbregeActe2(type, progres));
+// (lot U1a, U1-2) les textes du panneau Objectif, gardés de même
+const ETAPE_PRELEVEMENTS = tableEntiers(k => etapePrelevements(k, PRELEVEMENTS_DETOUR), PRELEVEMENTS_DETOUR + 1);
+const TEMPS_RESTANT = tableEntiers(sec => tempsRestant(10 * sec), 1200);
+const BUT_FLOCONS = memoire(n => objectifPanneau(n).but), CONDITION_FLOCONS = objectifPanneau(3).condition;
+const ETAPE_FLOCONS = memoire((p, n) => etapeFlocons(p, n));
 const TRAVAUX_BANDEAU = new WeakMap();   // pour chaque bandeau : les jetons vus, la paire de lignes de l'objectif
 function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
-  if (t === undefined) { t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''] }; TRAVAUX_BANDEAU.set(b, t); }
+  if (t === undefined) {
+    t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''],
+      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', pastilles: { faites: 0, total: 0 }, progres: 0 } };
+    TRAVAUX_BANDEAU.set(b, t);
+  }
   return t;
 }
 
@@ -259,7 +288,7 @@ function travailBandeau(b) {
  * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif). `sortie` : le bandeau
  * écrit, repris d'un appel à l'autre (ses listes aussi ; un objet neuf par défaut).
  */
-export function bandeau(vue, temps, { portrait = false, j2 = false, nutriment = 0, disposition: d = null } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null }) {
+export function bandeau(vue, temps, { portrait = false, j2 = false, nutriment = 0, disposition: d = null } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null }) {
   bandeauDans(vue, phaseDe(temps), portrait, sortie);
   const places = d !== null ? d.places : disposition(portrait ? 369 : 823, portrait ? 905 : 707, { j2 }).places;
   acte2Dans(vue, nutriment | 0, portrait, places, sortie);
@@ -588,7 +617,40 @@ function bandeauDans(vue, phase, portrait, b) {
     paire[1] = RESTE_OBJECTIF(Math.max(0, Math.floor((O[OB_FIN] >= 0 ? O[OB_FIN] - vue.tic : 0) / 10)) | 0);
     b.objectif = paire;
   } else b.objectif = null;
+  b.panneau = typeActe >= 7 && typeActe <= 12 ? null : panneauDans(vue, id, t.panneau);
   return b;
+}
+
+/**
+ * (Lot U1a, U1-2 ; audit D1, C1, M6, § 3.9) Le panneau Objectif de l'acte I, lu au champ 14 : `{ titre, but, condition,
+ * etape, temps, pastilles: { faites, total }, progres }` (null sans objectif des types 1 à 4). progres : OB_PROGRES sur
+ * OB_CIBLE, en millièmes (la barre). Le Détour : les prélèvements passés sont les annonces de prélèvement finies (état 2)
+ * du champ 26 ; le décompte du prochain prélèvement quitte l'objectif (il vit dans la Menace). Premier contact et La
+ * lampe : le temps restant jusqu'à OB_FIN. Éveil : les flocons tenus sur n, et le temps restant.
+ */
+function panneauDans(vue, id, p) {
+  const O = vue.objectif, cible = O[OB_CIBLE];
+  if (id !== OBJECTIFS.flocons && id !== OBJECTIFS.relie && id !== OBJECTIFS.rivale && id !== OBJECTIFS.tenir) return null;
+  p.progres = cible > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * O[OB_PROGRES] / cible))) | 0 : 0;
+  const reste = O[OB_FIN] >= 0 ? Math.max(0, O[OB_FIN] - vue.tic) : -1;
+  p.temps = reste < 0 || id === OBJECTIFS.relie ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
+  p.pastilles.faites = 0; p.pastilles.total = 0; p.etape = '';
+  if (id === OBJECTIFS.flocons) {
+    const n = Math.round(cible) | 0, k = Math.max(0, Math.min(n, Math.round(O[OB_PROGRES]))) | 0;
+    p.but = BUT_FLOCONS(n); p.condition = CONDITION_FLOCONS; p.etape = ETAPE_FLOCONS(k, n);
+    p.pastilles.faites = k; p.pastilles.total = n;
+  } else if (id === OBJECTIFS.relie) {
+    const o = observateurDe(vue, travailObjectif);
+    let k = 0;
+    for (let j = 0; j < o.n; j++) { const a = o.annonces[j]; if (a.genre === GENRES_ANNONCE.prelevement && a.etat === 2) k++; }
+    if (k > PRELEVEMENTS_DETOUR) k = PRELEVEMENTS_DETOUR;
+    p.but = OBJECTIFS_PANNEAU.relie.but; p.condition = OBJECTIFS_PANNEAU.relie.condition; p.etape = ETAPE_PRELEVEMENTS(k);
+    p.pastilles.faites = k; p.pastilles.total = PRELEVEMENTS_DETOUR;
+  } else {
+    const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
+    p.but = T.but; p.condition = T.condition;
+  }
+  return p;
 }
 
 // ---------------------------------------------------------------- les feuilles
@@ -1347,7 +1409,7 @@ function travailHud(m) {
   return t;
 }
 const nouveauModele = () => ({
-  bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null },
+  bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
   feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [],
 });
@@ -1504,6 +1566,9 @@ export function carteFinModele(fin, planche = []) {
 
 // ---------------------------------------------------------------- le DOM
 
+// (lot U1a, U1-2) les largeurs de la barre du panneau Objectif, écrites d'avance : « 0% » à « 100% »
+const LARGEURS_BARRE = Object.freeze(Array.from({ length: 101 }, (_, k) => `${k}%`));
+
 /** La feuille de style du bandeau : aucun texte sous 14 px, les puces à 48 px au toucher, les boutons de coin de 56 px. */
 export const STYLE = `
 .hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); color: #ece5d0; user-select: none; -webkit-user-select: none; }
@@ -1516,6 +1581,16 @@ export const STYLE = `
 .hud .etage2 .ligne { display: block; white-space: nowrap; }
 .hud .objectif-j2 { padding: 3px 6px; }
 .hud .objectif-j2 .ligne:first-child { white-space: normal; }
+.hud .objectif.u1 { height: auto !important; overflow: visible; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-left: calc(4px * var(--e, 1)) solid #ffd27a; border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: left; }
+.hud .objectif.u1 .kicker { font-size: var(--t, 14px); letter-spacing: 0.12em; text-transform: uppercase; color: #ffd27a; font-weight: 600; }
+.hud .objectif.u1 .but { margin-top: 2px; line-height: 1.3; white-space: normal; }
+.hud .objectif.u1 .doux { margin-top: 2px; color: #c9c1ab; white-space: normal; }
+.hud .objectif.u1 .etapes { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.hud .objectif.u1 .pastilles { display: inline-flex; gap: 6px; }
+.hud .objectif.u1 .pastille { display: inline-block; box-sizing: border-box; width: calc(14px * var(--e, 1)); height: calc(14px * var(--e, 1)); border-radius: 50%; border: 2px solid #ffd27a; }
+.hud .objectif.u1 .pastille[data-faite="1"] { background: #ffd27a; }
+.hud .objectif.u1 .barre { height: calc(6px * var(--e, 1)); margin-top: 6px; border-radius: 3px; background: rgba(241, 234, 214, 0.16); overflow: hidden; }
+.hud .objectif.u1 .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
 .hud .jetons { margin-left: 8px; }
 .hud .jeton { display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-left: 4px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 6px 6px 6px 0; }
@@ -1681,6 +1756,15 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // (J3, lot I2b, § 2.3) toucher l'objectif abrégé ouvre la fiche de l'objectif (le contrôle la refuse hors de l'acte II)
   objectif.addEventListener('click', () => controle.bouton('objectif'));
   const objectif1 = creer('span', 'ligne', null, objectif), objectif2 = creer('span', 'ligne', null, objectif);
+  // (lot U1a, U1-2) le panneau Objectif de l'acte I en paysage (disposition u1) : le mot « Objectif », le but en gros, la
+  // condition, les pastilles et l'étape, le temps restant, la barre du progrès ; caché hors de u1 (les deux lignes d'avant)
+  objectif.className += ' objectif';
+  const obTitre = creer('div', 'kicker', 'objectif-titre', objectif), obBut = creer('div', 'gros but', 'objectif-but', objectif);
+  const obCondition = creer('div', 'doux', 'objectif-condition', objectif), obEtapes = creer('div', 'etapes', 'objectif-etapes', objectif);
+  const obPastilles = creer('span', 'pastilles', 'objectif-pastilles', obEtapes), obEtape = creer('span', null, 'objectif-etape', obEtapes);
+  const obTemps = creer('div', 'doux', 'objectif-temps', objectif), obBarre = creer('div', 'barre', 'objectif-barre', objectif);
+  const obRemplie = creer('div', null, null, obBarre), pastilles = [];
+  let largeurBarre = -1;
   // les boutons de coin et de marge
   const lentille = bouton('place coin', 'lentille', hud, ETIQUETTES.lentille, () => controle.bouton('lentille'));
   const temps = creer('div', 'place temps', 'temps', hud);
@@ -1749,8 +1833,11 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     g[nom] = v;
     if (typeof hud.style.setProperty === 'function') hud.style.setProperty(nom, v); else hud.style[nom] = v;
   };
-  function disposer(largeur, hauteur) {
-    d = disposition(largeur, hauteur);
+  function disposer(largeur, hauteur, { u1 = false } = {}) {
+    d = disposition(largeur, hauteur, { u1 });
+    // (lot U1a, U1-2) la classe u1 de l'objectif : le panneau, ou les deux lignes d'avant
+    const c = objectif.className.replace(/ u1\b/g, ''), cu = d.u1 ? `${c} u1` : c;
+    if (objectif.className !== cu) objectif.className = cu;
     const P = d.places, T = d.tailles;
     variable('--e', String(T.e)); variable('--t', px(T.texte)); variable('--t-titre', px(T.titre)); variable('--t-gros', px(T.gros)); variable('--bouton', px(T.bouton));
     placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
@@ -1795,6 +1882,24 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const cadre = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };   // le cadre d'une loupe
   const cadreLoupe = l => { cadre.x = l.cx - l.rayon; cadre.y = l.cy - l.rayon; cadre.l = 2 * l.rayon; cadre.h = 2 * l.rayon; return cadre; };
 
+  // (lot U1a, U1-2) le panneau Objectif : ses textes, une pastille par étape (pleine quand elle est faite), la barre en
+  // centièmes du progrès (une largeur écrite d'avance par centième : le redessin n'alloue rien)
+  function panneauObjectif(p) {
+    const vu = p !== null;
+    montrer(obTitre, vu); montrer(obBut, vu); montrer(obBarre, vu);
+    montrer(obCondition, vu && p.condition !== ''); montrer(obTemps, vu && p.temps !== ''); montrer(obEtapes, vu && p.etape !== '');
+    if (!vu) return;
+    poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps);
+    const n = p.pastilles.total | 0;
+    if (pastilles.length !== n) {
+      while (pastilles.length < n) pastilles.push(creer('span', 'pastille', null, obPastilles));
+      while (pastilles.length > n) { const e = pastilles.pop(); e.remove ? e.remove() : obPastilles.removeChild(e); }
+    }
+    for (let k = 0; k < n; k++) attribut(pastilles[k], 'data-faite', k < p.pastilles.faites ? '1' : '0');
+    const cent = Math.max(0, Math.min(100, Math.round(p.progres / 10))) | 0;
+    if (cent !== largeurBarre) { largeurBarre = cent; obRemplie.style.width = LARGEURS_BARRE[cent]; }
+  }
+
   function image(m) {
     dernier = m;
     const b = m.bandeau;
@@ -1831,7 +1936,11 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       poser(iconeRepus, CHIFFRES(a2.icones.repus)); poser(iconeDelies, CHIFFRES(a2.icones.delies));
       placer(iconesP, a2.icones.place);
     }
-    poser(objectif1, b.objectif ? b.objectif[0] : ''); poser(objectif2, b.objectif ? b.objectif[1] : ''); montrer(objectif, b.objectif !== null);
+    const pan = d.u1 ? b.panneau : null;
+    poser(objectif1, pan === null && b.objectif ? b.objectif[0] : ''); poser(objectif2, pan === null && b.objectif ? b.objectif[1] : '');
+    montrer(objectif1, pan === null); montrer(objectif2, pan === null);
+    montrer(objectif, pan !== null || b.objectif !== null);
+    panneauObjectif(pan);
     // les boutons
     attribut(lentille, 'aria-pressed', m.lentille.active);
     poser(pauseB, m.temps.pause ? '▶' : '❚❚');
