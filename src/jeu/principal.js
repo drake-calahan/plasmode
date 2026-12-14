@@ -38,7 +38,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu } from './page.js';
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -216,9 +216,11 @@ async function demarrer() {
       journal: journalDu(adresse.lieu ? LIEUX_CAMPAGNE.indexOf(adresse.lieu) : 0) });
   }
   const lieu = J2 ? lieux[LIEUX_CAMPAGNE[seance.rang()]] : null, rangJ2 = J2 ? seance.rang() : -1;
-  // (lot I5-dédale) un lieu de l'acte II : pas de sauvegarde périodique ni à l'entrée (Choix : le conteneur de l'acte II et la
-  // reprise sont de J3-99, avec I5-etau ; la sauvegarde du J2 n'en relit pas le rang)
-  const acteII = J2 && rangJ2 >= LIEUX_ACTE_I.length, sauverLieu = sauverPeriodique && !acteII;
+  // (lot I5-dédale) un lieu de l'acte II : pas de sauvegarde périodique, ni à l'entrée, ni à la page cachée (Choix C5 : le
+  // conteneur de l'acte II et la reprise sont de J3-99, avec I5-etau ; la sauvegarde du J2 n'en relit pas le rang) ; la règle
+  // est celle de page.js (sauvegardeLieu, essayée sous Node : reprise après la contre-épreuve, m1)
+  const acteII = J2 && rangJ2 >= LIEUX_ACTE_I.length;
+  const sauveLieu = !J2 || sauvegardeLieu(rangJ2), sauverLieu = sauverPeriodique && sauveLieu;
   // (J2) les notions du lieu : au contrôle du J2 dès Le détour ; Éveil garde la table du J1 (§ 1 : rien ne change)
   const notions = J2 && rangJ2 > 0 ? [...lieu.notions, ...(lieu.aides || [])] : null;
   const actes = J2 && Array.isArray(lieu.actes) ? lieu.actes : [];
@@ -633,7 +635,7 @@ async function demarrer() {
 
   // le redimensionnement, la page cachée, les entrées
   addEventListener('resize', () => { disposer(); ajusterPalier(camera); ajusterToile(); M.ren.resize(); });
-  const cacher = () => { if (FIL || acteII) return; try { enreg.cacher(P); } catch { /* gardé */ } };
+  const cacher = () => { if (FIL || !sauveLieu) return; try { enreg.cacher(P); } catch { /* gardé */ } };
   addEventListener('pagehide', cacher);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cacher(); });
   if (ENTREES) ecouter(toile, controle.gestes, { fenetre: window });

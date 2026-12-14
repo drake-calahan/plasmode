@@ -2,7 +2,7 @@
 // 78 (f) et 86 (j) du cahier du J3 : les mutations nommées dans l'en-tête de tests/carnet-acte2.test.mjs et de
 // tests/page-acte2.test.mjs, et celle du titre de coeurDepartMort, sur le modèle de mutations-l2d.mjs. Reprise après la
 // contre-épreuve (contre-i5-dedale.md) : M10, la page du jour 13 jamais retenue (sa mutation C3, D2) ; M11, le conseil du
-// site mûr ancré sur un siteMur qui n'est pas du joueur (D1).
+// site mûr ancré sur un siteMur qui n'est pas du joueur (D1) ; M12, la sauvegarde gardée à l'acte II (m1).
 //
 // Usage : node tools/sondes/mutations-i5d.mjs <copie> [--json] [--seules=M1,M2,…]
 //         node tools/sondes/mutations-i5d.mjs <dépôt> --verifier [--json]
@@ -33,6 +33,7 @@ const MUTATIONS = [
   ['M9', 'le titre de coeurDepartMort oublié (« Fin datée »)', E, '?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ??', '?? ISSUES_J2[carte.cause] ??', TC('6')],
   ['M10', 'la page du jour 13 jamais retenue (pageOuverte reste null)', C, 'pageOuverte = { jour: Number(jour), temps };', 'void ({ jour: Number(jour), temps });', TC('4|5')],
   ['M11', 'le conseil du site mûr ancré sur un siteMur qui n\'est pas du joueur', C, "'dedale.siteMur': evenement(E.siteMur, (a1, a2, a3) => a3 === JOUEUR),", "'dedale.siteMur': evenement(E.siteMur, (a1, a2, a3) => a3 !== JOUEUR),", TC('4|5')],
+  ['M12', 'la sauvegarde gardée à l\'acte II', G, 'export const sauvegardeLieu = r => r < LIEUX_ACTE_I.length;', 'export const sauvegardeLieu = r => r >= 0;', TG('5')],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

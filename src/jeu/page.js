@@ -88,6 +88,13 @@ export const LIEUX_ECRAN_ACTE_II = Object.freeze(['dedale']);
 const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II]);
 /** Un lieu de l'acte II livré à l'écran, au rang r de la campagne. */
 const acteIIEcran = r => r >= LIEUX_ACTE_I.length && LIEUX_ECRAN_ACTE_II.includes(LIEUX_CAMPAGNE[r]);
+/**
+ * (Lot I5-dédale, Choix C5 ; reprise après la contre-épreuve, m1) La page sauve-t-elle le lieu du rang r (périodiquement, à
+ * l'entrée, à la page cachée) ? Un lieu de l'acte I, oui ; un lieu de l'acte II, non : la sauvegarde du J2 écrit le bloc du
+ * J2, qui ne relit pas un rang de l'acte II ; le conteneur de l'acte II et la reprise sont de J3-99, avec I5-etau.
+ * principal.js lit cette règle.
+ */
+export const sauvegardeLieu = r => r < LIEUX_ACTE_I.length;
 
 export function lireAdresse(recherche) {
   const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');
