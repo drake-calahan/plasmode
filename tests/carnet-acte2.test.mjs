@@ -112,7 +112,9 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   const lecteur = creerLecteur();
   const carnet = evs => {
     const c = creerCarnetActe2({ lieu: 'dedale' });
-    c.trame(lecteur.lire(fabriquerTrame({ tic: 10, evenements: evs }).buffer), 1, { notions: [] });
+    // (forme d'avant, au commit des essais : lecteur.lire(fabriquerTrame({ tic: 10, evenements: evs }).buffer), sans maille,
+    // que la fabrique refuse, et `.buffer` d'une trame que la fabrique rend déjà en ArrayBuffer)
+    c.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 10, evenements: evs })), 1, { notions: [] });
     for (let t = 2; t < 200; t++) c.avancer(t);
     return c.historique.map(h => h.id).filter(id => id !== 'dedale.debut');
   };
@@ -160,7 +162,9 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
   for (const cause of ['plusDeCoeur', 'coeurDepartMort']) {
     assert.equal(ligneIssue('dedale', cause), 'Ton cœur de départ est mort.', cause);
     const c = carteFinLieuModele({ rang: R, cause, tic: 4716, pic: 251 });
-    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:52', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
+    // (forme d'avant, au commit des essais : 'Durée 7:52', faute de calcul ; duree(4 717) arrondit à la seconde inférieure,
+    // 471,7 s : 7:51, comme 'Durée 9:00' pour le tic 5 399 de l'acte I plus bas)
+    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
   }
   assert.equal(carteFinLieuModele({ rang: R, cause: 'plusDeCoeur', tic: 1, pic: 1 }).titre, 'Plus de cœur');
   assert.equal(carteFinLieuModele({ rang: R, cause: 'coeurDepartMort', tic: 1, pic: 1 }).titre, ISSUES_ACTE_II.coeurDepartMort);
