@@ -1526,7 +1526,12 @@ test('fumée : tools/sondes/mutations-r6.mjs (lot R6) porte T1 à T14, P1 à P7,
   const r = noeud(['tools/sondes/mutations-r6.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  const ids = [...Array.from({ length: 14 }, (_, k) => `T${k + 1}`), ...Array.from({ length: 7 }, (_, k) => `P${k + 1}`),
+  // (Refondu après la contre-épreuve du lot R6, docs/v2/j3/contre-r6.md : la sonde porte aussi T15 (signe de la valeur
+  // nette, M1 de la contre-épreuve), T16 (« Troc refusé » avant « y changé », M2), P8 (accepter ne ferme pas la
+  // proposition, M3) et P9 (accepter refuse « trésor insuffisant » avant « y changé », D3). La forme d'avant :
+  // « const ids = [...Array.from({ length: 14 }, (_, k) => `T${k + 1}`), ...Array.from({ length: 7 }, (_, k) => `P${k + 1}`), »
+  // suivie des mêmes R1 à J1. Le titre de l'essai est gardé.)
+  const ids = [...Array.from({ length: 16 }, (_, k) => `T${k + 1}`), ...Array.from({ length: 9 }, (_, k) => `P${k + 1}`),
     'R1', 'R2', 'R3', 'R4', 'C1', 'C2', 'C3', 'C4', 'C5', 'F1', 'A1', 'J1'];
   assert.deepEqual(l.map(x => x.id), ids);
   for (const x of l) {

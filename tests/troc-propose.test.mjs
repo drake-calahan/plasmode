@@ -19,7 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, matiere, soumettre } from '../src/logique/monde.js';
 import { PHASE_RIVALES } from '../src/logique/rivales/rivale.js';
-import { sceneTroc, poserTresor, yAttendu, NOTIONS_TROC } from './aides/troc.mjs';
+import { sceneTroc, poserTresor, yAttendu, valeurAttendue, NOTIONS_TROC } from './aides/troc.mjs';
 
 const SANS_TROC = NOTIONS_TROC.filter(n => n !== 'troc');
 
@@ -136,4 +136,59 @@ test('J3-28 (6) : acceptée, la matière est exacte et l\'Humeur suit la règle 
   assert.equal(hu.length, 1); assert.equal(hu[0].valeur, h0 + 3);
   for (const k of [0, 1]) assert.equal(a.joueur.etatJ2.echange[k] + a.lichen.etatJ2.echange[k], 0, `Échanges de ${k}`);
   assert.deepEqual(Array.from(a.joueur.etatJ2.echange), [40, -30]);
+});
+
+// Ajouté après la contre-épreuve du lot R6 (docs/v2/j3/contre-r6.md, défaut D2) : rien ne gardait la fermeture de la
+// proposition après accepter ; sans elle, le joueur acceptait deux fois la même proposition et troquait deux fois, contre
+// « au plus une fois par ronde » (§ 3.3). Deux accepter de suite dans la fenêtre : le second est refusé.
+test('J3-28 (2) suite : acceptée, la proposition se ferme — un second accepter au tic suivant est refusé « pas de proposition » (25)', () => {
+  const t = premiere(), n = new Map();
+  const s = jouer({ tics: t + 3, avant: (tic, sc) => {
+    if (tic !== t + 1 && tic !== t + 2) return;
+    soumettre(sc.monde, { type: 'accepter', org: 1, rivale: 2 });
+    n.set(tic, sc.monde.evenements.length);
+  } });
+  const e1 = s.monde.evenements.slice(n.get(t + 1), n.get(t + 2)), e2 = s.monde.evenements.slice(n.get(t + 2));
+  assert.equal(e1.find(e => e.type === 'refus'), undefined, `premier accepter : ${JSON.stringify(e1.filter(e => e.type === 'refus'))}`);
+  assert.equal(e1.filter(e => e.type === 'troc').length, 1, 'premier accepter : un Troc');
+  const r = e2.find(e => e.type === 'refus');
+  assert.ok(r !== undefined, 'second accepter : un refus');
+  assert.equal(r.raison, 'pas de proposition'); assert.equal(r.code, 25);
+  assert.equal(e2.some(e => e.type === 'troc'), false, 'second accepter : aucun Troc');
+  assert.equal(s.lichen.etatJ2.trocPropose.fin, -1, 'la proposition est fermée');
+  assert.deepEqual(Array.from(s.joueur.etatJ2.echange), [40, -30], 'un seul Troc aux Échanges');
+});
+
+// Ajouté après la contre-épreuve du lot R6 (docs/v2/j3/contre-r6.md, défaut D3) : J3-28 (3) n'était joué qu'avec un trésor
+// de P du joueur (40) resté au-dessus du y proposé (30) ; tombé sous y, accepter rendait « trésor insuffisant » (32). La
+// reprise M2 du § 3.3 (partie 2) dit : « accepter n'a pas besoin de la raison 32 […] un trésor qui a baissé change y,
+// d'où « y changé » » ; l'étape 5 de la feuille de Troc attend le refus 21 avec le nouveau y.
+test('J3-28 (3) suite : un trésor du joueur tombé sous y fait refuser accepter « y changé » (21), et non « trésor insuffisant »', () => {
+  const t = premiere();
+  for (const p of [20, 0]) {
+    const a = accepterAu(t + 10, { avant: sc => { sc.joueur.etat.coeurs[0].tresor[1] = p; } }), r = a.evs.find(e => e.type === 'refus');
+    assert.ok(r !== undefined, `${p} P pour y = 30 : un refus`);
+    assert.equal(r.raison, 'y changé', `${p} P pour y = 30`); assert.equal(r.code, 21);
+    assert.equal(a.evs.some(e => e.type === 'troc'), false);
+    assert.deepEqual(Array.from(a.joueur.etatJ2.echange), [0, 0], `${p} P : rien n'est échangé`);
+  }
+});
+
+// Ajouté après la contre-épreuve du lot R6 (docs/v2/j3/contre-r6.md, défaut D1) : J3-28 (6) n'acceptait qu'une proposition
+// où le nutriment que donne la rivale (S) vaut 0 pour elle ; le terme v(k2)·y n'y était pas éprouvé. Ici, la rivale n'a
+// plus que 90 S au tic d'accepter (sous 0,8 × 120) : v(S) = 1 et v(P) = 2 chez elle (mesuré, graine 1, tic 463 ;
+// satisfaction en S 0,756, en P 0,479). Elle reçoit 30 P et donne 40 S : Humeur + floor((2·30 − 1·40)/20) = +1 (le
+// signe inverse donne floor(100/20) = 5, plafonné à +3).
+test('J3-28 (6) suite : acceptée quand le nutriment que donne la rivale vaut pour elle (v(S) = 1), l\'Humeur ôte v(S)·x', () => {
+  const t = premiere();
+  let v = null;
+  const a = accepterAu(t + 1, { avant: sc => { poserTresor(sc.lichen, 0, [90, 0]); v = [valeurAttendue(sc.monde, sc.lichen, 0), valeurAttendue(sc.monde, sc.lichen, 1)]; } });
+  assert.deepEqual(v, [1, 2], 'v(S), v(P) de la rivale avant le tic');
+  const tr = a.evs.find(e => e.type === 'troc');
+  assert.ok(tr !== undefined, JSON.stringify(a.evs.filter(e => e.type === 'refus')));
+  assert.deepEqual([tr.k1, tr.x, tr.k2, tr.y], [1, 30, 0, 40]);
+  assert.equal(tr.humeur, Math.floor((2 * 30 - 1 * 40) / 20), 'gain publié : +1');
+  assert.equal(tr.humeur, 1);
+  const hu = a.evs.filter(e => e.type === 'humeur' && e.cause === 'troc');
+  assert.equal(hu.length, 1); assert.equal(a.lichen.etatJ2.donsRonde, 1);
 });

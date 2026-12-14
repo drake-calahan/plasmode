@@ -222,3 +222,69 @@ test('J3-27 (8) : x au-delà du trésor de k1 du cœur qui traite : « trésor i
   assert.equal(refusDe(executer(monde, troc(1, 20, 0, y))), null);
   assert.equal(joueur.etat.coeurs[0].tresor[1], 0, 'x égal au trésor : il reste 0');
 });
+
+// Ajouté après la contre-épreuve du lot R6 (docs/v2/j3/contre-r6.md, défaut m2) : J3-27 (5) n'éprouvait que la tête de
+// l'ordre des refus (notion fermée, pas de contact, Humeur insuffisante) ; la mutation qui vérifie « Troc refusé » avant
+// « y changé » survivait. L'ordre de la reprise M2 du § 3.2 (partie 2) est : notion fermée, pas de contact, Humeur
+// insuffisante, trésor insuffisant, y changé, Troc refusé. Chaque paire voisine est jouée ici, les deux refus vrais à la
+// fois : le premier de la paire est rendu, état inchangé.
+test('J3-27 (5) suite : l\'ordre des refus du § 3.2 (reprise M2), chaque paire voisine — le premier refus de la paire est rendu, état inchangé', () => {
+  const sansContact = ({ monde }) => { const i = 15 * monde.L + 46; assert.equal(monde.proprio[i], 1); retirer(monde, i); };
+  // prep(s) rend la commande jouée ; les trésors de départ donnent y ≥ 1 sans débordement (le témoin passe)
+  const cas = (prep, notions = NOTIONS_TROC) => {
+    const s = sceneTroc({ notions }); poserTresor(s.lichen, 0, [100, 0]); poserTresor(s.joueur, 0, [20, 30]);
+    const c = prep(s, trocRendu(s.monde, 2, 1, 20, 0));
+    const avant = empreinteMonde(s.monde), r = refusDe(executer(s.monde, c));
+    assert.ok(r !== null, 'un refus');
+    assert.equal(empreinteMonde(s.monde), avant, `${r.raison} : état inchangé`);
+    return [r.raison, r.code];
+  };
+  // témoin : la même scène, sans rien changer, fait le Troc
+  { const s = sceneTroc(); poserTresor(s.lichen, 0, [100, 0]); poserTresor(s.joueur, 0, [20, 30]);
+    assert.equal(refusDe(executer(s.monde, troc(1, 20, 0, trocRendu(s.monde, 2, 1, 20, 0)))), null, 'témoin'); }
+  // 1. notion fermée et pas de contact
+  assert.deepEqual(cas((s, y) => { sansContact(s); return troc(1, 20, 0, y); }, NOTIONS_TROC.filter(n => n !== 'troc')), ['notion fermée', 1]);
+  // 2. pas de contact et Humeur insuffisante
+  assert.deepEqual(cas((s, y) => { sansContact(s); s.lichen.humeur[0] = -1; return troc(1, 20, 0, y); }), ['pas de contact', 23]);
+  // 3. Humeur insuffisante et trésor insuffisant (10 P au joueur pour x = 20)
+  assert.deepEqual(cas((s, y) => { s.lichen.humeur[0] = -1; s.joueur.etat.coeurs[0].tresor[1] = 10; return troc(1, 20, 0, y); }), ['Humeur insuffisante', 24]);
+  // 4. trésor insuffisant et y changé (y envoyé faux)
+  assert.deepEqual(cas((s, y) => { s.joueur.etat.coeurs[0].tresor[1] = 10; return troc(1, 20, 0, y + 1); }), ['trésor insuffisant', 32]);
+  // 5. y changé et Troc refusé : cas B de contre-r6.md, la rivale à [10 S, 0 P] (y rendu 0, donc « Troc refusé » s'il
+  //    était envoyé), y envoyé 5
+  assert.deepEqual(cas((s) => { poserTresor(s.lichen, 0, [10, 0]); assert.equal(trocRendu(s.monde, 2, 1, 20, 0), 0, 'y rendu 0'); return troc(1, 20, 0, 5); }), ['y changé', 21]);
+  // (et à y envoyé 0, le même cas est « Troc refusé » : les deux refus sont bien vrais ensemble au point 5)
+  assert.deepEqual(cas((s) => { poserTresor(s.lichen, 0, [10, 0]); return troc(1, 20, 0, 0); }), ['Troc refusé', 22]);
+});
+
+// Ajouté après la contre-épreuve du lot R6 (docs/v2/j3/contre-r6.md, défaut D1) : J3-27 (6) ne jouait que des Trocs où le
+// nutriment que la rivale donne vaut 0 pour elle (v(k2) = 0) ; le terme v(k2)·y de la valeur nette n'y était pas éprouvé,
+// et la mutation de signe (net = v(k1)·x + v(k2)·y) survivait. Ici v(k2) ≥ 1 et y ≥ 1 chez la rivale (§ 3.2 : Humeur
+// + floor((v(k1)·x − v(k2)·y)/20)). Le joueur donne 20 P (k1 = 1) et reçoit y de S (k2 = 0) ; le plafond d'Humeur
+// (+3) n'est atteint dans aucun cas.
+test('J3-27 (6) suite : la valeur nette ôte v(k2)·y quand la rivale donne un nutriment qui vaut pour elle (v(k2) ≥ 1, y ≥ 1)', () => {
+  // trésor [S, P] de la rivale, sa satisfaction en S puis en P ; v(P), v(S), y et gain d'Humeur attendus
+  const CAS = [
+    [[70, 30], 0.7, 0.3, 2, 1, 10, 1],   // cas A de contre-r6.md : floor((2·20 − 1·10)/20) = 1 (le signe inverse donne 2)
+    [[70, 30], 0.3, 0.3, 2, 2, 10, 1],   // floor((2·20 − 2·10)/20) = 1 (le signe inverse donne 3)
+    [[70, 30], 0.3, 0.7, 1, 2, 10, 0],   // floor((1·20 − 2·10)/20) = 0 (le signe inverse donne 2)
+    [[90, 30], 0.7, 0.3, 2, 1, 30, 0],   // floor((2·20 − 1·30)/20) = 0 (le signe inverse donne 3)
+  ];
+  for (const [t, sS, sP, vP, vS, yv, gain] of CAS) {
+    const { monde, joueur, lichen } = sceneTroc(), nom = `rivale ${t}, satisfaction S ${sS} P ${sP}`;
+    poserTresor(lichen, 0, t); poserTresor(joueur, 0, [0, 40]);
+    poserSatisfaction(monde, lichen, 0, sS); poserSatisfaction(monde, lichen, 1, sP);
+    lichen.humeur[0] = 0; lichen.etatJ2.donsRonde = 0;
+    assert.deepEqual([valeurAttendue(monde, lichen, 1), valeurAttendue(monde, lichen, 0)], [vP, vS], `${nom} : v(P), v(S)`);
+    assert.ok(vS >= 1, 'v(k2) ≥ 1');
+    const y = trocRendu(monde, 2, 1, 20, 0);
+    assert.equal(y, yv, `${nom} : y`);
+    assert.equal(Math.floor((vP * 20 - vS * y) / 20), gain, 'la formule du § 3.2');
+    const evs = executer(monde, troc(1, 20, 0, y));
+    assert.equal(refusDe(evs), null, `${nom} : le Troc passe`);
+    const tr = evs.find(e => e.type === 'troc');
+    assert.equal(tr.humeur, gain, `${nom} : gain publié`);
+    assert.equal(lichen.humeur[0], gain, `${nom} : Humeur de la rivale`);
+    assert.equal(lichen.etatJ2.donsRonde, gain, `${nom} : donsRonde`);
+  }
+});

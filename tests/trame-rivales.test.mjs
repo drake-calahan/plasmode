@@ -110,3 +110,27 @@ test('trame : trocPropose (42) et troc (43) au champ 17 — a1 la rivale, a2 = k
   // trocPropose : S (0) contre P (1), x 40, y 30 ; troc vu du joueur : il donne 30 P (k1 1), reçoit 40 S (k2 0), gain 3
   assert.deepEqual(lus, [[42, 2, 0 + 4 * 1 + 16 * 40, 30], [43, 2, 1 + 4 * 0 + 16 * 30, 4 * 40 + 3]]);
 });
+
+// Ajouté après la contre-épreuve du lot R6 (docs/v2/j3/contre-r6.md, défaut D2) : acceptée, la proposition est fermée, et
+// la trame ne la montre plus dès la trame du tic de l'acceptation : colonnes 6 à 10 du champ 39 à [0, 0, 0, 0, −1], aucune
+// ligne de genre 11 au champ 24 ; de même à la trame suivante (J3-28 (5) ne jouait que la fenêtre entière).
+test('J3-28 (5) suite : acceptée, la proposition quitte le champ 39 (colonnes 6 à 10) et le genre 11 du champ 24 dès la trame du tic de l\'acceptation', () => {
+  const p = partie(), { monde } = p;
+  let t = -1, v = null;
+  while (t < 0 && monde.tic < 900) {
+    const n = monde.evenements.length, tic = monde.tic;
+    v = p.tic();
+    if (monde.evenements.slice(n).some(e => e.type === 'trocPropose')) t = tic;
+  }
+  assert.ok(t >= 0, 'une proposition');
+  assert.deepEqual(ligne(v, 0).slice(6, 11), [0, 40, 1, 30, t + 180], 'avant l\'acceptation : la proposition est montrée');
+  assert.equal(lignes11(v).length, 1);
+  const n = monde.evenements.length;
+  v = p.tic(() => soumettre(monde, { type: 'accepter', org: 1, rivale: 2 }));
+  assert.ok(monde.evenements.slice(n).some(e => e.type === 'troc'), 'le Troc a lieu');
+  assert.deepEqual(ligne(v, 0).slice(6, 11), [0, 0, 0, 0, -1], 'trame du tic de l\'acceptation : colonnes 6 à 10');
+  assert.deepEqual(lignes11(v), [], 'trame du tic de l\'acceptation : champ 24');
+  v = p.tic();
+  assert.deepEqual(ligne(v, 0).slice(6, 11), [0, 0, 0, 0, -1], 'trame suivante : colonnes 6 à 10');
+  assert.deepEqual(lignes11(v), [], 'trame suivante : champ 24');
+});
