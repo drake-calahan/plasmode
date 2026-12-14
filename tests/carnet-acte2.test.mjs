@@ -319,10 +319,20 @@ test('I5-dédale (9), décision 119 c : au premier cul-de-sac, le bouton du carn
   ecran.fin({ rang: R, cause: 'objectif', tic: 5760, pic: 285, boutons: ['rejouer'] });
   const fin = role(document.body, 'fin-j2'), [c] = nommes(fin, 'carnet');
   assert.ok(c, '[Carnet] sur la carte de fin');
+  // (ajout du lot L2-5, vu au conteneur, docs/v2/j3/captures/l2-5/ : le bouton du carnet paraissait par-dessus la carte de
+  // titre et l'aide) une carte pleine montrée cache le bouton ; il revient quand elle se ferme
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.ok(!visible(b), 'le bouton du carnet caché sous la carte de fin');
   c.declencher('click');
   assert.equal(ecran.carteMontree(), 'page');
   nommes(role(document.body, 'page-carnet'), 'fermer')[0].declencher('click');
   assert.equal(ecran.carteMontree(), 'fin');
+  ecran.aide(undefined, ['deplacerCoeur']);
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.ok(!visible(b), 'caché sous l\'aide');
+  nommes(role(document.body, 'aide-gestes'), 'fermer')[0].declencher('click');
+  ecran.carnet({ rang: R, page: PAGE });
+  assert.ok(visible(b), 'rendu quand la carte se ferme');
   // une partie sans cul-de-sac : ni marque ni [Carnet] à la fin
   const d2 = creerDocument(), h2 = creerHud({ document: d2, racine: d2.body, controle }), e2 = E.creerEcranJ2({ document: d2, hud: h2.racine, controle });
   h2.disposer(823, 707); e2.disposer(823, 707);
