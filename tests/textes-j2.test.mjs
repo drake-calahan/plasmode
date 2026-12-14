@@ -13,7 +13,9 @@ import { CAMPAGNE, pageDuLieu } from '../src/interface/textes/campagne.js';
 import { ANCRAGES_ACTE_I } from '../src/interface/carnet.js';
 
 const ARRETES = A.NOMS_PROVISOIRES.filter(n => Object.hasOwn(A.RENOMMAGES_ARRETES, n.nom));
-const GRANDEURS = { r80: 12, r60: 9, e2: 1.5 };
+// (refondu par le lot U1b, U1-6 : le conseil de l'annonce du scalpel montre le temps qui lui reste, grandeur `scalpel`,
+// en tics. Forme d'avant : « const GRANDEURS = { r80: 12, r60: 9, e2: 1.5 }; ».)
+const GRANDEURS = { r80: 12, r60: 9, e2: 1.5, scalpel: 1799 };
 const chaines = o => (typeof o === 'string' ? [o] : Array.isArray(o) ? o.flatMap(chaines) : o && typeof o === 'object' ? Object.values(o).flatMap(chaines) : []);
 function conforme(texte, { carnet = false, bouton = false } = {}) {
   const m = [...relever(texte, { carnet }), ...releverProvisoires(texte, { bouton, noms: ARRETES })];
@@ -58,7 +60,9 @@ test('I5 : pages et apartés de l\'acte I — aucun terme hors du lexique, aucun
 
 test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioche, cartes et étiquettes — aucun terme hors du lexique', () => {
   const conseils = A.LIGNES_ACTE_I.filter(l => l.voix === 'conseil');
-  assert.equal(conseils.length, 12, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe');
+  // (refondu par le lot U1b, U1-6 : la ligne neuve detour.debut, le conseil du tic 0 du Détour, décision 125 c. Forme
+  // d'avant : « assert.equal(conseils.length, 12, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe') ».)
+  assert.equal(conseils.length, 13, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe ; et detour.debut (125 c)');
   for (const l of conseils) {
     const t = A.texteLigne(l, GRANDEURS);
     assert.ok(!/\{|undefined|NaN/.test(t), t);
@@ -94,15 +98,19 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
     assert.ok(['detour', 'contact', 'lampe'].includes(l.lieu), l.id);
     assert.ok(ANCRAGES_ACTE_I[l.id], `l'ancrage de ${l.id}`);
     // une grandeur entre accolades est nommée par la ligne, et la ligne ne s'écrit pas sans elle
-    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2'].includes(g), `${l.id} : ${g}`);
+    // (refondu par le lot U1b, U1-6 : la grandeur `scalpel` du conseil de l'annonce. Forme d'avant :
+    // « assert.ok(['r80', 'r60', 'e2'].includes(g), … ) ».)
+    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2', 'scalpel'].includes(g), `${l.id} : ${g}`);
   }
   for (const id of Object.keys(ANCRAGES_ACTE_I)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
   // les lignes du § 4.7 : 11 du Détour, 9 de Premier contact, 7 de La lampe ; (refondu par la décision 74 (b) du J3) plus
   // une ligne de succession par lieu. Forme d'avant : « parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length »
   // égal à [11, 9, 7].
   const parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l && x.id !== `${l}.succession`).length;
-  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [11, 9, 7]);
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [12, 10, 8]);
+  // (refondu par le lot U1b, U1-6 : la ligne neuve detour.debut, décision 125 c. Formes d'avant : [11, 9, 7] et
+  // [12, 10, 8].)
+  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [12, 9, 7]);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [13, 10, 8]);
 });
 
 // Décision 92 (c) : les deux règles de geste confirmées (2c96fc3, 851804e) s'écrivent dans l'aide des gestes de l'acte I

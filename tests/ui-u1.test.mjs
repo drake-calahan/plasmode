@@ -459,3 +459,103 @@ test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 
   hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d2 }));
   assert.ok(!visible(E)); assert.ok(visible(role(document.body, 'addition')));
 });
+
+// ---------------------------------------------------------------- U1-6 le carnet au-dessus des boutons, conseils réécrits
+
+// (Lot U1b, U1-6 ; audit-design.md C3/D8, D9, § 3.8 ; décision 125 c) En paysage de l'acte I (option u1), la place du
+// carnet monte au-dessus de la seconde rangée de boutons : son bas à H − 2 × BOUTON − 8 (y 587 en 823 × 707, y 814 en
+// 1400 × 966), sa largeur bornée à 530 px à e = 1 et 540 px à e = 1,35 (l'écart entre les colonnes de boutons), centrée
+// sur le disque ; aucun rectangle de bouton ne la coupe, avec et sans Lame (l'essai disp.mjs de l'audit rendait 40 × 40 px
+// de recouvrement avec la Lame en 823). La ligne a une plaque rgba(10, 9, 7, 0.78) à coins de 10 px, son texte en 16 px
+// (22 px en 1400 : la variable --t-titre). Le Détour sort une ligne au tic 0 (detour.debut, voix de l'instinct) ; trois
+// conseils sont réécrits (§ 3.8), le premier avec le temps qui reste au scalpel, lu dans la trame (grandeur `scalpel`).
+// Mutations qui doivent faire échouer l'essai : le bas du carnet à H − BOUTON − 8 (sous la Lame) ; la largeur 1,6 × rayon
+// sans borne ; la plaque absente du style ; l'ancrage de detour.debut sur un événement ; la grandeur `scalpel` lue au
+// tEffet sans retrancher le tic ; « ronde » gardé dans le conseil de l'annonce.
+import { placeCarnet } from '../src/interface/hud.js';
+import { creerCarnetActe1, grandeursTrame, ANCRAGES_ACTE_I } from '../src/interface/carnet.js';
+import { LIGNES_ACTE_I, texteLigne } from '../src/interface/textes/acte1.js';
+
+const BOUTONS_COIN = ['lentille', 'pouls', 'lame', 'temps', 'pause', 'vitesse', 'plus', 'moins'];
+
+test('U1-6 : la place du carnet au-dessus des boutons, en 823 × 707 et 1400 × 966, avec et sans Lame ; largeur bornée, centrée sur le disque', () => {
+  for (const [L, H, borne] of [[823, 707, 530], [1400, 966, 540]]) {
+    for (const j2 of [false, true]) {
+      const d = disposition(L, H, { j2, u1: true }), P = d.places, B = d.tailles.bouton;
+      const q = placeCarnet(d, { feuille: null, question: null }, { x: 0, y: 0, l: 0, h: 0 });
+      const cas = `${L} × ${H}, ${j2 ? 'avec' : 'sans'} Lame`;
+      for (const b of BOUTONS_COIN) if (P[b]) assert.ok(!recouvre(q, P[b]), `${cas} : le carnet ${JSON.stringify(q)} coupe ${b} ${JSON.stringify(P[b])}`);
+      assert.equal(q.y + q.h, H - 2 * B - 8, `${cas} : le bas du carnet à H − 2 × BOUTON − 8`);
+      assert.ok(q.l <= borne, `${cas} : largeur ${q.l} ≤ ${borne}`);
+      assert.ok(q.l >= borne - 2, `${cas} : la largeur prend l'écart (${q.l})`);
+      assert.ok(Math.abs(q.x + q.l / 2 - d.disque.cx) <= 1, `${cas} : centré sur le disque`);
+      assert.ok(q.h >= 3 * Math.round(1.35 * d.tailles.titre), `${cas} : trois lignes de ${d.tailles.titre} px au moins (${q.h})`);
+      for (const nom of ['objectif', 'menace', 'economie']) assert.ok(!recouvre(q, P[nom]), `${cas} : ${nom}`);
+    }
+  }
+  // sans u1 (portrait, acte II) : la place d'avant
+  const avant = disposition(823, 707, { j2: true });
+  assert.deepEqual(avant.places.carnet, { x: 129, y: 659, l: 566, h: 40 }, 'sans u1, la place d\'avant ne change pas');
+});
+
+test('U1-6 : le DOM — la ligne du carnet sur sa plaque (16 px, 22 px en 1400), à sa place au-dessus des boutons', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const v = vueDuLieu('detour', 1);
+  for (const [L, H] of [[823, 707], [1400, 966]]) {
+    const d = hud.disposer(L, H, { u1: true }); ecran.disposer(L, H, { u1: true });
+    const ligne = { id: 'detour.debut', voix: 'conseil', texte: 'Le flocon riche est derrière la pierre.', debut: 0 };
+    const m = modeleHud({ vue: v, etat: {}, ligne, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d });
+    hud.image(m);
+    const c = role(document.body, 'carnet');
+    assert.ok(c && visible(c), 'la ligne du carnet');
+    assert.ok(c.className.split(' ').includes('u1'), `classe u1 (${c.className})`);
+    const t = role(c, 'carnet-texte');
+    assert.ok(t, 'le texte du carnet sur sa plaque (data-role carnet-texte)');
+    assert.equal(t.textContent, ligne.texte);
+    assert.equal(c.style.top, `${m.carnet.place.y}px`);
+    assert.equal(m.carnet.place.y + m.carnet.place.h, H - 2 * d.tailles.bouton - 8);
+  }
+  for (const sel of ['.hud .carnet.u1', 'rgba(10, 9, 7, 0.78)', 'justify-content: flex-end']) assert.ok(STYLE.includes(sel), sel);
+  const regle = STYLE.match(/\.hud \.carnet\.u1 \{[^}]*\}/);
+  assert.ok(regle, 'la règle .hud .carnet.u1');
+  assert.match(regle[0], /font-size: var\(--t-titre/, 'texte 16 px (22 px en 1400)');
+  assert.match(regle[0], /overflow: visible/, 'rien de coupé');
+  const plaque = STYLE.match(/\.hud \.carnet\.u1 > span \{[^}]*\}/);
+  assert.ok(plaque, 'la plaque');
+  assert.match(plaque[0], /background: rgba\(10, 9, 7, 0\.78\)/); assert.match(plaque[0], /border-radius: 10px/);
+  // sans u1, pas de classe u1
+  hud.disposer(823, 707);
+  assert.ok(!role(document.body, 'carnet').className.split(' ').includes('u1'));
+});
+
+test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécrits du § 3.8 ; chaque texte passe le relevé du lexique', () => {
+  const DEBUT = "Le flocon riche est derrière la pierre. Glisse vers lui par un côté, puis par l'autre.";
+  const l = id => LIGNES_ACTE_I.find(x => x.id === id);
+  assert.ok(l('detour.debut'), 'la ligne detour.debut');
+  assert.equal(l('detour.debut').voix, 'conseil'); assert.equal(texteLigne(l('detour.debut')), DEBUT);
+  assert.deepEqual(ANCRAGES_ACTE_I['detour.debut'], { debut: true }, 'ancrée à la première trame du lieu');
+  const c = creerCarnetActe1({ lieu: 'detour' });
+  c.trame(vueDuLieu('detour', 0), 0, { notions: [] });
+  assert.equal(c.ligne()?.id, 'detour.debut', 'la ligne du tic 0');
+  assert.equal(c.ligne().texte, DEBUT);
+  // les conseils réécrits (§ 3.8, D9 ; maquettes/textes.mjs)
+  const annonce = l('detour.annonce.conseil');
+  assert.ok(annonce.grandeurs.includes('scalpel'), 'le conseil de l\'annonce attend le temps qui reste au scalpel');
+  assert.equal(texteLigne(annonce, { scalpel: 1799 }), 'Dans 2:59, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.');
+  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et [Poussée] y envoie 40 S.");
+  assert.equal(texteLigne(l('contact.noue.conseil')), "Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls.");
+  for (const t of [DEBUT, texteLigne(annonce, { scalpel: 1799 }), texteLigne(l('detour.repu')), texteLigne(l('contact.noue.conseil'))]) {
+    const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m));
+    assert.doesNotMatch(t, /ronde/, 'pas de mot de mécanique non montré (§ 3.8)');
+  }
+  // la grandeur `scalpel`, lue dans la trame : le temps qui reste au prélèvement annoncé (resteMenace, comme le panneau
+  // Menace) ; null sans annonce
+  assert.equal(grandeursTrame(vueDuLieu('detour', 1)).scalpel, null, 'pas d\'annonce au tic 1');
+  const v = vueDuLieu('detour', 1800), o = VE.observateurDe(v, {});
+  const a = o.annonces.slice(0, o.n).find(x => x.etat !== 2);
+  assert.ok(a, 'l\'annonce du tic 1 799');
+  assert.equal(grandeursTrame(v).scalpel, VE.resteMenace(a, v.tic));
+  assert.equal(grandeursTrame(v).scalpel, 1799);
+  assert.equal(marqueurMenace(v).titre, 'Scalpel dans 2:59', 'la même heure que le panneau Menace');
+});

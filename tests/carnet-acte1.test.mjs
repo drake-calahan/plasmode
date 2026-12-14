@@ -86,7 +86,9 @@ function trame(o = {}) {
     j2: { territoire: (x, y) => (x <= 64 ? 1 : 2), annonces: o.annonces ?? [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], structuresAutres: o.structuresAutres ?? [], tableauBord: [o.tb ?? new Array(24).fill(0)] },
   }));
 }
-const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5 });
+// (refondu par le lot U1b, U1-6 : le conseil de l'annonce du scalpel attend le temps qui lui reste, grandeur `scalpel`.
+// Forme d'avant : « const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5 }); ».)
+const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5, scalpel: 1799 });
 function jouer(lieu, suites, { grandeurs = GRANDEURS, notions = [] } = {}) {
   const c = creerCarnetActe1({ lieu, grandeurs });
   let temps = 0;
@@ -108,22 +110,27 @@ test('I5 : Le détour — la première annonce du scalpel sort son aparté puis 
     { evenements: [{ type: 'intervention', a1: GENRES_ANNONCE.prelevement, a2: 3, a3: 5000 }] },
     { evenements: [{ type: 'lieuGagne' }] },
   ]);
-  assert.deepEqual(ids(c), ['detour.annonce.aparte', 'detour.annonce.conseil', 'detour.fourche', 'detour.anneau.aparte', 'detour.boucle.conseil', 'detour.intervention', 'detour.gagne']);
-  assert.equal(c.historique[0].texte, 'Je note l\'endroit où elle fait passer le plus.');
-  assert.equal(c.historique[0].voix, 'aparte'); assert.equal(c.historique[1].voix, 'conseil');
-  assert.equal(c.historique[4].texte, texte('detour.boucle.conseil'));
-  assert.ok(c.historique[4].texte.includes('+ 1,5 S'), c.historique[4].texte);
+  // (refondu par le lot U1b, U1-6 : la première trame du Détour sort son conseil du tic 0, detour.debut, décision 125 c ;
+  // les indices de l'historique suivent. Forme d'avant : la liste sans 'detour.debut' en tête, historique[0] l'aparté de
+  // l'annonce, historique[4] le conseil de la Boucle.)
+  assert.deepEqual(ids(c), ['detour.debut', 'detour.annonce.aparte', 'detour.annonce.conseil', 'detour.fourche', 'detour.anneau.aparte', 'detour.boucle.conseil', 'detour.intervention', 'detour.gagne']);
+  assert.equal(c.historique[1].texte, 'Je note l\'endroit où elle fait passer le plus.');
+  assert.equal(c.historique[1].voix, 'aparte'); assert.equal(c.historique[2].voix, 'conseil');
+  assert.equal(c.historique[5].texte, texte('detour.boucle.conseil'));
+  assert.ok(c.historique[5].texte.includes('+ 1,5 S'), c.historique[5].texte);
 });
 
 test('I5 : un nom de structure n\'entre au carnet qu\'après sa puce ; une Boucle sans Anneau n\'a pas l\'aparté de l\'Anneau', () => {
   // le conseil de l'annonce nomme le pont : sans puce de Pont, il attend ; la puce vient, il sort
   const annonce = { type: 'annonce', a1: GENRES_ANNONCE.prelevement, a2: 1000, a3: 5 };
+  // (refondu par le lot U1b, U1-6 : 'detour.debut' en tête, la ligne du tic 0. Formes d'avant : ['detour.annonce.aparte'],
+  // ['detour.annonce.aparte', 'detour.annonce.conseil'] et ['detour.boucle.conseil'].)
   const sansPuce = jouer('detour', [{ evenements: [annonce] }]);
-  assert.deepEqual(ids(sansPuce), ['detour.annonce.aparte']);
+  assert.deepEqual(ids(sansPuce), ['detour.debut', 'detour.annonce.aparte']);
   const avecPuce = jouer('detour', [{ evenements: [annonce] }, { evenements: [{ type: 'structure', a1: GENRES.premier, a2: 4, a3: coderStructure(TYPES_STRUCTURE.pont, 0) }] }]);
-  assert.deepEqual(ids(avecPuce), ['detour.annonce.aparte', 'detour.annonce.conseil']);
+  assert.deepEqual(ids(avecPuce), ['detour.debut', 'detour.annonce.aparte', 'detour.annonce.conseil']);
   const boucle = jouer('detour', [{ evenements: [{ type: 'structure', a1: GENRES.premier, a2: 8, a3: coderStructure(TYPES_STRUCTURE.boucle, 0) }] }]);
-  assert.deepEqual(ids(boucle), ['detour.boucle.conseil']);
+  assert.deepEqual(ids(boucle), ['detour.debut', 'detour.boucle.conseil']);
   // chaque ligne qui nomme une structure le déclare, et réciproquement
   for (const l of LIGNES_ACTE_I) {
     const t = texteLigne(l, GRANDEURS()).toLowerCase();
@@ -136,14 +143,16 @@ test('I5 : un nom de structure n\'entre au carnet qu\'après sa puce ; une Boucl
 
 test('I5 : un conseil qui montre une grandeur attend qu\'elle soit lue ; le Cœur repu attend la Poussée ouverte', () => {
   const affame = { type: 'coeurAffame', a1: 0 };
+  // (refondu par le lot U1b, U1-6 : la première trame du Détour sort detour.debut, qui ne montre aucune grandeur ; les
+  // lignes lues ici viennent après elle. Formes d'avant : [], ['detour.affame'], historique[0], [] et ['detour.repu'].)
   const sans = jouer('detour', [{ evenements: [affame] }], { grandeurs: () => ({ r80: null, r60: null, e2: null }) });
-  assert.deepEqual(ids(sans), []);
+  assert.deepEqual(ids(sans), ['detour.debut']);
   const avec = jouer('detour', [{ evenements: [affame] }]);
-  assert.deepEqual(ids(avec), ['detour.affame']);
-  assert.equal(avec.historique[0].texte, texte('detour.affame'));
-  assert.ok(avec.historique[0].texte.includes('12 S') && avec.historique[0].texte.includes('9'), avec.historique[0].texte);
-  assert.deepEqual(ids(jouer('detour', [{ evenements: [{ type: 'coeurRepu', a1: 0 }] }])), []);
-  assert.deepEqual(ids(jouer('detour', [{ evenements: [{ type: 'coeurRepu', a1: 0 }] }], { notions: ['poussee'] })), ['detour.repu']);
+  assert.deepEqual(ids(avec), ['detour.debut', 'detour.affame']);
+  assert.equal(avec.historique[1].texte, texte('detour.affame'));
+  assert.ok(avec.historique[1].texte.includes('12 S') && avec.historique[1].texte.includes('9'), avec.historique[1].texte);
+  assert.deepEqual(ids(jouer('detour', [{ evenements: [{ type: 'coeurRepu', a1: 0 }] }])), ['detour.debut']);
+  assert.deepEqual(ids(jouer('detour', [{ evenements: [{ type: 'coeurRepu', a1: 0 }] }], { notions: ['poussee'] })), ['detour.debut', 'detour.repu']);
 });
 
 test('I5 : Premier contact — contact noué, télégraphe d\'une Morsure, Pont d\'Azur dans ton territoire, entaille, cœur à merci, dévorée ; chaque ligne une fois', () => {
@@ -254,7 +263,9 @@ test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59)
 test('décision 74 (b) du J3 : la première succession du joueur sort « Un autre cœur a pris le relais. », une fois par lieu ; celle d\'une rivale, non', () => {
   for (const lieu of ['detour', 'contact', 'lampe']) {
     // (corrigé avant son code : la première trame de La lampe sort son conseil du tic 0, lampe.debut, qui n'est pas lu ici)
-    const sansDebut = c => ids(c).filter(id => id !== 'lampe.debut');
+    // (refondu par le lot U1b, U1-6 : le Détour a aussi sa ligne du tic 0, detour.debut. Forme d'avant :
+    // « ids(c).filter(id => id !== 'lampe.debut') ».)
+    const sansDebut = c => ids(c).filter(id => id !== `${lieu}.debut`);
     const rivale = { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 2 }] };
     assert.deepEqual(sansDebut(jouer(lieu, [rivale, rivale])), [], `${lieu} : la succession d'une rivale ne dit rien`);
     const c = jouer(lieu, [rivale, { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 1 }] }, { evenements: [{ type: 59, a1: 0, a2: 53 * W + 48, a3: 1 }] }]);
