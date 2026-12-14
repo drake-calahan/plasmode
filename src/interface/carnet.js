@@ -431,6 +431,10 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
   return carnetDeLignes(LIGNES_ACTE_I.filter(l => l.lieu === lieu), ANCRAGES_ACTE_I, grandeurs);
 }
 
+// (Lot U1b, U1-6) Les grandeurs qu'une ligne affichée suit tant qu'elle est à l'écran : `scalpel`, le temps qui reste au
+// prélèvement annoncé (le banc montrait « Dans 3:00 » quand le panneau Menace disait 2:52).
+const VIVANTES = Object.freeze(['scalpel']);
+
 // (Lot I5-dédale) Le corps du carnet d'un lieu, commun aux deux actes : les lignes du lieu, leurs ancrages, la lecture des
 // grandeurs ; `pages` (facultatif) : les ancrages des pages du carnet par jour (ANCRAGES_PAGES_ACTE_II), dont le premier
 // événement ouvre la page (`page()`).
@@ -442,11 +446,15 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   // organisme) ; la première sort la ligne `<lieu>.succession` (décision 74 b, par ANCRAGES_ACTE_I)
   const successions = [];
   let premiere = true, courante = null;
+  // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, VIVANTES) : sa définition et la
+  // dernière seconde écrite ; son texte est relu à chaque trame, réécrit seulement quand la seconde change
+  let couranteDef = null, couranteSeconde = -1;
   const prete = (l, g) => l.structures.every(t => puces.has(t)) && l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
   function montrer(temps) {
     if (courante !== null || file.length === 0) return;
     const l = file.shift();
     courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
+    couranteDef = l.def.grandeurs.some(n => VIVANTES.includes(n)) ? l.def : null; couranteSeconde = -1;
     historique.push(courante);
   }
   function avancer(temps) {
@@ -497,9 +505,15 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
       const l = attente[k];
       if (!prete(l, g)) { k++; continue; }
       attente.splice(k, 1);
-      file.push({ id: l.id, voix: l.voix, texte: texteLigne(l, g) });
+      file.push({ id: l.id, voix: l.voix, texte: texteLigne(l, g), def: l });
     }
     montrer(temps);
+    // (lot U1b, U1-6) la ligne qui montre le temps du scalpel le suit tant qu'elle est à l'écran (le panneau Menace et elle
+    // disent la même heure) ; la grandeur absente (l'annonce finie), le texte reste le dernier écrit
+    if (courante !== null && couranteDef !== null) {
+      const v = grandeurs(vue), s = v !== null && Number.isFinite(v.scalpel) ? Math.floor(v.scalpel / 10) : -1;
+      if (s >= 0 && s !== couranteSeconde) { couranteSeconde = s; courante.texte = texteLigne(couranteDef, v); }
+    }
   }
   return {
     trame, avancer,
