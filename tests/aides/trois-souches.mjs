@@ -6,6 +6,10 @@
 // sud de la goutte d'Azur (91, 60), posée sur un gisement de départ comme les deux autres (rayon 2, 230 par cellule, sans
 // tache) : les deux rivales se touchent dès les premiers pouls. Le joueur est le joueur scripté à intentions de scenes.js.
 // Aucun lieu de l'acte II à trois souches n'est livré (L'étau est au lot L7) : la scène en tient lieu.
+// Décision 102 (h) du J3, lot R5 : les deux rivales sont posées par marquerRivale (rivales/carmin.js), donc avec la vraie
+// Carmin (pouls de 30 tics, réfractaire 15). Forme d'avant (lots R1 à R4) : « azur.etatJ2.souche = 2 ;
+// azur.etatJ2.rivale = true » et « carmin.etatJ2.souche = 3 ; carmin.etatJ2.rivale = true », par le seul drapeau : Carmin
+// y battait à 60 tics (lot-r2.md § 5, écart 2). L'option `pouls60` rend cette forme (sondes et mesures de comparaison).
 // Forme d'avant (lot R1, 4693a80) : la goutte de Carmin en (60, 100), au sud, loin d'Azur ; sur 6 000 tics les deux rivales
 // ne se touchaient jamais (aucun candidat sur une autre rivale, graines 1 à 4 : contre-r1.md § 2.2), et la partie
 // n'éprouvait pas ce que R1 ajoute. Elle reste jouable par `cx`, `cy` (et par la ligne de commande).
@@ -35,14 +39,15 @@ import { gisementRevele, poserGisement, recalculerOdeur } from '../../src/logiqu
 import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame, GENRES_INTENTION as G, FE_LARGEUR } from '../../src/logique/trame-format.js';
 import { utilite, poidsRivale, PHASE_RIVALES, candidatsRivale, listeCandidats } from '../../src/logique/rivales/rivale.js';
+import { marquerRivale } from '../../src/logique/rivales/carmin.js';
 
 /** La scène : { monde, joueur, azur, carmin, script }. */
-export function sceneTroisSouches({ graine = 1, cx = 87, cy = 68 } = {}) {
+export function sceneTroisSouches({ graine = 1, cx = 87, cy = 68, pouls60 = false } = {}) {
   const { monde, orgs: [joueur, azur] } = sceneDuelMiroir({ graine, nourri: true });
   monde.etat.acte = 2;
-  azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
   const carmin = creerCorps(monde, { nom: 'carmin' });
-  carmin.etatJ2.souche = 3; carmin.etatJ2.rivale = true;
+  if (pouls60) { azur.etatJ2.souche = 2; azur.etatJ2.rivale = true; carmin.etatJ2.souche = 3; carmin.etatJ2.rivale = true; }
+  else { marquerRivale(azur, 2); marquerRivale(carmin, 3); }
   // sa goutte de départ (comme celles de duelMiroir nourrie : rayon 2, richesse 1,5, odorat 6), sans tache floue
   const g = poserGisement(monde, { k: 0, x: cx, y: cy, rayon: 2, quantite: QUANTITE_GOUTTE_NOURRIE, richesse: 1.5, odorat: 6 });
   monde.etatJ2.sansTache[g] = 1;
@@ -67,8 +72,8 @@ function segment(x0, y0, x1, y1, f) {
 }
 
 /** Joue T tics de la scène ; rend le relevé (voir l'en-tête). */
-export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68 } = {}) {
-  const { monde, script } = sceneTroisSouches({ graine, cx, cy });
+export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false } = {}) {
+  const { monde, script } = sceneTroisSouches({ graine, cx, cy, pouls60 });
   const L = monde.L, tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]);
   const r = {
     decisions: 0, actions: 0, parGenre: {}, surRivale: 0, surRivaleParGenre: {}, horsVue: 0, horsVueDetail: [], feuilles: 0, feuillesFausses: 0, feuillesDetail: [],
@@ -142,11 +147,12 @@ export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68 } = {}) {
   }
   r.empreinteDecisions = h; r.empreinteFin = empreinteMonde(monde);
   r.cellules = [1, 2, 3].map(o => monde.organismes[o].n);
+  r.periodeCarmin = monde.organismes[3].P.periodePouls;
   return r;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const T = Number(process.argv[2] ?? 6000), graine = Number(process.argv[3] ?? 1);
-  const cx = Number(process.argv[4] ?? 87), cy = Number(process.argv[5] ?? 68);
-  console.log(JSON.stringify(jouer({ T, graine, cx, cy })));
+  const cx = Number(process.argv[4] ?? 87), cy = Number(process.argv[5] ?? 68), pouls60 = process.argv[6] === 'pouls60';
+  console.log(JSON.stringify(jouer({ T, graine, cx, cy, pouls60 })));
 }

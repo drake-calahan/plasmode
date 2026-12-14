@@ -773,26 +773,47 @@ function jouerAPart(T, graine) {
   });
 }
 
-// Refondu après la contre-épreuve de R1 (contre-r1.md, D1). Forme d'avant : la même partie, Carmin partie de (60, 100), loin
-// d'Azur, et les six assertions ci-dessous jusqu'à `horsVue` ; `horsVue` ne regardait ni l'Appel d'étendue, ni l'Appel de
-// flair, ni la Poussée. Les rivales ne s'y touchaient jamais : l'essai passait avant le code du lot (4693a80) et sous
-// chacune des 19 mutations de la contre-épreuve. La scène pose désormais Carmin au contact d'Azur, `horsVue` couvre toute
-// action qui vise une cellule, et l'essai exige que la partie éprouve les trois souches. Mutation qui doit le faire
-// échouer : N9 de tools/sondes/mutations-r1.mjs (les Morsures du premier adversaire seulement) ; il échoue aussi sur le
-// code d'avant le lot (un seul adversaire, le joueur).
+// Refondu au lot R5 (décision 102 h). Forme d'avant (lots R1 à R4) : la scène posait les rivales par le seul drapeau, Carmin
+// y battait à 60 tics, et l'essai jouait la graine 1 seule ; ses trois dernières assertions étaient
+//   assert.ok((a.surRivaleParGenre[G.morsure] ?? 0) >= 1, `Morsures sur une autre rivale : …`);
+//   assert.ok(a.cellules.every(n => n > 0), `les trois souches vivent à la fin : …`);
+// et les deux Morsures qu'elles voyaient étaient propres à la graine 1 et à la position (87, 68) (décision 102 h). La scène
+// est désormais posée par marquerRivale (vraie Carmin, 30 tics) ; la Morsure sur une autre rivale devient « au moins une
+// action sur une autre rivale » (Morsure, coupe étrangère ou sort), et une passe sur les graines 1 à 4 exige, à chaque
+// graine, des candidats sur une autre rivale (décision 102 h). La vie des trois souches reste exigée à la graine 1 ; à la
+// graine 4, Carmin meurt avant 6 000 tics (rapport lot-r5.md). Refondu d'abord après la contre-épreuve de R1 (contre-r1.md,
+// D1) : la goutte de Carmin était en (60, 100), loin d'Azur, et `horsVue` ne regardait ni l'Appel d'étendue, ni l'Appel de
+// flair, ni la Poussée. Mutation qui doit le faire échouer : N9 de tools/sondes/mutations-r1.mjs.
 test('J3-23 (a) : 6 000 tics à trois souches — feuille (champ 25) à chaque décision, décisions identiques entre deux processus, aucune action hors de la vue de la rivale', async () => {
   const [a, b] = await Promise.all([jouerAPart(6000, 1), jouerAPart(6000, 1)]);
   assert.deepEqual(a, b, 'deux processus, mêmes décisions et même monde');
+  assert.equal(a.periodeCarmin, 30, 'la vraie Carmin (marquerRivale) : pouls de 30 tics');
   assert.equal(a.decisions, 1200, `les deux rivales décident à chaque tic ≡ 2 (mod 10) : ${JSON.stringify(a)}`);
   assert.ok(a.actions > 0, 'des actions');
   assert.equal(a.feuilles, a.decisions - (a.parGenre[G.sort] ?? 0), 'une feuille par décision (hors sort)');
   assert.equal(a.feuillesFausses, 0, JSON.stringify(a.feuillesDetail));
   assert.equal(a.horsVue, 0, JSON.stringify(a.horsVueDetail));
-  // la partie éprouve les trois souches : candidats de Morsure sur une autre rivale, et des Morsures qui partent
+  // la partie éprouve les trois souches : candidats de Morsure sur une autre rivale, et des actions qui partent
   assert.ok(a.candidats.morsureRivale > 0, `candidats de Morsure sur une autre rivale : ${JSON.stringify(a.candidats)}`);
   assert.ok(a.candidats.decisionsSurRivale > 0, `décisions avec un candidat sur une autre rivale : ${JSON.stringify(a.candidats)}`);
-  assert.ok((a.surRivaleParGenre[G.morsure] ?? 0) >= 1, `Morsures sur une autre rivale : ${JSON.stringify(a.surRivaleParGenre)}`);
+  const surRivale = [G.morsure, G.coupeEtrangere, G.sort].reduce((t, g) => t + (a.surRivaleParGenre[g] ?? 0), 0);
+  assert.ok(surRivale >= 1, `actions (Morsure, coupe, sort) sur une autre rivale : ${JSON.stringify(a.surRivaleParGenre)}`);
   assert.ok(a.cellules.every(n => n > 0), `les trois souches vivent à la fin : ${a.cellules}`);
+});
+
+// Décision 102 (h) : la scène de la vraie Carmin, graines 1 à 4 — à chaque graine, des candidats sur une autre rivale
+// (Morsure ou coupe étrangère) et des décisions qui en ont ; feuilles justes et rien hors de la vue de la rivale.
+test('J3-23 (a), décision 102 (h) : graines 1 à 4, la vraie Carmin a des candidats sur une autre rivale à chaque graine', async () => {
+  const parties = [];
+  for (const paire of [[1, 2], [3, 4]]) parties.push(...await Promise.all(paire.map(g => jouerAPart(6000, g))));
+  parties.forEach((a, k) => {
+    const g = k + 1, c = a.candidats;
+    assert.equal(a.periodeCarmin, 30, `graine ${g} : Carmin à 30 tics`);
+    assert.ok(c.morsureRivale + c.coupeRivale > 0, `graine ${g} : candidats sur une autre rivale : ${JSON.stringify(c)}`);
+    assert.ok(c.decisionsSurRivale > 0, `graine ${g} : décisions avec un candidat sur une autre rivale : ${JSON.stringify(c)}`);
+    assert.equal(a.feuillesFausses, 0, `graine ${g} : ${JSON.stringify(a.feuillesDetail)}`);
+    assert.equal(a.horsVue, 0, `graine ${g} : ${JSON.stringify(a.horsVueDetail)}`);
+  });
 });
 
 // Carmin tient à merci un cœur d'Azur (2) et un cœur du joueur (1) au même tic : le sort porte sur le joueur, premier
