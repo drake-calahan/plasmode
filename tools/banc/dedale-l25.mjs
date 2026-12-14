@@ -10,7 +10,7 @@
 //   node tools/conteneur.mjs tools/banc/dedale-l25.mjs --largeur 823 --hauteur 707 --attente 3000 \
 //     --requete "mute&touch&banc&campagne=1&lieu=dedale&graine=2&automate=scripte&vitesse=0&dpr=0.5"
 // Les captures vont dans docs/v2/j3/captures/l2-5/ (préfixe : la variable d'environnement CAPTURES_PREFIXE, « paysage »
-// par défaut). Rend un rapport JSON : les captures (nom, quoi, tic, carte montrée, ligne du carnet, marque du bouton),
+// par défaut ; le dossier : CAPTURES_DOSSIER, lot P1). Rend un rapport JSON : les captures (nom, quoi, tic, carte montrée, ligne du carnet, marque du bouton),
 // les lignes du carnet vues, et les erreurs de la page.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,9 @@ import { LIEUX_ACTE_I } from '../../src/jeu/campagne.js';
 
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const DOSSIER = path.join(racine, 'docs', 'v2', 'j3', 'captures', 'l2-5');
+// (lot P1, 122 c) CAPTURES_DOSSIER : un autre dossier de captures, relatif au dépôt (docs/v2/j3/captures/p1 au lot P1)
+const SOUS_DOSSIER = process.env.CAPTURES_DOSSIER || 'docs/v2/j3/captures/l2-5';
+const DOSSIER = path.join(racine, SOUS_DOSSIER);
 const PREFIXE = process.env.CAPTURES_PREFIXE || 'paysage';
 
 export default async (a) => {
@@ -43,7 +45,9 @@ export default async (a) => {
     const fichier = `${PREFIXE}-${nom}.png`;
     writeFileSync(path.join(DOSSIER, fichier), Buffer.from(r.result.data, 'base64'));
     const e = await etat();
-    rapport.captures.push({ fichier: path.join('docs/v2/j3/captures/l2-5', fichier), quoi, tic: e.tic, carte: e.carte, carnet: e.carnet, bouton: e.bouton });
+    // (lot P1, 122 c) la pioche visible ou non (elle et ses parents sans hidden) à chaque capture
+    const piocheVue = await lire(`(() => { let x = document.querySelector('[data-role=pioche]'); if (!x) return null; for (; x; x = x.parentElement) if (x.hidden) return false; return true; })()`);
+    rapport.captures.push({ fichier: path.join(SOUS_DOSSIER, fichier), quoi, tic: e.tic, carte: e.carte, carnet: e.carnet, bouton: e.bouton, piocheVue });
   }
   // 0. le bloc de la séance du Dédale, l'entrée « titre », la graine jouée seule ; la page se recharge sur la carte de titre
   const lireLieu = nom => JSON.parse(readFileSync(path.join(racine, 'src', 'logique', 'lieux', `${nom}.json`), 'utf8'));

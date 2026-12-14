@@ -429,7 +429,9 @@ async function demarrer() {
   // (J2) la trame republiée pendant une pause (fantôme, pioche) : le contrôle, le carnet et l'écran la lisent
   function lirePause() {
     if (!prendre()) return false;
-    if (conseil !== null && seance.pause() === 'pioche') decider();
+    // (lot P1, décision 122 c) le Scripté choisit sa carte (la trame se republie, partie.js choisirCarte) : la trame est
+    // relue avant que le contrôle la lise ; sinon, la carte de fin montrée dans la même image, il gardait la pioche
+    if (conseil !== null && seance.pause() === 'pioche') { decider(); prendre(); }
     controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
     return true;
   }

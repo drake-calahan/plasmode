@@ -419,8 +419,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (lot I3, J3-95) l'annonce d'un refus
     montrer(refusLigne, !!m.refus);
     if (m.refus) texte(refusLigne, m.refus.texte);
-    // la pioche
-    montrer(pioche, !!m.pioche);
+    // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient
+    // avant la carte de fin (seance.issue(), page.js), et un contrôle qui la garde encore ne la remontre pas par-dessus
+    montrer(pioche, !!m.pioche && montree === null);
     if (m.pioche) {
       const P = m.pioche;
       texte(piocheTitre, P.titre ?? PIOCHE.titre);
@@ -515,7 +516,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // ---------------------------------------------------------------- les cartes pleines
   function remplir(carte, elements) { carte.replaceChildren(...elements); }
   const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
-  function cacher() { for (const e of [titre, fin, acte, aide, pageCarnet]) montrer(e, false); montree = null; }
+  // (lot P1, 122 c) la pioche aussi : une carte pleine qui s'ouvre la cache aussitôt ; à la fermeture, l'image suivante
+  // la rend si le contrôle l'a encore (montree null)
+  function cacher() { for (const e of [titre, fin, acte, aide, pageCarnet, pioche]) montrer(e, false); montree = null; }
   /**
    * (Lot L2-5, décision 119 c) À chaque image (principal.js) : le rang du lieu et la page du carnet (carnet.page()). Le
    * bouton se montre au lieu qui a sa page ; « page neuve » tant que la page ouverte n'est pas lue. Aucune carte, aucun
