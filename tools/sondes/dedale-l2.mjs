@@ -14,6 +14,23 @@
 // dépôt de la sonde est refusé, code 2), y joue sa propre copie avec les autres options et ajoute `prix` à chaque ligne et
 // `prixAvant` au résumé.
 //
+// Lot L2D (décision 112) : dedale.json porte la refonte adoptée (b1, b2 et G3 déplacés, relais 7 à 9 de 598 S). Les données
+// du lot L2R ci-dessous se jouent sur le lieu d'avant la refonte (lieuAvant : dedale.json, les gisements 1 à 3 remis aux
+// places du § 3.5 et les relais ôtés), si bien que leurs noms rejouent les mêmes parties ; les parties sont jouées brutes
+// (jouerDedale, `brut` : le lieu tel quel, les leviers 1 et 2 de « leviers » appliqués par la sonde). Neuf :
+//   adopte        dedale.json tel quel (la refonte adoptée) ;
+//   <variante>    une variante écrite « geom:morceau:… » (varianteL2d), sur le lieu d'avant ; geom : base (le lieu
+//                 d'avant), ne, nne (la brèche C au nord-est, G3 hors d'elle), est (la brèche C plus large, à l'est) ;
+//                 morceaux : r<pas>-<pas>…@<S> (relais 7, 8, … aux pas du plus court chemin, sur la cellule la plus proche
+//                 au disque de rayon 3 libre de mur, S chacun), g3@<pas> (G3 posé ainsi au pas donné), b1@x,y et b2@x,y
+//                 (b1, b2 déplacés), odorat<n> (de b1 et b2), fin<t>, plafond<S> ([S, 60]). Une liste de variantes
+//                 écrites se sépare par « ; » (--donnees 'adopte;base:r40-75-110@598:g3@130:b1@84,58:b2@31,66') ;
+//   le morceau dehors du Scripté (politique-dedale.js, lot L2D) s'ajoute aux quatre de L2R (« econome » : les quatre) ;
+//   chaque ligne porte tenusFin (b1, b2 tenus à la dernière fin de pouls), l'empreinte finale et prixJeu (le prix d'un pas
+//   lu par la sonde) ; le résumé, culsDeSac (parties où b1 ou b2 est tenu) et fracMediane (tic de victoire médian / fin) ;
+//   m3 de contre-l2r.md : --copie rend à la copie son prix d'avant après la passe (prixAvant est le prix d'origine même
+//   quand la copie sert deux fois).
+//
 // Données d'essai (DONNEES_SONDE) :
 //   base          dedale.json tel quel ;
 //   leviers       les leviers 1 et 2 du registre (brèche C à y 68, G3 en richesse 2,5) ensemble ;
@@ -41,14 +58,30 @@ import { spawnSync } from 'node:child_process';
 import { jouerDedale, lieuDedale } from '../verif-dedale.mjs';
 import { creerScripteLieu } from '../automates/scriptes.mjs';
 import { mondeDe, etatPartie } from '../../src/jeu/partie.js';
-import { gisementTenu } from '../../src/logique/coeur.js';
+import { gisementTenu, PRIX_PAS_COEUR } from '../../src/logique/coeur.js';
+import { chargerLieu } from '../../src/logique/lieux/charger.js';
+import { longueursSortie } from '../../src/logique/lieux/objectifs-acte2.js';
 
 const RELAIS = Object.freeze([[7, 55, 77], [8, 37, 46], [9, 92, 61]]);
 const triple = l => { for (const g of l.gisements) if (g.numero <= 2) g.parCellule *= 3; return l; };
 const g3Dedans = l => { const g = l.gisements.find(x => x.numero === 3); g.x = 94; g.y = 63; return l; };
 const relais = (l, numeros = [7, 8, 9], parCellule = 23) => { for (const [numero, x, y] of RELAIS.filter(r => numeros.includes(r[0]))) l.gisements.push({ numero, x, y, rayon: 2, parCellule, richesse10: 15, odorat: 6 }); return l; };
 
-/** Les données d'essai de la sonde : { lieu (transformation d'une copie de dedale.json), donnees (leviers de l'outil) }. */
+/** Le lieu d'avant la refonte L2D (lot L2R) : dedale.json, b1 en (70, 44), b2 en (40, 84), G3 en (110, 72), sans relais. */
+export function lieuAvant() {
+  const l = lieuDedale();
+  l.gisements = l.gisements.filter(g => g.numero <= 6);
+  for (const [n, x, y] of [[1, 70, 44], [2, 40, 84], [3, 110, 72]]) { const g = l.gisements.find(v => v.numero === n); g.x = x; g.y = y; }
+  return l;
+}
+// les leviers 1 et 2 de tools/verif-dedale.mjs, appliqués à un lieu joué brut
+const leviers = (l, { brecheC, richesseG3 }) => {
+  if (brecheC !== undefined) Object.assign(l.murs.anneaux[2].breches[0], { y0: brecheC, y1: brecheC + 4 });
+  if (richesseG3 !== undefined) l.gisements.find(g => g.numero === 3).richesse10 = richesseG3;
+  return l;
+};
+
+/** Les données d'essai de la sonde : { lieu (transformation d'une copie du lieu d'avant), donnees (leviers de l'outil) }. */
 export const DONNEES_SONDE = Object.freeze({
   base: { lieu: l => l, donnees: {} },
   leviers: { lieu: l => l, donnees: { brecheC: 68, richesseG3: 25 } },
@@ -65,13 +98,71 @@ export const DONNEES_SONDE = Object.freeze({
   relaisDoublesG3: { lieu: l => g3Dedans(relais(l, [7, 8], 46)), donnees: {} },
 });
 
+// --------------------------------------------------------------------------- variantes écrites (lot L2D)
+
+// le plus court chemin à pied du départ à la sortie (cellules), sur la grille chargée
+function cheminSortie(l) {
+  const m = chargerLieu(structuredClone(l), { graine: 1 }), L = m.L, ls = longueursSortie(m, l.objectif.zone);
+  let i = l.depart.y * L + l.depart.x; const ch = [i];
+  while (ls[i] > 0) {
+    let s = -1;
+    for (let d = 0; d < 8 && s < 0; d++) { const j = i + m.voisin[d]; if ((m.mur[i + m.pasX[d]] | m.mur[i + m.pasY[d]] | m.mur[j]) !== 0) continue; if (ls[j] === ls[i] - 1) s = j; }
+    if (s < 0) break;
+    i = s; ch.push(i);
+  }
+  return { m, ch };
+}
+const libre = (m, x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && m.mur[(y + dy) * m.L + x + dx]) return false; return true; };
+// la place d'un gisement au pas k du chemin : la cellule la plus proche (anneaux carrés) dont le disque de rayon 3 est libre
+function placeAuPas(l, k) {
+  const { m, ch } = cheminSortie(l), L = m.L, c = ch[Math.min(k, ch.length - 1)], cx = c % L, cy = (c - cx) / L;
+  for (let r = 0; r <= 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && libre(m, cx + dx, cy + dy, 3)) return [cx + dx, cy + dy];
+  throw new RangeError(`dedale-l2 : aucune place libre au pas ${k}`);
+}
+const gis = (l, n) => l.gisements.find(g => g.numero === n);
+const brecheC = b => l => { l.murs.anneaux[2].breches[0] = b; return l; };
+const GEOM = Object.freeze({
+  base: l => l,
+  ne: l => { brecheC({ x0: 88, y0: 29, x1: 95, y1: 36 })(l); Object.assign(gis(l, 3), { x: 98, y: 26 }); return l; },
+  nne: l => { brecheC({ x0: 78, y0: 20, x1: 84, y1: 28 })(l); Object.assign(gis(l, 3), { x: 86, y: 14 }); return l; },
+  est: brecheC({ x0: 96, y0: 58, x1: 106, y1: 64 }),
+});
+/** Une variante écrite « geom:morceau:… » (voir l'en-tête), sur le lieu d'avant ; RangeError sur un nom inconnu. */
+export function varianteL2d(spec) {
+  const [g, ...morceaux] = spec.split(':');
+  if (!Object.hasOwn(GEOM, g)) throw new RangeError(`dedale-l2 : géométrie ${g} (${Object.keys(GEOM).join(', ')})`);
+  const l = GEOM[g](lieuAvant());
+  for (const m of morceaux) {
+    let v;
+    if ((v = /^r(\d+(?:-\d+)*)@(\d+)$/.exec(m))) {
+      const S = Number(v[2]), premier = Math.max(...l.gisements.map(x => x.numero)) + 1;
+      v[1].split('-').map(Number).forEach((k, a) => { const [x, y] = placeAuPas(l, k); l.gisements.push({ numero: premier + a, x, y, rayon: 2, parCellule: S / 13, richesse10: 15, odorat: 6 }); });
+    } else if ((v = /^g3@(\d+)$/.exec(m))) { const [x, y] = placeAuPas(l, Number(v[1])); Object.assign(gis(l, 3), { x, y }); }
+    else if ((v = /^b([12])@(\d+),(\d+)$/.exec(m))) Object.assign(gis(l, Number(v[1])), { x: Number(v[2]), y: Number(v[3]) });
+    else if ((v = /^odorat(\d+)$/.exec(m))) { for (const n of [1, 2]) gis(l, n).odorat = Number(v[1]); }
+    else if ((v = /^fin(\d+)$/.exec(m))) l.fin = Number(v[1]);
+    else if ((v = /^plafond(\d+)$/.exec(m))) l.plafond = [Number(v[1]), 60];
+    else throw new RangeError(`dedale-l2 : morceau ${m} de ${spec}`);
+  }
+  return l;
+}
+// le lieu joué pour le nom `nom` : une donnée du lot L2R, adopte, ou une variante écrite
+function lieuDe(nom) {
+  if (Object.hasOwn(DONNEES_SONDE, nom)) { const D = DONNEES_SONDE[nom]; return leviers(D.lieu(lieuAvant()), D.donnees); }
+  if (nom === 'adopte') return lieuDedale();
+  if (nom.includes(':') || Object.hasOwn(GEOM, nom)) return varianteL2d(nom);
+  throw new RangeError(`dedale-l2 : données ${nom} (${Object.keys(DONNEES_SONDE).join(', ')}, adopte, ou une variante écrite geom:…)`);
+}
+
 /** Les morceaux de la marche économe (décision 108 a ; options du Scripté, politique-dedale.js) ; « econome » : les quatre. */
 export const MORCEAUX = Object.freeze(['remplir', 'sansGrandir', 'traine', 'garde']);
+/** Les morceaux acceptés : les quatre et dehors (lot L2D). */
+export const MORCEAUX_L2D = Object.freeze([...MORCEAUX, 'dehors']);
 /** Les options du Scripté pour la liste `texte` de morceaux (« » : aucun ; « econome » : les quatre). */
 export function optionsScripte(texte) {
   const noms = texte === '' || texte === 'aucun' ? [] : texte === 'econome' ? MORCEAUX : texte.split(',');
   const o = {};
-  for (const n of noms) { if (!MORCEAUX.includes(n)) throw new RangeError(`dedale-l2 : morceau ${n} (${MORCEAUX.join(', ')}, econome)`); o[n] = true; }
+  for (const n of noms) { if (!MORCEAUX_L2D.includes(n)) throw new RangeError(`dedale-l2 : morceau ${n} (${MORCEAUX_L2D.join(', ')}, econome)`); o[n] = true; }
   return o;
 }
 
@@ -80,11 +171,10 @@ const CUMULS = ['extrait', 'entretien', 'pompe', 'construit', 'pertes', 'perissa
 
 /** Joue une partie du Scripté complet sur les données `nom` à la graine `graine` ; rend sa ligne (voir l'en-tête). */
 export function jouerSonde(nom, graine, duree = null, { variante = 'complet', scripte = {} } = {}) {
-  if (!Object.hasOwn(DONNEES_SONDE, nom)) throw new RangeError(`dedale-l2 : données ${nom} (${Object.keys(DONNEES_SONDE).join(', ')})`);
   if (!['complet', 'sansDeplacer', 'autoCoupe'].includes(variante)) throw new RangeError(`dedale-l2 : variante ${variante} (complet, sansDeplacer, autoCoupe)`);
-  const D = DONNEES_SONDE[nom], lieu = D.lieu(structuredClone(lieuDedale()));
+  const lieu = lieuDe(nom);
   let P = null, nMax = 0, A = null;
-  const tenus = { b1: null, b2: null };
+  const tenus = { b1: null, b2: null }, tenusFin = { b1: false, b2: false };
   const politique = options => {
     A = creerScripteLieu('dedale', { ...options, ...scripte });
     return {
@@ -92,12 +182,14 @@ export function jouerSonde(nom, graine, duree = null, { variante = 'complet', sc
       apres(p, ev) {
         const m = mondeDe(p), org = m.organismes[1];
         if (org.n > nMax) nMax = org.n;
-        if (m.tic % 60 === 0 && org.n > 0) for (const [k, g] of [['b1', 1], ['b2', 2]]) if (tenus[k] === null && gisementTenu(m, org, g + 1)) tenus[k] = m.tic;
+        if (m.tic % 60 === 0 && org.n > 0) for (const [k, g] of [['b1', 1], ['b2', 2]]) { const t = gisementTenu(m, org, g + 1); if (tenus[k] === null && t) tenus[k] = m.tic; tenusFin[k] = t; }
         A.apres(p, ev);
       },
     };
   };
-  const l = jouerDedale({ graine, variante, donnees: D.donnees, lieu, duree, politique });
+  // (lot L2D) les variantes du Scripté de la sonde gardent leurs seules options (forme d'avant : les options de jouerDedale,
+  // qui n'en avait aucune) : la fabrique reçoit celles de la variante, sans garde ni dehors, plus --scripte
+  const l = jouerDedale({ graine, variante, lieu, duree, politique: o => politique({ sansDeplacer: !!o.sansDeplacer, autoCoupe: !!o.autoCoupe }), brut: true });
   const M = A.memoire;
   const cu = mondeDe(P).organismes[1].etat.cumul, budget = {};
   for (const k of CUMULS) budget[k] = +cu[k][0].toFixed(1);
@@ -112,6 +204,8 @@ export function jouerSonde(nom, graine, duree = null, { variante = 'complet', sc
     // premier deplacerCoeur ; les commandes par type
     coeurSorti: l.coeurDepart.sortie !== null, rendre3: M.rendre3 ?? 0, rendreTraine: M.rendreTraine ?? 0, tenus,
     premierDeplacer: l.deplacer.premiereCommande, commandes: l.commandes,
+    // (lot L2D) b1 et b2 tenus à la dernière fin de pouls, l'empreinte finale, le prix d'un pas lu, la fin du lieu
+    tenusFin, empreinte: l.empreinteFin, prixJeu: PRIX_PAS_COEUR, fin: l.fin,
   };
 }
 
@@ -133,6 +227,9 @@ export function resumer(lignes) {
     coeursSortis: lignes.filter(l => l.coeurSorti).length,
     rendre3: lignes.reduce((a, l) => a + l.rendre3, 0), rendreTraine: lignes.reduce((a, l) => a + l.rendreTraine, 0),
     b1Tenu: lignes.filter(l => l.tenus.b1 !== null).length, b2Tenu: lignes.filter(l => l.tenus.b2 !== null).length,
+    // (lot L2D) le seuil 112 (e) : parties où un cul-de-sac est tenu ; le tic de victoire médian en fraction de la fin
+    culsDeSac: lignes.filter(l => l.tenus.b1 !== null || l.tenus.b2 !== null).length,
+    fracMediane: lignes.some(l => l.ticGagne !== null) ? +(mediane(lignes.filter(l => l.ticGagne !== null).map(l => l.ticGagne)) / (lignes[0].fin ?? 7200)).toFixed(4) : null,
   };
 }
 
@@ -152,7 +249,9 @@ function dansCopie(args, val) {
   if (prixAvant !== prix) writeFileSync(fichier, texte.replace(motif, `export const PRIX_PAS_COEUR = ${prix};`));
   const reste = [];
   for (let k = 0; k < args.length; k++) { if (args[k] === '--copie' || args[k] === '--prix') { k++; continue; } reste.push(args[k]); }
-  const r = spawnSync(process.execPath, [sonde, ...reste], { cwd: racine, encoding: 'utf8', maxBuffer: 1 << 28 });
+  let r;
+  try { r = spawnSync(process.execPath, [sonde, ...reste], { cwd: racine, encoding: 'utf8', maxBuffer: 1 << 28 }); }
+  finally { if (prix !== prixAvant) writeFileSync(fichier, texte); }   // (m3 de contre-l2r.md) la copie rendue à son prix d'avant
   if (r.status !== 0) { process.stderr.write(r.stderr); process.exitCode = r.status ?? 1; return; }
   for (const l of r.stdout.split('\n').filter(Boolean)) { const o = JSON.parse(l); console.log(JSON.stringify(o.resume ? { ...o, prix, prixAvant } : { ...o, prix })); }
 }
@@ -161,8 +260,9 @@ function principal(args) {
   const val = (n, d) => { const k = args.indexOf(n); return k >= 0 ? args[k + 1] : d; };
   for (const a of args) if (a.startsWith('--') && !['--donnees', '--graines', '--duree', '--variante', '--scripte', '--copie', '--prix'].includes(a)) throw new RangeError(`dedale-l2 : option inconnue ${a}`);
   if (args.includes('--copie') || args.includes('--prix')) { dansCopie(args, val); return; }
-  const noms = val('--donnees', 'base').split(','), [a, b] = val('--graines', '1-10').split('-').map(Number), d = val('--duree', null);
+  const dn = val('--donnees', 'base'), noms = dn.includes(':') ? dn.split(';') : dn.split(','), [a, b] = val('--graines', '1-10').split('-').map(Number), d = val('--duree', null);
   const variantes = val('--variante', 'complet').split(','), scriptes = val('--scripte', 'aucun').split(';').map(optionsScripte);
+  for (const nom of noms) lieuDe(nom);   // (refus avant toute partie)
   for (const nom of noms) for (const scripte of scriptes) for (const variante of variantes) {
     const lignes = [];
     for (let g = a; g <= (b ?? a); g++) { const l = jouerSonde(nom, g, d === null ? null : Number(d), { variante, scripte }); lignes.push(l); console.log(JSON.stringify(l)); }

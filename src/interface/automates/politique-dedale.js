@@ -32,15 +32,22 @@
 //    derrière la cellule la plus avancée (segment perpendiculaire au chemin, DEMI_COUPE cellules de part et d'autre),
 //    une fois ; le cœur n'est jamais déplacé ;
 // 8. pioche ouverte (champ 30) : la carte 0 (le Choix de La lampe, cahier du J2 § 4.5), à chaque ouverture vue.
-// Marche économe (lot L2R, décision 108 a ; options fausses par défaut, mesurées par tools/sondes/dedale-l2.mjs --scripte,
-// adoptées par aucune variante de tools/verif-dedale.mjs : aucun échelon ne tient, lot-l2r.md) :
+// Marche économe (lot L2R, décision 108 a ; options fausses par défaut, mesurées par tools/sondes/dedale-l2.mjs --scripte ;
+// au lot L2D, décision 112 d, garde et dehors sont les options des variantes du Scripté de tools/verif-dedale.mjs, le plus
+// simple qui tient le seuil 112 (e), lot-l2d.md) :
 //   garde       au déclencheur de l'étape 4, regler { garde: GARDE_BASSE } (φC le plus bas de REGLAGES.garde), une fois ;
 //   remplir     au déclencheur, rappeler les épingles d'étendue et regler { curiosite: 0 }, le cœur gardé (étape 4 tenue)
 //               jusqu'à un trésor de PART_REMPLIR (0,9) du plafond ou DUREE_REMPLIR (600) tics ; puis la Curiosité d'avant ;
 //   sansGrandir pendant la marche (un deplacerCoeur fait), le front au pas l0 (la sortie) : plus d'Appel d'étendue, les
 //               épingles d'étendue rappelées ;
 //   traine      pendant la marche, rendre toute structure dont la puce est derrière le cœur de plus que sa longueur + 2
-//               (champ 15, état) et derrière laquelle aucun gisement tenu non vide n'est ; une fois par numéro.
+//               (champ 15, état) et derrière laquelle aucun gisement tenu non vide n'est ; une fois par numéro ;
+//   dehors      (lot L2D, Choix au directeur) au tic 0, un point hors du disque : la cellule libre, de longueur de sortie
+//               0, la plus loin à DELA_SORTIE (8) cellules au plus au-delà de la dernière cellule du chemin, dans la
+//               direction du centre du disque vers elle ; à l'étape 2, il est Appelé comme un point de passage (4
+//               cellules au moins du corps, à portée, deux Appels de chemin au plus). Sans lui, le corps qui atteint la
+//               sortie n'a plus où grandir, se replie dans le disque, et le cœur, qui suit la cellule la plus avancée,
+//               s'arrête au bord (mesuré au lot L2D : rayon 39,6 à 41).
 // Option parade false (Choix, au directeur : le § 3.5 nomme l'option sans la décrire) : ni l'étape 3 ni les étapes 4 et 5
 // (le corps sans rendre, le cœur jamais déplacé).
 // Le cœur de départ est la première ligne du champ 11 (rang 0 de coeurs[]) : le Scripté du Dédale ne fait ni relais ni
@@ -75,17 +82,17 @@ export const PART_REMPLIR = 0.9, DUREE_REMPLIR = 600, GARDE_BASSE = 0.45;
 const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 
 /**
- * La mémoire neuve du Scripté du Dédale ; options `parade` (true par défaut), `sansDeplacer`, `autoCoupe` (false par
+ * La mémoire neuve du Scripté du Dédale ; options `parade` (true par défaut), `sansDeplacer`, `autoCoupe`, `remplir`, `sansGrandir`, `traine`, `garde`, `dehors` (false par
  * défaut), booléens (RangeError sinon) ; `zone` ({ cx, cy, rayon } : le disque de l'objectif, ZONE par défaut ; une autre
  * zone sert aux essais sur des trames fabriquées).
  */
-export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, remplir = false, sansGrandir = false, traine = false, garde = false, zone = ZONE } = {}) {
-  for (const [n, v] of [['parade', parade], ['sansDeplacer', sansDeplacer], ['autoCoupe', autoCoupe], ['remplir', remplir], ['sansGrandir', sansGrandir], ['traine', traine], ['garde', garde]]) {
+export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, remplir = false, sansGrandir = false, traine = false, garde = false, dehors = false, zone = ZONE } = {}) {
+  for (const [n, v] of [['parade', parade], ['sansDeplacer', sansDeplacer], ['autoCoupe', autoCoupe], ['remplir', remplir], ['sansGrandir', sansGrandir], ['traine', traine], ['garde', garde], ['dehors', dehors]]) {
     if (typeof v !== 'boolean') throw new RangeError(`politiqueDedale : ${n} ${v} (true ou false)`);
   }
   if (!(zone && Number.isInteger(zone.cx) && Number.isInteger(zone.cy) && zone.rayon > 0)) throw new RangeError(`politiqueDedale : zone ${JSON.stringify(zone)}`);
   return {
-    parade, sansDeplacer, autoCoupe, remplir, sansGrandir, traine, garde, zone, debut: false, suivi: creerSuivi(),
+    parade, sansDeplacer, autoCoupe, remplir, sansGrandir, traine, garde, dehors, pointDehors: -1, zone, debut: false, suivi: creerSuivi(),
     // marche économe : phase (0 avant le déclencheur, 1 remplir, 2 marche), tic du début du remplissage, Curiosité d'avant
     phase: 0, debutRemplir: -1, curiositeAvant: -1, rappelees: 0, rendre3: 0, rendreTraine: 0,
     // étape 1 : longueur de sortie par cellule (−1 : mur ou hors d'atteinte), chemin (cellules du cœur à la sortie), points
@@ -252,6 +259,7 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     memoire.points = pointsDePassage(memoire.chemin);
     memoire.l0 = memoire.longueur[c];
     memoire.ecart = marche(vue, memoire.chemin);
+    if (memoire.dehors) memoire.pointDehors = pointDehors(vue, memoire);
   }
   suivreAtteintes(vue, memoire.suivi);
   let libres = jetonsLibres(vue);
@@ -264,6 +272,9 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     if (!(Lg[p] < best) || distances[p] < DISTANCE_MIN_APPEL || !(distances[p] < PORTEE_APPEL)) continue;
     voulus.push({ x: p % W, y: (p - p % W) / W });
   }
+  //    (option dehors, lot L2D) le point au-delà de la sortie, tant que le corps en est à 4 cellules ou plus
+  const pd = memoire.pointDehors;
+  if (pd >= 0 && appelsEtendue && voulus.length < APPELS_CHEMIN && distances[pd] >= DISTANCE_MIN_APPEL && distances[pd] < PORTEE_APPEL) voulus.push({ x: pd % W, y: (pd - pd % W) / W });
   const g3 = ligneGisement(vue, G3), G = vue.gisements;
   const gardes = [...voulus];
   if (g3 >= 0) gardes.push({ x: G[g3 * GI_LARGEUR + GI_X], y: G[g3 * GI_LARGEUR + GI_Y] });
@@ -290,6 +301,23 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     if (c !== null) sortie.push(c);
   }
   return finDecision(memoire.suivi, sortie);
+}
+
+/** (option dehors, lot L2D) le point dehors est à DELA_SORTIE cellules au plus au-delà de la sortie du chemin. */
+export const DELA_SORTIE = 8;
+// (option dehors) une cellule hors du disque (longueur de sortie 0), libre, à DELA_SORTIE cellules au plus au-delà de la
+// dernière cellule du chemin, dans la direction du centre du disque vers elle (la plus loin d'abord) ; −1 sans chemin
+function pointDehors(vue, memoire) {
+  const ch = memoire.chemin, W = vue.W, z = memoire.zone;
+  if (!ch || ch.length < 2) return -1;
+  const e = ch[ch.length - 1], ex = e % W, ey = (e - ex) / W, n = Math.hypot(ex - z.cx, ey - z.cy) || 1, ux = (ex - z.cx) / n, uy = (ey - z.cy) / n;
+  for (let k = DELA_SORTIE; k >= 1; k--) {
+    const x = Math.round(ex + k * ux), y = Math.round(ey + k * uy);
+    if (murA(vue, x, y)) continue;
+    const i = y * W + x;
+    if (memoire.longueur[i] === 0) return i;
+  }
+  return -1;
 }
 
 // le déclencheur de l'étape 4 : une cellule du corps reliée au cœur à SEUIL_DEPLACER pas du départ, ou le tic 1 799

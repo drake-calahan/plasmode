@@ -3,16 +3,18 @@
 // tools/verif-lampe.mjs (--variante, --essai, --verdict, --prochain).
 //
 //   nice -n 19 node tools/verif-dedale.mjs --variante complet[,naif,…] [--graines 1-10] [--essai nom] [--breche-c 70]
-//        [--richesse-g3 20] [--relais 0|299|598|897] [--duree t] [--sortie f.jsonl]
+//        [--richesse-g3 20] [--relais 299|598|897] [--duree t] [--sortie f.jsonl]
 //   node tools/verif-dedale.mjs --verdict f.jsonl [g.jsonl …]   (les critères dont les lignes sont là ; code 1 si l'un manque)
 //   node tools/verif-dedale.mjs --prochain f1.jsonl f2.jsonl …   (les essais joués, dans l'ordre : le levier suivant)
 //   node tools/verif-dedale.mjs --longueurs                       (L0 du départ pour chaque pas du levier 1, J3-60 (5))
 //
 // Le Dédale se joue seul, hors campagne, au porté neutre, sur les données de src/logique/lieux/dedale.json et les données
 // de l'essai (DONNEES_BASE, puis les leviers 1 et 2 du § 3.5). Variantes :
-//   complet       le Scripté et sa parade (politique-dedale.js) : J3-68 (graines 1 à 10), J3-70 (11 à 30), J3-74 (1 à 20) ;
-//   sansDeplacer  le Scripté, option sansDeplacer (jamais de deplacerCoeur) : J3-73 (a), graines 1 à 20 ;
-//   autoCoupe     le Scripté, option autoCoupe (à 3:00, couper à 40 cellules du front, cœur jamais déplacé) : J3-73 (b) ;
+//   complet       le Scripté et sa parade (politique-dedale.js), options garde et dehors (lot L2D, décision 112 d : le plus
+//                 simple qui tient le seuil 112 e) : J3-68 (graines 1 à 10), J3-70 (11 à 30), J3-74 (1 à 20) ;
+//   sansDeplacer  le même Scripté, option sansDeplacer en plus (jamais de deplacerCoeur) : J3-73 (a), graines 1 à 20 ;
+//   autoCoupe     le même Scripté, option autoCoupe en plus (à 3:00, couper à 40 cellules du front, cœur jamais déplacé) :
+//                 J3-73 (b) ;
 //   naif, aleatoire, inerte   les automates du J2 (src/jeu/automates/), sans changement : J3-70 ;
 //   expert, novice            l'expert à l'horizon 10 et 1 (publiés, sans verdict ici : J3-76 et J3-77 sont des batteries).
 // Le Scripté vient de la tâche 2 du lot L2 (src/interface/automates/politique-dedale.js, connu de
@@ -38,7 +40,9 @@
 //   coeurDepart  le plus grand dx² + dy² de sa cellule aux évaluations, le tic de sortie du disque (null s'il y est resté
 //                à chaque évaluation, J3-73), le tic de sa mort ;
 //   g3           le premier tic où G3 (gisement 3) est tenu (gisementTenu) : le levier 2 se lit « si r < 0,4 alors que le
-//                corps tient G3 ».
+//                corps tient G3 » ;
+//   culsDeSac    (lot L2D, décision 112 e) b1 et b2 (gisements 1 et 2) : le premier tic d'une fin de pouls (tic ≡ 0 mod 60)
+//                où le corps les tient, et s'il les tient à la dernière (b1Fin, b2Fin) ; plus `fin`, la fin du lieu.
 // Plus les commandes soumises par type (journal et décisions des automates), l'empreinte finale, la matière (écart relatif le plus grand, toutes les
 // 10 tics) et la durée du calcul. Aucun état neuf : l'outil lit le monde après chaque tic.
 //
@@ -52,12 +56,17 @@
 //   J3-70  complet, naif, aleatoire, inerte, graines 11 à 30 : le Scripté gagne ≥ 18 ; inerte ≤ aléatoire ≤ naïf ≤ Scripté
 //          à une graine près ; l'inerte ne gagne aucune graine ; l'aléatoire perd ≥ 14 (la ligne de l'acte, « le naïf perd
 //          ≥ 6 dans 4 lieux sur 6 », est publiée : detail.j370.naifPerd).
+// Seuil d'adoption (seuilL2d, lot L2D, décision 112 e ; publié par --verdict sous `seuil112`), graines 1 à 10 : le Scripté
+// complet gagne les 10 ; son tic de victoire médian est de 0,75 à 0,96 de la fin ; r moyen ≥ 0,4 S/s ; aucune sortie du cœur
+// de départ sous sansDeplacer ni sous autoCoupe, aucune victoire du novice privé de deplacerCoeur (arène, bras privé) ; un
+// cul-de-sac (b1 ou b2) tenu dans 5 parties au moins du Scripté complet.
 // Leviers (prochainEssai ; § 3.5, J3-68, J3-74 ; registre des recalages, tableau « Leviers ») : J3-68 ou J3-74 qui manque,
 // ou le Scripté qui sort après 11:00 (tic 6 600), appelle le levier 1 (la brèche de l'anneau C glisse vers l'est de 2
-// rangées, tant que L0 reste dans la borne de J3-60 (5), 150 à 158 pas : un seul pas, y 68 à 72, L0 150), puis le levier 2
-// (G3 en richesse 2,5) si r < 0,4 alors que le corps tient G3, puis le levier 5 (décisions 108 b et 109 D1 : trois
-// gisements relais sur le chemin, aux pas 40, 75 et 140, 299, puis 598, puis 897 S chacun), puis le levier 3 (prix du pas,
-// règle : directeur ; décision 108 h : l'ordre 1, 2, 5, 3). J3-73 qui
+// rangées, tant que L0 reste dans la borne de J3-60 (5), L0 adopté ± 3 depuis la décision 112 a, 148 à 154 pas : y 68 à
+// 72, L0 150, puis y 66 à 70, L0 148), puis le levier 2 (G3 en richesse 2,5) si r < 0,4 alors que le corps tient G3, puis
+// le levier 5 (décisions 108 b et 109 D1 : trois gisements relais sur le chemin ; au lieu depuis la décision 112 b, aux pas
+// 41, 76 et 109, 598 S chacun ; le levier passe à 897 S), puis le levier 3 (prix du pas, règle : directeur ; décision
+// 108 h : l'ordre 1, 2, 5, 3). J3-73 qui
 // manque va au levier 4 (règle : directeur ; décision 38 du § 0.8, migrationBornee, adoptée sous la condition « si J3-73
 // (c) manque »). Au plus 8 essais (J3-64 : « au plus 8 essais »).
 import { readFileSync, appendFileSync } from 'node:fs';
@@ -84,24 +93,28 @@ export const GRAINES_VERIFICATION = Object.freeze([11, 30]);
 export const GRAINES_NECESSITE = Object.freeze([1, 20]);
 /** Le tic après lequel une sortie du Scripté appelle le levier 1 (§ 3.5 : « si le Scripté sort après 11:00 »). */
 export const TIC_SORTIE_TARDIVE = 6600;
-/** La borne de J3-60 (5) : L0 de 150 à 158 pas. */
-export const L0_MIN = 150, L0_MAX = 158;
+/** La borne de J3-60 (5) : L0 adopté ± 3 (décision 112 a ; L0 151), 148 à 154 pas. Forme d'avant : 150 à 158. */
+export const L0_MIN = 148, L0_MAX = 154;
 /** Les données de l'essai de base (dedale.json) : rangée haute de la brèche de l'anneau C (y0), richesse10 de G3, S par
- * relais du levier 5 (0 : aucun relais). */
-export const DONNEES_BASE = Object.freeze({ brecheC: 70, richesseG3: 20, relais: 0 });
-/** Les pas du levier 1 dans la borne de J3-60 (5) (y0 de la brèche C ; 70 est la base). */
-export const BRECHES_LEVIER_1 = Object.freeze([68]);
+ * relais du levier 5 (598 : les relais du lieu, décision 112 b ; forme d'avant : 0, aucun relais). */
+export const DONNEES_BASE = Object.freeze({ brecheC: 70, richesseG3: 20, relais: 598 });
+/** Les pas du levier 1 dans la borne de J3-60 (5) (y0 de la brèche C ; 70 est la base ; 66 depuis la décision 112 a). */
+export const BRECHES_LEVIER_1 = Object.freeze([68, 66]);
 /** Le levier 2 : G3 en richesse 2,5. */
 export const RICHESSE_LEVIER_2 = 25;
 /** Le levier 5 (décision 108 b) : S par relais, dans l'ordre essayé (comme b1 : rayon 2, parCellule 23, 46, 69 sur 13
  * cellules). */
 export const RELAIS_LEVIER_5 = Object.freeze([299, 598, 897]);
-/** Les relais du levier 5 : [numéro, x, y], aux pas 40, 75 et 140 du plus court chemin (couloirs A, B, C ; jamais dans un
- * cul-de-sac ; disques libres de mur ; le chemin reste de 151 pas). */
-export const PLACES_RELAIS = Object.freeze([Object.freeze([7, 55, 77]), Object.freeze([8, 37, 46]), Object.freeze([9, 92, 61])]);
+/** Les relais du lieu (gisements 7 à 9 de dedale.json, décision 112 b) : [numéro, x, y], aux pas 41, 76 et 109 du plus
+ * court chemin (couloirs B, A et l'arc de l'anneau C ; jamais dans un cul-de-sac ; disques libres de mur ; le chemin reste
+ * de 151 pas). Forme d'avant (lot L2R, hors du lieu) : (55, 77), (37, 46), (92, 61), aux pas 40, 75 et 140. */
+export const PLACES_RELAIS = Object.freeze([Object.freeze([7, 54, 77]), Object.freeze([8, 36, 45]), Object.freeze([9, 71, 32])]);
 /** Au plus 8 essais (J3-64, « au plus 8 essais », repris par J3-68). */
 export const ESSAIS_MAX = 8;
-const G3 = 3, ANNEAU_C = 2, ZONE = Object.freeze({ cx: 62, cy: 62, rayon: 42 });
+const G3 = 3, ANNEAU_C = 2, ZONE = Object.freeze({ cx: 62, cy: 62, rayon: 42 }), CULS_DE_SAC = Object.freeze([['b1', 1], ['b2', 2]]);
+/** Le seuil d'adoption de la décision 112 (e) : la fenêtre du tic de victoire médian (fractions de la fin), r moyen, parties
+ * du Scripté complet où un cul-de-sac est tenu, graines 1 à 10. */
+export const FENETRE_L2D = Object.freeze([0.75, 0.96]), R_L2D = 0.4, CULS_DE_SAC_L2D = 5;
 
 export const lieuDedale = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/dedale.json', import.meta.url), 'utf8'));
 
@@ -109,9 +122,9 @@ export const lieuDedale = () => JSON.parse(readFileSync(new URL('../src/logique/
 
 /**
  * Les données du Dédale pour un essai (copie de `lieu`) : la brèche de l'anneau C sur les rangées y0 à y0 + 4 (la base, 70,
- * ou un pas du levier 1), la richesse10 de G3 (20, ou 25 au levier 2), les relais du levier 5 (0, ou une quantité de
- * RELAIS_LEVIER_5 : les gisements 7, 8 et 9 de PLACES_RELAIS, rayon 2, richesse 1,5, odorat 6, comme b1). RangeError hors
- * de ces valeurs.
+ * ou un pas du levier 1), la richesse10 de G3 (20, ou 25 au levier 2), les S de chaque relais du levier 5 (une quantité de
+ * RELAIS_LEVIER_5 : les gisements 7, 8 et 9 de PLACES_RELAIS, rayon 2, richesse 1,5, odorat 6, comme b1 ; leur parCellule
+ * s'ils sont au lieu, sinon ajoutés). RangeError hors de ces valeurs.
  */
 export function donneesEssai(lieu, donnees = DONNEES_BASE) {
   const { brecheC, richesseG3, relais } = { ...DONNEES_BASE, ...donnees };
@@ -126,7 +139,10 @@ export function donneesEssai(lieu, donnees = DONNEES_BASE) {
   }
   const d = structuredClone(lieu), b = d.murs.anneaux[ANNEAU_C].breches[0], g = d.gisements.find(x => x.numero === G3);
   b.y0 = brecheC; b.y1 = brecheC + 4; g.richesse10 = richesseG3;
-  if (relais > 0) for (const [numero, x, y] of PLACES_RELAIS) d.gisements.push({ numero, x, y, rayon: 2, parCellule: relais / 13, richesse10: 15, odorat: 6 });
+  for (const [numero, x, y] of PLACES_RELAIS) {
+    const r = d.gisements.find(x => x.numero === numero);
+    if (r) r.parCellule = relais / 13; else d.gisements.push({ numero, x, y, rayon: 2, parCellule: relais / 13, richesse10: 15, odorat: 6 });
+  }
   return d;
 }
 
@@ -146,9 +162,10 @@ export function longueurDepart(lieu) {
 
 /** Les variantes (voir l'en-tête). */
 export const VARIANTES = Object.freeze({
-  complet: { automate: 'scripte', options: {} },
-  sansDeplacer: { automate: 'scripte', options: { sansDeplacer: true } },
-  autoCoupe: { automate: 'scripte', options: { autoCoupe: true } },
+  // (lot L2D, décision 112 d : garde et dehors. Forme d'avant : options {}, { sansDeplacer: true }, { autoCoupe: true })
+  complet: { automate: 'scripte', options: { garde: true, dehors: true } },
+  sansDeplacer: { automate: 'scripte', options: { sansDeplacer: true, garde: true, dehors: true } },
+  autoCoupe: { automate: 'scripte', options: { autoCoupe: true, garde: true, dehors: true } },
   naif: { automate: 'naif' }, aleatoire: { automate: 'aleatoire' }, inerte: { automate: 'inerte' },
   expert: { automate: 'expert', horizon: 10 }, novice: { automate: 'expert', horizon: 1 },
 });
@@ -174,14 +191,16 @@ const hors = (i, L) => { const dx = i % L - ZONE.cx, dy = ((i / L) | 0) - ZONE.c
 /**
  * Joue une partie du Dédale (le lieu seul, graine `graine`) par la variante `variante`, sur les données `donnees` de
  * l'essai (DONNEES_BASE par défaut ; `lieu` : d'autres données de départ, pour les essais), jusqu'à l'issue ou à la fin
- * du lieu + 10 tics (`duree` pour l'abréger) ; `politique` : la fabrique du Scripté (scripteDedale par défaut). Rend sa
- * ligne (voir l'en-tête).
+ * du lieu + 10 tics (`duree` pour l'abréger) ; `politique` : la fabrique du Scripté (scripteDedale par défaut) ; `brut`
+ * (lot L2D) : `lieu` est joué tel quel, sans les données d'essai (les variantes de la sonde, tools/sondes/dedale-l2.mjs).
+ * Rend sa ligne (voir l'en-tête).
  */
-export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = null, duree = null, politique = null }) {
+export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = null, duree = null, politique = null, brut = false }) {
   if (!(Number.isInteger(graine) && graine >= 1)) throw new RangeError(`Le dédale : graine ${graine} (un entier ≥ 1)`);
   if (!Object.hasOwn(VARIANTES, variante)) throw new RangeError(`Le dédale : variante ${variante} (${Object.keys(VARIANTES).join(', ')})`);
   const t0 = performance.now(), V = VARIANTES[variante];
-  const dn = { ...DONNEES_BASE, ...donnees }, source = donneesEssai(lieu ?? lieuDedale(), dn);
+  if (brut && lieu === null) throw new RangeError('Le dédale : brut sans lieu');
+  const dn = { ...DONNEES_BASE, ...donnees }, source = brut ? structuredClone(lieu) : donneesEssai(lieu ?? lieuDedale(), dn);
   const fin = source.fin, tics = duree ?? fin + 10;
   if (!(Number.isInteger(tics) && tics >= 1)) throw new RangeError(`Le dédale : durée ${duree}`);
   const A = automateDe(V, graine, politique);
@@ -192,6 +211,7 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
   const releverMatiere = () => { for (let k = 0; k < m0.length; k++) ecartMax = Math.max(ecartMax, Math.abs(matiere(monde, k) - m0[k]) / Math.max(1, Math.abs(m0[k]))); };
   const cumulCoeur = () => org.etat.cumul.coeur[0];
   let ticGagne = null, ticSortie = null, avanceMax = 0, tic100 = null, premierPas = null, pas = 0, ticTenuG3 = null;
+  const culsDeSac = { b1: null, b2: null, b1Fin: false, b2Fin: false };
   let rayon2Max = hors(H0.cellule, L), mort = null, coeursMax = 0, prelevePas = null, coeursFenetre = 0, cumulSortie = null;
   const tresor = [], prelevement = [], commandes = {};
   let premiereCommande = null, derniere = null;
@@ -226,6 +246,8 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
       if (ticTenuG3 === null && org.n > 0 && gisementTenu(monde, org, G3 + 1)) ticTenuG3 = tic;
     }
     if (tic % 60 === 0) {
+      // (lot L2D) b1 et b2, gisements 1 et 2 : gisementTenu lit le numéro de ligne + 1
+      for (const [k, g] of CULS_DE_SAC) { const t = org.n > 0 && gisementTenu(monde, org, g + 1); if (t && culsDeSac[k] === null) culsDeSac[k] = tic; culsDeSac[`${k}Fin`] = t; }
       const c = cumulCoeur();
       tresor.push(H === null ? null : H.tresor[0]); prelevement.push(c - cumulPouls); cumulPouls = c;
     }
@@ -268,7 +290,7 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
     avance: { max: avanceMax, tic100 },
     deplacer: { premiereCommande, premierPas, pas, commandes: commandes.deplacerCoeur ?? 0 },
     tresor, prelevement, traversee,
-    coeurDepart: { rayon2Max, sortie: ticSortie, mort }, coeursMax, g3: { ticTenu: ticTenuG3 },
+    coeurDepart: { rayon2Max, sortie: ticSortie, mort }, coeursMax, g3: { ticTenu: ticTenuG3 }, culsDeSac, fin,
     commandes, cellulesFin: org.n, empreinteFin: empreintePartie(P), matiere: { ecartMax },
   };
   ligne.secondes = +((performance.now() - t0) / 1000).toFixed(2);
@@ -352,6 +374,34 @@ export function verdictDedale(lignes) {
   return { passe: manques.length === 0, tient, juges, absents, manques, detail };
 }
 
+/**
+ * Le seuil d'adoption d'une variante du Dédale (décision 112 e ; voir l'en-tête), sur les graines 1 à 10 : { tient (null si
+ * une variante manque), conditions : { victoires, fenetre, r, sansDeplacer, autoCoupe, novice, culsDeSac } (chacune
+ * { valeur, tient }), absents }. RangeError sans les graines 1 à 10 du Scripté complet.
+ */
+export function seuilL2d(lignes) {
+  const C = graines(lignes, deVariante('complet'), GRAINES_LIVRAISON, 'complet');
+  if (C === null) throw new RangeError('Le dédale : il faut les graines 1 à 10 du Scripté complet (décision 112 e)');
+  const fin = C[0].fin ?? 7200, tv = C.filter(l => gagne(l) && l.ticGagne < fin).map(l => l.ticGagne), conditions = {}, absents = [];
+  conditions.victoires = { valeur: tv.length, tient: tv.length === C.length };
+  const fm = tv.length ? mediane(tv) / fin : null;
+  conditions.fenetre = { valeur: fm, tient: fm !== null && fm >= FENETRE_L2D[0] - 1e-12 && fm <= FENETRE_L2D[1] + 1e-12 };
+  const r = somme(C.map(rDe)) / C.length;
+  conditions.r = { valeur: r, tient: r >= R_L2D - 1e-12 };
+  for (const v of ['sansDeplacer', 'autoCoupe']) {
+    const L = graines(lignes, deVariante(v), GRAINES_LIVRAISON, v);
+    if (L === null) { absents.push(v); conditions[v] = { valeur: null, tient: null }; continue; }
+    const s = L.filter(l => l.coeurDepart.sortie !== null || gagne(l)).map(l => l.graine);
+    conditions[v] = { valeur: s, tient: s.length === 0 };
+  }
+  const A = graines(lignes, deArene, GRAINES_LIVRAISON, 'arène, novice privé');
+  if (A === null) { absents.push('novice'); conditions.novice = { valeur: null, tient: null }; } else { const s = A.filter(l => l.gagne).map(l => l.graine); conditions.novice = { valeur: s, tient: s.length === 0 }; }
+  const cds = C.filter(l => l.culsDeSac && (l.culsDeSac.b1 !== null || l.culsDeSac.b2 !== null)).length;
+  conditions.culsDeSac = { valeur: cds, tient: cds >= CULS_DE_SAC_L2D };
+  const t = Object.values(conditions).map(c => c.tient);
+  return { tient: t.includes(false) ? false : t.includes(null) ? null : true, conditions, absents };
+}
+
 // --------------------------------------------------------------------------------------------- leviers
 
 const memesDonnees = (a, b) => a.brecheC === b.brecheC && a.richesseG3 === b.richesseG3 && a.relais === b.relais;
@@ -388,7 +438,7 @@ export function prochainEssai(essais) {
   if (q !== undefined) {
     const c = { ...d, relais: q };
     if (joue(c)) return { action: 'echec', raison: `${pourquoi} : levier 5, valeur déjà jouée` };
-    return { action: 'essai', levier: '5', donnees: c, raison: `${pourquoi} : trois relais sur le chemin (pas 40, 75, 140), ${q} S chacun` };
+    return { action: 'essai', levier: '5', donnees: c, raison: `${pourquoi} : les trois relais du chemin (pas 41, 76, 109), ${q} S chacun` };
   }
   return { action: 'directeur', levier: '3 (directeur)', raison: `${pourquoi} après les leviers de données : levier 3, le prix d'un pas du cœur de 2 S à 1,5 S (règle, PRIX_PAS_COEUR de coeur.js)` };
 }
@@ -410,7 +460,7 @@ function principal(args) {
     const fichiers = args.slice(args.indexOf('--verdict') + 1).filter(a => !a.startsWith('--'));
     if (!fichiers.length) throw new RefusVerif('Le dédale : --verdict attend au moins un relevé');
     const lignes = fichiers.flatMap(lireReleve), v = verdictDedale(lignes);
-    console.log(JSON.stringify({ donnees: lignes.find(l => l.donnees)?.donnees ?? null, parties: lignes.length, ...v }));
+    console.log(JSON.stringify({ donnees: lignes.find(l => l.donnees)?.donnees ?? null, parties: lignes.length, ...v, seuil112: seuilL2d(lignes) }));
     return v.passe ? 0 : 1;
   }
   if (args.includes('--prochain')) {

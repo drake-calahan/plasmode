@@ -7,7 +7,9 @@
 //   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
 //   2). Une mutation à la fois : son motif, unique dans son fichier, est remplacé ; les essais nommés tournent (node
 //   --test, dans la copie ; une option --test-name-pattern restreint un fichier long à son essai) ; le fichier est rendu
-//   à son texte d'avant. Rend, par mutation, le nombre d'essais et d'échecs, et `prise` (au moins un échec).
+//   à son texte d'avant, et src/logique/coeur.js aussi (lot L2D, m1 de contre-l2r.md : sous F8, l'essai qui attend le
+//   refus du dépôt faisait écrire le prix 1 dans la copie, qui restait au prix 1 pour les mutations suivantes) ; chaque
+//   ligne nomme les fichiers rendus (`rendus`). Rend, par mutation, le nombre d'essais et d'échecs, et `prise` (au moins un échec).
 //   --verifier : sans rien changer, compte chaque motif dans son fichier (1 attendu) ; code 1 si un motif manque ou se
 //   répète. Code 1 aussi si une mutation survit.
 import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
@@ -46,7 +48,9 @@ const MUTATIONS = [
   // verif-dedale (D5, levier 5)
   ['D5', 'durée de la fenêtre de r : la forme d\'avant', V, 'secondes = (finLecture - premierPas - 1) / 10', 'secondes = (finT - premierPas) / 10', TV],
   ['V1', 'levier 5 jamais proposé', V, '  const q = RELAIS_LEVIER_5.find(x => x > d.relais);', '  const q = undefined;', TV],
-  ['V2', 'relais 9 hors du pas 140, en (92, 63)', V, 'Object.freeze([9, 92, 61])', 'Object.freeze([9, 92, 63])', TV],
+  // (lot L2D : les relais au lieu, aux pas 41, 76, 109 ; forme d'avant : 'relais 9 hors du pas 140, en (92, 63)', motif
+  // 'Object.freeze([9, 92, 61])', remplacement 'Object.freeze([9, 92, 63])')
+  ['V2', 'relais 9 hors du pas 109, en (71, 34)', V, 'Object.freeze([9, 71, 32])', 'Object.freeze([9, 71, 34])', TV],
   ['V3', 'memesDonnees sans relais', V, '&& a.relais === b.relais', '', TV],
 ];
 
@@ -68,20 +72,22 @@ if (opts.seules && liste.length !== opts.seules.length) usage();
 
 let code = 0;
 const compte = (s, a) => s.split(a).length - 1;
+const GARDES = ['src/logique/coeur.js'];
 for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
   const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  const rendus = [...new Set([fichier, ...GARDES])], textes = new Map(rendus.map(f => [f, readFileSync(join(R, f), 'utf8')]));
   if (opts.verifier || n !== 1) {
     if (n !== 1) code = 1;
-    const l = { id, nom, fichier, essais, motifs: n };
+    const l = { id, nom, fichier, essais, motifs: n, rendus };
     console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}`);
     continue;
   }
   writeFileSync(p, avant.replace(motif, remplacement));
   let r;
   try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 600000 }); }
-  finally { writeFileSync(p, avant); }
+  finally { for (const [f, t] of textes) writeFileSync(join(R, f), t); }
   const lu = k => { const m = new RegExp(`^# ${k} (\\d+)$`, 'm').exec(r.stdout ?? ''); return m ? Number(m[1]) : -1; };
-  const echecs = lu('fail'), l = { id, nom, fichier, essais, motifs: 1, tests: lu('tests'), echecs, prise: echecs > 0, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  const echecs = lu('fail'), l = { id, nom, fichier, essais, motifs: 1, rendus, tests: lu('tests'), echecs, prise: echecs > 0, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
   if (!l.prise) code = 1;
   console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${l.prise ? 'prise' : 'SURVIT'}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
 }
