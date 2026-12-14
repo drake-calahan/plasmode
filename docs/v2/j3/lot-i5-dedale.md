@@ -5,8 +5,8 @@ e758df9 (la contre-épreuve de L2, tâche 4). Ce lot ne touche que l'interface d
 lieu (`src/logique/` et `src/logique/lieux/dedale.json` inchangés ; `git diff e758df9 -- src/logique` est vide).
 
 **En bref.**
-- Le dédale a ses textes : la page du jour 13, cinq apartés et quatre conseils, une ligne de fin par cause, l'aide de
-  Déplacer le cœur. Ils sont écrits dans `src/interface/textes/acte2.js`, chacun sur une ligne de table. Ce sont des
+- Le dédale a ses textes : la page du jour 13, cinq apartés et quatre conseils (cinq depuis la reprise : le site mûr, § 10),
+  une ligne de fin par cause, l'aide de Déplacer le cœur. Ils sont écrits dans `src/interface/textes/acte2.js`, chacun sur une ligne de table. Ce sont des
   **propositions** au directeur (décision 44, § 7).
 - `CAMPAGNE` (`textes/campagne.js`) porte les six lieux de l'acte II ; seul Le dédale a sa page.
 - Le carnet de l'acte II (`creerCarnetActe2`) sort chaque ligne une fois, à son événement. Sur 30 parties du Scripté
@@ -53,6 +53,7 @@ d'ancrage mesuré sur les parties du Scripté, et les soumet au directeur avant 
 | dedale.culDeSac.conseil | conseil | Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter]. | idem |
 | dedale.rendu.aparte | aparté | Elle a retiré une branche. Là où elle est passée, elle ne repousse pas. | premier `retracte` du joueur |
 | dedale.rendu.conseil | conseil | Une branche rendue laisse sa trace : tes pointes n'y repoussent pas de sitôt. La lentille Traces la montre. | idem |
+| dedale.siteMur (reprise, § 10) | conseil | Un site de ton corps est mûr. Touche-le : sa feuille montre ce qu'il peut devenir. Touche une carte, puis [Confirmer]. | premier `siteMur` du joueur (§ 4.4 : `siteMur`) |
 | dedale.gagne | aparté | Son premier cœur a passé le dernier cercle. | `lieuGagne` |
 | dedale.perdu | aparté | Son premier cœur n'a pas passé le dernier cercle. | `lieuPerdu` |
 
@@ -216,7 +217,9 @@ Après le code : `nice -n 19 node --test --test-concurrency=2` sur `carnet-acte2
 | suite complète | voir § 9 | `nice -n 19 npm test` |
 
 Pas de navigateur au conteneur dans ce lot : le chemin de `principal.js` (chargement de dedale.json, carnet de l'acte II
-à l'écran, cartes, aide) n'est pas joué dans une page. Aucune capture n'est prise (§ 8).
+à l'écran, cartes, aide) n'est pas joué dans une page. Aucune capture n'est prise (§ 8). *(Corrigé à la reprise, § 10.3 :
+le conteneur a le Chromium sans tête de `tools/conteneur.mjs`, mais une lecture de la page y a pris de 35 s à plus de 2 min
+sous charge ; le chemin reste au banc.)*
 
 ## 7. Au directeur
 
@@ -265,3 +268,113 @@ Pas de navigateur au conteneur dans ce lot : le chemin de `principal.js` (charge
   tools/verif-j3.mjs --taches` : ok, aucune violation, « aucune contre-épreuve inscrite » en attente) ;
   `docs/v2/j3/batteries/budget.md` (ligne I5-dédale : aucun run, 0 heure-cœur au plafond ; travail local d'environ 0,9
   heure-cœur, dont 0,83 pour la suite complète).
+
+## 10. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j3/contre-i5-dedale.md` (9f2c84d, verdict « non tenu » : deux majeurs, D1 et D2, et deux
+mineurs, m1 et m2). Chaque défaut est rejoué, puis corrigé à la racine (l'essai d'abord, vu en échec, commis seul) ou porté
+au directeur. Base de la reprise : j3 = 9f2c84d. Aucune donnée de lieu ni aucune règle de `src/logique/` ne change
+(`git diff 9f2c84d -- src/logique` est vide).
+
+### 10.1 Commits
+
+| Commit | Contenu |
+|---|---|
+| 2ef0523 | essais seuls (D1, D2) : `tests/carnet-acte2.test.mjs` (4) et (5), fumée de `mutations-i5d` à M11 ; formes d'avant citées |
+| 92971a5 | code (D1) : le conseil `dedale.siteMur` (`textes/acte2.js`), son ancrage (`carnet.js`), la sonde du carnet ; `mutations-i5d` M10 et M11 |
+| 9696ad2 | essai seul (m1) : `tests/page-acte2.test.mjs` (5), fumée de `mutations-i5d` à M12 ; forme d'avant citée |
+| 786f9f7 | code (m1) : `sauvegardeLieu` (`src/jeu/page.js`), lue par `principal.js` ; `mutations-i5d` M12 |
+| (ce commit) | ce rapport, `criteres.json` et `.md` (J3-97 à J3-99), `taches.md` (ligne d'I5-dédale) |
+
+Vus en échec avant le code :
+- à 2ef0523, `nice -n 19 node --test --test-concurrency=1 tests/carnet-acte2.test.mjs` donne 6 sur 8. L'essai (4) échoue :
+  la liste des conseils n'a pas `'dedale.siteMur'`. L'essai (5) échoue aussi : à la graine 1, la ligne du site mûr ne sort
+  pas. La fumée de `mutations-i5d` donne 0 sur 1 (`'M10'` et `'M11'` manquent) ;
+- à 9696ad2, `tests/page-acte2.test.mjs` donne 4 sur 5. L'essai (5) échoue (AssertionError : `page.js` n'exporte pas
+  `sauvegardeLieu`). La fumée donne 0 sur 1 (`'M12'` manque).
+
+### 10.2 Les défauts
+
+| Défaut | Rejoué | Correction | Preuve |
+|---|---|---|---|
+| **D1** (majeur) : `siteMur` sans ligne au Dédale | `i5d2/mur.mjs` (bloc-notes) : premier `siteMur` du joueur, sur les 30 parties du Scripté (graines 1 à 10, trois variantes). Il vient dans 29 parties sur 30 (pas à la graine 9 autoCoupe). En complet, il vient aux tics 2 459, 3 779, 2 519, 3 659, 2 399, 2 579, 3 539, 2 639, 3 779 et 2 519, comme la contre-épreuve l'a relevé. Ses cartes : Citerne seule dans les 29 parties. Avant la reprise, `grep -rn siteMur src/interface` ne trouve rien. | Un **conseil** `dedale.siteMur` (voix de l'instinct ; un aparté ne peut pas dire « site », qui est dans `INTERDITS_CARNET`) : « Un site de ton corps est mûr. Touche-le : sa feuille montre ce qu'il peut devenir. Touche une carte, puis [Confirmer]. » Il décrit les trois touchers de vouer du lot I3 (`controle.js`). Ancrage : le premier `siteMur` du joueur (a3 = 1 ; la trame ne range que ceux de l'organisme 1). C'est une **proposition** au directeur (décision 44, § 10.4). | carnet-acte2 (4) : trame fabriquée, une fois, pas pour un autre organisme ; texte au lexique. (5) : graine 1 complet, 5 lignes ; graine 2, 9 ; graine 1 autoCoupe, 6 ; premier `siteMur` aux tics 2 459, 3 779 et 2 579. La sonde donne 30 parties conformes sur 30 ; la ligne sort dans 29 (§ 10.3). M11 (ancrage hors du joueur) est prise : (4) et (5) échouent |
+| **D2** (majeur) : `page()` sans essai | M10 = C3 de la contre-épreuve (`pageOuverte = { jour: Number(jour), temps };` devient `void ({ jour: Number(jour), temps });`). Elle survivait à 9f2c84d (contre-épreuve, § 4 : 0 échec sur 91). Je ne l'ai pas rejouée sur l'ancien code. | Les essais seuls, car le code était juste. carnet-acte2 (4) : `page()` vaut `{ jour: 13, temps: 1 }` après b2, et de même après b1. Il vaut null après G3, sans événement, et pour b2 atteint par un autre organisme. Le premier cul-de-sac date la page, et `page()` rend une copie. (5) : `page13` vaut null à la graine 1 complet, 5 159 (515,9 s) à la graine 2 complet, et 4 039 à la graine 1 autoCoupe ; il est égal au tic du cul-de-sac. | M10 est prise, avec 2 échecs : carnet-acte2 (4) et (5) |
+| **m1** (mineur) : `principal.js` sans essai, C7 survit | C7 : `sauverLieu = sauverPeriodique && !acteII;` remplacé par `sauverLieu = sauverPeriodique;`. Il survivait (contre-épreuve). | La règle passe dans `page.js` : `sauvegardeLieu(r)` (acte I oui, acte II non ; Choix C5). `principal.js` la lit : `sauveLieu`, `sauverLieu` ; la page cachée aussi. page-acte2 (5) éprouve la règle sur les dix rangs, et la lecture qu'en fait `principal.js` (son texte). | M12 (la règle gardée à l'acte II) est prise : page-acte2 (5). La mutation C7, rejouée sur la nouvelle ligne (`sauverLieu = sauverPeriodique;`) dans une copie jetable, est prise aussi : page-acte2 (5), 1 échec. La page elle-même (carte de titre, carnet à l'écran, carte de fin, aide) reste au banc : voir § 10.3 |
+| **m2** (mineur) : l'aide n'écrit que Déplacer le cœur | `aideGestes([...notions, ...aides])` de dedale.json : l'aide de l'acte I, plus `deplacerCoeur`. | Rien n'est écrit en silence : c'est un point au directeur (§ 10.4, point R2). | — |
+
+Mutations, rejouées sur une copie jetable de 786f9f7 (`git worktree add --detach`, retirée ensuite) avec
+`nice -n 19 node tools/sondes/mutations-i5d.mjs <copie>` : **12 sur 12 prises**, M1 à M9 comme au § 4.2, plus M10, M11 et
+M12. `git status --short` de la copie est vide après la passe. La passe de M1 à M11, à 92971a5, a pris 52 s, sous charge.
+
+### 10.3 Mesures de la reprise (conteneur, `nice -n 19`, sous charge)
+
+- **Sonde du carnet** : `nice -n 19 node tools/sondes/carnet-dedale-i5.mjs --graines 1-10` (2 min 17 s). 30 parties,
+  10 gagnées, 20 perdues, **30 conformes**, page13 : 21. Lignes : debut 30, faim 30, marche 10, **siteMur 29**,
+  culDeSac 21, rendu 12, gagne 10, perdu 20. La graine 9 autoCoupe perd au tic 4 183 sans site mûr.
+- **Le chemin de la page au conteneur (m1)** : j'ai tenté de le jouer par `tools/conteneur.mjs` (Chromium sans tête, rendu
+  logiciel), avec un script qui lisait la carte de titre, l'aide, le carnet au bas du disque, la carte de fin et la base
+  IndexedDB. Une sonde de deux lectures donne ceci :
+  - en 1 280 × 720 : `location.href` en 52,9 s, `__v2.campagne()` 41 s plus tard ;
+  - en 400 × 300 : 35,7 s, puis 128 s.
+
+  Le chemin entier demande environ 400 lectures. Il est hors de portée ici, sous charge, et le script n'est pas versé au
+  dépôt, car il n'a pas été joué jusqu'au bout. La carte de titre, le carnet à l'écran, la carte de fin et l'aide restent
+  au banc (B1), avec la commande `?banc&lieu=dedale&graine=2&automate=scripte`, et la carte de titre par le bloc de
+  l'acte II en session (`recharger('titre')`). La règle de sauvegarde est désormais éprouvée sous Node (§ 10.2). Le
+  § 6 de ce rapport disait « pas de navigateur au conteneur » : c'est faux. Le navigateur y est, mais trop lent pour ce
+  chemin.
+
+### 10.4 Au directeur (reprise)
+
+- **R1. Le conseil du site mûr (D1, décision 44).** Le texte est au § 1.2 et dans `LIGNES_ACTE_II`. Il est mesuré au
+  § 10.3 : 29 parties sur 30. Est-il adopté ? Deux Choix l'accompagnent :
+  - (a) un conseil, et pas un aparté : la voix du carnet n'emploie pas « site » ;
+  - (b) l'ancrage est le premier `siteMur` du joueur, que ses cartes aient leur notion ouverte ou non. Au Dédale, les 29
+    premiers sites mûrs n'offrent que Citerne, et la notion `citerne` y est ouverte. Un lieu où une carte offerte aurait sa
+    notion fermée devrait conditionner l'ancrage (les cartes sont en a2).
+
+  La ligne est propre au lieu (`dedale.siteMur`), comme les autres. Le point 8 du § 7 (des lignes communes à l'acte II,
+  ou une par lieu) vaut aussi pour elle.
+- **R2. Les gestes de l'aide de l'acte II (m2).** Le Dédale ouvre `retenue`, `citerne`, `troc`, `pacte`, `sphincter`,
+  `relais` et `soin`, mais leurs gestes ne sont pas écrits. Le cahier les donne comme notions neuves d'autres lieux (§ 1
+  du cahier du J3, table de l'acte II) :
+  - Carmin : Retenue, Citerne ;
+  - Mer de sel : Troc, Pacte ;
+  - La fièvre : Sphincter ;
+  - Trois cœurs : Cœur relais, soin.
+
+  Le commentaire d'`AIDE_GESTES_ACTE_II` (« à l'I5 du premier lieu qui les sert ») se lit donc : à l'I5 de ces lieux. Au
+  Dédale, joué seul au banc avant eux, plusieurs de ces gestes ne servent pas :
+  - la Retenue : aucun gisement de dedale.json ne porte de colonie ;
+  - le Troc et le Pacte : `rivales` est vide ;
+  - le Sphincter et le relais : aucun premier site mûr ne les offre sur les 30 parties.
+
+  Vouer (la Citerne) et le soin servent. Le conseil R1 dit le geste de vouer.
+
+  *Proposition* : garder l'ordre du cahier (chaque geste à l'I5 du lieu qui introduit sa notion). Sinon, écrire dès
+  maintenant à I5-dédale l'aide de vouer et celle de [Nourrir d'abord]. Je n'en écris aucune sans décision.
+- **R3. Le chemin de la page (m1)** : au banc B1 (§ 10.3). La règle de sauvegarde (Choix C5) est désormais dans
+  `page.js`.
+
+### 10.5 Suite complète, vérificateur, registres
+
+- `nice -n 19 npm test` à 786f9f7 (les registres ont été modifiés pendant la passe ; `tests/criteres-j3.test.mjs` et
+  `tests/verif-j3.test.mjs`, qui les lisent, ont été rejoués ensuite sur leur état final : 30 sur 30) : 2 165 essais, 2 159 réussis, 6 en échec,
+  exactement les six de la dette (18 min 30 s, sous charge) :
+  - 440 (coupe de tronc contournée) et 441 (vraie boucle) ;
+  - 558 (exploration clairsemée) ;
+  - 560 et 561 (famines du tiers lointain) ;
+  - 2036 (« trésor : à deux nutriments … base de non-régression prise à 05807ab »).
+
+  Le compte : 2 164 (§ 9) + 1 (page-acte2 (5)). Les assertions ajoutées à carnet-acte2 (4) et (5) ne font aucun essai de
+  plus.
+- `nice -n 19 npm run verifier` : code 0. Il écrit « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à
+  jour », « recalages : 1 lieu livré, 0 clé changée, toutes inscrites » et « vérification : 223 fichiers, syntaxe
+  correcte ».
+- Registres :
+  - `docs/v2/j3/criteres.json` : J3-97, J3-98 et J3-99 restent « en cours », valeur complétée, commit 786f9f7. La table
+    est rendue par `node tools/verif-j3.mjs --criteres-md`, et `--registre` répond ok, 114 critères ;
+  - `docs/v2/j3/taches.md` : ligne d'I5-dédale (corrections, mutations, verdict). `node tools/verif-j3.mjs --taches`
+    répond ok, aucune violation. Seconde contre-épreuve attendue.
+- Aucun run de CI demandé. Aucune poussée vers essais/** ni batteries/**.
+
