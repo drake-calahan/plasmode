@@ -89,7 +89,8 @@ Les étapes, dans l'ordre du § 3.5 :
 `plafond-empreintes.mjs` mis de côté) :
 
 - `tests/politique-dedale.test.mjs` : « Cannot find module …/src/interface/automates/politique-dedale.js » ;
-- `tests/verif-dedale.test.mjs` : 3 échecs sur 13 — (3) « Le dédale : le Scripté (…) vient de la tâche 2 du lot L2 ;
+- `tests/verif-dedale.test.mjs` : 3 échecs sur 13 (erratum du lot L2R, m4 de contre-l2-2.md : 13 entrées de la passe sur
+  les deux fichiers ensemble ; `tests/verif-dedale.test.mjs` compte 12 essais à 606a9ee, `grep -c "^test("`) — (3) « Le dédale : le Scripté (…) vient de la tâche 2 du lot L2 ;
   les variantes complet, sansDeplacer et autoCoupe attendent », (6) la ligne de commande (code 2 au lieu de 0), et le
   fichier joint ; (7) (m1) passe : il éprouve l'outil de la tâche 1, déjà juste (§ 4 E6) ;
 - fumée de la sonde : « Cannot find module …/tools/sondes/dedale-l2.mjs ».
@@ -206,7 +207,9 @@ Lecture :
   Il faut du sucre **sur le chemin** : trois relais de 299 S portent le front au-delà de 100 pas dans les 10 graines,
   plus riches (897 S) jusqu'à 151 pas (le premier pas hors du disque) dans 7 graines sur 10 avec G3 dedans.
 - **Le cœur.** Même quand le front sort, le cœur ne suit pas : son rayon ne dépasse jamais 33,1 (disque 42), son trésor
-  aux fins de pouls ne passe pas 14,7 S, et r reste sous 0,21 S/s (J3-74 en veut 0,4). Le pas coûte 2 S au trésor ; le
+  aux fins de pouls ne passe pas 14,7 S, et r reste sous 0,21 S/s (J3-74 en veut 0,4) — erratum du lot L2R (m5 de
+  contre-l2-2.md) : les **médianes** du tableau ; partie par partie, relaisTriple passe 0,21 aux graines 3, 6, 7 et 9 (au
+  plus 0,2529, graine 9), toujours loin sous 0,4. Le pas coûte 2 S au trésor ; le
   cœur garde au plus ce que sa garde lui laisse, et le Scripté n'a pas le droit de `regler { garde }` (§ 3.5, Choix,
   J3-74). La traversée bute donc sur une règle, pas sur la politique.
 - G3 n'est jamais atteint sur la base (en (110, 72), hors du disque : 48² + 10² = 2 404 > 42²) : le levier 2 (sa
