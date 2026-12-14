@@ -21,11 +21,11 @@ import { PHASE_RIVALES } from '../src/logique/rivales/rivale.js';
 import { satisfactionAttendue } from './aides/troc.mjs';
 
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
-function lieu({ souche = 2, retenue = undefined } = {}) {
+function lieu({ souche = 2, retenue = undefined, colonieSous = { capacite: 120, taux1000: 150 } } = {}) {
   const d = lireJSON('eveil');
   d.nom = 'essaiRetenue'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
-  d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
+  d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: colonieSous });
   d.notions = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue'];
   d.aides = ['rendre', 'garde', 'exprimer'];
   d.lentilles = ['flux', 'solidite', 'besoins'];
@@ -80,4 +80,30 @@ test('décision 116 (b) : un cran donné par le lieu (rivales[].retenue) vaut po
     const m = lieu({ souche, retenue });
     jouer(m, 1200, ({ tic, apres }) => { for (const c of apres) assert.equal(c, attendu, `souche ${souche}, retenue ${retenue}, tic ${tic}`); });
   }
+});
+
+// Ajouté après le code, sur la mutation R3 de tools/sondes/mutations-r6.mjs (« à chaque décision et non une fois par
+// pouls »), qui survivait : dans le lieu ci-dessus, la satisfaction en P d'Azur ne passe jamais sous 0,5 (sonde
+// retenue-azur-r6, graines 1 à 10 : minimum 0,517), le cran voulu ne change pas et rien ne distingue une règle jouée à
+// chaque décision. Sous la colonie pauvre (capacité 2, taux 5 ‰), la satisfaction passe sous 0,5 vers le tic 1 560 et
+// le cran voulu bascule : les deux branches de la règle jouent, et une bascule tombe entre deux premières décisions.
+test('décision 116 (b), colonie pauvre sous Azur : les deux crans voulus jouent, chacun à la première décision du pouls seulement', () => {
+  const m = lieu({ colonieSous: { capacite: 2, taux1000: 5 } }), per = m.organismes[2].P.periodePouls;
+  let commandes = 0, refus = 0;
+  const voulus = new Set(), poses = new Set();
+  jouer(m, 3000, ({ tic, avant, apres, lignes, r, evs }) => {
+    refus += evs.filter(e => e.type === 'refus' && e.commande === 'retenue').length;
+    const changees = apres.map((c, a) => (c !== avant[a] ? a : -1)).filter(a => a >= 0);
+    if (tic % per !== PHASE_RIVALES) { assert.equal(changees.length, 0, `tic ${tic} : aucun réglage hors de la première décision du pouls`); return; }
+    const voulu = satisfactionAttendue(m, r, 1) < 0.5 ? 2 : 1;
+    voulus.add(voulu);
+    const aRegler = lignes.map((n, a) => (gisementRevele(m, n + 1, r) && avant[a] !== voulu ? a : -1)).filter(a => a >= 0);
+    assert.ok(changees.length <= 1, `tic ${tic} : une commande au plus`);
+    if (aRegler.length === 0) assert.equal(changees.length, 0, `tic ${tic} : rien à régler`);
+    else { assert.deepEqual(changees, [aRegler[0]], `tic ${tic} : la première colonie révélée à régler`); assert.equal(apres[aRegler[0]], voulu); poses.add(voulu); commandes++; }
+  });
+  assert.equal(refus, 0, 'aucune commande retenue refusée');
+  assert.deepEqual([...voulus].sort(), [1, 2], 'les deux crans voulus');
+  assert.deepEqual([...poses].sort(), [1, 2], 'Piller et Récolter posés par la règle');
+  assert.ok(commandes >= 3, `au moins trois réglages (${commandes})`);
 });
