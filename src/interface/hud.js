@@ -1567,7 +1567,10 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.question = garder ? questionGardee(t.question, vue, e.question) : questionDe(vue, e.question);
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   m.carnet = null;
-  if (ligne && typeof ligne.texte === 'string') {
+  // (lot U1b, U1-6 ; audit D9, § 3.6) sous u1, la ligne ne passe ni sous une feuille ouverte ni sur la toile au-dessus
+  // d'elle : elle se tait tant qu'une feuille ou une question est ouverte (son temps court ; Choix, rapport du lot u1b)
+  const tue = d.u1 === true && (!!e.feuille || !!e.question);
+  if (ligne && typeof ligne.texte === 'string' && !tue) {
     const c = t.carnet;
     placeCarnet(d, e, c.place);
     c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
