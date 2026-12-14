@@ -1575,3 +1575,25 @@ test('fumée : tools/sondes/retenue-azur-r6.mjs --colonie 2,5 joue la colonie pa
   assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--colonie', '2']).status, 2);
   assert.equal(noeud(['tools/sondes/retenue-azur-r6.mjs', '--colonie', 'a,b']).status, 2);
 });
+
+// Lot R6, corrections après contre-épreuve (contre-r6.md, m1 ; décision 102 d, satisfaction_k d'un organisme pour k = S,
+// au directeur) : la sonde dont lot-r6.md § 8 cite les chiffres (tools/sondes/satisfaction-s-r6.mjs : la satisfaction en
+// S du joueur et d'Azur dans le lieu de tests/retenue-azur.test.mjs, sous deux lectures, et v_S de chacune). Une graine,
+// 120 tics. Mutations qui doivent faire échouer l'essai : un script absent ; une ligne d'organisme ou de bilan perdue ;
+// les comptes de v_S qui ne somment pas aux pouls ; un usage faux accepté.
+test('fumée : tools/sondes/satisfaction-s-r6.mjs (lot R6, m1) rend, par graine, une ligne pour le joueur et pour Azur, puis un bilan par organisme', () => {
+  const r = noeud(['tools/sondes/satisfaction-s-r6.mjs', '--graines', '1-1', '--tics', '120', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => [x.bilan === true, x.org]), [[false, 1], [false, 2], [true, 1], [true, 2]]);
+  for (const x of l) {
+    assert.equal(x.pouls, 2, 'deux premières décisions du pouls d\'Azur en 120 tics (tics 2 et 62)');
+    for (const c of ['aMoy', 'aSous', 'bMoy', 'bSous', 'differents']) assert.equal(typeof x[c], 'number', c);
+    for (const c of ['vA', 'vB']) { assert.equal(x[c].length, 3, c); assert.equal(x[c][0] + x[c][1] + x[c][2], x.pouls, `${c} somme aux pouls`); }
+    assert.ok(x.aSous >= 0 && x.aSous <= 1 && x.bSous >= 0 && x.bSous <= 1);
+  }
+  assert.equal(l[0].graine, 1); assert.equal(l[2].graines, 1);
+  assert.equal(noeud(['tools/sondes/satisfaction-s-r6.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/sondes/satisfaction-s-r6.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/satisfaction-s-r6.mjs', '--tics', '0']).status, 2);
+});
