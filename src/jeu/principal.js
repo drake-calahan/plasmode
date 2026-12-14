@@ -298,8 +298,9 @@ async function demarrer() {
   // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
   const carnet = J2 && rangJ2 > 0 ? (() => {
     const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: LIEUX_CAMPAGNE[rangJ2] }), ctx = { notions };
-    return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), fin() {} };
-  })() : creerCarnet({ memoire: memoireLocale() });
+    // (lot L2-5, 119 c) page() : la page du lieu ouverte par son événement (le carnet de l'acte I n'en a pas : null)
+    return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), fin() {} };
+  })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null });
   let enJeu = BANC && !CARTES, finMontree = false;
   const hud = creerHud({
     document, racine, controle, toiles: [toile, toile2d],
@@ -551,6 +552,8 @@ async function demarrer() {
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
+      // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve »
+      ecranJ2.carnet({ rang: rangJ2, page: carnet.page() });
     }
     return tl;
   }

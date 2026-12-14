@@ -18,8 +18,8 @@ import { couchesJ2, couchesActe2, largeurTexte } from './lentilles.js';
 import { versEcranDans } from './camera.js';
 import { bouton as texteBouton, PIOCHE, AIDE_TITRE } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
-import { titreLieu, CAMPAGNE } from './textes/campagne.js';
-import { ISSUES_ACTE_II, ligneIssue, aideGestes } from './textes/acte2.js';
+import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
+import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II } from './textes/acte2.js';
 
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
@@ -37,6 +37,18 @@ export function carteFinLieuModele(carte) {
   if (l !== null) lignes.push(l);
   return { titre, lignes };
 }
+/**
+ * (Lot L2-5, décision 119 c) Le modèle du bouton du carnet : `{ montre, marque }`. Montré dans un lieu de l'acte II qui a
+ * sa page (CAMPAGNE) ; marqué « page neuve » quand la page s'est ouverte (`page` : carnet.page(), `{ jour, temps }` ou
+ * null) et que le joueur ne l'a pas encore lue (`lue`). La marque n'ouvre rien et ne met pas le jeu en pause.
+ */
+export function boutonCarnetModele({ rang, page = null, lue = false }) {
+  const montre = carnetMontre(rang);
+  return { montre, marque: marqueCarnet(montre, page, lue) };
+}
+const TEXTE_CARNET_MARQUE = `${CARNET_ACTE_II.bouton}\n${CARNET_ACTE_II.pageNeuve}`;
+const carnetMontre = rang => { const c = CAMPAGNE[rang]; return !!c && c.acte === 2 && !!c.page; };
+const marqueCarnet = (montre, page, lue) => (montre && page !== null && !lue ? CARNET_ACTE_II.pageNeuve : null);
 /** Les couleurs de la toile du J2 (cellules du fantôme, menaces, souches). */
 const COULEURS = {
   // (lot I2) la lentille Traces : le voile de l'habituation, les points du sel
@@ -138,7 +150,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const titre = creer('div', 'cartePleine', 'titre-j2', hud), fin = creer('div', 'cartePleine', 'fin-j2', hud), acte = creer('div', 'cartePleine', 'fin-acte', hud);
   // (décision 93 a du J2) l'aide des gestes : une carte pleine, ouverte par [Gestes] de la carte de titre
   const aide = creer('div', 'cartePleine', 'aide-gestes', hud);
-  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide]) e.hidden = true;
+  // (lot L2-5, décision 119 c) le bouton du carnet de l'acte II, sous l'objectif (sous la ligne des refus), et la page du
+  // lieu qu'il ouvre, sur une carte pleine que [Fermer] referme
+  const carnetPage = bouton('action', 'carnet', hud, CARNET_ACTE_II.bouton, () => ouvrirPage(fermerPage));
+  carnetPage.setAttribute('data-role', 'carnet-page');
+  carnetPage.style.cssText = 'position:absolute;pointer-events:auto;min-height:48px;font-size:14px;line-height:16px;white-space:pre-line;padding:4px 8px';
+  const pageCarnet = creer('div', 'cartePleine', 'page-carnet', hud);
+  const etatCarnet = { rang: -1, page: null, lue: false, cle: '' };
+  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide, carnetPage, pageCarnet]) e.hidden = true;
 
   let d = disposition(0, 0, { j2: true }), montree = null;
   // (contre-épreuve du lot C2) les éléments du HUD que l'écran du J2 replace : « Cœur repu » / Délié à droite du marqueur
@@ -154,7 +173,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   if (duHud.feuille) duHud.feuille.className += ' feuille-j2';
   // au portrait, la boîte du fantôme prend le haut de la feuille (deux lignes et [Confirmer]) et la feuille ouverte passe
   // dessous : la rangée à gauche de Temps n'y tenait l'addition que sur quatre lignes (c2-5)
-  const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 };
+  const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
 
   function disposer(largeur, hauteur) {
@@ -165,6 +184,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (P.lame) placer(lame, P.lame);
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
     if (duHud.objectif) placer(duHud.objectif, P.objectif);
+    // (119 c) le bouton du carnet : 112 × 48, aligné à droite de l'objectif, sous la ligne des refus (top 96, 16 px)
+    const o = P.objectif;
+    placeCarnet.x = o.x + o.l - 112; placeCarnet.y = o.y + o.h + 28; placeCarnet.l = 112; placeCarnet.h = 48;
+    placer(carnetPage, placeCarnet);
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
     if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', d.portrait ? 'portrait' : 'paysage'); }
     if (duHud.question) placer(duHud.question, P.feuille);
@@ -492,7 +515,34 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // ---------------------------------------------------------------- les cartes pleines
   function remplir(carte, elements) { carte.replaceChildren(...elements); }
   const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
-  function cacher() { for (const e of [titre, fin, acte, aide]) montrer(e, false); montree = null; }
+  function cacher() { for (const e of [titre, fin, acte, aide, pageCarnet]) montrer(e, false); montree = null; }
+  /**
+   * (Lot L2-5, décision 119 c) À chaque image (principal.js) : le rang du lieu et la page du carnet (carnet.page()). Le
+   * bouton se montre au lieu qui a sa page ; « page neuve » tant que la page ouverte n'est pas lue. Aucune carte, aucun
+   * bouton du contrôle : le jeu continue. Une page qui redevient null (une autre partie) efface la lecture.
+   */
+  function carnetImage({ rang, page = null }) {
+    if (page === null || rang !== etatCarnet.rang) etatCarnet.lue = false;
+    etatCarnet.rang = rang; etatCarnet.page = page;
+    // (sans allocation : la règle des redessins, J1-21) la logique de boutonCarnetModele, sans son objet
+    const montre = carnetMontre(rang), marque = marqueCarnet(montre, page, etatCarnet.lue);
+    montrer(carnetPage, montre);
+    const cle = marque ?? '';
+    if (cle !== etatCarnet.cle) {
+      etatCarnet.cle = cle;
+      if (marque) carnetPage.setAttribute('data-marque', marque); else carnetPage.removeAttribute('data-marque');
+      texte(carnetPage, marque ? TEXTE_CARNET_MARQUE : CARNET_ACTE_II.bouton);
+    }
+  }
+  /** La page du lieu sur sa carte pleine ; [Fermer] appelle `retour`. La page est lue. */
+  function ouvrirPage(retour) {
+    const p = pageDuLieu(etatCarnet.rang), boutons = creer('div', 'boutons');
+    bouton(null, 'fermer', boutons, texteBouton('fermer'), () => retour());
+    remplir(pageCarnet, [titreDe('h2', p.titre), titreDe('p', p.texte), boutons]);
+    etatCarnet.lue = true;
+    cacher(); montrer(pageCarnet, true); montree = 'page';
+  }
+  function fermerPage() { cacher(); carnetImage({ rang: etatCarnet.rang, page: etatCarnet.page }); }
   /** La carte de titre du lieu (`t` : seance.carteTitre()) ; [Continuer] s'il y a une sauvegarde ; [Gestes] ouvre l'aide. */
   function montrerTitre(t, { sauvegarde = false } = {}) {
     const boutons = creer('div', 'boutons');
@@ -509,6 +559,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
     if (carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, 'rejouer', boutons, ETIQUETTES.rejouer, () => A.rejouer());
+    // (lot L2-5, 119 c) la page du carnet reste lisible après la fin : [Carnet], quand elle s'est ouverte ; [Fermer] rend
+    // cette carte de fin
+    if (etatCarnet.page !== null && etatCarnet.rang === carte.rang) bouton(null, 'carnet', boutons, CARNET_ACTE_II.bouton, () => ouvrirPage(() => { cacher(); montrer(fin, true); montree = 'fin'; }));
     remplir(fin, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(fin, true); montree = 'fin';
   }
@@ -538,5 +591,5 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(aide, [h, lignes, boutons]);
     cacher(); montrer(aide, true); montree = 'aide';
   }
-  return { disposer, image, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, carteMontree: () => montree, disposition: () => d };
+  return { disposer, image, carnet: carnetImage, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, carteMontree: () => montree, disposition: () => d };
 }

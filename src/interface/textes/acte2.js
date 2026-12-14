@@ -140,6 +140,11 @@ export const EFFETS_VOCATION = gele({ 1: 'stock × 4', 2: 'flux à 2 %', 3: 'cœ
 /** Les états d'un site, par leur code (champ 41, colonne état ; ETATS_SITE de trame-format.js). */
 export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif', 'étiolé']);
 /** Les boutons des feuilles du site et de l'organe (Commandes et boutons du lexique). */
+/**
+ * (Lot L2-5, décision 119 c ; Choix C1 d'I5-dédale) Le bouton du carnet de l'acte II : son nom, et la marque qu'il prend
+ * quand une page s'ouvre (au Dédale, le premier cul-de-sac), sans pause ni carte ; il ouvre la page du lieu.
+ */
+export const CARNET_ACTE_II = gele({ bouton: 'Carnet', pageNeuve: 'page neuve' });
 export const BOUTONS_SITE = gele({ nourrir: 'Nourrir d\'abord', fermerSphincter: 'Fermer', ouvrirSphincter: 'Ouvrir' });
 /** L'aperçu de [Nourrir d'abord] (§ 3.1 : « aperçu ») : son prix ; ce qu'il garde est écrit dans la feuille. */
 export const APERCU_SOIN = '1 jeton';
