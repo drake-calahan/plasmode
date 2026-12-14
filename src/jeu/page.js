@@ -95,6 +95,16 @@ const acteIIEcran = r => r >= LIEUX_ACTE_I.length && LIEUX_ECRAN_ACTE_II.include
  * principal.js lit cette règle.
  */
 export const sauvegardeLieu = r => r < LIEUX_ACTE_I.length;
+/**
+ * (Lot L2-5, décision 119 e) La raison pour laquelle le crochet de banc `sauver()` refuse, ou null s'il sauve : en mode
+ * fil (lot C4) ; au J2, à un lieu que la page ne sauve pas (sauvegardeLieu : l'acte II, Choix C5) — au lieu d'écrire un
+ * bloc du J2 qui ne relit pas ce rang.
+ */
+export function refusSauver({ fil = false, j2 = false, rang = 0 } = {}) {
+  if (fil) return 'fil : pas de sauvegarde en mode fil (lot C4)';
+  if (j2 && !sauvegardeLieu(rang)) return 'acte II : pas de sauvegarde (Choix C5, décision 119 e)';
+  return null;
+}
 
 export function lireAdresse(recherche) {
   const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');

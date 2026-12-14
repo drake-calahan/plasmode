@@ -38,7 +38,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu, refusSauver } from './page.js';
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -772,7 +772,9 @@ async function demarrer() {
     },
     journal: () => (FIL ? portail.journal() : journal(P)),
     empreintes: () => empreintes.slice(),
-    sauver: () => (FIL ? Promise.reject(new Error('fil : pas de sauvegarde en mode fil (lot C4)')) : enreg.sauver(P).then(() => enreg.derniere())),
+    // (lot L2-5, 119 e) refusSauver : le mode fil, et l'acte II ; la forme d'avant, qui ne refusait qu'en mode fil, est
+    // citée dans l'essai page-acte2 (5 b)
+    sauver: () => { const refus = refusSauver({ fil: FIL, j2: J2, rang: rangJ2 }); return refus ? Promise.reject(new Error(refus)) : enreg.sauver(P).then(() => enreg.derniere()); },
     /** (J3, lot C4) L'empreinte de la partie (empreintePartie), en promesse dans les deux modes. */
     empreinte: () => (FIL ? portail.empreinte() : Promise.resolve(empreintePartie(P))),
     /** (J3, lot C4, J3-13 b) Le SHA-256 (hexadécimal) des octets de la trame présente, en promesse. */
