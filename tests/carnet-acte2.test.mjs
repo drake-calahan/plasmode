@@ -15,9 +15,14 @@
 //       plusDeCoeur comme par coeurDepartMort ; la carte de la partie autoCoupe (graine 1) le dit ;
 //   (7) l'aide des gestes : Déplacer le cœur s'y ajoute quand la notion est ouverte, et seulement alors ;
 //   (8) fumée de la sonde tools/sondes/carnet-dedale-i5.mjs (décisions 78 f et 86 j).
+// (Reprise après la contre-épreuve, contre-i5-dedale.md, D1 et D2) (4) et (5) gagnent : le conseil du premier site mûr
+// (§ 4.4 : `siteMur` porte un aparté ou un conseil), ancré sur le premier siteMur du joueur ; la page du jour 13 lue par
+// `page()` du carnet, sur une trame fabriquée (b2 l'ouvre, G3 non) et sur les parties du Scripté (graine 2 complet : b2 au
+// tic 5 159 ; graine 1 complet : jamais ; graine 1 autoCoupe : b1 au tic 4 039).
 // Mutations qui doivent faire échouer ces essais : l'ancrage du cul-de-sac sur un autre gisement (3 au lieu de 2) ; une
 // ligne qui sort deux fois (déclenchée non retenue) ; la cause coeurDepartMort sans sa ligne ; Déplacer le cœur dans l'aide
-// sans la notion ; la page du jour 13 sans « nulle part ».
+// sans la notion ; la page du jour 13 sans « nulle part » ; la page du jour 13 jamais retenue (`pageOuverte` reste null,
+// C3 de la contre-épreuve) ; le conseil du site mûr ancré sur un siteMur qui n'est pas du joueur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -103,21 +108,29 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   for (const id of Object.keys(ANCRAGES_ACTE_II)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
   assert.deepEqual(LIGNES_ACTE_II.filter(l => l.voix === 'aparte').map(l => l.id),
     ['dedale.marche', 'dedale.culDeSac.aparte', 'dedale.rendu.aparte', 'dedale.gagne', 'dedale.perdu']);
+  // (forme d'avant la reprise D1 : ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.conseil', 'dedale.rendu.conseil'], sans
+  // le conseil du site mûr)
   assert.deepEqual(LIGNES_ACTE_II.filter(l => l.voix === 'conseil').map(l => l.id),
-    ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.conseil', 'dedale.rendu.conseil']);
+    ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.conseil', 'dedale.rendu.conseil', 'dedale.siteMur']);
+  // (reprise D1) le conseil du site mûr dit le geste de vouer (la feuille du site, une carte, [Confirmer])
+  const mur = texteLigne(LIGNES_ACTE_II.find(l => l.id === 'dedale.siteMur') ?? { id: 'dedale.siteMur', voix: 'conseil', texte: '', structures: [], grandeurs: [] }, {});
+  assert.match(mur, /mûr/);
+  assert.match(mur, /\[Confirmer\]/);
   // 115 (c) : b2 (et b1) se lisent comme des culs-de-sac
   for (const id of ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']) assert.match(texteLigne(LIGNES_ACTE_II.find(l => l.id === id), {}), /ne mène nulle part/, id);
   const culs = dedale.gisements.filter(g => CULS_DE_SAC_DEDALE.includes(g.numero));
   assert.deepEqual(culs.map(g => [g.numero, g.x, g.y]), [[1, 84, 58], [2, 31, 66]], 'b1 et b2 de dedale.json (§ 0.22)');
   const lecteur = creerLecteur();
-  const carnet = evs => {
+  // (reprise D2) le carnet nourri d'une trame fabriquée, rendu tel quel (sa page, `page()`)
+  const nourri = evs => {
     const c = creerCarnetActe2({ lieu: 'dedale' });
     // (forme d'avant, au commit des essais : lecteur.lire(fabriquerTrame({ tic: 10, evenements: evs }).buffer), sans maille,
     // que la fabrique refuse, et `.buffer` d'une trame que la fabrique rend déjà en ArrayBuffer)
     c.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 10, evenements: evs })), 1, { notions: [] });
     for (let t = 2; t < 200; t++) c.avancer(t);
-    return c.historique.map(h => h.id).filter(id => id !== 'dedale.debut');
+    return c;
   };
+  const carnet = evs => nourri(evs).historique.map(h => h.id).filter(id => id !== 'dedale.debut');
   const atteint = n => ({ type: EVENEMENTS.gisementAtteint, a1: n, a2: 1, a3: 0 });
   assert.deepEqual(carnet([atteint(2)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
   assert.deepEqual(carnet([atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
@@ -126,6 +139,26 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), ['dedale.faim']);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.commande }]), ['dedale.marche']);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.morceau }]), []);
+  // (reprise D1) le premier site mûr du joueur (siteMur : a1 le site, a2 les cartes, a3 l'organisme), une fois
+  const murDe = (site, org) => ({ type: EVENEMENTS.siteMur, a1: site, a2: 1, a3: org });
+  assert.deepEqual(carnet([murDe(0, 1)]), ['dedale.siteMur']);
+  assert.deepEqual(carnet([murDe(0, 1), murDe(1, 1)]), ['dedale.siteMur'], 'une fois');
+  assert.deepEqual(carnet([murDe(0, 2)]), [], 'un site mûr qui n\'est pas du joueur');
+  // (reprise D2) la page du jour 13 : ouverte par un cul-de-sac atteint (b2 ou b1), au temps de sa trame ; ni par G3, ni sans
+  // événement ; une fois ouverte, elle le reste (le premier cul-de-sac la date)
+  assert.deepEqual(nourri([atteint(2)]).page(), { jour: 13, temps: 1 });
+  assert.deepEqual(nourri([atteint(1)]).page(), { jour: 13, temps: 1 });
+  assert.equal(nourri([atteint(3)]).page(), null, 'G3 n\'ouvre pas la page');
+  assert.equal(nourri([]).page(), null);
+  assert.equal(nourri([{ type: EVENEMENTS.gisementAtteint, a1: 2, a2: 2, a3: 0 }]).page(), null, 'b2 atteint par un autre organisme');
+  const c2 = creerCarnetActe2({ lieu: 'dedale' });
+  c2.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 10, evenements: [atteint(3)] })), 1, { notions: [] });
+  assert.equal(c2.page(), null);
+  c2.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 20, evenements: [atteint(2)] })), 2, { notions: [] });
+  c2.trame(lecteur.lire(fabriquerTrame({ W: 8, H: 8, tic: 30, evenements: [atteint(1)] })), 3, { notions: [] });
+  assert.deepEqual(c2.page(), { jour: 13, temps: 2 });
+  const p = c2.page(); p.jour = 0;
+  assert.deepEqual(c2.page(), { jour: 13, temps: 2 }, 'page() rend une copie');
 });
 
 // (5) les parties du Scripté : chaque ligne dont l'événement vient sort une fois, jamais avant lui, et aucune autre
@@ -145,13 +178,24 @@ function verifierPartie(graine, options, attendu) {
 }
 
 test('I5-dédale (5) : J3-98 — Scripté complet, graines 1 et 2, et autoCoupe, graine 1 : chaque ligne une fois, à son événement', () => {
-  const g1 = verifierPartie(1, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.gagne']);
+  // (formes d'avant la reprise D1, sans 'dedale.siteMur' : graine 1 ['dedale.debut', 'dedale.faim', 'dedale.marche',
+  // 'dedale.gagne'] ; graine 2 ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.culDeSac.aparte',
+  // 'dedale.culDeSac.conseil', 'dedale.rendu.aparte', 'dedale.rendu.conseil', 'dedale.gagne'] ; autoCoupe ['dedale.debut',
+  // 'dedale.faim', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu'])
+  const g1 = verifierPartie(1, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.gagne']);
   assert.equal(g1.issue.etat, 'gagne');
-  const g2 = verifierPartie(2, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil',
+  const g2 = verifierPartie(2, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil',
     'dedale.rendu.aparte', 'dedale.rendu.conseil', 'dedale.gagne']);
   assert.equal(g2.issue.etat, 'gagne');
-  const coupe = verifierPartie(1, { autoCoupe: true }, ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu']);
+  const coupe = verifierPartie(1, { autoCoupe: true }, ['dedale.debut', 'dedale.faim', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu']);
   assert.equal(coupe.issue.etat, 'perdu');
+  // (reprise D1) le premier siteMur du joueur, aux tics relevés par la contre-épreuve (graine 1 complet 2 459, graine 2
+  // complet 3 779) et à 2 579 en autoCoupe
+  assert.deepEqual([g1, g2, coupe].map(r => r.ancrages['dedale.siteMur']), [2459, 3779, 2579]);
+  // (reprise D2) la page du jour 13, ouverte par le carnet (page()) au tic du premier cul-de-sac : graine 2 complet, b2 au
+  // tic 5 159 (515,9 s) ; graine 1 complet, jamais ; graine 1 autoCoupe, b1 au tic 4 039
+  assert.deepEqual([g1, g2, coupe].map(r => r.page13), [null, 5159, 4039]);
+  assert.equal(g2.page13, g2.ancrages['dedale.culDeSac.aparte']);
   // (6) la carte de fin de cette partie dit la mort du cœur de départ (108 i)
   assert.equal(coupe.issue.cause, 'plusDeCoeur');
   const c = carteFinLieuModele({ rang: R, cause: coupe.issue.cause, tic: coupe.issue.tic, pic: coupe.issue.pic });
