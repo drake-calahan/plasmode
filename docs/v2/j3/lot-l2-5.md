@@ -5,6 +5,9 @@ cœur ; 118 (a), (f), (g), (h) ; 119 (b), (c), (e), (g), (i), (j) ; 120 (b), (h)
 changent pas. Tous les temps sont mesurés au conteneur (4 cœurs partagés, `nice -n 19`, deux processus lourds au plus),
 **sous charge**.
 
+*Note de correction, après contre-épreuve (§ 10) : 118 (b) est tenu (10 sur 10 par gestes de 1 à 10 et de 11 à 20).
+La lecture du § 3.1 et les propositions du § 7.1 sont corrigées au § 10.3.*
+
 **En bref.**
 - **118 (b) s'arrête au diagnostic.** Joué par gestes, Le dédale gagne 9 graines sur 10 de 1 à 10 (la graine 9 est
   perdue) et 10 sur 10 de 11 à 20, sans refus « notion fermée », sans commande directe et sans écart d'ombre. Le seuil
@@ -270,3 +273,191 @@ Sur 1d58f59 (le code de ce lot), sous charge :
 - Registres : une ligne « tâche | L2 | L2-5 » dans `taches.md` ; L2-5 ajouté au Total de `batteries/budget.md`
   (aucun run de CI, 0 heure-cœur).
 - Copies jetables `/home/user/l25-mut`, `/home/user/l25-avant`, `/home/user/l25-apres` ôtées (`git worktree remove`).
+
+## 10. Corrections après contre-épreuve
+
+La contre-épreuve (`docs/v2/j3/contre-l2-5.md`, commit 5d1ff50) renvoie le lot : D1 bloquant, D2 et D3 majeurs, m1 à
+m4 mineurs. Chaque défaut a été rejoué. Pour chaque défaut réel, l'essai a été écrit d'abord, vu en échec et commis
+seul, puis le code a été corrigé dans un autre commit. Les temps sont mesurés **sous charge** (4 cœurs partagés,
+`nice -n 19`, deux processus lourds au plus).
+
+### 10.1 Commits (sur `j3`, après 5d1ff50)
+
+| Commit | Contenu |
+|---|---|
+| 0d46c27 | essais seuls (D1) : politique-dedale (17), le raccord ; automate-ecran-acte2 « J3-100 (L2-5, Le dédale, graine 9, décision 118 b) ». Vus en échec sur 5d1ff50 : 2 sur 29 (graine 9 perdue, fin datée, pasCoeur 74 ; aucun Appel de raccord) |
+| 4b7c4d5 | code (D1) : `politique-dedale.js`, étape 5 bis, le raccord |
+| 05b0434 | essai seul (m1) : carnet-acte2 (10). Il passe sur le code, qui est juste ; il échoue sous X4 (« la page de la partie suivante se marque de nouveau ») |
+| b22e83f | essai seul (m2) : juger-mutation (5). Vu en échec : 1 sur 5 |
+| 66d879f | code (m2) : `avecCompilation` dans `juger-mutation.mjs` ; les vingt et une sondes `mutations-*.mjs` lisent le texte muté par `compileApres` avant de le jouer |
+| b5a92b4 | essais seuls (m3) : carnet-acte2 (11), et (9) refondu (sa forme d'avant est citée en commentaire). Vus en échec : 2 sur 2 |
+| b6617a4 | code (m3) : `carnet.js`, `pageVue()` (la page ouverte, figée, sans copie) ; `principal.js` reprend son entrée d'une image à l'autre |
+| cd8dd65 | `principal.js` : le commentaire de `optionsEcranJ2` rendu à sa ligne (b6617a4 l'avait déplacé). Commentaires seulement |
+| 71d9d1d | `mutations-i5d.mjs` : le motif de M10 suit la page figée. b6617a4 l'avait rendu introuvable, et la fumée de mutations-i5d (outils-diagnostic) a échoué à la suite complète (§ 10.7) ; le motif d'avant est cité en commentaire |
+
+### 10.2 D1 (bloquant) : 118 (b), la graine 9
+
+**Rejoué.** À 5d1ff50, `nice -n 19 node tools/sondes/dedale-ecran-l24.mjs --graines 1-10 --json` rend 9 sur 10 (graine
+9 perdue). Le défaut est réel.
+
+**Cause mesurée.** Mes scripts de travail (hors dépôt) relèvent, sur la partie par gestes de la graine 9 (bruit 12,
+graine du bruit 9), toutes les 120 tics, le cœur, sa longueur de sortie, le trésor et l'avance du corps. Ils comptent
+aussi les corps (`composerCorps`) et les pas du cœur par cause.
+
+- Au tic 4 119, une partie du corps se délie : un corps de 87 cellules, en avant du cœur. Le corps du cœur tombe à 97
+  cellules sur 187. Sa cellule la plus avancée est à la longueur 81 de la sortie, alors que le front du corps entier
+  est à 30.
+- La politique mesurait l'avance (`best`) sur tout le corps. Pour elle, chaque point de passage était donc atteint, et
+  aucun Appel de chemin ne partait. L'Appel de G3 repartait toutes les 60 tics ; il était atteint aussitôt, mais G3
+  n'était pas tenu.
+- Ensuite, d'environ 4 500 à 7 199, le cœur va et vient entre les longueurs 90 et 95, avec un trésor de 0,1 à 1,9.
+  Déplacer le cœur le pousse vers la pointe de son propre corps ; la faim (`migrerCoeurs`) le ramène vers la
+  nourriture.
+- Pas du cœur par cause sur cette partie : commande 74, faim 25, refuge 1 (perdue au tic 7 199).
+- Pendant ce temps, l'écart entre les deux corps grandit jusqu'à 22 à 30 cinquièmes (`distancesCorps`). Un Appel dans
+  cet écart respecte donc la décision 42 : jamais un Appel à moins de 4 cellules (20 cinquièmes) du corps.
+
+C'est une impasse de la politique du Scripté, comme le dit la contre-épreuve (§ 3.2 et § 7.1). Ce n'est ni une règle ni
+une traduction : l'ombre inverse est sans écart.
+
+**Correction (4b7c4d5) : l'étape 5 bis, le raccord.** Elle n'agit que pendant la marche (`memoire.deplacements > 0`,
+donc jamais sous sansDeplacer ni autoCoupe) et quand l'étape 2 a encore des Appels d'étendue. Si la cellule la plus
+avancée reliée au cœur (`plusAvanceeReliee`) est derrière le front du corps (`best`), la politique choisit une cellule
+du chemin entre ces deux longueurs, à au moins 4 cellules du corps et à portée. Elle prend la plus éloignée du corps,
+et l'Appelle en tête des Appels d'étendue.
+
+Rien d'autre ne change : ni les données du lieu, ni les règles, ni le bruit de J3-100, ni l'aimant. Sur la graine 9
+par gestes, l'Appel de raccord part au tic 4 799, en (34, 51). Au tic 5 040, le corps est de nouveau d'un seul tenant
+(233 cellules sur 233).
+
+**Mesures après la correction (sous charge).**
+
+| Mesure | Valeur | Commande |
+|---|---|---|
+| Graines 1 à 10 par gestes | **10 sur 10** ; tics [5 760, 5 920, 6 320, 5 910, 6 170, 6 180, 5 970, 6 090, 6 270, 6 620] ; refus « notion fermée » 0 ; directes 0 ; écarts d'ombre 0 ; 97 s | `nice -n 19 node tools/sondes/dedale-ecran-l24.mjs --graines 1-10 --json` |
+| Graines 11 à 20 par gestes | **10 sur 10** ; tics [6 380, 6 640, 6 220, 6 130, 6 140, 6 220, 5 990, 5 970, 5 760, 5 450], les mêmes qu'avant ; refus « notion fermée » 0 ; directes 0 ; écarts d'ombre 0 ; 94 s | `… --graines 11-20 --json` |
+| Graine 9 par gestes, détail | gagnée au tic 6 270 ; pasCoeur 152 ; 0 manque ; refus autres 1 : un deplacerCoeur « cible invalide » au tic 6 180, cible bruitée ou aimantée en (111, 73) au lieu de (108, 72), toléré par le seuil | idem, ligne de la graine 9 |
+| Pas du cœur par cause, graine 9 par gestes | avant : commande 74, faim 25, refuge 1 (perdue au tic 7 199) ; après : commande 152, faim 8, refuge 1 (gagnée au tic 6 270). Le Scripté de la même graine : commande 148, faim 8 | scripts de travail, hors dépôt |
+| Scripté (`jouerScripte`), graines 1 à 30 | les empreintes des décisions sont identiques avant et après (diff vide) : sur ces parties, le raccord ne part jamais. J3-64 à J3-70 restent tels quels. Tics des graines 1 à 10 : [5 770, 6 130, 6 150, 5 760, 6 440, 6 230, 6 240, 5 900, 7 100, 6 230] | script de travail : `jouerScripte` sur 1 à 30, avant et après |
+| Ombre inverse sur la partie par gestes (script de la contre-épreuve), graines 1 à 10 | 0 écart ; décisions [28, 25, 35, 27, 22, 28, 33, 33, 41, 38] | script de `contre-l2-5.md` § 3, rejoué |
+| Banc des captures (`tools/conteneur.mjs tools/banc/dedale-l25.mjs`, préfixe `apres`, copie jetable de b6617a4) | code 0, 130 s, 8 captures, erreurs [] ; page neuve au tic 5 220, fin au tic 5 820 ; aide de 866 px pour une fenêtre de 707 px. Identique au premier passage (§ 4, § 5). Captures non versées | `nice -n 19 node tools/conteneur.mjs tools/banc/dedale-l25.mjs` |
+
+118 (b) est tenu : 10 sur 10 de 1 à 10, 10 sur 10 de 11 à 20 (le seuil demande 9), sans refus « notion fermée » ni
+commande directe.
+
+### 10.3 D2 (majeur) : le diagnostic corrigé
+
+Le § 3.1 et le § 7.1 donnaient la divergence du tic 1 comme cause, et parlaient d'une graine perdue faute de marge.
+**Ce diagnostic était faux**, et je le retire :
+
+- la même divergence du tic 1 existe sur les graines 1 et 6, qui sont gagnées (contre-l2-5.md, D2, cité) ;
+- le bruit du seul tic 1 ne perd pas la graine 9 (contre-l2-5.md, D2 : T = 2, gagnée, cité) ;
+- la partie perdue n'était pas lente, elle était bloquée. Le corps est coupé au tic 4 119. Le cœur va et vient entre
+  Déplacer le cœur et la faim jusqu'au tic 7 199 : 74 pas de commande et 25 pas de faim, contre 148 et 8 au Scripté.
+  La contre-épreuve compte 41 cycles identiques, sur 2 460 tics.
+
+Les mesures du § 3.1 restent exactes. C'est leur lecture qui change. Les propositions (a), (b) et (c) du § 7.1 sont
+**retirées** : aucune ne visait l'impasse. Elles sont remplacées par la correction (d) de la contre-épreuve, faite au
+§ 10.2.
+
+### 10.4 D3 (majeur) : J3-111, f68eda0
+
+**Rejoué.** `nice -n 19 node tools/verif-j3.mjs --taches` rend `"ok": false` à 5d1ff50. La violation est « essais avant
+le code », commit f68eda0 (`divergence-l25.mjs`, commis avant sa fumée c93b5ba). Le défaut est réel, et je ne l'avais
+pas dit : mon § 9 citait `verif-j3.test.mjs` (22 sur 22), qui ne lit pas `ok`.
+
+Le commit est sur `j3`. Il ne se réécrit pas (aucun push forcé), donc la violation est permanente, comme 09a7fe2. Une
+nouvelle entrée de `EXCEPTIONS_TACHES` est une règle du vérificateur ; elle passe par une décision. **Je ne l'ai pas
+faite** et je la porte au directeur (§ 10.8). Après mes corrections, le résultat attendu reste `"ok": false` par
+f68eda0 seul. Il est mesuré au § 10.7.
+
+### 10.5 Mineurs
+
+- **m1 : X4 survit. Corrigé par un essai (05b0434).** carnet-acte2 (10) : la page est lue, puis la page passe à null,
+  puis revient → la marque « page neuve » revient ; de même quand le rang change. Le code était juste : l'essai passe
+  sur lui et échoue sous X4 (C4 au § 10.6).
+- **m2 : le juge ne lisait la compilation que sous `--verifier`. Corrigé (b22e83f, puis 66d879f).**
+  `avecCompilation(j, lu)` rend le jugement tel quel si le texte muté se lit ; sinon, il le dit « mutation invalide »,
+  non prise, même si un essai nommé a échoué. Les vingt et une sondes appellent `compileApres` sur le texte muté avant
+  de le jouer. juger-mutation (5) le vérifie : le comportement de `avecCompilation`, et le texte de chaque sonde. Les
+  vingt et une sondes `--verifier` rendent le code 0.
+- **m3 : `principal.js` allouait à chaque image. Corrigé (b5a92b4, puis b6617a4 et cd8dd65).** `carnet.js` gagne
+  `pageVue()`, qui rend la page ouverte, figée (`Object.freeze`), sans copie ; `page()` copie toujours (carnet-acte2
+  (4)). `principal.js` reprend l'objet `entreeCarnet` d'une image à l'autre et lit `pageVue()`. carnet-acte2 (9) a été
+  refondu, avec sa forme d'avant citée en commentaire : l'appel lu est maintenant `entreeCarnet.rang = rangJ2;
+  entreeCarnet.page = carnet.pageVue(); ecranJ2.carnet(entreeCarnet);`. carnet-acte2 (11) vérifie que `pageVue()` est
+  null avant l'ouverture, puis rend le même objet figé, égal à `page()`.
+- **m4 : `divergence-l25.mjs` commis avant sa fumée.** C'est D3 (§ 10.4) : rien à corriger dans le code, la violation
+  est portée au directeur.
+
+### 10.6 Mutations des corrections (copie jetable de cd8dd65, une à la fois, juge commun)
+
+Script de travail (hors dépôt), sur le modèle des sondes : un motif unique remplacé, le texte muté lu par
+`compileApres`, le fichier d'essais nommé joué (`node --test`), le jugement rendu par `avecCompilation(jugerEssais(…))`,
+le fichier rendu à son texte. Copie jetable : `git worktree add --detach /home/user/l25c-essai`, à cd8dd65.
+
+| Id | Mutation | Fichier muté | Essais | Verdict |
+|---|---|---|---|---|
+| C1 | le raccord ôté (`const r = -1;`) | politique-dedale.js | politique-dedale | prise, 1 sur 22 ((17)) |
+| C2 | le raccord avant la marche (sans `memoire.deplacements > 0`) | politique-dedale.js | politique-dedale | prise, 2 sur 22 ((2) bis, (17)) |
+| C3 | le raccord à moins de 4 cellules du corps (garde `DISTANCE_MIN_APPEL` ôtée) | politique-dedale.js | politique-dedale | prise, 1 sur 22 ((17)) |
+| C4 | X4 : la lecture de la page jamais remise à zéro | ecran-j2.js | carnet-acte2 | prise, 1 sur 11 ((10)) |
+| C5 | `avecCompilation` rend le jugement tel quel | juger-mutation.mjs | juger-mutation | prise, 1 sur 5 ((5)) |
+| C6 | une sonde (mutations-l25) ne lit plus le texte muté | mutations-l25.mjs | juger-mutation | prise, 1 sur 5 ((5)) |
+| C7 | `pageVue()` copie | carnet.js | carnet-acte2 | prise, 1 sur 11 ((11)) |
+| C8 | la page ouverte non figée | carnet.js | carnet-acte2 | prise, 1 sur 11 ((11)) |
+| C9 | `principal.js` : l'appel de chaque image alloue de nouveau (`{ rang: rangJ2, page: carnet.page() }`) | principal.js | carnet-acte2 | prise, 1 sur 11 ((9)) |
+
+9 sur 9 prises (code 0), de 1 à 26 s chacune sous charge. Le raccord sous autoCoupe n'est pas une mutation à part :
+`memoire.deplacements > 0` exclut déjà autoCoupe et sansDeplacer, et la garde qui le disait en plus était redondante.
+Je l'ai ôtée avant le commit du code (en-tête de politique-dedale (17)).
+
+Les mutations du lot, rejouées sur la même copie après les corrections : `nice -n 19 node
+tools/sondes/mutations-l25.mjs /home/user/l25c-essai` (lancé depuis le dépôt) rend N1 à N13, **13 sur 13 prises**,
+code 0. N4 à N6 sont prises par carnet-acte2 (9) dans sa forme refondue. Après 71d9d1d, sur la copie remise à 71d9d1d : `nice -n 19 node
+tools/sondes/mutations-i5d.mjs /home/user/l25c-essai --seules=M10`, prise (2 sur 2). Les vingt et une sondes
+`--verifier` rendent le code 0 sur le dépôt.
+
+### 10.7 Suite complète, vérificateur, registres
+
+Sous charge :
+
+- `nice -n 19 npm test` à cd8dd65 (les registres pas encore commis) : 2 197 essais, 7 échecs, 1 130 s. Ce sont les six
+  de la dette, plus la fumée de mutations-i5d (1356) : b6617a4 avait rendu le motif de M10 introuvable. C'est un défaut
+  de mes corrections ; la fumée existait déjà et elle échouait. Le motif est corrigé seul (71d9d1d), et
+  `node tools/sondes/mutations-i5d.mjs . --verifier` rend le code 0.
+- `nice -n 19 npm test` à 71d9d1d : 2 197 essais, 2 191 passent, **6 échouent**, 1 155 s. Ce sont ceux de la dette, et
+  eux seuls : 448 (coupe de tronc contournée), 449 (vraie boucle), 566 (exploration clairsemée), 568 et 569 (famine du
+  tiers lointain), 2065 (trésor à deux nutriments, base prise à 05807ab). Leurs numéros glissent de 3 et 5 avec les
+  essais ajoutés. Les essais neufs passent : politique-dedale (17), J3-100 graine 9, carnet-acte2 (9), (10) et (11),
+  juger-mutation (5), et tous les verif-dedale. Aucun échec d'allocation de R2 : rien à rejouer.
+- `nice -n 19 npm run verifier` : code 0 (« vérification : 223 fichiers, syntaxe correcte »), 7 s.
+- `nice -n 19 npm run verifier-ecran` : code 0, Le dédale gagné au tic 5 760, refus 0, « tous les seuils tiennent »,
+  8 s.
+- `nice -n 19 node tools/verif-j3.mjs --taches`, après la mise à jour de la ligne L2-5 de `taches.md` : `"ok": false`.
+  La seule violation est « essais avant le code », f68eda0 (D3, au directeur). Il n'y a aucun « commit hors tâche ».
+  L2-5 est en attente de sa contre-épreuve.
+- Registres : la ligne « tâche | L2 | L2-5 » de `taches.md` (dernier commit 71d9d1d, avec la liste des corrections, les
+  mutations et le verdict). Dans `batteries/budget.md`, L2-5 est noté « corrections comprises » au Total : aucun run de
+  CI, 0 heure-cœur.
+- La copie jetable `/home/user/l25c-essai` est ôtée (`git worktree remove --force`) après les mesures.
+
+### 10.8 Au directeur
+
+1. **118 (b) est tenu par un changement du Scripté de L2.** L'étape 5 bis, le raccord, est la voie (d) de la
+   contre-épreuve. Ce n'est ni une règle ni une donnée du lieu. Sur les graines 1 à 30 du Scripté, les décisions sont
+   identiques avant et après : J3-64 à J3-70 ne bougent pas. Le raccord ne joue que sur une partie dont le corps se
+   coupe pendant la marche ; c'est ce qui arrive à la graine 9 par gestes. Votre accord est demandé, puisque le Scripté
+   est un livrable de L2.
+2. **Graine 9 par gestes : refus autres 1.** Un deplacerCoeur est refusé (« cible invalide ») au tic 6 180, sa cible
+   bruitée ou aimantée tombant hors du corps. Le seuil de 118 (b) ne compte que les refus « notion fermée » ; je le
+   signale.
+3. **D3 : f68eda0 viole J3-111 pour toujours.** Je propose de l'inscrire à `EXCEPTIONS_TACHES`, avec la règle « essais
+   avant le code » et la raison « L2-5 : sonde de diagnostic tools/sondes/divergence-l25.mjs commise avant sa fumée
+   (c93b5ba), déclarée au rapport d'L2-5 ». Il faudrait l'essai d'abord : un cas de `verif-j3.test.mjs` qui attend
+   `ok` sur l'historique réel, vu en échec. L'autre issue est de laisser `ok: false` et de la juger au contrôle final.
+   Rien n'est fait sans décision.
+4. **120 (h) et m2.** La sonde dit maintenant « mutation invalide » pour un texte muté qui ne se lit pas, à chaque
+   mutation jouée. C'est la proposition 4 de la contre-épreuve, faite dans la lettre de 120 (h) (« une mutation n'est
+   prise que si un essai nommé échoue »). Que le cahier le dise, c'est à vous de le décider.
+5. Les propositions (a) à (c) du § 7.1 sont retirées (§ 10.3).
