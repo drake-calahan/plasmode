@@ -18,7 +18,9 @@
 // déclaré et une clé de ce levier (un lieu sans leviers déclarés garde la seule règle du tableau « Recalages »).
 //
 // Choix du lot L1 (au directeur) : la liste des lieux livrés et leurs commits sont tenus dans le registre lui-même
-// (tableau « Livraisons »), qu'un lot de livraison (L2 à L8) remplit en même temps que docs/v2/j3/lieux.md.
+// (tableau « Livraisons »), qu'un lot de livraison (L2 à L8) remplit ; docs/v2/j3/recalages.md est la seule source (décision
+// 118 g du cahier, lot L2-5 : docs/v2/j3/lieux.md n'est pas créé ; forme d'avant : « … remplit en même temps que
+// docs/v2/j3/lieux.md »).
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
