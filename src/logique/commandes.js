@@ -353,8 +353,8 @@ function troquer(monde, c) {
 /**
  * `{ type: 'accepter', org, rivale }` (code 15 ; partie 2 § 3.3 ; lot R6) : le joueur accepte le Troc proposé ouvert de
  * la rivale (troc.js, accepterTroc). Refus : 'notion fermée' (troc), 'organisme inconnu', 'organisme mort', 'invalide'
- * (pas le joueur), 'cible invalide' (pas une rivale vivante), puis 'pas de proposition', 'trésor insuffisant', 'y
- * changé', 'Troc refusé'.
+ * (pas le joueur), 'cible invalide' (pas une rivale vivante), puis 'pas de proposition', 'y changé', 'Troc refusé'
+ * (pas de raison 32 : reprise M2 du § 3.3 ; contre-r6.md D3).
  */
 function accepter(monde, c) {
   if (fermee(monde, c, 'troc')) return;

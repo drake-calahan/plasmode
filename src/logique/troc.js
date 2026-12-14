@@ -156,15 +156,17 @@ function fermer(P) { P.k1 = 0; P.x = 0; P.k2 = 0; P.y = 0; P.fin = -1; P.cellule
 /**
  * `accepter { org: 1, rivale }` (code 15), notion et organisme vérifiés (commandes.js) : la proposition ouverte de la
  * rivale (elle donne x de k1, demande y de k2). Rend la raison du refus : 'pas de proposition' (aucune, ou sa fenêtre
- * passée), 'trésor insuffisant' (le cœur du joueur, le plus proche de la cellule de contact de la proposition, a moins de
- * y de k2), 'y changé' (y recalculé sur les valeurs du joueur), 'Troc refusé' (la rivale n'a plus x de k1, ou un trésor
- * déborderait) ; ou null, le Troc fait (vu du joueur : il donne y de k2, reçoit x de k1).
+ * passée), 'y changé' (y recalculé sur les valeurs du joueur, son cœur le plus proche de la cellule de contact de la
+ * proposition), 'Troc refusé' (la rivale n'a plus x de k1, ou un trésor déborderait) ; ou null, le Troc fait (vu du
+ * joueur : il donne y de k2, reçoit x de k1). Pas de raison 32 (reprise M2 du § 3.3, partie 2) : y ≤ trésor_k2 −
+ * 0,5 × plafond_k2 ≤ trésor_k2, donc un trésor tombé sous le y proposé change y, d'où « y changé » ; sans cœur, y vaut 0
+ * (« y changé » aussi, le y proposé valant 1 au moins). (Corrigé après la contre-épreuve du lot R6, contre-r6.md D3 : la
+ * première forme refusait d'abord « trésor insuffisant » quand le trésor du joueur en k2 était sous y.)
  */
 export function accepterTroc(monde, r) {
   if (!propositionOuverte(monde, r)) return 'pas de proposition';
   const R = monde.organismes[r], J = monde.organismes[1], P = R.etatJ2.trocPropose;
   const k1 = P.k1, x = P.x, k2 = P.k2, hr = coeurPrincipal(R), hj = coeurJoueur(monde, P.cellule);
-  if (hj < 0 || !(J.etat.coeurs[hj].tresor[k2] >= P.y)) return 'trésor insuffisant';
   const y = yDe(monde, J, hj, k1, x, k2);
   if (y !== P.y) return 'y changé';
   if (y < 1 || hr < 0 || !(R.etat.coeurs[hr].tresor[k1] >= x) || R.etat.coeurs[hr].tresor[k2] + y > plafondCoeur(monde, R, k2, hr) || J.etat.coeurs[hj].tresor[k1] + x > plafondCoeur(monde, J, k1, hj)) return 'Troc refusé';

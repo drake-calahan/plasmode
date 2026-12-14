@@ -1406,8 +1406,9 @@ part libre 0,5, ouverture 180 tics, plafond d'Humeur +3 par ronde). Notion `troc
   rivale au contact du joueur, à Humeur ≥ 0, sans proposition ouverte, à v(k1) = 0 et v(k2) = 2 (premier couple dans l'ordre k1 puis k2), une fois par ronde au plus, propose x le plus
   grand de {20, 40, 80} sous trésor_k1 − 0,5 × plafond_k1, y par la formule sur les valeurs du joueur ; `etatJ2.trocPropose`
   {k1, x, k2, y, fin = t + 180, ronde, cellule}, événement `trocPropose` (42), ligne d'intention genre 11 au champ 24
-  tant que le tic < fin. `accepter { rivale }` (15) : refus « pas de proposition » (25), « trésor insuffisant » (32, le joueur a moins de y de k2),
-  « y changé » (21, y recalculé ≠ y proposé), « Troc refusé » (22) ; accepté, l'échange ci-dessus. `finDeRondeTroc`
+  tant que le tic < fin. `accepter { rivale }` (15) : refus « pas de proposition » (25),
+  « y changé » (21, y recalculé ≠ y proposé ; un trésor du joueur tombé sous y change y : pas de raison 32, reprise M2
+  du § 3.3), « Troc refusé » (22) ; accepté, l'échange ci-dessus. `finDeRondeTroc`
   remet donsRonde à 0 au tic ≡ 1 799 (mod 1 800).
 - **Retenue d'Azur** (décision 116 b ; `rivale.js`, `retenueAzur`) : à la première décision de chaque pouls, à l'acte II,
   sans retenue posée par le lieu, Azur (souche 2) veut Piller (2) si sa satisfaction en P < 0,5, sinon Récolter (1), et
@@ -1465,7 +1466,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
 | `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) ; J3, acte II : acte 'troc' avec k1, x, k2, y, le Troc (notion troc, § 3.26) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » ; Troc : « notion fermée » (troc), « invalide », « cible invalide », « pas de contact », « Humeur insuffisante », « trésor insuffisant », « y changé », « Troc refusé » | `troc` |
-| `{ type: 'accepter', org, rivale }` | J3 (lot R6, code 15) : accepter le Troc proposé ouvert de la rivale (§ 3.26) | « notion fermée » (troc), « organisme inconnu », « organisme mort », « invalide » (pas le joueur), « cible invalide », « pas de proposition », « trésor insuffisant », « y changé », « Troc refusé » | `troc` |
+| `{ type: 'accepter', org, rivale }` | J3 (lot R6, code 15) : accepter le Troc proposé ouvert de la rivale (§ 3.26) | « notion fermée » (troc), « organisme inconnu », « organisme mort », « invalide » (pas le joueur), « cible invalide », « pas de proposition », « y changé », « Troc refusé » | `troc` |
 | `{ type: 'exprimer', org, locus, allele }` ou `{ …, greffe, case }` | J2 : demande l'expression d'un allèle (evolution/, souche) ; J3 (lot E2) : ou d'une greffe dans une case, § 3.20 | « notion fermée » (exprimer), « expression en attente », « lieu gagné », « valeur invalide », « allèle non acquis », « greffe exclue » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
