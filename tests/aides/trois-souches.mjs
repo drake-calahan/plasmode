@@ -29,8 +29,8 @@
 //   rien au monde : mêmes empreintes qu'une partie sans relecture, rapport lot-r1.md § 8) ;
 // - le Front commun (lot R5) : ses entrées et sorties publiées, et les décisions prises quand il est actif ;
 // - l'empreinte de la suite des décisions (FNV-1a 32 bits sur les entiers de sortie) et celle du monde à la fin.
-// Lancée seule : node tests/aides/trois-souches.mjs [T] [graine] [cx cy] → une ligne JSON (deux processus comparés par le
-// test).
+// Lancée seule : node tests/aides/trois-souches.mjs [T] [graine] [cx cy] [pouls60|-] [raids] → une ligne JSON (deux
+// processus comparés par le test ; `raids`, lot R9, J3-38 (d)).
 import { fileURLToPath } from 'node:url';
 import { avancer, empreinteMonde } from '../../src/logique/monde.js';
 import { sceneDuelMiroir, creerJoueurIntentions, QUANTITE_GOUTTE_NOURRIE } from '../../src/logique/scenes.js';
@@ -43,7 +43,7 @@ import { utilite, poidsRivale, PHASE_RIVALES, candidatsRivale, listeCandidats } 
 import { marquerRivale } from '../../src/logique/rivales/carmin.js';
 
 /** La scène : { monde, joueur, azur, carmin, script }. */
-export function sceneTroisSouches({ graine = 1, cx = 87, cy = 68, pouls60 = false } = {}) {
+export function sceneTroisSouches({ graine = 1, cx = 87, cy = 68, pouls60 = false, raids = false } = {}) {
   const { monde, orgs: [joueur, azur] } = sceneDuelMiroir({ graine, nourri: true });
   monde.etat.acte = 2;
   const carmin = creerCorps(monde, { nom: 'carmin' });
@@ -63,6 +63,9 @@ export function sceneTroisSouches({ graine = 1, cx = 87, cy = 68, pouls60 = fals
     for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = 0.5; monde.provision[k][i] = 0.5 * carmin.P.capaciteReserve[k] * 0.6; }
   }
   placerCoeur(monde, carmin, cy * L + cx);
+  // (lot R9, J3-38 (d) : l'option `raids` pose raids: { desRonde: 1 } au lieu, comme le chargeur, pour que le raid de
+  // Carmin puisse jouer dans la partie à trois souches)
+  if (raids) monde.etatJ2.lieu.raids = { desRonde: 1 };
   return { monde, joueur, azur, carmin, script: creerJoueurIntentions(monde, joueur) };
 }
 
@@ -73,8 +76,8 @@ function segment(x0, y0, x1, y1, f) {
 }
 
 /** Joue T tics de la scène ; rend le relevé (voir l'en-tête). */
-export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false } = {}) {
-  const { monde, script } = sceneTroisSouches({ graine, cx, cy, pouls60 });
+export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false, raids = false } = {}) {
+  const { monde, script } = sceneTroisSouches({ graine, cx, cy, pouls60, raids });
   const L = monde.L, tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]);
   const r = {
     decisions: 0, actions: 0, parGenre: {}, surRivale: 0, surRivaleParGenre: {}, horsVue: 0, horsVueDetail: [], feuilles: 0, feuillesFausses: 0, feuillesDetail: [],
@@ -85,6 +88,7 @@ export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false 
     // le Front commun (lot R5, J3-24) : entrées et sorties publiées, décisions prises sous le Front commun actif
     frontCommun: { entrees: 0, sorties: 0, decisionsActif: 0 },
   };
+  if (raids) { r.raidsAnnonces = 0; r.raidsFinis = 0; }
   const st = monde.etatJ2.sansTache, lus = [0, 0];
   // la cellule (x, y) est-elle hors de la vue de org ? (un gisement : révélé ou non)
   const horsDeVue = (org, x, y) => {
@@ -99,6 +103,7 @@ export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false 
     const decide = monde.tic % 10 === PHASE_RIVALES, tic = monde.tic;
     avancer(monde);
     for (const e of monde.evenements) if (e.type === 'frontCommun' && e.tic === tic) { if (e.actif === 1) r.frontCommun.entrees++; else r.frontCommun.sorties++; }
+    if (raids) for (const e of monde.evenements) if (e.tic === tic && (e.type === 'raidAnnonce' || e.type === 'raidFini')) r[e.type === 'raidAnnonce' ? 'raidsAnnonces' : 'raidsFinis']++;
     if (!decide) continue;
     if (monde.etatJ2.frontCommun.actif === 1) r.frontCommun.decisionsActif++;
     const s = monde.travail.decisionRivale;
@@ -158,6 +163,6 @@ export function jouer({ T = 6000, graine = 1, cx = 87, cy = 68, pouls60 = false 
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const T = Number(process.argv[2] ?? 6000), graine = Number(process.argv[3] ?? 1);
-  const cx = Number(process.argv[4] ?? 87), cy = Number(process.argv[5] ?? 68), pouls60 = process.argv[6] === 'pouls60';
-  console.log(JSON.stringify(jouer({ T, graine, cx, cy, pouls60 })));
+  const cx = Number(process.argv[4] ?? 87), cy = Number(process.argv[5] ?? 68), pouls60 = process.argv[6] === 'pouls60', raids = process.argv[7] === 'raids';
+  console.log(JSON.stringify(jouer({ T, graine, cx, cy, pouls60, raids })));
 }

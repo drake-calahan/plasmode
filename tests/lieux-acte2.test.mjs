@@ -304,3 +304,32 @@ test('J3-60 (3), Le dédale : notions.json porte la ligne du Dédale (deplacerCo
   if (['carmin', 'merdesel', 'fievre', 'troiscoeurs'].every(n => noms.includes(n))) assert.deepEqual(d.notions, cumul);
   assert.equal(verifierNotions(T), true);
 });
+
+// Lot R9 (cahier du J3, partie 2 § 2.8 ; J3-34) : `raids` sort des champs en attente ; chargerLieu pose lieu.raids, que lit
+// le raid de Carmin (rivales/carmin.js). Avant R9, un lieu qui donnait `raids` ne se chargeait pas (« raids n'est pas joué
+// avant la partie 2 (raid, rang 18) »).
+test('lot R9, J3-34 : chargerLieu pose raids (desRonde) dans monde.etatJ2.lieu.raids ; sans le champ, rien', () => {
+  const m = chargerLieu(lieuActe2({ raids: { desRonde: 3 } }), { graine: 1 });
+  assert.deepEqual(m.etatJ2.lieu.raids, { desRonde: 3 });
+  const m0 = chargerLieu(lieuActe2(), { graine: 1 });
+  assert.equal(m0.etatJ2.lieu.raids, undefined);
+  // (l'étendue reste en attente : son lot n'est pas venu)
+  assert.throws(() => chargerLieu(lieuActe2({ etendue: { souches: [2, 3], facteur10: 20 } }), { graine: 1 }), /étendue/);
+});
+
+// Décision 130 (d) du J3 (décision 16 ; partie 2 § 2.5) : sans cran du lieu (rivales[].retenue absent), le Lichen
+// récolte (cran 1, Récolter) sur toute colonie ; Carmin garde le cran de départ (2, Piller) ; un cran donné par le lieu
+// vaut pour toute rivale, Lichen compris.
+test('décision 130 (d) : le Lichen à Récolter par défaut ; Carmin à Piller ; le cran du lieu prime', () => {
+  const lichen = (o = {}) => ({ souche: 4, numero: 2, depart: { x: 86, y: 52 }, goutte: 40, gisementSous: 6, jetons: 3, humeur: 0, genome: 'sauvage',
+    notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'rendre', 'traiter', 'retenue'], ...o });
+  const m = chargerLieu(lieuActe2({ rivales: [lichen()] }), { graine: 1 }), L = m.organismes[2];
+  assert.equal(L.etatJ2.souche, 4);
+  assert.ok(L.retenue.every(c => c === 1), `Lichen sans cran du lieu : Récolter partout (${Array.from(L.retenue)})`);
+  assert.equal(L.etatJ2.retenueLieu, false, 'le cran par défaut n\'est pas un cran du lieu');
+  const m2 = chargerLieu(lieuActe2({ rivales: [lichen({ retenue: 2 })] }), { graine: 1 });
+  assert.ok(m2.organismes[2].retenue.every(c => c === 2), 'Lichen au cran du lieu (2)');
+  const carmin = lieuActe2(); delete carmin.rivales[0].retenue;
+  const m3 = chargerLieu(carmin, { graine: 1 });
+  assert.ok(m3.organismes[2].retenue.every(c => c === 2), 'Carmin sans cran du lieu : Piller (cran de départ)');
+});

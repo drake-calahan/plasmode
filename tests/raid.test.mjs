@@ -1,0 +1,180 @@
+// J3-34 (a) Raid de Carmin : la mécanique (cahier du J3, partie 2 § 2.8 ; lot R9). Six points, graines 1 à 10, n sur n,
+// sur sceneRaid (src/logique/scenes.js ; Choix du lot, voir son en-tête) jouée par tests/aides/raid.mjs :
+//   1. le calendrier du § 2.8 au tic près : annonce à t_A, Poussée de min(120 ; trésor S) à t_A + 180 (sur 60 tics),
+//      épingle levée, Morsure et coupe 1 à t_A + 240, coupe 2 à t_A + 300, Morsure retirée à t_A + 360, raidFini à
+//      t_A + 420 ;
+//   2. aucun raid avant la ronde `desRonde`, au plus un par ronde, aucun sans 3 jetons libres ;
+//   3. la cible est le pont choisi par la règle du § 2.8 (recalculée à part, tests/aides/raid.mjs, pontAttendu) ;
+//   4. pendant le raid (t_A à t_A + 360), aucune autre action de Carmin ;
+//   5. le genre 10 est au champ 24 de t_A à t_A + 360 (et plus après), raidAnnonce (40) est au champ 17 à t_A avec
+//      tEffet = t_A + 180, raidFini (41) à t_A + 420 ; les colonnes 12 à 14 du champ 39 portent phase, pont et t_A ;
+//   6. matière exacte à chaque tic du raid (écart relatif ≤ 1e-12 par nutriment, J3-10).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { jouerRaid, evsDe, CARMIN } from './aides/raid.mjs';
+import { GENRES_INTENTION as G, EVENEMENTS as EV } from '../src/logique/trame-format.js';
+import { TYPE_MORSURE } from '../src/logique/intention.js';
+
+const GRAINES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const cache = new Map();
+const raid = (g, o = {}) => { const k = `${g}:${JSON.stringify(o)}`; if (!cache.has(k)) cache.set(k, jouerRaid({ graine: g, ...o })); return cache.get(k); };
+const coupesDe = R => R.evs.filter(x => (x.e.type === 'coupe' && x.e.attaquant === CARMIN) || (x.e.type === 'refus' && x.e.org === CARMIN && x.e.commande === 'couper'));
+const morsuresDe = R => R.evs.filter(x => x.e.type === 'refus' && x.e.org === CARMIN && x.e.commande === 'mordre');
+
+test('J3-34 (a) 1 : le calendrier du raid au tic près (graines 1 à 10 ; et trésor de S sous 120)', () => {
+  for (const g of GRAINES) for (const o of [{}, { tresorCarmin: 0 }]) {
+    const R = raid(g, o), tA = R.tA, q = `graine ${g} ${JSON.stringify(o)}`;
+    assert.ok(tA >= 0, `${q} : un raid`);
+    assert.equal(tA % 10, 2, `${q} : t_A à un tic de décision`);
+    const an = evsDe(R, 'raidAnnonce');
+    assert.equal(an.length, 1, `${q} : une annonce`); assert.equal(an[0].tic, tA); assert.equal(an[0].e.tEffet, tA + 180, `${q} : tEffet`);
+    // la Poussée : à t_A + 180, min(120 ; trésor S lu à la décision de ce tic), sur 60 tics, vers l'épingle du raid
+    const po = evsDe(R, 'poussee').filter(x => x.e.org === CARMIN);
+    assert.equal(po.length, 1, `${q} : une Poussée de Carmin`); assert.equal(po[0].tic, tA + 180, `${q} : Poussée à t_A + 180`);
+    const tr = R.avant.get(tA + 180).tresorS;
+    assert.equal(po[0].e.quantite, Math.min(120, tr), `${q} : quantité min(120 ; ${tr})`); assert.equal(po[0].e.fin, tA + 240, `${q} : 60 tics`);
+    // l'épingle du raid (son numéro, posée à t_A) vit jusqu'à t_A + 239 et est levée à t_A + 240
+    const ep = R.epingles[tA].filter(x => !R.epingles[tA - 1].some(y => y[0] === x[0]));
+    assert.equal(ep.length, 1, `${q} : une épingle posée à t_A`);
+    const nEp = ep[0][0];
+    // (elle vit jusqu'à t_A + 239, sauf si elle est atteinte avant, règle de l'Appel du J1 : intentionAtteinte de cette
+    // épingle, puis levée d'elle-même ; elle doit vivre au moins jusqu'à la Poussée, t_A + 180)
+    const atteinte = R.evs.find(x => x.e.type === 'intentionAtteinte' && x.e.org === CARMIN && x.e.epingle === nEp);
+    for (let t = tA; t < tA + 240; t++) {
+      if (R.epingles[t].some(x => x[0] === nEp)) continue;
+      assert.ok(atteinte && atteinte.tic <= t && t > tA + 180, `${q} : épingle ôtée au tic ${t} sans avoir été atteinte après la Poussée`);
+      break;
+    }
+    assert.ok(!R.epingles[tA + 240].some(x => x[0] === nEp), `${q} : épingle levée à t_A + 240`);
+    // la Morsure : posée à t_A + 240 (ou refusée à ce tic), retirée à t_A + 360
+    const mo = R.epingles[tA + 240].filter(x => x[1] === TYPE_MORSURE), ref = morsuresDe(R);
+    assert.ok(mo.length === 1 || (ref.length === 1 && ref[0].tic === tA + 240), `${q} : Morsure ou son refus à t_A + 240`);
+    if (mo.length === 1) {
+      assert.ok(!R.epingles[tA + 239].some(x => x[1] === TYPE_MORSURE), `${q} : pas de Morsure avant t_A + 240`);
+      // (elle vit jusqu'à t_A + 359, sauf si elle prend fin d'elle-même avant : sa cible n'est plus au joueur, règle du J2,
+      // intention.js, entretenirMorsures ; elle n'est pas alors levée par le raid)
+      for (let t = tA + 240; t < tA + 360; t++) {
+        if (R.epingles[t].some(x => x[0] === mo[0][0])) continue;
+        const c = R.cibleMorsure[t].find(x => x[0] === mo[0][0]);
+        assert.ok(c && c[1] !== 1, `${q} : Morsure ôtée au tic ${t} alors que sa cible est au joueur`);
+        break;
+      }
+      assert.ok(!R.epingles[tA + 360].some(x => x[0] === mo[0][0]), `${q} : Morsure retirée à t_A + 360`);
+    }
+    // les coupes : une à t_A + 240, une à t_A + 300 (faite ou refusée), aucune autre
+    assert.deepEqual(coupesDe(R).map(x => x.tic), [tA + 240, tA + 300], `${q} : coupes`);
+    const fi = evsDe(R, 'raidFini');
+    assert.equal(fi.length, 1, `${q} : un verdict`); assert.equal(fi[0].tic, tA + 420, `${q} : raidFini à t_A + 420`);
+    assert.equal(typeof fi[0].e.sauve, 'boolean'); assert.ok(Number.isInteger(fi[0].e.pertes) && fi[0].e.pertes >= 0);
+    assert.equal(R.s.carmin.etatJ2.raid.phase, 0, `${q} : raid vidé après le verdict`);
+  }
+  // (le cas sous 120 est réellement joué : à trésor de départ 0, la Poussée de la graine 1 est sous 120)
+  assert.ok(evsDe(raid(1, { tresorCarmin: 0 }), 'poussee').find(x => x.e.org === CARMIN).e.quantite < 120, 'trésor S sous 120');
+});
+
+test('J3-34 (a) 2 : aucun raid avant la ronde desRonde, au plus un par ronde, aucun sans 3 jetons libres', () => {
+  for (const g of GRAINES) {
+    // desRonde 2 : de 600 à 1 799, Carmin a 3 jetons libres et un pont visé à au moins une décision, et ne raide pas
+    const R = raid(g, { desRonde: 2, jusqua: 1800, arret: false });
+    assert.equal(evsDe(R, 'raidAnnonce').length, 0, `graine ${g} : aucun raid avant la ronde 2`);
+    const pret = [...R.avant.entries()].filter(([t, a]) => t >= 600 && a.libres >= 3 && a.attendu && a.attendu.pont);
+    assert.ok(pret.length >= 1, `graine ${g} : 3 jetons libres et un pont visé à une décision de la ronde 1 (${pret.length})`);
+    // desRonde 1 : un raid, avec 3 jetons libres à sa décision ; jusqu'à la fin de la ronde 1, aucun autre
+    const R1 = raid(g, { jusqua: 1800, arret: false });
+    const an = evsDe(R1, 'raidAnnonce');
+    assert.equal(an.length, 1, `graine ${g} : un seul raid dans la ronde 1`);
+    assert.equal(R1.avant.get(an[0].tic).libres, 3, `graine ${g} : 3 jetons libres à l'annonce`);
+    // un jeton verrouillé jusqu'au tic 5 000 : jamais 3 libres, aucun raid
+    const R2 = raid(g, { jusqua: 1100, arret: false, monter: s => { s.carmin.etat.jetons[2].fin = 5000; } });
+    assert.equal(evsDe(R2, 'raidAnnonce').length, 0, `graine ${g} : aucun raid avec 2 jetons libres`);
+    assert.ok([...R2.avant.values()].every(a => a.libres <= 2), `graine ${g} : jamais 3 jetons libres`);
+  }
+  // au plus un par ronde, sur une ronde où le pont tient : la parade « deux » le laisse visible ; Carmin n'en relance pas
+  // dans la même ronde même avec 3 jetons libres et un pont visé (relevé), et relance à la ronde suivante si elle le peut
+  for (const g of [1, 2, 3]) {
+    const R = raid(g, { jusqua: 3600, arret: false, parade: 'deux' });
+    const parRonde = new Map();
+    for (const x of evsDe(R, 'raidAnnonce')) { const r = Math.floor(x.tic / 1800) + 1; parRonde.set(r, (parRonde.get(r) ?? 0) + 1); }
+    for (const [r, n] of parRonde) assert.ok(n <= 1, `graine ${g} : ${n} raids dans la ronde ${r}`);
+  }
+});
+
+test('J3-34 (a) 3 : la cible est le pont choisi par la règle du § 2.8 (deux ponts : le plus loin, qui isole le plus de matière)', () => {
+  for (const g of GRAINES) for (const deuxPonts of [false, true]) {
+    const R = raid(g, { deuxPonts }), tA = R.tA, q = `graine ${g}, deuxPonts ${deuxPonts}`;
+    assert.ok(tA >= 0, `${q} : un raid`);
+    const a = R.avant.get(tA).attendu;
+    assert.ok(a && a.pont, `${q} : un pont attendu`);
+    if (deuxPonts) assert.ok(a.ponts >= 2, `${q} : deux ponts visibles (${a.ponts})`);
+    const an = evsDe(R, 'raidAnnonce')[0];
+    assert.equal(an.e.pont, a.pont.cellule, `${q} : la cellule du pont visé`);
+  }
+});
+
+test('J3-34 (a) 4 : pendant le raid, aucune autre action de Carmin', () => {
+  for (const g of GRAINES) {
+    const R = raid(g), tA = R.tA, q = `graine ${g}`;
+    const avant = new Set(R.epingles[tA - 1].map(x => x[0])), poses = new Set();
+    for (let t = tA; t <= tA + 360; t++) for (const x of R.epingles[t]) if (!avant.has(x[0])) poses.add(`${x[0]}:${x[1]}`);
+    // l'épingle d'Appel du raid, et au plus la Morsure
+    const types = [...poses].map(s => +s.split(':')[1]).sort();
+    assert.ok(types.length >= 1 && types.length <= 2, `${q} : épingles posées pendant le raid ${[...poses]}`);
+    assert.ok(types.filter(t => t !== TYPE_MORSURE).length === 1, `${q} : une seule épingle d'Appel`);
+    // aucun télégraphe, Troc, Tribut, Pacte, Rétracter de Carmin ; ses seules Poussée et coupes sont celles du raid
+    const autres = R.evs.filter(x => x.tic >= tA && x.tic <= tA + 360 && (x.e.org === CARMIN || x.e.rivale === CARMIN || x.e.attaquant === CARMIN)
+      // (l'Humeur, mise à jour en fin de pouls, n'est pas une action de la rivale)
+      && !['raidAnnonce', 'humeur', 'intentionAtteinte', 'structure', 'poussee', 'coupe', 'delie', 'gisementAtteint', 'gisementRevele', 'gisementEpuise', 'coeurAffame', 'coeurDeplace', 'coeurRepu', 'refus'].includes(x.e.type));
+    assert.deepEqual(autres.map(x => `${x.tic}:${x.e.type}`), [], `${q} : autres actions`);
+    assert.ok(evsDe(R, 'poussee').filter(x => x.e.org === CARMIN && x.tic >= tA && x.tic <= tA + 360).every(x => x.tic === tA + 180), `${q} : Poussée du raid seule`);
+    assert.ok(coupesDe(R).filter(x => x.tic >= tA && x.tic <= tA + 360).every(x => x.tic === tA + 240 || x.tic === tA + 300), `${q} : coupes du raid seules`);
+    assert.ok(R.evs.filter(x => x.e.type === 'refus' && x.e.org === CARMIN && x.tic >= tA && x.tic <= tA + 360).every(x => (x.e.commande === 'couper' || x.e.commande === 'mordre' || x.e.commande === 'pousser') && [tA + 180, tA + 240, tA + 300].includes(x.tic)), `${q} : refus hors du raid`);
+    // la feuille de Carmin porte le raid à chaque tic de t_A à t_A + 359, et la Retenue ne change pas
+    for (let t = tA; t < tA + 360; t++) assert.equal(R.feuille[t], G.raid, `${q} : feuille au tic ${t}`);
+    const rs = [...R.avant.entries()].filter(([t]) => t >= tA && t <= tA + 360).map(([, a]) => a.retenue.join(','));
+    assert.ok(rs.every(r => r === rs[0]), `${q} : Retenue de Carmin inchangée pendant le raid`);
+  }
+});
+
+test('J3-34 (a) 5 : genre 10 au champ 24 de t_A à t_A + 360, raidAnnonce (40) et raidFini (41) au champ 17, champ 39', () => {
+  for (const g of GRAINES) {
+    const R = raid(g, { trame: true }), tA = R.tA, q = `graine ${g}`, Rd = R.s.carmin;
+    const an = evsDe(R, 'raidAnnonce')[0], fi = evsDe(R, 'raidFini')[0];
+    const l10 = t => R.trame[t].l24.filter(l => l[1] === G.raid);
+    assert.equal(l10(tA - 1).length, 0, `${q} : rien avant t_A`);
+    let cible = null;
+    for (let t = tA; t <= tA + 360; t++) {
+      const l = l10(t);
+      assert.equal(l.length, 1, `${q} : une ligne de genre 10 au tic ${t}`);
+      assert.equal(l[0][4], 1, `${q} : cible le joueur`); assert.equal(l[0][5], tA + 180, `${q} : tEffet`);
+      if (cible === null) cible = l[0].slice(2, 4); else assert.deepEqual(l[0].slice(2, 4), cible, `${q} : la même cible`);
+      const rel = R.trame[t].rel;
+      assert.equal(rel[13], an.e.pont, `${q} : colonne 13, le pont, au tic ${t}`); assert.equal(rel[14], tA, `${q} : colonne 14, t_A`);
+      assert.ok(rel[12] >= 1 && rel[12] <= 5, `${q} : colonne 12, phase ${rel[12]}`);
+    }
+    for (let t = tA + 361; t <= tA + 420; t++) assert.equal(l10(t).length, 0, `${q} : plus de genre 10 au tic ${t}`);
+    assert.deepEqual(R.trame[tA + 421].rel.slice(12, 15), [0, 0, 0], `${q} : colonnes 12 à 14 à 0 après le verdict`);
+    // (le champ 17 a 32 lignes ; les événements en trop passent à la trame suivante, trame.js, file d'attente : l'événement
+    // est dans la trame de son tic, ou dans la première qui suit des trames pleines)
+    const auChamp = (t0, ligne, quoi) => {
+      let t = t0;
+      while (t < t0 + 20 && !R.trame[t].l17.some(l => l[0] === ligne[0])) { assert.equal(R.trame[t].l17.length, 32, `${q} : ${quoi} absent d'une trame non pleine au tic ${t}`); t++; }
+      assert.deepEqual(R.trame[t].l17.filter(l => l[0] === ligne[0]), [ligne], `${q} : ${quoi} au champ 17`);
+    };
+    auChamp(tA, [EV.raidAnnonce, CARMIN, an.e.pont, tA + 180], 'raidAnnonce');
+    auChamp(tA + 420, [EV.raidFini, CARMIN, fi.e.sauve ? 1 : 0, fi.e.pertes], 'raidFini');
+    assert.equal(Rd.etatJ2.raid.phase, 0);
+  }
+  assert.equal(EV.raidAnnonce, 40); assert.equal(EV.raidFini, 41); assert.equal(G.raid, 10);
+});
+
+test('J3-34 (a) 6 : matière exacte à chaque tic du raid (écart relatif ≤ 1e-12, chaque nutriment)', () => {
+  for (const g of GRAINES) {
+    const R = raid(g), tA = R.tA;
+    assert.ok(tA >= 0 && R.fini === tA + 420, `graine ${g} : un raid entier`);
+    let pire = 0;
+    for (let t = 0; t <= tA + 420; t++) for (let k = 0; k < 2; k++) pire = Math.max(pire, Math.abs(R.mat[k][t] - R.depart[k]) / R.depart[k]);
+    assert.ok(pire <= 1e-12, `graine ${g} : écart relatif ${pire}`);
+    // (comme contre-r4.md, m3 : la matière de départ reste à l'échelle de la scène, l'écart relatif n'est pas dilué)
+    for (let k = 0; k < 2; k++) assert.ok(R.depart[k] <= 10000, `graine ${g}, k ${k} : matière de départ ${R.depart[k]}`);
+  }
+});
