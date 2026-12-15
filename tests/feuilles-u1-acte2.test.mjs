@@ -169,3 +169,12 @@ test('I4c (Front commun) : l\'étiquette à l\'échelle, 19 px à 1400 × 966, p
     assert.ok(Math.abs(ecrit.y - f.y) < 1e-9, `${L} : écrite à y ${ecrit.y} (${f.y})`);
   }
 });
+
+// (lot I4c, vu au banc : tools/banc/i4c-captures.mjs à 1400 × 966, la liste des décisions en colonne, chaque bouton à
+// 1 068 px de large et la feuille débordée, 535 px pour 270) la règle du J2 « section.decision > div { flex-direction:
+// column } » s'applique aussi sous data-u1 : la liste d'U1 la remet en rangée
+test('I4c (page) : sous data-u1, la liste des décisions est une rangée (la colonne du J2 remise en ligne, après elle)', () => {
+  const rangee = '.hud .feuille-j2[data-u1="1"] section.decision > div { flex-direction: row; align-items: stretch; }';
+  assert.ok(STYLE.includes(rangee), `STYLE porte : ${rangee}`);
+  assert.ok(STYLE.indexOf(rangee) > STYLE.indexOf('.hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }'));
+});
