@@ -507,6 +507,20 @@ function candidatsActesII(monde, o, liste) {
     const contact = celluleContact(monde, r);
     if (contact < 0) continue;
     const R = monde.organismes[r], hj = coeurJoueur(monde, contact), hr = coeurPrincipal(R);
+    // (lot R9b, m1 de contre-a2.md : le Pacte, qui ne lit aucun cœur, et Fusionner, qui lit les valeurs v_J sur le cœur du
+    // joueur seul, viennent avant la garde des deux cœurs, qui ne vaut plus que pour le Troc et le Tribut ; la tranche du
+    // code 11 est rangée par (rivale, acte) ensuite. Forme d'avant : la garde avant les quatre actes.)
+    // Pacte : Humeur ≥ PACTE.seuil, pas déjà sous Pacte ; ΔR sur 10 pouls (pris à H/10) : l'attrition évitée ; acte 14
+    if (notionOuverte(monde, 'pacte') && R.humeur[0] >= PACTE.seuil && !sousPacte(monde, r)) {
+      const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'pacte' }, null, 14);
+      c.attrition = attritionEvitee(monde, J, r); liste.push(c);
+    }
+    // Fusionner : une fois par acte, les conditions de fusion.js réunies ; ΔR d'un coup : les trésors de la rivale à
+    // v_J, et la matière de ses cellules révélées au joueur ; acte 15
+    if (hj >= 0 && notionOuverte(monde, 'fusionner') && (monde.etatJ2.fusionFaite | 0) === 0 && conditionsFusion(monde, r, null)) {
+      const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'fusionner' }, null, 15);
+      c.unCoup = valeurFusion(monde, J, R, valeursDe(monde, J, hj)); liste.push(c);
+    }
     if (hj < 0 || hr < 0) continue;
     const Tj = J.etat.coeurs[hj].tresor, Tr = R.etat.coeurs[hr].tresor, vJ = valeursDe(monde, J, hj), vR = valeursDe(monde, R, hr);
     // Troc : un par (k1, k2), le x de plus grand ΔR (le plus petit à égalité)
@@ -542,17 +556,6 @@ function candidatsActesII(monde, o, liste) {
         const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'tribut', k1, x: b.x }, null, 11 + k1);
         c.unCoup = b.g; liste.push(c);
       }
-    }
-    // Pacte : Humeur ≥ PACTE.seuil, pas déjà sous Pacte ; ΔR sur 10 pouls (pris à H/10) : l'attrition évitée ; acte 14
-    if (notionOuverte(monde, 'pacte') && R.humeur[0] >= PACTE.seuil && !sousPacte(monde, r)) {
-      const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'pacte' }, null, 14);
-      c.attrition = attritionEvitee(monde, J, r); liste.push(c);
-    }
-    // Fusionner : une fois par acte, les conditions de fusion.js réunies ; ΔR d'un coup : les trésors de la rivale à
-    // v_J, et la matière de ses cellules révélées au joueur ; acte 15
-    if (notionOuverte(monde, 'fusionner') && (monde.etatJ2.fusionFaite | 0) === 0 && conditionsFusion(monde, r, null)) {
-      const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'fusionner' }, null, 15);
-      c.unCoup = valeurFusion(monde, J, R, vJ); liste.push(c);
     }
   }
 }
