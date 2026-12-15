@@ -177,7 +177,11 @@ test('J3-88 (Troc) : la feuille de Troc à chaque étape dit les chiffres de leu
   const f1 = feuilleDe(v, troc(1), o);
   assert.deepEqual(f1.vu, ['Troc avec Lichen · étape 1 sur 5', 'Quel nutriment donnes-tu ?']);
   assert.deepEqual(noms(f1), ['donne 0', 'donne 1']);
-  assert.deepEqual(f1.decisions.map(d => [d.texte, d.apercu]), [['S', 'à toi 40 · elle en manque'], ['P', 'à toi 12 · elle en prend']]);
+  // (correction avant le code : le besoin de la rivale reste sous Pourquoi, le bouton ne porte que ton trésor, pour tenir
+  // les 200 px (deux boutons à aperçu de 228 px laissaient 21 px à Vu). Forme d'avant : « [['S', 'à toi 40 · elle en
+  // manque'], ['P', 'à toi 12 · elle en prend']] »)
+  assert.deepEqual(f1.decisions.map(d => [d.texte, d.apercu]), [['S', 'à toi 40'], ['P', 'à toi 12']]);
+  assert.deepEqual(f1.pourquoi, ['Ses besoins : S en manque · P en prend']);
   const f2 = feuilleDe(v, troc(2, { k1: 0 }), o);
   assert.deepEqual(f2.vu, ['Troc avec Lichen · étape 2 sur 5', 'Tu donnes S : combien ?']);
   assert.deepEqual(noms(f2), ['retour', 'montant 0', 'montant 1', 'montant 2']);
