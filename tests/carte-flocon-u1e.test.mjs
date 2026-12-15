@@ -100,7 +100,10 @@ test('U1e (M1 de contre-u1e) : sur la trame du banc (823 × 707 et 1400 × 966),
       }
       assert.ok(!coupe(carte, lo), `${ici} : la carte sur sa loupe`);
       const doigt = { x: fx - 6, y: fy - 6, l: 12, h: 12 };
-      assert.ok(!coupe(carte, doigt) && !coupe(lo, doigt), `${ici} : le doigt couvert`);
+      // (la loupe est un disque : posée en biais, son carré englobant passe sur le doigt sans que le disque le couvre.
+      // Forme d'avant, au commit de l'essai : `!coupe(carte, doigt) && !coupe(lo, doigt)`, le carré de la loupe.)
+      assert.ok(!coupe(carte, doigt), `${ici} : le doigt sous la carte`);
+      assert.ok(!loupeCoupe(carte.loupe, doigt), `${ici} : le doigt sous la loupe`);
     }
   }
   assert.deepEqual(fautes.slice(0, 12), [], `${fautes.length} fautes, dont ${fautes.filter(f => f.startsWith("1400")).length} en 1400 × 966`);
