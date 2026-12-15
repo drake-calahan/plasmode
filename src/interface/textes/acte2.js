@@ -286,10 +286,21 @@ export const AIDE_GESTES_ACTE_II = gele({
   soin: 'Touche un site de ton corps : sa feuille. [Nourrir d\'abord] y pose un jeton : sa maturité ne baisse pas.',
 });
 /**
- * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : celles de l'acte I (AIDE_GESTES), puis
- * chaque geste de l'acte II dont la notion est ouverte (`notions` : notions et aides du lieu).
+ * (Lot U1d du J3, U1-14 ; audit § 3.4 M3) Les notions qui ouvrent chaque geste de l'acte I (AIDE_GESTES) : un geste
+ * s'écrit si l'une d'elles est ouverte ; une liste vide, toujours (lire une feuille, lire sous le doigt). La pioche
+ * n'est pas une notion : elle suit le champ `pioche` du lieu.
  */
-export function aideGestes(notions = []) {
+export const NOTIONS_GESTES_ACTE_I = gele({
+  appel: gele(['appel']), appelFlocon: gele(['appel']), feuille: gele([]), morsure: gele(['morsure']), lame: gele(['coupe']),
+  pouls: gele(['cran', 'curiosite', 'garde']), pioche: null, lire: gele([]),
+});
+/**
+ * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : celles de l'acte I (AIDE_GESTES) que les
+ * notions du lieu ouvrent (et la pioche si `pioche`), puis chaque geste de l'acte II dont la notion est ouverte
+ * (`notions` : notions et aides du lieu).
+ */
+export function aideGestes(notions = [], { pioche = false } = {}) {
   const n = Array.isArray(notions) ? notions : [];
-  return [...Object.entries(AIDE_GESTES), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+  const ouvert = cle => { const l = NOTIONS_GESTES_ACTE_I[cle]; return l === null ? pioche === true : l === undefined || l.length === 0 || l.some(x => n.includes(x)); };
+  return [...Object.entries(AIDE_GESTES).filter(([cle]) => ouvert(cle)), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
 }

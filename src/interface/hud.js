@@ -23,7 +23,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, nomCran, detailCran, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
@@ -1997,6 +1997,10 @@ export const STYLE = `
 .hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
 .hud .temps { display: flex; }
 .hud .moitie { width: var(--bouton, 56px); height: var(--bouton, 56px); white-space: pre-line; line-height: calc(16px * var(--e, 1)); }
+.hud .u1b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
+.hud .u1b .signe { display: block; font-size: var(--t-gros, 18px); line-height: 1; }
+.hud .u1b .mot { display: block; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); white-space: pre-line; }
+.hud .u1b[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
 .hud .carnet { text-align: center; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); text-shadow: 0 1px 3px #000, 0 0 2px #000; overflow: hidden; }
 .hud .carnet[data-voix="aparte"], .hud .carnet[data-voix="carnet"] { font-style: italic; }
 .hud .carnet.u1 { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: var(--t-titre, 16px); line-height: 1.35; text-shadow: none; overflow: visible; }
@@ -2096,6 +2100,19 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     e.texteHud = t;
   };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
+  // (lot U1d, U1-14 ; maquettes detour-1-debut-823, contact-1-azur-823) un bouton de coin sous u1 : deux enfants, le signe
+  // (classe signe, 18 px) et le mot (classe mot, 14 px), gardés sur le bouton (signeHud, motHud) pour que poser() y écrive
+  // sans rien refaire ; la classe u1b. Hors de u1, son texte seul, comme avant (`avant`).
+  const signeMot = (b, u1, signe, mot, avant) => {
+    if (b.u1Hud !== u1) {
+      b.u1Hud = u1;
+      b.textContent = ''; b.noeudHud = undefined; b.texteHud = undefined; b.signeHud = null; b.motHud = null;
+      const c = b.className.replace(/ u1b\b/g, '');
+      b.className = u1 ? `${c} u1b` : c;
+      if (u1) { b.signeHud = creer('span', 'signe', null, b); b.motHud = creer('span', 'mot', null, b); }
+    }
+    if (u1) { poser(b.signeHud, signe); poser(b.motHud, mot); } else poser(b, avant);
+  };
   // Une place, côté par côté, au pixel entier : « 412px » vient d'une table écrite d'avance, alors qu'un nombre à virgule
   // ferait une chaîne neuve à chaque déplacement d'une puce. (Les nombres passent dans un objet : seuls, ils seraient mis
   // en boîte à chaque appel.)
@@ -2282,6 +2299,10 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       economie.style.right = px(Math.round(d.largeur - E.x - E.l)); economie.style.top = px(E.y); economie.style.minWidth = px(E.l);
     }
     placer(lentille, P.lentille); placer(temps, P.temps); placer(plus, P.plus); placer(moins, P.moins);
+    // (lot U1d, U1-14) le signe et le mot sous u1 (le bouton Pause et celui du temps les reçoivent à l'image)
+    const SB = SIGNES_BOUTONS;
+    signeMot(lentille, d.u1, SB.lentille[0], SB.lentille[1], ETIQUETTES.lentille);
+    signeMot(plus, d.u1, SB.plus[0], SB.plus[1], ETIQUETTES.plus); signeMot(moins, d.u1, SB.moins[0], SB.moins[1], ETIQUETTES.moins);
     const cc = d.u1 ? 'place carnet u1' : 'place carnet';
     if (carnet.className !== cc) carnet.className = cc;
     placer(carnet, P.carnet); placer(feuille, P.feuille); placer(question, P.feuille); placer(puces, P.puces);
@@ -2439,9 +2460,11 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     panneauObjectif(pan);
     // les boutons
     attribut(lentille, 'aria-pressed', m.lentille.active);
-    poser(pauseB, m.temps.pause ? '▶' : '❚❚');
+    const sp = m.temps.pause ? SIGNES_BOUTONS.reprendre : SIGNES_BOUTONS.pause;
+    signeMot(pauseB, d.u1, sp[0], sp[1], m.temps.pause ? '▶' : '❚❚');
     attribut(pauseB, 'aria-label', m.temps.pause ? ETIQUETTES.reprendre : ETIQUETTES.pause);
-    poser(vitesseB, VITESSE_BOUTON(m.temps.vitesse));
+    if (d.u1) attribut(pauseB, 'aria-pressed', m.temps.pause ? 'true' : 'false');
+    signeMot(vitesseB, d.u1, SIGNES_BOUTONS.vitesse[0], VITESSE_BOUTON(m.temps.vitesse), VITESSE_BOUTON(m.temps.vitesse));
     // la ligne du carnet
     if (m.carnet) { poser(carnetTexte, m.carnet.texte); attribut(carnet, 'data-voix', m.carnet.voix); placer(carnet, m.carnet.place); }
     montrer(carnet, m.carnet !== null);

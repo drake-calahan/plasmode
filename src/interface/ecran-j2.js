@@ -16,7 +16,7 @@
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE, AIDE_TITRE } from './textes/acte1.js';
+import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II } from './textes/acte2.js';
@@ -87,6 +87,16 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     return b;
   };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
+  // (lot U1d, U1-14) un bouton de coin : sous u1, deux enfants (signe, 18 px ; mot, 14 px) et la classe u1b ; sinon son texte
+  const signeMot = (b, u1, [signe, mot], avant) => {
+    const cle = u1 ? `${signe}|${mot}` : `|${avant}`;
+    if (b.signeMotJ2 === cle) return;
+    b.signeMotJ2 = cle;
+    b.className = u1 ? `${b.className.replace(/ u1b\b/g, '')} u1b` : b.className.replace(/ u1b\b/g, '');
+    if (!u1) { b.textContent = avant; return; }
+    b.textContent = '';
+    creer('span', 'signe', null, b).textContent = signe; creer('span', 'mot', null, b).textContent = mot;
+  };
   const px = n => `${Math.round(n)}px`;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
@@ -193,6 +203,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (menace.className !== classeMenace) menace.className = classeMenace;
     if (P.pouls) placer(pouls, P.pouls);
     if (P.lame) placer(lame, P.lame);
+    // (lot U1d, U1-14) sous u1, un signe et un mot ; sinon le mot seul, comme avant
+    signeMot(pouls, d.u1, SIGNES_BOUTONS.pouls, texteBouton('pouls')); signeMot(lame, d.u1, SIGNES_BOUTONS.lame, texteBouton('lame'));
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
     if (duHud.objectif) placer(duHud.objectif, P.objectif);
     // (119 c) le bouton du carnet : 112 × 48, aligné à droite de l'objectif, sous la ligne des refus (top 96, 16 px)
@@ -583,7 +595,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const boutons = creer('div', 'boutons');
     if (sauvegarde) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.reprendre());
     bouton(null, 'commencer', boutons, ETIQUETTES.commencer, () => A.commencer());
-    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions));
+    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions, t.pioche === true));
     const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
     cacher(); montrer(titre, true); montree = 'titre';
@@ -613,11 +625,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
    * (Décision 93 a du J2) L'aide des gestes : « Les gestes », une ligne par geste de AIDE_GESTES (dans son ordre), et
    * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache). (Lot I5-dédale)
    * `notions` : celles du lieu (carteTitre().notions) ; un geste de l'acte II s'ajoute quand sa notion est ouverte (aideGestes).
+   * (Lot U1d, U1-14) Les gestes de l'acte I aussi suivent les notions ; `pioche` (carteTitre().pioche) ajoute la pioche.
    */
-  function montrerAide(retour = cacher, notions = []) {
+  function montrerAide(retour = cacher, notions = [], pioche = false) {
     const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
     const lignes = creer('div', 'lignes');
-    for (const [cle, t] of aideGestes(notions)) {
+    for (const [cle, t] of aideGestes(notions, { pioche })) {
       const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = t;
       l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
     }

@@ -33,6 +33,14 @@ export const BOUTONS = gele({
   gestes: 'Gestes',
 });
 
+// (Lot U1d du J3, U1-14 ; audit § 3.4, maquettes detour-1-debut-823 et contact-1-azur-823) Sous la disposition u1, chaque
+// bouton de coin porte un signe (18 px) et un mot (14 px) : [signe, mot]. Le mot du bouton du temps est sa vitesse
+// (« × 1 », « pause »), écrite par vitesse() de textes/eveil.js ; le bouton Pause en pause montre le signe ▶ (reprendre).
+export const SIGNES_BOUTONS = gele({
+  lentille: gele(['◎', 'Lentille']), plus: gele(['⊕', 'Zoom']), moins: gele(['⊖', 'Zoom']), pause: gele(['❚❚', 'Pause']),
+  reprendre: gele(['▶', 'Pause']), vitesse: gele(['▶', '']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
+});
+
 /**
  * Les noms provisoires (§ 7.9 ; § 0.6, décision 24 c) : le nom que le cahier emploie, où il paraît, s'il s'écrit entre
  * crochets (un bouton), et le terme du lexique que le lot I propose au directeur.

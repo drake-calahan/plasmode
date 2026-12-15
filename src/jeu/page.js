@@ -203,12 +203,13 @@ export function creerSeance({
     stats: () => stats,
     /**
      * La carte de titre du lieu courant (textes/campagne.js) ; (lot I5-dédale) `notions` : les notions et les aides du lieu
-     * (ses données), que l'aide des gestes lit (textes/acte2.js, aideGestes).
+     * (ses données), que l'aide des gestes lit (textes/acte2.js, aideGestes) ; (lot U1d, U1-14) `pioche` : le lieu a une
+     * pioche (son champ `pioche`), que l'aide lit aussi.
      */
     carteTitre() {
       const r = c.rang, d = lieux[LIEUX_CAMPAGNE[r]] ?? {};
       const notions = [...(Array.isArray(d.notions) ? d.notions : []), ...(Array.isArray(d.aides) ? d.aides : [])];
-      return { rang: r, lieu: CAMPAGNE[r].lieu, titre: titreLieu(r), question: CAMPAGNE[r].question, page: pageDuLieu(r, portePage()), boutons: ['commencer'], notions };
+      return { rang: r, lieu: CAMPAGNE[r].lieu, titre: titreLieu(r), question: CAMPAGNE[r].question, page: pageDuLieu(r, portePage()), boutons: ['commencer'], notions, pioche: d.pioche === true };
     },
     commencer() { if (etat === 'titre') etat = 'jeu'; },
     /** 'fantome', 'pioche' ou null. */
