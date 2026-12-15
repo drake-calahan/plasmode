@@ -156,7 +156,7 @@ celle du tic t_A + 360 compris.
 | annonce | 24 | genre (1 prélèvement, 2 lampe) | tEffet | cible |
 | intervention | 25 | genre | cellules touchées | matière ôtée, en millièmes de S |
 | marque | 26 | catégorie (1 à 7) | fait (§ 3.10.15) | org |
-| piocheOuverte | 27 | nombre de cartes | — | — |
+| piocheOuverte | 27 | nombre de cartes | 1 passable (une pioche de l'acte II), 0 à la première pioche (lot E3b) | numéro de la pioche dans le lieu (1 pour la première de l'acte II du lieu ; 0 à la première pioche, La lampe) |
 | telegraphe | 28 | org | genre (codes du champ 24) | tEffet |
 | poussee | 29 | org | épingle | quantité, en millièmes de S |
 | retracte | 30 | org | identité de structure | cellules |
@@ -184,6 +184,7 @@ celle du tic t_A + 360 compris.
 | organeActif | 53 | site | vocation | org, toujours 1 (80 % de l'empreinte au tissu organe) |
 | organeEtiole | 54 | site | vocation | org, toujours 1 (5 pouls de suite sous 0,3) |
 | sphincter | 55 | site | 1 fermé, 0 ouvert | org, toujours 1 |
+| piochePassee | 58 | numéro de la pioche dans le lieu | — | — (lot E3b, J3-43, décision 120 g : une pioche de l'acte II passée ; aucune marque) |
 | coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 40 à 58 sont ceux des lots suivants de l'acte II) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur

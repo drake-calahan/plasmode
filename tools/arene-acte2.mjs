@@ -28,6 +28,7 @@ import { performance } from 'node:perf_hooks';
 import {
   creerPartie, avancerPartie, evenements, etatPartie, empreintePartie, mondeDe, soumettreAutomate,
 } from '../src/jeu/partie.js';
+import { prendrePiochePassable } from './automates/pioche-passable.mjs';
 import { creerExpert, evaluerExpert, choisirExpert } from '../src/jeu/automates/expert.js';
 import { goal } from '../src/logique/lieux/objectifs.js';
 import { coeurDeDepart } from '../src/logique/coeur.js';
@@ -181,6 +182,8 @@ export function jouerPartieActe2({ source, graine, automate = 'expert', fermer =
       const dd = A.derniereDecision;
       if (dd !== null && dd !== derniere) { derniere = dd; if (dd.commande !== null) commandes[dd.commande.type] = (commandes[dd.commande.type] ?? 0) + 1; }
     }
+    // (J3-43, lot E3b : une pioche passable de l'acte II, la carte 0 ; automates/pioche-passable.mjs)
+    if (prendrePiochePassable(P)) commandes.pioche = (commandes.pioche ?? 0) + 1;
     if (etatPartie(P).etat !== 'enCours') break;
   }
   const monde = mondeDe(P), issue = etatPartie(P), org = monde.organismes[1], Hc = org ? coeurDeDepart(org) : null, L = monde.L;

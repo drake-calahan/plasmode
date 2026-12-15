@@ -359,6 +359,9 @@ export const EVENEMENTS = Object.freeze({
   // lot R9 (partie 2 § 2.8 et § 5.6) : raidAnnonce, a1 la rivale, a2 la cellule du pont visé, a3 tEffet (t_A + 180) ;
   // raidFini, publié à t_A + 420, a1 la rivale, a2 sauvé (1) ou tombé (0), a3 les pertes (encodages : Choix du lot R9)
   raidAnnonce: 40, raidFini: 41,
+  // lot E3b (partie 3 § 2.5 et § 5 ; décision 120 g) : une pioche de l'acte II passée, a1 son numéro dans le lieu (celui de
+  // piocheOuverte, dont a2 vaut 1 pour une pioche passable et a3 porte le numéro ; 0 et 0 à la première pioche)
+  piochePassee: 58,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({

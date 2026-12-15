@@ -81,6 +81,7 @@ import { readFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, evenements, etatPartie, empreintePartie, mondeDe, journal } from '../src/jeu/partie.js';
+import { prendrePiochePassable } from './automates/pioche-passable.mjs';
 import { creerExpert } from '../src/jeu/automates/expert.js';
 import { creerNaif } from '../src/jeu/automates/naif.js';
 import { creerAleatoire } from '../src/jeu/automates/aleatoire.js';
@@ -292,6 +293,9 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
         if (c.type === 'deplacerCoeur' && premiereCommande === null) premiereCommande = dd.tic;
       }
     }
+    // (J3-43, lot E3b : une pioche passable de l'acte II que l'automate n'a pas prise, la carte 0, inscrite au journal et
+    // comptée plus bas ; automates/pioche-passable.mjs)
+    prendrePiochePassable(P);
     const e = etatPartie(P);
     if (e.etat !== 'enCours') break;
   }

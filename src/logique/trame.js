@@ -232,7 +232,8 @@ function coderJ2(E, e, T) {
     case 'annonce': ranger(E, T, code(GENRES_ANNONCE, e.genre), e.tEffet | 0, e.cible | 0); break;
     case 'intervention': ranger(E, T, e.genre | 0, e.cellules | 0, milliemes(e.matiere)); break;
     case 'marque': ranger(E, T, e.categorie | 0, e.fait | 0, e.org | 0); break;
-    case 'piocheOuverte': ranger(E, T, e.cartes | 0, 0, 0); break;
+    // (a2 passable, a3 le numéro de la pioche dans le lieu : les pioches de l'acte II, lot E3b ; 0 et 0 à la première)
+    case 'piocheOuverte': ranger(E, T, e.cartes | 0, e.passable | 0, e.numero | 0); break;
     case 'telegraphe': ranger(E, T, e.org | 0, e.genre | 0, e.tEffet | 0); break;
     case 'poussee': ranger(E, T, e.org | 0, e.epingle | 0, milliemes(e.quantite)); break;
     case 'retracte': ranger(E, T, e.org | 0, e.identite | 0, e.cellules | 0); break;
@@ -276,6 +277,8 @@ function coderJ2(E, e, T) {
     // tEffet ; raidFini, a1 la rivale, a2 sauvé (1) ou tombé (0), a3 les pertes
     case 'raidAnnonce': ranger(E, T, e.rivale | 0, e.pont | 0, e.tEffet | 0); break;
     case 'raidFini': ranger(E, T, e.rivale | 0, e.sauve ? 1 : 0, e.pertes | 0); break;
+    // lot E3b (partie 3 § 2.5 ; décision 120 g) : une pioche de l'acte II passée, a1 son numéro dans le lieu
+    case 'piochePassee': ranger(E, T, e.numero | 0, 0, 0); break;
     default: break;
   }
 }

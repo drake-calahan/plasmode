@@ -438,9 +438,11 @@ function exprimer(monde, c) {
   exprimerRegle(monde, c);   // (la règle : evolution/expression.js, lot E)
 }
 
-/** `{ type : 'pioche', org, carte }` ou `{ type : 'pioche', org, passer : true }` : acceptée seulement pioche ouverte. */
+/** `{ type : 'pioche', org, carte }` ou `{ type : 'pioche', org, passer : true }` : acceptée seulement pioche ouverte
+ *  (état 1, la première ; état 3, passable : J3-43, lot E3b). */
 function pioche(monde, c) {
-  if (monde.etatJ2.pioche.etat !== 1) { refuser(monde, c, 0, 'pas de pioche'); return; }
+  const e = monde.etatJ2.pioche.etat;
+  if (e !== 1 && e !== 3) { refuser(monde, c, 0, 'pas de pioche'); return; }
   if (!organismeDe(monde, c)) return;
   piocherRegle(monde, c);   // (la règle : evolution/pioche.js, lot E)
 }

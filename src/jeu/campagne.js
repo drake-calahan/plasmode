@@ -98,7 +98,7 @@ const geler = p => {
 //   portait ; Azur, portée par le J2 dans `azur`, est rencontrée dès le rang 3 (après Premier contact) ; `azur` suit
 //   rivales[2] (forme du J2, que le bloc du J2 garde) ;
 // - lampeEvitee, fievre, marquesDepuisPioche : la valeur du lieu quand le monde l'écrit (portes de La lampe et de La fièvre,
-//   lots I5 et L4 ; marques de la partie 3, lot E3), sinon celle du lieu d'avant, 0 sans ;
+//   lots I5 et L4 ; marquesDepuisPioche : monde.etatJ2.pioches à l'acte II, lot E3b), sinon celle du lieu d'avant, 0 sans ;
 // - habSel : habMoyenne du joueur à la fin du lieu (Float32, la précision du bloc).
 const SOUCHES_RIVALES = [2, 3, 4], HUMEUR_BORNE = 5;
 const borner = h => (h > HUMEUR_BORNE ? HUMEUR_BORNE : h < -HUMEUR_BORNE ? -HUMEUR_BORNE : h);
@@ -128,6 +128,9 @@ function porterActeII(p, m, avant, rang) {
   for (const c of ['lampeEvitee', 'fievre', 'marquesDepuisPioche']) {
     p[c] = Number.isInteger(l[c]) ? l[c] : avant && Number.isInteger(avant[c]) ? avant[c] : 0;
   }
+  // (J3-43, lot E3b, décision 140 c : le compte des marques depuis la dernière pioche vit dans monde.etatJ2.pioches ; à
+  // l'acte II, il passe tel quel au lieu suivant, une pioche due et gardée comprise)
+  if ((m.etat.acte | 0) >= 2 && m.etatJ2 && m.etatJ2.pioches) p.marquesDepuisPioche = m.etatJ2.pioches.marquesDepuisPioche;
   p.habSel = Math.fround(habMoyenne(m, m.organismes[1]));
 }
 

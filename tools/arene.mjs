@@ -34,6 +34,7 @@ import {
   creerPartie, avancerPartie, evenements, etatPartie, journal, empreintePartie, mondeDe,
 } from '../src/jeu/partie.js';
 import { creerAutomate } from './automates/automates.mjs';
+import { prendrePiochePassable } from './automates/pioche-passable.mjs';
 import { matiere } from '../src/logique/monde.js';
 import { cibleAppel } from '../src/logique/scenes.js';
 import { lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
@@ -93,6 +94,8 @@ export function jouer({ source, graine, automate = 'inerte', duree, journal: j =
     const ev = evenements(P);
     if (suivre !== null) suivre(P, ev, t);
     A.apres(P, ev);
+    // (J3-43, lot E3b : une pioche passable de l'acte II, la carte 0 ; automates/pioche-passable.mjs)
+    prendrePiochePassable(P);
     if (arret !== null && arret(P, ev, t)) break;
     // toute mesure s'arrête à l'issue « perdu » (arbitrage 1 du directeur sur la correction 2 du lot A)
     if (etatPartie(P).etat === 'perdu') break;

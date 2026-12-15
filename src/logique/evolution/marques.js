@@ -31,6 +31,7 @@
 // P_c = Σ obtenues/Σ offertes sur la campagne (0 sans offre) ; s_c = P_c/Σ P (profilFin, lu par la trame, champ 33).
 
 import { publier } from '../monde.js';
+import { compterMarque } from './pioche.js';
 import { CATEGORIES, CATEGORIES_FIN } from '../corps.js';
 import { E_INIT, E_TB, M, E_NPISTES, NF, P_TYPE, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_A } from '../structures/etat.js';
 import { T_FOURCHE, T_TRONC, T_EMPREINTE, TYPES, valeurAttribut } from '../structures/types.js';
@@ -188,6 +189,8 @@ function attribuer(monde, org, E, offertes, V, tic) {
     org.marques[c]++; org.marques[CATEGORIES + c]++;
     if (c < CATEGORIES_FIN) org.profil[CATEGORIES_FIN + c]++;
     publier(monde, 'marque', { categorie: c, fait: f, org: org.id });
+    // (J3-43, lot E3b : la marque du joueur compte pour la pioche de l'acte II, Organes compris, partie 3 § 2.6)
+    if (org.id === 1) compterMarque(monde);
   }
 }
 

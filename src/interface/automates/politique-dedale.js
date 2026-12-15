@@ -38,7 +38,8 @@
 // 7. option autoCoupe : à la décision du tic 1 799 (3:00), couper le corps en travers du chemin à COUPE_FRONT (40) pas
 //    derrière la cellule la plus avancée (segment perpendiculaire au chemin, DEMI_COUPE cellules de part et d'autre),
 //    une fois ; le cœur n'est jamais déplacé ;
-// 8. pioche ouverte (champ 30) : la carte 0 (le Choix de La lampe, cahier du J2 § 4.5), à chaque ouverture vue.
+// 8. pioche ouverte (champ 30) : la carte 0 (le Choix de La lampe, cahier du J2 § 4.5), à chaque ouverture vue ; la pioche
+//    passable de l'acte II (état 3, au milieu du lieu ou à sa fin : J3-43, décision 140 c) se prend de même.
 // Marche économe (lot L2R, décision 108 a ; options mesurées par tools/sondes/dedale-l2.mjs --scripte ; au lot L2D,
 // décision 112 d, garde et dehors étaient les options des variantes du Scripté de tools/verif-dedale.mjs, le plus simple
 // qui tient le seuil 112 (e), lot-l2d.md). Décision 115 (a), lot L2, tâche 4 : garde et dehors sont des morceaux du
@@ -64,7 +65,7 @@
 import {
   PROPRIO_MUR, PROPRIO_LIBRE, JOUEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES,
   GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, ST_NUMERO, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, VIDE, PI_ETAT,
-  PI_OUVERTE, TB_CURIOSITE, TB_PHI_COEUR, TYPES_EPINGLE, tenuDe, rayonDe,
+  PI_OUVERTE, PI_PASSABLE, TB_CURIOSITE, TB_PHI_COEUR, TYPES_EPINGLE, tenuDe, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
 import { decide, jetonsLibres, creerSuivi, suivreAtteintes, finDecision, ligneGisement, lever } from './scripte.js';
@@ -283,7 +284,8 @@ function epingleLibre(vue, gardes, sortie) {
 export function politiqueDedale(vue, distances, sortie, memoire) {
   sortie.length = 0;
   // 8. la pioche ouverte
-  if (vue.pioche[PI_ETAT] === PI_OUVERTE) { sortie.push({ type: 'pioche', carte: 0 }); return sortie.length; }
+  const etatPioche = vue.pioche[PI_ETAT];
+  if (etatPioche === PI_OUVERTE || etatPioche === PI_PASSABLE) { sortie.push({ type: 'pioche', carte: 0 }); return sortie.length; }
   if (!decide(vue.tic)) return 0;
   const W = vue.W;
   // 1. tic 0 : le chemin et ses points de passage

@@ -55,6 +55,7 @@ import { sucreDeLumiere } from './rivales/lichen.js';
 import { installerChampsPhage, marquerMortsPhage, enterrerPhage } from './rivales/phage.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
+import { ouvrirPiocheDue } from './evolution/pioche.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
 import { installerRetenue, repousserColonies, calculerApercusRetenue } from './retenue.js';
 import { installerSitesOrgane, majSitesOrgane } from './organes/sites-organe.js';
@@ -226,6 +227,8 @@ function finDePouls(monde) {
   const nO = monde.organismes.length, sortie = monde.travail.apercus;
   if (nO > 1) majSitesOrgane(monde, monde.organismes[1]);
   evaluerMarques(monde);
+  // (J3-43, lot E3b, partie 3 § 2.5 : la pioche due de l'acte II s'ouvre à la fin du pouls, après les marques ; pioche.js)
+  if ((monde.etat.acte | 0) >= 2 && monde.etat.lieu && monde.etat.lieu.issue.etat === 'enCours') ouvrirPiocheDue(monde);
   for (let o = 1; o < nO; o++) calculerApercus(monde, o, sortie);
   // J3-06 : les aperçus de la Retenue écrits pour la trame (retenue.js ; § 3.3, étape 19)
   calculerApercusRetenue(monde);

@@ -191,6 +191,8 @@ function appliquerPorte(monde, porte, contres = null) {
     if (porte.marques) o1.marques.set(porte.marques);
     // (lot E3, décision 136 : « une fusion par acte » ; la fusion faite dans un lieu de l'acte II passe aux suivants)
     if (acteII && porte.fusionFaite === 1) monde.etatJ2.fusionFaite = 1;
+    // (J3-43, lot E3b, décision 140 c : le compte des marques depuis la dernière pioche, porté d'un lieu au suivant)
+    if (acteII && Number.isInteger(porte.marquesDepuisPioche) && porte.marquesDepuisPioche >= 0) monde.etatJ2.pioches.marquesDepuisPioche = porte.marquesDepuisPioche;
     if (porte.profil) o1.profil.set(porte.profil);
   }
   if (monde.etat.acte >= 2) appliquerRivales(monde, porte, contres);
@@ -330,6 +332,10 @@ export function avancerPartie(P, n, { auDela = false } = {}) {
     if (org && org.n > P.pic) P.pic = org.n;
     publier(P);
     raccourcirEvenements(P);
+    // une pioche passable ouverte à ce tic (au milieu d'un lieu de l'acte II ou à sa fin, J3-43) : la logique se met en
+    // pause après lui. (La première pioche, état 1, s'ouvre avec lieuGagne, où la partie s'arrête déjà sauf auDela : la
+    // garder hors de ce test garde les empreintes du J2 rejouées auDela, J2-46.)
+    if (monde.etatJ2 !== undefined && monde.etatJ2.pioche.etat === 3) { joues++; break; }
   }
   // fin de partie : les événements qui n'ont pas tenu dans la dernière trame partent dans des trames du même état,
   // publiées chaque fois que le lecteur prend la précédente (prendreTrame)
@@ -387,7 +393,8 @@ export function rendreTrame(P, buffer) {
 
 // ---------------------------------------------------------------- lectures
 
-const piocheOuverte = P => { const J = P.monde.etatJ2; return !!J && !!J.pioche && J.pioche.etat === 1; };
+// (ouverte : état 1, la première pioche ; état 3, une pioche passable de l'acte II, J3-43, lot E3b)
+const piocheOuverte = P => { const J = P.monde.etatJ2; return !!J && !!J.pioche && (J.pioche.etat === 1 || J.pioche.etat === 3); };
 
 /** `{ etat : 'enCours' | 'gagne' | 'perdu', tic (dernier tic joué, −1 avant le premier), cause, pic, pioche }`. */
 export function etatPartie(P) {

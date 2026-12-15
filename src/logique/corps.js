@@ -297,6 +297,10 @@ export function etatMondeJ2(monde) {
     // par redessin, tests/ecran-allocations.test.mjs)
     cicatrices: lignes(CICATRICES_MAX, () => ({ fin: -1, x: -1, y: -1, rayon: 0 })),
     pioche: { etat: 0, cartes: lignes(CARTES_MAX, () => ({ locus: -1, allele: -1, greffe: 0 })), focus: -1, perte: 0, apercus: nombres(2 * CARTES_MAX), progression: 0 },
+    // les pioches de l'acte II (cahier du J3, partie 3 § 2.5 ; J3-43, lot E3b ; décision 140 c : clé neuve, à 0 hors de
+    // l'acte II, valeur neutre que l'empreinte des journaux du J2 ne voit pas) : les marques depuis la dernière pioche
+    // (d'un lieu à l'autre, état porté), les pioches ouvertes et passées dans le lieu (evolution/pioche.js)
+    pioches: { marquesDepuisPioche: 0, ouvertes: 0, passees: 0 },
     // lieu : rang dans la campagne, actes ouverts (Dévorer, Épargner ; décision 61 : les deux par défaut), rectangle de la
     // brèche (§ 4.4) ou null, pioche à la victoire, faits offerts (§ 3.10.15) et L* en dixièmes (décision 47 : copiés du
     // lieu par le chargeur, lot L ; 35, la valeur de la place de référence, sans lieu) ; les notions du lieu restent

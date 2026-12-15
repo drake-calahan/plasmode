@@ -26,7 +26,7 @@ import { ouverte, publier } from '../monde.js';
 import { P_TYPE, P_NUM, P_DEB, P_N, P_CONFIRME, P_ETEINTE, NF, E_NPISTES } from '../structures/etat.js';
 import { T_TRONC } from '../structures/types.js';
 import { evaluerMarques } from '../evolution/marques.js';
-import { ouvrirPioche } from '../evolution/pioche.js';
+import { ouvrirPioche, ouvrirPiocheDue } from '../evolution/pioche.js';
 import { declarerObjectif, preparerObjectif, suivreObjectif, evaluerObjectif } from './objectifs.js';
 import { NOMS_CAUSES_PERTE } from '../trame-format.js';
 
@@ -184,8 +184,12 @@ function gagner(monde, L, id, progres) {
   L.issue.etat = 'gagne'; L.issue.tic = monde.tic; L.issue.cause = 'objectif';
   // le fait 11 des marques (lieu gagné sans Trancher) se note au tic de la victoire (lot E, evolution/marques.js)
   evaluerMarques(monde);
-  // un lieu à pioche (La lampe) : la pioche s'ouvre, la logique se met en pause (lot E, evolution/pioche.js)
-  if (monde.etatJ2 !== undefined && monde.etatJ2.lieu.pioche === true) ouvrirPioche(monde);
+  // un lieu à pioche (La lampe) : la pioche s'ouvre, la logique se met en pause (lot E, evolution/pioche.js) ; à l'acte II,
+  // seulement si elle est due (6 marques, aucune expression en attente : sinon elle est gardée, le compte passe au lieu
+  // suivant ; J3-43, décision 140 c)
+  if (monde.etatJ2 !== undefined && monde.etatJ2.lieu.pioche === true) {
+    if ((monde.etat.acte | 0) >= 2) ouvrirPiocheDue(monde); else ouvrirPioche(monde);
+  }
 }
 
 /**
