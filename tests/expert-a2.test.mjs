@@ -403,3 +403,32 @@ test('A2 (7) : aucun des cinq actes à l\'acte I, notion fermée, ni pour une ri
     assert.equal(de(k, COMMANDES.accepter).length, n === 'troc' ? 0 : 1, `${n} fermée : accepter`);
   }
 });
+
+// Lot R9b (décision 135 f ; m1 de contre-a2.md) : la garde « un cœur principal de chaque côté » de candidatsActesII ne
+// vaut que pour le Troc et le Tribut, qui lisent ces cœurs ; le Pacte (qui n'en lit aucun) et Fusionner (qui lit les
+// valeurs v_J sur le cœur du joueur seulement) sont proposés quand la rivale n'a que des cœurs provisoires, si la règle
+// les accepte. Forme d'avant : `if (hj < 0 || hr < 0) continue;` pour les quatre actes (aucun Pacte proposé, la règle
+// l'acceptant pourtant : la reproduction de contre-a2.md).
+test('A2 (9) : la rivale sans cœur principal (tous provisoires) — Pacte et Fusionner proposés si la règle les accepte, ni Troc ni Tribut', () => {
+  const s = preparerPacte(scene()), { monde, lichen } = s;
+  for (const H of lichen.etat.coeurs) H.provisoire = 1;
+  let l = candidatsExpert(monde, 1);
+  assert.deepEqual(actes(l, 'pacte').map(c => c.commande), [PACTE_C], 'Pacte proposé');
+  assert.equal(actes(l, 'troc').length + actes(l, 'tribut').length, 0, 'ni Troc ni Tribut');
+  assert.equal(refusDe(executer(monde, PACTE_C)), null, 'la règle accepte le Pacte');
+  const t = preparerFusion(scene());
+  poserTresor(t.lichen, 0, [30, 20]);
+  for (const H of t.lichen.etat.coeurs) H.provisoire = 1;
+  l = candidatsExpert(t.monde, 1);
+  const accepte = refusDe(executer(preparerFusionProvisoire(), FUSION_C)) === null;
+  assert.equal(actes(l, 'fusionner').length, accepte ? 1 : 0, `Fusionner proposé si et seulement si la règle l'accepte (${accepte})`);
+  assert.ok(accepte, 'la règle accepte la Fusion d\'une rivale aux cœurs provisoires');
+});
+
+// la même scène de Fusion, cœurs de la rivale provisoires, pour juger la règle à part (executer la change)
+function preparerFusionProvisoire() {
+  const t = preparerFusion(scene());
+  poserTresor(t.lichen, 0, [30, 20]);
+  for (const H of t.lichen.etat.coeurs) H.provisoire = 1;
+  return t.monde;
+}
