@@ -432,3 +432,31 @@ function preparerFusionProvisoire() {
   for (const H of t.lichen.etat.coeurs) H.provisoire = 1;
   return t.monde;
 }
+
+// Lot R9c (décision 139 g ; m2 de contre-a2.md) : la tranche du code 11 est rangée par (rivale, acte). Sur une scène à
+// deux rivales (sceneTroc, plus une seconde rivale Azur de 48 cellules en disque autour de (25, 22), au contact du bas de
+// la barre du joueur), chacune propose un Troc, un Tribut et un Pacte (trésors posés, Humeur +5) : la tranche est
+// [2 : Troc, Tribut, Pacte ; 3 : Troc, Tribut, Pacte] (actes 5, 12, 14). Avant ce lot, la mutation T1 de contre-a2.md
+// (la tranche non triée) survivait ; depuis R9b (m1 : Pacte et Fusionner poussés avant le Troc), A2 (7) la prend, et
+// cet essai prend aussi le tri sur l'acte seul (les deux rivales mêlées) et le tri sans la rivale.
+test('A2 (10) : deux rivales au contact, chacune un Troc, un Tribut et un Pacte : la tranche du code 11 rangée par (rivale, acte)', async () => {
+  const { creerCorps } = await import('../src/logique/corps.js');
+  const { marquerRivale } = await import('../src/logique/rivales/carmin.js');
+  const { placerCoeur } = await import('../src/logique/coeur.js');
+  const { nouveauJeton } = await import('../src/logique/intention.js');
+  const s = scene(), { monde, joueur, lichen } = s, L = monde.L;
+  const r2 = creerCorps(monde, { nom: 'seconde' }); marquerRivale(r2, 2);
+  for (let y = 19; y <= 26; y++) for (let x = 21; x <= 29; x++) {
+    if ((x - 25) ** 2 + (y - 22) ** 2 > 16) continue;
+    const i = y * L + x;
+    if (naitre(monde, r2, i, 0.6)) for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = 0.5; monde.provision[k][i] = 0.5 * r2.P.capaciteReserve[k] * 0.6; }
+  }
+  placerCoeur(monde, r2, 22 * L + 25);
+  { const J = r2.etat.jetons; while (J.length < 3) J.push(nouveauJeton()); }
+  poserTresor(joueur, 0, [10, 50]);
+  for (const R of [lichen, r2]) { poserTresor(R, 0, [100, 0]); R.humeur[0] = 5; R.etatJ2.donsRonde = 0; }
+  for (const o of [joueur, lichen, r2]) for (const k of [0, 1]) poserSatisfaction(monde, o, k, 0.3);
+  assert.deepEqual([lichen.id, r2.id, r2.n], [2, 3, 48]);
+  const t = de(candidatsExpert(monde, 1), COMMANDES.traiter).map(c => [c.cible, c.commande.acte, c.acte]);
+  assert.deepEqual(t, [[2, 'troc', 5], [2, 'tribut', 12], [2, 'pacte', 14], [3, 'troc', 5], [3, 'tribut', 12], [3, 'pacte', 14]], JSON.stringify(t));
+});
