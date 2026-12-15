@@ -200,5 +200,30 @@ export function jouerParadeRaid(monde, s, parade, R, etat) {
   }
 }
 
+/**
+ * Les lignes de la parade de réponse (lot R9c, décision 139 (b)) : sur sceneRaid({ tenu: true, nordOuvert: true }) sans
+ * parade posée, le joueur ne commence à parer qu'à l'annonce. Les lignes de PARADES_RAID, sauf 'cuirasseMorsure' (la
+ * Cuirasse n'est pas une commande du joueur : la scène la pose ; jouée en réponse, la ligne serait 'contreMorsure').
+ */
+export const PARADES_REPONSE = Object.freeze(['aucune', 'contrePoussee', 'contreMorsure', 'deux', 'secondChemin', 'complete']);
+/** Les trois Appels d'étendue de la réponse « second chemin » : au-dessus de la salle ouest, au milieu, au-dessus de la salle est. */
+export const APPELS_SECOND_CHEMIN = Object.freeze([[PLAN_RAID.ouest.x, 4], [(PLAN_RAID.ouest.x + PLAN_RAID.est.x) / 2, 4], [PLAN_RAID.est.x, 4]]);
+
+/**
+ * La parade de réponse (lot R9c, décision 139 (b), Choix R9c-3) : 'secondChemin' et 'complete' prennent le couloir nord
+ * par trois Appels d'étendue du joueur (APPELS_SECOND_CHEMIN, y = 4, le milieu du couloir) soumis au tic t_A + 1 (ses 3
+ * jetons) ; les parts « à l'annonce » et « au raid » de 'contrePoussee', 'contreMorsure', 'deux' et 'complete' sont
+ * celles de jouerParadeRaid (elles commencent déjà après l'annonce ; 'complete' y joue 'deux').
+ */
+export function jouerReponseRaid(monde, s, reponse, R, etat) {
+  if (!PARADES_REPONSE.includes(reponse)) throw new RangeError(`jouerReponseRaid : ${reponse} (${PARADES_REPONSE.join(', ')})`);
+  const t = monde.tic, tA = R.tA; if (tA < 0) return;
+  if ((reponse === 'secondChemin' || reponse === 'complete') && t === tA + 1) {
+    for (const [x, y] of APPELS_SECOND_CHEMIN) soumettre(monde, { type: 'appeler', org: JOUEUR, x, y, typeAppel: 'etendue' });
+  }
+  const p = reponse === 'complete' ? 'deux' : reponse;
+  if (p !== 'aucune' && p !== 'secondChemin') jouerParadeRaid(monde, s, p, R, etat);
+}
+
 /** Les événements d'un type, avec leur tic. */
 export const evsDe = (R, type) => R.evs.filter(x => x.e.type === type);

@@ -22,7 +22,12 @@
 // - colonnes « sans parade » de la table : pour chaque parade, le nombre de graines où le pont est perdu sans parade, et
 //   celui où les deux tiennent ensemble (sauvé avec la parade et perdu sans).
 //
-// Usage : node tools/parade-raid.mjs [--graines a-b] [--parades p1,p2] [--tics T] [--litterale] [--tenue] [--json | --table]
+// Lot R9c (décision 139 (b), la parade de réponse) :
+// - `--reponse` joue sceneRaid({ tenu: true, nordOuvert: true }) sans parade posée : le joueur ne commence à parer qu'à
+//   l'annonce (jouerReponseRaid, tests/aides/raid.mjs ; les lignes de PARADES_REPONSE) ; la partie de référence est la
+//   ligne 'aucune' de la même scène ; `refus` : les refus des commandes du joueur pendant la partie.
+//
+// Usage : node tools/parade-raid.mjs [--graines a-b] [--parades p1,p2] [--tics T] [--litterale] [--tenue | --reponse] [--json | --table]
 //   --litterale : la contre-Poussée à la lettre de la décision 14 (Appel de gisement sur la colonie servie dès t_A + 1) ;
 //   sans, la lecture « front » (Appel sur la cellule libre la plus proche de l'épingle du raid à t_A + 180 ; raid.mjs) ;
 //   --json : une ligne JSON par partie, puis une ligne de bilan par parade ; --table : la table Markdown de
@@ -30,10 +35,10 @@
 import { avancer } from '../src/logique/monde.js';
 import { sceneRaid, PARADES_RAID } from '../src/logique/scenes.js';
 import { pontSauve } from '../src/logique/rivales/carmin.js';
-import { jouerParadeRaid, JOUEUR } from '../tests/aides/raid.mjs';
+import { jouerParadeRaid, jouerReponseRaid, PARADES_REPONSE, JOUEUR } from '../tests/aides/raid.mjs';
 
 const args = process.argv.slice(2);
-const opts = { a: 1, b: 10, parades: PARADES_RAID.slice(), tics: 1800, sortie: 'texte', lecture: 'front', tenu: false };
+const opts = { a: 1, b: 10, parades: PARADES_RAID.slice(), tics: 1800, sortie: 'texte', lecture: 'front', tenu: false, reponse: false };
 let ok = true;
 for (let k = 0; k < args.length; k++) {
   const a = args[k];
@@ -41,13 +46,15 @@ for (let k = 0; k < args.length; k++) {
   else if (a === '--table') opts.sortie = 'table';
   else if (a === '--litterale') opts.lecture = 'litterale';
   else if (a === '--tenue') opts.tenu = true;
+  else if (a === '--reponse') opts.reponse = true;
   else if (a === '--graines' && /^\d+-\d+$/.test(args[k + 1] ?? '')) { [opts.a, opts.b] = args[++k].split('-').map(Number); }
   else if (a === '--tics' && /^\d+$/.test(args[k + 1] ?? '')) opts.tics = Number(args[++k]);
   else if (a === '--parades' && typeof args[k + 1] === 'string') opts.parades = args[++k].split(',');
   else ok = false;
 }
-if (!ok || opts.a < 1 || opts.b < opts.a || opts.tics < 1 || opts.parades.length === 0 || opts.parades.some(p => !PARADES_RAID.includes(p))) {
-  console.error(`usage : node tools/parade-raid.mjs [--graines a-b] [--parades ${PARADES_RAID.join(',')}] [--tics T] [--litterale] [--tenue] [--json | --table]`);
+if (opts.reponse && !args.includes('--parades')) opts.parades = PARADES_REPONSE.slice();
+if (!ok || opts.a < 1 || opts.b < opts.a || opts.tics < 1 || opts.parades.length === 0 || opts.parades.some(p => !(opts.reponse ? PARADES_REPONSE : PARADES_RAID).includes(p)) || (opts.reponse && opts.tenu)) {
+  console.error(`usage : node tools/parade-raid.mjs [--graines a-b] [--parades ${PARADES_RAID.join(',')}] [--tics T] [--litterale] [--tenue | --reponse (parades ${PARADES_REPONSE.join(',')})] [--json | --table]`);
   process.exit(2);
 }
 
@@ -56,16 +63,16 @@ if (!ok || opts.a < 1 || opts.b < opts.a || opts.tics < 1 || opts.parades.length
  * sans parade de la même graine, avec ses gisements visés et ses cœurs à t_A) : une partie sans raid est jugée au tic
  * `reference.fini` (relie, juge) et s'arrête au tic suivant.
  */
-export function jouerParade(graine, parade, tics = opts.tics, lecture = opts.lecture, tenu = opts.tenu, reference = null) {
+export function jouerParade(graine, parade, tics = opts.tics, lecture = opts.lecture, tenu = opts.tenu, reference = null, reponse = opts.reponse) {
   const t0 = performance.now();
-  const s = sceneRaid({ graine, parade, tenu }), { monde, carmin } = s, L = monde.L;
+  const s = reponse ? sceneRaid({ graine, parade: 'aucune', tenu: true, nordOuvert: true }) : sceneRaid({ graine, parade, tenu }), { monde, carmin } = s, L = monde.L;
   const R = { tA: -1 }, etat = { numero: 0, lecture };
-  const l = { graine, parade, lecture, tenu, tA: -1, front: 0, perteFront: -1, issue: 'sans raid', sauve: null, pertes: null, fini: -1, relie: null, juge: -1, gisements: null, coeurs: 0, ms: 0 };
+  const l = { graine, parade, lecture, tenu: tenu || reponse, reponse, refus: [], tA: -1, front: 0, perteFront: -1, issue: 'sans raid', sauve: null, pertes: null, fini: -1, relie: null, juge: -1, gisements: null, coeurs: 0, ms: 0 };
   let fenetre = null;
   const juge = reference !== null && reference.fini >= 0 ? reference.fini : -1;
   while (monde.tic < tics) {
     const t = monde.tic, n0 = monde.evenements.length;
-    jouerParadeRaid(monde, s, parade, R, etat);
+    if (reponse) jouerReponseRaid(monde, s, parade, R, etat); else jouerParadeRaid(monde, s, parade, R, etat);
     avancer(monde);
     for (let k = n0; k < monde.evenements.length; k++) {
       const e = monde.evenements[k];
@@ -73,6 +80,7 @@ export function jouerParade(graine, parade, tics = opts.tics, lecture = opts.lec
         R.tA = l.tA = t;
         const Rd = carmin.etatJ2.raid; l.gisements = Array.from(Rd.gisements).slice(0, Rd.nGisements); l.coeurs = Rd.coeurs;
       }
+      if (e.type === 'refus' && e.org === JOUEUR) l.refus.push(`${e.commande} « ${e.raison} »`);
       if (e.type === 'raidFini' && l.fini < 0 && e.rivale === carmin.id) { l.fini = t; l.sauve = e.sauve === true || e.sauve === 1; l.pertes = e.pertes; l.issue = l.sauve ? 'sauvé' : 'tombé'; }
     }
     monde.evenements.length = 0;
@@ -120,7 +128,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (let g = opts.a; g <= opts.b; g++) refs.set(g, jouerParade(g, 'aucune'));
   const ecrire = l => {
     if (opts.sortie === 'json') console.log(JSON.stringify(l));
-    else if (opts.sortie === 'texte') console.log(`${l.parade} graine ${l.graine}${l.tenu ? ' (tenue)' : ''} : t_A ${l.tA}, front ${l.front} cellules, première perdue ${l.perteFront < 0 ? '—' : `t_A + ${l.perteFront - l.tA}`}, ${l.issue}${l.pertes !== null ? `, pertes ${l.pertes}` : ''}${l.issue === 'sans raid' && l.juge >= 0 ? `, ${l.relie ? 'relié' : 'délié'} au tic ${l.juge}` : ''} (${l.ms} ms, sous charge)`);
+    else if (opts.sortie === 'texte') console.log(`${l.parade} graine ${l.graine}${l.reponse ? ' (réponse)' : l.tenu ? ' (tenue)' : ''} : t_A ${l.tA}, front ${l.front} cellules, première perdue ${l.perteFront < 0 ? '—' : `t_A + ${l.perteFront - l.tA}`}, ${l.issue}${l.pertes !== null ? `, pertes ${l.pertes}` : ''}${l.issue === 'sans raid' && l.juge >= 0 ? `, ${l.relie ? 'relié' : 'délié'} au tic ${l.juge}` : ''}${l.refus.length ? `, refus ${l.refus.join(', ')}` : ''} (${l.ms} ms, sous charge)`);
   };
   for (const parade of opts.parades) for (let g = opts.a; g <= opts.b; g++) {
     const l = parade === 'aucune' ? refs.get(g) : jouerParade(g, parade, opts.tics, opts.lecture, opts.tenu, refs.get(g));

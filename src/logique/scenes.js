@@ -869,11 +869,17 @@ export const PLAN_RAID = Object.freeze({
  * toute la salle ouest (rayon 7 au lieu de 3, 100 S par case) et sa richesse est de 6 au lieu de 3 ; le cœur n'a plus
  * faim avant t_A (graines 1 à 10, sans parade et avec la parade complète) et reste en (12, 18). Données de scène d'essai,
  * comme l'empreinte ; la scène de base est inchangée.)
+ * `nordOuvert` (lot R9c, décision 139 (b), la parade de réponse) : le couloir du second chemin (le même que 'secondChemin')
+ * est ouvert, ni mur ni au joueur ; le joueur peut le prendre par ses Appels après l'annonce (jouerReponseRaid,
+ * tests/aides/raid.mjs). **Choix R9c-3** : sans ce couloir, la scène tenue n'a aucun second chemin possible et la ligne
+ * « second chemin » ne peut pas se jouer en réponse. Sans effet avec 'secondChemin' et 'complete' (le couloir est déjà au
+ * joueur). Donnée de scène d'essai ; la scène de base est inchangée.
  * @returns {{ monde, joueur, carmin, parade }}
  */
-export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut = 600, bruitLongueur = 0.15, tresorCarmin = 200, prise = 40, deuxPonts = false, tenu = false } = {}) {
+export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut = 600, bruitLongueur = 0.15, tresorCarmin = 200, prise = 40, deuxPonts = false, tenu = false, nordOuvert = false } = {}) {
   if (typeof deuxPonts !== 'boolean') throw new RangeError(`sceneRaid : deuxPonts ${deuxPonts} (un booléen)`);
   if (typeof tenu !== 'boolean') throw new RangeError(`sceneRaid : tenu ${tenu} (un booléen)`);
+  if (typeof nordOuvert !== 'boolean') throw new RangeError(`sceneRaid : nordOuvert ${nordOuvert} (un booléen)`);
   if (!PARADES_RAID.includes(parade)) throw new RangeError(`sceneRaid : parade ${parade} (${PARADES_RAID.join(', ')})`);
   if (!(Number.isInteger(desRonde) && desRonde >= 1)) throw new RangeError(`sceneRaid : desRonde ${desRonde} (un entier ≥ 1)`);
   if (!(Number.isInteger(debut) && debut >= 0)) throw new RangeError(`sceneRaid : debut ${debut} (un entier ≥ 0)`);
@@ -888,6 +894,8 @@ export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut =
   const joueur = i => { if (!libre[i]) { libre[i] = 1; aJoueur.push(i); } };
   disque(O.x, O.y, O.r, joueur); disque(E.x, E.y, E.r, joueur); rect(P.x0, P.x1, P.y0, P.y1, joueur);
   if (parade === 'secondChemin' || parade === 'complete') { rect(O.x, E.x, D.y0, D.y1, joueur); rect(O.x - 1, O.x + 1, D.y0, O.y - O.r, joueur); rect(E.x - 1, E.x + 1, D.y0, E.y - E.r, joueur); }
+  // (lot R9c, décision 139 (b), Choix R9c-3 : le même couloir, ouvert mais pas au joueur)
+  else if (nordOuvert) { const ouvrir = i => { libre[i] = 1; }; rect(O.x, E.x, D.y0, D.y1, ouvrir); rect(O.x - 1, O.x + 1, D.y0, O.y - O.r, ouvrir); rect(E.x - 1, E.x + 1, D.y0, E.y - E.r, ouvrir); }
   if (deuxPonts) {
     const P2 = PLAN_RAID.pont2, E2 = PLAN_RAID.est2, S2 = PLAN_RAID.passe2;
     rect(P2.x0, P2.x1, P2.y0, P2.y1, joueur); disque(E2.x, E2.y, E2.r, joueur);
