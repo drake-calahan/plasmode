@@ -1714,6 +1714,9 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE) {
 const PLACES_BULLE = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame']);
 const COTES_BULLE = Object.freeze([[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0]]);
 const ECARTS_BULLE = Object.freeze([28, 70, 112]), PAS_BULLE = 12;
+// (corrections d'u1d, M1 de contre-u1d.md) les écarts essayés ensuite, seulement si chaque place des trois premiers
+// coupe un panneau fixe : la bulle s'éloigne de ce qu'elle désigne (son trait s'allonge) plutôt que de couvrir un panneau
+const ECARTS_BULLE_LOIN = Object.freeze([160, 220, 300, 400, 520]);
 export const LARGEUR_BULLE = 270;
 /** La hauteur estimée d'une bulle de largeur `l` (px) pour `texte`, à l'échelle `e`. */
 export function hauteurBulle(texte, l, e) {
@@ -1739,11 +1742,17 @@ function largeurEconomie(ec, e, l) {
   if (ec.puces && ec.puces.delie) w = Math.max(w, (2 + longueur(ec.puces.delie)) * s + 22);
   return Math.max(l, w + 24 * e + 2);
 }
-// ce que couvre la bulle posée en (x, y) : le point (×100), les panneaux fixes (l'Économie à sa largeur vraie, `Eco`), les
-// étiquettes de la toile (centrées), et sur la toile les murs et le corps du joueur (chaque relevé compte PAS_BULLE² px²)
+// (corrections d'u1d, M1 de contre-u1d.md ; décision 127 a) le poids d'un px² de panneau fixe : plus que tout le reste
+// qu'une bulle peut couvrir (le point ×100 sur 24 × 24 px × e², le corps, les murs et les étiquettes sous ses 378 × 200 px
+// au plus), pour qu'une place qui coupe un panneau ne soit jamais retenue tant qu'une autre n'en coupe aucun
+const POIDS_PANNEAU = 1e6;
+// ce que couvre la bulle posée en (x, y) : les panneaux fixes (l'Économie à sa largeur vraie, `Eco`), d'abord, au poids
+// POIDS_PANNEAU ; puis le point (×100), les étiquettes de la toile (centrées), et sur la toile les murs et le corps du
+// joueur (chaque relevé compte PAS_BULLE² px²). (Forme d'avant : les panneaux au poids 1, comme le corps ; au banc du Détour
+// en 1400 × 966, la bulle Cœur repu coupait l'Objectif de 4 × 127 px plutôt que de couvrir le cœur ou le corps.)
 function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco = null) {
   let couvre = aireCouverte(x, y, l, h, { x: p.x - 12 * e, y: p.y - 12 * e, l: 24 * e, h: 24 * e }) * 100;
-  for (let j = 0; j < PLACES_BULLE.length; j++) { const q = Eco !== null && PLACES_BULLE[j] === 'economie' ? Eco : P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q); }
+  for (let j = 0; j < PLACES_BULLE.length; j++) { const q = Eco !== null && PLACES_BULLE[j] === 'economie' ? Eco : P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q) * POIDS_PANNEAU; }
   for (let j = 0; j < etiquettes.length; j++) {
     const q = etiquettes[j], a = Math.min(x + l, q.x + q.l / 2) - Math.max(x, q.x - q.l / 2), b = Math.min(y + h, q.y + q.h / 2) - Math.max(y, q.y - q.h / 2);
     if (a > 0 && b > 0) couvre += a * b;
@@ -1790,8 +1799,9 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   let mx = 0, my = 0, pire = Infinity;
   // la place d'avant, gardée si elle reste libre
   if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco) === 0) { pire = 0; mx = x0; my = y0; }
-  for (let n = 0; n < ECARTS_BULLE.length && pire > 0; n++) {
-    const ecart = ECARTS_BULLE[n] * e;
+  const N = ECARTS_BULLE.length, NL = ECARTS_BULLE_LOIN.length;
+  for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_PANNEAU); n++) {
+    const ecart = (n < N ? ECARTS_BULLE[n] : ECARTS_BULLE_LOIN[n - N]) * e;
     for (let k = 0; k < COTES_BULLE.length; k++) {
       const sx = COTES_BULLE[k][0], sy = COTES_BULLE[k][1];
       let x = sx > 0 ? p.x + (sy === 0 ? ecart : 0.6 * ecart) : p.x - (sy === 0 ? ecart : 0.6 * ecart) - l;
