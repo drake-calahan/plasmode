@@ -1771,11 +1771,12 @@ test('fumée : tools/sondes/mutations-r9.mjs (lot R9) porte D1 à D10, T1, T2, C
 // lot-r9b.md cite les chiffres. Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter. Mutations qui
 // doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus (ou
 // se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
-test('fumée : tools/sondes/mutations-r9b.mjs (lot R9b) porte B1 à B5, G1, F1 à F4, D3, D7 et P1, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+test('fumée : tools/sondes/mutations-r9b.mjs (lot R9b) porte B1 à B5, G1, F1 à F4, D3, D7, P1, et S1, O1, E1, E2 de contre-r9.md, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-r9b.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['B1', 'B2', 'B3', 'B4', 'B5', 'G1', 'F1', 'F2', 'F3', 'F4', 'D3', 'D7', 'P1']);
+  // (forme d'avant, commit 027c554 : la liste s'arrêtait à 'P1' ; S1, O1, E1, E2 ajoutées pour m1 de contre-r9.md)
+  assert.deepEqual(l.map(x => x.id), ['B1', 'B2', 'B3', 'B4', 'B5', 'G1', 'F1', 'F2', 'F3', 'F4', 'D3', 'D7', 'P1', 'S1', 'O1', 'E1', 'E2']);
   for (const x of l) {
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
     assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
