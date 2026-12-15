@@ -1810,6 +1810,25 @@ test('fumée : tools/sondes/mutations-r9b.mjs (lot R9b) porte B1 à B5, G1, F1 �
   assert.equal(noeud(['tools/sondes/mutations-r9b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
 
+// lot R9c (décision 139 ; décisions 78 f et 86 j) : les mutations du lot (tools/sondes/mutations-r9c.mjs), dont
+// lot-r9c.md cite les chiffres. Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter. Mutations qui
+// doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus (ou
+// se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-r9c.mjs (lot R9c) porte C1, C2, R1, R2, P1, T1 et T1b, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r9c.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['C1', 'C2', 'R1', 'R2', 'P1', 'T1', 'T1b']);
+  for (const x of l) {
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r9c.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r9c.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r9c.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});
+
 // Lot R9b (décision 135 (c) ; décisions 78 f et 86 j) : tools/sondes/mort-azur-r9b.mjs, la sonde dont lot-r9b.md § 3
 // cite les chiffres de la mort d'Azur en colonie pauvre (2,5) : à la graine 6, le tic de la mort, des relevés tous les
 // `pas` tics (colonie vidée, trésor du cœur nul, matière qui descend) et le dernier événement (le cœur perdu). Avec une
