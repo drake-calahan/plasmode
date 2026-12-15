@@ -182,6 +182,23 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
     ],
   };
 }
+// (Lot U1c du J3, U1-9 ; audit § 3.5, décision 125 c) Les bulles de première rencontre : un titre (le nom du lieu pour
+// l'objectif, « Première rencontre » pour une rivale, « Première fois » sinon) et un texte, aux mots de l'audit. Le temps
+// du scalpel et le coût du Délié sont lus dans la trame (rencontres.js les passe). Le nom du lieu n'est pas écrit ici
+// (essai I5 de carnet-acte1 : seul textes/campagne.js nomme les lieux) : rencontres.js le lit par nomLieu(rangLieu(id)).
+export const TITRE_PREMIERE_FOIS = 'Première fois', TITRE_PREMIERE_RENCONTRE = 'Première rencontre';
+/** Le texte de la bulle d'objectif de chaque lieu qui en a une (par identifiant de lieu ; audit § 3.5 : Le détour seul). */
+export const BULLES_OBJECTIF = gele({ detour: 'Le flocon riche est derrière la pierre. Relie-le par un côté, puis par l\'autre.' });
+export const BULLES_TEXTES = gele({
+  objectif: gele({ titre: '', texte: lieu => BULLES_OBJECTIF[lieu] ?? '' }),
+  epingle: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ton Appel : ton corps pousse vers cette épingle.' }),
+  menace: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Le scalpel coupera ici dans ${duree(tics)}. Un second chemin autour de la pierre te garde relié.` }),
+  repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle pour une Poussée.' }),
+  delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: cout => `Délié : une part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(cout)} S par pouls.` }),
+  pont: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.' }),
+  azur: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Azur, la rivale. Ses fils ne se rejoignent jamais.' }),
+});
+
 /** La feuille du marqueur de menace : points, niveau, plafond, annonce en cours ; gains prévus, part visible, extraction. */
 export function feuilleObservateur({ points = 0, niveau = 0, plafond = 0, annonce = null, gains = 0, part = 0, extraction = 0 } = {}) {
   return {

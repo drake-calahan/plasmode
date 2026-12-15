@@ -1466,6 +1466,8 @@ function travailHud(m) {
       // dernier toucher), le toucher en attente, et l'objet rendu (repris)
       legende: { vue: 0, depuis: 0, rouvrir: false, l: { lentille: 0, titre: '', ligne: '', rangs: AUCUNE_LEGENDE, repli: '', replie: false, place: null } },
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
+      // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
+      bulle: { id: '', titre: '', texte: '', x: 0, y: 0, l: 0, h: 0, trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } },
       reserveEmergences: [],
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
@@ -1483,7 +1485,7 @@ function travailHud(m) {
 const nouveauModele = () => ({
   bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
-  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null,
+  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null,
 });
 /**
  * (Lot U1b, U1-8) Un toucher sur la légende repliée la rouvre : elle reste dépliée DUREE_LEGENDE secondes de plus, à
@@ -1558,6 +1560,54 @@ function lectureGardee(c, vue, l, camera, d) {
   c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
   return (c.valeur = carteDans(vue, l, camera, d, c.travail));
 }
+// (Lot U1c, U1-9 ; audit § 3.5) La place d'une bulle de première rencontre. Largeur 270 px × e (maquettes) ; hauteur
+// estimée : le titre et les lignes du texte à 14 px × e (7,4 px × e par signe, interligne 1,35), le jeu de 8 px × e en haut
+// et en bas. Ancrée au monde : la première des six places autour du point (au-dessus à droite, au-dessus à gauche,
+// dessous à droite, dessous à gauche, à droite, à gauche), ramenée dans l'écran, qui ne couvre ni le point ni un panneau
+// fixe ; sinon celle qui en couvre le moins. Le trait part du bord de la bulle le plus proche et finit sur le point.
+// Ancrée à une place (le Délié) : sous l'Économie, bord droit aligné, sans trait.
+const PLACES_BULLE = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame']);
+const COTES_BULLE = Object.freeze([[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0]]);
+export const LARGEUR_BULLE = 270;
+/** La hauteur estimée d'une bulle de largeur `l` (px) pour `texte`, à l'échelle `e`. */
+export function hauteurBulle(texte, l, e) {
+  const interieur = l - 24 * e, signe = 7.4 * e, ligne = 14 * 1.35 * e;
+  const n = Math.max(1, Math.ceil(((texte || '').length * signe) / Math.max(1, interieur)));
+  return 16 * e + (1 + n) * ligne + 4 * e;
+}
+function aireCouverte(x, y, l, h, q) {
+  const a = Math.min(x + l, q.x + q.l) - Math.max(x, q.x), b = Math.min(y + h, q.y + q.h) - Math.max(y, q.y);
+  return a > 0 && b > 0 ? a * b : 0;
+}
+export function placeBulle(d, camera, bulle, o = { trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }) {
+  const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e;
+  const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e);
+  o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.l = l; o.h = h; o.trait = null;
+  const a = bulle.ancre;
+  if (a.genre === 'place') {
+    const E = P[a.place] ?? P.economie;
+    o.x = Math.max(marge, Math.min(L - marge - l, E.x + E.l - l)); o.y = Math.min(H - marge - h, E.y + E.h + marge);
+    return o;
+  }
+  const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, o.p, 0.5), ecart = 28 * e;
+  let mx = 0, my = 0, pire = Infinity;
+  for (let k = 0; k < COTES_BULLE.length; k++) {
+    const sx = COTES_BULLE[k][0], sy = COTES_BULLE[k][1];
+    let x = sx > 0 ? p.x + (sy === 0 ? ecart : 0.6 * ecart) : p.x - (sy === 0 ? ecart : 0.6 * ecart) - l;
+    let y = sy < 0 ? p.y - ecart - h : sy > 0 ? p.y + ecart : p.y - h / 2;
+    x = Math.max(marge, Math.min(L - marge - l, x)); y = Math.max(marge, Math.min(H - marge - h, y));
+    // la bulle ne couvre pas le point (12 px × e autour), ni un panneau fixe
+    let couvre = aireCouverte(x, y, l, h, { x: p.x - 12 * e, y: p.y - 12 * e, l: 24 * e, h: 24 * e }) * 100;
+    for (let j = 0; j < PLACES_BULLE.length; j++) { const q = P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q); }
+    if (couvre < pire) { pire = couvre; mx = x; my = y; }
+    if (couvre === 0) break;
+  }
+  o.x = mx; o.y = my;
+  const t = o.t;
+  t.x1 = p.x; t.y1 = p.y; t.x0 = Math.max(mx, Math.min(mx + l, p.x)); t.y0 = Math.max(my, Math.min(my + h, p.y));
+  o.trait = t;
+  return o;
+}
 const AUCUNE_PUCE = Object.freeze([]);
 const AUCUNE_LEGENDE = Object.freeze([]);
 
@@ -1574,7 +1624,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -1608,6 +1658,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     o.replie = tps - tl.depuis >= DUREE_LEGENDE; o.place = d.places.legende;
     m.legende = o;
   }
+  // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
+  // désigne, hors des panneaux fixes, son trait vers la chose
+  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle) : null;
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
@@ -1684,6 +1737,11 @@ export const STYLE = `
 .hud .objectif.u1 .barre { height: calc(6px * var(--e, 1)); margin-top: 6px; border-radius: 3px; background: rgba(241, 234, 214, 0.16); overflow: hidden; }
 .hud .objectif.u1 .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
+.hud .bulle { position: absolute; box-sizing: border-box; background: #f1ead6; color: #17130c; border-radius: 10px; padding: calc(8px * var(--e, 1)) calc(28px * var(--e, 1)) calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); font-size: var(--t, 14px); line-height: 1.35; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }
+.hud .bulle .titre { font-size: var(--t, 14px); letter-spacing: 0.08em; text-transform: uppercase; color: #7a4b00; font-weight: 700; }
+.hud .bulle .texte { margin-top: calc(2px * var(--e, 1)); }
+.hud .bulle .fermer { position: absolute; right: calc(4px * var(--e, 1)); top: calc(2px * var(--e, 1)); min-width: calc(24px * var(--e, 1)); min-height: calc(24px * var(--e, 1)); font-size: var(--t, 14px); font-weight: 700; color: #7a4b00; background: transparent; border: none; pointer-events: auto; }
+.hud .bulle-trait { position: absolute; height: calc(2px * var(--e, 1)); background: #f1ead6; transform-origin: 0 50%; pointer-events: none; z-index: 3; box-shadow: 0 0 3px rgba(0, 0, 0, 0.7); }
 .hud .legende { box-sizing: border-box; height: auto; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; pointer-events: auto; cursor: pointer; }
 .hud .legende .kicker, .hud .legende .repli { letter-spacing: 0.12em; text-transform: uppercase; color: #ffd27a; font-weight: 600; }
 .hud .legende .ligne { margin-top: 2px; }
@@ -1783,7 +1841,7 @@ export const STYLE = `
  * fin(fin, planche), cacher(), modele() }` : disposer place tout et rend la disposition (ses marges vont à la caméra) ;
  * image pose un modèle de modeleHud.
  */
-export function creerHud({ document = globalThis.document, racine, controle, commencer = () => {}, continuer = () => {}, rejouer = () => {}, toiles = [] } = {}) {
+export function creerHud({ document = globalThis.document, racine, controle, commencer = () => {}, continuer = () => {}, rejouer = () => {}, toiles = [], fermerBulle = () => {} } = {}) {
   const creer = (tag, classe, role, parent) => {
     const e = document.createElement(tag);
     if (classe) e.className = classe;
@@ -1878,6 +1936,13 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const lgRangs = [0, 1, 2].map(() => { const r = creer('div', 'rang', 'legende-rang', legende); return { r, ech: creer('span', 'ech', null, r), sens: creer('span', 'sens', null, r) }; });
   const lgRepli = creer('div', 'repli', 'legende-repli', legende);
   legende.addEventListener('click', () => { if (dernier) rouvrirLegende(dernier); });
+  // (lot U1c, U1-9) la bulle de première rencontre : son titre, son texte, sa croix (fermerBulle, passée par la page :
+  // rencontres.fermer()), et son trait vers la chose (un filet tourné)
+  const bulleTrait = creer('div', 'bulle-trait', 'bulle-trait', hud), bulleP = creer('div', 'bulle', 'bulle', hud);
+  const buTitre = creer('div', 'titre', 'bulle-titre', bulleP), buTexte = creer('div', 'texte', 'bulle-texte', bulleP);
+  const buFermer = bouton('fermer', 'bulle-fermer', bulleP, '\u00d7', () => fermerBulle());
+  buFermer.setAttribute('data-nom', 'fermer'); buFermer.setAttribute('aria-label', texteBouton('fermer'));
+  bulleP.hidden = true; bulleTrait.hidden = true;
   legende.hidden = true;
   const economie = creer('div', 'place economie', 'economie', hud);
   economie.addEventListener('click', () => controle.bouton('bilan'));
@@ -2052,6 +2117,23 @@ export function creerHud({ document = globalThis.document, racine, controle, com
 
   function image(m) {
     dernier = m;
+    // (lot U1c, U1-9) la bulle, posée par son coin haut gauche (sa hauteur suit son texte), et son trait
+    const bu = m.bulle ?? null;
+    montrer(bulleP, bu !== null); montrer(bulleTrait, bu !== null && bu.trait !== null);
+    if (bu !== null) {
+      gauche(bulleP, bu); haut(bulleP, bu);
+      const l = Math.round(bu.l) | 0;
+      if (bulleP.largeurHud !== l) { bulleP.largeurHud = l; bulleP.style.width = px(l); }
+      poser(buTitre, bu.titre); poser(buTexte, bu.texte);
+      attribut(bulleP, 'data-id', bu.id);
+      if (bu.trait !== null) {
+        const T = bu.trait, dx = T.x1 - T.x0, dy = T.y1 - T.y0, n = Math.round(Math.hypot(dx, dy)) | 0;
+        const deg = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) | 0;
+        gauche(bulleTrait, { x: T.x0 }); haut(bulleTrait, { y: T.y0 });
+        if (bulleTrait.largeurHud !== n) { bulleTrait.largeurHud = n; bulleTrait.style.width = px(n); }
+        if (bulleTrait.angleHud !== deg) { bulleTrait.angleHud = deg; bulleTrait.style.transform = `rotate(${deg}deg)`; }
+      }
+    }
     const b = m.bandeau;
     // (lot U1b, U1-8) la légende de lentille, ancrée par son bas (sa hauteur suit ses lignes)
     const lg = m.legende ?? null;

@@ -42,6 +42,7 @@ import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, cree
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
+import { creerRencontres } from '../interface/rencontres.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
@@ -306,12 +307,23 @@ async function demarrer() {
     // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
     return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
   })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null });
+  // (lot U1c du J3, U1-9) les bulles de première rencontre de la campagne, à l'acte I (J2 hors acte II) : la liste des vues
+  // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
+  const rencontres = J2 && !acteII ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions }) : null;
+  let rencontresNotees = rencontres ? rencontres.vues() : 0;
+  function lireRencontres() {
+    if (rencontres === null) return;
+    rencontres.trame(vue, temps, controle.etat());
+    const v = rencontres.vues();
+    if (v !== rencontresNotees) { rencontresNotees = v; enreg.noterRencontres(v); }
+  }
   let enJeu = BANC && !CARTES, finMontree = false;
   const hud = creerHud({
     document, racine, controle, toiles: [toile, toile2d],
     commencer: () => { hud.cacher(); commencer(); },
     continuer: async () => { hud.cacher(); const R = await reprise(); if (R) remplacer(R); commencer(); },
     rejouer: () => { try { sessionStorage.setItem('plasmode.v2.rejouer', '1'); } catch { /* rien */ } enreg.effacer(); location.reload(); },
+    fermerBulle: () => { if (rencontres) rencontres.fermer(); },
   });
   // (J2) window.__v2.fantome, pioche, campagne, observer (page.js)
   const crochets = J2 ? crochetsBanc({
@@ -433,7 +445,7 @@ async function demarrer() {
     // (lot P1, décision 122 c) le Scripté choisit sa carte (la trame se republie, partie.js choisirCarte) : la trame est
     // relue avant que le contrôle la lise ; sinon, la carte de fin montrée dans la même image, il gardait la pioche
     if (conseil !== null && seance.pause() === 'pioche') { decider(); prendre(); }
-    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres();
     return true;
   }
 
@@ -453,7 +465,7 @@ async function demarrer() {
     const t1 = maintenant();
     if (!prendre()) return -1;
     decider();
-    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres();
     if (automateEcran !== null) automateEcran.trame(vue);
     const t2 = maintenant();
     peau.tic(adaptateur.remplir(vue), net); net = false;
@@ -471,7 +483,7 @@ async function demarrer() {
   let coutFil = 0;
   function traiterTrameFil() {
     const t2 = maintenant();
-    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres();
     peau.tic(adaptateur.remplir(vue), net); net = false;
     const t3 = maintenant();
     S.pilote.noter(t3 - t2); coutFil += t3 - t2;
@@ -496,6 +508,7 @@ async function demarrer() {
   function commencer() {
     enJeu = true;
     carnet.commencer(temps);
+    lireRencontres();   // (U1-9) la trame du tic 0 : la bulle de l'objectif dès l'entrée
     // (décision 94 f du J3, lot I2b) les événements du portail (filIndisponible), publiés avant la partie : au carnet du J1
     if (typeof carnet.evenement === 'function') for (const e of evenementsFil) carnet.evenement(e, temps);
     regler(horloge, BANC ? vitesseBanc() : 1);
@@ -533,15 +546,16 @@ async function demarrer() {
   // décomptes et la durée des puces), la ligne du carnet, la vitesse — ou si une loupe grossit la peau vivante. Sinon
   // l'image garde la surcouche déjà dessinée et le HUD déjà posé : aucune allocation, aucun travail. `forcer` les refait.
   // Rend l'instant où la surcouche est finie (le HUD suit).
-  const cle = new Float64Array(12), cleNeuve = new Float64Array(12);
+  const cle = new Float64Array(13), cleNeuve = new Float64Array(13);
   let ligneVue = null;
   function ecran(forcer, ts) {
     const ligne = carnet.ligne(), choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
+    cleNeuve[12] = rencontres ? rencontres.version() : 0;   // (U1-9) une bulle qui vient ou s'en va
     let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte();
-    for (let k = 0; pareil && k < 12; k++) pareil = cle[k] === cleNeuve[k];
+    for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
     if (pareil) return ts;
     cle.set(cleNeuve); ligneVue = ligne;
     // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
@@ -558,6 +572,7 @@ async function demarrer() {
     const s = lentilles.dessiner(vue, etat, camera, entreeLentilles);
     const tl = maintenant();
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
+    entreeHud.bulle = rencontres ? rencontres.bulle() : null;
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);   // les puces d'apparition évitent les étiquettes de la toile
     const m = modeleHud(entreeHud, sortieHud);
     hud.image(m);
@@ -615,13 +630,14 @@ async function demarrer() {
       for (let i = 0; i < n; i++) { const c = jouerTic(); if (c < 0) break; tp += c; joues++; }
       if (joues) coutTic = coutTic ? 0.8 * coutTic + 0.2 * tp / joues : tp / joues;
       // fin de partie : les événements restants arrivent dans des trames du même état
-      if (!joues && prendre()) { controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); }
+      if (!joues && prendre()) { controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres(); }
       fin();
     }
     S.ticsImage.noter(joues);
     // l'écran
     controle.image(now, rdt);
     carnet.avancer(temps);
+    if (rencontres) rencontres.avancer(temps);
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;

@@ -85,9 +85,9 @@ export const TEXTES = `(() => {
 // Le relevé des seuils (décisions 125 e et 127 a), dans la page : la plus petite taille de police d'un texte montré (et
 // son texte), les textes coupés (un élément montré qui porte un texte direct et dont scrollWidth dépasse clientWidth de
 // plus de 1 px, ou scrollHeight clientHeight quand il cache ce qui déborde) et les rectangles des places du bandeau
-// montrées (data-role : objectif, menace, economie, legende, addition, alterne, tresor, carnet, et les boutons de coin), que chevauchements()
+// montrées (data-role : objectif, menace, economie, legende, bulle (lot U1c), addition, alterne, tresor, carnet, et les boutons de coin), que chevauchements()
 // compare sous Node.
-export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page']);
+export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page']);
 export const RELEVE = `(() => {
   const visible = e => { if (!e.getClientRects().length) return false; for (let x = e; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.opacity === '0' || s.display === 'none') return false; } return true; };
   let min = Infinity, minTexte = '';
@@ -253,6 +253,9 @@ export default async (a) => {
     if (immobile > 30) { rapport.bloque = e; break; }
     // ARRET : une capture au premier pas qui passe le tic donné, puis le rapport (ni milieu ni carte de fin)
     if (ARRET !== null && e.tic >= ARRET) { await prendre(`arrêt du banc au tic ${e.tic} (ARRET=${ARRET})`, 'arret'); rapport.arret = e.tic; break; }
+    // (lot U1c, U1-9) chaque bulle de première rencontre, à sa venue (son id : data-id)
+    const bulle = await lire(`(() => { const b = document.querySelector('[data-role=bulle]'); return b && b.getClientRects().length ? { id: b.getAttribute('data-id'), texte: b.textContent.trim() } : null; })()`);
+    if (bulle && une('bulle-' + bulle.id)) { rapport.evenements.push({ tic: e.tic, bulle: bulle.id }); await prendre(`bulle de première rencontre « ${bulle.texte} »`, `bulle-${bulle.id}`, { bulle }); }
     // ce que l'écran montre maintenant
     const o = await lire('window.__v2.observer()');
     const ep = o.epingles || [];
