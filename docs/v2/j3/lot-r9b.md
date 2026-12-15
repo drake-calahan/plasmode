@@ -31,7 +31,7 @@ En bref :
 | 60a2ae0 | code | 133 (a) : `sceneRaid({ tenu })` (empreinte pleine du joueur au tic 0), parade `complete` (PARADES_RAID), `parade-raid --tenue`, colonnes « sans parade » ; en-tête de sceneRaid corrigé (m5 de contre-r9.md) |
 | 4bef897 | essai | fumée de tools/sondes/raid-tenue-r9b.mjs, vue en échec (la sonde absente) |
 | 0c66e9b | outil | tools/sondes/raid-tenue-r9b.mjs |
-| 269579b | essais | 134 : (1) choix du candidat raid égal au lot R9 (scène de perf ; sceneRaid de base, tenue, deux ponts), (2) décisions de Carmin égales au relevé du lot R9 (tests/donnees/decisions-raid-r9b.json), passent au code du lot R9 ; (3) au plus 25 000 cellules parcourues par appel, vu en échec au code du lot R9 |
+| 269579b | essais | 134 : (1) choix du candidat raid égal au lot R9 (scène de perf ; sceneRaid de base, tenue, deux ponts), (2) décisions de Carmin égales au relevé du lot R9 (tests/donnees/decisions-raid-r9b.json), passent au code du lot R9 ; (3) au plus 25 000 cellules parcourues par appel : échoue, compteur absent au code du lot R9 (n3 de contre-r9b.md, corrigé au lot R9c) |
 | db68a92 | code | 134 : côté isolé réécrit (carmin.js : preparerCotes, salie, atteinteSansPont, coteIsole) |
 | 6bf9886 | essai | 134 (4) : ce que rend candidatRaid (épingle, prix, gains) égale le relevé du code du lot R9 (tests/donnees/sorties-raid-r9b.json, 1 230 appels, 809 candidats), vu en échec à db68a92 |
 | 86681bf | code | 134 : la clé `gp` des gains n'est plus reprise par un tableau d'entiers (faute de db68a92, § 6 point 3) ; tris numériques |
@@ -60,7 +60,8 @@ Après eux : le commit de ce rapport, de `parade-raid.md`, du libellé corrigé 
 
 - J3-34 (b) sur la scène tenue, et la fumée de `--tenue` (36943b4) : en échec à 1a822dd, parce que l'option `tenu` et
   la parade `complete` n'existaient pas encore.
-- 134 (3), au code du lot R9 : plus de 25 000 cellules parcourues par appel. Au code réécrit : 22 576 cellules (scène de
+- 134 (3), au code du lot R9 : échoue, compteur absent au code du lot R9 (« cellules parcourues : undefined » ; n3 de
+  contre-r9b.md, corrigé au lot R9c ; le libellé d'avant disait « plus de 25 000 cellules parcourues par appel »). Au code réécrit : 22 576 cellules (scène de
   perf, 22 Ponts).
 - 134 (4) à db68a92 : « graine 1 », U 4 contre 4,52 attendu. Le tableau `gp` remplaçait les gains (§ 6 point 3).
 - 135 (a) à f2ba922 : « graine 1, instantané au tic 502 (≡ 2) : octets différents au tic 0 (octet 142180) ».
@@ -266,7 +267,7 @@ Surcoût : +0,548 / +0,541 / +0,495 ms, sous une charge plus haute que la premi�
   - environ 0,17 ms pour préparer l'arbre ;
   - environ 0,19 ms pour les 32 recherches locales ;
   - le reste, environ 0,14 ms, est le parcours des Ponts et l'estimation, sans le côté isolé.
-- Cellules parcourues : 22 576 par appel, essai (3), contre plus de 25 000 au code du lot R9.
+- Cellules parcourues : 22 576 par appel, essai (3), le code du lot R9 n'ayant pas de compteur (n3 de contre-r9b.md ; le libellé d'avant disait « contre plus de 25 000 au code du lot R9 »).
 
 ### 5.3 Mutations : `nice -n 19 node tools/sondes/mutations-r9b.mjs <copie> --json`
 
