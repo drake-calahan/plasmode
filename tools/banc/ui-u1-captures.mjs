@@ -285,6 +285,8 @@ export default async (a) => {
       if (riv.length && une('rivale')) await prendre(`première trame où la rivale ${riv[0].nom} est dans l'observateur (${riv[0].cellules} cellules)`, 'rivale');
       if (riv.some(r => r.epingles && r.epingles.length) && une('rivale-epingle')) await prendre('première épingle de la rivale', 'rivale-epingle');
       if (o.contact && o.contact.cellules.length && une('contact')) await prendre('premier contact entre le corps et la rivale', 'contact');
+      // (lot U1c, U1-11) la feuille Traiter, ouverte par le contrôle quand le cœur d'une rivale est à ta merci
+      if (e.feuille === 'traiter' && !e.carte && une('traiter')) await prendre('feuille Traiter : le cœur de la rivale à ta merci', 'feuille-traiter');
       if (LIEU === 'contact' && !vus.has('breche')) {
         const c = await lire('window.__v2.corpsProche(80, 56)');
         if (c && Math.hypot(c.x - 80, c.y - 56) <= 3 && une('breche')) await prendre(`le corps à la brèche de l'anneau (cellule ${c.x}, ${c.y})`, 'breche');
