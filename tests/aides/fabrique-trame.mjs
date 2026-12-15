@@ -46,6 +46,9 @@
 //   (un nombre, une fonction (x, y, i) ou un tableau de N valeurs, sur toutes les cellules), `objectifActe` et
 //   `apercuActe` (une ligne de 8 entiers au plus) ; sans description, 0. Les champs 39 à 42 valent 0. Champ 46 (lot
 //   I2b, décision 92 e) : `autodigestion`, une ligne de 3 nombres au plus (la perte du dernier pouls, par nutriment).
+//   Champ 39 (lot I4, J3-85) : `relations`, une liste de 4 lignes au plus (organismes 2 à 5), chacune de 19 entiers au
+//   plus dans l'ordre des colonnes RL_* (les colonnes non données à 0) ; null, ou une ligne non donnée : 0 partout, comme
+//   une ligne sans organisme (troc.js, ecrireRelations).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -292,7 +295,8 @@ export function fabriquerTrame(d, tampon) {
   // (lot I3 : phage, champ 40, un nombre, une fonction (x, y, i) ou un tableau de N octets, sur toutes les cellules ;
   // sitesOrgane, champ 41, une liste de 32 lignes de 16 entiers au plus (null : ligne vide, −1 en colonne piste et 0
   // ailleurs ; les lignes non données, vides de même))
-  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue', 'selHab', 'objectifActe', 'apercuActe', 'autodigestion', 'phage', 'sitesOrgane'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
+  // (lot I4 : relations, champ 39 ; forme d'avant de la liste des clés : sans 'relations')
+  for (const cle of Object.keys(j3)) if (!['cellulesP', 'tissus', 'retenue', 'selHab', 'objectifActe', 'apercuActe', 'autodigestion', 'phage', 'sitesOrgane', 'relations'].includes(cle)) throw new RangeError(`fabrique : champ de l'acte II inconnu : ${cle}`);
   if (j3.cellulesP !== undefined) {
     const v = j3.cellulesP;
     if (estTableau(v)) {
@@ -342,6 +346,14 @@ export function fabriquerTrame(d, tampon) {
       if (l !== null && l !== undefined && l.length > P.sitesOrgane.largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans sitesOrgane, ${P.sitesOrgane.largeur} au plus`);
       for (let c = 0; c < P.sitesOrgane.largeur; c++) ecrire('sitesOrgane', r * P.sitesOrgane.largeur + c, l === null || l === undefined ? (c === 0 ? -1 : 0) : (l[c] ?? 0));
     }
+  }
+  if (j3.relations !== undefined) {
+    const lignes = liste(j3.relations, P.relations.lignes, 'lignes des relations');
+    lignes.forEach((l, r) => {
+      if (l === null || l === undefined) return;
+      if (l.length > P.relations.largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans relations, ${P.relations.largeur} au plus`);
+      for (let c = 0; c < l.length; c++) ecrire('relations', r * P.relations.largeur + c, l[c]);
+    });
   }
   for (const nom of ['objectifActe', 'apercuActe', 'autodigestion']) {
     const l = j3[nom];

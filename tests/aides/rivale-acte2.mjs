@@ -1,0 +1,76 @@
+// Aide des essais de l'écran de l'acte II pour les échanges (lot I4 du J3 ; tests/rivale-acte2.test.mjs,
+// tests/controle-acte2.test.mjs) : une vue fabriquée avec une rivale au contact (champs 23, 24, 25 et 39), et la mesure de
+// la hauteur d'une feuille, celle du test J3-88 (gisement) de tests/feuilles-acte2.test.mjs (8 px par signe, lignes de
+// 17 px, titres de 20 px, boutons de 48 px séparés de 6 px, marges de 10 et 14 px), étendue à la grille de plus de 3
+// boutons sans aperçu (data-grille="2" : 2 colonnes en paysage, 3 en portrait).
+import { creerLecteur } from '../../src/interface/lecteur-trame.js';
+import { disposition } from '../../src/interface/hud.js';
+import { largeurTexte } from '../../src/interface/lentilles.js';
+import { fabriquerTrame } from './fabrique-trame.mjs';
+
+const lecteur = creerLecteur();
+
+// 12 × 8 ; le joueur en (1..4, 1..3), la rivale (organisme 2) en (5..6, 1..3) : au contact par (4, 1) – (5, 1)
+export const CARTE = [
+  '############',
+  '#111122....#',
+  '#111122....#',
+  '#111122....#',
+  '#..........#',
+  '#..........#',
+  '#..........#',
+  '############',
+];
+// la même, la rivale écartée d'une cellule : aucun contact
+export const CARTE_SANS_CONTACT = CARTE.map(l => l.replace('111122', '1111.2'));
+// le champ 39 de l'organisme 2 : Humeur 3, Pacte jusqu'au tic 5 400, pas de Pacte rompu, Front commun actif (seuil 0,50,
+// part 0,42), proposition ouverte (la rivale donne 40 P et demande 12 S, jusqu'au tic 780), 2 d'Humeur de dons, aucun
+// raid, contactAmi 4, besoins S en manque (2), P en prend (1), M hors jeu (−1)
+export const RELATION = [3, 5400, -1, 1, 500, 420, 1, 40, 0, 12, 780, 2, 0, 0, 0, 4, 2, 1, -1];
+export const TOUTES = ['appel', 'morsure', 'traiter', 'troc', 'tribut', 'pacte', 'fusionner'];
+
+/** Une vue de l'acte II (K = 2) ; o : { carte, tic, relations, merci, intentions, humeur }. */
+export function vueRivale(o = {}) {
+  const tic = o.tic ?? 600, carte = o.carte ?? CARTE;
+  return lecteur.lire(fabriquerTrame({
+    carte, tic, revele: true,
+    coeurs: o.coeurs ?? [{ x: 1, y: 2, tresor: [40, 12, 0], plafond: [120, 60, 0] }],
+    jetons: { libres: 2 },
+    j2: {
+      souches: [[1, 1, 60, 0, 0, 0, 1, 12, 0, 0], [2, 4, 120, 0, 0, o.humeur ?? 3, o.merci ? 9 : 1, 6, 5000, 50000]],
+      feuilles: [[10, 20, 30, 40, 50, 2, 8, 3, 12, 4]],
+      intentionsAutres: o.intentions ?? [[2, 11, 6, 2, 0, 780]],
+    },
+    j3: o.relations === null ? {} : { relations: o.relations ?? [RELATION] },
+  }));
+}
+
+// -------- hauteur et lexique (méthode du test J3-88 (gisement) de tests/feuilles-acte2.test.mjs)
+const LIGNE = 17, TITRE = 20, BOUTON = 48, ECART_BOUTONS = 6, ECART = 14, MARGE_V = 10, MARGE_H = 14;
+const nLignes = (liste, l) => liste.reduce((n, t) => n + Math.max(1, Math.ceil(largeurTexte(t) / Math.max(1, l))), 0);
+/** La hauteur estimée de la feuille f dans la forme donnée ; rend [h, hauteur de la place]. */
+export function hauteurFeuille(f, forme) {
+  const [L, Hc] = forme === 'paysage' ? [823, 707] : [369, 905];
+  const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;
+  const boutons = [...f.decisions], apercu = boutons.some(b => b.apercu !== undefined), nombreux = !apercu && boutons.length > 3;
+  const textesBouton = b => [b.texte, b.apercu].filter(t => t !== undefined);
+  const lBouton = boutons.length ? Math.max(96, 2 * MARGE_H + Math.max(...boutons.flatMap(b => textesBouton(b).map(largeurTexte)))) : 0;
+  const hBouton = b => Math.max(BOUTON, LIGNE * textesBouton(b).length);
+  const colonnes = apercu ? 2 : nombreux ? (forme === 'paysage' ? 2 : 3) : 1, grille = apercu || nombreux;
+  const rangees = Math.ceil(boutons.length / colonnes), G = colonnes * lBouton + (colonnes - 1) * ECART_BOUTONS;
+  let hDecision = boutons.length ? TITRE + (rangees - 1) * ECART_BOUTONS : 0;
+  for (let r = 0; r < rangees; r++) hDecision += Math.max(...boutons.slice(r * colonnes, (r + 1) * colonnes).map(hBouton));
+  let h;
+  if (forme === 'paysage') {
+    const reste = utile - G - 2 * ECART, lVu = reste / 3, lPourquoi = 2 * reste / 3;
+    h = 2 * MARGE_V + Math.max(TITRE + LIGNE * nLignes(f.vu, lVu), TITRE + LIGNE * nLignes(f.pourquoi, lPourquoi), hDecision);
+  } else if (grille) {
+    h = 2 * MARGE_V + TITRE + LIGNE * nLignes(f.vu, utile) + 10 + hDecision + 10 + TITRE + LIGNE * nLignes(f.pourquoi, utile);
+  } else {
+    const lVu = utile - G - ECART;
+    h = 2 * MARGE_V + Math.max(TITRE + LIGNE * nLignes(f.vu, lVu), hDecision) + 10 + TITRE + LIGNE * nLignes(f.pourquoi, utile);
+  }
+  return [h, p.h];
+}
+export const textesFeuille = f => [...f.vu, ...f.pourquoi, ...f.decisions.flatMap(d => [d.texte, d.apercu].filter(t => t !== undefined))];
+
