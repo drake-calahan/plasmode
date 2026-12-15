@@ -1722,3 +1722,24 @@ test('fumée : tools/sondes/mutations-r9.mjs (lot R9) porte D1 à D10, T1, T2, C
   assert.equal(noeud(['tools/sondes/mutations-r9.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-r9.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
+
+// lot A2 (les candidats de l'expert Troc, accepter, Tribut, Pacte et Fusionner ; décisions 78 f et 86 j) : les mutations
+// du lot (tools/sondes/mutations-a2.mjs), dont lot-a2.md cite les chiffres. Hors réseau : --verifier compte chaque motif
+// (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la
+// liste ; un motif qui ne se trouve plus (ou se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-a2.mjs (lot A2) porte X2a à X2y, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-a2.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), Array.from('abcdefghijklmnopqrstuvwxy', c => `X2${c}`));
+  assert.equal(l[0].nom, 'le candidat Troc ôté', 'X2a : la première des mutations que nomme l\'essai A2 (1)');
+  for (const x of l) {
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-a2.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-a2.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-a2.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-a2.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
