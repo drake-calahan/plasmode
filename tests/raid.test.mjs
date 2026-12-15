@@ -178,3 +178,29 @@ test('J3-34 (a) 6 : matière exacte à chaque tic du raid (écart relatif ≤ 1e
     for (let k = 0; k < 2; k++) assert.ok(R.depart[k] <= 10000, `graine ${g}, k ${k} : matière de départ ${R.depart[k]}`);
   }
 });
+
+// Après les mutations du lot (lot-r9.md § 5.3) : D5 (« plus d'un raid par ronde ») survivait, la scène d'un pont n'en
+// laissant pas d'autre à viser ; avec deux ponts, la mutation relance un raid au tic 1 082 de la même ronde (graines 1
+// et 2 ; 1 092 à la graine 3). Mutations qui doivent faire échouer : D5 de tools/sondes/mutations-r9.mjs.
+test('J3-34 (a) 2, deux ponts : un seul raid dans la ronde 1, même quand le second pont reste à viser', () => {
+  for (const g of [1, 2, 3]) {
+    const R = raid(g, { deuxPonts: true, jusqua: 1800, arret: false, sonde: false });
+    assert.equal(evsDe(R, 'raidAnnonce').length, 1, `graine ${g} : ${evsDe(R, 'raidAnnonce').map(x => x.tic)}`);
+  }
+});
+
+// Après les mutations du lot (lot-r9.md § 5.3) : D10 (« pontSauve ne compte pas les cœurs perdus ») survivait, aucun
+// raid de sceneRaid ne tuant de cœur. pontSauve est jugé ici sur l'état de départ (tic 0) : le gisement de P de la salle
+// est est relié au cœur du joueur ; un cœur de plus à t_A qu'aujourd'hui (le joueur en a perdu un) fait tomber le pont.
+test('J3-34, pont sauvé (§ 2.8) : relié et aucun cœur perdu ; un cœur perdu fait tomber le pont', async () => {
+  const { sceneRaid, PLAN_RAID } = await import('../src/logique/scenes.js');
+  const { pontSauve } = await import('../src/logique/rivales/carmin.js');
+  const { monde, joueur, carmin } = sceneRaid({ graine: 1 }), L = monde.L;
+  const g = monde.gisement[PLAN_RAID.est.y * L + PLAN_RAID.est.x];
+  assert.ok(g > 0, 'le gisement de la salle est');
+  const R = carmin.etatJ2.raid;
+  R.nGisements = 1; R.gisements[0] = g; R.coeurs = joueur.etat.coeurs.length;
+  assert.equal(pontSauve(monde, R), true, 'relié, autant de cœurs');
+  R.coeurs = joueur.etat.coeurs.length + 1;
+  assert.equal(pontSauve(monde, R), false, 'un cœur perdu depuis t_A');
+});
