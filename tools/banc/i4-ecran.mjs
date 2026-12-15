@@ -7,6 +7,7 @@ import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/in
 import { creerControle, LENTILLE_BESOINS } from '../../src/interface/controle.js';
 import { creerHud, modeleHud } from '../../src/interface/hud.js';
 import { creerEcranJ2 } from '../../src/interface/ecran-j2.js';
+import { placeEpingleRivale } from '../../src/interface/vue-ecran.js';
 import { GENRES_INTENTION, COMMANDES, RL_FC_PART } from '../../src/logique/trame-format.js';
 import { vueRivale, RELATION, TOUTES } from '../../tests/aides/rivale-acte2.mjs';
 
@@ -59,7 +60,10 @@ const SCENES = {
   // l'épingle avec proposition (pastille « Troc ») et l'épingle du raid ; la menace du raid ; la feuille de l'épingle
   epingles() {
     trame({ intentions: [[2, GENRES_INTENTION.trocPropose, 6, 2, 1, 780], [2, GENRES_INTENTION.raid, 7, 5, 1, 780]] });
-    toucher(6, 2);
+    // (lot I4c, 141 c) l'épingle avec proposition est dessinée hors de sa case (placeEpingleRivale) : le toucher va à sa
+    // place dessinée ; forme d'avant : toucher(6, 2), le centre de sa case
+    const xy = placeEpingleRivale(vue, { x: 6, y: 2, org: 2, genre: GENRES_INTENTION.trocPropose }, camera.echelle, new Float64Array(2));
+    toucher(xy[0] - 0.5, xy[1] - 0.5);
   },
   // la lentille Besoins : le Front commun en alerte (0,46 / 0,50) au-dessus du contact
   besoins() {
