@@ -832,6 +832,10 @@ async function demarrer() {
      * (la somme des cinq), pas, composition, attente, surcouche: { moy, p99 }, hud: { moy, p99 }, surcoucheHud: { moy, p99 } }.
      * `forcer` (vrai par défaut) redessine la surcouche et le HUD à chaque image ; faux, ils ne se refont que si ce qu'ils
      * montrent a changé, comme dans la boucle de la page.
+     * (lot U1d, m5 de contre-u1d.md) Depuis U1d, `modeleHud` tourne dans `avantTrace`, au milieu de `lentilles.dessiner` :
+     * son coût compte dans `surcouche`, plus dans `hud` (qui ne garde que `hud.image` et l'écran du J2). `image` et
+     * `surcoucheHud` ne changent pas de sens ; un relevé de `surcouche` ou de `hud` d'avant U1d ne se compare pas tel quel
+     * à un relevé d'après.
      */
     chronoImage(n = 60, forcer = true) {
       const im = creerSerie(), pp = creerSerie(), co = creerSerie(), at = creerSerie(), sc = creerSerie(), hu = creerSerie(), sh = creerSerie(), px = new Uint8Array(4), gl = M.gl;
