@@ -4,7 +4,7 @@
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
 import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
-import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, HUMEUR_BORNE } from './acte1.js';
+import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier } from './acte1.js';
 
 const gele = o => Object.freeze(o);
 const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
@@ -350,15 +350,17 @@ export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
  * Pourquoi (plus large que Vu en paysage) : la proposition de Troc ouverte et son décompte, l'action préparée (champ 25),
  * le Front commun actif (ta part et le seuil), les besoins v_k en mots. `r` : relationsDe (vue-ecran.js) ; `tic` : le tic de la trame.
  * (Lot I4c, décision 141 d ; U1-13) Sous la grammaire d'U1, Vu dit d'abord la situation en mots (« Lichen : en Pacte
- * avec toi »), puis les chiffres (« 6 cellules · Humeur + 3 · au plus + 5 », la borne de l'Humeur comme à l'acte I),
- * puis le temps du Pacte (« Pacte : encore 8:00 »). La situation, dans cet ordre : son cœur à ta merci, le Pacte, le
- * Pacte rompu, la proposition de Troc, épargnée, sinon « ta rivale ».
+ * avec toi »), puis les chiffres (« 6 cellules · Humeur + 3 »), puis le temps du Pacte (« Pacte : encore 8:00 »).
+ * (Corrections après la contre-épreuve d'I4c, M1) Sans borne : « au plus + 5 » de l'acte I est la borne du report de
+ * campagne (HUMEUR_BORNE), et dans un lieu l'Humeur va de − 10 à + 10 ; la trame ne porte aucune borne (J3-88, J3-113).
+ * La situation, dans cet ordre : son cœur à ta merci, le Pacte, le Pacte rompu, la proposition de Troc, épargnée, sinon
+ * « ta rivale ».
  */
 export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
   const nom = nomSouche(souche), pacte = r.pacteFin > tic, rompu = !pacte && r.pacteRompuFin > tic;
   const situation = aMerci ? 'son cœur est à ta merci' : pacte ? 'en Pacte avec toi' : rompu ? 'Pacte rompu'
     : r.propose !== null ? 'elle te propose un Troc' : epargnee ? 'épargnée' : 'ta rivale';
-  const vu = [`${nom} : ${situation}`, `${cellules} cellules · Humeur ${signeEntier(humeur)} · au plus ${signeEntier(HUMEUR_BORNE)}`];
+  const vu = [`${nom} : ${situation}`, `${cellules} cellules · Humeur ${signeEntier(humeur)}`];
   if (pacte) vu.push(`Pacte : encore ${duree(r.pacteFin - tic)}`);
   else if (rompu) vu.push(`Pacte rompu : encore ${duree(r.pacteRompuFin - tic)}`);
   const pourquoi = r.propose !== null ? [`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`] : [];
