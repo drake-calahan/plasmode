@@ -54,7 +54,7 @@ import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace } from '../interface/lentilles.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, memoireLocale } from '../interface/carnet.js';
 import { creerEcranJ2 } from '../interface/ecran-j2.js';
-import { distancesCorps, floconsFin, creerSuiviAzur, suivreAzur } from '../interface/vue-ecran.js';
+import { distancesCorps, floconsFin, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
 import { creerAutomateEcran } from '../interface/automates/ecran.js';
@@ -569,7 +569,9 @@ async function demarrer() {
     entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
     entreeLentilles.echelle = d.e;   // (lot U1a, U1-1) les étiquettes de la toile à l'échelle de l'écran
     entreeLentilles.u1 = d.u1 === true;   // (lot U1c, U1-10) Azur nommée sur la toile, à l'acte I
-    entreeLentilles.azur = lieuEcran !== null ? lieuEcran.azur : null;   // (lot U1e, 138 b) son repère avant qu'elle soit révélée
+    // (lot U1e, 138 b) son repère avant qu'elle soit révélée ; (corrections d'U1e, m1 de contre-u1e) plus après Dévorer ou
+    // sa mort, que le suivi d'Azur sait (sa ligne du champ 23 est alors vide)
+    entreeLentilles.azur = lieuEcran !== null ? repereAzur(vue, suiviAzur, lieuEcran.azur) : null;
     // (décision 91 a, c2-8) l'étiquette du cœur affamé évite le bandeau : ses places, reprises à chaque disposition
     if (dEvitee !== d) {
       dEvitee = d; entreeLentilles.eviter = [];

@@ -444,6 +444,20 @@ export function suivreAzur(vue, s) {
 }
 
 /**
+ * (Corrections d'U1e, m1 de contre-u1e ; décision 138 b) Le départ d'Azur (`depart`, de ecranDuLieu) où la toile pose son
+ * repère, ou null. La trame seule ne distingue pas une Azur jamais vue d'une Azur dévorée (sa ligne du champ 23 redevient
+ * VIDE, SO_DEVOREE n'étant pas écrit) : le suivi `s` (suivreAzur) le sait. Le départ tant qu'Azur n'a pas été vue, ou
+ * qu'elle est vue vivante (cachée de nouveau, le repère revient, comme avant) ; null une fois dévorée ou morte (choix
+ * 'devoree' ou 'aucune', ou vue puis sa ligne vide). Forme d'avant (principal.js) : le départ toujours.
+ */
+export function repereAzur(vue, s, depart) {
+  if (!depart) return null;
+  if (s && (s.choix === 'devoree' || s.choix === 'aucune')) return null;
+  if (s && s.org >= 0 && etatAzur(vue) < 0) return null;
+  return depart;
+}
+
+/**
  * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
  * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
  * n'y en a pas, ou sans veines ni cœur. Le travail (marques, file) est celui de lobeDe : rien de neuf après le premier
