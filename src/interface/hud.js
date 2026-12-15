@@ -32,7 +32,7 @@ import {
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
-  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
+  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, COMMANDES, RAISONS, AF_HUMEUR,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
@@ -47,7 +47,7 @@ import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
-  annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC } from './textes/acte2.js';
+  annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -384,9 +384,13 @@ export function marqueurMenace(vue) {
     if (a.genre === GENRES_ANNONCE.prelevement) return { genre: 'scalpel', texte: menaceScalpel(reste) };
     if (a.genre === GENRES_ANNONCE.lampe) return { genre: 'lampe', texte: menaceLampe(reste) };
   }
+  // (lot I4, § 5.1 de la partie 5) le raid d'une rivale (épingle de genre 10, champ 24) : « Raid · 0:18 » jusqu'à son
+  // effet, puis « Raid en cours » tant que l'épingle reste ; après le Scalpel et la Lampe, avant la Vigilance
+  const I = epinglesRivales(vue, travailRaid);
+  for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return { genre: 'raid', texte: menaceRaid(I.lignes[k].decompte) };
   return o.vigilance > 0 ? { genre: 'vigilance', texte: menaceVigilance(o.vigilance) } : null;
 }
-const travailMenace = {}, travailObjectif = {};
+const travailMenace = {}, travailObjectif = {}, travailRaid = {};
 
 /** (J2, § 5.3, § 6.1) Les boutons de coin neufs : Pouls dès qu'un réglage est ouvert, Lame avec la coupe. */
 export function boutonsCoin(notions) {

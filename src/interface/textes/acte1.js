@@ -117,7 +117,8 @@ export const CAUSES = gele(['aucune', 'poussee', 'coupeEtrangere', 'morsure']);
 /** Les pulsions des rivales, dans l'ordre du champ 25. */
 export const PULSIONS = LEXIQUE['Pulsions des rivales'];
 /** Les actions préparées (GENRES_INTENTION, champs 24 et 25), en mots. */
-export const ACTIONS = gele(['aucune action', 'Appel sur un flocon', 'Appel', 'Appel au flair', 'Morsure', 'Poussée', 'coupe', 'sort', 'Rétracter']);
+// (lot I4) 9 à 11 : le Cran tourné, le raid (lot R9, minuscule : ce n'est pas un terme du lexique), le Troc proposé
+export const ACTIONS = gele(['aucune action', 'Appel sur un flocon', 'Appel', 'Appel au flair', 'Morsure', 'Poussée', 'coupe', 'sort', 'Rétracter', 'Cran', 'raid', 'Troc']);
 const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
 
 export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0 } = {}) {

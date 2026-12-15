@@ -213,8 +213,13 @@ export const EXCLUSIONS_ECRAN = gele({
 });
 /** Le revers d'une greffe exclue par un allèle visible : « Exclue avec Plastique ». */
 export const exclueAvec = nom => `Exclue avec ${nom}`;
-/** (Lot I3, J3-95) Les raisons de refus que l'écran annonce au lot I3 (29 à 31) ; I4 ajoute 21 à 28 et 32. */
-export const RAISONS_ANNONCEES = gele([29, 30, 31]);
+/**
+ * (Lot I3, J3-95) Les raisons de refus que l'écran annonce : 29 à 31 (lot I3), puis 21 à 28 et 32 (lot I4 : le Troc, le
+ * Tribut, le Pacte, la Fusion). RAISONS_ORGANISME (29 à 32) portent l'organisme en a3 (décision 106 d) ; les autres
+ * (21 à 28) l'épingle, 0 pour traiter et accepter : le contrôle les annonce de ces deux commandes seulement.
+ */
+export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
+export const RAISONS_ORGANISME = gele([29, 30, 31, 32]);
 /** L'annonce d'un refus : « Refus : site pas mûr ». */
 export const annonceRefus = raison => `Refus : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
 
@@ -315,7 +320,9 @@ const lettre = k => LETTRES_NUTRIMENTS[k] ?? '?';
 const secondes = tics => Math.max(0, Math.ceil(tics / 10));
 const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
 /** « Front commun : ta part 0,42 / seuil 0,50 » (la lentille Besoins écrit la même mesure, partie 5 § 2.2). */
-export const ligneFrontCommun = (part, seuil) => `Front commun : ta part ${virgule(part, 2)} / seuil ${virgule(seuil, 2)}`;
+/** (Lot I4, J3-87) La ligne du Front commun sous Besoins : « ta part 0,42 / seuil 0,50 ». */
+export const partFrontCommun = (part, seuil) => `ta part ${virgule(part, 2)} / seuil ${virgule(seuil, 2)}`;
+export const ligneFrontCommun = (part, seuil) => `Front commun : ${partFrontCommun(part, seuil)}`;
 /** « Ses besoins : S en manque · P en prend » (les nutriments en jeu : v_k ≥ 0). */
 export const ligneBesoins = besoins => `Ses besoins : ${besoins.map((v, k) => (v >= 0 ? `${lettre(k)} ${BESOINS_RIVALE[v] ?? BESOINS_RIVALE[0]}` : null)).filter(t => t !== null).join(' · ')}`;
 
@@ -325,6 +332,13 @@ export const ligneBesoins = besoins => `Ses besoins : ${besoins.map((v, k) => (v
  * Pourquoi (plus large que Vu en paysage) : la proposition de Troc ouverte et son décompte, l'action préparée (champ 25),
  * le Front commun actif (ta part et le seuil), les besoins v_k en mots. `r` : relationsDe (vue-ecran.js) ; `tic` : le tic de la trame.
  */
+/** (Lot I4) Le marqueur de menace du raid (§ 5.1 de la partie 5) : « Raid · 0:18 » jusqu'à son effet, puis « Raid en cours ». */
+export const menaceRaid = tics => (tics > 0 ? `Raid · ${duree(tics)}` : 'Raid en cours');
+/** (Lot I4) Le décompte de l'épingle du raid : « Raid dans 10 s ». */
+export const epingleRaid = tics => `Raid dans ${secondes(tics)} s`;
+/** (Lot I4, § 2.3) La pastille de l'épingle d'un Troc proposé et son décompte jusqu'à la fin de la fenêtre : « Troc · 18 s ». */
+export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
+
 export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
   const pacte = r.pacteFin > tic ? ` · Pacte ${duree(r.pacteFin - tic)}` : r.pacteRompuFin > tic ? ` · Pacte rompu ${duree(r.pacteRompuFin - tic)}` : '';

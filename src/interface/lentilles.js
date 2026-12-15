@@ -11,7 +11,8 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, poussees, cicatrices, structuresAutres, siteDe } from './vue-ecran.js';
+import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, poussees, cicatrices, structuresAutres, siteDe, relationsDe, contactAvec } from './vue-ecran.js';
+import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
@@ -586,7 +587,9 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     const l = I.lignes[k], o = objet(R.rivales, rivales, n++);
     centreDans(camera, l.x, l.y, p);
     o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.x = p.x; o.y = p.y;
-    o.texte = l.decompte >= 0 ? dansSecondes(l.decompte) : null;
+    // (lot I4, § 2.3) le Troc proposé porte la pastille « Troc » et le décompte de sa fenêtre ; le raid son décompte
+    o.pastille = o.genre === 'trocPropose';
+    o.texte = l.decompte < 0 ? null : o.pastille ? pastilleTroc(l.decompte) : o.genre === 'raid' ? epingleRaid(l.decompte) : dansSecondes(l.decompte);
   }
   tronquer(rivales, n);
   // les Poussées, sur leur épingle
@@ -636,7 +639,10 @@ export const TEINTES_BESOINS = Object.freeze(Array.from({ length: CRANS_BESOINS 
  *   stock }], stockMax }` : une entrée par cellule du joueur dont la case touche l'écran, dans l'ordre des cellules, centrée
  *   en (x, y), de côté l (une cellule) ; sat : CP_SAT (champ 36), cran : cranBesoins(sat), teinte : TEINTES_BESOINS[cran] ;
  *   stock : CP_STOCK, le stock de P de la cellule ; stockMax : le plus grand des stocks listés (0 sans cellule).
- *   La barre du Front commun (champ 39) est au lot I4.
+ * - frontCommun (lot I4, J3-87 ; Besoins ouverte, null sinon) : `{ org, x, y, part, seuil, alerte, texte }` pour la
+ *   première rivale (2 à 5) à Front commun actif (champ 39) en contact avec le joueur (contactAvec) : texte « ta part
+ *   0,42 / seuil 0,50 », écrit en 14 px au-dessus de la cellule de contact, centré en (x, y) ; alerte : part > seuil −
+ *   0,05 (en millièmes, comme le champ les porte) ; null sans telle rivale.
  * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes et ses objets.
  */
 export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces = false, sortie = {} } = {}) {
@@ -646,7 +652,8 @@ export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces =
   sortie.sites = vue.sitesOrgane ? glyphesSites(vue, camera, sortie) : AUCUN_SITE;
   // (lot I2) la lentille Traces, à part de Besoins (une seule lentille à la fois)
   sortie.traces = traces && e.lentille === LENTILLE_TRACES && vue.selHab ? couchesTraces(vue, camera, sortie) : null;
-  if (!(besoins && e.lentille === LENTILLE_BESOINS && vue.cellulesP)) { sortie.besoins = null; return sortie; }
+  if (!(besoins && e.lentille === LENTILLE_BESOINS && vue.cellulesP)) { sortie.besoins = null; sortie.frontCommun = null; return sortie; }
+  sortie.frontCommun = frontCommunBesoins(vue, camera, sortie);
   const B = (sortie.besoinsGardes ??= { cellules: [], reserve: [], stockMax: 0, p: { x: 0, y: 0 } });
   const W = vue.W, P = vue.proprio, CP = vue.cellulesP, ech = camera.echelle, L = camera.largeurEcran, H = camera.hauteurEcran, p = B.p;
   let n = 0, max = 0;
@@ -663,6 +670,26 @@ export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces =
   B.stockMax = max;
   sortie.besoins = B;
   return sortie;
+}
+
+// (lot I4, J3-87) le Front commun sous Besoins : la première rivale à Front commun actif en contact (objets repris)
+const ALERTE_FRONT_COMMUN = 50;   // millièmes : l'alerte vient quand la part dépasse seuil − 0,05
+function frontCommunBesoins(vue, camera, sortie) {
+  const g = (sortie.frontCommunGarde ??= { rel: {}, f: { org: 0, x: 0, y: 0, part: 0, seuil: 0, alerte: false, texte: '' }, p: { x: 0, y: 0 } });
+  for (let org = 2; org < 6; org++) {
+    const r = relationsDe(vue, org, g.rel);
+    if (r === null || !r.frontCommun.actif) continue;
+    const i = contactAvec(vue, org);
+    if (i < 0) continue;
+    const f = g.f, x = i % vue.W, y = (i - x) / vue.W;
+    centreDans(camera, x, y, g.p);
+    f.org = org; f.part = r.frontCommun.part; f.seuil = r.frontCommun.seuil;
+    f.alerte = Math.round(f.part * 1000) > Math.round(f.seuil * 1000) - ALERTE_FRONT_COMMUN;
+    f.texte = partFrontCommun(f.part, f.seuil);
+    f.x = g.p.x; f.y = g.p.y - camera.echelle / 2 - HAUTEUR_ETIQUETTE;
+    return f;
+  }
+  return null;
 }
 
 /**

@@ -39,7 +39,7 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
 import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
-import { CRANS_RETENUE, RAISONS_ANNONCEES, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
+import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
@@ -515,8 +515,13 @@ export function creerControle({
   function refusDuTic(v) {
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR;
-      // (lot I3b, décision 106 d) a3 porte l'organisme d'un refus 29 à 32 : seuls ceux du joueur sont annoncés
-      if (v.evenements[b + EV_TYPE] === EVENEMENTS.refus && RAISONS_ANNONCEES.includes(v.evenements[b + EV_A2]) && v.evenements[b + EV_A3] === JOUEUR) {
+      // (lot I3b, décision 106 d) a3 porte l'organisme d'un refus 29 à 32 : seuls ceux du joueur sont annoncés ; (lot I4)
+      // 21 à 28 n'ont pas d'organisme (a3 = l'épingle, 0) : annoncés de traiter et d'accepter seulement, qu'une rivale
+      // n'envoie jamais pour ces raisons (traiter d'une rivale : Dévorer ou Épargner)
+      if (v.evenements[b + EV_TYPE] !== EVENEMENTS.refus) continue;
+      const raison = v.evenements[b + EV_A2], a1 = v.evenements[b + EV_A1], a3 = v.evenements[b + EV_A3];
+      if (!RAISONS_ANNONCEES.includes(raison)) continue;
+      if (RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) {
         refus = { commande: v.evenements[b + EV_A1], raison: v.evenements[b + EV_A2], tic: v.tic };
       }
     }

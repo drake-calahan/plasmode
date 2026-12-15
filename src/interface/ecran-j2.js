@@ -217,10 +217,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     for (const s of segments) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
     ctx.stroke();
   }
-  function etiquette(t, x, y) {
+  // (lot I4) `ton` : la couleur du texte (le ton d'alerte du Front commun), COULEURS.texte sinon
+  function etiquette(t, x, y, ton = COULEURS.texte) {
     const l = largeurTexte(t);
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
-    ctx.fillStyle = COULEURS.texte; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+    ctx.fillStyle = ton; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
   }
   function dessiner(vue, camera, etat, solidite, besoins, traces) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
@@ -291,6 +292,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         ctx.fill();
       }
     }
+    // (lot I4, J3-87) le Front commun d'une rivale en contact, en 14 px au-dessus du contact ; alerte au ton de la menace
+    if (S2.frontCommun) etiquette(S2.frontCommun.texte, S2.frontCommun.x, S2.frontCommun.y, S2.frontCommun.alerte ? COULEURS.menace : COULEURS.texte);
     optionsCouches.solidite = solidite;
     const C = couchesJ2(vue, etat, camera, optionsCouches);
     for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
@@ -308,6 +311,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     for (const e of C.epinglesRivales) {
       ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
+      // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
+      if (e.pastille) { ctx.strokeStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
       if (e.texte) etiquette(e.texte, e.x, e.y - 18);
     }
     for (const q of C.poussees) etiquette(q.texte, q.x, q.y);
