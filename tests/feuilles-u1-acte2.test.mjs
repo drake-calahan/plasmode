@@ -118,7 +118,9 @@ test('I4c (page) : la feuille d\'I4 porte data-u1, ses boutons le signe et le mo
     ecran.image(m, null, null, {}, {});
     const feuille = cherche(hud.racine, c => c.getAttribute && c.getAttribute('data-role') === 'feuille')[0];
     assert.equal(feuille.getAttribute('data-u1'), '1', `${L} : data-u1`);
-    const boutons = cherche(hud.racine, c => c.tagName === 'BUTTON' && c.className.includes('action'));
+    // (corrigé avant le code : la forme de ff8ba09, cherche(hud.racine, c => c.tagName === 'BUTTON' && c.className.includes('action')),
+    // comptait aussi les boutons hors de la feuille (fantôme, pioche, carnet) et le bouton sans nom du HUD ; on prend ceux de la feuille qui portent un nom)
+    const boutons = cherche(feuille, c => c.tagName === 'BUTTON' && c.className.includes('action') && !!c.getAttribute('data-nom'));
     assert.equal(boutons.length, 5);
     for (const [k, bt] of boutons.entries()) {
       assert.ok(/\bu1b\b/.test(bt.className), `${f.decisions[k].nom} : la classe u1b`);
