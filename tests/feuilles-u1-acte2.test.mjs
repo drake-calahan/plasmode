@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
 import { creerDocument } from './aides/dom.mjs';
 import { relever } from './aides/lexique.mjs';
-import { feuilleDe, creerHud, STYLE } from '../src/interface/hud.js';
+import { feuilleDe, creerHud, modeleHud, STYLE } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { couchesActe2, LENTILLE_BESOINS, HAUTEUR_ETIQUETTE } from '../src/interface/lentilles.js';
@@ -177,4 +177,29 @@ test('I4c (page) : sous data-u1, la liste des décisions est une rangée (la col
   const rangee = '.hud .feuille-j2[data-u1="1"] section.decision > div { flex-direction: row; align-items: stretch; }';
   assert.ok(STYLE.includes(rangee), `STYLE porte : ${rangee}`);
   assert.ok(STYLE.indexOf(rangee) > STYLE.indexOf('.hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }'));
+});
+
+// (lot I4c, vu au banc : i4c-troc2-823x707.jpg, la colonne Vu à un tiers de la feuille, « ? » et « sur 5 » seuls sur
+// leur ligne, à côté d'un Pourquoi vide qui garde ses deux tiers) sous data-u1, un Pourquoi sans ligne est caché ; hors
+// d'U1 (une feuille du J2), il reste montré comme avant
+test('I4c (page) : sous data-u1, la section Pourquoi sans ligne est cachée, et la colonne Vu prend la largeur', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); const d = ecran.disposer(823, 707);
+  const camera = creerCamera({ largeur: 12, hauteur: 8 }); redimensionner(camera, 823, 707, d.marges); poserBoite(camera, { cx: 6, cy: 4, rayon: 5 });
+  const cherche = (e, p) => { const l = []; for (const c of e.children ?? []) { if (p(c)) l.push(c); l.push(...cherche(c, p)); } return l; };
+  const section = nom => cherche(hud.racine, c => c.tagName === 'SECTION' && c.getAttribute('data-role') === nom)[0]
+    ?? cherche(hud.racine, c => c.tagName === 'SECTION' && c.className === nom)[0];
+  const m = f => ({ ...modeleHud({ vue: vueRivale(), etat: {}, camera, disposition: d, notions: TOUTES }), feuille: f });
+  const t2 = feuilleDe(vueRivale(), troc(2, { k1: 0 }), { notions: TOUTES });
+  assert.deepEqual([t2.u1, t2.pourquoi], [true, []]);
+  hud.image(m(t2)); ecran.image(m(t2), null, null, {}, {});
+  assert.equal(section('pourquoi').hidden, true, 'Troc T2 : Pourquoi vide, caché');
+  const r = feuilleDe(vueRivale(), RIVALE, { notions: TOUTES });
+  hud.image(m(r)); ecran.image(m(r), null, null, {}, {});
+  assert.equal(section('pourquoi').hidden, false, 'rivale : Pourquoi montré');
+  const s = { genre: 'structure', vu: ['Une boucle'], pourquoi: [], decision: null, decisions: [] };
+  hud.image(m(s)); ecran.image(m(s), null, null, {}, {});
+  assert.equal(section('pourquoi').hidden, false, 'hors d\'U1 : Pourquoi vide montré comme avant');
 });
