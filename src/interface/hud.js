@@ -1169,7 +1169,7 @@ export function questionDe(vue, question) {
  * près du haut de l'écran) et la carte se pose à côté d'elle ; à la souris, la carte suit le pointeur, 16 px en bas à
  * droite (de l'autre côté près d'un bord). La hauteur de la carte compte ses lignes coupées à 27 signes.
  */
-export function carteDe(vue, lecture, camera, d, menaces = AUCUNE) {
+export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUCUNE) {
   if (!lecture) return null;
   const w = versMonde(camera, lecture.x, lecture.y), l = lectureDe(vue, Math.floor(w.x), Math.floor(w.y));
   if (!l) return null;
@@ -1189,11 +1189,11 @@ export function carteDe(vue, lecture, camera, d, menaces = AUCUNE) {
   if (lecture.doigt) {
     const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
     let cx = borner(px, R, L - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
-    if (u1) { placeLoupe(px, py, L, H, d.places); cx = LOUPE_PLACE[0]; cy = LOUPE_PLACE[1]; placeCarteDoigtU1(o, px, py, cx, cy, h, L, H, menaces, d.places); }
+    if (u1) { placeLoupeEtCarteU1(o, px, py, h, L, H, menaces, d.places, flocons); cx = LOUPE_PLACE[0]; cy = LOUPE_PLACE[1]; }
     else placeCarteDoigt(o, px, py, cx, cy, h, L, H, menaces);
     return { lignes, mots, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: { cx, cy, rayon: R, facteur: LOUPE_FACTEUR, x: px, y: py, pointille: true } };
   }
-  if (u1) placeCarteSourisU1(o, px, py, h, L, H, menaces, d.places);
+  if (u1) placeCarteSourisU1(o, px, py, h, L, H, menaces, d.places, flocons);
   else placeCarteSouris(o, px, py, h, L, H, menaces);
   return { lignes, mots, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: null };
 }
@@ -1289,14 +1289,15 @@ const aireRect = (x, y, l, h, qx, qy, ql, qh) => {
   const lx = Math.min(x + l, qx + ql) - Math.max(x, qx), ly = Math.min(y + h, qy + qh) - Math.max(y, qy);
   return lx > 1 && ly > 1 ? lx * ly : 0;
 };
-// le centre de la loupe choisie (cx, cy), écrit par placeLoupe
+// le centre de la loupe choisie (cx, cy), écrit par placeLoupeEtCarteU1
 const LOUPE_PLACE = new Float64Array(2), LOUPE_X = new Float64Array(42), LOUPE_Y = new Float64Array(42);
 // huit directions (cos, sin), en tête les verticales et les horizontales
 const DIR_X = Float64Array.of(0, 0, -1, 1, -0.7071, 0.7071, -0.7071, 0.7071), DIR_Y = Float64Array.of(-1, 1, 0, 0, -0.7071, -0.7071, 0.7071, 0.7071);
 // La loupe du doigt : au-dessus du doigt (au-dessous près du haut), comme avant ; si elle y coupe un panneau, de l'autre
 // côté, puis à gauche, à droite, en biais, puis plus loin à gauche et à droite (2,5 fois l'écart : un doigt serré entre
-// deux panneaux) ; jamais sur le doigt (bornée dans l'écran, elle s'en écarte).
-function placeLoupe(px, py, L, H, P) {
+// deux panneaux) ; jamais sur le doigt (bornée dans l'écran, elle s'en écarte). Écrit les places essayées, bornées dans
+// l'écran, dans LOUPE_X, LOUPE_Y ; rend leur nombre.
+function candidatsLoupe(px, py, L, H) {
   const R = LOUPE_RAYON, D = R + ECART_LOUPE, haut = py - R - ECART_LOUPE - R >= 0, X = LOUPE_X, Y = LOUPE_Y, b = 0.72 * D;
   X[0] = px; Y[0] = haut ? py - D : py + D; X[1] = px; Y[1] = haut ? py + D : py - D;
   X[2] = px - D; Y[2] = py; X[3] = px + D; Y[3] = py;
@@ -1305,42 +1306,112 @@ function placeLoupe(px, py, L, H, P) {
   // puis huit directions à 1,6, 2,2, 3 et 3,8 fois l'écart
   let n = 10;
   for (let i = 0; i < ECARTS_LOUPE_LOIN.length; i++) { const f = ECARTS_LOUPE_LOIN[i]; for (let j = 0; j < 8; j++) { X[n] = px + f * D * DIR_X[j]; Y[n] = py + f * D * DIR_Y[j]; n++; } }
-  let k0 = 0, moindre = Infinity;
-  for (let k = 0; k < n; k++) {
-    const cx = borner(X[k], R, L - R), cy = borner(Y[k], R, H - R), dx = cx - px, dy = cy - py;
-    let a = airePlaces(cx - R, cy - R, 2 * R, 2 * R, P) * POIDS_PANNEAU;
-    if (dx * dx + dy * dy < (R + 6) * (R + 6)) a += 1e15;   // sur le doigt
-    if (a < moindre) { moindre = a; k0 = k; }
-    if (a === 0) break;
+  for (let k = 0; k < n; k++) { X[k] = borner(X[k], R, L - R); Y[k] = borner(Y[k], R, H - R); }
+  return n;
+}
+// (corrections d'U1e, M1 de contre-u1e ; décision 138 c, « la carte de lecture du gisement posée sur le bon flocon ») Sur
+// la trame du banc du Détour en 823 × 707 (tic 3 160), la loupe allait sur la zone du scalpel (son « ✂ ») et la carte,
+// à droite d'elle, sur le flocon 2, à 200 px du flocon 1 lu : la loupe ne comptait que les panneaux, la carte ne comptait
+// pas les flocons. Le coût d'une loupe : un px² de panneau pèse POIDS_PANNEAU, le doigt couvert 1e15 (comme avant), un px²
+// de menace (plaque et cercle) POIDS_MENACE_LOUPE, un autre flocon sous elle POIDS_FLOCON_LOUPE. Forme d'avant : les
+// panneaux et le doigt seulement.
+const POIDS_MENACE_LOUPE = 10, POIDS_FLOCON_LOUPE = 2e4;
+function coutLoupe(cx, cy, px, py, P, Z, F, k0) {
+  const R = LOUPE_RAYON, dx = cx - px, dy = cy - py;
+  let a = airePlaces(cx - R, cy - R, 2 * R, 2 * R, P) * POIDS_PANNEAU;
+  if (dx * dx + dy * dy < (R + 6) * (R + 6)) a += 1e15;   // sur le doigt
+  a += aireMenaces(cx - R, cy - R, 2 * R, 2 * R, Z) * POIDS_MENACE_LOUPE;
+  for (let k = 0; k < F.length; k++) {
+    if (k === k0) continue;
+    const f = F[k], fx = f.x - cx, fy = f.y - cy;
+    if (fx * fx + fy * fy < R * R) a += POIDS_FLOCON_LOUPE;
   }
-  LOUPE_PLACE[0] = borner(X[k0], R, L - R); LOUPE_PLACE[1] = borner(Y[k0], R, H - R);
+  return a;
+}
+// Le flocon lu : celui de la scène (`F`, ses centres à l'écran et ses rayons) dont le disque, élargi de 4 px, contient le
+// doigt ; le plus proche s'il y en a deux ; −1 sinon.
+function floconLu(F, px, py) {
+  let k0 = -1, best = Infinity;
+  for (let k = 0; k < F.length; k++) {
+    const f = F[k], dx = f.x - px, dy = f.y - py, d2 = dx * dx + dy * dy, r = (f.r > 0 ? f.r : 0) + 4;
+    if (d2 <= r * r && d2 < best) { best = d2; k0 = k; }
+  }
+  return k0;
+}
+// la distance du point (qx, qy) au rectangle (x, y, l, h), 0 dedans
+const distanceRect = (x, y, l, h, qx, qy) => Math.hypot(Math.max(x - qx, 0, qx - x - l), Math.max(y - qy, 0, qy - y - h));
+// Le coût des flocons pour une carte en (x, y, l, h) : un autre centre de flocon dans la carte (élargie de MARGE_FLOCON)
+// pèse POIDS_FLOCON ; le flocon lu (k0 ≥ 0) doit être le plus proche d'elle, de MARGE_PROCHE px au moins, sinon chaque
+// px qui manque pèse POIDS_PROCHE (borné à PROCHE_MAX). Sous le poids d'un px² de panneau : la carte évite d'abord les
+// panneaux, puis les autres flocons, puis se tient près du flocon lu ; les menaces pèsent un par px² (aireMenaces).
+const POIDS_FLOCON = 3e5, POIDS_PROCHE = 2e3, PROCHE_MAX = 2.5e5, MARGE_FLOCON = 6, MARGE_PROCHE = 4;
+function coutFlocons(x, y, l, h, F, k0) {
+  let a = 0, dmin = Infinity;
+  for (let k = 0; k < F.length; k++) {
+    if (k === k0) continue;
+    const f = F[k];
+    if (f.x >= x - MARGE_FLOCON && f.x <= x + l + MARGE_FLOCON && f.y >= y - MARGE_FLOCON && f.y <= y + h + MARGE_FLOCON) a += POIDS_FLOCON;
+    if (k0 >= 0) { const dk = distanceRect(x, y, l, h, f.x, f.y); if (dk < dmin) dmin = dk; }
+  }
+  if (k0 >= 0 && dmin < Infinity) {
+    const dl = distanceRect(x, y, l, h, F[k0].x, F[k0].y) + MARGE_PROCHE;
+    if (dl > dmin) a += Math.min(PROCHE_MAX, POIDS_PROCHE * (dl - dmin));
+  }
+  return a;
+}
+// La loupe et la carte ensemble, sous u1 : pour chaque place de loupe, dans l'ordre de candidatsLoupe, la meilleure place
+// de carte (placeCarteDoigtU1) ; la première paire sans rien à éviter est prise, sinon celle qui coûte le moins (loupe et
+// carte ensemble). Une loupe qui coûte déjà plus que la meilleure paire n'est pas essayée. Écrit LOUPE_PLACE, `o.x`, `o.y`.
+// (Avant : la première loupe sans panneau, puis la carte autour d'elle ; une loupe à droite du doigt ne laissait à la carte
+// que le côté du flocon 2.)
+function placeLoupeEtCarteU1(o, px, py, h, L, H, Z, P, F) {
+  const n = candidatsLoupe(px, py, L, H), k0 = floconLu(F, px, py);
+  let best = Infinity, bx = LOUPE_X[0], by = LOUPE_Y[0], ox = 0, oy = 0;
+  for (let k = 0; k < n; k++) {
+    const cx = LOUPE_X[k], cy = LOUPE_Y[k], aL = coutLoupe(cx, cy, px, py, P, Z, F, k0);
+    if (aL >= best) continue;
+    placeCarteDoigtU1(o, px, py, cx, cy, h, L, H, Z, P, F, k0);
+    const t = aL + COUT_PLACE[0];
+    if (t < best) { best = t; bx = cx; by = cy; ox = o.x; oy = o.y; }
+    if (t === 0) break;
+  }
+  LOUPE_PLACE[0] = bx; LOUPE_PLACE[1] = by; o.x = ox; o.y = oy;
+  return o;
 }
 const ECARTS_LOUPE_LOIN = Object.freeze([1.6, 2.2, 3, 3.8]), ECARTS_CARTE_LOIN = Object.freeze([0.5, 1, 1.6, 2.4]);
-const COTE_MAX = 2 * 260, CANDIDATS_U1_X = new Float64Array(2 * (3 + COTE_MAX) + 32), CANDIDATS_U1_Y = new Float64Array(2 * (3 + COTE_MAX) + 32), PAS_COTE = 4;
+// (les places : un côté, COTE_MAX au plus, et ses trois premières ; douze autour de la loupe ; CANDIDATS_DOIGT contre le
+// doigt, corrections d'U1e : 4 + 2 × 35 + 2 × 36 pour une carte de 240 px de large et de 248 px de haut, bornées ;
+// l'autre côté, COTE_MAX au plus ; 32 plus loin)
+const COTE_MAX = 2 * 260, PAS_COTE = 4, PAS_DOIGT = 8, CANDIDATS_DOIGT = 160, TAILLE_U1 = 3 + 2 * COTE_MAX + 12 + CANDIDATS_DOIGT + 32;
+const CANDIDATS_U1_X = new Float64Array(TAILLE_U1), CANDIDATS_U1_Y = new Float64Array(TAILLE_U1);
 // (les places lointaines de la carte : son centre dans huit directions autour de la loupe, à f × (R + largeur de la carte))
 function cartesLoin(n, cx, cy, R, h) {
   const X = CANDIDATS_U1_X, Y = CANDIDATS_U1_Y, W = CARTE_LARGEUR;
   for (let i = 0; i < ECARTS_CARTE_LOIN.length; i++) { const f = ECARTS_CARTE_LOIN[i]; for (let j = 0; j < 8; j++) { X[n] = cx + DIR_X[j] * (R + f * W) - W / 2; Y[n] = cy + DIR_Y[j] * (R + f * W) - h / 2; n++; } }
   return n;
 }
-// le choix sous u1 : panneaux, loupe (lx, ly, ll, lh ; ll = 0 sans loupe), doigt (px, py) et menaces
-function choisirPlaceU1(o, n, h, L, H, Z, P, px, py, lx, ly, ll, lh) {
+// le choix sous u1 : panneaux, loupe (lx, ly, ll, lh ; ll = 0 sans loupe), doigt (px, py), menaces et flocons (F, k0 le
+// flocon lu) ; le coût de la place prise dans COUT_PLACE[0]
+const COUT_PLACE = new Float64Array(1);
+function choisirPlaceU1(o, n, h, L, H, Z, P, px, py, lx, ly, ll, lh, F, k0) {
   const X = CANDIDATS_U1_X, Y = CANDIDATS_U1_Y;
-  let k0 = -1, moindre = Infinity;
+  let j0 = -1, moindre = Infinity;
   for (let k = 0; k < n; k++) {
     const x = X[k], y = Y[k];
     if (x < 0 || x + CARTE_LARGEUR > L || y < 0 || y + h > H) continue;
     let a = aireMenaces(x, y, CARTE_LARGEUR, h, Z) + airePlaces(x, y, CARTE_LARGEUR, h, P) * POIDS_PANNEAU;
     if (ll > 0) a += aireRect(x, y, CARTE_LARGEUR, h, lx, ly, ll, lh) * 1e9;
     a += aireRect(x, y, CARTE_LARGEUR, h, px - 8, py - 8, 16, 16) * 1e9;
-    if (a < moindre) { moindre = a; k0 = k; }
+    if (F.length > 0) a += coutFlocons(x, y, CARTE_LARGEUR, h, F, k0);
+    if (a < moindre) { moindre = a; j0 = k; }
     if (a === 0) break;
   }
-  if (k0 < 0) k0 = 0;
-  o.x = Math.max(0, Math.min(X[k0], L - CARTE_LARGEUR)); o.y = Math.max(0, Math.min(Y[k0], H - h));
+  if (j0 < 0) { j0 = 0; moindre = 1e18; }
+  COUT_PLACE[0] = moindre;
+  o.x = Math.max(0, Math.min(X[j0], L - CARTE_LARGEUR)); o.y = Math.max(0, Math.min(Y[j0], H - h));
   return o;
 }
-function placeCarteDoigtU1(o, px, py, cx, cy, h, L, H, Z, P) {
+function placeCarteDoigtU1(o, px, py, cx, cy, h, L, H, Z, P, F = AUCUNE, k0 = -1) {
   const R = LOUPE_RAYON, W = CARTE_LARGEUR, droite = cx + R + ECART, gauche = cx - R - ECART - W, y0 = borner(cy - R, 0, H - h);
   const yb = borner(py + ECART_LOUPE, 0, H - h), y1 = borner(cy + R - h, 0, H - h);
   // sans menace, d'abord la place d'avant (à droite de la loupe, à gauche près du bord droit) ; avec une menace, d'abord
@@ -1362,12 +1433,23 @@ function placeCarteDoigtU1(o, px, py, cx, cy, h, L, H, Z, P) {
   X[n + 5] = cx - R; Y[n + 5] = Y[n + 3]; X[n + 6] = cx + R - W; Y[n + 6] = Y[n + 3]; X[n + 7] = X[n + 5]; Y[n + 7] = Y[n + 4]; X[n + 8] = X[n + 6]; Y[n + 8] = Y[n + 4];
   X[n + 9] = px - W / 2; Y[n + 9] = cy < py ? py + 16 : py - 16 - h;
   X[n + 10] = a + (aGauche ? -W / 2 : W / 2); Y[n + 10] = y0; X[n + 11] = b + (aGauche ? W / 2 : -W / 2); Y[n + 11] = y0;
-  // puis l'autre côté sur toute sa hauteur
+  // (corrections d'U1e, M1 de contre-u1e) puis contre le doigt lui-même, à DECALAGE_SOURIS de lui : dessous et dessus
+  // (centrée, puis de PAS_DOIGT en PAS_DOIGT px, d'en biais à gauche à en biais à droite), à droite et à gauche (de même,
+  // d'en biais dessus à en biais dessous) ; quand la loupe
+  // a dû s'écarter, la carte reste près du flocon lu
+  const g = DECALAGE_SOURIS;
   let m = n + 12;
-  for (let k = 1; k * PAS_COTE < H && m < 2 * (3 + COTE_MAX); k++) { X[m] = b; Y[m] = y0 + k * PAS_COTE; m++; X[m] = b; Y[m] = y0 - k * PAS_COTE; m++; }
-  return choisirPlaceU1(o, cartesLoin(m, cx, cy, R, h), h, L, H, Z, P, px, py, cx - R, cy - R, 2 * R, 2 * R);
+  const mf = m + CANDIDATS_DOIGT;
+  X[m] = px - W / 2; Y[m++] = py + g; X[m] = px - W / 2; Y[m++] = py - g - h;
+  X[m] = px + g; Y[m++] = py - h / 2; X[m] = px - g - W; Y[m++] = py - h / 2;
+  for (let x = px - W - g; x <= px + g && m + 2 <= mf; x += PAS_DOIGT) { X[m] = x; Y[m++] = py + g; X[m] = x; Y[m++] = py - g - h; }
+  for (let y = py - h - g; y <= py + g && m + 2 <= mf; y += PAS_DOIGT) { X[m] = px + g; Y[m++] = y; X[m] = px - g - W; Y[m++] = y; }
+  // puis l'autre côté sur toute sa hauteur
+  const m0 = m;
+  for (let k = 1; k * PAS_COTE < H && m < m0 + COTE_MAX; k++) { X[m] = b; Y[m] = y0 + k * PAS_COTE; m++; X[m] = b; Y[m] = y0 - k * PAS_COTE; m++; }
+  return choisirPlaceU1(o, cartesLoin(m, cx, cy, R, h), h, L, H, Z, P, px, py, cx - R, cy - R, 2 * R, 2 * R, F, k0);
 }
-function placeCarteSourisU1(o, px, py, h, L, H, Z, P) {
+function placeCarteSourisU1(o, px, py, h, L, H, Z, P, F = AUCUNE) {
   const W = CARTE_LARGEUR, d = px + DECALAGE_SOURIS, g = px - DECALAGE_SOURIS - W, bas = py + DECALAGE_SOURIS, haut = py - DECALAGE_SOURIS - h;
   let aGauche = d + W > L;
   if (Z.length > 0) aGauche = xMenaceProche(Z, px, py) > px;
@@ -1375,7 +1457,7 @@ function placeCarteSourisU1(o, px, py, h, L, H, Z, P) {
   const enBas = !(bas + h > H);
   X[0] = a; Y[0] = enBas ? bas : haut; X[1] = a; Y[1] = enBas ? haut : bas; X[2] = b; Y[2] = enBas ? bas : haut; X[3] = b; Y[3] = enBas ? haut : bas;
   X[4] = px - W / 2; Y[4] = bas; X[5] = X[4]; Y[5] = haut;
-  return choisirPlaceU1(o, 6, h, L, H, Z, P, px, py, 0, 0, 0, 0);
+  return choisirPlaceU1(o, 6, h, L, H, Z, P, px, py, 0, 0, 0, 0, F, floconLu(F, px, py));
 }
 
 // La carte de lecture gardée (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30) : les mêmes lignes que carteDe,
@@ -1406,10 +1488,10 @@ const travailLecture = () => ({
   lignes: [], sortie: { lignes: null, mots: 0, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
   loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
 });
-function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE) {
+function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUNE) {
   // (la cellule lue, sans objet neuf : celle de carteDe, Math.floor du point du monde ; hors de la maille, aucune carte)
   const i = cellule(camera, lecture.x, lecture.y);
-  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d, menaces);
+  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d, menaces, flocons);
   const x0 = i % vue.W, l = lectureDans(vue, x0, (i - x0) / vue.W, c.s, c.f, c.t);
   if (!l) return null;
   const L = c.lignes, u1 = d.u1 === true, f = l.flocon, t = l.tache;
@@ -1441,15 +1523,14 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE) {
   if (lecture.doigt) {
     const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
     let cx = borner(px, R, LL - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
-    if (u1) { placeLoupe(px, py, LL, H, d.places); cx = LOUPE_PLACE[0]; cy = LOUPE_PLACE[1]; }
+    if (u1) { placeLoupeEtCarteU1(o, px, py, h, LL, H, menaces, d.places, flocons); cx = LOUPE_PLACE[0]; cy = LOUPE_PLACE[1]; }
+    else placeCarteDoigt(o, px, py, cx, cy, h, LL, H, menaces);
     const lo = c.loupe;
     lo.cx = cx; lo.cy = cy; lo.rayon = R; lo.facteur = LOUPE_FACTEUR; lo.x = px; lo.y = py;
-    if (u1) placeCarteDoigtU1(o, px, py, cx, cy, h, LL, H, menaces, d.places);
-    else placeCarteDoigt(o, px, py, cx, cy, h, LL, H, menaces);
     o.loupe = lo;
     return o;
   }
-  if (u1) placeCarteSourisU1(o, px, py, h, LL, H, menaces, d.places);
+  if (u1) placeCarteSourisU1(o, px, py, h, LL, H, menaces, d.places, flocons);
   else placeCarteSouris(o, px, py, h, LL, H, menaces);
   o.loupe = null;
   return o;
@@ -1841,12 +1922,12 @@ function signaturePuces(vue, l, sig) {
   }
   return 2 * n;
 }
-function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE) {
+function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE) {
   if (!l) return null;
   if (c.vue === vue && c.tic === vue.tic && c.x === l.x && c.y === l.y && c.doigt === !!l.doigt && c.cx === camera.cx && c.cy === camera.cy
     && c.echelle === camera.echelle && c.L === d.largeur && c.H === d.hauteur) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
-  return (c.valeur = carteDans(vue, l, camera, d, c.travail, menaces));
+  return (c.valeur = carteDans(vue, l, camera, d, c.travail, menaces, flocons));
 }
 // (Lot U1c, U1-9 ; audit § 3.5) La place d'une bulle de première rencontre. Largeur 270 px × e (maquettes) ; hauteur
 // estimée : le titre et les lignes du texte à 14 px × e (7,4 px × e par signe, interligne 1,35), le jeu de 8 px × e en haut
@@ -1987,7 +2068,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, lieuEcran = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2026,7 +2107,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // désigne, hors des panneaux fixes, son trait vers la chose
   m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.acte2 == null ? m.bandeau.economie : null) : null;
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
-  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces) : carteDe(vue, e.lecture, camera, d, menaces);
+  // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
+  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
   // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est

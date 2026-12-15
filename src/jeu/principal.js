@@ -600,6 +600,9 @@ async function demarrer() {
   function avantTrace(s) {
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
+    // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
+    // de la scène, reprise d'une image à l'autre)
+    entreeHud.flocons = s.flocons ?? entreeHud.flocons;
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }
@@ -611,7 +614,7 @@ async function demarrer() {
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = J2 && !acteII ? ecranDuLieu(lieu) : null;
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;
