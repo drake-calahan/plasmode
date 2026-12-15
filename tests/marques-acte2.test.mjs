@@ -91,6 +91,19 @@ test('J3-59 (a), fait 18 : un organe actif à chaque fin de pouls d\'une ronde e
   assert.deepEqual(marques(n), []);
 });
 
+// (lot E3b, mutation F18 de tools/sondes/mutations-e3b.mjs : la ronde des organes jamais remise à neuf survivait à l'essai
+// du fait 18, qui ne joue pas une ronde entière après une ronde manquée)
+test('J3-59 (a), fait 18 : la ronde se remet à neuf — un pouls sans organe actif en ronde 2, rien ; la ronde 3 entière, la marque à sa dernière fin de pouls', () => {
+  const m = monde(), s = siteActif(m, 'citerne'), S = m.organismes[1].sitesOrgane;
+  for (const t of finsDePouls(2)) {
+    S[s * SO_LARGEUR + S_ETAT] = t === 2459 ? ETATS_SITE.etiole : ETATS_SITE.actif;
+    evaluerA(m, t);
+  }
+  assert.deepEqual(marques(m), [], 'ronde 2 manquée');
+  for (const t of finsDePouls(3)) evaluerA(m, t);
+  assert.deepEqual(marques(m), [[5399, 18, 6]], 'ronde 3 entière : la marque à sa dernière fin de pouls');
+});
+
 test('J3-59 (a), fait 19 : 3 vocations différentes actives au moins une fois dans le lieu — à la troisième ; deux, rien ; hors de marquesOffertes, rien', () => {
   const m = monde();
   siteActif(m, 'citerne', 0);
