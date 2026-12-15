@@ -410,6 +410,31 @@ test('E3, décision 97 (d) : le bloc de l\'acte II en version 2 fait l\'aller-re
   assert.throws(() => lireBlocCampagneII(new DataView(buf, 0, TAILLE_BLOC_CAMPAGNE_II_V1), 0), RangeError, 'version 2 tronquée');
 });
 
+// (lot E3b, n2 de contre-e3.md, décision 140 d) La greffe 7 (Canalisation, réservée au J5) traverse le bloc, dans les deux
+// cases et en attente : la borne de lireV2 est 7 incluse (la mutation X1, `>` devenu `>=`, la refusait sans qu'un essai échoue).
+test('E3b, n2 de contre-e3.md : le bloc de l\'acte II fait l\'aller-retour avec les greffes [7, 7] et une greffe 7 en attente', () => {
+  const c = creerCampagne({ graine: 0xA1B2C3D4, lieux: LIEUX });
+  c.rang = 6; c.essais = 2;
+  c.porte = { ...porteV2(), greffes: [7, 7], greffeOfferte: 1 << 6, expressionEnAttente: { locus: -1, allele: -1, greffe: 7, case: 0 }, fusionFaite: 0 };
+  const buf = new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II), vue = new DataView(buf);
+  ecrireBlocCampagneII(c, vue, 0);
+  const b = TAILLE_BLOC_CAMPAGNE_II_V1;
+  assert.equal(vue.getUint8(b + 4), 7 | 7 << 4, 'cases de greffe : 7 et 7');
+  assert.equal(vue.getUint8(b + 5), 1 << 6, 'greffeOfferte : la greffe 7 au bit 6');
+  assert.equal(vue.getUint8(b + 6), 7, 'attente : greffe 7 en case 0, aucune fusion');
+  const r = lireBlocCampagneII(vue, 0, { lieux: LIEUX });
+  assert.deepEqual([...r.porte.greffes], [7, 7]);
+  assert.equal(r.porte.greffeOfferte, 1 << 6);
+  assert.deepEqual(r.porte.expressionEnAttente, { locus: -1, allele: -1, greffe: 7, case: 0 });
+  assert.deepEqual(JSON.parse(JSON.stringify(r.porte)), JSON.parse(JSON.stringify(c.porte)), 'l\'état porté relu égale l\'écrit');
+  // la case 1 aussi, l'attente en case 1
+  c.porte = { ...c.porte, greffes: [0, 7], expressionEnAttente: { locus: -1, allele: -1, greffe: 7, case: 1 } };
+  ecrireBlocCampagneII(c, vue, 0);
+  const r2 = lireBlocCampagneII(vue, 0, { lieux: LIEUX });
+  assert.deepEqual([...r2.porte.greffes], [0, 7]);
+  assert.deepEqual(r2.porte.expressionEnAttente, { locus: -1, allele: -1, greffe: 7, case: 1 });
+});
+
 test('E3, décision 97 (d) : un bloc de la version 1 (72 octets, avant E3) se relit : acquis dérivé du génome et de l\'attente, cases vides, aucune greffe offerte, aucune fusion', () => {
   const v = hexVue(BLOC_V1);
   assert.equal(v.byteLength, TAILLE_BLOC_CAMPAGNE_II_V1);
