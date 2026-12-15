@@ -101,7 +101,9 @@ function menaceA(places, e = 1) {
 // de haut à l'échelle (mesuré au banc avec la barre du progrès ; l'audit plaçait la menace à 142, sans la barre) ; la Menace dessous, à 8 px × e, même largeur, 104 px de haut à l'échelle. L'addition, le trésor et
 // l'alternance passent en colonne au coin haut droit (le panneau Économie de U1-5 les remplacera). Le portrait et l'acte
 // II gardent la disposition d'avant (décision 128 : la grammaire vient à l'acte II avec I4 et I5).
-const OBJECTIF_U1 = Object.freeze({ largeur: 262, hauteur: 136, menace: 104, marge: 8, economie: 212, hauteurEconomie: 156 });
+// (lot U1e, vu au banc final-2) l'Économie à deux lignes d'addition nommée et deux puces : 183 px en 823 × 707
+// (detour-43-bulle-delie) ; sa place passe de 156 à 184 px à e = 1, que la bulle Délié évite.
+const OBJECTIF_U1 = Object.freeze({ largeur: 262, hauteur: 136, menace: 104, marge: 8, economie: 212, hauteurEconomie: 184 });
 function panneauxU1(places, L, e, j2) {
   const m = Math.round(OBJECTIF_U1.marge + (e - 1) * 80 / 7), lo = Math.round(OBJECTIF_U1.largeur + (e - 1) * 760 / 7);
   const ho = aEchelle(OBJECTIF_U1.hauteur, e), ecart = aEchelle(ECART_U1, e), A = places.addition, a = places.alterne;

@@ -39,9 +39,11 @@ export const BOUTONS = gele({
 export const SIGNES_BOUTONS = gele({
   lentille: gele(['◎', 'Lentille']), plus: gele(['⊕', 'Zoom']), moins: gele(['⊖', 'Zoom']), pause: gele(['❚❚', 'Pause']),
   // (lot U1e, décision 138 c : le relecteur lisait « ❚❚ Pause » et « ▶ pause », deux boutons du temps au même signe) en
-  // pause, le bouton Pause dit « ▶ Reprendre » ; le bouton du temps porte l'horloge ◷ et sa vitesse. Avant :
+  // pause, le bouton Pause dit « ▶ Jouer » ; le bouton du temps porte l'horloge ◷ et sa vitesse. Avant :
   //   reprendre: gele(['▶', 'Pause']), vitesse: gele(['▶', '']),
-  reprendre: gele(['▶', 'Reprendre']), vitesse: gele(['◷', '']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
+  // (vu au banc final-2 : « Reprendre » débordait du bouton de 56 px en 823 × 707 ; un mot de 5 signes y tient) puis :
+  //   reprendre: gele(['▶', 'Reprendre']),
+  reprendre: gele(['▶', 'Jouer']), vitesse: gele(['◷', '']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
 });
 
 /**
@@ -128,8 +130,12 @@ export const MOT_OBJECTIF = 'Objectif';
 export const OBJECTIFS_PANNEAU = gele({
   // (lot U1e, décision 138 c) la condition dit le délai (objectif.duree de detour.json : 900 tics, 1:30 ; une évaluation
   // tenue suffit, décision 87 b) et `issue` dit ce qu'est un prélèvement et ce qui fait monter son compte (OB_ETAPE : les
-  // prélèvements passés, au tic du scalpel). Avant : condition: 'Garde-le relié après 2 prélèvements'.
-  relie: gele({ but: 'Relie le flocon riche', condition: 'Après chaque prélèvement, relie-le dans la 1:30.', issue: 'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.' }),
+  // prélèvements passés, au tic du scalpel). Avant : condition: 'Garde-le relié après 2 prélèvements'. Vu au banc
+  // final-2 : deux lignes de condition et trois d'issue faisaient passer le panneau à 193 px, sous la Menace (sa place en
+  // a 136 à e = 1) ; une ligne chacune (34 signes au plus en 262 px). Forme de c :
+  //   condition: 'Après chaque prélèvement, relie-le dans la 1:30.',
+  //   issue: 'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.'
+  relie: gele({ but: 'Relie le flocon riche', condition: 'Après un coup, relie-le en 1:30.', issue: 'Prélèvement : un coup de scalpel.' }),
   // (lot U1e, décision 138 b) issue : ce qui arrive à 0:00 (la fin datée : le lieu est perdu)
   rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '', issue: 'À 0:00, le lieu est perdu.' }),
   tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
@@ -274,7 +280,9 @@ export const nomCran = k => NOMS_CRANS.cran[k];
 export const detailCran = (veines, courant) => `veines ${ecart(veines - courant)} S par pouls`;
 /** (Lot U1e, décision 138 c) Ce que fait chaque cran et ce qu'il risque (le conseil detour.boucle.conseil : au Franc, deux
  * chemins tiennent ; au Calme, le plus court gagne), et le mot du cran en cours. */
-export const EFFETS_CRANS = gele(['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher']);
+// Vu au banc final-2 (detour-40-pouls, 823) : 193 et 177 px pour une colonne de 165 ; 24 signes au plus. Forme de c :
+//   ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher']
+export const EFFETS_CRANS = gele(['un chemin : coupé, délié', 'deux chemins tiennent', 'plus de chemins, cher']);
 export const CRAN_EN_COURS = 'en cours';
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailCuriosite = (tissu, exploratrices) => `tissu ${virgule(tissu)} S par pouls · ${Math.round(exploratrices)} cellules en quête`;

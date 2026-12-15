@@ -114,6 +114,17 @@ export const RELEVE = `(() => {
     if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 || cache && e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 0) {
       const r = e.closest('[data-role]');
       coupes.push({ role: r ? r.getAttribute('data-role') : null, texte: t.slice(0, 60), scrollWidth: e.scrollWidth, clientWidth: e.clientWidth, scrollHeight: e.scrollHeight, clientHeight: e.clientHeight });
+      continue;
+    }
+    // (lot U1e, vu au banc final-2) un texte qui déborde de son bouton : le mot « Reprendre » sortait du bouton de 56 px
+    // de part et d'autre, mais son span, à la largeur de son texte, n'avait rien à défiler
+    const b = e.closest('button');
+    if (b && b !== e) {
+      const re = e.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      if (re.left < rb.left - 1 || re.right > rb.right + 1) {
+        const r = e.closest('[data-role]');
+        coupes.push({ role: r ? r.getAttribute('data-role') : null, texte: t.slice(0, 60), deborde: true, largeur: Math.round(re.width), bouton: Math.round(rb.width) });
+      }
     }
   }
   const places = [];
