@@ -23,7 +23,7 @@
    },
    "vu": [
     "Lichen : en Pacte avec toi",
-    "6 cellules · Humeur + 3 · au plus + 5",
+    "6 cellules · Humeur + 3",
     "Pacte : encore 8:00"
    ],
    "pourquoi": [
@@ -36,7 +36,7 @@
     {
      "nom": "morsure",
      "x": 78,
-     "y": 641,
+     "y": 624,
      "l": 73,
      "h": 56,
      "signe": "⋀",
@@ -48,7 +48,7 @@
     {
      "nom": "troc",
      "x": 157,
-     "y": 641,
+     "y": 624,
      "l": 56,
      "h": 56,
      "signe": "⇄",
@@ -60,7 +60,7 @@
     {
      "nom": "tribut",
      "x": 219,
-     "y": 641,
+     "y": 624,
      "l": 57,
      "h": 56,
      "signe": "⤓",
@@ -72,7 +72,7 @@
     {
      "nom": "pacte",
      "x": 282,
-     "y": 641,
+     "y": 624,
      "l": 56,
      "h": 56,
      "signe": "∥",
@@ -84,7 +84,7 @@
     {
      "nom": "fusionner",
      "x": 344,
-     "y": 641,
+     "y": 624,
      "l": 83,
      "h": 56,
      "signe": "⋈",
@@ -402,7 +402,7 @@
    },
    "vu": [
     "Lichen : son cœur est à ta merci",
-    "6 cellules · Humeur + 3 · au plus + 5",
+    "6 cellules · Humeur + 3",
     "Pacte : encore 8:00"
    ],
    "pourquoi": [
@@ -415,7 +415,7 @@
     {
      "nom": "morsure",
      "x": 78,
-     "y": 641,
+     "y": 624,
      "l": 73,
      "h": 56,
      "signe": "⋀",
@@ -427,7 +427,7 @@
     {
      "nom": "traiter",
      "x": 157,
-     "y": 641,
+     "y": 624,
      "l": 61,
      "h": 56,
      "signe": "⊙",
@@ -439,7 +439,7 @@
     {
      "nom": "troc",
      "x": 224,
-     "y": 641,
+     "y": 624,
      "l": 56,
      "h": 56,
      "signe": "⇄",
@@ -451,7 +451,7 @@
     {
      "nom": "tribut",
      "x": 286,
-     "y": 641,
+     "y": 624,
      "l": 57,
      "h": 56,
      "signe": "⤓",
@@ -463,7 +463,7 @@
     {
      "nom": "pacte",
      "x": 348,
-     "y": 641,
+     "y": 624,
      "l": 56,
      "h": 56,
      "signe": "∥",
@@ -475,7 +475,7 @@
     {
      "nom": "fusionner",
      "x": 410,
-     "y": 641,
+     "y": 624,
      "l": 83,
      "h": 56,
      "signe": "⋈",
@@ -776,7 +776,7 @@
    },
    "vu": [
     "Lichen : en Pacte avec toi",
-    "6 cellules · Humeur + 3 · au plus + 5",
+    "6 cellules · Humeur + 3",
     "Pacte : encore 8:00"
    ],
    "pourquoi": [
@@ -816,7 +816,7 @@
    },
    "vu": [
     "Lichen : en Pacte avec toi",
-    "6 cellules · Humeur + 3 · au plus + 5",
+    "6 cellules · Humeur + 3",
     "Pacte : encore 8:00"
    ],
    "pourquoi": [
