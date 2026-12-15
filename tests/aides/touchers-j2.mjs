@@ -6,7 +6,8 @@
 // d'Éveil d'une graine (eveil-trame.mjs, etatsEveil), plus Azur (organisme 2), une bande de 17 × 6 cellules à l'est-sud,
 // son Pont, une épingle d'Azur, et une Poussée sur ta première épingle.
 import { creerControle } from '../../src/interface/controle.js';
-import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, versEcran, versMonde } from '../../src/interface/camera.js';
+import { couchesJ2 } from '../../src/interface/lentilles.js';
 import { memeCible } from '../../src/interface/selection.js';
 import { disposition, cartesPioche, cransPouls, placeSous, feuilleDe } from '../../src/interface/hud.js';
 import { creerLecteur, coderStructure, coderEtat, TYPES_STRUCTURE, GENRES_INTENTION, VIDE } from '../../src/interface/lecteur-trame.js';
@@ -280,7 +281,9 @@ export const CELLULES_ACTE2 = Object.freeze([[LICHEN, 80, 72], [LICHEN, 83, 73],
 export function ciblesActe2() {
   const cibles = [];
   for (const [org, x, y] of CELLULES_ACTE2) cibles.push({ genre: 'rivale', org, x: x + 0.5, y: y + 0.5, voulu: 'feuille' });
-  cibles.push({ genre: 'epingleRivale', org: LICHEN, rang: 0, x: CONTACT_LICHEN.x + 0.5, y: CONTACT_LICHEN.y + 0.5, voulu: 'feuille' });
+  // (lot I4c, décision 141 c) l'épingle avec proposition est visée là où l'écran la dessine (dessinee : epingleDessinee) ;
+  // forme d'avant : { genre: 'epingleRivale', org: LICHEN, rang: 0, x: CONTACT_LICHEN.x + 0.5, y: CONTACT_LICHEN.y + 0.5, voulu: 'feuille' }
+  cibles.push({ genre: 'epingleRivale', org: LICHEN, rang: 0, x: CONTACT_LICHEN.x + 0.5, y: CONTACT_LICHEN.y + 0.5, voulu: 'feuille', dessinee: true });
   cibles.push({ genre: 'epingleRivale', org: CARMIN, rang: 1, x: EPINGLE_RAID.x + 0.5, y: EPINGLE_RAID.y + 0.5, voulu: 'feuille' });
   const b = (etape, nom, k) => cibles.push({ genre: 'bouton', etape, nom, k, voulu: 'bouton' });
   b('rivale', 'troc');
@@ -293,6 +296,17 @@ export function ciblesActe2() {
   return cibles;
 }
 
+/**
+ * (lot I4c, décision 141 c) Le centre de l'épingle avec proposition de la rivale org tel que l'écran le dessine
+ * (couchesJ2, epinglesRivales, genre trocPropose), en cellules du monde (le centre d'une case x est x + 0,5) ; null
+ * sans telle épingle. La caméra est posée sur la boîte du banc.
+ */
+export function epingleDessinee(camera, vue, org = LICHEN) {
+  poserBoite(camera, BOITE_EVEIL);
+  const o = couchesJ2(vue, {}, camera).epinglesRivales.find(e => e.org === org && e.genre === 'trocPropose');
+  return o ? versMonde(camera, o.x, o.y) : null;
+}
+
 // le chemin jusqu'à l'étape d'un bouton, sans bruit (un toucher au centre de la cellule, et dans la loupe au centre)
 function toucherCentre(b, camera, x, y) {
   const p = versEcran(camera, x, y);
@@ -301,7 +315,8 @@ function toucherCentre(b, camera, x, y) {
   if (l) b.toucher(l.cx + (p.x - l.x) * l.facteur, l.cy + (p.y - l.y) * l.facteur);
 }
 function cheminBouton(b, camera, entree, etape) {
-  if (etape === 'proposition') { toucherCentre(b, camera, CONTACT_LICHEN.x + 0.5, CONTACT_LICHEN.y + 0.5); return b.ctl.etat().feuille?.genre === 'epingleRivale'; }
+  // (lot I4c, 141 c) au centre de l'épingle dessinée ; forme d'avant : toucherCentre(b, camera, CONTACT_LICHEN.x + 0.5, CONTACT_LICHEN.y + 0.5)
+  if (etape === 'proposition') { const w = epingleDessinee(camera, entree.vue); toucherCentre(b, camera, w.x, w.y); return b.ctl.etat().feuille?.genre === 'epingleRivale'; }
   const [, x, y] = CELLULES_ACTE2[0];
   toucherCentre(b, camera, x + 0.5, y + 0.5);
   if (b.ctl.etat().feuille?.genre !== 'rivale') return false;
@@ -321,6 +336,9 @@ function cheminBouton(b, camera, entree, etape) {
  * du bouton n'a pas été atteinte sans bruit (compté comme un échec).
  */
 export function toucherCibleActe2(camera, d, ecran, entree, cible, bx, by, lx, ly) {
+  // (lot I4c, 141 c) l'épingle avec proposition visée où elle est dessinée (forme d'avant : la cible telle quelle, au centre
+  // de la case de contact)
+  if (cible.dessinee) { const w = epingleDessinee(camera, entree.vue, cible.org); cible = { ...cible, x: w.x, y: w.y }; }
   if (cible.genre !== 'bouton') return { ...toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly, { notions: NOTIONS_ACTE2 }), chemin: true };
   const b = banc(camera, entree.vue, d, BOITE_EVEIL, NOTIONS_ACTE2);
   if (!cheminBouton(b, camera, entree, cible.etape)) return { ouvre: false, atteint: false, loupe: false, type: 'rien', chemin: false };

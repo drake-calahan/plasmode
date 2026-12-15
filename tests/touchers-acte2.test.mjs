@@ -19,7 +19,11 @@ import { creerAlea } from '../src/logique/alea.js';
 import { relationsDe, contactAvec, epinglesRivales, nutrimentsEnJeu } from '../src/interface/vue-ecran.js';
 import { GENRES_INTENTION } from '../src/interface/lecteur-trame.js';
 import { regleD13 } from './aides/touchers.mjs';
-import { cameraJ2, vuesActe2, ciblesActe2, toucherCibleActe2, toucherGraineActe2, LICHEN, CARMIN } from './aides/touchers-j2.mjs';
+import { cameraJ2, vuesActe2, ciblesActe2, toucherCibleActe2, toucherGraineActe2, epingleDessinee, LICHEN, CARMIN, CONTACT_LICHEN } from './aides/touchers-j2.mjs';
+import { BRUITS } from './aides/touchers.mjs';
+import { versEcran } from '../src/interface/camera.js';
+import { selectionnerJ2, RAYON_EPINGLE } from '../src/interface/selection.js';
+const AIMANT_DOIGT_ESSAI = 14;   // AIMANT_DOIGT de controle.js (rayonDoigt de gestes.js)
 
 test('J3-93 (première passe) : les états fabriqués — Lichen au contact avec sa proposition, raid de Carmin, K = 2 ; chaque cible atteinte sans bruit, aux deux écrans', () => {
   for (const ecran of ['paysage', 'portrait']) {
@@ -61,5 +65,52 @@ for (const ecran of ['paysage', 'portrait']) {
     assert.equal(r.verdict, 'passe', `part ${r.part}`);
     assert.equal(total.atteint, total.n, '100 % par la puce ou la loupe');
     if (ecran === 'portrait') assert.ok(total.loupes > 0, 'la loupe a servi');
+  });
+}
+
+// (lot I4c, décision 141 c) L'épingle avec proposition : au lot I4 elle n'ouvrait que 34 sur 46 (paysage) et 33 sur 46
+// (portrait), posée sur la case de contact, collée aux cellules du Lichen (lot-i4.md, § 8.4). Elle est dessinée hors de
+// cette case, vers l'extérieur (loin des cellules de la rivale), son centre à une largeur de cible au moins du bord de
+// la case : 2 × RAYON_EPINGLE = 16 px, le disque que le doigt vise. Et seule, elle tient 95 % (règle D13).
+const LARGEUR_CIBLE = 2 * RAYON_EPINGLE;
+test('J3-93 (141 c) : l\'épingle avec proposition est dessinée hors de la case de contact, vers l\'extérieur, son centre à une largeur de cible (16 px) au moins du bord de la case', () => {
+  for (const ecran of ['paysage', 'portrait']) {
+    const { camera } = cameraJ2(ecran);
+    for (const [instant, entree] of vuesActe2(1).entries()) {
+      const v = entree.vue, w = epingleDessinee(camera, v, LICHEN);
+      assert.ok(w, `${ecran}, instant ${instant} : l'épingle dessinée`);
+      const p = versEcran(camera, w.x, w.y), c = versEcran(camera, CONTACT_LICHEN.x + 0.5, CONTACT_LICHEN.y + 0.5);
+      const hors = Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y)) - camera.echelle / 2;
+      assert.ok(hors >= LARGEUR_CIBLE - 1e-6, `${ecran}, instant ${instant} : ${hors.toFixed(1)} px hors de la case (≥ ${LARGEUR_CIBLE})`);
+      // vers l'extérieur : plus loin des cellules du Lichen que le centre de la case de contact
+      let dc = Infinity, dp = Infinity;
+      for (let i = 0; i < v.N; i++) if (v.proprio[i] === LICHEN) {
+        const x = i % v.W + 0.5, y = (i - (i % v.W)) / v.W + 0.5;
+        dc = Math.min(dc, Math.hypot(x - CONTACT_LICHEN.x - 0.5, y - CONTACT_LICHEN.y - 0.5)); dp = Math.min(dp, Math.hypot(x - w.x, y - w.y));
+      }
+      assert.ok(dp > dc, `${ecran}, instant ${instant} : à ${dp.toFixed(2)} cellules du Lichen (la case de contact : ${dc.toFixed(2)})`);
+      // la sélection la trouve là où elle est dessinée, sans bruit : la feuille de l'épingle
+      const sel = selectionnerJ2(v, w.x, w.y, camera.echelle, AIMANT_DOIGT_ESSAI);
+      assert.deepEqual([sel.candidats[0]?.genre, sel.candidats[0]?.rang], ['epingleRivale', 0], `${ecran}, instant ${instant} : la sélection`);
+    }
+  }
+});
+
+for (const ecran of ['paysage', 'portrait']) {
+  test(`J3-93 (141 c) : l'épingle avec proposition seule, 1 000 touchers bruités de ± 12 px en ${ecran} — au moins 95 % ouvrent sa feuille (D13)`, t => {
+    const { camera, d } = cameraJ2(ecran), cible = ciblesActe2().find(c => c.genre === 'epingleRivale' && c.rang === 0);
+    let loupes = 0;
+    const r = regleD13(g => {
+      const alea = creerAlea(5000 + g), modele = BRUITS.carre;
+      let n = 0, s = 0;
+      for (const entree of vuesActe2(g)) for (let k = 0; k < 10; k++) {
+        const [bx, by] = modele.tirer(alea), [lx, ly] = modele.tirer(alea);
+        const q = toucherCibleActe2(camera, d, ecran, entree, cible, bx, by, lx, ly);
+        n++; if (q.ouvre) s++; if (q.loupe) loupes++;
+      }
+      return { n, s };
+    }, SEUIL);
+    t.diagnostic(`${ecran} : épingle avec proposition seule : ${r.s}/${r.n} (${pc(r.part)}), Wilson [${r.intervalle.map(x => x.toFixed(4)).join(', ')}], ${r.verdict} ; loupes ${loupes}`);
+    assert.equal(r.verdict, 'passe', `part ${r.part}`);
   });
 }
