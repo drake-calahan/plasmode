@@ -86,6 +86,31 @@ test('J3-38 (c) : un instantané pendant un Troc proposé ouvert, accepter joué
   }
 });
 
+// Décision 135 (a) du cahier du J3 (lot R9b ; m6 de contre-r9.md) : la tenue et la pression du dernier pas de contact
+// (monde.travail.contactTenue, contactPression, que le champ 34 de la trame lit) sont du travail gardé, comme sK
+// (décision 91 a) : un instantané pris à un tic ≢ 1 (mod 10), hors d'un pas de contact, rend le même champ 34. Avant ce
+// lot, à la graine 1, l'instantané pris à un tic ≡ 2 donnait 9 tics différents sur 30, à un tic ≡ 5, 6 (contre-r9.md,
+// instantane-c.mjs) : l'essai J3-38 (c) ci-dessus prend le sien à un tic ≡ 1 pour cela.
+test('J3-38 (c), décision 135 (a) : un instantané pris à un tic ≡ 2 ou ≡ 5 (mod 10) pendant un Troc proposé : mêmes octets de trame 60 tics, champ 34 compris', () => {
+  let n = 0;
+  for (const g of [1, 2, 3, 4, 6, 9]) for (const phase of [2, 5]) {
+    const s = sceneTroc({ souche: 2, graine: g }), A = s.monde;
+    let prop = null;
+    while (prop === null && A.tic < 1800) {
+      poserTresor(s.joueur, 0, [50, 60.5]); poserTresor(s.lichen, 0, [110, 0]);
+      const k = A.evenements.length; avancer(A); prop = A.evenements.slice(k).find(e => e.type === 'trocPropose') ?? null; A.evenements.length = 0;
+    }
+    assert.ok(prop !== null, `graine ${g} : une proposition`);
+    for (let t = 0; t < 30 || A.tic % 10 !== phase; t++) { avancer(A); A.evenements.length = 0; }
+    const B = sceneTroc({ souche: 2, graine: g }).monde, t0 = A.tic;
+    restaurer(B, JSON.parse(JSON.stringify(instantane(A))));
+    const r = comparer(A, B, 60);
+    assert.equal(r.diff, -1, `graine ${g}, instantané au tic ${t0} (≡ ${phase}) : octets différents au tic ${r.diff} (octet ${r.octet})`);
+    n++;
+  }
+  assert.equal(n, 12);
+});
+
 // la partie de tests/aides/trois-souches.mjs, option raids, dans un processus à part ; rend sa ligne JSON
 function jouerAPart(T, graine) {
   return new Promise((ok, ko) => {
