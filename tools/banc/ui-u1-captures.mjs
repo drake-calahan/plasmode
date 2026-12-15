@@ -27,7 +27,7 @@ const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 
 /** Les lieux que le banc sait jouer (l'acte I). */
 export const LIEUX_BANC = Object.freeze(['eveil', 'detour', 'contact', 'lampe']);
 /**
- * Les options du banc, lues dans `env` (process.env) : `{ lieu, sortie, pc, numero, arret, milieu }`. Un lieu inconnu, un
+ * Les options du banc, lues dans `env` (process.env) : `{ lieu, sortie, pc, numero, arret, milieu, minute }`. Un lieu inconnu, un
  * NUMERO, un ARRET ou un MILIEU qui n'est pas un entier positif lèvent une erreur (le banc ne part pas sur une faute de
  * frappe).
  */
@@ -41,6 +41,8 @@ export function optionsBanc(env = {}) {
     numero: env.NUMERO !== undefined && env.NUMERO !== '' ? entier('NUMERO', env.NUMERO) : pc ? 31 : 1,
     arret: env.ARRET !== undefined && env.ARRET !== '' ? entier('ARRET', env.ARRET) : null,
     milieu: env.MILIEU ? env.MILIEU.split(',').map(v => entier('MILIEU', v)) : null,
+    // (lot U1e, décision 138) MINUTE=1 : une capture toutes les 10 s (100 tics) de la première minute, tics 100 à 600
+    minute: env.MINUTE === '1',
   };
 }
 /** Le nom d'une capture : « <lieu>-<nn>-<quoi>.png », le quoi sans accent, en minuscules, les autres signes en tirets. */
@@ -51,11 +53,14 @@ export function nomCapture(lieu, numero, nom) {
 /**
  * Les paires de rectangles qui se chevauchent (plus de 1 px dans chaque sens) dans `rects` ([{ role, x, y, l, h }]) :
  * `[[role1, role2, largeur, hauteur]]`, dans l'ordre de la liste. Sert au relevé des places du bandeau.
+ * (lot U1e, décision 138 d) Une carte pleine (`plein: true`, ses rôles dans CARTES_PLEINES) couvre tout l'écran par
+ * dessein : elle ne chevauche que les places peintes au-dessus d'elle (sa liste `dessus`, lue dans la page).
  */
 export function chevauchements(rects) {
   const c = [];
   for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
     const a = rects[i], b = rects[j];
+    if (a.plein && !(a.dessus || []).includes(b.role) || b.plein && !(b.dessus || []).includes(a.role)) continue;
     const l = Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
     if (l > 1 && h > 1) c.push([a.role, b.role, Math.round(l), Math.round(h)]);
   }
@@ -87,7 +92,12 @@ export const TEXTES = `(() => {
 // plus de 1 px, ou scrollHeight clientHeight quand il cache ce qui déborde) et les rectangles des places du bandeau
 // montrées (data-role : objectif, menace, economie, legende, bulle (lot U1c), addition, alterne, tresor, carnet, et les boutons de coin), que chevauchements()
 // compare sous Node.
-export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page']);
+// (lot U1e, décision 138 d) plus la carte de lecture et sa loupe (le relevé de u1d les ignorait : 0 sur
+// detour-1400-28-feuille-gisement, où la carte couvre l'Objectif et la Menace), et les cartes pleines (CARTES_PLEINES),
+// relevées avec la liste des places peintes au-dessus d'elles (dessus) : leur z-index plus haut, ou le même et plus loin
+// dans la page, hors de la carte elle-même
+export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page', 'carte', 'loupe-lecture', 'loupe']);
+export const CARTES_PLEINES = Object.freeze(['titre', 'fin', 'titre-j2', 'fin-j2', 'fin-acte', 'aide-gestes', 'page-carnet']);
 export const RELEVE = `(() => {
   const visible = e => { if (!e.getClientRects().length) return false; for (let x = e; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.opacity === '0' || s.display === 'none') return false; } return true; };
   let min = Infinity, minTexte = '';
@@ -114,11 +124,28 @@ export const RELEVE = `(() => {
     if (r.width < 1 || r.height < 1) continue;
     places.push({ role, x: Math.round(r.x), y: Math.round(r.y), l: Math.round(r.width), h: Math.round(r.height), taille: parseFloat(getComputedStyle(e).fontSize) });
   }
+  // (lot U1e) les cartes pleines montrées, et les places peintes au-dessus de chacune
+  const z = e => { let n = 0; for (let x = e; x && x !== document.body; x = x.parentElement) { const v = parseInt(getComputedStyle(x).zIndex, 10); if (Number.isFinite(v)) n = Math.max(n, v); } return n; };
+  for (const role of ${JSON.stringify(CARTES_PLEINES)}) {
+    const c = document.querySelector('[data-role="' + role + '"]');
+    if (!c || !visible(c)) continue;
+    const r = c.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const dessus = [];
+    for (const p of places) {
+      const e = document.querySelector('[data-role="' + p.role + '"]');
+      if (!e || c.contains(e) || e.contains(c)) continue;
+      const ze = z(e), zc = z(c);
+      if (ze > zc || ze === zc && (c.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) dessus.push(p.role);
+    }
+    places.push({ role, x: Math.round(r.x), y: Math.round(r.y), l: Math.round(r.width), h: Math.round(r.height), plein: true, dessus });
+  }
   return { min: Number.isFinite(min) ? min : null, minTexte, coupes, places };
 })()`;
 
 export default async (a) => {
-  const { lieu: LIEU, sortie: SORTIE, pc: PC, arret: ARRET, milieu: MILIEU_ENV } = optionsBanc(process.env);
+  const { lieu: LIEU, sortie: SORTIE, pc: PC, arret: ARRET, milieu: MILIEU_ENV, minute: MINUTE } = optionsBanc(process.env);
+  let prochaineSeconde = 100;
   let { numero } = optionsBanc(process.env);
   const lire = async expr => JSON.parse(await a.eval(`JSON.stringify((${expr}) ?? null)`));
   const cliquer = sel => a.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e || !e.getClientRects().length) return false; e.click(); return true; })()`);
@@ -140,7 +167,9 @@ export default async (a) => {
     const e = await etat();
     const releve = await lire(RELEVE);
     releve.chevauchements = chevauchements(releve.places);
-    rapport.captures.push({ fichier, quoi, tic: e.tic, carte: e.carte, menace: e.menace, lentille: e.lentille, feuille: e.feuille, ...extra, textes: await lire(TEXTES), releve });
+    // (lot U1e) la caméra de la capture : deux points de la maille vus à l'écran, pour rejouer sa trame sous Node
+    const coins = await lire('[[0, 0], [100, 100]].map(([x, y]) => { const p = window.__v2.versEcran(x, y); return { cellule: [x, y], ecran: [p.x, p.y] }; })');
+    rapport.captures.push({ fichier, quoi, tic: e.tic, carte: e.carte, menace: e.menace, lentille: e.lentille, feuille: e.feuille, ...extra, coins, textes: await lire(TEXTES), releve });
     journal(`capture ${fichier} (tic ${e.tic})`);
   }
   // 0. le bloc de la séance, l'entrée « titre », le rang joué seul ; la page se recharge sur la carte de titre
@@ -253,6 +282,11 @@ export default async (a) => {
     if (immobile > 30) { rapport.bloque = e; break; }
     // ARRET : une capture au premier pas qui passe le tic donné, puis le rapport (ni milieu ni carte de fin)
     if (ARRET !== null && e.tic >= ARRET) { await prendre(`arrêt du banc au tic ${e.tic} (ARRET=${ARRET})`, 'arret'); rapport.arret = e.tic; break; }
+    // (lot U1e) la première minute, toutes les 10 s
+    if (MINUTE && prochaineSeconde <= 600 && e.tic >= prochaineSeconde) {
+      const s10 = prochaineSeconde / 10; prochaineSeconde += 100;
+      await prendre(`première minute : ${s10} s (tic ${e.tic})`, `minute-${String(s10).padStart(2, '0')}s`);
+    }
     // (lot U1c, U1-9) chaque bulle de première rencontre, à sa venue (son id : data-id)
     const bulle = await lire(`(() => { const b = document.querySelector('[data-role=bulle]'); return b && b.getClientRects().length ? { id: b.getAttribute('data-id'), texte: b.textContent.trim() } : null; })()`);
     if (bulle && une('bulle-' + bulle.id)) { rapport.evenements.push({ tic: e.tic, bulle: bulle.id }); await prendre(`bulle de première rencontre « ${bulle.texte} »`, `bulle-${bulle.id}`, { bulle }); }
@@ -314,6 +348,8 @@ export default async (a) => {
       await cliquer('[data-role=page-carnet] button[data-nom=fermer]');
     }
   }
+  // (lot U1e) le journal des commandes de la partie (le Scripté), pour rejouer une trame du banc sous Node
+  rapport.journal = await lire('window.__v2.journal()');
   rapport.erreurs = await lire('window.__errs || []');
   return rapport;
 };
