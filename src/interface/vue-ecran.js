@@ -22,7 +22,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -334,6 +334,43 @@ export function epinglesRivales(vue, sortie) {
   }
   s.n = n;
   return s;
+}
+
+/**
+ * (Lot I4c, décision 141 c) L'écart de l'épingle avec proposition hors de la case de contact, en px de l'écran : une
+ * largeur de cible, le disque de l'épingle que le doigt vise (2 × RAYON_EPINGLE de selection.js, 16 px).
+ */
+export const ECART_PROPOSITION = 16;
+
+/**
+ * (Lot I4c, décision 141 c) Le centre où l'écran dessine et cherche l'épingle d'intention `l` (une ligne d'epinglesRivales),
+ * en cellules du monde (le centre de la case x est x + 0,5), écrit dans `xy` (un Float64Array de 2 : x, y ; sans
+ * allocation au redessin) et rendu. Une épingle avec proposition (trocPropose) quitte sa case quand elle touche les
+ * cellules de la rivale (la case de contact, champ 24) : elle s'en écarte vers l'extérieur (à l'opposé des voisines de la
+ * rivale parmi les huit cases autour, vers le haut à somme nulle), son centre à ECART_PROPOSITION px du bord de la case à
+ * l'échelle `echelle` (px par cellule de la carte, celle de la caméra et non de la loupe, qui grossit la carte), gardé
+ * dans la maille. Les autres épingles restent au centre de leur case.
+ */
+export function placeEpingleRivale(vue, l, echelle, xy) {
+  const cx = l.x + 0.5, cy = l.y + 0.5;
+  xy[0] = cx; xy[1] = cy;
+  if (l.genre !== GENRES_INTENTION.trocPropose || !(echelle > 0)) return xy;
+  const W = vue.W, H = vue.N / W, P = vue.proprio;
+  let dx = 0, dy = 0, voisines = 0;
+  for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+    const x = l.x + ox, y = l.y + oy;
+    if ((ox === 0 && oy === 0) || x < 0 || y < 0 || x >= W || y >= H || P[y * W + x] !== l.org) continue;
+    const n = ox !== 0 && oy !== 0 ? Math.SQRT2 : 1;   // la longueur de (ox, oy)
+    dx -= ox / n; dy -= oy / n; voisines++;
+  }
+  if (voisines === 0) return xy;   // loin de la rivale : rien à écarter
+  let n = Math.sqrt(dx * dx + dy * dy);
+  if (n < 1e-9) { dx = 0; dy = -1; n = 1; }
+  dx /= n; dy /= n;
+  // du centre au bord de la case dans cette direction, puis l'écart
+  const k = 0.5 / Math.max(Math.abs(dx), Math.abs(dy)) + ECART_PROPOSITION / echelle;
+  xy[0] = Math.min(Math.max(cx + dx * k, 0.5), W - 0.5); xy[1] = Math.min(Math.max(cy + dy * k, 0.5), H - 0.5);
+  return xy;
 }
 
 /**

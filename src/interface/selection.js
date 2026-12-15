@@ -13,7 +13,7 @@ import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
-import { gisementDe, tacheDe, epinglesRivales, structuresAutres, siteDe } from './vue-ecran.js';
+import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe } from './vue-ecran.js';
 import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
 
 /** Le rayon du glyphe d'une épingle, en pixels : l'aimant s'y ajoute. */
@@ -131,7 +131,7 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
 
 // ---------------------------------------------------------------- (J2, cahier du jalon 2, § 6.1) les cibles neuves
 
-const intentions = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] }, ligneSite = {};
+const intentions = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] }, ligneSite = {}, placeRivale = new Float64Array(2);
 /**
  * La sélection du J2 : celle du J1 (selectionner), dont la priorité dans l'aimant s'étend aux cibles neuves, dans cet
  * ordre : épingle (la tienne, puis celle d'une rivale, champ 24) > cœur > structure (la tienne, dans l'ordre de la
@@ -141,9 +141,10 @@ const intentions = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] }, ligneSit
  * y, distance }` (rang au champ 24, distance au centre en px), `{ genre: 'structureAutre', rang, org, numero, t, x, y, nx,
  * ny, distance }` (x, y la puce, (nx, ny) la normale unitaire au squelette, distance en cellules), `{ genre: 'rivale', org,
  * x, y, distance }` (la cellule, distance en cellules). La Branche (§ 6.1) n'est pas une cible de l'acte I (Divergence
- * au rapport du lot I).
+ * au rapport du lot I). (Lot I4c, 141 c) `echelleCarte` : l'échelle de la carte (celle de la caméra ; dans la loupe,
+ * `echelle` est grossie, la carte non), qui place l'épingle avec proposition hors de sa case (placeEpingleRivale).
  */
-export function selectionnerJ2(vue, x, y, echelle, aimant) {
+export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echelle) {
   const a = fini(aimant) && aimant > 0 ? aimant : 0, portee = echelle > 0 ? Math.max(PORTEE_STRUCTURE, a / echelle) : PORTEE_STRUCTURE;
   const resultat = selectionner(vue, x, y, echelle, aimant, portee);
   if (!fini(x) || !fini(y) || !(echelle > 0)) return resultat;
@@ -152,7 +153,8 @@ export function selectionnerJ2(vue, x, y, echelle, aimant) {
   epinglesRivales(vue, intentions);
   const rivales = [];
   for (let r = 0; r < intentions.n; r++) {
-    const l = intentions.lignes[r], d = Math.hypot(x - l.x - 0.5, y - l.y - 0.5) * echelle;
+    // (lot I4c, 141 c) là où l'écran la dessine : l'épingle avec proposition hors de la case de contact
+    const l = intentions.lignes[r], q = placeEpingleRivale(vue, l, echelleCarte, placeRivale), d = Math.hypot(x - q[0], y - q[1]) * echelle;
     if (d <= a + RAYON_EPINGLE) rivales.push({ genre: 'epingleRivale', rang: r, org: l.org, x: l.x, y: l.y, distance: d });
   }
   rivales.sort((p, q) => p.distance - q.distance || p.rang - q.rang);
@@ -219,8 +221,8 @@ export function selectionnerJ2(vue, x, y, echelle, aimant) {
  * souche, la cellule d'une rivale. Rend `{ choisi, selection }` : choisi est null quand aucune forme n'est sous le doigt (le doigt est alors
  * sur le sol, un flocon ou une tache) ; selection est celle de selectionner au même point.
  */
-export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false } = {}) {
-  const selection = (j2 ? selectionnerJ2 : selectionner)(vue, x, y, echelle, aimant), a = fini(aimant) && aimant > 0 ? aimant : 0;
+export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCarte = echelle } = {}) {
+  const selection = j2 ? selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte) : selectionner(vue, x, y, echelle, aimant), a = fini(aimant) && aimant > 0 ? aimant : 0;
   let choisi = null, dMin = Infinity, puceMin = Infinity;
   for (const c of selection.candidats) {
     const d = c.genre === 'epingle' || c.genre === 'epingleRivale' ? Math.max(0, c.distance - RAYON_EPINGLE)

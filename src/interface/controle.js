@@ -258,7 +258,8 @@ export function creerControle({
       if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) return;   // dehors : la loupe se ferme
       // dedans : le point du monde sous le doigt, vu à l'échelle de la loupe
       const w = versMonde(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
-      const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2 });
+      // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
+      const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle });
       if (choisi) ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES));
       else toucherSol(w, echelle);
       return;

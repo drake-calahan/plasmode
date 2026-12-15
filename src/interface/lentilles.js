@@ -11,7 +11,7 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec } from './vue-ecran.js';
+import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec } from './vue-ecran.js';
 import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
@@ -744,6 +744,11 @@ function fronts(t, vue, camera, mesurer, liste) {
  * - cicatrices (champ 28) : `{ x, y, r }`, un disque pâle de leur rayon.
  * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes.
  */
+// (lot I4c, 141 c) la place d'une épingle de rivale (placeEpingleRivale), et celle de chaque ligne du champ 24 gardée
+// tant que la trame (vue, tic), la ligne (x, y, org, genre) et l'échelle restent : un redessin sur la même trame ne la
+// refait pas (placeEpingleRivale, appelée une fois par redessin, n'était pas encore compilée après la chauffe de la
+// mesure des allocations, et ses nombres en boîte y comptaient pour 96 octets par redessin)
+const PLACE_RIVALE = new Float64Array(2), PLACES_RIVALES = new Float64Array(24 * 8), VUES_RIVALES = new Array(24).fill(null);
 export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = largeurTexte, sortie = {}, echelle = 1 } = {}) {
   const e = etat ?? {}, t = travailJ2(sortie), R = t.reserve, p = t.p, ech = camera.echelle, W = vue.W;
   t.nCotes = 0;
@@ -804,7 +809,15 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
   let n = 0;
   for (let k = 0; k < I.n; k++) {
     const l = I.lignes[k], o = objet(R.rivales, rivales, n++);
-    centreDans(camera, l.x, l.y, p);
+    // (lot I4c, 141 c) l'épingle avec proposition, hors de la case de contact (placeEpingleRivale)
+    const M = PLACES_RIVALES, b = 8 * k;
+    if (!(VUES_RIVALES[k] === vue && M[b] === vue.tic && M[b + 1] === l.x && M[b + 2] === l.y && M[b + 3] === l.org && M[b + 4] === l.genre && M[b + 5] === ech)) {
+      placeEpingleRivale(vue, l, ech, PLACE_RIVALE);
+      VUES_RIVALES[k] = vue; M[b] = vue.tic; M[b + 1] = l.x; M[b + 2] = l.y; M[b + 3] = l.org; M[b + 4] = l.genre; M[b + 5] = ech;
+      M[b + 6] = PLACE_RIVALE[0]; M[b + 7] = PLACE_RIVALE[1];
+    }
+    // en 1/4096 de cellule, entiers, qu'un appel ne met pas en boîte (versEcranDans) : un redessin n'alloue rien
+    versEcranDans(camera, (M[b + 6] * 4096) | 0, (M[b + 7] * 4096) | 0, p, 1 / 4096);
     o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.x = p.x; o.y = p.y;
     // (lot I4, § 2.3) le Troc proposé porte la pastille « Troc » et le décompte de sa fenêtre ; le raid son décompte
     o.pastille = o.genre === 'trocPropose';
