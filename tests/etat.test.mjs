@@ -329,6 +329,11 @@ const EXCLUS = [
   // les voit changer (liste étendue de ces deux champs neufs, rien d'autre ; forme d'avant : la liste close sur
   // champs.lumiere)
   ['champs.iota', 'notion d\'après : étiquette du Phage de l\'acte II'], ['champs.tPhage', 'notion d\'après : tics du Phage au-dessus de 0,5'],
+  // la tenue et la pression du contact (lot R9b du J3, décision 135 a) : travail gardé par contact.js (installerContacts),
+  // comme sK ; elles ne changent qu'à l'acte II, au contact de deux organismes ; la scène est à l'acte I.
+  // tests/rivales-instantane.test.mjs les voit passer par l'instantané (J3-38 c, décision 135 a) (liste étendue de ces deux
+  // champs neufs, rien d'autre ; forme d'avant : la liste close sur champs.tPhage)
+  ['travail.contactTenue', 'notion d\'après : tenue du contact de l\'acte II'], ['travail.contactPression', 'notion d\'après : pression du contact de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
