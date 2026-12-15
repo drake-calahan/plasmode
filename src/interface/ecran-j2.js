@@ -412,7 +412,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       for (let k = 0; k < rangees.length; k++) {
         const R = rangees[k];
         poser(cleCrans, R.parametre);
-        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, !!R.crans[j].courant); }
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, !!R.crans[j].courant); }
       }
       if (fermer(cleCrans)) {
         presentes.length = 0;
@@ -422,6 +422,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         for (const c of cransPouls(d, presentes, pp)) {
           const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
+          // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
+          if (d.u1 && cr.nom) { b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
           b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
           placer(b, c); enfants.push(b);
         }

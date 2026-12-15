@@ -152,10 +152,13 @@ export const PULSIONS = LEXIQUE['Pulsions des rivales'];
 export const ACTIONS = gele(['aucune action', 'Appel sur un flocon', 'Appel', 'Appel au flair', 'Morsure', 'Poussée', 'coupe', 'sort', 'Rétracter']);
 const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
 
-export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0 } = {}) {
+// (Lot U1d du J3, U1-13 ; Choix 8 du lot U1c) Sous u1, la ligne de l'Humeur dit sa borne : « Humeur + 2 · au plus + 5 »
+// (la borne de feuilleTraiter, « bornée à + 5 »).
+export const HUMEUR_BORNE = 5;
+export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false } = {}) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
   return {
-    vu: [`${nom} · ${cellules} cellules${etat}`, `Humeur ${signeEntier(humeur)}`],
+    vu: [`${nom} · ${cellules} cellules${etat}`, u1 ? `Humeur ${signeEntier(humeur)} · au plus ${signeEntier(HUMEUR_BORNE)}` : `Humeur ${signeEntier(humeur)}`],
     // U (l'utilité de l'action, champ 25) n'a pas de terme au lexique : elle ouvre sa ligne (rapport du lot I, au directeur)
     pourquoi: [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`],
   };
@@ -232,6 +235,15 @@ export const NOMS_CRANS = gele({ cran: gele(['Calme', 'Franc', 'Fort']), garde: 
 export const apercuCran = (k, veines, courant) => `${NOMS_CRANS.cran[k]} · veines ${virgule(veines)} S/pouls (${ecart(veines - courant)})`;
 export const apercuCuriosite = (k, tissu, exploratrices) => `Curiosité ${k} · tissu ${virgule(tissu)} S/pouls · ${Math.round(exploratrices)} cellules en quête`;
 export const apercuGarde = (k, coeur) => `${NOMS_CRANS.garde[k]} · cœur ${virgule(coeur)} S/pouls`;
+// (Lot U1d du J3, U1-13 ; audit § 3.4) Sous u1, chaque cran a deux lignes : son nom (16 px, gras) puis ses chiffres
+// (14 px) : « Franc » puis « veines + 3,0 S par pouls » (l'écart au cran tenu, champ 29) ; « Curiosité 1 » puis « tissu
+// 2,0 S par pouls · 4 cellules en quête » ; « Garde Forte » puis « cœur 1,5 S par pouls ».
+export const nomCran = k => NOMS_CRANS.cran[k];
+export const detailCran = (veines, courant) => `veines ${ecart(veines - courant)} S par pouls`;
+export const nomCuriosite = k => `Curiosité ${k}`;
+export const detailCuriosite = (tissu, exploratrices) => `tissu ${virgule(tissu)} S par pouls · ${Math.round(exploratrices)} cellules en quête`;
+export const nomGarde = k => NOMS_CRANS.garde[k];
+export const detailGarde = coeur => `cœur ${virgule(coeur)} S par pouls`;
 export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 
 // ---------------------------------------------------------------- la pioche (§ 5.6) et la fin de l'acte (§ 4.6)

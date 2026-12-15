@@ -284,6 +284,47 @@ export const ligneReste = r => `reste ${entier(r)} S`;
 /** La ligne d'une tache : son reste est caché. */
 export const LIGNE_CACHE = 'reste caché';
 
+// (Lot U1d, U1-13 ; audit M2, maquettes) La carte de lecture sous la grammaire u1 : une ligne en mots d'abord (16 px), puis
+// les chiffres (14 px), sans mot du moteur (« concentration », « calibre ») ; chaque chiffre est celui de la carte d'avant,
+// lu dans la trame. Flocon : « Flocon moyen, tenu : 668 S restent », « 8 S par pouls », la distance ; tache : « Tache
+// moyenne : son reste est caché », la distance ; cellule : « Veine de ton corps », son débit, son Stock, sa biomasse.
+/** Les classes d'un flocon, au masculin (« Flocon moyen ») : CLASSES est au féminin (« de classe moyenne »). */
+export const CLASSES_FLOCON = Object.freeze(['petit', 'moyen', 'riche']);
+/** Le début de la ligne en mots d'un flocon : « Flocon moyen, tenu : ». */
+export const teteMotsFlocon = (classe, tenu) => `Flocon ${CLASSES_FLOCON[classe] ?? CLASSES_FLOCON[0]}, ${tenu ? 'tenu' : 'pas tenu'} : `;
+/** La fin de la ligne en mots d'un flocon : « 668 S restent ». */
+export const resteMots = r => `${entier(r)} S restent`;
+/** Le débit d'un flocon au dernier pouls : « 8 S par pouls ». */
+export const debitFlocon = d => `${entier(d)} S par pouls`;
+/** La ligne en mots d'une tache : « Tache moyenne : son reste est caché ». */
+export const motsTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : son reste est caché`;
+// la ligne en mots d'une cellule, d'après sa veine la plus forte (rang dans CALIBRES) ; sans veine, son tissu, ou rien
+const MOTS_CELLULE = Object.freeze(['Capillaire de ton corps', 'Veine de ton corps', 'Tronc de ton corps', 'Artère de ton corps']);
+/** La ligne en mots d'une cellule : « Veine de ton corps » ; « Tissu de ton corps » sans veine ; « Hors de ton corps ». */
+export const motsCellule = (calibre, biomasse) => (calibre >= 0 ? MOTS_CELLULE[calibre] ?? MOTS_CELLULE[0] : biomasse > 0 ? 'Tissu de ton corps' : 'Hors de ton corps');
+/**
+ * (U1-13) La carte de lecture sous u1 : les mêmes grandeurs que carteLecture (et le Vu et le Pourquoi d'un flocon ou d'une
+ * tache), la ligne en mots d'abord ; `flocon` : `{ reste, resteInitial, debit, tenu, distance }` ou null ; `tache` :
+ * `{ classe, distance }` ou null.
+ */
+export function carteLectureU1({ biomasse = 0, stock = 0, calibre = -1, debit = 0, flocon = null, tache = null } = {}) {
+  if (flocon) return [teteMotsFlocon(classeDe(flocon.resteInitial), flocon.tenu) + resteMots(flocon.reste), debitFlocon(flocon.debit), phraseDistance(flocon.distance)];
+  if (tache) return [motsTache(tache.classe), phraseDistance(tache.distance)];
+  const l = [motsCellule(calibre, biomasse)];
+  if (calibre >= 0) l.push(queueCalibre(debit));
+  l.push(ligneStock(stock), ligneBiomasse(biomasse));
+  return l;
+}
+/**
+ * (U1-13) La phrase de cause d'une structure sous u1, sans « en amont » : « Le débit vient d'un flocon ; il ralentit
+ * surtout à 12 cellules d'ici, côté flocon, dans un tronc. »
+ */
+export function phraseCauseU1(cause) {
+  if (!cause) return phraseCause(null);
+  const d = Math.max(0, Math.round(cause.pas)), cote = cause.source === 'flocon' ? 'flocon' : 'cœur';
+  return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
+}
+
 /** La flèche du cœur affamé (§ 1, 4) : « Cœur affamé → flocon » vers un flocon révélé, « Cœur affamé » ailleurs. */
 export const etiquetteFaim = versFlocon => (versFlocon ? `${ETIQUETTES.coeurAffame} → flocon` : ETIQUETTES.coeurAffame);
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */

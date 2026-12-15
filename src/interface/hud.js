@@ -23,7 +23,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, nomCran, detailCran, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
@@ -41,7 +41,7 @@ import {
 } from './lecteur-trame.js';
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
-  calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
+  calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
   objectifPanneau, etapeFlocons, surplusPouls, additionTermes, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
@@ -73,6 +73,7 @@ const ECART = 8;                 // px entre deux places voisines
 // (lot U1a, U1-1) les tailles de base de la mise en page (à l'échelle 1) ; disposition() les met à l'échelle e
 const ETAGE_BASE = ETAGE, ADDITION_BASE = 240, ETAGE_LARGEUR_BASE = 180, FEUILLE_BASE = HAUTEUR_FEUILLE;
 const LIGNE = 18, MARGE_CARTE = 12, SIGNES_PAR_LIGNE = 27, DECALAGE_SOURIS = 16, ECART_LOUPE = 24;
+const LIGNE_MOTS = 22;   // (lot U1d, U1-13) la ligne en mots de la carte de lecture, en 16 px
 const CARNET_BASE = 40;          // la ligne du carnet : deux lignes de 14 px au plus (à l'échelle 1)
 const LIGNE_CARNET_PORTRAIT = 72;   // (J2) quatre lignes de 18 px
 
@@ -528,15 +529,15 @@ export function panneauPouls(vue, notions) {
   const proche = (valeurs, v) => { let k = 0; for (let i = 1; i < valeurs.length; i++) if (Math.abs(valeurs[i] - v) < Math.abs(valeurs[k] - v)) k = i; return k; };
   if (n.includes('cran')) {
     const c = proche(RANGEES.cran, T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
-    rangees.push({ parametre: 'cran', verrou, crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), courant: k === c })) });
+    rangees.push({ parametre: 'cran', verrou, crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), courant: k === c })) });
   }
   if (n.includes('curiosite')) {
     const c = proche(RANGEES.curiosite, T[TB_CURIOSITE]);
-    rangees.push({ parametre: 'curiosite', verrou, crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), courant: k === c })) });
+    rangees.push({ parametre: 'curiosite', verrou, crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), courant: k === c })) });
   }
   if (n.includes('garde')) {
     const c = proche(RANGEES.garde, T[TB_PHI_COEUR]);
-    rangees.push({ parametre: 'garde', verrou, crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), courant: k === c })) });
+    rangees.push({ parametre: 'garde', verrou, crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), courant: k === c })) });
   }
   return { rangees };
 }
@@ -965,6 +966,11 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     case 'structure': {
       const base = feuilleDe(vue, feuille);
       if (!base) return null;
+      // (lot U1d, U1-13 ; audit M2) sous u1, la phrase de cause sans « en amont »
+      if (u1) {
+        const rs = ligneStructure(vue, feuille.numero, feuille.t), S = vue.structures;
+        base.pourquoi = [phraseCauseU1(causeDe(vue, S[rs * ST_LARGEUR + ST_X], S[rs * ST_LARGEUR + ST_Y]))];
+      }
       const r = ligneStructure(vue, feuille.numero, feuille.t), decisions = [];
       if (ouverte('rendre') && !coeurDansEmpreinte(vue, r)) decisions.push(decision('retracter'));
       if (ouverte('coupe')) decisions.push(decision('trancher'));
@@ -983,7 +989,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
       if (ouverte('morsure')) decisions.push(decision('morsure'));
       if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
-      return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci }), decisions);
+      return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1 }), decisions);
     }
     case 'structureAutre': {
       const l = structureAutreDe(vue, feuille.org, feuille.numero);
@@ -1151,19 +1157,21 @@ export function carteDe(vue, lecture, camera, d, menaces = AUCUNE) {
   if (!lecture) return null;
   const w = versMonde(camera, lecture.x, lecture.y), l = lectureDe(vue, Math.floor(w.x), Math.floor(w.y));
   if (!l) return null;
-  const lignes = carteLecture(l);
-  if (l.flocon) { const f = feuilleFlocon(l.flocon); lignes.push(f.vu, f.pourquoi); }
-  else if (l.tache) { const f = feuilleTache(l.tache); lignes.push(f.vu, f.pourquoi); }
-  const h = 2 * MARGE_CARTE + LIGNE * lignes.reduce((n, s) => n + Math.max(1, Math.ceil(s.length / SIGNES_PAR_LIGNE)), 0), L = d.largeur, H = d.hauteur;
+  // (lot U1d, U1-13 ; audit M2) sous u1, la ligne en mots d'abord (16 px), puis les chiffres (carteLectureU1)
+  const u1 = d.u1 === true, mots = u1 ? 1 : 0;
+  const lignes = u1 ? carteLectureU1(l) : carteLecture(l);
+  if (!u1 && l.flocon) { const f = feuilleFlocon(l.flocon); lignes.push(f.vu, f.pourquoi); }
+  else if (!u1 && l.tache) { const f = feuilleTache(l.tache); lignes.push(f.vu, f.pourquoi); }
+  const h = 2 * MARGE_CARTE + LIGNE * lignes.reduce((n, s) => n + Math.max(1, Math.ceil(s.length / SIGNES_PAR_LIGNE)), 0) + mots * (LIGNE_MOTS - LIGNE), L = d.largeur, H = d.hauteur;
   const px = lecture.x, py = lecture.y, o = { x: 0, y: 0 };
   if (lecture.doigt) {
     const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
     const cx = borner(px, R, L - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
     placeCarteDoigt(o, px, py, cx, cy, h, L, H, menaces);
-    return { lignes, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: { cx, cy, rayon: R, facteur: LOUPE_FACTEUR, x: px, y: py, pointille: true } };
+    return { lignes, mots, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: { cx, cy, rayon: R, facteur: LOUPE_FACTEUR, x: px, y: py, pointille: true } };
   }
   placeCarteSouris(o, px, py, h, L, H, menaces);
-  return { lignes, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: null };
+  return { lignes, mots, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: null };
 }
 
 // (Lot U1d, U1-12 ; audit § 3.6, M1, detour-32) La carte de lecture ne se pose jamais sur une menace (`menaces` : les zones
@@ -1250,10 +1258,15 @@ const TETES_FLOCON = CLASSES.map((_, c) => teteFlocon(c)), QUEUE_FLOCON = memoir
 const L_FLOCON_VU = memoire((classe, reste, debit, tenu) => TETES_FLOCON[classe] + L_RESTE(reste) + QUEUE_FLOCON(debit, tenu));
 const L_FLOCON_POURQUOI = memoire(d => feuilleFlocon({ distance: d }).pourquoi);   // (les distances sont des cinquièmes : gardées telles quelles)
 const L_TACHE_VU = memoire(c => feuilleTache({ classe: c }).vu), L_TACHE_POURQUOI = memoire(d => feuilleTache({ distance: d }).pourquoi);
+// (lot U1d, U1-13) les lignes de la carte sous u1 : la ligne en mots d'un flocon (sa tête par classe et tenu, son reste
+// écrit d'avance jusqu'à 3 000 S), son débit, la ligne d'une tache
+const TETES_MOTS_FLOCON = [0, 1, 2].map(c => [teteMotsFlocon(c, false), teteMotsFlocon(c, true)]), RESTES_MOTS = tableEntiers(resteMots, 3000);
+const L_MOTS_FLOCON = memoire((classe, tenu, reste) => TETES_MOTS_FLOCON[classe][tenu] + RESTES_MOTS(reste));
+const L_DEBIT_FLOCON = tableEntiers(debitFlocon, 3000), L_MOTS_TACHE = memoire(motsTache);
 const travailLecture = () => ({
   s: { biomasse: 0.5, concentration: 0.5, stock: 0.5, calibre: 0, debit: 0.5, cache: false, flocon: null, tache: null },
   f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5 }, t: { classe: 0, distance: 0.5 },
-  lignes: [], sortie: { lignes: null, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
+  lignes: [], sortie: { lignes: null, mots: 0, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
   loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
 });
 function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE) {
@@ -1262,20 +1275,31 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE) {
   if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d, menaces);
   const x0 = i % vue.W, l = lectureDans(vue, x0, (i - x0) / vue.W, c.s, c.f, c.t);
   if (!l) return null;
-  const L = c.lignes;
+  const L = c.lignes, u1 = d.u1 === true, f = l.flocon, t = l.tache;
   let n = 0;
-  L[n++] = L_BIOMASSE(Math.round(100 * l.biomasse)); L[n++] = L_CONCENTRATION(Math.round(100 * l.concentration)); L[n++] = L_STOCK(Math.round(10 * l.stock));
-  L[n++] = L_CALIBRE(l.calibre, l.calibre >= 0 ? Math.round(10 * l.debit) : 0);
-  if (l.cache) L[n++] = LIGNE_CACHE;
-  const f = l.flocon, t = l.tache;
-  if (!l.cache && f !== null) L[n++] = L_RESTE(Math.round(f.reste));
-  if (f !== null) { L[n++] = L_FLOCON_VU(classeDe(f.resteInitial), Math.round(f.reste) | 0, Math.round(f.debit) | 0, f.tenu ? 1 : 0); L[n++] = L_FLOCON_POURQUOI(f.distance); }
-  else if (t !== null) { L[n++] = L_TACHE_VU(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
+  if (u1) {
+    // (lot U1d, U1-13) les lignes de carteLectureU1, gardées par la valeur qu'elles affichent
+    if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
+    else if (t !== null) { L[n++] = L_MOTS_TACHE(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
+    else {
+      L[n++] = motsCellule(l.calibre, l.biomasse);
+      if (l.calibre >= 0) L[n++] = QUEUES_CALIBRE(Math.round(10 * l.debit));
+      L[n++] = L_STOCK(Math.round(10 * l.stock)); L[n++] = L_BIOMASSE(Math.round(100 * l.biomasse));
+    }
+  } else {
+    L[n++] = L_BIOMASSE(Math.round(100 * l.biomasse)); L[n++] = L_CONCENTRATION(Math.round(100 * l.concentration)); L[n++] = L_STOCK(Math.round(10 * l.stock));
+    L[n++] = L_CALIBRE(l.calibre, l.calibre >= 0 ? Math.round(10 * l.debit) : 0);
+    if (l.cache) L[n++] = LIGNE_CACHE;
+    if (!l.cache && f !== null) L[n++] = L_RESTE(Math.round(f.reste));
+    if (f !== null) { L[n++] = L_FLOCON_VU(classeDe(f.resteInitial), Math.round(f.reste) | 0, Math.round(f.debit) | 0, f.tenu ? 1 : 0); L[n++] = L_FLOCON_POURQUOI(f.distance); }
+    else if (t !== null) { L[n++] = L_TACHE_VU(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
+  }
   tronquer(L, n);
   let k = 0;
   for (let a = 0; a < n; a++) k += Math.max(1, Math.ceil(L[a].length / SIGNES_PAR_LIGNE));
-  const h = 2 * MARGE_CARTE + LIGNE * k, LL = d.largeur, H = d.hauteur, px = lecture.x, py = lecture.y, o = c.sortie;
-  o.lignes = L; o.l = CARTE_LARGEUR; o.h = h;
+  const mots = u1 ? 1 : 0;
+  const h = 2 * MARGE_CARTE + LIGNE * k + mots * (LIGNE_MOTS - LIGNE), LL = d.largeur, H = d.hauteur, px = lecture.x, py = lecture.y, o = c.sortie;
+  o.lignes = L; o.mots = mots; o.l = CARTE_LARGEUR; o.h = h;
   if (lecture.doigt) {
     const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
     const cx = borner(px, R, LL - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
@@ -1966,6 +1990,8 @@ export const STYLE = `
 .hud .lame[data-armee="1"] { border-color: #ece5d0; }
 .hud .cran { min-height: 56px; font-size: var(--t, 14px); line-height: 16px; line-height: calc(16px * var(--e, 1)); text-align: left; padding: 4px 8px; }
 .hud .cran[data-courant="1"] { border-color: #ece5d0; }
+.hud .cran .nom { display: block; font-size: var(--t-mots, 16px); line-height: calc(20px * var(--e, 1)); font-weight: 700; }
+.hud .cran .detail { display: block; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
 .hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
@@ -2018,6 +2044,7 @@ export const STYLE = `
 .hud .loupe[data-cadre="pointille"] { border: 2px dashed #f2e7c6; }
 .hud .loupe canvas { display: block; width: 100%; height: 100%; }
 .hud .carte { position: absolute; box-sizing: border-box; width: 240px; padding: 12px; background: rgba(18, 16, 12, 0.9); border-radius: 8px; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); }
+.hud .carte[data-mots="1"] > :first-child { font-size: var(--t-mots, 16px); line-height: calc(22px * var(--e, 1)); font-weight: 600; }
 .hud .cartePleine { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; pointer-events: auto; background: rgba(10, 9, 7, 0.95); text-align: center; padding: 48px 16px; }
 .hud .cartePleine h1 { margin: 0 0 6px; font-size: calc(40px * var(--e, 1)); line-height: calc(44px * var(--e, 1)); letter-spacing: 0.18em; font-weight: 600; }
 .hud .cartePleine h2 { margin: 0 0 18px; font-size: calc(22px * var(--e, 1)); line-height: calc(28px * var(--e, 1)); font-weight: 400; }
@@ -2244,6 +2271,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (objectif.className !== cu) objectif.className = cu;
     const P = d.places, T = d.tailles;
     variable('--e', String(T.e)); variable('--t', px(T.texte)); variable('--t-titre', px(T.titre)); variable('--t-gros', px(T.gros)); variable('--bouton', px(T.bouton));
+    // (lot U1d, U1-13) la ligne en mots des cartes et des crans : 16 px à l'échelle
+    variable('--t-mots', px(aEchelle(16, T.e)));
     placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
     // (lot U1b, U1-5) l'Économie ancrée à droite, à sa largeur la plus petite (le contenu l'élargit vers la gauche)
     const ce = d.u1 ? 'place economie u1' : 'place economie';
@@ -2455,6 +2484,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (m.lecture) {
       const c = m.lecture;
       lignes(carte, c.lignes);
+      // (lot U1d, U1-13) sous u1, la première ligne est en mots (16 px, gras), les chiffres dessous (14 px)
+      attribut(carte, 'data-mots', c.mots === 1 ? '1' : '0');
       gauche(carte, c); haut(carte, c);
       montrer(loupeLecture, c.loupe !== null);
       if (c.loupe) { placer(loupeLecture, cadreLoupe(c.loupe)); grossir(toileLecture, c.loupe); }
