@@ -25,7 +25,7 @@ import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera
 import { creerHud, modeleHud, disposition, panneauPouls, bandeau, STYLE } from '../src/interface/hud.js';
 import { creerEcranJ2, carteFinLieuModele } from '../src/interface/ecran-j2.js';
 import { creerRencontres } from '../src/interface/rencontres.js';
-import { choixAzur } from '../src/interface/vue-ecran.js';
+import { choixAzur, creerSuiviAzur, suivreAzur } from '../src/interface/vue-ecran.js';
 import * as A1 from '../src/interface/textes/acte1.js';
 import * as TE from '../src/interface/textes/eveil.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
@@ -224,4 +224,37 @@ test('U1e (c) Premier contact : la ligne du Pont dit ce que fait la Lame', () =>
   const t = A1.texteLigne(l, {});
   assert.equal(t, `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${A1.bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`);
   conforme(t, 'contact.pont');
+});
+
+test('U1e (c) Premier contact : le choix sur Azur suivi de trame en trame, jusqu\'à la carte de fin (vu au banc final-2)', () => {
+  // Au banc final-2 (contact, 823), la carte de fin n'avait pas sa ligne : Dévorer retire toutes les cellules d'Azur
+  // (traiter.js), sa ligne du champ 23 redevient VIDE (trame.js : vues = 0) et le bit 2 « dévorée » n'y est jamais écrit.
+  // La page suit donc le choix à travers les trames : l'événement devore (ou epargne) du joueur sur Azur au champ 17,
+  // l'état épargnée au champ 23, organismeMort d'Azur sans geste du joueur (« aucune cellule »).
+  const v = vueDe('contact', 0), S = v.souches, E = v.evenements;
+  const vider = () => { E.fill(0); for (let r = 0; r < F.SO_LIGNES; r++) if (S[r * F.SO_LARGEUR + F.SO_SOUCHE] === F.SOUCHE_AZUR) S[r * F.SO_LARGEUR + F.SO_NUMERO] = F.VIDE; };
+  const azur = etat => { S[F.SO_LARGEUR + F.SO_NUMERO] = 2; S[F.SO_LARGEUR + F.SO_SOUCHE] = F.SOUCHE_AZUR; S[F.SO_LARGEUR + F.SO_ETAT] = etat; };
+  const ev = (r, type, a1, a2) => { E[r * F.EV_LARGEUR + F.EV_TYPE] = type; E[r * F.EV_LARGEUR + F.EV_A1] = a1; E[r * F.EV_LARGEUR + F.EV_A2] = a2; };
+  // Dévorer : Azur vue vivante, puis l'événement devore (org 2, par le joueur) et sa ligne vide dans la même trame
+  let s = creerSuiviAzur();
+  vider(); azur(F.SO_VIVANT | F.SO_A_MERCI); assert.equal(suivreAzur(v, s), null, 'vivante, à merci : pas encore de choix');
+  vider(); ev(0, F.EVENEMENTS.devore, 2, F.JOUEUR); ev(1, F.EVENEMENTS.organismeMort, 2, 0);
+  assert.equal(choixAzur(v), null, 'la trame seule ne le dit pas : la ligne d\'Azur est vide');
+  assert.equal(suivreAzur(v, s), 'devoree');
+  vider(); assert.equal(suivreAzur(v, s), 'devoree', 'gardé dans les trames suivantes');
+  assert.deepEqual(carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 2880, pic: 165, choix: s.choix }).lignes.slice(3), ['Tu as dévoré Azur.']);
+  // Épargner : l'événement epargne, puis l'état épargnée au champ 23
+  s = creerSuiviAzur();
+  vider(); azur(F.SO_VIVANT); suivreAzur(v, s);
+  vider(); azur(F.SO_VIVANT); ev(0, F.EVENEMENTS.epargne, 2, F.JOUEUR); assert.equal(suivreAzur(v, s), 'epargnee');
+  s = creerSuiviAzur();
+  vider(); azur(F.SO_VIVANT | F.SO_EPARGNEE); assert.equal(suivreAzur(v, s), 'epargnee');
+  // Azur morte sans geste du joueur : plus aucune cellule
+  s = creerSuiviAzur();
+  vider(); azur(F.SO_VIVANT); suivreAzur(v, s);
+  vider(); ev(0, F.EVENEMENTS.organismeMort, 2, 0); assert.equal(suivreAzur(v, s), 'aucune');
+  // le geste d'une autre souche, ou la mort d'un autre organisme, ne comptent pas
+  s = creerSuiviAzur();
+  vider(); azur(F.SO_VIVANT); suivreAzur(v, s);
+  vider(); azur(F.SO_VIVANT); ev(0, F.EVENEMENTS.devore, 2, 3); ev(1, F.EVENEMENTS.organismeMort, 3, 0); assert.equal(suivreAzur(v, s), null);
 });
