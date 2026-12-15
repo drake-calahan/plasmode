@@ -132,10 +132,13 @@ export const OBJECTIFS_PANNEAU = gele({
   // tenue suffit, décision 87 b) et `issue` dit ce qu'est un prélèvement et ce qui fait monter son compte (OB_ETAPE : les
   // prélèvements passés, au tic du scalpel). Avant : condition: 'Garde-le relié après 2 prélèvements'. Vu au banc
   // final-2 : deux lignes de condition et trois d'issue faisaient passer le panneau à 193 px, sous la Menace (sa place en
-  // a 136 à e = 1) ; une ligne chacune (34 signes au plus en 262 px). Forme de c :
+  // a 136 à e = 1) ; une ligne chacune : 34 signes au plus en 823 × 707, 29 en 1400 × 966 (19 px dans 262 px). Forme
+  // de c :
   //   condition: 'Après chaque prélèvement, relie-le dans la 1:30.',
   //   issue: 'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.'
-  relie: gele({ but: 'Relie le flocon riche', condition: 'Après un coup, relie-le en 1:30.', issue: 'Prélèvement : un coup de scalpel.' }),
+  // puis (deux lignes en 1400 × 966) : condition: 'Après un coup, relie-le en 1:30.', issue: 'Prélèvement : un coup de scalpel.'
+  // La Menace dit qui coupe (« Scalpel dans 5:59 », « Il coupera ton chemin le plus passant »).
+  relie: gele({ but: 'Relie le flocon riche', condition: 'Coupé : relie-le en 1:30.', issue: 'Prélèvement : une coupe.' }),
   // (lot U1e, décision 138 b) issue : ce qui arrive à 0:00 (la fin datée : le lieu est perdu)
   rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '', issue: 'À 0:00, le lieu est perdu.' }),
   tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
