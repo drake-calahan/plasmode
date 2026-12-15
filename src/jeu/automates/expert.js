@@ -89,11 +89,11 @@ import { coeurDeDepart, PRIX_PAS_COEUR, plafondCoeur } from '../../logique/coeur
 import { ouverte } from '../../logique/monde.js';
 import { estColonie, RETENUE_LIGNES } from '../../logique/retenue.js';
 import { longueursSortie, pasDeplacement } from '../../logique/lieux/objectifs-acte2.js';
-import { TAILLES_TROC, valeurNutriment, trocRendu, celluleContact, coeurJoueur, coeurPrincipal, estRivaleTroc } from '../../logique/troc.js';
+import { TAILLES_TROC, valeurNutriment, trocRendu, celluleContact, coeurJoueur, coeurPrincipal, estRivaleTroc, propositionOuverte } from '../../logique/troc.js';
 
 const D = DONNEES_RIVALES.estimateurs, GI = GENRES_INTENTION;
 // (lot A2 du J3) les données du Troc : 20 S de valeur nette par point d'Humeur, au plus plafondHumeur points par ronde
-const PAR_HUMEUR = 20, PLAFOND_RONDE = DONNEES_RIVALES.troc.plafondHumeur;
+const PAR_HUMEUR = 20, PLAFOND_RONDE = DONNEES_RIVALES.troc.plafondHumeur, PART_LIBRE = DONNEES_RIVALES.troc.partLibre;
 
 /** Les constantes de l'expert (données ; § 2.2 : le lot L les règle avant les batteries, chaque changement publié). */
 export const CONSTANTES_EXPERT = Object.freeze({
@@ -462,6 +462,8 @@ export function candidatsExpert(monde, o, options = {}) {
       }
     }
   }
+  // 15 : accepter (lot A2 du J3) — la proposition ouverte de chaque rivale, geste du joueur, notion troc
+  if (o === 1 && org.joueur && monde.etat.acte >= 2 && notionOuverte(monde, 'troc')) candidatsAccepter(monde, o, liste);
   return liste.length > C.candidatsMax ? liste.slice(0, C.candidatsMax) : liste;
 }
 
@@ -510,6 +512,29 @@ function candidatsActesII(monde, o, liste) {
         c.unCoup = b.g; liste.push(c);
       }
     }
+  }
+}
+
+// accepter : la proposition ouverte de la rivale r, si la règle l'accepterait (troc.js, accepterTroc) : le y recalculé sur
+// les valeurs et le trésor du cœur du joueur le plus proche de la cellule de la proposition (§ 3.2) égal au sien et ≥ 1,
+// x de k1 chez la rivale, aucun trésor qui déborde ; indice : la rivale. ΔR d'un coup : le joueur reçoit x de k1 et
+// donne y de k2 ; la rivale y gagne v_R(k2)·y − v_R(k1)·x
+function candidatsAccepter(monde, o, liste) {
+  const J = monde.organismes[o];
+  for (let r = 2; r < monde.organismes.length; r++) {
+    if (!estRivaleTroc(monde, r) || !propositionOuverte(monde, r)) continue;
+    const R = monde.organismes[r], P = R.etatJ2.trocPropose;
+    if (!(P.cellule >= 0)) continue;
+    const hr = coeurPrincipal(R), hj = coeurJoueur(monde, P.cellule);
+    if (hr < 0 || hj < 0) continue;
+    const k1 = P.k1, x = P.x, k2 = P.k2, Tj = J.etat.coeurs[hj].tresor, Tr = R.etat.coeurs[hr].tresor, vJ = valeursDe(monde, J, hj);
+    const part = Math.floor(Tj[k2] - PART_LIBRE * plafondCoeur(monde, J, k2, hj));
+    const y = Math.max(0, Math.min(Math.floor(vJ[k1] * x / Math.max(1, vJ[k2])), part));
+    if (y !== P.y || y < 1 || Tr[k1] < x) continue;
+    if (Tr[k2] + y > plafondCoeur(monde, R, k2, hr) || Tj[k1] + x > plafondCoeur(monde, J, k1, hj)) continue;
+    const vR = valeursDe(monde, R, hr), c = candidat(CODE.accepter, r, { type: 'accepter', org: o, rivale: r });
+    c.unCoup = vJ[k1] * x - vJ[k2] * y + C.prixHumeur * humeurEchange(R, vR[k2] * y - vR[k1] * x);
+    liste.push(c);
   }
 }
 
