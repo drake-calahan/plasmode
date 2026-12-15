@@ -19,7 +19,7 @@
 import { profilFin } from '../logique/evolution/marques.js';
 import {
   LIEUX_ACTE_I, LIEUX_CAMPAGNE, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
-  ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II,
+  ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE_II_V1,
 } from './campagne.js';
 import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from './fantome.js';
@@ -151,8 +151,10 @@ export function creerSeance({
   let c, seul = -1;   // seul : le rang joué seul (graine donnée, sans état porté), −1 sinon
   if (bloc !== null) {
     const b = bloc instanceof Uint8Array ? bloc : new Uint8Array(bloc), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    // (lot I5-dédale) le bloc de l'acte II (72 octets) d'un lieu de l'acte II livré à l'écran ; sinon celui du J2
-    c = b.byteLength === TAILLE_BLOC_CAMPAGNE_II ? lireBlocCampagneII(v, 0, { lieux }) : lireBlocCampagne(v, 0, { lieux });
+    // (lot I5-dédale) le bloc de l'acte II d'un lieu de l'acte II livré à l'écran ; sinon celui du J2. (lot E3, décision
+    // 97 d) le bloc de l'acte II se reconnaît à sa taille : 79 octets (version 2) ou 72 (version 1, avant E3)
+    const acteII = b.byteLength === TAILLE_BLOC_CAMPAGNE_II || b.byteLength === TAILLE_BLOC_CAMPAGNE_II_V1;
+    c = acteII ? lireBlocCampagneII(v, 0, { lieux }) : lireBlocCampagne(v, 0, { lieux });
     if (Number.isInteger(graineSeule) && graineSeule >= 1) { graine = graineSeule; seul = c.rang; }
   } else {
     c = creerCampagne({ graine, lieux });

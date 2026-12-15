@@ -1173,7 +1173,7 @@ et 10 de l'acte II), la première pioche garde les 11 (`LOT_PREMIERE_PIOCHE`) ; 
 par `org.greffes` (Uint8 × 2, champ déclaré j3) et appliquées après les allèles par `jeuGenome(genome, sortie, greffes)` ;
 `EXCLUSIONS` et `exclue(org, carte)` lisent la table du § 2.4 dans les deux sens. Un jeu exprimé d'avant E1 (16 places)
 est complété au sauvage à la restauration. **Glyphes** (`glyphes.js`) : Paroi, Rythme, Métabolisme et Reproduction, 2 bits
-chacun ; le champ 23 de la trame porte Métabolisme (bits 8-9) et Reproduction (bits 10-11). **Horloge interne**
+chacun ; le champ 23 de la trame porte Métabolisme (bits 8-9) et Reproduction (bits 10-11), et (lot E3, décision 106 c) les deux cases de greffe en 2 × 4 bits (bits 12-15 et 16-19). **Horloge interne**
 (`regles-propres.js`, Mémoire 2) : `chocSubi(monde, o, type, x0, y0, x1, y1)` note les deux derniers chocs de chaque type
 (`etatJ2.chocs` ; lampe à la chute de la lampe, octants ou disque, observateur.js ; coupe étrangère, entaille ou coupe,
 coupe.js ; sel, vapeur, chasse et jet à venir avec leurs lieux) ; au 2e choc d'un type, `etatJ2.horloge` = {type, t1, t2,

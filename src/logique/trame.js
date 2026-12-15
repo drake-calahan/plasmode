@@ -544,7 +544,10 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     if (x.etat.coeurs !== undefined) for (let h = 0; h < x.etat.coeurs.length; h++) tresor += x.etat.coeurs[h].tresor[0];
     so[b] = o; so[b + 1] = x.etatJ2.souche; so[b + 2] = per; so[b + 3] = H0 !== null ? H0.prochain - per : -1;
     // (lot E1 du J3, partie 3 § 2.10 et § 5.4 : les glyphes Métabolisme, bits 8-9, et Reproduction, bits 10-11)
-    so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6 | (g[4] & 3) << 8 | (g[7] & 3) << 10;
+    // (lot E3, décision 106 c : les cases de greffe, 2 × 4 bits, bits 12-15 et 16-19 ; SO_GREFFES)
+    const gf = x.greffes;
+    so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6 | (g[4] & 3) << 8 | (g[7] & 3) << 10
+      | (gf !== undefined ? (gf[0] & 15) << 12 | (gf[1] & 15) << 16 : 0);
     so[b + 5] = o === 1 ? 0 : x.humeur[0];
     // (lot R7 du J3, partie 2 § 5.4 : bit 5, sous Pacte avec le joueur ; etatJ2.pacte.fin vaut −1 pour le joueur)
     so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3) | (x.etatJ2.pacte.fin > tic ? SO_PACTE : 0) | (x.etatJ2.fusionnee === true ? SO_FUSIONNEE : 0);

@@ -12,7 +12,7 @@ import {
   VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, VE_LARGEUR, JOUEUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
-  CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT,
+  CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_ALLELES, SO_GREFFES,
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
   PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
   PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_APERCUS, AC_PROGRESSION, AC_PERTE, MA_LIEU, MA_CAMPAGNE, PF_LARGEUR,
@@ -353,6 +353,18 @@ export function feuilleRivale(vue, org, sortie) {
   s.genre = Fe[f + FE_GENRE]; s.x = Fe[f + FE_X]; s.y = Fe[f + FE_Y]; s.U = Fe[f + FE_U]; s.prix = Fe[f + FE_PRIX];
   // (l'ordre des clés est celui de la première écriture : la sortie garde la forme d'un objet neuf)
   return s;
+}
+
+/**
+ * Les greffes portées par l'organisme org de 1 à 4 (champ 23, colonne SO_ALLELES, bits 12-15 et 16-19 ; lot E3, décision
+ * 106 c) : `[case 0, case 1]`, 0 pour une case vide, 1 à 7 sinon ; null hors des lignes ou pour une ligne vide.
+ */
+export function greffesPortees(vue, org) {
+  if (!((org | 0) === org && org >= 1 && org <= SO_LIGNES)) return null;
+  const S = vue.souches, b = (org - 1) * SO_LARGEUR;
+  if (S[b] === VIDE || S[b] !== org) return null;
+  const v = S[b + SO_ALLELES];
+  return [(v >> SO_GREFFES) & 15, (v >> (SO_GREFFES + 4)) & 15];
 }
 
 const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });

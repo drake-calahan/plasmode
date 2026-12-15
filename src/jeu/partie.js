@@ -189,6 +189,8 @@ function appliquerPorte(monde, porte, contres = null) {
     if (porte.expressionEnAttente !== undefined) o1.etatJ2.expressionEnAttente = porte.expressionEnAttente === null ? null : { ...porte.expressionEnAttente };
     if (acteII) porterAcquis(o1, porte);
     if (porte.marques) o1.marques.set(porte.marques);
+    // (lot E3, décision 136 : « une fusion par acte » ; la fusion faite dans un lieu de l'acte II passe aux suivants)
+    if (acteII && porte.fusionFaite === 1) monde.etatJ2.fusionFaite = 1;
     if (porte.profil) o1.profil.set(porte.profil);
   }
   if (monde.etat.acte >= 2) appliquerRivales(monde, porte, contres);
@@ -446,7 +448,8 @@ export function porteePartie(P) {
     devoresAPorter: m.etatJ2.observateur.devoresAPorter,
     // (acte II, lot E2 du J3 : l'acquis, les cases de greffe et les greffes offertes passent au lieu suivant ; absents à
     // l'acte I, où ils ne s'écrivent pas et où l'état porté enregistré des journaux du J2 n'en a pas, J2-45)
-    ...(m.etat.acte >= 2 && o1 ? { acquis: o1.acquis[0], greffes: Array.from(o1.greffes), greffeOfferte: o1.greffeOfferte[0] } : {}),
+    // (lot E3, décision 136 : fusionFaite, 0 ou 1, passe aussi d'un lieu de l'acte II au suivant)
+    ...(m.etat.acte >= 2 && o1 ? { acquis: o1.acquis[0], greffes: Array.from(o1.greffes), greffeOfferte: o1.greffeOfferte[0], fusionFaite: (m.etatJ2.fusionFaite | 0) !== 0 ? 1 : 0 } : {}),
   };
 }
 

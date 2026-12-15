@@ -224,9 +224,20 @@ function lireBlocJ2(vue, decalage, lieux, rangMax) {
 //   jamais rencontrée), humeur Int8 ; 65 lampeEvitee Uint8 ; 66 fievre Uint8 ; 67 marquesDepuisPioche Uint8 ; 68–71 habSel
 //   Float32. Le rang va de 0 à 10 (10 : l'acte II fini). Un bloc du J2 (une vue de 58 octets exactement) se relit : Azur
 //   depuis son sort et son Humeur (rencontrée dès le rang 3), Carmin et le Lichen jamais rencontrés, les champs neufs à 0.
-const VERSION_BLOC_II = 1, JAMAIS = 255, SORTS_II = [null, 'devoree', 'epargnee', 'eteinte', 'fusionnee'];
-/** La taille du bloc de campagne de l'acte II, en octets. */
-export const TAILLE_BLOC_CAMPAGNE_II = TAILLE_BLOC_CAMPAGNE + 14;
+// Version 2 (lot E3, décision 97 d : + 7 octets ; décision 136 : fusionFaite dans le bloc), écrite depuis E3 :
+//   72–75 acquis Uint32 ; 76 cases de greffe, 2 × 4 bits (case 0 bits 0–3, case 1 bits 4–7 ; 0 vide, 1 à 7) ;
+//   77 greffeOfferte (bits 0–6 : greffes 1 à 7 ; bit 7 à 0) ; 78 attente de greffe, bits 0–3 son numéro (0 : aucune,
+//   la carte en attente est alors celle des octets 15–16 du J2, ou aucune), bit 4 sa case, et fusionFaite, bit 7
+//   (bits 5–6 à 0). **Choix** du lot E3 : fusionFaite prend le bit 7 de l'octet d'attente, pour tenir dans les 7 octets
+//   de la décision 97 d. Une greffe en attente écrit −1, −1 aux octets 15–16 (forme du J2).
+//   Un bloc de version 1 (72 octets ; avant E3) se relit : l'acquis se dérive du génome et de la carte en attente
+//   (acquisDuPorte), les cases de greffe à 0, aucune greffe offerte, aucune fusion faite.
+const VERSION_BLOC_II = 2, JAMAIS = 255, SORTS_II = [null, 'devoree', 'epargnee', 'eteinte', 'fusionnee'];
+/** La taille du bloc de campagne de l'acte II en version 1 (avant le lot E3), en octets. */
+export const TAILLE_BLOC_CAMPAGNE_II_V1 = TAILLE_BLOC_CAMPAGNE + 14;
+/** La taille du bloc de campagne de l'acte II (version 2, lot E3), en octets. */
+export const TAILLE_BLOC_CAMPAGNE_II = TAILLE_BLOC_CAMPAGNE_II_V1 + 7;
+const GREFFE_BLOC_MAX = 7, FUSION_BIT = 0x80, CASE_BIT = 0x10;
 
 /** Écrit le bloc de campagne de l'acte II dans `vue` à partir de `decalage` ; rend le décalage de la fin du bloc. */
 export function ecrireBlocCampagneII(campagne, vue, decalage = 0) {
@@ -248,6 +259,13 @@ export function ecrireBlocCampagneII(campagne, vue, decalage = 0) {
   vue.setUint8(b + 8, p && p.fievre ? p.fievre : 0);
   vue.setUint8(b + 9, p && p.marquesDepuisPioche ? p.marquesDepuisPioche : 0);
   vue.setFloat32(b + 10, p && p.habSel ? p.habSel : 0, true);
+  // (version 2, lot E3) l'acquis, les cases de greffe, greffeOfferte, l'attente d'une greffe et fusionFaite
+  const v2 = decalage + TAILLE_BLOC_CAMPAGNE_II_V1, x = p ? p.expressionEnAttente : null;
+  const g = p && Array.isArray(p.greffes) ? p.greffes : [0, 0], xg = x && x.greffe > 0 ? x.greffe : 0;
+  vue.setUint32(v2, p && Number.isInteger(p.acquis) ? p.acquis >>> 0 : 0, true);
+  vue.setUint8(v2 + 4, (g[0] & 15) | (g[1] & 15) << 4);
+  vue.setUint8(v2 + 5, p && Number.isInteger(p.greffeOfferte) ? p.greffeOfferte & 0x7f : 0);
+  vue.setUint8(v2 + 6, (xg & 15) | (xg > 0 && x.case === 1 ? CASE_BIT : 0) | (p && p.fusionFaite ? FUSION_BIT : 0));
   return decalage + TAILLE_BLOC_CAMPAGNE_II;
 }
 
@@ -264,11 +282,15 @@ export function lireBlocCampagneII(vue, decalage = 0, { lieux = null } = {}) {
     if (c.porte) c.porte = geler(etendreDuJ2(c.porte, c.rang));
     return c;
   }
-  if (!(Number.isInteger(decalage) && decalage >= 0 && reste >= TAILLE_BLOC_CAMPAGNE_II)) {
-    throw new RangeError(`campagne : bloc de ${TAILLE_BLOC_CAMPAGNE_II} octets au décalage ${decalage}, la vue en a ${vue.byteLength}`);
+  if (!(Number.isInteger(decalage) && decalage >= 0 && reste >= TAILLE_BLOC_CAMPAGNE_II_V1)) {
+    throw new RangeError(`campagne : bloc de ${TAILLE_BLOC_CAMPAGNE_II_V1} octets au moins au décalage ${decalage}, la vue en a ${vue.byteLength}`);
   }
   const b = decalage + TAILLE_BLOC_CAMPAGNE, version = vue.getUint8(b);
-  if (version !== VERSION_BLOC_II) throw new RangeError(`campagne : version ${version} du bloc de l'acte II (${VERSION_BLOC_II})`);
+  if (version !== 1 && version !== VERSION_BLOC_II) throw new RangeError(`campagne : version ${version} du bloc de l'acte II (1 ou ${VERSION_BLOC_II})`);
+  if (version === VERSION_BLOC_II && reste < TAILLE_BLOC_CAMPAGNE_II) {
+    throw new RangeError(`campagne : bloc de version 2 de ${TAILLE_BLOC_CAMPAGNE_II} octets au décalage ${decalage}, la vue en a ${vue.byteLength}`);
+  }
+  const v2 = version === VERSION_BLOC_II ? lireV2(vue, decalage + TAILLE_BLOC_CAMPAGNE_II_V1) : null;
   const rivales = {};
   SOUCHES_RIVALES.forEach((s, a) => {
     const code = vue.getUint8(b + 1 + 2 * a);
@@ -285,10 +307,32 @@ export function lireBlocCampagneII(vue, decalage = 0, { lieux = null } = {}) {
     // l'acquis, les cases de greffe et les greffes offertes, que porteePartie donne après un lieu de l'acte II (lot E2 du
     // J3), n'ont pas d'octet dans ce bloc (au directeur, lot-e2.md) : l'acquis se relit d'après le génome et la carte en
     // attente (acquisDuPorte), les cases et les bits gratuits à 0
-    if (c.rang > LIEUX_ACTE_I.length) { p.acquis = acquisDuPorte(0, p.genome, null, p.expressionEnAttente); p.greffes = [0, 0]; p.greffeOfferte = 0; }
+    if (v2 !== null) {
+      // (version 2, lot E3) une greffe en attente : les octets 15–16 du J2 l'ont lue « aucune » (−1)
+      if (v2.attente !== null) {
+        if (p.expressionEnAttente !== null) throw new RangeError('campagne : une greffe et une carte d\'allèle en attente dans le bloc');
+        p.expressionEnAttente = Object.freeze(v2.attente);
+      }
+      p.acquis = v2.acquis; p.greffes = v2.greffes; p.greffeOfferte = v2.greffeOfferte; p.fusionFaite = v2.fusionFaite;
+    } else {
+      if (c.rang > LIEUX_ACTE_I.length) { p.acquis = acquisDuPorte(0, p.genome, null, p.expressionEnAttente); p.greffes = [0, 0]; p.greffeOfferte = 0; }
+      p.fusionFaite = 0;
+    }
     c.porte = geler(p);
   }
   return c;
+}
+// les 7 octets de la version 2 (voir l'en-tête du bloc), vérifiés : une greffe au-delà de 7, un bit réservé, refusés
+function lireV2(vue, d) {
+  const acquis = vue.getUint32(d, true), cases = vue.getUint8(d + 4), offerte = vue.getUint8(d + 5), at = vue.getUint8(d + 6);
+  const g0 = cases & 15, g1 = cases >> 4, ga = at & 15;
+  if (g0 > GREFFE_BLOC_MAX || g1 > GREFFE_BLOC_MAX) throw new RangeError(`campagne : cases de greffe ${g0}, ${g1} dans le bloc (0 à ${GREFFE_BLOC_MAX})`);
+  if ((offerte & 0x80) !== 0) throw new RangeError('campagne : bit 7 de greffeOfferte dans le bloc');
+  if (ga > GREFFE_BLOC_MAX || (at & 0x60) !== 0) throw new RangeError(`campagne : octet d'attente ${at} dans le bloc`);
+  return {
+    acquis, greffes: [g0, g1], greffeOfferte: offerte, fusionFaite: (at & FUSION_BIT) !== 0 ? 1 : 0,
+    attente: ga > 0 ? { locus: -1, allele: -1, greffe: ga, case: (at & CASE_BIT) !== 0 ? 1 : 0 } : null,
+  };
 }
 function etendreDuJ2(porte, rang) {
   const p = { ...porte };
