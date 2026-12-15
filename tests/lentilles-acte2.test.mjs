@@ -244,8 +244,10 @@ test('lot I4 : l\'épingle d\'un Troc proposé porte la pastille « Troc » et s
   assert.deepEqual(marqueurMenace(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })), { genre: 'raid', texte: 'Raid · 0:18' });
   assert.deepEqual(marqueurMenace(vueRivale({ tic: 800, intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })), { genre: 'raid', texte: 'Raid en cours' });
   assert.equal(marqueurMenace(vueRivale({ intentions: [[2, F.GENRES_INTENTION.trocPropose, 6, 2, 1, 780]] })), null, 'un Troc proposé n\'est pas une menace');
-  // la feuille de la rivale et celle de l'épingle du raid nomment l'action (ACTIONS 9 à 11)
-  const fr = feuilleDe(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: [] });
+  // la feuille de la rivale et celle de l'épingle du raid nomment l'action (ACTIONS 9 à 11). (Correction avant le code :
+  // la feuille de la rivale lit l'action préparée au champ 25 (feuilles, colonne 5), pas à l'épingle du champ 24 ; forme
+  // d'avant : « feuilleDe(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] }), … » sans `j2.feuilles`)
+  const fr = feuilleDe(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]], j2: { feuilles: [[10, 20, 30, 40, 50, F.GENRES_INTENTION.raid, 8, 3, 12, 4]] } }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: [] });
   assert.ok(fr.pourquoi.includes('Elle prépare : raid'), JSON.stringify(fr.pourquoi));
   const fe = feuilleDe(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] }), { genre: 'epingleRivale', org: 2, rang: 0 }, { notions: [] });
   assert.equal(fe.vu[0], 'raid de Lichen · cible (7, 2)');
