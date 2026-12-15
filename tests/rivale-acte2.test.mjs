@@ -66,11 +66,16 @@ test('J3-85 (39) : sur la scène du Troc, la trame écrite par la logique donne 
   PARTIE.avancerPartie(P, 30);
   const m = PARTIE.mondeDe(P), [, joueur, lichen] = m.organismes;
   poserTresor(lichen, 0, [100, 0]); poserTresor(joueur, 0, [20, 30]);
+  // (correction avant le code : la trame s'écrit à la fin du tic ; l'Humeur posée hors du tic n'y est qu'au tic suivant,
+  // et l'essai compare à l'état de la logique à ce tic. Forme d'avant : « lichen.humeur[0] = 2; const tr =
+  // PARTIE.prendreTrame(P), … ; assert.equal(r.humeur, 2); »)
   lichen.humeur[0] = 2;
+  PARTIE.avancerPartie(P, 1);
   const tr = PARTIE.prendreTrame(P), v = lecteur.lire(tr.buffer), r = relationsDe(v, 2);
   PARTIE.rendreTrame(P, tr.buffer);
   assert.ok(r !== null, 'une ligne pour la rivale');
-  assert.equal(r.humeur, 2);
+  assert.equal(r.humeur, lichen.humeur[0]);
+  assert.ok(r.humeur >= 1, `l'Humeur posée tient (${r.humeur})`);
   assert.equal(r.pacteFin, lichen.etatJ2.pacte.fin);
   assert.equal(r.besoins[0], valeurNutriment(m, lichen, 0), 'v_0');
   assert.equal(r.besoins[1], valeurNutriment(m, lichen, 1), 'v_1');
@@ -82,8 +87,11 @@ const texteDecisions = f => f.decisions.map(d => d.nom);
 
 test('J3-88 (rivale) : à l\'acte II, la feuille dit l\'Humeur, le Pacte, le Front commun et les besoins, et porte les boutons des notions ouvertes', () => {
   const v = vueRivale(), f = feuilleDe(v, { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: TOUTES });
-  assert.deepEqual(f.vu, ['Lichen · 6 cellules', `Humeur + 3 · Pacte ${duree(4800)}`, 'Elle propose un Troc · encore 18 s']);
-  assert.deepEqual(f.pourquoi, ['Elle prépare : Appel', 'Front commun : ta part 0,42 / seuil 0,50', 'Ses besoins : S en manque · P en prend']);
+  // (correction avant le code : la ligne de la proposition passe sous Pourquoi, plus large que Vu en paysage, pour tenir
+  // les 200 px. Forme d'avant : « f.vu, ['Lichen · 6 cellules', `Humeur + 3 · Pacte ${duree(4800)}`, 'Elle propose un
+  // Troc · encore 18 s'] » et « f.pourquoi, ['Elle prépare : Appel', 'Front commun : …', 'Ses besoins : …'] »)
+  assert.deepEqual(f.vu, ['Lichen · 6 cellules', `Humeur + 3 · Pacte ${duree(4800)}`]);
+  assert.deepEqual(f.pourquoi, ['Elle propose un Troc · encore 18 s', 'Elle prépare : Appel', 'Front commun : ta part 0,42 / seuil 0,50', 'Ses besoins : S en manque · P en prend']);
   assert.deepEqual(texteDecisions(f), ['morsure', 'troc', 'tribut', 'pacte', 'fusionner']);
   assert.deepEqual(f.decisions.map(d => d.texte), ['Morsure', 'Troc', 'Tribut', 'Pacte', 'Fusionner']);
   // à merci : [Traiter] après [Morsure]

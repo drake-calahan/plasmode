@@ -40,6 +40,9 @@ export function vueRivale(o = {}) {
       souches: [[1, 1, 60, 0, 0, 0, 1, 12, 0, 0], [2, 4, 120, 0, 0, o.humeur ?? 3, o.merci ? 9 : 1, 6, 5000, 50000]],
       feuilles: [[10, 20, 30, 40, 50, 2, 8, 3, 12, 4]],
       intentionsAutres: o.intentions ?? [[2, 11, 6, 2, 0, 780]],
+      // (correction avant le code : la rivale à merci du joueur porte aussi sa ligne au champ 27, comme au banc de
+      // tests/controle-j2.test.mjs ; la forme d'avant n'avait pas cette ligne)
+      ...(o.merci ? { mercisCicatrices: [[2, 0, 480, 1]] } : {}),
     },
     j3: o.relations === null ? {} : { relations: o.relations ?? [RELATION] },
   }));
