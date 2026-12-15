@@ -40,7 +40,10 @@ const tient = (f, nom) => {
 test('I4c (rivale) : la feuille de la rivale de l\'acte II dit d\'abord sa situation en mots, puis ses chiffres ; chaque bouton porte un signe et un mot', () => {
   const v = vueRivale(), f = feuilleDe(v, RIVALE, { notions: TOUTES });
   assert.equal(f.u1, true, 'la feuille d\'I4 suit la grammaire U1');
-  assert.deepEqual(f.vu, ['Lichen : en Pacte avec toi', '6 cellules · Humeur + 3 · au plus + 5', `Pacte : encore ${duree(4800)}`]);
+  // (corrections après la contre-épreuve d'I4c, M1 : à l'acte II, la ligne des chiffres ne dit plus de borne ; « au plus
+  // + 5 » était la borne du report de campagne, non celle du lieu. Forme d'avant : « f.vu, ['Lichen : en Pacte avec
+  // toi', '6 cellules · Humeur + 3 · au plus + 5', `Pacte : encore ${duree(4800)}`] »)
+  assert.deepEqual(f.vu, ['Lichen : en Pacte avec toi', '6 cellules · Humeur + 3', `Pacte : encore ${duree(4800)}`]);
   // Pourquoi garde les lignes adoptées (décision 141 b)
   assert.deepEqual(f.pourquoi, ['Elle propose un Troc · encore 18 s', 'Elle prépare : Appel', 'Front commun : ta part 0,42 / seuil 0,50', 'Ses besoins : S en manque · P en prend']);
   assert.deepEqual(signesMots(f), [['morsure', '⋀', 'Morsure'], ['troc', '⇄', 'Troc'], ['tribut', '⤓', 'Tribut'], ['pacte', '∥', 'Pacte'], ['fusionner', '⋈', 'Fusionner']]);
@@ -50,9 +53,12 @@ test('I4c (rivale) : la feuille de la rivale de l\'acte II dit d\'abord sa situa
   assert.deepEqual(m.decisions[1].nom === 'traiter' && [m.decisions[1].signe, m.decisions[1].mot], ['⊙', 'Traiter']);
   // sans Pacte ni proposition : « ta rivale » ; un Pacte rompu ; une proposition sans Pacte
   const nu = [0, -1, -1, 0, 500, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, -1];
-  assert.deepEqual(feuilleDe(vueRivale({ relations: [nu], humeur: -2, intentions: [] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : ta rivale', '6 cellules · Humeur − 2 · au plus + 5']);
+  // (corrections après la contre-épreuve d'I4c, M1. Formes d'avant : « …vu, ['Lichen : ta rivale', '6 cellules · Humeur
+  // − 2 · au plus + 5'] » et « …vu, ['Lichen : Pacte rompu', '6 cellules · Humeur + 3 · au plus + 5', `Pacte rompu :
+  // encore ${duree(300)}`] »)
+  assert.deepEqual(feuilleDe(vueRivale({ relations: [nu], humeur: -2, intentions: [] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : ta rivale', '6 cellules · Humeur − 2']);
   const rompu = [...nu]; rompu[F.RL_PACTE_ROMPU] = 900;
-  assert.deepEqual(feuilleDe(vueRivale({ relations: [rompu] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : Pacte rompu', '6 cellules · Humeur + 3 · au plus + 5', `Pacte rompu : encore ${duree(300)}`]);
+  assert.deepEqual(feuilleDe(vueRivale({ relations: [rompu] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : Pacte rompu', '6 cellules · Humeur + 3', `Pacte rompu : encore ${duree(300)}`]);
   const propose = [...RELATION]; propose[F.RL_PACTE] = -1;
   assert.equal(feuilleDe(vueRivale({ relations: [propose] }), RIVALE, { notions: TOUTES }).vu[0], 'Lichen : elle te propose un Troc');
   // l'acte I (le champ 39 à 0) : la feuille du J2, hors de cette grammaire
@@ -202,4 +208,21 @@ test('I4c (page) : sous data-u1, la section Pourquoi sans ligne est cachée, et 
   const s = { genre: 'structure', vu: ['Une boucle'], pourquoi: [], decision: null, decisions: [] };
   hud.image(m(s)); ecran.image(m(s), null, null, {}, {});
   assert.equal(section('pourquoi').hidden, false, 'hors d\'U1 : Pourquoi vide montré comme avant');
+});
+
+// (Corrections après la contre-épreuve d'I4c, M1 ; J3-88 : « chaque chiffre de la feuille égale le champ dont il vient » ;
+// J3-113.) Le lot I4c avait ajouté à la ligne des chiffres « · au plus + 5 » : HUMEUR_BORNE de textes/acte1.js, la borne
+// du report de l'Humeur d'un lieu à l'autre de la campagne (src/jeu/campagne.js). Dans un lieu de l'acte II, l'Humeur va de
+// − 10 à + 10 (HUMEUR de src/logique/humeur.js), le Pacte se signe à + 5, et Troc et Tribut la montent de 3 par ronde :
+// « au plus + 5 » y est faux, et ne vient d'aucun champ de la trame. La ligne reprend la forme d'I4, sans borne
+// (« Humeur + 3 »). Ce qu'un essai qui passerait à tort laisserait passer : une borne écrite que la trame ne porte pas,
+// fausse dès que l'Humeur dépasse + 5.
+test('I4c, corrections (M1) : à l\'acte II, la ligne de l\'Humeur ne dit aucune borne ; au-dessus de + 5, elle dit le champ', () => {
+  const attendus = [[6, '+ 6'], [8, '+ 8'], [10, '+ 10'], [5, '+ 5'], [-10, '− 10']];
+  for (const [h, t] of attendus) {
+    const f = feuilleDe(vueRivale({ humeur: h }), RIVALE, { notions: TOUTES });
+    assert.equal(f.u1, true);
+    assert.equal(f.vu[1], `6 cellules · Humeur ${t}`, `Humeur ${h}`);
+    for (const ligne of [...f.vu, ...f.pourquoi]) assert.equal(/au plus/.test(ligne), false, `Humeur ${h} : « ${ligne} » ne dit pas de borne`);
+  }
 });
