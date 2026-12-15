@@ -99,6 +99,10 @@ ajouté.
 `vueRivale` ; six scènes (rivale, troc3, troc4, epingles, besoins, tribut). `tools/banc/i4-captures.mjs` les capture dans
 Chromium sans tête (`tools/conteneur.mjs`). Les huit images sont au § 5 ; je les ai regardées.
 
+*Correction (I4b, contre-i4.md D1)* : le banc et les captures ne sont pas la mesure de J3-93. Sa mesure est l'essai sous
+Node des 1 000 touchers bruités par orientation (cahier, § 10.B, J3-93). La première passe est faite par I4b,
+`tests/touchers-acte2.test.mjs` (§ 8.2).
+
 ## 2. Ce qui n'est pas fait
 
 - **GRANDEURS_J2 fondu dans GRANDEURS_AFFICHEES (118 c)** : non fait. Les lignes `relations`, `proposition`, `raid`,
@@ -181,3 +185,107 @@ Dans `docs/v2/j3/captures/i4/`, prises dans Chromium sans tête au conteneur, re
 1 lieu livré, 0 clé changée, toutes inscrites », « vérification : 227 fichiers, syntaxe correcte ».
 
 Aucun run de CI ; aucune poussée vers essais/** ni batteries/**.
+
+## 8. Corrections après contre-épreuve (I4b)
+
+La contre-épreuve (`contre-i4.md`, commit 750acbf) renvoie I4 : un majeur (D1) et six mineurs (m1 à m6). Chaque défaut a
+été rejoué ; tous sont réels. L'ordre essai/code est tenu : l'essai, vu échouer, est commis seul, puis le code. Quand le
+code était déjà juste (m1 à m3, m5 et J3-93), l'essai est vu échouer sous la mutation qu'il nomme, dans une copie jetable
+(`/home/user/wt-i4b-mut`, `git worktree add --detach`). Toutes les mesures sont au conteneur, sous `nice -n 19`, **sous
+charge**.
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 19a3d71 | essais | m1, m2, m3 (controle-acte2), m5 (fantome-acte2) ; la fumée de la sonde attend X4, X8, X10, H2 (vue échouer) |
+| 6675f40 | code | X4, X8, X10, H2 versées à `tools/sondes/mutations-i4.mjs` ; m6 (commentaires de `textes/acte2.js`) |
+| b4cc094 | essais | D1 : `tests/touchers-acte2.test.mjs`, `tests/aides/touchers-j2.mjs` étendu, `rectsDecisions` et `rectConfirmer` (rivale-acte2.mjs) ; la fumée attend S1, S2 (vue échouer) |
+| f0592a1 | code | S1 et S2 versées à la sonde (22 mutations) |
+
+### 8.1 Les défauts, un à un
+
+| Défaut | Reproduction | Correction | Preuve |
+|---|---|---|---|
+| **D1 (majeur)** J3-93 donné fait par « quatre captures regardées » | `git diff d31e8c0 6fc8dd4 -- tests tools \| grep -ciE "bruit\|touchers-j2\|regleD13"` : 0 ; la ligne I4-1 de taches.md à 6fc8dd4 dit « J3-93 première passe (banc …, huit captures) » ; le cahier (l. 3241) mesure J3-93 par l'essai sous Node | voie (a) de la contre-épreuve : l'essai des 1 000 touchers bruités sur trames fabriquées (§ 8.2) ; § 1.7 annoté ; J3-93 « en cours » au registre (première passe faite, I6 reste) | paysage 988 / 1 000, portrait 987 / 1 000, D13 passe ; S1, S2 prises |
+| m1 `ticEnvoi` sans essai (X4) | X4 sur 750acbf : 0 échec sur 16 (sonde, copie jetable sans les essais d'I4b) | essai « J3-92 (T5, lot I4b, m1) » : la trame du tic de l'envoi, republiée en pause avec un refus 21, n'est pas l'issue ; au tic suivant, si | X4 : 1 échec sur 19 |
+| m2 le cœur provisoire (X8) | X8 sur 750acbf : 0 sur 16 | essai « J3-92 (T2, lot I4b, m2) » : un cœur provisoire de 80 S à une case du contact, le cœur non provisoire de 10 S plus loin ; coeurQuiTraite rend le rang 1 et [20] est refusé | X8 : 1 sur 19 |
+| m3 a3 de l'issue (X10) | X10 sur 750acbf : 0 sur 16 | essai « J3-92 (T5, lot I4b, m3) » : le refus 32 de la rivale (a3 = 2) ne clôt pas le Troc, celui du joueur (a3 = 1) le clôt | X10 : 1 sur 19 |
+| m4 refus 21 : l'ancien et le nouveau y à T5 | `tests/rivale-acte2.test.mjs` l. 214 : `f5r.vu` = « Troc avec Lichen · refusé », « Refus : y changé » | non corrigé : Choix au directeur (§ 8.4). L'écart est déclaré ici | — |
+| m5 l'Humeur du fantôme non comparée (J3-96 a) | l'essai « J3-96 (a), lot I4 » compare AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_RAISON seulement | essai « J3-96 (a), lot I4b » : additionFantome[AF_HUMEUR] (champ 31) égale la variation de l'Humeur du Lichen entre la soumission et le tic suivant, pour Tribut 20 S, Tribut 20 P (Humeur + 1), Tribut 80 S (refusé), Pacte, Fusion | H2 (`r[7] = 0` dans ecrireFantome) : 1 sur 9 |
+| m6 commentaires détachés | `textes/acte2.js` à 750acbf : le commentaire de feuilleRivaleActe2 au-dessus de menaceRaid, deux commentaires au-dessus de partFrontCommun | chaque commentaire au-dessus de sa fonction (6675f40) | relu ; lexique, textes-j2, rivale-acte2 : 37 sur 37 |
+
+Une remarque de la contre-épreuve n'est pas un défaut et reste en l'état : les deux cercles de la capture `epingles`.
+
+### 8.2 J3-93, première passe sur trames fabriquées
+
+- **Générateur** : `tests/aides/touchers-j2.mjs`, étendu comme le cahier le demande (§ 10.B, J3-93). Les dix instants
+  d'Éveil d'une graine (`etatsEveil`). La bande de l'organisme 2 devient le Lichen (souche 4), au contact du corps par un
+  pont d'une cellule de (52, 52) à (69, 72). Sa ligne du champ 39 porte une proposition ouverte. Carmin (organisme 3,
+  souche 3) est en bande au nord, son raid en cours. L'épingle avec proposition (genre 11) est sur la case de contact du
+  joueur, comme l'écrit `trame.js` (l. 589). L'épingle du raid (genre 10) est au milieu du pont. Le cœur porte S et P
+  (K = 2).
+- **Cibles** (20 par instant, tirées uniformément) :
+  - sur la carte : 3 cellules du Lichen, 3 de Carmin, l'épingle avec proposition, l'épingle du raid ;
+  - les boutons : [Troc] de la feuille de la rivale, T1 (S, P), T2 ([20], [40], [‹]), T3 (P, [‹]), T4 ([Confirmer],
+    [‹]), T5 ([Refaire] après le refus 21), [Accepter] de l'épingle avec proposition.
+  Chaque étape est atteinte sans bruit (un toucher au centre, et au centre de la loupe), puis le toucher bruité est
+  joué.
+- **Placement des boutons** : un modèle (`rectsDecisions`, `rectConfirmer` de `tests/aides/rivale-acte2.mjs`), celui de
+  `hauteurFeuille` : marges, titres, boutons d'au moins 96 × 48 px séparés de 6 px, grille de 2 colonnes (3 au portrait),
+  feuille sous la boîte du fantôme au portrait, [Confirmer] dans la boîte du fantôme. La mise en page réelle se mesure à
+  la seconde passe (I6, robot au banc, J3-102).
+- **Mesure** (`nice -n 19 node --test tests/touchers-acte2.test.mjs`, 1,9 s murales sous charge), bruit carré de ± 12 px,
+  règle D13 :
+
+| Orientation | Ouvrent | Wilson à 95 % | Atteintes | Loupes | Épingle avec proposition |
+|---|---|---|---|---|---|
+| paysage 823 × 707 | 988 / 1 000 (98,8 %) | [0,9791 ; 0,9931] | 1 000 | 46 | 34 / 46 |
+| portrait 369 × 905 | 987 / 1 000 (98,7 %) | [0,9779 ; 0,9924] | 1 000 | 68 | 33 / 46 |
+
+  Toutes les autres cibles ouvrent à 100 % (cellules du Lichen 151 sur 151, de Carmin 145 sur 145, épingle du raid 42
+  sur 42, chaque bouton). Tous les échecs sont sur l'épingle avec proposition ; elle est toujours atteinte dans la loupe
+  (§ 8.4).
+- **Mutations** (sonde, copie jetable de b4cc094) :
+  - S1, les épingles des rivales sans aimant (`selection.js`) : 2 échecs sur 3. Paysage 93,2 %, Wilson
+    [0,9147 ; 0,9460] ; portrait 93,5 % sur 24 graines ;
+  - S2, [Troc] refusé (`controle.js`) : 3 sur 3, 42,8 % et 42,7 %, 518 étapes non atteintes.
+- **Ce qui reste à I6** (cahier, J3-93) :
+  - les états des parties du Scripté de Carmin, Mer de sel et L'étau (graine 1) ;
+  - les gisements à colonie, sites, organes et le cœur, qu'aucune trame fabriquée de l'acte II ne porte ici ;
+  - la loupe à 100 % ;
+  - le robot au banc.
+
+### 8.3 Sonde et mesures
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Sonde, copie jetable de 750acbf (sans les essais d'I4b), X4, X8, X10, H2 | 0 échec sur 16, 16, 16 et 8 : les quatre survivent | `nice -n 19 node tools/sondes/mutations-i4.mjs /home/user/wt-i4b-mut` |
+| Sonde, copie jetable de 19a3d71 avec 6675f40 | 20 sur 20 prises (X4, X8, X10 1 sur 19 ; H2 1 sur 9), 40 s murales sous charge | idem |
+| Sonde, copie jetable de b4cc094 avec f0592a1 | 22 sur 22 prises (S1 2 sur 3, S2 3 sur 3), 44 s murales sous charge | idem |
+| Essais ciblés | controle-acte2 19 sur 19 ; fantome-acte2 9 sur 9 ; touchers-acte2 3 sur 3 ; selection-j2, controle-j2, rivale-acte2, touchers-acte2 41 sur 41 | `nice -n 19 node --test …` |
+| Registre des critères | `--registre` ok, 114 critères ; criteres-j3 8 sur 8 | `node tools/verif-j3.mjs --registre` |
+| npm test (à la tête d'I4b, avant le rapport) | 2 368 essais (2 361 + 7 neufs : 3 de controle-acte2, 1 de fantome-acte2, 3 de touchers-acte2), 2 362 passent, 6 échecs : les six de la dette seuls (émergence, coupe de tronc et vraie boucle ; exploration clairsemée ; famine, graines 1 à 5 et 1 à 20 ; trésor à deux nutriments), numérotés 474, 475, 594, 596, 597 et 2201 (471, 472, 591, 593, 594 et 2194 avant les essais neufs, décalés de 3 puis de 7) ; aucun échec d'allocation R2 ; 1 203 s murales sous charge | `nice -n 19 npm test` |
+| npm run verifier | code 0 (6 actes, un épilogue, 23 lieux ; 227 fichiers, syntaxe correcte), 7 s murales sous charge | `npm run verifier` |
+
+Aucun run de CI, aucune poussée vers essais/** ni batteries/**, 0 heure-cœur.
+
+### 8.4 Au directeur
+
+- **m4, le refus 21 « y changé »** (J3-95 : « affiche l'ancien et le nouveau y » ; § 3.2, étape 5) :
+  - aujourd'hui, à T5, la feuille dit « Refus : y changé ». Les deux y paraissent à T4, après [Refaire] : l'ancien par
+    « avant : 7 P », le nouveau par l'aperçu du fantôme ;
+  - la trame ne porte pas le nouveau y au refus (a3 = 0) ;
+  - Choix : (a) accepter l'affichage à T4 après [Refaire]. Le joueur voit les deux y avant de confirmer, et J3-95 se
+    lit « au plus tard à T4 après [Refaire] » ; (b) relancer le fantôme dès le refus 21, à T5. La feuille montrerait
+    les deux y sans toucher, mais elle ferait un calcul de fantôme que le joueur n'a pas demandé ;
+  - **proposition : (a)**, qui ne change ni le compte des touchers (J3-91 : +2 pour [Refaire]) ni le fantôme.
+  Rien n'est codé avant la décision.
+- **J3-93, l'épingle avec proposition** :
+  - elle tient 34 sur 46 en paysage et 33 sur 46 en portrait. La loupe s'ouvre à chaque fois, car l'épingle est sur la
+    case de contact, collée aux cellules du Lichen. Le second toucher bruité dans la loupe prend alors une cellule ;
+  - le seuil de J3-93 porte sur l'ensemble et il est tenu (98,8 % et 98,7 %), avec 100 % atteintes ;
+  - mesure indicative, dans une copie jetable : l'épingle posée deux cases en retrait, en (67, 71), ouvre 46 sur 46
+    aux deux écrans. L'ensemble passe alors à 1 000 sur 1 000, avec 17 et 36 loupes ;
+  - deux voies : (a) garder la case de contact ; (b) dessiner l'épingle en retrait du contact. La voie (b) est une règle
+    d'écran, ou un errata de `trame.js` (l. 589). Elle est à trancher à I6, sur les trames réelles ;
+  - rien n'est changé.
+- Les points du § 6 restent ouverts, sans changement.
