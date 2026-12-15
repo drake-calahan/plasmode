@@ -10,15 +10,21 @@
 // quel (la recherche depuis les cœurs non provisoires à travers les cellules du joueur, pont et 8 voisines ôtés, puis le
 // parcours de toute la liste) : la forme d'avant de la réécriture du lot R9b. choixReference rejoue avec lui la sélection
 // du pont de candidatRaid (même boucle, mêmes départages) et rend ce que candidatRaid range dans monde.travail.raid.choix.
-import { creerMonde, arete, VX, VY } from '../../src/logique/monde.js';
+//
+// sortiesRaid (ajout du lot R9b, après le code de la décision 134) : ce que rend candidatRaid lui-même (l'épingle, la
+// cellule du pont, le prix et les gains par nutriment), sur la scène dessinée (tic 2) et à chaque décision de sceneRaid
+// (de base et à deux ponts, les variantes du lot R9) jusqu'au tic 700, graine g ; relevé au code du lot R9 dans
+// tests/donnees/sorties-raid-r9b.json.
+import { creerMonde, arete, VX, VY, avancer } from '../../src/logique/monde.js';
 import { installerRegles } from '../../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../../src/logique/corps.js';
 import { poserGisement } from '../../src/logique/sol.js';
 import { passeStructures, lireStructures } from '../../src/logique/structures/index.js';
 import { nouveauJeton } from '../../src/logique/intention.js';
-import { distanceRivale } from '../../src/logique/rivales/estimateurs.js';
+import { distanceRivale, nouveauCandidat, preparerEstimateurs, invaliderEstimateurs } from '../../src/logique/rivales/estimateurs.js';
 import { deciderRivale } from '../../src/logique/rivales/rivale.js';
-import { viderRaid } from '../../src/logique/rivales/carmin.js';
+import { viderRaid, candidatRaid } from '../../src/logique/rivales/carmin.js';
+import { sceneRaid } from '../../src/logique/scenes.js';
 
 export function sceneRivalesRaid({ graine = 1 } = {}) {
   const monde = creerMonde({ largeur: 220, hauteur: 160, graine, nutriments: 2 });
@@ -115,5 +121,29 @@ const remettre = R => { R.etat.intentions.length = 0; for (const j of R.etat.jet
 export function decisionsCarmin(g, n = 10) {
   const { monde, azur, carmin } = sceneRivalesRaid({ graine: g }), s = new Int32Array(8), l = [];
   for (let k = 0; k < n; k++) { remettre(azur); remettre(carmin); monde.tic = 2 + 10 * k; deciderRivale(monde, carmin.id, s); monde.evenements.length = 0; l.push(Array.from(s)); }
+  return l;
+}
+
+// la sortie de candidatRaid sur l'état présent (null s'il rend faux)
+function sortieRaid(monde, r) {
+  const sortie = nouveauCandidat(), g = new Float64Array(5);
+  preparerEstimateurs(monde, r);
+  let existe;
+  try { existe = candidatRaid(monde, r, sortie, g, 3); } finally { invaliderEstimateurs(monde); }
+  return existe ? { tic: monde.tic, genre: sortie.genre, x: sortie.x, y: sortie.y, rang: sortie.rang, prix: sortie.prix, g: Array.from(g) } : null;
+}
+
+/** Les sorties de candidatRaid de la graine g : scène dessinée au tic 2, puis sceneRaid de base et à deux ponts. */
+export function sortiesRaid(g) {
+  const l = [];
+  const { monde: m0, carmin: c0 } = sceneRivalesRaid({ graine: g });
+  m0.tic = 2; l.push(sortieRaid(m0, c0.id));
+  for (const o of [{}, { deuxPonts: true }]) {
+    const { monde, carmin } = sceneRaid({ graine: g, ...o });
+    while (monde.tic < 700) {
+      if (monde.tic % 10 === 2 && carmin.etatJ2.raid.phase === 0) l.push(sortieRaid(monde, carmin.id));
+      avancer(monde); monde.evenements.length = 0;
+    }
+  }
   return l;
 }

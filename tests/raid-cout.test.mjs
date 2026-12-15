@@ -11,6 +11,11 @@
 //   (3) Coût : sur la scène dessinée, graine 1, un appel de candidatRaid parcourt au plus 25 000 cellules pour les côtés
 //       isolés (monde.travail.raid.visites ; le calcul du lot R9 en parcourt plus de 200 000 : deux passes sur les 5 000
 //       cellules du joueur par Pont, 22 Ponts).
+//   (4) (ajouté après le code de la décision 134, qui passait (1) à (3) en rangeant ses rangs d'arbre dans T.gp, le
+//       tableau des gains de la Poussée du raid : la valeur du candidat changeait sans que le choix change) Égalité des
+//       sorties : ce que rend candidatRaid (épingle, cellule du pont, prix, gains par nutriment) égale, à chaque appel,
+//       le relevé du code du lot R9 (1a822dd) dans tests/donnees/sorties-raid-r9b.json (aide sortiesRaid : scène
+//       dessinée au tic 2, sceneRaid de base et à deux ponts à chaque décision jusqu'au tic 700, graines 1 à 10).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,7 +23,7 @@ import { avancer } from '../src/logique/monde.js';
 import { sceneRaid } from '../src/logique/scenes.js';
 import { candidatRaid } from '../src/logique/rivales/carmin.js';
 import { nouveauCandidat, preparerEstimateurs, invaliderEstimateurs } from '../src/logique/rivales/estimateurs.js';
-import { sceneRivalesRaid, choixReference, decisionsCarmin } from './aides/raid-cout.mjs';
+import { sceneRivalesRaid, choixReference, decisionsCarmin, sortiesRaid } from './aides/raid-cout.mjs';
 
 const GRAINES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -75,3 +80,15 @@ test('décision 134 (3) : un appel de candidatRaid parcourt au plus 25 000 cellu
   const v = monde.travail.raid.visites;
   assert.ok(Number.isInteger(v) && v > 0 && v <= 25000, `cellules parcourues : ${v}`);
 });
+
+test('décision 134 (4) : ce que rend candidatRaid (épingle, prix, gains) égale le relevé du code du lot R9 (scène dessinée, sceneRaid de base et à deux ponts, graines 1 à 10)', { timeout: 300000 }, () => {
+  const attendu = JSON.parse(readFileSync(new URL('./donnees/sorties-raid-r9b.json', import.meta.url), 'utf8'));
+  let n = 0;
+  for (const g of GRAINES) {
+    const l = sortiesRaid(g);
+    assert.deepEqual(l, attendu[String(g)], `graine ${g}`);
+    n += l.filter(x => x !== null).length;
+  }
+  assert.ok(n >= 100, `${n} sorties comparées`);
+});
+
