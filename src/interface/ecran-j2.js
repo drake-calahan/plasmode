@@ -435,7 +435,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
           // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
-          if (d.u1 && cr.nom) { b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
+          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
           b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
           placer(b, c); enfants.push(b);
         }

@@ -1990,8 +1990,11 @@ export const STYLE = `
 .hud .lame[data-armee="1"] { border-color: #ece5d0; }
 .hud .cran { min-height: 56px; font-size: var(--t, 14px); line-height: 16px; line-height: calc(16px * var(--e, 1)); text-align: left; padding: 4px 8px; }
 .hud .cran[data-courant="1"] { border-color: #ece5d0; }
-.hud .cran .nom { display: block; font-size: var(--t-mots, 16px); line-height: calc(20px * var(--e, 1)); font-weight: 700; }
-.hud .cran .detail { display: block; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); }
+/* (lot U1d, U1-13) un cran en deux parts : son nom, puis ses chiffres (une ou deux lignes : la Curiosité en prend deux) ;
+   les trois lignes tiennent dans 54 px × e, sous les crans de 56 px (ou ceux, plus bas, du panneau monté sur une menace) */
+.hud .cran.mots { display: flex; flex-direction: column; justify-content: center; padding: calc(3px * var(--e, 1)) calc(8px * var(--e, 1)); }
+.hud .cran .nom { display: block; font-size: var(--t-mots, 16px); line-height: calc(18px * var(--e, 1)); font-weight: 700; }
+.hud .cran .detail { display: block; font-size: var(--t, 14px); line-height: calc(15px * var(--e, 1)); }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
 .hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
