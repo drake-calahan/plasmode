@@ -34,8 +34,10 @@ export const BOUTONS = gele({
 });
 
 // (Lot U1d du J3, U1-14 ; audit § 3.4, maquettes detour-1-debut-823 et contact-1-azur-823) Sous la disposition u1, chaque
-// bouton de coin porte un signe (18 px) et un mot (14 px) : [signe, mot]. Le mot du bouton du temps est sa vitesse
-// (« × 1 », « pause »), écrite par vitesse() de textes/eveil.js ; le bouton Pause en pause montre le signe ▶ (reprendre).
+// bouton de coin porte un signe (18 px) et un mot (14 px) : [signe, mot]. Le bouton du temps porte l'horloge ◷ et sa
+// vitesse (« × 1 », « × 0 » à la vitesse 0 du banc ; en pause, la vitesse choisie), écrite par vitesse() de
+// textes/eveil.js ; en pause, le bouton Pause montre « ▶ Jouer » (lot U1e). (Commentaire d'avant u1e : « (« × 1 »,
+// « pause ») … le signe ▶ (reprendre) » ; corrections d'U1e, m5 de contre-u1e.)
 export const SIGNES_BOUTONS = gele({
   lentille: gele(['◎', 'Lentille']), plus: gele(['⊕', 'Zoom']), moins: gele(['⊖', 'Zoom']), pause: gele(['❚❚', 'Pause']),
   // (lot U1e, décision 138 c : le relecteur lisait « ❚❚ Pause » et « ▶ pause », deux boutons du temps au même signe) en

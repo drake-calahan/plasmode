@@ -1823,7 +1823,8 @@ const AUCUNE = Object.freeze([]);   // pas d'étiquettes de la toile
 const POURCENTS = Array.from({ length: 101 }, (_, k) => `${k}% 100%`), CHIFFRES = tableEntiers(n => String(n), 999);
 const VITESSE = memoire((choisie, dixiemes) => texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10));
 // (lot U1e, décision 138 c) sous u1, le bouton du temps dit toujours sa vitesse, « × 0 » comprise (la vitesse 0 du banc) ;
-// en pause, la vitesse choisie (le bouton Pause dit « Reprendre ») : le mot « pause » n'est plus sur deux boutons
+// en pause, la vitesse choisie (le bouton Pause dit « ▶ Jouer », SIGNES_BOUTONS.reprendre ; il disait « Reprendre » avant
+// ffb969f, corrections d'U1e, m5 de contre-u1e) : le mot « pause » n'est plus sur deux boutons
 const VITESSE_U1 = memoire((choisie, dixiemes) => (choisie > 0 ? texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10) : VITESSE_NULLE));
 const TRAVAUX_HUD = new WeakMap();
 function travailHud(m) {
