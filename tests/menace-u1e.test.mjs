@@ -23,10 +23,11 @@ import { LIGNE_SCALPEL } from '../src/interface/textes/acte1.js';
 const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const LIEUX = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe'].map(n => [n, lire(`../src/logique/lieux/${n}.json`)]));
 
-// la vue d'un lieu joué sans commande jusqu'au tic `tic` (graine 1), par sa vraie trame
+// la vue d'un lieu joué sans commande jusqu'au tic `tic` (graine 1), par sa vraie trame (la trame prise après n pas porte
+// le tic n − 1 : celle du tic 0 vient après le premier pas)
 function vueDuLieu(nom, tic) {
   const P = creerPartie(LIEUX[nom], { graine: 1 });
-  if (tic > 0) avancerPartie(P, tic);
+  avancerPartie(P, tic + 1);
   const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
   rendreTrame(P, T.buffer);
   return v;
@@ -81,7 +82,7 @@ test('U1e (a) : la menace datée cède à l\'annonce de la trame ; sans annonce 
   const annonce = marqueurMenace(vueFabriquee(1800, [[GENRES_ANNONCE.prelevement, 1799, 3599, 3599, 4, 50, 60, 3, 0, 0, 0, 0]]), datees);
   assert.equal(annonce.ligne, LIGNE_SCALPEL, 'la ligne de l\'annonce');
   assert.notEqual(annonce.prevue, true);
-  assert.equal(annonce.titre, 'Scalpel dans 1:59');
+  assert.equal(annonce.titre, 'Scalpel dans 2:59', '1 799 tics jusqu\'au prélèvement du tic 3 599');
   // tic 1 800 sans annonce (aucun Pont ni Tronc à viser) : le premier scalpel n'a rien pris ; le second est daté
   const suivante = marqueurMenace(vueFabriquee(1800), datees);
   assert.equal(suivante.prevue, true);
