@@ -319,19 +319,13 @@ export const BESOINS_RIVALE = gele(["n'en veut pas", 'en prend', 'en manque']);
 const lettre = k => LETTRES_NUTRIMENTS[k] ?? '?';
 const secondes = tics => Math.max(0, Math.ceil(tics / 10));
 const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
-/** « Front commun : ta part 0,42 / seuil 0,50 » (la lentille Besoins écrit la même mesure, partie 5 § 2.2). */
 /** (Lot I4, J3-87) La ligne du Front commun sous Besoins : « ta part 0,42 / seuil 0,50 ». */
 export const partFrontCommun = (part, seuil) => `ta part ${virgule(part, 2)} / seuil ${virgule(seuil, 2)}`;
+/** « Front commun : ta part 0,42 / seuil 0,50 » (la lentille Besoins écrit la même mesure, partie 5 § 2.2). */
 export const ligneFrontCommun = (part, seuil) => `Front commun : ${partFrontCommun(part, seuil)}`;
 /** « Ses besoins : S en manque · P en prend » (les nutriments en jeu : v_k ≥ 0). */
 export const ligneBesoins = besoins => `Ses besoins : ${besoins.map((v, k) => (v >= 0 ? `${lettre(k)} ${BESOINS_RIVALE[v] ?? BESOINS_RIVALE[0]}` : null)).filter(t => t !== null).join(' · ')}`;
 
-/**
- * La feuille de la rivale à l'acte II (§ 2.3 : Humeur, sort, Pacte (fin), Front commun) : son nom, ses cellules et son
- * sort (à merci, épargnée) ; l'Humeur (champ 23) et le Pacte ou le Pacte rompu et leur temps restant (champ 39).
- * Pourquoi (plus large que Vu en paysage) : la proposition de Troc ouverte et son décompte, l'action préparée (champ 25),
- * le Front commun actif (ta part et le seuil), les besoins v_k en mots. `r` : relationsDe (vue-ecran.js) ; `tic` : le tic de la trame.
- */
 /** (Lot I4) Le marqueur de menace du raid (§ 5.1 de la partie 5) : « Raid · 0:18 » jusqu'à son effet, puis « Raid en cours ». */
 export const menaceRaid = tics => (tics > 0 ? `Raid · ${duree(tics)}` : 'Raid en cours');
 /** (Lot I4) Le décompte de l'épingle du raid : « Raid dans 10 s ». */
@@ -339,6 +333,12 @@ export const epingleRaid = tics => `Raid dans ${secondes(tics)} s`;
 /** (Lot I4, § 2.3) La pastille de l'épingle d'un Troc proposé et son décompte jusqu'à la fin de la fenêtre : « Troc · 18 s ». */
 export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
 
+/**
+ * La feuille de la rivale à l'acte II (§ 2.3 : Humeur, sort, Pacte (fin), Front commun) : son nom, ses cellules et son
+ * sort (à merci, épargnée) ; l'Humeur (champ 23) et le Pacte ou le Pacte rompu et leur temps restant (champ 39).
+ * Pourquoi (plus large que Vu en paysage) : la proposition de Troc ouverte et son décompte, l'action préparée (champ 25),
+ * le Front commun actif (ta part et le seuil), les besoins v_k en mots. `r` : relationsDe (vue-ecran.js) ; `tic` : le tic de la trame.
+ */
 export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
   const pacte = r.pacteFin > tic ? ` · Pacte ${duree(r.pacteFin - tic)}` : r.pacteRompuFin > tic ? ` · Pacte rompu ${duree(r.pacteRompuFin - tic)}` : '';

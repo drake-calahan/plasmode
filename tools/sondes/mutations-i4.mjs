@@ -59,6 +59,16 @@ const MUTATIONS = [
     ', journal: j, contres: c.contres ?? null };', ', journal: j };', PAGE],
   ['P3', '116 e : la campagne relue d\'un bloc sans contres', 'src/jeu/page.js',
     '    c.contres = contres;   //', '    //', PAGE],
+  // (lot I4b) les mutations X4, X8 et X10 de contre-i4.md, qui survivaient (m1 à m3), et H2, l'Humeur du champ 31
+  // laissée à 0 (m5) ; chacune a son essai depuis I4b
+  ['X4', 'm1 : ticEnvoi non posé à l\'envoi du Troc (un refus du tic de l\'envoi pris pour l\'issue)', 'src/interface/controle.js',
+    'issue: null, ticEnvoi: vue.tic }', 'issue: null }', CONTROLE],
+  ['X8', 'm2 : coeurQuiTraite ne saute plus le cœur provisoire', 'src/interface/vue-ecran.js',
+    'if (C[b + CO_X] < 0 || (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;', 'if (C[b + CO_X] < 0) continue;', CONTROLE],
+  ['X10', 'm3 : l\'issue du Troc lit un refus sans regarder a3', 'src/interface/controle.js',
+    '\n        && (v.evenements[b + EV_A3] === 0 || v.evenements[b + EV_A3] === JOUEUR)) {', ') {', CONTROLE],
+  ['H2', 'm5 : l\'effet sur l\'Humeur du fantôme (champ 31) laissé à 0', 'src/jeu/fantome.js',
+    'r[7] = F.humeur;', 'r[7] = 0;', ['tests/fantome-acte2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
