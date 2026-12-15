@@ -114,8 +114,10 @@ test('U1-2 : la place du panneau Objectif en haut à gauche (262 px, 300 px en 1
 test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant, pastilles et progrès lus au champ 14 ; le décompte quitte l\'objectif', () => {
   const pan = (nom, tic, journal) => { const p = bandeau(vueDuLieu(nom, tic, journal), 0, { j2: true }).panneau; return p === null ? null : { ...p, pastilles: { ...p.pastilles } }; };
   const v0 = vueDuLieu('detour', 600), O = v0.objectif;
+  // (refondu par le lot U1e, décision 138 b : le panneau porte `issue`, ce qui arrive à 0:00, vide au Détour. Forme
+  // d'avant : le même objet sans « issue: '' ».)
   assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Garde-le relié après 2 prélèvements',
-    etape: 'Prélèvements : 0 sur 2', temps: '', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
+    etape: 'Prélèvements : 0 sur 2', temps: '', issue: '', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
   // son décompte (2:50) n'est plus dans l'objectif.
   // (Refondu avant le code : la forme d'avant lisait la vraie trame, `const p1 = pan('detour', 3700, true)`. Dans cette

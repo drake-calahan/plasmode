@@ -165,12 +165,15 @@ test('I5 : Premier contact — contact noué, télégraphe d\'une Morsure, Pont 
     { evenements: [{ type: 'coeurAMerci', a1: 0, a2: 2, a3: 1 }] },
     { evenements: [{ type: 'devore', a1: 2, a2: 1 }, { type: 'lieuGagne' }] },
   ]);
-  assert.deepEqual(ids(c), ['contact.noue.aparte', 'contact.noue.conseil', 'contact.telegraphe', 'contact.pont', 'contact.entaille', 'contact.merci', 'contact.devore']);
-  // un Pont d'Azur hors de ton territoire ne dit rien
+  // (refondu par le lot U1e, décision 138 b : la première trame de Premier contact sort son conseil du tic 0,
+  // contact.debut. Formes d'avant : la liste sans 'contact.debut' en tête ; [] pour le Pont lointain ; ['contact.epargne',
+  // 'contact.perdu'] pour épargnée puis perdu.)
+  assert.deepEqual(ids(c), ['contact.debut', 'contact.noue.aparte', 'contact.noue.conseil', 'contact.telegraphe', 'contact.pont', 'contact.entaille', 'contact.merci', 'contact.devore']);
+  // un Pont d'Azur hors de ton territoire ne dit rien (seule la ligne du début sort)
   const loin = [2, 9, coderStructure(TYPES_STRUCTURE.pont, 0), 80, 52, coderEtat(false, 6), 0, 1000, 1, 5];
-  assert.deepEqual(ids(jouer('contact', [{ structuresAutres: [loin] }])), []);
+  assert.deepEqual(ids(jouer('contact', [{ structuresAutres: [loin] }])), ['contact.debut']);
   // épargnée ; lieu perdu
-  assert.deepEqual(ids(jouer('contact', [{ evenements: [{ type: 'epargne', a1: 2, a2: 1 }] }, { evenements: [{ type: 'lieuPerdu', a1: 4 }] }])), ['contact.epargne', 'contact.perdu']);
+  assert.deepEqual(ids(jouer('contact', [{ evenements: [{ type: 'epargne', a1: 2, a2: 1 }] }, { evenements: [{ type: 'lieuPerdu', a1: 4 }] }])), ['contact.debut', 'contact.epargne', 'contact.perdu']);
 });
 
 test('I5 : La lampe — le conseil du tic 0, l\'annonce de la lampe, son intervention, la fin de la première lampe ; les lignes d\'un autre lieu ne sortent pas', () => {
@@ -187,12 +190,18 @@ test('I5 : La lampe — le conseil du tic 0, l\'annonce de la lampe, son interve
 
 test('I5 : une ligne à la fois, 6 s chacune, dans l\'ordre de leurs événements', () => {
   const c = creerCarnetActe1({ lieu: 'contact', grandeurs: GRANDEURS });
+  // (refondu par le lot U1e, décision 138 b : la première trame sort d'abord contact.debut, 6 s, puis les lignes de ses
+  // événements. Forme d'avant : sans la ligne du début, « assert.equal(c.ligne().id, 'contact.noue.aparte') » d'emblée.)
   c.trame(trame({ evenements: [{ type: 'contactNoue', a1: 1, a2: 2 }, { type: 'coeurAMerci', a1: 0, a2: 2, a3: 1 }] }), 0, { notions: [] });
-  assert.equal(c.ligne().id, 'contact.noue.aparte');
-  c.avancer(DUREE_LIGNE - 0.1); assert.equal(c.ligne().id, 'contact.noue.aparte');
-  c.avancer(DUREE_LIGNE + 0.1); assert.equal(c.ligne().id, 'contact.noue.conseil');
-  c.avancer(2 * DUREE_LIGNE + 0.2); assert.equal(c.ligne().id, 'contact.merci');
-  c.avancer(3 * DUREE_LIGNE + 0.3); assert.equal(c.ligne(), null);
+  assert.equal(c.ligne().id, 'contact.debut');
+  c.avancer(DUREE_LIGNE - 0.1); assert.equal(c.ligne().id, 'contact.debut');
+  // (la suite d'avant, décalée de la ligne du début : « avancer(D − 0,1) noue.aparte ; avancer(D + 0,1) noue.conseil ;
+  // avancer(2 D + 0,2) merci ; avancer(3 D + 0,3) aucune »)
+  c.avancer(DUREE_LIGNE + 0.1); assert.equal(c.ligne().id, 'contact.noue.aparte');
+  c.avancer(2 * DUREE_LIGNE - 0.1); assert.equal(c.ligne().id, 'contact.noue.aparte');
+  c.avancer(2 * DUREE_LIGNE + 0.1); assert.equal(c.ligne().id, 'contact.noue.conseil');
+  c.avancer(3 * DUREE_LIGNE + 0.2); assert.equal(c.ligne().id, 'contact.merci');
+  c.avancer(4 * DUREE_LIGNE + 0.3); assert.equal(c.ligne(), null);
 });
 
 test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier contact (aucun Dévorer) — porte « eteinte », page du jour 5 et carte de fin « éteinte », jamais « dévorée »', () => {
