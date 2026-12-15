@@ -217,6 +217,7 @@ test('U1-9 : la liste des bulles vues est gardée avec la sauvegarde de la campa
 // couvre le coin droit de la pierre, la chose même dont elle parle ; sur detour-06 et detour-18, elle couvre le corps du
 // joueur (son cœur, le chemin que le scalpel vise). La bulle évite donc aussi, sur la toile, les murs (PROPRIO_MUR), le
 // corps (proprio du joueur) et les étiquettes de la toile (etiquettes de modeleHud) quand l'une des six places est libre.
+// Les murs comptés sont ceux du dedans de la boîte ronde (camera.boite) : le dehors du disque est fait de murs aussi.
 // Mutations qui doivent faire échouer l'essai : les murs non lus ; le corps non lu ; les étiquettes non lues.
 import { cellule } from '../src/interface/camera.js';
 test('U1-9 : la bulle ne couvre ni un mur, ni le corps, ni une étiquette de la toile, quand une place libre existe (Le détour, tic 1, 823 × 707 et 1400 × 966)', () => {
@@ -231,7 +232,10 @@ test('U1-9 : la bulle ne couvre ni un mur, ni le corps, ni une étiquette de la 
       for (let y = b.y; y <= b.y + b.h; y += 4) for (let x = b.x; x <= b.x + b.l; x += 4) {
         const i = cellule(c, x, y);
         if (i < 0) continue;
-        if (v.proprio[i] === F.PROPRIO_MUR) murs++;
+        // (un mur du dedans de la boîte : la pierre ; le dehors de la boîte ronde est fait de murs aussi, la vignette sombre
+        // où une bulle ne cache rien)
+        const cx = (i % v.W) + 0.5 - c.boite.cx, cy = Math.floor(i / v.W) + 0.5 - c.boite.cy;
+        if (v.proprio[i] === F.PROPRIO_MUR && cx * cx + cy * cy < (c.boite.rayon - 1) ** 2) murs++;
         else if (v.proprio[i] === F.JOUEUR) corps++;
       }
       return { murs, corps };
