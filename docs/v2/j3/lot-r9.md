@@ -110,7 +110,7 @@ CHAMPS_EN_ATTENTE (forme d'avant citée dans charger.js) ; `etendue` y reste.
    cellules de l'ossature sont au joueur : leur d_r est infini).
 2. **sceneRaid** : `prise[1] = 40` (sans elle, U du raid −9,8 contre 34,0 pour le meilleur Appel d'étendue, graine 1, tic
    602 : la valeur du raid, somme de ses parts, perd contre les Appels quand la Rancune est nulle) ; jetons de Carmin
-   verrouillés jusqu'au tic 600 ; gisements de 100 par case. Le joueur s'y affame (504 cellules au tic 0, 241 au tic 600).
+   verrouillés jusqu'au tic 600 ; gisements de 100 par case. Le joueur s'y affame (variante secondChemin : 504 cellules au tic 0, 241 au tic 600 ; scène de base : 359 au tic 0, 186 au tic 600, contre-r9.md § 4 ; libellé corrigé au lot R9b, m5 de contre-r9.md : il donnait les chiffres de la variante à la scène de base).
 3. **enRaid** : de t_A à t_A + 360 compris (Carmin posait un Appel au tic t_A + 360) ; le champ 24 lit `monde.tic − 1`.
 4. **Les parades** (parade-raid.md) : cellule de front, lecture « front » de la contre-Poussée (à la lettre, l'Appel de
    gisement sur la colonie servie est atteint aussitôt et la Poussée est refusée).
