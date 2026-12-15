@@ -146,6 +146,23 @@ function atteindre(monde, q, T) {
   }
   return nf;
 }
+// t[0 .. n) rangés par ordre croissant, sur place, sans allocation (tri par tas ; des entiers distincts ou non, l'ordre
+// rendu ne dépend que des valeurs). Lot R9b : remplace le tri natif d'un sous-tableau typé de db68a92 et 86681bf, que
+// tests/etat.test.mjs (« tri déterministe ») refuse hors d'alea.js.
+function rangerEntiers(t, n) {
+  for (let a = (n >> 1) - 1; a >= 0; a--) tamiser(t, a, n);
+  for (let f = n - 1; f > 0; f--) { const x = t[0]; t[0] = t[f]; t[f] = x; tamiser(t, 0, f); }
+}
+function tamiser(t, a, n) {
+  const x = t[a];
+  for (;;) {
+    let c = 2 * a + 1; if (c >= n) break;
+    if (c + 1 < n && t[c + 1] > t[c]) c++;
+    if (t[c] <= x) break;
+    t[a] = t[c]; a = c;
+  }
+  t[a] = x;
+}
 function effacerVus(T, nf) { const vu = T.vu, file = T.file; for (let a = 0; a < nf; a++) vu[file[a]] = 0; }
 
 // Le côté isolé d'un Pont (lot R9b, décision 134 : le calcul est réécrit, ses résultats égaux à ceux du lot R9, essai
@@ -209,7 +226,7 @@ function preparerCotes(monde, q, T) {
     }
     T.visites += Q.n;
   }
-  grang.subarray(0, ng).sort();
+  rangerEntiers(grang, ng);
   T.ngc = n; T.ngr = ng; T.nhors = nh;
 }
 
@@ -270,7 +287,7 @@ function coteIsole(monde, q, P, T) {
   }
   // les intervalles salis : ceux des cellules ôtées, rangés ; ceux d'un arbre sont emboîtés ou disjoints, on garde les
   // plus grands
-  ds.subarray(0, nd).sort();
+  rangerEntiers(ds, nd);
   let nm = 0;
   for (let a = 0; a < nd; a++) {
     const s = ds[a];
@@ -286,7 +303,7 @@ function coteIsole(monde, q, P, T) {
     for (let t = lo; t < ngr && grang[t] < me[a]; t++) sales[ns++] = pos[noeud[grang[t]]];
   }
   for (let h = 0; h < T.nhors; h++) sales[ns++] = T.hors[h];
-  sales.subarray(0, ns).sort();
+  rangerEntiers(sales, ns);
   T.visites += na + ns;
   let ng = 0, matiere = 0;
   for (let a = 0; a < ns; a++) {
