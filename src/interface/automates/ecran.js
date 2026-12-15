@@ -15,18 +15,20 @@
 // feuille, une autre coupe par la Lame armée et un glisser ; la Morsure par un glisser relâché sur une cellule d'Azur à 2
 // cellules au moins de son bord (décision 90 c) ; Traiter par sa feuille ; la pioche par la carte puis [Prendre], ou
 // [Passer] (lot I3b) ; vouer, fermer et ouvrir par la feuille du site ou de l'organe, le Soin par [Nourrir d'abord] (lot
-// I3b, décision 106 h). Chaque
+// I3b, décision 106 h) ; (lot I4c, décision 141 d) Troc, Tribut, Pacte et Fusionner par la feuille de la rivale (le Troc
+// confirmé à l'aperçu de son champ 45, ATTENTE_APERCU trames au plus), Accepter par l'épingle avec proposition à sa place
+// dessinée (décision 141 c). Chaque
 // acte à fantôme est confirmé par [Confirmer] quand le fantôme est celui voulu (sinon annulé, et le geste refait, 3 fois au
 // plus) ; un toucher qui ouvre la loupe est suivi d'un toucher sur l'image de la cible dans la loupe ; une feuille ouverte
 // sur une autre cible que la voulue passe par ses puces, puis est fermée et le toucher refait (3 fois au plus) ; un Appel
 // manqué est refait (3 fois au plus). La géométrie des gestes se lit sur la carte d'observer(), jamais sur la trame.
 import { observer } from '../observer.js';
 import { versEcran } from '../camera.js';
-import { LOIN } from '../vue-ecran.js';
-import { JOUEUR, VOCATIONS_SITE } from '../lecteur-trame.js';
+import { LOIN, placeEpingleRivale } from '../vue-ecran.js';
+import { JOUEUR, VOCATIONS_SITE, GENRES_INTENTION, COMMANDES } from '../lecteur-trame.js';
 import { decide } from './scripte.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from './politiques-ecran.js';
-import { CRANS_RETENUE } from '../textes/acte2.js';
+import { CRANS_RETENUE, MONTANTS_ECHANGE } from '../textes/acte2.js';
 
 /**
  * (J2, I7) La notion de chaque commande (§ 3.4 ; les noms des notions du monde : 'rendre' pour Rétracter) : l'automate à
@@ -47,7 +49,11 @@ export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
 // la notion d'un réglage : le cran, la Curiosité ou la Garde, selon ce qu'il règle
 // (lot I3b, décision 90 e, comme NOTION_DE_COMMANDE de tools/arene-acte2.mjs) vouer porte la notion de sa carte (une
 // vocation : citerne, bouche, sphincter…) ; l'Appel de soin, la notion soin
-const notionCommande = c => (c.type === 'regler' && (c.curiosite !== undefined || c.reglage === 'curiosite') ? 'curiosite'
+// (lot I4c, décision 141 d, comme notionDeCommande de tools/arene-acte2.mjs, lots R6 à R8) l'acte troc de traiter porte la
+// notion troc, les actes tribut, pacte et fusionner la leur ; forme d'avant : traiter portait la notion traiter, tout acte
+const ACTES_DE_NOTION = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']);
+const notionCommande = c => (c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte
+  : c.type === 'regler' && (c.curiosite !== undefined || c.reglage === 'curiosite') ? 'curiosite'
   : c.type === 'regler' && (c.garde !== undefined || c.reglage === 'garde') ? 'garde'
     : c.type === 'vouer' && typeof c.carte === 'string' ? c.carte
       : c.type === 'appeler' && c.typeAppel === 'soin' ? 'soin' : notionDe(c.type));
@@ -58,6 +64,11 @@ const NOMS_CARTES = Object.freeze(Object.fromEntries(Object.entries(VOCATIONS_SI
 export const APPELS_MAX = 2, MARGE_REMPLACEMENT = 1.5;
 /** Le bruit des points de geste, en px (rayon du disque). */
 export const BRUIT_GESTES = 12;
+/**
+ * (Lot I4c) Le Troc lancé (T4) attend l'aperçu de son champ 45 pour [Confirmer] (le y envoyé est celui de l'aperçu) : au
+ * plus ATTENTE_APERCU trames après celle de la décision ; un refus prévu, ou l'attente passée, annule le fantôme.
+ */
+export const ATTENTE_APERCU = 10;
 const POULS = 60, FIN_DE_POULS = 59;
 
 const dansDisque = (x, y, cx, cy, r) => (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r;
@@ -272,6 +283,55 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     return m;
   }
 
+  // (lot I4c) la place dessinée de l'épingle avec proposition (placeEpingleRivale)
+  const placeRivale = new Float64Array(2);
+  // (lot I4c) le Troc lancé qui attend l'aperçu de son champ 45 : { d, trames }, ou null
+  let attente = null;
+  const ATTENDU = 'attendu';
+  const voulu = d => f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte
+    && (d.acte !== 'troc' || (f.k1 === d.k1 && f.x === d.x && f.k2 === d.k2)) && (d.acte !== 'tribut' || (f.k1 === d.k1 && f.x === d.x));
+  // (lot I4c, § 3.1 et § 3.2) les actes d'échange de la feuille de la rivale à l'acte II (controle.js) : la feuille de la
+  // rivale touchée sur son corps (comme Traiter), puis le Troc : [Troc], [donne k1], [montant x], [demande k2] (le fantôme
+  // part, T4) et [Confirmer] à l'aperçu (ATTENDU tant qu'il manque) ; le Tribut : [Tribut], [k1, x] ; le Pacte et la Fusion :
+  // leur bouton ; puis [Confirmer]
+  function echanger(d, C) {
+    const m = MONTANTS_ECHANGE.indexOf(d.x);
+    if ((d.acte === 'troc' || d.acte === 'tribut') && (m < 0 || !Number.isInteger(d.k1))) return false;
+    const i = C.proprio.indexOf(d.cible);
+    const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W);
+    if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible)) return false;
+    if (d.acte === 'troc') {
+      if (!bouton('troc') || !bouton('donne', d.k1) || !bouton('montant', m) || !bouton('demande', d.k2)) return false;
+      // l'aperçu de ce Troc vient au champ 45 des trames qui suivent son lancement : [Confirmer], grisé d'ici là, attend
+      if (!controle.etat().fantome) return false;
+      attente = { d, trames: 0 };
+      return ATTENDU;
+    }
+    const ok = d.acte === 'tribut' ? bouton('tribut') && bouton('tributMontant', d.k1 * MONTANTS_ECHANGE.length + m) : bouton(d.acte);
+    return ok && confirmer(voulu(d));
+  }
+  // (lot I4c) une trame pendant l'attente du Troc : [Confirmer] si l'aperçu est là ; un refus prévu à l'aperçu (observer :
+  // acte2.fantome), un fantôme parti, ou ATTENTE_APERCU trames passées : annulé, manqué ; rend vrai si l'attente est finie
+  function suivreApercu(vue) {
+    const d = attente.d, f = controle.etat().fantome;
+    attente.trames++;
+    let fin = null;
+    if (!f || !voulu(d)(f)) fin = false;
+    else if (controle.bouton('confirmer')) {
+      joues.push({ genre: 'bouton', nom: 'confirmer' });
+      if (controle.etat().pause) { controle.bouton('pause'); joues.push({ genre: 'bouton', nom: 'pause' }); }
+      fin = true;
+    } else {
+      const a = observer(vue, { camera, j2, fantome: f, notions }).acte2?.fantome ?? null;
+      if ((a !== null && a.code === COMMANDES.traiter && a.cible === d.cible && a.raison !== 0) || attente.trames >= ATTENTE_APERCU) fin = false;
+    }
+    if (fin === null) return false;
+    if (fin) bilan.jouees[d.type] = (bilan.jouees[d.type] ?? 0) + 1;
+    else { bilan.manques.push({ tic: vue.tic, type: d.type, commande: { ...d } }); fermer(); }
+    attente = null;
+    return true;
+  }
+
   /** Joue la commande `d` par gestes (J2) ; `o` : la sortie d'observer() de la décision. Rend vrai si elle est soumise. */
   function jouerJ2(d, o) {
     const C = o.carte;
@@ -359,6 +419,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
         return confirmer(f => f.type === 'mordre' && f.cible === d.cible);
       }
       case 'traiter': {
+        if (ACTES_DE_NOTION.includes(d.acte)) return echanger(d, C);
         if (controle.etat().feuille?.genre !== 'traiter') {
           // la feuille de la rivale (touchée au cœur de son corps, depuis sa première cellule), puis [Traiter]
           const i = C.proprio.indexOf(d.cible);
@@ -366,6 +427,16 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible) || !bouton('traiter')) return false;
         }
         return bouton(d.acte) && confirmer(f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte);
+      }
+      // (lot I4c, § 3.2) Accepter : un toucher sur l'épingle avec proposition de la rivale à sa place dessinée (décalée hors
+      // de la case de contact, décision 141 c : placeEpingleRivale à l'échelle de la carte, lue sur la carte d'observer()),
+      // [Accepter], [Confirmer]
+      case 'accepter': {
+        const r = (o.rivales ?? []).find(q => q.org === d.rivale), e = r ? r.epingles.find(q => q.genre === 'trocPropose') : undefined;
+        if (!e) return false;
+        placeEpingleRivale({ W: C.W, N: C.W * C.H, proprio: C.proprio }, { x: e.x, y: e.y, org: d.rivale, genre: GENRES_INTENTION.trocPropose }, echelle(), placeRivale);
+        if (!ouvrirFeuille(placeRivale[0] - 0.5, placeRivale[1] - 0.5, f => f.genre === 'epingleRivale' && f.org === d.rivale)) return false;
+        return bouton('accepter') && confirmer(f => f.type === 'accepter' && f.rivale === d.rivale);
       }
       // (lot I3b) Passer : [Passer] de la pioche passable (1 toucher) ; sinon la carte, puis [Prendre]
       case 'pioche':
@@ -416,6 +487,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       joues = [];
       const e = controle.etat();
       // (J2) une décision au tic 0, aux fins de pouls et quand la pioche est ouverte : l'écran n'est observé qu'alors
+      // (lot I4c) le Troc lancé attend son aperçu : rien d'autre ne se décide tant qu'il attend
+      if (attente !== null && !suivreApercu(vue)) return 0;
       if (gestesJ2 && !decide(vue.tic) && !e.pioche) return 0;
       // (J3, contre-épreuve d'I2b, m7) l'écran complet, comme le contrôle le connaît : le fantôme en attente, les notions et
       // aides du lieu, le nutriment choisi au bandeau (partie 5 § 5.1)
@@ -429,8 +502,12 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       if (gestesJ2) {
         for (const d of decisions) {
           bilan.decidees[d.type] = (bilan.decidees[d.type] ?? 0) + 1;
+          // (lot I4c) un Troc attend son aperçu : la décision suivante du pouls est manquée (son geste annulerait le fantôme)
+          if (attente !== null) { bilan.manques.push({ tic: o.tic, type: d.type, commande: { ...d } }); continue; }
           if (d.type !== 'pioche') fermer();
-          if (jouerJ2(d, o)) bilan.jouees[d.type] = (bilan.jouees[d.type] ?? 0) + 1;
+          const r = jouerJ2(d, o);
+          if (r === ATTENDU) continue;
+          if (r) bilan.jouees[d.type] = (bilan.jouees[d.type] ?? 0) + 1;
           else bilan.manques.push({ tic: o.tic, type: d.type, commande: { ...d } });
           if (d.type !== 'pioche') fermer();
         }
