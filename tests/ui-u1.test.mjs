@@ -116,8 +116,10 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   const v0 = vueDuLieu('detour', 600), O = v0.objectif;
   // (refondu par le lot U1e, décision 138 b : le panneau porte `issue`, ce qui arrive à 0:00, vide au Détour. Forme
   // d'avant : le même objet sans « issue: '' ».)
-  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Garde-le relié après 2 prélèvements',
-    etape: 'Prélèvements : 0 sur 2', temps: '', issue: '', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
+  // (refondu par le lot U1e, décision 138 c : la condition dit le délai, `issue` ce qu'est un prélèvement. Forme d'avant :
+  // condition: 'Garde-le relié après 2 prélèvements', … issue: ''.)
+  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Après chaque prélèvement, relie-le dans la 1:30.',
+    etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
   // son décompte (2:50) n'est plus dans l'objectif.
   // (Refondu avant le code : la forme d'avant lisait la vraie trame, `const p1 = pan('detour', 3700, true)`. Dans cette
@@ -190,7 +192,8 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   assert.equal(o.style.left, '8px'); assert.equal(o.style.top, '8px'); assert.equal(o.style.width, '262px');
   assert.equal(role(o, 'objectif-titre').textContent, 'Objectif');
   assert.equal(role(o, 'objectif-but').textContent, 'Relie le flocon riche');
-  assert.equal(role(o, 'objectif-condition').textContent, 'Garde-le relié après 2 prélèvements');
+  // (refondu par le lot U1e, décision 138 c. Forme d'avant : 'Garde-le relié après 2 prélèvements')
+  assert.equal(role(o, 'objectif-condition').textContent, 'Après chaque prélèvement, relie-le dans la 1:30.');
   assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 0 sur 2');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).length, 2);
   assert.ok(visible(role(o, 'objectif-barre')));
@@ -407,7 +410,9 @@ test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa 
   assert.ok(e, 'bandeau().economie');
   assert.equal(e.surplus, TE.surplusPouls(somme));
   assert.equal(e.ton, somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre');
-  assert.equal(e.addition, TE.additionTermes({ revenu: B[0], entretien: B[1], pertes: B[2], echanges: B[3] }));
+  // (refondu par le lot U1e, décision 138 c : les quatre termes nommés, sur deux lignes. Forme d'avant :
+  //   assert.equal(e.addition, TE.additionTermes({ revenu: B[0], entretien: B[1], pertes: B[2], echanges: B[3] }));)
+  assert.equal(e.addition, TE.additionNommee({ revenu: B[0], entretien: B[1], pertes: B[2], echanges: B[3] }));
   assert.doesNotMatch(e.addition, /=/, 'le surplus ne finit plus l\'addition : il est en tête');
   assert.match(e.tresor, /^Trésor \d+ \/ \d+ S$/);
   assert.ok(e.jauge >= 0 && e.jauge <= 1000);
@@ -548,7 +553,9 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   const annonce = l('detour.annonce.conseil');
   assert.ok(annonce.grandeurs.includes('scalpel'), 'le conseil de l\'annonce attend le temps qui reste au scalpel');
   assert.equal(texteLigne(annonce, { scalpel: 1799 }), 'Dans 2:59, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.');
-  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et [Poussée] y envoie 40 S.");
+  // (refondu par le lot U1e, décision 138 c : l'épingle dite. Forme d'avant : « Ton cœur est repu. Touche une épingle : sa
+  // feuille s'ouvre, et [Poussée] y envoie 40 S. »)
+  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu. Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S.");
   assert.equal(texteLigne(l('contact.noue.conseil')), "Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls.");
   for (const t of [DEBUT, texteLigne(annonce, { scalpel: 1799 }), texteLigne(l('detour.repu')), texteLigne(l('contact.noue.conseil'))]) {
     const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m));

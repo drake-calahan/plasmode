@@ -51,8 +51,14 @@ test('U1-9 : les textes des bulles (audit § 3.5, décision 125 c) passent le re
     ['objectif', 'Le détour', 'Le flocon riche est derrière la pierre. Relie-le par un côté, puis par l\'autre.'],
     ['epingle', 'Première fois', 'Ton Appel : ton corps pousse vers cette épingle.'],
     ['menace', 'Première fois', `Le scalpel coupera ici dans ${duree(1790)}. Un second chemin autour de la pierre te garde relié.`],
-    ['repu', 'Première fois', 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle pour une Poussée.'],
-    ['delie', 'Première fois', 'Délié : une part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls.'],
+    // lot U1e (relecture finale, décision 138 c) : repu nomme l'épingle (la marque de l'Appel) et [Poussée] sur sa feuille,
+    // le Délié dit comment recoudre. Anciennes formes :
+    //   'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle pour une Poussée.'
+    //   'Délié : une part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls.'
+    // L'épingle (3, 3) est dans cette vue : la bulle repu s'y ancre (« cette épingle ») ; vueVide n'a pas de veines,
+    // la part déliée n'est pas trouvée et la bulle Délié reste sous l'Économie (« une part »).
+    ['repu', 'Première fois', 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [Poussée].'],
+    ['delie', 'Première fois', 'Délié : une part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, pose un Appel sur elle.'],
     ['pont', 'Première fois', 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.'],
     ['azur', 'Première rencontre', 'Azur, la rivale. Ses fils ne se rejoignent jamais.'],
   ]);

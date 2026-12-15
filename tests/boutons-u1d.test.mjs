@@ -25,8 +25,10 @@ const LIEUX = Object.fromEntries([...LIEUX_ACTE_I, 'dedale'].map(n => [n, lire(n
 const ouvertes = l => [...l.notions, ...(l.aides ?? [])];
 
 // les signes et les mots des maquettes (detour-1-debut-823.html, contact-1-azur-823.html)
+// (refondu par le lot U1e, décision 138 c : le bouton du temps porte l'horloge ◷, plus le signe ▶ du bouton Pause en pause.
+// Forme d'avant : vitesse: ['▶', '× 1'].)
 const ATTENDUS = {
-  lentille: ['◎', 'Lentille'], plus: ['⊕', 'Zoom'], moins: ['⊖', 'Zoom'], pause: ['❚❚', 'Pause'], vitesse: ['▶', '× 1'],
+  lentille: ['◎', 'Lentille'], plus: ['⊕', 'Zoom'], moins: ['⊖', 'Zoom'], pause: ['❚❚', 'Pause'], vitesse: ['◷', '× 1'],
   pouls: ['♥', 'Pouls'], lame: ['⟋', 'Lame'],
 };
 const signeMot = b => b.children.filter(c => c.tagName === 'SPAN').map(c => [c.className, c.textContent]);
@@ -45,11 +47,14 @@ test('U1-14 : sous u1, chaque bouton de coin porte un signe (18 px) puis un mot 
       assert.deepEqual(signeMot(b), [['signe', signe], ['mot', mot]], `${L} : ${nom} porte « ${signe} » puis « ${mot} »`);
       assert.deepEqual(relever(mot), [], `${nom} : « ${mot} » au lexique`);
     }
-    // en pause : le signe du bouton Pause devient ▶ (reprendre), son mot reste ; le bouton du temps dit « pause »
+    // en pause : le signe du bouton Pause devient ▶ et son mot « Reprendre » ; le bouton du temps garde sa vitesse
+    // (refondu par le lot U1e, décision 138 c : deux boutons voisins disaient « ▶ Pause » et « ▶ pause ». Forme d'avant :
+    //   assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Pause']]);
+    //   assert.deepEqual(signeMot(role(document.body, 'vitesse'))[1], ['mot', 'pause']);)
     hud.image(modeleHud({ vue: v, etat: { pause: true }, camera: creerCamera({ largeur: 114, hauteur: 114 }), disposition: d }));
-    assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Pause']]);
+    assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Reprendre']]);
     assert.equal(role(document.body, 'pause').getAttribute('aria-pressed'), 'true');
-    assert.deepEqual(signeMot(role(document.body, 'vitesse'))[1], ['mot', 'pause']);
+    assert.deepEqual(signeMot(role(document.body, 'vitesse'))[1], ['mot', '× 1']);
   }
   // la feuille de style : le signe à --t-gros (18 px à l'échelle), le mot à --t (14 px), l'un sous l'autre
   for (const r of ['.hud .u1b .signe { display: block; font-size: var(--t-gros, 18px); line-height: 1; }',

@@ -48,7 +48,12 @@ function vue(o = {}) {
   }));
 }
 const TRAITER = { genre: 'traiter', org: 2 };
-const DEVORER = 'Toute Azur meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu suivant.';
+// (refondu au lot U1e, décision 138 c : le laborantin et la Vigilance expliqués, l'Humeur écrite « de − 1 à + 3 » et ce
+// qu'elle fait. Formes d'avant : « Toute Azur meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu
+// suivant. » ; Épargner « Humeur d'Azur − 1 → 3. Tes Morsures sur elle sont levées ; elle reviendra. », « Humeur d'Azur + 4
+// → 7 », « Humeur d'Azur − 10 → 3 ».)
+const DEVORER = 'Toute Azur meurt en lysat. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.';
+const EPARGNER = 'Son Humeur passe de − 1 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.';
 
 test('U1-11 : sous u1, la feuille Traiter en deux cartes — titre, ligne d\'Azur, Dévorer et Épargner avec leur effet lu dans la trame', () => {
   const v = vue({ humeur: -1 });
@@ -61,11 +66,11 @@ test('U1-11 : sous u1, la feuille Traiter en deux cartes — titre, ligne d\'Azu
   assert.deepEqual(f.pourquoi, [], 'les effets passent dans les cartes');
   assert.deepEqual(f.decisions.map(d => [d.nom, d.texte, d.apercu]), [
     ['devorer', 'Dévorer', DEVORER],
-    ['epargner', 'Épargner', 'Humeur d\'Azur − 1 → 3. Tes Morsures sur elle sont levées ; elle reviendra.'],
+    ['epargner', 'Épargner', EPARGNER],
   ]);
   // l'Humeur d'après : max(h + 3, 3), lue au champ 23 (Humeur + 4 → 7 ; − 10 → 3)
-  assert.equal(feuilleDe(vue({ humeur: 4 }), TRAITER, { notions: TOUTES, actes: ACTES, u1: true }).decisions[1].apercu.split('.')[0], 'Humeur d\'Azur + 4 → 7');
-  assert.equal(feuilleDe(vue({ humeur: -10 }), TRAITER, { notions: TOUTES, actes: ACTES, u1: true }).decisions[1].apercu.split('.')[0], 'Humeur d\'Azur − 10 → 3');
+  assert.equal(feuilleDe(vue({ humeur: 4 }), TRAITER, { notions: TOUTES, actes: ACTES, u1: true }).decisions[1].apercu.split(' :')[0], 'Son Humeur passe de + 4 à + 7');
+  assert.equal(feuilleDe(vue({ humeur: -10 }), TRAITER, { notions: TOUTES, actes: ACTES, u1: true }).decisions[1].apercu.split(' :')[0], 'Son Humeur passe de − 10 à + 3');
   // le temps court : pas de « Temps arrêté »
   assert.equal(feuilleDe(v, TRAITER, { notions: TOUTES, actes: ACTES, u1: true, pause: false }).arret, null);
   // un acte fermé au lieu : sa carte n'est pas montrée ; la notion fermée : aucune carte
@@ -165,7 +170,7 @@ test('U1-11 : le DOM — la feuille porte data-cartes, son entête (titre, Temps
   assert.deepEqual(cartes.map(b => b.getAttribute('data-nom')), ['devorer', 'epargner']);
   const effet = b => chercher(b, e => e.getAttribute && e.getAttribute('data-role') === 'apercu')[0]?.textContent;
   assert.equal(effet(cartes[0]), DEVORER);
-  assert.equal(effet(cartes[1]), 'Humeur d\'Azur − 1 → 3. Tes Morsures sur elle sont levées ; elle reviendra.');
+  assert.equal(effet(cartes[1]), EPARGNER);
   cartes[0].declencher('click'); cartes[1].declencher('click');
   assert.deepEqual(appels, [['devorer'], ['epargner']]);
   // le temps repart : l'entête reste, sans « Temps arrêté »
