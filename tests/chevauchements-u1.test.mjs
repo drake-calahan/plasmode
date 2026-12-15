@@ -196,3 +196,159 @@ test('U1-12 : le panneau Pouls ne se pose pas sur la cible de la lampe (La lampe
     assert.ok(vu > 0, `${L}×${H} : au moins une trame sous la lampe`);
   }
 });
+
+// ---------------------------------------------------------------- corrections après la contre-épreuve d'u1d (m1, m2)
+// (contre-u1d.md, m1) L'en-tête nomme « le pas de 18 px vers l'intérieur » et « une puce posée sur une étiquette plus forte
+// faute de place libre » parmi les mutations qui doivent faire échouer ces essais ; elles survivaient (N2, N5) : les
+// essais ci-dessus ne regardent que l'absence de recouvrement, que cacher suffit à donner. (m2) Ni l'ordre entre le cœur
+// et Azur (O1 : Azur posée avant le cœur), ni l'état gardé d'une image à l'autre (E1, E2 : la remise à zéro de `cachee`
+// ôtée de l'objectif ou d'Azur) n'étaient éprouvés : chaque essai appelait scene() sans sortie, donc avec un travail neuf,
+// alors que creerLentilles garde la même sortie d'une image à l'autre.
+import { pucesEcran } from '../src/interface/hud.js';
+import { cellule } from '../src/interface/camera.js';
+import { celluleAzur } from '../src/interface/vue-ecran.js';
+import * as F from '../src/logique/trame-format.js';
+
+// deux étiquettes centrées qui se coupent de plus de 1 px dans chaque sens (coupeCentres de lentilles.js)
+const coupeC = (o, q) => coupe(coin(o), coin(q));
+
+test('U1d, m1 (N2) : une étiquette de la lentille qui coupe une plus forte s\'en écarte d\'un pas, vers l\'extérieur (sur l\'axe où les centres s\'éloignent le plus) ; trames du banc, sous Flux', () => {
+  let deplaces = 0;
+  const fautes = [];
+  for (const nom of ['detour', 'contact', 'lampe']) {
+    for (const [L, H] of nom === 'detour' ? [[823, 707], [1400, 966]] : [[823, 707]]) {
+      for (const { tic, vue } of tramesDuBanc(nom)) {
+        const d = disposition(L, H, { j2: true, u1: true }), camera = cameraDe(vue, L, H), etat = { lentille: 1 };
+        const eviter = ['objectif', 'menace', 'economie'].map(k => d.places[k]).filter(Boolean);
+        const s = scene(vue, etat, camera, { u1: true, echelle: d.e, eviter });
+        // les mêmes chiffres avant l'ordre de priorité : la scène hors de u1 (etiquettesFlux ne dépend que de la caméra)
+        const s0 = scene(vue, etat, cameraDe(vue, L, H), { u1: false, echelle: d.e, eviter });
+        if (!s.etiquettes || !s0.etiquettes) continue;
+        const pas = s.pas, F0 = s.fortes.slice(0, s.nFortes), avant = s0.etiquettes.posees.map(e => ({ texte: e.texte, x: e.x, y: e.y, l: e.l, h: e.h, pris: false }));
+        // chaque chiffre posé sous u1 : à sa place d'avant, ou à un pas d'elle ; les déplacés d'abord par leur place d'avant
+        for (const e of s.etiquettes.posees) {
+          const meme = avant.find(a => !a.pris && a.texte === e.texte && a.x === e.x && a.y === e.y);
+          if (meme) { meme.pris = true; continue; }
+          const a = avant.find(q => !q.pris && q.texte === e.texte && Math.abs(Math.abs(q.x - e.x) + Math.abs(q.y - e.y) - pas) < 1e-9 && (q.x === e.x || q.y === e.y));
+          if (!a) { fautes.push(`${nom} ${L}×${H} tic ${tic} : « ${e.texte} » en (${e.x}, ${e.y}) n'est ni à sa place d'avant ni à un pas d'elle`); continue; }
+          a.pris = true; deplaces++;
+          // la plus forte qu'il coupait à sa place d'avant (la première, dans l'ordre où l'écart les lit)
+          const f = F0.find(q => coupeC(a, q));
+          if (!f) { fautes.push(`${nom} tic ${tic} : « ${e.texte} » déplacé sans couper une plus forte`); continue; }
+          const dx = a.x - f.x, dy = a.y - f.y;
+          const attendu = Math.abs(dy) >= Math.abs(dx) ? [a.x, a.y + (dy >= 0 ? pas : -pas)] : [a.x + (dx >= 0 ? pas : -pas), a.y];
+          if (e.x !== attendu[0] || e.y !== attendu[1]) fautes.push(`${nom} ${L}×${H} tic ${tic} : « ${e.texte} » de (${a.x}, ${a.y}) à (${e.x}, ${e.y}) ; vers l'extérieur de (${Math.round(f.x)}, ${Math.round(f.y)}) : (${attendu.join(', ')})`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(fautes, []);
+  assert.ok(deplaces >= 5, `${deplaces} chiffres déplacés d'un pas sur ces trames`);
+});
+
+test('U1d, m1 (N5) : une puce dont aucune place n\'évite une étiquette plus forte se cache ; hors de u1 (aucune forte), la règle d\'avant la pose', () => {
+  const { vue } = tramesDuBanc('detour')[0], camera = cameraDe(vue, 823, 707);
+  const x = Math.round(vue.W / 2), y = Math.round(vue.H / 2), p = versEcran(camera, x + 0.5, y + 0.5);
+  const actives = [{ numero: 1, t: 0, rang: 0, nom: 'Tronc', x, y }];
+  // une étiquette forte de 400 × 400 px centrée sur la pointe de la puce : ses quatre places la coupent
+  const etiquettes = [{ texte: 'menace', x: p.x, y: p.y, l: 400, h: 400 }];
+  etiquettes.fortes = 1;
+  assert.deepEqual(pucesEcran(vue, actives, camera, etiquettes, []), [], 'sans place hors de la forte, la puce se cache');
+  // la même étiquette, non forte (hors de u1) : la puce est posée là où elle couvre le moins (la règle d'avant)
+  const faibles = [{ texte: 'chiffre', x: p.x, y: p.y, l: 400, h: 400 }];
+  faibles.fortes = 0;
+  assert.equal(pucesEcran(vue, actives, camera, faibles, []).length, 1, 'hors de u1, la puce reste posée');
+  // une forte petite, sur la seule place « dessus » : la puce prend une autre place, qui ne la coupe pas
+  const petite = [{ texte: 'objectif', x: p.x, y: p.y - 6 - 24, l: 120, h: 48 }];
+  petite.fortes = 1;
+  const [pu] = pucesEcran(vue, actives, camera, petite, []);
+  assert.ok(pu && pu.place !== 'dessus', `la puce ailleurs (${pu && pu.place})`);
+  assert.ok(!coupe(pu.boite, coin(petite[0])), 'sans couper la forte');
+});
+
+// une trame du banc du Détour où le cœur est affamé (son étiquette « Cœur affamé → flocon » montrée) et sans menace
+function trameAffamee() {
+  for (const t of tramesDuBanc('detour')) {
+    const s = scene(t.vue, {}, cameraDe(t.vue, 823, 707), { u1: true });
+    if (s.fleche && s.fleche.texte !== '' && s.menaces.length === 0) return t.vue;
+  }
+  return null;
+}
+// une copie de la vue (ses tableaux copiés) où Azur a une cellule révélée en (x, y) : sa ligne du champ 23 posée, comme à la
+// première trame qui la voit (l'organisme 2, la deuxième ligne ; azur-u1.test.mjs)
+function avecAzur(v, x, y) {
+  const w = {};
+  for (const k of Object.keys(v)) w[k] = ArrayBuffer.isView(v[k]) ? v[k].slice() : v[k];
+  const b = F.SO_LARGEUR;
+  w.souches[b + F.SO_NUMERO] = 2; w.souches[b + F.SO_SOUCHE] = F.SOUCHE_AZUR;
+  w.proprio[y * w.W + x] = 2;
+  return w;
+}
+
+test('U1d, m2 (O1) : quand l\'étiquette d\'Azur coupe celle du cœur, c\'est Azur qui cède ; l\'étiquette du cœur reste à sa place', () => {
+  const v = trameAffamee();
+  assert.ok(v, 'une trame du banc du Détour au cœur affamé, sans menace');
+  const camera = cameraDe(v, 823, 707), seul = scene(v, {}, camera, { u1: true }), f0 = { x: seul.fleche.x, y: seul.fleche.y, l: seul.fleche.l, h: seul.fleche.h };
+  // la cellule d'Azur dont l'étiquette (à droite de l'anneau, centrée sur sa hauteur) tombe sur celle du cœur
+  let essai = null;
+  for (let y = 0; y < v.H && !essai; y++) for (let x = 0; x < v.W && !essai; x++) {
+    if (v.proprio[y * v.W + x] !== F.PROPRIO_LIBRE) continue;
+    const w = avecAzur(v, x, y);
+    if (celluleAzur(w) !== y * v.W + x) continue;
+    // la place d'avant de son étiquette, calculée comme anneauAzurDans (à droite de l'anneau, à e = 1)
+    const p = versEcran(camera, x + 0.5, y + 0.5), A = scene(w, {}, cameraDe(v, 823, 707), { u1: true }).azur;
+    if (!A) continue;
+    const ex = Math.round(p.x + A.r + 8 + A.etiquette.l / 2), ey = Math.round(p.y);
+    if (Math.abs(ex - f0.x) < 6 && Math.abs(ey - f0.y) < 4) essai = { x, y, w };
+  }
+  assert.ok(essai, 'une cellule d\'Azur dont l\'étiquette tombe sur celle du cœur');
+  const s = scene(essai.w, {}, cameraDe(v, 823, 707), { u1: true });
+  assert.ok(s.fleche && s.fleche.texte !== '', 'l\'étiquette du cœur est montrée');
+  assert.deepEqual([s.fleche.x, s.fleche.y], [f0.x, f0.y], 'l\'étiquette du cœur n\'a pas bougé');
+  assert.ok(s.azur.etiquette.cachee || !coupeC(s.azur.etiquette, s.fleche), 'Azur s\'est écartée ou cachée');
+  const R = rectanglesToile(s, []);
+  assert.ok(R.some(r => r.priorite === 'coeur'), 'le cœur dans les rectangles de la toile');
+});
+
+test('U1d, m2 (E1, E2) : une scène gardée d\'une image à l\'autre (comme creerLentilles) rend ce que rend une scène neuve : une étiquette cachée à une trame (objectif, Azur) revient à la suivante', () => {
+  // la trame du banc du Détour sous la menace du scalpel
+  const T = tramesDuBanc('detour'), t = T.find(x => scene(x.vue, {}, cameraDe(x.vue, 823, 707), { u1: true }).menaces.length > 0);
+  assert.ok(t, 'une trame sous une menace');
+  const v = t.vue, camera = cameraDe(v, 823, 707);
+  const s1 = scene(v, {}, camera, { u1: true }), Z = s1.menaces[0].zone, o = s1.objectif;
+  assert.ok(o && !o.etiquette.cachee, 'l\'étiquette de l\'objectif montrée sur la trame telle quelle');
+  // A : la menace posée sur l'étiquette de l'objectif (la cellule de sa cible sous le centre de l'étiquette) ; Azur révélée
+  // sous la même menace ; B : la trame telle quelle, Azur loin de tout
+  // (cible : la cellule sous un point de l'écran, comme cellule() de camera.js)
+  const A = avecAzur(v, 0, 0), cible = (x, y) => cellule(camera, x, y);
+  for (let r = 0; r < F.AN_LIGNES; r++) {
+    const b = r * F.AN_LARGEUR;
+    if (A.annonces[b + F.AN_GENRE] === F.GENRES_ANNONCE.prelevement && A.annonces[b + F.AN_ETAT] === 0) A.annonces[b + F.AN_C0] = cible(o.etiquette.x, o.etiquette.y);
+  }
+  A.proprio[0] = F.PROPRIO_LIBRE;
+  const sa = scene(A, {}, cameraDe(v, 823, 707), { u1: true });
+  // Azur dans la menace : la cellule sous un point à 30 px à gauche du centre de sa zone
+  const za = sa.menaces[0].zone, ia = cible(za.x - 30, za.y);
+  A.proprio[ia] = 2;
+  const sA = scene(A, {}, cameraDe(v, 823, 707), { u1: true });
+  assert.ok(sA.objectif.etiquette.cachee, 'A : l\'étiquette de l\'objectif cachée par la menace');
+  assert.ok(sA.azur && sA.azur.etiquette.cachee, 'A : l\'étiquette d\'Azur cachée par la menace');
+  const B = avecAzur(v, 0, 0);
+  B.proprio[0] = F.PROPRIO_LIBRE;
+  let ib = -1;
+  for (let i = 0; i < B.N && ib < 0; i++) {
+    if (B.proprio[i] !== F.PROPRIO_LIBRE) continue;
+    const q = versEcran(camera, (i % v.W) + 0.5, Math.floor(i / v.W) + 0.5);
+    if (Math.hypot(q.x - Z.x, q.y - Z.y) > 250 && Math.hypot(q.x - o.x, q.y - o.y) > 150 && q.x > 150 && q.x < 600 && q.y > 150 && q.y < 550) ib = i;
+  }
+  B.proprio[ib] = 2;
+  const neuve = scene(B, {}, cameraDe(v, 823, 707), { u1: true });
+  assert.ok(!neuve.objectif.etiquette.cachee && neuve.azur && !neuve.azur.etiquette.cachee, 'B (scène neuve) : objectif et Azur montrés');
+  // la même suite A puis B dans une scène gardée
+  const sortie = {};
+  scene(A, {}, cameraDe(v, 823, 707), { u1: true, sortie });
+  const gardee = scene(B, {}, cameraDe(v, 823, 707), { u1: true, sortie });
+  assert.equal(gardee.objectif.etiquette.cachee, false, 'B (scène gardée) : l\'objectif revient');
+  assert.equal(gardee.azur.etiquette.cachee, false, 'B (scène gardée) : Azur revient');
+  assert.deepEqual(rectanglesToile(gardee, []), rectanglesToile(neuve, []), 'B : la scène gardée rend les rectangles de la scène neuve');
+});
