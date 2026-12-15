@@ -375,8 +375,10 @@ test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa
   // JSON.stringify(X)) ». Refondu encore par la décision 129 (a), qui inscrit la fusion de j3-murs 738d478 et la
   // contre-épreuve de R7 df0687b ; forme d'avant : « ['09a7fe2', '7ece9fa', 'f68eda0'] ». Refondu encore par la décision
   // 139 (f) (lot R9c), qui inscrit les refontes d'essais venues après leur code, 8e19753 (m4 de contre-r9.md) et 5faa212
-  // (n5 de contre-r9b.md) ; forme d'avant : « ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b'] ».)
-  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212'], JSON.stringify(X));
+  // (n5 de contre-r9b.md) ; forme d'avant : « ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b'] ». Refondu encore par
+  // la décision 129 (b) (D129-b), qui inscrit la fusion d'ui-u1 be2281b ; forme d'avant : « ['09a7fe2', '7ece9fa',
+  // 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212'] ».)
+  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', 'be2281b'], JSON.stringify(X));
   const e = X.find(x => x.commit === '7ece9fa');
   assert.ok(e, 'la table porte 7ece9fa');
   assert.deepEqual([e.regle, e.decision], ['contre-épreuve tardive', '74 (a)']);
@@ -522,6 +524,39 @@ test('J3-111, décision 129 (a) du J3 : la fusion de j3-murs (738d478) et la con
   const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
   const sortie = JSON.parse(c.stdout);
   assert.ok(!sortie.violations.some(v => v.commit === '738d478' || v.commit === 'df0687b'), c.stdout);
+  // (m1 de contre-d129.md, décision 143 c) les deux sont lues excusées sur le dépôt, sous 129 (a), chacune sous sa règle
+  assert.deepEqual(sortie.excusees.filter(x => x.decision === '129 (a)').map(x => [x.regle, x.commit]).sort(), [['contre-épreuve tardive', 'df0687b'], ['fusion', '738d478']], c.stdout);
+});
+
+// Décisions 129 (b) et 143 du J3 (D129-b) : la fusion d'ui-u1 (lots U1a à U1e, menés sur leur branche hors du registre de
+// j3) est be2281b. J3-111 lit l'historique sans les commits de be2281b^1..be2281b^2 (table FUSIONS_EXTERIEURES, 143 a), et
+// la fusion est excusée sous « fusion » (129 b). Mutations : l'entrée ôtée d'une table ; la décision changée ; le filtre qui
+// ôte aussi la fusion ou des commits de j3 ; le filtre qui n'ôte rien.
+test('J3-111, décisions 129 (b) et 143 du J3 : la fusion d\'ui-u1 (be2281b) est excusée sous « fusion », et ses commits menés hors du registre de j3 ne sont pas lus', () => {
+  const F = verif.FUSIONS_EXTERIEURES;
+  assert.ok(Array.isArray(F) && Object.isFrozen(F), 'FUSIONS_EXTERIEURES est une table gelée');
+  assert.deepEqual(F.map(x => [x.commit, x.branche, x.decision]), [['be2281b', 'ui-u1', '143 (a)']], JSON.stringify(F));
+  assert.deepEqual(Object.keys(F[0]).sort(), ['branche', 'commit', 'decision', 'raison']);
+  assert.ok(Object.isFrozen(F[0]));
+  const e = verif.EXCEPTIONS_TACHES.find(x => x.commit === 'be2281b');
+  assert.ok(e, 'la table d\'exceptions porte be2281b');
+  assert.deepEqual([e.regle, e.decision], ['fusion', '129 (b)']);
+  assert.match(e.raison, /ui-u1/);
+  // le filtre ôte exactement les commits de la branche fusionnée : ni la fusion, ni un commit de j3
+  const git = (...a) => spawnSync('git', a, { cwd: RACINE, encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  const branche = new Set(git('rev-list', 'be2281b^1..be2281b^2'));
+  assert.ok(branche.size > 60, `${branche.size} commits sur ui-u1`);
+  const tous = lireCommits({ depot: RACINE }), lus = verif.sansBranchesExterieures(tous, { depot: RACINE });
+  assert.deepEqual(tous.filter(c => !branche.has(c.hash)).map(c => c.hash), lus.map(c => c.hash));
+  assert.ok(lus.some(c => c.hash.startsWith('be2281b')), 'la fusion reste lue');
+  assert.equal(verif.sansBranchesExterieures(tous, { fusions: [], depot: RACINE }).length, tous.length, 'sans table, rien n\'est ôté');
+  // sans le filtre, les commits d'ui-u1 sont relevés « hors tâche » ; avec, aucun
+  const taches = lireTaches(readFileSync(join(RACINE, 'docs/v2/j3/taches.md'), 'utf8'));
+  assert.ok(verifierTaches(taches, tous).violations.some(v => v.regle === 'commit hors tâche' && branche.has(tous.find(c => c.hash.startsWith(v.commit)).hash)));
+  const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
+  const sortie = JSON.parse(c.stdout);
+  assert.ok(!sortie.violations.some(v => v.commit === 'be2281b' || v.regle === 'commit hors tâche'), c.stdout);
+  assert.deepEqual(sortie.excusees.filter(x => x.decision === '129 (b)').map(x => [x.regle, x.commit]), [['fusion', 'be2281b']], c.stdout);
 });
 
 // Décision 139 (f) du J3 (lot R9c) : les exceptions demandées par m4 de contre-r9.md et n5 de contre-r9b.md sont accordées.
