@@ -212,3 +212,36 @@ test('U1-9 : la liste des bulles vues est gardée avec la sauvegarde de la campa
   const S = creerEnregistrement({ memoire: null, nom: 'acte1' });
   assert.equal(S.rencontres(), 0); assert.doesNotThrow(() => S.noterRencontres(3), 'sans mémoire locale : rien, sans erreur');
 });
+
+// (Lot U1c, U1-9, banc) Sur la capture du banc u1-9/detour-04-bulle-objectif (tic 0, 823 × 707), la bulle « Le détour »
+// couvre le coin droit de la pierre, la chose même dont elle parle ; sur detour-06 et detour-18, elle couvre le corps du
+// joueur (son cœur, le chemin que le scalpel vise). La bulle évite donc aussi, sur la toile, les murs (PROPRIO_MUR), le
+// corps (proprio du joueur) et les étiquettes de la toile (etiquettes de modeleHud) quand l'une des six places est libre.
+// Mutations qui doivent faire échouer l'essai : les murs non lus ; le corps non lu ; les étiquettes non lues.
+import { cellule } from '../src/interface/camera.js';
+test('U1-9 : la bulle ne couvre ni un mur, ni le corps, ni une étiquette de la toile, quand une place libre existe (Le détour, tic 1, 823 × 707 et 1400 × 966)', () => {
+  const v = vueDuLieu('detour', 1);
+  const R = creerRencontres({ lieu: 'detour', notions: [] });
+  R.trame(v, 0, {});
+  for (const [L, H] of [[823, 707], [1400, 966]]) {
+    const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+    redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
+    const compter = b => {
+      let murs = 0, corps = 0;
+      for (let y = b.y; y <= b.y + b.h; y += 4) for (let x = b.x; x <= b.x + b.l; x += 4) {
+        const i = cellule(c, x, y);
+        if (i < 0) continue;
+        if (v.proprio[i] === F.PROPRIO_MUR) murs++;
+        else if (v.proprio[i] === F.JOUEUR) corps++;
+      }
+      return { murs, corps };
+    };
+    const b = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }).bulle;
+    assert.deepEqual(compter(b), { murs: 0, corps: 0 }, `${L} × ${H} : la bulle (${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.l)} × ${Math.round(b.h)}) sur la pierre ou le corps`);
+    // une étiquette de la toile posée là où la bulle se met : elle va ailleurs
+    const etiquette = { texte: 'x', x: b.x + b.l / 2, y: b.y + b.h / 2, l: 40, h: 18 };
+    const b2 = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle(), etiquettes: [etiquette] }).bulle;
+    assert.ok(!recouvre(b2, { x: etiquette.x - 20, y: etiquette.y - 9, l: 40, h: 18 }), `${L} × ${H} : la bulle couvre une étiquette de la toile`);
+    assert.deepEqual(compter(b2), { murs: 0, corps: 0 }, `${L} × ${H} : (avec l'étiquette) ni la pierre ni le corps`);
+  }
+});
