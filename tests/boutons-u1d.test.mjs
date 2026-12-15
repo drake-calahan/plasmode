@@ -47,12 +47,14 @@ test('U1-14 : sous u1, chaque bouton de coin porte un signe (18 px) puis un mot 
       assert.deepEqual(signeMot(b), [['signe', signe], ['mot', mot]], `${L} : ${nom} porte « ${signe} » puis « ${mot} »`);
       assert.deepEqual(relever(mot), [], `${nom} : « ${mot} » au lexique`);
     }
-    // en pause : le signe du bouton Pause devient ▶ et son mot « Reprendre » ; le bouton du temps garde sa vitesse
+    // en pause : le signe du bouton Pause devient ▶ et son mot « Jouer » ; le bouton du temps garde sa vitesse
+    // (lot U1e, vu au banc final-2 : « Reprendre » débordait du bouton de 56 px en 823 × 707. Forme de c :
+    //   assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Reprendre']]);)
     // (refondu par le lot U1e, décision 138 c : deux boutons voisins disaient « ▶ Pause » et « ▶ pause ». Forme d'avant :
     //   assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Pause']]);
     //   assert.deepEqual(signeMot(role(document.body, 'vitesse'))[1], ['mot', 'pause']);)
     hud.image(modeleHud({ vue: v, etat: { pause: true }, camera: creerCamera({ largeur: 114, hauteur: 114 }), disposition: d }));
-    assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Reprendre']]);
+    assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Jouer']]);
     assert.equal(role(document.body, 'pause').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(signeMot(role(document.body, 'vitesse'))[1], ['mot', '× 1']);
   }

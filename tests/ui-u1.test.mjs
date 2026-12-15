@@ -118,8 +118,11 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // d'avant : le même objet sans « issue: '' ».)
   // (refondu par le lot U1e, décision 138 c : la condition dit le délai, `issue` ce qu'est un prélèvement. Forme d'avant :
   // condition: 'Garde-le relié après 2 prélèvements', … issue: ''.)
-  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Après chaque prélèvement, relie-le dans la 1:30.',
-    etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
+  // (lot U1e, vu au banc final-2 : le panneau à 193 px passait sous la Menace ; une ligne de condition, une d'issue. Forme
+  // de c : condition: 'Après chaque prélèvement, relie-le dans la 1:30.', issue: 'Un prélèvement : le scalpel coupe ton
+  // chemin le plus passant. Le compte monte à chaque coupe.')
+  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Après un coup, relie-le en 1:30.',
+    etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Prélèvement : un coup de scalpel.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
   // son décompte (2:50) n'est plus dans l'objectif.
   // (Refondu avant le code : la forme d'avant lisait la vraie trame, `const p1 = pan('detour', 3700, true)`. Dans cette
@@ -193,7 +196,8 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   assert.equal(role(o, 'objectif-titre').textContent, 'Objectif');
   assert.equal(role(o, 'objectif-but').textContent, 'Relie le flocon riche');
   // (refondu par le lot U1e, décision 138 c. Forme d'avant : 'Garde-le relié après 2 prélèvements')
-  assert.equal(role(o, 'objectif-condition').textContent, 'Après chaque prélèvement, relie-le dans la 1:30.');
+  // (lot U1e, vu au banc final-2 ; forme de c : 'Après chaque prélèvement, relie-le dans la 1:30.')
+  assert.equal(role(o, 'objectif-condition').textContent, 'Après un coup, relie-le en 1:30.');
   assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 0 sur 2');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).length, 2);
   assert.ok(visible(role(o, 'objectif-barre')));

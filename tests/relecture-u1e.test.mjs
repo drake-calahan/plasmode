@@ -8,7 +8,7 @@
 //   Premier contact : l'Humeur écrite « de − 10 à + 3 » (et non « − 10 → 3 ») et ce qu'elle fait ; le laborantin et la
 //   Vigilance expliqués sur la carte Dévorer ; la carte de fin dit le choix fait ; la bulle Délié se pose sur la part
 //   séparée et dit comment la recoudre ; la ligne du Pont dit ce que fait la Lame.
-//   Partout : les deux boutons du temps diffèrent par le signe et par le mot (« ❚❚ Pause » / « ▶ Reprendre », et
+//   Partout : les deux boutons du temps diffèrent par le signe et par le mot (« ❚❚ Pause » / « ▶ Jouer », et
 //   « ◷ × 1 » pour la vitesse ; avant, « ❚❚ Pause » et « ▶ pause »).
 // Mutations qui doivent faire échouer ces essais : le mot « pause » rendu au bouton du temps ; le signe ▶ gardé à la
 // vitesse ; la condition du Détour sans son délai ; un terme de l'Économie sans son nom ; « grain » rendu à une ligne du
@@ -57,7 +57,8 @@ test('U1e (c) partout : les deux boutons du temps diffèrent par le signe et par
     const d = hud.disposer(L, H, { u1: true });
     const cas = [
       [{}, { choisie: 1, effective: null }, ['❚❚', 'Pause'], ['◷', '× 1']],
-      [{ pause: true }, { choisie: 1, effective: null }, ['▶', 'Reprendre'], ['◷', '× 1']],
+      // (vu au banc final-2 : « Reprendre » débordait du bouton de 56 px ; forme d'avant : ['▶', 'Reprendre'])
+      [{ pause: true }, { choisie: 1, effective: null }, ['▶', 'Jouer'], ['◷', '× 1']],
       [{}, { choisie: 0, effective: null }, ['❚❚', 'Pause'], ['◷', '× 0']],
       [{}, { choisie: 4, effective: null }, ['❚❚', 'Pause'], ['◷', '× 4']],
     ];
@@ -78,8 +79,11 @@ test('U1e (c) Le détour : le panneau Objectif dit ce qu\'est un prélèvement, 
     const v = vueDe('detour', tic), d = disposition(823, 707, { u1: true, j2: true });
     const p = modeleHud({ vue: v, etat: {}, camera: cameraDe(v), disposition: d }).bandeau.panneau;
     assert.equal(p.but, 'Relie le flocon riche');
-    assert.equal(p.condition, 'Après chaque prélèvement, relie-le dans la 1:30.', `tic ${tic}`);
-    assert.equal(p.issue, 'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.', `tic ${tic}`);
+    // (vu au banc final-2 : deux lignes de condition et trois d'issue, le panneau à 193 px sous la Menace. Forme d'avant :
+    //   'Après chaque prélèvement, relie-le dans la 1:30.' ;
+    //   'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.')
+    assert.equal(p.condition, 'Après un coup, relie-le en 1:30.', `tic ${tic}`);
+    assert.equal(p.issue, 'Prélèvement : un coup de scalpel.', `tic ${tic}`);
     assert.match(p.etape, /^Prélèvements : [0-2] sur 2$/);
     for (const t of [p.condition, p.issue]) conforme(t, 'panneau du Détour');
   }
@@ -138,7 +142,9 @@ test('U1e (c) Le détour : chaque cran du Pouls dit ce qu\'il fait et ce qu\'il 
   const v = vueDe('detour', 900), notions = [...LIEUX.detour.notions, ...(LIEUX.detour.aides ?? [])];
   const R = panneauPouls(v, notions).rangees.find(r => r.parametre === 'cran');
   assert.ok(R, 'la rangée du cran');
-  assert.deepEqual(R.crans.map(c => c.effet), ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher']);
+  // (vu au banc final-2, detour-40-pouls : 193 et 177 px pour une colonne de 165. Forme d'avant :
+  //   ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher'])
+  assert.deepEqual(R.crans.map(c => c.effet), ['un chemin : coupé, délié', 'deux chemins tiennent', 'plus de chemins, cher']);
   assert.deepEqual(R.crans.map(c => c.etat), R.crans.map(c => (c.courant ? 'en cours' : '')));
   assert.equal(R.crans.filter(c => c.etat === 'en cours').length, 1);
   for (const c of R.crans) conforme(c.effet, 'effet du cran');
@@ -257,4 +263,16 @@ test('U1e (c) Premier contact : le choix sur Azur suivi de trame en trame, jusqu
   s = creerSuiviAzur();
   vider(); azur(F.SO_VIVANT); suivreAzur(v, s);
   vider(); azur(F.SO_VIVANT); ev(0, F.EVENEMENTS.devore, 2, 3); ev(1, F.EVENEMENTS.organismeMort, 3, 0); assert.equal(suivreAzur(v, s), null);
+});
+
+test('U1e (c) vu au banc final-2 : chaque texte neuf tient sa place en 823 × 707', () => {
+  // Mesures du banc final-2 (Chromium, 14 px) : 6,7 px par signe environ. Le panneau Objectif (262 px, 136 de haut) tient
+  // une ligne de condition et une d'issue de 34 signes au plus ; la colonne d'un cran (165 px), 24 signes ; un bouton de
+  // coin (56 px), un mot de 8 signes au plus (« Lentille » tient, « Reprendre » débordait).
+  for (const t of [A1.OBJECTIFS_PANNEAU.relie.condition, A1.OBJECTIFS_PANNEAU.relie.issue, A1.OBJECTIFS_PANNEAU.rivale.issue]) assert.ok([...t].length <= 34, `une ligne : ${t}`);
+  for (const t of A1.EFFETS_CRANS) assert.ok([...t].length <= 24, `un cran : ${t}`);
+  for (const [nom, [, mot]] of Object.entries(A1.SIGNES_BOUTONS)) assert.ok([...mot].length <= 8, `bouton ${nom} : ${mot}`);
+  // l'Économie à deux lignes d'addition et deux puces : 183 px au banc (detour-43-bulle-delie) ; sa place les tient
+  const d = disposition(823, 707, { u1: true, j2: true });
+  assert.ok(d.places.economie.h >= 184, `place de l'Économie : ${d.places.economie.h} px`);
 });

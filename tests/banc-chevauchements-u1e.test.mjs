@@ -14,6 +14,9 @@ test('U1e (d) : le relevé du banc compte la carte de lecture, la loupe et les c
   for (const role of ['titre', 'fin', 'titre-j2', 'fin-j2', 'fin-acte', 'page-carnet']) assert.ok(m.CARTES_PLEINES.includes(role), `${role} est une carte pleine`);
   assert.doesNotThrow(() => new Function(`return ${m.RELEVE}`), 'RELEVE se lit');
   assert.match(m.RELEVE, /dessus/, 'le relevé dit ce qui est peint au-dessus d\'une carte pleine');
+  // (vu au banc final-2) un texte qui sort de son bouton compte comme coupé : « Reprendre » débordait du bouton de 56 px
+  assert.match(m.RELEVE, /closest\('button'\)/, 'le relevé compare un texte à son bouton');
+  assert.match(m.RELEVE, /deborde: true/, 'le relevé marque le débord');
 });
 
 test('U1e (d) : la carte de lecture sur les panneaux Objectif et Menace (detour-1400-28) est une faute ; une carte pleine ne l\'est que sous ce qui est peint au-dessus d\'elle', async () => {
