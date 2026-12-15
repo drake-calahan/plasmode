@@ -7,7 +7,7 @@
 //                                                          tâche plan) que batteries/plan.json (partie 5 § 7.2) ; sinon code 1
 //   node tools/verif-j3.mjs --verdict <lieu> [relevés…]    la livraison d'un lieu par son outil (tools/verif-<lieu>.mjs
 //                                                          --verdict sur les relevés donnés, ou sur ceux du registre)
-//   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md (les violations de la table EXCEPTIONS_TACHES, décisions 69 f et 74 a, sont rendues à part, dans `excusees`)
+//   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md (les violations de la table EXCEPTIONS_TACHES, décisions 69 f et 74 a, sont rendues à part, dans `excusees` ; les commits des branches de FUSIONS_EXTERIEURES, décision 143 a, ne sont pas lus)
 //   node tools/verif-j3.mjs --registre [--cahier <cahier du J3>]  le registre des critères contre la liste du cahier
 //   node tools/verif-j3.mjs --cahier <cahier du J3> --liste       la liste des critères du cahier (tests/donnees/…tsv)
 //   node tools/verif-j3.mjs --criteres-md                  réécrit docs/v2/j3/criteres.md depuis docs/v2/j3/criteres.json
@@ -301,7 +301,30 @@ export const EXCEPTIONS_TACHES = Object.freeze([
   // dans l'historique) : ces deux entrées sont la trace écrite des exceptions accordées
   Object.freeze({ commit: '8e19753', regle: 'essai refondu après le code', raison: 'R9 : tests/trame-format.test.mjs et tests/trame-j2.test.mjs refondus (codes 40, 41, genre 10) après le code 7f04bdc qui les a rompus ; déclaré (lot-r9.md, écart 6), m4 de contre-r9.md', decision: '139 (f)' }),
   Object.freeze({ commit: '5faa212', regle: 'essai refondu après le code', raison: 'R9b : la scène de tous les champs de tests/etat.test.mjs étendue de travail.contactTenue et travail.contactPression après le code a01f265 qui l\'a rompue ; déclaré (lot-r9b.md, écart 6), n5 de contre-r9b.md', decision: '139 (f)' }),
+  Object.freeze({ commit: 'be2281b', regle: 'fusion', raison: 'fusion d\'ui-u1 (lots U1a à U1e de la passe d\'interface, menés sur leur branche depuis v2, décisions 125 à 128 et 138) dans j3 par le directeur', decision: '129 (b)' }),
 ]);
+
+/**
+ * (décision 143 a du J3) Les branches fusionnées dans j3 et menées hors de son registre des tâches : leurs commits
+ * (fusion^1..fusion^2) ne sont pas lus par J3-111 ; leurs essais, contre-épreuves et relectures sont tenus ailleurs (ui-u1 :
+ * docs/v2/j3/ui-u1/). La fusion elle-même reste lue (et excusée par EXCEPTIONS_TACHES).
+ */
+export const FUSIONS_EXTERIEURES = Object.freeze([
+  Object.freeze({ commit: 'be2281b', branche: 'ui-u1', raison: 'passe d\'interface U1a à U1e, essais, contre-épreuves et relectures neuves dans docs/v2/j3/ui-u1/ ; v2 l\'a reçue en avance rapide (4cd3134)', decision: '143 (a)' }),
+]);
+
+/** Les commits (de lireCommits) sans ceux des branches de `fusions` (fusion^1..fusion^2) ; une fusion absente n'ôte rien. */
+export function sansBranchesExterieures(commits, { fusions = FUSIONS_EXTERIEURES, depot = RACINE } = {}) {
+  const otes = new Set();
+  for (const f of fusions) {
+    const m = commits.find(c => c.hash.startsWith(f.commit) && c.parents > 1);
+    if (!m) continue;
+    const r = git(['rev-list', `${m.hash}^1..${m.hash}^2`], depot);
+    if (r.status !== 0) throw new Error(`git rev-list ${f.commit} : ${r.stderr}`);
+    for (const h of r.stdout.split('\n')) if (h) otes.add(h);
+  }
+  return commits.filter(c => !otes.has(c.hash));
+}
 
 // un commit de code touche un fichier hors de docs/ ; ses essais sont sous tests/ ; le reste (src/, tools/, .github/,
 // essais/, fichiers de la racine) est son code
@@ -449,7 +472,7 @@ function principal() {
     console.log(v.sortie);
     process.exitCode = v.code === 0 ? 0 : 1;
   } else if (a.includes('--taches')) {
-    const r = verifierTaches(lireRegistreTaches(), lireCommits({ base: val('--base', BASE_J3) }), { final: a.includes('--final') });
+    const r = verifierTaches(lireRegistreTaches(), sansBranchesExterieures(lireCommits({ base: val('--base', BASE_J3) })), { final: a.includes('--final') });
     console.log(JSON.stringify(r, null, 1));
     process.exitCode = r.ok ? 0 : 1;
   } else if (a.includes('--liste')) {
