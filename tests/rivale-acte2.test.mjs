@@ -90,7 +90,9 @@ test('J3-88 (rivale) : à l\'acte II, la feuille dit l\'Humeur, le Pacte, le Fro
   // (correction avant le code : la ligne de la proposition passe sous Pourquoi, plus large que Vu en paysage, pour tenir
   // les 200 px. Forme d'avant : « f.vu, ['Lichen · 6 cellules', `Humeur + 3 · Pacte ${duree(4800)}`, 'Elle propose un
   // Troc · encore 18 s'] » et « f.pourquoi, ['Elle prépare : Appel', 'Front commun : …', 'Ses besoins : …'] »)
-  assert.deepEqual(f.vu, ['Lichen · 6 cellules', `Humeur + 3 · Pacte ${duree(4800)}`]);
+  // (refondu par le lot I4c, décision 141 d : la grammaire U1, la situation en mots d'abord, puis les chiffres ;
+  // tests/feuilles-u1-acte2.test.mjs. Forme d'avant : « f.vu, ['Lichen · 6 cellules', `Humeur + 3 · Pacte ${duree(4800)}`] »)
+  assert.deepEqual(f.vu, ['Lichen : en Pacte avec toi', '6 cellules · Humeur + 3 · au plus + 5', `Pacte : encore ${duree(4800)}`]);
   assert.deepEqual(f.pourquoi, ['Elle propose un Troc · encore 18 s', 'Elle prépare : Appel', 'Front commun : ta part 0,42 / seuil 0,50', 'Ses besoins : S en manque · P en prend']);
   assert.deepEqual(texteDecisions(f), ['morsure', 'troc', 'tribut', 'pacte', 'fusionner']);
   assert.deepEqual(f.decisions.map(d => d.texte), ['Morsure', 'Troc', 'Tribut', 'Pacte', 'Fusionner']);
@@ -104,11 +106,13 @@ test('J3-88 (rivale) : à l\'acte II, la feuille dit l\'Humeur, le Pacte, le Fro
   // sans Pacte, ni Front commun actif, ni proposition, ni besoin en jeu : les lignes se taisent
   const nu = [0, -1, -1, 0, 500, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, -1];
   const g = feuilleDe(vueRivale({ relations: [nu], humeur: -2, intentions: [] }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: TOUTES });
-  assert.deepEqual(g.vu, ['Lichen · 6 cellules', 'Humeur − 2']);
+  // (refondu par le lot I4c. Forme d'avant : « g.vu, ['Lichen · 6 cellules', 'Humeur − 2'] »)
+  assert.deepEqual(g.vu, ['Lichen : ta rivale', '6 cellules · Humeur − 2 · au plus + 5']);
   assert.deepEqual(g.pourquoi, ['Elle prépare : Appel', 'Ses besoins : S n\'en veut pas · P n\'en veut pas']);
   // un Pacte rompu
   const rompu = [...nu]; rompu[F.RL_PACTE_ROMPU] = 900;
-  assert.deepEqual(feuilleDe(vueRivale({ relations: [rompu] }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: TOUTES }).vu[1], `Humeur + 3 · Pacte rompu ${duree(300)}`);
+  // (refondu par le lot I4c. Forme d'avant : « ….vu[1], `Humeur + 3 · Pacte rompu ${duree(300)}` »)
+  assert.deepEqual(feuilleDe(vueRivale({ relations: [rompu] }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: TOUTES }).vu, ['Lichen : Pacte rompu', '6 cellules · Humeur + 3 · au plus + 5', `Pacte rompu : encore ${duree(300)}`]);
   // l'Humeur vient du champ 23, comme au J2 (la colonne RL_HUMEUR la répète)
   // l'acte I (champ 39 à 0) : la feuille du J2, sans les boutons de l'acte II
   const a1 = feuilleDe(vueRivale({ relations: null }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: TOUTES });
@@ -175,7 +179,11 @@ const inactifs = f => f.decisions.filter(d => d.inactif).map(d => (d.k === undef
 test('J3-88 (Troc) : la feuille de Troc à chaque étape dit les chiffres de leurs champs ; sans contact, « pas de contact » et boutons grisés', () => {
   const v = vueRivale(), o = { notions: TOUTES };
   const f1 = feuilleDe(v, troc(1), o);
-  assert.deepEqual(f1.vu, ['Troc avec Lichen · étape 1 sur 5', 'Quel nutriment donnes-tu ?']);
+  // (refondu par le lot I4c, décision 141 d : la question ou l'issue d'abord, l'étape ensuite, à chaque étape ci-dessous.
+  // Forme d'avant : l'étape d'abord, « f1.vu, ['Troc avec Lichen · étape 1 sur 5', 'Quel nutriment donnes-tu ?'] », et
+  // de même pour f2, f3, f4, f5, f5ok, f5r ; « f.vu[1], 'pas de contact' » sans contact ; « f.vu, ['Tribut à Lichen',
+  // 'Que lui donnes-tu ?'] » pour le Tribut)
+  assert.deepEqual(f1.vu, ['Quel nutriment donnes-tu ?', 'Troc avec Lichen · étape 1 sur 5']);
   assert.deepEqual(noms(f1), ['donne 0', 'donne 1']);
   // (correction avant le code : le besoin de la rivale reste sous Pourquoi, le bouton ne porte que ton trésor, pour tenir
   // les 200 px (deux boutons à aperçu de 228 px laissaient 21 px à Vu). Forme d'avant : « [['S', 'à toi 40 · elle en
@@ -183,12 +191,12 @@ test('J3-88 (Troc) : la feuille de Troc à chaque étape dit les chiffres de leu
   assert.deepEqual(f1.decisions.map(d => [d.texte, d.apercu]), [['S', 'à toi 40'], ['P', 'à toi 12']]);
   assert.deepEqual(f1.pourquoi, ['Ses besoins : S en manque · P en prend']);
   const f2 = feuilleDe(v, troc(2, { k1: 0 }), o);
-  assert.deepEqual(f2.vu, ['Troc avec Lichen · étape 2 sur 5', 'Tu donnes S : combien ?']);
+  assert.deepEqual(f2.vu, ['Tu donnes S : combien ?', 'Troc avec Lichen · étape 2 sur 5']);
   assert.deepEqual(noms(f2), ['retour', 'montant 0', 'montant 1', 'montant 2']);
   assert.deepEqual(f2.decisions.map(d => d.texte), ['‹', '20', '40', '80']);
   assert.deepEqual(inactifs(f2), ['montant 2'], '80 > 40 S');
   const f3 = feuilleDe(v, troc(3, { k1: 0, montant: 20 }), o);
-  assert.deepEqual(f3.vu, ['Troc avec Lichen · étape 3 sur 5', 'Tu donnes 20 S : que demandes-tu ?']);
+  assert.deepEqual(f3.vu, ['Tu donnes 20 S : que demandes-tu ?', 'Troc avec Lichen · étape 3 sur 5']);
   assert.deepEqual(noms(f3), ['retour', 'demande 1']);
   assert.equal(f3.decisions[1].apercu, 'elle en prend');
   const f3p = feuilleDe(v, troc(3, { k1: 1, montant: 20 }), o);
@@ -196,29 +204,29 @@ test('J3-88 (Troc) : la feuille de Troc à chaque étape dit les chiffres de leu
   // étape 4 : y du champ 45 et l'Humeur du champ 31 ; en calcul tant que le champ 45 ne porte pas ce Troc
   const v4 = vueRivale({ j2: { additionFantome: [0, 0, 0, 0, 0, 0, 0, 2] }, j3: { apercuActe: [F.COMMANDES.traiter, 2, 0, 20, 1, 7, 0, 0] } });
   const f4 = feuilleDe(v4, troc(4, { k1: 0, montant: 20, k2: 1 }), o);
-  assert.deepEqual(f4.vu, ['Troc avec Lichen · étape 4 sur 5', 'Tu donnes 20 S, tu reçois 7 P']);
+  assert.deepEqual(f4.vu, ['Tu donnes 20 S, tu reçois 7 P', 'Troc avec Lichen · étape 4 sur 5']);
   assert.deepEqual(f4.pourquoi, ['Humeur + 2']);
   assert.deepEqual(noms(f4), ['retour']);
-  assert.deepEqual(feuilleDe(v, troc(4, { k1: 0, montant: 20, k2: 1 }), o).vu[1], 'Tu donnes 20 S, tu reçois … P');
+  assert.deepEqual(feuilleDe(v, troc(4, { k1: 0, montant: 20, k2: 1 }), o).vu[0], 'Tu donnes 20 S, tu reçois … P');
   const v4r = vueRivale({ j3: { apercuActe: [F.COMMANDES.traiter, 2, 0, 20, 1, 0, 0, 22] } });
   assert.deepEqual(feuilleDe(v4r, troc(4, { k1: 0, montant: 20, k2: 1 }), o).pourquoi, ['Humeur ± 0', 'Refus prévu : Troc refusé']);
   assert.deepEqual(feuilleDe(v4, troc(4, { k1: 0, montant: 20, k2: 1, avant: 9 }), o).pourquoi, ['Humeur + 2', 'avant : 9 P']);
   // étape 5 : envoyé, puis l'issue
   const f5 = feuilleDe(v, troc(5, { k1: 0, montant: 20, k2: 1, y: 7, issue: null }), o);
-  assert.deepEqual(f5.vu, ['Troc avec Lichen · envoyé', 'Tu donnes 20 S, tu reçois 7 P']);
+  assert.deepEqual(f5.vu, ['Tu donnes 20 S, tu reçois 7 P', 'Troc avec Lichen · envoyé']);
   assert.deepEqual(noms(f5), []);
   const f5ok = feuilleDe(v, troc(5, { k1: 0, montant: 20, k2: 1, y: 7, issue: { genre: 'troc' } }), o);
-  assert.deepEqual(f5ok.vu, ['Troc avec Lichen · fait', 'Tu as donné 20 S, tu as reçu 7 P']);
+  assert.deepEqual(f5ok.vu, ['Tu as donné 20 S, tu as reçu 7 P', 'Troc avec Lichen · fait']);
   assert.deepEqual(f5ok.pourquoi, ['Humeur + 3']);
   const f5r = feuilleDe(v, troc(5, { k1: 0, montant: 20, k2: 1, y: 7, issue: { genre: 'refus', raison: 21 } }), o);
-  assert.deepEqual(f5r.vu, ['Troc avec Lichen · refusé', 'Refus : y changé']);
+  assert.deepEqual(f5r.vu, ['Refus : y changé', 'Troc avec Lichen · refusé']);
   assert.deepEqual(noms(f5r), ['refaire']);
   assert.equal(f5r.decisions[0].texte, 'Refaire');
   // sans contact : la feuille le dit, ses boutons sont grisés
   const vs = vueRivale({ carte: CARTE_SANS_CONTACT });
   for (const [e, plus] of [[1, {}], [2, { k1: 0 }], [3, { k1: 0, montant: 20 }]]) {
     const f = feuilleDe(vs, troc(e, plus), o);
-    assert.equal(f.vu[1], 'pas de contact', `étape ${e}`);
+    assert.equal(f.vu[0], 'Pas de contact avec Lichen', `étape ${e}`);
     assert.ok(f.decisions.filter(d => d.nom !== 'retour').every(d => d.inactif), `étape ${e} : boutons grisés`);
   }
   // les textes passent le lexique, les feuilles tiennent 200 et 344 px
@@ -230,7 +238,7 @@ test('J3-88 (Troc) : la feuille de Troc à chaque étape dit les chiffres de leu
 
 test('J3-88 (Tribut) : un bouton par nutriment en jeu et par montant, grisé au-delà du trésor ; [Confirmer] grisé selon le champ 45', () => {
   const v = vueRivale(), f = feuilleDe(v, { genre: 'tribut', org: 2, leve: false, puces: [] }, { notions: TOUTES });
-  assert.deepEqual(f.vu, ['Tribut à Lichen', 'Que lui donnes-tu ?']);
+  assert.deepEqual(f.vu, ['Que donnes-tu à Lichen ?', 'Tribut à Lichen']);
   assert.deepEqual(f.pourquoi, ['Ton trésor : 40 S · 12 P', 'Ses besoins : S en manque · P en prend']);
   assert.deepEqual(noms(f), [0, 1, 2, 3, 4, 5].map(k => `tributMontant ${k}`));
   assert.deepEqual(f.decisions.map(d => d.texte), ['20 S', '40 S', '80 S', '20 P', '40 P', '80 P']);
