@@ -512,6 +512,23 @@ function candidatsActesII(monde, o, liste) {
         c.unCoup = b.g; liste.push(c);
       }
     }
+    // Tribut : un par k1, sans condition d'Humeur ; ΔR = 3·h − v_J(k1)·x, h = min(⌊v_R(k1)·x/20⌋ ; ce qui reste de la
+    // ronde), 0 au moins ; le x de plus grand ΔR (le plus petit à égalité) ; acte 11 + k1
+    if (notionOuverte(monde, 'tribut')) {
+      const libre = PLAFOND_RONDE - R.etatJ2.donsRonde;
+      for (let k1 = 0; k1 < monde.K; k1++) {
+        let b = null;
+        for (const x of TAILLES_TROC) {
+          if (Tj[k1] < x || Tr[k1] + x > plafondCoeur(monde, R, k1, hr)) continue;
+          const h = Math.max(0, Math.min(Math.floor(vR[k1] * x / PAR_HUMEUR), libre));
+          const g = C.prixHumeur * h - vJ[k1] * x;
+          if (b === null || g > b.g) b = { x, g };
+        }
+        if (b === null) continue;
+        const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'tribut', k1, x: b.x }, null, 11 + k1);
+        c.unCoup = b.g; liste.push(c);
+      }
+    }
   }
 }
 
