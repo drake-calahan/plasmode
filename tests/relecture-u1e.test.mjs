@@ -82,8 +82,10 @@ test('U1e (c) Le détour : le panneau Objectif dit ce qu\'est un prélèvement, 
     // (vu au banc final-2 : deux lignes de condition et trois d'issue, le panneau à 193 px sous la Menace. Forme d'avant :
     //   'Après chaque prélèvement, relie-le dans la 1:30.' ;
     //   'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.')
-    assert.equal(p.condition, 'Après un coup, relie-le en 1:30.', `tic ${tic}`);
-    assert.equal(p.issue, 'Prélèvement : un coup de scalpel.', `tic ${tic}`);
+    // (vu au banc final-2 en 1400 × 966 : à 19 px dans 262 px, une ligne tient 29 signes ; « Après un coup, relie-le en
+    // 1:30. » et « Prélèvement : un coup de scalpel. » y passaient sur deux lignes, sous la Menace. Formes d'avant celles-ci)
+    assert.equal(p.condition, 'Coupé : relie-le en 1:30.', `tic ${tic}`);
+    assert.equal(p.issue, 'Prélèvement : une coupe.', `tic ${tic}`);
     assert.match(p.etape, /^Prélèvements : [0-2] sur 2$/);
     for (const t of [p.condition, p.issue]) conforme(t, 'panneau du Détour');
   }
@@ -267,9 +269,10 @@ test('U1e (c) Premier contact : le choix sur Azur suivi de trame en trame, jusqu
 
 test('U1e (c) vu au banc final-2 : chaque texte neuf tient sa place en 823 × 707', () => {
   // Mesures du banc final-2 (Chromium, 14 px) : 6,7 px par signe environ. Le panneau Objectif (262 px, 136 de haut) tient
-  // une ligne de condition et une d'issue de 34 signes au plus ; la colonne d'un cran (165 px), 24 signes ; un bouton de
+  // une ligne de condition et une d'issue de 34 signes au plus en 823 × 707, de 29 en 1400 × 966 (19 px dans 262 px) :
+  // 27 au plus pour garder une marge ; la colonne d'un cran (165 px), 24 signes ; un bouton de
   // coin (56 px), un mot de 8 signes au plus (« Lentille » tient, « Reprendre » débordait).
-  for (const t of [A1.OBJECTIFS_PANNEAU.relie.condition, A1.OBJECTIFS_PANNEAU.relie.issue, A1.OBJECTIFS_PANNEAU.rivale.issue]) assert.ok([...t].length <= 34, `une ligne : ${t}`);
+  for (const t of [A1.OBJECTIFS_PANNEAU.relie.condition, A1.OBJECTIFS_PANNEAU.relie.issue, A1.OBJECTIFS_PANNEAU.rivale.issue]) assert.ok([...t].length <= 27, `une ligne : ${t}`);
   for (const t of A1.EFFETS_CRANS) assert.ok([...t].length <= 24, `un cran : ${t}`);
   for (const [nom, [, mot]] of Object.entries(A1.SIGNES_BOUTONS)) assert.ok([...mot].length <= 8, `bouton ${nom} : ${mot}`);
   // l'Économie à deux lignes d'addition et deux puces : 183 px au banc (detour-43-bulle-delie) ; sa place les tient
