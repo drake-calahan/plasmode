@@ -1591,11 +1591,25 @@ function aireCouverte(x, y, l, h, q) {
   const a = Math.min(x + l, q.x + q.l) - Math.max(x, q.x), b = Math.min(y + h, q.y + q.h) - Math.max(y, q.y);
   return a > 0 && b > 0 ? a * b : 0;
 }
-// ce que couvre la bulle posée en (x, y) : le point (×100), les panneaux fixes, les étiquettes de la toile (centrées), et
-// sur la toile les murs et le corps du joueur (chaque relevé compte PAS_BULLE² px²)
-function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera) {
+// (banc d'u1c, Premier contact) la largeur que prend vraiment le panneau Économie : ancré à droite (style.right), il
+// s'élargit vers la gauche pour sa plus longue ligne (7,4 px par signe à 14 px × e comme hauteurBulle ; le surplus à
+// 18 px ; la jauge du trésor 6 + 96 × e ; la puce Délié, « ◌ » compris, padding 10 + 10 et bord 1 + 1), plus son padding
+// (12 + 12 × e) et son bord ; au moins sa place `l`
+const longueur = t => (typeof t === 'string' ? t.length : 0);
+function largeurEconomie(ec, e, l) {
+  if (!ec) return l;
+  const s = 7.4 * e;
+  let w = longueur(ec.surplus) * s * 18 / 14;
+  w = Math.max(w, longueur(ec.addition) * s, longueur(ec.appels) * s + 40 * e);
+  if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + 6 + 96 * e);
+  if (ec.puces && ec.puces.delie) w = Math.max(w, (2 + longueur(ec.puces.delie)) * s + 22);
+  return Math.max(l, w + 24 * e + 2);
+}
+// ce que couvre la bulle posée en (x, y) : le point (×100), les panneaux fixes (l'Économie à sa largeur vraie, `Eco`), les
+// étiquettes de la toile (centrées), et sur la toile les murs et le corps du joueur (chaque relevé compte PAS_BULLE² px²)
+function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco = null) {
   let couvre = aireCouverte(x, y, l, h, { x: p.x - 12 * e, y: p.y - 12 * e, l: 24 * e, h: 24 * e }) * 100;
-  for (let j = 0; j < PLACES_BULLE.length; j++) { const q = P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q); }
+  for (let j = 0; j < PLACES_BULLE.length; j++) { const q = Eco !== null && PLACES_BULLE[j] === 'economie' ? Eco : P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q); }
   for (let j = 0; j < etiquettes.length; j++) {
     const q = etiquettes[j], a = Math.min(x + l, q.x + q.l / 2) - Math.max(x, q.x - q.l / 2), b = Math.min(y + h, q.y + q.h / 2) - Math.max(y, q.y - q.h / 2);
     if (a > 0 && b > 0) couvre += a * b;
@@ -1620,7 +1634,7 @@ function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera) {
   }
   return couvre;
 }
-export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE) {
+export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null) {
   const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e;
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e);
   const meme = o.id === bulle.id && o.l === l && o.h === h, x0 = o.x, y0 = o.y;
@@ -1632,9 +1646,16 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
     return o;
   }
   const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, o.p, 0.5);
+  // (banc d'u1c) l'Économie à la largeur que ses lignes lui donnent (economie : le modèle du panneau, bandeau().economie)
+  let Eco = null;
+  if (P.economie) {
+    Eco = o.economie ??= { x: 0, y: 0, l: 0, h: 0 };
+    const E = P.economie, w = largeurEconomie(economie, e, E.l);
+    Eco.x = E.x + E.l - w; Eco.y = E.y; Eco.l = w; Eco.h = E.h;
+  }
   let mx = 0, my = 0, pire = Infinity;
   // la place d'avant, gardée si elle reste libre
-  if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera) === 0) { pire = 0; mx = x0; my = y0; }
+  if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco) === 0) { pire = 0; mx = x0; my = y0; }
   for (let n = 0; n < ECARTS_BULLE.length && pire > 0; n++) {
     const ecart = ECARTS_BULLE[n] * e;
     for (let k = 0; k < COTES_BULLE.length; k++) {
@@ -1642,7 +1663,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
       let x = sx > 0 ? p.x + (sy === 0 ? ecart : 0.6 * ecart) : p.x - (sy === 0 ? ecart : 0.6 * ecart) - l;
       let y = sy < 0 ? p.y - ecart - h : sy > 0 ? p.y + ecart : p.y - h / 2;
       x = Math.max(marge, Math.min(L - marge - l, x)); y = Math.max(marge, Math.min(H - marge - h, y));
-      const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera);
+      const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco);
       if (couvre < pire) { pire = couvre; mx = x; my = y; }
       if (couvre === 0) break;
     }
@@ -1705,7 +1726,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   }
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes) : null;
+  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.acte2 == null ? m.bandeau.economie : null) : null;
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
