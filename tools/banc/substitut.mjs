@@ -4,7 +4,10 @@
 // Étapes (&etape=…), chacune sous 2 minutes :
 //   reference   la partie de référence et son joueur, 3 600 tics : à chaque 600 tics (6 instants), 60 images enchaînées
 //               (pas de peau, composition, attente de la carte, surcouche 2D, HUD : __v2.chronoImage, publiés à part ;
-//               « force » refait surcouche et HUD à chaque image, « page » comme la boucle de la page) ;
+//               « force » refait surcouche et HUD à chaque image, « page » comme la boucle de la page ; depuis le lot
+//               U1d, m5 de contre-u1d.md, le modèle du HUD est fait dans la surcouche (avantTrace) : son coût passe de
+//               « hud » à « surcouche », le total « surcoucheHud » et l'image ne changent pas de sens, et les relevés
+//               « surcouche » et « hud » d'avant et d'après U1d ne se comparent pas tels quels) ;
 //               la pire de ces « secondes » (60 images, après 90 images de chauffe) est la pire seconde échantillonnée
 //   eveil       Éveil joué par le scripté d'Éveil, 4 800 tics (au-delà de la victoire), 8 instants : la moyenne
 //   temoin      la v1 (v1.html) au niveau 7, trois organismes, ses 40 premières secondes : à 5, 10, … 40 s de jeu, 60 fois

@@ -47,6 +47,24 @@ function partsDeFin(profil) {
   return Array.from(s, v => Math.round(1000 * v));
 }
 export const AUTOMATES_PAGE = Object.freeze(['inerte', 'minimal', 'eveil', 'joueur', 'scripte', 'expert', 'novice', 'ecran']);
+/**
+ * (Lot U1e du J3, décision 138 a) Ce que l'écran d'un lieu sait de ses données dès le tic 0, que la trame ne porte pas
+ * avant leur annonce : `{ menaces }`, les menaces datées, chacune `{ genre, annonce, effet }` (tics) — les scalpels du
+ * Détour (observateur `scalpel` : ses tics d'annonce et de prélèvement). La lampe du laborantin n'est pas datée (elle
+ * s'annonce à la fin d'une ronde selon la Vigilance) : aucune. La page la passe au modèle du HUD (`lieuEcran`), comme les
+ * notions du lieu ; l'écran ne lit pas la logique. Gelé ; sans lieu, aucune menace.
+ * (décision 138 b) Et `azur` : `{ x, y }`, la cellule de départ d'Azur (la rivale de souche 2 du lieu, `rivales[k].depart`),
+ * où l'écran la montre et la nomme tant qu'aucune de ses cellules n'est révélée ; null sans elle.
+ */
+export function ecranDuLieu(lieu) {
+  const o = lieu && lieu.observateur, menaces = [];
+  if (o && o.type === 'scalpel' && Array.isArray(o.annonces) && Array.isArray(o.prelevements)) {
+    for (let k = 0; k < o.annonces.length && k < o.prelevements.length; k++) menaces.push(Object.freeze({ genre: 'scalpel', annonce: o.annonces[k], effet: o.prelevements[k] }));
+  }
+  const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
+  const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
+  return Object.freeze({ menaces: Object.freeze(menaces), azur });
+}
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);
 /** Le budget du fantôme par image, au moins (ms, D8 amendée). */
@@ -218,12 +236,13 @@ export function creerSeance({
     stats: () => stats,
     /**
      * La carte de titre du lieu courant (textes/campagne.js) ; (lot I5-dédale) `notions` : les notions et les aides du lieu
-     * (ses données), que l'aide des gestes lit (textes/acte2.js, aideGestes).
+     * (ses données), que l'aide des gestes lit (textes/acte2.js, aideGestes) ; (lot U1d, U1-14) `pioche` : le lieu a une
+     * pioche (son champ `pioche`), que l'aide lit aussi.
      */
     carteTitre() {
       const r = c.rang, d = lieux[LIEUX_CAMPAGNE[r]] ?? {};
       const notions = [...(Array.isArray(d.notions) ? d.notions : []), ...(Array.isArray(d.aides) ? d.aides : [])];
-      return { rang: r, lieu: CAMPAGNE[r].lieu, titre: titreLieu(r), question: CAMPAGNE[r].question, page: pageDuLieu(r, portePage()), boutons: ['commencer'], notions };
+      return { rang: r, lieu: CAMPAGNE[r].lieu, titre: titreLieu(r), question: CAMPAGNE[r].question, page: pageDuLieu(r, portePage()), boutons: ['commencer'], notions, pioche: d.pioche === true };
     },
     commencer() { if (etat === 'titre') etat = 'jeu'; },
     /** 'fantome', 'pioche' ou null. */

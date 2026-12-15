@@ -9,6 +9,7 @@ import { TYPES } from '../src/logique/structures/types.js';
 import { DEBORDEMENTS as DEBORDEMENTS_STRUCTURES } from '../src/logique/structures/etat.js';
 
 // Extrait du tableau du § 3.5 : numéro, champ, puis les colonnes Type, Taille (octets) et Décalage, telles qu'écrites.
+// refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) : les lignes 14 à 19 portent l'errata de la décision ; forme d'avant, telle qu'écrite au § 3.5 du J1 : « | 14 | Objectif | Int32 × 4 | 16 | 1 740 + 55N | », « | 15 | Structures visibles | Int32 × 5 | 1 280 | 1 756 + 55N | », « | 16 | Tronçons épais | Float32 × 6 | 6 144 | 3 036 + 55N | », « | 17 | Événements du tic | Int32 × 4 | 512 | 9 180 + 55N | », « | 18 | Lignes du bilan | Float32 × 24 | 96 | 9 692 + 55N | », « | 19 | Concentration | Float32 | 4·N | 9 788 + 55N | »
 const TABLEAU_35 = `
 | 1 | En-tête | Uint32 × 5 | 20 | 0 |
 | 2 | Cellules | Float32 × 4 | 16·N | 20 |
@@ -23,12 +24,12 @@ const TABLEAU_35 = `
 | 11 | Cœurs | Float32 × 12 | 192 | 1 456 + 55N |
 | 12 | Bilan du pouls | Float32 × 21 | 84 | 1 648 + 55N |
 | 13 | Délié | Int32 ; Float32 | 8 | 1 732 + 55N |
-| 14 | Objectif | Int32 × 4 | 16 | 1 740 + 55N |
-| 15 | Structures visibles | Int32 × 5 | 1 280 | 1 756 + 55N |
-| 16 | Tronçons épais | Float32 × 6 | 6 144 | 3 036 + 55N |
-| 17 | Événements du tic | Int32 × 4 | 512 | 9 180 + 55N |
-| 18 | Lignes du bilan | Float32 × 24 | 96 | 9 692 + 55N |
-| 19 | Concentration | Float32 | 4·N | 9 788 + 55N |
+| 14 | Objectif | Int32 × 6 | 24 | 1 740 + 55N |
+| 15 | Structures visibles | Int32 × 5 | 1 280 | 1 764 + 55N |
+| 16 | Tronçons épais | Float32 × 6 | 6 144 | 3 044 + 55N |
+| 17 | Événements du tic | Int32 × 4 | 512 | 9 188 + 55N |
+| 18 | Lignes du bilan | Float32 × 24 | 96 | 9 700 + 55N |
+| 19 | Concentration | Float32 | 4·N | 9 796 + 55N |
 `;
 
 // « 20 + 16N », « 16·N », « 1 236 + 55N », « N » → [a, b], pour a + b·N.
@@ -105,10 +106,14 @@ function comparer(lignes, W, H, titres) {
     assert.equal(p0, c.decalage + c.longueur, `${nom} : les parties remplissent le champ`);
     fin = c.decalage + c.longueur;
   }
-  if (n === 19) assert.equal(fin, 9788 + 59 * N, `maille ${W} × ${H} : les 19 champs du J1 finissent à 59·N + 9 788, où commence le champ 20`);
-  else if (n === 35) assert.equal(fin, 13812 + 63 * N, `maille ${W} × ${H} : les 35 champs du J2 finissent à 63·N + 13 812, où commence le champ 36`);
-  else if (n === 38) assert.equal(fin, 14964 + 76 * N, `maille ${W} × ${H} : les 38 champs finissent à 76·N + 14 964, où commence le champ 39`);
-  else if (n === 45) assert.equal(fin, 17412 + 78 * N, `maille ${W} × ${H} : les 45 champs finissent à 78·N + 17 412, où commence le champ 46`);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « if (n === 19) assert.equal(fin, 9788 + 59 * N, `maille ${W} × ${H} : les 19 champs du J1 finissent à 59·N + 9 788, où commence le champ 20`); »
+  if (n === 19) assert.equal(fin, 9796 + 59 * N, `maille ${W} × ${H} : les 19 champs du J1 finissent à 59·N + 9 796, où commence le champ 20`);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « else if (n === 35) assert.equal(fin, 13812 + 63 * N, `maille ${W} × ${H} : les 35 champs du J2 finissent à 63·N + 13 812, où commence le champ 36`); »
+  else if (n === 35) assert.equal(fin, 13820 + 63 * N, `maille ${W} × ${H} : les 35 champs du J2 finissent à 63·N + 13 820, où commence le champ 36`);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « else if (n === 38) assert.equal(fin, 14964 + 76 * N, `maille ${W} × ${H} : les 38 champs finissent à 76·N + 14 964, où commence le champ 39`); »
+  else if (n === 38) assert.equal(fin, 14972 + 76 * N, `maille ${W} × ${H} : les 38 champs finissent à 76·N + 14 972, où commence le champ 39`);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « else if (n === 45) assert.equal(fin, 17412 + 78 * N, `maille ${W} × ${H} : les 45 champs finissent à 78·N + 17 412, où commence le champ 46`); »
+  else if (n === 45) assert.equal(fin, 17420 + 78 * N, `maille ${W} × ${H} : les 45 champs finissent à 78·N + 17 420, où commence le champ 46`);
   else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 46`);
 }
 
@@ -126,20 +131,26 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
     // gardent leurs 63·N + 13 812 octets, où commence le champ 36 ; la trame fait 76·N + 14 580 octets avec les champs 36
     // à 38. Forme d'avant : « assert.equal(d.taille, 63 * N + 13812, …) » et « assert.equal(F.tailleTrame(104, 104),
     // 695220, 'Éveil : 695 220 octets') »
-    assert.equal(d.champs[35].decalage, 63 * N + 13812, `maille ${W} × ${H} : les champs du J2 font 63·N + 13 812 octets`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[35].decalage, 63 * N + 13812, `maille ${W} × ${H} : les champs du J2 font 63·N + 13 812 octets`); »
+    assert.equal(d.champs[35].decalage, 63 * N + 13820, `maille ${W} × ${H} : les champs du J2 font 63·N + 13 820 octets`);
     // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.taille, 76 * N + 14580, `maille … : 76·N + 14 580 octets`) »
     // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.taille, 76 * N + 14964, `maille … : 76·N + 14 964 octets`) »
-    assert.equal(d.champs[38].decalage, 76 * N + 14964, `maille ${W} × ${H} : le champ 39 commence à 76·N + 14 964 (85 d)`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[38].decalage, 76 * N + 14964, `maille ${W} × ${H} : le champ 39 commence à 76·N + 14 964 (85 d)`); »
+    assert.equal(d.champs[38].decalage, 76 * N + 14972, `maille ${W} × ${H} : le champ 39 commence à 76·N + 14 972 (85 d)`);
     // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17412, `maille … : 78·N + 17 412 octets`) »
-    assert.equal(d.champs[45].decalage, 78 * N + 17412, `maille ${W} × ${H} : le champ 46 commence à 78·N + 17 412 (92 e)`);
-    assert.equal(d.taille, 78 * N + 17424, `maille ${W} × ${H} : 78·N + 17 424 octets`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[45].decalage, 78 * N + 17412, `maille ${W} × ${H} : le champ 46 commence à 78·N + 17 412 (92 e)`); »
+    assert.equal(d.champs[45].decalage, 78 * N + 17420, `maille ${W} × ${H} : le champ 46 commence à 78·N + 17 420 (92 e)`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `maille ${W} × ${H} : 78·N + 17 424 octets`); »
+    assert.equal(d.taille, 78 * N + 17432, `maille ${W} × ${H} : 78·N + 17 432 octets`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
-  assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2'); »
+  assert.equal(F.disposition(104, 104).champs[35].decalage, 695228, 'Éveil : 695 228 octets pour les champs du J2');
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 836596, 'Éveil : 836 596 octets') »
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 836980, 'Éveil : 836 980 octets') »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861060, 'Éveil : 861 060 octets') »
-  assert.equal(F.tailleTrame(104, 104), 861072, 'Éveil : 861 072 octets');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861072, 'Éveil : 861 072 octets'); »
+  assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets');
   // La lecture du tableau elle-même : une expression mal écrite est refusée, pas lue de travers.
   assert.deepEqual(expression('1 236 + 55N'), [1236, 55]);
   assert.deepEqual(expression('N'), [0, 1]);
@@ -152,7 +163,8 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     entete: ['Uint32', 1, 5], cellules: ['Float32', N, 4], proprio: ['Uint8', N, 1], structure: ['Uint8', N, 1],
     veines: ['Float32', N, 8], revele: ['Uint8', N, 1], resteSol: ['Float32', N, 1], gisements: ['Float32', 32, 7],
     taches: ['Int16', 32, 5], epingles: ['Int32', 6, 5], jetons: ['Int32', 1, 25], coeurs: ['Float32', 4, 12],
-    bilan: ['Float32', 3, 7], delieN: ['Int32', 1, 1], delieX: ['Float32', 1, 1], objectif: ['Int32', 1, 4],
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « bilan: ['Float32', 3, 7], delieN: ['Int32', 1, 1], delieX: ['Float32', 1, 1], objectif: ['Int32', 1, 4], »
+    bilan: ['Float32', 3, 7], delieN: ['Int32', 1, 1], delieX: ['Float32', 1, 1], objectif: ['Int32', 1, 6],
     structures: ['Int32', 64, 5], troncons: ['Float32', 256, 6], evenements: ['Int32', 32, 4], lignes: ['Float32', 3, 8],
     phi: ['Float32', N, 1],
     // refondu au J2 : les parties des champs 20 à 35 suivent (cahier du jalon 2, § 3.5 ; tests/trame-j2.test.mjs)

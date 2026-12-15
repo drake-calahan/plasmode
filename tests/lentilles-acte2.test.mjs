@@ -241,8 +241,12 @@ test('lot I4 : l\'épingle d\'un Troc proposé porte la pastille « Troc » et s
     [[2, 'trocPropose', 'Troc · 18 s', true], [2, 'raid', 'Raid dans 10 s', false]]);
   for (const e of s.epinglesRivales) assert.equal(relever(e.texte).length, 0, decrireManques(e.texte, relever(e.texte)));
   // le marqueur de menace : le raid et son décompte (durée jusqu'à tEffet), puis « Raid en cours »
-  assert.deepEqual(marqueurMenace(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })), { genre: 'raid', texte: 'Raid · 0:18' });
-  assert.deepEqual(marqueurMenace(vueRivale({ tic: 800, intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })), { genre: 'raid', texte: 'Raid en cours' });
+  // (fusion d'ui-u1, décision 129 b) le marqueur porte aussi le mot, le titre et la ligne du panneau Menace d'U1 (U1a,
+  // U1-4). Forme d'avant : « …780]] })), { genre: 'raid', texte: 'Raid · 0:18' }); » et « …, { genre: 'raid', texte: 'Raid en cours' }); »
+  assert.deepEqual(marqueurMenace(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })),
+    { genre: 'raid', texte: 'Raid · 0:18', mot: 'Menace', titre: 'Raid · 0:18', ligne: '', reste: 0 });
+  assert.deepEqual(marqueurMenace(vueRivale({ tic: 800, intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })),
+    { genre: 'raid', texte: 'Raid en cours', mot: 'Menace', titre: 'Raid en cours', ligne: '', reste: 0 });
   assert.equal(marqueurMenace(vueRivale({ intentions: [[2, F.GENRES_INTENTION.trocPropose, 6, 2, 1, 780]] })), null, 'un Troc proposé n\'est pas une menace');
   // la feuille de la rivale et celle de l'épingle du raid nomment l'action (ACTIONS 9 à 11). (Correction avant le code :
   // la feuille de la rivale lit l'action préparée au champ 25 (feuilles, colonne 5), pas à l'épingle du champ 24 ; forme

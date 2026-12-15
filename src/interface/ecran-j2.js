@@ -14,9 +14,9 @@
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
-import { couchesJ2, couchesActe2, largeurTexte } from './lentilles.js';
+import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE, AIDE_TITRE } from './textes/acte1.js';
+import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS, CHOIX_AZUR } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II } from './textes/acte2.js';
@@ -35,6 +35,9 @@ export function carteFinLieuModele(carte) {
   const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
   const l = ligneIssue(CAMPAGNE[carte.rang]?.lieu, carte.cause);
   if (l !== null) lignes.push(l);
+  // (lot U1e, décision 138 c) Premier contact : le choix fait sur Azur (carte.choix, choixAzur de vue-ecran.js, que la page
+  // lit dans la dernière trame) ; les autres lieux gardent leurs lignes
+  if (CAMPAGNE[carte.rang]?.lieu === 'contact' && CHOIX_AZUR[carte.choix]) lignes.push(CHOIX_AZUR[carte.choix]);
   return { titre, lignes };
 }
 /**
@@ -87,6 +90,16 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     return b;
   };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
+  // (lot U1d, U1-14) un bouton de coin : sous u1, deux enfants (signe, 18 px ; mot, 14 px) et la classe u1b ; sinon son texte
+  const signeMot = (b, u1, [signe, mot], avant) => {
+    const cle = u1 ? `${signe}|${mot}` : `|${avant}`;
+    if (b.signeMotJ2 === cle) return;
+    b.signeMotJ2 = cle;
+    b.className = u1 ? `${b.className.replace(/ u1b\b/g, '')} u1b` : b.className.replace(/ u1b\b/g, '');
+    if (!u1) { b.textContent = avant; return; }
+    b.textContent = '';
+    creer('span', 'signe', null, b).textContent = signe; creer('span', 'mot', null, b).textContent = mot;
+  };
   const px = n => `${Math.round(n)}px`;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
@@ -101,6 +114,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
   hud.insertBefore(toile, hud.firstChild && hud.firstChild.nextSibling ? hud.firstChild.nextSibling : null);
   const menace = creer('div', 'place menace', 'menace', hud);
+  // (lot U1a, U1-4) le panneau Menace de la disposition u1 : mot d'en-tête, titre, ligne (montés quand u1 est posé ; le
+  // marqueur d'une ligne d'avant les remplace par son texte hors de u1)
+  const menaceMot = creer('span', 'kicker', 'menace-kicker'), menaceTitre = creer('span', 'titre', 'menace-titre'), menaceLigne = creer('span', 'ligne', 'menace-ligne');
   const pouls = bouton('place coin pouls', 'pouls', hud, texteBouton('pouls'), () => controle.bouton('pouls'));
   pouls.setAttribute('data-role', 'pouls');
   const lame = bouton('place coin lame', 'lame', hud, texteBouton('lame'), () => controle.bouton('lame'));
@@ -110,6 +126,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const decisions = creer('section', 'decision', 'decisions', feuille || hud);
   creer('h3', null, null, decisions).textContent = ETIQUETTES.decision;
   const listeDecisions = creer('div', null, null, decisions);
+  // (lot U1c, U1-11 ; maquette contact-2-merci-823) l'entête de la feuille en cartes (Traiter sous u1), en tête de la
+  // feuille : son titre (« Le cœur d'Azur ne tient plus · 0:18 ») et, le temps arrêté, « Temps arrêté : choisis »
+  const entete = creer('div', 'entete', 'feuille-entete', null);
+  if (feuille) feuille.insertBefore(entete, feuille.firstChild);
+  const enteteTitre = creer('span', 'titre', 'feuille-titre', entete), enteteArret = creer('span', 'arret', 'feuille-arret', entete);
+  entete.hidden = true;
   // le panneau Pouls
   const panneau = creer('div', 'place feuille', 'panneau-pouls', hud);
   const crans = creer('div', null, 'crans', hud);
@@ -176,16 +198,21 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
 
-  function disposer(largeur, hauteur) {
-    d = disposition(largeur, hauteur, { j2: true });
+  function disposer(largeur, hauteur, { u1 = false } = {}) {
+    d = disposition(largeur, hauteur, { j2: true, u1 });
     const P = d.places;
     if (P.menace) placer(menace, P.menace);
+    const classeMenace = d.u1 ? 'place menace u1' : 'place menace';
+    if (menace.className !== classeMenace) menace.className = classeMenace;
     if (P.pouls) placer(pouls, P.pouls);
     if (P.lame) placer(lame, P.lame);
+    // (lot U1d, U1-14) sous u1, un signe et un mot ; sinon le mot seul, comme avant
+    signeMot(pouls, d.u1, SIGNES_BOUTONS.pouls, texteBouton('pouls')); signeMot(lame, d.u1, SIGNES_BOUTONS.lame, texteBouton('lame'));
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
     if (duHud.objectif) placer(duHud.objectif, P.objectif);
     // (119 c) le bouton du carnet : 112 × 48, aligné à droite de l'objectif, sous la ligne des refus (top 96, 16 px)
-    const o = P.objectif;
+    // (lot U1a, U1-2) dans la disposition u1, l'objectif est à gauche : le bouton passe sous la colonne de droite
+    const o = d.u1 ? P.alterne : P.objectif;
     placeCarnet.x = o.x + o.l - 112; placeCarnet.y = o.y + o.h + 28; placeCarnet.l = 112; placeCarnet.h = 48;
     placer(carnetPage, placeCarnet);
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
@@ -217,11 +244,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     for (const s of segments) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
     ctx.stroke();
   }
+  // (lot U1a, U1-1) la police et la hauteur des étiquettes à l'échelle de l'écran (refaites quand la disposition change)
   // (lot I4) `ton` : la couleur du texte (le ton d'alerte du Front commun), COULEURS.texte sinon
+  let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
   function etiquette(t, x, y, ton = COULEURS.texte) {
-    const l = largeurTexte(t);
-    ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
-    ctx.fillStyle = ton; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+    if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
+    const l = Math.round(largeurTexte(t) * d.e);
+    ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
+    ctx.fillStyle = ton; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
   }
   function dessiner(vue, camera, etat, solidite, besoins, traces) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
@@ -294,7 +324,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (lot I4, J3-87) le Front commun d'une rivale en contact, en 14 px au-dessus du contact ; alerte au ton de la menace
     if (S2.frontCommun) etiquette(S2.frontCommun.texte, S2.frontCommun.x, S2.frontCommun.y, S2.frontCommun.alerte ? COULEURS.menace : COULEURS.texte);
-    optionsCouches.solidite = solidite;
+    optionsCouches.solidite = solidite; optionsCouches.echelle = d.e;
     const C = couchesJ2(vue, etat, camera, optionsCouches);
     for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
     if (C.solidite) {
@@ -304,11 +334,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       for (const a of C.solidite.autres) etiquette(a.nom, a.x, a.y);
       if (C.solidite.fragilite) etiquette(C.solidite.fragilite, L / 2, d.places.carnet ? d.places.carnet.y - 14 : H - 80);
     }
-    for (const m of C.menaces) {
-      ctx.strokeStyle = COULEURS.menace; ctx.lineWidth = 2; ctx.setLineDash(TIRETS);
-      for (const c of m.cellules) { const r = Math.max(10, 3 * c.l); ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); ctx.stroke(); }
-      if (m.texte && m.cellules.length) etiquette(m.texte, m.cellules[0].x, m.cellules[0].y - Math.max(10, 3 * m.cellules[0].l) - 12);
-    }
+    // (lot U1a, U1-4) les menaces : cercles de 30 px × e au moins, liserés noirs, tirets rouges, plaque « ✂ Scalpel 2:59 »
+    for (const m of C.menaces) tracerMenace(ctx, m, d.e, largeurTexte);
     for (const e of C.epinglesRivales) {
       ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
       // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
@@ -356,7 +383,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
     montrer(menace, !!m.menace);
-    if (m.menace) { texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre); }
+    if (m.menace && d.u1) {
+      // (lot U1a, U1-4) le panneau Menace : mot, titre (le temps qui reste, lu par resteMenace comme la toile) et ligne
+      if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }
+      texte(menaceMot, m.menace.mot); texte(menaceTitre, m.menace.titre); texte(menaceLigne, m.menace.ligne); montrer(menaceLigne, !!m.menace.ligne);
+      attribut(menace, 'data-genre', m.menace.genre);
+    } else if (m.menace) {
+      if (menaceMot.parentNode === menace) menace.texteJ2 = undefined;
+      texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre);
+    }
     // Pouls et Lame
     const B = m.boutons ?? BOUTONS_AUCUN;
     montrer(pouls, B.pouls); montrer(lame, B.lame);
@@ -379,6 +414,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
     // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes, 3 au portrait
     if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : D.length > 3 ? '2' : '0');
+    // (lot U1c, U1-11) la feuille en cartes : data-cartes, et son entête
+    const enCartes = !!(m.feuille && m.feuille.cartes);
+    if (duHud.feuille) attribut(duHud.feuille, 'data-cartes', enCartes ? '1' : '0');
+    montrer(entete, enCartes);
+    if (enCartes) { texte(enteteTitre, m.feuille.titre); texte(enteteArret, m.feuille.arret); montrer(enteteArret, m.feuille.arret !== null); }
     // (lot I4, § 3.3) la feuille de Troc garde [‹] sous le fantôme en attente (T4)
     montrer(decisions, (D.length > 0 || ap !== null) && (!m.fantome || (m.feuille !== null && m.feuille.genre === 'troc')));
     // le panneau Pouls
@@ -386,20 +426,29 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);
     if (rangees.length) {
       // les places des crans ne changent qu'avec la disposition ou les rangées présentes
+      // (lot U1d, U1-12) la place du panneau : celle de la feuille, ou au-dessus de la cible d'une menace (m.pouls.place,
+      // placePouls de hud.js : le panneau ne se pose plus sur la lampe)
+      const pp = m.pouls.place || d.places.feuille;
       ouvrir(cleCrans);
-      poser(cleCrans, d);
+      poser(cleCrans, d); poser(cleCrans, pp.x); poser(cleCrans, pp.y); poser(cleCrans, pp.l); poser(cleCrans, pp.h);
       for (let k = 0; k < rangees.length; k++) {
         const R = rangees[k];
         poser(cleCrans, R.parametre);
-        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, !!R.crans[j].courant); }
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, !!R.crans[j].courant); }
       }
       if (fermer(cleCrans)) {
         presentes.length = 0;
         for (const r of rangees) presentes.push(r.parametre);
         const enfants = [];
-        for (const c of cransPouls(d, presentes)) {
+        placer(panneau, pp);
+        for (const c of cransPouls(d, presentes, pp)) {
           const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
+          // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
+          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
+          // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
+          if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = cr.effet;
+          if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = cr.etat;
           b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
           placer(b, c); enfants.push(b);
         }
@@ -561,7 +610,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const boutons = creer('div', 'boutons');
     if (sauvegarde) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.reprendre());
     bouton(null, 'commencer', boutons, ETIQUETTES.commencer, () => A.commencer());
-    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions));
+    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions, t.pioche === true));
     const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
     cacher(); montrer(titre, true); montree = 'titre';
@@ -591,11 +640,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
    * (Décision 93 a du J2) L'aide des gestes : « Les gestes », une ligne par geste de AIDE_GESTES (dans son ordre), et
    * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache). (Lot I5-dédale)
    * `notions` : celles du lieu (carteTitre().notions) ; un geste de l'acte II s'ajoute quand sa notion est ouverte (aideGestes).
+   * (Lot U1d, U1-14) Les gestes de l'acte I aussi suivent les notions ; `pioche` (carteTitre().pioche) ajoute la pioche.
    */
-  function montrerAide(retour = cacher, notions = []) {
+  function montrerAide(retour = cacher, notions = [], pioche = false) {
     const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
     const lignes = creer('div', 'lignes');
-    for (const [cle, t] of aideGestes(notions)) {
+    for (const [cle, t] of aideGestes(notions, { pioche })) {
       const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = t;
       l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
     }

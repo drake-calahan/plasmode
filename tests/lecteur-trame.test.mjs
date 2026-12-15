@@ -91,7 +91,8 @@ test('lecteur : aller-retour fabrique → lecteur, champ par champ', () => {
   assert.deepEqual([...v.bilan], [15, 2, 0.5, -1, 11.5, 0.25, -0.125, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual([...v.lignes], [1, 2, 3, 4, 5, 6, 7, 8, ...Array(8).fill(0), 0, 0, 0, 0, 0, 0, 0, 9.5]);
   assert.equal(v.delieN, 2); assert.equal(v.delieX, 4.75);
-  assert.deepEqual([...v.objectif], [1, 2, 3, 4800]);
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.deepEqual([...v.objectif], [1, 2, 3, 4800]); »
+  assert.deepEqual([...v.objectif], [1, 2, 3, 4800, -1, -1]);
   assert.deepEqual(ligne(v.structures, 0, 5), [4, 16, 2, 2, 1 + 2 * 9]);
   assert.deepEqual(ligne(v.structures, 1, 5), [1, 5, 1, 2, 6]);
   for (let r = 2; r < 64; r++) assert.equal(v.structures[5 * r], -1);
@@ -110,7 +111,8 @@ test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur
   // refondu à la tâche I1b du J3 (décision 82 d : le champ 38 gagne les colonnes RE_EQ_0 à RE_EQ_2, 32 × 9 Float32, 1 152 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 76 * n + 14580, '… au lot C2 du J3 : 76·N + 14 580') »
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 76 * n + 14964, … ; à I1b : 76·N + 14 964') »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(t.byteLength, 78 * n + 17412, … ; à I2 : 78·N + 17 412') »
-  assert.equal(t.byteLength, 78 * n + 17424, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(t.byteLength, 78 * n + 17424, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424'); »
+  assert.equal(t.byteLength, 78 * n + 17432, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788 ; au lot C2 du J3 : 76·N + 14 580 ; à I1b : 76·N + 14 964 ; à I2 : 78·N + 17 412 ; à I2b : 78·N + 17 424 ; au lot U1a : 78·N + 17 432');
   assert.deepEqual([0, 4, 8, 12, 16].map(a => o.getUint32(a, true)), [125, 2, W, H, 10]);
   const i = id(2, 3);
   assert.equal(o.getFloat32(20 + 16 * i + 4, true), f32(0.5 + 2 / 16), 'sat de (2, 3)');
@@ -136,12 +138,18 @@ test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur
   assert.equal(o.getInt32(1732 + 55 * n, true), 2, 'délié : n');
   assert.equal(o.getFloat32(1736 + 55 * n, true), 4.75, 'délié : x');
   assert.equal(o.getInt32(1740 + 55 * n + 12, true), 4800, 'objectif : fin');
-  assert.equal(o.getInt32(1756 + 55 * n + 4, true), 16, 'structure 0 : Artère');
-  assert.equal(o.getInt32(1756 + 55 * n + 20 + 16, true), 6, 'structure 1 : état');
-  assert.equal(o.getFloat32(3036 + 55 * n + 20, true), 2, 'tronçon 0 : classe');
-  assert.equal(o.getInt32(9180 + 55 * n + 16 + 4, true), 1, 'événement 1 : a1');
-  assert.equal(o.getFloat32(9692 + 55 * n + 4 * 23, true), 9.5, 'lignes : L7 de M');
-  assert.equal(o.getFloat32(9788 + 55 * n + 4 * id(6, 4), true), f32(0.25 + 6 / 32), 'phi de (6, 4)');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getInt32(1756 + 55 * n + 4, true), 16, 'structure 0 : Artère'); »
+  assert.equal(o.getInt32(1764 + 55 * n + 4, true), 16, 'structure 0 : Artère');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getInt32(1756 + 55 * n + 20 + 16, true), 6, 'structure 1 : état'); »
+  assert.equal(o.getInt32(1764 + 55 * n + 20 + 16, true), 6, 'structure 1 : état');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getFloat32(3036 + 55 * n + 20, true), 2, 'tronçon 0 : classe'); »
+  assert.equal(o.getFloat32(3044 + 55 * n + 20, true), 2, 'tronçon 0 : classe');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getInt32(9180 + 55 * n + 16 + 4, true), 1, 'événement 1 : a1'); »
+  assert.equal(o.getInt32(9188 + 55 * n + 16 + 4, true), 1, 'événement 1 : a1');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getFloat32(9692 + 55 * n + 4 * 23, true), 9.5, 'lignes : L7 de M'); »
+  assert.equal(o.getFloat32(9700 + 55 * n + 4 * 23, true), 9.5, 'lignes : L7 de M');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(o.getFloat32(9788 + 55 * n + 4 * id(6, 4), true), f32(0.25 + 6 / 32), 'phi de (6, 4)'); »
+  assert.equal(o.getFloat32(9796 + 55 * n + 4 * id(6, 4), true), f32(0.25 + 6 / 32), 'phi de (6, 4)');
 });
 
 test('fabrique : description refusée', () => {
@@ -178,7 +186,8 @@ test('lecteur : une vue par tampon, trois au plus, recâblée sur son tampon', (
     'autodigestion'],
     'les champs de la vue (§ 3.7 du J1, § 3.5 du J2, § 5.4 de la partie 1 du J3, § 3.1 du J3), et N');
   const n = 24, longueurs = { cellules: 4 * n, proprio: n, structure: n, veines: 8 * n, revele: n, resteSol: n, gisements: 224, taches: 160,
-    epingles: 30, jetons: 25, coeurs: 48, bilan: 21, objectif: 4, structures: 320, troncons: 1536, evenements: 128, lignes: 24, phi: n };
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « epingles: 30, jetons: 25, coeurs: 48, bilan: 21, objectif: 4, structures: 320, troncons: 1536, evenements: 128, lignes: 24, phi: n }; »
+    epingles: 30, jetons: 25, coeurs: 48, bilan: 21, objectif: 6, structures: 320, troncons: 1536, evenements: 128, lignes: 24, phi: n };
   const types = { cellules: Float32Array, proprio: Uint8Array, structure: Uint8Array, veines: Float32Array, revele: Uint8Array, resteSol: Float32Array,
     gisements: Float32Array, taches: Int16Array, epingles: Int32Array, jetons: Int32Array, coeurs: Float32Array, bilan: Float32Array,
     objectif: Int32Array, structures: Int32Array, troncons: Float32Array, evenements: Int32Array, lignes: Float32Array, phi: Float32Array };

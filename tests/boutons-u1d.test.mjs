@@ -1,0 +1,106 @@
+// PLASMODE v2 — lot U1d du J3, U1-14 (audit de l'interface, § 3.4 M3 et § 5 tâche 14 ; maquettes detour-1-debut-823,
+// contact-1-azur-823) : chaque bouton de coin porte un signe (18 px) et un mot (14 px) sous la disposition u1 :
+// « ⊕ Zoom », « ⊖ Zoom », « ❚❚ Pause », « ▶ × 1 », « ♥ Pouls », « ◎ Lentille », « ⟋ Lame ». L'aide des gestes filtre aussi
+// les gestes de l'acte I par les notions du lieu : l'aide d'Éveil n'a ni Morsure ni Lame (ni Pouls, ni pioche).
+// Ce qu'un essai qui passerait à tort laisserait passer : un bouton sans son mot (le signe seul, comme « ❚❚ » d'avant) ;
+// un mot hors de son élément (la taille ne se lirait pas) ; l'aide d'Éveil avec la Morsure ; l'aide de La lampe sans la
+// pioche (La lampe en a une) ; une notion de l'acte II qui ne s'ajouterait plus.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
+import { relever } from './aides/lexique.mjs';
+import { creerHud, modeleHud, STYLE } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerCamera } from '../src/interface/camera.js';
+import { trameEveil } from './aides/eveil-trame.mjs';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { aideGestes } from '../src/interface/textes/acte2.js';
+import { AIDE_GESTES } from '../src/interface/textes/acte1.js';
+import { creerSeance } from '../src/jeu/page.js';
+import { LIEUX_ACTE_I } from '../src/jeu/campagne.js';
+
+const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
+const LIEUX = Object.fromEntries([...LIEUX_ACTE_I, 'dedale'].map(n => [n, lire(n)]));
+const ouvertes = l => [...l.notions, ...(l.aides ?? [])];
+
+// les signes et les mots des maquettes (detour-1-debut-823.html, contact-1-azur-823.html)
+// (refondu par le lot U1e, décision 138 c : le bouton du temps porte l'horloge ◷, plus le signe ▶ du bouton Pause en pause.
+// Forme d'avant : vitesse: ['▶', '× 1'].)
+const ATTENDUS = {
+  lentille: ['◎', 'Lentille'], plus: ['⊕', 'Zoom'], moins: ['⊖', 'Zoom'], pause: ['❚❚', 'Pause'], vitesse: ['◷', '× 1'],
+  pouls: ['♥', 'Pouls'], lame: ['⟋', 'Lame'],
+};
+const signeMot = b => b.children.filter(c => c.tagName === 'SPAN').map(c => [c.className, c.textContent]);
+
+test('U1-14 : sous u1, chaque bouton de coin porte un signe (18 px) puis un mot (14 px) ; hors de u1, le texte d\'avant', () => {
+  for (const [L, H] of [[823, 707], [1400, 966]]) {
+    const document = creerDocument(), controle = { bouton: () => true };
+    const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    const d = hud.disposer(L, H, { u1: true }); ecran.disposer(L, H, { u1: true });
+    const v = creerLecteur().lire(trameEveil());
+    hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 114, hauteur: 114 }), disposition: d, vitesse: { choisie: 1, effective: null } }));
+    ecran.image({ boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+    for (const [nom, [signe, mot]] of Object.entries(ATTENDUS)) {
+      const b = role(document.body, nom);
+      assert.ok(b, `${L} : le bouton ${nom}`);
+      assert.deepEqual(signeMot(b), [['signe', signe], ['mot', mot]], `${L} : ${nom} porte « ${signe} » puis « ${mot} »`);
+      assert.deepEqual(relever(mot), [], `${nom} : « ${mot} » au lexique`);
+    }
+    // en pause : le signe du bouton Pause devient ▶ et son mot « Jouer » ; le bouton du temps garde sa vitesse
+    // (lot U1e, vu au banc final-2 : « Reprendre » débordait du bouton de 56 px en 823 × 707. Forme de c :
+    //   assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Reprendre']]);)
+    // (refondu par le lot U1e, décision 138 c : deux boutons voisins disaient « ▶ Pause » et « ▶ pause ». Forme d'avant :
+    //   assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Pause']]);
+    //   assert.deepEqual(signeMot(role(document.body, 'vitesse'))[1], ['mot', 'pause']);)
+    hud.image(modeleHud({ vue: v, etat: { pause: true }, camera: creerCamera({ largeur: 114, hauteur: 114 }), disposition: d }));
+    assert.deepEqual(signeMot(role(document.body, 'pause')), [['signe', '▶'], ['mot', 'Jouer']]);
+    assert.equal(role(document.body, 'pause').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(signeMot(role(document.body, 'vitesse'))[1], ['mot', '× 1']);
+  }
+  // la feuille de style : le signe à --t-gros (18 px à l'échelle), le mot à --t (14 px), l'un sous l'autre
+  for (const r of ['.hud .u1b .signe { display: block; font-size: var(--t-gros, 18px); line-height: 1; }',
+    '.hud .u1b .mot { display: block; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); white-space: pre-line; }']) assert.ok(STYLE.includes(r), `STYLE porte : ${r}`);
+  // hors de u1 : les boutons d'avant (texte seul)
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const d = hud.disposer(823, 707); const v = creerLecteur().lire(trameEveil());
+  hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 114, hauteur: 114 }), disposition: d }));
+  assert.equal(role(document.body, 'lentille').textContent, 'Lentille');
+  assert.equal(role(document.body, 'pause').textContent, '❚❚');
+  assert.equal(role(document.body, 'plus').textContent, '+');
+  assert.equal(signeMot(role(document.body, 'lentille')).length, 0);
+});
+
+test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — Éveil n\'a ni Morsure ni Lame', () => {
+  const cles = (l, o) => aideGestes(ouvertes(l), o).map(([c]) => c);
+  // Éveil : l'Appel (et l'Appel sur un flocon), la feuille, la lecture ; ni Morsure, ni Lame, ni Pouls, ni pioche
+  assert.deepEqual(cles(LIEUX.eveil, { pioche: LIEUX.eveil.pioche }), ['appel', 'appelFlocon', 'feuille', 'lire']);
+  // Le détour : le Pouls (cran) s'ajoute ; ni Morsure ni Lame
+  assert.deepEqual(cles(LIEUX.detour, { pioche: LIEUX.detour.pioche }), ['appel', 'appelFlocon', 'feuille', 'pouls', 'lire']);
+  // Premier contact : la Morsure et la Lame (coupe) s'ajoutent ; pas de pioche
+  assert.deepEqual(cles(LIEUX.contact, { pioche: LIEUX.contact.pioche }), ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'lire']);
+  // La lampe : la pioche (lampe.json : "pioche": true)
+  assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), Object.keys(AIDE_GESTES));
+  // le dédale : tout l'acte I, puis les gestes de l'acte II ouverts
+  assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin']);
+  // la carte de titre de la séance dit si le lieu a une pioche
+  for (const nom of ['eveil', 'lampe']) {
+    const t = creerSeance({ lieux: LIEUX, lieu: nom, titre: true }).carteTitre();
+    assert.equal(t.pioche, LIEUX[nom].pioche === true, `${nom} : carteTitre().pioche`);
+  }
+  // le DOM : [Gestes] de la carte de titre d'Éveil ouvre une aide sans Morsure ni Lame
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707, { u1: true }); ecran.disposer(823, 707, { u1: true });
+  const t = creerSeance({ lieux: LIEUX, lieu: 'eveil', titre: true }).carteTitre();
+  ecran.titre(t);
+  const gestes = chercher(document.body, e => e.getAttribute && e.getAttribute('data-nom') === 'gestes')[0];
+  assert.ok(gestes, '[Gestes]');
+  gestes.declencher('click');
+  const aide = role(document.body, 'aide-gestes');
+  assert.ok(aide && visible(aide), 'l\'aide montrée');
+  const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste').map(e => e.textContent);
+  assert.equal(lignes.length, 4, lignes.join(' | '));
+  assert.ok(!lignes.some(l => /Morsure|Lame|pioche|carte/.test(l)), `ni Morsure, ni Lame, ni pioche : ${lignes.join(' | ')}`);
+});

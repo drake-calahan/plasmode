@@ -244,10 +244,15 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
 });
 
 test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion est ouverte, et seulement alors', () => {
-  assert.deepEqual(aideGestes([]), Object.entries(AIDE_GESTES), 'sans notion de l\'acte II : l\'aide de l\'acte I, inchangée');
-  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), Object.entries(AIDE_GESTES));
+  // (refondu au lot U1d, U1-14 : l'aide filtre aussi l'acte I par les notions du lieu, audit § 3.4 M3 ; formes d'avant :
+  //     assert.deepEqual(aideGestes([]), Object.entries(AIDE_GESTES), 'sans notion de l\'acte II : l\'aide de l\'acte I, inchangée');
+  //     assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), Object.entries(AIDE_GESTES));
+  //     const a = aideGestes(ouvertes);)
+  const de = (...cles) => cles.map(c => [c, AIDE_GESTES[c]]);
+  assert.deepEqual(aideGestes([]), de('feuille', 'lire'), 'sans notion : la feuille et la lecture, toujours ouvertes');
+  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), de('appel', 'appelFlocon', 'feuille', 'pouls', 'lire'));
   const ouvertes = [...dedale.notions, ...dedale.aides];
-  const a = aideGestes(ouvertes);
+  const a = aideGestes(ouvertes, { pioche: dedale.pioche });
   // (refondu au lot L2-5, décision 119 g : les aides de vouer, par la notion citerne, et de [Nourrir d'abord], par la
   // notion soin, proposées au directeur, s'ajoutent après Déplacer le cœur ; forme d'avant :
   //     assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur]]);)

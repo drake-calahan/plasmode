@@ -55,7 +55,7 @@ import { APARTES, CONSEILS, LIGNES_PAGE } from './textes/eveil.js';
 import {
   GENRES, GENRES_ANNONCE, GENRES_INTENTION, TYPES_STRUCTURE, ST_NUMERO, ST_TYPE, ST_ETAT, ST_LARGEUR, ST_LIGNES, TB_APERCU_CRAN, sursisDe,
 } from './lecteur-trame.js';
-import { structuresAutres, observateurDe } from './vue-ecran.js';
+import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
@@ -336,6 +336,8 @@ const etatVu = si => Object.freeze({ etat: si });
  * au champ 15), la fin de la première lampe (son annonce finie au champ 26).
  */
 export const ANCRAGES_ACTE_I = Object.freeze({
+  // (lot U1b, U1-6 ; décision 125 c) le conseil du tic 0 du Détour, à la première trame du lieu
+  'detour.debut': Object.freeze({ debut: true }),
   'detour.annonce.aparte': evenement(E.annonce, a1 => a1 === GENRES_ANNONCE.prelevement),
   'detour.annonce.conseil': evenement(E.annonce, a1 => a1 === GENRES_ANNONCE.prelevement),
   'detour.affame': evenement(E.coeurAffame),
@@ -357,6 +359,7 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   'detour.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'detour.gagne': evenement(E.lieuGagne),
   'detour.perdu': evenement(E.lieuPerdu),
+  'contact.debut': Object.freeze({ debut: true }),
   'contact.noue.aparte': evenement(E.contactNoue),
   'contact.noue.conseil': evenement(E.contactNoue),
   // **Choix** : « sur toi », le télégraphe d'une Morsure d'une rivale
@@ -393,14 +396,28 @@ export const ANCRAGES_ACTE_I = Object.freeze({
 });
 
 /**
- * Les grandeurs des conseils lues dans la trame par défaut : e2, l'écart des veines du Franc au Calme (aperçus du champ
+ * Les grandeurs des conseils lues dans la trame par défaut : scalpel, le temps qui reste au prélèvement annoncé (lot U1b) ; e2, l'écart des veines du Franc au Calme (aperçus du champ
  * 29, celui que le panneau Pouls affiche au Calme ; **proposé au directeur**) ; r80 et r60 (le fantôme de rendre) ne sont
  * pas dans la trame : null, et le conseil qui les montre attend que la page les passe (`grandeurs`) ; la page les prend
  * de jeu/partie.js, grandeursRetracter (décision 57, proposition B).
  */
 export function grandeursTrame(vue) {
   const T = vue.tableauBord, e2 = T[TB_APERCU_CRAN + 1] - T[TB_APERCU_CRAN];
-  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null };
+  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue) };
+}
+// (Lot U1b, U1-6) La grandeur `scalpel` : le temps (tics) qui reste au premier prélèvement annoncé et pas encore fini du
+// champ 26, lu par resteMenace comme le panneau Menace et la toile (une seule heure à l'écran) ; null sans annonce. La
+// ligne est écrite une fois, à l'instant où elle entre dans la file (Choix : le texte ne suit pas le décompte pendant
+// ses 6 s ; rapport du lot u1b).
+const travailScalpel = {};
+function resteScalpel(vue) {
+  if (!vue.annonces || !vue.observateur) return null;
+  const o = observateurDe(vue, travailScalpel);
+  for (let k = 0; k < o.n; k++) {
+    const a = o.annonces[k];
+    if (a.genre === GENRES_ANNONCE.prelevement && a.etat !== 2) return resteMenace(a, vue.tic);
+  }
+  return null;
 }
 
 /**
@@ -415,6 +432,10 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
   return carnetDeLignes(LIGNES_ACTE_I.filter(l => l.lieu === lieu), ANCRAGES_ACTE_I, grandeurs);
 }
 
+// (Lot U1b, U1-6) Les grandeurs qu'une ligne affichée suit tant qu'elle est à l'écran : `scalpel`, le temps qui reste au
+// prélèvement annoncé (le banc montrait « Dans 3:00 » quand le panneau Menace disait 2:52).
+const VIVANTES = Object.freeze(['scalpel']);
+
 // (Lot I5-dédale) Le corps du carnet d'un lieu, commun aux deux actes : les lignes du lieu, leurs ancrages, la lecture des
 // grandeurs ; `pages` (facultatif) : les ancrages des pages du carnet par jour (ANCRAGES_PAGES_ACTE_II), dont le premier
 // événement ouvre la page (`page()`).
@@ -426,11 +447,22 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   // organisme) ; la première sort la ligne `<lieu>.succession` (décision 74 b, par ANCRAGES_ACTE_I)
   const successions = [];
   let premiere = true, courante = null;
+  // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, VIVANTES) : sa définition et la
+  // dernière seconde écrite ; son texte est relu à chaque trame, réécrit seulement quand la seconde change
+  let couranteDef = null, couranteSeconde = -1, derniereVue = null;
+  // le texte d'une ligne vivante relu dans la dernière trame lue (à sa sortie, même entre deux trames, et à chaque trame)
+  function relire() {
+    if (courante === null || couranteDef === null || derniereVue === null) return;
+    const v = grandeurs(derniereVue), s = v !== null && Number.isFinite(v.scalpel) ? Math.floor(v.scalpel / 10) : -1;
+    if (s >= 0 && s !== couranteSeconde) { couranteSeconde = s; courante.texte = texteLigne(couranteDef, v); }
+  }
   const prete = (l, g) => l.structures.every(t => puces.has(t)) && l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
   function montrer(temps) {
     if (courante !== null || file.length === 0) return;
     const l = file.shift();
     courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
+    couranteDef = l.def.grandeurs.some(n => VIVANTES.includes(n)) ? l.def : null; couranteSeconde = -1;
+    relire();
     historique.push(courante);
   }
   function avancer(temps) {
@@ -443,6 +475,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     return courante;
   }
   function trame(vue, temps, ecran = {}) {
+    derniereVue = vue;
     avancer(temps);
     ctx.notions = Array.isArray(ecran?.notions) ? ecran.notions : [];
     const V = vue.evenements;
@@ -481,9 +514,12 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
       const l = attente[k];
       if (!prete(l, g)) { k++; continue; }
       attente.splice(k, 1);
-      file.push({ id: l.id, voix: l.voix, texte: texteLigne(l, g) });
+      file.push({ id: l.id, voix: l.voix, texte: texteLigne(l, g), def: l });
     }
     montrer(temps);
+    // (lot U1b, U1-6) la ligne qui montre le temps du scalpel le suit tant qu'elle est à l'écran (le panneau Menace et elle
+    // disent la même heure) ; la grandeur absente (l'annonce finie), le texte reste le dernier écrit
+    relire();
   }
   return {
     trame, avancer,

@@ -28,16 +28,21 @@ test('champ 46 (décision 92 e) : autodigestion, Float32 × 3 à 78·N + 17 412 
     const d = F.disposition(W, H), N = W * H, nom = `${W} × ${H}`;
     assert.equal(d.champs.length, 46, `${nom} : 46 champs`);
     const c = d.champs[45];
-    assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17412, 12], `${nom} : le champ 46`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17412, 12], `${nom} : le champ 46`); »
+    assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17420, 12], `${nom} : le champ 46`);
     assert.equal(c.decalage % 4, 0, `${nom} : aligné sur 4`);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['autodigestion', 'Float32', 1, 3]]);
     // le champ 45 ne bouge pas
-    assert.equal(d.champs[44].decalage, 78 * N + 17380, `${nom} : le champ 45 garde sa place`);
-    assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[44].decalage, 78 * N + 17380, `${nom} : le champ 45 garde sa place`); »
+    assert.equal(d.champs[44].decalage, 78 * N + 17388, `${nom} : le champ 45 garde sa place`);
+    // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
-  assert.equal(F.tailleTrame(104, 104), 861072, 'Éveil : 861 072 octets');
-  assert.equal(F.tailleTrame(114, 114), 1031112, '114 × 114 : 1 031 112 octets');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861072, 'Éveil : 861 072 octets'); »
+  assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets');
+  // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031112, '114 × 114 : 1 031 112 octets'); »
+  assert.equal(F.tailleTrame(114, 114), 1031120, '114 × 114 : 1 031 120 octets');
 });
 
 test('champ 46 : fabrique → lecteur, chaque valeur relue égale la valeur écrite (Float32 à l\'égalité binaire)', () => {

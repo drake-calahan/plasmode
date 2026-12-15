@@ -22,6 +22,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -438,6 +439,141 @@ export function greffesPortees(vue, org) {
   return [(v >> SO_GREFFES) & 15, (v >> (SO_GREFFES + 4)) & 15];
 }
 
+/**
+ * (Lot U1c du J3, U1-10 ; audit C1) La cellule d'Azur que l'écran désigne (son anneau et son étiquette, la bulle de sa
+ * première rencontre) : parmi ses cellules révélées (champ 3 ; l'organisme de souche Azur au champ 23), la plus proche du
+ * centre de toutes (la première dans l'ordre de lecture à égalité) ; elle ne saute pas d'un bout du corps à l'autre quand
+ * Azur pousse. −1 sans Azur au champ 23 ou sans cellule révélée. Deux passes sur la maille, sans objet neuf.
+ */
+export function celluleAzur(vue) {
+  const S = vue.souches, Q = vue.proprio;
+  if (!S || !Q) return -1;
+  let org = 0;
+  for (let r = 0; r < SO_LIGNES && org === 0; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) org = S[b + SO_NUMERO] | 0; }
+  if (org <= 0) return -1;
+  const W = vue.W, N = vue.N;
+  let n = 0, sx = 0, sy = 0;
+  for (let i = 0; i < N; i++) if (Q[i] === org) { const x = i % W; n++; sx += x; sy += (i - x) / W; }
+  if (n === 0) return -1;
+  const mx = sx / n, my = sy / n;
+  let meilleure = -1, d2 = Infinity;
+  for (let i = 0; i < N; i++) {
+    if (Q[i] !== org) continue;
+    const x = i % W, dx = x - mx, dy = (i - x) / W - my, d = dx * dx + dy * dy;
+    if (d < d2) { d2 = d; meilleure = i; }
+  }
+  return meilleure;
+}
+
+/**
+ * (Lot U1e du J3, décision 138 b) L'état d'Azur au champ 23 (ses bits : SO_VIVANT, SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI),
+ * ou −1 tant que sa ligne est vide (une souche jamais vue). Sans objet neuf.
+ */
+export function etatAzur(vue) {
+  const S = vue.souches;
+  if (!S) return -1;
+  for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) return S[b + SO_ETAT] | 0; }
+  return -1;
+}
+
+/**
+ * (Lot U1e du J3, décision 138 c) Le choix fait sur Azur, lu au champ 23, pour la carte de fin de Premier contact :
+ * 'epargnee', 'devoree', 'aucune' (morte sans être dévorée : plus aucune cellule), ou null (vivante et non épargnée, ou
+ * jamais vue).
+ */
+export function choixAzur(vue) {
+  const e = etatAzur(vue);
+  if (e < 0) return null;
+  if ((e & SO_EPARGNEE) !== 0) return 'epargnee';
+  if ((e & SO_DEVOREE) !== 0) return 'devoree';
+  return (e & SO_VIVANT) === 0 ? 'aucune' : null;
+}
+
+/**
+ * (Lot U1e du J3, décision 138 c, vu au banc final-2) Le suivi du choix fait sur Azur à travers les trames, pour la carte
+ * de fin de Premier contact : `{ org, choix }`, org le numéro d'Azur vu au champ 23 (−1 avant), choix comme choixAzur.
+ * Dévorer retire toutes les cellules d'Azur : sa ligne du champ 23 redevient VIDE et la dernière trame ne dit plus rien ;
+ * le suivi garde ce qu'il a lu.
+ */
+export function creerSuiviAzur() { return { org: -1, choix: null }; }
+
+/**
+ * Lit une trame dans le suivi `s` et rend `s.choix` : l'état épargnée (ou dévorée) d'Azur au champ 23 ; l'événement
+ * devore ou epargne du joueur sur Azur au champ 17 ; organismeMort d'Azur quand aucun geste du joueur n'est lu
+ * ('aucune'). Sans allocation.
+ */
+export function suivreAzur(vue, s) {
+  const S = vue.souches;
+  if (S) for (let r = 0; r < SO_LIGNES; r++) {
+    const b = r * SO_LARGEUR;
+    if (S[b + SO_NUMERO] === VIDE || S[b + SO_SOUCHE] !== SOUCHE_AZUR) continue;
+    s.org = S[b + SO_NUMERO] | 0;
+    const e = S[b + SO_ETAT] | 0;
+    if ((e & SO_EPARGNEE) !== 0) s.choix = 'epargnee';
+    else if ((e & SO_DEVOREE) !== 0) s.choix = 'devoree';
+  }
+  const V = vue.evenements;
+  if (!V) return s.choix;
+  let mort = false;
+  for (let r = 0; r < EV_LIGNES; r++) {
+    const b = r * EV_LARGEUR, t = V[b + EV_TYPE], a1 = V[b + EV_A1];
+    if (s.org < 0 ? false : a1 !== s.org) continue;
+    if (t === EVENEMENTS.devore && V[b + EV_A2] === JOUEUR) s.choix = 'devoree';
+    else if (t === EVENEMENTS.epargne && V[b + EV_A2] === JOUEUR) s.choix = 'epargnee';
+    else if (t === EVENEMENTS.organismeMort && s.org >= 0) mort = true;
+  }
+  if (mort && s.choix === null) s.choix = 'aucune';
+  return s.choix;
+}
+
+/**
+ * (Corrections d'U1e, m1 de contre-u1e ; décision 138 b) Le départ d'Azur (`depart`, de ecranDuLieu) où la toile pose son
+ * repère, ou null. La trame seule ne distingue pas une Azur jamais vue d'une Azur dévorée (sa ligne du champ 23 redevient
+ * VIDE, SO_DEVOREE n'étant pas écrit) : le suivi `s` (suivreAzur) le sait. Le départ tant qu'Azur n'a pas été vue, ou
+ * qu'elle est vue vivante (cachée de nouveau, le repère revient, comme avant) ; null une fois dévorée ou morte (choix
+ * 'devoree' ou 'aucune', ou vue puis sa ligne vide). Forme d'avant (principal.js) : le départ toujours.
+ */
+export function repereAzur(vue, s, depart) {
+  if (!depart) return null;
+  if (s && (s.choix === 'devoree' || s.choix === 'aucune')) return null;
+  if (s && s.org >= 0 && etatAzur(vue) < 0) return null;
+  return depart;
+}
+
+/**
+ * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
+ * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
+ * n'y en a pas, ou sans veines ni cœur. Le travail (marques, file) est celui de lobeDe : rien de neuf après le premier
+ * appel pour une maille.
+ */
+export function celluleDeliee(vue) {
+  if (!vue.veines || !vue.coeurs || !vue.proprio) return -1;
+  preparer(vue.N);
+  // (les marques de cet appel restent au-dessus de g0 : pas de remise à zéro entre deux cœurs)
+  if (generation[0] >= 0x3fffffff - CO_LIGNES) { marques.fill(0); generation[0] = 0; }
+  let g0 = 0, n = 0;
+  for (let c = 0; c < CO_LIGNES; c++) {
+    const h = celluleCoeur(vue, c);
+    if (h < 0 || (g0 > 0 && marques[h] >= g0)) continue;
+    const g = marquerCorps(vue, h);
+    if (g0 === 0) g0 = g;
+    n++;
+  }
+  if (n === 0) return -1;
+  const W = vue.W, P = vue.proprio, N = vue.N;
+  let k = 0, sx = 0, sy = 0;
+  for (let i = 0; i < N; i++) if (P[i] === JOUEUR && marques[i] < g0) { const x = i % W; k++; sx += x; sy += (i - x) / W; }
+  if (k === 0) return -1;
+  const mx = sx / k, my = sy / k;
+  let meilleure = -1, d2 = Infinity;
+  for (let i = 0; i < N; i++) {
+    if (P[i] !== JOUEUR || marques[i] >= g0) continue;
+    const x = i % W, dx = x - mx, dy = (i - x) / W - my, d = dx * dx + dy * dy;
+    if (d < d2) { d2 = d; meilleure = i; }
+  }
+  return meilleure;
+}
+
 const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });
 /**
  * L'observateur (champ 26) : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, n, annonces }`. part :
@@ -462,6 +598,15 @@ export function observateurDe(vue, sortie) {
   }
   s.n = n;
   return s;
+}
+
+/**
+ * (Lot U1a du J3, U1-4 ; audit M6) Le temps qui reste à une annonce de l'observateur (une ligne d'observateurDe), en tics :
+ * annoncée (état 0), jusqu'à son effet (tEffet − tic) ; en cours (état 1 : la lampe allumée), jusqu'à sa fin (fin − tic) ;
+ * 0 au-delà. Le panneau Menace et la toile la lisent tous deux : une seule heure à l'écran.
+ */
+export function resteMenace(a, tic) {
+  return Math.max(0, (a.etat === 1 ? a.fin : a.tEffet) - tic);
 }
 
 const lignePoussee = () => ({ org: 0, coeur: 0, epingle: 0, reste: 0, fin: 0 });
