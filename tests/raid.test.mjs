@@ -204,3 +204,63 @@ test('J3-34, pont sauvé (§ 2.8) : relié et aucun cœur perdu ; un cœur perdu
   R.coeurs = joueur.etat.coeurs.length + 1;
   assert.equal(pontSauve(monde, R), false, 'un cœur perdu depuis t_A');
 });
+
+// Lot R9b (décision 135 f ; m2 de contre-r9.md) : la levée de la Morsure à t_A + 360 (D3 de tools/sondes/mutations-r9.mjs
+// survivait : la Morsure posée à t_A + 240 prend fin d'elle-même avant, sa cible perdue). Une Morsure de Carmin posée
+// après t_A + 300 (sur la cellule du joueur révélée la plus proche de la cible du raid) et notée comme celle du raid
+// est encore là à la fin du tic t_A + 359 et levée au tic t_A + 360.
+test('J3-34 (a) 1, D3 : une Morsure du raid posée après t_A + 300 est levée au tic t_A + 360 (graines 1 à 10)', async () => {
+  const { sceneRaid } = await import('../src/logique/scenes.js');
+  const { avancer } = await import('../src/logique/monde.js');
+  const { rangEpingle } = await import('../src/logique/intention.js');
+  for (const g of GRAINES) {
+    const { monde, carmin } = sceneRaid({ graine: g }), R = carmin.etatJ2.raid, L = monde.L, q = `graine ${g}`;
+    const pas = () => { avancer(monde); monde.evenements.length = 0; };
+    while (R.phase === 0 && monde.tic < 1100) pas();
+    const tA = R.tA;
+    assert.ok(R.phase > 0, `${q} : un raid`);
+    while (monde.tic < tA + 301) pas();
+    assert.equal(R.phase, 4, `${q} : coupe 2 jouée`);
+    let b = -1, bd = Infinity;
+    for (let i = 0; i < monde.N; i++) if (monde.proprio[i] === 1 && carmin.revele[i] === 1) { const x = i % L, y = (i - x) / L, d = (x - R.cibleX) ** 2 + (y - R.cibleY) ** 2; if (d < bd) { bd = d; b = i; } }
+    const n0 = carmin.etat.numeroIntention;
+    monde.executeurs.mordre(monde, { type: 'mordre', org: carmin.id, cible: 1, x: b % L, y: (b - (b % L)) / L });
+    const n = carmin.etat.numeroIntention;
+    assert.notEqual(n, n0, `${q} : la Morsure posée`);
+    assert.equal(carmin.etat.intentions[rangEpingle(carmin, n)].type, TYPE_MORSURE);
+    R.morsure = n;
+    while (monde.tic < tA + 360) pas();
+    assert.ok(rangEpingle(carmin, n) >= 0, `${q} : la Morsure tenue jusqu'au tic t_A + 359`);
+    pas();
+    assert.equal(rangEpingle(carmin, n), -1, `${q} : la Morsure levée au tic t_A + 360`);
+  }
+});
+
+// Lot R9b (décision 135 f ; m3 de contre-r9.md) : la cible est le pont qui isole le plus de matière, pas le premier (D7
+// de tools/sondes/mutations-r9.mjs survivait : sur sceneRaid, le plus riche est aussi le premier). Sur la scène dessinée
+// de perf --rivales --raid (tests/aides/raid-cout.mjs, 22 Ponts à portée ; Carmin y est l'organisme 3, d'où la
+// sélection du lot R9 recopiée là, choixReference, et non pontAttendu, qui lit l'organisme 2), le pont de candidatRaid
+// est celui que la sélection recopiée rend, et, à une graine au moins, ce n'est pas le premier pont à portée qui isole
+// un gisement.
+test('J3-34 (a) 3, D7 : sur la scène dessinée de perf, la cible est le pont le plus riche, qui n\'est pas le premier (graines 1 à 10)', async () => {
+  const { sceneRivalesRaid, choixReference } = await import('./aides/raid-cout.mjs');
+  const { candidatRaid } = await import('../src/logique/rivales/carmin.js');
+  const { nouveauCandidat, preparerEstimateurs, invaliderEstimateurs } = await import('../src/logique/rivales/estimateurs.js');
+  let pasPremier = 0, n = 0;
+  for (const g of GRAINES) {
+    const { monde, carmin } = sceneRivalesRaid({ graine: g }), premier = {};
+    monde.tic = 2;
+    preparerEstimateurs(monde, carmin.id);
+    let existe, a;
+    try { existe = candidatRaid(monde, carmin.id, nouveauCandidat(), new Float64Array(5), 3); a = choixReference(monde, premier); } finally { invaliderEstimateurs(monde); }
+    assert.ok(a.pont >= 0 && premier.numero >= 0, `graine ${g} : un pont attendu`);
+    if (!existe) continue;
+    n++;
+    const ch = monde.travail.raid.choix;
+    assert.equal(ch.pont, a.pont, `graine ${g} : le pont visé`);
+    assert.equal(ch.cellulePont, a.cellulePont, `graine ${g} : sa cellule`);
+    if (premier.numero !== a.pont) pasPremier++;
+  }
+  assert.ok(n >= 5, `${n} graines avec un candidat raid`);
+  assert.ok(pasPremier >= 1, `le plus riche est le premier à toutes les graines (${pasPremier})`);
+});

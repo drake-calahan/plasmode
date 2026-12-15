@@ -88,11 +88,14 @@ export function coteIsoleReference(monde, q, P) {
 
 /**
  * La sélection du pont de candidatRaid (lot R9) avec coteIsoleReference : { pont, cellulePont, nGis, gis } (pont −1 sans
- * pont retenu). La session de d_r de r doit être ouverte (preparerEstimateurs), comme pour candidatRaid.
+ * pont retenu). La session de d_r de r doit être ouverte (preparerEstimateurs), comme pour candidatRaid. (Lot R9b, m3 de
+ * contre-r9.md : `premier`, s'il est donné, reçoit dans .numero le numéro du premier pont, dans l'ordre de
+ * lireStructures, qui passe les mêmes filtres : ce que viserait la mutation D7 ; −1 sans.)
  */
-export function choixReference(monde) {
+export function choixReference(monde, premier = null) {
   const J = monde.organismes[1], L = monde.L, S = [], ns = lireStructures(monde, J, S);
   let best = -1, bm = -1, ch = { pont: -1, cellulePont: -1, nGis: 0, gis: [] };
+  if (premier !== null) premier.numero = -1;
   for (let s = 0; s < ns; s++) {
     const P = S[s];
     if (P.type !== 'pont' || !(P.a.isole >= 1) || P.nCellules === 0) continue;
@@ -110,6 +113,7 @@ export function choixReference(monde) {
     if (!(md <= PORTEE)) continue;
     const c = coteIsoleReference(monde, 1, P);
     if (c.ng <= 0) continue;
+    if (premier !== null && !(premier.numero >= 0)) premier.numero = P.numero;
     if (c.matiere > bm || (c.matiere === bm && P.numero < S[best].numero)) { best = s; bm = c.matiere; ch = { pont: P.numero, cellulePont: mi, nGis: c.ng, gis: c.gis.slice() }; }
   }
   return ch;
