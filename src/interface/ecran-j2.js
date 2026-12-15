@@ -404,8 +404,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);
     if (rangees.length) {
       // les places des crans ne changent qu'avec la disposition ou les rangées présentes
+      // (lot U1d, U1-12) la place du panneau : celle de la feuille, ou au-dessus de la cible d'une menace (m.pouls.place,
+      // placePouls de hud.js : le panneau ne se pose plus sur la lampe)
+      const pp = m.pouls.place || d.places.feuille;
       ouvrir(cleCrans);
-      poser(cleCrans, d);
+      poser(cleCrans, d); poser(cleCrans, pp.x); poser(cleCrans, pp.y); poser(cleCrans, pp.l); poser(cleCrans, pp.h);
       for (let k = 0; k < rangees.length; k++) {
         const R = rangees[k];
         poser(cleCrans, R.parametre);
@@ -415,7 +418,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         presentes.length = 0;
         for (const r of rangees) presentes.push(r.parametre);
         const enfants = [];
-        for (const c of cransPouls(d, presentes)) {
+        placer(panneau, pp);
+        for (const c of cransPouls(d, presentes, pp)) {
           const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
           b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');

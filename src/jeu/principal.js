@@ -51,7 +51,7 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
-import { creerLentilles, etiquettesScene } from '../interface/lentilles.js';
+import { creerLentilles, etiquettesScene, zonesMenace } from '../interface/lentilles.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, memoireLocale } from '../interface/carnet.js';
 import { creerEcranJ2 } from '../interface/ecran-j2.js';
 import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
@@ -570,12 +570,13 @@ async function demarrer() {
       dEvitee = d; entreeLentilles.eviter = [];
       for (const k of BANDEAU) if (d.places[k]) entreeLentilles.eviter.push(d.places[k]);
     }
-    const s = lentilles.dessiner(vue, etat, camera, entreeLentilles);
-    const tl = maintenant();
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = rencontres ? rencontres.bulle() : null;
-    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);   // les puces d'apparition évitent les étiquettes de la toile
-    const m = modeleHud(entreeHud, sortieHud);
+    // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
+    // fortes de la toile, et les chiffres de la lentille cèdent aux puces avant d'être tracés
+    lentilles.dessiner(vue, etat, camera, entreeLentilles);
+    const tl = maintenant();
+    const m = mImage;
     hud.image(m);
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
@@ -587,12 +588,23 @@ async function demarrer() {
     }
     return tl;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false }, sortieHud = {};
-  const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace'];   // les places du bandeau, que la toile évite
+  // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :
+  // menace, objectif, cœur, Azur), les zones des menaces que la carte de lecture et le panneau Pouls évitent, puis le
+  // modèle du HUD ; rend les puces, auxquelles les chiffres de la lentille cèdent (une fonction et des listes reprises)
+  let mImage = null;
+  function avantTrace(s) {
+    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
+    entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
+    mImage = modeleHud(entreeHud, sortieHud);
+    return mImage.emergences;
+  }
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, avantTrace }, sortieHud = {};
+  // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
+  const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], notions, actes: notions ? actes : undefined, chiffresPioche };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], notions, actes: notions ? actes : undefined, chiffresPioche };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;

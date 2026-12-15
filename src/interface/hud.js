@@ -180,15 +180,17 @@ export function cartesPioche(d, nombre, defilement = 0) {
  * (J2, § 5.3) Les crans du panneau Pouls, dans la feuille du bas : une rangée de trois crans de 56 px par réglage ouvert
  * (`rangees`, dans l'ordre Cran, Curiosité, Garde), `[{ parametre, valeur, x, y, l, h }]`.
  */
-export function cransPouls(d, rangees) {
-  const f = d.places.feuille, crans = [], l = Math.floor((f.l - 4 * ECART) / 3), marge = ECART / 2;
+export function cransPouls(d, rangees, place = d.places.feuille) {
+  const f = place, crans = [], l = Math.floor((f.l - 4 * ECART) / 3), marge = ECART / 2;
   let n = 0;
   for (const parametre of ['cran', 'curiosite', 'garde']) if (rangees.includes(parametre)) n++;
   // (contre-épreuve du lot C2, c2-7) la hauteur d'un cran : la feuille partagée entre les rangées (56 px au moins, 112 au
   // plus), pour que l'aperçu tienne sur ses lignes (au portrait, trois colonnes de 112 px en prennent cinq)
   // (lot U1a, U1-1) à l'échelle de l'écran : 56 px à e = 1, 76 px à 1,35
   const hc = aEchelle(HAUTEUR_CRAN, d.e ?? 1);
-  const h = Math.max(hc, Math.min(2 * hc, Math.floor((f.h - 2 * marge - (n - 1) * marge) / Math.max(1, n))));
+  // (lot U1d, U1-12) hors de la feuille (le panneau monté au-dessus d'une menace), un cran descend jusqu'à 48 px × e
+  const hMin = f === d.places.feuille ? hc : Math.min(hc, aEchelle(PUCE_TOUCHER, d.e ?? 1));
+  const h = Math.max(hMin, Math.min(2 * hc, Math.floor((f.h - 2 * marge - (n - 1) * marge) / Math.max(1, n))));
   let r = 0;
   for (const parametre of ['cran', 'curiosite', 'garde']) {
     if (!rangees.includes(parametre)) continue;
@@ -197,6 +199,42 @@ export function cransPouls(d, rangees) {
     r++;
   }
   return crans;
+}
+
+/**
+ * (Lot U1d, U1-12 ; audit § 3.6, M1, lampe-24) La place du panneau Pouls pour `rangees` rangées, écrite dans `o` : la
+ * feuille du bas (`d.places.feuille`, rendue telle quelle) tant qu'aucune menace (`menaces` : zonesMenace, centrées) ne la
+ * coupe ; sinon, du côté opposé du disque : en haut, de la même largeur, sous les panneaux du haut (Objectif, Menace,
+ * Économie), sa hauteur bornée au-dessus de la plus haute menace qui coupe sa colonne (au plus celle de la feuille, au
+ * moins les crans de 48 px × e) ; si elle n'y tient pas, celle des deux qui couvre le moins de menace. Hors de u1 : la
+ * feuille.
+ */
+export function placePouls(d, rangees, menaces, o = { x: 0, y: 0, l: 0, h: 0 }) {
+  const f = d.places.feuille;
+  if (d.u1 !== true || menaces.length === 0 || aireZones(f.x, f.y, f.l, f.h, menaces) === 0) return f;
+  const P = d.places, e = d.e ?? 1, n = Math.max(1, rangees);
+  let haut = P.objectif.y + P.objectif.h;
+  if (P.menace) haut = Math.max(haut, P.menace.y + P.menace.h);
+  if (P.economie) haut = Math.max(haut, P.economie.y + P.economie.h);
+  haut += ECART;
+  let limite = haut + f.h;
+  for (let k = 0; k < menaces.length; k++) {
+    const z = menaces[k], zx0 = z.x - z.l / 2, zx1 = z.x + z.l / 2, zy0 = z.y - z.h / 2;
+    if (zx1 > f.x && zx0 < f.x + f.l && z.y + z.h / 2 > haut) limite = Math.min(limite, zy0 - ECART);
+  }
+  const minimum = n * aEchelle(PUCE_TOUCHER, e) + (n + 1) * (ECART / 2);
+  o.x = f.x; o.y = haut; o.l = f.l; o.h = Math.min(f.h, Math.floor(limite - haut));
+  if (o.h >= minimum) return o;
+  o.h = minimum;
+  return aireZones(o.x, o.y, o.l, o.h, menaces) < aireZones(f.x, f.y, f.l, f.h, menaces) ? o : f;
+}
+function aireZones(x, y, l, h, Z) {
+  let a = 0;
+  for (let k = 0; k < Z.length; k++) {
+    const z = Z[k], lx = Math.min(x + l, z.x + z.l / 2) - Math.max(x, z.x - z.l / 2), ly = Math.min(y + h, z.y + z.h / 2) - Math.max(y, z.y - z.h / 2);
+    if (lx > 1 && ly > 1) a += lx * ly;
+  }
+  return a;
 }
 
 /**
@@ -1109,7 +1147,7 @@ export function questionDe(vue, question) {
  * près du haut de l'écran) et la carte se pose à côté d'elle ; à la souris, la carte suit le pointeur, 16 px en bas à
  * droite (de l'autre côté près d'un bord). La hauteur de la carte compte ses lignes coupées à 27 signes.
  */
-export function carteDe(vue, lecture, camera, d) {
+export function carteDe(vue, lecture, camera, d, menaces = AUCUNE) {
   if (!lecture) return null;
   const w = versMonde(camera, lecture.x, lecture.y), l = lectureDe(vue, Math.floor(w.x), Math.floor(w.y));
   if (!l) return null;
@@ -1117,18 +1155,82 @@ export function carteDe(vue, lecture, camera, d) {
   if (l.flocon) { const f = feuilleFlocon(l.flocon); lignes.push(f.vu, f.pourquoi); }
   else if (l.tache) { const f = feuilleTache(l.tache); lignes.push(f.vu, f.pourquoi); }
   const h = 2 * MARGE_CARTE + LIGNE * lignes.reduce((n, s) => n + Math.max(1, Math.ceil(s.length / SIGNES_PAR_LIGNE)), 0), L = d.largeur, H = d.hauteur;
-  const px = lecture.x, py = lecture.y;
+  const px = lecture.x, py = lecture.y, o = { x: 0, y: 0 };
   if (lecture.doigt) {
     const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
     const cx = borner(px, R, L - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
-    let x = cx + R + ECART;
-    if (x + CARTE_LARGEUR > L) x = cx - R - ECART - CARTE_LARGEUR;
-    return { lignes, x: Math.max(0, x), y: borner(cy - R, 0, H - h), l: CARTE_LARGEUR, h, loupe: { cx, cy, rayon: R, facteur: LOUPE_FACTEUR, x: px, y: py, pointille: true } };
+    placeCarteDoigt(o, px, py, cx, cy, h, L, H, menaces);
+    return { lignes, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: { cx, cy, rayon: R, facteur: LOUPE_FACTEUR, x: px, y: py, pointille: true } };
   }
-  let x = px + DECALAGE_SOURIS, y = py + DECALAGE_SOURIS;
-  if (x + CARTE_LARGEUR > L) x = px - DECALAGE_SOURIS - CARTE_LARGEUR;
-  if (y + h > H) y = py - DECALAGE_SOURIS - h;
-  return { lignes, x: Math.max(0, x), y: Math.max(0, y), l: CARTE_LARGEUR, h, loupe: null };
+  placeCarteSouris(o, px, py, h, L, H, menaces);
+  return { lignes, x: o.x, y: o.y, l: CARTE_LARGEUR, h, loupe: null };
+}
+
+// (Lot U1d, U1-12 ; audit § 3.6, M1, detour-32) La carte de lecture ne se pose jamais sur une menace (`menaces` : les zones
+// de zonesMenace, centrées) : elle passe du côté du disque opposé à la menace la plus proche du doigt. Sans menace, la règle
+// d'avant : à droite de la loupe (à gauche près du bord droit), ou à 16 px du pointeur en bas à droite (de l'autre côté
+// près d'un bord). Avec une menace : parmi les places (à droite et à gauche de la loupe, à sa hauteur puis sous le doigt ;
+// puis sous la loupe et au-dessus d'elle ; ou les quatre coins du pointeur), d'abord celles du côté opposé, la première qui tient dans l'écran sans couvrir de
+// menace ; sinon celle qui en couvre le moins. Écrit `o.x`, `o.y`.
+const aireMenaces = (x, y, l, h, Z) => {
+  let a = 0;
+  for (let k = 0; k < Z.length; k++) {
+    const z = Z[k], lx = Math.min(x + l, z.x + z.l / 2) - Math.max(x, z.x - z.l / 2), ly = Math.min(y + h, z.y + z.h / 2) - Math.max(y, z.y - z.h / 2);
+    if (lx > 1 && ly > 1) a += lx * ly;
+  }
+  return a;
+};
+// la menace la plus proche du point (px, py) : son x, ou NaN sans menace
+function xMenaceProche(Z, px, py) {
+  let best = Infinity, x = NaN;
+  for (let k = 0; k < Z.length; k++) { const z = Z[k], d = (z.x - px) * (z.x - px) + (z.y - py) * (z.y - py); if (d < best) { best = d; x = z.x; } }
+  return x;
+}
+// (deux tableaux, non un objet { x, y } de tableaux : un tel objet donne aux champs x et y de forme { x, y } la
+// représentation « objet », et chaque nombre à virgule écrit dans un point { x, y } de la toile était alors mis en boîte,
+// 2,9 Kio à chaque redessin, vu à tests/ecran-allocations.test.mjs)
+const CANDIDATS_X = new Float64Array(6), CANDIDATS_Y = new Float64Array(6);
+function choisirPlace(o, n, h, L, H, Z) {
+  const X = CANDIDATS_X, Y = CANDIDATS_Y;
+  let k0 = -1, moindre = Infinity;
+  for (let k = 0; k < n; k++) {
+    const x = X[k], y = Y[k];
+    if (x < 0 || x + CARTE_LARGEUR > L || y < 0 || y + h > H) continue;
+    const a = aireMenaces(x, y, CARTE_LARGEUR, h, Z);
+    if (a < moindre) { moindre = a; k0 = k; }
+    if (a === 0) break;
+  }
+  if (k0 < 0) k0 = 0;
+  o.x = Math.max(0, Math.min(X[k0], L - CARTE_LARGEUR)); o.y = Math.max(0, Math.min(Y[k0], H - h));
+  return o;
+}
+function placeCarteDoigt(o, px, py, cx, cy, h, L, H, Z) {
+  const R = LOUPE_RAYON, droite = cx + R + ECART, gauche = cx - R - ECART - CARTE_LARGEUR, y0 = borner(cy - R, 0, H - h);
+  if (Z.length === 0) {
+    o.x = Math.max(0, droite + CARTE_LARGEUR > L ? gauche : droite); o.y = y0;
+    return o;
+  }
+  const mx = xMenaceProche(Z, px, py), aGauche = mx > px, yb = borner(py + ECART_LOUPE, 0, H - h);
+  const X = CANDIDATS_X, Y = CANDIDATS_Y, a = aGauche ? gauche : droite, b = aGauche ? droite : gauche;
+  X[0] = a; Y[0] = y0; X[1] = a; Y[1] = yb; X[2] = b; Y[2] = y0; X[3] = b; Y[3] = yb;
+  // puis sous la loupe et au-dessus d'elle, centrée sur elle (vu à l'essai : un doigt près du bord gauche, la menace au
+  // milieu du disque, n'a de place libre ni à gauche ni à droite de la loupe)
+  X[4] = cx - CARTE_LARGEUR / 2; Y[4] = cy + R + ECART; X[5] = X[4]; Y[5] = cy - R - ECART - h;
+  return choisirPlace(o, 6, h, L, H, Z);
+}
+function placeCarteSouris(o, px, py, h, L, H, Z) {
+  if (Z.length === 0) {
+    let x = px + DECALAGE_SOURIS, y = py + DECALAGE_SOURIS;
+    if (x + CARTE_LARGEUR > L) x = px - DECALAGE_SOURIS - CARTE_LARGEUR;
+    if (y + h > H) y = py - DECALAGE_SOURIS - h;
+    o.x = Math.max(0, x); o.y = Math.max(0, y);
+    return o;
+  }
+  const mx = xMenaceProche(Z, px, py), aGauche = mx > px, X = CANDIDATS_X, Y = CANDIDATS_Y;
+  const d = px + DECALAGE_SOURIS, g = px - DECALAGE_SOURIS - CARTE_LARGEUR, bas = py + DECALAGE_SOURIS, haut = py - DECALAGE_SOURIS - h;
+  const a = aGauche ? g : d, b = aGauche ? d : g;
+  X[0] = a; Y[0] = bas; X[1] = a; Y[1] = haut; X[2] = b; Y[2] = bas; X[3] = b; Y[3] = haut;
+  return choisirPlace(o, 4, h, L, H, Z);
 }
 
 // La carte de lecture gardée (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30) : les mêmes lignes que carteDe,
@@ -1154,10 +1256,10 @@ const travailLecture = () => ({
   lignes: [], sortie: { lignes: null, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
   loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
 });
-function carteDans(vue, lecture, camera, d, c) {
+function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE) {
   // (la cellule lue, sans objet neuf : celle de carteDe, Math.floor du point du monde ; hors de la maille, aucune carte)
   const i = cellule(camera, lecture.x, lecture.y);
-  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d);
+  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d, menaces);
   const x0 = i % vue.W, l = lectureDans(vue, x0, (i - x0) / vue.W, c.s, c.f, c.t);
   if (!l) return null;
   const L = c.lignes;
@@ -1177,17 +1279,12 @@ function carteDans(vue, lecture, camera, d, c) {
   if (lecture.doigt) {
     const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
     const cx = borner(px, R, LL - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
-    let x = cx + R + ECART;
-    if (x + CARTE_LARGEUR > LL) x = cx - R - ECART - CARTE_LARGEUR;
     const lo = c.loupe;
     lo.cx = cx; lo.cy = cy; lo.rayon = R; lo.facteur = LOUPE_FACTEUR; lo.x = px; lo.y = py;
-    o.x = Math.max(0, x); o.y = borner(cy - R, 0, H - h); o.loupe = lo;
+    placeCarteDoigt(o, px, py, cx, cy, h, LL, H, menaces); o.loupe = lo;
     return o;
   }
-  let x = px + DECALAGE_SOURIS, y = py + DECALAGE_SOURIS;
-  if (x + CARTE_LARGEUR > LL) x = px - DECALAGE_SOURIS - CARTE_LARGEUR;
-  if (y + h > H) y = py - DECALAGE_SOURIS - h;
-  o.x = Math.max(0, x); o.y = Math.max(0, y); o.loupe = null;
+  placeCarteSouris(o, px, py, h, LL, H, menaces); o.loupe = null;
   return o;
 }
 
@@ -1425,7 +1522,8 @@ export function pucesEcran(vue, actives, camera, etiquettes = [], places = []) {
   return pucesEcranDans(vue, actives, camera, [], [], etiquettes, places);
 }
 function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places) {
-  const L = camera.largeurEcran, H = camera.hauteurEcran;
+  const L = camera.largeurEcran, H = camera.hauteurEcran, fortes = etiquettes.fortes | 0;
+  let n = 0;
   for (let k = 0; k < actives.length; k++) {
     const a = actives[k];
     let o = reserve[k];
@@ -1440,17 +1538,29 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
       const b = boiteA(p, l, PLACES_PUCE[c], essai);
       // dans l'écran (au-dessus : la règle d'avant, la place d'un toucher et un écart sous le haut)
       if (b.x < 0 || b.x + b.l > L || b.y + b.h > H || (c === 0 ? p.y < PUCE_TOUCHER + ECART : b.y < 0)) continue;
-      const r = recouvrement(b, etiquettes, places, liste, k);
+      // (lot U1d, U1-12) jamais sur une étiquette plus forte (menace, objectif, cœur, Azur : les `fortes` premières)
+      if (fortes > 0 && coupeFortes(b, etiquettes, fortes)) continue;
+      const r = recouvrement(b, etiquettes, places, liste, n);
       if (r < moindre) { moindre = r; choisie = c; }
       if (r === 0) break;
     }
+    // (lot U1d, U1-12) sous u1, une puce sans place hors des étiquettes plus fortes se cache (audit § 3.6)
+    if (choisie < 0 && fortes > 0) continue;
     // aucune place dans l'écran : la règle d'avant (dessus, ou dessous près du haut)
     if (choisie < 0) choisie = p.y >= PUCE_TOUCHER + ECART ? 0 : 1;
     o.place = PLACES_PUCE[choisie]; o.dessus = choisie === 0;
     boiteA(p, l, o.place, o.boite);
-    liste[k] = o;
+    liste[n++] = o;
   }
-  return tronquer(liste, actives.length);
+  return tronquer(liste, n);
+}
+// (lot U1d, U1-12) la boîte b (coin haut gauche) coupe-t-elle de plus de 1 px une des k premières étiquettes (centrées) ?
+function coupeFortes(b, etiquettes, k) {
+  for (let a = 0; a < k; a++) {
+    const e = etiquettes[a];
+    if (Math.min(b.x + b.l, e.x + e.l / 2) - Math.max(b.x, e.x - e.l / 2) > 1 && Math.min(b.y + b.h, e.y + e.h / 2) - Math.max(b.y, e.y - e.h / 2) > 1) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- le modèle de l'écran et les cartes
@@ -1561,12 +1671,12 @@ function signaturePuces(vue, l, sig) {
   }
   return 2 * n;
 }
-function lectureGardee(c, vue, l, camera, d) {
+function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE) {
   if (!l) return null;
   if (c.vue === vue && c.tic === vue.tic && c.x === l.x && c.y === l.y && c.doigt === !!l.doigt && c.cx === camera.cx && c.cy === camera.cy
     && c.echelle === camera.echelle && c.L === d.largeur && c.H === d.hauteur) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
-  return (c.valeur = carteDans(vue, l, camera, d, c.travail));
+  return (c.valeur = carteDans(vue, l, camera, d, c.travail, menaces));
 }
 // (Lot U1c, U1-9 ; audit § 3.5) La place d'une bulle de première rencontre. Largeur 270 px × e (maquettes) ; hauteur
 // estimée : le titre et les lignes du texte à 14 px × e (7,4 px × e par signe, interligne 1,35), le jeu de 8 px × e en haut
@@ -1690,7 +1800,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -1727,7 +1837,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
   m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.acte2 == null ? m.bandeau.economie : null) : null;
-  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
+  // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
+  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces) : carteDe(vue, e.lecture, camera, d, menaces);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
   // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est
@@ -1735,8 +1846,12 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const P = d.places, F = t.placesHud;
   F[0] = P.addition; F[1] = P.alterne; F[2] = P.tresor; F[3] = P.objectif; F[4] = m.carnet !== null ? m.carnet.place : P.carnet;
   F[5] = P.lentille; F[6] = P.temps; F[7] = P.plus; F[8] = P.moins;
+  // (lot U1d, U1-12 ; § 2 de lot-u1c.md) la puce évite aussi la bulle de première rencontre
+  // (sans bulle, une place déjà évitée, l'Addition : une place vide de plus dans la liste, d'une autre forme, faisait
+  // allouer chaque redessin, vu à tests/ecran-allocations.test.mjs)
+  F[9] = m.bulle !== null ? m.bulle : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t);
   return m;
 }
 
@@ -1744,7 +1859,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes, chiffres) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null) {
   immobilisesDans(vue, m.bandeau);
   m.menace = marqueurMenace(vue);
   m.boutons = { ...boutonsCoin(notions), lameArmee: !!e.lame };
@@ -1753,6 +1868,8 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres) {
   const options = actes === undefined ? { notions, u1, pause } : { notions, actes, u1, pause };
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions) : null;
+  // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
+  if (m.pouls !== null) m.pouls.place = placePouls(d, m.pouls.rangees.length, menaces, t !== null ? (t.placePouls ??= { x: 0, y: 0, l: 0, h: 0 }) : { x: 0, y: 0, l: 0, h: 0 });
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   m.fantome = e.fantome ? { confirmer: texteBouton('confirmer') } : null;
   // (lot I3, J3-95) l'annonce du dernier refus gardé par le contrôle (raisons 29 à 31), à l'image qui suit son tic
