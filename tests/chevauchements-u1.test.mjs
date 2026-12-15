@@ -6,7 +6,8 @@
 // Les trames sont celles du banc (tools/banc/ui-u1-captures.mjs, graine 2, le Scripté) : Le détour, Premier contact et La
 // lampe rejoués par les journaux du Scripté à la graine 2 (tests/donnees/j2-<lieu>-g2.json), Éveil joué par son Scripté à
 // la graine 2 ; dix trames par lieu (cinq au fil de la partie, les quatre premières apparitions de structure, la
-// première annonce de l'observateur), chacune sans lentille et sous la lentille Flux.
+// première annonce de l'observateur ; complétées à dix, s'il en manque, à 20, 40, 60, 80, 5 et 95 % de la durée), chacune
+// sans lentille et sous la lentille Flux.
 // Mutations qui doivent faire échouer ces essais : l'ordre de priorité inversé entre deux rangs ; le pas de 18 px vers
 // l'intérieur ; une étiquette qui chevauche encore après son pas gardée au lieu d'être cachée ; les chiffres de la
 // lentille qui ne cèdent pas aux puces ; une puce posée sur une étiquette plus forte faute de place libre ; la carte de
@@ -45,12 +46,16 @@ const coin = z => ({ x: z.x - z.l / 2, y: z.y - z.h / 2, l: z.l, h: z.h });
 const TRAMES = new Map();
 function tramesDuBanc(nom) {
   if (TRAMES.has(nom)) return TRAMES.get(nom);
-  const lecteur = creerLecteur(), emergences = creerEmergences({ j2: true }), gardees = [];
+  // Éveil est de l'acte I : ses puces sont celles du J1 (principal.js : creerEmergences({ j2: J2 && rangJ2 > 0 }))
+  const lecteur = creerLecteur(), emergences = creerEmergences({ j2: nom !== 'eveil' }), gardees = [], reserve = [];
   let duree, P = null;
   if (nom === 'eveil') duree = jouerScripte('eveil', { graine: 2, duree: lire('../src/logique/lieux/eveil.json').fin }).ticGagne + 1;
   else { const J = lire(`./donnees/j2-${nom}-g2.json`); duree = J.duree; P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 2, journal: J.journal }); }
   const fixes = new Set([0.1, 0.3, 0.5, 0.7, 0.9].map(f => 10 * Math.round(f * duree / 10)));
   const voulus = new Set(fixes);
+  // le complément, si le lieu n'a pas quatre apparitions et une annonce (Éveil n'a pas d'observateur) : 20, 40, 60 et
+  // 80 % de la durée, puis 5 et 95 %, dans cet ordre, jusqu'à dix trames
+  const complements = [0.2, 0.4, 0.6, 0.8, 0.05, 0.95].map(f => 10 * Math.round(f * duree / 10));
   let apparitions = 0, annonce = false;
   const suivre = (Pp, t) => {
     if (t % 10 !== 0) return;
@@ -61,10 +66,14 @@ function tramesDuBanc(nom) {
     const n = emergences.planche().length;
     while (apparitions < n) { if (apparitions < 4) voulus.add(t + 20); apparitions++; }
     if (!annonce && observateurDe(v).n > 0) { annonce = true; voulus.add(t + 10); }
-    if (voulus.has(t) && gardees.length < 10) gardees.push({ tic: t, vue: v, actives: emergences.actives(v, temps, null).map(a => ({ ...a })) });
+    const garder = () => ({ tic: t, vue: v, actives: emergences.actives(v, temps, null).map(a => ({ ...a })) });
+    if (voulus.has(t) && gardees.length < 10) gardees.push(garder());
+    else if (complements.includes(t)) reserve.push(garder());
   };
   if (P === null) jouerScripte('eveil', { graine: 2, duree, suivre: (Pp, ev, t) => suivre(Pp, t + 1) });
   else for (let t = 1; t < duree; t++) { if (avancerPartie(P, 1) === 0) break; suivre(P, t); }
+  for (const c of complements) { if (gardees.length >= 10) break; const r = reserve.find(x => x.tic === c); if (r) gardees.push(r); }
+  gardees.sort((a, b) => a.tic - b.tic);
   TRAMES.set(nom, gardees);
   return gardees;
 }
@@ -131,24 +140,35 @@ test('U1-12 : la carte de lecture se pose du côté du disque opposé à la mena
     assert.ok(t, 'une trame du banc du Détour sous une menace');
     const v = t.vue, d = disposition(L, H, { j2: true, u1: true }), camera = cameraDe(v, L, H);
     const zones = zonesMenace(image(v, [], L, H, 0).s, []), Z = zones.map(coin), mz = zones[0];
-    let essayes = 0;
+    // (corrigé avant son code : la première forme ne comptait que les doigts à plus de 160 + LOUPE_RAYON px de la menace
+    // en x avec la place d'une carte du côté opposé ; en 823 × 707 la menace du Détour est au milieu du disque, aucun
+    // doigt n'y répondait, « 0 points essayés ». Le côté opposé est exigé là où il tient, l'absence de chevauchement
+    // partout.)
+    let essayes = 0, opposes = 0;
     for (let gx = 0.1; gx < 0.95; gx += 0.08) for (let gy = 0.15; gy < 0.9; gy += 0.08) {
       const px = gx * L, py = gy * H;
-      if (Math.abs(px - mz.x) < 160 + LOUPE_RAYON) continue;   // le doigt sur la menace ou trop près d'elle
+      // le doigt sur la menace ou à moins d'une loupe d'elle : pas de place sans la couvrir de la loupe
+      if (Z.some(z => px > z.x - LOUPE_RAYON && px < z.x + z.l + LOUPE_RAYON && py > z.y - LOUPE_RAYON && py < z.y + z.h + LOUPE_RAYON)) continue;
       const c = carteDe(v, { x: px, y: py, doigt: true }, camera, d, zones);
       if (c === null) continue;
+      essayes++;
+      for (const z of Z) assert.ok(!coupe({ x: c.x, y: c.y, l: c.l, h: c.h }, z), `${L}×${H} doigt (${Math.round(px)}, ${Math.round(py)}) : la carte (${Math.round(c.x)}, ${Math.round(c.y)}) couvre la menace`);
       const gauche = mz.x > px, place = gauche ? px - LOUPE_RAYON - 8 - 240 >= 0 : px + LOUPE_RAYON + 8 + 240 <= L;
       if (!place) continue;
-      essayes++;
+      opposes++;
       const cx = c.x + c.l / 2;
       assert.ok(gauche ? cx < px : cx > px, `${L}×${H} doigt (${Math.round(px)}, ${Math.round(py)}), menace à x ${Math.round(mz.x)} : carte à x ${Math.round(c.x)}`);
-      for (const z of Z) assert.ok(!coupe({ x: c.x, y: c.y, l: c.l, h: c.h }, z), `${L}×${H} doigt (${Math.round(px)}, ${Math.round(py)}) : la carte couvre la menace`);
     }
     assert.ok(essayes >= 10, `${essayes} points essayés`);
+    if (L === 1400) assert.ok(opposes >= 5, `${opposes} doigts avec la place du côté opposé`);
     // sans menace : la carte à droite de la loupe, comme avant
-    const sans = carteDe(v, { x: 200, y: 400, doigt: true }, camera, d, []), avant = carteDe(v, { x: 200, y: 400, doigt: true }, camera, d);
+    // (corrigé avant son code : le point (200, 400) de la première forme tombe hors du disque en 1400 × 966 ; c'est le
+    // premier point du disque à gauche du centre, à mi-hauteur)
+    let x0 = 0;
+    while (x0 < L / 2 && carteDe(v, { x: x0, y: H / 2, doigt: true }, camera, d) === null) x0 += 10;
+    const sans = carteDe(v, { x: x0, y: H / 2, doigt: true }, camera, d, []), avant = carteDe(v, { x: x0, y: H / 2, doigt: true }, camera, d);
     assert.deepEqual([sans.x, sans.y], [avant.x, avant.y]);
-    assert.ok(sans.x > 200);
+    assert.ok(sans.x > x0);
   }
 });
 
