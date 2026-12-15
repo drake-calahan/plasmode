@@ -35,6 +35,8 @@ test('fumée : tools/banc/ui-u1-captures.mjs (lot U1a) se charge, lit ses option
   for (const role of ['objectif', 'menace', 'carnet', 'lentille', 'temps']) assert.ok(m.ROLES_PLACES.includes(role), role);
   // U1-5 et U1-8 : le panneau Économie et la légende de lentille sont des places du bandeau, relevées comme les autres
   for (const role of ['economie', 'legende']) assert.ok(m.ROLES_PLACES.includes(role), role);
+  // (lot U1c, U1-9) la bulle de première rencontre est relevée comme une place : elle ne doit couvrir aucun panneau
+  assert.ok(m.ROLES_PLACES.includes('bulle'), 'bulle');
   // les chevauchements : plus de 1 px dans chaque sens ; un bord commun n'en est pas un
   const R = [{ role: 'objectif', x: 8, y: 8, l: 262, h: 126 }, { role: 'menace', x: 8, y: 142, l: 262, h: 100 },
     { role: 'addition', x: 0, y: 0, l: 240, h: 40 }, { role: 'carnet', x: 129, y: 659, l: 566, h: 40 }, { role: 'lame', x: 655, y: 651, l: 56, h: 56 },
