@@ -1767,6 +1767,25 @@ test('fumée : tools/sondes/mutations-r9.mjs (lot R9) porte D1 à D10, T1, T2, C
   assert.equal(noeud(['tools/sondes/mutations-r9.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
 
+// lot R9b (décisions 134 et 135 ; décisions 78 f et 86 j) : les mutations du lot (tools/sondes/mutations-r9b.mjs), dont
+// lot-r9b.md cite les chiffres. Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter. Mutations qui
+// doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus (ou
+// se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-r9b.mjs (lot R9b) porte B1 à B5, G1, F1 à F4, D3, D7 et P1, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-r9b.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['B1', 'B2', 'B3', 'B4', 'B5', 'G1', 'F1', 'F2', 'F3', 'F4', 'D3', 'D7', 'P1']);
+  for (const x of l) {
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-r9b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-r9b.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-r9b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});
+
 // lot A2 (les candidats de l'expert Troc, accepter, Tribut, Pacte et Fusionner ; décisions 78 f et 86 j) : les mutations
 // du lot (tools/sondes/mutations-a2.mjs), dont lot-a2.md cite les chiffres. Hors réseau : --verifier compte chaque motif
 // (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la
