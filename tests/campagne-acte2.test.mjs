@@ -166,6 +166,37 @@ test('J3-63 (3) : les champs neufs passent d\'un lieu au suivant (rivales[souche
   assert.equal(d.porte.lampeEvitee, 0); assert.equal(d.porte.fievre, 0); assert.equal(d.porte.marquesDepuisPioche, 0);
 });
 
+// J3-43 (7) (cahier du J3, partie 3 § 2.5 ; lot E3b) : le compte des pioches passe d'un lieu au suivant de la campagne. Il
+// vit dans le monde (monde.etatJ2.pioches, décision 140 c) : l'état porté le pose à l'entrée du lieu, une marque obtenue
+// dans le lieu l'augmente, et la fin du lieu porte la valeur du monde. Une pioche due quand le lieu est gagné et qu'une
+// expression attend est gardée (décision 140 c) : le compte ≥ 6 passe au lieu suivant.
+test('J3-43 (7) : le compte des pioches passe d\'un lieu au suivant (monde, marque du lieu, état porté) ; une pioche due au changement de lieu est gardée', async () => {
+  const { evaluerMarques } = await import('../src/logique/evolution/marques.js');
+  const c = aCarmin(7);
+  let P = partieDuLieu(c), m = mondeDe(P);
+  assert.equal(m.etatJ2.pioches.marquesDepuisPioche, 4, 'Carmin : le compte porté de La lampe');
+  // une marque à Carmin (fait 6, Morsure ≥ 100 S, à la première fin de pouls de la ronde 2) : 5
+  m.organismes[1].etatJ2.evolution.morsure = 100; m.tic = 1859; evaluerMarques(m);
+  assert.ok(m.evenements.some(e => e.type === 'marque' && e.fait === 6));
+  assert.equal(m.etatJ2.pioches.marquesDepuisPioche, 5);
+  issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+  assert.equal(c.porte.marquesDepuisPioche, 5, 'la fin de Carmin porte le compte du monde');
+  P = partieDuLieu(c); m = mondeDe(P);
+  assert.equal(m.etatJ2.pioches.marquesDepuisPioche, 5, 'Mer de sel le reçoit');
+  // due (7) à la fin du lieu (la victoire posée à la main n'ouvre rien) : portée telle quelle, aucune pioche ouverte au
+  // tic 0 du lieu suivant (elle s'ouvrira à la fin du premier pouls libre : tests/pioche-acte2.test.mjs, J3-43 (2))
+  m.etatJ2.pioches.marquesDepuisPioche = 7;
+  issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+  assert.equal(c.porte.marquesDepuisPioche, 7);
+  P = partieDuLieu(c); m = mondeDe(P);
+  assert.equal(m.etatJ2.pioches.marquesDepuisPioche, 7, 'La fièvre la reçoit due');
+  assert.equal(m.etatJ2.pioche.etat, 0);
+  // le bloc de sauvegarde la garde (octet 67)
+  const vue = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II));
+  ecrireBlocCampagneII(c, vue, 0);
+  assert.equal(lireBlocCampagneII(vue, 0).porte.marquesDepuisPioche, 7);
+});
+
 test('J3-63 (4) : le Lichen de Trois cœurs reçoit l\'Humeur de Mer de sel, bornée à [−5 ; +5] ; Azur et Carmin de L\'étau reçoivent les leurs ; une rivale dévorée revient à 0', () => {
   for (const [hMer, attendu] of [[9, 5], [-8, -5], [3, 3]]) {
     const c = aCarmin(11);

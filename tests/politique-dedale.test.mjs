@@ -241,6 +241,31 @@ test('politique-dedale (7) : la pioche ouverte — la carte 0, même hors des fi
   assert.deepEqual(decider(m, { tic: 431, corps, j2: { pioche: [[1]] } }), [{ type: 'pioche', carte: 0 }]);
 });
 
+// Décision 140 (c) (lot E3b) : les automates de l'acte II prennent une pioche passable (champ 30, état 3, PI_PASSABLE :
+// une pioche de l'acte II, due à 6 marques) comme une pioche ouverte, la carte 0 ; la pause au milieu d'un lieu est jouée
+// par politique-dedale. Le premier essai lit la politique seule (trame fabriquée), le second une partie réelle du Dédale
+// dont l'état porté fait due la pioche à la première marque (le fait 9 de la graine 1, au tic 2 459).
+test('politique-dedale (7 bis), décision 140 (c) : la pioche passable (état 3) — la carte 0, comme la pioche ouverte, même hors des fins de pouls', () => {
+  const m = memoireCouloir(), corps = [...BLOB, ...rangee(3, 16)];
+  assert.deepEqual(decider(m, { tic: 431, corps, j2: { pioche: [[3]] } }), [{ type: 'pioche', carte: 0 }]);
+  assert.deepEqual(decider(m, { tic: 431, corps, j2: { pioche: [[2]] } }), [], 'choisie : rien');
+});
+
+test('politique-dedale (7 ter), décision 140 (c) : graine 1, état porté marquesDepuisPioche 5 — la pioche passable s\'ouvre au milieu du Dédale, le Scripté y prend la carte 0, la partie reprend', () => {
+  const r = jouerScripte('dedale', { graine: 1, duree: 2600, porte: { marquesDepuisPioche: 5 } });
+  const ev = evenements(r.P);
+  void ev;
+  const o = r.scripte.decisions.filter(d => d.commandes.some(c => c.type === 'pioche'));
+  assert.equal(o.length, 1, JSON.stringify(o));
+  assert.deepEqual(o[0].commandes, [{ type: 'pioche', carte: 0 }]);
+  assert.ok(o[0].tic >= 1800 && o[0].tic < 2599, `la pioche au tic ${o[0].tic}`);
+  assert.equal(r.monde.etatJ2.pioches.ouvertes, 1);
+  assert.equal(r.monde.etatJ2.pioches.marquesDepuisPioche, 0);
+  assert.equal(r.monde.tic, 2600, 'la partie a repris après la pause');
+  assert.notEqual(r.monde.organismes[1].etatJ2.expressionEnAttente ?? r.monde.organismes[1].etatJ2.onde.depart, null);
+  assert.equal(r.journal.filter(e => e.commande.type === 'pioche').length, 1);
+});
+
 // ---------------------------------------------------------------- (8) partie réelle
 
 // Refondu au lot L2, tâche 4 (décision 115 a : garde par défaut). Forme d'avant : « ni Poussée ni regler », par
