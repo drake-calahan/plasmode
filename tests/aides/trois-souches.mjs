@@ -64,7 +64,9 @@ export function sceneTroisSouches({ graine = 1, cx = 87, cy = 68, pouls60 = fals
   }
   placerCoeur(monde, carmin, cy * L + cx);
   // (lot R9, J3-38 (d) : l'option `raids` pose raids: { desRonde: 1 } au lieu, comme le chargeur, pour que le raid de
-  // Carmin puisse jouer dans la partie à trois souches)
+  // Carmin puisse jouer dans la partie à trois souches. Lot R9b, m7 de contre-r9.md : il n'y en joue aucun, raidsAnnonces
+  // 0 en 6 000 tics ; « raids ouverts » dit que la règle le permet, non qu'un raid a lieu. Le raid joué à deux processus
+  // est celui de tests/aides/raid-processus.mjs.)
   if (raids) monde.etatJ2.lieu.raids = { desRonde: 1 };
   return { monde, joueur, azur, carmin, script: creerJoueurIntentions(monde, joueur) };
 }
