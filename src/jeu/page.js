@@ -47,6 +47,20 @@ function partsDeFin(profil) {
   return Array.from(s, v => Math.round(1000 * v));
 }
 export const AUTOMATES_PAGE = Object.freeze(['inerte', 'minimal', 'eveil', 'joueur', 'scripte', 'expert', 'novice', 'ecran']);
+/**
+ * (Lot U1e du J3, décision 138 a) Ce que l'écran d'un lieu sait de ses données dès le tic 0, que la trame ne porte pas
+ * avant leur annonce : `{ menaces }`, les menaces datées, chacune `{ genre, annonce, effet }` (tics) — les scalpels du
+ * Détour (observateur `scalpel` : ses tics d'annonce et de prélèvement). La lampe du laborantin n'est pas datée (elle
+ * s'annonce à la fin d'une ronde selon la Vigilance) : aucune. La page la passe au modèle du HUD (`lieuEcran`), comme les
+ * notions du lieu ; l'écran ne lit pas la logique. Gelé ; sans lieu, aucune menace.
+ */
+export function ecranDuLieu(lieu) {
+  const o = lieu && lieu.observateur, menaces = [];
+  if (o && o.type === 'scalpel' && Array.isArray(o.annonces) && Array.isArray(o.prelevements)) {
+    for (let k = 0; k < o.annonces.length && k < o.prelevements.length; k++) menaces.push(Object.freeze({ genre: 'scalpel', annonce: o.annonces[k], effet: o.prelevements[k] }));
+  }
+  return Object.freeze({ menaces: Object.freeze(menaces) });
+}
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);
 /** Le budget du fantôme par image, au moins (ms, D8 amendée). */

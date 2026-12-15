@@ -102,6 +102,9 @@ export const titreScalpel = tics => `Scalpel dans ${duree(tics)}`;
 export const titreLampe = tics => `Lampe dans ${duree(tics)}`;
 export const titreLampeAllumee = tics => `Lampe allumée, encore ${duree(tics)}`;
 export const LIGNE_SCALPEL = 'Il coupera le chemin où passe le plus.';
+/** (Lot U1e du J3, décision 138 a) Le scalpel daté, avant son annonce (sa cible n'est pas encore choisie) : ce qu'il
+ * coupera et la parade. */
+export const LIGNE_SCALPEL_PREVU = 'Il coupera ton chemin le plus passant. Un second chemin autour de la pierre te garde relié.';
 export const LIGNE_LAMPE = 'Elle brûlera le flocon marqué.';
 export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';
 export const plaqueScalpel = tics => `${SIGNE_SCALPEL} Scalpel ${duree(tics)}`;

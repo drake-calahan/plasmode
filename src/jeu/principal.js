@@ -38,7 +38,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu, refusSauver } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu, refusSauver, ecranDuLieu } from './page.js';
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -604,7 +604,9 @@ async function demarrer() {
   let dEvitee = null;
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], notions, actes: notions ? actes : undefined, chiffresPioche };
+  // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
+  const lieuEcran = J2 && !acteII ? ecranDuLieu(lieu) : null;
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;

@@ -22,7 +22,7 @@ import {
 } from './vue-ecran.js';
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
-  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
+  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
@@ -490,7 +490,7 @@ function immobilisesDans(vue, b) {
  * (le prélèvement), « Lampe · 2:10 » (annoncée) ou « Lampe · 0:50 » (allumée, jusqu'à sa fin) ; sinon, à La lampe,
  * « Vigilance 6/6 » en permanence (Vigilance au champ 26 non nulle).
  */
-export function marqueurMenace(vue) {
+export function marqueurMenace(vue, datees = AUCUNE) {
   const o = observateurDe(vue, travailMenace);
   for (let k = 0; k < o.n; k++) {
     const a = o.annonces[k];
@@ -505,6 +505,15 @@ export function marqueurMenace(vue) {
       return { genre: 'lampe', texte: menaceLampe(reste), mot: MOT_MENACE, titre: allumee ? titreLampeAllumee(reste) : titreLampe(reste),
         ligne: allumee ? LIGNE_LAMPE_ALLUMEE : LIGNE_LAMPE, reste };
     }
+  }
+  // (lot U1e, décision 138 a) une menace datée du lieu (ecranDuLieu de src/jeu/page.js : les scalpels du Détour), avant le
+  // tic de son annonce : son temps jusqu'à l'effet, ce qu'elle coupera et la parade ; à son annonce, la trame prend le
+  // relais (la boucle ci-dessus) ; une annonce sans cible (rien à viser) laisse passer à la suivante
+  for (let k = 0; k < datees.length; k++) {
+    const a = datees[k];
+    if (a.genre !== 'scalpel' || !(vue.tic < a.annonce)) continue;
+    const reste = Math.max(0, a.effet - vue.tic);
+    return { genre: 'scalpel', texte: menaceScalpel(reste), mot: `${SIGNE_SCALPEL} ${MOT_MENACE}`, titre: titreScalpel(reste), ligne: LIGNE_SCALPEL_PREVU, reste, prevue: true };
   }
   if (!(o.vigilance > 0)) return null;
   const t = menaceVigilance(o.vigilance);
@@ -1834,7 +1843,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, lieuEcran = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -1885,7 +1894,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // allouer chaque redessin, vu à tests/ecran-allocations.test.mjs)
   F[9] = m.bulle !== null ? m.bulle : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran);
   return m;
 }
 
@@ -1893,9 +1902,10 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null) {
   immobilisesDans(vue, m.bandeau);
-  m.menace = marqueurMenace(vue);
+  // (lot U1e, décision 138 a) les menaces datées du lieu (lieuEcran : ecranDuLieu de la page)
+  m.menace = marqueurMenace(vue, lieuEcran !== null && lieuEcran.menaces ? lieuEcran.menaces : AUCUNE);
   m.boutons = { ...boutonsCoin(notions), lameArmee: !!e.lame };
   // (lot U1c, U1-11) la disposition u1 et le temps arrêté passent à la feuille (Traiter en deux cartes)
   const u1 = d.u1 === true, pause = !!e.pause;
