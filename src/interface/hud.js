@@ -50,7 +50,7 @@ import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
-  annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid } from './textes/acte2.js';
+  annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -1005,6 +1005,17 @@ export function confirmerInactif(vue, c) {
 }
 // (lot I4) les actes d'échange de la feuille de la rivale, dans l'ordre du § 2.3 ; le genre 11 du champ 24, la proposition
 const ACTES_ECHANGE = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']), GENRE_PROPOSITION = 11;
+// (lot I4c, décision 141 d ; U1-13, U1-14) une feuille d'I4 sous la grammaire d'U1 : `u1` (data-u1 de la page : la ligne
+// en mots d'abord, les boutons signe et mot de --bouton px) ; chaque décision reçoit son signe et son mot (SIGNES_ECHANGE,
+// sinon ceux que la feuille lui a donnés)
+function enU1(f) {
+  f.u1 = true;
+  for (const d of f.decisions) {
+    const sm = SIGNES_ECHANGE[d.nom];
+    if (d.signe === undefined && sm !== undefined) { d.signe = sm[0]; d.mot = sm[1]; }
+  }
+  return f;
+}
 function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: decisions[0] ?? null, decisions });
@@ -1040,7 +1051,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const rel = relationsDe(vue, feuille.org);
       if (rel === null) return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1 }), decisions);
       for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));
-      return avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci }, rel, vue.tic), decisions);
+      return enU1(avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci }, rel, vue.tic), decisions));
     }
     // (lot I4, § 3.2) la feuille de Troc, étapes 1 à 5 (l'état du contrôle) ; les chiffres des champs 11, 23, 31, 39, 45
     case 'troc': {
@@ -1052,12 +1063,14 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const decisions = [], retour = decision('retour');
       if (e >= 2 && e <= 4) decisions.push(retour);
       for (let k = 0; k < K && e <= 3; k++) {
-        if (e === 1) decisions.push({ nom: 'donne', k, texte: NUTRIMENTS_LETTRES[k], apercu: TEXTES_TROC.tresorDonne(tresorCoeur(vue, h, k)), ...(contact ? {} : { inactif: true }) });
-        else if (e === 3 && k !== feuille.k1) decisions.push({ nom: 'demande', k, texte: NUTRIMENTS_LETTRES[k], apercu: k === 0 ? TEXTES_TROC.tresorRivale(r.tresor) : TEXTES_TROC.besoinRivale(rel.besoins[k]), ...(contact ? {} : { inactif: true }) });
+        // (lot I4c) le signe : la lettre du nutriment ; le mot : son aperçu
+        if (e === 1) { const ap = TEXTES_TROC.tresorDonne(tresorCoeur(vue, h, k)); decisions.push({ nom: 'donne', k, texte: NUTRIMENTS_LETTRES[k], apercu: ap, signe: NUTRIMENTS_LETTRES[k], mot: ap, ...(contact ? {} : { inactif: true }) }); }
+        else if (e === 3 && k !== feuille.k1) { const ap = k === 0 ? TEXTES_TROC.tresorRivale(r.tresor) : TEXTES_TROC.besoinRivale(rel.besoins[k]); decisions.push({ nom: 'demande', k, texte: NUTRIMENTS_LETTRES[k], apercu: ap, signe: NUTRIMENTS_LETTRES[k], mot: ap, ...(contact ? {} : { inactif: true }) }); }
       }
-      if (e === 2) MONTANTS_ECHANGE.forEach((x, k) => decisions.push({ nom: 'montant', k, texte: String(x), ...(!contact || tresorCoeur(vue, h, feuille.k1) < x ? { inactif: true } : {}) }));
+      // (lot I4c) le signe : le montant ; le mot : la lettre du nutriment donné
+      if (e === 2) MONTANTS_ECHANGE.forEach((x, k) => decisions.push({ nom: 'montant', k, texte: String(x), signe: String(x), mot: NUTRIMENTS_LETTRES[feuille.k1] ?? '?', ...(!contact || tresorCoeur(vue, h, feuille.k1) < x ? { inactif: true } : {}) }));
       if (e === 5 && feuille.issue && feuille.issue.genre === 'refus') decisions.push(decision('refaire'));
-      return avec(t, decisions);
+      return enU1(avec(t, decisions));
     }
     // (lot I4, § 3.1) la feuille du Tribut : un bouton par nutriment en jeu et par montant (k = 3·k1 + rang du montant)
     case 'tribut': {
@@ -1066,9 +1079,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const K = nutrimentsEnJeu(vue), h = coeurQuiTraite(vue, feuille.org), tresors = [], decisions = [];
       for (let k = 0; k < K; k++) {
         tresors.push(tresorCoeur(vue, h, k));
-        MONTANTS_ECHANGE.forEach((x, i) => decisions.push({ nom: 'tributMontant', k: k * MONTANTS_ECHANGE.length + i, texte: boutonTribut(x, k), ...(tresors[k] < x ? { inactif: true } : {}) }));
+        MONTANTS_ECHANGE.forEach((x, i) => decisions.push({ nom: 'tributMontant', k: k * MONTANTS_ECHANGE.length + i, texte: boutonTribut(x, k), signe: String(x), mot: NUTRIMENTS_LETTRES[k], ...(tresors[k] < x ? { inactif: true } : {}) }));
       }
-      return avec(feuilleTribut({ souche: r.souche, tresors, besoins: rel.besoins }), decisions);
+      return enU1(avec(feuilleTribut({ souche: r.souche, tresors, besoins: rel.besoins }), decisions));
     }
     case 'structureAutre': {
       const l = structureAutreDe(vue, feuille.org, feuille.numero);
@@ -1082,7 +1095,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // (lot I4, § 2.3) l'épingle avec proposition (genre 11) : la proposition du champ 39 ; [Accepter] dans sa fenêtre
       if (l.genre === GENRE_PROPOSITION) {
         const r = feuilleRivale(vue, l.org), rel = relationsDe(vue, l.org), propose = rel !== null ? rel.propose : null;
-        if (r) return avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter')] : []);
+        if (r) return enU1(avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter')] : []));
       }
       return avec(feuilleEpingleRivale({ souche: feuilleRivale(vue, l.org)?.souche ?? l.org, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte }), []);
     }
@@ -2348,6 +2361,14 @@ export const STYLE = `
 .hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision { flex: 1 0 100%; order: 2; }
 .hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
 .hud .feuille-j2[data-forme="portrait"] section.pourquoi { flex: 1 0 100%; order: 3; }
+.hud .feuille-j2[data-u1="1"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
+.hud .feuille-j2[data-u1="1"] section.decision { flex: 1 0 100%; order: 3; }
+.hud .feuille-j2[data-u1="1"] section.decision h3 { display: none; }
+.hud .feuille-j2[data-u1="1"] section.decision > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.hud .feuille-j2[data-u1="1"] .action { min-width: var(--bouton, 56px); min-height: var(--bouton, 56px); padding: 0 8px; }
+.hud .feuille-j2[data-u1="1"] section.vu .ligne:first-child { font-size: var(--t-mots, 16px); line-height: calc(20px * var(--e, 1)); font-weight: 700; }
+.hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.vu { flex: 1 0 100%; }
+.hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.decision { order: 2; }
 .hud .feuille-j2[data-cartes="1"] { flex-wrap: wrap; row-gap: 8px; align-content: flex-start; }
 .hud .feuille-j2[data-cartes="1"] h3, .hud .feuille-j2[data-cartes="1"] section.pourquoi { display: none; }
 .hud .feuille-j2[data-cartes="1"] section.vu, .hud .feuille-j2[data-cartes="1"] section.decision { flex: 1 0 100%; }

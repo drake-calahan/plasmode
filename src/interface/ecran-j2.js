@@ -282,7 +282,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (J3, § 2.2) la lentille Besoins : une case de la teinte de sa satisfaction en P sur chaque cellule du joueur, et un
     // point pâle dont l'aire suit son stock de P (rapporté au plus grand stock à l'écran)
-    optionsActe2.besoins = besoins; optionsActe2.traces = traces;
+    optionsActe2.besoins = besoins; optionsActe2.traces = traces; optionsActe2.echelle = d.e;
     const S2 = couchesActe2(vue, etat, camera, optionsActe2), A2 = S2.besoins;
     // (lot I2) la lentille Traces : un voile pâle dont l'opacité suit hab, puis un point blanc sur chaque case salée
     if (S2.traces) {
@@ -351,9 +351,16 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (lot I3) La carte d'un site passe son rang k au contrôle (controle.bouton('vouer', k)) ; un bouton grisé (inactif :
   // [Nourrir d'abord] sans jeton libre) porte aria-disabled et data-inactif, et son toucher passe quand même au contrôle,
   // qui le refuse.
+  // (lot I4c, décision 141 d ; U1-14) une décision d'une feuille d'I4 (signe et mot) : la classe u1b, le signe puis le mot,
+  // comme les boutons de coin d'U1 ; son aperçu est son mot
   function decisionDe(x) {
     const b = bouton('action', x.nom, null, x.texte, () => (x.k !== undefined ? controle.bouton(x.nom, x.k) : controle.bouton(x.nom)));
     if (x.inactif) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-inactif', '1'); }
+    if (x.signe !== undefined) {
+      b.className += ' u1b'; b.textContent = '';
+      creer('span', 'signe', null, b).textContent = x.signe; creer('span', 'mot', null, b).textContent = x.mot ?? '';
+      return b;
+    }
     if (x.apercu !== undefined) {
       creer('span', 'apercu', 'apercu', b).textContent = x.apercu;
       if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = x.apercuEquilibre;
@@ -402,6 +409,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     let grille = false;
     for (let k = 0; k < D.length; k++) {
       poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu); poser(cleDecisions, D[k].k); poser(cleDecisions, D[k].inactif);
+      poser(cleDecisions, D[k].signe); poser(cleDecisions, D[k].mot);
       if (D[k].apercu !== undefined) grille = true;
     }
     // (décision 82 f) [Appel] de la feuille du gisement à colonie, après les crans
@@ -413,7 +421,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
     // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes, 3 au portrait
-    if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : D.length > 3 ? '2' : '0');
+    // (lot I4c, décision 141 d) une feuille d'I4 sous la grammaire d'U1 : data-u1, ses boutons en ligne (sans grille)
+    const u1 = !!(m.feuille && m.feuille.u1);
+    if (duHud.feuille) attribut(duHud.feuille, 'data-u1', u1 ? '1' : '0');
+    if (duHud.feuille) attribut(duHud.feuille, 'data-grille', u1 ? '0' : grille ? '1' : D.length > 3 ? '2' : '0');
     // (lot U1c, U1-11) la feuille en cartes : data-cartes, et son entête
     const enCartes = !!(m.feuille && m.feuille.cartes);
     if (duHud.feuille) attribut(duHud.feuille, 'data-cartes', enCartes ? '1' : '0');

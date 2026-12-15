@@ -916,11 +916,12 @@ export const TEINTES_BESOINS = Object.freeze(Array.from({ length: CRANS_BESOINS 
  *   stock : CP_STOCK, le stock de P de la cellule ; stockMax : le plus grand des stocks listés (0 sans cellule).
  * - frontCommun (lot I4, J3-87 ; Besoins ouverte, null sinon) : `{ org, x, y, part, seuil, alerte, texte }` pour la
  *   première rivale (2 à 5) à Front commun actif (champ 39) en contact avec le joueur (contactAvec) : texte « ta part
- *   0,42 / seuil 0,50 », écrit en 14 px au-dessus de la cellule de contact, centré en (x, y) ; alerte : part > seuil −
- *   0,05 (en millièmes, comme le champ les porte) ; null sans telle rivale.
- * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes et ses objets.
+ *   0,42 / seuil 0,50 », écrit en 14 px (× l'échelle d'écran, lot I4c) au-dessus de la cellule de contact, centré en
+ *   (x, y) ; alerte : part > seuil − 0,05 (en millièmes, comme le champ les porte) ; null sans telle rivale.
+ * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes et ses objets. `options.echelle` (lot I4c,
+ *   décision 141 d) : l'échelle d'écran (echelle.js), qui écarte l'étiquette du contact d'une hauteur d'étiquette à l'échelle.
  */
-export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces = false, sortie = {} } = {}) {
+export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces = false, sortie = {}, echelle = 1 } = {}) {
   const e = etat ?? {};
   // (lot I3b) l'annonce du Phage et les glyphes des sites, sous toute lentille
   sortie.phage = vue.phage ? couchesPhage(vue, camera, sortie) : null;
@@ -928,7 +929,7 @@ export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces =
   // (lot I2) la lentille Traces, à part de Besoins (une seule lentille à la fois)
   sortie.traces = traces && e.lentille === LENTILLE_TRACES && vue.selHab ? couchesTraces(vue, camera, sortie) : null;
   if (!(besoins && e.lentille === LENTILLE_BESOINS && vue.cellulesP)) { sortie.besoins = null; sortie.frontCommun = null; return sortie; }
-  sortie.frontCommun = frontCommunBesoins(vue, camera, sortie);
+  sortie.frontCommun = frontCommunBesoins(vue, camera, sortie, echelle);
   const B = (sortie.besoinsGardes ??= { cellules: [], reserve: [], stockMax: 0, p: { x: 0, y: 0 } });
   const W = vue.W, P = vue.proprio, CP = vue.cellulesP, ech = camera.echelle, L = camera.largeurEcran, H = camera.hauteurEcran, p = B.p;
   let n = 0, max = 0;
@@ -949,7 +950,8 @@ export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces =
 
 // (lot I4, J3-87) le Front commun sous Besoins : la première rivale à Front commun actif en contact (objets repris)
 const ALERTE_FRONT_COMMUN = 50;   // millièmes : l'alerte vient quand la part dépasse seuil − 0,05
-function frontCommunBesoins(vue, camera, sortie) {
+// (lot I4c, décision 141 d) posée au-dessus du contact d'une hauteur d'étiquette à l'échelle d'écran (19 px au PC)
+function frontCommunBesoins(vue, camera, sortie, echelle = 1) {
   const g = (sortie.frontCommunGarde ??= { rel: {}, f: { org: 0, x: 0, y: 0, part: 0, seuil: 0, alerte: false, texte: '' }, p: { x: 0, y: 0 } });
   for (let org = 2; org < 6; org++) {
     const r = relationsDe(vue, org, g.rel);
@@ -961,7 +963,7 @@ function frontCommunBesoins(vue, camera, sortie) {
     f.org = org; f.part = r.frontCommun.part; f.seuil = r.frontCommun.seuil;
     f.alerte = Math.round(f.part * 1000) > Math.round(f.seuil * 1000) - ALERTE_FRONT_COMMUN;
     f.texte = partFrontCommun(f.part, f.seuil);
-    f.x = g.p.x; f.y = g.p.y - camera.echelle / 2 - HAUTEUR_ETIQUETTE;
+    f.x = g.p.x; f.y = g.p.y - camera.echelle / 2 - Math.round(HAUTEUR_ETIQUETTE * (echelle > 1 ? echelle : 1));
     return f;
   }
   return null;

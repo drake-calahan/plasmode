@@ -4,7 +4,7 @@
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
 import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
-import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier } from './acte1.js';
+import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, HUMEUR_BORNE } from './acte1.js';
 
 const gele = o => Object.freeze(o);
 const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
@@ -349,17 +349,35 @@ export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
  * sort (à merci, épargnée) ; l'Humeur (champ 23) et le Pacte ou le Pacte rompu et leur temps restant (champ 39).
  * Pourquoi (plus large que Vu en paysage) : la proposition de Troc ouverte et son décompte, l'action préparée (champ 25),
  * le Front commun actif (ta part et le seuil), les besoins v_k en mots. `r` : relationsDe (vue-ecran.js) ; `tic` : le tic de la trame.
+ * (Lot I4c, décision 141 d ; U1-13) Sous la grammaire d'U1, Vu dit d'abord la situation en mots (« Lichen : en Pacte
+ * avec toi »), puis les chiffres (« 6 cellules · Humeur + 3 · au plus + 5 », la borne de l'Humeur comme à l'acte I),
+ * puis le temps du Pacte (« Pacte : encore 8:00 »). La situation, dans cet ordre : son cœur à ta merci, le Pacte, le
+ * Pacte rompu, la proposition de Troc, épargnée, sinon « ta rivale ».
  */
 export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
-  const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
-  const pacte = r.pacteFin > tic ? ` · Pacte ${duree(r.pacteFin - tic)}` : r.pacteRompuFin > tic ? ` · Pacte rompu ${duree(r.pacteRompuFin - tic)}` : '';
-  const vu = [`${nom} · ${cellules} cellules${etat}`, `Humeur ${signeEntier(humeur)}${pacte}`];
+  const nom = nomSouche(souche), pacte = r.pacteFin > tic, rompu = !pacte && r.pacteRompuFin > tic;
+  const situation = aMerci ? 'son cœur est à ta merci' : pacte ? 'en Pacte avec toi' : rompu ? 'Pacte rompu'
+    : r.propose !== null ? 'elle te propose un Troc' : epargnee ? 'épargnée' : 'ta rivale';
+  const vu = [`${nom} : ${situation}`, `${cellules} cellules · Humeur ${signeEntier(humeur)} · au plus ${signeEntier(HUMEUR_BORNE)}`];
+  if (pacte) vu.push(`Pacte : encore ${duree(r.pacteFin - tic)}`);
+  else if (rompu) vu.push(`Pacte rompu : encore ${duree(r.pacteRompuFin - tic)}`);
   const pourquoi = r.propose !== null ? [`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`] : [];
   pourquoi.push(`Elle prépare : ${nomAction(genre)}`);
   if (r.frontCommun.actif) pourquoi.push(ligneFrontCommun(r.frontCommun.part, r.frontCommun.seuil));
   if (r.besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(r.besoins));
   return { vu, pourquoi };
 }
+
+/**
+ * (Lot I4c, décision 141 d ; U1-14) Le signe et le mot des boutons des feuilles d'I4, comme les boutons de coin d'U1 :
+ * `[signe, mot]` par nom de décision. Les boutons du nutriment portent sa lettre en signe et leur aperçu en mot, ceux du
+ * montant le nombre en signe et la lettre en mot (hud.js).
+ */
+export const SIGNES_ECHANGE = gele({
+  morsure: gele(['⋀', 'Morsure']), traiter: gele(['⊙', 'Traiter']), troc: gele(['⇄', 'Troc']), tribut: gele(['⤓', 'Tribut']),
+  pacte: gele(['∥', 'Pacte']), fusionner: gele(['⋈', 'Fusionner']), accepter: gele(['✓', 'Accepter']), refaire: gele(['↻', 'Refaire']),
+  retour: gele(['‹', 'Retour']),
+});
 
 /**
  * La feuille de l'épingle avec proposition (§ 2.3) : la proposition vue du joueur (la rivale donne x de k1 et demande y
@@ -380,7 +398,8 @@ export function feuilleProposition({ souche = 2, pulsions = [], genre = 0 } = {}
 const teteTroc = (souche, quoi) => `Troc avec ${nomSouche(souche)} · ${quoi}`;
 /** Les lignes de la feuille de Troc à chaque étape (§ 3.2) ; les boutons sont mis par hud.js. */
 export const TEXTES_TROC = gele({
-  choixDonne: 'Quel nutriment donnes-tu ?', pasDeContact: 'pas de contact',
+  // (lot I4c) « Pas de contact avec Lichen », en tête de la feuille (forme d'avant : « pas de contact », en seconde ligne)
+  choixDonne: 'Quel nutriment donnes-tu ?', pasDeContact: souche => `Pas de contact avec ${nomSouche(souche)}`,
   montant: k1 => `Tu donnes ${lettre(k1)} : combien ?`,
   choixDemande: (x, k1) => `Tu donnes ${x} ${lettre(k1)} : que demandes-tu ?`,
   apercu: (x, k1, y, k2) => `Tu donnes ${x} ${lettre(k1)}, tu reçois ${y === null ? '…' : y} ${lettre(k2)}`,
@@ -397,26 +416,28 @@ export const TEXTES_TROC = gele({
  */
 export function feuilleTroc(f, { souche = 2, contact = true, yApercu = null, raison = 0, humeurFantome = 0, humeur = 0, besoins = [] } = {}) {
   const T = TEXTES_TROC, e = f.etape;
+  // (lot I4c, décision 141 d ; U1-13) la question ou l'issue d'abord (la ligne en mots), l'étape ensuite
   if (e <= 3) {
     const tete = teteTroc(souche, `étape ${e} sur 5`);
-    const ligne = !contact ? T.pasDeContact : e === 1 ? T.choixDonne : e === 2 ? T.montant(f.k1) : T.choixDemande(f.montant, f.k1);
-    return { vu: [tete, ligne], pourquoi: e === 1 && besoins.some(v => v >= 0) ? [ligneBesoins(besoins)] : [] };
+    const ligne = !contact ? T.pasDeContact(souche) : e === 1 ? T.choixDonne : e === 2 ? T.montant(f.k1) : T.choixDemande(f.montant, f.k1);
+    return { vu: [ligne, tete], pourquoi: e === 1 && besoins.some(v => v >= 0) ? [ligneBesoins(besoins)] : [] };
   }
   if (e === 4) {
     const pourquoi = [`Humeur ${signeEntier(humeurFantome)}`];
     if (raison !== 0) pourquoi.push(refusPrevu(raison));
     if (f.avant !== undefined) pourquoi.push(T.avant(f.avant, f.k2));
-    return { vu: [teteTroc(souche, 'étape 4 sur 5'), T.apercu(f.montant, f.k1, raison === 0 ? yApercu : null, f.k2)], pourquoi };
+    return { vu: [T.apercu(f.montant, f.k1, raison === 0 ? yApercu : null, f.k2), teteTroc(souche, 'étape 4 sur 5')], pourquoi };
   }
-  if (f.issue === null || f.issue === undefined) return { vu: [teteTroc(souche, 'envoyé'), T.apercu(f.montant, f.k1, f.y, f.k2)], pourquoi: [] };
-  if (f.issue.genre === 'troc') return { vu: [teteTroc(souche, 'fait'), T.fait(f.montant, f.k1, f.y, f.k2)], pourquoi: [`Humeur ${signeEntier(humeur)}`] };
-  return { vu: [teteTroc(souche, 'refusé'), annonceRefus(f.issue.raison)], pourquoi: [] };
+  if (f.issue === null || f.issue === undefined) return { vu: [T.apercu(f.montant, f.k1, f.y, f.k2), teteTroc(souche, 'envoyé')], pourquoi: [] };
+  if (f.issue.genre === 'troc') return { vu: [T.fait(f.montant, f.k1, f.y, f.k2), teteTroc(souche, 'fait')], pourquoi: [`Humeur ${signeEntier(humeur)}`] };
+  return { vu: [annonceRefus(f.issue.raison), teteTroc(souche, 'refusé')], pourquoi: [] };
 }
 /** La feuille du Tribut (§ 3.1) : « Tribut à Lichen », ton trésor par nutriment en jeu, ses besoins. */
 export function feuilleTribut({ souche = 2, tresors = [], besoins = [] } = {}) {
   const pourquoi = [`Ton trésor : ${tresors.map((t, k) => `${entier(t)} ${lettre(k)}`).join(' · ')}`];
   if (besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(besoins));
-  return { vu: [`Tribut à ${nomSouche(souche)}`, 'Que lui donnes-tu ?'], pourquoi };
+  // (lot I4c, décision 141 d) la question d'abord, en mots ; forme d'avant : [`Tribut à ${nom}`, 'Que lui donnes-tu ?']
+  return { vu: [`Que donnes-tu à ${nomSouche(souche)} ?`, `Tribut à ${nomSouche(souche)}`], pourquoi };
 }
 /** Le texte d'un bouton de montant du Tribut : « 40 P ». */
 export const boutonTribut = (x, k) => `${x} ${lettre(k)}`;
