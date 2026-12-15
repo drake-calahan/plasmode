@@ -264,3 +264,99 @@ test('J3-34 (a) 3, D7 : sur la scène dessinée de perf, la cible est le pont le
   assert.ok(n >= 5, `${n} graines avec un candidat raid`);
   assert.ok(pasPremier >= 1, `le plus riche est le premier à toutes les graines (${pasPremier})`);
 });
+
+// Lot R9b (décision 135 f ; m1 de contre-r9.md) : le contenu de raidFini (sauve, pertes) n'était lu par aucun essai au-delà
+// de « sauve » faux (S1, O1, E1, E2 de contre-r9.md § 3.2 survivaient). Ici, recalculés à part, par une étape posée juste
+// avant celle des rivales (aux tics ≡ 2, comme jouerRaid) : le nombre de cœurs du joueur au tic t_A ; les cellules du
+// joueur à ≤ 3 de la cible du raid au tic t_A + 240 (fenêtre 7 × 7), et, parmi elles, celles qui ne sont plus au joueur
+// au tic t_A + 360 (pertes) ; au tic t_A + 420, la règle « Pont sauvé » du § 2.8 (chaque gisement servi par le pont à
+// t_A atteint depuis un cœur non provisoire à travers les cellules du joueur, pas à 8 voisines sous les murs comme
+// carmin.js, et au moins autant de cœurs qu'à t_A). Parades aucune et deux, graines 1 à 10. Puis un cœur perdu pendant
+// le raid, le pont encore relié (montage : un second cœur posé au joueur au tic t_A, le gisement servi remplacé à
+// t_A + 1 par celui de la salle ouest, celle du joueur, que les coupes ne séparent pas, le second cœur tué à t_A + 1) : sauve faux.
+function relie(monde, gis) {
+  const J = monde.organismes[1], { proprio, voisin, mur, pasX, pasY, gisement } = monde, vu = new Uint8Array(monde.N), f = [];
+  for (const c of J.etat.coeurs) if (c.provisoire === 0 && c.cellule >= 0 && proprio[c.cellule] === 1 && !vu[c.cellule]) { vu[c.cellule] = 1; f.push(c.cellule); }
+  for (let a = 0; a < f.length; a++) for (let d = 0; d < 8; d++) {
+    const i = f[a], j = i + voisin[d];
+    if (proprio[j] === 1 && !vu[j] && (mur[i + pasX[d]] | mur[i + pasY[d]]) === 0) { vu[j] = 1; f.push(j); }
+  }
+  return gis.every(g => f.some(i => gisement[i] === g));
+}
+function jouerRaidRecalcule(g, parade, monter = null) {
+  return import('../src/logique/scenes.js').then(async ({ sceneRaid }) => {
+    const { avancer } = await import('../src/logique/monde.js');
+    const { jouerParadeRaid } = await import('./aides/raid.mjs');
+    const s = sceneRaid({ graine: g, parade }), { monde, joueur, carmin } = s, R = carmin.etatJ2.raid, L = monde.L;
+    const r = { tA: -1, coeursA: -1, gis: null, masque: null, pertes: -1, sauve: null, fini: null };
+    const rang = monde.etapes.findIndex(e => e.nom === 'rivales');
+    monde.etapes.splice(rang, 0, { nom: 'recalculRaid', periode: 10, phase: 2, fonction: m => {
+      if (R.phase === 0 && r.tA < 0) { r.coeursA = joueur.etat.coeurs.length; return; }
+      const t = m.tic - r.tA;
+      if (t === 240) {
+        r.masque = [];
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const X = r.cibleX + dx, Y = r.cibleY + dy;
+          if (dx * dx + dy * dy <= 9 && X >= 0 && Y >= 0 && X < L && Y < m.H && m.proprio[Y * L + X] === 1) r.masque.push(Y * L + X);
+        }
+      } else if (t === 360) r.pertes = r.masque.filter(i => m.proprio[i] !== 1).length;
+      else if (t === 420) { r.relie = joueur.n > 0 && relie(m, r.gis); r.sauve = r.relie && joueur.etat.coeurs.length >= r.coeursA; }
+    } });
+    const etat = { numero: 0, lecture: 'front' };
+    while (monde.tic < 1200 && r.fini === null) {
+      const t = monde.tic, n0 = monde.evenements.length;
+      if (parade !== 'aucune') jouerParadeRaid(monde, s, parade, r, etat);
+      if (monter !== null) monter(s, r, t);
+      avancer(monde);
+      if (r.tA < 0 && R.phase > 0) {
+        r.tA = t; r.cibleX = R.cibleX; r.cibleY = R.cibleY; r.coeursR = R.coeurs; r.nGis = R.nGisements;
+        r.gis = Array.from(R.gisements).slice(0, R.nGisements);
+      }
+      for (const e of monde.evenements.slice(n0)) if (e.type === 'raidFini') r.fini = { tic: t, ...e };
+      monde.evenements.length = 0;
+    }
+    return r;
+  });
+}
+test('J3-34 (a), m1 : sauve et pertes de raidFini égaux à un recalcul fait à part (graines 1 à 10, parades aucune et deux) ; un cœur perdu, le pont relié : sauve faux', async () => {
+  let pertes = 0;
+  for (const g of GRAINES) for (const parade of ['aucune', 'deux']) {
+    const r = await jouerRaidRecalcule(g, parade), q = `graine ${g}, ${parade}`;
+    assert.ok(r.tA >= 0 && r.fini !== null, `${q} : un raid, fini`);
+    assert.equal(r.fini.tic, r.tA + 420, `${q} : raidFini à t_A + 420`);
+    assert.ok(r.nGis >= 1 && r.gis.every(x => x > 0), `${q} : le pont visé sert au moins un gisement (${r.nGis})`);
+    assert.equal(r.coeursR, r.coeursA, `${q} : les cœurs du joueur notés à t_A`);
+    assert.equal(r.fini.pertes, r.pertes, `${q} : pertes`);
+    assert.equal(r.fini.sauve, r.sauve, `${q} : sauve`);
+    pertes += r.pertes;
+  }
+  assert.ok(pertes > 0, 'des pertes');
+  const { PLAN_RAID } = await import('../src/logique/scenes.js');
+  const { nouveauCoeur } = await import('../src/logique/corps.js');
+  const { tuerCoeur } = await import('../src/logique/coeur.js');
+  for (const g of [1, 2, 3]) {
+    const tA = (await jouerRaidRecalcule(g, 'aucune')).tA;
+    const r = await jouerRaidRecalcule(g, 'aucune', ({ monde, joueur, carmin }, rr, t) => {
+      const L = monde.L, ouest = monde.gisement[PLAN_RAID.ouest.y * L + PLAN_RAID.ouest.x];
+      if (t === tA) {
+        // une cellule du joueur à distance 2 de son cœur, du côté du cœur
+        const c0 = joueur.etat.coeurs[0].cellule, x0 = c0 % L, y0 = (c0 - x0) / L;
+        let b = -1;
+        for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const i = (y0 + dy) * L + x0 + dx; if (b < 0 && monde.proprio[i] === 1) b = i; }
+        assert.ok(b >= 0, `graine ${g} : une cellule pour le second cœur`);
+        joueur.etat.coeurs.push(nouveauCoeur(monde.K, b, joueur.etat.coeurs[0].prochain, 0));
+      } else if (t === tA + 1) {
+        const R = carmin.etatJ2.raid;
+        R.nGisements = 1; R.gisements.fill(0); R.gisements[0] = ouest; rr.gis = [ouest];
+        tuerCoeur(monde, joueur, 1);
+      }
+    });
+    const q = `graine ${g}, un cœur perdu`;
+    assert.equal(r.tA, tA, `${q} : même t_A`);
+    assert.equal(r.coeursA, 2, `${q} : deux cœurs à t_A`);
+    assert.equal(r.coeursR, 2, `${q} : deux cœurs notés`);
+    assert.equal(r.relie, true, `${q} : le gisement servi reste relié`);
+    assert.equal(r.fini.sauve, false, `${q} : sauve faux`);
+    assert.equal(r.sauve, false, `${q} : le recalcul dit de même`);
+  }
+});
