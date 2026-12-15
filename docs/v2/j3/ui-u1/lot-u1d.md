@@ -186,3 +186,97 @@ faible ne coupe une plus forte », commande `node --test tests/chevauchements-u1
 |---|---|---|
 | suite complète, à 3e3813a (captures et rapport hors code) | 2 263 essais (2 252 à u1c, plus les 11 neufs), 2 257 passent, 6 échouent : les six de la dette (coupe de tronc contournée, 460 ; vraie boucle, 461 ; exploration clairsemée, 580 ; les deux famines du tiers lointain, 582 et 583 ; « trésor : à deux nutriments … base de non-régression prise à 05807ab », 2104 ; numéros décalés par les essais neufs placés avant eux) ; aucune allocation R2 intermittente | `nice -n 19 npm test` (1 126 s, sous charge) |
 | vérificateur, à 3e3813a | code 0 ; « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 1 lieu livré, 0 clé changée, toutes inscrites » ; « 226 fichiers, syntaxe correcte » | `nice -n 19 npm run verifier` |
+
+## 9. Corrections après contre-épreuve
+
+Contre-épreuve : `contre-u1d.md` (272e996), verdict « non tenu » (M1 majeur, m1 à m6 mineurs). Chaque défaut rejoué ;
+pour un défaut réel, l'essai d'abord, vu échouer, commis seul, puis le code dans un autre commit. Commits, sur 272e996 :
+dc5fd15 (essai M1), f54498e (code M1), 226ec2e (essais m1, m2), 5301795 (essais m3, m4), 77fbac0 (m5, commentaires),
+puis le commit de ce rapport. Diff : `src/interface/hud.js` (M1), `src/jeu/principal.js` et `tools/banc/substitut.mjs`
+(commentaires de m5), des essais et une donnée d'essai ; rien dans `src/logique` (décision 125 b).
+
+### 9.1 Défaut par défaut
+
+| Défaut | Rejoué | Essai (vu échouer) | Code | État |
+|---|---|---|---|---|
+| **M1** bulle Cœur repu sur l'Objectif, 4 × 127 px, Détour 1400 × 966, tic 1 320 | reproduit à 272e996 : le banc arrêté au tic 1 320 (`ARRET=1320`, 1400 × 966) relève `objectif`/`bulle` 4 × 127 px | dc5fd15, `tests/bulle-panneaux-u1d.test.mjs` (3) sur la trame du banc (`tests/donnees/u1d-banc-detour-1400-t1320.json` : le journal du Scripté relevé par le banc, rejoué à la graine 1, voir § 9.3 ; la caméra posée sur deux points relevés, décalée de 0, ± 4, ± 8 px pour les ondes de la peau) ; plus une bulle ancrée sur chaque troisième cellule du disque (3 textes, 823 × 707 et 1400 × 966). À l'ancien code : 1 réussi, 2 échoués (15 décalages sur 25 sur l'Objectif ou la Menace ; 468 bulles sur un panneau en 823 × 707) | f54498e : dans `couvertureBulle`, un px² de panneau fixe pèse `POIDS_PANNEAU` = 10⁶ (plus que tout le reste qu'une bulle peut couvrir) ; si toutes les places des écarts 28, 70, 112 px × e coupent un panneau, `placeBulle` essaie les écarts `ECARTS_BULLE_LOIN` = 160, 220, 300, 400, 520 px × e (le trait suit). Forme d'avant citée en commentaire. Avec le seul poids, l'essai 3 relevait encore 222 bulles sur un panneau ; avec les deux, 0 | corrigé : 3 sur 3 ; le banc final rejoué (§ 9.2) : 0 chevauchement au Détour en 1400 × 966 ; la bulle passe en (753, 278), à droite du tronc (`captures/corrections/detour-1400-14-bulle-repu.png`) |
+| **m1** mutations N2 (pas vers l'intérieur) et N5 (puce gardée sur une forte) survivent | rejouées sur une copie : elles passaient `chevauchements-u1` | 226ec2e, deux essais de `tests/chevauchements-u1.test.mjs` : N2 (sur les trames du banc, une étiquette écartée sous u1 est plus loin du centre de la toile que sans u1) ; N5 (une puce sous une forte de 400 × 400 est cachée ; posée sans forte ; une petite forte sur « dessus » l'envoie ailleurs). Vus échouer chacun sous sa mutation, et seulement sous elle | aucun : le code faisait déjà ce qu'ils demandent | corrigé (essais) |
+| **m2** mutations O1 (Azur avant le cœur), E1, E2 (remise à zéro de `cachee` ôtée) survivent | rejouées : elles passaient | 226ec2e : O1 (une cellule d'Azur dont l'étiquette tombe sur la flèche du cœur : le cœur ne bouge pas, Azur s'écarte ou se cache) ; E1, E2 (une scène gardée d'une trame A, où la menace couvre l'étiquette de l'objectif et celle d'Azur, à une trame B sans menace : les deux reviennent, et `rectanglesToile` égale celui d'une scène neuve). O1 pris par O1, E1 et E2 par l'essai de la scène gardée | aucun | corrigé (essais) |
+| **m3** 3e3813a (cran à 54 px × e) venu du banc sans essai | — | 5301795, `tests/textes-u1d.test.mjs` : la hauteur d'un cran en mots lue dans STYLE (marges 3 + 3, `.nom` 18, `.detail` 15, × e) tient dans le plus petit cran de `cransPouls`, et `ecran-j2.js` pose la classe `mots`. 3e3813a défait sur une copie : « e = 1 : un cran en mots demande 64.0 px, la feuille en donne 61 » | 3e3813a (déjà là) | corrigé (essai après coup, vu échouer sans le code) |
+| **m4** `HUMEUR_BORNE = 5` recopié de `src/jeu/campagne.js` dans `textes/acte1.js` (J3-113) | constaté | 5301795 : la borne de l'écran égale celle de `campagne.js`, et la feuille dit « au plus + 5 ». La mutation `HUMEUR_BORNE = 6` (écran) est prise | aucun | non corrigé à la racine : lire la borne dans la trame demande une colonne de plus, et la décision 125 (b) fait de `OB_GISEMENT` « le seul changement de U1 dans `src/logique` ». Au directeur (§ 9.4) |
+| **m5** le coût de `modeleHud` passe de « hud » à « surcouche » dans `chronoImage` sans le dire | lu (`principal.js`, `ecran` et `avantTrace`) | — (commentaire, aucun comportement) | 77fbac0 : la doc de `chronoImage` et l'en-tête de `tools/banc/substitut.mjs` le déclarent ; `image` et `surcoucheHud` ne changent pas de sens ; les séries « surcouche » et « hud » d'avant et d'après U1d ne se comparent pas telles quelles | déclaré |
+| **m6** la loupe couvre le panneau Objectif (écart 8, d'avant U1d) | non rejoué | — | — | non fait ici : la loupe n'est pas dans l'ordre de priorité de 127 (a) ni dans le relevé du banc ; au directeur (§ 9.4) |
+
+Essais neufs ou ajoutés : `bulle-panneaux-u1d` (3), `chevauchements-u1` (+ 4 : N2, N5, O1, E1-E2), `textes-u1d` (+ 2 :
+m3, m4). Aucun essai sauté, affaibli, renommé ni retiré. Les mutations ont tourné sur un worktree détaché, retiré à la fin.
+
+### 9.2 Banc final rejoué à f54498e (le code de la correction)
+
+Même banc qu'au § 4 (`tools/banc/ui-u1-captures.mjs`, `nice -n 19`, sous charge : les bancs deux par deux, La lampe avec un
+`npm test`).
+
+| Banc | Captures | Fin | Plus petit texte | Coupés | Chevauchements | Bouton sur le carnet | Erreurs |
+|---|---|---|---|---|---|---|---|
+| Éveil 823 × 707 | 18 | tic 1 360 | 14 px | 0 | 0 | 0 | 0 |
+| Le détour 823 × 707 | 38 | tic 6 290 | 14 px | 0 | 0 | 0 | 0 |
+| Premier contact 823 × 707 | 23 | tic 2 880 | 14 px | 0 | 0 | 0 | 0 |
+| La lampe 823 × 707 | 30 | tic 4 490 | 14 px | 0 | 0 | 0 | 0 |
+| Le détour 1400 × 966 | 37 | tic 6 290 | 19 px | 0 | **0** (4 avant) | 0 | 0 |
+
+Le Détour en 823 donne 38 captures au lieu de 37 : une page de carnet de plus (`detour-25-carnet-7`, tic 1 880) ; le
+carnet tourne au temps d'affichage, que la charge change (déjà relevé par la contre-épreuve, ligne `captures.md`). Les
+captures `captures/final/` restent celles de 3e3813a ; trois captures de la correction sont versées dans
+`captures/corrections/` : `detour-1400-14-bulle-repu` (la bulle hors de l'Objectif), `detour-14-bulle-repu` (823, place
+inchangée) et `contact-07-bulle-azur` (§ 9.3, point 2).
+
+### 9.3 Ce que la correction change ailleurs (regardé)
+
+1. **La graine des bancs.** La séance du banc lit `sessionStorage plasmode.v2.seul`, que le banc remplit avec
+   `LIEUX_ACTE_I.indexOf(LIEU)`, comme graine du lieu joué seul (`principal.js`, `seul: Number(seulSession)` ;
+   `page.js`, `graine = graineSeule`) : Le détour du banc se joue à la graine 1, et non à la graine 2 de la requête
+   (`&graine=2`). Vérifié : le journal du banc rejoué à la graine 1 donne le cœur repu au tic 1 310 ; à la graine 2,
+   jamais avant le tic 2 000. Par lecture seulement : Premier contact à la graine 2, La lampe à la graine 3, Éveil à
+   `graineDuLieu`. Les captures disent « graine 2 » (§ 5) : c'est faux pour Le détour.
+2. **La bulle évite les places des panneaux, pas seulement les panneaux dessinés.** `PLACES_BULLE` compte la place
+   réservée de chaque panneau (`disposition()`), plus haute que le panneau quand il a peu de lignes (Économie : place
+   de 156 px, panneau de 100 px environ à Premier contact au tic 860) ou absent (Menace sans menace). Avec le poids
+   10⁶, la bulle s'en écarte. Premier contact, tic 860, 823 × 707 (banc arrêté au tic 860, puis la trame rejouée sous
+   Node, place neuve, à dc5fd15 puis à f54498e) : la bulle d'Azur passait au-dessus à droite (432, 152), sur une
+   bande de 12 px de haut de la place de l'Économie (pas sur le panneau dessiné) ; elle passe à droite (527, 218), et son trait traverse l'étiquette « Azur »
+   (`captures/corrections/contact-07-bulle-azur.png`). Sur la grille de l'essai 3 (2 931 ancres par format), 498
+   bulles changent de place en 823 × 707 (leur trait moyen passe de 87 à 137 px) et 31 en 1400 × 966 (de 50 à 138 px) ;
+   le trait moyen de toutes passe de 67 à 75 px (823) et de 65 à 66 px (1400). Au directeur (§ 9.4, point 2).
+3. **Crans montés.** Dans le panneau Pouls monté au-dessus d'une menace (`placePouls`), les crans peuvent descendre à
+   48 px × e, sous les 54 px d'un cran en mots (au banc, `lampe-26-pouls` : crans de 52 à 61 px) ; `.cran` garde
+   `min-height: 56px`. L'essai m3 lit le plus petit cran de la feuille non montée.
+
+### 9.4 Au directeur
+
+1. **M1 corrigé** par une règle de placement neuve (poids 10⁶ d'un panneau, écarts lointains 160 à 520 px × e) : c'est
+   la règle que demande la contre-épreuve et 127 (a) ; à entériner, ou à remplacer par celle du § 7, point 1.
+2. **Panneaux comptés à leur place réservée** (§ 9.3, point 2). Proposition : au lot suivant, compter chaque panneau à
+   son étendue dessinée (l'Économie à sa hauteur vraie comme à sa largeur vraie, la Menace et la légende seulement
+   montrées), essai d'abord sur la trame de Premier contact au tic 860 ; et compter le trait de la bulle contre les
+   étiquettes fortes de la toile.
+3. **m4, la borne de l'Humeur.** Choix : (a) garder la borne dans `textes/acte1.js`, gardée égale à la règle par l'essai
+   (proposition, tant que la borne n'est pas une donnée du lieu) ; (b) une colonne de la trame, qui demande une
+   décision levant 125 (b) pour U1.
+4. **m6, la loupe sur l'Objectif.** Proposition : au lot suivant, la loupe évite les panneaux fixes comme la carte de
+   lecture (`carteDans`), et entre dans le relevé du banc.
+5. **La graine des bancs** (§ 9.3, point 1). Proposition : que le banc écrive dans son rapport la graine jouée, lue dans
+   la séance, et que § 5 et `captures.md` la corrigent.
+6. **Crans montés** (§ 9.3, point 3). Proposition : un essai sur la feuille montée, puis la hauteur des crans montés
+   bornée à 54 px × e.
+
+### 9.5 Ligne de registre à verser (je ne touche pas aux registres)
+
+```
+| correction | U1 | U1d, corrections après contre-u1d.md : M1 la bulle de première rencontre ne coupe aucun panneau fixe tant qu'une place l'évite (poids 10⁶ du panneau, écarts lointains 160 à 520 px × e ; banc du Détour en 1400 × 966 : 0 chevauchement) ; m1, m2 cinq essais neufs contre les mutations N2, N5, O1, E1, E2 ; m3 essai de la hauteur d'un cran en mots ; m4 essai de la borne de l'Humeur (la colonne de trame au directeur, 125 b) ; m5 déclaré (chronoImage, banc du substitut) ; m6 au directeur | agent des corrections d'U1d | dc5fd15 | 77fbac0 (et le commit du rapport) | — | à contre-éprouver | au directeur : lot-u1d.md § 9.4 | docs/v2/j3/ui-u1/lot-u1d.md |
+```
+
+### 9.6 Suite complète, vérificateur
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| suite complète, à 77fbac0 | 2 272 essais (2 263 à 3e3813a, plus les 9 neufs), 2 266 passent, 6 échouent : les six de la dette (coupe de tronc contournée, 467 ; vraie boucle, 468 ; exploration clairsemée, 587 ; les deux famines du tiers lointain, 589 et 590 ; « trésor : à deux nutriments … base de non-régression prise à 05807ab », 2113) ; aucune allocation R2 intermittente | `nice -n 19 npm test` (1 232 s, sous charge : un banc tournait en même temps) |
+| vérificateur, à 77fbac0 | code 0 ; « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 1 lieu livré, 0 clé changée, toutes inscrites » ; « 226 fichiers, syntaxe correcte » | `nice -n 19 npm run verifier` |
