@@ -366,12 +366,15 @@ test('J3-34 (a), m1 : sauve et pertes de raidFini égaux à un recalcul fait à 
 // la place d'un cœur non provisoire dont la cellule est ôtée (sur le Pont ou à côté), des cellules non ôtées du joueur les
 // plus proches de lui (en pas, 8 voisines, pas ouverts, à travers ses cellules ôtées). Avant (lot R9 et R9b), un cœur
 // ôté ne partait de rien : tout le corps était compté isolé, son propre gisement compris (n4 de contre-r9b.md : gisements
-// visés [1, 2] aux 10 graines de la scène tenue). Sur sceneRaid de base, au tic 601 (jetons libres, structures vues), le
+// visés [1, 2] aux 10 graines de la scène tenue). Sur sceneRaid tenue, au tic 601 (jetons libres, structures vues), le
 // cœur du joueur est posé dans l'anneau du Pont du couloir (x de 16 à 43, y 18 et 19) : en (20, 18), sur le Pont près de
 // la salle ouest, et en (15, 18), voisine du Pont dans la salle ouest, le côté isolé est la seule salle est (gisement de
 // P) ; en (42, 18), sur le Pont près de la salle est, le côté isolé est la seule salle ouest (gisement de S). Le choix de
 // candidatRaid (monde.travail.raid.choix) et la règle recopiée à part (pontAttendu, tests/aides/raid.mjs) le disent tous
 // deux. Mutation qui doit faire échouer : la recherche qui part du seul cœur, ôté (la forme d'avant).
+// (Corrigé avant le code : la forme d'avant de l'essai jouait « sceneRaid({ graine: g }) », la scène de base, où le tissu
+// de la salle est se résorbe avant le tic 601 ; à la graine 5, la salle est n'y touche plus le Pont, et le côté isolé
+// d'un cœur en (42, 18) y est, pour la règle recopiée comme pour le code, [1, 2]. La scène tenue garde le tissu.)
 test('J3-34, décision 139 (c) : un cœur dans l\'anneau d\'un Pont reste du côté relié (sur le Pont ou à côté ; graines 1 à 10)', async () => {
   const { sceneRaid, PLAN_RAID } = await import('../src/logique/scenes.js');
   const { avancer } = await import('../src/logique/monde.js');
@@ -379,7 +382,7 @@ test('J3-34, décision 139 (c) : un cœur dans l\'anneau d\'un Pont reste du cô
   const { nouveauCandidat, preparerEstimateurs, invaliderEstimateurs } = await import('../src/logique/rivales/estimateurs.js');
   const { pontAttendu } = await import('./aides/raid.mjs');
   for (const g of GRAINES) {
-    const { monde, joueur, carmin } = sceneRaid({ graine: g }), L = monde.L;
+    const { monde, joueur, carmin } = sceneRaid({ graine: g, tenu: true }), L = monde.L;
     while (monde.tic < 601) { avancer(monde); monde.evenements.length = 0; }
     const gO = monde.gisement[PLAN_RAID.ouest.y * L + PLAN_RAID.ouest.x], gE = monde.gisement[PLAN_RAID.est.y * L + PLAN_RAID.est.x];
     assert.ok(gO > 0 && gE > 0 && gO !== gE);
