@@ -152,6 +152,206 @@ function preparerFusion(s) {
   return s;
 }
 
+const ACCEPTER = Object.freeze({ type: 'accepter', org: 1, rivale: 2 });
+
+test('A2 (2) : accepter — la proposition ouverte de la rivale, si la règle l\'accepterait (y recalculé sur les valeurs du joueur, trésors), ΔR = v_J(k1)·x − v_J(k2)·y + 3·h, d\'un coup', () => {
+  const s = preparerAccepter(scene()), { monde, joueur, lichen } = s, P = lichen.etatJ2.trocPropose;
+  assert.deepEqual([0, 1].map(k => valeurAttendue(monde, lichen, k)), [1, 2], 'v de la rivale (S 60 à 0,7 : 1 ; P 0 : 2)');
+  assert.equal(yAttendu(monde, joueur, P.k1, P.x, P.k2), P.y, 'y recalculé sur le joueur');
+  // vu du joueur : il reçoit 40 S (v 2) et donne 20 P (v 0) ; la rivale : net = 2·20 − 1·40 = 0, h = 0
+  let l = de(evaluerExpert(monde, 1), COMMANDES.accepter);
+  assert.deepEqual(l.map(c => [c.cible, c.acte, c.commande]), [[2, 0, ACCEPTER]]);
+  assert.equal(l[0].dR, 80); assert.equal(l[0].prix, 0); assert.equal(l[0].dE, 0); assert.equal(l[0].dA, 0); assert.equal(l[0].V, 80);
+  assert.equal(de(evaluerExpert(monde, 1, { horizon: 1 }), COMMANDES.accepter)[0].V, 80, 'novice : d\'un coup');
+  assert.deepEqual(deciderExpert(monde, 1), ACCEPTER);
+  // la rivale en manque de S (satisfaction 0,3 : v 2) : net = 2·20 − 2·40 = −40, h = −2 : ΔR = 80 − 6
+  poserSatisfaction(monde, lichen, 0, 0.3);
+  assert.equal(gainHumeur(lichen, 2 * 20 - 2 * 40), -2);
+  assert.equal(de(evaluerExpert(monde, 1), COMMANDES.accepter)[0].V, 74);
+  // accepter ne demande pas le contact (accepterTroc lit la cellule de la proposition) : sans contact, il reste
+  const t = preparerAccepter(scene()), i = 15 * t.monde.L + 46;
+  retirer(t.monde, i);
+  assert.equal(de(candidatsExpert(t.monde, 1), COMMANDES.accepter).length, 1, 'sans contact');
+  assert.equal(refusDe(executer(t.monde, deciderExpert(t.monde, 1))), null, 'sans contact : la règle accepte');
+  // aucun quand la règle refuserait
+  const cas = [
+    ['aucune proposition', u => { u.lichen.etatJ2.trocPropose.fin = -1; }],
+    ['proposition échue', u => { u.lichen.etatJ2.trocPropose.fin = u.monde.tic; }],
+    ['y changé (21)', u => { u.lichen.etatJ2.trocPropose.y = 21; }],
+    ['trésor de la rivale insuffisant (S 30)', u => { poserTresor(u.lichen, 0, [30, 0]); }],
+    ['débordement du joueur (S 100 : 100 + 40 > 120)', u => { poserTresor(u.joueur, 0, [100, 50]); }],
+    ['débordement de la rivale (P 50 : 50 + 20 > 60)', u => { poserTresor(u.lichen, 0, [60, 50]); }],
+  ];
+  for (const [nom, f] of cas) {
+    const u = preparerAccepter(scene()); f(u);
+    assert.equal(de(candidatsExpert(u.monde, 1), COMMANDES.accepter).length, 0, nom);
+    assert.notEqual(refusDe(executer(u.monde, ACCEPTER)), null, `${nom} : la règle refuse`);
+  }
+});
+
+const TRIBUT = Object.freeze({ type: 'traiter', org: 1, cible: 2, acte: 'tribut', k1: 1, x: 40 });
+
+test('A2 (3) : Tribut — un candidat par (rivale, k1), le x de plus grand ΔR = 3·h − v_J(k1)·x (le plus petit à égalité), sans condition d\'Humeur, seulement si la règle l\'accepterait', () => {
+  const s = preparerTribut(scene()), { monde, joueur, lichen } = s;
+  // P (v_J 0) : x = 20, h = min(⌊2·20/20⌋ ; 3) = 2, ΔR 6 ; x = 40 : h = 3, ΔR 9 ; x = 80 > 50. S : 10 < 20
+  let l = actes(evaluerExpert(monde, 1), 'tribut');
+  assert.deepEqual(l.map(c => [c.cible, c.acte, c.commande]), [[2, 12, TRIBUT]]);
+  assert.equal(l[0].dR, 9); assert.equal(l[0].prix, 0); assert.equal(l[0].dE, 0); assert.equal(l[0].dA, 0); assert.equal(l[0].V, 9);
+  assert.deepEqual(deciderExpert(monde, 1), TRIBUT);
+  // donner de la S (v_J 2) coûte : S 30, x = 20 : ΔR = 3·2 − 2·20 = −34 (le candidat est là, pas joué)
+  poserTresor(joueur, 0, [30, 50]);
+  l = actes(evaluerExpert(monde, 1), 'tribut');
+  assert.deepEqual(l.map(c => [c.commande.k1, c.commande.x, c.V]), [[0, 20, -34], [1, 40, 9]]);
+  poserTresor(joueur, 0, [10, 50]);
+  // le plafond de la ronde : donsRonde 2 : x = 20 et 40 donnent h = 1 (ΔR 3) : le plus petit x ; donsRonde 3 : ΔR 0
+  lichen.etatJ2.donsRonde = 2;
+  assert.deepEqual(actes(evaluerExpert(monde, 1), 'tribut').map(c => [c.commande.x, c.V]), [[20, 3]]);
+  lichen.etatJ2.donsRonde = 3;
+  assert.deepEqual(actes(evaluerExpert(monde, 1), 'tribut').map(c => [c.commande.x, c.V]), [[20, 0]]);
+  assert.equal(deciderExpert(monde, 1), null, 'ΔR 0 : rien l\'emporte');
+  lichen.etatJ2.donsRonde = 0;
+  // P de la rivale à 30 : 30 + 40 > 60, seul x = 20 tient (h = 2)
+  poserTresor(lichen, 0, [60, 30]);
+  assert.deepEqual(actes(evaluerExpert(monde, 1), 'tribut').map(c => [c.commande.x, c.V]), [[20, 6]]);
+  // sans condition d'Humeur : la rivale à −1, le Tribut reste et la règle l'accepte
+  const u = preparerTribut(scene()); u.lichen.humeur[0] = -1;
+  assert.deepEqual(deciderExpert(u.monde, 1), TRIBUT);
+  assert.equal(refusDe(executer(u.monde, TRIBUT)), null, 'Humeur −1 : accepté');
+  const cas = [
+    ['sans contact', t => { retirer(t.monde, 15 * t.monde.L + 46); }],
+    ['trésor insuffisant (S 10, P 15)', t => { poserTresor(t.joueur, 0, [10, 15]); }],
+    ['débordement de la rivale (P 50)', t => { poserTresor(t.lichen, 0, [60, 50]); }],
+  ];
+  for (const [nom, f] of cas) {
+    const t = preparerTribut(scene()); f(t);
+    assert.equal(actes(candidatsExpert(t.monde, 1), 'tribut').length, 0, nom);
+    assert.notEqual(refusDe(executer(t.monde, { ...TRIBUT, x: 20 })), null, `${nom} : la règle refuse`);
+  }
+});
+
+const PACTE_C = Object.freeze({ type: 'traiter', org: 1, cible: 2, acte: 'pacte' });
+
+test('A2 (4) : Pacte — la rivale au contact, Humeur ≥ 5, pas déjà sous Pacte ; ΔR = l\'attrition évitée sur 10 pouls (Σ min(m ; 10·m/contactN) des cellules du joueur que la rivale touche), prise à H/10', () => {
+  const s = preparerPacte(scene()), { monde, lichen } = s, j = 15 * monde.L + 46, m = monde.m[j];
+  assert.ok(m > 0, 'la cellule de contact a de la matière');
+  let l = actes(evaluerExpert(monde, 1), 'pacte');
+  assert.deepEqual(l.map(c => [c.cible, c.acte, c.commande]), [[2, 14, PACTE_C]]);
+  // contactN 5 : 10·m/5 = 2·m > m : la cellule entière
+  assert.ok(proche(l[0].dR, m)); assert.equal(l[0].prix, 0); assert.equal(l[0].dE, 0); assert.equal(l[0].dA, 0); assert.ok(proche(l[0].V, m));
+  assert.ok(proche(actes(evaluerExpert(monde, 1, { horizon: 1 }), 'pacte')[0].V, m / 10), 'novice : à H/10');
+  assert.deepEqual(deciderExpert(monde, 1), PACTE_C);
+  // contactN 20 : la moitié ; 255 (la cellule ne perd pas) : 0, le candidat reste et rien l'emporte
+  monde.contactN[j] = 20;
+  assert.ok(proche(actes(evaluerExpert(monde, 1), 'pacte')[0].V, m / 2));
+  monde.contactN[j] = 255;
+  assert.equal(actes(evaluerExpert(monde, 1), 'pacte')[0].V, 0);
+  assert.equal(deciderExpert(monde, 1), null);
+  monde.contactN[j] = 5;
+  // la règle l'accepte
+  assert.equal(refusDe(executer(monde, PACTE_C)), null);
+  // sous Pacte : plus de candidat
+  assert.equal(actes(candidatsExpert(monde, 1), 'pacte').length, 0, 'déjà sous Pacte');
+  assert.ok(lichen.etatJ2.pacte.fin > monde.tic);
+  const cas = [
+    ['Humeur +4', t => { t.lichen.humeur[0] = 4; }],
+    ['sans contact', t => { retirer(t.monde, 15 * t.monde.L + 46); }],
+  ];
+  for (const [nom, f] of cas) {
+    const t = preparerPacte(scene()); f(t);
+    assert.equal(actes(candidatsExpert(t.monde, 1), 'pacte').length, 0, nom);
+    assert.notEqual(refusDe(executer(t.monde, PACTE_C)), null, `${nom} : la règle refuse`);
+  }
+});
+
+const FUSION_C = Object.freeze({ type: 'traiter', org: 1, cible: 2, acte: 'fusionner' });
+
+test('A2 (5) : Fusionner — les conditions de la Fusion réunies (fusion.js), au contact ; ΔR = Σ v_J(k)·(trésors de la rivale en k) + Σ m de ses cellules révélées au joueur, d\'un coup', () => {
+  const s = preparerFusion(scene()), { monde, joueur, lichen } = s;
+  poserTresor(lichen, 0, [30, 20]);
+  let tr = 0;
+  for (let k = 0; k < monde.K; k++) for (const H of lichen.etat.coeurs) tr += valeurAttendue(monde, joueur, k) * H.tresor[k];
+  let bio = 0;
+  for (let i = 0; i < monde.L * monde.H; i++) if (monde.proprio[i] === 2 && joueur.revele[i] === 1) bio += monde.m[i];
+  // (v_J 2 et 2 : S 10 et P 10 sous 0,8 × plafond, satisfaction du transport sous 0,5) : 2·30 + 2·20
+  assert.ok(bio > 0 && tr === 100, `biomasse vue ${bio}, trésors ${tr}`);
+  let l = actes(evaluerExpert(monde, 1), 'fusionner');
+  assert.deepEqual(l.map(c => [c.cible, c.acte, c.commande]), [[2, 15, FUSION_C]]);
+  assert.ok(proche(l[0].dR, tr + bio)); assert.equal(l[0].prix, 0); assert.equal(l[0].dE, 0); assert.equal(l[0].dA, 0);
+  assert.ok(proche(actes(evaluerExpert(monde, 1, { horizon: 1 }), 'fusionner')[0].V, tr + bio), 'novice : d\'un coup');
+  assert.deepEqual(deciderExpert(monde, 1), FUSION_C);
+  assert.equal(refusDe(executer(monde, FUSION_C)), null, 'la règle l\'accepte');
+  const cas = [
+    ['fusion déjà faite', t => { t.monde.etatJ2.fusionFaite = 1; }],
+    ['contactAmi 4', t => { t.lichen.etatJ2.contactAmi = DONNEES_RIVALES.fusion.contactAmi - 1; }],
+    ['Morsure récente', t => { t.lichen.etatJ2.derniereMorsure = t.monde.tic; }],
+    ['sans contact', t => { const L = t.monde.L; for (const i of [15 * L + 46, 14 * L + 47, 16 * L + 47]) retirer(t.monde, i); }],
+  ];
+  for (const [nom, f] of cas) {
+    const t = preparerFusion(scene()); f(t);
+    assert.equal(actes(candidatsExpert(t.monde, 1), 'fusionner').length, 0, nom);
+    assert.notEqual(refusDe(executer(t.monde, FUSION_C)), null, `${nom} : la règle refuse`);
+  }
+});
+
+// ΔA (Choix du lot) : sous stock et sain, l'échange change le stock du nutriment k de l'objectif de δ ; l'avancement
+// estimé change de f(S + δ) − f(S) : 0,5·δ/q sous stock, fac·δ/q sous sain (fac = min(1 ; (tic + 60·H)/a)), la borne
+// min(1 ; S/q) ne jouant pas (q = 1 000) ; 0 sous les autres objectifs, et pour le Pacte
+function mondeActeII(objectif) {
+  const d = lieuRivale({ notion: 'troc' });
+  d.notions.push('tribut', 'pacte', 'fusionner');
+  if (objectif !== null) d.objectif = objectif;
+  const monde = chargerLieu(d, { graine: 1 });
+  poserTresor(monde.organismes[1], 0, [100, 100]); poserTresor(monde.organismes[2], 0, [50, 70]);
+  return monde;
+}
+
+test('A2 (8) : ΔA des échanges — sous stock et sain, f(S + δ) − f(S) (δ : ce que le joueur donne ou reçoit en k de l\'objectif) ; 0 pour le Pacte et sous les autres objectifs ; le candidat Troc de l\'expert le porte', () => {
+  const OBJ = {
+    stock: { type: 'stock', k: 1, quantite: 1000, colonies: 60, a: 7200 },
+    sain: { type: 'sain', iota1000: 500, k: 1, quantite: 1000, a: 7200 },
+  };
+  for (const [nom, ob] of [...Object.entries(OBJ), ['sortie', null]]) {
+    const monde = mondeActeII(ob), R = monde.organismes[2], H = 10;
+    assert.equal(monde.etat.lieu.objectif.type, nom);
+    const fac = nom === 'stock' ? 0.5 : nom === 'sain' ? Math.min(1, (monde.tic + 60 * H) / 7200) : 0;
+    const base = estimerAvancement(null, monde, { type: 'rien', org: 1 }, H);
+    const dA = c => estimerAvancement(null, monde, c, H) - base;
+    let trR = 0; for (const Hc of R.etat.coeurs) trR += Hc.tresor[1];
+    Object.assign(R.etatJ2.trocPropose, { k1: 1, x: 40, k2: 0, y: 20, fin: monde.tic + 180, ronde: 0, cellule: monde.organismes[1].liste[0] });
+    const attendus = [
+      [{ type: 'traiter', org: 1, cible: 2, acte: 'troc', k1: 1, x: 40, k2: 0, y: 20 }, -40],
+      [{ type: 'traiter', org: 1, cible: 2, acte: 'troc', k1: 0, x: 40, k2: 1, y: 20 }, 20],
+      [{ type: 'traiter', org: 1, cible: 2, acte: 'tribut', k1: 1, x: 20 }, -20],
+      [{ type: 'traiter', org: 1, cible: 2, acte: 'tribut', k1: 0, x: 40 }, 0],
+      [{ type: 'accepter', org: 1, rivale: 2 }, 40],
+      [{ type: 'traiter', org: 1, cible: 2, acte: 'fusionner' }, trR],
+      [{ type: 'traiter', org: 1, cible: 2, acte: 'pacte' }, 0],
+    ];
+    for (const [c, delta] of attendus) assert.ok(proche(dA(c), fac * delta / 1000, 1e-9), `${nom} ${JSON.stringify(c)} : ΔA ${dA(c)}, attendu ${fac * delta / 1000}`);
+    // la proposition échue : accepter ne change rien
+    R.etatJ2.trocPropose.fin = monde.tic;
+    assert.equal(dA({ type: 'accepter', org: 1, rivale: 2 }), 0, `${nom} : proposition échue`);
+  }
+  // le candidat Troc de l'expert porte ΔA : une cellule du joueur née au contact d'Azur, le Troc de la scène A2 (1)
+  const monde = mondeActeII(OBJ.stock), J = monde.organismes[1], R = monde.organismes[2], L = monde.L;
+  let contact = -1;
+  for (let y = 54; y <= 60 && contact < 0; y++) for (let x = 85; x <= 92 && contact < 0; x++) {
+    const i = y * L + x;
+    if (monde.proprio[i] === 0 && monde.mur[i] === 0 && monde.proprio[i + 1] === 2 && naitre(monde, J, i, 0.6)) contact = i;
+  }
+  assert.ok(contact >= 0, 'une cellule du joueur au contact d\'Azur');
+  poserTresor(J, 0, [10, 50]); poserTresor(R, 0, [100, 0]);
+  for (const org of [J, R]) for (let k = 0; k < 2; k++) poserSatisfaction(monde, org, k, 0.3);
+  R.humeur[0] = 0; R.etatJ2.donsRonde = 0; R.etatJ2.trocPropose.fin = -1;
+  const l = actes(evaluerExpert(monde, 1), 'troc');
+  assert.ok(l.length >= 1, 'au moins un Troc');
+  for (const c of l) {
+    const d = (c.commande.k2 === 1 ? c.commande.y : 0) - (c.commande.k1 === 1 ? c.commande.x : 0);
+    assert.ok(proche(c.dA, 0.5 * d / 1000, 1e-9), `${JSON.stringify(c.commande)} : ΔA ${c.dA}`);
+    assert.ok(proche(c.V, 1000 * c.dA + c.dR), 'V = 1 000·ΔA + ΔR');
+  }
+});
+
 test('A2 (6) : preuve du lot (§ 7.1) — sur la scène du contact, l\'expert propose chacun des cinq actes quand ses conditions sont réunies, et aucun quand elles ne le sont pas (Humeur +4 pour Pacte et Fusionner, trésor insuffisant pour Troc et Tribut)', () => {
   const seul = () => scene(ACTES);
   // chacun, conditions réunies : la décision de l'expert
