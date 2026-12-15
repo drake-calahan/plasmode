@@ -1703,6 +1703,28 @@ test('fumée : tools/parade-raid.mjs (lot R9, J3-34 b) joue sceneRaid sans parad
   assert.equal(noeud(['tools/parade-raid.mjs', '--inconnu']).status, 2);
 });
 
+// Lot R9b du J3 (décision 133 (a) ; m8 de contre-r9.md) : tools/parade-raid.mjs --tenue joue sceneRaid({ tenu: true }) ; la
+// table gagne la ligne « parade écrite complète » (`complete`) et les colonnes « sans parade » ; une partie sans raid est
+// jugée par la règle « Pont sauvé » au tic du raidFini de la même graine sans parade (`relie`). Mutations qui doivent
+// faire échouer : --tenue non transmis à la scène ; la ligne complete absente ; relie non calculé ; la colonne « Perdu sans
+// parade » absente.
+test('fumée : tools/parade-raid.mjs --tenue (lot R9b, décision 133 a) rend la parade complète et l\'issue sans parade de la même graine', { timeout: 300000 }, () => {
+  const r = noeud(['tools/parade-raid.mjs', '--tenue', '--graines', '1-1', '--parades', 'aucune,complete', '--json'], { timeout: 300000 });
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.equal(l.length, 4);
+  const [a, c] = l;
+  assert.deepEqual([a.graine, a.parade, a.tenu, a.issue], [1, 'aucune', true, 'tombé'], JSON.stringify(a));
+  assert.deepEqual([c.graine, c.parade, c.tenu], [1, 'complete', true], JSON.stringify(c));
+  assert.ok(c.issue === 'sauvé' || (c.issue === 'sans raid' && c.relie === true && c.juge === a.fini), JSON.stringify(c));
+  assert.equal(l[3].bilan.parade, 'complete');
+  assert.equal(l[3].bilan.perdusSansParade, 1);
+  const t = noeud(['tools/parade-raid.mjs', '--tenue', '--graines', '1-1', '--parades', 'aucune,complete', '--table'], { timeout: 300000 });
+  assert.equal(t.status, 0, t.stderr);
+  assert.match(t.stdout, /^\| Parade \| g1 \| Sauvé \| Perdu sans parade \| Les deux \|/);
+  assert.match(t.stdout, /\| complete \|/);
+});
+
 // lot R9 (le raid de Carmin, J3-34 ; décision 130 d ; décisions 78 f et 86 j) : les mutations du lot
 // (tools/sondes/mutations-r9.mjs), dont lot-r9.md cite les chiffres. Hors réseau : --verifier compte chaque motif (1
 // attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la
