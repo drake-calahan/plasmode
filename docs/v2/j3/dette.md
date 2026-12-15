@@ -90,6 +90,7 @@ rejoués par B1 au retour du banc, d'abord la dette datée du J2, puis les crit�
 |---|---|---|---|---|
 | J2-60 au banc ; J2-61 à J2-63 ; peau J2-70 à J2-79 | 90 (h) | B1 (rang 34), au retour du banc | 11/12/2026 | ≤ entrée du J4 |
 | J2-12 g, J2-31, J2-43 a, J2-43 c à g | 91 (d) | B1 | 11/12/2026 | ≤ entrée du J4 |
+| J2-12 g étendu : le candidat raid de Carmin, +0,42 à +0,55 ms par décision (Carmin vers 1,7 ms par décision ; J3-23 (b), lot-r9b.md § 5.2) | 139 (d) du cahier du J3 (proposition b de lot-r9b.md) ; le candidat raid n'est plus optimisé | B1 ; la recherche incrémentale du côté isolé (proposition c) est candidate du lot de coût du J4 | 15/12/2026 | ≤ entrée du J4 |
 | J2-63b | 92 (e) | B1 | 11/12/2026 | ≤ entrée du J4 |
 | J2-62b | arbitrage 52 du § 0.8 (liste de B1) | B1 | 11/12/2026 | ≤ entrée du J4 |
 

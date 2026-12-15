@@ -127,3 +127,77 @@ Ce que dit la scène tenue :
   calcul compte alors tout le corps comme isolé (gisements 1 et 2), dans les deux parties (graine 1 ; lot-r9b.md § 6).
 - Double seuil de la décision 133 (a) : 10 sur 10 sauvé avec la parade, 10 sur 10 perdu sans, **à la lecture « sans raid,
   relié » = sauvé** (Choix au directeur, lot-r9b.md § 6). À la lecture stricte (un raid lancé puis repoussé), 0 sur 10.
+
+## Scène tenue corrigée (décision 139 (c), lot R9c)
+
+Au code de R9b, le cœur du joueur de la scène tenue avait faim dès le tic 179 et migrait jusque dans l'anneau du Pont
+(n4 de contre-r9b.md ; ci-dessus, dernier point). Au lot R9c (code `93df272`) : **Choix R9c-1**, sous `tenu`, le gisement
+de S du joueur couvre toute la salle ouest (rayon 7, richesse 6) ; le cœur reste en (12, 18), sans faim avant t_A
+(graines 1 à 10, sans parade et avec la parade complète ; essai « J3-34 (b), décision 139 (c) ») ; et la règle « un cœur
+dans l'anneau reste du côté relié » (carmin.js, `relierCoeursOtes`, Choix R9c-2) complète le Choix du lot R9. Les
+gisements visés à t_A sont désormais le seul gisement de la salle est ([2]), aux 10 graines.
+
+Tables refaites à `93df272`, sous charge (charge moyenne vers 8,9 sur 4 cœurs, deux processus à la fois) :
+
+- scène de base, lectures « front » (`nice -n 19 node tools/parade-raid.mjs --table`, 1 min 4 s) et littérale (`--litterale
+  --table`, 1 min 4 s) : **identiques** aux deux premières tables de cette page ;
+- scène tenue, lecture littérale (`--tenue --litterale --table`, 1 min 37 s) : **identique** à la table littérale tenue
+  ci-dessus ;
+- scène tenue, lecture « front » (`--tenue --table`, 1 min 39 s) : seules les lignes `contrePoussee` et `deux` changent
+  (première perte toujours à t_A + 300, pertes 10 à 12) ; la table complète :
+
+| Parade | g1 | g2 | g3 | g4 | g5 | g6 | g7 | g8 | g9 | g10 | Sauvé | Perdu sans parade | Les deux |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| aucune | +240 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +240 T (7) | +240 T (7) | 0 / 10 | 10 / 10 | 0 / 10 |
+| contrePoussee | +300 T (11) | +300 T (12) | +300 T (11) | +300 T (10) | +300 T (10) | +300 T (11) | +300 T (11) | +300 T (10) | +300 T (11) | +300 T (11) | 0 / 10 | 10 / 10 | 0 / 10 |
+| contreMorsure | +240 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +240 T (7) | +240 T (7) | 0 / 10 | 10 / 10 | 0 / 10 |
+| deux | +300 T (11) | +300 T (12) | +300 T (11) | +300 T (10) | +300 T (10) | +300 T (11) | +300 T (11) | +300 T (10) | +300 T (11) | +300 T (11) | 0 / 10 | 10 / 10 | 0 / 10 |
+| cuirasseMorsure | +240 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +240 T (7) | +240 T (7) | 0 / 10 | 10 / 10 | 0 / 10 |
+| secondChemin | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | 10 / 10 (sans raid 10) | 10 / 10 | 10 / 10 |
+| complete | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | sans raid, relié | 10 / 10 (sans raid 10) | 10 / 10 | 10 / 10 |
+
+Ce que la scène corrigée change : rien au verdict de J3-34 (b) (10 sur 10 perdu sans parade, 10 sur 10 sauvé « sans raid,
+relié » avec le second chemin ou la parade complète, Choix R9b-2 adopté par la décision 139 (a)). Avec la parade complète,
+Carmin n'a plus de candidat raid du tout à la graine 1 (sonde `raid-tenue-r9b --tenue`, `uRaid` null ; au code de R9b, le
+candidat n'existait que parce que le cœur affamé s'était posé dans l'anneau du Pont).
+
+## Parade de réponse (décision 139 (b), lot R9c)
+
+J3-35 reste tel qu'écrit (à l'arène, une graine sans raid compte comme échec dans les deux bras) : il faut une parade que
+le joueur commence **à l'annonce**. `--reponse` joue `sceneRaid({ tenu: true, nordOuvert: true })` sans parade posée
+(**Choix R9c-3** : le couloir du second chemin, y de 3 à 5, est ouvert mais n'est pas au joueur ; sans lui, la scène tenue
+n'a aucun second chemin possible) ; les lignes (`PARADES_REPONSE`, `jouerReponseRaid` de `tests/aides/raid.mjs`) :
+
+- `secondChemin` : au tic t_A + 1, trois Appels d'étendue du joueur, (12, 4), (29, 4), (46, 4) : ses 3 jetons ;
+- `contrePoussee`, `contreMorsure`, `deux` : comme dans les tables ci-dessus (elles commencent déjà après l'annonce,
+  lecture « front ») ;
+- `complete` : `secondChemin` puis `deux` ;
+- `cuirasseMorsure` n'a pas de ligne : la Cuirasse n'est pas une commande du joueur (la scène la pose) ; en réponse, la
+  ligne serait `contreMorsure`.
+
+Commande : `nice -n 19 node tools/parade-raid.mjs --reponse --table` (à `2c499e0`), 1 min 25 s murales, sous charge. Aucun
+refus de commande du joueur dans les 60 parties (`--reponse` sans `--table`, une ligne par partie).
+
+| Parade | g1 | g2 | g3 | g4 | g5 | g6 | g7 | g8 | g9 | g10 | Sauvé | Perdu sans parade | Les deux |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| aucune | +240 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +240 T (7) | +240 T (7) | 0 / 10 | 10 / 10 | 0 / 10 |
+| contrePoussee | +300 T (11) | +300 T (12) | +300 T (11) | — S (1) | +300 T (10) | +300 T (10) | +300 T (10) | +300 T (10) | +300 T (11) | +300 T (10) | 1 / 10 | 10 / 10 | 1 / 10 |
+| contreMorsure | +240 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +300 T (7) | +240 T (7) | +240 T (7) | +240 T (7) | 0 / 10 | 10 / 10 | 0 / 10 |
+| deux | +300 T (11) | +300 T (12) | +300 T (11) | — S (0) | +300 T (10) | +300 T (10) | +300 T (10) | +300 T (10) | +300 T (11) | +300 T (10) | 1 / 10 | 10 / 10 | 1 / 10 |
+| secondChemin | +240 S (7) | +240 T (7) | +300 S (7) | +300 T (7) | +300 S (7) | +240 S (7) | +300 T (7) | +240 S (7) | +240 S (7) | +240 S (7) | 7 / 10 | 10 / 10 | 7 / 10 |
+| complete | +240 S (10) | +240 T (9) | +300 S (10) | +300 T (10) | +300 S (9) | +240 S (9) | +300 T (9) | +240 S (9) | +240 S (9) | +240 S (9) | 7 / 10 | 10 / 10 | 7 / 10 |
+
+Ce que dit la table de réponse :
+
+- **Le second chemin pris à l'annonce sauve le pont sur 7 graines sur 10** (1, 3, 5, 6, 8, 9, 10), et cette fois **sous
+  un raid** : raidFini publie sauve vrai, après que les coupes ont pris le couloir sud (pertes 7). Le seuil de la décision
+  139 (b) (5 sur 10) est atteint : on ne s'arrête pas. Aux graines 2, 4 et 7, le couloir nord n'est pas relié à temps.
+- La parade complète en réponse fait de même (7 sur 10, les mêmes graines) ; la contre-Poussée et la contre-Morsure y
+  ajoutent des pertes (9 à 10) sans sauver une graine de plus.
+- Sans second chemin, la contre-Poussée seule sauve la graine 4 (pertes 1), `deux` aussi (pertes 0) ; 1 sur 10. Ce n'est
+  pas la table tenue (0 sur 10) : le couloir nord ouvert change le terrain de la graine 4 même sans être pris.
+- L'essai « J3-34 (b), décision 139 (b) » (tests/parade-raid.test.mjs) garde ce résultat : sans parade, le pont tombe aux
+  10 graines ; le second chemin pris à l'annonce le sauve sur 5 graines sur 10 au moins.
+- Pour J3-35 (l'arène, inchangée) : la parade de réponse est celle qu'un joueur peut jouer après l'annonce ; elle sauve
+  sous raid, et ne repose donc pas sur la lecture « sans raid, relié ». Le pas suivant (l'arène elle-même) n'est pas fait
+  dans ce lot.
