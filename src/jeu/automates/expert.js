@@ -89,7 +89,8 @@ import { coeurDeDepart, PRIX_PAS_COEUR, plafondCoeur } from '../../logique/coeur
 import { ouverte } from '../../logique/monde.js';
 import { estColonie, RETENUE_LIGNES } from '../../logique/retenue.js';
 import { longueursSortie, pasDeplacement } from '../../logique/lieux/objectifs-acte2.js';
-import { TAILLES_TROC, valeurNutriment, trocRendu, celluleContact, coeurJoueur, coeurPrincipal, estRivaleTroc, propositionOuverte } from '../../logique/troc.js';
+import { TAILLES_TROC, valeurNutriment, trocRendu, celluleContact, coeurJoueur, coeurPrincipal, estRivaleTroc, propositionOuverte, PACTE } from '../../logique/troc.js';
+import { sousPacte } from '../../logique/rivales/lichen.js';
 
 const D = DONNEES_RIVALES.estimateurs, GI = GENRES_INTENTION;
 // (lot A2 du J3) les données du Troc : 20 S de valeur nette par point d'Humeur, au plus plafondHumeur points par ronde
@@ -529,7 +530,28 @@ function candidatsActesII(monde, o, liste) {
         c.unCoup = b.g; liste.push(c);
       }
     }
+    // Pacte : Humeur ≥ PACTE.seuil, pas déjà sous Pacte ; ΔR sur 10 pouls (pris à H/10) : l'attrition évitée ; acte 14
+    if (notionOuverte(monde, 'pacte') && R.humeur[0] >= PACTE.seuil && !sousPacte(monde, r)) {
+      const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'pacte' }, null, 14);
+      c.attrition = attritionEvitee(monde, J, r); liste.push(c);
+    }
   }
+}
+
+// L'attrition que le Pacte avec r éviterait sur 10 pouls : pour chaque cellule j du joueur qui touche r (8 voisines, pas
+// ouvert) et perd (contactN entre 1 et 254 : les pouls avant d'y perdre toute sa matière, contact.js), min(m_j ;
+// 10·m_j/contactN_j)
+function attritionEvitee(monde, J, r) {
+  const voisin = monde.voisin, proprio = monde.proprio, cN = monde.contactN, m = monde.m, ol = J.liste;
+  let s = 0;
+  for (let a = 0; a < J.n; a++) {
+    const i = ol[a], t = cN[i];
+    if (t === 0 || t === 255) continue;
+    let d = 0;
+    while (d < 8 && !(ouvert(monde, i, d) && proprio[i + voisin[d]] === r)) d++;
+    if (d < 8) s += Math.min(m[i], D.horizon * m[i] / t);
+  }
+  return s;
 }
 
 // accepter : la proposition ouverte de la rivale r, si la règle l'accepterait (troc.js, accepterTroc) : le y recalculé sur
@@ -718,6 +740,8 @@ function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
       case CODE.regler: if (e !== null) { e.valeur = rIso(monde, org); estimerCandidat(monde, o, e, g5); dR = g5[G_P]; dE = e.prix; } break;
       // (lot A1 du J3) les pas faits sur l'horizon, payés une fois
       case CODE.deplacerCoeur: { const Hc = org.etat.coeurs[c.commande.coeur]; fixe = PRIX_PAS_COEUR * pasDeplacement(c.pasD, H, Hc.tresor[0]); break; }
+      // (lot A2 du J3) le Pacte : l'attrition évitée sur 10 pouls ; les échanges et la Fusion valent `unCoup`, plus bas
+      case CODE.traiter: if (c.attrition !== undefined) dR = c.attrition; break;
       default: break;
     }
     if (!jouable) { c.V = -Infinity; continue; }
