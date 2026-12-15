@@ -162,11 +162,18 @@ test('U1e (c) Le détour : chaque cran du Pouls dit ce qu\'il fait et ce qu\'il 
 
 test('U1e (c) Premier contact : l\'Humeur s\'écrit « de − 10 à + 3 » et dit ce qu\'elle fait ; le laborantin et la Vigilance sont expliqués', () => {
   const t = A1.feuilleTraiterCartes({ souche: 2, reste: 180, cellules: 66, tresor: 15, humeur: -10 });
-  assert.equal(t.effets.epargner, 'Son Humeur passe de − 10 à + 3. Tes Morsures sur elle sont levées ; elle reviendra.');
+  // (corrigé avant le code : la feuille en cartes doit tenir dans HAUTEUR_FEUILLE × e, merci-u1 ; une ligne de plus au Vu
+  // et des effets de 5 et 6 lignes la débordaient (255 px dans 200 à 823 × 707). L'Humeur se dit sur la carte Épargner, le
+  // Vu garde sa ligne, chaque effet tient en 4 lignes. Forme d'avant :
+  //   assert.equal(t.effets.epargner, 'Son Humeur passe de − 10 à + 3. Tes Morsures sur elle sont levées ; elle reviendra.');
+  //   assert.equal(t.vu[1], 'Humeur : ce qu\'Azur pense de toi. À − 5 ou moins, elle vise ton cœur.');
+  //   assert.equal(t.effets.devorer, 'Toute Azur meurt et tombe au sol en lysat. Le laborantin, qui observe la boîte, le saura : Vigilance + 4 au lieu suivant. Plus elle monte, plus tôt il intervient.');
+  //   assert.equal(…({ souche: 2, humeur: 1 }).effets.epargner, 'Son Humeur passe de + 1 à + 4. Tes Morsures sur elle sont levées ; elle reviendra.');)
+  assert.equal(t.effets.epargner, 'Son Humeur passe de − 10 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   assert.doesNotMatch(t.effets.epargner, /→/);
-  assert.equal(t.vu[1], 'Humeur : ce qu\'Azur pense de toi. À − 5 ou moins, elle vise ton cœur.');
-  assert.equal(t.effets.devorer, 'Toute Azur meurt et tombe au sol en lysat. Le laborantin, qui observe la boîte, le saura : Vigilance + 4 au lieu suivant. Plus elle monte, plus tôt il intervient.');
-  assert.equal(A1.feuilleTraiterCartes({ souche: 2, humeur: 1 }).effets.epargner, 'Son Humeur passe de + 1 à + 4. Tes Morsures sur elle sont levées ; elle reviendra.');
+  assert.equal(t.vu.length, 1, 'le Vu garde sa ligne');
+  assert.equal(t.effets.devorer, 'Toute Azur meurt en lysat. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.');
+  assert.equal(A1.feuilleTraiterCartes({ souche: 2, humeur: 1 }).effets.epargner, 'Son Humeur passe de + 1 à + 4 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   for (const x of [...t.vu, t.effets.devorer, t.effets.epargner]) conforme(x, 'carte Traiter');
 });
 
