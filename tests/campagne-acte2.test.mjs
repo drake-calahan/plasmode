@@ -355,7 +355,8 @@ test('E3, décision 97 (d) : le bloc de l\'acte II en version 2 fait l\'aller-re
   assert.deepEqual(r2.porte.expressionEnAttente, { locus: 2, allele: 1 });
   assert.deepEqual([...r2.porte.greffes], [0, 0]); assert.equal(r2.porte.greffeOfferte, 0); assert.equal(r2.porte.fusionFaite, 0);
   // au rang 4 (entrée dans Carmin depuis La lampe), le bloc se relit aussi avec ses champs neufs
-  const e = { ...c, rang: 4, porte: { ...porteFinLampe() } };
+  const e = creerCampagne({ graine: 0xA1B2C3D4, lieux: LIEUX });
+  e.rang = 4; e.porte = porteFinLampe();
   ecrireBlocCampagneII(e, vue, 0);
   const r3 = lireBlocCampagneII(vue, 0, { lieux: LIEUX });
   assert.equal(r3.porte.fusionFaite, 0);
