@@ -79,8 +79,10 @@ test('U1-11 : sous u1, la feuille Traiter en deux cartes — titre, ligne d\'Azu
   // les textes passent le relevé du lexique
   const t = feuilleTraiterCartes({ souche: 2, reste: 180, cellules: 66, tresor: 15, humeur: -10 });
   const textes = [f.titre, f.arret, ...f.vu, ...f.decisions.map(d => d.apercu), t.titre, ...t.vu, t.effets.devorer, t.effets.epargner];
-  const manques = relever(textes);
-  assert.equal(manques.length, 0, decrireManques(manques));
+  // (forme d'avant, corrigée avant le code : relever() prend un texte, pas une liste)
+  //   const manques = relever(textes);
+  //   assert.equal(manques.length, 0, decrireManques(manques));
+  for (const x of textes) { const m = relever(x); assert.deepEqual(m, [], decrireManques(x, m)); }
 });
 
 test('U1-11 : le modèle du HUD passe u1 et la pause à la feuille ; à la disposition sans u1, la feuille du J2', () => {
