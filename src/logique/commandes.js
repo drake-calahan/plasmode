@@ -462,12 +462,14 @@ function retenue(monde, c) {
  * `{ type: 'vouer', org, site, carte }` (lot E4 ; partie 3 § 2.8) : la vocation `carte` (son nom : 'citerne',
  * 'sphincter'…) au site mûr `site` de l'organisme (organes/vouer.js). Refus : 'notion fermée' (aucune vocation ouverte),
  * 'organisme inconnu', 'organisme mort', 'invalide' (site inconnu, carte qui n'est pas au site), 'verrou' (site verrouillé
- * 5 pouls après un vœu), 'site pas mûr'.
+ * 5 pouls après un vœu), 'site pas mûr', 'notion fermée' (la notion de la carte, lot E3, décision 120 f).
  */
 function vouer(monde, c) {
   if (fermee(monde, c, 'vouer')) return;
   const org = organismeDe(monde, c); if (!org) return;
-  const raison = vouerSite(monde, org, c.site, c.carte);
+  // (lot E3, décision 120 f : vouerSite refuse aussi « notion fermée » une carte dont la notion est fermée, après « site
+  // pas mûr » ; Choix de l'ordre, au directeur)
+  const raison = vouerSite(monde, org, c.site, c.carte, notionOuverte);
   if (raison !== null) refuser(monde, c, org.id, raison);
 }
 

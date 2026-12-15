@@ -24,8 +24,8 @@ function ligne(org, s) {
   return org.sitesOrgane[b + S_OCCUPE] !== 0 ? b : -1;
 }
 
-/** Voue le site `s` de `org` à la vocation `carte` (nom). Refus : 'invalide', 'verrou', 'site pas mûr'. */
-export function vouerSite(monde, org, s, carte) {
+/** Voue le site `s` de `org` à la vocation `carte` (nom). Refus : 'invalide', 'verrou', 'site pas mûr', 'notion fermée' (lot E3). */
+export function vouerSite(monde, org, s, carte, ouverte = null) {
   const b = ligne(org, s);
   if (b < 0) return 'invalide';
   const v = typeof carte === 'string' && Object.hasOwn(VOCATIONS, carte) ? VOCATIONS[carte] : 0;
@@ -33,6 +33,9 @@ export function vouerSite(monde, org, s, carte) {
   const S = org.sitesOrgane;
   if (S[b + S_VERROU] > monde.tic) return 'verrou';
   if (S[b + S_ETAT] !== ETATS_SITE.mur) return 'site pas mûr';
+  // (lot E3, décision 120 f : la notion de la carte fermée ; `ouverte` est notionOuverte de commandes.js, passée par
+  // l'exécuteur pour ne pas importer commandes.js ici)
+  if (ouverte !== null && !ouverte(monde, carte)) return 'notion fermée';
   if (S[b + S_CARTE] !== v && S[b + S_CARTE + 1] !== v && S[b + S_CARTE + 2] !== v) return 'invalide';
   S[b + S_VOCATION] = v; S[b + S_ETAT] = ETATS_SITE.construction; S[b + S_VERROU] = monde.tic + VERROU_SITE;
   S[b + S_CONSTRUIT] = 0; S[b + S_SOUS03] = 0;
