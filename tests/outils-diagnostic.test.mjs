@@ -1830,6 +1830,30 @@ test('fumée : tools/sondes/mort-azur-r9b.mjs (lot R9b) rend, à la graine 6, la
   assert.equal(noeud(['tools/sondes/mort-azur-r9b.mjs', '--graines', 'x']).status, 2);
 });
 
+// Lot R9c (décision 139 (e) ; décisions 78 f et 86 j) : tools/sondes/tresor-azur-r9c.mjs, la sonde dont lot-r9c.md cite
+// les chiffres : pourquoi le gisement qu'Azur atteint ne crédite pas son trésor en colonie pauvre (2,5). À la graine 6 :
+// le seul gisement atteint est la colonie (gisement 7, de P), devenue lysat avant le tic 100 ; le puits du cœur n'est
+// jamais ouvert en S (φ de sa cellule sous phiCoeur), le crédit du puits est nul ; en colonie riche (120,150), pas de
+// lysat, le puits de P s'ouvre et crédite le trésor (plus de 10 P), toujours rien en S. Mutations qui doivent faire
+// échouer : --colonie non transmis ; le lysat non relevé ; le crédit lu sur le trésor (et non sur cumul.coeur) ; les
+// fenêtres absentes ; un usage faux accepté.
+test('fumée : tools/sondes/tresor-azur-r9c.mjs (lot R9c, décision 139 e) rend, à la graine 6, le gisement atteint, le lysat de la colonie pauvre, le puits du cœur fermé et le crédit nul ; en colonie riche, le crédit de P', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/tresor-azur-r9c.mjs', '--graines', '6', '--tics', '2200', '--pas', '500', '--json'], { timeout: 120000 });
+  assert.equal(r.status, 0, r.stderr);
+  const [l, b] = lignesJson(r);
+  assert.deepEqual([l.graine, l.colonie.capacite, l.colonie.taux1000, l.colonie.nutriment, b.bilan, b.morts.length], [6, 2, 5, 1, true, 1]);
+  assert.deepEqual(l.atteints.map(a => [a.gisement, a.nutriment, a.colonie]), [[l.colonie.gisement, 1, true]]);
+  assert.ok(l.lysat >= 0 && l.lysat < 100, `lysat au tic ${l.lysat}`);
+  assert.deepEqual(l.creditTotal, [0, 0]);
+  assert.equal(l.puitsTotal[0], 0);
+  assert.deepEqual(l.fenetres.map(x => x.jusqua).slice(0, 4), [500, 1000, 1500, 2000]);
+  assert.ok(l.fenetres.every(x => x.surS === 0), 'Azur sur aucun gisement de S');
+  const v = lignesJson(noeud(['tools/sondes/tresor-azur-r9c.mjs', '--graines', '6', '--tics', '1000', '--pas', '500', '--colonie', '120,150', '--json'], { timeout: 120000 }))[0];
+  assert.deepEqual([v.mort, v.lysat, v.creditTotal[0]], [-1, -1, 0]);
+  assert.ok(v.creditTotal[1] > 10 && v.puitsTotal[1] > 0, JSON.stringify([v.creditTotal, v.puitsTotal]));
+  assert.equal(noeud(['tools/sondes/tresor-azur-r9c.mjs', '--graines', 'x']).status, 2);
+});
+
 // lot A2 (les candidats de l'expert Troc, accepter, Tribut, Pacte et Fusionner ; décisions 78 f et 86 j) : les mutations
 // du lot (tools/sondes/mutations-a2.mjs), dont lot-a2.md cite les chiffres. Hors réseau : --verifier compte chaque motif
 // (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la
