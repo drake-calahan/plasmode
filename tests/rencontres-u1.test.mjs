@@ -168,10 +168,11 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   const document = creerDocument(), controle = { bouton: () => true };
   let fermee = 0;
   const hud = creerHud({ document, racine: document.body, controle, fermerBulle: () => { fermee++; } });
-  const d = hud.disposer(823, 707, { u1: true }), v = vueVide(5, 104, 104);
-  const c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, 823, 707); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+  // (le bandeau lit une vraie trame : celle du Détour ; les déclencheurs viennent d'une vue factice de même taille)
+  const d = hud.disposer(823, 707, { u1: true }), v = vueDuLieu('detour', 1);
+  const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, 823, 707); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
   const R = creerRencontres({ lieu: 'detour', notions: [] });
-  R.trame(delie(epingle(v, 52, 52), 1, 9.2), 0, {});
+  R.trame(delie(epingle(vueVide(5, v.W, v.H), Math.round(v.W / 2), Math.round(v.H / 2)), 1, 9.2), 0, {});
   hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }));
   const b = role(document.body, 'bulle');
   assert.ok(b && visible(b), 'la bulle est montrée');
