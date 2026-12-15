@@ -38,7 +38,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu, refusSauver } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, chargerContres, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu, refusSauver } from './page.js';
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -172,6 +172,8 @@ async function demarrer() {
   const lieux = J2 ? await chargerLieux() : null;
   // (J2, décision 92 d) les chiffres d'arène des cartes de la pioche (page.js ; null s'ils manquent)
   const chiffresPioche = J2 ? await chargerChiffresPioche() : null;
+  // (lot I4, décision 116 e) la table des contre-allèles (J3-26), null tant qu'assets/arene/contres.json manque
+  const contres = J2 ? await chargerContres() : null;
   const source = J2 ? null : await sourceDe(nomSource);
   const graine = Math.max(1, Math.floor(num('graine', nomSource === 'reference' ? 7 : 1)));
   const options = { graine };
@@ -209,15 +211,15 @@ async function demarrer() {
     if (r && lieux[r.nom]) {
       let queue = r.queue;
       if (journalBanc.length) queue = queue.concat(journalBanc.filter(e => e.tic >= r.tic));
-      seance = creerSeance({ lieux, bloc: blocDe(r.campagne), partie: restaurerPartie(lieux[r.nom], r.sauvegarde, { queue }), fantome: adresse.fantome });
+      seance = creerSeance({ lieux, bloc: blocDe(r.campagne), partie: restaurerPartie(lieux[r.nom], r.sauvegarde, { queue }), fantome: adresse.fantome, contres });
     }
   }
   if (J2 && seance === null && blocSession) {
-    seance = creerSeance({ lieux, bloc: deBase64(blocSession), titre: entree === 'titre', fantome: adresse.fantome, seul: seulSession ? Number(seulSession) : null });
+    seance = creerSeance({ lieux, bloc: deBase64(blocSession), titre: entree === 'titre', fantome: adresse.fantome, seul: seulSession ? Number(seulSession) : null, contres });
   }
   if (J2 && seance === null) {
     seance = creerSeance({ lieux, graine: adresse.graine, campagne: adresse.campagne, lieu: adresse.lieu, titre: CARTES, fantome: adresse.fantome,
-      journal: journalDu(adresse.lieu ? LIEUX_CAMPAGNE.indexOf(adresse.lieu) : 0) });
+      journal: journalDu(adresse.lieu ? LIEUX_CAMPAGNE.indexOf(adresse.lieu) : 0), contres });
   }
   const lieu = J2 ? lieux[LIEUX_CAMPAGNE[seance.rang()]] : null, rangJ2 = J2 ? seance.rang() : -1;
   // (lot I5-dédale) un lieu de l'acte II : pas de sauvegarde périodique, ni à l'entrée, ni à la page cachée (Choix C5 : le

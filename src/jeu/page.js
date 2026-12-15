@@ -66,6 +66,16 @@ export async function chargerChiffresPioche(lire = globalThis.fetch) {
   } catch { return null; }
 }
 /**
+ * (Lot I4, décision 116 e) La table des contre-allèles de J3-26 (assets/arene/contres.json, écrite au lot E7) : null
+ * tant qu'elle manque ou ne se lit pas ; principal.js la passe à creerSeance({ contres }).
+ */
+export async function chargerContres(lire = globalThis.fetch) {
+  try {
+    const r = await lire(new URL('../../assets/arene/contres.json', import.meta.url));
+    return r && r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+/**
  * L'action [Fantôme 10 pouls] de la page : la carte `k` au focus sans l'ouvrir en grand (la carte, puis [Fermer]), puis
  * le fantôme de carte de la séance ; sa barre et son résultat s'écrivent sur la petite carte.
  */
@@ -140,11 +150,12 @@ export function budgetImage(intervalle, rendu) {
  * rechargement) ; `partie` (une partie restaurée, celle du rang du bloc) ; `titre` (vrai : la carte de titre d'abord) ;
  * `fantome` ('local' | 'complet') ; `journal(rang)` (un journal à rejouer au banc) ; `horloge` (ms) ; `poulsCarte` (10, ou
  * 5 au repli du fantôme de carte lent) ; `seul` (avec un bloc : la graine du lieu de son rang joué seul, après un
- * rechargement de [Rejouer] au banc).
+ * rechargement de [Rejouer] au banc) ; `contres` (lot I4, décision 116 e : la table des contre-allèles de J3-26, que
+ * principal.js charge d'assets/arene/contres.json, null sans elle), donnée à la campagne et à la partie de chaque rang.
  */
 export function creerSeance({
   lieux, graine = 1, campagne = false, lieu = null, bloc = null, partie = null, titre = false, fantome = 'complet',
-  journal = null, horloge = maintenant, poulsCarte = POULS_FANTOME, seul: graineSeule = null,
+  journal = null, horloge = maintenant, poulsCarte = POULS_FANTOME, seul: graineSeule = null, contres = null,
 } = {}) {
   if (!lieux || typeof lieux !== 'object') throw new TypeError('séance : les données des lieux manquent');
   if (!MODES_FANTOME.includes(fantome)) throw new RangeError(`séance : fantôme « ${fantome} » inconnu`);
@@ -155,9 +166,10 @@ export function creerSeance({
     // 97 d) le bloc de l'acte II se reconnaît à sa taille : 79 octets (version 2) ou 72 (version 1, avant E3)
     const acteII = b.byteLength === TAILLE_BLOC_CAMPAGNE_II || b.byteLength === TAILLE_BLOC_CAMPAGNE_II_V1;
     c = acteII ? lireBlocCampagneII(v, 0, { lieux }) : lireBlocCampagne(v, 0, { lieux });
+    c.contres = contres;   // (lot I4, décision 116 e) la table des contre-allèles, hors du bloc comme les lieux
     if (Number.isInteger(graineSeule) && graineSeule >= 1) { graine = graineSeule; seul = c.rang; }
   } else {
-    c = creerCampagne({ graine, lieux });
+    c = creerCampagne({ graine, lieux, contres });
     if (lieu !== null && !campagne) {
       const r = LIEUX_ECRAN.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
       if (r < 0) throw new RangeError(`séance : lieu « ${lieu} » inconnu`);
@@ -179,7 +191,8 @@ export function creerSeance({
     if (!d) throw new TypeError(`séance : les données du lieu « ${nom} » manquent`);
     const j = journal !== null ? journal(c.rang) ?? [] : [];
     // (comme partieDuLieu de campagne.js, avec le journal du banc) ; un lieu joué seul : la graine donnée, sans porte
-    const options = c.rang === seul ? { graine, journal: j } : { graine: graineDuLieu(c.graine, c.rang), porte: c.porte, journal: j };
+    // (lot I4, décision 116 e) la table des contre-allèles, comme partieDuLieu (J3-26)
+    const options = c.rang === seul ? { graine, journal: j } : { graine: graineDuLieu(c.graine, c.rang), porte: c.porte, journal: j, contres: c.contres ?? null };
     P = creerPartie(d, options); J = null; F = null; H = null; carte = null;
     stats.fantome.statut = 'aucun'; stats.carte.carte = -1; stats.carte.fini = false;
   }
@@ -285,7 +298,7 @@ export function creerSeance({
     },
     /** [Rejouer l'acte] : une campagne neuve, graine + 1 (décision 77 g), génome sauvage, sur la carte de titre d'Éveil. */
     rejouerActe() {
-      c = creerCampagne({ graine: c.graine + 1 > 0xffffffff ? 1 : c.graine + 1, lieux }); seul = -1;
+      c = creerCampagne({ graine: c.graine + 1 > 0xffffffff ? 1 : c.graine + 1, lieux, contres }); seul = -1;
       nouvellePartie(); etat = 'titre';
     },
     /**
