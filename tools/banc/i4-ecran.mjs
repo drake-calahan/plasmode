@@ -69,6 +69,16 @@ const SCENES = {
   },
   // le Tribut : la feuille des huit montants (deux nutriments du trésor, trois montants chacun)
   tribut() { trame(); toucher(5, 3); bouton('tribut'); },
+  // (lot I4c, décision 141 d) les autres feuilles d'I4 à la grammaire d'U1 : la rivale à merci (six boutons), les étapes
+  // 1, 2 et 5 du Troc (envoyé, fait, refusé), et Pacte, Fusionner (la feuille de la rivale sous le fantôme)
+  merci() { trame({ merci: true }); toucher(5, 3); },
+  troc1() { trame(); toucher(5, 1); bouton('troc'); },
+  troc2() { trame(); toucher(5, 1); bouton('troc'); bouton('donne', 0); },
+  troc5() { SCENES.troc4(); bouton('confirmer'); },
+  troc5ok() { SCENES.troc5(); trame({ tic: 601, en_plus: { evenements: [{ type: 'troc', a1: 2, a2: 0 + 4 * 1 + 16 * 20, a3: 4 * 7 + 1 }] } }); },
+  troc5r() { SCENES.troc5(); trame({ tic: 601, en_plus: { evenements: [{ type: 'refus', a1: COMMANDES.traiter, a2: 21, a3: 0 }] } }); },
+  pacte() { trame(); toucher(5, 3); bouton('pacte'); },
+  fusionner() { trame(); toucher(5, 3); bouton('fusionner'); },
 };
 
 function textes() {

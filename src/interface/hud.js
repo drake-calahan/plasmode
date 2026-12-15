@@ -2365,6 +2365,7 @@ export const STYLE = `
 .hud .feuille-j2[data-u1="1"] section.decision { flex: 1 0 100%; order: 3; }
 .hud .feuille-j2[data-u1="1"] section.decision h3 { display: none; }
 .hud .feuille-j2[data-u1="1"] section.decision > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.hud .feuille-j2[data-u1="1"] section.decision > div { flex-direction: row; align-items: stretch; }
 .hud .feuille-j2[data-u1="1"] .action { min-width: var(--bouton, 56px); min-height: var(--bouton, 56px); padding: 0 8px; }
 .hud .feuille-j2[data-u1="1"] section.vu .ligne:first-child { font-size: var(--t-mots, 16px); line-height: calc(20px * var(--e, 1)); font-weight: 700; }
 .hud .feuille-j2[data-forme="portrait"][data-u1="1"] section.vu { flex: 1 0 100%; }
