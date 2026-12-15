@@ -83,13 +83,13 @@ const compte = (s, a) => s.split(a).length - 1;
 for (const [id, nom, fichier, motif, remplacement, essais, filtre] of liste) {
   const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
   if (opts.verifier || n !== 1) {
-    const c = n === 1 ? compileApres(fichier, avant.replace(motif, () => remplacement)) : { compile: false, erreur: null };
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
     if (n !== 1 || !c.compile) code = 1;
     const l = { id, nom, fichier, essais, filtre, motifs: n, compile: c.compile, erreur: c.erreur };
     console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
     continue;
   }
-  const mute = avant.replace(motif, () => remplacement), lu = compileApres(fichier, mute);
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
   writeFileSync(p, mute);
   let r;
   try { r = spawnSync(process.execPath, ['--test', ...(filtre ? [`--test-name-pattern=${filtre}`] : []), ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
