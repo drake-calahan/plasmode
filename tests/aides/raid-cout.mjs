@@ -8,7 +8,8 @@
 //
 // coteIsoleReference : le calcul du côté isolé du lot R9 (carmin.js à 95fb9a6, coteIsole et atteindre), recopié ici tel
 // quel (la recherche depuis les cœurs non provisoires à travers les cellules du joueur, pont et 8 voisines ôtés, puis le
-// parcours de toute la liste) : la forme d'avant de la réécriture du lot R9b. choixReference rejoue avec lui la sélection
+// parcours de toute la liste) : la forme d'avant de la réécriture du lot R9b. Complété au lot R9c par la règle de la décision 139 (c) : un
+// cœur dans l'anneau reste du côté relié (le seul ajout, marqué). choixReference rejoue avec lui la sélection
 // du pont de candidatRaid (même boucle, mêmes départages) et rend ce que candidatRaid range dans monde.travail.raid.choix.
 //
 // sortiesRaid (ajout du lot R9b, après le code de la décision 134) : ce que rend candidatRaid lui-même (l'épingle, la
@@ -71,6 +72,22 @@ export function coteIsoleReference(monde, q, P) {
   }
   const file = [];
   for (const h of Q.etat.coeurs) { const i = h.cellule; if (h.provisoire === 1 || i < 0 || proprio[i] !== q || ote[i] === 1 || vu[i] === 1) continue; vu[i] = 1; file.push(i); }
+  // (décision 139 c du cahier du J3, lot R9c : un cœur dans l'anneau reste du côté relié ; la recherche part, à sa place,
+  // des cellules non ôtées du joueur les plus proches de lui, en pas à travers ses cellules ôtées. Ajouté au calcul du
+  // lot R9, qui sautait le cœur ôté : forme d'avant, la seule ligne qui précède.)
+  for (const h of Q.etat.coeurs) {
+    const c0 = h.cellule; if (h.provisoire === 1 || c0 < 0 || proprio[c0] !== q || ote[c0] !== 1) continue;
+    let couche = [c0]; const vus = new Set(couche), graines = [];
+    while (couche.length && !graines.length) {
+      const suite = [];
+      for (const i of couche) for (let d = 0; d < 8; d++) {
+        const j = i + voisin[d]; if (proprio[j] !== q || vus.has(j) || !ouvertPas(monde, i, d)) continue;
+        vus.add(j); if (ote[j] === 1) suite.push(j); else graines.push(j);
+      }
+      couche = suite;
+    }
+    for (const j of graines) if (vu[j] === 0) { vu[j] = 1; file.push(j); }
+  }
   for (let lu = 0; lu < file.length; lu++) {
     const i = file[lu];
     for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (proprio[j] !== q || ote[j] === 1 || vu[j] === 1 || !ouvertPas(monde, i, d)) continue; vu[j] = 1; file.push(j); }

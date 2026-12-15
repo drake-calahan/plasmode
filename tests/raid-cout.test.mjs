@@ -4,7 +4,9 @@
 //       (dans l'ordre) et leur nombre égalent ceux que rend la sélection du lot R9 recopiée à part (tests/aides/
 //       raid-cout.mjs, choixReference : la recherche depuis les cœurs, pont ôté, puis toute la liste) ; sur la scène
 //       dessinée de perf --rivales --raid (22 Ponts), graines 1 à 10, et sur sceneRaid (de base, tenue, deux ponts),
-//       graines 1 à 10, à chaque tic de décision jusqu'au tic 700.
+//       graines 1 à 10, à chaque tic de décision jusqu'au tic 700. (Lot R9c, décision 139 c : la sélection recopiée suit
+//       aussi la règle « un cœur dans l'anneau reste du côté relié » ; forme d'avant : le seul calcul du lot R9, qui
+//       comptait tout le corps isolé quand le cœur était dans l'anneau, comme à la graine 2 de deux ponts au tic 422.)
 //   (2) Égalité des décisions : sur la scène dessinée, graines 1 à 10, les dix premières décisions de Carmin
 //       (deciderRivale, état remis comme perf.mjs le fait) égalent celles relevées au code du lot R9 (1a822dd, la tête de
 //       j3 avant ce lot) dans tests/donnees/decisions-raid-r9b.json.
