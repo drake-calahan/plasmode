@@ -138,3 +138,56 @@ test('U1e (d) : le doigt posé sur chaque cinquième cellule du disque (823 × 7
     assert.equal(fautes.length, 0, `${L} × ${H} : ${fautes.length} fautes sur ${n} doigts, dont ${fautes.slice(0, 6).join(' ; ')}`);
   }
 });
+
+// (corrections d'U1e, m3 de contre-u1e) Le chemin sans sortie : modeleHud sans objet de sortie appelle carteDe, que le HUD
+// prend aussi quand le doigt n'est pas sur une cellule de la maille ou que la caméra a changé de largeur (carteDans y
+// renvoie). Les essais ci-dessus ne passaient que par carteDans ; la mutation M22 (dans carteDe, la loupe toujours au-dessus
+// du doigt, la forme d'avant) survivait. Sur la trame du banc (823 × 707 et 1400 × 966, la caméra décalée de 0, ± 4 et
+// ± 8 px) puis le doigt sur chaque cinquième cellule du disque : ni la carte ni la loupe ne coupent un panneau fixe, et la
+// carte ne couvre ni sa loupe ni le doigt.
+function carteSansSortie(v, L, H, c, x, y) {
+  const d = disposition(L, H, { j2: true, u1: true }), eviter = ['objectif', 'menace', 'economie'].map(k => d.places[k]).filter(Boolean);
+  const s = scene(v, {}, c, { u1: true, echelle: d.e, eviter });
+  const m = modeleHud({ vue: v, etat: { lecture: { x, y, doigt: true } }, camera: c, disposition: d, etiquettes: etiquettesScene(s, []), menaces: zonesMenace(s, []), notions: NOTIONS });
+  return { d, carte: m.lecture };
+}
+test('U1e (m3 de contre-u1e) : par modeleHud sans sortie (carteDe), sur la trame du banc et sur chaque cinquième cellule : ni la carte ni la loupe ne coupent un panneau fixe', () => {
+  const v = trameDuBanc(), fautes = [];
+  const verifier = (ici, d, carte, px, py) => {
+    const lo = boiteLoupe(carte.loupe);
+    for (const p of PANNEAUX) {
+      const q = d.places[p];
+      if (!q) continue;
+      if (coupe(carte, q)) fautes.push(`${ici} : la carte (${Math.round(carte.x)}, ${Math.round(carte.y)}) coupe ${p}`);
+      if (coupe(lo, q)) fautes.push(`${ici} : la loupe (${Math.round(lo.x)}, ${Math.round(lo.y)}) coupe ${p}`);
+    }
+    if (coupe(carte, lo)) fautes.push(`${ici} : la carte sur sa loupe`);
+    if (coupe(carte, { x: px - 6, y: py - 6, l: 12, h: 12 })) fautes.push(`${ici} : la carte sur le doigt`);
+  };
+  for (const k of [1400, 823]) {
+    const B = BANCS[k];
+    for (const dx of [0, -4, 4, -8, 8]) for (const dy of [0, -4, 4, -8, 8]) {
+      const c = cameraDuBanc(v, B, dx, dy), { d, carte } = carteSansSortie(v, B.largeur, B.hauteur, c, B.cible.ecran.x, B.cible.ecran.y);
+      assert.ok(carte && carte.loupe, `${k} (${dx}, ${dy}) : une carte et sa loupe`);
+      verifier(`${k} (${dx}, ${dy})`, d, carte, B.cible.ecran.x, B.cible.ecran.y);
+    }
+  }
+  for (const [L, H] of [[823, 707], [1400, 966]]) {
+    const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+    redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
+    const d = disposition(L, H, { j2: true, u1: true });
+    let n = 0;
+    for (let y = 2; y < v.H; y += 5) for (let x = 2; x < v.W; x += 5) {
+      if ((x - v.W / 2) ** 2 + (y - v.H / 2) ** 2 > (Math.min(v.W, v.H) / 2 - 4) ** 2) continue;
+      const p = versEcran(c, x + 0.5, y + 0.5);
+      if (p.x < 0 || p.y < 0 || p.x > L || p.y > H) continue;
+      if (PANNEAUX.some(k => d.places[k] && coupe({ x: p.x - 1, y: p.y - 1, l: 2, h: 2 }, d.places[k]))) continue;
+      const { carte } = carteSansSortie(v, L, H, c, p.x, p.y);
+      if (!carte) continue;
+      n++;
+      verifier(`${L} × ${H}, cellule (${x}, ${y})`, d, carte, p.x, p.y);
+    }
+    assert.ok(n > 200, `${L} × ${H} : ${n} doigts`);
+  }
+  assert.equal(fautes.length, 0, `${fautes.length} fautes, dont ${fautes.slice(0, 6).join(' ; ')}`);
+});
