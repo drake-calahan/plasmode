@@ -20,6 +20,20 @@ export const TAILLES = Object.freeze([20, 40, 80]);
 /** La scène du Troc (voir l'en-tête) : { monde, joueur, lichen } ; `lichen` est la rivale, quelle que soit sa souche. */
 export function sceneTroc(o = {}) { return sceneLichen({ graine: 1, lumiere: 0, notions: NOTIONS_TROC, ...o }); }
 
+/**
+ * La scène du Troc proposé à chaque graine (lot R9c, décision 135 (b) du cahier du J3) : sceneTroc avec Azur (souche 2),
+ * et les réserves de P (provision, nutriment 1) de la rivale vidées avant le premier tic (état déclaré). Sur la scène
+ * d'avant (sceneTroc, souche 2, trésors épinglés), Azur ne propose qu'aux graines 1, 2, 3, 4, 6 et 9 en 1 800 tics : sa
+ * valeur de P n'est 2 (satisfaction sous 0,5) qu'après le tic 400 environ, et aux graines 5, 7, 8 et 10 le contact avec le
+ * joueur est alors perdu (graine 5 : Humeur sous 0 aussi ; sonde du lot, lot-r9c.md). Réserves vidées, sa satisfaction de
+ * P est sous 0,5 dès le premier pas, au contact.
+ */
+export function sceneTrocPropose({ graine = 1 } = {}) {
+  const s = sceneTroc({ souche: 2, graine }), prov = s.monde.provision[1];
+  for (let a = 0; a < s.lichen.n; a++) prov[s.lichen.liste[a]] = 0;
+  return s;
+}
+
 /** Pose le trésor du cœur h de org (valeurs par nutriment). */
 export function poserTresor(org, h, valeurs) { const T = org.etat.coeurs[h].tresor; for (let k = 0; k < valeurs.length; k++) T[k] = valeurs[k]; }
 
