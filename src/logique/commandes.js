@@ -467,8 +467,8 @@ function retenue(monde, c) {
 function vouer(monde, c) {
   if (fermee(monde, c, 'vouer')) return;
   const org = organismeDe(monde, c); if (!org) return;
-  // (lot E3, décision 120 f : vouerSite refuse aussi « notion fermée » une carte dont la notion est fermée, après « site
-  // pas mûr » ; Choix de l'ordre, au directeur)
+  // (lot E3, décision 120 f : vouerSite refuse aussi « notion fermée » une carte présente au site dont la notion est
+  // fermée, après « site pas mûr » et « invalide » ; Choix de l'ordre, au directeur)
   const raison = vouerSite(monde, org, c.site, c.carte, notionOuverte);
   if (raison !== null) refuser(monde, c, org.id, raison);
 }

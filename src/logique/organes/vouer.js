@@ -33,10 +33,12 @@ export function vouerSite(monde, org, s, carte, ouverte = null) {
   const S = org.sitesOrgane;
   if (S[b + S_VERROU] > monde.tic) return 'verrou';
   if (S[b + S_ETAT] !== ETATS_SITE.mur) return 'site pas mûr';
-  // (lot E3, décision 120 f : la notion de la carte fermée ; `ouverte` est notionOuverte de commandes.js, passée par
-  // l'exécuteur pour ne pas importer commandes.js ici)
-  if (ouverte !== null && !ouverte(monde, carte)) return 'notion fermée';
   if (S[b + S_CARTE] !== v && S[b + S_CARTE + 1] !== v && S[b + S_CARTE + 2] !== v) return 'invalide';
+  // (lot E3, décision 120 f : la notion d'une carte présente au site, fermée ; `ouverte` est notionOuverte de
+  // commandes.js, passée par l'exécuteur pour ne pas importer commandes.js ici. Après « site pas mûr » et après
+  // « invalide » (carte absente du site) : les essais J3-95 (31), 106 (d) de refus-acte2 et J3-96 (a) de fantome-acte2
+  // gardent leur refus d'avant E3 ; Choix de l'ordre, au directeur)
+  if (ouverte !== null && !ouverte(monde, carte)) return 'notion fermée';
   S[b + S_VOCATION] = v; S[b + S_ETAT] = ETATS_SITE.construction; S[b + S_VERROU] = monde.tic + VERROU_SITE;
   S[b + S_CONSTRUIT] = 0; S[b + S_SOUS03] = 0;
   const SC = org.sitesOrganeCellules, o = s * CELLULES_SITE, n = S[b + S_N], proprio = monde.proprio, tc = monde.typeCible, tt = monde.typeTissu;
