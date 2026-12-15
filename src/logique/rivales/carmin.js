@@ -265,6 +265,52 @@ function atteinteSansPont(monde, q, T, c, m) {
   return trouve;
 }
 
+// Décision 139 (c) du cahier du J3 (lot R9c) : le Choix du lot R9 (« le Pont et ses 8 voisines ôtés ») est complété, un
+// cœur dans l'anneau reste du côté relié. Lecture du lot (Choix R9c-2) : pour chaque cœur non provisoire du joueur q dont
+// la cellule est ôtée (anneau m), les cellules non ôtées du joueur les plus proches de lui, en pas (8 voisines, pas
+// ouverts) à travers ses cellules ôtées, sont des départs de la recherche : leur composante, l'anneau ôté, est notée
+// atteinte (statut 2m + 1), et atteinteSansPont la lit. Forme d'avant : un cœur ôté ne partait de rien (atteindre et
+// preparerCotes le sautent), et tout le corps qu'il tenait était compté isolé.
+function relierCoeursOtes(monde, q, T, m) {
+  const { proprio, voisin, mur, pasX, pasY } = monde, cs = monde.organismes[q].etat.coeurs, oteM = T.oteM, vuB = T.vuB, file = T.file, ds = T.ds, statut = T.statut, A1 = 2 * m + 1;
+  for (let k = 0; k < cs.length; k++) {
+    const h = cs[k].cellule;
+    if (cs[k].provisoire === 1 || h < 0 || proprio[h] !== q || oteM[h] !== m) continue;
+    if (T.b >= 0x3fffffff) { vuB.fill(0); T.b = 0; }
+    const b = ++T.b;
+    // couches de la recherche à travers les cellules ôtées (file[deb .. fin)), jusqu'à la première qui touche une cellule
+    // non ôtée : ces cellules-là (ds[0 .. ng)) sont les départs
+    let deb = 0, fin = 1, ng = 0;
+    file[0] = h; vuB[h] = b;
+    while (deb < fin && ng === 0) {
+      const f0 = fin;
+      for (let a = deb; a < f0; a++) {
+        const i = file[a];
+        for (let d = 0; d < 8; d++) {
+          const j = i + voisin[d];
+          if (proprio[j] !== q || vuB[j] === b || (mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0) continue;
+          vuB[j] = b;
+          if (oteM[j] === m) file[fin++] = j; else ds[ng++] = j;
+        }
+      }
+      deb = f0;
+    }
+    T.visites += fin;
+    // la composante des départs, l'anneau ôté, est atteinte
+    let nf = 0, lu = 0;
+    for (let a = 0; a < ng; a++) { const j = ds[a]; if (statut[j] !== A1) { statut[j] = A1; file[nf++] = j; } }
+    while (lu < nf) {
+      const i = file[lu++];
+      for (let d = 0; d < 8; d++) {
+        const j = i + voisin[d];
+        if (proprio[j] !== q || oteM[j] === m || statut[j] === A1 || (mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0) continue;
+        statut[j] = A1; file[nf++] = j;
+      }
+    }
+    T.visites += lu;
+  }
+}
+
 // le côté isolé du pont P (cellules et leurs 8 voisines ôtées) : les gisements que ses cellules touchent dans T.gis ; rend
 // leur nombre (0 si aucune cellule sur un gisement n'est isolée ; le lot R9 rendait −1 quand aucune cellule n'était
 // isolée, et candidatRaid écarte l'un comme l'autre) ; T.matiere reçoit la somme de leurs restes. preparerCotes d'abord.
@@ -295,6 +341,8 @@ function coteIsole(monde, q, P, T) {
     ms[nm] = s; me[nm] = s + taille[noeud[s]]; nm++;
   }
   T.nm = nm;
+  // (décision 139 c, lot R9c) un cœur dans l'anneau reste du côté relié
+  relierCoeursOtes(monde, q, T, m);
   // les cellules sur un gisement salies (dans un intervalle) ou hors de l'arbre, par leur place dans la liste, rangées
   let ns = 0;
   for (let a = 0; a < nm; a++) {

@@ -863,6 +863,12 @@ export const PLAN_RAID = Object.freeze({
  * pleine (1, champ `empreinte`, état déclaré) sur chaque arête entre deux cellules du joueur au tic 0, comme le tracé
  * d'un corps qui a servi ces chemins : l'entretien du tissu garde alors au moins pEmpreinte × empreinte (tissu.js), et
  * l'empreinte ne s'oublie qu'en τOubli (150 s). Aucune règle ni donnée de lieu ne change.
+ * (Lot R9c, décision 139 (c), n4 de contre-r9b.md : avec la seule empreinte, le cœur du joueur avait faim dès le tic 179
+ * (le sucre de sa cellule sous phiCoeur + faimCoeur, coeur.js), faisait 8 pas de migration de faim et finissait en
+ * (20, 18), sur le Pont du couloir, dans son anneau ôté. **Choix R9c-1** : sous `tenu`, le gisement de S du joueur couvre
+ * toute la salle ouest (rayon 7 au lieu de 3, 100 S par case) et sa richesse est de 6 au lieu de 3 ; le cœur n'a plus
+ * faim avant t_A (graines 1 à 10, sans parade et avec la parade complète) et reste en (12, 18). Données de scène d'essai,
+ * comme l'empreinte ; la scène de base est inchangée.)
  * @returns {{ monde, joueur, carmin, parade }}
  */
 export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut = 600, bruitLongueur = 0.15, tresorCarmin = 200, prise = 40, deuxPonts = false, tenu = false } = {}) {
@@ -891,7 +897,8 @@ export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut =
   rect(C.x0, C.x1, C.y0, C.y1, i => { libre[i] = 1; });
   disque(C.cx, C.cy, C.r, i => aCarmin.push(i));
   for (let i = 0; i < monde.N; i++) if (!libre[i]) monde.mur[i] = 1;
-  poserGisement(monde, { k: 0, x: O.x, y: O.y, rayon: 3, quantite: 100, richesse: 3, odorat: 6 });
+  // (lot R9c, décision 139 c : sous `tenu`, rayon O.r et richesse 6 ; forme d'avant, pour toutes : rayon 3, richesse 3)
+  poserGisement(monde, { k: 0, x: O.x, y: O.y, rayon: tenu ? O.r : 3, quantite: 100, richesse: tenu ? 6 : 3, odorat: 6 });
   poserGisement(monde, { k: 1, x: E.x, y: E.y, rayon: 2, quantite: 60, richesse: 1.5, odorat: 6 });
   poserGisement(monde, { k: 0, x: C.cx, y: C.cy, rayon: 2, quantite: 100, richesse: 1.5, odorat: 6 });
   if (deuxPonts) poserGisement(monde, { k: 1, x: PLAN_RAID.est2.x, y: PLAN_RAID.est2.y, rayon: 1, quantite: 60, richesse: 1.5, odorat: 6 });
