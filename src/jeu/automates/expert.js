@@ -32,9 +32,16 @@
 //     les 8 plus proches (euclidiennes) de la cellule de cœur révélée de leur souche (sans cœur révélé : par indice) ;
 //   11 traiter — Dévorer et Épargner (actes ouverts du lieu ; option sort : un seul) quand un cœur est à merci de o ;
 //     Épargner ne l'est plus pour une souche déjà épargnée ; indice : la souche ; acte : Dévorer (0) avant Épargner (1) ;
+//     lot A2 du J3 (à l'acte II, pour le joueur seul, chaque rivale vivante au contact, chacun seulement si la règle
+//     l'accepterait sur l'état présent) : Troc (notion troc, Humeur ≥ 0 ; un par (k1, k2), le x de plus grand ΔR, le plus
+//     petit à égalité ; acte 2 + 3·k1 + k2), Tribut (notion tribut ; un par k1, de même ; acte 11 + k1), Pacte (notion
+//     pacte, Humeur ≥ 5, pas déjà sous Pacte ; acte 14), Fusionner (notion fusionner, conditionsFusion ; acte 15) ; la
+//     tranche du code 11 rangée par (souche ou rivale, acte) ;
 //   14 retenue (lot A1 du J3) — pour chaque colonie révélée à o (numéro du lieu < 32), chaque autre cran (0 Cueillir, 1
 //     Récolter, 2 Piller) ; indice : 3 × numéro + cran ; option retenueImposee (pour J3-07) : seulement le retour de
-//     chaque colonie au cran imposé, forcé.
+//     chaque colonie au cran imposé, forcé ;
+//   15 accepter (lot A2 du J3) — la proposition ouverte de chaque rivale (notion troc, joueur seul, acte II), si la règle
+//     l'accepterait (y recalculé sur le joueur) ; indice : la rivale.
 //
 // Valeur (§ 2.2) : V(c) = 1 000 × ΔA + ΔR − ΔE − prix, en S, sur l'horizon H.
 //   ΔA = estimerAvancement(lieu, monde, c, H) − estimerAvancement(lieu, monde, rien, H) (lieux/objectifs.js ; option
@@ -58,7 +65,12 @@
 //   - traiter : 0 (sa valeur est dans ΔA) ;
 //   - deplacerCoeur (lot A1) : ΔR = ΔE = 0 ; prix = PRIX_PAS_COEUR × les pas faits sur l'horizon (pasDeplacement : au plus
 //     6 par pouls et ⌊trésor/2⌋), un prix d'une fois ; ΔA : objectifs-acte2.js, estimerActeII (sortie) ;
-//   - retenue (lot A1) : ΔR = ΔE = prix = 0 ; ΔA : estimerActeII (stock et sain).
+//   - retenue (lot A1) : ΔR = ΔE = prix = 0 ; ΔA : estimerActeII (stock et sain) ;
+//   - lot A2 (Choix, docs/v2/j3/lot-a2.md § 4) : une unité de k vaut v_J(k) S (la valeur du joueur, troc.js, lue sur le
+//     cœur qui traite), un point d'Humeur gagné chez la rivale C.prixHumeur S ; Troc : ΔR = v_J(k2)·y − v_J(k1)·x + 3·h ;
+//     accepter : v_J(k1)·x − v_J(k2)·y + 3·h ; Tribut : 3·h − v_J(k1)·x ; Fusionner : Σ v_J(k) × trésors de la rivale,
+//     plus la matière de ses cellules révélées au joueur ; ces quatre d'un coup (pas pris à H/10) ; Pacte : l'attrition
+//     évitée sur 10 pouls, prise à H/10 ; prix = ΔE = 0 ; ΔA : estimerActeII (stock et sain : le stock change de δ).
 // Départage : (V décroissant, code croissant, indice de cible croissant, acte : Dévorer avant Épargner ; § 0.6, décision
 // 24 b). Rien (V = 0, code 0) l'emporte sur toute commande de valeur nulle.
 //
