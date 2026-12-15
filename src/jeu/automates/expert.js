@@ -85,12 +85,15 @@ import { aMerci, acteOuvert } from '../../logique/traiter.js';
 import { lireStructures } from '../../logique/structures/index.js';
 import { poussee } from '../../logique/poussee.js';
 import { brancheRendre } from '../../logique/rendre.js';
-import { coeurDeDepart, PRIX_PAS_COEUR } from '../../logique/coeur.js';
+import { coeurDeDepart, PRIX_PAS_COEUR, plafondCoeur } from '../../logique/coeur.js';
 import { ouverte } from '../../logique/monde.js';
 import { estColonie, RETENUE_LIGNES } from '../../logique/retenue.js';
 import { longueursSortie, pasDeplacement } from '../../logique/lieux/objectifs-acte2.js';
+import { TAILLES_TROC, valeurNutriment, trocRendu, celluleContact, coeurJoueur, coeurPrincipal, estRivaleTroc } from '../../logique/troc.js';
 
 const D = DONNEES_RIVALES.estimateurs, GI = GENRES_INTENTION;
+// (lot A2 du J3) les données du Troc : 20 S de valeur nette par point d'Humeur, au plus plafondHumeur points par ronde
+const PAR_HUMEUR = 20, PLAFOND_RONDE = DONNEES_RIVALES.troc.plafondHumeur;
 
 /** Les constantes de l'expert (données ; § 2.2 : le lot L les règle avant les batteries, chaque changement publié). */
 export const CONSTANTES_EXPERT = Object.freeze({
@@ -426,6 +429,7 @@ export function candidatsExpert(monde, o, options = {}) {
     const mo = vues.slice(0, C.mordreMax).sort((p, q) => p.j - q.j);
     for (const v of mo) { const x = v.j % L, y = (v.j - x) / L; liste.push(candidat(CODE.mordre, v.j, { type: 'mordre', org: o, cible: v.q, x, y }, estimation(GI.morsure, v.q, x, y))); }
   }
+  const debut11 = liste.length;
   // 11 : traiter
   if (notionOuverte(monde, 'traiter')) {
     for (let q = 1; q < monde.organismes.length; q++) {
@@ -437,6 +441,12 @@ export function candidatsExpert(monde, o, options = {}) {
         liste.push(candidat(CODE.traiter, q, { type: 'traiter', org: o, cible: q, acte }, null, a));
       }
     }
+  }
+  // 11 : les actes de l'acte II (lot A2 du J3), gestes du joueur ; la tranche du code 11 rangée par (rivale, acte)
+  if (o === 1 && org.joueur && monde.etat.acte >= 2) {
+    candidatsActesII(monde, o, liste);
+    const t = liste.splice(debut11).sort((p, q) => p.cible - q.cible || p.acte - q.acte);
+    for (const c of t) liste.push(c);
   }
   // 14 : retenue (lot A1 du J3)
   if (notionOuverte(monde, 'retenue') && org.retenue !== undefined) {
@@ -453,6 +463,54 @@ export function candidatsExpert(monde, o, options = {}) {
     }
   }
   return liste.length > C.candidatsMax ? liste.slice(0, C.candidatsMax) : liste;
+}
+
+// ------------------------------------------------------------------- lot A2 du J3 : les actes de l'acte II (code 11)
+
+// Le gain d'Humeur de la rivale R pour un échange qui lui vaut `net` (ses valeurs) : ⌊net/20⌋, négatif s'il lui coûte,
+// borné par ce qui reste du plafond de sa ronde (0 au moins quand il est atteint ; troc.js, echanger)
+function humeurEchange(R, net) {
+  const d = Math.floor(net / PAR_HUMEUR), libre = PLAFOND_RONDE - R.etatJ2.donsRonde;
+  return d <= libre ? d : Math.max(libre, 0);
+}
+
+// Les valeurs v (0, 1, 2 : troc.js, valeurNutriment) des K nutriments de org lues sur son cœur h
+function valeursDe(monde, org, h) {
+  const v = [];
+  for (let k = 0; k < monde.K; k++) v.push(valeurNutriment(monde, org, k, h));
+  return v;
+}
+
+// Les candidats des actes de l'acte II pour le joueur o, rivale par rivale (indice : la rivale ; acte : Troc 2 + 3·k1 +
+// k2), chacun seulement si la règle l'accepterait sur l'état présent ; `unCoup` : son ΔR, en S, d'un coup (Choix du lot,
+// docs/v2/j3/lot-a2.md : une unité de k vaut v_J(k) S, un point d'Humeur gagné chez la rivale C.prixHumeur S)
+function candidatsActesII(monde, o, liste) {
+  const J = monde.organismes[o];
+  for (let r = 2; r < monde.organismes.length; r++) {
+    if (!estRivaleTroc(monde, r)) continue;
+    const contact = celluleContact(monde, r);
+    if (contact < 0) continue;
+    const R = monde.organismes[r], hj = coeurJoueur(monde, contact), hr = coeurPrincipal(R);
+    if (hj < 0 || hr < 0) continue;
+    const Tj = J.etat.coeurs[hj].tresor, Tr = R.etat.coeurs[hr].tresor, vJ = valeursDe(monde, J, hj), vR = valeursDe(monde, R, hr);
+    // Troc : un par (k1, k2), le x de plus grand ΔR (le plus petit à égalité)
+    if (notionOuverte(monde, 'troc') && R.humeur[0] >= 0) {
+      for (let k1 = 0; k1 < monde.K; k1++) for (let k2 = 0; k2 < monde.K; k2++) {
+        if (k2 === k1) continue;
+        let b = null;
+        for (const x of TAILLES_TROC) {
+          if (x > Tj[k1]) continue;
+          const y = trocRendu(monde, r, k1, x, k2);
+          if (y < 1 || Tr[k1] + x > plafondCoeur(monde, R, k1, hr) || Tj[k2] + y > plafondCoeur(monde, J, k2, hj)) continue;
+          const g = vJ[k2] * y - vJ[k1] * x + C.prixHumeur * humeurEchange(R, vR[k1] * x - vR[k2] * y);
+          if (b === null || g > b.g) b = { x, y, g };
+        }
+        if (b === null) continue;
+        const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'troc', k1, x: b.x, k2, y: b.y }, null, 2 + 3 * k1 + k2);
+        c.unCoup = b.g; liste.push(c);
+      }
+    }
+  }
 }
 
 // Lot A1 du J3 : les pas dans le corps de org depuis la cellule c0 (8 voisines, pas ouverts, comme distanceDansCorps de
@@ -625,6 +683,8 @@ function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
     c.dA = estimerAvancement(lieu, monde, c.breche !== undefined ? { type: 'approcheBreche', cible: c.breche } : c.commande, H, prises) - base;
     // décision 75 (c) : les gains, l'entretien et les prix par pouls à H/10 ; les prix d'une fois entiers
     c.dR = s * dR; c.dE = s * dE; c.prix = fixe + s * prix;
+    // (lot A2 du J3) un échange se fait d'un coup : son ΔR n'est pas pris à H/10
+    if (c.unCoup !== undefined) c.dR += c.unCoup;
     c.V = c.force ? Infinity : C.poidsAvancement * c.dA + c.dR - c.dE - c.prix;
   }
 }
