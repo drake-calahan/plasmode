@@ -1725,6 +1725,26 @@ test('fumée : tools/parade-raid.mjs --tenue (lot R9b, décision 133 a) rend la 
   assert.match(t.stdout, /\| complete \|/);
 });
 
+// Lot R9c du J3 (décision 139 (b), la parade de réponse ; Choix R9c-3) : tools/parade-raid.mjs --reponse joue sceneRaid({
+// tenu: true, nordOuvert: true }) sans parade posée, et les lignes de PARADES_REPONSE commencées à l'annonce
+// (jouerReponseRaid) ; chaque ligne porte `reponse` et les refus des commandes du joueur. Mutations qui doivent faire
+// échouer : nordOuvert non transmis (le second chemin ne se prend pas, le pont tombe) ; la réponse jouée comme la
+// parade posée ; --reponse avec --tenue, ou une ligne hors de PARADES_REPONSE, acceptés.
+test('fumée : tools/parade-raid.mjs --reponse (lot R9c, décision 139 b) rend, à la graine 1, le pont tombé sans parade et sauvé par le second chemin pris à l\'annonce', { timeout: 300000 }, () => {
+  const r = noeud(['tools/parade-raid.mjs', '--reponse', '--graines', '1-1', '--parades', 'aucune,secondChemin', '--json'], { timeout: 300000 });
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.equal(l.length, 4);
+  const [a, c] = l;
+  assert.deepEqual([a.graine, a.parade, a.reponse, a.tenu, a.issue], [1, 'aucune', true, true, 'tombé'], JSON.stringify(a));
+  assert.deepEqual([c.graine, c.parade, c.reponse, c.issue, c.tA], [1, 'secondChemin', true, 'sauvé', a.tA], JSON.stringify(c));
+  assert.deepEqual(c.refus, [], JSON.stringify(c));
+  assert.equal(l[3].bilan.parade, 'secondChemin');
+  assert.equal(l[3].bilan.lesDeux, 1);
+  assert.equal(noeud(['tools/parade-raid.mjs', '--reponse', '--tenue']).status, 2);
+  assert.equal(noeud(['tools/parade-raid.mjs', '--reponse', '--parades', 'cuirasseMorsure']).status, 2);
+});
+
 // Lot R9b (décision 133 (a) ; décisions 78 f et 86 j) : tools/sondes/raid-tenue-r9b.mjs, la sonde dont lot-r9b.md § 5.1
 // cite les chiffres : par graine, parade (aucune, complete) et scène (de base, tenue), les cellules du joueur aux tics 0 et
 // 600, ses cellules sous sFaim et celles dont la biomasse visée est sous mMort au tic 200, la cellule de son cœur au tic

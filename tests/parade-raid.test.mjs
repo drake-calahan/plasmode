@@ -106,3 +106,56 @@ test('J3-34 (b), décision 139 (c) : sur sceneRaid tenue, le cœur du joueur n\'
     assert.equal(affameB, -1, `graine ${g} : parade complète, coeurAffame du joueur au tic ${affameB}`);
   }
 });
+
+// Décision 139 (b) du cahier du J3 (§ 0.29 ; lot R9c) : J3-35 reste tel qu'écrit ; il faut donc une **parade de
+// réponse** : partant de la scène tenue sans parade, le joueur ne commence à parer qu'à l'annonce du raid. Choix R9c-3 :
+// sceneRaid({ tenu: true, nordOuvert: true }) ouvre le couloir du second chemin (y de 3 à 5, de x = 12 à x = 46, et les
+// deux montées), ni mur ni au joueur ; sans lui, la ligne « second chemin » ne peut pas se jouer en réponse.
+// jouerReponseRaid (tests/aides/raid.mjs) joue les lignes de PARADES_REPONSE (celles de PARADES_RAID sauf
+// 'cuirasseMorsure' : la Cuirasse n'est pas une commande du joueur) ; 'secondChemin' : trois Appels d'étendue du joueur
+// au tic t_A + 1 (APPELS_SECOND_CHEMIN). Graines 1 à 10 (la table de parade-raid.md, « réponse ») :
+//   - sans parade, le pont tombe à chaque graine (raidFini, sauve faux) ;
+//   - avec le second chemin pris en réponse, le pont est sauvé (raidFini, sauve vrai : le raid a lieu) sur 5 graines sur
+//     10 au moins, le seuil de la décision 139 (b) (en dessous : s'arrêter et rendre au directeur).
+const SEUIL_REPONSE = 5;
+test('J3-34 (b), décision 139 (b) : la parade de réponse ; sur sceneRaid tenue au couloir nord ouvert, le second chemin pris à l\'annonce sauve le pont sur 5 graines sur 10 au moins, et rien ne le sauve sans parade', { timeout: 600000 }, async () => {
+  const { sceneRaid } = await import('../src/logique/scenes.js');
+  const { avancer } = await import('../src/logique/monde.js');
+  const A = await import('./aides/raid.mjs');
+  assert.equal(typeof A.jouerReponseRaid, 'function', 'jouerReponseRaid (tests/aides/raid.mjs)');
+  assert.deepEqual(A.PARADES_REPONSE, ['aucune', 'contrePoussee', 'contreMorsure', 'deux', 'secondChemin', 'complete']);
+  assert.throws(() => sceneRaid({ nordOuvert: 'oui' }), RangeError);
+  // le couloir : ouvert, pas au joueur, avec nordOuvert ; mur sans
+  const { monde: m0 } = sceneRaid({ graine: 1, tenu: true }), { monde: m1 } = sceneRaid({ graine: 1, tenu: true, nordOuvert: true }), L = m1.L;
+  const { ouest: O, est: E, second: D } = PLAN_RAID;
+  for (let y = D.y0; y <= D.y1; y++) for (let x = O.x; x <= E.x; x++) {
+    const i = y * L + x;
+    assert.ok(m1.mur[i] === 0 && m1.proprio[i] !== 1, `nordOuvert : (${x}, ${y}) ouvert et pas au joueur (mur ${m1.mur[i]}, proprio ${m1.proprio[i]})`);
+    assert.notEqual(m0.mur[i], 0, `sans nordOuvert : (${x}, ${y}) est un mur`);
+  }
+  const jouer = (g, reponse) => {
+    const s = sceneRaid({ graine: g, tenu: true, nordOuvert: true }), { monde, carmin } = s, R = { tA: -1 }, etat = { numero: 0, lecture: 'front' };
+    let fini = null;
+    while (monde.tic < 1800 && fini === null) {
+      const t = monde.tic, n0 = monde.evenements.length;
+      A.jouerReponseRaid(monde, s, reponse, R, etat);
+      avancer(monde);
+      for (let k = n0; k < monde.evenements.length; k++) {
+        const e = monde.evenements[k];
+        if (e.type === 'raidAnnonce' && R.tA < 0 && e.rivale === carmin.id) R.tA = t;
+        if (e.type === 'raidFini' && e.rivale === carmin.id) fini = e;
+      }
+      monde.evenements.length = 0;
+    }
+    return { tA: R.tA, fini };
+  };
+  let sauves = 0; const lignes = [];
+  for (const g of GRAINES) {
+    const a = jouer(g, 'aucune'), c = jouer(g, 'secondChemin');
+    assert.ok(a.tA >= 0 && a.fini !== null && a.fini.sauve === false, `graine ${g} : sans parade, le pont tombe (t_A ${a.tA}, ${JSON.stringify(a.fini)})`);
+    assert.ok(c.tA >= 0 && c.fini !== null, `graine ${g} : second chemin en réponse, un raid entier (t_A ${c.tA})`);
+    if (c.fini.sauve === true) sauves++;
+    lignes.push(`g${g} ${c.fini.sauve ? 'S' : 'T'} (${c.fini.pertes})`);
+  }
+  assert.ok(sauves >= SEUIL_REPONSE, `second chemin en réponse : pont sauvé sur ${sauves} graines sur 10 (seuil ${SEUIL_REPONSE}) : ${lignes.join(' ; ')}`);
+});
