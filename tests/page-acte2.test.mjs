@@ -127,3 +127,16 @@ test('I5-dédale (5 b), décision 119 e : le crochet de banc sauver() refuse à 
   const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(principal, /sauver: \(\) => \{ const refus = refusSauver\(\{ fil: FIL, j2: J2, rang: rangJ2 \}\); return refus \? Promise\.reject\(new Error\(refus\)\) : enreg\.sauver\(P\)\.then\(\(\) => enreg\.derniere\(\)\); \},/);
 });
+
+test('E3, décision 97 (d) : creerSeance({ bloc }) relit un bloc de l\'acte II de la version 1 (72 octets, avant E3) au même rang et à la même carte de titre', async () => {
+  const C = await import('../src/jeu/campagne.js');
+  const S = creerSeance({ lieux: LIEUX, lieu: 'dedale', graine: 7, titre: true });
+  const b2 = S.bloc();
+  // la version 1 : les 72 premiers octets, l'octet de version à 1 (forme du bloc écrit avant E3)
+  const b1 = b2.slice(0, C.TAILLE_BLOC_CAMPAGNE_II_V1);
+  b1[TAILLE_BLOC_CAMPAGNE] = 1;
+  assert.equal(b1.byteLength, 72);
+  const T = creerSeance({ lieux: LIEUX, bloc: b1, titre: true, seul: 7 });
+  assert.equal(T.rang(), R);
+  assert.deepEqual(T.carteTitre().titre, S.carteTitre().titre);
+});
