@@ -1786,6 +1786,26 @@ test('fumée : tools/sondes/mutations-r9b.mjs (lot R9b) porte B1 à B5, G1, F1 �
   assert.equal(noeud(['tools/sondes/mutations-r9b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
 
+// Lot R9b (décision 135 (c) ; décisions 78 f et 86 j) : tools/sondes/mort-azur-r9b.mjs, la sonde dont lot-r9b.md § 3
+// cite les chiffres de la mort d'Azur en colonie pauvre (2,5) : à la graine 6, le tic de la mort, des relevés tous les
+// `pas` tics (colonie vidée, trésor du cœur nul, matière qui descend) et le dernier événement (le cœur perdu). Avec une
+// colonie riche (120,150), Azur vit. Mutations qui doivent faire échouer : --colonie non transmis ; la mort non relevée ;
+// les relevés absents ; un usage faux accepté.
+test('fumée : tools/sondes/mort-azur-r9b.mjs (lot R9b) rend, à la graine 6, la mort d\'Azur en colonie pauvre et sa vie en colonie riche', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/mort-azur-r9b.mjs', '--graines', '6', '--tics', '2200', '--pas', '500', '--json'], { timeout: 120000 });
+  assert.equal(r.status, 0, r.stderr);
+  const [l, b] = lignesJson(r);
+  assert.deepEqual([l.graine, l.colonie, b.bilan, b.morts.length], [6, { capacite: 2, taux1000: 5 }, true, 1]);
+  assert.ok(l.mort > 0 && l.mort <= 2200, JSON.stringify(l.mort));
+  assert.deepEqual(l.releves.map(x => x.tic).slice(0, 5), [0, 500, 1000, 1500, 2000]);
+  assert.equal(l.releves[1].resteColonie, 0, 'la colonie pauvre vidée au tic 500');
+  assert.ok(l.releves[1].matS < l.releves[0].matS, JSON.stringify(l.releves.slice(0, 2)));
+  assert.match(l.derniers.at(-1), /"type":"coeurPerdu"/);
+  const v = lignesJson(noeud(['tools/sondes/mort-azur-r9b.mjs', '--graines', '6', '--tics', '2200', '--pas', '500', '--colonie', '120,150', '--json'], { timeout: 120000 }))[0];
+  assert.equal(v.mort, -1, 'en colonie riche, Azur vit');
+  assert.equal(noeud(['tools/sondes/mort-azur-r9b.mjs', '--graines', 'x']).status, 2);
+});
+
 // lot A2 (les candidats de l'expert Troc, accepter, Tribut, Pacte et Fusionner ; décisions 78 f et 86 j) : les mutations
 // du lot (tools/sondes/mutations-a2.mjs), dont lot-a2.md cite les chiffres. Hors réseau : --verifier compte chaque motif
 // (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la
