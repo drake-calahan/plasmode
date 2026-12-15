@@ -1,0 +1,23 @@
+{
+ "source": "banc ui-u1-captures (tools/banc/ui-u1-captures.mjs), Le détour en 1400 × 966, ARRET=1320, à 272e996 : journal du Scripté (window.__v2.journal()), et deux points de la toile vus à l'écran (window.__v2.versEcran) pour la caméra, que les ondes de la peau courbent",
+ "lieu": "detour",
+ "graine": 1,
+ "tic": 1320,
+ "largeur": 1400,
+ "hauteur": 966,
+ "coins": [{"cellule":[0,0],"ecran":[198.75143371069282,-10.910737896148987]},{"cellule":[100,100],"ecran":[1073.7558540306695,847.0538294990899]}],
+ "bulle": {"id":"repu","x":308,"y":13,"l":365,"h":126.84375},
+ "journal": [
+  {"tic":60,"commande":{"type":"appeler","x":37,"y":26,"typeAppel":"etendue","org":1}},
+  {"tic":60,"commande":{"type":"appeler","x":59,"y":69,"typeAppel":"etendue","org":1}},
+  {"tic":420,"commande":{"type":"appeler","x":37,"y":32,"typeAppel":"gisement","org":1}},
+  {"tic":540,"commande":{"type":"appeler","x":79,"y":42,"typeAppel":"etendue","org":1}},
+  {"tic":960,"commande":{"type":"appeler","x":80,"y":38,"typeAppel":"gisement","org":1}},
+  {"tic":1020,"commande":{"type":"appeler","x":80,"y":38,"typeAppel":"gisement","org":1}},
+  {"tic":1080,"commande":{"type":"appeler","x":80,"y":38,"typeAppel":"gisement","org":1}},
+  {"tic":1140,"commande":{"type":"appeler","x":80,"y":38,"typeAppel":"gisement","org":1}},
+  {"tic":1200,"commande":{"type":"appeler","x":80,"y":38,"typeAppel":"gisement","org":1}},
+  {"tic":1260,"commande":{"type":"appeler","x":80,"y":38,"typeAppel":"gisement","org":1}},
+  {"tic":1320,"commande":{"type":"appeler","x":80,"y":38,"typeAppel":"gisement","org":1}}
+ ]
+}
