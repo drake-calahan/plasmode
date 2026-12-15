@@ -35,11 +35,15 @@ function orgAzur(v) {
   for (let r = 0; r < F.SO_LIGNES; r++) { const b = r * F.SO_LARGEUR; if (v.souches[b + F.SO_SOUCHE] === F.SOUCHE_AZUR) return v.souches[b + F.SO_NUMERO]; }
   return 0;
 }
-// la même vue, des cellules d'Azur révélées (le champ 3 ne porte, d'un autre organisme, que ce qui est révélé)
+// la même vue, des cellules d'Azur révélées (le champ 3 ne porte, d'un autre organisme, que ce qui est révélé) ; sa ligne
+// du champ 23 posée comme à la première trame qui la voit (avant, la ligne est VIDE : « une souche jamais vue »). Azur est
+// l'organisme 2 de Premier contact (contact.json, rivales[0].numero), sa ligne la deuxième.
+const ORG_AZUR = 2;
 function avecAzur(v, cellules) {
-  const org = orgAzur(v);
-  assert.ok(org > 1, 'Premier contact a Azur au champ 23');
-  for (const [x, y] of cellules) v.proprio[y * v.W + x] = org;
+  const b = (ORG_AZUR - 1) * F.SO_LARGEUR;
+  v.souches[b + F.SO_NUMERO] = ORG_AZUR; v.souches[b + F.SO_SOUCHE] = F.SOUCHE_AZUR;
+  assert.equal(orgAzur(v), ORG_AZUR);
+  for (const [x, y] of cellules) v.proprio[y * v.W + x] = ORG_AZUR;
   return v;
 }
 function cameraDe(v, L, H) {
@@ -50,10 +54,14 @@ function cameraDe(v, L, H) {
 
 test('U1-10 : celluleAzur — aucune sans cellule d\'Azur révélée ; la plus proche du centre de ses cellules révélées ; jamais une cellule d\'un autre organisme', () => {
   const v = vueDuLieu('contact', 1);
-  let azur = 0;
-  for (let i = 0; i < v.N; i++) if (v.proprio[i] === orgAzur(v)) azur++;
-  assert.equal(azur, 0, 'au tic 1, Azur n\'est pas révélée');
+  assert.equal(orgAzur(v), 0, 'au tic 1, Azur n\'est pas encore vue (sa ligne du champ 23 est VIDE)');
   assert.equal(celluleAzur(v), -1);
+  // sa ligne posée, sans cellule révélée : rien non plus
+  const b = (ORG_AZUR - 1) * F.SO_LARGEUR;
+  v.souches[b + F.SO_NUMERO] = ORG_AZUR; v.souches[b + F.SO_SOUCHE] = F.SOUCHE_AZUR;
+  assert.equal(celluleAzur(v), -1);
+  // une cellule du joueur ne compte pas
+  assert.ok(v.proprio.some(p => p === F.JOUEUR), 'le corps du joueur au tic 1');
   // trois cellules en ligne : celle du milieu ; une cellule du joueur au centre exact ne compte pas
   avecAzur(v, [[30, 40], [31, 40], [32, 40]]);
   assert.equal(celluleAzur(v), 40 * v.W + 31);
