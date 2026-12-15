@@ -2826,6 +2826,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       attribut(feuille, 'data-genre', f.genre);
       lignes(vuLignes, f.vu); lignes(pourquoiLignes, f.pourquoi);
       montrer(vu, f.vu.length > 0); montrer(decision, f.decision !== null);
+      // (lot I4c, décision 141 d) sous la grammaire d'U1, un Pourquoi sans ligne laisse sa largeur à Vu
+      montrer(pourquoi, f.u1 !== true || f.pourquoi.length > 0);
     }
     montrer(question, m.question !== null);
     if (m.question) {
