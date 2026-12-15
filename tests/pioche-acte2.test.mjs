@@ -362,3 +362,30 @@ test('J3-43, décision 140 (c) : une pioche due quand le lieu est gagné et qu\'
   assert.equal(m.etatJ2.pioche.etat, 0);
   assert.equal(m.etatJ2.pioches.marquesDepuisPioche, 7, 'gardée : le compte passe au lieu suivant');
 });
+
+// J3-43, décision 140 (c) : les automates de l'acte II prennent la pioche passable comme une pioche ouverte (la carte 0) ;
+// les boucles des outils (tools/arene.mjs jouer, tools/arene-acte2.mjs, tools/verif-dedale.mjs) passent par
+// prendrePiochePassable (tools/automates/pioche-passable.mjs) après l'automate de chaque tic : sans elle, une pioche ouverte
+// au milieu du lieu y figerait la partie (avancerPartie rend 0) ou l'arrêterait.
+test('J3-43, décision 140 (c) : les boucles des outils prennent la carte 0 à la pioche passable (prendrePiochePassable ; arene.mjs jouer)', async () => {
+  const { prendrePiochePassable } = await import('../tools/automates/pioche-passable.mjs');
+  const { jouer } = await import('../tools/arene.mjs');
+  // hors pioche passable : rien
+  const Q = partieII({}); avancerPartie(Q, 10);
+  assert.equal(prendrePiochePassable(Q), false);
+  assert.equal(journal(Q).length, 0);
+  // la première pioche (état 1, La lampe) : rien non plus (son choix reste aux outils du J2)
+  const L = partieII({ n: 1, acte: 1 }); avancerPartie(L, 2000);
+  assert.equal(mondeDe(L).etatJ2.pioche.etat, PI_OUVERTE);
+  assert.equal(prendrePiochePassable(L), false);
+  // une pioche passable : la carte 0, inscrite au journal, et la partie reprend
+  const P = partieII({ compte: 6 }); avancerPartie(P, 600);
+  assert.equal(mondeDe(P).etatJ2.pioche.etat, PI_PASSABLE);
+  assert.equal(prendrePiochePassable(P), true);
+  assert.deepEqual(journal(P).map(e => e.commande), [{ type: 'pioche', carte: 0, org: 1 }]);
+  assert.equal(avancerPartie(P, 10), 10);
+  // arene.mjs jouer : le compte à 6 après le premier tic, la pioche s'ouvre au tic 59 ; la partie va jusqu'à la durée
+  const r = jouer({ source: lieuII(), graine: 1, duree: 200, suivre: (R, ev, t) => { if (t === 0) mondeDe(R).etatJ2.pioches.marquesDepuisPioche = 6; } });
+  assert.equal(mondeDe(r.P).tic, 200, 'la partie n\'est pas figée à la pioche');
+  assert.deepEqual(journal(r.P).filter(e => e.commande.type === 'pioche').map(e => [e.tic, e.commande.carte]), [[60, 0]]);
+});
