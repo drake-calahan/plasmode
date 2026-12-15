@@ -34,7 +34,7 @@ import {
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
-  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_COUT, AA_RAISON, COMMANDES, RAISONS,
+  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, COMMANDES, RAISONS, AF_HUMEUR,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
 import {
@@ -47,7 +47,7 @@ import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
-  annonceRefus, feuilleRivaleActe2, feuilleProposition } from './textes/acte2.js';
+  annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -779,6 +779,28 @@ export function feuilleDe(vue, feuille, options = null) {
  * seulement), et les feuilles neuves : rivale (une cellule d'une rivale), structureAutre, epingleRivale, traiter,
  * observateur (le marqueur de menace). `options` : `{ notions, actes }` (les actes du lieu, pour Traiter).
  */
+const NUTRIMENTS_LETTRES = Object.freeze(['S', 'P', 'M']);
+// (lot I4, § 3.2) le champ 45 porte-t-il l'aperçu de ce Troc (code traiter, rivale, k1, x, k2) ? Rend vrai, ou undefined.
+function trocApercu(vue, f) {
+  const A = vue.apercuActe;
+  if (A === undefined || f.etape !== 4 || A[AA_CODE] !== COMMANDES.traiter || A[AA_CIBLE] !== f.org || A[AA_K1] !== f.k1 || A[AA_X] !== f.montant || A[AA_K2] !== f.k2) return undefined;
+  return true;
+}
+/**
+ * (Lot I4, § 3.2) [Confirmer] du fantôme est-il grisé ? Comme le contrôle le refuse : un Troc dont le champ 45 ne porte
+ * pas l'aperçu (code traiter, rivale, k1, x, k2), ou un refus prévu ; un Tribut, un Pacte, une Fusion ou Accepter dont
+ * l'aperçu porte un refus prévu. Les autres actes : jamais (le comportement des lots I1 à I3).
+ */
+export function confirmerInactif(vue, c) {
+  if (!c || vue.apercuActe === undefined) return false;
+  const A = vue.apercuActe;
+  if (c.type === 'traiter' && c.acte === 'troc') {
+    return !(A[AA_CODE] === COMMANDES.traiter && A[AA_CIBLE] === c.cible && A[AA_K1] === c.k1 && A[AA_X] === c.x && A[AA_K2] === c.k2 && A[AA_RAISON] === 0);
+  }
+  const echange = (c.type === 'traiter' && (c.acte === 'tribut' || c.acte === 'pacte' || c.acte === 'fusionner')) || c.type === 'accepter';
+  if (!echange) return false;
+  return A[AA_CODE] === COMMANDES[c.type] && A[AA_CIBLE] === (c.type === 'accepter' ? c.rivale : c.cible) && A[AA_RAISON] !== 0;
+}
 // (lot I4) les actes d'échange de la feuille de la rivale, dans l'ordre du § 2.3 ; le genre 11 du champ 24, la proposition
 const ACTES_ECHANGE = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']), GENRE_PROPOSITION = 11;
 function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
@@ -812,6 +834,34 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       if (rel === null) return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci }), decisions);
       for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));
       return avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci }, rel, vue.tic), decisions);
+    }
+    // (lot I4, § 3.2) la feuille de Troc, étapes 1 à 5 (l'état du contrôle) ; les chiffres des champs 11, 23, 31, 39, 45
+    case 'troc': {
+      const r = feuilleRivale(vue, feuille.org), rel = relationsDe(vue, feuille.org);
+      if (!r || rel === null) return null;
+      const contact = contactAvec(vue, feuille.org) >= 0, K = nutrimentsEnJeu(vue), h = coeurQuiTraite(vue, feuille.org), e = feuille.etape;
+      const A = vue.apercuActe, yA = trocApercu(vue, feuille), raison = yA === undefined ? 0 : A[AA_RAISON];
+      const t = feuilleTroc(feuille, { souche: r.souche, contact, yApercu: yA === undefined ? null : A[AA_Y], raison, humeurFantome: vue.additionFantome[AF_HUMEUR], humeur: r.humeur, besoins: rel.besoins });
+      const decisions = [], retour = decision('retour');
+      if (e >= 2 && e <= 4) decisions.push(retour);
+      for (let k = 0; k < K && e <= 3; k++) {
+        if (e === 1) decisions.push({ nom: 'donne', k, texte: NUTRIMENTS_LETTRES[k], apercu: TEXTES_TROC.tresorDonne(tresorCoeur(vue, h, k)), ...(contact ? {} : { inactif: true }) });
+        else if (e === 3 && k !== feuille.k1) decisions.push({ nom: 'demande', k, texte: NUTRIMENTS_LETTRES[k], apercu: k === 0 ? TEXTES_TROC.tresorRivale(r.tresor) : TEXTES_TROC.besoinRivale(rel.besoins[k]), ...(contact ? {} : { inactif: true }) });
+      }
+      if (e === 2) MONTANTS_ECHANGE.forEach((x, k) => decisions.push({ nom: 'montant', k, texte: String(x), ...(!contact || tresorCoeur(vue, h, feuille.k1) < x ? { inactif: true } : {}) }));
+      if (e === 5 && feuille.issue && feuille.issue.genre === 'refus') decisions.push(decision('refaire'));
+      return avec(t, decisions);
+    }
+    // (lot I4, § 3.1) la feuille du Tribut : un bouton par nutriment en jeu et par montant (k = 3·k1 + rang du montant)
+    case 'tribut': {
+      const r = feuilleRivale(vue, feuille.org), rel = relationsDe(vue, feuille.org);
+      if (!r || rel === null) return null;
+      const K = nutrimentsEnJeu(vue), h = coeurQuiTraite(vue, feuille.org), tresors = [], decisions = [];
+      for (let k = 0; k < K; k++) {
+        tresors.push(tresorCoeur(vue, h, k));
+        MONTANTS_ECHANGE.forEach((x, i) => decisions.push({ nom: 'tributMontant', k: k * MONTANTS_ECHANGE.length + i, texte: boutonTribut(x, k), ...(tresors[k] < x ? { inactif: true } : {}) }));
+      }
+      return avec(feuilleTribut({ souche: r.souche, tresors, besoins: rel.besoins }), decisions);
     }
     case 'structureAutre': {
       const l = structureAutreDe(vue, feuille.org, feuille.numero);
@@ -1482,7 +1532,8 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres) {
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions) : null;
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
-  m.fantome = e.fantome ? { confirmer: texteBouton('confirmer') } : null;
+  // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif)
+  m.fantome = e.fantome ? { confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) } : null;
   // (lot I3, J3-95) l'annonce du dernier refus gardé par le contrôle (raisons 29 à 31), à l'image qui suit son tic
   m.refus = e.refus ? { texte: annonceRefus(e.refus.raison) } : null;
 }

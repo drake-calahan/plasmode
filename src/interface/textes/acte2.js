@@ -159,6 +159,9 @@ export const TEXTES_REFUS = gele({
   12: 'lieu déjà gagné', 13: 'exclu', 14: 'pas à ta merci', 15: 'déjà épargnée', 16: 'structure inconnue', 17: 'trésor vide',
   18: 'cible invalide', 19: 'aucune pioche', 20: 'expression en attente', 29: 'greffe exclue', 30: 'carte non acquise',
   31: 'site pas mûr',
+  // (lot I4) les raisons des échanges (partie 2 § 3, RAISONS de commandes.js) : Troc, Pacte, Fusion, trésor insuffisant
+  21: 'y changé', 22: 'Troc refusé', 23: 'pas de contact', 24: 'Humeur insuffisante', 25: 'pas de proposition',
+  26: 'fusion impossible', 27: 'fusion déjà faite', 28: 'Pacte en cours', 32: 'trésor insuffisant',
 });
 /** « Refus prévu : site pas mûr » (une raison sans texte : « refusé »). */
 export const refusPrevu = raison => `Refus prévu : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
@@ -347,3 +350,48 @@ export function feuilleProposition({ souche = 2, pulsions = [], genre = 0 } = {}
     pourquoi,
   };
 }
+
+/** L'en-tête de la feuille de Troc : « Troc avec Lichen · étape 2 sur 5 », « · envoyé », « · fait », « · refusé ». */
+const teteTroc = (souche, quoi) => `Troc avec ${nomSouche(souche)} · ${quoi}`;
+/** Les lignes de la feuille de Troc à chaque étape (§ 3.2) ; les boutons sont mis par hud.js. */
+export const TEXTES_TROC = gele({
+  choixDonne: 'Quel nutriment donnes-tu ?', pasDeContact: 'pas de contact',
+  montant: k1 => `Tu donnes ${lettre(k1)} : combien ?`,
+  choixDemande: (x, k1) => `Tu donnes ${x} ${lettre(k1)} : que demandes-tu ?`,
+  apercu: (x, k1, y, k2) => `Tu donnes ${x} ${lettre(k1)}, tu reçois ${y === null ? '…' : y} ${lettre(k2)}`,
+  fait: (x, k1, y, k2) => `Tu as donné ${x} ${lettre(k1)}, tu as reçu ${y} ${lettre(k2)}`,
+  avant: (y, k2) => `avant : ${y} ${lettre(k2)}`,
+  tresorDonne: tresor => `à toi ${entier(tresor)}`, besoinRivale: v => `elle ${BESOINS_RIVALE[v] ?? BESOINS_RIVALE[0]}`,
+  tresorRivale: t => `à elle ${entier(t)} S`,
+});
+/**
+ * La feuille de Troc (§ 3.2) : `f` la feuille du contrôle (etape, k1, montant, k2, y, avant, issue), `souche`, `contact`
+ * (faux : « pas de contact » aux étapes 1 à 3), `yApercu` (le y du champ 45 pour ce Troc, null en calcul), `raison` (le
+ * refus prévu du champ 45, 0 sans), `humeurFantome` (champ 31, AF_HUMEUR), `humeur` (l'Humeur de la rivale, champ 23),
+ * `besoins` (champ 39).
+ */
+export function feuilleTroc(f, { souche = 2, contact = true, yApercu = null, raison = 0, humeurFantome = 0, humeur = 0, besoins = [] } = {}) {
+  const T = TEXTES_TROC, e = f.etape;
+  if (e <= 3) {
+    const tete = teteTroc(souche, `étape ${e} sur 5`);
+    const ligne = !contact ? T.pasDeContact : e === 1 ? T.choixDonne : e === 2 ? T.montant(f.k1) : T.choixDemande(f.montant, f.k1);
+    return { vu: [tete, ligne], pourquoi: e === 1 && besoins.some(v => v >= 0) ? [ligneBesoins(besoins)] : [] };
+  }
+  if (e === 4) {
+    const pourquoi = [`Humeur ${signeEntier(humeurFantome)}`];
+    if (raison !== 0) pourquoi.push(refusPrevu(raison));
+    if (f.avant !== undefined) pourquoi.push(T.avant(f.avant, f.k2));
+    return { vu: [teteTroc(souche, 'étape 4 sur 5'), T.apercu(f.montant, f.k1, raison === 0 ? yApercu : null, f.k2)], pourquoi };
+  }
+  if (f.issue === null || f.issue === undefined) return { vu: [teteTroc(souche, 'envoyé'), T.apercu(f.montant, f.k1, f.y, f.k2)], pourquoi: [] };
+  if (f.issue.genre === 'troc') return { vu: [teteTroc(souche, 'fait'), T.fait(f.montant, f.k1, f.y, f.k2)], pourquoi: [`Humeur ${signeEntier(humeur)}`] };
+  return { vu: [teteTroc(souche, 'refusé'), annonceRefus(f.issue.raison)], pourquoi: [] };
+}
+/** La feuille du Tribut (§ 3.1) : « Tribut à Lichen », ton trésor par nutriment en jeu, ses besoins. */
+export function feuilleTribut({ souche = 2, tresors = [], besoins = [] } = {}) {
+  const pourquoi = [`Ton trésor : ${tresors.map((t, k) => `${entier(t)} ${lettre(k)}`).join(' · ')}`];
+  if (besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(besoins));
+  return { vu: [`Tribut à ${nomSouche(souche)}`, 'Que lui donnes-tu ?'], pourquoi };
+}
+/** Le texte d'un bouton de montant du Tribut : « 40 P ». */
+export const boutonTribut = (x, k) => `${x} ${lettre(k)}`;

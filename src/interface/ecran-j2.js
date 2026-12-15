@@ -118,7 +118,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const fantome = creer('div', 'place fantome-j2', 'fantome', hud);
   fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
-  bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
+  const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
   const piocheTitre = creer('h2', null, null, pioche), piocheProfil = creer('div', null, 'profil', pioche);
@@ -374,7 +374,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
     // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes, 3 au portrait
     if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : D.length > 3 ? '2' : '0');
-    montrer(decisions, (D.length > 0 || ap !== null) && !m.fantome);
+    // (lot I4, § 3.3) la feuille de Troc garde [‹] sous le fantôme en attente (T4)
+    montrer(decisions, (D.length > 0 || ap !== null) && (!m.fantome || (m.feuille !== null && m.feuille.genre === 'troc')));
     // le panneau Pouls
     const rangees = m.pouls ? m.pouls.rangees : AUCUNE;
     montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);
@@ -407,6 +408,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
     }
     if (m.fantome) {
+      // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
+      attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
       const A0 = vue.pause, F = vue.additionFantome;
       // champ 31 : statut 1 ou 3 en calcul, 2 prêt (fantome.js, ecrireFantome)
       const pret = A0 && A0[1] === 2;
