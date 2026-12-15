@@ -379,3 +379,77 @@ test('J3-30 (3) suite : les cellules reçues, même cachées avant la fusion, so
   assert.equal(lichen.n, 0);
   for (const i of cellules) assert.equal(joueur.revele[i], 1, `cellule ${i} révélée au joueur`);
 });
+
+// Lot R9b (décision 135 f) : les quatre trous d'essai de contre-r8.md, chacun vu échouer sous la mutation qu'il nomme
+// (mutations de la contre-épreuve, contre-r8.md § 3, refaites dans tools/sondes/mutations-r9b.mjs).
+// m1 (E1, `pos` des cellules reçues non tenu) : après la fusion, pos[liste[a]] = a pour tout le joueur ; puis une cellule
+// reçue retirée, la liste et pos restent d'accord.
+test('J3-30 (3), m1 de contre-r8.md : après la fusion, pos[liste[a]] = a pour tout le joueur, et encore après le retrait d\'une cellule reçue', () => {
+  const s = pret(scene()), { monde, joueur, lichen } = s;
+  const recues = Array.from(lichen.liste.subarray(0, lichen.n)), coeurR = lichen.etat.coeurs[0].cellule;
+  assert.equal(refusDe(executer(monde, fusion())), null);
+  const tenu = q => { for (let a = 0; a < joueur.n; a++) assert.equal(monde.pos[joueur.liste[a]], a, `${q} : pos de la cellule ${joueur.liste[a]} (rang ${a})`); };
+  tenu('après la fusion');
+  const i = recues.find(c => c !== coeurR), n = joueur.n;
+  retirer(monde, i);
+  assert.equal(joueur.n, n - 1); assert.equal(monde.proprio[i], 0); assert.equal(monde.pos[i], -1);
+  tenu('après le retrait');
+  assert.ok(!Array.from(joueur.liste.subarray(0, joueur.n)).includes(i), 'la cellule retirée hors de la liste');
+});
+
+// m4 (E2, la liste des cœurs de la rivale gardée) : la rivale fusionnée n'a plus de cœur.
+test('J3-30 (3), m4 de contre-r8.md : la rivale fusionnée n\'a plus de cœur (etat.coeurs vide)', () => {
+  const s = pret(scene()), { monde, lichen } = s;
+  assert.ok(lichen.etat.coeurs.length >= 1);
+  assert.equal(refusDe(executer(monde, fusion())), null);
+  assert.equal(lichen.etat.coeurs.length, 0, 'lichen.etat.coeurs.length');
+});
+
+// m2 (E4, le reste d'une Poussée de la rivale non versé au joueur) : une Poussée de la rivale en cours au tic de la
+// fusion (fabriquée : 40 S ôtés de son cœur, sur la première ligne libre, comme poussee.js la remplit) ; son reste va au
+// cœur du joueur, la ligne est remise à vide, et J3-30 (4) tient (matière exacte, Échanges de somme nulle).
+test('J3-30 (4), m2 de contre-r8.md : une Poussée de la rivale en cours à la fusion — son reste au cœur du joueur, la ligne remise à vide, matière exacte 120 tics', () => {
+  const s = pret(scene()), { monde, joueur, lichen } = s, K = monde.K;
+  poserTresor(lichen, 0, [70, 25]);
+  const PZ = monde.etatJ2.poussees, p = PZ.find(x => x.org === 0 || x.fin <= monde.tic);
+  assert.ok(p !== undefined, 'une ligne libre');
+  lichen.etat.coeurs[0].tresor[0] -= 40;
+  p.org = lichen.id; p.coeur = 0; p.epingle = 0; p.reste = 40; p.fin = monde.tic + 60;
+  const m0 = Array.from({ length: K }, (_, k) => matiere(monde, k)), MR = Array.from({ length: K }, (_, k) => matiereDe(monde, 2, k));
+  const T0 = joueur.etat.coeurs[0].tresor[0];
+  assert.equal(refusDe(executer(monde, fusion())), null);
+  assert.equal(joueur.etat.coeurs[0].tresor[0], T0 + 30 + 40, 'le trésor S de la rivale et le reste de sa Poussée');
+  assert.deepEqual([p.org, p.reste, p.fin], [0, 0, -1], 'la ligne de la Poussée remise à vide');
+  for (let k = 0; k < K; k++) {
+    assert.ok(Math.abs(matiere(monde, k) - m0[k]) <= 1e-12 * m0[k], `matière de ${k} exacte à la fusion`);
+    assert.ok(Math.abs(joueur.etatJ2.echange[k] - MR[k]) <= 1e-12 * m0[k], `Échanges du joueur : + ${MR[k]} (${k})`);
+    assert.equal(joueur.etatJ2.echange[k] + lichen.etatJ2.echange[k], 0, `Échanges de ${k} : somme nulle`);
+  }
+  while (monde.tic < 120) {
+    avancer(monde);
+    for (let k = 0; k < K; k++) assert.ok(Math.abs(matiere(monde, k) - m0[k]) <= 1e-12 * m0[k], `tic ${monde.tic - 1} : matière de ${k}`);
+  }
+});
+
+// m3 (S2, l'écart des paramètres soustrait de mtEcart) : J3-30 (4) rejoué avec une rivale aux paramètres différents
+// (composition et capacités du Lichen × 1,25, posées avant la scène relevée) : la branche mtEcart de la fusion est
+// visitée, la matière reste exacte à la fusion et 120 tics.
+test('J3-30 (4), m3 de contre-r8.md : rivale aux paramètres différents (composition et capacités × 1,25) — matière exacte à la fusion et 120 tics', () => {
+  const s = pret(scene()), { monde, joueur, lichen } = s, K = monde.K;
+  const P = lichen.P;
+  for (const nom of ['composition', 'capacite', 'capaciteVeine']) for (let k = 0; k < K; k++) P[nom][k] *= 1.25;
+  for (let k = 0; k < K; k++) assert.ok(['composition', 'capacite', 'capaciteVeine'].some(nom => P[nom][k] !== joueur.P[nom][k]), `paramètres différents (${k})`);
+  poserTresor(lichen, 0, [30, 25]);
+  const m0 = Array.from({ length: K }, (_, k) => matiere(monde, k)), MR = Array.from({ length: K }, (_, k) => matiereDe(monde, 2, k));
+  const ecart0 = Array.from({ length: K }, (_, k) => monde.mtEcart[k].reduce((a, b) => a + Math.abs(b), 0));
+  assert.equal(refusDe(executer(monde, fusion())), null);
+  for (let k = 0; k < K; k++) {
+    assert.ok(monde.mtEcart[k].reduce((a, b) => a + Math.abs(b), 0) > ecart0[k], `mtEcart de ${k} reçoit l'écart des paramètres`);
+    assert.ok(Math.abs(matiere(monde, k) - m0[k]) <= 1e-12 * m0[k], `matière de ${k} exacte à la fusion (${matiere(monde, k)} contre ${m0[k]})`);
+    assert.ok(Math.abs(joueur.etatJ2.echange[k] - MR[k]) <= 1e-12 * m0[k], `Échanges du joueur : + ${MR[k]} (${k})`);
+  }
+  while (monde.tic < 120) {
+    avancer(monde);
+    for (let k = 0; k < K; k++) assert.ok(Math.abs(matiere(monde, k) - m0[k]) <= 1e-12 * m0[k], `tic ${monde.tic - 1} : matière de ${k}`);
+  }
+});

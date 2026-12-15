@@ -92,3 +92,27 @@ test('décision 134 (4) : ce que rend candidatRaid (épingle, prix, gains) égal
   assert.ok(n >= 100, `${n} sorties comparées`);
 });
 
+
+// (5) (ajouté après la mutation B3 de tools/sondes/mutations-r9b.mjs, qui survivait aux essais (1) à (4) : aucune scène
+//     n'y avait de cellule du joueur hors de l'arbre des cœurs) Une région du joueur coupée de ses cœurs avant tout pont
+//     ôté (les cellules d'un Pont retirées du corps, sur la scène dessinée) : ses cellules sur un gisement comptent dans
+//     le côté isolé de chaque autre pont, comme au lot R9 ; le choix et ses gisements égalent ceux de la référence.
+test('décision 134 (5) : une région coupée des cœurs (un Pont retiré) compte dans le côté isolé des autres ponts, comme la référence (scène dessinée, graines 1 à 10)', async () => {
+  const { retirer } = await import('../src/logique/monde.js');
+  const { lireStructures } = await import('../src/logique/structures/index.js');
+  let n = 0;
+  for (const g of GRAINES) {
+    const { monde, carmin, joueur } = sceneRivalesRaid({ graine: g });
+    monde.tic = 2;
+    const S = [], ns = lireStructures(monde, joueur, S);
+    const P = S.slice(0, ns).find(p => p.type === 'pont' && p.a.isole >= 1 && p.nCellules > 0);
+    for (const c of Array.from(P.cellules.subarray ? P.cellules.subarray(0, P.nCellules) : P.cellules.slice(0, P.nCellules))) if (monde.proprio[c] === joueur.id) retirer(monde, c);
+    const [o, a] = comparer(monde, carmin.id);
+    assert.ok(a !== null, `graine ${g} : un pont retenu par la référence`);
+    if (o === null) continue;
+    assert.deepEqual(o, a, `graine ${g}`);
+    assert.ok(monde.travail.raid.nhors > 0, `graine ${g} : des cellules sur un gisement hors de l'arbre (${monde.travail.raid.nhors})`);
+    n++;
+  }
+  assert.ok(n >= 5, `${n} graines comparées`);
+});
