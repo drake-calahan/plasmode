@@ -34,8 +34,10 @@ const MUTATIONS = [
     'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 3, depuis)', GESTES],
   ['T1', '106 d : a3 des refus 29 à 32 resté l\'épingle', 'src/logique/trame.js',
     'r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0', 'e.epingle | 0', REFUS],
+  // (lot I4 : refusDuTic lit a1 et a3 pour les refus 21 à 28 et 32 ; motif d'avant : ' && v.evenements[b + EV_A3] ===
+  // JOUEUR) {', remplacé par ') {')
   ['T2', '106 d : l\'écran annonce aussi les refus d\'un autre organisme', 'src/interface/controle.js',
-    ' && v.evenements[b + EV_A3] === JOUEUR) {', ') {', REFUS],
+    'RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR :', 'RAISONS_ORGANISME.includes(raison) ? true :', REFUS],
   // paire B : rendu du Phage, glyphe du site, observer(), tools/grandeurs.mjs
   ['P1', 'voile du Phage à 0,6·ι', 'src/interface/ecran-j2.js',
     'ctx.globalAlpha = c.opacite; ctx.fillStyle = COULEURS.voilePhage;', 'ctx.globalAlpha = 0.6 * c.opacite; ctx.fillStyle = COULEURS.voilePhage;', ECRAN],
