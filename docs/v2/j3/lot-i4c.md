@@ -14,7 +14,8 @@ Les feuilles de la rivale de l'acte II, du Troc (T1 à T5), du Tribut et de la p
 src/interface/hud.js). La page leur pose `data-u1="1"` et `data-grille="0"` (src/interface/ecran-j2.js). Ce qui change :
 
 - **Vu** dit d'abord la situation en mots, puis les chiffres. Pour la rivale : « Lichen : en Pacte avec toi », puis
-  « 6 cellules · Humeur + 3 · au plus + 5 », puis la ligne du Pacte. Pour le Troc et le Tribut, la question vient
+  « 6 cellules · Humeur + 3 · au plus + 5 », puis la ligne du Pacte. (« · au plus + 5 » est ôté après la contre-épreuve :
+  c'était la borne du report de campagne, non celle du lieu ; § 8, M1.) Pour le Troc et le Tribut, la question vient
   d'abord, puis l'étape (src/interface/textes/acte2.js). La première ligne de Vu est en gras, à `--t-mots`.
 - **Chaque bouton** porte un signe et un mot : `span.signe`, puis `span.mot`, classe `u1b`, comme les boutons de coin
   d'U1. Les signes proposés sont dans `SIGNES_ECHANGE` : morsure ⋀, traiter ⊙, troc ⇄, tribut ⤓, pacte ∥, fusionner ⋈,
@@ -112,6 +113,10 @@ epingles touche désormais l'épingle à sa place dessinée ; à son ancienne pl
 - **Le bandeau** garde ses textes de 14 px fixes à 1400 × 966 (`.nutriment`, `.jauge`, `.icone`). C'est le plus petit
   texte de chaque capture (« 40 S »), hors du lot.
 - **Champ 42** : il attend les ambitions (141 d).
+- **Les épingles des rivales à la grammaire U1** (141 d, « les épingles passent à la grammaire U1 ») : non fait (m4 de
+  la contre-épreuve, § 8). Seule leur place a changé (141 c). Leurs marques gardent les tailles fixes du J2 : disque de
+  6 px, anneau de la proposition de 11 px, étiquette posée 18 px au-dessus (src/interface/ecran-j2.js, boucle de
+  `C.epinglesRivales`) ; le texte de l'étiquette, lui, suit déjà l'échelle (`etiquette` : 14 px × e, 19 px à 1400 × 966).
 
 ## 3. Écarts et Choix
 
@@ -217,3 +222,47 @@ Après la reprise de 1355bc0 :
 - `npm run verifier` : code 0 (229 fichiers, syntaxe correcte ; 5,1 s).
 - Gardes : les essais d'U1 et d'I4 passent dans la suite ; J2-38 gagne 30 parties sur 30 aux tics de référence (§ 4) ; J3-100 (Le dédale, graines 1 et 9, par gestes)
   passe ; verifier-ecran gagne les graines 1 à 10 du Dédale par gestes (§ 4).
+
+## 8. Corrections après contre-épreuve
+
+La contre-épreuve (docs/v2/j3/contre-i4c.md, f6f0a21) renvoie I4c-1 : un majeur (M1), quatre mineurs (m1 à m4) et une
+note (n1). Chaque défaut a été rejoué avant d'être corrigé. Commits : b2783ce (essais de M1), c70653c (code de M1),
+b284e78 (essais de m1 à m3 et fumée de la sonde), 39e7438 (sonde), d5ff3b6 (captures reprises), 7cbe0c5 (registre),
+puis ce commit.
+
+### 8.1 Défauts
+
+| Défaut | Rejoué | Correction | Preuve |
+|---|---|---|---|
+| **M1** (majeur) : « · au plus + 5 » sur la feuille de la rivale de l'acte II | réel. `HUMEUR_BORNE` (5) est la borne du report de l'Humeur d'un lieu à l'autre (src/jeu/campagne.js l. 103-104). Dans un lieu, `HUMEUR` va de − 10 à + 10 (src/logique/humeur.js l. 16), et la trame ne porte aucune borne. Avec une Humeur de 6, l'essai neuf lit « 6 cellules · Humeur + 6 · au plus + 5 » | essai d'abord (b2783ce) : Humeur 6, 8, 10, 5 et − 10, la ligne égale « 6 cellules · Humeur ± h » et aucune ligne ne dit « au plus » ; les cinq assertions qui figeaient le texte (feuilles-u1-acte2, rivale-acte2) sont refondues, formes d'avant citées. Code (c70653c) : la ligne reprend la forme d'I4, sans borne (`HUMEUR_BORNE` n'est plus importé par textes/acte2.js). L'acte I garde sa ligne d'U1d (« au plus + 5 », décision du lot U1d, tests/textes-u1d.test.mjs) | vus en échec 3 sur 15 avant le code (« actual: '6 cellules · Humeur + 6 · au plus + 5' ») ; 15 sur 15 après. Mutation H1 de la sonde (la borne rendue) : prise, 3 sur 15 |
+| **m1** : X3 (l'échelle ôtée de la clé de la place gardée, lentilles.js) survit | réel : le code est juste, l'essai manque | essai (b284e78, tests/touchers-acte2.test.mjs) : la même trame dessinée au palier × 1, puis après un `zoomer` × 2 ou × 1,5, en paysage et en portrait ; à chaque échelle, l'épingle dessinée est à moins de 0,5 px de `placeEpingleRivale` à l'échelle de la caméra | sous X3, mutation faite dans le dépôt puis fichier rendu : « échelle 14.14 px par case (après 7.07 → 14.14) : dessinée à 16.00 px de sa place (placeEpingleRivale) ». Sonde : X3 prise, 1 sur 7 |
+| **m2** : X7 (`attente` non remise à null) survit | réel : l'essai manque | essai (b284e78, tests/automate-ecran-i4c.test.mjs) : un Troc confirmé à l'aperçu, puis un Pacte décidé au pouls suivant (tic 719), joué par gestes et soumis ; `soumis` donne troc puis pacte, et rien n'est manqué. Le banc de l'essai prend une option `decider` (une décision par appel) | sous X7 : 2 échecs sur 8 (m2 et m3). Sonde : X7 prise, 2 sur 8 |
+| **m3** : X5 (un fantôme parti ne finit pas l'attente) survit | réel : l'essai manque. La mutation est presque équivalente : seul le moment où la décision est comptée manquée change | essai (b284e78) : [‹] à T4 pendant l'attente annule le fantôme ; à la trame suivante (tic 660), la décision est manquée, rien n'est soumis, et rien d'autre n'est compté aux dix trames suivantes | sous X5 : 1 échec sur 8. Sonde : X5 prise, 1 sur 8 |
+| **m4** : « les épingles passent à la grammaire U1 » (141 d) n'est dit ni fait ni non fait | réel : les marques des épingles des rivales gardent 6, 11 et 18 px fixes (src/interface/ecran-j2.js) | **non fait**, porté au § 2. Les mettre à l'échelle (× e, e ≈ 1,35 à 1400 × 966) donnerait un anneau de 14,9 px de rayon et de 2 px de trait, alors que son centre n'est qu'à 16 px du bord de la case de contact (ECART_PROPOSITION, lecture de 141 c) : l'anneau toucherait le bord de la case de la rivale. Le choix dépend donc de la lecture de 141 (c) ; il va au directeur (§ 8.3) | lecture du code (ecran-j2.js, boucle de `C.epinglesRivales` ; `etiquette` met déjà le texte à 14 px × e) |
+| **n1** (note) : « 8 sur 15 » au § 1.1 | la contre-épreuve compte 8 échecs sur 12 essais pour les deux fichiers de ff8ba09 ; le nombre d'échecs est le même | rien à changer au code ; le tableau du § 1.1 se lit « 8 échecs », sur 12 essais selon la contre-épreuve | contre-i4c.md § 1 |
+
+La sonde des mutations du lot (tools/sondes/mutations-i4c.mjs) porte désormais H1, X3, X5 et X7. Sa fumée
+(tests/outils-diagnostic.test.mjs) les attend ; forme d'avant citée, titre de l'essai gardé.
+
+### 8.2 Mesures
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| Mutations du lot | 18 sur 18 prises, 25,1 s murales (sous charge, nice -n 19) : U1 6 sur 15 ; U2, U3, U4, F1, F2 1 sur 8 ; E1 3 sur 7, E2 4 sur 7, E3 7 sur 7, E4 1 sur 7 ; A1 1 sur 8, A2 5 sur 8, A3 2 sur 8, A4 1 sur 8 ; H1 3 sur 15 ; X3 1 sur 7 ; X5 1 sur 8 ; X7 2 sur 8 | `nice -n 19 node tools/sondes/mutations-i4c.mjs <copie jetable de 39e7438> --json` |
+| Captures reprises | à 1400 × 966, 823 × 707 et 369 × 905, seules rivale, merci, pacte et fusionner changent. Les relevés ne diffèrent que par la ligne « 6 cellules · Humeur + 3 » et, en portrait, par les boutons remontés de 17 px (la ligne tient sur une ligne). 13 feuilles sur 13 tiennent, 0 coupe, 0 chevauchement, pxMin 14 aux trois tailles. i4c-rivale-369x905 regardée : la ligne tient sur une ligne, les cinq boutons en signe et mot | `SORTIE=docs/v2/j3/captures/i4c nice -n 19 node tools/conteneur.mjs tools/banc/i4c-captures.mjs --page tools/banc/i4-ecran.html --largeur L --hauteur H --attente 3000` |
+| verif-j3 --taches | ok, aucune violation ; attente : la seconde contre-épreuve d'I4c-1 | `node tools/verif-j3.mjs --taches` |
+| npm run verifier | code 0, 229 fichiers, syntaxe correcte | `nice -n 19 npm run verifier` |
+| npm test | 2 521 essais (2 517 et les 4 neufs), 2 515 passent, 6 échouent : les six de la dette nommée seuls (n° 522, 523 : les deux coupes ; 642 : l'exploration clairsemée ; 644, 645 : les deux famines du tiers lointain ; 2326 : « trésor : à deux nutriments … base de non-régression prise à 05807ab »). Aucun intermittent R2 d'allocation ; J3-111 passe. 18 min 21 s murales (sous charge) | `nice -n 19 npm test -- --test-concurrency=2` à 7cbe0c5 |
+
+### 8.3 Au directeur
+
+1. **M1, texte de la ligne de l'Humeur à l'acte II** (décision 44) : la forme d'I4, sans borne (« 6 cellules · Humeur
+   + 3 »), est remise. L'autre voie, la borne du lieu (+ 10) lue dans la trame, demande un champ neuf : elle n'est pas
+   prise sans décision. À l'acte I, « au plus + 5 » (lot U1d) reste. Il dit la borne du report de campagne, alors que
+   l'Humeur d'un lieu de l'acte I va aussi de − 10 à + 10. Cette lecture est aussi à trancher.
+2. **m4, épingles à la grammaire U1** : non fait. Proposition : les mettre à l'échelle (disque 6 × e, anneau 11 × e,
+   étiquette à 18 × e au-dessus) quand la lecture de 141 (c) sera tranchée. À 16 px d'écart, l'anneau mis à l'échelle
+   touche la case de contact à 1400 × 966. À 48 px (la plus petite cible du cahier, J3-101), il en reste loin.
+   L'essai d'abord porterait sur les rayons dessinés à 823 × 707 et 1400 × 966, et 141 (c) serait remesuré.
+3. Restent ceux du § 6 et de la contre-épreuve : lecture de 141 (c) (16 ou 48 px), 118 (c) non fait, [Confirmer] du
+   fantôme hors d'U1, ATTENTE_APERCU non mesuré, `lancerFantome` absent de verifier-ecran et d'arene-ecran.
