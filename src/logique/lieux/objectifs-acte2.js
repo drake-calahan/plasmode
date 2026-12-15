@@ -345,7 +345,40 @@ export function estimerActeII(monde, L, ob, o, commande, H) {
   if (!org || org.n === 0) return present;
   if (commande.type === 'deplacerCoeur' && ob.type === 'sortie') return present + gainSortie(monde, L, ob, org, commande, H);
   if (commande.type === 'retenue' && (ob.type === 'stock' || ob.type === 'sain')) return present + gainRetenue(monde, ob, org, commande, H);
+  // (lot A2 du J3) un échange (Troc, Tribut, accepter) ou la Fusion change le stock du nutriment de l'objectif
+  if ((commande.type === 'traiter' || commande.type === 'accepter') && (ob.type === 'sain' || ob.type === 'stock')) return present + gainEchange(monde, ob, org, commande, H);
   return present;
+}
+
+// (lot A2 du J3 ; Choix, docs/v2/j3/lot-a2.md) δ, ce que la commande c fait gagner (+) ou perdre (−) au joueur en k, d'un
+// coup : le Troc donne x de k1 et rend y de k2 ; le Tribut donne x de k1 ; accepter (la proposition ouverte de la
+// rivale) rend x de k1 et donne y de k2 ; la Fusion rend les trésors de tous les cœurs de la rivale ; le reste, 0
+function deltaEchange(monde, k, c) {
+  if (c.type === 'accepter') {
+    const R = Number.isInteger(c.rivale) ? monde.organismes[c.rivale] : undefined, P = R && R.etatJ2 ? R.etatJ2.trocPropose : undefined;
+    if (P === undefined || !(P.fin >= 0 && monde.tic < P.fin)) return 0;
+    return (P.k1 === k ? P.x : 0) - (P.k2 === k ? P.y : 0);
+  }
+  if (c.acte === 'troc') return (c.k2 === k ? c.y : 0) - (c.k1 === k ? c.x : 0);
+  if (c.acte === 'tribut') return c.k1 === k ? -c.x : 0;
+  if (c.acte === 'fusionner') {
+    const R = Number.isInteger(c.cible) ? monde.organismes[c.cible] : undefined;
+    let t = 0;
+    if (R && R.etat) for (const Hc of R.etat.coeurs) t += Hc.tresor[k];
+    return t;
+  }
+  return 0;
+}
+
+// ΔA d'un échange : f(S + δ) − f(S) sur le stock S du nutriment de l'objectif (stockMarque) ; f n'en garde que le terme
+// du stock : 0,5·min(1 ; S/q) sous stock (les colonies ne changent pas), min(1 ; (tic + 60·H)/a)·min(1 ; S/q) sous sain
+function gainEchange(monde, ob, org, c, H) {
+  const d = deltaEchange(monde, ob.k, c);
+  if (d === 0) return 0;
+  marquerCorps(monde, org);
+  const S0 = stockMarque(monde, org, ob.k), q = ob.quantite;
+  const poids = ob.type === 'sain' ? Math.min(1, (monde.tic + 60 * H) / ob.a) : 0.5;
+  return poids * (Math.min(1, (S0 + d) / q) - Math.min(1, S0 / q));
 }
 
 function gainSortie(monde, L, ob, org, c, H) {
