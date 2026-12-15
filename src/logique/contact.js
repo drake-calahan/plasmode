@@ -38,7 +38,7 @@
 // mondes du J1 à deux organismes gardent leur tic au bit près (Choix, signalé au directeur).
 
 import { PART_MORDUE } from './organes/organes.js';
-import { ORGANISMES_MAX, publier } from './monde.js';
+import { ORGANISMES_MAX, publier, travailGarde } from './monde.js';
 import { mourir } from './corps.js';
 import { evaluerMercis } from './traiter.js';
 import { TYPE_MORSURE } from './intention.js';
@@ -102,10 +102,14 @@ export function installerContacts(monde) {
   T.cListe = new Int32Array(N);
   // contact des paires ce pas (o * (ORGANISMES_MAX + 1) + o2)
   T.paires = new Uint8Array((ORGANISMES_MAX + 1) * (ORGANISMES_MAX + 1));
-  // tenue R et pression N du dernier pas de contact (champ 34 de la trame) : tirées de l'état à chaque pas, pas déclarées
-  // (une partie reprise d'un instantané les retrouve au pas suivant) ; lisibles par monde.contactTenue et
-  // monde.contactPression (propriétés non énumérables : l'instantané ne les voit pas)
+  // tenue R et pression N du dernier pas de contact (champ 34 de la trame), lisibles par monde.contactTenue et
+  // monde.contactPression (propriétés non énumérables : l'instantané ne les voit pas par là). Décision 135 (a) du cahier
+  // du J3 (lot R9b) : du travail gardé, comme sK (décision 91 a) ; la trame les lit à chaque tic, et un pas de contact
+  // n'a lieu qu'aux tics ≡ 1 (mod 10) : un instantané pris à un autre tic les rend tels quels. (Avant : « tirées de l'état
+  // à chaque pas, pas déclarées (une partie reprise d'un instantané les retrouve au pas suivant) », et le champ 34
+  // différait jusqu'au pas suivant, m6 de contre-r9.md.)
   T.contactTenue = new Float64Array(N); T.contactPression = new Float64Array(N);
+  travailGarde(monde, 'contactTenue'); travailGarde(monde, 'contactPression');
   Object.defineProperty(monde, 'contactTenue', { value: T.contactTenue, writable: true, enumerable: false, configurable: true });
   Object.defineProperty(monde, 'contactPression', { value: T.contactPression, writable: true, enumerable: false, configurable: true });
 }
