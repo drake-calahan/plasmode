@@ -69,6 +69,11 @@ const MUTATIONS = [
     '\n        && (v.evenements[b + EV_A3] === 0 || v.evenements[b + EV_A3] === JOUEUR)) {', ') {', CONTROLE],
   ['H2', 'm5 : l\'effet sur l\'Humeur du fantôme (champ 31) laissé à 0', 'src/jeu/fantome.js',
     'r[7] = F.humeur;', 'r[7] = 0;', ['tests/fantome-acte2.test.mjs']],
+  // (lot I4b, D1) J3-93, première passe sur trames fabriquées (tests/touchers-acte2.test.mjs)
+  ['S1', 'J3-93 : les épingles des rivales sans aimant', 'src/interface/selection.js',
+    'if (d <= a + RAYON_EPINGLE) rivales.push', 'if (d <= RAYON_EPINGLE) rivales.push', ['tests/touchers-acte2.test.mjs']],
+  ['S2', 'J3-93 : [Troc] de la feuille de la rivale refusé', 'src/interface/controle.js',
+    "      case 'troc':\n        if (fantome ||", "      case 'troc':\n        if (true ||", ['tests/touchers-acte2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
