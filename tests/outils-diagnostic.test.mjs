@@ -1858,7 +1858,9 @@ test('fumée : tools/sondes/mutations-i4.mjs (lot I4) trouve chaque motif une fo
   const l = lignesJson(r);
   // (lot I4b, contre-i4.md m1 à m3 et m5 : les mutations X4, X8, X10 de la contre-épreuve et H2, l'Humeur du champ 31
   // laissée à 0, rejoignent la sonde ; forme d'avant : la liste s'arrêtait à 'P3')
-  assert.deepEqual(l.map(x => x.id), ['N1', 'C1', 'C2', 'C3', 'R1', 'R2', 'R3', 'F1', 'F2', 'F3', 'E1', 'M1', 'H1', 'P1', 'P2', 'P3', 'X4', 'X8', 'X10', 'H2']);
+  // (lot I4b, D1 : S1 et S2, les mutations de l'essai J3-93 de tests/touchers-acte2.test.mjs ; forme d'avant : la liste
+  // s'arrêtait à 'H2')
+  assert.deepEqual(l.map(x => x.id), ['N1', 'C1', 'C2', 'C3', 'R1', 'R2', 'R3', 'F1', 'F2', 'F3', 'E1', 'M1', 'H1', 'P1', 'P2', 'P3', 'X4', 'X8', 'X10', 'H2', 'S1', 'S2']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);

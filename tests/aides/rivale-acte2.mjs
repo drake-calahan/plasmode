@@ -116,3 +116,48 @@ export function hauteurFeuille(f, forme) {
 }
 export const textesFeuille = f => [...f.vu, ...f.pourquoi, ...f.decisions.flatMap(d => [d.texte, d.apercu].filter(t => t !== undefined))];
 
+
+// -------- (lot I4b, J3-93 première passe) la place des boutons de la feuille, par la même méthode que hauteurFeuille
+/**
+ * Les rectangles d'écran des boutons de décision de la feuille f (`f.decisions`, dans l'ordre), dans la forme donnée, par
+ * le modèle de hauteurFeuille (la feuille du J2 de hud.js et ecran-j2.js : marges 10 et 14 px, sections séparées de 14 px,
+ * titres de 20 px, boutons d'au moins 96 × 48 px séparés de 6 px ; la grille de 2 colonnes, 3 au portrait). Au paysage,
+ * la section des décisions est la dernière de la rangée, à droite ; au portrait, à droite de Vu sans grille, sous Vu (pleine
+ * largeur, 10 px plus bas) avec grille. `sousFantome` : au portrait, la feuille passe sous la boîte du fantôme (96 px).
+ * Rend [{ x, y, l, h, k }], k le rang du bouton dans f.decisions. Un modèle : la mise en page réelle se mesure au banc (I6).
+ */
+export function rectsDecisions(f, forme, { sousFantome = false } = {}) {
+  const [L, Hc] = forme === 'paysage' ? [823, 707] : [369, 905];
+  const P = disposition(L, Hc, { j2: true }).places.feuille, p = forme === 'portrait' && sousFantome ? { ...P, y: P.y + 96 } : P, utile = p.l - 2 * MARGE_H;
+  const boutons = [...f.decisions], apercu = boutons.some(b => b.apercu !== undefined), nombreux = !apercu && boutons.length > 3;
+  if (!boutons.length) return [];
+  const textesBouton = b => [b.texte, b.apercu].filter(t => t !== undefined);
+  const lBouton = Math.max(96, 2 * MARGE_H + Math.max(...boutons.flatMap(b => textesBouton(b).map(largeurTexte))));
+  const hBouton = b => Math.max(BOUTON, LIGNE * textesBouton(b).length);
+  const colonnes = apercu ? 2 : nombreux ? (forme === 'paysage' ? 2 : 3) : 1, grille = apercu || nombreux;
+  const G = colonnes * lBouton + (colonnes - 1) * ECART_BOUTONS;
+  let x0, y0;
+  if (forme === 'paysage' || !grille) { x0 = p.x + p.l - MARGE_H - G; y0 = p.y + MARGE_V + TITRE; }
+  else { x0 = p.x + MARGE_H; y0 = p.y + MARGE_V + TITRE + LIGNE * nLignes(f.vu, utile) + 10 + TITRE; }
+  const rects = [], rangees = Math.ceil(boutons.length / colonnes);
+  let y = y0;
+  for (let r = 0; r < rangees; r++) {
+    const rangee = boutons.slice(r * colonnes, (r + 1) * colonnes), h = Math.max(...rangee.map(hBouton));
+    rangee.forEach((b, c) => rects.push({ x: x0 + c * (lBouton + ECART_BOUTONS), y, l: lBouton, h, k: r * colonnes + c }));
+    y += h + ECART_BOUTONS;
+  }
+  return rects;
+}
+/**
+ * Le rectangle de [Confirmer] dans la boîte du fantôme (ecran-j2.js : au paysage, la place des puces au-dessus de la
+ * feuille ; au portrait, le haut de la feuille, 96 px), centrée, marges de 10 px, le texte du fantôme puis le bouton
+ * séparés de 10 px ; le bouton d'au moins 96 × 48 px, centré en hauteur. `texte` : celui de la boîte (« Fantôme 0 % »).
+ */
+export function rectConfirmer(forme, texte, bouton = 'Confirmer') {
+  const [L, Hc] = forme === 'paysage' ? [823, 707] : [369, 905];
+  const d = disposition(L, Hc, { j2: true }), f = d.places.feuille;
+  const boite = forme === 'paysage' ? d.places.puces : { x: f.x, y: f.y, l: f.l, h: 96 };
+  const lT = Math.min(largeurTexte(texte), boite.l - 20 - 10 - 96), lB = Math.max(96, largeurTexte(bouton) + 2 * MARGE_H - 8);
+  const x = boite.x + (boite.l - (lT + 10 + lB)) / 2 + lT + 10;
+  return { x, y: boite.y + (boite.h - BOUTON) / 2, l: lB, h: BOUTON };
+}
