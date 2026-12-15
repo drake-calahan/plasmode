@@ -1725,6 +1725,28 @@ test('fumée : tools/parade-raid.mjs --tenue (lot R9b, décision 133 a) rend la 
   assert.match(t.stdout, /\| complete \|/);
 });
 
+// Lot R9b (décision 133 (a) ; décisions 78 f et 86 j) : tools/sondes/raid-tenue-r9b.mjs, la sonde dont lot-r9b.md § 5.1
+// cite les chiffres : par graine, parade (aucune, complete) et scène (de base, tenue), les cellules du joueur aux tics 0 et
+// 600, ses cellules sous sFaim et celles dont la biomasse visée est sous mMort au tic 200, la cellule de son cœur au tic
+// 602, et, à ce tic, l'utilité U du candidat raid de Carmin et celle de son meilleur autre candidat. Mutations qui doivent
+// faire échouer : --tenue non transmis ; la sonde qui joue le tic de décision (Carmin décide alors avant la lecture) ;
+// l'U du raid absent ; un usage faux accepté.
+test('fumée : tools/sondes/raid-tenue-r9b.mjs (lot R9b) rend, à la graine 1, la résorption sans famine et l\'U du raid avec et sans parade', { timeout: 300000 }, () => {
+  const r = noeud(['tools/sondes/raid-tenue-r9b.mjs', '--graines', '1-1', '--tenue', '--json'], { timeout: 300000 });
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r);
+  assert.equal(l.length, 2);
+  const [a, c] = l;
+  assert.deepEqual([a.graine, a.parade, a.tenu, c.parade], [1, 'aucune', true, 'complete']);
+  assert.ok(a.cellules0 > 0 && a.cellules600 >= 0.9 * a.cellules0, JSON.stringify(a));
+  assert.equal(a.sousFaim200, 0);
+  assert.ok(Number.isFinite(a.uRaid) && Number.isFinite(c.uRaid) && a.uRaid > a.uAutre && c.uRaid < c.uAutre, JSON.stringify([a, c]));
+  assert.match(a.coeur602, /^\(\d+, \d+\)$/);
+  const b = lignesJson(noeud(['tools/sondes/raid-tenue-r9b.mjs', '--graines', '1-1', '--json'], { timeout: 300000 }))[0];
+  assert.ok(b.tenu === false && b.cellules600 < 0.7 * b.cellules0 && b.sousFaim200 === 0 && b.sousMort200 > 0, JSON.stringify(b));
+  assert.equal(noeud(['tools/sondes/raid-tenue-r9b.mjs', '--graines', 'x']).status, 2);
+});
+
 // lot R9 (le raid de Carmin, J3-34 ; décision 130 d ; décisions 78 f et 86 j) : les mutations du lot
 // (tools/sondes/mutations-r9.mjs), dont lot-r9.md cite les chiffres. Hors réseau : --verifier compte chaque motif (1
 // attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la
