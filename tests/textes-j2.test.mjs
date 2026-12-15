@@ -62,7 +62,9 @@ test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioch
   const conseils = A.LIGNES_ACTE_I.filter(l => l.voix === 'conseil');
   // (refondu par le lot U1b, U1-6 : la ligne neuve detour.debut, le conseil du tic 0 du Détour, décision 125 c. Forme
   // d'avant : « assert.equal(conseils.length, 12, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe') ».)
-  assert.equal(conseils.length, 13, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe ; et detour.debut (125 c)');
+  // (refondu par le lot U1e, décision 138 b : la ligne neuve contact.debut, le conseil du tic 0 de Premier contact. Forme
+  // d'avant : « assert.equal(conseils.length, 13, '… ; et detour.debut (125 c)') ».)
+  assert.equal(conseils.length, 14, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe ; et detour.debut (125 c), contact.debut (138 b)');
   for (const l of conseils) {
     const t = A.texteLigne(l, GRANDEURS);
     assert.ok(!/\{|undefined|NaN/.test(t), t);
@@ -109,8 +111,9 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
   const parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l && x.id !== `${l}.succession`).length;
   // (refondu par le lot U1b, U1-6 : la ligne neuve detour.debut, décision 125 c. Formes d'avant : [11, 9, 7] et
   // [12, 10, 8].)
-  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [12, 9, 7]);
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [13, 10, 8]);
+  // (refondu par le lot U1e, décision 138 b : la ligne neuve contact.debut. Formes d'avant : [12, 9, 7] et [13, 10, 8].)
+  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [12, 10, 7]);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [13, 11, 8]);
 });
 
 // Décision 92 (c) : les deux règles de geste confirmées (2c96fc3, 851804e) s'écrivent dans l'aide des gestes de l'acte I
