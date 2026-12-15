@@ -1,0 +1,207 @@
+// J3-83 (cahier du jalon 3, partie 4 § 5 ; § 12 et § 18 du modèle ; lot L1) : la commande `deplacerCoeur { org, coeur,
+// x, y }` (code 6), sur des états fabriqués :
+//   (1) refusée « notion fermée » si la notion l'est (acte I, ou lieu qui ne la nomme pas), acceptée sinon ;
+//   (2) une cible hors du corps est refusée ;
+//   (3) un pas par seconde, au tic ≡ 9 (mod 10), le long d'un plus court chemin dans le corps ;
+//   (4) 2 S par pas sont pris au trésor et brûlés (Pertes), exactement ;
+//   (5) sous 2 S au trésor, le pas attend, et le déplacement reste actif jusqu'à la cible ;
+//   (6) l'événement coeurDeplace { cause: 'commande' } est publié ;
+//   (7) la migration de faim attend la fin du déplacement ; un cœur ne change jamais de corps ;
+//   (8) sur une scène en dédale fabriquée, sans deplacerCoeur, le cœur de départ reste dedans, même après l'auto-coupe
+//       (commande couper) d'une branche de 40 cellules sur un gisement dehors, graines 1 à 20 ;
+//   (9) le cœur de départ (org.etatJ2.coeurDepart, écart au rapport) et le déplacement entrent dans l'instantané.
+// Mutations qui doivent faire échouer l'essai : (a) prix rendu au stock (point 4) ; (b) pas fait sous 2 S (point 5) ;
+// (c) cible hors du corps acceptée (point 2) ; (d) deux pas par seconde (point 3).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { creerMonde, avancer, soumettre, instantane, restaurer, empreinteMonde, matiere, retirer } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
+import * as COEUR from '../src/logique/coeur.js';
+import { poserGisement } from '../src/logique/sol.js';
+import * as SCENES from '../src/logique/scenes.js';
+
+const proche = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(y));
+
+// la scène de la colonie (acte II, notions toutes ouvertes) : un disque autour de (8, 8), un pont de (12, 8) à (19, 8)
+function scene() {
+  const r = SCENES.sceneColonie({ graine: 1 });
+  r.H = r.org.etat.coeurs[0];
+  return r;
+}
+const jouer = (monde, c) => { const e0 = monde.evenements.length; soumettre(monde, c); avancer(monde); return monde.evenements.slice(e0); };
+const refus = ev => ev.filter(e => e.type === 'refus');
+
+// la distance (pas, 8 voisines) dans le corps de org, de la cellule a à la cellule b
+function distanceCorps(monde, org, a, b) {
+  const d = new Int32Array(monde.N).fill(-1), f = [a]; d[a] = 0;
+  for (let q = 0; q < f.length; q++) for (let k = 0; k < 8; k++) { const j = f[q] + monde.voisin[k]; if (d[j] < 0 && monde.proprio[j] === org.id) { d[j] = d[f[q]] + 1; f.push(j); } }
+  return d[b];
+}
+
+test('J3-83 (1, 2) : notion fermée à l\'acte I ; acceptée à l\'acte II ; une cible hors du corps est refusée', () => {
+  {
+    const { monde } = scene();
+    monde.etat.acte = 1;
+    assert.deepEqual(refus(jouer(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 })).map(e => e.raison), ['notion fermée']);
+  }
+  {
+    const monde = creerMonde({ largeur: 20, hauteur: 12, graine: 1, nutriments: 2, notions: ['appel'] });
+    installerRegles(monde, { structures: false }); monde.etat.acte = 2;
+    const org = creerCorps(monde, { nom: 'joueur', joueur: true });
+    for (let x = 3; x < 8; x++) naitre(monde, org, 5 * 20 + x, 1);
+    COEUR.placerCoeur(monde, org, 5 * 20 + 3);
+    assert.deepEqual(refus(jouer(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 7, y: 5 })).map(e => e.raison), ['notion fermée'], 'un lieu qui ne la nomme pas');
+  }
+  const { monde, H } = scene();
+  assert.deepEqual(refus(jouer(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 })), [], 'acceptée');
+  assert.equal(H.deplacement.actif, 1);
+  for (const [x, y] of [[26, 8], [2, 2], [8, 14]]) {
+    const b = scene();
+    assert.equal(refus(jouer(b.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x, y })).length, 1, `(${x}, ${y}) hors du corps : refusée`);
+    assert.equal(b.H.deplacement.actif, 0);
+  }
+  const c = scene();
+  assert.equal(refus(jouer(c.monde, { type: 'deplacerCoeur', org: 1, coeur: 3, x: 19, y: 8 })).length, 1, 'un cœur qui n\'existe pas');
+});
+
+test('J3-83 (3, 6, 7) : un pas par seconde au tic ≡ 9, le long d\'un plus court chemin, coeurDeplace { cause: commande } ; la migration attend', () => {
+  const { monde, org, H } = scene();
+  const L = monde.L, cible = 8 * L + 19, d0 = distanceCorps(monde, org, H.cellule, cible);
+  assert.equal(d0, 11);
+  H.tresor[0] = 100; H.faim = 5;   // (un cœur affamé : sa migration attend la fin du déplacement)
+  soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
+  let pas = 0, e0 = monde.evenements.length;
+  // (forme première : « t < 200 && H.deplacement.actif === 1 » ; la commande ne s'applique qu'au premier avancer,
+  //  la boucle ne tournait donc jamais : le premier tour est toujours joué)
+  for (let t = 0; t < 200 && (t === 0 || H.deplacement.actif === 1); t++) {
+    const avant = H.cellule, tic = monde.tic;
+    avancer(monde);
+    if (H.cellule !== avant) {
+      assert.equal(tic % 10, 9, `tic ${tic} : un pas au tic ≡ 9 seulement`);
+      assert.equal(distanceCorps(monde, org, H.cellule, cible), distanceCorps(monde, org, avant, cible) - 1, 'chaque pas rapproche d\'un pas');
+      pas++;
+    }
+  }
+  assert.equal(H.cellule, cible, 'le cœur est à la cible');
+  assert.equal(pas, d0, 'un plus court chemin : 11 pas');
+  assert.equal(H.deplacement.actif, 0, 'le déplacement finit à la cible');
+  const ev = monde.evenements.slice(e0).filter(e => e.type === 'coeurDeplace');
+  assert.equal(ev.length, d0);
+  assert.ok(ev.every(e => e.cause === 'commande' && e.org === 1 && e.coeur === 0), 'cause commande, jamais faim pendant le déplacement');
+  const ticsPas = ev.map(e => e.tic);
+  for (let a = 1; a < ticsPas.length; a++) assert.equal(ticsPas[a] - ticsPas[a - 1], 10, 'un pas par seconde, jamais deux');
+});
+
+test('J3-83 (4, 5) : 2 S par pas, pris au trésor et brûlés exactement ; sous 2 S, le pas attend et le déplacement reste actif', () => {
+  assert.equal(typeof COEUR.avancerDeplacements, 'function', 'coeur.js exporte avancerDeplacements');
+  const { monde, org, H } = scene();
+  soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
+  avancer(monde);
+  monde.tic = 9;
+  H.tresor[0] = 5;
+  const prov = Float64Array.from(monde.provision[0]), M0 = matiere(monde, 0);
+  for (const [t0, t1, bouge] of [[5, 3, true], [3, 1, true], [1, 1, false]]) {
+    const b0 = monde.brule[0], p0 = org.etat.cumul.pertes[0], c0 = H.cellule;
+    assert.equal(H.tresor[0], t0);
+    COEUR.avancerDeplacements(monde);
+    assert.equal(H.tresor[0], t1, `trésor ${t0} → ${t1}`);
+    assert.ok(proche(monde.brule[0] - b0, t0 - t1), 'le brûlé reçoit le prix');
+    assert.ok(proche(org.etat.cumul.pertes[0] - p0, t0 - t1), 'aux Pertes');
+    assert.equal(H.cellule !== c0, bouge, bouge ? 'un pas' : 'sous 2 S : le pas attend');
+    assert.equal(H.deplacement.actif, 1, 'le déplacement reste actif');
+    assert.ok(proche(matiere(monde, 0), M0), 'matière exacte');
+  }
+  for (let i = 0; i < monde.N; i++) assert.equal(monde.provision[0][i], prov[i], 'rien n\'est rendu au stock');
+  H.tresor[0] = 50;
+  COEUR.avancerDeplacements(monde);
+  assert.equal(H.tresor[0], 48, 'le trésor revenu, le pas reprend');
+});
+
+// Essai neuf de la contre-épreuve de L1 (docs/v2/j3/contre-l1.md, m3 ; mutation C4, le prix pris avant de savoir si la
+// case est libre, survivait) : un autre cœur sur la case suivante fait attendre le pas, qui ne coûte alors rien.
+test('J3-83 (4, 5) : un pas bloqué par un autre cœur sur la case suivante attend et ne coûte rien ; la case libérée, il reprend', () => {
+  const { monde, org, H } = scene();
+  const L = monde.L, cible = 8 * L + 19;
+  soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
+  avancer(monde);
+  monde.tic = 9;
+  H.tresor[0] = 5;
+  // un cœur sur chaque voisine du cœur plus proche d'un pas de la cible (le pas suivant, quel qu'il soit)
+  const c0 = H.cellule, dc = distanceCorps(monde, org, c0, cible), autres = [];
+  for (let d = 0; d < 8; d++) { const v = c0 + monde.voisin[d]; if (monde.proprio[v] === org.id && distanceCorps(monde, org, v, cible) === dc - 1) autres.push(v); }
+  assert.ok(autres.length > 0, 'au moins une case suivante');
+  for (const v of autres) org.etat.coeurs.push(nouveauCoeur(2, v, 0, 0));
+  const M0 = matiere(monde, 0), b0 = monde.brule[0], p0 = org.etat.cumul.pertes[0];
+  COEUR.avancerDeplacements(monde);
+  assert.equal(H.cellule, c0, 'la case suivante occupée : le pas attend');
+  assert.equal(H.tresor[0], 5, 'le pas qui attend ne coûte rien');
+  assert.equal(monde.brule[0], b0, 'rien au brûlé');
+  assert.equal(org.etat.cumul.pertes[0], p0, 'rien aux Pertes');
+  assert.equal(H.deplacement.actif, 1, 'le déplacement reste actif');
+  assert.ok(proche(matiere(monde, 0), M0), 'matière exacte');
+  org.etat.coeurs.length = 1;
+  COEUR.avancerDeplacements(monde);
+  assert.notEqual(H.cellule, c0, 'la case libérée : le pas reprend');
+  assert.equal(H.tresor[0], 3, '2 S pour ce pas');
+});
+
+test('J3-83 (7) : un cœur ne change jamais de corps : une cible dans un autre corps est refusée ; un chemin coupé arrête le déplacement', () => {
+  const { monde, org, H } = scene();
+  const L = monde.L;
+  // le pont coupé en (15, 8) : (19, 8) est dans un autre corps
+  soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
+  avancer(monde);
+  assert.equal(H.deplacement.actif, 1);
+  // la cellule (15, 8) retirée : le pont est coupé
+  retirer(monde, 8 * L + 15);
+  H.tresor[0] = 100;
+  for (let t = 0; t < 120; t++) avancer(monde);
+  assert.equal(H.deplacement.actif, 0, 'le chemin coupé : le déplacement s\'arrête');
+  assert.ok(H.cellule % L < 15, 'le cœur reste de son côté');
+  const b = scene();
+  retirer(b.monde, 8 * L + 15);
+  assert.equal(refus(jouer(b.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 })).length, 1, 'une cible dans un autre corps');
+  void org;
+});
+
+test('J3-83 (8) : dans un dédale fabriqué, sans deplacerCoeur, le cœur de départ reste dedans, même après l\'auto-coupe d\'une branche de 40 cellules sur un gisement dehors (graines 1 à 20)', () => {
+  for (let graine = 1; graine <= 20; graine++) {
+    // une maille de 64 × 16 : la salle (x de 2 à 9, y de 4 à 11), un couloir d'une case (y = 8) de x = 10 à 41, puis
+    // la branche dehors : 40 cellules de x = 42 à 49, y de 6 à 10, sur un gisement de S centré en (46, 8)
+    const W = 64, Hh = 16, monde = creerMonde({ largeur: W, hauteur: Hh, graine, nutriments: 2, bruitLongueur: 0.15, notions: ['appel', 'coupe'] });
+    installerRegles(monde, { structures: false }); monde.etat.acte = 2;
+    const libre = (x, y) => (x >= 2 && x <= 9 && y >= 4 && y <= 11) || (y === 8 && x >= 10 && x <= 41) || (x >= 42 && x <= 49 && y >= 6 && y <= 10);
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (!libre(x, y)) monde.mur[y * W + x] = 1;
+    poserGisement(monde, { k: 0, x: 46, y: 8, rayon: 3, quantite: 1e4, richesse: 1.5, odorat: 0 });
+    const org = creerCorps(monde, { nom: 'joueur', joueur: true });
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (libre(x, y) && naitre(monde, org, y * W + x, 1)) for (let k = 0; k < 2; k++) { monde.phi[k][y * W + x] = 0.5; monde.provision[k][y * W + x] = org.P.capaciteReserve[k] * 0.5; }
+    COEUR.placerCoeur(monde, org, 8 * W + 5);
+    let branche = 0; for (let a = 0; a < org.n; a++) if (org.liste[a] % W >= 42) branche++;
+    assert.equal(branche, 40, 'la branche dehors compte 40 cellules');
+    // « dedans » : en deçà de la coupe (x < 30), la salle et la partie du couloir qui lui reste ; la migration de faim peut
+    // avancer le cœur dans le couloir (il reste de son corps), jamais au-delà (première forme de l'essai, vue échouer
+    // au tic 960 de la graine 1 : « x ≤ 9 », la salle seule, que la migration quitte par le couloir)
+    const dedans = () => { const c = COEUR.coeurDeDepart(org); return c !== null && c.cellule % W < 30; };
+    for (let t = 0; t < 300; t++) { avancer(monde); assert.ok(dedans(), `graine ${graine}, tic ${monde.tic} : dedans`); }
+    soumettre(monde, { type: 'couper', org: 1, x0: 30, y0: 7, x1: 30, y1: 9 });
+    for (let t = 0; t < 900; t++) { avancer(monde); assert.ok(dedans(), `graine ${graine}, tic ${monde.tic} : dedans après la coupe`); }
+  }
+});
+
+test('J3-83 (9) : le cœur de départ et le déplacement entrent dans l\'instantané', () => {
+  const { monde, org, H } = scene();
+  soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
+  avancer(monde);
+  org.etatJ2.coeurDepart = -1;   // (une valeur hors de celle du chargement, pour que l'instantané la porte)
+  H.tresor[0] = 100;
+  for (let t = 0; t < 25; t++) avancer(monde);
+  const s = instantane(monde);
+  for (let t = 0; t < 60; t++) avancer(monde);
+  const e1 = empreinteMonde(monde), b = scene();
+  restaurer(b.monde, s);
+  assert.equal(b.org.etatJ2.coeurDepart, -1);
+  assert.equal(b.monde.organismes[1].etat.coeurs[0].deplacement.actif, 1);
+  for (let t = 0; t < 60; t++) avancer(b.monde);
+  assert.equal(empreinteMonde(b.monde), e1);
+});

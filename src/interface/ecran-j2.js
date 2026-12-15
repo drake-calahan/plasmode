@@ -1,0 +1,669 @@
+// PLASMODE v2 — l'écran du J2 au-dessus du HUD du J1 (cahier du jalon 2, § 5.1 à § 5.7, § 4.6 ; lot C2, tâche 2).
+// Le lot I a écrit les modèles des places neuves (hud.js : modeleHud avec `notions`, piocheModele, panneauPouls,
+// carteFinActeModele ; lentilles.js : couchesJ2), mais pas leur rendu dans le DOM ni sur la toile (rapport du lot I,
+// limites). Ce module les pose, à côté de creerHud, sans le modifier :
+//   - les boutons de coin Pouls et Lame, le marqueur de menace (étage 2) ;
+//   - les décisions de la feuille (Rétracter, Trancher, Poussée ici, Morsure, Traiter, Dévorer, Épargner) ;
+//   - le panneau Pouls (une rangée de trois crans par réglage ouvert, avec leurs aperçus) ;
+//   - le fantôme en attente : ce qu'il calcule ou son addition, et [Confirmer] ;
+//   - l'écran de la pioche (cartes, focus, [Prendre], [Fantôme 10 pouls] et sa barre, l'attente) ;
+//   - les cartes de titre de chaque lieu (textes/campagne.js), de fin de lieu ([Continuer], [Rejouer]) et « Fin de l'acte I »
+//     ([Rejouer l'acte]) ;
+//   - sur une toile propre, sous les boutons : la Solidité, les menaces en tirets, les épingles des rivales, les Poussées,
+//     les cicatrices (couchesJ2), et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
+// Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
+// controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
+import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
+import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
+import { versEcranDans } from './camera.js';
+import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS, CHOIX_AZUR } from './textes/acte1.js';
+import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
+import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
+import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II } from './textes/acte2.js';
+
+/** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
+export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
+
+/**
+ * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic) : `{ titre,
+ * lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
+ * le titre du lieu, la durée, le pic, puis la ligne du lieu pour cette cause s'il en a une (décision 108 i : au Dédale,
+ * « Ton cœur de départ est mort. ») ; un lieu de l'acte I garde ses trois lignes.
+ */
+export function carteFinLieuModele(carte) {
+  const titre = ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
+  const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
+  const l = ligneIssue(CAMPAGNE[carte.rang]?.lieu, carte.cause);
+  if (l !== null) lignes.push(l);
+  // (lot U1e, décision 138 c) Premier contact : le choix fait sur Azur (carte.choix, choixAzur de vue-ecran.js, que la page
+  // lit dans la dernière trame) ; les autres lieux gardent leurs lignes
+  if (CAMPAGNE[carte.rang]?.lieu === 'contact' && CHOIX_AZUR[carte.choix]) lignes.push(CHOIX_AZUR[carte.choix]);
+  return { titre, lignes };
+}
+/**
+ * (Lot L2-5, décision 119 c) Le modèle du bouton du carnet : `{ montre, marque }`. Montré dans un lieu de l'acte II qui a
+ * sa page (CAMPAGNE) ; marqué « page neuve » quand la page s'est ouverte (`page` : carnet.page(), `{ jour, temps }` ou
+ * null) et que le joueur ne l'a pas encore lue (`lue`). La marque n'ouvre rien et ne met pas le jeu en pause.
+ */
+export function boutonCarnetModele({ rang, page = null, lue = false }) {
+  const montre = carnetMontre(rang);
+  return { montre, marque: marqueCarnet(montre, page, lue) };
+}
+const TEXTE_CARNET_MARQUE = `${CARNET_ACTE_II.bouton}\n${CARNET_ACTE_II.pageNeuve}`;
+const carnetMontre = rang => { const c = CAMPAGNE[rang]; return !!c && c.acte === 2 && !!c.page; };
+const marqueCarnet = (montre, page, lue) => (montre && page !== null && !lue ? CARNET_ACTE_II.pageNeuve : null);
+/** Les couleurs de la toile du J2 (cellules du fantôme, menaces, souches). */
+const COULEURS = {
+  // (lot I2) la lentille Traces : le voile de l'habituation, les points du sel
+  voileTraces: 'rgb(236, 230, 214)', selTraces: 'rgba(255, 255, 255, 0.9)',
+  // (lot I3b) le voile du Phage (§ 2.4) ; le glyphe des sites (trait et remplissage d'un organe)
+  voilePhage: 'rgb(150, 80, 210)', site: 'rgba(255, 236, 170, 0.95)', organe: 'rgba(255, 236, 170, 0.35)',
+  meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', region: 'rgba(240, 232, 205, 0.10)',
+  solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)',
+  stock: 'rgba(250, 244, 226, 0.7)',
+  souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
+  fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0', hausse: 'rgba(120, 235, 160, 0.55)', baisse: 'rgba(255, 110, 90, 0.55)',
+};
+const TIRETS = [5, 4], PLEIN = [];
+
+/**
+ * Crée l'écran du J2 dans `hud` (l'élément .hud de creerHud). `actions` : { commencer, continuer, rejouer, rejouerActe,
+ * reprendre (le [Continuer] de la carte de titre, la sauvegarde), fantomeCarte(k), annulerFantomeCarte(), progression() }.
+ * Rend `{ disposer(l, h), image(m, vue, camera, etat, options), titre(t, o), fin(carte, o), finActe(carte), cacher(),
+ * carteMontree() }`.
+ */
+export function creerEcranJ2({ document = globalThis.document, hud, controle, actions = {} }) {
+  const A = { commencer() {}, continuer() {}, rejouer() {}, rejouerActe() {}, reprendre() {}, fantomeCarte() {}, annulerFantomeCarte() {}, progression: () => 0, ...actions };
+  const creer = (tag, classe, role, parent) => {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (role) e.setAttribute('data-role', role);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const bouton = (classe, nom, parent, texte, action) => {
+    const b = creer('button', classe, null, parent);
+    b.setAttribute('type', 'button'); b.tabIndex = -1;
+    if (nom) b.setAttribute('data-nom', nom);
+    b.textContent = texte;
+    b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
+    return b;
+  };
+  const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
+  // (lot U1d, U1-14) un bouton de coin : sous u1, deux enfants (signe, 18 px ; mot, 14 px) et la classe u1b ; sinon son texte
+  const signeMot = (b, u1, [signe, mot], avant) => {
+    const cle = u1 ? `${signe}|${mot}` : `|${avant}`;
+    if (b.signeMotJ2 === cle) return;
+    b.signeMotJ2 = cle;
+    b.className = u1 ? `${b.className.replace(/ u1b\b/g, '')} u1b` : b.className.replace(/ u1b\b/g, '');
+    if (!u1) { b.textContent = avant; return; }
+    b.textContent = '';
+    creer('span', 'signe', null, b).textContent = signe; creer('span', 'mot', null, b).textContent = mot;
+  };
+  const px = n => `${Math.round(n)}px`;
+  const placer = (e, r) => {
+    e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
+    e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
+  };
+  const texte = (e, t) => { const s = t ?? ''; if (e.texteJ2 !== s) { e.texteJ2 = s; e.textContent = s; } };
+  // un attribut réécrit seulement s'il change (sa dernière valeur gardée sur l'élément)
+  const attribut = (e, n, v) => { const c = (e.attributsJ2 ??= {}); if (c[n] !== v) { c[n] = v; e.setAttribute(n, v); } };
+
+  // la toile du J2, sous tout le reste du HUD
+  const toile = creer('canvas', 'couchesJ2', 'couches-j2');
+  toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
+  hud.insertBefore(toile, hud.firstChild && hud.firstChild.nextSibling ? hud.firstChild.nextSibling : null);
+  const menace = creer('div', 'place menace', 'menace', hud);
+  // (lot U1a, U1-4) le panneau Menace de la disposition u1 : mot d'en-tête, titre, ligne (montés quand u1 est posé ; le
+  // marqueur d'une ligne d'avant les remplace par son texte hors de u1)
+  const menaceMot = creer('span', 'kicker', 'menace-kicker'), menaceTitre = creer('span', 'titre', 'menace-titre'), menaceLigne = creer('span', 'ligne', 'menace-ligne');
+  const pouls = bouton('place coin pouls', 'pouls', hud, texteBouton('pouls'), () => controle.bouton('pouls'));
+  pouls.setAttribute('data-role', 'pouls');
+  const lame = bouton('place coin lame', 'lame', hud, texteBouton('lame'), () => controle.bouton('lame'));
+  lame.setAttribute('data-role', 'lame');
+  // les décisions, dans la feuille du J1 (sa section Décision du J1 ne porte que [Lever] : elle est cachée au J2)
+  const feuille = hud.querySelector('[data-role=feuille]'), decisionJ1 = hud.querySelector('[data-role=decision]');
+  const decisions = creer('section', 'decision', 'decisions', feuille || hud);
+  creer('h3', null, null, decisions).textContent = ETIQUETTES.decision;
+  const listeDecisions = creer('div', null, null, decisions);
+  // (lot U1c, U1-11 ; maquette contact-2-merci-823) l'entête de la feuille en cartes (Traiter sous u1), en tête de la
+  // feuille : son titre (« Le cœur d'Azur ne tient plus · 0:18 ») et, le temps arrêté, « Temps arrêté : choisis »
+  const entete = creer('div', 'entete', 'feuille-entete', null);
+  if (feuille) feuille.insertBefore(entete, feuille.firstChild);
+  const enteteTitre = creer('span', 'titre', 'feuille-titre', entete), enteteArret = creer('span', 'arret', 'feuille-arret', entete);
+  entete.hidden = true;
+  // le panneau Pouls
+  const panneau = creer('div', 'place feuille', 'panneau-pouls', hud);
+  const crans = creer('div', null, 'crans', hud);
+  crans.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
+  // le fantôme en attente
+  const fantome = creer('div', 'place fantome-j2', 'fantome', hud);
+  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
+  const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
+  const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
+  // la pioche
+  const pioche = creer('div', 'pioche', 'pioche', hud);
+  const piocheTitre = creer('h2', null, null, pioche), piocheProfil = creer('div', null, 'profil', pioche);
+  // (décision 93 c du J2) l'en-tête tient au-dessus des cartes du portrait (2 étages, 80 px) : 4 + 20 + 2 + 3 × 17 = 77 px
+  piocheTitre.style.cssText = 'margin:4px 0 0;line-height:20px;text-align:center;font-size:18px;font-weight:600';
+  piocheProfil.style.cssText = 'text-align:center;margin:2px 12px 0;line-height:17px;font-size:14px;opacity:0.85';
+  const piocheCartes = creer('div', null, 'cartes', pioche);
+  // (décision 92 d) la carte ouverte en grand : nom, revers, aperçu, chiffres d'arène, planche A/B pleine largeur, [Fermer]
+  // (décision 93 c du J2, contre-d92 défaut 6) sur un fond opaque : les petites cartes ne se devinent plus au travers
+  const grande = creer('div', 'carteGrande', 'pioche-grande', pioche);
+  grande.style.cssText = 'position:absolute;box-sizing:border-box;padding:12px;font-size:14px;line-height:18px;background:rgb(24,20,15);border:1px solid #ece5d0;border-radius:12px;overflow:hidden';
+  grande.hidden = true;
+  const piocheBas = creer('div', null, 'pioche-bas', pioche);
+  piocheBas.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center';
+  const piocheAttente = creer('div', null, 'attente', piocheBas);
+  const prendre = bouton('action', 'prendre', piocheBas, texteBouton('prendre'), () => controle.bouton('prendre'));
+  prendre.style.cssText = 'min-width:160px;min-height:48px;font-size:16px';
+  // (lot I3, décision 96 h) [Passer] à côté de [Prendre], à la pioche passable seulement
+  const passer = bouton('action', 'passer', piocheBas, texteBouton('passer'), () => controle.bouton('passer'));
+  passer.style.cssText = 'min-width:120px;min-height:48px;font-size:16px;margin-left:8px';
+  passer.setAttribute('data-role', 'passer'); passer.hidden = true;
+  // (lot I3, J3-95) l'annonce du dernier refus : une ligne sous le bandeau, en 16 px (14 px au moins), sans toucher
+  const refusLigne = creer('div', 'refus', 'refus', hud);
+  refusLigne.style.cssText = 'position:absolute;left:16px;right:16px;top:96px;text-align:center;pointer-events:none;color:#f0c0a8;text-shadow:0 1px 2px #000';
+  refusLigne.style.fontSize = '16px';
+  refusLigne.hidden = true;
+  pioche.addEventListener('pointerdown', () => { const p = A.progression(); if (p > 0 && p < 1) A.annulerFantomeCarte(); }, true);
+  // les cartes pleines
+  const titre = creer('div', 'cartePleine', 'titre-j2', hud), fin = creer('div', 'cartePleine', 'fin-j2', hud), acte = creer('div', 'cartePleine', 'fin-acte', hud);
+  // (décision 93 a du J2) l'aide des gestes : une carte pleine, ouverte par [Gestes] de la carte de titre
+  const aide = creer('div', 'cartePleine', 'aide-gestes', hud);
+  // (lot L2-5, décision 119 c) le bouton du carnet de l'acte II, sous l'objectif (sous la ligne des refus), et la page du
+  // lieu qu'il ouvre, sur une carte pleine que [Fermer] referme
+  const carnetPage = bouton('action', 'carnet', hud, CARNET_ACTE_II.bouton, () => ouvrirPage(fermerPage));
+  carnetPage.setAttribute('data-role', 'carnet-page');
+  carnetPage.style.cssText = 'position:absolute;pointer-events:auto;min-height:48px;font-size:14px;line-height:16px;white-space:pre-line;padding:4px 8px';
+  const pageCarnet = creer('div', 'cartePleine', 'page-carnet', hud);
+  const etatCarnet = { rang: -1, page: null, lue: false, cle: '' };
+  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide, carnetPage, pageCarnet]) e.hidden = true;
+
+  let d = disposition(0, 0, { j2: true }), montree = null;
+  // (contre-épreuve du lot C2) les éléments du HUD que l'écran du J2 replace : « Cœur repu » / Délié à droite du marqueur
+  // de menace (§ 5.1 ; creerHud les pose aux places du J1, où le marqueur s'écrivait dessus), la feuille, la question et
+  // la rangée de puces
+  const duHud = {};
+  for (const role of ['alterne', 'feuille', 'question', 'puces', 'objectif']) duHud[role] = hud.querySelector(`[data-role=${role}]`);
+  // l'objectif abrégé du lieu va à la ligne (§ 5.1 : 40 caractères sur deux lignes ; c2-3, c2-4, c2-12)
+  if (duHud.objectif) duHud.objectif.className += ' objectif-j2';
+  // (décision 91 a, c2-6) la feuille du J2 : ses décisions empilées, Pourquoi la part la plus large au paysage, et sur
+  // toute la largeur, sous Vu et les décisions, au portrait (data-forme, posé par disposer) : le Pourquoi de la feuille
+  // Traiter tient entier (sa dernière ligne était coupée au bas des 200 px du paysage)
+  if (duHud.feuille) duHud.feuille.className += ' feuille-j2';
+  // au portrait, la boîte du fantôme prend le haut de la feuille (deux lignes et [Confirmer]) et la feuille ouverte passe
+  // dessous : la rangée à gauche de Temps n'y tenait l'addition que sur quatre lignes (c2-5)
+  const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
+  let feuilleBasse = false;
+
+  function disposer(largeur, hauteur, { u1 = false } = {}) {
+    d = disposition(largeur, hauteur, { j2: true, u1 });
+    const P = d.places;
+    if (P.menace) placer(menace, P.menace);
+    const classeMenace = d.u1 ? 'place menace u1' : 'place menace';
+    if (menace.className !== classeMenace) menace.className = classeMenace;
+    if (P.pouls) placer(pouls, P.pouls);
+    if (P.lame) placer(lame, P.lame);
+    // (lot U1d, U1-14) sous u1, un signe et un mot ; sinon le mot seul, comme avant
+    signeMot(pouls, d.u1, SIGNES_BOUTONS.pouls, texteBouton('pouls')); signeMot(lame, d.u1, SIGNES_BOUTONS.lame, texteBouton('lame'));
+    if (duHud.alterne) placer(duHud.alterne, P.alterne);
+    if (duHud.objectif) placer(duHud.objectif, P.objectif);
+    // (119 c) le bouton du carnet : 112 × 48, aligné à droite de l'objectif, sous la ligne des refus (top 96, 16 px)
+    // (lot U1a, U1-2) dans la disposition u1, l'objectif est à gauche : le bouton passe sous la colonne de droite
+    const o = d.u1 ? P.alterne : P.objectif;
+    placeCarnet.x = o.x + o.l - 112; placeCarnet.y = o.y + o.h + 28; placeCarnet.l = 112; placeCarnet.h = 48;
+    placer(carnetPage, placeCarnet);
+    // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
+    if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', d.portrait ? 'portrait' : 'paysage'); }
+    if (duHud.question) placer(duHud.question, P.feuille);
+    if (duHud.puces) placer(duHud.puces, P.puces);
+    placer(panneau, P.feuille);
+    const f = P.feuille, hf = 2 * PUCE_TOUCHER;
+    if (d.portrait) {
+      placeFantome.x = f.x; placeFantome.y = f.y; placeFantome.l = f.l; placeFantome.h = hf;
+      feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + hf; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - hf);
+    } else {
+      placeFantome.x = P.puces.x; placeFantome.y = P.puces.y; placeFantome.l = P.puces.l; placeFantome.h = P.puces.h;
+    }
+    placer(fantome, placeFantome);
+    feuilleBasse = false;
+    return d;
+  }
+
+  // ---------------------------------------------------------------- la toile
+  const p = { x: 0, y: 0 }, sortieCouches = {};
+  // (contre-épreuve du lot C2) le contexte du dessin en cours : traits et etiquette sont faites une fois, pas à chaque dessin
+  let ctx = null;
+  const optionsCouches = { solidite: 0, mesurer: largeurTexte, sortie: sortieCouches };
+  const sortieActe2 = {}, optionsActe2 = { besoins: false, traces: false, sortie: sortieActe2 };   // (J3, § 2.2) la lentille Besoins
+  function traits(segments, couleur, largeur, tirets) {
+    if (!segments.length) return;
+    ctx.strokeStyle = couleur; ctx.lineWidth = largeur; ctx.setLineDash(tirets); ctx.beginPath();
+    for (const s of segments) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
+    ctx.stroke();
+  }
+  // (lot U1a, U1-1) la police et la hauteur des étiquettes à l'échelle de l'écran (refaites quand la disposition change)
+  // (lot I4) `ton` : la couleur du texte (le ton d'alerte du Front commun), COULEURS.texte sinon
+  let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
+  function etiquette(t, x, y, ton = COULEURS.texte) {
+    if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
+    const l = Math.round(largeurTexte(t) * d.e);
+    ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
+    ctx.fillStyle = ton; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+  }
+  function dessiner(vue, camera, etat, solidite, besoins, traces) {
+    const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
+    const w = Math.max(1, Math.round(L * dpr)), h = Math.max(1, Math.round(H * dpr));
+    if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
+    ctx = toile.getContext ? toile.getContext('2d') : null;
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, L, H);
+    const ech = camera.echelle;
+    // le fantôme (champ 22, bits 0 à 2) et l'aperçu d'une carte (bits 3 à 10 : 2 bits par arête, 1 hausse, 2 baisse)
+    const F = vue.fantome;
+    if (F) {
+      for (let i = 0; i < vue.N; i++) {
+        const b = F[i];
+        if (b === 0) continue;
+        const x = i % vue.W, y = (i - x) / vue.W;
+        versEcranDans(camera, x, y, p);
+        if (b & 4) { ctx.fillStyle = COULEURS.region; ctx.fillRect(p.x, p.y, ech, ech); }
+        if (b & 1) { ctx.fillStyle = COULEURS.meurt; ctx.fillRect(p.x, p.y, ech, ech); }
+        else if (b & 2) { ctx.fillStyle = COULEURS.tombe; ctx.fillRect(p.x, p.y, ech, ech); }
+        if (b & 0x7f8) {
+          let hausse = 0, baisse = 0;
+          for (let k = 0; k < 4; k++) { const c = (b >> (3 + 2 * k)) & 3; hausse += c === 1 ? 1 : 0; baisse += c === 2 ? 1 : 0; }
+          if (hausse || baisse) { ctx.fillStyle = hausse >= baisse ? COULEURS.hausse : COULEURS.baisse; ctx.fillRect(p.x + ech / 4, p.y + ech / 4, ech / 2, ech / 2); }
+        }
+      }
+    }
+    // (J3, § 2.2) la lentille Besoins : une case de la teinte de sa satisfaction en P sur chaque cellule du joueur, et un
+    // point pâle dont l'aire suit son stock de P (rapporté au plus grand stock à l'écran)
+    optionsActe2.besoins = besoins; optionsActe2.traces = traces; optionsActe2.echelle = d.e;
+    const S2 = couchesActe2(vue, etat, camera, optionsActe2), A2 = S2.besoins;
+    // (lot I2) la lentille Traces : un voile pâle dont l'opacité suit hab, puis un point blanc sur chaque case salée
+    if (S2.traces) {
+      const Ct = S2.traces.cellules;
+      for (let k = 0; k < Ct.length; k++) {
+        const c = Ct[k];
+        if (c.opacite > 0) { ctx.globalAlpha = c.opacite; ctx.fillStyle = COULEURS.voileTraces; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }
+      }
+      ctx.globalAlpha = 1; ctx.fillStyle = COULEURS.selTraces; ctx.beginPath();
+      for (let k = 0; k < Ct.length; k++) { const c = Ct[k]; if (c.sel) { const r = Math.max(1, 0.15 * c.l); ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); } }
+      ctx.fill();
+    }
+    // (lot I3b, § 2.4) le Phage : un voile violet d'opacité ι (1 au clignotement), sous toute lentille
+    if (S2.phage) {
+      const Cp = S2.phage.cellules;
+      for (let k = 0; k < Cp.length; k++) { const c = Cp[k]; ctx.globalAlpha = c.opacite; ctx.fillStyle = COULEURS.voilePhage; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }
+      ctx.globalAlpha = 1;
+    }
+    // (lot I3b, § 5.2) le glyphe de chaque site : germe en tirets, mûr en trait plein, organe rempli
+    for (let k = 0; k < S2.sites.length; k++) {
+      const g = S2.sites[k];
+      ctx.setLineDash(g.genre === 'germe' ? TIRETS : PLEIN); ctx.strokeStyle = COULEURS.site; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, 2 * Math.PI);
+      if (g.genre === 'organe') { ctx.fillStyle = COULEURS.organe; ctx.fill(); }
+      ctx.stroke();
+    }
+    ctx.setLineDash(PLEIN);
+    if (A2) {
+      const Cb = A2.cellules;
+      for (let k = 0; k < Cb.length; k++) { const c = Cb[k]; ctx.fillStyle = c.teinte; ctx.fillRect(c.x - c.l / 2, c.y - c.l / 2, c.l, c.l); }
+      if (A2.stockMax > 0) {
+        ctx.fillStyle = COULEURS.stock; ctx.beginPath();
+        for (let k = 0; k < Cb.length; k++) {
+          const c = Cb[k], r = 0.35 * c.l * Math.sqrt(Math.max(0, c.stock) / A2.stockMax);
+          if (r >= 0.5) { ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); }
+        }
+        ctx.fill();
+      }
+    }
+    // (lot I4, J3-87) le Front commun d'une rivale en contact, en 14 px au-dessus du contact ; alerte au ton de la menace
+    if (S2.frontCommun) etiquette(S2.frontCommun.texte, S2.frontCommun.x, S2.frontCommun.y, S2.frontCommun.alerte ? COULEURS.menace : COULEURS.texte);
+    optionsCouches.solidite = solidite; optionsCouches.echelle = d.e;
+    const C = couchesJ2(vue, etat, camera, optionsCouches);
+    for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
+    if (C.solidite) {
+      for (const t of C.solidite.territoires) traits(t.segments, COULEURS.souches[t.org] ?? COULEURS.solidite, t.trait, PLEIN);
+      for (const c of C.solidite.contours) traits(c.segments, COULEURS.solidite, 2, c.plein ? PLEIN : TIRETS);
+      for (const t of C.solidite.tombe) etiquette(t.texte, t.x, t.y);
+      for (const a of C.solidite.autres) etiquette(a.nom, a.x, a.y);
+      if (C.solidite.fragilite) etiquette(C.solidite.fragilite, L / 2, d.places.carnet ? d.places.carnet.y - 14 : H - 80);
+    }
+    // (lot U1a, U1-4) les menaces : cercles de 30 px × e au moins, liserés noirs, tirets rouges, plaque « ✂ Scalpel 2:59 »
+    for (const m of C.menaces) tracerMenace(ctx, m, d.e, largeurTexte);
+    for (const e of C.epinglesRivales) {
+      ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
+      // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
+      if (e.pastille) { ctx.strokeStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
+      if (e.texte) etiquette(e.texte, e.x, e.y - 18);
+    }
+    for (const q of C.poussees) etiquette(q.texte, q.x, q.y);
+    ctx.setLineDash(PLEIN);
+  }
+
+  // Un bouton de décision de la feuille ; (J3, § 2.3) avec son aperçu sous son nom (les crans de la Retenue : le plafond,
+  // puis N* du cran, décision 82 d) et, s'il est le cran tenu, data-tenu à 1.
+  // (lot I3) La carte d'un site passe son rang k au contrôle (controle.bouton('vouer', k)) ; un bouton grisé (inactif :
+  // [Nourrir d'abord] sans jeton libre) porte aria-disabled et data-inactif, et son toucher passe quand même au contrôle,
+  // qui le refuse.
+  // (lot I4c, décision 141 d ; U1-14) une décision d'une feuille d'I4 (signe et mot) : la classe u1b, le signe puis le mot,
+  // comme les boutons de coin d'U1 ; son aperçu est son mot
+  function decisionDe(x) {
+    const b = bouton('action', x.nom, null, x.texte, () => (x.k !== undefined ? controle.bouton(x.nom, x.k) : controle.bouton(x.nom)));
+    if (x.inactif) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-inactif', '1'); }
+    if (x.signe !== undefined) {
+      b.className += ' u1b'; b.textContent = '';
+      creer('span', 'signe', null, b).textContent = x.signe; creer('span', 'mot', null, b).textContent = x.mot ?? '';
+      return b;
+    }
+    if (x.apercu !== undefined) {
+      creer('span', 'apercu', 'apercu', b).textContent = x.apercu;
+      if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = x.apercuEquilibre;
+      b.setAttribute('data-tenu', x.tenu ? '1' : '0'); b.setAttribute('aria-pressed', x.tenu ? 'true' : 'false');
+    }
+    return b;
+  }
+
+  // ---------------------------------------------------------------- l'image
+  // (contre-épreuve du lot C2) les clés des listes refaites (décisions, crans, cartes, profil, addition du fantôme) sont
+  // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
+  const AUCUNE = Object.freeze([]);
+  const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleFantome = [], cleGrande = [];
+  const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false }), ADDITION_LUE = Object.freeze([0, 1, 2, 3, 5, 6]);
+  // une clé s'ouvre, reçoit ses valeurs une à une (poser : réécrite où elle diffère) et se ferme : vrai si elle a changé
+  let nCle = 0;
+  const poser = (cle, v) => { if (cle[nCle] !== v) { cle[nCle] = v; cle.change = true; } nCle++; };
+  const ouvrir = cle => { nCle = 0; cle.change = false; };
+  const fermer = cle => { if (cle.length !== nCle) { cle.length = nCle; cle.change = true; } return cle.change; };
+
+  /**
+   * Pose le modèle du J2 (`m` : modeleHud avec notions) ; `vue`, `camera`, `etat` (controle.etat()) ; options : { solidite
+   * (0, 1, 2), besoins (J3 : le lieu ouvre la lentille Besoins), fantome (le résultat lu au champ 31 par observer, ou null), carteResultat }.
+   */
+  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
+    // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
+    if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
+    // le marqueur de menace
+    montrer(menace, !!m.menace);
+    if (m.menace && d.u1) {
+      // (lot U1a, U1-4) le panneau Menace : mot, titre (le temps qui reste, lu par resteMenace comme la toile) et ligne
+      if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }
+      texte(menaceMot, m.menace.mot); texte(menaceTitre, m.menace.titre); texte(menaceLigne, m.menace.ligne); montrer(menaceLigne, !!m.menace.ligne);
+      attribut(menace, 'data-genre', m.menace.genre);
+    } else if (m.menace) {
+      if (menaceMot.parentNode === menace) menace.texteJ2 = undefined;
+      texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre);
+    }
+    // Pouls et Lame
+    const B = m.boutons ?? BOUTONS_AUCUN;
+    montrer(pouls, B.pouls); montrer(lame, B.lame);
+    attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false');
+    // les décisions de la feuille
+    const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
+    ouvrir(cleDecisions);
+    let grille = false;
+    for (let k = 0; k < D.length; k++) {
+      poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); poser(cleDecisions, D[k].apercu); poser(cleDecisions, D[k].apercuEquilibre); poser(cleDecisions, D[k].tenu); poser(cleDecisions, D[k].k); poser(cleDecisions, D[k].inactif);
+      poser(cleDecisions, D[k].signe); poser(cleDecisions, D[k].mot);
+      if (D[k].apercu !== undefined) grille = true;
+    }
+    // (décision 82 f) [Appel] de la feuille du gisement à colonie, après les crans
+    const ap = m.feuille && m.feuille.appel ? m.feuille.appel : null;
+    poser(cleDecisions, ap !== null ? ap.texte : null);
+    if (fermer(cleDecisions)) {
+      if (ap !== null) listeDecisions.replaceChildren(...D.map(decisionDe), decisionDe(ap));
+      else listeDecisions.replaceChildren(...D.map(decisionDe));
+    }
+    // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
+    // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes, 3 au portrait
+    // (lot I4c, décision 141 d) une feuille d'I4 sous la grammaire d'U1 : data-u1, ses boutons en ligne (sans grille)
+    const u1 = !!(m.feuille && m.feuille.u1);
+    if (duHud.feuille) attribut(duHud.feuille, 'data-u1', u1 ? '1' : '0');
+    if (duHud.feuille) attribut(duHud.feuille, 'data-grille', u1 ? '0' : grille ? '1' : D.length > 3 ? '2' : '0');
+    // (lot U1c, U1-11) la feuille en cartes : data-cartes, et son entête
+    const enCartes = !!(m.feuille && m.feuille.cartes);
+    if (duHud.feuille) attribut(duHud.feuille, 'data-cartes', enCartes ? '1' : '0');
+    montrer(entete, enCartes);
+    if (enCartes) { texte(enteteTitre, m.feuille.titre); texte(enteteArret, m.feuille.arret); montrer(enteteArret, m.feuille.arret !== null); }
+    // (lot I4, § 3.3) la feuille de Troc garde [‹] sous le fantôme en attente (T4)
+    montrer(decisions, (D.length > 0 || ap !== null) && (!m.fantome || (m.feuille !== null && m.feuille.genre === 'troc')));
+    // le panneau Pouls
+    const rangees = m.pouls ? m.pouls.rangees : AUCUNE;
+    montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);
+    if (rangees.length) {
+      // les places des crans ne changent qu'avec la disposition ou les rangées présentes
+      // (lot U1d, U1-12) la place du panneau : celle de la feuille, ou au-dessus de la cible d'une menace (m.pouls.place,
+      // placePouls de hud.js : le panneau ne se pose plus sur la lampe)
+      const pp = m.pouls.place || d.places.feuille;
+      ouvrir(cleCrans);
+      poser(cleCrans, d); poser(cleCrans, pp.x); poser(cleCrans, pp.y); poser(cleCrans, pp.l); poser(cleCrans, pp.h);
+      for (let k = 0; k < rangees.length; k++) {
+        const R = rangees[k];
+        poser(cleCrans, R.parametre);
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, !!R.crans[j].courant); }
+      }
+      if (fermer(cleCrans)) {
+        presentes.length = 0;
+        for (const r of rangees) presentes.push(r.parametre);
+        const enfants = [];
+        placer(panneau, pp);
+        for (const c of cransPouls(d, presentes, pp)) {
+          const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
+          const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
+          // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
+          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
+          // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
+          if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = cr.effet;
+          if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = cr.etat;
+          b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
+          placer(b, c); enfants.push(b);
+        }
+        crans.replaceChildren(...enfants);
+      }
+    }
+    // le fantôme en attente (au portrait, la feuille ouverte passe sous sa boîte)
+    montrer(fantome, !!m.fantome);
+    if (d.portrait && duHud.feuille && feuilleBasse !== !!m.fantome) {
+      feuilleBasse = !!m.fantome;
+      placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
+    }
+    if (m.fantome) {
+      // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
+      attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
+      const A0 = vue.pause, F = vue.additionFantome;
+      // champ 31 : statut 1 ou 3 en calcul, 2 prêt (fantome.js, ecrireFantome)
+      const pret = A0 && A0[1] === 2;
+      ouvrir(cleFantome);
+      poser(cleFantome, pret);
+      if (pret) for (const j of ADDITION_LUE) poser(cleFantome, F[j]);
+      else poser(cleFantome, Math.round((A0 ? A0[2] : 0) / 10));
+      if (fermer(cleFantome)) texte(fantomeTexte, pret ? `${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
+        : `Fantôme ${cleFantome[1]} %`);
+    }
+    // (lot I3, J3-95) l'annonce d'un refus
+    montrer(refusLigne, !!m.refus);
+    if (m.refus) texte(refusLigne, m.refus.texte);
+    // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient
+    // avant la carte de fin (seance.issue(), page.js), et un contrôle qui la garde encore ne la remontre pas par-dessus
+    montrer(pioche, !!m.pioche && montree === null);
+    if (m.pioche) {
+      const P = m.pioche;
+      texte(piocheTitre, P.titre ?? PIOCHE.titre);
+      ouvrir(cleProfil);
+      for (const v of P.profil) poser(cleProfil, v);
+      if (fermer(cleProfil)) texte(piocheProfil, P.profil.join(' · '));
+      const prog = A.progression();
+      ouvrir(cleCartes);
+      poser(cleCartes, P.focus); poser(cleCartes, Math.round(prog * 50)); poser(cleCartes, carteResultat); poser(cleCartes, P.fantome);
+      poser(cleCartes, P.planche);
+      for (const c of P.cartes) {
+        poser(cleCartes, c.k); poser(cleCartes, c.x); poser(cleCartes, c.y); poser(cleCartes, c.l); poser(cleCartes, c.h); poser(cleCartes, c.nom); poser(cleCartes, !!c.fantome);
+        poser(cleCartes, c.revers); poser(cleCartes, c.apercu); poser(cleCartes, c.vignette);
+      }
+      if (fermer(cleCartes)) {
+        piocheCartes.replaceChildren(...P.cartes.map(c => {
+          const e = bouton('cartePioche', 'carte', null, '', () => controle.bouton('carte', c.k));
+          e.setAttribute('data-k', String(c.k)); e.setAttribute('aria-pressed', String(P.focus === c.k));
+          e.style.left = px(c.x); e.style.top = px(c.y); e.style.width = px(c.l); e.style.height = px(c.h);
+          if (P.focus === c.k) e.style.borderColor = '#ece5d0';
+          const n = creer('div', null, null, e); n.textContent = c.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (B, l'allèle : décision 93 c du J2) : la toucher ouvre la
+          // carte comme ailleurs sur elle ; la bascule A et B se fait sur la planche de la carte en grand
+          if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = c.revers; r.style.marginBottom = '6px'; }
+          if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = c.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
+          if (c.planche && c.vignette > 0) {
+            const v = creer('img', null, 'vignette', e), b = c.planche.montree === 'B';
+            v.setAttribute('src', b ? c.planche.b : c.planche.a); v.setAttribute('alt', c.planche.legendes[b ? 1 : 0]);
+            v.style.cssText = 'display:block;margin:0 auto;border-radius:6px;image-rendering:pixelated';
+            v.style.width = px(c.vignette); v.style.height = px(c.vignette);
+          }
+          if (c.fantome) {
+            const f = bouton('action', 'fantomeCarte', e, P.fantome, () => A.fantomeCarte(c.k));
+            f.style.cssText = 'display:block;width:100%;min-height:48px;margin-top:8px';
+            f.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); });
+            if (P.focus === c.k && prog > 0) {
+              const barre = creer('div', null, 'barre', e);
+              barre.style.cssText = `height:6px;margin-top:8px;border-radius:3px;background:linear-gradient(to right,#ece5d0 ${Math.round(prog * 100)}%,rgba(236,229,208,0.2) ${Math.round(prog * 100)}%)`;
+            }
+            if (P.focus === c.k && carteResultat) { const r = creer('div', null, 'resultat', e); r.textContent = carteResultat; r.style.marginTop = '8px'; }
+          }
+          return e;
+        }));
+      }
+      // (décision 92 d) la carte ouverte en grand
+      const G = P.grande ?? null;
+      montrer(grande, !!G);
+      if (G) {
+        const C = G.carte;
+        ouvrir(cleGrande);
+        poser(cleGrande, G.k); poser(cleGrande, G.place.x); poser(cleGrande, G.place.y); poser(cleGrande, G.place.l); poser(cleGrande, G.place.h); poser(cleGrande, G.cote);
+        poser(cleGrande, C.nom); poser(cleGrande, C.revers); poser(cleGrande, C.apercu); poser(cleGrande, P.planche); poser(cleGrande, P.fermer);
+        if (C.chiffres) for (const l of C.chiffres.lignes) for (const v of l) poser(cleGrande, v);
+        if (fermer(cleGrande)) remplirGrande(G, C, P);
+      }
+      prendre.disabled = !P.prendre.actif;
+      montrer(passer, !!P.passer);
+      montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
+    }
+    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins, traces);
+  }
+
+  // (décision 92 d) Remplit la carte en grand `G` (piocheModele : place, cote, carte) : nom, revers, aperçu, la table des
+  // chiffres d'arène, la planche A/B (les deux corps côte à côte, la montrée cerclée ; la toucher bascule), [Fermer]
+  function remplirGrande(G, C, P) {
+    placer(grande, G.place);
+    const n = creer('div'); n.textContent = C.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+    const r = creer('div'); r.textContent = C.revers; r.style.marginBottom = '6px';
+    const a = creer('div'); a.textContent = C.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890';
+    const t = creer('table', null, 'chiffres'); t.style.cssText = 'border-collapse:collapse;margin-bottom:8px;font-size:14px;line-height:18px';
+    if (C.chiffres) {
+      for (const l of [C.chiffres.entetes, ...C.chiffres.lignes]) {
+        const tr = creer('tr', null, null, t);
+        l.forEach((v, j) => { const c = creer(j === 0 || l === C.chiffres.entetes ? 'th' : 'td', null, null, tr); c.textContent = v; c.style.cssText = `padding:0 10px 0 0;text-align:${j === 0 ? 'left' : 'right'};font-weight:${l === C.chiffres.entetes ? 600 : 400}`; });
+      }
+    }
+    const planche = creer('div', null, 'planche-grande');
+    planche.style.cssText = 'display:flex;gap:8px;justify-content:center;cursor:pointer';
+    planche.addEventListener('click', () => controle.bouton('planche'));
+    for (const [j, src] of [[0, C.planche.a], [1, C.planche.b]]) {
+      const f = creer('div', null, null, planche), i = creer('img', null, null, f), montree = (j === 1) === (P.planche === 'B');
+      i.setAttribute('src', src); i.setAttribute('alt', C.planche.legendes[j]); i.setAttribute('aria-pressed', String(montree));
+      i.style.cssText = `display:block;border-radius:6px;image-rendering:pixelated;box-sizing:border-box;border:2px solid ${montree ? '#ece5d0' : 'transparent'};opacity:${montree ? 1 : 0.55}`;
+      i.style.width = px(G.cote); i.style.height = px(G.cote);
+      const leg = creer('div', null, null, f); leg.textContent = C.planche.legendes[j]; leg.style.cssText = `text-align:center;font-weight:${montree ? 600 : 400}`;
+    }
+    const f = bouton('action', 'fermer', null, P.fermer, () => controle.bouton('fermer'));
+    f.setAttribute('data-role', 'fermer-grande'); f.style.cssText = 'display:block;margin:8px auto 0;min-width:120px;min-height:48px';
+    grande.replaceChildren(n, r, a, t, planche, f);
+  }
+
+  // ---------------------------------------------------------------- les cartes pleines
+  function remplir(carte, elements) { carte.replaceChildren(...elements); }
+  const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
+  // (lot P1, 122 c) la pioche aussi : une carte pleine qui s'ouvre la cache aussitôt ; à la fermeture, l'image suivante
+  // la rend si le contrôle l'a encore (montree null)
+  function cacher() { for (const e of [titre, fin, acte, aide, pageCarnet, pioche]) montrer(e, false); montree = null; }
+  /**
+   * (Lot L2-5, décision 119 c) À chaque image (principal.js) : le rang du lieu et la page du carnet (carnet.page()). Le
+   * bouton se montre au lieu qui a sa page ; « page neuve » tant que la page ouverte n'est pas lue. Aucune carte, aucun
+   * bouton du contrôle : le jeu continue. Une page qui redevient null (une autre partie) efface la lecture.
+   */
+  function carnetImage({ rang, page = null }) {
+    if (page === null || rang !== etatCarnet.rang) etatCarnet.lue = false;
+    etatCarnet.rang = rang; etatCarnet.page = page;
+    // (sans allocation : la règle des redessins, J1-21) la logique de boutonCarnetModele, sans son objet
+    const montre = carnetMontre(rang), marque = marqueCarnet(montre, page, etatCarnet.lue);
+    // (vu au conteneur) une carte pleine montrée (titre, aide, fin, page) cache le bouton
+    montrer(carnetPage, montre && montree === null);
+    const cle = marque ?? '';
+    if (cle !== etatCarnet.cle) {
+      etatCarnet.cle = cle;
+      if (marque) carnetPage.setAttribute('data-marque', marque); else carnetPage.removeAttribute('data-marque');
+      texte(carnetPage, marque ? TEXTE_CARNET_MARQUE : CARNET_ACTE_II.bouton);
+    }
+  }
+  /** La page du lieu sur sa carte pleine ; [Fermer] appelle `retour`. La page est lue. */
+  function ouvrirPage(retour) {
+    const p = pageDuLieu(etatCarnet.rang), boutons = creer('div', 'boutons');
+    bouton(null, 'fermer', boutons, texteBouton('fermer'), () => retour());
+    remplir(pageCarnet, [titreDe('h2', p.titre), titreDe('p', p.texte), boutons]);
+    etatCarnet.lue = true;
+    cacher(); montrer(pageCarnet, true); montree = 'page';
+  }
+  function fermerPage() { cacher(); carnetImage({ rang: etatCarnet.rang, page: etatCarnet.page }); }
+  /** La carte de titre du lieu (`t` : seance.carteTitre()) ; [Continuer] s'il y a une sauvegarde ; [Gestes] ouvre l'aide. */
+  function montrerTitre(t, { sauvegarde = false } = {}) {
+    const boutons = creer('div', 'boutons');
+    if (sauvegarde) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.reprendre());
+    bouton(null, 'commencer', boutons, ETIQUETTES.commencer, () => A.commencer());
+    bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions, t.pioche === true));
+    const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
+    remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
+    cacher(); montrer(titre, true); montree = 'titre';
+  }
+  /** La carte de fin d'un lieu (`carte` : seance.issue()). */
+  function montrerFin(carte) {
+    const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
+    if (carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
+    bouton(null, 'rejouer', boutons, ETIQUETTES.rejouer, () => A.rejouer());
+    // (lot L2-5, 119 c) la page du carnet reste lisible après la fin : [Carnet], quand elle s'est ouverte ; [Fermer] rend
+    // cette carte de fin
+    if (etatCarnet.page !== null && etatCarnet.rang === carte.rang) bouton(null, 'carnet', boutons, CARNET_ACTE_II.bouton, () => ouvrirPage(() => { cacher(); montrer(fin, true); montree = 'fin'; }));
+    remplir(fin, [titreDe('h2', mo.titre), lignes, boutons]);
+    cacher(); montrer(fin, true); montree = 'fin';
+  }
+  /** La carte « Fin de l'acte I » (`carte` : seance.issue() de genre 'acte'). */
+  function montrerFinActe(carte) {
+    const mo = carteFinActeModele({ sort: carte.sort, profil: carte.profil, locus: carte.locus, allele: carte.allele });
+    const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
+    bouton(null, mo.bouton.nom, boutons, mo.bouton.texte, () => A.rejouerActe());
+    remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
+    cacher(); montrer(acte, true); montree = 'acte';
+  }
+  /**
+   * (Décision 93 a du J2) L'aide des gestes : « Les gestes », une ligne par geste de AIDE_GESTES (dans son ordre), et
+   * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache). (Lot I5-dédale)
+   * `notions` : celles du lieu (carteTitre().notions) ; un geste de l'acte II s'ajoute quand sa notion est ouverte (aideGestes).
+   * (Lot U1d, U1-14) Les gestes de l'acte I aussi suivent les notions ; `pioche` (carteTitre().pioche) ajoute la pioche.
+   */
+  function montrerAide(retour = cacher, notions = [], pioche = false) {
+    const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
+    const lignes = creer('div', 'lignes');
+    for (const [cle, t] of aideGestes(notions, { pioche })) {
+      const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = t;
+      l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
+    }
+    const boutons = creer('div', 'boutons');
+    bouton(null, 'fermer', boutons, texteBouton('fermer'), () => retour());
+    remplir(aide, [h, lignes, boutons]);
+    cacher(); montrer(aide, true); montree = 'aide';
+  }
+  return { disposer, image, carnet: carnetImage, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, carteMontree: () => montree, disposition: () => d };
+}

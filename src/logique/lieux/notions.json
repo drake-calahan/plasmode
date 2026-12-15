@@ -1,0 +1,26 @@
+{ "lieux": [
+  { "nom": "eveil", "neuves": ["appel"], "aides": [],
+    "necessite": { "appel": "Fin datée à 8:00 ; les données du lieu tiennent le corps sans commande sous 3 flocons avant 10 min" },
+    "criteres": { "appel": ["J1-02", "J2-33"] },
+    "regles": { "appel": "fin" } },
+  { "nom": "detour", "neuves": ["cran", "poussee"], "aides": ["rendre"],
+    "necessite": {},
+    "criteres": {},
+    "regles": { "cran": "observateur", "poussee": "acte" } },
+  { "nom": "contact", "neuves": ["coupe", "morsure", "traiter"], "aides": [],
+    "necessite": {
+      "coupe": "Le cœur d'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce presque jamais avant la fin datée",
+      "morsure": "Une voisine du cœur d'Azur tient 1,25 en systole : sans Morsure, la mettre à merci demande φ ≥ 5,6 ; avec elle, φ 1 suffit (pression 1,33)",
+      "traiter": "Seul Dévorer ôte d'un coup toutes les cellules d'Azur ; seul Épargner porte son Humeur à +3, Troc et Tribut étant fermés" },
+    "criteres": { "coupe": ["J2-33", "J2-41"], "morsure": ["J2-41"], "traiter": ["J2-33", "J2-41"] },
+    "regles": { "coupe": "murs.anneaux", "morsure": "rivales", "traiter": "actes" } },
+  { "nom": "lampe", "neuves": ["curiosite"], "aides": ["garde"],
+    "necessite": {
+      "curiosite": "Au cran 1, tes cellules en quête trouvent le garde-manger sans odeur (F6) à 16 cellules ; il faut l'avoir touché pour gagner. Au cran 0, il ne se révèle jamais" },
+    "criteres": { "curiosite": ["J2-33", "J2-41"] },
+    "regles": { "curiosite": "revelerParExploratrices" } },
+  { "nom": "dedale", "neuves": ["deplacerCoeur"], "aides": [],
+    "necessite": {
+      "deplacerCoeur": "La faim seule met 15 min ; couper refuse la cellule du cœur. Seul compte le cœur de départ : sa mort perd le lieu, même si un relais devient coeurs[0]. Un cœur provisoire ne compte jamais" },
+    "criteres": { "deplacerCoeur": ["J3-73", "J3-58"] },
+    "regles": { "deplacerCoeur": "murs.anneaux" } } ] }

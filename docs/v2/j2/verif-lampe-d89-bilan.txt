@@ -1,0 +1,10 @@
+complet parties 100 gagnees 93 avant6000 91 mediane 4660 1-10 10 1-20 20
+ruee parties 100 gagnees 39 avant6000 28 mediane 5190 1-10 3 1-20 6
+ruee perd ou >=10% plus tard 84 / 100 ; sur 1-20 16
+J2-15 complet 100 0.0106 ruee 100 0.3928
+sansParade gagnees 13 / 20 perd ou 10% plus tard 13 mediane 5150 cout 0.3513 min 0.150 max 0.690
+force0 gagnees 19 / 20 perd ou 10% plus tard 1 mediane 4630 
+avance0 gagnees 19 / 20 perd ou 10% plus tard 7 mediane 5000 
+avance5400 gagnees 17 / 20 perd ou 10% plus tard 20 mediane 6520 
+prive gagnees 3 / 20 perd ou 10% plus tard 17 mediane 4730 
+VERDICT {"passe":false,"manques":["a","b"],"j215":{"moyenne":0.3512505962169699,"parade":0.005958266735785883,"min":0.1500012783028412,"max":0.6902061386656415,"sansLampe":1,"avecLampe":19,"cause":null},"j238":{"avant6000":20,"victoires":20,"n":20,"medianeTv":4595,"maxTv":5060},"ruee":{"tenues":16,"n":20,"seuil":16,"victoires":9,"medianeTv":5130},"a":{"perdues":1,"n":20,"seuil":18,"victoires":19,"medianeTv":4630},"b":{"tenues":0,"n":20,"seuil":16,"revele":0,"medianeRevele":null},"c":{"tenues":20,"n":20,"seuil":18,"distMin":26.2},"j233":17}

@@ -1,0 +1,61 @@
+# Registre des recalages des lieux de l'acte II
+
+Cahier du jalon 3, partie 4 § 5, critère J3-84 (leçons a et c). `tools/verifier-recalages.mjs`, appelé par
+`npm run verifier`, compare pour chaque lieu livré les clés de `src/logique/lieux/<lieu>.json` changées depuis son commit
+de livraison aux lignes du tableau « Recalages ». Chaque clé changée a sa ligne ; un levier qui change une règle de lieu
+(marqué « directeur » au § 3 de la partie 4) cite la décision du directeur.
+
+Mode d'emploi :
+
+- un lot de livraison (L2 à L8) ajoute la ligne de son lieu au tableau « Livraisons » (le commit joué par J3-64 à J3-71,
+  et la décision qui le livre) ;
+- chaque recalage ajoute une ligne par clé changée au tableau « Recalages » : le levier (numéro du § 3 du lieu, suivi de
+  « (directeur) » quand c'en est un), la clé (chemin JSON, par exemple `gisements[5].richesse10`), la valeur avant et
+  après, le fichier d'essai (`docs/v2/j3/verif-<lieu>-<essai>.jsonl`), les graines, le verdict, la décision (« — » sans
+  décision requise).
+
+Au lot L1, aucun lieu de l'acte II n'est livré : les deux tableaux sont vides.
+
+Lot L2D (décision 112, refonte du Dédale) : les clés changées de `dedale.json` sont inscrites au tableau « Recalages »
+avant toute livraison, pour la trace (l'outil ne les juge que pour un lieu livré) ; la colonne « Levier » y nomme la
+partie de la décision 112 (a : culs-de-sac, b : G3) ou le levier 5 (les relais).
+
+Tableau « Leviers » (lot L2, tâche 1) : la tâche de relevé d'un lieu y déclare ses leviers du § 3 de la partie 4, dans
+leur ordre : le numéro (« (directeur) » pour une règle de lieu, § 8.2), les clés de données qu'il change (« — » pour une
+règle), son pas et sa borne, sa condition, la décision. L'outil refuse un levier de données sans clé, un levier directeur
+qui ne cite ni sa décision ni « au directeur », un levier déclaré deux fois ; pour un lieu livré qui déclare ses leviers,
+une ligne de recalage qui nomme un levier non déclaré ou une clé hors de son levier. Les leviers de Le dédale sont lus par
+`tools/verif-dedale.mjs` (`--prochain`) et éprouvés par `tests/verif-dedale.test.mjs` (1). Le dédale est livré au sens
+du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68, J3-70, J3-73 et J3-74 tiennent, contre-éprouvés
+(§ 0.22, décision 115) ; sa ligne au tableau « Livraisons » nomme le commit dont les relevés de la tâche 3 ont été joués
+(forme d'avant : « Le dédale n'est pas livré : sa ligne au tableau « Livraisons » vient de la tâche 2 du lot L2 »).
+
+## Livraisons
+
+| Lieu | Commit de livraison | Décision |
+|---|---|---|
+| dedale | 01e9f05 | décision 115 (§ 0.22) : la refonte tient, contre-éprouvée (L2D, L2 tâche 3) ; livré à L2 tâche 4 |
+
+## Recalages
+
+| Lieu | Levier | Clé | Avant | Après | Essai | Graines | Verdict | Décision |
+|---|---|---|---|---|---|---|---|---|
+| dedale | refonte (112 a) | `gisements[1].x` | 70 | 84 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 a) | `gisements[1].y` | 44 | 58 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 a) | `gisements[2].x` | 40 | 31 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 a) | `gisements[2].y` | 84 | 66 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 b) | `gisements[3].x` | 110 | 90 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | refonte (112 b) | `gisements[3].y` | 72 | 49 | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | 5 | `gisements[7]` | absent | { numero 7, (54, 77), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | 5 | `gisements[8]` | absent | { numero 8, (36, 45), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| dedale | 5 | `gisements[9]` | absent | { numero 9, (71, 32), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+
+## Leviers
+
+| Lieu | Levier | Clés | Pas et borne | Condition | Décision |
+|---|---|---|---|---|---|
+| dedale | 1 | `murs.anneaux[2].breches[0].y0`, `murs.anneaux[2].breches[0].y1` | la brèche de l'anneau C glisse de 2 rangées (y 70 à 74 → y 68 à 72, L0 151 → 150 ; puis y 66 à 70, L0 148) ; borne : J3-60 (5), L0 adopté ± 3, 148 à 154 pas depuis la décision 112 a (avant : 150 à 158, y0 68 seul), soit y0 68 et 66 (mesure du lot L2D, `node tools/verif-dedale.mjs --longueurs`) ; au-delà, au directeur | J3-74 manque (r < 0,4) ou le Scripté sort après 11:00 | — |
+| dedale | 2 | `gisements[3].richesse10` | G3 de 20 à 25 (richesse 2,5), une fois | r < 0,4 alors que le corps tient G3 | — |
+| dedale | 3 (directeur) | — | prix d'un pas du cœur de 2 S à 1,5 S (règle, `PRIX_PAS_COEUR` de `src/logique/coeur.js`) | après les leviers 1, 2 et 5 (ordre 1, 2, 5, 3 : décision 108 h), J3-74 ou J3-68 manque encore | au directeur (aucune décision au cahier ; docs/v2/j3/lot-l2-1.md) |
+| dedale | 4 (directeur) | — | règle du lieu `migrationBornee {cx, cy, rayon}` : la migration de faim du cœur de départ ne sort pas du disque (62, 62, 42) | J3-73 manque (le cœur de départ sort sans `deplacerCoeur`) ; décision 38 : seulement si J3-73 (c) manque | décision 38 |
+| dedale | 5 | `gisements[7].parCellule`, `gisements[8].parCellule`, `gisements[9].parCellule` | les trois gisements relais du chemin, au lieu depuis la décision 112 b (lot L2D) : aux pas 41, 76 et 109, (54, 77), (36, 45), (71, 32), rayon 2, richesse 1,5, odorat 6 (comme b1), 598 S chacun ; le levier les porte à 897 S (299 S reste jouable à l'essai) ; jamais dans un cul-de-sac ; le chemin reste de 151 pas (`tests/verif-dedale.test.mjs` (1) bis). Forme d'avant (lot L2R) : clés `gisements[7]` à `gisements[9]` ajoutées aux pas 40, 75 et 140, (55, 77), (37, 46), (92, 61), 299, puis 598, puis 897 S | après les leviers 1 et 2, J3-68 ou J3-74 manque encore ; avant le levier 3 | décision 108 b (décision 109 D1 : la ligne au tableau ; décision 112 b : les relais au lieu) |

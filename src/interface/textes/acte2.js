@@ -1,0 +1,445 @@
+// PLASMODE v2 — les textes de l'acte II à l'écran (cahier du jalon 3, partie 5 § 2.1 à § 2.3 ; lot I1) : les puces des
+// nutriments et les jauges du bandeau à K ≥ 2, les noms des icônes chiffrées, la feuille du gisement à colonie et les
+// boutons de la Retenue. Données et fonctions pures, sans DOM ni monde ; hud.js les met en page. Chaque texte passe le
+// relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
+// « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
+import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
+import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier } from './acte1.js';
+
+const gele = o => Object.freeze(o);
+const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
+const entier = x => String(Math.round(x));
+
+/** Les noms lus par un lecteur d'écran des icônes chiffrées du bandeau à K ≥ 2 (§ 2.1). */
+export const ICONES = gele({ repus: 'Cœurs repus', delies: 'Délié' });
+
+/** La puce d'un nutriment : sa lettre et le surplus du dernier pouls arrondi à l'unité, « P + 3 », « P − 2 », « P ± 0 ». */
+export const puceNutriment = (lettre, surplus) => `${lettre} ${signe(rnd(surplus))}`;
+/** Le ton d'une puce : celui du signe du surplus arrondi (le ton du surplus positif ou négatif du J2 ; nul : neutre). */
+export const tonSurplus = surplus => { const r = rnd(surplus); return r > 0 ? 'hausse' : r < 0 ? 'baisse' : 'neutre'; };
+/** Le chiffre d'une jauge du trésor : « 40 S ». */
+export const jauge = (tresor, lettre) => `${entier(tresor)} ${lettre}`;
+
+/** Les crans de la Retenue, dans l'ordre de leurs codes (0, 1, 2 ; champ 38, RE_CRAN) : les noms des boutons. */
+export const CRANS_RETENUE = gele(['cueillir', 'recolter', 'piller']);
+/** Le nom de la puce d'un gisement à colonie dans la rangée de puces de la feuille. */
+export const PUCE_GISEMENT = 'Colonie';
+/** Les boutons de la feuille du gisement à colonie (Crans et réglages du lexique). */
+export const BOUTONS_RETENUE = gele({ cueillir: 'Cueillir', recolter: 'Récolter', piller: 'Piller' });
+/** (Décision 82 f du J3, tâche I1b) Le bouton de la feuille du gisement à colonie qui pose l'Appel sur le gisement. */
+export const BOUTON_APPEL = 'Appel';
+
+/**
+ * L'aperçu d'un bouton de la Retenue (§ 2.3), sa première ligne : le plafond de son cran, « ≤ 2 P par pouls », ou « sans
+ * plafond » (plafond −1). (Tâche I1b, décision 82 d : « 2 P par pouls au plus » avant ; raccourci pour que N* tienne sur
+ * la ligne suivante et que les boutons tiennent sur deux colonnes.) Le P prévu et l'équilibre du cran tenu (champ 38)
+ * sont dans la feuille (feuilleGisement).
+ */
+export const apercuRetenue = plafond => (plafond < 0 ? 'sans plafond' : `≤ ${entier(plafond)} P par pouls`);
+/** (Décision 82 d) La seconde ligne de l'aperçu d'un bouton de la Retenue : N* de son cran, « équilibre 105 P », ou
+ * « aucun équilibre » (−1). */
+export const equilibreRetenue = n => (n < 0 ? 'aucun équilibre' : `équilibre ${entier(n)} P`);
+
+/**
+ * La feuille du gisement à colonie (§ 2.3) : `{ vu, pourquoi }`. Vu : le reste du gisement (champ 7) et la colonie N ;
+ * Pourquoi : le cran tenu et son P prévu par pouls, l'équilibre N* au rythme prévu et l'épuisement en pouls (champ 38).
+ */
+export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuisement }) {
+  const nom = BOUTONS_RETENUE[CRANS_RETENUE[cran]] ?? BOUTONS_RETENUE.piller;
+  return {
+    vu: [`Gisement de P · reste ${entier(reste)} P`, `colonie : ${entier(colonie)} P`],
+    pourquoi: [
+      `Retenue ${nom} : prévu ${virgule(prevu)} P par pouls.`,
+      equilibre < 0 ? 'Au rythme prévu, aucun équilibre : la colonie se vide.' : `Au rythme prévu, la colonie tient à ${entier(equilibre)} P.`,
+      epuisement < 0 ? 'Elle ne devient jamais lysat.' : `Lysat dans ${entier(epuisement)} pouls.`,
+    ],
+  };
+}
+
+/** (Décision 92 e, lot I2b) La ligne « Autodigestion » de la feuille du bilan, sous les lignes des Pertes : la perte
+ * d'autodigestion du sel du dernier pouls (champ 46), au dixième, comme les lignes du champ 18. En minuscules, comme les
+ * huit lignes du champ 18 (« autodigestion » en tête de phrase serait hors du lexique au milieu de la feuille) ; « du sel »
+ * la distingue de la ligne L5, « autodigestion et famine ». */
+export const ligneAutodigestion = a => `· autodigestion du sel ${dixieme(a)} S`;
+
+/** (Lot I2b, partie 5 § 2.3 et § 3.3) Le bouton de la feuille du cœur qui mène le cœur ailleurs dans le corps. */
+export const BOUTON_DEPLACER = 'Déplacer le cœur';
+/** (Lot I2b) Les lignes de l'état transitoire de [Déplacer le cœur] (§ 3.3, Choix) : la cible attendue, et le refus écrit
+ * d'un toucher hors du corps (« hors du corps »), qui annule. */
+export const LIGNES_DEPLACER = gele({
+  attente: 'Touche la cellule de ton corps où mener le cœur.',
+  horsCorps: 'Hors du corps : le cœur ne va que dans ton corps.',
+  refus: 'Le cœur ne peut pas y aller.',
+});
+
+/**
+ * (Lot I2b, partie 5 § 2.3) La feuille du cœur à l'acte II : `{ vu, pourquoi }`. Vu : le trésor sur le plafond, repu ou
+ * affamé (la feuille d'Éveil), et la faim en pouls de suite (champ 11, CO_FAIM). Pourquoi : le surplus du pouls, puis
+ * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, pas restants à la fin du fantôme, ou le refus
+ * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul), cout (S × 1 000),
+ * refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide »), coeur (le cœur déplacé, rang + 1 ;
+ * 0 ou absent : non nommé) }` ou null ; `etat` : null, 'attente',
+ * 'horsCorps'.
+ */
+export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, apercu = null, etat = null }) {
+  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus });
+  const pourquoi = [base.pourquoi];
+  if (etat === 'attente') pourquoi.push(LIGNES_DEPLACER.attente);
+  else if (etat === 'horsCorps') pourquoi.push(LIGNES_DEPLACER.horsCorps);
+  else if (apercu !== null) {
+    if (apercu.refus) pourquoi.push(apercu.horsCorps ? LIGNES_DEPLACER.horsCorps : LIGNES_DEPLACER.refus);
+    // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
+    else pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
+  }
+  return { vu: [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
+}
+
+/**
+ * (Lot I2b, partie 5 § 2.3, J3-88) Les titres des objectifs de l'acte II, par leur code (champ 44, OA_TYPE ; OBJECTIFS de
+ * trame-format.js : 7 stock, 8 rive, 9 sain, 10 poles, 11 sortie, 12 revenu). Choix du lot I2b (au directeur) : aucun mot
+ * ne nomme une notion (§ 2.3, règle de J2-50).
+ */
+export const TITRES_OBJECTIF = gele({ 7: 'Amasser un stock', 8: 'Tenir l’autre rive', 9: 'Garder le cœur sain', 10: 'Tenir des pôles', 11: 'Sortir le cœur', 12: 'Tenir le revenu' });
+/** L'objectif abrégé du bandeau à l'acte II, sa première ligne : « Tenir l’autre rive · 60 % » (la seconde : le temps restant). */
+export const objectifAbregeActe2 = (type, progres) => `${TITRES_OBJECTIF[type] ?? ''} · ${entier(progres / 10)} %`;
+/** Le temps restant d'un objectif de l'acte II, dans sa fiche. */
+export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
+
+/**
+ * (Lot I2b, partie 5 § 2.3) La fiche d'un objectif de l'acte II : `{ vu, pourquoi }`, lue au champ 44 : `type`, `progres`
+ * (millièmes), `tenus` (tics), `seuil` (quantite, duree, L0 ou part1000 selon le type), `rRef` et `rRonde` (S × 1 000 par
+ * pouls), `iotaMax` (× 1 000), `reste` (tics jusqu'à la fin ; −1 sans fin). Vu : le titre et l'avancement ; Pourquoi : ce
+ * qu'il faut tenir, avec les chiffres du champ, puis le temps restant.
+ */
+export function feuilleObjectif({ type, progres = 0, tenus = 0, seuil = 0, rRef = 0, rRonde = 0, iotaMax = 0, reste = -1 }) {
+  const pourquoi = [];
+  switch (type) {
+    case 7: pourquoi.push(`À la fin : un stock d’au moins ${entier(seuil)} dans ton corps, et chaque colonie au-dessus de son seuil.`); break;
+    case 8: pourquoi.push(`Garder assez de cellules dans la zone, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
+    case 9: pourquoi.push(`Le cœur de départ reste sain jusqu’à la fin, puis un stock d’au moins ${entier(seuil)}.`, `ι la plus haute au cœur : ${virgule(iotaMax / 1000, 2)}`); break;
+    case 10: pourquoi.push(`Tenir des gisements reliés au cœur par des veines larges, ${duree(seuil)} de suite : tenu ${duree(tenus)}.`); break;
+    case 11: pourquoi.push(`Mener le cœur de départ hors de la zone : ${entier(seuil)} pas au départ.`); break;
+    case 12: pourquoi.push(`Revenu de la ronde : ${dixieme(rRonde / 1000)} par pouls, pour ${entier(seuil / 10)} % de celui de la ronde de référence, ${dixieme(rRef / 1000)}.`); break;
+  }
+  if (reste >= 0) pourquoi.push(tempsRestant(reste));
+  return { vu: [TITRES_OBJECTIF[type] ?? '', `Avancement ${entier(progres / 10)} %`], pourquoi };
+}
+
+// ---------------------------------------------------------------- (lot I3, partie 5 § 2.3) les sites et les organes
+
+/** Les noms à l'écran des vocations, par leur code (champ 41, colonne vocation ; VOCATIONS_SITE de trame-format.js). */
+export const NOMS_VOCATIONS_ECRAN = gele({ 1: 'Citerne', 2: 'Sphincter', 3: 'Cœur relais', 4: 'Bouche', 5: 'Jardin', 6: 'Enclos' });
+/**
+ * L'effet de chaque vocation, sur sa carte (partie 3 § 2.8 et § 31 du modèle, en mots du lexique ; Choix du lot I3,
+ * provisoire, relu à I5 de chaque lieu ; 13 signes au plus, pour que deux cartes tiennent côte à côte dans la feuille de
+ * 583 px du paysage) : Citerne, stock × 4 (et perte de P moitié moindre) ; Sphincter, fermé, le flux à 2 % ; Cœur
+ * relais, un cœur et un jeton de plus ; Bouche, absorption × 1,5 ; Jardin, la colonie sous le site repousse ; Enclos, la
+ * Boucle fermée aux pointes étrangères.
+ */
+export const EFFETS_VOCATION = gele({ 1: 'stock × 4', 2: 'flux à 2 %', 3: 'cœur + jeton', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
+/** Les états d'un site, par leur code (champ 41, colonne état ; ETATS_SITE de trame-format.js). */
+export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif', 'étiolé']);
+/** Les boutons des feuilles du site et de l'organe (Commandes et boutons du lexique). */
+/**
+ * (Lot L2-5, décision 119 c ; Choix C1 d'I5-dédale) Le bouton du carnet de l'acte II : son nom, et la marque qu'il prend
+ * quand une page s'ouvre (au Dédale, le premier cul-de-sac), sans pause ni carte ; il ouvre la page du lieu.
+ */
+export const CARNET_ACTE_II = gele({ bouton: 'Carnet', pageNeuve: 'page neuve' });
+export const BOUTONS_SITE = gele({ nourrir: 'Nourrir d\'abord', fermerSphincter: 'Fermer', ouvrirSphincter: 'Ouvrir' });
+/** L'aperçu de [Nourrir d'abord] (§ 3.1 : « aperçu ») : son prix ; ce qu'il garde est écrit dans la feuille. */
+export const APERCU_SOIN = '1 jeton';
+/**
+ * (Lot I3, J3-95) Le texte de chaque raison de refus (RAISONS de trame-format.js, par code), en minuscules : la feuille
+ * l'écrit après « Refus prévu : » et l'annonce d'un refus après le nom de la commande. 29 à 31 : la partie 3 (« carte non
+ * acquise » est le nom du lexique de l'allèle non acquis).
+ */
+export const TEXTES_REFUS = gele({
+  1: 'notion fermée', 2: 'aucun jeton libre', 3: 'le cœur est là', 4: 'commande inconnue', 5: 'invalide', 6: 'verrou',
+  7: 'épingle inconnue', 8: 'souche inconnue', 9: 'souche morte', 10: 'hors de portée', 11: 'hors du territoire',
+  12: 'lieu déjà gagné', 13: 'exclu', 14: 'pas à ta merci', 15: 'déjà épargnée', 16: 'structure inconnue', 17: 'trésor vide',
+  18: 'cible invalide', 19: 'aucune pioche', 20: 'expression en attente', 29: 'greffe exclue', 30: 'carte non acquise',
+  31: 'site pas mûr',
+  // (lot I4) les raisons des échanges (partie 2 § 3, RAISONS de commandes.js) : Troc, Pacte, Fusion, trésor insuffisant
+  21: 'y changé', 22: 'Troc refusé', 23: 'pas de contact', 24: 'Humeur insuffisante', 25: 'pas de proposition',
+  26: 'fusion impossible', 27: 'fusion déjà faite', 28: 'Pacte en cours', 32: 'trésor insuffisant',
+});
+/** « Refus prévu : site pas mûr » (une raison sans texte : « refusé »). */
+export const refusPrevu = raison => `Refus prévu : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
+/** Le nom de la puce d'un site ou d'un organe dans la rangée de puces : sa vocation, ou « Germe », « Site mûr ». */
+export const puceSite = (etat, vocation) => NOMS_VOCATIONS_ECRAN[vocation] ?? (etat === 1 ? 'Site mûr' : 'Germe');
+
+const pourMille = n => `${entier(n)} ‰`;
+const maturite = m => `maturité ${entier(10 * m)} %`;
+
+/**
+ * La feuille d'un site non voué, germe ou mûr (§ 2.3) : `{ vu, pourquoi }`. Vu : le type de structure (`nomType`) et
+ * l'état, la maturité en % (10 % par pouls, mûr à 100 %). Pourquoi : mûr, les cartes offertes (noms) ; germe, ce qui
+ * fait mûrir ; sous Nourrir d'abord, la maturité gardée ; puis l'aperçu du fantôme (`apercu` : { code, x, raison }).
+ */
+export function feuilleSite({ nomType, etat, maturite: m, cartes = [], soin = false, apercu = null }) {
+  const pourquoi = [];
+  if (etat === 1) pourquoi.push(`Mûr : ${cartes.map(c => NOMS_VOCATIONS_ECRAN[c] ?? '').join(', ')}.`);
+  else pourquoi.push('Sa maturité monte à chaque pouls où son score tient, et baisse sinon.');
+  if (soin) pourquoi.push('Nourrir d\'abord : sa maturité ne baisse pas.');
+  if (apercu !== null) pourquoi.push(apercu.raison !== 0 ? refusPrevu(apercu.raison) : `Vouer : ${NOMS_VOCATIONS_ECRAN[apercu.x] ?? ''}`);
+  return { vu: [`${nomType} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, maturite(m)], pourquoi };
+}
+
+/**
+ * La feuille d'un organe (§ 2.3) : `{ vu, pourquoi }`. Vu : la vocation et l'état, la part construite en ‰. Pourquoi :
+ * l'effet de la vocation ; un Sphincter, fermé ou ouvert ; puis l'aperçu du fantôme d'une bascule (`apercu` : { code, x
+ * (1 fermé), raison }).
+ */
+export function feuilleOrgane({ vocation, etat, construit, ferme = false, apercu = null }) {
+  const pourquoi = [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} : ${EFFETS_VOCATION[vocation] ?? ''}.`];
+  if (vocation === 2) pourquoi.push(ferme ? 'Fermé : le flux passe à 2 %.' : 'Ouvert : le flux passe à 80 %.');
+  if (apercu !== null) pourquoi.push(apercu.raison !== 0 ? refusPrevu(apercu.raison) : apercu.x === 1 ? 'Fermer : le flux passe à 2 %.' : 'Ouvrir : le flux revient à 80 %.');
+  return { vu: [`${NOMS_VOCATIONS_ECRAN[vocation] ?? ''} · ${ETATS_SITE_ECRAN[etat] ?? ''}`, `construit ${pourMille(construit)}`], pourquoi };
+}
+
+// ---------------------------------------------------------------- lot I3 : la pioche de l'acte II, les refus annoncés
+
+/** (Lot I3, décision 97 e) Les noms des greffes à l'écran, par numéro (lexique : Termes du J3). */
+export const NOMS_GREFFES_ECRAN = gele({ 1: 'Arborescence', 2: 'Trésor gonflé', 3: 'Symbiose' });
+/**
+ * (Lot I3) La table d'exclusion du § 2.4 de la partie 3, recopiée pour l'écran (qui ne lit pas la logique) : par greffe,
+ * les (locus, allèle) et les greffes avec lesquels elle est exclue. tests/pioche-acte2.test.mjs la confronte à
+ * EXCLUSIONS de src/logique/evolution/greffes.js, ligne à ligne.
+ */
+export const EXCLUSIONS_ECRAN = gele({
+  1: gele({ alleles: gele([gele([0, 1]), gele([0, 2]), gele([0, 3])]), greffes: gele([7]) }),
+  2: gele({ alleles: gele([]), greffes: gele([]) }),
+  3: gele({ alleles: gele([gele([4, 3])]), greffes: gele([]) }),
+});
+/** Le revers d'une greffe exclue par un allèle visible : « Exclue avec Plastique ». */
+export const exclueAvec = nom => `Exclue avec ${nom}`;
+/**
+ * (Lot I3, J3-95) Les raisons de refus que l'écran annonce : 29 à 31 (lot I3), puis 21 à 28 et 32 (lot I4 : le Troc, le
+ * Tribut, le Pacte, la Fusion). RAISONS_ORGANISME (29 à 32) portent l'organisme en a3 (décision 106 d) ; les autres
+ * (21 à 28) l'épingle, 0 pour traiter et accepter : le contrôle les annonce de ces deux commandes seulement.
+ */
+export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
+export const RAISONS_ORGANISME = gele([29, 30, 31, 32]);
+/** L'annonce d'un refus : « Refus : site pas mûr ». */
+export const annonceRefus = raison => `Refus : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
+
+// ---------------------------------------------------------------- lot I5-dédale (partie 5 § 4 ; décisions 44, 108 i, 115 c)
+//
+// Les textes du Dédale, le premier lieu de l'acte II livré. Ils sont proposés au directeur (décision 44 : écrits dans la
+// voix du laborantin pour les pages et les apartés, de l'instinct pour les conseils, chacun avec son événement d'ancrage
+// mesuré sur les parties du Scripté ; tools/sondes/carnet-dedale-i5.mjs, rapport docs/v2/j3/lot-i5-dedale.md). Chaque
+// texte est sur une ligne de ces tables : le directeur le change là seulement. Les ancrages sont dans carnet.js
+// (ANCRAGES_ACTE_II, ANCRAGES_PAGES_ACTE_II). Les pages des jours 7, 9, 10, 12 et 15 viennent à l'I5 de leur lieu.
+
+/**
+ * Les pages du carnet de l'acte II par jour : `{ titre, texte }`. Jour 13, Le dédale (Choix d'I5-dédale, § 4.1) : une
+ * seule page, sans porte ; elle dit la question du lieu (115 c : les couloirs qui ne mènent nulle part) et ce qui compte
+ * (le premier cœur). Son événement d'ancrage : un cul-de-sac atteint (b1 ou b2, carnet.js).
+ */
+export const PAGES_ACTE_II = gele({
+  13: gele({ titre: 'Jour 13', texte: "Trois cercles de verre autour d'elle, chacun ouvert d'un seul côté. Au fond de deux couloirs, j'ai mis un grain : ces couloirs ne mènent nulle part. Je ne note qu'une chose, le moment où son premier cœur passe le dernier cercle." }),
+});
+
+const ligne = (id, voix, texte) => gele({ id, lieu: id.split('.')[0], voix, texte, structures: gele([]), grandeurs: gele([]) });
+/**
+ * Les apartés (voix du laborantin) et les conseils (voix de l'instinct) de l'acte II, de la forme de LIGNES_ACTE_I
+ * (texteLigne d'acte1.js les écrit). Le dédale : le départ ; le premier pas de faim du cœur ; le premier déplacement
+ * commandé (§ 4.4 : « premier déplacement du cœur ») ; le premier cul-de-sac atteint, b1 ou b2 (115 c : il se lit comme
+ * un chemin qui ne mène nulle part) ; la première branche rendue (le mucus du noyau, § 3.5 de la partie 4 : la trace
+ * repousse les pointes) ; le premier site mûr du joueur (§ 4.4 : `siteMur` ; reprise après la contre-épreuve, D1 : un
+ * conseil, voix de l'instinct, car la voix du carnet n'emploie pas « site » ; il dit le geste de vouer, la feuille du
+ * site, une carte, [Confirmer], comme le contrôle du lot I3) ; la fin.
+ */
+export const LIGNES_ACTE_II = gele([
+  ligne('dedale.debut', 'conseil', 'Seul ton cœur de départ compte : mène-le hors du dernier cercle de murs. Touche-le, puis [Déplacer le cœur].'),
+  ligne('dedale.faim', 'conseil', 'Ton cœur affamé avance seul, d\'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur].'),
+  ligne('dedale.marche', 'aparte', 'Son cœur se met en route. Il suit ses propres fils.'),
+  ligne('dedale.culDeSac.aparte', 'aparte', "Le couloir s'arrête sur le grain. Il ne mène nulle part."),
+  ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),
+  ligne('dedale.rendu.aparte', 'aparte', 'Elle a retiré une branche. Là où elle est passée, elle ne repousse pas.'),
+  ligne('dedale.rendu.conseil', 'conseil', 'Une branche rendue laisse sa trace : tes pointes n\'y repoussent pas de sitôt. La lentille Traces la montre.'),
+  ligne('dedale.siteMur', 'conseil', 'Un site de ton corps est mûr. Touche-le : sa feuille montre ce qu\'il peut devenir. Touche une carte, puis [Confirmer].'),
+  ligne('dedale.gagne', 'aparte', 'Son premier cœur a passé le dernier cercle.'),
+  ligne('dedale.perdu', 'aparte', "Son premier cœur n'a pas passé le dernier cercle."),
+]);
+
+/** (Lot I5-dédale) Les titres de la carte de fin des causes de l'acte II qu'Éveil et le J2 n'ont pas (ISSUES, ISSUES_J2). */
+export const ISSUES_ACTE_II = gele({ coeurDepartMort: 'Cœur de départ mort' });
+/**
+ * (Lot I5-dédale ; décision 108 i) La ligne de la carte de fin d'un lieu de l'acte II, par cause : au Dédale, « Ton cœur
+ * de départ est mort. » quand la défaite vient de sa mort, qu'il soit seul (plusDeCoeur) ou non (coeurDepartMort).
+ */
+export const LIGNES_ISSUE = gele({
+  dedale: gele({
+    objectif: 'Ton cœur de départ est sorti.',
+    plusDeCoeur: 'Ton cœur de départ est mort.', coeurDepartMort: 'Ton cœur de départ est mort.',
+    finDatee: 'Ton cœur de départ n\'est pas sorti à temps.', objectifManque: 'Ton cœur de départ n\'est pas sorti à temps.',
+  }),
+});
+/** La ligne de fin du lieu `lieu` pour la cause `cause`, ou null (un lieu sans ligne : l'acte I). */
+export const ligneIssue = (lieu, cause) => LIGNES_ISSUE[lieu]?.[cause] ?? null;
+
+/**
+ * (Lot I5-dédale) L'aide des gestes de l'acte II, voix de l'instinct : une ligne par geste neuf, par la notion qui l'ouvre
+ * (la suite de touchers de l'automate à l'écran, J3-91 : le cœur, [Déplacer le cœur], la cible, [Confirmer]). Les gestes
+ * des autres notions de l'acte II (Retenue, Sphincter, Troc…) viennent à l'I5 du premier lieu qui les sert ; vouer (notion
+ * citerne) et le soin (notion soin) s'y ajoutent au lot L2-5 (décision 119 g).
+ */
+export const AIDE_GESTES_ACTE_II = gele({
+  deplacerCoeur: 'Touche ton cœur : sa feuille. [Déplacer le cœur], puis touche la cellule de ton corps où le mener ; le fantôme dit ses pas et leur prix, puis [Confirmer].',
+  // (lot L2-5, décision 119 g, proposées au directeur) vouer, par la notion citerne : les trois touchers du contrôle (la
+  // feuille d'un site mûr, une carte, [Confirmer]) ; le soin : [Nourrir d'abord] de la feuille d'un site (BOUTONS_SITE),
+  // son prix (APERCU_SOIN) et ce qu'il garde (la ligne de feuilleSite)
+  citerne: 'Touche un site mûr de ton corps : sa feuille montre ses cartes. Touche une carte, puis [Confirmer] : le site devient cet organe.',
+  soin: 'Touche un site de ton corps : sa feuille. [Nourrir d\'abord] y pose un jeton : sa maturité ne baisse pas.',
+});
+/**
+ * (Lot U1d du J3, U1-14 ; audit § 3.4 M3) Les notions qui ouvrent chaque geste de l'acte I (AIDE_GESTES) : un geste
+ * s'écrit si l'une d'elles est ouverte ; une liste vide, toujours (lire une feuille, lire sous le doigt). La pioche
+ * n'est pas une notion : elle suit le champ `pioche` du lieu.
+ */
+export const NOTIONS_GESTES_ACTE_I = gele({
+  appel: gele(['appel']), appelFlocon: gele(['appel']), feuille: gele([]), morsure: gele(['morsure']), lame: gele(['coupe']),
+  pouls: gele(['cran', 'curiosite', 'garde']), pioche: null, lire: gele([]),
+});
+/**
+ * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : celles de l'acte I (AIDE_GESTES) que les
+ * notions du lieu ouvrent (et la pioche si `pioche`), puis chaque geste de l'acte II dont la notion est ouverte
+ * (`notions` : notions et aides du lieu).
+ */
+export function aideGestes(notions = [], { pioche = false } = {}) {
+  const n = Array.isArray(notions) ? notions : [];
+  const ouvert = cle => { const l = NOTIONS_GESTES_ACTE_I[cle]; return l === null ? pioche === true : l === undefined || l.length === 0 || l.some(x => n.includes(x)); };
+  return [...Object.entries(AIDE_GESTES).filter(([cle]) => ouvert(cle)), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+}
+
+// ---------------------------------------------------------------- lot I4 (partie 5 § 2.3, § 3.1, § 3.2 ; partie 2 § 3)
+//
+// La feuille de la rivale de l'acte II, l'épingle avec proposition, la feuille de Troc en 5 étapes et celle du Tribut.
+// Chaque chiffre vient d'un champ que hud.js lit (23, 24, 25, 39, 11, 45, 31) ; les mots des besoins v_k sont ceux de la
+// partie 5 § 3.2 (« n'en veut pas », « en prend », « en manque »).
+
+/** Les montants x du Troc et du Tribut (partie 2 § 3.2 ; TAILLES_TROC de src/logique/troc.js, vérifié par un essai). */
+export const MONTANTS_ECHANGE = gele([20, 40, 80]);
+/** Les raisons de refus qui closent un Troc envoyé (T5) : y changé, Troc refusé, pas de contact, Humeur insuffisante, trésor insuffisant. */
+export const RAISONS_TROC = gele([21, 22, 23, 24, 32]);
+/** Les lettres des nutriments, dans l'ordre k = 0, 1, 2 (lexique : S, P, M). */
+export const LETTRES_NUTRIMENTS = gele(['S', 'P', 'M']);
+/** Les besoins de la rivale par v_k (0, 1, 2 ; partie 5 § 3.2). */
+export const BESOINS_RIVALE = gele(["n'en veut pas", 'en prend', 'en manque']);
+const lettre = k => LETTRES_NUTRIMENTS[k] ?? '?';
+const secondes = tics => Math.max(0, Math.ceil(tics / 10));
+const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
+/** (Lot I4, J3-87) La ligne du Front commun sous Besoins : « ta part 0,42 / seuil 0,50 ». */
+export const partFrontCommun = (part, seuil) => `ta part ${virgule(part, 2)} / seuil ${virgule(seuil, 2)}`;
+/** « Front commun : ta part 0,42 / seuil 0,50 » (la lentille Besoins écrit la même mesure, partie 5 § 2.2). */
+export const ligneFrontCommun = (part, seuil) => `Front commun : ${partFrontCommun(part, seuil)}`;
+/** « Ses besoins : S en manque · P en prend » (les nutriments en jeu : v_k ≥ 0). */
+export const ligneBesoins = besoins => `Ses besoins : ${besoins.map((v, k) => (v >= 0 ? `${lettre(k)} ${BESOINS_RIVALE[v] ?? BESOINS_RIVALE[0]}` : null)).filter(t => t !== null).join(' · ')}`;
+
+/** (Lot I4) Le marqueur de menace du raid (§ 5.1 de la partie 5) : « Raid · 0:18 » jusqu'à son effet, puis « Raid en cours ». */
+export const menaceRaid = tics => (tics > 0 ? `Raid · ${duree(tics)}` : 'Raid en cours');
+/** (Lot I4) Le décompte de l'épingle du raid : « Raid dans 10 s ». */
+export const epingleRaid = tics => `Raid dans ${secondes(tics)} s`;
+/** (Lot I4, § 2.3) La pastille de l'épingle d'un Troc proposé et son décompte jusqu'à la fin de la fenêtre : « Troc · 18 s ». */
+export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
+
+/**
+ * La feuille de la rivale à l'acte II (§ 2.3 : Humeur, sort, Pacte (fin), Front commun) : son nom, ses cellules et son
+ * sort (à merci, épargnée) ; l'Humeur (champ 23) et le Pacte ou le Pacte rompu et leur temps restant (champ 39).
+ * Pourquoi (plus large que Vu en paysage) : la proposition de Troc ouverte et son décompte, l'action préparée (champ 25),
+ * le Front commun actif (ta part et le seuil), les besoins v_k en mots. `r` : relationsDe (vue-ecran.js) ; `tic` : le tic de la trame.
+ * (Lot I4c, décision 141 d ; U1-13) Sous la grammaire d'U1, Vu dit d'abord la situation en mots (« Lichen : en Pacte
+ * avec toi »), puis les chiffres (« 6 cellules · Humeur + 3 »), puis le temps du Pacte (« Pacte : encore 8:00 »).
+ * (Corrections après la contre-épreuve d'I4c, M1) Sans borne : « au plus + 5 » de l'acte I est la borne du report de
+ * campagne (HUMEUR_BORNE), et dans un lieu l'Humeur va de − 10 à + 10 ; la trame ne porte aucune borne (J3-88, J3-113).
+ * La situation, dans cet ordre : son cœur à ta merci, le Pacte, le Pacte rompu, la proposition de Troc, épargnée, sinon
+ * « ta rivale ».
+ */
+export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
+  const nom = nomSouche(souche), pacte = r.pacteFin > tic, rompu = !pacte && r.pacteRompuFin > tic;
+  const situation = aMerci ? 'son cœur est à ta merci' : pacte ? 'en Pacte avec toi' : rompu ? 'Pacte rompu'
+    : r.propose !== null ? 'elle te propose un Troc' : epargnee ? 'épargnée' : 'ta rivale';
+  const vu = [`${nom} : ${situation}`, `${cellules} cellules · Humeur ${signeEntier(humeur)}`];
+  if (pacte) vu.push(`Pacte : encore ${duree(r.pacteFin - tic)}`);
+  else if (rompu) vu.push(`Pacte rompu : encore ${duree(r.pacteRompuFin - tic)}`);
+  const pourquoi = r.propose !== null ? [`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`] : [];
+  pourquoi.push(`Elle prépare : ${nomAction(genre)}`);
+  if (r.frontCommun.actif) pourquoi.push(ligneFrontCommun(r.frontCommun.part, r.frontCommun.seuil));
+  if (r.besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(r.besoins));
+  return { vu, pourquoi };
+}
+
+/**
+ * (Lot I4c, décision 141 d ; U1-14) Le signe et le mot des boutons des feuilles d'I4, comme les boutons de coin d'U1 :
+ * `[signe, mot]` par nom de décision. Les boutons du nutriment portent sa lettre en signe et leur aperçu en mot, ceux du
+ * montant le nombre en signe et la lettre en mot (hud.js).
+ */
+export const SIGNES_ECHANGE = gele({
+  morsure: gele(['⋀', 'Morsure']), traiter: gele(['⊙', 'Traiter']), troc: gele(['⇄', 'Troc']), tribut: gele(['⤓', 'Tribut']),
+  pacte: gele(['∥', 'Pacte']), fusionner: gele(['⋈', 'Fusionner']), accepter: gele(['✓', 'Accepter']), refaire: gele(['↻', 'Refaire']),
+  retour: gele(['‹', 'Retour']),
+});
+
+/**
+ * La feuille de l'épingle avec proposition (§ 2.3) : la proposition vue du joueur (la rivale donne x de k1 et demande y
+ * de k2 : tu reçois x de k1, tu donnes y de k2), le décompte de la fenêtre en secondes ; Pourquoi : les cinq pulsions et
+ * l'action préparée (champ 25). Sans proposition ouverte : une ligne le dit.
+ */
+export function feuilleProposition({ souche = 2, pulsions = [], genre = 0 } = {}, propose) {
+  const nom = nomSouche(souche);
+  const pourquoi = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`];
+  if (propose === null) return { vu: [`${nom} ne propose plus de Troc`], pourquoi };
+  return {
+    vu: [`${nom} te propose un Troc · encore ${secondes(propose.reste)} s`, `Tu reçois ${propose.x} ${lettre(propose.k1)}, tu donnes ${propose.y} ${lettre(propose.k2)}`],
+    pourquoi,
+  };
+}
+
+/** L'en-tête de la feuille de Troc : « Troc avec Lichen · étape 2 sur 5 », « · envoyé », « · fait », « · refusé ». */
+const teteTroc = (souche, quoi) => `Troc avec ${nomSouche(souche)} · ${quoi}`;
+/** Les lignes de la feuille de Troc à chaque étape (§ 3.2) ; les boutons sont mis par hud.js. */
+export const TEXTES_TROC = gele({
+  // (lot I4c) « Pas de contact avec Lichen », en tête de la feuille (forme d'avant : « pas de contact », en seconde ligne)
+  choixDonne: 'Quel nutriment donnes-tu ?', pasDeContact: souche => `Pas de contact avec ${nomSouche(souche)}`,
+  montant: k1 => `Tu donnes ${lettre(k1)} : combien ?`,
+  choixDemande: (x, k1) => `Tu donnes ${x} ${lettre(k1)} : que demandes-tu ?`,
+  apercu: (x, k1, y, k2) => `Tu donnes ${x} ${lettre(k1)}, tu reçois ${y === null ? '…' : y} ${lettre(k2)}`,
+  fait: (x, k1, y, k2) => `Tu as donné ${x} ${lettre(k1)}, tu as reçu ${y} ${lettre(k2)}`,
+  avant: (y, k2) => `avant : ${y} ${lettre(k2)}`,
+  tresorDonne: tresor => `à toi ${entier(tresor)}`, besoinRivale: v => `elle ${BESOINS_RIVALE[v] ?? BESOINS_RIVALE[0]}`,
+  tresorRivale: t => `à elle ${entier(t)} S`,
+});
+/**
+ * La feuille de Troc (§ 3.2) : `f` la feuille du contrôle (etape, k1, montant, k2, y, avant, issue), `souche`, `contact`
+ * (faux : « pas de contact » aux étapes 1 à 3), `yApercu` (le y du champ 45 pour ce Troc, null en calcul), `raison` (le
+ * refus prévu du champ 45, 0 sans), `humeurFantome` (champ 31, AF_HUMEUR), `humeur` (l'Humeur de la rivale, champ 23),
+ * `besoins` (champ 39).
+ */
+export function feuilleTroc(f, { souche = 2, contact = true, yApercu = null, raison = 0, humeurFantome = 0, humeur = 0, besoins = [] } = {}) {
+  const T = TEXTES_TROC, e = f.etape;
+  // (lot I4c, décision 141 d ; U1-13) la question ou l'issue d'abord (la ligne en mots), l'étape ensuite
+  if (e <= 3) {
+    const tete = teteTroc(souche, `étape ${e} sur 5`);
+    const ligne = !contact ? T.pasDeContact(souche) : e === 1 ? T.choixDonne : e === 2 ? T.montant(f.k1) : T.choixDemande(f.montant, f.k1);
+    return { vu: [ligne, tete], pourquoi: e === 1 && besoins.some(v => v >= 0) ? [ligneBesoins(besoins)] : [] };
+  }
+  if (e === 4) {
+    const pourquoi = [`Humeur ${signeEntier(humeurFantome)}`];
+    if (raison !== 0) pourquoi.push(refusPrevu(raison));
+    if (f.avant !== undefined) pourquoi.push(T.avant(f.avant, f.k2));
+    return { vu: [T.apercu(f.montant, f.k1, raison === 0 ? yApercu : null, f.k2), teteTroc(souche, 'étape 4 sur 5')], pourquoi };
+  }
+  if (f.issue === null || f.issue === undefined) return { vu: [T.apercu(f.montant, f.k1, f.y, f.k2), teteTroc(souche, 'envoyé')], pourquoi: [] };
+  if (f.issue.genre === 'troc') return { vu: [T.fait(f.montant, f.k1, f.y, f.k2), teteTroc(souche, 'fait')], pourquoi: [`Humeur ${signeEntier(humeur)}`] };
+  return { vu: [annonceRefus(f.issue.raison), teteTroc(souche, 'refusé')], pourquoi: [] };
+}
+/** La feuille du Tribut (§ 3.1) : « Tribut à Lichen », ton trésor par nutriment en jeu, ses besoins. */
+export function feuilleTribut({ souche = 2, tresors = [], besoins = [] } = {}) {
+  const pourquoi = [`Ton trésor : ${tresors.map((t, k) => `${entier(t)} ${lettre(k)}`).join(' · ')}`];
+  if (besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(besoins));
+  // (lot I4c, décision 141 d) la question d'abord, en mots ; forme d'avant : [`Tribut à ${nom}`, 'Que lui donnes-tu ?']
+  return { vu: [`Que donnes-tu à ${nomSouche(souche)} ?`, `Tribut à ${nomSouche(souche)}`], pourquoi };
+}
+/** Le texte d'un bouton de montant du Tribut : « 40 P ». */
+export const boutonTribut = (x, k) => `${x} ${lettre(k)}`;

@@ -1,0 +1,357 @@
+// PLASMODE v2 — les textes d'Éveil (cahier du J1, § 5) : la page Jour 1, les apartés et les conseils (§ 5.2, § 5.3), les
+// étiquettes de l'écran, les modèles de phrase (addition, trésor, Délié, objectif, verrou, phrase de cause, vitesse) et le
+// contenu des feuilles, de la carte de lecture et des cartes de titre et de fin. Données et fonctions pures, sans DOM ni
+// monde : hud.js et lentilles.js les mettent en page, carnet.js les met en file. Chaque texte passe le relevé du lexique
+// (J1-16) ; la page et les apartés sont la voix du carnet (le laborantin), les conseils celle de l'instinct (tu), sauf les
+// deux gestes du second contrôle du lot C (tache, tenu), dans la voix du carnet.
+// Typographie : apostrophes typographiques (’), signe moins « − », virgule décimale, espace insécable entre les milliers.
+import { CLASSES_STRUCTURE } from '../lecteur-trame.js';
+import { entier, decimal } from './structures.js';
+
+const gele = o => Object.freeze(o);
+
+/** La page Jour 1, sur la carte de titre : son titre et son texte. */
+export const PAGE_JOUR_1 = gele({
+  titre: 'Jour 1',
+  texte: 'Boîte 7, premier jour. Une goutte jaune sur un grain de flocon, quatre autres autour. Elle ne les voit pas encore.',
+});
+/** La page telle que la carte de titre l'écrit : le titre, un retour à la ligne, le texte. */
+export const pageJour1 = () => `${PAGE_JOUR_1.titre}\n${PAGE_JOUR_1.texte}`;
+
+/** Les apartés (voix du carnet), par clé : l'événement qui les fait sortir (finDatee et inerte : les deux lieuPerdu). */
+export const APARTES = gele({
+  gisementRevele: 'Elle a senti un grain avant de le toucher.',
+  coeurRepu: 'Le centre ne grossit plus. Le reste pousse.',
+  coeurAffame: 'Le centre se met en marche vers ce qu’elle mange.',
+  premierTronc: 'Un de ses chemins épaissit. Tout passe par lui.',
+  lieuGagne: 'Trois grains tenus à la fois. Elle ne lâche plus rien.',
+  finDatee: 'Le soir est venu. Elle n’a pas tenu ses grains.',
+  inerte: 'Boîte 7 inerte ce matin. Je réensemence.',
+});
+
+/**
+ * (Décision 94 f du J3, lot I2b) Les lignes de la page, par clé : dites par le carnet du J1 (carnet.js, `evenement`) aux
+ * événements d'interface, qui ne viennent pas de la trame. `filIndisponible` : le fil de la logique ne s'est pas ouvert,
+ * la logique tourne au fil principal (portail.js, décision 12 du J3). Texte : Choix du lot I2b, porté au directeur.
+ */
+export const LIGNES_PAGE = gele({
+  filIndisponible: 'Le calcul reste sur la page : l’image peut ralentir.',
+});
+
+/** Les conseils, par clé : ceux du § 5.3 dans son ordre (voix de l'instinct), puis les deux gestes (voix du carnet). */
+export const CONSEILS = gele({
+  appel: 'Glisse depuis ton corps vers un flocon.',
+  deuxJetons: 'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
+  atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
+  lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
+  lentille: 'Tab ou le bouton Lentille : voir ce que portent les veines.',
+  // les deux gestes des arbitrages du second contrôle du lot C (point 3), dans la voix du carnet (carnet.js : CONSEILS_CARNET)
+  tache: 'Plus un flocon net de libre. Une tache, ça s’appelle aussi.',
+  tenu: 'Ce flocon est déjà tenu. L’épingle peut aller ailleurs.',
+});
+
+/** Les étiquettes fixes de l'écran : boutons, titres des feuilles, états du cœur, question du remplacement. */
+export const ETIQUETTES = gele({
+  coeurRepu: 'Cœur repu', coeurAffame: 'Cœur affamé', lever: 'Lever', temps: 'Temps', lentille: 'Lentille', flux: 'Flux',
+  commencer: 'Commencer', continuer: 'Continuer', rejouer: 'Rejouer', fermer: 'Fermer', question: 'Remplacer quelle épingle ?',
+  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'jeton libre dans 1 pouls', repu: 'repu', pause: 'pause',
+  plus: '+', moins: '−', aucuneLentille: 'aucune',
+  // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
+  jeu: 'PLASMODE', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
+  jetonLibre: 'jeton libre', jetonPris: 'jeton pris', jetonVerrouille: 'jeton verrouillé', reprendre: 'reprendre',
+});
+
+/** Les calibres d'une veine, d'après son D (seuils des tronçons, § 3.5) : capillaire < 16, veine < 100, tronc < 900. */
+export const CALIBRES = gele(['capillaire', 'veine', 'tronc', 'artère']);
+/** Le calibre (rang dans CALIBRES) d'un D. */
+export const calibreDe = D => (D < 16 ? 0 : D < 100 ? 1 : D < 900 ? 2 : 3);
+const DANS = ['dans un capillaire', 'dans une veine', 'dans un tronc', 'dans une artère'];
+
+/** Les classes d'une tache ou d'un flocon (champ 8 ; matière de départ < 200, < 1 000, ≥ 1 000). */
+export const CLASSES = gele(['petite', 'moyenne', 'riche']);
+/** La classe d'un gisement d'après sa matière de départ. */
+export const classeDe = total => (total < 200 ? 0 : total < 1000 ? 1 : 2);
+
+/** La feuille du bilan : les termes de l'addition, les 8 lignes du champ 18 (§ 5.1), et ses deux compteurs. */
+export const BILAN = gele({
+  termes: gele(['Revenu', 'Entretien', 'Pertes', 'Échanges', 'Surplus']),
+  lignes: gele(['extraction des gisements', 'détritus repris', 'entretien du tissu et des veines', 'pompe', 'part non recyclée',
+    'autodigestion et famine', 'trop-plein au-delà du Lobe gras', 'vers le sol']),
+  ecart: 'écart', arrondi: 'arrondi',
+});
+
+/** Les issues de la carte de fin, par cause (etatPartie(partie).cause). */
+export const ISSUES = gele({ objectif: 'Objectif tenu', finDatee: 'Fin datée', plusDeCellule: 'Plus de cellule', plusDeCoeur: 'Plus de cœur' });
+
+/** Les noms des structures (lexique), par classe (CLASSES_STRUCTURE). */
+export const NOMS_STRUCTURES = gele({
+  tronc: 'Tronc', artere: 'Artère', delta: 'Delta', eventail: 'Éventail', boucle: 'Boucle', anneau: 'Anneau', pont: 'Pont',
+  charniere: 'Charnière', carrefour: 'Plexus', amas: 'Plexus', bouture: 'Fragment', lambeau: 'Fragment', avancee: 'Avancée',
+  fourche: 'Fourche', etoile: 'Étoile', empreinte: 'Empreinte', isthme: 'Isthme',
+});
+/** Le nom d'une structure d'après son type (t) et sa classe (c) du champ 15 ; une classe inconnue prend la première. */
+export function nomStructure(t, c) {
+  const classes = CLASSES_STRUCTURE[t];
+  if (!classes) return '';
+  return NOMS_STRUCTURES[classes[c] ?? classes[0]];
+}
+
+// ---------------------------------------------------------------- nombres et durées
+
+/** L'arrondi de l'addition : signe(x)·plancher(|x| + 0,5). */
+export const rnd = x => (x < 0 ? -Math.floor(-x + 0.5) : Math.floor(x + 0.5));
+const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
+/** Une durée en tics, en m:ss (10 tics par seconde ; secondes entières, par défaut). */
+export function duree(tics) {
+  const s = Math.max(0, Math.floor((Number.isFinite(tics) ? tics : 0) / 10));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------- le bandeau
+
+/** L'addition du pouls, en entiers (chaque terme arrondi par rnd ; le surplus est leur somme) : « + 74 − 60 − 12 ± 0 = + 2 ». */
+export function addition({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) {
+  const t = [revenu, entretien, pertes, echanges].map(rnd);
+  return `${t.map(signe).join(' ')} = ${signe(t[0] + t[1] + t[2] + t[3])}`;
+}
+/** L'addition raccourcie du portrait : le revenu, la somme des trois autres termes, le surplus : « + 15 − 2 = + 13 ». */
+export function additionCourte({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) {
+  const r = rnd(revenu), autres = rnd(entretien) + rnd(pertes) + rnd(echanges);
+  return `${signe(r)} ${signe(autres)} = ${signe(r + autres)}`;
+}
+/** Le trésor sur son plafond : « 60 / 60 S ». */
+export const tresor = (t, plafond) => `${entier(t)} / ${entier(plafond)} S`;
+/** La ligne Délié : « Délié : 2 corps déliés, −14 S » (x : les pertes des corps déliés sur le dernier pouls). */
+// des pertes arrondies à zéro s'écrivent « ± 0 S », comme un terme nul de l'addition, jamais « −0 S »
+export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
+// (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
+// l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
+/** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */
+export const surplusPouls = n => `${signe(rnd(n))} S par pouls`;
+/** L'addition du pouls sans son total (le surplus est en tête du panneau) : « + 28 − 16 − 3 ± 0 ». */
+export const additionTermes = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => [revenu, entretien, pertes, echanges].map(x => signe(rnd(x))).join(' ');
+/**
+ * (Lot U1e, décision 138 c) L'addition nommée du panneau Économie de l'acte I, sur deux lignes : « Revenu + 28 ·
+ * Entretien − 16 », puis « Pertes − 3 · Échanges ± 0 » (le relecteur lisait « + 12 − 12 − 1 ± 0 » sans savoir ce que
+ * mesure chaque terme). Les noms sont ceux de la feuille du bilan (BILAN.termes).
+ */
+export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => {
+  const t = (k, x) => `${BILAN.termes[k]} ${signe(rnd(x))}`;
+  return `${t(0, revenu)} · ${t(1, entretien)}\n${t(2, pertes)} · ${t(3, echanges)}`;
+};
+/** Le trésor nommé : « Trésor 15 / 15 S ». */
+export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
+/** Les jetons libres nommés : « Appels libres : 2 ». */
+export const appelsLibres = n => `Appels libres : ${entier(n)}`;
+/** La puce Délié : « 1 corps délié · −9 S par pouls » (x : les pertes des corps déliés sur le dernier pouls). */
+/**
+ * (Lot U1b, U1-8 ; audit-design.md D4, L2, maquette detour-3-flux-joueur-1400) La légende de chaque lentille de l'acte I,
+ * par son index (1 : Flux, 2 : Solidité) : `{ titre, ligne, rangs: [[échantillon, sens]], repli }` ; repli : la ligne
+ * seule de la légende repliée. Les échantillons sont ceux de la maquette (des plaques d'exemple, pas des chiffres lus).
+ */
+export const LEGENDES_LENTILLE = gele({
+  1: gele({ titre: 'Lentille Flux', ligne: 'Ce que portent tes veines', repli: 'Flux',
+    rangs: gele([gele(['1 256 S', 'ce qui reste dans un flocon']), gele(['3', 'S par pouls dans la veine']), gele(['+ 28 S', 'Revenu du dernier pouls, sous le cœur'])]) }),
+  2: gele({ titre: 'Lentille Solidité', ligne: 'Ce qui tombe si on coupe ici', repli: 'Solidité', rangs: gele([]) }),
+});
+export const delieEtat = (n, x) => `${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
+/**
+ * L'objectif abrégé d'Éveil, sur deux lignes de 40 caractères au plus en tout : « Flocons tenus 1/3 », puis
+ * « hors le premier · 8:00 » (le temps restant avant la fin datée).
+ */
+export const objectifAbrege = ({ progres = 0, cible = 0, resteTics = 0 } = {}) => [`Flocons tenus ${entier(progres)}/${entier(cible)}`, `hors le premier · ${duree(resteTics)}`];
+/** (Lot U1a, U1-2 ; audit § 5, U1-2) Le panneau Objectif d'Éveil : « Tiens 3 flocons à la fois » / « hors le premier ». */
+export const objectifPanneau = n => ({ but: `Tiens ${entier(n)} flocons à la fois`, condition: 'hors le premier' });
+/** « Flocons tenus : 1 sur 3 », l'étape du panneau d'Éveil. */
+export const etapeFlocons = (p, n) => `Flocons tenus : ${entier(p)} sur ${entier(n)}`;
+/** Le décompte du verrou d'un jeton : « jeton libre dans 1 pouls » au retrait, puis les secondes qui restent. */
+/** Avant la fin du premier pouls (tic 59), l'addition n'existe pas encore : « Premier pouls dans 0:04 ». */
+export const attentePouls = tic => `Premier pouls dans ${duree(10 * Math.ceil(Math.max(0, 59 - tic) / 10))}`;
+export function decompteVerrou(tics) {
+  if (tics >= 60) return ETIQUETTES.annonceVerrou;
+  const s = Math.max(0, Math.ceil(tics / 10));
+  return `jeton libre dans 0:${String(s).padStart(2, '0')}`;
+}
+/** (Lot U1e, décision 138 c) Le mot du bouton du temps à la vitesse 0 (le banc) sous u1 : sa vitesse, pas « pause ». */
+export const VITESSE_NULLE = '× 0';
+/** La vitesse du bouton Temps : « × 4 », et la vitesse effective quand elle s'écarte de plus de 5 % : « × 4 → × 2,6 ». */
+export function vitesse(choisie, effective) {
+  if (!(choisie > 0)) return ETIQUETTES.pause;
+  const v = x => `× ${decimal(x)}`;
+  return effective === null || effective === undefined ? v(choisie) : `${v(choisie)} → ${v(effective)}`;
+}
+
+/**
+ * La feuille du bilan (§ 5.1, toucher l'addition) : `bilan` = { revenu, entretien, pertes, echanges, surplus, arrondi,
+ * ecart } (champ 12, bloc S), `lignes` = L0 à L7 (champ 18, bloc S). Vu : les quatre termes et le surplus, en entiers,
+ * chaque terme suivi de ses lignes au dixième de S ; Pourquoi : les compteurs « écart » et « arrondi » ; aucun bouton.
+ */
+export function feuilleBilan({ revenu = 0, entretien = 0, pertes = 0, echanges = 0, surplus = 0, arrondi = 0, ecart = 0 } = {}, lignes = []) {
+  const L = k => `· ${BILAN.lignes[k]} ${dixieme(lignes[k] ?? 0)} S`, terme = (k, v) => `${BILAN.termes[k]} ${signe(rnd(v))} S`;
+  return {
+    vu: [terme(0, revenu), L(0), L(1), terme(1, entretien), L(2), L(3), terme(2, pertes), L(4), L(5), L(6), L(7), terme(3, echanges), terme(4, surplus)],
+    pourquoi: [`${BILAN.ecart} ${dixieme(ecart)} S`, `${BILAN.arrondi} ${dixieme(arrondi)} S`],
+    decision: null,
+  };
+}
+/** Une valeur au dixième, toujours avec sa décimale, signe moins typographique : « −57,2 », « 0,0 ». */
+export function dixieme(x) {
+  const n = Math.round((Number.isFinite(x) ? x : 0) * 10), a = Math.abs(n);
+  return `${n < 0 ? '−' : ''}${entier(Math.floor(a / 10))},${a % 10}`;
+}
+
+// ---------------------------------------------------------------- la lentille Flux
+
+/** Le débit d'un tronçon épais, en S par pouls, en entier. */
+export const etiquetteDebit = debit => entier(debit);
+/** Le reste d'un gisement révélé, écrit sur son centre. */
+export const etiquetteReste = reste => `${entier(reste)} S`;
+/** Le Revenu du dernier pouls près du cœur, suivi de « repu » tant que le cœur l'est. */
+export const etiquetteRevenu = (revenu, repu) => `${signe(rnd(revenu))} S${repu ? ` ${ETIQUETTES.repu}` : ''}`;
+
+// ---------------------------------------------------------------- les feuilles et les cartes
+
+/**
+ * La phrase de cause d'une structure (§ 5.6) : `{ source: 'flocon' | 'corps', pas, calibre }` (pas : de la puce à l'arête
+ * qui freine ; calibre : rang dans CALIBRES) ; null : aucun flux n'entre.
+ */
+export function phraseCause(cause) {
+  if (!cause) return 'Aucun débit n’entre dans sa puce.';
+  const d = Math.max(0, Math.round(cause.pas));
+  return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il freine le plus à ${d} cellule${d > 1 ? 's' : ''} en amont, ${DANS[cause.calibre] ?? DANS[0]}.`;
+}
+/** La distance de ta cellule la plus proche, en cellules (Pourquoi d'un flocon ou d'une tache). */
+export function phraseDistance(d) {
+  if (!(d > 0)) return 'Une de tes cellules y touche.';
+  return `Ta cellule la plus proche est à ${decimal(d)} cellule${d >= 2 ? 's' : ''}.`;
+}
+const cibleEpingle = (cible, classe) => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : 'sol');
+
+/**
+ * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
+ * la question), « Cible 2 : … » (hud.js le garde et n'ajoute que l'âge, qui change chaque seconde).
+ */
+export const debutEpingle = (cible, classe, rang = 0) => `Cible${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe)} · âge `;
+/** La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol', classe, age (tics), leve }` → { vu, pourquoi, decision }. */
+export function feuilleEpingle({ cible = 'sol', classe = 0, age = 0, leve = false } = {}) {
+  return {
+    vu: `${debutEpingle(cible, classe)}${duree(age)}`,
+    pourquoi: leve ? ETIQUETTES.annonceVerrou : 'Son jeton est pris tant qu’elle tient.',
+    decision: leve ? null : ETIQUETTES.lever,
+  };
+}
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus }` (affamé : faim ≥ 3) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0 } = {}) {
+  const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 ? ETIQUETTES.coeurAffame : null;
+  return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`, pourquoi: `Surplus du pouls : ${signe(rnd(surplus))} S`, decision: null };
+}
+/** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
+export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {
+  return {
+    vu: `${nomStructure(t, c)} · longueur ${entier(longueur)} · débit ${debit === null || debit === undefined ? '—' : `${entier(debit)} S par pouls`}`,
+    pourquoi: cause, decision: null,
+  };
+}
+/** La feuille d'un flocon révélé : `{ reste, resteInitial, debit, tenu, distance }` ; aucun bouton. */
+export function feuilleFlocon({ reste = 0, resteInitial = 0, debit = 0, tenu = false, distance = 0 } = {}) {
+  return { vu: `${teteFlocon(classeDe(resteInitial))}${ligneReste(reste)}${queueFlocon(debit, tenu)}`, pourquoi: phraseDistance(distance), decision: null };
+}
+// Le Vu d'un flocon en trois morceaux (hud.js garde chacun par sa valeur : le reste change presque à chaque trame) :
+// « Flocon de classe moyenne · », « reste 104 S », « · débit 11 S par pouls · tenu ».
+/** Le début du Vu d'un flocon, d'après sa classe (rang dans CLASSES). */
+export const teteFlocon = classe => `Flocon de classe ${CLASSES[classe] ?? CLASSES[0]} · `;
+/** La fin du Vu d'un flocon : son débit du dernier pouls et s'il est tenu. */
+export const queueFlocon = (debit, tenu) => ` · débit ${entier(debit)} S par pouls · ${tenu ? 'tenu' : 'pas tenu'}`;
+/** La feuille d'une tache : `{ classe, distance }` ; aucun bouton. */
+export const feuilleTache = ({ classe = 0, distance = 0 } = {}) => ({ vu: `Tache ${CLASSES[classe] ?? CLASSES[0]} · reste caché`, pourquoi: phraseDistance(distance), decision: null });
+
+/**
+ * La carte de lecture d'une cellule (§ 5.5) : `{ biomasse (m), concentration (φ_S), stock (res_S), calibre (−1 : aucune
+ * arête), debit (S par pouls), reste (null : aucun gisement), cache (sur une tache) }` → ses lignes.
+ */
+export function carteLecture({ biomasse = 0, concentration = 0, stock = 0, calibre = -1, debit = 0, reste = null, cache = false } = {}) {
+  const lignes = [ligneBiomasse(biomasse), ligneConcentration(concentration), ligneStock(stock), ligneCalibre(calibre, debit)];
+  if (cache) lignes.push(LIGNE_CACHE);
+  else if (reste !== null && reste !== undefined) lignes.push(ligneReste(reste));
+  return lignes;
+}
+// Les lignes de la carte de lecture, une à une (hud.js les garde par la valeur qu'elles affichent : troisième contrôle du
+// lot C, arbitrage 2 du 08/12 à 3 h 30).
+/** « biomasse 63 % » (m, en part de la pleine biomasse). */
+export const ligneBiomasse = m => `biomasse ${entier(100 * m)} %`;
+/** « concentration 0,41 » (φ_S, deux décimales). */
+export const ligneConcentration = c => `concentration ${(Math.round(c * 100) / 100).toFixed(2).replace('.', ',')}`;
+/** « Stock 2,3 S » (res_S, une décimale). */
+export const ligneStock = s => `Stock ${decimal(s)} S`;
+/** « calibre veine · débit 0,7 S par pouls » (calibre : rang dans CALIBRES ; −1 : aucune arête). */
+export const ligneCalibre = (calibre, debit) => (calibre >= 0 ? `${teteCalibre(calibre)}${queueCalibre(debit)}` : 'calibre — · débit —');
+/** Le début de la ligne du calibre : « calibre veine · débit ». */
+export const teteCalibre = calibre => `calibre ${CALIBRES[calibre]} · débit `;
+/** La fin de la ligne du calibre : « 0,7 S par pouls ». */
+export const queueCalibre = debit => `${decimal(debit)} S par pouls`;
+/** « reste 299 S » (le reste d'un flocon révélé sous la cellule). */
+export const ligneReste = r => `reste ${entier(r)} S`;
+/** La ligne d'une tache : son reste est caché. */
+export const LIGNE_CACHE = 'reste caché';
+
+// (Lot U1d, U1-13 ; audit M2, maquettes) La carte de lecture sous la grammaire u1 : une ligne en mots d'abord (16 px), puis
+// les chiffres (14 px), sans mot du moteur (« concentration », « calibre ») ; chaque chiffre est celui de la carte d'avant,
+// lu dans la trame. Flocon : « Flocon moyen, tenu : 668 S restent », « 8 S par pouls », la distance ; tache : « Tache
+// moyenne : son reste est caché », la distance ; cellule : « Veine de ton corps », son débit, son Stock, sa biomasse.
+/** Les classes d'un flocon, au masculin (« Flocon moyen ») : CLASSES est au féminin (« de classe moyenne »). */
+export const CLASSES_FLOCON = Object.freeze(['petit', 'moyen', 'riche']);
+/** Le début de la ligne en mots d'un flocon : « Flocon moyen, tenu : ». */
+export const teteMotsFlocon = (classe, tenu) => `Flocon ${CLASSES_FLOCON[classe] ?? CLASSES_FLOCON[0]}, ${tenu ? 'tenu' : 'pas tenu'} : `;
+/** La fin de la ligne en mots d'un flocon : « 668 S restent ». */
+export const resteMots = r => `${entier(r)} S restent`;
+/** Le débit d'un flocon au dernier pouls : « 8 S par pouls ». */
+export const debitFlocon = d => `${entier(d)} S par pouls`;
+/** La ligne en mots d'une tache : « Tache moyenne : son reste est caché ». */
+export const motsTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : son reste est caché`;
+// la ligne en mots d'une cellule, d'après sa veine la plus forte (rang dans CALIBRES) ; sans veine, son tissu, ou rien
+const MOTS_CELLULE = Object.freeze(['Capillaire de ton corps', 'Veine de ton corps', 'Tronc de ton corps', 'Artère de ton corps']);
+/** La ligne en mots d'une cellule : « Veine de ton corps » ; « Tissu de ton corps » sans veine ; « Hors de ton corps ». */
+export const motsCellule = (calibre, biomasse) => (calibre >= 0 ? MOTS_CELLULE[calibre] ?? MOTS_CELLULE[0] : biomasse > 0 ? 'Tissu de ton corps' : 'Hors de ton corps');
+/**
+ * (U1-13) La carte de lecture sous u1 : les mêmes grandeurs que carteLecture (et le Vu et le Pourquoi d'un flocon ou d'une
+ * tache), la ligne en mots d'abord ; `flocon` : `{ reste, resteInitial, debit, tenu, distance }` ou null ; `tache` :
+ * `{ classe, distance }` ou null.
+ */
+export function carteLectureU1({ biomasse = 0, stock = 0, calibre = -1, debit = 0, flocon = null, tache = null } = {}) {
+  if (flocon) return [teteMotsFlocon(classeDe(flocon.resteInitial), flocon.tenu) + resteMots(flocon.reste), debitFlocon(flocon.debit), phraseDistance(flocon.distance)];
+  if (tache) return [motsTache(tache.classe), phraseDistance(tache.distance)];
+  const l = [motsCellule(calibre, biomasse)];
+  if (calibre >= 0) l.push(queueCalibre(debit));
+  l.push(ligneStock(stock), ligneBiomasse(biomasse));
+  return l;
+}
+/**
+ * (U1-13) La phrase de cause d'une structure sous u1, sans « en amont » : « Le débit vient d'un flocon ; il ralentit
+ * surtout à 12 cellules d'ici, côté flocon, dans un tronc. »
+ */
+export function phraseCauseU1(cause) {
+  if (!cause) return phraseCause(null);
+  const d = Math.max(0, Math.round(cause.pas)), cote = cause.source === 'flocon' ? 'flocon' : 'cœur';
+  return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
+}
+
+/** La flèche du cœur affamé (§ 1, 4) : « Cœur affamé → flocon » vers un flocon révélé, « Cœur affamé » ailleurs. */
+export const etiquetteFaim = versFlocon => (versFlocon ? `${ETIQUETTES.coeurAffame} → flocon` : ETIQUETTES.coeurAffame);
+/** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
+export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
+
+/** La carte de titre : la page Jour 1 et ses boutons ([Continuer] seulement s'il y a une sauvegarde). */
+export const carteTitre = ({ sauvegarde = false } = {}) => ({ page: pageJour1(), boutons: sauvegarde ? [ETIQUETTES.continuer, ETIQUETTES.commencer] : [ETIQUETTES.commencer] });
+// Les flocons tenus de la carte de fin : le progrès de l'objectif sur sa cible, « Flocons tenus 2/3 » (vue-ecran.js,
+// floconsFin). Le progrès peut sauter la cible à une même évaluation (deux flocons tenus ensemble) : il est borné à elle,
+// jamais « 4/3 ».
+const flocons = (tenus, cible) => `Flocons tenus ${entier(Math.min(tenus, cible))}/${entier(cible)}`;
+/** La carte de fin (§ 5.7) : `{ cause, tics, pic, tenus, cible }` → { titre, lignes, bouton }. */
+export function carteFin({ cause = 'finDatee', tics = 0, pic = 0, tenus = 0, cible = 0 } = {}) {
+  return {
+    titre: ISSUES[cause] ?? ISSUES.finDatee,
+    lignes: [`Durée ${duree(tics)}`, `Pic de cellules : ${entier(pic)}`, flocons(tenus, cible)],
+    bouton: ETIQUETTES.rejouer,
+  };
+}
