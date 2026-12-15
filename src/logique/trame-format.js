@@ -189,10 +189,10 @@ export const FA_MEURT = 1, FA_TOMBE = 2, FA_REGION = 4, FA_APERCU_DECALAGE = 3;
 export const SO_NUMERO = 0, SO_SOUCHE = 1, SO_PERIODE = 2, SO_PHASE = 3, SO_ALLELES = 4, SO_HUMEUR = 5, SO_ETAT = 6, SO_CELLULES = 7,
   SO_MATIERE = 8, SO_TRESOR = 9, SO_LARGEUR = 10, SO_LIGNES = 4;
 export const SOUCHE_JOUEUR = 1, SOUCHE_AZUR = 2;
-/** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci ; bit 4 fusionnée dans le joueur
- * (lot R8 du J3, partie 2 § 5.4) ; bit 5 sous Pacte avec le joueur (lot R7). */
 /** (lot E3, décision 106 c) Premier bit des greffes portées dans SO_ALLELES : case 0 aux bits 12-15, case 1 aux bits 16-19. */
 export const SO_GREFFES = 12;
+/** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci ; bit 4 fusionnée dans le joueur
+ * (lot R8 du J3, partie 2 § 5.4) ; bit 5 sous Pacte avec le joueur (lot R7). */
 export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8, SO_FUSIONNEE = 16, SO_PACTE = 32;
 /** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). */
 export const IA_ORG = 0, IA_GENRE = 1, IA_X = 2, IA_Y = 3, IA_CIBLE = 4, IA_T_EFFET = 5, IA_LARGEUR = 6, IA_LIGNES = 24;

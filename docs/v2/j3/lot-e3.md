@@ -34,7 +34,7 @@ disant où »).
 | 1ee73b4 | registre | ligne E3 de budget.md (projection écrite avant toute mesure, décision 76 i) |
 | 990f280 | essais | 97 (d) : aller-retour du bloc v2 ; bloc v1 relu ; 136 : fusionFaite portée ; 106 (c) : champ 23 ; J3-63 (7) refondu (taille de la version 1 citée) ; vus en échec, 5 sur 16 |
 | 1cb1fd5 | essai | « décision 97 (d) » corrigé : la campagne du rang 4 créée par creerCampagne (une copie `{ ...c }` perdait ses lieux, propriété non énumérable) ; toujours 5 échecs sur 16 sans le code |
-| fcc838c | essai | la page relit un bloc de l'acte II de version 1 (tests/page-acte2.test.mjs) ; vu en échec |
+| fcc838c | essai | la page relit un bloc de l'acte II de version 1 (tests/page-acte2.test.mjs) ; vu en échec avec campagne.js de la version 2 seul (relevé corrigé au lot E3b, n1 de contre-e3.md) |
 | 10889f0 | code | campagne.js (version 2, version 1 relue), page.js, partie.js (fusionFaite), trame-format.js (SO_GREFFES), trame.js (champ 23), vue-ecran.js (greffesPortees) ; trame.md, modele.md |
 | a158b60 | essai | 120 (f) : vouer une carte dont la notion est fermée, refus « notion fermée » (tests/organes.test.mjs) ; vu en échec |
 | 2084b30 | code | 120 (f) : vouerSite reçoit notionOuverte (vouer.js, commandes.js) |
@@ -56,8 +56,9 @@ Après eux viennent le commit de ce rapport et des registres (taches.md E3-1, bu
 
   Après la correction 1cb1fd5, le code mis de côté (`git stash -- src`), le résultat reste `# pass 11`, `# fail 5`.
 - **fcc838c** (`node --test tests/page-acte2.test.mjs`) : `not ok 7 - E3, décision 97 (d) : creerSeance({ bloc }) relit
-  un bloc de l'acte II de la version 1…`, `error: 'campagne : rang 8 dans le bloc (0 à 4)'`. Sans le code, la page
-  lisait les 72 octets comme un bloc du J2.
+  un bloc de l'acte II de la version 1…`, `error: 'campagne : rang 8 dans le bloc (0 à 4)'`. Relevé corrigé au lot E3b
+  (n1 de contre-e3.md) : cet échec est vu avec le campagne.js de la version 2 seul (celui de 10889f0, sans page.js) ;
+  à fcc838c tel quel, l'essai passe (7 sur 7), car le bloc de la séance fait déjà 72 octets à la version 1.
 - **a158b60** (`node --test --test-name-pattern='120 \(f\)' tests/organes.test.mjs`) : `not ok 1`. Le refus attendu
   `[['vouer', 'notion fermée', 1]]` donne `[]` : le vœu est accepté.
 - **d36fbe3** : `Error: Cannot find module '…/tools/sondes/mutations-e3.mjs'`, `# fail 1`.
@@ -191,7 +192,7 @@ Voici, pour le lot qui reprendra J3-43, ce que le code fait aujourd'hui.
 |---|---|
 | `node --test tests/glyphes.test.mjs tests/campagne-acte2.test.mjs` (au commit des essais, sans le code) | 11 réussis, 5 en échec |
 | la même, à a97749a | 16 réussis, 0 en échec |
-| `node --test tests/page-acte2.test.mjs` (à fcc838c, sans le code) | 6 réussis, 1 en échec |
+| `node --test tests/page-acte2.test.mjs` (à fcc838c avec le campagne.js de 10889f0 seul, sans page.js ; relevé corrigé au lot E3b, n1 de contre-e3.md : à fcc838c tel quel, 7 réussis) | 6 réussis, 1 en échec |
 | la même, à a97749a | 7 réussis, 0 en échec |
 | `node --test --test-name-pattern='120 \(f\)' tests/organes.test.mjs` (à a158b60) | 0 réussi, 1 en échec |
 | `node --test tests/organes.test.mjs tests/refus-acte2.test.mjs tests/organes-e4b.test.mjs` (premier essai de code, non commis, § 1.6) | 25 réussis, 2 en échec |
