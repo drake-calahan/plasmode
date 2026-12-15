@@ -49,7 +49,9 @@ test('J3-91/J3-92 (Troc) : rivale, [Troc], k1, x, k2, [Confirmer] — 6 touchers
   assert.deepEqual(b.lances, [TROC]);
   assert.equal(b.feuille().etape, 4);
   // T4 : [Confirmer] attend l'aperçu de ce Troc au champ 45
-  assert.equal(b.bouton('confirmer'), false, '[Confirmer] refusé sans aperçu (y inconnu)');
+  // (correction avant le code : le toucher refusé n'est pas compté dans les 6 ; forme d'avant : « b.bouton('confirmer') »,
+  // qui le comptait)
+  assert.equal(b.ctl.bouton('confirmer'), false, '[Confirmer] refusé sans aperçu (y inconnu)');
   b.trame(APERCU(7));
   assert.ok(b.bouton('confirmer'), '[Confirmer]');
   assert.deepEqual(b.soumis, [{ ...TROC, y: 7 }], 'la commande avec y');
@@ -262,7 +264,8 @@ test('J3-91/J3-92 (Tribut, Pacte, Fusionner) : rivale, l\'acte (Tribut : le mont
     const c = { type: 'traiter', cible: 2, acte };
     assert.deepEqual(b.ctl.etat().fantome, c);
     b.trame({ j3: { apercuActe: [F.COMMANDES.traiter, 2, 0, 0, 0, 0, 0, acte === 'pacte' ? 28 : 26] } });
-    assert.equal(b.bouton('confirmer'), false, `${acte} : refus prévu, [Confirmer] grisé`);
+    // (correction avant le code : le toucher refusé n'est pas compté dans les 3 ; forme d'avant : « b.bouton('confirmer') »)
+    assert.equal(b.ctl.bouton('confirmer'), false, `${acte} : refus prévu, [Confirmer] grisé`);
     b.trame({ j3: { apercuActe: [F.COMMANDES.traiter, 2, 0, 0, 0, 0, 0, 0] } });
     assert.ok(b.bouton('confirmer'));
     assert.deepEqual(b.soumis, [c]); assert.equal(b.touchers(), 3);
