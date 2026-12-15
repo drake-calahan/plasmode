@@ -13,8 +13,10 @@
 // R9c, n1 de contre-r9b.md : l'en-tête d'avant ne nommait pas ce Choix, alors en attente.) La lecture d'arène est autre :
 // J3-35 reste tel qu'écrit (une graine sans raid y compte comme échec dans les deux bras, décision 139 b).
 // (Lot R9c, n2 de contre-r9b.md : l'en-tête d'avant disait « le second chemin ôte le Pont du squelette du joueur : plus
-// rien à viser ». C'est faux : avec la parade complète, le candidat raid existe toujours (le couloir sud reste un Pont
-// visible qui isole un gisement), mais sa valeur tombe sous celle du meilleur Appel d'étendue, et Carmin ne raide pas.)
+// rien à viser ». Au code de R9b, c'était faux : avec la parade complète, le candidat raid existait toujours, sa valeur
+// sous celle du meilleur Appel d'étendue ; mais il n'existait que parce que le cœur du joueur, affamé, s'était posé dans
+// l'anneau du Pont (n4). Sur la scène corrigée par la décision 139 (c), le cœur reste dans la salle ouest, et, avec la
+// parade complète, aucun Pont n'isole plus de gisement : Carmin n'a pas de candidat raid (sonde raid-tenue-r9b).)
 // Et la scène tient ce qu'elle dit : avec la parade complète, le second chemin a, au tic de ce verdict, au moins 90 % de
 // ses cellules du tic 0.
 import test from 'node:test';

@@ -1740,7 +1740,10 @@ test('fumée : tools/sondes/raid-tenue-r9b.mjs (lot R9b) rend, à la graine 1, l
   assert.deepEqual([a.graine, a.parade, a.tenu, c.parade], [1, 'aucune', true, 'complete']);
   assert.ok(a.cellules0 > 0 && a.cellules600 >= 0.9 * a.cellules0, JSON.stringify(a));
   assert.equal(a.sousFaim200, 0);
-  assert.ok(Number.isFinite(a.uRaid) && Number.isFinite(c.uRaid) && a.uRaid > a.uAutre && c.uRaid < c.uAutre, JSON.stringify([a, c]));
+  // (refondu au lot R9c, décision 139 (c) : sur la scène tenue corrigée, le cœur du joueur n'est plus dans l'anneau du Pont,
+  // et, avec la parade complète, plus aucun Pont n'isole de gisement : Carmin n'a pas de candidat raid (uRaid null). Forme
+  // d'avant : « Number.isFinite(a.uRaid) && Number.isFinite(c.uRaid) && a.uRaid > a.uAutre && c.uRaid < c.uAutre ».)
+  assert.ok(Number.isFinite(a.uRaid) && a.uRaid > a.uAutre && (c.uRaid === null || (Number.isFinite(c.uRaid) && c.uRaid < c.uAutre)) && Number.isFinite(c.uAutre), JSON.stringify([a, c]));
   assert.match(a.coeur602, /^\(\d+, \d+\)$/);
   const b = lignesJson(noeud(['tools/sondes/raid-tenue-r9b.mjs', '--graines', '1-1', '--json'], { timeout: 300000 }))[0];
   assert.ok(b.tenu === false && b.cellules600 < 0.7 * b.cellules0 && b.sousFaim200 === 0 && b.sousMort200 > 0, JSON.stringify(b));
