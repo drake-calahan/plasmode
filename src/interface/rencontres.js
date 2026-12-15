@@ -24,7 +24,7 @@ import {
   AN_GENRE, AN_T_EFFET, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, TYPES_STRUCTURE, typeDeCode, VIDE,
 } from './lecteur-trame.js';
 import { BULLES_TEXTES, BULLES_OBJECTIF } from './textes/acte1.js';
-import { celluleAzur } from './vue-ecran.js';
+import { celluleAzur, celluleDeliee } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
@@ -112,15 +112,28 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
       if (C[b + CO_X] === VIDE) continue;
       if ((C[b + CO_REPU] & 1) === 1) {
         const a = ancres[K.repu];
-        if (poussee && libre(K.repu)) { a.x = C[b + CO_X]; a.y = C[b + CO_Y]; declencher(K.repu); }
+        // (lot U1e, décision 138 c) sur ton épingle s'il y en a une (la bulle y montre [Poussée]), sinon sur le cœur
+        if (poussee && libre(K.repu)) {
+          a.x = C[b + CO_X]; a.y = C[b + CO_Y]; a.valeur = 0;
+          if (re >= 0) { const E = vue.epingles, c = re * EP_LARGEUR; a.x = E[c + EP_X]; a.y = E[c + EP_Y]; a.valeur = 1; }
+          declencher(K.repu);
+        }
         break;
       }
     }
     // le Délié qui coûte
     const cout = Math.round(Math.abs(vue.delieX || 0));
     if (vue.delieN >= 1 && cout > 0 && (libre(K.delie) || courante === K.delie)) {
-      ancres[K.delie].valeur = cout;
-      if (libre(K.delie)) declencher(K.delie);
+      // (lot U1e, décision 138 c) la part séparée, cherchée une fois au déclenchement : la bulle s'y pose (valeur
+      // négative : le coût, la part trouvée) ; sinon, sous l'Économie comme avant
+      const a = ancres[K.delie];
+      if (libre(K.delie)) {
+        const i = celluleDeliee(vue);
+        a.numero = i;
+        if (i >= 0) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; }
+        declencher(K.delie);
+      }
+      a.valeur = a.numero >= 0 ? -cout : cout;
     }
     // la puce Pont
     const S = vue.structures;
@@ -190,7 +203,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
       if (courante < 0) return null;
       const id = BULLES[courante], t = BULLES_TEXTES[id], a = ancres[courante], o = sortie;
       o.id = id; o.titre = id === 'objectif' ? titreObjectif : t.titre; o.texte = texteDe(courante); texteVu = o.texte;
-      if (id === 'delie') { o.ancre.genre = 'place'; o.ancre.place = 'economie'; o.ancre.x = 0; o.ancre.y = 0; }
+      if (id === 'delie' && a.numero < 0) { o.ancre.genre = 'place'; o.ancre.place = 'economie'; o.ancre.x = 0; o.ancre.y = 0; }
       else { o.ancre.genre = 'monde'; o.ancre.place = null; o.ancre.x = a.x; o.ancre.y = a.y; }
       return o;
     },

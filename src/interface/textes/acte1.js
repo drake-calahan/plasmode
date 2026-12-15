@@ -38,7 +38,10 @@ export const BOUTONS = gele({
 // (« × 1 », « pause »), écrite par vitesse() de textes/eveil.js ; le bouton Pause en pause montre le signe ▶ (reprendre).
 export const SIGNES_BOUTONS = gele({
   lentille: gele(['◎', 'Lentille']), plus: gele(['⊕', 'Zoom']), moins: gele(['⊖', 'Zoom']), pause: gele(['❚❚', 'Pause']),
-  reprendre: gele(['▶', 'Pause']), vitesse: gele(['▶', '']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
+  // (lot U1e, décision 138 c : le relecteur lisait « ❚❚ Pause » et « ▶ pause », deux boutons du temps au même signe) en
+  // pause, le bouton Pause dit « ▶ Reprendre » ; le bouton du temps porte l'horloge ◷ et sa vitesse. Avant :
+  //   reprendre: gele(['▶', 'Pause']), vitesse: gele(['▶', '']),
+  reprendre: gele(['▶', 'Reprendre']), vitesse: gele(['◷', '']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
 });
 
 /**
@@ -123,7 +126,10 @@ export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 pr�
  */
 export const MOT_OBJECTIF = 'Objectif';
 export const OBJECTIFS_PANNEAU = gele({
-  relie: gele({ but: 'Relie le flocon riche', condition: 'Garde-le relié après 2 prélèvements' }),
+  // (lot U1e, décision 138 c) la condition dit le délai (objectif.duree de detour.json : 900 tics, 1:30 ; une évaluation
+  // tenue suffit, décision 87 b) et `issue` dit ce qu'est un prélèvement et ce qui fait monter son compte (OB_ETAPE : les
+  // prélèvements passés, au tic du scalpel). Avant : condition: 'Garde-le relié après 2 prélèvements'.
+  relie: gele({ but: 'Relie le flocon riche', condition: 'Après chaque prélèvement, relie-le dans la 1:30.', issue: 'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.' }),
   // (lot U1e, décision 138 b) issue : ce qui arrive à 0:00 (la fin datée : le lieu est perdu)
   rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '', issue: 'À 0:00, le lieu est perdu.' }),
   tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
@@ -204,15 +210,24 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
 // chaque acte en phrases, sur sa carte. Les chiffres sont ceux de feuilleTraiter (le décompte au champ 28 ; l'Humeur
 // d'après Épargner, max(h + 3, 3)). « Temps arrêté : choisis » tant que le temps est arrêté (controle.js l'arrête à la merci).
 export const ARRET_CHOISIS = 'Temps arrêté : choisis';
+/** (Lot U1e, décision 138 c) La ligne de la carte de fin de Premier contact qui dit le choix fait (choixAzur, champ 23). */
+export const CHOIX_AZUR = gele({ epargnee: 'Tu as épargné Azur.', devoree: 'Tu as dévoré Azur.', aucune: 'Azur n\'a plus de cellule.' });
 export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
   const nom = nomSouche(souche);
   return {
     titre: `Le cœur ${deSouche(nom)} ne tient plus · ${duree(reste)}`,
+    // (lot U1e, décision 138 c) « de − 10 à + 3 » au lieu de « − 10 → 3 », qui se lisait de deux façons, et ce que fait
+    // l'Humeur (plus haute, plus la rivale épargne ton cœur : sortDuCoeur de rivale.js) ; le laborantin et la Vigilance
+    // expliqués (la Vigilance s'ajoute aux points de l'observateur : son niveau, et son intervention, viennent plus tôt).
+    // Chaque carte tient en 4 lignes (merci-u1 : la feuille dans HAUTEUR_FEUILLE × e). Avant :
+    //   vu: [`${nom} : ${cellules} cellules · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
+    //   devorer: `Toute ${nom} meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu suivant.`,
+    //   epargner: `Humeur ${deSouche(nom)} ${signeEntier(humeur)} → ${Math.max(Math.round(humeur) + 3, 3)}. Tes Morsures sur elle sont levées ; elle reviendra.`,
     vu: [`${nom} : ${cellules} cellules · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
     pourquoi: [],
     effets: {
-      devorer: `Toute ${nom} meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu suivant.`,
-      epargner: `Humeur ${deSouche(nom)} ${signeEntier(humeur)} → ${Math.max(Math.round(humeur) + 3, 3)}. Tes Morsures sur elle sont levées ; elle reviendra.`,
+      devorer: `Toute ${nom} meurt en lysat. Le laborantin qui t'observe le saura : Vigilance + 4, il interviendra plus tôt.`,
+      epargner: `Son Humeur passe de ${signeEntier(humeur)} à ${signeEntier(Math.max(Math.round(humeur) + 3, 3))} : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.`,
     },
   };
 }
@@ -227,8 +242,13 @@ export const BULLES_TEXTES = gele({
   objectif: gele({ titre: '', texte: lieu => BULLES_OBJECTIF[lieu] ?? '' }),
   epingle: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ton Appel : ton corps pousse vers cette épingle.' }),
   menace: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Le scalpel coupera ici dans ${duree(tics)}. Un second chemin autour de la pierre te garde relié.` }),
-  repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle pour une Poussée.' }),
-  delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: cout => `Délié : une part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(cout)} S par pouls.` }),
+  // (lot U1e, décision 138 c) Cœur repu : posée sur ton épingle quand il y en a une (valeur 1), elle dit ce qu'est une
+  // épingle et nomme le bouton de sa feuille ; Délié : posée sur la part séparée quand l'écran la trouve (valeur
+  // négative : le coût, la part montrée), elle dit comment la recoudre. Avant :
+  //   repu: () => 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle pour une Poussée.'
+  //   delie: cout => `Délié : une part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(cout)} S par pouls.`
+  repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: ici => `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. ${ici ? 'Touche cette épingle, la marque de ton Appel' : 'Touche une épingle, la marque d\'un Appel'} : sa feuille offre [${bouton('poussee')}].` }),
+  delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: c => `Délié : ${c < 0 ? 'cette' : 'une'} part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(Math.abs(c))} S par pouls. Pour la recoudre, pose un Appel sur elle.` }),
   pont: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.' }),
   azur: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Azur, la rivale. Ses fils ne se rejoignent jamais.' }),
 });
@@ -252,6 +272,10 @@ export const apercuGarde = (k, coeur) => `${NOMS_CRANS.garde[k]} · cœur ${virg
 // 2,0 S par pouls · 4 cellules en quête » ; « Garde Forte » puis « cœur 1,5 S par pouls ».
 export const nomCran = k => NOMS_CRANS.cran[k];
 export const detailCran = (veines, courant) => `veines ${ecart(veines - courant)} S par pouls`;
+/** (Lot U1e, décision 138 c) Ce que fait chaque cran et ce qu'il risque (le conseil detour.boucle.conseil : au Franc, deux
+ * chemins tiennent ; au Calme, le plus court gagne), et le mot du cran en cours. */
+export const EFFETS_CRANS = gele(['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher']);
+export const CRAN_EN_COURS = 'en cours';
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailCuriosite = (tissu, exploratrices) => `tissu ${virgule(tissu)} S par pouls · ${Math.round(exploratrices)} cellules en quête`;
 export const nomGarde = k => NOMS_CRANS.garde[k];
@@ -377,7 +401,9 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 3 pouls ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
   // (lot U1b, U1-6 ; décision 125 c, audit D9 : le bouton nommé paraît avec la feuille de l'épingle. Avant, « Ton cœur est
   // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
-  ligne('detour.repu', 'conseil', `Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et [${bouton('poussee')}] y envoie 40 S.`),
+  // (lot U1e, décision 138 c : l'épingle dite. Avant, « Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et
+  // [Poussée] y envoie 40 S. »)
+  ligne('detour.repu', 'conseil', `Ton cœur est repu. Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [${bouton('poussee')}] y envoie 40 S.`),
   ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
   ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),
@@ -385,8 +411,9 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
   // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
   ligne('detour.succession', 'aparte', 'Un autre cœur a pris le relais.'),
-  ligne('detour.gagne', 'aparte', 'Le grain derrière la pierre est resté relié.'),
-  ligne('detour.perdu', 'aparte', 'Le grain derrière la pierre lui a échappé.'),
+  // (lot U1e, décision 138 c : un seul mot pour le flocon de l'objectif. Avant, « Le grain derrière la pierre … »)
+  ligne('detour.gagne', 'aparte', 'Le flocon derrière la pierre est resté relié.'),
+  ligne('detour.perdu', 'aparte', 'Le flocon derrière la pierre lui a échappé.'),
   // (lot U1e, décision 138 b ; relecture-finale.md, Premier contact 1 à 3) le conseil du tic 0 de Premier contact, ligne
   // neuve : où est Azur, ce qu'elle peut faire, les deux issues
   ligne('contact.debut', 'conseil', "Azur, la rivale, vit derrière l'anneau. Elle peut te mordre et te délier. Mords-la jusqu'à son cœur : à ta merci, choisis Dévorer ou Épargner."),
@@ -395,7 +422,9 @@ export const LIGNES_ACTE_I = gele([
   // une Morsure. … »)
   ligne('contact.noue.conseil', 'conseil', "Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls."),
   ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
-  ligne('contact.pont', 'conseil', `Arme la Lame et traverse son pont, puis [${bouton('confirmer')}]. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
+  // (lot U1e, décision 138 c : la Lame dite là où elle sert. Avant, « Arme la Lame et traverse son pont, puis
+  // [Confirmer]. À la souris : glisser au bouton droit. »)
+  ligne('contact.pont', 'conseil', `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
   ligne('contact.merci', 'aparte', 'Le cœur bleu ne tient plus.'),
   // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)

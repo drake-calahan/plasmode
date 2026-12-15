@@ -130,6 +130,15 @@ export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round
 export const surplusPouls = n => `${signe(rnd(n))} S par pouls`;
 /** L'addition du pouls sans son total (le surplus est en tête du panneau) : « + 28 − 16 − 3 ± 0 ». */
 export const additionTermes = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => [revenu, entretien, pertes, echanges].map(x => signe(rnd(x))).join(' ');
+/**
+ * (Lot U1e, décision 138 c) L'addition nommée du panneau Économie de l'acte I, sur deux lignes : « Revenu + 28 ·
+ * Entretien − 16 », puis « Pertes − 3 · Échanges ± 0 » (le relecteur lisait « + 12 − 12 − 1 ± 0 » sans savoir ce que
+ * mesure chaque terme). Les noms sont ceux de la feuille du bilan (BILAN.termes).
+ */
+export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => {
+  const t = (k, x) => `${BILAN.termes[k]} ${signe(rnd(x))}`;
+  return `${t(0, revenu)} · ${t(1, entretien)}\n${t(2, pertes)} · ${t(3, echanges)}`;
+};
 /** Le trésor nommé : « Trésor 15 / 15 S ». */
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */
@@ -163,6 +172,8 @@ export function decompteVerrou(tics) {
   const s = Math.max(0, Math.ceil(tics / 10));
   return `jeton libre dans 0:${String(s).padStart(2, '0')}`;
 }
+/** (Lot U1e, décision 138 c) Le mot du bouton du temps à la vitesse 0 (le banc) sous u1 : sa vitesse, pas « pause ». */
+export const VITESSE_NULLE = '× 0';
 /** La vitesse du bouton Temps : « × 4 », et la vitesse effective quand elle s'écarte de plus de 5 % : « × 4 → × 2,6 ». */
 export function vitesse(choisie, effective) {
   if (!(choisie > 0)) return ETIQUETTES.pause;

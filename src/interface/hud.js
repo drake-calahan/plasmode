@@ -23,7 +23,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, CRAN_EN_COURS, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
@@ -44,7 +44,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
-  objectifPanneau, etapeFlocons, surplusPouls, additionTermes, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
+  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin } from './vue-ecran.js';
@@ -341,7 +341,8 @@ const BUT_FLOCONS = memoire(n => objectifPanneau(n).but), CONDITION_FLOCONS = ob
 const ETAPE_FLOCONS = memoire((p, n) => etapeFlocons(p, n));
 // (lot U1b, U1-5) les textes du panneau Économie, gardés de même
 const SURPLUS = memoire(n => surplusPouls(n));
-const ADDITION_TERMES = memoire((r, e, p, x) => additionTermes({ revenu: r, entretien: e, pertes: p, echanges: x }));
+// (lot U1e, décision 138 c) l'addition du panneau Économie, ses quatre termes nommés sur deux lignes
+const ADDITION_NOMMEE = memoire((r, e, p, x) => additionNommee({ revenu: r, entretien: e, pertes: p, echanges: x }));
 const TRESOR_NOMME = memoire((t, plafond) => tresorNomme(t, plafond));
 const APPELS = tableEntiers(n => appelsLibres(n), 8);
 const DELIE_ETAT = memoire((n, x) => delieEtat(n, x));
@@ -538,15 +539,15 @@ export function panneauPouls(vue, notions) {
   const proche = (valeurs, v) => { let k = 0; for (let i = 1; i < valeurs.length; i++) if (Math.abs(valeurs[i] - v) < Math.abs(valeurs[k] - v)) k = i; return k; };
   if (n.includes('cran')) {
     const c = proche(RANGEES.cran, T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
-    rangees.push({ parametre: 'cran', verrou, crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), courant: k === c })) });
+    rangees.push({ parametre: 'cran', verrou, crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), effet: EFFETS_CRANS[k], etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('curiosite')) {
     const c = proche(RANGEES.curiosite, T[TB_CURIOSITE]);
-    rangees.push({ parametre: 'curiosite', verrou, crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), courant: k === c })) });
+    rangees.push({ parametre: 'curiosite', verrou, crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), effet: '', etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('garde')) {
     const c = proche(RANGEES.garde, T[TB_PHI_COEUR]);
-    rangees.push({ parametre: 'garde', verrou, crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), courant: k === c })) });
+    rangees.push({ parametre: 'garde', verrou, crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: '', etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   return { rangees };
 }
@@ -692,7 +693,7 @@ function bandeauDans(vue, phase, portrait, b) {
     ec.surplus = ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0); ec.ton = 'attente'; ec.addition = '';
   } else {
     const somme = (r + e + p + x) | 0;
-    ec.surplus = SURPLUS(somme); ec.ton = somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre'; ec.addition = ADDITION_TERMES(r, e, p, x);
+    ec.surplus = SURPLUS(somme); ec.ton = somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre'; ec.addition = ADDITION_NOMMEE(r, e, p, x);
   }
   if (premier < 0) { ec.tresor = null; ec.jauge = 0; } else {
     const tr = Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, pl = Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0;
@@ -762,6 +763,8 @@ function panneauDans(vue, id, p) {
     }
     if (k > PRELEVEMENTS_DETOUR) k = PRELEVEMENTS_DETOUR;
     p.but = OBJECTIFS_PANNEAU.relie.but; p.condition = OBJECTIFS_PANNEAU.relie.condition; p.etape = ETAPE_PRELEVEMENTS(k);
+    // (lot U1e, 138 c) ce qu'est un prélèvement, et ce qui fait monter son compte
+    p.issue = OBJECTIFS_PANNEAU.relie.issue;
     p.pastilles.faites = k; p.pastilles.total = PRELEVEMENTS_DETOUR;
   } else {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
@@ -1736,6 +1739,9 @@ const AUCUNE = Object.freeze([]);   // pas d'étiquettes de la toile
 // (J3) le remplissage d'une jauge, « 0% 100% » à « 100% 100% », et les chiffres des icônes, écrits d'avance
 const POURCENTS = Array.from({ length: 101 }, (_, k) => `${k}% 100%`), CHIFFRES = tableEntiers(n => String(n), 999);
 const VITESSE = memoire((choisie, dixiemes) => texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10));
+// (lot U1e, décision 138 c) sous u1, le bouton du temps dit toujours sa vitesse, « × 0 » comprise (la vitesse 0 du banc) ;
+// en pause, la vitesse choisie (le bouton Pause dit « Reprendre ») : le mot « pause » n'est plus sur deux boutons
+const VITESSE_U1 = memoire((choisie, dixiemes) => (choisie > 0 ? texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10) : VITESSE_NULLE));
 const TRAVAUX_HUD = new WeakMap();
 function travailHud(m) {
   let t = TRAVAUX_HUD.get(m);
@@ -1871,11 +1877,18 @@ function aireCouverte(x, y, l, h, q) {
 // 18 px ; la jauge du trésor 6 + 96 × e ; la puce Délié, « ◌ » compris, padding 10 + 10 et bord 1 + 1), plus son padding
 // (12 + 12 × e) et son bord ; au moins sa place `l`
 const longueur = t => (typeof t === 'string' ? t.length : 0);
+// (lot U1e, 138 c) la plus longue ligne d'un texte à sauts de ligne (l'addition nommée), sans objet neuf
+function longueurLigne(t) {
+  if (typeof t !== 'string') return 0;
+  let m = 0, n = 0;
+  for (let k = 0; k < t.length; k++) { if (t.charCodeAt(k) === 10) n = 0; else if (++n > m) m = n; }
+  return m;
+}
 function largeurEconomie(ec, e, l) {
   if (!ec) return l;
   const s = 7.4 * e;
   let w = longueur(ec.surplus) * s * 18 / 14;
-  w = Math.max(w, longueur(ec.addition) * s, longueur(ec.appels) * s + 40 * e);
+  w = Math.max(w, longueurLigne(ec.addition) * s, longueur(ec.appels) * s + 40 * e);
   if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + 6 + 96 * e);
   if (ec.puces && ec.puces.delie) w = Math.max(w, (2 + longueur(ec.puces.delie)) * s + 22);
   return Math.max(l, w + 24 * e + 2);
@@ -1980,7 +1993,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   m.temps.pause = pause;
   const effective = pause ? null : vitesse?.effective ?? null;
-  m.temps.vitesse = VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
+  m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)
+    : VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
   m.lentille.active = (e.lentille | 0) > 0;
   m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille) : feuilleDe(vue, e.feuille);
   m.question = garder ? questionGardee(t.question, vue, e.question) : questionDe(vue, e.question);
@@ -2108,6 +2122,7 @@ export const STYLE = `
 .hud .legende .rang { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .hud .legende .ech { flex: none; padding: 0 4px; border: 1px solid rgba(241, 234, 214, 0.5); border-radius: 3px; background: rgba(10, 9, 7, 0.9); font-weight: 700; white-space: nowrap; }
 .hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
 .hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
@@ -2146,6 +2161,8 @@ export const STYLE = `
 .hud .cran.mots { display: flex; flex-direction: column; justify-content: center; padding: calc(3px * var(--e, 1)) calc(8px * var(--e, 1)); }
 .hud .cran .nom { display: block; font-size: var(--t-mots, 16px); line-height: calc(18px * var(--e, 1)); font-weight: 700; }
 .hud .cran .detail { display: block; font-size: var(--t, 14px); line-height: calc(15px * var(--e, 1)); }
+.hud .cran .effet { display: block; font-size: var(--t, 14px); line-height: calc(15px * var(--e, 1)); color: #c9c1ab; white-space: nowrap; }
+.hud .cran .etat { position: absolute; right: calc(8px * var(--e, 1)); top: calc(3px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); color: #ffd27a; }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
 .hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }

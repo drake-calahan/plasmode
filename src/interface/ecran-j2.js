@@ -16,7 +16,7 @@
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
+import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS, CHOIX_AZUR } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II } from './textes/acte2.js';
@@ -35,6 +35,9 @@ export function carteFinLieuModele(carte) {
   const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
   const l = ligneIssue(CAMPAGNE[carte.rang]?.lieu, carte.cause);
   if (l !== null) lignes.push(l);
+  // (lot U1e, décision 138 c) Premier contact : le choix fait sur Azur (carte.choix, choixAzur de vue-ecran.js, que la page
+  // lit dans la dernière trame) ; les autres lieux gardent leurs lignes
+  if (CAMPAGNE[carte.rang]?.lieu === 'contact' && CHOIX_AZUR[carte.choix]) lignes.push(CHOIX_AZUR[carte.choix]);
   return { titre, lignes };
 }
 /**
@@ -424,7 +427,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       for (let k = 0; k < rangees.length; k++) {
         const R = rangees[k];
         poser(cleCrans, R.parametre);
-        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, !!R.crans[j].courant); }
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, !!R.crans[j].courant); }
       }
       if (fermer(cleCrans)) {
         presentes.length = 0;
@@ -436,6 +439,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
           // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
           if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
+          // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
+          if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = cr.effet;
+          if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = cr.etat;
           b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
           placer(b, c); enfants.push(b);
         }

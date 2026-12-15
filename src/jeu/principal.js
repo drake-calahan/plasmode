@@ -54,7 +54,7 @@ import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace } from '../interface/lentilles.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, memoireLocale } from '../interface/carnet.js';
 import { creerEcranJ2 } from '../interface/ecran-j2.js';
-import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
+import { distancesCorps, floconsFin, choixAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
 import { creerAutomateEcran } from '../interface/automates/ecran.js';
@@ -538,7 +538,8 @@ async function demarrer() {
     finMontree = true;
     if (!CARTES) return;
     enJeu = false;
-    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin(carte);
+    // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, lu dans la dernière trame
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin(vue ? { ...carte, choix: choixAzur(vue) } : carte);
   }
 
   // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière

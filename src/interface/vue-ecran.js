@@ -393,6 +393,53 @@ export function etatAzur(vue) {
   return -1;
 }
 
+/**
+ * (Lot U1e du J3, décision 138 c) Le choix fait sur Azur, lu au champ 23, pour la carte de fin de Premier contact :
+ * 'epargnee', 'devoree', 'aucune' (morte sans être dévorée : plus aucune cellule), ou null (vivante et non épargnée, ou
+ * jamais vue).
+ */
+export function choixAzur(vue) {
+  const e = etatAzur(vue);
+  if (e < 0) return null;
+  if ((e & SO_EPARGNEE) !== 0) return 'epargnee';
+  if ((e & SO_DEVOREE) !== 0) return 'devoree';
+  return (e & SO_VIVANT) === 0 ? 'aucune' : null;
+}
+
+/**
+ * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
+ * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
+ * n'y en a pas, ou sans veines ni cœur. Le travail (marques, file) est celui de lobeDe : rien de neuf après le premier
+ * appel pour une maille.
+ */
+export function celluleDeliee(vue) {
+  if (!vue.veines || !vue.coeurs || !vue.proprio) return -1;
+  preparer(vue.N);
+  // (les marques de cet appel restent au-dessus de g0 : pas de remise à zéro entre deux cœurs)
+  if (generation[0] >= 0x3fffffff - CO_LIGNES) { marques.fill(0); generation[0] = 0; }
+  let g0 = 0, n = 0;
+  for (let c = 0; c < CO_LIGNES; c++) {
+    const h = celluleCoeur(vue, c);
+    if (h < 0 || (g0 > 0 && marques[h] >= g0)) continue;
+    const g = marquerCorps(vue, h);
+    if (g0 === 0) g0 = g;
+    n++;
+  }
+  if (n === 0) return -1;
+  const W = vue.W, P = vue.proprio, N = vue.N;
+  let k = 0, sx = 0, sy = 0;
+  for (let i = 0; i < N; i++) if (P[i] === JOUEUR && marques[i] < g0) { const x = i % W; k++; sx += x; sy += (i - x) / W; }
+  if (k === 0) return -1;
+  const mx = sx / k, my = sy / k;
+  let meilleure = -1, d2 = Infinity;
+  for (let i = 0; i < N; i++) {
+    if (P[i] !== JOUEUR || marques[i] >= g0) continue;
+    const x = i % W, dx = x - mx, dy = (i - x) / W - my, d = dx * dx + dy * dy;
+    if (d < d2) { d2 = d; meilleure = i; }
+  }
+  return meilleure;
+}
+
 const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });
 /**
  * L'observateur (champ 26) : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, n, annonces }`. part :
