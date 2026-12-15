@@ -96,9 +96,16 @@ export const TEXTES = `(() => {
 // detour-1400-28-feuille-gisement, où la carte couvre l'Objectif et la Menace), et les cartes pleines (CARTES_PLEINES),
 // relevées avec la liste des places peintes au-dessus d'elles (dessus) : leur z-index plus haut, ou le même et plus loin
 // dans la page, hors de la carte elle-même
+// (corrections d'U1e, m2 de contre-u1e) Un texte déborde-t-il de son bouton ? `texte` et `bouton` : leurs rectangles
+// (getBoundingClientRect : left, right) ; plus d'un px d'un côté ou de l'autre (les arrondis du navigateur). Essayée sous
+// Node (banc-chevauchements-u1e) ; RELEVE embarque sa source et s'en sert dans la page.
+export function debordeBouton(texte, bouton) {
+  return texte.left < bouton.left - 1 || texte.right > bouton.right + 1;
+}
 export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page', 'carte', 'loupe-lecture', 'loupe']);
 export const CARTES_PLEINES = Object.freeze(['titre', 'fin', 'titre-j2', 'fin-j2', 'fin-acte', 'aide-gestes', 'page-carnet']);
 export const RELEVE = `(() => {
+  ${debordeBouton.toString()}
   const visible = e => { if (!e.getClientRects().length) return false; for (let x = e; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.opacity === '0' || s.display === 'none') return false; } return true; };
   let min = Infinity, minTexte = '';
   const coupes = [];
@@ -121,7 +128,7 @@ export const RELEVE = `(() => {
     const b = e.closest('button');
     if (b && b !== e) {
       const re = e.getBoundingClientRect(), rb = b.getBoundingClientRect();
-      if (re.left < rb.left - 1 || re.right > rb.right + 1) {
+      if (debordeBouton(re, rb)) {
         const r = e.closest('[data-role]');
         coupes.push({ role: r ? r.getAttribute('data-role') : null, texte: t.slice(0, 60), deborde: true, largeur: Math.round(re.width), bouton: Math.round(rb.width) });
       }
