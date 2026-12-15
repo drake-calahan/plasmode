@@ -272,6 +272,10 @@ function coderJ2(E, e, T) {
     // lot R8 (partie 2 § 3.6, § 5.6 ; encodage : Choix du lot) : a1 la rivale, a2 les cellules passées, a3 = round(S) +
     // 65 536·round(P) du trésor passé (S borné à [0 ; 65 535], P à [0 ; 32 767])
     case 'fusion': ranger(E, T, e.rivale | 0, e.cellules | 0, tresorFusion(e.tresor)); break;
+    // lot R9 (partie 2 § 2.8, § 5.6 ; encodages : Choix du lot) : raidAnnonce, a1 la rivale, a2 la cellule du pont visé, a3
+    // tEffet ; raidFini, a1 la rivale, a2 sauvé (1) ou tombé (0), a3 les pertes
+    case 'raidAnnonce': ranger(E, T, e.rivale | 0, e.pont | 0, e.tEffet | 0); break;
+    case 'raidFini': ranger(E, T, e.rivale | 0, e.sauve ? 1 : 0, e.pertes | 0); break;
     default: break;
   }
 }
@@ -580,6 +584,14 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     if (Pr === undefined || Pr.fin < 0 || monde.tic >= Pr.fin || Pr.cellule < 0 || ni >= IA_LIGNES) continue;
     const b = IA_LARGEUR * ni++, cx = Pr.cellule % W;
     ia[b] = o; ia[b + 1] = GENRES_INTENTION.trocPropose; ia[b + 2] = cx; ia[b + 3] = (Pr.cellule - cx) / W; ia[b + 4] = 1; ia[b + 5] = Pr.fin;
+  }
+  // puis (lot R9, partie 2 § 2.8 et § 5.4) le raid de chaque rivale, de t_A à t_A + 360 compris (la trame du tic
+  // monde.tic − 1) : genre 10, la cellule de l'épingle du raid (x, y), cible 1, tEffet = t_A + 180
+  for (let o = 2; o < nO && revele !== null; o++) {
+    const R = orgs[o].etatJ2 !== undefined ? orgs[o].etatJ2.raid : undefined;
+    if (R === undefined || R.phase < 1 || R.phase > 5 || monde.tic - 1 > R.tA + 360 || ni >= IA_LIGNES) continue;
+    const b = IA_LARGEUR * ni++;
+    ia[b] = o; ia[b + 1] = GENRES_INTENTION.raid; ia[b + 2] = R.cibleX; ia[b + 3] = R.cibleY; ia[b + 4] = 1; ia[b + 5] = R.tA + 180;
   }
   for (let r = ni; r < IA_LIGNES; r++) { const b = IA_LARGEUR * r; ia[b] = VIDE; for (let c = 1; c < IA_LARGEUR; c++) ia[b + c] = 0; }
   // 25. feuille des rivales (organismes 2 à 4) : leur feuille (org.etatJ2.feuille), 0 sans rivale

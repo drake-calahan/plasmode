@@ -11,7 +11,7 @@ import { installerRegles } from './regles.js';
 import { creerCorps, naitre } from './corps.js';
 import { poserGisement, recalculerOdeur } from './sol.js';
 import { placerCoeur } from './coeur.js';
-import { recalculerAttrait, appelerEpingle, typeDeCible, nouveauJeton } from './intention.js';
+import { recalculerAttrait, appelerEpingle, typeDeCible, nouveauJeton, VERROUILLE } from './intention.js';
 import { SOUCHE_LICHEN } from './rivales/lichen.js';
 import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
 import { trier } from './alea.js';
@@ -804,4 +804,94 @@ export function scenePhage({ graine = 1, sphincter = false, bruitLongueur = 0.15
   }
   monde.etat.cadre = [0, 0, W, H];
   return { monde, org, cellules, site };
+}
+
+/** Les parades de sceneRaid (J3-34 (b)) : leurs noms, dans l'ordre de la table de parade-raid.md. */
+export const PARADES_RAID = Object.freeze(['aucune', 'contrePoussee', 'contreMorsure', 'deux', 'cuirasseMorsure', 'secondChemin']);
+
+/** Le plan de sceneRaid (lot R9) : maille, salles, couloir (le pont) et départs. */
+export const PLAN_RAID = Object.freeze({
+  W: 72, H: 52,
+  ouest: Object.freeze({ x: 12, y: 18, r: 7 }),       // la salle du joueur, son cœur et son gisement de S
+  est: Object.freeze({ x: 46, y: 18, r: 7 }),         // le côté que le pont sert : un gisement de P
+  pont: Object.freeze({ x0: 19, x1: 39, y0: 17, y1: 19 }), // le couloir de 3 cellules de large
+  passe: Object.freeze({ x0: 27, x1: 31, y0: 20, y1: 27 }), // l'ouverture du couloir vers la salle de Carmin
+  carmin: Object.freeze({ x0: 18, x1: 40, y0: 28, y1: 49, cx: 29, cy: 40, r: 4 }),
+  second: Object.freeze({ y0: 3, y1: 5 }),             // le second chemin (parade secondChemin) : un couloir au nord
+  // option deuxPonts : un second pont, de la salle est à une salle est2 (un gisement de P), ouvert sur la salle de
+  // Carmin, qui s'étend vers l'est, et Carmin plus près de lui que du premier
+  pont2: Object.freeze({ x0: 54, x1: 60, y0: 17, y1: 19 }), est2: Object.freeze({ x: 65, y: 18, r: 4 }),
+  passe2: Object.freeze({ x0: 55, x1: 59, y0: 20, y1: 27 }), carmin2: Object.freeze({ x1: 66, cx: 52 }),
+});
+
+/**
+ * La scène du raid de Carmin, J3-34 (cahier du J3, partie 2 § 2.8 et § 2.9 ; lot R9). Le cahier n'en donne que la forme
+ * (« un pont du joueur qui sert un gisement, Carmin à 20 cellules avec 3 jetons ») ; le reste est un **Choix** du lot :
+ * maille PLAN_RAID (72 × 52), toute en murs sauf trois salles : la salle ouest du joueur (disque de rayon 7 en (12, 18),
+ * son cœur au centre, sur un gisement de S de rayon 2, 2 000 S par case), un couloir de x = 19 à 39 et de y = 17 à 19 (le
+ * pont), la salle est (disque de rayon 7 en (46, 18), un gisement de P de rayon 2, 60 P par case, que le pont sert) ; le
+ * joueur tient les trois, biomasse 0,6, φ 0,5, réserves à 50 %, sans exploratrice ; une passe de x = 27 à 31, de y = 20 à
+ * 27, ouvre le couloir sur la salle de Carmin (x de 18 à 40, y de 28 à 49), où Carmin (souche 3, marquerRivale) tient le
+ * disque de rayon 4 en (29, 40) (son centre à 21 cellules du couloir), son cœur au centre sur un gisement de S de rayon 2
+ * (400 S par case), trésor de S 200 au départ ; acte II, K = 2 (S et P), notions appel, cran, poussee, rendre, coupe,
+ * morsure, traiter ; la maille entière est révélée à Carmin (sa vue n'est pas l'objet de l'essai) ; le lieu donne
+ * `raids: { desRonde }` (monde.etatJ2.lieu.raids, comme le chargeur le pose). Les 3 jetons de Carmin sont verrouillés
+ * jusqu'au tic `debut` (état déclaré des jetons, fin du verrou ; aucun état neuf) : ils se libèrent ensemble, et le
+ * premier raid ne part qu'après que les structures du joueur ont vu le pont (les Appels d'étendue de Carmin prendraient
+ * sinon ses jetons un à un). `prise` (40 par défaut) : la matière que le joueur a prise à Carmin avant la scène
+ * (etatJ2.prise, état déclaré, décision 101 e) ; sans elle, la valeur du raid (la somme de ses parts, § 2.8) reste sous
+ * celle d'un Appel d'étendue et Carmin ne raide pas (mesure du lot, lot-r9.md § 3 : U du raid −9,8 contre 34,0 pour le
+ * meilleur Appel, graine 1, tic 602). Le joueur a 3 jetons. `parade` (PARADES_RAID) monte la part « avant » de la parade :
+ * 'cuirasseMorsure' pose le tissu cuirasse (type 2, poserTypeTissu) sur les cellules du couloir à ≤ 2 de la passe ;
+ * 'secondChemin' ouvre un second couloir de 3 cellules au nord (y de 3 à 5, de la salle ouest à la salle est, et les
+ * deux montées x = 12 et x = 46), tenu par le joueur : le lien du couloir n'est alors plus un pont. Les parts « à
+ * l'annonce » et « au raid » (contre-Poussée, contre-Morsure) sont des commandes du joueur, jouées par
+ * jouerParadeRaid (tests/aides/raid.mjs) qui lit les événements. `deuxPonts` (J3-34 (a), point 3) : un second couloir
+ * (x de 54 à 60, y de 17 à 19) mène de la salle est à une salle est2 (disque de rayon 4 en (65, 18), un gisement de P de
+ * rayon 1, 60 P par case), une passe (x de 55 à 59, y de 20 à 27) l'ouvre sur la salle de Carmin, qui s'étend jusqu'à
+ * x = 66, et Carmin part de (52, 40) : le second pont est plus près de lui, le premier isole plus de matière.
+ * @returns {{ monde, joueur, carmin, parade }}
+ */
+export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut = 600, bruitLongueur = 0.15, tresorCarmin = 200, prise = 40, deuxPonts = false } = {}) {
+  if (typeof deuxPonts !== 'boolean') throw new RangeError(`sceneRaid : deuxPonts ${deuxPonts} (un booléen)`);
+  if (!PARADES_RAID.includes(parade)) throw new RangeError(`sceneRaid : parade ${parade} (${PARADES_RAID.join(', ')})`);
+  if (!(Number.isInteger(desRonde) && desRonde >= 1)) throw new RangeError(`sceneRaid : desRonde ${desRonde} (un entier ≥ 1)`);
+  if (!(Number.isInteger(debut) && debut >= 0)) throw new RangeError(`sceneRaid : debut ${debut} (un entier ≥ 0)`);
+  const { W, H, ouest: O, est: E, pont: P, passe: S, second: D } = PLAN_RAID;
+  const C = deuxPonts ? { ...PLAN_RAID.carmin, ...PLAN_RAID.carmin2 } : PLAN_RAID.carmin;
+  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: 2, bruitLongueur, notions: ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter'] });
+  installerRegles(monde);
+  monde.etat.acte = 2;
+  const L = monde.L, libre = new Uint8Array(monde.N), aJoueur = [], aCarmin = [];
+  const disque = (cx, cy, r, f) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) f(y * L + x); };
+  const rect = (x0, x1, y0, y1, f) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) f(y * L + x); };
+  const joueur = i => { if (!libre[i]) { libre[i] = 1; aJoueur.push(i); } };
+  disque(O.x, O.y, O.r, joueur); disque(E.x, E.y, E.r, joueur); rect(P.x0, P.x1, P.y0, P.y1, joueur);
+  if (parade === 'secondChemin') { rect(O.x, E.x, D.y0, D.y1, joueur); rect(O.x - 1, O.x + 1, D.y0, O.y - O.r, joueur); rect(E.x - 1, E.x + 1, D.y0, E.y - E.r, joueur); }
+  if (deuxPonts) {
+    const P2 = PLAN_RAID.pont2, E2 = PLAN_RAID.est2, S2 = PLAN_RAID.passe2;
+    rect(P2.x0, P2.x1, P2.y0, P2.y1, joueur); disque(E2.x, E2.y, E2.r, joueur);
+    rect(S2.x0, S2.x1, S2.y0, S2.y1, i => { libre[i] = 1; });
+  }
+  rect(S.x0, S.x1, S.y0, S.y1, i => { libre[i] = 1; });
+  rect(C.x0, C.x1, C.y0, C.y1, i => { libre[i] = 1; });
+  disque(C.cx, C.cy, C.r, i => aCarmin.push(i));
+  for (let i = 0; i < monde.N; i++) if (!libre[i]) monde.mur[i] = 1;
+  poserGisement(monde, { k: 0, x: O.x, y: O.y, rayon: 3, quantite: 100, richesse: 3, odorat: 6 });
+  poserGisement(monde, { k: 1, x: E.x, y: E.y, rayon: 2, quantite: 60, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: C.cx, y: C.cy, rayon: 2, quantite: 100, richesse: 1.5, odorat: 6 });
+  if (deuxPonts) poserGisement(monde, { k: 1, x: PLAN_RAID.est2.x, y: PLAN_RAID.est2.y, rayon: 1, quantite: 60, richesse: 1.5, odorat: 6 });
+  const j = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } }), c = creerCorps(monde, { nom: 'carmin' });
+  marquerRivale(c, SOUCHE_CARMIN);
+  peupler(monde, j, aJoueur); peupler(monde, c, aCarmin);
+  placerCoeur(monde, j, O.y * L + O.x); placerCoeur(monde, c, C.cy * L + C.cx);
+  c.etat.coeurs[0].tresor[0] = tresorCarmin;
+  c.etatJ2.prise[j.id] = prise;
+  for (const o of [j, c]) { const J = o.etat.jetons; while (J.length < 3) J.push(nouveauJeton()); }
+  for (const jt of c.etat.jetons) { jt.etat = VERROUILLE; jt.fin = debut; jt.x = -1; jt.y = -1; jt.type = 0; }
+  c.revele.fill(1);
+  if (parade === 'cuirasseMorsure') rect(S.x0 - 2, S.x1 + 2, P.y0, P.y1, i => { poserTypeTissu(monde, i, 2); });
+  monde.etatJ2.lieu.raids = { desRonde };
+  monde.etat.cadre = [0, 0, W, H];
+  return { monde, joueur: j, carmin: c, parade };
 }

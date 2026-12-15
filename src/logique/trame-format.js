@@ -280,10 +280,10 @@ export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5
  * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; −1 sans
  * Pacte, etatJ2.pacte.fin), fin du Pacte rompu (−1 sans), Front commun (actif, round(1 000·seuil), round(1 000·part), le même sur chaque ligne), Troc
  * proposé ouvert (k1, x, k2, y, fin ; 0, 0, 0, 0, −1 sans), donsRonde (Humeur gagnée au Troc dans la ronde), quatre
- * colonnes des lots R8 et R9 (12 à 14 le raid, lot R9 : 0 ; 15 contactAmi, lot R8), v_0, v_1, v_2 de la rivale (troc.js ;
+ * colonnes des lots R8 et R9 (12 à 14 le raid, lot R9 : phase, cellule du pont visé, t_A, 0 sans raid ; 15 contactAmi, lot R8), v_0, v_1, v_2 de la rivale (troc.js ;
  * −1 pour k ≥ K). */
 export const RL_HUMEUR = 0, RL_PACTE = 1, RL_PACTE_ROMPU = 2, RL_FC_ACTIF = 3, RL_FC_SEUIL = 4, RL_FC_PART = 5, RL_K1 = 6, RL_X = 7,
-  RL_K2 = 8, RL_Y = 9, RL_FIN = 10, RL_DONS = 11, RL_RESERVE = 12, RL_CONTACT_AMI = 15, RL_V = 16, RL_LARGEUR = 19, RL_LIGNES = 4;
+  RL_K2 = 8, RL_Y = 9, RL_FIN = 10, RL_DONS = 11, RL_RESERVE = 12, RL_RAID_PHASE = 12, RL_RAID_PONT = 13, RL_RAID_TA = 14, RL_CONTACT_AMI = 15, RL_V = 16, RL_LARGEUR = 19, RL_LIGNES = 4;
 /** Champ 40 (lot R4 ; lot I3 pour la lecture) : round(PH_ECHELLE·ι) du Phage par cellule ; ι = octet / PH_ECHELLE. */
 export const PH_ECHELLE = 255;
 /** Champ 41, sites et organes du joueur (cahier du jalon 3, partie 3 § 5.4 ; lot E4, colonnes nommées au lot I3), 32 lignes
@@ -354,6 +354,9 @@ export const EVENEMENTS = Object.freeze({
   // lot R8 (partie 2 § 3.6 et § 5.6) : fusion, la Fusion du joueur avec une rivale (a1 la rivale, a2 les cellules passées,
   // a3 = round(S) + 65 536·round(P) du trésor passé, chacun borné à [0 ; 65 535] et [0 ; 32 767] ; encodage : Choix du lot)
   fusion: 47,
+  // lot R9 (partie 2 § 2.8 et § 5.6) : raidAnnonce, a1 la rivale, a2 la cellule du pont visé, a3 tEffet (t_A + 180) ;
+  // raidFini, publié à t_A + 420, a1 la rivale, a2 sauvé (1) ou tombé (0), a3 les pertes (encodages : Choix du lot R9)
+  raidAnnonce: 40, raidFini: 41,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -407,6 +410,9 @@ export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir:
  * genre d'un réglage de cran dans la feuille d'une rivale (décision 45). */
 export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9,
   // lot R6 (partie 2 § 5.4) : un Troc proposé par une rivale, cible 1 (le joueur), tEffet = fin de la fenêtre
+  // lot R9 (partie 2 § 2.8 et § 5.4) : le raid de Carmin, de t_A à t_A + 360 ; x, y la cellule de l'épingle du raid, cible 1,
+  // tEffet = t_A + 180
+  raid: 10,
   trocPropose: 11 });
 /** Champ 33 et événement marque : les catégories de marques. */
 export const CATEGORIES_MARQUE = Object.freeze({ reseau: 1, predation: 2, alliance: 3, exploration: 4, sobriete: 5, apprentissage: 6, organes: 7 });

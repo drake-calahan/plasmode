@@ -335,7 +335,7 @@ const RL = 19;
  * 0 partout à l'acte I et sur une ligne sans organisme. Colonnes : 0 Humeur, 1 fin du Pacte (lot R7 : etatJ2.pacte.fin,
  * −1 sans Pacte ; forme d'avant, lot R6 : 0), 2 fin du Pacte
  * rompu, 3 à 5 le Front commun (actif, round(1 000·seuil), round(1 000·part)), 6 à 10 le Troc proposé ouvert (k1, x, k2,
- * y, fin ; 0, 0, 0, 0, −1 sans), 11 donsRonde, 12 à 14 (le raid, lot R9 : 0), 15 contactAmi de la rivale (lot R8 ; forme
+ * y, fin ; 0, 0, 0, 0, −1 sans), 11 donsRonde, 12 à 14 (le raid, lot R9 : phase, cellule du pont visé, t_A ; 0 sans raid), 15 contactAmi de la rivale (lot R8 ; forme
  * d'avant : 0), 16 à 18 v_0, v_1, v_2 (−1 pour k ≥ K).
  */
 export function ecrireRelations(monde, rel) {
@@ -351,7 +351,10 @@ export function ecrireRelations(monde, rel) {
     rel[b + 3] = actif; rel[b + 4] = seuil; rel[b + 5] = part;
     rel[b + 6] = ouverte ? P.k1 : 0; rel[b + 7] = ouverte ? P.x : 0; rel[b + 8] = ouverte ? P.k2 : 0; rel[b + 9] = ouverte ? P.y : 0; rel[b + 10] = ouverte ? P.fin : -1;
     rel[b + 11] = E.donsRonde;
-    for (let c = 12; c < 15; c++) rel[b + c] = 0;
+    // (lot R9, partie 2 § 2.8 : le raid de la rivale, phase, cellule du pont visé, t_A ; 0, 0, 0 sans raid ; forme d'avant,
+    // lot R6 : « for (let c = 12; c < 15; c++) rel[b + c] = 0; »)
+    const R = E.raid, enRaid = R !== undefined && R.phase > 0;
+    rel[b + 12] = enRaid ? R.phase : 0; rel[b + 13] = enRaid ? R.cellulePont : 0; rel[b + 14] = enRaid ? R.tA : 0;
     // (lot R8, partie 2 § 3.6 : contactAmi de la rivale, fusion.js ; 0 avant tout pouls de contact ami)
     rel[b + 15] = E.contactAmi | 0;
     const h = coeurPrincipal(org);

@@ -53,7 +53,12 @@ export function coeurPlusProche(monde, org, x, y) {
 }
 
 /** Étape 2 : `{ type : 'pousser', org, epingle }`, notion poussee ouverte et organisme valide (commandes.js). */
-export function pousser(monde, c) {
+/**
+ * (lot R9 du J3, partie 2 § 2.8) `quantiteRaid` > 0 : la Poussée d'un raid de Carmin (rivales/carmin.js, avancerRaid), de
+ * min(quantiteRaid ; trésor S) au lieu de la place `poussee` du jeu ; la durée et le facteur sont gardés. 0 (défaut, la
+ * commande) : la règle d'avant.
+ */
+export function pousser(monde, c, quantiteRaid = 0) {
   const org = monde.organismes[c.org], o = org.id;
   const r = Number.isInteger(c.epingle) ? rangEpingle(org, c.epingle) : -1;
   if (r < 0 || org.etat.intentions[r].type === TYPE_MORSURE) { refuser(monde, c, o, 'intention inconnue'); return; }
@@ -71,7 +76,7 @@ export function pousser(monde, c) {
   for (let a = 0; a < L.length && p === null; a++) if (L[a].org === 0 || L[a].fin <= monde.tic) p = L[a];
   if (p === null) { refuser(monde, c, o, 'verrou'); return; }
   // (Trésor gonflé, lot E1b du J3 : au plus la place `poussee` du jeu de la cellule du cœur, 60 S ; 40 S sauvage)
-  const qMax = placeJeu(monde, org, H.cellule, PC.poussee);
+  const qMax = quantiteRaid > 0 ? quantiteRaid : placeJeu(monde, org, H.cellule, PC.poussee);
   const q0 = H.tresor[0] < qMax ? H.tresor[0] : qMax, fin = monde.tic + POUSSEE.duree;
   H.tresor[0] -= q0;
   org.etatJ2.accusFlux.depense += q0 * fluxOuvert(monde);   // J2-23 : la dépense, jusqu'à l'issue du lieu

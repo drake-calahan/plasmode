@@ -307,3 +307,19 @@ export function estimerCandidat(monde, o, candidat, sortie) {
     default: { c.prix = Infinity; return; }
   }
 }
+
+/**
+ * La part Poussée d'un raid (lot R9 du J3, partie 2 § 2.8) : les g_p d'une Poussée de o vers la cellule (x, y), qui n'est
+ * pas encore une épingle (l'épingle du raid se pose à l'annonce), dans `sortie` ; la formule de la Poussée sur une épingle
+ * d'étendue (g_E, le temps gagné), le prix d'une Poussée. Rend le prix (Infinity : hors d'atteinte). (Écrite ici plutôt
+ * que par estimerCandidat, qui lit l'épingle dans les intentions de o.)
+ */
+export function estimerPousseeRaid(monde, o, x, y, sortie) {
+  for (let p = 0; p < 5; p++) sortie[p] = 0;
+  const T = travail(monde);
+  if (T.session !== 1 || T.o !== o || T.tic !== monde.tic) { calculerDr(monde, o); T.session = 0; }
+  const d = distanceRivale(monde, y * monde.L + x);
+  if (d === Infinity) return Infinity;
+  sortie[G_E] = D.e * horsTerritoire(monde, o, x, y) * (Math.max(0, H - d / (2 * V0)) - Math.max(0, H - d / V0)) / H;
+  return D.prixPoussee;
+}

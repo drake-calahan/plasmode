@@ -346,6 +346,17 @@ export function etatOrganismeJ2(org) {
     // posée à l'acte II seulement) ; fusionnee, la rivale fusionnée dans le joueur (un booléen, comme epargnee : la
     // campagne le lit, campagne.js, sortDe ; écart au § 5.2, qui dit Uint8). Valeurs neutres hors de la Fusion
     contactAmi: 0, derniereMorsure: -1, fusionnee: false,
+    // le raid de Carmin (lot R9 du J3, partie 2 § 2.8 et § 5.2 ; rivales/carmin.js) : phase 0 sans raid, 1 annoncé (t_A),
+    // 2 Poussée (t_A + 180), 3 Morsure et coupe 1 (t_A + 240), 4 coupe 2 (t_A + 300), 5 fini, en attente du verdict (t_A +
+    // 360 à t_A + 420) ; tA, le tic d'annonce ; pont, le numéro de la structure visée ; cellulePont, sa cellule où passe
+    // la coupe ; epingle, le numéro de l'épingle d'Appel ; morsure, celui de l'épingle de Morsure ; cibleX, cibleY, la
+    // cellule de l'épingle ; x0, y0, x1, y1, le segment des deux coupes ; gisements, les numéros des gisements que le pont
+    // servait à t_A (nGisements premiers), coeurs, les cœurs du joueur à t_A ; masque0, masque1, les cellules du joueur à
+    // ≤ 3 de la cible à t_A + 240 (fenêtre 7 × 7, 49 bits), pertes ; dernierRaidRonde, la ronde du dernier raid (0 : aucun).
+    // Valeurs neutres hors du raid : l'empreinte des journaux du J2 ne les voit pas
+    raid: { phase: 0, tA: 0, pont: 0, cellulePont: 0, epingle: 0, morsure: 0, cibleX: 0, cibleY: 0, x0: 0, y0: 0, x1: 0, y1: 0,
+      gisements: nombres(8), nGisements: 0, coeurs: 0, masque0: 0, masque1: 0, pertes: 0 },
+    dernierRaidRonde: 0,
     // le cœur de départ (J3-62, cahier du J3 partie 4 § 2.4) : son rang dans coeurs[] (0 au départ, −1 mort), tenu à jour
     // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
     // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)

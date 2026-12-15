@@ -67,6 +67,7 @@ import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_G
 import { couperDuGue } from '../coupe.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
 import { estColonie } from '../retenue.js';
+import { candidatRaid, lancerRaid, avancerRaid, enRaid } from './carmin.js';
 
 const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIVALES.telegraphe;
 // (CANDIDATS_MAX : 128 pour un adversaire — le plafond du J2 —, plus 40 par adversaire de plus, ses 8 Morsures et ses 32
@@ -354,10 +355,14 @@ function calculerCandidats(monde, o) {
     }
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
+  // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
+  // ses parts, son prix la somme de leurs prix
+  if (T.n < CANDIDATS_MAX && candidatRaid(monde, o, T.candidats[T.n], g, jetonsDisponibles(org))) { const c = T.candidats[T.n++]; utiliteDans(c, g, w); }
   // le Front commun (J3-24, partie 2 § 2.6 ; lot R5) : U × 2 sur le joueur, × 0,25 sur une autre rivale ; l'Humeur n'y
   // entre pas
   if (monde.etatJ2.frontCommun.actif === 1) {
-    for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (c.genre === G.morsure || c.genre === G.coupeEtrangere) c.U *= facteurFront(monde, c.cible); }
+    // (lot R9 : le raid aussi, qui vise le joueur)
+    for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (c.genre === G.morsure || c.genre === G.coupeEtrangere || c.genre === G.raid) c.U *= facteurFront(monde, c.cible); }
   }
   return T.n;
 }
@@ -616,6 +621,8 @@ export function deciderRivale(monde, o, sortie) {
   viderSortie(sortie, 0);
   if (!estRivale(monde, o)) return 0;
   const org = monde.organismes[o], T = travail(monde), ch = T.choix[o];
+  // (lot R9 : le raid en cours avance d'abord, comme dans deciderRivales)
+  if (org.etatJ2.raid.phase !== 0) avancerRaid(monde, o);
   try {
     echeances(monde, org, T);
     invaliderEstimateurs(monde);
@@ -634,6 +641,8 @@ export function deciderRivale(monde, o, sortie) {
 export function deciderRivales(monde, sortie) {
   const O = monde.organismes, nO = O.length, T = travail(monde);
   for (let o = 1; o < nO; o++) viderSortie(sortie, 8 * o);
+  // 0. le raid en cours de chaque rivale avance d'un pas (lot R9, partie 2 § 5.3, étape 16 : avancerRaid, puis la décision)
+  for (let o = 1; o < nO; o++) if (estRivale(monde, o) && O[o].etatJ2.raid.phase !== 0) avancerRaid(monde, o);
   // 1. les échéances
   for (let o = 1; o < nO; o++) {
     if (!estRivale(monde, o)) continue;
@@ -712,6 +721,13 @@ function gardeDuGue(monde, o, org, T, ch) {
 // la décision de la rivale o, sans rien appliquer : remplit son choix `ch` (genre 0 : rien) et sa feuille
 function decider(monde, o, org, T, ch) {
   ch.genre = 0; ch.sort = 0;
+  // pendant le raid (t_A à t_A + 360 ; lot R9, partie 2 § 2.8), la décision de Carmin ne joue que le raid (avancerRaid) :
+  // aucune autre action ; sa feuille dit le genre 10 et l'épingle du raid
+  if (enRaid(org, monde.tic)) {
+    ecrireFeuille(org, null, T.g, false);
+    const F = org.etatJ2.feuille, R = org.etatJ2.raid; F.genre = G.raid; F.x = R.cibleX; F.y = R.cibleY;
+    return;
+  }
   // la garde du gué du Lichen (partie 2 § 2.3 ; lot R3) : à sa première décision du pouls, avant le sort et tout autre
   // candidat
   if (gardeDuGue(monde, o, org, T, ch)) return;
@@ -775,6 +791,8 @@ function agir(monde, org, k, sortie, off, T) {
       executer(monde, c); break;
     }
     case G.retracter: { const c = T.cRendre; c.org = o; c.structure = k.id; executer(monde, c); break; }
+    // le raid (lot R9 ; carmin.js) : l'épingle et l'annonce ; s'il ne commence pas (épingle refusée), rien
+    case G.raid: { if (!lancerRaid(monde, o)) { if (ecrit) sortie[off] = 0; return 0; } if (ecrit) sortie[off + 4] = monde.tic + DONNEES_RIVALES.raid.annonce; break; }
     case GENRE_CRAN: { const c = T.cRegler; c.org = o; c.valeur = k.cible; executer(monde, c); break; }
     case G.morsure: case G.poussee: case G.coupeEtrangere: {
       const l = telegraphier(monde, org, k.genre, k.x, k.y, k.cible, k.x1, k.y1, k.genre === G.coupeEtrangere && estActeGue(k.acte) ? k.acte : 0);

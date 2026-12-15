@@ -18,6 +18,7 @@
 
 import { creerMonde } from '../monde.js';
 import { marquerRivale } from '../rivales/carmin.js';
+import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { installerPhage } from '../rivales/phage.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre } from '../corps.js';
@@ -258,7 +259,9 @@ const CHAMPS_EN_ATTENTE = Object.freeze({
   // chargerLieu pose la lumière du sol et le gué que garde le Lichen ; forme d'avant : « lumiere: 'la partie 2 (Lichen,
   // rang 13)', gue: 'la partie 2 (Lichen, rang 13)', » ; phage au lot R4, J3-22 : chargerLieu installe le Phage ; forme
   // d'avant : « phage: 'la partie 2 (Phage, rang 13)', »)
-  etendue: 'la partie 2 (étendue, rang 18)', raids: 'la partie 2 (raid, rang 18)',
+  // (raids en est sorti au lot R9, J3-34 : chargerLieu pose lieu.raids, que lit le raid de Carmin, rivales/carmin.js ; forme
+  // d'avant : « etendue: 'la partie 2 (étendue, rang 18)', raids: 'la partie 2 (raid, rang 18)', »)
+  etendue: 'la partie 2 (étendue, rang 18)',
 });
 
 /** Les souches des rivales et leur nom d'organisme (décision 49 : 2 Azur, 3 Carmin, 4 Lichen). */
@@ -375,6 +378,9 @@ function poserRivale(monde, d, r, curiosite, ouvertes) {
   // le cran de Retenue de départ de la rivale sur toute colonie (cahier du J3, § 2.1 : rivales[].retenue ; Piller sinon)
   // (lot R6, décision 116 b : ce cran vaut pour toute la partie, la Retenue dynamique d'Azur ne joue pas)
   if (r.retenue !== undefined) { org.retenue.fill(r.retenue); org.etatJ2.retenueLieu = true; }
+  // (décision 130 d du J3, lot R9 ; décision 16 : sans cran du lieu, la règle de la partie 2 § 2.5 s'applique, et le Lichen
+  // récolte : cran 1, Récolter, sur toute colonie, pour toute la partie ; avant, il partait en Piller comme toute rivale)
+  else if (r.souche === DONNEES_RIVALES.lichen.souche) org.retenue.fill(1);
   return org;
 }
 
@@ -468,6 +474,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (Array.isArray(d.actes)) { L.actes.length = 0; for (const a of d.actes) L.actes.push(a); }
   L.breche = b ? { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 } : null;
   if (d.pioche !== undefined) L.pioche = d.pioche;
+  // (lot R9, partie 2 § 2.8 : la cadence du raid de Carmin, { desRonde } ; rivales/carmin.js, candidatRaid)
+  if (d.raids !== undefined) L.raids = { desRonde: d.raids.desRonde };
   if (Array.isArray(d.marquesOffertes)) { L.marquesOffertes.length = 0; for (const f of d.marquesOffertes) L.marquesOffertes.push(f); }
   if (d.longueurCible10 !== undefined) L.longueurCible10 = d.longueurCible10;
   // le plafond du trésor du lieu à l'acte II (J3-09 ; coeur.js, plafondCoeur)
