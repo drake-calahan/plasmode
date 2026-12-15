@@ -128,3 +128,26 @@ test('J3-38 (d) : deux processus, trois souches (raids ouverts), 6 000 tics : m�
   assert.equal(typeof a.raidsAnnonces, 'number', 'les raids sont relevés');
   assert.equal(a.feuillesFausses, 0, JSON.stringify(a.feuillesDetail));
 });
+
+// Lot R9b (décision 135 f ; m7 de contre-r9.md) : la partie à trois souches de J3-38 (d), « raids ouverts », ne joue
+// aucun raid (raidsAnnonces 0 : la règle le permet, Carmin ne le choisit pas). Ici, un raid annoncé et fini : sceneRaid,
+// graines 1 et 2, 1 100 tics, dans deux processus (tests/aides/raid-processus.mjs) : même relevé (t_A, raidFini, ses
+// événements, l'empreinte du monde).
+function raidAPart(graine) {
+  return new Promise((ok, ko) => {
+    const p = spawn('nice', ['-n', '19', process.execPath, fileURLToPath(new URL('./aides/raid-processus.mjs', import.meta.url)), '1100', String(graine)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
+    p.on('close', code => (code === 0 ? ok(JSON.parse(out.trim().split('\n').pop())) : ko(new Error(`code ${code} : ${err}`))));
+  });
+}
+
+test('J3-38 (d), m7 : deux processus, sceneRaid (graines 1 et 2, 1 100 tics) : un raid annoncé et fini, même relevé', async () => {
+  for (const g of [1, 2]) {
+    const [a, b] = await Promise.all([raidAPart(g), raidAPart(g)]);
+    assert.ok(a.tA >= 0 && a.fini === a.tA + 420, `graine ${g} : un raid annoncé (t_A ${a.tA}) et fini à t_A + 420 (${a.fini})`);
+    assert.ok(a.raid.some(([, t]) => t === 'coupe'), `graine ${g} : les coupes du raid relevées`);
+    assert.deepEqual(a, b, `graine ${g} : deux processus, même relevé`);
+  }
+});
+
