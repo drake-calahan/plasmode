@@ -136,3 +136,37 @@ test('J3-95 (décision 106 d) : refus 29 à 32, a3 = organisme — la trame d\'u
   const { m } = page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: F.COMMANDES.exprimer, a2: F.RAISONS.greffeExclue, a3: 1 }]));
   assert.deepEqual(m.refus, { texte: annonceRefus(F.RAISONS.greffeExclue) }, 'a3 = 1 : annoncé');
 });
+
+// Lot I4 (J3-95 ; § 10.B : « I4 porte 21 à 28, 32 et les annonces ») : les refus du Troc, du Tribut, du Pacte et de la
+// Fusion sont annoncés comme 29 à 31. Les raisons 21 à 28 n'ont pas d'organisme en a3 (décision 106 d : a3 = l'épingle,
+// 0 pour traiter et accepter, qui n'en portent pas) ; une rivale n'envoie traiter que pour Dévorer et Épargner, qui ne
+// refusent jamais pour 21 à 28 (commandes.js) : l'écran annonce 21 à 28 d'une commande traiter ou accepter à a3 = 0 ;
+// 32 (trésor insuffisant) porte l'organisme en a3 et n'est annoncé que pour le joueur. Une partie réelle donne le refus
+// 25 (accepter sans proposition, scène lichen). Mutations qui doivent faire échouer l'essai : RAISONS_ANNONCEES sans 21 à
+// 28 ; le contrôle qui annonce 21 à 28 de toute commande.
+test('J3-95 (lot I4) : refus 21 à 28 de traiter et d\'accepter, 32 du joueur — annoncés ; pas d\'une autre commande ni d\'une rivale', async () => {
+  const R = F.RAISONS, C = F.COMMANDES;
+  const echange = [[R.yChange, C.traiter], [R.trocRefuse, C.traiter], [R.pasDeContact, C.traiter], [R.humeurInsuffisante, C.traiter],
+    [R.pasDeProposition, C.accepter], [26, C.traiter], [27, C.traiter], [28, C.traiter]];
+  for (const [raison, commande] of echange) {
+    assert.ok(TEXTES_REFUS[raison], `raison ${raison} : un texte écrit`);
+    const { m, ligne } = page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: commande, a2: raison, a3: 0 }]));
+    assert.deepEqual(m.refus, { texte: annonceRefus(raison) }, `raison ${raison} annoncée`);
+    assert.ok(ligne && !ligne.hidden && ligne.textContent === m.refus.texte && parseFloat(ligne.style.fontSize) >= 14);
+  }
+  // une autre commande refusée pour 22 (code hors de traiter et accepter) n'est pas annoncée
+  assert.equal(page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: C.appeler, a2: R.trocRefuse, a3: 0 }])).m.refus, null);
+  // 32 : a3 = l'organisme ; seul le joueur est annoncé
+  assert.deepEqual(page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: C.traiter, a2: R.tresorInsuffisant, a3: 1 }])).m.refus,
+    { texte: annonceRefus(R.tresorInsuffisant) });
+  assert.equal(page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: C.traiter, a2: R.tresorInsuffisant, a3: 2 }])).m.refus, null);
+  // une partie réelle : accepter sans proposition ouverte donne 25, a3 = 0, annoncé à l'image qui suit le tic
+  const { NOTIONS_TROC } = await import('./aides/troc.mjs');
+  const P = PARTIE.creerPartie({ scene: 'lichen', lumiere: 0, notions: [...NOTIONS_TROC] }, { graine: 1 });
+  PARTIE.avancerPartie(P, 30);
+  PARTIE.soumettreJoueur(P, { type: 'accepter', rivale: 2 });
+  PARTIE.avancerPartie(P, 1);
+  const vue = creerLecteur().lire(PARTIE.prendreTrame(P).buffer);
+  const { m } = page(823, 707).voir(vue);
+  assert.deepEqual(m.refus, { texte: annonceRefus(R.pasDeProposition) }, 'refus 25 d\'une partie annoncé');
+});

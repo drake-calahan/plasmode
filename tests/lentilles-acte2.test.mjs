@@ -165,3 +165,88 @@ test('J3-87 (Besoins) : la toile du J2 pose une case de la teinte de chaque cell
   ecran.image(m, v, cam, { lentille: LENTILLE_BESOINS }, { besoins: false });
   assert.deepEqual(cases(), [], 'lieu sans Besoins : aucune case');
 });
+
+// ---------------------------------------------------------------- lot I4 : le Front commun, le raid, la proposition
+// J3-87 (le Front commun, lot I4 ; partie 5 § 2.2 et § 10.A) : sous Besoins, quand une rivale à Front commun actif
+// (champ 39, RL_FC_ACTIF) touche le joueur (une cellule du joueur à 4-voisine de la rivale, contactAvec), la lentille
+// écrit « ta part 0,42 / seuil 0,50 » en 14 px au-dessus de la cellule de contact, au ton d'alerte quand la part dépasse
+// seuil − 0,05. Sans contact, sans Front commun actif ou sous une autre lentille : rien.
+// Annonces (§ 2.3 et § 5.4 de la partie 5 ; lot I4) : l'épingle d'un Troc proposé (genre 11) porte la pastille « Troc »
+// et son décompte ; l'épingle du raid (genre 10) son décompte ; le marqueur de menace dit le raid (« Raid · 0:18 »,
+// « Raid en cours » après son effet), après le Scalpel et la Lampe, avant la Vigilance.
+// Mesure : trames fabriquées (tests/aides/rivale-acte2.mjs : la carte 12 × 8, contact (4, 1)-(5, 1)).
+import { vueRivale, CARTE_SANS_CONTACT, RELATION } from './aides/rivale-acte2.mjs';
+import { couchesJ2 } from '../src/interface/lentilles.js';
+import { marqueurMenace, feuilleDe } from '../src/interface/hud.js';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const CP_RIVALE = () => [0.5, 0.5, 1];
+const relationAvec = (part, actif = 1) => { const r = [...RELATION]; r[F.RL_FC_ACTIF] = actif; r[F.RL_FC_PART] = part; return r; };
+const camRivale = () => camera(823, 707, { cx: 6, cy: 4, rayon: 5 }, 12, 8);
+
+test('J3-87 (Front commun, lot I4) : sous Besoins, une rivale en contact à Front commun actif — « ta part 0,42 / seuil 0,50 » au-dessus du contact ; alerte au-delà de seuil − 0,05', () => {
+  const cam = camRivale(), B = { lentille: LENTILLE_BESOINS };
+  const fc = v => couchesActe2(v, B, cam, { besoins: true }).frontCommun;
+  const f = fc(vueRivale({ j3: { cellulesP: CP_RIVALE } }));
+  const c = versEcran(cam, 4.5, 1.5);
+  assert.ok(f, 'le Front commun est écrit');
+  assert.deepEqual({ org: f.org, part: f.part, seuil: f.seuil, alerte: f.alerte, texte: f.texte },
+    { org: 2, part: 0.42, seuil: 0.5, alerte: false, texte: 'ta part 0,42 / seuil 0,50' });
+  assert.ok(Math.abs(f.x - c.x) < 1e-9 && f.y < c.y, `au-dessus de la cellule de contact (${f.x}, ${f.y}) / (${c.x}, ${c.y})`);
+  assert.equal(relever(f.texte).length, 0, decrireManques(f.texte, relever(f.texte)));
+  // l'alerte : part > seuil − 0,05 (0,45 exclu)
+  assert.equal(fc(vueRivale({ relations: [relationAvec(450)], j3: { cellulesP: CP_RIVALE } })).alerte, false, '0,45 : pas d\'alerte');
+  const a = fc(vueRivale({ relations: [relationAvec(460)], j3: { cellulesP: CP_RIVALE } }));
+  assert.equal(a.alerte, true, '0,46 : alerte'); assert.equal(a.texte, 'ta part 0,46 / seuil 0,50');
+  // rien sans contact, sans Front commun actif, sans relation, ou sous une autre lentille
+  assert.equal(fc(vueRivale({ carte: CARTE_SANS_CONTACT, j3: { cellulesP: CP_RIVALE } })), null, 'sans contact');
+  assert.equal(fc(vueRivale({ relations: [relationAvec(420, 0)], j3: { cellulesP: CP_RIVALE } })), null, 'Front commun inactif');
+  assert.equal(fc(vueRivale({ relations: null, j3: { cellulesP: CP_RIVALE } })), null, 'sans champ 39 écrit');
+  assert.equal(couchesActe2(vueRivale({ j3: { cellulesP: CP_RIVALE } }), { lentille: 1 }, cam, { besoins: true }).frontCommun, null, 'sous Flux');
+});
+
+test('J3-87 (Front commun, lot I4) : la toile du J2 écrit la ligne en 14 px, au ton d\'alerte quand elle l\'est', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(823, 707); ecran.disposer(823, 707);
+  const cherche = (e, role) => { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === role) return c; const r = cherche(c, role); if (r) return r; } return null; };
+  const toile = cherche(hud.racine, 'couches-j2'), cam = camRivale();
+  const m = { boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null };
+  const ecrit = (v, lentille = LENTILLE_BESOINS) => {
+    const A = toile.getContext('2d').appels;
+    A.length = 0;
+    ecran.image(m, v, cam, { lentille }, { besoins: true });
+    let font = null, style = null;
+    for (const a of A) {
+      if (a[0] === '=font') font = a[1];
+      else if (a[0] === '=fillStyle') style = a[1];
+      else if (a[0] === 'fillText' && /^ta part/.test(a[1])) return { texte: a[1], font, style };
+    }
+    return null;
+  };
+  const calme = ecrit(vueRivale({ j3: { cellulesP: CP_RIVALE } })), alerte = ecrit(vueRivale({ relations: [relationAvec(460)], j3: { cellulesP: CP_RIVALE } }));
+  assert.ok(calme && calme.texte === 'ta part 0,42 / seuil 0,50', 'la ligne est écrite');
+  assert.ok(parseFloat(calme.font) >= 14 && /^14px/.test(calme.font), `${calme.font} : 14 px`);
+  assert.ok(alerte && alerte.texte === 'ta part 0,46 / seuil 0,50');
+  assert.notEqual(alerte.style, calme.style, 'le ton d\'alerte diffère');
+  assert.equal(ecrit(vueRivale({ j3: { cellulesP: CP_RIVALE } }), 1), null, 'sous Flux : rien');
+});
+
+test('lot I4 : l\'épingle d\'un Troc proposé porte la pastille « Troc » et son décompte, celle du raid son décompte ; le marqueur de menace dit le raid', () => {
+  const cam = camRivale();
+  const v = vueRivale({ intentions: [[2, F.GENRES_INTENTION.trocPropose, 6, 2, 1, 780], [2, F.GENRES_INTENTION.raid, 7, 2, 1, 700]] });
+  const s = couchesJ2(v, { lentille: 0 }, cam, { solidite: 0 });
+  assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte, e.pastille]),
+    [[2, 'trocPropose', 'Troc · 18 s', true], [2, 'raid', 'Raid dans 10 s', false]]);
+  for (const e of s.epinglesRivales) assert.equal(relever(e.texte).length, 0, decrireManques(e.texte, relever(e.texte)));
+  // le marqueur de menace : le raid et son décompte (durée jusqu'à tEffet), puis « Raid en cours »
+  assert.deepEqual(marqueurMenace(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })), { genre: 'raid', texte: 'Raid · 0:18' });
+  assert.deepEqual(marqueurMenace(vueRivale({ tic: 800, intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] })), { genre: 'raid', texte: 'Raid en cours' });
+  assert.equal(marqueurMenace(vueRivale({ intentions: [[2, F.GENRES_INTENTION.trocPropose, 6, 2, 1, 780]] })), null, 'un Troc proposé n\'est pas une menace');
+  // la feuille de la rivale et celle de l'épingle du raid nomment l'action (ACTIONS 9 à 11)
+  const fr = feuilleDe(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: [] });
+  assert.ok(fr.pourquoi.includes('Elle prépare : raid'), JSON.stringify(fr.pourquoi));
+  const fe = feuilleDe(vueRivale({ intentions: [[2, F.GENRES_INTENTION.raid, 7, 2, 1, 780]] }), { genre: 'epingleRivale', org: 2, rang: 0 }, { notions: [] });
+  assert.equal(fe.vu[0], 'raid de Lichen · cible (7, 2)');
+});
