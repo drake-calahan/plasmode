@@ -3,7 +3,8 @@
 // B1 à B5 : le côté isolé réécrit de candidatRaid (décision 134 ; essais de tests/raid-cout.test.mjs) ; G1 : le travail
 // gardé du contact (décision 135 a) ; F1 à F4 : les mutations E1, E2, E4 et S2 de contre-r8.md (m1 à m4), refaites sur
 // fusion.js ; D3 et D7 : celles de tools/sondes/mutations-r9.mjs que m2 et m3 de contre-r9.md nomment ; P1 : m1 de
-// contre-a2.md (la garde des deux cœurs remise devant le Pacte et Fusionner).
+// contre-a2.md (la garde des deux cœurs remise devant le Pacte et Fusionner) ; S1, O1, E1, E2 : les survivantes de
+// contre-r9.md § 3.2 (m1), contre l'essai « J3-34 (a), m1 » de tests/raid.test.mjs.
 //
 // Usage : node tools/sondes/mutations-r9b.mjs <copie> [--json] [--seules=B1,F1,…]
 //         node tools/sondes/mutations-r9b.mjs <dépôt> --verifier [--json]
@@ -50,6 +51,15 @@ const MUTATIONS = [
     'if (m > bm || (m === bm && P.numero < S[best].numero)) {', 'if (best < 0) {', T_RAID, 'D3|D7'],
   ['P1', 'm1 de contre-a2.md : la garde des deux cœurs devant le Pacte et Fusionner', EX,
     '    // Pacte : Humeur ≥ PACTE.seuil, pas déjà sous Pacte ;', '    if (hj < 0 || hr < 0) continue;\n    // Pacte : Humeur ≥ PACTE.seuil, pas déjà sous Pacte ;', T_EXP, 'A2 \\(9\\)'],
+  // m1 de contre-r9.md : les quatre survivantes de contre-r9.md § 3.2, refaites ici contre l'essai m1 de raid.test.mjs
+  ['S1', 'S1 de contre-r9.md : les pertes comptées sur les cellules restées au joueur', CA,
+    'if (proprio[Y * L + X] !== 1) n++;', 'if (proprio[Y * L + X] === 1) n++;', T_RAID, 'm1 :'],
+  ['O1', 'O1 de contre-r9.md : viderRaid avant pontSauve et la publication de raidFini', CA,
+    'const sauve = pontSauve(monde, R);', 'viderRaid(R); const sauve = pontSauve(monde, R);', T_RAID, 'm1 :'],
+  ['E1', 'E1 de contre-r9.md : les cœurs du joueur à t_A non notés', CA,
+    'R.coeurs = J.etat.coeurs.length; R.masque0 = 0;', 'R.masque0 = 0;', T_RAID, 'm1 :'],
+  ['E2', 'E2 de contre-r9.md : les gisements servis non notés', CA,
+    'R.nGisements = ch.nGis; for', 'R.nGisements = 0; for', T_RAID, 'm1 :'],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
