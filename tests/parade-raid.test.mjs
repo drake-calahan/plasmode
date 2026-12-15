@@ -1,12 +1,20 @@
-// J3-34 (b) relu sur la scène tenue (décision 133 (a) du cahier du J3, § 0.27 ; lot R9b). Le raid doit pouvoir se parer :
+// J3-34 (b) relu sur la scène tenue (décision 133 (a) du cahier du J3, § 0.27 ; lot R9b ; Choix R9b-2 adopté par la décision 139 (a)). Le raid doit pouvoir se parer :
 // sur sceneRaid({ tenu: true }) (le joueur ne perd pas son tissu avant t_A, son second chemin tenu : src/logique/scenes.js),
 // graines 1 à 10,
 //   - sans parade (`aucune`), le pont tombe (raidFini, sauve faux) sur 8 graines sur 10 au moins ;
 //   - avec la parade écrite complète (`complete` : second chemin avant, contre-Poussée à t_A + 180, contre-Morsure à
 //     t_A + 240 ; partie 2 § 2.9, sans soin), le pont est sauvé sur 8 graines sur 10 au moins. Le pont est sauvé quand
-//     raidFini le dit, ou, si Carmin ne lance aucun raid (le second chemin ôte le Pont du squelette du joueur : plus rien
-//     à viser), quand la règle « Pont sauvé » du § 2.8 tient au tic du raidFini de la même graine sans parade : le
-//     gisement de P de la salle est (celui que le pont servait) reste relié à un cœur non provisoire, aucun cœur perdu.
+//     raidFini le dit, ou, si Carmin ne lance aucun raid, quand la règle « Pont sauvé » du § 2.8 tient au tic du
+//     raidFini de la même graine sans parade : le gisement de P de la salle est (celui que le pont servait) reste relié à
+//     un cœur non provisoire, aucun cœur perdu.
+// Cette lecture (« sans raid, relié » compte comme sauvé) est le **Choix R9b-2, adopté par la décision 139 (a) du cahier
+// du J3** (§ 0.29) : une parade qui ôte au raid sa valeur (U 322 → −21 à la graine 1, sonde raid-tenue-r9b) et que le
+// joueur voit agir (le raid ne vient pas) est une parade. La décision 133 (b) (règle de la coupe 2) n'est pas faite. (Lot
+// R9c, n1 de contre-r9b.md : l'en-tête d'avant ne nommait pas ce Choix, alors en attente.) La lecture d'arène est autre :
+// J3-35 reste tel qu'écrit (une graine sans raid y compte comme échec dans les deux bras, décision 139 b).
+// (Lot R9c, n2 de contre-r9b.md : l'en-tête d'avant disait « le second chemin ôte le Pont du squelette du joueur : plus
+// rien à viser ». C'est faux : avec la parade complète, le candidat raid existe toujours (le couloir sud reste un Pont
+// visible qui isole un gisement), mais sa valeur tombe sous celle du meilleur Appel d'étendue, et Carmin ne raide pas.)
 // Et la scène tient ce qu'elle dit : avec la parade complète, le second chemin a, au tic de ce verdict, au moins 90 % de
 // ses cellules du tic 0.
 import test from 'node:test';
