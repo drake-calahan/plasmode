@@ -1936,3 +1936,26 @@ test('fumée : tools/sondes/mutations-i4.mjs (lot I4) trouve chaque motif une fo
   assert.equal(noeud(['tools/sondes/mutations-i4.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-i4.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
 });
+
+// Lot E3b (J3-43, décision 140 c ; décisions 78 f et 86 j) : tools/sondes/dedale-pioche-e3b.mjs, la sonde dont lot-e3b.md
+// cite les chiffres : le Scripté du Dédale, l'état porté donnant marquesDepuisPioche. À la graine 1, compte porté 5 : la
+// première marque du joueur ouvre une pioche passable (numéro 1) à la fin de son pouls, au milieu du lieu ; le Scripté y
+// prend la carte 0 (au journal, au tic de la pause) et la partie reprend ; le compte vaut 0 ensuite. Compte porté 0 :
+// aucune pioche dans les mêmes tics. Mutations qui doivent faire échouer : --marques non transmis à l'état porté ; la
+// pioche non relevée ; le choix lu ailleurs qu'au journal ; un usage faux accepté.
+test('fumée : tools/sondes/dedale-pioche-e3b.mjs (lot E3b, J3-43) rend, à la graine 1 et au compte porté 5, une pioche passable au milieu du Dédale, la carte 0 et la reprise ; au compte 0, aucune pioche', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', '1', '--duree', '2600', '--json'], { timeout: 120000 });
+  assert.equal(r.status, 0, r.stderr);
+  const [l, b] = lignesJson(r);
+  assert.deepEqual([l.graine, l.marquesPortees, b.bilan, b.graines, b.piochesAuMilieu, b.reprises], [1, 5, true, 1, 1, 1]);
+  assert.equal(l.ouvertes.length, 1);
+  const o = l.ouvertes[0];
+  assert.deepEqual([o.passable, o.numero], [1, 1]);
+  assert.equal(o.tic % 60, 59, 'à une fin de pouls');
+  assert.equal(o.tic, l.marques[0][0], 'au pouls de la première marque');
+  assert.deepEqual(l.choix, [[o.tic + 1, 0]], 'la carte 0, inscrite au tic de la pause');
+  assert.deepEqual([l.compte, l.piochesOuvertes, l.piochesPassees, l.dernierTic], [l.marques.length - 1, 1, 0, 2599]);
+  const z = lignesJson(noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', '1', '--duree', '2600', '--marques', '0', '--json'], { timeout: 120000 }))[0];
+  assert.deepEqual([z.marquesPortees, z.ouvertes.length, z.choix.length, z.compte], [0, 0, 0, z.marques.length]);
+  assert.equal(noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', 'x']).status, 2);
+});
