@@ -35,3 +35,28 @@ test('U1e (d) : la carte de lecture sur les panneaux Objectif et Menace (detour-
   // deux places qui se touchent par un bord : pas un chevauchement (la règle d'avant, gardée)
   assert.deepEqual(chevauchements([{ role: 'a', x: 0, y: 0, l: 10, h: 10 }, { role: 'b', x: 10, y: 0, l: 10, h: 10 }]), []);
 });
+
+// (corrections d'U1e, m2 de contre-u1e) Le débord d'un texte hors de son bouton n'était essayé que par une recherche de
+// texte dans RELEVE (`closest('button')`, `deborde: true`) : la mutation M15 (la condition de débord remplacée par
+// `if (false)`) survivait. La comparaison des rectangles sort dans debordeBouton(texte, bouton), essayée ici sous Node sur
+// les mesures du banc final-2, et RELEVE l'embarque telle quelle (sa source) et s'en sert.
+test('U1e (m2 de contre-u1e) : debordeBouton compare le rectangle d\'un texte à celui de son bouton ; RELEVE s\'en sert', async () => {
+  const m = await import('../tools/banc/ui-u1-captures.mjs');
+  assert.equal(typeof m.debordeBouton, 'function', 'debordeBouton exporté par ui-u1-captures.mjs');
+  const { debordeBouton } = m;
+  // « Reprendre » (9 signes, 61 px) centré dans le bouton de 56 px en (711, 651) : il sort des deux côtés
+  const bouton = { left: 711, right: 767 };
+  assert.equal(debordeBouton({ left: 708.5, right: 769.5 }, bouton), true, '« Reprendre » sort du bouton de 56 px');
+  // « Jouer » (5 signes, 34 px) tient
+  assert.equal(debordeBouton({ left: 722, right: 756 }, bouton), false, '« Jouer » tient');
+  // sortir d'un seul côté suffit
+  assert.equal(debordeBouton({ left: 712, right: 770 }, bouton), true, 'à droite');
+  assert.equal(debordeBouton({ left: 708, right: 760 }, bouton), true, 'à gauche');
+  // la tolérance d'un px des arrondis du navigateur (la règle du relevé : plus de 1 px)
+  assert.equal(debordeBouton({ left: 710.2, right: 767.8 }, bouton), false, 'moins d\'un px de chaque côté');
+  assert.equal(debordeBouton({ left: 711, right: 768.5 }, bouton), true, 'plus d\'un px à droite');
+  // RELEVE embarque la même fonction, et la condition du débord passe par elle
+  assert.ok(m.RELEVE.includes(debordeBouton.toString()), 'RELEVE embarque la source de debordeBouton');
+  assert.match(m.RELEVE, /if \(debordeBouton\(re, rb\)\)/, 'le débord est décidé par debordeBouton');
+  assert.doesNotThrow(() => new Function(`return ${m.RELEVE}`), 'RELEVE se lit');
+});
