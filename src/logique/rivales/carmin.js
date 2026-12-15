@@ -16,6 +16,7 @@ import { lireStructures } from '../structures/index.js';
 import { distanceRivale, estimerCandidat, estimerPousseeRaid, nouveauCandidat } from './estimateurs.js';
 import { leverEpingle, rangEpingle, TYPE_MORSURE } from '../intention.js';
 import { publier } from '../monde.js';
+import { noterRaidFini } from '../evolution/marques.js';
 import { notionOuverte, refuser } from '../commandes.js';
 import { pousser } from '../poussee.js';
 import { estLichen, sousPacte } from './lichen.js';
@@ -559,6 +560,7 @@ export function avancerRaid(monde, r) {
   } else if (R.phase === 5 && t >= RD.duree + 60) {
     const sauve = pontSauve(monde, R);
     publier(monde, 'raidFini', { org: r, rivale: r, sauve, pertes: R.pertes });
+    noterRaidFini(monde, r, sauve, R.pertes);
     viderRaid(R);
   }
   return R.phase;

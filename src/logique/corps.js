@@ -422,6 +422,11 @@ export function etatOrganismeJ2(org) {
     // hors d'`evolution` : l'empreinte hache une clé en entier dès qu'elle quitte sa valeur de chargement, et une clé neuve
     // dans `evolution` changerait celle des journaux du J2 (J2-45)
     chocs: chocsNeufs(), horloge: horlogeNeuve(),
+    // les suivis des faits 18 à 23 (cahier du J3, partie 3 § 2.6 ; J3-59 a, lot E3b ; marques.js), à part d'`evolution`
+    // pour la même raison (J2-45) et touchés à l'acte II seulement : organe actif à chaque fin de pouls de la ronde en cours
+    // (fait 18), bits des vocations actives au moins une fois dans le lieu (19), valeur nette donnée par Troc ou Tribut
+    // (22, troc.js), raid repoussé (21, carmin.js) et fusion faite dans le lieu (23, fusion.js)
+    faitsII: { organesRonde: 1, vocations: 0, donNet: 0, raid: 0, fusion: 0 },
   };
 }
 

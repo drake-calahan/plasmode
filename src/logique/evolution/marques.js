@@ -28,6 +28,13 @@
 //   simplifié) : un Tronc visible de classe artère dont une cellule touche une rivale (contactN) porte au moins 40 % du
 //   flux (attribut part) ; 16 Bulbe, au moins 70 % des cellules à ≤ 12 cellules (chanfrein 5-7, à travers le corps) de la
 //   cellule de coeurs[0], et au moins 3 gisements reliés.
+// Faits de l'acte II (cahier du J3, partie 3 § 2.6 ; J3-59 a, lot E3b), à l'acte II seulement (org.etatJ2.faitsII) :
+//   18 Organes : un organe actif (site à l'état actif) à chaque fin de pouls d'une ronde entière (les rondes des faits 10
+//      et 12) ; 19 Organes : 3 vocations différentes actives au moins une fois dans le lieu ; 20 Apprentissage : hab ≥ 0,8
+//      sur au moins 20 cellules à une fin de pouls ; 21 Prédation : raidFini { sauve : 1, pertes < 5 } (noterRaidFini,
+//      carmin.js) ; 22 Alliance : 60 S de valeur nette donnée par Troc ou Tribut dans le lieu (noterDon, troc.js : la
+//      valeur de l'Humeur, vr1·x − vr2·y au Troc, v·x au Tribut) ; 23 Alliance : une fusion (noterFusion, fusion.js). Les
+//      faits 21 à 23 se notent au tic de leur événement (le drapeau d'acte du tic, comme les faits 5 et 17).
 // P_c = Σ obtenues/Σ offertes sur la campagne (0 sans offre) ; s_c = P_c/Σ P (profilFin, lu par la trame, champ 33).
 
 import { publier } from '../monde.js';
@@ -36,12 +43,15 @@ import { CATEGORIES, CATEGORIES_FIN } from '../corps.js';
 import { E_INIT, E_TB, M, E_NPISTES, NF, P_TYPE, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_A } from '../structures/etat.js';
 import { T_FOURCHE, T_TRONC, T_EMPREINTE, TYPES, valeurAttribut } from '../structures/types.js';
 import { creerDistances, LOIN, PAS } from '../distances.js';
+import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_ETAT, S_VOCATION, ETATS_SITE } from '../organes/sites-organe.js';
 
 /** Catégorie de chaque fait (0 Réseau, 1 Prédation, 2 Alliance, 3 Exploration, 4 Sobriété, 5 Apprentissage). */
-export const CATEGORIE_FAIT = Object.freeze([-1, 0, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 5, 0, 1, 4, 2]);
+export const CATEGORIE_FAIT = Object.freeze([-1, 0, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 5, 0, 1, 4, 2, 6, 6, 5, 1, 2, 2]);
 /** Une forme du corps est tenue quand sa condition vaut à chaque fin de pouls de TENUE_FORME tics de suite. */
 export const TENUE_FORME = 1800;
-const RONDE = 1800, POULS = 60, MAX_PAR_CATEGORIE = 3, FAITS = 18, LIEU_L_DEFAUT = 3.5;
+const RONDE = 1800, POULS = 60, MAX_PAR_CATEGORIE = 3, FAITS = 24, LIEU_L_DEFAUT = 3.5;
+/** Faits de l'acte II : seuils (partie 3 § 2.6). */
+const HAB_ACQUISE = 0.8, CELLULES_HAB = 20, VOCATIONS_FAIT = 3, PERTES_RAID = 5, DON_NET = 60;
 const FORME_FAIT = [14, 15, 16];
 const PART_TRONC = TYPES[T_TRONC].attributs.indexOf('part');
 
@@ -95,8 +105,18 @@ export function evaluerMarques(monde) {
   // fait 11 : la victoire de ce tic, sans coupe du joueur
   const L = monde.etat.lieu;
   if (L !== undefined && L !== null && L.issue.etat === 'gagne' && L.issue.tic === tic && E.coupes === 0) V[11] = 1;
+  // faits 21 à 23 (acte II) : notés au tic de leur événement
+  const acteII = (monde.etat.acte | 0) >= 2, FII = org.etatJ2.faitsII;
+  if (acteII && FII !== undefined) {
+    if (FII.raid === 1) V[21] = 1;
+    if (FII.donNet >= DON_NET) V[22] = 1;
+    if (FII.fusion === 1) V[23] = 1;
+  }
   // faits de fin de pouls (une fois par tic : l'appel du Dévorer ou de l'Épargner peut tomber sur une fin de pouls)
-  if (tic % POULS === POULS - 1 && E.evalue !== tic) { E.evalue = tic; finDePouls(monde, org, E, J, V); }
+  if (tic % POULS === POULS - 1 && E.evalue !== tic) {
+    E.evalue = tic; finDePouls(monde, org, E, J, V);
+    if (acteII && FII !== undefined) finDePoulsII(monde, org, FII, V);
+  }
   attribuer(monde, org, E, offertes, V, tic);
 }
 
@@ -144,6 +164,56 @@ function finDePouls(monde, org, E, J, V) {
     if (F[k] < 0) F[k] = tic;
     if (tic - F[k] >= TENUE_FORME - POULS) V[FORME_FAIT[k]] = 1;
   }
+}
+
+// faits 18 à 20 (acte II, fin de pouls ; voir l'en-tête)
+function finDePoulsII(monde, org, F, V) {
+  const tic = monde.tic, S = org.sitesOrgane;
+  let actif = 0;
+  if (S !== undefined) {
+    for (let s = 0; s < SITES_MAX; s++) {
+      const b = s * SO_LARGEUR;
+      if (S[b + S_OCCUPE] === 0 || S[b + S_ETAT] !== ETATS_SITE.actif) continue;
+      actif = 1; F.vocations |= 1 << S[b + S_VOCATION];
+    }
+  }
+  // 18 : la ronde (de 1 800 en 1 800 tics, comme les faits 10 et 12)
+  if (tic % RONDE === POULS - 1) F.organesRonde = 1;
+  F.organesRonde &= actif;
+  if (tic % RONDE === RONDE - 1 && F.organesRonde === 1) V[18] = 1;
+  // 19 : trois vocations différentes
+  let v = F.vocations, n = 0; while (v !== 0) { n += v & 1; v >>>= 1; }
+  if (n >= VOCATIONS_FAIT) V[19] = 1;
+  // 20 : l'habituation acquise
+  const hab = monde.hab;
+  if (hab !== undefined) {
+    let h = 0; for (let a = 0; a < org.n; a++) if (hab[org.liste[a]] >= HAB_ACQUISE) h++;
+    if (h >= CELLULES_HAB) V[20] = 1;
+  }
+}
+
+// le drapeau d'acte du tic (traiter.js) : les marques s'évaluent à ce tic, hors des fins de pouls
+function leverActe(monde) { const d = monde.travail.acteJoueur; if (d !== undefined) d[0] = 1; }
+
+/** raidFini { rivale, sauve, pertes } (carmin.js, partie 2 § 2.8) : sauvé et moins de 5 pertes, le fait 21 est tenu. */
+export function noterRaidFini(monde, r, sauve, pertes) {
+  const o = monde.organismes[1];
+  if (o === undefined || o.etatJ2.faitsII === undefined || (monde.etat.acte | 0) < 2) return;
+  if (sauve && pertes < PERTES_RAID) { o.etatJ2.faitsII.raid = 1; leverActe(monde); }
+}
+
+/** Un Troc ou un Tribut du joueur (troc.js) : `net`, la valeur nette donnée (voir l'en-tête), s'ajoute au compte du fait 22. */
+export function noterDon(monde, net) {
+  const o = monde.organismes[1];
+  if (o === undefined || o.etatJ2.faitsII === undefined || (monde.etat.acte | 0) < 2) return;
+  o.etatJ2.faitsII.donNet += net; leverActe(monde);
+}
+
+/** Une fusion du joueur (fusion.js) : le fait 23 est tenu. */
+export function noterFusion(monde) {
+  const o = monde.organismes[1];
+  if (o === undefined || o.etatJ2.faitsII === undefined || (monde.etat.acte | 0) < 2) return;
+  o.etatJ2.faitsII.fusion = 1; leverActe(monde);
 }
 
 // une Empreinte visible d'au moins 8 cellules

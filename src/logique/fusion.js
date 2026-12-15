@@ -29,6 +29,7 @@
 // de 300 tics, la biomasse en Σ m, le cœur reçu non provisoire, l'ordre des refus (commandes.js), l'événement.
 
 import { publier } from './monde.js';
+import { noterFusion } from './evolution/marques.js';
 import { nouveauCoeur } from './corps.js';
 import { TYPE_MORSURE, leverTout } from './intention.js';
 import { celluleContact, coeurJoueur, estRivaleTroc } from './troc.js';
@@ -203,6 +204,7 @@ function effectuer(monde, r, contact) {
   for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === r || l.attaquant === r) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; } }
   monde.etatJ2.fusionFaite = 1;
   publier(monde, 'fusion', { org: 1, rivale: r, cellules: n, tresor });
+  noterFusion(monde);   // (fait 23, lot E3b)
   // son allèle de greffe, offert sans prix (après l'événement : un refus « greffe exclue » le suit)
   const souche = E.souche | 0;
   for (let g = 0; g < GREFFES.length; g++) if (GREFFES[g].souche === souche) { offrirGreffe(monde, 1, GREFFES[g].numero); break; }

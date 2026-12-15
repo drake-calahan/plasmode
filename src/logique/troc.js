@@ -49,6 +49,7 @@
 //   (ou une coupe faite) sous Pacte le rompt.
 
 import { publier } from './monde.js';
+import { noterDon } from './evolution/marques.js';
 import { plafondCoeur } from './coeur.js';
 import { changerHumeur } from './humeur.js';
 import { coeurPlusProche } from './poussee.js';
@@ -149,6 +150,7 @@ function echanger(monde, r, hj, hr, k1, x, k2, y, vr1, vr2) {
   const h0 = R.humeur[0];
   if (delta > 0) E.donsRonde += delta;
   publier(monde, 'troc', { org: 1, rivale: r, k1, x, k2, y, humeur: 0 });
+  noterDon(monde, net);   // (fait 22, lot E3b : la valeur nette donnée, celle de l'Humeur)
   const ev = monde.evenements[monde.evenements.length - 1];
   if (delta !== 0) changerHumeur(monde, r, delta, 'troc');
   ev.humeur = R.humeur[0] - h0;
@@ -200,6 +202,7 @@ export function tribut(monde, c) {
   const h0 = R.humeur[0];
   if (delta > 0) E.donsRonde += delta;
   publier(monde, 'tribut', { org: 1, rivale: r, k1, x, humeur: 0 });
+  noterDon(monde, v * x);   // (fait 22, lot E3b : la valeur nette donnée, celle de l'Humeur)
   const ev = monde.evenements[monde.evenements.length - 1];
   if (delta !== 0) changerHumeur(monde, r, delta, 'tribut');
   ev.humeur = R.humeur[0] - h0;
