@@ -124,7 +124,8 @@ export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 pr�
 export const MOT_OBJECTIF = 'Objectif';
 export const OBJECTIFS_PANNEAU = gele({
   relie: gele({ but: 'Relie le flocon riche', condition: 'Garde-le relié après 2 prélèvements' }),
-  rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '' }),
+  // (lot U1e, décision 138 b) issue : ce qui arrive à 0:00 (la fin datée : le lieu est perdu)
+  rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '', issue: 'À 0:00, le lieu est perdu.' }),
   tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
 });
 /** (U1-3) L'étiquette de l'anneau de l'objectif sur la toile, sous le gisement visé (OB_GISEMENT). */
@@ -386,6 +387,9 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.succession', 'aparte', 'Un autre cœur a pris le relais.'),
   ligne('detour.gagne', 'aparte', 'Le grain derrière la pierre est resté relié.'),
   ligne('detour.perdu', 'aparte', 'Le grain derrière la pierre lui a échappé.'),
+  // (lot U1e, décision 138 b ; relecture-finale.md, Premier contact 1 à 3) le conseil du tic 0 de Premier contact, ligne
+  // neuve : où est Azur, ce qu'elle peut faire, les deux issues
+  ligne('contact.debut', 'conseil', "Azur, la rivale, vit derrière l'anneau. Elle peut te mordre et te délier. Mords-la jusqu'à son cœur : à ta merci, choisis Dévorer ou Épargner."),
   ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
   // (lot U1b, U1-6 ; décision 125 c, maquette contact-1-azur-823. Avant, « Glisse depuis ton corps et relâche sur Azur :
   // une Morsure. … »)

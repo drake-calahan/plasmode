@@ -20,7 +20,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -380,6 +380,17 @@ export function celluleAzur(vue) {
     if (d < d2) { d2 = d; meilleure = i; }
   }
   return meilleure;
+}
+
+/**
+ * (Lot U1e du J3, décision 138 b) L'état d'Azur au champ 23 (ses bits : SO_VIVANT, SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI),
+ * ou −1 tant que sa ligne est vide (une souche jamais vue). Sans objet neuf.
+ */
+export function etatAzur(vue) {
+  const S = vue.souches;
+  if (!S) return -1;
+  for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) return S[b + SO_ETAT] | 0; }
+  return -1;
 }
 
 const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });

@@ -350,7 +350,7 @@ function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
   if (t === undefined) {
     t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''],
-      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
+      panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
       economie: { surplus: '', ton: 'attente', addition: '', tresor: null, jauge: 0, appels: '', puces: { repu: false, delie: null } } };
     TRAVAUX_BANDEAU.set(b, t);
   }
@@ -747,7 +747,7 @@ function panneauDans(vue, id, p) {
   p.progres = cible > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * O[OB_PROGRES] / cible))) | 0 : 0;
   const reste = O[OB_FIN] >= 0 ? Math.max(0, O[OB_FIN] - vue.tic) : -1;
   p.temps = reste < 0 || id === OBJECTIFS.relie ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
-  p.pastilles.faites = 0; p.pastilles.total = 0; p.etape = '';
+  p.pastilles.faites = 0; p.pastilles.total = 0; p.etape = ''; p.issue = '';
   if (id === OBJECTIFS.flocons) {
     const n = Math.round(cible) | 0, k = Math.max(0, Math.min(n, Math.round(O[OB_PROGRES]))) | 0;
     p.but = BUT_FLOCONS(n); p.condition = CONDITION_FLOCONS; p.etape = ETAPE_FLOCONS(k, n);
@@ -766,6 +766,8 @@ function panneauDans(vue, id, p) {
   } else {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
     p.but = T.but; p.condition = T.condition;
+    // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
+    if (reste >= 0 && T.issue) p.issue = T.issue;
   }
   return p;
 }
@@ -2231,7 +2233,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const obTitre = creer('div', 'kicker', 'objectif-titre', objectif), obBut = creer('div', 'gros but', 'objectif-but', objectif);
   const obCondition = creer('div', 'doux', 'objectif-condition', objectif), obEtapes = creer('div', 'etapes', 'objectif-etapes', objectif);
   const obPastilles = creer('span', 'pastilles', 'objectif-pastilles', obEtapes), obEtape = creer('span', null, 'objectif-etape', obEtapes);
-  const obTemps = creer('div', 'doux', 'objectif-temps', objectif), obBarre = creer('div', 'barre', 'objectif-barre', objectif);
+  const obTemps = creer('div', 'doux', 'objectif-temps', objectif), obIssue = creer('div', 'doux', 'objectif-issue', objectif), obBarre = creer('div', 'barre', 'objectif-barre', objectif);
   const obRemplie = creer('div', null, null, obBarre), pastilles = [];
   let largeurBarre = -1;
   // les boutons de coin et de marge
@@ -2373,9 +2375,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   function panneauObjectif(p) {
     const vu = p !== null;
     montrer(obTitre, vu); montrer(obBut, vu); montrer(obBarre, vu);
-    montrer(obCondition, vu && p.condition !== ''); montrer(obTemps, vu && p.temps !== ''); montrer(obEtapes, vu && p.etape !== '');
+    montrer(obCondition, vu && p.condition !== ''); montrer(obTemps, vu && p.temps !== ''); montrer(obIssue, vu && p.issue !== '' && p.issue !== undefined); montrer(obEtapes, vu && p.etape !== '');
     if (!vu) return;
-    poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps);
+    poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps); poser(obIssue, p.issue ?? '');
     const n = p.pastilles.total | 0;
     if (pastilles.length !== n) {
       while (pastilles.length < n) pastilles.push(creer('span', 'pastille', null, obPastilles));

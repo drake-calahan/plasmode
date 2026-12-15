@@ -53,13 +53,17 @@ export const AUTOMATES_PAGE = Object.freeze(['inerte', 'minimal', 'eveil', 'joue
  * Détour (observateur `scalpel` : ses tics d'annonce et de prélèvement). La lampe du laborantin n'est pas datée (elle
  * s'annonce à la fin d'une ronde selon la Vigilance) : aucune. La page la passe au modèle du HUD (`lieuEcran`), comme les
  * notions du lieu ; l'écran ne lit pas la logique. Gelé ; sans lieu, aucune menace.
+ * (décision 138 b) Et `azur` : `{ x, y }`, la cellule de départ d'Azur (la rivale de souche 2 du lieu, `rivales[k].depart`),
+ * où l'écran la montre et la nomme tant qu'aucune de ses cellules n'est révélée ; null sans elle.
  */
 export function ecranDuLieu(lieu) {
   const o = lieu && lieu.observateur, menaces = [];
   if (o && o.type === 'scalpel' && Array.isArray(o.annonces) && Array.isArray(o.prelevements)) {
     for (let k = 0; k < o.annonces.length && k < o.prelevements.length; k++) menaces.push(Object.freeze({ genre: 'scalpel', annonce: o.annonces[k], effet: o.prelevements[k] }));
   }
-  return Object.freeze({ menaces: Object.freeze(menaces) });
+  const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
+  const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
+  return Object.freeze({ menaces: Object.freeze(menaces), azur });
 }
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);

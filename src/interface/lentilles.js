@@ -11,14 +11,14 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur } from './vue-ecran.js';
+import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE,
+  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
@@ -365,15 +365,40 @@ export const rayonAnneauAzur = e => Math.round(15 * (Number.isFinite(e) && e > 1
 // L'anneau d'Azur : `{ x, y, r, texte, etiquette: { texte, x, y, l, h } }` sur la cellule que désigne celluleAzur (la
 // révélée la plus proche du centre de ses cellules révélées) ; son étiquette « Azur » à droite de l'anneau, centrée sur sa
 // hauteur ; null sans cellule d'Azur révélée
-function anneauAzurDans(vue, camera, echelle, mesurer, t) {
+// (Lot U1e du J3, décision 138 b) Tant qu'aucune cellule d'Azur n'est révélée, et qu'elle n'est ni dévorée ni morte au
+// champ 23 (sa ligne vide : jamais vue), un repère : le même anneau en pointillé (`repere: true`), plus large, sur son
+// départ (`depart`, une donnée du lieu que la page passe : ecranDuLieu) ; hors de l'écran, au bord (à MARGE_REPERE px × e),
+// sur la droite qui va du centre de l'écran à son départ (`bord: true`, `angle` : sa direction, en radians), l'étiquette
+// du côté du centre. La direction suffit (décision 138 b).
+const MARGE_REPERE = 34;
+function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
   const i = celluleAzur(vue);
-  if (i < 0) return null;
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p, x = i % vue.W;
-  centreDans(camera, x, (i - x) / vue.W, p);
-  a.x = p.x; a.y = p.y; a.r = rayonAnneauAzur(echelle);
-  const E = a.etiquette, e = echelle > 1 ? echelle : 1;
+  let repere = false;
+  if (i < 0) {
+    if (depart === null) return null;
+    const etat = etatAzur(vue);
+    if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
+    repere = true;
+  }
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  if (repere) centreDans(camera, depart.x, depart.y, p);
+  else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
+  const e = echelle > 1 ? echelle : 1;
+  a.x = p.x; a.y = p.y; a.r = repere ? Math.round(rayonAnneauAzur(echelle) * 1.6) : rayonAnneauAzur(echelle);
+  a.repere = repere; a.bord = false; a.angle = 0;
+  const E = a.etiquette;
   E.l = Math.round(mesurer(ETIQUETTE_AZUR) * e + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
-  E.x = Math.round(a.x + a.r + 8 * e + E.l / 2); E.y = Math.round(a.y); E.cachee = false;
+  const L = camera.largeurEcran, H = camera.hauteurEcran, m = MARGE_REPERE * e;
+  if (repere && L > 0 && H > 0 && (a.x < m || a.x > L - m || a.y < m || a.y > H - m)) {
+    // au bord : la droite du centre de l'écran vers le départ, coupée au rectangle de l'écran moins la marge
+    const cx = L / 2, cy = H / 2, dx = a.x - cx, dy = a.y - cy;
+    const k = Math.min(dx !== 0 ? (L / 2 - m) / Math.abs(dx) : Infinity, dy !== 0 ? (H / 2 - m) / Math.abs(dy) : Infinity);
+    a.x = cx + dx * k; a.y = cy + dy * k; a.bord = true; a.angle = Math.atan2(dy, dx); a.r = rayonAnneauAzur(echelle);
+  }
+  // l'étiquette à droite de l'anneau ; à gauche quand elle sortirait de l'écran
+  E.x = Math.round(a.x + a.r + 8 * e + E.l / 2);
+  if (L > 0 && E.x + E.l / 2 > L) E.x = Math.round(a.x - a.r - 8 * e - E.l / 2);
+  E.y = Math.round(a.y); E.cachee = false;
   return a;
 }
 
@@ -388,7 +413,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t) {
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, echelle = 1, u1 = false } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -415,7 +440,8 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   tronquer(flocons, n);
   sortie.objectif = anneauObjectifDans(vue, camera, echelle, t, mesurer);
   // (lot U1c, U1-10) Azur nommée, sous la grammaire u1 (l'acte I) seulement
-  sortie.azur = u1 === true ? anneauAzurDans(vue, camera, echelle, mesurer, t) : null;
+  // (lot U1e, 138 b) `azur` : son départ (ecranDuLieu), pour le repère tant qu'elle n'est pas révélée
+  sortie.azur = u1 === true ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur) : null;
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
   n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
@@ -1002,7 +1028,7 @@ const COULEURS = {
   ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
 };
 // les pointillés, faits une fois (setLineDash recopie sa liste)
-const PLEIN = [], TIRETS_FACE = [5, 4], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6];
+const PLEIN = [], TIRETS_FACE = [5, 4], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6], POINTILLE_REPERE = [6, 5];
 // L'éclat d'un flocon (0,35 à 0,8 selon ce qu'il lui reste) par seizièmes : ses dégradés et ses couleurs sont faits une
 // fois par cran, plus jamais à chaque image.
 const CRANS_ECLAT = 16;
@@ -1095,7 +1121,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, echelle: 1, u1: false };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, echelle: 1, u1: false, azur: null };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -1156,7 +1182,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, avantTrace = null } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1164,7 +1190,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur;
     const s = scene(vue, etat, camera, optionsScene);
     if (typeof avantTrace === 'function') cederAuxPuces(s, avantTrace(s));
     if (!ctx) return s;
@@ -1268,11 +1294,18 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir, et son étiquette à droite (plaque
   // bleue, texte sombre, gras)
   function anneauAzur(a) {
-    ctx.setLineDash(PLEIN);
+    // (lot U1e, 138 b) le repère d'Azur non révélée : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
+    ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
     ctx.strokeStyle = COULEUR_AZUR; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
+    ctx.setLineDash(PLEIN);
+    if (a.bord) {
+      const c = Math.cos(a.angle), s = Math.sin(a.angle), r = a.r, x0 = a.x + c * (r + 3), y0 = a.y + s * (r + 3);
+      ctx.fillStyle = COULEUR_AZUR; ctx.beginPath();
+      ctx.moveTo(x0 + c * 12, y0 + s * 12); ctx.lineTo(x0 - s * 7, y0 + c * 7); ctx.lineTo(x0 + s * 7, y0 - c * 7); ctx.closePath(); ctx.fill();
+    }
     const E = a.etiquette;
     if (E.cachee) return;   // (lot U1d, U1-12) cachée par une plus forte
     ctx.fillStyle = COULEUR_AZUR; ctx.fillRect(E.x - E.l / 2, E.y - E.h / 2 - 2, E.l, E.h + 4);

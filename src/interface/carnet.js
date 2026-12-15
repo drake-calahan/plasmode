@@ -359,6 +359,7 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   'detour.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'detour.gagne': evenement(E.lieuGagne),
   'detour.perdu': evenement(E.lieuPerdu),
+  'contact.debut': Object.freeze({ debut: true }),
   'contact.noue.aparte': evenement(E.contactNoue),
   'contact.noue.conseil': evenement(E.contactNoue),
   // **Choix** : « sur toi », le télégraphe d'une Morsure d'une rivale
