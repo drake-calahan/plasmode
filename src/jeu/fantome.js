@@ -178,6 +178,13 @@ export function lancerFantome(P, commande, options) {
 function apercuActe(m, F, c, src) {
   F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
   if (c !== null && ((c.type === 'traiter' && c.acte === 'troc') || c.type === 'accepter')) { apercuTroc(src, F, c); return; }
+  // (lot I4, J3-96 (a)) le Tribut, le Pacte et la Fusion : code traiter, cible la rivale, k1 et x (le Tribut ; 0 sinon),
+  // comme le Troc ; la raison du refus prévu est celle de la jumelle (F.refus)
+  if (c !== null && c.type === 'traiter' && (c.acte === 'tribut' || c.acte === 'pacte' || c.acte === 'fusionner')) {
+    F.acteCode = COMMANDES.traiter; F.acteCible = Number.isInteger(c.cible) ? c.cible : -1;
+    F.acteK1 = c.k1 | 0; F.acteX = c.x | 0;
+    return;
+  }
   if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
   if (c === null || c.type !== 'deplacerCoeur') return;
   F.acteCode = COMMANDES.deplacerCoeur;

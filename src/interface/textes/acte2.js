@@ -300,6 +300,10 @@ export function aideGestes(notions = []) {
 // Chaque chiffre vient d'un champ que hud.js lit (23, 24, 25, 39, 11, 45, 31) ; les mots des besoins v_k sont ceux de la
 // partie 5 § 3.2 (« n'en veut pas », « en prend », « en manque »).
 
+/** Les montants x du Troc et du Tribut (partie 2 § 3.2 ; TAILLES_TROC de src/logique/troc.js, vérifié par un essai). */
+export const MONTANTS_ECHANGE = gele([20, 40, 80]);
+/** Les raisons de refus qui closent un Troc envoyé (T5) : y changé, Troc refusé, pas de contact, Humeur insuffisante, trésor insuffisant. */
+export const RAISONS_TROC = gele([21, 22, 23, 24, 32]);
 /** Les lettres des nutriments, dans l'ordre k = 0, 1, 2 (lexique : S, P, M). */
 export const LETTRES_NUTRIMENTS = gele(['S', 'P', 'M']);
 /** Les besoins de la rivale par v_k (0, 1, 2 ; partie 5 § 3.2). */

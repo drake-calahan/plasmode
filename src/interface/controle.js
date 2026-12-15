@@ -38,13 +38,13 @@ import {
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
-import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin } from './vue-ecran.js';
-import { CRANS_RETENUE, RAISONS_ANNONCEES } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
+import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
+import { CRANS_RETENUE, RAISONS_ANNONCEES, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES,
-  OA_TYPE, VOCATIONS_SITE, ETATS_SITE,
+  OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
@@ -108,6 +108,8 @@ export function creerControle({
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
   let lame = false, fantome = null, pioche = null;   // Lame armée ; commande du fantôme en attente ; pioche ouverte
+  // (lot I4, § 3.3) la feuille de Troc gardée sous le panneau Pouls ou sous la pioche, rendue à leur fermeture
+  let feuilleGardee = null, piocheGardee = null;
   let vue = null, ticVu = -1;
   let genre = 'doigt';                       // le genre du dernier contact posé : son aimant sert au toucher
   let feuille = null, question = null, loupe = null, ruban = null, lecture = null;
@@ -522,15 +524,23 @@ export function creerControle({
   }
   function trameJ2(v) {
     refusDuTic(v);
+    issueTroc(v);
     // (lot I3) la pioche passable (état 3, décision 96 h) s'ouvre comme l'ouverte ; passable : [Passer] y est permis
     const e = v.pioche[PI_ETAT];
     if (e === PI_OUVERTE || e === PI_PASSABLE) {
-      if (!pioche) { pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; lame = false; feuille = null; loupe = null; question = null; }
-      else pioche.nombre = v.pioche[PI_NOMBRE];
+      // (lot I4, § 3.3, Choix) au fantôme du Troc en attente (T4), la pioche attend la fin du fantôme ; aux étapes 1 à 3
+      // et 5, elle prend le dessus et garde la feuille de Troc, rendue à sa fermeture à l'étape atteinte
+      if (!pioche && fantomeTroc()) { piochePassable = false; return; }
+      if (!pioche) {
+        piocheGardee = feuille !== null && feuille.genre === 'troc' ? feuille : null;
+        pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; lame = false; feuille = null; loupe = null; question = null;
+      } else pioche.nombre = v.pioche[PI_NOMBRE];
       piochePassable = e === PI_PASSABLE;
       return;
     }
     piochePassable = false;
+    if (pioche && piocheGardee !== null) feuille = piocheGardee;
+    piocheGardee = null;
     pioche = null;
     if (v.tic === ticMerci || !ouverte('traiter')) return;
     for (let r = 0; r < EV_LIGNES; r++) {
@@ -542,6 +552,17 @@ export function creerControle({
       feuille = { genre: 'traiter', org: v.evenements[b + EV_A2], leve: false, puces: [] };
       if (vitesse > 0) basculerPause();
       return;
+    }
+  }
+  // (lot I4, § 3.2) l'issue d'un Troc envoyé (T5), au premier tic qui suit l'envoi : l'événement troc de la rivale, ou un
+  // refus de traiter des raisons du Troc (RAISONS_TROC ; a3 : 0, ou le joueur pour 32)
+  function issueTroc(v) {
+    if (feuille === null || feuille.genre !== 'troc' || feuille.etape !== 5 || feuille.issue !== null || v.tic <= feuille.ticEnvoi) return;
+    for (let r = 0; r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR, t = v.evenements[b + EV_TYPE];
+      if (t === EVENEMENTS.troc && v.evenements[b + EV_A1] === feuille.org) { feuille = { ...feuille, issue: { genre: 'troc' } }; return; }
+      if (t === EVENEMENTS.refus && v.evenements[b + EV_A1] === COMMANDES.traiter && RAISONS_TROC.includes(v.evenements[b + EV_A2])
+        && (v.evenements[b + EV_A3] === 0 || v.evenements[b + EV_A3] === JOUEUR)) { feuille = { ...feuille, issue: { genre: 'refus', raison: v.evenements[b + EV_A2] } }; return; }
     }
   }
   const cherche = (t, lignes, largeur, colonne, numero) => { for (let r = 0; r < lignes; r++) if (t[r * largeur + colonne] !== VIDE && t[r * largeur + colonne] === numero) return true; return false; };
@@ -621,7 +642,9 @@ export function creerControle({
   // (J2) Les boutons du § 5.4 et du § 6.2 : rend vrai ou faux s'il a tranché, undefined pour laisser faire le J1.
   function boutonJ2(nom, k, t) {
     switch (nom) {
-      case 'plus': case 'moins': case 'lentille': return pioche ? false : undefined;
+      case 'plus': case 'moins': return pioche ? false : undefined;
+      // (lot I4, § 3.3) au fantôme du Troc (T4), Lentille ne fait rien : le fantôme tient la pause
+      case 'lentille': return pioche || fantomeTroc() ? false : undefined;
       case 'pause': case 'vitesse': return pioche || fantome ? false : undefined;
       case 'lame':
         if (!ouverte('coupe') || pioche) return false;
@@ -631,9 +654,12 @@ export function creerControle({
         return true;
       case 'pouls':
         if (pioche || !(ouverte('cran') || ouverte('curiosite') || ouverte('garde'))) return false;
+        if (fantomeTroc()) return false;   // (lot I4, § 3.3) T4 : rien
         if (fantome) { annuler(); return true; }
         lame = false;
-        feuille = feuille && feuille.genre === 'pouls' ? null : { genre: 'pouls', leve: false, puces: [] };
+        // (lot I4, § 3.3) la feuille de Troc (étapes 1 à 3 et 5) est gardée sous le panneau et rendue à sa fermeture
+        if (feuille && feuille.genre === 'pouls') { feuille = feuilleGardee; feuilleGardee = null; }
+        else { feuilleGardee = feuille !== null && feuille.genre === 'troc' ? feuille : null; feuille = { genre: 'pouls', leve: false, puces: [] }; }
         return true;
       case 'cran': {
         const rangee = RANGEES[k];
@@ -743,8 +769,91 @@ export function creerControle({
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
+        // (lot I4, § 3.2) le Troc : la commande porte le y de l'aperçu de ce Troc au champ 45 ; sans lui, ou avec un refus
+        // prévu, [Confirmer] est grisé ; envoyé, la feuille passe à l'étape 5
+        if (c.type === 'traiter' && c.acte === 'troc') {
+          const y = yApercu(c);
+          if (y === null) return false;
+          const f = feuille !== null && feuille.genre === 'troc' ? feuille : null;
+          fantome = null;
+          feuille = f !== null ? { ...f, etape: 5, y, issue: null, ticEnvoi: vue.tic } : null;
+          const envoi = { ...c, y };
+          soumettre(envoi); confirmerFantome(envoi);
+          return true;
+        }
+        // (lot I4) un acte d'échange (Tribut, Pacte, Fusionner, Accepter) dont le champ 45 prévoit un refus : grisé
+        if (refusPrevuEchange(c)) return false;
         fantome = null; feuille = null;
         soumettre(c); confirmerFantome(c);
+        return true;
+      }
+      // (lot I4, § 3.1 et § 3.2) la feuille de la rivale à l'acte II : [Troc] ouvre la feuille de Troc à l'étape 1
+      case 'troc':
+        if (fantome || !vue || !ouverte('troc') || !feuille || feuille.genre !== 'rivale' || relationsDe(vue, feuille.org) === null) return false;
+        feuille = { genre: 'troc', org: feuille.org, leve: false, puces: [], etape: 1 };
+        return true;
+      // étape 1 : le nutriment donné k ; étape 2 : le montant MONTANTS_ECHANGE[k], au plus le trésor en k1 du cœur qui
+      // traite (coeurQuiTraite) ; étape 3 : le nutriment demandé k ≠ k1, et le fantôme part (T4). Sans contact : refusés.
+      case 'donne': case 'montant': case 'demande': {
+        if (fantome || !vue || !feuille || feuille.genre !== 'troc' || contactAvec(vue, feuille.org) < 0 || !Number.isInteger(k)) return false;
+        const K = nutrimentsEnJeu(vue);
+        if (nom === 'donne') {
+          if (feuille.etape !== 1 || k < 0 || k >= K) return false;
+          feuille = { ...feuille, etape: 2, k1: k };
+          return true;
+        }
+        if (nom === 'montant') {
+          const x = MONTANTS_ECHANGE[k];
+          if (feuille.etape !== 2 || x === undefined || tresorCoeur(vue, coeurQuiTraite(vue, feuille.org), feuille.k1) < x) return false;
+          feuille = { ...feuille, etape: 3, montant: x };
+          return true;
+        }
+        if (feuille.etape !== 3 || k < 0 || k >= K || k === feuille.k1) return false;
+        feuille = { ...feuille, etape: 4, k2: k };
+        lancer({ type: 'traiter', cible: feuille.org, acte: 'troc', k1: feuille.k1, x: feuille.montant, k2: k });
+        return true;
+      }
+      // [‹] : une étape en arrière aux étapes 2 à 4 (à 4, le fantôme est annulé, la feuille reste)
+      case 'retour': {
+        if (!feuille || feuille.genre !== 'troc' || feuille.etape < 2 || feuille.etape > 4) return false;
+        const e = feuille.etape;
+        if (e === 4) { fantome = null; annulerFantome(); }
+        const { k1, montant, k2, ...reste } = feuille;
+        feuille = e === 4 ? { ...reste, etape: 3, k1, montant } : e === 3 ? { ...reste, etape: 2, k1 } : { ...reste, etape: 1 };
+        return true;
+      }
+      // [Refaire] (T5, après un refus) : T4 avec k1, x et k2 gardés ; le fantôme repart ; `avant` garde le y envoyé
+      case 'refaire': {
+        if (fantome || !vue || !feuille || feuille.genre !== 'troc' || feuille.etape !== 5 || feuille.issue === null || feuille.issue.genre !== 'refus') return false;
+        const { y, issue, ticEnvoi, ...reste } = feuille;
+        feuille = { ...reste, etape: 4, avant: y };
+        lancer({ type: 'traiter', cible: feuille.org, acte: 'troc', k1: feuille.k1, x: feuille.montant, k2: feuille.k2 });
+        return true;
+      }
+      // [Tribut] : la feuille des montants ; [k] : k1 = ⌊k / 3⌋, x = MONTANTS_ECHANGE[k mod 3] (4 touchers, Choix du § 3.1)
+      case 'tribut':
+        if (fantome || !vue || !ouverte('tribut') || !feuille || feuille.genre !== 'rivale' || relationsDe(vue, feuille.org) === null) return false;
+        feuille = { genre: 'tribut', org: feuille.org, leve: false, puces: [] };
+        return true;
+      case 'tributMontant': {
+        if (fantome || !vue || !ouverte('tribut') || !feuille || feuille.genre !== 'tribut' || !Number.isInteger(k) || k < 0) return false;
+        const k1 = Math.floor(k / MONTANTS_ECHANGE.length);
+        if (k1 >= nutrimentsEnJeu(vue)) return false;
+        lancer({ type: 'traiter', cible: feuille.org, acte: 'tribut', k1, x: MONTANTS_ECHANGE[k % MONTANTS_ECHANGE.length] });
+        return true;
+      }
+      // [Pacte] et [Fusionner] : le fantôme de l'acte (3 touchers)
+      case 'pacte': case 'fusionner':
+        if (fantome || !vue || !ouverte(nom) || !feuille || feuille.genre !== 'rivale' || relationsDe(vue, feuille.org) === null) return false;
+        lancer({ type: 'traiter', cible: feuille.org, acte: nom });
+        return true;
+      // [Accepter] sur l'épingle avec proposition (genre 11), dans sa fenêtre, la notion troc ouverte
+      case 'accepter': {
+        if (fantome || !vue || !ouverte('troc') || !feuille || feuille.genre !== 'epingleRivale') return false;
+        epinglesRivales(vue, rivalesVues);
+        const l = feuille.rang < rivalesVues.n ? rivalesVues.lignes[feuille.rang] : null, r = l !== null ? relationsDe(vue, l.org) : null;
+        if (l === null || l.org !== feuille.org || l.genre !== GENRE_PROPOSITION || r === null || r.propose === null) return false;
+        lancer({ type: 'accepter', rivale: l.org });
         return true;
       }
       case 'carte':
@@ -768,6 +877,22 @@ export function creerControle({
         if (pioche || (fantome && FEUILLE_J1.has(nom))) return false;
         return undefined;
     }
+  }
+  // (lot I4) Le fantôme en attente est-il un Troc (T4) ?
+  function fantomeTroc() { return fantome !== null && fantome.type === 'traiter' && fantome.acte === 'troc'; }
+  // (lot I4, § 3.2) Le y de l'aperçu de ce Troc au champ 45 (code, rivale, k1, x, k2 égaux), sans refus prévu ; null sinon.
+  function yApercu(c) {
+    const A = vue !== null ? vue.apercuActe : undefined;
+    if (A === undefined || A[AA_CODE] !== COMMANDES.traiter || A[AA_CIBLE] !== c.cible || A[AA_K1] !== c.k1 || A[AA_X] !== c.x || A[AA_K2] !== c.k2) return null;
+    return A[AA_RAISON] === 0 ? A[AA_Y] : null;
+  }
+  // (lot I4) Un acte d'échange (Tribut, Pacte, Fusionner, Accepter) dont le champ 45 porte l'aperçu avec un refus prévu.
+  function refusPrevuEchange(c) {
+    const echange = (c.type === 'traiter' && (c.acte === 'tribut' || c.acte === 'pacte' || c.acte === 'fusionner')) || c.type === 'accepter';
+    const A = vue !== null ? vue.apercuActe : undefined;
+    if (!echange || A === undefined) return false;
+    const cible = c.type === 'accepter' ? c.rivale : c.cible;
+    return A[AA_CODE] === COMMANDES[c.type] && A[AA_CIBLE] === cible && A[AA_RAISON] !== 0;
   }
   // (J3, lot I2b) L'état transitoire de [Déplacer le cœur] : la feuille du cœur attend sa cible.
   function attenteCible() { return feuille !== null && feuille.genre === 'coeur' && feuille.cible === 'attente'; }
@@ -826,6 +951,7 @@ export function creerControle({
     return c;
   }
   const lesMercis = { n: 0, lignes: [] }, rivalesVues = { n: 0, lignes: [] }, autresVues = { n: 0, lignes: [] };
+  const GENRE_PROPOSITION = 11;   // (lot I4) le genre de l'épingle avec proposition (champ 24)
   const ligneRetenue = {};   // (J3) la ligne du champ 38 relue par colonieDe, reprise
   const ligneSite = {};      // (lot I3) la ligne du champ 41 relue par siteDe, reprise
   // (lot I3) le nom de chaque vocation par son code : la carte de vouer et sa notion (partie 3 § 2.8)
