@@ -555,7 +555,11 @@ test('J3-111, décisions 129 (b) et 143 du J3 : la fusion d\'ui-u1 (be2281b) est
   assert.ok(verifierTaches(taches, tous).violations.some(v => v.regle === 'commit hors tâche' && branche.has(tous.find(c => c.hash.startsWith(v.commit)).hash)));
   const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
   const sortie = JSON.parse(c.stdout);
-  assert.ok(!sortie.violations.some(v => v.commit === 'be2281b' || v.regle === 'commit hors tâche'), c.stdout);
+  // (D129-c) seuls les commits d'ui-u1 sont gardés : la référence de fusion d'une PR (GitHub) ajoute sa fusion et des commits
+  // de la branche cible, que J3-111 relève à bon droit. Forme d'avant : « assert.ok(!sortie.violations.some(v => v.commit ===
+  // 'be2281b' || v.regle === 'commit hors tâche'), c.stdout); »
+  const deBranche = h => [...branche].some(x => x.startsWith(h));
+  assert.ok(!sortie.violations.some(v => v.commit === 'be2281b' || (v.commit && deBranche(v.commit))), c.stdout);
   assert.deepEqual(sortie.excusees.filter(x => x.decision === '129 (b)').map(x => [x.regle, x.commit]), [['fusion', 'be2281b']], c.stdout);
 });
 
