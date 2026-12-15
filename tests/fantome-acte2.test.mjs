@@ -275,3 +275,32 @@ test('J3-96 (a), lot I4 : le fantôme du Tribut, du Pacte et de la Fusion écrit
   assert.ok(raisons.includes(0), `un acte passe (${raisons})`);
   assert.ok(raisons.some(r => r !== 0), `un acte refusé (${raisons})`);
 });
+
+// (lot I4b, m5 de contre-i4.md) J3-96 (a) demande aussi que l'effet sur l'Humeur prévu égale celui de l'exécution : le
+// champ 31 (additionFantome, AF_HUMEUR) du fantôme du Tribut, du Pacte et de la Fusion, contre la variation de l'Humeur
+// de la rivale entre la soumission et le tic suivant. Même montage que l'essai précédent, plus un Tribut de 20 P (la
+// valeur de S pour le Lichen de la scène est nulle : le Tribut en S passe sans changer l'Humeur ; celui en P la monte de 1).
+// Mutation qui doit faire échouer l'essai : l'Humeur du champ 31 laissée à 0 (r[7] = 0 dans ecrireFantome).
+test('J3-96 (a), lot I4b : l\'effet sur l\'Humeur prévu par le fantôme du Tribut, du Pacte et de la Fusion (champ 31) égale celui de l\'exécution', () => {
+  const lecteur = creerLecteur(), effets = [];
+  for (const c of [{ acte: 'tribut', k1: 0, x: 20 }, { acte: 'tribut', k1: 1, x: 20 }, { acte: 'tribut', k1: 0, x: 80 }, { acte: 'pacte' }, { acte: 'fusionner' }]) {
+    const P = PARTIE.creerPartie({ scene: 'lichen', lumiere: 0, notions: [...NOTIONS_TROC_I4, 'tribut', 'pacte', 'fusionner'] }, { graine: 1 });
+    PARTIE.avancerPartie(P, 30);
+    const m = PARTIE.mondeDe(P), [, joueur, lichen] = m.organismes;
+    poserTresorI4(lichen, 0, [100, 0]); poserTresorI4(joueur, 0, [20, 30]);
+    const commande = { type: 'traiter', cible: 2, ...c };
+    const Fa = lancerFantome(P, commande, { mode: 'complet', tics: 1 });
+    while (!avancerFantome(Fa, 1e9).fini);
+    ecrireFantome(P, Fa);
+    const tr = PARTIE.prendreTrame(P), prevu = lecteur.lire(tr.buffer).additionFantome[F.AF_HUMEUR];
+    PARTIE.rendreTrame(P, tr.buffer);
+    annulerFantome(Fa);
+    const h0 = PARTIE.mondeDe(P).organismes[2].humeur[0];
+    PARTIE.soumettreJoueur(P, commande);
+    PARTIE.avancerPartie(P, 1);
+    const execute = PARTIE.mondeDe(P).organismes[2].humeur[0] - h0;
+    assert.equal(prevu, execute, `${c.acte} ${c.x ?? ''} : Humeur prévue ${prevu}, exécutée ${execute}`);
+    effets.push(execute);
+  }
+  assert.ok(effets.some(h => h !== 0), `un acte change l'Humeur (${effets})`);
+});

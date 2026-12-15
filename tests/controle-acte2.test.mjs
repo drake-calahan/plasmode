@@ -17,7 +17,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
-import { bancRivale, CARTE_SANS_CONTACT, TOUTES } from './aides/rivale-acte2.mjs';
+import { bancRivale, vueRivale, CARTE_SANS_CONTACT, TOUTES } from './aides/rivale-acte2.mjs';
+// (lot I4b, m2 ; forme d'avant : sans vueRivale ni cet import de vue-ecran.js)
+import { coeurQuiTraite, tresorCoeur, contactAvec } from '../src/interface/vue-ecran.js';
 
 const NOTIONS = [...TOUTES, 'cran', 'coupe', 'retenue', 'deplacerCoeur', 'citerne', 'bouche', 'sphincter'];
 // l'épingle avec proposition sur le sol, en (9, 5) ; la rivale en (5..6, 1..3)
@@ -329,4 +331,49 @@ test('J3-92 ([Passer], I3) : la pioche passable prend le dessus ; [Passer] envoi
   assert.deepEqual(b.soumis, [{ type: 'pioche', passer: true }]);
   const o = banc({ ...SANS_ETAPE, ...PIOCHE(F.PI_OUVERTE) });
   assert.equal(o.bouton('passer'), false, 'la pioche ouverte non passable');
+});
+
+// ---------------------------------------------------------------- lot I4b (corrections après contre-i4.md, m1 à m3)
+// Trois gardes du contrôle du Troc que la contre-épreuve a mutées sans faire échouer d'essai (X4, X8, X10) ; chacun de
+// ces essais est vu échouer sous sa mutation (lot-i4.md, « Corrections après contre-épreuve »).
+
+// m1 (mutation X4 : ticEnvoi non posé à l'envoi) : en pause, la trame du même tic est republiée (le fantôme la republie)
+// avec le refus 21 d'un envoi précédent ; ce n'est pas l'issue du Troc qu'on vient d'envoyer, lue au tic qui suit l'envoi
+test('J3-92 (T5, lot I4b, m1) : un refus de la trame du tic de l\'envoi, republiée en pause, n\'est pas l\'issue du Troc envoyé', () => {
+  const b = jusqua(banc(), 4);
+  b.trame(APERCU(7));
+  assert.ok(b.bouton('confirmer'));
+  assert.equal(b.feuille().ticEnvoi, 600, 'envoyé au tic 600');
+  // la trame du tic 600, republiée avec le refus 21 d'un Troc d'avant
+  b.trame({ ...APERCU(7), tic: 600, en_plus: { evenements: [{ type: 'refus', a1: F.COMMANDES.traiter, a2: 21, a3: 0 }] } });
+  assert.equal(b.feuille().issue, null, 'le refus du tic de l\'envoi n\'est pas l\'issue');
+  assert.equal(b.feuille().etape, 5);
+  // au tic suivant, le même refus est l'issue
+  b.trame({ tic: 601, en_plus: { evenements: [{ type: 'refus', a1: F.COMMANDES.traiter, a2: 21, a3: 0 }] } });
+  assert.deepEqual(b.feuille().issue, { genre: 'refus', raison: 21 });
+});
+
+// m2 (mutation X8 : coeurQuiTraite ne saute plus le cœur provisoire) : un cœur provisoire plus proche du contact ne
+// traite pas ; le trésor lu à l'étape 2 est celui du cœur non provisoire
+test('J3-92 (T2, lot I4b, m2) : le cœur qui traite saute le cœur provisoire, même plus proche du contact', () => {
+  // le cœur provisoire en (4, 2), à une case du contact (4, 1) – (5, 1), 80 S ; le cœur non provisoire en (1, 2), 10 S
+  const coeurs = [{ x: 4, y: 2, tresor: [80, 12, 0], plafond: [120, 60, 0], provisoire: true }, { x: 1, y: 2, tresor: [10, 12, 0], plafond: [120, 60, 0] }];
+  const b = banc({ coeurs }), vue = vueRivale({ coeurs, intentions: EPINGLE });
+  assert.ok(contactAvec(vue, 2) >= 0, 'au contact');
+  assert.equal(coeurQuiTraite(vue, 2), 1, 'le cœur de rang 1 (non provisoire)');
+  assert.equal(tresorCoeur(vue, coeurQuiTraite(vue, 2), 0), 10);
+  jusqua(b, 2);
+  assert.equal(b.bouton('montant', 0), false, '20 S > 10 S du cœur qui traite (le provisoire en a 80)');
+  assert.equal(b.feuille().etape, 2);
+});
+
+// m3 (mutation X10 : l'issue lit un refus sans regarder a3) : à T5, le refus 32 d'une rivale (a3 = son organisme) ne clôt
+// pas le Troc du joueur ; celui du joueur (a3 = 1) le clôt
+test('J3-92 (T5, lot I4b, m3) : le refus 32 d\'une rivale (a3 = 2) ne clôt pas le Troc ; celui du joueur (a3 = 1) le clôt', () => {
+  const b = jusqua(banc(), 4);
+  b.trame(APERCU(7)); b.bouton('confirmer');
+  b.trame({ tic: 601, en_plus: { evenements: [{ type: 'refus', a1: F.COMMANDES.traiter, a2: 32, a3: 2 }] } });
+  assert.equal(b.feuille().issue, null, 'refus 32 de la rivale : pas l\'issue');
+  b.trame({ tic: 602, en_plus: { evenements: [{ type: 'refus', a1: F.COMMANDES.traiter, a2: 32, a3: F.JOUEUR }] } });
+  assert.deepEqual(b.feuille().issue, { genre: 'refus', raison: 32 }, 'refus 32 du joueur : l\'issue');
 });
