@@ -156,3 +156,90 @@ test('J3-88 (rivale, épingle) : les feuilles tiennent dans 200 px en paysage et
     }
   }
 });
+
+// ---------------------------------------------------------------- lot I4, paire B : les feuilles de Troc et de Tribut
+// La feuille de Troc à chaque étape (partie 5 § 3.2) : étape 1, pour chaque nutriment en jeu, ton trésor (le cœur qui
+// traite, champ 11) et le besoin de la rivale en mots (champ 39) ; étape 2, [‹] et [20] [40] [80], grisés au-delà du
+// trésor ; étape 3, [‹] et les autres nutriments, avec le trésor visible de la rivale (S : champ 23) ou son besoin ;
+// étape 4, y du champ 45, l'effet sur l'Humeur (champ 31, AF_HUMEUR), la raison d'un refus prévu, [‹] ; étape 5,
+// « envoyé », puis l'issue (Troc fait, ou le refus et [Refaire]). Sans contact (étapes 1 à 3) : « pas de contact »,
+// boutons grisés. La feuille du Tribut : un bouton par nutriment en jeu et par montant, grisé au-delà du trésor.
+// [Confirmer] du fantôme est grisé (confirmerInactif, hud.js) quand le contrôle le refuserait : Troc sans aperçu ou
+// avec un refus prévu ; Tribut, Pacte, Fusionner, Accepter avec un refus prévu.
+import { confirmerInactif } from '../src/interface/hud.js';
+
+const troc = (etape, plus = {}) => ({ genre: 'troc', org: 2, leve: false, puces: [], etape, ...plus });
+const noms = f => f.decisions.map(d => (d.k === undefined ? d.nom : `${d.nom} ${d.k}`));
+const inactifs = f => f.decisions.filter(d => d.inactif).map(d => (d.k === undefined ? d.nom : `${d.nom} ${d.k}`));
+
+test('J3-88 (Troc) : la feuille de Troc à chaque étape dit les chiffres de leurs champs ; sans contact, « pas de contact » et boutons grisés', () => {
+  const v = vueRivale(), o = { notions: TOUTES };
+  const f1 = feuilleDe(v, troc(1), o);
+  assert.deepEqual(f1.vu, ['Troc avec Lichen · étape 1 sur 5', 'Quel nutriment donnes-tu ?']);
+  assert.deepEqual(noms(f1), ['donne 0', 'donne 1']);
+  assert.deepEqual(f1.decisions.map(d => [d.texte, d.apercu]), [['S', 'à toi 40 · elle en manque'], ['P', 'à toi 12 · elle en prend']]);
+  const f2 = feuilleDe(v, troc(2, { k1: 0 }), o);
+  assert.deepEqual(f2.vu, ['Troc avec Lichen · étape 2 sur 5', 'Tu donnes S : combien ?']);
+  assert.deepEqual(noms(f2), ['retour', 'montant 0', 'montant 1', 'montant 2']);
+  assert.deepEqual(f2.decisions.map(d => d.texte), ['‹', '20', '40', '80']);
+  assert.deepEqual(inactifs(f2), ['montant 2'], '80 > 40 S');
+  const f3 = feuilleDe(v, troc(3, { k1: 0, montant: 20 }), o);
+  assert.deepEqual(f3.vu, ['Troc avec Lichen · étape 3 sur 5', 'Tu donnes 20 S : que demandes-tu ?']);
+  assert.deepEqual(noms(f3), ['retour', 'demande 1']);
+  assert.equal(f3.decisions[1].apercu, 'elle en prend');
+  const f3p = feuilleDe(v, troc(3, { k1: 1, montant: 20 }), o);
+  assert.equal(f3p.decisions[1].apercu, 'à elle 50 S', 'le trésor visible de la rivale (champ 23)');
+  // étape 4 : y du champ 45 et l'Humeur du champ 31 ; en calcul tant que le champ 45 ne porte pas ce Troc
+  const v4 = vueRivale({ j2: { additionFantome: [0, 0, 0, 0, 0, 0, 0, 2] }, j3: { apercuActe: [F.COMMANDES.traiter, 2, 0, 20, 1, 7, 0, 0] } });
+  const f4 = feuilleDe(v4, troc(4, { k1: 0, montant: 20, k2: 1 }), o);
+  assert.deepEqual(f4.vu, ['Troc avec Lichen · étape 4 sur 5', 'Tu donnes 20 S, tu reçois 7 P']);
+  assert.deepEqual(f4.pourquoi, ['Humeur + 2']);
+  assert.deepEqual(noms(f4), ['retour']);
+  assert.deepEqual(feuilleDe(v, troc(4, { k1: 0, montant: 20, k2: 1 }), o).vu[1], 'Tu donnes 20 S, tu reçois … P');
+  const v4r = vueRivale({ j3: { apercuActe: [F.COMMANDES.traiter, 2, 0, 20, 1, 0, 0, 22] } });
+  assert.deepEqual(feuilleDe(v4r, troc(4, { k1: 0, montant: 20, k2: 1 }), o).pourquoi, ['Humeur ± 0', 'Refus prévu : Troc refusé']);
+  assert.deepEqual(feuilleDe(v4, troc(4, { k1: 0, montant: 20, k2: 1, avant: 9 }), o).pourquoi, ['Humeur + 2', 'avant : 9 P']);
+  // étape 5 : envoyé, puis l'issue
+  const f5 = feuilleDe(v, troc(5, { k1: 0, montant: 20, k2: 1, y: 7, issue: null }), o);
+  assert.deepEqual(f5.vu, ['Troc avec Lichen · envoyé', 'Tu donnes 20 S, tu reçois 7 P']);
+  assert.deepEqual(noms(f5), []);
+  const f5ok = feuilleDe(v, troc(5, { k1: 0, montant: 20, k2: 1, y: 7, issue: { genre: 'troc' } }), o);
+  assert.deepEqual(f5ok.vu, ['Troc avec Lichen · fait', 'Tu as donné 20 S, tu as reçu 7 P']);
+  assert.deepEqual(f5ok.pourquoi, ['Humeur + 3']);
+  const f5r = feuilleDe(v, troc(5, { k1: 0, montant: 20, k2: 1, y: 7, issue: { genre: 'refus', raison: 21 } }), o);
+  assert.deepEqual(f5r.vu, ['Troc avec Lichen · refusé', 'Refus : y changé']);
+  assert.deepEqual(noms(f5r), ['refaire']);
+  assert.equal(f5r.decisions[0].texte, 'Refaire');
+  // sans contact : la feuille le dit, ses boutons sont grisés
+  const vs = vueRivale({ carte: CARTE_SANS_CONTACT });
+  for (const [e, plus] of [[1, {}], [2, { k1: 0 }], [3, { k1: 0, montant: 20 }]]) {
+    const f = feuilleDe(vs, troc(e, plus), o);
+    assert.equal(f.vu[1], 'pas de contact', `étape ${e}`);
+    assert.ok(f.decisions.filter(d => d.nom !== 'retour').every(d => d.inactif), `étape ${e} : boutons grisés`);
+  }
+  // les textes passent le lexique, les feuilles tiennent 200 et 344 px
+  for (const f of [f1, f2, f3, f3p, f4, f5, f5ok, f5r]) {
+    assert.deepEqual(textesFeuille(f).flatMap(t => relever(t)), [], JSON.stringify(textesFeuille(f)));
+    for (const forme of ['paysage', 'portrait']) { const [h, place] = hauteurFeuille(f, forme); assert.ok(h <= place, `${forme} : ${h} ≤ ${place} (${f.vu})`); }
+  }
+});
+
+test('J3-88 (Tribut) : un bouton par nutriment en jeu et par montant, grisé au-delà du trésor ; [Confirmer] grisé selon le champ 45', () => {
+  const v = vueRivale(), f = feuilleDe(v, { genre: 'tribut', org: 2, leve: false, puces: [] }, { notions: TOUTES });
+  assert.deepEqual(f.vu, ['Tribut à Lichen', 'Que lui donnes-tu ?']);
+  assert.deepEqual(f.pourquoi, ['Ton trésor : 40 S · 12 P', 'Ses besoins : S en manque · P en prend']);
+  assert.deepEqual(noms(f), [0, 1, 2, 3, 4, 5].map(k => `tributMontant ${k}`));
+  assert.deepEqual(f.decisions.map(d => d.texte), ['20 S', '40 S', '80 S', '20 P', '40 P', '80 P']);
+  assert.deepEqual(inactifs(f), ['tributMontant 2', 'tributMontant 3', 'tributMontant 4', 'tributMontant 5']);
+  assert.deepEqual(textesFeuille(f).flatMap(t => relever(t)), []);
+  for (const forme of ['paysage', 'portrait']) { const [h, place] = hauteurFeuille(f, forme); assert.ok(h <= place, `${forme} : ${h} ≤ ${place}`); }
+  // [Confirmer]
+  const TROC = { type: 'traiter', cible: 2, acte: 'troc', k1: 0, x: 20, k2: 1 };
+  assert.equal(confirmerInactif(v, TROC), true, 'Troc sans aperçu');
+  assert.equal(confirmerInactif(vueRivale({ j3: { apercuActe: [11, 2, 0, 20, 1, 7, 0, 0] } }), TROC), false);
+  assert.equal(confirmerInactif(vueRivale({ j3: { apercuActe: [11, 2, 0, 20, 1, 0, 0, 22] } }), TROC), true, 'refus prévu 22');
+  const pacte = { type: 'traiter', cible: 2, acte: 'pacte' };
+  assert.equal(confirmerInactif(v, pacte), false, 'Pacte sans aperçu : permis');
+  assert.equal(confirmerInactif(vueRivale({ j3: { apercuActe: [11, 2, 0, 0, 0, 0, 0, 24] } }), pacte), true, 'refus prévu 24');
+  assert.equal(confirmerInactif(vueRivale({ j3: { apercuActe: [16, 2, 0, 0, 0, 0, 0, 31] } }), { type: 'vouer', site: 0, carte: 'citerne' }), false, 'vouer : inchangé');
+});
