@@ -16,12 +16,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerAlea } from '../src/logique/alea.js';
-import { relationsDe, contactAvec, epinglesRivales, nutrimentsEnJeu } from '../src/interface/vue-ecran.js';
+import { relationsDe, contactAvec, epinglesRivales, nutrimentsEnJeu, placeEpingleRivale } from '../src/interface/vue-ecran.js';
 import { GENRES_INTENTION } from '../src/interface/lecteur-trame.js';
 import { regleD13 } from './aides/touchers.mjs';
 import { cameraJ2, vuesActe2, ciblesActe2, toucherCibleActe2, toucherGraineActe2, epingleDessinee, LICHEN, CARMIN, CONTACT_LICHEN } from './aides/touchers-j2.mjs';
 import { BRUITS } from './aides/touchers.mjs';
-import { versEcran } from '../src/interface/camera.js';
+import { versEcran, zoomer } from '../src/interface/camera.js';
+import { couchesJ2 } from '../src/interface/lentilles.js';
 import { selectionnerJ2, RAYON_EPINGLE } from '../src/interface/selection.js';
 const AIMANT_DOIGT_ESSAI = 14;   // AIMANT_DOIGT de controle.js (rayonDoigt de gestes.js)
 
@@ -114,3 +115,29 @@ for (const ecran of ['paysage', 'portrait']) {
     assert.equal(r.verdict, 'passe', `part ${r.part}`);
   });
 }
+
+// (Corrections après la contre-épreuve d'I4c, m1 : la mutation X3, l'échelle ôtée de la clé de la place gardée par trame
+// dans lentilles.js, survivait.) Pendant la pause, la trame reste la même et le joueur peut zoomer : la place de l'épingle
+// avec proposition dépend de l'échelle (ECART_PROPOSITION est en px d'écran), donc la place gardée doit être refaite.
+// Sans cela, l'épingle est dessinée à 16 px de la place où la sélection la cherche. L'essai dessine la même vue à deux
+// échelles (le palier × 1, puis × 2 ou × 1,5 par zoomer) et compare chaque fois la place dessinée à placeEpingleRivale à
+// l'échelle de la caméra. Mutation qui le fait échouer : « && M[b + 5] === ech » ôté (X3 de contre-i4c.md).
+test('J3-93 (141 c), corrections (m1) : la même trame dessinée à deux échelles place l\'épingle avec proposition là où placeEpingleRivale la met à chaque échelle', () => {
+  for (const ecran of ['paysage', 'portrait']) {
+    for (const facteur of [2, 1.5]) {
+      const v = vuesActe2(1)[0].vue, l = epinglesRivales(v).lignes[0];
+      assert.equal(l.genre, GENRES_INTENTION.trocPropose);
+      const { camera: c } = cameraJ2(ecran);
+      const echelles = [];
+      for (const pas of [1, facteur]) {
+        if (pas !== 1) zoomer(c, pas, c.largeurEcran / 2, c.hauteurEcran / 2);
+        echelles.push(c.echelle);
+        const o = couchesJ2(v, {}, c).epinglesRivales.find(e => e.org === LICHEN && e.genre === 'trocPropose');
+        const xy = placeEpingleRivale(v, l, c.echelle, new Float64Array(2)), q = versEcran(c, xy[0], xy[1]);
+        const ecart = Math.hypot(o.x - q.x, o.y - q.y);
+        assert.ok(ecart < 0.5, `${ecran}, échelle ${c.echelle.toFixed(2)} px par case (après ${echelles.map(x => x.toFixed(2)).join(' → ')}) : dessinée à ${ecart.toFixed(2)} px de sa place (placeEpingleRivale)`);
+      }
+      assert.ok(echelles[1] >= 1.25 * echelles[0], `${ecran} : le zoom × ${facteur} a changé l'échelle (${echelles.join(' → ')})`);
+    }
+  }
+});

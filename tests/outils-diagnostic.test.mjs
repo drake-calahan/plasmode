@@ -1983,11 +1983,15 @@ test('fumée : tools/sondes/mutations-e3b.mjs (lot E3b) porte E3, E3b, P1 à P6,
 // dont lot-i4c.md cite les résultats. Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter.
 // Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se
 // trouve plus (ou se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+// (corrections après la contre-épreuve d'I4c : la sonde gagne H1, la borne « au plus + 5 » rendue à la feuille de la
+// rivale de l'acte II (M1), et X3, X5, X7, les mutations de la contre-épreuve qui survivaient (m1 à m3). Forme d'avant :
+// « l.map(x => x.id), ['U1', 'U2', 'U3', 'U4', 'F1', 'F2', 'E1', 'E2', 'E3', 'E4', 'A1', 'A2', 'A3', 'A4'] » ; le titre de
+// l'essai est gardé tel quel)
 test('fumée : tools/sondes/mutations-i4c.mjs (lot I4c) porte U1 à U4, F1, F2, E1 à E4 et A1 à A4, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-i4c.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['U1', 'U2', 'U3', 'U4', 'F1', 'F2', 'E1', 'E2', 'E3', 'E4', 'A1', 'A2', 'A3', 'A4']);
+  assert.deepEqual(l.map(x => x.id), ['U1', 'U2', 'U3', 'U4', 'F1', 'F2', 'E1', 'E2', 'E3', 'E4', 'A1', 'A2', 'A3', 'A4', 'H1', 'X3', 'X5', 'X7']);
   for (const x of l) {
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
     assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);

@@ -31,13 +31,14 @@ const une = d => (o, sortie) => { sortie.length = 0; sortie.push({ ...d }); retu
 
 // le banc : la caméra et le contrôle de bancRivale (tests/aides/rivale-acte2.mjs), l'automate qui joue par gestes la
 // décision `d` ; trame(o) lit vueRivale au tic 659 (o le complète), puis le contrôle et l'automate la lisent
-function banc(d, { notions = TOUTES, graine = 1, bruit = 12 } = {}) {
+// (corrections après la contre-épreuve d'I4c, m2 : `decider`, une décision par appel, pour jouer plusieurs pouls)
+function banc(d, { notions = TOUTES, graine = 1, bruit = 12, decider = une(d) } = {}) {
   const camera = creerCamera({ largeur: 12, hauteur: 8 });
   redimensionner(camera, 823, 707);
   poserBoite(camera, { cx: 6, cy: 4, rayon: 5 });
   const soumis = [], lances = [], annules = [];
   const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
-  const automate = Automate.creerAutomateEcran({ controle, camera, graine, bruit, notions, decider: une(d), parGestes: true });
+  const automate = Automate.creerAutomateEcran({ controle, camera, graine, bruit, notions, decider, parGestes: true });
   const b = {
     camera, controle, automate, soumis, lances, annules, gestes: [],
     trame(o = {}) { const vue = vueRivale({ tic: 659, ...o }); controle.trame(vue); automate.trame(vue); b.gestes = automate.gestes(); return b; },
@@ -141,4 +142,42 @@ test('I4c (bruit) : sur 20 graines, chaque acte d\'échange décidé est joué p
     }
     assert.equal(soumises, 20, `${d.acte ?? d.type} : ${soumises} sur 20`);
   }
+});
+
+// (Corrections après la contre-épreuve d'I4c, m2 : la mutation X7, `attente` non remise à null après la fin de l'attente,
+// survivait : aucun essai ne jouait de décision après un Troc.) Après un Troc confirmé à l'aperçu, l'attente est finie :
+// la décision du pouls suivant (un Pacte) se joue et se soumet, et rien n'est manqué. Sous X7, chaque trame qui suit est
+// comptée manquée, et le Pacte aussi (contre-i4c.md : soumis ["troc"], 60 manqués).
+test('I4c, corrections (m2) : après un Troc confirmé, la décision du pouls suivant (un Pacte) est jouée et soumise ; rien n\'est manqué', () => {
+  const PACTE = { type: 'traiter', org: 1, cible: 2, acte: 'pacte' };
+  let appel = 0;
+  const b = banc(TROC, { decider: (o, sortie) => { sortie.length = 0; sortie.push({ ...(appel++ === 0 ? TROC : PACTE) }); return 1; } }).trame();
+  b.trame({ tic: 660, ...APERCU(7) });
+  assert.deepEqual(b.soumis.map(c => c.acte), ['troc'], 'le Troc confirmé à l\'aperçu');
+  for (let tic = 661; tic <= 719; tic++) b.trame({ tic });
+  assert.equal(appel, 2, 'une décision au pouls suivant (tic 719)');
+  // (la feuille de Troc, restée à T5, est d'abord fermée par la touche Échap : « touche »)
+  assert.deepEqual(noms(b.gestes).slice(-3), ['toucher', 'pacte', 'confirmer'], 'le Pacte joué par gestes');
+  assert.deepEqual(b.soumis.map(c => c.acte), ['troc', 'pacte']);
+  assert.deepEqual(b.soumis[1], { type: 'traiter', cible: 2, acte: 'pacte' });
+  assert.deepEqual(b.automate.bilan().manques, [], 'aucune décision manquée');
+  assert.deepEqual(b.automate.bilan().jouees, { traiter: 2 });
+});
+
+// (Corrections après la contre-épreuve d'I4c, m3 : la mutation X5, un fantôme parti qui ne finit pas l'attente,
+// survivait.) Le fantôme du Troc annulé pendant l'attente (ici [‹] à T4, qui l'annule et garde la feuille) : à la trame
+// suivante, l'attente finit, la décision est comptée manquée tout de suite (non après ATTENTE_APERCU trames), et rien
+// n'est soumis.
+test('I4c, corrections (m3) : un fantôme parti pendant l\'attente de l\'aperçu finit l\'attente à la trame suivante, la décision manquée', () => {
+  const b = banc(TROC).trame();
+  assert.notEqual(b.controle.etat().fantome, null, 'le fantôme du Troc attend');
+  assert.equal(b.controle.bouton('retour'), true, '[‹] à T4');
+  assert.equal(b.controle.etat().fantome, null, 'le fantôme parti');
+  b.trame({ tic: 660 });
+  assert.equal(b.automate.bilan().manques.length, 1, 'manquée à la première trame qui suit, non après ATTENTE_APERCU trames');
+  assert.deepEqual([b.automate.bilan().manques[0].tic, b.automate.bilan().manques[0].type], [660, 'traiter']);
+  assert.deepEqual(b.soumis, []);
+  // et l'attente est finie : rien d'autre n'est compté aux trames suivantes
+  for (let tic = 661; tic <= 670; tic++) b.trame({ tic });
+  assert.equal(b.automate.bilan().manques.length, 1);
 });
