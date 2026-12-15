@@ -184,6 +184,23 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
     ],
   };
 }
+// (Lot U1c du J3, U1-11 ; audit § 3.8 et maquette contact-2-merci-823) La feuille Traiter sous la disposition u1 : un
+// titre (« Le cœur d'Azur ne tient plus · 0:18 »), une ligne (cellules, Trésor, Humeur, au champ 23), et l'effet de
+// chaque acte en phrases, sur sa carte. Les chiffres sont ceux de feuilleTraiter (le décompte au champ 28 ; l'Humeur
+// d'après Épargner, max(h + 3, 3)). « Temps arrêté : choisis » tant que le temps est arrêté (controle.js l'arrête à la merci).
+export const ARRET_CHOISIS = 'Temps arrêté : choisis';
+export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
+  const nom = nomSouche(souche);
+  return {
+    titre: `Le cœur ${deSouche(nom)} ne tient plus · ${duree(reste)}`,
+    vu: [`${nom} : ${cellules} cellules · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
+    pourquoi: [],
+    effets: {
+      devorer: `Toute ${nom} meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu suivant.`,
+      epargner: `Humeur ${deSouche(nom)} ${signeEntier(humeur)} → ${Math.max(Math.round(humeur) + 3, 3)}. Tes Morsures sur elle sont levées ; elle reviendra.`,
+    },
+  };
+}
 // (Lot U1c du J3, U1-9 ; audit § 3.5, décision 125 c) Les bulles de première rencontre : un titre (le nom du lieu pour
 // l'objectif, « Première rencontre » pour une rivale, « Première fois » sinon) et un texte, aux mots de l'audit. Le temps
 // du scalpel et le coût du Délié sont lus dans la trame (rencontres.js les passe). Le nom du lieu n'est pas écrit ici

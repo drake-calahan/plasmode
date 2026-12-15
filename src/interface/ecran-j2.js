@@ -113,6 +113,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const decisions = creer('section', 'decision', 'decisions', feuille || hud);
   creer('h3', null, null, decisions).textContent = ETIQUETTES.decision;
   const listeDecisions = creer('div', null, null, decisions);
+  // (lot U1c, U1-11 ; maquette contact-2-merci-823) l'entête de la feuille en cartes (Traiter sous u1), en tête de la
+  // feuille : son titre (« Le cœur d'Azur ne tient plus · 0:18 ») et, le temps arrêté, « Temps arrêté : choisis »
+  const entete = creer('div', 'entete', 'feuille-entete', null);
+  if (feuille) feuille.insertBefore(entete, feuille.firstChild);
+  const enteteTitre = creer('span', 'titre', 'feuille-titre', entete), enteteArret = creer('span', 'arret', 'feuille-arret', entete);
+  entete.hidden = true;
   // le panneau Pouls
   const panneau = creer('div', 'place feuille', 'panneau-pouls', hud);
   const crans = creer('div', null, 'crans', hud);
@@ -387,6 +393,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
     if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : '0');
+    // (lot U1c, U1-11) la feuille en cartes : data-cartes, et son entête
+    const enCartes = !!(m.feuille && m.feuille.cartes);
+    if (duHud.feuille) attribut(duHud.feuille, 'data-cartes', enCartes ? '1' : '0');
+    montrer(entete, enCartes);
+    if (enCartes) { texte(enteteTitre, m.feuille.titre); texte(enteteArret, m.feuille.arret); montrer(enteteArret, m.feuille.arret !== null); }
     montrer(decisions, (D.length > 0 || ap !== null) && !m.fantome);
     // le panneau Pouls
     const rangees = m.pouls ? m.pouls.rangees : AUCUNE;

@@ -23,7 +23,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
@@ -917,9 +917,10 @@ export function feuilleDe(vue, feuille, options = null) {
 /**
  * (J2, § 5.4) La feuille du bas au J2 : celle du J1 et ses `decisions` ([{ nom, texte }], les boutons des notions ouvertes
  * seulement), et les feuilles neuves : rivale (une cellule d'une rivale), structureAutre, epingleRivale, traiter,
- * observateur (le marqueur de menace). `options` : `{ notions, actes }` (les actes du lieu, pour Traiter).
+ * observateur (le marqueur de menace). `options` : `{ notions, actes, u1, pause }` (les actes du lieu, pour Traiter ; (lot
+ * U1c, U1-11) sous la disposition u1, la feuille Traiter en deux cartes, et `pause` : le temps arrêté).
  */
-function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: decisions[0] ?? null, decisions });
   switch (feuille.genre) {
@@ -960,7 +961,14 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
     case 'traiter': {
       const r = feuilleRivale(vue, feuille.org), m = merciDeToi(vue, feuille.org);
       if (!r) return null;
-      const decisions = ouverte('traiter') ? ['devorer', 'epargner'].filter(a => actes.includes(a)).map(decision) : [];
+      const ouverts = ouverte('traiter') ? ['devorer', 'epargner'].filter(a => actes.includes(a)) : [];
+      if (u1) {
+        // (lot U1c, U1-11 ; maquette contact-2-merci-823) deux cartes côte à côte, chacune avec son effet (son aperçu)
+        const t = feuilleTraiterCartes({ souche: r.souche, reste: m ? m.decompte : 0, cellules: r.cellules, tresor: r.tresor, humeur: r.humeur });
+        const cartes = ouverts.map(nom => ({ nom, texte: texteBouton(nom), apercu: t.effets[nom] }));
+        return { ...avec(t, cartes), cartes: true, titre: t.titre, arret: pause ? ARRET_CHOISIS : null };
+      }
+      const decisions = ouverts.map(decision);
       return avec(feuilleTraiter({ souche: r.souche, reste: m ? m.decompte : 0, cellules: r.cellules, tresor: r.tresor, humeur: r.humeur }), decisions);
     }
     case 'gisement': {
@@ -1719,7 +1727,9 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres) {
   immobilisesDans(vue, m.bandeau);
   m.menace = marqueurMenace(vue);
   m.boutons = { ...boutonsCoin(notions), lameArmee: !!e.lame };
-  const options = actes === undefined ? { notions } : { notions, actes };
+  // (lot U1c, U1-11) la disposition u1 et le temps arrêté passent à la feuille (Traiter en deux cartes)
+  const u1 = d.u1 === true, pause = !!e.pause;
+  const options = actes === undefined ? { notions, u1, pause } : { notions, actes, u1, pause };
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions) : null;
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
@@ -1841,6 +1851,19 @@ export const STYLE = `
 .hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.decision { flex: 1 0 100%; order: 2; }
 .hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
 .hud .feuille-j2[data-forme="portrait"] section.pourquoi { flex: 1 0 100%; order: 3; }
+.hud .feuille-j2[data-cartes="1"] { flex-wrap: wrap; row-gap: 8px; align-content: flex-start; }
+.hud .feuille-j2[data-cartes="1"] h3, .hud .feuille-j2[data-cartes="1"] section.pourquoi { display: none; }
+.hud .feuille-j2[data-cartes="1"] section.vu, .hud .feuille-j2[data-cartes="1"] section.decision { flex: 1 0 100%; }
+.hud .feuille-j2[data-cartes="1"] section.decision > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hud .feuille-j2[data-cartes="1"] .action { min-width: 0; min-height: 0; text-align: left; padding: calc(8px * var(--e, 1)) calc(10px * var(--e, 1)); border: 2px solid; border-radius: 10px; font-size: var(--t-gros, 18px); line-height: calc(22px * var(--e, 1)); font-weight: 700; }
+.hud .feuille-j2[data-cartes="1"] .action[data-nom="devorer"] { border-color: #ff6a4d; }
+.hud .feuille-j2[data-cartes="1"] .action[data-nom="epargner"] { border-color: #6cb2ff; }
+.hud .feuille-j2[data-cartes="1"] .action .apercu { margin-top: 2px; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); font-weight: 400; color: #c9c1ab; opacity: 1; white-space: normal; }
+.hud .feuille-j2[data-cartes="1"] section.vu .ligne { color: #c9c1ab; line-height: calc(17px * var(--e, 1)); }
+.hud .feuille .entete { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex: 1 0 100%; line-height: calc(22px * var(--e, 1)); }
+.hud .feuille .entete .titre { font-weight: 700; white-space: nowrap; }
+.hud .feuille .entete .arret { white-space: nowrap; color: #ffd27a; border: 1px solid #ffd27a; border-radius: 999px; padding: 0 10px; line-height: calc(20px * var(--e, 1)); }
+.hud .feuille .entete .arret::before { content: "❚❚ "; }
 .hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .question { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; }
 .hud .question .annonce { opacity: 0.8; margin: 4px 0 8px; }
