@@ -11,7 +11,9 @@
 import {
   VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
-  JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, VE_LARGEUR, JOUEUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
+  JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
+  RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
+  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
   CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_ALLELES, SO_GREFFES,
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
   PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
@@ -332,6 +334,75 @@ export function epinglesRivales(vue, sortie) {
   s.n = n;
   return s;
 }
+
+/**
+ * (Lot I4, J3-85) Les relations de la rivale org, de 2 à 5, lues au champ 39 : `{ org, humeur, pacteFin, pacteRompuFin,
+ * frontCommun: { actif, seuil, part }, propose, dons, raid, contactAmi, besoins }`. propose : la proposition de Troc
+ * ouverte `{ k1, x, k2, y, fin, reste }` (la rivale donne x de k1 et demande y de k2 ; reste : fin − tic), null sans
+ * proposition ou à tic ≥ fin ; raid : `{ phase, pont, tA }`, null sans raid ; besoins : v_0, v_1, v_2 (0, 1 ou 2 ; −1 hors
+ * jeu). null hors de 2 à 5, et pour une ligne vide (0 partout : aucun organisme, ou l'acte I) : une ligne écrite porte −1
+ * ou une fin au tic à RL_PACTE et à RL_FIN. Les objets de `sortie` sont repris.
+ */
+export function relationsDe(vue, org, sortie) {
+  if (!((org | 0) === org && org >= 2 && org < 2 + RL_LIGNES) || vue.relations === undefined) return null;
+  const R = vue.relations, b = (org - 2) * RL_LARGEUR;
+  if (R[b + RL_PACTE] === 0 && R[b + RL_FIN] === 0) return null;
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  s.org = org; s.humeur = R[b + RL_HUMEUR]; s.pacteFin = R[b + RL_PACTE]; s.pacteRompuFin = R[b + RL_PACTE_ROMPU];
+  const fc = s.frontCommun ?? (s.frontCommun = {});
+  fc.actif = R[b + RL_FC_ACTIF] !== 0; fc.seuil = R[b + RL_FC_SEUIL] / 1000; fc.part = R[b + RL_FC_PART] / 1000;
+  const fin = R[b + RL_FIN];
+  if (fin >= 0 && vue.tic < fin) {
+    const p = s.propose ?? (s.propose = {});
+    p.k1 = R[b + RL_K1]; p.x = R[b + RL_X]; p.k2 = R[b + RL_K2]; p.y = R[b + RL_Y]; p.fin = fin; p.reste = fin - vue.tic;
+  } else s.propose = null;
+  s.dons = R[b + RL_DONS];
+  if (R[b + RL_RAID_PHASE] > 0) { const r = s.raid ?? (s.raid = {}); r.phase = R[b + RL_RAID_PHASE]; r.pont = R[b + RL_RAID_PONT]; r.tA = R[b + RL_RAID_TA]; }
+  else s.raid = null;
+  s.contactAmi = R[b + RL_CONTACT_AMI];
+  if (!Array.isArray(s.besoins) || s.besoins.length !== 3) s.besoins = [0, 0, 0];
+  for (let k = 0; k < 3; k++) s.besoins[k] = R[b + RL_V + k];
+  return s;
+}
+/** (Lot I4) Le Front commun du champ 39 (le même sur chaque ligne) : `{ actif, seuil, part }` de la première ligne non vide, null sans. */
+export function frontCommunDe(vue) {
+  for (let org = 2; org < 2 + RL_LIGNES; org++) { const r = relationsDe(vue, org); if (r !== null) return { ...r.frontCommun }; }
+  return null;
+}
+/**
+ * (Lot I4) La cellule de contact du joueur avec la rivale org : la plus petite cellule du joueur (champ 3) dont une des 4
+ * voisines est à org, comme la logique la choisit pour un échange (troc.js) ; −1 sans contact.
+ */
+export function contactAvec(vue, org) {
+  const W = vue.W, H = vue.H, p = vue.proprio;
+  for (let i = 0; i < W * H; i++) {
+    if (p[i] !== JOUEUR) continue;
+    const x = i % W, y = (i - x) / W;
+    if ((x > 0 && p[i - 1] === org) || (x < W - 1 && p[i + 1] === org) || (y > 0 && p[i - W] === org) || (y < H - 1 && p[i + W] === org)) return i;
+  }
+  return -1;
+}
+/**
+ * (Lot I4, Choix) Le cœur qui traite avec la rivale org vu par l'écran : le cœur du joueur (champ 11) non provisoire le
+ * plus proche, à vol d'oiseau, de la cellule de contact (le premier cœur vivant sans contact) ; −1 sans cœur. La logique
+ * prend le plus proche en distance de chanfrein dans le corps (poussee.js) : l'écran en donne une approximation, et la
+ * logique refuse « trésor insuffisant » (32) le cas que l'écran manquerait.
+ */
+export function coeurQuiTraite(vue, org) {
+  const c = contactAvec(vue, org), C = vue.coeurs, W = vue.W;
+  const cx = c >= 0 ? c % W : 0, cy = c >= 0 ? (c - cx) / W : 0;
+  let meilleur = -1, d = Infinity;
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const b = r * CO_LARGEUR;
+    if (C[b + CO_X] < 0 || (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;
+    if (c < 0) return r;
+    const e = Math.hypot(C[b + CO_X] - cx, C[b + CO_Y] - cy);
+    if (e < d) { d = e; meilleur = r; }
+  }
+  return meilleur;
+}
+/** (Lot I4) Le trésor en k du cœur de rang r (champ 11). */
+export const tresorCoeur = (vue, r, k) => (r >= 0 ? vue.coeurs[r * CO_LARGEUR + CO_TRESOR + k] : 0);
 
 /**
  * La feuille d'une rivale, l'organisme org de 2 à 4 (champs 23 et 25) : `{ org, souche, periode, phase, alleles, humeur,

@@ -44,10 +44,10 @@ import {
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin } from './vue-ecran.js';
+import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
-  annonceRefus } from './textes/acte2.js';
+  annonceRefus, feuilleRivaleActe2, feuilleProposition } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -779,6 +779,8 @@ export function feuilleDe(vue, feuille, options = null) {
  * seulement), et les feuilles neuves : rivale (une cellule d'une rivale), structureAutre, epingleRivale, traiter,
  * observateur (le marqueur de menace). `options` : `{ notions, actes }` (les actes du lieu, pour Traiter).
  */
+// (lot I4) les actes d'échange de la feuille de la rivale, dans l'ordre du § 2.3 ; le genre 11 du champ 24, la proposition
+const ACTES_ECHANGE = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']), GENRE_PROPOSITION = 11;
 function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: decisions[0] ?? null, decisions });
@@ -804,7 +806,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
       const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
       if (ouverte('morsure')) decisions.push(decision('morsure'));
       if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
-      return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci }), decisions);
+      // (lot I4, § 2.3) à l'acte II (le champ 39 porte la rivale) : Humeur, Pacte, Front commun, besoins ; les actes
+      // d'échange selon les notions ouvertes
+      const rel = relationsDe(vue, feuille.org);
+      if (rel === null) return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci }), decisions);
+      for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));
+      return avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci }, rel, vue.tic), decisions);
     }
     case 'structureAutre': {
       const l = structureAutreDe(vue, feuille.org, feuille.numero);
@@ -815,6 +822,11 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
     case 'epingleRivale': {
       const e = epinglesRivales(vue), l = feuille.rang < e.n ? e.lignes[feuille.rang] : null;
       if (!l || l.org !== feuille.org) return null;
+      // (lot I4, § 2.3) l'épingle avec proposition (genre 11) : la proposition du champ 39 ; [Accepter] dans sa fenêtre
+      if (l.genre === GENRE_PROPOSITION) {
+        const r = feuilleRivale(vue, l.org), rel = relationsDe(vue, l.org), propose = rel !== null ? rel.propose : null;
+        if (r) return avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter')] : []);
+      }
       return avec(feuilleEpingleRivale({ souche: feuilleRivale(vue, l.org)?.souche ?? l.org, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte }), []);
     }
     case 'traiter': {
@@ -1543,6 +1555,10 @@ export const STYLE = `
 .hud .feuille-j2[data-grille="1"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
 .hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.vu { flex: 1 0 100%; }
 .hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.decision { flex: 1 0 100%; order: 2; }
+.hud .feuille-j2[data-grille="2"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
+.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision > div { grid-template-columns: repeat(3, max-content); }
+.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.vu { flex: 1 0 100%; }
+.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision { flex: 1 0 100%; order: 2; }
 .hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
 .hud .feuille-j2[data-forme="portrait"] section.pourquoi { flex: 1 0 100%; order: 3; }
 .hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }

@@ -4,7 +4,7 @@
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
 import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
-import { virgule, AIDE_GESTES } from './acte1.js';
+import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier } from './acte1.js';
 
 const gele = o => Object.freeze(o);
 const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
@@ -292,4 +292,54 @@ export const AIDE_GESTES_ACTE_II = gele({
 export function aideGestes(notions = []) {
   const n = Array.isArray(notions) ? notions : [];
   return [...Object.entries(AIDE_GESTES), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+}
+
+// ---------------------------------------------------------------- lot I4 (partie 5 § 2.3, § 3.1, § 3.2 ; partie 2 § 3)
+//
+// La feuille de la rivale de l'acte II, l'épingle avec proposition, la feuille de Troc en 5 étapes et celle du Tribut.
+// Chaque chiffre vient d'un champ que hud.js lit (23, 24, 25, 39, 11, 45, 31) ; les mots des besoins v_k sont ceux de la
+// partie 5 § 3.2 (« n'en veut pas », « en prend », « en manque »).
+
+/** Les lettres des nutriments, dans l'ordre k = 0, 1, 2 (lexique : S, P, M). */
+export const LETTRES_NUTRIMENTS = gele(['S', 'P', 'M']);
+/** Les besoins de la rivale par v_k (0, 1, 2 ; partie 5 § 3.2). */
+export const BESOINS_RIVALE = gele(["n'en veut pas", 'en prend', 'en manque']);
+const lettre = k => LETTRES_NUTRIMENTS[k] ?? '?';
+const secondes = tics => Math.max(0, Math.ceil(tics / 10));
+const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
+/** « Front commun : ta part 0,42 / seuil 0,50 » (la lentille Besoins écrit la même mesure, partie 5 § 2.2). */
+export const ligneFrontCommun = (part, seuil) => `Front commun : ta part ${virgule(part, 2)} / seuil ${virgule(seuil, 2)}`;
+/** « Ses besoins : S en manque · P en prend » (les nutriments en jeu : v_k ≥ 0). */
+export const ligneBesoins = besoins => `Ses besoins : ${besoins.map((v, k) => (v >= 0 ? `${lettre(k)} ${BESOINS_RIVALE[v] ?? BESOINS_RIVALE[0]}` : null)).filter(t => t !== null).join(' · ')}`;
+
+/**
+ * La feuille de la rivale à l'acte II (§ 2.3 : Humeur, sort, Pacte (fin), Front commun) : son nom, ses cellules et son
+ * sort (à merci, épargnée) ; l'Humeur (champ 23) et le Pacte ou le Pacte rompu et leur temps restant (champ 39).
+ * Pourquoi (plus large que Vu en paysage) : la proposition de Troc ouverte et son décompte, l'action préparée (champ 25),
+ * le Front commun actif (ta part et le seuil), les besoins v_k en mots. `r` : relationsDe (vue-ecran.js) ; `tic` : le tic de la trame.
+ */
+export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
+  const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
+  const pacte = r.pacteFin > tic ? ` · Pacte ${duree(r.pacteFin - tic)}` : r.pacteRompuFin > tic ? ` · Pacte rompu ${duree(r.pacteRompuFin - tic)}` : '';
+  const vu = [`${nom} · ${cellules} cellules${etat}`, `Humeur ${signeEntier(humeur)}${pacte}`];
+  const pourquoi = r.propose !== null ? [`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`] : [];
+  pourquoi.push(`Elle prépare : ${nomAction(genre)}`);
+  if (r.frontCommun.actif) pourquoi.push(ligneFrontCommun(r.frontCommun.part, r.frontCommun.seuil));
+  if (r.besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(r.besoins));
+  return { vu, pourquoi };
+}
+
+/**
+ * La feuille de l'épingle avec proposition (§ 2.3) : la proposition vue du joueur (la rivale donne x de k1 et demande y
+ * de k2 : tu reçois x de k1, tu donnes y de k2), le décompte de la fenêtre en secondes ; Pourquoi : les cinq pulsions et
+ * l'action préparée (champ 25). Sans proposition ouverte : une ligne le dit.
+ */
+export function feuilleProposition({ souche = 2, pulsions = [], genre = 0 } = {}, propose) {
+  const nom = nomSouche(souche);
+  const pourquoi = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`];
+  if (propose === null) return { vu: [`${nom} ne propose plus de Troc`], pourquoi };
+  return {
+    vu: [`${nom} te propose un Troc · encore ${secondes(propose.reste)} s`, `Tu reçois ${propose.x} ${lettre(propose.k1)}, tu donnes ${propose.y} ${lettre(propose.k2)}`],
+    pourquoi,
+  };
 }

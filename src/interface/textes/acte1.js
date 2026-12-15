@@ -31,6 +31,9 @@ export const BOUTONS = gele({
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
   // (décision 93 a du J2, dette du premier lot d'interface du J3) le bouton de la carte de titre qui ouvre l'aide des gestes
   gestes: 'Gestes',
+  // (lot I4 du J3, partie 5 § 3.1 et § 3.2) les actes d'échange de la feuille de la rivale, de l'épingle avec proposition et
+  // de la feuille de Troc ; [‹] revient d'une étape (Choix de la partie 5 § 3.2)
+  troc: 'Troc', tribut: 'Tribut', pacte: 'Pacte', fusionner: 'Fusionner', accepter: 'Accepter', refaire: 'Refaire', retour: '‹',
 });
 
 /**

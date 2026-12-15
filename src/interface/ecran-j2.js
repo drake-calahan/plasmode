@@ -372,7 +372,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       else listeDecisions.replaceChildren(...D.map(decisionDe));
     }
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
-    if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : '0');
+    // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes, 3 au portrait
+    if (duHud.feuille) attribut(duHud.feuille, 'data-grille', grille ? '1' : D.length > 3 ? '2' : '0');
     montrer(decisions, (D.length > 0 || ap !== null) && !m.fantome);
     // le panneau Pouls
     const rangees = m.pouls ? m.pouls.rangees : AUCUNE;
