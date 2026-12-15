@@ -4,6 +4,8 @@
 // 17 px, titres de 20 px, boutons de 48 px séparés de 6 px, marges de 10 et 14 px), étendue à la grille de plus de 3
 // boutons sans aperçu (data-grille="2" : 2 colonnes en paysage, 3 en portrait).
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/interface/camera.js';
+import { creerControle } from '../../src/interface/controle.js';
 import { disposition } from '../../src/interface/hud.js';
 import { largeurTexte } from '../../src/interface/lentilles.js';
 import { fabriquerTrame } from './fabrique-trame.mjs';
@@ -29,10 +31,15 @@ export const CARTE_SANS_CONTACT = CARTE.map(l => l.replace('111122', '1111.2'));
 export const RELATION = [3, 5400, -1, 1, 500, 420, 1, 40, 0, 12, 780, 2, 0, 0, 0, 4, 2, 1, -1];
 export const TOUTES = ['appel', 'morsure', 'traiter', 'troc', 'tribut', 'pacte', 'fusionner'];
 
-/** Une vue de l'acte II (K = 2) ; o : { carte, tic, relations, merci, intentions, humeur }. */
+/**
+ * Une vue de l'acte II (K = 2) ; o : { carte, tic, relations, merci, intentions, humeur } et (lot I4, banc du contrôle)
+ * `en_plus` (des clés de la description de la fabrique : gisements, evenements, structures…), `j2` et `j3` (des clés
+ * ajoutées à celles de la vue : pioche, additionFantome ; apercuActe, retenue, sitesOrgane…).
+ */
 export function vueRivale(o = {}) {
   const tic = o.tic ?? 600, carte = o.carte ?? CARTE;
   return lecteur.lire(fabriquerTrame({
+    ...(o.en_plus ?? {}),
     carte, tic, revele: true,
     coeurs: o.coeurs ?? [{ x: 1, y: 2, tresor: [40, 12, 0], plafond: [120, 60, 0] }],
     jetons: { libres: 2 },
@@ -43,9 +50,41 @@ export function vueRivale(o = {}) {
       // (correction avant le code : la rivale à merci du joueur porte aussi sa ligne au champ 27, comme au banc de
       // tests/controle-j2.test.mjs ; la forme d'avant n'avait pas cette ligne)
       ...(o.merci ? { mercisCicatrices: [[2, 0, 480, 1]] } : {}),
+      ...(o.j2 ?? {}),
     },
-    j3: o.relations === null ? {} : { relations: o.relations ?? [RELATION] },
+    j3: { ...(o.relations === null ? {} : { relations: o.relations ?? [RELATION] }), ...(o.j3 ?? {}) },
   }));
+}
+
+/**
+ * (Lot I4) Le banc du contrôle de l'acte II : la caméra sur la carte 12 × 8 en paysage 823 × 707, le contrôle avec les
+ * notions `notions`, ses soumissions, ses fantômes lancés et annulés ; `trame(o)` lit vueRivale(o) (les options de la
+ * dernière trame restent celles du banc, `o` les complète), `toucher(x, y)` un toucher au centre de la cellule,
+ * `bouton(nom, k)` un bouton ; touchers() compte les touchers et les boutons.
+ */
+export function bancRivale(notions, base = {}) {
+  const camera = creerCamera({ largeur: 12, hauteur: 8 });
+  redimensionner(camera, 823, 707);
+  poserBoite(camera, { cx: 6, cy: 4, rayon: 5 });
+  const soumis = [], lances = [], annules = [];
+  const ctl = creerControle({ camera, notions, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
+  let t = 1000, touchers = 0;
+  const p = (phase, q) => ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'doigt', bouton: 0 });
+  const attendre = ms => { t += ms; ctl.image(t, ms / 1000); };
+  const b = {
+    camera, ctl, soumis, lances, annules, touchers: () => touchers,
+    trame(o = {}) { ctl.trame(vueRivale({ ...base, ...o })); return b; },
+    toucher(x, y) { const q = versEcran(camera, x + 0.5, y + 0.5); p('bas', q); attendre(50); p('haut', q); attendre(50); touchers++; },
+    bouton(nom, k) { touchers++; return k === undefined ? ctl.bouton(nom) : ctl.bouton(nom, k); },
+    glisser(a, c) {
+      const qa = versEcran(camera, a[0] + 0.5, a[1] + 0.5), qc = versEcran(camera, c[0] + 0.5, c[1] + 0.5);
+      p('bas', qa);
+      for (let k = 1; k <= 5; k++) { attendre(30); p('bouge', { x: qa.x + (qc.x - qa.x) * k / 5, y: qa.y + (qc.y - qa.y) * k / 5 }); }
+      p('haut', qc); attendre(20);
+    },
+    feuille: () => ctl.etat().feuille,
+  };
+  return b.trame();
 }
 
 // -------- hauteur et lexique (méthode du test J3-88 (gisement) de tests/feuilles-acte2.test.mjs)

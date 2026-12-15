@@ -236,3 +236,42 @@ test('décision 96 (d) : le fantôme du déplacement écrit le cœur déplacé e
   assert.equal(apercu(P, lecteur)[F.AA_K2], 1, 'prêt');
   annulerFantome(Fa);
 });
+
+// ---------------------------------------------------------------- lot I4 : Tribut, Pacte, Fusionner (J3-96 (a), § 2.5)
+// Le fantôme des actes de traiter de l'acte II écrit le champ 45 comme le Troc (lot R6, apercuTroc) : code traiter (11),
+// cible la rivale (son numéro d'organisme), k1 et x pour le Tribut (0 pour le Pacte et la Fusion), raison du refus prévu,
+// égale à celle de l'exécution au tic suivant (0 si l'acte passe). Montage : la scène lichen de partie.js (rivale 2 au
+// contact), notions du Troc plus tribut, pacte, fusionner ; trésors posés (tests/aides/troc.mjs).
+// Mutation qui doit faire échouer l'essai : le champ 45 laissé à 0 pour ces actes (forme d'avant de fantome.js).
+import { poserTresor as poserTresorI4, NOTIONS_TROC as NOTIONS_TROC_I4 } from './aides/troc.mjs';
+
+test('J3-96 (a), lot I4 : le fantôme du Tribut, du Pacte et de la Fusion écrit le champ 45 ; la raison prévue égale celle de l\'exécution', () => {
+  const lecteur = creerLecteur(), raisons = [];
+  for (const c of [{ acte: 'tribut', k1: 0, x: 20 }, { acte: 'tribut', k1: 0, x: 80 }, { acte: 'pacte' }, { acte: 'fusionner' }]) {
+    const P = PARTIE.creerPartie({ scene: 'lichen', lumiere: 0, notions: [...NOTIONS_TROC_I4, 'tribut', 'pacte', 'fusionner'] }, { graine: 1 });
+    PARTIE.avancerPartie(P, 30);
+    const m = PARTIE.mondeDe(P), [, joueur, lichen] = m.organismes;
+    poserTresorI4(lichen, 0, [100, 0]); poserTresorI4(joueur, 0, [20, 30]);
+    const commande = { type: 'traiter', cible: 2, ...c };
+    const Fa = lancerFantome(P, commande, { mode: 'complet', tics: 1 });
+    while (!avancerFantome(Fa, 1e9).fini);
+    ecrireFantome(P, Fa);
+    const tr = PARTIE.prendreTrame(P), a = Array.from(lecteur.lire(tr.buffer).apercuActe);
+    PARTIE.rendreTrame(P, tr.buffer);
+    annulerFantome(Fa);
+    // l'exécution au tic suivant : la raison du refus de traiter (0 si aucun)
+    PARTIE.soumettreJoueur(P, commande);
+    PARTIE.avancerPartie(P, 1);
+    const t2 = PARTIE.prendreTrame(P), v = lecteur.lire(t2.buffer);
+    let raison = 0;
+    for (let r = 0; r < F.EV_LIGNES; r++) {
+      const b = r * F.EV_LARGEUR;
+      if (v.evenements[b + F.EV_TYPE] === F.EVENEMENTS.refus && v.evenements[b + F.EV_A1] === F.COMMANDES.traiter) raison = v.evenements[b + F.EV_A2];
+    }
+    PARTIE.rendreTrame(P, t2.buffer);
+    assert.deepEqual([a[F.AA_CODE], a[F.AA_CIBLE], a[F.AA_K1], a[F.AA_X], a[F.AA_RAISON]], [F.COMMANDES.traiter, 2, c.k1 ?? 0, c.x ?? 0, raison], `${c.acte} ${c.x ?? ''} : champ 45 (${a})`);
+    raisons.push(raison);
+  }
+  assert.ok(raisons.includes(0), `un acte passe (${raisons})`);
+  assert.ok(raisons.some(r => r !== 0), `un acte refusé (${raisons})`);
+});
