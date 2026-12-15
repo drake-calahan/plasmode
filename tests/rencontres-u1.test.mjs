@@ -249,3 +249,32 @@ test('U1-9 : la bulle ne couvre ni un mur, ni le corps, ni une étiquette de la 
     assert.deepEqual(compter(b2), { murs: 0, corps: 0 }, `${L} × ${H} : (avec l'étiquette) ni la pierre ni le corps`);
   }
 });
+
+// (banc d'u1c, Premier contact, captures u1-10/contact-10 à contact-14 : la bulle du Pont, posée à gauche du panneau
+// Économie, le couvrait de 20 × 38 px : le panneau s'élargit vers la gauche pour la puce Délié, au-delà de sa place)
+// Mutation qui fait échouer cet essai : placeBulle ne compte que la place nominale de l'Économie.
+test('U1-9 : la bulle évite le panneau Économie élargi par sa puce Délié (au-delà de sa place nominale)', () => {
+  const v = vueDuLieu('contact', 1);
+  v.delieN = 1; v.delieX = 0;
+  for (const [L, H] of [[823, 707], [1400, 966]]) {
+    const d = disposition(L, H, { j2: true, u1: true }), e = d.e, E = d.places.economie, c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+    redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
+    // l'ancre : la cellule dont le centre tombe le plus près d'un point juste sous le coin bas gauche de l'Économie
+    const cible = { x: E.x - 10 * e, y: E.y + E.h + 30 * e }, q = { x: 0, y: 0 };
+    let ax = 0, ay = 0, mieux = Infinity;
+    for (let y = 0; y < v.H; y++) for (let x = 0; x < v.W; x++) {
+      versEcranDans(c, 2 * x + 1, 2 * y + 1, q, 0.5);
+      const dd = (q.x - cible.x) ** 2 + (q.y - cible.y) ** 2;
+      if (dd < mieux) { mieux = dd; ax = x; ay = y; }
+    }
+    const bulle = { id: 'pont', titre: 'Première fois', texte: TEXTES_BULLES.pont.texte(), ancre: { genre: 'cellule', x: ax, y: ay } };
+    const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle });
+    const puce = m.bandeau.economie.puces.delie;
+    assert.equal(puce, '1 corps délié · ± 0 S par pouls');
+    // la largeur que la puce demande (7,4 px par signe à 14 px, « ◌ » compris ; padding 10 + 10, bord 1 + 1), plus le
+    // padding du panneau (12 + 12 px × e) et son bord : le panneau, ancré à droite, s'étend jusque-là vers la gauche
+    const w = Math.max(E.l, 7.4 * e * [...`◌ ${puce}`].length + 22 + 24 * e + 2);
+    const large = { x: E.x + E.l - w, y: E.y, l: w, h: E.h }, b = m.bulle;
+    assert.ok(!recouvre(b, large), `${L} × ${H} : la bulle (${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.l)} × ${Math.round(b.h)}) sur l'Économie élargie (${Math.round(large.x)}, ${large.y}, ${Math.round(large.l)} × ${large.h})`);
+  }
+});
