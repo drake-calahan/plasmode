@@ -103,15 +103,16 @@ function travailRaid(monde) {
     gis: new Int32Array(GISEMENTS_RAID), cand: nouveauCandidat(), g: new Float64Array(5), gp: new Float64Array(5),
     // le côté isolé réécrit (lot R9b, décision 134) : l'arbre de la recherche depuis les cœurs (parent, marque d'appel
     // `arbre`, taille des sous-arbres, rang `pre` et son inverse `noeud`, `suivant` pour les poser), les cellules du
-    // joueur sur un gisement dans l'ordre de sa liste (gc ; gp, gpv : celles de l'arbre rangées par rang ; hors : les
-    // autres), et, par Pont, les marques de son anneau ôté (oteM), les rangs ôtés (ds), les intervalles salis (ms, me),
-    // les cellules salies (sales), la marque atteinte ou isolée (statut), celle de la recherche locale (vuB). Marques
-    // par numéro (gen, m, b) : rien à effacer.
+    // joueur sur un gisement (gcel ; grang : les rangs de celles de l'arbre, croissants ; hors : la place dans la liste
+    // des autres), et, par Pont, les marques de son anneau ôté (oteM), les rangs ôtés (ds), les intervalles salis (ms,
+    // me), les places dans la liste des cellules salies (sales), la marque atteinte ou isolée (statut), celle de la
+    // recherche locale (vuB). Marques par numéro (gen, m, b) : rien à effacer. (Noms distincts des tableaux du candidat :
+    // g et gp sont les gains, ci-dessus.)
     parent: new Int32Array(N), arbre: new Int32Array(N), taille: new Int32Array(N), pre: new Int32Array(N),
-    suivant: new Int32Array(N), noeud: new Int32Array(N), gc: new Int32Array(N), gp: new Int32Array(N), gpv: new Int32Array(N),
+    suivant: new Int32Array(N), noeud: new Int32Array(N), gcel: new Int32Array(N), grang: new Int32Array(N),
     hors: new Int32Array(N), oteM: new Int32Array(N), ds: new Int32Array(N), ms: new Int32Array(N), me: new Int32Array(N),
     sales: new Int32Array(N), statut: new Int32Array(N), vuB: new Int32Array(N),
-    gen: 0, m: 0, b: 0, ngc: 0, ngp: 0, nhors: 0, nm: 0, visites: 0, matiere: 0,
+    gen: 0, m: 0, b: 0, ngc: 0, ngr: 0, nhors: 0, nm: 0, visites: 0, matiere: 0,
     // le pont retenu par le dernier calcul (candidatRaid)
     choix: { pont: -1, cellulePont: -1, cibleX: -1, cibleY: -1, x0: 0, y0: 0, x1: 0, y1: 0, nGis: 0, gis: new Int32Array(GISEMENTS_RAID) },
     cAppeler: { type: 'appeler', org: 0, x: 0, y: 0, typeAppel: 'etendue' },
@@ -163,11 +164,11 @@ function effacerVus(T, nf) { const vu = T.vu, file = T.file; for (let a = 0; a <
 // salies et les recherches locales.
 
 // une fois par appel : l'arbre de la recherche depuis les cœurs non provisoires du joueur q (rien d'ôté), ses rangs, et
-// les cellules du joueur sur un gisement, dans l'ordre de sa liste (gc), avec, rangées par rang d'arbre, celles de l'arbre
-// (gp, gpv) et à part celles hors de l'arbre (hors)
+// les cellules du joueur sur un gisement : les rangs de celles de l'arbre, croissants (grang), et la place dans la liste
+// de celles hors de l'arbre (hors)
 function preparerCotes(monde, q, T) {
-  const { proprio, voisin, gisement } = monde, Q = monde.organismes[q], cs = Q.etat.coeurs, file = T.file, parent = T.parent, arbre = T.arbre;
-  const taille = T.taille, pre = T.pre, suivant = T.suivant, noeud = T.noeud, gc = T.gc;
+  const { proprio, voisin, gisement, mur, pasX, pasY } = monde, Q = monde.organismes[q], cs = Q.etat.coeurs, file = T.file, parent = T.parent, arbre = T.arbre;
+  const taille = T.taille, pre = T.pre, suivant = T.suivant, noeud = T.noeud, gcel = T.gcel;
   if (T.gen >= 0x3fffffff) { arbre.fill(0); T.gen = 0; }
   const gen = ++T.gen;
   let nf = 0, lu = 0, n = 0;
@@ -178,10 +179,10 @@ function preparerCotes(monde, q, T) {
   }
   while (lu < nf) {
     const i = file[lu++];
-    if (gisement[i] !== 0) gc[n++] = i;
+    if (gisement[i] !== 0) gcel[n++] = i;
     for (let d = 0; d < 8; d++) {
       const j = i + voisin[d];
-      if (proprio[j] !== q || arbre[j] === gen || !ouvertPas(monde, i, d)) continue;
+      if (proprio[j] !== q || arbre[j] === gen || (mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0) continue;
       arbre[j] = gen; parent[j] = i; taille[j] = 1; file[nf++] = j;
     }
   }
@@ -195,22 +196,21 @@ function preparerCotes(monde, q, T) {
     suivant[i] = pre[i] + 1; noeud[pre[i]] = i;
   }
   T.visites += 3 * nf;
-  // les cellules sur un gisement : celles de l'arbre, rangées dans l'ordre de la liste ; si l'arbre ne couvre pas tout
-  // le corps, toute la liste (des cellules hors de l'arbre y sont)
-  const pos = monde.pos;
-  if (nf === Q.n) gc.subarray(0, n).sort((x, y) => pos[x] - pos[y]);
+  // les cellules sur un gisement : celles que la recherche a vues ; si l'arbre ne couvre pas tout le corps, toute la
+  // liste (des cellules hors de l'arbre y sont)
+  const grang = T.grang, hors = T.hors, pos = monde.pos;
+  let ng = 0, nh = 0;
+  if (nf === Q.n) for (let k = 0; k < n; k++) grang[ng++] = pre[gcel[k]];
   else {
     const liste = Q.liste; n = 0;
-    for (let a = 0; a < Q.n; a++) { const i = liste[a]; if (gisement[i] !== 0) gc[n++] = i; }
+    for (let a = 0; a < Q.n; a++) {
+      const i = liste[a]; if (gisement[i] === 0) continue;
+      n++; if (arbre[i] === gen) grang[ng++] = pre[i]; else hors[nh++] = pos[i];
+    }
     T.visites += Q.n;
   }
-  T.ngc = n;
-  const gp = T.gp, gpv = T.gpv, hors = T.hors;
-  let ng = 0, nh = 0;
-  for (let k = 0; k < n; k++) { if (arbre[gc[k]] === gen) gp[ng++] = k; else hors[nh++] = k; }
-  gp.subarray(0, ng).sort((x, y) => pre[gc[x]] - pre[gc[y]]);
-  for (let t = 0; t < ng; t++) gpv[t] = pre[gc[gp[t]]];
-  T.ngp = ng; T.nhors = nh;
+  grang.subarray(0, ng).sort();
+  T.ngc = n; T.ngr = ng; T.nhors = nh;
 }
 
 // la cellule i (dans l'arbre) est-elle salie par l'anneau ôté, son rang dans l'un des intervalles retenus (disjoints,
@@ -228,7 +228,7 @@ function atteinteSansPont(monde, q, T, c, m) {
   const statut = T.statut, A1 = 2 * m + 1, A2 = 2 * m + 2, s = statut[c];
   if (s === A1) return true;
   if (s === A2) return false;
-  const { proprio, voisin } = monde, oteM = T.oteM, vuB = T.vuB, file = T.file, arbre = T.arbre, gen = T.gen;
+  const { proprio, voisin, mur, pasX, pasY } = monde, oteM = T.oteM, vuB = T.vuB, file = T.file, arbre = T.arbre, gen = T.gen;
   if (T.b >= 0x3fffffff) { vuB.fill(0); T.b = 0; }
   const b = ++T.b;
   let nf = 1, lu = 0, trouve = false;
@@ -238,7 +238,7 @@ function atteinteSansPont(monde, q, T, c, m) {
     if (statut[i] === A1 || (arbre[i] === gen && !salie(T, i))) { trouve = true; break; }
     for (let d = 0; d < 8; d++) {
       const j = i + voisin[d];
-      if (proprio[j] !== q || oteM[j] === m || vuB[j] === b || !ouvertPas(monde, i, d)) continue;
+      if (proprio[j] !== q || oteM[j] === m || vuB[j] === b || (mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0) continue;
       vuB[j] = b; file[nf++] = j;
     }
   }
@@ -252,17 +252,21 @@ function atteinteSansPont(monde, q, T, c, m) {
 // leur nombre (0 si aucune cellule sur un gisement n'est isolée ; le lot R9 rendait −1 quand aucune cellule n'était
 // isolée, et candidatRaid écarte l'un comme l'autre) ; T.matiere reçoit la somme de leurs restes. preparerCotes d'abord.
 function coteIsole(monde, q, P, T) {
-  const { proprio, voisin, gisement } = monde, oteM = T.oteM, gis = T.gis, Gs = monde.etat.gisements, gc = T.gc, arbre = T.arbre, gen = T.gen;
-  const pre = T.pre, taille = T.taille, noeud = T.noeud, ds = T.ds, ms = T.ms, me = T.me, gp = T.gp, gpv = T.gpv, sales = T.sales;
+  const { proprio, voisin, gisement, pos } = monde, oteM = T.oteM, gis = T.gis, Gs = monde.etat.gisements, arbre = T.arbre, gen = T.gen;
+  const pre = T.pre, taille = T.taille, noeud = T.noeud, ds = T.ds, ms = T.ms, me = T.me, grang = T.grang, ngr = T.ngr, sales = T.sales;
+  const liste = monde.organismes[q].liste;
   if (T.m >= 0x1fffffff) { oteM.fill(0); T.statut.fill(0); T.m = 0; }
   const m = ++T.m;
   // l'anneau ôté, et les rangs de ses cellules dans l'arbre
   let nd = 0, na = 0;
-  const oter = (j) => { if (oteM[j] === m) return; oteM[j] = m; na++; if (arbre[j] === gen) ds[nd++] = pre[j]; };
   for (let a = 0; a < P.nCellules; a++) {
     const c = P.cellules[a];
-    oter(c);
-    for (let d = 0; d < 8; d++) { const j = c + voisin[d]; if (proprio[j] === q) oter(j); }
+    for (let d = -1; d < 8; d++) {
+      const j = d < 0 ? c : c + voisin[d];
+      if (oteM[j] === m || (d >= 0 && proprio[j] !== q)) continue;
+      oteM[j] = m; na++;
+      if (arbre[j] === gen) ds[nd++] = pre[j];
+    }
   }
   // les intervalles salis : ceux des cellules ôtées, rangés ; ceux d'un arbre sont emboîtés ou disjoints, on garde les
   // plus grands
@@ -274,19 +278,19 @@ function coteIsole(monde, q, P, T) {
     ms[nm] = s; me[nm] = s + taille[noeud[s]]; nm++;
   }
   T.nm = nm;
-  // les cellules sur un gisement salies (dans un intervalle) ou hors de l'arbre, dans l'ordre de la liste
+  // les cellules sur un gisement salies (dans un intervalle) ou hors de l'arbre, par leur place dans la liste, rangées
   let ns = 0;
   for (let a = 0; a < nm; a++) {
-    let lo = 0, hi = T.ngp;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (gpv[mid] < ms[a]) lo = mid + 1; else hi = mid; }
-    for (let t = lo; t < T.ngp && gpv[t] < me[a]; t++) sales[ns++] = gp[t];
+    let lo = 0, hi = ngr;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (grang[mid] < ms[a]) lo = mid + 1; else hi = mid; }
+    for (let t = lo; t < ngr && grang[t] < me[a]; t++) sales[ns++] = pos[noeud[grang[t]]];
   }
   for (let h = 0; h < T.nhors; h++) sales[ns++] = T.hors[h];
   sales.subarray(0, ns).sort();
   T.visites += na + ns;
   let ng = 0, matiere = 0;
   for (let a = 0; a < ns; a++) {
-    const i = gc[sales[a]];
+    const i = liste[sales[a]];
     if (oteM[i] === m) continue;
     if (arbre[i] === gen && atteinteSansPont(monde, q, T, i, m)) continue;
     const g = gisement[i];
