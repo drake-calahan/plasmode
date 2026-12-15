@@ -150,7 +150,7 @@ function plusProcheLibre(monde, org, x, y, rayon = 12) {
 /**
  * Les parts « à l'annonce » et « au raid » de la parade (§ 2.9, sans soin : décision 14 du cahier, « Appel de gisement
  * sur la colonie servie, puis Poussée », et contre-Morsure). Soumises avant le tic où elles jouent :
- * - contre-Poussée (contrePoussee, deux), deux lectures (etat.lecture) :
+ * - contre-Poussée (contrePoussee, deux, complete), deux lectures (etat.lecture) :
  *   'litterale' (la lettre de la décision 14) : au tic t_A + 1, un Appel de gisement du joueur sur le centre du gisement
  *   de P de la salle est (la colonie que le pont sert) ; au tic t_A + 180, la Poussée vers cette épingle. Sur sceneRaid,
  *   le joueur couvre déjà ce gisement : l'épingle est atteinte aussitôt (intention.js, poserEpingle) et la Poussée est
@@ -158,13 +158,13 @@ function plusProcheLibre(monde, org, x, y, rayon = 12) {
  *   'front' (défaut, Choix du lot R9, au directeur) : au tic t_A + 180, un Appel du joueur (type selon la cible) sur la
  *   cellule ni mur ni au joueur la plus proche de l'épingle du raid (euclidienne ; départage par indice), puis, au même
  *   tic et dans cet ordre, la Poussée vers cette épingle (son numéro : numeroIntention + 1) ;
- * - contre-Morsure (contreMorsure, deux, cuirasseMorsure) : au tic t_A + 240, une Morsure du joueur sur la cellule de
+ * - contre-Morsure (contreMorsure, deux, cuirasseMorsure, complete) : au tic t_A + 240, une Morsure du joueur sur la cellule de
  *   Carmin révélée au joueur la plus proche de l'épingle du raid.
  * t_A est lu sur l'événement raidAnnonce (R.tA, relevé par jouerRaid au tic de l'annonce).
  */
 export function jouerParadeRaid(monde, s, parade, R, etat) {
   const t = monde.tic, tA = R.tA; if (tA < 0) return;
-  const poussee = parade === 'contrePoussee' || parade === 'deux', morsure = parade === 'contreMorsure' || parade === 'deux' || parade === 'cuirasseMorsure';
+  const poussee = parade === 'contrePoussee' || parade === 'deux' || parade === 'complete', morsure = parade === 'contreMorsure' || parade === 'deux' || parade === 'cuirasseMorsure' || parade === 'complete';
   if (etat.lecture === 'litterale') {
     if (poussee && t === tA + 1) { soumettre(monde, { type: 'appeler', org: JOUEUR, x: PLAN_RAID.est.x, y: PLAN_RAID.est.y, typeAppel: 'gisement' }); etat.attendre = true; }
     else if (poussee && etat.attendre && t === tA + 2) { etat.numero = s.joueur.etat.numeroIntention; etat.attendre = false; }

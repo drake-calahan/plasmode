@@ -807,7 +807,9 @@ export function scenePhage({ graine = 1, sphincter = false, bruitLongueur = 0.15
 }
 
 /** Les parades de sceneRaid (J3-34 (b)) : leurs noms, dans l'ordre de la table de parade-raid.md. */
-export const PARADES_RAID = Object.freeze(['aucune', 'contrePoussee', 'contreMorsure', 'deux', 'cuirasseMorsure', 'secondChemin']);
+// (lot R9b, décision 133 et m8 de contre-r9.md : `complete`, la parade écrite complète du § 2.9 sans soin : second chemin
+// avant, contre-Poussée à t_A + 180 et contre-Morsure à t_A + 240 ; forme d'avant : les six premières seules)
+export const PARADES_RAID = Object.freeze(['aucune', 'contrePoussee', 'contreMorsure', 'deux', 'cuirasseMorsure', 'secondChemin', 'complete']);
 
 /** Le plan de sceneRaid (lot R9) : maille, salles, couloir (le pont) et départs. */
 export const PLAN_RAID = Object.freeze({
@@ -828,12 +830,12 @@ export const PLAN_RAID = Object.freeze({
  * La scène du raid de Carmin, J3-34 (cahier du J3, partie 2 § 2.8 et § 2.9 ; lot R9). Le cahier n'en donne que la forme
  * (« un pont du joueur qui sert un gisement, Carmin à 20 cellules avec 3 jetons ») ; le reste est un **Choix** du lot :
  * maille PLAN_RAID (72 × 52), toute en murs sauf trois salles : la salle ouest du joueur (disque de rayon 7 en (12, 18),
- * son cœur au centre, sur un gisement de S de rayon 2, 2 000 S par case), un couloir de x = 19 à 39 et de y = 17 à 19 (le
+ * son cœur au centre, sur un gisement de S de rayon 3, 100 S par case), un couloir de x = 19 à 39 et de y = 17 à 19 (le
  * pont), la salle est (disque de rayon 7 en (46, 18), un gisement de P de rayon 2, 60 P par case, que le pont sert) ; le
  * joueur tient les trois, biomasse 0,6, φ 0,5, réserves à 50 %, sans exploratrice ; une passe de x = 27 à 31, de y = 20 à
  * 27, ouvre le couloir sur la salle de Carmin (x de 18 à 40, y de 28 à 49), où Carmin (souche 3, marquerRivale) tient le
  * disque de rayon 4 en (29, 40) (son centre à 21 cellules du couloir), son cœur au centre sur un gisement de S de rayon 2
- * (400 S par case), trésor de S 200 au départ ; acte II, K = 2 (S et P), notions appel, cran, poussee, rendre, coupe,
+ * (100 S par case), trésor de S 200 au départ ; acte II, K = 2 (S et P), notions appel, cran, poussee, rendre, coupe,
  * morsure, traiter ; la maille entière est révélée à Carmin (sa vue n'est pas l'objet de l'essai) ; le lieu donne
  * `raids: { desRonde }` (monde.etatJ2.lieu.raids, comme le chargeur le pose). Les 3 jetons de Carmin sont verrouillés
  * jusqu'au tic `debut` (état déclaré des jetons, fin du verrou ; aucun état neuf) : ils se libèrent ensemble, et le
@@ -850,10 +852,22 @@ export const PLAN_RAID = Object.freeze({
  * (x de 54 à 60, y de 17 à 19) mène de la salle est à une salle est2 (disque de rayon 4 en (65, 18), un gisement de P de
  * rayon 1, 60 P par case), une passe (x de 55 à 59, y de 20 à 27) l'ouvre sur la salle de Carmin, qui s'étend jusqu'à
  * x = 66, et Carmin part de (52, 40) : le second pont est plus près de lui, le premier isole plus de matière.
+ * (Lot R9b, m5 de contre-r9.md : les gisements de S sont de 100 par case, rayon 3 pour le joueur, 2 pour Carmin ; l'en-tête
+ * d'avant disait « rayon 2, 2 000 S par case » et « 400 S par case », que le code n'a jamais posés.)
+ * 'complete' (lot R9b, décision 133) pose la part « avant » de la parade écrite complète : le second chemin, comme
+ * 'secondChemin' ; ses parts « à l'annonce » et « au raid » sont celles de 'deux'.
+ * `tenu` (lot R9b, décision 133 (a) : « une sceneRaid où le joueur ne s'affame pas avant t_A, son second chemin tenu ») :
+ * sans lui, le joueur perd son tissu avant t_A, non par famine (aucune de ses cellules n'est sous sFaim) mais parce
+ * que le tissu sans flux se résorbe (tissu.js : la biomasse visée d'une cellule sans usage est nulle ; 359 cellules au
+ * tic 0, 186 au tic 600 sans second chemin, 504 et 241 avec ; graine 1). **Choix** du lot R9b : `tenu` pose l'empreinte
+ * pleine (1, champ `empreinte`, état déclaré) sur chaque arête entre deux cellules du joueur au tic 0, comme le tracé
+ * d'un corps qui a servi ces chemins : l'entretien du tissu garde alors au moins pEmpreinte × empreinte (tissu.js), et
+ * l'empreinte ne s'oublie qu'en τOubli (150 s). Aucune règle ni donnée de lieu ne change.
  * @returns {{ monde, joueur, carmin, parade }}
  */
-export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut = 600, bruitLongueur = 0.15, tresorCarmin = 200, prise = 40, deuxPonts = false } = {}) {
+export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut = 600, bruitLongueur = 0.15, tresorCarmin = 200, prise = 40, deuxPonts = false, tenu = false } = {}) {
   if (typeof deuxPonts !== 'boolean') throw new RangeError(`sceneRaid : deuxPonts ${deuxPonts} (un booléen)`);
+  if (typeof tenu !== 'boolean') throw new RangeError(`sceneRaid : tenu ${tenu} (un booléen)`);
   if (!PARADES_RAID.includes(parade)) throw new RangeError(`sceneRaid : parade ${parade} (${PARADES_RAID.join(', ')})`);
   if (!(Number.isInteger(desRonde) && desRonde >= 1)) throw new RangeError(`sceneRaid : desRonde ${desRonde} (un entier ≥ 1)`);
   if (!(Number.isInteger(debut) && debut >= 0)) throw new RangeError(`sceneRaid : debut ${debut} (un entier ≥ 0)`);
@@ -867,7 +881,7 @@ export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut =
   const rect = (x0, x1, y0, y1, f) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) f(y * L + x); };
   const joueur = i => { if (!libre[i]) { libre[i] = 1; aJoueur.push(i); } };
   disque(O.x, O.y, O.r, joueur); disque(E.x, E.y, E.r, joueur); rect(P.x0, P.x1, P.y0, P.y1, joueur);
-  if (parade === 'secondChemin') { rect(O.x, E.x, D.y0, D.y1, joueur); rect(O.x - 1, O.x + 1, D.y0, O.y - O.r, joueur); rect(E.x - 1, E.x + 1, D.y0, E.y - E.r, joueur); }
+  if (parade === 'secondChemin' || parade === 'complete') { rect(O.x, E.x, D.y0, D.y1, joueur); rect(O.x - 1, O.x + 1, D.y0, O.y - O.r, joueur); rect(E.x - 1, E.x + 1, D.y0, E.y - E.r, joueur); }
   if (deuxPonts) {
     const P2 = PLAN_RAID.pont2, E2 = PLAN_RAID.est2, S2 = PLAN_RAID.passe2;
     rect(P2.x0, P2.x1, P2.y0, P2.y1, joueur); disque(E2.x, E2.y, E2.r, joueur);
@@ -891,6 +905,7 @@ export function sceneRaid({ graine = 1, parade = 'aucune', desRonde = 1, debut =
   for (const jt of c.etat.jetons) { jt.etat = VERROUILLE; jt.fin = debut; jt.x = -1; jt.y = -1; jt.type = 0; }
   c.revele.fill(1);
   if (parade === 'cuirasseMorsure') rect(S.x0 - 2, S.x1 + 2, P.y0, P.y1, i => { poserTypeTissu(monde, i, 2); });
+  if (tenu) for (const i of aJoueur) for (let k = 0; k < 4; k++) { if (monde.proprio[i + monde.voisin[2 * k]] === j.id) monde.empreinte[4 * i + k] = 1; }
   monde.etatJ2.lieu.raids = { desRonde };
   monde.etat.cadre = [0, 0, W, H];
   return { monde, joueur: j, carmin: c, parade };
