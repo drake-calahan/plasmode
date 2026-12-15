@@ -53,3 +53,54 @@ test('J3-34 (b), décision 133 (a) : sur sceneRaid tenue, le pont tombe sans par
   assert.ok(perdus >= SEUIL, `sans parade, pont perdu sur ${perdus} graines sur 10 (seuil ${SEUIL}) : ${lignes.join(' ; ')}`);
   assert.ok(sauves >= SEUIL, `parade écrite complète, pont sauvé sur ${sauves} graines sur 10 (seuil ${SEUIL}) : ${lignes.join(' ; ')}`);
 });
+
+// Décision 139 (c) du cahier du J3 (§ 0.29 ; lot R9c ; mineur n4 de contre-r9b.md) : la scène tenue est corrigée. Sur
+// sceneRaid({ tenu: true }) au code de R9b, le cœur du joueur publiait coeurAffame au tic 179, faisait 8 pas de migration
+// de faim et finissait en (20, 18), sur le Pont du couloir, dans son anneau ôté : le côté isolé comptait alors tout le
+// corps, et les gisements visés à t_A étaient [1, 2] aux 10 graines (le gisement ouest, que le raid ne prend pas,
+// compris). Graines 1 à 10 :
+//   - sans parade, jusqu'à t_A : aucun coeurAffame du joueur ; à t_A, la cellule de son cœur n'est ni sur le Pont visé
+//     ni voisine de l'une de ses cellules (l'anneau ôté du calcul du côté isolé) ; les gisements visés à t_A sont le
+//     seul gisement de la salle est (celui que le pont sert) ;
+//   - avec la parade complète, jusqu'au tic qui suit le verdict de la partie sans parade : aucun coeurAffame du joueur.
+test('J3-34 (b), décision 139 (c) : sur sceneRaid tenue, le cœur du joueur n\'a pas faim avant t_A et n\'est pas dans l\'anneau du Pont visé ; le raid vise le seul gisement de la salle est', { timeout: 600000 }, async () => {
+  const { sceneRaid } = await import('../src/logique/scenes.js');
+  const { avancer } = await import('../src/logique/monde.js');
+  const { lireStructures } = await import('../src/logique/structures/index.js');
+  for (const g of GRAINES) {
+    const A = sceneRaid({ graine: g, tenu: true }), { monde, joueur, carmin } = A, L = monde.L;
+    const gEst = monde.gisement[PLAN_RAID.est.y * L + PLAN_RAID.est.x];
+    let affame = -1, tA = -1, fini = -1, coeur = -1, gis = null, anneau = null;
+    while (monde.tic < 1800 && fini < 0) {
+      const n0 = monde.evenements.length, t = monde.tic;
+      avancer(monde);
+      for (let k = n0; k < monde.evenements.length; k++) {
+        const e = monde.evenements[k];
+        if (e.type === 'coeurAffame' && e.org === joueur.id && affame < 0) affame = t;
+        if (e.type === 'raidAnnonce' && tA < 0) {
+          tA = t; coeur = joueur.etat.coeurs[0].cellule;
+          const R = carmin.etatJ2.raid; gis = Array.from(R.gisements).slice(0, R.nGisements);
+          const S = [], n = lireStructures(monde, joueur, S), P = S.slice(0, n).find(s => s.type === 'pont' && s.numero === R.pont);
+          assert.ok(P, `graine ${g} : le Pont visé (${R.pont}) parmi les structures vues à t_A`);
+          anneau = new Set();
+          for (const c of P.cellules) { anneau.add(c); for (let d = 0; d < 8; d++) anneau.add(c + monde.voisin[d]); }
+        }
+        if (e.type === 'raidFini' && fini < 0) fini = t;
+      }
+      monde.evenements.length = 0;
+    }
+    assert.ok(tA >= 0 && fini === tA + 420, `graine ${g} : sans parade, un raid entier (t_A ${tA}, raidFini ${fini})`);
+    assert.ok(affame < 0 || affame > tA, `graine ${g} : coeurAffame du joueur au tic ${affame}, avant t_A ${tA}`);
+    assert.ok(!anneau.has(coeur), `graine ${g} : le cœur du joueur en (${coeur % L}, ${(coeur / L) | 0}) à t_A, dans l'anneau du Pont visé`);
+    assert.deepEqual(gis, [gEst], `graine ${g} : gisements visés à t_A`);
+    const B = sceneRaid({ graine: g, tenu: true, parade: 'complete' }), mb = B.monde;
+    let affameB = -1;
+    while (mb.tic <= fini + 1) {
+      const n0 = mb.evenements.length, t = mb.tic;
+      avancer(mb);
+      for (let k = n0; k < mb.evenements.length; k++) if (mb.evenements[k].type === 'coeurAffame' && mb.evenements[k].org === B.joueur.id && affameB < 0) affameB = t;
+      mb.evenements.length = 0;
+    }
+    assert.equal(affameB, -1, `graine ${g} : parade complète, coeurAffame du joueur au tic ${affameB}`);
+  }
+});

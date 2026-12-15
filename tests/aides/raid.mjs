@@ -25,7 +25,8 @@ const PORTEE = 60;
 // les Ponts visibles du joueur (lireStructures, isole ≥ 1) ; pour chacun, sa cellule la plus proche de Carmin (le plus
 // petit d_r des cellules à ≤ 2 d'elle, euclidienne ; départage par indice), à portée si ce d_r ≤ 60 ; son côté isolé :
 // les cellules du joueur que la recherche depuis ses cœurs non provisoires (8 voisines, pas ouverts) n'atteint plus
-// quand les cellules du pont et leurs 8 voisines du joueur sont ôtées ; s'il en a, la matière de gisement de ce côté (la
+// quand les cellules du pont et leurs 8 voisines du joueur sont ôtées (un cœur ôté reste du côté relié : décision 139 c,
+// ci-dessous) ; s'il en a, la matière de gisement de ce côté (la
 // somme des restes des gisements distincts que ses cellules touchent, 8 au plus) ; le pont visé : la plus grande
 // matière, départagée par le plus petit numéro de structure, et qui sert au moins un gisement.
 // ----------------------------------------------------------------------------------------------------------------------
@@ -53,6 +54,22 @@ export function pontAttendu(monde) {
     for (const c of P.cellules) { ote.add(c); for (let d = 0; d < 8; d++) { const j = c + monde.voisin[d]; if (monde.proprio[j] === JOUEUR) ote.add(j); } }
     const vu = new Set(), file = [];
     for (const h of J.etat.coeurs) if (h.provisoire !== 1 && h.cellule >= 0 && monde.proprio[h.cellule] === JOUEUR && !ote.has(h.cellule) && !vu.has(h.cellule)) { vu.add(h.cellule); file.push(h.cellule); }
+    // (décision 139 c, lot R9c : un cœur dans l'anneau reste du côté relié ; la recherche part, à sa place, des cellules
+    // non ôtées du joueur les plus proches de lui, en pas à travers ses cellules ôtées. Forme d'avant : le cœur ôté était
+    // sauté, et rien ne partait de lui.)
+    for (const h of J.etat.coeurs) {
+      if (h.provisoire === 1 || h.cellule < 0 || monde.proprio[h.cellule] !== JOUEUR || !ote.has(h.cellule)) continue;
+      let couche = [h.cellule]; const vus = new Set(couche), graines = [];
+      while (couche.length && !graines.length) {
+        const suite = [];
+        for (const i of couche) for (let d = 0; d < 8; d++) {
+          const j = i + monde.voisin[d]; if (monde.proprio[j] !== JOUEUR || vus.has(j) || !ouvert(i, d)) continue;
+          vus.add(j); if (ote.has(j)) suite.push(j); else graines.push(j);
+        }
+        couche = suite;
+      }
+      for (const j of graines) if (!vu.has(j)) { vu.add(j); file.push(j); }
+    }
     for (let a = 0; a < file.length; a++) {
       const i = file[a];
       for (let d = 0; d < 8; d++) { const j = i + monde.voisin[d]; if (monde.proprio[j] === JOUEUR && !ote.has(j) && !vu.has(j) && ouvert(i, d)) { vu.add(j); file.push(j); } }

@@ -360,3 +360,45 @@ test('J3-34 (a), m1 : sauve et pertes de raidFini égaux à un recalcul fait à 
     assert.equal(r.sauve, false, `${q} : le recalcul dit de même`);
   }
 });
+
+// Décision 139 (c) du cahier du J3 (§ 0.29 ; lot R9c) : le Choix du lot R9 (« le Pont et ses 8 voisines ôtés ») est
+// complété : un cœur dans l'anneau reste du côté relié. Lecture du lot (Choix R9c-2, au directeur) : la recherche part, à
+// la place d'un cœur non provisoire dont la cellule est ôtée (sur le Pont ou à côté), des cellules non ôtées du joueur les
+// plus proches de lui (en pas, 8 voisines, pas ouverts, à travers ses cellules ôtées). Avant (lot R9 et R9b), un cœur
+// ôté ne partait de rien : tout le corps était compté isolé, son propre gisement compris (n4 de contre-r9b.md : gisements
+// visés [1, 2] aux 10 graines de la scène tenue). Sur sceneRaid de base, au tic 601 (jetons libres, structures vues), le
+// cœur du joueur est posé dans l'anneau du Pont du couloir (x de 16 à 43, y 18 et 19) : en (20, 18), sur le Pont près de
+// la salle ouest, et en (15, 18), voisine du Pont dans la salle ouest, le côté isolé est la seule salle est (gisement de
+// P) ; en (42, 18), sur le Pont près de la salle est, le côté isolé est la seule salle ouest (gisement de S). Le choix de
+// candidatRaid (monde.travail.raid.choix) et la règle recopiée à part (pontAttendu, tests/aides/raid.mjs) le disent tous
+// deux. Mutation qui doit faire échouer : la recherche qui part du seul cœur, ôté (la forme d'avant).
+test('J3-34, décision 139 (c) : un cœur dans l\'anneau d\'un Pont reste du côté relié (sur le Pont ou à côté ; graines 1 à 10)', async () => {
+  const { sceneRaid, PLAN_RAID } = await import('../src/logique/scenes.js');
+  const { avancer } = await import('../src/logique/monde.js');
+  const { candidatRaid } = await import('../src/logique/rivales/carmin.js');
+  const { nouveauCandidat, preparerEstimateurs, invaliderEstimateurs } = await import('../src/logique/rivales/estimateurs.js');
+  const { pontAttendu } = await import('./aides/raid.mjs');
+  for (const g of GRAINES) {
+    const { monde, joueur, carmin } = sceneRaid({ graine: g }), L = monde.L;
+    while (monde.tic < 601) { avancer(monde); monde.evenements.length = 0; }
+    const gO = monde.gisement[PLAN_RAID.ouest.y * L + PLAN_RAID.ouest.x], gE = monde.gisement[PLAN_RAID.est.y * L + PLAN_RAID.est.x];
+    assert.ok(gO > 0 && gE > 0 && gO !== gE);
+    const H = joueur.etat.coeurs[0], depart = H.cellule;
+    for (const [x, y, attendu] of [[20, 18, [gE]], [15, 18, [gE]], [42, 18, [gO]]]) {
+      const c = y * L + x, q = `graine ${g}, cœur en (${x}, ${y})`;
+      assert.equal(monde.proprio[c], 1, `${q} : une cellule du joueur`);
+      H.cellule = c;
+      const sortie = nouveauCandidat(), gains = new Float64Array(5);
+      preparerEstimateurs(monde, carmin.id);
+      let existe;
+      try { existe = candidatRaid(monde, carmin.id, sortie, gains, 3); } finally { invaliderEstimateurs(monde); }
+      assert.ok(existe, `${q} : un candidat raid`);
+      const ch = monde.travail.raid.choix, gis = Array.from(ch.gis).slice(0, ch.nGis);
+      assert.deepEqual(gis, attendu, `${q} : le côté isolé (${gis})`);
+      const ref = pontAttendu(monde).pont;
+      assert.ok(ref !== null && ref.numero === ch.pont, `${q} : la règle recopiée retient le même Pont`);
+      assert.deepEqual(ref.gisements, attendu, `${q} : la règle recopiée (${ref.gisements})`);
+      H.cellule = depart;
+    }
+  }
+});
