@@ -326,7 +326,11 @@ test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'ai
   const { chercher, role, visible } = await import('./aides/dom.mjs');
   const document = creerDocument(), controle = { bouton: () => true };
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
-  const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'] };
+  // (refondu au lot U1d, U1-14 : l'aide filtre aussi l'acte I par les notions du lieu ; la carte porte donc toutes les
+  // notions de l'acte I et la pioche, pour que chaque geste de AIDE_GESTES s'écrive ; forme d'avant :
+  //     const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'] };)
+  const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'],
+    notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'rendre', 'garde'], pioche: true };
   const nommes = (racine, n) => chercher(racine, e => e.getAttribute && e.getAttribute('data-nom') === n);
   for (const sauvegarde of [false, true]) {
     ecran.titre(t, { sauvegarde });
