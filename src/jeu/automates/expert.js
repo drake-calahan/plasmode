@@ -91,6 +91,7 @@ import { estColonie, RETENUE_LIGNES } from '../../logique/retenue.js';
 import { longueursSortie, pasDeplacement } from '../../logique/lieux/objectifs-acte2.js';
 import { TAILLES_TROC, valeurNutriment, trocRendu, celluleContact, coeurJoueur, coeurPrincipal, estRivaleTroc, propositionOuverte, PACTE } from '../../logique/troc.js';
 import { sousPacte } from '../../logique/rivales/lichen.js';
+import { conditionsFusion } from '../../logique/fusion.js';
 
 const D = DONNEES_RIVALES.estimateurs, GI = GENRES_INTENTION;
 // (lot A2 du J3) les données du Troc : 20 S de valeur nette par point d'Humeur, au plus plafondHumeur points par ronde
@@ -535,6 +536,12 @@ function candidatsActesII(monde, o, liste) {
       const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'pacte' }, null, 14);
       c.attrition = attritionEvitee(monde, J, r); liste.push(c);
     }
+    // Fusionner : une fois par acte, les conditions de fusion.js réunies ; ΔR d'un coup : les trésors de la rivale à
+    // v_J, et la matière de ses cellules révélées au joueur ; acte 15
+    if (notionOuverte(monde, 'fusionner') && (monde.etatJ2.fusionFaite | 0) === 0 && conditionsFusion(monde, r, null)) {
+      const c = candidat(CODE.traiter, r, { type: 'traiter', org: o, cible: r, acte: 'fusionner' }, null, 15);
+      c.unCoup = valeurFusion(monde, J, R, vJ); liste.push(c);
+    }
   }
 }
 
@@ -551,6 +558,16 @@ function attritionEvitee(monde, J, r) {
     while (d < 8 && !(ouvert(monde, i, d) && proprio[i + voisin[d]] === r)) d++;
     if (d < 8) s += Math.min(m[i], D.horizon * m[i] / t);
   }
+  return s;
+}
+
+// Ce que la Fusion avec R donnerait au joueur, en S : Σ_k v_J(k) × les trésors de tous les cœurs de R en k, plus la
+// matière des cellules de R révélées au joueur (fusion.js les lui donne toutes ; il ne lit que celles qu'il voit)
+function valeurFusion(monde, J, R, vJ) {
+  let s = 0;
+  for (const H of R.etat.coeurs) for (let k = 0; k < monde.K; k++) s += vJ[k] * H.tresor[k];
+  const m = monde.m, rl = R.liste, rev = J.revele;
+  for (let a = 0; a < R.n; a++) if (rev[rl[a]] === 1) s += m[rl[a]];
   return s;
 }
 
