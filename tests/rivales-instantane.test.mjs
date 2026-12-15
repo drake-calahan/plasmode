@@ -111,6 +111,43 @@ test('J3-38 (c), décision 135 (a) : un instantané pris à un tic ≡ 2 ou ≡ 
   assert.equal(n, 12);
 });
 
+// Décision 135 (b) du cahier du J3 (lot R9c) : les deux essais (c) ci-dessus, rejoués sur sceneTrocPropose
+// (tests/aides/troc.mjs : une proposition à chaque graine), graines 1 à 10 : l'instantané au premier tic ≡ 1 à 30 tics au
+// moins de la proposition, accepter joué après la restauration, mêmes octets 600 tics et le Troc a lieu ; et un
+// instantané à un tic ≡ 2 et ≡ 5, mêmes octets 60 tics.
+test('J3-38 (c), décision 135 (b) : sur sceneTrocPropose, graines 1 à 10, un instantané pendant le Troc proposé ouvert : accepter après la restauration, mêmes octets 600 tics et le Troc a lieu ; à un tic ≡ 2 ou ≡ 5, mêmes octets 60 tics', async () => {
+  const A0 = await import('./aides/troc.mjs');
+  assert.equal(typeof A0.sceneTrocPropose, 'function', 'sceneTrocPropose (tests/aides/troc.mjs)');
+  let n = 0;
+  for (const g of GRAINES) for (const phase of [1, 2, 5]) {
+    const s = A0.sceneTrocPropose({ graine: g }), A = s.monde;
+    let prop = null;
+    while (prop === null && A.tic < 1800) {
+      poserTresor(s.joueur, 0, [50, 60.5]); poserTresor(s.lichen, 0, [110, 0]);
+      const k = A.evenements.length; avancer(A); prop = A.evenements.slice(k).find(e => e.type === 'trocPropose') ?? null; A.evenements.length = 0;
+    }
+    assert.ok(prop !== null, `graine ${g} : une proposition`);
+    for (let t = 0; t < 30 || A.tic % 10 !== phase; t++) { avancer(A); A.evenements.length = 0; }
+    assert.ok(A.organismes[2].etatJ2.trocPropose.fin > A.tic, `graine ${g} : la proposition est ouverte à l'instantané`);
+    const B = A0.sceneTrocPropose({ graine: g }).monde, t0 = A.tic;
+    restaurer(B, JSON.parse(JSON.stringify(instantane(A))));
+    if (phase === 1) {
+      const r = comparer(A, B, 600, (m, t) => {
+        if (t !== 1) return;
+        poserTresor(m.organismes[1], 0, [50, 60.5]); poserTresor(m.organismes[2], 0, [110, 0]);
+        soumettre(m, { type: 'accepter', org: 1, rivale: 2 });
+      });
+      assert.equal(r.diff, -1, `graine ${g} : octets différents au tic ${r.diff} (octet ${r.octet})`);
+      assert.equal(r.evs.filter(e => e.type === 'troc').length, 1, `graine ${g} : le Troc accepté a lieu (${JSON.stringify(r.evs.filter(e => e.type === 'refus'))})`);
+    } else {
+      const r = comparer(A, B, 60);
+      assert.equal(r.diff, -1, `graine ${g}, instantané au tic ${t0} (≡ ${phase}) : octets différents au tic ${r.diff} (octet ${r.octet})`);
+    }
+    n++;
+  }
+  assert.equal(n, 30);
+});
+
 // la partie de tests/aides/trois-souches.mjs, option raids, dans un processus à part ; rend sa ligne JSON
 function jouerAPart(T, graine) {
   return new Promise((ok, ko) => {

@@ -94,6 +94,32 @@ test('J3-38 (a, Troc proposé accepté, lot R9) : la proposition d\'Azur accept�
   assert.ok(vues >= 6, `${vues} graines avec une proposition (6 attendues : 1, 2, 3, 4, 6, 9)`);
 });
 
+// Décision 135 (b) du cahier du J3 (lot R9c) : une scène qui donne un Troc proposé à chaque graine (sceneTrocPropose,
+// tests/aides/troc.mjs : les réserves de P d'Azur vidées avant le premier tic). L'essai ci-dessus reste tel quel (6 graines
+// sur 10, la partie épinglée de troc-propose.test.mjs) ; celui-ci exige les 10.
+test('J3-38 (a, Troc proposé accepté), décision 135 (b) : sur sceneTrocPropose, une proposition d\'Azur à chaque graine 1 à 10, acceptée, puis 120 tics, matière exacte à chaque tic', async () => {
+  const A = await import('./aides/troc.mjs');
+  assert.equal(typeof A.sceneTrocPropose, 'function', 'sceneTrocPropose (tests/aides/troc.mjs)');
+  let vues = 0;
+  for (const g of GRAINES) {
+    const { monde, joueur, lichen } = A.sceneTrocPropose({ graine: g });
+    let prop = null;
+    while (prop === null && monde.tic < 1800) {
+      poserTresor(joueur, 0, [50, 60.5]); poserTresor(lichen, 0, [110, 0]);
+      const a = monde.evenements.length; avancer(monde);
+      prop = monde.evenements.slice(a).find(e => e.type === 'trocPropose') ?? null;
+    }
+    assert.ok(prop !== null, `graine ${g} : une proposition en 1 800 tics`);
+    vues++;
+    const m0 = mat(monde);
+    soumettre(monde, { type: 'accepter', org: 1, rivale: 2 });
+    const r = suivre(monde, m0, 120);
+    assert.equal(r.evs.filter(e => e.type === 'troc').length, 1, `graine ${g} : un Troc accepté (${JSON.stringify(r.evs.filter(e => e.type === 'refus'))})`);
+    assert.ok(r.pire <= 1e-12, `graine ${g} : écart relatif ${r.pire}`);
+  }
+  assert.equal(vues, 10);
+});
+
 test('J3-38 (a, Tribut, lot R9 ; décision 131 b) : deux Tributs sur la scène de J3-29 (5), puis 120 tics, matière exacte à chaque tic (graines 1 à 10)', () => {
   for (const g of GRAINES) {
     const { monde, joueur, lichen } = sceneTroc({ graine: g, notions: [...NOTIONS_TROC, 'tribut', 'pacte'] });
