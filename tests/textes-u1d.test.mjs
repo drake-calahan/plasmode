@@ -142,3 +142,49 @@ test('U1-13 : la feuille d\'une structure sous u1 ne dit plus « en amont » ; l
   assert.ok(f.vu.some(t => /Humeur \+ 2/.test(t) && /au plus \+ 5/.test(t)), JSON.stringify(f.vu));
   for (const t of f.vu) assert.deepEqual(relever(t), [], t);
 });
+
+// (corrections après la contre-épreuve d'u1d, m3) 3e3813a avait changé la feuille de style des crans sans essai : au banc
+// (lampe-26-pouls, 823 × 707), la seconde ligne des chiffres de Curiosité débordait sous le cran, et le relevé du banc ne
+// compte un débordement vertical que si l'élément cache ce qui déborde, ce que le cran ne fait pas. Cet essai lit la
+// feuille de style : un cran en mots (son nom, puis deux lignes de chiffres, comme la Curiosité) tient, marges comprises,
+// dans la hauteur d'un cran de la feuille (cransPouls : HAUTEUR_CRAN = 56 px × e). Forme de 1fa4fd2 (avant 3e3813a) :
+// marges de 4 px, nom sur 20 px, chiffres sur 18 px, soit 64 px : l'essai échoue.
+import { STYLE, HAUTEUR_CRAN, cransPouls } from '../src/interface/hud.js';
+test('U1d, m3 : un cran en mots (nom et deux lignes de chiffres, la Curiosité) tient dans la hauteur d\'un cran de la feuille, à e = 1 et à e = 1,35 ; le cran porte la classe des mots sous u1', () => {
+  // le bloc d'une règle de STYLE (son sélecteur exact), ou null
+  const regle = sel => { const i = STYLE.indexOf(`${sel} {`); return i < 0 ? null : STYLE.slice(i + sel.length + 2, STYLE.indexOf('}', i)); };
+  // une longueur « N px » ou « calc(N px * var(--e, 1)) » à l'échelle e
+  const longueur = (v, e) => { const m = /calc\(([\d.]+)px \* var\(--e, 1\)\)/.exec(v); if (m) return Number(m[1]) * e; const n = /^([\d.]+)px$/.exec(v.trim()); assert.ok(n, `longueur illisible : ${v}`); return Number(n[1]); };
+  const propriete = (bloc, nom) => { const m = new RegExp(`(?:^|;)\\s*${nom}:\\s*([^;]+)`).exec(bloc); return m ? m[1].trim() : null; };
+  const cran = regle('.hud .cran'), mots = regle('.hud .cran.mots'), nom = regle('.hud .cran .nom'), detail = regle('.hud .cran .detail');
+  assert.ok(cran && nom && detail, 'les règles du cran');
+  // la marge verticale du cran en mots (la sienne, sinon celle du cran) : « haut droite » ou « haut droite bas gauche »
+  const marge = propriete(mots ?? '', 'padding') ?? propriete(cran, 'padding');
+  const parts = marge.match(/calc\([^)]*\)\)|[\d.]+px/g);
+  for (const e of [1, 1.35]) {
+    const haut = longueur(parts[0], e), bas = longueur(parts.length >= 3 ? parts[2] : parts[0], e);
+    const total = haut + longueur(propriete(nom, 'line-height').match(/calc\([^)]*\)\)|[\d.]+px/g).pop(), e) + 2 * longueur(propriete(detail, 'line-height').match(/calc\([^)]*\)\)|[\d.]+px/g).pop(), e) + bas;
+    const d = disposition(e === 1 ? 823 : 1400, e === 1 ? 707 : 966, { j2: true, u1: true });
+    const hc = Math.min(...cransPouls(d, ['cran', 'curiosite', 'garde']).map(c => c.h));
+    assert.ok(hc >= Math.round(HAUTEUR_CRAN * e), `les crans de la feuille : ${hc} px`);
+    assert.ok(total <= hc, `e = ${e} : un cran en mots demande ${total.toFixed(1)} px, la feuille en donne ${hc}`);
+  }
+  // le cran sous u1 porte la classe des mots (la règle .cran.mots s'applique)
+  assert.ok(mots, 'la règle .hud .cran.mots');
+  const source = readFileSync(new URL('../src/interface/ecran-j2.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(d\.u1 && cr\.nom\) \{ b\.className \+= ' mots';/, 'ecran-j2.js : la classe mots posée sur un cran en mots');
+});
+
+// (corrections après la contre-épreuve d'u1d, m4) « au plus + 5 » n'est pas lu dans la trame : HUMEUR_BORNE est écrite dans
+// textes/acte1.js, la règle a la sienne dans src/jeu/campagne.js (que l'interface ne peut pas importer, J1-12). La trame
+// ne la porte pas, et U1 ne change pas src/logique hors du champ 14 (décision 125 b) : la porter est au directeur
+// (lot-u1d.md, corrections). En attendant, cet essai garde les deux égales. Mutation qui le fait échouer : la borne de
+// l'écran changée seule (4 ou 6).
+import { HUMEUR_BORNE } from '../src/interface/textes/acte1.js';
+test('U1d, m4 : la borne de l\'Humeur que l\'écran écrit est celle de la règle (src/jeu/campagne.js)', () => {
+  const source = readFileSync(new URL('../src/jeu/campagne.js', import.meta.url), 'utf8');
+  const m = /\bHUMEUR_BORNE = (\d+)\b/.exec(source);
+  assert.ok(m, 'campagne.js : HUMEUR_BORNE');
+  assert.equal(HUMEUR_BORNE, Number(m[1]));
+  assert.equal(feuilleRivale({ souche: 2, cellules: 1, humeur: 0, u1: true }).vu[1].endsWith(`au plus + ${m[1]}`), true);
+});
