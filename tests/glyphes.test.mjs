@@ -94,3 +94,37 @@ test('champ 23 : SO_ALLELES porte Métabolisme (bits 8-9) et Reproduction (bits 
   assert.equal((v >> 8) & 3, 3, 'Métabolisme'); assert.equal((v >> 10) & 3, 2, 'Reproduction');
   assert.equal(v, 1 | 2 << 2 | 3 << 4 | 1 << 6 | 3 << 8 | 2 << 10, 'Plasticité et Largeur gardent leurs bits 0-1 et 4-5');
 });
+
+// Lot E3, décision 106 (c) : les greffes portées en 2 × 4 bits au champ 23, colonne SO_ALLELES : case 0 aux bits 12-15,
+// case 1 aux bits 16-19 (F.SO_GREFFES = 12) ; les bits 0 à 11 des allèles ne changent pas. L'écran les lit par
+// greffesPortees(vue, org) (vue-ecran.js).
+test('E3, décision 106 (c) : champ 23, SO_ALLELES porte les deux cases de greffe en 2 × 4 bits (bits 12-15 et 16-19) ; greffesPortees les relit', async () => {
+  const { greffesPortees } = await import('../src/interface/vue-ecran.js');
+  const { creerLecteur } = await import('../src/interface/lecteur-trame.js');
+  assert.equal(F.SO_GREFFES, 12, 'premier bit des greffes');
+  const P = creerPartie({ scene: 'contact' }, { graine: 1 });
+  avancerPartie(P, 30);
+  const t0 = prendreTrame(P); if (t0) rendreTrame(P, t0.buffer);
+  const monde = mondeDe(P), o1 = monde.organismes[1], d = F.disposition(monde.L, monde.H);
+  o1.genome[L_RYTHME] = 2; o1.genome[L_METABOLISME] = 3; o1.genome[L_REPRODUCTION] = 1;
+  const lire = () => {
+    republierTrame(P);
+    const t = prendreTrame(P), buf = t.buffer.slice(0);
+    const so = new Int32Array(buf.slice(d.parties.souches.decalage, d.parties.souches.decalage + 4 * d.parties.souches.nombre));
+    rendreTrame(P, t.buffer);
+    return { v: so[F.SO_ALLELES], vue: creerLecteur().lire(buf) };
+  };
+  let { v, vue } = lire();
+  assert.equal(v >> 12, 0, 'aucune greffe : bits 12 et au-delà à 0');
+  assert.deepEqual(greffesPortees(vue, 1), [0, 0]);
+  o1.greffes[0] = 3; o1.greffes[1] = 1;
+  ({ v, vue } = lire());
+  assert.equal((v >> 12) & 15, 3, 'case 0 : Symbiose (3)'); assert.equal((v >> 16) & 15, 1, 'case 1 : Arborescence (1)');
+  assert.equal(v & 0xfff, 2 << 2 | 3 << 8 | 1 << 10, 'les allèles gardent leurs bits 0 à 11');
+  assert.deepEqual(greffesPortees(vue, 1), [3, 1]);
+  o1.greffes[0] = 0; o1.greffes[1] = 7;
+  ({ v, vue } = lire());
+  assert.equal(v >>> 12, 7 << 4, 'case 0 vide, case 1 greffe 7');
+  assert.deepEqual(greffesPortees(vue, 1), [0, 7]);
+  assert.equal(greffesPortees(vue, 5), null, 'hors des lignes');
+});

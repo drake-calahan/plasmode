@@ -17,6 +17,7 @@ import {
   LIEUX_ACTE_I, LIEUX_ACTE_II, LIEUX_CAMPAGNE, creerCampagne, partieDuLieu, finirLieu, rejouer, graineDuLieu,
   ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II,
 } from '../src/jeu/campagne.js';
+import * as CAMPAGNE from '../src/jeu/campagne.js';
 import { avancerPartie, etatPartie, empreintePartie, mondeDe, instantanePartie } from '../src/jeu/partie.js';
 
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
@@ -59,6 +60,9 @@ const RIVALES_FACTICES = {
   dedale: [],
   etau: [rivale(2, 2, 86, 6, 1), { ...rivale(3, 3, 70, 7, 2), depart: { x: 70, y: 80 } }],
 };
+// (lot E3 : la taille de la version 1 du bloc de l'acte II, lue par l'espace de noms pour qu'un module sans elle fasse
+// échouer les essais un à un, non le fichier)
+const TAILLE_BLOC_CAMPAGNE_II_V1 = CAMPAGNE.TAILLE_BLOC_CAMPAGNE_II_V1;
 const LIEUX = {
   ...Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lireJSON(n)])),
   ...Object.fromEntries(LIEUX_ACTE_II.map((n, a) => [n, lieuFactice(n, 4 + a, RIVALES_FACTICES[n])])),
@@ -235,7 +239,12 @@ test('J3-63 (6) : une défaite n\'avance pas ; [Rejouer] rend l\'empreinte du ti
 });
 
 test('J3-63 (7) : le bloc de campagne de l\'acte II fait l\'aller-retour avec les champs neufs, et relit un bloc du J2', () => {
-  assert.equal(TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE + 14, 'le bloc du J2 (58 octets), puis 14 octets (version, trois rivales, lampeEvitee, fievre, marquesDepuisPioche, habSel Float32)');
+  // (refondu au lot E3, décision 97 d : la forme d'avant était
+  //   assert.equal(TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE + 14, 'le bloc du J2 (58 octets), puis 14 octets (version,
+  //   trois rivales, lampeEvitee, fievre, marquesDepuisPioche, habSel Float32)') ;
+  // ces 14 octets sont la version 1, TAILLE_BLOC_CAMPAGNE_II_V1 ; la version 2 en ajoute 7, essai « E3, décision 97 (d) »)
+  assert.equal(TAILLE_BLOC_CAMPAGNE_II_V1, TAILLE_BLOC_CAMPAGNE + 14, 'le bloc du J2 (58 octets), puis 14 octets (version, trois rivales, lampeEvitee, fievre, marquesDepuisPioche, habSel Float32)');
+  assert.equal(TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE_II_V1 + 7, 'version 2 : 7 octets de plus');
   // une campagne jouée jusqu'à L'étau (rang 9), avec des valeurs fabriquées dans chaque champ neuf
   const c = aCarmin(0xA1B2C3D4, { ...porteFinLampe(), fievre: 1 });
   for (let r = 4; r < 9; r++) {
@@ -293,4 +302,123 @@ test('J3-63 (7) : le bloc de campagne de l\'acte II fait l\'aller-retour avec le
   faux.setUint8(0, 9); faux.setUint8(TAILLE_BLOC_CAMPAGNE + 1, 5); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'sort de 5 à 254');
   ecrireBlocCampagneII(c, faux, 0); faux.setUint8(TAILLE_BLOC_CAMPAGNE, 9); assert.throws(() => lireBlocCampagneII(faux, 0), RangeError, 'version');
   assert.throws(() => ecrireBlocCampagneII(c, new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II - 1)), 0), RangeError);
+});
+
+// ---------------------------------------------------------------- lot E3 (décisions 97 d et 136)
+//
+// Le bloc de campagne de l'acte II, version 2 (décision 97 d : + 7 octets, acquis, cases de greffe, greffeOfferte, attente
+// de greffe) et fusionFaite portée d'un lieu à l'autre de l'acte II, dans le bloc (décision 136 : « une fusion par acte »).
+// Disposition (après les 72 octets de la version 1, octet de version à 2) :
+//   72–75 acquis Uint32 ; 76 cases de greffe, 2 × 4 bits (case 0 bits 0–3, case 1 bits 4–7 ; 0 vide, 1 à 7) ;
+//   77 greffeOfferte (bits 0–6 : greffes 1 à 7) ; 78 attente de greffe (bits 0–3 numéro, 0 aucune ; bit 4 case) et
+//   fusionFaite (bit 7).
+
+/** Un bloc de la version 1 (72 octets), écrit par le code de ecfb1e2 (avant E3), d'une campagne au rang 7 (La fièvre gagnée) :
+ * génome [1,0,2,0,3,0,0,1], carte (2, 1) en attente, Azur épargnée +3, Carmin −2, Lichen jamais vu, lampeEvitee 1, fievre 1,
+ * marquesDepuisPioche 4, habSel 0,375 (porte.acquis 123, greffes [2, 0] : la version 1 n'a pas d'octet pour eux). */
+const BLOC_V1 = '07d4c3b2a103000100020003000001020100000000000000010200030100020100020003000400050006000700080009000a000b000c0002030201020300feff000101040000c03e';
+const hexVue = h => new DataView(Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16))).buffer);
+
+/** Un état porté de l'acte II fabriqué, avec les champs de la version 2. */
+const porteV2 = () => ({
+  ...porteFinLampe(), fievre: 1, habSel: 0.375,
+  rivales: { 2: { sort: 'epargnee', humeur: 3 }, 3: { sort: null, humeur: -2 }, 4: { sort: 'fusionnee', humeur: 0 } },
+  expressionEnAttente: { locus: -1, allele: -1, greffe: 2, case: 1 },
+  acquis: (1 << 0) | (1 << 7) | (1 << 24) | (1 << 25) | (1 << 26), greffes: [3, 1], greffeOfferte: 1 << 2, fusionFaite: 1,
+});
+
+test('E3, décision 97 (d) : le bloc de l\'acte II en version 2 fait l\'aller-retour avec l\'acquis, les cases de greffe, greffeOfferte, l\'attente d\'une greffe et fusionFaite', () => {
+  assert.equal(TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE + 21, '58 + 14 + 7 octets');
+  const c = creerCampagne({ graine: 0xA1B2C3D4, lieux: LIEUX });
+  c.rang = 6; c.essais = 9; c.porte = porteV2();
+  const buf = new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II + 6), u = new Uint8Array(buf), vue = new DataView(buf);
+  u.fill(0xEE);
+  assert.equal(ecrireBlocCampagneII(c, vue, 3), 3 + TAILLE_BLOC_CAMPAGNE_II, 'rend la fin du bloc');
+  assert.ok(u.subarray(0, 3).every(x => x === 0xEE) && u.subarray(3 + TAILLE_BLOC_CAMPAGNE_II).every(x => x === 0xEE), 'rien hors du bloc');
+  const b = 3 + TAILLE_BLOC_CAMPAGNE_II_V1;
+  assert.equal(vue.getUint8(3 + TAILLE_BLOC_CAMPAGNE), 2, 'octet de version : 2');
+  assert.equal(vue.getUint32(b, true), porteV2().acquis, 'acquis Uint32');
+  assert.equal(vue.getUint8(b + 4), 3 | 1 << 4, 'cases de greffe : 2 × 4 bits');
+  assert.equal(vue.getUint8(b + 5), 4, 'greffeOfferte');
+  assert.equal(vue.getUint8(b + 6), 2 | 1 << 4 | 1 << 7, 'attente : greffe 2 en case 1 ; fusionFaite bit 7');
+  const r = lireBlocCampagneII(vue, 3, { lieux: LIEUX });
+  assert.deepEqual([r.rang, r.graine, r.essais], [6, 0xA1B2C3D4, 9]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.porte)), JSON.parse(JSON.stringify(c.porte)), 'l\'état porté relu égale l\'écrit');
+  assert.deepEqual(r.porte.expressionEnAttente, { locus: -1, allele: -1, greffe: 2, case: 1 });
+  assert.equal(r.porte.fusionFaite, 1);
+  assert.equal(empreintePartie(partieDuLieu(r)), empreintePartie(partieDuLieu(c)), 'la campagne relue rend la même partie');
+  // une carte d'allèle en attente et aucune fusion : l'octet 78 vaut 0
+  const d = { ...c, porte: { ...porteV2(), expressionEnAttente: { locus: 2, allele: 1 }, fusionFaite: 0, greffes: [0, 0], greffeOfferte: 0 } };
+  ecrireBlocCampagneII(d, vue, 0);
+  assert.equal(vue.getUint8(TAILLE_BLOC_CAMPAGNE_II_V1 + 6), 0);
+  const r2 = lireBlocCampagneII(vue, 0, { lieux: LIEUX });
+  assert.deepEqual(r2.porte.expressionEnAttente, { locus: 2, allele: 1 });
+  assert.deepEqual([...r2.porte.greffes], [0, 0]); assert.equal(r2.porte.greffeOfferte, 0); assert.equal(r2.porte.fusionFaite, 0);
+  // au rang 4 (entrée dans Carmin depuis La lampe), le bloc se relit aussi avec ses champs neufs
+  const e = { ...c, rang: 4, porte: { ...porteFinLampe() } };
+  ecrireBlocCampagneII(e, vue, 0);
+  const r3 = lireBlocCampagneII(vue, 0, { lieux: LIEUX });
+  assert.equal(r3.porte.fusionFaite, 0);
+  assert.equal(empreintePartie(partieDuLieu(r3)), empreintePartie(partieDuLieu(e)));
+  // un bloc faux est refusé : version 3, greffe 8 à 15 dans une case, bit 7 de greffeOfferte, attente de greffe 8 à 15,
+  // bits 5–6 de l'octet 78, greffe en attente avec une carte d'allèle en attente
+  const faux = (pos, val, quoi) => {
+    ecrireBlocCampagneII(c, vue, 0); vue.setUint8(pos, val);
+    assert.throws(() => lireBlocCampagneII(vue, 0), RangeError, quoi);
+  };
+  faux(TAILLE_BLOC_CAMPAGNE, 3, 'version 3');
+  faux(TAILLE_BLOC_CAMPAGNE_II_V1 + 4, 8, 'case 0 : greffe 8');
+  faux(TAILLE_BLOC_CAMPAGNE_II_V1 + 4, 0x90, 'case 1 : greffe 9');
+  faux(TAILLE_BLOC_CAMPAGNE_II_V1 + 5, 0x80, 'greffeOfferte bit 7');
+  faux(TAILLE_BLOC_CAMPAGNE_II_V1 + 6, 8, 'attente : greffe 8');
+  faux(TAILLE_BLOC_CAMPAGNE_II_V1 + 6, 1 << 5, 'attente : bit 5');
+  faux(15, 2, 'greffe en attente et locus en attente');
+  // la version 2 ne tient pas dans 72 octets
+  ecrireBlocCampagneII(c, vue, 0);
+  assert.throws(() => lireBlocCampagneII(new DataView(buf, 0, TAILLE_BLOC_CAMPAGNE_II_V1), 0), RangeError, 'version 2 tronquée');
+});
+
+test('E3, décision 97 (d) : un bloc de la version 1 (72 octets, avant E3) se relit : acquis dérivé du génome et de l\'attente, cases vides, aucune greffe offerte, aucune fusion', () => {
+  const v = hexVue(BLOC_V1);
+  assert.equal(v.byteLength, TAILLE_BLOC_CAMPAGNE_II_V1);
+  const r = lireBlocCampagneII(v, 0, { lieux: LIEUX });
+  assert.deepEqual([r.rang, r.graine, r.essais], [7, 0xA1B2C3D4, 3]);
+  const p = r.porte;
+  assert.deepEqual([...p.genome], [1, 0, 2, 0, 3, 0, 0, 1]);
+  assert.deepEqual(p.expressionEnAttente, { locus: 2, allele: 1 });
+  assert.deepEqual(p.rivales, { 2: { sort: 'epargnee', humeur: 3 }, 3: { sort: null, humeur: -2 }, 4: null });
+  assert.deepEqual([p.lampeEvitee, p.fievre, p.marquesDepuisPioche, p.habSel], [1, 1, 4, 0.375]);
+  assert.equal(p.acquis, 2113729, 'acquis : les allèles du génome et la carte en attente (acquisDuPorte)');
+  assert.deepEqual([...p.greffes], [0, 0]); assert.equal(p.greffeOfferte, 0); assert.equal(p.fusionFaite, 0);
+  // un bloc de la version 1 dans une vue plus longue se relit de même (la version décide, non la taille)
+  const long = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II + 4));
+  for (let k = 0; k < v.byteLength; k++) long.setUint8(k, v.getUint8(k));
+  assert.deepEqual(JSON.parse(JSON.stringify(lireBlocCampagneII(long, 0).porte)), JSON.parse(JSON.stringify(p)));
+  // réécrit, il passe en version 2 et garde tout
+  const w = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II));
+  ecrireBlocCampagneII(r, w, 0);
+  assert.equal(w.getUint8(TAILLE_BLOC_CAMPAGNE), 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(lireBlocCampagneII(w, 0).porte)), JSON.parse(JSON.stringify(p)));
+});
+
+test('E3, décision 136 : fusionFaite passe d\'un lieu de l\'acte II au suivant (une fusion par acte), et par le bloc', () => {
+  const c = aCarmin(21);
+  let P = partieDuLieu(c), m = mondeDe(P);
+  assert.equal(m.etatJ2.fusionFaite, 0, 'Carmin : aucune fusion portée');
+  issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+  assert.equal(c.porte.fusionFaite, 0, 'sans fusion : 0');
+  P = partieDuLieu(c); m = mondeDe(P);
+  m.etatJ2.fusionFaite = 1;   // la fusion faite à Mer de sel (fusion.js l'écrit ainsi)
+  issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+  assert.equal(c.porte.fusionFaite, 1, 'Mer de sel : la fusion faite passe');
+  for (let r = 6; r < 10; r++) {
+    P = partieDuLieu(c); m = mondeDe(P);
+    assert.equal(m.etatJ2.fusionFaite, 1, `${LIEUX_CAMPAGNE[r]} : fusion déjà faite dans l'acte`);
+    // par le bloc aussi
+    const v = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE_II));
+    ecrireBlocCampagneII(c, v, 0);
+    assert.equal(mondeDe(partieDuLieu(lireBlocCampagneII(v, 0, { lieux: LIEUX }))).etatJ2.fusionFaite, 1, `${LIEUX_CAMPAGNE[r]} : relu du bloc`);
+    issue(P, 'gagne', 'objectif'); finirLieu(c, P);
+    assert.equal(c.porte.fusionFaite, 1);
+  }
 });
