@@ -180,3 +180,112 @@ sélection, et le relevé aux étiquettes de toile.
 
 **Choix 10 — « ◷ × 0 » au banc.** Le banc joue à la vitesse 0 (il avance la partie lui-même) ; le bouton du temps le dit.
 Proposition : garder (c'est la vitesse vraie).
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : `contre-u1e.md` (076241e), **renvoyée** (M1 majeur ; m1 à m5 mineurs). Les corrections tiennent en neuf
+commits, l'essai toujours avant son code et commis seul :
+
+| commit | genre | fichiers |
+| --- | --- | --- |
+| 56a20ee | essai M1 | `tests/carte-flocon-u1e.test.mjs` (neuf) |
+| 2312b81 | essai M1 corrigé avant son code | `tests/carte-flocon-u1e.test.mjs` |
+| 36d2265 | code M1 | `src/interface/hud.js`, `src/jeu/principal.js` |
+| 8b7f56a | essai m3 | `tests/carte-panneaux-u1e.test.mjs` |
+| 7d7e846 | essai m1 | `tests/azur-repere-u1e.test.mjs` (neuf) |
+| f2f8744 | code m1 | `src/interface/vue-ecran.js`, `src/jeu/principal.js` |
+| a980ec5 | essai m2 | `tests/banc-chevauchements-u1e.test.mjs` |
+| a697c26 | code m2 | `tools/banc/ui-u1-captures.mjs` |
+| a327d10 | m5 (commentaires) | `src/interface/hud.js`, `src/interface/textes/acte1.js` |
+
+Aucun commit ne touche `src/logique` (décision 125 b) ; aucun essai n'est ôté, sauté ni affaibli (les essais existants
+ne gagnent que des cas ; la seule refonte, 2312b81, cite sa forme d'avant dans l'essai).
+
+### 8.1 Défaut par défaut
+
+| défaut | rejoué | essai vu échouer | code | état |
+| --- | --- | --- | --- | --- |
+| **M1** carte de lecture sur le flocon 2 en 823 × 707 | sonde jetable sur `tests/donnees/u1e-banc-detour-823-t3160.json` : doigt (289, 199), loupe (393, 199), carte (481, 223) 240 × 122 ; flocons 0, 1, 2, 3 à 123, **200**, **0** et 129 px de la carte ; zone de menace (479, 171) 146 × 88 sous la loupe — la reproduction de la contre-épreuve, au pixel | 56a20ee : 1 sur 2, « 250 fautes, dont 0 en 1400 × 966 » (« le centre du flocon 2 (555, 236) dans la carte (481, 223) », « la loupe (393, 199) sur la menace (479, 171) »). 2312b81 : la loupe tenue pour un disque au test du doigt couvert (forme d'avant citée : `!coupe(carte, doigt) && !coupe(lo, doigt)`), vu échouer sur le code d'avant de même (250 fautes) | 36d2265 : `placeLoupeEtCarteU1` choisit loupe et carte ensemble ; la loupe compte les menaces (`POIDS_MENACE_LOUPE`) et les autres flocons sous elle ; la carte compte les autres centres de flocon (`POIDS_FLOCON`) et l'écart au flocon lu (`coutFlocons`) ; places neuves de la carte contre le doigt ; `s.flocons` passe au HUD (`entreeHud.flocons`). Carte en (273, 215), à 17 px du flocon 1 (0 : 93, 2 : 42, 3 : 115 px) ; 1400 × 966 inchangé (carte (204, 347)) | corrigé ; la place de la loupe au directeur (§ 8.4 a) |
+| **m1** repère « Azur » après Dévorer | `j2-contact-g2.json` rejoué trame par trame : Azur vue au tic 844, dévorée au tic 3 240 ; à cette trame `etatAzur` = −1, aucune cellule, choix `devoree`, et la scène pose le repère | 7d7e846 : 1 sur 2 (`repereAzur` absent ; l'essai fixe d'abord que le départ passé tel quel pose le repère) | f2f8744 : `repereAzur(vue, suivi, depart)` (`vue-ecran.js`) rend `null` pour le choix `devoree` ou `aucune`, ou quand Azur a été vue et que sa ligne du champ 23 est vide ; `principal.js` le passe à la scène | corrigé ; la règle d'Azur vivante cachée de nouveau au directeur (§ 8.4 b) |
+| **m2** débord hors du bouton non essayé (M15 survit) | à 076241e, `if (false)` dans `RELEVE` : `banc-chevauchements-u1e` 2 sur 2 passent | a980ec5 : 2 sur 3 (`debordeBouton` absent) ; cas tirés du banc final-2 (« Reprendre » hors du bouton de 56 px, « Jouer » dedans, tolérance d'un px) | a697c26 : `debordeBouton(texte, bouton)` exportée par le banc ; `RELEVE` embarque sa source (`debordeBouton.toString()`) et décide le débord par elle | corrigé |
+| **m3** loupe de `carteDe` non essayée (M22 survit) | à 076241e, sous M22, 56 sur 56 passent (carte-panneaux, ui-u1, hud, chevauchements-u1) | 8b7f56a : sous M22, 296 fautes (en 823 × 707 la loupe en (209, 15) coupe l'Objectif et la Menace) ; sans la mutation, 5 sur 5 | aucun : le code était juste, l'essai garde le chemin (`modeleHud` sans sortie) | corrigé (essai) |
+| **m4** ligne de registre hors table | — | — | § 8.5 : la ligne en table, de 218d5e0 à a327d10 | corrigé |
+| **m5** commentaires d'avant | `grep` : « Reprendre » au-dessus de `VITESSE_U1` ; « × 1 », « pause », « (reprendre) » au-dessus de `SIGNES_BOUTONS` | sans essai (commentaires seuls) | a327d10 : « ▶ Jouer » et « ◷ × 0 », la forme d'avant citée | corrigé |
+
+### 8.2 Mutations
+
+Une à la fois, sur une copie jetable de a327d10 (`mutations.py`, cinq fichiers : `carte-flocon-u1e`,
+`carte-panneaux-u1e`, `azur-repere-u1e`, `contact-debut-u1e`, `banc-chevauchements-u1e`) ; nombre d'essais en échec :
+
+| mutation | prise |
+| --- | --- |
+| MA la carte sans les flocons | 1 |
+| MB la loupe sans les menaces | 1 |
+| MC la première loupe seule (la forme d'avant de `placeLoupe`) | 5 |
+| MD sans les places contre le doigt | 1 |
+| ME le flocon lu jamais reconnu | 1 |
+| MF `repereAzur` rend toujours le départ | 1 |
+| MG sans la ligne vide après « vue » | 1 |
+| MH `debordeBouton` toujours faux | 1 |
+| MI = M15 de la contre-épreuve (`if (false)` dans `RELEVE`) | 1 |
+| M22 de la contre-épreuve (la loupe de `carteDe` au-dessus du doigt) | 2 |
+
+Toutes prises ; aucune ne survit.
+
+### 8.3 Bancs rejoués à a327d10
+
+| banc | captures | chevauchements | coupés | pas | erreurs | fin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Le détour 823 × 707 | 36 | 0 | 0 | 14 px | 0 | tic 6 290 ; `feuille-gisement` : carte (273, 215), loupe (429, 339) |
+| Le détour 1400 × 966 | 35 | 0 | 0 | 19 px | 0 | tic 6 290 ; carte (204, 347), loupe (452, 87) |
+| Premier contact 823 × 707, MINUTE=1 | 29 | 0 | 0 | 14 px | 0 | tic 2 880 « Tu as dévoré Azur. » |
+
+Captures gardées dans `captures/corrections-u1e/` : `detour-27-feuille-gisement.png` (823 : la carte sous le doigt,
+à côté du flocon 1, aucun autre flocon dessous ; la loupe en bas, hors du scalpel), `detour-1400-26-feuille-gisement.png`,
+`contact-03-debut.png` (le repère « Azur » au début, gardé), `contact-29-fin.png` (après Dévorer : plus de repère sous le
+voile). Je les ai regardées. (Les loupes du banc diffèrent de celles de l'essai : le banc lit le doigt et la caméra de
+sa partie, pas la trame figée.)
+
+### 8.4 Au directeur
+
+**(a) La loupe loin du doigt en 823 × 707.** Pour tenir l'attendu de M1 (carte sans autre flocon, flocon lu le plus
+proche, ni carte ni loupe sur une menace ni sur un panneau), la loupe part en (509, 419) sur la trame de l'essai, à
+environ 310 px du doigt, à côté du flocon objectif 3. Une recherche exhaustive jetable (`brute2.py`, toutes les places
+de loupe à 230 px du doigt au plus, chaque carte possible) ne trouve **aucune** paire propre : au mieux la loupe couvre
+le flocon 3, ou la carte ou la loupe mord la zone du scalpel. Plus loin, une paire propre existe (celle prise). En
+1400 × 966 rien ne change. Proposition : garder (la carte, elle, est contre le doigt et le flocon lu) ; si la loupe
+lointaine gêne à la relecture, un trait de la loupe au doigt dans un lot suivant. L'autre lecture de la contre-épreuve
+(« carte adjacente à la loupe ») n'est pas tenable ici sans couvrir la menace.
+
+**(b) Le repère d'Azur vivante cachée de nouveau.** La contre-épreuve écrit « plus de repère une fois Azur vue ou
+morte » ; j'ai gardé le repère pour Azur vue puis cachée de nouveau (vivante, sans cellule révélée), parce que l'essai
+de `contact-debut-u1e` le demande et que 138 (b) dit le repère « si elle n'est pas révélée ». Il s'arrête une fois Azur
+dévorée (choix `devoree`), écartée (`aucune`) ou sa ligne vide après l'avoir vue. Proposition : garder ; sinon, une
+ligne dans `repereAzur` (`s.org >= 0` suffit) et l'essai de `contact-debut-u1e` à refondre.
+
+**(c) Le coût du placement, sous charge.** `mesure-cout.mjs`, sous charge : 0,852 ms par carte en 823 × 707 avec les
+flocons, contre 0,113 ms sans ; 0,039 contre 0,020 ms en 1400 × 966. Le calcul n'est refait que par `lectureGardee`
+(changement de tic, de caméra ou de doigt), pas à chaque image. Proposition : garder ; un budget d'écran à fixer si le
+directeur le veut.
+
+**(d) La loupe est un disque dans l'essai.** Le test « le doigt sous rien » mesure la loupe comme un disque de rayon 80,
+pas comme son carré englobant (2312b81, avant le code) : une loupe posée en biais ne couvre pas le doigt même si son
+carré le fait. Proposition : garder ; c'est ce que l'œil voit.
+
+### 8.5 Ligne de registre (m4)
+
+À verser dans `taches.md` (décision 126 : pas touché ici), lot U1, en remplacement de la phrase du § 6 et de la ligne du
+§ 6 de `contre-u1e.md` pour la tâche (la ligne « contre-épreuve » de `contre-u1e.md` reste telle quelle) :
+
+```
+| tâche | U1 | U1e : étape u1e du lot U1 (décision 138 a à d) : (a) le panneau Menace du Détour dès le tic 0 (ecranDuLieu) ; (b) Premier contact : repère d'Azur dès le tic 0, ligne contact.debut, issue de 0:00 ; (c) les incompréhensions de la relecture finale ; (d) le relevé du banc compte la carte de lecture, la loupe, les cartes pleines et les textes hors de leur bouton ; banc final-2 (captures/final-2). Non fait : (e). Corrections après contre-épreuve (contre-u1e.md) : M1 la carte de lecture près du flocon lu, sans autre flocon, loupe et carte choisies ensemble, la loupe hors des menaces (carte-flocon-u1e) ; m1 plus de repère d'Azur une fois dévorée ou morte (repereAzur, azur-repere-u1e) ; m2 debordeBouton essayé sous Node ; m3 le chemin carteDe essayé ; m4 cette ligne ; m5 commentaires | agent du lot U1e | 218d5e0 | a327d10 (et e4c6b83, 7d3c76e : captures et rapport ; corrections : essais 56a20ee, 2312b81, 8b7f56a, 7d7e846, a980ec5, code 36d2265, f2f8744, a697c26, a327d10 ; puis le commit du rapport des corrections) | — | à contre-éprouver | au directeur : lot-u1e.md § 7 et § 8.4 | docs/v2/j3/ui-u1/lot-u1e.md |
+```
+
+### 8.6 Vérifications à a327d10
+
+| vérification | commande | résultat |
+| --- | --- | --- |
+| npm test | `nice -n 19 npm test` | 2 306 essais, 2 300 passent ; échouent les six de la dette seuls (486 et 487 coupe de tronc et vraie boucle, 606 exploration clairsemée, 608 et 609 les deux famines du tiers lointain, 2147 « trésor : à deux nutriments ») ; 1 654 s sous charge (une autre suite tournait en même temps) |
+| verifier | `nice -n 19 npm run verifier` | code 0 ; 226 fichiers, syntaxe correcte |
+| suites voisines | carte-panneaux, ui-u1, hud, chevauchements-u1, ecran-allocations, banc-chevauchements, relecture, bulle-carte-pleine, frontiere, page-j2, bulle-panneaux-u1d, textes-u1d, hud-acte2 ; azur-repere, contact-debut ; boutons-u1d, textes-j2, relecture-u1e, lexique | 137 sur 137 après M1 ; 67 sur 67 après m1 ; 31 sur 31 après m5 |
+| J3-111 | copie jetable de a327d10 : `taches.md` plus les lignes U1 (U1a à 79f6638, U1d à 77fbac0, les contre-épreuves à leur commit, dont 076241e, et la ligne U1e du § 8.5) ; `nice -n 19 node tools/verif-j3.mjs --taches --base 63f7fb1` | code 1 : 43 « commit absent » hors U1 (même lecture que la contre-épreuve), **aucune violation U1** ; U1e en attente (contre-épreuve renvoyée) ; `taches.md` rendu tel quel |
