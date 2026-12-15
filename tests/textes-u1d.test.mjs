@@ -25,7 +25,9 @@ import { creerDocument } from './aides/dom.mjs';
 
 const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const MOTEUR = /\b(ronde|calibre|concentration)\b|en amont/i;
-const entier = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+// (corrigé avant le code) l'ancienne forme séparait les milliers d'une espace fine insécable (U+202F) ; les textes du jeu
+// les séparent d'une espace insécable (U+00A0, entier de textes/structures.js : « 2 280 »)
+const entier = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 
 // une trame du banc (graine 2, journal du Scripté) au tic `tic`
 function trame(nom, tic) {
@@ -74,7 +76,10 @@ test('U1-13 : la carte de lecture d\'une cellule du corps sous u1 commence par d
   for (let gy = 0.2; gy < 0.85; gy += 0.05) for (let gx = 0.2; gx < 0.85; gx += 0.05) {
     const lecture = { x: Math.floor(gx * L), y: Math.floor(gy * H), doigt: false };
     const c = carteDe(v, lecture, camera, du1), avant = carteDe(v, lecture, camera, d0);
-    if (c === null) continue;
+    // (corrigé avant le code) l'ancienne forme était « if (c === null) continue; » : la grille tombait sur un flocon, dont la
+    // ligne en mots porte son reste (« Flocon moyen, tenu : 668 S restent », l'essai précédent) ; les flocons et les
+    // taches sont lus par l'essai précédent, celui-ci lit les cellules
+    if (c === null || /^(Flocon|Tache) /.test(c.lignes[0])) continue;
     assert.equal(c.mots, 1);
     assert.doesNotMatch(c.lignes[0], /\d/, `la ligne en mots n'a pas de chiffre : ${c.lignes[0]}`);
     for (const t of c.lignes) conforme(t, 'carte d\'une cellule');
@@ -96,7 +101,9 @@ test('U1-13 : les crans du panneau Pouls — le nom en tête, puis « veines + 3
   R.crans.forEach((c, k) => {
     assert.equal(c.nom, NOMS_CRANS.cran[k]);
     const e = Math.round(10 * (T[TB_APERCU_CRAN + k] - courant)) / 10;
-    const attendu = `veines ${e === 0 ? '± 0' : e > 0 ? '+ ' : '− '}${Math.abs(e).toFixed(1).replace('.', ',')} S par pouls`;
+    // (corrigé avant le code) l'ancienne forme écrivait « e === 0 ? '± 0' : … » suivi des chiffres, soit « ± 00,0 » pour le
+    // cran tenu : le signe nul est « ± », comme « + » et « − » (ecart de textes/acte1.js : « ± 0,0 »)
+    const attendu = `veines ${e === 0 ? '± ' : e > 0 ? '+ ' : '− '}${Math.abs(e).toFixed(1).replace('.', ',')} S par pouls`;
     assert.equal(c.detail, attendu, `cran ${c.nom}`);
     conforme(c.nom, 'nom du cran'); conforme(c.detail, 'chiffres du cran');
   });
@@ -107,8 +114,10 @@ test('U1-13 : les crans du panneau Pouls — le nom en tête, puis « veines + 3
   const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
   hud.disposer(823, 707); ecran.disposer(823, 707, { u1: true });
   ecran.image({ boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: p, fantome: null, pioche: null }, null, null, {}, {});
+  // (corrigé avant le code) l'ancienne forme cherchait data-role="cran" : les boutons de l'écran du J2 portent leur nom en
+  // data-nom (bouton() d'ecran-j2.js), data-role nomme les conteneurs (le div des crans porte data-role="crans")
   const crans = [];
-  (function chercher(e) { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === 'cran') crans.push(c); chercher(c); } })(document.body);
+  (function chercher(e) { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-nom') === 'cran') crans.push(c); chercher(c); } })(document.body);
   assert.ok(crans.length >= 3, `${crans.length} crans`);
   const premier = crans.find(c => c.getAttribute('data-parametre') === 'cran');
   const enfants = premier.children.map(c => [c.className, c.textContent]);
