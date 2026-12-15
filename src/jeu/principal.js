@@ -54,7 +54,7 @@ import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace } from '../interface/lentilles.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, memoireLocale } from '../interface/carnet.js';
 import { creerEcranJ2 } from '../interface/ecran-j2.js';
-import { distancesCorps, floconsFin, choixAzur } from '../interface/vue-ecran.js';
+import { distancesCorps, floconsFin, creerSuiviAzur, suivreAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
 import { creerAutomateEcran } from '../interface/automates/ecran.js';
@@ -244,6 +244,8 @@ async function demarrer() {
 
   // la partie
   let P = null, prise = null, vue = null, net = true, trames = 0;
+  // (lot U1e, décision 138 c) le choix fait sur Azur, suivi de trame en trame pour la carte de fin de Premier contact
+  const suiviAzur = creerSuiviAzur();
   // (I7) le contrôle a-t-il lu la trame présente ? Celle du tic 0, prise au démarrage d'un lieu (ou par remplacer()), ne
   // lui passe pas
   let controleAJour = false;
@@ -262,7 +264,7 @@ async function demarrer() {
   else if (FIL) {
     pilote = creerPiloteFil({
       portail, politique: POLITIQUES_BANC[automateBanc] || null, auDela, signaler: signalerFil,
-      surTrame: (v, p) => { vue = v; prise = p; trames++; if (apresTrameFil !== null) apresTrameFil(); },
+      surTrame: (v, p) => { vue = v; prise = p; trames++; suivreAzur(v, suiviAzur); if (apresTrameFil !== null) apresTrameFil(); },
     });
     await pilote.demarrer(source, { ...options, journal: journalBanc });
   } else {
@@ -278,7 +280,7 @@ async function demarrer() {
     const t = prendreTrame(P);
     if (t === null) return false;
     if (prise !== null) rendreTrame(P, prise.buffer);
-    prise = t; vue = lecteur.lire(t.buffer); trames++;
+    prise = t; vue = lecteur.lire(t.buffer); trames++; suivreAzur(vue, suiviAzur);
     return true;
   }
 
@@ -538,8 +540,9 @@ async function demarrer() {
     finMontree = true;
     if (!CARTES) return;
     enJeu = false;
-    // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, lu dans la dernière trame
-    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin(vue ? { ...carte, choix: choixAzur(vue) } : carte);
+    // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, suivi de trame en trame
+    // (la dernière trame seule ne le dit plus après Dévorer : la ligne d'Azur au champ 23 est vide)
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix });
   }
 
   // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière

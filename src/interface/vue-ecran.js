@@ -20,7 +20,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -404,6 +404,43 @@ export function choixAzur(vue) {
   if ((e & SO_EPARGNEE) !== 0) return 'epargnee';
   if ((e & SO_DEVOREE) !== 0) return 'devoree';
   return (e & SO_VIVANT) === 0 ? 'aucune' : null;
+}
+
+/**
+ * (Lot U1e du J3, décision 138 c, vu au banc final-2) Le suivi du choix fait sur Azur à travers les trames, pour la carte
+ * de fin de Premier contact : `{ org, choix }`, org le numéro d'Azur vu au champ 23 (−1 avant), choix comme choixAzur.
+ * Dévorer retire toutes les cellules d'Azur : sa ligne du champ 23 redevient VIDE et la dernière trame ne dit plus rien ;
+ * le suivi garde ce qu'il a lu.
+ */
+export function creerSuiviAzur() { return { org: -1, choix: null }; }
+
+/**
+ * Lit une trame dans le suivi `s` et rend `s.choix` : l'état épargnée (ou dévorée) d'Azur au champ 23 ; l'événement
+ * devore ou epargne du joueur sur Azur au champ 17 ; organismeMort d'Azur quand aucun geste du joueur n'est lu
+ * ('aucune'). Sans allocation.
+ */
+export function suivreAzur(vue, s) {
+  const S = vue.souches;
+  if (S) for (let r = 0; r < SO_LIGNES; r++) {
+    const b = r * SO_LARGEUR;
+    if (S[b + SO_NUMERO] === VIDE || S[b + SO_SOUCHE] !== SOUCHE_AZUR) continue;
+    s.org = S[b + SO_NUMERO] | 0;
+    const e = S[b + SO_ETAT] | 0;
+    if ((e & SO_EPARGNEE) !== 0) s.choix = 'epargnee';
+    else if ((e & SO_DEVOREE) !== 0) s.choix = 'devoree';
+  }
+  const V = vue.evenements;
+  if (!V) return s.choix;
+  let mort = false;
+  for (let r = 0; r < EV_LIGNES; r++) {
+    const b = r * EV_LARGEUR, t = V[b + EV_TYPE], a1 = V[b + EV_A1];
+    if (s.org < 0 ? false : a1 !== s.org) continue;
+    if (t === EVENEMENTS.devore && V[b + EV_A2] === JOUEUR) s.choix = 'devoree';
+    else if (t === EVENEMENTS.epargne && V[b + EV_A2] === JOUEUR) s.choix = 'epargnee';
+    else if (t === EVENEMENTS.organismeMort && s.org >= 0) mort = true;
+  }
+  if (mort && s.choix === null) s.choix = 'aucune';
+  return s.choix;
 }
 
 /**
