@@ -434,3 +434,20 @@ test('J3-53 (champ 41) : la ligne d\'un site (piste, type, x, y, maturité, voca
   for (let r = 0; r < 32; r++) if (!occupes.includes(r)) assert.deepEqual([...v.subarray(16 * r, 16 * r + 16)], [-1, ...new Array(15).fill(0)], `ligne ${r}`);
   for (const r of occupes) assert.equal(v[16 * r], lireSite(org, r).piste, `ligne ${r} : sa piste`);
 });
+
+// Lot E3, décision 120 (f) : la logique refuse aussi une carte dont la notion est fermée (l'écran et l'automate demandent
+// déjà la notion de la carte, lot I3b). Raison publiée : « notion fermée » (1), celle de toute notion fermée (Choix du lot
+// E3, au directeur : la décision écrit « refus 29 », le code de « greffe exclue »).
+test('E3, décision 120 (f) : vouer une carte présente au site dont la notion est fermée (vouer restant ouvert) : « notion fermée » (1), état intact', () => {
+  const { monde, org } = disque(), cellules = cellulesDe(monde, org, 10);
+  const s = siteMur(monde, org, FOURCHE, cellules);
+  assert.ok(lireSite(org, s).cartes.includes('citerne'), 'la Citerne est une carte du site');
+  monde.notions = ['sphincter'];   // vouer reste ouvert (une vocation l'est), la Citerne est fermée
+  assert.equal(notionOuverte(monde, 'vouer'), true);
+  const avant = empreinteMonde(monde);
+  assert.deepEqual(executer(monde, { type: 'vouer', org: 1, site: s, carte: 'citerne' }), [['vouer', 'notion fermée', 1]]);
+  assert.equal(lireSite(org, s).etat, ETATS_SITE.mur, 'le site reste mûr');
+  monde.notions = null;
+  assert.deepEqual(executer(monde, { type: 'vouer', org: 1, site: s, carte: 'citerne' }), [], 'la notion ouverte : accepté');
+  assert.notEqual(empreinteMonde(monde), avant);
+});
