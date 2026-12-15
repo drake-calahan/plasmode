@@ -118,6 +118,8 @@ export const OBJECTIFS_PANNEAU = gele({
 });
 /** (U1-3) L'étiquette de l'anneau de l'objectif sur la toile, sous le gisement visé (OB_GISEMENT). */
 export const ETIQUETTE_OBJECTIF = 'Objectif · flocon riche';
+/** (Lot U1c, U1-10 ; audit C1) L'étiquette bleue d'Azur sur la toile, à côté de son anneau. */
+export const ETIQUETTE_AZUR = 'Azur';
 /** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
 export const PRELEVEMENTS_DETOUR = 2;
 /** « Prélèvements : 1 sur 2 » : les prélèvements passés (annonces finies du champ 26) sur ceux du lieu. */

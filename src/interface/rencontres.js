@@ -14,15 +14,17 @@
 // - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte (le texte dit de la faire) ;
 // - delie : la première ligne Délié non nulle (champ 13 : au moins un corps délié qui coûte) ; sous l'Économie, sans trait ;
 // - pont : la première puce Pont (champ 15) ; ancrée sur elle ;
-// - azur : la première cellule révélée d'Azur (champ 3, l'organisme de souche Azur au champ 23) ; ancrée sur elle.
+// - azur : la première trame où une cellule d'Azur est révélée (champ 3, l'organisme de souche Azur au champ 23) ; ancrée
+//   sur la cellule que désigne son anneau (celluleAzur de vue-ecran.js).
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
 import {
   EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, OB_GISEMENT,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_LARGEUR, TA_LIGNES,
-  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, SOUCHE_AZUR,
+  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
   AN_GENRE, AN_T_EFFET, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, TYPES_STRUCTURE, typeDeCode, VIDE,
 } from './lecteur-trame.js';
 import { BULLES_TEXTES, BULLES_OBJECTIF } from './textes/acte1.js';
+import { celluleAzur } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
@@ -43,16 +45,6 @@ function premiereEpingle(vue) {
   const P = vue.epingles;
   for (let r = 0; r < EP_LIGNES; r++) if (P[r * EP_LARGEUR + EP_NUMERO] !== VIDE) return r;
   return -1;
-}
-/** L'organisme de souche Azur (champ 23), ou 0. */
-function orgAzur(vue) {
-  const S = vue.souches;
-  if (!S) return 0;
-  for (let r = 0; r < SO_LIGNES; r++) {
-    const b = r * SO_LARGEUR;
-    if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) return S[b + SO_NUMERO] | 0;
-  }
-  return 0;
 }
 /** La première annonce d'un scalpel encore annoncée (champ 26), son rang, ou −1. */
 function annonceScalpel(vue) {
@@ -141,19 +133,12 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
         if (S[b + ST_NUMERO] === a.numero) { a.x = S[b + ST_X]; a.y = S[b + ST_Y]; }
       }
     }
-    // Azur : sa première cellule révélée (gardée tant qu'elle est à elle)
+    // Azur : sa première cellule révélée ; la bulle désigne la même cellule que son anneau (celluleAzur, U1-10)
     if (libre(K.azur) || courante === K.azur) {
-      const org = orgAzur(vue), a = ancres[K.azur], Q = vue.proprio;
-      if (org > 0 && Q) {
-        const i = a.numero;
-        if (!(i >= 0 && Q[i] === org)) {
-          a.numero = -1;
-          for (let k = 0; k < vue.N; k++) if (Q[k] === org) { a.numero = k; break; }
-        }
-        if (a.numero >= 0) {
-          a.x = a.numero % vue.W; a.y = (a.numero - a.x) / vue.W;
-          if (libre(K.azur)) declencher(K.azur);
-        }
+      const a = ancres[K.azur], i = celluleAzur(vue);
+      if (i >= 0) {
+        a.numero = i; a.x = i % vue.W; a.y = (i - a.x) / vue.W;
+        if (libre(K.azur)) declencher(K.azur);
       }
     }
     lu = true;

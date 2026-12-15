@@ -20,6 +20,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -353,6 +354,32 @@ export function feuilleRivale(vue, org, sortie) {
   s.genre = Fe[f + FE_GENRE]; s.x = Fe[f + FE_X]; s.y = Fe[f + FE_Y]; s.U = Fe[f + FE_U]; s.prix = Fe[f + FE_PRIX];
   // (l'ordre des clés est celui de la première écriture : la sortie garde la forme d'un objet neuf)
   return s;
+}
+
+/**
+ * (Lot U1c du J3, U1-10 ; audit C1) La cellule d'Azur que l'écran désigne (son anneau et son étiquette, la bulle de sa
+ * première rencontre) : parmi ses cellules révélées (champ 3 ; l'organisme de souche Azur au champ 23), la plus proche du
+ * centre de toutes (la première dans l'ordre de lecture à égalité) ; elle ne saute pas d'un bout du corps à l'autre quand
+ * Azur pousse. −1 sans Azur au champ 23 ou sans cellule révélée. Deux passes sur la maille, sans objet neuf.
+ */
+export function celluleAzur(vue) {
+  const S = vue.souches, Q = vue.proprio;
+  if (!S || !Q) return -1;
+  let org = 0;
+  for (let r = 0; r < SO_LIGNES && org === 0; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) org = S[b + SO_NUMERO] | 0; }
+  if (org <= 0) return -1;
+  const W = vue.W, N = vue.N;
+  let n = 0, sx = 0, sy = 0;
+  for (let i = 0; i < N; i++) if (Q[i] === org) { const x = i % W; n++; sx += x; sy += (i - x) / W; }
+  if (n === 0) return -1;
+  const mx = sx / n, my = sy / n;
+  let meilleure = -1, d2 = Infinity;
+  for (let i = 0; i < N; i++) {
+    if (Q[i] !== org) continue;
+    const x = i % W, dx = x - mx, dy = (i - x) / W - my, d = dx * dx + dy * dy;
+    if (d < d2) { d2 = d; meilleure = i; }
+  }
+  return meilleure;
 }
 
 const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });
