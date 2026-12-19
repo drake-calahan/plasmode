@@ -434,8 +434,8 @@ s = φ*⁺/(K½ + φ*⁺) ; 0 en jeu).
 réserve brûle (`cumul.perissable`), après la correction ; la perte de la cellule est celle de l'organisme (`perte` : 0 pour
 S, 0,0174 par seconde pour P, soit 9,9 % par pouls, 0 pour M ; `PERTE_PAR_K`), changée cellule par cellule par le point
 d'appel `tauxPerte` (antibiotique 0,052 : `PERISSABLE` ; tissu.js, `perteCellule` ; J3-01, cahier du jalon 3, partie 1
-§ 2.1), après la Citerne active (0,0085 pour P, qui suit la notion ouverte et non le chargeur : `perteComposee`, décision
-98 j du J3, § 3.21). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines). À la fin de `transporter`,
+§ 2.1), après la Citerne active (0,0085 pour P, dès qu'une cellule de Citerne active existe, et non par le chargeur :
+`perteComposee`, décisions 98 j et 100 d du J3, § 3.21). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines). À la fin de `transporter`,
 après tous les organismes, `perirHorsTissu` (perir.js) fait périr de même le chantier de chaque cellule et le trésor de
 chaque cœur (à la perte de la cellule du cœur), au brûlé et à `cumul.perissable` (à `pertesDelie` aussi pour une
 cellule d'un corps délié) ; le tissu ne périt jamais.
@@ -1268,8 +1268,12 @@ et à chaque fin de pouls). Un organe actif n'agit que sur les cellules de tissu
 organisme (décision 98 h du J3) ; l'épingle de soin agit sur toute l'empreinte :
 - `plancher` : seulement sous Nourrir d'abord (une épingle de soin sur le site), la biomasse visée est au moins 0,8
   (tissu.js ; décision 98 g du J3 : plus dans un organe actif sans soin) ;
-- `citerne` : dans une Citerne active, la perte de P est 0,0085 au lieu de 0,0174 (`perteComposee` de tissu.js, dès que
-  la notion `citerne` est ouverte et sans point d'appel : décision 98 j du J3) et l'entretien u0·m·fu y a fu = 1,2 ;
+- `citerne` : dans une Citerne active, la perte de P est 0,0085 au lieu de 0,0174 (`perteComposee` de tissu.js, sans
+  point d'appel : décision 98 j du J3). La règle vaut dès qu'une cellule de Citerne active existe (`nCiterne > 0`),
+  quel que soit l'état de la notion `citerne` ensuite : une Citerne vouée sous la notion ouverte garde son effet si la
+  notion se ferme (décision 100 d du J3, lot E4c : le texte suit le code). Sous un antibiotique (point d'appel
+  `tauxPerte`), la Citerne s'applique d'abord, puis le point d'appel : 0,0085 × 3 sur une cellule de Citerne (gardé par
+  un essai, décision 100 g). L'entretien u0·m·fu y a fu = 1,2 ;
   mordue au contact, à chaque pas de contact où elle perd Δm (lettre du § 31 ; tic ≡ 1), la cellule cède en plus la
   moitié de son stock mobile restant, partagée comme la Morsure (contact.js ; décision 98 f du J3) ;
 - `facteurG` : g_e × min(fG_i, fG_j) dans le transport et les veines (décision 98 i : gardé par un essai des veines), fG
@@ -1277,7 +1281,9 @@ organisme (décision 98 h du J3) ; l'épingle de soin agit sur toute l'empreinte
   actif, 60 tics au moins entre deux bascules (« verrou ») ;
 - `fu`, `absorption`, `paroi` (lot E4b) : dans une Bouche active, l'entretien u0·m·fu (et uT·m·fu) a fu = 1,3,
   l'absorption du sol est multipliée par 1,5 (transport.js) et la paroi du contact par 0,7 (contact.js : la tenue R) ; la
-  notion `bouche` est connue des règles à l'acte II (`NOTIONS_ACTE_II`, commandes.js).
+  notion `bouche` est connue des règles à l'acte II (`NOTIONS_ACTE_II`, commandes.js). Quand un organe cesse (étiolé, ou
+  ses cellules revenues à un autre tissu), `refaireOrganes` rend ses cellules à 1 (fu, absorption, paroi, facteurG) : il
+  n'agit plus au tic suivant (gardé par deux essais, décision 100 g du J3, m1 de contre-e4b).
 Restent après le lot E4b : Citerne C × 4, le Cœur relais, le Jardin et l'Enclos, ρ_jar et ρ_enc (leurs notions relais,
 jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais offertes).
 
