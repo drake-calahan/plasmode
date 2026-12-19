@@ -200,7 +200,7 @@ function naissances(monde) {
       const surplus = (ce - 1) * prix;
       chi[j] = chi[i] - prix - surplus; chi[i] = 0; cu.construit[k] += prix;
       if (surplus > 0) { cu.pertes[k] += surplus; monde.brule[k] += surplus; }
-      const cap = P.capacite[k], phi = monde.phi[k], Ci = cap * m[i] + P.capaciteVeine[k] * vol[i], Cj = cap * mNeuve;
+      const cap = P.capacite[k], phi = monde.phi[k], Ci = (cap * m[i] + P.capaciteVeine[k] * vol[i]) * monde.facteurC[i], Cj = cap * mNeuve;
       const pm = Ci * phi[i] / (Ci + Cj); phi[i] = pm; phi[j] = pm;
     }
   }

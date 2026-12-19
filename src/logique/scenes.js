@@ -151,7 +151,7 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
   const stockLibre = k => {
     const P = org.P, m = monde.m, vol = monde.vol, phi = monde.phi[k], prov = monde.provision[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
     let mobile = 0, provision = 0;
-    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; }
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (cap * m[i] + capV * vol[i]) * monde.facteurC[i] * phi[i]; provision += prov[i]; }
     return provision + mobile;
   };
   return {

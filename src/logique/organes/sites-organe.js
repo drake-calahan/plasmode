@@ -19,7 +19,7 @@ import { notionOuverte } from '../commandes.js';
 import { TYPE_SOIN } from '../intention.js';
 import { TYPES } from '../structures/types.js';
 import { NF, E_NPISTES, P_TYPE, P_NUM, P_T0, P_CONFIRME, P_LATENT, P_ETEINTE, P_DEB, P_N, P_A } from '../structures/etat.js';
-import { FACTEUR_FERME, FACTEUR_OUVERT, FU_CITERNE, FU_BOUCHE, ABSORPTION_BOUCHE, PAROI_BOUCHE } from './organes.js';
+import { FACTEUR_FERME, FACTEUR_OUVERT, FU_CITERNE, FU_BOUCHE, ABSORPTION_BOUCHE, PAROI_BOUCHE, FACTEUR_C_CITERNE } from './organes.js';
 
 /** Sites par organisme, cellules d'empreinte gardées par site. */
 export const SITES_MAX = 32, CELLULES_SITE = 128;
@@ -66,9 +66,12 @@ export function installerSitesOrgane(monde) {
     // (le marquage des receveuses de ρ_src, structures/scores.js : une cellule est receveuse du site en cours quand sa
     // marque vaut le tampon de l'appel)
     marque: new Int32Array(N), tampon: 0,
+    // les cellules à facteurC 4 (Citerne C × 4, décision 100 c), et leur nombre : relues à chaque refaireOrganes pour les
+    // passages (φ ← 4·φ quand l'organe cesse) ; refaites depuis monde.facteurC après une restauration ou une copie
+    cellulesC: new Int32Array(SITES_MAX * CELLULES_SITE), nC: 0,
   };
-  apresRestauration(monde, refaireOrganes);
-  apresCopie(monde, refaireOrganes);
+  apresRestauration(monde, refaireOrganesRepris);
+  apresCopie(monde, refaireOrganesRepris);
   prechaufferSites();
 }
 
@@ -183,9 +186,59 @@ function soigne(monde, org, s) {
 /**
  * Refait les tableaux des effets (organes.js) et le drapeau Nourrir d'abord de chaque site de l'organisme 1, d'après
  * ses sites et ses épingles de soin. Appelée par les commandes qui les changent, à la fin de majSitesOrgane, après une
- * restauration ou une copie. Les cellules marquées la dernière fois reviennent d'abord aux valeurs neutres.
+ * restauration ou une copie. Les cellules marquées la dernière fois reviennent d'abord aux valeurs neutres. Puis la
+ * Citerne C × 4 (décision 100 c du cahier du jalon 3, lot E4c) : une cellule qui entre dans une Citerne active (citerne
+ * à 1, facteurC à 1) prend facteurC 4 et φ_k ← φ_k/4 pour chaque k ; une cellule à facteurC 4 qui n'y est plus
+ * (étiolement, tissu perdu) reprend facteurC 1 et φ_k ← 4·φ_k. Le contenu C·φ reste le même, au bit près (4 est une
+ * puissance de 2). Une cellule morte est déjà revenue à 1 (champ vivant) : son contenu est parti avec elle, compté à 4·C.
  */
 export function refaireOrganes(monde) {
+  refaireEffets(monde);
+  passagesCiterne(monde);
+}
+
+/**
+ * refaireOrganes après une restauration ou une copie : facteurC est de l'état déclaré, restauré avec φ ; la liste des
+ * cellules à facteurC 4 est refaite depuis lui, sans passage (aucun φ ne change).
+ */
+export function refaireOrganesRepris(monde) {
+  const T = monde.travail.organes;
+  if (T === undefined) return;
+  const fC = monde.facteurC, LC = T.cellulesC;
+  T.nC = 0;
+  for (let i = 0; i < monde.N; i++) if (fC[i] !== 1 && T.nC < LC.length) LC[T.nC++] = i;
+  refaireEffets(monde);
+}
+
+// les passages de la Citerne C × 4 (voir refaireOrganes), sans allocation
+function passagesCiterne(monde) {
+  const T = monde.travail.organes;
+  if (T === undefined) return;
+  const fC = monde.facteurC, ci = T.citerne, LC = T.cellulesC, K = monde.K, phi = monde.phi, proprio = monde.proprio;
+  // les cellules à 4 qui ne sont plus dans une Citerne active : φ ← 4·φ
+  let n = 0;
+  for (let a = 0; a < T.nC; a++) {
+    const i = LC[a];
+    if (fC[i] !== FACTEUR_C_CITERNE) continue;   // (morte depuis : revenue à 1)
+    if (ci[i] === 1 && proprio[i] !== 0) { LC[n++] = i; continue; }
+    if (proprio[i] !== 0) for (let k = 0; k < K; k++) phi[k][i] *= FACTEUR_C_CITERNE;
+    fC[i] = 1;
+  }
+  T.nC = n;
+  // les cellules de Citerne active encore à 1 : φ ← φ/4
+  if (T.nCiterne === 0) return;
+  const mq = T.marquees;
+  for (let a = 0; a < T.nMarquees; a++) {
+    const i = mq[a];
+    if (ci[i] !== 1 || fC[i] === FACTEUR_C_CITERNE) continue;
+    for (let k = 0; k < K; k++) phi[k][i] /= FACTEUR_C_CITERNE;
+    fC[i] = FACTEUR_C_CITERNE;
+    if (T.nC < LC.length) LC[T.nC++] = i;
+  }
+}
+
+// les tableaux des effets et les drapeaux Nourrir d'abord (voir refaireOrganes)
+function refaireEffets(monde) {
   const T = monde.travail.organes;
   if (T === undefined) return;
   const fG = T.facteurG, ci = T.citerne, pl = T.plancher, mq = T.marquees, proprio = monde.proprio, typeTissu = monde.typeTissu;

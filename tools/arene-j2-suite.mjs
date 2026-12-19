@@ -95,7 +95,7 @@ export function matiereOrg(monde, org, k) {
   let s = 0;
   for (let a = 0; a < org.n; a++) {
     const i = liste[a], mi = monde.m[i];
-    s += (P.capacite[k] * mi + P.capaciteVeine[k] * monde.vol[i]) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i] + P.composition[k] * mi;
+    s += (P.capacite[k] * mi + P.capaciteVeine[k] * monde.vol[i]) * monde.facteurC[i] * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i] + P.composition[k] * mi;
   }
   for (const H of org.etat.coeurs) s += H.tresor[k];
   if (k === 0) for (const p of monde.etatJ2.poussees) if (p.org === org.id) s += p.reste;

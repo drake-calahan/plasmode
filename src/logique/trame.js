@@ -485,7 +485,7 @@ function ecrireJ3(v, monde, org) {
       const j = CP_LARGEUR * i;
       if (proprio[i] !== 1) { cp[j] = 0; cp[j + 1] = 0; cp[j + 2] = 0; ti[i] = 0; continue; }
       const mi = m[i], t = tt[i], c = tc[i];
-      cp[j] = comp * mi + ecart[i]; cp[j + 1] = sK !== null ? sK[i] : 0; cp[j + 2] = (cap * mi + capV * vol[i]) * phi[i] + prov[i];
+      cp[j] = comp * mi + ecart[i]; cp[j + 1] = sK !== null ? sK[i] : 0; cp[j + 2] = (cap * mi + capV * vol[i]) * monde.facteurC[i] * phi[i] + prov[i];
       ti[i] = t | ((c !== 255) & (c !== t) ? TI_ATTENTE : 0);
     }
   }

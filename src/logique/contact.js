@@ -252,7 +252,7 @@ export function etapeContacts(monde) {
     // désoptimiserait l'étape à la première Citerne mordue)
     const fc = PART_MORDUE * ciO[j];
     for (let k = 0; k < K; k++) {
-      const st = (P.capacite[k] * m[j] + P.capaciteVeine[k] * vol[j]) * monde.phi[k][j];
+      const st = (P.capacite[k] * m[j] + P.capaciteVeine[k] * vol[j]) * monde.facteurC[j] * monde.phi[k][j];
       cQ[k][j] = r * (P.composition[k] * m[j] + monde.mtEcart[k][j] + st + monde.provision[k][j]) + fc * (1 - r) * st;
     }
   }

@@ -43,6 +43,12 @@ export function installerCorps(monde) {
   // plus ; l'événement typeEnAttente (38) est publié une fois, au 21e pouls d'attente (ATTENTE_PUBLIEE). Déclaré j3,
   // neutre à 0.
   champ(monde, 'attenteType', { type: Uint16Array, j3: true });
+  // le facteur de la capacité C du stock mobile (Citerne C × 4, décision 100 c du cahier du jalon 3, lot E4c) : 4 dans une
+  // cellule de tissu organe d'une Citerne active, 1 ailleurs. Partout où le contenu mobile se lit, C = (capacite·m +
+  // capaciteVeine·vol)·facteurC (× 1 : le résultat au bit près). Il change avec φ ← φ/4 (ou × 4) à l'activation et quand
+  // l'organe cesse (organes/sites-organe.js, refaireOrganes), le contenu C·φ restant le même ; une cellule qui meurt revient
+  // à 1 (vivant). Déclaré j3, neutre à 1.
+  champ(monde, 'facteurC', { type: Uint8Array, defaut: 1, j3: true });
   // les compteurs des tissus passifs (J3-04, partie 1 § 2.4 et § 5.2), en tics, saturés à 65 535 : stress (contact
   // continu) et sansContact (absence de contact continue), avancés de 10 à chaque contact (contact.js, tics ≡ 1) ;
   // grenierT (usage continu sous use0), avancé de 10 à chaque passage 1/s (tissu.js, tissusPassifs). Neutres à 0 ; ils
@@ -106,8 +112,8 @@ export function installerCorps(monde) {
   compte(monde, 'mobile', (m, k) => {
     let s = 0;
     for (let id = 1; id < m.organismes.length; id++) {
-      const org = m.organismes[id], cap = org.P.capacite[k], capV = org.P.capaciteVeine[k], phi = m.phi[k];
-      for (let a = 0; a < org.n; a++) { const i = org.liste[a]; s += (cap * m.m[i] + capV * m.vol[i]) * phi[i]; }
+      const org = m.organismes[id], cap = org.P.capacite[k], capV = org.P.capaciteVeine[k], phi = m.phi[k], fC = m.facteurC;
+      for (let a = 0; a < org.n; a++) { const i = org.liste[a]; s += (cap * m.m[i] + capV * m.vol[i]) * fC[i] * phi[i]; }
     }
     return s;
   });
@@ -556,7 +562,7 @@ export function leguer(monde, org, i, ecrire) {
   const seule = nb === 0, mi = monde.m[i], vi = monde.vol[i], recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
-    const bio = P.composition[k] * mi + monde.mtEcart[k][i], stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
+    const bio = P.composition[k] * mi + monde.mtEcart[k][i], stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.facteurC[i] * monde.phi[k][i];
     const total = recy * bio + stock + monde.provision[k][i] + monde.chantier[k][i], part = total / nb, prov = monde.provision[k];
     let reste = total, vus = 0;
     for (let d = 0; d < 8; d++) {
@@ -584,7 +590,7 @@ export function leguer(monde, org, i, ecrire) {
 export function sortirCellule(monde, org, i) {
   const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0, sorti = monde.etatJ2.sorti;
   for (let k = 0; k < monde.K; k++) {
-    const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.facteurC[i] * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
     sorti[k] += q; cumul.pertes[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
   }
   retirer(monde, i);
@@ -598,7 +604,7 @@ export function sortirCellule(monde, org, i) {
 export function mourirAuSol(monde, org, i, mucus = 1) {
   const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < monde.K; k++) {
-    const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.facteurC[i] * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
     // (point d'appel solDe du J2 : sol ordinaire, lysat, sol « combat » ; neutre : les détritus ; appels.js)
     if (monde.appels === null) deposerDetritus(monde, i, k, q); else monde.appels.solDe(monde, i, k, q, 0);
     cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;

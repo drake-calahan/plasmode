@@ -507,7 +507,7 @@ function transporterOrganisme(monde, org) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k], ecartK = monde.mtEcart[k];
     const solution = monde.solution[k], variation = monde.variation[k];
     const sol = monde.reserve[k], richesse = monde.richesse[k], gis = monde.gisement;
-    const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
+    const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k], facC = monde.facteurC;
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perteK = P.perte[k], perte = perteK * dt;
     const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], gC = P.prelevement[k];
     // le puits d'un cœur, gCoeur·(1 + pCoeur·w_c), est éteint quand il est repu de ce nutriment (repu et trésor à 0,9 du
@@ -522,7 +522,7 @@ function transporterOrganisme(monde, org) {
       hKH[r] = (det === 1) | (h === pz) ? 0 : hk; repuH[r] = (H.repu[k] === 1 ? 1 : 0) & haut; retientH[r] = retenueLobe & haut; upH[r] = 0;
     }
     for (let a = 0; a < n; a++) {
-      const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
+      const i = liste[a], mi = m[i], vi = vol[i], Cm = (cap * mi + capV * vi) * facC[i], Ct = Cm * iDt; C[a] = Cm;
       const ph = phi[i], phr = ph > 0 ? ph : 0;
       // (l'entretien propre du type de la cellule, J3-02 : 0,010 de P par unité de biomasse pour un organe ; 0 sinon, et
       // d0 + 0 = d0)
@@ -774,7 +774,7 @@ function transporterOrganisme(monde, org) {
   if (K === 1) {
     // un seul nutriment (le cas courant) : le même calcul que la boucle générale ci-dessous, sans les boucles sur k
     // (le tissu contient forcément ce nutriment : composition[0] > 0)
-    const s0 = T.sK[0], chan0 = monde.chantier[0], phi0 = monde.phi[0], comp0 = P.composition[0], cap0 = P.capacite[0], capV0 = P.capaciteVeine[0];
+    const s0 = T.sK[0], chan0 = monde.chantier[0], phi0 = monde.phi[0], comp0 = P.composition[0], cap0 = P.capacite[0], capV0 = P.capaciteVeine[0], fC0 = monde.facteurC;
     const entretient0 = P.entretien[0] > 0 || P.entretienVeine[0] > 0, construit = cu.construit;
     for (let a = 0; a < n; a++) {
       const i = liste[a], sk = s0[i];
@@ -793,7 +793,7 @@ function transporterOrganisme(monde, org) {
       // (une exploratrice de l'Éclaireuse garde coutExploration fois le prix : décision 45, croissance.js)
       const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
       const reste = cible[i] - mi, besoin = comp0 * ((reste > 0 ? reste : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ch = chan0[i];
-      if (ch > besoin) { const Cm = cap0 * mi + capV0 * vol[i]; chan0[i] = besoin; phi0[i] += (ch - besoin) / Cm; }
+      if (ch > besoin) { const Cm = (cap0 * mi + capV0 * vol[i]) * fC0[i]; chan0[i] = besoin; phi0[i] += (ch - besoin) / Cm; }
     }
     return;
   }
@@ -829,7 +829,7 @@ function transporterOrganisme(monde, org) {
       const pk = P.perte[k] * dt, sk = k < 3 ? scT[k] : 0, dk = manqueType(typeCible[i], ty, k, mi, monde.mtEcart[k][i]) / (1 - (fPerte === null ? pk : fPerte(monde, k, i, P.perte[k]) * dt));
       const besoin = (sk === 0 ? P.composition[k] * (rp + prix) : (P.composition[k] + sk) * rp + P.composition[k] * prix) + dk, ch = monde.chantier[k][i];
       if (ch > besoin) {
-        const trop = ch - besoin, Cm = P.capacite[k] * mi + P.capaciteVeine[k] * vol[i];
+        const trop = ch - besoin, Cm = (P.capacite[k] * mi + P.capaciteVeine[k] * vol[i]) * monde.facteurC[i];
         monde.chantier[k][i] = besoin; monde.phi[k][i] += trop / Cm;
       }
     }

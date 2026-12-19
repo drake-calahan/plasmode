@@ -76,7 +76,7 @@ function stockMarque(monde, org, k) {
   const X = travail(monde), vu = X.vu, gen = X.gen, file = X.file, P = org.P, cap = P.capacite[k], capV = P.capaciteVeine[k];
   const pv = monde.provision[k], phi = monde.phi[k], ch = monde.chantier[k], m = monde.m, vol = monde.vol;
   let s = 0;
-  for (let a = 0; a < X.n; a++) { const i = file[a]; s += pv[i] + (cap * m[i] + capV * vol[i]) * phi[i] + ch[i]; }
+  for (let a = 0; a < X.n; a++) { const i = file[a]; s += pv[i] + (cap * m[i] + capV * vol[i]) * monde.facteurC[i] * phi[i] + ch[i]; }
   const cs = org.etat.coeurs;
   for (let h = 0; h < cs.length; h++) { const c = cs[h].cellule; if (c >= 0 && vu[c] === gen) s += cs[h].tresor[k]; }
   return s;

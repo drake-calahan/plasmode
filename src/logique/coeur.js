@@ -868,7 +868,7 @@ function corpsEtranger(monde, c, id) {
 function rendreTresor(monde, org, H, c, oui) {
   const P = org.P, dt = monde.dt, m = monde.m[c], vol = monde.vol[c], tresor = H.tresor;
   for (let k = 0; k < monde.K; k++) {
-    const phik = monde.phi[k], t = tresor[k], manque = P.phiCoeur[k] - phik[c], cap = P.capacite[k] * m + P.capaciteVeine[k] * vol;
+    const phik = monde.phi[k], t = tresor[k], manque = P.phiCoeur[k] - phik[c], cap = (P.capacite[k] * m + P.capaciteVeine[k] * vol) * monde.facteurC[c];
     // (la comparaison est faite à chaque tic, interrupteur éteint compris : faite dans la seule branche du rendu, elle
     // désoptimiserait la fonction le jour où l'interrupteur s'allume)
     const gdt = P.prelevement[k] * dt, q0 = (manque > 0 ? manque : 0) * gdt * cap / (cap + gdt), qm = q0 < t ? q0 : t;

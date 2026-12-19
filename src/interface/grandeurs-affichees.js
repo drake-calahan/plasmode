@@ -27,7 +27,7 @@ export const GRANDEURS_AFFICHEES = Object.freeze([
   ligne({ id: 'satisfactionP', grandeur: 'satisfaction en P par cellule', champs: [36], colonnes: ['CP_SAT'],
     ou: 'lentille Besoins', condition: 'lentille', chemin: 'acte2.besoins.sat', lot: 'I1', definition: 'acte2(monde, { besoins: true }).besoins.sat (monde.travail.sK[1] sur les cellules du joueur ; décision 96 f, lot I3b)' }),
   ligne({ id: 'stockP', grandeur: 'stock de P par cellule', champs: [36], colonnes: ['CP_STOCK'],
-    ou: 'lentille Besoins ; carte de lecture', condition: 'lentille', chemin: 'acte2.besoins.stock', lot: 'I1', definition: 'acte2(monde, { besoins: true }).besoins.stock ((capacite·m + capaciteVeine·vol)·phi[1] + provision[1] ; décision 96 f, lot I3b)' }),
+    ou: 'lentille Besoins ; carte de lecture', condition: 'lentille', chemin: 'acte2.besoins.stock', lot: 'I1', definition: 'acte2(monde, { besoins: true }).besoins.stock ((capacite·m + capaciteVeine·vol)·facteurC·phi[1] + provision[1] ; décision 96 f, lot I3b ; facteurC, décision 100 c)' }),
   ligne({ id: 'typeTissu', grandeur: 'type de tissu', champs: [37], colonnes: ['tissus'],
     ou: 'rendu des cellules', condition: 'toujours', chemin: 'acte2.tissus', lot: 'I1', definition: 'acte2(monde).tissus (monde.typeTissu, et le bit d\'attente si typeCible diffère ; décision 96 f, lot I3b)' }),
   ligne({ id: 'retenue', grandeur: 'Retenue, colonie, équilibre, épuisement, P prévu', champs: [38], colonnes: ['RE_CRAN', 'RE_COLONIE', 'RE_EQUILIBRE', 'RE_EPUISEMENT', 'RE_PREVU'],

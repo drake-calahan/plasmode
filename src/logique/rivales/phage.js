@@ -108,7 +108,7 @@ function stocks(monde, s) {
     const org = O[o], P = org.P, liste = org.liste;
     for (let a = 0; a < org.n; a++) {
       const i = liste[a]; let t = 0;
-      for (let k = 0; k < K; k++) t += (P.capacite[k] * m[i] + P.capaciteVeine[k] * vol[i]) * monde.phi[k][i];
+      for (let k = 0; k < K; k++) t += (P.capacite[k] * m[i] + P.capaciteVeine[k] * vol[i]) * monde.facteurC[i] * monde.phi[k][i];
       s[i] = t;
     }
   }
@@ -234,7 +234,7 @@ export function enterrerPhage(monde) {
     mourante[i] = 0;
     if (org === undefined || monde.proprio[i] === 0) continue;
     const P = org.P, mp = org.etatJ2.mortPhage, mi = monde.m[i], vi = monde.vol[i];
-    for (let k = 0; k < monde.K; k++) mp[k] += P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    for (let k = 0; k < monde.K; k++) mp[k] += P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.facteurC[i] * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
     mourirAuSol(monde, org, i, 1);
     Ph.morts++;
   }
