@@ -4,7 +4,8 @@
 // un gisement de P, donc au moins deux nutriments), plafond du trésor ([s, p] à l'acte II, [s, p, m] aux actes III et IV,
 // des entiers positifs ou nuls).
 //
-// Ce fichier reprend le bloc du lot C2 du J3 qui vivait dans verifierLieu (charger.js) ; forme d'avant de ce bloc :
+// Ce fichier reprend, pour les lieux qui en relèvent (relevesActes34), le bloc du lot C2 du J3 de verifierLieu (charger.js,
+// qui le garde tel quel pour les autres) ; forme d'avant de ce bloc :
 //   nutriments 1 ou 2 seulement (« lieu : nutriments N (1 ou 2) ») ; colonie à nutriments: 2 exactement ; plafond à deux
 //   valeurs, à l'acte II seulement (« lieu : plafond du trésor donné à l'acte N (à l'acte II seulement) »).
 // Les messages des cas déjà refusés avant ce lot gardent leur début (« lieu : nutriments », « lieu : colonie du
@@ -15,6 +16,17 @@ const entier = v => typeof v === 'number' && Number.isInteger(v);
 // les natures qu'un lieu peut donner à un gisement à ce lot (l'ordinaire est l'absence de la clé ; carcasse et glucose
 // attendent leurs lots)
 const NATURES_LIEU = Object.freeze(['calcite']);
+
+/**
+ * Le lieu relève-t-il de verifierLieuActes34 ? Aux actes III et IV ; avant, seulement s'il donne une clé de gisement de ce
+ * lot (`nature`, `k`), pour qu'elle y soit refusée. Sinon verifierLieu (charger.js) garde le bloc du lot C2 du J3 tel quel
+ * (règle 8 du § 8 et § 4.2 du cahier du J4 : un appel d'une ligne quand acte ≥ 3 ; correction après contre-épreuve,
+ * contre-l11-1a.md, D2).
+ */
+export function relevesActes34(d) {
+  if ((d.acte ?? 0) >= 3) return true;
+  return Array.isArray(d.gisements) && d.gisements.some(g => g !== null && typeof g === 'object' && (g.nature !== undefined || g.k !== undefined));
+}
 
 export function verifierLieuActes34(d) {
   const acte = d.acte ?? 0;

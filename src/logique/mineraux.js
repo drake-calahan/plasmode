@@ -93,11 +93,13 @@ export function masquerM(monde, org, k, n, nE) {
   for (let e = 0; e < nE; e++) {
     const a = ea[e], b = eb[e], g = eg[e];
     egS[e] = g;
-    // la direction de l'arête (est, sud, sud-est, sud-ouest : monde.js, voisin) donne son D, rangé à la cellule d'où elle
-    // part (celle de a, ou celle de b quand l'arête va de b vers a)
-    let i = liste[a], dj = liste[b] - i;
-    if (dj !== voisin[0] && dj !== voisin[2] && dj !== voisin[4] && dj !== voisin[6]) { i = liste[b]; dj = -dj; }
-    let d = 0; while (d < 3 && voisin[2 * d] !== dj) d++;
+    // la direction de l'arête (est, sud, sud-est, sud-ouest : monde.js, voisin) donne son D, rangé à la cellule de a d'où
+    // elle part : le transport (transporterOrganisme, étape 1) ne range que des arêtes de a vers une voisine plus loin
+    // dans la maille ; une autre arête est refusée (correction après contre-épreuve, contre-l11-1a.md, m3 ; forme d'avant :
+    // une branche qui lisait aussi une arête « de b vers a », jamais prise, en partant de la cellule de b)
+    const i = liste[a], dj = liste[b] - i;
+    let d = 0; while (d < 4 && voisin[2 * d] !== dj) d++;
+    if (d === 4) throw new Error(`masquerM : arête ${e} de ${i} vers ${liste[b]} (vers l'est, le sud, le sud-est ou le sud-ouest attendu)`);
     const porte = D[4 * i + d] >= SEUIL_D_M, gM = porte ? g : 0;
     eg[e] = gM; sg[a] += gM; sg[b] += gM;
     if (!porte) continue;

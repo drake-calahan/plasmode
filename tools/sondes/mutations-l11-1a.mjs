@@ -2,7 +2,8 @@
 // mutations-l25.mjs et jugées par le juge commun (décision 120 h du J3) : les mutations nommées dans les en-têtes des
 // essais écrits à cette tâche — le troisième nutriment M sur les arêtes de D ≥ 100 et la calcite (J4-01 a à e,
 // tests/j4-mineraux.test.mjs), la matière exacte à K = 3 (J4-11, tests/j4-matiere.test.mjs), siteMur en base 16
-// (décision 2, tests/j4-site-mur.test.mjs), le champ 60 (tests/j4-trame.test.mjs).
+// (décision 2, tests/j4-site-mur.test.mjs), le champ 60 (tests/j4-trame.test.mjs) ; M1 et M10 aussi sur le recalcul des
+// lignes à K = 3 (tests/lignes.test.mjs) ; M14 à M17, les corrections après contre-épreuve (docs/v2/j4/contre-l11-1a.md).
 //
 // Usage : node tools/sondes/mutations-l11-1a.mjs <copie> [--json] [--seules=M1,M2,…]
 //         node tools/sondes/mutations-l11-1a.mjs <dépôt> --verifier [--json]
@@ -20,17 +21,26 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const essais = (fichier, motif) => [`--test-name-pattern=${motif}`, fichier];
+// plusieurs essais en un : les motifs, puis les fichiers (node --test applique chaque motif à chaque fichier)
+const et = (...e) => [...e.flatMap(x => x.filter(a => a.startsWith('--'))), ...e.flatMap(x => x.filter(a => !a.startsWith('--')))];
+// (correction après contre-épreuve, docs/v2/j4/contre-l11-1a.md, D1) le recalcul des lignes à K = 3, refondu avant le code de
+// la tâche (791f26e) : il voit la répartition de M dans chaque corps de E_M, et prend M1 et M10 (« org 2 : sorties
+// réduites », « phi … recalculé … » au tic 872) ; forme d'avant : M1 jugée sur A seul, M10 sur J4-11 seul, toutes deux
+// données pour survivantes
+const LIGNES_K3 = essais('tests/lignes.test.mjs', 'J1-04a : 600 s, 3 organismes, K = 3');
 const MINERAUX = m => essais('tests/j4-mineraux.test.mjs', m);
 const A = MINERAUX('J4-01 \\(a\\) : une arête de D < 100'), A_SEUIL = MINERAUX('J4-01 \\(a\\) : le seuil est compris');
 const B = MINERAUX('J4-01 \\(b\\)'), C = MINERAUX('J4-01 \\(c\\)'), D = MINERAUX('J4-01 \\(d\\)'), E = MINERAUX('J4-01 \\(e\\) : verifierLieu');
 const SITE_MUR = essais('tests/j4-site-mur.test.mjs', 'codeur et décodeur');
 const CHAMP_60 = essais('tests/j4-trame.test.mjs', 'champ 60');
 const MINERAUX_JS = 'src/logique/mineraux.js';
-const M10_ESSAIS = essais('tests/j4-matiere.test.mjs', 'J4-11');
+const M10_ESSAIS = et(essais('tests/j4-matiere.test.mjs', 'J4-11'), LIGNES_K3);
+const DEUX = MINERAUX('J4-01 \\(b\\), deux organismes'), UN_TIC = MINERAUX('J4-01, état : un instantané pris un tic avant');
+const ARETE = MINERAUX('J4-01 \\(a\\), masque'), ACTE2 = MINERAUX('J4-01 \\(e\\), acte II');
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['M1', 'le masque de M retiré du transport (toute arête conduit M)', MINERAUX_JS,
-    'gM = porte ? g : 0;', 'gM = g;', A],
+    'gM = porte ? g : 0;', 'gM = g;', et(A, LIGNES_K3)],
   ['M2', 'le masque de M retiré des veines (le flux de M de toute arête)', 'src/logique/veines.js',
     'fr = (c === 2 && D[e] < SEUIL_D_M ? 0 : g) * (pf[i] - pf[j])', 'fr = g * (pf[i] - pf[j])', A],
   ['M3', 'le seuil de M pris strict (D > 100)', MINERAUX_JS,
@@ -55,6 +65,15 @@ const MUTATIONS = [
     '[a2 & 15, (a2 >> 4) & 15, (a2 >> 8) & 15]', '[a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7]', SITE_MUR],
   ['M13', 'le stock de M du champ 60 sans la réserve', 'src/logique/trame-j4.js',
     'cm[j + 2] = (cap * mi + capV * vol[i]) * phi[i] + prov[i];', 'cm[j + 2] = (cap * mi + capV * vol[i]) * phi[i];', CHAMP_60],
+  // corrections après contre-épreuve (contre-l11-1a.md, m1 à m3 et D2 ; X3, X4 et X1 de la contre-épreuve pour M14 à M16)
+  ['M14', 'le tic du prélevé de la calcite non retenu (le prélevé remis à 0 à chaque organisme)', MINERAUX_JS,
+    'pris[g] = 0; S.ticPris = monde.tic; }', 'pris[g] = 0; }', DEUX],
+  ['M15', 'la remise du prélevé de la calcite après une restauration ôtée', MINERAUX_JS,
+    'apresRestauration(monde, m => { if (m.travail.mineraux !== undefined) m.travail.mineraux.ticPris = -1; });', '', UN_TIC],
+  ['M16', 'l\'assertion de masquerM ôtée (une arête retournée lue en silence)', MINERAUX_JS,
+    'if (d === 4) throw new Error(', 'if (false) throw new Error(', ARETE],
+  ['M17', 'verifierLieuActes34 appelé à tous les actes (le bloc du lot C2 du J3 sauté)', 'src/logique/lieux/charger.js',
+    'if (relevesActes34(d)) verifierLieuActes34(d); else {', 'verifierLieuActes34(d); if (false) {', ACTE2],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

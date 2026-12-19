@@ -36,7 +36,7 @@ import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
 import { verifierDepartSimule, jouerDepartSimule } from '../depart.js';
 import { exprimerGenome } from '../evolution/alleles.js';
-import { verifierLieuActes34 } from './charger-actes34.js';
+import { relevesActes34, verifierLieuActes34 } from './charger-actes34.js';
 
 /** La plus grande boîte d'un lieu, en cellules (§ 4.1 : au palier × 1, la boîte remplit le disque de l'écran). */
 export const BOITE_MAX = 132;
@@ -170,9 +170,25 @@ export function verifierLieu(d) {
   for (const g of d.gisements) if (g.sansTache !== undefined && typeof g.sansTache !== 'boolean') throw new TypeError(`lieu : sansTache du gisement ${g.numero}, un booléen`);
   // décision 63 du cahier du J3 : succession (e), un booléen
   if (d.succession !== undefined && typeof d.succession !== 'boolean') throw new TypeError('lieu : succession, un booléen');
-  // lot C2 du J3 (partie 1 § 5.1), repris au lot L11 du J4 (tâche 1a ; cahier du J4, § 4.2) : nutriments, nature et k des
-  // gisements, colonies, plafond du trésor (charger-actes34.js, qui cite la forme d'avant)
-  verifierLieuActes34(d);
+  // lot L11 du J4 (§ 4.2) : un lieu des actes III et IV, ou qui donne une clé de gisement du J4, est vérifié par charger-actes34.js
+  if (relevesActes34(d)) verifierLieuActes34(d); else {
+  // lot C2 du J3 (partie 1 § 5.1) : nutriments (1 ou 2 ; 1 par défaut) ; colonie { capacite, taux1000 } d'un gisement, des
+  // entiers positifs, à deux nutriments seulement (la colonie est un gisement de P) ; plafond [s, p] du trésor, des entiers
+  // positifs ou nuls, à l'acte II seulement (§ 2.6)
+  if (d.nutriments !== undefined && !(d.nutriments === 1 || d.nutriments === 2)) throw new RangeError(`lieu : nutriments ${d.nutriments} (1 ou 2)`);
+  for (const g of d.gisements) {
+    if (g.colonie === undefined) continue;
+    const c = g.colonie;
+    if (!c || typeof c !== 'object' || !(entier(c.capacite) && c.capacite >= 1) || !(entier(c.taux1000) && c.taux1000 >= 1))
+      throw new RangeError(`lieu : colonie du gisement ${g.numero} ${JSON.stringify(c)} ({ capacite, taux1000 }, des entiers positifs)`);
+    if (d.nutriments !== 2) throw new RangeError(`lieu : la colonie du gisement ${g.numero} est un gisement de P (nutriments: 2 attendu)`);
+  }
+  if (d.plafond !== undefined) {
+    if (!(Array.isArray(d.plafond) && d.plafond.length === 2 && d.plafond.every(v => entier(v) && v >= 0)))
+      throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} ([s, p], deux entiers positifs ou nuls)`);
+    if (d.acte !== 2) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (à l'acte II seulement)`);
+  }
+  }
   // les objectifs (types connus ; types 7 à 12 à l'acte II, avec leurs champs ; aucune notion nommée)
   if (d.objectif !== undefined && d.objectif !== null) verifierObjectif(d.objectif, 'objectif', d);
   if (d.objectifVariante !== undefined) verifierObjectif(d.objectifVariante, 'objectifVariante', d);
