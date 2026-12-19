@@ -7,12 +7,14 @@ date (§ 3.19). Rien n'y est ajouté sans décision ; chaque ligne dit d'où ell
 
 Six essais, nommés au cahier du J3 (docs/v2/j3/dette.md, § 1) et reconduits par la consigne du J4 : ce sont les seuls
 échecs permis de `npm test`, avec au plus un échec intermittent d'allocation R2 (§ 1.1). Un échec se reconnaît à son nom,
-pas à son numéro (les numéros glissent quand des essais s'ajoutent).
+pas à son numéro (les numéros glissent quand des essais s'ajoutent). Les deux essais de contournement de coupe sont dans
+tests/coupe.test.mjs (`grep -ln "une coupe de tronc est contournée" tests/*.mjs`), non dans tests/emergence.test.mjs
+comme l'écrit la table du J3 (docs/v2/j3/dette.md, l. 21 et 22, laissée telle quelle : fichier de j3).
 
 | Essai | Fichier | Décision d'origine | Cause écrite (dette du J3) | Échéance |
 |---|---|---|---|---|
-| émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) | tests/emergence.test.mjs | 64 (d) du J2 | propriété d'émergence comparée au prototype graine par graine ; régression du pavage centré (décision 64 du J2) | au directeur (Z1 du J3 : levée ou arrêtée) |
-| émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) | tests/emergence.test.mjs | 31 (a) du J2 | dette du J1 reprise sous les règles du J2, non levée | idem |
+| émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) | tests/coupe.test.mjs | 64 (d) du J2 | propriété d'émergence comparée au prototype graine par graine ; régression du pavage centré (décision 64 du J2) | au directeur (Z1 du J3 : levée ou arrêtée) |
+| émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) | tests/coupe.test.mjs | 31 (a) du J2 | dette du J1 reprise sous les règles du J2, non levée | idem |
 | émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype | tests/emergence.test.mjs | 64 (d) du J2 | propriété d'émergence comparée au prototype ; régression du pavage centré | idem |
 | émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche … (graines 1 à 5) | tests/emergence.test.mjs | 31 (b) du J2 | dette du J1, non levée | idem |
 | émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche … (graines 1 à 20) | tests/emergence.test.mjs | 31 (c) du J2 | dette du J1, non levée | idem |
