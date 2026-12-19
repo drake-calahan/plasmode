@@ -656,3 +656,87 @@ test('J3-13 (c) : src/logique/** et src/jeu/fil-logique.js, avec ce qu\'ils impo
   const interdits = modules.filter(m => (m.startsWith('src/interface/') && m !== LECTEUR) || m.startsWith('src/peau/') || m === 'src/jeu/principal.js' || m === 'src/jeu/page.js');
   assert.deepEqual(interdits, []);
 });
+
+// ---- Ajouts du J4 (cahier du J4, § 2.6, J4-61 (b), lot K4 ; § 3.5.4) ----
+// L'essai de frontière s'étend aux fichiers neufs de src/interface/ : aucun d'eux n'importe de src/logique/ autre chose que
+// trame-format.js (ni rien de src/jeu/), ne nomme mondeDe, ni n'importe par un chemin calculé. Les fichiers neufs sont ceux
+// que nomme le § 3.5.4 (FICHIERS_INTERFACE_J4, lus dès qu'ils existent) et tout fichier de src/interface/ ajouté depuis
+// v2 = 61ab479 (lu dans git, suivi ou non). L'essai « le dépôt » d'avant reste en vigueur, plus étroit : hors du lecteur,
+// aucun module de src/interface/ n'importe trame-format.js lui-même ; il passe par lecteur-trame.js.
+// Mutations : un fichier neuf qui importe src/logique/monde.js ; un qui importe src/jeu/partie.js ; un qui importe
+// trame-format.js (accepté par la règle J4-61 b, refusé par l'essai d'avant hors du lecteur).
+const BASE_J4 = '61ab479';
+const FICHIERS_INTERFACE_J4 = ['src/interface/ecran-j4.js', 'src/interface/lentilles-j4.js', 'src/interface/editeur-reflexe.js',
+  'src/interface/rencontres-j4.js', 'src/interface/automates/politiques-ecran-actes34.js', 'src/interface/textes/acte3.js',
+  'src/interface/textes/acte4.js',
+  ...['noir', 'leviathan', 'grandbac', 'couvercle', 'siphon', 'reserve', 'murs'].map(l => `src/interface/automates/politique-${l}.js`)];
+
+// Les manquements de la règle J4-61 (b) sur une liste de modules [{ chemin, source }] : « chemin:ligne — regle : détail ».
+function verifierFrontiereJ4(fichiers) {
+  const sortie = [];
+  for (const { chemin, source } of fichiers) {
+    let a;
+    try { a = analyser(source); } catch (e) { sortie.push(`${chemin}:${e.ligne ?? 0} — illisible : ${e.message}`); continue; }
+    for (const im of a.imports) {
+      const cible = resoudre(chemin, im.specifiant);
+      if (cible === null) continue;
+      if (sous(cible, 'src/jeu')) sortie.push(`${chemin}:${im.ligne} — import : ${cible} (src/jeu/)`);
+      else if (sous(cible, 'src/logique') && cible.toLowerCase() !== FORMAT) sortie.push(`${chemin}:${im.ligne} — import : ${cible} (src/logique/ hors trame-format.js)`);
+    }
+    for (const ligne of a.nonLitteraux) sortie.push(`${chemin}:${ligne} — dynamique : chemin calculé`);
+    for (const ligne of a.introuvables) sortie.push(`${chemin}:${ligne} — illisible : import sans chemin lisible`);
+    for (const ligne of a.mondeDe) sortie.push(`${chemin}:${ligne} — mondeDe`);
+  }
+  return sortie;
+}
+
+// Les fichiers de src/interface/ ajoutés depuis BASE_J4 : suivis (git diff --diff-filter=A) et non suivis.
+async function ajoutesDepuisJ4() {
+  const { execFileSync } = await import('node:child_process');
+  const git = args => execFileSync('git', args, { cwd: RACINE, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const suivis = git(['diff', '--name-only', '--diff-filter=A', BASE_J4, '--', 'src/interface']);
+  const nonSuivis = git(['ls-files', '--others', '--exclude-standard', '--', 'src/interface']);
+  return [...new Set([...suivis, ...nonSuivis])].filter(c => /\.[mc]?js$/.test(c) && existsSync(join(RACINE, c))).sort();
+}
+
+test('J4-61 (b) : la règle des fichiers neufs, sur des sources écrites ici', () => {
+  const f = (chemin, source) => ({ chemin, source });
+  assert.deepEqual(verifierFrontiereJ4([f('src/interface/ecran-j4.js', "import { CHAMPS } from '../logique/trame-format.js';\nimport { lireTrame } from './lecteur-trame.js';")]), []);
+  assert.deepEqual(verifierFrontiereJ4([f('src/interface/ecran-j4.js', "import { creerMonde } from '../logique/monde.js';")]),
+    ['src/interface/ecran-j4.js:1 — import : src/logique/monde.js (src/logique/ hors trame-format.js)']);
+  assert.deepEqual(verifierFrontiereJ4([f('src/interface/automates/politique-noir.js', "\nexport * from '../../jeu/partie.js';")]),
+    ['src/interface/automates/politique-noir.js:2 — import : src/jeu/partie.js (src/jeu/)']);
+  assert.deepEqual(verifierFrontiereJ4([f('src/interface/lentilles-j4.js', "const m = await import(chemin);\nconst x = mondeDe;")]),
+    ['src/interface/lentilles-j4.js:1 — dynamique : chemin calculé', 'src/interface/lentilles-j4.js:2 — mondeDe']);
+  assert.deepEqual(verifierFrontiereJ4([f('src/interface/textes/acte3.js', "// import '../logique/monde.js'\nexport const T = 'import \"../../jeu/x.js\"';")]), []);
+});
+
+test('J4-61 (b) : le dépôt : les fichiers neufs de src/interface/ (§ 3.5.4, et tout ajout depuis 61ab479) n\'importent de src/logique/ que trame-format.js, et rien de src/jeu/', async (t) => {
+  const ajoutes = await ajoutesDepuisJ4();
+  const nommes = FICHIERS_INTERFACE_J4.filter(c => existsSync(join(RACINE, c)));
+  const chemins = [...new Set([...nommes, ...ajoutes])].sort();
+  t.diagnostic(`${chemins.length} fichiers neufs lus : ${chemins.join(', ') || 'aucun'} ; à venir : ${FICHIERS_INTERFACE_J4.filter(c => !nommes.includes(c)).join(', ')}`);
+  const fichiers = chemins.map(chemin => ({ chemin, source: readFileSync(join(RACINE, chemin), 'utf8') }));
+  assert.deepEqual(verifierFrontiereJ4(fichiers), []);
+});
+
+// J4-61 (b) et § 7.1 (la livraison d'un lieu) : chaque lieu livré au registre docs/v2/j4/livraisons.json a sa politique,
+// src/interface/automates/politique-<lieu>.js, qui tient la règle des fichiers neufs, ne lit ni src/logique/ ni src/jeu/
+// (le lecteur de la trame et vue-ecran.js lui suffisent, comme J3-81 a) et déclare LU. Au lot K4, aucun lieu n'est livré :
+// l'essai tient le registre lui-même (présent, de la forme de tools/verif-j4.mjs).
+test('J4-61 (b) : la politique de chaque lieu livré des actes III et IV (docs/v2/j4/livraisons.json) n\'importe rien de src/logique/ ni de src/jeu/, et déclare LU', async () => {
+  const { lireLivraisonsJ4, LIEUX_J4 } = await import('../tools/verif-j4.mjs');
+  const livres = lireLivraisonsJ4();
+  assert.ok(Array.isArray(livres), 'docs/v2/j4/livraisons.json se lit');
+  for (const { lieu } of livres) {
+    assert.ok(LIEUX_J4.some(l => l.lieu === lieu), `${lieu} : lieu inconnu de LIEUX_J4`);
+    const chemin = `src/interface/automates/politique-${lieu}.js`;
+    assert.ok(existsSync(join(RACINE, chemin)), chemin);
+    const source = readFileSync(join(RACINE, chemin), 'utf8'), a = analyser(source);
+    const interdits = a.imports.map(im => resoudre(chemin, im.specifiant)).filter(c => c !== null && ['src/logique', 'src/jeu'].some(d => sous(c, d)));
+    assert.deepEqual(interdits, [], `${chemin} importe de la logique ou du jeu`);
+    assert.deepEqual(verifierFrontiereJ4([{ chemin, source }]), []);
+    const m = await import(pathToFileURL(join(RACINE, chemin)).href);
+    assert.ok(Array.isArray(m.LU) && m.LU.length >= 1, `${chemin} : LU`);
+  }
+});
