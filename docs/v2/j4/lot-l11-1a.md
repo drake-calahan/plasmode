@@ -193,3 +193,10 @@ sous `nice -n 19`.
 - `node tools/verif-j4.mjs --taches` (ligne L11-1a corrigée) : ok, aucune violation ; une attente, la contre-épreuve de
   L11-1a (« non tenu »), que la prochaine contre-épreuve lèvera.
 - Essais touchés (j4-mineraux, outils-diagnostic, lignes, j4-matiere, lieux-acte2) après le code : 126 sur 126.
+- Suite complète à a7c4bb6 (`nice -n 19 node --test --test-concurrency=2 --test-reporter=tap "tests/**/*.test.mjs"`, la
+  commande de `npm test` à deux fichiers à la fois) : `# tests 2577`, `# pass 2571`, `# fail 6`, 0 annulé, sauté ou todo ;
+  2 319 s sous charge. Les six échecs sont la dette nommée : 526 et 527 (coupe de tronc contournée, vraie boucle,
+  tests/coupe.test.mjs), 646 (exploration clairsemée), 648 et 649 (les deux famines du tiers lointain,
+  tests/emergence.test.mjs), 2382 (« trésor : à deux nutriments … base de non-régression prise à 05807ab »,
+  tests/tresor.test.mjs) ; aucun intermittent R2. Chacun rejoué seul (`--test-name-pattern`) : chacun échoue de nouveau.
+  2 577 = 2 572 de la tâche + 5 essais de cette correction (quatre dans j4-mineraux, un dans outils-diagnostic).
