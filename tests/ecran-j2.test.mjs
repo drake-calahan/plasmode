@@ -474,3 +474,38 @@ test('décision 122 (c) : principal.js relit la trame après le choix de carte d
     'après decider (le Scripté choisit, la trame se republie), prendre() relit la trame');
   assert.ok(corps.indexOf('prendre(); }') < corps.indexOf('controle.trame(vue)'), 'relue avant que le contrôle la lise');
 });
+
+// Décision 144 (d) (lot L3, tâche 4) : l'écran des deux cartes que la séance rend désormais (page.js) — la carte « Fin de
+// l'acte I » montre [Continuer] (vers Carmin, quand il est livré à l'écran) avant [Rejouer l'acte], seulement si la carte
+// l'offre ; la carte de fin d'un lieu « à suivre » (`aSuivre`) dit « À suivre » (A_SUIVRE, textes/acte2.js) et n'offre
+// que [Rejouer]. Mutations : [Continuer] toujours montré, ou jamais ; la ligne « à suivre » ôtée.
+test('décision 144 (d) : la carte « Fin de l\'acte I » montre [Continuer] quand la séance l\'offre ; la carte de fin « à suivre » le dit', async () => {
+  const { chercher, role } = await import('./aides/dom.mjs');
+  const { carteFinLieuModele } = await import('../src/interface/ecran-j2.js');
+  const T = await import('../src/interface/textes/acte2.js');
+  assert.equal(typeof T.A_SUIVRE, 'string');
+  assert.ok(T.A_SUIVRE.length > 0);
+  const nomme = (racine, n) => chercher(racine, e => e.getAttribute('data-nom') === n);
+  for (const [boutons, attendu] of [[['continuer', 'rejouerActe'], 1], [['rejouerActe'], 0]]) {
+    const document = creerDocument(), controle = { bouton: () => true }, rappels = [];
+    const hud = creerHud({ document, racine: document.body, controle });
+    const ecran = creerEcranJ2({ document, hud: hud.racine, controle, actions: { continuer: () => rappels.push('continuer'), rejouerActe: () => rappels.push('rejouerActe') } });
+    hud.disposer(823, 707); ecran.disposer(823, 707);
+    ecran.finActe({ genre: 'acte', sort: 'sans', profil: [300, 100, 200, 250, 100, 50], locus: null, allele: null, boutons });
+    const carte = role(document.body, 'fin-acte');
+    assert.equal(nomme(carte, 'continuer').length, attendu, `boutons ${boutons.join(', ')}`);
+    assert.equal(nomme(carte, 'rejouerActe').length, 1, '[Rejouer l\'acte] reste');
+    if (attendu) { nomme(carte, 'continuer')[0].declencher('click'); assert.deepEqual(rappels, ['continuer']); }
+  }
+  // la carte « à suivre » : la ligne A_SUIVRE, après celles d'avant ; sans aSuivre, les lignes d'avant seules
+  const R = 4, base = { genre: 'lieu', victoire: true, cause: 'objectif', tic: 6000, pic: 300, rang: R, boutons: ['rejouer'] };
+  const avant = carteFinLieuModele(base).lignes;
+  assert.deepEqual(carteFinLieuModele({ ...base, aSuivre: false }).lignes, avant);
+  assert.deepEqual(carteFinLieuModele({ ...base, aSuivre: true }).lignes, [...avant, T.A_SUIVRE]);
+  const { document, ecran } = page(823, 707);
+  ecran.fin({ ...base, aSuivre: true });
+  const fin = role(document.body, 'fin-j2');
+  assert.ok(chercher(fin, e => e.textContent === T.A_SUIVRE).length >= 1, 'la ligne « à suivre » sur la carte');
+  assert.equal(nomme(fin, 'continuer').length, 0);
+  assert.equal(nomme(fin, 'rejouer').length, 1);
+});

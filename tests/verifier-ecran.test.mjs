@@ -194,3 +194,32 @@ test('J3-100 (118 a) : `npm run verifier-ecran` rend 0 au Dédale (graine 1, dur
   assert.match(r.stdout, /ouvertes et non portées par le Scripté de leur lieu \(jugées en Z1\) : retenue, vouer, fermer, ouvrir, troc, accepter, tribut, pacte, fusionner, ambition/);
   assert.match(r.stdout, /tous les seuils tiennent/);
 });
+
+// Lot L3, tâche 4 (J3-100 pour Carmin, avant sa livraison) : POLITIQUES_ECRAN_ACTE2 porte la politique écran de Carmin.
+// Carmin n'est pas livré (lot-l3-3.md : J3-64 0/10, J3-70 0/19) : `npm run verifier-ecran` le dit « pas encore livré » et
+// ne le joue pas. Posé livré (comme la sonde tools/sondes/carmin-ecran-l34.mjs), sa partie de la graine 1, 650 tics, est
+// jouée par gestes : la Retenue (décidée au tic 599, mesuré au lot) est soumise par controle.js et jouée par gestes,
+// aucune commande n'est directe, aucun refus « notion fermée » ; ce que le Scripté porte de COMMANDES_ACTE2 : la Retenue et
+// le vœu. Le Remplacer décidé avec un jeton libre n'a pas de geste (lot-l3-4.md, au directeur) : ce seuil n'est pas jugé
+// ici. Mutations : la politique de Carmin ôtée de POLITIQUES_ECRAN_ACTE2 ; le geste de la Retenue ôté de jouerJ2.
+test('J3-100 (L3-4) : la politique écran de Carmin — non livré, il n\'est pas joué ; posé livré, la Retenue est soumise par gestes, sans commande directe ni refus « notion fermée »', async () => {
+  const V = await import('../tools/verifier-ecran.mjs');
+  assert.equal(typeof V.POLITIQUES_ECRAN_ACTE2.carmin, 'function', 'POLITIQUES_ECRAN_ACTE2.carmin');
+  const { lieuLivre } = await import('../tools/arene-acte2.mjs');
+  assert.equal(lieuLivre('carmin'), false, 'Carmin n\'est pas livré (lot-l3-3.md)');
+  const nonLivre = verifierLieux({ lieux: ['carmin'], charger: () => { throw new Error('Carmin non livré : pas de partie'); }, duree: 5, substitut: null });
+  assert.deepEqual(nonLivre.parties, []);
+  assert.deepEqual(nonLivre.lignes, [{ lieu: 'carmin', livre: false, lot: 'L3' }]);
+  const r = verifierLieux({ lieux: ['carmin'], livre: () => true, duree: 650, substitut: null });
+  assert.equal(r.parties.length, 1);
+  const p = r.parties[0];
+  assert.equal(p.nom, 'carmin');
+  assert.deepEqual(p.portees, ['retenue', 'vouer'], 'de COMMANDES_ACTE2, le Scripté de Carmin porte la Retenue et le vœu');
+  assert.ok((p.soumises.retenue ?? 0) >= 1, `retenue soumise : ${JSON.stringify(p.soumises)}`);
+  assert.equal(p.soumises.retenue, p.jouees.retenue, 'chaque Retenue soumise est jouée par gestes');
+  assert.equal(p.commandes.retenue, p.soumises.retenue);
+  assert.equal(p.directes, 0, 'aucune commande directe');
+  assert.equal(p.refus.notion, 0, 'aucun refus « notion fermée »');
+  assert.equal(p.soumises.regler, p.jouees.regler, 'le réglage de la Garde, par le bouton Pouls');
+  assert.equal(typeof p.manquesTypes, 'object', 'les décisions manquées, par type');
+});

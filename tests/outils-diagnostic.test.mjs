@@ -2250,3 +2250,44 @@ test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) ne compte le repu
   assert.deepEqual([repuDuTic(H, 0), repuDuTic(H, 1)], [0, 1]);
   assert.deepEqual([repuDuTic([{ provisoire: 0, repu: [1, 0] }, provisoireRepu], 0), repuDuTic([{ provisoire: 0, repu: [1, 0] }], 1)], [1, 0]);
 });
+
+// Lot L3, tâche 4 du J3 (Carmin, politique écran ; décision 144 d ; décisions 78 f et 86 j) : les mutations du lot
+// (tools/sondes/mutations-l34.mjs) et la sonde dont lot-l3-4.md cite les chiffres (tools/sondes/carmin-ecran-l34.mjs : la
+// politique écran de Carmin jouée par gestes, Carmin posé livré, et son ombre — les décisions qu'elle prend sur observer()
+// seul, comparées à celles du Scripté). Hors réseau : --verifier compte chaque motif (1 attendu), sans rien muter ; la
+// sonde joue la graine 1 sur 300 tics. Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée
+// de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; la sonde qui ne rend plus sa partie, ses
+// manquées par type ou son résumé.
+test('fumée : tools/sondes/mutations-l34.mjs (lot L3, tâche 4) porte L1, L2, C1, E1, V1 à V4, N1, P1, G1, F1, S1 à S4 et A1, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l34.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['L1', 'L2', 'C1', 'E1', 'V1', 'V2', 'V3', 'V4', 'N1', 'P1', 'G1', 'F1', 'S1', 'S2', 'S3', 'S4', 'A1']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois dans ${x.fichier}`);
+    assert.equal(x.compile, true, `${x.nom} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l34.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l34.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l34.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
+});
+
+test('fumée : tools/sondes/carmin-ecran-l34.mjs (lot L3, tâche 4) joue la politique écran de Carmin par gestes et son ombre sur une graine, et rend une ligne par graine et un résumé', { timeout: 180000 }, () => {
+  const r = noeud(['tools/sondes/carmin-ecran-l34.mjs', '--graines', '1-1', '--duree', '300', '--json'], { timeout: 170000 });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.equal(l.length, 2, r.stdout);
+  const [p, { resume }] = l;
+  assert.equal(p.graine, 1);
+  for (const c of ['gagne', 'issue', 'avancement', 'soumises', 'jouees', 'manques', 'manquesTypes', 'refus', 'directes', 'manquements', 'ms']) assert.ok(c in p.ecran, `ecran.${c}`);
+  for (const c of ['issue', 'decisions', 'ombre', 'ecarts', 'premierEcart', 'ms']) assert.ok(c in p.ombre, `ombre.${c}`);
+  assert.ok(p.ombre.decisions >= 1 && p.ombre.ecarts === 0, JSON.stringify(p.ombre));
+  assert.equal(p.ecran.directes, 0);
+  for (const c of ['graines', 'options', 'gagnees', 'refusNotion', 'directes', 'manquesTypes', 'retenue', 'seuilsTenus', 'ecartsOmbre', 'decisionsOmbre', 'issuesScripte']) assert.ok(c in resume, `resume.${c}`);
+  assert.equal(noeud(['tools/sondes/carmin-ecran-l34.mjs', '--graines', '0-1']).status, 2);
+  assert.equal(noeud(['tools/sondes/carmin-ecran-l34.mjs', '--inconnu']).status, 2);
+  assert.equal(noeud(['tools/sondes/carmin-ecran-l34.mjs', '--duree', '0']).status, 2);
+  assert.equal(noeud(['tools/sondes/carmin-ecran-l34.mjs', '--options', '{non']).status, 2);
+});

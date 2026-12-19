@@ -519,6 +519,28 @@ test('J3-81 (a) : la politique de chaque lieu livré de l\'acte II n\'importe ri
   }
 });
 
+// Lot L3, tâche 4 (J3-81 a, mesuré sur Carmin avant sa livraison) : chaque lieu de l'acte II qui a sa politique écran
+// (LIEUX_ECRAN_ACTE2 de politiques-ecran.js), livré ou non, tient la même frontière que les lieux livrés de l'essai
+// ci-dessus — Carmin compris (lot L3, tâche 4 : sa politique écran est écrite, le lieu n'est pas livré, lot-l3-3.md). La
+// vue observée (vue-observee.js), qui refait la vue du Scripté d'observer() seul, la tient aussi. Mutations : un import de
+// src/logique/ dans politique-carmin.js ou vue-observee.js ; 'carmin' ôté de LIEUX_ECRAN_ACTE2.
+test('J3-81 (a) : la politique de chaque lieu de l\'acte II qui a sa politique écran, livré ou non, n\'importe rien de src/logique/ ni de src/jeu/ et déclare LU ; Carmin en est', async () => {
+  const { LIEUX_ECRAN_ACTE2 } = await import('../src/interface/automates/politiques-ecran.js');
+  assert.ok(LIEUX_ECRAN_ACTE2.includes('carmin'), `LIEUX_ECRAN_ACTE2 : ${LIEUX_ECRAN_ACTE2.join(', ')}`);
+  for (const chemin of [...LIEUX_ECRAN_ACTE2.map(l => `src/interface/automates/politique-${l}.js`), 'src/interface/automates/vue-observee.js', 'src/interface/automates/politiques-ecran.js']) {
+    assert.ok(existsSync(join(RACINE, chemin)), chemin);
+    const source = readFileSync(join(RACINE, chemin), 'utf8'), a = analyser(source);
+    assert.deepEqual(a.nonLitteraux, [], `${chemin} : import au chemin calculé`);
+    const interdits = a.imports.map(im => resoudre(chemin, im.specifiant)).filter(c => c !== null && ['src/logique', 'src/jeu'].some(d => (c + '/').startsWith(d + '/')));
+    assert.deepEqual(interdits, [], `${chemin} importe de la logique ou du jeu`);
+    assert.deepEqual(verifierFrontiere([{ chemin, source }]).map(v => `${v.chemin}:${v.ligne} — ${v.regle} : ${v.detail}`), []);
+    if (chemin.includes('/politique-')) {
+      const m = await import(pathToFileURL(join(RACINE, chemin)).href);
+      assert.ok(Array.isArray(m.LU) && m.LU.length >= 1, `${chemin} : LU`);
+    }
+  }
+});
+
 // Les souches du § 3.11 : chaque fichier neuf exporte ses noms, au corps neutre. [fichier, nom, essai(m, module) → vrai]
 const SOUCHES = [
   ['src/logique/contact.js', ['installerContacts', 'etapeContacts', 'releverEpisodes']],

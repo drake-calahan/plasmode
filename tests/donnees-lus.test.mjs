@@ -115,3 +115,121 @@ test('J3-81 (vue observée) : trésor et plafond du cœur, cran, Curiosité et �
   for (const k of ['TB_CRAN', 'TB_CURIOSITE', 'TB_PHI_COEUR']) assert.equal(v.tableauBord[LT[k]], vue.tableauBord[LT[k]], k);
   for (let i = 0; i < LT.TB_LARGEUR; i++) if (![LT.TB_CRAN, LT.TB_CURIOSITE, LT.TB_PHI_COEUR].includes(i)) assert.equal(v.tableauBord[i], 0, `colonne ${i}`);
 });
+
+// Lot L3, tâche 4 (cahier du jalon 3, partie 4 § 8.1 ; J3-81, J3-90) : Carmin a sa politique écran — LIEUX_ECRAN_ACTE2
+// le nomme (l'essai J3-81 b ci-dessus prend alors sa LU), COMMANDES_CARMIN est la liste des types que son Scripté émet
+// (relue dans sa source : chaque littéral `{ type: '…'`), et COMMANDES_SCRIPTE_ACTE2 la porte (decision 118 a).
+// Mutations : 'carmin' ôté de LIEUX_ECRAN_ACTE2 ; un type ôté de COMMANDES_CARMIN.
+test('L3-4 (J3-81 b) : Carmin a sa politique écran ; COMMANDES_CARMIN est ce que son Scripté émet, sous toutes ses options', async () => {
+  const { readFileSync } = await import('node:fs');
+  const PE = await import('../src/interface/automates/politiques-ecran.js');
+  assert.ok(LIEUX_ECRAN_ACTE2.includes('carmin'), `LIEUX_ECRAN_ACTE2 : ${LIEUX_ECRAN_ACTE2.join(', ')}`);
+  const { COMMANDES_CARMIN, LU } = await import('../src/interface/automates/politique-carmin.js');
+  const source = readFileSync(new URL('../src/interface/automates/politique-carmin.js', import.meta.url), 'utf8');
+  const emis = [...new Set([...source.matchAll(/\{ type: '(\w+)'/g)].map(m => m[1]))].sort();
+  assert.ok(emis.includes('retenue') && emis.includes('vouer') && emis.includes('mordre'), emis.join(', '));
+  assert.ok(Array.isArray(COMMANDES_CARMIN) && Object.isFrozen(COMMANDES_CARMIN));
+  assert.deepEqual([...COMMANDES_CARMIN].sort(), emis, 'COMMANDES_CARMIN : les types émis');
+  assert.deepEqual(PE.COMMANDES_SCRIPTE_ACTE2.carmin, COMMANDES_CARMIN);
+  // les champs que le Scripté de Carmin lit et qu'aucun Scripté d'avant ne lisait : la Retenue (38), les sites (41), les
+  // épingles des rivales (24)
+  for (const c of [24, 38, 41]) assert.ok(LU.some(l => l.champ === c), `LU : champ ${c}`);
+  // la politique écran de Carmin se crée, avec les options de son Scripté
+  assert.equal(typeof PE.creerPolitiqueEcran('carmin').decider, 'function');
+  assert.equal(typeof PE.creerPolitiqueEcran('carmin', { cran: 0, sansCiterne: true }).decider, 'function');
+});
+
+// J3-90 pour Carmin, graine 1, la partie entière (la fin du lieu, 7 210, + 10 tics) : comme l'essai du Dédale. La partie
+// se perd (le Scripté de Carmin ne gagne aucune graine, J3-64 0/10, lot-l3-3.md) : l'ombre est jugée sur toute la partie.
+// Mesuré au lot (prototype) : 38 décisions, 0 écart ; la partie perdue au tic 7 200 (stockInsuffisant).
+// Mutations : la vue observée sans les sites (champ 41), sans les épingles des rivales (24) ou sans le cran noté (38).
+test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de LU, chaque champ de LU est lu, sa grandeur est dans observer() du même tic ; la politique écran, sur observer() seul, décide comme le Scripté', async () => {
+  const { LU } = await import('../src/interface/automates/politique-carmin.js');
+  const champsLU = new Set(LU.map(l => l.champ));
+  const lus = new Map(), vus = new Map(), ombre = new Map(), pe = creerPolitiqueEcran('carmin'), sortie = [];
+  const r = jouerScripte('carmin', { graine: 1, duree: 7220, options: { envelopper: (vue, tic) => {
+    const o = observer(vue, { j2: true });
+    vus.set(tic, o);
+    const n = pe.decider(o, sortie);
+    if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
+    return new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });
+  } } });
+  assert.notEqual(r.issue.etat, 'enCours', `la partie finit : ${JSON.stringify(r.issue)}`);
+  const vusChamps = new Set();
+  for (const [tic, cles] of lus) {
+    for (const k of cles) {
+      const c = champDe[k];
+      assert.ok(c !== undefined && champsLU.has(c), `tic ${tic} : « ${k} » (champ ${c}) lu, absent de LU`);
+      vusChamps.add(c);
+      const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
+      assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
+    }
+  }
+  assert.deepEqual([...champsLU].filter(c => !vusChamps.has(c)), [], 'chaque champ de LU est lu');
+  const vrai = new Map(r.scripte.decisions.map(d => [d.tic, JSON.stringify(d.commandes)]));
+  assert.ok(vrai.size >= 30, `${vrai.size} décisions`);
+  assert.ok([...vrai.values()].some(s => s.includes('"retenue"')) && [...vrai.values()].some(s => s.includes('"vouer"')), 'la Retenue et le vœu sont décidés');
+  for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
+});
+
+// Lot L3, tâche 4 : la vue observée refait d'observer() ce que le Scripté de Carmin lit en plus de celui du Dédale —
+// les sites (champ 41, `acte2.sites` : piste, place, vocation, état, cartes), les épingles des rivales (champ 24,
+// `rivales[].epingles` : organisme, genre, place, tic d'effet) et le cran de la Retenue (champ 38 : celui de la feuille du
+// gisement ouverte, `acte2.feuille`, sinon le dernier vu ou noté par noterRetenue, sinon −1). Sur la trame de Carmin,
+// graine 1 : au tic 2 100 (un site mûr ou voué), les colonnes lues des sites égalent celles de la trame ; la feuille du
+// gisement C1 (numéro 7) ouverte, le cran égale celui de la trame et reste vu feuille fermée ; noterRetenue le change.
+// La partie est celle du Scripté de Carmin (jouerScripte), arrêtée au tic 2 101.
+// Les épingles des rivales, sur une trame fabriquée (le raid de Carmin, genre raid, et un Appel de genre 0).
+// Mutations : les sites non recopiés ; le cran de la feuille ignoré ; noterRetenue sans effet ; le genre du raid perdu.
+test('J3-81 (vue observée), Carmin : sites et organes (41), cran de la Retenue (38) refaits d\'observer() égaux à la trame (graine 1, tic 2 100) ; noterRetenue', async () => {
+  const P = await import('../src/jeu/partie.js');
+  const { creerVueObservee } = await import('../src/interface/automates/vue-observee.js');
+  // la partie du Scripté (la Retenue de C1 posée au tic 599, la Citerne vouée au tic 1 979 : mesuré au lot)
+  const partie = jouerScripte('carmin', { graine: 1, duree: 2101 }).P;
+  const vue = LT.creerLecteur().lire(P.prendreTrame(partie).buffer);
+  const vo = creerVueObservee();
+  const v = vo.lire(observer(vue, { j2: true }));
+  // champ 41 : chaque ligne, les colonnes que le Scripté lit (et la piste −1 des lignes vides)
+  const S = vue.sitesOrgane;
+  let sites = 0;
+  for (let r = 0; r < LT.SG_LIGNES; r++) {
+    const b = r * LT.SG_LARGEUR;
+    if (S[b + LT.SG_PISTE] >= 0) sites++;
+    for (const k of ['SG_PISTE', 'SG_X', 'SG_Y', 'SG_VOCATION', 'SG_ETAT']) assert.equal(v.sitesOrgane[b + LT[k]], S[b + LT[k]], `ligne ${r}, ${k}`);
+    if (S[b + LT.SG_PISTE] >= 0) for (let k = 0; k < 3; k++) assert.equal(v.sitesOrgane[b + LT.SG_CARTES + k], S[b + LT.SG_CARTES + k], `ligne ${r}, carte ${k}`);
+  }
+  assert.ok(sites >= 1, `${sites} site(s) au tic 2 100`);
+  // champ 38 : la ligne de C1 (gisement 7 du lieu) au champ 7
+  let g = -1;
+  for (let r = 0; r < LT.GI_LIGNES; r++) if (vue.gisements[r * LT.GI_LARGEUR + LT.GI_NUMERO] === 7) g = r;
+  assert.ok(g >= 0, 'C1 révélée');
+  const cranTrame = vue.retenue[g * LT.RE_LARGEUR + LT.RE_CRAN];
+  assert.equal(cranTrame, 1, 'la Retenue posée par le Scripté (Récolter)');
+  const ligneV = () => { for (let r = 0; r < LT.GI_LIGNES; r++) if (v.gisements[r * LT.GI_LARGEUR + LT.GI_NUMERO] === 7) return r; return -1; };
+  assert.equal(v.retenue[ligneV() * LT.RE_LARGEUR + LT.RE_CRAN], -1, 'feuille jamais ouverte, rien de noté : cran inconnu');
+  vo.lire(observer(vue, { j2: true, feuille: { genre: 'gisement', numero: 7 } }));
+  assert.equal(v.retenue[ligneV() * LT.RE_LARGEUR + LT.RE_CRAN], cranTrame, 'la feuille du gisement montre le cran');
+  vo.lire(observer(vue, { j2: true }));
+  assert.equal(v.retenue[ligneV() * LT.RE_LARGEUR + LT.RE_CRAN], cranTrame, 'feuille fermée : le cran vu reste');
+  vo.noterRetenue(7, 0);
+  vo.lire(observer(vue, { j2: true }));
+  assert.equal(v.retenue[ligneV() * LT.RE_LARGEUR + LT.RE_CRAN], 0, 'le cran noté');
+});
+
+test('J3-81 (vue observée), Carmin : les épingles des rivales (24) refaites d\'observer() — organisme, genre (le raid ; un Appel au genre 0), place, tic d\'effet', async () => {
+  const { creerVueObservee } = await import('../src/interface/automates/vue-observee.js');
+  const { fabriquerTrame } = await import('./aides/fabrique-trame.mjs');
+  const carte = Array.from({ length: 40 }, (_, y) => Array.from({ length: 40 }, (_, x) => (x < 6 && y < 6 ? '1' : x > 30 && y > 30 ? '2' : '.')).join(''));
+  const T = fabriquerTrame({ carte, tic: 300, j2: {
+    souches: [[1, 1, 60, 0, 0, 0, 1, 36, 0, 0], [2, 3, 60, 0, 0, 0, 1, 81, 5000, 2000]],
+    intentionsAutres: [[2, LT.GENRES_INTENTION.raid, 20, 21, 1, 480], [2, LT.GENRES_INTENTION.appelGisement, 33, 34, 0, -1]],
+  } });
+  const vue = LT.creerLecteur().lire(T);
+  const v = creerVueObservee().lire(observer(vue, { j2: true }));
+  const A = vue.intentionsAutres, B = v.intentionsAutres;
+  for (const k of ['IA_ORG', 'IA_GENRE', 'IA_X', 'IA_Y', 'IA_T_EFFET']) assert.equal(B[LT[k]], A[LT[k]], `le raid, ${k}`);
+  assert.equal(B[LT.IA_GENRE], LT.GENRES_INTENTION.raid);
+  for (const k of ['IA_ORG', 'IA_X', 'IA_Y', 'IA_T_EFFET']) assert.equal(B[LT.IA_LARGEUR + LT[k]], A[LT.IA_LARGEUR + LT[k]], `l'Appel, ${k}`);
+  assert.equal(B[LT.IA_LARGEUR + LT.IA_GENRE], 0, 'un Appel : genre 0 (observer() ne dit que « appel »)');
+  assert.equal(B[2 * LT.IA_LARGEUR + LT.IA_ORG], LT.VIDE, 'la ligne suivante est vide');
+});
