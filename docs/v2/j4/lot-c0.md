@@ -39,7 +39,22 @@ Arbres : `/home/user/c0-base-61ab479` (`git archive 61ab479`) et `/home/user/c0-
 | Mesure | Commande (après le préfixe) | Verrou (docs/v2/j4/c0/verrou.jsonl) | Charge relevée |
 |---|---|---|---|
 | Série 1 | `node tools/cout-c0.mjs --serie --base /home/user/c0-base-61ab479 --sonde /home/user/c0-sonde-61ab479 --essais 5 --releve docs/v2/j4/c0/serie.jsonl` | attente 722 s (un `npm test` de j3 tournait), 12:48:32 à 13:03:51 UTC, 918 s | avant chaque mesure : médiane 5,78 [1,41 ; 7,17] (40 mesures) ; début 1,83, fin 5,40 |
-| Série 2, J3-105, J4-14 (a) | `bash /home/user/c0-chaine.sh` (copié en `docs/v2/j4/c0/chaine.sh` : le même `--serie` vers `serie-2.jsonl`, puis `node tools/perf.mjs --fil --scene grandCorps --K 3 --cellules 5000 --executions 5`, la même à 7 000 cellules, puis `node tools/perf.mjs --j1 --K 3 --cellules 5000 --executions 5`, chacune sous `nice -n 19`) | attente 0,01 s, 13:04:48 à 13:42:33 UTC, 2 265 s | série 2 : médiane 5,84 [3,54 ; 6,89] ; `--fil` 5 000 : 3,05 puis 1,28 ; `--fil` 7 000 : 1,28 puis 2,00 ; `--j1` : 2,00 puis 1,81 |
+| Série 2, J3-105, J4-14 (a) | `bash /home/user/c0-chaine.sh` (hors du dépôt, recopié ci-dessous : le même `--serie` vers `serie-2.jsonl`, puis `node tools/perf.mjs --fil --scene grandCorps --K 3 --cellules 5000 --executions 5`, la même à 7 000 cellules, puis `node tools/perf.mjs --j1 --K 3 --cellules 5000 --executions 5`, chacune sous `nice -n 19`) | attente 0,01 s, 13:04:48 à 13:42:33 UTC, 2 265 s | série 2 : médiane 5,84 [3,54 ; 6,89] ; `--fil` 5 000 : 3,05 puis 1,28 ; `--fil` 7 000 : 1,28 puis 2,00 ; `--j1` : 2,00 puis 1,81 |
+
+Le script du second passage (aucun script n'est commis sous `docs/`, essai « plus rien d'exécutable sous docs/ » de
+tests/outils-diagnostic.test.mjs) :
+
+```
+#!/bin/bash
+# lot C0 : seconde série entrelacée (garde de la voie 3 : charge > 3), puis J3-105 au conteneur et J4-14 (a)
+cd /home/user/plasmode-j4
+R=docs/v2/j4/c0
+echo "== série 2 $(date -u +%T)"; nice -n 19 node tools/cout-c0.mjs --serie --base /home/user/c0-base-61ab479 --sonde /home/user/c0-sonde-61ab479 --essais 5 --releve $R/serie-2.jsonl > /dev/null; echo "code $?"
+echo "== fil 5000 K3 $(date -u +%T)"; nice -n 19 node tools/perf.mjs --fil --scene grandCorps --K 3 --cellules 5000 --executions 5 > $R/fil-5000-k3.json; echo "code $?"
+echo "== fil 7000 K3 $(date -u +%T)"; nice -n 19 node tools/perf.mjs --fil --scene grandCorps --K 3 --cellules 7000 --executions 5 > $R/fil-7000-k3.json; echo "code $?"
+echo "== j1 K3 5000 $(date -u +%T)"; nice -n 19 node tools/perf.mjs --j1 --K 3 --cellules 5000 --executions 5 > $R/j1-k3-5000.json; echo "code $?"
+echo "== fin $(date -u +%T)"
+```
 
 La charge vient des essais de `j3`, relancés pendant la mesure (le verrou ne vérifie qu'au départ, § 0.5, décision 49) :
 les processus relevés sont des `node` en `ni 19` à 60 à 130 % d'un cœur. Coût du lot : environ 3 200 s de processus de
@@ -202,5 +217,18 @@ Ce que les mesures disent à côté (aucune ne remplace le substitut) :
 - `tools/cout-c0.mjs` (neuf), `tests/c0-cout.test.mjs` (neuf, 4 essais).
 - `docs/v2/j4/c0/serie.jsonl`, `serie-2.jsonl` (chaque mesure avec sa charge, puis le résumé), `fil-5000-k3.json`,
   `fil-7000-k3.json`, `j1-k3-5000.json`, `verrou.jsonl` (les deux passages du verrou : début, fin, attente, charge,
-  commande, code), `chaine.sh` (la commande du second passage).
+  commande, code).
 - `docs/v2/j4/lot-c0.md` (ce rapport), `docs/v2/j4/taches.md` (ligne C0-1), `docs/v2/j4/dette.md` (dette de C0 payée).
+
+## 8. Vérifications
+
+- `nice -n 19 npm test` sur 632aa8d (la tête après le rapport) : 2 556 essais, 2 549 passent, 7 échouent : les six de la
+  dette nommée (les deux contournements de coupe, l'exploration clairsemée, les deux famines du tiers lointain, « trésor :
+  à deux nutriments … base de non-régression prise à 05807ab ») et « fumée : tools/bilan-t4.mjs … plus rien d'exécutable
+  sous docs/ », que ce lot avait cassé en commettant `docs/v2/j4/c0/chaine.sh` ; le script est retiré du dépôt et recopié
+  au § 2, et l'essai rejoué seul passe
+  (`nice -n 19 node --test --test-name-pattern="plus rien d'exécutable" tests/outils-diagnostic.test.mjs` : 1 passe).
+  Aucun intermittent R2. Les quatre essais de `tests/c0-cout.test.mjs` passent.
+- `nice -n 19 npm run verifier` : code 0 (« vérification : 233 fichiers, syntaxe correcte »).
+- `node tools/verif-j4.mjs --taches` : ok, la contre-épreuve de C0-1 en attente ; `--codes`, `--registre`, `--livraisons` :
+  ok.
