@@ -247,7 +247,9 @@ function recalculer(av, monde, org) {
       // retenue du Lobe : trésor à 0,9 du plafond, hors famine (s ≥ sFaim), la réserve ne rend rien (φ < ψ)
       if (retientH[dansLobe] === 1 && phr * ik >= P.sFaim && phr < psi) { kr = 0; COUVERTURE.retenue++; }
       J = Math.min(J, (pv > 0 ? pv : 0) * iDt);
-      const hh = coeurDe.get(i) || 0, hK = repuH[hh] === 0 && phr > phiC ? hKH[hh] : 0;
+      // (refondu au lot L11 du J4, tâche 1b, décision 52 (c) du directeur, cahier du J4, § 0.6 : un cœur hors de V_M ne
+      // prélève pas de M ; forme d'avant, à 9e72a90, l. 250 : « const hh = coeurDe.get(i) || 0, hK = repuH[hh] === 0 && phr > phiC ? hKH[hh] : 0; »)
+      const hh = coeurDe.get(i) || 0, hK = (repuH[hh] === 0 && phr > phiC ? hKH[hh] : 0) * (estM && dansVM[a] === 0 ? 0 : 1);
       // les transferts, tirés de φ* (un terme borné retenu par le solveur est retrouvé par sa borne)
       const phn = phiE[i], phs = phn > 0 ? phn : 0, s = phs * ik;
       const brule = d0 * s * dt, epais = dT * s * dt;

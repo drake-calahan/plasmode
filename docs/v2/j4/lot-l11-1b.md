@@ -16,7 +16,8 @@ Branche `j4`, partie de bb85fb5 (seconde contre-épreuve de L11-1a). Agent : age
 | 0e7d58b | code : sol.js (rayon du lieu, tache vide), charger-actes34.js (vue, zonesCachees, chargerLieuActes34), charger.js (une ligne d'appel, LENTILLES), trame.js (une ligne) ; la tâche au registre |
 | 7c4420a | essai d'abord : fumée de la sonde (tests/outils-diagnostic.test.mjs), en-têtes de mutation |
 | 8a43cd1 | la sonde tools/sondes/mutations-l11-1b.mjs (M18 à M29) |
-| le commit de ce rapport | ce rapport, le registre |
+| f53f122 | ce rapport, le registre |
+| le commit « v2 : L11-1b, essai refondu : recalcul des lignes à K = 3 (décision 52 c) » | tests/lignes.test.mjs : le recalcul du cœur suit la décision 52 (c) (forme d'avant citée), vu échouer en CI (§ 5) |
 
 ## 2. Fait
 
@@ -94,6 +95,7 @@ Restent, dans l'ordre de la tâche :
 | fumée des sondes 1a et 1b | 3 sur 3 | `nice -n 19 node --test --test-name-pattern=mutations-l11-1 tests/outils-diagnostic.test.mjs` |
 | sonde, motifs | M18 à M29 trouvés une fois, textes mutés lisibles, code 0 ; la sonde 1a garde ses 17 motifs (code 0) | `node tools/sondes/mutations-l11-1b.mjs . --verifier` ; `node tools/sondes/mutations-l11-1a.mjs . --verifier` |
 | sonde, mutations | voir § 6 | `nice -n 19 node tools/sondes/mutations-l11-1b.mjs /home/user/l11b-copie` (copie jetable `git worktree add --detach` à 8a43cd1) |
+| CI de 9e72a90 (run 50547884860, job 155970117349) | 2 579 essais, 2 571 passent, 8 échecs : les six de la dette (526, 527, 646, 648, 649, 2384), J4-72 (a) (A4) et « J1-04a : 600 s, 3 organismes, K = 3 » de tests/lignes.test.mjs (« tic 0, org 1, k 2 : prélèvement des cœurs (cumul.coeur) compté 0, recalculé 0.3960975609756099 ») : le recalcul indépendant des lignes ne savait pas la décision 52 (c) ; refondu (le cœur hors de V_M sans puits de M, forme d'avant citée), le fichier passe, 6 sur 6 | `gh api repos/drake-calahan/plasmode/actions/jobs/155970117349/logs` ; `nice -n 19 node --test tests/lignes.test.mjs` |
 | codes du J4 | ok, aucun refus | `node tools/verif-j4.mjs --codes` |
 | vérificateur | 237 fichiers, syntaxe correcte, code 0 (8,2 s) | `nice -n 19 npm run verifier` |
 | registre | violation « contre-épreuve » de L11-1a (A4) ; L11-1b en attente de sa contre-épreuve | `node tools/verif-j4.mjs --taches` |
