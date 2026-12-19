@@ -32,7 +32,9 @@ const MUTATIONS = [
   ['M4', 'Déplacer le cœur dans l\'aide sans la notion', T, '...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))', '...Object.entries(AIDE_GESTES_ACTE_II)', TC('7')],
   ['M5', 'la page du jour 13 sans « nulle part »', T, 'ces couloirs ne mènent nulle part.', 'ces couloirs sont fermés.', TC('2')],
   ['M6', '[Continuer] offert après Le dédale', G, "boutons: victoire && suite ? ['continuer', 'rejouer'] : ['rejouer']", "boutons: victoire ? ['continuer', 'rejouer'] : ['rejouer']", TG('3')],
-  ['M7', 'le bloc du J2 au rang du Dédale', G, 'if (acteIIEcran(c.rang)) {', 'if (false) {', TG('4')],
+  // (lot L3, tâche 4 ; décision 144 d) le bloc suit les lieux livrés de la séance (`livres`) ; motif d'avant :
+  // 'if (acteIIEcran(c.rang)) {' → 'if (false) {'
+  ['M7', 'le bloc du J2 au rang du Dédale', G, 'if (ecranII(c.rang)) {', 'if (false) {', TG('4')],
   ['M8', 'la carte de titre lue au rang de LIEUX_ACTE_I', G, 'd = lieux[LIEUX_CAMPAGNE[r]] ?? {};', 'd = lieux[LIEUX_ACTE_I[r]] ?? {};', TG('2')],
   ['M9', 'le titre de coeurDepartMort oublié (« Fin datée »)', E, '?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ??', '?? ISSUES_J2[carte.cause] ??', TC('6')],
   // (lot L2-5, après contre-épreuve : m3 de contre-l2-5.md, b6617a4) la page ouverte est figée ; motif d'avant :
