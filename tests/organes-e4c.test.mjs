@@ -3,10 +3,16 @@
 // - Les deux essais manquants de contre-e4b.md : (m1) le retour à 1 des facteurs fu et absorption quand un organe cesse
 //   (étiolement, perte du tissu organe ; mutations CB3 et CB6 de contre-e4b) ; (m2) l'ordre de perteComposee, la Citerne
 //   puis l'antibiotique (mutation CB2).
+// - 100 (c) : Citerne C × 4. À l'activation, C ← 4·C et φ ← φ/4 dans ses cellules de tissu organe (contenu C·φ inchangé) ;
+//   l'inverse à l'étiolement, à la perte du tissu organe et à la mort du site. Le facteur de C est l'état déclaré
+//   `monde.facteurC` (1 ailleurs, 4 dans une cellule de Citerne active). Essais de matière exacte d'abord.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sceneDisqueNourri } from '../src/logique/scenes.js';
+import { avancer, instantane, restaurer, matiere, empreinteMonde } from '../src/logique/monde.js';
+import { mourirAuSol } from '../src/logique/corps.js';
+import { matiereOrganisme } from '../src/logique/bilan.js';
 import { poserTypeTissu, perteCellule } from '../src/logique/tissu.js';
 import { transporter } from '../src/logique/transport.js';
 import { installerAppels } from '../src/logique/appels.js';
@@ -104,4 +110,129 @@ test('J3-53 (6, ordre ; décision 100 g, m2 de contre-e4b) : sous un antibiotiqu
   for (const i of ci) assert.ok(Math.abs(perteCellule(monde, 1, i) - 3 * PERTE_CITERNE) <= 1e-15, `cellule ${i} de Citerne : ${perteCellule(monde, 1, i)}`);
   assert.ok(Math.abs(perteCellule(monde, 1, autre) - 3 * org.P.perte[1]) <= 1e-15, `cellule ordinaire : ${perteCellule(monde, 1, autre)}`);
   assert.equal(perteCellule(monde, 0, ci[0]), org.P.perte[0], 'le S inchangé');
+});
+
+// ---- 100 (c) : Citerne C × 4 ----
+
+const matieres = monde => Array.from({ length: monde.K }, (_, k) => matiere(monde, k));
+function memeMatiere(monde, M0, quoi) {
+  for (let k = 0; k < monde.K; k++) assert.ok(Math.abs(matiere(monde, k) - M0[k]) <= 1e-12 * M0[k], `${quoi}, k ${k} : matière ${matiere(monde, k)} contre ${M0[k]}`);
+}
+const phis = (monde, cel) => cel.map(i => Array.from({ length: monde.K }, (_, k) => monde.phi[k][i]));
+// une Citerne de 20 cellules de tissu organe, en construction (construit à 100 %) : elle s'active à la fin de pouls
+function citerneEnConstruction() {
+  const { monde, org } = disque(), cel = cellulesDe(monde, org, 21), ci = cel.slice(0, 20), autre = cel[20];
+  for (const i of ci) poserTypeTissu(monde, i, ORGANE);
+  const s = fabriquerSite(monde, org, { type: FOURCHE, cellules: ci, maturite: 10, vocation: 'citerne', etat: ETATS_SITE.construction });
+  return { monde, org, ci, autre, s };
+}
+
+test('J3-53 (Citerne, C × 4 ; décision 100 c) : à l\'activation, φ ← φ/4 dans ses cellules (facteurC 4), contenu et matière inchangés ; à l\'étiolement, φ ← 4·φ (facteurC 1)', () => {
+  const { monde, org, ci, autre, s } = citerneEnConstruction();
+  assert.ok(monde.facteurC instanceof Uint8Array, 'monde.facteurC, champ déclaré');
+  for (const i of [...ci, autre]) assert.equal(monde.facteurC[i], 1);
+  const M0 = matieres(monde), p0 = phis(monde, ci), pa = phis(monde, [autre]);
+  // (la matière de l'organisme que lit le bilan du pouls, bilan.js : la même avant et après)
+  matiereOrganisme(monde, org);
+  const B0 = Array.from(org.etat.bilan.matiere);
+  majSitesOrgane(monde, org);
+  matiereOrganisme(monde, org);
+  for (let k = 0; k < monde.K; k++) assert.ok(Math.abs(org.etat.bilan.matiere[k] - B0[k]) <= 1e-12 * B0[k], `k ${k} : matière du bilan ${org.etat.bilan.matiere[k]} contre ${B0[k]}`);
+  assert.equal(lireSite(org, s).etat, ETATS_SITE.actif, 'Citerne active');
+  for (const [c, i] of ci.entries()) {
+    assert.equal(monde.facteurC[i], 4, `cellule ${i} : facteurC`);
+    for (let k = 0; k < monde.K; k++) assert.equal(monde.phi[k][i] * 4, p0[c][k], `cellule ${i}, k ${k} : φ/4`);
+  }
+  assert.equal(monde.facteurC[autre], 1);
+  assert.deepEqual(phis(monde, [autre]), pa, 'hors de la Citerne, φ inchangé');
+  memeMatiere(monde, M0, 'activation');
+  // une seconde fin de pouls ne change rien (l'activation ne se rejoue pas)
+  monde.tic += 60; poserScore(org, s, 'src', 0.6); majSitesOrgane(monde, org);
+  for (const [c, i] of ci.entries()) for (let k = 0; k < monde.K; k++) assert.equal(monde.phi[k][i] * 4, p0[c][k]);
+  memeMatiere(monde, M0, 'fin de pouls suivante');
+  // étiolée : 5 pouls sous 0,3
+  for (let p = 0; p < 5; p++) { monde.tic += 60; poserScore(org, s, 'src', 0.1); majSitesOrgane(monde, org); }
+  assert.equal(lireSite(org, s).etat, ETATS_SITE.etiole, 'Citerne étiolée');
+  for (const [c, i] of ci.entries()) {
+    assert.equal(monde.facteurC[i], 1, `cellule ${i} : facteurC rendu à 1`);
+    for (let k = 0; k < monde.K; k++) assert.equal(monde.phi[k][i], p0[c][k], `cellule ${i}, k ${k} : φ rendu`);
+  }
+  memeMatiere(monde, M0, 'étiolement');
+});
+
+test('J3-53 (Citerne, C × 4, tissu perdu ; décision 100 c) : une cellule de Citerne active qui revient au tissu ordinaire reprend φ ← 4·φ et facteurC 1, matière inchangée', () => {
+  const { monde, org, ci } = citerneEnConstruction();
+  majSitesOrgane(monde, org);
+  const perdues = ci.slice(0, 5), gardees = ci.slice(5);
+  for (const i of perdues) poserTypeTissu(monde, i, 0);
+  const M0 = matieres(monde), p0 = phis(monde, ci);
+  refaireOrganes(monde);
+  for (const [c, i] of ci.entries()) {
+    const perdue = perdues.includes(i);
+    assert.equal(monde.facteurC[i], perdue ? 1 : 4, `cellule ${i}`);
+    for (let k = 0; k < monde.K; k++) assert.equal(monde.phi[k][i], perdue ? 4 * p0[c][k] : p0[c][k], `cellule ${i}, k ${k}`);
+  }
+  assert.equal(gardees.length, 15);
+  memeMatiere(monde, M0, 'tissu perdu');
+});
+
+test('J3-53 (Citerne, C × 4, mort ; décision 100 c) : une cellule de Citerne active qui meurt laisse au sol tout son contenu (4·C·φ) ; la cellule morte revient à facteurC 1', () => {
+  const { monde, org, ci } = citerneEnConstruction();
+  majSitesOrgane(monde, org);
+  const i = ci[3];
+  assert.equal(monde.facteurC[i], 4);
+  const M0 = matieres(monde);
+  mourirAuSol(monde, org, i);
+  assert.equal(monde.proprio[i], 0);
+  assert.equal(monde.facteurC[i], 1, 'cellule morte : facteurC 1');
+  memeMatiere(monde, M0, 'mort au sol');
+  refaireOrganes(monde);
+  memeMatiere(monde, M0, 'refait après la mort');
+});
+
+// (sur le disque, aucun gisement : ρ_src du site reste 0, et la Citerne s'étiole au 5e pouls, vers le tic 300 ; les 600
+// tics passent donc l'activation, l'effet et le passage de l'étiolement)
+test('J3-53 (Citerne, C × 4 ; décision 100 c) : matière exacte par nutriment sur 600 tics (activation, effet, étiolement) ; la Citerne active garde plus de stock que le même tissu sans site ; déterminisme ; instantané pris pendant l\'effet', () => {
+  // A : la Citerne activée ; B : le même tissu organe, sans site (un site en construction à 100 % s'activerait à la
+  // première fin de pouls)
+  const faire = actif => {
+    if (!actif) {
+      const { monde, org } = disque(), ci = cellulesDe(monde, org, 20);
+      for (const i of ci) poserTypeTissu(monde, i, ORGANE);
+      return { monde, org, ci };
+    }
+    const X = citerneEnConstruction();
+    majSitesOrgane(X.monde, X.org);
+    return X;
+  };
+  const A = faire(true), B = faire(false), M0 = matieres(A.monde);
+  // le stock mobile de chaque nutriment (C·φ, facteurC compris) des cellules du site, vivantes
+  const stock = (X, k) => {
+    const P = X.org.P;
+    let s = 0;
+    for (const i of X.ci) if (X.monde.proprio[i] === 1) s += X.monde.facteurC[i] * (P.capacite[k] * X.monde.m[i] + P.capaciteVeine[k] * X.monde.vol[i]) * X.monde.phi[k][i];
+    return s;
+  };
+  let photo = null;
+  for (let t = 0; t < 600; t++) {
+    avancer(A.monde); avancer(B.monde);
+    memeMatiere(A.monde, M0, `tic ${A.monde.tic}`);
+    if (t === 237) photo = JSON.stringify(instantane(A.monde));
+    if (t === 199) {
+      assert.equal(lireSite(A.org, A.s).etat, ETATS_SITE.actif, 'tic 200 : Citerne active');
+      for (let k = 0; k < A.monde.K; k++) assert.ok(stock(A, k) > 3 * stock(B, k), `tic 200, k ${k} : stock de la Citerne ${stock(A, k)} contre ${stock(B, k)} sans site`);
+    }
+  }
+  assert.equal(lireSite(A.org, A.s).etat, ETATS_SITE.etiole, 'tic 600 : Citerne étiolée (passage compris)');
+  for (const i of A.ci) assert.equal(A.monde.facteurC[i], 1);
+  const D = faire(true);
+  for (let t = 0; t < 600; t++) avancer(D.monde);
+  assert.equal(empreinteMonde(D.monde), empreinteMonde(A.monde), 'déterminisme');
+  const c = disque();
+  restaurer(c.monde, JSON.parse(photo));
+  const d = faire(true);
+  for (let t = 0; t < 238; t++) avancer(d.monde);
+  assert.equal(empreinteMonde(c.monde), empreinteMonde(d.monde), 'empreinte à la reprise');
+  for (let t = 0; t < 120; t++) { avancer(c.monde); avancer(d.monde); }
+  assert.equal(empreinteMonde(c.monde), empreinteMonde(d.monde), 'même suite');
 });

@@ -334,6 +334,10 @@ const EXCLUS = [
   // tests/rivales-instantane.test.mjs les voit passer par l'instantané (J3-38 c, décision 135 a) (liste étendue de ces deux
   // champs neufs, rien d'autre ; forme d'avant : la liste close sur champs.tPhage)
   ['travail.contactTenue', 'notion d\'après : tenue du contact de l\'acte II'], ['travail.contactPression', 'notion d\'après : pression du contact de l\'acte II'],
+  // le facteur de capacité de la Citerne (lot E4c du J3, décision 100 c) : il ne quitte 1 que dans une cellule de Citerne
+  // active, à l'acte II ; la scène est à l'acte I. tests/organes-e4c.test.mjs le voit passer à 4 et revenir à 1 (liste
+  // étendue de ce champ neuf, rien d'autre ; forme d'avant : la liste close sur travail.contactPression)
+  ['champs.facteurC', 'notion d\'après : facteur de capacité de la Citerne de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé

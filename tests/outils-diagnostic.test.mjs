@@ -849,6 +849,29 @@ test('fumée : tools/sondes/mutations-e4.mjs (lots E4 et E4b) porte M1 à M26, t
   assert.equal(noeud(['tools/sondes/mutations-e4.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
 
+// Décisions 78 (f) et 86 (j) du J3, lot E4c (décision 100 g) : le script des mutations dont lot-e4c.md cite les
+// résultats (tools/sondes/mutations-e4c.mjs, sur le modèle de mutations-e4.mjs) : CB2, CB3 et CB6 de contre-e4b.md, que
+// prennent les deux essais manquants, et C1 à C10, la Citerne C × 4 (décision 100 c). Hors réseau : --verifier compte
+// chaque motif dans les sources (1 attendu), sans rien muter. Mutations qui doivent faire échouer l'essai : le script
+// absent ; une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un usage faux
+// accepté.
+test('fumée : tools/sondes/mutations-e4c.mjs (lot E4c) porte CB2, CB3, CB6 et C1 à C10, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-e4c.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['CB2', 'CB3', 'CB6', ...Array.from({ length: 10 }, (_, k) => `C${k + 1}`)]);
+  assert.match(l[0].nom, /antibiotique/);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-e4c.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-e4c.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e4c.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e4c.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
 // Lot E4 du J3 : la sonde des scores des sites (tools/sondes/scores-e4.mjs), dont lot-e4.md cite les relevés (§ 5).
 // Fumée : 600 tics de la scène de référence à l'acte II rendent une ligne JSON de la forme attendue ; un usage faux rend 2.
 test('fumée : tools/sondes/scores-e4.mjs (lot E4) rend une ligne JSON par graine et refuse un usage faux', () => {
