@@ -17,9 +17,11 @@
 //       stock de P et de S, part en Citerne, N des colonies, portée et vitesse du front, cellules, largeur des branches,
 //       revenu par pouls ; événements du § 3.1 (J3-80) ; matière exacte ; deux parties de la même graine ont la même
 //       empreinte ;
-//   (3) les variantes du Scripté (complet, sansParade, jardinier, sansCiterne, cueillirSansCiterne) attendent la tâche 2
-//       du lot L3 (refus qui la nomme) ; une fabrique de Scripté passée par un essai est jouée, avec les options de la
-//       variante ;
+//   (2) ter (lot L3, tâche 2 ; m1 et m2 de contre-l3-1.md) le naïf sur deux rondes : revenus de P positifs, revenu et
+//       vitesse de la ronde 2 relus, événements égaux aux gisementAtteint et gisementRevele publiés (c2Revele lu sur C2) ;
+//   (3) les variantes du Scripté (complet, sansParade, jardinier, sansCiterne, cueillirSansCiterne) jouent le Scripté de
+//       tools/automates/scriptes.mjs avec leurs options (forme d'avant, tâche 1 : elles attendaient la tâche 2 du lot L3,
+//       refus qui la nommait) ; une fabrique de Scripté passée par un essai est jouée, avec les options de la variante ;
 //   (4) le verdict sur des lignes fabriquées : J3-64 (victoire au tic 7 200 sur les graines 1 à 10), J3-70 (gradient sur
 //       11 à 30), J3-71 (sansCiterne perd ≥ 18 sur 1 à 20 et son stock de P moyen à la fin ≤ 85 P ; cueillirSansCiterne
 //       perd ≥ 18) ; un critère sans ses lignes n'est pas jugé ; sans J3-64, refus ; la publication (S*, part en Citerne,
@@ -27,14 +29,17 @@
 //   (5) le levier suivant : 1 (stock insuffisant, une valeur admise), puis 2 (antibiotique dans plus de 30 % des parties),
 //       puis 3 (C2 prise dans plus de 50 % des graines), puis 4 (directeur, C2 encore prise au dernier pas), puis 5
 //       (directeur, la Citerne active après 6:00 dans plus de la moitié des parties) ; trois leviers sans succès, ou 8
-//       essais, vont au directeur ;
+//       essais, vont au directeur ; (5) ter c2Tenu lu sur C2 (finirRaid) ; (5) quater l'antibiotique et C2 prise ensemble :
+//       le levier 2 avant le 3 ;
 //   (6) la ligne de commande : --verdict (code 0 ou 1), --places, une option inconnue (code 2), la variante complet
-//       refusée tant que le Scripté manque (code 2, la tâche nommée).
+//       jouée par le Scripté (code 0, une ligne ; forme d'avant, tâche 1 : refusée tant que le Scripté manquait, code 2).
 // Mutations qui doivent faire échouer ces essais : la borne 89 lue « au moins 89 » ; 0,9 × S* lu « au plus » (≤) ; la
 // part en Citerne comptée sur facteurC > 0 ; le pas de C2 à 4 cellules ; les colonies lues sur le numéro du lieu au lieu
 // du numéro du monde ; l'ordre des leviers 1 et 2 inversé ; le levier 4 rendu comme un essai de données ; le seuil de
 // l'antibiotique lu à 50 % ; J3-71 sans la borne de 85 P ; la vitesse du front lue sur la portée entière ; trois leviers
-// sans succès qui ne vont pas au directeur (V1 à V10 et O1 de tools/sondes/mutations-l31.mjs).
+// sans succès qui ne vont pas au directeur (V1 à V10 et O1 de tools/sondes/mutations-l31.mjs) ; le signe du revenu de P
+// par pouls, porteeAvant ou rP et rS non mis à jour, c1Atteint lu sur C1 + 1, c2Tenu lu sur C1, le levier 3 avant le 2
+// (M1 à M5 de contre-l3-1.md, rejouées par tools/sondes/mutations-l32.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -158,12 +163,20 @@ test('verif-carmin (2) bis : une partie rend sa ligne (pouls, rondes, événemen
   assert.ok(Number.isFinite(a.stockFin) && a.stockFin >= 0, 'le stock compté au dernier tic joué');
 });
 
-test('verif-carmin (3) : les variantes du Scripté attendent la tâche 2 du lot L3 (refus qui la nomme) ; une fabrique passée par un essai est jouée avec les options de la variante', () => {
+// (lot L3, tâche 2) refondu : le Scripté est là. Forme d'avant (tâche 1) : « les variantes du Scripté attendent la tâche 2
+// du lot L3 (refus qui la nomme) » — assert.throws(() => jouerCarmin({ graine: 1, variante: v, duree: 10 }), e => e
+// instanceof RefusVerif && /tâche 2 du lot L3/.test(e.message), v). Aujourd'hui chaque variante joue le Scripté de
+// tools/automates/scriptes.mjs, sans refus, avec les options de la variante.
+test('verif-carmin (3) : les variantes du Scripté jouent le Scripté de scriptes.mjs (sans refus) avec leurs options ; une fabrique passée par un essai est jouée avec les options de la variante', () => {
   const options = { complet: {}, sansParade: { parade: false }, jardinier: { jardinier: true }, sansCiterne: { sansCiterne: true }, cueillirSansCiterne: { cran: 0, sansCiterne: true } };
   for (const [v, o] of Object.entries(options)) {
     assert.equal(VARIANTES[v].automate, 'scripte');
     assert.deepEqual(VARIANTES[v].options, o, v);
-    assert.throws(() => jouerCarmin({ graine: 1, variante: v, duree: 10 }), e => e instanceof RefusVerif && /tâche 2 du lot L3/.test(e.message), v);
+    const l = jouerCarmin({ graine: 1, variante: v, duree: 10 });
+    assert.equal(l.variante, v);
+    assert.equal(l.commandes.regler, 1, `${v} : le regler garde du tic 0 du Scripté`);
+    const m = VC.scripteCarmin(o).memoire;
+    assert.deepEqual([m.parade, m.jardinier, m.sansCiterne, m.cran], [o.parade !== false && !o.jardinier, !!o.jardinier, !!o.sansCiterne, o.cran ?? 1], v);
   }
   for (const v of ['naif', 'aleatoire', 'inerte', 'expert', 'novice']) assert.ok(Object.hasOwn(VARIANTES, v), v);
   const recues = [];
@@ -265,7 +278,10 @@ test('verif-carmin (5) : le levier suivant — 1 (stock insuffisant, une valeur 
   assert.match(p.raison, /8 essais/);
 });
 
-test('verif-carmin (6) : la ligne de commande — --verdict (code 0 ou 1), --places, une option inconnue (code 2), la variante complet refusée tant que le Scripté manque (code 2)', () => {
+// (lot L3, tâche 2) refondu : la dernière commande jouait la variante complet refusée tant que le Scripté manquait. Forme
+// d'avant : assert.equal(r.status, 2) ; assert.match(r.stderr, /tâche 2 du lot L3/). Aujourd'hui elle joue la partie
+// (code 0) et rend sa ligne.
+test('verif-carmin (6) : la ligne de commande — --verdict (code 0 ou 1), --places, une option inconnue (code 2), la variante complet jouée par le Scripté (code 0, une ligne)', () => {
   const d = mkdtempSync(join(tmpdir(), 'verif-carmin-'));
   try {
     const f = join(d, 'r.jsonl'), g = join(d, 'p.jsonl');
@@ -287,8 +303,9 @@ test('verif-carmin (6) : la ligne de commande — --verdict (code 0 ou 1), --pla
     r = spawnSync(process.execPath, [OUTIL, '--inconnue'], { encoding: 'utf8' });
     assert.equal(r.status, 2);
     r = spawnSync(process.execPath, [OUTIL, '--variante', 'complet', '--graines', '1-1', '--duree', '10'], { encoding: 'utf8' });
-    assert.equal(r.status, 2);
-    assert.match(r.stderr, /tâche 2 du lot L3/);
+    assert.equal(r.status, 0, r.stderr);
+    const l = JSON.parse(r.stdout.trim());
+    assert.deepEqual([l.variante, l.graine, l.tics], ['complet', 1, 10]);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
@@ -301,4 +318,57 @@ test('verif-carmin (5) bis : le levier 1 passe avant le levier 2 quand les deux 
   assert.deepEqual([p.action, p.levier, p.donnees], ['essai', '1', { quantite: 98, plafond: 3, pasC2: 0 }]);
   const p2 = prochainEssai([{ donnees: { ...DONNEES_BASE }, verdict: v }, { donnees: { ...DONNEES_BASE, quantite: 98 }, verdict: v }]);
   assert.deepEqual([p2.action, p2.levier, p2.donnees], ['essai', '2', { quantite: 98, plafond: 2, pasC2: 0 }], 'le seuil à 98 et S* 110 : le levier 1 n\'a plus de valeur, le 2 vient');
+});
+
+// (lot L3, tâche 2 ; m1 et m2 de contre-l3-1.md, avant le premier --prochain joué) une partie de deux rondes qui extrait
+// du P (le naïf, 3 610 tics, graine 1, joué par la fabrique d'un essai pour relever les événements publiés) : revenus de
+// P positifs ; le revenu de la ronde 2 est la moyenne de ses 30 pouls ; la vitesse de chaque ronde, la portée gagnée sur
+// la ronde / 3 ; c1Atteint, c2Atteint et c2Revele égaux aux premiers gisementAtteint et gisementRevele publiés pour le
+// joueur (numéros du lieu ; m1 : c2Revele lu sur C2 + 1 restait nul). Mutations qui doivent faire échouer l'essai : le
+// signe du revenu de P par pouls (M1), porteeAvant non mis à jour (M3), rP et rS non mis à jour (M3b), c1Atteint lu sur
+// C1 + 1 (M4), c2Revele lu sur C2 + 1 (m1).
+test('verif-carmin (2) ter : le naïf sur deux rondes (graine 1, 3 610 tics) — revenus de P positifs, revenu et vitesse de la ronde 2 relus ; événements égaux aux gisementAtteint et gisementRevele publiés', { timeout: 120000 }, async () => {
+  const { creerNaif } = await import('../src/jeu/automates/naif.js');
+  const publies = [];
+  const politique = () => {
+    const n = creerNaif(1);
+    return { ...n, avant: P => n.avant?.(P), apres(P, ev) { for (const e of ev) if ((e.type === 'gisementAtteint' || e.type === 'gisementRevele') && e.org === 1) publies.push(e); return n.apres(P, ev); }, get derniereDecision() { return n.derniereDecision; } };
+  };
+  const l = jouerCarmin({ graine: 1, variante: 'complet', duree: 3610, politique });
+  assert.equal(l.rondes.length, 2);
+  assert.ok(l.pouls.revenuP.every(x => x >= 0) && l.pouls.revenuP.some(x => x > 0), 'revenus de P par pouls positifs');
+  const r2 = l.pouls.revenuP.slice(30, 60).reduce((a, b) => a + b, 0) / 30;
+  assert.ok(l.rondes[1].revenuP > 0);
+  assert.ok(Math.abs(l.rondes[1].revenuP - r2) < 1e-9, `revenu de la ronde 2 ${l.rondes[1].revenuP} contre ${r2}`);
+  assert.ok(Math.abs(l.rondes[0].vitesse - (l.rondes[0].portee - l.portee0) / 3) < 1e-9);
+  assert.ok(Math.abs(l.rondes[1].vitesse - (l.rondes[1].portee - l.rondes[0].portee) / 3) < 1e-9);
+  const premier = (type, cle, n) => publies.find(e => e.type === type && e[cle] === n)?.tic ?? null;
+  assert.equal(l.evenements.c1Atteint, premier('gisementAtteint', 'numero', 7));
+  assert.equal(l.evenements.c2Atteint, premier('gisementAtteint', 'numero', 8));
+  assert.notEqual(l.evenements.c1Atteint, null, 'C1 atteinte par le naïf');
+  assert.equal(l.c2Revele, premier('gisementRevele', 'gisement', 8));
+  assert.notEqual(l.c2Revele, null, 'C2 révélée au naïf (m1 : tic 3 089)');
+});
+
+// (m2 de contre-l3-1.md) c2Tenu se lit sur C2 : finirRaid, sur une partie du Scripté où C1 seule est tenue, note c2Tenu
+// faux (et vrai sur C1 : la colonie lue est bien C2). Mutation qui doit faire échouer l'essai : c2Tenu lu sur C1 (M5).
+test('verif-carmin (5) ter : finirRaid lit c2Tenu sur C2 (une partie où seule C1 est tenue : faux)', { timeout: 120000 }, async () => {
+  const { creerPartie, avancerPartie, evenements, mondeDe } = await import('../src/jeu/partie.js');
+  const { gisementTenu } = await import('../src/logique/coeur.js');
+  const P = creerPartie(lieuCarmin(), { graine: 2 }), monde = mondeDe(P), org = monde.organismes[1], A = VC.scripteCarmin({});
+  let t = 0;
+  for (; t < 3000 && !gisementTenu(monde, org, 8); t++) { avancerPartie(P, 1); A.apres(P, evenements(P)); }
+  assert.ok(gisementTenu(monde, org, 8) && !gisementTenu(monde, org, 9), `C1 seule tenue (tic ${monde.tic})`);
+  const raids = [{ tA: 1, fin: null, sauve: null, pertes: null, c2Tenu: null }];
+  VC.finirRaid(raids, { tic: monde.tic, sauve: 0, pertes: 3 }, monde, org);
+  assert.deepEqual(raids[0], { tA: 1, fin: monde.tic, sauve: 0, pertes: 3, c2Tenu: false });
+});
+
+// (m2 de contre-l3-1.md) l'antibiotique (> 30 %) et C2 prise (> 50 %) ensemble, le stock sans manque : le levier 2 passe
+// avant le 3. Mutation qui doit faire échouer l'essai : le levier 3 avant le 2 (M2).
+test('verif-carmin (5) quater : antibiotique et C2 prise ensemble — le levier 2 vient avant le 3', () => {
+  const v = verdictCarmin(plage('complet', 1, 10, g => ({ gagne: g > 6, cause: 'plusDeCoeur', stockFin: 110, antibio: g <= 4, raid: g <= 6 ? 'pris' : 'sauve' })));
+  assert.ok(v.detail.j364.antibiotique > 0.3 && v.detail.j364.c2Prise > 0.5);
+  const p = prochainEssai([{ donnees: { ...DONNEES_BASE }, verdict: v }]);
+  assert.deepEqual([p.action, p.levier, p.donnees], ['essai', '2', { quantite: 100, plafond: 2, pasC2: 0 }]);
 });
