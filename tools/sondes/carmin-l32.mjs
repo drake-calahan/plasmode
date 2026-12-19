@@ -1,10 +1,11 @@
-// PLASMODE v2 — la sonde de Carmin du lot L3, tâche 2 du J3 (lot-l3-2.md § 4 et § 6), versée au dépôt par les décisions 78
+// PLASMODE v2 — la sonde de Carmin du lot L3, tâche 2 du J3 (lot-l3-2.md § 5 et § 6), versée au dépôt par les décisions 78
 // (f) et 86 (j) du cahier du J3 : une partie de Carmin jouée par le Scripté (src/interface/automates/politique-carmin.js,
 // par tools/automates/scriptes.mjs, comme tools/verif-carmin.mjs), relevée toutes les `pas` tics (600 par défaut) :
 // cellules du joueur et de Carmin, stock de P compté (stockCompte) et sa part en Citerne, cellules de Citerne (facteurC 4),
 // N de C1 et de C2 (populationColonie), et, pour chaque organisme (1 le joueur, 2 Carmin) et chaque colonie, le cran de
 // Retenue, la demande et la part permise du dernier pouls (org.retenueSuivi, SU_DEMANDE_DER et SU_PERMISE_DER) ; puis
-// les événements siteMur (offre de la Citerne), organeActif, organeEtiole, raidAnnonce et intervention.
+// les événements siteMur (offre de la Citerne), organeActif, organeEtiole, raidAnnonce et intervention ; du joueur aussi,
+// coeurAffame (la faim du cœur : coeur.js), delie (un corps délié du cœur, 10 cellules ou plus) et retracte (Rendre).
 // Elle lit la logique (sonde, hors de la frontière des Scriptés) et ne change rien.
 //
 // Usage : node tools/sondes/carmin-l32.mjs [--graine=1] [--duree=7210] [--pas=600] [--options='{"cran":0}'] [--json]
@@ -43,6 +44,9 @@ for (let t = 0; t < opts.duree; t++) {
     if (e.type === 'siteMur' && e.org === 1) evs.push({ tic: e.tic, type: e.type, site: e.site, citerne: OFFRE(e.cartes) });
     else if ((e.type === 'organeActif' || e.type === 'organeEtiole') && e.org === 1) evs.push({ tic: e.tic, type: e.type, site: e.site, vocation: e.vocation });
     else if (e.type === 'raidAnnonce' || e.type === 'intervention') evs.push({ tic: e.tic, type: e.type, genre: e.genre ?? null, gisement: e.gisement ?? null });
+    else if (e.type === 'coeurAffame' && e.org === 1) evs.push({ tic: e.tic, type: e.type, coeur: e.coeur, cible: e.cible });
+    else if (e.type === 'delie' && e.org === 1 && e.cellules >= 10) evs.push({ tic: e.tic, type: e.type, corps: e.corps, cellules: e.cellules });
+    else if (e.type === 'retracte' && e.org === 1) evs.push({ tic: e.tic, type: e.type, identite: e.identite ?? null });
   }
   A.apres(P, ev);
   prendrePiochePassable(P);
