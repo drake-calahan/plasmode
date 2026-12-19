@@ -315,6 +315,9 @@ export function etatMondeJ2(monde) {
     // les colonies (J3-05, cahier du jalon 3, partie 1 § 2.5 et § 5.2 ; retenue.js) : par gisement numéro, capacité K_col
     // et taux r par pouls (0 : il ne repousse pas), lysat stérile (1) ; comme sansTache, une entrée par gisement posé
     colonieK: [], colonieTaux: [], sterile: [],
+    // la nature de chaque gisement (lot L11 du J4, § 3.8.1 ; mineraux.js, NATURES : 0 ordinaire, 1 calcite), une entrée par
+    // gisement posé comme sansTache ; des 0 partout (aucune calcite) sont la valeur neutre que l'empreinte ne voit pas
+    natures: [],
     // le Front commun (J3-24, partie 2 § 2.6 et § 5.2 ; lot R5 ; rivales/front-commun.js) : actif (0 ou 1), part du joueur
     // et seuil d'entrée, calculés à la fin de chaque pouls de l'acte II ; {0, 0, 0} hors de l'acte II (valeur neutre)
     frontCommun: { actif: 0, part: 0, seuil: 0 },
@@ -490,7 +493,7 @@ export function installerEtatJ2(monde) {
   monde.etatJ2 = etatMondeJ2(monde);
   // un drapeau sansTache à 0 par gisement déjà posé (poserGisement ajoute les suivants)
   for (let g = 0; g < monde.etat.gisements.length; g++) monde.etatJ2.sansTache.push(0);
-  const parGisement = m => { const J = m.etatJ2, n = m.etat.gisements.length; for (const cle of ['sansTache', 'colonieK', 'colonieTaux', 'sterile']) { const t = J[cle]; while (t.length < n) t.push(0); } };
+  const parGisement = m => { const J = m.etatJ2, n = m.etat.gisements.length; for (const cle of ['sansTache', 'colonieK', 'colonieTaux', 'sterile', 'natures']) { const t = J[cle]; while (t.length < n) t.push(0); } };
   parGisement(monde);
   apresRestauration(monde, m => {
     m.etatJ2 = remplirJ2(etatMondeJ2(m), m.etatJ2);

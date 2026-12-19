@@ -59,6 +59,8 @@ function creerPlace(tampon, entete) {
     apercuActe: tableau(tampon, P.apercuActe),
     // champ 46 (décision 92 e, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment
     autodigestion: tableau(tampon, P.autodigestion),
+    // champs du J4 (cahier du J4, § 3.3 ; lus par nom) : 60, M des cellules (lot L11)
+    cellulesM: tableau(tampon, P.cellulesM),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

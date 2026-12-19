@@ -36,6 +36,7 @@ import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
 import { verifierDepartSimule, jouerDepartSimule } from '../depart.js';
 import { exprimerGenome } from '../evolution/alleles.js';
+import { verifierLieuActes34 } from './charger-actes34.js';
 
 /** La plus grande boîte d'un lieu, en cellules (§ 4.1 : au palier × 1, la boîte remplit le disque de l'écran). */
 export const BOITE_MAX = 132;
@@ -169,22 +170,9 @@ export function verifierLieu(d) {
   for (const g of d.gisements) if (g.sansTache !== undefined && typeof g.sansTache !== 'boolean') throw new TypeError(`lieu : sansTache du gisement ${g.numero}, un booléen`);
   // décision 63 du cahier du J3 : succession (e), un booléen
   if (d.succession !== undefined && typeof d.succession !== 'boolean') throw new TypeError('lieu : succession, un booléen');
-  // lot C2 du J3 (partie 1 § 5.1) : nutriments (1 ou 2 ; 1 par défaut) ; colonie { capacite, taux1000 } d'un gisement, des
-  // entiers positifs, à deux nutriments seulement (la colonie est un gisement de P) ; plafond [s, p] du trésor, des entiers
-  // positifs ou nuls, à l'acte II seulement (§ 2.6)
-  if (d.nutriments !== undefined && !(d.nutriments === 1 || d.nutriments === 2)) throw new RangeError(`lieu : nutriments ${d.nutriments} (1 ou 2)`);
-  for (const g of d.gisements) {
-    if (g.colonie === undefined) continue;
-    const c = g.colonie;
-    if (!c || typeof c !== 'object' || !(entier(c.capacite) && c.capacite >= 1) || !(entier(c.taux1000) && c.taux1000 >= 1))
-      throw new RangeError(`lieu : colonie du gisement ${g.numero} ${JSON.stringify(c)} ({ capacite, taux1000 }, des entiers positifs)`);
-    if (d.nutriments !== 2) throw new RangeError(`lieu : la colonie du gisement ${g.numero} est un gisement de P (nutriments: 2 attendu)`);
-  }
-  if (d.plafond !== undefined) {
-    if (!(Array.isArray(d.plafond) && d.plafond.length === 2 && d.plafond.every(v => entier(v) && v >= 0)))
-      throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} ([s, p], deux entiers positifs ou nuls)`);
-    if (d.acte !== 2) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (à l'acte II seulement)`);
-  }
+  // lot C2 du J3 (partie 1 § 5.1), repris au lot L11 du J4 (tâche 1a ; cahier du J4, § 4.2) : nutriments, nature et k des
+  // gisements, colonies, plafond du trésor (charger-actes34.js, qui cite la forme d'avant)
+  verifierLieuActes34(d);
   // les objectifs (types connus ; types 7 à 12 à l'acte II, avec leurs champs ; aucune notion nommée)
   if (d.objectif !== undefined && d.objectif !== null) verifierObjectif(d.objectif, 'objectif', d);
   if (d.objectifVariante !== undefined) verifierObjectif(d.objectifVariante, 'objectifVariante', d);
@@ -438,7 +426,7 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // (une colonie, lot C2 : un gisement de P qui repousse ; sans parCellule, N0 = capacite à parts égales sur ses cellules
   // libres, Choix du lot C2 ; retenue.js, poserColonie)
   for (const g of d.gisements) {
-    if (g.colonie === undefined) { poserGisement(monde, { k: 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat }); continue; }
+    if (g.colonie === undefined) { poserGisement(monde, { k: g.k ?? 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat, nature: g.nature ?? 'ordinaire' }); continue; }
     const quantite = g.parCellule ?? g.colonie.capacite / cellulesDuDisque(monde, g.x, g.y, g.rayon);
     const numero = poserGisement(monde, { k: 1, x: g.x, y: g.y, rayon: g.rayon, quantite, richesse: g.richesse10 / 10, odorat: g.odorat });
     poserColonie(monde, numero, { capacite: g.colonie.capacite, taux: g.colonie.taux1000 / 1000 });
@@ -478,8 +466,9 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.raids !== undefined) L.raids = { desRonde: d.raids.desRonde };
   if (Array.isArray(d.marquesOffertes)) { L.marquesOffertes.length = 0; for (const f of d.marquesOffertes) L.marquesOffertes.push(f); }
   if (d.longueurCible10 !== undefined) L.longueurCible10 = d.longueurCible10;
-  // le plafond du trésor du lieu à l'acte II (J3-09 ; coeur.js, plafondCoeur)
-  if (d.plafond !== undefined) L.plafond = [d.plafond[0], d.plafond[1]];
+  // le plafond du trésor du lieu aux actes II à IV (J3-09 ; lot L11 du J4 : [s, p, m] aux actes III et IV ; coeur.js,
+  // plafondCoeur ; forme d'avant : L.plafond = [d.plafond[0], d.plafond[1]])
+  if (d.plafond !== undefined) L.plafond = Array.from(d.plafond);
   // le gué que garde le Lichen (J3-21, lot R3 ; partie 2 § 2.3 : rivales/rivale.js, gardeDuGue)
   if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun

@@ -1568,7 +1568,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
 | `refus` | commande, org, raison, code, epingle | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
 | `siteNe` | org, site, typeStructure | J3 (lot E4) : un site d'organe naît sur une piste suivie depuis 300 tics (typeStructure : indice du type de structure ; § 3.21) |
-| `siteMur` | org, site, cartes | le site atteint la maturité 10 (cartes : c1 + 8·c2 + 64·c3, codes des vocations, 0 sans carte) |
+| `siteMur` | org, site, cartes | le site atteint la maturité 10 (cartes : c1 + 16·c2 + 256·c3, codes des vocations, 0 sans carte ; base 16 depuis le lot L11 du J4, décision 2 ; c1 + 8·c2 + 64·c3 avant) |
 | `voeu` | org, site, vocation | après un `vouer` accepté (vocation : son code) |
 | `organeActif` | org, site, vocation | la part construite du site voué atteint 80 % |
 | `organeEtiole` | org, site, vocation | le score de sa vocation est resté 5 pouls de suite sous 0,3 ; l'organe est étiolé pour de bon |

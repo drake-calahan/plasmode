@@ -26,10 +26,11 @@ import { estCarmin } from './rivales/carmin.js';
  * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [15, 0, 0] à l'acte I (15 S depuis la
  * chronique recalée, décisions 32 et 42 a du jalon 2 ; décisions 6 et 58 (voie a) du jalon 3 : la ligne de l'acte I de la table est le
  * seul plafond de l'acte I, le paramètre plafondActeI est retiré), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
- * et après. L'acte vient du lieu (monde.etat.acte) ; hors d'un lieu (acte 0, les scènes des tests et des outils), le
+ * et après ; l'acte IV garde [200, 80, 45] (PLAFONDS[4] ; cahier du J4, § 3.8.1, Choix : la conception ne donne pas d'autre
+ * valeur ; lot L11). L'acte vient du lieu (monde.etat.acte) ; hors d'un lieu (acte 0, les scènes des tests et des outils), le
  * trésor n'a pas de plafond (Infinity : le cœur n'est jamais repu).
  */
-export const PLAFONDS = [null, [15, 0, 0], [120, 60, 0], [200, 80, 45]];
+export const PLAFONDS = [null, [15, 0, 0], [120, 60, 0], [200, 80, 45], [200, 80, 45]];
 /**
  * Cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A, 07/12, 16 h 10 ; révisé par l'arbitrage 2 sur
  * la correction 4, 07/12, 17 h 35). La détresse est un état du cœur (H.detresse), avec une hystérésis : un cœur y entre
@@ -62,9 +63,10 @@ export function plafondCoeur(monde, org, k, c = 0) {
   const H = org.etat.coeurs[c];
   // (J3-20 : Carmin n'a pas de plafond, sauf sur un relais ; rivales/carmin.js)
   if (estCarmin(org) && (H === undefined || H.provisoire !== 1)) return Infinity;
-  // (J3-09 : à l'acte II, le plafond [s, p] du lieu, s'il en donne un : monde.etatJ2.lieu.plafond, posé par le chargeur)
-  const PL = acte === 2 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafond : null;
-  const base0 = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
+  // (J3-09 : à l'acte II, le plafond [s, p] du lieu, s'il en donne un : monde.etatJ2.lieu.plafond, posé par le chargeur ;
+  // lot L11 du J4, § 3.8.1 : lu à tous les actes ≥ 2, [s, p, m] dès l'acte III, un nutriment qu'il ne donne pas à PLAFONDS)
+  const PL = acte >= 2 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafond : null;
+  const base0 = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < PL.length ? PL[k] : PLAFONDS[acte < 4 ? acte : 4][k];
   // Trésor gonflé (lot E1b du J3) : le facteur `plafondTresor` du jeu de la cellule du cœur (× 1 sauvage, × 1,5)
   const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);
   const J = org.etatJ2;

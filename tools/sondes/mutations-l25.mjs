@@ -35,8 +35,10 @@ const MUTATIONS = [
     'if (!valide(c)) continue;\n    const d = distanceCellule(x, y, k, j);\n    if (d <= portee && (d < dMin || (d === dMin && c > meilleure)))', AIMANT],
   ['N2', 'le conseil du site mûr sans regarder les notions de ses cartes', 'src/interface/carnet.js',
     'a3 === JOUEUR && cartesSiteMur(a2).some(n => (ctx?.notions ?? []).includes(n));', 'a3 === JOUEUR;', CARNET('4')],
-  ['N3', 'les cartes d\'un siteMur réduites à la première', 'src/interface/carnet.js',
-    '[a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7]', '[a2 & 7]', CARNET('4')],
+  // (lot L11 du J4, tâche 1a, décision 2 : les cartes en base 16, décodées par decoderCartesSiteMur de trame-format.js)
+  // motif d'avant : 'src/interface/carnet.js', '[a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7]' → '[a2 & 7]'
+  ['N3', 'les cartes d\'un siteMur réduites à la première', 'src/logique/trame-format.js',
+    '[a2 & 15, (a2 >> 4) & 15, (a2 >> 8) & 15]', '[a2 & 15]', CARNET('4')],
   ['N4', 'la marque « page neuve » posée sans page', 'src/interface/ecran-j2.js',
     '(montre && page !== null && !lue ?', '(montre && !lue ?', CARNET('9')],
   ['N5', 'la marque qui ouvre la page sur une carte', 'src/interface/ecran-j2.js',

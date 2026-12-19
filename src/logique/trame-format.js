@@ -87,6 +87,9 @@ const CHAMPS = [
   // champ 46 (décision 92 e du J3, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment (la ligne
   // « Autodigestion » sous Pertes) ; titre : Choix du lot I2b
   [46, 'autodigestion', 'Autodigestion', [['autodigestion', 'Float32', 1, 3]]],
+  // champs du J4 (cahier du J4, § 3.3 ; décalages relatifs à B4, la fin du champ 46 ; chaque lot de L11 à L17 pose le sien) :
+  // 60 (lot L11, tâche 1a), M des cellules du joueur, sur le modèle du champ 36 ; titre : Choix du lot L11
+  [60, 'cellulesM', 'M des cellules', [['cellulesM', 'Float32', 0, 3]]],
 ];
 
 function verifierMaille(W, H) {
@@ -94,22 +97,23 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 432 (lot U1a du J3, champ 14 à six Int32 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 90·N + 17 432 (lot L11 du J4, tâche 1a, champ 60 posé à B4 ;
+ * avant : 78·N + 17 432, lot U1a du J3, champ 14 à six Int32 ; avant :
  * 78·N + 17 424, champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
  * 78·N + 17 412, lot I2 ; champs 1 à 38 :
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 17432;
+  return 90 * W * H + 17432;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 46 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les champs dans l'ordre (1 à 46, puis ceux du J4 déjà posés : 60), chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 46), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 46 et 60), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -266,6 +270,18 @@ export const JJ_ETAT = 0, JJ_FIN = 1, JJ_CAUSE = 2, JJ_PREMIERE = 6, JJ_LIGNES =
 /** Champ 36, par cellule (cahier du jalon 3, partie 1 § 5.4) : mt[1] (la matière de P du tissu), satisfaction en P,
  * stock de P (stock mobile et réserve) ; 0 hors des cellules vivantes du joueur, et partout à K = 1. */
 export const CP_MT = 0, CP_SAT = 1, CP_STOCK = 2, CP_LARGEUR = 3;
+/** Champ 60 (cahier du J4, § 3.3 ; lot L11, tâche 1a), par cellule, sur le modèle du champ 36 : mt[M] (la matière de M du
+ * tissu), satisfaction en M, stock de M (stock mobile et réserve) ; 0 hors des cellules vivantes du joueur, et partout à
+ * K < 3. */
+export const CM_MT = 0, CM_SAT = 1, CM_STOCK = 2, CM_LARGEUR = 3;
+/**
+ * Les cartes d'un site mûr dans l'événement siteMur (a2) : c1 + 16·c2 + 256·c3, les codes des vocations (0 : pas de
+ * carte), en base 16 (décision 2 du cahier du J4, lot L11 : les codes vont jusqu'à 13 ; forme d'avant, au J3 : base 8,
+ * c1 + 8·c2 + 64·c3, codes 0 à 7).
+ */
+export function coderCartesSiteMur(c1, c2, c3) { return c1 + 16 * c2 + 256 * c3; }
+/** Les trois codes de vocation d'un a2 de siteMur (coderCartesSiteMur) : [c1, c2, c3]. */
+export function decoderCartesSiteMur(a2) { return [a2 & 15, (a2 >> 4) & 15, (a2 >> 8) & 15]; }
 /** Champ 37, par cellule : bits 0 à 2, typeTissu (0 à 6) ; bit 7, un changement de type en attente ; bits 3 à 6 à 0. 0 hors
  * des cellules vivantes du joueur, et partout à K = 1. */
 export const TI_TYPE = 7, TI_ATTENTE = 128;
@@ -345,7 +361,7 @@ export const EVENEMENTS = Object.freeze({
   // visé, a3 l'organisme)
   typeEnAttente: 38,
   // lot E4 (partie 3 § 5) : les sites d'organe du joueur ; a1 le site (0 à 31), a3 l'organisme ; a2 : siteNe le type de
-  // structure, siteMur les cartes (c1 + 8·c2 + 64·c3, codes des vocations), voeu, organeActif et organeEtiole la
+  // structure, siteMur les cartes (c1 + 16·c2 + 256·c3, codes des vocations : coderCartesSiteMur ; base 8 au J3), voeu, organeActif et organeEtiole la
   // vocation, sphincter 1 fermé ou 0 ouvert
   siteNe: 50, siteMur: 51, voeu: 52, organeActif: 53, organeEtiole: 54, sphincter: 55,
   // lot R4 (partie 2 § 5.6) : les morts du Phage d'un pouls, a1 le nombre de cellules (une fois par pouls où il y en a)

@@ -14,6 +14,7 @@ import { champ, champOrganisme, compte, publier, publierSi, aLaNaissance, apresR
 import { hache } from './alea.js';
 import { LOIN } from './distances.js';
 import { agrandirTravail } from './retenue.js';
+import { codeNature } from './mineraux.js';
 
 /** Déclare les champs du sol et son compte de matière. `regles` : options des règles (richesse des détritus, mucus). */
 export function installerSol(monde, regles) {
@@ -52,17 +53,21 @@ export function installerSol(monde, regles) {
  * partie du total initial ; ensuite elle est comptée comme apportée. Une cellule déjà prise par un gisement passe au
  * nouveau (sa matière avec elle). Un gisement qui ne pose rien est vide dès sa pose (épuisé, sans odeur ni annonce).
  * Arguments invalides (k qui n'est pas un nutriment, centre ou rayon non entiers, rayon négatif, quantité, richesse ou
- * odorat négatifs ou non finis) : RangeError, et rien n'est posé.
+ * odorat négatifs ou non finis ; une nature qui n'est pas livrée, ou une calcite qui n'est pas de M ou a une odeur : lot L11
+ * du J4, mineraux.js, codeNature) : RangeError, et rien n'est posé. `nature` : 'ordinaire' (défaut) ou 'calcite', rangée dans
+ * monde.etatJ2.natures (mineraux.js, NATURES).
  * @returns le numéro du gisement : sa fiche est monde.etat.gisements[numero] = { numero, k, x, y, rayon, richesse,
  *   odorat, initial (matière posée), reste (recompté chaque seconde), atteint, atteintPar (le premier organisme posé
  *   dessus, 0 : aucun), epuise }.
  */
-export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 1.5, odorat = 6 }) {
+export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 1.5, odorat = 6, nature = 'ordinaire' }) {
   const positif = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (!(Number.isInteger(k) && k >= 0 && k < monde.K)) throw new RangeError(`poserGisement : nutriment ${k} (un entier de 0 à ${monde.K - 1})`);
   if (!(Number.isInteger(x) && Number.isInteger(y))) throw new RangeError(`poserGisement : centre (${x}, ${y}) (deux entiers)`);
   if (!(Number.isInteger(rayon) && rayon >= 0)) throw new RangeError(`poserGisement : rayon ${rayon} (un entier positif ou nul)`);
   if (!positif(quantite) || !positif(richesse) || !positif(odorat)) throw new RangeError(`poserGisement : quantité ${quantite}, richesse ${richesse}, odorat ${odorat} (des nombres finis positifs ou nuls)`);
+  // (lot L11 du J4, § 3.8.1 : la nature du gisement, ordinaire ou calcite ; mineraux.js)
+  const codeN = codeNature({ k, odorat, nature });
   const { L, H, mur, gisement } = monde, reserve = monde.reserve[k], rich = monde.richesse[k];
   const numero = monde.etat.gisements.length;
   let total = 0;
@@ -78,6 +83,7 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   monde.etat.gisements.push(fiche);
   // drapeau sansTache du gisement (cahier du jalon 2, § 3.7 ; 0 par défaut, le chargeur des lieux le copie du JSON)
   if (monde.etatJ2.sansTache) monde.etatJ2.sansTache.push(0);
+  if (monde.etatJ2.natures) monde.etatJ2.natures.push(codeN);
   // la colonie du gisement (J3-05, retenue.js : 0, il ne repousse pas ; poserColonie la pose) ; les tableaux de travail de
   // la Retenue suivent le nombre de gisements
   const J2 = monde.etatJ2;

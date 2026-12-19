@@ -44,6 +44,7 @@ import {
   GI_LARGEUR,
 } from './trame-format.js';
 import { ecrireRetenueTrame } from './retenue.js';
+import { ecrireJ4 } from './trame-j4.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { plafondCoeur } from './coeur.js';
@@ -463,6 +464,7 @@ export function ecrireTrame(E, rang) {
   ecrireJ2(E, v, monde, org, tic, W);
   // 36 à 38 : les champs de l'acte II, partie 1 (J3-19)
   ecrireJ3(v, monde, org);
+  ecrireJ4(v, monde, org);   // (60 et suivants : les champs du J4, trame-j4.js)
   return nEv;
 }
 
