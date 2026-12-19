@@ -2170,6 +2170,9 @@ test('fumée : tools/sondes/carmin-l33.mjs (lot L3, tâche 3) relève les condit
 // comme dans candidatRaid. L'empreinte finale est celle de jouerCarmin (la sonde et ces lectures ne changent pas la
 // partie). Mutations qui doivent faire échouer l'essai : le télégraphe compté n++ dans jetonsDisponibles (S5, X1 de la
 // contre-épreuve) ; la session non refermée (S7, X3) ; jetons < devenu <= (S8, X4) ; le pacte lu avant les jetons (S9, X5).
+// Ajout après la première passe des mutations (S7 survivait : candidatsRivale referme la session après la sonde, seule
+// la raison horsPortee la laisserait ouverte, et la graine 10 n'en a pas) : au premier candidat, la distance de Carmin
+// aux Ponts isolés du joueur (distancePonts, la lecture de d_r de raisonRaid) est lue seule, et la session est refermée.
 test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement les raisons du raid quand Carmin a 3 jetons libres (graine 10, tic 4 100), referme la session des distances et lit les jetons avant le pacte', { timeout: 300000 }, async () => {
   const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
   const { LIBRE, PRIS } = await import(pathToFileURL(join(RACINE, 'src/logique/intention.js')).href);
@@ -2197,6 +2200,12 @@ test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement
       try { assert.equal(S.raisonRaid(monde, CARMIN).raison, 'jetons', 'pacte en cours et un jeton pris : les jetons d\'abord'); } finally { J[a].etat = LIBRE; }
     } finally { E.pacte = pacte; }
     assert.equal(S.raisonRaid(monde, CARMIN).raison, 'candidat', 'état rendu');
+    // la lecture de d_r seule : ouverte, puis refermée (S7)
+    const ponts = S.pontsIsoles(monde);
+    assert.ok(ponts.length > 0, 'au candidat, le joueur a un Pont isolé');
+    const d = S.distancePonts(monde, CARMIN, ponts);
+    assert.ok(d <= 60, `d_r ${d}`);
+    assert.equal(monde.travail.estim.session, 0, 'distancePonts referme la session des distances de Carmin');
   } });
   assert.equal(vus.touchees, 1);
   assert.equal(vus.ouvertes, 7);
