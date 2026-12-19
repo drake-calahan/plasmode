@@ -217,3 +217,26 @@ Heures-cœur : aucune poussée vers `essais/**` ni `batteries/**`, 0 run, 0 heur
 - D1 et D2 (au directeur).
 - `tools/arene-ecran.mjs --lieu carmin` (comme pour Le dédale, lot-l2-4.md D5).
 - Aucune notion de commande livrée (`NOTION_DE_COMMANDE` inchangée, pas de case A1 (8)).
+
+## 9. Suite complète, vérificateur, registres
+
+- Première passe, sur 2f3cadb (le commit des registres) : `nice -n 19 node --test --test-concurrency=2
+  "tests/**/*.test.mjs"`, 2 579 essais, 2 571 passent, 8 échouent, 1 862 s sous charge. Les six dettes, et deux de plus,
+  nées de 1c84458 : n° 1076 (123 d) et n° 1518 (fumée de mutations-i5d), « M7 (motifs 0, compile false) ». Corrigés par
+  e0cec3c (E5) ; rejoués seuls : 2 sur 2.
+- Seconde passe, sur f92bc03 (registres après la correction), même commande : 2 579 essais, 2 573 passent, 6 échouent,
+  code 1, 1 719 s sous charge. Les six sont les dettes connues, et elles seules :
+  - « émergence : une coupe de tronc est contournée s'il existe une boucle » (n° 522) ;
+  - « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas » (n° 523) ;
+  - « émergence : l'exploration sans cible reste clairsemée » (n° 648) ;
+  - « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche » (n° 650 et n° 651) ;
+  - « trésor : à deux nutriments, … la base de non-régression prise à 05807ab » (n° 2368).
+  Aucun échec d'allocation R2 ; rien d'autre à rejouer seul.
+- `nice -n 19 npm run verifier` : code 0 (documents en ordre, 1 lieu livré au registre des recalages, 231 fichiers de
+  syntaxe correcte).
+- `nice -n 19 npm run verifier-ecran` : code 0 ; Carmin « pas encore livré (lot L3) » ; Le dédale gagné au tic 5 760.
+- Registres : `docs/v2/j3/criteres.json` (valeurs de J3-81, J3-90, J3-99 et J3-100 ; états inchangés) et `criteres.md`
+  régénéré (`node tools/verif-j3.mjs --criteres-md`) ; `taches.md`, ligne L3-4 (`node tools/verif-j3.mjs --taches` :
+  ok, aucune violation ; `--registre` : ok, 114 critères) ; `batteries/budget.md`, ligne « L3 (tâche 4) », 0 run,
+  0 heure-cœur au plafond. Au conteneur, hors plafond : sonde 228 s de calcul, mutations ≈ 103 s, deux suites complètes
+  (3 581 s de bout en bout, deux processus), soit ≈ 2,1 heures-cœur au plus, sous charge.
