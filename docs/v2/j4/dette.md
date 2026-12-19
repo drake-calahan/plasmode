@@ -38,7 +38,7 @@ nommés un à un.
 
 | Dette | Lot | Ce qui la paie | Coût prévu |
 |---|---|---|---|
-| Référence de coût à K = 3 (J3-105 jamais mesuré) | C0 | `tools/perf.mjs --j1 --K 3` et `tools/perf.mjs --fil --scene grandCorps --K 3 --cellules 7000`, au conteneur, sous `tools/verrou-mesure.mjs` | environ 1 heure-cœur |
+| Référence de coût à K = 3 (J3-105 jamais mesuré) | C0 | `tools/perf.mjs --j1 --K 3` et `tools/perf.mjs --fil --scene grandCorps --K 3 --cellules 7000`, au conteneur, sous `tools/verrou-mesure.mjs` | environ 1 heure-cœur ; **payée** par le lot C0 (docs/v2/j4/lot-c0.md, sous charge ; la mesure au substitut est datée au lot BC4) |
 | J3-15 (a), K = 1, 8 % contre 2 % : le profil par étape de la décision 94 (b) n'a pas été fait | C0b (après L11, seule sous le verrou de mesure, décision ouverte 8) | profil par étape sur `sceneJeu` graine 7, tics 600 à 3 600, contre 61fcf38, voie 3 ; correction de l'étape en cause, ou preuve qu'aucune étape ne passe 2 % (le seuil va alors au directeur) | environ 3 heures-cœur |
 
 **Daté** :

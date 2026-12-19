@@ -1,0 +1,2 @@
+{"verrou":{"debut":"2026-12-19T12:48:32.647Z","fin":"2026-12-19T13:03:51.014Z","dureeS":918.367,"attenteS":722.475,"voie":3,"chargeDebut":1.83,"chargeFin":5.4,"commande":["node","tools/cout-c0.mjs","--serie","--base","/home/user/c0-base-61ab479","--sonde","/home/user/c0-sonde-61ab479","--essais","5","--releve","docs/v2/j4/c0/serie.jsonl"],"code":0}}
+{"verrou":{"debut":"2026-12-19T13:04:48.577Z","fin":"2026-12-19T13:42:33.202Z","dureeS":2264.625,"attenteS":0.01,"voie":3,"chargeDebut":4.72,"chargeFin":1.81,"commande":["bash","/home/user/c0-chaine.sh"],"code":0}}
