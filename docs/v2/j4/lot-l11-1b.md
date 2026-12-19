@@ -96,6 +96,7 @@ Restent, dans l'ordre de la tâche :
 | sonde, motifs | M18 à M29 trouvés une fois, textes mutés lisibles, code 0 ; la sonde 1a garde ses 17 motifs (code 0) | `node tools/sondes/mutations-l11-1b.mjs . --verifier` ; `node tools/sondes/mutations-l11-1a.mjs . --verifier` |
 | sonde, mutations | voir § 6 | `nice -n 19 node tools/sondes/mutations-l11-1b.mjs /home/user/l11b-copie` (copie jetable `git worktree add --detach` à 8a43cd1) |
 | CI de 9e72a90 (run 50547884860, job 155970117349) | 2 579 essais, 2 571 passent, 8 échecs : les six de la dette (526, 527, 646, 648, 649, 2384), J4-72 (a) (A4) et « J1-04a : 600 s, 3 organismes, K = 3 » de tests/lignes.test.mjs (« tic 0, org 1, k 2 : prélèvement des cœurs (cumul.coeur) compté 0, recalculé 0.3960975609756099 ») : le recalcul indépendant des lignes ne savait pas la décision 52 (c) ; refondu (le cœur hors de V_M sans puits de M, forme d'avant citée), le fichier passe, 6 sur 6 | `gh api repos/drake-calahan/plasmode/actions/jobs/155970117349/logs` ; `nice -n 19 node --test tests/lignes.test.mjs` |
+| CI de ff20307 (run 50550954328, job 155979769904 ; tête de la tâche avant ce dernier commit de rapport) | 2 587 essais, 2 580 passent, 7 échecs : les six de la dette nommée (526, 527, 646, 648, 649, 2392 « trésor : à deux nutriments … base de non-régression prise à 05807ab ») et J4-72 (a) (A4) ; aucun intermittent R2 | `gh api repos/drake-calahan/plasmode/actions/runs/50550954328/jobs` puis `gh api repos/drake-calahan/plasmode/actions/jobs/155979769904/logs` |
 | codes du J4 | ok, aucun refus | `node tools/verif-j4.mjs --codes` |
 | vérificateur | 237 fichiers, syntaxe correcte, code 0 (8,2 s) | `nice -n 19 npm run verifier` |
 | registre | violation « contre-épreuve » de L11-1a (A4) ; L11-1b en attente de sa contre-épreuve | `node tools/verif-j4.mjs --taches` |
@@ -127,7 +128,11 @@ jetable, chaque essai nommé en échec (1 échec sur 1 essai pour chacune) :
 - **A2 (E2).** Proposition : adopter des rectangles `{ x0, y0, x1, y1 }`, bornes comprises, centre du gisement dedans.
   Aucun lieu n'en porte aujourd'hui ; M25 est prise par J4-02 (b).
 - **A3 (E3).** Proposition : `vue` de 1 à 12. M28 est prise.
-- **A4 (E4), à trancher avant la contre-épreuve de L11-1b.** La décision 52 accepte L11-1a, mais le registre n'a que ses
+- **A4 (E4), tranché par le directeur pendant la tâche** (ea48964, « la décision 52 inscrite comme contre-épreuve
+  tranchée de L11-1a », reçu par `git fetch` au moment de pousser ce rapport) : après lui, `node tools/verif-j4.mjs
+  --taches` rend `ok: true` (L11-1b en attente de sa contre-épreuve) et J4-72 de tests/j4-pilotage.test.mjs passe, 8 sur 8
+  (`nice -n 19 node --test --test-name-pattern=J4-72 tests/j4-pilotage.test.mjs`). Ce qui suit est l'état d'avant.
+  Ancien texte : La décision 52 accepte L11-1a, mais le registre n'a que ses
   deux contre-épreuves « non tenu » ; verif-j3 (`verifierTaches`, l. 365 à 374) exige une contre-épreuve `tenu` dès qu'une
   tâche suit, et sa table d'exceptions ne lit que des violations qui portent un commit (celle-ci n'en porte pas). Dès le
   premier commit de L11-1b, `node tools/verif-j4.mjs --taches` rend `ok: false` (sans la ligne de L11-1b au registre :
