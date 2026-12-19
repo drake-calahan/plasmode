@@ -2098,3 +2098,58 @@ test('fumée : tools/sondes/carmin-l32.mjs (lot L3, tâche 2) joue le Scripté d
   assert.equal(noeud(['tools/sondes/carmin-l32.mjs', '--inconnue']).status, 2);
   assert.equal(noeud(['tools/sondes/carmin-l32.mjs', '--options={"cran":5}']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L3, tâche 3 : le script des mutations dont lot-l3-3.md cite les résultats
+// (tools/sondes/mutations-l33.mjs : la variante pillerPartout de tools/verif-carmin.mjs et la sonde carmin-l33.mjs).
+// Mutations qui doivent faire échouer l'essai : une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt
+// lui-même accepté ; un fichier muté non rendu.
+test('fumée : tools/sondes/mutations-l33.mjs (lot L3, tâche 3) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l33.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['Q1', 'S1', 'S2', 'S3', 'S4']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.nom} : le texte muté se lit`);
+    assert.deepEqual(x.rendus, [x.fichier]);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l33.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l33.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l33.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l33.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Décisions 78 (f) et 86 (j) du J3, lot L3, tâche 3 : la sonde de Carmin dont lot-l3-3.md cite les mesures
+// (tools/sondes/carmin-l33.mjs : une partie de Carmin par une variante de tools/verif-carmin.mjs ; à chaque décision des
+// rivales dès la ronde `raids.desRonde`, la première condition du raid de Carmin (candidatRaid, rivales/carmin.js) qui
+// manque, ou le candidat raid et son rang ; la part des tics où un cœur non provisoire du joueur est repu en S et en P,
+// J3-16) ; les raids annoncés (raidAnnonce) ; un plantage de la partie (exception : tic, message, dernières commandes du
+// joueur ; code 3). La sonde ne doit pas changer la partie : son empreinte finale est celle de verif-carmin sur la même
+// graine et la même durée. Mutations qui doivent faire échouer l'essai : la vérification une ronde trop tard (S1) ; la
+// vérification hors du tic de décision des rivales (S2) ; la vérification dès la ronde 1 (S3) ; le repu compté sur les
+// cœurs provisoires aussi (S4, la part S de la graine 1 : 0,0 sur 3 700 tics, et tous les tics comptés).
+test('fumée : tools/sondes/carmin-l33.mjs (lot L3, tâche 3) relève les conditions du raid et le repu sans changer la partie', { timeout: 240000 }, async () => {
+  const r = noeud(['tools/sondes/carmin-l33.mjs', '--graine=1', '--duree=3700', '--json'], { timeout: 240000 });
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), f = l.find(x => x.fin), rd = l.find(x => x.raid), rp = l.find(x => x.repu);
+  assert.deepEqual([f.fin.graine, f.fin.variante, f.fin.tic], [1, 'complet', 3700]);
+  assert.equal(f.fin.plantage, null);
+  assert.deepEqual(rd.raid.annonces, [], 'graine 1 : aucun raid annoncé avant le tic 3 700');
+  const { jouerCarmin } = await import(pathToFileURL(join(RACINE, 'tools/verif-carmin.mjs')).href);
+  assert.equal(f.fin.empreinte, jouerCarmin({ graine: 1, variante: 'complet', duree: 3700 }).empreinteFin, 'la sonde ne change pas la partie');
+  // les décisions des rivales aux tics ≡ 2 (mod 10), dès le tic 3 600 (ronde 3, raids.desRonde de carmin.json)
+  assert.equal(rd.raid.verifications, 10);
+  assert.equal(rd.raid.premiere, 3602);
+  const RAISONS = ['ronde', 'dejaRaide', 'enRaid', 'jetons', 'pacte', 'notions', 'joueur', 'aucunPontIsole', 'horsPortee', 'coteOuEpingle', 'candidat'];
+  assert.ok(Object.keys(rd.raid.raisons).every(k => RAISONS.includes(k)), JSON.stringify(rd.raid.raisons));
+  assert.equal(Object.values(rd.raid.raisons).reduce((a, b) => a + b, 0), 10);
+  assert.ok(rd.raid.candidats >= 0 && rd.raid.meilleur <= rd.raid.candidats);
+  // le repu : tous les tics joués comptés, une part par nutriment dans [0, 1]
+  assert.equal(rp.repu.tics, 3700);
+  for (const k of ['S', 'P']) assert.ok(rp.repu[k] >= 0 && rp.repu[k] <= 1, k);
+  assert.equal(rp.repu.S, 0, 'graine 1 : aucun cœur non provisoire repu en S avant le tic 3 700');
+  assert.equal(noeud(['tools/sondes/carmin-l33.mjs', '--inconnue']).status, 2);
+  assert.equal(noeud(['tools/sondes/carmin-l33.mjs', '--graine=1', '--variante=glouton']).status, 2);
+});

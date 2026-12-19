@@ -40,6 +40,8 @@
 // sans succès qui ne vont pas au directeur (V1 à V10 et O1 de tools/sondes/mutations-l31.mjs) ; le signe du revenu de P
 // par pouls, porteeAvant ou rP et rS non mis à jour, c1Atteint lu sur C1 + 1, c2Tenu lu sur C1, le levier 3 avant le 2
 // (M1 à M5 de contre-l3-1.md, rejouées par tools/sondes/mutations-l32.mjs).
+//   (3) bis (lot L3, tâche 3) la variante pillerPartout, le contournement « Piller partout » du § 3.1 : le Scripté au cran
+//       2 ; publiée sans verdict (mutation Q1 de tools/sondes/mutations-l33.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -195,6 +197,25 @@ const ligne = (variante, graine, o = {}) => ({
   evenements: { c1Atteint: 400, retenueAcceptee: 420, c2Atteint: 1500, siteMurCiterne: 2400, citerneActive: o.citerne ?? 3000, raidAnnonce: o.raid ? 3900 : null, lieuGagne: o.gagne === false ? null : 7200 },
 });
 const plage = (v, a, b, f = () => ({})) => Array.from({ length: b - a + 1 }, (_, k) => ligne(v, a + k, f(a + k)));
+
+// (lot L3, tâche 3) le contournement « Piller partout » du § 3.1 (« Contournements à mesurer », le Glouton : « il doit
+// perdre ») : le Scripté au cran 2 (Piller) sur chaque colonie tenue, le reste du Scripté gardé ; publié sans verdict
+// (J3-36 a, le Glouton de politique-glouton.js, est au lot R10 et ne se juge pas ici). Mutation qui doit faire échouer
+// l'essai : la variante jouée au cran 1 (Q1 de tools/sondes/mutations-l33.mjs).
+test('verif-carmin (3) bis : la variante pillerPartout joue le Scripté au cran 2 (Piller) ; publiée sans verdict', () => {
+  assert.equal(VARIANTES.pillerPartout.automate, 'scripte');
+  assert.deepEqual(VARIANTES.pillerPartout.options, { cran: 2 });
+  const recues = [];
+  const politique = o => { recues.push(o); return { avant() {}, apres() {} }; };
+  const l = jouerCarmin({ graine: 1, variante: 'pillerPartout', duree: 60, politique });
+  assert.deepEqual(recues, [{ cran: 2 }]);
+  assert.equal(l.variante, 'pillerPartout');
+  assert.equal(VC.scripteCarmin(VARIANTES.pillerPartout.options).memoire.cran, 2);
+  // la publication la donne parmi les variantes ; le verdict ne la juge pas
+  const L = [...plage('complet', 1, 10), ...plage('pillerPartout', 1, 10, () => ({ gagne: false, stockFin: 4 }))];
+  assert.deepEqual(publicationCarmin(L).variantes.pillerPartout, { n: 10, victoires: 0, stockMoyen: 4 });
+  assert.deepEqual(verdictCarmin(L).juges, ['J3-64']);
+});
 
 test('verif-carmin (4) : le verdict — J3-64 (victoire au tic 7 200 sur les graines 1 à 10), J3-70, J3-71 (sansCiterne : perd ≥ 18 et stock moyen ≤ 85 P ; cueillirSansCiterne : perd ≥ 18) ; un critère sans ses lignes n\'est pas jugé ; sans J3-64, refus', () => {
   assert.throws(() => verdictCarmin(plage('complet', 1, 9)), RangeError);
