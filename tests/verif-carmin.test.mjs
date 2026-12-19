@@ -290,3 +290,14 @@ test('verif-carmin (6) : la ligne de commande — --verdict (code 0 ou 1), --pla
     assert.match(r.stderr, /tâche 2 du lot L3/);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+// (lot L3, tâche 1, avec la sonde des mutations : l'ordre « dans cet ordre, un à la fois » du § 3.1) quand le stock manque
+// avec une valeur admise et que l'antibiotique tombe aussi, le levier 1 passe avant le levier 2. Mutation qui doit faire
+// échouer l'essai : l'ordre des leviers 1 et 2 inversé (V6 de tools/sondes/mutations-l31.mjs).
+test('verif-carmin (5) bis : le levier 1 passe avant le levier 2 quand les deux conditions tiennent', () => {
+  const v = verdictCarmin(plage('complet', 1, 10, g => ({ gagne: g > 3, stockFin: 110, antibio: g <= 5 })));
+  const p = prochainEssai([{ donnees: { ...DONNEES_BASE }, verdict: v }]);
+  assert.deepEqual([p.action, p.levier, p.donnees], ['essai', '1', { quantite: 98, plafond: 3, pasC2: 0 }]);
+  const p2 = prochainEssai([{ donnees: { ...DONNEES_BASE }, verdict: v }, { donnees: { ...DONNEES_BASE, quantite: 98 }, verdict: v }]);
+  assert.deepEqual([p2.action, p2.levier, p2.donnees], ['essai', '2', { quantite: 98, plafond: 2, pasC2: 0 }], 'le seuil à 98 et S* 110 : le levier 1 n\'a plus de valeur, le 2 vient');
+});
