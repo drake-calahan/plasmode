@@ -6,15 +6,18 @@
 // nutriment). Le masque met à 0 la conductance des arêtes de D < 100 dans le système de M (et rend la somme des
 // conductances de chaque cellule), et recompose les corps du tic sur E_M : chaque composante de E_M (une cellule hors de
 // V_M est seule) reçoit sa propre correction de matière, si bien qu'aucun M ne passe d'une composante à l'autre. Une
-// cellule hors de V_M ne reçoit ni ne donne de M par les veines ; son stock de M ne change que par ses échanges locaux
-// (entretien, réserve, chantier, cœur). Le système garde sa taille (les cellules hors de V_M y restent, découplées) : la
+// cellule hors de V_M ne reçoit ni ne donne de M ; son stock de M ne change que par la consommation et la croissance (§ 3.8.1,
+// à la lettre : entretien, réserve, chantier ; décision 52 (c) du directeur, § 0.6, lot L11, tâche 1b : un cœur hors de V_M
+// ne prélève pas de M, son puits de M est multiplié par facteurM dans transport.js ; forme d'avant de cette phrase, à
+// 106b902 : « son stock de M ne change que par ses échanges locaux (entretien, réserve, chantier, cœur) »). Le système garde sa taille (les cellules hors de V_M y restent, découplées) : la
 // résolution sur V_M seul, plus petite, est le levier (1) du lot O4 (§ 3.17, ligne 14 bis), qui n'est pas fait ici. Le
 // débit des veines (veines.js) masque de même le flux de M des arêtes de D < 100. Le masque n'est pas gardé : il se
 // recalcule à chaque tic, du D du tic (état déclaré). À K = 4 (nutriment k = 3, des essais), le système de k = 2 est
 // rendu tel quel avant k = 3.
 //
 // Calcite. Un gisement de M (k = 2), sans odeur (odorat 0), de nature `calcite` (monde.etatJ2.natures, une entrée par
-// gisement comme sansTache : 0 ordinaire, 1 calcite ; 2 carcasse et 3 glucose viennent avec leurs lots, § 3.3 champ 64).
+// gisement comme sansTache : 0 ordinaire, 1 calcite ; 2 carcasse et 3 glucose viennent avec leurs lots, § 3.3 champ 64 ;
+// elle est de l'état déclaré du § 3.6.1, portée par l'instantané : décision 52 (b) du directeur, § 0.6, adoptée).
 // Son extraction est plafonnée à PLAFOND_CALCITE = 2/60 M par tic et par gisement, tous organismes ensemble (2 M par pouls
 // au plus) : la demande d'absorption de chaque cellule posée sur la calcite (le calcul du transport) est sommée par
 // gisement, et le facteur du gisement (travail facteurRetenue, celui de la Retenue des colonies, remis à 1 après

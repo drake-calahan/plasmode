@@ -90,6 +90,13 @@ const CHAMPS = [
   // champs du J4 (cahier du J4, § 3.3 ; décalages relatifs à B4, la fin du champ 46 ; chaque lot de L11 à L17 pose le sien) :
   // 60 (lot L11, tâche 1a), M des cellules du joueur, sur le modèle du champ 36 ; titre : Choix du lot L11
   [60, 'cellulesM', 'M des cellules', [['cellulesM', 'Float32', 0, 3]]],
+  // 61 à 64 (lot L11, tâche 1b ; décision 52 (e) du directeur, § 0.6 : le champ 64 posé, les champs 61 à 63 avant lui, ce
+  // qui n'est pas encore livré à 0, zéros réservés) : 61, bits 4 à 7 l'odeur de chaque cellule (bits 0 à 3 réservés) ;
+  // 62 et 63 réservés ; 64, la fiche J4 de chaque gisement ; titres : Choix du lot L11
+  [61, 'marquesJ4', 'Marques du J4', [['marquesJ4', 'Uint8', 0, 1]]],
+  [62, 'spores', 'Spores', [['spores', 'Int32', 32, 7]]],
+  [63, 'economieJ4', 'Économie du J4', [['economieJ4', 'Float32', 1, 12]]],
+  [64, 'gisementsJ4', 'Gisements du J4', [['gisementsJ4', 'Int32', 32, 4]]],
 ];
 
 function verifierMaille(W, H) {
@@ -97,23 +104,24 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 90·N + 17 432 (lot L11 du J4, tâche 1a, champ 60 posé à B4 ;
+/** La taille d'une trame de la maille W × H, en octets : 91·N + 18 888 (lot L11 du J4, tâche 1b, champs 61 à 64 ; avant :
+ * 90·N + 17 432 (lot L11 du J4, tâche 1a, champ 60 posé à B4 ;
  * avant : 78·N + 17 432, lot U1a du J3, champ 14 à six Int32 ; avant :
  * 78·N + 17 424, champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
  * 78·N + 17 412, lot I2 ; champs 1 à 38 :
- * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
+ * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788)). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 90 * W * H + 17432;
+  return 91 * W * H + 18888;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les champs dans l'ordre (1 à 46, puis ceux du J4 déjà posés : 60), chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les champs dans l'ordre (1 à 46, puis ceux du J4 déjà posés : 60 à 64), chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 46 et 60), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 46 et 60 à 64), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -274,6 +282,13 @@ export const CP_MT = 0, CP_SAT = 1, CP_STOCK = 2, CP_LARGEUR = 3;
  * tissu), satisfaction en M, stock de M (stock mobile et réserve) ; 0 hors des cellules vivantes du joueur, et partout à
  * K < 3. */
 export const CM_MT = 0, CM_SAT = 1, CM_STOCK = 2, CM_LARGEUR = 3;
+/** Champ 61 (lot L11, tâche 1b), par cellule : l'odeur min(15, round(15·odeur)) aux bits 4 à 7 (MJ_ODEUR, le décalage) ;
+ * bits 0 à 3 réservés (Glande, φ_S > 3, exutoire, chasse : leurs lots). */
+export const MJ_ODEUR = 4;
+/** Champ 64 (lot L11, tâche 1b), une ligne par gisement du lieu (numéro du lieu ; GJ_LIGNES lignes) : nature (0 ordinaire,
+ * 1 calcite, 2 carcasse, 3 glucose ; −1 ligne vide) ; odorat × 10 ; extractible par le joueur (0 ou 1) ; plafond par tic
+ * × 6 000 (0 sans plafond). */
+export const GJ_NATURE = 0, GJ_ODORAT = 1, GJ_EXTRACTIBLE = 2, GJ_PLAFOND = 3, GJ_LARGEUR = 4, GJ_LIGNES = 32;
 /**
  * Les cartes d'un site mûr dans l'événement siteMur (a2) : c1 + 16·c2 + 256·c3, les codes des vocations (0 : pas de
  * carte), en base 16 (décision 2 du cahier du J4, lot L11 : les codes vont jusqu'à 13 ; forme d'avant, au J3 : base 8,

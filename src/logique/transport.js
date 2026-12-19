@@ -559,7 +559,8 @@ function transporterOrganisme(monde, org) {
       // la pompe tire de la réserve au plus ce qu'elle contient : une source fixe, bornée avant la résolution
       const Jmax = (pv > 0 ? pv : 0) * iDt; J = J < Jmax ? J : Jmax;
       // puits d'un cœur (0 hors d'un cœur) : gCoeur·(1 + pCoeur·w_c), si φ_c > φC et hors repu
-      const hh = coeurDe[i], on = (repuH[hh] === 0) & (phr > phiC), hKi = on === 1 ? hKH[hh] : 0;
+      // (décision 52 (c) du directeur, cahier du J4, § 0.6 : un cœur hors de V_M ne prélève pas de M, facteurM, mineraux.js)
+      const hh = coeurDe[i], on = (repuH[hh] === 0) & (phr > phiC), hKi = (on === 1 ? hKH[hh] : 0) * (k === 2 ? T.facteurM[a] : 1);
       dg[a] = Ct + c + aG + kr + hKi; b[a] = Ct * ph + aG * pr + kr * psi + gain * J + hKi * phiC; hK[a] = hKi;
       x0[a] = ph;
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
