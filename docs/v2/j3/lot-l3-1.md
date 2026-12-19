@@ -213,6 +213,10 @@ autres gisements (essai (1) bis).
   décision. Mesure de la session : le site mûr qui offre la Citerne arrive avant 6:00 (tic 3 600) dans 10 parties sur 10
   sous le naïf (médiane tic 2 159), 10 sur 10 sous l'expert (2 759), 9 sur 10 sous le novice (2 519) ; ce qui manque sous
   les automates n'est pas le site mais le vote (aucune Citerne active).
+  *Correction (lot L3, tâche 2 ; m3 de contre-l3-1.md)* : ces comptes étaient ceux des parties où le site vient, à
+  n'importe quel moment. Recomptés sur `verif-carmin-l3-1.jsonl` (`siteMurCiterne` avant le tic 3 600) : naïf 10 sur 10 ;
+  expert 9 (graine 8 au tic 4 139) ; novice 8 (graine 8 au tic 3 719, graine 3 jamais) ; aléatoire 6 (graine 6 au tic
+  3 899 ; graines 5, 7 et 9 jamais). Le constat tient : ce qui manque est le vote, pas le site.
 - **D3, S* et la borne du levier 1.** S* défini au E5. Borne basse « au-dessus de 1,1 × 80,8 = 89 P (sans Citerne, il faut
   perdre) » : sans Citerne, le novice atteint **89,9 P** au tic 7 200 (graine 5) ; à 90 P il perd encore, de 0,1 P. La
   marge est mince ; *proposition* : garder 90 comme plancher du levier 1 et rejuger sur `sansCiterne` (J3-71, tâche 3).
