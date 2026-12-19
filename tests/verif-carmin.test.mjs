@@ -33,7 +33,8 @@
 // Mutations qui doivent faire échouer ces essais : la borne 89 lue « au moins 89 » ; 0,9 × S* lu « au plus » (≤) ; la
 // part en Citerne comptée sur facteurC > 0 ; le pas de C2 à 4 cellules ; les colonies lues sur le numéro du lieu au lieu
 // du numéro du monde ; l'ordre des leviers 1 et 2 inversé ; le levier 4 rendu comme un essai de données ; le seuil de
-// l'antibiotique lu à 50 % ; J3-71 sans la borne de 85 P.
+// l'antibiotique lu à 50 % ; J3-71 sans la borne de 85 P ; la vitesse du front lue sur la portée entière ; trois leviers
+// sans succès qui ne vont pas au directeur (V1 à V10 et O1 de tools/sondes/mutations-l31.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
