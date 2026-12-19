@@ -2103,11 +2103,14 @@ test('fumée : tools/sondes/carmin-l32.mjs (lot L3, tâche 2) joue le Scripté d
 // (tools/sondes/mutations-l33.mjs : la variante pillerPartout de tools/verif-carmin.mjs et la sonde carmin-l33.mjs).
 // Mutations qui doivent faire échouer l'essai : une mutation ôtée de la liste ; un motif qui ne se trouve plus ; le dépôt
 // lui-même accepté ; un fichier muté non rendu.
+// Refondu au m1 de contre-l3-3.md : la liste porte aussi S5 à S9, les mutations X1 à X5 de la contre-épreuve (signe du
+// télégraphe, ordre de l'automate et de la pioche, session des distances non refermée, < devenu <=, pacte lu avant les
+// jetons). Ancienne forme : assert.deepEqual(l.map(x => x.id), ['Q1', 'S1', 'S2', 'S3', 'S4']);
 test('fumée : tools/sondes/mutations-l33.mjs (lot L3, tâche 3) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-l33.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['Q1', 'S1', 'S2', 'S3', 'S4']);
+  assert.deepEqual(l.map(x => x.id), ['Q1', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
@@ -2128,8 +2131,11 @@ test('fumée : tools/sondes/mutations-l33.mjs (lot L3, tâche 3) trouve chaque m
 // J3-16) ; les raids annoncés (raidAnnonce) ; un plantage de la partie (exception : tic, message, dernières commandes du
 // joueur ; code 3). La sonde ne doit pas changer la partie : son empreinte finale est celle de verif-carmin sur la même
 // graine et la même durée. Mutations qui doivent faire échouer l'essai : la vérification une ronde trop tard (S1) ; la
-// vérification hors du tic de décision des rivales (S2) ; la vérification dès la ronde 1 (S3) ; le repu compté sur les
-// cœurs provisoires aussi (S4, la part S de la graine 1 : 0,0 sur 3 700 tics, et tous les tics comptés).
+// vérification hors du tic de décision des rivales (S2) ; la vérification dès la ronde 1 (S3).
+// Corrigé au m1 de contre-l3-3.md : cet essai ne prend pas S4 (sur la graine 1, aucun cœur n'est repu avant le tic 3 700) ;
+// l'ancien en-tête le nommait (« le repu compté sur les cœurs provisoires aussi (S4, la part S de la graine 1 : 0,0 sur
+// 3 700 tics, et tous les tics comptés) »). S4 est pris par l'essai du repu d'un tic, plus bas ; S5 à S9 par les deux
+// essais qui suivent celui-ci. Les assertions de cet essai ne changent pas.
 test('fumée : tools/sondes/carmin-l33.mjs (lot L3, tâche 3) relève les conditions du raid et le repu sans changer la partie', { timeout: 240000 }, async () => {
   const r = noeud(['tools/sondes/carmin-l33.mjs', '--graine=1', '--duree=3700', '--json'], { timeout: 240000 });
   assert.equal(r.status, 0, r.stderr);
@@ -2152,4 +2158,86 @@ test('fumée : tools/sondes/carmin-l33.mjs (lot L3, tâche 3) relève les condit
   assert.equal(rp.repu.S, 0, 'graine 1 : aucun cœur non provisoire repu en S avant le tic 3 700');
   assert.equal(noeud(['tools/sondes/carmin-l33.mjs', '--inconnue']).status, 2);
   assert.equal(noeud(['tools/sondes/carmin-l33.mjs', '--graine=1', '--variante=glouton']).status, 2);
+});
+
+// m1 de contre-l3-3.md (décisions 78 f et 86 j du J3) : la mesure qui fonde D2 de lot-l3-3.md (les raisons du raid de
+// Carmin) n'était gardée par aucun essai : la fumée de la graine 1 s'arrête toujours à « jetons ». Ici, la graine 10 du
+// Scripté complet jusqu'au tic 4 100, où Carmin a 3 jetons libres dans 7 décisions (docs/v2/j3/sonde-carmin-l3-3.jsonl :
+// premier candidat au tic 3 632), jouée dans ce processus par sonder() : les comptes exacts des raisons ; après chaque
+// lecture qui ouvre la session des distances de Carmin (horsPortee, coteOuEpingle, candidat), la session est refermée ;
+// au premier candidat, trois lectures sur l'état touché puis rendu : un télégraphe de Morsure en attente ôte un jeton
+// (raison « jetons ») ; un pacte en cours donne « pacte » ; un pacte et un jeton pris donnent « jetons », lu avant le pacte
+// comme dans candidatRaid. L'empreinte finale est celle de jouerCarmin (la sonde et ces lectures ne changent pas la
+// partie). Mutations qui doivent faire échouer l'essai : le télégraphe compté n++ dans jetonsDisponibles (S5, X1 de la
+// contre-épreuve) ; la session non refermée (S7, X3) ; jetons < devenu <= (S8, X4) ; le pacte lu avant les jetons (S9, X5).
+test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement les raisons du raid quand Carmin a 3 jetons libres (graine 10, tic 4 100), referme la session des distances et lit les jetons avant le pacte', { timeout: 300000 }, async () => {
+  const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
+  const { LIBRE, PRIS } = await import(pathToFileURL(join(RACINE, 'src/logique/intention.js')).href);
+  const { GENRES_INTENTION: G } = await import(pathToFileURL(join(RACINE, 'src/logique/trame-format.js')).href);
+  const { jouerCarmin } = await import(pathToFileURL(join(RACINE, 'tools/verif-carmin.mjs')).href);
+  const CARMIN = 2, vus = { ouvertes: 0, touchees: 0 };
+  const r = S.sonder({ graine: 10, variante: 'complet', duree: 4100, surVerification(monde, x) {
+    if (x.raison === 'horsPortee' || x.raison === 'coteOuEpingle' || x.raison === 'candidat') {
+      vus.ouvertes++;
+      assert.equal(monde.travail.estim.session, 0, `tic ${monde.tic} : session des distances de Carmin restée ouverte`);
+    }
+    if (x.raison !== 'candidat' || vus.touchees > 0) return;
+    vus.touchees++;
+    const org = monde.organismes[CARMIN], E = org.etatJ2, J = org.etat.jetons, pacte = E.pacte;
+    assert.equal(J.filter(j => j.etat === LIBRE).length, 3, 'au candidat, les 3 jetons de Carmin sont libres');
+    // un télégraphe de Morsure en attente prendra un jeton : 2 disponibles
+    const t = E.telegraphes.findIndex(l => l.genre === 0);
+    E.telegraphes[t].genre = G.morsure;
+    try { assert.equal(S.raisonRaid(monde, CARMIN).raison, 'jetons', 'télégraphe de Morsure en attente'); } finally { E.telegraphes[t].genre = 0; }
+    E.pacte = { fin: monde.tic + 1 };
+    try {
+      assert.equal(S.raisonRaid(monde, CARMIN).raison, 'pacte', 'pacte en cours, 3 jetons libres');
+      const a = J.findIndex(j => j.etat === LIBRE);
+      J[a].etat = PRIS;
+      try { assert.equal(S.raisonRaid(monde, CARMIN).raison, 'jetons', 'pacte en cours et un jeton pris : les jetons d\'abord'); } finally { J[a].etat = LIBRE; }
+    } finally { E.pacte = pacte; }
+    assert.equal(S.raisonRaid(monde, CARMIN).raison, 'candidat', 'état rendu');
+  } });
+  assert.equal(vus.touchees, 1);
+  assert.equal(vus.ouvertes, 7);
+  assert.equal(r.fin.plantage, null);
+  assert.deepEqual([r.fin.tic, r.fin.etat], [4100, 'enCours']);
+  assert.equal(r.raid.verifications, 50);
+  assert.equal(r.raid.premiere, 3602);
+  assert.deepEqual(r.raid.raisons, { jetons: 43, candidat: 7 });
+  assert.deepEqual(r.raid.premiers, { jetons: 3602, candidat: 3632 });
+  assert.deepEqual([r.raid.candidats, r.raid.meilleur], [7, 0]);
+  assert.deepEqual(r.raid.ecarts.map(e => e.tic), [3632, 3872, 3962, 4012, 4042]);
+  assert.ok(r.raid.ecarts.every(e => e.choisi === false && e.uRaid < 0 && e.uMax > 0), JSON.stringify(r.raid.ecarts));
+  assert.deepEqual(r.raid.annonces, []);
+  assert.equal(r.fin.empreinte, jouerCarmin({ graine: 10, variante: 'complet', duree: 4100 }).empreinteFin, 'la sonde et ses lectures ne changent pas la partie');
+});
+
+// m1 de contre-l3-3.md : la sonde joue dans l'ordre de jouerCarmin (tools/verif-carmin.mjs) : l'automate (apres), puis la
+// pioche passable qu'il n'a pas prise (prendrePiochePassable). L'aléatoire de la graine 15 ne prend pas la pioche passable
+// du tic 7 200 : l'ordre change la partie. L'empreinte finale de la sonde est celle du relevé de L3-3
+// (docs/v2/j3/verif-carmin-l3-3.jsonl, aléatoire, graine 15, empreinteFin). Mutation qui doit faire échouer l'essai : la
+// pioche prise avant l'automate (S6, X2 de la contre-épreuve).
+test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) joue l\'automate avant la pioche passable, comme jouerCarmin (aléatoire, graine 15)', { timeout: 300000 }, async () => {
+  const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
+  const releve = readFileSync(join(RACINE, 'docs/v2/j3/verif-carmin-l3-3.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const ligne = releve.find(x => x.variante === 'aleatoire' && x.graine === 15);
+  assert.equal(ligne.commandes.pioche, 1, 'le relevé porte la pioche passable');
+  const r = S.sonder({ graine: 15, variante: 'aleatoire' });
+  assert.equal(r.fin.plantage, null);
+  assert.deepEqual([r.fin.tic, r.fin.etat, r.fin.cause], [ligne.tics, ligne.issue.etat, ligne.issue.cause]);
+  assert.equal(r.fin.empreinte, ligne.empreinteFin);
+});
+
+// m1 de contre-l3-3.md : le repu d'un tic (J3-16) ne compte que les cœurs non provisoires du joueur (repuDuTic, la règle
+// que la sonde applique à chaque tic). Mutation qui doit faire échouer l'essai : le repu compté sur les cœurs provisoires
+// aussi (S4).
+test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) ne compte le repu que sur les cœurs non provisoires', async () => {
+  const { repuDuTic } = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
+  const provisoireRepu = { provisoire: 1, repu: [1, 1] };
+  assert.deepEqual([repuDuTic([], 0), repuDuTic([], 1)], [0, 0]);
+  assert.deepEqual([repuDuTic([provisoireRepu], 0), repuDuTic([provisoireRepu], 1)], [0, 0], 'un cœur provisoire repu ne compte pas');
+  const H = [provisoireRepu, { provisoire: 0, repu: [0, 1] }];
+  assert.deepEqual([repuDuTic(H, 0), repuDuTic(H, 1)], [0, 1]);
+  assert.deepEqual([repuDuTic([{ provisoire: 0, repu: [1, 0] }, provisoireRepu], 0), repuDuTic([{ provisoire: 0, repu: [1, 0] }], 1)], [1, 0]);
 });
