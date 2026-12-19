@@ -62,8 +62,13 @@ organe et à la mort du site ; essai de matière exacte d'abord. »
   - `refaireOrganes` est appelé en fin de pouls, par les commandes et par `fabriquerSite` : l'activation (80 % construit)
     et l'étiolement, qui changent à la fin du pouls, sont donc pris au même pouls.
 - **Mort** : une cellule de Citerne qui meurt laisse au sol tout son contenu compté à 4·C·φ, puis revient à facteurC 1
-  (champ vivant). La « mort du site » de la lettre est couverte : un site qui meurt n'a plus de cellules de Citerne
-  active, et les vivantes reprennent 1 au passage suivant.
+  (champ vivant ; essai « mort »).
+- **« Mort du site »** (lettre de 100 c ; phrase corrigée après contre-e4c.md, m2, § 8.3) : dans le code, **un site voué
+  ne meurt pas**. Sa ligne reste occupée : `majVoue` (`sites-organe.js` l. 326 à 346) ne fait que passer de construction
+  à actif, puis d'actif à étiolé. Seul un site germe s'efface, avec sa piste (`majGerme`, l. 305). La conception n'écrit
+  pas non plus de mort du site (revision3.md l. 392, l. 1590, l. 1696 : actif, étiolé, verrou). Ce que les essais
+  couvrent, c'est la mort des cellules et l'étiolement. Une mort du site voué serait une règle neuve, à trancher par le
+  directeur (§ 6, point 5).
 - **Restauration et copie** : facteurC est de l'état déclaré, restauré avec φ. `refaireOrganesRepris` relit la liste des
   cellules à 4 depuis facteurC, sans passage, donc sans toucher φ.
 
@@ -78,14 +83,27 @@ organe et à la mort du site ; essai de matière exacte d'abord. »
 
 ## 3. Non fait (arrêt propre)
 
-- **Cœur relais (J3-53 point 8 ; partie 3 § 2.8, l. 4227 du cahier)**. Le code n'a aucun champ « relais » dans les cœurs.
-  Le seul drapeau voisin est `provisoire` (`coeur.js` : `PLAFOND_PROVISOIRE = [40, 20, 15]`, fonte dans un autre cœur du
-  même corps). Ajouter un champ aux cœurs touche les empreintes du J2 (J2-45). Il manque aussi trois choses que le
-  cahier ne tranche pas :
-  - `phaseRelais` n'a de définition ni dans le cahier (cité l. 4227 et l. 6441 seulement) ni dans la conception ;
-  - le sort du relais quand son site s'étiole ou meurt n'est pas écrit ;
-  - la fonte n'est pas écrite non plus : un relais dans le corps d'un autre cœur fond-il comme un provisoire ?
-  Coder sans ces trois points serait inventer une règle (§ 6.2 de la partie 1). Propositions au § 6.
+- **Cœur relais (J3-53 point 8 ; partie 3 § 2.8, l. 4227 du cahier)**. (Paragraphe corrigé après contre-e4c.md, D1,
+  § 8.1.) Le code n'a pas de drapeau « relais » dans les cœurs. Le drapeau voisin est `provisoire` (`coeur.js` :
+  `PLAFOND_PROVISOIRE = [40, 20, 15]`, fonte dans un autre cœur du même corps). Mais le code porte déjà la phase des
+  relais : `coeurs[].phase` (`corps.js` l. 168 : « le décalage de son battement (0 au J1 ; celui d'un relais, plus
+  tard) » ; modele.md l. 1914 : « `coeurs[].phase` (celle des relais) »). Ajouter un autre champ aux cœurs toucherait les
+  empreintes du J2 (J2-45).
+  - **`phaseRelais` est défini par la conception.** Le cahier le cite sans le définir (l. 4227 et l. 6441). La
+    conception le définit (`travail/conception/revision3/revision3.md`) :
+    - l. 1485 (§ 4 POULS) : « Au départ, prochain_c = 0 ; un relais part à 0 ou à T_o/2 (phaseRelais). » ;
+    - l. 1620 : « regler {parametre : cran | curiosite | garde | phaseRelais, valeur} (verrou 300 tics) » ;
+    - l. 45 : le verbe Régler porte « Cœur : cran du pouls, Curiosité, Garde, phase des relais » ;
+    - l. 783 : la notion « Phase des relais » est celle du lieu 17, Les murs.
+    C'est donc un **réglage du joueur** (0 ou T_o/2), par `regler`, notion fermée à l'acte II. Le code le porte déjà
+    fermé : `REGLAGES.phaseRelais` sans valeur (`parametres.js` l. 224), `verrous.phaseRelais` (`corps.js` l. 229),
+    `phaseRelais` dans `NOMS_NOTIONS` (`lieux/charger.js` l. 81) ; `regler` le refuse « notion fermée »
+    (`commandes.js` l. 244).
+  - **Restent ouverts**, ni la conception (l. 1699 : « Tué : trésor au sol, gisement de richesse 2 ; si coeurs[0] meurt,
+    le premier relais restant le devient ») ni le cahier ne les tranchent :
+    - le sort du relais quand son site s'étiole (et la « mort du site », qui n'existe pas dans le code, § 1.4) ;
+    - la fonte : un relais dans le corps d'un autre cœur fond-il comme un provisoire ?
+  Coder sans ces deux points serait inventer une règle (§ 6.2 de la partie 1). Propositions au § 6.
 - **Jardin, Enclos, ρ_jar, ρ_enc** (§ 2.8, l. 4229 et suivante ; conception l. 400, l. 405 et table des vocations) :
   - « valeur enfermée » (ρ_enc) n'est définie nulle part ;
   - « extraction » (ρ_jar) n'a ni fenêtre ni unité ;
@@ -157,9 +175,15 @@ module … mutations-e4c.mjs »).
      `provisoire !== 0`. `coeurPrincipal` garde `provisoire !== 1` et exclut aussi 2 (décision 102 b : « cœur principal =
      tout cœur hors relais »). « repu » se lit sur tout cœur non provisoire (choix l. 2181), relais compris. Pas de champ
      neuf : les empreintes du J2 ne bougent pas.
-   - (b) **`phaseRelais`** = tic de naissance du relais modulo le battement de l'organisme. Son pouls part de là, ce qui
-     lui donne un « pouls propre ».
-   - (c) **Fin du relais** : quand son site s'étiole ou meurt, le relais reste un cœur, comme un provisoire (il fond s'il
+   - (b) **Phase d'un relais** (refaite après contre-e4c.md, D1, § 8.1 ; la proposition d'avant, « tic de naissance du
+     relais modulo le battement de l'organisme », contredisait la conception et est retirée). `phaseRelais` est le
+     réglage du joueur de la conception (revision3.md l. 1485 et l. 1620 : 0 ou T_o/2 par `regler`), dont la notion
+     n'ouvre qu'au lieu 17, Les murs (l. 783). À l'acte II, la notion est fermée : un relais part donc à la phase par
+     défaut, 0. Il bat avec coeurs[0], comme un cœur provisoire, qui prend `prochain` et `phase` de coeurs[0]
+     (`coeur.js` l. 646). `coeurs[].phase` reste 0, et aucune règle neuve n'est ajoutée. Quand Les murs ouvriront la
+     notion, `REGLAGES.phaseRelais` recevra ses deux valeurs, 0 et T_o/2 ; ce sera la tâche de ce lieu.
+   - (c) **Fin du relais** : quand son site s'étiole (un site voué ne meurt pas dans le code, § 1.4), le relais reste un
+     cœur, comme un provisoire (il fond s'il
      partage le corps d'un autre cœur, sinon il garde son corps). Autre choix possible : il meurt, et son trésor va au sol
      (gisement de richesse 2, comme s'il était tué). Je propose la première, qui ne détruit pas de matière du joueur sans
      geste.
@@ -176,6 +200,11 @@ module … mutations-e4c.mjs »).
    pointe d'un autre organisme).
 4. **J3-53 reste « en cours »**. Je propose un lot E4d après ces décisions, ou bien de reporter relais, Jardin et Enclos
    au lot des lieux qui en ont besoin (Trois cœurs, L'étau).
+5. **« Mort du site »** (ajouté après contre-e4c.md, m2) : la lettre de 100 (c) cite « la mort du site », mais un site voué
+   ne meurt pas, ni dans le code ni dans la conception (§ 1.4). Sans règle neuve, la décision 100 (c) est tenue par
+   l'étiolement, la perte du tissu et la mort des cellules. Si le directeur veut qu'un site voué meure, par exemple quand
+   toutes ses cellules sont mortes ou que sa piste s'éteint, c'est une règle à trancher. Sa Citerne passerait alors par
+   le passage φ ← 4·φ des cellules encore vivantes, qui existe déjà.
 
 ## 7. Suite complète, vérificateur, registres (sous charge)
 
@@ -202,3 +231,130 @@ Aucun intermittent R2 d'allocation dans cette suite. J3-111 (registre) passe ave
 `node tools/verif-j3.mjs --taches` : ok, aucune violation (attente : « E4c-1 : aucune contre-épreuve inscrite »).
 `node tools/verif-j3.mjs --registre --cahier <cahier du J3>` : ok, 114 critères. `--criteres-md` rend la table commise
 à l'identique : J3-53 ne change pas d'état (« en cours »).
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j3/contre-e4c.md` (commit a18a5ac), verdict « non tenu » : D1 (majeur), m1 et m2 (mineurs).
+Chaque défaut est rejoué ici, puis corrigé. Il n'y a ni bloquant, ni règle neuve, ni donnée de lieu changée. Durées
+**sous charge** (4 cœurs partagés avec la file du J4, `nice -n 19`).
+
+### 8.1 D1 (majeur) : `phaseRelais` est défini par la conception. Reproduit, corrigé (texte)
+
+Reproduction (commandes de la contre-épreuve) :
+- `grep -n phaseRelais …/conception/revision3/revision3.md` → l. 1485 (« un relais part à 0 ou à T_o/2
+  (phaseRelais) ») et l. 1620 (« regler {parametre : cran | curiosite | garde | phaseRelais, valeur} (verrou 300
+  tics) ») ; l. 45 (Régler : « phase des relais ») et l. 783 (notion « Phase des relais », lieu 17) ;
+- `grep -rn phaseRelais src/` → `parametres.js` l. 224 (`phaseRelais: Object.freeze([])`), `corps.js` l. 229
+  (`verrous.phaseRelais`), `lieux/charger.js` l. 81 (`NOMS_NOTIONS`), `commandes.js` l. 61 et l. 244 (« phaseRelais
+  reste fermée ») ;
+- `sed -n 1914p docs/v2/modele.md` → « `coeurs[].phase` (celle des relais) » ; `corps.js` l. 168 : « phase, le décalage
+  de son battement (0 au J1 ; celui d'un relais, plus tard) » ; `coeur.js` l. 646 : un cœur provisoire prend `prochain`
+  et `phase` de coeurs[0].
+
+L'ancien § 3 disait : « `phaseRelais` n'a de définition ni dans le cahier (cité l. 4227 et l. 6441 seulement) ni dans la
+conception ». La moitié sur la conception était fausse. Il disait aussi : « Le code n'a aucun champ « relais » dans les
+cœurs ». Cette phrase omettait `coeurs[].phase`. L'ancien § 6.1 (b) proposait « `phaseRelais` = tic de naissance du
+relais modulo le battement de l'organisme ». C'était une règle automatique, contraire au réglage du joueur de la
+conception.
+
+Correction :
+- § 3 refait. Il cite revision3.md l. 45, 1485, 1620 et 783, ainsi que le code. Restent ouverts : la fin du relais à
+  l'étiolement et la fonte. La « mort du site » n'existe pas (m2).
+- § 6.1 (b) refait. Sous la notion fermée (tout l'acte II), un relais part à la phase par défaut, 0, comme un provisoire
+  qui prend celle de coeurs[0]. Aucune règle neuve. La proposition d'avant est retirée.
+- § 6.1 (c) dit que l'étiolement seul met fin au site.
+
+Le reste du § 3 (valeur enfermée, extraction, face de la Boucle) et les points 2 à 4 du § 6 ne changent pas. La
+contre-épreuve les tient pour bien ouverts (contre-e4c.md, D1, dernier alinéa). Une seconde contre-épreuve de cette
+correction est demandée (§ 8.5).
+
+### 8.2 m1 (mineur) : six lectures de facteurC sans essai. Reproduit, corrigé (essais, sonde)
+
+Reproduction. Sur une copie jetable (`git worktree add --detach /home/user/e4c-corr-mut a18a5ac`), avec un script du
+scratchpad (`pousse2.mjs`, hors dépôt) qui ouvre le disque à l'est, fait de son front et de la cellule du cœur une
+Citerne active, et allume rendreTresor :
+- le code juste garde la matière à 1,16e-15 près sur 600 tics ;
+- sous X4 (trésor rendu sans facteurC), l'écart relatif monte à 4,5e-5 ;
+- sous X5 (partage de la naissance sans facteurC), il monte à 3,0e-7.
+Les essais du dépôt n'avaient pas ce cas. Le disque d'essai ne pousse pas : il reste à 200 cellules en 600 tics, aux
+φ 0,8, 1,2 et 2 et aux tailles 200 et 60. Ses Citernes évitent les cœurs.
+
+Essais neufs, commis seuls (5a178d8), dans `tests/organes-e4c.test.mjs` :
+- `J3-53 (Citerne, C × 4, naissance et trésor rendu ; m1 de contre-e4c)`. C'est le disque ouvert à l'est : 8 cellules
+  du front et la cellule du cœur en Citerne active ; rendreTresor 1, phiCoeur 1,5 ; trésor 30 par nutriment. L'essai
+  garde la matière exacte par nutriment à chaque tic sur 600 tics. Pendant l'activité, il voit 8 naissances, la
+  première au tic 105, dont les voisines déjà vivantes sont toutes de la Citerne. Il voit aussi 64 tics de trésor
+  rendu sur la cellule du cœur à facteurC 4.
+- `J3-53 (Citerne, C × 4, lectures du stock ; m1 de contre-e4c)`. L'activation ne change pas les lectures du stock :
+  - l'objectif « stock » (`evaluerActeII`, donc `stockMarque`) se gagne à S0·(1 − 1e-9) et se perd à S0·(1 + 1e-9),
+    avant comme après (k = 0 et 1) ;
+  - la colonne du stock de P du champ 36 (`ecrireTrame`) vaut, en Float32, le stock d'avant l'activation, cellule par
+    cellule ;
+  - les σ du Phage (`preparerPhage`, scène du Phage, Citerne sur 10 cellules de sa ligne) restent ceux d'avant.
+
+Vus échouer. Copie jetable, une mutation à la fois (script `vu.mjs` du scratchpad, motifs de la sonde) :
+
+| Mutation | Fichier | Message de l'échec |
+|---|---|---|
+| X4 | coeur.js (rendreTresor) | « tic 180, k 0 : matière 2000523.2532543133 contre 2000522 » |
+| X5 | croissance.js (Ci) | « tic 106, k 0 : matière 2000521.7997639824 contre 2000522 » |
+| X6 | objectifs-acte2.js (stockMarque) | « après l'activation, k 0 : stock du corps compté ≥ 192.00000000000017 (1 − 1e-9) » |
+| X7 | trame.js (champ 36) | « champ 36, cellule 142 (Citerne) : stock de P » |
+| X8 | rivales/phage.js (stocks) | « Phage, cellule 206 (Citerne) : σ 0.08000000000000002 contre 0.32000000000000006 » |
+
+Sonde. `tools/sondes/mutations-e4c.mjs` porte X4 à X8, sous les noms de la contre-épreuve (f726a8d). Sa fumée
+(`tests/outils-diagnostic.test.mjs`) est refondue, forme d'avant citée, nom de l'essai inchangé. Elle échouait avant la
+sonde (« - 'X4', … - 'X8' », 0 sur 1) et passe après. Sur une copie jetable de f726a8d :
+`nice -n 19 node tools/sondes/mutations-e4c.mjs /home/user/e4c-corr-mut` rend le code 0, avec **18 sur 18 prises** en
+1 min 20 s murales (processeur 2 min 4 s). Les comptes :
+- CB2 1 sur 9, CB3 2 sur 9, CB6 2 sur 9 ;
+- C1 2 sur 9, C2 4 sur 9, C3 6 sur 9, C4 6 sur 9, C5 1 sur 9, C6 1 sur 9, C7 5 sur 9, C8 1 sur 9, C9 1 sur 9 ;
+- C10 1 sur 22 ;
+- X4 à X8 1 sur 9 chacune.
+C1 à C4 et C7 sont prises une ou deux fois de plus que sur 7 essais : l'essai de la naissance les prend aussi.
+`--verifier` : chaque motif est trouvé une fois (code 0).
+
+Non ajoutée : X9 de la contre-épreuve (branche K = 1 du transport, chantier en trop, `transport.js` l. 796). La
+Citerne est une notion de l'acte II, où le corps porte S et P (cahier § 1). Le seul lieu qui l'ouvre, `dedale.json`, a
+2 nutriments. La branche K = 1 ne voit donc jamais une cellule à facteurC 4. La branche générale (l. 832) est gardée :
+sans son facteurC, l'essai des 600 tics et l'essai neuf de la naissance échouent (2 sur 9, copie jetable).
+
+### 8.3 m2 (mineur) : « la mort du site » ne décrit rien. Reproduit, corrigé (texte)
+
+Reproduction : `grep -n "S\[b + c\] = 0" src/logique/organes/sites-organe.js` trouve deux lignes seulement : l. 166
+(`ligneNeuve`) et l. 305 (`majGerme`, un germe dont la piste disparaît). `majVoue` (l. 326 à 346) ne fait que passer de
+construction à actif, puis d'actif à étiolé. Un site voué ne meurt donc jamais. La conception n'en écrit pas la mort
+non plus (revision3.md l. 392, l. 1590, l. 1696).
+
+Correction : § 1.4. La phrase dit qu'un site voué ne meurt pas, et ce que les essais couvrent (mort des cellules,
+étiolement, tissu perdu). § 6, point 5 : si le directeur veut une mort du site voué, c'est une règle à trancher.
+
+### 8.4 Point non reproduit de la contre-épreuve
+
+Le seul point « non reproduit » de la contre-épreuve est la raison donnée pour ne pas faire le Cœur relais. C'est D1,
+corrigé au § 8.1. Le Cœur relais reste non fait : sa fin à l'étiolement et la fonte ne sont écrites nulle part.
+
+### 8.5 Suite complète, vérificateur, registres
+
+Commande : `( time nice -n 19 npm test ) > npmtest.log`, sur f726a8d avec ce paragraphe et le registre dans l'arbre.
+Résultat : **2 531 essais** (2 529 et les deux neufs), **2 525 passent, 6 échouent**, en 30 min 18 s murales
+(processeur 84 min 52 s, système 3 min 6 s), sous charge. Les échecs sont **les six de la dette** et rien d'autre :
+- 522 et 523 : coupe de tronc contournée, vraie boucle ;
+- 642 : exploration clairsemée ;
+- 644 et 645 : les deux famines du tiers lointain ;
+- 2336 : « trésor : à deux nutriments … base de non-régression prise à 05807ab ».
+Aucun intermittent R2 d'allocation.
+
+`npm run verifier` : code 0 (« vérification : 229 fichiers, syntaxe correcte »).
+`node tools/verif-j3.mjs --taches` : ok, aucune violation. Deux attentes : P0-2, et « E4c-1 : contre-épreuve « non
+tenu » … », qui attend la seconde contre-épreuve.
+`node tools/verif-j3.mjs --registre --cahier <cahier du J3>` : ok, 114 critères.
+`--criteres-md` réécrit `criteres.md` à l'identique : J3-53 reste « en cours ».
+Registre des tâches : la ligne E4c-1 porte les corrections (description, commits, mutations, état). Son dernier commit
+est f726a8d.
+
+Au directeur, après ces corrections :
+- D1 : la phase d'un relais sous la notion fermée (0, comme un provisoire, § 6.1 b refait) ;
+- la fin du relais à l'étiolement et la fonte (§ 6.1 c) ;
+- la mort d'un site voué, si elle est voulue (§ 6, point 5) ;
+- une **seconde contre-épreuve** de D1 (texte) et de m1 (essais, sonde), comme la contre-épreuve le demande.
