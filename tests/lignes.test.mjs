@@ -189,7 +189,16 @@ function recalculer(av, monde, org) {
   }
   // M (k = 2 quand K ≥ 3 ; cahier du J4, § 3.8.1) : seuls les pas ouverts dont l'arête a D ≥ 100 le portent ; les corps de M
   // sont les composantes par ces pas, et une cellule sans aucun de ces pas (hors de V_M) n'en absorbe pas. (Refondu au lot
-  // L11 du J4, tâche 1a ; forme d'avant : les mêmes corps du tic pour chaque nutriment, et l'absorption sans V_M.)
+  // L11 du J4, tâche 1a, commit 791f26e ; forme d'avant : les mêmes corps du tic pour chaque nutriment, et l'absorption sans
+  // V_M, soit, à 67f6812 (inchangé jusqu'à c757ab7), l. 205, 230, 233, 240, 249 et 256 :
+  //     const attC = new Float64Array(nCorps), proC = new Float64Array(nCorps), capC = new Float64Array(nCorps);
+  //       attC[corpsDe[a]] += Cm * ph - brule - epais - pointe - ech + gain * Jd - up;
+  //       S[a] = Cm * phs; provisoire += S[a]; sC += Cm; proC[corpsDe[a]] += S[a]; capC[corpsDe[a]] += Cm;
+  //     for (let a = 0; a < n; a++) if (!(proC[corpsDe[a]] > 0)) S[a] = C[a];
+  //       const rs = av.tDelie[i] >= 0 ? 0 : sol[i];
+  //       let st = S[a] * facteurC[corpsDe[a]];
+  // et, l. 55, la photo sans D (« corps: c(monde.corps), » en fin de ligne). Citation complétée après la contre-épreuve,
+  // contre-l11-1a.md, m6.)
   const areteDe = (i, d) => (d & 1 ? 4 * (i + monde.voisin[d]) : 4 * i) + (d >> 1);
   const corpsM = new Int32Array(n).fill(-1), dansVM = new Uint8Array(n); let nCorpsM = 0;
   for (let a0 = 0; a0 < n; a0++) {

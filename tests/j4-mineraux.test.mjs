@@ -17,14 +17,23 @@
 // (a) ; le masque retiré des veines (a, Qm) ; le seuil pris strict (D > 100) (a, arête à 100) ; le plafond de la calcite
 // retiré (b) ; l'absorption hors de V_M permise (c) ; PLAFONDS[4] absent (d) ; le plafond du lieu lu seulement à l'acte II
 // (d) ; nutriments 3 admis avant l'acte III (e) ; une calcite admise à deux nutriments (e).
+// Corrections après contre-épreuve (docs/v2/j4/contre-l11-1a.md, m1 à m3 et D2 ; docs/v2/j4/lot-l11-1a.md, § 8) : deux
+// organismes sur une même calcite (J4-01 b, « par tic et par gisement » : le prélevé de tous les organismes ensemble) ;
+// un instantané pris un tic avant, pendant l'extraction, repris et rejoué ; l'arête « de b vers a » que masquerM n'a pas
+// à lire (le transport ne range que des arêtes vers l'avant) ; les refus du lot C2 du J3 à l'acte II, mot pour mot
+// (règle 8 du § 8 et § 4.2 : verifierLieuActes34 aux actes III et IV seulement). Mutations qui doivent faire échouer ces
+// essais (M14 à M17 de la sonde) : le tic du prélevé non retenu (le prélevé remis à 0 à chaque organisme) ; la remise du
+// prélevé après une restauration ôtée ; l'assertion de masquerM ôtée ; verifierLieuActes34 appelé à tous les actes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { avancer, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
+import { avancer, instantane, restaurer, empreinteMonde, creerMonde } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { plafondCoeur, PLAFONDS, PLAFOND_PROVISOIRE } from '../src/logique/coeur.js';
+import { plafondCoeur, placerCoeur, PLAFONDS, PLAFOND_PROVISOIRE } from '../src/logique/coeur.js';
 import { verifierLieu, chargerLieu } from '../src/logique/lieux/charger.js';
-import { SEUIL_D_M, PLAFOND_CALCITE, NATURES, natureGisement } from '../src/logique/mineraux.js';
+import { SEUIL_D_M, PLAFOND_CALCITE, NATURES, natureGisement, masquerM } from '../src/logique/mineraux.js';
 import { sceneLigneM, sceneDisqueM, LIGNE_M } from '../src/logique/scenes-j4.js';
 
 const M = 2;
@@ -218,4 +227,100 @@ test('J4-01, état : un instantané pris pendant l\'extraction d\'une calcite, r
   restaurer(monde, s);
   for (let t = 0; t < 300; t++) avancer(monde);
   assert.equal(empreinteMonde(monde), fin, 'même monde');
+});
+
+// ---- Corrections après contre-épreuve (contre-l11-1a.md, m1 à m3 et D2) ----
+
+// Deux organismes sur une même calcite : une bande de trois rangées (y = 2 à 4, x = 2 à 21) d'une maille de 24 × 7, murs
+// ailleurs, coupée par une colonne de murs en x = 11 (aucun contact) ; l'organisme ouest (x ≤ 10) et l'organisme est
+// (x ≥ 12) ; un gisement inépuisable de S sous la bande ; une calcite de rayon 2 centrée sur la colonne de murs (11, 3),
+// 12 M par cellule, richesse 3, sans odeur : quatre de ses cellules de chaque côté. Conductances tenues à 200 (tout le
+// corps dans V_M) par une étape après les veines. `qui` : les côtés peuplés (0 ouest, 1 est). Acte 0.
+function sceneDeuxSurCalcite(graine, qui = [0, 1]) {
+  const Lg = 24, Hg = 7, monde = creerMonde({ largeur: Lg, hauteur: Hg, graine, nutriments: 3, bruitLongueur: 0 });
+  installerRegles(monde, {});
+  monde.etat.acte = 0;
+  for (let i = 0; i < monde.N; i++) monde.mur[i] = 1;
+  const cote = [[], []];
+  for (let y = 2; y <= 4; y++) for (let x = 2; x <= 21; x++) { if (x === 11) continue; const i = y * Lg + x; monde.mur[i] = 0; cote[x < 11 ? 0 : 1].push(i); }
+  poserGisement(monde, { k: 0, x: 11, y: 3, rayon: 12, quantite: 1e4, richesse: 0.8, odorat: 0 });
+  const calcite = poserGisement(monde, { k: M, x: 11, y: 3, rayon: 2, quantite: 12, richesse: 3, odorat: 0, nature: 'calcite' });
+  const orgs = [];
+  for (const s of qui) {
+    const org = creerCorps(monde, { nom: s === 0 ? 'ouest' : 'est', joueur: s === 0 });
+    for (const i of cote[s]) { if (!naitre(monde, org, i, 1)) continue; for (let k = 0; k < 2; k++) { monde.phi[k][i] = 0.8; monde.provision[k][i] = org.P.capaciteReserve[k] * 0.8; } }
+    placerCoeur(monde, org, 3 * Lg + (s === 0 ? 3 : 20));
+    orgs.push(org);
+  }
+  const tenir = m => { for (const s of [0, 1]) for (const i of cote[s]) for (let d = 0; d < 4; d++) m.D[4 * i + d] = 200; };
+  tenir(monde);
+  monde.etapes.splice(monde.etapes.findIndex(e => e.nom === 'veines') + 1, 0, { nom: 'tenirM', fonction: tenir, periode: 1, phase: 0 });
+  return { monde, orgs, calcite };
+}
+
+test('J4-01 (b), deux organismes : sur une même calcite, le prélevé de tous les organismes ensemble est au plus 2/60 M par tic et 2 M par pouls', () => {
+  // témoin : chaque organisme, seul, prend le plein de la calcite à chaque tic (sans quoi l'essai n'a pas de dents)
+  for (const s of [0, 1]) {
+    const { monde, calcite } = sceneDeuxSurCalcite(1, [s]);
+    let reste = solM(monde, calcite);
+    for (let t = 0; t < 120; t++) { avancer(monde); const r = solM(monde, calcite); assert.ok(reste - r >= PLAFOND_CALCITE - 1e-12, `témoin ${s}, tic ${monde.tic} : seul, ${reste - r} M (le plein, 2/60, attendu)`); reste = r; }
+  }
+  const { monde, orgs, calcite } = sceneDeuxSurCalcite(1);
+  assert.equal(monde.organismes.length - 1, 2);
+  let reste = solM(monde, calcite), pouls = 0, pireTic = 0, pirePouls = 0;
+  for (let t = 1; t <= 600; t++) {
+    avancer(monde);
+    const r = solM(monde, calcite), d = reste - r; reste = r;
+    pireTic = Math.max(pireTic, d);
+    assert.ok(d <= PLAFOND_CALCITE + 1e-12, `tic ${monde.tic} : ${d} M prélevés par les deux organismes (plafond 2/60 par gisement)`);
+    pouls += d;
+    if (t % 60 === 0) { pirePouls = Math.max(pirePouls, pouls); assert.ok(pouls <= 2 + 1e-9, `pouls ${t / 60} : ${pouls} M (plafond 2)`); pouls = 0; }
+  }
+  // (le partage entre les deux organismes n'est pas jugé ici : il n'est pas tranché, lot-l11-1a.md, § 8)
+  const parOrg = orgs.map(o => o.etat.cumul.extrait[M]);
+  console.log(`J4-01 (b), deux organismes : au pire ${pireTic} M par tic, ${pirePouls} M par pouls ; extrait par organisme ${parOrg.join(', ')}`);
+});
+
+test('J4-01, état : un instantané pris un tic avant, pendant l\'extraction d\'une calcite, repris dans le même monde, rejoue le même tic', () => {
+  const { monde, calcite } = sceneDisqueM({ graine: 3 });
+  for (let t = 0; t < 300; t++) avancer(monde);
+  const s = JSON.parse(JSON.stringify(instantane(monde)));
+  const avant = solM(monde, calcite);
+  avancer(monde);
+  const d1 = avant - solM(monde, calcite), e1 = empreinteMonde(monde);
+  assert.ok(d1 > PLAFOND_CALCITE / 2, `la calcite rend du M à ce tic (${d1})`);
+  restaurer(monde, s);
+  avancer(monde);
+  assert.equal(avant - solM(monde, calcite), d1, 'le même prélevé au tic rejoué');
+  assert.equal(empreinteMonde(monde), e1, 'le même monde au tic rejoué');
+});
+
+test('J4-01 (a), masque : masquerM refuse une arête qui ne va pas vers l\'est, le sud, le sud-est ou le sud-ouest (l\'assemblage du transport n\'en range pas d\'autre)', () => {
+  const { monde, org } = sceneLigneM({ graine: 1 });
+  avancer(monde);
+  const T = monde.travail, n = T.n, nE = T.nE, avant = new Set([0, 2, 4, 6].map(d => monde.voisin[d]));
+  assert.ok(nE > 0);
+  // l'assemblage du transport (transport.js, étape 1) : chaque arête va de a vers une voisine plus loin dans la maille
+  for (let e = 0; e < nE; e++) assert.ok(avant.has(org.liste[T.eb[e]] - org.liste[T.ea[e]]), `arête ${e} : de ${org.liste[T.ea[e]]} vers ${org.liste[T.eb[e]]}`);
+  // une arête retournée (de b vers a) n'est pas lue en silence
+  const a = T.ea[0]; T.ea[0] = T.eb[0]; T.eb[0] = a;
+  assert.throws(() => masquerM(monde, org, M, n, nE), /masquerM/);
+});
+
+test('J4-01 (e), acte II : verifierLieu garde mot pour mot les refus du lot C2 du J3 et refuse les clés de gisement du J4 (règle 8 : verifierLieuActes34 aux actes III et IV)', () => {
+  // (les messages du bloc du lot C2 du J3 dans verifierLieu, src/logique/lieux/charger.js à 61ab479, l. 172 à 187)
+  const lieu = (o = {}) => { const d = eveil(); Object.assign(d, o); return d; };
+  const refuse = (d, message, quoi) => assert.throws(() => verifierLieu(d), e => e instanceof RangeError && e.message === message, quoi);
+  refuse(lieu({ acte: 2, nutriments: 3 }), 'lieu : nutriments 3 (1 ou 2)', 'nutriments 3 à l\'acte II');
+  refuse(lieu({ acte: 1, nutriments: 3 }), 'lieu : nutriments 3 (1 ou 2)', 'nutriments 3 à l\'acte I');
+  refuse(lieu({ acte: 1, plafond: [15, 0] }), 'lieu : plafond du trésor donné à l\'acte 1 (à l\'acte II seulement)', 'un plafond à l\'acte I');
+  refuse(lieu({ acte: 2, nutriments: 2, plafond: [120, 60, 0] }), 'lieu : plafond [120,60,0] ([s, p], deux entiers positifs ou nuls)', 'trois valeurs à l\'acte II');
+  { const d = lieu({ acte: 2 }); d.gisements.push({ numero: 5, x: 60, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
+    refuse(d, 'lieu : la colonie du gisement 5 est un gisement de P (nutriments: 2 attendu)', 'une colonie à un nutriment'); }
+  assert.equal(verifierLieu(lieu({ acte: 2, nutriments: 2, plafond: [120, 60] })), true, 'acte II, deux nutriments, plafond [s, p]');
+  // les clés de gisement du J4 avant l'acte III : refusées (verifierLieuActes34)
+  { const d = lieu({ acte: 2, nutriments: 2 }); d.gisements.push({ numero: 5, x: 40, y: 52, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 });
+    assert.throws(() => verifierLieu(d), /lieu : la calcite du gisement 5/, 'une calcite à l\'acte II'); }
+  { const d = lieu({ acte: 2, nutriments: 2 }); d.gisements[1].k = 1;
+    assert.throws(() => verifierLieu(d), /lieu : k du gisement/, 'un k sans nature à l\'acte II'); }
 });
