@@ -6,6 +6,10 @@
 // - 100 (c) : Citerne C × 4. À l'activation, C ← 4·C et φ ← φ/4 dans ses cellules de tissu organe (contenu C·φ inchangé) ;
 //   l'inverse à l'étiolement, à la perte du tissu organe et à la mort du site. Le facteur de C est l'état déclaré
 //   `monde.facteurC` (1 ailleurs, 4 dans une cellule de Citerne active). Essais de matière exacte d'abord.
+// - m1 de contre-e4c.md : les lectures de facteurC qu'aucun essai ne gardait (mutations X4 à X8 de la contre-épreuve) :
+//   la naissance depuis une cellule de Citerne active (partage de la croissance) et le trésor rendu au cœur sur une
+//   cellule à facteurC 4, en matière exacte ; le stock du corps compté (stockMarque, objectif « stock » de Carmin), la
+//   colonne du stock de P du champ 36 de la trame et les stocks σ du Phage, lus à 4·C·φ.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +23,10 @@ import { installerAppels } from '../src/logique/appels.js';
 import * as F from '../src/logique/trame-format.js';
 import { majSitesOrgane, fabriquerSite, lireSite, poserScore, refaireOrganes, ETATS_SITE } from '../src/logique/organes/sites-organe.js';
 import { PERTE_CITERNE } from '../src/logique/organes/organes.js';
+import { evaluerActeII } from '../src/logique/lieux/objectifs-acte2.js';
+import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
+import { preparerPhage } from '../src/logique/rivales/phage.js';
+import { scenePhage } from '../src/logique/scenes.js';
 
 const FOURCHE = F.TYPES_STRUCTURE.fourche, DELTA = F.TYPES_STRUCTURE.delta;
 const ORGANE = 1;
@@ -235,4 +243,110 @@ test('J3-53 (Citerne, C × 4 ; décision 100 c) : matière exacte par nutriment 
   assert.equal(empreinteMonde(c.monde), empreinteMonde(d.monde), 'empreinte à la reprise');
   for (let t = 0; t < 120; t++) { avancer(c.monde); avancer(d.monde); }
   assert.equal(empreinteMonde(c.monde), empreinteMonde(d.monde), 'même suite');
+});
+
+// ---- m1 de contre-e4c : les lectures de facteurC sans essai (X4 à X8) ----
+
+// le disque ouvert à l'est (les cellules intérieures libres d'abscisse ≥ 21 ne sont plus des murs) : ses cellules qui
+// touchent la place libre (8 voisines) et la cellule du cœur forment une Citerne, activée à la fin de pouls (facteurC
+// 4) ; repli « mort avec un trésor » allumé (rendreTresor 1) et phiCoeur 1,5, comme l'essai de rendreTresor
+// (coeurs.test.mjs) : le cœur a faim à chaque pouls et rend son trésor (30 par nutriment) au stock de sa cellule dès le
+// tic 179
+function disqueOuvert() {
+  const { monde, org } = sceneDisqueNourri({ graine: 3, cellules: 200, acte: 2, nutriments: 2, surcharges: { rendreTresor: 1, phiCoeur: 1.5 } });
+  const L = monde.L, H = org.etat.coeurs[0], c = H.cellule;
+  for (let i = 0; i < monde.N; i++) if (i % L >= 21 && i % L < L - 1 && i >= L && i < monde.N - L && monde.proprio[i] === 0) monde.mur[i] = 0;
+  const front = [];
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a];
+    let libre = false;
+    for (let d = 0; d < 8; d++) { const j = i + monde.voisin[d]; if (monde.proprio[j] === 0 && monde.mur[j] === 0) libre = true; }
+    if (libre) front.push(i);
+  }
+  const ci = [...front, c];
+  for (const i of ci) poserTypeTissu(monde, i, ORGANE);
+  const s = fabriquerSite(monde, org, { type: FOURCHE, cellules: ci, maturite: 10, vocation: 'citerne', etat: ETATS_SITE.construction });
+  majSitesOrgane(monde, org);
+  for (let k = 0; k < monde.K; k++) H.tresor[k] = 30;
+  return { monde, org, H, c, front, ci, s };
+}
+
+test('J3-53 (Citerne, C × 4, naissance et trésor rendu ; m1 de contre-e4c) : une cellule de Citerne active donne naissance et un cœur rend son trésor sur une cellule à facteurC 4, matière exacte par nutriment à chaque tic', () => {
+  const X = disqueOuvert(), { monde, org, H, c, ci, s } = X;
+  assert.ok(X.front.length >= 5, `${X.front.length} cellules de la Citerne touchent la place libre`);
+  assert.equal(lireSite(org, s).etat, ETATS_SITE.actif, 'Citerne active');
+  for (const i of ci) assert.equal(monde.facteurC[i], 4, `cellule ${i}`);
+  const M0 = matieres(monde), dansCi = new Set(ci);
+  let nes = 0, premiere = -1, rendus = 0;
+  for (let t = 0; t < 600; t++) {
+    const actif = lireSite(org, s).etat === ETATS_SITE.actif, avant = H.tresor.slice(), n = org.n, proprio0 = monde.proprio.slice();
+    avancer(monde);
+    memeMatiere(monde, M0, `tic ${monde.tic}`);
+    if (actif && org.n > n) {
+      nes += org.n - n;
+      // la première naissance : les voisines déjà vivantes de chaque cellule née (sa mère parmi elles) sont des cellules
+      // de la Citerne, à facteurC 4
+      if (premiere < 0) {
+        premiere = monde.tic - 1;
+        for (let j = 0; j < monde.N; j++) {
+          if (proprio0[j] !== 0 || monde.proprio[j] !== 1) continue;
+          for (let d = 0; d < 8; d++) { const v = j + monde.voisin[d]; if (proprio0[v] === 1) assert.ok(dansCi.has(v), `tic ${premiere} : la voisine ${v} de la née ${j} est de la Citerne`); }
+        }
+      }
+    }
+    // le cœur rend : il a faim depuis 3 pouls, sa cellule est à facteurC 4, et son trésor baisse
+    if (actif && H.cellule === c && monde.facteurC[c] === 4 && H.faim >= 3 && H.tresor.some((x, k) => x < avant[k])) rendus++;
+  }
+  console.log(`m1 de contre-e4c : ${nes} naissances depuis la Citerne active (la première au tic ${premiere}), ${rendus} tics de trésor rendu sur la cellule du cœur à facteurC 4`);
+  assert.ok(nes >= 1 && premiere >= 0, 'une cellule de la Citerne active donne naissance');
+  assert.ok(rendus >= 10, `${rendus} tics de trésor rendu sur une cellule à facteurC 4`);
+});
+
+test('J3-53 (Citerne, C × 4, lectures du stock ; m1 de contre-e4c) : à l\'activation, le stock du corps compté (objectif « stock », stockMarque), la colonne du stock de P du champ 36 de la trame et les stocks σ du Phage ne changent pas (ils lisent 4·C·φ)', () => {
+  // le stock du corps compté et la colonne du champ 36, avant l'activation (facteurC 1 partout) : réserve, stock mobile
+  // C·φ et chantier de chaque cellule, plus les trésors des cœurs
+  const { monde, org, ci, s } = citerneEnConstruction();
+  const P = org.P, stockCellule = (k, i) => (P.capacite[k] * monde.m[i] + P.capaciteVeine[k] * monde.vol[i]) * monde.phi[k][i];
+  for (let i = 0; i < monde.N; i++) assert.equal(monde.facteurC[i], 1);
+  const S0 = [], champ36 = new Map();
+  for (let k = 0; k < monde.K; k++) {
+    let x = 0;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; x += monde.provision[k][i] + stockCellule(k, i) + monde.chantier[k][i]; }
+    for (const H of org.etat.coeurs) x += H.tresor[k];
+    S0.push(x);
+  }
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; champ36.set(i, Math.fround(stockCellule(1, i) + monde.provision[1][i])); }
+  // l'objectif « stock » de Carmin (stock du corps compté ≥ quantite, sans colonie) se gagne à S0·(1 − 1e-9) et se
+  // perd à S0·(1 + 1e-9) : avant l'activation (le calcul d'ici est celui de stockMarque), puis après
+  const issue = (k, q) => evaluerActeII(monde, { objectif: { type: 'stock', k, quantite: q, colonies: 0, a: 0 }, etatObjectif: { progres: 0, depuis: -1, compte: 0 } }, org);
+  const juger = quoi => {
+    for (let k = 0; k < monde.K; k++) {
+      assert.equal(issue(k, S0[k] * (1 - 1e-9)), 1, `${quoi}, k ${k} : stock du corps compté ≥ ${S0[k]} (1 − 1e-9)`);
+      assert.equal(issue(k, S0[k] * (1 + 1e-9)), F.CAUSES_PERTE.stockInsuffisant, `${quoi}, k ${k} : stock du corps compté < ${S0[k]} (1 + 1e-9)`);
+    }
+  };
+  juger('avant l\'activation');
+  // les stocks σ du Phage (Σ_k du stock mobile de chaque cellule) dans la scène du Phage, une Citerne sur 10 cellules de
+  // sa ligne ; σ au début du transport (preparerPhage), avant puis après l'activation
+  const ph = scenePhage({ graine: 1 }), pci = ph.cellules.slice(10, 20), Pp = ph.org.P;
+  for (const i of pci) poserTypeTissu(ph.monde, i, ORGANE);
+  const ps = fabriquerSite(ph.monde, ph.org, { type: FOURCHE, cellules: pci, maturite: 10, vocation: 'citerne', etat: ETATS_SITE.construction });
+  const sigma = i => { let t = 0; for (let k = 0; k < ph.monde.K; k++) t += (Pp.capacite[k] * ph.monde.m[i] + Pp.capaciteVeine[k] * ph.monde.vol[i]) * ph.monde.phi[k][i]; return t; };
+  const sig0 = new Map(ph.cellules.map(i => [i, sigma(i)]));
+  preparerPhage(ph.monde);
+  for (const i of ph.cellules) assert.equal(ph.monde.travail.phage.sigmaAvant[i], sig0.get(i), `Phage, cellule ${i} : σ avant l'activation`);
+  // activation
+  majSitesOrgane(monde, org);
+  majSitesOrgane(ph.monde, ph.org);
+  assert.equal(lireSite(org, s).etat, ETATS_SITE.actif);
+  assert.equal(lireSite(ph.org, ps).etat, ETATS_SITE.actif);
+  for (const i of ci) assert.equal(monde.facteurC[i], 4);
+  for (const i of pci) assert.equal(ph.monde.facteurC[i], 4);
+  juger('après l\'activation');
+  const tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]), d = F.disposition(monde.L, monde.H);
+  ecrireTrame(E, 0);
+  const cp = new Float32Array(tampon, d.parties.cellulesP.decalage, 3 * monde.N);
+  for (const [i, v] of champ36) assert.equal(cp[3 * i + 2], v, `champ 36, cellule ${i}${ci.includes(i) ? ' (Citerne)' : ''} : stock de P`);
+  preparerPhage(ph.monde);
+  for (const i of ph.cellules) assert.ok(Math.abs(ph.monde.travail.phage.sigmaAvant[i] - sig0.get(i)) <= 1e-15 * sig0.get(i), `Phage, cellule ${i}${pci.includes(i) ? ' (Citerne)' : ''} : σ ${ph.monde.travail.phage.sigmaAvant[i]} contre ${sig0.get(i)}`);
 });

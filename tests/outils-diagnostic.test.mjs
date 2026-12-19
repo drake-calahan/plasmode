@@ -859,8 +859,12 @@ test('fumée : tools/sondes/mutations-e4c.mjs (lot E4c) porte CB2, CB3, CB6 et C
   const r = noeud(['tools/sondes/mutations-e4c.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['CB2', 'CB3', 'CB6', ...Array.from({ length: 10 }, (_, k) => `C${k + 1}`)]);
+  // refondu après contre-e4c.md (m1 : X4 à X8, les lectures de facteurC sans essai, ajoutées à la sonde ; le nom de l'essai
+  // est inchangé) ; forme d'avant : « assert.deepEqual(l.map(x => x.id), ['CB2', 'CB3', 'CB6', ...Array.from({ length: 10 },
+  // (_, k) => `C${k + 1}`)]); »
+  assert.deepEqual(l.map(x => x.id), ['CB2', 'CB3', 'CB6', ...Array.from({ length: 10 }, (_, k) => `C${k + 1}`), 'X4', 'X5', 'X6', 'X7', 'X8']);
   assert.match(l[0].nom, /antibiotique/);
+  for (const x of l.slice(13)) assert.match(x.nom, /m1 de contre-e4c/, x.id);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
