@@ -11,7 +11,8 @@ changée, aucune règle écrite. Aucun run de CI, aucune poussée vers `essais/*
 
 **Résultat.** Carmin n'est toujours pas livré : le Scripté complet perd les 19 graines jouées de 11 à 30 (J3-70 manque),
 comme les 10 de la livraison (J3-64, tâche 2). La graine 26 **plante dans la logique** (`remplacer` sur l'épingle d'une
-Morsure, § 4.1) : un défaut du code, au directeur. Les lignes de J3-71 tiennent à la lettre (20 sur 20 perdues), mais la
+Morsure, § 4.1) : un défaut du code contre la règle écrite (`modele.md` l. 1546), à corriger au premier lot qui touche la
+logique (D1). Les lignes de J3-71 tiennent à la lettre (20 sur 20 perdues), mais la
 nécessité de la Citerne n'est pas montrée, puisque le complet perd aussi. La cause des raids absents (D3 de la tâche 2)
 est établie : Carmin n'a presque jamais 3 jetons disponibles (plus de 99 % des décisions des rivales, § 3.4).
 
@@ -58,7 +59,7 @@ est établie : Carmin n'a presque jamais 3 jetons disponibles (plus de 99 % des 
 | J3-71, `sansCiterne` | 1 à 20 | perd 20, stock moyen 46,9 P ≤ 85 | tient à la lettre ; nécessité **non montrée** (§ 3.2) |
 | J3-71, `cran=0` et `sansCiterne` | 1 à 20 | perd 20, stock moyen 21,0 P | tient à la lettre ; nécessité **non montrée** |
 | Ablation Retenue (bras de J3-58) | 1 à 10 | novice privé 0 sur 10, muni 0 sur 10 | publié (E7, 100 graines ; lieu pas livré) |
-| Ablation `citerne` (vouer) | 1 à 10 | privé 0, muni 0, bras identiques : le novice ne voue jamais | publié, **sans valeur** (§ 3.3) |
+| Ablation `citerne` (vouer) | 1 à 10 | privé 0, muni 0 ; mêmes avancements et mêmes commandes, empreintes différentes aux graines 2 à 10 : le novice ne voue jamais | publié, **sans valeur** (§ 3.3) |
 | J3-35 | 1 à 10 (+ 11 à 30) | 0 raid du Scripté complet en 29 parties finies ; 1 raid annoncé à la graine 26, issue perdue au plantage | non jugeable (R10 ; préalable J3-64 manque) |
 | J3-36 (a) | 1 à 10 | le Glouton n'existe pas ; `pillerPartout` perd 10 sur 10 | non jugeable (R10) ; approche publiée |
 | J3-36 (b) | 1 à 10 | jardinier 0 sur 10 (tâche 2) | non jugeable (R10, 100 graines) ; publié |
@@ -104,13 +105,15 @@ est établie : Carmin n'a presque jamais 3 jetons disponibles (plus de 99 % des 
 |---|---|---|---|---|
 | retenue | privé | 0 sur 10 | 0,54 0,07 0,51 0,14 0,21 0,63 0,00 0,00 0,00 0,02 | 0 |
 | retenue | muni | 0 sur 10 | 0,54 0,91 0,51 0,65 0,95 0,63 0,68 0,69 0,70 0,70 | `retenue` 0 à 19 par partie |
-| citerne | privé | 0 sur 10 | identique au muni de la Retenue | 0 |
-| citerne | muni | 0 sur 10 | identique au muni de la Retenue | `vouer` 0 sur 10 parties |
+| citerne | privé | 0 sur 10 | ceux du muni de la Retenue (mêmes commandes ; empreintes différentes aux graines 2 à 10) | 0 |
+| citerne | muni | 0 sur 10 | ceux du muni de la Retenue (mêmes commandes, mêmes empreintes) | `vouer` 0 sur 10 parties |
 
-- Privé de la Retenue, le novice perd 10 sur 10 et son avancement tombe (médiane 0,105 contre 0,685 muni) : la Retenue
+- Privé de la Retenue, le novice perd 10 sur 10 et son avancement tombe (médiane 0,103 contre 0,6885 muni) : la Retenue
   compte. Mais le bras muni ne gagne aucune graine (le seuil du cahier, partie 1 de J3-58 : ≥ 60 %).
 - Le bras de la Citerne est **vide** : muni, le novice ne voue jamais (`vouer` absent de ses commandes), et les deux
-  bras sont identiques graine à graine. Le cahier le prévoit : « le novice de L2 porte les candidats de A1 (dont
+  bras ont les mêmes avancements, les mêmes commandes et les mêmes cellules finales graine à graine ; ce ne sont pourtant
+  pas les mêmes parties : leurs empreintes diffèrent aux graines 2 à 10 (par exemple 3 069 395 234 privé contre
+  2 698 922 813 muni à la graine 2), la cause n'est pas cherchée ici. Le cahier le prévoit : « le novice de L2 porte les candidats de A1 (dont
   `retenue`, `deplacerCoeur` et `regler {garde}`) mais pas encore ceux de E5 (`vouer`, `soin`, `fermer`, `ouvrir`,
   `exprimer`) » (J3-73 (c), reprise M4 et M5). Le bras se rejoue en L8 avec le novice complet.
 
@@ -165,8 +168,12 @@ est établie : Carmin n'a presque jamais 3 jetons disponibles (plus de 99 % des 
   verrouillé 60 tics comme celui d'un Appel », `jetonMorsure`), `leverTout` aussi (l. 310) ; `remplacerEpingle` non.
   S'il y a un autre jeton pris, le défaut est muet : `remplacer` verrouille ce jeton-là, et le jeton de la Morsure reste
   immobilisé sans épingle.
-- La règle n'est pas écrite : `docs/v2/modele.md` l. 1546 (« retire l'épingle et verrouille son jeton 60 tics en
-  gardant la cible ») ne dit rien de la Morsure. Je n'ai rien changé (une règle va au directeur) ; voir D1.
+- La règle est écrite et le code ne la suit pas (m3 de contre-l3-3.md) : `docs/v2/modele.md` l. 1546 dit que
+  `remplacer` « retire l'épingle et verrouille son jeton 60 tics en gardant la cible ». Pour une épingle de Morsure, son
+  jeton est le jeton immobilisé, cause Morsure, comme le lisent `leverEpingle` (l. 215 à 219) et `leverTout` pour
+  `rappeler` (`modele.md` l. 1547 : « son jeton est verrouillé 60 tics »). `remplacerEpingle` est donc en défaut contre la
+  règle écrite. Cette tâche ne touche pas la logique (`src/` inchangé) : la correction va au premier lot qui la touche ;
+  voir D1 et § 10.4.
 - Conséquence : la graine 26 du complet n'a pas de ligne ; J3-70 reste « absent » pour l'outil. Le verdict n'en dépend
   pas (0 sur 19).
 
@@ -198,14 +205,21 @@ charge, code 1 (une survivante).
 distances laissée ouverte » n'est pas dans la liste : sur la graine 1 à 3 700 tics, la sonde s'arrête toujours à
 `jetons` et n'ouvre jamais la session ; la fumée ne peut pas la prendre.
 
+Corrections après contre-épreuve (§ 10.2) : S4 est prise, S5 à S9 (X1 à X5 de contre-l3-3.md, dont la session des
+distances laissée ouverte, S7) sont ajoutées ; 10 sur 10 prises.
+
 ## 6. Au directeur
 
-- **D1, défaut de `remplacer` sur une Morsure (§ 4.1).** *Proposition*, au choix du directeur, chacune avec un essai vu
-  échouer d'abord : (a) traiter le jeton comme `leverEpingle` (`jetonMorsure`, cause remise à 0, verrou 60 tics, cible
-  gardée), ce qui rend `remplacer` cohérent avec `rappeler` ; ou (b) refuser « intention inconnue » sur une épingle de
-  Morsure, comme `pousser` refuse les épingles qui ne sont pas les siennes. Je recommande (a) et une ligne dans
-  `modele.md` l. 1546. Le Scripté (`politique-carmin.js`, remplacement de la plus vieille épingle) peut en plus éviter
-  les épingles de Morsure, mais cela ne corrige pas la logique : un joueur fait la même chose à la main.
+- **D1, défaut de `remplacer` sur une Morsure, contre la règle écrite (§ 4.1, § 10.4).** `modele.md` l. 1546 dit
+  « verrouille son jeton 60 tics en gardant la cible » ; pour une Morsure, son jeton est le jeton immobilisé. *Correction*,
+  la lettre de la règle : `remplacerEpingle` traite le jeton comme `leverEpingle` (`jetonMorsure`, cause remise à 0,
+  verrou 60 tics, cible gardée), avec un essai vu échouer d'abord, au premier lot qui touche la logique. Mesure, copie
+  jetable : la graine 26 va alors au bout, perdue au tic 7 200 à 41,1 P (stockInsuffisant, 111 cellules, deux raids
+  annoncés) ; J3-70 reste 0 sur 20. Sur les 30 parties du complet (graines 1 à 30), un seul `remplacer` vise une épingle
+  de Morsure, celui de la graine 26 : la correction ne change aucune autre partie du complet. Refuser « intention
+  inconnue » sur une épingle de Morsure serait une règle neuve : ce n'est plus proposé. Le Scripté
+  (`politique-carmin.js`, remplacement de la plus vieille épingle) peut en plus éviter les épingles de Morsure, mais cela
+  ne corrige pas la logique : un joueur fait la même chose à la main.
 - **D2, raids : la condition des jetons (§ 3.4).** Carmin a 3 jetons et le raid en demande 3 libres : 99,2 % des
   décisions (6 786 sur 6 840, complet et expert, graines 1 à 10) échouent là. *Propositions*, par le registre (J3-84) pour une donnée, au directeur pour une règle : (a)
   `jetons` de Carmin à 4 dans `carmin.json` ; (b) `raid.jetons` à 2 ; (c) le raid compte les jetons que Carmin libérerait
@@ -237,16 +251,20 @@ distances laissée ouverte » n'est pas dans la liste : sur la graine 1 à 3 700
 ## 8. Suite complète, vérificateur, registres
 
 - `nice -n 19 node --test --test-concurrency=2 "tests/**/*.test.mjs"` (la suite de `npm test`, à deux fichiers à la
-  fois pour tenir sous deux processus lourds), dans la copie à cd88e23 (le code de la tâche ; ce commit-ci n'ajoute que
-  des documents) : **2 565 essais, 2 559 passent, 6 échouent**, les six de la dette nommée : n° 522 et 523 (coupe de
+  fois pour tenir sous deux processus lourds), dans la copie à **cd88e23** : **2 565 essais, 2 559 passent, 6 échouent**,
+  les six de la dette nommée : n° 522 et 523 (coupe de
   tronc contournée, vraie boucle), 642 (exploration clairsemée), 644 et 645 (les deux famines du tiers lointain), 2355
   (« trésor : à deux nutriments … base de non-régression prise à 05807ab »). Aucun échec intermittent d'allocation R2.
   2 850,9 s réel, 5 174,6 s de calcul, sous charge. Les essais du lot passent : `tests/verif-carmin.test.mjs` (15) et
-  les deux fumées (`mutations-l33`, `carmin-l33`).
+  les deux fumées (`mutations-l33`, `carmin-l33`). **Ce n'était pas la suite du commit poussé** (M1 de contre-l3-3.md) :
+  l'ancienne forme disait « ce commit-ci n'ajoute que des documents », or `criteres.json` est lu par des essais ; à
+  9dd8541, la suite a 2 565 essais, 2 558 passent, 7 échouent, les six de la dette et le n° 528 (décision 66,
+  `tests/criteres-j3.test.mjs`, cassé par l'état « en cours » de Carmin à J3-71), comme le montre la CI du push (run
+  50519559554). Corrigé en 729885b ; la suite des corrections, jouée sur le commit poussé, est au § 10.6.
 - `nice -n 19 npm run verifier` : code 0 (« recalages : 1 lieu livré, 0 clé changée, toutes inscrites » ;
   « vérification : 231 fichiers, syntaxe correcte »).
 - Registres : `criteres.json` (J3-64, J3-70, J3-71 : valeurs ; J3-70 et J3-71 : relevés ; `lieux.carmin` de J3-71 « en
-  cours » ; états des critères inchangés) et `criteres.md` rendu par `node tools/verif-j3.mjs --criteres-md` ;
+  cours », remis à « a faire » par les corrections, § 10.1 ; états des critères inchangés) et `criteres.md` rendu par `node tools/verif-j3.mjs --criteres-md` ;
   `node tools/verif-j3.mjs --registre` : ok, 114 critères ; `taches.md` (ligne L3-3 ; `--taches` : ok, aucune violation,
   attente « aucune contre-épreuve inscrite ») ; `batteries/budget.md` (ligne « L3 (tâche 3) », écrite avant la poussée :
   aucun run, 0 heure-cœur au plafond ; 2 162,8 s de calcul pour les mesures, ≈ 0,60 heure-cœur au conteneur, plus la
@@ -273,3 +291,128 @@ distances laissée ouverte » n'est pas dans la liste : sur la graine 1 à 3 700
 Le relevé versé (`verif-carmin-l3-3.jsonl`) est la suite des fichiers a, f, e, b, d, c, g ; les lignes de l'arène (h puis
 i, en-têtes et résumés compris) sont versées dans `docs/v2/j3/arene-carmin-l3-3.jsonl` ; les 21 parties de la sonde dans
 `docs/v2/j3/sonde-carmin-l3-3.jsonl` (une ligne par partie, avec sa commande).
+
+## 10. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j3/contre-l3-3.md` (commit 3999301), verdict « non tenu » : M1 (majeur), m1 à m3 (mineurs).
+Chaque défaut est rejoué ici, puis corrigé. Aucune donnée de lieu ni règle n'est changée ; `src/` est inchangé. Durées
+**sous charge** (4 cœurs partagés avec la file du J4, `nice -n 19`, au plus deux processus lourds). Copies jetables :
+`/home/user/l33-corr-mut` (mutations) et `/home/user/l33-corr-a` (mesures de D1), retirées à la fin ; scripts de mesure
+hors dépôt, au scratchpad.
+
+### 10.1 M1 (majeur) : l'essai n° 528 cassé par le registre. Reproduit, corrigé (registre)
+
+Reproduction : `nice -n 19 node --test tests/criteres-j3.test.mjs` à 3999301 : 8 essais, 7 passent, 1 échoue, « décision
+66 du J3 : J3-71 inscrit la Poussée nécessaire à Carmin (L3) et le cran à Trois cœurs (L6), rendus dans la table » :
+« The input did not match the regular expression /carmin : a faire \[poussee : a faire\]/ » ; la ligne rendue porte
+« carmin : en cours [poussee : a faire] ».
+
+Choix : la première voie de la contre-épreuve. Aucune décision du directeur n'adopte « en cours », et la ligne de Carmin
+ne tient pas : la nécessité de la Citerne n'est pas montrée tant que le complet perd (D3). L'état de Carmin à J3-71
+revient donc à « a faire » ; l'essai n'est pas touché ; les relevés et le commit inscrits sous `lieux.carmin` restent
+(ils sont vrais). D3 (« tient, nécessité non montrée ») reste au directeur ; s'il l'adopte, l'essai de la décision 66
+sera refondu, ancienne forme citée.
+
+Correction : 729885b (`criteres.json` ; `criteres.md` rendu par `node tools/verif-j3.mjs --criteres-md`). Après : 8 sur
+8 ; `--registre` : ok, 114 critères (passe 22, à faire 54, en cours 37, échoue 1). Le § 8 est corrigé (ancienne phrase
+citée). La suite, jouée cette fois sur le commit poussé, est au § 10.6.
+
+### 10.2 m1 : la fumée de `carmin-l33` ne gardait pas la mesure de D2. Reproduit, corrigé (essais, sonde, mutations)
+
+Reproduction, dans une copie jetable à 729885b, par un script hors dépôt qui applique une mutation de la sonde et
+compare ses trois lignes à celles du code juste (graine 10 jusqu'au tic 4 100, graine 26 jusqu'au tic 4 300 ; 140,6 s) :
+X1, X2, X3, X5 et S4 ne changent rien ; seule X4 change les raisons (graine 10 : `jetons` 50, au lieu de 43 et de 7
+`candidat`). X2 (la pioche avant l'automate) ne change pas non plus les parties entières du complet, de l'expert ni du
+naïf à la graine 10 (empreintes du relevé). Les deux parties du relevé de L3-3 qui ont une pioche passable sont
+l'aléatoire de la graine 15, où la boucle la prend au tic 7 200 (`prendrePiochePassable`), et `pillerPartout` à la
+graine 2 : sous X2, la première change (empreinte 948 302 937 contre 3 371 513 113), la seconde non.
+
+Essais neufs, commis seuls (17cb7ad), dans `tests/outils-diagnostic.test.mjs` :
+- graine 10 du complet jusqu'au tic 4 100, jouée dans le processus par `sonder()` : raisons exactes (`jetons` 43,
+  `candidat` 7), 50 vérifications dès le tic 3 602, premiers tics, 7 candidats et 0 choisi, tics des cinq premiers écarts
+  (3 632, 3 872, 3 962, 4 012, 4 042), aucun raid annoncé ; la session des distances de Carmin refermée après chaque
+  lecture qui l'ouvre ; au premier candidat (3 jetons libres), trois lectures sur l'état touché puis rendu : un
+  télégraphe de Morsure en attente donne `jetons`, un pacte en cours donne `pacte`, un pacte et un jeton pris donnent
+  `jetons` ; l'empreinte finale est celle de `jouerCarmin` ;
+- aléatoire, graine 15, partie entière : l'empreinte finale est celle du relevé (3 371 513 113) ;
+- `repuDuTic` sur des cœurs fabriqués : un cœur provisoire repu ne compte pas ;
+- la fumée de `mutations-l33` refondue (S5 à S9 ; ancienne forme citée dans son en-tête) ; l'en-tête de la fumée de la
+  graine 1 corrigé (il nommait S4, que cet essai ne prend pas ; ancien texte cité ; assertions inchangées).
+
+Vus échouer avant le code : 5 essais, 1 passe, 4 échouent (« S.sonder is not a function » deux fois, « repuDuTic is not
+a function », liste des mutations sans S5 à S9).
+
+Code (cfcfaf1) : `sonder()`, `repuDuTic` et `jetonsDisponibles` exportés ; le bloc principal ne joue qu'en ligne de
+commande ; ses sorties sont inchangées, octet pour octet (graine 10 au tic 4 100, graine 26 au tic 4 300 ; graine 26
+entière : code 3, lignes `raid`, `repu` et `fin` égales à celles de `sonde-carmin-l3-3.jsonl`). `mutations-l33.mjs` :
+S5 à S9 (X1 à X5), motif de S4 suivi dans `repuDuTic`.
+
+Première passe des mutations (copie jetable à cfcfaf1) : 9 sur 10 prises, 396 s ; **S7 (X3) survit** :
+`candidatsRivale` referme la session après la sonde (`rivale.js` l. 231 à 235), seule la raison `horsPortee` la
+laisserait ouverte, et la graine 10 n'en a pas. Essai seul e037969, vu échouer (« S.pontsIsoles is not a function ») :
+au premier candidat, la lecture de d_r seule (`distancePonts` sur `pontsIsoles`) doit refermer la session ; code
+97b1d65 (les deux lectures sorties de `raisonRaid`, sorties inchangées octet pour octet).
+
+Seconde passe, copie jetable à 97b1d65 : `nice -n 19 node tools/sondes/mutations-l33.mjs /home/user/l33-corr-mut --json`
+(lancé depuis `j3`) : **10 sur 10 prises**, code 0, 409 s :
+
+| Id | Mutation | Échecs | Essai qui échoue |
+|---|---|---|---|
+| Q1 | `pillerPartout` au cran 1 | 1 sur 15 | (3) bis de `verif-carmin` |
+| S1, S2, S3 | vérification une ronde trop tard, hors du tic ≡ 2, dès la ronde 1 | 2 sur 4 | graine 1 et graine 10 |
+| S4 | repu compté sur les cœurs provisoires | 1 sur 4 | repu d'un tic |
+| S5 (X1) | télégraphe compté `n++` | 1 sur 4 | graine 10 |
+| S6 (X2) | pioche avant l'automate | 1 sur 4 | aléatoire, graine 15 |
+| S7 (X3) | session des distances non refermée | 1 sur 4 | graine 10 |
+| S8 (X4) | `<` devenu `<=` | 1 sur 4 | graine 10 |
+| S9 (X5) | pacte lu avant les jetons | 1 sur 4 | graine 10 |
+
+`node tools/sondes/mutations-l33.mjs . --verifier` : les 10 motifs, une fois chacun. La mesure de D2 ne change pas : la
+sonde rend les mêmes lignes.
+
+### 10.3 m2 : « bras identiques » et deux médianes arrondies. Reproduit, corrigé (texte)
+
+Reproduction (lecture de `docs/v2/j3/arene-carmin-l3-3.jsonl`, script hors dépôt) : le bras privé de la Citerne et le
+bras muni de la Retenue ont les mêmes avancements, les mêmes commandes et les mêmes cellules finales aux 10 graines,
+mais leurs empreintes ne sont égales qu'à la graine 1 (graine 2 : 3 069 395 234 contre 2 698 922 813). Le bras muni de
+la Citerne est la partie du muni de la Retenue (10 empreintes égales). Médianes d'avancement de l'ablation de la
+Retenue : 0,103 (privé) et 0,6885 (muni).
+
+Correction : § 2 (ligne de l'ablation de la Citerne) ; § 3.3 (tableau ; puce de la Retenue, ancienne forme « médiane
+0,105 contre 0,685 muni » ; puce de la Citerne, ancienne forme « les deux bras sont identiques graine à graine ») ;
+`criteres.json`, J3-71 (ancienne forme « bras identiques »), et `criteres.md` rendu. La cause des empreintes
+différentes n'est pas cherchée.
+
+### 10.4 m3 : D1 est un défaut du code contre la règle écrite. Reproduit, corrigé (texte) ; le code au premier lot qui touche la logique
+
+Reproduction : `sed -n 1546p docs/v2/modele.md` : `remplacer` « retire l'épingle et verrouille son jeton 60 tics en
+gardant la cible » ; l. 1547, `rappeler` : « son jeton est verrouillé 60 tics », que `leverEpingle` lit, pour une
+Morsure, comme le jeton immobilisé (`intention.js` l. 215 à 219). La correction (a) de l'ancien D1 est la lettre de la
+règle ; la (b) (refuser « intention inconnue ») serait une règle neuve.
+
+Mesures, copie jetable à cfcfaf1, rendue propre après chacune :
+- `remplacerEpingle` traite la Morsure comme `leverEpingle` (4 lignes), puis `nice -n 19 node tools/sondes/carmin-l33.mjs
+  --graine=26 --json` : code 0, partie perdue au tic 7 200 (stockInsuffisant), stock 41,13 P, 111 cellules, empreinte
+  141 046 442, deux raids annoncés (tic 4 222, pont 6 214 ; tic 5 732, pont 6 212) ; 18 s. C'est la mesure de la
+  contre-épreuve. J3-70 serait 0 sur 20 ;
+- portée : la logique instrumentée (un relevé de chaque `remplacer` qui vise une épingle de Morsure, rien d'autre de
+  changé) sur les 30 parties du complet (graines 1 à 30), 319 s : un seul, à la graine 26 au tic 4 560, sans autre jeton
+  pris (le plantage) ; aucun cas muet ; les 29 autres empreintes sont celles des relevés (`verif-carmin-l3-2.jsonl`,
+  `verif-carmin-l3-3.jsonl`). Au complet, la correction ne change que la graine 26.
+
+Correction : § 4.1 et D1 du § 6 refaits, et la phrase du résultat en tête (anciennes formes : « La règle n'est pas
+écrite : `docs/v2/modele.md` l. 1546 (…) ne dit rien de la Morsure. Je n'ai rien changé (une règle va au directeur) » ;
+D1 : « *Proposition*, au choix du directeur, chacune avec un essai vu échouer d'abord : (a) traiter le jeton comme
+`leverEpingle` (…) ; ou (b) refuser « intention inconnue » sur une épingle de Morsure (…). Je recommande (a) et une ligne
+dans `modele.md` l. 1546 ») ; `criteres.json`, J3-64. Le code n'est pas corrigé ici : cette tâche ne touche pas `src/`,
+et la contre-épreuve place la correction « au premier lot qui touche la logique », avec un essai vu échouer d'abord (un
+`remplacer` sur l'épingle d'une Morsure, sans autre jeton pris, puis avec un autre jeton pris).
+
+### 10.5 Hors défaut
+
+Les cinq fichiers parasites à la racine du conteneur (`/b.err`, `/b.fin`, `/b.log`, `/c.err`, `/c.log`, du 19/12 16:37)
+sont toujours là (`ls -la`), hors du dépôt ; je n'y touche pas.
+
+### 10.6 Suite complète, vérificateur, registres
+
+(Au commit suivant : la suite est jouée sur le commit qui porte ce texte et les registres.)
