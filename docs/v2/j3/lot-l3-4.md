@@ -29,7 +29,9 @@ deux processus lourds au plus).
 |---|---|
 | 5b6a0fe | essais d'abord, vus en échec (10 échecs sur 16 essais du motif, § 1.6) ; commis seuls (6 fichiers de tests/, 331 lignes ajoutées) |
 | 1c84458 | code : `LU`, `COMMANDES_CARMIN`, Carmin dans `LIEUX_ECRAN_ACTE2`, vue observée (champs 24, 38, 41, `noterRetenue`), `POLITIQUES_ECRAN_ACTE2.carmin`, `manquesTypes`, décision 144 (d) (page.js, ecran-j2.js, `A_SUIVRE`), sondes `carmin-ecran-l34.mjs` et `mutations-l34.mjs` |
-| (registres) | ce rapport, registres (criteres.json et .md, taches.md, budget.md) |
+| 2f3cadb | ce rapport, registres (criteres.json et .md, taches.md, budget.md) |
+| e0cec3c | correction : motif M7 de `tools/sondes/mutations-i5d.mjs` suivi (E5) ; ancienne forme citée |
+| (registres) | ce rapport et taches.md après la correction |
 | (suite) | § 9 de ce rapport : la suite complète sur le commit des registres |
 
 ### 1.2 La politique écran (partie 4 § 8.1 ; partie 5 § 5.3 ; J3-100)
@@ -162,6 +164,12 @@ Dans `controle.js`, un geste sur une épingle fait un Appel tant qu'un jeton est
 - **E3 — L'étape d'ambition est sautée** (pas de commande, lot-l3-2.md) ; Front commun (champ 39) et ambitions (42) ne
   sont pas lus, donc pas dans `LU`.
 - **E4 — Graines 1 à 10 seulement.** La graine 26 plante dans la logique (lot-l3-3.md D1) ; je n'ai pas sondé au-delà.
+- **E5 — Un motif d'une autre sonde perdu par mon code.** 1c84458 écrit `if (ecranII(c.rang)) {` dans `bloc()` de
+  page.js ; la mutation M7 de `tools/sondes/mutations-i5d.mjs` (lot I5-dédale) cherchait `if (acteIIEcran(c.rang)) {`.
+  Mes essais ciblés ne l'ont pas vu ; la suite complète à 2f3cadb, si : n° 1076 (123 d, « M7 (motifs 0, compile false) »)
+  et n° 1518 (fumée de mutations-i5d) échouent. e0cec3c suit le motif et cite l'ancienne forme en commentaire, comme
+  L2-5 l'a fait pour M10 et M11 ; M7 reste prise (`nice -n 19 node tools/sondes/mutations-i5d.mjs <copie>
+  --seules=M6,M7,M12` : 3 sur 3, 14,3 s réel). Les deux essais passent ensuite (2 sur 2).
 
 ## 6. Mesures (conteneur, 4 cœurs partagés, `nice -n 19`, deux processus lourds au plus, sous charge)
 
