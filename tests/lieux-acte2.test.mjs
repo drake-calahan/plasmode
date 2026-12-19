@@ -333,3 +333,117 @@ test('décision 130 (d) : le Lichen à Récolter par défaut ; Carmin à Piller 
   const m3 = chargerLieu(carmin, { graine: 1 });
   assert.ok(m3.organismes[2].retenue.every(c => c === 2), 'Carmin sans cran du lieu : Piller (cran de départ)');
 });
+
+// ------------------------------------------------------------------------------------------------- Carmin (lot L3)
+// J3-60, ligne de Carmin (lot L3, tâche 1 « relevé et données » ; partie 4 § 3.1 « Lieu 5, Carmin » ; § 5 ; § 2.2) : les
+// points (1), (3), (4), (6), (7) et (8) sur src/logique/lieux/carmin.json, écrit tel que le § 3.1 le donne, l'observateur
+// remplacé par le laborantin commun du § 2.2 (sans « abri », Choix du lot L1). Repères du § 3.1 : distances au départ
+// (table « Repère, Centre, Distance au départ »), quantités (× 13 cellules), colonies de K 120 et N 120.
+// Mutations qui doivent faire échouer ces essais : un gisement déplacé ou mal dosé, une colonie sans capacité ou à N ≠ 120,
+// la rivale à un autre cran de Retenue ou sans raids, un rang autre que 4, une ambition hors de la liste, une phrase de
+// nécessité qui n'est pas celle de la conception (l. 802 et 803), une notion de la table absente du lieu, le laborantin
+// au plafond 2 (le levier 2 appliqué sans essai).
+test('J3-60 (1) et (8), Carmin : carmin.json se charge aux graines 1 et 2 (même empreinte à la même graine), goutte de 40, 3 jetons, trésor 0 ; rang 4 de LIEUX_ACTE_II, maille 114 × 114 de boîte ronde (57, 57, 55) ; Carmin (souche 3) à Récolter, 3 jetons, raids dès la ronde 3 ; le laborantin commun', () => {
+  const d = lireJSON('carmin');
+  assert.equal(verifierLieu(d), true);
+  assert.equal(d.rang, 4 + LIEUX_ACTE_II.indexOf('carmin'));
+  assert.equal(d.rang, 4);
+  assert.deepEqual([d.nom, d.acte, d.nutriments, d.largeur, d.hauteur, d.refLieu, d.fin], ['carmin', 2, 2, 114, 114, 300, 7210]);
+  assert.deepEqual(d.murs, { boiteRonde: { cx: 57, cy: 57, rayon: 55 } });
+  assert.deepEqual([d.depart, d.goutte], [{ x: 22, y: 57 }, 40]);
+  assert.deepEqual(d.raids, { desRonde: 3 });
+  assert.deepEqual(d.rivales, [{ souche: 3, numero: 2, depart: { x: 92, y: 57 }, goutte: 40, gisementSous: 4, jetons: 3, humeur: 0, genome: 'sauvage', retenue: 1,
+    notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'rendre', 'traiter', 'retenue'] }]);
+  assert.deepEqual(d.observateur, LABORANTIN, 'le laborantin commun du § 2.2 (sans « abri », Choix du lot L1)');
+  const e = [];
+  for (const graine of [1, 2]) {
+    const a = chargerLieu(lireJSON('carmin'), { graine }), b = chargerLieu(lireJSON('carmin'), { graine });
+    assert.equal(empreinteMonde(a), empreinteMonde(b), `graine ${graine} : deux chargements, même empreinte`);
+    e.push(empreinteMonde(a));
+    const j = a.organismes[1];
+    assert.equal(j.n, 40, 'goutte de 40');
+    assert.equal(j.etat.jetons.length, 3);
+    for (const H of j.etat.coeurs) assert.deepEqual([...H.tresor], [0, 0], 'trésor 0 en S et en P (décision 5)');
+    assert.equal(a.organismes.length, 3, 'le joueur et Carmin');
+    const c = a.organismes[2];
+    assert.deepEqual([c.etatJ2.souche, c.n, c.etat.jetons.length], [3, 40, 3]);
+    assert.ok(c.retenue.every(x => x === 1), `Carmin au cran du lieu, Récolter (${Array.from(c.retenue)})`);
+    assert.deepEqual(a.etatJ2.lieu.raids, { desRonde: 3 });
+    assert.deepEqual([a.etat.lieu.objectif.type, a.etat.lieu.objectif.quantite, a.etat.lieu.objectif.colonies], ['stock', 100, 60]);
+  }
+  assert.notEqual(e[0], e[1]);
+});
+
+test('J3-60 (6), Carmin : chaque gisement est dans la boîte, son disque de rayon 2 est libre de mur (13 cellules) ; quantités du § 3.1 (299, 715, 1 404 et 988 S), richesses, distances au départ ; C1 et C2 des colonies de K 120, N 120 au chargement', async () => {
+  const { estColonie, populationColonie } = await import('../src/logique/retenue.js');
+  const d = lireJSON('carmin'), m = chargerLieu(d, { graine: 1 }), L = m.L;
+  const quantite = { 0: 299, 1: 715, 2: 715, 3: 1404, 4: 988, 5: 715, 6: 715 }, richesse = { 3: 20 };
+  const place = { 0: [22, 57], 1: [34, 30], 2: [34, 84], 3: [57, 57], 4: [92, 57], 5: [80, 30], 6: [80, 84], 7: [20, 32], 8: [46, 92] };
+  const distance = { 0: 0, 1: 29.5, 2: 29.5, 3: 35, 4: 70, 5: 64, 6: 64, 7: 25.1, 8: 42.4 };
+  assert.deepEqual(d.gisements.map(g => g.numero), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  for (const g of d.gisements) {
+    assert.deepEqual([g.x, g.y], place[g.numero], `gisement ${g.numero} : centre du § 3.1`);
+    assert.equal(+Math.hypot(g.x - d.depart.x, g.y - d.depart.y).toFixed(1), distance[g.numero], `gisement ${g.numero} : distance au départ`);
+    let cellules = 0;
+    for (let y = g.y - g.rayon; y <= g.y + g.rayon; y++) for (let x = g.x - g.rayon; x <= g.x + g.rayon; x++) {
+      if ((x - g.x) ** 2 + (y - g.y) ** 2 > g.rayon * g.rayon) continue;
+      assert.ok((x - 57) ** 2 + (y - 57) ** 2 < 55 * 55, `gisement ${g.numero} : (${x}, ${y}) dans la boîte`);
+      assert.equal(m.mur[y * L + x], 0, `gisement ${g.numero} : (${x}, ${y}) libre de mur`);
+      cellules++;
+    }
+    assert.equal(cellules, 13);
+    assert.equal(g.richesse10, richesse[g.numero] ?? 15);
+    assert.equal(g.odorat, 6);
+    if (g.numero <= 6) { assert.equal(cellules * g.parCellule, quantite[g.numero], `gisement ${g.numero} : quantité`); assert.equal(g.colonie, undefined); }
+    else {
+      assert.deepEqual(g.colonie, { capacite: 120, taux1000: 150 }, `colonie ${g.numero}`);
+      assert.equal(g.parCellule, undefined, 'une colonie n\'a pas de parCellule (N vient de sa capacité)');
+      assert.ok(estColonie(m, g.numero + 1), `gisement ${g.numero} : une colonie (numéro du monde ${g.numero + 1})`);
+      assert.ok(Math.abs(populationColonie(m, g.numero + 1) - 120) < 1e-9, `colonie ${g.numero} : N 120 au chargement`);
+    }
+  }
+  assert.equal(+Math.hypot(46 - 92, 92 - 57).toFixed(1), 57.8, 'C2 à 57,8 de R');
+});
+
+test('J3-60 (4) et (7), Carmin : aucune métrique ne nomme une notion ; ambitions [1, 3, 4, 5, 6, 7] dans la réserve (Affamer et Bon voisin permis : Carmin est là) ; objectif et variante, notions, aides, actes, lentilles et marques du § 3.1', () => {
+  const d = lireJSON('carmin');
+  const interdits = new Set([...d.notions, ...d.aides]);
+  const noms = v => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(noms) : v && typeof v === 'object' ? Object.entries(v).flatMap(([c, x]) => [c, ...noms(x)]) : []);
+  for (const champ of ['objectif', 'objectifVariante']) for (const n of noms(d[champ])) assert.ok(!interdits.has(n), `${champ} nomme ${n}`);
+  assert.deepEqual(d.objectif, { type: 'stock', k: 1, quantite: 100, colonies: 60, a: 7200 });
+  assert.deepEqual(d.objectifVariante, { type: 'stock', k: 1, quantite: 90, colonies: 60, a: 5400 });
+  assert.deepEqual(d.ambitions, [1, 3, 4, 5, 6, 7]);
+  assert.ok(d.ambitions.length >= 3 && d.ambitions.every(a => AMBITIONS_RESERVE.includes(a)));
+  assert.ok(d.rivales.length > 0, 'Affamer (3) et Bon voisin (4) supposent une rivale');
+  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne']);
+  assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition']);
+  assert.deepEqual(d.actes, ['devorer', 'epargner']);
+  assert.deepEqual(d.lentilles, ['flux', 'solidite', 'besoins']);
+  assert.ok(d.lentilles.every(l => LENTILLES.includes(l)));
+  assert.deepEqual(d.marquesOffertes, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17, 18, 21]);
+  assert.deepEqual([d.pioche, d.curiositeDepart, d.vigilanceDepart, d.longueurCible10, d.goutte], [true, 1, 0, 35, 40]);
+  assert.deepEqual(d.zonesCachees, []);
+  assert.equal(d.plafond, undefined, 'plafond du trésor : le défaut de l\'acte II');
+  assert.equal(d.departSimule, undefined, 'aucun départ pré-simulé (§ 3.1, « Notion servie avant 2:00 »)');
+});
+
+test('J3-60 (3), Carmin : notions.json porte la ligne de Carmin (retenue et citerne neuves, aides exprimer et ambition), les phrases de nécessité de la conception (l. 802 et 803), leurs critères (J3-71, J3-58) et leurs règles (chemins dans carmin.json), après La lampe et avant Le dédale ; la table reste valide', () => {
+  const T = lireJSON('notions'), l = T.lieux.find(x => x.nom === 'carmin');
+  assert.ok(l, 'la ligne de Carmin');
+  assert.deepEqual([l.neuves, l.aides], [['retenue', 'citerne'], ['exprimer', 'ambition']]);
+  assert.equal(l.necessite.retenue, 'Piller, cran de départ : un Delta de 6 cellules tue une colonie en moins de 3 min');
+  assert.equal(l.necessite.citerne, 'Hors Citerne, le P perd 10 % par pouls, et 5 % dans une Citerne. En Récolter, les 2 colonies rendent 8 P par pouls : sans Citerne, le stock tend vers 80 P, sous les 100 P de la métrique');
+  assert.deepEqual([l.criteres.retenue, l.criteres.citerne], [['J3-71', 'J3-58'], ['J3-71', 'J3-58']]);
+  const d = lireJSON('carmin');
+  for (const n of l.neuves) {
+    const v = l.regles[n].split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), d);
+    assert.ok(v !== undefined && v !== null, `la règle « ${l.regles[n]} » de ${n} existe dans carmin.json`);
+  }
+  assert.ok(l.neuves.every(n => d.notions.includes(n)), 'les notions neuves sont ouvertes à Carmin');
+  const noms = T.lieux.map(x => x.nom);
+  assert.ok(noms.indexOf('carmin') > noms.indexOf('lampe') && noms.indexOf('carmin') < noms.indexOf('dedale'), 'après La lampe, avant Le dédale (ordre de LIEUX_ACTE_II)');
+  // les notions cumulées de la table jusqu'à Carmin sont exactement celles de Carmin (premier lieu de l'acte II)
+  const cumul = T.lieux.slice(0, noms.indexOf('carmin') + 1).flatMap(x => x.neuves);
+  assert.deepEqual([...d.notions].sort(), [...cumul].sort());
+  assert.equal(verifierNotions(T), true);
+});
