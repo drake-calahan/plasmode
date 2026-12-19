@@ -193,6 +193,15 @@ celle du tic t_A + 360 compris.
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
 numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 
+**Codes du J4** (cahier du J4, § 3.2 et § 3.4 ; lot K4). Les numéros des actes III et IV sont arrêtés et posés dans
+src/logique/trame-format.js au lot K4 ; aucun n'est encore publié : chaque lot de L11 à L17 écrit ici la ligne de ceux
+qu'il publie, avec leurs arguments. Plages (Choix A-1) : événements 80 à 119 (80 à 96 corps et économie, 100 à 108
+organes, rivales, verdict et héritages, 110 à 118 lieux), raisons 60 à 89, commandes 40 à 59, genres d'intention et
+objectifs 20 à 29, genres d'annonce 10 à 19, causes d'Humeur et de perte 20 à 29, vocations 7 à 13 (posées avec leur
+organe), champs 60 à 89 ; la file j3 garde les événements 56, 57 et 60 à 79, les raisons 33 à 59, les commandes 19 à 39,
+les genres d'intention 12 à 19, les objectifs 13 à 19, les genres d'annonce 5 à 9, les causes 10 à 19 et les champs 47
+à 59. `node tools/verif-j4.mjs --codes` refuse tout recouvrement (tests/j4-plages.test.mjs).
+
 
 ## Écriture (`src/logique/trame.js`)
 

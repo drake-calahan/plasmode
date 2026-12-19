@@ -1,0 +1,170 @@
+{
+ "provisoire": true,
+ "source": "cahier du J4, § 3.18 (état porté type, décision ouverte 21 adoptée au § 0.5 : celui de la partie 3) ; provisoire jusqu'à la fusion qui livre L7 L'étau sur j3, où il est réécrit une fois",
+ "champs": "par acte (3 : lieux 11 à 14 ; 4 : lieux 15 à 17), la forme de campagne.porte (porterDe, porterActeII de src/jeu/campagne.js) : genome (8 locus, sauvage 0), expressionEnAttente, marques (7 du lieu à 0, puis 7 de campagne : une par catégorie de fin, 0 pour Organes), profil (6 offertes, 6 obtenues : 1 partout), devoresAPorter, rivales par souche (2 Azur, 3 Carmin, 4 Lichen, 5 Léviathan ; null : jamais rencontrée), lampeEvitee, fievre, marquesDepuisPioche, habSel, greffes (cases 9 et 10 du génome ; 1 Arborescence), greffeOfferte, fusionFaite ; puis les champs des actes III et IV, sans octet avant le bloc version 3 (lot H4) : heritages, tresor (apporté par Provision, [S, P, M]), jetons. azur suit rivales[2] et l'acquis se calcule (acquisDuPorte) : src/jeu/porte-type.js",
+ "actes": {
+  "3": {
+   "genome": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "expressionEnAttente": null,
+   "marques": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0
+   ],
+   "profil": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "devoresAPorter": 0,
+   "rivales": {
+    "2": {
+     "sort": "epargnee",
+     "humeur": 0
+    },
+    "3": {
+     "sort": "epargnee",
+     "humeur": 0
+    },
+    "4": {
+     "sort": "epargnee",
+     "humeur": 0
+    },
+    "5": null
+   },
+   "lampeEvitee": 0,
+   "fievre": 0,
+   "marquesDepuisPioche": 0,
+   "habSel": 0.5,
+   "greffes": [
+    0,
+    0
+   ],
+   "greffeOfferte": 0,
+   "fusionFaite": 0,
+   "heritages": [
+    "provision",
+    "souvenirSel",
+    "jeton"
+   ],
+   "tresor": [
+    60,
+    30,
+    0
+   ],
+   "jetons": 4
+  },
+  "4": {
+   "genome": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "expressionEnAttente": null,
+   "marques": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0
+   ],
+   "profil": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "devoresAPorter": 0,
+   "rivales": {
+    "2": {
+     "sort": "epargnee",
+     "humeur": 0
+    },
+    "3": {
+     "sort": "epargnee",
+     "humeur": 0
+    },
+    "4": {
+     "sort": "epargnee",
+     "humeur": 0
+    },
+    "5": {
+     "sort": "epargnee",
+     "humeur": 0
+    }
+   },
+   "lampeEvitee": 0,
+   "fievre": 0,
+   "marquesDepuisPioche": 0,
+   "habSel": 0.5,
+   "greffes": [
+    1,
+    0
+   ],
+   "greffeOfferte": 0,
+   "fusionFaite": 0,
+   "heritages": [
+    "provision",
+    "souvenirSel",
+    "jeton"
+   ],
+   "tresor": [
+    100,
+    40,
+    22.5
+   ],
+   "jetons": 4
+  }
+ }
+}

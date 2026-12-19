@@ -372,6 +372,14 @@ export const EVENEMENTS = Object.freeze({
   // lot E3b (partie 3 § 2.5 et § 5 ; décision 120 g) : une pioche de l'acte II passée, a1 son numéro dans le lieu (celui de
   // piocheOuverte, dont a2 vaut 1 pour une pioche passable et a3 porte le numéro ; 0 et 0 à la première pioche)
   piochePassee: 58,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie) : 80 à 96, corps et économie ; 100 à 108, organes, rivales, verdict et héritages ; 110 à 118, lieux
+  kysteForme: 80, kysteSorti: 81, kysteJet: 82, sporeLachee: 83, sporeGerme: 84, sporePerdue: 85, sporeManquee: 86,
+  chasseAnnoncee: 87, chasseDebut: 88, chasseFin: 89, exportPouls: 90, glucoseBrule: 91, carcasseEntamee: 92,
+  reflexeDeclenche: 93, reflexeEcrit: 94, reflexeEfface: 95, arrivee: 96,
+  oeilRevele: 100, entailleBlindage: 101, siegeDigere: 102, trocEntreRivales: 103, tributEntreRivales: 104,
+  pacteEntreRivales: 105, pacteEntreRivalesRompu: 106, verdictTenu: 107, heritageApplique: 108,
+  victoireChoisie: 110, glucoseAnnonce: 111, glucoseArrive: 112, jetMesure: 113, reservoirPerdu: 114, reprise: 115,
+  javel: 116, chaleur: 117, anneauTenu: 118,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -380,6 +388,8 @@ export const COMMANDES = Object.freeze({
   retenue: 14,   // J3 (cahier du jalon 3, § 3.2 ; lot C2)
   accepter: 15,   // J3, § 3.2 (lot R6) : accepter un Troc proposé
   vouer: 16, fermer: 17, ouvrir: 18,   // J3, partie 3 § 5 (lot E4)
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  enkyster: 40, sortirKyste: 41, semer: 42, reflexe: 44, effacerReflexe: 45, choisirVictoire: 52,
 });
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
  * épingle inconnue, organisme inconnu, organisme mort, hors de portée). */
@@ -399,6 +409,9 @@ export const RAISONS = Object.freeze({
   pacteEnCours: 28,
   // lot R8 (partie 2 § 3.6 et § 5.5) : la Fusion refusée (une condition manque) ; une fusion déjà faite dans l'acte
   fusionImpossible: 26, fusionDejaFaite: 27,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  chasse: 60, kysteTaille: 61, kysteVapeur: 62, cibleLoin: 63, nonRetour: 64, filePleine: 65, reflexesPleins: 66,
+  pasDeGanglion: 67, victoireFigee: 79,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
@@ -420,7 +433,9 @@ export const CAUSES_PERTE = Object.freeze({ finDatee: 1, plusDeCellule: 2, plusD
 /** coeurDeplace : la cause (a3) ; refuge (3) et morceau (4) ajoutés par le lot A (arbitrage 2 du lot 0b ; coeur.js). */
 export const CAUSES_DEPLACEMENT = Object.freeze({ faim: 1, commande: 2, refuge: 3, morceau: 4 });
 /** L'identifiant de l'objectif (champ 14). */
-export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
+export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  revele: 20, affamer: 21, choix: 22, domination: 23, concorde: 24, gardee: 25, reservoirs: 26, export: 27, anneau: 28, verdict: 29 });
 /** Champ 24 : le genre d'une intention (et l'action préparée du champ 25, le genre de l'événement telegraphe) ; cran : le
  * genre d'un réglage de cran dans la feuille d'une rivale (décision 45). */
 export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9,
@@ -428,7 +443,9 @@ export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 
   // lot R9 (partie 2 § 2.8 et § 5.4) : le raid de Carmin, de t_A à t_A + 360 ; x, y la cellule de l'épingle du raid, cible 1,
   // tEffet = t_A + 180
   raid: 10,
-  trocPropose: 11 });
+  trocPropose: 11,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie) : la Morsure d'un site de Siège ; un acte entre deux rivales
+  morsureSiege: 20, acteEntreRivales: 21 });
 /** Champ 33 et événement marque : les catégories de marques. */
 export const CATEGORIES_MARQUE = Object.freeze({ reseau: 1, predation: 2, alliance: 3, exploration: 4, sobriete: 5, apprentissage: 6, organes: 7 });
 /** Champ 35 : la cause de l'état d'un jeton. */
@@ -436,10 +453,14 @@ export const CAUSES_JETON = Object.freeze({ aucune: 0, poussee: 1, coupeEtranger
 /** sortAnnonce : l'acte (a2). */
 export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */
-export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
+export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  vapeur: 10, chasse: 11, glucose: 12, javel: 13, chaleur: 14 });
 /** humeur : la cause (a3). */
 // (lot R7 : tribut 7, l'Humeur gagnée par un Tribut ; pacteRompu 8, la rupture d'un Pacte ; Choix du lot)
-export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6, tribut: 7, pacteRompu: 8 });
+export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6, tribut: 7, pacteRompu: 8,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  siege: 20, glande: 21 });
 /** Les types de structures, dans l'ordre de TYPES (structures/types.js) : t, de 0 à 12 (12 : la Veine en déclin, lot 0b du J2). */
 export const TYPES_STRUCTURE = Object.freeze({
   tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11, declin: 12,

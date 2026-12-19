@@ -1,0 +1,37 @@
+# Registre des tâches du jalon 4 (J4-72)
+
+Méthode (cahier du J4, § 3.1, § 7 et § 8 ; reprise du registre du J3, docs/v2/j3/taches.md) :
+
+- tout le travail du J4 se fait à la suite sur la seule branche `j4`, partie de v2 = 61ab479 ; `j3` continue seule ses
+  lieux L3 à L7 ; les essais et les batteries partent de `j4` vers `essais/j4-**` et `batteries/j4-**`, jamais fusionnées :
+  seuls les verdicts et les relevés reviennent sur `j4` ;
+- le directeur fusionne `j3` dans `j4` aux frontières de lots (F-1 à F-5, § 7.3) ; chaque fusion est une tâche F-n de ce
+  registre, inscrite dans `FUSIONS_J3` de tools/verif-j4.mjs avec sa décision : ses commits fusion^1..fusion^2 (ceux de
+  j3, tenus par le registre de j3) ne sont pas lus, la fusion est excusée sous « fusion » ; sa contre-épreuve rejoue
+  `npm test`, `node tools/verif-j4.mjs --codes` et le verdict de chaque lieu déjà livré ;
+- un agent fait une tâche ; une tâche tient en un commit ou en peu de commits sur `j4`, l'essai d'abord, vu en échec et
+  commis seul, puis le code dans un autre commit ;
+- un second agent, qui ne l'a pas écrite, la contre-éprouve avant que la tâche suivante commence (rejoue les essais,
+  applique les mutations nommées dans une copie jetable, rejoue l'outil du lot, lit le diff) ;
+- aucune mesure de coût du J4 ne tourne pendant que `j3` teste : toute mesure de coût au conteneur passe par
+  `tools/verrou-mesure.mjs` (règle 16, décision ouverte 49).
+
+Forme du registre (lue par `node tools/verif-j4.mjs --taches`, au moyen de `lireTaches` du J3) : **une ligne par tâche et
+une ligne par contre-épreuve**, dans l'ordre où elles sont faites. Colonnes :
+
+- **Genre** : `tâche` ou `contre-épreuve` ;
+- **Lot** et **Tâche** : le lot (§ 7.3 : K4, C0, L11…, F-1…) et le numéro de la tâche dans le lot (K4-1…) ; une
+  contre-épreuve porte le numéro de la tâche qu'elle éprouve ;
+- **Agent** : l'agent qui l'a faite, désigné par son rôle (aucun nom de personne) ; l'agent d'une contre-épreuve n'est
+  jamais celui de sa tâche ;
+- **Premier commit**, **Dernier commit** : les commits de la tâche sur `j4` (essai, puis code) ; « — » si la tâche n'a pas
+  de commit sur `j4` ;
+- **Mutations** : celles que la tâche nomme (et, pour une contre-épreuve, celles qu'elle a appliquées, avec l'essai qui
+  échoue) ;
+- **Verdict** : pour une tâche, `rendue` ou `au directeur` ; pour une contre-épreuve, `tenu` ou `non tenu` (avec le
+  défaut) ;
+- **Rapport** : le rapport du lot ou de la contre-épreuve.
+
+| Genre | Lot | Tâche | Agent | Premier commit | Dernier commit | Mutations | Verdict | Rapport |
+|---|---|---|---|---|---|---|---|---|
+| tâche | K4 | K4-1 : lot K4 (§ 7.3, rang 2 ; décisions ouvertes 1, 2 et 49 du § 0.3, adoptées au § 0.5) : docs/v2/j4/ (taches.md, criteres.md et .json, dette.md, livraisons.json) ; tools/verif-j4.mjs (--taches avec FUSIONS_J3, --codes, --batteries, --registre, --livraisons) ; tools/verrou-mesure.mjs (règle 16) ; tests/j4-plages.test.mjs, tests/j4-trame.test.mjs, tests/j4-pilotage.test.mjs, tests/j4-verrou-mesure.test.mjs ; refontes citées de tests/trame-format.test.mjs et tests/trame-j2.test.mjs ; essai de frontière étendu (J4-61 b) ; codes du § 3.4 dans trame-format.js (sans les vocations, à venir avec leurs lots) ; etatPorteType provisoire (src/jeu/porte-type.js, assets/arene/porte-type.json) et tests/j4-porte-type.test.mjs | agent du lot K4 | 3073a96 | — | nommées dans les essais : un code du § 3.4 renuméroté, un code de j3 à 80, deux noms au même numéro, une borne de plage décalée (j4-plages) ; une fusion non inscrite à FUSIONS_J3, un lieu non livré en batterie (j4-pilotage) ; un verrou tenu, un node de j3 qui tourne, la charge > 1,5 en voie 2 (j4-verrou-mesure) ; un import de src/logique/monde.js ou de src/jeu/ dans un fichier neuf de src/interface/ (frontière) ; une valeur de l'état type hors bornes (j4-porte-type) | rendue | docs/v2/j4/lot-k4.md |
