@@ -109,7 +109,8 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
     // (lot C2 du J3 : 38 champs avec ceux de l'acte II ; forme d'avant : « assert.equal(d.champs.length, 35, '35 champs') »)
     // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs.length, 38, '38 champs') »)
     // (refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs.length, 45, '45 champs') »)
-    assert.equal(d.champs.length, 46, '46 champs');
+    // (refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60, cellulesM, suit le champ 46 ; la trame fait 90·N + 17 432 octets ; tests/j4-trame.test.mjs tient les champs du J4)) ; forme d'avant : « assert.equal(d.champs.length, 46, '46 champs'); »
+    assert.equal(d.champs.filter(c => c.numero <= 46).length, 46, '46 champs jusqu\'au champ 46');
     for (const l of lignes) {
       const c = d.champs[l.numero - 1], nom = `champ ${l.numero} (${l.champ}), ${W} × ${H}`;
       assert.equal(c.numero, l.numero, nom);
@@ -137,7 +138,8 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
     assert.equal(d.champs[37].decalage + d.champs[37].longueur, d.champs[38].decalage, 'le champ 39 suit le champ 38');
     // (refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs[44].decalage + d.champs[44].longueur, d.taille, 'la trame finit avec le champ 45') »)
     assert.equal(d.champs[44].decalage + d.champs[44].longueur, d.champs[45].decalage, 'le champ 46 suit le champ 45');
-    assert.equal(d.champs[45].decalage + d.champs[45].longueur, d.taille, 'la trame finit avec le champ 46');
+    // (refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60, cellulesM, suit le champ 46 ; la trame fait 90·N + 17 432 octets)) ; forme d'avant : « assert.equal(d.champs[45].decalage + d.champs[45].longueur, d.taille, 'la trame finit avec le champ 46'); »
+    assert.equal(d.champs[45].decalage + d.champs[45].longueur, d.champs[46].decalage, 'le champ 60 suit le champ 46');
   }
 });
 
@@ -159,7 +161,9 @@ test('trame-j2 : parties et colonnes des champs 20 à 35', () => {
   assert.deepEqual(noms.slice(noms.indexOf('epinglesJetons') + 1), ['cellulesP', 'tissus', 'retenue', 'relations', 'phage', 'sitesOrgane',
     'ambitions', 'selHab', 'objectifActe', 'apercuActe',
     // (refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : la liste close sur 'apercuActe')
-    'autodigestion'], 'puis celles de l\'acte II');
+    'autodigestion',
+    // (refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60, cellulesM, suit le champ 46 ; la trame fait 90·N + 17 432 octets ; tests/j4-trame.test.mjs tient les champs du J4)) ; forme d'avant : la liste close sur 'autodigestion'
+    'cellulesM'], 'puis celles de l\'acte II, puis celles du J4');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
     const p = d.parties[nom];
     assert.deepEqual([p.type, p.lignes, p.largeur], [type, lignes, largeur], nom);
@@ -270,7 +274,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
 });
 
 test('trame-j2 : docs/v2/trame.md relu contre trame-format.js, les 35 champs', () => {
-  const lignes = lireTableau(readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'));
+  // (refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60, cellulesM, suit le champ 46 ; la trame fait 90·N + 17 432 octets ; tests/j4-trame.test.mjs tient les champs du J4) ; docs/v2/trame.md porte sa ligne, que tests/trame-format.test.mjs relit) ; forme d'avant : « const lignes =
+  // lireTableau(readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8')); »
+  const lignes = lireTableau(readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8')).filter(l => l.numero <= 46);
   // (lot C2 du J3 : le document porte aussi les champs 36 à 38 ; forme d'avant : « assert.equal(lignes.length, 35,
   // 'docs/v2/trame.md porte les 35 champs du § 3.5') »)
   // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(lignes.length, 38, '… puis les champs 36 à 38') »)

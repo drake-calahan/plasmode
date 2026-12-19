@@ -120,8 +120,11 @@ test('J4-72 (f) : les champs se suivent par numéros croissants ; au-delà de 46
   const r = verifierCodes(F);
   assert.ok(!r.refus.some(x => x.table === 'CHAMPS'));
   for (let k = 1; k < champs.length; k++) assert.ok(champs[k].numero > champs[k - 1].numero, `champ ${champs[k].numero} après ${champs[k - 1].numero}`);
-  // fabriqué : un champ du J4 mal nommé, un champ hors plage, un doublon
-  const fab = (extra) => ({ ...F, disposition: () => ({ champs: [...champs, ...extra] }) });
+  // fabriqué : un champ du J4 mal nommé, un champ hors plage, un doublon ; sur les champs du dépôt d'avant la plage du J4
+  // (refondu au lot L11 du J4, tâche 1a : le champ 60 cellulesM est désormais posé, l'ajouter une fois de plus ferait un
+  // doublon ; forme d'avant : `champs: [...champs, ...extra]`, tous les champs du dépôt)
+  const avantJ4 = champs.filter(c => c.numero < 60);
+  const fab = (extra) => ({ ...F, disposition: () => ({ champs: [...avantJ4, ...extra] }) });
   const regles = x => verifierCodes(fab(x)).refus.filter(v => v.table === 'CHAMPS').map(v => v.regle);
   assert.deepEqual(regles([{ numero: 60, nom: 'cellulesM' }]), []);
   assert.deepEqual(regles([{ numero: 50, nom: 'unChampDeJ3' }]), []);

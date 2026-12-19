@@ -98,7 +98,9 @@ test('J4-01 (b) : calcite, au plus 2/60 M par tic et par gisement, 2 M par pouls
     avancer(monde);
     const r = solM(monde, calcite), d = reste - r; reste = r;
     pireTic = Math.max(pireTic, d);
-    assert.ok(d <= PLAFOND_CALCITE * (1 + 1e-12), `tic ${monde.tic} : ${d} M prélevés (plafond 2/60)`);
+    // (le prélevé est lu par différence de deux sommes du sol proches de 156, à 3e-14 près : tolérance absolue 1e-12 ;
+    // forme d'avant : d <= PLAFOND_CALCITE * (1 + 1e-12), plus fine que la lecture)
+    assert.ok(d <= PLAFOND_CALCITE + 1e-12, `tic ${monde.tic} : ${d} M prélevés (plafond 2/60)`);
     pouls += d;
     if (t % 60 === 0) {
       pirePouls = Math.max(pirePouls, pouls);
@@ -148,33 +150,36 @@ test('J4-01 (d) : plafondCoeur rend [200, 80, 45] aux actes 3 et 4, [40, 20, 15]
 });
 
 test('J4-01 (e) : verifierLieu accepte nutriments: 3 dès l\'acte 3, le refuse avant, refuse une calcite à moins de 3 nutriments', () => {
-  const calcite = { numero: 1, x: 40, y: 52, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 };
+  // (le lieu d'Éveil a cinq gisements, numéros 0 à 4 : la calcite est le numéro 5 ; forme d'avant : numéro 1, rang 1 et
+  // messages « gisement 1 », qui tombaient sur le contrôle des numéros du lieu)
+  const calcite = { numero: 5, x: 40, y: 52, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 };
   const lieu = (o = {}) => { const d = eveil(); d.acte = 3; d.nutriments = 3; d.gisements.push({ ...calcite }); Object.assign(d, o); return d; };
   const refuse = (d, motif, quoi) => assert.throws(() => verifierLieu(d), motif, quoi);
   assert.equal(verifierLieu(lieu()), true, 'acte 3, nutriments 3, une calcite');
   assert.equal(verifierLieu(lieu({ acte: 4 })), true, 'acte 4');
   assert.equal(verifierLieu(lieu({ plafond: [200, 80, 45] })), true, 'plafond à trois valeurs à l\'acte III');
   for (const acte of [1, 2]) refuse(lieu({ acte, gisements: eveil().gisements }), /lieu : nutriments 3/, `nutriments 3 à l'acte ${acte}`);
-  for (const nutriments of [1, 2]) refuse(lieu({ nutriments }), /lieu : la calcite du gisement 1/, `une calcite à ${nutriments} nutriments`);
-  { const d = lieu(); delete d.nutriments; refuse(d, /lieu : la calcite du gisement 1/, 'une calcite sans nutriments (1 par défaut)'); }
-  { const d = lieu(); d.gisements[1].odorat = 6; refuse(d, /lieu : la calcite du gisement 1/, 'une calcite qui a une odeur'); }
-  { const d = lieu(); d.gisements[1].k = 1; refuse(d, /lieu : la calcite du gisement 1/, 'une calcite de P'); }
-  { const d = lieu(); delete d.gisements[1].k; refuse(d, /lieu : la calcite du gisement 1/, 'une calcite sans k'); }
-  { const d = lieu(); d.gisements[1].nature = 'granit'; refuse(d, /lieu : nature du gisement 1/, 'une nature inconnue'); }
-  { const d = lieu(); d.gisements[1].nature = 'carcasse'; d.gisements[1].k = 1; refuse(d, /lieu : nature du gisement 1/, 'carcasse : pas avant son lot (L13)'); }
-  { const d = lieu(); delete d.gisements[1].nature; refuse(d, /lieu : k du gisement 1/, 'un k sans nature'); }
+  for (const nutriments of [1, 2]) refuse(lieu({ nutriments }), /lieu : la calcite du gisement 5/, `une calcite à ${nutriments} nutriments`);
+  { const d = lieu(); delete d.nutriments; refuse(d, /lieu : la calcite du gisement 5/, 'une calcite sans nutriments (1 par défaut)'); }
+  { const d = lieu(); d.gisements[5].odorat = 6; refuse(d, /lieu : la calcite du gisement 5/, 'une calcite qui a une odeur'); }
+  { const d = lieu(); d.gisements[5].k = 1; refuse(d, /lieu : la calcite du gisement 5/, 'une calcite de P'); }
+  { const d = lieu(); delete d.gisements[5].k; refuse(d, /lieu : la calcite du gisement 5/, 'une calcite sans k'); }
+  { const d = lieu(); d.gisements[5].nature = 'granit'; refuse(d, /lieu : nature du gisement 5/, 'une nature inconnue'); }
+  { const d = lieu(); d.gisements[5].nature = 'carcasse'; d.gisements[5].k = 1; refuse(d, /lieu : nature du gisement 5/, 'carcasse : pas avant son lot (L13)'); }
+  { const d = lieu(); delete d.gisements[5].nature; refuse(d, /lieu : k du gisement 5/, 'un k sans nature'); }
   refuse(lieu({ plafond: [200, 80] }), /lieu : plafond/, 'deux valeurs à l\'acte III');
   refuse(lieu({ acte: 2, nutriments: 2, gisements: eveil().gisements, plafond: [120, 60, 0] }), /lieu : plafond/, 'trois valeurs à l\'acte II');
   // (lot C2 du J3, inchangé) une colonie de P à trois nutriments : admise (Le noir en porte une, § 4.9.1)
-  { const d = lieu(); d.gisements.push({ numero: 2, x: 60, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } }); assert.equal(verifierLieu(d), true, 'une colonie à trois nutriments'); }
+  { const d = lieu(); d.gisements.push({ numero: 6, x: 60, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } }); assert.equal(verifierLieu(d), true, 'une colonie à trois nutriments'); }
 });
 
 test('J4-01 (e) : le chargeur pose la calcite (nature, k = 2, 13 × 12 M, sans odeur) et le plafond [200, 80, 45] du lieu', () => {
   const d = eveil(); d.acte = 3; d.nutriments = 3; d.plafond = [200, 80, 45];
-  d.gisements.push({ numero: 1, x: 40, y: 52, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 });
+  // (numéro 5 : après les cinq gisements d'Éveil ; forme d'avant : numéro 1, monde 2)
+  d.gisements.push({ numero: 5, x: 40, y: 52, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 });
   const monde = chargerLieu(d, { graine: 1 }), org = monde.organismes[1];
   assert.equal(monde.K, 3);
-  const g = 2;   // numéro du monde = numéro du lieu + 1
+  const g = 6;   // numéro du monde = numéro du lieu + 1
   assert.equal(natureGisement(monde, g), 'calcite');
   assert.equal(natureGisement(monde, 1), 'ordinaire');
   assert.deepEqual([monde.etat.gisements[g].k, monde.etat.gisements[g].odorat], [M, 0]);

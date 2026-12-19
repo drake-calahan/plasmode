@@ -36,7 +36,9 @@ test('décision 2 du J4 : l\'événement siteMur publié porte ses cartes en bas
   const { monde, org } = sceneDisqueNourri({ graine: 3, cellules: 200, acte: 2, nutriments: 2, regles: { appels: { tauxPerte: tauxPerteCiterne } } });
   const coeurs = new Set(org.etat.coeurs.map(h => h.cellule)), cellules = [];
   for (let a = 0; a < org.n && cellules.length < 10; a++) if (!coeurs.has(org.liste[a])) cellules.push(org.liste[a]);
-  const s = fabriquerSite(monde, org, { type: F.TYPES_STRUCTURE.fourche, cellules, maturite: 9 });
+  // (un delta : Bouche, Jardin, Citerne éligibles, dont Bouche et Citerne ouvertes à l'acte II, deux cartes ; forme d'avant :
+  // « type: F.TYPES_STRUCTURE.fourche », Relais et Citerne éligibles, la Citerne seule ouverte, une carte)
+  const s = fabriquerSite(monde, org, { type: F.TYPES_STRUCTURE.delta, cellules, maturite: 9 });
   // tous les scores à 0,6 : la vocation la mieux notée de chaque carte n'importe pas, seul leur codage compte
   const n = monde.evenements.length;
   for (const nom of ['src', 'pont', 'flux', 'moy', 'enc', 'con', 'loin']) poserScore(org, s, nom, 0.6);

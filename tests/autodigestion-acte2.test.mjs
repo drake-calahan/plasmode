@@ -26,7 +26,8 @@ const f32 = Math.fround;
 test('champ 46 (décision 92 e) : autodigestion, Float32 × 3 à 78·N + 17 412 ; la trame finit à 78·N + 17 424', () => {
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H, nom = `${W} × ${H}`;
-    assert.equal(d.champs.length, 46, `${nom} : 46 champs`);
+    // (refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets)) ; forme d'avant : « assert.equal(d.champs.length, 46, `${nom} : 46 champs`); »
+    assert.equal(d.champs.filter(c => c.numero <= 46).length, 46, `${nom} : 46 champs jusqu'au champ 46`);
     const c = d.champs[45];
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17412, 12], `${nom} : le champ 46`); »
     assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17420, 12], `${nom} : le champ 46`);
