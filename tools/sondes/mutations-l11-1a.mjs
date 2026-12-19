@@ -54,7 +54,7 @@ const MUTATIONS = [
   ['M7', 'le plafond du lieu lu seulement à l\'acte II', 'src/logique/coeur.js',
     'const PL = acte >= 2 && monde.etatJ2', 'const PL = acte === 2 && monde.etatJ2', D],
   ['M8', 'nutriments 3 admis avant l\'acte III', 'src/logique/lieux/charger-actes34.js',
-    'if (nutriments === 3 && !(acte >= 3))', 'if (false)', E],
+    'if (nutriments === 3 && !(acte >= 3))', 'if (false)', et(E, ACTE2)],
   ['M9', 'une calcite admise à deux nutriments', 'src/logique/lieux/charger-actes34.js',
     'if (nutriments !== 3 || g.k !== 2', 'if (nutriments < 2 || g.k !== 2', E],
   ['M10', 'les corps du tic pris sur le graphe entier au lieu de E_M (les racines du masque oubliées)', MINERAUX_JS,
