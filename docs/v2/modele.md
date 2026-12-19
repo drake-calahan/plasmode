@@ -296,7 +296,7 @@ la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc
 
 **Le système de chaque nutriment.** Pour chaque cellule, avec φ, la réserve, m et vol du début du tic :
 
-- capacité C = `capacite`·m + `capaciteVeine`·vol ;
+- capacité C = (`capacite`·m + `capaciteVeine`·vol)·`facteurC` (facteurC = 1 hors d'une Citerne active, 4 dedans : § 3.21) ;
 - entretien d₀ = `entretien`·m + `entretienVeine`·vol ; avec le couplage, si ce nutriment entretient le tissu, d₀ est
   multiplié par σ / s₀, s₀ = φ⁺ / (`demiSaturation` + φ⁺) (si s₀ > 0) ;
 - chantier : manque = cible − m ; besoin = `composition`·(manque⁺ + `mNeuve` si `front` ≠ 0) ; le chantier est ouvert si
@@ -885,7 +885,7 @@ pouls, à la même règle d'arrondi). `ecart` : la somme, depuis le départ, des
 Ma quand Ma < 0. `ticPouls` : le tic du dernier pouls écrit.
 
 **Matière de l'organisme** (`matiereOrganisme`, à chaque tic, organismes par identifiant) : `bilan.matiere[k]` = stock
-mobile ((`capacite`·m + `capaciteVeine`·vol)·φ) + réserves + chantiers + tissu (`composition` × biomasse) + trésors de
+mobile ((`capacite`·m + `capaciteVeine`·vol)·`facteurC`·φ) + réserves + chantiers + tissu (`composition` × biomasse) + trésors de
 ses cœurs ; le bilan du pouls la lit pour `arrondi`. D'une seconde à la suivante, elle suit les cumuls :
 
 matière(t) − matière(t − 1 s) = Δ`extrait` − Δ(`entretien` + `pompe` + `faim` + `pertes` + `perissable` + `gaspille` +
@@ -1238,7 +1238,7 @@ Fusion (`offrirGreffe`) est acquise, marquée gratuite (`greffeOfferte`, bit n �
 monte pas le plafond du cœur) et passe en attente si rien n'attend, dans la première case vide (`caseLibre`) ; exclue, elle
 est refusée et publiée. Une greffe choisie à la pioche va aussi à `caseLibre`.
 
-### 3.21 Les sites d'organe, Nourrir d'abord, la Citerne, le Sphincter et la Bouche (`organes/`, jalon 3, lots E4 et E4b)
+### 3.21 Les sites d'organe, Nourrir d'abord, la Citerne, le Sphincter et la Bouche (`organes/`, jalon 3, lots E4, E4b et E4c)
 
 L'organisme 1 tient `sitesOrgane` (Float64, 32 lignes de 32 colonnes) et `sitesOrganeCellules` (Int32, 32 × 128 : l'empreinte
 de chaque site), champs déclarés du J3 (`organes/sites-organe.js`). À chaque fin de pouls, après `etapeExpression`,
@@ -1273,7 +1273,15 @@ organisme (décision 98 h du J3) ; l'épingle de soin agit sur toute l'empreinte
   quel que soit l'état de la notion `citerne` ensuite : une Citerne vouée sous la notion ouverte garde son effet si la
   notion se ferme (décision 100 d du J3, lot E4c : le texte suit le code). Sous un antibiotique (point d'appel
   `tauxPerte`), la Citerne s'applique d'abord, puis le point d'appel : 0,0085 × 3 sur une cellule de Citerne (gardé par
-  un essai, décision 100 g). L'entretien u0·m·fu y a fu = 1,2 ;
+  un essai, décision 100 g). L'entretien u0·m·fu y a fu = 1,2. **C × 4** (décision 100 c du J3, lot E4c) : le champ
+  déclaré `facteurC` (Uint8, défaut 1, j3, vivant) multiplie la capacité de la cellule, C = (capacite·m +
+  capaciteVeine·vol)·facteurC, partout où le contenu mobile C·φ se lit (transport, matière, bilan, mort au sol, legs,
+  Citerne mordue, croissance, fusion, observateur, Phage). `refaireOrganes` fait les passages après les effets : une
+  cellule qui entre dans une Citerne active prend facteurC 4 et φ_k ← φ_k/4 ; une cellule à 4 qui n'y est plus
+  (étiolement, retour à un autre tissu) reprend 1 et φ_k ← 4·φ_k ; le contenu ne change pas (au bit près : 4 est une
+  puissance de 2, et × 1 hors Citerne). Une cellule qui meurt laisse au sol son contenu compté à 4·C et revient à 1
+  (champ vivant). Après une restauration ou une copie, la liste des cellules à 4 est relue depuis `facteurC`, sans
+  passage (`refaireOrganesRepris`) ;
   mordue au contact, à chaque pas de contact où elle perd Δm (lettre du § 31 ; tic ≡ 1), la cellule cède en plus la
   moitié de son stock mobile restant, partagée comme la Morsure (contact.js ; décision 98 f du J3) ;
 - `facteurG` : g_e × min(fG_i, fG_j) dans le transport et les veines (décision 98 i : gardé par un essai des veines), fG
@@ -1284,8 +1292,8 @@ organisme (décision 98 h du J3) ; l'épingle de soin agit sur toute l'empreinte
   notion `bouche` est connue des règles à l'acte II (`NOTIONS_ACTE_II`, commandes.js). Quand un organe cesse (étiolé, ou
   ses cellules revenues à un autre tissu), `refaireOrganes` rend ses cellules à 1 (fu, absorption, paroi, facteurG) : il
   n'agit plus au tic suivant (gardé par deux essais, décision 100 g du J3, m1 de contre-e4b).
-Restent après le lot E4b : Citerne C × 4, le Cœur relais, le Jardin et l'Enclos, ρ_jar et ρ_enc (leurs notions relais,
-jardin, enclos ne sont pas connues des règles : leurs vocations ne sont jamais offertes).
+Restent après le lot E4c : le Cœur relais, le Jardin et l'Enclos, ρ_jar et ρ_enc (leurs notions relais, jardin, enclos
+ne sont pas connues des règles : leurs vocations ne sont jamais offertes ; lot-e4c.md, au directeur).
 
 ### 3.22 Les rivales à trois souches et la vigilance (`rivales/`, `observateur.js`, jalon 3, lot R1)
 
@@ -1596,7 +1604,7 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 | Compte | Ce qu'il contient |
 |---|---|
 | `sol` | la réserve du sol sur toute la maille : gisements et détritus |
-| `mobile` | Σ (`capacite`·m + `capaciteVeine`·vol)·φ sur les cellules des organismes |
+| `mobile` | Σ (`capacite`·m + `capaciteVeine`·vol)·`facteurC`·φ sur les cellules des organismes |
 | `provisions` | Σ des réserves locales |
 | `chantiers` | Σ des chantiers |
 | `tissus` | `composition` × Σ des biomasses |
