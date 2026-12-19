@@ -13,6 +13,7 @@ import { ouverte, arete } from '../monde.js';
 import { estColonie, populationColonie, prevoirColonie } from '../retenue.js';
 import { coeurDeDepart, distanceDansCorps, PRIX_PAS_COEUR } from '../coeur.js';
 import { CAUSES_PERTE } from '../trame-format.js';
+import { FACTEUR_C_CITERNE } from '../organes/organes.js';
 
 /** Les types de l'acte II, et leurs champs copiés du lieu par declarerActeII. */
 export const TYPES_ACTE_II = Object.freeze({
@@ -79,6 +80,24 @@ function stockMarque(monde, org, k) {
   for (let a = 0; a < X.n; a++) { const i = file[a]; s += pv[i] + (cap * m[i] + capV * vol[i]) * monde.facteurC[i] * phi[i] + ch[i]; }
   const cs = org.etat.coeurs;
   for (let h = 0; h < cs.length; h++) { const c = cs[h].cellule; if (c >= 0 && vu[c] === gen) s += cs[h].tresor[k]; }
+  return s;
+}
+
+/**
+ * (Lot L3, tâche 1 ; J3-64 : « stock de P, part du P en Citerne ») Le stock en k du corps compté de org, celui que lit
+ * l'objectif `stock` (marquerCorps puis stockMarque : réserves, stocks mobiles et chantiers des cellules du corps relié à
+ * un cœur non provisoire, plus les trésors de ses cœurs) ; avec `enCiterne`, la part de ce stock dans les cellules de
+ * Citerne (facteurC 4, FACTEUR_C_CITERNE ; les trésors n'y sont jamais). Fonction de lecture pour les outils de relevé
+ * (tools/verif-carmin.mjs) : aucune règle ne la lit ; elle n'écrit que le travail de l'évaluation (monde.travail.acte2),
+ * que chaque évaluation refait.
+ */
+export function stockCompte(monde, org, k, enCiterne = false) {
+  marquerCorps(monde, org);
+  if (!enCiterne) return stockMarque(monde, org, k);
+  const X = travail(monde), file = X.file, P = org.P, cap = P.capacite[k], capV = P.capaciteVeine[k];
+  const pv = monde.provision[k], phi = monde.phi[k], ch = monde.chantier[k], m = monde.m, vol = monde.vol, fC = monde.facteurC;
+  let s = 0;
+  for (let a = 0; a < X.n; a++) { const i = file[a]; if (fC[i] === FACTEUR_C_CITERNE) s += pv[i] + (cap * m[i] + capV * vol[i]) * fC[i] * phi[i] + ch[i]; }
   return s;
 }
 
