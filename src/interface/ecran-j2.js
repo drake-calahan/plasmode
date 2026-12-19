@@ -19,14 +19,14 @@ import { versEcranDans } from './camera.js';
 import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS, CHOIX_AZUR } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
-import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II } from './textes/acte2.js';
+import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II, A_SUIVRE } from './textes/acte2.js';
 
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 
 /**
- * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic) : `{ titre,
- * lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
+ * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic ; lot L3, tâche
+ * 4 : aSuivre) : `{ titre, lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
  * le titre du lieu, la durée, le pic, puis la ligne du lieu pour cette cause s'il en a une (décision 108 i : au Dédale,
  * « Ton cœur de départ est mort. ») ; un lieu de l'acte I garde ses trois lignes.
  */
@@ -38,6 +38,8 @@ export function carteFinLieuModele(carte) {
   // (lot U1e, décision 138 c) Premier contact : le choix fait sur Azur (carte.choix, choixAzur de vue-ecran.js, que la page
   // lit dans la dernière trame) ; les autres lieux gardent leurs lignes
   if (CAMPAGNE[carte.rang]?.lieu === 'contact' && CHOIX_AZUR[carte.choix]) lignes.push(CHOIX_AZUR[carte.choix]);
+  // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
+  if (carte.aSuivre === true) lignes.push(A_SUIVRE);
   return { titre, lignes };
 }
 /**
@@ -638,11 +640,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(fin, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(fin, true); montree = 'fin';
   }
-  /** La carte « Fin de l'acte I » (`carte` : seance.issue() de genre 'acte'). */
+  /**
+   * La carte « Fin de l'acte I » (`carte` : seance.issue() de genre 'acte'). (Lot L3, tâche 4 ; décision 144 d) [Continuer]
+   * vers Carmin, avant [Rejouer l'acte], quand la séance l'offre (Carmin livré à l'écran).
+   */
   function montrerFinActe(carte) {
     const mo = carteFinActeModele({ sort: carte.sort, profil: carte.profil, locus: carte.locus, allele: carte.allele });
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
     for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
+    if (Array.isArray(carte.boutons) && carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, mo.bouton.nom, boutons, mo.bouton.texte, () => A.rejouerActe());
     remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(acte, true); montree = 'acte';

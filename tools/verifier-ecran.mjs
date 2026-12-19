@@ -86,18 +86,21 @@ export function libellesPortes(types) {
 /**
  * Les politiques écran des lieux de l'acte II (lots L, tâche 4), fabriques `({ graine, lieu }) => decider(o, sortie)`
  * (décision 96 i) : Le dédale (lot L2, tâche 4), la politique de son Scripté sur la vue observée (creerPolitiqueEcran,
- * politiques-ecran.js ; options par défaut, décision 115 a). Forme d'avant (lot I2b) : aucune.
+ * politiques-ecran.js ; options par défaut, décision 115 a). Forme d'avant (lot I2b) : aucune. (Lot L3, tâche 4) Carmin, la
+ * politique de son Scripté sur la vue observée (options par défaut) ; Carmin n'est pas livré (lot-l3-3.md) : l'outil ne le
+ * joue pas tant que sa ligne manque au tableau « Livraisons ».
  */
 export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({
   dedale: () => { const p = creerPolitiqueEcran('dedale'); return (o, sortie) => p.decider(o, sortie); },
+  carmin: () => { const p = creerPolitiqueEcran('carmin'); return (o, sortie) => p.decider(o, sortie); },
 });
 
 /**
  * Une partie de l'acte II jouée par l'automate à l'écran : `source` (données de lieu), `graine`, `decider(o, sortie)` (la
  * politique sur observer()), `duree` (tics ; la fin du lieu + 60 par défaut). La caméra de la page au téléphone cible
  * (823 × 707, disposition du J2), le contrôle avec les notions et les aides du lieu, l'automate par gestes (parGestes).
- * Rend { gagne, ticGagne, issue, avancement, soumises, commandes (par libellé, libelleCommande), jouees, decidees, manques, directes, refus, pasCoeur, notions,
- * temps } ; `directes` : les commandes du journal de la partie que le contrôle n'a pas soumises (0 attendu).
+ * Rend { gagne, ticGagne, issue, avancement, soumises, commandes (par libellé, libelleCommande), jouees, decidees, manques, manquesTypes (lot L3,
+ * tâche 4 : les manquées par type), directes, refus, pasCoeur, notions, temps } ; `directes` : les commandes du journal de la partie que le contrôle n'a pas soumises (0 attendu).
  */
 export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12 }) {
   const t0 = performance.now(), lieu = structuredClone(source), P = creerPartie(lieu, { graine }), lecteur = creerLecteur();
@@ -135,9 +138,12 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
   const issue = etatPartie(P), b = automate.bilan(), g = goal(mondeDe(P), 1);
   return { lieu: lieu.nom, graine, duree: fin, gagne: issue.etat === 'gagne' || ticGagne !== null, ticGagne,
     issue: { etat: issue.etat, cause: issue.cause ?? null, tic: issue.tic ?? null }, avancement: g.avancement ?? null,
-    soumises, commandes, jouees: b.jouees, decidees: b.decidees, manques: b.manques.length, directes: journal(P).length - parControle,
+    soumises, commandes, jouees: b.jouees, decidees: b.decidees, manques: b.manques.length, manquesTypes: compterTypes(b.manques), directes: journal(P).length - parControle,
     refus, pasCoeur, notions, temps: Math.round(performance.now() - t0) };
 }
+
+// (lot L3, tâche 4) les décisions manquées comptées par type de commande ({ remplacer: 5, … })
+const compterTypes = manques => { const n = {}; for (const m of manques) n[m.type] = (n[m.type] ?? 0) + 1; return n; };
 
 /** Les seuils du § 10.D sur une partie : la liste des manquements (vide si tout tient). */
 export function seuilsPartie(r) {

@@ -15,6 +15,18 @@
 // Curiosité et φC de la Garde (TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR : les réglages des aperçus, `apercus.reglages`) ; la
 // vue observée les refait de ces sorties (le reste du tableau de bord reste à 0). Forme d'avant : ni tableauBord, ni
 // trésor, ni plafond (0).
+// Lot L3, tâche 4 (la politique écran de Carmin, cahier du J3, partie 4 § 8.1) : le Scripté de Carmin lit aussi le cran
+// de la Retenue de chaque colonie (champ 38, RE_CRAN), les sites et organes (champ 41 : piste, place, vocation, état,
+// cartes ; `acte2.sites` d'observer, le glyphe du site) et les épingles des rivales (champ 24 : organisme, genre, place,
+// tic d'effet ; `rivales[].epingles`, dont l'épingle du raid). La vue observée les refait :
+// - champ 41 : les lignes d'`acte2.sites` à leur rang ; les autres lignes vides (piste −1, le reste 0), comme la trame ;
+// - champ 24 : les épingles des rivales, organisme par organisme, dans l'ordre d'observer ; un Appel y a le genre 0
+//   (observer ne dit que « appel », sans son genre), les autres genres le leur ;
+// - champ 38 : le cran que l'écran montre — celui de la feuille du gisement quand elle est ouverte (`acte2.feuille`), sinon
+//   le dernier cran vu ou posé (`noterRetenue`, la politique écran note les crans qu'elle décide : la feuille montre ce
+//   cran après le geste) ; −1 (inconnu) avant. **Choix** du lot (au directeur) : la feuille du gisement n'est ouverte qu'au
+//   geste ; un geste manqué laisse un cran noté que l'écran ne montre pas. Les autres colonnes du champ 38 restent à −1.
+// Forme d'avant : ni retenue, ni sitesOrgane, ni intentionsAutres (le Scripté de Carmin ne pouvait pas lire la vue).
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
   TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER,
@@ -22,7 +34,9 @@ import {
   ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_ETAT, SA_NX, SA_NY, SA_CELLULES, SA_LARGEUR,
   SA_LIGNES, ME_ORG, ME_COEUR, ME_FIN, ME_ATTAQUANT, ME_LIGNES, CI_X, CI_Y, CI_RAYON, CI_FIN, CI_PREMIERE, CI_LIGNES, MC_LARGEUR,
   AN_GENRE, AN_T_ANNONCE, AN_T_EFFET, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_N, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, PI_ETAT,
-  PI_NOMBRE, PI_LARGEUR, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
+  PI_NOMBRE, PI_LARGEUR, RE_CRAN, RE_LARGEUR, RE_LIGNES, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT,
+  SG_CARTES, SG_SCORES, SG_VERROU, SG_DRAPEAUX, SG_FERME, SG_SOIN, SG_TROISIEME, SG_LARGEUR, SG_LIGNES, IA_ORG, IA_GENRE, IA_X, IA_Y,
+  IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
   coderStructure, coderEtat,
 } from '../lecteur-trame.js';
 
@@ -34,10 +48,13 @@ const rangClasse = (t, nom) => Math.max(0, (CLASSES_STRUCTURE[t] ?? []).indexOf(
  * Une vue observée, refaite à chaque `lire(o)` dans les mêmes tableaux (aucune allocation après la première lecture d'une
  * maille). `o` : la sortie d'observer(vue, { j2: true }) ; ses tableaux de la carte peuvent être des tableaux typés ou des
  * tableaux simples (la sortie relue en JSON, au banc).
- * @returns {{ lire: (o: object) => object }}
+ * (Lot L3, tâche 4) `noterRetenue(gisement, cran)` : le cran de la Retenue posé sur le gisement (numéro du lieu), que la
+ * vue montre au champ 38 tant qu'aucune feuille ne dit autre chose.
+ * @returns {{ lire: (o: object) => object, noterRetenue: (gisement: number, cran: number) => void }}
  */
 export function creerVueObservee() {
   let v = null;
+  const crans = new Map();   // (lot L3, tâche 4) le cran de la Retenue vu ou posé, par numéro de gisement
   function allouer(W, H) {
     const N = W * H;
     v = {
@@ -47,6 +64,8 @@ export function creerVueObservee() {
       coeurs: new Float64Array(CO_LIGNES * CO_LARGEUR), structures: new Int32Array(ST_LIGNES * ST_LARGEUR),
       structuresAutres: new Int32Array(SA_LIGNES * SA_LARGEUR), mercisCicatrices: new Int32Array((ME_LIGNES + CI_LIGNES) * MC_LARGEUR),
       annonces: new Int32Array(AN_LIGNES * AN_LARGEUR), pioche: new Int32Array(PI_LARGEUR), tableauBord: new Float64Array(TB_LARGEUR),
+      retenue: new Float64Array(RE_LIGNES * RE_LARGEUR), sitesOrgane: new Int32Array(SG_LIGNES * SG_LARGEUR),
+      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR),
     };
   }
   function lire(o) {
@@ -133,7 +152,36 @@ export function creerVueObservee() {
     // champ 30 : la pioche
     const P = remplir(v.pioche, 0);
     P[PI_ETAT] = o.pioche?.etat ?? 0; P[PI_NOMBRE] = o.pioche?.nombre ?? 0;
+    // (lot L3, tâche 4) champ 38 : le cran de la Retenue que l'écran montre (feuille ouverte), ou le dernier vu ou posé, sur
+    // la ligne du gisement au champ 7 refait
+    const fg = o.acte2?.feuille?.genre === 'gisement' ? o.acte2.feuille.gisement : null;
+    if (fg && Number.isInteger(fg.numero) && fg.cran >= 0) crans.set(fg.numero, fg.cran);
+    const R = remplir(v.retenue, -1);
+    o.flocons.slice(0, Math.min(GI_LIGNES, RE_LIGNES)).forEach((f, r) => { if (crans.has(f.numero)) R[r * RE_LARGEUR + RE_CRAN] = crans.get(f.numero); });
+    // (lot L3, tâche 4) champ 41 : les sites que l'écran montre (glyphe du site), à leur rang ; les lignes vides comme la trame
+    const SG = remplir(v.sitesOrgane, 0);
+    for (let r = 0; r < SG_LIGNES; r++) SG[r * SG_LARGEUR + SG_PISTE] = -1;
+    for (const s of o.acte2?.sites ?? []) {
+      if (!(s.rang >= 0 && s.rang < SG_LIGNES)) continue;
+      const b = s.rang * SG_LARGEUR;
+      SG[b + SG_PISTE] = s.piste; SG[b + SG_TYPE] = s.type; SG[b + SG_X] = s.x; SG[b + SG_Y] = s.y; SG[b + SG_MATURITE] = s.maturite;
+      SG[b + SG_VOCATION] = s.vocation; SG[b + SG_ETAT] = s.etat; SG[b + SG_CONSTRUIT] = s.construit;
+      for (let k = 0; k < 3 && k < s.cartes.length; k++) { SG[b + SG_CARTES + k] = s.cartes[k]; SG[b + SG_SCORES + k] = s.scores[k]; }
+      SG[b + SG_VERROU] = s.finVerrou; SG[b + SG_DRAPEAUX] = (s.ferme ? SG_FERME : 0) | (s.soin ? SG_SOIN : 0) | (s.troisieme ? SG_TROISIEME : 0);
+    }
+    // (lot L3, tâche 4) champ 24 : les épingles des rivales (un Appel au genre 0 : observer ne dit pas lequel)
+    const IA = remplir(v.intentionsAutres, 0);
+    for (let r = 0; r < IA_LIGNES; r++) IA[r * IA_LARGEUR + IA_ORG] = VIDE;
+    let ni = 0;
+    for (const riv of o.rivales ?? []) for (const e of riv.epingles) {
+      if (ni >= IA_LIGNES) break;
+      const b = ni++ * IA_LARGEUR;
+      IA[b + IA_ORG] = riv.org; IA[b + IA_GENRE] = GENRES_INTENTION[e.genre] ?? 0; IA[b + IA_X] = e.x; IA[b + IA_Y] = e.y;
+      IA[b + IA_CIBLE] = e.cible; IA[b + IA_T_EFFET] = e.tEffet;
+    }
     return v;
   }
-  return { lire };
+  /** (Lot L3, tâche 4) Note le cran `cran` de la Retenue posé sur le gisement `gisement` (numéro du lieu). */
+  function noterRetenue(gisement, cran) { crans.set(gisement, cran); }
+  return { lire, noterRetenue };
 }

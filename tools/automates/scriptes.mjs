@@ -32,7 +32,8 @@ function politiqueDe(nom, options) {
     case 'contact': { const m = creerMemoireContact(options); return { decider: (vue, d, s) => politiqueContact(vue, d, s, m), memoire: m }; }
     case 'lampe': { const m = creerMemoireLampe(options); return { decider: (vue, d, s) => politiqueLampe(vue, d, s, m), memoire: m }; }
     case 'dedale': { const m = creerMemoireDedale(options); return { decider: (vue, d, s) => politiqueDedale(vue, d, s, m), memoire: m }; }
-    case 'carmin': { const m = creerMemoireCarmin(options); return { decider: (vue, d, s) => politiqueCarmin(vue, d, s, m), memoire: m }; }
+    // (lot L3, tâche 4) envelopper est une option de la boucle, non du Scripté de Carmin, qui refuse une option inconnue
+    case 'carmin': { const { envelopper, ...o } = options; const m = creerMemoireCarmin(o); return { decider: (vue, d, s) => politiqueCarmin(vue, d, s, m), memoire: m }; }
     default: throw new RangeError(`Scripté inconnu « ${nom} » (${SCRIPTES.join(', ')})`);
   }
 }

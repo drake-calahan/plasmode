@@ -40,6 +40,9 @@
 //    valeur de départ) ;
 // 10. pioche ouverte ou passable (champ 30) : la carte 0, même hors des fins de pouls.
 // Le Scripté ne lit que la trame (src/interface/automates/ : tests/frontiere.test.mjs).
+// (Lot L3, tâche 4 ; J3-81 b) LU : les champs de la trame que ce Scripté lit pour décider, et COMMANDES_CARMIN, les types
+// des commandes qu'il émet ; sa politique écran (politiques-ecran.js, creerPolitiqueEcran('carmin')) le nourrit de la vue
+// observée, refaite d'observer() seul.
 import {
   GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y,
   EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, RE_CRAN, RE_LARGEUR, PI_ETAT, PI_OUVERTE, PI_PASSABLE, SG_PISTE, SG_X, SG_Y, SG_VOCATION, SG_ETAT,
@@ -48,6 +51,31 @@ import {
   TYPES_EPINGLE, PROPRIO_MUR, VIDE, rayonDe, typeDeCode,
 } from '../lecteur-trame.js';
 import { decide, jetonsLibres, creerSuivi, suivreAtteintes, finDecision, ligneGisement, tenu, epingle, lever } from './scripte.js';
+
+/**
+ * (Lot L3, tâche 4 ; J3-81 b) Les champs de la trame que ce Scripté lit pour décider : `{ champ, nom, colonnes }` (le
+ * numéro et le nom de trame-format.js, les colonnes de lecteur-trame.js). tests/donnees-lus.test.mjs vérifie chaque entrée,
+ * et que le Scripté ne lit rien d'autre (J3-90, graine 1).
+ */
+export const LU = Object.freeze([
+  Object.freeze({ champ: 1, nom: 'entete', colonnes: Object.freeze(['EN_TIC', 'EN_W', 'EN_H']) }),
+  Object.freeze({ champ: 3, nom: 'proprio', colonnes: Object.freeze([]) }),
+  Object.freeze({ champ: 7, nom: 'gisements', colonnes: Object.freeze(['GI_NUMERO', 'GI_X', 'GI_Y', 'GI_RESTE', 'GI_TENU_RAYON']) }),
+  Object.freeze({ champ: 8, nom: 'taches', colonnes: Object.freeze(['TA_NUMERO', 'TA_CX', 'TA_CY']) }),
+  Object.freeze({ champ: 9, nom: 'epingles', colonnes: Object.freeze(['EP_NUMERO', 'EP_X', 'EP_Y', 'EP_TYPE', 'EP_T0']) }),
+  Object.freeze({ champ: 10, nom: 'jetons', colonnes: Object.freeze(['JE_LIBRES', 'JE_X', 'JE_Y']) }),
+  Object.freeze({ champ: 15, nom: 'structures', colonnes: Object.freeze(['ST_NUMERO', 'ST_TYPE', 'ST_X', 'ST_Y']) }),
+  Object.freeze({ champ: 24, nom: 'intentionsAutres', colonnes: Object.freeze(['IA_ORG', 'IA_GENRE', 'IA_X', 'IA_Y', 'IA_T_EFFET']) }),
+  Object.freeze({ champ: 26, nom: 'observateur', colonnes: Object.freeze(['AN_GENRE', 'AN_CIBLE']) }),
+  Object.freeze({ champ: 30, nom: 'pioche', colonnes: Object.freeze(['PI_ETAT']) }),
+  Object.freeze({ champ: 38, nom: 'retenue', colonnes: Object.freeze(['RE_CRAN']) }),
+  Object.freeze({ champ: 41, nom: 'sitesOrgane', colonnes: Object.freeze(['SG_PISTE', 'SG_X', 'SG_Y', 'SG_VOCATION', 'SG_ETAT', 'SG_CARTES']) }),
+]);
+/**
+ * (Lot L3, tâche 4) Les types des commandes que ce Scripté émet, sous toutes ses options (chaque `sortie.push` de ce
+ * fichier) ; tools/verifier-ecran.mjs en tire les commandes de l'acte II que Carmin porte (décision 118 a).
+ */
+export const COMMANDES_CARMIN = Object.freeze(['appeler', 'remplacer', 'retenue', 'vouer', 'pousser', 'mordre', 'rendre', 'regler', 'pioche']);
 
 /** Les gisements du lieu (numéros du lieu, champ 7) : les colonies C1 et C2, G1 et G3 la riche ; Carmin est l'organisme 2. */
 export const C1 = 7, C2 = 8, G1 = 1, G3 = 3, CARMIN = 2;

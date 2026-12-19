@@ -114,8 +114,11 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
  */
 export const LIEUX_ECRAN_ACTE_II = Object.freeze(['dedale']);
 const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II]);
-/** Un lieu de l'acte II livré à l'écran, au rang r de la campagne. */
-const acteIIEcran = r => r >= LIEUX_ACTE_I.length && LIEUX_ECRAN_ACTE_II.includes(LIEUX_CAMPAGNE[r]);
+/**
+ * Un lieu de l'acte II livré à l'écran, au rang r de la campagne ; (lot L3, tâche 4) `livres` : les lieux de l'acte II
+ * livrés à l'écran (LIEUX_ECRAN_ACTE_II par défaut ; la séance le reçoit, les essais de la décision 144 d le posent).
+ */
+const acteIIEcran = (r, livres = LIEUX_ECRAN_ACTE_II) => r >= LIEUX_ACTE_I.length && livres.includes(LIEUX_CAMPAGNE[r]);
 /**
  * (Lot I5-dédale, Choix C5 ; reprise après la contre-épreuve, m1) La page sauve-t-elle le lieu du rang r (périodiquement, à
  * l'entrée, à la page cachée) ? Un lieu de l'acte I, oui ; un lieu de l'acte II, non : la sauvegarde du J2 écrit le bloc du
@@ -170,13 +173,23 @@ export function budgetImage(intervalle, rendu) {
  * 5 au repli du fantôme de carte lent) ; `seul` (avec un bloc : la graine du lieu de son rang joué seul, après un
  * rechargement de [Rejouer] au banc) ; `contres` (lot I4, décision 116 e : la table des contre-allèles de J3-26, que
  * principal.js charge d'assets/arene/contres.json, null sans elle), donnée à la campagne et à la partie de chaque rang.
+ * (Lot L3, tâche 4 ; décision 144 d) `livres` : les lieux de l'acte II livrés à l'écran (LIEUX_ECRAN_ACTE_II par défaut).
+ * La campagne passe de La lampe au rang 4 (Carmin) seulement s'il est livré à l'écran et que ses données sont là : la
+ * carte « Fin de l'acte I » offre alors [Continuer] avant [Rejouer l'acte]. Après un lieu de l'acte II gagné dans la
+ * campagne, [Continuer] mène au rang suivant seulement s'il est livré (et ses données là) ; sinon la carte de fin porte
+ * `aSuivre` (la carte « à suivre », [Rejouer] seul). Aucun rang ne saute un lieu non livré. Un lieu joué seul au banc
+ * n'a pas de carte « à suivre » (`aSuivre` faux).
  */
 export function creerSeance({
   lieux, graine = 1, campagne = false, lieu = null, bloc = null, partie = null, titre = false, fantome = 'complet',
   journal = null, horloge = maintenant, poulsCarte = POULS_FANTOME, seul: graineSeule = null, contres = null,
+  livres = LIEUX_ECRAN_ACTE_II,
 } = {}) {
   if (!lieux || typeof lieux !== 'object') throw new TypeError('séance : les données des lieux manquent');
   if (!MODES_FANTOME.includes(fantome)) throw new RangeError(`séance : fantôme « ${fantome} » inconnu`);
+  if (!Array.isArray(livres)) throw new TypeError('séance : `livres`, une liste de lieux de l\'acte II');
+  // (lot L3, tâche 4 ; décision 144 d) le rang r est-il un lieu de l'acte II livré à l'écran, ses données là ?
+  const ecranII = r => acteIIEcran(r, livres), suivantLivre = r => ecranII(r) && !!lieux[LIEUX_CAMPAGNE[r]];
   let c, seul = -1;   // seul : le rang joué seul (graine donnée, sans état porté), −1 sinon
   if (bloc !== null) {
     const b = bloc instanceof Uint8Array ? bloc : new Uint8Array(bloc), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -290,20 +303,29 @@ export function creerSeance({
       if (e.etat === 'gagne' && c.rang === LIEUX_ACTE_I.length - 1) {
         finirLieu(c, P);
         const p = c.porte, x = p.expressionEnAttente;
-        carte = { genre: 'acte', sort: p.azur.sort ?? 'sans', profil: partsDeFin(p.profil), locus: x ? x.locus : null, allele: x ? x.allele : null, boutons: ['rejouerActe'] };
+        // (lot L3, tâche 4 ; décision 144 d) [Continuer] vers Carmin (rang 4) dès qu'il est livré à l'écran ; jamais au-delà
+        const boutons = suivantLivre(LIEUX_ACTE_I.length) ? ['continuer', 'rejouerActe'] : ['rejouerActe'];
+        carte = { genre: 'acte', sort: p.azur.sort ?? 'sans', profil: partsDeFin(p.profil), locus: x ? x.locus : null, allele: x ? x.allele : null, boutons };
         etat = 'finActe';
         return carte;
       }
       const victoire = e.etat === 'gagne';
       // (lot I5-dédale) après un lieu de l'acte II, [Continuer] seulement vers un lieu livré à l'écran dont les données sont
       // là (Choix : après Le dédale, L'étau ne l'est pas encore) ; l'acte I inchangé
-      const suite = c.rang < LIEUX_ACTE_I.length || (acteIIEcran(c.rang + 1) && !!lieux[LIEUX_CAMPAGNE[c.rang + 1]]);
-      carte = { genre: 'lieu', victoire, cause: e.cause, tic: e.tic, pic: e.pic, rang: c.rang, boutons: victoire && suite ? ['continuer', 'rejouer'] : ['rejouer'] };
+      const suite = c.rang < LIEUX_ACTE_I.length || suivantLivre(c.rang + 1);
+      // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : un lieu de l'acte II gagné dans la campagne, le rang
+      // suivant non livré à l'écran ; pas au banc (un lieu joué seul)
+      const aSuivre = victoire && !suite && c.rang !== seul;
+      carte = { genre: 'lieu', victoire, cause: e.cause, tic: e.tic, pic: e.pic, rang: c.rang, aSuivre, boutons: victoire && suite ? ['continuer', 'rejouer'] : ['rejouer'] };
       etat = 'finLieu';
       return carte;
     },
-    /** [Continuer] (victoire) : l'état porté passe, le lieu suivant attend sur sa carte de titre. */
+    /**
+     * [Continuer] (victoire) : l'état porté passe, le lieu suivant attend sur sa carte de titre. (Lot L3, tâche 4 ;
+     * décision 144 d) Depuis la carte « Fin de l'acte I » qui l'offre : Carmin (le rang 4, déjà atteint par finirLieu).
+     */
     continuer() {
+      if (etat === 'finActe' && carte && carte.boutons.includes('continuer')) { seul = -1; nouvellePartie(); etat = 'titre'; return; }
       if (etat !== 'finLieu' || !carte || !carte.victoire) throw new RangeError('séance : [Continuer] suit une victoire');
       if (!carte.boutons.includes('continuer')) throw new RangeError('séance : aucun lieu suivant livré à l\'écran');
       finirLieu(c, P); seul = -1;
@@ -325,7 +347,7 @@ export function creerSeance({
      * bloc de l'acte II (TAILLE_BLOC_CAMPAGNE_II octets), que creerSeance({ bloc }) relit par sa taille.
      */
     bloc() {
-      if (acteIIEcran(c.rang)) {
+      if (ecranII(c.rang)) {
         const b = new Uint8Array(TAILLE_BLOC_CAMPAGNE_II);
         ecrireBlocCampagneII(c, new DataView(b.buffer), 0);
         return b;
