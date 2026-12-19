@@ -1,7 +1,9 @@
 // PLASMODE v2 — les mutations du lot E4c du J3 (lot-e4c.md), versées au dépôt par les décisions 78 (f) et 86 (j) du cahier
 // du J3, sur le modèle de tools/sondes/mutations-e4.mjs. CB2, CB3 et CB6 sont les mutations de contre-e4b.md que les
 // deux essais manquants (décision 100 g) prennent ; C1 à C10, la Citerne C × 4 (décision 100 c) : facteurC partout où le
-// contenu mobile se lit, et les passages φ ← φ/4, φ ← 4·φ de refaireOrganes.
+// contenu mobile se lit, et les passages φ ← φ/4, φ ← 4·φ de refaireOrganes. X4 à X8 (m1 de contre-e4c.md, mêmes noms
+// que la contre-épreuve) : les lectures de facteurC qu'aucun essai ne gardait (trésor rendu, partage de la naissance,
+// stockMarque, champ 36, σ du Phage), prises par les deux essais « m1 de contre-e4c » de tests/organes-e4c.test.mjs.
 //
 // Usage : node tools/sondes/mutations-e4c.mjs <copie> [--json] [--seules=C1,C2,…]
 //         node tools/sondes/mutations-e4c.mjs <dépôt> --verifier [--json]
@@ -48,6 +50,17 @@ const MUTATIONS = [
     "champ(monde, 'facteurC', { type: Uint8Array, defaut: 1, j3: true });", "champ(monde, 'facteurC', { type: Uint8Array, defaut: 1, vivant: false, j3: true });", E4C],
   ['C10', '100 c : la Citerne mordue perd la moitié d\'un stock compté sans facteurC', 'src/logique/contact.js',
     '* monde.facteurC[j] * monde.phi[k][j];', '* monde.phi[k][j];', ['tests/organes-e4c.test.mjs', 'tests/organes.test.mjs']],
+  // m1 de contre-e4c.md : les lectures de facteurC qu'aucun essai ne gardait (X4 à X8 de la contre-épreuve, mêmes noms)
+  ['X4', 'm1 de contre-e4c : le trésor rendu au cœur (rendreTresor) compte C sans facteurC', 'src/logique/coeur.js',
+    'cap = (P.capacite[k] * m + P.capaciteVeine[k] * vol) * monde.facteurC[c];', 'cap = (P.capacite[k] * m + P.capaciteVeine[k] * vol);', E4C],
+  ['X5', 'm1 de contre-e4c : le partage de la croissance (Ci de la cellule qui donne) sans facteurC', 'src/logique/croissance.js',
+    'Ci = (cap * m[i] + P.capaciteVeine[k] * vol[i]) * monde.facteurC[i]', 'Ci = (cap * m[i] + P.capaciteVeine[k] * vol[i])', E4C],
+  ['X6', 'm1 de contre-e4c : le stock du corps compté (stockMarque) sans facteurC', 'src/logique/lieux/objectifs-acte2.js',
+    's += pv[i] + (cap * m[i] + capV * vol[i]) * monde.facteurC[i] * phi[i] + ch[i];', 's += pv[i] + (cap * m[i] + capV * vol[i]) * phi[i] + ch[i];', E4C],
+  ['X7', 'm1 de contre-e4c : le stock de P du champ 36 de la trame sans facteurC', 'src/logique/trame.js',
+    'cp[j + 2] = (cap * mi + capV * vol[i]) * monde.facteurC[i] * phi[i] + prov[i];', 'cp[j + 2] = (cap * mi + capV * vol[i]) * phi[i] + prov[i];', E4C],
+  ['X8', 'm1 de contre-e4c : les stocks σ du Phage sans facteurC', 'src/logique/rivales/phage.js',
+    't += (P.capacite[k] * m[i] + P.capaciteVeine[k] * vol[i]) * monde.facteurC[i] * monde.phi[k][i];', 't += (P.capacite[k] * m[i] + P.capaciteVeine[k] * vol[i]) * monde.phi[k][i];', E4C],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
