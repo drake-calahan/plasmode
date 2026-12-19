@@ -21,7 +21,8 @@
 //
 // Exports (m1 de contre-l3-3.md, pour les essais) : sonder({ graine, variante, duree, surVerification }) joue la partie et
 // rend { raid, repu, fin } (surVerification(monde, x), si elle est donnée, est appelée après chaque lecture du raid) ;
-// raisonRaid(monde, r) ; repuDuTic(coeurs, k) ; jetonsDisponibles(org).
+// raisonRaid(monde, r) ; pontsIsoles(monde) et distancePonts(monde, r, ponts), ses deux lectures du joueur et de d_r ;
+// repuDuTic(coeurs, k) ; jetonsDisponibles(org).
 //
 // Usage : node tools/sondes/carmin-l33.mjs [--graine=1] [--variante=complet] [--duree=7210] [--json]
 import { creerPartie, avancerPartie, evenements, etatPartie, empreintePartie, mondeDe, journal } from '../../src/jeu/partie.js';
@@ -68,21 +69,17 @@ export function jetonsDisponibles(org) {
 }
 
 const structs = [];
-/** La première condition du raid de Carmin (organisme r) qui manque, ou 'candidat' ; et le rang du raid parmi les candidats. */
-export function raisonRaid(monde, r) {
-  const org = monde.organismes[r], lieu = monde.etatJ2.lieu, E = org.etatJ2, ronde = rondeDe(monde.tic);
-  if (ronde < (lieu.raids.desRonde | 0)) return { raison: 'ronde' };
-  if (E.dernierRaidRonde >= ronde) return { raison: 'dejaRaide' };
-  if (E.raid.phase !== 0) return { raison: 'enRaid' };
-  if (jetonsDisponibles(org) < RD.jetons) return { raison: 'jetons' };
-  if (sousPacte(monde, r)) return { raison: 'pacte' };
-  if (!['appel', 'poussee', 'morsure', 'coupe'].every(n => notionOuverte(monde, n))) return { raison: 'notions' };
-  const J = monde.organismes[1];
-  if (J === undefined || J.n === 0 || !J.structEtat) return { raison: 'joueur' };
-  const ns = lireStructures(monde, J, structs), ponts = [];
+/** Les Ponts du joueur dont un côté est isolé (la condition aucunPontIsole de candidatRaid) ; [] sans joueur lisible. */
+export function pontsIsoles(monde) {
+  const J = monde.organismes[1], ponts = [];
+  if (J === undefined || J.n === 0 || !J.structEtat) return ponts;
+  const ns = lireStructures(monde, J, structs);
   for (let s = 0; s < ns; s++) { const P = structs[s]; if (P.type === 'pont' && P.a.isole >= 1 && P.nCellules > 0) ponts.push(P); }
-  if (ponts.length === 0) return { raison: 'aucunPontIsole' };
-  // d_r : la session de Carmin, ouverte puis refermée (comme calculerCandidats)
+  return ponts;
+}
+
+/** d_r de la rivale r la plus courte aux cellules à 2 au plus de ces Ponts : sa session, ouverte puis refermée. */
+export function distancePonts(monde, r, ponts) {
   const L = monde.L;
   let dmin = Infinity;
   try {
@@ -96,6 +93,24 @@ export function raisonRaid(monde, r) {
       }
     }
   } finally { invaliderEstimateurs(monde); }
+  return dmin;
+}
+
+/** La première condition du raid de Carmin (organisme r) qui manque, ou 'candidat' ; et le rang du raid parmi les candidats. */
+export function raisonRaid(monde, r) {
+  const org = monde.organismes[r], lieu = monde.etatJ2.lieu, E = org.etatJ2, ronde = rondeDe(monde.tic);
+  if (ronde < (lieu.raids.desRonde | 0)) return { raison: 'ronde' };
+  if (E.dernierRaidRonde >= ronde) return { raison: 'dejaRaide' };
+  if (E.raid.phase !== 0) return { raison: 'enRaid' };
+  if (jetonsDisponibles(org) < RD.jetons) return { raison: 'jetons' };
+  if (sousPacte(monde, r)) return { raison: 'pacte' };
+  if (!['appel', 'poussee', 'morsure', 'coupe'].every(n => notionOuverte(monde, n))) return { raison: 'notions' };
+  const J = monde.organismes[1];
+  if (J === undefined || J.n === 0 || !J.structEtat) return { raison: 'joueur' };
+  const ponts = pontsIsoles(monde);
+  if (ponts.length === 0) return { raison: 'aucunPontIsole' };
+  // d_r : la session de Carmin, ouverte puis refermée (comme calculerCandidats)
+  const dmin = distancePonts(monde, r, ponts);
   if (!(dmin <= PORTEE)) return { raison: 'horsPortee', ponts: ponts.length };
   const n = candidatsRivale(monde, r), C = listeCandidats(monde);
   let k = -1, uMax = -Infinity, gMax = 0;
