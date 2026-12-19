@@ -62,7 +62,8 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     assert.equal(d.champs[45].decalage, 78 * N + 17420, `${nom} : le champ 46 commence là`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
     // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`); »
-    assert.equal(d.taille, 90 * N + 17432, `${nom} : fin de la trame`);
+    // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(d.taille, 90 * N + 17432, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 91 * N + 18888, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // colonnes

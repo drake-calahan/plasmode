@@ -330,3 +330,22 @@ test('J4-01 (e), acte II : verifierLieu garde mot pour mot les refus du lot C2 d
     assert.throws(() => verifierLieu(d), /lieu : nutriments 3/, `nutriments 3 et une calcite à l'acte ${acte}`);
   }
 });
+
+// Décision 52 (c) du directeur (cahier du J4, § 0.6 ; m5 de docs/v2/j4/contre-l11-1a.md) : un cœur hors de V_M ne prélève
+// pas de M (§ 3.8.1 : « Une cellule hors de V_M ne reçoit ni ne donne de M »). Scène de la contre-épreuve : sceneDisqueM,
+// graine 1, sans calcite, acte 3, φ_M et réserve de M à 0,8 sur chaque cellule, 600 tics ; à D = 50 partout (aucune cellule
+// dans V_M) le trésor de M reste à 0 (avant la décision : 0.030099009900990126) ; témoin à D = 200, le trésor de M monte.
+// Mutation qui doit le faire échouer (M18 de tools/sondes/mutations-l11-1b.mjs) : le facteur de V_M ôté du prélèvement du cœur.
+test('J4-01 (c), décision 52 (c) : un cœur hors de V_M ne prélève pas de M (trésor de M à 0 sur 600 tics à D = 50 ; témoin à D = 200)', () => {
+  const tresorApres = D => {
+    const { monde, org } = sceneDisqueM({ graine: 1, D, calcite: false, acte: 3 });
+    for (const i of org.liste.subarray(0, org.n)) { monde.phi[M][i] = 0.8; monde.provision[M][i] = org.P.capaciteReserve[M] * 0.8; }
+    let pire = 0;
+    for (let t = 0; t < 600; t++) { avancer(monde); pire = Math.max(pire, tresorM(org)); }
+    return pire;
+  };
+  const hors = tresorApres(50), dans = tresorApres(200);
+  console.log(`J4-01 (c), 52 (c) : trésor de M au plus ${hors} à D = 50, ${dans} à D = 200`);
+  assert.equal(hors, 0, `D = 50 : le cœur, hors de V_M, a mis ${hors} M au trésor`);
+  assert.ok(dans > 0.01, `témoin D = 200 : le cœur, dans V_M, prélève du M (${dans})`);
+});

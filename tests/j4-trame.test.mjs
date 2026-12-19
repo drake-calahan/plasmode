@@ -16,6 +16,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { matiereTissu } from '../src/logique/tissu.js';
 import { sceneDisqueNourri } from '../src/logique/scenes.js';
 import { sceneDisqueM } from '../src/logique/scenes-j4.js';
+import { poserGisement } from '../src/logique/sol.js';
 
 // § 3.3 : numéro → [nom, type, lignes (0 : N), largeur, décalage relatif à B4 : [a, b] pour a + b·N]
 const CHAMPS_J4 = {
@@ -75,8 +76,12 @@ test('J4-16 (c) : chaque champ du J4 présent est à son décalage relatif à B4
     // trame fait 90·N + 17 432 octets) ; forme d'avant (lot K4) : « // (lot K4 : aucun champ du J4 n'est encore posé ; le
     // premier lot qui en pose un refond cette ligne et cite cette forme) assert.equal(j4.length, 0, 'au lot K4, aucun
     // champ du J4'); assert.equal(d.taille, 78 * N + 17432); »
-    assert.deepEqual(j4.map(c => c.numero), [60], 'au lot L11 (tâche 1a), le champ 60 seul');
-    assert.equal(d.taille, 90 * N + 17432);
+    // (refondu au lot L11 du J4, tâche 1b : décision 52 (e) du directeur, cahier du J4, § 0.6 : le champ 64 posé, les
+    // champs 61 à 63 avant lui, 61 avec ses bits d'odeur et ses bits 0 à 3 réservés, 62 et 63 des zéros réservés ; la
+    // trame fait 91·N + 18 888 octets) ; forme d'avant (791f26e, l. 78 et 79) : « assert.deepEqual(j4.map(c => c.numero),
+    // [60], 'au lot L11 (tâche 1a), le champ 60 seul'); assert.equal(d.taille, 90 * N + 17432); »
+    assert.deepEqual(j4.map(c => c.numero), [60, 61, 62, 63, 64], 'au lot L11 (tâche 1b), les champs 60 à 64');
+    assert.equal(d.taille, 91 * N + 18888);
   }
 });
 
@@ -114,4 +119,48 @@ test('J4-16 (c), champ 60 : mt[M], satisfaction en M et stock de M des cellules 
   for (let t = 0; t < 30; t++) avancer(m2);
   ecrireTrame(E2, 0);
   assert.ok(lecteur.lire(t2).cellulesM.every(x => x === 0), 'K = 2 : champ 60 à 0');
+});
+
+// Les champs 61 à 64 (lot L11, tâche 1b ; § 3.3 ; décision 52 (e) du directeur, § 0.6 : les champs 61 à 63 non encore
+// livrés sont des zéros réservés, précédent : décision 89 b du J3) :
+//   61 marquesJ4, Uint8 × N : bits 4 à 7, min(15, round(15·odeur)) à chaque cellule, révélée ou non (J4-02 c) ; bits 0 à 3
+//      (Glande, φ_S > 3, exutoire, chasse) à 0 tant que leurs lots ne sont pas faits ;
+//   62 spores, 63 economieJ4 : à 0 ;
+//   64 gisementsJ4, Int32 × 32 × 4, une ligne par gisement du lieu (numéro du lieu) : nature (0 ordinaire, 1 calcite) ;
+//      odorat × 10 ; extractible par le joueur (1 tant que le gisement n'est pas épuisé ; la carcasse viendra avec la portée
+//      de la Glande, lot L13) ; plafond par tic × 6 000 (200 pour une calcite, 2/60 × 6 000 ; 0 sans plafond) ; une ligne
+//      vide : −1, 0, 0, 0.
+// Mutations qui doivent faire échouer cet essai (tools/sondes/mutations-l11-1b.mjs) : l'odeur publiée seulement sur les
+// cellules révélées ; l'odeur sans le plafond de 15 ; la nature de la calcite écrite 0 ; le plafond de la calcite à 0.
+test('J4-16 (c), champs 61 à 64 : odeur de chaque cellule (61, bits 4 à 7), 62 et 63 à zéro, fiche des gisements (64)', () => {
+  assert.deepEqual([F.GJ_NATURE, F.GJ_ODORAT, F.GJ_EXTRACTIBLE, F.GJ_PLAFOND, F.GJ_LARGEUR, F.GJ_LIGNES], [0, 1, 2, 3, 4, 32]);
+  const { monde, org, calcite } = sceneDisqueM({ graine: 1 });
+  // un flocon ordinaire de S à odeur, dans le disque, à l'ouest du cœur (la calcite, sans odeur, est à l'est)
+  const flocon = poserGisement(monde, { k: 0, x: 9, y: 13, rayon: 1, quantite: 40, richesse: 1.5, odorat: 6 });
+  const lecteur = creerLecteur(), tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]);
+  for (let t = 0; t < 30; t++) avancer(monde);
+  ecrireTrame(E, 0);
+  const v = lecteur.lire(tampon);
+  assert.ok(v.marquesJ4 instanceof Uint8Array && v.marquesJ4.length === monde.N, 'lecteur : le champ 61 par nom');
+  let odorantes = 0, cachees = 0;
+  for (let i = 0; i < monde.N; i++) {
+    const attendu = Math.min(15, Math.round(15 * monde.odeur[i]));
+    assert.equal(v.marquesJ4[i] >> 4, attendu, `cellule ${i} : odeur`);
+    assert.equal(v.marquesJ4[i] & 15, 0, `cellule ${i} : bits 0 à 3 réservés`);
+    odorantes += attendu > 0 ? 1 : 0; cachees += attendu > 0 && org.revele[i] === 0 ? 1 : 0;
+  }
+  assert.ok(odorantes > 0 && cachees > 0, `des cellules odorantes (${odorantes}), dont hors de la vue (${cachees})`);
+  assert.ok(v.spores.every(x => x === 0) && v.economieJ4.every(x => x === 0), '62 et 63 : zéros réservés');
+  const gj = v.gisementsJ4, ligne = g => Array.from(gj.subarray(F.GJ_LARGEUR * (g - 1), F.GJ_LARGEUR * g));
+  assert.deepEqual(ligne(calcite), [1, 0, 1, 200], 'la calcite : nature 1, sans odeur, extractible, 2/60 × 6 000');
+  assert.deepEqual(ligne(flocon), [0, 60, 1, 0], 'le flocon : ordinaire, odorat 6, extractible, sans plafond');
+  for (let r = monde.etat.gisements.length - 1; r < F.GJ_LIGNES; r++) assert.deepEqual(Array.from(gj.subarray(4 * r, 4 * r + 4)), [-1, 0, 0, 0], `ligne vide ${r}`);
+  // une calcite seule laisse 0 au champ 61 (J4-02 c) : sans le flocon, aucune odeur
+  const seule = sceneDisqueM({ graine: 1 }).monde, t2 = new ArrayBuffer(F.tailleTrame(seule.L, seule.H)), E2 = creerEcrivain(seule, [t2]);
+  avancer(seule); ecrireTrame(E2, 0);
+  assert.ok(lecteur.lire(t2).marquesJ4.every(x => x === 0), 'une calcite seule : 0 partout au champ 61');
+  // épuisée, la calcite n'est plus extractible
+  monde.etat.gisements[calcite].epuise = true;
+  ecrireTrame(E, 0);
+  assert.equal(lecteur.lire(tampon).gisementsJ4[4 * (calcite - 1) + F.GJ_EXTRACTIBLE], 0, 'calcite épuisée : 0');
 });

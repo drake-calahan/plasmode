@@ -223,9 +223,11 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   const d = F.disposition(104, 104), c14 = d.champs[13];
   assert.deepEqual([c14.numero, c14.nom, c14.longueur], [14, 'objectif', 24]);
   // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 072 + 8 octets'); »
-  assert.equal(F.tailleTrame(104, 104), 990872, 'Éveil : 861 072 + 8 octets, puis 12·N au champ 60');
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 990872, 'Éveil : 861 072 + 8 octets, puis 12·N au champ 60'); »
+  assert.equal(F.tailleTrame(104, 104), 1003144, 'Éveil : 861 072 + 8 octets, puis 12·N au champ 60');
   // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
-  assert.equal(F.tailleTrame(114, 114), 1187072);
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1187072); »
+  assert.equal(F.tailleTrame(114, 114), 1201524);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');
