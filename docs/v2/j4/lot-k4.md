@@ -134,6 +134,11 @@ Toutes au conteneur, sous charge (la file de j3 tournait : 4 cœurs partagés ; 
 | `npm run verifier` | « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « recalages : 1 lieu livré, 0 clé changée, toutes inscrites » ; « vérification : 232 fichiers, syntaxe correcte » | `npm run verifier` |
 | Suite complète, tête ccecbfc (code identique à ce rapport) | 2 552 essais, 2 546 passent, 6 échouent : les six de la dette nommée, aucun intermittent R2 ; de 10 h 39 à 11 h 19 (temps universel), 2 396 s, sous charge | `nice -n 19 npm test` |
 
+En CI, à la poussée de 1db3c56 sur `j4` (run 50481331667, « Vérification », tâche `verifier` 155763834449, journal lu
+par `gh api repos/<dépôt>/actions/jobs/155763834449/logs`) : `# tests 2552`, `# pass 2546`, `# fail 6`, les mêmes six
+essais de la dette nommée (522, 523, 642, 644, 645, 2357) ; le run finit donc en échec, comme ceux de `j3` et de `v2`
+qui portent la même dette.
+
 Les six échecs de la suite complète, nommés (recompte de docs/v2/j4/dette.md, § 1.2), chacun rejoué seul et de
 nouveau en échec :
 
