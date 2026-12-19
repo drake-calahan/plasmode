@@ -2077,7 +2077,7 @@ test('fumée : tools/sondes/mutations-l32.mjs (lot L3, tâche 2) trouve chaque m
 // Décisions 78 (f) et 86 (j) du J3, lot L3, tâche 2 : la sonde de Carmin dont lot-l3-2.md cite les mesures
 // (tools/sondes/carmin-l32.mjs : une partie du Scripté, relevée par pas de tics ; colonies, crans, demandes du joueur et de
 // Carmin). Mutations qui doivent faire échouer l'essai : le relevé hors du pas ; les colonies lues au numéro du lieu (C1 au
-// lieu de C1 + 1 : N reste 120 sous l'extraction) ; une option inconnue acceptée.
+// lieu de C1 + 1 : N reste 120 sous l'extraction) ; une option inconnue acceptée ; la faim du cœur non relevée.
 test('fumée : tools/sondes/carmin-l32.mjs (lot L3, tâche 2) joue le Scripté de Carmin et relève colonies, crans et demandes au pas donné', { timeout: 120000 }, () => {
   const r = noeud(['tools/sondes/carmin-l32.mjs', '--graine=1', '--duree=1210', '--pas=600', '--json']);
   assert.equal(r.status, 0, r.stderr);
@@ -2090,6 +2090,11 @@ test('fumée : tools/sondes/carmin-l32.mjs (lot L3, tâche 2) joue le Scripté d
   assert.ok(rel[1].c1 < 120, 'C1 extraite par le joueur au tic 1 200 (le numéro du monde)');
   assert.equal(rel[1].joueurC1.cran, 1, 'la Retenue du Scripté sur C1');
   assert.deepEqual([fin.fin.graine, fin.fin.tic], [1, 1210]);
+  // (lot L3, tâche 2, rapport : la faim du cœur et les corps déliés de 10 cellules ou plus, relevés aussi ; graine 1 : le
+  // cœur 0 affamé au tic 539)
+  const faim = l.filter(x => x.type === 'coeurAffame');
+  assert.ok(faim.some(x => x.tic === 539 && x.coeur === 0), JSON.stringify(faim));
+  assert.ok(l.filter(x => x.type === 'delie').every(x => x.cellules >= 10));
   assert.equal(noeud(['tools/sondes/carmin-l32.mjs', '--inconnue']).status, 2);
   assert.equal(noeud(['tools/sondes/carmin-l32.mjs', '--options={"cran":5}']).status, 2);
 });
