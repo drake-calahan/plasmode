@@ -19,6 +19,10 @@
 // refermée aussitôt (invaliderEstimateurs) : la partie n'en est pas changée (l'essai de fumée compare l'empreinte finale à
 // celle de jouerCarmin).
 //
+// Exports (m1 de contre-l3-3.md, pour les essais) : sonder({ graine, variante, duree, surVerification }) joue la partie et
+// rend { raid, repu, fin } (surVerification(monde, x), si elle est donnée, est appelée après chaque lecture du raid) ;
+// raisonRaid(monde, r) ; repuDuTic(coeurs, k) ; jetonsDisponibles(org).
+//
 // Usage : node tools/sondes/carmin-l33.mjs [--graine=1] [--variante=complet] [--duree=7210] [--json]
 import { creerPartie, avancerPartie, evenements, etatPartie, empreintePartie, mondeDe, journal } from '../../src/jeu/partie.js';
 import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
@@ -37,24 +41,11 @@ import { sousPacte } from '../../src/logique/rivales/lichen.js';
 import { DONNEES_RIVALES } from '../../src/logique/rivales/donnees.js';
 import { GENRES_INTENTION } from '../../src/logique/trame-format.js';
 import { lieuCarmin, donneesEssai, scripteCarmin, VARIANTES, DONNEES_BASE } from '../verif-carmin.mjs';
+import { fileURLToPath } from 'node:url';
 
 const G = GENRES_INTENTION, RD = DONNEES_RIVALES.raid, PORTEE = DONNEES_RIVALES.estimateurs.portee, CARMIN = 2;
 /** Les raisons, dans l'ordre où candidatRaid les lit (voir l'en-tête). */
 export const RAISONS = Object.freeze(['ronde', 'dejaRaide', 'enRaid', 'jetons', 'pacte', 'notions', 'joueur', 'aucunPontIsole', 'horsPortee', 'coteOuEpingle', 'candidat']);
-
-const opts = { graine: 1, variante: 'complet', duree: 7210, json: false };
-let ok = true;
-for (const a of process.argv.slice(2)) {
-  const m = /^--(graine|duree)=(\d+)$/.exec(a), v = /^--variante=(\w+)$/.exec(a);
-  if (m) opts[m[1]] = Number(m[2]);
-  else if (v) opts.variante = v[1];
-  else if (a === '--json') opts.json = true;
-  else ok = false;
-}
-if (!ok || opts.graine < 1 || opts.duree < 1 || !Object.hasOwn(VARIANTES, opts.variante)) {
-  console.error(`usage : node tools/sondes/carmin-l33.mjs [--graine=1] [--variante=${Object.keys(VARIANTES).join('|')}] [--duree=7210] [--json]`);
-  process.exit(2);
-}
 
 // l'automate de la variante, comme verif-carmin (automateDe)
 function automate(V, graine) {
@@ -67,8 +58,8 @@ function automate(V, graine) {
   }
 }
 
-// les jetons libres de Carmin que ses télégraphes en attente ne prendront pas (jetonsDisponibles de rivale.js, recopiée)
-function jetonsDisponibles(org) {
+/** Les jetons libres de Carmin que ses télégraphes en attente ne prendront pas (jetonsDisponibles de rivale.js, recopiée). */
+export function jetonsDisponibles(org) {
   const J = org.etat.jetons, t = org.etatJ2.telegraphes;
   let n = 0;
   for (let a = 0; a < J.length; a++) if (J[a].etat === LIBRE) n++;
@@ -113,54 +104,80 @@ export function raisonRaid(monde, r) {
   return { raison: 'candidat', ponts: ponts.length, distance: dmin, uRaid: C[k].U, uMax, genreMax: gMax, choisi: choisirCandidat(C, n) === k };
 }
 
-const V = VARIANTES[opts.variante], A = automate(V, opts.graine);
-const P = creerPartie(donneesEssai(lieuCarmin(), DONNEES_BASE), { graine: opts.graine }), monde = mondeDe(P), joueur = monde.organismes[1];
-const desRonde = monde.etatJ2.lieu.raids ? (monde.etatJ2.lieu.raids.desRonde | 0) : Infinity, ticRaid = (desRonde - 1) * 1800;
-const raid = { verifications: 0, premiere: null, raisons: {}, premiers: {}, candidats: 0, meilleur: 0, uRaidMax: null, uMaxMedian: null, ecarts: [], annonces: [] };
-const uMaxs = [];
-const repu = { tics: 0, S: 0, P: 0 };
-let plantage = null;
-evenements(P);
-if (A.avant) A.avant(P);
-try {
-for (let t = 0; t < opts.duree; t++) {
-  if (avancerPartie(P, 1) === 0) break;
-  const ev = evenements(P);
-  for (const x of ev) if (x.type === 'raidAnnonce' && x.rivale === CARMIN) raid.annonces.push({ tic: x.tic, pont: x.pont, tEffet: x.tEffet });
-  // le repu du tic joué : au moins un cœur non provisoire repu, par nutriment
-  repu.tics++;
-  const H = joueur.etat.coeurs;
-  for (let k = 0; k < 2; k++) {
-    let r = 0;
-    for (let c = 0; c < H.length; c++) if (H[c].provisoire !== 1 && H[c].repu[k] === 1) { r = 1; break; }
-    repu[k === 0 ? 'S' : 'P'] += r;
-  }
-  // le raid : avant chaque tic de décision des rivales (≡ 2 mod 10), dès la ronde desRonde
-  if (monde.tic % 10 === 2 && monde.tic >= ticRaid && estCarmin(monde.organismes[CARMIN]) && monde.organismes[CARMIN].n > 0 && etatPartie(P).etat === 'enCours') {
-    const x = raisonRaid(monde, CARMIN);
-    raid.verifications++; if (raid.premiere === null) raid.premiere = monde.tic;
-    raid.raisons[x.raison] = (raid.raisons[x.raison] ?? 0) + 1;
-    if (!(x.raison in raid.premiers)) raid.premiers[x.raison] = monde.tic;
-    if (x.raison === 'candidat') {
-      raid.candidats++; if (x.choisi) raid.meilleur++;
-      raid.uRaidMax = raid.uRaidMax === null ? x.uRaid : Math.max(raid.uRaidMax, x.uRaid);
-      uMaxs.push(x.uMax);
-      if (raid.ecarts.length < 5) raid.ecarts.push({ tic: monde.tic, uRaid: +x.uRaid.toFixed(3), uMax: +x.uMax.toFixed(3), genreMax: x.genreMax, choisi: x.choisi });
+/** Le repu d'un tic (J3-16) : 1 si au moins un cœur non provisoire est repu en nutriment k, sinon 0. */
+export function repuDuTic(H, k) {
+  for (let c = 0; c < H.length; c++) if (H[c].provisoire !== 1 && H[c].repu[k] === 1) return 1;
+  return 0;
+}
+
+/** Joue la partie et rend ses trois relevés { raid, repu, fin } (voir l'en-tête). */
+export function sonder({ graine = 1, variante = 'complet', duree = 7210, surVerification = null } = {}) {
+  const V = VARIANTES[variante], A = automate(V, graine);
+  const P = creerPartie(donneesEssai(lieuCarmin(), DONNEES_BASE), { graine }), monde = mondeDe(P), joueur = monde.organismes[1];
+  const desRonde = monde.etatJ2.lieu.raids ? (monde.etatJ2.lieu.raids.desRonde | 0) : Infinity, ticRaid = (desRonde - 1) * 1800;
+  const raid = { verifications: 0, premiere: null, raisons: {}, premiers: {}, candidats: 0, meilleur: 0, uRaidMax: null, uMaxMedian: null, ecarts: [], annonces: [] };
+  const uMaxs = [];
+  const repu = { tics: 0, S: 0, P: 0 };
+  let plantage = null, erreurEssai = null;
+  evenements(P);
+  if (A.avant) A.avant(P);
+  try {
+    for (let t = 0; t < duree; t++) {
+      if (avancerPartie(P, 1) === 0) break;
+      const ev = evenements(P);
+      for (const x of ev) if (x.type === 'raidAnnonce' && x.rivale === CARMIN) raid.annonces.push({ tic: x.tic, pont: x.pont, tEffet: x.tEffet });
+      // le repu du tic joué : au moins un cœur non provisoire repu, par nutriment
+      repu.tics++;
+      repu.S += repuDuTic(joueur.etat.coeurs, 0);
+      repu.P += repuDuTic(joueur.etat.coeurs, 1);
+      // le raid : avant chaque tic de décision des rivales (≡ 2 mod 10), dès la ronde desRonde
+      if (monde.tic % 10 === 2 && monde.tic >= ticRaid && estCarmin(monde.organismes[CARMIN]) && monde.organismes[CARMIN].n > 0 && etatPartie(P).etat === 'enCours') {
+        const x = raisonRaid(monde, CARMIN);
+        if (surVerification) { try { surVerification(monde, x); } catch (err) { erreurEssai = err; throw err; } }
+        raid.verifications++; if (raid.premiere === null) raid.premiere = monde.tic;
+        raid.raisons[x.raison] = (raid.raisons[x.raison] ?? 0) + 1;
+        if (!(x.raison in raid.premiers)) raid.premiers[x.raison] = monde.tic;
+        if (x.raison === 'candidat') {
+          raid.candidats++; if (x.choisi) raid.meilleur++;
+          raid.uRaidMax = raid.uRaidMax === null ? x.uRaid : Math.max(raid.uRaidMax, x.uRaid);
+          uMaxs.push(x.uMax);
+          if (raid.ecarts.length < 5) raid.ecarts.push({ tic: monde.tic, uRaid: +x.uRaid.toFixed(3), uMax: +x.uMax.toFixed(3), genreMax: x.genreMax, choisi: x.choisi });
+        }
+      }
+      // l'ordre de jouerCarmin : l'automate, puis la pioche passable qu'il n'a pas prise
+      if (A.apres) A.apres(P, ev);
+      prendrePiochePassable(P);
+      if (etatPartie(P).etat !== 'enCours') break;
     }
+  } catch (err) {
+    // une erreur de surVerification (un essai) n'est pas un plantage de la partie
+    if (err === erreurEssai) throw err;
+    plantage = { tic: monde.tic, message: String(err && err.message), commandes: journal(P).filter(j => j.commande && j.commande.org === 1).slice(-3) };
   }
-  if (A.apres) A.apres(P, ev);
-  prendrePiochePassable(P);
-  if (etatPartie(P).etat !== 'enCours') break;
+  if (uMaxs.length) { const s = uMaxs.sort((a, b) => a - b), k = s.length >> 1; raid.uMaxMedian = s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }
+  const e = etatPartie(P);
+  return {
+    raid,
+    repu: { tics: repu.tics, S: repu.tics ? repu.S / repu.tics : 0, P: repu.tics ? repu.P / repu.tics : 0 },
+    fin: { graine, variante, tic: monde.tic, etat: e.etat, cause: e.cause ?? null, stockP: stockCompte(monde, joueur, 1), cellules: joueur.n, empreinte: plantage ? null : empreintePartie(P), plantage },
+  };
 }
-} catch (err) {
-  plantage = { tic: monde.tic, message: String(err && err.message), commandes: journal(P).filter(j => j.commande && j.commande.org === 1).slice(-3) };
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const opts = { graine: 1, variante: 'complet', duree: 7210, json: false };
+  let ok = true;
+  for (const a of process.argv.slice(2)) {
+    const m = /^--(graine|duree)=(\d+)$/.exec(a), v = /^--variante=(\w+)$/.exec(a);
+    if (m) opts[m[1]] = Number(m[2]);
+    else if (v) opts.variante = v[1];
+    else if (a === '--json') opts.json = true;
+    else ok = false;
+  }
+  if (!ok || opts.graine < 1 || opts.duree < 1 || !Object.hasOwn(VARIANTES, opts.variante)) {
+    console.error(`usage : node tools/sondes/carmin-l33.mjs [--graine=1] [--variante=${Object.keys(VARIANTES).join('|')}] [--duree=7210] [--json]`);
+    process.exit(2);
+  }
+  const r = sonder(opts);
+  for (const l of [{ raid: r.raid }, { repu: r.repu }, { fin: r.fin }]) console.log(opts.json ? JSON.stringify(l) : JSON.stringify(l, null, 1));
+  if (r.fin.plantage) process.exitCode = 3;
 }
-if (uMaxs.length) { const s = uMaxs.sort((a, b) => a - b), k = s.length >> 1; raid.uMaxMedian = s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }
-const e = etatPartie(P);
-const sortie = [
-  { raid },
-  { repu: { tics: repu.tics, S: repu.tics ? repu.S / repu.tics : 0, P: repu.tics ? repu.P / repu.tics : 0 } },
-  { fin: { graine: opts.graine, variante: opts.variante, tic: monde.tic, etat: e.etat, cause: e.cause ?? null, stockP: stockCompte(monde, joueur, 1), cellules: joueur.n, empreinte: plantage ? null : empreintePartie(P), plantage } },
-];
-for (const l of sortie) console.log(opts.json ? JSON.stringify(l) : JSON.stringify(l, null, 1));
-if (plantage) process.exitCode = 3;
