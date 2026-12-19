@@ -16,6 +16,9 @@
 //   jardinier            le Scripté, option jardinier (le Jardinier de J3-36 ; publié, sans verdict) ;
 //   sansCiterne          le Scripté, option sansCiterne : J3-71, graines 1 à 20 ;
 //   cueillirSansCiterne  le Scripté, options cran 0 et sansCiterne (« cran=0 et sansCiterne ») : J3-71 ;
+//   pillerPartout        le Scripté, option cran 2 (Piller sur chaque colonie tenue, sauf sous antibiotique : étape 7) ; une
+//                        approche du contournement « Piller partout (Glouton) » du § 3.1, qui n'est pas le Glouton (lot R10,
+//                        absent) : publiée, sans verdict (lot L3, tâche 3) ;
 //   naif, aleatoire, inerte   les automates du J2 (src/jeu/automates/), sans changement : J3-70 ;
 //   expert, novice            l'expert à l'horizon 10 et 1 (publiés, sans verdict ici : J3-76 et J3-77 sont des batteries).
 // Le Scripté vient de la tâche 2 du lot L3 (src/interface/automates/politique-carmin.js, connu de
@@ -168,6 +171,7 @@ export const VARIANTES = Object.freeze({
   jardinier: { automate: 'scripte', options: { jardinier: true } },
   sansCiterne: { automate: 'scripte', options: { sansCiterne: true } },
   cueillirSansCiterne: { automate: 'scripte', options: { cran: 0, sansCiterne: true } },
+  pillerPartout: { automate: 'scripte', options: { cran: 2 } },
   naif: { automate: 'naif' }, aleatoire: { automate: 'aleatoire' }, inerte: { automate: 'inerte' },
   expert: { automate: 'expert', horizon: 10 }, novice: { automate: 'expert', horizon: 1 },
 });
