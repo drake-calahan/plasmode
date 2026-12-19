@@ -127,9 +127,11 @@ test('règle 16 : la liste des vrais processus (/proc) voit un node lancé depui
     assert.equal(lui.cwd, j3);
     assert.equal(lui.ppid, process.pid);
     const g = processusGenants(liste, { j3, j4, soi: process.pid });
-    // l'enfant est un descendant de soi : il ne gêne pas ; vu depuis un autre « soi » (le pid 1), il gêne
+    // l'enfant est un descendant de soi : il ne gêne pas ; vu depuis un « soi » sans parenté (un pid qui n'existe pas), il
+    // gêne. (Refondu avant le commit du code : le pid 1 est l'ascendant de tous les processus, donc tous ses descendants ;
+    // forme d'avant : « vu depuis un autre « soi » (le pid 1), il gêne » et « processusGenants(liste, { j3, j4, soi: 1 }) ».)
     assert.ok(!g.some(p => p.pid === enfant.pid), 'un descendant de soi ne gêne pas');
-    assert.deepEqual(processusGenants(liste, { j3, j4, soi: 1 }).filter(p => p.pid === enfant.pid).map(p => p.arbre), ['j3']);
+    assert.deepEqual(processusGenants(liste, { j3, j4, soi: -1 }).filter(p => p.pid === enfant.pid).map(p => p.arbre), ['j3']);
   } finally { enfant.kill('SIGKILL'); rmSync(j3, { recursive: true, force: true }); rmSync(j4, { recursive: true, force: true }); }
 });
 

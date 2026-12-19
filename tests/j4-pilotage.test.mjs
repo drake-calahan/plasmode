@@ -62,7 +62,15 @@ test('J4-72 (b) : une fusion de j3 n\'est admise qu\'inscrite à FUSIONS_J3, ave
 test('J4-72 (a) et (b) : --taches ne lit pas les commits venus de j3 par une fusion inscrite, et relève une fusion non inscrite', async () => {
   const { lireCommitsJ4, verifierTachesJ4 } = await V();
   const d = mkdtempSync(join(tmpdir(), 'fusion-j4-'));
-  const g = (...a) => { const r = spawnSync('git', a, { cwd: d, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  // (refondu avant le commit du code : chaque commit a sa date, une minute après le précédent, pour que l'ordre de `git log`
+  // soit celui de l'essai ; à la même seconde, un commit de j3 pouvait se lire entre l'essai et le code de K4-1, dans la
+  // tâche ; forme d'avant : « const g = (...a) => { const r = spawnSync('git', a, { cwd: d, encoding: 'utf8' }); … }; »)
+  let minute = 0;
+  const g = (...a) => {
+    const date = new Date(Date.UTC(2027, 0, 1, 0, minute++)).toISOString();
+    const r = spawnSync('git', a, { cwd: d, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+    assert.equal(r.status, 0, r.stderr); return r.stdout.trim();
+  };
   const ecrire = (f, x) => writeFileSync(join(d, f), x);
   try {
     g('init', '-q', '-b', 'v2'); g('config', 'user.email', 'essai@exemple.invalid'); g('config', 'user.name', 'essai'); g('config', 'commit.gpgsign', 'false');
@@ -77,7 +85,11 @@ test('J4-72 (a) et (b) : --taches ne lit pas les commits venus de j3 par une fus
     const essai = g('rev-parse', '--short=7', 'HEAD');
     ecrire('a.js', '2\n'); g('commit', '-q', '-am', 'K4 : code');
     const code = g('rev-parse', '--short=7', 'HEAD');
-    ecrire('notes.md', 'contre-épreuve\n'); g('add', '.'); g('commit', '-q', '-m', 'K4 : contre-épreuve');
+    // (refondu avant le commit du code : le compte rendu de la contre-épreuve est sous docs/, comme au dépôt ; un fichier à
+    // la racine est du code pour verifierTaches du J3 (estCode), et la contre-épreuve devenait « hors tâche » ; forme
+    // d'avant : « ecrire('notes.md', 'contre-épreuve\n'); g('add', '.'); g('commit', '-q', '-m', 'K4 : contre-épreuve'); »)
+    spawnSync('mkdir', ['-p', join(d, 'docs')]);
+    ecrire('docs/contre-k4.md', 'contre-épreuve\n'); g('add', '.'); g('commit', '-q', '-m', 'K4 : contre-épreuve');
     const contre = g('rev-parse', '--short=7', 'HEAD');
     g('merge', '-q', '--no-ff', '--no-edit', 'j3');
     const fusion = g('rev-parse', '--short=7', 'HEAD');
