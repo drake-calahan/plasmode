@@ -36,7 +36,7 @@ import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
 import { verifierDepartSimule, jouerDepartSimule } from '../depart.js';
 import { exprimerGenome } from '../evolution/alleles.js';
-import { relevesActes34, verifierLieuActes34 } from './charger-actes34.js';
+import { relevesActes34, verifierLieuActes34, chargerLieuActes34 } from './charger-actes34.js';
 
 /** La plus grande boîte d'un lieu, en cellules (§ 4.1 : au palier × 1, la boîte remplit le disque de l'écran). */
 export const BOITE_MAX = 132;
@@ -63,7 +63,9 @@ const entier = v => typeof v === 'number' && Number.isInteger(v);
 export const AMBITIONS_RESERVE = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
 const AMBITIONS_RIVALE = Object.freeze({ 3: 'Affamer', 4: 'Bon voisin' });
 /** Les lentilles qu'un lieu peut ouvrir (`lentilles`, lues par l'écran ; acte I : flux, solidite, soliditeReduite ; acte II, § 2.5 : besoins, traces, tracesComplete). */
-export const LENTILLES = Object.freeze(['flux', 'solidite', 'soliditeReduite', 'besoins', 'traces', 'tracesComplete']);
+// (lot L11 du J4, tâche 1b, § 4.2 : tracesOdeurs, Traces des odeurs, dès Le noir ; son rendu est à l'écran, étape 5 ;
+// forme d'avant : la liste close sur 'tracesComplete')
+export const LENTILLES = Object.freeze(['flux', 'solidite', 'soliditeReduite', 'besoins', 'traces', 'tracesComplete', 'tracesOdeurs']);
 /** Le plus grand numéro de fait d'une marque offerte (cahier du J3, § 3.2 : faits 18 à 23, FAITS = 24 à la partie 3). */
 export const FAIT_MAX = 23;
 /**
@@ -439,6 +441,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
       if (d2 > ri2 && d2 <= re2 && !B.some(r => dans(r, x, y))) mur[y * W + x] = 1;
     }
   }
+  // (lot L11 du J4, tâche 1b, § 3.8.2 : vue, pas de tache, zones cachées ; avant les gisements et la goutte)
+  if (relevesActes34(d)) chargerLieuActes34(monde, d);
   // (une colonie, lot C2 : un gisement de P qui repousse ; sans parCellule, N0 = capacite à parts égales sur ses cellules
   // libres, Choix du lot C2 ; retenue.js, poserColonie)
   for (const g of d.gisements) {

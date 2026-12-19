@@ -17,6 +17,9 @@ const entier = v => typeof v === 'number' && Number.isInteger(v);
 // attendent leurs lots)
 const NATURES_LIEU = Object.freeze(['calcite']);
 
+/** La vue la plus large qu'un lieu donne, en cellules : le rayon par défaut (RAYON_REVELATION = 60 = 5 × 12, sol.js). */
+export const VUE_MAX = 12;
+
 /**
  * Le lieu relève-t-il de verifierLieuActes34 ? Aux actes III et IV ; avant, seulement s'il donne une clé de gisement de ce
  * lot (`nature`, `k`), pour qu'elle y soit refusée. Sinon verifierLieu (charger.js) garde le bloc du lot C2 du J3 tel quel
@@ -25,6 +28,8 @@ const NATURES_LIEU = Object.freeze(['calcite']);
  */
 export function relevesActes34(d) {
   if ((d.acte ?? 0) >= 3) return true;
+  // (lot L11, tâche 1b : un lieu qui donne `vue` ou des zones cachées y est vérifié et chargé, à tout acte)
+  if (d.vue !== undefined || (Array.isArray(d.zonesCachees) && d.zonesCachees.length > 0)) return true;
   return Array.isArray(d.gisements) && d.gisements.some(g => g !== null && typeof g === 'object' && (g.nature !== undefined || g.k !== undefined));
 }
 
@@ -50,10 +55,32 @@ export function verifierLieuActes34(d) {
       throw new RangeError(`lieu : colonie du gisement ${g.numero} ${JSON.stringify(c)} ({ capacite, taux1000 }, des entiers positifs)`);
     if (!(nutriments >= 2)) throw new RangeError(`lieu : la colonie du gisement ${g.numero} est un gisement de P (nutriments: 2 ou 3 attendu)`);
   }
+  // la vue (§ 3.8.2 et § 4.2 : 6 au Noir, absente ailleurs, 12 par défaut) : un entier de 1 à 12 cellules (12, le rayon
+  // par défaut, en est la borne : `vue` ne sert qu'à voir moins loin ; lot L11, tâche 1b, borne portée au directeur)
+  if (d.vue !== undefined && !(entier(d.vue) && d.vue >= 1 && d.vue <= VUE_MAX)) throw new RangeError(`lieu : vue ${JSON.stringify(d.vue)} (un entier de 1 à ${VUE_MAX} cellules)`);
+  // les zones cachées (§ 3.8.2 : aucune tache dedans) : des rectangles { x0, y0, x1, y1 }, bornes comprises (forme des
+  // rectangles de murs ; lecture du lot L11, tâche 1b, portée au directeur : le cahier nomme la clé sans sa forme)
+  if (d.zonesCachees !== undefined) {
+    if (!Array.isArray(d.zonesCachees)) throw new TypeError('lieu : zonesCachees, une liste de rectangles');
+    for (const z of d.zonesCachees) if (!(z && entier(z.x0) && entier(z.y0) && entier(z.x1) && entier(z.y1) && z.x0 <= z.x1 && z.y0 <= z.y1))
+      throw new RangeError(`lieu : zone cachée ${JSON.stringify(z)} ({ x0, y0, x1, y1 }, bornes comprises)`);
+  }
   if (d.plafond !== undefined) {
     if (!(acte >= 2)) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (aux actes II, III et IV seulement)`);
     const n = acte === 2 ? 2 : 3;
     if (!(Array.isArray(d.plafond) && d.plafond.length === n && d.plafond.every(v => entier(v) && v >= 0)))
       throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} à l'acte ${acte} (${n === 2 ? '[s, p]' : '[s, p, m]'}, des entiers positifs ou nuls)`);
   }
+}
+
+/**
+ * Ce que le chargeur pose pour un lieu qui relève de ce fichier (lot L11, tâche 1b ; cahier du J4, § 3.8.2), avant les
+ * gisements et la goutte : le rayon de la révélation (5 × vue, unité du chanfrein de RAYON_REVELATION ; sans `vue`, le
+ * défaut que sol.js a posé reste), l'absence de toute tache quand le lieu donne `vue` (le Noir : « pas de tache » ; seul le
+ * Noir donne `vue`, § 4.2 ; une lecture portée au directeur), et les zones cachées (aucune tache d'un gisement dont le
+ * centre y est). Appelé par une ligne de chargerLieu (règle 8).
+ */
+export function chargerLieuActes34(monde, d) {
+  if (d.vue !== undefined) { monde.rayonRevelation = 5 * d.vue; monde.sansTaches = 1; }
+  if (Array.isArray(d.zonesCachees) && d.zonesCachees.length > 0) monde.zonesCachees = d.zonesCachees.map(z => ({ x0: z.x0, y0: z.y0, x1: z.x1, y1: z.y1 }));
 }

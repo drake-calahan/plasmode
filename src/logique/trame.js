@@ -376,6 +376,7 @@ export function ecrireTrame(E, rang) {
         // (un gisement sansTache n'a pas de tache floue tant qu'il n'est pas révélé : cahier du jalon 2, § 3.7)
         if (nt >= TA_LIGNES || (sansTache !== null && sansTache[g] === 1)) continue;
         tache(monde, g, sortieTache);
+        if (sortieTache.rayon === 0) continue;   // (cahier du J4, § 3.8.2 : aucune tache au Noir ni dans une zone cachée)
         const o = 5 * nt++;
         ta[o] = g - 1; ta[o + 1] = sortieTache.cx; ta[o + 2] = sortieTache.cy; ta[o + 3] = sortieTache.rayon; ta[o + 4] = sortieTache.classe;
       }

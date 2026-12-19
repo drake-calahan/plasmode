@@ -253,12 +253,16 @@ function installerRevelation(monde) {
   // Dijkstra (b > 0) ou Dial (b = 0) : drapeau entier de bruitLongueur, posé à la création du monde et reposé après chaque
   // restauration (restaurer reprend le bruitLongueur de l'instantané)
   T.dijkstraRev = monde.bruitLongueur > 0 ? 1 : 0;
+  // le rayon de la révélation (cahier du J4, § 3.8.2 : 5 × vue du lieu ; RAYON_REVELATION sans vue) : un entier, reposé
+  // par le chargeur des actes III et IV (charger-actes34.js) quand le lieu donne `vue`
+  if (monde.rayonRevelation === undefined) monde.rayonRevelation = RAYON_REVELATION;
   apresRestauration(monde, m => { m.travail.dijkstraRev = m.bruitLongueur > 0 ? 1 : 0; });
   aLaNaissance(monde, revelerAutour);
 }
 
 /**
- * Révèle à l'organisme `org` les cellules à distance ≤ RAYON_REVELATION de la cellule i (crochet de naissance) : recherche
+ * Révèle à l'organisme `org` les cellules à distance ≤ monde.rayonRevelation de la cellule i (RAYON_REVELATION sans `vue`
+ * du lieu ; 5 × vue sinon, cahier du J4, § 3.8.2 ; forme d'avant : « ≤ RAYON_REVELATION ») (crochet de naissance) : recherche
  * bornée depuis i, que seuls les murs arrêtent ; algorithme de Dial sur des distances entières à b = 0, Dijkstra à tas
  * indexé sur les pas 5·f et 7·f sinon (additions et comparaisons seules, départage par indice : au bit près partout).
  * Les gisements rencontrés qui ne lui étaient pas révélés le deviennent (gisementRevele).
@@ -273,7 +277,7 @@ export function revelerAutour(monde, org, i) {
 /** Recherche de Dial (pas entiers 5 et 7) depuis `source` ; rend le nombre de gisements candidats rangés dans gisRev. */
 function revelerDial(monde, T, org, source) {
   const { voisin, pasX, pasY, mur, gisement } = monde, de = T.eRev, vus = T.vusRev, seaux = T.seauxRev, taille = T.tailleRev, gis = T.gisRev;
-  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1), st = monde.etatJ2.sansTache;
+  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1), st = monde.etatJ2.sansTache, R = monde.rayonRevelation;
   let nv = 1, ng = 0, attente = 1;
   de[source] = 0; vus[0] = source; seaux[0][0] = source; taille[0] = 1;
   for (let d = 0; attente > 0; d++) {
@@ -286,7 +290,7 @@ function revelerDial(monde, T, org, source) {
       const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0) & (st[g] !== 1);
       for (let v = 0; v < 8; v++) {
         const j = i + voisin[v], nd = d + (v < 4 ? 5 : 7);
-        if (((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) | (nd > RAYON_REVELATION) | (nd >= de[j])) continue;
+        if (((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) | (nd > R) | (nd >= de[j])) continue;
         if (de[j] === LOIN) vus[nv++] = j;
         de[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;
       }
@@ -319,12 +323,12 @@ function descendreR(T, r, n) {
 /** La cellule i, tirée du tas, rapproche ses voisines (murs seuls, diagonale fermée par un mur de coin). */
 function relacherR(monde, T, i) {
   const { voisin, pasX, pasY, mur } = monde, f = monde.facteurLongueur, dist = T.dRev, place = T.placeRev, tas = T.tasRev, vus = T.vusRev, nR = T.nRev;
-  const di = dist[i];
+  const di = dist[i], R = monde.rayonRevelation;
   for (let v = 0; v < 8; v++) {
     const j = i + voisin[v];
     if ((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) continue;
     const e = (v & 1) !== 0 ? 4 * j + (v >> 1) : 4 * i + (v >> 1), nd = di + (v < 4 ? 5 : 7) * f[e], dj = dist[j];
-    if ((nd >= dj) | (nd > RAYON_REVELATION)) continue;
+    if ((nd >= dj) | (nd > R)) continue;
     dist[j] = nd;
     if (dj >= LOIN) vus[nR[1]++] = j;
     const pj = place[j], entre = pj < 0 ? 1 : 0, r0 = nR[0], r = entre === 1 ? r0 : pj;
@@ -392,10 +396,21 @@ const VECTEURS_TACHE = (() => {
 export function tache(monde, numero, sortie = {}) {
   const G = monde.etat.gisements;
   if (!(Number.isInteger(numero) && numero >= 1 && numero < G.length)) throw new RangeError(`tache : gisement ${numero} inconnu`);
-  const f = G[numero], r = hache(numero - 1, monde.graine) % 113;
+  const f = G[numero];
+  // (cahier du J4, § 3.8.2 : aucune tache au Noir, ni dans les zones cachées du lieu ; tache vide : centre −1, rayon 0,
+  // classe −1 ; charger-actes34.js pose monde.sansTaches et monde.zonesCachees)
+  if (monde.sansTaches === 1 || dansZoneCachee(monde.zonesCachees, f.x, f.y)) { sortie.cx = -1; sortie.cy = -1; sortie.rayon = 0; sortie.classe = -1; return sortie; }
+  const r = hache(numero - 1, monde.graine) % 113;
   sortie.cx = f.x + VECTEURS_TACHE[2 * r]; sortie.cy = f.y + VECTEURS_TACHE[2 * r + 1]; sortie.rayon = f.rayon + 6;
   sortie.classe = f.initial < 200 ? 0 : f.initial < 1000 ? 1 : 2;
   return sortie;
+}
+
+/** Le point (x, y) est-il dans une des zones cachées `Z` ({ x0, y0, x1, y1 }, bornes comprises ; Z absent : non) ? */
+function dansZoneCachee(Z, x, y) {
+  if (Z === undefined) return false;
+  for (let a = 0; a < Z.length; a++) { const z = Z[a]; if (x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) return true; }
+  return false;
 }
 
 /**
