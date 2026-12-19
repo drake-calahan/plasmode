@@ -2051,3 +2051,45 @@ test('fumée : tools/sondes/mutations-l31.mjs (lot L3, tâche 1) trouve chaque m
   assert.equal(noeud(['tools/sondes/mutations-l31.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-l31.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot L3, tâche 2 : le script des mutations dont lot-l3-2.md cite les résultats
+// (tools/sondes/mutations-l32.mjs : le Scripté de Carmin, src/interface/automates/politique-carmin.js, et M1 à M5 et m1 de
+// contre-l3-1.md sur tools/verif-carmin.mjs). Mutations qui doivent faire échouer l'essai : une mutation ôtée de la liste ;
+// un motif qui ne se trouve plus ; le dépôt lui-même accepté ; un fichier muté non rendu.
+test('fumée : tools/sondes/mutations-l32.mjs (lot L3, tâche 2) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l32.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'M1', 'M2', 'M3', 'M3b', 'M4', 'M5', 'm1']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.nom} : le texte muté se lit`);
+    assert.deepEqual(x.rendus, [x.fichier]);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l32.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l32.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l32.mjs', RACINE, '--verifier', '--seules=Q9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l32.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Décisions 78 (f) et 86 (j) du J3, lot L3, tâche 2 : la sonde de Carmin dont lot-l3-2.md cite les mesures
+// (tools/sondes/carmin-l32.mjs : une partie du Scripté, relevée par pas de tics ; colonies, crans, demandes du joueur et de
+// Carmin). Mutations qui doivent faire échouer l'essai : le relevé hors du pas ; les colonies lues au numéro du lieu (C1 au
+// lieu de C1 + 1 : N reste 120 sous l'extraction) ; une option inconnue acceptée.
+test('fumée : tools/sondes/carmin-l32.mjs (lot L3, tâche 2) joue le Scripté de Carmin et relève colonies, crans et demandes au pas donné', { timeout: 120000 }, () => {
+  const r = noeud(['tools/sondes/carmin-l32.mjs', '--graine=1', '--duree=1210', '--pas=600', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const l = lignesJson(r), rel = l.filter(x => x.tic !== undefined && x.cellules !== undefined), fin = l.find(x => x.fin);
+  assert.deepEqual(rel.map(x => x.tic), [600, 1200]);
+  for (const x of rel) {
+    for (const k of ['joueurC1', 'joueurC2', 'carminC1', 'carminC2']) assert.ok([0, 1, 2].includes(x[k].cran), k);
+    assert.ok(x.c1 > 0 && x.c1 <= 120 && x.c2 > 0 && x.c2 <= 120);
+  }
+  assert.ok(rel[1].c1 < 120, 'C1 extraite par le joueur au tic 1 200 (le numéro du monde)');
+  assert.equal(rel[1].joueurC1.cran, 1, 'la Retenue du Scripté sur C1');
+  assert.deepEqual([fin.fin.graine, fin.fin.tic], [1, 1210]);
+  assert.equal(noeud(['tools/sondes/carmin-l32.mjs', '--inconnue']).status, 2);
+  assert.equal(noeud(['tools/sondes/carmin-l32.mjs', '--options={"cran":5}']).status, 2);
+});
