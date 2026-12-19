@@ -19,8 +19,8 @@
 //   naif, aleatoire, inerte   les automates du J2 (src/jeu/automates/), sans changement : J3-70 ;
 //   expert, novice            l'expert à l'horizon 10 et 1 (publiés, sans verdict ici : J3-76 et J3-77 sont des batteries).
 // Le Scripté vient de la tâche 2 du lot L3 (src/interface/automates/politique-carmin.js, connu de
-// tools/automates/scriptes.mjs sous « carmin ») ; tant que scriptes.mjs ne le connaît pas, les variantes du Scripté sont
-// refusées (RefusVerif, code 2) en nommant la tâche ; un essai peut lui passer une fabrique `politique(options)` (un
+// tools/automates/scriptes.mjs sous « carmin », livré par cette tâche) ; si scriptes.mjs ne le connaissait pas, les
+// variantes du Scripté seraient refusées (RefusVerif, code 2) en nommant la tâche ; un essai peut lui passer une fabrique `politique(options)` (un
 // automate { avant(P), apres(P, evenements) }). Le Glouton (politique-glouton.js, lot R10, J3-36) n'est pas une variante
 // de cet outil.
 //
@@ -188,6 +188,16 @@ function automateDe(V, graine, politique) {
   }
 }
 
+/**
+ * La fin d'un raid (événement raidFini `e`) : le dernier raid ouvert de `raids` reçoit fin, sauvé, pertes, et c2Tenu (C2
+ * tenue par le joueur à ce tic, gisementTenu sur le numéro du monde C2 + 1). Exportée pour l'essai (5) ter (m2 de
+ * contre-l3-1.md, lot L3, tâche 2).
+ */
+export function finirRaid(raids, e, monde, org) {
+  const R = raids.findLast(r => r.fin === null);
+  if (R) { R.fin = e.tic; R.sauve = e.sauve; R.pertes = e.pertes; R.c2Tenu = org.n > 0 && gisementTenu(monde, org, C2 + 1); }
+}
+
 // les cartes d'un siteMur (c0 + 8·c1 + 64·c2) offrent-elles la Citerne ?
 const offreCiterne = c => [c & 7, (c >> 3) & 7, (c >> 6) & 7].includes(VOCATIONS.citerne);
 
@@ -228,15 +238,15 @@ export function jouerCarmin({ graine, variante, donnees = DONNEES_BASE, lieu = n
     for (const e of ev) {
       if (e.type === 'lieuGagne') { if (ticGagne === null) ticGagne = e.tic; premier('lieuGagne', e.tic); }
       else if (e.type === 'gisementAtteint' && e.org === 1) { if (e.numero === C1) premier('c1Atteint', e.tic); else if (e.numero === C2) premier('c2Atteint', e.tic); }
-      else if (e.type === 'gisementRevele' && e.org === 1 && e.gisement === C2 + 1 && c2Revele === null) c2Revele = e.tic;
+      // (lot L3, tâche 2 ; m1 de contre-l3-1.md) l'événement porte le numéro du lieu ; forme d'avant : e.gisement === C2 + 1
+      else if (e.type === 'gisementRevele' && e.org === 1 && e.gisement === C2 && c2Revele === null) c2Revele = e.tic;
       else if (e.type === 'siteMur' && e.org === 1 && offreCiterne(e.cartes)) premier('siteMurCiterne', e.tic);
       else if (e.type === 'organeActif' && e.org === 1 && e.vocation === VOCATIONS.citerne) premier('citerneActive', e.tic);
       else if (e.type === 'raidAnnonce' && carmin !== null && e.rivale === carmin.id) {
         premier('raidAnnonce', e.tic);
         raids.push({ tA: e.tic, pont: e.pont, tEffet: e.tEffet, fin: null, sauve: null, pertes: null, c2Tenu: null });
       } else if (e.type === 'raidFini' && carmin !== null && e.rivale === carmin.id) {
-        const R = raids.findLast(r => r.fin === null);
-        if (R) { R.fin = e.tic; R.sauve = e.sauve; R.pertes = e.pertes; R.c2Tenu = org.n > 0 && gisementTenu(monde, org, C2 + 1); }
+        finirRaid(raids, e, monde, org);
       } else if (e.type === 'intervention') interventions.push({ tic: e.tic, genre: e.genre, gisement: e.gisement ?? null });
     }
     if (evs.retenueAcceptee === null && (org.retenue[C1] !== cran0[0] || org.retenue[C2] !== cran0[1])) evs.retenueAcceptee = tic - 1;
