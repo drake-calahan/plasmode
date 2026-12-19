@@ -415,4 +415,23 @@ sont toujours là (`ls -la`), hors du dépôt ; je n'y touche pas.
 
 ### 10.6 Suite complète, vérificateur, registres
 
-(Au commit suivant : la suite est jouée sur le commit qui porte ce texte et les registres.)
+- `nice -n 19 node --test --test-concurrency=2 "tests/**/*.test.mjs"` (la suite de `npm test`, deux fichiers à la fois),
+  dans une copie à **ac345ba**, le commit des corrections qui porte les registres (`criteres.json`, `criteres.md`,
+  `taches.md`) et ce rapport sans ce § 10.6 : **2 568 essais, 2 562 passent, 6 échouent**, les six de la dette nommée :
+  n° 522 et 523 (coupe de tronc contournée, vraie boucle), 642 (exploration clairsemée), 644 et 645 (les deux famines du
+  tiers lointain), 2358 (« trésor : à deux nutriments … base de non-régression prise à 05807ab » ; n° 2355 avant les
+  trois essais neufs). Aucun intermittent R2. Le n° 528 (décision 66) passe ; les cinq fumées `l33` et les 15 essais de
+  `verif-carmin` passent. 2 448 s réel, sous charge.
+- Le commit suivant (celui de ce § 10.6) ne touche que `docs/v2/j3/lot-l3-3.md`, qu'aucun essai ni outil ne lit
+  (`grep -l "lot-l3-3" tests/*.mjs tools/*.mjs tools/*/*.mjs` : seuls des commentaires de
+  `tests/outils-diagnostic.test.mjs`, `tools/sondes/carmin-l33.mjs` et `tools/sondes/mutations-l33.mjs` le nomment) ; la
+  CI du push de `j3` rejoue la suite sur lui.
+- `nice -n 19 npm run verifier` à ac345ba : code 0 (« recalages : 1 lieu livré, 0 clé changée, toutes inscrites » ;
+  « vérification : 231 fichiers, syntaxe correcte »).
+- Registres : `node tools/verif-j3.mjs --registre` : ok, 114 critères (passe 22, à faire 54, en cours 37, échoue 1) ;
+  `--criteres-md` rendu ; `--taches` : ok, aucune violation ; attente « L3-3 : contre-épreuve non tenu » (une seconde
+  contre-épreuve est à faire). `batteries/budget.md` inchangé : aucun run de CI, aucune poussée vers `essais/**` ni
+  `batteries/**`.
+- Au directeur, inchangés : D2 à D6 (§ 6) ; D1 est maintenant une correction du code contre la règle écrite, à placer au
+  premier lot qui touche `src/logique/` ; D3 décidera si l'état de Carmin à J3-71 passe à « en cours » (avec l'essai de
+  la décision 66 refondu, ancienne forme citée).
