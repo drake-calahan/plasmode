@@ -323,4 +323,10 @@ test('J4-01 (e), acte II : verifierLieu garde mot pour mot les refus du lot C2 d
     assert.throws(() => verifierLieu(d), /lieu : la calcite du gisement 5/, 'une calcite à l\'acte II'); }
   { const d = lieu({ acte: 2, nutriments: 2 }); d.gisements[1].k = 1;
     assert.throws(() => verifierLieu(d), /lieu : k du gisement/, 'un k sans nature à l\'acte II'); }
+  // (ajout après la sonde des corrections : M8, nutriments 3 admis avant l'acte III, survivait, car le bloc du lot C2 refuse
+  // seul nutriments 3 sans clé du J4 ; avec une calcite, c'est verifierLieuActes34 qui doit le refuser)
+  for (const acte of [1, 2]) {
+    const d = lieu({ acte, nutriments: 3 }); d.gisements.push({ numero: 5, x: 40, y: 52, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 });
+    assert.throws(() => verifierLieu(d), /lieu : nutriments 3/, `nutriments 3 et une calcite à l'acte ${acte}`);
+  }
 });
