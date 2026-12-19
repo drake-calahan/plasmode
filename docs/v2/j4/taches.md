@@ -32,6 +32,15 @@ une ligne par contre-épreuve**, dans l'ordre où elles sont faites. Colonnes :
   défaut) ;
 - **Rapport** : le rapport du lot ou de la contre-épreuve.
 
+**Contre-épreuves tranchées par le directeur.** Quand une tâche reste « non tenu » après sa seconde contre-épreuve et que
+le directeur accepte ce qui reste par une décision du cahier du J4 (§ 0.N), il l'inscrit ici, avant la tâche suivante :
+le commit est celui de la dernière contre-épreuve, sur lequel la décision a été prise, et le verdict cite la décision.
+Ces lignes sont lues par `node tools/verif-j4.mjs --taches` comme les autres.
+
+| Genre | Lot | Tâche | Agent | Premier commit | Dernier commit | Mutations | Verdict | Rapport |
+|---|---|---|---|---|---|---|---|---|
+| contre-épreuve | L11 | L11-1a : décision 52 du directeur sur la seconde contre-épreuve de L11-1a (cahier du J4, § 0.6) | directeur (n'a écrit aucun commit de la tâche L11-1a) | bb85fb5 (la seconde contre-épreuve, lue par le directeur avant le premier commit de L11-1b ; ligne inscrite après coup, le 19/12) | idem | aucune (celles des deux contre-épreuves) | tenu par la décision 52 : (a) les retouches de transport.js, veines.js, coeur.js, corps.js et chargerLieu (majeur D2) acceptées ; (b) etatJ2.natures entre à l'état déclaré (m4) ; (e) champs 61 à 63 réservés à zéro (m5) ; (c), un cœur hors de V_M ne prend pas de M, confiée à L11-1b | docs/v2/j4/contre-l11-1a-b.md ; cahier du J4, § 0.6 |
+
 | Genre | Lot | Tâche | Agent | Premier commit | Dernier commit | Mutations | Verdict | Rapport |
 |---|---|---|---|---|---|---|---|---|
 | tâche | K4 | K4-1 : lot K4 (§ 7.3, rang 2 ; décisions ouvertes 1, 2 et 49 du § 0.3, adoptées au § 0.5) : docs/v2/j4/ (taches.md, criteres.md et .json, dette.md, livraisons.json) ; tools/verif-j4.mjs (--taches avec FUSIONS_J3, --codes, --batteries, --registre, --livraisons) ; tools/verrou-mesure.mjs (règle 16) ; tests/j4-plages.test.mjs, tests/j4-trame.test.mjs, tests/j4-pilotage.test.mjs, tests/j4-verrou-mesure.test.mjs ; refontes citées de tests/trame-format.test.mjs et tests/trame-j2.test.mjs ; essai de frontière étendu (J4-61 b) ; codes du § 3.4 dans trame-format.js (sans les vocations, à venir avec leurs lots) ; etatPorteType provisoire (src/jeu/porte-type.js, assets/arene/porte-type.json) et tests/j4-porte-type.test.mjs | agent du lot K4 | 3073a96 | 252e071 (essais 3073a96, essais refondus avant le code ee77901, code 252e071) | nommées dans les essais : un code du § 3.4 renuméroté, un code de j3 à 80, deux noms au même numéro, une borne de plage décalée (j4-plages) ; une fusion non inscrite à FUSIONS_J3, un lieu non livré en batterie (j4-pilotage) ; un verrou tenu, un node de j3 qui tourne, la charge > 1,5 en voie 2 (j4-verrou-mesure) ; un import de src/logique/monde.js ou de src/jeu/ dans un fichier neuf de src/interface/ (frontière) ; une valeur de l'état type hors bornes (j4-porte-type) | rendue | docs/v2/j4/lot-k4.md |
