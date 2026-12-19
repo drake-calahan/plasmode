@@ -8,6 +8,9 @@
 //     révélées ont une odeur (« 6 cellules puis odeurs seules »). La calcite seule : tests/j4-trame.test.mjs.
 // (d) Le cône de l'Œil n'est pas testé ici (partie des organes : tests/j4-oeil.test.mjs).
 // Règle : n sur n, graines 1 à 3. Seuil : exact.
+// Mutations qui doivent faire échouer ces essais (tools/sondes/mutations-l11-1b.mjs) : revelerDial ou revelerDijkstra qui
+// lisent la constante RAYON_REVELATION (M22, M23) ; des taches au Noir (M24) ; les zones cachées ignorées (M25) ; une tache
+// vide publiée au champ 8 (M26) ; le rayon du lieu non posé (M27) ; vue 13 admise (M28) ; tracesOdeurs inconnue (M29).
 //
 // Le lieu du Noir (noir.json) est l'étape 2 du lot : ces essais chargent le lieu d'Éveil mis à l'acte III avec `vue`,
 // et `zonesCachees` sous la forme lue par ce lot (rectangles { x0, y0, x1, y1 }, bornes comprises ; le centre du

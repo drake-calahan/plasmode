@@ -130,8 +130,10 @@ test('J4-16 (c), champ 60 : mt[M], satisfaction en M et stock de M des cellules 
 //      odorat × 10 ; extractible par le joueur (1 tant que le gisement n'est pas épuisé ; la carcasse viendra avec la portée
 //      de la Glande, lot L13) ; plafond par tic × 6 000 (200 pour une calcite, 2/60 × 6 000 ; 0 sans plafond) ; une ligne
 //      vide : −1, 0, 0, 0.
-// Mutations qui doivent faire échouer cet essai (tools/sondes/mutations-l11-1b.mjs) : l'odeur publiée seulement sur les
-// cellules révélées ; l'odeur sans le plafond de 15 ; la nature de la calcite écrite 0 ; le plafond de la calcite à 0.
+// Mutations qui doivent faire échouer cet essai (tools/sondes/mutations-l11-1b.mjs) : l'odeur aux bits 0 à 3 (M19) ; un
+// gisement épuisé dit extractible (M20) ; le plafond de la calcite à 0 (M21). (Forme d'avant de cette liste, 60e51e1 : « l'odeur
+// publiée seulement sur les cellules révélées ; l'odeur sans le plafond de 15 ; la nature de la calcite écrite 0 ; le
+// plafond de la calcite à 0 », écrite avant la sonde.)
 test('J4-16 (c), champs 61 à 64 : odeur de chaque cellule (61, bits 4 à 7), 62 et 63 à zéro, fiche des gisements (64)', () => {
   assert.deepEqual([F.GJ_NATURE, F.GJ_ODORAT, F.GJ_EXTRACTIBLE, F.GJ_PLAFOND, F.GJ_LARGEUR, F.GJ_LIGNES], [0, 1, 2, 3, 4, 32]);
   const { monde, org, calcite } = sceneDisqueM({ graine: 1 });

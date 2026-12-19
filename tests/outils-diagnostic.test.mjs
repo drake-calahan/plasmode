@@ -2056,3 +2056,25 @@ test('fumée : tools/sondes/mutations-l11-1a.mjs juge M1 et M10 aussi sur J1-04a
     assert.deepEqual(par[id].essais.filter(a => !a.startsWith('--')), ['tests/j4-mineraux.test.mjs'], `${id} : jugée sur tests/j4-mineraux.test.mjs`);
   }
 });
+
+// lot L11 du J4, tâche 1b (décision 52 c ; champs 61 à 64 ; le noir, J4-02) : les mutations de la tâche
+// (tools/sondes/mutations-l11-1b.mjs), dont docs/v2/j4/lot-l11-1b.md cite les résultats. Hors réseau : --verifier compte
+// chaque motif (1 attendu) et lit chaque texte muté, sans rien muter.
+// Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se
+// trouve plus (ou se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-l11-1b.mjs (lot L11, tâche 1b) porte M18 à M29, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['M18', 'M19', 'M20', 'M21', 'M22', 'M23', 'M24', 'M25', 'M26', 'M27', 'M28', 'M29']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length === 2 && x.essais[0].startsWith('--test-name-pattern=') && /^tests\/[\w-]+\.test\.mjs$/.test(x.essais[1]), x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
