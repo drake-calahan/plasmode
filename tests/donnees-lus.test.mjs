@@ -201,7 +201,10 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
   for (const [c, tics] of horsEcran) assert.ok(nommes.has(c), `le champ ${c} est lu hors de l'écran à ${tics.length} tics (premier ${tics[0]}) : sa grandeur (${grandeurDe(c).chemin}) n'est pas dans observer() du même tic, et LU_HORS_ECRAN ne le nomme pas`);
   for (const c of nommes) assert.ok(horsEcran.has(c), `LU_HORS_ECRAN nomme le champ ${c}, qui n'est plus lu hors de l'écran : l'exception est à retirer`);
   const vrai = new Map(r.scripte.decisions.map(d => [d.tic, JSON.stringify(d.commandes)]));
-  assert.ok(vrai.size >= 30, `${vrai.size} décisions`);
+  // Refonte L3-5 (décision 145 b) : forme d'avant « assert.ok(vrai.size >= 30, …) ». Carmin à 4 jetons ne répète plus ses
+  // Appels refusés faute de jeton : 38 décisions à la graine 1 avant (b) (307ea15), 24 après (22168af, mesuré) ; le seuil
+  // garde une partie qui décide (au moins 20), la Retenue et le vœu restent exigés ci-dessous.
+  assert.ok(vrai.size >= 20, `${vrai.size} décisions`);
   assert.ok([...vrai.values()].some(s => s.includes('"retenue"')) && [...vrai.values()].some(s => s.includes('"vouer"')), 'la Retenue et le vœu sont décidés');
   for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
 });
@@ -213,7 +216,7 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
 // noté (noterRetenue) : la vue observée n'a pas d'autre source. Le compte est celui de la mesure : il change si le Scripté
 // change, et l'exception se relit alors.
 // Mutations : LU_HORS_ECRAN vide, ou nommant un autre champ ; la ligne `retenue` de la table montrée sans condition.
-test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le cran de la Retenue (champ 38), seul champ lu hors de l\'écran, nommé par LU_HORS_ECRAN, compté (98 tics, premier 659)', async () => {
+test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le cran de la Retenue (champ 38), seul champ lu hors de l\'écran, nommé par LU_HORS_ECRAN, compté (110 tics, premier 659)', async () => {
   const { LU_HORS_ECRAN } = await import('../src/interface/automates/politique-carmin.js');
   assert.ok(Array.isArray(LU_HORS_ECRAN) && Object.isFrozen(LU_HORS_ECRAN), 'politique-carmin.js exporte LU_HORS_ECRAN, figée');
   assert.deepEqual(LU_HORS_ECRAN.map(e => [e.champ, e.nom]), [[38, 'retenue']]);
@@ -225,7 +228,9 @@ test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le 
   const { horsEcran } = partieCarmin1();
   assert.deepEqual([...horsEcran.keys()], [38], 'le seul champ lu hors de l\'écran');
   const t = horsEcran.get(38);
-  assert.deepEqual([t.length, t[0], t.at(-1)], [98, 659, 6479], 'les lectures du champ 38 hors de l\'écran (graine 1)');
+  // Refonte L3-5 (décision 145 b et c) : forme d'avant « [98, 659, 6479] », titre d'avant « … compté (98 tics, premier 659) » ; le compte se relit quand le Scripté ou la
+  // partie change (en-tête) : 110 tics, premier 659, dernier 7 199 après (b) (mesuré).
+  assert.deepEqual([t.length, t[0], t.at(-1)], [110, 659, 7199], 'les lectures du champ 38 hors de l\'écran (graine 1)');
 });
 
 // (Corrections après contre-épreuve, m2 de contre-l3-4.md) Le cran noté est le cran décidé : avec l'option `cran: 0`, la
