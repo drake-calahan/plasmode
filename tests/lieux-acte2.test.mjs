@@ -450,3 +450,22 @@ test('J3-60 (3), Carmin : notions.json porte la ligne de Carmin (retenue et cite
   assert.deepEqual([...d.notions].sort(), [...cumul].sort());
   assert.equal(verifierNotions(T), true);
 });
+
+// Décision 145 (b) du J3 (lot L3, tâche 5) : Carmin a 4 jetons, plus que les 3 de l'acte II ; une rivale de l'acte II a
+// donc au moins les jetons de l'acte et au plus JETONS_MAX (6, les lignes de jetons de l'état). Avant, le chargeur exigeait
+// exactement les jetons de l'acte (« lieu : 4 jetons de rivale (3 à l'acte 2) »).
+test('décision 145 (b) : une rivale de l\'acte II a de 3 à 6 jetons ; 2 ou 7 sont refusés, en français ; 4 se charge (4 jetons posés)', () => {
+  for (const n of [3, 4, 6]) {
+    const d = lireJSON('carmin'); d.rivales[0].jetons = n;
+    assert.equal(verifierLieu(d), true, `${n} jetons`);
+    assert.equal(chargerLieu(d, { graine: 1 }).organismes[2].etat.jetons.length, n);
+  }
+  for (const n of [2, 7]) {
+    const d = lireJSON('carmin'); d.rivales[0].jetons = n;
+    assert.throws(() => verifierLieu(d), /lieu : .*jetons de rivale/, `${n} jetons`);
+    assert.throws(() => chargerLieu(d, { graine: 1 }), /lieu : .*jetons de rivale/, `${n} jetons (au chargement)`);
+  }
+  // (un nombre non entier est refusé avant, par la règle des données entières du lieu)
+  const d = lireJSON('carmin'); d.rivales[0].jetons = 3.5;
+  assert.throws(() => verifierLieu(d), /lieu : .*entier/, '3,5 jetons');
+});
