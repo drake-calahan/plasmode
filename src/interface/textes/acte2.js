@@ -409,7 +409,8 @@ export const PANNEAU_STOCK = gele({
 export const BULLES_ACTE_II = gele({
   colonie: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Colonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.' }),
   citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : le P y pourrit deux fois moins vite. Touche-le, la carte Citerne, puis [Confirmer].' }),
-  carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, la rivale rouge. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
+  // (vu au banc : Carmin est peinte de la couleur de la souche 2, le bleu ; forme d'avant : « Carmin, la rivale rouge. … »)
+  carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
   raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Poussée vers lui, Morsure sur elle.` }),
 });
 /** (Lot I4) Le décompte de l'épingle du raid : « Raid dans 10 s ». */
