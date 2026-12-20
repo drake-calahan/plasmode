@@ -44,6 +44,8 @@
 //       d'une Morsure ne plante plus) ;
 //   (8) (lot L3, tâche 5, décision 145 b) Carmin a 4 jetons, le raid en demande 3, desRonde 3 ; la clé a sa ligne au
 //       registre des recalages ;
+//   (9) (lot L3, tâche 5, décision 145 c) graine 3 : C2 survit à la ronde 4 sous deux preneurs, la somme de leurs permises
+//       bornée par r·K/4 ;
 //   (3) bis (lot L3, tâche 3) la variante pillerPartout, le contournement « Piller partout » du § 3.1 : le Scripté au cran
 //       2 ; publiée sans verdict (mutation Q1 de tools/sondes/mutations-l33.mjs).
 import test from 'node:test';
@@ -421,4 +423,33 @@ test('verif-carmin (8) : décision 145 (b) — Carmin a 4 jetons au lieu, le rai
   assert.equal(lignes.length, 1, 'une ligne au tableau « Recalages »');
   assert.deepEqual([lignes[0].avant, lignes[0].apres], ['3', '4']);
   assert.match(lignes[0].decision, /décision 145/);
+});
+
+// Décision 145 (c) du J3 (lot L3, tâche 5 ; D2 de lot-l3-2.md) : la co-extraction d'une colonie est bornée par sa repousse
+// la plus forte, r·K/4 (4,5 P par pouls) ; le premier preneur (le joueur, servi d'abord au tic) garde sa permise, le
+// suivant reçoit le reste. À la graine 3 du Scripté complet, C2 (gisement 8 du lieu) est tenue par le joueur et prise par
+// Carmin à la ronde 4 : C2 survit jusqu'au tic 7 200, et à chaque pouls de la ronde 4 où les deux prennent, la somme de
+// leurs permises ne dépasse pas max(4,5 ; la permise du joueur). Avant la règle, après le passage à 4 jetons de Carmin
+// (145 b), C2 survivait déjà (72,4 P au tic 7 200 : tools/sondes/carmin-l32.mjs --graine=3 --pas=600) mais la somme
+// valait 4 + 0,78 P par pouls ; à 3 jetons, C2 mourait (lot-l3-2.md § 5.2).
+test('verif-carmin (9) : décision 145 (c) — graine 3 : C2 survit à la ronde 4 sous deux preneurs, la somme de leurs permises bornée par r·K/4', { timeout: 600000 }, async () => {
+  const { mondeDe } = await import('../src/jeu/partie.js');
+  const { SU_PERMISE_DER, SUIVI_LARGEUR, populationColonie } = await import('../src/logique/retenue.js');
+  const o = 8 * SUIVI_LARGEUR + SU_PERMISE_DER, releve = [];
+  let C2fin = null, sterile = null;
+  const politique = opts => {
+    const s = VC.scripteCarmin(opts);
+    return { ...s, avant: P => s.avant?.(P), apres(P, ev) {
+      const m = mondeDe(P);
+      if (m.tic % 60 === 0 && m.tic > 5400 && m.tic <= 7200) releve.push({ tic: m.tic, joueur: m.organismes[1].retenueSuivi[o], carmin: m.organismes[2].retenueSuivi[o] });
+      if (m.tic === 7200) { C2fin = populationColonie(m, 9); sterile = m.etatJ2.sterile[9]; }
+      return s.apres(P, ev);
+    }, get derniereDecision() { return s.derniereDecision; } };
+  };
+  jouerCarmin({ graine: 3, variante: 'complet', politique });
+  assert.equal(sterile, 0, 'C2 n\'est pas un lysat au tic 7 200');
+  assert.ok(C2fin > 0, `C2 au tic 7 200 : ${C2fin}`);
+  const deux = releve.filter(r => r.joueur > 0 && r.carmin > 0);
+  assert.ok(deux.length > 0, 'deux preneurs sur C2 à la ronde 4');
+  for (const r of deux) assert.ok(r.joueur + r.carmin <= Math.max(0.15 * 120 / 4, r.joueur) + 1e-9, `tic ${r.tic} : joueur ${r.joueur}, Carmin ${r.carmin}`);
 });
