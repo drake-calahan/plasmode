@@ -21,7 +21,7 @@ import { marquerRivale } from '../rivales/carmin.js';
 import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { installerPhage } from '../rivales/phage.js';
 import { installerRegles } from '../regles.js';
-import { creerCorps, naitre } from '../corps.js';
+import { creerCorps, naitre, JETONS_MAX } from '../corps.js';
 import { poserGisement, poserLumiereLieu } from '../sol.js';
 import { poserColonie } from '../retenue.js';
 import { placerCoeur } from '../coeur.js';
@@ -126,6 +126,12 @@ function verifierObjectif(o, nom, d) {
 
 /** Les jetons d'une rivale à l'acte `acte` (cahier du J3, § 2.1 : ceux du joueur, 2 à l'acte I, 3 dès l'acte II). */
 const jetonsActe = acte => (acte >= 2 ? JETONS_ACTE_II : JETONS_ACTE_I);
+/**
+ * Les jetons d'une rivale sont-ils admis à l'acte `acte` ? Aux actes 0 et I, ceux de l'acte ; à l'acte II, au moins ceux
+ * de l'acte et au plus JETONS_MAX (décision 145 b du J3 : Carmin en a 4 ; avant, exactement ceux de l'acte).
+ */
+const jetonsRivaleAdmis = (n, acte) => Number.isInteger(n) && (acte >= 2 ? n >= JETONS_ACTE_II && n <= JETONS_MAX : n === jetonsActe(acte));
+const bornesJetons = acte => (acte >= 2 ? `${JETONS_ACTE_II} à ${JETONS_MAX} à l'acte ${acte}` : `${jetonsActe(acte)} à l'acte ${acte}`);
 
 /**
  * Vérifie la forme du lieu (entiers, maille paire, boîte, numéros ; à l'acte II, les champs du § 2.1 de la partie 4 du
@@ -212,7 +218,7 @@ function verifierActeII(d) {
     if (!r || typeof r !== 'object') continue;   // (poserRivale le refuse)
     const voulus = jetonsActe(d.acte);
     if (r.jetons === undefined) throw new RangeError(`lieu : jetons de rivale absents (${voulus} à l'acte ${d.acte})`);
-    if (r.jetons !== voulus) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${voulus} à l'acte ${d.acte})`);
+    if (!jetonsRivaleAdmis(r.jetons, d.acte)) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${bornesJetons(d.acte)})`);
     if (r.retenue !== undefined) {
       if (!(r.retenue === 0 || r.retenue === 1 || r.retenue === 2)) throw new RangeError(`lieu : retenue de rivale ${r.retenue} (0, 1 ou 2)`);
       if (d.acte !== 2) throw new RangeError(`lieu : retenue de rivale à l'acte ${d.acte} (à l'acte II seulement)`);
@@ -359,7 +365,7 @@ function poserRivale(monde, d, r, curiosite, ouvertes) {
   if (!NOMS_SOUCHES[r.souche]) throw new RangeError(`lieu : souche de rivale ${r.souche} (2, 3 ou 4)`);
   if (r.numero !== monde.organismes.length || r.numero >= ORGANISMES_MAX + 1) throw new RangeError(`lieu : rivale de numéro ${r.numero} (les rivales suivent le joueur : ${monde.organismes.length})`);
   if (r.genome !== 'sauvage') throw new RangeError(`lieu : génome de rivale « ${r.genome} » (« sauvage » seul aux actes I et II tant que la partie 3 ne donne pas le génome des rivales, O-9)`);
-  if (r.jetons !== jetonsActe(d.acte)) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${jetonsActe(d.acte)} à l'acte ${d.acte})`);
+  if (!jetonsRivaleAdmis(r.jetons, d.acte)) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${bornesJetons(d.acte)})`);
   if (!(entier(r.goutte) && r.goutte >= 1)) throw new RangeError(`lieu : goutte de rivale ${r.goutte}`);
   if (!(entier(r.humeur) && r.humeur >= -127 && r.humeur <= 127)) throw new RangeError(`lieu : Humeur de rivale ${r.humeur}`);
   if (!Array.isArray(r.notions)) throw new TypeError('lieu : notions de rivale, une liste');

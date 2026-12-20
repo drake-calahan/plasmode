@@ -15,7 +15,7 @@
   "aides": ["rendre", "garde", "exprimer", "ambition"], "actes": ["devorer", "epargner"],
   "lentilles": ["flux", "solidite", "besoins"],
   "rivales": [ { "souche": 3, "numero": 2, "depart": { "x": 92, "y": 57 }, "goutte": 40, "gisementSous": 4,
-                 "jetons": 3, "humeur": 0, "genome": "sauvage", "retenue": 1,
+                 "jetons": 4, "humeur": 0, "genome": "sauvage", "retenue": 1,
                  "notions": ["appel", "cran", "poussee", "coupe", "morsure", "rendre", "traiter", "retenue"] } ],
   "raids": { "desRonde": 3 },
   "fin": 7210,

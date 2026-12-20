@@ -20,6 +20,11 @@ Lot L2D (décision 112, refonte du Dédale) : les clés changées de `dedale.jso
 avant toute livraison, pour la trace (l'outil ne les juge que pour un lieu livré) ; la colonne « Levier » y nomme la
 partie de la décision 112 (a : culs-de-sac, b : G3) ou le levier 5 (les relais).
 
+Lot L3, tâche 5 (décision 145, § 0.32 du cahier) : les données de `carmin.json` changées par la décision avant toute
+livraison de Carmin sont inscrites au tableau « Recalages », pour la trace, comme celles du Dédale au lot L2D ; la
+colonne « Levier » y nomme le point de la décision (« 145 b (directeur) » : les jetons de Carmin, une donnée décidée par le
+directeur hors des leviers du § 3.1).
+
 Tableau « Leviers » (lot L2, tâche 1) : la tâche de relevé d'un lieu y déclare ses leviers du § 3 de la partie 4, dans
 leur ordre : le numéro (« (directeur) » pour une règle de lieu, § 8.2), les clés de données qu'il change (« — » pour une
 règle), son pas et sa borne, sa condition, la décision. L'outil refuse un levier de données sans clé, un levier directeur
@@ -51,6 +56,7 @@ du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68
 | dedale | 5 | `gisements[7]` | absent | { numero 7, (54, 77), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
 | dedale | 5 | `gisements[8]` | absent | { numero 8, (36, 45), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
 | dedale | 5 | `gisements[9]` | absent | { numero 9, (71, 32), rayon 2, parCellule 46 (598 S), richesse10 15, odorat 6 } | `docs/v2/j3/verif-dedale-l2d.jsonl`, `docs/v2/j3/arene-dedale-73c-l2d.jsonl` | 1 à 10 | seuil 112 (e) tenu (10/10, médiane 6 190 = 0,86 de la fin, r 0,679, 0 sortie sans deplacerCoeur, culs-de-sac 8/10) ; J3-68 tenu | décision 112 (lot L2D, lot-l2d.md) |
+| carmin | 145 b (directeur) | `rivales[0].jetons` | 3 | 4 | `docs/v2/j3/raids-carmin-l3-5-avant.json`, `docs/v2/j3/raids-carmin-l3-5-apres.json` (`tools/sondes/raids-carmin-l35.mjs --graines=1-10`) | 1 à 10 | avant : 99,25 % des décisions de Carmin (3 573 sur 3 600) échouent sur les jetons, 0 raid ; après : 97,83 % (3 522 sur 3 600), 0 raid, 0 partie sur 10 (sous 3 sur 10 : `desRonde` au directeur, 145 b) ; `raid.jetons` (3) et `raids.desRonde` (3) inchangés | décision 145 (b) (§ 0.32 ; lot L3, tâche 5, lot-l3-5.md) |
 
 ## Leviers
 
