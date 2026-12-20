@@ -16,7 +16,9 @@ lot-i5-carmin.md § 7, tranchés par 145 (h). Lignes de 145 (h) suivies ici (cah
   65, lot-l3-4.md l. 127), 43 Remplacer soumis, 43 joués.
 - **La page décide au tic 0 comme l'arène** (`decideAuChargement`, `reglesPage` de `page.js`) : la graine 26 jouée comme
   la page a son raid au tic 3 992, pont 6 214, comme le complet de l'arène (verif-carmin-l3-6.jsonl).
-- **lampeEvitee écrite par la logique** (`observateur.js`) et portée de La lampe au lieu suivant (`campagne.js`).
+- **lampeEvitee écrite par la logique** (`observateur.js`) et portée de La lampe au lieu suivant (`campagne.js`). **Dans les
+  scènes dessinées seulement** : en partie réelle de La lampe, le Scripté avec parade n'a aucune cellule sous la lampe et
+  la clé n'est jamais écrite (0 sur 10), la page du jour 7 dit « restée » (M1 de contre-i5-carmin-b ; § 9).
 - **Carmin en rouge carmin** (`render.js`), la **Lampe** jamais devant un raid, la **barre** du stock seul contre
   100 P, les **panneaux d'U1 en portrait** (Objectif 100 P et 60 P, Menace), les **bancs** jouent la graine de leur
   requête.
@@ -50,7 +52,9 @@ lot-i5-carmin.md § 7, tranchés par 145 (h). Lignes de 145 (h) suivies ici (cah
 ### 1.2 [Remplacer] sur la feuille de l'épingle (voie P2)
 
 - `hud.js` : la feuille d'une épingle offre `remplacerEpingle` (« Remplacer ») quand la notion `appel` est ouverte, à
-  côté de [Lever] ; après le geste, la feuille dit `LIGNE_REMPLACER` (« Touche le nouvel endroit. ») et attend.
+  côté de [Lever] ; après le geste, la feuille dit `LIGNE_REMPLACER` (« Touche la nouvelle cible de l'épingle. »,
+  `src/interface/textes/acte2.js` l. 68 ; d'abord mal citée « Touche le nouvel endroit. », m3 de contre-i5-carmin-b) et
+  attend.
 - `controle.js` : `remplacerEpingle` met le contrôle en attente ; le toucher suivant donne la cible (`cibleRemplacer`) et
   soumet `remplacer` (épingle, x, y), jamais un Appel neuf, qu'un jeton soit libre ou non (essai (9)).
 - `automates/ecran.js` : un Remplacer décidé passe par la feuille de l'épingle et [Remplacer] dès que l'épingle est vue
@@ -198,7 +202,8 @@ derrière elle, « Manque 53 P ». C'est lisible.
   bancs.
 - **D3, un seul format de raid.** Proposition : m:ss partout (« Raid · 0:17 ») et l'épingle du raid muette une fois
   l'effet tombé.
-- **D4, lampeEvitee** (C1) : la lecture est la mienne.
+- **D4, lampeEvitee** (C1) : la lecture est la mienne. Mesurée en partie réelle après la contre-épreuve : elle laisse la
+  page « restée » au joueur qui évite la lampe ; proposition et coût au § 9.2.
 - **D5, le Carnet en portrait** sur le bord du disque (§ 5.4, 3).
 - **D6, le portrait d'U1** est partiel (bulles, boutons signe et mot ; § 2).
 - **D7, lisibilité** : pastilles sans nom, « Cœur affamé → flocon », point bleu (§ 5.4, 4 à 6).
@@ -216,3 +221,136 @@ derrière elle, « Manque 53 P ». C'est lisible.
 - `nice -n 19 npm run verifier` : code 0. `nice -n 19 npm run verifier-ecran` : code 0.
 - Registres : `node tools/verif-j3.mjs --taches` code 0 (attente : « I5-carmin-b : aucune contre-épreuve inscrite ») ;
   `--registre` ok (114 critères ; J3-64 et J3-70 inchangés, « en cours »).
+
+## 9. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j3/contre-i5-carmin-b.md` (d8a153f), verdict « non tenu » : un majeur (M1), trois mineurs (m1 à
+m3). Corrections sur `j3`, après d8a153f :
+
+| Commit | Contenu |
+|---|---|
+| 07d8e12 | essais seuls, dans `tests/carmin-i5b.test.mjs` : (9 d) (m2, X8), (10 c) (m1, A11 ; m2, X11), (11) fumée de la sonde (M1). (9), (10) et (10 b) restent tels quels ; `lampeDessin` prend une option `pair`, sans effet par défaut |
+| 1547f19 | `tools/sondes/lampe-evitee-i5b.mjs` (neuf) : la porte `lampeEvitee` mesurée sur des parties réelles de La lampe |
+| (rapport) | cette section, § 1.2 (m3), « En bref » et D4 (M1), `taches.md` |
+
+Aucun fichier de `src/` n'est touché : M1 est une lecture de règle au directeur (§ 9.2), m1 et m2 sont des essais manquants
+devant un code juste.
+
+### 9.1 M1 (majeur) : lampeEvitee jamais écrite en partie réelle — reproduit
+
+Mesure : `nice -n 19 node tools/sondes/lampe-evitee-i5b.mjs --graines 1-10` (Scripté de l'arène, `jouerScripte('lampe')`,
+sa parade), puis la même avec `--sans-parade` (le joueur sans parade de J2-15, option `parade: false` de
+`politique-lampe.js`). Par lampe qui brûle : n0 = `etatJ2.lampeZone` au premier tic après l'annonce ; nMax = le plus grand
+compte du disque (cellules du joueur, cœurs exceptés, rayon 4) à un tic de l'annonce ; n1 = le compte au dernier tic avant
+la chute ; dMin = la plus petite distance d'une cellule du joueur au centre. 24 s et 28 s sous charge.
+
+**Avec parade (le joueur de référence)** : 10 parties gagnées (tics 4 410 à 5 020). Une seule lampe tombe (annonce 1 799,
+chute 3 599) : n0 = 0 et nMax = 0 aux dix graines ; dMin 8 ; 6 ; 6 ; 5,1 ; 6 ; 6 ; 6 ; 6 ; 6 ; 5. **Clé jamais écrite
+(0 sur 10), page du jour 7 « restée » 10 fois sur 10.** C'est la mesure de la contre-épreuve (distance minimale 4,1 à 8,0
+chez elle, le tic de la chute compris ; 5 à 8 ici, du tic qui suit l'annonce au tic qui précède la chute).
+
+**Sans parade** : 9 gagnées, 1 perdue (graine 9) ; le joueur passe sous la lampe à chaque graine (nMax de la dernière lampe
+tombée : 5 à 14).
+
+| Graine | Lampes tombées (annonce → chute : n0 / nMax / n1) | Clé | Page |
+|---|---|---|---|
+| 1 | 1 799 → 3 599 : 0 / 0 / 0 ; 3 599 → 5 399 : 0 / 9 / 9 | absente | restée |
+| 2 | 1 799 → 3 599 : 0 / 3 / 3 ; 3 599 → 5 399 : 3 / 7 / 7 | 0 | restée |
+| 3 | 1 799 → 3 599 : 0 / 5 / 5 | absente | restée |
+| 4 | 1 799 → 3 599 : 0 / 12 / 12 | absente | restée |
+| 5 | 1 799 → 3 599 : 0 / 0 / 0 ; 3 599 → 5 399 : 0 / 12 / 7 | absente | restée |
+| 6 | 1 799 → 3 599 : 0 / 13 / 11 | absente | restée |
+| 7 | 1 799 → 3 599 : 0 / 13 / 13 | absente | restée |
+| 8 | 1 799 → 3 599 : 0 / 9 / 9 | absente | restée |
+| 9 (perdue) | 1 799 → 3 599 : 0 / 1 / 1 ; 3 599 → 5 399 : 1 / 9 / 8 | 0 | restée |
+| 10 | 1 799 → 3 599 : 0 / 10 / 10 ; 3 599 → 5 399 : 10 / 14 / 13 | 0 | restée |
+
+Lecture : à l'annonce, le corps n'est presque jamais dans le disque (n0 = 0 à 22 lampes tombées sur 25, les deux
+joueurs confondus) ; il y entre ensuite, ou non. La lecture C1 (« rien n'est écrit sans cellule dans le disque à l'annonce »)
+ne voit donc presque rien : la page dit « restée » aux deux joueurs, 20 fois sur 20. **Le critère « lampeEvitee écrite
+par la logique » n'est atteint que dans les scènes dessinées des essais (10) et (10 b)** ; l'« En bref » le disait sans
+réserve, il est corrigé. Le symptôme de D3 d'I5-carmin reste entier pour le joueur qui évite la lampe.
+
+### 9.2 Au directeur : le cas n0 = 0 (C1, D4)
+
+Le cahier ne tranche pas le cas : « 1 si plus de la moitié des cellules sont sorties de la zone annoncée à La lampe »
+(partie 4, table des portes ; conception, révision 2 l. 72) et 145 (h) « La logique écrit `etat.lieu.lampeEvitee` (D3
+d'I5-carmin), essai d'abord ». Changer la lecture est une règle neuve (partie 1 § 6.2) : **le code n'est pas changé**.
+Les lectures possibles, calculées par la sonde sur la dernière lampe tombée de chaque partie, sans toucher la logique
+(colonnes `lectures` de la sonde) :
+
+| Lecture | Avec parade (10) | Sans parade (10) | Page juste |
+|---|---|---|---|
+| C1, le code : n0 > 0 → (2·n1 < n0) ; sinon rien | rien 10 → « restée » 10 | 0 : 3, rien : 7 → « restée » 10 | 10 sur 20 |
+| (a) aucune cellule sous la lampe à l'annonce ni ensuite → 1 ; sinon C1 | 1 : 10 → « évitée » 10 | 0 : 3, rien : 7 → « restée » 10 | 20 sur 20 |
+| (b) la zone comptée sur toute l'annonce : nMax > 0 → (2·n1 < nMax) ; sinon rien | rien 10 → « restée » 10 | 0 : 10 → « restée » 10 | 10 sur 20 |
+| (a) et (b) : nMax = 0 → 1 ; sinon (2·n1 < nMax) | 1 : 10 → « évitée » 10 | 0 : 10 → « restée » 10 | 20 sur 20 |
+
+(« Page juste » : « évitée » pour le joueur avec parade, qui attend hors du disque, r + 2 cellules du centre, jusqu'à
+l'extinction ; « restée » pour le joueur sans parade, qui y entre.)
+
+**Coût sur les empreintes du J2, mesuré.** Dans une copie jetable (`git archive` de 1547f19), `evitee` écrit 1 quand
+n0 = 0 et qu'aucune cellule n'est dans le disque à la chute (la forme la plus simple de (a), sans compte par tic), puis
+`nice -n 19 node --test --test-concurrency=2` sur les 59 fichiers d'essais qui nomment la lampe : 801 essais, 787 passent,
+14 échouent. Dix sont des essais d'historique git (J3-110, J3-111, `gaine-candidat`), qui échouent aussi sans la
+mutation dans cette copie sans `.git` (28 essais rejoués, 10 échouent). Les quatre autres sont le coût :
+- `arene-j2` « des parties gagnées entières … » : J2-38, La lampe, graine 4, ligne de la course T2 : **l'empreinte seule**
+  change (2 858 571 852 contre 656 014 050) ; issue, cause et tic de victoire (4 770) restent ceux du relevé ;
+- `journaux-j2` J2-45, journal de La lampe graine 1 : « empreinte de la seconde 360 (tic 3599) différente » ;
+- `journaux-j2` J2-45, journal de la campagne graine 1 : la même seconde ;
+- `carmin-i5b` (10), cas e (« aucune cellule dans le disque : la clé n'est pas écrite ») : par construction.
+
+La raison est l'empreinte : `empreinteMonde` (src/logique/monde.js l. 484) hache `monde.etat`, donc `etat.lieu`. Toute
+lecture qui écrit la clé quand n0 = 0, (a) ou (a) et (b), change l'empreinte des parties de La lampe du J2 à partir de la
+chute (tic 3 599), sans changer leur issue dans ce que j'ai mesuré.
+
+**Proposition** : (a) et (b) ensemble, la seule qui suive le joueur pendant toute l'annonce (un joueur qui entre après
+l'annonce et y reste a 0, ce que (a) seule ne voit pas : 7 parties sans parade sur 10 n'ont rien d'écrit avec (a) seule et
+ne sont « restée » que par défaut). Elle demande un compte du disque à chaque tic de l'annonce (1 800 tics, `lampeZone`
+devient le plus grand compte), dont le coût n'est pas mesuré (décision 144 e). Pour l'empreinte, deux voies, au choix du
+directeur :
+- **(e1)** les relevés et journaux de La lampe du J2 (J2-38, J2-45) sont refaits sous une décision qui le permet (le J2
+  est fermé, décision 93) ;
+- **(e2)** la clé `lampeEvitee` est écrite hors de l'empreinte (un champ que `empreinteMonde` ne hache pas), et les
+  journaux du J2 gardent les leurs ; c'est une seconde règle neuve, sur l'empreinte.
+
+### 9.3 m1 et m2 (mineurs) : essais manquants — corrigés
+
+Les trois mutations survivaient parce qu'aucun essai ne jouait leur cas ; le code était juste. Essais ajoutés (07d8e12) :
+- **(10 c)** : `lampeZone` à l'annonce vaut les 49 cellules du disque entier (rayon 4) ; un disque dessiné avec une case
+  vide (n0 = 48, le corps garde 480 cellules donc l'annonce) : 24 restées (2·n1 = n0) → 0, 23 restées → 1 ;
+- **(9 d)** : la feuille de l'épingle au HUD, notions `['cran']` → `['lever']`, `['cran', 'poussee']` → `['lever',
+  'poussee']`, `['appel', 'cran']` → `['lever', 'remplacerEpingle']`.
+
+Vus échouer dans une copie jetable (`git archive HEAD` de d8a153f, essai copié), une mutation à la fois,
+`nice -n 19 node --test --test-concurrency=1 tests/carmin-i5b.test.mjs` :
+
+| Mutation | Résultat |
+|---|---|
+| A11 : `2 * dansLeDisque(…) < n0` → `<= n0` | 15 passent, 1 échoue : (10 c) |
+| X11 : `R2 = 0` dans `dansLeDisque` | 15 passent, 1 échoue : (10 c) |
+| X8 : `if (!feuille.leve && ouverte('appel'))` → `if (!feuille.leve)` (hud.js) | 15 passent, 1 échoue : (9 d) ; `hud-j2` 14 sur 14 |
+| code rendu | 16 sur 16 |
+
+(11), la fumée de la sonde, vue échouer à 07d8e12 (« Cannot find module … lampe-evitee-i5b.mjs ») ; 17 sur 17 à 1547f19.
+
+### 9.4 m3 (mineur) : citation de LIGNE_REMPLACER — corrigée
+
+§ 1.2 : « Touche la nouvelle cible de l'épingle. », le texte de `src/interface/textes/acte2.js` l. 68
+(`grep -n LIGNE_REMPLACER src/interface/textes/acte2.js`).
+
+### 9.5 Points non reproduits, laissés au directeur
+
+- **La barre à 14 % à 0:00** (E1, D2) : la contre-épreuve confirme 14,37 P dans la goutte au tic 1 ; les deux phrases de
+  145 (h) (« le stock rapporté à 100 P » et « 0 % à 0:00 ») ne tiennent pas ensemble. Rien n'est changé.
+- **Aucune capture de fin gagnée** (D1) : 0 victoire sur 60 ; elle attend J3-64 et J3-70 (lot L3).
+
+### 9.6 Suite complète et vérificateurs
+
+- `nice -n 19 npm test` à 1547f19 (le code final ; le commit du rapport ne touche que `docs/`) : **2 627 essais, 2 621
+  passent, 6 échouent**, les six de la dette (n° 555 coupe de tronc contournée, 556 vraie boucle, 683 exploration
+  clairsemée, 685 et 686 famines du tiers lointain, 2410 « trésor : à deux nutriments … ») ; aucun intermittent R2 ;
+  1 312 s, sous charge. Les trois essais neufs, (9 d), (10 c) et (11), décalent les numéros de trois.
+- `nice -n 19 npm run verifier` : code 0 (« vérification : 231 fichiers, syntaxe correcte »).
+- `node tools/verif-j3.mjs --taches` : ok, 0 violation ; attentes : P0-2, et la contre-épreuve d'I5-carmin-b, « non
+  tenu » jusqu'à la suivante. `--registre` : ok, 114 critères.
