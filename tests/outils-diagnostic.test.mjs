@@ -2066,7 +2066,10 @@ test('fumée : tools/sondes/mutations-l11-1b.mjs (lot L11, tâche 1b) porte M18 
   const r = noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['M18', 'M19', 'M20', 'M21', 'M22', 'M23', 'M24', 'M25', 'M26', 'M27', 'M28', 'M29']);
+  // (refondu au lot L11, tâche 2, décision 54 c du cahier du J4 : la liste continue par M30 et M31, jugées par l'essai qui
+  // suit ; forme d'avant, 7c4420a, l. 2069 :
+  //   assert.deepEqual(l.map(x => x.id), ['M18', 'M19', 'M20', 'M21', 'M22', 'M23', 'M24', 'M25', 'M26', 'M27', 'M28', 'M29']);)
+  assert.deepEqual(l.map(x => x.id).slice(0, 12), ['M18', 'M19', 'M20', 'M21', 'M22', 'M23', 'M24', 'M25', 'M26', 'M27', 'M28', 'M29']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length === 2 && x.essais[0].startsWith('--test-name-pattern=') && /^tests\/[\w-]+\.test\.mjs$/.test(x.essais[1]), x.nom);
@@ -2077,4 +2080,27 @@ test('fumée : tools/sondes/mutations-l11-1b.mjs (lot L11, tâche 1b) porte M18 
   assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Décision 54 (c) du cahier du J4 (§ 0.7 ; n1 de la seconde contre-épreuve de L11-1b, docs/v2/j4/contre-l11-1b-b.md) : la
+// sonde reçoit M30 (les bornes des zones cachées exclues de tacheCachee : X4 de la contre-épreuve) et M31 (la ligne neuve de
+// relevesActes34 ôtée : X5), jugées sur les essais qui les ont prises (« J4-02 (b) : un gisement dont le centre est sur une
+// borne », « J4-02 : un lieu de l'acte I ou II qui donne vue », tests/j4-noir.test.mjs) ; la liste finit à M31.
+// Mutations qui doivent faire échouer l'essai : M30 ou M31 ôtée de la liste ; l'une jugée sur un autre fichier ou un autre
+// essai ; son motif absent ou en double dans charger-actes34.js.
+test('fumée : tools/sondes/mutations-l11-1b.mjs porte M30 (bornes exclues de tacheCachee) et M31 (ligne de relevesActes34 ôtée), décision 54 (c)', () => {
+  const r = noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r), par = Object.fromEntries(l.map(x => [x.id, x]));
+  assert.deepEqual(l.map(x => x.id).slice(12), ['M30', 'M31']);
+  const voulus = {
+    M30: '--test-name-pattern=J4-02 \\(b\\) : un gisement dont le centre est sur une borne',
+    M31: '--test-name-pattern=J4-02 : un lieu de l\'acte I ou II qui donne vue',
+  };
+  for (const [id, motif] of Object.entries(voulus)) {
+    assert.equal(par[id].fichier, 'src/logique/lieux/charger-actes34.js', id);
+    assert.deepEqual(par[id].essais, [motif, 'tests/j4-noir.test.mjs'], `${id} : jugée sur son essai de tests/j4-noir.test.mjs`);
+    assert.equal(par[id].motifs, 1, `${id} : motif trouvé ${par[id].motifs} fois`);
+    assert.equal(par[id].compile, true, `${id} : le texte muté se lit`);
+  }
 });
