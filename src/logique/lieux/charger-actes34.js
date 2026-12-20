@@ -84,3 +84,18 @@ export function chargerLieuActes34(monde, d) {
   if (d.vue !== undefined) { monde.rayonRevelation = 5 * d.vue; monde.sansTaches = 1; }
   if (Array.isArray(d.zonesCachees) && d.zonesCachees.length > 0) monde.zonesCachees = d.zonesCachees.map(z => ({ x0: z.x0, y0: z.y0, x1: z.x1, y1: z.y1 }));
 }
+
+/**
+ * Le gisement centré en (x, y) est-il sans tache (cahier du J4, § 3.8.2 : « aucune tache au Noir ni dans zonesCachees ») ?
+ * Oui au Noir (`monde.sansTaches`, posé par chargerLieuActes34 quand le lieu donne `vue` ; lecture A1) et quand (x, y) est
+ * dans une des zones cachées du lieu (`monde.zonesCachees`, rectangles { x0, y0, x1, y1 }, bornes comprises ; lecture A2).
+ * Lu par une ligne de tache() (sol.js, règle 8 ; correction D1 de la contre-épreuve de L11-1b : ce jugement était dans
+ * sol.js, fonction dansZoneCachee).
+ */
+export function tacheCachee(monde, x, y) {
+  if (monde.sansTaches === 1) return true;
+  const Z = monde.zonesCachees;
+  if (Z === undefined) return false;
+  for (let a = 0; a < Z.length; a++) { const z = Z[a]; if (x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) return true; }
+  return false;
+}

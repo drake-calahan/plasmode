@@ -40,10 +40,13 @@ const MUTATIONS = [
     '(nd > R) | (nd >= de[j])) continue;', '(nd > RAYON_REVELATION) | (nd >= de[j])) continue;', DIAL],
   ['M23', 'revelerDijkstra lit la constante RAYON_REVELATION au lieu du rayon du lieu', SOL,
     'if ((nd >= dj) | (nd > R)) continue;', 'if ((nd >= dj) | (nd > RAYON_REVELATION)) continue;', DIJKSTRA],
-  ['M24', 'des taches au Noir (le drapeau sansTaches ignoré)', SOL,
-    'if (monde.sansTaches === 1 || dansZoneCachee(', 'if (dansZoneCachee(', TACHE_NOIR],
-  ['M25', 'les zones cachées ignorées par tache()', SOL,
-    '|| dansZoneCachee(monde.zonesCachees, f.x, f.y)) {', ') {', ZONES],
+  // M24 et M25 visent tacheCachee (charger-actes34.js) depuis la correction D1 de la contre-épreuve de L11-1b ; forme
+  // d'avant (sol.js, tache()) : M24 « if (monde.sansTaches === 1 || dansZoneCachee( » → « if (dansZoneCachee( », M25
+  // « || dansZoneCachee(monde.zonesCachees, f.x, f.y)) { » → « ) { »
+  ['M24', 'des taches au Noir (le drapeau sansTaches ignoré)', C34,
+    'if (monde.sansTaches === 1) return true;', '', TACHE_NOIR],
+  ['M25', 'les zones cachées ignorées par tache()', C34,
+    'const Z = monde.zonesCachees;', 'const Z = undefined;', ZONES],
   ['M26', 'une tache vide publiée au champ 8 (la ligne de trame.js ôtée)', 'src/logique/trame.js',
     'if (sortieTache.rayon === 0) continue;', '', TACHE_NOIR],
   ['M27', 'le rayon du lieu non posé par le chargeur (vue sans effet)', C34,
