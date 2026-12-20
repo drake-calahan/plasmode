@@ -140,8 +140,9 @@ Sur `nice -n 19 node --test tests/j4-ecran-noir.test.mjs` (20 essais) ; 4 min 52
   …/actions/jobs/156166602552/logs`. Résultat : `# tests 2644`, `# pass 2638`, `# fail 6`. Les six échecs sont
   exactement ceux de la dette nommée : 526 (coupe de tronc contournée), 527 (vraie boucle), 646 (exploration clairsemée),
   648 et 649 (famines du tiers lointain), 2449 (« trésor : à deux nutriments … base de non-régression prise à
-  05807ab ») ; aucun intermittent R2. 29bf7cb ne change que docs/ ; son run 50614547251 tournait encore à l'écriture de
-  ce rapport (voir le § 8).
+  05807ab ») ; aucun intermittent R2. 29bf7cb ne change que docs/. Son run 50614547251 (job 156178270448, conclusion `failure`, fini à 11:09 UTC),
+  relu de même après la poussée de ce rapport, donne `# tests 2644`, `# pass 2638`, `# fail 6` : les mêmes six (526, 527, 646,
+  648, 649, 2449), aucun R2, et « vérification : 248 fichiers, syntaxe correcte ».
 - Fusion d'essai avec la tête actuelle de `j3` (57f6f80, `git merge-tree --write-tree`). À 12c749f, quatre conflits :
   politiques-ecran.js, vue-observee.js, page.js et principal.js. À 29bf7cb, ces quatre et **hud.js** en plus (n2). La
   ligne d'Azur déplacée par 21e3fbf tombe là où `j3` (lot I5-carmin) a récrit la boucle du raid et ajouté le raid daté.
@@ -164,4 +165,4 @@ Sur `nice -n 19 node --test tests/j4-ecran-noir.test.mjs` (20 essais) ; 4 min 52
 3. Le conseil `&automate=scripte` de la page passe encore par `decide` (§ 11.6 point 6 du rapport) ; principal.js passe
    `premiereTrame` à tout rang ≥ `RANG_ACTE_III`, et non au seul Noir comme le dit la liste des corrections (le message de
    10d7a84 le dit juste) : sans effet tant que le Noir est le seul lieu de ces actes.
-4. La CI de la poussée de 29bf7cb (run 50614547251) est à relire avec celle de ce commit.
+4. La CI de la poussée de 29bf7cb (run 50614547251) est relue au § 6 : les six de la dette nommée seuls.
