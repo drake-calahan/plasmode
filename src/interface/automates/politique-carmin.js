@@ -72,6 +72,18 @@ export const LU = Object.freeze([
   Object.freeze({ champ: 41, nom: 'sitesOrgane', colonnes: Object.freeze(['SG_PISTE', 'SG_X', 'SG_Y', 'SG_VOCATION', 'SG_ETAT', 'SG_CARTES']) }),
 ]);
 /**
+ * (Corrections après contre-épreuve de L3-4, M1 de contre-l3-4.md ; J3-90) Les champs de LU que ce Scripté lit hors de
+ * l'écran — leur grandeur (GRANDEURS_AFFICHEES) n'est pas au chemin entier de la sortie d'observer() du même tic —, admis
+ * seulement nommés, en attente du directeur : `{ champ, nom, raison }`. Le cran de la Retenue (champ 38) n'est montré que
+ * la feuille du gisement ouverte ; la politique écran le lit du cran qu'elle a noté elle-même (noterRetenue, Choix D2 de
+ * lot-l3-4.md). Partie 5 § 5.2 : l'afficher (lot I) ou l'ôter du Scripté (lot L) ; l'entrée se retire quand le directeur
+ * tranche D2. tests/donnees-lus.test.mjs (J3-90) fait échouer un champ lu hors de l'écran qui n'est pas ici, et une entrée
+ * qui n'est plus lue hors de l'écran.
+ */
+export const LU_HORS_ECRAN = Object.freeze([
+  Object.freeze({ champ: 38, nom: 'retenue', raison: 'Choix D2 de lot-l3-4.md : le cran sans feuille du gisement ouverte est celui que la politique a noté ; au directeur (partie 5 § 5.2 : lot I ou lot L)' }),
+]);
+/**
  * (Lot L3, tâche 4) Les types des commandes que ce Scripté émet, sous toutes ses options (chaque `sortie.push` de ce
  * fichier) ; tools/verifier-ecran.mjs en tire les commandes de l'acte II que Carmin porte (décision 118 a).
  */

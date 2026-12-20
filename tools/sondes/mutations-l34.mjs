@@ -27,6 +27,9 @@ const T_FR = essai('livré ou non', 'tests/frontiere.test.mjs');
 const T_VE = essai('L3-4', 'tests/verifier-ecran.test.mjs');
 const T_144 = essai('144', 'tests/page-acte2.test.mjs');
 const T_144E = essai('144', 'tests/ecran-j2.test.mjs');
+// (corrections après contre-épreuve, contre-l3-4.md) l'essai de l'option cran 0 (m2) et les deux essais J3-90 de Carmin (M1)
+const T_CRAN0 = essai('option cran 0', 'tests/donnees-lus.test.mjs');
+const T_D2 = essai('J3-90, Carmin', 'tests/donnees-lus.test.mjs');
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // J3-81 (b) : LU et les commandes émises
@@ -51,6 +54,12 @@ const MUTATIONS = [
   ['S3', 'la carte « à suivre » ôtée', PG, 'const aSuivre = victoire && !suite && c.rang !== seul;', 'const aSuivre = false;', T_144],
   ['S4', 'la carte « à suivre » au Dédale joué seul', PG, 'const aSuivre = victoire && !suite && c.rang !== seul;', 'const aSuivre = victoire && !suite;', T_144],
   ['A1', '[Continuer] jamais montré sur la carte « Fin de l\'acte I »', EJ, "if (Array.isArray(carte.boutons) && carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());", 'void ETIQUETTES;', T_144E],
+  // (corrections après contre-épreuve, contre-l3-4.md) m2 : la valeur du cran noté (X4 de la contre-épreuve) ; M1 :
+  // l'exception D2 (LU_HORS_ECRAN) et la condition de la ligne `retenue` de la table
+  ['N2', 'la politique écran note toujours le cran 1, quel que soit le cran décidé', PE, 'vo.noterRetenue(sortie[k].gisement, sortie[k].cran);', 'vo.noterRetenue(sortie[k].gisement, 1);', T_CRAN0],
+  ['H1', 'LU_HORS_ECRAN vide (le champ 38 lu hors de l\'écran sans être nommé)', PC, "  Object.freeze({ champ: 38, nom: 'retenue', raison:", "  // Object.freeze({ champ: 38, nom: 'retenue', raison:", T_D2],
+  ['H2', 'LU_HORS_ECRAN nomme les sites (champ 41) au lieu de la Retenue', PC, "  Object.freeze({ champ: 38, nom: 'retenue', raison:", "  Object.freeze({ champ: 41, nom: 'sitesOrgane', raison:", T_D2],
+  ['R1', 'la ligne `retenue` de la table montrée sans condition (chemin acte2)', 'src/interface/grandeurs-affichees.js', "condition: 'feuille du gisement', chemin: 'acte2.feuille.gisement'", "condition: 'feuille du gisement', chemin: 'acte2'", T_D2],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
