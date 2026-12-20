@@ -397,7 +397,8 @@ export const PANNEAU_STOCK = gele({
   // stock », condition « Tes 2 colonies : plus de 60 P », étape « Manque 68 P · 1 colonie à tenir » (ou « Stock tenu ·
   // colonies tenues »), issue « Jugé à 0:00, fin de la ronde 4. »
   but: (q, lettre) => `Stocke ${entier(q)} ${lettre}`,
-  condition: (n, seuil, lettre) => `${entier(n)} colonies au-dessus de ${entier(seuil)} ${lettre}`,
+  // (vu au banc, tic 4 300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 × 966)
+  condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)} ${lettre}`,
   etape: (manque, lettre) => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : 'Stock tenu'),
   issue: 'Jugé à la fin de la ronde 4.',
 });
