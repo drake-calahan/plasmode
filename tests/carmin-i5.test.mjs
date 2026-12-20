@@ -194,12 +194,17 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 100
   assert.match(p.condition, /60 P/);
   // 10 cellules × 2 P + 12 P au cœur = 32 P : il en manque 68 ; une colonie à 80, l'autre à 50 : une à tenir
   assert.match(p.etape, /68 P/);
-  assert.match(p.etape, /1 colonie/);
+  // (vu au banc d'I5-carmin, carmin-1400-g26-02-debut : en 1400 × 966, le but sur deux lignes et l'étape sur deux lignes à
+  // côté des pastilles faisaient passer le panneau sous la Menace) ; les colonies à tenir sont les pastilles vides, l'étape
+  // tient à côté d'elles (16 signes au plus) et chaque autre ligne en une ligne de 1400 × 966 (29 signes, décision 138 c,
+  // lot U1e). Forme d'avant : « assert.match(p.etape, /1 colonie/); » et, plus bas, « t.length <= 34 » pour les quatre.
+  assert.ok(p.etape.length <= 16, `${p.etape} : ${p.etape.length} signes (à côté des pastilles)`);
+  assert.ok(p.but.length <= 16, `${p.but} : ${p.but.length} signes (le but en gros, une ligne en 1400 × 966)`);
   assert.deepEqual({ ...p.pastilles }, { faites: 1, total: 2 });
   assert.equal(p.progres, 457);
   assert.equal(p.temps, 'Temps restant 11:00');
   assert.match(p.issue, /ronde 4/);
-  for (const t of [p.but, p.condition, p.etape, p.issue]) { conforme(t); assert.ok(t.length <= 34, `${t} : ${t.length} signes (une ligne en 823 × 707)`); }
+  for (const t of [p.but, p.condition, p.etape, p.issue]) { conforme(t); assert.ok(t.length <= 29, `${t} : ${t.length} signes (une ligne en 1400 × 966)`); }
   // la colonie à 50 passe à 61 : les deux sont tenues ; le stock à 100 : rien ne manque
   const q = modele(vueStock({ colonies: [80, 61], stock: 8.8 })).bandeau.panneau;
   assert.deepEqual({ ...q.pastilles }, { faites: 2, total: 2 });
