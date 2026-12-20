@@ -263,8 +263,11 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   // (refondu au lot L2-5, décision 119 g : les aides de vouer, par la notion citerne, et de [Nourrir d'abord], par la
   // notion soin, proposées au directeur, s'ajoutent après Déplacer le cœur ; forme d'avant :
   //     assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur]]);)
+  // (refondu au lot I5-carmin : la Retenue, ouverte au Dédale, a son aide, qui s'ajoute après le soin ; forme d'avant :
+  //     assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur],
+  //       ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin]]);)
   assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur],
-    ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin]]);
+    ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin], ['retenue', AIDE_GESTES_ACTE_II.retenue]]);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Déplacer le cœur\]/);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Confirmer\]/);
   conforme(AIDE_GESTES_ACTE_II.deplacerCoeur);

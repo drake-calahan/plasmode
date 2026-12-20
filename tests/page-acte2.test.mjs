@@ -29,7 +29,12 @@ const R = LIEUX_CAMPAGNE.indexOf('dedale');
 test('I5-dédale (1) : l\'adresse admet Le dédale, livré à l\'écran, et refuse les lieux de l\'acte II qui ne le sont pas', () => {
   assert.deepEqual([...LIEUX_ECRAN_ACTE_II], ['dedale']);
   assert.equal(lireAdresse('?banc&lieu=dedale').lieu, 'dedale');
-  for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);
+  // (refondu au lot I5-carmin : Carmin, pas livré, se joue seul au banc, LIEUX_BANC_ACTE_II, et reste refusé hors banc ;
+  // forme d'avant :
+  //     for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);)
+  for (const l of ['merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);
+  assert.equal(lireAdresse('?banc&lieu=carmin').lieu, 'carmin');
+  for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?lieu=${l}`), RangeError, `${l} hors banc`);
   assert.equal(lireAdresse('?banc&lieu=lampe').lieu, 'lampe', 'l\'acte I inchangé');
 });
 

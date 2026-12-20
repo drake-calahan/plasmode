@@ -83,7 +83,9 @@ test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — É
   // La lampe : la pioche (lampe.json : "pioche": true)
   assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), Object.keys(AIDE_GESTES));
   // le dédale : tout l'acte I, puis les gestes de l'acte II ouverts
-  assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin']);
+  // (refondu au lot I5-carmin : la Retenue, ouverte au Dédale, a son aide, AIDE_GESTES_ACTE_II.retenue ; forme d'avant :
+  //     assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin']);)
+  assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin', 'retenue']);
   // la carte de titre de la séance dit si le lieu a une pioche
   for (const nom of ['eveil', 'lampe']) {
     const t = creerSeance({ lieux: LIEUX, lieu: nom, titre: true }).carteTitre();

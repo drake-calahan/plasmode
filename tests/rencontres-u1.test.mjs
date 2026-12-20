@@ -40,7 +40,9 @@ const azur = (v, x, y) => { v.souches[F.SO_LARGEUR + F.SO_NUMERO] = 2; v.souches
 const flocon = (v, numero, x, y) => { v.objectif[F.OB_GISEMENT] = numero; v.gisements[F.GI_NUMERO] = numero; v.gisements[F.GI_X] = x; v.gisements[F.GI_Y] = y; return v; };
 
 test('U1-9 : les textes des bulles (audit § 3.5, décision 125 c) passent le relevé du lexique', () => {
-  assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur']);
+  // (refondu au lot I5-carmin : les bulles de l'acte II s'ajoutent à la suite, les bits d'avant ne bougent pas ; forme
+  // d'avant : assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur']);)
+  assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid']);
   assert.equal(DUREE_BULLE, 10);
   const R = creerRencontres({ lieu: 'detour', notions: ['poussee'] });
   const v = coeur(pont(azur(scalpel(delie(epingle(flocon(vueVide(3), 4, 6, 6), 3, 3), 1, 9.2), 5, 1793), 8, 8), 4, 4), 2, 2, true);
