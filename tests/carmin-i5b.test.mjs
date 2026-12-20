@@ -17,11 +17,16 @@
 //       moitié des cellules du joueur qui étaient dans le disque annoncé en sont sorties ; la clé n'est écrite que si le
 //       joueur avait des cellules dans le disque à l'annonce (les journaux du J2 gardent leurs empreintes) ; la campagne
 //       la porte de La lampe à Carmin.
+//  (Corrections après contre-i5-carmin-b) (9 d) : sans la notion appel, la feuille de l'épingle au HUD n'offre pas
+//       [Remplacer] (m2, X8) ; (10 c) : lampeZone compte tout le disque annoncé, et un disque de n0 pair dont la moitié
+//       tout juste reste donne 0 (m1, A11 ; m2, X11) ; (11) : fumée de tools/sondes/lampe-evitee-i5b.mjs, la porte
+//       lampeEvitee mesurée sur des parties réelles de La lampe (M1).
 // Mutations qui doivent faire échouer ces essais : la condition « site du joueur » de la bulle Citerne ôtée ; principal.js
 // sans reglesPage ; le tic 0 sans décision ; la branche carmin du shader ôtée ; la Lampe avant l'épingle du raid ; la barre
 // lue d'OA_PROGRES ; le portrait sans panneaux ; un banc qui pose graine 2 ; [Remplacer] sans attente de cible ; l'automate
 // qui glisse au lieu du bouton quand un jeton est libre ; lampeEvitee à 1 quand la moitié reste ; la clé écrite sans
-// cellule dans le disque.
+// cellule dans le disque ; (après contre-i5-carmin-b) le HUD qui offre [Remplacer] sans la notion appel ; le disque compté
+// au rayon 0.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -368,9 +373,12 @@ test('I5-carmin-b (9 c), P2 : sans jeton libre aussi, l\'automate à l\'écran j
 });
 
 // un bloc de 480 cellules du joueur, un cœur, le gisement visé du monde (numéro 1) au bord du bloc : la lampe qui brûle
-function lampeDessin({ dansLeDisque = true } = {}) {
+// (`pair`, essai (10 c) : une case du disque laissée vide, (24, 14), et une cellule posée hors du disque, (40, 10) ; le
+// corps garde 480 cellules, donc le niveau du laborantin et l'annonce, et le disque en porte 48)
+function lampeDessin({ dansLeDisque = true, pair = false } = {}) {
   const d = mondeDessin({ L: 80, H: 60 });
-  for (let a = 0; a < 480; a++) vivant(d, 20 + (a % 20), 10 + ((a / 20) | 0));
+  for (let a = 0; a < 480; a++) { const x = 20 + (a % 20), y = 10 + ((a / 20) | 0); if (!(pair && x === 24 && y === 14)) vivant(d, x, y); }
+  if (pair) vivant(d, 40, 10);
   coeur(d, 30, 22);
   const m = d.monde, gx = dansLeDisque ? 24 : 70, gy = dansLeDisque ? 14 : 50;
   for (let y = gy - 2; y <= gy + 2; y++) for (let x = gx - 2; x <= gx + 2; x++) if ((x - gx) ** 2 + (y - gy) ** 2 <= 4) m.gisement[y * m.L + x] = 1;
@@ -422,4 +430,71 @@ test('I5-carmin-b (10 b), D3 : la campagne porte lampeEvitee de La lampe (acte I
   assert.equal(porterDe({ rang: 3, porte: null }, P).lampeEvitee, undefined, 'sans clé écrite, la porte de l\'acte I ne change pas');
   m.etat.lieu.lampeEvitee = 1;
   assert.equal(porterDe({ rang: 3, porte: null }, P).lampeEvitee, 1);
+});
+
+// Corrections après contre-i5-carmin-b (m1 et m2) : les mutations A11 (« lampeEvitee à 1 quand la moitié reste », `<`
+// changé en `<=`), X8 (le HUD offre [Remplacer] sans la notion appel) et X11 (le disque compté au rayon 0) survivaient à
+// (9), (10) et (10 b). Ces essais s'ajoutent ; (9) et (10) restent tels quels.
+test('I5-carmin-b (10 c), m1 et m2 de contre-i5-carmin-b : lampeZone compte tout le disque annoncé (rayon 4) ; n0 pair, la moitié tout juste restée → 0, un de moins → 1', () => {
+  // le disque entier : 49 cellules du joueur (rayon 4, aucun cœur dedans), et lampeZone les compte toutes à l'annonce
+  const a = lampeDessin();
+  const n = dansDisque(a.m, a.org, a.gx, a.gy).length;
+  let zone = -1;
+  jusqueChute(a.m, m => { zone = m.etatJ2.lampeZone; });
+  assert.equal(n, 49);
+  assert.equal(zone, n, 'lampeZone à l\'annonce : toutes les cellules du disque, hors cœur');
+  // n0 pair : le disque dessiné avec une case vide (n0 = 48) ; 24 restées (2·n1 = n0) n'est pas « plus de la
+  // moitié sorties » → 0
+  const pair = (reste) => {
+    const c = lampeDessin({ pair: true });
+    const n0 = dansDisque(c.m, c.org, c.gx, c.gy).length;
+    let z = -1;
+    jusqueChute(c.m, m => { z = m.etatJ2.lampeZone; const D = dansDisque(m, c.org, c.gx, c.gy); for (const i of D.slice(reste)) mourir(m, c.org, i); });
+    return { n0, z, cle: c.m.etat.lieu.lampeEvitee, n1: dansDisque(c.m, c.org, c.gx, c.gy).length };
+  };
+  const moitie = pair(24);
+  assert.equal(moitie.n0, 48);
+  assert.equal(moitie.z, 48);
+  assert.equal(moitie.n1, 24);
+  assert.equal(moitie.cle, 0, '24 restées sur 48 : la moitié tout juste, pas « plus de la moitié sorties »');
+  const sous = pair(23);
+  assert.equal(sous.n1, 23);
+  assert.equal(sous.cle, 1, '23 restées sur 48 : plus de la moitié sorties');
+});
+
+test('I5-carmin-b (9 d), m2 de contre-i5-carmin-b : sans la notion appel, la feuille de l\'épingle au HUD n\'offre pas [Remplacer]', () => {
+  const v = creerLecteur().lire(trameEveil({ corps: CORPS, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, tic: 300 }));
+  const nom = notions => feuilleDe(v, { genre: 'epingle', numero: 3, x: 60, y: 40, leve: false }, { notions }).decisions.map(x => x.nom);
+  assert.deepEqual(nom(['cran']), ['lever']);
+  assert.deepEqual(nom(['cran', 'poussee']), ['lever', 'poussee']);
+  assert.deepEqual(nom(['appel', 'cran']), ['lever', 'remplacerEpingle']);
+});
+
+// M1 de contre-i5-carmin-b : la porte lampeEvitee mesurée sur des parties réelles de La lampe (tools/sondes/lampe-evitee-i5b.mjs,
+// décisions 78 f et 86 j : sa fumée vit ici). Le Scripté de l'arène, avec sa parade, graine 1 : la partie, la lampe qui
+// brûle (annonce, chute, comptes du disque), la clé que la logique écrit, la porte et la page qui en sortent, et les
+// lectures proposées au directeur (C1, a, b, ab), calculées par la sonde sans toucher la logique.
+test('I5-carmin-b (11), M1 de contre-i5-carmin-b : fumée de tools/sondes/lampe-evitee-i5b.mjs — La lampe jouée, la porte lampeEvitee et la page du jour 7 qui en sortent', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const sortie = execFileSync(process.execPath, [RACINE + 'tools/sondes/lampe-evitee-i5b.mjs', '--graines', '1-1', '--json'], { encoding: 'utf8' });
+  const lignes = sortie.trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(lignes.length, 2);
+  const [p, r] = lignes;
+  assert.equal(p.graine, 1);
+  assert.equal(p.parade, true);
+  assert.equal(p.issue, 'gagne');
+  assert.ok(p.lampes.length >= 1, JSON.stringify(p));
+  for (const l of p.lampes) {
+    assert.ok(l.tAnnonce < l.tEffet && l.tEffet <= p.ticFin, JSON.stringify(l));
+    assert.ok(l.n0 >= 0 && l.nMax >= l.n1 && l.nMax >= 0 && l.dMin >= 0, JSON.stringify(l));
+  }
+  // la page suit la porte ; la porte suit la clé (0 sans clé) ; la clé suit la lecture que le code tient (C1, lot I5-carmin-b)
+  assert.equal(p.page, p.porte === 1 ? 'evitee' : 'restee');
+  assert.equal(p.porte ?? 0, p.cle ?? 0);
+  assert.equal(p.cle, p.lectures.C1);
+  for (const c of ['C1', 'a', 'b', 'ab']) assert.ok([0, 1, null].includes(p.lectures[c]), c);
+  assert.equal(r.resume, true);
+  assert.equal(r.graines, 1);
+  assert.equal(r.gagnees, 1);
+  assert.equal(r.cleEcrite, p.cle === null ? 0 : 1);
 });
