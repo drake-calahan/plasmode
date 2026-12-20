@@ -295,6 +295,11 @@ export function etatMondeJ2(monde) {
     // la vigilance de la ronde (lot R1 du J3, partie 2 § 5.1 : vigilance(monde, n), observateur.js), lue et remise à 0 par
     // la fin de ronde du laborantin ; à part de l'observateur, pour que celui de La lampe garde son empreinte ; à 0, neutre
     vigilanceAPorter: 0,
+    // (lot I5-carmin-b, décision 145 h, D3 d'I5-carmin) les cellules du joueur (cœurs exceptés) dans le disque de la lampe
+    // qui brûle à son annonce, relues à sa chute (observateur.js, laborantin) pour écrire etat.lieu.lampeEvitee ; à 0 hors de
+    // l'attente d'une chute : valeur neutre, que l'empreinte des journaux du J2 ne voit pas (le joueur n'y est jamais sous
+    // le disque à l'annonce, tests/carmin-i5b.test.mjs (10))
+    lampeZone: 0,
     sorti: nombres(monde.K),
     poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1 })),
     mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),

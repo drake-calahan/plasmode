@@ -517,6 +517,32 @@ function brulerDisque(monde, O, org, a) {
   if (n > 0) publier(monde, 'intervention', { genre: 2, cellules: n, matiere: total });
 }
 
+// les cellules du joueur, cœurs exceptés, dans le disque de la lampe qui brûle (rayon O.lampeRayon autour du centre de
+// l'annonce) ; 0 sans centre
+function dansLeDisque(monde, O, org, a) {
+  if (a.cx < 0) return 0;
+  const L = monde.L, R2 = O.lampeRayon * O.lampeRayon; let n = 0;
+  for (let k = 0; k < org.n; k++) {
+    const i = org.liste[k], dx = i % L - a.cx, dy = ((i / L) | 0) - a.cy;
+    if (dx * dx + dy * dy <= R2 && !estCoeur(org, i)) n++;
+  }
+  return n;
+}
+
+/**
+ * Lot I5-carmin-b (décision 145 h, D3 d'I5-carmin) : à la chute de la lampe qui brûle, etat.lieu.lampeEvitee — 1 si plus
+ * de la moitié des cellules du joueur qui étaient dans le disque à l'annonce (etatJ2.lampeZone) n'y sont plus (2·n1 < n0),
+ * sinon 0 ; écrite seulement s'il y en avait (n0 > 0) : la dernière lampe du lieu compte. lampeZone revient à 0.
+ */
+function evitee(monde, O, org, a) {
+  const J = monde.etatJ2, n0 = J.lampeZone;
+  if (!(n0 > 0)) return;
+  J.lampeZone = 0;
+  const lieu = monde.etat.lieu;
+  if (!lieu) return;
+  lieu.lampeEvitee = 2 * dansLeDisque(monde, O, org, a) < n0 ? 1 : 0;
+}
+
 /** Le laborantin à la fin de la ronde : lampe annoncée appliquée, points, niveau, annonce, dans l'ordre du § 3.10.10. */
 function laborantin(monde, O, org, tic) {
   const A = O.accumulateurs, L = monde.L, An = O.annonces;
@@ -528,7 +554,7 @@ function laborantin(monde, O, org, tic) {
     if (O.sansIntervention === 1) continue;
     if (a.genre === GENRE_SEL) { poserSel(monde, a); publier(monde, 'intervention', { genre: GENRE_SEL, cellules: 0, matiere: 0 }); continue; }
     if (a.genre === GENRE_ANTIBIOTIQUE) { antibiotique(monde, a); continue; }
-    if (O.forme === 1) { bruler(monde, O, org, a); continue; }
+    if (O.forme === 1) { evitee(monde, O, org, a); bruler(monde, O, org, a); continue; }
     const lampe = monde.lampe, liste = org.liste, fu = O.fu10, ax = O.abriX, ay = O.abriY, r2 = O.abriR * O.abriR; let n = 0;
     let bx0 = L, by0 = monde.H, bx1 = -1, by1 = -1;
     for (let k = 0; k < org.n; k++) {
@@ -570,7 +596,7 @@ function laborantin(monde, O, org, tic) {
   a.genre = 2; a.tAnnonce = tic; a.tEffet = tEffet; a.fin = tEffet + O.duree; a.cible = (1 << o0) | (1 << ((o0 + 1) % 8));
   a.cx = c % L; a.cy = (c / L) | 0; a.n = 0; a.c0 = -1; a.c1 = -1; a.c2 = -1; a.etat = 0;
   // décision 89 (a) : la lampe qui brûle vise le barycentre du gisement (arrondi) ; la cellule visée, pour l'écran
-  if (O.forme === 1) { centreGisement(monde, O.lampeGisement, a); a.cible = O.lampeRayon; }
+  if (O.forme === 1) { centreGisement(monde, O.lampeGisement, a); a.cible = O.lampeRayon; monde.etatJ2.lampeZone = dansLeDisque(monde, O, org, a); }
   publier(monde, 'annonce', { genre: 2, tEffet, cible: a.cible });
 }
 

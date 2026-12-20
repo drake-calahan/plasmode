@@ -134,14 +134,19 @@ function porterActeII(p, m, avant, rang) {
   p.habSel = Math.fround(habMoyenne(m, m.organismes[1]));
 }
 
-// l'état à porter au lieu suivant, depuis la partie gagnée (porteePartie) et l'état porté du lieu (voir l'en-tête)
-function porterDe(campagne, partie) {
+// l'état à porter au lieu suivant, depuis la partie gagnée (porteePartie) et l'état porté du lieu (voir l'en-tête) ;
+// exportée pour tests/carmin-i5b.test.mjs (10 b)
+export function porterDe(campagne, partie) {
   const p = porteePartie(partie), m = mondeDe(partie), avant = campagne.porte;
   for (let c = 0; c < MARQUES_LIEU; c++) p.marques[c] = 0;
   let azur = false;
   for (let o = 1; o < m.organismes.length; o++) { const g = m.organismes[o]; if (g && g.etatJ2 && g.etatJ2.souche === 2) azur = true; }
   if (!azur) p.azur = avant ? { sort: avant.azur.sort, humeur: avant.azur.humeur } : { sort: null, humeur: 0 };
   if (m.etat.acte >= 2) porterActeII(p, m, avant, campagne.rang);
+  // (lot I5-carmin-b, décision 145 h, D3 d'I5-carmin) La lampe est de l'acte I : etat.lieu.lampeEvitee, quand la logique
+  // l'a écrite (observateur.js, à la chute de la lampe qui brûle), passe à l'état porté ; le bloc de l'acte II l'écrit
+  // (octet 65) et porterActeII la garde d'un lieu à l'autre jusqu'au jour 7 de Carmin. Sans clé écrite, rien ne change
+  else if (Number.isInteger(m.etat.lieu?.lampeEvitee)) p.lampeEvitee = m.etat.lieu.lampeEvitee;
   return geler(p);
 }
 
