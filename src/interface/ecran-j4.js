@@ -10,10 +10,16 @@
 // - champ 41 (sitesOrgane) : les Œils, vocation VOCATION_OEIL (7, § 3.12.1). La trame ne porte pas encore ce code
 //   (VOCATIONS_SITE s'arrête à 6) ni la direction d'un Œil (champ 71, organesGuerre, pas écrit) : la puce et la feuille
 //   sont éprouvées sur des trames fabriquées ; le cône (dansCone) est la géométrie du § 3.12.2, sans murs.
+// - (corrections après la contre-épreuve, D1 : J4-61 a) champ 60 (cellulesM) : mt[M], satisfaction en M, stock de M d'une
+//   cellule ; champ 64, colonnes 1 à 3 : odorat, extractible, plafond par tic d'un gisement (gisementJ4De) ;
+// - (m3) champ 23 (souches) : la Menace d'Azur suit Azur (etatAzur, suivreAzur et repereAzur de vue-ecran.js, décision
+//   138 b du J3, la règle du repère d'Azur).
 import {
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_FIN, OA_VUS, OA_RELIEES, OA_LISTE, GJ_NATURE, GJ_LARGEUR, GJ_LIGNES, MJ_ODEUR,
   SG_PISTE, SG_X, SG_Y, SG_VOCATION, SG_ETAT, SG_LARGEUR, SG_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, VIDE,
+  CM_MT, CM_SAT, CM_STOCK, CM_LARGEUR, GJ_ODORAT, GJ_EXTRACTIBLE, GJ_PLAFOND, SO_VIVANT,
 } from './lecteur-trame.js';
+import { creerSuiviAzur, suivreAzur, repereAzur, etatAzur } from './vue-ecran.js';
 import { duree } from './textes/eveil.js';
 import { tempsRestant, MOT_MENACE } from './textes/acte1.js';
 import {
@@ -31,6 +37,24 @@ export const odeurDe = (vue, i) => (vue.marquesJ4[i] >> MJ_ODEUR) & 15;
 export function natureGisement(vue, g) {
   if (!((g | 0) === g && g >= 0 && g < GJ_LIGNES)) return -1;
   return vue.gisementsJ4[g * GJ_LARGEUR + GJ_NATURE];
+}
+
+/**
+ * (Corrections après la contre-épreuve, D1 ; J4-61 a) Le M de la cellule i (champ 60) : `{ mt, satisfaction, stock }`
+ * (0 hors des cellules vivantes du joueur, et partout à K < 3), ou null hors de la maille.
+ */
+export function cellulesMDe(vue, i) {
+  if (!((i | 0) === i && i >= 0 && i < vue.N)) return null;
+  const C = vue.cellulesM, b = i * CM_LARGEUR;
+  return { mt: C[b + CM_MT], satisfaction: C[b + CM_SAT], stock: C[b + CM_STOCK] };
+}
+/** (Idem) La fiche J4 du gisement g (champ 64) : `{ nature, odorat, extractible, plafond }` (odorat lu ÷ 10, plafond par tic
+ * lu ÷ 6 000, extractible par le joueur en booléen), ou null pour une ligne vide (nature −1) ou hors des lignes. */
+export function gisementJ4De(vue, g) {
+  if (!((g | 0) === g && g >= 0 && g < GJ_LIGNES)) return null;
+  const J = vue.gisementsJ4, b = g * GJ_LARGEUR;
+  if (J[b + GJ_NATURE] < 0) return null;
+  return { nature: J[b + GJ_NATURE], odorat: J[b + GJ_ODORAT] / 10, extractible: J[b + GJ_EXTRACTIBLE] !== 0, plafond: J[b + GJ_PLAFOND] / 6000 };
 }
 
 /**
@@ -71,12 +95,24 @@ export function objectifActes34Dans(vue, t, b) {
 
 /**
  * (Renvoi de marqueurMenace, hud.js) La menace d'Azur dans le noir, datée du départ (ecranDuLieu de la page : genre
- * 'azur'), tant qu'aucune menace de la trame ne passe avant : `{ genre: 'azur', texte, mot, titre, ligne, reste: 0 }`, ou
- * null.
+ * 'azur', au Noir seulement), après les annonces de la trame, les scalpels datés et le raid, avant la Vigilance :
+ * `{ genre: 'azur', texte, mot, titre, ligne, reste: 0 }`, ou null.
+ * (Corrections après la contre-épreuve, m3) Elle suit Azur comme son repère (décision 138 b du J3 ; repereAzur,
+ * vue-ecran.js) : posée tant qu'Azur n'a pas été vue ou qu'elle est vue vivante au champ 23 ; éteinte quand sa ligne dit
+ * Azur morte (sans SO_VIVANT), dévorée ou morte (suivreAzur : événements devore et organismeMort), ou quand sa ligne,
+ * vue, redevient vide (dévorer retire toutes ses cellules). Le suivi de chaque menace datée est gardé à côté d'elle
+ * (SUIVIS), lu de la seule trame. Forme d'avant : posée tant que la page la date, sans lire la trame.
  */
+const SUIVIS = new WeakMap();
 export function menaceActes34(vue, datees) {
   for (let k = 0; k < datees.length; k++) {
-    if (datees[k].genre !== 'azur') continue;
+    const d = datees[k];
+    if (d.genre !== 'azur') continue;
+    let s = SUIVIS.get(d);
+    if (s === undefined) { s = creerSuiviAzur(); SUIVIS.set(d, s); }
+    suivreAzur(vue, s);
+    const e = etatAzur(vue);
+    if ((e >= 0 && (e & SO_VIVANT) === 0) || repereAzur(vue, s, d) === null) return null;
     return { genre: 'azur', texte: MENACE_AZUR_NOIR.texte, mot: MOT_MENACE, titre: MENACE_AZUR_NOIR.titre, ligne: MENACE_AZUR_NOIR.ligne, reste: 0 };
   }
   return null;

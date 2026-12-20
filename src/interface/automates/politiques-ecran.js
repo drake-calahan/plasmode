@@ -15,7 +15,7 @@ import { politiqueDetour, creerMemoireDetour } from './politique-detour.js';
 import { politiqueContact, creerMemoireContact } from './politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from './politique-lampe.js';
 import { politiqueDedale, creerMemoireDedale, COMMANDES_DEDALE } from './politique-dedale.js';
-import { politiqueEcranActes34, LIEUX_ECRAN_ACTES34 } from './politiques-ecran-actes34.js';   // (lot L11-5 du J4) les actes III et IV
+import { creerPolitiqueEcranActes34, LIEUX_ECRAN_ACTES34 } from './politiques-ecran-actes34.js';   // (lot L11-5 du J4) les actes III et IV
 
 /** Les lieux du J2 dont l'automate à l'écran a une politique. */
 export const LIEUX_ECRAN_J2 = Object.freeze(['detour', 'contact', 'lampe']);
@@ -40,7 +40,7 @@ export function creerPolitiqueEcran(lieu, options = {}) {
     case 'contact': politique = politiqueContact; memoire = creerMemoireContact(options); break;
     case 'lampe': politique = politiqueLampe; memoire = creerMemoireLampe(options); break;
     case 'dedale': politique = politiqueDedale; memoire = creerMemoireDedale(options); break;
-    default: { const a = politiqueEcranActes34(lieu, options); if (a === null) throw new RangeError(`creerPolitiqueEcran : lieu « ${lieu} » (${[...LIEUX_ECRAN_J2, ...LIEUX_ECRAN_ACTE2, ...LIEUX_ECRAN_ACTES34].join(', ')})`); politique = a.politique; memoire = a.memoire; }   // (lot L11-5 du J4) le Noir
+    default: { const a = creerPolitiqueEcranActes34(lieu, options); if (a === null) throw new RangeError(`creerPolitiqueEcran : lieu « ${lieu} » (${[...LIEUX_ECRAN_J2, ...LIEUX_ECRAN_ACTE2, ...LIEUX_ECRAN_ACTES34].join(', ')})`); return a; }   // (lot L11-5 du J4) le Noir, décidé aussi à sa première trame (politiques-ecran-actes34.js)
   }
   const vo = creerVueObservee();
   let distances = new Int32Array(0), derniere = null;

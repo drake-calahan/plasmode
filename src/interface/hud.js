@@ -519,12 +519,12 @@ export function marqueurMenace(vue, datees = AUCUNE) {
     const reste = Math.max(0, a.effet - vue.tic);
     return { genre: 'scalpel', texte: menaceScalpel(reste), mot: `${SIGNE_SCALPEL} ${MOT_MENACE}`, titre: titreScalpel(reste), ligne: LIGNE_SCALPEL_PREVU, reste, prevue: true };
   }
-  { const z = menaceActes34(vue, datees); if (z !== null) return z; }   // (lot L11-5 du J4) Azur dans le noir, datée du départ, ecran-j4.js
   // (lot I4, § 5.1 de la partie 5) le raid d'une rivale (épingle de genre 10, champ 24) : « Raid · 0:18 » jusqu'à son
   // effet, puis « Raid en cours » tant que l'épingle reste ; après le Scalpel, la Lampe et les menaces datées, avant la Vigilance
   const I = epinglesRivales(vue, travailRaid);
   // (fusion d'ui-u1, 129 b) le marqueur du raid porte aussi le mot, le titre et la ligne du panneau Menace d'U1
   for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return marqueurRaid(menaceRaid(I.lignes[k].decompte));
+  { const z = menaceActes34(vue, datees); if (z !== null) return z; }   // (lot L11-5 du J4, après la contre-épreuve : après le raid) Azur dans le noir, ecran-j4.js
   if (!(o.vigilance > 0)) return null;
   const t = menaceVigilance(o.vigilance);
   return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0 };

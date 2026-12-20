@@ -65,7 +65,7 @@ export function ecranDuLieu(lieu) {
   }
   const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
   const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
-  if (azur !== null && lieu.acte >= 3) menaces.push(Object.freeze({ genre: 'azur', x: azur.x, y: azur.y }));   // (lot L11-5 du J4) Azur dans le noir, menace dès le départ
+  if (azur !== null && Number.isFinite(lieu.vue)) menaces.push(Object.freeze({ genre: 'azur', x: azur.x, y: azur.y }));   // (lot L11-5 du J4) Azur dans le noir (un lieu sombre : le Noir), menace dès le départ
   return Object.freeze({ menaces: Object.freeze(menaces), azur, sombre: Number.isFinite(lieu && lieu.vue) });   // (lot L11-5) sombre : le lieu a sa vue (le Noir)
 }
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
