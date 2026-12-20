@@ -102,3 +102,69 @@ test('J4-17 : les effets du porté type au tic 0 du Noir (jetons 4, trésor appo
   // un trésor apporté au-delà du plafond du lieu : la voie du Lobe gras et des Pertes attend le lot H4 ; refusé ici
   assert.throws(() => creerPartie(sansDepart(), { graine: 1, porte: { ...type, tresor: [300, 0, 0] } }), e => e instanceof RangeError && /plafond/.test(e.message));
 });
+
+// (corrections après la contre-épreuve de L11-2, m1 : la mutation X5, condition des premiers rangs ôtée, survivait)
+test('J4-17 : Provision au premier lieu de l\'acte seulement (§ 3.13.1) ; Jeton à chaque lieu (données fabriquées : Le noir aux rangs 11 et 13)', async () => {
+  const { creerPartie, mondeDe } = await import('../src/jeu/partie.js');
+  const { etatPorteType } = await import('../src/jeu/porte-type.js');
+  const { matiere } = await import('../src/logique/monde.js');
+  const type = etatPorteType(3);
+  for (const rang of [11, 13]) {
+    const d = noir(); delete d.departSimule; d.rang = rang;
+    const d0 = noir(); delete d0.departSimule; d0.rang = rang;
+    const m = mondeDe(creerPartie(d, { graine: 1, porte: type })), m0 = mondeDe(creerPartie(d0, { graine: 1 }));
+    const o = m.organismes[1];
+    assert.deepEqual(Array.from(o.etat.coeurs[0].tresor), [0, 0, 0], `rang ${rang} : pas de Provision hors du premier lieu de l'acte`);
+    assert.deepEqual(Array.from(o.etatJ2.apporte), [0, 0, 0], `rang ${rang} : rien d'apporté`);
+    assert.deepEqual(Array.from(m.apporte), Array.from(m0.apporte), `rang ${rang} : monde.apporte inchangé`);
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(matiere(m, k) - matiere(m0, k)) < 1e-9, `rang ${rang} : matière ${k} inchangée`);
+    assert.equal(o.etat.jetons.length, 4, `rang ${rang} : Jeton vaut à chaque lieu de l'acte`);
+  }
+});
+
+// (corrections après la contre-épreuve de L11-2, m2 : la mutation X7, « < JETONS_PLAFOND » devenu « <= », survivait)
+test('J4-17 : Jeton plafonné à 6 jetons (§ 3.13.1) : à 5 jetons de lieu il en donne un, à 6 il n\'ajoute rien', async () => {
+  const { chargerLieu } = await import('../src/logique/lieux/charger.js');
+  const { appliquerPorteActes34, JETONS_PLAFOND } = await import('../src/logique/lieux/charger-actes34.js');
+  const { nouveauJeton } = await import('../src/logique/intention.js');
+  assert.equal(JETONS_PLAFOND, 6);
+  for (const [avant, apres] of [[5, 6], [6, 6]]) {
+    const d = noir(); delete d.departSimule;
+    const m = chargerLieu(d, { graine: 1, jouerDepart: false }), J = m.organismes[1].etat.jetons;
+    assert.equal(J.length, 3, 'les 3 jetons de l\'acte');
+    while (J.length < avant) J.push(nouveauJeton());
+    appliquerPorteActes34(m, { heritages: ['jeton'] });
+    assert.equal(J.length, apres, `${avant} jetons de lieu, Jeton : ${apres}`);
+  }
+});
+
+// (corrections après la contre-épreuve de L11-2, D1 : règle 8 du § 8, page.js est un fichier chaud de l'acte II ; il ne
+// garde que des renvois d'une ligne vers campagne-actes34.js : l'adresse (adresseActes34), le nom du rang (nomDuRang) et
+// la partie de la séance (partieDeSeance), éprouvés ici ; le chemin complet de la page reste le volet 2 ci-dessus)
+test('J4-17 : les renvois de page.js vers campagne-actes34.js (adresseActes34, nomDuRang, partieDeSeance)', async () => {
+  const { lireAdresse } = await import('../src/jeu/page.js');
+  const { LIEUX_CAMPAGNE } = await import('../src/jeu/campagne.js');
+  const { adresseActes34, nomDuRang, partieDeSeance, partieSeuleActes34 } = await import('../src/jeu/campagne-actes34.js');
+  const { creerPartie, empreintePartie } = await import('../src/jeu/partie.js');
+  // l'adresse : celle de lireAdresse, lieu compris ; les autres refus de l'adresse tiennent ; un autre lieu : null
+  assert.deepEqual(adresseActes34(new URLSearchParams('?banc&lieu=noir&graine=3'), lireAdresse),
+    { banc: true, mesure: false, lieu: 'noir', campagne: false, automate: 'inerte', fantome: 'complet', graine: 3 });
+  assert.deepEqual(lireAdresse('?lieu=noir'), { banc: false, mesure: false, lieu: 'noir', campagne: true, automate: 'inerte', fantome: 'complet', graine: 1 });
+  assert.throws(() => lireAdresse('?banc&lieu=noir&automate=zzz'), RangeError);
+  assert.throws(() => lireAdresse('?banc&lieu=noir&graine=0'), RangeError);
+  assert.throws(() => lireAdresse('?banc&lieu=leviathan'), RangeError, 'un lieu de l\'acte III sans données n\'est pas admis');
+  assert.equal(adresseActes34(new URLSearchParams('?banc&lieu=eveil'), lireAdresse), null);
+  assert.equal(adresseActes34(new URLSearchParams('?banc'), lireAdresse), null);
+  // le nom du rang : LIEUX_CAMPAGNE jusqu'au rang 9, puis les actes III et IV
+  for (let r = 0; r < LIEUX_CAMPAGNE.length; r++) assert.equal(nomDuRang(r), LIEUX_CAMPAGNE[r]);
+  assert.equal(nomDuRang(10), 'noir'); assert.equal(nomDuRang(13), 'couvercle'); assert.equal(nomDuRang(14), 'siphon'); assert.equal(nomDuRang(16), 'murs');
+  assert.equal(nomDuRang(17), undefined);
+  // la partie de la séance : un lieu des actes III et IV joué seul part du porté type ; sinon creerPartie, comme avant
+  const P = partieDeSeance(noir(), { graine: GRAINE, journal: [] }, true, null);
+  assert.equal(empreintePartie(P), empreintePartie(partieSeuleActes34(noir(), { graine: GRAINE })));
+  const Q = partieDeSeance(noir(), { graine: GRAINE, journal: [] }, false, null);
+  assert.equal(empreintePartie(Q), empreintePartie(creerPartie(noir(), { graine: GRAINE, journal: [] })));
+  assert.notEqual(empreintePartie(P), empreintePartie(Q), 'le porté type change la partie');
+  const eveil = JSON.parse(readFileSync(new URL('src/logique/lieux/eveil.json', racine), 'utf8'));
+  assert.equal(empreintePartie(partieDeSeance(eveil, { graine: 2, journal: [] }, true, null)), empreintePartie(creerPartie(eveil, { graine: 2, journal: [] })), 'un lieu de l\'acte I joué seul : sans porté, comme avant');
+});

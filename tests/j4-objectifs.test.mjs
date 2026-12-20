@@ -125,3 +125,37 @@ test('J4-45 revele : refusé hors des actes III et IV ; déclarations invalides 
     assert.throws(() => verifierLieu(d), e => e instanceof RangeError && motif.test(e.message), JSON.stringify(delta));
   }
 });
+
+// (corrections après la contre-épreuve de L11-2, m3 : la mutation X8, « >= TENU_MIN » devenu « > », survivait ; la goutte
+// couvre les 13 cellules de chaque calcite) : la calcite 4 réduite à 8 cellules, puis à 7 (données fabriquées : les autres
+// cellules du disque ôtées du gisement, les plus loin du départ d'abord)
+test('J4-45 revele : une calcite est tenue à 8 cellules du corps (vrai), non à 7 (faux)', async () => {
+  for (const [garde, attendu] of [[8, 1], [7, 0]]) {
+    const s = await scene(); s.m.D.fill(100); reveler(s.m, [1, 2]);
+    const W = s.m.L, cellules = [];
+    for (let i = 0; i < s.m.N; i++) if (s.m.gisement[i] === 4 + 1) cellules.push(i);
+    assert.equal(cellules.length, 13);
+    cellules.sort((a, b) => Math.hypot(b % W - 20, ((b / W) | 0) - 20) - Math.hypot(a % W - 20, ((a / W) | 0) - 20) || a - b);
+    for (const i of cellules.slice(0, 13 - garde)) s.m.gisement[i] = 0;
+    for (const i of cellules.slice(13 - garde)) assert.equal(s.m.proprio[i], 1, 'la cellule gardée est au corps');
+    const issues = [];
+    for (let t = 10; t <= 70; t += 10) issues.push(evaluer(s, t));
+    assert.deepEqual(issues, attendu ? [0, 0, 0, 0, 0, 0, 1] : [0, 0, 0, 0, 0, 0, 0], `calcite 4 à ${garde} cellules du corps`);
+    assert.equal(s.M.ligneObjectifActes34(s.m, 1), `Gisements vus 2 / 2 · calcites reliées ${attendu ? 2 : 1} / 2`);
+  }
+});
+
+// (corrections après la contre-épreuve de L11-2, m4 : la mutation X13, terme des calcites reliées ôté de l'avancement,
+// survivait ; l'essai de goal() ne faisait croître que les gisements vus)
+test('J4-45 revele : estimerAvancement croît quand une calcite devient reliée (gisements vus fixes, sans tenue)', async () => {
+  const s = await scene(); reveler(s.m, [1]);   // 1 vu sur n = 2 : la tenue ne commence pas
+  const G5 = s.m.etat.gisements[5 + 1], reste5 = G5.reste;
+  const av = [], lignes = [];
+  const etape = t => { assert.equal(evaluer(s, t), 0); av.push(s.M.estimerAvancement(null, s.m, null, 1)); lignes.push(s.M.ligneObjectifActes34(s.m, 1)); };
+  s.m.D.fill(0); etape(10);                       // aucune calcite reliée (D 0 < dCalibre 100)
+  s.m.D.fill(100); G5.reste = 0; etape(20);       // la calcite 4 reliée, la 5 vide
+  G5.reste = reste5; etape(30);                   // les deux reliées
+  assert.deepEqual(lignes, ['Gisements vus 1 / 2 · calcites reliées 0 / 2', 'Gisements vus 1 / 2 · calcites reliées 1 / 2', 'Gisements vus 1 / 2 · calcites reliées 2 / 2']);
+  assert.ok(av[0] < av[1] && av[1] < av[2], `croissant avec les calcites reliées : ${av.join(', ')}`);
+  assert.equal(s.L.etatObjectif.tenus, 0);
+});
