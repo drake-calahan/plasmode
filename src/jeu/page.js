@@ -145,6 +145,18 @@ export const LIEUX_BANC_ACTE_II = Object.freeze(['carmin']);
 export const LIEUX_U1 = Object.freeze([...LIEUX_ACTE_I, 'carmin']);
 export const grammaireU1 = nom => LIEUX_U1.includes(nom);
 /**
+ * (Lot I5-carmin-b ; m2 de contre-i5-carmin) La règle de la page pour le lieu du rang `rang` (j2 : la page du J2) :
+ * `{ acteII, u1, rencontres, lieuEcran, portraitU1 }` — un lieu de l'acte II ; la grammaire d'U1 (l'acte I, et Carmin :
+ * grammaireU1) ; les bulles de première rencontre et les données du lieu à l'écran (ecranDuLieu), au J2 sous U1 ; (décision
+ * 145 h, D8 d'I5-carmin) les panneaux Objectif et Menace d'U1 aussi en portrait, à l'acte II sous U1 (Carmin ; le portrait de
+ * l'acte I garde sa disposition, décision 128). principal.js lit cette règle.
+ */
+export function reglesPage({ j2 = true, rang = 0 } = {}) {
+  const acteII = j2 && rang >= LIEUX_ACTE_I.length;
+  const u1 = !j2 || !acteII || grammaireU1(LIEUX_CAMPAGNE[rang]);
+  return Object.freeze({ acteII, u1, rencontres: j2 && u1, lieuEcran: j2 && u1, portraitU1: acteII && u1 });
+}
+/**
  * (Lot I5-carmin) La porte de la page du carnet, lue de la porte de la campagne : le sort d'Azur (jour 5, pageJour5) et
  * lampeEvitee (jour 7, pageJour7) ; sans porte, Azur vivante et la lampe non évitée.
  */
@@ -509,6 +521,12 @@ function politiqueDe(nom, options) {
  * `decider(vue, pioche)` rend ses commandes (copiées) au tic 0, aux fins de pouls et pioche ouverte, null aux autres tics.
  * À appeler une fois par trame lue, dans l'ordre des tics : la mémoire du Scripté suit ce qu'il a vu.
  */
+/**
+ * (Lot I5-carmin-b ; D1 d'I5-carmin, décision 145 h) Le Scripté décide-t-il au chargement de la page ? Oui sur la trame du
+ * tic 0, comme l'arène (tools/automates/scriptes.mjs décide sur la trame du tic 0) ; une partie reprise plus tard est laissée
+ * à la boucle (principal.js, jouerTic). principal.js l'appelle une fois, la trame du tic 0 prise.
+ */
+export const decideAuChargement = (conseil, vue) => conseil !== null && conseil !== undefined && vue !== null && vue !== undefined && vue.tic === 0;
 export function creerConseil(nom, options = {}) {
   const decider = politiqueDe(nom, options), sortie = [];
   let distances = null;

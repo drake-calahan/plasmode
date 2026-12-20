@@ -3,14 +3,15 @@
 // trame lue, comme principal.js), graine par graine ; une ligne JSON par partie (raids annoncés, issue, premiers
 // événements du joueur), puis le résumé.
 //   node tools/sondes/carmin-page-i5.mjs [--graines 1-60] [--fin 7300] [--decision0] [--journal <fichier>]
-//   --decision0 : le Scripté décide aussi sur la trame du tic 0, comme à l'arène (tools/automates/scriptes.mjs) ; sans
-//   elle, comme la page : principal.js joue le tic 0 au chargement, sans décision (la page et l'arène divergent dès là) ;
+//   --decision0 : sans effet depuis le lot I5-carmin-b (décision 145 h) : la page décide sur la trame du tic 0
+//   (principal.js, decideAuChargement de page.js), comme l'arène (tools/automates/scriptes.mjs), et la sonde de même ;
+//   l'option reste acceptée pour les commandes d'avant (autrefois : le Scripté ne décidait pas au tic 0 sans elle) ;
 //   --journal : écrit le journal des commandes de la dernière graine ([{ tic, commande }]), que la page rejoue au banc
 //   (&journal=…, tools/banc/i5-carmin-captures.mjs, JOURNAL=1).
 // Sous charge : les durées ne sont pas des mesures de coût.
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { creerSeance, creerConseil } from '../../src/jeu/page.js';
+import { creerSeance, creerConseil, decideAuChargement } from '../../src/jeu/page.js';
 import { avancerPartie, prendreTrame, rendreTrame, etatPartie, evenements, journal } from '../../src/jeu/partie.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { LIEUX_ACTE_I } from '../../src/jeu/campagne.js';
@@ -20,7 +21,7 @@ const LIEUX = Object.fromEntries([...LIEUX_ACTE_I, 'dedale', 'carmin'].map(n => 
 const JOUEUR = 1, COLONIES = [7, 8];
 
 /** Une partie de Carmin seul à la graine `graine`, le Scripté de la page jusqu'au tic `fin` (ou l'issue). */
-export function jouerPage(graine, { fin = 7300, decision0 = false } = {}) {
+export function jouerPage(graine, { fin = 7300 } = {}) {
   const s = creerSeance({ lieux: LIEUX, lieu: 'carmin', graine });
   const P = s.partie(), C = creerConseil('carmin'), L = creerLecteur();
   let prise = null, vue = null;
@@ -50,7 +51,9 @@ export function jouerPage(graine, { fin = 7300, decision0 = false } = {}) {
           || (e.type === 'siteMur' && e.org === JOUEUR) || (e.type === 'organeActif' && e.org === JOUEUR))) premiers.push([e.type, e.tic]);
       }
       if (!prendre()) break;
-      const d = vue.tic === 0 && !decision0 ? null : C.decider(vue, false);
+      // (145 h) comme la page : la trame du tic 0 est décidée (decideAuChargement), les suivantes aussi (forme d'avant :
+      // « vue.tic === 0 && !decision0 ? null : C.decider(vue, false) »)
+      const d = vue.tic === 0 && !decideAuChargement(C, vue) ? null : C.decider(vue, false);
       if (d) for (const c of d) s.soumettre(c);
       const e = etatPartie(P);
       if ((e.etat !== 'enCours' && !e.pioche) || e.tic >= fin) break;
@@ -70,10 +73,10 @@ function principal(argv) {
     else throw new Error(`option inconnue : ${a}`);
   }
   const [g0, g1] = o.graines.split('-').map(Number), fin = Number(o.fin);
-  const resume = { parties: 0, raids: 0, gagnees: 0, perdues: 0, avantFin: 0, erreurs: 0, decision0: o.decision0, sousCharge: true };
+  const resume = { parties: 0, raids: 0, gagnees: 0, perdues: 0, avantFin: 0, erreurs: 0, decision0: true, sousCharge: true };
   let derniere = null;
   for (let g = g0; g <= (Number.isFinite(g1) ? g1 : g0); g++) {
-    const r = jouerPage(g, { fin, decision0: o.decision0 });
+    const r = jouerPage(g, { fin });
     derniere = r;
     const { commandes, ...ligne } = r;
     console.log(JSON.stringify({ ...ligne, commandes: commandes.length }));
