@@ -289,7 +289,8 @@ export const LIGNES_ACTE_II = gele([
 ]);
 
 /** (Lot I5-dédale) Les titres de la carte de fin des causes de l'acte II qu'Éveil et le J2 n'ont pas (ISSUES, ISSUES_J2). */
-export const ISSUES_ACTE_II = gele({ coeurDepartMort: 'Cœur de départ mort' });
+// (lot I5-carmin, proposés au directeur) les deux causes de Carmin (CAUSES_PERTE 5 et 6), qui tombaient sur « Fin datée »
+export const ISSUES_ACTE_II = gele({ coeurDepartMort: 'Cœur de départ mort', stockInsuffisant: 'Stock trop bas', colonieSousSeuil: 'Colonie trop basse' });
 /**
  * (Lot L3, tâche 4 ; décision 144 d) La ligne de la carte « à suivre » : la carte de fin d'un lieu de l'acte II gagné dans
  * la campagne quand le lieu suivant n'est pas encore livré à l'écran (page.js, `aSuivre`). Le mot de la décision.
