@@ -107,3 +107,17 @@ export function ligneObjectifActes34(monde, o = 1) {
   const m = mesuresRevele(monde, ob, o);
   return `Gisements vus ${m.vus} / ${m.n} · calcites reliées ${m.reliees} / ${m.nc}`;
 }
+
+/**
+ * (Lot L11, tâche 5 ; Choix de ce lot, au directeur : le cahier, § 3.3, prévoyait un champ 73 lieuJ4) Les 8 colonnes du
+ * champ 44 (objectifActe) pour un objectif des actes III et IV, écrites après colonnesObjectifActe (qui les laisse à 0
+ * hors des types 7 à 12) : type (`code`, 20 pour `revele`), millièmes, tenus (tics de la suite tenue), n, gisements de la
+ * liste révélés (OA_VUS), calcites reliées (OA_RELIEES), 100 × taille de la liste + nombre de calcites (OA_LISTE), tic de
+ * fin. Les comptes sont ceux de la dernière évaluation (L.etatObjectif, tic ≡ 0 mod 10). Rien sinon. Sans allocation.
+ */
+export function colonnesObjectifActes34(L, code, sortie, o0) {
+  if (L === null || L === undefined || L.objectif === null || L.objectif === undefined || !estActes34(L.objectif.type)) return;
+  const o = L.objectif, E = L.etatObjectif;
+  sortie[o0] = code; sortie[o0 + 1] = E.progres; sortie[o0 + 2] = E.tenus; sortie[o0 + 3] = o.n; sortie[o0 + 4] = E.vus;
+  sortie[o0 + 5] = E.reliees; sortie[o0 + 6] = 100 * o.gisements.length + o.calcites.length; sortie[o0 + 7] = L.fin;
+}

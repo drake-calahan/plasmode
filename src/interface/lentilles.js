@@ -10,6 +10,7 @@
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
+import { dessinerNoir } from './lentilles-j4.js';   // (lot L11-5 du J4) le noir à l'écran
 import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec } from './vue-ecran.js';
 import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
@@ -1224,7 +1225,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null, noir = false } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1241,6 +1242,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.font = police; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (noir === true) dessinerNoir(ctx, vue, camera, { echelle: echelleToile });   // (lot L11-5 du J4) le noir, sous la scène (lentilles-j4.js)
     // les taches floues : un disque fondu, plus dense pour une classe plus riche
     for (let k = 0; k < s.taches.length; k++) {
       const t = s.taches[k];

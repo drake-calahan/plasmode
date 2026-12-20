@@ -47,6 +47,7 @@ import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireJ4 } from './trame-j4.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
+import { colonnesObjectifActes34 } from './lieux/objectifs-actes34.js';   // (lot L11, tâche 5) le champ 44 du type 20
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
@@ -520,6 +521,7 @@ function ecrireJ3(v, monde, org) {
   // 44 : l'objectif de l'acte II (types 7 à 12 ; 0 partout sinon), depuis l'objectif du lieu et son état
   const lieu = monde.etat.lieu, ob = lieu ? lieu.objectif : null;
   colonnesObjectifActe(monde, lieu, ob !== null && ob !== undefined && aCle(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0, v.objectifActe, 0);
+  colonnesObjectifActes34(lieu, ob !== null && ob !== undefined && aCle(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0, v.objectifActe, 0);   // (lot L11, tâche 5) et des actes III et IV
   // 45 : l'aperçu de l'acte, 0 hors du fantôme (republierTrame le remplit après cette écriture)
   v.apercuActe.fill(0);
   // 46 (décision 92 e, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment (bilan.js, bilanPouls, la tient

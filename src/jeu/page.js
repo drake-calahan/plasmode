@@ -36,6 +36,7 @@ import { politiqueDetour, creerMemoireDetour } from '../interface/automates/poli
 import { politiqueContact, creerMemoireContact } from '../interface/automates/politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
 import { politiqueDedale, creerMemoireDedale } from '../interface/automates/politique-dedale.js';
+import { politiqueNoir, creerMemoireNoir } from '../interface/automates/politique-noir.js';   // (lot L11-5 du J4)
 import { deciderExpert, CONSTANTES_EXPERT } from './automates/expert.js';
 
 /** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
@@ -64,7 +65,8 @@ export function ecranDuLieu(lieu) {
   }
   const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
   const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
-  return Object.freeze({ menaces: Object.freeze(menaces), azur });
+  if (azur !== null && lieu.acte >= 3) menaces.push(Object.freeze({ genre: 'azur', x: azur.x, y: azur.y }));   // (lot L11-5 du J4) Azur dans le noir, menace dès le départ
+  return Object.freeze({ menaces: Object.freeze(menaces), azur, sombre: Number.isFinite(lieu && lieu.vue) });   // (lot L11-5) sombre : le lieu a sa vue (le Noir)
 }
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);
@@ -441,6 +443,7 @@ function politiqueDe(nom, options) {
     case 'lampe': { const m = creerMemoireLampe(options); return (vue, d, s) => politiqueLampe(vue, d, s, m); }
     // (lot I5-dédale) le Scripté du Dédale (lot L2 ; tools/automates/scriptes.mjs le joue de même)
     case 'dedale': { const m = creerMemoireDedale(options); return (vue, d, s) => politiqueDedale(vue, d, s, m); }
+    case 'noir': { const m = creerMemoireNoir(options); return (vue, d, s) => politiqueNoir(vue, d, s, m); }   // (lot L11-5 du J4) le Scripté du Noir
     default: throw new RangeError(`conseil : Scripté inconnu « ${nom} »`);
   }
 }

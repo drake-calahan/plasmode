@@ -314,6 +314,8 @@ export const SH_SEL = 128, SH_HAB = 127;
  * suite, rive et pôles), seuil, R de la ronde de référence et R de la ronde en cours (S × 1 000 par pouls, revenu), ι max
  * au cœur × 1 000 (sain), tic de fin. Seuil et fin par type : Choix du lot I2 (trame.md, champ 44). */
 export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF = 4, OA_R_RONDE = 5, OA_IOTA_MAX = 6, OA_FIN = 7, OA_LARGEUR = 8;
+/** (Lot L11, tâche 5) Au type 20 (revele) : gisements de la liste révélés, calcites reliées, 100 × liste + calcites (OA_SEUIL : n). */
+export const OA_VUS = 4, OA_RELIEES = 5, OA_LISTE = 6;
 /** Champ 45, aperçu de l'acte (le fantôme de l'acte II ; 0 hors du fantôme) : code de l'acte (celui de COMMANDES ; 0
  * aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune).
  * deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé (rang + 1 ; 0 au refus prévu : décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant

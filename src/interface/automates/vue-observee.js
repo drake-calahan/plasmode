@@ -25,6 +25,7 @@ import {
   PI_NOMBRE, PI_LARGEUR, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
   coderStructure, coderEtat,
 } from '../lecteur-trame.js';
+import { refaireActes34 } from './vue-observee-actes34.js';   // (lot L11-5 du J4) les champs 61, 64, 41 et 24
 
 const remplir = (t, v) => { t.fill(v); return t; };
 // le rang de la classe `nom` du type t (CLASSES_STRUCTURE), 0 sans nom
@@ -133,6 +134,7 @@ export function creerVueObservee() {
     // champ 30 : la pioche
     const P = remplir(v.pioche, 0);
     P[PI_ETAT] = o.pioche?.etat ?? 0; P[PI_NOMBRE] = o.pioche?.nombre ?? 0;
+    refaireActes34(v, o);   // (lot L11-5 du J4) refaits de observer().actes34 (vides sans eux)
     return v;
   }
   return { lire };
