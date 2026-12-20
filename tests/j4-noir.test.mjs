@@ -11,6 +11,9 @@
 // Mutations qui doivent faire échouer ces essais (tools/sondes/mutations-l11-1b.mjs) : revelerDial ou revelerDijkstra qui
 // lisent la constante RAYON_REVELATION (M22, M23) ; des taches au Noir (M24) ; les zones cachées ignorées (M25) ; une tache
 // vide publiée au champ 8 (M26) ; le rayon du lieu non posé (M27) ; vue 13 admise (M28) ; tracesOdeurs inconnue (M29).
+// Corrections après la contre-épreuve de L11-1b (docs/v2/j4/contre-l11-1b.md) : les bornes des zones cachées exclues
+// (X4, m1) ; la ligne de relevesActes34 qui envoie au chargeur du J4 un lieu des actes I ou II qui donne `vue` ou des zones
+// cachées ôtée (X5, m2) ; le jugement « pas de tache » sorti de sol.js dans charger-actes34.js, tacheCachee (D1, règle 8).
 //
 // Le lieu du Noir (noir.json) est l'étape 2 du lot : ces essais chargent le lieu d'Éveil mis à l'acte III avec `vue`,
 // et `zonesCachees` sous la forme lue par ce lot (rectangles { x0, y0, x1, y1 }, bornes comprises ; le centre du
@@ -130,5 +133,55 @@ test('J4-02 (c) : au Noir, le champ 61 porte l\'odeur de chaque cellule, révél
       if (org.revele[i] === 0 && attendu > 0) auDela++;
     }
     assert.ok(auDela > 100, `graine ${graine} : ${auDela} cellules non révélées portent une odeur`);
+  }
+});
+
+// Corrections après la contre-épreuve de L11-1b (contre-l11-1b.md, D1 et m1) : le jugement « pas de tache » (le Noir, les
+// zones cachées) vit dans charger-actes34.js (tacheCachee), un fichier neuf du J4 ; tache() (sol.js, fichier chaud de
+// l'acte II) n'en garde qu'une ligne d'appel (règle 8). Bornes comprises (lecture A2, portée au directeur).
+test('J4-02 (b) : tacheCachee (charger-actes34.js) dit « pas de tache » au Noir et dans une zone cachée, bornes comprises', async () => {
+  const { tacheCachee } = await import('../src/logique/lieux/charger-actes34.js');
+  assert.equal(typeof tacheCachee, 'function', 'charger-actes34.js exporte tacheCachee (le jugement sorti de sol.js)');
+  assert.equal(tacheCachee({}, 10, 52), false, 'ni vue ni zone : la tache reste');
+  assert.equal(tacheCachee({ sansTaches: 1 }, 10, 52), true, 'au Noir : aucune tache');
+  const m = { zonesCachees: [{ x0: 5, y0: 45, x1: 10, y1: 52 }] };
+  for (const [x, y] of [[10, 52], [5, 45], [5, 52], [10, 45], [7, 50]]) assert.equal(tacheCachee(m, x, y), true, `(${x}, ${y}) dans la zone, bornes comprises`);
+  for (const [x, y] of [[11, 52], [10, 53], [4, 45], [5, 44]]) assert.equal(tacheCachee(m, x, y), false, `(${x}, ${y}) hors de la zone`);
+});
+
+test('J4-02 (b) : un gisement dont le centre est sur une borne d\'une zone cachée n\'a pas de tache ; à une cellule de la borne, il la garde (graines 1 à 3)', () => {
+  // le gisement 3 du lieu (monde 4) est en (10, 52) : sur le coin haut des bornes de la première zone, sur le coin bas
+  // de la deuxième ; la troisième s'arrête une cellule avant lui
+  for (const graine of [1, 2, 3]) {
+    for (const z of [{ x0: 5, y0: 45, x1: 10, y1: 52 }, { x0: 10, y0: 52, x1: 15, y1: 60 }]) {
+      const m = chargerLieu(lieu({ zonesCachees: [z] }), { graine });
+      assert.deepEqual({ ...tache(m, 4) }, { cx: -1, cy: -1, rayon: 0, classe: -1 }, `graine ${graine} : centre (10, 52) sur une borne de ${JSON.stringify(z)}`);
+    }
+    for (const z of [{ x0: 5, y0: 45, x1: 9, y1: 60 }, { x0: 5, y0: 53, x1: 15, y1: 60 }]) {
+      const m = chargerLieu(lieu({ zonesCachees: [z] }), { graine });
+      assert.ok(tache(m, 4).rayon > 0, `graine ${graine} : centre (10, 52) à une cellule de ${JSON.stringify(z)}, la tache reste`);
+    }
+  }
+});
+
+// Correction après la contre-épreuve de L11-1b (m2) : la conduite de relevesActes34 telle que codée à 0e7d58b (lecture de
+// l'auteur, portée au directeur avec A1 à A3) : un lieu des actes I ou II qui donne `vue`, ou des zones cachées non vides,
+// relève de charger-actes34.js (vérifié par son bloc, chargé avec sa vue et ses zones) ; un `zonesCachees: []` (tous les
+// lieux des actes I et II) n'y envoie pas.
+test('J4-02 : un lieu de l\'acte I ou II qui donne vue ou des zones cachées relève du chargeur du J4 ; zonesCachees: [] non', async () => {
+  const { relevesActes34 } = await import('../src/logique/lieux/charger-actes34.js');
+  assert.equal(relevesActes34(eveil()), false, 'Éveil (acte I, zonesCachees: []) garde le bloc du lot C2 du J3');
+  for (const acte of [1, 2]) {
+    assert.equal(relevesActes34({ ...eveil(), acte, vue: 6 }), true, `acte ${acte}, vue 6`);
+    assert.equal(relevesActes34({ ...eveil(), acte, zonesCachees: [{ x0: 5, y0: 45, x1: 15, y1: 60 }] }), true, `acte ${acte}, une zone cachée`);
+    assert.throws(() => verifierLieu({ ...eveil(), acte, vue: 13 }), /lieu : vue/, `acte ${acte} : vue 13 refusée par le bloc du J4`);
+    assert.throws(() => verifierLieu({ ...eveil(), acte, zonesCachees: [{ x0: 3, y0: 2, x1: 1, y1: 9 }] }), /lieu : zone cachée/, `acte ${acte} : rectangle renversé`);
+    for (const graine of [1, 2, 3]) {
+      const m = chargerLieu({ ...eveil(), acte, vue: 6 }, { graine, bruitLongueur: 0 });
+      assert.equal(m.rayonRevelation, 30, `acte ${acte}, graine ${graine} : la vue du lieu est posée`);
+      assert.deepEqual({ ...tache(m, 4) }, { cx: -1, cy: -1, rayon: 0, classe: -1 }, `acte ${acte}, graine ${graine} : pas de tache`);
+      const z = chargerLieu({ ...eveil(), acte, zonesCachees: [{ x0: 5, y0: 45, x1: 15, y1: 60 }] }, { graine });
+      assert.deepEqual({ ...tache(z, 4) }, { cx: -1, cy: -1, rayon: 0, classe: -1 }, `acte ${acte}, graine ${graine} : gisement 4 dans la zone`);
+    }
   }
 });
