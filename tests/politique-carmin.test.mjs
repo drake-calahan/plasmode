@@ -206,3 +206,48 @@ test('politique-carmin (10) : partie réelle (graine 1, 1 900 tics) — le Scrip
   assert.deepEqual(A.decisions[0].commandes[0], { type: 'regler', parametre: 'garde', valeur: GARDE_MOYENNE });
   assert.ok(A.decisions.some(d => d.commandes.some(c => c.type === 'retenue' && c.gisement === C1 && c.cran === 1)), 'la Retenue de C1 au cran 1');
 });
+
+// (Décision 145 e du J3, lot L3, tâche 5 : variante c1, une étape du Scripté adoptée au § 3.1) Option `secondeCiterne` :
+// une Citerne vivante, et la part du stock de P en Citerne sous PART_CITERNE (0,39) — le stock de P des cellules du
+// joueur (champ 36, CP_STOCK) sur tissu organe (champ 37, code 1) rapporté à tout leur stock — : vouer le premier site mûr
+// qui offre la Citerne (sans condition de distance ni d'heure) ; jamais une troisième, rien sans l'option, rien à 0,39 ou
+// plus. Mutations : le seuil lu ≤ ; la part comptée sur toutes les cellules ; une troisième Citerne vouée.
+test('politique-carmin (11) : option secondeCiterne (variante c1, décision 145 e) — une seconde Citerne quand un site mûr l\'offre et que la part en Citerne est sous 0,39 ; jamais une troisième', () => {
+  assert.equal(PC.PART_CITERNE, 0.39);
+  assert.equal(creerMemoireCarmin().secondeCiterne, false);
+  assert.throws(() => creerMemoireCarmin({ secondeCiterne: 1 }), RangeError);
+  const gis = [{ numero: C1, x: 20, y: 32, reste: 120, tenu: 1 }];
+  const vive = ligneSite({ x: 50, y: 50, etat: ETATS_SITE.actif, vocation: VOCATIONS_SITE.citerne }), loin = ligneSite({ x: 70, y: 70 });
+  // le disque du joueur en (22, 57), rayon 3 : 29 cellules ; celles de x ≤ 21 en tissu organe (11 cellules, 18 ailleurs)
+  const organe = (x) => x <= 21 ? 1 : 0;
+  const stock = (enCiterne, ailleurs) => (x) => [0, 0, organe(x) ? enCiterne : ailleurs];
+  const vouer = (cellulesP, sites, o = { secondeCiterne: true }) => decider(vueDe({ tic: 1259, gisements: gis, j3: { sitesOrgane: sites, retenue: [[1, 4, 100]], tissus: (x) => organe(x), cellulesP } }), memoireVue(o)).filter(c => c.type === 'vouer');
+  // part : 11·a / (11·a + 18·b)
+  assert.deepEqual(vouer(stock(1, 2), [vive, loin]), [{ type: 'vouer', site: 1, carte: 'citerne' }], 'part 11/47 = 0,23 : la seconde');
+  assert.deepEqual(vouer(stock(2, 1), [vive, loin]), [], 'part 22/40 = 0,55 : rien');
+  assert.deepEqual(vouer(stock(1, 2), [vive, loin], {}), [], 'sans l\'option : rien tant qu\'une Citerne vit');
+  assert.deepEqual(vouer(stock(1, 2), [vive, vive, loin]), [], 'deux Citernes vivent : jamais une troisième');
+  assert.deepEqual(vouer(stock(1, 2), [vive]), [], 'aucun site mûr');
+  const etiolee = ligneSite({ x: 50, y: 50, etat: ETATS_SITE.etiole, vocation: VOCATIONS_SITE.citerne });
+  assert.deepEqual(vouer(stock(1, 2), [vive, etiolee, loin]), [{ type: 'vouer', site: 2, carte: 'citerne' }], 'une étiolée ne compte pas');
+  // la limite : part 0,39 exactement (11·a = 0,39·(11·a + 18·b) ⇔ a/b = 0,39·18/(0,61·11))
+  const a = 0.39 * 18 / (0.61 * 11);
+  assert.deepEqual(vouer(stock(a * 1.001, 1), [vive, loin]), [], 'à 0,39 ou plus : rien');
+  assert.deepEqual(vouer(stock(a * 0.999, 1), [vive, loin]), [{ type: 'vouer', site: 1, carte: 'citerne' }]);
+});
+
+// (Décision 145 e du J3 : variante b1) Option `pillerSeul` : le cran 2 (Piller) sur une colonie tenue que le joueur tient
+// seul — aucune cellule de Carmin (champ 3) dans le disque du gisement (rayon du champ 7) ; sinon le cran de l'option.
+// L'antibiotique garde le cran 0. Mutations : la présence de Carmin ignorée ; le disque pris trop petit.
+test('politique-carmin (12) : option pillerSeul (variante b1, décision 145 e) — Piller sur une colonie tenue sans Carmin dans son disque ; le cran de l\'option sinon ; l\'antibiotique au cran 0', () => {
+  assert.equal(creerMemoireCarmin().pillerSeul, false);
+  assert.throws(() => creerMemoireCarmin({ pillerSeul: 'oui' }), RangeError);
+  const gis = [{ numero: C1, x: 20, y: 32, reste: 120, tenu: 1, rayon: 2 }, { numero: C2, x: 46, y: 92, reste: 120, tenu: 1, rayon: 2 }];
+  const crans = (carmin, o = { pillerSeul: true }, extra = {}) => decider(vueDe({ gisements: gis, carmin, j3: { retenue: [[1, 4, 100], [1, 4, 100]] }, ...extra }), memoireVue(o)).filter(c => c.type === 'retenue');
+  assert.deepEqual(crans([[90, 57, 4]]), [{ type: 'retenue', gisement: C1, cran: 2 }, { type: 'retenue', gisement: C2, cran: 2 }], 'seul sur les deux');
+  assert.deepEqual(crans([[90, 57, 4], [47, 93, 0]]), [{ type: 'retenue', gisement: C1, cran: 2 }], 'une cellule de Carmin dans le disque de C2 (à √2 ; dx² + dy² ≤ rayon²) : C2 garde le cran 1');
+  assert.deepEqual(crans([[90, 57, 4], [49, 92, 0]]), [{ type: 'retenue', gisement: C1, cran: 2 }, { type: 'retenue', gisement: C2, cran: 2 }], 'à 3 cellules : hors du disque');
+  assert.deepEqual(crans([[90, 57, 4]], {}), [], 'sans l\'option : le cran 1, déjà posé');
+  const ann = { j2: { annonces: [[GENRES_ANNONCE.antibiotique, 3600, 5400, 5700, C1 + 1]] } };
+  assert.deepEqual(crans([[90, 57, 4]], { pillerSeul: true }, ann), [{ type: 'retenue', gisement: C1, cran: 0 }, { type: 'retenue', gisement: C2, cran: 2 }]);
+});
