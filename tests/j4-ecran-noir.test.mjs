@@ -30,7 +30,7 @@ import { readFileSync } from 'node:fs';
 import {
   creerLecteur, OA_TYPE, OA_PROGRES, OA_SEUIL, OA_FIN, GJ_LARGEUR, GJ_NATURE, GI_NUMERO, GI_LARGEUR, GI_LIGNES, MJ_ODEUR,
   SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_LARGEUR, EV_TYPE, EV_LARGEUR, ETATS_SITE, EVENEMENTS,
-  SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, VIDE,
+  SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, SOUCHE_AZUR, VIDE,
 } from '../src/interface/lecteur-trame.js';
 
 const racine = new URL('../', import.meta.url);
@@ -215,10 +215,13 @@ test('(8) les bulles : l\'Œil au premier oeilRevele, Azur une seule fois', asyn
   assert.match(R.bulle().texte, /Œil/);
   assert.ok((R.vues() & (1 << BULLES_J4.indexOf('oeil'))) !== 0);
   // Azur : une cellule d'Azur visible déclenche la bulle d'avant ; déjà vue (masque), plus jamais
+  // (corrigé avant le commit du code : le champ 23 ne porte Azur qu'une fois vue, la ligne est fabriquée ; forme d'avant :
+  // la ligne d'Azur cherchée au champ 23 de la première trame, « assert.ok(azur > 0, 'Azur au champ 23') », qui échouait)
   const v2 = copie(t);
-  let azur = 0;
-  for (let r = 0; r < SO_LIGNES; r++) if (v2.souches[r * SO_LARGEUR + SO_NUMERO] !== VIDE && v2.souches[r * SO_LARGEUR + SO_SOUCHE] === 2) azur = v2.souches[r * SO_LARGEUR + SO_NUMERO];
-  assert.ok(azur > 0, 'Azur au champ 23');
+  let libre = -1;
+  for (let r = 0; r < SO_LIGNES && libre < 0; r++) if (v2.souches[r * SO_LARGEUR + SO_NUMERO] === VIDE) libre = r;
+  const azur = 2;
+  v2.souches[libre * SO_LARGEUR + SO_NUMERO] = azur; v2.souches[libre * SO_LARGEUR + SO_SOUCHE] = SOUCHE_AZUR;
   for (let i = 0; i < v2.N; i++) if (v2.proprio[i] === 0) { v2.proprio[i] = azur; break; }
   const R2 = creerRencontresJ4({ vues: 0, lieu: 'noir', notions: noir().notions });
   R2.trame(v2, 0, null);
