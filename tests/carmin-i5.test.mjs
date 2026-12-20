@@ -149,6 +149,9 @@ test('I5-carmin (3) : la carte de fin de Carmin — une ligne par cause du lieu 
   for (const [cause, attendue] of [['stockInsuffisant', ligneIssue('carmin', 'stockInsuffisant')], ['colonieSousSeuil', ligneIssue('carmin', 'colonieSousSeuil')]]) {
     const c = carteFinLieuModele({ rang: R, cause, tic: 7200, pic: 0 });
     assert.ok(c.lignes.includes(attendue), JSON.stringify(c));
+    // (vu au banc, carmin-1400-g2-13-fin : la carte titrait « Fin datée », le repli d'ISSUES) un titre par cause du lieu
+    assert.notEqual(c.titre, 'Fin datée', `${cause} : un titre à lui`);
+    conforme(c.titre);
   }
   assert.equal(ligneIssue('carmin', 'coeurDepartMort'), null, 'pas de cœur de départ à Carmin');
 });
