@@ -36,7 +36,9 @@
 //   (17) D1, J4-61 (a) : les lecteurs du champ 60 (CM_MT, CM_SAT, CM_STOCK) et des colonnes 1 à 3 du champ 64 ;
 //   (18) m7 : la politique à l'écran décide dès la première trame (tic 1 200, départ pré-simulé), comme le Scripté ;
 //   (19) m7 : l'automate à l'écran (option premiereTrame, que la page et la sonde passent au Noir) l'observe et la décide
-//        (ajouté après le code de (18) : la sonde rejouée y décidait encore au tic 1 259, l'automate filtrant la trame).
+//        (ajouté après le code de (18) : la sonde rejouée y décidait encore au tic 1 259, l'automate filtrant la trame) ;
+//   (20) m7, garde : après la première trame, ni la politique ni l'automate ne décident hors des fins de pouls
+//        (mutations : `premiere` jamais remise à faux, dans la politique ou dans l'automate).
 // Mutations ajoutées : M2 ; X1 (signe du terme y du cône) ; X4 (Azur avant les annonces de la trame) ; Azur avant le raid ;
 // X6 (natures non remises à −1) ; X7 (`let vu = 0`) ; la menace d'Azur qui ne lit pas le champ 23 ; l'ancre (a1, a2) prise
 // pour une case ; un lecteur du champ 60 ou 64 sur la mauvaise colonne ; la première trame non décidée.
@@ -507,4 +509,33 @@ test('(19) m7 : l\'automate à l\'écran décide sur la première trame avec pre
   };
   assert.deepEqual(banc(true), [1200], 'la première trame (tic 1 200) est observée et décidée');
   assert.deepEqual(banc(false), [], 'sans l\'option, comme avant : aux fins de pouls seulement');
+});
+
+test('(20) m7, garde : après la première trame, plus de décision hors des fins de pouls (politique et automate)', async () => {
+  const { creerPolitiqueEcran } = await import('../src/interface/automates/politiques-ecran.js');
+  const { observer } = await import('../src/interface/observer.js');
+  const { creerAutomateEcran } = await import('../src/interface/automates/ecran.js');
+  const { creerControle } = await import('../src/interface/controle.js');
+  const { creerCamera, redimensionner, poserBoite } = await import('../src/interface/camera.js');
+  const { disposition } = await import('../src/interface/hud.js');
+  const { P, t, avancerPartie, prendreTrame, rendreTrame } = await premiereTrame(1);
+  const v0 = copie(t);
+  rendreTrame(P, t.buffer);
+  const suivantes = [];
+  for (let k = 0; k < 3; k++) { avancerPartie(P, 1); for (let p = prendreTrame(P); p; p = prendreTrame(P)) { suivantes.push(creerLecteur().lire(p.buffer.slice(0))); rendreTrame(P, p.buffer); } }
+  assert.ok(suivantes.length >= 2 && suivantes.every(v => v.tic % 60 !== 59 && v.tic !== 0));
+  // la politique : la vue observée reste celle de la première trame
+  const pol = creerPolitiqueEcran('noir'), sortie = [];
+  assert.ok(pol.decider(observer(v0, { j2: true }), sortie) > 0);
+  for (const v of suivantes) assert.equal(pol.decider(observer(v, { j2: true }), sortie), 0, `tic ${v.tic}`);
+  assert.equal(pol.vue().tic, v0.tic, 'la politique n\'a observé que la première trame');
+  // l'automate : la première trame seule est observée
+  const lieu = noir(), notions = [...(lieu.notions ?? []), ...(lieu.aides ?? [])];
+  const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur, j2: true }), b = lieu.murs.boiteRonde;
+  redimensionner(camera, 823, 707, disposition(823, 707, { j2: true }).marges); poserBoite(camera, { cx: b.cx, cy: b.cy, rayon: b.rayon });
+  const controle = creerControle({ camera, soumettre: () => {}, notions, actes: lieu.actes ?? [] });
+  const tics = [];
+  const a = creerAutomateEcran({ controle, camera, graine: 1, notions, decider: (o, s) => { tics.push(o.tic); s.length = 0; return 0; }, parGestes: true, premiereTrame: true });
+  for (const v of [v0, ...suivantes]) { controle.trame(v); a.trame(v); }
+  assert.deepEqual(tics, [v0.tic]);
 });
