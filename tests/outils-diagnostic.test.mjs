@@ -2295,3 +2295,23 @@ test('fumée : tools/sondes/carmin-ecran-l34.mjs (lot L3, tâche 4) joue la poli
   assert.equal(noeud(['tools/sondes/carmin-ecran-l34.mjs', '--duree', '0']).status, 2);
   assert.equal(noeud(['tools/sondes/carmin-ecran-l34.mjs', '--options', '{non']).status, 2);
 });
+
+// Décision 145 (b) du J3 (lot L3, tâche 5), décisions 78 (f) et 86 (j) : tools/sondes/raids-carmin-l35.mjs, le bilan des
+// raids de Carmin sur une plage de graines (la part des décisions qui échouent sur les jetons, les raids annoncés), joué
+// par sonder() de carmin-l33.mjs. Fumée : la graine 1 jusqu'au tic 3 700 (les décisions des tics 3 602 à 3 692) ; les
+// raisons somment aux décisions ; les comptes sont ceux de sonder() ; une option fausse rend le code 2.
+test('fumée : tools/sondes/raids-carmin-l35.mjs (décision 145 b) somme les raisons du raid de sonder() sur une plage de graines', { timeout: 300000 }, async () => {
+  const B = await import(pathToFileURL(join(RACINE, 'tools/sondes/raids-carmin-l35.mjs')).href);
+  const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
+  const r = B.bilanRaids({ a: 1, b: 1, duree: 3700 }), s = S.sonder({ graine: 1, duree: 3700 });
+  assert.equal(r.graines.length, 1);
+  assert.equal(r.decisions, s.raid.verifications);
+  assert.equal(r.decisions, 10, 'les décisions des tics 3 602 à 3 692');
+  assert.equal(Object.values(r.raisons).reduce((x, y) => x + y, 0), r.decisions, 'les raisons somment aux décisions');
+  assert.deepEqual(r.raisons, s.raid.raisons);
+  assert.equal(r.jetons, s.raid.raisons.jetons ?? 0);
+  assert.equal(r.partJetons, r.jetons / r.decisions);
+  assert.deepEqual([r.annonces, r.parties], [s.raid.annonces.length, s.raid.annonces.length > 0 ? 1 : 0]);
+  assert.equal(noeud(['tools/sondes/raids-carmin-l35.mjs', '--inconnue']).status, 2);
+  assert.equal(noeud(['tools/sondes/raids-carmin-l35.mjs', '--graines=3-1']).status, 2);
+});
