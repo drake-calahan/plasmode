@@ -24,6 +24,20 @@
 // liste comptée à n ; l'odeur lue aux bits 0 à 3 ; la ligne d'Éveil gardée ; la menace d'Azur ôtée ; le voile posé sur
 // une cellule révélée ; l'odeur en or ; le cône à cos 0,5 ; l'état étiolé lu actif ; la bulle de l'Œil sans l'événement ;
 // la vue observée sans le champ 61.
+// (Corrections après la contre-épreuve, docs/v2/j4/contre-l11-5.md ; essais ajoutés, aucun d'avant changé)
+//   (10) m1 : les colonnes 4 et 5 du champ 44 quand vus ≠ reliées (la mutation M2 survivait : (1) les comparait à
+//        vus = reliées = 0) ;
+//   (11) m2, X1 : le cône sur 200 positions tirées, directions quelconques (J4-63 c ; (6) n'avait que d = (1, 0)) ;
+//   (12) m2, X4 : l'ordre du panneau Menace : annonce de la trame, scalpel daté, raid, puis Azur dans le noir, puis Vigilance ;
+//   (13) m2, X6 : la vue observée remet à −1 les natures des gisements non vus, à chaque lecture ;
+//   (14) m2, X7 : le bit de l'Œil des vues sauvées est gardé : plus de bulle de l'Œil (J4-62 d) ;
+//   (15) m3 : la Menace d'Azur suit Azur au champ 23 (vivante, morte, vue puis disparue), au Noir seulement ;
+//   (16) m4 : la bulle de l'Œil ancrée sur le site a1 (champ 41) ou le gisement a2 (champ 7) de l'événement 100 ;
+//   (17) D1, J4-61 (a) : les lecteurs du champ 60 (CM_MT, CM_SAT, CM_STOCK) et des colonnes 1 à 3 du champ 64 ;
+//   (18) m7 : la politique à l'écran décide dès la première trame (tic 1 200, départ pré-simulé), comme le Scripté.
+// Mutations ajoutées : M2 ; X1 (signe du terme y du cône) ; X4 (Azur avant les annonces de la trame) ; Azur avant le raid ;
+// X6 (natures non remises à −1) ; X7 (`let vu = 0`) ; la menace d'Azur qui ne lit pas le champ 23 ; l'ancre (a1, a2) prise
+// pour une case ; un lecteur du champ 60 ou 64 sur la mauvaise colonne ; la première trame non décidée.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,6 +45,8 @@ import {
   creerLecteur, OA_TYPE, OA_PROGRES, OA_SEUIL, OA_FIN, GJ_LARGEUR, GJ_NATURE, GI_NUMERO, GI_LARGEUR, GI_LIGNES, MJ_ODEUR,
   SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_LARGEUR, EV_TYPE, EV_LARGEUR, ETATS_SITE, EVENEMENTS,
   SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, SOUCHE_AZUR, VIDE,
+  EV_A1, EV_A2, GI_X, GI_Y, SO_ETAT, SO_VIVANT, GENRES_ANNONCE, GENRES_INTENTION, CM_MT, CM_SAT, CM_STOCK, CM_LARGEUR,
+  GJ_ODORAT, GJ_EXTRACTIBLE, GJ_PLAFOND,
 } from '../src/interface/lecteur-trame.js';
 
 const racine = new URL('../', import.meta.url);
@@ -273,4 +289,198 @@ test('(9) la politique à l\'écran du Noir : observer, vue observée, mêmes d�
   assert.ok(n > 0, 'des commandes');
   for (const c of sortie) assert.ok(COMMANDES_NOIR.includes(c.type));
   assert.deepEqual(sortie, attendu, 'mêmes commandes que le Scripté');
+});
+
+// ——— Corrections après la contre-épreuve (docs/v2/j4/contre-l11-5.md) ———
+
+test('(10) m1 : les colonnes 4 et 5 du champ 44 portent vus et reliées, quand ils diffèrent', async () => {
+  const { colonnesObjectifActes34 } = await import('../src/logique/lieux/objectifs-actes34.js');
+  const L = { objectif: { type: 'revele', n: 6, gisements: [0, 1, 2, 3, 4, 5, 6, 7], calcites: [8, 9] },
+    etatObjectif: { progres: 512, tenus: 20, vus: 5, reliees: 1 }, fin: 7200 };
+  const sortie = new Float64Array(8);
+  colonnesObjectifActes34(L, 20, sortie, 0);
+  assert.deepEqual(Array.from(sortie), [20, 512, 20, 6, 5, 1, 802, 7200]);
+  // et lus tels quels à l'écran
+  const { objectifActes34De } = await EJ();
+  const { t } = await premiereTrame(1);
+  const vue = copie(t);
+  for (let k = 0; k < 8; k++) vue.objectifActe[k] = sortie[k];
+  const o = objectifActes34De(vue);
+  assert.equal(o.vus, 5); assert.equal(o.reliees, 1);
+});
+
+// un tirage déterministe (LCG de Park et Miller)
+function tirage(graine) {
+  let s = graine >>> 0 || 1;
+  return () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+}
+
+test('(11) m2, X1 : le cône de l\'Œil sur 200 positions tirées, directions quelconques (J4-63 c)', async () => {
+  const { dansCone, RAYON_OEIL, COS_OEIL } = await EJ();
+  const t = tirage(1);
+  let dedans = 0, dehors = 0, horsAxe = 0;
+  for (let k = 0; k < 200; k++) {
+    const ox = 20 + Math.floor(60 * t()), oy = 20 + Math.floor(60 * t()), a = 2 * Math.PI * t(), l = 0.5 + 3 * t();
+    const dx = l * Math.cos(a), dy = l * Math.sin(a);
+    const vx = ox + Math.round(60 * t() - 30), vy = oy + Math.round(60 * t() - 30);
+    // le calcul du § 3.12.2 : distance au plus 125 unités (25 cellules) et (v − o)·d ≥ 0,7·|v − o|·|d|
+    const ax = vx - ox, ay = vy - oy, n = Math.hypot(ax, ay);
+    const attendu = n <= 25 && (n === 0 || ax * dx + ay * dy >= 0.7 * n * Math.hypot(dx, dy));
+    assert.equal(dansCone(ox, oy, dx, dy, vx, vy), attendu, `tirage ${k} : o (${ox}, ${oy}), d (${dx.toFixed(3)}, ${dy.toFixed(3)}), v (${vx}, ${vy})`);
+    if (attendu) dedans++; else dehors++;
+    if (Math.abs(ay * dy) > 1) horsAxe++;
+  }
+  assert.equal(RAYON_OEIL, 25); assert.equal(COS_OEIL, 0.7);
+  assert.ok(dedans >= 20 && dehors >= 20, `des deux côtés (${dedans} dedans, ${dehors} dehors)`);
+  assert.ok(horsAxe >= 100, 'le terme y compte');
+});
+
+test('(12) m2, X4 : l\'ordre du panneau Menace au Noir (trame, scalpel daté, raid, Azur, Vigilance)', async () => {
+  const { ecranDuLieu } = await import('../src/jeu/page.js');
+  const { marqueurMenace } = await import('../src/interface/hud.js');
+  const { vueRivale } = await import('./aides/rivale-acte2.mjs');
+  const { t } = await premiereTrame(1);
+  // une annonce de la trame (le prélèvement, champ 26) passe avant Azur
+  const v1 = copie(t);
+  v1.annonces.fill(0);
+  v1.annonces[0] = GENRES_ANNONCE.prelevement; v1.annonces[1] = v1.tic; v1.annonces[2] = v1.tic + 300; v1.annonces[3] = v1.tic + 300; v1.annonces[11] = 0;
+  assert.equal(marqueurMenace(v1, ecranDuLieu(noir()).menaces)?.genre, 'scalpel', 'l\'annonce de la trame d\'abord');
+  // un scalpel daté (avant son annonce) passe avant Azur
+  const v2 = copie(t), datees = [{ genre: 'scalpel', annonce: v2.tic + 100, effet: v2.tic + 400 }, ...ecranDuLieu(noir()).menaces];
+  assert.equal(marqueurMenace(v2, datees)?.genre, 'scalpel', 'le scalpel daté ensuite');
+  // le raid d'une rivale (épingle de genre raid, champ 24) passe avant Azur
+  const raid = vueRivale({ intentions: [[2, GENRES_INTENTION.raid, 7, 2, 1, 780]] });
+  assert.equal(marqueurMenace(raid, ecranDuLieu(noir()).menaces)?.genre, 'raid', 'un raid daté passe avant la menace d\'Azur');
+  // Azur passe avant la Vigilance
+  const v3 = copie(t);
+  v3.observateur[7] = 3;
+  assert.equal(marqueurMenace(v3, ecranDuLieu(noir()).menaces)?.genre, 'azur', 'Azur avant la Vigilance');
+  assert.equal(marqueurMenace(v3)?.genre, 'vigilance', 'sans Azur, la Vigilance');
+});
+
+test('(13) m2, X6 : la vue observée remet les natures des gisements non vus à −1, à chaque lecture', async () => {
+  const { observer } = await import('../src/interface/observer.js');
+  const { creerVueObservee } = await import('../src/interface/automates/vue-observee.js');
+  const { t } = await premiereTrame(1);
+  const vue = copie(t), o = observer(vue, { j2: true });
+  const vus = new Set(o.actes34.natures.map(n => n.numero)), VO = creerVueObservee();
+  let v = VO.lire(o);
+  for (let g = 0; g < 32; g++) if (!vus.has(g)) assert.equal(v.gisementsJ4[g * GJ_LARGEUR + GJ_NATURE], -1, `gisement ${g} non vu : −1`);
+  // un gisement vu à une lecture, plus vu à la suivante : −1 de nouveau
+  const autre = [...Array(32).keys()].find(g => !vus.has(g));
+  v = VO.lire({ ...o, actes34: { ...o.actes34, natures: [...o.actes34.natures, { numero: autre, nature: 1 }] } });
+  assert.equal(v.gisementsJ4[autre * GJ_LARGEUR + GJ_NATURE], 1);
+  v = VO.lire(o);
+  assert.equal(v.gisementsJ4[autre * GJ_LARGEUR + GJ_NATURE], -1, 'remis à −1');
+});
+
+test('(14) m2, X7 : le bit de l\'Œil des vues sauvées est gardé (une seule bulle par sauvegarde, J4-62 d)', async () => {
+  const { creerRencontresJ4, BULLES_J4 } = await RJ();
+  const { t } = await premiereTrame(1);
+  const vue = copie(t), bit = 1 << BULLES_J4.indexOf('oeil');
+  vue.evenements[EV_TYPE] = 100; vue.evenements[EV_A1] = 0; vue.evenements[EV_A2] = 0;
+  const R = creerRencontresJ4({ vues: bit, lieu: 'noir', notions: noir().notions });
+  assert.ok((R.vues() & bit) !== 0, 'le bit sauvé est rendu');
+  R.trame(vue, 1, null);
+  for (let k = 0; k < 12; k++) { R.avancer(2 + 11 * (k + 1)); assert.ok(R.bulle() === null || R.bulle().id !== 'oeil', 'pas de seconde bulle de l\'Œil'); }
+  R.trame(vue, 200, null);
+  assert.ok(R.bulle() === null || R.bulle().id !== 'oeil');
+  assert.ok((R.vues() & bit) !== 0);
+});
+
+// la ligne d'Azur au champ 23 d'une copie, d'état `etat` (bits SO_*)
+function poserAzur(v, etat) {
+  let r = 0;
+  while (r < SO_LIGNES && v.souches[r * SO_LARGEUR + SO_NUMERO] !== VIDE && v.souches[r * SO_LARGEUR + SO_SOUCHE] !== SOUCHE_AZUR) r++;
+  v.souches[r * SO_LARGEUR + SO_NUMERO] = 2; v.souches[r * SO_LARGEUR + SO_SOUCHE] = SOUCHE_AZUR; v.souches[r * SO_LARGEUR + SO_ETAT] = etat;
+}
+
+test('(15) m3 : la Menace « Azur dans le noir » suit Azur au champ 23, et n\'est posée qu\'au Noir', async () => {
+  const { ecranDuLieu } = await import('../src/jeu/page.js');
+  const { marqueurMenace } = await import('../src/interface/hud.js');
+  const { t } = await premiereTrame(1);
+  const jamais = copie(t);
+  // jamais vue (sa ligne du champ 23 vide, comme à la première trame) : la menace
+  assert.equal(marqueurMenace(jamais, ecranDuLieu(noir()).menaces)?.genre, 'azur', 'Azur jamais vue');
+  const vivante = copie(t); poserAzur(vivante, SO_VIVANT);
+  assert.equal(marqueurMenace(vivante, ecranDuLieu(noir()).menaces)?.genre, 'azur', 'Azur vue vivante');
+  // morte au champ 23 (sa ligne sans SO_VIVANT) : plus de menace
+  const morte = copie(t); poserAzur(morte, 0);
+  assert.equal(marqueurMenace(morte, ecranDuLieu(noir()).menaces), null, 'Azur morte');
+  // dévorée : vue vivante, puis sa ligne vide (dévorer retire toutes ses cellules ; repereAzur, décision 138 b) : plus de
+  // menace sur le même écran du lieu
+  const e = ecranDuLieu(noir());
+  assert.equal(marqueurMenace(vivante, e.menaces)?.genre, 'azur');
+  assert.equal(marqueurMenace(jamais, e.menaces), null, 'Azur vue, puis disparue');
+  // au Noir seulement : un lieu d'acte III qui n'est pas dans le noir (sans `vue`) n'a pas cette menace
+  const clair = noir(); delete clair.vue;
+  assert.ok(!ecranDuLieu(clair).menaces.some(m => m.genre === 'azur'), 'pas dans le noir : pas d\'Azur dans le noir');
+});
+
+test('(16) m4 : la bulle de l\'Œil ancrée sur le site (a1, champ 41) ou le gisement (a2, champ 7) de l\'événement 100', async () => {
+  const { creerRencontresJ4 } = await RJ();
+  const { t } = await premiereTrame(1);
+  const montrer = vue => {
+    const R = creerRencontresJ4({ vues: 0, lieu: 'noir', notions: noir().notions });
+    R.trame(vue, 1, null);
+    for (let k = 0; k < 8 && (R.bulle() === null || R.bulle().id !== 'oeil'); k++) R.avancer(2 + 11 * (k + 1));
+    assert.equal(R.bulle()?.id, 'oeil');
+    return R.bulle().ancre;
+  };
+  const v = copie(t);
+  let r = 0;
+  while (v.gisements[r * GI_LARGEUR + GI_NUMERO] === VIDE || v.gisements[r * GI_LARGEUR + GI_NUMERO] < 0) r++;
+  const g = v.gisements[r * GI_LARGEUR + GI_NUMERO], gx = v.gisements[r * GI_LARGEUR + GI_X], gy = v.gisements[r * GI_LARGEUR + GI_Y];
+  // le site a1 est un Œil (ligne 3 du champ 41) : l'ancre est l'Œil
+  const v1 = copie(t);
+  const G = v1.sitesOrgane, b = 3 * SG_LARGEUR;
+  G[b + SG_PISTE] = 1; G[b + SG_TYPE] = 1; G[b + SG_X] = 40; G[b + SG_Y] = 41; G[b + SG_MATURITE] = 10; G[b + SG_VOCATION] = 7; G[b + SG_ETAT] = ETATS_SITE.actif;
+  v1.evenements[EV_TYPE] = 100; v1.evenements[EV_A1] = 3; v1.evenements[EV_A2] = g;
+  const a1 = montrer(v1);
+  assert.deepEqual({ genre: a1.genre, x: a1.x, y: a1.y }, { genre: 'monde', x: 40, y: 41 }, 'sur l\'Œil');
+  // le site a1 ne se lit pas : l'ancre est le gisement a2, à sa place du champ 7 (pas la case (a1, a2))
+  const v2 = copie(t);
+  v2.evenements[EV_TYPE] = 100; v2.evenements[EV_A1] = 5; v2.evenements[EV_A2] = g;
+  const a2 = montrer(v2);
+  assert.deepEqual({ genre: a2.genre, x: a2.x, y: a2.y }, { genre: 'monde', x: gx, y: gy }, `sur le gisement ${g}`);
+});
+
+test('(17) D1, J4-61 (a) : les lecteurs du champ 60 et des colonnes 1 à 3 du champ 64', async () => {
+  const { cellulesMDe, gisementJ4De } = await EJ();
+  const { t } = await premiereTrame(1);
+  const vue = copie(t), i = 1234;
+  vue.cellulesM[i * CM_LARGEUR + CM_MT] = 1.5; vue.cellulesM[i * CM_LARGEUR + CM_SAT] = 0.25; vue.cellulesM[i * CM_LARGEUR + CM_STOCK] = 4;
+  assert.deepEqual(cellulesMDe(vue, i), { mt: 1.5, satisfaction: 0.25, stock: 4 });
+  const g = 9, b = g * GJ_LARGEUR;
+  vue.gisementsJ4[b + GJ_NATURE] = 1; vue.gisementsJ4[b + GJ_ODORAT] = 25; vue.gisementsJ4[b + GJ_EXTRACTIBLE] = 1; vue.gisementsJ4[b + GJ_PLAFOND] = 120;
+  assert.deepEqual(gisementJ4De(vue, g), { nature: 1, odorat: 2.5, extractible: true, plafond: 120 / 6000 });
+  vue.gisementsJ4[b + GJ_EXTRACTIBLE] = 0; vue.gisementsJ4[b + GJ_PLAFOND] = 0;
+  assert.deepEqual(gisementJ4De(vue, g), { nature: 1, odorat: 2.5, extractible: false, plafond: 0 });
+  vue.gisementsJ4[b + GJ_NATURE] = -1;
+  assert.equal(gisementJ4De(vue, g), null, 'une ligne vide');
+  assert.equal(gisementJ4De(vue, 32), null, 'hors des lignes');
+  assert.equal(cellulesMDe(vue, vue.N), null, 'hors de la maille');
+});
+
+test('(18) m7 : la politique à l\'écran du Noir décide dès la première trame (départ pré-simulé), comme le Scripté', async () => {
+  const { creerPolitiqueEcran } = await import('../src/interface/automates/politiques-ecran.js');
+  const { observer } = await import('../src/interface/observer.js');
+  const { politiqueNoir, creerMemoireNoir } = await import('../src/interface/automates/politique-noir.js');
+  const { distancesCorps } = await import('../src/interface/vue-ecran.js');
+  const { P, t, avancerPartie, prendreTrame, rendreTrame } = await premiereTrame(1);
+  const vue = copie(t);
+  assert.equal(vue.tic % 60 === 59 || vue.tic === 0, false, `la première trame (tic ${vue.tic}) n'est pas une fin de pouls`);
+  const pol = creerPolitiqueEcran('noir'), sortie = [];
+  const n = pol.decider(observer(vue, { j2: true }), sortie);
+  const brute = copie(t), attendu = [];
+  politiqueNoir(brute, distancesCorps(brute, new Int32Array(brute.N)), attendu, creerMemoireNoir());
+  assert.ok(attendu.length > 0, 'le Scripté décide sur sa première trame');
+  assert.equal(n, attendu.length);
+  assert.deepEqual(sortie, attendu, 'mêmes commandes que le Scripté sur la première trame');
+  // la trame suivante (hors fin de pouls) : rien
+  rendreTrame(P, t.buffer); avancerPartie(P, 1);
+  let suivante = null;
+  for (let p = prendreTrame(P); p; p = prendreTrame(P)) { if (suivante === null) suivante = creerLecteur().lire(p.buffer.slice(0)); rendreTrame(P, p.buffer); }
+  assert.ok(suivante !== null && suivante.tic % 60 !== 59);
+  assert.equal(pol.decider(observer(suivante, { j2: true }), sortie), 0, 'ensuite, aux fins de pouls seulement');
 });
