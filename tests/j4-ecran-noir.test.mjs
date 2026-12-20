@@ -34,7 +34,9 @@
 //   (15) m3 : la Menace d'Azur suit Azur au champ 23 (vivante, morte, vue puis disparue), au Noir seulement ;
 //   (16) m4 : la bulle de l'Œil ancrée sur le site a1 (champ 41) ou le gisement a2 (champ 7) de l'événement 100 ;
 //   (17) D1, J4-61 (a) : les lecteurs du champ 60 (CM_MT, CM_SAT, CM_STOCK) et des colonnes 1 à 3 du champ 64 ;
-//   (18) m7 : la politique à l'écran décide dès la première trame (tic 1 200, départ pré-simulé), comme le Scripté.
+//   (18) m7 : la politique à l'écran décide dès la première trame (tic 1 200, départ pré-simulé), comme le Scripté ;
+//   (19) m7 : l'automate à l'écran (option premiereTrame, que la page et la sonde passent au Noir) l'observe et la décide
+//        (ajouté après le code de (18) : la sonde rejouée y décidait encore au tic 1 259, l'automate filtrant la trame).
 // Mutations ajoutées : M2 ; X1 (signe du terme y du cône) ; X4 (Azur avant les annonces de la trame) ; Azur avant le raid ;
 // X6 (natures non remises à −1) ; X7 (`let vu = 0`) ; la menace d'Azur qui ne lit pas le champ 23 ; l'ancre (a1, a2) prise
 // pour une case ; un lecteur du champ 60 ou 64 sur la mauvaise colonne ; la première trame non décidée.
@@ -483,4 +485,26 @@ test('(18) m7 : la politique à l\'écran du Noir décide dès la première tram
   for (let p = prendreTrame(P); p; p = prendreTrame(P)) { if (suivante === null) suivante = creerLecteur().lire(p.buffer.slice(0)); rendreTrame(P, p.buffer); }
   assert.ok(suivante !== null && suivante.tic % 60 !== 59);
   assert.equal(pol.decider(observer(suivante, { j2: true }), sortie), 0, 'ensuite, aux fins de pouls seulement');
+});
+
+test('(19) m7 : l\'automate à l\'écran décide sur la première trame avec premiereTrame (la page et la sonde au Noir)', async () => {
+  const { creerAutomateEcran } = await import('../src/interface/automates/ecran.js');
+  const { creerControle } = await import('../src/interface/controle.js');
+  const { creerCamera, redimensionner, poserBoite } = await import('../src/interface/camera.js');
+  const { disposition } = await import('../src/interface/hud.js');
+  const { t } = await premiereTrame(1);
+  const lieu = noir(), notions = [...(lieu.notions ?? []), ...(lieu.aides ?? [])];
+  const banc = premiere => {
+    const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur, j2: true }), b = lieu.murs.boiteRonde;
+    redimensionner(camera, 823, 707, disposition(823, 707, { j2: true }).marges); poserBoite(camera, { cx: b.cx, cy: b.cy, rayon: b.rayon });
+    const controle = creerControle({ camera, soumettre: () => {}, notions, actes: lieu.actes ?? [] });
+    const tics = [];
+    const decider = (o, s) => { tics.push(o.tic); s.length = 0; return 0; };
+    const a = creerAutomateEcran({ controle, camera, graine: 1, notions, decider, parGestes: true, ...(premiere ? { premiereTrame: true } : {}) });
+    const vue = copie(t);
+    controle.trame(vue); a.trame(vue);
+    return tics;
+  };
+  assert.deepEqual(banc(true), [1200], 'la première trame (tic 1 200) est observée et décidée');
+  assert.deepEqual(banc(false), [], 'sans l\'option, comme avant : aux fins de pouls seulement');
 });
