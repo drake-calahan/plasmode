@@ -282,6 +282,9 @@ test('I5-carmin (7) : 144 (c) — les bulles de première rencontre de Carmin : 
   r2.trame(creerLecteur().lire(fabriquerTrame({ carte: carte2, tic: 10, j2: { souches: [[2, 3, 1]] } })), 1, {});
   assert.equal(r2.bulle()?.id, 'carmin');
   assert.match(r2.bulle().texte, /raid/);
+  // (vu au banc, carmin-1400-g26-07-bulle-carmin : Carmin, organisme 2, est peinte de la couleur de la souche 2 de
+  // l'écran, le bleu d'Azur ; « la rivale rouge » trompait) la bulle ne nomme pas de couleur
+  assert.doesNotMatch(r2.bulle().texte, /rouge|bleu|vert/i);
   conforme(`${r2.bulle().titre}\n${r2.bulle().texte}`);
   // le raid annoncé (raidAnnonce : a2 la cellule du pont, a3 tEffet) : la bulle du raid, sur le pont
   const r3 = creerRencontres({ vues: 0, lieu: 'carmin', notions: NOTIONS });
