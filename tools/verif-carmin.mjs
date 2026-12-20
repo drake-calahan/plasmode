@@ -19,6 +19,8 @@
 //   pillerPartout        le Scripté, option cran 2 (Piller sur chaque colonie tenue, sauf sous antibiotique : étape 7) ; une
 //                        approche du contournement « Piller partout (Glouton) » du § 3.1, qui n'est pas le Glouton (lot R10,
 //                        absent) : publiée, sans verdict (lot L3, tâche 3) ;
+//   c1, b1, b1SansCiterne, c1b1   (décision 145 e) le Scripté, options secondeCiterne, pillerSeul, pillerSeul et
+//                        sansCiterne, secondeCiterne et pillerSeul : publiées, la règle de choix les juge (lot-l3-5.md) ;
 //   naif, aleatoire, inerte   les automates du J2 (src/jeu/automates/), sans changement : J3-70 ;
 //   expert, novice            l'expert à l'horizon 10 et 1 (publiés, sans verdict ici : J3-76 et J3-77 sont des batteries).
 // Le Scripté vient de la tâche 2 du lot L3 (src/interface/automates/politique-carmin.js, connu de
@@ -172,6 +174,12 @@ export const VARIANTES = Object.freeze({
   sansCiterne: { automate: 'scripte', options: { sansCiterne: true } },
   cueillirSansCiterne: { automate: 'scripte', options: { cran: 0, sansCiterne: true } },
   pillerPartout: { automate: 'scripte', options: { cran: 2 } },
+  // (décision 145 e du J3, lot L3, tâche 5) les variantes de la règle de choix : c1 (seconde Citerne), b1 (Piller sur une
+  // colonie tenue seul), b1 sans Citerne, et c1 + b1 ; c1 sans Citerne est sansCiterne
+  c1: { automate: 'scripte', options: { secondeCiterne: true } },
+  b1: { automate: 'scripte', options: { pillerSeul: true } },
+  b1SansCiterne: { automate: 'scripte', options: { pillerSeul: true, sansCiterne: true } },
+  c1b1: { automate: 'scripte', options: { secondeCiterne: true, pillerSeul: true } },
   naif: { automate: 'naif' }, aleatoire: { automate: 'aleatoire' }, inerte: { automate: 'inerte' },
   expert: { automate: 'expert', horizon: 10 }, novice: { automate: 'expert', horizon: 1 },
 });
