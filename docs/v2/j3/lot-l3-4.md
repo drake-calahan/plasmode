@@ -86,7 +86,9 @@ carte « à suivre » tant que La fièvre manque ; aucun rang ne saute un lieu n
 `nice -n 19 node --test --test-name-pattern="Carmin|L3-4|livré ou non|144|l34"` sur les six fichiers touchés : 16 essais,
 6 passent (des essais plus anciens dont le nom porte « Carmin »), 10 échouent : L3-4 (J3-81 b), J3-90 Carmin, vue observée
 41/38 et 24, J3-81 (a) « livré ou non » (« LIEUX_ECRAN_ACTE2 : dedale »), J3-100 (L3-4), 144 (d) page et écran, fumées
-des deux sondes (absentes). Sur 1c84458 : 19 essais du même motif, 19 passent.
+des deux sondes (absentes). Sur 1c84458 : 16 essais du même motif, 16 passent (le rapport disait 19 sur 19 : c'est le
+compte du même motif sans casse, `--test-name-pattern="/Carmin|L3-4|livré ou non|144|l34/i"` ; m1 de contre-l3-4.md,
+§ 10.4).
 
 ## 2. Les critères
 
@@ -176,7 +178,7 @@ Dans `controle.js`, un geste sur une épingle fait un Appel tant qu'un jeton est
 | Quoi | Valeur | Commande |
 |---|---|---|
 | Essais d'abord sur le code d'avant | 10 échecs sur 16 | `nice -n 19 node --test --test-name-pattern="Carmin\|L3-4\|livré ou non\|144\|l34"` (6 fichiers, § 1.6) |
-| Les mêmes sur le code | 19 sur 19 | idem, à 1c84458 |
+| Les mêmes sur le code | 16 sur 16 (19 sur 19 au motif sans casse, `/…/i` : m1, § 10.4) | idem, à 1c84458 |
 | Ombre, graines 1 à 10 | 490 décisions, 0 écart | `nice -n 19 node tools/sondes/carmin-ecran-l34.mjs --graines 1-5 --json` (et 6-10) |
 | Ombre, option cran 2, graine 1 | 15 décisions, 1 écart, le premier au tic 659 (la politique écran ajoute `{ retenue, gisement 7, cran 2 }` aux deux Appels du Scripté) | `nice -n 19 node tools/sondes/carmin-ecran-l34.mjs --graines 1-1 --options '{"cran":2}' --json` (23,3 s réel) ; le détail du tic par un script jetable |
 | Écran par gestes, graines 1 à 10 | 0 gagnée, 0 directe, 0 refus notion, Retenue 17/17, manquées remplacer 65, appeler 3, rendre 1 | idem (112,3 s + 116,1 s de calcul) |
@@ -240,3 +242,118 @@ Heures-cœur : aucune poussée vers `essais/**` ni `batteries/**`, 0 run, 0 heur
   ok, aucune violation ; `--registre` : ok, 114 critères) ; `batteries/budget.md`, ligne « L3 (tâche 4) », 0 run,
   0 heure-cœur au plafond. Au conteneur, hors plafond : sonde 228 s de calcul, mutations ≈ 103 s, deux suites complètes
   (3 581 s de bout en bout, deux processus), soit ≈ 2,1 heures-cœur au plus, sous charge.
+
+## 10. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j3/contre-l3-4.md` (commit 92f3e0c), verdict « non tenu » : M1 (majeur), m1 à m3 (mineurs).
+Chaque défaut est rejoué ici, puis corrigé ou porté au directeur. Aucune donnée de lieu, aucune règle de la logique, aucun
+Scripté ni aucune décision de la politique écran ne change. Durées **sous charge** (4 cœurs partagés avec la file du J4,
+`nice -n 19`, au plus deux processus lourds). Copie jetable : `/home/user/wt-l34c` (`git worktree add --detach`), retirée
+à la fin ; script de mesure hors dépôt, au scratchpad.
+
+### 10.1 M1 (majeur) : l'essai « J3-90, Carmin » ne pouvait pas échouer sur le champ 38. Reproduit, corrigé (essai), exception nommée au directeur
+
+Reproduction (script hors dépôt `lecture38.mjs` : `jouerScripte('carmin', { graine: 1, duree: 7220 })`, la vue du Scripté
+enveloppée d'un Proxy qui note les tics où la clé `retenue` est lue, et si `observer(vue, { j2: true }).acte2.feuille
+.gisement` est non nul ; 13,0 s réel) :
+
+```
+{"graine":1,"ticsOuRetenueLue":98,"dontFeuilleGisementOuverte":0,"decisions":38,"premier":659,"dernier":6479,…}
+```
+
+Le défaut est réel : `cle()` (tests/donnees-lus.test.mjs) ne gardait que la clé « acte2 » du chemin `acte2.feuille
+.gisement` de la ligne `retenue` (grandeurs-affichees.js, condition « feuille du gisement »), toujours présente. Le cahier
+(partie 5, J3-90 : « chaque champ lu au tic t doit figurer dans `observer(vue, écran)` de ce tic, sous une lentille ou une
+feuille ouverte à cet ancrage. **Seuil** : aucun champ lu hors de l'écran ») et la partie 5 § 5.2 (« Une grandeur qu'un
+Scripté lit et que la table n'a pas fait échouer J3-81 (partie 4) et J3-90 (cette partie) : il faut soit l'afficher
+(lot I), soit l'ôter du Scripté (lot L) ») veulent un échec. Le choix entre ces deux voies est une décision du directeur
+(D2, § 7) : je ne l'ai pas prise. La correction rend l'échec visible et borne l'attente :
+
+- **Essais d'abord** (482b1d9, tests/ seuls) :
+  - les deux essais J3-90 (Le dédale et Carmin) cherchent la grandeur au **chemin entier** de sa ligne (`valeurDe`) ;
+    la forme d'avant est citée en commentaire. Le dédale passe ainsi : ses champs sont montrés sans condition ;
+  - « J3-90, Carmin » (titre inchangé) relève les champs lus hors de l'écran (grandeur nulle ou absente au chemin entier
+    d'`observer()` du même tic) ; il échoue pour tout champ hors de l'écran que `LU_HORS_ECRAN` ne nomme pas, et pour
+    toute entrée de `LU_HORS_ECRAN` qui n'est plus lue hors de l'écran (l'exception se retire quand D2 est tranché) ;
+  - essai neuf « J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — … » : `LU_HORS_ECRAN` nomme le
+    seul champ 38, sa raison nomme D2 et le directeur ; le champ 38 est le seul lu hors de l'écran, à 98 tics (premier
+    659, dernier 6 479), compte de la mesure ci-dessus ;
+  - la partie de la graine 1 est jouée une fois pour les deux essais (`partieCarmin1`).
+
+  Vus échouer sur le code de 92f3e0c : `nice -n 19 node --test --test-concurrency=2 tests/donnees-lus.test.mjs` :
+  11 essais, 9 passent, 2 échouent :
+  - « J3-90, Carmin, graine 1 : … » : « le champ 38 est lu hors de l'écran à 98 tics (premier 659) : sa grandeur
+    (acte2.feuille.gisement) n'est pas dans observer() du même tic, et LU_HORS_ECRAN ne le nomme pas » ;
+  - « … exception D2 … » : « politique-carmin.js exporte LU_HORS_ECRAN, figée ».
+- **Code** (aec836d) : `export const LU_HORS_ECRAN` dans `src/interface/automates/politique-carmin.js`, une entrée
+  `{ champ: 38, nom: 'retenue', raison: 'Choix D2 de lot-l3-4.md : … ; au directeur (partie 5 § 5.2 : lot I ou lot L)' }`.
+  Rien d'autre ne change dans src/. Ensuite : 11 sur 11.
+
+**Ce que cela dit du critère.** La ligne J3-90 de Carmin **ne tient pas** son seuil : un champ (38) est lu hors de
+l'écran, à 98 tics de la graine 1. L'essai est vert parce que l'exception est nommée et comptée, en attente du directeur ;
+le registre (criteres.json, J3-90) l'écrit. Carmin n'est de toute façon pas livré (J3-64 0 sur 10).
+
+### 10.2 m2 (mineur) : la valeur du cran noté n'était pas vérifiée. Reproduit, corrigé (essai)
+
+Reproduction : dans la copie jetable, les essais de 92f3e0c (avant les miens) et X4 (`vo.noterRetenue(sortie[k].gisement,
+1)`) : `nice -n 19 node --test --test-name-pattern="vue observée\), Carmin|J3-90, Carmin" tests/donnees-lus.test.mjs`,
+3 essais, 3 passent : X4 survit, comme la contre-épreuve l'écrit. Essai neuf (482b1d9) « J3-90 (ombre), Carmin,
+option cran 0, graine 1 : la politique écran note le cran de la Retenue qu'elle décide (0), le lit au champ 38 de sa vue
+observée, et décide comme le Scripté » : jusqu'au tic 2 000, la Retenue de C1 est décidée au cran 0 (tic 659), le champ 38
+de la vue observée vaut 0 à chaque décision suivante, et l'ombre égale le Scripté (même option). Il passe sur le code (il
+ne demande pas de code neuf) ; dans la copie jetable :
+- sous X4 : échec, « le cran lu au champ 38 de la vue observée après le tic 659 », actual `[1]`, expected `[0]` ;
+- sous N1 (aucune note) : échec.
+
+### 10.3 Mutations
+
+`tools/sondes/mutations-l34.mjs` porte quatre mutations de plus (aec836d ; la fumée, n° « mutations-l34 » de
+tests/outils-diagnostic.test.mjs, attend leur liste : vue échouer à 482b1d9, « - 'N2', - 'H1', - 'H2', - 'R1' ») :
+
+| Id | Mutation | Échecs / essais |
+|---|---|---|
+| N2 | la politique écran note toujours le cran 1 (X4 de la contre-épreuve) | 1/1 |
+| H1 | `LU_HORS_ECRAN` vide (le champ 38 lu hors de l'écran sans être nommé) | 2/2 |
+| H2 | `LU_HORS_ECRAN` nomme les sites (champ 41) au lieu de la Retenue | 2/2 |
+| R1 | la ligne `retenue` de la table au chemin `acte2` (la faute que M1 laissait passer) | 2/2 |
+
+`( time nice -n 19 node tools/sondes/mutations-l34.mjs /home/user/wt-l34c --json )` sur une copie jetable d'aec836d :
+**21 sur 21 prises**, code 0, 2 min 33,5 s réel sous charge ; `git status --short` de la copie vide après la passe. Les 17
+d'avant restent prises (L1, L2 2/4 ; C1, P1, G1, F1, S1 à S4, A1 1/1 ; E1, V1 à V4, N1 1/2 : le motif « J3-90, Carmin »
+prend maintenant deux essais).
+
+### 10.4 m1 (mineur) : « 19 sur 19 » non reproduit. Reproduit, corrigé (texte)
+
+À 92f3e0c (avant mes commits), sur les six fichiers du § 1.6 :
+- `nice -n 19 node --test --test-concurrency=2 --test-name-pattern="Carmin|L3-4|livré ou non|144|l34" …` : 16 essais,
+  16 passent (40,5 s réel) : le compte de la contre-épreuve ;
+- le même motif sans casse, `--test-name-pattern="/Carmin|L3-4|livré ou non|144|l34/i"` : 19 essais, 19 passent. Les
+  trois de plus : « J3-81 (b), carmin : LU … », « décision 144 (d) : la carte « Fin de l'acte I » … » et « fumée :
+  tools/sondes/carmin-l33.mjs (lot L3, tâche 3) relève les conditions du raid … ».
+
+Le 19 du rapport était donc le compte du motif sans casse, avec la commande écrite sans `/…/i`. Le § 1.6 et le § 6 donnent
+maintenant 16 sur 16 pour la commande écrite, et nomment le motif qui rend 19.
+
+### 10.5 m3 (mineur) : D2, à garder au directeur. Reproduit ; rien ne change sans décision
+
+L'écart de l'option cran 2 est celui du § 7 (D2) et de la contre-épreuve. Avec M1, la chose est la même : la vue observée
+ne connaît le cran de la Retenue que par la feuille du gisement ouverte ou par la note de la politique. Je n'ai changé ni
+la vue observée ni le Scripté. D2 est reformulé au § 10.6.
+
+### 10.6 Au directeur
+
+- **D2 (reformulé, avec M1) — le cran de la Retenue lu hors de l'écran.** Mesuré : le Scripté de Carmin lit le champ 38 à
+  98 tics de la graine 1 (premier 659), la feuille du gisement n'est ouverte à aucun ; `LU_HORS_ECRAN` le nomme, et la
+  ligne J3-90 de Carmin ne tient pas son seuil tant que D2 n'est pas tranché. Les deux voies du § 5.2 de la partie 5 :
+  - (a) **l'afficher (lot I)** : le cran de chaque gisement tenu sous Retenue montré sans feuille (une puce ou un chiffre
+    sur le gisement), condition « toujours » dans la table et chemin neuf d'`observer()` ; la vue observée lit alors ce
+    chemin, la note de la politique et l'exception se retirent, et l'écart de l'option cran 2 disparaît (le cran de
+    départ se voit). Coût : un élément d'écran de plus, à juger à I5-carmin (décision 144 c) ;
+  - (b) **l'ôter du Scripté (lot L)** : le Scripté se souvient des crans qu'il a posés (sa mémoire), comme la politique
+    écran le fait déjà, et ne lit plus le champ 38. Le cran de départ n'étant pas montré, l'option `cran: 2` reposerait
+    une Retenue au cran de départ (par construction, le Scripté ferait ce que la politique écran fait au tic 659 sous
+    cette option ; non mesuré). Changement du Scripté : J3-64 et l'ablation de la Retenue (lot-l3-3.md) seraient à
+    remesurer.
+  Ma proposition : (a), parce que la Retenue est la notion neuve du lieu et que le joueur règle son cran sans le voir
+  hors de la feuille ; mais c'est un élément d'écran neuf, au directeur.
+- D1, D3 à D5 du § 7 restent tels qu'écrits.
