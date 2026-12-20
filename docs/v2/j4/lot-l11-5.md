@@ -387,4 +387,13 @@ la graine 9 le perd à son tour (5 581) : les parties changent toutes dès la pr
   jusqu'à la seconde contre-épreuve) ; `--codes` : ok, 10 tables.
 - `nice -n 19 npm run verifier` : « recalages : 1 lieu livré, 0 clé changée, toutes inscrites » ; « vérification : 248
   fichiers, syntaxe correcte ».
-- La suite complète se lit dans la CI de la poussée de ce commit (run « Vérification ») ; relevée dans le commit qui suit.
+- La suite complète, lue dans la CI de la poussée de 3f00889 (le commit du rapport) : run « Vérification » 50610841496,
+  événement push, job `verifier` 156166602552, conclusion `failure` (10:02 à 10:39 UTC, environ 37 min) ; lu par
+  `gh api repos/drake-calahan/plasmode/actions/runs?branch=j4`, puis `…/actions/runs/50610841496/jobs` et
+  `…/actions/jobs/156166602552/logs`. `npm run verifier` y dit « recalages : 1 lieu livré, 0 clé changée, toutes
+  inscrites » et « vérification : 248 fichiers, syntaxe correcte ». **2 644 essais, 2 638 passent, 6 échecs**, exactement
+  les six dettes nommées : 526 (coupe de tronc contournée), 527 (vraie boucle), 646 (exploration clairsemée), 648 et 649
+  (les deux famines du tiers lointain), 2449 (trésor à deux nutriments, base de non-régression prise à 05807ab) ; aucun
+  essai d'allocation R2 en échec. Les 20 essais de tests/j4-ecran-noir.test.mjs passent (ok 1057 à 1076). Avant
+  (12c749f, run 50607522078, job 156156141624) : 2 633 essais, 2 627 passent, les mêmes six échecs ; l'écart de 11 est
+  celui des essais (10) à (20).
