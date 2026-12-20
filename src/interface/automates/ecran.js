@@ -354,20 +354,21 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
         return false;
       }
       case 'remplacer': {
-        // (lot I5-carmin-b, décision 145 h, voie P2 du D1 de L3-4) un jeton libre : la feuille de l'épingle, [Remplacer], puis
-        // le toucher de la cible (le glisser y deviendrait un Appel) ; 3 essais. Sans jeton libre, la question, comme avant.
-        if (o.jetons.libres > 0) {
-          const p = o.epingles.find(q => q.numero === d.epingle);
-          if (!p) return false;
+        // (lot I5-carmin-b, décision 145 h, voie P2 du D1 de L3-4) la feuille de l'épingle, [Remplacer], puis le toucher de
+        // la cible (un glisser y deviendrait un Appel quand un jeton est libre) ; 3 essais. Sans jeton libre aussi : la
+        // question du glisser manquait la cible sur le corps (graine 6 de carmin-ecran-l34, 5 manqués à (20, 32) sous la
+        // première forme de ce lot, qui ne prenait la feuille qu'avec un jeton libre). Si la feuille ne s'ouvre pas, la
+        // question, comme avant.
+        const p = o.epingles.find(q => q.numero === d.epingle);
+        if (p) {
           const avant = controle.etat().remplacements;
           for (let k = 0; k < ESSAIS; k++) {
-            if (!ouvrirFeuille(p.x, p.y, f => f.genre === 'epingle' && f.numero === d.epingle)) return false;
-            if (!bouton('remplacerEpingle')) return false;
+            if (!ouvrirFeuille(p.x, p.y, f => f.genre === 'epingle' && f.numero === d.epingle) || !bouton('remplacerEpingle')) break;
             toucher(point(d.x, d.y));
             if (controle.etat().remplacements > avant) return true;
           }
-          return false;
-        }
+          if (o.jetons.libres > 0) return false;
+        } else if (o.jetons.libres > 0) return false;
         const de = departJ2(C, d.x, d.y);
         if (!de) return false;
         if (aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
