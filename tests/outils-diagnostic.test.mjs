@@ -2173,13 +2173,18 @@ test('fumée : tools/sondes/carmin-l33.mjs (lot L3, tâche 3) relève les condit
 // Ajout après la première passe des mutations (S7 survivait : candidatsRivale referme la session après la sonde, seule
 // la raison horsPortee la laisserait ouverte, et la graine 10 n'en a pas) : au premier candidat, la distance de Carmin
 // aux Ponts isolés du joueur (distancePonts, la lecture de d_r de raisonRaid) est lue seule, et la session est refermée.
-test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement les raisons du raid quand Carmin a 3 jetons libres (graine 10, tic 4 100), referme la session des distances et lit les jetons avant le pacte', { timeout: 300000 }, async () => {
+// Refonte L3-5 (décision 145 b : Carmin à 4 jetons, raid.jetons à 3). Titre d'avant : « … quand Carmin a 3 jetons libres
+// (graine 10, tic 4 100) … » ; à la graine 10, les 50 vérifications jusqu'au tic 4 100 échouent désormais toutes sur les
+// jetons (mesuré), l'essai n'aurait plus de candidat. Il passe à la graine 3 (premier candidat au tic 3 682, Carmin y a 3
+// jetons libres sur 4). Comptes d'avant : vus.ouvertes 7 ; raisons { jetons: 43, candidat: 7 } ; premiers { jetons: 3602,
+// candidat: 3632 } ; candidats 7 ; écarts aux tics [3632, 3872, 3962, 4012, 4042] ; empreinte de jouerCarmin graine 10.
+test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement les raisons du raid quand Carmin a 3 jetons libres sur 4 (graine 3, tic 4 100), referme la session des distances et lit les jetons avant le pacte', { timeout: 300000 }, async () => {
   const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
   const { LIBRE, PRIS } = await import(pathToFileURL(join(RACINE, 'src/logique/intention.js')).href);
   const { GENRES_INTENTION: G } = await import(pathToFileURL(join(RACINE, 'src/logique/trame-format.js')).href);
   const { jouerCarmin } = await import(pathToFileURL(join(RACINE, 'tools/verif-carmin.mjs')).href);
   const CARMIN = 2, vus = { ouvertes: 0, touchees: 0 };
-  const r = S.sonder({ graine: 10, variante: 'complet', duree: 4100, surVerification(monde, x) {
+  const r = S.sonder({ graine: 3, variante: 'complet', duree: 4100, surVerification(monde, x) {
     if (x.raison === 'horsPortee' || x.raison === 'coteOuEpingle' || x.raison === 'candidat') {
       vus.ouvertes++;
       assert.equal(monde.travail.estim.session, 0, `tic ${monde.tic} : session des distances de Carmin restée ouverte`);
@@ -2187,7 +2192,8 @@ test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement
     if (x.raison !== 'candidat' || vus.touchees > 0) return;
     vus.touchees++;
     const org = monde.organismes[CARMIN], E = org.etatJ2, J = org.etat.jetons, pacte = E.pacte;
-    assert.equal(J.filter(j => j.etat === LIBRE).length, 3, 'au candidat, les 3 jetons de Carmin sont libres');
+    assert.equal(J.length, 4, 'Carmin a 4 jetons (145 b)');
+    assert.equal(J.filter(j => j.etat === LIBRE).length, 3, 'au candidat, 3 jetons de Carmin sont libres');
     // un télégraphe de Morsure en attente prendra un jeton : 2 disponibles
     const t = E.telegraphes.findIndex(l => l.genre === 0);
     E.telegraphes[t].genre = G.morsure;
@@ -2208,18 +2214,18 @@ test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement
     assert.equal(monde.travail.estim.session, 0, 'distancePonts referme la session des distances de Carmin');
   } });
   assert.equal(vus.touchees, 1);
-  assert.equal(vus.ouvertes, 7);
+  assert.equal(vus.ouvertes, 5);
   assert.equal(r.fin.plantage, null);
   assert.deepEqual([r.fin.tic, r.fin.etat], [4100, 'enCours']);
   assert.equal(r.raid.verifications, 50);
   assert.equal(r.raid.premiere, 3602);
-  assert.deepEqual(r.raid.raisons, { jetons: 43, candidat: 7 });
-  assert.deepEqual(r.raid.premiers, { jetons: 3602, candidat: 3632 });
-  assert.deepEqual([r.raid.candidats, r.raid.meilleur], [7, 0]);
-  assert.deepEqual(r.raid.ecarts.map(e => e.tic), [3632, 3872, 3962, 4012, 4042]);
+  assert.deepEqual(r.raid.raisons, { jetons: 45, candidat: 5 });
+  assert.deepEqual(r.raid.premiers, { jetons: 3602, candidat: 3682 });
+  assert.deepEqual([r.raid.candidats, r.raid.meilleur], [5, 0]);
+  assert.deepEqual(r.raid.ecarts.map(e => e.tic), [3682, 3942, 3982, 4022, 4092]);
   assert.ok(r.raid.ecarts.every(e => e.choisi === false && e.uRaid < 0 && e.uMax > 0), JSON.stringify(r.raid.ecarts));
   assert.deepEqual(r.raid.annonces, []);
-  assert.equal(r.fin.empreinte, jouerCarmin({ graine: 10, variante: 'complet', duree: 4100 }).empreinteFin, 'la sonde et ses lectures ne changent pas la partie');
+  assert.equal(r.fin.empreinte, jouerCarmin({ graine: 3, variante: 'complet', duree: 4100 }).empreinteFin, 'la sonde et ses lectures ne changent pas la partie');
 });
 
 // m1 de contre-l3-3.md : la sonde joue dans l'ordre de jouerCarmin (tools/verif-carmin.mjs) : l'automate (apres), puis la
@@ -2227,12 +2233,20 @@ test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement
 // du tic 7 200 : l'ordre change la partie. L'empreinte finale de la sonde est celle du relevé de L3-3
 // (docs/v2/j3/verif-carmin-l3-3.jsonl, aléatoire, graine 15, empreinteFin). Mutation qui doit faire échouer l'essai : la
 // pioche prise avant l'automate (S6, X2 de la contre-épreuve).
-test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) joue l\'automate avant la pioche passable, comme jouerCarmin (aléatoire, graine 15)', { timeout: 300000 }, async () => {
+// Refonte L3-5 (décision 145 b). Forme d'avant : titre « … comme jouerCarmin (aléatoire, graine 15) », relevé
+// docs/v2/j3/verif-carmin-l3-3.jsonl, ligne aléatoire graine 15 (pioche 1, empreinteFin), sonder({ graine: 15, variante:
+// 'aleatoire' }), et la sonde comparée à la ligne du relevé (tics, issue, empreinte). Avec 4 jetons, l'aléatoire ne prend
+// plus de pioche passable aux graines 1 à 20 (mesuré), et le relevé de L3-3 ne décrit plus la partie. Les variantes du
+// Scripté prennent la pioche elles-mêmes (l'ordre n'y change rien : S6 survit aux graines complet 2, c1 1 et 2, b1 2,
+// c1b1 2, mesuré) ; le naïf de la graine 9 la laisse et l'ordre y change la partie (S6 pris, mesuré). La référence est
+// jouerCarmin de la même partie, jouée ici (aucun relevé ne porte le naïf).
+test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) joue l\'automate avant la pioche passable, comme jouerCarmin (naïf, graine 9)', { timeout: 300000 }, async () => {
   const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
-  const releve = readFileSync(join(RACINE, 'docs/v2/j3/verif-carmin-l3-3.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
-  const ligne = releve.find(x => x.variante === 'aleatoire' && x.graine === 15);
-  assert.equal(ligne.commandes.pioche, 1, 'le relevé porte la pioche passable');
-  const r = S.sonder({ graine: 15, variante: 'aleatoire' });
+  const { jouerCarmin } = await import(pathToFileURL(join(RACINE, 'tools/verif-carmin.mjs')).href);
+  const j = jouerCarmin({ graine: 9, variante: 'naif' });
+  const ligne = { tics: j.tics, issue: j.issue, empreinteFin: j.empreinteFin, commandes: j.commandes };
+  assert.equal(ligne.commandes.pioche, 1, 'jouerCarmin prend la pioche passable');
+  const r = S.sonder({ graine: 9, variante: 'naif' });
   assert.equal(r.fin.plantage, null);
   assert.deepEqual([r.fin.tic, r.fin.etat, r.fin.cause], [ligne.tics, ligne.issue.etat, ligne.issue.cause]);
   assert.equal(r.fin.empreinte, ligne.empreinteFin);
