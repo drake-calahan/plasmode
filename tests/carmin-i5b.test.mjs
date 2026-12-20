@@ -234,6 +234,21 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   assert.match(me.textContent, /Carmin : raids dans 6:00/);
 });
 
+test('I5-carmin-b (7 b), D8 : en portrait sous les panneaux d\'U1, les boutons que le HUD place (Lentille, −, +, temps) descendent avec le disque, comme Pouls et Lame', () => {
+  // vu sur la capture carmin-369-g26-02-debut.png de ce lot : hud.disposer (sans j2) laissait Lentille, −, + et Pause à
+  // y 449, sur le disque descendu à 264 ; Pouls et Lame (ecran-j2.js, avec j2) étaient à 641
+  const L = 369, H = 905, j2 = disposition(L, H, { j2: true, u1: true, portraitU1: true }), hud = disposition(L, H, { u1: true, portraitU1: true });
+  const bas = j2.disque.cy + j2.disque.rayon;
+  for (const n of ['lentille', 'moins', 'plus', 'temps', 'pause', 'vitesse']) {
+    assert.deepEqual(hud.places[n], j2.places[n], n);
+    assert.ok(hud.places[n].y >= bas, `${n} sous le disque : ${JSON.stringify(hud.places[n])}, disque jusqu'à ${bas}`);
+  }
+  assert.deepEqual(hud.disque, j2.disque);
+  assert.deepEqual(hud.marges, j2.marges);
+  // sans portraitU1, le HUD du portrait ne change pas
+  assert.deepEqual(disposition(L, H, { u1: true }).places, disposition(L, H, { u1: true, portraitU1: false }).places);
+});
+
 test('I5-carmin-b (8), D4 : les bancs passent la graine de leur requête (tools/banc/seance-banc.mjs)', async () => {
   const { graineDeRequete, seanceBanc } = await import('../tools/banc/seance-banc.mjs');
   assert.equal(graineDeRequete('?mute&touch&banc&campagne=1&lieu=carmin&graine=26&automate=scripte'), 26);
