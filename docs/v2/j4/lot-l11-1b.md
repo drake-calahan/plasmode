@@ -143,3 +143,63 @@ jetable, chaque essai nommé en échec (1 échec sur 1 essai pour chacune) :
   tâche acceptée par décision, avec sa décision.
 - **A5, la suite de la tâche.** Les points 4 à 7 restent (§ 3). Proposition : une tâche 1c pour l'Œil seul (le plus
   lourd, fichier chaud), puis 1d pour la pioche, l'objectif 20 et le porté.
+
+## 8. Corrections après contre-épreuve (docs/v2/j4/contre-l11-1b.md)
+
+Même agent que la tâche (agent du lot L11, tâche 1b). Copie jetable pour les mutations : `git worktree add --detach
+/home/user/corr-l11-1b-mut 929a589` (tête de `j4` à l'ouverture), puis mise à ce2b708 ; rendue propre après chaque
+mutation (`git status --short` vide), retirée à la fin. Toutes les mesures sous charge (la file j3 tournait ; charge d'une
+minute de 1,4 à 4,6 par `uptime`), sous `nice -n 19`, au plus deux processus lourds. Cadence de la décision 53.
+
+### 8.1 Commits
+
+| Commit | Contenu |
+|---|---|
+| e6428d2 | essai d'abord, tests/j4-noir.test.mjs seul : trois essais neufs, aucun touché. À ce commit, `nice -n 19 node --test --test-concurrency=1 tests/j4-noir.test.mjs` donne `# tests 10`, `# pass 9`, `# fail 1` : `not ok 8 - J4-02 (b) : tacheCachee (charger-actes34.js) …` (l'export n'existe pas) |
+| ce2b708 | code : charger-actes34.js (`tacheCachee`), sol.js (le jugement ôté, une ligne d'appel), la sonde (M24 et M25 sur `tacheCachee`, formes d'avant citées) ; aucun fichier de tests/ |
+| le commit « v2 : L11-1b, corrections après contre-épreuve, rapport et registre » | ce paragraphe et la ligne L11-1b du registre |
+
+### 8.2 Défauts
+
+| Défaut | Rejoué | Verdict | Ce qui est fait |
+|---|---|---|---|
+| D1 (majeur) | `git diff --numstat bb85fb5 611e044 -- src/logique/sol.js src/logique/trame.js` : `21 6` et `1 0` | réel ; réduit dans le code, le reste au directeur (§ 8.4, P1) | la voie « à défaut » de la contre-épreuve : `dansZoneCachee` et la condition du Noir partent dans `tacheCachee(monde, x, y)` de src/logique/lieux/charger-actes34.js, fichier neuf du J4 déjà nommé au cahier (§ 4.2 : « Un fichier neuf src/logique/lieux/charger-actes34.js ») ; tache() n'en garde qu'une ligne d'appel, la ligne `const f = G[numero], r = …` de bb85fb5 rendue telle quelle. Après : `git diff --numstat bb85fb5 ce2b708 -- src/logique/sol.js src/logique/trame.js` donne `8 5` et `1 0` |
+| m1 (mineur) | X4 (bornes exclues de `dansZoneCachee`) à 929a589 : `# tests 7`, `# pass 7`, `# fail 0` | réel ; corrigé par un essai | « J4-02 (b) : un gisement dont le centre est sur une borne d'une zone cachée n'a pas de tache ; à une cellule de la borne, il la garde (graines 1 à 3) » (gisement 4 en (10, 52), sur le coin haut de { 5, 45, 10, 52 } et le coin bas de { 10, 52, 15, 60 } ; à une cellule de { 5, 45, 9, 60 } et de { 5, 53, 15, 60 }) et les bornes de `tacheCachee` dans l'essai unitaire. Sous X4 à 929a589 avec l'essai : `# tests 10`, `# pass 8`, `# fail 2` (`not ok 8` tacheCachee, `not ok 9` centre sur une borne). La règle « bornes comprises » reste la lecture A2, au directeur |
+| m2 (mineur) | X5 (la ligne neuve de `relevesActes34` ôtée) à 929a589 : `# tests 22`, `# pass 22`, `# fail 0` (j4-noir et j4-mineraux) | réel ; corrigé par un essai | « J4-02 : un lieu de l'acte I ou II qui donne vue ou des zones cachées relève du chargeur du J4 ; zonesCachees: [] non » : Éveil (`zonesCachees: []`) ne relève pas ; aux actes I et II, `vue: 6` ou une zone y envoient (vue 13 refusée par « lieu : vue », rectangle renversé par « lieu : zone cachée ») ; la vue est posée (rayon 30) et la tache vide, graines 1 à 3. Sous X5 : `# tests 10`, `# pass 8`, `# fail 2` (`not ok 10 … acte 1, vue 6`, et `not ok 8`, l'export encore absent à ce commit). L'essai fixe la conduite codée ; l'autre voie (réserver `vue` aux actes III et IV) est une règle au directeur (§ 8.4, P3) |
+| m3 (mineur) | `git show --stat 8fa35fd` : tests/lignes.test.mjs (+3 −1) et ce rapport ; `gh api repos/drake-calahan/plasmode/actions/jobs/155970117349/logs` : `not ok 1253 - J1-04a : 600 s, 3 organismes, K = 3 …`, `# tests 2579`, `# fail 8` | réel ; non rattrapable | l'ordre des commits est l'historique poussé de `j4` : remettre la refonte dans 60e51e1 demande de réécrire 60e51e1..611e044 et un push forcé sur `j4`, interdit (règles de travail du J4 : « jamais de push forcé sur j4 »). La refonte reste citée et non affaiblie (forme d'avant « à 9e72a90, l. 250 »). Proposition au directeur (P4) : inscrire 8fa35fd à EXCEPTIONS_TACHES_J4 sous « essai refondu après le code », comme les entrées 8e19753 et 5faa212 de la décision 139 (f) du J3, pour que la trace soit écrite |
+| m4 (mineur) | ligne L11-1b de docs/v2/j4/taches.md : « 8fa35fd (… puis le commit « v2 : L11-1b, registre ») » ; `git log --oneline bb85fb5..611e044` : ff20307 puis 611e044 après 8fa35fd | réel ; corrigé | la colonne nomme désormais ff20307 et 611e044, puis les commits de ces corrections ; dernier commit ce2b708 (le dernier qui touche hors de docs/, celui que `verifierTaches` lit) ; la forme d'avant est citée dans la cellule. `node tools/verif-j4.mjs --taches` : `"ok": true`, `"violations": []`, attente « L11-1b » (sa seconde contre-épreuve) |
+
+### 8.3 Mesures
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| J4-02 après le code | 10 sur 10 | `nice -n 19 node --test --test-concurrency=1 tests/j4-noir.test.mjs` |
+| essais touchés (trame, frontière, minéraux) | `# tests 94`, `# pass 94`, `# fail 0` | `nice -n 19 node --test --test-concurrency=2 tests/j4-noir.test.mjs tests/j4-mineraux.test.mjs tests/j4-trame.test.mjs tests/frontiere.test.mjs tests/trame.test.mjs tests/trame-j2.test.mjs tests/trame-j3.test.mjs tests/trame-acte2-i2.test.mjs tests/lecteur-trame.test.mjs tests/lecteur-trame-acte2.test.mjs` |
+| essais nommés qui lisent tache() ou sol.js | `# tests 217`, `# pass 216`, `# fail 1` : J4-72 (a), avant l'inscription au registre (« commit hors tâche » e6428d2) ; 6 min 38 s sous charge | `nice -n 19 node --test --test-concurrency=2 tests/penombre.test.mjs tests/sol.test.mjs tests/estimateurs.test.mjs tests/rivale.test.mjs tests/etat.test.mjs tests/donnees-lieux.test.mjs tests/expert.test.mjs tests/j4-pilotage.test.mjs tests/outils-diagnostic.test.mjs` |
+| J4-72 et fumées des sondes 1a et 1b, après le registre | `# tests 11`, `# pass 11`, `# fail 0` | `nice -n 19 node --test --test-name-pattern='mutations-l11-1\|J4-72' tests/outils-diagnostic.test.mjs tests/j4-pilotage.test.mjs` |
+| sonde à ce2b708 | M18 à M29 : 12 prises sur 12 (1 échec sur 1 chacune), code 0 ; M24 et M25 visent `tacheCachee` | `nice -n 19 node tools/sondes/mutations-l11-1b.mjs /home/user/corr-l11-1b-mut` |
+| fusion d'essai de j3 (36f924a) | `git merge-tree --write-tree --name-only ce2b708 j3` : deux conflits, src/logique/organes/sites-organe.js et tests/outils-diagnostic.test.mjs, les mêmes qu'à 929a589 ; aucun dans sol.js, trame.js ni charger-actes34.js (j3 a touché trame.js d'une ligne depuis 61ab479 : `git diff --numstat 61ab479 j3 -- src/logique/trame.js` donne `1 1`, sans conflit) | idem |
+| codes, vérificateur | `{"ok":true,"refus":[]…}` ; « vérification : 237 fichiers, syntaxe correcte » | `node tools/verif-j4.mjs --codes` ; `nice -n 19 npm run verifier` |
+
+La suite complète se lit dans la CI de la poussée (décision 53) : § 8.5.
+
+### 8.4 Au directeur
+
+- **P1 (D1), ce qui reste hors des « deux lectures » du § 3.5.1.** sol.js, depuis bb85fb5 (`git diff bb85fb5 ce2b708 --
+  src/logique/sol.js`) : les deux lectures permises (`revelerDial`, `relacherR`) ; un import de `tacheCachee` (précédent :
+  les imports de transport.js et veines.js acceptés par 52 a) ; une ligne de défaut dans `installerRevelation` (le § 3.8.2
+  veut « 12 par défaut », et J4-02 (a) exige `monde.rayonRevelation === RAYON_REVELATION` sans `vue`) ; une ligne d'appel
+  dans `tache()` (le § 3.8.2 veut « `tache()` rend vide ») ; une ligne de commentaire de `revelerAutour`. trame.js : une
+  ligne (`if (sortieTache.rayon === 0) continue;`), sans quoi une ligne de tache vide est publiée au champ 8 (M26 prise).
+  Ces lignes ne peuvent pas tomber à zéro sans contredire le § 3.8.2 : le cahier se contredit, ce qui demande une
+  décision. **Proposition** : les accepter sur le modèle de 52 (a) (minimales ; la fusion d'essai de j3 n'y montre aucun
+  conflit, § 8.3) et dire au § 3.5.1 « sol.js : deux lectures, le défaut du rayon et un appel de `tacheCachee` ; trame.js :
+  une ligne ».
+- **P2, lectures A1 à A3** (§ 7) : inchangées ; m1 éprouve désormais A2, m2 la portée de `vue`.
+- **P3 (m2), la portée de `vue`.** L'essai neuf fixe la conduite codée (un lieu des actes I ou II qui donne `vue` ou une
+  zone cachée relève du chargeur du J4). Si le directeur réserve `vue` et `zonesCachees` non vides aux actes III et IV,
+  l'essai est refondu (forme d'avant citée) et `relevesActes34` les refuse avant l'acte III.
+- **P4 (m3).** Inscrire 8fa35fd à EXCEPTIONS_TACHES_J4, règle « essai refondu après le code », décision à nommer
+  (précédent : 139 f du J3).
+- **P5** (P4 de la contre-épreuve) : les points 4 à 7 restent hors de cette correction ; proposition A5 inchangée (1c
+  pour l'Œil, 1d pour le reste).
