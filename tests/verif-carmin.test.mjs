@@ -46,6 +46,11 @@
 //       registre des recalages ;
 //   (9) (lot L3, tâche 5, décision 145 c) graine 3 : C2 survit à la ronde 4 sous deux preneurs, la somme de leurs permises
 //       bornée par r·K/4 ;
+//   (11) (lot L3, tâche 6, décisions 145 g et 146) J3-35 lu sur un relevé : premier raid de chaque partie, une graine
+//       sans raid ou un raid sans issue en échec dans les deux bras, parade ≥ 50 % sauvés et sans parade ≥ 80 % tombés ;
+//       publié sans verdict ;
+//   (12) (lot L3, tâche 6, décision 145 g) J3-75 lu sur un relevé : le premier cran du Scripté complet, présents, avant
+//       le tic 1 200, médiane et quartiles ; publié sans verdict ;
 //   (3) bis (lot L3, tâche 3) la variante pillerPartout, le contournement « Piller partout » du § 3.1 : le Scripté au cran
 //       2 ; publiée sans verdict (mutation Q1 de tools/sondes/mutations-l33.mjs).
 import test from 'node:test';
@@ -466,4 +471,69 @@ test('verif-carmin (10) : décision 145 (e) — les variantes c1 (secondeCiterne
     const m = VC.scripteCarmin(o).memoire;
     assert.deepEqual([m.secondeCiterne, m.pillerSeul, m.sansCiterne], [!!o.secondeCiterne, !!o.pillerSeul, !!o.sansCiterne], v);
   }
+});
+
+// (lot L3, tâche 6 ; décisions 145 g et 146 : J3-35 et J3-75 rejugés après 145 e, publiés) la lecture du raid de J3-35
+// sur un relevé (partie 2, J3-35 : « l'issue est lue au premier raid de chaque partie » ; « une graine sans raid compte
+// comme échec dans les deux bras ») : le bras parade est le Scripté complet, le bras sans parade la variante sansParade,
+// sur les mêmes graines (1 à 10 par défaut) ; pont sauvé ≥ 50 % avec la parade, tombé ≥ 80 % sans. Un raid sans
+// issue (la partie finit avant raidFini, sauve null) compte comme échec dans les deux bras (Choix de la tâche, comme une
+// graine sans raid). Publiée sans verdict : J3-35 est une batterie de 100 graines (R10), dont le préalable est J3-64.
+// Mutations qui doivent faire échouer l'essai : l'issue lue au dernier raid ; une graine sans raid comptée sauvée au
+// bras parade ; un raid sans issue compté tombé au bras sans parade ; le seuil de la parade lu « > 0,5 » ; les deux bras
+// lus sur la même variante.
+test('verif-carmin (11) : J3-35 lu sur un relevé — premier raid de chaque partie, graine sans raid ou raid sans issue en échec dans les deux bras ; parade ≥ 50 % sauvés, sans parade ≥ 80 % tombés ; publié', () => {
+  assert.equal(typeof VC.lectureRaids, 'function');
+  const issue = { s: 'sauve', t: 'tombe' };
+  // bras : une chaîne de 10 lettres (s sauvé, t tombé, i raid sans issue, - sans raid), une par graine 1 à 10
+  const bras = (v, motif) => plage(v, 1, 10, g => ({ raid: issue[motif[g - 1]] ?? null })).map((l, k) => {
+    const c = motif[k];
+    if (c === 'i') l.raids = [{ tA: 3900, sauve: null, c2Tenu: null }];
+    if (c === 'S') l.raids = [{ tA: 3900, sauve: false, c2Tenu: false }, { tA: 5900, sauve: true, c2Tenu: true }];
+    return l;
+  });
+  let r = VC.lectureRaids([...bras('complet', 'sssss-----'), ...bras('sansParade', 'tttttttt--')]);
+  assert.deepEqual(r.parade, { n: 10, raids: 5, sauves: 5, tombes: 0, sansRaid: 5, sansIssue: 0, part: 0.5 });
+  assert.deepEqual(r.sansParade, { n: 10, raids: 8, sauves: 0, tombes: 8, sansRaid: 2, sansIssue: 0, part: 0.8 });
+  assert.equal(r.aLaLettre, true, '5 sauvés sur 10 et 8 tombés sur 10 tiennent la lettre');
+  assert.deepEqual([r.graines, r.seuils], [[1, 10], { parade: 0.5, sansParade: 0.8 }]);
+  // le premier raid fait l'issue : un raid tombé puis un raid sauvé compte tombé
+  r = VC.lectureRaids([...bras('complet', 'ssssS-----'), ...bras('sansParade', 'tttttttt--')]);
+  assert.deepEqual([r.parade.sauves, r.parade.tombes, r.parade.part, r.aLaLettre], [4, 1, 0.4, false]);
+  // un raid sans issue : échec dans les deux bras
+  r = VC.lectureRaids([...bras('complet', 'ssssi-----'), ...bras('sansParade', 'tttttttii-')]);
+  assert.deepEqual([r.parade.sauves, r.parade.sansIssue, r.sansParade.tombes, r.sansParade.sansIssue, r.sansParade.part], [4, 1, 7, 2, 0.7]);
+  assert.equal(r.aLaLettre, false);
+  // aucun raid : 0 dans les deux bras
+  r = VC.lectureRaids([...bras('complet', '----------'), ...bras('sansParade', '----------')]);
+  assert.deepEqual([r.parade.part, r.sansParade.part, r.parade.sansRaid, r.aLaLettre], [0, 0, 10, false]);
+  // un bras incomplet : pas de lecture ; une autre plage
+  assert.equal(VC.lectureRaids([...bras('complet', 'ssssssssss'), ...bras('sansParade', 'tttttttttt').slice(1)]), null);
+  assert.equal(VC.lectureRaids(bras('complet', 'ssssssssss')), null);
+  r = VC.lectureRaids([...plage('complet', 11, 12, () => ({ raid: 'sauve' })), ...plage('sansParade', 11, 12, () => ({ raid: 'tombe' }))], [11, 12]);
+  assert.deepEqual([r.parade.part, r.sansParade.part, r.aLaLettre], [1, 1, true]);
+  // la publication la porte (graines 1 à 10), et null sans le bras sans parade
+  assert.equal(publicationCarmin([...bras('complet', 'sssss-----'), ...bras('sansParade', 'tttttttt--')]).j335.aLaLettre, true);
+  assert.equal(publicationCarmin(plage('complet', 1, 10)).j335, null);
+});
+
+// (lot L3, tâche 6 ; décision 145 g) J3-75, Carmin, publié sans verdict (§ 3.1 « Notion servie avant 2:00 » ; partie 4,
+// J3-75 : « tic où la notion devient jouable avec une cible, médiane et quartiles »), lu sur les parties du Scripté
+// complet du relevé (le novice de J3-76 n'est pas joué : écart) : le premier changement de cran du joueur
+// (evenements.retenueAcceptee), son nombre, combien avant le tic 1 200 (2:00, strictement), ses quartiles (interpolation
+// linéaire entre rangs, q = x[(n − 1)·p]). Mutations qui doivent faire échouer l'essai : « avant 2:00 » lu ≤ 1 200 ; les
+// quartiles au rang le plus proche ; les parties sans retenue comptées au tic 0 ; une autre variante que complet lue.
+test('verif-carmin (12) : J3-75 lu sur un relevé — premier cran du Scripté complet : présents, avant le tic 1 200, médiane et quartiles ; publié', () => {
+  assert.equal(typeof VC.lectureNotion, 'function');
+  const avec = tics => tics.map((t, k) => { const l = ligne('complet', k + 1); l.evenements.retenueAcceptee = t; return l; });
+  let n = VC.lectureNotion(avec([600, 700, 800, 900, 1000]));
+  assert.deepEqual(n, { evenement: 'retenueAcceptee', n: 5, presents: 5, avant1200: 5, q1: 700, mediane: 800, q3: 900, min: 600, max: 1000 });
+  n = VC.lectureNotion(avec([400, 100, 300, 200]));
+  assert.deepEqual([n.q1, n.mediane, n.q3], [175, 250, 325], 'interpolation linéaire entre rangs');
+  n = VC.lectureNotion(avec([1199, 1200, null, 1500]));
+  assert.deepEqual([n.n, n.presents, n.avant1200, n.min, n.max], [4, 3, 1, 1199, 1500], '1 200 n\'est pas avant 2:00 ; une partie sans retenue est absente');
+  const autres = plage('naif', 1, 3).map(l => { l.evenements.retenueAcceptee = 10; return l; });
+  assert.deepEqual(VC.lectureNotion([...avec([600, 700, 800, 900, 1000]), ...autres]).q1, 700, 'seul le Scripté complet est lu');
+  assert.equal(VC.lectureNotion(autres), null, 'sans partie du Scripté complet');
+  assert.equal(publicationCarmin(avec([600, 700, 800, 900, 1000])).j375.mediane, 800);
 });
