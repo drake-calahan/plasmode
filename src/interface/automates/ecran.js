@@ -164,7 +164,10 @@ export function auCoeurDe(C, org, x, y) {
  * La page, l'arène ou un test appellent `trame(vue)` à chaque trame lue, après controle.trame(vue).
  * @returns {{ trame: Function, decisions: Function, gestes: Function }}
  */
-export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre', notions = null, decider = null, lieu = null, options = {}, parGestes = false } = {}) {
+// (Lot L11-5 du J4, corrections après la contre-épreuve, m7) `premiereTrame` : la première trame lue est observée et
+// décidée comme un tic 0 (un lieu des actes III et IV part d'un départ pré-simulé : sa première trame, au tic 1 200 au Noir,
+// n'est pas une fin de pouls ; son Scripté décide sur elle) ; faux par défaut, rien ne change pour les lieux d'avant.
+export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre', notions = null, decider = null, lieu = null, options = {}, parGestes = false, premiereTrame = false } = {}) {
   const hasard = creerHasard(graine), decisions = [], j2 = Array.isArray(notions);
   // (J2) la politique du lieu sur observer() (décision 90 d) ; deciderEcran (Éveil) sinon
   const politiqueJ2 = decider === null && j2 && LIEUX_ECRAN_J2.includes(lieu) ? creerPolitiqueEcran(lieu, options) : null;
@@ -174,7 +177,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   // (lots L, tâche 4) passent par là
   const gestesJ2 = politiqueJ2 !== null || (parGestes === true && j2);
   const bilan = { decidees: {}, jouees: {}, manques: [], coupes: [] };
-  let t = 0, joues = [];
+  let t = 0, joues = [], lues = 0;
   // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
   // dans [−bruit ; +bruit] (forme « carre », la lecture retenue) ; « disque » : uniforme dans le disque de rayon bruit
   const bruiter = p => {
@@ -489,7 +492,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       // (J2) une décision au tic 0, aux fins de pouls et quand la pioche est ouverte : l'écran n'est observé qu'alors
       // (lot I4c) le Troc lancé attend son aperçu : rien d'autre ne se décide tant qu'il attend
       if (attente !== null && !suivreApercu(vue)) return 0;
-      if (gestesJ2 && !decide(vue.tic) && !e.pioche) return 0;
+      const premiere = premiereTrame === true && lues++ === 0;   // (lot L11-5 du J4, m7) la première trame d'un départ pré-simulé
+      if (gestesJ2 && !premiere && !decide(vue.tic) && !e.pioche) return 0;
       // (J3, contre-épreuve d'I2b, m7) l'écran complet, comme le contrôle le connaît : le fantôme en attente, les notions et
       // aides du lieu, le nutriment choisi au bandeau (partie 5 § 5.1)
       const o = observer(vue, { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null, j2,

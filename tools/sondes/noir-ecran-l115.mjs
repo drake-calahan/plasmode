@@ -38,7 +38,8 @@ export function partieEcranNoir({ graine = 1, largeur = 823, hauteur = 707, brui
   const controle = creerControle({ camera, soumettre, notions, actes: lieu.actes ?? [] });
   const pol = creerPolitiqueEcran('noir');
   const decider = (o, s) => { const n = pol.decider(o, s); if (n > 0 && premiereDecision === null) premiereDecision = o.tic; return n; };
-  const automate = creerAutomateEcran({ controle, camera, graine, bruit, notions, decider, parGestes: true });
+  // (corrections après la contre-épreuve, m7) la première trame (tic 1 200) décidée, comme le Scripté et comme la page
+  const automate = creerAutomateEcran({ controle, camera, graine, bruit, notions, decider, parGestes: true, premiereTrame: true });
   const fin = (lieu.fin ?? 0) + 60;
   evenements(P);
   for (let tic = 0; tic < fin; tic++) {

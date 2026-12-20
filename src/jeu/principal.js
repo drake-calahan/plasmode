@@ -427,7 +427,7 @@ async function demarrer() {
   // du lieu : celle du Scripté réécrite sur observer() aux lieux 2 à 4, décision 90 d ; celle d'Éveil sinon)
   if (J2 && BANC && automate === 'joueur') (window.__errs || []).push("banc : l'automate « joueur » est celui du J1, sans lieu du J2");
   const automateMonde = J2 ? creerAutomateMonde(automate) : null;
-  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: nomDuRang(rangJ2), ...(rangJ2 >= RANG_ACTE_III ? { decider: creerPolitiqueEcran(nomDuRang(rangJ2)).decider, parGestes: true } : {}) }) : null;
+  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: nomDuRang(rangJ2), ...(rangJ2 >= RANG_ACTE_III ? { decider: creerPolitiqueEcran(nomDuRang(rangJ2)).decider, parGestes: true, premiereTrame: true } : {}) }) : null;
   const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(nomDuRang(rangJ2)) : null;
   let conseilVu = { tic: -1, commandes: [] };
   let distances = null;
