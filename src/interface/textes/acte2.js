@@ -64,6 +64,8 @@ export const ligneAutodigestion = a => `· autodigestion du sel ${dixieme(a)} S`
 
 /** (Lot I2b, partie 5 § 2.3 et § 3.3) Le bouton de la feuille du cœur qui mène le cœur ailleurs dans le corps. */
 export const BOUTON_DEPLACER = 'Déplacer le cœur';
+// (Lot I5-carmin-b, décision 145 h, voie P2) la feuille de l'épingle qui attend la nouvelle cible de [Remplacer]
+export const LIGNE_REMPLACER = 'Touche la nouvelle cible de l\'épingle.';
 /** (Lot I2b) Les lignes de l'état transitoire de [Déplacer le cœur] (§ 3.3, Choix) : la cible attendue, et le refus écrit
  * d'un toucher hors du corps (« hors du corps »), qui annule. */
 export const LIGNES_DEPLACER = gele({

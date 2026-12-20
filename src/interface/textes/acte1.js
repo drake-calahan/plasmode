@@ -26,7 +26,9 @@ export const signeEntier = n => { const r = Math.round(n); return r > 0 ? `+ ${r
 
 /** Les boutons des actes et des écrans du J2 (Commandes et boutons du lexique ; « Poussée ici » et les noms provisoires). */
 export const BOUTONS = gele({
-  retracter: 'Rétracter', trancher: 'Trancher', lever: 'Lever', poussee: 'Poussée ici', morsure: 'Morsure', traiter: 'Traiter',
+  retracter: 'Rétracter', trancher: 'Trancher', lever: 'Lever', poussee: 'Poussée ici',
+  // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer] sur la feuille de l'épingle
+  remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
   // (décision 93 a du J2, dette du premier lot d'interface du J3) le bouton de la carte de titre qui ouvre l'aide des gestes

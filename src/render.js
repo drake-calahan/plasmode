@@ -512,6 +512,7 @@ void main(){
     float pulse = amp > 0.0 ? pow(0.5 + 0.5*sin(c1.b*uPulsation.x - uPulsation.y), uPulsation.z)*amp*c1.a : 0.0;
     vec3 cD = uDeep, cM = uMid, cH = uHot;
     if(souche > 1.5 && souche < 2.5){ cD = vec3(0.01, 0.06, 0.24); cM = vec3(0.10, 0.52, 1.00); cH = vec3(0.70, 0.92, 1.00); }   // Azur
+    if(souche > 2.5 && souche < 3.5){ cD = vec3(0.20, 0.00, 0.05); cM = vec3(0.86, 0.06, 0.24); cH = vec3(1.00, 0.72, 0.78); }   // Carmin (lot I5-carmin-b, 145 h)
     float dt = d > uTons.x ? uTons.x + (d - uTons.x)*uTons.y : d;   // la densité des tons (J2-71)
     if(uTons.w > 0.0) dt = mix(d, dt, smoothstep(uTons.z, uTons.w, cp.g));
     vec3 c = mix(cD, cM, smoothstep(0.05,0.7,dt));

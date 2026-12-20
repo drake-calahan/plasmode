@@ -383,11 +383,13 @@ export function creerControle({
         if (fantome) { annuler(); return true; }
         if (lame) { lame = false; return true; }
         if (attenteCible()) { cibleCoeur(g.x, g.y); return true; }
+        if (attenteRemplacer()) { cibleRemplacer(g.x, g.y); return true; }
         return false;
       case 'intention:debut':
         if (pioche) { consomme = true; return true; }
         if (fantome) { annuler(); consomme = true; return true; }
         if (attenteCible()) { feuille = sansCible(feuille); consomme = true; return true; }   // (lot I2b) l'attente annulée, sans Appel
+        if (attenteRemplacer()) { feuille = sansCible(feuille); consomme = true; return true; }   // (lot I5-carmin-b) de même
         return false;
       case 'intention:bouge':
         if (consomme || !vue) return true;
@@ -730,6 +732,14 @@ export function creerControle({
         appel({ x, y, typeAppel: 'gisement' });
         return true;
       }
+      // (lot I5-carmin-b, décision 145 h, voie P2 du D1 de L3-4) [Remplacer] sur la feuille d'une épingle posée, la notion
+      // appel ouverte, même quand un jeton est libre : la feuille attend la nouvelle cible (comme [Déplacer le cœur]) ; le
+      // prochain toucher la donne (cibleRemplacer), un glisser l'annule
+      case 'remplacerEpingle':
+        if (fantome || pioche || !vue || !ouverte('appel') || !feuille || feuille.genre !== 'epingle' || feuille.leve) return false;
+        if (ligneEpinglePosee(feuille.numero) < 0) return false;
+        feuille = { ...sansCible(feuille), cible: 'attente' };
+        return true;
       // (J3, lot I2b, partie 5 § 3.3) [Déplacer le cœur] sur la feuille du cœur : la feuille attend la cible (état
       // transitoire, Choix du § 3.3) ; le prochain toucher la donne (cibleCoeur)
       case 'deplacerCoeur':
@@ -920,6 +930,25 @@ export function creerControle({
     const w = versMonde(camera, sx, sy), i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis);
     if (i >= 0) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); }
     else feuille = { ...f, refus: 'horsCorps' };
+  }
+  // (lot I5-carmin-b, voie P2) L'état transitoire de [Remplacer] : la feuille de l'épingle attend la nouvelle cible.
+  function attenteRemplacer() { return feuille !== null && feuille.genre === 'epingle' && feuille.cible === 'attente'; }
+  // La ligne du champ 9 de l'épingle posée de numéro `numero`, −1 sinon.
+  function ligneEpinglePosee(numero) { return vue ? (cherche(vue.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, numero) ? 0 : -1) : -1; }
+  // (lot I5-carmin-b, voie P2) Le toucher de la nouvelle cible : la cible d'un Appel au même point (toucherSol : une cellule
+  // de son corps qui porte un gisement, un flocon révélé ; sinon cibleAppel, l'aimant compris) ; trouvée, remplacer est
+  // soumis et la feuille se ferme ; sinon l'attente est annulée, sans commande.
+  function cibleRemplacer(sx, sy) {
+    const f = sansCible(feuille), w = versMonde(camera, sx, sy), x = Math.floor(w.x), y = Math.floor(w.y);
+    let c = null;
+    if (x >= 0 && y >= 0 && x < vue.W && y < vue.H) {
+      const i = y * vue.W + x, p = vue.proprio[i];
+      if (p === JOUEUR) c = gisementDe(vue, i) >= 0 ? { x, y } : floconDessine(vue, w.x, w.y);
+      else if (p !== PROPRIO_MUR) c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+    }
+    if (!c) { feuille = f; return; }
+    soumettre({ type: 'remplacer', epingle: f.numero, x: c.x, y: c.y }); compte.remplacements++;
+    feuille = null;
   }
   // (J3) La ligne du champ 7 du gisement de numéro `numero` s'il porte une colonie (champ 38), −1 sinon.
   function colonieDe(v, numero) {

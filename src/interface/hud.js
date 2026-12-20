@@ -48,7 +48,7 @@ import {
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
   titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, PANNEAU_STOCK } from './textes/acte2.js';
@@ -269,7 +269,7 @@ export function placeSous(rects, x, y) {
  * Paysage : le disque occupe toute la hauteur, le bandeau tient sur deux étages de 40 px de chaque côté du disque, les
  * boutons aux coins du bas. Portrait : le bandeau passe au-dessus du disque, les boutons au-dessous, la feuille en bas.
  */
-export function disposition(largeur, hauteur, { j2 = false, u1 = false } = {}) {
+export function disposition(largeur, hauteur, { j2 = false, u1 = false, portraitU1 = false } = {}) {
   const L = Number.isFinite(largeur) && largeur > 0 ? largeur : 0, H = Number.isFinite(hauteur) && hauteur > 0 ? hauteur : 0;
   const portrait = H > L;
   // (lot U1a, U1-1 ; décision 125 e) l'échelle de l'écran : 1 à 823 × 707 et en portrait, 1,35 à 1400 × 966 ; chaque taille
@@ -296,9 +296,15 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false } = {}) {
     else if (j2) menaceA(places, e);
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
+    // (lot I5-carmin-b, décision 145 h, D8 d'I5-carmin) les panneaux Objectif et Menace d'U1 en portrait (Carmin : reglesPage
+    // de page.js, portraitU1) : côte à côte sous les trois étages (le troisième porte les puces et les icônes des nutriments,
+    // décision 82 h), à la hauteur du panneau Objectif du paysage ; le disque descend d'autant, la feuille garde le reste
+    // ; l'écart au-dessus et au-dessous des panneaux est la moitié de celui du paysage (4 px à e = 1), pour que la feuille
+    // garde 160 px à 369 × 905 (152 avec l'écart entier)
+    const panneauxP = j2 && u1 && portraitU1, hp = aEchelle(OBJECTIF_U1.hauteur, e), ep = aEchelle(ECART_U1 / 2, e), yp = 3 * ETAGE + ep;
     // (J2, contre-épreuve du lot C2, c2-7) la ligne du carnet du portrait prend toute la largeur et quatre lignes : les
     // lignes de l'acte I vont jusqu'à 131 caractères, que 295 px sur deux lignes coupaient
-    const d = L, haut = 2 * ETAGE, bas = haut + d, lc = j2 ? L - 2 * ECART : Math.round(0.8 * d), hc = j2 ? LIGNE_CARNET_PORTRAIT : LIGNE_CARNET;
+    const d = L, haut = panneauxP ? yp + hp + ep : 2 * ETAGE, bas = haut + d, lc = j2 ? L - 2 * ECART : Math.round(0.8 * d), hc = j2 ? LIGNE_CARNET_PORTRAIT : LIGNE_CARNET;
     disque = { cx: L / 2, cy: haut + d / 2, rayon: d / 2 };
     // (J2, § 5.7) la feuille tient dans ce qui reste sous les deux rangées de boutons (344 px à 369 × 905)
     const feuille = j2 ? rect(0, bas + 2 * BOUTON, L, Math.max(0, H - bas - 2 * BOUTON)) : rect(0, H - HAUTEUR_FEUILLE, L, HAUTEUR_FEUILLE);
@@ -316,9 +322,17 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false } = {}) {
       places.puces = rect(0, bas + BOUTON + (BOUTON - PUCE_TOUCHER) / 2, L - 2 * BOUTON - ECART, PUCE_TOUCHER);   // à gauche de Temps
       menaceA(places, e);
     }
+    if (panneauxP) {
+      // le marqueur de menace de l'étage 2 reste la place que les puces des nutriments suivent (acte2Dans : menaceEtage)
+      const m = Math.round(OBJECTIF_U1.marge + (e - 1) * 80 / 7), lo = Math.floor((L - 2 * m - aEchelle(ECART_U1, e)) / 2);
+      places.menaceEtage = places.menace;
+      places.objectif = rect(m, yp, lo, hp);
+      places.menace = rect(L - m - lo, yp, lo, hp);
+    }
     marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
   }
-  return { largeur: L, hauteur: H, portrait, u1: u1 && !portrait, e, tailles, disque, marges, places };
+  // panneaux : les panneaux Objectif et Menace d'U1 (le paysage sous u1 ; le portrait avec portraitU1)
+  return { largeur: L, hauteur: H, portrait, u1: u1 && !portrait, panneaux: u1 && (!portrait || portraitU1), e, tailles, disque, marges, places };
 }
 
 // ---------------------------------------------------------------- le bandeau
@@ -434,7 +448,7 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
   // docs/v2/j3/lot-i1.md, corrections après contre-épreuve). (Décision 82 h du J3) À K = 2, la forme la plus proche du
   // § 2.1, mesurée sans chevauchement et à 0 px² sur le disque : la puce à l'étage 2 (la place de l'alternance), les
   // icônes de 64 px sous le marqueur de menace. K = 3 reste tel que livré, tranché à I6.
-  const A = places.addition, L = places.alterne, M = places.menace ?? null, sousMenace = portrait && M !== null;
+  const A = places.addition, L = places.alterne, M = places.menaceEtage ?? places.menace ?? null, sousMenace = portrait && M !== null;
   const iconesSousMenace = sousMenace && K === 2;
   let n = 0;
   for (let k = 0; k < K; k++) {
@@ -505,6 +519,9 @@ export function marqueurMenace(vue, datees = AUCUNE) {
     if (a.genre === GENRES_ANNONCE.prelevement)
       return { genre: 'scalpel', texte: menaceScalpel(reste), mot: `${SIGNE_SCALPEL} ${MOT_MENACE}`, titre: titreScalpel(reste), ligne: LIGNE_SCALPEL, reste };
     if (a.genre === GENRES_ANNONCE.lampe) {
+      // (lot I5-carmin-b, décision 145 h, D6 d'I5-carmin) la Lampe ne prend jamais le panneau tant qu'un raid est annoncé ou
+      // en cours (l'épingle de genre 10 d'une rivale, plus bas)
+      if (raidAnnonce(vue)) continue;
       const allumee = a.etat === 1;
       return { genre: 'lampe', texte: menaceLampe(reste), mot: MOT_MENACE, titre: allumee ? titreLampeAllumee(reste) : titreLampe(reste),
         ligne: allumee ? LIGNE_LAMPE_ALLUMEE : LIGNE_LAMPE, reste };
@@ -541,6 +558,11 @@ export function marqueurMenace(vue, datees = AUCUNE) {
 const travailMenace = {}, travailObjectif = {}, travailRaid = {};
 // (lot I5-carmin, 144 c) au lieu qui date ses raids, la ligne du raid annoncé dit la parade (Poussée, Morsure) ; ailleurs ''
 function marqueurRaid(tr, parade) { return { genre: 'raid', texte: tr, mot: MOT_MENACE, titre: tr, ligne: parade ? LIGNE_RAID : '', reste: 0 }; }
+function raidAnnonce(vue) {
+  const I = epinglesRivales(vue, travailRaid);
+  for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return true;
+  return false;
+}
 function raidDate(datees) { for (let k = 0; k < datees.length; k++) if (datees[k].genre === 'raid') return true; return false; }
 
 /** (J2, § 5.3, § 6.1) Les boutons de coin neufs : Pouls dès qu'un réglage est ouvert, Lame avec la coupe. */
@@ -800,7 +822,7 @@ function panneauDans(vue, id, p) {
  * (Lot I5-carmin, décision 144 c) Le panneau Objectif d'un objectif de stock (type 7, champ 44), de la forme de panneauDans :
  * le but (OA_SEUIL et la lettre du lieu), la condition (le nombre et le seuil des colonies, `ob` : ecranDuLieu(lieu).objectif),
  * l'étape (le nutriment qui manque, les colonies à tenir), le temps restant jusqu'à OA_FIN, l'issue (vide), les
- * pastilles (les colonies au-dessus du seuil, sur leur nombre) et la barre (OA_PROGRES). Le stock lu à l'écran : les stocks
+ * pastilles (les colonies au-dessus du seuil, sur leur nombre) et la barre (le stock seul, sur le seuil : 145 h). Le stock lu à l'écran : les stocks
  * de P des cellules du joueur (champ 36, CP_STOCK) et les trésors de ses cœurs (champ 11) — la logique ne compte que le
  * corps relié à un cœur et ses chantiers (objectifs-acte2.js, stockMarque) : une approximation, au rapport du lot. Les
  * colonies : les lignes du champ 38 qui en portent une (RE_COLONIE ≥ 0) ; une colonie au-dessus du seuil a N > seuil (la
@@ -819,11 +841,14 @@ function panneauStock(vue, ob, p) {
   if (tenues > ob.nombre) tenues = ob.nombre;
   const reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_STOCK.but(q, ob.lettre); p.condition = PANNEAU_STOCK.condition(ob.nombre, ob.colonies, ob.lettre);
-  p.etape = PANNEAU_STOCK.etape(Math.ceil(q - stock), ob.lettre);
+  const manque = Math.ceil(q - stock);
+  p.etape = PANNEAU_STOCK.etape(manque, ob.lettre);
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.issue = PANNEAU_STOCK.issue;
   p.pastilles.faites = tenues; p.pastilles.total = ob.nombre;
-  p.progres = Math.max(0, Math.min(1000, OA[OA_PROGRES] | 0));
+  // (lot I5-carmin-b, décision 145 h) la barre ne montre que le stock rapporté au seuil, en P entiers comme l'étape (« Manque
+  // 68 P » : 32 %) ; les colonies restent en pastilles. Forme d'avant : OA_PROGRES, 0,5·S/q + 0,5·N/seuil des colonies
+  p.progres = q > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * (q - manque) / q))) : 0;
   return p;
 }
 
@@ -1081,7 +1106,10 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const base = feuilleDe(vue, feuille);
       if (!base) return null;
       const decisions = feuille.leve ? [] : [decision('lever')];
+      // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer], la notion appel ouverte ; la feuille qui attend la cible le dit
+      if (!feuille.leve && ouverte('appel')) decisions.push(decision('remplacerEpingle'));
       if (!feuille.leve && ouverte('poussee')) decisions.push(decision('poussee'));
+      if (feuille.cible === 'attente') base.pourquoi = [LIGNE_REMPLACER, ...base.pourquoi];
       return { ...base, decision: decisions[0] ?? null, decisions };
     }
     case 'rivale': {
@@ -2679,10 +2707,11 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     g[nom] = v;
     if (typeof hud.style.setProperty === 'function') hud.style.setProperty(nom, v); else hud.style[nom] = v;
   };
-  function disposer(largeur, hauteur, { u1 = false } = {}) {
-    d = disposition(largeur, hauteur, { u1 });
-    // (lot U1a, U1-2) la classe u1 de l'objectif : le panneau, ou les deux lignes d'avant
-    const c = objectif.className.replace(/ u1\b/g, ''), cu = d.u1 ? `${c} u1` : c;
+  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false } = {}) {
+    d = disposition(largeur, hauteur, { u1, portraitU1 });
+    // (lot U1a, U1-2) la classe u1 de l'objectif : le panneau, ou les deux lignes d'avant ; (lot I5-carmin-b) le panneau
+    // aussi en portrait (d.panneaux)
+    const c = objectif.className.replace(/ u1\b/g, ''), cu = d.panneaux ? `${c} u1` : c;
     if (objectif.className !== cu) objectif.className = cu;
     const P = d.places, T = d.tailles;
     variable('--e', String(T.e)); variable('--t', px(T.texte)); variable('--t-titre', px(T.titre)); variable('--t-gros', px(T.gros)); variable('--bouton', px(T.bouton));
@@ -2851,7 +2880,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       poser(iconeRepus, CHIFFRES(a2.icones.repus)); poser(iconeDelies, CHIFFRES(a2.icones.delies));
       placer(iconesP, a2.icones.place);
     }
-    const pan = d.u1 ? b.panneau : null;
+    const pan = d.panneaux ? b.panneau : null;
     poser(objectif1, pan === null && b.objectif ? b.objectif[0] : ''); poser(objectif2, pan === null && b.objectif ? b.objectif[1] : '');
     montrer(objectif1, pan === null); montrer(objectif2, pan === null);
     montrer(objectif, pan !== null || b.objectif !== null);

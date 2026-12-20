@@ -200,11 +200,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
 
-  function disposer(largeur, hauteur, { u1 = false } = {}) {
-    d = disposition(largeur, hauteur, { j2: true, u1 });
+  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false } = {}) {
+    d = disposition(largeur, hauteur, { j2: true, u1, portraitU1 });
     const P = d.places;
     if (P.menace) placer(menace, P.menace);
-    const classeMenace = d.u1 ? 'place menace u1' : 'place menace';
+    const classeMenace = d.panneaux ? 'place menace u1' : 'place menace';
     if (menace.className !== classeMenace) menace.className = classeMenace;
     if (P.pouls) placer(pouls, P.pouls);
     if (P.lame) placer(lame, P.lame);
@@ -392,7 +392,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
     montrer(menace, !!m.menace);
-    if (m.menace && d.u1) {
+    if (m.menace && d.panneaux) {
       // (lot U1a, U1-4) le panneau Menace : mot, titre (le temps qui reste, lu par resteMenace comme la toile) et ligne
       if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }
       texte(menaceMot, m.menace.mot); texte(menaceTitre, m.menace.titre); texte(menaceLigne, m.menace.ligne); montrer(menaceLigne, !!m.menace.ligne);
