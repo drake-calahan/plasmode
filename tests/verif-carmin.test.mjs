@@ -40,6 +40,8 @@
 // sans succès qui ne vont pas au directeur (V1 à V10 et O1 de tools/sondes/mutations-l31.mjs) ; le signe du revenu de P
 // par pouls, porteeAvant ou rP et rS non mis à jour, c1Atteint lu sur C1 + 1, c2Tenu lu sur C1, le levier 3 avant le 2
 // (M1 à M5 de contre-l3-1.md, rejouées par tools/sondes/mutations-l32.mjs).
+//   (7) (lot L3, tâche 5, décision 145 a) la graine 26 du Scripté complet se joue jusqu'au bout (remplacer sur l'épingle
+//       d'une Morsure ne plante plus) ;
 //   (3) bis (lot L3, tâche 3) la variante pillerPartout, le contournement « Piller partout » du § 3.1 : le Scripté au cran
 //       2 ; publiée sans verdict (mutation Q1 de tools/sondes/mutations-l33.mjs).
 import test from 'node:test';
@@ -392,4 +394,15 @@ test('verif-carmin (5) quater : antibiotique et C2 prise ensemble — le levier 
   assert.ok(v.detail.j364.antibiotique > 0.3 && v.detail.j364.c2Prise > 0.5);
   const p = prochainEssai([{ donnees: { ...DONNEES_BASE }, verdict: v }]);
   assert.deepEqual([p.action, p.levier, p.donnees], ['essai', '2', { quantite: 100, plafond: 2, pasC2: 0 }]);
+});
+
+// Décision 145 (a) du J3 (lot L3, tâche 5) : la graine 26 du Scripté complet se joue jusqu'au bout. Avant la décision,
+// `remplacer` visant l'épingle d'une Morsure (tic 4 560, épingle 31) plantait la logique (`TypeError` à `verrouiller`,
+// lot-l3-3.md § 4.1) : la partie n'avait pas de ligne.
+test('verif-carmin (7) : décision 145 (a) — la graine 26 du Scripté complet se joue jusqu\'au bout (issue au tic 7 200, sans plantage)', { timeout: 600000 }, () => {
+  const l = jouerCarmin({ graine: 26, variante: 'complet' });
+  assert.notEqual(l.issue.etat, 'enCours', `issue ${JSON.stringify(l.issue)}`);
+  assert.equal(l.issue.tic, 7200, 'jugée au tic 7 200');
+  assert.ok(l.tics >= 7200, `tics joués ${l.tics}`);
+  assert.ok(l.matiere.ecartMax < 1e-6, `matière ${l.matiere.ecartMax}`);
 });

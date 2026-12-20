@@ -9,7 +9,7 @@ import { creerMonde, instantane } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
-import { IMMOBILISE, LIBRE, VERROUILLE } from '../src/logique/intention.js';
+import { IMMOBILISE, LIBRE, PRIS, VERROUILLE } from '../src/logique/intention.js';
 
 function scene() {
   const W = 40, H = 30, monde = creerMonde({ largeur: W, hauteur: H, graine: 1 });
@@ -88,4 +88,41 @@ test('épingle de Morsure : tombe à la fin du pouls quand la cible meurt (jeton
   assert.ok(j >= 0 && t.a.etat.jetons[j].fin === 60, 'verrouillé 60 tics');
   assert.equal(t.a.etatJ2.jetons[j].cause, 0);
   void n;
+});
+
+// Décision 145 (a) du J3 (lot L3, tâche 5 ; D1 de lot-l3-3.md, D2 de lot-i5-carmin.md) : `remplacer` qui vise l'épingle
+// d'une Morsure se traite comme `leverEpingle` — son jeton est le jeton immobilisé (cause Morsure) : cause remise à 0,
+// verrouillé 60 tics, la cible du remplacement gardée (docs/v2/modele.md, `remplacer`). Avant, sans autre jeton pris,
+// `remplacerEpingle` plantait (jetons[-1], graine 26 de Carmin, tic 4 560) ; avec un autre jeton pris, il verrouillait
+// ce jeton-là et laissait celui de la Morsure immobilisé sans épingle.
+test('décision 145 (a) : remplacer sur l\'épingle d\'une Morsure, sans autre jeton pris — le jeton de la Morsure verrouillé 60 tics, cible gardée, cause 0', () => {
+  const s = scene();
+  exec(s.monde, { type: 'mordre', org: 1, cible: 2, x: 20, y: 15 });
+  const n = s.a.etat.intentions[0].n, j = s.a.etat.jetons.findIndex(x => x.etat === IMMOBILISE);
+  exec(s.monde, { type: 'remplacer', org: 1, epingle: n, x: 14, y: 15 });
+  assert.deepEqual(refus(s.monde), []);
+  assert.equal(s.a.etat.intentions.length, 0, 'l\'épingle de Morsure part');
+  const J = s.a.etat.jetons[j];
+  assert.deepEqual([J.etat, J.fin, J.x, J.y], [VERROUILLE, 60, 14, 15], 'son jeton verrouillé 60 tics, la cible gardée');
+  assert.deepEqual([s.a.etatJ2.jetons[j].cause, s.a.etatJ2.jetons[j].fin], [0, -1], 'cause remise à 0');
+  assert.equal(s.a.etat.jetons.filter(x => x.etat === IMMOBILISE).length, 0, 'aucun jeton immobilisé sans épingle');
+  // à la fin du verrou, l'épingle se pose sur la cible gardée
+  s.monde.tic = 60; s.monde.etapes.find(x => x.nom === 'jetons').fonction(s.monde);
+  assert.deepEqual(s.a.etat.intentions.map(e => [e.x, e.y]), [[14, 15]]);
+});
+
+test('décision 145 (a) : remplacer sur l\'épingle d\'une Morsure, avec un autre jeton pris — le jeton de l\'Appel reste pris, celui de la Morsure est verrouillé', () => {
+  const s = scene();
+  exec(s.monde, { type: 'appeler', org: 1, x: 15, y: 18 });
+  exec(s.monde, { type: 'mordre', org: 1, cible: 2, x: 20, y: 15 });
+  assert.deepEqual(refus(s.monde), []);
+  const appel = s.a.etat.intentions.find(e => e.type !== 5), morsure = s.a.etat.intentions.find(e => e.type === 5);
+  const jP = s.a.etat.jetons.findIndex(x => x.etat === PRIS), jM = s.a.etat.jetons.findIndex(x => x.etat === IMMOBILISE);
+  exec(s.monde, { type: 'remplacer', org: 1, epingle: morsure.n, x: 14, y: 15 });
+  assert.deepEqual(refus(s.monde), []);
+  assert.deepEqual(s.a.etat.intentions.map(e => e.n), [appel.n], 'seule l\'épingle de l\'Appel reste');
+  assert.equal(s.a.etat.jetons[jP].etat, PRIS, 'le jeton de l\'Appel reste pris');
+  const J = s.a.etat.jetons[jM];
+  assert.deepEqual([J.etat, J.fin, J.x, J.y], [VERROUILLE, 60, 14, 15], 'le jeton de la Morsure verrouillé, cible gardée');
+  assert.equal(s.a.etatJ2.jetons[jM].cause, 0);
 });
