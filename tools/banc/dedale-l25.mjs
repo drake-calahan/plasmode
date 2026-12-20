@@ -2,9 +2,9 @@
 // la page du jour 13) et la carte de fin du Dédale, vus dans Chromium sans tête (tools/conteneur.mjs), hors de toute
 // mesure de coût. Le Scripté du lieu joue par la séance (&automate=scripte), au banc (&banc : le temps avance par
 // window.__v2.avancer ; &campagne=1 : les cartes de titre et de fin). Le banc ne s'ouvre pas au Dédale avec sa carte de
-// titre : le script pose dans sessionStorage le bloc de la séance du Dédale (creerSeance({ lieu: 'dedale', graine: 2,
-// titre: true }).bloc(), lu sous Node, 72 octets) avec l'entrée « titre » et le rang joué seul, puis recharge la page,
-// comme [Rejouer] (principal.js, recharger). Graine 2 : le premier cul-de-sac (b2) vient dans la partie de la page (au
+// titre : le script pose dans sessionStorage le bloc de la séance du Dédale (seanceBanc de tools/banc/seance-banc.mjs, à
+// la graine de la requête — lot I5-carmin-b, 145 h ; autrefois une graine 2 écrite en dur) avec l'entrée « titre » et le
+// rang joué seul, puis recharge la page, comme [Rejouer] (principal.js, recharger). Graine 2 (à passer par &graine=2) : le premier cul-de-sac (b2) vient dans la partie de la page (au
 // tic 5 220 au lot L2-5 ; 5 159 dans jouerScripte, carnet-acte2 (5)). Une pause où le temps ne passe plus est dite au
 // rapport ; si la pioche est ouverte, une carte y est prise à la main.
 //   node tools/conteneur.mjs tools/banc/dedale-l25.mjs --largeur 823 --hauteur 707 --attente 3000 \
@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { creerSeance } from '../../src/jeu/page.js';
+import { seanceBanc } from './seance-banc.mjs';
 import { LIEUX_ACTE_I } from '../../src/jeu/campagne.js';
 
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -52,8 +52,9 @@ export default async (a) => {
   // 0. le bloc de la séance du Dédale, l'entrée « titre », la graine jouée seule ; la page se recharge sur la carte de titre
   const lireLieu = nom => JSON.parse(readFileSync(path.join(racine, 'src', 'logique', 'lieux', `${nom}.json`), 'utf8'));
   const lieux = Object.fromEntries([...LIEUX_ACTE_I, 'dedale'].map(n => [n, lireLieu(n)]));
-  const bloc = Buffer.from(creerSeance({ lieux, lieu: 'dedale', graine: 2, titre: true }).bloc()).toString('base64');
-  await a.eval(`(() => { sessionStorage.setItem('plasmode.v2.bloc', ${JSON.stringify(bloc)}); sessionStorage.setItem('plasmode.v2.entree', 'titre'); sessionStorage.setItem('plasmode.v2.seul', '2'); location.reload(); return true; })()`);
+  // (lot I5-carmin-b, 145 h, D4 d'I5-carmin) la graine de la requête (forme d'avant : graine 2 écrite ici)
+  const seance = seanceBanc({ requete: await lire('location.search'), lieux, lieu: 'dedale' });
+  await a.eval(seance.script);
   await attendre(6000);
   // 1. la carte de titre, puis l'aide des gestes ([Gestes]), puis [Fermer] et [Commencer]
   for (let k = 0; k < 40 && (await etat()).carte !== 'titre'; k++) await attendre(250);

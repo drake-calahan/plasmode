@@ -3,7 +3,7 @@
 // panneau Menace (raid daté, raid possible, raid annoncé, raid en cours), aux tics de ARRETS, puis à la carte de fin.
 //   node tools/conteneur.mjs tools/banc/i5-carmin-captures.mjs --largeur 1400 --hauteur 966 --attente 3000 \
 //     --requete "mute&touch&banc&campagne=1&lieu=carmin&graine=26&automate=scripte&vitesse=0&dpr=0.5"
-//   environnement : GRAINE (2), SORTIE (docs/v2/j3/captures/i5-carmin), PREFIXE (« carmin-1400 »), ARRETS (tics, virgules),
+//   la graine : celle de la requête (&graine=…, lot I5-carmin-b) ; environnement : SORTIE (docs/v2/j3/captures/i5-carmin), PREFIXE (« carmin-1400 »), ARRETS (tics, virgules),
 //   FIN (tic où le banc s'arrête s'il n'y a pas de carte de fin avant ; 7 300) ; BESOINS (tic : la lentille Besoins, index 3,
 //   par le bouton Lentille comme ui-u1-captures.mjs, une capture, puis retour à « aucune »).
 //   PAS (secondes de jeu par pas du banc, window.__v2.avancer ; 2, soit 20 tics) ; JOURNAL=1 avec &journal=<fichier> dans la
@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { creerSeance } from '../../src/jeu/page.js';
+import { seanceBanc, graineDeRequete } from './seance-banc.mjs';
 import { LIEUX_ACTE_I } from '../../src/jeu/campagne.js';
 import { nomCapture, RELEVE, chevauchements } from './ui-u1-captures.mjs';
 
@@ -20,7 +20,7 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export default async (a) => {
-  const env = process.env, GRAINE = Number(env.GRAINE || 2), SORTIE = path.resolve(racine, env.SORTIE || 'docs/v2/j3/captures/i5-carmin');
+  const env = process.env, SORTIE = path.resolve(racine, env.SORTIE || 'docs/v2/j3/captures/i5-carmin');
   const PREFIXE = env.PREFIXE || 'carmin', FIN = Number(env.FIN || 7300), PAS = Number(env.PAS || 2);
   const ARRETS = (env.ARRETS || '').split(',').filter(Boolean).map(Number).sort((x, y) => x - y);
   let BESOINS = env.BESOINS ? Number(env.BESOINS) : -1;
@@ -37,7 +37,7 @@ export default async (a) => {
       carte: v ? v.carte : null, etat: v ? v.etat : null, enJeu: v ? v.enJeu : null,
       lentille: window.__v2.controle ? window.__v2.controle().lentille : null };
   })()`);
-  const rapport = { graine: GRAINE, captures: [], erreurs: [] };
+  const rapport = { graine: graineDeRequete(await lire('location.search')), captures: [], erreurs: [] };
   const t0 = Date.now(), journal = m => console.error(`[${((Date.now() - t0) / 1000).toFixed(0)} s] carmin ${m}`);
   mkdirSync(SORTIE, { recursive: true });
   async function prendre(quoi, nom) {
@@ -56,8 +56,10 @@ export default async (a) => {
   if (env.JOURNAL !== '1') {
     const lireLieu = nom => JSON.parse(readFileSync(path.join(racine, 'src', 'logique', 'lieux', `${nom}.json`), 'utf8'));
     const lieux = Object.fromEntries([...LIEUX_ACTE_I, 'dedale', 'carmin'].map(n => [n, lireLieu(n)]));
-    const bloc = Buffer.from(creerSeance({ lieux, lieu: 'carmin', graine: GRAINE, titre: true }).bloc()).toString('base64');
-    await a.eval(`(() => { sessionStorage.setItem('plasmode.v2.bloc', ${JSON.stringify(bloc)}); sessionStorage.setItem('plasmode.v2.entree', 'titre'); sessionStorage.setItem('plasmode.v2.seul', '${GRAINE}'); location.reload(); return true; })()`);
+    // (lot I5-carmin-b, 145 h, D4) la graine de la requête (forme d'avant : la variable GRAINE, 2 par défaut, qui pouvait
+    // différer de celle de la requête)
+    const seance = seanceBanc({ requete: await lire('location.search'), lieux, lieu: 'carmin' });
+    await a.eval(seance.script);
     await attendre(6000);
     for (let k = 0; k < 60 && (await etat()).carte !== 'titre'; k++) await attendre(250);
     await prendre('carte de titre de Carmin', 'titre');
