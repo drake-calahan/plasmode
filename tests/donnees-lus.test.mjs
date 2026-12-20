@@ -30,6 +30,9 @@ const GRANDEURS = [...GRANDEURS_AFFICHEES, ...GRANDEURS_J2];
 const grandeurDe = champ => GRANDEURS.find(g => g.champs.includes(champ) && g.chemin !== null) ?? null;
 // la clé de premier niveau de la sortie d'observer() (« acte2.bandeau.tresor » : acte2)
 const cle = chemin => chemin.split('.')[0];
+// (M1 de contre-l3-4.md) la valeur du chemin entier dans la sortie d'observer() : « acte2.feuille.gisement » n'est non nul
+// que la feuille du gisement ouverte (la condition de la ligne), quand `cle` n'en gardait que « acte2 », toujours présent
+const valeurDe = (o, chemin) => chemin.split('.').reduce((v, k) => (v === undefined || v === null ? v : v[k]), o);
 
 test('J3-81 (b) : GRANDEURS_J2, les grandeurs du J2 qui restent — figée, ids uniques, chaque champ dans la trame, un chemin par ligne', () => {
   assert.ok(Object.isFrozen(GRANDEURS_J2) && GRANDEURS_J2.length >= 1);
@@ -85,7 +88,9 @@ test('J3-90, Le dédale, graine 1 : chaque clé lue par le Scripté est un champ
       //     assert.ok(vus.get(tic)[cle(grandeurDe(c).chemin)] !== undefined, `tic ${tic} : observer() sans la grandeur du champ ${c}`);
       // où une grandeur null (par exemple `coeur: null`) passait. La condition « sous une lentille ou une feuille ouverte à
       // cet ancrage » n'est pas éprouvée ici (observer(vue, { j2: true }), sans état d'écran) : limite dite au rapport.
-      const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
+      // (M1 de contre-l3-4.md) le chemin entier de la grandeur, et non sa seule clé de premier niveau ; forme d'avant :
+      //     const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
+      const valeur = valeurDe(vus.get(tic), grandeurDe(c).chemin);
       assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
     }
   }
@@ -143,9 +148,20 @@ test('L3-4 (J3-81 b) : Carmin a sa politique écran ; COMMANDES_CARMIN est ce qu
 // se perd (le Scripté de Carmin ne gagne aucune graine, J3-64 0/10, lot-l3-3.md) : l'ombre est jugée sur toute la partie.
 // Mesuré au lot (prototype) : 38 décisions, 0 écart ; la partie perdue au tic 7 200 (stockInsuffisant).
 // Mutations : la vue observée sans les sites (champ 41), sans les épingles des rivales (24) ou sans le cran noté (38).
-test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de LU, chaque champ de LU est lu, sa grandeur est dans observer() du même tic ; la politique écran, sur observer() seul, décide comme le Scripté', async () => {
-  const { LU } = await import('../src/interface/automates/politique-carmin.js');
-  const champsLU = new Set(LU.map(l => l.champ));
+// (Corrections après contre-épreuve, M1 de contre-l3-4.md) La grandeur d'un champ lu est cherchée au chemin entier de sa
+// ligne (valeurDe) : la ligne `retenue` (champ 38) n'est montrée que la feuille du gisement ouverte (« acte2.feuille.
+// gisement »), que la sortie d'observer(vue, { j2: true }) n'ouvre jamais. Le Scripté lit le champ 38 à 98 tics de la
+// graine 1, premier 659, et la feuille n'est ouverte à aucun (mesuré). Ce cas, que le § 5.2 de la partie 5 veut voir
+// échouer, n'est admis que nommé : LU_HORS_ECRAN de politique-carmin.js, le Choix D2 de lot-l3-4.md, en attente du
+// directeur ; un champ lu hors de l'écran sans y être nommé fait échouer l'essai, et une entrée qui n'est plus lue hors
+// de l'écran aussi (l'exception se retire quand le directeur tranche D2). Forme d'avant de la lecture :
+//     const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
+//     assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
+// (la clé « acte2 », toujours présente, rendait l'essai vert sur le champ 38). La partie est jouée une fois pour cet essai
+// et le suivant (partieCarmin1).
+let carmin1 = null;
+function partieCarmin1() {
+  if (carmin1) return carmin1;
   const lus = new Map(), vus = new Map(), ombre = new Map(), pe = creerPolitiqueEcran('carmin'), sortie = [];
   const r = jouerScripte('carmin', { graine: 1, duree: 7220, options: { envelopper: (vue, tic) => {
     const o = observer(vue, { j2: true });
@@ -154,6 +170,22 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
     if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
     return new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });
   } } });
+  // les champs lus dont la grandeur n'est pas au chemin entier d'observer() du même tic : champ → tics
+  const horsEcran = new Map();
+  for (const [tic, cles] of lus) for (const k of cles) {
+    const c = champDe[k], g = c === undefined ? null : grandeurDe(c);
+    if (g === null) continue;
+    const valeur = valeurDe(vus.get(tic), g.chemin);
+    if (valeur === undefined || valeur === null) { const t = horsEcran.get(c) ?? []; if (t.at(-1) !== tic) t.push(tic); horsEcran.set(c, t); }
+  }
+  return (carmin1 = { r, lus, vus, ombre, horsEcran });
+}
+
+test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de LU, chaque champ de LU est lu, sa grandeur est dans observer() du même tic ; la politique écran, sur observer() seul, décide comme le Scripté', async () => {
+  const PC = await import('../src/interface/automates/politique-carmin.js');
+  const { LU } = PC;
+  const champsLU = new Set(LU.map(l => l.champ));
+  const { r, lus, ombre, horsEcran } = partieCarmin1();
   assert.notEqual(r.issue.etat, 'enCours', `la partie finit : ${JSON.stringify(r.issue)}`);
   const vusChamps = new Set();
   for (const [tic, cles] of lus) {
@@ -161,14 +193,63 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
       const c = champDe[k];
       assert.ok(c !== undefined && champsLU.has(c), `tic ${tic} : « ${k} » (champ ${c}) lu, absent de LU`);
       vusChamps.add(c);
-      const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
-      assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
     }
   }
   assert.deepEqual([...champsLU].filter(c => !vusChamps.has(c)), [], 'chaque champ de LU est lu');
+  // seuil « aucun champ lu hors de l'écran » (partie 5, J3-90), hors les exceptions nommées (LU_HORS_ECRAN, au directeur)
+  const nommes = new Set((PC.LU_HORS_ECRAN ?? []).map(e => e.champ));
+  for (const [c, tics] of horsEcran) assert.ok(nommes.has(c), `le champ ${c} est lu hors de l'écran à ${tics.length} tics (premier ${tics[0]}) : sa grandeur (${grandeurDe(c).chemin}) n'est pas dans observer() du même tic, et LU_HORS_ECRAN ne le nomme pas`);
+  for (const c of nommes) assert.ok(horsEcran.has(c), `LU_HORS_ECRAN nomme le champ ${c}, qui n'est plus lu hors de l'écran : l'exception est à retirer`);
   const vrai = new Map(r.scripte.decisions.map(d => [d.tic, JSON.stringify(d.commandes)]));
   assert.ok(vrai.size >= 30, `${vrai.size} décisions`);
   assert.ok([...vrai.values()].some(s => s.includes('"retenue"')) && [...vrai.values()].some(s => s.includes('"vouer"')), 'la Retenue et le vœu sont décidés');
+  for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
+});
+
+// (Corrections après contre-épreuve, M1 de contre-l3-4.md) L'exception que l'essai précédent admet, nommée et comptée :
+// LU_HORS_ECRAN de politique-carmin.js ne nomme que le champ 38 (`retenue`), au Choix D2 de lot-l3-4.md, en attente du
+// directeur (§ 5.2 de la partie 5 : l'afficher, lot I, ou l'ôter du Scripté, lot L) ; à la graine 1, c'est le seul champ
+// lu hors de l'écran, à 98 tics (premier 659, dernier 6 479 : mesuré). À ces tics, la politique écran lit le cran qu'elle a
+// noté (noterRetenue) : la vue observée n'a pas d'autre source. Le compte est celui de la mesure : il change si le Scripté
+// change, et l'exception se relit alors.
+// Mutations : LU_HORS_ECRAN vide, ou nommant un autre champ ; la ligne `retenue` de la table montrée sans condition.
+test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le cran de la Retenue (champ 38), seul champ lu hors de l\'écran, nommé par LU_HORS_ECRAN, compté (98 tics, premier 659)', async () => {
+  const { LU_HORS_ECRAN } = await import('../src/interface/automates/politique-carmin.js');
+  assert.ok(Array.isArray(LU_HORS_ECRAN) && Object.isFrozen(LU_HORS_ECRAN), 'politique-carmin.js exporte LU_HORS_ECRAN, figée');
+  assert.deepEqual(LU_HORS_ECRAN.map(e => [e.champ, e.nom]), [[38, 'retenue']]);
+  for (const e of LU_HORS_ECRAN) {
+    assert.ok(Object.isFrozen(e));
+    assert.match(e.raison, /D2/, 'la raison nomme le Choix D2');
+    assert.match(e.raison, /directeur/, 'la raison dit qu\'il attend le directeur');
+  }
+  const { horsEcran } = partieCarmin1();
+  assert.deepEqual([...horsEcran.keys()], [38], 'le seul champ lu hors de l\'écran');
+  const t = horsEcran.get(38);
+  assert.deepEqual([t.length, t[0], t.at(-1)], [98, 659, 6479], 'les lectures du champ 38 hors de l\'écran (graine 1)');
+});
+
+// (Corrections après contre-épreuve, m2 de contre-l3-4.md) Le cran noté est le cran décidé : avec l'option `cran: 0`, la
+// politique écran de Carmin décide la Retenue de C1 au cran 0, le note, et lit 0 au champ 38 de sa vue observée aux
+// décisions suivantes ; elle décide comme le Scripté (même option) à chaque tic, jusqu'au tic 2 000. Sans la note de la
+// valeur (le cran 1 noté quel qu'il soit, X4 de la contre-épreuve), elle repose la Retenue au cran 0 à la décision suivante.
+// Mutations : X4 (cran noté 1) ; N1 (aucune note).
+test('J3-90 (ombre), Carmin, option cran 0, graine 1 : la politique écran note le cran de la Retenue qu\'elle décide (0), le lit au champ 38 de sa vue observée, et décide comme le Scripté', async () => {
+  const { ligneGisement } = await import('../src/interface/automates/scripte.js');
+  const ombre = new Map(), pe = creerPolitiqueEcran('carmin', { cran: 0 }), sortie = [], crans = [];
+  const r = jouerScripte('carmin', { graine: 1, duree: 2000, options: { cran: 0, envelopper: (vue, tic) => {
+    const n = pe.decider(observer(vue, { j2: true }), sortie);
+    if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
+    const v = pe.vue();
+    if (v !== null && v.tic === tic) { const g = ligneGisement(v, 7); if (g >= 0) crans.push([tic, v.retenue[g * LT.RE_LARGEUR + LT.RE_CRAN]]); }
+    return vue;
+  } } });
+  const vrai = new Map(r.scripte.decisions.map(d => [d.tic, JSON.stringify(d.commandes)]));
+  const retenues = [...vrai].filter(([, s]) => s.includes('"retenue"'));
+  assert.ok(retenues.length >= 1 && retenues.every(([, s]) => s.includes('"cran":0')), `la Retenue au cran 0 décidée : ${JSON.stringify(retenues)}`);
+  const t0 = retenues[0][0];
+  const apres = crans.filter(([t]) => t > t0);
+  assert.ok(apres.length >= 1, 'des décisions après la Retenue');
+  assert.deepEqual([...new Set(apres.map(([, c]) => c))], [0], `le cran lu au champ 38 de la vue observée après le tic ${t0}`);
   for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
 });
 

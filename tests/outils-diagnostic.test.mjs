@@ -2262,7 +2262,11 @@ test('fumée : tools/sondes/mutations-l34.mjs (lot L3, tâche 4) porte L1, L2, C
   const r = noeud(['tools/sondes/mutations-l34.mjs', RACINE, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const l = lignesJson(r);
-  assert.deepEqual(l.map(x => x.id), ['L1', 'L2', 'C1', 'E1', 'V1', 'V2', 'V3', 'V4', 'N1', 'P1', 'G1', 'F1', 'S1', 'S2', 'S3', 'S4', 'A1']);
+  // (corrections après contre-épreuve, M1 et m2 de contre-l3-4.md) la liste gagne N2 (le cran noté toujours 1, X4 de la
+  // contre-épreuve), H1 et H2 (LU_HORS_ECRAN vide, ou nommant un autre champ) et R1 (la ligne `retenue` de la table
+  // montrée sans condition) ; forme d'avant :
+  //     assert.deepEqual(l.map(x => x.id), ['L1', 'L2', 'C1', 'E1', 'V1', 'V2', 'V3', 'V4', 'N1', 'P1', 'G1', 'F1', 'S1', 'S2', 'S3', 'S4', 'A1']);
+  assert.deepEqual(l.map(x => x.id), ['L1', 'L2', 'C1', 'E1', 'V1', 'V2', 'V3', 'V4', 'N1', 'P1', 'G1', 'F1', 'S1', 'S2', 'S3', 'S4', 'A1', 'N2', 'H1', 'H2', 'R1']);
   for (const x of l) {
     assert.equal(typeof x.nom, 'string');
     assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
