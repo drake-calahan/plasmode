@@ -26,7 +26,10 @@ const MUTATIONS = [
   ['P2', 'C2 et G3 Appelées avant que C1 soit tenue', P, 'if (tenuN(vue, C1)) voulus.push(C2, G3);', 'voulus.push(C2, G3);', TP],
   ['P3', 'le seuil de la Citerne loin d\'une colonie à 6:00', P, 'TIC_CITERNE = 3000,', 'TIC_CITERNE = 3600,', TP],
   ['P4', 'la distance de colonie à 15 cellules', P, 'DIST_COLONIE = 12,', 'DIST_COLONIE = 15,', TP],
-  ['P5', 'une Citerne étiolée comptée vivante', P, 'if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne && S[b + SG_ETAT] !== ETATS_SITE.etiole) return;', 'if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne) return;', TP],
+  // P5 refondu par L3-5 (145 e, option secondeCiterne) : citerne() compte désormais les Citernes vivantes ; le motif
+  // était « if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne && S[b + SG_ETAT] !== ETATS_SITE.etiole) return; », muté
+  // en « if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne) return; » ; même mutation sur la ligne qui compte.
+  ['P5', 'une Citerne étiolée comptée vivante', P, 'if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne && S[b + SG_ETAT] !== ETATS_SITE.etiole) vivantes++;', 'if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne) vivantes++;', TP],
   ['P6', 'le pousser à t_A + 120', P, 'DELAI_POUSSER = 180,', 'DELAI_POUSSER = 120,', TP],
   ['P7', 'la Morsure sur la cellule de Carmin la plus loin', P, 'if (d < bd) { bd = d; best = i; }', 'if (d > bd || bd === Infinity) { bd = d; best = i; }', TP],
   ['P8', 'le détour du pont du côté de Carmin', P, 'const x = Math.round(px + (DETOUR_PONT * dx) / l), y = Math.round(py + (DETOUR_PONT * dy) / l);', 'const x = Math.round(px - (DETOUR_PONT * dx) / l), y = Math.round(py - (DETOUR_PONT * dy) / l);', TP],
