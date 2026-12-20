@@ -300,8 +300,9 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
     // de page.js, portraitU1) : côte à côte sous les trois étages (le troisième porte les puces et les icônes des nutriments,
     // décision 82 h), à la hauteur du panneau Objectif du paysage ; le disque descend d'autant, la feuille garde le reste
     // ; l'écart au-dessus et au-dessous des panneaux est la moitié de celui du paysage (4 px à e = 1), pour que la feuille
-    // garde 160 px à 369 × 905 (152 avec l'écart entier)
-    const panneauxP = j2 && u1 && portraitU1, hp = aEchelle(OBJECTIF_U1.hauteur, e), ep = aEchelle(ECART_U1 / 2, e), yp = 3 * ETAGE + ep;
+    // garde 160 px à 369 × 905 (152 avec l'écart entier). Sans condition sur j2 : hud.disposer (sans j2) place Lentille, −,
+    // + et le temps sous le même disque qu'ecran-j2.js (essai (7 b) ; forme d'abord écrite : « j2 && u1 && portraitU1 »)
+    const panneauxP = u1 && portraitU1, hp = aEchelle(OBJECTIF_U1.hauteur, e), ep = aEchelle(ECART_U1 / 2, e), yp = 3 * ETAGE + ep;
     // (J2, contre-épreuve du lot C2, c2-7) la ligne du carnet du portrait prend toute la largeur et quatre lignes : les
     // lignes de l'acte I vont jusqu'à 131 caractères, que 295 px sur deux lignes coupaient
     const d = L, haut = panneauxP ? yp + hp + ep : 2 * ETAGE, bas = haut + d, lc = j2 ? L - 2 * ECART : Math.round(0.8 * d), hc = j2 ? LIGNE_CARNET_PORTRAIT : LIGNE_CARNET;
