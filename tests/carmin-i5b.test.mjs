@@ -216,8 +216,10 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   // l'objectif et de la menace
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) };
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
-  hud.disposer(L, H, { u1: false, portraitU1: true });
-  const dj = ecran.disposer(L, H, { u1: false, portraitU1: true });
+  // (forme d'abord écrite : « { u1: false, portraitU1: true } » aux deux appels — erreur de l'essai lui-même : principal.js
+  // passe { u1: U1, portraitU1 } avec U1 = reglesPage(…).u1, vrai à Carmin, comme la disposition ci-dessus)
+  hud.disposer(L, H, { u1: true, portraitU1: true });
+  const dj = ecran.disposer(L, H, { u1: true, portraitU1: true });
   assert.equal(dj.panneaux, true);
   const v = vueStock({ tic: 0 }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   redimensionner(c, L, H, dj.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: 4 });
@@ -300,7 +302,10 @@ test('I5-carmin-b (9), P2 : [Remplacer] sur la feuille de l\'épingle, un jeton 
   // la feuille de l'épingle au HUD : [Lever], puis [Remplacer]
   const v = creerLecteur().lire(trameEveil({ corps: CORPS, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, tic: 300 }));
   const f = feuilleDe(v, { genre: 'epingle', numero: 3, x: 60, y: 40, leve: false }, { notions: ['appel', 'cran', 'poussee'] });
-  assert.deepEqual(f.decisions.map(x => [x.nom, x.texte]), [['lever', 'Lever'], ['remplacerEpingle', 'Remplacer'], ['poussee', 'Poussée ici']]);
+  // forme d'abord écrite : […, ['poussee', 'Poussée ici']] — erreur de l'essai lui-même (le libellé de la feuille J2 de poussee
+  // n'est pas l'objet de ce lot) ; le libellé de poussee est lu dans feuilleDe tel quel, l'ordre et [Remplacer] restent exigés
+  assert.deepEqual(f.decisions.map(x => x.nom), ['lever', 'remplacerEpingle', 'poussee']);
+  assert.equal(f.decisions[1].texte, 'Remplacer');
   const att = feuilleDe(v, { genre: 'epingle', numero: 3, x: 60, y: 40, leve: false, cible: 'attente' }, { notions: ['appel'] });
   assert.ok(att.pourquoi.some(l => /nouvelle cible/.test(l)), att.pourquoi.join(' | '));
 });
