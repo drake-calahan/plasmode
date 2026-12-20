@@ -189,4 +189,16 @@ sa bulle ne sont donc vus sur aucune capture ; ils ne sont éprouvés que par le
 
 ## 10. La CI de la poussée (décision 53)
 
-À remplir après la poussée de j4.
+Poussée de f9c1025 (le commit du rapport) ; run « Vérification » 50600719688, événement push, job `verifier`
+156134783894, conclusion `failure` (8:15 à 8:45 UTC, environ 30 min). Lu par
+`gh api repos/drake-calahan/plasmode/actions/runs?branch=j4`, puis `…/actions/runs/50600719688/jobs` et
+`…/actions/jobs/156134783894/logs` :
+
+- `npm run verifier` : « recalages : 1 lieu livré, 0 clé changée, toutes inscrites » ; « vérification : 248 fichiers,
+  syntaxe correcte ».
+- Suite complète : **2 633 essais, 2 627 passent, 6 échecs**, exactement les six dettes nommées : 526 (coupe de tronc
+  contournée), 527 (vraie boucle), 646 (exploration clairsemée), 648 et 649 (les deux famines du tiers lointain), 2438
+  (trésor à deux nutriments, base de non-régression prise à 05807ab). Aucun essai d'allocation R2 en échec.
+- Les neuf essais de ce lot passent en CI (ok 1057 à 1065, dont (2) au rang 1058).
+- Le run précédent (ec04519, 50596991096) : 2 624 essais, 2 618 passent, les mêmes six échecs ; l'écart de 9 essais est
+  l'essai de ce lot.
