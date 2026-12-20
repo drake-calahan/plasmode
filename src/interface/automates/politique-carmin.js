@@ -39,6 +39,14 @@
 // 9. au tic 0 : regler { garde: GARDE_MOYENNE } (0,6, la Garde Moyenne de REGLAGES.garde) ; la Curiosité reste à 1 (sa
 //    valeur de départ) ;
 // 10. pioche ouverte ou passable (champ 30) : la carte 0, même hors des fins de pouls.
+// Variantes de la décision 145 (e) du J3 (lot L3, tâche 5), options éteintes par défaut :
+// - `secondeCiterne` (c1, une étape du § 3.1 adoptée par la décision) : à l'étape 4, une Citerne vivante et la part du
+//   stock de P en Citerne sous PART_CITERNE (0,39) — le stock de P (champ 36, CP_STOCK) des cellules du joueur sur tissu
+//   organe (champ 37, TI_TYPE = 1 : Carmin ne voue que la Citerne) rapporté à tout leur stock —, vouer le premier site mûr
+//   qui offre la Citerne, sans condition de distance ni d'heure ; jamais une troisième. Les champs 36 et 37 ne sont lus
+//   que sous l'option (LU_SECONDE_CITERNE ; J3-90 joue la partie sans elle) ;
+// - `pillerSeul` (b1) : à l'étape 2, le cran 2 (Piller) sur une colonie tenue qu'aucune cellule de Carmin (champ 3)
+//   n'occupe dans son disque (dx² + dy² ≤ rayon², rayon du champ 7) ; sinon le cran `cran`. L'antibiotique garde le cran 0.
 // Le Scripté ne lit que la trame (src/interface/automates/ : tests/frontiere.test.mjs).
 // (Lot L3, tâche 4 ; J3-81 b) LU : les champs de la trame que ce Scripté lit pour décider, et COMMANDES_CARMIN, les types
 // des commandes qu'il émet ; sa politique écran (politiques-ecran.js, creerPolitiqueEcran('carmin')) le nourrit de la vue
@@ -48,7 +56,7 @@ import {
   EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, RE_CRAN, RE_LARGEUR, PI_ETAT, PI_OUVERTE, PI_PASSABLE, SG_PISTE, SG_X, SG_Y, SG_VOCATION, SG_ETAT,
   SG_CARTES, SG_LARGEUR, SG_LIGNES, ETATS_SITE, VOCATIONS_SITE, AN_GENRE, AN_CIBLE, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, IA_ORG, IA_GENRE,
   IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, TYPES_STRUCTURE,
-  TYPES_EPINGLE, PROPRIO_MUR, VIDE, rayonDe, typeDeCode,
+  TYPES_EPINGLE, PROPRIO_MUR, VIDE, rayonDe, typeDeCode, CP_STOCK, CP_LARGEUR, TI_TYPE,
 } from '../lecteur-trame.js';
 import { decide, jetonsLibres, creerSuivi, suivreAtteintes, finDecision, ligneGisement, tenu, epingle, lever } from './scripte.js';
 
@@ -95,16 +103,23 @@ export const C1 = 7, C2 = 8, G1 = 1, G3 = 3, CARMIN = 2;
 export const DIST_COLONIE = 12, TIC_CITERNE = 3000, TIC_PARADE = 3600, RAYON_PONT = 15, DETOUR_PONT = 8, TIC_RENDRE = 5400;
 export const DELAI_POUSSER = 180, DELAI_MORDRE = 240, RAYON_EPINGLE = 3, RAYON_TACHE = 8, GARDE_MOYENNE = 0.6, CRANS = Object.freeze([0, 1, 2]);
 
-const OPTIONS = ['parade', 'jardinier', 'sansCiterne', 'cran'];
+const OPTIONS = ['parade', 'jardinier', 'sansCiterne', 'cran', 'secondeCiterne', 'pillerSeul'];
+/** (Variante c1, décision 145 e) La part du stock de P en Citerne sous laquelle la seconde Citerne est vouée. */
+export const PART_CITERNE = 0.39;
+/** (Variante c1) Les champs lus sous l'option secondeCiterne seulement, en plus de LU. */
+export const LU_SECONDE_CITERNE = Object.freeze([
+  Object.freeze({ champ: 36, nom: 'cellulesP', colonnes: Object.freeze(['CP_STOCK']) }),
+  Object.freeze({ champ: 37, nom: 'tissus', colonnes: Object.freeze(['TI_TYPE']) }),
+]);
 
 /** La mémoire neuve du Scripté de Carmin ; options nommées (voir l'en-tête), RangeError hors de leurs valeurs. */
 export function creerMemoireCarmin(options = {}) {
   for (const k of Object.keys(options)) if (!OPTIONS.includes(k)) throw new RangeError(`politiqueCarmin : option inconnue ${k} (${OPTIONS.join(', ')})`);
-  const { parade = true, jardinier = false, sansCiterne = false, cran = 1 } = options;
-  for (const [k, v] of [['parade', parade], ['jardinier', jardinier], ['sansCiterne', sansCiterne]]) if (typeof v !== 'boolean') throw new RangeError(`politiqueCarmin : ${k} ${v} (un booléen)`);
+  const { parade = true, jardinier = false, sansCiterne = false, cran = 1, secondeCiterne = false, pillerSeul = false } = options;
+  for (const [k, v] of [['parade', parade], ['jardinier', jardinier], ['sansCiterne', sansCiterne], ['secondeCiterne', secondeCiterne], ['pillerSeul', pillerSeul]]) if (typeof v !== 'boolean') throw new RangeError(`politiqueCarmin : ${k} ${v} (un booléen)`);
   if (!CRANS.includes(cran)) throw new RangeError(`politiqueCarmin : cran ${cran} (0, 1 ou 2)`);
   return {
-    parade: parade && !jardinier, jardinier, sansCiterne, cran, suivi: creerSuivi(), debut: false, piocheTic: -1,
+    parade: parade && !jardinier, jardinier, sansCiterne, cran, secondeCiterne, pillerSeul, suivi: creerSuivi(), debut: false, piocheTic: -1,
     antibiotique: new Set(), ponts: new Set(), rendus: new Set(), raid: null,
   };
 }
@@ -189,19 +204,44 @@ function retenues(vue, sortie, m) {
   for (const n of [C1, C2]) {
     const g = ligneGisement(vue, n);
     if (g < 0 || !tenu(vue, g)) continue;
-    const voulu = m.antibiotique.has(n) ? 0 : m.cran;
+    const voulu = m.antibiotique.has(n) ? 0 : m.pillerSeul && seulSur(vue, g) ? 2 : m.cran;
     if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: n, cran: voulu });
   }
+}
+
+// (variante b1) aucune cellule de Carmin (champ 3) dans le disque du gisement de la ligne g du champ 7
+function seulSur(vue, g) {
+  const b = g * GI_LARGEUR, x0 = vue.gisements[b + GI_X], y0 = vue.gisements[b + GI_Y], r = rayonDe(vue.gisements[b + GI_TENU_RAYON]), PR = vue.proprio, W = vue.W;
+  for (let y = Math.max(0, y0 - r); y <= Math.min(vue.H - 1, y0 + r); y++) for (let x = Math.max(0, x0 - r); x <= Math.min(W - 1, x0 + r); x++) {
+    if ((x - x0) * (x - x0) + (y - y0) * (y - y0) <= r * r && PR[y * W + x] === CARMIN) return false;
+  }
+  return true;
+}
+
+/** (Variante c1) La part du stock de P du joueur en Citerne : champ 36 (CP_STOCK) sur tissu organe (champ 37), 0 sans stock. */
+export function partCiterne(vue) {
+  const cp = vue.cellulesP, ti = vue.tissus;
+  let tout = 0, enC = 0;
+  for (let i = 0; i < ti.length; i++) {
+    const s = cp[CP_LARGEUR * i + CP_STOCK];
+    if (!(s > 0)) continue;
+    tout += s;
+    if ((ti[i] & TI_TYPE) === 1) enC += s;
+  }
+  return tout > 0 ? enC / tout : 0;
 }
 
 // étape 4
 function citerne(vue, sortie, m) {
   const S = vue.sitesOrgane;
+  let vivantes = 0;
   for (let r = 0; r < SG_LIGNES; r++) {
     const b = r * SG_LARGEUR;
     if (S[b + SG_PISTE] < 0) continue;
-    if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne && S[b + SG_ETAT] !== ETATS_SITE.etiole) return;
+    if (S[b + SG_VOCATION] === VOCATIONS_SITE.citerne && S[b + SG_ETAT] !== ETATS_SITE.etiole) vivantes++;
   }
+  if (vivantes >= 2 || (vivantes === 1 && !(m.secondeCiterne && partCiterne(vue) < PART_CITERNE))) return;
+  const seconde = vivantes === 1;
   const colonies = [C1, C2].map(n => ligneGisement(vue, n)).filter(g => g >= 0).map(g => ({ x: vue.gisements[g * GI_LARGEUR + GI_X], y: vue.gisements[g * GI_LARGEUR + GI_Y] }));
   for (let r = 0; r < SG_LIGNES; r++) {
     const b = r * SG_LARGEUR;
@@ -210,7 +250,7 @@ function citerne(vue, sortie, m) {
     for (let k = 0; k < 3; k++) if (S[b + SG_CARTES + k] === VOCATIONS_SITE.citerne) offre = true;
     if (!offre) continue;
     const pres = colonies.some(c => d2(S[b + SG_X], S[b + SG_Y], c.x, c.y) <= DIST_COLONIE * DIST_COLONIE);
-    if (!pres && vue.tic < TIC_CITERNE) continue;
+    if (!seconde && !pres && vue.tic < TIC_CITERNE) continue;
     sortie.push({ type: 'vouer', site: r, carte: 'citerne' });
     return;
   }
