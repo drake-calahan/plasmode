@@ -390,7 +390,7 @@ export const LIGNE_RAID = 'Sur ton pont : Poussée vers lui, Morsure sur elle.';
  * (Lot I5-carmin, 144 c ; proposés au directeur) Le panneau Objectif du type stock (7), en lignes de 29 signes au plus
  * (une ligne chacune en 1400 × 966, la règle du panneau d'U1e) : le but (la quantité et la lettre du lieu, décision 96 e),
  * la condition (les colonies et leur seuil), l'étape (ce qu'il reste du stock ; les colonies à tenir sont les pastilles
- * vides), l'issue (le moment du jugement).
+ * vides), l'issue (vide : le temps restant dit le moment du jugement).
  */
 export const PANNEAU_STOCK = gele({
   // (vu au banc d'I5-carmin, 1400 × 966 : le but et l'étape sur deux lignes poussaient le panneau sous la Menace) une
@@ -401,7 +401,10 @@ export const PANNEAU_STOCK = gele({
   // (vu au banc, tic 4 300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 × 966)
   condition: (n, seuil, lettre) => `${entier(n)} colonies à plus de ${entier(seuil)} ${lettre}`,
   etape: (manque, lettre) => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : 'Stock tenu'),
-  issue: 'Jugé à la fin de la ronde 4.',
+  // (vu au banc, relevé carmin-1400-g2 : cinq lignes débordaient de 11 px sur la Menace) quatre lignes, comme à l'acte I :
+  // le temps restant dit quand le stock est jugé ; la fin de la ronde 4 est dite au carnet (carmin.debut) et sur la carte
+  // de fin. Forme d'avant : issue « Jugé à la fin de la ronde 4. »
+  issue: '',
 });
 /**
  * (Lot I5-carmin, 144 c ; proposées au directeur) Les bulles de première rencontre de Carmin (rencontres.js) : la colonie

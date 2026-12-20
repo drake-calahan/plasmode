@@ -799,7 +799,7 @@ function panneauDans(vue, id, p) {
 /**
  * (Lot I5-carmin, décision 144 c) Le panneau Objectif d'un objectif de stock (type 7, champ 44), de la forme de panneauDans :
  * le but (OA_SEUIL et la lettre du lieu), la condition (le nombre et le seuil des colonies, `ob` : ecranDuLieu(lieu).objectif),
- * l'étape (le nutriment qui manque, les colonies à tenir), le temps restant jusqu'à OA_FIN, l'issue (le jugement), les
+ * l'étape (le nutriment qui manque, les colonies à tenir), le temps restant jusqu'à OA_FIN, l'issue (vide), les
  * pastilles (les colonies au-dessus du seuil, sur leur nombre) et la barre (OA_PROGRES). Le stock lu à l'écran : les stocks
  * de P des cellules du joueur (champ 36, CP_STOCK) et les trésors de ses cœurs (champ 11) — la logique ne compte que le
  * corps relié à un cœur et ses chantiers (objectifs-acte2.js, stockMarque) : une approximation, au rapport du lot. Les
