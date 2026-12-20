@@ -357,3 +357,24 @@ la vue observée ni le Scripté. D2 est reformulé au § 10.6.
   Ma proposition : (a), parce que la Retenue est la notion neuve du lieu et que le joueur règle son cran sans le voir
   hors de la feuille ; mais c'est un élément d'écran neuf, au directeur.
 - D1, D3 à D5 du § 7 restent tels qu'écrits.
+
+### 10.7 Suite complète, vérificateurs, registres (sur 36f924a, le commit du § 10 et des registres)
+
+- `( time nice -n 19 node --test --test-concurrency=2 "tests/**/*.test.mjs" )` : 2 581 essais (2 579 + les deux essais
+  neufs de donnees-lus), 2 575 passent, 6 échouent, code 1, 31 min 19 s réel sous charge. Les six sont les dettes
+  connues, et elles seules :
+  - « émergence : une coupe de tronc est contournée s'il existe une boucle » (n° 522) ;
+  - « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas » (n° 523) ;
+  - « émergence : l'exploration sans cible reste clairsemée » (n° 650) ;
+  - « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche » (n° 652 et n° 653) ;
+  - « trésor : à deux nutriments, … la base de non-régression prise à 05807ab » (n° 2370).
+  Aucun échec d'allocation R2 ; rien d'autre à rejouer seul.
+- `nice -n 19 npm run verifier` : code 0 (« recalages : 1 lieu livré, 0 clé changée, toutes inscrites » ; « vérification :
+  231 fichiers, syntaxe correcte »).
+- `nice -n 19 npm run verifier-ecran` : code 0 ; Le dédale gagné au tic 5 760, manquées 0, refus notion 0 ; Carmin pas
+  encore livré.
+- Le motif du § 1.6, même commande, à 36f924a : 18 essais, 18 passent (les 16 d'avant et les deux essais neufs).
+- `node tools/verif-j3.mjs --taches` : ok, aucune violation (L3-4 en attente de sa seconde contre-épreuve) ;
+  `--registre` : ok, 114 critères ; `criteres.md` régénéré (`--criteres-md`).
+- Heures-cœur : 0 run, aucune poussée vers essais/** ni batteries/** (budget.md, ligne « L3 (tâche 4) »). Au conteneur,
+  hors plafond : une passe de mutations (153,5 s), une suite complète (31 min 19 s, deux processus), essais ciblés.
