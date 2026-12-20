@@ -210,8 +210,14 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 100
   assert.deepEqual({ ...p.pastilles }, { faites: 1, total: 2 });
   assert.equal(p.progres, 457);
   assert.equal(p.temps, 'Temps restant 11:00');
-  assert.match(p.issue, /ronde 4/);
-  for (const t of [p.but, p.condition, p.etape, p.issue]) { conforme(t); assert.ok(t.length <= 29, `${t} : ${t.length} signes (une ligne en 1400 × 966)`); }
+  // (vu au banc d'I5-carmin, relevé carmin-1400-g2-releve.json : le panneau à cinq lignes, but, condition, étape, temps et
+  // issue, débordait de 11 px sur la Menace, 300 × 11 à chaque capture) quatre lignes au plus, comme les panneaux de
+  // l'acte I (OBJECTIF_U1 : 136 px à l'échelle) : le temps restant dit déjà quand le stock est jugé. Forme d'avant :
+  // « assert.match(p.issue, /ronde 4/); » et la boucle sur [p.but, p.condition, p.etape, p.issue].
+  const lignes = [p.but, p.condition, p.etape, p.temps, p.issue ?? ''].filter(t => t !== '');
+  assert.ok(lignes.length <= 4, `${lignes.length} lignes : ${lignes.join(' / ')}`);
+  assert.equal(p.issue, '');
+  for (const t of [p.but, p.condition, p.etape]) { conforme(t); assert.ok(t.length <= 29, `${t} : ${t.length} signes (une ligne en 1400 × 966)`); }
   // la colonie à 50 passe à 61 : les deux sont tenues ; le stock à 100 : rien ne manque
   const q = modele(vueStock({ colonies: [80, 61], stock: 8.8 })).bandeau.panneau;
   assert.deepEqual({ ...q.pastilles }, { faites: 2, total: 2 });
