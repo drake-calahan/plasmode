@@ -3,6 +3,8 @@
 // essais écrits à cette tâche — la décision 52 (c) (un cœur hors de V_M ne prélève pas de M, tests/j4-mineraux.test.mjs),
 // les champs 61 à 64 (J4-16 c, tests/j4-trame.test.mjs), le noir (J4-02, tests/j4-noir.test.mjs : vue du lieu, pas de
 // tache au Noir ni dans les zones cachées, lentille tracesOdeurs). La numérotation suit celle de la tâche 1a (M1 à M17).
+// M30 et M31 (décision 54 c du cahier du J4) viennent au début de la tâche L11-2 : les bornes des zones cachées et la portée
+// de relevesActes34, prises par les essais neufs des corrections de L11-1b.
 //
 // Usage : node tools/sondes/mutations-l11-1b.mjs <copie> [--json] [--seules=M18,M19,…]
 //         node tools/sondes/mutations-l11-1b.mjs <dépôt> --verifier [--json]
@@ -25,6 +27,7 @@ const CHAMPS_61_64 = essais('tests/j4-trame.test.mjs', 'J4-16 \\(c\\), champs 61
 const NOIR = m => essais('tests/j4-noir.test.mjs', m);
 const DIAL = NOIR('J4-02 \\(a\\) : vue 6, la cellule'), DIJKSTRA = NOIR('J4-02 \\(a\\) : à bruitLongueur');
 const VERIF = NOIR('J4-02 : verifierLieu'), TACHE_NOIR = NOIR('J4-02 \\(b\\) : au Noir'), ZONES = NOIR('J4-02 \\(b\\) : dans zonesCachees');
+const BORNE = NOIR('J4-02 \\(b\\) : un gisement dont le centre est sur une borne'), ACTES_I_II = NOIR('J4-02 : un lieu de l\'acte I ou II qui donne vue');
 const TRAME_J4 = 'src/logique/trame-j4.js', SOL = 'src/logique/sol.js', C34 = 'src/logique/lieux/charger-actes34.js';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -55,6 +58,12 @@ const MUTATIONS = [
     'd.vue >= 1 && d.vue <= VUE_MAX', 'd.vue >= 1', VERIF],
   ['M29', 'la lentille tracesOdeurs retirée de LENTILLES', 'src/logique/lieux/charger.js',
     "'tracesComplete', 'tracesOdeurs']);", "'tracesComplete']);", VERIF],
+  // M30 et M31 : décision 54 (c) du cahier du J4 (§ 0.7), n1 de la seconde contre-épreuve de L11-1b (X4 et X5,
+  // docs/v2/j4/contre-l11-1b-b.md), ajoutées au début de la tâche L11-2
+  ['M30', 'les bornes des zones cachées exclues de tacheCachee (lecture A2, « bornes comprises », décision 54 d)', C34,
+    'if (x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) return true;', 'if (x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1) return true;', BORNE],
+  ['M31', 'la ligne neuve de relevesActes34 ôtée (un lieu des actes I ou II qui donne vue ou des zones cachées)', C34,
+    'if (d.vue !== undefined || (Array.isArray(d.zonesCachees) && d.zonesCachees.length > 0)) return true;', '', ACTES_I_II],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
