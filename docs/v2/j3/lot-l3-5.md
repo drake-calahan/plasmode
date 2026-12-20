@@ -316,4 +316,20 @@ Registre : docs/v2/j3/criteres.json, lignes J3-64 et J3-71, complétées (« lot
 
 ## 8. Suite complète, vérificateur, registres
 
-Voir le § 8.1, ajouté après la suite complète finale.
+### 8.1 Sur 863038c (le commit du rapport et des registres)
+
+- `nice -n 19 npm test -- --test-concurrency=2` : **2 608 essais, 2 602 passent, 6 échouent**, 1 539 s sous charge.
+  Les 6 sont ceux de la dette nommée :
+  - la coupe de tronc contournée et la vraie boucle (538, 539) ;
+  - l'exploration clairsemée (666) ;
+  - les deux famines du tiers lointain (668, 669) ;
+  - « trésor : à deux nutriments … base de non-régression prise à 05807ab » (2393).
+  Aucun intermittent R2.
+- `nice -n 19 npm run verifier` : code 0. Sortie : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à
+  jour », « recalages : 1 lieu livré, 0 clé changée, toutes inscrites », « vérification : 231 fichiers, syntaxe
+  correcte ».
+- `node tools/verif-j3.mjs --registre` : ok, 114 critères (passe 22, a faire 54, en cours 37, echoue 1).
+- `node tools/verif-j3.mjs --taches` : ok, aucune violation ; attente « L3-5 : aucune contre-épreuve inscrite ».
+- Registres : taches.md (ligne L3-5), batteries/budget.md (L3, tâche 5 : 0 run, 0 heure-cœur ; Total inchangé),
+  criteres.json et criteres.md (J3-64, J3-71).
+- Poussée : `git push origin j3` (aucune autre branche).
