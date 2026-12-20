@@ -47,7 +47,9 @@ export function verifierDepartSimule(s) {
  */
 export function jouerDepartSimule(monde, departSimule, { graine, genome = null, heritages = null } = {}) {
   verifierDepartSimule(departSimule);
-  if (graine !== undefined && graine !== monde.graine) throw new RangeError(`départ pré-simulé : graine ${graine}, le monde a la graine ${monde.graine}`);
+  // (lot L11 du J4 : comparée en entier de 32 bits, comme creerMonde la range, graine | 0 : une graine de lieu ≥ 2³¹,
+  // que graineDuLieu rend, était refusée ; forme d'avant : « graine !== monde.graine »)
+  if (graine !== undefined && (graine | 0) !== monde.graine) throw new RangeError(`départ pré-simulé : graine ${graine}, le monde a la graine ${monde.graine}`);
   if (monde.tic !== 0) throw new RangeError(`départ pré-simulé : le monde est au tic ${monde.tic} (il se joue depuis le tic 0)`);
   const joueur = monde.organismes[1];
   if (genome !== null && joueur) { joueur.genome.set(genome); exprimerGenome(joueur); }

@@ -36,7 +36,8 @@ import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
 import { verifierDepartSimule, jouerDepartSimule } from '../depart.js';
 import { exprimerGenome } from '../evolution/alleles.js';
-import { relevesActes34, verifierLieuActes34, chargerLieuActes34 } from './charger-actes34.js';
+import { relevesActes34, verifierLieuActes34, chargerLieuActes34, NOTIONS_J4, verifierObjectifActes34 } from './charger-actes34.js';
+import { estActes34 } from './objectifs-actes34.js';
 
 /** La plus grande boîte d'un lieu, en cellules (§ 4.1 : au palier × 1, la boîte remplit le disque de l'écran). */
 export const BOITE_MAX = 132;
@@ -82,7 +83,7 @@ const CHAMPS_OBJECTIF = Object.freeze({
  * métrique (objectif, objectifVariante) ne nomme aucun d'eux (J3-60, point 4 ; J2-50).
  */
 export const NOMS_NOTIONS = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3, 'deplacerCoeur', 'phaseRelais',
-  'retenue', 'citerne', 'troc', 'pacte', 'tribut', 'sphincter', 'relais', 'soin', 'fusionner', 'bouche', 'jardin', 'enclos', 'exprimer', 'ambition', 'vouer'])]);
+  'retenue', 'citerne', 'troc', 'pacte', 'tribut', 'sphincter', 'relais', 'soin', 'fusionner', 'bouche', 'jardin', 'enclos', 'exprimer', 'ambition', 'vouer', ...NOTIONS_J4])]);
 
 // un rectangle { x0, y0, x1, y1 } dans la maille W × H, bornes comprises
 const dansMaille = (r, W, H) => r && entier(r.x0) && entier(r.y0) && entier(r.x1) && entier(r.y1) && r.x0 <= r.x1 && r.y0 <= r.y1 && r.x0 >= 0 && r.y0 >= 0 && r.x1 < W && r.y1 < H;
@@ -101,11 +102,13 @@ function verifierObjectif(o, nom, d) {
   const pre = nom === 'objectif' ? 'lieu : ' : `lieu : ${nom} : `;
   if (!o || typeof o !== 'object') throw new TypeError(`${pre}un objet attendu`);
   const t = o.type;
-  if (!TYPES_ACTE_I.includes(t) && !Object.hasOwn(CHAMPS_OBJECTIF, t)) throw new RangeError(`${pre}type d'objectif « ${t} » inconnu`);
+  // (lot L11 du J4 : les types des actes III et IV, estActes34 ; forme d'avant : la condition sans `&& !estActes34(t)`)
+  if (!TYPES_ACTE_I.includes(t) && !Object.hasOwn(CHAMPS_OBJECTIF, t) && !estActes34(t)) throw new RangeError(`${pre}type d'objectif « ${t} » inconnu`);
   // aucune métrique ne nomme une notion ni une aide (J3-60, point 4)
   const interdits = new Set([...NOMS_NOTIONS, ...(d.notions ?? []), ...(d.aides ?? [])]);
   for (const n of nomsDe(o, [])) if (interdits.has(n)) throw new RangeError(`lieu : ${nom} nomme « ${n} », une notion ou une aide (une métrique ne nomme aucune notion, J3-60)`);
   if (TYPES_ACTE_I.includes(t)) return;
+  if (estActes34(t)) { verifierObjectifActes34(o, nom, d); return; }   // (lot L11 du J4 : types 20 à 29, charger-actes34.js)
   const p = `lieu : ${nom} ${t} : `, W = d.largeur, H = d.hauteur;
   if (d.acte !== 2) throw new RangeError(`lieu : ${nom} ${t} à l'acte ${d.acte} (types 7 à 12 : acte II)`);
   for (const c of CHAMPS_OBJECTIF[t]) {

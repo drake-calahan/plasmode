@@ -14,6 +14,9 @@
 //                                   [--duree t] [--sortie f.jsonl]
 //                                   (lot A1 du J3, rang 7 bis : tools/arene-acte2.mjs ; en-tête JSONL, bras privé et
 //                                   bras muni appariés sous --fermer ; un lieu pas encore livré est refusé, code 2)
+//   nice -n 19 node tools/arene.mjs --lieu noir [--automate inerte|minimal] [--graines a-b] [--duree t] [--sortie f.jsonl]
+//                                   (lot L11 du J4 : tools/arene-actes34.mjs, le lieu lancé seul depuis l'état porté
+//                                   type, J4-17)
 //
 // --critere se lit en chaîne (lot A1 ; à e28af5e il se lisait par Number, et « 73c » devenait NaN) : « J2-nn » nomme un
 // critère du jalon 2 ; une chaîne de chiffres seuls, un critère du jalon 1 (lu en nombre dans les lignes, comme avant) ;
@@ -41,6 +44,7 @@ import { lireStructures, tableauDeBord } from '../src/logique/structures/index.j
 import { E_NPISTES, NF, P_TYPE, P_NUM, P_TVU } from '../src/logique/structures/etat.js';
 import { T_TRONC } from '../src/logique/structures/types.js';
 import { LIEUX_CAMPAGNE, LIEUX_ACTE_II } from '../src/jeu/campagne.js';
+import { LIEUX_SEULS_ACTES_34 } from '../src/jeu/campagne-actes34.js';
 import { NOMS_NOTIONS } from '../src/logique/lieux/charger.js';
 import { RefusArene, enteteActe2, jouerTrancheActe2, resumeActe2 } from './arene-acte2.mjs';
 import { CRITERES_J2 } from './arene-j2.mjs';
@@ -440,6 +444,9 @@ export function lireOptions(argv) {
       // (les dix lieux de la campagne, plus les places des critères du jalon 2 : « reference », « duel », « campagne »…)
       o.lieu = valeur(argv, ++a, v);
       const admis = [...new Set([...LIEUX_CAMPAGNE, ...placesJ2()])];
+      // (lot L11 du J4 : plus les lieux des actes III et IV lancés seuls, LIEUX_SEULS_ACTES_34 ; tools/arene-actes34.mjs.
+      // Ligne à part : la ligne d'au-dessus est le motif de la mutation A1j, tools/sondes/mutations-a1.mjs)
+      for (const n of LIEUX_SEULS_ACTES_34) if (!admis.includes(n)) admis.push(n);
       if (!admis.includes(o.lieu)) throw new RefusArene(`arène : lieu « ${o.lieu} » inconnu (${admis.join(', ')})`);
     }
     else if (v === '--fermer' || v === '--ablation') {
@@ -500,6 +507,14 @@ async function principal() {
   const ecrire = l => { const t = JSON.stringify(l); if (o.sortie) appendFileSync(o.sortie, t + '\n'); else console.log(t); };
   // (lot A1 du J3) un lieu de l'acte II : tools/arene-acte2.mjs (le refus d'un lieu pas encore livré vient avant toute
   // écriture, même du fichier de sortie)
+  // (lot L11 du J4) un lieu des actes III et IV, lancé seul depuis l'état porté type : tools/arene-actes34.mjs
+  if (LIEUX_SEULS_ACTES_34.includes(o.lieu)) {
+    const A = await import('./arene-actes34.mjs'), source = A.lireLieuActes34(o.lieu);
+    if (o.sortie) writeFileSync(o.sortie, '');
+    const l = A.jouerTrancheActes34(o, ecrire, { source });
+    console.log(JSON.stringify({ resume: A.resumeActes34(o, l) }));
+    return;
+  }
   if (LIEUX_ACTE_II.includes(o.lieu)) {
     const { lireLieuActe2 } = await import('./arene-acte2.mjs');
     const source = lireLieuActe2(o.lieu);

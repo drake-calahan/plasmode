@@ -49,6 +49,7 @@ import { ouverte } from '../monde.js';
 import { aMerci, assiegee } from '../traiter.js';
 import { brancheRendre } from '../rendre.js';
 import { estActeII, declarerActeII, preparerActeII, evaluerActeII, avancementActeII, estimerActeII } from './objectifs-acte2.js';
+import { estActes34, declarerActes34, preparerActes34, evaluerActes34, avancementActes34, estimerActes34 } from './objectifs-actes34.js';
 
 /** Évaluations d'une ronde (1 800 tics, une évaluation tous les 10 tics). */
 export const EVALUATIONS_RONDE = 180;
@@ -114,6 +115,7 @@ function organismeDeSouche(monde, s) {
 export function declarerObjectif(o) {
   // les six types de l'acte II (J3-62 ; objectifs-acte2.js)
   if (estActeII(o.type)) return declarerActeII(o);
+  if (estActes34(o.type)) return declarerActes34(o);   // (lot L11 du J4 : types 20 à 29, objectifs-actes34.js)
   const r = { type: o.type, exclus: (o.exclus ?? []).slice() };
   if (o.n !== undefined) r.n = o.n;
   if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; }
@@ -132,6 +134,7 @@ export function preparerObjectif(monde, L) {
   const o = L.objectif; if (o === null || o.type === 'flocons') return;
   const X = travail(monde), E = L.etatObjectif;
   if (estActeII(o.type)) { preparerActeII(monde, L); return; }
+  if (estActes34(o.type)) { preparerActes34(monde, L); return; }
   if (o.type === 'relie') E.vu = -1;
   else if (o.type === 'rivale') { const az = organismeDeSouche(monde, o.souche); E.pic = az === null ? 0 : az.n; }
   else if (o.type === 'tenir') { E.d0 = distanceAuGisement(monde, 1, o.gisement + 1, 0); if (o.toucher !== undefined) E.touche = 0; }
@@ -163,6 +166,7 @@ export function evaluerObjectif(monde, L, org) {
   const o = L.objectif, t = o.type, tic = monde.tic, E = L.etatObjectif;
   // (les types de l'acte II rendent aussi le code de leur cause de perte, 4 à 9 : objectifs-acte2.js)
   if (estActeII(t)) return evaluerActeII(monde, L, org);
+  if (estActes34(t)) return evaluerActes34(monde, L, org);   // (lot L11 du J4 : 0 ou 1)
   let progres = 0, issue = 0;
   if (t === 'relie') {
     const tenu = monde.travail.lieuTenu[o.gisement + 1];
@@ -380,7 +384,7 @@ function avancementDe(monde, L, ob, o) {
     case 'tenir': return avancementTenir(L.etatObjectif.d0, distanceAuGisement(monde, o, ob.gisement + 1, 0));
     case 'ouvrage': { const s = mesuresOuvrage(monde, org, ob); return Math.min(1, 0.5 * Math.min(1, s.relies / ob.n) + 0.25 * s.cf + 0.25 * s.cl); }
     case 'duel': return avancementDuel(monde, o, 0, 0);
-    default: return estActeII(ob.type) ? avancementActeII(monde, L, ob) : 0;
+    default: return estActeII(ob.type) ? avancementActeII(monde, L, ob) : estActes34(ob.type) ? avancementActes34(monde, L, ob) : 0;
   }
 }
 
@@ -434,7 +438,7 @@ export function estimerAvancement(lieu, etat, commande, H, prises = 0) {
     }
     // (les types de l'acte II : l'avancement de la dernière évaluation ; lot A1 : deplacerCoeur sous sortie et retenue sous
     // stock et sain ajoutent leur écart estimé, objectifs-acte2.js, estimerActeII ; les autres commandes, rien de plus)
-    default: return estActeII(ob.type) ? estimerActeII(monde, L0, ob, o, commande, H) : 0;
+    default: return estActeII(ob.type) ? estimerActeII(monde, L0, ob, o, commande, H) : estActes34(ob.type) ? estimerActes34(monde, L0, ob) : 0;
   }
 }
 

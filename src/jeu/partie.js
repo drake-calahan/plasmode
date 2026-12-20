@@ -12,6 +12,7 @@
 
 import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
+import { appliquerPorteActes34 } from '../logique/lieux/charger-actes34.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import {
   sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps, scenePhage, sceneLichen,
@@ -201,6 +202,7 @@ function appliquerPorte(monde, porte, contres = null) {
     if (porte.azur.sort === 'epargnee') az.etatJ2.epargnee = true;
   }
   if (Number.isInteger(porte.devoresAPorter)) monde.etatJ2.observateur.devoresAPorter = porte.devoresAPorter;
+  if (monde.etat.acte >= 3) appliquerPorteActes34(monde, porte);   // (lot L11 du J4 : Jeton, Provision, Souvenir du sel ; charger-actes34.js)
 }
 // L'acquis à l'entrée d'un lieu de l'acte II (cahier du J3, partie 3 § 2.3 et § 2.11 ; lot E2) : celui de l'état porté
 // (porte.acquis, un entier de 32 bits ; 0 s'il manque, comme dans l'état porté de La lampe ou d'une sauvegarde du J2),
