@@ -182,6 +182,14 @@ la décision 53 : au conteneur les essais touchés, la suite complète dans la C
   `nice -n 19 node --test --test-concurrency=2 <les 46>` à 9c46c12 : **383 essais, 383 passent** (12 min sous charge).
 - Mutations X5, X7, X8, X13 : appliquées une à une dans l'arbre, essai neuf seul, puis le fichier rendu par
   `git checkout` : chacune `# fail 1` (§ 8.2).
+- Suite complète, CI de la poussée de ac8818c (run 50574963416, « Vérification », push ; job 156055169395, journal lu par
+  `gh api repos/drake-calahan/plasmode/actions/jobs/156055169395/logs`) : `# tests 2610`, `# pass 2604`, `# fail 6`,
+  `# cancelled 0`. Les six `not ok` (526, 527, 646, 648, 649, 2415) sont la dette nommée (coupe de tronc contournée et
+  vraie boucle, exploration clairsemée, les deux famines du tiers lointain, trésor à deux nutriments contre 05807ab) ;
+  aucun R2 (aucun `not ok` « aucun compilateur » ni « lier »). Les cinq essais neufs passent (ok 1060, 1061, 1062, 1100,
+  1101), comme les quatorze de la tâche (ok 1057 à 1059, 1063 à 1067, 1094 à 1099).
+- `npm run verifier` : 241 fichiers, syntaxe correcte ; `node tools/verif-j4.mjs --codes` : ok, aucun refus ;
+  `--taches` : ok, aucune violation, une attente (la contre-épreuve de L11-2).
 
 ### 8.4 Au directeur
 
