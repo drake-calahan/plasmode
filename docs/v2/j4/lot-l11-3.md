@@ -145,7 +145,7 @@ de j3 tournait, charge 1,9 à 4,6).
 | Levier 1 (copie jetable) | 0 sur 10 ; 118 s sous charge | dans la copie : `nice -n 19 node tools/verif-lieux-j4.mjs --lieu noir --variante complet --graines 1-10 --essai l11-3-levier1 --levier 1` |
 | Codes de la trame | ok | `nice -n 19 node tools/verif-j4.mjs --codes` |
 | Vérificateur | 242 fichiers, syntaxe correcte | `nice -n 19 npm run verifier` |
-| Suite complète | lue dans la CI de la poussée (décision 53) ; voir § 9 | `gh api repos/…/actions/runs?branch=j4`, puis ses jobs et leurs journaux |
+| Suite complète | CI 50583100874, « Vérification » de la poussée de c96612d : 2619 essais, 2613 passent, les six de la dette nommée, aucun R2 ; § 10 | `gh api repos/…/actions/runs?branch=j4`, puis ses jobs et leurs journaux |
 
 ## 7. Écarts
 
@@ -182,3 +182,18 @@ de j3 tournait, charge 1,9 à 4,6).
 4. **Champs 61 et 64 à l'écran** (E3) : les inscrire aux grandeurs du J4, ou dire que le Scripté ne doit pas les lire.
 5. **L'économie du Noir** : le M du trésor finit à 0 dans les dix parties, et D 7,6 à 25,9 sur le chemin d'une calcite tenue,
    loin des 100 de l'objectif ; à relire quand l'Œil existera.
+
+## 10. La CI de la poussée (décision 53)
+
+- Run 50583100874 (« Vérification », événement push, c96612d), job 156080390210 : `# tests 2619`, `# pass 2613`,
+  `# fail 6` ; les six échecs sont ceux de la dette nommée : coupe de tronc contournée (526) et vraie boucle (527),
+  exploration clairsemée (646), les deux famines du tiers lointain (648, 649), « trésor : à deux nutriments … base de
+  non-régression prise à 05807ab » (2424). Aucun R2.
+- Run 50583105003 (même commit, événement pull_request, donc sur un commit de fusion) : les mêmes six, plus J4-72 (a)
+  (le registre refuse le commit de fusion que la CI fabrique, « Merge c96612d… into 61ab479… », déjà vu sur le run
+  50580443614 de 2a5ddfe) et J2-43 b (allocation de duelMiroir : 532 600 octets pour un seuil de 45 836) ; J2-43 b rejoué
+  seul au conteneur : `nice -n 19 node --test --test-name-pattern="J2-43 b" tests/perf-j2.test.mjs`, 4 passent, 0 échoue.
+  Je ne touche ni l'un ni l'autre ; le run de la poussée est celui que la décision 53 nomme.
+
+Commande : `gh api "repos/drake-calahan/plasmode/actions/runs?branch=j4"`, puis `…/runs/<id>/jobs` et
+`…/actions/jobs/<id>/logs`.
