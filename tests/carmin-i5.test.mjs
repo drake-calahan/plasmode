@@ -200,6 +200,9 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 100
   // lot U1e). Forme d'avant : « assert.match(p.etape, /1 colonie/); » et, plus bas, « t.length <= 34 » pour les quatre.
   assert.ok(p.etape.length <= 16, `${p.etape} : ${p.etape.length} signes (à côté des pastilles)`);
   assert.ok(p.but.length <= 16, `${p.but} : ${p.but.length} signes (le but en gros, une ligne en 1400 × 966)`);
+  // (vu au banc, carmin-1400-g26-11-tic-4300 : « 2 colonies au-dessus de 60 P », 28 signes, passait à la ligne en 1400 ×
+  // 966 et cachait l'issue sous la Menace) la condition en 25 signes au plus
+  assert.ok(p.condition.length <= 25, `${p.condition} : ${p.condition.length} signes (la condition, une ligne en 1400 × 966)`);
   assert.deepEqual({ ...p.pastilles }, { faites: 1, total: 2 });
   assert.equal(p.progres, 457);
   assert.equal(p.temps, 'Temps restant 11:00');
