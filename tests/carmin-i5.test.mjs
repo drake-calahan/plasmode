@@ -22,7 +22,8 @@
 // desRonde·1 800 au lieu de (desRonde − 1)·1 800 ; la bulle de la colonie qui revient après sa fermeture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { CAMPAGNE, pageDuLieu } from '../src/interface/textes/campagne.js';
@@ -357,4 +358,25 @@ test('I5-carmin (10) : fumée de tools/sondes/carnet-carmin-i5.mjs — une grain
   assert.deepEqual([...lignes[0].sorties].sort(), Object.keys(lignes[0].ancrages).sort());
   assert.equal(lignes[0].conforme, true);
   assert.equal(lignes[1].resume.parties, 1);
+});
+
+test('I5-carmin (11) : fumée de tools/sondes/carmin-page-i5.mjs — le Scripté de la page, une graine abrégée ; le journal écrit se rejoue', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'carmin-page-'));
+  try {
+    const fichier = join(dossier, 'journal.json');
+    const sortie = execFileSync(process.execPath, [join(RACINE, 'tools/sondes/carmin-page-i5.mjs'), '--graines', '2-2', '--fin', '200', '--journal', fichier], { encoding: 'utf8' });
+    const lignes = sortie.trim().split('\n').map(l => JSON.parse(l));
+    assert.equal(lignes.length, 2);
+    assert.equal(lignes[0].graine, 2);
+    assert.equal(lignes[0].tic, 200);
+    assert.equal(lignes[0].erreur, null);
+    assert.equal(lignes[1].resume.parties, 1);
+    assert.equal(lignes[1].resume.decision0, false);
+    // comme la page : aucune commande au tic 1 (le tic 0 joué au chargement, sans décision) ; la première à la fin du
+    // premier pouls ; avec --decision0, comme l'arène, dès le tic 1
+    const j = JSON.parse(readFileSync(fichier, 'utf8'));
+    assert.ok(j.length > 0 && j.every(e => e.tic >= 60 && typeof e.commande.type === 'string'), JSON.stringify(j.slice(0, 3)));
+    execFileSync(process.execPath, [join(RACINE, 'tools/sondes/carmin-page-i5.mjs'), '--graines', '2-2', '--fin', '200', '--decision0', '--journal', fichier], { encoding: 'utf8' });
+    assert.equal(JSON.parse(readFileSync(fichier, 'utf8'))[0].tic, 1);
+  } finally { rmSync(dossier, { recursive: true, force: true }); }
 });
