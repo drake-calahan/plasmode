@@ -42,6 +42,8 @@
 // (M1 à M5 de contre-l3-1.md, rejouées par tools/sondes/mutations-l32.mjs).
 //   (7) (lot L3, tâche 5, décision 145 a) la graine 26 du Scripté complet se joue jusqu'au bout (remplacer sur l'épingle
 //       d'une Morsure ne plante plus) ;
+//   (8) (lot L3, tâche 5, décision 145 b) Carmin a 4 jetons, le raid en demande 3, desRonde 3 ; la clé a sa ligne au
+//       registre des recalages ;
 //   (3) bis (lot L3, tâche 3) la variante pillerPartout, le contournement « Piller partout » du § 3.1 : le Scripté au cran
 //       2 ; publiée sans verdict (mutation Q1 de tools/sondes/mutations-l33.mjs).
 import test from 'node:test';
@@ -405,4 +407,18 @@ test('verif-carmin (7) : décision 145 (a) — la graine 26 du Scripté complet 
   assert.equal(l.issue.tic, 7200, 'jugée au tic 7 200');
   assert.ok(l.tics >= 7200, `tics joués ${l.tics}`);
   assert.ok(l.matiere.ecartMax < 1e-6, `matière ${l.matiere.ecartMax}`);
+});
+
+// Décision 145 (b) du J3 (lot L3, tâche 5 ; D3 de lot-l3-2.md, D2 de lot-l3-3.md) : les jetons de Carmin passent de 3 à 4,
+// une donnée inscrite au registre des recalages (J3-84) ; le raid en demande toujours 3, `raids.desRonde` reste 3.
+test('verif-carmin (8) : décision 145 (b) — Carmin a 4 jetons au lieu, le raid en demande 3, desRonde 3 ; la clé changée a sa ligne au registre des recalages', async () => {
+  const { DONNEES_RIVALES } = await import('../src/logique/rivales/donnees.js');
+  const l = lieuCarmin();
+  assert.equal(l.rivales[0].jetons, 4);
+  assert.equal(DONNEES_RIVALES.raid.jetons, 3, 'raid.jetons reste à 3');
+  assert.deepEqual(l.raids, { desRonde: 3 });
+  const lignes = lireRegistre(readFileSync(REGISTRE, 'utf8')).lignes.filter(x => x.lieu === 'carmin' && x.cle === 'rivales[0].jetons');
+  assert.equal(lignes.length, 1, 'une ligne au tableau « Recalages »');
+  assert.deepEqual([lignes[0].avant, lignes[0].apres], ['3', '4']);
+  assert.match(lignes[0].decision, /décision 145/);
 });

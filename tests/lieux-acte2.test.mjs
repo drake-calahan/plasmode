@@ -343,7 +343,10 @@ test('décision 130 (d) : le Lichen à Récolter par défaut ; Carmin à Piller 
 // la rivale à un autre cran de Retenue ou sans raids, un rang autre que 4, une ambition hors de la liste, une phrase de
 // nécessité qui n'est pas celle de la conception (l. 802 et 803), une notion de la table absente du lieu, le laborantin
 // au plafond 2 (le levier 2 appliqué sans essai).
-test('J3-60 (1) et (8), Carmin : carmin.json se charge aux graines 1 et 2 (même empreinte à la même graine), goutte de 40, 3 jetons, trésor 0 ; rang 4 de LIEUX_ACTE_II, maille 114 × 114 de boîte ronde (57, 57, 55) ; Carmin (souche 3) à Récolter, 3 jetons, raids dès la ronde 3 ; le laborantin commun', () => {
+// Décision 145 (b) du J3 (lot L3, tâche 5) : les jetons de Carmin passent de 3 à 4 (registre J3-84, docs/v2/j3/recalages.md) ;
+// le raid en demande toujours 3 (`raid.jetons`), `raids.desRonde` reste 3. Forme d'avant de l'essai : « Carmin (souche 3)
+// à Récolter, 3 jetons », `jetons: 3` dans la rivale du lieu et `[3, 40, 3]` au chargement.
+test('J3-60 (1) et (8), Carmin : carmin.json se charge aux graines 1 et 2 (même empreinte à la même graine), goutte de 40, 3 jetons, trésor 0 ; rang 4 de LIEUX_ACTE_II, maille 114 × 114 de boîte ronde (57, 57, 55) ; Carmin (souche 3) à Récolter, 4 jetons (décision 145 b), raids dès la ronde 3 ; le laborantin commun', () => {
   const d = lireJSON('carmin');
   assert.equal(verifierLieu(d), true);
   assert.equal(d.rang, 4 + LIEUX_ACTE_II.indexOf('carmin'));
@@ -352,7 +355,7 @@ test('J3-60 (1) et (8), Carmin : carmin.json se charge aux graines 1 et 2 (même
   assert.deepEqual(d.murs, { boiteRonde: { cx: 57, cy: 57, rayon: 55 } });
   assert.deepEqual([d.depart, d.goutte], [{ x: 22, y: 57 }, 40]);
   assert.deepEqual(d.raids, { desRonde: 3 });
-  assert.deepEqual(d.rivales, [{ souche: 3, numero: 2, depart: { x: 92, y: 57 }, goutte: 40, gisementSous: 4, jetons: 3, humeur: 0, genome: 'sauvage', retenue: 1,
+  assert.deepEqual(d.rivales, [{ souche: 3, numero: 2, depart: { x: 92, y: 57 }, goutte: 40, gisementSous: 4, jetons: 4, humeur: 0, genome: 'sauvage', retenue: 1,
     notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'rendre', 'traiter', 'retenue'] }]);
   assert.deepEqual(d.observateur, LABORANTIN, 'le laborantin commun du § 2.2 (sans « abri », Choix du lot L1)');
   const e = [];
@@ -366,7 +369,7 @@ test('J3-60 (1) et (8), Carmin : carmin.json se charge aux graines 1 et 2 (même
     for (const H of j.etat.coeurs) assert.deepEqual([...H.tresor], [0, 0], 'trésor 0 en S et en P (décision 5)');
     assert.equal(a.organismes.length, 3, 'le joueur et Carmin');
     const c = a.organismes[2];
-    assert.deepEqual([c.etatJ2.souche, c.n, c.etat.jetons.length], [3, 40, 3]);
+    assert.deepEqual([c.etatJ2.souche, c.n, c.etat.jetons.length], [3, 40, 4]);
     assert.ok(c.retenue.every(x => x === 1), `Carmin au cran du lieu, Récolter (${Array.from(c.retenue)})`);
     assert.deepEqual(a.etatJ2.lieu.raids, { desRonde: 3 });
     assert.deepEqual([a.etat.lieu.objectif.type, a.etat.lieu.objectif.quantite, a.etat.lieu.objectif.colonies], ['stock', 100, 60]);
