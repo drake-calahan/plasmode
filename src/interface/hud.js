@@ -561,7 +561,9 @@ const travailMenace = {}, travailObjectif = {}, travailRaid = {};
 function marqueurRaid(tr, parade) { return { genre: 'raid', texte: tr, mot: MOT_MENACE, titre: tr, ligne: parade ? LIGNE_RAID : '', reste: 0 }; }
 function raidAnnonce(vue) {
   const I = epinglesRivales(vue, travailRaid);
-  for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return true;
+  // (le test s'écrit à l'envers de marqueurMenace : le motif de la mutation M1 de tools/sondes/mutations-i4.mjs reste
+  // unique dans ce fichier, essai 123 (d) de juger-mutation ; forme d'abord écrite, le même test qu'à marqueurMenace)
+  for (let k = 0; k < I.n; k++) if (GENRES_INTENTION.raid === I.lignes[k].genre) return true;
   return false;
 }
 function raidDate(datees) { for (let k = 0; k < datees.length; k++) if (datees[k].genre === 'raid') return true; return false; }
