@@ -453,3 +453,17 @@ test('verif-carmin (9) : décision 145 (c) — graine 3 : C2 survit à la ronde 
   assert.ok(deux.length > 0, 'deux preneurs sur C2 à la ronde 4');
   for (const r of deux) assert.ok(r.joueur + r.carmin <= Math.max(0.15 * 120 / 4, r.joueur) + 1e-9, `tic ${r.tic} : joueur ${r.joueur}, Carmin ${r.carmin}`);
 });
+
+// Décision 145 (e) du J3 (lot L3, tâche 5) : les variantes du Scripté que la règle de choix mesure, chacune en complet et
+// en sansCiterne (c1 sous sansCiterne n'a aucune Citerne : c'est sansCiterne lui-même) ; et les combinaisons c1 + b1.
+test('verif-carmin (10) : décision 145 (e) — les variantes c1 (secondeCiterne), b1 (pillerSeul), b1SansCiterne et c1b1 jouent le Scripté avec leurs options', () => {
+  const options = { c1: { secondeCiterne: true }, b1: { pillerSeul: true }, b1SansCiterne: { pillerSeul: true, sansCiterne: true }, c1b1: { secondeCiterne: true, pillerSeul: true } };
+  for (const [v, o] of Object.entries(options)) {
+    assert.equal(VARIANTES[v]?.automate, 'scripte', v);
+    assert.deepEqual(VARIANTES[v].options, o, v);
+    const l = jouerCarmin({ graine: 1, variante: v, duree: 10 });
+    assert.equal(l.variante, v);
+    const m = VC.scripteCarmin(o).memoire;
+    assert.deepEqual([m.secondeCiterne, m.pillerSeul, m.sansCiterne], [!!o.secondeCiterne, !!o.pillerSeul, !!o.sansCiterne], v);
+  }
+});
