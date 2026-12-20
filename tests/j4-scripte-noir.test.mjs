@@ -85,7 +85,9 @@ test('J4-47 (2) : étape 3 au tic 0 du Noir (graine 1, porté type) — des Appe
 });
 
 const W = 40, H = 40;
-const baseFabrique = (extra = {}) => ({ proprio: proprioDe(W, H, corps(10, 20)), coeurs: [{ x: 10, y: 20 }], jetons: { libres: 4 }, revele: true, tic: 59, ...extra });
+// refondu avant le code (lot L11, tâche 3 ; la fabrique exige W et H avec `proprio`) ; forme d'avant, au commit 9f255c5 :
+// « const baseFabrique = (extra = {}) => ({ proprio: proprioDe(W, H, corps(10, 20)), coeurs: … »
+const baseFabrique = (extra = {}) => ({ W, H, proprio: proprioDe(W, H, corps(10, 20)), coeurs: [{ x: 10, y: 20 }], jetons: { libres: 4 }, revele: true, tic: 59, ...extra });
 // une ligne du champ 41 : piste, type, x, y, maturité, vocation, état, construit, cartes 1 à 3, scores 1 à 3, verrou, drapeaux
 const site = ({ type = 1, x = 10, y = 20, maturite = 10, vocation = 0, cartes = [1, 4, 0], verrou = -1, drapeaux = 0 }) => [3, type, x, y, maturite, vocation, 1, 0, ...cartes, 0, 0, 0, verrou, drapeaux];
 
