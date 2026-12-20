@@ -140,3 +140,62 @@ pré-simulé, comme au C3 : le départ la consomme) ; seul le gisement 0 est ré
 5. E6 : la chauffe des objectifs compte-t-elle dans les 2 s de J4-44 point 5 ?
 6. Le corps sans joueur meurt avant la fin dans 10 graines sur 10 (6:05 à 7:34) : à garder en vue pour l'étape 3 ;
    aucun levier appliqué.
+7. (Après la contre-épreuve, § 8.4) E7 : les cinq renvois d'une ligne de page.js ; E6 remesurée (J4-44 n'est pas dit
+   atteint sans réserve) ; E5 étendue à la table des notions (m5).
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j4/contre-l11-2.md (non tenu : majeur D1 ; J4-44 point 5 non reproduit au sens littéral, D2 ;
+mineurs m1 à m6). Même agent, même branche `j4`, à la suite de a56e869. Méthode : chaque reproduction rejouée ; essai
+d'abord, vu échouer, commis seul (2760ba1), puis le code (9c46c12). Tous les temps **sous charge** (charge d'une minute
+6,5 à 7,6 sur 4 cœurs, la file de `j3` en cours), sous `nice -n 19`, au plus deux processus lourds à la fois. Cadence de
+la décision 53 : au conteneur les essais touchés, la suite complète dans la CI de la poussée.
+
+### 8.1 Commits
+
+| Commit | Contenu |
+|---|---|
+| 2760ba1 | essai d'abord : tests/j4-lieu-seul.test.mjs (D1 : renvois de page.js ; m1 ; m2) et tests/j4-objectifs.test.mjs (m3 ; m4) ; quatre essais neufs ajoutés à la fin, aucun essai existant changé |
+| 9c46c12 | le code de D1 : src/jeu/page.js et src/jeu/campagne-actes34.js |
+| le commit « v2 : L11-2, corrections après contre-épreuve, rapport et registre » | cette section, la ligne L11-2 du registre (forme d'avant de la colonne « Dernier commit » citée) |
+
+### 8.2 Défauts
+
+| Défaut | Reproduction rejouée | Correction | Preuve |
+|---|---|---|---|
+| **D1** (majeur, règle 8) : page.js retouché en cinq endroits (10 +, 4 −), non déclaré ; conflit neuf à la fusion d'essai de `j3` | `git merge-tree --write-tree --name-only aa4c9c0 j3` (j3 à b73fc98) : `CONFLICT (content): Merge conflict in src/jeu/page.js`, plus sites-organe.js et outils-diagnostic ; à d2dfbb4, ces deux-là seuls. Le conflit vient de la ligne `LIEUX_ECRAN` (voisine des lignes de `acteIIEcran` que I5-carmin récrit) et de la ligne `const r = …` de creerSeance, que I5-carmin récrit aussi | **Voie 1 de la contre-épreuve.** page.js revient à sa forme de d2dfbb4, plus cinq lignes, chacune un renvoi vers campagne-actes34.js, posées hors des lignes que `j3` touche et hors de leur voisinage immédiat : (1) l'import ; (2) dans lireAdresse, `if (LIEUX_SEULS_ACTES_34.includes(q.get('lieu'))) return adresseActes34(q, lireAdresse);` (l'adresse lue par lireAdresse sans le lieu, avec tous ses refus, puis le lieu remis) ; (3) dans creerSeance, après `creerCampagne`, le rang du lieu joué seul (`c.rang = seul = rangActes34(lieu)`), qui laisse intacte la ligne `const r = …` ; (4) dans nouvellePartie, `nomDuRang(c.rang)` (forme d'avant citée en bout de ligne : `LIEUX_CAMPAGNE[c.rang]`) ; (5) `partieDeSeance(d, options, c.rang === seul, c.contres ?? null)` au lieu de `creerPartie(d, options)` (le porté type pour un lieu des actes III et IV joué seul, creerPartie sinon). `LIEUX_ECRAN`, `nomDuRang` local et la ligne `const r = …` reviennent à leur forme d'avant. Les trois fonctions neuves (`adresseActes34`, `nomDuRang`, `partieDeSeance`) vivent dans campagne-actes34.js, fichier neuf du J4 | `git diff --numstat d2dfbb4 9c46c12 -- src/jeu/page.js` : **5 2** (contre 10 4). Fusion d'essai : `git merge-tree --write-tree --name-only 9c46c12 j3` (b73fc98) et `… 9c46c12 863690f` : conflits dans sites-organe.js et tests/outils-diagnostic.test.mjs seuls, **page.js n'y est plus** (les mêmes deux qu'à d2dfbb4) ; `git merge-file` de page.js (base 61ab479, ours 9c46c12, theirs j3) : 0 conflit, et le fichier fusionné passe `node --check`. Essai neuf « J4-17 : les renvois de page.js vers campagne-actes34.js » : à 2760ba1, `not ok … error: 'adresseActes34 is not a function'` ; à 9c46c12, ok. Le volet 2 de J4-17 (`?lieu=noir` par lireAdresse et la séance, arène, partieDuLieu : même empreinte aux tics 0 et 600) passe avant et après |
+| **D2** (J4-44 point 5, chauffe) | `nice -n 19 node scratchpad/contre-l11-2/charge.mjs /home/user/plasmode-j4 <g>` (le script de la contre-épreuve), graines 1 à 3, processus neufs, à 9c46c12 : premier chargerLieu, chauffe comprise, **4,50 / 4,72 / 6,19 s** ; chauffe à part : chauffe 2,83 / 4,44 / 2,35 s, puis chargement **1,94 / 2,68 / 2,50 s** ; chargements suivants 1,08 à 1,60 s. Plus lent qu'à la contre-épreuve (charge 6,5 à 7,6 contre 1,7 à 4,2) : sous cette charge, la borne de 2 s n'est pas tenue même hors chauffe, deux graines sur trois | aucune : le code de cette correction ne touche ni charger.js ni chauffe-objectifs.js. C'est E6, au directeur | **J4-44 n'est pas dit atteint sans réserve** : les points 1 à 4 et 6 passent (essais J4-44 (1) à (5, 6)) ; le point 5 attend E6 (la chauffe compte-t-elle ?) et une mesure hors charge, par tools/verrou-mesure.mjs (règle 16) si le directeur la veut |
+| **m1** : Provision à chaque lieu de l'acte (X5) survit | X5 appliquée : 0 échec avant l'essai neuf (contre-épreuve) | essai « J4-17 : Provision au premier lieu de l'acte seulement (§ 3.13.1) ; Jeton à chaque lieu » : Le noir fabriqué aux rangs 11 et 13, porté type : trésor [0, 0, 0], rien d'apporté, `monde.apporte` et la matière inchangés, 4 jetons | X5 appliquée : `not ok 1 - J4-17 : Provision au premier lieu …`, `# fail 1` ; rendue, ok |
+| **m2** : plafond 6 des jetons (X7) survit | idem | essai « J4-17 : Jeton plafonné à 6 jetons » : appliquerPorteActes34 sur Le noir chargé, 5 jetons de lieu → 6 ; 6 → 6 | X7 appliquée : `not ok 1 - J4-17 : Jeton plafonné à 6 jetons …`, `# fail 1` ; rendue, ok |
+| **m3** : borne des 8 cellules (X8) survit | idem | essai « J4-45 revele : une calcite est tenue à 8 cellules du corps (vrai), non à 7 (faux) » : la scène de J4-45, calcite 4 réduite à 8 puis 7 cellules (les autres ôtées du gisement, les plus loin du départ d'abord) ; à 8 : victoire au tic 70 et « calcites reliées 2 / 2 » ; à 7 : aucune et « 1 / 2 » | X8 appliquée : `not ok 1 - J4-45 revele : une calcite est tenue à 8 cellules …`, `# fail 1` ; rendue, ok |
+| **m4** : avancement sans le terme des calcites reliées (X13) survit | idem | essai « J4-45 revele : estimerAvancement croît quand une calcite devient reliée » : gisements vus fixes (1 sur n = 2, pas de tenue), 0, 1 puis 2 calcites reliées (D 0, puis D 100 avec la calcite 5 vide, puis pleine) ; lignes et avancement strictement croissant | X13 appliquée : `not ok 1 - J4-45 revele : estimerAvancement croît …`, `# fail 1` ; rendue, ok |
+| **m5** : la table des notions ne porte que `vue` ; le § 4.5 donne `vue`, `gisements.nature` | rejoué : notions-actes34.json porte `{"oeil":"vue"}` ; le § 4.5, ligne noir, colonne `regles` : « `vue`, `gisements.nature` » | **au directeur (E5, ci-dessous)**, sans changement : le format de la table (verifierNotions, charger.js, fichier chaud) veut une chaîne par notion — une liste `["vue", "gisements.nature"]` est refusée (`notions, noir : « oeil » sans règle du lieu`, rejoué) — et `gisements.nature` n'est pas un chemin dans le JSON du lieu au sens de J4-44 (2) (`gisements` est une liste : la lecture rend `undefined`, rejoué), alors que `vue` en est un (6). Rendre les deux règles demande un format neuf (règle 5 du § 8) | — |
+| **m6** : E1 et E2, noir.json s'écarte de la fiche ; J4-44 (4) ne garde pas ces clés | rejoué à 9c46c12 : fait 24 → `RangeError lieu : marquesOffertes, des numéros de faits (1 à 23)` ; ambition 9 → `RangeError lieu : ambition 9 hors de la réserve (1 à 8)` ; colonie sans `richesse10` → `RangeError poserGisement : quantité 9.23076923076923, richesse NaN` | **au directeur (E1, E2)**, sans changement : l'attendu de la contre-épreuve est « décision du directeur sur E1 et E2, puis la table recopiée étendue » ; étendre J4-44 (4) avant la décision figerait dans un essai des données qui ne sont pas celles de la fiche (§ 6.2 de la partie 1, règle 5 du § 8) | — |
+
+### 8.3 Essais
+
+- Essais de la tâche et neufs : `nice -n 19 node --test tests/j4-lieu-seul.test.mjs tests/j4-objectifs.test.mjs
+  tests/j4-lieux.test.mjs` : à 2760ba1, 14 essais de j4-lieu-seul et j4-objectifs, 13 passent, 1 échoue (D1,
+  `adresseActes34 is not a function`) ; à 9c46c12, **19 sur 19**.
+- Essais touchés (46 fichiers : ceux de la contre-épreuve, campagne, page, depart, objectif, lieu, porte, arene, j4-noir,
+  j4-trame, frontiere, et tout fichier de tests/ qui importe src/jeu/page.js, campagne-actes34.js ou principal.js) :
+  `nice -n 19 node --test --test-concurrency=2 <les 46>` à 9c46c12 : **383 essais, 383 passent** (12 min sous charge).
+- Mutations X5, X7, X8, X13 : appliquées une à une dans l'arbre, essai neuf seul, puis le fichier rendu par
+  `git checkout` : chacune `# fail 1` (§ 8.2).
+
+### 8.4 Au directeur
+
+- **E7, le résidu de page.js (D1)** : cinq lignes, chacune un renvoi d'une ligne vers campagne-actes34.js (§ 8.2), au
+  lieu d'une seule ligne d'appel : J4-17 volet 2 exige que `?lieu=noir` passe par lireAdresse et la séance de page.js,
+  qui touchent trois fonctions (lireAdresse, creerSeance, nouvellePartie). La fusion d'essai de `j3` (863690f et
+  b73fc98) n'y montre aucun conflit. Proposition : les accepter comme 52 (a) et 54 (a), et les inscrire au § 3.5.4.
+- **E6 (D2)** : la chauffe des objectifs compte-t-elle dans les 2 s de J4-44 point 5 ? Mesures de cette correction
+  ci-dessus (4,5 à 6,2 s chauffe comprise, 1,9 à 2,7 s hors chauffe, sous une charge de 6,5 à 7,6). Proposition : la
+  borne vaut hors chauffe (une fois par processus, partagée par tous les lieux), mesurée sous tools/verrou-mesure.mjs ;
+  jusque-là, J4-44 n'est pas atteint sans réserve.
+- **E5, table des notions (m5)** : proposition : `regles.oeil` devient une liste `["vue", "gisements.nature"]` pour les
+  lieux des actes III et IV, lue par une vérification neuve dans charger-actes34.js (un chemin du JSON, ou `<liste>.<clé>`
+  = « au moins un élément de la liste porte la clé »), sans toucher verifierNotions ; ou la lecture à une seule règle
+  (`vue`) gardée.
+- **E1, E2 (m6)** : inchangés (§ 4) ; après la décision, J4-44 (4) recopie `marquesOffertes`, `ambitions` et la colonie
+  avec ou sans `richesse10`.
