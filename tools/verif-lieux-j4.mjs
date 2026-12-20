@@ -6,7 +6,11 @@
 //   nice -n 19 node tools/verif-lieux-j4.mjs --lieu noir --variante <v> [--graines a-b] [--duree t] [--essai <nom>] [--levier n]
 //   node tools/verif-lieux-j4.mjs --verdict f.jsonl [g.jsonl …]      (J4-47 sur les lignes « complet » ; code 1 s'il manque)
 //   node tools/verif-lieux-j4.mjs --prochain f1.jsonl f2.jsonl …     (les essais joués, dans l'ordre : le levier suivant)
-//   nice -n 19 node tools/verif-lieux-j4.mjs --lieu noir --dessin     (porteeCone sur les murs du lieu chargé)
+//   nice -n 19 node tools/verif-lieux-j4.mjs --lieu noir --dessin [--levier n]   (porteeCone sur les murs du lieu chargé)
+//
+// `--levier n` (après la contre-épreuve de L11-3, m6) applique le levier n de LEVIERS_NOIR aux données lues (appliquerLevier,
+// sur une copie ; noir.json n'est pas touché) avant de jouer ou de mesurer le dessin, et l'écrit à l'en-tête du relevé.
+// Forme d'avant : `--levier n` n'écrivait que l'en-tête, le levier s'appliquait en éditant noir.json à la main.
 //
 // Variantes (VARIANTES) : sansJoueur (inerte) et minimal (le scripté minimal du J1), du lot L11-2 ; releve (le Scripté sans
 // parade, J4-47 « avant tout réglage »), complet (le Scripté et sa parade), sansOeil et sansCalibre (les contournements de
@@ -75,9 +79,17 @@ function matiereM(monde) {
 const preleveCalcites = (monde, d) => d.gisements.filter(g => g.nature === 'calcite').reduce((s, g) => { const G = monde.etat.gisements[g.numero + 1]; return s + (G.initial - G.reste); }, 0);
 const arrondi = v => Math.round(v * 1000) / 1000;
 
-// le D du chemin le plus large (le plus grand des minimums de D le long d'un chemin) du cœur 0 aux cellules `cibles`, sur
-// les arêtes du champ 5 entre deux cellules du joueur ; null sans chemin
-function cheminLePlusLarge(vue, cibles) {
+/** Le front du relevé : la plus grande distance euclidienne (cellules) d'une des `org.n` premières cellules de `org.liste` au
+ * départ (x0, y0), sur une maille de largeur L ; 0 sans organisme. */
+export function frontDuCorps(org, L, x0, y0) {
+  let fr = 0;
+  if (org) for (let a = 0; a < org.n; a++) { const i = org.liste[a], x = i % L, y = (i - x) / L; fr = Math.max(fr, Math.hypot(x - x0, y - y0)); }
+  return fr;
+}
+
+/** Le D du chemin le plus large (le plus grand des minimums de D le long d'un chemin) du cœur 0 aux cellules `cibles`, sur
+ * les arêtes du champ 5 entre deux cellules du joueur ; null sans chemin. */
+export function cheminLePlusLarge(vue, cibles) {
   const W = vue.W, N = vue.N, pr = vue.proprio, ve = vue.veines, x0 = vue.coeurs[CO_X], y0 = vue.coeurs[CO_Y];
   if (!(x0 >= 0 && y0 >= 0)) return null;
   const s = y0 * W + x0, best = new Float64Array(N).fill(-1), fait = new Uint8Array(N), tas = [];
@@ -126,9 +138,8 @@ export function releverPartie({ d, graine, variante, duree = null }) {
     releverRevele(monde, t + 1);
     if ((t + 1) % RONDE === 0) parRonde.push({ tic: t + 1, vus: vus() });
     if ((t + 1) % MINUTE === 0) {
-      const M = matiereM(monde), org = monde.organismes[1], L = monde.L;
-      let fr = 0; if (org) for (let a = 0; a < org.n; a++) { const i = org.liste[a], x = i % L, y = (i - x) / L; fr = Math.max(fr, Math.hypot(x - dx0, y - dy0)); }
-      front.push(arrondi(fr));
+      const M = matiereM(monde), org = monde.organismes[1];
+      front.push(arrondi(frontDuCorps(org, monde.L, dx0, dy0)));
       minutes.push({ tic: t + 1, cellules: org ? org.n : 0, vus: vus(), M: { tresor: arrondi(M.tresor), corps: arrondi(M.corps), calcites: arrondi(preleveCalcites(monde, d)) } });
     }
   };
@@ -155,7 +166,7 @@ export function releverPartie({ d, graine, variante, duree = null }) {
   };
   if (scripte) {
     const cmd = {}, voeux = [];
-    for (const dec of l.automate.decisions) for (const c of dec.commandes) { cmd[c.type] = (cmd[c.type] ?? 0) + 1; if (c.type === 'vouer' && c.carte === 'oeil') voeux.push(dec.tic); }
+    for (const dec of l.automateGarde.decisions) for (const c of dec.commandes) { cmd[c.type] = (cmd[c.type] ?? 0) + 1; if (c.type === 'vouer' && c.carte === 'oeil') voeux.push(dec.tic); }
     Object.assign(ligne, { front, parRonde, eventail0, calcites: calcitesMin, revenus, commandes: cmd, voeuxOeil: voeux });
   }
   return ligne;
@@ -194,6 +205,31 @@ export function prochainLevier(essais) {
   return max >= 4 ? { directeur: true } : { levier: max + 1 };
 }
 
+/**
+ * Les données du lieu `d` sous le levier n (§ 4.9.1, « Leviers » ; LEVIERS_NOIR), sur une copie : (0) la base ; (1) chaque
+ * calcite rapprochée de 5 cellules du départ, sur la droite qui l'y mène, arrondie ; (2) le flocon 3 à 715 S (13 cellules
+ * × 55) ; (3) la vue à 8 ; (4) n à 5, à l'objectif et à sa variante (Choix de la correction : la variante est l'objectif
+ * sans calibre, § 4.9.1, son n suit) ; (5) refusé (RangeError) : « éloignées de 5 cellules de toute odeur » ne dit pas dans
+ * quelle direction, au directeur. Un seul levier à la fois (le cumul n'est pas écrit au § 4.1.2 : au directeur).
+ */
+export function appliquerLevier(d, n) {
+  if (!(Number.isInteger(n) && n >= 0 && n <= LEVIERS_NOIR.length)) throw new RangeError(`levier ${n}`);
+  const c = structuredClone(d);
+  if (n === 0) return c;
+  if (d.nom !== 'noir') throw new RangeError(`levier ${n} : les leviers écrits sont ceux du Noir (lieu « ${d.nom} »)`);
+  if (n === 1) {
+    for (const g of c.gisements) {
+      if (g.nature !== CALCITE) continue;
+      const vx = c.depart.x - g.x, vy = c.depart.y - g.y, l = Math.hypot(vx, vy);
+      g.x = Math.round(g.x + 5 * vx / l); g.y = Math.round(g.y + 5 * vy / l);
+    }
+  } else if (n === 2) c.gisements.find(g => g.numero === 3).parCellule = 55;
+  else if (n === 3) c.vue = 8;
+  else if (n === 4) { c.objectif.n = 5; if (c.objectifVariante) c.objectifVariante.n = 5; }
+  else throw new RangeError(`levier 5 (« ${LEVIERS_NOIR[4].texte} ») : la fiche ne dit pas où poser les calcites ; au directeur`);
+  return c;
+}
+
 // ------------------------------------------------------------------------------------------------ relevé du dessin
 
 /**
@@ -202,6 +238,9 @@ export function prochainLevier(essais) {
  * revelerDial de sol.js) d'une cellule du disque de g (`disque`), ou de sa couronne de rayon r + 4,5 (`couronne` : le plus
  * loin qu'une cellule d'un delta puisse être de son gisement), à une cellule de la calcite ; Infinity sans chemin ;
  * `porte` : couronne ≤ PORTEE_CONE (le meilleur cas : l'origine du cône au bord de la couronne, le cône tourné vers elle).
+ * Après la contre-épreuve de L11-3 (D1) : « chaque autre gisement » comprend les autres calcites, car un delta naît sur la
+ * couronne de tout gisement vivant et touché, sans filtre de nature (deltas.js ; etatSites de sites.js) ; une calcite n'est
+ * jamais l'origine d'elle-même. Forme d'avant : `if (g.nature === CALCITE) continue;` (toute calcite sautée).
  */
 export function porteeCone({ L, H, mur, gisements }) {
   const N = L * H, out = [], VX = [1, -1, 0, 0, 1, -1, 1, -1], VY = [0, 0, 1, -1, 1, -1, -1, 1];
@@ -222,7 +261,7 @@ export function porteeCone({ L, H, mur, gisements }) {
       }
     }
     for (const g of gisements) {
-      if (g.nature === CALCITE) continue;
+      if (g === c) continue;
       const min = cel => cel.reduce((m, i) => Math.min(m, dist[i]), Infinity);
       const disque = min(cellulesDe(g, L, H)), couronne = min(cellulesDe({ ...g, rayon: g.rayon + COURONNE }, L, H));
       out.push({ calcite: c.numero, gisement: g.numero, disque, couronne, porte: couronne <= PORTEE_CONE });
@@ -231,7 +270,8 @@ export function porteeCone({ L, H, mur, gisements }) {
   return out;
 }
 
-function lireOptions(argv) {
+/** Les options de la ligne de commande (voir l'en-tête). */
+export function lireOptions(argv) {
   const o = { lieu: null, variante: null, graines: [1, 10], duree: null, essai: null, levier: 0, verdict: null, prochain: null, dessin: false };
   for (let a = 0; a < argv.length; a++) {
     const v = argv[a];
@@ -253,6 +293,9 @@ function lireOptions(argv) {
   return o;
 }
 
+/** Les données que l'outil joue ou mesure : le lieu des options, sous le levier des options (appliquerLevier). */
+export const lieuDesOptions = o => appliquerLevier(lireLieuActes34(o.lieu), o.levier);
+
 // les lignes d'un relevé (l'en-tête mis à part)
 const lireReleve = f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(t => JSON.parse(t));
 
@@ -268,7 +311,7 @@ async function principal() {
     const p = prochainLevier(essais);
     console.log(JSON.stringify({ essais, prochain: p, levier: p.levier ? LEVIERS_NOIR.find(l => l.numero === p.levier) : null })); return;
   }
-  const d = lireLieuActes34(o.lieu);
+  const d = lieuDesOptions(o);
   if (o.dessin) {
     const monde = mondeDe(partieSeuleActes34(structuredClone(d), { graine: 1 }));
     for (const e of porteeCone({ L: monde.L, H: monde.H, mur: monde.mur, gisements: d.gisements })) console.log(`@@ dessin ${JSON.stringify(e)}`);

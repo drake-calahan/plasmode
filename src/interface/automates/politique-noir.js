@@ -5,8 +5,11 @@
 // 0. pioche ouverte ou passable (champ 30) : la carte 0, à chaque ouverture vue, comme le Scripté du Dédale ;
 // 1. (fiche, étape 2) un site mûr (champ 41) dont une carte est l'Œil (code VOCATION_OEIL, § 3.12.1) : vouer { site,
 //    carte: 'oeil' }, une fois par site ; jamais sous sansOeil ;
-// 2. (fiche, étape 1) un site sur un delta (type 1 du champ 41 ; l'Éventail est un delta, conception [structures]) qui
-//    n'est pas mûr, sans soin ni vocation : l'Appel de soin (Nourrir d'abord) sur sa cellule, une fois par site ;
+// 2. (fiche, étape 1) un site sur un Éventail (type 1, delta, du champ 41, dont la structure, la ligne du champ 15 de même
+//    numéro que la piste du site, a le code delta de classe Éventail ; corrigé après la contre-épreuve, m3 : la forme
+//    d'avant, « un site sur un delta », nourrissait tout delta, et le champ 15 déclaré dans LU n'était pas lu) qui n'est
+//    pas mûr, sans soin ni vocation : l'Appel de soin (Nourrir d'abord) sur sa cellule, une fois par site ; un site dont la
+//    structure n'est pas au champ 15 (64 lignes au plus) n'est pas nourri ;
 // 3. les gisements vus : les lignes du champ 7, leur nature au champ 64 (1 : calcite). « Vus » (pour les étapes 4 et 6) :
 //    les gisements vus qui ne sont pas des calcites, ni vus dès la première décision (le départ), ni sous une cellule
 //    étrangère (le gisement d'Azur) — Choix de ce lot : le Scripté ne lit pas la liste de l'objectif, la ligne de goal()
@@ -27,6 +30,10 @@
 // Chaque Appel est à DISTANCE_MIN_APPEL au moins du corps et à PORTEE_APPEL au plus (distance d'écran), sur une cellule
 // libre de mur, comme au Dédale ; un disque déjà épinglé (épingle, cible en attente, Appel de cette décision, à
 // RAYON_EPINGLE près) n'est pas rappelé, sauf à l'étape 4.
+// Écarts à la fiche (dits au rapport et au directeur après la contre-épreuve, m5 ; docs/v2/j4/lot-l11-3.md § 11) : l'étape
+// 3 de la fiche (« jusqu'à 4 gisements vus ») est tenue jusqu'à VUS_CALCITE = 6, la fiche ne disant pas ce qui fait voir
+// les 5e et 6e ; l'étape 6 (« la calcite la plus maigre ») vise la première calcite non tenue, la maigreur (le D du chemin,
+// champ 5) n'étant pas lue ; « les odeurs les plus fortes » se lisent au plus près (ci-dessus, étape 7).
 // Non écrit (au directeur, docs/v2/j4/lot-l11-3.md) : l'étape 5 de la fiche (« Épargner Azur et troquer si le contact dure
 // 3 pouls ») se réduit à épargner : le Scripté ne mord ni ne coupe jamais Azur ; le Troc demande le y du fantôme
 // (trocRendu), qu'il ne lit pas. Les étapes 1 et 2 de la fiche supposent l'Œil (vocation 7, cône, ρ_ev), que la logique
@@ -35,7 +42,7 @@ import {
   PROPRIO_MUR, PROPRIO_LIBRE, JOUEUR, VIDE, CO_X, CO_Y, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES,
   GJ_NATURE, GJ_LARGEUR, GJ_LIGNES, MJ_ODEUR, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_CARTES, SG_VERROU,
   SG_DRAPEAUX, SG_SOIN, SG_LARGEUR, SG_LIGNES, SG_MATURITE_MUR, IA_ORG, IA_X, IA_Y, IA_LARGEUR, IA_LIGNES, PI_ETAT,
-  PI_OUVERTE, PI_PASSABLE, TYPES_STRUCTURE, tenuDe, rayonDe,
+  PI_OUVERTE, PI_PASSABLE, TYPES_STRUCTURE, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES, coderStructure, tenuDe, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
 import { decide, jetonsLibres, epingle } from './scripte.js';
@@ -48,7 +55,7 @@ export const LU = Object.freeze([
   Object.freeze({ champ: 9, nom: 'epingles', colonnes: Object.freeze(['EP_X', 'EP_Y']) }),
   Object.freeze({ champ: 10, nom: 'jetons', colonnes: Object.freeze(['JE_LIBRES', 'JE_X', 'JE_Y']) }),
   Object.freeze({ champ: 11, nom: 'coeurs', colonnes: Object.freeze(['CO_X', 'CO_Y']) }),
-  Object.freeze({ champ: 15, nom: 'structures', colonnes: Object.freeze([]) }),
+  Object.freeze({ champ: 15, nom: 'structures', colonnes: Object.freeze(['ST_NUMERO', 'ST_TYPE']) }),
   Object.freeze({ champ: 24, nom: 'intentionsAutres', colonnes: Object.freeze(['IA_ORG', 'IA_X', 'IA_Y']) }),
   Object.freeze({ champ: 30, nom: 'pioche', colonnes: Object.freeze(['PI_ETAT']) }),
   Object.freeze({ champ: 41, nom: 'sitesOrgane', colonnes: Object.freeze(['SG_PISTE', 'SG_TYPE', 'SG_X', 'SG_Y', 'SG_MATURITE', 'SG_VOCATION', 'SG_CARTES', 'SG_VERROU', 'SG_DRAPEAUX']) }),
@@ -70,7 +77,7 @@ export const ODEUR_PIC = 15, ETRANGER_MIN = 6;
  * au plus une parade par calcite tous les DELAI_PARADE tics (10 pouls). */
 export const RAYON_PARADE = 3, ECART_PARADE = 8, DELAI_PARADE = 600;
 
-const CALCITE = 1, DELTA = TYPES_STRUCTURE.delta;
+const CALCITE = 1, DELTA = TYPES_STRUCTURE.delta, EVENTAIL = coderStructure(DELTA, 1);
 const OPTIONS = Object.freeze(['parade', 'sansOeil', 'sansCalibre']);
 
 /** La mémoire du Scripté (options : parade vraie, sansOeil et sansCalibre fausses ; booléens). */
@@ -83,6 +90,12 @@ export function creerMemoireNoir(options = {}) {
 
 const dedans = (vue, x, y) => x >= 0 && y >= 0 && x < vue.W && y < vue.H;
 const etranger = p => p !== PROPRIO_LIBRE && p !== PROPRIO_MUR && p !== JOUEUR;
+// la structure de la piste `piste` (champ 15) est-elle un Éventail (delta de classe 1) ?
+function eventail(vue, piste) {
+  const T = vue.structures;
+  for (let r = 0; r < ST_LIGNES; r++) { const b = r * ST_LARGEUR; if (T[b + ST_NUMERO] !== VIDE && T[b + ST_NUMERO] === piste && T[b + ST_TYPE] === EVENTAIL) return true; }
+  return false;
+}
 
 /** Les gisements vus (champ 7), avec leur nature (champ 64 ; 0 sans ligne) : [{ numero, x, y, reste, tenu, rayon, nature }]. */
 export function gisementsVus(vue) {
@@ -162,10 +175,10 @@ export function politiqueNoir(vue, distances, sortie, memoire) {
       && (S[b + SG_CARTES] === VOCATION_OEIL || S[b + SG_CARTES + 1] === VOCATION_OEIL || S[b + SG_CARTES + 2] === VOCATION_OEIL)) {
       sortie.push({ type: 'vouer', site: r, carte: 'oeil' }); memoire.voues.add(r);
     }
-    // 2. Nourrir d'abord le delta pas mûr
+    // 2. Nourrir d'abord l'Éventail pas mûr
     const x = S[b + SG_X], y = S[b + SG_Y];
     if (S[b + SG_TYPE] === DELTA && !mur && sansVoc && (S[b + SG_DRAPEAUX] & SG_SOIN) === 0 && !memoire.soins.has(r) && libres > 0
-      && dedans(vue, x, y) && vue.proprio[y * vue.W + x] === JOUEUR) {
+      && dedans(vue, x, y) && vue.proprio[y * vue.W + x] === JOUEUR && eventail(vue, S[b + SG_PISTE])) {
       appeler(x, y, 'soin'); memoire.soins.add(r);
     }
   }

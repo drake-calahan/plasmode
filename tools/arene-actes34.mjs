@@ -38,7 +38,8 @@ export function lireLieuActes34(nom) {
  * `duree` tics (la fin du lieu + 10 par défaut), jusqu'à la durée ou l'issue « perdu » (une victoire n'arrête pas :
  * auDela, comme jouer de tools/arene.mjs). `auDepart(P)` au tic 0, avant tout tic ; `suivre(P, ev, t)` après chaque
  * tic. `scripte` : les options du Scripté du lieu ; `relever(vue, distances, tic)` : le relevé de la vue qu'il lit ; `garder` :
- * la ligne garde l'automate (ses décisions ; non sérialisable). Rend la ligne de la partie.
+ * la ligne garde l'automate sous `automateGarde` (ses décisions ; non sérialisable ; après la contre-épreuve de L11-3, m6 : la
+ * forme d'avant, `{ automate: A }`, écrasait le nom de l'automate). Rend la ligne de la partie.
  */
 export function jouerPartieActes34({ source, graine, automate = 'inerte', duree = null, suivre = null, auDepart = null, scripte = {}, relever = null, garder = false }) {
   if (!AUTOMATES_ACTES34.includes(automate)) throw new RefusArene(`arène : automate « ${automate} » aux actes III et IV (${AUTOMATES_ACTES34.join(', ')})`);
@@ -64,7 +65,7 @@ export function jouerPartieActes34({ source, graine, automate = 'inerte', duree 
     lieu: source.nom, automate, graine, duree: fin, issue: { etat: issue.etat, cause: issue.cause ?? null, tic: issue.tic ?? null },
     ticGagne, avancement: goal(monde, 1).avancement, cellules: org ? org.n : 0, azur: monde.organismes[2] ? monde.organismes[2].n : 0,
     empreinte0, empreinte: empreintePartie(P), temps: (performance.now() - t0) / 1000,
-    ...(garder ? { automate: A } : {}),
+    ...(garder ? { automateGarde: A } : {}),
   };
 }
 
