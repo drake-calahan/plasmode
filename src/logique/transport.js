@@ -43,7 +43,7 @@
 import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
 import { perirHorsTissu } from './perir.js';
-import { plafonnerRetenue, finirRetenue } from './retenue.js';
+import { plafonnerRetenue, finirRetenue, debuterRetenue } from './retenue.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
@@ -285,6 +285,7 @@ export function transporter(monde) {
   // le Phage (J3-22, lot R4 ; rivales/phage.js) : σ du début du tic et flux remis à 0, seulement dans un lieu qui en a un
   const phage = preparerPhage(monde);
   monde.travail.phageActif = phage;
+  debuterRetenue(monde);   // (décision 145 c du J3 : les permises déjà prises au tic sur chaque colonie, à 0)
   for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
   // la propagation de l'étiquette du Phage, après le dernier k de tous les organismes, avant le périssable (partie 2 § 5.3)
   if (phage === 1) propagerPhage(monde);

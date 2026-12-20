@@ -4,8 +4,10 @@
 // vaut pour le joueur et pour les rivales.
 //
 // Lecture du lot (lot-l3-5.md, écarts) :
-//   - « premier preneur » : l'ordre de service du tic, celui du transport (organismes par numéro croissant : le joueur,
-//     organisme 1, avant les rivales) ; les « permises déjà prises » sont celles des organismes déjà servis au même tic ;
+//   - « premier preneur » : les preneurs (organismes qui ont une cellule reliée sur la colonie au début du tic) se rangent
+//     par numéro d'organisme, le joueur (organisme 1) avant les rivales ; l'ordre de service du transport tourne d'un tic
+//     à l'autre et ne change aucun résultat (cahier du J1, § 7.4, tâche 6), il ne peut pas donner le rang ;
+//   - « permise » : celle du cran (2, 4 ou sans plafond par pouls), lue de l'état, non la demande du tic ;
 //   - le premier garde toute sa permise, même sous Piller (sans plafond) : la borne ne coupe que les suivants. Sinon un
 //     preneur seul sous Piller ne tuerait plus la colonie, ce que J3-05 (3) exige (tests/retenue.test.mjs).
 //

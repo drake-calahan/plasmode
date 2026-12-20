@@ -14,7 +14,12 @@
 // (4), 2 Piller (sans plafond, le cran de départ). Le plafond vaut CRANS_POULS[cran]/60 par tic ; il borne la somme de
 // l'absorption de l'organisme sur ce gisement, répartie entre ses cellules au prorata de leur demande d'absorption
 // (transport.js : plafonnerRetenue, avant l'application des transferts ; la lampe du laborantin, facteurAbsorption, coupe
-// d'abord, le plafond borne ce qui reste : DA-15). Sur un gisement qui ne repousse pas, l'extraction suit les règles du
+// d'abord, le plafond borne ce qui reste : DA-15). La co-extraction (décision 145 c du J3) : la somme des permises de
+// tous les organismes sur une colonie est bornée par sa repousse la plus forte, r·K/4 par pouls. Les preneurs (les
+// organismes qui ont une cellule reliée sur la colonie au début du tic) se rangent par numéro d'organisme, le joueur
+// d'abord ; le premier garde la permise de son cran, même sous Piller ; chaque suivant reçoit min(la permise de son cran,
+// r·K/4 − les permises des crans de ceux qui le précèdent), au moins 0 (lecture du lot L3, tâche 5 : la permise est celle
+// du cran, et le rang ne dépend pas de l'ordre de service du transport, qui tourne). Sur un gisement qui ne repousse pas, l'extraction suit les règles du
 // J2. État déclaré : le champ d'organisme `retenue` (Uint8 × 32, défaut 2), indexé par le numéro du gisement dans le lieu
 // (numéro du monde − 1 ; celui du champ 7 de la trame, GI_NUMERO) ; un gisement de numéro 32 ou plus est pillé.
 //
@@ -52,6 +57,9 @@ export function installerRetenue(monde) {
   // du monde ; la somme de N d'une colonie, la cellule en cours
   T.facteurRetenue = new Float64Array(GISEMENTS_TRAVAIL).fill(1);
   T.demandeRetenue = new Float64Array(GISEMENTS_TRAVAIL);
+  // (décision 145 c du J3) les preneurs de chaque colonie au début du transport du tic : bit `id` posé quand l'organisme
+  // `id` a une cellule reliée sur la colonie (debuterRetenue ; ORGANISMES_MAX = 4 tient dans les bits)
+  T.preneursRetenue = new Int32Array(GISEMENTS_TRAVAIL);
   T.sommeColonie = new Float64Array(2);
   apresRestauration(monde, m => agrandirTravail(m, m.etat.gisements.length));
 }
@@ -60,8 +68,31 @@ export function installerRetenue(monde) {
 export function agrandirTravail(monde, n) {
   const T = monde.travail;
   if (T.facteurRetenue === undefined || T.facteurRetenue.length >= n) return;
-  const f = new Float64Array(2 * n).fill(1), d = new Float64Array(2 * n);
-  T.facteurRetenue = f; T.demandeRetenue = d;
+  const f = new Float64Array(2 * n).fill(1), d = new Float64Array(2 * n), p = new Int32Array(2 * n);
+  T.facteurRetenue = f; T.demandeRetenue = d; T.preneursRetenue = p;
+}
+
+/**
+ * Début du transport d'un tic (transport.js, avant le premier organisme ; décision 145 c du J3) : les preneurs de chaque
+ * colonie, le bit `id` de chaque organisme qui a sur elle une cellule reliée (tDelie < 0, celle qui absorbe). Lus de l'état
+ * du début du tic pour tous les organismes avant d'en servir aucun : l'ordre de service ne change rien. Rien sans colonie.
+ */
+export function debuterRetenue(monde) {
+  const T = monde.travail, pr = T.preneursRetenue, J = monde.etatJ2, CK = J === undefined ? undefined : J.colonieK;
+  if (pr === undefined || CK === undefined) return;
+  const G = monde.etat.gisements, { L, gisement, proprio, tDelie } = monde;
+  for (let g = 1; g < CK.length; g++) {
+    pr[g] = 0;
+    if (!(CK[g] > 0)) continue;
+    const f = G[g];
+    const y0 = Math.max(1, f.y - f.rayon), y1 = Math.min(monde.H - 2, f.y + f.rayon), x0 = Math.max(1, f.x - f.rayon), x1 = Math.min(L - 2, f.x + f.rayon);
+    let m = 0;
+    for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
+      const i = Y * L + X, o = proprio[i];
+      if (gisement[i] === g && o > 0 && tDelie[i] < 0) m |= 1 << o;
+    }
+    pr[g] = m;
+  }
 }
 
 /** Le gisement `g` (numéro du monde) est-il une colonie (un gisement qui repousse) ? */
@@ -171,10 +202,23 @@ export function plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs) {
     if (fAbs !== null) xa *= fAbs(monde, i);
     if (xa > 0) dem[g] += xa > rs ? rs : xa;
   }
-  const retenue = org.retenue, suivi = org.retenueSuivi;
+  const retenue = org.retenue, suivi = org.retenueSuivi, pr = T.preneursRetenue, taux = monde.etatJ2.colonieTaux, O = monde.organismes;
   for (let g = 1; g < nG; g++) {
     if (!(CK[g] > 0) || G[g].k !== k) continue;
-    const ligne = g - 1, cran = ligne < RETENUE_LIGNES ? retenue[ligne] : CRAN_DEPART, plafond = CRANS_POULS[cran] / 60, d = dem[g];
+    const ligne = g - 1, cran = ligne < RETENUE_LIGNES ? retenue[ligne] : CRAN_DEPART, d = dem[g];
+    // (décision 145 c du J3) la co-extraction : la somme des permises sur la colonie est bornée par sa repousse la plus
+    // forte, r·K/4 par pouls. Les preneurs se rangent par numéro d'organisme (le joueur d'abord) ; le premier garde la
+    // permise de son cran (même Piller, sans plafond), chaque suivant reçoit min(la permise de son cran, r·K/4 − les
+    // permises des crans de ceux qui le précèdent), au moins 0
+    const m = pr[g], pCran = CRANS_POULS[cran] / 60;
+    let avant = 0, deja = 0;
+    for (let p = 1; p < org.id; p++) {
+      if ((m & (1 << p)) === 0) continue;
+      const q = O[p], cq = ligne < RETENUE_LIGNES ? q.retenue[ligne] : CRAN_DEPART;
+      avant = 1; deja += CRANS_POULS[cq] / 60;
+    }
+    const reste = (taux[g] * CK[g]) / 240 - deja;
+    const plafond = avant === 1 ? (reste > 0 ? (reste < pCran ? reste : pCran) : 0) : pCran;
     // (lot C4, J3-15 b) la division est faite à chaque passage : faite seulement au premier plafond atteint, elle
     // désoptimisait la fonction ce jour-là (« Insufficient type feedback for binary operation »), et le transport, rendu à
     // l'interpréteur, allouait 1 216 octets par tic pendant 179 tics (colonie, Retenue passée au cran 0) ; même valeur
