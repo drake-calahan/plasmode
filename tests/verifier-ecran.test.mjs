@@ -210,7 +210,10 @@ test('J3-100 (L3-4) : la politique écran de Carmin — non livré, il n\'est pa
   const nonLivre = verifierLieux({ lieux: ['carmin'], charger: () => { throw new Error('Carmin non livré : pas de partie'); }, duree: 5, substitut: null });
   assert.deepEqual(nonLivre.parties, []);
   assert.deepEqual(nonLivre.lignes, [{ lieu: 'carmin', livre: false, lot: 'L3' }]);
-  const r = verifierLieux({ lieux: ['carmin'], livre: () => true, duree: 650, substitut: null });
+  // (lot I5-carmin-b, décision 145 h : [Remplacer] sur la feuille de l'épingle, voie P2) forme d'avant : « duree: 650 ».
+  // Le Remplacer décidé est joué par gestes au lieu d'être manqué ; la partie diffère dès là et la première Retenue vient
+  // à la décision du tic 659 (sous 650 tics : regler 1, appeler 3, remplacer 2, pas de retenue ; 700 tics : retenue 1)
+  const r = verifierLieux({ lieux: ['carmin'], livre: () => true, duree: 700, substitut: null });
   assert.equal(r.parties.length, 1);
   const p = r.parties[0];
   assert.equal(p.nom, 'carmin');

@@ -100,7 +100,9 @@ test('I3 : la feuille de ta structure — [Rétracter] (aide ouverte, sans cœur
   assert.deepEqual(feuilleDe(avecCoeur, { genre: 'structure', numero: 7, t: 0 }, { notions: TOUTES }).decisions.map(d => d.nom), ['trancher']);
   const e = feuilleDe(v, { genre: 'epingle', numero: 3, rang: 0, leve: false, puces: [] }, { notions: TOUTES });
   // (décision 93 b, décision 49 appliquée) le bouton s'écrivait « Poussée ici », nom provisoire ; il s'écrit « Poussée »
-  assert.deepEqual(e.decisions.map(d => [d.nom, d.texte]), [['lever', 'Lever'], ['poussee', 'Poussée']]);
+  // (lot I5-carmin-b, décision 145 h, D1 de L3-4, voie P2) [Remplacer] s'ajoute entre [Lever] et [Poussée], la notion appel
+  // ouverte et l'épingle posée ; forme d'avant : « [['lever', 'Lever'], ['poussee', 'Poussée']] »
+  assert.deepEqual(e.decisions.map(d => [d.nom, d.texte]), [['lever', 'Lever'], ['remplacerEpingle', 'Remplacer'], ['poussee', 'Poussée']]);
   assert.deepEqual(feuilleDe(v, { genre: 'epingle', numero: 3, rang: 0 }, { notions: ['appel'] }).decisions.map(d => d.nom), ['lever']);
   // la feuille du J1 (sans notions) reste celle du J1
   assert.equal(feuilleDe(v, { genre: 'epingle', numero: 3, rang: 0 }).decisions, undefined);
