@@ -1,0 +1,335 @@
+{
+ "graine": 26,
+ "captures": [
+  {
+   "fichier": "carmin-1400-g26j-01-debut.png",
+   "quoi": "0:00, partie rejouée d'un journal",
+   "tic": 0,
+   "menace": "MenaceCarmin : raids dans 6:00Elle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 86 PTemps restant 12:00Jugé à la fin de la ronde 4.",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-02-bulle-epingle.png",
+   "quoi": "bulle « Première foisTon Appel : ton corps pousse vers cette épingle.× »",
+   "tic": 20,
+   "menace": "MenaceCarmin : raids dans 5:58Elle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 87 PTemps restant 11:58Jugé à la fin de la ronde 4.",
+   "carnet": "Il te faut 100 P en stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4. Le P pourrit : garde-le dans une Citerne.",
+   "bulle": {
+    "id": "epingle",
+    "texte": "Première foisTon Appel : ton corps pousse vers cette épingle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-03-bulle-colonie.png",
+   "quoi": "bulle « Première foisColonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.× »",
+   "tic": 420,
+   "menace": "MenaceCarmin : raids dans 5:18Elle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 94 PTemps restant 11:18Jugé à la fin de la ronde 4.",
+   "carnet": "",
+   "bulle": {
+    "id": "colonie",
+    "texte": "Première foisColonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-04-bulle-pont.png",
+   "quoi": "bulle « Première foisPont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.× »",
+   "tic": 840,
+   "menace": "MenaceCarmin : raids dans 4:36Elle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 85 PTemps restant 10:36Jugé à la fin de la ronde 4.",
+   "carnet": "Elle a trouvé la colonie. Elle y boit.",
+   "bulle": {
+    "id": "pont",
+    "texte": "Première foisPont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-05-bulle-carmin.png",
+   "quoi": "bulle « Première rencontreCarmin, l'autre culture. Son Trésor n'a pas de plafond ; elle lance des raids.× »",
+   "tic": 2160,
+   "menace": "MenaceCarmin : raids dans 2:24Elle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 65 PTemps restant 8:24Jugé à la fin de la ronde 4.",
+   "carnet": "",
+   "bulle": {
+    "id": "carmin",
+    "texte": "Première rencontreCarmin, l'autre culture. Son Trésor n'a pas de plafond ; elle lance des raids.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-06-bulle-citerne.png",
+   "quoi": "bulle « Première foisCe site mûr peut devenir une Citerne : le P y pourrit deux fois moins vite. Touche-le, la carte Citerne, puis [Confirmer].× »",
+   "tic": 2600,
+   "menace": "MenaceCarmin : raids dans 1:40Elle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 67 PTemps restant 7:40Jugé à la fin de la ronde 4.",
+   "carnet": "Elle a fait une poche. Ce qu'elle y garde tourne moins vite.",
+   "bulle": {
+    "id": "citerne",
+    "texte": "Première foisCe site mûr peut devenir une Citerne : le P y pourrit deux fois moins vite. Touche-le, la carte Citerne, puis [Confirmer].×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-07-menace.png",
+   "quoi": "le panneau Menace change : « MenaceCarmin peut lancer un raidElle coupera un pont vers une colonie. Un second chemin te la garde. »",
+   "tic": 3600,
+   "menace": "MenaceCarmin peut lancer un raidElle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 56 PTemps restant 6:00Jugé à la fin de la ronde 4.",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-08-bulle-raid.png",
+   "quoi": "bulle « Première foisRaid de Carmin dans 0:16 : elle coupera ce pont. Poussée vers lui, Morsure sur elle.× »",
+   "tic": 4240,
+   "menace": "MenaceRaid · 0:16Sur ton pont : Poussée vers lui, Morsure sur elle.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 35 PTemps restant 4:56Jugé à la fin de la ronde 4.",
+   "carnet": "L'autre culture se masse contre son pont.",
+   "bulle": {
+    "id": "raid",
+    "texte": "Première foisRaid de Carmin dans 0:16 : elle coupera ce pont. Poussée vers lui, Morsure sur elle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-09-menace.png",
+   "quoi": "le panneau Menace change : « MenaceRaid · 0:16Sur ton pont : Poussée vers lui, Morsure sur elle. »",
+   "tic": 4240,
+   "menace": "MenaceRaid · 0:16Sur ton pont : Poussée vers lui, Morsure sur elle.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 35 PTemps restant 4:56Jugé à la fin de la ronde 4.",
+   "carnet": "L'autre culture se masse contre son pont.",
+   "bulle": {
+    "id": "raid",
+    "texte": "Première foisRaid de Carmin dans 0:16 : elle coupera ce pont. Poussée vers lui, Morsure sur elle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-10-tic-4300.png",
+   "quoi": "arrêt au tic 4300 (ARRETS 4300)",
+   "tic": 4300,
+   "menace": "MenaceRaid · 0:10Sur ton pont : Poussée vers lui, Morsure sur elle.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 36 PTemps restant 4:50Jugé à la fin de la ronde 4.",
+   "carnet": "L'autre culture se masse contre son pont.",
+   "bulle": {
+    "id": "raid",
+    "texte": "Première foisRaid de Carmin dans 0:10 : elle coupera ce pont. Poussée vers lui, Morsure sur elle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-11-menace.png",
+   "quoi": "le panneau Menace change : « MenaceRaid en coursSur ton pont : Poussée vers lui, Morsure sur elle. »",
+   "tic": 4420,
+   "menace": "MenaceRaid en coursSur ton pont : Poussée vers lui, Morsure sur elle.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 36 PTemps restant 4:38Jugé à la fin de la ronde 4.",
+   "carnet": "Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.",
+   "bulle": {
+    "id": "raid",
+    "texte": "Première foisRaid de Carmin dans 0:00 : elle coupera ce pont. Poussée vers lui, Morsure sur elle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-12-tic-4420.png",
+   "quoi": "arrêt au tic 4420 (ARRETS 4420)",
+   "tic": 4420,
+   "menace": "MenaceRaid en coursSur ton pont : Poussée vers lui, Morsure sur elle.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 36 PTemps restant 4:38Jugé à la fin de la ronde 4.",
+   "carnet": "Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.",
+   "bulle": {
+    "id": "raid",
+    "texte": "Première foisRaid de Carmin dans 0:00 : elle coupera ce pont. Poussée vers lui, Morsure sur elle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-13-bulle-delie.png",
+   "quoi": "bulle « Première foisDélié : cette part de ton corps n'est plus reliée au cœur. Elle coûte 5 S par pouls. Pour la recoudre, pose un Appel sur elle.× »",
+   "tic": 4500,
+   "menace": "MenaceRaid en coursSur ton pont : Poussée vers lui, Morsure sur elle.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 39 PTemps restant 4:30Jugé à la fin de la ronde 4.",
+   "carnet": "",
+   "bulle": {
+    "id": "delie",
+    "texte": "Première foisDélié : cette part de ton corps n'est plus reliée au cœur. Elle coûte 5 S par pouls. Pour la recoudre, pose un Appel sur elle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  },
+  {
+   "fichier": "carmin-1400-g26j-14-fin.png",
+   "quoi": "fin du banc (carte null, tic 4540)",
+   "tic": 4540,
+   "menace": "MenaceRaid en coursSur ton pont : Poussée vers lui, Morsure sur elle.",
+   "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 41 PTemps restant 4:26Jugé à la fin de la ronde 4.",
+   "carnet": "",
+   "bulle": {
+    "id": "delie",
+    "texte": "Première foisDélié : cette part de ton corps n'est plus reliée au cœur. Elle coûte 5 S par pouls. Pour la recoudre, pose un Appel sur elle.×"
+   },
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": [
+    [
+     "objectif",
+     "menace",
+     300,
+     11
+    ]
+   ]
+  }
+ ],
+ "erreurs": [],
+ "finale": {
+  "tic": 4540,
+  "menace": "MenaceRaid en coursSur ton pont : Poussée vers lui, Morsure sur elle.",
+  "objectif": "ObjectifStocke 100 P2 colonies à plus de 60 PManque 41 PTemps restant 4:26Jugé à la fin de la ronde 4.",
+  "carnet": "",
+  "bulle": {
+   "id": "delie",
+   "texte": "Première foisDélié : cette part de ton corps n'est plus reliée au cœur. Elle coûte 5 S par pouls. Pour la recoudre, pose un Appel sur elle.×"
+  },
+  "carte": null,
+  "etat": "jeu",
+  "enJeu": true
+ }
+}

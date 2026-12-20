@@ -1,0 +1,107 @@
+{
+ "graine": 26,
+ "captures": [
+  {
+   "fichier": "carmin-369-g26j-01-debut.png",
+   "quoi": "0:00, partie rejouée d'un journal",
+   "tic": 0,
+   "menace": "Carmin : raids dans 6:00",
+   "objectif": "Amasser un stock · 57 %12:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g26j-02-menace.png",
+   "quoi": "le panneau Menace change : « Carmin peut lancer un raid »",
+   "tic": 3600,
+   "menace": "Carmin peut lancer un raid",
+   "objectif": "Amasser un stock · 73 %6:00",
+   "carnet": "",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g26j-03-menace.png",
+   "quoi": "le panneau Menace change : « Raid · 0:16 »",
+   "tic": 4240,
+   "menace": "Raid · 0:16",
+   "objectif": "Amasser un stock · 83 %4:56",
+   "carnet": "L'autre culture se masse contre son pont.",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g26j-04-tic-4300.png",
+   "quoi": "arrêt au tic 4300 (ARRETS 4300)",
+   "tic": 4300,
+   "menace": "Raid · 0:10",
+   "objectif": "Amasser un stock · 83 %4:50",
+   "carnet": "L'autre culture se masse contre son pont.",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g26j-05-menace.png",
+   "quoi": "le panneau Menace change : « Raid en cours »",
+   "tic": 4420,
+   "menace": "Raid en cours",
+   "objectif": "Amasser un stock · 82 %4:38",
+   "carnet": "Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g26j-06-tic-4420.png",
+   "quoi": "arrêt au tic 4420 (ARRETS 4420)",
+   "tic": 4420,
+   "menace": "Raid en cours",
+   "objectif": "Amasser un stock · 82 %4:38",
+   "carnet": "Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "carmin-369-g26j-07-fin.png",
+   "quoi": "fin du banc (carte null, tic 4540)",
+   "tic": 4540,
+   "menace": "Raid en cours",
+   "objectif": "Amasser un stock · 70 %4:26",
+   "carnet": "Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.",
+   "bulle": null,
+   "carte": null,
+   "etat": "jeu",
+   "enJeu": true,
+   "chevauchements": []
+  }
+ ],
+ "erreurs": [],
+ "finale": {
+  "tic": 4540,
+  "menace": "Raid en cours",
+  "objectif": "Amasser un stock · 70 %4:26",
+  "carnet": "Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.",
+  "bulle": null,
+  "carte": null,
+  "etat": "jeu",
+  "enJeu": true
+ }
+}
