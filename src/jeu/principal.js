@@ -38,7 +38,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, chargerContres, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu, refusSauver, ecranDuLieu } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, chargerContres, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, LIEUX_BANC_ACTE_II, sauvegardeLieu, refusSauver, ecranDuLieu, grammaireU1 } from './page.js';
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -145,8 +145,10 @@ function creerSerie(taille = 1 << 14) {
 // ---------------------------------------------------------------- la page
 
 // (J2) les données des quatre lieux de l'acte I ; (lot I5-dédale) et des lieux de l'acte II livrés à l'écran (Le dédale)
-async function chargerLieux() {
-  const l = await Promise.all([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II].map(async nom => {
+// (lot I5-carmin) et du lieu de l'acte II joué seul au banc (LIEUX_BANC_ACTE_II : Carmin, &banc&lieu=carmin)
+async function chargerLieux(seul = null) {
+  const banc = seul !== null && LIEUX_BANC_ACTE_II.includes(seul) ? [seul] : [];
+  const l = await Promise.all([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II, ...banc].map(async nom => {
     const r = await fetch(new URL(`../logique/lieux/${nom}.json`, import.meta.url));
     if (!r.ok) throw new Error(`lieu « ${nom} » introuvable (${r.status})`);
     return [nom, await r.json()];
@@ -170,7 +172,7 @@ async function demarrer() {
   // les entrées du contrôle passent à la séance hors banc, en campagne, au robot et pour l'automate à l'écran (ses gestes)
   const ENTREES = !BANC || adresse.campagne || ROBOT || adresse.automate === 'ecran';
   const nomSource = J2 ? null : BANC ? (q.get('source') || 'eveil') : 'eveil';
-  const lieux = J2 ? await chargerLieux() : null;
+  const lieux = J2 ? await chargerLieux(BANC ? adresse.lieu : null) : null;
   // (J2, décision 92 d) les chiffres d'arène des cartes de la pioche (page.js ; null s'ils manquent)
   const chiffresPioche = J2 ? await chargerChiffresPioche() : null;
   // (lot I4, décision 116 e) la table des contre-allèles (J3-26), null tant qu'assets/arene/contres.json manque
@@ -227,6 +229,9 @@ async function demarrer() {
   // conteneur de l'acte II et la reprise sont de J3-99, avec I5-etau ; la sauvegarde du J2 n'en relit pas le rang) ; la règle
   // est celle de page.js (sauvegardeLieu, essayée sous Node : reprise après la contre-épreuve, m1)
   const acteII = J2 && rangJ2 >= LIEUX_ACTE_I.length;
+  // (lot I5-carmin, décision 144 c) la grammaire d'U1 (panneaux Objectif et Menace, bulles, légendes, boutons signe et mot) :
+  // l'acte I, et Carmin (grammaireU1 de page.js) ; Le dédale garde l'écran de son I5
+  const U1 = !J2 || !acteII || grammaireU1(LIEUX_CAMPAGNE[rangJ2]);
   const sauveLieu = !J2 || sauvegardeLieu(rangJ2), sauverLieu = sauverPeriodique && sauveLieu;
   // (J2) les notions du lieu : au contrôle du J2 dès Le détour ; Éveil garde la table du J1 (§ 1 : rien ne change)
   const notions = J2 && rangJ2 > 0 ? [...lieu.notions, ...(lieu.aides || [])] : null;
@@ -313,7 +318,7 @@ async function demarrer() {
   })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null });
   // (lot U1c du J3, U1-9) les bulles de première rencontre de la campagne, à l'acte I (J2 hors acte II) : la liste des vues
   // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
-  const rencontres = J2 && !acteII ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions }) : null;
+  const rencontres = J2 && U1 ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions }) : null;
   let rencontresNotees = rencontres ? rencontres.vues() : 0;
   function lireRencontres() {
     if (rencontres === null) return;
@@ -356,8 +361,8 @@ async function demarrer() {
   function disposer() {
     const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
     // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
-    d = hud.disposer(w, h, { u1: !acteII });
-    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: !acteII });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
+    d = hud.disposer(w, h, { u1: U1 });
+    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1 });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
     redimensionner(camera, w, h, d.marges);
     return { w, h };
   }
@@ -617,7 +622,7 @@ async function demarrer() {
   const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
-  const lieuEcran = J2 && !acteII ? ecranDuLieu(lieu) : null;
+  const lieuEcran = J2 && U1 ? ecranDuLieu(lieu) : null;
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran };
 
   // la boucle

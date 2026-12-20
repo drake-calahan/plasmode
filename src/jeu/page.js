@@ -35,6 +35,7 @@ import { politiqueDetour, creerMemoireDetour } from '../interface/automates/poli
 import { politiqueContact, creerMemoireContact } from '../interface/automates/politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
 import { politiqueDedale, creerMemoireDedale } from '../interface/automates/politique-dedale.js';
+import { politiqueCarmin, creerMemoireCarmin } from '../interface/automates/politique-carmin.js';
 import { deciderExpert, CONSTANTES_EXPERT } from './automates/expert.js';
 
 /** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
@@ -61,10 +62,28 @@ export function ecranDuLieu(lieu) {
   if (o && o.type === 'scalpel' && Array.isArray(o.annonces) && Array.isArray(o.prelevements)) {
     for (let k = 0; k < o.annonces.length && k < o.prelevements.length; k++) menaces.push(Object.freeze({ genre: 'scalpel', annonce: o.annonces[k], effet: o.prelevements[k] }));
   }
+  // (lot I5-carmin, décision 144 c) les raids d'une rivale permis dès la ronde `raids.desRonde` (Carmin : 3), soit dès la
+  // fin de la ronde desRonde − 1 (une ronde : RONDE_ACTE_II tics) : une menace datée, `annonce` = `effet` = ce tic, et la
+  // souche de la rivale qui raide (Carmin, souche 3 : la seule qui raide à l'acte II, partie 2 § 2.8)
+  const raids = lieu && lieu.raids && Number.isInteger(lieu.raids.desRonde) ? lieu.raids.desRonde : 0;
+  if (raids >= 1) {
+    const t = (raids - 1) * RONDE_ACTE_II;
+    menaces.push(Object.freeze({ genre: 'raid', annonce: t, effet: t, souche: 3 }));
+  }
   const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
   const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
-  return Object.freeze({ menaces: Object.freeze(menaces), azur });
+  // (lot I5-carmin, 144 c) l'objectif de stock du lieu, que la trame ne porte qu'en partie (champ 44 : seuil, progrès, fin) :
+  // la lettre du nutriment, la quantité, le seuil des colonies et leur nombre (les gisements à colonie du lieu)
+  const ob = lieu && lieu.objectif && lieu.objectif.type === 'stock' ? lieu.objectif : null;
+  const objectif = ob ? Object.freeze({
+    type: 'stock', lettre: LETTRES_STOCK[ob.k] ?? '', quantite: ob.quantite, colonies: ob.colonies ?? 0,
+    nombre: Array.isArray(lieu.gisements) ? lieu.gisements.filter(g => g && g.colonie).length : 0,
+  }) : null;
+  return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif });
 }
+/** (Lot I5-carmin) La durée d'une ronde de l'acte II, en tics (1 800 : 3:00 ; partie 4 § 2.4). */
+const RONDE_ACTE_II = 1800;
+const LETTRES_STOCK = Object.freeze(['S', 'P', 'M']);
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);
 /** Le budget du fantôme par image, au moins (ms, D8 amendée). */
@@ -115,6 +134,25 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
 export const LIEUX_ECRAN_ACTE_II = Object.freeze(['dedale']);
 const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II]);
 /**
+ * (Lot I5-carmin ; décision 144 d) Les lieux de l'acte II jouables seuls au banc (&banc&lieu=), pas encore livrés : la
+ * campagne ne les joue pas, et hors banc l'adresse les refuse. Carmin, que le Scripté ne gagne pas encore (lot L3-4).
+ */
+export const LIEUX_BANC_ACTE_II = Object.freeze(['carmin']);
+/**
+ * (Lot I5-carmin ; décision 144 c) Les lieux joués à la grammaire d'U1 (panneaux Objectif et Menace, bulles, légendes) :
+ * ceux de l'acte I, et Carmin ; Le dédale garde l'écran de son I5 (au directeur).
+ */
+export const LIEUX_U1 = Object.freeze([...LIEUX_ACTE_I, 'carmin']);
+export const grammaireU1 = nom => LIEUX_U1.includes(nom);
+/**
+ * (Lot I5-carmin) La porte de la page du carnet, lue de la porte de la campagne : le sort d'Azur (jour 5, pageJour5) et
+ * lampeEvitee (jour 7, pageJour7) ; sans porte, Azur vivante et la lampe non évitée.
+ */
+export function portePageDe(porte) {
+  const s = porte && porte.azur ? porte.azur.sort : null;
+  return { sort: s, azurVivante: s !== 'devoree' && s !== 'eteinte', lampeEvitee: porte && porte.lampeEvitee ? 1 : 0 };
+}
+/**
  * Un lieu de l'acte II livré à l'écran, au rang r de la campagne ; (lot L3, tâche 4) `livres` : les lieux de l'acte II
  * livrés à l'écran (LIEUX_ECRAN_ACTE_II par défaut ; la séance le reçoit, les essais de la décision 144 d le posent).
  */
@@ -141,7 +179,7 @@ export function lireAdresse(recherche) {
   const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');
   const banc = q.has('banc'), mesure = q.has('mesure');
   const lieu = q.get('lieu') || null;
-  if (lieu !== null && !LIEUX_ECRAN.includes(lieu)) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ECRAN.join(', ')})`);
+  if (lieu !== null && !LIEUX_ECRAN.includes(lieu) && !(banc && LIEUX_BANC_ACTE_II.includes(lieu))) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ECRAN.join(', ')})`);
   const automate = q.get('automate') || 'inerte';
   if (!AUTOMATES_PAGE.includes(automate)) throw new RangeError(`adresse : automate « ${automate} » inconnu (${AUTOMATES_PAGE.join(', ')})`);
   const fantome = q.get('fantome') || 'complet';
@@ -202,7 +240,7 @@ export function creerSeance({
   } else {
     c = creerCampagne({ graine, lieux, contres });
     if (lieu !== null && !campagne) {
-      const r = LIEUX_ECRAN.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
+      const r = LIEUX_ECRAN.includes(lieu) || LIEUX_BANC_ACTE_II.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
       if (r < 0) throw new RangeError(`séance : lieu « ${lieu} » inconnu`);
       c.rang = r; seul = r;
     }
@@ -230,7 +268,7 @@ export function creerSeance({
   if (partie !== null) P = partie; else nouvellePartie();
 
   const piocheOuverte = () => { const E = mondeDe(P).etatJ2; return !!E && !!E.pioche && E.pioche.etat === 1; };
-  const portePage = () => { const s = c.porte && c.porte.azur ? c.porte.azur.sort : null; return { sort: s, azurVivante: s !== 'devoree' && s !== 'eteinte' }; };
+  const portePage = () => portePageDe(c.porte);
 
   function finirCarteFantome() {
     if (H === null) return;
@@ -460,6 +498,8 @@ function politiqueDe(nom, options) {
     case 'lampe': { const m = creerMemoireLampe(options); return (vue, d, s) => politiqueLampe(vue, d, s, m); }
     // (lot I5-dédale) le Scripté du Dédale (lot L2 ; tools/automates/scriptes.mjs le joue de même)
     case 'dedale': { const m = creerMemoireDedale(options); return (vue, d, s) => politiqueDedale(vue, d, s, m); }
+    // (lot I5-carmin) le Scripté de Carmin (lot L3 ; tools/automates/scriptes.mjs le joue de même), pour le banc
+    case 'carmin': { const m = creerMemoireCarmin(options); return (vue, d, s) => politiqueCarmin(vue, d, s, m); }
     default: throw new RangeError(`conseil : Scripté inconnu « ${nom} »`);
   }
 }

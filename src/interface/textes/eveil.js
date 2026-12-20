@@ -153,6 +153,10 @@ export const LEGENDES_LENTILLE = gele({
   1: gele({ titre: 'Lentille Flux', ligne: 'Ce que portent tes veines', repli: 'Flux',
     rangs: gele([gele(['1 256 S', 'ce qui reste dans un flocon']), gele(['3', 'S par pouls dans la veine']), gele(['+ 28 S', 'Revenu du dernier pouls, sous le cœur'])]) }),
   2: gele({ titre: 'Lentille Solidité', ligne: 'Ce qui tombe si on coupe ici', repli: 'Solidité', rangs: gele([]) }),
+  // (lot I5-carmin du J3, décision 144 c ; proposée au directeur) la lentille Besoins (3) : la fraîcheur du P, « ça
+  // pourrit » ; les pertes par pouls de la partie 4 § 3.1 (λ 0,0993 hors Citerne, 0,0497 dans une Citerne)
+  3: gele({ titre: 'Lentille Besoins', ligne: 'Ce qui manque, et le P qui pourrit', repli: 'Besoins',
+    rangs: gele([gele(['−9,9 %', 'de P perdu par pouls, hors Citerne']), gele(['−5 %', 'dans une Citerne'])]) }),
 });
 export const delieEtat = (n, x) => `${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
 /**

@@ -482,11 +482,16 @@ export function greffesPortees(vue, org) {
  * centre de toutes (la première dans l'ordre de lecture à égalité) ; elle ne saute pas d'un bout du corps à l'autre quand
  * Azur pousse. −1 sans Azur au champ 23 ou sans cellule révélée. Deux passes sur la maille, sans objet neuf.
  */
-export function celluleAzur(vue) {
+export function celluleAzur(vue) { return celluleSouche(vue, SOUCHE_AZUR); }
+/**
+ * (Lot I5-carmin) La cellule montrée d'une rivale de souche `souche` (celle de son corps la plus proche de son centre ;
+ * celluleAzur pour Azur, la souche 2), ou −1 sans cellule vue ; Carmin est la souche 3.
+ */
+export function celluleSouche(vue, souche) {
   const S = vue.souches, Q = vue.proprio;
   if (!S || !Q) return -1;
   let org = 0;
-  for (let r = 0; r < SO_LIGNES && org === 0; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) org = S[b + SO_NUMERO] | 0; }
+  for (let r = 0; r < SO_LIGNES && org === 0; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === souche) org = S[b + SO_NUMERO] | 0; }
   if (org <= 0) return -1;
   const W = vue.W, N = vue.N;
   let n = 0, sx = 0, sy = 0;

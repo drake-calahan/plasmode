@@ -23,12 +23,24 @@ import {
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
   AN_GENRE, AN_T_EFFET, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, TYPES_STRUCTURE, typeDeCode, VIDE,
 } from './lecteur-trame.js';
-import { BULLES_TEXTES, BULLES_OBJECTIF } from './textes/acte1.js';
-import { celluleAzur, celluleDeliee } from './vue-ecran.js';
+import {
+  RE_COLONIE, RE_LARGEUR, RE_LIGNES, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, SG_X, SG_Y, SG_LARGEUR,
+  SG_LIGNES, JOUEUR, VOCATIONS_SITE,
+} from './lecteur-trame.js';
+import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
+import { BULLES_ACTE_II } from './textes/acte2.js';
+import { celluleAzur, celluleDeliee, celluleSouche } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
-export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur']);
+// (Lot I5-carmin, décision 144 c) Les bulles de l'acte II, à la suite (les bits d'avant ne bougent pas : un masque gardé se
+// relit) : la colonie (la Retenue), le site mûr qui offre la Citerne, Carmin (souche 3), le raid annoncé.
+export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid']);
+const BULLES_TEXTES = Object.freeze({ ...BULLES_ACTE_I, ...BULLES_ACTE_II });
+/** (Lot I5-carmin) La souche de Carmin (partie 2 § 1). */
+const SOUCHE_CARMIN = 3;
+/** Le site mûr offre-t-il la Citerne ? a2 de siteMur : c1 + 8·c2 + 64·c3 (codes de VOCATIONS_SITE). */
+const offreCiterne = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].includes(VOCATIONS_SITE.citerne);
 /** Secondes d'affichage au bout desquelles une bulle s'en va d'elle-même (audit § 3.5). */
 export const DUREE_BULLE = 10;
 /** Les titres et textes (textes/acte1.js, BULLES_TEXTES) : `{ titre, texte(valeur) }` par bulle. */
@@ -36,7 +48,7 @@ export const TEXTES_BULLES = BULLES_TEXTES;
 /** Les lieux qui ont une bulle d'objectif (audit § 3.5 : Le détour) : ceux qui ont un texte dans BULLES_OBJECTIF. */
 const OBJECTIF_DES_LIEUX = Object.freeze(Object.keys(BULLES_OBJECTIF));
 /** La feuille dont l'ouverture ferme chaque bulle (le premier geste sur la chose) ; l'objectif se ferme au premier Appel. */
-const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale' });
+const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale', colonie: 'gisement', citerne: 'site', carmin: 'rivale', raid: 'rivale' });
 const TOUTES = (1 << BULLES.length) - 1;
 const K = Object.freeze(Object.fromEntries(BULLES.map((n, k) => [n, k])));
 
@@ -67,6 +79,7 @@ function annonceScalpel(vue) {
 export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) {
   let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES, attente = 0, courante = -1, depuis = 0, version = 0, maintenant = 0;
   const poussee = Array.isArray(notions) && notions.includes('poussee');
+  const citerne = Array.isArray(notions) && notions.includes('citerne');
   const objectifIci = OBJECTIF_DES_LIEUX.includes(lieu);
   // le titre de la bulle d'objectif : le nom du lieu (textes/campagne.js) ; son texte, celui du lieu
   const titreObjectif = objectifIci ? nomLieu(rangLieu(lieu)) : '';
@@ -154,6 +167,36 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
         if (libre(K.azur)) declencher(K.azur);
       }
     }
+    // (lot I5-carmin, 144 c) la première colonie vue (une ligne du champ 38 qui en porte une, alignée sur le champ 7) : sur
+    // son gisement
+    const Re = vue.retenue, G = vue.gisements;
+    if (Re && libre(K.colonie)) {
+      for (let r = 0; r < RE_LIGNES && r < GI_LIGNES; r++) {
+        if (!(Re[r * RE_LARGEUR + RE_COLONIE] >= 0) || G[r * GI_LARGEUR + GI_NUMERO] === VIDE) continue;
+        const a = ancres[K.colonie]; a.x = G[r * GI_LARGEUR + GI_X]; a.y = G[r * GI_LARGEUR + GI_Y]; declencher(K.colonie);
+        break;
+      }
+    }
+    // Carmin vue (une cellule de sa souche) : sur elle
+    if (libre(K.carmin) || courante === K.carmin) {
+      const a = ancres[K.carmin], i = celluleSouche(vue, SOUCHE_CARMIN);
+      if (i >= 0) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; if (libre(K.carmin)) declencher(K.carmin); }
+    }
+    // les événements du tic : le raid annoncé (raidAnnonce : a2 la cellule du pont, a3 tEffet), sur le pont ; le site mûr du
+    // joueur qui offre la Citerne, sa notion ouverte (siteMur : a1 le site, a2 les cartes), sur le site (champ 41)
+    const V = vue.evenements;
+    for (let r = 0; V && r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR, ty = V[b + EV_TYPE];
+      if (ty === EVENEMENTS.raidAnnonce && libre(K.raid)) {
+        const a = ancres[K.raid], i = V[b + EV_A2] | 0;
+        a.x = i % vue.W; a.y = (i - a.x) / vue.W; a.numero = V[b + EV_A3] | 0; declencher(K.raid);
+      } else if (ty === EVENEMENTS.siteMur && citerne && libre(K.citerne) && V[b + EV_A3] === JOUEUR && offreCiterne(V[b + EV_A2] | 0)) {
+        const a = ancres[K.citerne], S2 = vue.sitesOrgane, s = V[b + EV_A1] | 0;
+        if (S2 && s >= 0 && s < SG_LIGNES) { a.x = S2[s * SG_LARGEUR + SG_X]; a.y = S2[s * SG_LARGEUR + SG_Y]; }
+        declencher(K.citerne);
+      }
+    }
+    if (courante === K.raid || libre(K.raid) === false) { const a = ancres[K.raid]; a.valeur = Math.max(0, a.numero - vue.tic); }
     lu = true;
   }
 

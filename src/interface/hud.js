@@ -50,8 +50,9 @@ import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
-  annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE } from './textes/acte2.js';
-import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE } from './lecteur-trame.js';
+  annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
+  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, PANNEAU_STOCK } from './textes/acte2.js';
+import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -523,12 +524,22 @@ export function marqueurMenace(vue, datees = AUCUNE) {
   const I = epinglesRivales(vue, travailRaid);
   // (fusion d'ui-u1, 129 b) le marqueur du raid porte aussi le mot, le titre et la ligne du panneau Menace d'U1
   for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return marqueurRaid(menaceRaid(I.lignes[k].decompte));
+  // (lot I5-carmin, décision 144 c) le raid daté du lieu (ecranDuLieu : raids.desRonde), tant qu'aucun raid n'est annoncé :
+  // avant son tic, le temps qui reste (« Carmin : raids dans 6:00 ») ; après, le raid possible ; la ligne dit ce qu'il
+  // visera et la parade. Après le Scalpel, la Lampe et l'épingle du raid, avant la Vigilance.
+  for (let k = 0; k < datees.length; k++) {
+    const a = datees[k];
+    if (a.genre !== 'raid') continue;
+    const reste = Math.max(0, a.effet - vue.tic), t = reste > 0 ? titreRaidPrevu(a.souche, reste) : titreRaidPossible(a.souche);
+    return { genre: 'raid', texte: t, mot: MOT_MENACE, titre: t, ligne: LIGNE_RAID_PREVU, reste, prevue: true };
+  }
   if (!(o.vigilance > 0)) return null;
   const t = menaceVigilance(o.vigilance);
   return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0 };
 }
 const travailMenace = {}, travailObjectif = {}, travailRaid = {};
-function marqueurRaid(tr) { return { genre: 'raid', texte: tr, mot: MOT_MENACE, titre: tr, ligne: '', reste: 0 }; }
+// (lot I5-carmin, 144 c) la ligne du raid annoncé dit la parade au raid (Poussée, Morsure ; avant : ligne: '')
+function marqueurRaid(tr) { return { genre: 'raid', texte: tr, mot: MOT_MENACE, titre: tr, ligne: LIGNE_RAID, reste: 0 }; }
 
 /** (J2, § 5.3, § 6.1) Les boutons de coin neufs : Pouls dès qu'un réglage est ouvert, Lame avec la coupe. */
 export function boutonsCoin(notions) {
@@ -780,6 +791,37 @@ function panneauDans(vue, id, p) {
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
     if (reste >= 0 && T.issue) p.issue = T.issue;
   }
+  return p;
+}
+
+/**
+ * (Lot I5-carmin, décision 144 c) Le panneau Objectif d'un objectif de stock (type 7, champ 44), de la forme de panneauDans :
+ * le but (OA_SEUIL et la lettre du lieu), la condition (le nombre et le seuil des colonies, `ob` : ecranDuLieu(lieu).objectif),
+ * l'étape (le nutriment qui manque, les colonies à tenir), le temps restant jusqu'à OA_FIN, l'issue (le jugement), les
+ * pastilles (les colonies au-dessus du seuil, sur leur nombre) et la barre (OA_PROGRES). Le stock lu à l'écran : les stocks
+ * de P des cellules du joueur (champ 36, CP_STOCK) et les trésors de ses cœurs (champ 11) — la logique ne compte que le
+ * corps relié à un cœur et ses chantiers (objectifs-acte2.js, stockMarque) : une approximation, au rapport du lot. Les
+ * colonies : les lignes du champ 38 qui en portent une (RE_COLONIE ≥ 0) ; une colonie au-dessus du seuil a N > seuil (la
+ * règle de l'évaluation) ; une colonie pas encore vue compte parmi celles à tenir.
+ */
+function panneauStock(vue, ob, p) {
+  const OA = vue.objectifActe, q = OA[OA_SEUIL], k = Math.max(0, NUTRIMENTS.indexOf(ob.lettre));
+  let stock = 0;
+  const Q = vue.proprio, CP = vue.cellulesP, N = vue.N;
+  if (CP) for (let i = 0; i < N; i++) if (Q[i] === JOUEUR) stock += CP[CP_LARGEUR * i + CP_STOCK];
+  const C = vue.coeurs;
+  for (let h = 0; C && h < CO_LIGNES; h++) { const b = h * CO_LARGEUR; if (C[b + CO_X] !== VIDE) stock += C[b + CO_TRESOR + k]; }
+  let tenues = 0;
+  const R = vue.retenue;
+  for (let r = 0; R && r < RE_LIGNES; r++) { const n = R[r * RE_LARGEUR + RE_COLONIE]; if (n >= 0 && n > ob.colonies) tenues++; }
+  if (tenues > ob.nombre) tenues = ob.nombre;
+  const reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
+  p.but = PANNEAU_STOCK.but(q, ob.lettre); p.condition = PANNEAU_STOCK.condition(ob.nombre, ob.colonies, ob.lettre);
+  p.etape = PANNEAU_STOCK.etape(Math.ceil(q - stock), ob.lettre, ob.nombre - tenues);
+  p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
+  p.issue = PANNEAU_STOCK.issue;
+  p.pastilles.faites = tenues; p.pastilles.total = ob.nombre;
+  p.progres = Math.max(0, Math.min(1000, OA[OA_PROGRES] | 0));
   return p;
 }
 
@@ -2156,6 +2198,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
   bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau);
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
+  // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
+  // lieu que la trame ne porte pas (lieuEcran.objectif : la lettre, le seuil et le nombre des colonies)
+  if (lieuEcran !== null && lieuEcran.objectif && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 7) m.bandeau.panneau = panneauStock(vue, lieuEcran.objectif, travailBandeau(m.bandeau).panneau);
   m.temps.pause = pause;
   const effective = pause ? null : vitesse?.effective ?? null;
   m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)

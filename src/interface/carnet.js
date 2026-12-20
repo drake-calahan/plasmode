@@ -558,6 +558,14 @@ export const cartesSiteMur = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].filter
 /** Le site mûr compte pour le carnet s'il est du joueur et qu'au moins une de ses cartes a sa notion ouverte (119 b). */
 const siteMurOuvert = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).some(n => (ctx?.notions ?? []).includes(n));
 /**
+ * (Lot I5-carmin) Les colonies de Carmin : C1 et C2, gisements 7 et 8 de carmin.json (partie 4 § 3.1) ; un événement
+ * gisementAtteint porte ce numéro en a1, l'organisme en a2.
+ */
+export const COLONIES_CARMIN = Object.freeze([7, 8]);
+const coloniePrise = (a1, a2) => a2 === JOUEUR && COLONIES_CARMIN.includes(a1);
+/** Le site mûr du joueur offre la Citerne (une de ses cartes) et la notion citerne est ouverte. */
+const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).includes('citerne') && (ctx?.notions ?? []).includes('citerne');
+/**
  * Les ancrages des lignes de l'acte II (LIGNES_ACTE_II d'acte2.js), de la forme d'ANCRAGES_ACTE_I. Le dédale (§ 4.4 :
  * « premier déplacement du cœur » ; les autres sont des **Choix** d'I5-dédale, mesurés sur les parties du Scripté) :
  *   debut         la première trame du lieu
@@ -582,6 +590,19 @@ export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.siteMur': evenement(E.siteMur, siteMurOuvert),
   'dedale.gagne': evenement(E.lieuGagne),
   'dedale.perdu': evenement(E.lieuPerdu),
+  // (Lot I5-carmin ; Choix, au directeur) Carmin : le départ ; la première colonie (C1 ou C2) atteinte par le joueur ; le
+  // premier site mûr du joueur qui offre la Citerne, sa notion ouverte ; la première Citerne active du joueur ; le
+  // premier raid annoncé ; la première colonie vidée ; la fin.
+  'carmin.debut': Object.freeze({ debut: true }),
+  'carmin.colonie.aparte': evenement(E.gisementAtteint, coloniePrise),
+  'carmin.colonie.conseil': evenement(E.gisementAtteint, coloniePrise),
+  'carmin.siteMur': evenement(E.siteMur, citerneOfferte),
+  'carmin.citerne': evenement(E.organeActif, (a1, a2, a3) => a3 === JOUEUR && a2 === VOCATIONS_SITE.citerne),
+  'carmin.raid.aparte': evenement(E.raidAnnonce),
+  'carmin.raid.conseil': evenement(E.raidAnnonce),
+  'carmin.lysat': evenement(E.lysat),
+  'carmin.gagne': evenement(E.lieuGagne),
+  'carmin.perdu': evenement(E.lieuPerdu),
 });
 /** Les ancrages des pages du carnet de l'acte II, par jour (Choix d'I5-dédale) : jour 13, un cul-de-sac atteint. */
 export const ANCRAGES_PAGES_ACTE_II = Object.freeze({
