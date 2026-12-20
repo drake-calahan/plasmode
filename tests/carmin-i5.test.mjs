@@ -7,7 +7,8 @@
 //   (3) la carte de fin de Carmin (108 i) : une ligne par cause du lieu (objectif, stockInsuffisant, colonieSousSeuil) ;
 //   (4) l'aide des gestes : la Retenue quand la notion est ouverte, et seulement alors ;
 //   (5) 144 (c) la ligne d'objectif chiffrée : le panneau Objectif du type stock dit le but (100 P), la condition (les deux
-//       colonies au-dessus de 60 P), ce qu'il reste (P qui manquent, colonies à tenir), le temps et la fin de la ronde 4 ;
+//       colonies au-dessus de 60 P), ce qu'il reste (P qui manquent, colonies à tenir) et le temps restant ; l'issue est
+//       vide (depuis 49d959f, m3 de contre-i5-carmin) ; la barre ne montre que le stock rapporté à 100 P (145 h) ;
 //   (6) 144 (c) le panneau Menace du raid daté : dès le tic 0, « Carmin : raids dans 6:00 » (raids.desRonde de
 //       carmin.json), ce qu'il visera et la parade ; après 6:00, le raid possible ; annoncé, sa ligne dit la parade ;
 //   (7) 144 (c) les bulles de première rencontre : la colonie (Retenue), la Citerne (site mûr qui l'offre), Carmin, le
@@ -208,7 +209,9 @@ test('I5-carmin (5) : 144 (c) — la ligne d\'objectif chiffrée de Carmin : 100
   // 966 et cachait l'issue sous la Menace) la condition en 25 signes au plus
   assert.ok(p.condition.length <= 25, `${p.condition} : ${p.condition.length} signes (la condition, une ligne en 1400 × 966)`);
   assert.deepEqual({ ...p.pastilles }, { faites: 1, total: 2 });
-  assert.equal(p.progres, 457);
+  // (décision 145 h, lot I5-carmin-b) la barre ne montre que le stock rapporté à 100 P : 32 P, 320 ‰ ; les colonies restent
+  // en pastilles. Forme d'avant : « assert.equal(p.progres, 457); » (OA_PROGRES, 0,5·S/100 + 0,5·N/60).
+  assert.equal(p.progres, 320);
   assert.equal(p.temps, 'Temps restant 11:00');
   // (vu au banc d'I5-carmin, relevé carmin-1400-g2-releve.json : le panneau à cinq lignes, but, condition, étape, temps et
   // issue, débordait de 11 px sur la Menace, 300 × 11 à chaque capture) quatre lignes au plus, comme les panneaux de
@@ -377,12 +380,14 @@ test('I5-carmin (11) : fumée de tools/sondes/carmin-page-i5.mjs — le Scripté
     assert.equal(lignes[0].tic, 200);
     assert.equal(lignes[0].erreur, null);
     assert.equal(lignes[1].resume.parties, 1);
-    assert.equal(lignes[1].resume.decision0, false);
-    // comme la page : aucune commande au tic 1 (le tic 0 joué au chargement, sans décision) ; la première à la fin du
-    // premier pouls ; avec --decision0, comme l'arène, dès le tic 1
+    // (décision 145 h, lot I5-carmin-b) la page fait décider le Scripté sur la trame du tic 0, comme l'arène : la première
+    // commande au tic 1 ; --decision0 n'a plus d'effet (gardée pour les commandes d'avant). Forme d'avant :
+    // « assert.equal(lignes[1].resume.decision0, false); », « j.every(e => e.tic >= 60 …) » (aucune commande avant la fin du
+    // premier pouls), et --decision0 donnait la première au tic 1.
+    assert.equal(lignes[1].resume.decision0, true);
     const j = JSON.parse(readFileSync(fichier, 'utf8'));
-    assert.ok(j.length > 0 && j.every(e => e.tic >= 60 && typeof e.commande.type === 'string'), JSON.stringify(j.slice(0, 3)));
+    assert.ok(j.length > 0 && j[0].tic === 1 && j.every(e => typeof e.commande.type === 'string'), JSON.stringify(j.slice(0, 3)));
     execFileSync(process.execPath, [join(RACINE, 'tools/sondes/carmin-page-i5.mjs'), '--graines', '2-2', '--fin', '200', '--decision0', '--journal', fichier], { encoding: 'utf8' });
-    assert.equal(JSON.parse(readFileSync(fichier, 'utf8'))[0].tic, 1);
+    assert.deepEqual(JSON.parse(readFileSync(fichier, 'utf8')), j, '--decision0 : le même journal');
   } finally { rmSync(dossier, { recursive: true, force: true }); }
 });
