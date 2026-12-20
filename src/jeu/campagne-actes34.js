@@ -11,8 +11,12 @@
 // campagne de graine g dont le porté est forcé à l'état type, soit creerPartie(lieu, { graine: graineDuLieu(g, rang),
 // porte: etatPorteType(acte) }) : les trois chemins de J4-17 rendent ainsi la même empreinte. (Aux actes I et II, un lieu
 // joué seul prend la graine g telle quelle et aucun porté : page.js, creerSeance.)
+//
+// page.js (fichier chaud de l'acte II, règle 8 du § 8) ne connaît les actes III et IV que par des renvois d'une ligne
+// vers ce fichier (corrections après la contre-épreuve de L11-2, D1) : adresseActes34 dans lireAdresse, le rang du lieu
+// joué seul (LIEUX_SEULS_ACTES_34, rangActes34) dans creerSeance, nomDuRang et partieDeSeance dans nouvellePartie.
 import { creerPartie } from './partie.js';
-import { graineDuLieu } from './campagne.js';
+import { graineDuLieu, LIEUX_CAMPAGNE } from './campagne.js';
 import { etatPorteType } from './porte-type.js';
 
 /** Les lieux de l'acte III (rangs 10 à 13) et de l'acte IV (rangs 14 à 16), § 4.10.1. */
@@ -66,4 +70,28 @@ export function partieSeuleActes34(d, { graine = 1, journal = [], contres = null
   const rang = rangActes34(d.nom);
   if (rang < 0) throw new RangeError(`lieu seul : « ${d.nom} » n'est pas un lieu des actes III et IV`);
   return creerPartie(d, { graine: graineDuLieu(graine, rang), porte: etatPorteType(acteDuRang(rang)), journal, contres });
+}
+
+/**
+ * (Renvoi de lireAdresse, page.js) L'adresse `?lieu=<nom>` d'un lieu des actes III et IV lancé seul : `lire` (lireAdresse)
+ * lit l'adresse sans le lieu, avec ses refus (automate, fantôme, graine), puis le lieu est remis ; null quand le lieu
+ * n'est pas un de LIEUX_SEULS_ACTES_34 (la page lit alors l'adresse comme avant).
+ */
+export function adresseActes34(q, lire) {
+  const lieu = q.get('lieu');
+  if (!LIEUX_SEULS_ACTES_34.includes(lieu)) return null;
+  const r = new URLSearchParams(q); r.delete('lieu');
+  return { ...lire(r), lieu };
+}
+
+/** (Renvoi de nouvellePartie, page.js) Le nom du lieu de rang r : LIEUX_CAMPAGNE jusqu'au rang 9, puis les actes III et IV. */
+export const nomDuRang = r => (r < RANG_ACTE_III ? LIEUX_CAMPAGNE[r] : lieuDuRangActes34(r));
+
+/**
+ * (Renvoi de nouvellePartie, page.js) La partie d'une séance : un lieu des actes III et IV joué seul (`seul`) part de
+ * l'état porté type (partieSeuleActes34, avec `options.graine`, `options.journal` et les contre-allèles `contres`) ; tout
+ * autre lieu, creerPartie(d, options), comme avant ce lot.
+ */
+export function partieDeSeance(d, options, seul, contres = null) {
+  return seul && rangActes34(d.nom) >= 0 ? partieSeuleActes34(d, { ...options, contres }) : creerPartie(d, options);
 }

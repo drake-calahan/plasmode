@@ -21,7 +21,7 @@ import {
   LIEUX_ACTE_I, LIEUX_CAMPAGNE, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
   ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE_II_V1,
 } from './campagne.js';
-import { LIEUX_SEULS_ACTES_34, rangActes34, lieuDuRangActes34, partieSeuleActes34 } from './campagne-actes34.js';
+import { LIEUX_SEULS_ACTES_34, rangActes34, adresseActes34, nomDuRang, partieDeSeance } from './campagne-actes34.js';   // (lot L11 du J4, J4-17 ; règle 8 : renvois d'une ligne)
 import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from './fantome.js';
 import {
@@ -114,11 +114,7 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
  * les joue seuls, et [Continuer] mène à l'un d'eux seulement. Chaque lot I5 y ajoute son lieu.
  */
 export const LIEUX_ECRAN_ACTE_II = Object.freeze(['dedale']);
-// (lot L11 du J4 : les lieux des actes III et IV lancés seuls, LIEUX_SEULS_ACTES_34 de campagne-actes34.js, J4-17 ; forme
-// d'avant : « [...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II] »)
-const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II, ...LIEUX_SEULS_ACTES_34]);
-// le nom du lieu de rang r (acte I et II : LIEUX_CAMPAGNE ; actes III et IV : campagne-actes34.js)
-const nomDuRang = r => (r < LIEUX_CAMPAGNE.length ? LIEUX_CAMPAGNE[r] : lieuDuRangActes34(r));
+const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II]);
 /** Un lieu de l'acte II livré à l'écran, au rang r de la campagne. */
 const acteIIEcran = r => r >= LIEUX_ACTE_I.length && LIEUX_ECRAN_ACTE_II.includes(LIEUX_CAMPAGNE[r]);
 /**
@@ -142,6 +138,7 @@ export function refusSauver({ fil = false, j2 = false, rang = 0 } = {}) {
 export function lireAdresse(recherche) {
   const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');
   const banc = q.has('banc'), mesure = q.has('mesure');
+  if (LIEUX_SEULS_ACTES_34.includes(q.get('lieu'))) return adresseActes34(q, lireAdresse);   // (lot L11 du J4) un lieu des actes III et IV lancé seul
   const lieu = q.get('lieu') || null;
   if (lieu !== null && !LIEUX_ECRAN.includes(lieu)) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ECRAN.join(', ')})`);
   const automate = q.get('automate') || 'inerte';
@@ -193,8 +190,9 @@ export function creerSeance({
     if (Number.isInteger(graineSeule) && graineSeule >= 1) { graine = graineSeule; seul = c.rang; }
   } else {
     c = creerCampagne({ graine, lieux, contres });
+    if (lieu !== null && !campagne && LIEUX_SEULS_ACTES_34.includes(lieu)) { c.rang = seul = rangActes34(lieu); lieu = null; }   // (lot L11 du J4) joué seul, rang 10 à 16
     if (lieu !== null && !campagne) {
-      const r = !LIEUX_ECRAN.includes(lieu) ? -1 : LIEUX_SEULS_ACTES_34.includes(lieu) ? rangActes34(lieu) : LIEUX_CAMPAGNE.indexOf(lieu);
+      const r = LIEUX_ECRAN.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
       if (r < 0) throw new RangeError(`séance : lieu « ${lieu} » inconnu`);
       c.rang = r; seul = r;
     }
@@ -210,14 +208,13 @@ export function creerSeance({
   const bitsCarte = { bits: null };
 
   function nouvellePartie() {
-    const nom = nomDuRang(c.rang), d = lieux[nom];
+    const nom = nomDuRang(c.rang), d = lieux[nom];   // (lot L11 du J4 ; forme d'avant : « LIEUX_CAMPAGNE[c.rang] »)
     if (!d) throw new TypeError(`séance : les données du lieu « ${nom} » manquent`);
     const j = journal !== null ? journal(c.rang) ?? [] : [];
     // (comme partieDuLieu de campagne.js, avec le journal du banc) ; un lieu joué seul : la graine donnée, sans porte
     // (lot I4, décision 116 e) la table des contre-allèles, comme partieDuLieu (J3-26)
     const options = c.rang === seul ? { graine, journal: j } : { graine: graineDuLieu(c.graine, c.rang), porte: c.porte, journal: j, contres: c.contres ?? null };
-    // (lot L11 du J4 : un lieu des actes III et IV joué seul part de l'état porté type, partieSeuleActes34 ; J4-17)
-    P = c.rang === seul && c.rang >= LIEUX_CAMPAGNE.length ? partieSeuleActes34(d, { graine, journal: j, contres: c.contres ?? null }) : creerPartie(d, options); J = null; F = null; H = null; carte = null;
+    P = partieDeSeance(d, options, c.rang === seul, c.contres ?? null); J = null; F = null; H = null; carte = null;
     stats.fantome.statut = 'aucun'; stats.carte.carte = -1; stats.carte.fini = false;
   }
   if (partie !== null) P = partie; else nouvellePartie();
