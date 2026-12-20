@@ -203,3 +203,13 @@ La suite complète se lit dans la CI de la poussée (décision 53) : § 8.5.
   (précédent : 139 f du J3).
 - **P5** (P4 de la contre-épreuve) : les points 4 à 7 restent hors de cette correction ; proposition A5 inchangée (1c
   pour l'Œil, 1d pour le reste).
+
+### 8.5 Suite complète en CI
+
+Run « Vérification » de la poussée de e8ca23b, événement `push` : run 50558698604, job 156004006429, de 00:20:24 à
+00:41:12 UTC (21 min). Lu par `gh api repos/drake-calahan/plasmode/actions/runs/50558698604/jobs` puis `gh api
+repos/drake-calahan/plasmode/actions/jobs/156004006429/logs` ; le journal dit `git log -1 --format=%H` →
+`e8ca23baf9e3fa8264015b488cafe3700a3b93fb`. `# tests 2590`, `# pass 2584`, `# fail 6`, `# cancelled 0` ; les six `not ok`
+sont 526 et 527 (coupe de tronc contournée, vraie boucle), 646 (exploration clairsemée), 648 et 649 (les deux famines du
+tiers lointain), 2395 (« trésor : à deux nutriments … base de non-régression prise à 05807ab »), soit les six de la dette
+nommée ; aucun intermittent R2 ; J4-72 (a) passe. Le commit qui porte ce paragraphe ne touche que docs/.
