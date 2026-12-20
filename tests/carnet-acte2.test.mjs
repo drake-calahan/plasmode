@@ -61,8 +61,10 @@ test('I5-dédale (1) : CAMPAGNE gagne les six lieux de l\'acte II — rangs 4 à
   assert.equal(rangLieu('dedale'), R);
   assert.equal(titreLieu(R), 'Acte II · Jour 13 · Le dédale');
   assert.equal(CAMPAGNE[R].page, PAGES_ACTE_II[13]);
-  // les autres lieux de l'acte II n'ont pas encore de page (leur I5) : la page est vide, sans erreur
-  for (const r of [4, 5, 6, 7, 9]) assert.deepEqual(pageDuLieu(r), { titre: '', texte: '' });
+  // les autres lieux de l'acte II n'ont pas encore de page (leur I5) : la page est vide, sans erreur.
+  // (Refondu au lot I5-carmin : Carmin, rang 4, a sa page du jour 7, tests/carmin-i5.test.mjs (1). Forme d'avant :
+  //     for (const r of [4, 5, 6, 7, 9]) assert.deepEqual(pageDuLieu(r), { titre: '', texte: '' });)
+  for (const r of [5, 6, 7, 9]) assert.deepEqual(pageDuLieu(r), { titre: '', texte: '' });
 });
 
 test('I5-dédale (2) : la page du jour 13 — voix du laborantin, le chemin qui ne mène nulle part (115 c), son ancrage : un cul-de-sac atteint', () => {
@@ -95,9 +97,14 @@ test('I5-dédale (3) : aucun autre fichier de src/ n\'écrit « Le dédale » (h
 });
 
 test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage par ligne, apartés au carnet, conseils au lexique, le cul-de-sac sur b1 et b2', () => {
+  // (Refondu au lot I5-carmin : LIGNES_ACTE_II gagne les lignes de Carmin, que tests/carmin-i5.test.mjs (2) vérifie ; cet
+  // essai lit celles du Dédale, `DEDALE` ci-dessous. Forme d'avant : `for (const l of LIGNES_ACTE_II) { assert.equal(l.lieu,
+  // 'dedale', l.id); …`, et les listes d'apartés et de conseils filtrées sur LIGNES_ACTE_II entier.)
+  const DEDALE = LIGNES_ACTE_II.filter(l => l.lieu === 'dedale');
   const ids = LIGNES_ACTE_II.map(l => l.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const l of LIGNES_ACTE_II) {
+  assert.deepEqual([...new Set(LIGNES_ACTE_II.map(l => l.lieu))].sort(), ['carmin', 'dedale']);
+  for (const l of DEDALE) {
     assert.equal(l.lieu, 'dedale', l.id);
     assert.ok(['aparte', 'conseil'].includes(l.voix), l.id);
     assert.ok(ANCRAGES_ACTE_II[l.id], `l'ancrage de ${l.id}`);
@@ -106,11 +113,11 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
     conforme(t, { carnet: l.voix === 'aparte' });
   }
   for (const id of Object.keys(ANCRAGES_ACTE_II)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
-  assert.deepEqual(LIGNES_ACTE_II.filter(l => l.voix === 'aparte').map(l => l.id),
+  assert.deepEqual(DEDALE.filter(l => l.voix === 'aparte').map(l => l.id),
     ['dedale.marche', 'dedale.culDeSac.aparte', 'dedale.rendu.aparte', 'dedale.gagne', 'dedale.perdu']);
   // (forme d'avant la reprise D1 : ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.conseil', 'dedale.rendu.conseil'], sans
   // le conseil du site mûr)
-  assert.deepEqual(LIGNES_ACTE_II.filter(l => l.voix === 'conseil').map(l => l.id),
+  assert.deepEqual(DEDALE.filter(l => l.voix === 'conseil').map(l => l.id),
     ['dedale.debut', 'dedale.faim', 'dedale.culDeSac.conseil', 'dedale.rendu.conseil', 'dedale.siteMur']);
   // (reprise D1) le conseil du site mûr dit le geste de vouer (la feuille du site, une carte, [Confirmer])
   const mur = texteLigne(LIGNES_ACTE_II.find(l => l.id === 'dedale.siteMur') ?? { id: 'dedale.siteMur', voix: 'conseil', texte: '', structures: [], grandeurs: [] }, {});
