@@ -61,7 +61,9 @@
 // Publication (publicationCarmin, sans verdict ; --verdict la publie) : pour chaque plage de graines entière du Scripté
 // complet, S* (le stock de P médian à la fin), la part en Citerne moyenne à la fin, la part des parties où l'antibiotique
 // tombe, où C2 est prise (un raid au pont non sauvé, C2 non tenue au raidFini), où la Citerne est active après 6:00 (ou
-// jamais), le nombre de parties à raid, les tics médians des événements (J3-80, J3-75).
+// jamais), le nombre de parties à raid, les tics médians des événements (J3-80, J3-75) ; (lot L3, tâche 6) `j335`, J3-35
+// lu sur les graines 1 à 10 (lectureRaids : premier raid, complet contre sansParade), et `j375`, J3-75 lu sur le Scripté
+// complet (lectureNotion : premier cran, avant le tic 1 200, quartiles), sans verdict.
 // Leviers (prochainEssai ; § 3.1, J3-64 ; registre des recalages, tableau « Leviers ») : dans l'ordre, un à la fois :
 //   1  le seuil `objectif.quantite`, si J3-64 manque par stock insuffisant : le plus grand entier sous 0,9 × S* mesuré,
 //      au-dessus de 89 P (1,1 × 80,8 : sans Citerne il faut perdre), et sous le seuil en cours (quantiteLevier1 ; Choix :
@@ -416,7 +418,64 @@ export function publicationCarmin(lignes) {
     autres[v] = { n: L.length, victoires: L.filter(gagne).length, stockMoyen: somme(L.map(l => l.stockFin ?? 0)) / L.length };
   }
   p.variantes = autres;
+  // (lot L3, tâche 6) J3-35 et J3-75 lus sur le relevé, sans verdict
+  p.j335 = lectureRaids(lignes);
+  p.j375 = lectureNotion(lignes);
   return p;
+}
+
+/** J3-35 : les seuils (partie 2) — pont sauvé dans ≥ 50 % des graines avec la parade, tombé dans ≥ 80 % sans. */
+export const SEUILS_J335 = Object.freeze({ parade: 0.5, sansParade: 0.8 });
+
+/**
+ * (lot L3, tâche 6 ; décisions 145 g et 146) J3-35 lu sur un relevé, sans verdict (batterie de R10, 100 graines, dont le
+ * préalable est J3-64) : le bras parade est le Scripté complet, le bras sans parade la variante sansParade, sur les
+ * graines `plage` (1 à 10 par défaut). L'issue est celle du premier raid de chaque partie (partie 2, J3-35) ; une graine
+ * sans raid, ou dont le premier raid n'a pas d'issue (la partie finit avant raidFini : sauve null, Choix de la tâche),
+ * compte comme échec dans les deux bras. Rend { graines, seuils, parade, sansParade, aLaLettre } (par bras : n, raids,
+ * sauves, tombes, sansRaid, sansIssue, part : sauvés au bras parade, tombés au bras sans parade, sur n) ; null si un bras
+ * manque une graine de la plage.
+ */
+export function lectureRaids(lignes, plage = GRAINES_LIVRAISON) {
+  const P = graines(lignes, deVariante('complet'), plage, 'complet'), S = graines(lignes, deVariante('sansParade'), plage, 'sansParade');
+  if (P === null || S === null) return null;
+  const bras = (L, reussite) => {
+    const r = { n: L.length, raids: 0, sauves: 0, tombes: 0, sansRaid: 0, sansIssue: 0, part: 0 };
+    for (const l of L) {
+      const premier = (l.raids ?? [])[0];
+      if (premier === undefined) { r.sansRaid++; continue; }
+      r.raids++;
+      if (premier.sauve === true) r.sauves++; else if (premier.sauve === false) r.tombes++; else r.sansIssue++;
+    }
+    r.part = r[reussite] / r.n;
+    return r;
+  };
+  const parade = bras(P, 'sauves'), sansParade = bras(S, 'tombes');
+  return {
+    graines: [...plage], seuils: { ...SEUILS_J335 }, parade, sansParade,
+    aLaLettre: parade.part >= SEUILS_J335.parade - 1e-12 && sansParade.part >= SEUILS_J335.sansParade - 1e-12,
+  };
+}
+
+// le quantile p d'une liste triée, par interpolation linéaire entre rangs : x[(n − 1)·p]
+const quantile = (s, p) => { const h = (s.length - 1) * p, k = Math.floor(h); return k + 1 < s.length ? s[k] + (h - k) * (s[k + 1] - s[k]) : s[k]; };
+
+/** J3-75 : « avant 2:00 », strictement avant ce tic. */
+export const TIC_NOTION = 1200;
+
+/**
+ * (lot L3, tâche 6 ; décision 145 g) J3-75 lu sur un relevé, sans verdict (§ 3.1, « Notion servie avant 2:00 » : publié
+ * pour Carmin) : sur les parties du Scripté complet, le premier changement de cran du joueur (evenements.retenueAcceptee,
+ * une borne haute du premier aperçu de la Retenue) : n parties, présents, combien avant le tic 1 200, min, quartiles
+ * (interpolation linéaire entre rangs), max ; null sans partie du Scripté complet.
+ */
+export function lectureNotion(lignes) {
+  const C = lignes.filter(deVariante('complet'));
+  if (!C.length) return null;
+  const t = C.map(l => l.evenements?.retenueAcceptee ?? null).filter(x => x !== null).sort((a, b) => a - b);
+  const r = { evenement: 'retenueAcceptee', n: C.length, presents: t.length, avant1200: t.filter(x => x < TIC_NOTION).length, q1: null, mediane: null, q3: null, min: null, max: null };
+  if (t.length) Object.assign(r, { q1: quantile(t, 0.25), mediane: quantile(t, 0.5), q3: quantile(t, 0.75), min: t[0], max: t[t.length - 1] });
+  return r;
 }
 
 // --------------------------------------------------------------------------------------------- leviers
