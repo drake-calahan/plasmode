@@ -1156,7 +1156,12 @@ et portés par l'instantané, et le § 5.2 de la partie 1 du cahier du J3 se lit
 chaque cellule de l'organisme posée sur une colonie de ce nutriment (le calcul de l'absorption, lampe comprise, au plus la
 réserve du sol) est sommée par gisement ; quand elle dépasse le plafond (cran/60 par tic), l'absorption de chaque cellule
 est multipliée par plafond/demande (au prorata de la demande ; 1 sinon, et le tic du J2 est inchangé). Sur un gisement qui
-ne repousse pas, rien ne change. **L'aperçu** : le champ d'organisme `retenueSuivi` (Float64 × 32 × 6) cumule sur le pouls
+ne repousse pas, rien ne change. **La co-extraction** (décision 145 c du J3, lot L3, tâche 5) : la somme des permises sur
+une colonie est bornée par r·K/4 par pouls. Les preneurs (organismes qui ont une cellule reliée sur la colonie au début
+du tic, `debuterRetenue`, appelé par le transport avant le premier organisme) se rangent par numéro d'organisme ; le
+premier garde la permise de son cran, même Piller (J3-05 (3) : un preneur seul tue encore la colonie) ; chaque suivant a
+pour plafond min(la permise de son cran, r·K/4 − les permises des crans de ceux qui le précèdent), au moins 0. Le rang ne
+dépend pas de l'ordre de service, qui tourne (`tests/co-extraction.test.mjs`). **L'aperçu** : le champ d'organisme `retenueSuivi` (Float64 × 32 × 6) cumule sur le pouls
 la demande et la part permise ; en fin de pouls (`calculerApercusRetenue`, étape 19) ils deviennent ceux du dernier pouls,
 et l'extraction prévue au cran (la demande du dernier pouls bornée par le plafond) et les pouls avant le lysat à ce rythme
 (−1 jamais ; 600 au plus) sont écrits ; la commande `retenue` les récrit pour sa ligne au tic où elle pose le cran
