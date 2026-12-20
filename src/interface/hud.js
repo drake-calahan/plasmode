@@ -819,7 +819,7 @@ function panneauStock(vue, ob, p) {
   if (tenues > ob.nombre) tenues = ob.nombre;
   const reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_STOCK.but(q, ob.lettre); p.condition = PANNEAU_STOCK.condition(ob.nombre, ob.colonies, ob.lettre);
-  p.etape = PANNEAU_STOCK.etape(Math.ceil(q - stock), ob.lettre, ob.nombre - tenues);
+  p.etape = PANNEAU_STOCK.etape(Math.ceil(q - stock), ob.lettre);
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.issue = PANNEAU_STOCK.issue;
   p.pastilles.faites = tenues; p.pastilles.total = ob.nombre;

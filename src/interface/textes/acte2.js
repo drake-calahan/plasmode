@@ -386,20 +386,20 @@ export const titreRaidPossible = souche => `${nomSouche(souche)} peut lancer un 
 export const LIGNE_RAID_PREVU = 'Elle coupera un pont vers une colonie. Un second chemin te la garde.';
 export const LIGNE_RAID = 'Sur ton pont : Poussée vers lui, Morsure sur elle.';
 /**
- * (Lot I5-carmin, 144 c ; proposés au directeur) Le panneau Objectif du type stock (7), en lignes de 34 signes au plus
- * (une ligne chacune en 823 × 707, la règle du panneau d'U1e) : le but (la quantité et la lettre du lieu, décision 96 e),
- * la condition (les colonies et leur seuil), l'étape (ce qu'il reste : le nutriment qui manque, les colonies à tenir),
- * l'issue (le moment du jugement).
+ * (Lot I5-carmin, 144 c ; proposés au directeur) Le panneau Objectif du type stock (7), en lignes de 29 signes au plus
+ * (une ligne chacune en 1400 × 966, la règle du panneau d'U1e) : le but (la quantité et la lettre du lieu, décision 96 e),
+ * la condition (les colonies et leur seuil), l'étape (ce qu'il reste du stock ; les colonies à tenir sont les pastilles
+ * vides), l'issue (le moment du jugement).
  */
 export const PANNEAU_STOCK = gele({
-  but: (q, lettre) => `Amasse ${entier(q)} ${lettre} en stock`,
-  condition: (n, seuil, lettre) => `Tes ${entier(n)} colonies : plus de ${entier(seuil)} ${lettre}`,
-  etape: (manque, lettre, aTenir) => {
-    const s = manque > 0 ? `Manque ${entier(manque)} ${lettre}` : 'Stock tenu';
-    const c = aTenir > 0 ? `${entier(aTenir)} colonie${aTenir > 1 ? 's' : ''} à tenir` : 'colonies tenues';
-    return `${s} · ${c}`;
-  },
-  issue: 'Jugé à 0:00, fin de la ronde 4.',
+  // (vu au banc d'I5-carmin, 1400 × 966 : le but et l'étape sur deux lignes poussaient le panneau sous la Menace) une
+  // ligne chacun ; les colonies à tenir sont les pastilles vides, à côté de l'étape. Forme d'avant : but « Amasse 100 P en
+  // stock », condition « Tes 2 colonies : plus de 60 P », étape « Manque 68 P · 1 colonie à tenir » (ou « Stock tenu ·
+  // colonies tenues »), issue « Jugé à 0:00, fin de la ronde 4. »
+  but: (q, lettre) => `Stocke ${entier(q)} ${lettre}`,
+  condition: (n, seuil, lettre) => `${entier(n)} colonies au-dessus de ${entier(seuil)} ${lettre}`,
+  etape: (manque, lettre) => (manque > 0 ? `Manque ${entier(manque)} ${lettre}` : 'Stock tenu'),
+  issue: 'Jugé à la fin de la ronde 4.',
 });
 /**
  * (Lot I5-carmin, 144 c ; proposées au directeur) Les bulles de première rencontre de Carmin (rencontres.js) : la colonie
