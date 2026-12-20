@@ -330,6 +330,28 @@ test('I5-carmin-b (9 b), P2 : l\'automate à l\'écran joue un Remplacer décid�
   assert.ok(automate.gestes().some(e => e.genre === 'bouton' && e.nom === 'remplacerEpingle'));
 });
 
+test('I5-carmin-b (9 c), P2 : sans jeton libre aussi, l\'automate à l\'écran joue un Remplacer sur le corps par [Remplacer] (forme d\'avant : la question du glisser, manquée sur le corps)', () => {
+  // la graine 6 de tools/sondes/carmin-ecran-l34.mjs : 5 Remplacer manqués, jetons 0 libre, cible (20, 32) sur le corps ; le
+  // toucher d'une cellule du joueur ouvrait sa feuille, aucune question ne venait
+  const W = 12, H = 8;
+  const camera = creerCamera({ largeur: W, hauteur: H });
+  redimensionner(camera, 823, 707);
+  poserBoite(camera, { cx: 6, cy: 4, rayon: 5 });
+  const soumis = [], notions = ['appel', 'retenue'];
+  const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c) });
+  const decider = (o, sortie) => { sortie.length = 0; sortie.push({ type: 'remplacer', epingle: 3, x: 3, y: 2 }); return 1; };
+  const automate = creerAutomateEcran({ controle, camera, graine: 1, bruit: 12, notions, decider, parGestes: true });
+  // un gisement sous le corps (le flocon de la cible), comme à la graine 6
+  const vue = creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 659, revele: true, gisements: [{ numero: 0, x: 8, y: 2, reste: 104.25, rayon: 2 }, { numero: 1, x: 3, y: 2, reste: 50, rayon: 1 }],
+    coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], epingles: [{ numero: 3, x: 6, y: 5 }], jetons: { libres: 0, pris: 3 } }));
+  controle.trame(vue);
+  automate.trame(vue);
+  assert.deepEqual(automate.bilan().jouees, { remplacer: 1 }, JSON.stringify(automate.bilan()));
+  assert.equal(soumis.filter(c => c.type === 'remplacer').length, 1, JSON.stringify(soumis));
+  assert.equal(soumis[0].epingle, 3);
+  assert.ok(automate.gestes().some(e => e.genre === 'bouton' && e.nom === 'remplacerEpingle'));
+});
+
 // un bloc de 480 cellules du joueur, un cœur, le gisement visé du monde (numéro 1) au bord du bloc : la lampe qui brûle
 function lampeDessin({ dansLeDisque = true } = {}) {
   const d = mondeDessin({ L: 80, H: 60 });
