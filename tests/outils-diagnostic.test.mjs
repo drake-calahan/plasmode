@@ -2315,3 +2315,31 @@ test('fumée : tools/sondes/raids-carmin-l35.mjs (décision 145 b) somme les rai
   assert.equal(noeud(['tools/sondes/raids-carmin-l35.mjs', '--inconnue']).status, 2);
   assert.equal(noeud(['tools/sondes/raids-carmin-l35.mjs', '--graines=3-1']).status, 2);
 });
+
+// Décision 145 (d) du J3 (lot L3, tâche 5), décisions 78 (f) et 86 (j) : tools/sondes/delie-carmin-l35.mjs, la topologie
+// du corps délié de Carmin (ce que porte la branche déliée du joueur : ses cellules sur C1, sur C2, en Citerne ; le lien
+// avec le corps du cœur ; les cellules perdues depuis la composition d'avant et leur nouveau propriétaire). Fumée : la
+// graine 10 du complet jusqu'au tic 5 730, `options` du Scripté passées telles quelles ; chaque délié relevé est celui de
+// l'événement `delie` de la partie, et ses comptes tiennent entre eux ; une option fausse rend le code 2.
+test('fumée : tools/sondes/delie-carmin-l35.mjs (décision 145 d) relève la topologie de chaque corps délié du joueur', { timeout: 300000 }, async () => {
+  const D = await import(pathToFileURL(join(RACINE, 'tools/sondes/delie-carmin-l35.mjs')).href);
+  const r = D.sonderDelie({ graine: 10, duree: 5730, options: D.OPTIONS_SANS_RELIER });
+  assert.equal(r.graine, 10);
+  assert.ok(Array.isArray(r.delies) && Array.isArray(r.evenementsDelie));
+  assert.deepEqual(r.delies.map(d => [d.tic, d.cellules]), r.evenementsDelie.map(e => [e.tic, e.cellules]), 'un relevé par événement delie du joueur (seuil de 10 cellules)');
+  for (const d of r.delies) {
+    assert.equal(d.tic % 10, 9, 'les corps se composent au tic ≡ 9 mod 10');
+    assert.equal(d.deliee.cellules, d.cellules);
+    for (const c of [d.deliee, d.avecCoeur]) {
+      assert.ok(c.surC1 >= 0 && c.surC1 <= c.cellules && c.surC2 >= 0 && c.surC2 <= c.cellules && c.citerne >= 0 && c.citerne <= c.cellules);
+    }
+    assert.ok(d.deliee.cellules + d.avecCoeur.cellules <= d.cellulesJoueur);
+    assert.equal(Object.values(d.perdues.parProprio).reduce((x, y) => x + y, 0), d.perdues.total, 'les perdues somment par propriétaire');
+    assert.ok(d.perdues.pont.length <= d.perdues.total);
+    assert.equal(d.lien.paires, d.lien.mur + d.lien.autre + d.lien.ouvertes);
+    assert.equal(d.lien.ouvertes, 0, 'un délié n’a aucun pas ouvert vers le corps du cœur');
+  }
+  assert.ok(r.delies.length >= 1, 'graine 10 : le corps de 112 cellules délié au tic 5 719 (lot-l3-2.md § 5.2), sans l’étape qui relie');
+  assert.equal(noeud(['tools/sondes/delie-carmin-l35.mjs', '--inconnue']).status, 2);
+  assert.equal(noeud(['tools/sondes/delie-carmin-l35.mjs', '--graine=0']).status, 2);
+});
