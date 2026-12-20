@@ -379,4 +379,14 @@ aucun Éventail, aucun site, au tic 1 200, sur les dix graines et les quatre rel
 
 ### 11.7 La CI de la poussée (décision 53)
 
-À relire après la poussée de ce commit ; le résultat est ajouté ici par le commit suivant (docs/ seul).
+Poussée 2beca0a..2bf19f7 (essai f34dffd, code bb8feb9, rapport et registre 2bf19f7). Relue par `gh api
+"repos/drake-calahan/plasmode/actions/runs?branch=j4"`, puis `…/runs/<id>/jobs` et `…/actions/jobs/<id>/logs` :
+
+- run 50591700811 (« Vérification », événement push, job 156106841648, `git checkout --progress --force -B j4
+  refs/remotes/origin/j4`, sha 2bf19f73…) : `# tests 2624`, `# pass 2618`, `# fail 6` ; les six échecs sont ceux de la dette
+  nommée : coupe de tronc contournée (526) et vraie boucle (527), exploration clairsemée (646), les deux famines du tiers
+  lointain (648, 649), « trésor : à deux nutriments … base de non-régression prise à 05807ab » (2429). Aucun R2. J4-47 (1)
+  à (14) : 14 « ok ».
+- run 50591703491 (même commit, événement pull_request, « HEAD is now at 956823ba Merge 2bf19f73… into 61ab479… ») : 2624
+  essais, 2617 passent, les mêmes six plus J4-72 (a) (1105 ; le registre refuse le commit de fusion que la CI fabrique,
+  comme aux runs 50580443614 et 50583105003). Le run de la poussée est celui que la décision 53 nomme.
