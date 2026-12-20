@@ -1,9 +1,9 @@
 // PLASMODE v2 — J4-45, objectifs neufs des actes III et IV (cahier du J4, § 2.5 et § 4.3) ; lot L11, tâche 2 : le type
 // 20 `revele` du Noir (src/logique/lieux/objectifs-actes34.js), sur une scène fabriquée.
 //
-// La scène : un petit lieu de l'acte III (maille 40, boîte de rayon 18), une goutte de 200 cellules sur le départ qui
+// La scène : un petit lieu de l'acte III (maille 40, boîte de rayon 18, vue 3 : rien n'est révélé au-delà du corps), une goutte de 200 cellules sur le départ qui
 // couvre le gisement 0 et deux calcites (numéros 4 et 5, rayon 2, 13 cellules chacune) ; trois flocons listés (1 à 3),
-// loin. Les révélations se posent à la main (gisementsReveles, un bit par organisme) et le calibre par le champ D des
+// à 14 cellules du départ. Les révélations se posent à la main (gisementsReveles, un bit par organisme) et le calibre par le champ D des
 // arêtes ; l'évaluation (evaluerObjectif, objectifs.js) est appelée aux tics d'évaluation (≡ 0 mod 10), sans jouer de tic.
 //
 // `revele` (§ 4.3) : vrai quand ≥ n gisements de la liste sont révélés à l'organisme 1 et chaque calcite est tenue (8
@@ -13,12 +13,12 @@ import assert from 'node:assert/strict';
 
 const SCENE = {
   nom: 'essaiRevele', acte: 3, nutriments: 3, largeur: 40, hauteur: 40, murs: { boiteRonde: { cx: 20, cy: 20, rayon: 18 } },
-  depart: { x: 20, y: 20 }, goutte: 200, notions: ['appel'], fin: 7200, curiositeDepart: 1,
+  depart: { x: 20, y: 20 }, goutte: 200, vue: 3, notions: ['appel'], fin: 7200, curiositeDepart: 1,
   gisements: [
     { numero: 0, x: 20, y: 20, rayon: 1, parCellule: 23, richesse10: 15, odorat: 6 },
-    { numero: 1, x: 32, y: 20, rayon: 1, parCellule: 55, richesse10: 15, odorat: 6 },
-    { numero: 2, x: 8, y: 20, rayon: 1, parCellule: 55, richesse10: 15, odorat: 6 },
-    { numero: 3, x: 20, y: 32, rayon: 1, parCellule: 55, richesse10: 15, odorat: 6 },
+    { numero: 1, x: 34, y: 20, rayon: 1, parCellule: 55, richesse10: 15, odorat: 6 },
+    { numero: 2, x: 6, y: 20, rayon: 1, parCellule: 55, richesse10: 15, odorat: 6 },
+    { numero: 3, x: 20, y: 34, rayon: 1, parCellule: 55, richesse10: 15, odorat: 6 },
     { numero: 4, x: 25, y: 20, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 },
     { numero: 5, x: 15, y: 20, rayon: 2, parCellule: 12, richesse10: 15, odorat: 0, nature: 'calcite', k: 2 },
   ],
