@@ -187,21 +187,25 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » et « 836980 »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « 78 * N + 17412 » et « 861060 »
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17424); »
-  assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17432);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17432); »
+  assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17448);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861072); »
-  assert.equal(tailleTrame(monde.L, monde.H), 861080);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861080); »
+  assert.equal(tailleTrame(monde.L, monde.H), 861096);
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « new ArrayBuffer(836595) » refusé, trois « new ArrayBuffer(836596) » acceptés
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(836979) » refusé, trois « new ArrayBuffer(836980) » acceptés
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(861059) » refusé, trois « new ArrayBuffer(861060) » acceptés
   // refondu au lot U1a du J3 (U1-3, décision 125 b : la trame fait 78·N + 17 432 octets) ; forme d'avant : « new ArrayBuffer(861071) » refusé (un octet de moins), la taille d'avant refusée à son tour
-  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861079)]), RangeError);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861079)]), RangeError); »
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861095)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861072)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861060)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836980)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695220)]), RangeError);
   assert.throws(() => creerEcrivain(monde, []), RangeError);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861072), new ArrayBuffer(861072), new ArrayBuffer(861072)])); »
-  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861080), new ArrayBuffer(861080), new ArrayBuffer(861080)]));
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861080), new ArrayBuffer(861080), new ArrayBuffer(861080)])); »
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861096), new ArrayBuffer(861096), new ArrayBuffer(861096)]));
 });
 
 test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {

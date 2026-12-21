@@ -76,9 +76,11 @@ test('trame-j2 : 63·N + 13 812 octets (832 560 à 114 × 114, 695 220 à Éveil
     // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » aux deux lignes
     // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « 78 * N + 17412 » aux deux lignes
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(W, H), 78 * N + 17424, `${W} × ${H}`); »
-    assert.equal(F.tailleTrame(W, H), 78 * N + 17432, `${W} × ${H}`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(W, H), 78 * N + 17432, `${W} × ${H}`); »
+    assert.equal(F.tailleTrame(W, H), 78 * N + 17448, `${W} × ${H}`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${W} × ${H}`); »
-    assert.equal(d.taille, 78 * N + 17432, `${W} × ${H}`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17432, `${W} × ${H}`); »
+    assert.equal(d.taille, 78 * N + 17448, `${W} × ${H}`);
   }
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.disposition(114, 114).champs[35].decalage, 832560); »
   assert.equal(F.disposition(114, 114).champs[35].decalage, 832568);
@@ -88,9 +90,11 @@ test('trame-j2 : 63·N + 13 812 octets (832 560 à 114 × 114, 695 220 à Éveil
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 1002660 » et « 836980 »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois ; oublié au commit d'essai précédent) ; forme d'avant : « 1031100 » et « 861060 »
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031112); »
-  assert.equal(F.tailleTrame(114, 114), 1031120);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
+  assert.equal(F.tailleTrame(114, 114), 1031136);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861072); »
-  assert.equal(F.tailleTrame(104, 104), 861080);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080); »
+  assert.equal(F.tailleTrame(104, 104), 861096);
 });
 
 test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tableau du § 3.5', () => {
@@ -103,7 +107,8 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
     // (lot C2 du J3 : 38 champs avec ceux de l'acte II ; forme d'avant : « assert.equal(d.champs.length, 35, '35 champs') »)
     // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs.length, 38, '38 champs') »)
     // (refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs.length, 45, '45 champs') »)
-    assert.equal(d.champs.length, 46, '46 champs');
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.champs.length, 46, '46 champs'); »
+    assert.equal(d.champs.length, 47, '47 champs');
     for (const l of lignes) {
       const c = d.champs[l.numero - 1], nom = `champ ${l.numero} (${l.champ}), ${W} × ${H}`;
       assert.equal(c.numero, l.numero, nom);
@@ -263,7 +268,8 @@ test('trame-j2 : docs/v2/trame.md relu contre trame-format.js, les 35 champs', (
   // 'docs/v2/trame.md porte les 35 champs du § 3.5') »)
   // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(lignes.length, 38, '… puis les champs 36 à 38') »)
   // (refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(lignes.length, 45, '… puis les champs 36 à 45') »)
-  assert.equal(lignes.length, 46, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 46');
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(lignes.length, 46, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 46'); »
+  assert.equal(lignes.length, 47, 'docs/v2/trame.md porte les 35 champs du § 3.5, puis les champs 36 à 47');
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H;
     lignes.forEach((l, k) => {

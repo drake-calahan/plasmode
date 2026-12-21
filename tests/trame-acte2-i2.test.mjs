@@ -29,7 +29,8 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     const d = F.disposition(W, H), N = W * H, nom = `${W} × ${H}`;
     // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs.length, 45, `${nom} : 45 champs`) » et, plus bas, « assert.equal(d.taille, 78 * N + 17412,
     // `${nom} : fin de la trame`) » : le champ 45 finit à 78·N + 17 412, où commence le champ 46
-    assert.equal(d.champs.length, 46, `${nom} : 46 champs`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.champs.length, 46, `${nom} : 46 champs`); »
+    assert.equal(d.champs.length, 47, `${nom} : 47 champs`);
     const attendu = [
       // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [39, 'relations', 76 * N + 14964, 304, [['relations', 'Int32', 4, 19]]], »
       [39, 'relations', 76 * N + 14972, 304, [['relations', 'Int32', 4, 19]]],
@@ -60,7 +61,8 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[45].decalage, 78 * N + 17412, `${nom} : le champ 46 commence là`); »
     assert.equal(d.champs[45].decalage, 78 * N + 17420, `${nom} : le champ 46 commence là`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
-    assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 78 * N + 17448, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // colonnes
