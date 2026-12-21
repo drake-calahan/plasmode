@@ -80,8 +80,12 @@ export const BILAN = gele({
   ecart: 'écart', arrondi: 'arrondi',
 });
 
-/** Les issues de la carte de fin, par cause (etatPartie(partie).cause). */
-export const ISSUES = gele({ objectif: 'Objectif tenu', finDatee: 'Fin datée', plusDeCellule: 'Plus de cellule', plusDeCoeur: 'Plus de cœur' });
+/**
+ * Les issues de la carte de fin, par cause (etatPartie(partie).cause). (Lot V1 du J3, décision 148 c) la fin datée se dit
+ * « Temps écoulé » à l'écran ; la cause en clair et « Pour gagner : … » suivent (textes/fins.js). Forme d'avant :
+ * finDatee: 'Fin datée'.
+ */
+export const ISSUES = gele({ objectif: 'Objectif tenu', finDatee: 'Temps écoulé', plusDeCellule: 'Plus de cellule', plusDeCoeur: 'Plus de cœur' });
 
 /** Les noms des structures (lexique), par classe (CLASSES_STRUCTURE). */
 export const NOMS_STRUCTURES = gele({

@@ -16,10 +16,11 @@
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS, CHOIX_AZUR } from './textes/acte1.js';
+import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
-import { ISSUES_ACTE_II, ligneIssue, aideGestes, CARNET_ACTE_II, A_SUIVRE } from './textes/acte2.js';
+import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE } from './textes/acte2.js';
+import { lignesFin } from './textes/fins.js';
 
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
@@ -27,17 +28,17 @@ export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 /**
  * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic ; lot L3, tâche
  * 4 : aSuivre) : `{ titre, lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
- * le titre du lieu, la durée, le pic, puis la ligne du lieu pour cette cause s'il en a une (décision 108 i : au Dédale,
- * « Ton cœur de départ est mort. ») ; un lieu de l'acte I garde ses trois lignes.
+ * le titre du lieu, la durée, le pic, puis les lignes de fin du lieu (lot V1, décision 148 c : textes/fins.js, lignesFin).
  */
 export function carteFinLieuModele(carte) {
   const titre = ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
   const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
-  const l = ligneIssue(CAMPAGNE[carte.rang]?.lieu, carte.cause);
-  if (l !== null) lignes.push(l);
-  // (lot U1e, décision 138 c) Premier contact : le choix fait sur Azur (carte.choix, choixAzur de vue-ecran.js, que la page
-  // lit dans la dernière trame) ; les autres lieux gardent leurs lignes
-  if (CAMPAGNE[carte.rang]?.lieu === 'contact' && CHOIX_AZUR[carte.choix]) lignes.push(CHOIX_AZUR[carte.choix]);
+  // (lot V1 du J3, décision 148 c) les lignes de fin du lieu (textes/fins.js) : une défaite dit sa cause en clair puis
+  // ce qui aurait gagné, une victoire ce qui l'a donnée ; à Premier contact, le choix fait sur Azur (carte.choix,
+  // choixAzur de vue-ecran.js, suivi de trame en trame ; lot U1e, décision 138 c) ; au Dédale et à Carmin, leurs lignes de
+  // l'acte II (ligneIssue, décision 108 i). Forme d'avant : la ligne de l'acte II seule (ligneIssue), puis CHOIX_AZUR à
+  // Premier contact quand un choix était lu ; aucune ligne de plus aux lieux de l'acte I.
+  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null)) lignes.push(l);
   // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
   if (carte.aSuivre === true) lignes.push(A_SUIVRE);
   return { titre, lignes };

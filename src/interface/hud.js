@@ -57,6 +57,7 @@ import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE
 import { VO_PRESSION, VO_PAS, VO_RESTE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
+import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -722,7 +723,9 @@ const exclueFocus = (p, k, alleles) => k >= 0 && k < p.nombre && p.cartes[k].loc
  * (décision 92 d) ; [Rejouer l'acte].
  */
 export function carteFinActeModele({ sort = 'sans', profil = [0, 0, 0, 0, 0, 0], locus = null, allele = null } = {}) {
-  const lignes = [FIN_ACTE[sort] ?? FIN_ACTE.sans, profil.map((v, k) => ligneProfil(k, v)).join(' · ')];
+  // (lot V1 du J3, décision 148 c) la carte suit la victoire à La lampe : sa ligne dit ce qui l'a donnée, sous le sort d'Azur
+  // (forme d'avant : le sort d'Azur, puis le profil)
+  const lignes = [FIN_ACTE[sort] ?? FIN_ACTE.sans, VICTOIRE_LAMPE, profil.map((v, k) => ligneProfil(k, v)).join(' · ')];
   if (Number.isInteger(locus) && Number.isInteger(allele)) {
     lignes.push(ligneAttenteFin(locus, allele));
     const r = reversCarte(locus, allele); if (r) lignes.push(r);
@@ -2356,7 +2359,10 @@ export function carteTitreModele({ sauvegarde = false } = {}) {
 export function carteFinModele(fin, planche = []) {
   const c = carteFin(fin);
   const entrees = [...planche].sort((a, b) => a.tic - b.tic).map(e => ({ nom: e.nom, tic: e.tic, texte: lignePlanche(e.nom, e.tic), image: e.image ?? null }));
-  return { titre: c.titre, lignes: c.lignes, bouton: c.bouton, planche: { titre: ETIQUETTES.planche, entrees } };
+  // (lot V1 du J3, décision 148 c) Éveil joué hors campagne : la cause en clair et ce qui aurait gagné, ou ce qui a donné
+  // la victoire (textes/fins.js), sous les flocons tenus
+  const lignes = [...c.lignes, ...lignesFin('eveil', fin && fin.cause ? fin.cause : 'finDatee')];
+  return { titre: c.titre, lignes, bouton: c.bouton, planche: { titre: ETIQUETTES.planche, entrees } };
 }
 
 // ---------------------------------------------------------------- le DOM

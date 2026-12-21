@@ -1,0 +1,78 @@
+// PLASMODE v2 — les textes des cartes de fin des lieux de la campagne (lot V1 du J3, décision 148 c).
+//
+// Une défaite dit sa cause en clair (une ligne sous le titre, RAISONS_FIN) et ce qui aurait gagné (« Pour gagner : … »,
+// POUR_GAGNER) ; une victoire dit ce qui l'a donnée (VICTOIRES). Le titre reste celui de la cause (ISSUES d'eveil.js, où
+// la fin datée s'appelle désormais « Temps écoulé », puis ISSUES_J2 et ISSUES_ACTE_II). Le dédale et Carmin gardent leurs
+// lignes de l'acte II (LIGNES_ISSUE d'acte2.js, décision 108 i) ; Premier contact dit, à la victoire, le choix fait sur
+// Azur (CHOIX_AZUR d'acte1.js, décision 138 c). La victoire à La lampe passe par la carte « Fin de l'acte I » (VICTOIRE_LAMPE).
+// Les chiffres cités sont ceux des données des lieux (eveil.json : n = 3 ; detour.json : duree = 900 tics, 2 prélèvements ;
+// carmin.json : quantite = 100, colonies = 60, a = 7 200, la fin de la ronde 4) ; tests/victoires-v1.test.mjs les relit.
+import { duree } from './eveil.js';
+import { CHOIX_AZUR, PRELEVEMENTS_DETOUR } from './acte1.js';
+import { ligneIssue } from './acte2.js';
+import { nomLieu, rangLieu } from './campagne.js';
+
+const gele = o => Object.freeze(o);
+const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 100, SEUIL_COLONIE = 60;
+
+/** Ce qui aurait gagné, par lieu, après « Pour gagner : ». */
+export const POUR_GAGNER = gele({
+  eveil: `tiens ${FLOCONS_EVEIL} flocons à la fois, hors le premier.`,
+  detour: `garde le flocon riche relié ; coupé, relie-le en ${DELAI_DETOUR}.`,
+  contact: 'mets son cœur à ta merci, puis choisis.',
+  lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',
+  dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
+  carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4.`,
+});
+
+/**
+ * La cause d'une défaite en clair, par lieu puis par cause ; `commun` pour les causes qu'aucun lieu ne dit à sa façon.
+ * Le dédale et Carmin : leurs lignes de l'acte II (ligneIssue), avant `commun`.
+ */
+export const RAISONS_FIN = gele({
+  eveil: gele({ finDatee: `Tu n'as pas tenu ${FLOCONS_EVEIL} flocons à la fois.` }),
+  detour: gele({
+    finDatee: 'Le flocon riche n\'était plus relié à la fin.',
+    objectifManque: `Après un prélèvement, le flocon riche n'a pas été relié en ${DELAI_DETOUR}.`,
+  }),
+  contact: gele({ finDatee: 'Azur n\'a été ni épargnée ni dévorée.' }),
+  lampe: gele({ finDatee: 'Le flocon riche n\'était pas tenu après la lampe, ou le flocon caché n\'a pas été touché.' }),
+  commun: gele({
+    finDatee: 'Le temps du lieu est fini.',
+    objectifManque: 'L\'objectif ne pouvait plus être tenu.',
+    plusDeCellule: 'Ton organisme n\'a plus de cellule.',
+    plusDeCoeur: 'Ton dernier cœur est mort.',
+  }),
+});
+
+/** Ce qui a donné la victoire, par lieu (Premier contact : le choix fait sur Azur, sinon cette ligne). */
+export const VICTOIRES = gele({
+  eveil: `Tu as tenu ${FLOCONS_EVEIL} flocons à la fois.`,
+  detour: `Le flocon riche est resté relié après les ${PRELEVEMENTS_DETOUR} prélèvements.`,
+  contact: 'Azur est épargnée, ou n\'a plus de cellule.',
+});
+/** La ligne de la carte « Fin de l'acte I » : la victoire à La lampe, qui la donne (page.js, le dernier lieu de l'acte I). */
+// (le nom du lieu vient de campagne.js, seul fichier qui écrit les noms des lieux de l'acte I)
+export const VICTOIRE_LAMPE = `${nomLieu(rangLieu('lampe'))} : tu as touché le flocon caché, puis tenu le riche après la lampe.`;
+
+/** « Pour gagner : … » du lieu, ou null (un lieu sans ce texte). */
+export const pourGagner = lieu => (POUR_GAGNER[lieu] ? `Pour gagner : ${POUR_GAGNER[lieu]}` : null);
+
+/** La cause d'une défaite en clair, ou null. */
+export const raisonFin = (lieu, cause) => RAISONS_FIN[lieu]?.[cause] ?? ligneIssue(lieu, cause) ?? RAISONS_FIN.commun[cause] ?? null;
+
+/** Ce qui a donné la victoire, ou null. */
+export const victoireLieu = (lieu, choix = null) => (lieu === 'contact' && CHOIX_AZUR[choix]) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
+
+/**
+ * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
+ * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
+ */
+export function lignesFin(lieu, cause, choix = null) {
+  if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
+  if (cause === 'objectif') { const v = victoireLieu(lieu, choix); return v ? [v] : []; }
+  const lignes = [], r = raisonFin(lieu, cause), g = pourGagner(lieu);
+  if (r !== null) lignes.push(r);
+  if (g !== null) lignes.push(g);
+  return lignes;
+}
