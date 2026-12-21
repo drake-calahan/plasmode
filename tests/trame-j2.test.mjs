@@ -136,7 +136,9 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
     assert.equal(d.champs[37].decalage + d.champs[37].longueur, d.champs[38].decalage, 'le champ 39 suit le champ 38');
     // (refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs[44].decalage + d.champs[44].longueur, d.taille, 'la trame finit avec le champ 45') »)
     assert.equal(d.champs[44].decalage + d.champs[44].longueur, d.champs[45].decalage, 'le champ 46 suit le champ 45');
-    assert.equal(d.champs[45].decalage + d.champs[45].longueur, d.taille, 'la trame finit avec le champ 46');
+    // (refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.champs[45].decalage + d.champs[45].longueur, d.taille, 'la trame finit avec le champ 46'); »)
+    assert.equal(d.champs[45].decalage + d.champs[45].longueur, d.champs[46].decalage, 'le champ 47 suit le champ 46');
+    assert.equal(d.champs[46].decalage + d.champs[46].longueur, d.taille, 'la trame finit avec le champ 47');
   }
 });
 
@@ -158,7 +160,8 @@ test('trame-j2 : parties et colonnes des champs 20 à 35', () => {
   assert.deepEqual(noms.slice(noms.indexOf('epinglesJetons') + 1), ['cellulesP', 'tissus', 'retenue', 'relations', 'phage', 'sitesOrgane',
     'ambitions', 'selHab', 'objectifActe', 'apercuActe',
     // (refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : la liste close sur 'apercuActe')
-    'autodigestion'], 'puis celles de l\'acte II');
+    // (refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : la liste close sur 'autodigestion')
+    'autodigestion', 'voies'], 'puis celles de l\'acte II');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
     const p = d.parties[nom];
     assert.deepEqual([p.type, p.lignes, p.largeur], [type, lignes, largeur], nom);
