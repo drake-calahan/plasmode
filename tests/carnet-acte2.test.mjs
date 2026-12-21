@@ -231,7 +231,10 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
     const c = carteFinLieuModele({ rang: R, cause, tic: 4716, pic: 251 });
     // (forme d'avant, au commit des essais : 'Durée 7:52', faute de calcul ; duree(4 717) arrondit à la seconde inférieure,
     // 471,7 s : 7:51, comme 'Durée 9:00' pour le tic 5 399 de l'acte I plus bas)
-    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
+    // (refondu au lot V1 du J3, décision 148 c : la carte d'une défaite dit aussi ce qui aurait gagné, « Pour gagner : … »,
+    // textes/fins.js) ; forme d'avant :
+    //   assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
+    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.', 'Pour gagner : mène ton cœur de départ hors du dernier cercle de murs.']);
   }
   assert.equal(carteFinLieuModele({ rang: R, cause: 'plusDeCoeur', tic: 1, pic: 1 }).titre, 'Plus de cœur');
   assert.equal(carteFinLieuModele({ rang: R, cause: 'coeurDepartMort', tic: 1, pic: 1 }).titre, ISSUES_ACTE_II.coeurDepartMort);
@@ -241,8 +244,12 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
   assert.equal(ligneIssue('dedale', 'objectifManque'), 'Ton cœur de départ n\'est pas sorti à temps.');
   assert.equal(carteFinLieuModele({ rang: R, cause: 'objectif', tic: 5770, pic: 285 }).titre, 'Objectif tenu');
   assert.equal(carteFinLieuModele({ rang: R, cause: 'objectifManque', tic: 6300, pic: 285 }).titre, 'Objectif manqué');
-  // un lieu de l'acte I garde sa carte : aucune ligne de plus
-  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120']);
+  // (refondu au lot V1 du J3, décision 148 c : la carte de fin de chaque lieu de la campagne dit la cause en clair et ce qui
+  // aurait gagné, textes/fins.js ; ligneIssue reste celle de l'acte II) ; forme d'avant :
+  //   // un lieu de l'acte I garde sa carte : aucune ligne de plus
+  //   assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120']);
+  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120',
+    'Le flocon riche n\'était plus relié à la fin.', 'Pour gagner : garde le flocon riche relié ; coupé, relie-le en 1:30.']);
   assert.equal(ligneIssue('detour', 'finDatee'), null);
   for (const cause of ['objectif', 'plusDeCoeur', 'coeurDepartMort', 'finDatee', 'objectifManque']) {
     conforme(ligneIssue('dedale', cause));

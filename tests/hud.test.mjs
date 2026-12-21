@@ -261,7 +261,9 @@ test('B2 : les cartes de titre et de fin, et la planche datée dans l\'ordre du 
   assert.deepEqual(carteTitreModele({ sauvegarde: false }).boutons, [{ nom: 'commencer', texte: 'Commencer' }]);
   const planche = [{ nom: 'Avancée', numero: 31, tic: 1500, image: null }, { nom: 'Tronc', numero: 11, tic: 720, image: 'data:image/png;base64,AA' }];
   assert.deepEqual(carteFinModele({ cause: 'objectif', tics: 2380, pic: 812, tenus: 3, cible: 3 }, planche), {
-    titre: 'Objectif tenu', lignes: ['Durée 3:58', 'Pic de cellules : 812', 'Flocons tenus 3/3'], bouton: 'Rejouer',
+    // (refondu au lot V1 du J3, décision 148 c : la victoire dit ce qui l'a donnée, textes/fins.js) ; forme d'avant :
+    //   titre: 'Objectif tenu', lignes: ['Durée 3:58', 'Pic de cellules : 812', 'Flocons tenus 3/3'], bouton: 'Rejouer',
+    titre: 'Objectif tenu', lignes: ['Durée 3:58', 'Pic de cellules : 812', 'Flocons tenus 3/3', 'Tu as tenu 3 flocons à la fois.'], bouton: 'Rejouer',
     planche: { titre: 'Planche datée', entrees: [{ nom: 'Tronc', tic: 720, texte: 'Tronc · 1:12', image: 'data:image/png;base64,AA' }, { nom: 'Avancée', tic: 1500, texte: 'Avancée · 2:30', image: null }] } });
 });
 
@@ -362,7 +364,10 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
   hud.fin({ cause: 'finDatee', tics: 4800, pic: 640, tenus: 2, cible: 3 }, [{ nom: 'Tronc', numero: 11, tic: 720, image: 'data:image/png;base64,AA' }, { nom: 'Delta', numero: 21, tic: 1100, image: null }]);
   const fin = role(racine, 'fin');
   assert.ok(visible(fin));
-  assert.match(fin.textContent, /^Fin datéeDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Rejouer/);
+  // (refondu au lot V1 du J3, décision 148 c : « Fin datée » devient « Temps écoulé », la carte dit la cause et ce qui
+  // aurait gagné, textes/fins.js) ; forme d'avant :
+  //   assert.match(fin.textContent, /^Fin datéeDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Rejouer/);
+  assert.match(fin.textContent, /^Temps écouléDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Tu n'as pas tenu 3 flocons à la fois\.Pour gagner : tiens 3 flocons à la fois, hors le premier\.Rejouer/);
   assert.deepEqual(chercher(role(fin, 'planche'), e => e.getAttribute('data-tic') !== null).map(e => [e.getAttribute('data-tic'), e.textContent]), [['720', 'Tronc · 1:12'], ['1100', 'Delta · 1:50']]);
   assert.equal(chercher(role(fin, 'planche'), e => e.tagName === 'IMG')[0].getAttribute('src'), 'data:image/png;base64,AA');
   chercher(fin, e => e.getAttribute('data-nom') === 'rejouer')[0].declencher('click');

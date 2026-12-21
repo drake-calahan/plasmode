@@ -190,8 +190,12 @@ test('U1e (c) Premier contact : la carte de fin dit le choix fait ; un autre lie
   assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200, choix: 'epargnee' }).lignes.slice(3), ['Tu as épargné Azur.']);
   assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200, choix: 'devoree' }).lignes.slice(3), ['Tu as dévoré Azur.']);
   assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200, choix: 'aucune' }).lignes.slice(3), ['Azur n\'a plus de cellule.']);
-  assert.equal(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200 }).lignes.length, 3, 'sans choix lu : trois lignes, comme avant');
-  assert.equal(carteFinLieuModele({ rang: 1, cause: 'objectif', tic: 5510, pic: 200, choix: 'epargnee' }).lignes.length, 3, 'Le détour : pas de ligne d\'Azur');
+  // (refondu au lot V1 du J3, décision 148 c : une victoire dit ce qui l'a donnée, même sans choix lu, et Le détour dit la
+  // sienne, textes/fins.js) ; forme d'avant :
+  //   assert.equal(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200 }).lignes.length, 3, 'sans choix lu : trois lignes, comme avant');
+  //   assert.equal(carteFinLieuModele({ rang: 1, cause: 'objectif', tic: 5510, pic: 200, choix: 'epargnee' }).lignes.length, 3, 'Le détour : pas de ligne d\'Azur');
+  assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200 }).lignes.slice(3), ['Azur est épargnée, ou n\'a plus de cellule.'], 'sans choix lu : la victoire générale');
+  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'objectif', tic: 5510, pic: 200, choix: 'epargnee' }).lignes.slice(3), ['Le flocon riche est resté relié après les 2 prélèvements.'], 'Le détour : pas de ligne d\'Azur');
   // le choix lu au champ 23 : épargnée, dévorée, sans cellule ; null tant qu'Azur vit (ou n'est pas vue)
   const v = vueDe('contact', 0);
   assert.equal(choixAzur(v), null);

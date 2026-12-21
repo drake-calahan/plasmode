@@ -215,3 +215,108 @@ test('V1 (b) : la feuille Dévorer / Épargner s\'ouvre d\'elle-même à la merc
     assert.ok(p.y <= limite, `cellule (${x}, ${y}) d'Azur à ${p.y.toFixed(0)} px, sous le haut de la feuille (${limite})`);
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------- (c)
+// (c) La carte de fin dit pourquoi (148 c). Chaque lieu de la campagne livré à l'écran (Éveil, Le détour, Premier contact,
+// La lampe, Le dédale, Carmin) : une défaite dit sa cause en clair (une ligne sous le titre) et ce qui aurait gagné
+// (« Pour gagner : … ») ; une victoire dit ce qui l'a donnée. « Fin datée » quitte l'écran du joueur : le titre de la fin
+// datée est « Temps écoulé ». Les textes vivent dans src/interface/textes/fins.js ; les chiffres qu'ils citent sont ceux
+// des données du lieu. La victoire à La lampe passe par la carte « Fin de l'acte I » (page.js : le dernier lieu de l'acte I
+// gagné), qui dit à son tour ce qui l'a donnée.
+// Mutations qui doivent faire échouer ces essais : ISSUES.finDatee rendu à « Fin datée » ; la ligne « Pour gagner » retirée
+// d'un lieu ; un chiffre écrit à la main qui ne suit plus les données (3 flocons, 1:30, 100 P, 60 P) ; la ligne de victoire
+// tue à La lampe.
+import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
+import { carteFinModele, carteFinActeModele } from '../src/interface/hud.js';
+import { rangLieu } from '../src/interface/textes/campagne.js';
+import { ISSUES, duree } from '../src/interface/textes/eveil.js';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const fins = () => import('../src/interface/textes/fins.js');
+const conformeV1 = (t, ou) => { const m = relever(t); assert.deepEqual(m, [], `${ou} : ${decrireManques(t, m)}`); };
+// les causes de défaite que chaque lieu peut rendre (regle.js, objectifs.js, objectifs-acte2.js)
+const DEFAITES = {
+  eveil: ['finDatee', 'plusDeCellule', 'plusDeCoeur'],
+  detour: ['finDatee', 'objectifManque', 'plusDeCellule', 'plusDeCoeur'],
+  contact: ['finDatee', 'plusDeCellule', 'plusDeCoeur'],
+  lampe: ['finDatee', 'plusDeCellule', 'plusDeCoeur'],
+  dedale: ['finDatee', 'objectifManque', 'plusDeCoeur', 'coeurDepartMort', 'plusDeCellule'],
+  carmin: ['stockInsuffisant', 'colonieSousSeuil', 'plusDeCellule', 'plusDeCoeur'],
+};
+const ENTETE = 3;   // le titre du lieu, la durée, le pic
+
+test('V1 (c) : Premier contact perdu au temps — « Temps écoulé : Azur n\'a été ni épargnée ni dévorée. Pour gagner : mets son cœur à ta merci, puis choisis. »', async () => {
+  await fins();
+  const c = carteFinLieuModele({ rang: rangLieu('contact'), cause: 'finDatee', tic: 5999, pic: 180 });
+  assert.equal(c.titre, 'Temps écoulé');
+  assert.deepEqual(c.lignes.slice(ENTETE), ['Azur n\'a été ni épargnée ni dévorée.', 'Pour gagner : mets son cœur à ta merci, puis choisis.']);
+  assert.equal(`${c.titre} : ${c.lignes[ENTETE]} ${c.lignes[ENTETE + 1]}`,
+    'Temps écoulé : Azur n\'a été ni épargnée ni dévorée. Pour gagner : mets son cœur à ta merci, puis choisis.');
+  assert.equal(ISSUES.finDatee, 'Temps écoulé');
+});
+
+test('V1 (c) : chaque lieu de la campagne, chaque cause de défaite — un titre qui n\'est pas « Fin datée », la cause en clair, puis « Pour gagner : … »', async () => {
+  const { POUR_GAGNER } = await fins();
+  for (const [lieu, causes] of Object.entries(DEFAITES)) {
+    const rang = rangLieu(lieu);
+    assert.ok(rang >= 0, lieu);
+    for (const cause of causes) {
+      const c = carteFinLieuModele({ rang, cause, tic: 4000, pic: 150 });
+      const ou = `${lieu} · ${cause}`;
+      assert.notEqual(c.titre, 'Fin datée', ou);
+      assert.ok(!c.lignes.some(l => /Fin datée/.test(l)), ou);
+      const fin = c.lignes.slice(ENTETE);
+      assert.equal(fin.length, 2, `${ou} : ${JSON.stringify(c.lignes)}`);
+      assert.ok(fin[0].length > 0 && !fin[0].startsWith('Pour gagner'), `${ou} : la cause d'abord`);
+      assert.equal(fin[1], `Pour gagner : ${POUR_GAGNER[lieu]}`, ou);
+      conformeV1(c.titre, ou); for (const l of fin) conformeV1(l, ou);
+    }
+  }
+});
+
+test('V1 (c) : chaque victoire dit ce qui l\'a donnée, sans « Pour gagner »', async () => {
+  await fins();
+  const gagne = (lieu, x = {}) => carteFinLieuModele({ rang: rangLieu(lieu), cause: 'objectif', tic: 3000, pic: 200, ...x }).lignes.slice(ENTETE);
+  assert.deepEqual(gagne('eveil'), ['Tu as tenu 3 flocons à la fois.']);
+  assert.deepEqual(gagne('detour'), ['Le flocon riche est resté relié après les 2 prélèvements.']);
+  assert.deepEqual(gagne('contact', { choix: 'epargnee' }), ['Tu as épargné Azur.']);
+  assert.deepEqual(gagne('contact', { choix: 'devoree' }), ['Tu as dévoré Azur.']);
+  assert.deepEqual(gagne('contact', { choix: 'aucune' }), ['Azur n\'a plus de cellule.']);
+  assert.deepEqual(gagne('contact'), ['Azur est épargnée, ou n\'a plus de cellule.']);
+  assert.deepEqual(gagne('dedale'), ['Ton cœur de départ est sorti.']);
+  assert.deepEqual(gagne('carmin'), ['Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.']);
+  for (const l of ['eveil', 'detour', 'contact', 'dedale', 'carmin']) {
+    assert.ok(!gagne(l).some(x => x.startsWith('Pour gagner')), l);
+    assert.equal(carteFinLieuModele({ rang: rangLieu(l), cause: 'objectif', tic: 1, pic: 1 }).titre, 'Objectif tenu');
+  }
+  // La lampe gagnée : la carte « Fin de l'acte I » le dit, juste après le sort d'Azur
+  const a = carteFinActeModele({ sort: 'epargnee', profil: [0, 0, 0, 0, 0, 0] });
+  assert.equal(a.lignes[0], 'Azur épargnée');
+  assert.equal(a.lignes[1], 'La lampe : tu as touché le flocon caché, puis tenu le riche après la lampe.');
+  conformeV1(a.lignes[1], 'acte I');
+  // Éveil joué hors campagne (la carte du J1, hud.js) : la même cause et le même « Pour gagner »
+  const j1 = carteFinModele({ cause: 'finDatee', tics: 4800, pic: 640, tenus: 2, cible: 3 });
+  assert.equal(j1.titre, 'Temps écoulé');
+  assert.deepEqual(j1.lignes, ['Durée 8:00', 'Pic de cellules : 640', 'Flocons tenus 2/3', 'Tu n\'as pas tenu 3 flocons à la fois.', 'Pour gagner : tiens 3 flocons à la fois, hors le premier.']);
+  assert.deepEqual(carteFinModele({ cause: 'objectif', tics: 2380, pic: 812, tenus: 3, cible: 3 }).lignes.slice(3), ['Tu as tenu 3 flocons à la fois.']);
+});
+
+test('V1 (c) : les chiffres des cartes de fin suivent les données des lieux ; les textes vivent dans textes/fins.js', async () => {
+  const { POUR_GAGNER, RAISONS_FIN, VICTOIRES } = await fins();
+  const ev = LIEU('eveil').objectif, de = LIEU('detour').objectif, ca = LIEU('carmin').objectif;
+  assert.match(POUR_GAGNER.eveil, new RegExp(`tiens ${ev.n} flocons`));
+  assert.match(VICTOIRES.eveil, new RegExp(`${ev.n} flocons`));
+  assert.match(RAISONS_FIN.eveil.finDatee, new RegExp(`${ev.n} flocons`));
+  assert.ok(POUR_GAGNER.detour.includes(duree(de.duree)), POUR_GAGNER.detour);
+  assert.ok(RAISONS_FIN.detour.objectifManque.includes(duree(de.duree)), RAISONS_FIN.detour.objectifManque);
+  assert.ok(VICTOIRES.detour.includes(`${de.prelevements.length} prélèvements`), VICTOIRES.detour);
+  assert.ok(POUR_GAGNER.carmin.includes(`${ca.quantite} P`) && POUR_GAGNER.carmin.includes(`${ca.colonies} P`), POUR_GAGNER.carmin);
+  assert.deepEqual(Object.keys(POUR_GAGNER).sort(), ['carmin', 'contact', 'dedale', 'detour', 'eveil', 'lampe']);
+  for (const t of Object.values(POUR_GAGNER)) conformeV1(t, 'Pour gagner');
+  // aucun texte de fin écrit dans le code de l'écran ; « Fin datée » n'est plus dans aucun texte montré
+  for (const f of ['../src/interface/ecran-j2.js', '../src/interface/hud.js']) assert.ok(!source(f).includes('Pour gagner'), f);
+  for (const f of ['eveil', 'acte1', 'acte2', 'campagne', 'fins']) {
+    const code = source(`../src/interface/textes/${f}.js`).split('\n').filter(l => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n');
+    assert.ok(!/['"`]Fin datée/.test(code), `textes/${f}.js`);
+  }
+});
