@@ -320,3 +320,33 @@ test('V1 (c) : les chiffres des cartes de fin suivent les données des lieux ; l
     assert.ok(!/['"`]Fin datée/.test(code), `textes/${f}.js`);
   }
 });
+
+// (b, vu au banc v1-contact-captures, contact-1400-g4-03-merci) Le panneau Objectif de Premier contact à deux voies grandit
+// avec ses lignes (height: auto) : 99 px de son bas couvraient la Menace « À ta merci » en 1400 × 966. La Menace se pose
+// sous le bas réel du panneau (offsetHeight), à l'écart de la disposition, et jamais plus haut que sa place.
+// Mutation qui doit faire échouer cet essai : la Menace laissée à sa place quand le panneau la dépasse.
+import { creerDocument } from './aides/dom.mjs';
+import { creerHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+
+test('V1 (b) : la Menace se pose sous le panneau Objectif quand il grandit, jamais plus haut que sa place', () => {
+  for (const [L, H] of [[1400, 966], [823, 707]]) {
+    const document = creerDocument(), controle = { bouton: () => true };
+    const hud = creerHud({ document, racine: document.body, controle });
+    const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(L, H, { u1: true }); const d = ecran.disposer(L, H, { u1: true });
+    const P = d.places, ecart = Math.round(8 * d.e);
+    const trouver = (e, role) => { if (e.getAttribute && e.getAttribute('data-role') === role) return e; for (const c of e.children ?? []) { const r = trouver(c, role); if (r) return r; } return null; };
+    const objectif = trouver(hud.racine, 'objectif'), menace = trouver(hud.racine, 'menace');
+    assert.ok(objectif && menace, `${L} × ${H}`);
+    const m = { boutons: { pouls: true, lame: true, lameArmee: false }, menace: { genre: 'merci', texte: 'À ta merci · 0:17', mot: 'À ta merci', titre: 'Azur à ta merci, encore 0:17', ligne: 'Choisis Dévorer ou Épargner avant la fin.' }, feuille: null, pouls: null, fantome: null, pioche: null };
+    // un panneau haut : la Menace passe dessous
+    objectif.offsetHeight = P.menace.y - P.objectif.y + 99;
+    ecran.image(m, null, null, {}, {});
+    assert.equal(parseInt(menace.style.top, 10), P.objectif.y + objectif.offsetHeight + ecart, `${L} × ${H} : sous le panneau`);
+    // un panneau court (ou sans mesure) : la Menace reste à sa place
+    objectif.offsetHeight = 40;
+    ecran.image(m, null, null, {}, {});
+    assert.equal(parseInt(menace.style.top, 10), Math.round(P.menace.y), `${L} × ${H} : à sa place`);
+  }
+});
