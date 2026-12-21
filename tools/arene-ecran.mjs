@@ -86,7 +86,7 @@ export const PROFILS_J2 = Object.freeze({ paysage: [823, 707], portrait: [369, 9
  * pioche (La lampe) se choisit par la carte et [Prendre]. Rend l'issue, le tic de victoire, les commandes décidées, jouées
  * et soumises par type, les refus « notion fermée », la pioche, le temps de calcul.
  */
-export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre', duree = null, bruit = 12, genre = null } = {}) {
+export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre', duree = null, bruit = 12, genre = null, decider = null, suivre = null } = {}) {
   const t0 = performance.now();
   const lieu = lireLieuJ2(nom), P = creerPartie(lieu, { graine }), lecteur = creerLecteur(), [L, Hh] = PROFILS_J2[profil];
   const j2 = nom !== 'eveil', notions = j2 ? [...lieu.notions, ...(lieu.aides || [])] : ['appel'];
@@ -99,12 +99,15 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
     if (c.type === 'pioche') { pioche = c.carte; choisirCarte(P, { carte: c.carte }); } else soumettreJoueur(P, c);
   };
   const controle = creerControle({ camera, soumettre, notions, actes: lieu.actes ?? [] });
-  const automate = creerAutomateEcran({ controle, camera, graine, bruit, forme, notions, lieu: nom, genre: genre ?? (profil === 'souris' ? 'souris' : 'doigt') });
+  // (lot V1, décision 148 a) `decider` : une autre politique que celle du lieu, jouée par ses gestes (parGestes) ; `suivre(P)` :
+  // appelé après chaque tic, pour une sonde qui relève l'état (tools/sondes/merci-contact-v1.mjs)
+  const automate = creerAutomateEcran({ controle, camera, graine, bruit, forme, notions, lieu: nom, genre: genre ?? (profil === 'souris' ? 'souris' : 'doigt'), ...(decider !== null ? { decider, parGestes: true } : {}) });
   const fin = duree ?? lieu.fin + 60;
   for (let tic = 0; tic < fin; tic++) {
     const e = etatPartie(P);
     if (e.etat !== 'enCours' && !e.pioche) break;
     avancerPartie(P, 1);
+    if (suivre !== null) suivre(P);
     for (let pris = prendreTrame(P); pris; pris = prendreTrame(P)) {
       const vue = lecteur.lire(pris.buffer), E = vue.evenements;
       for (let r = 0; r < EV_LIGNES; r++) {
