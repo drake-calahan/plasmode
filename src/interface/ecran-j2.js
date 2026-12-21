@@ -22,6 +22,8 @@ import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE } from './textes/acte2.js';
 import { lignesFin } from './textes/fins.js';
 
+/** (Lot V1) L'écart entre le bas du panneau Objectif et la Menace, à l'échelle 1 (ECART_U1 de hud.js). */
+const ECART_MENACE = 8;
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 
@@ -388,6 +390,17 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
    * Pose le modèle du J2 (`m` : modeleHud avec notions) ; `vue`, `camera`, `etat` (controle.etat()) ; options : { solidite
    * (0, 1, 2), besoins (J3 : le lieu ouvre la lentille Besoins), fantome (le résultat lu au champ 31 par observer, ou null), carteResultat }.
    */
+  // (lot V1 du J3, décision 148 b ; vu au banc, contact-1400-g4-03-merci) le panneau Objectif de la disposition u1 grandit
+  // avec ses lignes (height: auto) : à Premier contact, ses deux voies le font passer sous la place de la Menace (99 px en
+  // 1400 × 966). La Menace se pose sous son bas réel (offsetHeight, lu seulement quand elle est montrée), à l'écart de la
+  // disposition, jamais plus haut que sa place ; sans mesure (hors d'un navigateur), à sa place.
+  function sousObjectif() {
+    const P = d.places, o = duHud.objectif;
+    if (!P.menace || !P.objectif || !o) return;
+    const h = o.offsetHeight, bas = Number.isFinite(h) && h > 0 ? P.objectif.y + h + Math.round(ECART_MENACE * d.e) : 0;
+    const y = Math.round(bas > P.menace.y ? bas : P.menace.y) | 0;
+    if (menace.hautHud !== y) { menace.style.top = px(y); menace.hautHud = y; }
+  }
   function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
@@ -398,6 +411,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }
       texte(menaceMot, m.menace.mot); texte(menaceTitre, m.menace.titre); texte(menaceLigne, m.menace.ligne); montrer(menaceLigne, !!m.menace.ligne);
       attribut(menace, 'data-genre', m.menace.genre);
+      sousObjectif();
     } else if (m.menace) {
       if (menaceMot.parentNode === menace) menace.texteJ2 = undefined;
       texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre);
