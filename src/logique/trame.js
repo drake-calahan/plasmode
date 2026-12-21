@@ -41,8 +41,9 @@ import {
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
-  GI_LARGEUR,
+  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
 } from './trame-format.js';
+import { MERCI, assiegee } from './traiter.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
@@ -523,6 +524,27 @@ function ecrireJ3(v, monde, org) {
   // dans etatJ2.autodigestionDernier) ; 0 sans organisme et au-delà de K
   const ad = v.autodigestion, dernier = org !== null && org.etatJ2 ? org.etatJ2.autodigestionDernier : undefined, nK = dernier !== undefined ? dernier.length : 0;
   for (let k = 0; k < 3; k++) ad[k] = k < nK ? dernier[k] : 0;
+  // 47 (lot V1, décision 148 b) : les voies de l'objectif rivale
+  ecrireVoies(monde, v.voies);
+}
+
+// Champ 47 (lot V1 du J3, décision 148 b ; trame-format.js, VO_*) : à l'objectif rivale du lieu, le plus long compte de
+// pas de merci (monde.etatJ2.mercis, traiter.js) d'un cœur du premier organisme de la souche visée envers le joueur, borné
+// à MERCI.pas ; MERCI.pas ; ses cellules vivantes ; la brèche coupée (etatJ2.brecheC) et le siège (assiegee, la règle de
+// traiter.js, sans masque de pénombre : celle qui fait compter les pas). −1 partout ailleurs. Rien de neuf dans l'état.
+function ecrireVoies(monde, vo) {
+  const lieu = monde.etat.lieu, ob = lieu ? lieu.objectif : null, J = monde.etatJ2, O = monde.organismes;
+  let az = null;
+  if (ob !== null && ob !== undefined && ob.type === 'rivale' && J !== undefined) {
+    const s = ob.souche ?? 2;
+    for (let q = 2; q < O.length && az === null; q++) if (O[q] && O[q].etatJ2 && O[q].etatJ2.souche === s) az = O[q];
+  }
+  if (az === null) { vo[VO_PRESSION] = -1; vo[VO_PAS] = -1; vo[VO_RESTE] = -1; vo[VO_SIEGE] = -1; return; }
+  const M = J.mercis;
+  let p = 0;
+  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) p = l.compte; }
+  vo[VO_PRESSION] = p < MERCI.pas ? p : MERCI.pas; vo[VO_PAS] = MERCI.pas; vo[VO_RESTE] = az.n;
+  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0);
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

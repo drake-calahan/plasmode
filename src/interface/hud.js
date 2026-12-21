@@ -53,6 +53,10 @@ import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, 
   annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
   titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, PANNEAU_STOCK } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
+// (lot V1, décision 148 b) le champ 47 et la merci du champ 28
+import { VO_PRESSION, VO_PAS, VO_RESTE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
+  SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
+import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -510,6 +514,10 @@ function immobilisesDans(vue, b) {
  * « Vigilance 6/6 » en permanence (Vigilance au champ 26 non nulle).
  */
 export function marqueurMenace(vue, datees = AUCUNE) {
+  // (lot V1, décision 148 b) un cœur d'une rivale à la merci du joueur (champ 28 : org, cœur, fin, attaquant ; une ligne de
+  // comptage s'écrit VIDE) passe avant toute menace : elle ne dure que 18 s et demande un choix
+  const merci = merciDuJoueur(vue);
+  if (merci !== null) return merci;
   const o = observateurDe(vue, travailMenace);
   for (let k = 0; k < o.n; k++) {
     const a = o.annonces[k];
@@ -557,6 +565,24 @@ export function marqueurMenace(vue, datees = AUCUNE) {
   return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0 };
 }
 const travailMenace = {}, travailObjectif = {}, travailRaid = {};
+// (lot V1, décision 148 b) la merci la plus proche de sa fin d'un cœur d'une rivale envers le joueur, en panneau Menace (la
+// souche lue au champ 23 pour son nom), ou null
+function merciDuJoueur(vue) {
+  const M = vue.mercisCicatrices;
+  if (!M) return null;
+  let fin = -1, org = 0;
+  for (let r = 0; r < ME_LIGNES_V1; r++) {
+    const b = r * MC_LARGEUR_V1;
+    if (M[b + ME_ORG] === VIDE || M[b + ME_ATTAQUANT] !== JOUEUR || !(M[b + ME_FIN] > vue.tic)) continue;
+    if (fin < 0 || M[b + ME_FIN] < fin) { fin = M[b + ME_FIN]; org = M[b + ME_ORG]; }
+  }
+  if (fin < 0) return null;
+  let souche = 2;
+  const S = vue.souches;
+  for (let r = 0; S && r < SO_LIGNES_V1; r++) { const b = r * SO_LARGEUR_V1; if (S[b + SO_NUMERO_V1] === org) souche = S[b + SO_SOUCHE_V1]; }
+  const reste = fin - vue.tic;
+  return { genre: 'merci', texte: menaceMerci(reste), mot: MOT_MERCI, titre: titreMerci(souche, reste), ligne: LIGNE_MERCI, reste, org };
+}
 // (lot I5-carmin, 144 c) au lieu qui date ses raids, la ligne du raid annoncé dit la parade (Poussée, Morsure) ; ailleurs ''
 function marqueurRaid(tr, parade) { return { genre: 'raid', texte: tr, mot: MOT_MENACE, titre: tr, ligne: parade ? LIGNE_RAID : '', reste: 0 }; }
 function raidAnnonce(vue) {
@@ -815,6 +841,13 @@ function panneauDans(vue, id, p) {
   } else {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
     p.but = T.but; p.condition = T.condition;
+    // (lot V1, décision 148 b) Premier contact : les deux voies et leur progression, lues au champ 47 (la pression, n pas
+    // sur VO_PAS, et les cellules d'Azur qui restent) ; sans le champ, les voies sans parenthèse
+    if (id === OBJECTIFS.rivale) {
+      const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1;
+      const w = voiesRivale(pas > 0 ? V[VO_PRESSION] | 0 : 0, pas, pas > 0 ? V[VO_RESTE] | 0 : 0);
+      p.but = w.but; p.condition = w.condition;
+    }
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
     if (reste >= 0 && T.issue) p.issue = T.issue;
   }

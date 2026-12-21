@@ -122,6 +122,12 @@ export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';
 export const plaqueScalpel = tics => `${SIGNE_SCALPEL} Scalpel ${duree(tics)}`;
 export const plaqueLampe = tics => `Lampe ${duree(tics)}`;
 export const menaceVigilance = (v, plafond = 6) => `Vigilance ${Math.round(v)}/${plafond}`;
+/** (Lot V1 du J3, décision 148 b) Un cœur d'une rivale à la merci du joueur (champ 28) : le panneau Menace dit qui et le
+ * temps qui reste, la ligne ce qu'il faut faire ; le marqueur d'avant (portrait, acte II) « À ta merci · 0:17 ». */
+export const MOT_MERCI = 'À ta merci';
+export const titreMerci = (souche, tics) => `${nomSouche(souche)} à ta merci, encore ${duree(tics)}`;
+export const menaceMerci = tics => `À ta merci · ${duree(tics)}`;
+export const LIGNE_MERCI = 'Choisis Dévorer ou Épargner avant la fin.';
 /**
  * L'objectif abrégé des lieux 2 à 4 (§ 4.3 à § 4.5 ; Éveil garde objectifAbrege de eveil.js), par le type d'objectif du
  * champ 14 : la première ligne ; la seconde est le décompte (au Détour, celui du prochain prélèvement annoncé ; ailleurs,
@@ -147,9 +153,19 @@ export const OBJECTIFS_PANNEAU = gele({
   // La Menace dit qui coupe (« Scalpel dans 5:59 », « Il coupera ton chemin le plus passant »).
   relie: gele({ but: 'Relie le flocon riche', condition: 'Coupé : relie-le en 1:30.', issue: 'Prélèvement : une coupe.' }),
   // (lot U1e, décision 138 b) issue : ce qui arrive à 0:00 (la fin datée : le lieu est perdu)
-  rivale: gele({ but: 'Azur : l\'épargner, ou ne lui laisser aucune cellule', condition: '', issue: 'À 0:00, le lieu est perdu.' }),
+  // (lot V1, décision 148 b) les deux voies et leur progression, lues au champ 47 (voiesRivale) ; le but et la condition
+  // ci-dessous sont ceux d'une trame sans ce champ. Forme d'avant : but: 'Azur : l\'épargner, ou ne lui laisser aucune
+  // cellule', condition: ''
+  rivale: gele({ but: 'Épargner ou dévorer : mets son cœur à ta merci', condition: 'ou ne lui laisse aucune cellule', issue: 'À 0:00, le lieu est perdu.' }),
   tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
 });
+/**
+ * (Lot V1 du J3, décision 148 b) Les deux voies de l'objectif rivale, avec leur progression lue au champ 47 : la pression
+ * (n pas de suite sur `pas`) et les cellules qui restent ; sans le champ (pas ≤ 0), les voies sans parenthèse.
+ */
+export const voiesRivale = (pression, pas, reste) => pas > 0
+  ? { but: `${OBJECTIFS_PANNEAU.rivale.but} (pression ${pression} sur ${pas})`, condition: `${OBJECTIFS_PANNEAU.rivale.condition} (reste ${reste})` }
+  : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition };
 /** (U1-3) L'étiquette de l'anneau de l'objectif sur la toile, sous le gisement visé (OB_GISEMENT). */
 export const ETIQUETTE_OBJECTIF = 'Objectif · flocon riche';
 /** (Lot U1c, U1-10 ; audit C1) L'étiquette bleue d'Azur sur la toile, à côté de son anneau. */

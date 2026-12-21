@@ -2,12 +2,12 @@
 
 La trame est la seule chose que l'interface et la peau lisent de la logique. Ce document reproduit le § 3.5 (disposition) et
 le § 3.6 (événements) du cahier du jalon 1, et leurs ajouts du cahier du jalon 2 (§ 3.5, § 3.6 : champs 20 à 35, codes 22 à
-37), puis les champs 36 à 46 et les codes 38 et 39 du cahier du jalon 3 (§ 3.1, partie 1 § 5.4, partie 4 § 7.4, partie 5
-§ 2.5 ; décisions 73 f, 85 d, 89 b et 92 e), et dit comment
+37), puis les champs 36 à 47 et les codes 38 et 39 du cahier du jalon 3 (§ 3.1, partie 1 § 5.4, partie 4 § 7.4, partie 5
+§ 2.5 ; décisions 73 f, 85 d, 89 b, 92 e et 148 b), et dit comment
 `src/logique/trame.js` l'écrit et comment `src/jeu/partie.js` la publie. `src/logique/trame-format.js` est la seule source des décalages, des colonnes et des codes : `trame.js` et le
 lecteur (`src/interface/lecteur-trame.js`) l'importent, et `tests/trame-format.test.mjs` relit le tableau ci-dessous
-contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.test.mjs` vérifie les champs 36 à 38,
-`tests/trame-acte2-i2.test.mjs` les champs 39 à 45, `tests/autodigestion-acte2.test.mjs` le champ 46.
+contre lui (les 47 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.test.mjs` vérifie les champs 36 à 38,
+`tests/trame-acte2-i2.test.mjs` les champs 39 à 45, `tests/autodigestion-acte2.test.mjs` le champ 46, `tests/victoires-v1.test.mjs` le champ 47.
 
 ## Disposition (§ 3.5)
 
@@ -67,10 +67,13 @@ contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | 44 | Objectif de l'acte II | Types 7 à 12 (0 partout sinon) : type ; millièmes d'avancement (`etatObjectif.progres`) ; tenus (tics de la suite, rive et pôles ; 0 ailleurs) ; seuil (quantite pour stock et sain, duree pour rive et pôles, l0 pour sortie, part1000 pour revenu) ; R de la ronde de référence et R de la ronde en cours (revenu ; S × 1 000 par pouls) ; ι max au cœur × 1 000 (sain) ; tic de fin (a pour stock et sain, avant ou la fin du lieu pour sortie, ronde·1 800 pour revenu, la fin du lieu pour rive et pôles ; −1 sans fin). Seuil et fin par type : Choix du lot I2, portés au directeur | Int32 × 8 | 32 | 17 356 + 78N |
 | 45 | Aperçu de l'acte | Le fantôme de l'acte II (0 hors du fantôme : remis à 0 à chaque trame écrite) : code de l'acte (COMMANDES ; 0 aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune) ; deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé, son rang plus 1 (0 au refus prévu ; décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée » du cahier, partie 5 § 2.5), coût 2 S × pas ; vouer, fermer, ouvrir (lot I3, J3-96 (a) ; Choix du lot I3) : cible la cellule de la place du site (y·L + x de sa ligne du champ 41 ; −1 sans site), k1 le site, x l'effet dans la jumelle après la commande (vouer : le code de la vocation du site, 0 sans vœu ; fermer et ouvrir : 1 fermé, 0 ouvert), k2, y et coût à 0 ; le Troc (lot R6, Choix du lot) : code 11 (traiter, acte troc ; y calculé par `trocRendu` quand la commande n'en donne pas) ou 15 (accepter), cible la rivale (son numéro d'organisme, non une cellule), k1, x, k2, y vus du joueur (il donne x de k1, reçoit y de k2 ; pour accepter, la proposition ouverte lue dans la partie), coût 0 | Int32 × 8 | 32 | 17 388 + 78N |
 | 46 | Autodigestion | La perte d'autodigestion du sel du dernier pouls, par nutriment (k = 0 à 2 ; 0 au-delà de K) : la différence d'`etatJ2.autodigestion` d'une fin de pouls à l'autre, prise par `bilanPouls` au même instant que les lignes du champ 18 ; une part de la ligne « part non recyclée » (L4) ; 0 hors du sel (décision 92 e du J3, lot I2b) | Float32 × 3 | 12 | 17 420 + 78N |
+| 47 | Voies de la rivale | Les deux voies de l'objectif rivale (Premier contact ; lot V1 du J3, décision 148 b) : le plus long compte de pas de merci d'un cœur de la souche visée envers le joueur, borné au nombre de pas (VO_PRESSION ; 6 à la merci), ce nombre de pas (VO_PAS, MERCI.pas), les cellules vivantes de la souche visée, toutes, révélées ou non (VO_RESTE), le siège (VO_SIEGE : bit 1 la brèche coupée, bit 2 la souche assiégée) ; −1 partout hors de l'objectif rivale | Int32 × 4 | 16 | 17 432 + 78N |
 
-Une trame fait **78·N + 17 432 octets** (cahier du jalon 3, § 3.1, avec l'errata de la décision 85 d et le champ 46 de
-la décision 92 e : les champs 36 à 46 de l'acte II, écrits à tout acte, à 0 ou −1 à K = 1 ou hors de l'acte II) :
-1 031 120 octets (1,0 Mo) dans un lieu de 114 × 114 (N = 12 996), et 861 080 octets à Éveil (N = 10 816). Les champs 1 à
+Une trame fait **78·N + 17 448 octets** (cahier du jalon 3, § 3.1, avec l'errata de la décision 85 d, le champ 46 de
+la décision 92 e et le champ 47 de la décision 148 b : les champs 36 à 47, écrits à tout acte, à 0 ou −1 à K = 1, hors de
+l'acte II ou hors de l'objectif rivale) : 1 031 136 octets (1,0 Mo) dans un lieu de 114 × 114 (N = 12 996), et 861 096
+octets à Éveil (N = 10 816). Les champs 1 à 46 font 78·N + 17 432 octets (avant le lot V1 du J3, la trame entière :
+1 031 120 et 861 080 octets) ; le champ 47 commence là. Les champs 1 à
 45 font 78·N + 17 420 octets (lot I2) ; le champ 46 commence là. Les champs 1 à 38 font 76·N + 14 972 octets (76·N +
 14 588 avant les colonnes RE_EQ_0 à RE_EQ_2 de la décision 82 d du J3) ; le champ 39 commence là. Les champs du J2 (1 à 35) font **63·N + 13 820 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N +
 9 796) : 832 568 octets à 114 × 114, 695 228 à Éveil ; le champ 36 commence là. B = 9 796 + 59N est le début du champ 20.
@@ -248,6 +251,16 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   depuis la fin de pouls d'avant (`autodigestionPouls`). La feuille du bilan l'écrit sous les lignes des Pertes,
   « · autodigestion du sel n S » (`ligneAutodigestion`, textes/acte2.js : en minuscules comme les lignes du champ 18,
   « du sel » pour la distinguer de la ligne L5 ; Choix du lot I2b, au directeur), quand elle n'est pas nulle.
+- **Champ 47 (lot V1, décision 148 b).** `ecrireJ3` l'écrit par `ecrireVoies` : à l'objectif rivale du lieu
+  (`etat.lieu.objectif.type`), le premier organisme (2 et suivants) de la souche `objectif.souche` (2 par défaut, comme
+  objectifs.js) ; VO_PRESSION, le plus grand `compte` des lignes de `monde.etatJ2.mercis` de cet organisme dont
+  l'attaquant est le joueur (1), borné à `MERCI.pas` (traiter.js : une ligne à merci garde son compte, 6) ; VO_PAS,
+  `MERCI.pas` ; VO_RESTE, ses cellules vivantes (`n`, toutes : la victoire « plus de cellule » les compte toutes, quand
+  le champ 23 ne donne que les révélées) ; VO_SIEGE, VO_BRECHE (1) si `etatJ2.brecheC` vaut 1, plus VO_ASSIEGEE (2) si
+  `assiegee` (traiter.js, sans masque : la règle du siège de la décision 86 a, celle qui fait compter un pas sans
+  pression) ; −1 dans les quatre colonnes hors de l'objectif rivale. Le panneau Objectif de Premier contact (hud.js,
+  `panneauDans`) en tire « (pression n sur 6) » et « (reste N) » ; une trame sans ce champ (VO_PAS ≤ 0, ou −1) donne les
+  deux voies sans leur parenthèse. Rien de neuf dans l'état : le champ ne lit que l'état déclaré.
 - **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
   `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
 

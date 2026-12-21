@@ -188,6 +188,17 @@ export function creerControle({
     garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille());
   }
 
+  // (lot V1, décision 148 b) la cellule révélée la plus basse de l'organisme `org` (champs 3 et 6), gardée au-dessus de la
+  // feuille du bas (garderAuDessus) ; rien sans cellule révélée
+  function garderRivaleAuDessus(v, org) {
+    const Q = v.proprio, R = v.revele, W = v.W;
+    let bas = -1;
+    for (let i = v.N - 1; i >= 0; i--) if (Q[i] === org && R[i] !== 0) { bas = i; break; }
+    if (bas < 0) return;
+    const x = bas % W, y = (bas - x) / W;
+    garderAuDessus(camera, x + 0.5, y + 0.5, hFeuille());
+  }
+
   function libres() { return vue ? jetonsVus(vue, jetons).libres - enVol : 0; }
 
   // Un Appel vers la cible : appeler, ou la question s'il ne reste aucun jeton libre (rien n'est remplacé en silence).
@@ -561,6 +572,9 @@ export function creerControle({
       if (fantome) annuler();
       lame = false; loupe = null; question = null;
       feuille = { genre: 'traiter', org: v.evenements[b + EV_A2], leve: false, puces: [] };
+      // (lot V1, décision 148 b) la feuille ouverte d'elle-même ne recouvre pas le corps de la rivale à merci : la caméra
+      // garde sa cellule révélée la plus basse au-dessus de la feuille, comme une feuille ouverte sur une cellule
+      garderRivaleAuDessus(v, feuille.org);
       if (vitesse > 0) basculerPause();
       return;
     }

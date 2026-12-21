@@ -4,7 +4,7 @@
 // tests/trame-format.test.mjs relit docs/v2/trame.md contre lui. Il n'importe rien : l'interface le charge par le lecteur
 // sans rien tirer d'autre de src/logique/.
 //
-// La trame tient en 46 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
+// La trame tient en 47 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
 // les champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), à partir de B = 9 788 + 59N. N = W·H ; W et H sont pairs, donc N
 // est multiple de 4 et tous les décalages le sont aussi (le champ 22, Uint16 × N, garde les suivants alignés sur 4). Les
 // blocs par cellule sont entrelacés par cellule (i = y·W + x). Une liste a une taille fixe ; une ligne vide porte VIDE
@@ -25,13 +25,15 @@
 // passent 8 octets plus loin, et chaque nombre ci-dessus qui suit le champ 14 gagne 8 : les champs du J1 finissent à
 // 59·N + 9 796 (B), ceux du J2 à 63·N + 13 820, ceux de la partie 1 à 76·N + 14 972, les champs 1 à 45 à 78·N + 17 420,
 // et la trame à 78·N + 17 432.
+// Lot V1 du J3 (décision 148 b) : le champ 47 (Voies de la rivale, Int32 × 4) suit le champ 46, à 78·N + 17 432 ; la
+// trame fait 78·N + 17 448 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 46 champs (35 du § 3.5 du J2, 36 à 46 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 47 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -87,6 +89,9 @@ const CHAMPS = [
   // champ 46 (décision 92 e du J3, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment (la ligne
   // « Autodigestion » sous Pertes) ; titre : Choix du lot I2b
   [46, 'autodigestion', 'Autodigestion', [['autodigestion', 'Float32', 1, 3]]],
+  // champ 47 (lot V1 du J3, décision 148 b) : les deux voies de l'objectif rivale (Premier contact), lues par le panneau
+  // Objectif ; −1 partout hors de l'objectif rivale ; titre : Choix du lot V1
+  [47, 'voies', 'Voies de la rivale', [['voies', 'Int32', 1, 4]]],
 ];
 
 function verifierMaille(W, H) {
@@ -94,22 +99,23 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 432 (lot U1a du J3, champ 14 à six Int32 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 448 (lot V1 du J3, champ 47 ; avant : 78·N + 17 432,
+ * lot U1a du J3, champ 14 à six Int32 ; avant :
  * 78·N + 17 424, champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
  * 78·N + 17 412, lot I2 ; champs 1 à 38 :
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 17432;
+  return 78 * W * H + 17448;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 46 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 47 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 46), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 47), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -312,6 +318,13 @@ export const ETATS_SITE = Object.freeze({ germe: 0, mur: 1, construction: 2, act
  * pouls comme RE_PLAFOND (−1 sans plafond) : la table CRANS_POULS de retenue.js, que l'écran ne lit pas (frontière), et
  * dont un essai vérifie l'égalité (tests/feuilles-acte2.test.mjs). */
 export const RE_POULS = Object.freeze([2, 4, -1]);
+/** Champ 47, voies de la rivale (lot V1 du J3, décision 148 b ; écrit par trame.js, lu par le panneau Objectif de Premier
+ * contact) : à l'objectif rivale, le plus long compte de pas de merci d'un cœur de la souche visée envers le joueur, borné
+ * au nombre de pas (VO_PRESSION : 6 à la merci), ce nombre de pas (VO_PAS : MERCI.pas de traiter.js), les cellules vivantes
+ * de la souche visée (VO_RESTE : toutes, révélées ou non — la condition de victoire les compte toutes), et le siège
+ * (VO_SIEGE : VO_BRECHE la brèche de l'objectif coupée, etatJ2.brecheC ; VO_ASSIEGEE la souche assiégée, assiegee de
+ * traiter.js, la règle même du siège, décision 86 a). −1 partout hors de l'objectif rivale. */
+export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
