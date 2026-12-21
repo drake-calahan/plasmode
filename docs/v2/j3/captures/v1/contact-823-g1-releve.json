@@ -1,0 +1,81 @@
+{
+ "graine": 1,
+ "captures": [
+  {
+   "fichier": "contact-823-g1-01-titre.png",
+   "quoi": "carte de titre de Premier contact",
+   "tic": 0,
+   "menace": "",
+   "objectif": "ObjectifÉpargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)ou ne lui laisse aucune cellule (reste 40)Temps restant 10:00À 0:00, le lieu est perdu.",
+   "fin": "",
+   "feuille": null,
+   "pause": false,
+   "carte": "titre",
+   "enJeu": false,
+   "chevauchements": []
+  },
+  {
+   "fichier": "contact-823-g1-02-debut.png",
+   "quoi": "0:00, juste après [Commencer] : le panneau Objectif à deux voies",
+   "tic": 0,
+   "menace": "",
+   "objectif": "ObjectifÉpargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)ou ne lui laisse aucune cellule (reste 40)Temps restant 10:00À 0:00, le lieu est perdu.",
+   "fin": "",
+   "feuille": null,
+   "pause": false,
+   "carte": null,
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "contact-823-g1-03-merci.png",
+   "quoi": "la Menace annonce la merci : « À ta merciAzur à ta merci, encore 0:18Choisis Dévorer ou Épargner avant la fin. »",
+   "tic": 2931,
+   "menace": "À ta merciAzur à ta merci, encore 0:18Choisis Dévorer ou Épargner avant la fin.",
+   "objectif": "ObjectifÉpargner ou dévorer : mets son cœur à ta merci (pression 6 sur 6)ou ne lui laisse aucune cellule (reste 101)Temps restant 5:06À 0:00, le lieu est perdu.",
+   "fin": "",
+   "feuille": "traiter",
+   "pause": true,
+   "carte": null,
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "contact-823-g1-04-feuille.png",
+   "quoi": "la feuille Dévorer / Épargner ouverte (pause true)",
+   "tic": 2931,
+   "menace": "À ta merciAzur à ta merci, encore 0:18Choisis Dévorer ou Épargner avant la fin.",
+   "objectif": "ObjectifÉpargner ou dévorer : mets son cœur à ta merci (pression 6 sur 6)ou ne lui laisse aucune cellule (reste 101)Temps restant 5:06À 0:00, le lieu est perdu.",
+   "fin": "",
+   "feuille": "traiter",
+   "pause": true,
+   "carte": null,
+   "enJeu": true,
+   "chevauchements": []
+  },
+  {
+   "fichier": "contact-823-g1-05-fin.png",
+   "quoi": "fin du banc (carte fin, tic 2940)",
+   "tic": 2940,
+   "menace": "",
+   "objectif": "ObjectifÉpargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)ou ne lui laisse aucune cellule (reste 0)Temps restant 5:06À 0:00, le lieu est perdu.",
+   "fin": "Objectif tenu\nActe I · Jour 3 · Premier contact\nDurée 4:54\nPic de cellules : 207\nTu as dévoré Azur.\nContinuerRejouer",
+   "feuille": null,
+   "pause": false,
+   "carte": "fin",
+   "enJeu": false,
+   "chevauchements": []
+  }
+ ],
+ "erreurs": [],
+ "finale": {
+  "tic": 2940,
+  "menace": "",
+  "objectif": "ObjectifÉpargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)ou ne lui laisse aucune cellule (reste 0)Temps restant 5:06À 0:00, le lieu est perdu.",
+  "fin": "Objectif tenu\nActe I · Jour 3 · Premier contact\nDurée 4:54\nPic de cellules : 207\nTu as dévoré Azur.\nContinuerRejouer",
+  "feuille": null,
+  "pause": false,
+  "carte": "fin",
+  "enJeu": false
+ }
+}
