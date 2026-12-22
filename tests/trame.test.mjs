@@ -187,21 +187,29 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » et « 836980 »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « 78 * N + 17412 » et « 861060 »
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17424); »
-  assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17432);
+  // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17432); »
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 90 * N + 17432); »
+  assert.equal(tailleTrame(monde.L, monde.H), 91 * N + 18888);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861072); »
-  assert.equal(tailleTrame(monde.L, monde.H), 861080);
+  // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861080); »
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 990872); »
+  assert.equal(tailleTrame(monde.L, monde.H), 1003144);
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « new ArrayBuffer(836595) » refusé, trois « new ArrayBuffer(836596) » acceptés
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(836979) » refusé, trois « new ArrayBuffer(836980) » acceptés
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(861059) » refusé, trois « new ArrayBuffer(861060) » acceptés
   // refondu au lot U1a du J3 (U1-3, décision 125 b : la trame fait 78·N + 17 432 octets) ; forme d'avant : « new ArrayBuffer(861071) » refusé (un octet de moins), la taille d'avant refusée à son tour
-  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861079)]), RangeError);
+  // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861079)]), RangeError); »
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(990871)]), RangeError); »
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(1003143)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861072)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861060)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836980)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695220)]), RangeError);
   assert.throws(() => creerEcrivain(monde, []), RangeError);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861072), new ArrayBuffer(861072), new ArrayBuffer(861072)])); »
-  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861080), new ArrayBuffer(861080), new ArrayBuffer(861080)]));
+  // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861080), new ArrayBuffer(861080), new ArrayBuffer(861080)])); »
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(990872), new ArrayBuffer(990872), new ArrayBuffer(990872)])); »
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(1003144), new ArrayBuffer(1003144), new ArrayBuffer(1003144)]));
 });
 
 test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {

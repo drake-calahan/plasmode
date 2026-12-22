@@ -32,7 +32,7 @@ export function declarerActeII(o) {
 }
 
 // le travail : marques du corps compté, file, distances, compte par gisement
-function travail(monde) {
+export function travail(monde) {
   const T = monde.travail;
   if (!T.acte2 || T.acte2.vu.length !== monde.N) T.acte2 = { vu: new Int32Array(monde.N), file: new Int32Array(monde.N), dist: new Int32Array(monde.N), gen: 0, compteG: new Int32Array(64) };
   const X = T.acte2;
@@ -46,7 +46,7 @@ function generation(X) { X.gen = X.gen >= 0x3fffffff ? 1 : X.gen + 1; if (X.gen 
  * seules les arêtes à D ≥ dCalibre sont suivies, et X.dist garde le nombre de pas depuis le cœur le plus proche. Rend le
  * nombre de cellules marquées.
  */
-function marquerCorps(monde, org, dCalibre = 0) {
+export function marquerCorps(monde, org, dCalibre = 0) {
   const X = travail(monde), gen = generation(X), vu = X.vu, file = X.file, dist = X.dist, cG = X.compteG;
   const { proprio, voisin, gisement } = monde, id = org.id, D = monde.D;
   cG.fill(0);

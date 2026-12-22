@@ -1,0 +1,2 @@
+# charge 2.00 sur 4 cœurs ; node 133 % (ni 19), claude 1.6 % (ni 0), process_api 0.2 % (ni 0) ; Node v22.23.5
+{"mesure":"tic","scene":"disque","cellules":5000,"K":3,"graine":1,"tics":3000,"executions":5,"cellulesFin":2263,"moyenne":10.7950543656667,"p99":15.805295999999544,"pire":20.365864999999758,"p99SurMoyenne":1.4641237982337305,"iterationsDIC":7.552333333333334,"charge":[2,1.81],"valide":false}

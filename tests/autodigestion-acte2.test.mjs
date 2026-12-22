@@ -26,7 +26,8 @@ const f32 = Math.fround;
 test('champ 46 (décision 92 e) : autodigestion, Float32 × 3 à 78·N + 17 412 ; la trame finit à 78·N + 17 424', () => {
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H, nom = `${W} × ${H}`;
-    assert.equal(d.champs.length, 46, `${nom} : 46 champs`);
+    // (refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets)) ; forme d'avant : « assert.equal(d.champs.length, 46, `${nom} : 46 champs`); »
+    assert.equal(d.champs.filter(c => c.numero <= 46).length, 46, `${nom} : 46 champs jusqu'au champ 46`);
     const c = d.champs[45];
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17412, 12], `${nom} : le champ 46`); »
     assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17420, 12], `${nom} : le champ 46`);
@@ -36,13 +37,19 @@ test('champ 46 (décision 92 e) : autodigestion, Float32 × 3 à 78·N + 17 412 
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[44].decalage, 78 * N + 17380, `${nom} : le champ 45 garde sa place`); »
     assert.equal(d.champs[44].decalage, 78 * N + 17388, `${nom} : le champ 45 garde sa place`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
-    assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`);
+    // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`); »
+    // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(d.taille, 90 * N + 17432, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 91 * N + 18888, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861072, 'Éveil : 861 072 octets'); »
-  assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets');
+  // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets'); »
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 990872, 'Éveil : 990 872 octets'); »
+  assert.equal(F.tailleTrame(104, 104), 1003144, 'Éveil : 1 003 144 octets');
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031112, '114 × 114 : 1 031 112 octets'); »
-  assert.equal(F.tailleTrame(114, 114), 1031120, '114 × 114 : 1 031 120 octets');
+  // refondu au lot L11 du J4 (tâche 1a ; cahier du J4, § 3.3 : le champ 60 cellulesM, Float32 × N × 3, posé à la fin du champ 46, 12·N octets de plus ; la trame fait 90·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120, '114 × 114 : 1 031 120 octets'); »
+  // refondu au lot L11 du J4, tâche 1b (cahier du J4, § 3.3 et décision 52 e : les champs 61 marquesJ4, Uint8 × N, 62 spores, 63 economieJ4 et 64 gisementsJ4 suivent le champ 60 ; la trame fait 91·N + 18 888 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1187072, '114 × 114 : 1 187 072 octets'); »
+  assert.equal(F.tailleTrame(114, 114), 1201524, '114 × 114 : 1 201 524 octets');
 });
 
 test('champ 46 : fabrique → lecteur, chaque valeur relue égale la valeur écrite (Float32 à l\'égalité binaire)', () => {

@@ -14,6 +14,8 @@ import { champ, champOrganisme, compte, publier, publierSi, aLaNaissance, apresR
 import { hache } from './alea.js';
 import { LOIN } from './distances.js';
 import { agrandirTravail } from './retenue.js';
+import { codeNature } from './mineraux.js';
+import { tacheCachee } from './lieux/charger-actes34.js';
 
 /** Déclare les champs du sol et son compte de matière. `regles` : options des règles (richesse des détritus, mucus). */
 export function installerSol(monde, regles) {
@@ -52,17 +54,21 @@ export function installerSol(monde, regles) {
  * partie du total initial ; ensuite elle est comptée comme apportée. Une cellule déjà prise par un gisement passe au
  * nouveau (sa matière avec elle). Un gisement qui ne pose rien est vide dès sa pose (épuisé, sans odeur ni annonce).
  * Arguments invalides (k qui n'est pas un nutriment, centre ou rayon non entiers, rayon négatif, quantité, richesse ou
- * odorat négatifs ou non finis) : RangeError, et rien n'est posé.
+ * odorat négatifs ou non finis ; une nature qui n'est pas livrée, ou une calcite qui n'est pas de M ou a une odeur : lot L11
+ * du J4, mineraux.js, codeNature) : RangeError, et rien n'est posé. `nature` : 'ordinaire' (défaut) ou 'calcite', rangée dans
+ * monde.etatJ2.natures (mineraux.js, NATURES).
  * @returns le numéro du gisement : sa fiche est monde.etat.gisements[numero] = { numero, k, x, y, rayon, richesse,
  *   odorat, initial (matière posée), reste (recompté chaque seconde), atteint, atteintPar (le premier organisme posé
  *   dessus, 0 : aucun), epuise }.
  */
-export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 1.5, odorat = 6 }) {
+export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 1.5, odorat = 6, nature = 'ordinaire' }) {
   const positif = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (!(Number.isInteger(k) && k >= 0 && k < monde.K)) throw new RangeError(`poserGisement : nutriment ${k} (un entier de 0 à ${monde.K - 1})`);
   if (!(Number.isInteger(x) && Number.isInteger(y))) throw new RangeError(`poserGisement : centre (${x}, ${y}) (deux entiers)`);
   if (!(Number.isInteger(rayon) && rayon >= 0)) throw new RangeError(`poserGisement : rayon ${rayon} (un entier positif ou nul)`);
   if (!positif(quantite) || !positif(richesse) || !positif(odorat)) throw new RangeError(`poserGisement : quantité ${quantite}, richesse ${richesse}, odorat ${odorat} (des nombres finis positifs ou nuls)`);
+  // (lot L11 du J4, § 3.8.1 : la nature du gisement, ordinaire ou calcite ; mineraux.js)
+  const codeN = codeNature({ k, odorat, nature });
   const { L, H, mur, gisement } = monde, reserve = monde.reserve[k], rich = monde.richesse[k];
   const numero = monde.etat.gisements.length;
   let total = 0;
@@ -78,6 +84,7 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   monde.etat.gisements.push(fiche);
   // drapeau sansTache du gisement (cahier du jalon 2, § 3.7 ; 0 par défaut, le chargeur des lieux le copie du JSON)
   if (monde.etatJ2.sansTache) monde.etatJ2.sansTache.push(0);
+  if (monde.etatJ2.natures) monde.etatJ2.natures.push(codeN);
   // la colonie du gisement (J3-05, retenue.js : 0, il ne repousse pas ; poserColonie la pose) ; les tableaux de travail de
   // la Retenue suivent le nombre de gisements
   const J2 = monde.etatJ2;
@@ -247,12 +254,13 @@ function installerRevelation(monde) {
   // Dijkstra (b > 0) ou Dial (b = 0) : drapeau entier de bruitLongueur, posé à la création du monde et reposé après chaque
   // restauration (restaurer reprend le bruitLongueur de l'instantané)
   T.dijkstraRev = monde.bruitLongueur > 0 ? 1 : 0;
+  if (monde.rayonRevelation === undefined) monde.rayonRevelation = RAYON_REVELATION;   // (J4, § 3.8.2 : 5 × vue, charger-actes34.js)
   apresRestauration(monde, m => { m.travail.dijkstraRev = m.bruitLongueur > 0 ? 1 : 0; });
   aLaNaissance(monde, revelerAutour);
 }
 
 /**
- * Révèle à l'organisme `org` les cellules à distance ≤ RAYON_REVELATION de la cellule i (crochet de naissance) : recherche
+ * Révèle à l'organisme `org` les cellules à distance ≤ monde.rayonRevelation de la cellule i (crochet de naissance) : recherche
  * bornée depuis i, que seuls les murs arrêtent ; algorithme de Dial sur des distances entières à b = 0, Dijkstra à tas
  * indexé sur les pas 5·f et 7·f sinon (additions et comparaisons seules, départage par indice : au bit près partout).
  * Les gisements rencontrés qui ne lui étaient pas révélés le deviennent (gisementRevele).
@@ -267,7 +275,7 @@ export function revelerAutour(monde, org, i) {
 /** Recherche de Dial (pas entiers 5 et 7) depuis `source` ; rend le nombre de gisements candidats rangés dans gisRev. */
 function revelerDial(monde, T, org, source) {
   const { voisin, pasX, pasY, mur, gisement } = monde, de = T.eRev, vus = T.vusRev, seaux = T.seauxRev, taille = T.tailleRev, gis = T.gisRev;
-  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1), st = monde.etatJ2.sansTache;
+  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1), st = monde.etatJ2.sansTache, R = monde.rayonRevelation;
   let nv = 1, ng = 0, attente = 1;
   de[source] = 0; vus[0] = source; seaux[0][0] = source; taille[0] = 1;
   for (let d = 0; attente > 0; d++) {
@@ -280,7 +288,7 @@ function revelerDial(monde, T, org, source) {
       const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0) & (st[g] !== 1);
       for (let v = 0; v < 8; v++) {
         const j = i + voisin[v], nd = d + (v < 4 ? 5 : 7);
-        if (((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) | (nd > RAYON_REVELATION) | (nd >= de[j])) continue;
+        if (((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) | (nd > R) | (nd >= de[j])) continue;
         if (de[j] === LOIN) vus[nv++] = j;
         de[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;
       }
@@ -313,12 +321,12 @@ function descendreR(T, r, n) {
 /** La cellule i, tirée du tas, rapproche ses voisines (murs seuls, diagonale fermée par un mur de coin). */
 function relacherR(monde, T, i) {
   const { voisin, pasX, pasY, mur } = monde, f = monde.facteurLongueur, dist = T.dRev, place = T.placeRev, tas = T.tasRev, vus = T.vusRev, nR = T.nRev;
-  const di = dist[i];
+  const di = dist[i], R = monde.rayonRevelation;
   for (let v = 0; v < 8; v++) {
     const j = i + voisin[v];
     if ((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) continue;
     const e = (v & 1) !== 0 ? 4 * j + (v >> 1) : 4 * i + (v >> 1), nd = di + (v < 4 ? 5 : 7) * f[e], dj = dist[j];
-    if ((nd >= dj) | (nd > RAYON_REVELATION)) continue;
+    if ((nd >= dj) | (nd > R)) continue;
     dist[j] = nd;
     if (dj >= LOIN) vus[nR[1]++] = j;
     const pj = place[j], entre = pj < 0 ? 1 : 0, r0 = nR[0], r = entre === 1 ? r0 : pj;
@@ -387,6 +395,7 @@ export function tache(monde, numero, sortie = {}) {
   const G = monde.etat.gisements;
   if (!(Number.isInteger(numero) && numero >= 1 && numero < G.length)) throw new RangeError(`tache : gisement ${numero} inconnu`);
   const f = G[numero], r = hache(numero - 1, monde.graine) % 113;
+  if (tacheCachee(monde, f.x, f.y)) { sortie.cx = -1; sortie.cy = -1; sortie.rayon = 0; sortie.classe = -1; return sortie; }   // (J4, § 3.8.2)
   sortie.cx = f.x + VECTEURS_TACHE[2 * r]; sortie.cy = f.y + VECTEURS_TACHE[2 * r + 1]; sortie.rayon = f.rayon + 6;
   sortie.classe = f.initial < 200 ? 0 : f.initial < 1000 ? 1 : 2;
   return sortie;

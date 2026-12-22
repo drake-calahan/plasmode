@@ -22,6 +22,7 @@ import { creerPartie, etatPartie, porteePartie, mondeDe } from './partie.js';
 import { hache } from '../logique/alea.js';
 import { habMoyenne } from '../logique/sel.js';
 import { acquisDuPorte } from '../logique/evolution/acquis.js';
+import { partieDuLieuActes34 } from './campagne-actes34.js';
 
 /** Les lieux de l'acte I, dans l'ordre de textes/campagne.js. */
 export const LIEUX_ACTE_I = Object.freeze(['eveil', 'detour', 'contact', 'lampe']);
@@ -73,7 +74,8 @@ export function creerCampagne({ graine = 1, lieux = null, contres = null } = {})
 export function partieDuLieu(campagne) {
   const { rang } = campagne, lieux = campagne.lieux;
   // (acte II, lot L1 du J3 : sans les données de Carmin, la campagne du J2 finit à La lampe ; après L'étau, fin de l'acte II)
-  if (rang >= LIEUX_CAMPAGNE.length) return null;
+  // (lot L11 du J4 : au-delà de L'étau, la campagne des actes III et IV, campagne-actes34.js ; forme d'avant : « return null »)
+  if (rang >= LIEUX_CAMPAGNE.length) return partieDuLieuActes34(campagne);
   if (rang >= LIEUX_ACTE_I.length && !(lieux && lieux[LIEUX_ACTE_II[0]])) return null;
   const nom = LIEUX_CAMPAGNE[rang], d = lieux ? lieux[nom] : undefined;
   if (d === undefined || d === null) throw new TypeError(`campagne : les données du lieu « ${nom} » manquent (creerCampagne({ lieux }))`);

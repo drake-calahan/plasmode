@@ -44,6 +44,7 @@ import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
 import { perirHorsTissu } from './perir.js';
 import { plafonnerRetenue, finirRetenue } from './retenue.js';
+import { masquerM, plafonnerCalcite } from './mineraux.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
@@ -506,6 +507,7 @@ function transporterOrganisme(monde, org) {
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k], ecartK = monde.mtEcart[k];
     const solution = monde.solution[k], variation = monde.variation[k];
+    masquerM(monde, org, k, n, nE);   // (lot L11 du J4 : M ne circule que sur les arêtes de D ≥ 100, mineraux.js)
     const sol = monde.reserve[k], richesse = monde.richesse[k], gis = monde.gisement;
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perteK = P.perte[k], perte = perteK * dt;
@@ -557,7 +559,8 @@ function transporterOrganisme(monde, org) {
       // la pompe tire de la réserve au plus ce qu'elle contient : une source fixe, bornée avant la résolution
       const Jmax = (pv > 0 ? pv : 0) * iDt; J = J < Jmax ? J : Jmax;
       // puits d'un cœur (0 hors d'un cœur) : gCoeur·(1 + pCoeur·w_c), si φ_c > φC et hors repu
-      const hh = coeurDe[i], on = (repuH[hh] === 0) & (phr > phiC), hKi = on === 1 ? hKH[hh] : 0;
+      // (décision 52 (c) du directeur, cahier du J4, § 0.6 : un cœur hors de V_M ne prélève pas de M, facteurM, mineraux.js)
+      const hh = coeurDe[i], on = (repuH[hh] === 0) & (phr > phiC), hKi = (on === 1 ? hKH[hh] : 0) * (k === 2 ? T.facteurM[a] : 1);
       dg[a] = Ct + c + aG + kr + hKi; b[a] = Ct * ph + aG * pr + kr * psi + gain * J + hKi * phiC; hK[a] = hKi;
       x0[a] = ph;
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
@@ -689,7 +692,7 @@ function transporterOrganisme(monde, org) {
     let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, extraitG = -0, brDelie = -0;
     // le plafond de la Retenue sur les colonies (J3-05 ; retenue.js) : le facteur de chaque gisement, 1 hors d'une colonie
     // plafonnée (et xa·1 = xa : le tic du J2 est inchangé) ; posé avant l'application, remis à 1 après
-    const fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs);
+    const fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs) | plafonnerCalcite(monde, org, k, n, psit, jxF, fAbs);
     for (let a = 0; a < n; a++) {
       const i = liste[a], s = sK[i], pointe = qP[a], ech = qR[a];
       // les transferts, appliqués (les sorties multipliées par le theta de son corps)
@@ -716,6 +719,7 @@ function transporterOrganisme(monde, org) {
         const xF = xa * jxF[a]; xa = surG ? xF : xa;
         if (fAbs !== null) xa *= fAbs(monde, i);
         xa *= faO[i];   // (la Bouche, lot E4b : absorption × 1,5 ; 1 ailleurs)
+        xa *= k === 2 ? T.facteurM[a] : 1;   // (lot L11 du J4 : M hors de V_M, 0, mineraux.js)
         if (xa > 0) { if (xa > rs) xa = rs; xa *= fR[gis[i]]; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;

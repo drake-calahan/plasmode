@@ -28,6 +28,7 @@ import {
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
+import { objectifActes34Dans, menaceActes34, feuilleOeil } from './ecran-j4.js';   // (lot L11-5 du J4) les renvois de l'acte III
 import {
   JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
@@ -523,6 +524,7 @@ export function marqueurMenace(vue, datees = AUCUNE) {
   const I = epinglesRivales(vue, travailRaid);
   // (fusion d'ui-u1, 129 b) le marqueur du raid porte aussi le mot, le titre et la ligne du panneau Menace d'U1
   for (let k = 0; k < I.n; k++) if (I.lignes[k].genre === GENRES_INTENTION.raid) return marqueurRaid(menaceRaid(I.lignes[k].decompte));
+  { const z = menaceActes34(vue, datees); if (z !== null) return z; }   // (lot L11-5 du J4, après la contre-épreuve : après le raid) Azur dans le noir, ecran-j4.js
   if (!(o.vigilance > 0)) return null;
   const t = menaceVigilance(o.vigilance);
   return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0 };
@@ -712,6 +714,7 @@ function bandeauDans(vue, phase, portrait, b) {
   ec.puces.delie = vue.delieN >= 1 ? DELIE_ETAT(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0) : null;
   b.economie = ec;
   const id = O[OB_ID] | 0, OA = vue.objectifActe, typeActe = OA !== undefined ? OA[OA_TYPE] | 0 : 0;
+  if (objectifActes34Dans(vue, t, b)) return b;   // (lot L11-5 du J4) l'objectif chiffré et le panneau du Noir (type 20), ecran-j4.js
   if (typeActe >= 7 && typeActe <= 12) {
     // (J3, lot I2b, § 5.2) l'objectif abrégé de l'acte II, lu au champ 44 : le titre et l'avancement, le temps restant
     const paire = t.paire;
@@ -1170,6 +1173,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
         const nom = s.ferme ? 'ouvrirSphincter' : 'fermerSphincter';
         decisions.push({ nom, texte: BOUTONS_SITE[nom] });
       }
+      { const f = feuilleOeil(vue, s); if (f !== null) return { ...avec(f.texte, f.decisions), site: s, apercu }; }   // (lot L11-5 du J4) l'organe Œil, ecran-j4.js
       const texte = feuilleOrgane({ vocation: s.vocation, etat: s.etat, construit: s.construit, ferme: s.ferme, apercu });
       return { ...avec(texte, decisions), site: s, apercu };
     }

@@ -26,6 +26,7 @@ import { feuilleDe } from './hud.js';
 import { nomSouche } from './textes/acte1.js';
 import { CLASSES, nomStructure } from './textes/eveil.js';
 import { enScene, STRUCTURES_PUCE_J2 } from './selection.js';
+import { champsActes34 } from './ecran-j4.js';   // (lot L11-5 du J4) les odeurs, natures, sites et l'objectif 20
 
 /** Un cœur est affamé quand sa faim atteint 3 (pouls de suite sous le seuil, § 4.7). */
 export const FAIM_AFFAME = 3;
@@ -118,6 +119,7 @@ export function observer(vue, ecran = {}) {
     ligne: ecran.ligne ?? null,
   };
   if (ecran.j2 === true) { champsJ2(vue, sortie); sortie.acte2 = champsActe2(vue, ecran); }
+  if (ecran.j2 === true) { const a = champsActes34(vue); if (a !== null) sortie.actes34 = a; }   // (lot L11-5 du J4) ce que l'écran des actes III et IV montre en plus (leurs lieux seuls)
   return sortie;
 }
 

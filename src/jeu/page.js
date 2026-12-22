@@ -21,6 +21,7 @@ import {
   LIEUX_ACTE_I, LIEUX_CAMPAGNE, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
   ecrireBlocCampagneII, lireBlocCampagneII, TAILLE_BLOC_CAMPAGNE_II, TAILLE_BLOC_CAMPAGNE_II_V1,
 } from './campagne.js';
+import { LIEUX_SEULS_ACTES_34, rangActes34, adresseActes34, nomDuRang, partieDeSeance } from './campagne-actes34.js';   // (lot L11 du J4, J4-17 ; règle 8 : renvois d'une ligne)
 import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from './fantome.js';
 import {
@@ -35,6 +36,7 @@ import { politiqueDetour, creerMemoireDetour } from '../interface/automates/poli
 import { politiqueContact, creerMemoireContact } from '../interface/automates/politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
 import { politiqueDedale, creerMemoireDedale } from '../interface/automates/politique-dedale.js';
+import { politiqueNoir, creerMemoireNoir } from '../interface/automates/politique-noir.js';   // (lot L11-5 du J4)
 import { deciderExpert, CONSTANTES_EXPERT } from './automates/expert.js';
 
 /** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
@@ -63,7 +65,8 @@ export function ecranDuLieu(lieu) {
   }
   const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
   const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
-  return Object.freeze({ menaces: Object.freeze(menaces), azur });
+  if (azur !== null && Number.isFinite(lieu.vue)) menaces.push(Object.freeze({ genre: 'azur', x: azur.x, y: azur.y }));   // (lot L11-5 du J4) Azur dans le noir (un lieu sombre : le Noir), menace dès le départ
+  return Object.freeze({ menaces: Object.freeze(menaces), azur, sombre: Number.isFinite(lieu && lieu.vue) });   // (lot L11-5) sombre : le lieu a sa vue (le Noir)
 }
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);
@@ -137,6 +140,7 @@ export function refusSauver({ fil = false, j2 = false, rang = 0 } = {}) {
 export function lireAdresse(recherche) {
   const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');
   const banc = q.has('banc'), mesure = q.has('mesure');
+  if (LIEUX_SEULS_ACTES_34.includes(q.get('lieu'))) return adresseActes34(q, lireAdresse);   // (lot L11 du J4) un lieu des actes III et IV lancé seul
   const lieu = q.get('lieu') || null;
   if (lieu !== null && !LIEUX_ECRAN.includes(lieu)) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ECRAN.join(', ')})`);
   const automate = q.get('automate') || 'inerte';
@@ -188,6 +192,7 @@ export function creerSeance({
     if (Number.isInteger(graineSeule) && graineSeule >= 1) { graine = graineSeule; seul = c.rang; }
   } else {
     c = creerCampagne({ graine, lieux, contres });
+    if (lieu !== null && !campagne && LIEUX_SEULS_ACTES_34.includes(lieu)) { c.rang = seul = rangActes34(lieu); lieu = null; }   // (lot L11 du J4) joué seul, rang 10 à 16
     if (lieu !== null && !campagne) {
       const r = LIEUX_ECRAN.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
       if (r < 0) throw new RangeError(`séance : lieu « ${lieu} » inconnu`);
@@ -205,13 +210,13 @@ export function creerSeance({
   const bitsCarte = { bits: null };
 
   function nouvellePartie() {
-    const nom = LIEUX_CAMPAGNE[c.rang], d = lieux[nom];
+    const nom = nomDuRang(c.rang), d = lieux[nom];   // (lot L11 du J4 ; forme d'avant : « LIEUX_CAMPAGNE[c.rang] »)
     if (!d) throw new TypeError(`séance : les données du lieu « ${nom} » manquent`);
     const j = journal !== null ? journal(c.rang) ?? [] : [];
     // (comme partieDuLieu de campagne.js, avec le journal du banc) ; un lieu joué seul : la graine donnée, sans porte
     // (lot I4, décision 116 e) la table des contre-allèles, comme partieDuLieu (J3-26)
     const options = c.rang === seul ? { graine, journal: j } : { graine: graineDuLieu(c.graine, c.rang), porte: c.porte, journal: j, contres: c.contres ?? null };
-    P = creerPartie(d, options); J = null; F = null; H = null; carte = null;
+    P = partieDeSeance(d, options, c.rang === seul, c.contres ?? null); J = null; F = null; H = null; carte = null;
     stats.fantome.statut = 'aucun'; stats.carte.carte = -1; stats.carte.fini = false;
   }
   if (partie !== null) P = partie; else nouvellePartie();
@@ -438,6 +443,7 @@ function politiqueDe(nom, options) {
     case 'lampe': { const m = creerMemoireLampe(options); return (vue, d, s) => politiqueLampe(vue, d, s, m); }
     // (lot I5-dédale) le Scripté du Dédale (lot L2 ; tools/automates/scriptes.mjs le joue de même)
     case 'dedale': { const m = creerMemoireDedale(options); return (vue, d, s) => politiqueDedale(vue, d, s, m); }
+    case 'noir': { const m = creerMemoireNoir(options); return (vue, d, s) => politiqueNoir(vue, d, s, m); }   // (lot L11-5 du J4) le Scripté du Noir
     default: throw new RangeError(`conseil : Scripté inconnu « ${nom} »`);
   }
 }

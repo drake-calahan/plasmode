@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import * as F from '../src/logique/trame-format.js';
 import { TYPES } from '../src/logique/structures/types.js';
 import { DEBORDEMENTS as DEBORDEMENTS_STRUCTURES } from '../src/logique/structures/etat.js';
+// (lot K4 du J4 : les codes de la plage du J4 sont lus à part, tests/j4-plages.test.mjs)
+import { sansCodesJ4 } from './aides/plages-j4.mjs';
 
 // Extrait du tableau du § 3.5 : numéro, champ, puis les colonnes Type, Taille (octets) et Décalage, telles qu'écrites.
 // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) : les lignes 14 à 19 portent l'errata de la décision ; forme d'avant, telle qu'écrite au § 3.5 du J1 : « | 14 | Objectif | Int32 × 4 | 16 | 1 740 + 55N | », « | 15 | Structures visibles | Int32 × 5 | 1 280 | 1 756 + 55N | », « | 16 | Tronçons épais | Float32 × 6 | 6 144 | 3 036 + 55N | », « | 17 | Événements du tic | Int32 × 4 | 512 | 9 180 + 55N | », « | 18 | Lignes du bilan | Float32 × 24 | 96 | 9 692 + 55N | », « | 19 | Concentration | Float32 | 4·N | 9 788 + 55N | »
@@ -82,13 +84,21 @@ function comparer(lignes, W, H, titres) {
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.ok(n === 19 || n === 35 || n === 38 || n === 45, …) ; assert.equal(d.champs.length, 45) » et, pour
   // 45 lignes, « assert.equal(fin, d.taille, `… : la trame finit avec le champ 45`) » ; 45 lignes finissent désormais à
   // 78·N + 17 412, où commence le champ 46
-  assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45 ou 46 (acte II), pas ${n}`);
-  assert.equal(d.champs.length, 46);
+  // refondu au lot K4 du J4 (cahier du J4, § 3.2, Divergence A-3 ; décision ouverte 1 adoptée au § 0.5 : des trous permis dans la numérotation des champs, chaque numéro unique, au-delà du champ 46 la plage de j3, 47 à 59, ou celle du J4, 60 à 89 ; la taille de la trame entière est tenue par tests/j4-trame.test.mjs, les codes de la plage du J4 par tests/j4-plages.test.mjs) ; forme d'avant (61ab479, l. 85 et 86) : « assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45 ou 46 (acte II), pas ${n}`); assert.equal(d.champs.length, 46); »
+  assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n >= 46, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45 ou 46 (acte II), ou plus (champs de j3 et du J4), pas ${n}`);
+  assert.ok(d.champs.length >= 46 && n <= d.champs.length, `la disposition a ${d.champs.length} champs`);
+  assert.deepEqual(d.champs.slice(0, 46).map(c => c.numero), Array.from({ length: 46 }, (_, k) => k + 1), 'les champs 1 à 46 se suivent');
+  for (let k = 46; k < d.champs.length; k++) {
+    const m = d.champs[k].numero;
+    assert.ok(m > d.champs[k - 1].numero, `champ ${m} : numéros croissants, sans doublon`);
+    assert.ok((m >= 47 && m <= 59) || (m >= 60 && m <= 89), `champ ${m} : hors des plages de j3 (47 à 59) et du J4 (60 à 89)`);
+  }
   let fin = 0;
   for (let k = 0; k < n; k++) {
     const l = lignes[k], c = d.champs[k], nom = `champ ${k + 1} (${l.champ}), maille ${W} × ${H}`;
-    assert.equal(l.numero, k + 1, `${nom} : numéro`);
-    assert.equal(c.numero, k + 1, `${nom} : numéro`);
+    // (refondu au lot K4 du J4 (cahier du J4, § 3.2, Divergence A-3 ; décision ouverte 1 adoptée au § 0.5 : des trous permis dans la numérotation des champs, chaque numéro unique, au-delà du champ 46 la plage de j3, 47 à 59, ou celle du J4, 60 à 89 ; la taille de la trame entière est tenue par tests/j4-trame.test.mjs, les codes de la plage du J4 par tests/j4-plages.test.mjs) ; forme d'avant (61ab479, l. 90 et 91) : « assert.equal(l.numero, k + 1, `${nom} : numéro`); assert.equal(c.numero, k + 1, `${nom} : numéro`); »)
+    assert.equal(l.numero, k < 46 ? k + 1 : c.numero, `${nom} : numéro`);
+    assert.equal(c.numero, k < 46 ? k + 1 : c.numero, `${nom} : numéro`);
     if (titres) assert.equal(c.titre, l.champ, `${nom} : titre`);
     assert.equal(c.decalage, l.decalage[0] + l.decalage[1] * N, `${nom} : décalage`);
     assert.equal(c.longueur, l.taille[0] + l.taille[1] * N, `${nom} : taille`);
@@ -114,7 +124,9 @@ function comparer(lignes, W, H, titres) {
   else if (n === 38) assert.equal(fin, 14972 + 76 * N, `maille ${W} × ${H} : les 38 champs finissent à 76·N + 14 972, où commence le champ 39`);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « else if (n === 45) assert.equal(fin, 17412 + 78 * N, `maille ${W} × ${H} : les 45 champs finissent à 78·N + 17 412, où commence le champ 46`); »
   else if (n === 45) assert.equal(fin, 17420 + 78 * N, `maille ${W} × ${H} : les 45 champs finissent à 78·N + 17 420, où commence le champ 46`);
-  else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 46`);
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2, Divergence A-3 ; décision ouverte 1 adoptée au § 0.5 : des trous permis dans la numérotation des champs, chaque numéro unique, au-delà du champ 46 la plage de j3, 47 à 59, ou celle du J4, 60 à 89 ; la taille de la trame entière est tenue par tests/j4-trame.test.mjs, les codes de la plage du J4 par tests/j4-plages.test.mjs) ; forme d'avant (61ab479, l. 119) : « else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 46`); »)
+  else if (n === 46) assert.equal(fin, 17432 + 78 * N, `maille ${W} × ${H} : les 46 champs finissent à 78·N + 17 432, où commence le champ suivant`);
+  if (n === d.champs.length) assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec son dernier champ`);
 }
 
 const MAILLES = [[2, 2], [4, 6], [104, 104], [120, 90], [118, 118], [2, 1000], [1000, 2]];
@@ -141,7 +153,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[45].decalage, 78 * N + 17412, `maille ${W} × ${H} : le champ 46 commence à 78·N + 17 412 (92 e)`); »
     assert.equal(d.champs[45].decalage, 78 * N + 17420, `maille ${W} × ${H} : le champ 46 commence à 78·N + 17 420 (92 e)`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `maille ${W} × ${H} : 78·N + 17 424 octets`); »
-    assert.equal(d.taille, 78 * N + 17432, `maille ${W} × ${H} : 78·N + 17 432 octets`);
+    // (refondu au lot K4 du J4 (cahier du J4, § 3.2, Divergence A-3 ; décision ouverte 1 adoptée au § 0.5 : des trous permis dans la numérotation des champs, chaque numéro unique, au-delà du champ 46 la plage de j3, 47 à 59, ou celle du J4, 60 à 89 ; la taille de la trame entière est tenue par tests/j4-trame.test.mjs, les codes de la plage du J4 par tests/j4-plages.test.mjs) ; forme d'avant (61ab479, l. 149) : « assert.equal(d.taille, 78 * N + 17432, `maille ${W} × ${H} : 78·N + 17 432 octets`); »)
+    assert.equal(d.champs[45].decalage + d.champs[45].longueur, 78 * N + 17432, `maille ${W} × ${H} : les champs 1 à 46 font 78·N + 17 432 octets`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2'); »
@@ -150,7 +163,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 836980, 'Éveil : 836 980 octets') »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861060, 'Éveil : 861 060 octets') »
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861072, 'Éveil : 861 072 octets'); »
-  assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets');
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2, Divergence A-3 ; décision ouverte 1 adoptée au § 0.5 : des trous permis dans la numérotation des champs, chaque numéro unique, au-delà du champ 46 la plage de j3, 47 à 59, ou celle du J4, 60 à 89 ; la taille de la trame entière est tenue par tests/j4-trame.test.mjs, les codes de la plage du J4 par tests/j4-plages.test.mjs) ; forme d'avant (61ab479, l. 157) : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets'); »)
+  { const c46 = F.disposition(104, 104).champs[45]; assert.equal(c46.decalage + c46.longueur, 861080, 'Éveil : 861 080 octets pour les champs 1 à 46'); }
   // La lecture du tableau elle-même : une expression mal écrite est refusée, pas lue de travers.
   assert.deepEqual(expression('1 236 + 55N'), [1236, 55]);
   assert.deepEqual(expression('N'), [0, 1]);
@@ -184,12 +198,16 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : la liste close sur apercuActe
     autodigestion: ['Float32', 1, 3],
   };
-  assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2, Divergence A-3 ; décision ouverte 1 adoptée au § 0.5 : des trous permis dans la numérotation des champs, chaque numéro unique, au-delà du champ 46 la plage de j3, 47 à 59, ou celle du J4, 60 à 89 ; la taille de la trame entière est tenue par tests/j4-trame.test.mjs, les codes de la plage du J4 par tests/j4-plages.test.mjs) ; forme d'avant (61ab479, l. 193) : « assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame'); » ; les parties des champs d'après le 46 viennent ensuite)
+  const nAttendu = Object.keys(attendu).length;
+  assert.deepEqual(Object.keys(d.parties).slice(0, nAttendu), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
+  assert.deepEqual(Object.keys(d.parties).slice(nAttendu), d.champs.slice(46).flatMap(c => c.parties.map(p => p.nom)), 'puis celles des champs d\'après le 46');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
     const p = d.parties[nom];
     assert.equal(p.nom, nom); assert.equal(p.type, type, nom); assert.equal(p.lignes, lignes, nom); assert.equal(p.largeur, largeur, nom);
   }
-  assert.deepEqual(d.champs.map(c => c.nom), ['entete', 'cellules', 'proprio', 'structure', 'veines', 'penombre', 'gisements',
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2, Divergence A-3 ; décision ouverte 1 adoptée au § 0.5 : des trous permis dans la numérotation des champs, chaque numéro unique, au-delà du champ 46 la plage de j3, 47 à 59, ou celle du J4, 60 à 89 ; la taille de la trame entière est tenue par tests/j4-trame.test.mjs, les codes de la plage du J4 par tests/j4-plages.test.mjs) ; forme d'avant (61ab479, l. 198) : « assert.deepEqual(d.champs.map(c => c.nom), ['entete', … » ; seuls les 46 premiers champs sont nommés ici)
+  assert.deepEqual(d.champs.slice(0, 46).map(c => c.nom), ['entete', 'cellules', 'proprio', 'structure', 'veines', 'penombre', 'gisements',
     'taches', 'epingles', 'jetons', 'coeurs', 'bilan', 'delie', 'objectif', 'structures', 'troncons', 'evenements', 'lignes', 'phi',
     // refondu au J2 : les champs 20 à 35
     'territoire', 'contact', 'fantome', 'souches', 'intentionsAutres', 'feuilles', 'observateur', 'poussees', 'mercisCicatrices',
@@ -275,7 +293,8 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49 }) ; assert.deepEqual([...F.NOMS_EVENEMENTS], [null,
   // ...ev, 'typeEnAttente', 'lysat', ...new Array(48 - 39).fill(null), 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »
   const e4 = ['siteNe', 'siteMur', 'voeu', 'organeActif', 'organeEtiole', 'sphincter'];
-  assert.deepEqual(F.EVENEMENTS, { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59, lysat: 39, typeEnAttente: 38,
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2 et § 3.4 ; décision ouverte 1 adoptée au § 0.5 : les codes du J4 entrent dans leur plage, et sont lus par tests/j4-plages.test.mjs ; ici, les tables sans eux, sansCodesJ4) ; forme d'avant (61ab479, l. 268) : « assert.deepEqual(F.EVENEMENTS, { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59, … piochePassee: 58 }); »)
+  assert.deepEqual(sansCodesJ4(F.EVENEMENTS, 'EVENEMENTS'), { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59, lysat: 39, typeEnAttente: 38,
     ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49, frontCommun: 48, trocPropose: 42, troc: 43, tribut: 44, pacte: 45, pacteRompu: 46,
     fusion: 47, raidAnnonce: 40, raidFini: 41, piochePassee: 58 });
   // (refondu au lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 ; forme d'avant : la table sans eux, et
@@ -288,16 +307,19 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // « fusion: 47 », et « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', null, null, 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
   // (refondu au lot E3b du J3, partie 3 § 2.5 et § 5, décision 120 g : piochePassee 58 ; forme d'avant : la table close sur
   // « raidFini: 41 », et « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
-  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede']);
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2 et § 3.4 ; décision ouverte 1 adoptée au § 0.5 : les codes du J4 entrent dans leur plage, et sont lus par tests/j4-plages.test.mjs ; ici, les tables sans eux, sansCodesJ4) ; forme d'avant (61ab479, l. 281) : « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', … 'coeurSuccede']); » ; les codes 60 et plus sont aux plages de j3 et du J4)
+  assert.deepEqual([...F.NOMS_EVENEMENTS].slice(0, 60), [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede']);
   // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1 ; refondu au lot C2 du J3 (§ 3.2) :
   // `retenue` 14 (forme d'avant : la même table close sur pioche: 13)
   // ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18 (forme d'avant : la même table close sur retenue: 14)
   // ; refondu au lot R6 du J3 (§ 3.2) : accepter 15 (forme d'avant : la même table sans accepter: 15)
-  assert.deepEqual(F.COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7, rendre: 8, pousser: 9,
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2 et § 3.4 ; décision ouverte 1 adoptée au § 0.5 : les codes du J4 entrent dans leur plage, et sont lus par tests/j4-plages.test.mjs ; ici, les tables sans eux, sansCodesJ4) ; forme d'avant (61ab479, l. 286) : « assert.deepEqual(F.COMMANDES, { appeler: 1, … ouvrir: 18 }); »)
+  assert.deepEqual(sansCodesJ4(F.COMMANDES, 'COMMANDES'), { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7, rendre: 8, pousser: 9,
     mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, accepter: 15, vouer: 16, fermer: 17, ouvrir: 18 });
   // refondu au lot E2 du J3 (§ 3.2 du cahier du J3 : raisons 29 greffeExclue et 30 alleleNonAcquis de la partie 3 ; les
   // raisons 21 à 28 de la partie 2 viennent avec leurs lots) ; forme d'avant : la même table close sur expressionEnAttente: 20
-  assert.deepEqual(F.RAISONS, { notionFermee: 1, aucunJeton: 2, coeur: 3, commandeInconnue: 4, invalide: 5, verrou: 6,
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2 et § 3.4 ; décision ouverte 1 adoptée au § 0.5 : les codes du J4 entrent dans leur plage, et sont lus par tests/j4-plages.test.mjs ; ici, les tables sans eux, sansCodesJ4) ; forme d'avant (61ab479, l. 290) : « assert.deepEqual(F.RAISONS, { notionFermee: 1, … fusionDejaFaite: 27 }); »)
+  assert.deepEqual(sansCodesJ4(F.RAISONS, 'RAISONS'), { notionFermee: 1, aucunJeton: 2, coeur: 3, commandeInconnue: 4, invalide: 5, verrou: 6,
     epingleInconnue: 7, organismeInconnu: 8, organismeMort: 9, horsDePortee: 10, horsTerritoire: 11, lieuGagne: 12, exclu: 13,
     pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20,
     greffeExclue: 29, alleleNonAcquis: 30, sitePasMur: 31,
@@ -317,12 +339,14 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // refondu au J2 (§ 3.6) : lieuPerdu gagne la cause 4, objectif manqué
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.CAUSES_PERTE, { finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3, objectifManque: 4 }))
-  assert.deepEqual(F.CAUSES_PERTE, { finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3, objectifManque: 4, stockInsuffisant: 5, colonieSousSeuil: 6, fievreAuCoeur: 7, coeurDepartMort: 8, revenuEffondre: 9 });
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2 et § 3.4 ; décision ouverte 1 adoptée au § 0.5 : les codes du J4 entrent dans leur plage, et sont lus par tests/j4-plages.test.mjs ; ici, les tables sans eux, sansCodesJ4) ; forme d'avant (61ab479, l. 310) : « assert.deepEqual(F.CAUSES_PERTE, { finDatee: 1, … revenuEffondre: 9 }); »)
+  assert.deepEqual(sansCodesJ4(F.CAUSES_PERTE, 'CAUSES_PERTE'), { finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3, objectifManque: 4, stockInsuffisant: 5, colonieSousSeuil: 6, fievreAuCoeur: 7, coeurDepartMort: 8, revenuEffondre: 9 });
   assert.deepEqual(F.CAUSES_DEPLACEMENT, { faim: 1, commande: 2, refuge: 3, morceau: 4 });
   // refondu au J2 (§ 3.5) : identifiants 2 relie, 3 rivale, 4 tenir, 5 ouvrage
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))
-  assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
+  // (refondu au lot K4 du J4 (cahier du J4, § 3.2 et § 3.4 ; décision ouverte 1 adoptée au § 0.5 : les codes du J4 entrent dans leur plage, et sont lus par tests/j4-plages.test.mjs ; ici, les tables sans eux, sansCodesJ4) ; forme d'avant (61ab479, l. 315) : « assert.deepEqual(F.OBJECTIFS, { flocons: 1, … revenu: 12 }); »)
+  assert.deepEqual(sansCodesJ4(F.OBJECTIFS, 'OBJECTIFS'), { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
   // Chaque table a sa table inverse (code → nom, null aux codes libres), et aucune ne se modifie.
   for (const [table, noms] of [[F.EVENEMENTS, F.NOMS_EVENEMENTS], [F.COMMANDES, F.NOMS_COMMANDES], [F.RAISONS, F.NOMS_RAISONS],
     [F.GENRES, F.NOMS_GENRES], [F.DEBORDEMENTS, F.NOMS_DEBORDEMENTS], [F.TYPES_EPINGLE, F.NOMS_TYPES_EPINGLE],

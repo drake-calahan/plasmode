@@ -3,7 +3,7 @@
 // dépôt par les décisions 78 (f) et 86 (j).
 //
 // Ce qu'elle mesure, par graine, sur la partie du Scripté complet du Dédale (jouerScripte, sans écran) : les sites mûrs du
-// joueur (événements siteMur, org 1) — leur nombre, le tic du premier, les cartes offertes (a2 = c1 + 8·c2 + 64·c3, lues
+// joueur (événements siteMur, org 1) — leur nombre, le tic du premier, les cartes offertes (a2 = c1 + 16·c2 + 256·c3 depuis le lot L11 du J4, c1 + 8·c2 + 64·c3 avant ; lues
 // par cartesSiteMur du carnet) et celles dont la notion est ouverte au Dédale (notions et aides de dedale.json) ; les
 // commandes du journal de la partie qui sont les gestes de ces deux aides : vouer, et appeler { typeAppel: 'soin' } ;
 // enfin si le conseil dedale.siteMur sortirait (le premier site mûr du joueur dont une carte est ouverte, 119 b).

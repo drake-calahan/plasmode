@@ -52,7 +52,7 @@ function photo(monde) {
     tic: monde.tic, acte: monde.etat.acte | 0,
     phi: cK('phi'), provision: cK('provision'), chantier: cK('chantier'), reserve: cK('reserve'), richesse: cK('richesse'),
     m: c(monde.m), vol: c(monde.vol), cible: c(monde.cible), front: c(monde.front), tFeu: c(monde.tFeu), score: c(monde.score),
-    dirige: c(monde.dirige), elu: c(monde.elu), tDelie: c(monde.tDelie), gisement: c(monde.gisement), proprio: c(monde.proprio), corps: c(monde.corps),
+    dirige: c(monde.dirige), elu: c(monde.elu), tDelie: c(monde.tDelie), gisement: c(monde.gisement), proprio: c(monde.proprio), corps: c(monde.corps), D: c(monde.D),
     orgs: monde.organismes.slice(1).map(o => ({
       id: o.id, n: o.n, liste: Int32Array.from(o.liste.subarray(0, o.n)), smax: o.etat.smax, phiMoy: o.etat.phiMoy,
       cumul: Object.fromEntries(Object.entries(o.etat.cumul).map(([nom, v]) => [nom, v.slice()])),
@@ -187,6 +187,34 @@ function recalculer(av, monde, org) {
     }
     nCorps++;
   }
+  // M (k = 2 quand K ≥ 3 ; cahier du J4, § 3.8.1) : seuls les pas ouverts dont l'arête a D ≥ 100 le portent ; les corps de M
+  // sont les composantes par ces pas, et une cellule sans aucun de ces pas (hors de V_M) n'en absorbe pas. (Refondu au lot
+  // L11 du J4, tâche 1a, commit 791f26e ; forme d'avant : les mêmes corps du tic pour chaque nutriment, et l'absorption sans
+  // V_M, soit, à 67f6812 (inchangé jusqu'à c757ab7), l. 205, 230, 233, 240, 249 et 256 :
+  //     const attC = new Float64Array(nCorps), proC = new Float64Array(nCorps), capC = new Float64Array(nCorps);
+  //       attC[corpsDe[a]] += Cm * ph - brule - epais - pointe - ech + gain * Jd - up;
+  //       S[a] = Cm * phs; provisoire += S[a]; sC += Cm; proC[corpsDe[a]] += S[a]; capC[corpsDe[a]] += Cm;
+  //     for (let a = 0; a < n; a++) if (!(proC[corpsDe[a]] > 0)) S[a] = C[a];
+  //       const rs = av.tDelie[i] >= 0 ? 0 : sol[i];
+  //       let st = S[a] * facteurC[corpsDe[a]];
+  // et, l. 55, la photo sans D (« corps: c(monde.corps), » en fin de ligne). Citation complétée après la contre-épreuve,
+  // contre-l11-1a.md, m6.)
+  const areteDe = (i, d) => (d & 1 ? 4 * (i + monde.voisin[d]) : 4 * i) + (d >> 1);
+  const corpsM = new Int32Array(n).fill(-1), dansVM = new Uint8Array(n); let nCorpsM = 0;
+  for (let a0 = 0; a0 < n; a0++) {
+    if (corpsM[a0] >= 0) continue;
+    const pile = [a0]; corpsM[a0] = nCorpsM;
+    while (pile.length) {
+      const a = pile.pop(), i = liste[a];
+      for (let d = 0; d < 8; d++) {
+        const j = i + monde.voisin[d], b = posA.get(j);
+        if (b === undefined || !pasOuvert(monde, av.proprio, i, d, org.id) || !(av.D[areteDe(i, d)] >= 100)) continue;
+        dansVM[a] = 1; dansVM[b] = 1;
+        if (corpsM[b] < 0) { corpsM[b] = nCorpsM; pile.push(b); }
+      }
+    }
+    nCorpsM++;
+  }
   const r = { phi: [], provision: [], chantier: [], reserve: [], s: [], lignes: [], tresor: coeurs.map(() => new Float64Array(K)), coeur: new Float64Array(K), E: [] };
   const gain = 1 - P.coutPompe, iTauM = 1 / P.tauTissu;
   for (let k = 0; k < K; k++) {
@@ -202,7 +230,8 @@ function recalculer(av, monde, org) {
     });
     const phiE = monde.solution[k], C = new Float64Array(n), S = new Float64Array(n), q = [];
     let attendu = 0, base = 0, sorties = 0, provisoire = 0, sC = 0;
-    const attC = new Float64Array(nCorps), proC = new Float64Array(nCorps), capC = new Float64Array(nCorps);
+    const estM = k === 2 && K >= 3, cD = estM ? corpsM : corpsDe, nC = estM ? nCorpsM : nCorps;
+    const attC = new Float64Array(nC), proC = new Float64Array(nC), capC = new Float64Array(nC);
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = av.m[i], vi = av.vol[i], Cm = cap * mi + capV * vi; C[a] = Cm;
       const ph = phiK[i], phr = ph > 0 ? ph : 0, chan = av.chantier[k][i], pv = av.provision[k][i];
@@ -218,7 +247,9 @@ function recalculer(av, monde, org) {
       // retenue du Lobe : trésor à 0,9 du plafond, hors famine (s ≥ sFaim), la réserve ne rend rien (φ < ψ)
       if (retientH[dansLobe] === 1 && phr * ik >= P.sFaim && phr < psi) { kr = 0; COUVERTURE.retenue++; }
       J = Math.min(J, (pv > 0 ? pv : 0) * iDt);
-      const hh = coeurDe.get(i) || 0, hK = repuH[hh] === 0 && phr > phiC ? hKH[hh] : 0;
+      // (refondu au lot L11 du J4, tâche 1b, décision 52 (c) du directeur, cahier du J4, § 0.6 : un cœur hors de V_M ne
+      // prélève pas de M ; forme d'avant, à 9e72a90, l. 250 : « const hh = coeurDe.get(i) || 0, hK = repuH[hh] === 0 && phr > phiC ? hKH[hh] : 0; »)
+      const hh = coeurDe.get(i) || 0, hK = (repuH[hh] === 0 && phr > phiC ? hKH[hh] : 0) * (estM && dansVM[a] === 0 ? 0 : 1);
       // les transferts, tirés de φ* (un terme borné retenu par le solveur est retrouvé par sa borne)
       const phn = phiE[i], phs = phn > 0 ? phn : 0, s = phs * ik;
       const brule = d0 * s * dt, epais = dT * s * dt;
@@ -227,17 +258,17 @@ function recalculer(av, monde, org) {
       const linC = hK * (phs - phiC) * dt, up = hK > 0 ? (linC > 0 ? linC : 0) : 0;
       const netC = epais + pointe;
       attendu += Cm * ph - brule - epais - pointe - ech + gain * Jd - up;
-      attC[corpsDe[a]] += Cm * ph - brule - epais - pointe - ech + gain * Jd - up;
+      attC[cD[a]] += Cm * ph - brule - epais - pointe - ech + gain * Jd - up;
       base += Cm * ph + (-netC > 0 ? -netC : 0) + (-ech > 0 ? -ech : 0) + gain * Jd;
       sorties += brule + (netC > 0 ? netC : 0) + (ech > 0 ? ech : 0) + up;
-      S[a] = Cm * phs; provisoire += S[a]; sC += Cm; proC[corpsDe[a]] += S[a]; capC[corpsDe[a]] += Cm;
+      S[a] = Cm * phs; provisoire += S[a]; sC += Cm; proC[cD[a]] += S[a]; capC[cD[a]] += Cm;
       q.push({ i, s, brule, epais, pointe, ech, Jd, up, hh, psi, pv, chan });
     }
     assert.ok(!(sorties > base), 'solveur convergé : aucune sortie réduite (theta = 1)');
     const sigma = provisoire;
     r.E.push(attendu - sigma);
     // chaque corps reçoit la correction de son propre écart (Ma du corps / Σσ du corps ; selon les capacités si Σσ = 0)
-    for (let a = 0; a < n; a++) if (!(proC[corpsDe[a]] > 0)) S[a] = C[a];
+    for (let a = 0; a < n; a++) if (!(proC[cD[a]] > 0)) S[a] = C[a];
     const facteurC = Array.from(attC, (att, c) => att < 0 ? 0 : att / (proC[c] > 0 ? proC[c] : capC[c]));
     const phiN = Float64Array.from(phiK), provN = Float64Array.from(av.provision[k]), chanN = Float64Array.from(av.chantier[k]), sK = new Float64Array(monde.N);
     let L2 = 0, L3 = 0, per5 = 0, extrait = 0, extraitG = 0;
@@ -246,14 +277,14 @@ function recalculer(av, monde, org) {
       sK[i] = s; chanN[i] = q[a].chan + epais + pointe;
       let pv = q[a].pv + ech - Jd;
       // une cellule d'un corps délié n'absorbe pas (arbitrage 1 a du directeur sur la correction du lot A)
-      const rs = av.tDelie[i] >= 0 ? 0 : sol[i];
+      const rs = av.tDelie[i] >= 0 || (estM && dansVM[a] === 0) ? 0 : sol[i];
       if (rs > 0) {
         const ri = av.richesse[k][i];
         let xa = ri > 0 ? P.absorption * dt * (1 - psi / ri) : 0;
         if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; if (av.gisement[i] !== 0) extraitG += xa; }
       }
       provN[i] = pv;
-      let st = S[a] * facteurC[corpsDe[a]];
+      let st = S[a] * facteurC[cD[a]];
       if (perte > 0) { const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0; st -= ps; per5 += ps + pp; provN[i] = pv - pp; }
       phiN[i] = st / C[a];
       L2 += brule; L3 += Jd - gain * Jd;

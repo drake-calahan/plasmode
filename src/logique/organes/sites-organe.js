@@ -20,6 +20,7 @@ import { TYPE_SOIN } from '../intention.js';
 import { TYPES } from '../structures/types.js';
 import { NF, E_NPISTES, P_TYPE, P_NUM, P_T0, P_CONFIRME, P_LATENT, P_ETEINTE, P_DEB, P_N, P_A } from '../structures/etat.js';
 import { FACTEUR_FERME, FACTEUR_OUVERT, FU_CITERNE, FU_BOUCHE, ABSORPTION_BOUCHE, PAROI_BOUCHE } from './organes.js';
+import { coderCartesSiteMur } from '../trame-format.js';
 
 /** Sites par organisme, cellules d'empreinte gardées par site. */
 export const SITES_MAX = 32, CELLULES_SITE = 128;
@@ -265,7 +266,7 @@ function majGerme(monde, org, s, ouvertes, aPistes) {
   for (let k = 0; k < 3; k++) { S[b + S_CARTE + k] = k < n ? T.cartes[k] : 0; S[b + S_SCORE_CARTE + k] = k < n ? T.valeurs[k] : 0; }
   S[b + S_DRAPEAUX] = n === 3 ? S[b + S_DRAPEAUX] | DR_TROISIEME : S[b + S_DRAPEAUX] & ~DR_TROISIEME;
   if (etait !== MUR && m >= MATURITE_MUR) {
-    publier(monde, 'siteMur', { org: org.id, site: s, cartes: S[b + S_CARTE] + 8 * S[b + S_CARTE + 1] + 64 * S[b + S_CARTE + 2] });
+    publier(monde, 'siteMur', { org: org.id, site: s, cartes: coderCartesSiteMur(S[b + S_CARTE], S[b + S_CARTE + 1], S[b + S_CARTE + 2]) });
   }
 }
 

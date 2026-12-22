@@ -155,9 +155,12 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   assert.deepEqual(carnet([murDe(0, 1), murDe(1, 1)], OUVERTES), ['dedale.siteMur'], 'une fois');
   assert.deepEqual(carnet([murDe(0, 2)], OUVERTES), [], 'un site mûr qui n\'est pas du joueur');
   assert.deepEqual(carnet([murDe(0, 1)], []), [], 'Citerne offerte, sa notion fermée : pas de conseil');
-  assert.deepEqual(carnet([murDe(0, 1, 4 + 8 * 5 + 64 * 6)], OUVERTES), [], 'Bouche, Jardin et Enclos offertes : aucune notion ouverte au Dédale');
-  assert.deepEqual(carnet([murDe(0, 1, 4 + 8 * 3)], ['relais']), ['dedale.siteMur'], 'la seconde carte (Relais) ouverte');
-  assert.deepEqual(carnet([murDe(0, 1, 5 + 64 * 2)], ['sphincter']), ['dedale.siteMur'], 'la troisième carte (Sphincter) ouverte');
+  // refondu au lot L11 du J4 (tâche 1a ; décision 2 du cahier du J4 : siteMur en base 16, a2 = c1 + 16·c2 + 256·c3) ; forme d'avant : « assert.deepEqual(carnet([murDe(0, 1, 4 + 8 * 5 + 64 * 6)], OUVERTES), [], 'Bouche, Jardin et Enclos offertes : aucune notion ouverte au Dédale'); »
+  assert.deepEqual(carnet([murDe(0, 1, 4 + 16 * 5 + 256 * 6)], OUVERTES), [], 'Bouche, Jardin et Enclos offertes : aucune notion ouverte au Dédale');
+  // refondu au lot L11 du J4 (tâche 1a ; décision 2 du cahier du J4 : siteMur en base 16, a2 = c1 + 16·c2 + 256·c3) ; forme d'avant : « assert.deepEqual(carnet([murDe(0, 1, 4 + 8 * 3)], ['relais']), ['dedale.siteMur'], 'la seconde carte (Relais) ouverte'); »
+  assert.deepEqual(carnet([murDe(0, 1, 4 + 16 * 3)], ['relais']), ['dedale.siteMur'], 'la seconde carte (Relais) ouverte');
+  // refondu au lot L11 du J4 (tâche 1a ; décision 2 du cahier du J4 : siteMur en base 16, a2 = c1 + 16·c2 + 256·c3) ; forme d'avant : « assert.deepEqual(carnet([murDe(0, 1, 5 + 64 * 2)], ['sphincter']), ['dedale.siteMur'], 'la troisième carte (Sphincter) ouverte'); »
+  assert.deepEqual(carnet([murDe(0, 1, 5 + 256 * 2)], ['sphincter']), ['dedale.siteMur'], 'la troisième carte (Sphincter) ouverte');
   assert.deepEqual(carnet([murDe(0, 1, 2)], ['citerne', 'relais']), [], 'Sphincter seule offerte, sa notion fermée');
   assert.deepEqual(carnet([murDe(0, 1, 4), murDe(1, 1, 1)], ['citerne']), ['dedale.siteMur'], 'un premier site sans carte ouverte, puis un second avec');
   // (reprise D2) la page du jour 13 : ouverte par un cul-de-sac atteint (b2 ou b1), au temps de sa trame ; ni par G3, ni sans

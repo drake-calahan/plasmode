@@ -40,6 +40,9 @@ import {
 } from './partie.js';
 import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, chargerContres, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, sauvegardeLieu, refusSauver, ecranDuLieu } from './page.js';
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
+import { LIEUX_SEULS_ACTES_34, nomDuRang, RANG_ACTE_III } from './campagne-actes34.js';   // (lot L11 du J4, tâche 5) Le noir lancé seul à l'écran
+import { creerRencontresJ4 } from '../interface/rencontres-j4.js';   // (lot L11-5 du J4) les bulles de l'acte III
+import { creerPolitiqueEcran } from '../interface/automates/politiques-ecran.js';   // (lot L11-5 du J4) la politique à l'écran du Noir
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerRencontres } from '../interface/rencontres.js';
@@ -146,7 +149,7 @@ function creerSerie(taille = 1 << 14) {
 
 // (J2) les données des quatre lieux de l'acte I ; (lot I5-dédale) et des lieux de l'acte II livrés à l'écran (Le dédale)
 async function chargerLieux() {
-  const l = await Promise.all([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II].map(async nom => {
+  const l = await Promise.all([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II, ...LIEUX_SEULS_ACTES_34].map(async nom => {
     const r = await fetch(new URL(`../logique/lieux/${nom}.json`, import.meta.url));
     if (!r.ok) throw new Error(`lieu « ${nom} » introuvable (${r.status})`);
     return [nom, await r.json()];
@@ -222,11 +225,11 @@ async function demarrer() {
     seance = creerSeance({ lieux, graine: adresse.graine, campagne: adresse.campagne, lieu: adresse.lieu, titre: CARTES, fantome: adresse.fantome,
       journal: journalDu(adresse.lieu ? LIEUX_CAMPAGNE.indexOf(adresse.lieu) : 0), contres });
   }
-  const lieu = J2 ? lieux[LIEUX_CAMPAGNE[seance.rang()]] : null, rangJ2 = J2 ? seance.rang() : -1;
+  const lieu = J2 ? lieux[nomDuRang(seance.rang())] : null, rangJ2 = J2 ? seance.rang() : -1;
   // (lot I5-dédale) un lieu de l'acte II : pas de sauvegarde périodique, ni à l'entrée, ni à la page cachée (Choix C5 : le
   // conteneur de l'acte II et la reprise sont de J3-99, avec I5-etau ; la sauvegarde du J2 n'en relit pas le rang) ; la règle
   // est celle de page.js (sauvegardeLieu, essayée sous Node : reprise après la contre-épreuve, m1)
-  const acteII = J2 && rangJ2 >= LIEUX_ACTE_I.length;
+  const acteII = J2 && rangJ2 >= LIEUX_ACTE_I.length && rangJ2 < RANG_ACTE_III;   // (lot L11-5 du J4) l'acte III a la disposition U1, les bulles et le lieu à l'écran
   const sauveLieu = !J2 || sauvegardeLieu(rangJ2), sauverLieu = sauverPeriodique && sauveLieu;
   // (J2) les notions du lieu : au contrôle du J2 dès Le détour ; Éveil garde la table du J1 (§ 1 : rien ne change)
   const notions = J2 && rangJ2 > 0 ? [...lieu.notions, ...(lieu.aides || [])] : null;
@@ -306,14 +309,14 @@ async function demarrer() {
   // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1 ; (lot
   // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
   const carnet = J2 && rangJ2 > 0 ? (() => {
-    const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: LIEUX_CAMPAGNE[rangJ2] }), ctx = { notions };
+    const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: nomDuRang(rangJ2) }), ctx = { notions };
     // (lot L2-5, 119 c) page() : la page du lieu ouverte par son événement (le carnet de l'acte I n'en a pas : null) ;
     // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
     return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
   })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null });
   // (lot U1c du J3, U1-9) les bulles de première rencontre de la campagne, à l'acte I (J2 hors acte II) : la liste des vues
   // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
-  const rencontres = J2 && !acteII ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions }) : null;
+  const rencontres = J2 && !acteII ? (rangJ2 >= RANG_ACTE_III ? creerRencontresJ4 : creerRencontres)({ vues: enreg.rencontres(), lieu: nomDuRang(rangJ2), notions }) : null;
   let rencontresNotees = rencontres ? rencontres.vues() : 0;
   function lireRencontres() {
     if (rencontres === null) return;
@@ -424,8 +427,8 @@ async function demarrer() {
   // du lieu : celle du Scripté réécrite sur observer() aux lieux 2 à 4, décision 90 d ; celle d'Éveil sinon)
   if (J2 && BANC && automate === 'joueur') (window.__errs || []).push("banc : l'automate « joueur » est celui du J1, sans lieu du J2");
   const automateMonde = J2 ? creerAutomateMonde(automate) : null;
-  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: LIEUX_CAMPAGNE[rangJ2] }) : null;
-  const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(LIEUX_CAMPAGNE[rangJ2]) : null;
+  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: nomDuRang(rangJ2), ...(rangJ2 >= RANG_ACTE_III ? { decider: creerPolitiqueEcran(nomDuRang(rangJ2)).decider, parGestes: true, premiereTrame: true } : {}) }) : null;
+  const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(nomDuRang(rangJ2)) : null;
   let conseilVu = { tic: -1, commandes: [] };
   let distances = null;
   const sortie = [];
@@ -574,6 +577,7 @@ async function demarrer() {
     // (lot U1e, 138 b) son repère avant qu'elle soit révélée ; (corrections d'U1e, m1 de contre-u1e) plus après Dévorer ou
     // sa mort, que le suivi d'Azur sait (sa ligne du champ 23 est alors vide)
     entreeLentilles.azur = lieuEcran !== null ? repereAzur(vue, suiviAzur, lieuEcran.azur) : null;
+    entreeLentilles.noir = lieuEcran !== null && lieuEcran.sombre === true;   // (lot L11-5 du J4) le noir à l'écran (lentilles-j4.js)
     // (décision 91 a, c2-8) l'étiquette du cœur affamé évite le bandeau : ses places, reprises à chaque disposition
     if (dEvitee !== d) {
       dEvitee = d; entreeLentilles.eviter = [];

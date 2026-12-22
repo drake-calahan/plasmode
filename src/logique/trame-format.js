@@ -87,6 +87,16 @@ const CHAMPS = [
   // champ 46 (décision 92 e du J3, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment (la ligne
   // « Autodigestion » sous Pertes) ; titre : Choix du lot I2b
   [46, 'autodigestion', 'Autodigestion', [['autodigestion', 'Float32', 1, 3]]],
+  // champs du J4 (cahier du J4, § 3.3 ; décalages relatifs à B4, la fin du champ 46 ; chaque lot de L11 à L17 pose le sien) :
+  // 60 (lot L11, tâche 1a), M des cellules du joueur, sur le modèle du champ 36 ; titre : Choix du lot L11
+  [60, 'cellulesM', 'M des cellules', [['cellulesM', 'Float32', 0, 3]]],
+  // 61 à 64 (lot L11, tâche 1b ; décision 52 (e) du directeur, § 0.6 : le champ 64 posé, les champs 61 à 63 avant lui, ce
+  // qui n'est pas encore livré à 0, zéros réservés) : 61, bits 4 à 7 l'odeur de chaque cellule (bits 0 à 3 réservés) ;
+  // 62 et 63 réservés ; 64, la fiche J4 de chaque gisement ; titres : Choix du lot L11
+  [61, 'marquesJ4', 'Marques du J4', [['marquesJ4', 'Uint8', 0, 1]]],
+  [62, 'spores', 'Spores', [['spores', 'Int32', 32, 7]]],
+  [63, 'economieJ4', 'Économie du J4', [['economieJ4', 'Float32', 1, 12]]],
+  [64, 'gisementsJ4', 'Gisements du J4', [['gisementsJ4', 'Int32', 32, 4]]],
 ];
 
 function verifierMaille(W, H) {
@@ -94,22 +104,24 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 432 (lot U1a du J3, champ 14 à six Int32 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 91·N + 18 888 (lot L11 du J4, tâche 1b, champs 61 à 64 ; avant :
+ * 90·N + 17 432 (lot L11 du J4, tâche 1a, champ 60 posé à B4 ;
+ * avant : 78·N + 17 432, lot U1a du J3, champ 14 à six Int32 ; avant :
  * 78·N + 17 424, champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
  * 78·N + 17 412, lot I2 ; champs 1 à 38 :
- * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
+ * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788)). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 17432;
+  return 91 * W * H + 18888;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 46 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les champs dans l'ordre (1 à 46, puis ceux du J4 déjà posés : 60 à 64), chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 46), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 46 et 60 à 64), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -266,6 +278,25 @@ export const JJ_ETAT = 0, JJ_FIN = 1, JJ_CAUSE = 2, JJ_PREMIERE = 6, JJ_LIGNES =
 /** Champ 36, par cellule (cahier du jalon 3, partie 1 § 5.4) : mt[1] (la matière de P du tissu), satisfaction en P,
  * stock de P (stock mobile et réserve) ; 0 hors des cellules vivantes du joueur, et partout à K = 1. */
 export const CP_MT = 0, CP_SAT = 1, CP_STOCK = 2, CP_LARGEUR = 3;
+/** Champ 60 (cahier du J4, § 3.3 ; lot L11, tâche 1a), par cellule, sur le modèle du champ 36 : mt[M] (la matière de M du
+ * tissu), satisfaction en M, stock de M (stock mobile et réserve) ; 0 hors des cellules vivantes du joueur, et partout à
+ * K < 3. */
+export const CM_MT = 0, CM_SAT = 1, CM_STOCK = 2, CM_LARGEUR = 3;
+/** Champ 61 (lot L11, tâche 1b), par cellule : l'odeur min(15, round(15·odeur)) aux bits 4 à 7 (MJ_ODEUR, le décalage) ;
+ * bits 0 à 3 réservés (Glande, φ_S > 3, exutoire, chasse : leurs lots). */
+export const MJ_ODEUR = 4;
+/** Champ 64 (lot L11, tâche 1b), une ligne par gisement du lieu (numéro du lieu ; GJ_LIGNES lignes) : nature (0 ordinaire,
+ * 1 calcite, 2 carcasse, 3 glucose ; −1 ligne vide) ; odorat × 10 ; extractible par le joueur (0 ou 1) ; plafond par tic
+ * × 6 000 (0 sans plafond). */
+export const GJ_NATURE = 0, GJ_ODORAT = 1, GJ_EXTRACTIBLE = 2, GJ_PLAFOND = 3, GJ_LARGEUR = 4, GJ_LIGNES = 32;
+/**
+ * Les cartes d'un site mûr dans l'événement siteMur (a2) : c1 + 16·c2 + 256·c3, les codes des vocations (0 : pas de
+ * carte), en base 16 (décision 2 du cahier du J4, lot L11 : les codes vont jusqu'à 13 ; forme d'avant, au J3 : base 8,
+ * c1 + 8·c2 + 64·c3, codes 0 à 7).
+ */
+export function coderCartesSiteMur(c1, c2, c3) { return c1 + 16 * c2 + 256 * c3; }
+/** Les trois codes de vocation d'un a2 de siteMur (coderCartesSiteMur) : [c1, c2, c3]. */
+export function decoderCartesSiteMur(a2) { return [a2 & 15, (a2 >> 4) & 15, (a2 >> 8) & 15]; }
 /** Champ 37, par cellule : bits 0 à 2, typeTissu (0 à 6) ; bit 7, un changement de type en attente ; bits 3 à 6 à 0. 0 hors
  * des cellules vivantes du joueur, et partout à K = 1. */
 export const TI_TYPE = 7, TI_ATTENTE = 128;
@@ -283,6 +314,8 @@ export const SH_SEL = 128, SH_HAB = 127;
  * suite, rive et pôles), seuil, R de la ronde de référence et R de la ronde en cours (S × 1 000 par pouls, revenu), ι max
  * au cœur × 1 000 (sain), tic de fin. Seuil et fin par type : Choix du lot I2 (trame.md, champ 44). */
 export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF = 4, OA_R_RONDE = 5, OA_IOTA_MAX = 6, OA_FIN = 7, OA_LARGEUR = 8;
+/** (Lot L11, tâche 5) Au type 20 (revele) : gisements de la liste révélés, calcites reliées, 100 × liste + calcites (OA_SEUIL : n). */
+export const OA_VUS = 4, OA_RELIEES = 5, OA_LISTE = 6;
 /** Champ 45, aperçu de l'acte (le fantôme de l'acte II ; 0 hors du fantôme) : code de l'acte (celui de COMMANDES ; 0
  * aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune).
  * deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé (rang + 1 ; 0 au refus prévu : décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant
@@ -345,7 +378,7 @@ export const EVENEMENTS = Object.freeze({
   // visé, a3 l'organisme)
   typeEnAttente: 38,
   // lot E4 (partie 3 § 5) : les sites d'organe du joueur ; a1 le site (0 à 31), a3 l'organisme ; a2 : siteNe le type de
-  // structure, siteMur les cartes (c1 + 8·c2 + 64·c3, codes des vocations), voeu, organeActif et organeEtiole la
+  // structure, siteMur les cartes (c1 + 16·c2 + 256·c3, codes des vocations : coderCartesSiteMur ; base 8 au J3), voeu, organeActif et organeEtiole la
   // vocation, sphincter 1 fermé ou 0 ouvert
   siteNe: 50, siteMur: 51, voeu: 52, organeActif: 53, organeEtiole: 54, sphincter: 55,
   // lot R4 (partie 2 § 5.6) : les morts du Phage d'un pouls, a1 le nombre de cellules (une fois par pouls où il y en a)
@@ -372,6 +405,14 @@ export const EVENEMENTS = Object.freeze({
   // lot E3b (partie 3 § 2.5 et § 5 ; décision 120 g) : une pioche de l'acte II passée, a1 son numéro dans le lieu (celui de
   // piocheOuverte, dont a2 vaut 1 pour une pioche passable et a3 porte le numéro ; 0 et 0 à la première pioche)
   piochePassee: 58,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie) : 80 à 96, corps et économie ; 100 à 108, organes, rivales, verdict et héritages ; 110 à 118, lieux
+  kysteForme: 80, kysteSorti: 81, kysteJet: 82, sporeLachee: 83, sporeGerme: 84, sporePerdue: 85, sporeManquee: 86,
+  chasseAnnoncee: 87, chasseDebut: 88, chasseFin: 89, exportPouls: 90, glucoseBrule: 91, carcasseEntamee: 92,
+  reflexeDeclenche: 93, reflexeEcrit: 94, reflexeEfface: 95, arrivee: 96,
+  oeilRevele: 100, entailleBlindage: 101, siegeDigere: 102, trocEntreRivales: 103, tributEntreRivales: 104,
+  pacteEntreRivales: 105, pacteEntreRivalesRompu: 106, verdictTenu: 107, heritageApplique: 108,
+  victoireChoisie: 110, glucoseAnnonce: 111, glucoseArrive: 112, jetMesure: 113, reservoirPerdu: 114, reprise: 115,
+  javel: 116, chaleur: 117, anneauTenu: 118,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -380,6 +421,8 @@ export const COMMANDES = Object.freeze({
   retenue: 14,   // J3 (cahier du jalon 3, § 3.2 ; lot C2)
   accepter: 15,   // J3, § 3.2 (lot R6) : accepter un Troc proposé
   vouer: 16, fermer: 17, ouvrir: 18,   // J3, partie 3 § 5 (lot E4)
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  enkyster: 40, sortirKyste: 41, semer: 42, reflexe: 44, effacerReflexe: 45, choisirVictoire: 52,
 });
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
  * épingle inconnue, organisme inconnu, organisme mort, hors de portée). */
@@ -399,6 +442,9 @@ export const RAISONS = Object.freeze({
   pacteEnCours: 28,
   // lot R8 (partie 2 § 3.6 et § 5.5) : la Fusion refusée (une condition manque) ; une fusion déjà faite dans l'acte
   fusionImpossible: 26, fusionDejaFaite: 27,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  chasse: 60, kysteTaille: 61, kysteVapeur: 62, cibleLoin: 63, nonRetour: 64, filePleine: 65, reflexesPleins: 66,
+  pasDeGanglion: 67, victoireFigee: 79,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
@@ -420,7 +466,9 @@ export const CAUSES_PERTE = Object.freeze({ finDatee: 1, plusDeCellule: 2, plusD
 /** coeurDeplace : la cause (a3) ; refuge (3) et morceau (4) ajoutés par le lot A (arbitrage 2 du lot 0b ; coeur.js). */
 export const CAUSES_DEPLACEMENT = Object.freeze({ faim: 1, commande: 2, refuge: 3, morceau: 4 });
 /** L'identifiant de l'objectif (champ 14). */
-export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
+export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  revele: 20, affamer: 21, choix: 22, domination: 23, concorde: 24, gardee: 25, reservoirs: 26, export: 27, anneau: 28, verdict: 29 });
 /** Champ 24 : le genre d'une intention (et l'action préparée du champ 25, le genre de l'événement telegraphe) ; cran : le
  * genre d'un réglage de cran dans la feuille d'une rivale (décision 45). */
 export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9,
@@ -428,7 +476,9 @@ export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 
   // lot R9 (partie 2 § 2.8 et § 5.4) : le raid de Carmin, de t_A à t_A + 360 ; x, y la cellule de l'épingle du raid, cible 1,
   // tEffet = t_A + 180
   raid: 10,
-  trocPropose: 11 });
+  trocPropose: 11,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie) : la Morsure d'un site de Siège ; un acte entre deux rivales
+  morsureSiege: 20, acteEntreRivales: 21 });
 /** Champ 33 et événement marque : les catégories de marques. */
 export const CATEGORIES_MARQUE = Object.freeze({ reseau: 1, predation: 2, alliance: 3, exploration: 4, sobriete: 5, apprentissage: 6, organes: 7 });
 /** Champ 35 : la cause de l'état d'un jeton. */
@@ -436,10 +486,14 @@ export const CAUSES_JETON = Object.freeze({ aucune: 0, poussee: 1, coupeEtranger
 /** sortAnnonce : l'acte (a2). */
 export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */
-export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
+export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  vapeur: 10, chasse: 11, glucose: 12, javel: 13, chaleur: 14 });
 /** humeur : la cause (a3). */
 // (lot R7 : tribut 7, l'Humeur gagnée par un Tribut ; pacteRompu 8, la rupture d'un Pacte ; Choix du lot)
-export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6, tribut: 7, pacteRompu: 8 });
+export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5, troc: 6, tribut: 7, pacteRompu: 8,
+  // J4 (cahier du J4, § 3.4 ; plages du § 3.2, Choix A-1, décision ouverte 1 adoptée au § 0.5 ; lot K4 : les numéros sont arrêtés et posés d'un coup, chaque lot de L11 à L17 les publie)
+  siege: 20, glande: 21 });
 /** Les types de structures, dans l'ordre de TYPES (structures/types.js) : t, de 0 à 12 (12 : la Veine en déclin, lot 0b du J2). */
 export const TYPES_STRUCTURE = Object.freeze({
   tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11, declin: 12,

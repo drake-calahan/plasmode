@@ -11,6 +11,7 @@ import { ordre } from './monde.js';
 import { huitiemes } from './alea.js';
 import { modeJeu, APPELS_NEUTRES } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
+import { SEUIL_D_M } from './mineraux.js';
 
 /** Tableaux de travail des veines (remplis ici, lus par l'étape du tissu du même tic). */
 export function installerVeines(monde) {
@@ -80,7 +81,7 @@ function veinesOrganisme(monde, org) {
         const fr = g * (pf0[i] - pf0[j]), q0 = qm0[e], q = q0 + kQ * (fr - q0);
         qm0[e] = q; debit = pF0 * (fr < 0 ? -fr : fr); hf = pF0 * (q < 0 ? -q : q);
       } else for (let c = 0; c < K; c++) {
-        const pf = phiFin[c], fr = g * (pf[i] - pf[j]), qmc = Qm[c], q0 = qmc[e], q = q0 + kQ * (fr - q0);
+        const pf = phiFin[c], fr = (c === 2 && D[e] < SEUIL_D_M ? 0 : g) * (pf[i] - pf[j]), qmc = Qm[c], q0 = qmc[e], q = q0 + kQ * (fr - q0);   // (M sur D ≥ 100, mineraux.js)
         qmc[e] = q; debit += pF[c] * (fr < 0 ? -fr : fr); hf += pF[c] * (q < 0 ? -q : q);
       }
       Q[e] = debit;

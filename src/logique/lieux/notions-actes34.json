@@ -1,0 +1,12 @@
+{
+  "lieux": [
+    {
+      "nom": "noir",
+      "neuves": ["oeil"],
+      "aides": [],
+      "necessite": { "oeil": "Vue à 6 cellules, et les calcites n'ont pas d'odeur : seul le cône d'un Œil, à 25 cellules, les révèle" },
+      "criteres": { "oeil": ["J4-54", "J4-43"] },
+      "regles": { "oeil": "vue" }
+    }
+  ]
+}

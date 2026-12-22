@@ -44,8 +44,10 @@ import {
   GI_LARGEUR,
 } from './trame-format.js';
 import { ecrireRetenueTrame } from './retenue.js';
+import { ecrireJ4 } from './trame-j4.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
+import { colonnesObjectifActes34 } from './lieux/objectifs-actes34.js';   // (lot L11, tâche 5) le champ 44 du type 20
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
@@ -375,6 +377,7 @@ export function ecrireTrame(E, rang) {
         // (un gisement sansTache n'a pas de tache floue tant qu'il n'est pas révélé : cahier du jalon 2, § 3.7)
         if (nt >= TA_LIGNES || (sansTache !== null && sansTache[g] === 1)) continue;
         tache(monde, g, sortieTache);
+        if (sortieTache.rayon === 0) continue;   // (cahier du J4, § 3.8.2 : aucune tache au Noir ni dans une zone cachée)
         const o = 5 * nt++;
         ta[o] = g - 1; ta[o + 1] = sortieTache.cx; ta[o + 2] = sortieTache.cy; ta[o + 3] = sortieTache.rayon; ta[o + 4] = sortieTache.classe;
       }
@@ -463,6 +466,7 @@ export function ecrireTrame(E, rang) {
   ecrireJ2(E, v, monde, org, tic, W);
   // 36 à 38 : les champs de l'acte II, partie 1 (J3-19)
   ecrireJ3(v, monde, org);
+  ecrireJ4(v, monde, org);   // (60 et suivants : les champs du J4, trame-j4.js)
   return nEv;
 }
 
@@ -517,6 +521,7 @@ function ecrireJ3(v, monde, org) {
   // 44 : l'objectif de l'acte II (types 7 à 12 ; 0 partout sinon), depuis l'objectif du lieu et son état
   const lieu = monde.etat.lieu, ob = lieu ? lieu.objectif : null;
   colonnesObjectifActe(monde, lieu, ob !== null && ob !== undefined && aCle(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0, v.objectifActe, 0);
+  colonnesObjectifActes34(lieu, ob !== null && ob !== undefined && aCle(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0, v.objectifActe, 0);   // (lot L11, tâche 5) et des actes III et IV
   // 45 : l'aperçu de l'acte, 0 hors du fantôme (republierTrame le remplit après cette écriture)
   v.apercuActe.fill(0);
   // 46 (décision 92 e, lot I2b) : la perte d'autodigestion du dernier pouls, par nutriment (bilan.js, bilanPouls, la tient

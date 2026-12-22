@@ -59,7 +59,7 @@ import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT, VOCATIONS_SITE } from './lecteur-trame.js';
+import { CAUSES_DEPLACEMENT, VOCATIONS_SITE, decoderCartesSiteMur } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -550,11 +550,12 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
 export const CULS_DE_SAC_DEDALE = Object.freeze([1, 2]);
 const culDeSac = (a1, a2) => a2 === JOUEUR && CULS_DE_SAC_DEDALE.includes(a1);
 /**
- * (Lot L2-5, décision 119 b) Les cartes d'un siteMur : a2 = c1 + 8·c2 + 64·c3 (0 : pas de carte), chaque code une
- * vocation de VOCATIONS_SITE ; rend leurs noms, qui sont ceux de leurs notions.
+ * (Lot L2-5, décision 119 b) Les cartes d'un siteMur : a2 = c1 + 16·c2 + 256·c3 (0 : pas de carte ; base 16 depuis la
+ * décision 2 du cahier du J4, lot L11 : decoderCartesSiteMur ; base 8 avant), chaque code une vocation de VOCATIONS_SITE ;
+ * rend leurs noms, qui sont ceux de leurs notions.
  */
 const NOMS_VOCATIONS = Object.freeze(Object.fromEntries(Object.entries(VOCATIONS_SITE).map(([n, c]) => [c, n])));
-export const cartesSiteMur = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].filter(c => c > 0).map(c => NOMS_VOCATIONS[c]).filter(Boolean);
+export const cartesSiteMur = a2 => decoderCartesSiteMur(a2).filter(c => c > 0).map(c => NOMS_VOCATIONS[c]).filter(Boolean);
 /** Le site mûr compte pour le carnet s'il est du joueur et qu'au moins une de ses cartes a sa notion ouverte (119 b). */
 const siteMurOuvert = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).some(n => (ctx?.notions ?? []).includes(n));
 /**

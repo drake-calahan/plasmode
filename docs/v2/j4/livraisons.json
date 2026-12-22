@@ -1,0 +1,6 @@
+{
+ "titre": "Registre des lieux livrés du jalon 4 (cahier du J4, § 4.1 et § 7.1 ; J4-72 d ; lu par tools/verif-j4.mjs)",
+ "source": "un lieu est inscrit ici après le point 7 de sa tranche (relecture neuve, J4-69), dans l'ordre des tranches L11 à L17 ; avant, aucune batterie ne le joue, hors la ligne B6 de sa tranche (J4-54, règle 11 du § 8)",
+ "champs": "lieu (noir, leviathan, grandbac, couvercle, siphon, reserve, murs), commit (la tête de j4 livrée), date (AAAA-MM-JJ), tache (la tâche de livraison du registre des tâches), relecture (le compte rendu de la relecture neuve, J4-69)",
+ "livraisons": []
+}

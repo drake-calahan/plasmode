@@ -341,6 +341,9 @@ const exclu = chemin => {
   // de même les entrées des colonies (lot C2, J3-05 : poserGisement en pose une par gisement, 0, il ne repousse pas) ;
   // ajout du lot C2, forme d'avant : sansTache seul
   if (chemin === 'etatJ2.colonieK' || chemin === 'etatJ2.colonieTaux' || chemin === 'etatJ2.sterile') return null;
+  // de même la nature de chaque gisement (lot L11 du J4, tâche 1a, § 3.8.2 : poserGisement en pose une par gisement,
+  // 0 « ordinaire » ou 1 « calcite ») ; ajout du lot L11, forme d'avant : la ligne des colonies seule
+  if (chemin === 'etatJ2.natures') return null;
   // les lignes de cicatrice (toute coupe, règle de la tâche 4 du lot 0a) : la scène coupe, elles sont donc exigées
   if (chemin.startsWith('etatJ2.cicatrices[].')) return null;
   // les accus du flux (J2-23, J2-24) : le prélèvement du cœur (crediterTresor) et le temps repu (evaluerRepu), règles du

@@ -2002,3 +2002,105 @@ test('fumée : tools/sondes/mutations-i4c.mjs (lot I4c) porte U1 à U4, F1, F2, 
   assert.equal(noeud(['tools/sondes/mutations-i4c.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-i4c.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
 });
+
+// lot L11 du J4, tâche 1a (M sur D ≥ 100, calcite, plafonds, chargeur à K = 3, siteMur en base 16, champ 60 ; décisions 78
+// f et 86 j du J3) : les mutations de la tâche (tools/sondes/mutations-l11-1a.mjs), dont docs/v2/j4/lot-l11-1a.md cite les
+// résultats. Hors réseau : --verifier compte chaque motif (1 attendu) et lit chaque texte muté, sans rien muter.
+// Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se
+// trouve plus (ou se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-l11-1a.mjs (lot L11, tâche 1a) porte M1 à M13, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l11-1a.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  // (refondu à la correction de la tâche après sa contre-épreuve, docs/v2/j4/contre-l11-1a.md, D1 et m1 à m3 : la liste
+  // continue par M14 à M17, jugée par l'essai qui suit, et les essais d'une mutation sont des motifs puis des fichiers,
+  // un ou plusieurs de chaque ; forme d'avant, c757ab7, l. 2015 et 2018 :
+  //   assert.deepEqual(l.map(x => x.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M13']);
+  //   assert.ok(Array.isArray(x.essais) && x.essais.length === 2 && x.essais[0].startsWith('--test-name-pattern='), x.nom);)
+  assert.deepEqual(l.map(x => x.id).slice(0, 13), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M13']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    const motifs = Array.isArray(x.essais) ? x.essais.filter(a => a.startsWith('--test-name-pattern=')) : [];
+    const fichiers = Array.isArray(x.essais) ? x.essais.filter(a => /^tests\/[\w-]+\.test\.mjs$/.test(a)) : [];
+    assert.ok(motifs.length >= 1 && fichiers.length >= 1 && motifs.length + fichiers.length === x.essais.length && x.essais[0].startsWith('--test-name-pattern='), x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l11-1a.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l11-1a.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l11-1a.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l11-1a.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Corrections de la tâche 1a du lot L11 après sa contre-épreuve (docs/v2/j4/contre-l11-1a.md) : D1, M1 (masque du transport
+// ôté) et M10 (racines du masque oubliées) sont jugées aussi sur « J1-04a : 600 s, 3 organismes, K = 3 » de
+// tests/lignes.test.mjs, qui les prend toutes les deux (le recalcul des lignes, refondu avant le code de la tâche, voit la
+// répartition de M dans les corps de E_M) ; m1 à m3 et D2 : M14 (le tic du prélevé de la calcite non retenu), M15 (la remise
+// du prélevé après une restauration ôtée), M16 (l'assertion de masquerM ôtée), M17 (verifierLieuActes34 appelé à tous les
+// actes). Mutations qui doivent faire échouer l'essai : l'essai de lignes ôté de M1 ou de M10 ; une de M14 à M17 ôtée de la
+// liste ou jugée sur un autre fichier.
+test('fumée : tools/sondes/mutations-l11-1a.mjs juge M1 et M10 aussi sur J1-04a à K = 3 (tests/lignes.test.mjs) et porte M14 à M17 (corrections après contre-épreuve)', () => {
+  const r = noeud(['tools/sondes/mutations-l11-1a.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r), par = Object.fromEntries(l.map(x => [x.id, x]));
+  assert.deepEqual(l.map(x => x.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M13', 'M14', 'M15', 'M16', 'M17']);
+  for (const id of ['M1', 'M10']) {
+    assert.ok(par[id].essais.includes('tests/lignes.test.mjs'), `${id} : tests/lignes.test.mjs parmi ses essais`);
+    assert.ok(par[id].essais.includes('--test-name-pattern=J1-04a : 600 s, 3 organismes, K = 3'), `${id} : J1-04a à K = 3 parmi ses essais`);
+  }
+  assert.ok(par.M1.essais.includes('tests/j4-mineraux.test.mjs'), 'M1 garde J4-01 (a)');
+  assert.ok(par.M10.essais.includes('tests/j4-matiere.test.mjs'), 'M10 garde J4-11');
+  const fichiers = { M14: 'src/logique/mineraux.js', M15: 'src/logique/mineraux.js', M16: 'src/logique/mineraux.js', M17: 'src/logique/lieux/charger.js' };
+  for (const [id, f] of Object.entries(fichiers)) {
+    assert.equal(par[id].fichier, f, id);
+    assert.deepEqual(par[id].essais.filter(a => !a.startsWith('--')), ['tests/j4-mineraux.test.mjs'], `${id} : jugée sur tests/j4-mineraux.test.mjs`);
+  }
+});
+
+// lot L11 du J4, tâche 1b (décision 52 c ; champs 61 à 64 ; le noir, J4-02) : les mutations de la tâche
+// (tools/sondes/mutations-l11-1b.mjs), dont docs/v2/j4/lot-l11-1b.md cite les résultats. Hors réseau : --verifier compte
+// chaque motif (1 attendu) et lit chaque texte muté, sans rien muter.
+// Mutations qui doivent faire échouer l'essai : un script absent ; une mutation ôtée de la liste ; un motif qui ne se
+// trouve plus (ou se trouve deux fois) ; le dépôt lui-même accepté ; un usage faux accepté.
+test('fumée : tools/sondes/mutations-l11-1b.mjs (lot L11, tâche 1b) porte M18 à M29, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  // (refondu au lot L11, tâche 2, décision 54 c du cahier du J4 : la liste continue par M30 et M31, jugées par l'essai qui
+  // suit ; forme d'avant, 7c4420a, l. 2069 :
+  //   assert.deepEqual(l.map(x => x.id), ['M18', 'M19', 'M20', 'M21', 'M22', 'M23', 'M24', 'M25', 'M26', 'M27', 'M28', 'M29']);)
+  assert.deepEqual(l.map(x => x.id).slice(0, 12), ['M18', 'M19', 'M20', 'M21', 'M22', 'M23', 'M24', 'M25', 'M26', 'M27', 'M28', 'M29']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length === 2 && x.essais[0].startsWith('--test-name-pattern=') && /^tests\/[\w-]+\.test\.mjs$/.test(x.essais[1]), x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+    assert.equal(x.compile, true, `${x.id} : le texte muté se lit`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
+// Décision 54 (c) du cahier du J4 (§ 0.7 ; n1 de la seconde contre-épreuve de L11-1b, docs/v2/j4/contre-l11-1b-b.md) : la
+// sonde reçoit M30 (les bornes des zones cachées exclues de tacheCachee : X4 de la contre-épreuve) et M31 (la ligne neuve de
+// relevesActes34 ôtée : X5), jugées sur les essais qui les ont prises (« J4-02 (b) : un gisement dont le centre est sur une
+// borne », « J4-02 : un lieu de l'acte I ou II qui donne vue », tests/j4-noir.test.mjs) ; la liste finit à M31.
+// Mutations qui doivent faire échouer l'essai : M30 ou M31 ôtée de la liste ; l'une jugée sur un autre fichier ou un autre
+// essai ; son motif absent ou en double dans charger-actes34.js.
+test('fumée : tools/sondes/mutations-l11-1b.mjs porte M30 (bornes exclues de tacheCachee) et M31 (ligne de relevesActes34 ôtée), décision 54 (c)', () => {
+  const r = noeud(['tools/sondes/mutations-l11-1b.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r), par = Object.fromEntries(l.map(x => [x.id, x]));
+  assert.deepEqual(l.map(x => x.id).slice(12), ['M30', 'M31']);
+  const voulus = {
+    M30: '--test-name-pattern=J4-02 \\(b\\) : un gisement dont le centre est sur une borne',
+    M31: '--test-name-pattern=J4-02 : un lieu de l\'acte I ou II qui donne vue',
+  };
+  for (const [id, motif] of Object.entries(voulus)) {
+    assert.equal(par[id].fichier, 'src/logique/lieux/charger-actes34.js', id);
+    assert.deepEqual(par[id].essais, [motif, 'tests/j4-noir.test.mjs'], `${id} : jugée sur son essai de tests/j4-noir.test.mjs`);
+    assert.equal(par[id].motifs, 1, `${id} : motif trouvé ${par[id].motifs} fois`);
+    assert.equal(par[id].compile, true, `${id} : le texte muté se lit`);
+  }
+});

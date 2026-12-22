@@ -36,6 +36,8 @@ import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
 import { verifierDepartSimule, jouerDepartSimule } from '../depart.js';
 import { exprimerGenome } from '../evolution/alleles.js';
+import { relevesActes34, verifierLieuActes34, chargerLieuActes34, NOTIONS_J4, verifierObjectifActes34 } from './charger-actes34.js';
+import { estActes34 } from './objectifs-actes34.js';
 
 /** La plus grande boîte d'un lieu, en cellules (§ 4.1 : au palier × 1, la boîte remplit le disque de l'écran). */
 export const BOITE_MAX = 132;
@@ -62,7 +64,9 @@ const entier = v => typeof v === 'number' && Number.isInteger(v);
 export const AMBITIONS_RESERVE = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
 const AMBITIONS_RIVALE = Object.freeze({ 3: 'Affamer', 4: 'Bon voisin' });
 /** Les lentilles qu'un lieu peut ouvrir (`lentilles`, lues par l'écran ; acte I : flux, solidite, soliditeReduite ; acte II, § 2.5 : besoins, traces, tracesComplete). */
-export const LENTILLES = Object.freeze(['flux', 'solidite', 'soliditeReduite', 'besoins', 'traces', 'tracesComplete']);
+// (lot L11 du J4, tâche 1b, § 4.2 : tracesOdeurs, Traces des odeurs, dès Le noir ; son rendu est à l'écran, étape 5 ;
+// forme d'avant : la liste close sur 'tracesComplete')
+export const LENTILLES = Object.freeze(['flux', 'solidite', 'soliditeReduite', 'besoins', 'traces', 'tracesComplete', 'tracesOdeurs']);
 /** Le plus grand numéro de fait d'une marque offerte (cahier du J3, § 3.2 : faits 18 à 23, FAITS = 24 à la partie 3). */
 export const FAIT_MAX = 23;
 /**
@@ -79,7 +83,7 @@ const CHAMPS_OBJECTIF = Object.freeze({
  * métrique (objectif, objectifVariante) ne nomme aucun d'eux (J3-60, point 4 ; J2-50).
  */
 export const NOMS_NOTIONS = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3, 'deplacerCoeur', 'phaseRelais',
-  'retenue', 'citerne', 'troc', 'pacte', 'tribut', 'sphincter', 'relais', 'soin', 'fusionner', 'bouche', 'jardin', 'enclos', 'exprimer', 'ambition', 'vouer'])]);
+  'retenue', 'citerne', 'troc', 'pacte', 'tribut', 'sphincter', 'relais', 'soin', 'fusionner', 'bouche', 'jardin', 'enclos', 'exprimer', 'ambition', 'vouer', ...NOTIONS_J4])]);
 
 // un rectangle { x0, y0, x1, y1 } dans la maille W × H, bornes comprises
 const dansMaille = (r, W, H) => r && entier(r.x0) && entier(r.y0) && entier(r.x1) && entier(r.y1) && r.x0 <= r.x1 && r.y0 <= r.y1 && r.x0 >= 0 && r.y0 >= 0 && r.x1 < W && r.y1 < H;
@@ -98,11 +102,13 @@ function verifierObjectif(o, nom, d) {
   const pre = nom === 'objectif' ? 'lieu : ' : `lieu : ${nom} : `;
   if (!o || typeof o !== 'object') throw new TypeError(`${pre}un objet attendu`);
   const t = o.type;
-  if (!TYPES_ACTE_I.includes(t) && !Object.hasOwn(CHAMPS_OBJECTIF, t)) throw new RangeError(`${pre}type d'objectif « ${t} » inconnu`);
+  // (lot L11 du J4 : les types des actes III et IV, estActes34 ; forme d'avant : la condition sans `&& !estActes34(t)`)
+  if (!TYPES_ACTE_I.includes(t) && !Object.hasOwn(CHAMPS_OBJECTIF, t) && !estActes34(t)) throw new RangeError(`${pre}type d'objectif « ${t} » inconnu`);
   // aucune métrique ne nomme une notion ni une aide (J3-60, point 4)
   const interdits = new Set([...NOMS_NOTIONS, ...(d.notions ?? []), ...(d.aides ?? [])]);
   for (const n of nomsDe(o, [])) if (interdits.has(n)) throw new RangeError(`lieu : ${nom} nomme « ${n} », une notion ou une aide (une métrique ne nomme aucune notion, J3-60)`);
   if (TYPES_ACTE_I.includes(t)) return;
+  if (estActes34(t)) { verifierObjectifActes34(o, nom, d); return; }   // (lot L11 du J4 : types 20 à 29, charger-actes34.js)
   const p = `lieu : ${nom} ${t} : `, W = d.largeur, H = d.hauteur;
   if (d.acte !== 2) throw new RangeError(`lieu : ${nom} ${t} à l'acte ${d.acte} (types 7 à 12 : acte II)`);
   for (const c of CHAMPS_OBJECTIF[t]) {
@@ -169,6 +175,8 @@ export function verifierLieu(d) {
   for (const g of d.gisements) if (g.sansTache !== undefined && typeof g.sansTache !== 'boolean') throw new TypeError(`lieu : sansTache du gisement ${g.numero}, un booléen`);
   // décision 63 du cahier du J3 : succession (e), un booléen
   if (d.succession !== undefined && typeof d.succession !== 'boolean') throw new TypeError('lieu : succession, un booléen');
+  // lot L11 du J4 (§ 4.2) : un lieu des actes III et IV, ou qui donne une clé de gisement du J4, est vérifié par charger-actes34.js
+  if (relevesActes34(d)) verifierLieuActes34(d); else {
   // lot C2 du J3 (partie 1 § 5.1) : nutriments (1 ou 2 ; 1 par défaut) ; colonie { capacite, taux1000 } d'un gisement, des
   // entiers positifs, à deux nutriments seulement (la colonie est un gisement de P) ; plafond [s, p] du trésor, des entiers
   // positifs ou nuls, à l'acte II seulement (§ 2.6)
@@ -184,6 +192,7 @@ export function verifierLieu(d) {
     if (!(Array.isArray(d.plafond) && d.plafond.length === 2 && d.plafond.every(v => entier(v) && v >= 0)))
       throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} ([s, p], deux entiers positifs ou nuls)`);
     if (d.acte !== 2) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (à l'acte II seulement)`);
+  }
   }
   // les objectifs (types connus ; types 7 à 12 à l'acte II, avec leurs champs ; aucune notion nommée)
   if (d.objectif !== undefined && d.objectif !== null) verifierObjectif(d.objectif, 'objectif', d);
@@ -435,10 +444,12 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
       if (d2 > ri2 && d2 <= re2 && !B.some(r => dans(r, x, y))) mur[y * W + x] = 1;
     }
   }
+  // (lot L11 du J4, tâche 1b, § 3.8.2 : vue, pas de tache, zones cachées ; avant les gisements et la goutte)
+  if (relevesActes34(d)) chargerLieuActes34(monde, d);
   // (une colonie, lot C2 : un gisement de P qui repousse ; sans parCellule, N0 = capacite à parts égales sur ses cellules
   // libres, Choix du lot C2 ; retenue.js, poserColonie)
   for (const g of d.gisements) {
-    if (g.colonie === undefined) { poserGisement(monde, { k: 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat }); continue; }
+    if (g.colonie === undefined) { poserGisement(monde, { k: g.k ?? 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat, nature: g.nature ?? 'ordinaire' }); continue; }
     const quantite = g.parCellule ?? g.colonie.capacite / cellulesDuDisque(monde, g.x, g.y, g.rayon);
     const numero = poserGisement(monde, { k: 1, x: g.x, y: g.y, rayon: g.rayon, quantite, richesse: g.richesse10 / 10, odorat: g.odorat });
     poserColonie(monde, numero, { capacite: g.colonie.capacite, taux: g.colonie.taux1000 / 1000 });
@@ -478,8 +489,9 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.raids !== undefined) L.raids = { desRonde: d.raids.desRonde };
   if (Array.isArray(d.marquesOffertes)) { L.marquesOffertes.length = 0; for (const f of d.marquesOffertes) L.marquesOffertes.push(f); }
   if (d.longueurCible10 !== undefined) L.longueurCible10 = d.longueurCible10;
-  // le plafond du trésor du lieu à l'acte II (J3-09 ; coeur.js, plafondCoeur)
-  if (d.plafond !== undefined) L.plafond = [d.plafond[0], d.plafond[1]];
+  // le plafond du trésor du lieu aux actes II à IV (J3-09 ; lot L11 du J4 : [s, p, m] aux actes III et IV ; coeur.js,
+  // plafondCoeur ; forme d'avant : L.plafond = [d.plafond[0], d.plafond[1]])
+  if (d.plafond !== undefined) L.plafond = Array.from(d.plafond);
   // le gué que garde le Lichen (J3-21, lot R3 ; partie 2 § 2.3 : rivales/rivale.js, gardeDuGue)
   if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
