@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerLecteur, OR_LARGEUR, CAUSES_RUPTURE } from '../src/interface/lecteur-trame.js';
-import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerRessenti, direRessenti } from '../src/interface/ressenti.js';
 import * as T from '../src/interface/textes/ressenti.js';
 import * as T1 from '../src/interface/textes/acte1.js';
 import * as T3 from '../src/interface/textes/fins.js';
@@ -332,13 +332,19 @@ test('S1-01, § 3.3 point 10 : au clic, « en cours » passe au cran choisi à l
   const v = lire({ tic: 300, j2: tb(1, -1) }); ctl.trame(v); ctl.bouton('pouls');
   ctl.bouton('cran', 'cran', 2);
   assert.equal(soumis.length, 1);
-  const rangee = vue => panneauPouls(vue, notions, ctl.etat().reglages).rangees[0], courant = vue => rangee(vue).crans.find(c => c.courant);
+  const rangee = vue => panneauPouls(vue, notions, ctl.etat().reglages, ctl.etat().verrous).rangees[0], courant = vue => rangee(vue).crans.find(c => c.courant);
   assert.deepEqual([courant(v).valeur, courant(v).etat, courant(v).effet], [2, 'en cours', 'au prochain pouls']);
   const w = lire({ tic: 370, j2: tb(2, 600) }); ctl.trame(w);
   assert.deepEqual([courant(w).valeur, courant(w).effet], [2, 'verrouillé · 4 pouls']);
-  ctl.bouton('cran', 'cran', 0);
-  const x = lire({ tic: 371, j2: tb(2, 600), evenements: [{ type: 'refus', a1: 5, a2: 6 }] }); ctl.trame(x);
-  assert.equal(courant(x).valeur, 2, 'le refus ramène le cran tenu');
+  // refondu (contre-s1-1d.md, m2 et m3) : le verrou est à la trame, le refus vient au clic. Forme d'avant : « ctl.bouton('cran',
+  // 'cran', 0) », un cran qui n'existe pas (1, 2 ou 4) — rien n'était soumis, l'essai ne prouvait rien —, puis la trame du tic 371
+  // et son événement refus. Le refus de la règle, quand l'écran ne sait pas le verrou, est à gestes-s1.test.mjs (Y8).
+  assert.equal(ctl.bouton('cran', 'cran', 0), false, 'un cran qui n\'existe pas');
+  ctl.bouton('cran', 'cran', 4); assert.equal(soumis.length, 1);
+  assert.deepEqual([ctl.etat().refus?.commande, ctl.etat().refus?.raison], [F.COMMANDES.regler, F.RAISONS.verrou]);
+  assert.deepEqual([courant(w).valeur, courant(w).effet], [2, 'verrouillé · 4 pouls'], 'le refus garde le cran tenu');
+  const x = lire({ tic: 371, j2: tb(2, 600) }); ctl.trame(x);
+  assert.equal(courant(x).valeur, 2);
 });
 
 // ---------------------------------------------------------------- § 3.3 point 7
@@ -371,6 +377,8 @@ test('S1 § 3.4 : les étapes de La lampe se cochent', () => {
   assert.equal(p(10, false).but, '1. Trouve le flocon caché (la Curiosité aide).');
   assert.equal(p(20, true).but, '✓ 1. Flocon caché trouvé.');
   assert.equal(p(30, false).but, '✓ 1. Flocon caché trouvé.');
+  // (contre-s1-1d.md, m3, Y19) une partie neuve : le tic recule, l'étape n'est plus cochée
+  assert.equal(p(5, false).but, '1. Trouve le flocon caché (la Curiosité aide).');
 });
 
 test('S1-07 : aucun mot du code dans les textes de l\'écran', () => {
@@ -472,6 +480,8 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
   assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40])?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
   assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');
+  // (contre-s1-1d.md, m3, Y20) au tic même de l'effet, il est tombé ; au tic d'avant, il menace encore
+  assert.equal(de(F.ACTES_SORT.devorer, 359, ['morsure'])?.genre, 'sort'); assert.notEqual(de(F.ACTES_SORT.devorer, 360, ['morsure'])?.genre, 'sort', 'au tic de l\'effet');
 });
 
 test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 que montrait le bandeau ; un lieu sans P n\'a pas la ligne', () => {
@@ -553,4 +563,42 @@ test('S1-02 : deux sites presque au même endroit (Le dédale, 1400) : deux glyp
 
 test('S1-03, événement 5 : un flocon tenu par plus de cellules qu\'il n\'en faut se lit « 8 sur 8 », jamais « 10 sur 8 »', () => {
   assert.equal(suite({ s1: { ordres: [ordre({ o: 1, servie: 1, tenues: 10, seuil: 8 }), ordre()] } }).modele.services[0].texte, '8 sur 8');
+});
+
+// ---------------------------------------------------------------- corrections après la contre-épreuve (contre-s1-1d.md, m3)
+
+test('contre-s1-1d m3 (Y9 à Y12) : le relais, l\'épingle usée, la rupture et la séparation d\'une rivale ne disent rien au joueur', () => {
+  const loin = [...segment(68, 53, 74, 53)], corps = [...CORPS, [67, 52], ...loin], etrangers = [[68, 52, 2]];
+  const deux = [{ x: 60, y: 52 }, { x: 45, y: 52 }];
+  // org : l'organisme de l'événement ; chaque cas dit une ligne et pose une marque pour le joueur (témoin), rien pour une rivale
+  const cas = {
+    relais: org => [{ coeurs: deux }, { coeurs: [deux[1]], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: org }] }],
+    usure: org => [{}, { epingles: [EPINGLES[0]], evenements: [{ type: 'epingleUsee', a1: 5, a2: org, a3: 40 * L + 40 }] }],
+    rupture: org => [{}, { evenements: [{ type: 'rupture', a1: org, a2: 52 * L + 60, a3: 1 }] }],
+    separation: org => [{ corps, etrangers }, { corps, etrangers, evenements: [{ type: 'delie', a1: org, a2: 0, a3: loin.length }] }],
+  };
+  for (const [nom, trames] of Object.entries(cas)) for (const org of [1, 2, 3]) {
+    const [a, b] = trames(org), r = suite({ tic: 300, ...a }, { tic: 301, ...b }), marques = r.modele.ruptures.length + r.modele.usees.length;
+    assert.deepEqual([r.annonces().length, marques], org === 1 ? [1, 1] : [0, 0], `${nom}, organisme ${org} : ${JSON.stringify(r.annonces())}`);
+  }
+});
+
+test('contre-s1-1d m3 (Y4 à Y6) : une partie neuve, le tic recule : ni croix, ni marque, ni silence de la partie d\'avant', () => {
+  const rompre = { type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 1 };
+  const r = suite({ tic: 300, evenements: [rompre, { type: 'marque', a1: 1, a2: 6, a3: 1 }] });
+  assert.deepEqual([r.modele.ruptures.length, r.modele.marques.length, r.annonces().length], [1, 1, 1], 'témoin');
+  r.trame(lire({ tic: 10 }));
+  assert.deepEqual([r.modele.ruptures.length, r.modele.marques.length], [0, 0]);
+  // la même cause, moins de 30 s après la ligne de l'autre partie : elle a sa ligne ici aussi
+  const s = suite({ tic: 300, evenements: [rompre] }); s.trame(lire({ tic: 290, evenements: [rompre] }));
+  assert.equal(s.annonces().length, 1); assert.equal(s.modele.ruptures.length, 1);
+});
+
+test('contre-s1-1d m3 (Y16) : la page dit au carnet ce que la trame lue vient de faire naître, au même tic, non celle d\'avant', () => {
+  const r = creerRessenti(), dites = [], carnet = { annoncer: (a, t) => dites.push([a.texte, t]) };
+  direRessenti(r, lire({ tic: 300 }), carnet, 30); assert.deepEqual(dites, []);
+  direRessenti(r, lire({ tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 1 }] }), carnet, 30.1);
+  assert.deepEqual(dites, [['Rompu ici : capillaire trop fin. Ce qui est au-delà n\'est plus relié à ton cœur.', 30.1]]);
+  direRessenti(r, lire({ tic: 302 }), carnet, 30.2); assert.equal(dites.length, 1, 'une fois');
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /direRessenti\(ressenti, vue, carnet, temps\);/);
 });

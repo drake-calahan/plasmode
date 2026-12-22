@@ -8,9 +8,15 @@ import assert from 'node:assert/strict';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran, animer } from '../src/interface/camera.js';
 import { creerLecteur, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
+import * as F from '../src/interface/lecteur-trame.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
-import { modeleHud, disposition, STYLE } from '../src/interface/hud.js';
+import { modeleHud, disposition, panneauPouls, STYLE } from '../src/interface/hud.js';
+import { readFileSync } from 'node:fs';
+import { lireLieu } from './aides/s1.mjs';
+import { seuilPoussee } from '../src/jeu/page.js';
+import { tresorMinPoussee } from '../src/logique/poussee.js';
+import { creerPartie, avancerPartie, soumettreJoueur, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import * as T from '../src/interface/textes/ressenti.js';
 
@@ -292,4 +298,128 @@ test('S1 § 3.2, S1-01 : avec trois épingles, Maj et Tab va à la précédente,
   b.touche('Tab', { maj: true }); assert.equal(b.etat().epingle, 5);
   b.touche('KeyF'); b.touche('Tab'); b.touche('KeyF');
   assert.deepEqual(b.etat().attendus, [{ genre: 'dabord', x: 40, y: 60 }, { genre: 'dabord', x: 66, y: 66 }]);
+});
+
+// ---------------------------------------------------------------- corrections après la contre-épreuve (contre-s1-1d.md, m1, m2, m4 et m3)
+
+test('contre-s1-1d m1 : le refus d\'une Poussée dit le seuil du lieu, celui de la règle (1 S à Carmin et au Dédale, 5 S à l\'acte I)', () => {
+  const dit = {};
+  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']) {
+    const lieu = lireLieu(nom), seuil = seuilPoussee(lieu);
+    assert.equal(seuil, tresorMinPoussee({ etatJ2: { lieu } }, 1), nom);
+    const b = banc(); b.clic([60, 40]); b.ctl.bouton('poussee'); b.ctl.bouton('confirmer'); b.refus(COMMANDES.pousser, RAISONS.tresorVide, 3);
+    dit[nom] = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(1400, 966), notions: ACTE_I, seuilPoussee: seuil }).refus.texte;
+    assert.equal(dit[nom], `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`);
+  }
+  assert.match(dit.carmin, / 1 S /); assert.match(dit.dedale, / 1 S /); assert.match(dit.lampe, / 5 S /);
+  // la page le passe au HUD
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /seuilPoussee: seuilPoussee\(lieu\)/);
+});
+
+// le tableau de bord : les trois réglages et TB_VERROU, la plus lointaine des trois fins (trame.js)
+const REGLAGES = ['cran', 'curiosite', 'garde'];
+const tableau = ({ cran = 1, curiosite = 1, garde = 0.6, verrou = -1 } = {}) => {
+  const t = new Array(F.TB_LARGEUR).fill(0);
+  t[F.TB_CRAN] = cran; t[F.TB_CURIOSITE] = curiosite; t[F.TB_PHI_COEUR] = garde; t[F.TB_VERROU] = verrou;
+  return { j2: { ...J2, tableauBord: [t] } };
+};
+const rangee = (b, k) => panneauPouls(b.vue, ACTE_II, b.etat().reglages, b.etat().verrous).rangees[k], courant = (b, k = 0) => rangee(b, k).crans.find(c => c.courant);
+const ACTE_II = [...ACTE_I, 'garde'];
+const bancReglages = o => { const b = banc({ notions: ACTE_II, monde: tableau(o) }); b.ctl.bouton('pouls'); return b; };
+
+test('contre-s1-1d m2 : en pause, un cran cliqué sous le verrou est refusé à l\'image même du clic, avec sa cause ; le cran tenu reste « en cours », rien n\'est soumis ; le verrou fini, le clic passe', () => {
+  const b = bancReglages(); b.ctl.bouton('cran', 'cran', 2);
+  assert.deepEqual(b.soumis, [{ type: 'regler', parametre: 'cran', valeur: 2 }]); assert.equal(b.ligne(), null);
+  b.trame(tableau({ cran: 2, verrou: 602 }));   // tic 302 : la commande jouée, le verrou jusqu'au tic 602
+  b.ctl.bouton('cran', 'cran', 4);
+  assert.equal(b.soumis.length, 1, 'aucune commande que la règle refuserait');
+  assert.match(b.ligne() ?? '', /^Réglage verrouillé/, 'le refus à la même trame');
+  assert.deepEqual([courant(b).valeur, courant(b).effet], [2, 'verrouillé · 5 pouls']);
+  // le refus s'efface comme les autres, et le verrou fini, le choix passe
+  while (b.vue.tic < 600) b.trame(tableau({ cran: 2, verrou: 602 }));
+  assert.equal(b.ligne(), null);
+  b.trame(tableau({ cran: 2, verrou: 602 })); b.ctl.bouton('cran', 'cran', 4);
+  assert.deepEqual(b.soumis.at(-1), { type: 'regler', parametre: 'cran', valeur: 4 }, 'au tic 601, la commande joue au tic 602, libre');
+  assert.deepEqual([courant(b).valeur, courant(b).effet], [4, 'au prochain pouls']);
+});
+
+test('contre-s1-1d m2 : le verrou est celui du réglage changé : les autres rangées ne se disent pas verrouillées et se règlent (la trame ne porte que la fin la plus lointaine des trois)', () => {
+  const b = bancReglages(); b.ctl.bouton('cran', 'cran', 2); b.trame(tableau({ cran: 2, verrou: 602 }));
+  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).verrou), ['verrouillé · 5 pouls', null, null]);
+  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).etat), ['Franc en cours · verrouillé · 5 pouls', 'Curiosité 1 en cours', 'Garde Moyenne en cours']);
+  b.ctl.bouton('cran', 'curiosite', 2); assert.equal(b.soumis.length, 2); assert.equal(b.ligne(), null);
+  for (let k = 0; k < 99; k++) b.trame(tableau({ cran: 2, curiosite: k < 98 ? 1 : 2, verrou: k < 98 ? 602 : 701 }));   // tic 401 : la Curiosité prise
+  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).verrou), ['verrouillé · 3 pouls', 'verrouillé · 5 pouls', null]);
+  // un réglage changé sans clic d'ici (un automate, un journal rejoué) : sa colonne a changé
+  b.trame(tableau({ cran: 2, curiosite: 2, garde: 0.8, verrou: 702 })); assert.equal(rangee(b, 2).verrou, 'verrouillé · 5 pouls');
+  assert.equal(rangee(b, 0).verrou, 'verrouillé · 3 pouls');
+});
+
+test('contre-s1-1d m2 : un second choix du même réglage, avant que la trame ait pris le premier, est refusé tout de suite (la règle le refuserait) ; le même cran recliqué ne soumet rien et ne se plaint pas', () => {
+  const b = bancReglages(); b.ctl.bouton('cran', 'cran', 2);
+  assert.equal(b.ctl.bouton('cran', 'cran', 2), true); assert.equal(b.soumis.length, 1); assert.equal(b.ligne(), null);
+  b.ctl.bouton('cran', 'cran', 4); assert.equal(b.soumis.length, 1); assert.match(b.ligne() ?? '', /^Réglage verrouillé/); assert.equal(courant(b).valeur, 2);
+  b.ctl.bouton('cran', 'garde', 0.8); assert.equal(b.soumis.length, 2, 'un autre réglage, lui, passe');
+});
+
+test('contre-s1-1d m2 et m3 (Y8) : une partie reprise sous un verrou, ou un tic qui recule : on ne sait pas lequel est verrouillé ; le choix part à la règle, et son refus ramène le cran tenu', () => {
+  for (const reprise of [true, false]) {
+    const b = bancReglages({ cran: 2, verrou: reprise ? 500 : -1 });
+    if (!reprise) { b.ctl.bouton('cran', 'garde', 0.8); b.trame(tableau({ cran: 2, garde: 0.8, verrou: 602 })); b.trame({ ...tableau({ cran: 2, verrou: 200 }), tic: 100 }); }
+    const n = b.soumis.length, tic = b.vue.tic;
+    b.ctl.bouton('cran', 'cran', 4); assert.equal(b.soumis.length, n + 1, `reprise ${reprise}`);
+    assert.deepEqual([courant(b).valeur, courant(b).effet], [4, 'au prochain pouls']);
+    b.trame({ ...tableau({ cran: 2, verrou: reprise ? 500 : 200 }), tic: tic + 1, evenements: [{ type: 'refus', a1: COMMANDES.regler, a2: RAISONS.verrou, a3: 0 }] });
+    assert.equal(courant(b).valeur, 2, 'le refus ramène le cran tenu'); assert.match(b.ligne() ?? '', /^Réglage verrouillé/);
+    assert.match(courant(b).effet, /^verrouillé/);
+  }
+});
+
+test('contre-s1-1d m2 : au Dédale joué, le verrou que l\'écran suit pour chaque réglage est celui de la logique, à chaque tic', () => {
+  const P = creerPartie(lireLieu('dedale'), { graine: 1 }), lecteur = creerLecteur(), ctl = creerControle({ camera: creerCamera({ largeur: 124, hauteur: 124 }), notions: ACTE_II, soumettre: c => soumettreJoueur(P, c) });
+  const choix = { 5: ['cran', 2], 90: ['garde', 0.8], 91: ['curiosite', 2], 200: ['cran', 4], 306: ['cran', 1], 700: ['garde', 0.45] };
+  let ouverts = 0;
+  for (let k = 0; k < 760; k++) {
+    if (avancerPartie(P, 1) === 0) break;
+    const p = prendreTrame(P); ctl.trame(lecteur.lire(p.buffer));
+    if (k === 0) ctl.bouton('pouls');
+    const V = mondeDe(P).organismes[1].etat.verrous, tic = mondeDe(P).tic;
+    for (const r of REGLAGES) {
+      const libre = Math.max(0, V[r] - tic), dit = Math.max(0, ctl.etat().verrous[r] - tic);
+      assert.ok(Math.abs(libre - dit) <= 1, `tic ${tic}, ${r} : ${V[r]} à la logique, ${ctl.etat().verrous[r]} à l'écran`); if (dit > 1) ouverts++;
+    }
+    if (choix[k]) ctl.bouton('cran', ...choix[k]);
+    rendreTrame(P, p.buffer);
+  }
+  assert.ok(ouverts > 900, `${ouverts}`);
+});
+
+const due = o => { const b = banc({ monde: { jetons: { libres: 0 } }, ...o }); b.glisser([64, 52], [76, 60]); b.ctl.bouton('remplacer', 5); return b; };
+const PLEIN = { jetons: { libres: 0 } }, LIBRE = { jetons: { libres: 1 }, epingles: [EPINGLES[0]] };
+
+test('contre-s1-1d m4 : une Morsure due s\'abandonne, et le dit, quand le joueur ouvre autre chose ; l\'aperçu ne s\'ouvre pas plus tard à la fermeture', () => {
+  for (const ouvrir of [b => b.ctl.bouton('pouls'), b => b.ctl.bouton('bilan'), b => b.clic([60, 40])]) {
+    const b = due(); ouvrir(b); assert.ok(b.etat().feuille, 'une feuille ouverte');
+    b.trame(PLEIN); assert.equal(b.ligne(), 'Morsure annulée : tu as ouvert autre chose. Touche la rivale pour recommencer.');
+    b.ctl.bouton('fermer'); for (let k = 0; k < 5; k++) b.trame(LIBRE);
+    assert.deepEqual(b.lances, [], 'aucun aperçu surprise');
+  }
+});
+
+test('contre-s1-1d m4 : sans jeton libéré au bout de 2 pouls, elle s\'abandonne et dit pourquoi ; d\'ici là son message reste écrit, même après un zoom ou la pause', () => {
+  const b = due(); assert.match(b.ligne() ?? '', /^Épingle levée/);
+  b.trame(PLEIN); b.ctl.bouton('plus'); assert.match(b.ligne() ?? '', /^Épingle levée/, 'après un zoom');
+  b.ctl.bouton('pause'); assert.match(b.ligne() ?? '', /^Épingle levée/, 'en pause'); b.ctl.bouton('pause');
+  for (let k = 0; k < 118; k++) b.trame(PLEIN);
+  assert.match(b.ligne() ?? '', /^Épingle levée/, 'à 119 tics');
+  b.trame(PLEIN); b.trame(PLEIN); assert.match(b.ligne() ?? '', /^Aucun Appel libre/, 'la cause et le remède');
+  b.trame(LIBRE); assert.deepEqual(b.lances, []);
+});
+
+test('contre-s1-1d m3 (Y18) et m4 : Échap lâche une Morsure due ; un tic qui recule aussi', () => {
+  const b = due(); b.trame(PLEIN); assert.equal(b.touche('Escape'), true);
+  assert.equal(b.ligne(), null); b.trame(LIBRE); assert.deepEqual(b.lances, []);
+  const c = due(); c.trame({ ...PLEIN, tic: 5 }); assert.equal(c.ligne(), null); c.trame({ ...LIBRE, tic: 6 }); assert.deepEqual(c.lances, []);
+  // témoin : sans rien de cela, elle s'ouvre
+  const d = due(); d.trame(PLEIN); d.trame(LIBRE); assert.equal(d.lances.length, 1);
 });
