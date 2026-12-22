@@ -22,6 +22,13 @@
 //
 // Usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]
 //   (défaut : graine 1, la durée du lieu + 60 tics ; code 0 si tous les seuils tiennent, 1 sinon)
+// (Sprint S1, lot S1-1d, S1-05) node tools/verifier-ecran.mjs --fenetre [--graine g] [--lieux a,b] [--captures dossier] [--json] : les
+//   six lieux dans Chromium sans tête, trois tailles et trois instants ; code 0 si tout bouton visible est dans la fenêtre et
+//   si aucune place du HUD n'en coupe une autre
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, etatPartie, choisirCarte, mondeDe, journal, evenements } from '../src/jeu/partie.js';
@@ -237,18 +244,65 @@ export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuLivre, charge
   return { parties, manquements, lignes, sansNotion, nonDecidees, nonPortees: z1 ? [] : commandesNonPortees(parties), z1 };
 }
 
+// ---------------------------------------------------------------- (sprint S1, lot S1-1d, critère S1-05) la fenêtre
+
+/** Le banc de la fenêtre (tools/banc/fenetre-s1.mjs) joué à un lieu, dans Chromium sans tête : ses relevés. */
+async function releverFenetre(lieu, { graine = 1, captures = '' } = {}) {
+  const sortie = path.join(tmpdir(), `fenetre-s1-${process.pid}-${lieu}.json`), ici = path.dirname(fileURLToPath(import.meta.url));
+  const code = await new Promise(ok => spawn(process.execPath, [path.join(ici, 'conteneur.mjs'), path.join(ici, 'banc', 'fenetre-s1.mjs'), '--largeur', '1400', '--hauteur', '966', '--attente', '3000',
+    '--requete', `mute&touch&banc&campagne=1&lieu=${lieu}&graine=${graine}&vitesse=0&dpr=0.4&automate=scripte`], { stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, LIEU: lieu, SORTIE: sortie, CAPTURES: captures } }).on('exit', ok));
+  try { return JSON.parse(readFileSync(sortie, 'utf8')); } catch { throw new Error(`${lieu} : le banc n'a rien relevé (code ${code})`); }
+}
+
+/**
+ * S1-05 : à chaque lieu, aux trois tailles (1400 × 966, 823 × 707, 369 × 905) et aux trois instants (début, milieu, feuille
+ * ouverte), tout bouton visible a sa boîte dans la fenêtre et aucune place du HUD n'en coupe une autre. `relever(lieu)` rend
+ * les relevés du banc. Rend { releves, boutons, coupes, manquements } ; `coupes` : les textes coupés, dits et non jugés.
+ */
+export async function verifierFenetre({ lieux = ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale'], relever = releverFenetre, attendus = 9 } = {}) {
+  const r = { releves: 0, boutons: 0, coupes: [], manquements: [] };
+  for (const lieu of lieux) {
+    const l = await relever(lieu);
+    for (const x of l) {
+      const ou = `${lieu}, ${x.instant}, ${x.taille}`;
+      r.releves++; r.boutons += x.boutons;
+      for (const b of x.hors) r.manquements.push(`${ou} : bouton hors de la fenêtre, « ${b.nom} » (x ${Math.round(b.x)} à ${Math.round(b.x + b.l)})`);
+      for (const [a, b, largeur, hauteur] of x.chevauchements) r.manquements.push(`${ou} : ${a} / ${b} : ${largeur} × ${hauteur}`);
+      for (const c of x.coupes ?? []) r.coupes.push(`${ou} : ${typeof c === 'string' ? c : JSON.stringify(c)}`);
+    }
+    if (l.length !== attendus) r.manquements.push(`${lieu} : ${l.length} relevés, ${attendus} attendus`);
+  }
+  return r;
+}
+
+async function principalFenetre({ graine, lieux, captures, json }) {
+  const r = await verifierFenetre({ ...(lieux ? { lieux } : {}), relever: lieu => releverFenetre(lieu, { graine, captures }) });
+  if (json) console.log(JSON.stringify(r));
+  else {
+    console.log(`S1-05 : ${r.releves} relevés (graine ${graine}), ${r.boutons} boutons visibles, ${r.manquements.length} manquement(s), ${r.coupes.length} texte(s) coupé(s)`);
+    for (const m of r.manquements) console.log(`MANQUEMENT ${m}`);
+    for (const c of r.coupes) console.log(`texte coupé : ${c}`);
+  }
+  return r.manquements.length ? 1 : 0;
+}
+
 // une partie en une ligne de texte
 const resumePartie = r => `${r.gagne ? `gagnée au tic ${r.ticGagne}` : `${r.issue.etat}, avancement ${r.avancement}`} ; soumises ${JSON.stringify(r.soumises)} ; manquées ${r.manques} ; pas du cœur ${r.pasCoeur} ; refus ${JSON.stringify(r.refus)} ; ${r.temps} ms (sous charge)`;
 
 function principal(args) {
-  const o = { graine: 1, duree: null, json: false };
+  const o = { graine: 1, duree: null, json: false, fenetre: false, lieux: null, captures: '' };
   for (let a = 0; a < args.length; a++) {
     const v = args[a];
     if (v === '--json') o.json = true;
+    else if (v === '--fenetre') o.fenetre = true;
+    else if (v === '--lieux' && args[a + 1]) o.lieux = args[++a].split(',');
+    else if (v === '--captures' && args[a + 1]) o.captures = path.resolve(args[++a]);
     else if (v === '--graine' && /^\d+$/.test(args[a + 1] ?? '')) o.graine = Number(args[++a]);
     else if (v === '--duree' && /^\d+$/.test(args[a + 1] ?? '')) o.duree = Number(args[++a]);
-    else { console.error('usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]'); return 2; }
+    else { console.error('usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json] | --fenetre [--graine g] [--lieux a,b] [--captures dossier] [--json]'); return 2; }
   }
+  if (o.fenetre) return principalFenetre(o);
   const substitut = { nom: 'couloir', source: () => lieuCouloir(), politique: () => creerPolitiqueCouloir() };
   const { parties, manquements, lignes, sansNotion, nonDecidees, nonPortees } = verifierLieux({ graine: o.graine, duree: o.duree, substitut });
   for (const l of lignes) {
@@ -263,4 +317,4 @@ function principal(args) {
   return manquements.length ? 1 : 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = principal(process.argv.slice(2));
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = await principal(process.argv.slice(2));
