@@ -263,3 +263,143 @@ Ton organisme n'a plus de cellule. / Pour gagner : … ».
   fichiers, syntaxe correcte ».
 - **Registre**, `nice -n 19 node tools/verif-j3.mjs --taches` (avec la ligne V1) : `ok true`, aucune violation. V1
   attend sa contre-épreuve (« aucune contre-épreuve inscrite »), qui revient à un autre agent.
+
+## 9. Corrections après contre-épreuve
+
+La contre-épreuve du joueur neuf (`docs/v2/j3/neuf-v1.md`, commit e107cab) renvoie V1 avec neuf défauts (§ 6 de son
+rapport). Chacun a été rejoué. Ceux qui sont réels et se corrigent sans règle ni texte neufs ont un essai d'abord, vu
+échouer et commis seul, puis leur correction dans un autre commit. Les autres vont au directeur ci-dessous, avec la
+raison prise au cahier. Toutes les mesures sont faites au conteneur, sous `nice -n 19`, **sous charge** (4 cœurs
+partagés avec une autre file).
+
+### 9.1 Commits (sur `j3`)
+
+| Commit | Quoi |
+|---|---|
+| a924293 | `tests/neuf-v1.test.mjs`, sept essais seuls. Vus échouer : 0 passent, 7 échouent (sortie ci-dessous) |
+| edcfae9 | le code : `controle.js`, `hud.js`, `ecran-j2.js`, `textes/eveil.js`, `lentilles.js`, `principal.js`. Après : 7 passent sur 7 |
+| (ce commit) | cette section |
+
+Les échecs vus avant le code (`nice -n 19 node --test tests/neuf-v1.test.mjs` sur a924293) :
+
+- M1 : `feuille encore ouverte : {"genre":"traiter","org":2,"leve":false,"puces":[]}` ;
+- M2 : `mordre` : `+ undefined` (l'aperçu ne porte pas de nom) ;
+- m1 : `Cible : sol · âge 0:00` ;
+- m2 : `jetons du bandeau contre jetons de la logique` : au tic 900, bandeau `['pris', 'pris', 'immobilise']` pour
+  2 jetons dans la logique ;
+- m3 (légende) : `1400 : légende {"x":1072,"y":611,"l":316,"h":203} sous le Pouls {"x":80,"y":696,"l":1096,"h":270}` ;
+- m3 (étiquettes) : `« tombe dans 3 pouls » sur l'étiquette de la scène` ;
+- m4 : `The input did not match the regular expression /const pauseAvant = controle\.etat\(\)\.pause/`.
+
+Aucun essai existant n'est retouché, affaibli ni renommé.
+
+### 9.2 Défauts corrigés
+
+**Majeur, la feuille de merci reste ouverte après la fin de la merci.** Rejoué : à la vue de la merci (graine 1,
+politique à l'écran), puis à cette vue 181 tics plus tard, ligne de merci libérée (traiter.js, `merciLeve`), la feuille
+Traiter reste ouverte, et [Épargner] lance un aperçu que la logique refuse sans le dire (refus 14, « pas à merci », hors
+des raisons annoncées). Cause : `trameJ2` (controle.js) ouvre la feuille à `coeurAMerci` et rien ne la ferme ;
+[Dévorer] et [Épargner] ne testent pas la merci. Correction : à chaque trame, une feuille Traiter dont la rivale n'est
+plus à merci (`aMerci`) se ferme, et l'aperçu de son acte est annulé avec elle ; [Dévorer] et [Épargner] hors merci ne
+lancent rien. C'est la règle du § 3.5 du cahier S1, adopté par la décision 151 : « La feuille du bas se ferme après
+l'action qu'elle porte, ou se rafraîchit ; jamais de texte périmé ». La phrase de la carte de fin proposée au § 5.5 du
+rapport (« … mais tu n'as pas choisi à temps ») est un texte neuf : au directeur (D9).
+
+**Majeur, l'aperçu de Morsure ne nomme pas la Morsure.** Rejoué : le texte de l'aperçu est
+`+ 23 − 8 − 1 ± 0 = + 14 · 2 meurent · 0 tombent`, sans nom d'acte. Correction : le modèle porte `fantome.nom`, le nom
+du bouton qui a ouvert l'aperçu (Morsure, Dévorer, Épargner, `bouton()` de textes/acte1.js). Le texte commence par lui :
+« Morsure · + 23 … », « Épargner · Fantôme 40 % » pendant le calcul. Aucun mot neuf : ce sont les noms des boutons.
+Ne sont pas faits, parce que ce sont des textes neufs : le bouton [Mordre] à la place de [Confirmer], et la répartition
+« meurent : 2 à toi · 30 à Azur ». Cette répartition est déjà au § 3.3.5 du cahier S1 (S1-1d). Les cellules du joueur
+marquées dans l'aperçu ne sont pas une erreur : ce sont celles que la Morsure coûte, et le « 2 meurent » les compte.
+
+**Mineur, l'épingle de Morsure se lit « Cible : sol ».** Rejoué avec le naïf (graine 1) : sa première épingle de type 5
+se lit `Cible : sol · âge …`, dans sa feuille comme dans « Remplacer quelle épingle ? ». Cause : `cibleEpingle` (hud.js)
+ne lit que le sol, le flocon ou la tache. Correction : une épingle de type 5 (`TYPE_MORSURE`, champ 9) lit l'organisme
+visé au champ 35 (`EJ_VISE`), puis sa souche au champ 23. Elle se lit « Cible : Morsure sur Azur · âge 0:44 », et
+« Cible 2 : Morsure sur Azur · âge … » dans la question, où le texte gardé prend le code de cible 24 + souche. Les mots
+« Morsure » et « Azur » sont déjà au lexique.
+
+**Mineur, les logements d'Appels changent sans message.** Rejoué avec le naïf (graine 1) : la logique a 2 jetons d'un
+bout à l'autre, mais le bandeau en montre 3 au tic 900, puis 4 au tic 960. Cause : le jeton d'une Morsure était compté
+deux fois. Il comptait « pris », par son épingle (`jetonsVus`), et « immobilisé », par le champ 35 (`immobilisesDans`).
+Or ce jeton immobilisé est celui de l'épingle (intention.js, `poserMorsure`). Correction : au bandeau, une épingle de
+Morsure n'ajoute plus de jeton « pris ». Après la correction, naïf sur 6 000 tics, graines 1 et 2 : 0 écart entre le
+bandeau et la logique. Le bandeau montre 2 jetons du tic 0 au dernier, sans aucun changement. Il ne reste aucun
+changement à expliquer, donc aucune ligne neuve.
+
+**Mineur, la lentille Solidité chevauche ses textes, et le Pouls couvre la carte de lentille.** Rejoué en deux parts.
+(1) À 1 400 × 966, panneau Pouls ouvert et lentille 2, la légende `{"x":1072,"y":611,"l":316,"h":203}` passe sous le
+Pouls `{"x":80,"y":696,"l":1096,"h":270}`. (2) Au premier front qui perd (graine 1, tic 1 151), l'étiquette « tombe dans
+3 pouls » se pose sur l'étiquette d'Azur. Corrections : (1) la légende monte au-dessus de la feuille du bas ou du Pouls
+qui la couvrirait, et garde sa place sans feuille (`placeLegende`, hud.js). (2) Une étiquette « tombe » essaie sa
+cellule, puis une ligne au-dessus, une au-dessous, deux au-dessus, deux au-dessous, et ne se cache que si ces cinq
+places touchent une autre étiquette « tombe » ou une étiquette de la scène (Azur, la flèche, les rangs, les nombres de
+Flux). Au tic 1 151, elle passe deux lignes au-dessous de sa cellule. La scène porte maintenant ses étiquettes
+« tombe » (`s.tombe`), calculées avant les puces des premières apparitions : `etiquettesScene` les leur donne à éviter.
+Le cahier S1 veut ces étiquettes « au-dessus des cellules de contact » (§ 3.3.5) ; la première place essayée hors de
+la cellule est donc au-dessus.
+
+**Outil, `__v2.avancer` traverse la pause de la merci au banc.** Rejoué : à la merci, le contrôle se met bien en pause
+(sa vitesse d'entrée est 1, et `controle.etat().pause` passe à vrai), mais la boucle d'`avancer` ne lisait que la séance
+et l'horloge. Le diagnostic du rapport (controle.js, l. 578) est donc presque juste : c'est `avancer` qui ignore la
+pause. Correction : `avancer` s'arrête au tic où une pause du contrôle commence. Le contrôle le dit ensuite par
+`controle.etat().pause`, que le banc lit déjà.
+
+### 9.3 Défauts non corrigés ici, et pourquoi
+
+**Bloquant, rien à l'écran ne dit comment monter la pression, et la bulle et le conseil disent « mords ».** Rejoué : le
+siège (`VO_SIEGE`, champ 47) n'est lu par aucun fichier de `src/interface/`. La bulle `contact.debut` dit
+« Mords-la jusqu'à son cœur » et le conseil `contact.noue.conseil` décrit la Morsure (textes/acte1.js). Les deux
+textes viennent de décisions (138 b et 125 c). Le naïf qui les suit n'obtient la merci dans aucune partie sur 10 (D1).
+Il n'est pas corrigé ici pour deux raisons :
+1. Toute ligne qui le dirait est un texte neuf. « Aucun nom n'entre en silence » (cahier J3, partie 5 § 4.3), et un
+   écart « ne s'applique jamais en silence » (partie 5 § 9.1). C'est déjà la question D3 de ce rapport.
+2. Le texte proposé (« coupe-la dans la brèche ☐ · prive-la de flocons ☐ ») deviendrait faux au lot suivant. La
+   décision 151 adopte la proposition 10 du cahier S1, « siège sans brèche » (§ 2.9) : la brèche n'y est plus
+   nécessaire, et le siège se lit au bit 2 de `VO_SIEGE`, « assiégée ». La décision 152 met ce siège dans S1-1b, juste
+   après V1.
+
+La proposition va au directeur (D6) : une ligne écrite avec S1-1b sur ce bit.
+
+**Mineur, la feuille d'Azur et l'Objectif donnent deux comptes de cellules.** Rejoué avec le naïf, graine 1, tic 5 160
+(8:36) : 18 sur la feuille et 36 à l'Objectif. La feuille lit le champ 23 (les cellules que le joueur voit) ; l'Objectif
+lit `VO_RESTE` (toutes les cellules, puisque la victoire les compte toutes). Les deux nombres sont justes, mais ils ne
+comptent pas la même chose. Les nommer autrement (« N cellules vues ») est un texte neuf, et borner `VO_RESTE` change
+la trame : c'est la question D4, toujours ouverte.
+
+**Mineur, un glisser depuis le corps à la souris déplace la vue.** Rejoué au tic 840 (1:24) de la graine 1, à
+1 400 × 966 (8,78 px par cellule). Parmi les points de l'écran à moins d'une cellule d'une cellule vivante du joueur,
+64,4 % partent du corps avec l'aimant de la souris (3 px), contre 100 % avec celui du doigt (14 px) : un glisser sur
+trois environ, partant d'un creux de la dentelle, déplace donc la vue. Le rayon de 3 px est fixé par le cahier du J1
+(table des gestes, « Appel glissé » : « au bouton gauche (`rayonSouris`, 3 px) »). La réponse décidée est au § 3.2
+du cahier S1 (S1-1d) : « un glisser gauche qui ne devient ni Appel ni Morsure ne bouge pas la vue et dit pourquoi ».
+Proposition au directeur : D7.
+
+### 9.4 Au directeur, après la contre-épreuve
+
+- **D6, la ligne du siège** (bloquant du joueur neuf, D3 de ce rapport). Proposition : écrire la ligne avec S1-1b, sur
+  le bit 2 de `VO_SIEGE` (« assiégée »), et non sur la brèche. La forme serait « Pour la presser : prive-la de ses
+  flocons ☐ », cochée quand Azur est assiégée. Il faudrait aussi récrire `contact.debut` et `contact.noue.conseil`, qui
+  disent « mords », et choisir entre les options A, B et C du § 5.1 du rapport. Mesure à refaire après : le naïf de
+  merci-contact-v1, graines 1 à 10, qui est à 0 sur 10 aujourd'hui (D1).
+- **D7, l'aimant de la souris.** 64,4 % des points proches du corps partent du corps à 3 px (mesure du § 9.3).
+  Proposition : soit le porter à une demi-cellule à l'échelle courante, ce qui change le cahier du J1, soit s'en tenir
+  à la règle S1 § 3.2, qui ne bouge plus la vue et dit pourquoi. La règle S1 suffit à ôter la surprise. Elle se fait
+  en S1-1d.
+- **D8, les textes de l'aperçu de Morsure.** Le bouton [Mordre] à la place de [Confirmer], et
+  « meurent : 2 à toi · 30 à Azur » (cahier S1, § 3.3.5) : à faire en S1-1d avec les autres textes du combat.
+- **D9, la carte de fin d'une merci laissée passer.** Le § 5.5 du rapport du joueur neuf propose « Son cœur a cédé à
+  4:18, mais tu n'as pas choisi à temps ». C'est un texte neuf. La feuille fermée à la levée (§ 9.2) ôte l'impasse,
+  mais rien ne dit encore pourquoi la victoire a échappé.
+- **D4 reste ouvert** : le compte des cellules d'Azur (§ 9.3).
+
+### 9.5 Essais, suite complète, vérificateur (sur edcfae9, sous charge)
+
+| Quoi | Résultat | Commande |
+|---|---|---|
+| essais du joueur neuf | 7 passent sur 7 (0 sur 7 avant le code) | `nice -n 19 node --test tests/neuf-v1.test.mjs` |
+| essais voisins | 278 passent, 0 échouent (28 fichiers : victoires-v1, hud, hud-j2, hud-acte2, ecran-j2, ecran-allocations, lentilles, lentilles-j2, lentilles-acte2, azur-u1, azur-repere-u1e, chevauchements-u1, banc-chevauchements-u1e, banc-ui-u1, textes-eveil, lexique, frontiere, controle, controle-j2, controle-acte2, boutons-u1d, menace-u1e, merci-u1, morsure, jetons, carnet-acte1, automate-ecran-j2, verifier-ecran) | `nice -n 19 node --test --test-concurrency=2 tests/….test.mjs` |
+| bandeau contre logique, naïf, 6 000 tics | 0 écart, graines 1 et 2 ; 2 jetons du tic 0 au dernier | sonde jetable (le naïf de `naif-contact-ecran.mjs`, `modeleHud(…).bandeau.jetons` contre `mondeDe(P).organismes[1].etat.jetons`) |
+| suite complète | 2 647 essais, 2 641 passent, 6 échouent : les six de la dette (n° 555, 556, 683, 685, 686, 2417 « trésor : à deux nutriments … base de non-régression prise à 05807ab ») ; aucun intermittent d'allocation de R2 ; 1 581 s | `nice -n 19 npm test` |
+| vérificateur | code 0 ; « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour », « recalages : 1 lieu livré, 0 clé changée, toutes inscrites », « vérification : 232 fichiers, syntaxe correcte » | `nice -n 19 npm run verifier` |
