@@ -33,7 +33,7 @@ const MUTATIONS = [
   ['R1', 'une branche rendue dite atrophie', RU, ': rendue ? SANS_NOM : e[1];', ': e[1];', rupture],
   ['R2', 'l\'essai à blanc publié', RU, 'dire = essai === 0;', 'dire = true;', rupture],
   ['R3', 'une rupture par cellule du bord', RU, 'fin = repandre(monde, W, fin, fin + 1);', 'fin++;', rupture],
-  ['R4', 'le relais tu', RU, 'if (h === 0 && coeurs.length > 1) e[2] = i;', '', rupture],
+  ['R4', 'le relais tu', RU, 'e[2] = h === 0 && coeurs.length > 1 ? i : e[2];', '', rupture],
   ['R5', 'la coupe du joueur sans cause', CO, 'causeMort(monde, CAUSES_RUPTURE.coupe);', '', rupture],
   ['R6', 'les morts d\'avant une restauration gardées', RU, 'apresRestauration(monde, oublier); apresCopie(monde, oublier);', '', rupture],
   ['R7', 'les ruptures d\'une rivale relevées', RU, 'if (org.id !== JOUEUR) return;', '', rupture],

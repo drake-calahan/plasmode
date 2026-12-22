@@ -23,7 +23,8 @@ const MORTE = 1, VUE = 2, DITE = 4;
 // Une rupture est rare : la première, tard dans la partie, prendrait des branches jamais parcourues et désoptimiserait
 // publierRuptures ce jour-là (tests/tic.test.mjs). Comme les annonces rares de coeur.js (ESSAIS_ANNONCE), ses premiers appels sans mort font donc
 // un essai à blanc : le voisinage du premier cœur (un essai sur deux, le cœur aussi) est tenu pour mort, le parcours
-// entier se fait, et ses ruptures ne sont pas publiées (publierSi les range à l'écart). Seules les marques sont écrites, puis remises à 0.
+// entier se fait, et ses ruptures ne sont pas publiées (publierSi les range à l'écart). Pour la même raison, les tableaux sont lus avant
+// les conditions qui s'en servent : une lecture que son `&&` aurait sautée jusque-là désoptimiserait aussi. Seules les marques sont écrites, puis remises à 0.
 const ESSAIS = 16;
 
 /** Tableaux de travail et crochets. À appeler avant installerCoeur : le crochet lit coeurs[] avant que le cœur en sorte. */
@@ -51,9 +52,9 @@ function releverMort(monde, org, i) {
   if (n >= monde.N) return;
   let h = -1;
   for (let a = 0; a < coeurs.length; a++) h = coeurs[a].cellule === i ? a : h;
-  if (h === 0 && coeurs.length > 1) e[2] = i;
+  e[2] = h === 0 && coeurs.length > 1 ? i : e[2];
   // une cellule rendue par le joueur meurt de maigreur, mais ce n'est pas l'entretien qui l'a tuée
-  const rendue = e[1] === CAUSES_RUPTURE.atrophie && monde.rendue[i] === 1;
+  const r = monde.rendue[i], rendue = e[1] === CAUSES_RUPTURE.atrophie && r === 1;
   W.morts[n] = i; W.causes[i] = h >= 0 ? CAUSES_RUPTURE.coeur : rendue ? SANS_NOM : e[1];
   e[0] = n + 1;
 }
@@ -65,11 +66,11 @@ function suspecte(monde, marque, i, essai) {
   T[0] = 1; T[1] = 1 + L; T[2] = L; T[3] = L - 1; T[4] = -1; T[5] = -1 - L; T[6] = -L; T[7] = 1 - L;
   let morceaux = 0;
   for (let k = 0; k < 8; k++) {
-    const j = i + T[k]; if ((marque[j] & MORTE) !== 0) return 1;
-    if (proprio[j] !== JOUEUR) continue;
-    const p = i + T[(k + 7) & 7], pp = i + T[(k + 6) & 7];
+    const j = i + T[k], p = i + T[(k + 7) & 7], pp = i + T[(k + 6) & 7], qj = proprio[j], qp = proprio[p], qpp = proprio[pp], mp = mur[p];
+    if ((marque[j] & MORTE) !== 0) return 1;
+    if (qj !== JOUEUR) continue;
     // relié à la voisine d'avant sur le tour, ou, par la diagonale, à celle d'encore avant si le coin est libre
-    if (proprio[p] === JOUEUR || ((k & 1) === 0 && proprio[pp] === JOUEUR && proprio[p] === 0 && mur[p] === 0)) continue;
+    if (qp === JOUEUR || ((k & 1) === 0 && qpp === JOUEUR && qp === 0 && mp === 0)) continue;
     morceaux++;
   }
   return morceaux > 1 ? 1 : 0;
@@ -79,7 +80,8 @@ const TOUR = new Int32Array(8);
 /** Le pas de i vers sa voisine d est-il ouvert au joueur ? (monde.js, ouverte, d'une cellule morte ou vivante du joueur) */
 function pasOuvert(monde, marque, i, d) {
   const { proprio, mur } = monde, a = i + monde.pasX[d], b = i + monde.pasY[d], pa = proprio[a], pb = proprio[b];
-  return mur[a] === 0 && mur[b] === 0 && (pa === 0 || pa === JOUEUR || (marque[a] & MORTE) !== 0) && (pb === 0 || pb === JOUEUR || (marque[b] & MORTE) !== 0);
+  const ma = marque[a] & MORTE, mb = marque[b] & MORTE, wa = mur[a], wb = mur[b];
+  return wa === 0 && wb === 0 && (pa === 0 || pa === JOUEUR || ma !== 0) && (pb === 0 || pb === JOUEUR || mb !== 0);
 }
 
 /** Ajoute à la file, depuis file[g..fin − 1], les cellules vivantes du joueur qu'elles atteignent ; rend la fin de la file. */
@@ -101,8 +103,8 @@ function preparerEssai(monde, W, org) {
   const c = coeurs.length > 0 ? coeurs[0].cellule : -1;
   if (c < 0 || proprio[c] !== JOUEUR) return 0;
   let n = 0;
-  if ((e[3] & 1) === 1) { morts[n] = c; causes[n++] = CAUSES_RUPTURE.coeur; e[2] = c; }
-  for (let d = 0; d < 8; d++) { const j = c + voisin[d]; if (proprio[j] === JOUEUR) { morts[n] = j; causes[n++] = CAUSES_RUPTURE.atrophie; } }
+  if ((e[3] & 1) === 1) { morts[n++] = c; causes[c] = CAUSES_RUPTURE.coeur; e[2] = c; }
+  for (let d = 0; d < 8; d++) { const j = c + voisin[d]; if (proprio[j] === JOUEUR) { suspecte(monde, W.marque, j, 1); morts[n++] = j; causes[j] = CAUSES_RUPTURE.atrophie; } }
   e[3]--;
   return n;
 }
@@ -116,9 +118,8 @@ export function publierRuptures(monde) {
   const nM = essai === 1 ? preparerEssai(monde, W, org) : e[0];
   const { morts, causes, marque, file } = W, { proprio, voisin } = monde, coeurs = org.etat.coeurs, dire = essai === 0;
   let douteuse = e[2] >= 0 ? 1 : 0;
-  if (essai === 1) for (let a = 0; a < nM; a++) douteuse |= suspecte(monde, marque, morts[a], 1);
-  for (let a = 0; a < nM; a++) { const i = morts[a]; if (essai === 1 || proprio[i] !== JOUEUR) marque[i] = MORTE; if (causes[i] === CAUSES_RUPTURE.coeur) douteuse = 1; }
-  for (let a = 0; a < nM && douteuse === 0; a++) douteuse = suspecte(monde, marque, morts[a], 0);
+  for (let a = 0; a < nM; a++) { const i = morts[a], p = proprio[i]; if (p !== JOUEUR || essai === 1) marque[i] = MORTE; if (causes[i] === CAUSES_RUPTURE.coeur) douteuse = 1; }
+  for (let a = 0; a < nM; a++) { const i = morts[a]; if (douteuse === 0 || essai === 1) douteuse |= suspecte(monde, marque, i, essai); }
   if (douteuse === 1) {
     let fin = 0;
     for (let h = 0; h < coeurs.length; h++) { const c = coeurs[h].cellule; if (c >= 0 && proprio[c] === JOUEUR && (marque[c] & (VUE | MORTE)) === 0) { marque[c] |= VUE; file[fin++] = c; } }

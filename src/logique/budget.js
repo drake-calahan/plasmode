@@ -35,7 +35,7 @@ export function ecrireBudget(monde) {
 }
 
 function calculerBudget(monde, org, b, stocks) {
-  const B = org.etat.bilan, H = org.etat.coeurs[0];
+  const B = org.etat.bilan, coeurs = org.etat.coeurs, H = coeurs.length > 0 ? coeurs[0] : null;
   b[BP_REVENU] = B.termes[0]; b[BP_ENTRETIEN] = B.termes[1]; b[BP_SURPLUS] = B.surplus[0];
   if (monde.K > 1) {
     const c = org.etat.cumul.perissable[1];
@@ -43,6 +43,6 @@ function calculerBudget(monde, org, b, stocks) {
     b[BP_STOCK_P] = stocks[0]; b[BP_CITERNE_P] = stocks[1];
     b[BP_POURRI_P] = c - b[BUDGET_CUMUL]; b[BUDGET_CUMUL] = c;
   }
-  const plafond = H !== undefined ? plafondCoeur(monde, org, 0, 0) : Infinity;
-  b[BP_PLEIN] = H !== undefined && plafond < Infinity && H.tresor[0] >= PART_PLEIN * plafond ? b[BP_PLEIN] + 1 : 0;
+  const plafond = H !== null ? plafondCoeur(monde, org, 0, 0) : Infinity;
+  b[BP_PLEIN] = H !== null && plafond < Infinity && H.tresor[0] >= PART_PLEIN * plafond ? b[BP_PLEIN] + 1 : 0;
 }

@@ -279,6 +279,10 @@ export const CICATRICES_MAX = 16, MERCIS_MAX = 4, CARTES_MAX = 5, TELEGRAPHES_MA
 export const CATEGORIES = 7, CATEGORIES_FIN = 6, FORMES = 3;
 
 const nombres = (n, v = 0) => { const t = []; for (let a = 0; a < n; a++) t.push(v); return t; };
+// Le budget du pouls (budget.js) : à virgule dès le départ, et fait à part de `nombres`. Une liste plus longue parmi celles de
+// `nombres` en change le rangement au moment où le moteur l'optimise : les listes d'une case (contact.brule) sortaient alors à
+// trous, noyau (apercus.js) se désoptimisait et mettait ses nombres en boîte (tests/perf-j2.test.mjs, duelMiroir : 102 Ko).
+const budgetNeuf = () => [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5].fill(0);
 const lignes = (n, f) => { const t = []; for (let a = 0; a < n; a++) t.push(f(a)); return t; };
 
 /** L'état simple du J2 d'un monde, à sa valeur de chargement (monde.etatJ2 ; § 3.7). */
@@ -394,7 +398,7 @@ export function etatOrganismeJ2(org) {
     apporte: nombres(K),
     // le budget du pouls (sprint S1, docs/v2/s1/SPEC.md § 2.17 ; budget.js) : les 8 colonnes du champ 49, puis le cumul de P
     // pourri à la dernière fin de pouls. Hors de l'empreinte (monde.js, partiesJ2)
-    budget: nombres(9),
+    budget: budgetNeuf(),
     // le Troc (lot R6 du J3, partie 2 § 3.2 et § 3.3 ; troc.js) : le Troc proposé par cette rivale (k1, x donnés ; k2, y
     // demandés ; fin : premier tic où accepter est refusé, −1 sans proposition ; ronde : la dernière ronde où elle a
     // proposé ; cellule : la cellule de contact du joueur à la proposition), l'Humeur gagnée par le Troc dans la ronde
