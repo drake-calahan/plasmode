@@ -177,6 +177,30 @@ test('rupture : une reprise entre deux tics publie la même suite ; un instantan
   assert.equal(ruptures(a).length, 1); assert.deepEqual(b.evenements, a.evenements); assert.equal(empreinteMonde(b), empreinteMonde(a));
 });
 
+test('rupture : un pont large de trois, rompu d\'un coup, fait une rupture, pas une par cellule du bord du morceau', () => {
+  const { monde, org } = scene();
+  bloc(monde, org, 10, 16, 9, 11);
+  jusquA(monde, 2); for (const y of [9, 10, 11]) affamer(monde, ix(13, y)); jusquA(monde, 12);
+  assert.equal(monde.proprio[ix(13, 9)] + monde.proprio[ix(13, 10)] + monde.proprio[ix(13, 11)], 0, 'les trois sont mortes');
+  assert.equal(delies(monde).length, 1); assert.equal(ruptures(monde).length, 1);
+});
+
+test('rupture : une cellule rivale morte entre deux morceaux déjà déliés ne rompt rien', () => {
+  const { monde, bas } = scene({ rivale: true });
+  jusquA(monde, 2); affamer(monde, ix(13, 10)); jusquA(monde, 12);
+  assert.equal(ruptures(monde).length, 1);
+  naitre(monde, bas, ix(13, 10), 1); assert.equal(monde.proprio[ix(13, 10)], 2);
+  retirer(monde, ix(13, 10)); jusquA(monde, 22);
+  assert.equal(monde.proprio[ix(13, 10)], 0); assert.equal(ruptures(monde).length, 1, 'la rivale n\'a rien coupé en mourant');
+});
+
+test('rupture : une mort en attente s\'oublie à la restauration, même si l\'instantané a la même cellule vide', () => {
+  const a = scene().monde; jusquA(a, 2); affamer(a, ix(13, 10)); jusquA(a, 12);
+  const photo = instantane(a), b = scene().monde;
+  retirer(b, ix(13, 10)); restaurer(b, photo); b.evenements.length = 0; jusquA(b, 22);
+  assert.equal(b.proprio[ix(13, 10)], 0); assert.deepEqual(ruptures(b), [], 'séparé depuis le tic 3 : rien de neuf');
+});
+
 test('rupture dans la trame : code 61, a1 organisme, a2 cellule, a3 cause ; les causes ont leur table', () => {
   assert.equal(F.EVENEMENTS.rupture, 61);
   assert.deepEqual({ ...F.CAUSES_RUPTURE }, { atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6 });

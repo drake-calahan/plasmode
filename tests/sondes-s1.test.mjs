@@ -198,7 +198,7 @@ test('fumée : tools/sondes/mutations-s1c.mjs (lot S1-1c) porte les mutations de
   const r = noeud(['tools/sondes/mutations-s1c.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
-  assert.deepEqual(l.map(m => m.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'F1', 'F2', 'F3', 'F4', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']);
+  assert.deepEqual(l.map(m => m.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'F1', 'F2', 'F3', 'F4', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s1c.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/mutations-s1c.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
