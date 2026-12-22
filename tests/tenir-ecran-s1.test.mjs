@@ -134,6 +134,16 @@ test('S1 § 3.2 et 151 f : le refus 34 est annoncé au joueur en mots — ce qui
   b.trame({ evenements: [{ type: 'refus', a1: COMMANDES.appeler, a2: RAISONS.ordreInvalide, a3: 1 }] }); assert.equal(b.ctl.etat().refus?.raison, RAISONS.ordreInvalide);
 });
 
+// (capture tenir-823-05-refus, lot S1-1b) la ligne du refus est seule sous le bandeau, entre l'Objectif et l'économie : à
+// 823 × 707 il reste 316 px entre les deux panneaux, soit 42 caractères de 16 px (7,45 px par caractère, mesuré sur la
+// capture : 82 caractères allaient de 107 à 718 px, sur les deux panneaux).
+test('S1 § 3.3 : une annonce de refus tient entre les deux panneaux du haut à 823 × 707 — 42 caractères au plus, raison 34 comprise', () => {
+  for (const [nom, raison] of Object.entries(RAISONS)) {
+    const texte = annonceRefus(raison);
+    assert.ok(texte.length <= 42, `${nom} : ${texte.length} caractères, « ${texte} »`);
+  }
+});
+
 test('S1 § 2.6 et décision 90 e : l\'automate à l\'écran lit la notion tenir d\'une commande qui porte l\'ordre', () => {
   assert.equal(AUTOMATE.NOTIONS_COMMANDES.appeler, 'appel');
   assert.equal(AUTOMATE.notionDeCommandeEcran({ type: 'appeler', x: 1, y: 1, ordre: 'tenir' }), 'tenir');
