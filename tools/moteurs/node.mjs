@@ -19,14 +19,16 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { harnais } from './harnais.js';
 import { jouerJ2, fusionnerReprises } from './harnais-j2.js';
+import { sansS1 } from './lieux-s1.js';
 
 const DONNEES = new URL('../../tests/donnees/', import.meta.url);
 const ORDRE_J2 = ['detour', 'contact', 'lampe', 'campagne'];
 
-/** Les données des quatre lieux de l'acte I, lues ici (le harnais les reçoit en objets). */
+/** Les données des quatre lieux de l'acte I, lues ici (le harnais les reçoit en objets), sans celles du sprint S1 (sansS1) : les
+ * journaux de tests/donnees/ ont été enregistrés avant elles. */
 export function lireLieuxJ2() {
   const l = {};
-  for (const n of ['eveil', 'detour', 'contact', 'lampe']) l[n] = JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${n}.json`, import.meta.url), 'utf8'));
+  for (const n of ['eveil', 'detour', 'contact', 'lampe']) l[n] = sansS1(JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${n}.json`, import.meta.url), 'utf8')));
   return l;
 }
 

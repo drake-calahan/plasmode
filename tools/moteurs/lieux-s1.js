@@ -2,10 +2,12 @@
 // (tests/donnees/), leurs empreintes et leurs sauvegardes ont été joués sans les données `service`, `usure`, `jetonsJoueur`
 // ni la notion `priorite` ; ils se rejouent au bit près sur sansS1(lieu), partout où un essai ou un harnais (Node, Chromium,
 // WebKit) relit un lieu livré pour les rejouer. Sans import : ce module se charge aussi dans une page.
+// La copie passe par JSON (un lieu est fait d'entiers, de textes, de tableaux et d'objets) : une copie par structuredClone
+// change la forme cachée des objets du lieu, et le redessin de l'écran passait de 52 à 212 octets sur la même partie
+// (tests/ecran-allocations.test.mjs).
 /** Une copie de `lieu` sans les données ni la notion du sprint S1 (paire A) : la règle « max » du J1. */
 export function sansS1(lieu) {
-  const d = structuredClone(lieu);
-  delete d.service; delete d.usure; delete d.jetonsJoueur;
+  const { service, usure, jetonsJoueur, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
   if (Array.isArray(d.notions)) d.notions = d.notions.filter(n => n !== 'priorite');
   return d;
 }

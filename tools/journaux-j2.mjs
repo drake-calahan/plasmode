@@ -17,6 +17,7 @@
 // Le rejeu (tests/journaux-j2.test.mjs) recrée chaque partie avec creerPartie(lieu, { graine, porte, journal }).
 import { writeFileSync } from 'node:fs';
 import { jouerScripte, lireLieu } from './automates/scriptes.mjs';
+import { sansS1 } from './moteurs/lieux-s1.js';
 import { empreintePartie, mondeDe, porteePartie } from '../src/jeu/partie.js';
 import { creerCampagne, finirLieu, graineDuLieu, LIEUX_ACTE_I } from '../src/jeu/campagne.js';
 import { matiere } from '../src/logique/monde.js';
@@ -44,7 +45,8 @@ export function enregistrerLieu(nom, graine, { porte = null, options = {} } = {}
       for (let k = 0; k < m0.length; k++) ecartMax = Math.max(ecartMax, Math.abs(matiere(m, k) - m0[k]) / Math.max(1, Math.abs(m0[k])));
     }
   };
-  const r = jouerScripte(nom, { graine, duree: DUREE, options, suivre, porte: porte ?? undefined });
+  // (les journaux du J2 : les données du lieu sans celles du sprint S1, comme au rejeu)
+  const r = jouerScripte(nom, { graine, source: sansS1(lireLieu(nom)), duree: DUREE, options, suivre, porte: porte ?? undefined });
   if (!(ecartMax <= SEUIL_MATIERE)) throw new Error(`journaux : ${nom}, graine ${graine} : écart de matière ${ecartMax}`);
   const bloc = {
     lieu: nom, automate: 'scripte', options, graine, porte: copiePorte(porte), duree: joues, pas: PAS,
@@ -61,7 +63,7 @@ export function journalLieu(nom, graine) {
 /** Le fichier d'une campagne de graine `graine`, d'Éveil à La lampe, arrêtée à la première défaite. */
 export function journalCampagne(graine) {
   const lieux = {};
-  for (const n of LIEUX_ACTE_I) lieux[n] = lireLieu(n);
+  for (const n of LIEUX_ACTE_I) lieux[n] = sansS1(lireLieu(n));
   const c = creerCampagne({ graine, lieux }), blocs = [];
   while (c.rang < LIEUX_ACTE_I.length) {
     const nom = LIEUX_ACTE_I[c.rang], g = graineDuLieu(graine, c.rang);

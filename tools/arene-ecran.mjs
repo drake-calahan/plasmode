@@ -86,9 +86,10 @@ export const PROFILS_J2 = Object.freeze({ paysage: [823, 707], portrait: [369, 9
  * pioche (La lampe) se choisit par la carte et [Prendre]. Rend l'issue, le tic de victoire, les commandes décidées, jouées
  * et soumises par type, les refus « notion fermée », la pioche, le temps de calcul.
  */
-export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre', duree = null, bruit = 12, genre = null, decider = null, suivre = null, voir = null } = {}) {
+export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre', duree = null, bruit = 12, genre = null, decider = null, suivre = null, voir = null, source = null } = {}) {
+  // (sprint S1, lot S1-1a) `source` : les données du lieu à jouer à la place du fichier livré (tools/sondes/usure-s1.mjs)
   const t0 = performance.now();
-  const lieu = lireLieuJ2(nom), P = creerPartie(lieu, { graine }), lecteur = creerLecteur(), [L, Hh] = PROFILS_J2[profil];
+  const lieu = source ?? lireLieuJ2(nom), P = creerPartie(lieu, { graine }), lecteur = creerLecteur(), [L, Hh] = PROFILS_J2[profil];
   const j2 = nom !== 'eveil', notions = j2 ? [...lieu.notions, ...(lieu.aides || [])] : ['appel'];
   const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur }), boite = lieu.murs.boiteRonde;
   redimensionner(camera, L, Hh, disposition(L, Hh, { j2 }).marges); poserBoite(camera, { cx: boite.cx, cy: boite.cy, rayon: boite.rayon });

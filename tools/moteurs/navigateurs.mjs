@@ -37,10 +37,11 @@ window.harnaisPret = true;
 // La page du J2 : les lieux et les journaux lus par fetch, joués un fichier à la fois (la page rend la main entre deux)
 const PAGE_J2 = `<!doctype html><meta charset="utf-8"><title>moteurs J2</title><script type="module">
 import { jouerJ2, reprendreJ2 } from '/tools/moteurs/harnais-j2.js';
+import { sansS1 } from '/tools/moteurs/lieux-s1.js';
 const lire = async u => (await fetch(u)).json();
 async function charger(noms) {
   const lieux = {};
-  for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = await lire('/src/logique/lieux/' + n + '.json');
+  for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = sansS1(await lire('/src/logique/lieux/' + n + '.json'));  // (les journaux d'avant S1)
   const fichiers = [];
   for (const nom of noms) fichiers.push({ nom, donnees: await lire('/tests/donnees/' + nom + '.json') });
   return { lieux, fichiers };

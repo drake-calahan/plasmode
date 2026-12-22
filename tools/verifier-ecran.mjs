@@ -99,10 +99,11 @@ export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({
  * Une partie de l'acte II jouée par l'automate à l'écran : `source` (données de lieu), `graine`, `decider(o, sortie)` (la
  * politique sur observer()), `duree` (tics ; la fin du lieu + 60 par défaut). La caméra de la page au téléphone cible
  * (823 × 707, disposition du J2), le contrôle avec les notions et les aides du lieu, l'automate par gestes (parGestes).
+ * (Sprint S1, lot S1-1a) `suivre(P, evenements)` : appelé après chaque tic, pour une sonde (tools/sondes/usure-s1.mjs).
  * Rend { gagne, ticGagne, issue, avancement, soumises, commandes (par libellé, libelleCommande), jouees, decidees, manques, manquesTypes (lot L3,
  * tâche 4 : les manquées par type), directes, refus, pasCoeur, notions, temps } ; `directes` : les commandes du journal de la partie que le contrôle n'a pas soumises (0 attendu).
  */
-export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12 }) {
+export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12, suivre = null }) {
   const t0 = performance.now(), lieu = structuredClone(source), P = creerPartie(lieu, { graine }), lecteur = creerLecteur();
   const notions = [...(lieu.notions ?? []), ...(lieu.aides ?? [])];
   const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur, j2: true }), boite = lieu.murs.boiteRonde;
@@ -123,10 +124,12 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
     const e = etatPartie(P);
     if (e.etat !== 'enCours' && !e.pioche) break;
     avancerPartie(P, 1);
-    for (const ev of evenements(P)) {
+    const publies = evenements(P);
+    for (const ev of publies) {
       if (ev.type === 'lieuGagne' && ticGagne === null) ticGagne = ev.tic;
       if (ev.type === 'coeurDeplace' && ev.org === 1 && ev.cause === 'commande') pasCoeur++;
     }
+    if (suivre !== null) suivre(P, publies);
     for (let pris = prendreTrame(P); pris; pris = prendreTrame(P)) {
       const vue = lecteur.lire(pris.buffer);
       compterRefus(vue, refus);

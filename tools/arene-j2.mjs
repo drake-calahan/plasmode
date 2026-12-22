@@ -35,6 +35,7 @@ import {
 import { creerExpert, evaluerExpert, choisirExpert } from '../src/jeu/automates/expert.js';
 import { goal } from '../src/logique/lieux/objectifs.js';
 import { creerScripteLieu } from './automates/scriptes.mjs';
+import { sansS1 } from './moteurs/lieux-s1.js';
 import { wilson, regleD13 } from './arene.mjs';
 
 /** Les données d'un lieu de l'acte I (src/logique/lieux/<nom>.json), copie neuve. */
@@ -96,10 +97,11 @@ export function creerExpertPrive(horizon, fermees) {
  * Joue le lieu `lieu` à la graine `graine` : automate 'inerte' | 'scripte' (options de la politique) | 'expert' (horizon
  * 10) | 'novice' (horizon 1) ; `fermees` : notions dont le joueur est privé (le Scripté : retirées du lieu, qui n'a pas de
  * rivale là où il en est privé ; l'expert et le novice : creerExpertPrive) ; `reglagesForces` (partie.js) ;
- * `suivre(P, ev, t)` après chaque tic. S'arrête à l'issue ou à `duree` tics. Rend { P, ticGagne, temps }.
+ * `suivre(P, ev, t)` après chaque tic. S'arrête à l'issue ou à `duree` tics. Rend { P, ticGagne, temps }. `avantS1` (sprint S1,
+ * lot S1-1a) : les données du lieu sans celles du sprint S1 (sansS1), celles des relevés du J2 et du J3.
  */
-export function jouerLieu({ lieu, graine, automate, options = {}, fermees = [], reglagesForces, duree = null, suivre = null }) {
-  const t0 = performance.now(), source = lireLieu(lieu), expert = automate === 'expert' || automate === 'novice';
+export function jouerLieu({ lieu, graine, automate, options = {}, fermees = [], reglagesForces, duree = null, suivre = null, avantS1 = false }) {
+  const t0 = performance.now(), source = avantS1 ? sansS1(lireLieu(lieu)) : lireLieu(lieu), expert = automate === 'expert' || automate === 'novice';
   if (fermees.length && !expert) {
     if ((source.rivales ?? []).some(r => r.notions.some(n => fermees.includes(n)))) throw new RangeError(`arène J2 : ${fermees.join(', ')} fermée à ${lieu}, où une rivale s'en sert`);
     source.notions = source.notions.filter(n => !fermees.includes(n));
@@ -287,11 +289,11 @@ export const VARIANTES_41 = Object.freeze({
 });
 
 // une partie du Scripté (J2-38) : ses mesures pour J2-40 et J2-41
-function partieScripte(base, duree) {
+function partieScripte(base, duree, avantS1 = false) {
   const { lieu, graine } = base, chron = suiviChronique(lieu), f3 = lieu === 'detour' ? suiviF3() : null;
   let pont = null, sauvegarde = null, revelationF6 = null, premierRepu = null, annonceLampe = null;
   const r = jouerLieu({
-    lieu, graine, automate: 'scripte', duree,
+    lieu, graine, automate: 'scripte', duree, avantS1,
     suivre(P, ev, t) {
       chron.suivre(ev);
       for (const e of ev) {
@@ -357,12 +359,12 @@ async function partie41(base, duree) {
  */
 export const CRITERES_J2 = Object.freeze({
   'J2-39': { lieux: ['detour', 'contact', 'lampe'], variantes: () => ['inerte'], graines: [1, 10],
-    partie: (b, d) => ligneDe(b, jouerLieu({ lieu: b.lieu, graine: b.graine, automate: 'inerte', duree: d })) },
+    partie: (b, d, avantS1) => ligneDe(b, jouerLieu({ lieu: b.lieu, graine: b.graine, automate: 'inerte', duree: d, avantS1 })) },
   'J2-38': { lieux: ['detour', 'contact', 'lampe'], variantes: () => ['scripte'], graines: [1, 100], partie: partieScripte },
   'J2-40': { lieux: ['detour', 'contact', 'lampe'], variantes: () => ['scripte'], graines: [1, 100], joueAvec: 'J2-38' },
   'J2-41': { lieux: ['detour', 'contact', 'lampe'], variantes: l => Object.keys(VARIANTES_41[l]), graines: [1, 20], partie: partie41 },
   'J2-32': { lieux: ['eveil', 'detour', 'contact', 'lampe'], variantes: () => ['novice', 'expert'], graines: [1, 100],
-    partie: (b, d) => ligneDe(b, jouerLieu({ lieu: b.lieu, graine: b.graine, automate: b.variante, duree: d })) },
+    partie: (b, d, avantS1) => ligneDe(b, jouerLieu({ lieu: b.lieu, graine: b.graine, automate: b.variante, duree: d, avantS1 })) },
   'J2-33': { lieux: ['eveil', 'detour', 'contact', 'lampe'], variantes: l => Object.keys(ABLATIONS).filter(n => ABLATIONS[n].lieu === l), graines: [1, 100],
     partie: (b, d) => { const A = ABLATIONS[b.variante]; return ligneDe(b, jouerLieu({ lieu: b.lieu, graine: b.graine, automate: 'novice', fermees: A.fermees ?? [], reglagesForces: A.reglagesForces, duree: d })); } },
   'J2-36': { lieux: ['eveil', 'detour', 'contact', 'lampe'], variantes: () => ['paysage'], graines: [1, 100],
@@ -379,17 +381,21 @@ export const CRITERES_J2 = Object.freeze({
 
 const AUTOMATE = { 'J2-39': 'inerte', 'J2-38': 'scripte', 'J2-41': null, 'J2-32': null, 'J2-33': 'novice', 'J2-36': 'ecran' };
 
-/** Joue la tranche de graines [g0, g1] d'un critère, d'un lieu et d'une variante ; `ecrire(ligne)` pour chaque partie. */
-export async function jouerTranche({ critere, lieu, variante, graines, duree = null }, ecrire) {
+/**
+ * Joue la tranche de graines [g0, g1] d'un critère, d'un lieu et d'une variante ; `ecrire(ligne)` pour chaque partie.
+ * `avantS1` : voir jouerLieu (J2-32, J2-38 et J2-39 seulement).
+ */
+export async function jouerTranche({ critere, lieu, variante, graines, duree = null, avantS1 = false }, ecrire) {
   const C = CRITERES_J2[critere];
   if (!C || C.joueAvec) throw new RangeError(`arène J2 : critère ${critere} non joué ici (${Object.keys(CRITERES_J2).filter(c => !CRITERES_J2[c].joueAvec).join(', ')} ; J2-40 se lit sur J2-38)`);
   if (!C.lieux.includes(lieu)) throw new RangeError(`arène J2 : ${critere} ne se joue pas à ${lieu} (${C.lieux.join(', ')})`);
+  if (avantS1 && !['J2-32', 'J2-38', 'J2-39'].includes(critere)) throw new RangeError(`arène J2 : ${critere} ne se joue pas sans les données S1`);
   const vs = C.variantes(lieu);
   if (!vs.includes(variante)) throw new RangeError(`arène J2 : ${critere} à ${lieu} : variante « ${variante} » (${vs.join(', ')})`);
   const [g0, g1] = graines ?? C.graines, lignes = [];
   for (let g = g0; g <= g1; g++) {
     const automate = AUTOMATE[critere] ?? variante;
-    const l = await C.partie({ critere, lieu, automate, variante, graine: g, duree }, duree);
+    const l = await C.partie({ critere, lieu, automate, variante, graine: g, duree }, duree, avantS1);
     lignes.push(l); ecrire(l);
   }
   return lignes;

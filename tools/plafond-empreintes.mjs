@@ -18,6 +18,7 @@
 //         node tools/plafond-empreintes.mjs --lignes <racine> <critere:lieu:automate:graine>…   (parties de l'arène du J2)
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { sansS1 } from './moteurs/lieux-s1.js';
 
 /** La clé que la décision 58 retire de org.P. */
 export const CLE = 'plafondActeI';
@@ -88,7 +89,7 @@ export async function releverJournal(racine, fichier) {
   const { creerPartie, avancerPartie, mondeDe } = partie;
   const d = lireJson(fichier), blocs = Array.isArray(d.lieux) ? d.lieux : [d], sortie = [];
   for (const b of blocs) {
-    const lieu = lireJson(`${racine}/src/logique/lieux/${b.lieu}.json`);
+    const lieu = sansS1(lireJson(`${racine}/src/logique/lieux/${b.lieu}.json`));   // (journaux enregistrés avant le sprint S1)
     const j1 = b.pas === undefined, pas = j1 ? 600 : b.pas;   // le journal du J1 : une empreinte par minute, au-delà de l'issue
     const P = creerPartie(lieu, { graine: b.graine, porte: b.porte ?? undefined, journal: b.journal });
     const r = { lieu: b.lieu, graine: b.graine, pas, complete: [], sans: [], sansCle: [], enregistrees: b.empreintes.slice() };
