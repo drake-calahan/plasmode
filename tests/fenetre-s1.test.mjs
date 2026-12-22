@@ -113,3 +113,23 @@ test('S1 § 3.5 : la bulle et le carnet ne disent pas la même phrase au même m
   // la page s'en sert (principal.js), à l'écran seulement : la ligne reste au carnet
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /redite\(bulleVue, dite\) \? null : dite/);
 });
+
+test('S1 § 3.2, § 3.5 : ce que dit un geste raté se lit : une plaque sombre, à l\'échelle de l\'écran, hors des panneaux et de la ligne du carnet, aux trois tailles, panneaux du portrait compris', () => {
+  for (const [l, h] of TAILLES) for (const portraitU1 of [true, false]) {
+    const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(l, h, { u1: true, portraitU1 }); const d = ecran.disposer(l, h, { u1: true, portraitU1 });
+    const e = role(document.body, 'refus'), b = { x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: 44 * d.e };
+    assert.ok(b.x >= 0 && b.x + b.l <= l && b.l >= 300, `${l} × ${h} : ${JSON.stringify(b)}`);
+    for (const k of ['objectif', 'menace', 'economie', 'carnet', 'tresor']) if (d.places[k]) assert.ok(!coupent(b, d.places[k]), `${l} × ${h}, ${portraitU1} : sur ${k} ${JSON.stringify([b, d.places[k]])}`);
+    assert.match(e.children[0]?.style?.cssText ?? '', /background: rgba\(10, 9, 7, 0\.8\)/, 'la plaque'); assert.match(e.style.fontSize, /var\(--t/, 'à l\'échelle');
+  }
+});
+
+test('§ 3.5 : au portrait, une étiquette d\'objectif qui effleure la ligne du carnet monte d\'autant (8 px au plus) au lieu de passer sous l\'anneau de la menace (capture du Détour, milieu, 369 × 905)', () => {
+  const v = monde({ gisements: [{ numero: 0, x: 52, y: 60, rayon: 2, reste: 100, initial: 100, revele: true }], objectif: { gisement: 0 } }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  redimensionner(c, 369, 905); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+  for (const u1 of [true, false]) {
+    const E0 = { ...scene(v, {}, c, { u1 }).objectif.etiquette }, carnet = { x: 10, y: E0.y + E0.h / 2 - 5, l: 349, h: 60 };
+    assert.equal(scene(v, {}, c, { u1, carnet }).objectif.etiquette.y, E0.y - 5, `u1 ${u1}`);
+  }
+});
