@@ -17,6 +17,7 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { soumettre, matiere } from '../src/logique/monde.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { RAISONS } from '../src/logique/commandes.js';
+import { verifierLieu } from '../src/logique/lieux/charger.js';
 import * as INTENTION from '../src/logique/intention.js';
 import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, empreintePartie, etatPartie, prendreTrame, rendreTrame, copierEtat, tailleEtat, restaurerPartie } from '../src/jeu/partie.js';
 import { TYPES_EPINGLE, RAISONS as RAISONS_TRAME, OR_ORDRE, OR_RESTE, OR_SEUIL, OR_TENUES, OR_DABORD, EP_TYPE } from '../src/logique/trame-format.js';
@@ -63,12 +64,16 @@ test('S1 § 2.6 : ordre — absent ou « defaut », la règle d\'avant ; « teni
   assert.deepEqual(epingles(s.org), [[1, 25, 15, 6]]);
   assert.deepEqual(etats(s.org).filter(e => e === PRIS).length, 1);
   for (const [quoi, c] of [['le sol libre', { x: 30, y: 25, ordre: 'tenir' }], ['un gisement sans cellule à soi', { x: 45, y: 15, ordre: 'tenir' }],
-    ['un ordre inconnu', { x: 30, y: 25, ordre: 'route' }], ['un ordre qui n\'est pas une chaîne', { x: 30, y: 25, ordre: 6 }], ['Tenir et le soin', { x: 25, y: 15, ordre: 'tenir', typeAppel: 'soin' }]]) {
+    ['un ordre inconnu', { x: 30, y: 25, ordre: 'route' }], ['un ordre qui n\'est pas une chaîne', { x: 30, y: 25, ordre: 6 }]]) {
     const avant = JSON.stringify([epingles(s.org), etats(s.org)]);
     const ev = await commander(m, { type: 'appeler', org: 1, ...c });
     assert.deepEqual(ev.map(e => [e.type, e.raison, e.code]), [['refus', 'ordre invalide', 34]], quoi);
     assert.equal(JSON.stringify([epingles(s.org), etats(s.org)]), avant, `${quoi} : rien ne change`);
   }
+  // à l'acte II, l'Appel de soin n'a pas d'ordre
+  m.etat.acte = 2;
+  assert.deepEqual((await commander(m, { type: 'appeler', org: 1, x: 25, y: 15, ordre: 'tenir', typeAppel: 'soin' })).map(e => e.raison), ['ordre invalide']);
+  m.etat.acte = 1;
   // un gisement révélé où il a une cellule, même hors de cette cellule
   naitre(m, s.org, 15 * 70 + 43, 1);
   await commander(m, { type: 'appeler', org: 1, x: 46, y: 15, ordre: 'tenir' });
@@ -157,7 +162,7 @@ test('S1 § 2.7 : Z est le disque euclidien de rayon 6 des cellules de l\'organi
   const s = petiteScene({ L: 70, H: 40, murs: rect(32, 10, 32, 30) }), m = s.monde, org = s.org;
   poser(m, org, [...rect(22, 14, 31, 27), ...rect(33, 14, 38, 27)]); coeurEn(m, org, 25, 20);
   const autre = creerCorps(m, { nom: 'azur' });
-  poser(m, autre, rect(24, 12, 36, 13)); coeurEn(m, autre, 28, 12);
+  poser(m, autre, rect(20, 12, 31, 13)); coeurEn(m, autre, 28, 12);
   for (let i = 0; i < m.N; i++) org.revele[i] = 1;
   org.etat.intentions.push({ n: 1, x: 30, y: 20, type: 6, t0: 0 });
   const f = new Float64Array(4 * m.N).fill(1);
@@ -213,16 +218,16 @@ test('S1 § 2.7 : à Premier contact, une veine de Z qui descend perd en un tic 
   }
   assert.ok(descendues > 10, `${descendues} veines de Z descendent`);
   // 200 tics de plus : la matière du monde est exacte et la partie restaurée est la même
-  const m0 = matiere(b), T = new ArrayBuffer(tailleEtat(B)); copierEtat(B, T);
+  const m0 = matiere(b, 0), T = new ArrayBuffer(tailleEtat(B)); copierEtat(B, T);
   const C = restaurerPartie(lireLieu('contact'), T);
   for (let t = 0; t < 200; t++) { avancerPartie(B, 1); avancerPartie(C, 1); }
   assert.equal(empreintePartie(C), empreintePartie(B));
-  assert.ok(matiere(b).every((v, k) => Math.abs(v - m0[k]) < 1e-6), `matière ${m0} → ${matiere(b)}`);
+  assert.ok(Math.abs(matiere(b, 0) - m0) < 1e-6, `matière ${m0} → ${matiere(b, 0)}`);
 });
 
 test('S1 § 3.1 : la trame porte l\'épingle Tenir — type 6 au champ 9 et au champ 50 (ni usure ni seuil sur le corps ; les cellules tenues et le seuil sur un gisement) ; la raison 34', () => {
   assert.equal(TYPES_EPINGLE.tenir, 6);
-  assert.equal(RAISONS_TRAME['ordre invalide'], 34);
+  assert.equal(RAISONS_TRAME.ordreInvalide, 34);
   const P = contactAu(900), m = mondeDe(P), org = m.organismes[1], lecteur = creerLecteur();
   soumettreJoueur(P, { type: 'rappeler', tout: true });
   for (let t = 0; t < 70; t++) avancerPartie(P, 1);
@@ -240,6 +245,14 @@ test('S1 § 3.1 : la trame porte l\'épingle Tenir — type 6 au champ 9 et au c
   assert.deepEqual([O[L + OR_ORDRE], O[L + OR_RESTE]], [6, -1]);
   assert.ok(O[L + OR_SEUIL] > 0 && O[L + OR_TENUES] === org.tenuesEpingles[1] && org.tenuesEpingles[1] > 0, `seuil ${O[L + OR_SEUIL]}, tenues ${O[L + OR_TENUES]}`);
   rendreTrame(P, T.buffer);
+});
+
+test('S1-1b : la notion tenir porte le nom d\'un type d\'objectif (La lampe) — le type n\'est pas une notion nommée, tout autre nom le reste (J3-60, point 4)', () => {
+  const lampe = lireLieu('lampe');
+  assert.equal(lampe.objectif.type, 'tenir');
+  assert.doesNotThrow(() => verifierLieu(lampe));
+  assert.throws(() => verifierLieu({ ...lampe, objectif: { ...lampe.objectif, tenir: 1 } }), /nomme « tenir »/);
+  assert.throws(() => verifierLieu({ ...lampe, objectif: { ...lampe.objectif, par: 'tenir' } }), /nomme « tenir »/);
 });
 
 // Le relevé docs/v2/s1/releves/s1b-j2-38-contact.jsonl a été joué au commit 34c973e, avant Tenir (ni champ ordre, ni notion

@@ -73,7 +73,9 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
   });
   assert.deepEqual(T.lieux.map(l => l.nom), LIEUX, 'un lieu par rang, dans l\'ordre de la campagne');
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 0.4 : la notion priorite s'ouvre à Éveil, mesurée par S1-08) ; forme d'avant : « const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] }; »
-  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] };
+  // refondu au lot S1-1b (décision 151 a : Tenir s'ouvre à Premier contact ; une aide, car trois notions neuves y sont déjà, le
+  // plafond du § 4.1) ; forme d'avant : « contact: [['coupe', 'morsure', 'traiter'], []] »
+  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], ['tenir']], lampe: [['curiosite'], ['garde']] };
   for (const l of T.lieux) {
     assert.deepEqual([l.neuves, l.aides], attendu[l.nom], `table du § 4.1, ${l.nom}`);
     assert.ok(l.neuves.length <= 3, `${l.nom} : ${l.neuves.length} notions neuves`);
