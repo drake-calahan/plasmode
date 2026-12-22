@@ -235,3 +235,14 @@ test('fumée : tools/banc/fenetre-s1.mjs (lot S1-1d) — fautesFenetre : la puce
   const f = fautesFenetre({ boutons: [b('P − 1', 1396, 48), b('coin', 1352, 48)], places: [r('economie', 0), r('carnet', 60), r('menace', 300)], largeur: 1400, hauteur: 966 });
   assert.deepEqual([f.boutons, f.hors.map(x => x.nom), f.chevauchements], [2, ['P − 1'], [['economie', 'carnet', 40, 50]]]);
 });
+
+test('fumée : tools/sondes/mutations-s1d.mjs (lot S1-1d) porte les mutations de la paire D nommées au § 4.3 (une bulle qui laisse passer le clic, le décompte du scalpel avant l\'annonce), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s1d.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), ['B1', ...suite('G', 11), ...suite('X', 9), 'M1', 'M2', ...suite('P', 4), ...suite('E', 9)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s1d.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-s1d.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
+});

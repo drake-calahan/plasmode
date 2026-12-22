@@ -552,7 +552,10 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const M = (sortie.menaces ??= []);
     tronquer(M, menacesDans(vue, camera, echelle, t.menaces, M, observateurDe(vue, t.observateur), p));
     prioritesDans(sortie, t, echelle, carnet);
-  } else if (sortie.menaces !== undefined) { tronquer(sortie.menaces, 0); sortie.nFortes = 0; }
+  } else {
+    if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);   // (S1-1d) le portrait de l'acte I aussi
+    if (sortie.menaces !== undefined) { tronquer(sortie.menaces, 0); sortie.nFortes = 0; }
+  }
   return sortie;
 }
 
@@ -601,6 +604,7 @@ function cederChiffres(E, F, n, B, pas) {
   tronquer(P, np);
   return E;
 }
+const cederAuCarnet = (o, carnet) => { const E = o.etiquette; if (carnet !== null && coupeBoite(E, carnet)) E.y = o.y - (E.y - o.y); };
 // L'ordre de priorité sur la scène `s` (sous u1) : les menaces (plaque et cercle) d'abord ; puis l'étiquette de l'objectif,
 // celle du cœur (la flèche de faim), celle d'Azur, chacune devant les plus fortes déjà posées ; puis les chiffres de la
 // lentille. Les puces (DOM) viennent après la scène : cederAuxPuces.
@@ -611,7 +615,7 @@ function prioritesDans(s, t, echelle, carnet) {
   const o = s.objectif;
   if (o !== null) {
     // (S1-1d, § 3.5) son étiquette ne se pose pas sous la ligne du carnet montrée : elle passe au-dessus de son anneau
-    const E = o.etiquette; if (carnet !== null && coupeBoite(E, carnet)) E.y = o.y - (E.y - o.y);
+    const E = o.etiquette; cederAuCarnet(o, carnet);
     if (ecarter(E, F, n, AUCUNE_BOITE, pas)) F[n++] = E; else E.cachee = true;
   }
   const f = s.fleche;
