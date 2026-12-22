@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as J2 from '../tools/arene-j2.mjs';
 import * as F from '../tools/fourche.mjs';
-import { etatPartie } from '../src/jeu/partie.js';
+import { etatPartie, journal } from '../src/jeu/partie.js';
 
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
 const FOURCHE = fileURLToPath(new URL('../tools/fourche.mjs', import.meta.url));
@@ -418,4 +418,45 @@ test('arène J2 : des parties gagnées entières (Éveil, Scripté et expert ; P
     const { temps: _t1, ...sans } = l, { temps: _t2, ...attendu } = r;
     assert.deepEqual(sans, { ...attendu, empreinte: refigee.nouvelle }, `${quoi} : la ligne des batteries`);
   }
+});
+
+// Sprint S1, lot S1-1b (docs/v2/s1/SPEC.md, proposition 12 et § 6.2 ; décision 151 e) : sous le siège sans brèche, on gagne
+// Premier contact sans couper ; la nécessité de la coupe s'y lit « le siège vient plus tôt brèche coupée ». Ligne neuve de
+// J2-41 : le Scripté sans coupe (variante scripteSansCoupe) met Azur à merci au moins 5 % plus tard que le Scripté complet de
+// la même graine (J2-38), ou perd (pas de merci), dans au moins 16 graines sur 20. La ligne d'avant (l'expert sans Trancher,
+// aucune cellule dans l'anneau avant 5 400) reste publiée. Mutations : seuil à 15 ; 5 % compté sur la partie sans coupe ;
+// une partie sans mesure comptée ; la défaite non comptée.
+const LIGNE_SANS_COUPE = 'contact Trancher : Scripte sans coupe, merci au moins 5 % plus tard que le complet ou defaite (16/20)';
+test('J2-41 (S1-1b, 151 e) : le Scripté sans coupe est une variante de Premier contact, qui ne soumet aucune coupe et relève le tic de la merci', async () => {
+  assert.deepEqual(J2.VARIANTES_41.contact.sansCoupe, { automate: 'expert', fermees: ['coupe'] }, 'la variante d\'avant reste');
+  const V = J2.VARIANTES_41.contact.scripteSansCoupe;
+  assert.ok(V, 'variante scripteSansCoupe');
+  assert.equal(V.automate, 'scripte');
+  const r = J2.jouerLieu({ lieu: 'contact', graine: 1, automate: 'scripte', options: V.options, duree: 2400 });
+  const complet = J2.jouerLieu({ lieu: 'contact', graine: 1, automate: 'scripte', duree: 2400 });
+  const coupes = P => journal(P).filter(e => e.commande.type === 'couper' && (e.commande.org ?? 1) === 1).length;
+  assert.equal(coupes(r.P), 0, 'aucune coupe du joueur');
+  assert.ok(coupes(complet.P) > 0, 'le Scripté complet coupe avant 2 400');
+  const l = await J2.CRITERES_J2['J2-41'].partie({ critere: 'J2-41', lieu: 'contact', automate: 'scripte', variante: 'scripteSansCoupe', graine: 1 }, 60);
+  assert.equal(l.ticMerci, null, 'une partie sans merci relève null, pas l\'absence du champ');
+  assert.equal(l.automate, 'scripte');
+});
+
+test('J2-41 (S1-1b, 151 e) : la ligne du Scripté sans coupe, bornes de 5 % et de 16 sur 20', () => {
+  const lignes = f => {
+    const L = [];
+    for (const g of graines(1, 20)) {
+      L.push({ ...fixee('J2-38', 'contact', 'scripte', g, 3040), ticMerci: 3000 });
+      const t = f(g);
+      if (t !== undefined) L.push({ ...fixee('J2-41', 'contact', 'scripteSansCoupe', g, t === null ? null : t + 40), ticMerci: t });
+    }
+    return J2.agregerJ2(L)['J2-41'].lignes[LIGNE_SANS_COUPE];
+  };
+  const a = lignes(g => (g <= 10 ? 3150 : g <= 16 ? null : 3149));
+  assert.ok(a, 'la ligne existe');
+  assert.deepEqual([a.n, a.k, a.passe], [20, 16, true], '3 150 = 1,05 × 3 000 compte, 3 149 non, la défaite compte');
+  const b = lignes(g => (g <= 15 ? 3150 : 3000));
+  assert.deepEqual([b.n, b.k, b.passe], [20, 15, false]);
+  const c = lignes(g => (g <= 19 ? 3150 : undefined));
+  assert.deepEqual([c.n, c.passe], [19, false], 'il faut les 20 graines');
 });
