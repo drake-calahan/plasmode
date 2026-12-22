@@ -56,3 +56,22 @@ for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52
     }
   });
 }
+
+// Lot S1-1b, paire T (§ 2.7) : deux épingles Tenir à Premier contact, l'une sur le corps (le masque de descente de Z, étape
+// « veines », à chaque tic), l'autre sur le flocon du départ (l'attrait et le relevé des tenues, une fois par seconde), et
+// l'étape du siège (« contacts ») : rien n'est alloué hors événements.
+const SONDE_T = `${SONDE('contact', [])}`
+  .replace("const d = avecS1(", "const d0 = avecS1(").replace("{ jetonsJoueur: 4 });", "{ jetonsJoueur: 4 }), d = { ...d0, aides: ['rendre', 'tenir'] };")
+  .replace("['intentions', 'objectifs', 'transport']", "['intentions', 'objectifs', 'veines', 'contacts']")
+  .replace("if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });",
+    "if (t === 300) { let c = -1, g = -1; for (let a = 0; a < org.n; a++) { const i = org.liste[a], k = m.gisement[i]; if (k === 0) c = i; else if (m.etat.gisements[k].reste > 0) g = i; } for (const i of [c, g]) soumettreJoueur(P, { type: 'appeler', x: i % m.L, y: Math.floor(i / m.L), ordre: 'tenir' }); }");
+test('S1-13 (S1-1b) : le masque de Tenir, l\'attrait et le relevé d\'une épingle Tenir, et le siège n\'allouent rien hors événements (contact, tics 600 à 1 600)', () => {
+  const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE_T], { cwd: racine, encoding: 'utf8', timeout: 240000 });
+  assert.equal(r.status, 0, r.stderr);
+  const R = JSON.parse(r.stdout.trim().split('\n').pop());
+  for (const [etape, min] of [['intentions', 80], ['objectifs', 850], ['veines', 850], ['contacts', 80]]) {
+    const x = R[etape];
+    assert.ok(x !== undefined && x.appels >= min && x.epingles >= 2 * min, `${etape} : ${JSON.stringify(x)}`);
+    assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
+  }
+});

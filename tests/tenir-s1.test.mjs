@@ -149,7 +149,7 @@ test('S1 § 2.7 : sur son corps, Tenir n\'attire pas ; sur un gisement non vide,
     assert.deepEqual(epingles(org).at(-1), [2, 14, 15, 6]);
     const trou = 16 * 70 + 14, portee = org.P.porteeIntention;
     assert.ok(Math.abs(org.attrait[trou] - (portee - 1)) < 1e-9, `${service} : tenue, la cellule perdue à côté de la cible vaut portée − 1 (${org.attrait[trou]})`);
-    m.etat.gisements[s.pris].reste = 0;
+    Object.assign(m.etat.gisements[s.pris], { reste: 0, epuise: true });
     INTENTION.recalculerAttrait(m, org);
     assert.equal(org.attrait.some(v => v !== 0), false, `${service} : le gisement vide n'attire plus`);
   }
@@ -180,7 +180,7 @@ test('S1 § 2.7 : Z est le disque euclidien de rayon 6 des cellules de l\'organi
   const g = poserGisement(m, { x: 30, y: 20, rayon: 2, quantite: 40, k: 0 });
   f.fill(1); masquerTenir(m, 1, f);
   assert.ok(f.every(v => v === 1), 'gisement nourri');
-  m.etat.gisements[g].reste = 0; org.etat.intentions[0].x = 23; org.etat.intentions[0].y = 15;
+  Object.assign(m.etat.gisements[g], { reste: 0, epuise: true }); org.etat.intentions[0].x = 23; org.etat.intentions[0].y = 15;
   masquerTenir(m, 1, f);
   assert.equal(f[4 * (15 * 70 + 22)], 4);
 });
