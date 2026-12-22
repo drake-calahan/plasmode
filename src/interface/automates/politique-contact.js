@@ -65,10 +65,13 @@ export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 /** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
 export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
 
-/** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
-export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE } = {}) {
+/**
+ * La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`, `sansCoupe`
+ * (sprint S1, décision 151 e : le Scripté privé de la coupe, qui n'en joue aucune et garde le reste ; false par défaut).
+ */
+export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE, sansCoupe = false } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {} };
+  return { sort, sansCoupe, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {} };
 }
 
 // une cellule du joueur parmi les 8 voisines de (x, y) ?
@@ -215,7 +218,7 @@ export function politiqueContact(vue, distances, sortie, memoire) {
       const s = B.x1 - B.x0 >= B.y1 - B.y0 ? { x0: cx, y0: B.y0 - 1, x1: cx, y1: B.y1 + 1 } : { x0: B.x0 - 1, y0: cy, x1: B.x1 + 1, y1: cy };
       const aPortee = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (distanceBloquee(vue, distances, x, y) <= PORTEE_PONT || vue.territoire[y * W + x] === JOUEUR);
       if (aPortee(s.x0, s.y0) || aPortee(s.x1, s.y1)) {
-        if (libres > 0) {
+        if (libres > 0 && !memoire.sansCoupe) {
           sortie.push({ type: 'couper', x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, cible: AZUR }); libres--;
           memoire.coupeBreche = true;
           memoire.procheCumul = 0;
@@ -262,7 +265,7 @@ export function politiqueContact(vue, distances, sortie, memoire) {
   }
   // 4. un Pont d'Azur à portée : couper en travers à sa puce
   const S = vue.structuresAutres;
-  for (let r = 0; r < SA_LIGNES && libres > 0; r++) {
+  for (let r = 0; r < SA_LIGNES && libres > 0 && !memoire.sansCoupe; r++) {
     const b = r * SA_LARGEUR;
     if (S[b + SA_ORG] !== AZUR || typeDeCode(S[b + SA_TYPE]) !== TYPES_STRUCTURE.pont) continue;
     const x = S[b + SA_X], y = S[b + SA_Y];
