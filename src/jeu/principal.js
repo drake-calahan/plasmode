@@ -50,7 +50,7 @@ import { masqueMurs } from '../peau/murs.js';
 import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
-import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
+import { creerHud, modeleHud, creerEmergences, placeLigneLibre } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, rectanglesToile } from '../interface/lentilles.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti } from '../interface/ressenti.js';
@@ -610,7 +610,9 @@ async function demarrer() {
     entreeLentilles.eviterRessenti.length = 0;
     for (const p of entreeLentilles.eviter) entreeLentilles.eviterRessenti.push(p);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
-    entreeLentilles.carnet = ligne && d.places.carnet ? d.places.carnet : null;   // l'étiquette de l'objectif la cède aussi
+    // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles, des croix et de la bulle ; sous une feuille ou une question, sa place
+    entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, mImage !== null && bulleVue !== null ? mImage.bulle : null, ligne, placeLigneVue) : null;
+    entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? d.places.carnet : null);   // l'étiquette de l'objectif la cède aussi
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = bulleVue;
@@ -653,7 +655,8 @@ async function demarrer() {
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, sorts: ressenti.modele.sorts };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, sorts: ressenti.modele.sorts, placeLigne: null };
+  const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;

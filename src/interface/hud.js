@@ -40,7 +40,7 @@ import {
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
 import {
-  ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
+  ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
@@ -264,6 +264,41 @@ export function placeCarnet(d, e, q) {
   return q;
 }
 
+/**
+ * (Sprint S1, lot S1-1d, § 3.5 : « le carnet ne couvre pas une épingle ») La place de la ligne du carnet, écrite dans `q` : celle de
+ * la disposition ; si elle couvre une épingle du joueur, une croix de `ruptures` (en cellules) ou `bulle` ({ x, y, l, h } ou
+ * null), la première place libre au-dessus, de 24 px en 24 px à l'échelle, HAUTS_LIGNE au plus ; aucune libre : la sienne. Sous la
+ * même ligne (`ligne`, l'objet du carnet), une place libre se garde : la plaque ne va pas et vient. Sans allocation.
+ */
+export function placeLigneLibre(d, vue, camera, ruptures, bulle, ligne, q) {
+  const p = d.places.carnet, pas = aEchelle(PAS_LIGNE, d.e);
+  if (q.ligne === ligne && q.d === d && q.x === p.x && !couvreMarque(q.x, q.y, q.l, q.h, d.e, vue, camera, ruptures, bulle)) return q;
+  q.ligne = ligne; q.d = d; q.x = p.x; q.y = p.y; q.l = p.l; q.h = p.h;
+  for (let k = 0; k <= HAUTS_LIGNE; k++) {
+    const y = p.y - k * pas;
+    if (y < 0 || airePlacesHautes(p.x, y, p.l, p.h, d.places) > 0) break;
+    if (!couvreMarque(p.x, y, p.l, p.h, d.e, vue, camera, ruptures, bulle)) { q.y = y; break; }
+  }
+  return q;
+}
+const PAS_LIGNE = 24, HAUTS_LIGNE = 10, MARGE_MARQUE = 12, POINT_LIGNE = { x: 0, y: 0 };
+function airePlacesHautes(x, y, l, h, P) { return coupePlace(x, y, l, h, P.objectif) + coupePlace(x, y, l, h, P.menace) + coupePlace(x, y, l, h, P.economie); }
+const coupePlace = (x, y, l, h, r) => (r && x < r.x + r.l && x + l > r.x && y < r.y + r.h && y + h > r.y ? 1 : 0);
+function couvreMarque(x, y, l, h, e, vue, camera, ruptures, bulle) {
+  const E = vue.epingles, m = MARGE_MARQUE * (e > 1 ? e : 1);
+  if (bulle !== null && coupePlace(x, y, l, h, bulle) === 1) return true;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR;
+    if (E[b + EP_NUMERO] !== VIDE && sousLigne(x, y, l, h, m, camera, E[b + EP_X], E[b + EP_Y])) return true;
+  }
+  for (let r = 0; r < ruptures.length; r++) if (sousLigne(x, y, l, h, m, camera, ruptures[r].x, ruptures[r].y)) return true;
+  return false;
+}
+function sousLigne(x, y, l, h, m, camera, cx, cy) {
+  const p = versEcranDans(camera, 2 * cx + 1, 2 * cy + 1, POINT_LIGNE, 0.5);
+  return p.x > x - m && p.x < x + l + m && p.y > y - m && p.y < y + h + m;
+}
+
 /** Le rang du premier rectangle `{ x, y, l, h }` qui contient le point (x, y), −1 sinon. */
 export function placeSous(rects, x, y) {
   for (let k = 0; k < rects.length; k++) { const r = rects[k]; if (x >= r.x && x < r.x + r.l && y >= r.y && y < r.y + r.h) return k; }
@@ -352,7 +387,6 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
 // quatre termes arrondis, l'attente du premier pouls et le décompte du verrou par leurs secondes (écrits d'avance), le
 // temps restant de l'objectif par ses secondes (écrit d'avance jusqu'à 20 minutes), le reste par ses entiers.
 const ADDITION = memoire((r, e, p, x) => addition({ revenu: r, entretien: e, pertes: p, echanges: x }));
-const ADDITION_COURTE = memoire((r, e, p, x) => additionCourte({ revenu: r, entretien: e, pertes: p, echanges: x }));
 const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
 const DELIE = memoire((n, x) => delie(n, x));
 const TRESOR = memoire((t, plafond) => tresor(t, plafond));
@@ -424,6 +458,8 @@ export const LARGEUR_ICONES = 72;
 /** (Décision 82 h du J3) La largeur des icônes chiffrées sous le marqueur de menace, au portrait du J2 à K = 2 (px) : 64,
  * la mesure à 0 px² sur le disque (72 px en couvrent 2 ; docs/v2/j3/lot-i1.md, tableau des candidats). */
 export const LARGEUR_ICONES_MENACE = 64;
+/** (Sprint S1, lot S1-1d) Où commence la ligne du P stocké du portrait (px) : après les icônes et 8 px. */
+const LARGEUR_PUCE_P = LARGEUR_ICONES_MENACE + 8;
 
 /**
  * Le bandeau à K ≥ 2 (§ 2.1 ; K lu par nutrimentsEnJeu) : l'addition de l'étage 1 devient celle du nutriment choisi
@@ -446,7 +482,8 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
   if (b.economie != null) b.economie.nutriments = K > 1;
   if (K < 2) { b.acte2 = null; return b; }
   const a = b.acte2Gardes ?? (b.acte2Gardes = {
-    K: 2, nutriment: 0, puces: [], jauges: [], icones: iconesChiffrees(),
+    K: 2, nutriment: 0, puces: [], jauges: [], icones: iconesChiffrees(), stock: null,
+    stockGarde: { texte: '', pourri: null, place: rect(0, 0, 0, 0) },
     reservePuces: [0, 1].map(() => ({ k: 0, lettre: '', texte: '', ton: '', place: rect(0, 0, PUCE_TOUCHER, ETAGE) })),
     reserveJauges: [0, 1, 2].map(k => ({ k, lettre: NUTRIMENTS[k], tresor: 0, plafond: 0, part: 0, texte: '' })),
   });
@@ -496,7 +533,16 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
     j.tresor = t; j.plafond = pl; j.part = pl > 0 ? Math.min(1, Math.max(0, t / pl)) : 0; j.texte = JAUGES[k](Math.round(t) | 0);
     a.jauges[k] = j;
   }
-  tronquer(a.jauges, premier < 0 ? 0 : K);
+  // (sprint S1, lot S1-1d, S1-06) au portrait des panneaux d'U1, le P stocké et la perte du pouls sur le troisième étage, à droite des
+  // icônes (le panneau Économie du paysage les dit déjà) ; la jauge « 0 P », le trésor, s'y tait : une seule grandeur de P
+  const eco = b.economie ?? null;
+  a.stock = null;
+  if (portrait && K === 2 && places.menaceEtage != null && eco !== null && eco.stockP !== null) {
+    const s = a.stockGarde, G = places.addition, x0 = LARGEUR_PUCE_P;
+    s.texte = eco.stockP; s.pourri = eco.pourri; s.place.x = x0; s.place.y = 2 * G.h; s.place.l = places.tresor.x + places.tresor.l - x0 - ECART; s.place.h = G.h;
+    a.stock = s;
+  }
+  tronquer(a.jauges, premier < 0 ? 0 : a.stock !== null ? 1 : K);
   const I = a.icones;
   I.repus = repus; I.delies = Math.round(vue.delieN) | 0;
   if (portrait && !sousMenace) { I.place.x = L.x + n * (PUCE_TOUCHER + ECART); I.place.y = L.y; I.place.l = LARGEUR_ICONES; I.place.h = ETAGE; }
@@ -784,7 +830,7 @@ function bandeauDans(vue, phase, portrait, b) {
   }
   // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   b.addition = vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0
-    ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_COURTE(r, e, p, x) : ADDITION(r, e, p, x);
+    ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_PORTRAIT(r, (e + p + x) | 0) : ADDITION(r, e, p, x);   // (S1-07 : en mots ; avant, « + 28 − 24 = + 4 »)
   const nAlternes = (repu ? 1 : 0) + (vue.delieN >= 1 ? 1 : 0);
   b.alterne = nAlternes === 0 ? null : repu && (nAlternes === 1 || phase % 2 === 0) ? ETIQUETTES.coeurRepu
     : DELIE(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0);
@@ -2435,7 +2481,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, sorts = AUCUNE }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, sorts = AUCUNE, placeLigne = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2470,6 +2516,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (ligne && typeof ligne.texte === 'string' && !tue) {
     const c = t.carnet;
     placeCarnet(d, e, c.place);
+    // (lot S1-1d, § 3.5) hors des épingles et des croix, la place que la toile évite aussi (placeLigneLibre)
+    if (placeLigne !== null) { c.place.x = placeLigne.x; c.place.y = placeLigne.y; }
     c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
     m.carnet = c;
   }
@@ -2625,7 +2673,9 @@ export const STYLE = `
 .hud .economie .jaugeTresor { display: inline-block; box-sizing: border-box; width: calc(96px * var(--e, 1)); height: calc(10px * var(--e, 1)); margin-left: 6px; vertical-align: middle; border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 5px; }
 .hud .economie .jaugeTresor > span { display: block; width: 0; height: 100%; border-radius: 4px; background: #ffcf5a; }
 .hud .economie .jeton { width: calc(11px * var(--e, 1)); height: calc(14px * var(--e, 1)); }
-.hud .economie .pourri { color: #ff9a86; margin-left: 8px; }
+.hud .economie .pourri, .hud .stock-portrait .pourri { color: #ff9a86; margin-left: 8px; }
+.hud .stock-portrait { display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.hud .stock-portrait[hidden] { display: none; }
 .hud .economie .plein { margin-top: 4px; max-width: calc(260px * var(--e, 1)); color: #ffcf5a; font-weight: 600; }
 .hud .nutriments[data-panneau="1"] { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .hud .nutriments[data-panneau="1"] .nutriment { position: static; min-height: 48px; padding: 0 10px; }
@@ -2850,6 +2900,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // (lot S1-1d) dans le panneau Économie, une puce ne l'ouvre pas en plus (le toucher du panneau ouvre le bilan)
   nutrimentsP.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); });
   const jaugesP = creer('span', 'jauges', 'jauges', tresorP);
+  const stockPortrait = creer('div', 'place stock-portrait', 'stock-portrait', hud), stockTexte = creer('span', null, null, stockPortrait), stockPourri = creer('span', 'pourri', null, stockPortrait);
   const iconesP = creer('div', 'place icones', 'icones', hud);
   const iconeRepus = creer('span', 'icone', 'icone-repus', iconesP), iconeDelies = creer('span', 'icone', 'icone-delies', iconesP);
   iconeRepus.setAttribute('data-icone', 'repus'); iconeRepus.setAttribute('aria-label', ICONES.repus);
@@ -3132,6 +3183,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (nutrimentsP.parentNode !== parent) parent.appendChild(nutrimentsP);
     attribut(nutrimentsP, 'data-panneau', dansEco ? '1' : '0');
     montrer(nutrimentsP, a2 !== null); montrer(jaugesP, a2 !== null && !dansEco); montrer(iconesP, a2 !== null && !dansEco);
+    const st = a2 !== null && !dansEco ? a2.stock : null;
+    montrer(stockPortrait, st !== null);
+    if (st !== null) { poser(stockTexte, st.texte); poser(stockPourri, st.pourri ?? ''); placer(stockPortrait, st.place); }
     if (a2 !== null) {
       if (!dansEco) montrer(tresorP, true);
       for (let j = 0; j < a2.puces.length; j++) {

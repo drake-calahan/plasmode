@@ -26,7 +26,7 @@ export const RUPTURES_MAX = 4, SILENCE_RUPTURE = 300, SANS_PROGRES = 150;
 export const TOMBE_MAX = 3;
 /** Un `delie` sans `rupture` dans ces 10 tics est une séparation sans mort (lot-s1-1c.md, § 5, 2). */
 export const APPARIEMENT = 10;
-const SOUCHE_AZUR = 2;
+const SOUCHE_AZUR = 2, SITES_JOINTS = 3;
 const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
 
 /**
@@ -225,8 +225,10 @@ export function creerRessenti() {
       const s = siteDe(vue, r, site);
       if (s === null || (s.etat !== ETATS_SITE.germe && s.etat !== ETATS_SITE.mur)) continue;
       const mur = s.etat === ETATS_SITE.mur;
-      L.push({ x: s.x, y: s.y, mur, texte: siteMaturite(mur ? 10 : Math.min(9, s.maturite)) });
+      L.push({ x: s.x, y: s.y, mur, texte: siteMaturite(mur ? 10 : Math.min(9, s.maturite)), k: mur ? 10 : s.maturite });
     }
+    // deux sites presque au même endroit : deux glyphes, une seule étiquette, celle du plus mûr
+    for (const a of L) for (const b of L) if (a !== b && b.texte !== null && a.k < b.k && Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= SITES_JOINTS) a.texte = null;
   }
   const site = {};
   const vieillir = (liste, duree, tic) => { for (let k = liste.length - 1; k >= 0; k--) { const o = liste[k]; o.age = tic - o.t0; if (o.age > duree) liste.splice(k, 1); } };
