@@ -6,7 +6,7 @@
 //     --requete "mute&touch&banc&campagne=1&lieu=contact&graine=1&automate=ecran&vitesse=0&dpr=0.5"
 //   environnement : SORTIE (docs/v2/j3/captures/v1), PREFIXE (« contact-1400-g1 »), ARRETS (tics, virgules), FIN (tic où le
 //   banc s'arrête sans carte de fin ; 6 100), PAS (secondes de jeu par pas, window.__v2.avancer ; 1, soit 10 tics ; un tic
-//   par pas dès « pression 5 sur 6 » au panneau Objectif, jusqu'à la feuille vue).
+//   par pas dès « (5/6) » au panneau Objectif, jusqu'à la feuille vue ; avant S1-1b, « pression 5 sur 6 »).
 // Chaque capture : <PREFIXE>-<nn>-<quoi>.png ; le relevé <PREFIXE>-releve.json porte pour chacune le tic, les textes du
 // panneau Objectif, de la Menace et de la carte montrée, la feuille ouverte, et le relevé des chevauchements (ui-u1-captures.mjs).
 // Les durées ne sont pas des mesures (rendu logiciel, sous charge).
@@ -72,9 +72,9 @@ export default async (a) => {
     if (!merciVue && /merci/i.test(e.menace)) { merciVue = true; await prendre(`la Menace annonce la merci : « ${e.menace} »`, 'merci'); }
     if (!feuilleVue && e.feuille === 'traiter') { feuilleVue = true; await prendre(`la feuille Dévorer / Épargner ouverte (pause ${e.pause})`, 'feuille'); }
     while (ARRETS.length && e.tic >= ARRETS[0]) { const t = ARRETS.shift(); await prendre(`arrêt au tic ${e.tic} (ARRETS ${t})`, `tic-${t}`); }
-    // la merci ne dure que le temps que l'automate choisisse (quelques tics) : à « pression 5 sur 6 » et au-delà, le banc
+    // la merci ne dure que le temps que l'automate choisisse (quelques tics) : à « (5/6) » et au-delà, le banc
     // avance tic par tic jusqu'à la feuille vue
-    const p = /pression (\d+) sur (\d+)/.exec(e.objectif), fin = p !== null && Number(p[1]) >= Number(p[2]) - 1 && !feuilleVue;
+    const p = /\((\d+)\/(\d+)\)/.exec(e.objectif), fin = p !== null && Number(p[1]) >= Number(p[2]) - 1 && !feuilleVue;
     await a.eval(`window.__v2.avancer(${fin ? 0.1 : PAS})`);
     await attendre(10);
     if (s % 100 === 0) journal(`tic ${e.tic}`);
