@@ -1,7 +1,8 @@
 // PLASMODE v2 — la Poussée (cahier du jalon 2, § 3.10.4 ; lot 0a, tâche 5).
 // `pousser { org, epingle }` : l'épingle doit être de org (refus 7), un jeton libre est immobilisé 60 tics, cause Poussée
 // (refus 2), une seule Poussée par organisme à la fois (refus 6, verrou), et le trésor S du cœur doit valoir au moins 1 S
-// (refus 17, « trésor vide », Choix du cahier). Le cœur est le cœur non provisoire de org dont le corps est le plus proche
+// (refus 17, « trésor vide », Choix du cahier) ; pour le joueur, au moins `tresorMinJoueur`, la donnée du lieu, s'il la donne
+// (5 S à l'acte I ; sprint S1, docs/v2/s1/SPEC.md § 2.15, décision 151 i) : tresorMinPoussee ci-dessous. Le cœur est le cœur non provisoire de org dont le corps est le plus proche
 // de l'épingle (distance du § 0 à vol d'oiseau, 5·max + 2·min ; départage par rang). q0 = min(40 ; trésor S) passe du
 // trésor à la ligne etatJ2.poussees de l'organisme { org, coeur, epingle, reste, fin : tic + 60 }. À chaque tic jusqu'à fin,
 // q = reste/(fin − tic) quitte reste et va au stock de la cellule du cœur (point d'appel versementPoussee : rhs += q/dt).
@@ -18,6 +19,15 @@ import { PC } from './evolution/alleles.js';
 
 /** Bornes de la règle : quantité au plus (S), durée (tics), facteur de gd. */
 export const POUSSEE = Object.freeze({ quantite: 40, duree: 60, facteur: 3, tresorMin: 1 });
+
+/**
+ * Le trésor S qu'il faut au cœur de l'organisme o pour pousser : `tresorMinJoueur` du lieu pour le joueur (organisme 1),
+ * si le lieu la donne ; 1 S sinon, et toujours pour une rivale et pour le raid de Carmin (S1, § 2.15).
+ */
+export function tresorMinPoussee(monde, o) {
+  const v = o === 1 ? monde.etatJ2.lieu.tresorMinJoueur : undefined;
+  return v === undefined ? POUSSEE.tresorMin : v;
+}
 
 /** La ligne de Poussée active de l'organisme o (tic < fin), ou null. */
 export function poussee(monde, o) {
@@ -68,7 +78,7 @@ export function pousser(monde, c, quantiteRaid = 0) {
   const e = org.etat.intentions[r], h = coeurPlusProche(monde, org, e.x, e.y);
   if (h < 0) { refuser(monde, c, o, 'invalide'); return; }
   const H = org.etat.coeurs[h];
-  if (!(H.tresor[0] >= POUSSEE.tresorMin)) { refuser(monde, c, o, 'trésor vide'); return; }
+  if (!(H.tresor[0] >= tresorMinPoussee(monde, o))) { refuser(monde, c, o, 'trésor vide'); return; }
   // la ligne de l'organisme : la sienne, ou la première libre (une seule Poussée par organisme)
   const L = monde.etatJ2.poussees;
   let p = null;

@@ -27,7 +27,8 @@
 //   8 rendre — chaque structure visible de o dont l'empreinte ne porte aucune cellule de cœur, les 8 de plus petit revenu
 //     estimé (Σ q_ref·richesse des gisements non vides que touche sa branche aval, celle que rendre marquerait : décision
 //     91 b ; avant, l'empreinte seule ; départage par numéro) ; indice : numéro ;
-//   9 pousser — chaque épingle de gisement, s'il a un jeton libre, un trésor S ≥ 1 et aucune Poussée en cours ;
+//   9 pousser — chaque épingle de gisement, s'il a un jeton libre, un trésor S ≥ 1 (le seuil de la
+//     règle : tresorMinJoueur du lieu pour le joueur, S1 § 2.15) et aucune Poussée en cours ;
 //   10 mordre — s'il a un jeton libre, les cellules révélées d'une autre souche au contact (pas ouvert) d'une des siennes,
 //     les 8 plus proches (euclidiennes) de la cellule de cœur révélée de leur souche (sans cœur révélé : par indice) ;
 //   11 traiter — Dévorer et Épargner (actes ouverts du lieu ; option sort : un seul) quand un cœur est à merci de o ;
@@ -95,7 +96,7 @@ import { jetonDans, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_MORSURE } from '../
 import { gisementRevele, tache } from '../../logique/sol.js';
 import { aMerci, acteOuvert } from '../../logique/traiter.js';
 import { lireStructures } from '../../logique/structures/index.js';
-import { poussee } from '../../logique/poussee.js';
+import { poussee, tresorMinPoussee } from '../../logique/poussee.js';
 import { brancheRendre } from '../../logique/rendre.js';
 import { coeurDeDepart, PRIX_PAS_COEUR, plafondCoeur } from '../../logique/coeur.js';
 import { ouverte } from '../../logique/monde.js';
@@ -414,7 +415,7 @@ export function candidatsExpert(monde, o, options = {}) {
   // 9 : pousser
   if (notionOuverte(monde, 'poussee') && libre && poussee(monde, o) === null) {
     let s = 0; for (const h of E.coeurs) if (h.tresor[0] > s) s = h.tresor[0];
-    if (s >= 1) {
+    if (s >= tresorMinPoussee(monde, o)) {
       const ps = [];
       for (let a = 0; a < I.length; a++) if (I[a].type === TYPE_GISEMENT) ps.push(candidat(CODE.pousser, I[a].n, { type: 'pousser', org: o, epingle: I[a].n }, estimation(GI.poussee, I[a].n, I[a].x, I[a].y)));
       ps.sort((p, q) => p.cible - q.cible);

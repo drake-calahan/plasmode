@@ -24,6 +24,7 @@ import { loadavg } from 'node:os';
 import { creerPartie, avancerPartie, soumettreJoueur, soumettreAutomate, mondeDe } from '../src/jeu/partie.js';
 import { lancerFantome, avancerFantome, resultatFantome, annulerFantome } from '../src/jeu/fantome.js';
 import { lireStructures } from '../src/logique/structures/index.js';
+import { tresorMinPoussee } from '../src/logique/poussee.js';
 
 const args = process.argv.slice(2);
 const opt = (nom, defaut) => { const a = args.indexOf('--' + nom); return a >= 0 ? args[a + 1] : defaut; };
@@ -87,7 +88,7 @@ function commandeActe(P, acte) {
       return { type: 'rendre', structure: s.numero };
     }
     case 'pousser': {
-      if (h < 0 || !(o1.etat.coeurs[0].tresor[0] >= 1)) return null;
+      if (h < 0 || !(o1.etat.coeurs[0].tresor[0] >= tresorMinPoussee(m, 1))) return null;
       // le gisement non tenu le plus proche du cœur (son centre), ou le centre de la carte
       let x = (L / 2) | 0, y = (m.H / 2) | 0, d = Infinity;
       for (const g of m.etat.gisements) { if (!g || g.reste <= 0) continue; const i = g.y * L + g.x; if (m.proprio[i] === 1) continue; const e = dist2(L, i, h); if (e < d) { d = e; x = g.x; y = g.y; } }
