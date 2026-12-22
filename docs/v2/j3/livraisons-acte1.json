@@ -1,10 +1,10 @@
 {
  "eveil": {
-  "decision": "décision 151 du J3 (sprint S1, lot S1-1a : service, usure, jetonsJoueur, priorite ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "0048516",
+  "decision": "décision 151 i du J3 (sprint S1, lot S1-1c : tresorMinJoueur 5 S ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "38f5bcd",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/j2-38-eveil.jsonl"
+   "docs/v2/s1/releves/s1c-j2-38-eveil.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -13,11 +13,11 @@
   "seuil": "gagnée"
  },
  "detour": {
-  "decision": "décision 151 du J3 (sprint S1, lot S1-1a : service, usure, jetonsJoueur, priorite ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "0048516",
+  "decision": "décision 151 i du J3 (sprint S1, lot S1-1c : tresorMinJoueur 5 S ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "38f5bcd",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/j2-38-detour.jsonl"
+   "docs/v2/s1/releves/s1c-j2-38-detour.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -26,11 +26,11 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décisions 151 a et b du J3 (sprint S1, lot S1-1b : siege « sansBreche », notion tenir ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "61db1e0",
+  "decision": "décision 151 i du J3 (sprint S1, lot S1-1c : tresorMinJoueur 5 S ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "38f5bcd",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/s1b-j2-38-contact-apres-tenir.jsonl"
+   "docs/v2/s1/releves/s1c-j2-38-contact.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -39,11 +39,11 @@
   "seuil": "gagnée avant 6 000"
  },
  "lampe": {
-  "decision": "décisions 151 a et b du J3 (sprint S1, lot S1-1b : notion tenir ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "61db1e0",
+  "decision": "décision 151 i du J3 (sprint S1, lot S1-1c : tresorMinJoueur 5 S ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "38f5bcd",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/s1b-j2-38-lampe.jsonl"
+   "docs/v2/s1/releves/s1c-j2-38-lampe.jsonl"
   ],
   "j238": {
    "parties": 10,
