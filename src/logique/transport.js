@@ -48,6 +48,7 @@ import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
+import { SERVIES_CASES, SERVIES_TICS, SERVIES_LARGEUR } from './intention.js';
 import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
@@ -387,6 +388,12 @@ function transporterOrganisme(monde, org) {
   // celles d'un corps délié ; sans gel, un rectangle vide (calculé pour toute cellule, sans branche)
   const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
   let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
+  // les pointes servies par épingle (sprint S1, docs/v2/s1/SPEC.md § 3.1, champ 50) : la case des dix tics en cours, remise
+  // à 0 à son premier tic ; une pointe servie compte à l'épingle qui donne l'attrait de la voisine qu'elle vise
+  // (epingleDe : rang + 1, 0 aucune). Sous le service « max », epingleDe est nul et rien n'est écrit.
+  const epingleDe = org.epingleDe, servies = org.serviesEpingles, bdir = monde.bdir, caseS = (((tick / SERVIES_TICS) | 0) % SERVIES_CASES) * SERVIES_LARGEUR;
+  const neuve = tick % SERVIES_TICS === 0;
+  for (let r = 0; r < SERVIES_LARGEUR; r++) servies[caseS + r] = neuve ? 0 : servies[caseS + r];
   for (let a = 0; a < n; a++) {
     const i = liste[a], mi = m[i], ph = phi0[i];
     // l'onde du pouls dans la cellule : la formule d'ondeCellule (pouls.js), écrite ici pour que sa valeur ne soit pas
@@ -421,6 +428,8 @@ function transporterOrganisme(monde, org) {
       smax = d & (sc > smax) ? sc : smax;
       aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiG : exploratrice ? phiX : 0;
       pointes += servie ? 1 : 0; exploratrices += exploratrice ? 1 : 0;
+      const epingle = epingleDe[i + voisin[bdir[i]]];
+      servies[caseS + epingle] += servie & (epingle !== 0);
       const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = decal + blocDe(monde, i, tA);
       const meilleure = x & (note > blocNote[bloc]), bn = blocNote[bloc], be = blocElu[bloc];
       blocNote[bloc] = meilleure ? note : bn; blocElu[bloc] = meilleure ? i : be;

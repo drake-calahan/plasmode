@@ -8,7 +8,7 @@
 
 import { executeur, publier, REFUS_COMMANDE_INCONNUE } from './monde.js';
 import { REGLAGES, VERROU_REGLAGE, appliquerReglage } from './parametres.js';
-import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, poserSoin, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
+import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, poserSoin, prioriserEpingle, serviceRelatif, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
 import { vouerSite, basculerSphincter } from './organes/vouer.js';
 import { refaireOrganes } from './organes/sites-organe.js';
 import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './coupe.js';
@@ -55,6 +55,8 @@ export const COMMANDES = Object.freeze({
   accepter: 15,
   // J3, partie 3 § 5 (lot E4) : les sites d'organe
   vouer: 16, fermer: 17, ouvrir: 18,
+  // sprint S1 (docs/v2/s1/SPEC.md § 2.2) : l'épingle « d'abord »
+  prioriser: 19,
 });
 /**
  * Les notions qu'un lieu du J1 peut ouvrir (§ 3.4) : appel (appeler, remplacer, rappeler), coupe (couper, scènes d'essai),
@@ -69,9 +71,9 @@ export const NOTIONS_J1 = Object.freeze(['appel', 'coupe', 'cran', 'curiosite', 
 export const NOTIONS_J2 = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde', 'exprimer']);
 /**
  * Les notions de l'acte II livrées par les lots du jalon 3 (cahier du jalon 3, § 3.2) : 'retenue' (lot C2, retenue.js) ;
- * les suivantes viennent avec leurs lots.
+ * les suivantes viennent avec leurs lots. Et 'priorite' (sprint S1, § 2.2 : prioriser), ouverte dès l'Éveil par les lieux.
  */
-export const NOTIONS_J3 = Object.freeze(['retenue']);
+export const NOTIONS_J3 = Object.freeze(['retenue', 'priorite']);
 /** Les notions que les règles connaissent : celles du J1, du J2 et celles de l'acte II déjà livrées. */
 const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3])]);
 /**
@@ -489,6 +491,19 @@ function basculer(monde, c, ferme) {
   if (raison !== null) refuser(monde, c, org.id, raison);
 }
 
+/**
+ * `{ type: 'prioriser', org, epingle }` (code 19 ; sprint S1, docs/v2/s1/SPEC.md § 2.2) : l'épingle passe « d'abord »
+ * (intention.js, prioriserEpingle : 3 notes de plus au recalcul d'une seconde), ou ne l'est plus si elle l'était ; une
+ * seule à la fois. Refus : 'notion fermée' (priorite, ou un lieu sous le service « max », où le drapeau ne ferait rien),
+ * 'organisme inconnu', 'organisme mort', 'intention inconnue' (ou une épingle de soin ou de Morsure, qui n'attire pas).
+ */
+function prioriser(monde, c) {
+  if (fermee(monde, c, 'priorite')) return;
+  if (!serviceRelatif(monde)) { refuser(monde, c, 0, 'notion fermée'); return; }
+  const org = organismeDe(monde, c); if (!org) return;
+  if (!(Number.isInteger(c.epingle) && prioriserEpingle(org, c.epingle))) refuser(monde, c, org.id, 'intention inconnue');
+}
+
 /** Installe les exécuteurs des commandes. */
 export function installerCommandes(monde) {
   executeur(monde, 'appeler', appeler);
@@ -508,4 +523,5 @@ export function installerCommandes(monde) {
   executeur(monde, 'vouer', vouer);
   executeur(monde, 'fermer', fermer);
   executeur(monde, 'ouvrir', ouvrir);
+  executeur(monde, 'prioriser', prioriser);
 }

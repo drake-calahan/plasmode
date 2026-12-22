@@ -43,6 +43,8 @@ export const NOTIONS_COMMANDES = Object.freeze({
   // leurs écrans (lot I4).
   retenue: 'retenue', vouer: 'citerne', fermer: 'sphincter', ouvrir: 'sphincter', deplacerCoeur: 'deplacerCoeur',
   accepter: 'troc', ambition: 'ambition', exprimer: 'exprimer',
+  // (sprint S1, docs/v2/s1/SPEC.md § 2.2) l'épingle « d'abord »
+  prioriser: 'priorite',
 });
 /** La notion d'une commande (son type) ; null pour une commande sans notion. */
 export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;

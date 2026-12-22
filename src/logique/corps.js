@@ -8,7 +8,7 @@
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
 import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
-import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
+import { nouveauJeton, JETONS_ACTE_I, EPINGLES_MAX, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { PC, PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
 import { chocsNeufs, horlogeNeuve, placeJeu } from './evolution/regles-propres.js';
 
@@ -497,6 +497,15 @@ export function installerEtatJ2(monde) {
   champOrganisme(monde, 'greffeOfferte', { type: Uint8Array, taille: 1, j3: true });
   champOrganisme(monde, 'marques', { type: Uint8Array, taille: 2 * CATEGORIES, j2: true });   // lieu (7), campagne (7)
   champOrganisme(monde, 'profil', { type: Uint16Array, taille: 2 * CATEGORIES_FIN, j2: true }); // offertes (6), obtenues (6)
+  // le service des épingles (sprint S1, docs/v2/s1/SPEC.md § 2 et § 3.1 ; intention.js, tenue.js, transport.js) : écrits
+  // seulement dans un lieu qui donne service « relatif » (sinon à leur valeur de chargement, que l'empreinte ne lit pas)
+  champOrganisme(monde, 'epingleDabord', { type: Int32Array, taille: 1, s1: true });              // le numéro de l'épingle « d'abord », 0 aucune
+  champOrganisme(monde, 'tenuesEpingles', { type: Int32Array, taille: EPINGLES_MAX, s1: true });  // cellules tenues sur la cible, par rang d'épingle
+  champOrganisme(monde, 'sansProgres', { type: Int32Array, taille: EPINGLES_MAX, s1: true });     // tics sans progrès
+  champOrganisme(monde, 'meilleureDist', { taille: EPINGLES_MAX, s1: true });                     // la plus petite dmin_p depuis la pose
+  champOrganisme(monde, 'meilleuresTenues', { type: Int32Array, taille: EPINGLES_MAX, s1: true }); // le plus de cellules tenues depuis la pose
+  champOrganisme(monde, 'epingleDe', { type: Uint8Array, s1: true });                              // l'épingle qui donne l'attrait de la cellule : rang + 1, 0 aucune
+  champOrganisme(monde, 'serviesEpingles', { type: Int32Array, taille: SERVIES_CASES * SERVIES_LARGEUR, s1: true }); // pointes servies par épingle, 6 cases de 10 tics
   monde.neutreJ2 = { monde: etatMondeJ2(monde), organisme: etatOrganismeJ2 };
   monde.etatJ2 = etatMondeJ2(monde);
   // un drapeau sansTache à 0 par gisement déjà posé (poserGisement ajoute les suivants)

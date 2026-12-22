@@ -29,7 +29,7 @@ import { trier } from '../alea.js';
 import { appliquerReglage, REGLAGES } from '../parametres.js';
 import { configurerObservateur, verifierInterventions, tauxPerteAntibiotique } from '../observateur.js';
 import { poserSelLieu } from '../sel.js';
-import { JETONS_ACTE_I, JETONS_ACTE_II, nouveauJeton } from '../intention.js';
+import { JETONS_ACTE_I, JETONS_ACTE_II, nouveauJeton, installerService } from '../intention.js';
 import { NOTIONS_J1, NOTIONS_J2, NOTIONS_J3 } from '../commandes.js';
 import { ORGANISMES_MAX } from '../monde.js';
 import { installerLieu } from './regle.js';
@@ -146,6 +146,7 @@ export function verifierLieu(d) {
   if (o && typeof o === 'object' && o.toucher !== undefined
     && !(entier(o.toucher) && o.toucher !== o.gisement && Array.isArray(d.gisements) && d.gisements.some(g => g && g.numero === o.toucher)))
     throw new RangeError(`lieu : toucher ${JSON.stringify(o.toucher)} (le numéro d'un gisement du lieu, autre que celui de l'objectif)`);
+  verifierService(d);
   if (!tousEntiers(d)) throw new RangeError('lieu : un nombre du lieu n\'est pas entier (les lieux sont des données entières)');
   if (typeof d.nom !== 'string' || d.nom === '') throw new TypeError('lieu : nom manquant');
   if (!(entier(d.largeur) && entier(d.hauteur) && d.largeur >= 4 && d.hauteur >= 4 && d.largeur % 2 === 0 && d.hauteur % 2 === 0))
@@ -196,6 +197,20 @@ export function verifierLieu(d) {
   if (d.objectifVariante !== undefined) verifierObjectif(d.objectifVariante, 'objectifVariante', d);
   verifierActeII(d);
   return true;
+}
+
+// Les données du sprint S1 (docs/v2/s1/SPEC.md § 0.4, § 2.1, § 2.4 et § 2.5 ; lot S1-1a) : `service`, « max » (la règle du
+// J1, comme sans donnée) ou « relatif » ; `usure`, des tics (un multiple de 10 : le progrès se compte une fois par
+// seconde), sous « relatif » seulement ; `jetonsJoueur`, 2 à 6 (JETONS_MAX), les jetons de départ du joueur au lieu de ceux
+// de l'acte. Chacune est facultative ; vues avant le contrôle des entiers, pour que l'erreur les nomme.
+const SERVICES = Object.freeze(['max', 'relatif']);
+function verifierService(d) {
+  if (d.service !== undefined && !SERVICES.includes(d.service)) throw new RangeError(`lieu : service ${JSON.stringify(d.service)} (« max » ou « relatif »)`);
+  if (d.usure !== undefined) {
+    if (d.service !== 'relatif') throw new RangeError('lieu : usure sans service « relatif » (les épingles ne s\'usent que sous lui)');
+    if (!(entier(d.usure) && d.usure > 0 && d.usure % 10 === 0)) throw new RangeError(`lieu : usure ${JSON.stringify(d.usure)} (des tics, un multiple de 10 positif)`);
+  }
+  if (d.jetonsJoueur !== undefined && !(entier(d.jetonsJoueur) && d.jetonsJoueur >= JETONS_ACTE_I && d.jetonsJoueur <= JETONS_MAX)) throw new RangeError(`lieu : jetonsJoueur ${JSON.stringify(d.jetonsJoueur)} (${JETONS_ACTE_I} à ${JETONS_MAX})`);
 }
 
 // Les champs neufs de l'acte II (cahier du J3, partie 4 § 2.1 et § 2.5 ; J3-60) : lentilles, ambitions, rivales (jetons
@@ -470,7 +485,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (!(entier(x0) && entier(y0) && x0 > 0 && y0 > 0 && x0 < W - 1 && y0 < H - 1) || mur[depart]) throw new RangeError(`lieu : départ (${x0}, ${y0}) hors de la boîte`);
   poserGoutte(monde, org, x0, y0, d.goutte);
   // les jetons du joueur : 2 à l'acte I, 3 dès que acte ≥ 2 (cahier du J3, partie 4 § 2.1, Choix : une règle d'acte)
-  poserJetons(org, jetonsActe(d.acte));
+  // (sprint S1, § 2.5 : jetonsJoueur, la donnée du lieu, les remplace)
+  poserJetons(org, d.jetonsJoueur ?? jetonsActe(d.acte));
   // les rivales (organismes 2 et suivants), dans l'ordre du lieu, chacune révélée depuis sa goutte comme le joueur
   for (const r of d.rivales ?? []) poserRivale(monde, d, r, curiosite, ouvertes);
   monde.etat.cadre = [cx - rayon - 1, cy - rayon - 1, cx + rayon + 2, cy + rayon + 2];
@@ -488,6 +504,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.plafond !== undefined) L.plafond = [d.plafond[0], d.plafond[1]];
   // le gué que garde le Lichen (J3-21, lot R3 ; partie 2 § 2.3 : rivales/rivale.js, gardeDuGue)
   if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };
+  // le service des épingles (sprint S1, § 2.1 et § 2.4 ; intention.js) : posé seulement si le lieu le donne
+  if (d.service !== undefined) installerService(monde, { service: d.service, usure: d.usure });
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);

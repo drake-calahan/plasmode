@@ -145,14 +145,16 @@ const CHAMPS_DE_L_ORGANISME = ['id', 'nom', 'joueur', 'P', 'etat', 'etatJ2', 'li
  * `taille` : un tableau de taille fixe (par exemple une table de pistes), créé avec l'organisme, sauvegardé et restauré
  * comme les autres.
  */
-export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N, j2 = false, j3 = false } = {}) {
+export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N, j2 = false, j3 = false, s1 = false } = {}) {
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   if (monde.champsOrganisme.some(c => c.nom === nom)) throw new Error(`monde : le champ d'organisme « ${nom} » existe déjà`);
   if (CHAMPS_DE_L_ORGANISME.includes(nom)) throw new Error(`monde : « ${nom} » est un nom réservé de l'organisme`);
   if (!Number.isInteger(taille) || taille < 1) throw new RangeError(`monde : taille du champ d'organisme « ${nom} » invalide`);
   // j3 : un champ d'organisme de l'acte II (cahier du jalon 3, partie 1 § 5.2 : retenue), compté comme un champ du J2 (j2
   // implicite) ; un état du J1 ou du J2 (instantané sans lui, état creux de version 1 à 3) ne le porte pas
-  monde.champsOrganisme.push({ nom, type, defaut, taille, j2: j2 || j3, j3 });
+  // s1 : un champ du sprint S1 (docs/v2/s1/SPEC.md § 2), compté comme un champ de l'acte II (j3 implicite) ; un état
+  // d'avant S1 (instantané sans lui, état creux de version 1 à 5) ne le porte pas
+  monde.champsOrganisme.push({ nom, type, defaut, taille, j2: j2 || j3 || s1, j3: j3 || s1, s1 });
 }
 
 /** Ajoute une étape au tic. `periode` : une fois tous les `periode` tics (10 = une fois par seconde), au tic de reste `phase`. */

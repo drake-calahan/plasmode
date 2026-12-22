@@ -4,7 +4,7 @@
 // tests/trame-format.test.mjs relit docs/v2/trame.md contre lui. Il n'importe rien : l'interface le charge par le lecteur
 // sans rien tirer d'autre de src/logique/.
 //
-// La trame tient en 47 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
+// La trame tient en 48 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
 // les champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), à partir de B = 9 788 + 59N. N = W·H ; W et H sont pairs, donc N
 // est multiple de 4 et tous les décalages le sont aussi (le champ 22, Uint16 × N, garde les suivants alignés sur 4). Les
 // blocs par cellule sont entrelacés par cellule (i = y·W + x). Une liste a une taille fixe ; une ligne vide porte VIDE
@@ -27,13 +27,16 @@
 // et la trame à 78·N + 17 432.
 // Lot V1 du J3 (décision 148 b) : le champ 47 (Voies de la rivale, Int32 × 4) suit le champ 46, à 78·N + 17 432 ; la
 // trame fait 78·N + 17 448 octets.
+// Sprint S1 (docs/v2/s1/SPEC.md § 3.1 ; lot S1-1a) : le champ 50 (Ordres et routes, Int32 6 × 17) suit le champ 47, à
+// 78·N + 17 448 ; la trame fait 78·N + 17 856 octets. Les numéros 48 (échéances) et 49 (budget du pouls) sont réservés à leurs lots :
+// un champ se lit par son nom ou son numéro, pas par son rang.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 47 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 48 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -92,6 +95,8 @@ const CHAMPS = [
   // champ 47 (lot V1 du J3, décision 148 b) : les deux voies de l'objectif rivale (Premier contact), lues par le panneau
   // Objectif ; −1 partout hors de l'objectif rivale ; titre : Choix du lot V1
   [47, 'voies', 'Voies de la rivale', [['voies', 'Int32', 1, 4]]],
+  // champ 50 (sprint S1, docs/v2/s1/SPEC.md § 3.1) : une ligne par épingle du joueur, dans l'ordre du champ 9
+  [50, 'ordres', 'Ordres et routes', [['ordres', 'Int32', 6, 17]]],
 ];
 
 function verifierMaille(W, H) {
@@ -99,23 +104,24 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 448 (lot V1 du J3, champ 47 ; avant : 78·N + 17 432,
+/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 856 (sprint S1, champ 50 ; avant : 78·N + 17 448,
+ * lot V1 du J3, champ 47 ; avant : 78·N + 17 432,
  * lot U1a du J3, champ 14 à six Int32 ; avant :
  * 78·N + 17 424, champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
  * 78·N + 17 412, lot I2 ; champs 1 à 38 :
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 17448;
+  return 78 * W * H + 17856;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 47 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 48 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 47), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47 et 50), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -325,6 +331,17 @@ export const RE_POULS = Object.freeze([2, 4, -1]);
  * (VO_SIEGE : VO_BRECHE la brèche de l'objectif coupée, etatJ2.brecheC ; VO_ASSIEGEE la souche assiégée, assiegee de
  * traiter.js, la règle même du siège, décision 86 a). −1 partout hors de l'objectif rivale. */
 export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2;
+/** Champ 50, ordres et routes (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; écrit par trame.js) : une ligne par épingle du joueur,
+ * dans l'ordre du champ 9 (0 partout sans épingle, sauf les jalons et OR_RESTE à −1). OR_ORDRE le type de l'épingle (1
+ * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
+ * vers elle, tic par tic, sur les 51 à 60 derniers tics (6 cases de 10 tics ; −1 sous le service « max », qui ne les
+ * compte pas) ; OR_TENUES les cellules tenues sur sa cible (Prendre, dernier relevé) ; OR_SANS_PROGRES les tics sans
+ * progrès ; OR_JALON et OR_NB_JALONS, puis OR_X1 à OR_X1 + 7 (x1, y1 … x4, y4), la route d'une tête (S1-1c : 0 et −1 d'ici
+ * là). Puis (écart du lot S1-1a, décision 148 b) OR_SEUIL les cellules à tenir pour que l'épingle se libère (min(8 ;
+ * cellules du gisement) pour Prendre, 1 pour Explorer, 0 pour un soin ou une Morsure), et OR_RESTE les tics avant qu'elle
+ * ne s'use (−1 : elle ne s'use pas). */
+export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
+  OR_X1 = 7, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -385,6 +402,9 @@ export const EVENEMENTS = Object.freeze({
   // lot E3b (partie 3 § 2.5 et § 5 ; décision 120 g) : une pioche de l'acte II passée, a1 son numéro dans le lieu (celui de
   // piocheOuverte, dont a2 vaut 1 pour une pioche passable et a3 porte le numéro ; 0 et 0 à la première pioche)
   piochePassee: 58,
+  // sprint S1 (docs/v2/s1/SPEC.md § 2.4) : une épingle du joueur retirée faute de progrès, a1 l'épingle, a2 l'organisme,
+  // a3 la cellule visée (comme intentionAtteinte ; 56 et 57 restent réservés, 59 aux ambitions)
+  epingleUsee: 60,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -393,6 +413,7 @@ export const COMMANDES = Object.freeze({
   retenue: 14,   // J3 (cahier du jalon 3, § 3.2 ; lot C2)
   accepter: 15,   // J3, § 3.2 (lot R6) : accepter un Troc proposé
   vouer: 16, fermer: 17, ouvrir: 18,   // J3, partie 3 § 5 (lot E4)
+  prioriser: 19,   // sprint S1, § 2.2 (lot S1-1a)
 });
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
  * épingle inconnue, organisme inconnu, organisme mort, hors de portée). */

@@ -42,8 +42,11 @@ import {
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
 } from './trame-format.js';
 import { MERCI, assiegee } from './traiter.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
@@ -186,6 +189,8 @@ function coder(E, e, L) {
   const org = e.org, type = e.type;
   if (!aCle(EVENEMENTS, type)) return;
   const T = EVENEMENTS[type];
+  // S1 (§ 2.4) : l'épingle usée du joueur seulement, codée comme intentionAtteinte
+  if (type === 'epingleUsee') { if (org === 1) ranger(E, T, e.epingle | 0, org, (e.y | 0) * L + (e.x | 0)); return; }
   if (T >= 22) { coderJ2(E, e, T); return; }   // J2 : pour tout organisme
   if (org !== undefined && org !== 0 && org !== 1) return;
   switch (type) {
@@ -526,6 +531,30 @@ function ecrireJ3(v, monde, org) {
   for (let k = 0; k < 3; k++) ad[k] = k < nK ? dernier[k] : 0;
   // 47 (lot V1, décision 148 b) : les voies de l'objectif rivale
   ecrireVoies(monde, v.voies);
+  // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
+  ecrireOrdres(monde, org, v.ordres);
+}
+
+// Champ 50 (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; trame-format.js, OR_*) : une ligne par épingle du joueur, dans l'ordre
+// de org.etat.intentions (celui du champ 9). Lu de l'état, rien n'y est écrit ; des entiers seulement.
+function ecrireOrdres(monde, org, t) {
+  const liste = org !== null ? org.etat.intentions : null, n = liste !== null ? liste.length : 0;
+  const relatif = serviceRelatif(monde), usure = relatif ? monde.etatJ2.lieu.usure | 0 : 0;
+  for (let r = 0; r < OR_LIGNES; r++) {
+    const b = OR_LARGEUR * r;
+    for (let c = 0; c < OR_X1; c++) t[b + c] = 0;
+    for (let c = OR_X1; c < OR_SEUIL; c++) t[b + c] = -1;
+    t[b + OR_SEUIL] = 0; t[b + OR_RESTE] = -1;
+    if (r >= n) continue;
+    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE;
+    const g = relatif && type === TYPE_GISEMENT ? monde.gisement[e.y * monde.L + e.x] : 0;
+    let servie = 0;
+    for (let c = 0; c < SERVIES_CASES; c++) servie += org.serviesEpingles[SERVIES_LARGEUR * c + r + 1];
+    t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : 0; t[b + OR_SERVIE] = relatif ? servie : -1;
+    t[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];
+    t[b + OR_SEUIL] = g !== 0 ? seuilTenue(monde, g) : appel ? 1 : 0;
+    t[b + OR_RESTE] = usure > 0 && appel ? usure - org.sansProgres[r] : -1;
+  }
 }
 
 // Champ 47 (lot V1 du J3, décision 148 b ; trame-format.js, VO_*) : à l'objectif rivale du lieu, le plus long compte de
