@@ -6,7 +6,7 @@
 // en cellules, sans caméra. placerRessenti() le pose à l'écran, tracerRessenti() le dessine (lentilles.js les appelle).
 import {
   JOUEUR, VIDE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE,
-  EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
+  EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
 } from './lecteur-trame.js';
@@ -152,8 +152,14 @@ export function creerRessenti() {
       const k = T[b + EC_ETAT], x = T[b + EC_X], y = T[b + EC_Y];
       faims.push({ x, y, k });
       // à 3 pouls, la flèche « Cœur affamé » (lentilles.js) prend le relais
-      if (k > 0 && k <= FAIM_MORTELLE) L.push({ x, y, texte: affame(k) });
+      // (vu au banc des gestes) un cœur repu ne se dit pas affamé, comme sa flèche (lot U1b, U1-7)
+      if (k > 0 && k <= FAIM_MORTELLE && !repuEn(vue, x, y)) L.push({ x, y, texte: affame(k) });
     }
+  }
+  function repuEn(vue, x, y) {
+    const C = vue.coeurs;
+    for (let r = 0; C && r < CO_LIGNES; r++) { const b = r * CO_LARGEUR; if (C[b + CO_X] === x && C[b + CO_Y] === y) return (C[b + CO_REPU] & 1) === 1; }
+    return false;
   }
   function sites(vue) {
     const L = modele.sites;

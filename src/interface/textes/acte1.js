@@ -55,6 +55,8 @@ export const SIGNES_BOUTONS = gele({
   // (vu au banc final-2 : « Reprendre » débordait du bouton de 56 px en 823 × 707 ; un mot de 5 signes y tient) puis :
   //   reprendre: gele(['▶', 'Reprendre']),
   reprendre: gele(['▶', 'Jouer']), vitesse: gele(['◷', '']), pouls: gele(['♥', 'Pouls']), lame: gele(['⟋', 'Lame']),
+  // (sprint S1, lot S1-1d, § 3.5 : aucun état porté par la couleur seule) la Lame armée ; avant, seul le fond du bouton changeait
+  lameArmee: gele(['⟋', 'Armée']),
 });
 
 /**

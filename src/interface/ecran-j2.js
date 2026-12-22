@@ -134,7 +134,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const pouls = bouton('place coin pouls', 'pouls', hud, texteBouton('pouls'), () => controle.bouton('pouls'));
   pouls.setAttribute('data-role', 'pouls');
   const lame = bouton('place coin lame', 'lame', hud, texteBouton('lame'), () => controle.bouton('lame'));
-  lame.setAttribute('data-role', 'lame');
+  lame.setAttribute('data-role', 'lame'); lame.setAttribute('aria-label', texteBouton('lame'));
+  let armee = false, u1Coin = false;
+  const motLame = () => signeMot(lame, u1Coin, armee ? SIGNES_BOUTONS.lameArmee : SIGNES_BOUTONS.lame, texteBouton('lame'));
   // les décisions, dans la feuille du J1 (sa section Décision du J1 ne porte que [Lever] : elle est cachée au J2)
   const feuille = hud.querySelector('[data-role=feuille]'), decisionJ1 = hud.querySelector('[data-role=decision]');
   const decisions = creer('section', 'decision', 'decisions', feuille || hud);
@@ -223,7 +225,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (P.pouls) placer(pouls, P.pouls);
     if (P.lame) placer(lame, P.lame);
     // (lot U1d, U1-14) sous u1, un signe et un mot ; sinon le mot seul, comme avant
-    signeMot(pouls, d.u1, SIGNES_BOUTONS.pouls, texteBouton('pouls')); signeMot(lame, d.u1, SIGNES_BOUTONS.lame, texteBouton('lame'));
+    signeMot(pouls, d.u1, SIGNES_BOUTONS.pouls, texteBouton('pouls')); u1Coin = d.u1; motLame();
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
     if (duHud.objectif) placer(duHud.objectif, P.objectif);
     // (119 c) le bouton du carnet : 112 × 48, aligné à droite de l'objectif, sous la ligne des refus (top 96, 16 px)
@@ -438,6 +440,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // Pouls et Lame
     const B = m.boutons ?? BOUTONS_AUCUN;
     montrer(pouls, B.pouls); montrer(lame, B.lame);
+    if (armee !== !!B.lameArmee) { armee = !!B.lameArmee; motLame(); }
     attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false');
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
