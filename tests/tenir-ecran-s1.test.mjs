@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
-import { creerLecteur, TYPES_EPINGLE, EVENEMENTS, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, TYPES_EPINGLE, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
 import { scene } from '../src/interface/lentilles.js';
 import { feuilleDe } from '../src/interface/hud.js';
 import { annonceRefus, RAISONS_ANNONCEES } from '../src/interface/textes/acte2.js';
@@ -71,9 +71,10 @@ test('S1 § 3.2 : T dans les 1,5 s après le relâcher — l\'épingle posée de
   assert.equal(b.soumis.length, 1, 'rien avant la trame');
   b.trame(posee); assert.deepEqual(b.soumis.slice(1), [{ type: 'remplacer', epingle: 7, x, y, ordre: 'tenir' }]);
   b.trame(posee); assert.equal(b.soumis.length, 2, 'une fois');
-  // relâché sur son corps : aucun Appel ; T le pose
-  b = banc(); b.glisser([54, 50], MOI); assert.equal(b.soumis.length, 0); b.attendre(1400); b.touche('KeyT');
-  assert.deepEqual(b.soumis, [{ type: 'appeler', x: MOI[0], y: MOI[1], typeAppel: 'etendue', ordre: 'tenir' }]);
+  // relâché sur son corps, l'Appel est atteint aussitôt et son jeton rendu : l'épingle n'est plus là, T y pose Tenir. (Corrigé
+  // avec le code : l'essai disait qu'un relâcher sur son corps ne pose aucun Appel ; cibleAppel n'est nul que sur un mur.)
+  b = banc(); b.glisser([54, 50], MOI); assert.equal(b.soumis.length, 1); b.attendre(1400).trame(); b.touche('KeyT');
+  assert.deepEqual(b.soumis.slice(1), [{ type: 'appeler', x: MOI[0], y: MOI[1], typeAppel: 'etendue', ordre: 'tenir' }]);
   for (const cible of [SOL, MOI]) {
     b = banc(); b.glisser([54, 50], cible); const n = b.soumis.length;
     b.attendre(1600).trame(posee); b.touche('KeyT'); assert.equal(b.soumis.length, n, 'après 1,5 s');
@@ -104,14 +105,14 @@ test('S1 § 3.2 : [Tenir] sur la feuille d\'une épingle posée — remplacer au
   assert.deepEqual(flocon.decisions.map(d => d.nom), ['lever', 'remplacerEpingle', 'poussee']);
   assert.match(corps.vu[0], /^Tenir : ton corps · âge /); assert.match(flocon.vu[0], /^Tenir : flocon de classe \S+ · âge /);
   assert.match(corps.pourquoi.join(' '), /4 fois moins vite/); assert.match(flocon.pourquoi.join(' '), /après l.avoir atteint/);
-  const m = relever([...corps.vu, ...corps.pourquoi, ...flocon.vu, ...flocon.pourquoi]); assert.equal(m.length, 0, decrireManques(m));
+  for (const x of [...corps.vu, ...corps.pourquoi, ...flocon.vu, ...flocon.pourquoi]) { const m = relever(x); assert.equal(m.length, 0, decrireManques(x, m)); }
   const s = banc({ notions: ['appel', 'poussee'], monde: { epingles: [e] } }); ouvrir(s, e);
   assert.equal(s.ctl.bouton('tenir'), false); assert.deepEqual(s.soumis, []);
   assert.deepEqual(feuilleDe(s.vue, { genre: 'epingle', numero: 3, rang: 0 }, { notions: ['appel', 'poussee'] }).decisions.map(d => d.nom), ['lever', 'remplacerEpingle', 'poussee']);
 });
 
 test('S1 § 3.3 : le disque de Z est dessiné autour d\'une épingle Tenir du corps (rayon 6 et une demi-cellule), pas autour des autres ni sur un flocon ; pendant le glisser avec T, sous le doigt', () => {
-  const b = banc({ monde: { epingles: [{ numero: 3, x: MOI[0], y: MOI[1], type: TYPES_EPINGLE.tenir }, { numero: 5, x: 52, y: 52, type: TYPES_EPINGLE.tenir }, { numero: 6, x: 60, y: 40 }] } });
+  const b = banc({ monde: { epingles: [{ numero: 3, x: MOI[0], y: MOI[1], type: TYPES_EPINGLE.tenir }, { numero: 5, x: 52, y: 52, type: TYPES_EPINGLE.tenir }, { numero: 6, x: 60, y: 40, type: TYPES_EPINGLE.etendue }] } });
   const s = scene(b.vue, b.ctl.etat(), b.camera), c = versEcran(b.camera, MOI[0] + 0.5, MOI[1] + 0.5);
   assert.deepEqual(s.epingles.map(e => e.type).sort(), ['etendue', 'tenir', 'tenir']);
   assert.equal(s.zones.length, 1, 'une seule zone : le flocon attire, il n\'a pas de Z');
@@ -127,10 +128,10 @@ test('S1 § 3.2 et 151 f : le refus 34 est annoncé au joueur en mots — ce qui
   assert.ok(RAISONS_ANNONCEES.includes(RAISONS.ordreInvalide));
   const texte = annonceRefus(RAISONS.ordreInvalide);
   assert.match(texte, /Tenir/); assert.match(texte, /ton corps/); assert.match(texte, /flocon/);
-  const m = relever([texte]); assert.equal(m.length, 0, decrireManques(m));
+  const m = relever(texte); assert.equal(m.length, 0, decrireManques(texte, m));
   const b = banc();
-  b.trame({ evenements: [[EVENEMENTS.refus, COMMANDES.appeler, RAISONS.ordreInvalide, 2]] }); assert.equal(b.ctl.etat().refus, null);
-  b.trame({ evenements: [[EVENEMENTS.refus, COMMANDES.appeler, RAISONS.ordreInvalide, 1]] }); assert.equal(b.ctl.etat().refus?.raison, RAISONS.ordreInvalide);
+  b.trame({ evenements: [{ type: 'refus', a1: COMMANDES.appeler, a2: RAISONS.ordreInvalide, a3: 2 }] }); assert.equal(b.ctl.etat().refus, null);
+  b.trame({ evenements: [{ type: 'refus', a1: COMMANDES.appeler, a2: RAISONS.ordreInvalide, a3: 1 }] }); assert.equal(b.ctl.etat().refus?.raison, RAISONS.ordreInvalide);
 });
 
 test('S1 § 2.6 et décision 90 e : l\'automate à l\'écran lit la notion tenir d\'une commande qui porte l\'ordre', () => {
@@ -139,4 +140,14 @@ test('S1 § 2.6 et décision 90 e : l\'automate à l\'écran lit la notion tenir
   assert.equal(AUTOMATE.notionDeCommandeEcran({ type: 'remplacer', epingle: 1, x: 1, y: 1, ordre: 'tenir' }), 'tenir');
   assert.equal(AUTOMATE.notionDeCommandeEcran({ type: 'appeler', x: 1, y: 1, ordre: 'defaut' }), 'appel');
   assert.equal(AUTOMATE.notionDeCommandeEcran({ type: 'appeler', x: 1, y: 1, typeAppel: 'soin' }), 'soin');
+  // et la joue par gestes : un glisser avec T, ou [Tenir] sur la feuille de l'épingle
+  const e = { numero: 3, x: 60, y: 40, t0: 100, type: TYPES_EPINGLE.etendue };
+  for (const [d, geste] of [[{ type: 'appeler', x: MOI[0], y: MOI[1], typeAppel: 'etendue', ordre: 'tenir' }, { genre: 'touche', code: 'KeyT' }], [{ type: 'remplacer', epingle: 3, x: 60, y: 40, ordre: 'tenir' }, { genre: 'bouton', nom: 'tenir' }]]) {
+    const b = banc({ monde: { epingles: [e], jetons: { libres: 1 } } });
+    const automate = AUTOMATE.creerAutomateEcran({ controle: b.ctl, camera: b.camera, graine: 1, bruit: 0, notions: NOTIONS, decider: (o, sortie) => { sortie.length = 0; sortie.push(d); return 1; }, parGestes: true });
+    b.trame({ tic: 659 }); automate.trame(b.vue);
+    assert.deepEqual(automate.bilan().jouees, { [d.type]: 1 }, JSON.stringify(automate.bilan()));
+    assert.deepEqual(b.soumis, [d]);
+    assert.ok(automate.gestes().some(g => g.genre === geste.genre && (g.code ?? g.nom) === (geste.code ?? geste.nom)));
+  }
 });
