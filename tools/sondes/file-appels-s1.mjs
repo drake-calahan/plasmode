@@ -20,8 +20,7 @@ const mediane = v => { if (v.length === 0) return null; const s = [...v].sort((a
 
 /** La partie d'une graine : { lieu, graine, donnees, usure (tics, null sans la règle), dabord, pose, res: [{ cible, d0, premier, atteint, usee }] }. */
 export function mesurerFile(nom, graine, { tic = 300, cibles, dabord = false, duree = 4800, donnees = 'lieu', usure = null }) {
-  const source = donneesDe(nom, donnees);
-  if (usure !== null) source.usure = usure;
+  const source = donneesDe(nom, donnees, usure);
   const P = creerPartie(source, { graine }), M = mondeDe(P), org = M.organismes[1];
   const calcul = creerDistances(M.L, M.H);
   const res = cibles.map(cible => ({ cible, d0: null, premier: null, atteint: null, usee: null }));

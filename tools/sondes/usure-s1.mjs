@@ -13,7 +13,9 @@
 // sansProgres30 (tics où au moins une épingle n'a pas progressé depuis 300 tics ou plus) ; puis un résumé par lieu :
 // part = sansProgres30 / tics (S1-10 : ≤ 5 %).
 //   nice -n 19 node tools/sondes/usure-s1.mjs [--lieux a,b] [--graines a-b] [--joueur ecran|scripte]
-//     [--donnees avant|lieu|s1] [--duree n] [--json]
+//     [--donnees avant|lieu|s1] [--usure n] [--duree n] [--json]
+// --usure n remplace le délai d'usure du lieu (une mesure pour le directeur ; les données livrées ne changent pas) ;
+// sansProgres30 se compte toujours à 300 tics.
 // --donnees : « lieu », le fichier livré ; « avant », sans les données S1 (sansS1) ; « s1 », service relatif, usure de 300
 // tics et notion priorite forcés (Le dédale et Carmin, dont les données viennent en T2 ; leurs jetons restent ceux du
 // fichier). Sans --duree : à l'écran, la fin du lieu + 60 ; en Scripté, 7 200 tics (ceux de la contre-épreuve).
@@ -29,15 +31,15 @@ import { sansS1 } from '../moteurs/lieux-s1.js';
 export const USURE = 300, BORNE = 400;
 export const DONNEES = Object.freeze(['avant', 'lieu', 's1']);
 
-/** Les données du lieu `nom` : « avant », « lieu » ou « s1 » (voir l'en-tête). */
-export function donneesDe(nom, donnees) {
+/** Les données du lieu `nom` : « avant », « lieu » ou « s1 » (voir l'en-tête) ; `usure` (tics) remplace leur délai d'usure. */
+export function donneesDe(nom, donnees, usure = null) {
   if (!DONNEES.includes(donnees)) throw new RangeError(`usure-s1 : données « ${donnees} » (${DONNEES.join(', ')})`);
-  const lieu = lireLieu(nom);
-  if (donnees === 'avant') return sansS1(lieu);
+  const lieu = donnees === 'avant' ? sansS1(lireLieu(nom)) : lireLieu(nom);
   if (donnees === 's1') {
     lieu.service = 'relatif'; lieu.usure = USURE;
     if (Array.isArray(lieu.notions) && !lieu.notions.includes('priorite')) lieu.notions.push('priorite');
   }
+  if (usure !== null) lieu.usure = usure;
   return lieu;
 }
 
@@ -91,9 +93,9 @@ export function releveurUsure() {
   return { suivre, bilan: () => ({ tics, epingles, usees, useesGeo, useesVol, sansProgres30 }) };
 }
 
-/** Une partie de `nom` à l'écran sur les données `donnees` ; `suivre(monde, partie, evenements)` après chaque tic. */
-export function jouerEcranS1(nom, { graine = 1, duree = null, donnees = 'lieu', suivre }) {
-  const source = donneesDe(nom, donnees);
+/** Une partie de `nom` à l'écran sur les données `donnees` (`usure` : donneesDe) ; `suivre(monde, partie, evenements)` après chaque tic. */
+export function jouerEcranS1(nom, { graine = 1, duree = null, donnees = 'lieu', usure = null, suivre }) {
+  const source = donneesDe(nom, donnees, usure);
   if (nom in POLITIQUES_ECRAN_ACTE2) {
     return partieEcranActe2({ source, graine, decider: POLITIQUES_ECRAN_ACTE2[nom](), duree, suivre: (P, ev) => suivre(mondeDe(P), P, ev) });
   }
@@ -101,15 +103,15 @@ export function jouerEcranS1(nom, { graine = 1, duree = null, donnees = 'lieu', 
 }
 
 /** La ligne d'une partie (voir l'en-tête). */
-export function mesurerUsure(nom, graine, { joueur = 'ecran', donnees = 'lieu', duree = null } = {}) {
+export function mesurerUsure(nom, graine, { joueur = 'ecran', donnees = 'lieu', duree = null, usure = null } = {}) {
   const rel = releveurUsure();
   let issue, ticGagne;
   if (joueur === 'scripte') {
-    ({ issue, ticGagne } = jouerScripte(nom, { graine, source: donneesDe(nom, donnees), duree: duree ?? 7200, suivre: (P, ev) => rel.suivre(P, ev) }));
+    ({ issue, ticGagne } = jouerScripte(nom, { graine, source: donneesDe(nom, donnees, usure), duree: duree ?? 7200, suivre: (P, ev) => rel.suivre(P, ev) }));
   } else if (joueur === 'ecran') {
-    ({ issue, ticGagne } = jouerEcranS1(nom, { graine, duree, donnees, suivre: (M, P, ev) => rel.suivre(P, ev) }));
+    ({ issue, ticGagne } = jouerEcranS1(nom, { graine, duree, donnees, usure, suivre: (M, P, ev) => rel.suivre(P, ev) }));
   } else throw new RangeError(`usure-s1 : joueur « ${joueur} » (ecran, scripte)`);
-  return { lieu: nom, graine, joueur, donnees, ...rel.bilan(), issue: issue.etat, cause: issue.cause ?? null, ticGagne };
+  return { lieu: nom, graine, joueur, donnees, usure: donneesDe(nom, donnees, usure).usure ?? null, ...rel.bilan(), issue: issue.etat, cause: issue.cause ?? null, ticGagne };
 }
 
 /** Le résumé d'un lieu sur ses parties. */
@@ -120,7 +122,7 @@ export function resumer(nom, lignes) {
 }
 
 function options(args) {
-  const o = { lieux: ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin'], a: 1, b: 10, joueur: 'ecran', donnees: 'lieu', duree: null, json: false };
+  const o = { lieux: ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin'], a: 1, b: 10, joueur: 'ecran', donnees: 'lieu', usure: null, duree: null, json: false };
   for (let i = 0; i < args.length; i++) {
     const x = args[i], v = args[i + 1] ?? '';
     if (x === '--json') { o.json = true; continue; }
@@ -129,6 +131,7 @@ function options(args) {
     else if (x === '--graines' && /^\d+-\d+$/.test(v)) [o.a, o.b] = v.split('-').map(Number);
     else if (x === '--joueur' && (v === 'ecran' || v === 'scripte')) o.joueur = v;
     else if (x === '--donnees' && DONNEES.includes(v)) o.donnees = v;
+    else if (x === '--usure' && /^[1-9]\d*$/.test(v)) o.usure = Number(v);
     else if (x === '--duree' && /^[1-9]\d*$/.test(v)) o.duree = Number(v);
     else return null;
   }
@@ -138,7 +141,7 @@ function options(args) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const o = options(process.argv.slice(2));
   if (o === null) {
-    console.error('usage : usure-s1.mjs [--lieux a,b] [--graines a-b] [--joueur ecran|scripte] [--donnees avant|lieu|s1] [--duree n] [--json]');
+    console.error('usage : usure-s1.mjs [--lieux a,b] [--graines a-b] [--joueur ecran|scripte] [--donnees avant|lieu|s1] [--usure n] [--duree n] [--json]');
     process.exit(2);
   }
   const lignes = [];
