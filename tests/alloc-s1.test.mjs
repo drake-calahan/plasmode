@@ -75,3 +75,22 @@ test('S1-13 (S1-1b) : le masque de Tenir, l\'attrait et le relevé d\'une éping
     assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
   }
 });
+
+// Lot S1-1c (§ 2.16 et § 2.17) : l'étape « enterrer » (les morts relevées, leurs causes, le parcours des ruptures) et l'étape
+// « observateur » (le budget du pouls : deux parcours du corps, des sommes de décimaux, une fois par pouls) n'allouent rien
+// hors événements, à Éveil et à Carmin (deux nutriments), l'essai à blanc des premiers tics passé.
+for (const nom of ['eveil', 'carmin']) {
+  test(`S1-13 (S1-1c) : ruptures et budget du pouls n'allouent rien hors événements (${nom}, tics 600 à 1 600)`, () => {
+    const code = SONDE(nom, []).replace("['intentions', 'objectifs', 'transport']", "['enterrer', 'observateur']")
+      .replace('if (!actif) return;', 'if (!actif) return; if (mm.tic % 60 === 59 && x === x) r.pouls = (r.pouls ?? 0) + 1;');
+    const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', code], { cwd: racine, encoding: 'utf8', timeout: 240000 });
+    assert.equal(r.status, 0, r.stderr);
+    const R = JSON.parse(r.stdout.trim().split('\n').pop());
+    for (const etape of ['enterrer', 'observateur']) {
+      const x = R[etape];
+      assert.ok(x !== undefined && x.appels >= 850, `${etape} : ${JSON.stringify(x)}`);
+      assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
+    }
+    assert.ok(R.observateur.pouls >= 14, `les fins de pouls sont mesurées : ${JSON.stringify(R.observateur)}`);
+  });
+}

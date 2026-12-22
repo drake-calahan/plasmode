@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { creerPartie, avancerPartie, evenements, prendreTrame, rendreTrame, mondeDe, instantanePartie, restaurerPartie } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, soumettreJoueur, evenements, prendreTrame, rendreTrame, mondeDe, instantanePartie, restaurerPartie } from '../src/jeu/partie.js';
 import { empreinteMonde } from '../src/logique/monde.js';
 import { stockCompte, evaluerActeII } from '../src/logique/lieux/objectifs-acte2.js';
 import { plafondCoeur } from '../src/logique/coeur.js';
@@ -38,7 +38,7 @@ test('§ 3.1 : les champs 48 et 49 suivent le champ 50 ; leurs colonnes nommées
   assert.deepEqual([F.BP_REVENU, F.BP_ENTRETIEN, F.BP_SURPLUS, F.BP_STOCK_P, F.BP_POURRI_P, F.BP_CITERNE_P, F.BP_PLEIN, F.BP_LARGEUR], [0, 1, 2, 3, 4, 5, 6, 8]);
   // les genres du § 2.11, tous numérotés ; seul 4 est écrit au lot S1-1c
   assert.deepEqual(F.GENRES_ECHEANCE, { objectif: 1, ronde: 2, raid: 3, faim: 4, usure: 5, scelle: 6, verrou: 7, cran: 8, fin: 9, eclosion: 10 });
-  assert.equal(F.CODES.genresEcheance, F.GENRES_ECHEANCE);
+  assert.equal(F.disposition(2, 2).codes.genresEcheance, F.GENRES_ECHEANCE);
   const echeances = Array.from({ length: 8 }, (_, r) => Array.from({ length: 6 }, (_, c) => 100 * r + c)), budget = [1.5, -2, 3, 4.25, 5, 6, 7, 0];
   const v = creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5, s1: { echeances, budget } }));
   assert.ok(v.echeances instanceof Int32Array && v.budget instanceof Float32Array);
@@ -47,19 +47,25 @@ test('§ 3.1 : les champs 48 et 49 suivent le champ 50 ; leurs colonnes nommées
   assert.ok(vide.echeances.every(x => x === 0) && vide.budget.every(x => x === 0), 'sans description : 0 partout');
 });
 
-/** Éveil graine 1 où le cœur a toujours faim (le surplus demandé est hors d'atteinte), avec ses rythmes. */
-function affame({ periodePouls = 60, pasFaim = 60 } = {}) {
+/**
+ * Éveil graine 1 où le cœur a toujours faim (le surplus demandé est hors d'atteinte), avec ses rythmes ; `des` : le tic où sa
+ * faim commence, après un Appel au loin (sans lui, le cœur est déjà au plus près de ce que le corps absorbe et ne marche pas).
+ */
+function affame({ periodePouls = 60, pasFaim = 60, des = 0 } = {}) {
   const P = creerPartie(lireLieu('eveil'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1];
+  org.P.faimCoeur = -100;
+  if (des > 0) soumettreJoueur(P, { type: 'appeler', x: 68, y: 52 });
+  for (let t = 0; t < des; t++) avancerPartie(P, 1);
   org.P.faimCoeur = 100; org.P.periodePouls = periodePouls; org.P.pasFaim = pasFaim;
   return { P, M, org };
 }
 
 test('§ 2.16, faim : k sur 3 et le tic de la marche, annoncés dès le premier pouls de faim, tombent au tic où le cœur marche ; rien sans faim (pouls de 60 et 120 tics, pas de 60 et 30)', () => {
   for (const [periodePouls, pasFaim] of [[60, 60], [60, 30], [120, 60], [120, 30]]) {
-    const { P, M, org } = affame({ periodePouls, pasFaim }), nom = `pouls ${periodePouls}, pas ${pasFaim}`;
-    const premiere = 3 * periodePouls - 1, annonces = [];
+    const { P, M, org } = affame({ periodePouls, pasFaim, des: 1200 }), nom = `pouls ${periodePouls}, pas ${pasFaim}`;
+    const premiere = 1200 + 3 * periodePouls - 1, annonces = [];
     let marches = 0;
-    for (let t = 0; t < 3 * periodePouls + 200; t++) {
+    for (let t = 1200; t < 1200 + 3 * periodePouls + 200; t++) {
       const attendue = annonces.length > 0 ? annonces.at(-1) : null;
       avancerPartie(P, 1);
       for (const e of evenements(P)) if (e.type === 'coeurDeplace' && e.org === 1 && e.cause === 'faim') {
@@ -71,7 +77,7 @@ test('§ 2.16, faim : k sur 3 et le tic de la marche, annoncés dès le premier 
       const [l, ...reste] = lignes(c), H = org.etat.coeurs[0], k = H.faim;
       assert.ok(reste.every(r => r.every(x => x === 0)), 'une ligne par cœur affamé');
       if (k === 0) { assert.deepEqual(l, VIDE48, `${nom}, tic ${t} : sans faim, aucune échéance`); continue; }
-      assert.deepEqual([l[0], l[1], l[3], l[4], l[5]], [4, periodePouls - 1, H.cellule % M.L, Math.floor(H.cellule / M.L), Math.min(k, 3)], `${nom}, tic ${t}`);
+      assert.deepEqual([l[0], l[1], l[3], l[4], l[5]], [4, 1200 + periodePouls - 1, H.cellule % M.L, Math.floor(H.cellule / M.L), Math.min(k, 3)], `${nom}, tic ${t}`);
       if (k < 3) assert.equal(l[2], premiere, `${nom}, tic ${t} : k = ${k}, la marche est datée au troisième pouls`);
       else assert.ok(l[2] > t && l[2] <= t + pasFaim && l[2] % pasFaim === pasFaim - 1, `${nom}, tic ${t} : le pas suivant`);
       annonces.push(l);
@@ -112,8 +118,12 @@ function objectifDit(M, org, quantite) {
 
 test('§ 2.17 : à Carmin (Scripté, graine 1, 7 200 tics), à chaque fin de pouls, le P stocké du champ 49 est la grandeur que lit l\'objectif ; revenu, entretien et surplus de S sont ceux du bilan ; P pourri et P en Citerne ceux de la logique ; entre deux fins de pouls, rien ne change', () => {
   let avant = null, pourriAvant = 0, pleins = 0, pouls = 0, citernes = 0, pourris = 0;
-  jouerScripte('carmin', { graine: 1, duree: 7200, suivre: (P, ev, t) => {
-    const c = champs(P), M = mondeDe(P), org = M.organismes[1]; assert.equal(c.tic, t);
+  // (le Scripté lit les trames : l'essai lit la sienne par `envelopper`, la prendre avant lui changerait la partie)
+  const vues = { envelopper: (v, t) => { suivre(v, t); return v; } };
+  let P = null;
+  const suivre = (v, t) => {
+    if (P === null) return;
+    const c = { tic: v.tic, budget: Array.from(v.budget) }, M = mondeDe(P), org = M.organismes[1]; assert.equal(c.tic, t);
     if (t % 60 !== 59) { assert.deepEqual(c.budget, avant ?? new Array(8).fill(0), `tic ${t}`); return; }
     const S = stockCompte(M, org, 1), Ci = stockCompte(M, org, 1, true), B = org.etat.bilan, cu = org.etat.cumul.perissable[1], H = org.etat.coeurs[0];
     const pl = plafondCoeur(M, org, 0, 0);
@@ -122,7 +132,8 @@ test('§ 2.17 : à Carmin (Scripté, graine 1, 7 200 tics), à chaque fin de pou
     if (S > 0) assert.deepEqual([objectifDit(M, org, S), objectifDit(M, org, suivant(S))], [1, F.CAUSES_PERTE.stockInsuffisant], `tic ${t} : l'objectif lit ce stock, au bit près`);
     if (Ci > 0) citernes++; if (cu > pourriAvant) pourris++;
     pouls++; avant = c.budget; pourriAvant = cu;
-  } });
+  };
+  jouerScripte('carmin', { graine: 1, duree: 7200, options: vues, suivre: p => { P = p; } });
   assert.equal(pouls, 120); assert.ok(citernes > 0 && pourris > 0, `la partie a une Citerne (${citernes} pouls) et du P qui pourrit (${pourris} pouls)`);
 });
 
@@ -156,7 +167,7 @@ test('§ 2.17 : le budget est dans l\'état, hors de l\'empreinte — une partie
   (function oter(o) { if (o === null || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k === 'budget' && Array.isArray(o[k]) && o[k].length === 9) { delete o[k]; otees++; } else oter(o[k]); } })(vieux);
   assert.ok(otees >= 1);
   const C = restaurerPartie(lireLieu('carmin'), vieux), cuC = mondeDe(C).organismes[1].etat.cumul.perissable, avant = cuC[1];
-  const fA = jouer(A, 23), fB = jouer(B, 23), fC = jouer(C, 24);
+  const fA = jouer(A, 24), fB = jouer(B, 24), fC = jouer(C, 25);
   assert.equal(fA.tic, 1559); assert.deepEqual(fB.budget, fA.budget); assert.ok(fA.budget[4] > 0);
   assert.equal(fC.budget[4], Math.fround(cuC[1] - avant), 'le P pourri depuis la reprise seulement'); assert.ok(fC.budget[4] < fA.budget[4]);
   assert.deepEqual([...fC.budget.slice(0, 4), fC.budget[5]], [...fA.budget.slice(0, 4), fA.budget[5]]);
