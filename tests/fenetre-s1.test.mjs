@@ -286,3 +286,16 @@ test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le pa
     if (l < h) assert.match(p.texte(), /Franc en cours · verrouillé · 4 pouls/, ou);
   }
 });
+
+test('contre-s1-1d D1 (vu aux captures, 823 × 707) : « en cours », dans le coin du cran tenu, ne touche pas son nom, pour les neuf crans', () => {
+  for (const [l, h] of TAILLES.slice(0, 2)) for (const [k, garde] of [0.45, 0.6, 0.8].entries()) for (const verrou of [-1, 540]) {
+    const p = panneauOuvert(l, h, true).image({ cran: [1, 2, 4][k], curiosite: k, garde, verrou }), e = p.d.e;
+    const tenus = p.crans().filter(b => b.getAttribute('data-courant') === '1'); assert.equal(tenus.length, 3);
+    for (const b of tenus) {
+      const nom = b.children.find(c => c.className === 'nom').textContent;
+      assert.ok(b.children.some(c => c.className === 'etat' && c.textContent === 'en cours'));
+      // « en cours » : 52 px à 14 px ; 9,5 px par signe du nom (123,6 px mesurés pour « Garde Moyenne »)
+      assert.ok(9.5 * nom.length + 4 + 52 <= parseFloat(b.style.width) / e - 18, `${l} × ${h} : « ${nom} » et « en cours » dans ${b.style.width}`);
+    }
+  }
+});
