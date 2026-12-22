@@ -79,12 +79,47 @@ test('S1-10 : usure-s1.mjs --usure n joue le lieu sous un autre délai d\'usure 
   assert.equal(lancer('usure-s1.mjs', ...base, '--usure', '0').code, 2);
 });
 
+test('S1-10 : usure-s1.mjs --causes dit combien d\'épingles sans progrès visent une cellule déjà au corps sans rien tenir du gisement, et combien attendaient une Poussée (contre-s1-1a.md, m4)', async () => {
+  const base = ['--lieux', 'eveil', '--graines', '1-1', '--duree', '400', '--json'];
+  const sans = lancer('usure-s1.mjs', ...base), avec = lancer('usure-s1.mjs', ...base, '--causes'); assert.equal(avec.code, 0, avec.erreur);
+  const CLES = ['auCorps', 'useesAuCorps', 'retenues', 'retenuesAuCorps', 'retenuesPoussee'];
+  for (const k of [0, 1]) {
+    assert.ok(CLES.every(c => !(c in sans.lignes[k])), 'sans l\'option, la ligne d\'avant');
+    assert.ok(CLES.every(c => Number.isInteger(avec.lignes[k][c])), JSON.stringify(avec.lignes[k]));
+    assert.deepEqual(Object.fromEntries(Object.entries(avec.lignes[k]).filter(([c]) => !CLES.includes(c))), sans.lignes[k]);
+  }
+  // un Appel Prendre dont la cible est au corps, mais dont le flocon n'est pas relié au cœur : 0 cellule tenue, il s'use à 300 tics ;
+  // une Poussée vers lui arrête son compteur : il reste posé au-delà de 300 tics
+  const { releveurUsure } = await import('../tools/sondes/usure-s1.mjs');
+  const { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
+  const { poserGisement } = await import('../src/logique/sol.js');
+  const { releverTenues } = await import('../src/logique/tenue.js');
+  const I = await import('../src/logique/intention.js');
+  for (const poussee of [false, true]) {
+    const { monde: M, org } = petiteScene({}), rel = releveurUsure({ causes: true });
+    poserGisement(M, { x: 40, y: 14, rayon: 2, k: 0, quantite: 40 });
+    poser(M, org, [[10, 14], [11, 14], [40, 14], [41, 14]]); coeurEn(M, org, 10, 14);
+    I.installerService(M, { service: 'relatif', usure: 300 }); I.appelerEpingle(M, org, 40, 14, 1);
+    if (poussee) { const p = M.etatJ2.poussees[0]; p.org = 1; p.coeur = 0; p.epingle = 1; p.fin = 200; }
+    for (let k = 0; k < 33; k++) {
+      const e0 = M.evenements.length;
+      M.tic = 10 * k; releverTenues(M); M.tic += 9; I.verifierIntentions(M); M.tic += 1;
+      rel.suivre({ monde: M }, M.evenements.slice(e0));
+    }
+    const b = rel.bilan();
+    // (sans Poussée, retirée à la 30e seconde : 29 relevés posés ; avec, elle est encore là à la 33e)
+    assert.deepEqual([b.usees, b.useesAuCorps, b.auCorps], poussee ? [0, 0, 330] : [1, 1, 290], `${poussee} ${JSON.stringify(b)}`);
+    assert.deepEqual([b.retenues, b.retenuesAuCorps, b.retenuesPoussee], poussee ? [1, 1, 1] : [0, 0, 0], `${poussee} ${JSON.stringify(b)}`);
+  }
+});
+
 test('fumée : tools/sondes/mutations-s1a.mjs (lot S1-1a) porte les mutations de la paire A nommées au § 4.3, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s1a.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
-  assert.deepEqual(l.map(m => m.id), ['D1', 'D2', 'D3', 'A1', 'A2', 'A3', 'P1', 'P2', 'P3', 'U1', 'U2', 'U3', 'U4', 'U5', 'J1', 'T1', 'T2', 'T3']);
+  // (corrections après contre-épreuve, contre-s1-1a.md : D4, A4 à A6, P4, U6, U7 et T4 ajoutées ; forme d'avant : les 18 autres)
+  assert.deepEqual(l.map(m => m.id), ['D1', 'D2', 'D3', 'D4', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'P1', 'P2', 'P3', 'P4', 'U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'J1', 'T1', 'T2', 'T3', 'T4']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s1a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/mutations-s1a.mjs']).status, 2);

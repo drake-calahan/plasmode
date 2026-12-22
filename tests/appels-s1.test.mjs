@@ -1,6 +1,7 @@
 // Sprint S1, lot S1-1, paire A (docs/v2/s1/SPEC.md § 2.1 à § 2.5 ; décisions 151 et 152 du cahier du J3 ; lot S1-1a) :
 // plusieurs points poussent ensemble.
-// - § 2.1 le service relatif : attrait(i) = max_p [portée − (d_p(i) − dmin_p)/5 + 3·[p d'abord]]⁺, d_p recalculé aux seuls
+// - § 2.1 le service relatif : attrait(i) = max_p [portée − (d_p(i) − dmin_p)/5 + B·[p d'abord]]⁺, B = largeur0 + largeur1·φ̄ + 1
+//   (la fenêtre de service du tic, plus une note : § 2.2 et Choix A3 ; forme d'avant, 3 notes, contre-s1-1a.md, M1), d_p recalculé aux seuls
 //   changements d'épingle (borne fixe de 2 × portée), dmin_p et le maximum une fois par seconde ; « max » (ou aucune
 //   donnée) : la règle d'avant, au bit près ;
 // - § 2.2 d'abord ; § 2.3 la prise à min(8 ; n) cellules reliées ; § 2.4 l'usure en distance géodésique ; § 2.5 les jetons.
@@ -10,6 +11,7 @@
 // vol d'oiseau ; tenuesEpingles non sauvé ; le verrou posé à l'usure ; le champ d_p recalculé chaque seconde.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { creerCorps } from '../src/logique/corps.js';
 import { avancer, soumettre, empreinteMonde, instantane, restaurer, matiere } from '../src/logique/monde.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { PAS, LOIN } from '../src/logique/distances.js';
@@ -18,7 +20,7 @@ import { RAISONS } from '../src/logique/commandes.js';
 import * as INTENTION from '../src/logique/intention.js';
 import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, empreintePartie, creerJumelle, copierDans, avancerJumelle, copierEtat, tailleEtat, restaurerPartie } from '../src/jeu/partie.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
-import { lireLieu, avecS1, champDistance, distanceCorps, petiteScene, poser, oter, coeurEn } from './aides/s1.mjs';
+import { lireLieu, avecS1, champDistance, distanceCorps, petiteScene, poser, oter, coeurEn, fenetreService, releverBonus } from './aides/s1.mjs';
 
 const LIBRE = 0, PRIS = 1;
 const PORTEE = 60;
@@ -53,7 +55,7 @@ function attraitAttendu(monde, org, pins, dabord = 0) {
     const d = champDistance(monde, p.x, p.y, 2 * PORTEE * PAS); let dmin = LOIN;
     for (let a = 0; a < org.n; a++) dmin = Math.min(dmin, d[org.liste[a]]);
     if (dmin >= LOIN) continue;
-    const b = p.n === dabord ? 3 : 0;
+    const b = p.n === dabord ? fenetreService(org) + 1 : 0;   // (forme d'avant : 3 ; contre-s1-1a.md, M1)
     for (let i = 0; i < monde.N; i++) if (d[i] < LOIN) att[i] = Math.max(att[i], PORTEE - (d[i] - dmin) / PAS + b);
   }
   return att;
@@ -149,16 +151,23 @@ test('S1 § 2.2 : « d\'abord » sur B, Éveil graine 1 — B atteinte avant A',
   assert.ok(tic(avec, 2) < tic(avec, 1), `avec d'abord sur B, B la première (${JSON.stringify(avec.atteintes)})`);
 });
 
-test('S1 § 2.2 : le bonus de 3 notes au recalcul d\'une seconde ; un seul drapeau ; la commande le pose, le déplace, l\'ôte ; il tombe avec l\'épingle (atteinte, levée, remplacée, usée)', async () => {
+// Refonte (contre-s1-1a.md, M1 : B = 3 notes est sous la fenêtre de service à Premier contact ; le § 2.2 du cahier donne alors
+// « fenêtre du tic + 1 »). Forme d'avant : « le bonus de 3 notes au recalcul d'une seconde », `assert.equal(INTENTION.BONUS_DABORD,
+// 3)` puis `assert.equal(org.attrait[14 * monde.L + 19] - org.attrait[14 * monde.L + 27], 3)`.
+test('S1 § 2.2 : le bonus, la fenêtre de service du tic plus une note, relu au recalcul d\'une seconde ; un seul drapeau ; la commande le pose, le déplace, l\'ôte ; il tombe avec l\'épingle (atteinte, levée, remplacée, usée)', async () => {
   const s = await scene({ cellules: rect(20, 12, 26, 16) }), { monde, org } = s;
   monde.etat.acte = 1; monde.etatJ2.lieu.service = 'relatif';
   INTENTION.appelerEpingle(monde, org, 45, 14, 2); INTENTION.appelerEpingle(monde, org, 8, 14, 2);
   const pins = () => org.etat.intentions.map(t => ({ n: t.n, x: t.x, y: t.y }));
   const prioriser = n => { const e0 = monde.evenements.length; monde.executeurs.prioriser(monde, { type: 'prioriser', org: 1, epingle: n }); return monde.evenements.slice(e0); };
-  assert.deepEqual(prioriser(2), []); assert.equal(INTENTION.BONUS_DABORD, 3); assert.equal(org.epingleDabord[0], 2);
-  s.seconde();
-  memeAttrait(org, attraitAttendu(monde, org, pins(), 2), 'd\'abord sur 2');
-  assert.equal(org.attrait[14 * monde.L + 19] - org.attrait[14 * monde.L + 27], 3);
+  assert.deepEqual(prioriser(2), []); assert.equal(org.epingleDabord[0], 2);
+  // (1,8 : la plus grande concentration moyenne donne 4,1 notes de fenêtre, au-dessus des 3 notes d'avant ; puis elle retombe)
+  for (const phi of [0.2, 1.8, 0.7]) {
+    org.etat.phiMoy = phi; s.seconde();
+    memeAttrait(org, attraitAttendu(monde, org, pins(), 2), `d\'abord sur 2, φ̄ ${phi}`);
+    const b = org.attrait[14 * monde.L + 19] - org.attrait[14 * monde.L + 27];
+    assert.ok(Math.abs(b - (org.P.largeur0 + org.P.largeur1 * phi + 1)) < 1e-9, `φ̄ ${phi} : ${b} notes de plus`);
+  }
   prioriser(1); assert.equal(org.epingleDabord[0], 1, 'un seul drapeau : il passe à la première');
   prioriser(1); assert.equal(org.epingleDabord[0], 0, 'posée deux fois : ôté');
   prioriser(1); INTENTION.leverEpingle(monde, org, 1); assert.equal(org.epingleDabord[0], 0, 'levée');
@@ -334,14 +343,66 @@ test('S1 § 2.4 : les compteurs suivent leur épingle quand une autre part (rang
   assert.ok(org.attrait.every(v => v === 0));
 });
 
+// ------------------------------------------------------------- quatre règles sans essai jusque-là (contre-s1-1a.md, m2)
+
+test('S1 § 2.3 : les cellules tenues valent pour tout organisme — l\'épingle Prendre d\'une rivale compte ses cellules et se libère à la 8e', async () => {
+  const s = await scene({ cellules: rect(2, 2, 6, 2), gisements: [{ x: 30, y: 14, rayon: 2 }] }), { monde } = s;
+  const rivale = creerCorps(monde, { nom: 'rivale', joueur: false });
+  poser(monde, rivale, rect(20, 14, 30, 14)); coeurEn(monde, rivale, 20, 14);
+  for (let i = 0; i < monde.N; i++) rivale.revele[i] = 1;
+  INTENTION.appelerEpingle(monde, rivale, 30, 14, 1);
+  assert.deepEqual([numeros(rivale), rivale.tenuesEpingles[0]], [[1], 3], 'posée, 3 cellules tenues');
+  poser(monde, rivale, [[31, 14], [29, 13], [30, 13], [31, 13]]); assert.deepEqual(s.seconde(), []);
+  assert.equal(rivale.tenuesEpingles[0], 7, 'le relevé d\'une seconde compte celles de la rivale');
+  poser(monde, rivale, [[29, 15]]); assert.deepEqual(s.seconde().map(e => [e.type, e.epingle]), [['intentionAtteinte', 1]]);
+  assert.equal(monde.evenements.at(-1).org, rivale.id); assert.deepEqual(numeros(rivale), []);
+});
+
+test('S1 § 2.4 : seule une Poussée vers cette épingle, de cet organisme, arrête le compteur — ni celle vers une autre épingle, ni celle d\'un autre organisme vers une épingle de même numéro, ni une Poussée finie', async () => {
+  const s = await scene({ cellules: rect(20, 12, 26, 16) }), { monde, org } = s, p = monde.etatJ2.poussees[0];
+  INTENTION.appelerEpingle(monde, org, 45, 14, 2); INTENTION.appelerEpingle(monde, org, 8, 14, 2);
+  const poussee = (qui, epingle, fin) => { p.org = qui; p.coeur = 0; p.epingle = epingle; p.fin = fin; s.seconde(); return [org.sansProgres[0], org.sansProgres[1]]; };
+  assert.deepEqual(poussee(1, 2, monde.tic + 60), [10, 0], 'une Poussée vers la seconde : la première compte');
+  assert.deepEqual(poussee(2, 1, monde.tic + 60), [20, 10], 'celle d\'un autre organisme : les deux comptent');
+  assert.deepEqual(poussee(1, 1, monde.tic), [30, 20], 'une Poussée finie : les deux comptent');
+  assert.deepEqual(poussee(1, 1, monde.tic + 60), [30, 30], 'une Poussée vers la première : elle seule attend');
+});
+
+test('S1 § 2.1 et § 3.1 : une Morsure qui tombe fait changer de rang l\'épingle suivante — epingleDe est refait au même pouls', async () => {
+  const s = await scene({ cellules: rect(20, 12, 26, 16) }), { monde, org } = s;
+  monde.etat.acte = 1;
+  const rivale = creerCorps(monde, { nom: 'rivale', joueur: false });
+  poser(monde, rivale, rect(34, 14, 36, 14)); coeurEn(monde, rivale, 34, 14);
+  INTENTION.poserMorsure(monde, org, 36, 14, rivale.id); INTENTION.appelerEpingle(monde, org, 8, 14, 2);
+  const rangs = () => [...new Set(org.epingleDe)].sort();
+  assert.deepEqual([numeros(org), rangs()], [[1, 2], [0, 2]], 'l\'Appel, au rang 2, donne l\'attrait');
+  INTENTION.entretenirMorsures(monde); assert.deepEqual([numeros(org), rangs()], [[1, 2], [0, 2]], 'la cible vit : rien ne change');
+  oter(monde, rivale, [[36, 14]]); INTENTION.entretenirMorsures(monde);
+  assert.deepEqual([numeros(org), rangs()], [[2], [0, 1]], 'la Morsure tombe, l\'Appel passe au rang 1');
+});
+
+test('S1 § 3.1 : les pointes servies suivent leur épingle quand une autre part — chaque case de dix tics décalée, le reste de la case intact', async () => {
+  const s = await scene({ cellules: rect(20, 12, 26, 16) }), { monde, org } = s, l = INTENTION.SERVIES_LARGEUR, n = INTENTION.SERVIES_CASES;
+  org.etat.jetons.push(INTENTION.nouveauJeton());
+  for (const [x, y] of [[45, 14], [23, 25], [8, 14]]) INTENTION.appelerEpingle(monde, org, x, y, 2);
+  // la case c : 100·c + 1, 2, 3 aux trois épingles (places 1 à 3 ; la place 0, sans épingle, vaut 100·c + 9)
+  for (let c = 0; c < n; c++) { org.serviesEpingles[l * c] = 100 * c + 9; for (let r = 1; r <= 3; r++) org.serviesEpingles[l * c + r] = 100 * c + r; }
+  INTENTION.leverEpingle(monde, org, 1);
+  const attendu = Array.from({ length: n }, (_, c) => [100 * c + 9, 100 * c + 2, 100 * c + 3, 0, 0, 0, 0]).flat();
+  assert.deepEqual(Array.from(org.serviesEpingles), attendu);
+});
+
 // ------------------------------------------------------------------------------------------- restauration, jumelle, matière
 
-/** Une partie d'Éveil sous S1, quatre Appels au fil de la partie ; `cachee` : une épingle posée dans un enclos (elle s'use). */
+/**
+ * Une partie d'Éveil sous S1, quatre Appels au fil de la partie, dont une épingle posée dans un enclos (elle s'use) ; « d'abord » posé au
+ * tic 90 sur la seconde (contre-s1-1a.md, m1 : forme d'avant, sans « d'abord », qui laissait passer un drapeau non sauvé ou non copié).
+ */
 function partieS1(graine = 1) {
   const l = avecS1(lireLieu('eveil'), { jetonsJoueur: 4 }); l.murs.anneaux = [{ cx: 40, cy: 20, rayonInterieur: 2, rayonExterieur: 4, breches: [] }];
   const P = creerPartie(l, { graine });
   const gestes = new Map([[60, [68, 52]], [70, [72, 30]], [600, [30, 74]]]);
-  return { P, l, pas(t) { const g = gestes.get(t); if (g) soumettreJoueur(P, { type: 'appeler', x: g[0], y: g[1] }); if (t === 80) { const M = mondeDe(P); INTENTION.appelerEpingle(M, M.organismes[1], 40, 20, 2); } avancerPartie(P, 1, { auDela: true }); } };
+  return { P, l, pas(t) { const g = gestes.get(t); if (g) soumettreJoueur(P, { type: 'appeler', x: g[0], y: g[1] }); if (t === 80) { const M = mondeDe(P); INTENTION.appelerEpingle(M, M.organismes[1], 40, 20, 2); } if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 2 }); avancerPartie(P, 1, { auDela: true }); } };
 }
 const faits = P => evenements(P).filter(e => ['intentionAtteinte', 'epingleUsee'].includes(e.type) && e.org === 1).map(e => [e.type, e.epingle]);
 
@@ -359,9 +420,11 @@ test('S1 § 2.3 et § 2.4 : une partie restaurée au tic ≡ 5 libère l\'éping
     const q = partieS1(), tR = tFait - 4;   // (tR ≡ 5 : entre le relevé des tenues, ≡ 0, et l'étape intentions, ≡ 9)
     for (let t = 0; t < tR; t++) { q.pas(t); evenements(q.P); }
     assert.equal(mondeDe(q.P).tic % 10, 5);
+    assert.equal(mondeDe(q.P).organismes[1].epingleDabord[0], 2, `${genre} : « d'abord » est posé au moment de la sauvegarde`);
     const s = instantane(mondeDe(q.P)), m2 = chargerLieu(l, { graine: 1 }); restaurer(m2, JSON.parse(JSON.stringify(s)));
     const tampon = new ArrayBuffer(tailleEtat(q.P)); copierEtat(q.P, tampon); const R = restaurerPartie(l, tampon);
     const n0 = m2.evenements.length;
+    assert.deepEqual([m2.organismes[1].epingleDabord[0], mondeDe(R).organismes[1].epingleDabord[0]], [2, 2], `${genre} : « d'abord » restauré (instantané, état creux)`);
     for (let t = tR; t <= tFait; t++) { avancer(m2); avancerPartie(R, 1, { auDela: true }); }
     const vus = m2.evenements.slice(n0).filter(e => ['intentionAtteinte', 'epingleUsee'].includes(e.type) && e.org === 1).map(e => [e.tic, e.type, e.epingle]);
     assert.deepEqual(vus, releve.filter(r => r[0] === tFait), `${genre} : l'instantané restauré au tic ${tR}`);
@@ -374,13 +437,19 @@ test('S1 § 2.3 et § 2.4 : une partie restaurée au tic ≡ 5 libère l\'éping
 test('S1 § 2.1 : la jumelle du fantôme, copiée en pleine partie (et recopiée), suit la partie à l\'empreinte près', () => {
   const { P, pas } = partieS1(2);
   for (let t = 0; t < 300; t++) pas(t);
-  const J = creerJumelle(P);
+  const J = creerJumelle(P), copiees = [];
+  // « d'abord », ôté entre deux copies puis reposé : la copie en place suit le drapeau dans les deux sens
   for (const t0 of [300, 440, 700]) {
     while (mondeDe(P).tic < t0) pas(mondeDe(P).tic);
-    copierDans(J, P); avancerJumelle(J, 60);
+    copierDans(J, P);
+    const dabord = mondeDe(P).organismes[1].epingleDabord[0]; copiees.push(dabord);
+    assert.equal(J.monde.organismes[1].epingleDabord[0], dabord, `« d'abord » copié au tic ${t0}`);
+    avancerJumelle(J, 60);
     for (let k = 0; k < 60; k++) avancerPartie(P, 1, { auDela: true });
     assert.equal(empreinteMonde(J.monde), empreintePartie(P), `copie au tic ${t0}`);
+    soumettreJoueur(P, { type: 'prioriser', epingle: 2 });   // (ôté après 300, reposé après 440)
   }
+  assert.ok(copiees.includes(2) && copiees.includes(0), `« d'abord » posé, puis ôté, au moment des copies (${copiees})`);
 });
 
 test('S1-13 : la matière est exacte à 1e-12 à chaque tic, service relatif, prise et usure (Éveil, 1 200 tics ; Premier contact, 600 tics)', () => {
@@ -424,15 +493,16 @@ test('S1 § 2.5 : les données livrées — Éveil 2 jetons, Le détour, Premier
 
 // ------------------------------------------------------------------------------------- § 2.2 le bonus, § 3.1 champ 50
 
-test('S1 § 2.2 : B (3 notes) dépasse la fenêtre de service (largeur0 + largeur1·φ̄) à chaque recalcul des parties du banc de la campagne (politique à l\'écran, Éveil, Le détour, Premier contact, La lampe, graine 3)', async () => {
+// Refonte (contre-s1-1a.md, M1). Forme d'avant : « B (3 notes) dépasse la fenêtre de service », `pire < INTENTION.BONUS_DABORD`, où
+// pire est la plus grande fenêtre de la graine 3 arrêtée à 3 000 tics : la constante passait là et manquait la fenêtre plus tard et sur
+// d'autres graines. L'essai lit maintenant le bonus dans l'attrait que la logique pose ; les parties entières des graines 1 à 10
+// sont dans tests/dabord-s1.test.mjs.
+test('S1 § 2.2 : B dépasse la fenêtre de service (largeur0 + largeur1·φ̄) à chaque recalcul des parties du banc de la campagne (politique à l\'écran, Éveil, Le détour, Premier contact, La lampe, graine 3)', async () => {
   const { jouerEcranS1 } = await import('../tools/sondes/usure-s1.mjs');
   for (const lieu of ['eveil', 'detour', 'contact', 'lampe']) {
-    let pire = 0, recalculs = 0;
-    jouerEcranS1(lieu, { graine: 3, duree: 3000, suivre: M => {
-      if (M.tic % 10 !== 0) return;
-      for (const org of M.organismes.slice(1)) if (org.etat.intentions.length > 0) { recalculs++; pire = Math.max(pire, org.P.largeur0 + org.P.largeur1 * org.etat.phiMoy); }
-    } });
-    assert.ok(recalculs >= 100, `${lieu} : ${recalculs} recalculs`);
-    assert.ok(pire < INTENTION.BONUS_DABORD, `${lieu} : fenêtre de ${pire} notes`);
+    const r = releverBonus(jouerEcranS1, lieu, { graine: 3, duree: 3000 });
+    assert.ok(r.recalculs >= 100, `${lieu} : ${r.recalculs} recalculs`);
+    assert.deepEqual(r.manques, [], `${lieu} : fenêtre de ${r.pireFenetre} notes`);
+    assert.ok(r.ecart < 1e-9, `${lieu} : B s'écarte de ${r.ecart} de la fenêtre + 1`);
   }
 });
