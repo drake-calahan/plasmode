@@ -53,6 +53,8 @@
 //   lignes au plus (une par épingle, dans l'ordre d'`epingles`), chacune de 17 entiers au plus dans l'ordre des colonnes
 //   OR_* ; les colonnes non données, et les lignes non données, sont celles d'une ligne vide de trame.js : 0 partout, −1
 //   aux jalons (x1 à y4) et à `reste`.
+//   Clés `echeances` (champ 48, lot S1-1c : 8 lignes au plus de 6 entiers au plus, colonnes EC_*) et `budget` (champ 49 :
+//   une ligne de 8 nombres au plus, colonnes BP_*) ; ce qui n'est pas donné vaut 0, comme dans une trame sans échéance.
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -361,7 +363,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (cle !== 'ordres') throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -370,6 +372,17 @@ export function fabriquerTrame(d, tampon) {
       for (let c = 0; c < P.ordres.largeur; c++) ecrire('ordres', r * P.ordres.largeur + c, l[c] ?? (c === 16 || (c >= 7 && c <= 14) ? VIDE : 0));
     }
   } else if (d.s1?.ordres !== undefined) throw new RangeError('fabrique : ordres n\'est pas dans la disposition de la trame');
+  // 48. Échéances et 49. Budget du pouls (lot S1-1c) : 0 partout sans description.
+  for (const nom of ['echeances', 'budget']) {
+    if (d.s1?.[nom] === undefined) continue;
+    if (P[nom] === undefined) throw new RangeError(`fabrique : ${nom} n'est pas dans la disposition de la trame`);
+    const lignes = liste(nom === 'budget' ? [d.s1.budget] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);
+    lignes.forEach((l, r) => {
+      if (l === null || l === undefined) return;
+      if (l.length > P[nom].largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans ${nom}, ${P[nom].largeur} au plus`);
+      for (let c = 0; c < l.length; c++) ecrire(nom, r * P[nom].largeur + c, l[c]);
+    });
+  }
   for (const nom of ['objectifActe', 'apercuActe', 'autodigestion']) {
     const l = j3[nom];
     if (l === undefined) continue;

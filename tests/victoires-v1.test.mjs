@@ -88,12 +88,14 @@ test('V1 (b) : le champ 47 « Voies de la rivale », Int32 × 4, après le champ
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « const d = F.disposition(W, H), c = d.champs[d.champs.length - 1], N = W * H; »
     const d = F.disposition(W, H), c = d.champs[46], N = W * H;
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.champs.length, 47); »
-    assert.equal(d.champs.length, 48);
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.length, 48); »
+    assert.equal(d.champs.length, 50);
     assert.equal(c.numero, 47); assert.equal(c.nom, 'voies'); assert.equal(c.titre, 'Voies de la rivale');
     assert.equal(c.decalage, 78 * N + 17432, 'à la place de la fin de la trame d\'avant');
     assert.deepEqual({ type: d.parties.voies.type, lignes: d.parties.voies.lignes, largeur: d.parties.voies.largeur }, { type: 'Int32', lignes: 1, largeur: 4 });
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17448); assert.equal(F.tailleTrame(W, H), 78 * N + 17448); »
-    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 17856); assert.equal(F.tailleTrame(W, H), 78 * N + 17856);
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 17856); assert.equal(F.tailleTrame(W, H), 78 * N + 17856); »
+    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 18080); assert.equal(F.tailleTrame(W, H), 78 * N + 18080);
   }
   assert.deepEqual([F.VO_PRESSION, F.VO_PAS, F.VO_RESTE, F.VO_SIEGE, F.VO_LARGEUR], [0, 1, 2, 3, 4]);
   assert.deepEqual([F.VO_BRECHE, F.VO_ASSIEGEE], [1, 2]);

@@ -1,8 +1,8 @@
 // Sprint S1, lot S1-1a (docs/v2/s1/SPEC.md § 3.1 ; décisions 148 b et 151) : le champ 50 de la trame, « Ordres et routes »,
 // une ligne par épingle du joueur dans l'ordre du champ 9 : ordre, dabord, servie, tenues, sansProgres, jalonCourant,
 // nbJalons, x1, y1 … x4, y4, puis (écart du lot : le cahier annonce 14 colonnes et en liste 15 ; 148 b) seuil, la tenue qui
-// libère l'épingle, et reste, les tics avant l'usure. Les champs 48 et 49 sont réservés (T2 et S1-1c) : le champ 50 suit le
-// champ 47. Événement epingleUsee (60), commande prioriser (19).
+// libère l'épingle, et reste, les tics avant l'usure. Le champ 50 suit le champ 47 ; les champs 48 et 49 (lot S1-1c,
+// tests/pouls-s1.test.mjs) le suivent. Événement epingleUsee (60), commande prioriser (19).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -25,11 +25,14 @@ const ligne = (v, r) => v.ordres.slice(F.OR_LARGEUR * r, F.OR_LARGEUR * (r + 1))
 
 test('S1 § 3.1 : le champ 50 suit le champ 47 ; la trame fait 78·N + 17 856 octets ; colonnes nommées ; commande 19, événement 60', () => {
   for (const [W, H] of [[2, 2], [104, 104], [120, 90]]) {
-    const d = F.disposition(W, H), N = W * H, c = d.champs.at(-1);
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « const d = F.disposition(W, H), N = W * H, c = d.champs.at(-1); »
+    const d = F.disposition(W, H), N = W * H, c = d.champs[47];
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [50, 'ordres', 'Ordres et routes', 78 * N + 17448, 408]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['ordres', 'Int32', 6, 17]]);
-    assert.equal(d.taille, 78 * N + 17856); assert.equal(F.tailleTrame(W, H), d.taille);
-    assert.equal(d.champs.some(x => x.numero === 48 || x.numero === 49), false, '48 et 49 réservés');
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17856); assert.equal(F.tailleTrame(W, H), d.taille); »
+    assert.equal(d.taille, 78 * N + 18080); assert.equal(F.tailleTrame(W, H), d.taille);
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.some(x => x.numero === 48 || x.numero === 49), false, '48 et 49 réservés'); »
+    assert.deepEqual(d.champs.slice(48).map(x => x.numero), [48, 49], '48 et 49, d\'abord réservés, suivent le champ 50');
   }
   assert.deepEqual(CLES.map(k => F[k]), [0, 1, 2, 3, 4, 5, 6, 7]);
   assert.deepEqual([F.OR_SEUIL, F.OR_RESTE, F.OR_LARGEUR, F.OR_LIGNES], [15, 16, 17, 6]);

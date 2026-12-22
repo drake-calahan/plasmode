@@ -241,10 +241,12 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   assert.deepEqual([c14.numero, c14.nom, c14.longueur], [14, 'objectif', 24]);
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 072 + 8 octets'); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861096, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47)'); »
-  assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50)');
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50)'); »
+  assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49)');
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136); »
-  assert.equal(F.tailleTrame(114, 114), 1031544);
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544); »
+  assert.equal(F.tailleTrame(114, 114), 1031768);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');
