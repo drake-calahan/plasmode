@@ -1,8 +1,9 @@
 { "lieux": [
-  { "nom": "eveil", "neuves": ["appel"], "aides": [],
-    "necessite": { "appel": "Fin datée à 8:00 ; les données du lieu tiennent le corps sans commande sous 3 flocons avant 10 min" },
-    "criteres": { "appel": ["J1-02", "J2-33"] },
-    "regles": { "appel": "fin" } },
+  { "nom": "eveil", "neuves": ["appel", "priorite"], "aides": [],
+    "necessite": { "appel": "Fin datée à 8:00 ; les données du lieu tiennent le corps sans commande sous 3 flocons avant 10 min",
+      "priorite": "Deux Appels avancent ensemble et le plus proche arrive le premier ; pour tenir d'abord le plus loin, seul « d'abord » le sert avant l'autre" },
+    "criteres": { "appel": ["J1-02", "J2-33"], "priorite": ["S1-08"] },
+    "regles": { "appel": "fin", "priorite": "service" } },
   { "nom": "detour", "neuves": ["cran", "poussee"], "aides": ["rendre"],
     "necessite": {},
     "criteres": {},
