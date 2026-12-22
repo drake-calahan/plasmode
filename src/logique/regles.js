@@ -33,6 +33,7 @@ import { ajusterTissu, installerTissusPassifs, tissusPassifs } from './tissu.js'
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { installerCoeur, etapeCoeurs } from './coeur.js';
 import { installerRuptures, publierRuptures } from './rupture.js';
+import { installerBudget, ecrireBudget } from './budget.js';
 import { installerIntention, verifierIntentions, finirVerrous, entretenirMorsures } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
@@ -133,6 +134,7 @@ export function installerRegles(monde, options = {}) {
   installerRuptures(monde);
   installerCoeur(monde);
   installerBilans(monde);
+  installerBudget(monde);   // sprint S1, § 2.17
   // l'observateur du J2 (observateur.js, lot 0b, § 3.10.10) : champs lampe et qmFige, compte sorti, travail
   installerObservateur(monde);
   // les verrous des jetons qui finissent à ce tic, avant les commandes du tic (un jeton libéré au tic fin sert à une
@@ -253,4 +255,5 @@ function etapeObservateur(monde) {
   // (lot R6 : le plafond d'Humeur du Troc, +3 par ronde et par rivale, repart en fin de ronde ; troc.js)
   if (monde.tic % 1800 === 1799) { finDeRonde(monde); finDeRondeTroc(monde); }
   publierRuptures(monde);   // sprint S1, § 2.16 : celles des morts d'après l'étape des morts (contacts, coupes des rivales, prélèvement)
+  ecrireBudget(monde);      // sprint S1, § 2.17 : le champ 49, à la fin du pouls
 }

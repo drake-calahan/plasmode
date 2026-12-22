@@ -43,6 +43,7 @@ import {
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
+  EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR,
 } from './trame-format.js';
 import { MERCI, assiegee } from './traiter.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
@@ -536,6 +537,43 @@ function ecrireJ3(v, monde, org) {
   ecrireVoies(monde, v.voies);
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
   ecrireOrdres(monde, org, v.ordres);
+  // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
+  ecrireEcheances(monde, org, v.echeances);
+  const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
+  for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
+}
+
+// Champ 48 (trame-format.js, EC_*) : la faim de chaque cœur du joueur (coeur.js, migrerCoeurs), lue de l'état ; rien n'y est
+// écrit. La faim d'un cœur monte d'un cran aux tics ≡ per − 1 (mod per) ; il marche au premier tic ≡ pas − 1 (mod pas) où
+// elle vaut 3 au moins. Lignes insérées à leur rang (tEffet, puis genre, puis x), les plus tardives perdues au-delà de 8.
+function ecrireEcheances(monde, org, t) {
+  t.fill(0);
+  if (org === null) return;
+  const coeurs = org.etat.coeurs, per = org.P.periodePouls | 0, pas = org.P.pasFaim | 0, tic = monde.tic, L = monde.L;
+  const t1 = prochain(tic, per);   // la prochaine fin de pouls
+  let n = 0;
+  for (let h = 0; h < coeurs.length; h++) {
+    const k = coeurs[h].faim, c = coeurs[h].cellule;
+    if (k <= 0 || c < 0) continue;
+    const effet = prochain(k >= 3 ? tic : t1 + (2 - k) * per, pas), x = c % L;
+    n = insererEcheance(t, n, GENRES_ECHEANCE.faim, t1 - k * per, effet, x, (c / L) | 0, k < 3 ? k : 3);
+  }
+}
+// le premier tic ≥ t congru à per − 1 (mod per)
+function prochain(t, per) { return t + (per - 1 - t % per); }
+function insererEcheance(t, n, genre, debut, effet, x, y, etat) {
+  let r = n;
+  while (r > 0) {
+    const a = EC_LARGEUR * (r - 1), d = t[a + EC_EFFET] - effet, g = t[a + EC_GENRE] - genre;
+    if (d < 0 || (d === 0 && (g < 0 || (g === 0 && t[a + EC_X] <= x)))) break;
+    r--;
+  }
+  if (r >= EC_LIGNES) return n;
+  const m = n < EC_LIGNES ? n : EC_LIGNES - 1;
+  for (let a = EC_LARGEUR * (m + 1) - 1; a >= EC_LARGEUR * (r + 1); a--) t[a] = t[a - EC_LARGEUR];
+  const b = EC_LARGEUR * r;
+  t[b + EC_GENRE] = genre; t[b + EC_DEBUT] = debut; t[b + EC_EFFET] = effet; t[b + EC_X] = x; t[b + EC_Y] = y; t[b + EC_ETAT] = etat;
+  return m + 1;
 }
 
 // Champ 50 (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; trame-format.js, OR_*) : une ligne par épingle du joueur, dans l'ordre

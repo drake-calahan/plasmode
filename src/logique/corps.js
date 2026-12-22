@@ -392,6 +392,9 @@ export function etatOrganismeJ2(org) {
     // cellules, le sucre du Lichen (rivales/lichen.js, sucreDeLumiere) ; elle entre au Revenu de son bilan du pouls
     // (bilan.js). Dans l'état du J2, comme mortPhage : à 0 hors du Lichen, l'empreinte du J2 ne la voit pas
     apporte: nombres(K),
+    // le budget du pouls (sprint S1, docs/v2/s1/SPEC.md § 2.17 ; budget.js) : les 8 colonnes du champ 49, puis le cumul de P
+    // pourri à la dernière fin de pouls. Hors de l'empreinte (monde.js, partiesJ2)
+    budget: nombres(9),
     // le Troc (lot R6 du J3, partie 2 § 3.2 et § 3.3 ; troc.js) : le Troc proposé par cette rivale (k1, x donnés ; k2, y
     // demandés ; fin : premier tic où accepter est refusé, −1 sans proposition ; ronde : la dernière ronde où elle a
     // proposé ; cellule : la cellule de contact du joueur à la proposition), l'Humeur gagnée par le Troc dans la ronde
@@ -517,7 +520,11 @@ export function installerEtatJ2(monde) {
     // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement ; un état sans les colonies (J1, J2,
     // C1 du J3) : une colonie à 0 par gisement
     parGisement(m);
-    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; priseParPaire(org.etatJ2); org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); completerJeux(org.etatJ2.parametresExprimes); }
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id], sansBudget = !org.etatJ2 || org.etatJ2.budget === undefined;
+      priseParPaire(org.etatJ2); org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); completerJeux(org.etatJ2.parametresExprimes);
+      // (sprint S1, § 2.17) une sauvegarde d'avant le budget : le P déjà pourri n'est pas celui du pouls en cours
+      if (sansBudget && m.K > 1) org.etatJ2.budget[8] = org.etat.cumul.perissable[1];
+    }
   });
 }
 

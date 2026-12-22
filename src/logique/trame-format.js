@@ -28,15 +28,16 @@
 // Lot V1 du J3 (décision 148 b) : le champ 47 (Voies de la rivale, Int32 × 4) suit le champ 46, à 78·N + 17 432 ; la
 // trame fait 78·N + 17 448 octets.
 // Sprint S1 (docs/v2/s1/SPEC.md § 3.1 ; lot S1-1a) : le champ 50 (Ordres et routes, Int32 6 × 17) suit le champ 47, à
-// 78·N + 17 448 ; la trame fait 78·N + 17 856 octets. Les numéros 48 (échéances) et 49 (budget du pouls) sont réservés à leurs lots :
-// un champ se lit par son nom ou son numéro, pas par son rang.
+// 78·N + 17 448 ; la trame fait 78·N + 17 856 octets. Un champ se lit par son nom ou son numéro, pas par son rang :
+// au lot S1-1c (§ 2.11, § 2.16, § 2.17), les champs 48 (Échéances, Int32 8 × 6) et 49 (Budget du pouls, Float32 × 8), d'abord
+// réservés, suivent le champ 50, à 78·N + 17 856 et 78·N + 18 048 ; la trame fait 78·N + 18 080 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 48 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 50 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48 et 49 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -97,6 +98,9 @@ const CHAMPS = [
   [47, 'voies', 'Voies de la rivale', [['voies', 'Int32', 1, 4]]],
   // champ 50 (sprint S1, docs/v2/s1/SPEC.md § 3.1) : une ligne par épingle du joueur, dans l'ordre du champ 9
   [50, 'ordres', 'Ordres et routes', [['ordres', 'Int32', 6, 17]]],
+  // champs 48 et 49 (sprint S1, lot S1-1c) : à la suite du champ 50, dont le décalage ne change pas
+  [48, 'echeances', 'Échéances', [['echeances', 'Int32', 8, 6]]],
+  [49, 'budget', 'Budget du pouls', [['budget', 'Float32', 1, 8]]],
 ];
 
 function verifierMaille(W, H) {
@@ -104,7 +108,8 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 856 (sprint S1, champ 50 ; avant : 78·N + 17 448,
+/** La taille d'une trame de la maille W × H, en octets : 78·N + 18 080 (sprint S1, champs 48 et 49 ;
+ * avant : 78·N + 17 856, lot S1-1a, champ 50 ; avant : 78·N + 17 448,
  * lot V1 du J3, champ 47 ; avant : 78·N + 17 432,
  * lot U1a du J3, champ 14 à six Int32 ; avant :
  * 78·N + 17 424, champs 1 à 46, lot I2b du J3 ; champs 1 à 45 :
@@ -112,16 +117,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 17856;
+  return 78 * W * H + 18080;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 48 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 50 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47 et 50), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48 et 49), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -342,6 +347,17 @@ export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR
  * ne s'use (−1 : elle ne s'use pas). */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
   OR_X1 = 7, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
+/** Champ 48, échéances (sprint S1, docs/v2/s1/SPEC.md § 2.11 et § 2.16 ; écrit par trame.js) : ce qui est daté, le plus tôt
+ * d'abord (puis genre, puis x) ; une ligne vide a le genre 0, et 0 partout. EC_GENRE (GENRES_ECHEANCE), EC_DEBUT et EC_EFFET
+ * des tics, EC_X et EC_Y la cellule, EC_ETAT selon le genre. Faim (4, le seul écrit au lot S1-1c) : une ligne par cœur
+ * affamé du joueur, EC_DEBUT la fin de pouls qui a compté sa première faim, EC_EFFET le tic de sa marche si la faim dure,
+ * EC_X et EC_Y le cœur, EC_ETAT ses pouls de faim d'affilée, 3 au plus. */
+export const EC_GENRE = 0, EC_DEBUT = 1, EC_EFFET = 2, EC_X = 3, EC_Y = 4, EC_ETAT = 5, EC_LARGEUR = 6, EC_LIGNES = 8;
+/** Champ 49, budget du pouls (sprint S1, § 2.17 ; budget.js), à la dernière fin de pouls : revenu, entretien (négatif) et
+ * surplus de S au bilan ; P stocké, la grandeur de l'objectif `stock` ; P pourri pendant ce pouls ; P en Citerne ; pouls
+ * d'affilée où le trésor S est plein (≥ 90 % du plafond) ; la colonne 7 est réservée (0). */
+export const BP_REVENU = 0, BP_ENTRETIEN = 1, BP_SURPLUS = 2, BP_STOCK_P = 3, BP_POURRI_P = 4, BP_CITERNE_P = 5, BP_PLEIN = 6,
+  BP_LARGEUR = 8;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -480,6 +496,7 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
  * Causes d'une rupture (événement 61, a3 ; docs/v2/s1/SPEC.md, § 2.16) ; 0 : une mort que cette table ne nomme pas (lampe,
  * Phage, branche rendue par le joueur). La mort d'un cœur l'emporte sur ce qui l'a tué.
  */
+export const GENRES_ECHEANCE = Object.freeze({ objectif: 1, ronde: 2, raid: 3, faim: 4, usure: 5, scelle: 6, verrou: 7, cran: 8, fin: 9, eclosion: 10 });
 export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6 });
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */
@@ -509,7 +526,7 @@ const CODES = Object.freeze({
   typesEpingle: TYPES_EPINGLE, classesTache: CLASSES_TACHE, classesTroncon: CLASSES_TRONCON, causesPerte: CAUSES_PERTE,
   causesDeplacement: CAUSES_DEPLACEMENT, objectifs: OBJECTIFS, typesStructure: TYPES_STRUCTURE,
   genresIntention: GENRES_INTENTION, categoriesMarque: CATEGORIES_MARQUE, causesJeton: CAUSES_JETON, actesSort: ACTES_SORT,
-  causesRupture: CAUSES_RUPTURE,
+  causesRupture: CAUSES_RUPTURE, genresEcheance: GENRES_ECHEANCE,
   genresAnnonce: GENRES_ANNONCE, causesHumeur: CAUSES_HUMEUR,
 });
 
