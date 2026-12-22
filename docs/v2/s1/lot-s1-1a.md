@@ -42,7 +42,7 @@ Base : `j3` = 2549a5d. Tout le travail est sur `j3`, essais seuls (vus échouer)
 ### 1.2 Les règles
 
 - **Service relatif (§ 2.1).** L'attrait d'une pointe vaut le maximum, sur les épingles, de portée − (d − dmin) / 5, plus
-  3 notes pour l'épingle « d'abord », jamais négatif. Le champ d'une épingle est calculé une fois, à la pose, par le
+  B notes pour l'épingle « d'abord », jamais négatif (B = 3 au premier passage ; la fenêtre de service plus 1 depuis les corrections, § 8). Le champ d'une épingle est calculé une fois, à la pose, par le
   chemin, borné à 2 × portée. dmin et le maximum sont relus une fois par seconde.
 - **D'abord (§ 2.2).** Commande `prioriser`, code 19, notion `priorite`. Un seul drapeau ; il tombe avec l'épingle.
 - **Prise (§ 2.3).** Une épingle Prendre se libère à min(8 ; cellules du gisement) cellules tenues, reliées à un cœur non
@@ -100,7 +100,7 @@ Politique à l'écran ; part du temps où une épingle au moins n'a pas progress
 **La réserve.** L'usure retire une épingle à 300 tics, et la mesure compte les épingles restées 300 tics sans progrès : la
 règle amène la mesure vers 0 par construction. La colonne « usées » dit davantage. Le détour reste au-dessus de 0. L'usure y
 retire l'épingle à l'heure dite sauf si son compteur attend, ce que la règle ne prévoit que pendant une Poussée vers elle ;
-la sonde, elle, compte ces attentes. Je n'ai pas mesuré la part exacte de cette cause.
+la sonde, elle, compte ces attentes. Cette cause est mesurée au § 8 (m4) : elle explique les 22 épingles en question.
 
 « S1 forcé » : Le dédale et Carmin n'ont pas de données S1 en T1. La sonde leur donne service relatif et usure 300, avec
 leurs jetons du fichier.
@@ -163,6 +163,8 @@ Une première suite complète (à 0048516) montrait dix échecs : les six de la 
 - `ui-u1` : « Appels libres : 2 » au Détour devient 3.
 - `verif-lampe` : la partie qui tient F6 se joue sur `sansS1`.
 - `verif-j3`, J3-110 : les quatre lieux changés étaient à relivrer (§ 4, point 6).
+
+Refondu aussi, et oublié ici au premier passage : l'essai I7 de `automate-ecran-lieux-j2` (§ 8, m3).
 
 ### 3.3 Suite complète et vérificateur
 
@@ -229,3 +231,97 @@ registre sont venus après), sous charge :
 - Dix graines par mesure (quinze pour J2-38) : 9 contre 10 victoires n'est pas un écart établi.
 - S1-08 ne mesure qu'un lieu, un tic et deux cibles.
 - Les mesures sont prises sous charge ; elles comptent des tics, qui n'en dépendent pas.
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/s1/contre-s1-1a.md` (068f2b8), un majeur et quatre mineurs. **Les cinq sont reconnus et corrigés.** Aucune
+donnée de lieu ne change. Commits : 5beb034 (essais seuls, vus en échec), cdb051f (code, sondes, `modele.md`), ef05a2e (essais),
+puis celui de ce rapport.
+
+| Défaut | Rejoué | Correction |
+|---|---|---|
+| **M1** « d'abord » sous la fenêtre de service | oui : Premier contact, graine 1, organisme 2, tic 2 310, fenêtre 3,05 contre 3 | B = fenêtre du tic + 1 |
+| m1 « d'abord » à la restauration | oui : A5 et A6 | essais de restauration et de jumelle joués sans, puis avec « d'abord » |
+| m2 quatre règles sans essai | oui : D4, P4, U6, U7, T4 | un essai par règle |
+| m3 refonte d'I7 tue | oui | inscrite ci-dessous |
+| m4 cause des 4,0 % du Détour | oui | mesurée ci-dessous, `usure-s1.mjs --causes` |
+
+### M1 : la règle
+
+B vaut `largeur0` + `largeur1`·φ̄ + 1, relu à chaque recalcul de l'attrait (`noterBonus`, `MARGE_DABORD`). La constante `BONUS_DABORD`
+et son commentaire faux (« ≤ 2,95 ») sont partis.
+
+`tests/dabord-s1.test.mjs` joue les parties entières à l'écran des quatre lieux, graines 1 à 10, et la graine 28 à Premier contact. À
+chaque recalcul et pour chaque organisme, il lit le bonus dans l'attrait que la logique pose : il doit dépasser la fenêtre et valoir la
+fenêtre + 1. Il échouait dans les quatre lieux ; il passe. L'essai de la graine 3 reste, refondu, forme d'avant citée.
+
+**Choix de lecture.** Le § 2.2 dit que B « devient » la fenêtre + 1 ; l'annexe A3 dit « 3 notes, ou fenêtre + 1 si la fenêtre le
+dépasse ». J'ai suivi le § 2.2 : la règle est la même partout, et B ne saute pas de 3 à 4 quand la fenêtre passe 3. Conséquence : là où
+la fenêtre est sous 2 notes, B est un peu plus faible qu'avant.
+
+**Effet mesuré** (`file-appels-s1.mjs`, Éveil, graines 1 à 10 ; relevés `s1-08-dabord*.jsonl` refaits) :
+
+| Mesure, « d'abord » sur B | Avant | Après |
+|---|---|---|
+| Premier pas de B, médiane | 29 tics | 29 tics |
+| B avant A | 10/10 | 10/10 |
+| A usée, à 300 / 450 / 600 tics | 10 / 5 / 0 | 10 / 5 / 0 |
+| B atteinte 10 tics plus tard | — | 3 parties sur 10 (graines 1, 2 et 8) |
+
+S1-08 reste tenu, et le tableau du § 6 (point 1) garde ses chiffres. Sans « d'abord », les dix parties sont identiques. La politique à
+l'écran ne pose pas « d'abord » : ses 40 parties de S1-10 redonnent leurs lignes, clé par clé (`usure-causes.jsonl` contre
+`usure-ecran.jsonl`).
+
+### m1 et m2 : les mutations
+
+`mutations-s1a.mjs` porte huit mutations de plus : A4 (B fixé à 3), A5 et A6 (« d'abord » non sauvé, non copié), D4, P4, U6, U7 et T4
+(les règles de m2). **26 sur 26 prises** à ef05a2e, dans une copie jetable.
+
+Ma première forme des essais de restauration (5beb034) posait toujours « d'abord », et laissait alors survivre P3 (`tenuesEpingles` non
+sauvé), prise avant elle. ef05a2e rejoue la partie d'avant, puis la même avec « d'abord ».
+
+### m3 : la refonte d'I7
+
+`tests/automate-ecran-lieux-j2.test.mjs`, essai « l'arène joue la graine 1 de chaque lieu du J2 par le contrôle » : l'égalité stricte
+(aucun geste manqué) se joue depuis ce lot sur `sansS1`. Un second essai couvre les données livrées et admet qu'une coupe à la Lame soit
+manquée, si elle a été tracée trois fois ; **il est plus lâche**. Cause : à Premier contact, graine 1, un des glissers bruités manque sa cible.
+Parties à l'écran où un geste au moins est manqué, graines 1 à 10 (`partieEcranJ2`, champ `manques`) :
+
+| Lieu | Avant S1 | Sous S1 |
+|---|---|---|
+| Le détour | 0 | 0 |
+| Premier contact | 1 (graine 8) | 2 (graines 1 et 6) |
+| La lampe | 4 | 0 |
+
+### m4 : d'où viennent les 4,0 % du Détour
+
+`nice -n 19 node tools/sondes/usure-s1.mjs --lieux eveil,detour,contact,lampe --graines 1-10 --causes` ; « au corps » : la cible est
+une cellule du joueur, et l'épingle Prendre ne tient aucune cellule de son gisement (morceau coupé du cœur).
+
+| Lieu | Usées, dont au corps | Encore posées après 300 tics sans progrès | dont au corps / dont une Poussée court vers elles |
+|---|---|---|---|
+| Éveil | 0 | 0 | — |
+| **Le détour** | 29, dont **25** | **22** | **22 / 22** |
+| Premier contact | 13, dont 0 | 0 | — |
+| La lampe | 24, dont 0 | 1 | 0 / 0 |
+
+Au Détour, tout le dépassement vient donc d'Appels vers un flocon que le corps touche par un morceau coupé du cœur. Rien ne peut y
+progresser, et une Poussée vers eux arrête leur compteur. Une telle épingle est posée 11 590 tics sur 62 910 (18,4 %) ; la
+contre-épreuve compte 1 172 secondes sur 6 290 (18,6 %) avec son propre relevé.
+
+### Au directeur
+
+1. **Avant S1-1d : l'Appel vers un morceau coupé.** Il tient un jeton 300 tics sans pouvoir progresser, et aucun des deux textes
+   proposés ne le dirait. **Proposition**, sans règle neuve : une troisième cause à l'écran, « ce flocon est coupé de ton cœur », lue de ce
+   que la trame porte déjà (cible au joueur, colonne `tenues` à 0). L'autre voie, refuser un tel Appel ou l'user plus tôt, serait
+   une règle neuve ; je ne l'ai pas mesurée.
+2. **La lecture du § 2.2 contre A3** (ci-dessus) : à confirmer. À Éveil les deux tiennent S1-08.
+3. **Une limite de la formule.** Pendant une onde d'expression, le transport lit la largeur du front cellule par cellule
+   (`transport.js`, `parCellule`), alors que B suit la formule du cahier, au corps entier. Sous l'allèle Nappe (1 + 3·φ̄ contre
+   0,5 + 2·φ̄), la fenêtre d'une cellule passerait B dès que φ̄ dépasse 0,5, le temps de l'onde. Lu dans le code, non mesuré.
+4. **Registre** : `verif-j3.mjs --taches` relève toujours 57dfa53, a924293 et edcfae9 (§ 4, point 7).
+
+### Suite complète
+
+À ef05a2e, sous charge : `nice -n 19 npm test`, 2 696 essais (9 de plus), 2 690 passent, **6 échouent, les six de la dette** (584, 585,
+716, 718, 719 et 2466) ; aucun intermittent ; 1 769 s. `npm run verifier` : code 0. `tests/dabord-s1.test.mjs` prend 165 s à lui seul.
