@@ -851,6 +851,30 @@ L'attrait est recalculé quand les cibles changent (`appeler`, `remplacer`, `rap
 (`intentions`), les épingles dont la cible est occupée par une cellule de l'organisme sont retirées, publient
 `intentionAtteinte` et rendent leur jeton libre au même tic.
 
+**Le service relatif** (sprint S1, docs/v2/s1/SPEC.md § 2.1 à § 2.5 ; lot S1-1a ; `tests/appels-s1.test.mjs`). Un lieu qui
+donne `service` : « relatif » (Éveil, Le détour, Premier contact, La lampe) change quatre règles pour tous ses organismes ;
+absent ou « max », tout ce qui précède vaut tel quel, au bit près.
+- *Plusieurs points poussent ensemble.* `attrait`[i] = max_p (`porteeIntention` − (d_p(i) − dmin_p) / 5 + 3·[p d'abord])⁺ sur
+  les épingles qui attirent (types 1 et 2), où d_p est la distance géodésique à la cible de p (chanfrein 5-7, murs compris,
+  bornée à 2 × `porteeIntention`) et dmin_p sa plus petite valeur sur les cellules de l'organisme : le bord le plus proche
+  de chaque épingle porte la même note. d_p est calculé une fois à la pose (`monde.travail.epingles`, dérivé, refait après
+  une restauration) ; dmin_p et le maximum, quand les épingles changent et une fois par seconde (`intentions`). À note
+  égale, la première épingle garde la cellule ; `epingleDe` (champ d'organisme) dit laquelle donne l'attrait, et le
+  transport compte les pointes servies de chacune (`serviesEpingles`, 6 cases de 10 tics, lues par le champ 50 de la trame).
+- *D'abord* (commande `prioriser`, notion `priorite`) : l'épingle prend 3 notes de plus (`BONUS_DABORD`, plus que la fenêtre
+  de service). Une seule à la fois (`epingleDabord`, 0 aucune) ; posé deux fois, il s'ôte ; il tombe avec l'épingle.
+- *Atteinte à la prise* (`tenue.js`) : une épingle Prendre (type 1) sur un gisement est atteinte quand l'organisme y tient
+  min(8 ; cellules du gisement) cellules reliées à un cœur non provisoire. Le relevé (`tenuesEpingles`) est fait à l'étape
+  `objectifs` (tics ≡ 0 mod 10) et lu à l'étape `intentions` (≡ 9). Une épingle Explorer reste atteinte à la première
+  cellule. La règle du lieu (`regle.js`) garde sa lecture : au moins 8, sans min.
+- *Usure* (donnée `usure`, des tics ; 300 aux quatre lieux) : à l'étape `intentions`, une épingle qui n'a battu ni sa plus
+  petite dmin_p (`meilleureDist`) ni son plus grand nombre de cellules tenues (`meilleuresTenues`) ajoute 10 à `sansProgres`,
+  sinon le remet à 0 ; à `usure`, elle est retirée, son jeton redevient libre sans verrou, et `epingleUsee` est publié. Le
+  compteur attend pendant une Poussée vers elle ; ni le soin ni la Morsure ne s'usent.
+
+La donnée `jetonsJoueur` (2 à 6) remplace le nombre de jetons de départ de l'acte pour le joueur, sous l'un ou l'autre
+service : 2 à Éveil, 3 au Détour, à Premier contact et à La lampe.
+
 `appeler` refuse une cible qui n'attirerait aucune cellule de l'organisme (« hors de portée ») : même calcul que
 l'attrait, pour cette seule cible (`aPortee`), et la plus proche des cellules de l'organisme est à `porteeIntention` ou
 plus. Le joueur l'apprend tout de suite, au lieu d'une intention qui garde une place sans rien tirer
@@ -1540,7 +1564,8 @@ ou « route » sont fermés dans tout lieu du J1, même s'il les nomme. Une comm
 3 « cœur », 4 « commande inconnue », 5 « invalide », « coordonnées invalides », « mur », « paramètre non réglable » et
 « valeur invalide », 6 « verrou », 7 « intention inconnue » (l'épingle inconnue du cahier), 8 « organisme inconnu »,
 9 « organisme mort », 10 « hors de portée ». Code de la commande dans la trame (`COMMANDES`) : 1 appeler, 2 remplacer,
-3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 toute autre.
+3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 toute autre (J1) ; les commandes d'après ont leur code au tableau
+ci-dessous et dans docs/v2/trame.md.
 
 Deux refus valent pour toutes les commandes, après celui de la notion : « organisme inconnu » (`org` n'est pas un
 entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune cellule).
@@ -1563,6 +1588,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
 | `{ type: 'vouer', org, site, carte }` | J3 (lot E4, code 16) : la vocation `carte` (nom : citerne, sphincter…) du site de ce rang (0 à 31), qui doit être mûr et l'offrir parmi ses cartes ; le site passe en construction et se verrouille 300 tics, ses cellules vivantes demandent le tissu organe (§ 3.21) | « notion fermée » (vouer : ouverte dès qu'une vocation l'est), « organisme inconnu », « organisme mort », puis dans l'ordre « invalide » (pas un site occupé, ou carte inconnue), « verrou », « site pas mûr » (31), « invalide » (carte absente des cartes du site : une vocation fermée n'y est jamais) | `voeu` |
 | `{ type: 'fermer', org, site }`, `{ type: 'ouvrir', org, site }` | J3 (lot E4, codes 17 et 18) : ferme (facteur 0,02) ou ouvre (0,8) un Sphincter actif (§ 3.21) ; sans effet s'il l'est déjà | « notion fermée » (sphincter), « organisme inconnu », « organisme mort », « invalide » (pas un Sphincter actif), « verrou » (moins de 60 tics depuis la dernière bascule) | `sphincter` |
+| `{ type: 'prioriser', org, epingle }` | sprint S1 (code 19) : l'épingle de ce numéro passe « d'abord », ou ne l'est plus si elle l'était (§ 3.10, le service relatif) | « notion fermée » (priorite, ou un lieu sous le service « max »), « organisme inconnu », « organisme mort », « intention inconnue » (aussi pour une épingle de soin ou de Morsure) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
@@ -1577,6 +1603,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `lysat` | gisement (numéro du monde), k | une fois par colonie : vidée (N < 1e-6), elle devient un lysat stérile, son reste au brûlé (§ 3.16) |
 | `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
+| `epingleUsee` | org, epingle, x, y | sprint S1 : une épingle sans progrès depuis `usure` tics est retirée, son jeton libre au même tic, sans verrou (§ 3.10, le service relatif) |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
 | `coeurAffame` | org, coeur, cible | au premier pas d'un épisode de faim du cœur (rang dans coeurs[]) ; cible : la cellule du corps visée (§ 3.9, migration de faim) |
