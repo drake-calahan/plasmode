@@ -106,3 +106,14 @@ test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — É
   assert.equal(lignes.length, 4, lignes.join(' | '));
   assert.ok(!lignes.some(l => /Morsure|Lame|pioche|carte/.test(l)), `ni Morsure, ni Lame, ni pioche : ${lignes.join(' | ')}`);
 });
+
+// (sprint S1, lot S1-1d, § 3.5 : aucun état porté par la couleur seule) vu au banc des gestes : la touche L ne changeait que le fond
+test('S1 § 3.5 : la Lame armée se dit en mots sur son bouton (« Armée »), son nom reste « Lame » au lecteur d\'écran', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(1400, 966, { u1: true }); ecran.disposer(1400, 966, { u1: true });
+  const image = lameArmee => ecran.image({ boutons: { pouls: true, lame: true, lameArmee }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  const lame = () => role(document.body, 'lame');
+  image(true); assert.deepEqual([signeMot(lame()), lame().getAttribute('aria-pressed'), lame().getAttribute('aria-label')], [[['signe', '⟋'], ['mot', 'Armée']], 'true', 'Lame']);
+  image(false); assert.deepEqual([signeMot(lame())[1], lame().getAttribute('aria-pressed')], [['mot', 'Lame'], 'false']);
+});

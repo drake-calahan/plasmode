@@ -397,3 +397,12 @@ test('S1 § 3.5 : au Dédale, le panneau Objectif d\'U1 dit le but, l\'avancemen
     assert.deepEqual([p.but, p.condition, p.etape, p.temps, p.progres], ['Sors ton premier cœur', 'Mène-le hors du dernier cercle de murs.', 'Fait à 40 %', 'Temps restant 11:00', 400]);
   }
 });
+
+// (lot S1-1d, vu au banc des gestes, contact, graine 3) l'image disait « affamé 2/3 » au cœur et « Cœur repu » au panneau ; la
+// flèche de faim d'un cœur repu ne porte déjà aucun texte (lot U1b, U1-7)
+test('S1 § 3.3 point 6 : un cœur repu ne se dit pas affamé, comme sa flèche (U1-7) ; la cause d\'une mort garde sa faim', () => {
+  const r = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }], s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
+  assert.deepEqual(r.modele.coeurs, []);
+  const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 1 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 1]] } });
+  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'affamé 1/3']]);
+});
