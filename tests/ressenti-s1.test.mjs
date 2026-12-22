@@ -1,0 +1,332 @@
+// Sprint S1, lot S1-1d, paire D, ce que l'écran montre (docs/v2/s1/SPEC.md § 2.11, § 3.3 points 1, 4, 5, 6, 7, 10, § 3.4,
+// § 4.3 ; décisions 151, 152, 153 (d) et (e) ; S1-02, S1-03, S1-06, S1-07, S1-09) : le trait de service, les ruptures et
+// leur ligne de carnet, « tombe dans N », la faim du cœur, l'épingle usée, le relais du cœur, le bandeau économique, le
+// scalpel possible puis daté, le cran choisi, les textes. Trames fabriquées, et le Scripté du Détour pour le scalpel.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerLecteur, OR_LARGEUR, CAUSES_RUPTURE } from '../src/interface/lecteur-trame.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import * as T from '../src/interface/textes/ressenti.js';
+import * as T1 from '../src/interface/textes/acte1.js';
+import * as T3 from '../src/interface/textes/fins.js';
+import * as T2 from '../src/interface/textes/acte2.js';
+import { modeleHud, disposition, marqueurMenace, panneauPouls, feuilleDe } from '../src/interface/hud.js';
+import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerCarnetActe1, avecAnnonces } from '../src/interface/carnet.js';
+import { creerControle } from '../src/interface/controle.js';
+import { scene as sceneLentilles } from '../src/interface/lentilles.js';
+import { ecranDuLieu, reglesPage } from '../src/jeu/page.js';
+import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { jouerScripte } from '../tools/automates/scriptes.mjs';
+import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { lireLieu } from './aides/s1.mjs';
+
+const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)], AZUR = [...segment(72, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
+const EPINGLES = [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 30, y: 60, t0: 160 }];
+const L = 104;
+// une ligne du champ 50 : ordre, dabord, servie, tenues, sans progrès ; le seuil et le reste
+const ordre = ({ o = 2, dabord = 0, servie = 0, tenues = 0, sans = 0, seuil = 1, reste = -1 } = {}) => {
+  const l = new Array(OR_LARGEUR).fill(-1);
+  l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste;
+  return l;
+};
+const lire = o => creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: EPINGLES, jetons: { libres: 1 }, tic: 300, ...o }));
+// un ressenti qui a lu une suite de trames
+function suite(...trames) { const r = creerRessenti(); let t = 0; for (const o of trames) { r.trame(lire(o)); t++; } return r; }
+
+// ---------------------------------------------------------------- § 2.11 le scalpel
+
+test('S1 § 2.11 (voie a) : avant son annonce, la Menace dit « Scalpel possible à 6:00 », sans décompte ; à l\'annonce, « Scalpel dans 3:00 » ; sans annonce, le coup suivant est « possible à 9:00 »', () => {
+  const { menaces } = ecranDuLieu(lireLieu('detour'));
+  const de = (tic, annonces) => marqueurMenace(lire({ tic, ...(annonces ? { j2: { annonces } } : {}) }), menaces);
+  for (const tic of [0, 600, 1798]) {
+    const m = de(tic);
+    assert.equal(m.titre, 'Scalpel possible à 6:00', `tic ${tic}`);
+    assert.equal(m.ligne, 'S\'il trouve un pont ou un tronc. Un second chemin te garde relié.');
+    assert.equal(m.prevue, true); assert.equal(m.reste, 0, 'aucun décompte');
+    assert.doesNotMatch(`${m.titre} ${m.texte}`, /dans \d/);
+  }
+  const a = de(1800, [[F.GENRES_ANNONCE.prelevement, 1799, 3599, 3600, 0, 60, 52, 1, 52 * L + 60, -1, -1, 0]]);
+  assert.equal(a.titre, 'Scalpel dans 2:59'); assert.equal(a.prevue, undefined);
+  assert.equal(de(1800).titre, 'Scalpel possible à 9:00', 'une annonce manquée ne montre aucun décompte');
+  assert.equal(de(3700), null, 'après la dernière date sans annonce, plus rien');
+});
+
+test('S1 § 2.11 : le Scripté du Détour, graines 1 à 5 ; le décompte ne remonte jamais et tombe à ± 1 tic du prélèvement ; sans annonce, aucun décompte pour ce coup', () => {
+  const { menaces } = ecranDuLieu(lireLieu('detour')), lecteur = creerLecteur();
+  const annonces = { 1799: [], 3599: [] };
+  for (let graine = 1; graine <= 5; graine++) {
+    let avant = -1, zero = -1, montrees = 0;
+    const coups = [], vues = new Set();
+    jouerScripte('detour', {
+      graine, duree: 5402,
+      suivre(P, ev, t) {
+        for (const e of ev) {
+          if (e.type === 'annonce' && e.genre === 'prelevement') { annonces[t]?.push(graine); vues.add(t); }
+          if (e.type === 'intervention' && e.genre === 'prelevement') coups.push(t);
+        }
+        const prise = prendreTrame(P);
+        if (prise === null) return;
+        const m = marqueurMenace(lecteur.lire(prise.buffer), menaces);
+        rendreTrame(P, prise.buffer);
+        if (m === null || m.genre !== 'scalpel' || m.prevue) { if (avant > 0) zero = t; avant = -1; return; }
+        montrees++;
+        if (avant >= 0) assert.ok(m.reste <= avant, `graine ${graine}, tic ${t} : ${avant} puis ${m.reste}`);
+        if (m.reste === 0 && avant > 0) zero = t;
+        avant = m.reste;
+        if (coups.length > 0 && zero >= 0) { assert.ok(Math.abs(zero - coups.at(-1)) <= 1, `graine ${graine} : le décompte finit au tic ${zero}, le coup au tic ${coups.at(-1)}`); }
+      },
+    });
+    assert.equal(montrees > 0, vues.size > 0, `graine ${graine} : un décompte sans annonce, ou l'inverse`);
+  }
+  assert.deepEqual(annonces, { 1799: [2, 4, 5], 3599: [1, 2, 3, 4] });
+});
+
+// ---------------------------------------------------------------- § 3.3 point 1, S1-09
+
+test('S1-09 : trait plein vers une épingle servie, « en attente » en pointillé sinon, liseré et « s\'use dans 0:15 » dès 150 tics sans progrès ; le trait part de la cellule la plus proche ; « d\'abord » marquée', () => {
+  const r = suite({ s1: { ordres: [ordre({ servie: 2, dabord: 1 }), ordre({ servie: 0 })] } });
+  const [a, b] = r.modele.services;
+  assert.equal(r.modele.services.length, 2);
+  assert.deepEqual([a.numero, a.etat, a.dabord, a.texte], [3, 'plein', true, 'd\'abord']);
+  assert.deepEqual([b.numero, b.etat, b.dabord, b.texte], [5, 'attente', false, 'en attente']);
+  assert.deepEqual([a.x1, a.y1], [60, 40]);
+  const d = ([x, y]) => (x - 60) ** 2 + (y - 40) ** 2, pres = Math.min(...CORPS.map(d));
+  assert.equal(d([a.x0, a.y0]), pres, 'la cellule du corps la plus proche');
+  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 's\'use dans 0:15'], [230, 70, 's\'use dans 0:07']]) {
+    const s = suite({ s1: { ordres: [ordre({ servie: 1, sans, reste }), ordre()] } }).modele.services[0];
+    assert.equal(s.use, use, `${sans} tics`); assert.equal(s.etat, 'plein');
+  }
+  // une épingle qui tient sa cible dit où elle en est ; une Morsure et un Tenir du corps n'ont pas de trait
+  assert.equal(suite({ s1: { ordres: [ordre({ o: 1, servie: 1, tenues: 5, seuil: 8 }), ordre()] } }).modele.services[0].texte, '5 sur 8');
+  assert.equal(suite({ epingles: [{ numero: 3, x: 72, y: 60, type: 5 }, { numero: 4, x: 60, y: 52, type: 6 }], s1: { ordres: [ordre({ o: 5 }), ordre({ o: 6 })] } }).modele.services.length, 0);
+});
+
+test('S1 § 2.4, § 3.4 : une épingle usée s\'efface en une demi-seconde, et le carnet dit laquelle et pourquoi au même tic', () => {
+  const r = suite({ tic: 300, s1: { ordres: [ordre(), ordre()] } }, { tic: 301, epingles: [EPINGLES[0]], evenements: [{ type: 'epingleUsee', a1: 5, a2: 1, a3: 40 * L + 40 }] });
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton Appel vers le nord-ouest s\'est épuisé : rien n\'y mène.']);
+  const [u] = r.modele.usees;
+  assert.deepEqual([u.x, u.y, u.age], [40, 40, 0]);
+  r.trame(lire({ tic: 307, epingles: [EPINGLES[0]] }));
+  assert.equal(r.modele.usees.length, 0, '0,5 s plus tard, plus rien'); assert.deepEqual(r.annonces(), []);
+});
+
+test('S1 § 3.4 : la feuille d\'une épingle en attente dit laquelle passe d\'abord', () => {
+  const o = { notions: ['appel', 'poussee', 'priorite', 'tenir'] };
+  const v = lire({ s1: { ordres: [ordre({ servie: 4 }), ordre()] } });
+  assert.ok(feuilleDe(v, { genre: 'epingle', numero: 5 }, o).pourquoi.includes('Rien ne pousse vers l\'épingle 2 : l\'épingle 1 passe d\'abord.'));
+  assert.ok(!feuilleDe(v, { genre: 'epingle', numero: 3 }, o).pourquoi.some(l => /Rien ne pousse/.test(l)));
+  const seule = lire({ s1: { ordres: [ordre(), ordre()] } });
+  assert.ok(feuilleDe(seule, { genre: 'epingle', numero: 5 }, o).pourquoi.includes('Rien ne pousse encore vers cette épingle.'));
+});
+
+// ---------------------------------------------------------------- § 3.3 point 6, S1-03
+
+test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cause, la même ligne au carnet au même tic', () => {
+  const attendus = { atrophie: 'capillaire trop fin', coupe: 'ta coupe', coupeEtrangere: 'coupe d\'une rivale', prelevement: 'scalpel', morsure: 'Morsure', coeur: 'ton cœur est mort' };
+  for (const [nom, mots] of Object.entries(attendus)) {
+    const r = suite({ tic: 300 }, { tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] });
+    const [c] = r.modele.ruptures;
+    assert.deepEqual([c.x, c.y, c.texte], [60, 52, `Rompu ici : ${mots}`]);
+    assert.deepEqual(r.annonces().map(a => a.texte), [`Rompu ici : ${mots}. Ce qui est au-delà n'est plus relié à ton cœur.`]);
+    r.trame(lire({ tic: 480 })); assert.equal(r.modele.ruptures.length, 1);
+    r.trame(lire({ tic: 482 })); assert.equal(r.modele.ruptures.length, 0, '3 pouls');
+  }
+});
+
+test('S1-03 : des ruptures de même cause à moins de 30 s donnent chacune leur croix (4 au plus) et une seule ligne', () => {
+  const r = creerRessenti(), lignes = [];
+  for (let k = 0; k < 6; k++) {
+    r.trame(lire({ tic: 300 + 10 * k, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 56 + k, a3: 1 }] }));
+    lignes.push(...r.annonces());
+  }
+  assert.equal(r.modele.ruptures.length, 4); assert.equal(lignes.length, 1);
+  assert.deepEqual(r.modele.ruptures.map(c => c.x).sort(), [58, 59, 60, 61], 'les plus récentes');
+  r.trame(lire({ tic: 355, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 4 }] }));
+  assert.equal(r.annonces().length, 1, 'une autre cause a sa ligne');
+});
+
+test('S1 § 3.3 point 6 : « affamé 2/3 » sur le cœur avant sa marche (champ 48), et rien d\'autre', () => {
+  const r = suite({ s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
+  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'affamé 2/3']]);
+  assert.equal(suite({}).modele.coeurs.length, 0);
+});
+
+test('S1-03, § 3.4 : le relais du cœur dit lequel est mort, de quoi, et lequel prend le relais', () => {
+  const coeurs = [{ x: 60, y: 52, faim: 2 }, { x: 45, y: 52 }];
+  const r = suite({ tic: 300, coeurs, s1: { echeances: [[4, 240, 420, 60, 52, 2]] } },
+    { tic: 301, coeurs: [{ x: 45, y: 52 }], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: 1 }] });
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton cœur de l\'est est mort de faim ici. Celui de l\'ouest prend le relais.']);
+  assert.deepEqual(r.modele.ruptures.map(c => [c.x, c.y, c.texte]), [[60, 52, 'Ton cœur est mort ici']]);
+  const s = suite({ tic: 300, coeurs: [{ x: 60, y: 52 }] }, { tic: 301, coeurs: [{ x: 45, y: 52 }], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: 1 }] });
+  assert.deepEqual(s.annonces().map(a => a.texte), ['Ton cœur de l\'est est mort ici. Celui de l\'ouest prend le relais.']);
+  for (const lieu of ['detour', 'contact', 'lampe']) assert.ok(!T1.LIGNES_ACTE_I.some(l => l.id === `${lieu}.succession`), 'une seule ligne pour le relais');
+});
+
+test('S1 § 3.3 point 6 : une annonce prend la ligne du carnet tout de suite, 6 s ; la ligne d\'avant reprend son temps ensuite', () => {
+  const c = avecAnnonces(creerCarnetActe1({ lieu: 'detour' }));
+  c.trame(lire({ tic: 0 }), 0, { notions: [] });
+  const avant = c.ligne().texte;
+  c.avancer(2);
+  c.annoncer({ cle: 'rupture', texte: 'Rompu ici : scalpel.' }, 2);
+  assert.equal(c.ligne().texte, 'Rompu ici : scalpel.');
+  c.avancer(7.9); assert.equal(c.ligne().texte, 'Rompu ici : scalpel.');
+  c.avancer(8.1); assert.equal(c.ligne().texte, avant, 'la ligne d\'avant reprend');
+  c.avancer(11.9); assert.equal(c.ligne()?.texte, avant); c.avancer(12.2); assert.equal(c.ligne(), null, 'elle a eu ses 6 s');
+  c.annoncer({ cle: 'a', texte: 'A' }, 20); c.annoncer({ cle: 'b', texte: 'B' }, 21);
+  assert.equal(c.ligne().texte, 'A'); c.avancer(26.1); assert.equal(c.ligne().texte, 'B', 'deux annonces passent l\'une après l\'autre');
+});
+
+// ---------------------------------------------------------------- § 3.3 point 5
+
+const contactAu = cellules => ({ contact: (x, y) => cellules.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 });
+test('S1-02 : « tombe dans N » au-dessus des cellules de contact dont N ≤ 3, à elle et à toi ; une étiquette par grappe', () => {
+  const etr = [...AZUR, [67, 52, 2], [67, 53, 2], [67, 54, 2]];
+  const r = suite({ etrangers: etr, j2: { ...codeAzur(CORPS.length, etr.length), ...contactAu([[67, 52, 2], [67, 53, 3], [66, 52, 1], [80, 60, 4], [74, 60, 255]]) } });
+  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, 'ta cellule tombe dans 1 pouls', true], [67, 52, 'tombe dans 2 pouls', false]]);
+});
+
+test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, sans pulsion ni chiffre du code', () => {
+  const j2 = { ...codeAzur(CORPS.length, AZUR.length), ...contactAu([[72, 60, 2]]), contactIndices: [[60 * L + 72]], contactForces: [[0.09, 0.12]] };
+  j2.souches[1][3] = -3;
+  const o = { notions: ['morsure'] }, f = feuilleDe(lire({ j2 }), { genre: 'rivale', org: 2, x: 72, y: 60 }, o), t = [...f.vu, ...f.pourquoi];
+  assert.ok(t.includes('Au contact : ta force 12 contre sa tenue 9. Sa cellule tombe.'), t.join(' | '));
+  assert.ok(t.some(l => /Humeur − 3 envers toi/.test(l)), t.join(' | '));
+  assert.ok(!t.some(l => /Voracité|Prudence|\bU\b|prix/.test(l)), t.join(' | '));
+  const sans = feuilleDe(lire({ j2: codeAzur(CORPS.length, AZUR.length) }), { genre: 'rivale', org: 2, x: 72, y: 60 }, o);
+  assert.ok([...sans.vu, ...sans.pourquoi].includes('Pas de contact : pousse jusqu\'à elle pour mordre.'));
+  // les chiffres bruts : à la lentille Besoins seulement
+  const b = feuilleDe(lire({ j2 }), { genre: 'rivale', org: 2, x: 72, y: 60 }, { ...o, besoins: true });
+  assert.ok([...b.vu, ...b.pourquoi].some(l => /Voracité/.test(l)));
+});
+
+test('S1 § 3.3 point 5 : une Poussée laisse une onde sur son trajet pendant un pouls ; l\'Humeur est sur l\'étiquette d\'Azur', () => {
+  const poussees = [[1, 0, 3, 40, 360]];
+  const r = suite({ tic: 300 }, { tic: 301, j2: { poussees }, evenements: [{ type: 'poussee', a1: 1, a2: 3, a3: 40 }] });
+  const [o] = r.modele.ondes;
+  assert.deepEqual([o.x0, o.y0, o.x1, o.y1, o.age], [52, 52, 60, 40, 0]);
+  r.trame(lire({ tic: 360 })); assert.equal(r.modele.ondes.length, 1);
+  r.trame(lire({ tic: 362 })); assert.equal(r.modele.ondes.length, 0);
+  const j2 = codeAzur(CORPS.length, AZUR.length); j2.souches[1][5] = -3;
+  const cam = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(cam, 1400, 966); poserBoite(cam, { cx: 60, cy: 52, rayon: 40 });
+  const etq = h => { const j = codeAzur(CORPS.length, AZUR.length); j.souches[1][5] = h; return sceneLentilles(lire({ j2: j }), {}, cam, { u1: true }).azur.texte; };
+  assert.equal(etq(-3), 'Azur · Humeur − 3'); assert.equal(etq(0), 'Azur');
+});
+
+test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui meurt, l\'Humeur et le jeton', () => {
+  const fantome = new Uint8Array(L * L);
+  fantome[52 * L + 60] = 1; fantome[52 * L + 61] = 1; for (let x = 72; x < 78; x++) fantome[60 * L + x] = 1;
+  const v = lire({ j2: { ...codeAzur(CORPS.length, AZUR.length), fantome, pause: [[1, 2, 1000]], additionFantome: [[23, -8, -1, -2, 12, 8, 3, -3]] } });
+  const m = f => modeleHud({ vue: v, etat: { fantome: f }, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: ['morsure', 'coupe', 'poussee', 'rendre'] }).fantome;
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · jeton bloqué 3 pouls');
+  assert.equal(m({ type: 'pousser', epingle: 3 }).texte.split(' · ')[0], 'Poussée');
+  assert.equal(m({ type: 'rendre', structure: 1 }).texte.split(' · ')[0], 'Rétracter');
+  assert.equal(m({ type: 'couper', x0: 0 }).texte.split(' · ')[0], 'Trancher');
+});
+
+// ---------------------------------------------------------------- § 3.3 point 4, S1-06
+
+const BUDGET = (o = {}) => [12, -14, -2, o.p ?? 58.4, o.pourri ?? 6.2, 0, o.plein ?? 0, 0];
+const enCarmin = (o = {}, l = 1400, h = 966) => {
+  const v = lire({ tic: 600, j2: { ...codeAzur(CORPS.length, AZUR.length) }, bilan: { S: { revenu: 15, entretien: -14, pertes: 0, echanges: -2, surplus: -1 }, P: { revenu: 5, surplus: -1, pertes: -6 } },
+    j3: { objectifActe: [7, 300, 0, 100, 0, 0, 0, 7200], cellulesP: () => [1, 1, 0.1] }, s1: { budget: BUDGET(o) }, coeurs: [{ x: 52, y: 52, tresor: [o.s ?? 40, 7, 0], plafond: [15, 60, 0] }] });
+  const c = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(c, l, h);
+  return modeleHud({ vue: v, etat: {}, camera: c, disposition: disposition(l, h, { j2: true, u1: true, portraitU1: true }), notions: o.notions ?? ['appel', 'poussee', 'deplacerCoeur', 'retenue'], lieuEcran: ecranDuLieu(lireLieu('carmin')) });
+};
+test('S1-06 : une seule grandeur de P, celle du champ 49, au bandeau et au panneau Objectif ; la perte du pouls en clair', () => {
+  const m = enCarmin(), E = m.bandeau.economie;
+  assert.equal(E.stockP, 'P stocké 58'); assert.equal(E.pourri, '− 6 P pourris');
+  assert.equal(m.bandeau.panneau.etape, 'Manque 42 P', '100 − 58');
+  assert.equal(enCarmin({ pourri: 0 }).bandeau.economie.pourri, null);
+  assert.equal(E.addition, 'Revenu + 15 · Entretien − 14\nPertes ± 0 · Échanges − 2');
+  // en portrait aussi, chaque terme a son mot
+  assert.match(enCarmin({}, 369, 905).bandeau.addition, /^Revenu \+ 15 · Dépensé − 16$/);
+  for (const [l, h] of [[1400, 966], [823, 707], [369, 905]]) for (const q of enCarmin({}, l, h).bandeau.acte2.puces) {
+    assert.ok(q.place.x >= 0 && q.place.x + q.place.l <= l && q.place.y >= 0 && q.place.y + q.place.h <= h, `${l} × ${h} : la puce ${q.texte} à x ${q.place.x}`);
+  }
+});
+
+test('S1 § 3.3 point 4 : trésor plein depuis 2 pouls, une ligne dit de le dépenser, par les gestes ouverts seulement ; un trésor au-dessus du plafond dit le Lobe', () => {
+  assert.equal(enCarmin({ plein: 1 }).bandeau.economie.plein, null);
+  assert.equal(enCarmin({ plein: 2 }).bandeau.economie.plein, 'Trésor plein : dépense-le (Poussée, Déplacer le cœur)');
+  assert.equal(enCarmin({ plein: 2, notions: ['appel'] }).bandeau.economie.plein, null);
+  assert.equal(enCarmin({ s: 40 }).bandeau.economie.tresor, 'Trésor 40 / 15 S (+ Lobe)');
+  assert.equal(enCarmin({ s: 12 }).bandeau.economie.tresor, 'Trésor 12 / 15 S');
+});
+
+// ---------------------------------------------------------------- § 3.3 point 10
+
+test('S1-01, § 3.3 point 10 : au clic, « en cours » passe au cran choisi à l\'image qui suit avec « au prochain pouls » ; puis « verrouillé · 4 pouls » ; un refus ramène le cran', () => {
+  const notions = ['cran', 'curiosite', 'garde'], soumis = [];
+  const tb = (cran, verrou) => { const t = new Array(F.TB_LARGEUR).fill(0); t[F.TB_CRAN] = cran; t[F.TB_VERROU] = verrou; return { tableauBord: [t] }; };
+  const ctl = creerControle({ camera: creerCamera({ largeur: 104, hauteur: 104 }), notions, soumettre: c => soumis.push(c) });
+  const v = lire({ tic: 300, j2: tb(1, -1) }); ctl.trame(v); ctl.bouton('pouls');
+  ctl.bouton('cran', 'cran', 2);
+  assert.equal(soumis.length, 1);
+  const rangee = vue => panneauPouls(vue, notions, ctl.etat().reglages).rangees[0], courant = vue => rangee(vue).crans.find(c => c.courant);
+  assert.deepEqual([courant(v).valeur, courant(v).etat, courant(v).effet], [2, 'en cours', 'au prochain pouls']);
+  const w = lire({ tic: 370, j2: tb(2, 600) }); ctl.trame(w);
+  assert.deepEqual([courant(w).valeur, courant(w).effet], [2, 'verrouillé · 4 pouls']);
+  ctl.bouton('cran', 'cran', 0);
+  const x = lire({ tic: 371, j2: tb(2, 600), evenements: [{ type: 'refus', a1: 5, a2: 6 }] }); ctl.trame(x);
+  assert.equal(courant(x).valeur, 2, 'le refus ramène le cran tenu');
+});
+
+// ---------------------------------------------------------------- § 3.3 point 7
+
+test('S1-02, § 3.3 point 7 : un glyphe permanent par site, « 7 sur 10 » puis « mûr »', () => {
+  const site = (x, y, mat, etat) => { const l = new Array(16).fill(0); l[0] = 4; l[F.SG_TYPE] = 3; l[F.SG_X] = x; l[F.SG_Y] = y; l[F.SG_MATURITE] = mat; l[F.SG_ETAT] = etat; return l; };
+  const r = suite({ j3: { sitesOrgane: [site(60, 52, 7, F.ETATS_SITE.germe), site(56, 52, 10, F.ETATS_SITE.mur), site(58, 52, 10, F.ETATS_SITE.actif)] } });
+  assert.deepEqual(r.modele.sites.map(s => [s.x, s.y, s.mur, s.texte]), [[60, 52, false, '7 sur 10'], [56, 52, true, 'mûr']]);
+});
+
+// ---------------------------------------------------------------- § 3.4 et S1-07 les textes
+
+test('S1 § 3.4 : les réécritures retenues', () => {
+  assert.equal(T2.LIGNES_DEPLACER.horsCorps, 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.');
+  assert.equal(T2.LIGNES_ISSUE.dedale.plusDeCoeur, 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.');
+  assert.equal(T1.menaceVigilance(8), 'Le laborantin t\'observe : 8 (au-delà de 6, il agit).');
+  assert.equal(T1.OBJECTIFS_PANNEAU.tenir.but, '1. Trouve le flocon caché (la Curiosité aide).');
+  assert.equal(T1.OBJECTIFS_PANNEAU.tenir.condition, '2. Après la lampe, tiens le flocon riche 0:30.');
+  // la Citerne : la même valeur dans la bulle et sur la carte
+  const carte = T2.EFFETS_VOCATION[F.VOCATIONS_SITE.citerne], bulle = T2.BULLES_ACTE_II.citerne.texte();
+  for (const t of [carte, bulle]) assert.match(t, /P perdu ÷ 2/, t);
+  assert.doesNotMatch(carte + bulle, /× 4|deux fois/);
+});
+
+test('S1 § 3.4 : les étapes de La lampe se cochent', () => {
+  // le flocon caché : une donnée du lieu (ecranDuLieu) ; touché une fois, il reste coché (objectifs.js, E.touche)
+  const lieuEcran = ecranDuLieu(lireLieu('lampe')), sortie = {};
+  assert.equal(lieuEcran.toucher, 6);
+  const p = (tic, tenu) => modeleHud({ vue: lire({ tic, objectif: { id: F.OBJECTIFS.tenir, progres: 0, cible: 1000, fin: 7200, gisement: 3 }, gisements: [{ numero: 6, x: 60, y: 52, reste: 200, resteInitial: 200, tenu }] }), etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: [], lieuEcran }, sortie).bandeau.panneau;
+  assert.equal(p(10, false).but, '1. Trouve le flocon caché (la Curiosité aide).');
+  assert.equal(p(20, true).but, '✓ 1. Flocon caché trouvé.');
+  assert.equal(p(30, false).but, '✓ 1. Flocon caché trouvé.');
+});
+
+test('S1-07 : aucun mot du code dans les textes de l\'écran', () => {
+  const interdits = [/Fin datée/, /lysat/i, /Voracité/, /\bU −/, /Vigilance \d+\/\d+/, /Capillaire de ton corps.*Azur/, /\bronde\b(?! \d sur 4)/];
+  const textes = [];
+  const prendre = (v, n = 0) => { if (typeof v === 'string') textes.push(v); else if (v && typeof v === 'object' && n < 6) for (const [cle, x] of Object.entries(v)) if (cle !== 'id' && cle !== 'lieu') prendre(x, n + 1); };
+  prendre(T1.LIGNES_ACTE_I); prendre(T2.LIGNES_ACTE_II); prendre(T1.OBJECTIFS_PANNEAU); prendre(T2.LIGNES_ISSUE); prendre(T2.EFFETS_VOCATION); prendre(T2.LIGNES_DEPLACER);
+  prendre(T1.feuilleTraiter({})); prendre(T1.feuilleTraiterCartes({})); prendre(T1.feuilleRivale({ u1: true })); prendre(T1.menaceVigilance(8));
+  for (const [k, l] of T1.LIGNES_ACTE_I.entries()) if (typeof l.texte === 'function') textes.push(l.texte({ r80: 10, r60: 5, e2: 2, scalpel: 1800 }));
+  prendre(T.tousLesTextesDeGeste()); prendre(T3.POUR_GAGNER); prendre(T3.RAISONS_FIN); prendre(T2.PANNEAU_STOCK); prendre(T2.feuilleGisement({ epuisement: 4 })); prendre(T2.feuilleGisement({ epuisement: -1 }));
+  assert.ok(textes.length > 100, String(textes.length));
+  for (const t of textes) for (const m of interdits) assert.doesNotMatch(t, m, t);
+});
+
+test('S1-07 : une cellule d\'une souche étrangère ne se lit pas « de ton corps »', () => {
+  const c = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(c, 1400, 966); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
+  const v = lire({ j2: codeAzur(CORPS.length, AZUR.length) }), ec = (x, y) => ({ x: 700 + (x + 0.5 - c.cx) * c.echelle, y: 483 + (y + 0.5 - c.cy) * c.echelle, doigt: false });
+  for (const sortie of [undefined, {}]) {
+    const m = l => modeleHud({ vue: v, etat: { lecture: l }, camera: c, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: [] }, sortie).lecture.lignes[0];
+    assert.match(m(ec(78, 60)), /d'Azur$/); assert.match(m(ec(52, 52)), /de ton corps$/);
+  }
+});
+
+test('S1 § 3.5 : la grammaire U1 dans tous les lieux, Le dédale compris', () => {
+  for (let rang = 0; rang < 6; rang++) assert.equal(reglesPage({ rang }).u1, true, `rang ${rang}`);
+});
