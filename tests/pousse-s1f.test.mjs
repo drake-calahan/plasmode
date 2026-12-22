@@ -3,9 +3,8 @@
 // « absentes : la règle d'avant ») : posée à 1 dans les six lieux de la campagne, elle manque aux journaux gelés du J1 et
 // du J2 (sansS1), qui se rejouent au bit près (§ 4.1). Une partie sauvée avant elle garde la règle sous laquelle elle a
 // été jouée : l'exploration libre.
-// Mutations qui doivent faire échouer un essai : le chargeur pose 1 sans la donnée ; pousseChoisie vaut 1 par défaut (un
-// état relu sans la clé la reçoit de parametres() : il suivrait alors la règle neuve) ; sansS1 garde la donnée ; la donnée
-// posée aussi à une rivale.
+// Mutations qui doivent faire échouer un essai : le chargeur pose 1 sans la donnée ; porteeSeule lit l'absence comme 1 (un état
+// relu sans la clé suivrait la règle neuve) ; sansS1 garde la donnée ; la donnée lue aussi pour une rivale.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -32,15 +31,18 @@ function bras(P, tics) {
   return n;
 }
 
-test('154 a : pousseChoisie est une donnée de lieu — 1 dans les six lieux, posée au joueur seul ; absente, 0 (la règle d\'avant) ; sansS1 l\'ôte ; toute autre valeur est refusée en la nommant', () => {
+test('154 a : pousseChoisie est une donnée de lieu — 1 dans les six lieux, lue pour le joueur seul ; absente, l\'état du lieu ne la porte pas (la règle d\'avant) ; sansS1 l\'ôte ; toute autre valeur est refusée en la nommant', () => {
   for (const nom of LIEUX) {
     const d = lire(nom);
     assert.equal(d.pousseChoisie, 1, `${nom} : la donnée`);
     const M = chargerLieu(d, { graine: 1 });
-    assert.deepEqual(M.organismes.slice(1).map(o => o.P.pousseChoisie), M.organismes.slice(1).map((o, a) => (a === 0 ? 1 : 0)), `${nom} : le joueur seul`);
+    assert.equal(M.etatJ2.lieu.pousseChoisie, 1, nom);
+    assert.deepEqual(M.organismes.slice(1).map(o => porteeSeule(M, o)), M.organismes.slice(1).map((o, a) => (a > 0 ? 2 : d.notions.includes('curiosite') ? 1 : 0)), `${nom} : le joueur seul`);
     const s = sansS1(d);
     assert.equal('pousseChoisie' in s, false, nom);
-    assert.equal(chargerLieu(s, { graine: 1 }).organismes[1].P.pousseChoisie, 0, `${nom} sans la donnée`);
+    const A = chargerLieu(s, { graine: 1 });
+    assert.equal('pousseChoisie' in A.etatJ2.lieu, false, `${nom} : posée seulement si le lieu la donne (l'empreinte d'avant ne bouge pas)`);
+    assert.equal(porteeSeule(A, A.organismes[1]), 2, nom);
   }
   const d = lire('contact');
   for (const v of [0, 1]) assert.equal(verifierLieu({ ...d, pousseChoisie: v }), true, String(v));
@@ -50,7 +52,7 @@ test('154 a : pousseChoisie est une donnée de lieu — 1 dans les six lieux, po
 test('154 l : une partie sauvée avant la règle (état de version 2, Premier contact, tic 1 000) garde l\'exploration libre, même relue sous le lieu d\'aujourd\'hui', () => {
   const octets = new Uint8Array(readFileSync(new URL('./donnees/sauvegarde-j2-contact-v2.plsm', import.meta.url)));
   const P = restaurerPartie(lire('contact'), decoderPartie(octets).etat), M = mondeDe(P), org = M.organismes[1];
-  assert.notEqual(org.P.pousseChoisie, 1, 'l\'état relu ne porte pas la règle');
+  assert.equal('pousseChoisie' in M.etatJ2.lieu, false, 'l\'état relu ne porte pas la règle');
   assert.equal(porteeSeule(M, org), 2, 'partout : la règle sous laquelle la partie a été jouée');
   soumettreJoueur(P, { type: 'rappeler', tout: true });
   assert.ok(bras(P, 900) > 10, 'des bras partent encore seuls dans cette partie-là');
@@ -61,7 +63,7 @@ test('154 l : une partie sauvée sous la règle la garde ; la partie relue est l
   avancerPartie(P, 900);
   const tampon = new ArrayBuffer(tailleEtat(P)); copierEtat(P, tampon);
   const Q = restaurerPartie(lire('lampe'), tampon), M = mondeDe(Q);
-  assert.equal(M.organismes[1].P.pousseChoisie, 1);
+  assert.equal(M.etatJ2.lieu.pousseChoisie, 1);
   assert.equal(porteeSeule(M, M.organismes[1]), 1, 'Curiosité 1');
   assert.equal(bras(P, 600), 0); assert.equal(bras(Q, 600), 0);
   assert.equal(empreintePartie(Q), empreintePartie(P));

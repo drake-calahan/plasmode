@@ -9,6 +9,7 @@ import { avancerPartie, creerPartie, mondeDe, soumettreJoueur } from '../src/jeu
 import { creerMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
+import { porteeSeule } from '../src/logique/pointes.js';
 
 const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url)));
 
@@ -63,9 +64,11 @@ test('bras : à La lampe, le cran de Curiosité décide (0 rien, 1 flocon ou ode
 
 test('bras : la rivale garde son exploration libre, et une scène sans lieu aussi', () => {
   const r = naissancesLibres('contact', { graine: 1, tics: 1200, id: 2 });
-  assert.equal(r.org.P.pousseChoisie, 0);
-  assert.equal(r.M.organismes[1].P.pousseChoisie, 1);
+  // (refondu au lot S1-1f : la règle est une donnée de lieu, lue par porteeSeule ; forme d'avant : P.pousseChoisie 0 pour la
+  // rivale et la scène, 1 pour le joueur du lieu)
+  assert.equal(porteeSeule(r.M, r.org), 2);
+  assert.equal(porteeSeule(r.M, r.M.organismes[1]), 0);
   const monde = creerMonde({ largeur: 40, hauteur: 30, graine: 1 });
   installerRegles(monde, { structures: false });
-  assert.equal(creerCorps(monde, { nom: 'joueur', joueur: true }).P.pousseChoisie, 0);
+  assert.equal(porteeSeule(monde, creerCorps(monde, { nom: 'joueur', joueur: true })), 2);
 });
