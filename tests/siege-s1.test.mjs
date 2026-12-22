@@ -121,23 +121,22 @@ test('S1 : sansS1 ôte aussi le siège sans brèche et la riposte (les journaux 
 
 // ------------------------------------------------------------------------------------------------- § 2.10 la riposte
 
-/** Azur (x 28..32, y 18..22) entre des gisements : 1, à l'ouest, où le joueur a une cellule ; 2, à l'est, libre ; 3, loin, où
- * le joueur a une cellule ; `nourrie` : un gisement 4 sous Azur. */
-function sceneRiposte({ riposte10, nourrie = false, vide = false } = {}) {
+/** Azur (x 28..32, y 18..22) entre des gisements : 1, à l'ouest, où le joueur a une cellule ; 2, à l'est, libre ; 3, loin et pauvre, où
+ * le joueur a une cellule hors du centre (un centre occupé n'est pas un candidat : distanceRivale) ; `nourrie` : un gisement 4 sous Azur. */
+function sceneRiposte({ riposte10, nourrie = false } = {}) {
   const monde = creerMonde({ largeur: 90, hauteur: 40, graine: 1, notions: ['appel'] });
   installerRegles(monde, { structures: false });
   const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' }), L = monde.L;
   azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
+  for (let i = 0; i < monde.N; i++) azur.revele[i] = 1;   // (avant les gisements : ils lui sont révélés à leur pose)
   poserGisement(monde, { k: 0, x: 18, y: 20, rayon: 2, quantite: 600, richesse: 1.5 });
   poserGisement(monde, { k: 0, x: 42, y: 20, rayon: 2, quantite: 600, richesse: 1.5 });
-  poserGisement(monde, { k: 0, x: 82, y: 6, rayon: 1, quantite: 20, richesse: 1.5 });
+  poserGisement(monde, { k: 0, x: 56, y: 6, rayon: 1, quantite: 0.5, richesse: 1.5 });
   if (nourrie) poserGisement(monde, { k: 0, x: 30, y: 20, rayon: 1, quantite: 600, richesse: 1.5 });
   for (let y = 18; y <= 22; y++) for (let x = 28; x <= 32; x++) naitre(monde, azur, y * L + x, 1);
   for (let y = 18; y <= 22; y++) for (let x = 10; x <= 16; x++) naitre(monde, joueur, y * L + x, 1);
-  naitre(monde, joueur, 6 * L + 82, 1);
+  naitre(monde, joueur, 6 * L + 57, 1);
   placerCoeur(monde, azur, 20 * L + 30); placerCoeur(monde, joueur, 20 * L + 12);
-  for (let i = 0; i < monde.N; i++) azur.revele[i] = 1;
-  if (vide) for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === 1 && monde.proprio[i] !== 1) monde.reserve[0][i] = 0;
   installerLieu(monde, { nom: 'contact', fin: 7200, objectif: OBJECTIF('sansBreche') });
   if (riposte10 !== undefined) monde.etatJ2.lieu.riposte10 = riposte10;
   monde.tic = 4;
@@ -163,7 +162,7 @@ test('S1 § 2.10 : la riposte — pendant le siège, U × 2 sur les seuls Appels
       assert.equal(avec[a].U, c.U, `${cle(c)} (${c.x}, ${c.y}) : inchangé`);
     }
   }
-  assert.ok(doubles >= 1 && negatives >= 1 && libres >= 2, JSON.stringify({ doubles, negatives, libres, sans: sans.slice(0, 4) }));
+  assert.ok(doubles >= 1 && negatives >= 1 && libres >= 2, JSON.stringify({ doubles, negatives, libres, sans }));
   assert.ok(sans.some(c => c.genre === G.appelGisement && c.cible === 2 && c.U > 0), 'le témoin : le gisement libre, U > 0, inchangé');
   // hors siège : Azur a une cellule sur un gisement nourri, la donnée ne change rien
   assert.deepEqual(lire(sceneRiposte({ riposte10: 20, nourrie: true })), lire(sceneRiposte({ nourrie: true })), 'hors siège');
@@ -176,7 +175,7 @@ test('S1-13 : siège sans brèche et riposte — mêmes événements et même em
     const l = lireLieu('contact'); l.riposte10 = 20; l.objectif.siege = 'sansBreche';
     const m = chargerLieu(l, { graine: 1 });
     // le siège dès le départ : la réserve sous Azur vidée, et une goutte du joueur sur un gisement qu'Azur peut viser
-    for (let i = 0; i < m.N; i++) if (m.gisement[i] === 3) m.reserve[0][i] = 0;
+    for (let i = 0; i < m.N; i++) if (m.gisement[i] !== 0 && m.gisement[i] === m.gisement[57 * m.L + 92]) m.reserve[0][i] = 0;
     m.sensRotation = sens; m.decalageRotation = decalage;
     return m;
   });
