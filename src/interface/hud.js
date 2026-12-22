@@ -24,7 +24,7 @@ import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, CRAN_EN_COURS, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
-  titreScalpelPossible, ETAPE_CACHE_TROUVE, nomSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
+  titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
@@ -564,7 +564,7 @@ export function marqueurMenace(vue, datees = AUCUNE) {
     // (sprint S1, lot S1-1d, § 2.11, voie a de 13 bis : la cible se choisit à l'annonce, et sans cible il n'y a pas de coup)
     // l'heure où il est possible, arrondie à la seconde, sans décompte. Avant : « Scalpel dans 5:59 » dès le tic 0
     const t = titreScalpelPossible(Math.round(a.effet / 10) * 10);
-    return { genre: 'scalpel', texte: t, mot: `${SIGNE_SCALPEL} ${MOT_MENACE}`, titre: t, ligne: LIGNE_SCALPEL_PREVU, reste: 0, prevue: true };
+    return { genre: 'scalpel', texte: t, mot: `${SIGNE_SCALPEL} ${MOT_MENACE}`, titre: t, ligne: LIGNE_SCALPEL_PREVU, reste: 0, prevue: true, court: scalpelCourt(Math.round(a.effet / 10) * 10) };
   }
   // (lot I4, § 5.1 de la partie 5) le raid d'une rivale (épingle de genre 10, champ 24) : « Raid · 0:18 » jusqu'à son
   // effet, puis « Raid en cours » tant que l'épingle reste ; après le Scalpel, la Lampe et les menaces datées, avant la Vigilance
@@ -583,7 +583,7 @@ export function marqueurMenace(vue, datees = AUCUNE) {
   }
   if (!(o.vigilance > 0)) return null;
   const t = menaceVigilance(o.vigilance);
-  return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0 };
+  return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0, court: vigilanceCourte(o.vigilance) };
 }
 const travailMenace = {}, travailObjectif = {}, travailRaid = {};
 // (lot V1, décision 148 b) la merci la plus proche de sa fin d'un cœur d'une rivale envers le joueur, en panneau Menace (la
@@ -2576,7 +2576,7 @@ export const STYLE = `
 .hud button { pointer-events: auto; font: inherit; font-size: var(--t, 14px); color: inherit; background: rgba(22, 19, 14, 0.74); border: 1px solid rgba(236, 229, 208, 0.32); border-radius: 8px; padding: 0; margin: 0; touch-action: manipulation; cursor: pointer; }
 /* (lot S1-1d ; WCAG 2.4.7) le bouton atteint au clavier se voit */
 .hud button:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
-.hud .addition { text-align: left; padding: 0 10px; white-space: nowrap; border-radius: 0 0 8px 0; }
+.hud .addition { text-align: left; padding: 0 10px; white-space: pre-line; line-height: calc(17px * var(--e, 1)); border-radius: 0 0 8px 0; }
 .hud .etage2 { padding: 3px 10px; overflow: hidden; }
 .hud .etage2 .ligne { display: block; white-space: nowrap; }
 .hud .objectif-j2 { padding: 3px 6px; }

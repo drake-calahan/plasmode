@@ -127,8 +127,8 @@ export const manqueP = (p, lettre) => `Manque ${p} ${lettre}`;
 export const GESTES_TRESOR = Object.freeze(['Poussée', 'Exprimer', 'Déplacer le cœur']);
 /** Un trésor au-dessus du plafond de son cœur : le Lobe gras garde le reste. */
 export const LOBE_EN_PLUS = ' (+ Lobe)';
-/** L'addition du portrait à deux nutriments : ce qui rentre, ce qui part. */
-export const additionPortrait = (revenu, depense) => `Revenu ${avecSigne(revenu)} · Dépensé ${avecSigne(depense)}`;
+/** L'addition du portrait à deux nutriments : ce qui rentre, ce qui part, sur deux lignes (une seule sortait de sa case). */
+export const additionPortrait = (revenu, depense) => `Revenu ${avecSigne(revenu)}\nDépensé ${avecSigne(depense)}`;
 const avecSigne = x => (x > 0 ? `+ ${x}` : x < 0 ? `${N} ${-x}` : '± 0');
 
 /** (§ 3.3, point 10) Le réglage : le choix que le prochain pouls prendra, puis son verrou. */

@@ -125,6 +125,9 @@ export const LIGNE_SCALPEL = 'Il coupera le chemin où passe le plus.';
 // tronc à viser, il n'a pas lieu. Avant : « Scalpel dans 5:59 », un décompte lu dans les données du lieu, et « Il coupera ton
 // chemin le plus passant. Un second chemin autour de la pierre te garde relié. »)
 export const titreScalpelPossible = tics => `Scalpel possible à ${duree(tics)}`;
+// (S1-1d, S1-05) les formes courtes du marqueur du portrait (deux lignes de 90 px)
+export const scalpelCourt = tics => `Scalpel dès ${duree(tics)}`;
+export const vigilanceCourte = (v, plafond = 6) => `Observé : ${Math.round(v)}, agit dès ${plafond + 1}`;
 export const LIGNE_SCALPEL_PREVU = 'S\'il trouve un pont ou un tronc. Un second chemin te garde relié.';
 export const LIGNE_LAMPE = 'Elle brûlera le flocon marqué.';
 export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';

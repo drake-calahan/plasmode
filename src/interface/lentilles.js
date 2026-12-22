@@ -424,7 +424,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, carnet = null } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -551,7 +551,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   if (u1 === true) {
     const M = (sortie.menaces ??= []);
     tronquer(M, menacesDans(vue, camera, echelle, t.menaces, M, observateurDe(vue, t.observateur), p));
-    prioritesDans(sortie, t, echelle);
+    prioritesDans(sortie, t, echelle, carnet);
   } else if (sortie.menaces !== undefined) { tronquer(sortie.menaces, 0); sortie.nFortes = 0; }
   return sortie;
 }
@@ -604,12 +604,16 @@ function cederChiffres(E, F, n, B, pas) {
 // L'ordre de priorité sur la scène `s` (sous u1) : les menaces (plaque et cercle) d'abord ; puis l'étiquette de l'objectif,
 // celle du cœur (la flèche de faim), celle d'Azur, chacune devant les plus fortes déjà posées ; puis les chiffres de la
 // lentille. Les puces (DOM) viennent après la scène : cederAuxPuces.
-function prioritesDans(s, t, echelle) {
+function prioritesDans(s, t, echelle, carnet) {
   const F = t.fortes, pas = Math.round(PAS_EVITER * (echelle > 1 ? echelle : 1)) | 0, M = s.menaces;
   let n = 0;
   for (let k = 0; k < M.length; k++) F[n++] = M[k].zone;
   const o = s.objectif;
-  if (o !== null) { const E = o.etiquette; if (ecarter(E, F, n, AUCUNE_BOITE, pas)) F[n++] = E; else E.cachee = true; }
+  if (o !== null) {
+    // (S1-1d, § 3.5) son étiquette ne se pose pas sous la ligne du carnet montrée : elle passe au-dessus de son anneau
+    const E = o.etiquette; if (carnet !== null && coupeBoite(E, carnet)) E.y = o.y - (E.y - o.y);
+    if (ecarter(E, F, n, AUCUNE_BOITE, pas)) F[n++] = E; else E.cachee = true;
+  }
   const f = s.fleche;
   if (f !== null && f.texte !== '') {
     if (ecarter(f, F, n, AUCUNE_BOITE, pas)) F[n++] = f;
@@ -1211,7 +1215,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, echelle: 1, u1: false, azur: null };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -1274,9 +1278,50 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false };
   const versEcranRess = (x, y) => { const q = { x: 0, y: 0 }; centreDans(cameraRess, x, y, q); return q; };
 
+  // (S1-1d) ces trois-là hors de dessiner : V8 a un budget d'intégration par fonction, et dessiner, plus longue d'eux, le dépassait
+  // (108 octets par redessin sans rien de neuf à l'écran, contre 44 ; J1-21, tests/ecran-allocations.test.mjs)
+  function poserLeRessenti(s, ressenti, couches, camera, bandeau) {
+    const F = etiquettesScene(s, eviterRess), pas = Math.round(PAS_EVITER * echelleToile);
+    optionsRess.echelle = echelleToile; optionsRess.fortes = F; optionsRess.nFortes = F.length - (s.etiquettes ? s.etiquettes.posees.length : 0) - s.tombe.length;
+    optionsRess.bandeau = bandeau; optionsRess.sansTombe = couches !== null && couches.solidite !== null && couches.solidite.niveau === 'complete';
+    cameraRess = camera;
+    s.ressenti = placerRessenti(ressenti, camera, versEcranRess, optionsRess);
+    // sous u1, elles rejoignent les fortes de la scène : un chiffre qui s'écarte ensuite d'une puce ne se pose pas dessus
+    const R = s.ressenti.etiquettes;
+    if (s.u1 === true) { for (let k = 0; k < R.length; k++) s.fortes[s.nFortes++] = R[k]; tronquer(s.fortes, s.nFortes); }
+    if (s.etiquettes) cederChiffres(s.etiquettes, R, R.length, AUCUNE_BOITE, pas);
+  }
+  function tracerAttendus(attendus) {
+    for (let k = 0; k < attendus.length; k++) {
+      const a = attendus[k], leve = a.genre === 'lever', r = RAYON_EPINGLE + (a.genre === 'dabord' ? 6 : 1);
+      for (let q = 0; q < 2; q++) {
+        ctx.strokeStyle = q === 0 ? COULEURS.fond : a.genre === 'dabord' ? COULEUR_OBJECTIF : COULEURS.epingle; ctx.lineWidth = q === 0 ? 5 : 2.5;
+        ctx.setLineDash(q === 1 && a.genre === 'appel' ? TIRETS_ATTENTE : PLEIN);
+        ctx.beginPath();
+        if (leve) { ctx.moveTo(a.x - r, a.y - r); ctx.lineTo(a.x + r, a.y + r); } else ctx.arc(a.x, a.y, r, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash(PLEIN);
+  }
+  function tracerRuban(r, largeur) {
+    // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel »
+    const coupe = r.texte === TEXTE_COUPE;
+    if (coupe) {
+      ctx.strokeStyle = COULEURS.fond; ctx.lineWidth = 6; ctx.setLineDash(PLEIN);
+      ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
+    }
+    ctx.strokeStyle = coupe ? COULEURS.coupe : r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = coupe ? 2.5 : 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
+    ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
+    ctx.setLineDash(PLEIN);
+    // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
+    const l = mesurer(r.texte), m = 4;
+    texte(r.texte, placer(Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l));
+  }
+
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null, ressenti = null, eviterRessenti = eviter } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null, ressenti = null, eviterRessenti = eviter, carnet = null } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1284,7 +1329,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet;
     const s = scene(vue, etat, camera, optionsScene);
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
     // (lot V1, joueur neuf, m3) les étiquettes « tombe » se cachent sous les étiquettes de la scène, et la scène les porte
@@ -1299,17 +1344,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     s.cicatrices = couches !== null ? couches.cicatrices : AUCUNE_PLACE;
     // (S1-1d, § 3.3) le ressenti (ressenti.js) : posé après la scène, devant ses étiquettes fortes, celles de la Solidité et
     // le bandeau ; les chiffres de la lentille lui cèdent, et les puces l'évitent (etiquettesScene)
-    if (ressenti !== null) {
-      const F = etiquettesScene(s, eviterRess), pas = Math.round(PAS_EVITER * echelleToile);
-      optionsRess.echelle = echelleToile; optionsRess.fortes = F; optionsRess.nFortes = F.length - (s.etiquettes ? s.etiquettes.posees.length : 0) - s.tombe.length;
-      optionsRess.bandeau = eviterRessenti; optionsRess.sansTombe = couches !== null && couches.solidite !== null && couches.solidite.niveau === 'complete';
-      cameraRess = camera;
-      s.ressenti = placerRessenti(ressenti, camera, versEcranRess, optionsRess);
-      // sous u1, elles rejoignent les fortes de la scène : un chiffre qui s'écarte ensuite d'une puce ne se pose pas dessus
-      const R = s.ressenti.etiquettes;
-      if (s.u1 === true) { for (let k = 0; k < R.length; k++) s.fortes[s.nFortes++] = R[k]; tronquer(s.fortes, s.nFortes); }
-      if (s.etiquettes) cederChiffres(s.etiquettes, R, R.length, AUCUNE_BOITE, pas);
-    }
+    if (ressenti !== null) poserLeRessenti(s, ressenti, couches, camera, eviterRessenti);
     if (typeof avantTrace === 'function') cederAuxPuces(s, avantTrace(s));
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1370,17 +1405,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.setLineDash(PLEIN);
     // (S1-1d, S1-01) l'ordre qui attend le tic : l'Appel, un anneau en tirets à sa cible ; « d'abord », un anneau doré autour de
     // l'épingle ; lever, l'épingle barrée ; chacun sur un liseré noir
-    for (let k = 0; k < s.attendus.length; k++) {
-      const a = s.attendus[k], leve = a.genre === 'lever', r = RAYON_EPINGLE + (a.genre === 'dabord' ? 6 : 1);
-      for (let q = 0; q < 2; q++) {
-        ctx.strokeStyle = q === 0 ? COULEURS.fond : a.genre === 'dabord' ? COULEUR_OBJECTIF : COULEURS.epingle; ctx.lineWidth = q === 0 ? 5 : 2.5;
-        ctx.setLineDash(q === 1 && a.genre === 'appel' ? TIRETS_ATTENTE : PLEIN);
-        ctx.beginPath();
-        if (leve) { ctx.moveTo(a.x - r, a.y - r); ctx.lineTo(a.x + r, a.y + r); } else ctx.arc(a.x, a.y, r, 0, 2 * Math.PI);
-        ctx.stroke();
-      }
-    }
-    ctx.setLineDash(PLEIN);
+    if (s.attendus.length > 0) tracerAttendus(s.attendus);
     // la flèche du cœur affamé, toujours
     if (s.fleche && !s.fleche.trait) { if (s.fleche.texte !== '') texte(s.fleche.texte, placer(s.fleche.x, s.fleche.y, s.fleche.l)); }
     else if (s.fleche) {
@@ -1396,21 +1421,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       else if (f.texte !== '') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d, U1-12) cachée par une plus forte
     }
     // le ruban « Appel »
-    if (s.ruban) {
-      const r = s.ruban;
-      // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel »
-      const coupe = r.texte === TEXTE_COUPE;
-      if (coupe) {
-        ctx.strokeStyle = COULEURS.fond; ctx.lineWidth = 6; ctx.setLineDash(PLEIN);
-        ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
-      }
-      ctx.strokeStyle = coupe ? COULEURS.coupe : r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = coupe ? 2.5 : 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
-      ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
-      ctx.setLineDash(PLEIN);
-      // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
-      const l = mesurer(r.texte), m = 4;
-      texte(r.texte, placer(Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l));
-    }
+    if (s.ruban) tracerRuban(s.ruban, largeur);
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)

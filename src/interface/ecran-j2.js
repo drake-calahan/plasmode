@@ -192,7 +192,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // lieu qu'il ouvre, sur une carte pleine que [Fermer] referme
   const carnetPage = bouton('action', 'carnet', hud, CARNET_ACTE_II.bouton, () => ouvrirPage(fermerPage));
   carnetPage.setAttribute('data-role', 'carnet-page');
-  carnetPage.style.cssText = 'position:absolute;pointer-events:auto;min-height:48px;font-size:14px;line-height:16px;white-space:pre-line;padding:4px 8px';
+  carnetPage.style.cssText = 'position:absolute;pointer-events:auto;min-height:48px;font-size:var(--t, 14px);line-height:calc(16px * var(--e, 1));white-space:pre-line;padding:2px';
   const pageCarnet = creer('div', 'cartePleine', 'page-carnet', hud);
   const etatCarnet = { rang: -1, page: null, lue: false, cle: '' };
   for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide, carnetPage, pageCarnet]) e.hidden = true;
@@ -230,6 +230,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (lot U1a, U1-2) dans la disposition u1, l'objectif est à gauche : le bouton passe sous la colonne de droite
     const o = d.u1 ? P.alterne : P.objectif;
     placeCarnet.x = o.x + o.l - 112; placeCarnet.y = o.y + o.h + 28; placeCarnet.l = 112; placeCarnet.h = 48;
+    // (S1-1d, S1-05) sous u1, l'Économie et l'Objectif grandissent avec leurs lignes et le couvraient : un bouton de coin
+    // de plus, au-dessus de Pouls au paysage, entre Lame et Zoom au portrait
+    if (d.panneaux && P.lame && P.moins) {
+      const b = P.pouls.l;
+      if (d.portrait) { placeCarnet.x = P.lame.x + b + 4; placeCarnet.l = Math.min(112, P.moins.x - placeCarnet.x - 4); placeCarnet.y = P.lame.y; placeCarnet.h = b; }
+      else { placeCarnet.x = P.pouls.x; placeCarnet.l = b; placeCarnet.y = P.pouls.y - b; placeCarnet.h = b; }
+    }
     placer(carnetPage, placeCarnet);
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
     if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', d.portrait ? 'portrait' : 'paysage'); }
@@ -409,7 +416,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const P = d.places, o = duHud.objectif;
     if (!P.menace || !P.objectif || !o) return;
     const h = o.offsetHeight, bas = Number.isFinite(h) && h > 0 ? P.objectif.y + h + Math.round(ECART_MENACE * d.e) : 0;
-    const y = Math.round(bas > P.menace.y ? bas : P.menace.y) | 0;
+    // (S1-1d, S1-05) au portrait, elle est à côté de l'Objectif : elle garde sa place
+    const y = Math.round(bas > P.menace.y && !d.portrait ? bas : P.menace.y) | 0;
     if (menace.hautHud !== y) { menace.style.top = px(y); menace.hautHud = y; }
   }
   function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
@@ -425,7 +433,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       sousObjectif();
     } else if (m.menace) {
       if (menaceMot.parentNode === menace) menace.texteJ2 = undefined;
-      texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre);
+      texte(menace, m.menace.court ?? m.menace.texte); attribut(menace, 'data-genre', m.menace.genre);
     }
     // Pouls et Lame
     const B = m.boutons ?? BOUTONS_AUCUN;

@@ -32,7 +32,9 @@ test('S1-05 : [Carnet] est dans la fenêtre et ne couvre ni un panneau (à sa ha
     const b = role(p.document.body, 'carnet-page'), c = boite(b), P = p.d.places;
     assert.ok(visible(b));
     assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.l <= l && c.y + c.h <= h, `${l} : ${JSON.stringify(c)}`);
-    assert.ok(c.l >= 76 && c.h >= 48, `une cible de 48 px, « page neuve » tient (${c.l} × ${c.h})`);
+    // (premier jet : « ≥ 76 » de large, « page neuve » sur une ligne ; la seule place libre du paysage est un bouton de coin de
+    // 56 px, où « page neuve » passe sur deux lignes ; le relevé du navigateur juge les textes coupés)
+    assert.ok(c.l >= 48 && c.h >= 48, `une cible de 48 px (${c.l} × ${c.h})`);
     // l'Économie et l'Objectif grandissent avec leurs lignes : 90 px × e de plus que leur place (relevé du banc)
     const e = p.d.e, grand = r => ({ ...r, h: r.h + 90 * e });
     for (const [nom, r] of [['economie', P.economie && grand(P.economie)], ['objectif', grand(P.objectif)], ['menace', P.menace], ['carnet', P.carnet], ['feuille', P.feuille], ['legende', P.legende],

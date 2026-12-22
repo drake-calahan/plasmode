@@ -607,7 +607,8 @@ async function demarrer() {
     entreeLentilles.eviterRessenti.length = 0;
     for (const p of entreeLentilles.eviter) entreeLentilles.eviterRessenti.push(p);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
-    if (ligne && d.places.carnet) entreeLentilles.eviterRessenti.push(d.places.carnet);
+    entreeLentilles.carnet = ligne && d.places.carnet ? d.places.carnet : null;   // l'étiquette de l'objectif la cède aussi
+    if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = rencontres ? rencontres.bulle() : null;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
@@ -640,7 +641,7 @@ async function demarrer() {
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [] }, sortieHud = {};
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null }, sortieHud = {};
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
