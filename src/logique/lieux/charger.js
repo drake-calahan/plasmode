@@ -452,6 +452,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // (décision 6 du jalon 3, voie a de la décision 58) ; un lieu qui le porte encore est refusé, pour qu'il ne se joue pas en silence à un autre plafond
   if (d.plafondActeI !== undefined) throw new RangeError('lieu : plafondActeI est retiré (décisions 6 et 58 du jalon 3 : le plafond de l\'acte I est PLAFONDS[1])');
   const org = creerCorps(monde, { nom: 'joueur', joueur: true });
+  // (pousser seul : le corps du joueur n'envoie pas de bras que sa Curiosité ne permet pas ; pointes.js, porteeSeule)
+  org.P.pousseChoisie = 1;
   // la curiosité de départ, et le contrôle de stabilité au cran le plus fort que le lieu permet
   const curiosite = d.curiositeDepart ?? 1;
   if (!REGLAGES.curiosite.includes(curiosite)) throw new RangeError(`lieu : curiositeDepart ${curiosite}`);

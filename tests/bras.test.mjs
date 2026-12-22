@@ -1,4 +1,4 @@
-// « Des bras partent sans que je le demande » (retour d'un joueur sur Premier contact, 22/12 ; docs/v2/modele.md, § 3.4,
+// « Des bras partent sans que je le demande » (retour d'un joueur sur Premier contact, 22/12 ; docs/v2/modele.md, § 3.2,
 // « Pousser seul ») : dans un lieu de la campagne, une pointe non dirigée du joueur ne pousse pas où elle veut. Sans la
 // notion de Curiosité, elle ne pousse que sur un flocon qu'elle touche ; avec elle, son cran décide : 0 rien, 1 un
 // flocon ou son odeur, 2 partout. Les rivales et les scènes d'essai gardent l'exploration libre.
@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { avancerPartie, creerPartie, mondeDe, soumettreJoueur } from '../src/jeu/partie.js';
 import { creerMonde } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 
 const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url)));
@@ -65,5 +66,6 @@ test('bras : la rivale garde son exploration libre, et une scène sans lieu auss
   assert.equal(r.org.P.pousseChoisie, 0);
   assert.equal(r.M.organismes[1].P.pousseChoisie, 1);
   const monde = creerMonde({ largeur: 40, hauteur: 30, graine: 1 });
+  installerRegles(monde, { structures: false });
   assert.equal(creerCorps(monde, { nom: 'joueur', joueur: true }).P.pousseChoisie, 0);
 });
