@@ -89,6 +89,16 @@ test('S1 § 2.9 : le siège sans brèche demande des pas de suite sans flocon �
   assert.deepEqual(mercisDe(monde), [[101, 2, 1]], 'six nouveaux pas de suite');
 });
 
+test('S1 § 2.9 : le siège sans brèche ne compte que pour le joueur — une troisième souche, présente, n\'a ni compte ni merci sur Azur assiégée (mutation B3)', () => {
+  const s = scene('sansBreche'), t = creerCorps(s.monde, { nom: 'tiers', surcharges: { gExploratrice: 0 } });
+  t.etatJ2.souche = 3;
+  for (let y = 5; y <= 9; y++) for (let x = 24; x <= 27; x++) { const i = s.ix(x, y); naitre(s.monde, t, i, 1); s.monde.phi[0][i] = 0.5; s.monde.provision[0][i] = 0.2; }
+  placerCoeur(s.monde, t, s.ix(25, 7));
+  for (let p = 0; p < 6; p++) { t.livre.fill(0); pasMuet(s, 1 + 10 * p); }
+  assert.deepEqual(mercisDe(s.monde), [[51, 2, 1]]);
+  assert.deepEqual(s.monde.etatJ2.mercis.filter(l => l.org !== 0).map(l => [l.org, l.attaquant]), [[2, 1]]);
+});
+
 test('S1 § 2.9 : l\'estimateur de l\'expert lit la même règle — Azur assiégée à ses yeux vaut m = 6 sans la brèche ; sous « breche », rien', () => {
   const valeur = siege => { const s = scene(siege); return estimerAvancement(s.monde.etat.lieu, s.monde, null, 1); };
   assert.ok(Math.abs(valeur('sansBreche') - 0.6) < 1e-9, `sansBreche : ${valeur('sansBreche')}`);
