@@ -164,8 +164,8 @@ export const TEXTES_REFUS = gele({
   // (lot I4) les raisons des échanges (partie 2 § 3, RAISONS de commandes.js) : Troc, Pacte, Fusion, trésor insuffisant
   21: 'y changé', 22: 'Troc refusé', 23: 'pas de contact', 24: 'Humeur insuffisante', 25: 'pas de proposition',
   26: 'fusion impossible', 27: 'fusion déjà faite', 28: 'Pacte en cours', 32: 'trésor insuffisant',
-  // (sprint S1, lot S1-1b, § 3.3) l'ordre qui ne convient pas à sa cible : ce qui s'est passé, et comment réparer
-  34: 'Tenir ne se pose pas là. Vise ton corps, ou un flocon que tu touches déjà.',
+  // (sprint S1, lot S1-1b, § 3.3) l'ordre qui ne convient pas à sa cible : où il se pose
+  34: 'Tenir vise ton corps ou ton flocon',
 });
 /** « Refus prévu : site pas mûr » (une raison sans texte : « refusé »). */
 export const refusPrevu = raison => `Refus prévu : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
