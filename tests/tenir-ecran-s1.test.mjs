@@ -136,7 +136,8 @@ test('S1 § 3.2 et 151 f : le refus 34 est annoncé au joueur en mots — ce qui
 
 // (capture tenir-823-05-refus, lot S1-1b) la ligne du refus est seule sous le bandeau, entre l'Objectif et l'économie : à
 // 823 × 707 il reste 316 px entre les deux panneaux, soit 42 caractères de 16 px (7,45 px par caractère, mesuré sur la
-// capture : 82 caractères allaient de 107 à 718 px, sur les deux panneaux).
+// capture : 82 caractères allaient de 107 à 718 px, sur les deux panneaux). La ligne est centrée sur l'écran, pas entre les
+// panneaux : à 42 caractères elle mord de 14 px sur la marge vide de l'Objectif, sans toucher à son texte.
 test('S1 § 3.3 : une annonce de refus tient entre les deux panneaux du haut à 823 × 707 — 42 caractères au plus, raison 34 comprise', () => {
   for (const [nom, raison] of Object.entries(RAISONS)) {
     const texte = annonceRefus(raison);
