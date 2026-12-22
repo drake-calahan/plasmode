@@ -11,6 +11,8 @@ import { creerEcranJ2, placeRefus } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { scene } from '../src/interface/lentilles.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerControle } from '../src/interface/controle.js';
 import { trameEveil, goutte } from './aides/eveil-trame.mjs';
 import { ecranDuLieu } from '../src/jeu/page.js';
 import { BULLES_ACTE_II } from '../src/interface/textes/acte2.js';
@@ -167,5 +169,119 @@ test('S1 § 3.2, § 3.5 : à l\'Éveil aussi, dont les places sont celles du J1,
     const e = role(document.body, 'refus'), b = { ...boite(e), h: 44 * d.e };
     assert.ok(b.x >= 0 && b.x + b.l <= l && b.l >= 300, JSON.stringify(b));
     for (const k of ['objectif', 'economie']) if (d.places[k]) assert.ok(!coupent(b, d.places[k]), `${l} : ${k}`);
+  }
+});
+
+// ---------------------------------------------------------------- corrections après la contre-épreuve (contre-s1-1d.md, D1 et D2)
+// Le banc n'ouvrait jamais le panneau Pouls : à 369 × 905 et à l'acte II, la rangée Garde finissait à y 925 et les textes des
+// crans, plus hauts que 56 px, s'écrivaient les uns sur les autres ; au portrait, aucun mot ne disait le cran en cours ni son
+// verrou. La mesure vraie est au navigateur (`verifier-ecran --fenetre` ouvre désormais ce panneau) ; ici, un texte s'estime à
+// 7 px par signe (14 px) ou 8 px (16 px), coupé aux espaces.
+const REGLAGES = ['cran', 'curiosite', 'garde'];
+const tableau = ({ cran = 1, curiosite = 1, garde = 0.6, verrou = -1 } = {}) => {
+  const t = new Array(F.TB_LARGEUR).fill(0);
+  t[F.TB_CRAN] = cran; t[F.TB_CURIOSITE] = curiosite; t[F.TB_PHI_COEUR] = garde; t[F.TB_VERROU] = verrou;
+  for (let k = 0; k < 3; k++) { t[F.TB_APERCU_CRAN + k] = 3.1 + 14.8 * k; t[F.TB_APERCU_CURIOSITE + k] = 12.6; t[F.TB_APERCU_EXPLORATRICES + k] = 12 + k; t[F.TB_APERCU_GARDE + k] = 10.4; }
+  return { tableauBord: [t] };
+};
+const lignesDe = (t, l, signe) => { let n = 1, x = 0; for (const mot of t.split(' ')) { const w = mot.length * signe; if (x > 0 && x + signe + w > l) { n++; x = w; } else x += (x > 0 ? signe : 0) + w; } return n; };
+// la hauteur que demande un cran, ses enfants l'un sous l'autre (« en cours », posé dans le coin, à part)
+const demande = (b, e) => b.children.filter(c => c.className !== 'etat').reduce((h, c) => h + (c.className === 'nom' ? 18 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 16, 8) : 15 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 16, 7)), 6) * e;
+// la page d'un lieu, son panneau Pouls ouvert ; image(o) : une trame (tableau de bord `o`), puis l'image qui suit
+function panneauOuvert(l, h, portraitU1, notions = REGLAGES) {
+  const document = creerDocument(), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }), soumis = [];
+  const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c) });
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(l, h, { u1: true, portraitU1 }); const d = ecran.disposer(l, h, { u1: true, portraitU1, rang: portraitU1 ? DEDALE : 1 });
+  redimensionner(camera, l, h, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 48 });
+  const p = { document, controle, soumis, d, tic: 299, vue: null,
+    image(o, { menaces = [], ligne = null, evenements } = {}) {
+      p.tic += o === undefined ? 0 : 1;
+      if (o !== undefined) { p.vue = monde({ tic: p.tic, j2: tableau(o), ...(evenements ? { evenements } : {}) }); controle.trame(p.vue); }
+      p.m = modeleHud({ vue: p.vue, etat: controle.etat(), camera, disposition: d, notions, menaces, ligne, lieuEcran: ecranDuLieu(lieu('detour')) });
+      hud.image(p.m); ecran.image(p.m, p.vue, camera, controle.etat(), {});
+      return p;
+    },
+    crans: () => role(document.body, 'crans').children.filter(b => b.getAttribute('data-parametre')),
+    texte: () => role(document.body, 'crans').textContent,
+    panneau: () => boite(role(document.body, 'panneau-pouls')),
+  };
+  p.image({}); assert.equal(controle.bouton('pouls'), true);
+  return p.image();
+}
+const COINS = ['lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'carnetPage', 'objectif', 'menace', 'economie'];
+
+test('contre-s1-1d D1 : le panneau Pouls ouvert, ses neuf crans sont dans la fenêtre, d\'au moins 48 px, chacun tient son texte, sans se couvrir ni couvrir un bouton ou un panneau ; aux trois tailles, actes I et II, avec et sans verrou', () => {
+  for (const [l, h] of TAILLES) for (const portraitU1 of [false, true]) for (const verrou of [-1, 540]) {
+    const p = panneauOuvert(l, h, portraitU1).image({ verrou }), ou = `${l} × ${h}, acte ${portraitU1 ? 'II' : 'I'}, verrou ${verrou}`, C = p.crans(), P = p.panneau();
+    assert.equal(C.length, 9, ou);
+    C.forEach((b, k) => {
+      const c = boite(b), nom = `${ou} : ${b.getAttribute('data-parametre')} ${b.getAttribute('data-valeur')} ${JSON.stringify(c)}`;
+      assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.l <= l && c.y + c.h <= h, `${nom} hors de la fenêtre`);
+      assert.ok(c.y >= P.y && c.y + c.h <= P.y + P.h && c.h >= 48, `${nom} hors du panneau ${JSON.stringify(P)}`);
+      assert.ok(demande(b, p.d.e) <= c.h, `${nom} : « ${b.textContent} » demande ${demande(b, p.d.e).toFixed(0)} px`);
+      for (const q of C.slice(k + 1)) assert.ok(!coupent(c, boite(q)), nom);
+    });
+    for (const k of COINS) if (p.d.places[k]) assert.ok(!coupent(P, p.d.places[k]), `${ou} : le panneau ${JSON.stringify(P)} sur ${k} ${JSON.stringify(p.d.places[k])}`);
+  }
+});
+
+test('contre-s1-1d D1 : au portrait de l\'acte II, le refus et la ligne du carnet ne passent pas sous le panneau Pouls ; le panneau prend le bord du disque qui couvre le moins une menace', () => {
+  const p = panneauOuvert(369, 905, true), d = p.d, ligne = { texte: 'Une ligne du carnet.', voix: 'instinct' };
+  p.controle.bouton('cran', 'cran', 2); p.image({ cran: 2, verrou: 600 }); p.controle.bouton('cran', 'cran', 4);
+  p.image({ cran: 2, verrou: 600 }, { ligne, evenements: [{ type: 'refus', a1: F.COMMANDES.regler, a2: F.RAISONS.verrou, a3: 0 }] });
+  const refus = role(p.document.body, 'refus'), r = { ...boite(refus), h: 44 }, c = p.m.carnet.place, P = p.panneau();
+  assert.ok(visible(refus) && /^Réglage verrouillé/.test(refus.textContent), refus.textContent);
+  for (const [nom, q] of [['refus', r], ['carnet', c]]) {
+    assert.ok(!coupent(q, P), `${nom} ${JSON.stringify(q)} sous le panneau ${JSON.stringify(P)}`);
+    assert.ok(q.y >= 0 && q.y + q.h <= 905, `${nom} dans la fenêtre`);
+    for (const k of COINS) if (d.places[k]) assert.ok(!coupent(q, d.places[k]), `${nom} sur ${k}`);
+  }
+  assert.ok(!coupent(r, c), 'l\'un sur l\'autre');
+  // le panneau fermé, chacun reprend sa place
+  p.controle.bouton('pouls'); p.image(undefined, { ligne }); assert.equal(boite(refus).y, placeRefus(d, 369).y); assert.deepEqual({ ...p.m.carnet.place }, { ...d.places.carnet });
+  p.controle.bouton('pouls');
+  const bas = { x: 184, y: d.disque.cy + d.disque.rayon - 40, l: 80, h: 60 }, haut = { x: 184, y: d.disque.cy - d.disque.rayon + 40, l: 80, h: 60 };
+  for (const z of [bas, haut]) { p.image(undefined, { menaces: [z] }); assert.ok(!coupent(p.panneau(), { x: z.x - 40, y: z.y - 30, l: 80, h: 60 }), JSON.stringify([p.panneau(), z])); }
+});
+
+test('contre-s1-1d D1 : à La lampe (1400 × 966), le panneau Pouls monté se pose sous le bas vrai de l\'Objectif, de la Menace et de l\'Économie, ses crans dedans ; il ne la couvre plus (232 × 9 px au banc)', () => {
+  for (const [l, h] of TAILLES.slice(0, 2)) {
+    const p = panneauOuvert(l, h, false), e = p.d.e, hauteurs = { objectif: Math.round(190 * e), menace: Math.round(100 * e), economie: Math.round(200 * e) };
+    for (const [k, v] of Object.entries(hauteurs)) Object.defineProperty(role(p.document.body, k), 'offsetHeight', { value: v, configurable: true });
+    const zone = { x: l / 2, y: h - 60 * e, l: 120 * e, h: 120 * e };
+    p.image({ verrou: 540 }, { menaces: [zone] });
+    const P = p.panneau(), M = role(p.document.body, 'menace');
+    assert.ok(P.y < h / 2, `${l} : le panneau est monté (${JSON.stringify(P)})`); assert.ok(visible(M), 'la Menace est là');
+    assert.ok(P.y >= boite(M).y + hauteurs.menace, `${l} : ${JSON.stringify(P)} sur la Menace (${boite(M).y} + ${hauteurs.menace})`);
+    assert.ok(P.y >= p.d.places.economie.y + hauteurs.economie, `${l} : sur l'Économie`);
+    assert.ok(P.y + P.h <= zone.y - zone.h / 2, `${l} : sur la cible de la lampe`);
+    for (const b of p.crans()) { const c = boite(b); assert.ok(c.y >= P.y && c.y + c.h <= P.y + P.h && c.h >= 48 * e, `${JSON.stringify(c)} hors de ${JSON.stringify(P)}`); }
+  }
+});
+
+test('§ 3.5 (vu au banc étendu, Le détour, 1400 : 65 × 59 px) : la réponse d\'un geste ne passe pas sous l\'Économie élargie par ses lignes', () => {
+  for (const [l, h] of TAILLES.slice(0, 2)) {
+    const p = panneauOuvert(l, h, false), E = p.d.places.economie, eco = role(p.document.body, 'economie'), large = E.l + 70;
+    Object.defineProperty(eco, 'offsetWidth', { value: large, configurable: true });
+    p.controle.bouton('cran', 'cran', 2); p.image({ cran: 2, verrou: 600 }); p.controle.bouton('cran', 'cran', 4);
+    p.image({ cran: 2, verrou: 600 }, { evenements: [{ type: 'refus', a1: F.COMMANDES.regler, a2: F.RAISONS.verrou, a3: 0 }] });
+    const r = boite(role(p.document.body, 'refus'));
+    assert.ok(r.x + r.l <= E.x + E.l - large, `${l} : ${JSON.stringify(r)} sous l'Économie, de x ${E.x + E.l - large}`);
+    assert.ok(r.x >= p.d.places.objectif.x + p.d.places.objectif.l && r.l >= 200 * p.d.e, JSON.stringify(r));
+  }
+});
+
+test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le panneau Pouls dit le cran « en cours », « au prochain pouls » à l\'image du clic, puis « verrouillé · 4 pouls »', () => {
+  for (const [l, h] of TAILLES) for (const portraitU1 of [false, true]) {
+    const p = panneauOuvert(l, h, portraitU1), ou = `${l} × ${h}, acte ${portraitU1 ? 'II' : 'I'}`;
+    assert.equal(p.texte().split('en cours').length - 1, 3, `${ou} : un cran en cours par réglage : ${p.texte()}`);
+    assert.doesNotMatch(p.texte(), /prochain pouls|verrouillé/);
+    p.controle.bouton('cran', 'cran', 2); p.image();
+    assert.match(p.texte(), /au prochain pouls/, ou); assert.doesNotMatch(p.texte(), /verrouillé/, ou);
+    p.tic = 369; p.image({ cran: 2, verrou: 610 });
+    assert.match(p.texte(), /verrouillé · 4 pouls/, ou); assert.doesNotMatch(p.texte(), /au prochain pouls/, ou);
+    // au portrait, la ligne au-dessus de la rangée nomme le cran tenu
+    if (l < h) assert.match(p.texte(), /Franc en cours · verrouillé · 4 pouls/, ou);
   }
 });

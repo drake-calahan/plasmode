@@ -26,6 +26,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { verifierLieux, compterRefus, COMMANDES_ACTE2, libelleCommande, commandesAbsentes, partieEcranActe2, verifierFenetre } from '../tools/verifier-ecran.mjs';
+import { instantsFenetre } from '../tools/banc/fenetre-s1.mjs';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
@@ -230,14 +231,20 @@ test('J3-100 (L3-4) : la politique écran de Carmin — non livré, il n\'est pa
 // (Sprint S1, lot S1-1d, critère S1-05) `--fenetre` : le banc tools/banc/fenetre-s1.mjs joué aux six lieux ; `verifierFenetre`
 // reçoit le joueur du banc (`relever(lieu)` rend ses relevés), et l'essai lui en donne de faux. Le navigateur n'est pas ouvert ici.
 const bon = (lieu, instant, taille) => ({ lieu, instant, taille, tic: 1, boutons: 7, hors: [], chevauchements: [], coupes: [] });
-const neuf = lieu => ['debut', 'milieu', 'feuille'].flatMap(i => ['1400 × 966', '823 × 707', '369 × 905'].map(t => bon(lieu, i, t)));
-test('S1-05 : verifierFenetre joue les six lieux, trois tailles et trois instants ; un bouton hors de la fenêtre, un chevauchement ou un relevé absent est un manquement', async () => {
+// refondu (contre-s1-1d.md, D1 : le banc n'ouvrait jamais le panneau Pouls) : ses instants sont ceux du lieu (instantsFenetre), le
+// panneau Pouls compris où [Pouls] existe ; et un texte hors de son bouton est un manquement. Forme de d815be3 :
+// « ['debut', 'milieu', 'feuille'].flatMap(…) », 54 relevés, « carmin : 8 relevés, 9 attendus »
+const neuf = lieu => instantsFenetre(lieu).flatMap(i => ['1400 × 966', '823 × 707', '369 × 905'].map(t => bon(lieu, i, t)));
+test('S1-05 : verifierFenetre joue les six lieux, trois tailles et leurs instants, le panneau Pouls ouvert compris ; un bouton hors de la fenêtre, un texte hors de son bouton, un chevauchement ou un relevé absent est un manquement', async () => {
+  assert.deepEqual(instantsFenetre('eveil'), ['debut', 'milieu', 'feuille']);
+  for (const l of ['detour', 'contact', 'lampe', 'carmin', 'dedale']) assert.deepEqual(instantsFenetre(l), ['debut', 'milieu', 'feuille', 'pouls', 'pouls-choix', 'pouls-refus'], l);
   const joues = [];
   const r = await verifierFenetre({ relever: async lieu => { joues.push(lieu); return neuf(lieu); } });
   assert.deepEqual(joues, ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']);
-  assert.deepEqual([r.releves, r.boutons, r.manquements], [54, 54 * 7, []]);
+  assert.deepEqual([r.releves, r.boutons, r.manquements], [99, 99 * 7, []]);
   const faux = await verifierFenetre({ lieux: ['carmin'], relever: async lieu => {
-    const l = neuf(lieu); l[0].hors = [{ nom: 'P − 1', x: 1396, y: 10, l: 48, h: 48 }]; l[1].chevauchements = [['economie', 'carnet', 112, 46]]; return l.slice(0, 8); } });
+    const l = neuf(lieu); l[0].hors = [{ nom: 'P − 1', x: 1396, y: 10, l: 48, h: 48 }]; l[1].chevauchements = [['economie', 'carnet', 112, 46]]; l[2].debords = [{ nom: 'cran curiosite 1', y: 440, h: 77, texte: { haut: 435, bas: 522 } }]; return l.slice(0, 8); } });
   assert.deepEqual(faux.manquements, ['carmin, debut, 1400 × 966 : bouton hors de la fenêtre, « P − 1 » (x 1396 à 1444)',
-    'carmin, debut, 823 × 707 : economie / carnet : 112 × 46', 'carmin : 8 relevés, 9 attendus']);
+    'carmin, debut, 823 × 707 : economie / carnet : 112 × 46', 'carmin, debut, 369 × 905 : texte hors de son bouton, « cran curiosite 1 » (y 435 à 522 pour 440 à 517)',
+    'carmin : 8 relevés, 18 attendus']);
 });

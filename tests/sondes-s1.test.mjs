@@ -234,6 +234,9 @@ test('fumée : tools/banc/fenetre-s1.mjs (lot S1-1d) — fautesFenetre : la puce
   const b = (nom, x, l) => ({ nom, x, y: 10, l, h: 48 }), r = (role, x) => ({ role, x, y: 0, l: 100, h: 50 });
   const f = fautesFenetre({ boutons: [b('P − 1', 1396, 48), b('coin', 1352, 48)], places: [r('economie', 0), r('carnet', 60), r('menace', 300)], largeur: 1400, hauteur: 966 });
   assert.deepEqual([f.boutons, f.hors.map(x => x.nom), f.chevauchements], [2, ['P − 1'], [['economie', 'carnet', 40, 50]]]);
+  // (contre-s1-1d.md, D1) le texte d'un cran, plus haut que lui, en sort ; un texte dedans, ou non mesuré, non
+  const cran = (nom, haut, bas) => ({ ...b(nom, 0, 48), texte: { haut, bas } });
+  assert.deepEqual(fautesFenetre({ boutons: [cran('déborde', 5, 63), cran('tient', 9.5, 58.5), b('sans', 0, 48)], places: [], largeur: 1400, hauteur: 966 }).debords.map(x => x.nom), ['déborde']);
 });
 
 test('fumée : tools/sondes/mutations-s1d.mjs (lot S1-1d) porte les mutations de la paire D nommées au § 4.3 (une bulle qui laisse passer le clic, le décompte du scalpel avant l\'annonce), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
