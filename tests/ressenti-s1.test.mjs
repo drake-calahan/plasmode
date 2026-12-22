@@ -550,3 +550,7 @@ test('S1-02 : deux sites presque au même endroit (Le dédale, 1400) : deux glyp
   const r = suite({ j3: { sitesOrgane: [site(60, 52, 0, F.ETATS_SITE.germe), site(61, 53, 10, F.ETATS_SITE.mur), site(50, 52, 4, F.ETATS_SITE.germe)] } });
   assert.deepEqual(r.modele.sites.map(s => [s.x, s.texte]), [[60, null], [61, 'mûr'], [50, '4 sur 10']]);
 });
+
+test('S1-03, événement 5 : un flocon tenu par plus de cellules qu\'il n\'en faut se lit « 8 sur 8 », jamais « 10 sur 8 »', () => {
+  assert.equal(suite({ s1: { ordres: [ordre({ o: 1, servie: 1, tenues: 10, seuil: 8 }), ordre()] } }).modele.services[0].texte, '8 sur 8');
+});
