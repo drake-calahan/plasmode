@@ -226,8 +226,9 @@ ne suit plus la meilleure note mais le cap de la cellule, comme une droite discr
 `tests/ordre.test.mjs` : un tic depuis un état miroir reste miroir à 1e-9, règle éteinte puis allumée, et deux voisines
 miroir à égalité exacte ne sont pas choisies.
 
-**Pousser seul** (`pousseChoisie`, posé à 1 au joueur par `lieux/charger.js`, 0 partout ailleurs : rivales et scènes
-d'essai). Sans Appel actif, toutes les pointes sont non dirigées, et le corps explorait en tous sens : à Premier contact,
+**Pousser seul** (`pousseChoisie`, une donnée de lieu, décision 154 a du J3 : 1 dans les six lieux de la campagne, posée
+à l'état du lieu par `lieux/charger.js`, comme `tresorMinJoueur` ; absente, 0, l'exploration libre d'avant, pour les rivales, les scènes d'essai, un lieu sans la
+donnée et une partie sauvée avant elle). Sans Appel actif, toutes les pointes sont non dirigées, et le corps explorait en tous sens : à Premier contact,
 de 55 à 145 cellules par minute que le joueur n'avait pas demandées (graines 1 à 3). Dans un lieu, une pointe non
 dirigée du joueur ne reste une pointe que si la voisine retenue est permise (`porteeSeule`, pointes.js) :
 
@@ -1761,7 +1762,6 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `largeur1` | 2 | note | élargissement du front par unité de concentration moyenne (riche : front large) | non |
 | `gExploratrice` | 0,3 | conductance | appétit d'une pointe exploratrice | `curiosite` |
 | `phiExploratrice` | 0,4 | concentration | une exploratrice ne puise qu'au-dessus de ce niveau (surplus) | `curiosite` |
-| `pousseChoisie` | 0 | - | 1 (le joueur d'un lieu, posé par lieux/charger.js) : une pointe non dirigée ne pousse que là où la Curiosité du joueur la laisse aller (pointes.js, porteeSeule) ; 0 : partout | non |
 | `bloc` | 16 | cellules | une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale) | `curiosite` |
 | `mucusBloquant` | 0,5 | - | une pointe n'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur) | non |
 | `wNourriture` | 3 | note | prime d'une cellule libre posée sur un gisement révélé à l'organisme et non vide | non |

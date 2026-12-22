@@ -11,6 +11,7 @@
     { "numero": 6, "x": 80, "y": 84, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
     { "numero": 7, "x": 20, "y": 32, "rayon": 2, "richesse10": 15, "odorat": 6, "colonie": { "capacite": 120, "taux1000": 150 } },
     { "numero": 8, "x": 46, "y": 92, "rayon": 2, "richesse10": 15, "odorat": 6, "colonie": { "capacite": 120, "taux1000": 150 } } ],
+  "pousseChoisie": 1,
   "notions": ["appel", "cran", "poussee", "coupe", "morsure", "traiter", "curiosite", "retenue", "citerne"],
   "aides": ["rendre", "garde", "exprimer", "ambition"], "actes": ["devorer", "epargner"],
   "lentilles": ["flux", "solidite", "besoins"],

@@ -9,7 +9,7 @@
     { "numero": 4, "x": 20, "y": 70, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
     { "numero": 5, "x": 94, "y": 40, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
     { "numero": 6, "x": 46, "y": 64, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6, "sansTache": true } ],
-  "service": "relatif", "usure": 300, "jetonsJoueur": 3, "tresorMinJoueur": 5,
+  "service": "relatif", "usure": 300, "jetonsJoueur": 3, "tresorMinJoueur": 5, "pousseChoisie": 1,
   "notions": ["appel", "priorite", "cran", "poussee", "coupe", "morsure", "traiter", "curiosite"], "aides": ["rendre", "tenir", "garde"],
   "actes": ["devorer", "epargner"], "lentilles": ["flux", "solidite"], "rivales": [],
   "fin": 7200, "objectif": { "type": "tenir", "gisement": 3, "apres": 4320, "toucher": 6 },

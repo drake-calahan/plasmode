@@ -127,11 +127,12 @@ export function blocAxe(x, L, t) {
 
 /**
  * Où une pointe non dirigée de `org` a le droit de pousser : 0, sur une cellule de gisement seulement ; 1, là ou dans une
- * odeur ; 2, partout. Seul le joueur d'un lieu choisit (P.pousseChoisie, lieux/charger.js) : sans la notion de Curiosité,
- * 0 ; avec elle, son cran (au cran 0, gExploratrice est nul : aucune n'est servie). Les autres : 2.
+ * odeur ; 2, partout. Seul le joueur (organisme 1) d'un lieu qui donne `pousseChoisie` choisit (lieux/charger.js ; l'état du
+ * lieu, etatJ2.lieu) : sans la notion de Curiosité, 0 ; avec elle, son cran (au cran 0, gExploratrice est nul : aucune
+ * n'est servie). Les autres : 2.
  */
 export function porteeSeule(monde, org) {
-  if (org.P.pousseChoisie === 0) return 2;
+  if (org.id !== 1 || monde.etatJ2.lieu.pousseChoisie !== 1) return 2;
   return monde.notions === null || monde.notions.includes('curiosite') ? org.etat.curiosite : 0;
 }
 

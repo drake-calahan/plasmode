@@ -17,6 +17,7 @@
     { "numero": 7, "x": 54, "y": 77, "rayon": 2, "parCellule": 46, "richesse10": 15, "odorat": 6 },
     { "numero": 8, "x": 36, "y": 45, "rayon": 2, "parCellule": 46, "richesse10": 15, "odorat": 6 },
     { "numero": 9, "x": 71, "y": 32, "rayon": 2, "parCellule": 46, "richesse10": 15, "odorat": 6 } ],
+  "pousseChoisie": 1,
   "notions": ["appel", "cran", "poussee", "coupe", "morsure", "traiter", "curiosite", "retenue", "citerne", "troc", "pacte", "sphincter", "relais", "soin", "deplacerCoeur"],
   "aides": ["rendre", "garde", "exprimer", "ambition", "tribut", "fusionner"],
   "actes": ["devorer", "epargner", "troc", "pacte", "tribut", "fusionner"],

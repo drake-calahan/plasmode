@@ -214,6 +214,8 @@ const SERVICES = Object.freeze(['max', 'relatif']);
 const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOSTE_MAX = 100;
 // (lot S1-1c, § 2.15) `tresorMinJoueur`, 1 à 40 S (POUSSEE.quantite) : le trésor S qu'il faut au joueur pour pousser (poussee.js,
 // tresorMinPoussee ; absente : 1, la règle d'avant) ; les rivales gardent 1 S.
+// (décision 154 a, lot S1-1f) `pousseChoisie`, 0 ou 1 : à 1, le corps du joueur ne pousse seul que là où sa Curiosité le
+// laisse aller (pointes.js, porteeSeule ; absente : 0, l'exploration libre d'avant) ; les rivales gardent la leur.
 function verifierService(d) {
   if (d.service !== undefined && !SERVICES.includes(d.service)) throw new RangeError(`lieu : service ${JSON.stringify(d.service)} (« max » ou « relatif »)`);
   if (d.usure !== undefined) {
@@ -224,6 +226,7 @@ function verifierService(d) {
   if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
   if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
   if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
+  if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
   if (d.jetonsJoueur !== undefined && !(entier(d.jetonsJoueur) && d.jetonsJoueur >= JETONS_ACTE_I && d.jetonsJoueur <= JETONS_MAX)) throw new RangeError(`lieu : jetonsJoueur ${JSON.stringify(d.jetonsJoueur)} (${JETONS_ACTE_I} à ${JETONS_MAX})`);
 }
 
@@ -491,8 +494,6 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // (décision 6 du jalon 3, voie a de la décision 58) ; un lieu qui le porte encore est refusé, pour qu'il ne se joue pas en silence à un autre plafond
   if (d.plafondActeI !== undefined) throw new RangeError('lieu : plafondActeI est retiré (décisions 6 et 58 du jalon 3 : le plafond de l\'acte I est PLAFONDS[1])');
   const org = creerCorps(monde, { nom: 'joueur', joueur: true });
-  // (pousser seul : le corps du joueur n'envoie pas de bras que sa Curiosité ne permet pas ; pointes.js, porteeSeule)
-  org.P.pousseChoisie = 1;
   // la curiosité de départ, et le contrôle de stabilité au cran le plus fort que le lieu permet
   const curiosite = d.curiositeDepart ?? 1;
   if (!REGLAGES.curiosite.includes(curiosite)) throw new RangeError(`lieu : curiositeDepart ${curiosite}`);
@@ -530,6 +531,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
+  // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne
+  if (d.pousseChoisie !== undefined) L.pousseChoisie = d.pousseChoisie;
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);
