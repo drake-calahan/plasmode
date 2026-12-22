@@ -68,6 +68,17 @@ test('S1-10 : fumée de usure-s1.mjs — à l\'écran et en Scripté, à Éveil 
   }
 });
 
+test('S1-10 : usure-s1.mjs --usure n joue le lieu sous un autre délai d\'usure (à l\'écran et en Scripté), refusé sous 0 tic', () => {
+  const base = ['--lieux', 'detour', '--graines', '1-1', '--duree', '900', '--json'];
+  for (const joueur of ['ecran', 'scripte']) {
+    const a = lancer('usure-s1.mjs', ...base, '--joueur', joueur), b = lancer('usure-s1.mjs', ...base, '--joueur', joueur, '--usure', '600');
+    assert.equal(b.code, 0, b.erreur);
+    assert.deepEqual([a.lignes[0].usure, b.lignes[0].usure], [300, 600], joueur);
+    assert.ok(b.lignes[0].usees <= a.lignes[0].usees, JSON.stringify([a.lignes[0], b.lignes[0]]));
+  }
+  assert.equal(lancer('usure-s1.mjs', ...base, '--usure', '0').code, 2);
+});
+
 test('fumée : tools/sondes/mutations-s1a.mjs (lot S1-1a) porte les mutations de la paire A nommées au § 4.3, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s1a.mjs', racine, '--verifier', '--json']);
