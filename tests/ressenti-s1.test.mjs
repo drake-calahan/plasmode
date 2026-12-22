@@ -280,7 +280,7 @@ test('S1-06 : une seule grandeur de P, celle du champ 49, au bandeau et au panne
   assert.equal(enCarmin({ pourri: 0 }).bandeau.economie.pourri, null);
   assert.equal(E.addition, 'Revenu + 15 · Entretien − 14\nPertes ± 0 · Échanges − 2');
   // en portrait aussi, chaque terme a son mot
-  assert.match(enCarmin({}, 369, 905).bandeau.addition, /^Revenu \+ 15 · Dépensé − 16$/);
+  assert.match(enCarmin({}, 369, 905).bandeau.addition, /^Revenu \+ 15\nDépensé − 16$/);
   for (const [l, h] of [[1400, 966], [823, 707], [369, 905]]) for (const q of enCarmin({}, l, h).bandeau.acte2.puces) {
     assert.ok(q.place.x >= 0 && q.place.x + q.place.l <= l && q.place.y >= 0 && q.place.y + q.place.h <= h, `${l} × ${h} : la puce ${q.texte} à x ${q.place.x}`);
   }
