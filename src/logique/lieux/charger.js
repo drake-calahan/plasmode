@@ -204,12 +204,19 @@ export function verifierLieu(d) {
 // seconde), sous « relatif » seulement ; `jetonsJoueur`, 2 à 6 (JETONS_MAX), les jetons de départ du joueur au lieu de ceux
 // de l'acte. Chacune est facultative ; vues avant le contrôle des entiers, pour que l'erreur les nomme.
 const SERVICES = Object.freeze(['max', 'relatif']);
+// (lot S1-1b, § 2.9 et § 2.10) `siege`, à l'objectif rivale : « breche » (la décision 86 a, comme sans donnée) ou
+// « sansBreche » ; `riposte10`, dans un lieu à objectif rivale : le facteur de la riposte, en dixièmes (10 : × 1, 20 : × 2),
+// car les nombres d'un lieu sont entiers et le Choix A5 prévoit × 1,5.
+const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOSTE_MAX = 100;
 function verifierService(d) {
   if (d.service !== undefined && !SERVICES.includes(d.service)) throw new RangeError(`lieu : service ${JSON.stringify(d.service)} (« max » ou « relatif »)`);
   if (d.usure !== undefined) {
     if (d.service !== 'relatif') throw new RangeError('lieu : usure sans service « relatif » (les épingles ne s\'usent que sous lui)');
     if (!(entier(d.usure) && d.usure > 0 && d.usure % 10 === 0)) throw new RangeError(`lieu : usure ${JSON.stringify(d.usure)} (des tics, un multiple de 10 positif)`);
   }
+  const ob = d.objectif ?? null, rivale = ob !== null && ob.type === 'rivale';
+  if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
+  if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
   if (d.jetonsJoueur !== undefined && !(entier(d.jetonsJoueur) && d.jetonsJoueur >= JETONS_ACTE_I && d.jetonsJoueur <= JETONS_MAX)) throw new RangeError(`lieu : jetonsJoueur ${JSON.stringify(d.jetonsJoueur)} (${JETONS_ACTE_I} à ${JETONS_MAX})`);
 }
 
@@ -506,6 +513,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };
   // le service des épingles (sprint S1, § 2.1 et § 2.4 ; intention.js) : posé seulement si le lieu le donne
   if (d.service !== undefined) installerService(monde, { service: d.service, usure: d.usure });
+  // la riposte de la souche visée (sprint S1, § 2.10 ; rivales/rivale.js, riposter) : posée seulement si le lieu la donne
+  if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);

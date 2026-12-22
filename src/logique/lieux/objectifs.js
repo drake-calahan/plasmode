@@ -46,7 +46,7 @@ import { E_INIT, E_TB, M, entierEtat, negatifEtat } from '../structures/etat.js'
 import { COUPE } from '../coupe.js';
 import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { ouverte } from '../monde.js';
-import { aMerci, assiegee } from '../traiter.js';
+import { aMerci, assiegee, siegeSansBreche } from '../traiter.js';
 import { brancheRendre } from '../rendre.js';
 import { estActeII, declarerActeII, preparerActeII, evaluerActeII, avancementActeII, estimerActeII } from './objectifs-acte2.js';
 
@@ -117,7 +117,7 @@ export function declarerObjectif(o) {
   const r = { type: o.type, exclus: (o.exclus ?? []).slice() };
   if (o.n !== undefined) r.n = o.n;
   if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; }
-  else if (o.type === 'rivale') { r.souche = o.souche ?? 2; r.breche = o.breche ? { x0: o.breche.x0, y0: o.breche.y0, x1: o.breche.x1, y1: o.breche.y1 } : null; }
+  else if (o.type === 'rivale') { r.souche = o.souche ?? 2; r.breche = o.breche ? { x0: o.breche.x0, y0: o.breche.y0, x1: o.breche.x1, y1: o.breche.y1 } : null; if (o.siege !== undefined) r.siege = o.siege; }
   else if (o.type === 'tenir') { r.gisement = o.gisement; if (o.apres !== undefined) r.apres = o.apres; if (o.toucher !== undefined) r.toucher = o.toucher; }
   return r;
 }
@@ -614,7 +614,8 @@ function estimerRivale(monde, L, ob, o, c, H, prises = 0) {
     }
   }
   // décision 86 (b) : la brèche coupée (posée ou prévue), Azur assiégée à ses yeux (cellules révélées seules) : m = 6
-  if (C === 1 && m < 6 && assiegee(monde, az, monde.organismes[o].revele)) m = 6;
+  // (S1, § 2.9 : en siège « sansBreche », la brèche n'est plus une condition)
+  if ((C === 1 || siegeSansBreche(ob)) && m < 6 && assiegee(monde, az, monde.organismes[o].revele)) m = 6;
   return avancementRivale(n, c0, E, C, m, Hu, az.etatJ2.epargnee === true);
 }
 

@@ -5,10 +5,13 @@
 //   ecran       : la politique à l'écran du lieu (creerPolitiqueEcran('contact'), celle de J2-36, sort Dévorer) ;
 //   naif        : le joueur naïf qui mord Azur là où l'écran l'y invite (tools/automates/naif-contact-ecran.mjs, variante
 //                 « etiquette » : la cellule que l'étiquette d'Azur désigne), qui épargne à la merci ;
-//   naifContact : le même, variante « contact » (la cellule d'Azur au contact de son corps la plus proche de l'étiquette).
+//   naifContact : le même, variante « contact » (la cellule d'Azur au contact de son corps la plus proche de l'étiquette) ;
+//   inerte      : aucune commande (S1-11, docs/v2/s1/SPEC.md § 4.9 : zéro merci sans jouer).
 // Elle relève, après chaque tic, dans l'état de la logique (lecture seule, la politique n'en voit rien) :
 //   merci, ticMerci : un cœur d'Azur passé à la merci du joueur, et le tic où il y passe (fin de la ligne − 180) ;
-//   voie            : « siege » si à ce tic la brèche est coupée (etatJ2.brecheC) et Azur assiégée (assiegee de
+//   siege           : la donnée `siege` de l'objectif (« breche » sans donnée ; S1, § 2.9) ; riposte10 : celle du lieu ou null ;
+//   voie            : « siege » si à ce tic le siège compte les pas (siegeOuvert de traiter.js : la brèche coupée,
+//                     etatJ2.brecheC, ou le siège sans brèche) et Azur est assiégée (assiegee de
 //                     traiter.js : le siège de la décision 86 a peut compter le pas), « pression » sinon ;
 //   compteMax       : le plus long compte de pas de suite d'une ligne de merci du joueur sur Azur (6 : la merci) ;
 //   ticBreche       : le premier tic où la brèche est coupée (null sinon) ; ticAssiegee : le premier tic où Azur est
@@ -17,13 +20,14 @@
 // Une ligne JSON par partie, puis un résumé par joueur (parties, mercis, gagnées, tics de la merci).
 //   node tools/sondes/merci-contact-v1.mjs [--graines 1-10] [--joueurs ecran,naif,naifContact] [--profil paysage] [--json]
 // Sous charge : les durées ne sont pas des mesures de coût.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
-import { assiegee, MERCI } from '../../src/logique/traiter.js';
+import { assiegee, siegeOuvert, MERCI } from '../../src/logique/traiter.js';
 import { creerNaifContact } from '../automates/naif-contact-ecran.mjs';
 
-export const JOUEURS = Object.freeze(['ecran', 'naif', 'naifContact']);
+export const JOUEURS = Object.freeze(['ecran', 'naif', 'naifContact', 'inerte']);
 
 // le premier organisme de la souche Azur (2), ou null
 const azurDe = m => m.organismes.find((o, q) => q >= 2 && o && o.etatJ2 && o.etatJ2.souche === 2) ?? null;
@@ -31,7 +35,8 @@ const azurDe = m => m.organismes.find((o, q) => q >= 2 && o && o.etatJ2 && o.eta
 /** Une partie de Premier contact à la graine `graine`, jouée par `joueur` ; voir l'en-tête. */
 export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', duree = null } = {}) {
   if (!JOUEURS.includes(joueur)) throw new RangeError(`merci-contact-v1 : joueur « ${joueur} » (${JOUEURS.join(', ')})`);
-  const r = { merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null };
+  const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/contact.json', import.meta.url), 'utf8'));
+  const r = { siege: lieu.objectif.siege ?? 'breche', riposte10: lieu.riposte10 ?? null, merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null };
   const suivre = P => {
     const m = mondeDe(P), az = azurDe(m);
     if (az === null) return;
@@ -51,11 +56,11 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
       if (c > r.compteMax) r.compteMax = c;
       if (l.fin >= 0 && !r.merci) {
         r.merci = true; r.ticMerci = l.fin - MERCI.duree;
-        r.voie = J.brecheC === 1 && assiegee(m, az) ? 'siege' : 'pression';
+        r.voie = siegeOuvert(m) && assiegee(m, az) ? 'siege' : 'pression';
       }
     }
   };
-  const decider = joueur === 'ecran' ? null : creerNaifContact({ variante: joueur === 'naif' ? 'etiquette' : 'contact' }).decider;
+  const decider = joueur === 'ecran' ? null : joueur === 'inerte' ? (o, sortie) => { sortie.length = 0; return 0; } : creerNaifContact({ variante: joueur === 'naif' ? 'etiquette' : 'contact' }).decider;
   const p = partieEcranJ2('contact', graine, { profil, duree, decider, suivre });
   return { graine, joueur, profil, ...r, issue: p.issue, ticGagne: p.ticGagne, soumises: p.soumises, manques: p.manques, cellules: p.cellules, temps: p.temps };
 }
