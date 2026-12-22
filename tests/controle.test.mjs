@@ -310,7 +310,9 @@ test('J1-17 : Temps et Lentille agissent dans chaque état, sans rien fermer', (
     b.touche('Digit2'); b.touche('Digit3'); b.touche('Digit1');
     assert.deepEqual(b.reglages, [0, 1, 2, 4, 1, 0, 1, 2, 4, 1], etat);
     b.ctl.bouton('lentille'); assert.equal(b.etat().lentille, 1);
-    b.touche('Tab'); b.touche('Tab', 'haut'); assert.equal(b.etat().lentille, 0);
+    // (refondu au lot S1-1d, docs/v2/s1/SPEC.md § 3.2 et § 6.2 : la lentille passe de Tab à V ; forme d'avant :
+    //     b.touche('Tab'); b.touche('Tab', 'haut'); assert.equal(b.etat().lentille, 0);)
+    b.touche('KeyV'); b.touche('KeyV', 'haut'); assert.equal(b.etat().lentille, 0);
     const apres = b.etat();
     for (const quoi of ['feuille', 'question', 'loupe']) assert.deepEqual(apres[quoi], avant[quoi], `${etat} : ${quoi}`);
     assert.deepEqual(b.soumis, []);
@@ -333,15 +335,20 @@ test('J1-17 : Échap ferme l\'état le plus haut (loupe, puis question, puis feu
   b.ctl.bouton('fermer'); ferme(b, 'feuille');
 });
 
-test('J1-17 : Maj tenue ralentit, la relâcher rend la vitesse ; deux Maj comptent ensemble', () => {
+// (refondu au lot S1-1d, docs/v2/s1/SPEC.md § 3.2 et § 6.2 : le ralenti passe de Maj à B ; forme d'avant : « Maj tenue ralentit,
+// la relâcher rend la vitesse ; deux Maj comptent ensemble », les mêmes suites avec ShiftLeft et ShiftRight ; le compte de deux
+// touches tenues reste celui du contrôle, joué ici par deux actions « lent » de la même touche après une perte de focus)
+test('J1-17 : B tenue ralentit, la relâcher rend la vitesse ; Maj n\'y fait plus rien', () => {
   const b = banc();
-  b.touche('ShiftLeft'); b.touche('ShiftRight'); b.touche('ShiftLeft', 'haut');
+  b.touche('ShiftLeft'); b.touche('ShiftRight'); assert.deepEqual(b.ralentis, []); assert.equal(b.etat().lent, false);
+  b.touche('ShiftLeft', 'haut'); b.touche('ShiftRight', 'haut');
+  b.touche('KeyB'); b.touche('KeyB');
   assert.deepEqual(b.ralentis, [true]);
   assert.equal(b.etat().lent, true);
-  b.touche('ShiftRight', 'haut');
+  b.touche('KeyB', 'haut');
   assert.deepEqual(b.ralentis, [true, false]);
-  b.touche('ShiftLeft'); b.ctl.gestes.annuler(0);
-  assert.deepEqual(b.ralentis, [true, false, true, false], 'une perte de focus relâche Maj');
+  b.touche('KeyB'); b.ctl.gestes.annuler(0);
+  assert.deepEqual(b.ralentis, [true, false, true, false], 'une perte de focus relâche B');
 });
 
 test('J1-17 : règle — un doigt qui bouge de plus de 10 px avant 0,35 s donne un ruban, jamais une loupe', () => {
