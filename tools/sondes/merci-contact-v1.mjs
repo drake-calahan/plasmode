@@ -16,15 +16,21 @@
 //   compteMax       : le plus long compte de pas de suite d'une ligne de merci du joueur sur Azur (6 : la merci) ;
 //   ticBreche       : le premier tic où la brèche est coupée (null sinon) ; ticAssiegee : le premier tic où Azur est
 //                     assiégée ; contactAzur : le premier tic où une cellule du joueur touche une cellule d'Azur ;
+//   perdues         : les cellules du joueur qui ne lui appartiennent plus au tic suivant ; perduesSiege, celles d'un tic où
+//                     Azur est assiégée ; perduesGisement, parmi elles, celles d'une case de gisement non vide ; prises et
+//                     prisesSiege, celles qu'Azur occupe au tic suivant (S1-15 et S1-16 b, lot S1-1b) ;
+//   appelsRiposte   : les épingles d'Appel qu'Azur pose, assiégée, sur un gisement non vide où le joueur a une cellule ;
 //   picAzur, cellulesAzur : le pic des cellules d'Azur et leur nombre à la fin ; l'issue ; les commandes soumises.
 // Une ligne JSON par partie, puis un résumé par joueur (parties, mercis, gagnées, tics de la merci).
 //   node tools/sondes/merci-contact-v1.mjs [--graines 1-10] [--joueurs ecran,naif,naifContact] [--profil paysage] [--json]
+//     [--siege breche|sansBreche] [--riposte10 n] : ces données au lieu de celles du fichier (n : le facteur en dixièmes)
 // Sous charge : les durées ne sont pas des mesures de coût.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
 import { assiegee, siegeOuvert, MERCI } from '../../src/logique/traiter.js';
+import { verifierLieu } from '../../src/logique/lieux/charger.js';
 import { creerNaifContact } from '../automates/naif-contact-ecran.mjs';
 
 export const JOUEURS = Object.freeze(['ecran', 'naif', 'naifContact', 'inerte']);
@@ -32,18 +38,39 @@ export const JOUEURS = Object.freeze(['ecran', 'naif', 'naifContact', 'inerte'])
 // le premier organisme de la souche Azur (2), ou null
 const azurDe = m => m.organismes.find((o, q) => q >= 2 && o && o.etatJ2 && o.etatJ2.souche === 2) ?? null;
 
+const nonVide = (m, g) => g !== 0 && m.etat.gisements[g].reste > 0;
+
 /** Une partie de Premier contact à la graine `graine`, jouée par `joueur` ; voir l'en-tête. */
-export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', duree = null } = {}) {
+export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', duree = null, siege = null, riposte10 = null } = {}) {
   if (!JOUEURS.includes(joueur)) throw new RangeError(`merci-contact-v1 : joueur « ${joueur} » (${JOUEURS.join(', ')})`);
   const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/contact.json', import.meta.url), 'utf8'));
-  const r = { siege: lieu.objectif.siege ?? 'breche', riposte10: lieu.riposte10 ?? null, merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null };
+  if (siege !== null) lieu.objectif.siege = siege;
+  if (riposte10 !== null) lieu.riposte10 = riposte10;
+  verifierLieu(lieu);
+  const r = { siege: lieu.objectif.siege ?? 'breche', riposte10: lieu.riposte10 ?? null, merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null,
+    perdues: 0, perduesSiege: 0, perduesGisement: 0, prises: 0, prisesSiege: 0, appelsRiposte: 0 };
+  let avant = null, assiegeeAvant = false; const vues = new Set();
   const suivre = P => {
     const m = mondeDe(P), az = azurDe(m);
     if (az === null) return;
     r.idAzur = az.id;
     if (az.n > r.picAzur) r.picAzur = az.n;
     r.cellulesAzur = az.n;
-    const J = m.etatJ2;
+    const J = m.etatJ2, Q0 = m.proprio;
+    if (avant === null) avant = new Uint8Array(m.N);
+    else for (let i = 0; i < m.N; i++) if (avant[i] === 1 && Q0[i] !== 1) {
+      const pris = Q0[i] === az.id ? 1 : 0;
+      r.perdues++; r.prises += pris;
+      if (assiegeeAvant) { r.perduesSiege++; r.prisesSiege += pris; if (nonVide(m, m.gisement[i])) r.perduesGisement++; }
+    }
+    avant.set(Q0); assiegeeAvant = az.n > 0 && assiegee(m, az);
+    if (assiegeeAvant) for (const e of az.etat.intentions) {
+      if (vues.has(e.n) || e.type === 5) continue;
+      vues.add(e.n);
+      const g = m.gisement[e.y * m.L + e.x];
+      if (!nonVide(m, g)) continue;
+      for (let i = 0; i < m.N; i++) if (m.gisement[i] === g && Q0[i] === 1) { r.appelsRiposte++; break; }
+    }
     if (r.ticBreche === null && J.brecheC === 1) r.ticBreche = m.tic;
     if (r.ticAssiegee === null && az.n > 0 && assiegee(m, az)) r.ticAssiegee = m.tic;
     if (r.contactAzur === null) {
@@ -61,9 +88,11 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
     }
   };
   const decider = joueur === 'ecran' ? null : joueur === 'inerte' ? (o, sortie) => { sortie.length = 0; return 0; } : creerNaifContact({ variante: joueur === 'naif' ? 'etiquette' : 'contact' }).decider;
-  const p = partieEcranJ2('contact', graine, { profil, duree, decider, suivre });
+  const p = partieEcranJ2('contact', graine, { profil, duree, decider, suivre, source: lieu });
   return { graine, joueur, profil, ...r, issue: p.issue, ticGagne: p.ticGagne, soumises: p.soumises, manques: p.manques, cellules: p.cellules, temps: p.temps };
 }
+
+const mediane = (L, c) => { const v = L.map(l => l[c]).sort((a, b) => a - b); return v.length ? v[(v.length - 1) >> 1] : null; };
 
 /** Le résumé d'un joueur sur ses parties. */
 export function resumer(joueur, lignes) {
@@ -74,6 +103,8 @@ export function resumer(joueur, lignes) {
     parSiege: compte(l => l.voie === 'siege'), parPression: compte(l => l.voie === 'pression'),
     ticMerciMin: tics[0] ?? null, ticMerciMedian: tics.length ? tics[(tics.length - 1) >> 1] : null, ticMerciMax: tics.at(-1) ?? null,
     breches: compte(l => l.ticBreche !== null), contacts: compte(l => l.contactAzur !== null),
+    medianePerdues: mediane(L, 'perdues'), medianePerduesSiege: mediane(L, 'perduesSiege'), medianePerduesGisement: mediane(L, 'perduesGisement'),
+    medianePrises: mediane(L, 'prises'), medianePrisesSiege: mediane(L, 'prisesSiege'), appelsRiposte: L.reduce((s, l) => s + l.appelsRiposte, 0),
     compteMax: L.map(l => l.compteMax), perdues: L.filter(l => l.issue.etat !== 'gagne').map(l => [l.graine, l.issue.cause]),
   };
 }
@@ -84,9 +115,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), json = args.includes('--json');
   const opt = (nom, def) => { const k = args.indexOf(nom); return k >= 0 ? args[k + 1] : def; };
   const G = graines(opt('--graines', '1-10')), J = opt('--joueurs', JOUEURS.join(',')).split(','), profil = opt('--profil', 'paysage');
+  const siege = opt('--siege', null), riposte10 = opt('--riposte10', null) === null ? null : Number(opt('--riposte10', null));
   const lignes = [];
   for (const joueur of J) for (const g of G) {
-    const l = mesurerMerci(g, { joueur, profil });
+    const l = mesurerMerci(g, { joueur, profil, siege, riposte10 });
     lignes.push(l);
     console.log(json ? JSON.stringify(l) : `${joueur} graine ${g} : ${l.issue.etat} (${l.issue.cause}, tic ${l.issue.tic}) ; merci ${l.merci ? `au tic ${l.ticMerci} (${l.voie})` : 'jamais'} ; compte max ${l.compteMax}/6 ; brèche ${l.ticBreche ?? '—'} ; assiégée ${l.ticAssiegee ?? '—'} ; contact ${l.contactAzur ?? '—'} ; Azur ${l.cellulesAzur}/${l.picAzur} ; ${JSON.stringify(l.soumises)}`);
   }
