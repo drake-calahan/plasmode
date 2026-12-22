@@ -45,6 +45,7 @@ export const NOTIONS_COMMANDES = Object.freeze({
   accepter: 'troc', ambition: 'ambition', exprimer: 'exprimer',
   // (sprint S1, docs/v2/s1/SPEC.md § 2.2) l'épingle « d'abord »
   prioriser: 'priorite',
+  // (sprint S1, lot S1-1b, § 2.6) appeler et remplacer portent la notion tenir avec l'ordre « tenir » (notionDeCommandeEcran)
 });
 /** La notion d'une commande (son type) ; null pour une commande sans notion. */
 export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
@@ -54,7 +55,9 @@ export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
 // (lot I4c, décision 141 d, comme notionDeCommande de tools/arene-acte2.mjs, lots R6 à R8) l'acte troc de traiter porte la
 // notion troc, les actes tribut, pacte et fusionner la leur ; forme d'avant : traiter portait la notion traiter, tout acte
 const ACTES_DE_NOTION = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']);
-const notionCommande = c => (c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte
+/** La notion d'une commande `c` à l'écran, son ordre, son acte et son réglage compris. */
+export const notionDeCommandeEcran = c => notionCommande(c);
+const notionCommande = c => ((c.type === 'appeler' || c.type === 'remplacer') && c.ordre === 'tenir' ? 'tenir' : c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte
   : c.type === 'regler' && (c.curiosite !== undefined || c.reglage === 'curiosite') ? 'curiosite'
   : c.type === 'regler' && (c.garde !== undefined || c.reglage === 'garde') ? 'garde'
     : c.type === 'vouer' && typeof c.carte === 'string' ? c.carte
@@ -187,9 +190,15 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   const point = (x, y) => bruiter(versEcran(camera, x + 0.5, y + 0.5));
   const pointeur = (phase, p) => controle.gestes.pointeur({ phase, id: 1, x: p.x, y: p.y, t, genre, bouton: 0 });
   const attendre = ms => { t += ms; controle.image(t, ms / 1000); };
-  function glisser(a, b) {
+  function touche(code) {
+    controle.gestes.touche({ phase: 'bas', code, t, repete: false }); controle.gestes.touche({ phase: 'haut', code, t, repete: false });
+    joues.push({ genre: 'touche', code });
+  }
+  // (sprint S1, lot S1-1b, § 3.2) `tenir` : T pressée avant le relâcher, l'Appel porte l'ordre « tenir »
+  function glisser(a, b, tenir = false) {
     pointeur('bas', a);
     for (let k = 1; k <= 5; k++) { attendre(30); pointeur('bouge', { x: a.x + (b.x - a.x) * k / 5, y: a.y + (b.y - a.y) * k / 5 }); }
+    if (tenir) touche('KeyT');
     pointeur('haut', b); attendre(20);
     joues.push({ genre: 'glisser', de: a, vers: b });
   }
@@ -198,8 +207,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     for (let k = 0; k < 4; k++) {
       const e = controle.etat();
       if (!e.feuille && !e.question && !e.loupe && !(j2 && (e.lame || e.fantome))) return;
-      controle.gestes.touche({ phase: 'bas', code: 'Escape', t, repete: false }); controle.gestes.touche({ phase: 'haut', code: 'Escape', t, repete: false });
-      joues.push({ genre: 'touche', code: 'Escape' });
+      touche('Escape');
     }
   }
   // la cellule du corps la plus proche de (x, y), à vol d'oiseau (à égalité, le plus petit indice), ou null
@@ -350,7 +358,9 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
         if (!de) return false;
         for (let k = 0; k < ESSAIS; k++) {
           fermer();
-          if (k === 0 && aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
+          // (S1-1b) l'ordre Tenir : toujours un glisser, T avant le relâcher
+          if (d.ordre === 'tenir') glisser(point(de.x, de.y), point(d.x, d.y), true);
+          else if (k === 0 && aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
           if (controle.etat().appels > avant) return true;
         }
         return false;
@@ -362,6 +372,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
         // première forme de ce lot, qui ne prenait la feuille qu'avec un jeton libre). Si la feuille ne s'ouvre pas, la
         // question, comme avant.
         const p = o.epingles.find(q => q.numero === d.epingle);
+        // (S1-1b, § 3.2) la même cible avec l'ordre Tenir : [Tenir] sur la feuille de l'épingle
+        if (d.ordre === 'tenir') return !!p && p.x === d.x && p.y === d.y && ouvrirFeuille(p.x, p.y, f => f.genre === 'epingle' && f.numero === d.epingle) && bouton('tenir');
         if (p) {
           const avant = controle.etat().remplacements;
           for (let k = 0; k < ESSAIS; k++) {

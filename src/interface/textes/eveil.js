@@ -236,21 +236,27 @@ export function phraseDistance(d) {
 // (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
 // (« Morsure sur Azur ») ; elle se lisait « sol »
 const cibleEpingle = (cible, classe, nom = '') => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
-  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : 'sol');
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : 'sol');
 
 /**
  * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
  * la question), « Cible 2 : … » (hud.js le garde et n'ajoute que l'âge, qui change chaque seconde).
  */
-export const debutEpingle = (cible, classe, rang = 0, nom = '') => `Cible${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe, nom)} · âge `;
+// (sprint S1, lot S1-1b) une épingle Tenir commence par son ordre : « Tenir : ton corps · âge »
+export const debutEpingle = (cible, classe, rang = 0, nom = '', tenir = false) => `${tenir ? 'Tenir' : 'Cible'}${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe, nom)} · âge `;
+/** (S1-1b, § 2.7) Ce que garde une épingle Tenir : sur le corps, ses veines ; sur un flocon, son attrait. */
+export const LIGNES_TENIR = Object.freeze({
+  corps: 'Dans le cercle, tes veines maigrissent 4 fois moins vite.',
+  flocon: 'Ton corps reste attiré par ce flocon, même après l\u2019avoir atteint.',
+});
 /**
  * La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol' | 'morsure', classe, nom (la rivale mordue, pour une
  * Morsure), age (tics), leve }` → { vu, pourquoi, decision }.
  */
-export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, leve = false } = {}) {
+export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, leve = false, tenir = false } = {}) {
   return {
-    vu: `${debutEpingle(cible, classe, 0, nom)}${duree(age)}`,
-    pourquoi: leve ? ETIQUETTES.annonceVerrou : 'Son jeton est pris tant qu’elle tient.',
+    vu: `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
+    pourquoi: leve ? ETIQUETTES.annonceVerrou : tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Son jeton est pris tant qu’elle tient.'] : 'Son jeton est pris tant qu’elle tient.',
     decision: leve ? null : ETIQUETTES.lever,
   };
 }

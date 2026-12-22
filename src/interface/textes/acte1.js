@@ -28,6 +28,8 @@ export const signeEntier = n => { const r = Math.round(n); return r > 0 ? `+ ${r
 export const BOUTONS = gele({
   retracter: 'Rétracter', trancher: 'Trancher', lever: 'Lever', poussee: 'Poussée ici',
   // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer] sur la feuille de l'épingle
+  // (sprint S1, lot S1-1b, § 3.2) [Tenir] sur la feuille de l'épingle
+  tenir: 'Tenir',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',

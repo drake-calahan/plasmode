@@ -175,8 +175,9 @@ function ranger(E, type, a1, a2, a3) {
   E.fin++;
 }
 
-// (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32
-const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32;
+// (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
+// (sprint S1, lot S1-1b) et 34, l'ordre invalide
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34;
 // a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
 function tresorFusion(t) {
   if (t === undefined || t === null) return 0;
@@ -207,8 +208,8 @@ function coder(E, e, L) {
     case 'coeurFondu': ranger(E, T, e.coeur | 0, e.recoit | 0, org | 0); break;
     case 'coeurPerdu': ranger(E, T, e.coeur | 0, e.cellule | 0, org | 0); break;
     case 'organismeMort': ranger(E, T, org | 0, 0, 0); break;
-    // (décision 106 d du J3, lot I3b) les refus 29 à 32 portent en a3 l'organisme refusé, les autres l'épingle (0 sans)
-    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0); break; }
+    // (décision 106 d du J3, lot I3b) les refus 29 à 32 (et 34, S1) portent en a3 l'organisme refusé, les autres l'épingle (0 sans)
+    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : e.epingle | 0); break; }
     case 'structure': {
       const nom = e.structure, t = aCle(TYPES_STRUCTURE, nom) ? TYPES_STRUCTURE[nom] : -1;
       const c = t >= 0 ? CLASSES_STRUCTURE[t].indexOf(e.classe) : 0;

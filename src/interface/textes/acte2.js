@@ -164,6 +164,8 @@ export const TEXTES_REFUS = gele({
   // (lot I4) les raisons des échanges (partie 2 § 3, RAISONS de commandes.js) : Troc, Pacte, Fusion, trésor insuffisant
   21: 'y changé', 22: 'Troc refusé', 23: 'pas de contact', 24: 'Humeur insuffisante', 25: 'pas de proposition',
   26: 'fusion impossible', 27: 'fusion déjà faite', 28: 'Pacte en cours', 32: 'trésor insuffisant',
+  // (sprint S1, lot S1-1b, § 3.3) l'ordre qui ne convient pas à sa cible : ce qui s'est passé, et comment réparer
+  34: 'Tenir ne se pose pas là. Vise ton corps, ou un flocon que tu touches déjà.',
 });
 /** « Refus prévu : site pas mûr » (une raison sans texte : « refusé »). */
 export const refusPrevu = raison => `Refus prévu : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
@@ -218,10 +220,10 @@ export const exclueAvec = nom => `Exclue avec ${nom}`;
 /**
  * (Lot I3, J3-95) Les raisons de refus que l'écran annonce : 29 à 31 (lot I3), puis 21 à 28 et 32 (lot I4 : le Troc, le
  * Tribut, le Pacte, la Fusion). RAISONS_ORGANISME (29 à 32) portent l'organisme en a3 (décision 106 d) ; les autres
- * (21 à 28) l'épingle, 0 pour traiter et accepter : le contrôle les annonce de ces deux commandes seulement.
+ * (21 à 28) l'épingle ; 34 (l'ordre invalide, S1) porte aussi l'organisme. Pour 21 à 28 : 0 pour traiter et accepter : le contrôle les annonce de ces deux commandes seulement.
  */
-export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
-export const RAISONS_ORGANISME = gele([29, 30, 31, 32]);
+export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34]);
+export const RAISONS_ORGANISME = gele([29, 30, 31, 32, 34]);
 /** L'annonce d'un refus : « Refus : site pas mûr ». */
 export const annonceRefus = raison => `Refus : ${TEXTES_REFUS[raison] ?? 'refusé'}`;
 

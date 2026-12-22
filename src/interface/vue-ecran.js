@@ -9,7 +9,7 @@
 // cellules vivantes du joueur. La distance est en cinquièmes de cellule (d/5 cellules), LOIN là où rien n'arrive. La
 // maille n'a pas besoin d'un bord de murs.
 import {
-  VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
+  VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
@@ -104,6 +104,25 @@ export function gisementDe(vue, i) {
     if (dx * dx + dy * dy <= rayon * rayon && (rang < 0 || n < numero)) { rang = r; numero = n; }
   }
   return rang;
+}
+
+/** (Sprint S1, lot S1-1b, § 2.7) Le rayon de la zone Z d'une épingle Tenir posée sur le corps, en cellules (RAYON_TENIR de la logique). */
+export const RAYON_Z = 6;
+/** (S1-1b, § 2.7) Une épingle Tenir en (x, y) attire-t-elle (un flocon révélé, non vide) ? Sinon, posée sur le corps, elle garde ses veines (Z). */
+export function tenirAttire(vue, x, y) {
+  const g = x >= 0 && y >= 0 && x < vue.W && y < vue.H ? gisementDe(vue, y * vue.W + x) : -1;
+  return g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0;
+}
+/** (S1-1b, § 2.6) Tenir convient-il à la cellule (x, y), d'après la trame ? Une cellule du corps, ou un flocon révélé, non vide, où il a une cellule. */
+export function tenirConvient(vue, x, y) {
+  if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return false;
+  if (vue.proprio[y * vue.W + x] === JOUEUR) return true;
+  if (!tenirAttire(vue, x, y)) return false;
+  const b = gisementDe(vue, y * vue.W + x) * GI_LARGEUR, gx = vue.gisements[b + GI_X], gy = vue.gisements[b + GI_Y], r = rayonDe(vue.gisements[b + GI_TENU_RAYON]);
+  for (let j = Math.max(0, gy - r); j <= Math.min(vue.H - 1, gy + r); j++) for (let i = Math.max(0, gx - r); i <= Math.min(vue.W - 1, gx + r); i++) {
+    if ((i - gx) ** 2 + (j - gy) ** 2 <= r * r && vue.proprio[j * vue.W + i] === JOUEUR) return true;
+  }
+  return false;
 }
 
 /** La tache floue sous la cellule i (champ 8, disque de centre (cx, cy) et de rayon r + 6) : le rang de sa ligne, ou -1

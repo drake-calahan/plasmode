@@ -35,7 +35,7 @@ import {
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
   OB_FIN, OB_ETAPE, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
-  JJ_LIGNES, EJ_VISE, EP_TYPE, TYPE_MORSURE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
+  JJ_LIGNES, EJ_VISE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, COMMANDES, RAISONS, AF_HUMEUR,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
@@ -47,7 +47,7 @@ import {
   objectifPanneau, etapeFlocons, surplusPouls, additionNommee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { nutrimentsEnJeu, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
+import { nutrimentsEnJeu, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   annonceRefus, feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
@@ -918,8 +918,11 @@ function soucheMorsure(vue, r) {
 function cibleEpingle(vue, x, y, r) {
   const souche = soucheMorsure(vue, r);
   if (souche > 0) return { cible: 'morsure', classe: souche, nom: nomSouche(souche) };
+  // (sprint S1, lot S1-1b) une épingle Tenir : le flocon qu'elle attire, sinon le corps qu'elle garde
+  const tenir = vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir;
+  if (tenir && !tenirAttire(vue, x, y)) return { cible: 'corps', classe: 0, tenir };
   const i = dedans(vue, x, y) ? y * vue.W + x : -1, g = gisementDe(vue, i);
-  if (g >= 0) return { cible: 'flocon', classe: classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]) };
+  if (g >= 0) return { cible: 'flocon', classe: classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]), tenir };
   const t = tacheDe(vue, i);
   return t >= 0 ? { cible: 'tache', classe: vue.taches[t * TA_LARGEUR + TA_CLASSE] } : { cible: 'sol', classe: 0 };
 }
@@ -1167,7 +1170,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const decisions = feuille.leve ? [] : [decision('lever')];
       // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer], la notion appel ouverte ; la feuille qui attend la cible le dit
       if (!feuille.leve && ouverte('appel')) decisions.push(decision('remplacerEpingle'));
-      if (!feuille.leve && ouverte('poussee')) decisions.push(decision('poussee'));
+      // (sprint S1, lot S1-1b, § 3.2) [Tenir], sauf sur une Morsure ou une épingle Tenir ; une épingle Tenir du corps n'attire
+      // rien : la Poussée n'y mène pas (poussee.js la refuse)
+      const l = ligneEpingle(vue, feuille.numero) * EP_LARGEUR, type = l >= 0 ? vue.epingles[l + EP_TYPE] : 0;
+      const tenue = type === TYPES_EPINGLE.tenir, garde = tenue && !tenirAttire(vue, vue.epingles[l + EP_X], vue.epingles[l + EP_Y]);
+      if (!feuille.leve && ouverte('tenir') && !tenue && type !== TYPE_MORSURE) decisions.push(decision('tenir'));
+      if (!feuille.leve && ouverte('poussee') && !garde) decisions.push(decision('poussee'));
       if (feuille.cible === 'attente') base.pourquoi = [LIGNE_REMPLACER, ...base.pourquoi];
       return { ...base, decision: decisions[0] ?? null, decisions };
     }
@@ -1754,15 +1762,18 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
 function cibleCode(vue, x, y, r) {
   const souche = soucheMorsure(vue, r);
   if (souche > 0) return 24 + (souche & 7);
+  // (sprint S1, lot S1-1b) une épingle Tenir : 32 sur le corps, 40 et la classe sur un flocon
+  const tenir = vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir;
+  if (tenir && !tenirAttire(vue, x, y)) return 32;
   const i = dedans(vue, x, y) ? y * vue.W + x : -1, g = gisementDe(vue, i);
-  if (g >= 0) return 8 + classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]);
+  if (g >= 0) return (tenir ? 40 : 8) + classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]);
   const t = tacheDe(vue, i);
   return t >= 0 ? 16 + vue.taches[t * TA_LARGEUR + TA_CLASSE] : 0;
 }
-const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure'];
+const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon'];   // (4 et 5 : une épingle Tenir, S1-1b)
 // (le début de chaque choix, gardé par son rang et sa cible ; l'âge, écrit d'avance jusqu'à 20 minutes : un âge qui change
 // ne coûte que l'assemblage des deux morceaux)
-const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '')));
+const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 >= 4)));
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });

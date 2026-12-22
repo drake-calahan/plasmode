@@ -68,7 +68,7 @@ export const TOUCHES_J1 = Object.freeze({ ...TOUCHES, ShiftLeft: 'lent', ShiftRi
  * La table du J2 (cahier du jalon 2, § 6.1 et § 5.3) : celle du J1, plus L (arme ou désarme la Lame) et P (ouvre et ferme
  * le panneau Pouls), émises comme actions.
  */
-export const TOUCHES_J2 = Object.freeze({ ...TOUCHES_J1, KeyL: 'lame', KeyP: 'pouls' });
+export const TOUCHES_J2 = Object.freeze({ ...TOUCHES_J1, KeyL: 'lame', KeyP: 'pouls', KeyT: 'tenir' });
 
 const ECART_MIN = 8;                            // px : en deçà, l'écart d'un pincement compte pour 8
 const ZOOM_MAX = 4;                             // un vue:zoom ne dépasse jamais × 4 ni ÷ 4

@@ -99,7 +99,9 @@ export function enteteActe2(o, outil = 'arene') {
 // privé jouant comme le muni. Une telle notion est désormais refusée (fermerNotion) ; ses commandes s'ajoutent ici avec
 // son lot.
 const NOTION_DE_COMMANDE = Object.freeze({
-  appeler: c => (c.typeAppel === 'soin' || c.typeAppel === 'route' ? c.typeAppel : 'appel'), remplacer: () => 'appel', rappeler: () => 'appel',
+  // (sprint S1, § 2.6 ; lot S1-1b) avec l'ordre « tenir », appeler et remplacer portent la notion tenir
+  appeler: c => (c.ordre === 'tenir' ? 'tenir' : c.typeAppel === 'soin' || c.typeAppel === 'route' ? c.typeAppel : 'appel'),
+  remplacer: c => (c.ordre === 'tenir' ? 'tenir' : 'appel'), rappeler: () => 'appel',
   couper: () => 'coupe', regler: c => c.parametre, deplacerCoeur: () => 'deplacerCoeur', rendre: () => 'rendre', pousser: () => 'poussee',
   mordre: () => 'morsure', exprimer: () => 'exprimer', retenue: () => 'retenue',
   // lot R6 (décision 90 e) : traiter porte la notion troc pour l'acte troc (le Troc), traiter sinon ; accepter porte troc
@@ -121,7 +123,7 @@ export function notionDeCommande(c) {
 }
 /** Les notions que l'arène sait fermer au joueur seul : celles d'une commande (NOTION_DE_COMMANDE) et les réglages. */
 export const NOTIONS_FERMABLES_AU_JOUEUR = Object.freeze([...new Set(['appel', 'soin', 'route', 'coupe', ...Object.keys(REGLAGES), 'deplacerCoeur',
-  'rendre', 'poussee', 'morsure', 'traiter', 'exprimer', 'retenue', 'citerne', 'sphincter', 'bouche', 'troc', 'tribut', 'pacte', 'fusionner', 'priorite'])]);
+  'rendre', 'poussee', 'morsure', 'traiter', 'exprimer', 'retenue', 'citerne', 'sphincter', 'bouche', 'troc', 'tribut', 'pacte', 'fusionner', 'priorite', 'tenir'])]);
 const interdite = (notion, c) => notionDeCommande(c) === notion;
 
 // l'expert (horizon H) qui ne joue aucune commande de la notion fermée (une rivale du lieu s'en sert)
