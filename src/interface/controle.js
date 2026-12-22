@@ -45,7 +45,7 @@ import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, 
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
-  GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES,
+  GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON,
 } from './lecteur-trame.js';
 
@@ -749,6 +749,19 @@ export function creerControle({
   let ticMerci = -1, piochePassable = false;
   // (lot I3, J3-95) le dernier refus annoncé (raisons RAISONS_ANNONCEES) : { commande, raison, tic }, gardé DUREE_REFUS tics
   let refus = null;
+  // (sprint S1, lot S1-1d, § 3.3 point 10) les réglages choisis que la trame n'a pas encore pris : { paramètre: valeur } ; un choix
+  // s'efface quand le tableau de bord (champ 29) le suit, quand la logique le refuse, ou après deux pouls
+  let reglages = null, reglagesTic = -1;
+  const COLONNES_REGLAGE = { cran: TB_CRAN, curiosite: TB_CURIOSITE, garde: TB_PHI_COEUR };
+  function reglagesDuTic(v) {
+    if (reglages === null) return;
+    const reste = {};
+    let n = 0;
+    if (v.tic >= reglagesTic && v.tic - reglagesTic < 120) {
+      for (const p of Object.keys(reglages)) if (Math.abs(v.tableauBord[COLONNES_REGLAGE[p]] - reglages[p]) > 1e-3) { reste[p] = reglages[p]; n++; }
+    }
+    if (n < Object.keys(reglages).length) { reglages = n > 0 ? reste : null; version++; }
+  }
   const reponseAttendue = (commande, tic) => { const t = soumisesAu.get(commande); return t !== undefined && tic > t && tic - t <= FENETRE_REFUS; };
   function refusDuTic(v) {
     for (let r = 0; r < EV_LIGNES; r++) {
@@ -760,7 +773,11 @@ export function creerControle({
       const raison = v.evenements[b + EV_A2], a1 = v.evenements[b + EV_A1], a3 = v.evenements[b + EV_A3];
       // (S1, § 2.15 et § 3.2 ; 151 g, 153 d) toute raison d'un refus du joueur est annoncée : celles qui ne portent pas
       // l'organisme, quand elles répondent à une commande que ce contrôle vient de soumettre (FENETRE_REFUS tics)
-      if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) { refus = { commande: a1, raison, tic: v.tic }; message = null; continue; }
+      if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {
+        refus = { commande: a1, raison, tic: v.tic }; message = null;
+        if (a1 === COMMANDES.regler) reglages = null;
+        continue;
+      }
       if (!RAISONS_ANNONCEES.includes(raison)) continue;
       if (RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) {
         refus = { commande: v.evenements[b + EV_A1], raison: v.evenements[b + EV_A2], tic: v.tic };
@@ -770,6 +787,7 @@ export function creerControle({
   }
   function trameJ2(v) {
     refusDuTic(v);
+    reglagesDuTic(v);
     rendreTenir(v);
     issueTroc(v);
     rendreMorsure(v);
@@ -926,6 +944,7 @@ export function creerControle({
         const rangee = RANGEES[k];
         if (!rangee || !feuille || feuille.genre !== 'pouls' || !ouverte(k) || !rangee.includes(t)) return false;
         soumettre({ type: 'regler', parametre: k, valeur: t });
+        reglages = { ...reglages, [k]: t }; reglagesTic = Math.max(0, ticVu);
         return true;
       }
       case 'retracter': {
@@ -1304,7 +1323,7 @@ export function creerControle({
   function etat() {
     return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
       message: message ? { cle: message.cle } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
-      lame, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null };
+      lame, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, reglages };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche

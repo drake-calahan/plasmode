@@ -51,10 +51,11 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
-import { creerLentilles, etiquettesScene, zonesMenace } from '../interface/lentilles.js';
-import { creerCarnet, creerCarnetActe1, creerCarnetActe2, memoireLocale } from '../interface/carnet.js';
+import { creerLentilles, etiquettesScene, zonesMenace, rectanglesToile } from '../interface/lentilles.js';
+import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
+import { creerRessenti } from '../interface/ressenti.js';
 import { creerEcranJ2 } from '../interface/ecran-j2.js';
-import { distancesCorps, floconsFin, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
+import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
 import { creerAutomateEcran } from '../interface/automates/ecran.js';
@@ -312,12 +313,20 @@ async function demarrer() {
   });
   // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1 ; (lot
   // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
-  const carnet = J2 && rangJ2 > 0 ? (() => {
+  // (sprint S1, lot S1-1d, § 3.3 point 6) avec les annonces du ressenti : une rupture, une épingle usée, le relais d'un cœur
+  const carnet = avecAnnonces(J2 && rangJ2 > 0 ? (() => {
     const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: LIEUX_CAMPAGNE[rangJ2] }), ctx = { notions };
     // (lot L2-5, 119 c) page() : la page du lieu ouverte par son événement (le carnet de l'acte I n'en a pas : null) ;
     // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
     return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
-  })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null });
+  })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null }));
+  // (lot S1-1d, § 3.3) le ressenti : ce que chaque trame lue dit au carnet et à la toile (ressenti.js)
+  const ressenti = creerRessenti();
+  function lireCarnet() {
+    carnet.trame(vue, temps, controle.etat());
+    ressenti.trame(vue);
+    for (const a of ressenti.annonces()) carnet.annoncer(a, temps);
+  }
   // (lot U1c du J3, U1-9) les bulles de première rencontre de la campagne, à l'acte I (J2 hors acte II) : la liste des vues
   // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
   const rencontres = regles.rencontres ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions }) : null;
@@ -436,7 +445,9 @@ async function demarrer() {
   let conseilVu = { tic: -1, commandes: [] };
   let distances = null;
   const sortie = [];
+  let automateActif = true;   // (S1-1d) le banc des gestes coupe le Scripté pour jouer à la main (__v2.automate)
   function decider() {
+    if (!automateActif) return;
     if (conseil !== null) {
       const dec = conseil.decider(vue, seance.pause() === 'pioche');
       if (dec === null) return;
@@ -459,7 +470,7 @@ async function demarrer() {
     // (lot P1, décision 122 c) le Scripté choisit sa carte (la trame se republie, partie.js choisirCarte) : la trame est
     // relue avant que le contrôle la lise ; sinon, la carte de fin montrée dans la même image, il gardait la pioche
     if (conseil !== null && seance.pause() === 'pioche') { decider(); prendre(); }
-    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres();
+    controle.trame(vue); controleAJour = true; lireCarnet(); emergences.trame(vue, temps); lireRencontres();
     return true;
   }
 
@@ -479,7 +490,7 @@ async function demarrer() {
     const t1 = maintenant();
     if (!prendre()) return -1;
     decider();
-    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres();
+    controle.trame(vue); controleAJour = true; lireCarnet(); emergences.trame(vue, temps); lireRencontres();
     if (automateEcran !== null) automateEcran.trame(vue);
     const t2 = maintenant();
     peau.tic(adaptateur.remplir(vue), net); net = false;
@@ -497,7 +508,7 @@ async function demarrer() {
   let coutFil = 0;
   function traiterTrameFil() {
     const t2 = maintenant();
-    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres();
+    controle.trame(vue); controleAJour = true; lireCarnet(); emergences.trame(vue, temps); lireRencontres();
     peau.tic(adaptateur.remplir(vue), net); net = false;
     const t3 = maintenant();
     S.pilote.noter(t3 - t2); coutFil += t3 - t2;
@@ -523,6 +534,7 @@ async function demarrer() {
     enJeu = true;
     // (S1-1d, § 3.2) la trame du tic 0 au contrôle : le premier geste agit sans attendre le premier tic
     if (!controleAJour) { controle.trame(vue); controleAJour = true; }
+    ressenti.trame(vue);   // (lot S1-1d) les traits de service et les sites dès la trame du tic 0
     carnet.commencer(temps);
     lireRencontres();   // (U1-9) la trame du tic 0 : la bulle de l'objectif dès l'entrée
     // (décision 94 f du J3, lot I2b) les événements du portail (filIndisponible), publiés avant la partie : au carnet du J1
@@ -556,7 +568,7 @@ async function demarrer() {
     enJeu = false;
     // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, suivi de trame en trame
     // (la dernière trame seule ne le dit plus après Dévorer : la ligne d'Azur au champ 23 est vide)
-    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix });
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, marques: ressenti.modele.marques, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue) });
   }
 
   // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière
@@ -591,11 +603,16 @@ async function demarrer() {
       dEvitee = d; entreeLentilles.eviter = [];
       for (const k of BANDEAU) if (d.places[k]) entreeLentilles.eviter.push(d.places[k]);
     }
+    // (lot S1-1d) les étiquettes du ressenti évitent aussi les boutons de coin et la ligne du carnet montrée
+    entreeLentilles.eviterRessenti.length = 0;
+    for (const p of entreeLentilles.eviter) entreeLentilles.eviterRessenti.push(p);
+    for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
+    if (ligne && d.places.carnet) entreeLentilles.eviterRessenti.push(d.places.carnet);
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = rencontres ? rencontres.bulle() : null;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
     // fortes de la toile, et les chiffres de la lentille cèdent aux puces avant d'être tracés
-    lentilles.dessiner(vue, etat, camera, entreeLentilles);
+    sceneVue = lentilles.dessiner(vue, etat, camera, entreeLentilles);
     const tl = maintenant();
     const m = mImage;
     hud.image(m);
@@ -612,7 +629,7 @@ async function demarrer() {
   // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :
   // menace, objectif, cœur, Azur), les zones des menaces que la carte de lecture et le panneau Pouls évitent, puis le
   // modèle du HUD ; rend les puces, auxquelles les chiffres de la lentille cèdent (une fonction et des listes reprises)
-  let mImage = null;
+  let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
@@ -623,7 +640,8 @@ async function demarrer() {
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace }, sortieHud = {};
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [] }, sortieHud = {};
+  const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
@@ -670,7 +688,7 @@ async function demarrer() {
       for (let i = 0; i < n; i++) { const c = jouerTic(); if (c < 0) break; tp += c; joues++; }
       if (joues) coutTic = coutTic ? 0.8 * coutTic + 0.2 * tp / joues : tp / joues;
       // fin de partie : les événements restants arrivent dans des trames du même état
-      if (!joues && prendre()) { controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); lireRencontres(); }
+      if (!joues && prendre()) { controle.trame(vue); controleAJour = true; lireCarnet(); emergences.trame(vue, temps); lireRencontres(); }
       fin();
     }
     S.ticsImage.noter(joues);
@@ -768,6 +786,10 @@ async function demarrer() {
     /** (J2) observer(vue, écran) : ce que l'écran montre. */
     observer: () => (crochets ? crochets.observer() : null),
     /** (J2, &robot=1) Les commandes que le Scripté a décidées à sa dernière décision, `{ tic, commandes }`, sans les jouer. */
+    /** (S1-1d) Coupe (faux) ou rend (vrai) le Scripté de &automate=scripte : le banc des gestes mène la partie, puis joue à la main. */
+    automate(actif) { automateActif = actif === true; return automateActif; },
+    /** (S1-1d) La vue de la trame présente, en lecture, pour les sondes qui tournent dans la page. */
+    vue: () => vue,
     conseil: () => ({ tic: conseilVu.tic, commandes: conseilVu.commandes.map(c => ({ ...c })) }),
     /**
      * (J2, &robot=1) Joue les tics jusqu'à une décision neuve du Scripté (au plus `borne` tics), une pause ou la fin :
@@ -905,6 +927,14 @@ async function demarrer() {
     },
     camera: () => ({ cx: camera.cx, cy: camera.cy, echelle: camera.echelle, marges: { ...camera.marges }, largeur: camera.largeurEcran, hauteur: camera.hauteurEcran }),
     controle: () => controle.etat(),
+    /** (S1-1d, S1-01 à S1-05) Ce que la dernière image a tracé sur la toile, en px : le trait du geste, les traits de service, les
+     * croix, les ondes, les glyphes de site, les étiquettes du ressenti, et tous les rectangles d'étiquette (rectanglesToile). */
+    dessins() {
+      const s = sceneVue, r = s ? s.ressenti : null;
+      return !s ? null : { ruban: s.ruban ? { ...s.ruban } : null, traits: r ? r.traits : [], croix: r ? r.croix : [], ondes: r ? r.ondes : [], glyphes: r ? r.glyphes : [],
+        etiquettes: r ? r.etiquettes : [], cachees: r ? r.cachees : 0, azur: s.azur ? { ...s.azur, etiquette: { ...s.azur.etiquette } } : null, menaces: s.menaces ? s.menaces.length : 0,
+        cicatrices: s.cicatrices ? s.cicatrices.length : 0, rectangles: rectanglesToile(s, mImage ? mImage.emergences : []) };
+    },
     /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */
     versEcran: (x, y) => versEcran(camera, x, y),
     /** (J2) La cellule du corps la plus proche de (x, y) (cellules), à `dmin` cellules au moins s'il en est une, et sa place à

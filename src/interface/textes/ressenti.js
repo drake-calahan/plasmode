@@ -3,6 +3,7 @@
 // (critère S1-07). Données et fonctions pures ; aucun accès au navigateur. Voix : l'instinct (tu).
 import { RAISONS, COMMANDES } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
+import { duree } from './eveil.js';
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -73,3 +74,93 @@ export function tousLesTextesDeGeste() {
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }
+
+// ---------------------------------------------------------------- ce que la toile et le carnet disent (§ 3.3, § 3.4)
+
+const N = '−';
+/** Les causes d'une rupture, par leur code (CAUSES_RUPTURE, a3 de l'événement `rupture`) ; '' pour une cause inconnue. */
+export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'coupe d\'une rivale', 'scalpel', 'Morsure', 'ton cœur est mort']);
+/** L'étiquette au lieu d'une rupture. */
+export const etiquetteRupture = cause => (MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}` : 'Rompu ici');
+/** La même au carnet, avec ce que cela veut dire. */
+export const ligneRupture = cause => `${etiquetteRupture(cause)}. Ce qui est au-delà n'est plus relié à ton cœur.`;
+
+// les huit directions, de l'est dans le sens des aiguilles d'une montre (y vers le bas) : « vers le … »
+const DIRECTIONS = ['l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest', 'le nord', 'le nord-est'];
+/** La direction de (dx, dy), en cellules : « le nord-ouest » ; '' sans écart. */
+export const direction = (dx, dy) => (dx === 0 && dy === 0 ? '' : DIRECTIONS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]);
+/** (§ 2.4, § 3.4) Une épingle usée : laquelle (sa direction depuis le cœur) et pourquoi. */
+export const ligneUsure = (dx, dy) => { const d = direction(dx, dy); return `Ton Appel${d ? ` vers ${d}` : ''} s'est épuisé : rien n'y mène.`; };
+
+// le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
+const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
+/** (§ 3.4) Quel cœur est mort, de quoi, et lequel prend le relais ; (dx, dy) : du cœur qui prend le relais vers le mort. */
+export function ligneRelais(dx, dy, faim) {
+  const [mort, vif] = COTES[Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'est' : 'ouest') : dy >= 0 ? 'sud' : 'nord'];
+  return `Ton cœur ${mort} est mort${faim ? ' de faim' : ''} ici. Celui ${vif} prend le relais.`;
+}
+/** L'étiquette au lieu d'un cœur mort. */
+export const COEUR_MORT = 'Ton cœur est mort ici';
+
+/** (§ 3.3, point 1) Le trait de service : ses mots. */
+export const SERVICE_ATTENTE = 'en attente', SERVICE_DABORD = 'd\'abord';
+/** Une épingle Prendre : les cellules de sa cible qu'elle tient, sur ce qu'il en faut. */
+export const serviceTenues = (k, n) => `${k} sur ${n}`;
+/** Une épingle qui ne progresse plus : le temps avant qu'elle s'use. */
+export const suse = tics => `s'use dans ${duree(tics)}`;
+/** (§ 3.3, point 6) La faim d'un cœur : k pouls sans nourriture, sur les 3 avant sa marche. */
+export const affame = k => `affamé ${k}/3`;
+/** (§ 3.3, point 5) Le combat : une cellule de contact qui perd ; `soi` : la tienne. */
+export const tombe = (n, soi) => `${soi ? 'ta cellule ' : ''}tombe dans ${n} pouls`;
+/** (§ 3.3, point 7) Un site : sa maturité sur 10. */
+export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
+
+/** (§ 3.4) La feuille d'une épingle qui ne reçoit rien : `premiere`, le rang de l'épingle servie avant elle (0 : aucune). */
+export const ligneSansService = (rang, premiere) => (premiere > 0 ? `Rien ne pousse vers l'épingle ${rang} : l'épingle ${premiere} passe d'abord.` : 'Rien ne pousse encore vers cette épingle.');
+
+/** (§ 3.3, point 4) Le bandeau économique. */
+export const stockP = p => `P stocké ${p}`;
+export const pourrisP = p => `${N} ${p} P pourris`;
+export const tresorPlein = gestes => `Trésor plein : dépense-le (${gestes.join(', ')})`;
+export const manqueP = (p, lettre) => `Manque ${p} ${lettre}`;
+/** Les gestes qui dépensent le trésor, dans l'ordre de la ligne. */
+export const GESTES_TRESOR = Object.freeze(['Poussée', 'Exprimer', 'Déplacer le cœur']);
+/** Un trésor au-dessus du plafond de son cœur : le Lobe gras garde le reste. */
+export const LOBE_EN_PLUS = ' (+ Lobe)';
+/** L'addition du portrait à deux nutriments : ce qui rentre, ce qui part. */
+export const additionPortrait = (revenu, depense) => `Revenu ${avecSigne(revenu)} · Dépensé ${avecSigne(depense)}`;
+const avecSigne = x => (x > 0 ? `+ ${x}` : x < 0 ? `${N} ${-x}` : '± 0');
+
+/** (§ 3.3, point 10) Le réglage : le choix que le prochain pouls prendra, puis son verrou. */
+export const REGLAGE_ATTENDU = 'au prochain pouls';
+export const verrouPouls = n => `verrouillé · ${n} pouls`;
+
+/** (§ 3.3, point 5) L'aperçu d'un acte. */
+export const fantomeEnCalcul = pour100 => `aperçu ${pour100} %`;
+/**
+ * Ce que l'acte entraîne : qui meurt (`morts` : [{ n, nom }], nom null : à toi ; sans propriétaire connu, `total`), ce qui tombe,
+ * l'Humeur, et ce qu'il prend à un jeton (`jeton` : 'morsure', ou des pouls ; 0 : rien). '' sans rien.
+ */
+export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur = 0, jeton = 0 } = {}) {
+  const l = [];
+  if (morts.length) l.push(`meurent : ${morts.map(m => `${m.n} à ${m.nom ?? 'toi'}`).join(' · ')}`);
+  else if (total > 0) l.push(`meurent : ${total}`);
+  if (tombent > 0) l.push(`${tombent} tombent`);
+  if (humeur !== 0) l.push(`Humeur ${avecSigne(humeur)}`);
+  if (jeton === 'morsure') l.push('jeton pris tant qu\'elle mord');
+  else if (jeton > 0) l.push(`jeton bloqué ${jeton} pouls`);
+  return l.join(' · ');
+}
+
+// ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
+
+// les catégories du champ `marque` (corps.js, CATEGORIES : les 6 du profil, puis Organes) et ce qui donne chaque fait
+// (marques.js), dit comme un geste réussi
+const CATEGORIES = Object.freeze(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage', 'Organes']);
+const FAITS = Object.freeze(['', 'Fourche gardée', 'chemins courts', 'cœur remplaçable', 'cœur très remplaçable', 'Azur dévorée', 'Morsure tenue', '', 'lieu presque tout révélé',
+  'gisement trouvé en explorant', 'une ronde au Calme', 'gagné sans Trancher', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
+  'organe actif toute une ronde', 'trois vocations', 'habitude acquise', 'raid paré', 'dons à une rivale', 'fusion']);
+/** « Prédation + 1 : Morsure tenue » ; sans fait connu, la catégorie seule. */
+export const ligneMarque = (categorie, fait) => `${CATEGORIES[categorie] ?? 'Marque'} + 1${FAITS[fait] ? ` : ${FAITS[fait]}` : ''}`;
+/** Le profil de la carte de fin, par ses lignes de catégorie déjà écrites. */
+export const ligneProfilFin = lignes => `Profil : ${lignes.join(' · ')}`;

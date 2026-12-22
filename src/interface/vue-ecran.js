@@ -787,6 +787,13 @@ export function marquesDe(vue, sortie) {
   return s;
 }
 
+/** (Sprint S1, lot S1-1d, § 3.4) Combien de cœurs du joueur battent dans la trame (champ 11), provisoires compris. */
+export function coeursVivants(vue) {
+  let n = 0;
+  for (let r = 0; r < CO_LIGNES; r++) if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0) n++;
+  return n;
+}
+
 // ---------------------------------------------------------------- l'acte II (cahier du jalon 3, partie 5 ; lot I1, J3-85)
 
 /**

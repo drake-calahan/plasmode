@@ -131,7 +131,7 @@ export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round
 // (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
 // l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
 /** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */
-export const surplusPouls = n => `${signe(rnd(n))} S par pouls`;
+export const surplusPouls = (n, lettre = 'S') => `${signe(rnd(n))} ${lettre} par pouls`;
 /** L'addition du pouls sans son total (le surplus est en tête du panneau) : « + 28 − 16 − 3 ± 0 ». */
 export const additionTermes = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => [revenu, entretien, pertes, echanges].map(x => signe(rnd(x))).join(' ');
 /**
@@ -331,7 +331,11 @@ export const motsTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : son
 // la ligne en mots d'une cellule, d'après sa veine la plus forte (rang dans CALIBRES) ; sans veine, son tissu, ou rien
 const MOTS_CELLULE = Object.freeze(['Capillaire de ton corps', 'Veine de ton corps', 'Tronc de ton corps', 'Artère de ton corps']);
 /** La ligne en mots d'une cellule : « Veine de ton corps » ; « Tissu de ton corps » sans veine ; « Hors de ton corps ». */
-export const motsCellule = (calibre, biomasse) => (calibre >= 0 ? MOTS_CELLULE[calibre] ?? MOTS_CELLULE[0] : biomasse > 0 ? 'Tissu de ton corps' : 'Hors de ton corps');
+// (sprint S1, lot S1-1d, § 3.4 ; S1-07) `autre` : le nom de la souche qui tient la cellule (« Capillaire d'Azur ») ; sans lui, la tienne
+export const motsCellule = (calibre, biomasse, autre = null) => {
+  if (autre !== null) return `${['Capillaire', 'Veine', 'Tronc', 'Artère'][calibre] ?? 'Tissu'} ${/^[AEIOUÉ]/.test(autre) ? 'd\'' : 'de '}${autre}`;
+  return calibre >= 0 ? MOTS_CELLULE[calibre] ?? MOTS_CELLULE[0] : biomasse > 0 ? 'Tissu de ton corps' : 'Hors de ton corps';
+};
 /**
  * (U1-13) La carte de lecture sous u1 : les mêmes grandeurs que carteLecture (et le Vu et le Pourquoi d'un flocon ou d'une
  * tache), la ligne en mots d'abord ; `flocon` : `{ reste, resteInitial, debit, tenu, distance }` ou null ; `tache` :

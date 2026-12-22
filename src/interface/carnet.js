@@ -355,8 +355,6 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     }
     return false;
   }),
-  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
-  'detour.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'detour.gagne': evenement(E.lieuGagne),
   'detour.perdu': evenement(E.lieuPerdu),
   'contact.debut': Object.freeze({ debut: true }),
@@ -374,8 +372,6 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   }),
   'contact.entaille': evenement(E.entaille, a1 => a1 !== JOUEUR),
   'contact.merci': evenement(E.coeurAMerci, (a1, a2, a3) => a3 === JOUEUR),
-  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
-  'contact.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'contact.devore': evenement(E.devore, (a1, a2) => a2 === JOUEUR),
   'contact.epargne': evenement(E.epargne, (a1, a2) => a2 === JOUEUR),
   'contact.perdu': evenement(E.lieuPerdu),
@@ -389,8 +385,6 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     for (let k = 0; k < O.n; k++) if (O.annonces[k].genre === GENRES_ANNONCE.lampe && O.annonces[k].etat === 2) return true;
     return false;
   }),
-  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
-  'lampe.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'lampe.gagne': evenement(E.lieuGagne),
   'lampe.perdu': evenement(E.lieuPerdu),
 });
@@ -444,7 +438,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   let pageOuverte = null;
   const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {} };
   // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
-  // organisme) ; la première sort la ligne `<lieu>.succession` (décision 74 b, par ANCRAGES_ACTE_I)
+  // organisme) ; leur ligne vient de ressenti.js, à chacune (S1-1d ; avant, `<lieu>.succession` à la première, décision 74 b)
   const successions = [];
   let premiere = true, courante = null;
   // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, VIVANTES) : sa définition et la
@@ -617,4 +611,40 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
   const jour = CAMPAGNE.find(c => c.lieu === lieu)?.jour;
   const pages = ANCRAGES_PAGES_ACTE_II[jour] ? { [jour]: ANCRAGES_PAGES_ACTE_II[jour] } : {};
   return carnetDeLignes(LIGNES_ACTE_II.filter(l => l.lieu === lieu), ANCRAGES_ACTE_II, grandeurs, pages);
+}
+
+// ---------------------------------------------------------------- les annonces du ressenti (sprint S1, lot S1-1d, § 3.3 point 6)
+
+/**
+ * Le carnet `c` (creerCarnet, creerCarnetActe1 ou creerCarnetActe2) avec les lignes que ressenti.js fait naître au tic d'un
+ * événement (une rupture, une épingle usée, le relais du cœur) : `annoncer({ cle, texte }, temps)` prend la ligne tout de
+ * suite, DUREE_LIGNE secondes, puis l'annonce suivante, puis la ligne d'avant reprend. Le temps que voit le carnet d'en
+ * dessous s'arrête pendant une annonce : aucune de ses lignes ne perd ses secondes. (Un aparté : aucun conseil n'en meurt.)
+ */
+export function avecAnnonces(c) {
+  const file = [];
+  let courante = null, avance = 0;   // avance : les secondes prises par les annonces, ôtées au temps du carnet
+  // le temps du carnet d'en dessous à l'instant t (figé au début de l'annonce affichée)
+  const dessous = t => (courante === null ? t : Math.min(t, courante.debut)) - avance;
+  function avancer(t) {
+    while (courante !== null && t >= courante.fin) {
+      const fin = courante.fin;
+      avance += courante.fin - courante.debut; courante = null;
+      if (file.length > 0) montrer(fin);
+    }
+    c.avancer(dessous(t));
+    return courante ?? c.ligne();
+  }
+  function montrer(t) {
+    const a = file.shift();
+    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true };
+  }
+  return Object.assign(Object.create(c), {
+    commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),
+    trame(v, t, ...reste) { avancer(t); return c.trame(v, dessous(t), ...reste); },
+    evenement: (e, t) => (typeof c.evenement === 'function' ? c.evenement(e, dessous(t)) : false),
+    avancer,
+    annoncer(a, t) { avancer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return; file.push(a); if (courante === null) montrer(t); },
+    ligne: () => courante ?? c.ligne(),
+  });
 }

@@ -79,7 +79,10 @@ export function ecranDuLieu(lieu) {
     type: 'stock', lettre: LETTRES_STOCK[ob.k] ?? '', quantite: ob.quantite, colonies: ob.colonies ?? 0,
     nombre: Array.isArray(lieu.gisements) ? lieu.gisements.filter(g => g && g.colonie).length : 0,
   }) : null;
-  return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif });
+  // (sprint S1, lot S1-1d, § 3.4) La lampe : le gisement caché à toucher d'abord (objectif `tenir`, `toucher`) ; la trame ne porte
+  // pas l'étape : l'écran la suit au champ 7 et la coche (0 sans lui)
+  const toucher = lieu && lieu.objectif && lieu.objectif.type === 'tenir' && Number.isInteger(lieu.objectif.toucher) ? lieu.objectif.toucher : 0;
+  return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif, toucher });
 }
 /** (Lot I5-carmin) La durée d'une ronde de l'acte II, en tics (1 800 : 3:00 ; partie 4 § 2.4). */
 const RONDE_ACTE_II = 1800;
@@ -142,7 +145,7 @@ export const LIEUX_BANC_ACTE_II = Object.freeze(['carmin']);
  * (Lot I5-carmin ; décision 144 c) Les lieux joués à la grammaire d'U1 (panneaux Objectif et Menace, bulles, légendes) :
  * ceux de l'acte I, et Carmin ; Le dédale garde l'écran de son I5 (au directeur).
  */
-export const LIEUX_U1 = Object.freeze([...LIEUX_ACTE_I, 'carmin']);
+export const LIEUX_U1 = Object.freeze([...LIEUX_ACTE_I, 'carmin', 'dedale']);
 export const grammaireU1 = nom => LIEUX_U1.includes(nom);
 /**
  * (Lot I5-carmin-b ; m2 de contre-i5-carmin) La règle de la page pour le lieu du rang `rang` (j2 : la page du J2) :

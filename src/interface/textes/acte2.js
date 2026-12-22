@@ -51,7 +51,7 @@ export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuise
     pourquoi: [
       `Retenue ${nom} : prévu ${virgule(prevu)} P par pouls.`,
       equilibre < 0 ? 'Au rythme prévu, aucun équilibre : la colonie se vide.' : `Au rythme prévu, la colonie tient à ${entier(equilibre)} P.`,
-      epuisement < 0 ? 'Elle ne devient jamais lysat.' : `Lysat dans ${entier(epuisement)} pouls.`,
+      epuisement < 0 ? 'À ce rythme, elle ne s\'épuise pas.' : `Vide dans ${entier(epuisement)} pouls.`,
     ],
   };
 }
@@ -70,7 +70,8 @@ export const LIGNE_REMPLACER = 'Touche la nouvelle cible de l\'épingle.';
  * d'un toucher hors du corps (« hors du corps »), qui annule. */
 export const LIGNES_DEPLACER = gele({
   attente: 'Touche la cellule de ton corps où mener le cœur.',
-  horsCorps: 'Hors du corps : le cœur ne va que dans ton corps.',
+  // (S1-1d, § 3.4 : le refus est celui de la règle, la portée. Avant, « Hors du corps : le cœur ne va que dans ton corps. »)
+  horsCorps: 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.',
   refus: 'Le cœur ne peut pas y aller.',
 });
 
@@ -134,11 +135,11 @@ export const NOMS_VOCATIONS_ECRAN = gele({ 1: 'Citerne', 2: 'Sphincter', 3: 'Cœ
 /**
  * L'effet de chaque vocation, sur sa carte (partie 3 § 2.8 et § 31 du modèle, en mots du lexique ; Choix du lot I3,
  * provisoire, relu à I5 de chaque lieu ; 13 signes au plus, pour que deux cartes tiennent côte à côte dans la feuille de
- * 583 px du paysage) : Citerne, stock × 4 (et perte de P moitié moindre) ; Sphincter, fermé, le flux à 2 % ; Cœur
+ * 583 px du paysage) : Citerne, la perte de P moitié moindre (S1-1d, § 3.4 : la même valeur que la bulle et le carnet ; avant, « stock × 4 ») ; Sphincter, fermé, le flux à 2 % ; Cœur
  * relais, un cœur et un jeton de plus ; Bouche, absorption × 1,5 ; Jardin, la colonie sous le site repousse ; Enclos, la
  * Boucle fermée aux pointes étrangères.
  */
-export const EFFETS_VOCATION = gele({ 1: 'stock × 4', 2: 'flux à 2 %', 3: 'cœur + jeton', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
+export const EFFETS_VOCATION = gele({ 1: 'P perdu ÷ 2', 2: 'flux à 2 %', 3: 'cœur + jeton', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
 /** Les états d'un site, par leur code (champ 41, colonne état ; ETATS_SITE de trame-format.js). */
 export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif', 'étiolé']);
 /** Les boutons des feuilles du site et de l'organe (Commandes et boutons du lexique). */
@@ -280,10 +281,10 @@ export const LIGNES_ACTE_II = gele([
   // (conseil : la voix du carnet n'emploie ni « site » ni « Citerne ») ; la Citerne active ; le raid annoncé
   // (raidAnnonce, § 4.4), un aparté et la parade écrite (second chemin, Poussée, Morsure) ; la première colonie vidée
   // (lysat) ; la fin.
-  ligne('carmin.debut', 'conseil', 'Il te faut 100 P en stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4. Le P pourrit : garde-le dans une Citerne.'),
+  ligne('carmin.debut', 'conseil', 'Il te faut 100 P en stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne.'),
   ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
   ligne('carmin.colonie.conseil', 'conseil', 'Une colonie repousse si tu lui en laisses. Touche-la : [Récolter] la garde au-dessus de 60 P ; [Piller] la vide pour de bon.'),
-  ligne('carmin.siteMur', 'conseil', 'Un site mûr offre la Citerne : le P y pourrit deux fois moins vite. Touche le site, la carte Citerne, puis [Confirmer].'),
+  ligne('carmin.siteMur', 'conseil', 'Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la carte Citerne, puis [Confirmer].'),
   ligne('carmin.citerne', 'aparte', 'Elle a fait une poche. Ce qu\'elle y garde tourne moins vite.'),
   ligne('carmin.raid.aparte', 'aparte', "L'autre culture se masse contre son pont."),
   ligne('carmin.raid.conseil', 'conseil', 'Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.'),
@@ -301,24 +302,27 @@ export const ISSUES_ACTE_II = gele({ coeurDepartMort: 'Cœur de départ mort', s
  */
 export const A_SUIVRE = 'À suivre';
 /**
- * (Lot I5-dédale ; décision 108 i) La ligne de la carte de fin d'un lieu de l'acte II, par cause : au Dédale, « Ton cœur
- * de départ est mort. » quand la défaite vient de sa mort, qu'il soit seul (plusDeCoeur) ou non (coeurDepartMort).
+ * (Lot I5-dédale ; décision 108 i ; texte du S1, § 3.4) La ligne de la carte de fin d'un lieu de l'acte II, par cause : au Dédale,
+ * la mort du premier cœur quand la défaite vient de sa mort, qu'il soit seul (plusDeCoeur) ou non (coeurDepartMort).
  */
 export const LIGNES_ISSUE = gele({
   dedale: gele({
     objectif: 'Ton cœur de départ est sorti.',
-    plusDeCoeur: 'Ton cœur de départ est mort.', coeurDepartMort: 'Ton cœur de départ est mort.',
+    // (S1-1d, § 3.4 ; avant, « Ton cœur de départ est mort. »)
+    plusDeCoeur: 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.', coeurDepartMort: 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.',
     finDatee: 'Ton cœur de départ n\'est pas sorti à temps.', objectifManque: 'Ton cœur de départ n\'est pas sorti à temps.',
   }),
   // (Lot I5-carmin) Carmin : les causes 5 et 6 de son objectif (stock, partie 4 § 3.1), au tic 7 200
   carmin: gele({
     objectif: 'Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.',
-    stockInsuffisant: 'Moins de 100 P en stock à la fin de la ronde 4.',
-    colonieSousSeuil: 'Une colonie sous 60 P à la fin de la ronde 4.',
+    stockInsuffisant: 'Moins de 100 P en stock à la fin de la ronde 4 sur 4.',
+    colonieSousSeuil: 'Une colonie sous 60 P à la fin de la ronde 4 sur 4.',
   }),
 });
 /** La ligne de fin du lieu `lieu` pour la cause `cause`, ou null (un lieu sans ligne : l'acte I). */
 export const ligneIssue = (lieu, cause) => LIGNES_ISSUE[lieu]?.[cause] ?? null;
+/** (S1-1d, § 3.4) Au Dédale, la mort du premier cœur quand aucun autre ne bat. */
+export const PREMIER_COEUR_SEUL = 'Ton premier cœur est mort.';
 
 /**
  * (Lot I5-dédale) L'aide des gestes de l'acte II, voix de l'instinct : une ligne par geste neuf, par la notion qui l'ouvre
@@ -396,6 +400,9 @@ export const LIGNE_RAID = 'Sur ton pont : Poussée vers lui, Morsure sur elle.';
  * la condition (les colonies et leur seuil), l'étape (ce qu'il reste du stock ; les colonies à tenir sont les pastilles
  * vides), l'issue (vide : le temps restant dit le moment du jugement).
  */
+// (sprint S1, lot S1-1d, § 3.5) Le panneau Objectif du Dédale (type 11, « sortie ») à la grammaire d'U1 : le but, où aller, ce qui
+// est fait (OA_PROGRES), le temps restant. Avant, à la disposition du J2 : « Sortir le cœur · 40 % ».
+export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: 'Mène-le hors du dernier cercle de murs.', etape: p => `Fait à ${entier(p)} %` });
 export const PANNEAU_STOCK = gele({
   // (vu au banc d'I5-carmin, 1400 × 966 : le but et l'étape sur deux lignes poussaient le panneau sous la Menace) une
   // ligne chacun ; les colonies à tenir sont les pastilles vides, à côté de l'étape. Forme d'avant : but « Amasse 100 P en
@@ -416,7 +423,7 @@ export const PANNEAU_STOCK = gele({
  */
 export const BULLES_ACTE_II = gele({
   colonie: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Colonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide.' }),
-  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : le P y pourrit deux fois moins vite. Touche-le, la carte Citerne, puis [Confirmer].' }),
+  citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Touche-le, la carte Citerne, puis [Confirmer].' }),
   // (vu au banc : Carmin est peinte de la couleur de la souche 2, le bleu ; forme d'avant : « Carmin, la rivale rouge. … »)
   carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
   raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Poussée vers lui, Morsure sur elle.` }),

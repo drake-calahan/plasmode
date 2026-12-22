@@ -16,11 +16,12 @@
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { bouton as texteBouton, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
-import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
+import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
+import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
-import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE } from './textes/acte2.js';
+import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { lignesFin } from './textes/fins.js';
+import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 
 /** (Lot V1) L'écart entre le bas du panneau Objectif et la Menace, à l'échelle 1 (ECART_U1 de hud.js). */
 const ECART_MENACE = 8;
@@ -33,14 +34,22 @@ export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
  * le titre du lieu, la durée, le pic, puis les lignes de fin du lieu (lot V1, décision 148 c : textes/fins.js, lignesFin).
  */
 export function carteFinLieuModele(carte) {
-  const titre = ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
+  // (sprint S1, lot S1-1d, § 3.4) au Dédale, seul le premier cœur compte : « Plus de cœur » n'est vrai que si aucun autre ne bat
+  // (`coeurs` : ceux de la dernière trame) ; avant, « Plus de cœur · Ton cœur de départ est mort » dans les deux cas
+  const dedale = CAMPAGNE[carte.rang]?.lieu === 'dedale' && carte.cause === 'plusDeCoeur';
+  const titre = dedale && carte.coeurs > 0 ? ISSUES_ACTE_II.coeurDepartMort : ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
   const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
   // (lot V1 du J3, décision 148 c) les lignes de fin du lieu (textes/fins.js) : une défaite dit sa cause en clair puis
   // ce qui aurait gagné, une victoire ce qui l'a donnée ; à Premier contact, le choix fait sur Azur (carte.choix,
   // choixAzur de vue-ecran.js, suivi de trame en trame ; lot U1e, décision 138 c) ; au Dédale et à Carmin, leurs lignes de
   // l'acte II (ligneIssue, décision 108 i). Forme d'avant : la ligne de l'acte II seule (ligneIssue), puis CHOIX_AZUR à
   // Premier contact quand un choix était lu ; aucune ligne de plus aux lieux de l'acte I.
-  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null)) lignes.push(l);
+  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null)) lignes.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
+  // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil
+  if (Array.isArray(carte.marques) && carte.marques.length > 0) {
+    for (const m of carte.marques) lignes.push(ligneMarque(m.categorie, m.fait));
+    if (Array.isArray(carte.profil)) lignes.push(ligneProfilFin(carte.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v)))));
+  }
   // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
   if (carte.aSuivre === true) lignes.push(A_SUIVRE);
   return { titre, lignes };
@@ -145,6 +154,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const fantome = creer('div', 'place fantome-j2', 'fantome', hud);
   fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
+  fantomeTexte.style.cssText = 'white-space:pre-line';
   const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
@@ -379,8 +389,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (contre-épreuve du lot C2) les clés des listes refaites (décisions, crans, cartes, profil, addition du fantôme) sont
   // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
   const AUCUNE = Object.freeze([]);
-  const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleFantome = [], cleGrande = [];
-  const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false }), ADDITION_LUE = Object.freeze([0, 1, 2, 3, 5, 6]);
+  const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleGrande = [];
+  const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false });
   // une clé s'ouvre, reçoit ses valeurs une à une (poser : réécrite où elle diffère) et se ferme : vrai si elle a changé
   let nCle = 0;
   const poser = (cle, v) => { if (cle[nCle] !== v) { cle[nCle] = v; cle.change = true; } nCle++; };
@@ -463,7 +473,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       for (let k = 0; k < rangees.length; k++) {
         const R = rangees[k];
         poser(cleCrans, R.parametre);
-        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, !!R.crans[j].courant); }
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, R.crans[j].etat ?? ''); poser(cleCrans, !!R.crans[j].courant); }
       }
       if (fermer(cleCrans)) {
         presentes.length = 0;
@@ -493,19 +503,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (m.fantome) {
       // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
-      const A0 = vue.pause, F = vue.additionFantome;
-      // champ 31 : statut 1 ou 3 en calcul, 2 prêt (fantome.js, ecrireFantome)
-      const pret = A0 && A0[1] === 2;
-      ouvrir(cleFantome);
-      poser(cleFantome, pret);
-      if (pret) for (const j of ADDITION_LUE) poser(cleFantome, F[j]);
-      else poser(cleFantome, Math.round((A0 ? A0[2] : 0) / 10));
-      // (lot V1, joueur neuf, M2) l'aperçu nomme son acte : « Morsure · + 23 − 8 … », « Épargner · Fantôme 40 % »
-      const nom = m.fantome.nom;
-      poser(cleFantome, nom);
-      const tete = nom ? `${nom} · ` : '';
-      if (fermer(cleFantome)) texte(fantomeTexte, pret ? `${tete}${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
-        : `${tete}Fantôme ${cleFantome[1]} %`);
+      // (sprint S1, lot S1-1d, § 3.3 point 5) l'acte, ses termes nommés, qui meurt, l'Humeur et le jeton (texteFantome de hud.js).
+      // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
+      texte(fantomeTexte, m.fantome.texte);
     }
     // (lot I3, J3-95) l'annonce d'un refus
     montrer(refusLigne, !!m.refus);

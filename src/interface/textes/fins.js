@@ -23,7 +23,7 @@ export const POUR_GAGNER = gele({
   contact: 'prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.',
   lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',
   dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
-  carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4.`,
+  carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4 sur 4.`,
 });
 
 /**
