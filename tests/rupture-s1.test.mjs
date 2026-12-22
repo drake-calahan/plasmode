@@ -40,7 +40,7 @@ function scene({ boucle = false, rivale = false, inverse = false, acte = 1 } = {
   };
   const autre = () => {
     const org = creerCorps(monde, { nom: 'bas', joueur: monde.organismes.length === 1, surcharges: FIGE });
-    bloc(monde, org, 8, 18, 14, 18); placerCoeur(monde, org, ix(13, 16)); return org;
+    org.etatJ2.souche = 3; bloc(monde, org, 8, 18, 14, 18); placerCoeur(monde, org, ix(13, 16)); return org;
   };
   let org, bas = null;
   if (inverse) { bas = autre(); org = corps(); } else { org = corps(); if (rivale) bas = autre(); }
@@ -131,15 +131,13 @@ test('rupture : une cellule du pont tuée par une Morsure donne la cause 5', () 
   const { monde, bas } = scene({ rivale: true });
   bloc(monde, bas, 12, 14, 11, 13);   // la rivale touche le pont par dessous
   jusquA(monde, 2);
-  poserMorsure(monde, bas, 13, 10, 1);
-  for (let t = 0; t < 1200 && ruptures(monde).length === 0; t++) {
-    // le pont, nourri, ne tient qu'à un fil : seule la Morsure le tue
-    for (let x = 10; x <= 16; x++) { const i = ix(x, 10); if (monde.proprio[i] === 1) { monde.m[i] = 0.3; monde.phi[0][i] = 0.3; monde.provision[0][i] = 1; } }
-    for (let x = 12; x <= 14; x++) if (monde.proprio[ix(x, 11)] === 2) { monde.m[ix(x, 11)] = 3; monde.phi[0][ix(x, 11)] = 3; }
-    avancer(monde);
-  }
+  assert.ok(poserMorsure(monde, bas, 13, 10, 1) > 0);
+  // la force d'un pas de contact est ce que l'organisme a livré à sa paroi : posée ici, assez forte pour tuer (13, 10)
+  while (monde.tic < 11) avancer(monde);
+  bas.livre[ix(13, 11)] = 50; avancer(monde); jusquA(monde, 22);
+  assert.ok(bas.etatJ2.contact.recu[0] > 0, 'la rivale a mordu');
   const r = ruptures(monde);
-  assert.ok(r.length > 0, 'le pont a cédé'); assert.equal(r[0].cause, 5); assert.equal(r[0].tic % 10, 1, 'au pas de contact');
+  assert.ok(r.length > 0, 'le pont a cédé'); assert.equal(r[0].cause, 5); assert.equal(r[0].tic, 11, 'au pas de contact');
   assert.equal((r[0].cellule / L) | 0, 10);
 });
 
