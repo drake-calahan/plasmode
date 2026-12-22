@@ -1,7 +1,7 @@
 // PLASMODE v2 — l'épingle Tenir (sprint S1, docs/v2/s1/SPEC.md § 2.6 et § 2.7 ; lot S1-1b, décision 151 a et c). Une épingle
 // de type 6 (TYPE_TENIR, intention.js), posée par l'ordre « tenir » d'appeler ou de remplacer : un jeton pris tant qu'elle
 // tient, jamais atteinte, jamais usée. Son effet dépend de sa cible, lue à chaque fois sur la carte (aucun état de plus) :
-// - sur un gisement non vide : elle attire comme une épingle Prendre, avant comme après la tenue (attireTenir, intention.js) ;
+// - sur un gisement non épuisé : elle attire comme une épingle Prendre, avant comme après la tenue (attireTenir, intention.js) ;
 // - sinon, sur le corps : dans Z, les cellules de l'organisme du disque euclidien de rayon RAYON_TENIR autour d'elle (murs
 //   ignorés), les veines descendent FACTEUR_TENIR fois moins vite : τDown × 4 par le point d'appel masqueDescente (décision
 //   58), à l'étape « veines ». Une arête est celle de sa cellule de tête i (4·i + k), comme dans la forme mesurée (E5 de la
@@ -15,13 +15,13 @@ export const RAYON_TENIR = 6, FACTEUR_TENIR = 4;
 
 /**
  * La cellule (x, y) convient-elle à Tenir pour `org` ? Une cellule de son corps, ou une cellule d'un gisement révélé et non
- * vide où il a au moins une cellule.
+ * épuisé où il a au moins une cellule.
  */
 export function cibleTenir(monde, org, x, y) {
   const i = y * monde.L + x;
   if (monde.proprio[i] === org.id) return true;
   const g = monde.gisement[i];
-  if (g === 0 || !gisementRevele(monde, g, org) || !(monde.etat.gisements[g].reste > 0)) return false;
+  if (g === 0 || !gisementRevele(monde, g, org) || monde.etat.gisements[g].epuise) return false;
   const liste = org.liste, gisement = monde.gisement;
   for (let a = 0; a < org.n; a++) if (gisement[liste[a]] === g) return true;
   return false;

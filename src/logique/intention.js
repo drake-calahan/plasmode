@@ -75,8 +75,12 @@ export function installerService(monde, { service, usure }) {
 }
 /** Le service des épingles est-il relatif dans ce monde ? */
 export function serviceRelatif(monde) { return monde.etatJ2.lieu.service === 'relatif'; }
-/** Une épingle Tenir attire-t-elle ? Oui si sa cible est sur un gisement non vide (S1, § 2.7). */
-export function attireTenir(monde, t) { const g = monde.gisement[t.y * monde.L + t.x]; return g !== 0 && monde.etat.gisements[g].reste > 0; }
+/**
+ * Une épingle Tenir attire-t-elle ? Oui si sa cible est sur un gisement qui n'est pas épuisé (S1, § 2.7). Le drapeau `epuise`
+ * (sol.js, étape « gisements », tous les 10 tics), non `reste` : lire un nombre à virgule dans une fonction encore interprétée
+ * le met en boîte (16 octets par épingle et par seconde, vus par tests/alloc-s1.test.mjs).
+ */
+export function attireTenir(monde, t) { const g = monde.gisement[t.y * monde.L + t.x]; return g !== 0 && !monde.etat.gisements[g].epuise; }
 /** L'épingle `t` attire-t-elle les pointes ? (ni la Morsure ni le soin ; Tenir, sur un gisement non vide seulement) */
 function attire(monde, t) { const type = t.type; return type === TYPE_TENIR ? attireTenir(monde, t) : type !== TYPE_MORSURE && type !== TYPE_SOIN; }
 
