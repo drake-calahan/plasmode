@@ -120,8 +120,9 @@ test('S1 § 3.2, § 3.5 : ce que dit un geste raté se lit : une plaque sombre, 
     hud.disposer(l, h, { u1: true, portraitU1 }); const d = ecran.disposer(l, h, { u1: true, portraitU1 });
     const e = role(document.body, 'refus'), b = { x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: 44 * d.e };
     assert.ok(b.x >= 0 && b.x + b.l <= l && b.l >= 300, `${l} × ${h} : ${JSON.stringify(b)}`);
-    for (const k of ['objectif', 'menace', 'economie', 'carnet', 'tresor']) if (d.places[k]) assert.ok(!coupent(b, d.places[k]), `${l} × ${h}, ${portraitU1} : sur ${k} ${JSON.stringify([b, d.places[k]])}`);
-    assert.match(e.children[0]?.style?.cssText ?? '', /background: rgba\(10, 9, 7, 0\.8\)/, 'la plaque'); assert.match(e.style.fontSize, /var\(--t/, 'à l\'échelle');
+    // (premier jet : « tresor » compté aussi en paysage, où sa place n'est pas rendue — le panneau Économie le dit)
+    for (const k of ['objectif', 'menace', 'economie', 'carnet', ...(d.portrait ? ['tresor'] : [])]) if (d.places[k]) assert.ok(!coupent(b, d.places[k]), `${l} × ${h}, ${portraitU1} : sur ${k} ${JSON.stringify([b, d.places[k]])}`);
+    assert.match(e.children[0]?.style?.cssText ?? '', /background: rgba\(10, 9, 7, 0\.8\)/, 'la plaque'); assert.equal(parseFloat(e.style.fontSize), Math.round(16 * d.e), 'à l\'échelle');
   }
 });
 
@@ -131,5 +132,15 @@ test('§ 3.5 : au portrait, une étiquette d\'objectif qui effleure la ligne du 
   for (const u1 of [true, false]) {
     const E0 = { ...scene(v, {}, c, { u1 }).objectif.etiquette }, carnet = { x: 10, y: E0.y + E0.h / 2 - 5, l: 349, h: 60 };
     assert.equal(scene(v, {}, c, { u1, carnet }).objectif.etiquette.y, E0.y - 5, `u1 ${u1}`);
+  }
+});
+
+test('S1 § 3.2, § 3.5 : à l\'Éveil aussi, dont les places sont celles du J1, ce que dit un geste raté est entre les panneaux (capture : dans le coin haut gauche, sur le bord de l\'Objectif)', () => {
+  for (const [l, h] of TAILLES) {
+    const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    const d = hud.disposer(l, h, { u1: true, portraitU1: false }); ecran.placerRefus(d, l);
+    const e = role(document.body, 'refus'), b = { ...boite(e), h: 44 * d.e };
+    assert.ok(b.x >= 0 && b.x + b.l <= l && b.l >= 300, JSON.stringify(b));
+    for (const k of ['objectif', 'economie']) if (d.places[k]) assert.ok(!coupent(b, d.places[k]), `${l} : ${k}`);
   }
 });

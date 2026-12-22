@@ -45,7 +45,7 @@ const RELEVE = `(() => {
     vue: [c.cx, c.cy, c.echelle].map(x => Math.round(100 * x)),
     dessins: d ? { ruban: d.ruban ? d.ruban.texte + ' ' + d.ruban.valide : null, traits: d.traits.map(t => t.etat + (t.dabord ? ' dabord' : '')), croix: d.croix.length, ondes: d.ondes.length, glyphes: d.glyphes.length, cicatrices: d.cicatrices, attendus: d.attendus.map(q => q.genre), etiquettes: d.etiquettes.map(q => q.texte), toile: d.rectangles.map(q => q.priorite + ' ' + q.texte) } : null,
     etat: { feuille: e.feuille, fantome: e.fantome, question: !!e.question, lame: !!e.lame, message: e.message, refus: e.refus, lentille: e.lentille, vitesse: e.vitesse, lent: e.lent, reglages: e.reglages, epingle: e.epingle, loupe: !!e.loupe },
-    boutons, bulle: texteDe('bulle'), carnet: texteDe('carnet'),
+    boutons, presses: [...document.querySelectorAll('.hud button[aria-pressed="true"]')].filter(vis).map(b => b.innerText.trim().replace(/\\s+/g, ' ')), bulle: texteDe('bulle'), carnet: texteDe('carnet'),
   };
 })()`;
 // le contact avec une rivale vue ; une cellule d'elle qui touche la tienne : la plus proche du milieu du front
@@ -110,7 +110,7 @@ export default async function banc(a) {
     const r = await a.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(path.join(CAPTURES, `${LIEU}-${String(capture++).padStart(2, '0')}-${quoi}.png`), Buffer.from(r.result.data, 'base64'));
   }
-  const PARTS = ['texte', 'epingles', 'vue', 'dessins'];
+  const PARTS = ['texte', 'epingles', 'vue', 'dessins', 'presses'];
   const change = (p, q) => PARTS.filter(k => JSON.stringify(p[k]) !== JSON.stringify(q[k]));
   const bornes = (r, quoi) => { for (const b of r.boutons) if (b.hors) hors.push({ quoi, tic: r.tic, ...b }); };
   /**
@@ -276,7 +276,7 @@ export default async function banc(a) {
       await fermer();
       await geste('toucher une colonie couverte, sa feuille', toucherChoisir(col.x, col.y), (r, av) => feuille('gisement')(r) && r.epingles.length === av.epingles.length, { famille: 'colonie' });
       await capturer('feuille-colonie');
-      await geste('[Piller], le cran de la colonie', async () => { const s = await lire(`(() => { const b = [...document.querySelectorAll('.hud .feuille button')].filter(x => x.getClientRects().length > 0 && /Piller|Récolter|Cueillir/.test(x.innerText) && x.getAttribute('aria-pressed') !== 'true').map(x => { const r = x.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); return b[0] ?? null; })()`); if (!s) throw new Error('aucun cran'); await cliquerEn(s); }, (r, av) => r.texte !== av.texte, { famille: 'colonie', tics: 2 });
+      await geste('un autre cran de la Retenue, sur la feuille de la colonie', async () => { const s = await lire(`(() => { const b = [...document.querySelectorAll('.hud .feuille button')].filter(x => x.getClientRects().length > 0 && /Piller|Récolter|Cueillir/.test(x.innerText) && x.getAttribute('aria-pressed') !== 'true').map(x => { const r = x.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); return b[0] ?? null; })()`); if (!s) throw new Error('aucun cran'); await cliquerEn(s); }, (r, av) => JSON.stringify(r.presses) !== JSON.stringify(av.presses) && r.texte !== av.texte, { famille: 'colonie', tics: 2 });
       await fermer();
       await geste('la puce du P, son addition', async () => { const s = await lire(`(() => { const b = [...document.querySelectorAll('.hud button')].find(x => x.getClientRects().length > 0 && /^P [+−±]/.test(x.innerText.trim())); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); if (!s) throw new Error('aucune puce P'); await cliquerEn(s); }, (r, av) => r.texte !== av.texte, { tics: 0 });
       const site = await mener('(() => { const g = window.__v2.dessins(); return g && g.glyphes.length ? { x: g.glyphes[0].x, y: g.glyphes[0].y, mur: g.glyphes[0].mur } : null; })()', 400);

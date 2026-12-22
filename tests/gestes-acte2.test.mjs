@@ -11,6 +11,7 @@ import { CRANS } from '../src/logique/retenue.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerControle } from '../src/interface/controle.js';
+import { feuilleDe } from '../src/interface/hud.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 
 const CARTE = [
@@ -42,7 +43,7 @@ function banc(notions = ['appel', 'retenue']) {
   const attendre = ms => { t += ms; ctl.image(t, ms / 1000); };
   const b = {
     camera, ctl, soumis, touchers: () => touchers,
-    trame() { ctl.trame(lecteur.lire(fabriquerTrame({ carte: CARTE, tic: 600, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }))); return b; },
+    trame(tic = 600) { ctl.trame(b.vue = lecteur.lire(fabriquerTrame({ carte: CARTE, tic, revele: true, gisements: GISEMENTS, coeurs: [{ x: 1, y: 1, tresor: [40, 12, 0], plafond: [120, 60, 0] }], jetons: { libres: 2 }, j3: { retenue: RETENUE } }))); return b; },
     toucher(x, y) { const q = versEcran(camera, x + 0.5, y + 0.5); p('bas', q); attendre(50); p('haut', q); attendre(50); touchers++; },
     bouton(nom) { touchers++; return ctl.bouton(nom); },
     glisser(a, c) {
@@ -549,4 +550,12 @@ test('décision 122 (d) : la cible aimantée de Déplacer le cœur reste dans la
       assert.equal(ctl.etat().feuille?.refus, 'horsCorps', `(${px} ; ${py}) : hors du corps`);
     } else assert.deepEqual(f && [f.type, f.x, f.y], ['deplacerCoeur', ...attendu], `(${px} ; ${py}) : la cellule (${attendu})`);
   }
+});
+
+test('S1-01 (sprint S1, lot S1-1d) : le cran choisi de la Retenue se voit à l\'image qui suit, avant la trame du tic suivant (banc des gestes, Carmin : retour au tic 1) ; une trame plus tard, la feuille redit le cran de la logique', () => {
+  const b = banc(), tenu = () => feuilleDe(b.vue, b.ctl.etat().feuille, { notions: ['appel', 'retenue'] }).decisions.filter(d => d.tenu).map(d => d.nom);
+  b.toucher(8, 2); const avant = tenu(), autre = BOUTONS.find(n => n !== avant[0]);
+  assert.equal(avant.length, 1); assert.ok(b.bouton(autre)); assert.deepEqual(tenu(), [autre]);
+  b.trame(); assert.deepEqual(tenu(), [autre], 'la même trame, en pause : le choix reste');
+  b.trame(601); assert.deepEqual(tenu(), avant, 'la trame suivante dit ce que la logique a fait');
 });
