@@ -26,6 +26,9 @@ import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 
 /** (Lot V1) L'écart entre le bas du panneau Objectif et la Menace, à l'échelle 1 (ECART_U1 de hud.js). */
 const ECART_MENACE = 8;
+// (contre-s1-1d.md, D1) sous cette largeur (183 px à 823 × 707), « Garde Moyenne » (124 px) et « en cours » (52 px) se touchaient :
+// le cran tenu de la Garde se dit « Moyenne », entre « Garde Forte » et « Garde Faible »
+const CRAN_ETROIT = 220;
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 
@@ -539,7 +542,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           }
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
           // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
-          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; const t = creer('span', 'detail', null, b); t.textContent = cr.effet && cr.court ? cr.court : cr.detail;
+          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.etat && cr.bref && c.l < CRAN_ETROIT ? cr.bref : cr.nom; const t = creer('span', 'detail', null, b); t.textContent = cr.effet && cr.court ? cr.court : cr.detail;
             // « veines + 14,8 S par pouls » : 165,4 px mesurés pour une colonne de 165 ; coupée, sa ligne de plus sortait du cran
             if (!cr.court) t.style.whiteSpace = 'nowrap'; }
           else if (d.portrait && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.bref ?? cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
