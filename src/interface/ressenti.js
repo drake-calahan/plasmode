@@ -251,6 +251,15 @@ export function creerRessenti() {
   };
 }
 
+/**
+ * Ce que la page fait de chaque trame lue : le ressenti la lit d'abord, puis ce qu'elle a fait naître se dit au carnet, au même tic
+ * (S1-03). Une fonction, pour que l'ordre se vérifie sous Node (contre-s1-1d.md, m3, Y16).
+ */
+export function direRessenti(ressenti, vue, carnet, temps) {
+  ressenti.trame(vue);
+  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);
+}
+
 // ---------------------------------------------------------------- la pose à l'écran
 
 const ECART_TEXTE = 6;

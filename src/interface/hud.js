@@ -718,28 +718,29 @@ export function boutonsCoin(notions) {
  * trame n'a pas encore pris (controle.etat().reglages, { paramètre: valeur }) : le cran choisi est « en cours » à l'image
  * qui suit le clic, « au prochain pouls » ; puis, sous le verrou, « verrouillé · 4 pouls ». `etat` d'une rangée : les mêmes
  * mots sur une ligne, pour le portrait (contre-s1-1d.md, D2). `court` d'un cran : ses chiffres sur une ligne, quand le mot du
- * réglage prend la dernière.
+ * réglage prend la dernière. `verrous` : la fin du verrou de chaque réglage, que le contrôle suit (controle.etat().verrous) ; sans
+ * lui, la fin la plus lointaine des trois, la seule que la trame porte (contre-s1-1d.md, m2).
  */
-export function panneauPouls(vue, notions, reglages = null) {
+export function panneauPouls(vue, notions, reglages = null, verrous = null) {
   const T = vue.tableauBord, n = Array.isArray(notions) ? notions : [], rangees = [];
-  const verrou = T[TB_VERROU] > vue.tic ? verrouPouls(Math.max(1, Math.round((T[TB_VERROU] - vue.tic) / 60))) : null;
+  const verrouDe = p => { const fin = verrous ? verrous[p] : T[TB_VERROU]; return fin > vue.tic ? verrouPouls(Math.max(1, Math.round((fin - vue.tic) / 60))) : null; };
   const proche = (valeurs, v) => { let k = 0; for (let i = 1; i < valeurs.length; i++) if (Math.abs(valeurs[i] - v) < Math.abs(valeurs[k] - v)) k = i; return k; };
   // le cran tenu : le choix en attente, sinon celui de la trame ; et ce que dit sa troisième ligne
   const tenu = (p, v) => { const x = reglages ? reglages[p] : undefined, k = x === undefined ? -1 : RANGEES[p].indexOf(x); return k >= 0 ? k : proche(RANGEES[p], v); };
   const enAttente = p => !!reglages && reglages[p] !== undefined;
-  const mot = p => (enAttente(p) ? REGLAGE_ATTENDU : verrou);
+  const mot = p => (enAttente(p) ? REGLAGE_ATTENDU : verrouDe(p));
   const effetDe = (p, k, c, defaut) => (k !== c ? defaut : mot(p) ?? defaut);
   if (n.includes('cran')) {
     const c = tenu('cran', T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
-    rangees.push({ parametre: 'cran', verrou, etat: etatReglage(nomCran(c), mot('cran')), crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), effet: effetDe('cran', k, c, EFFETS_CRANS[k]), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'cran', verrou: verrouDe('cran'), etat: etatReglage(nomCran(c), mot('cran')), crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), effet: effetDe('cran', k, c, EFFETS_CRANS[k]), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('curiosite')) {
     const c = tenu('curiosite', T[TB_CURIOSITE]);
-    rangees.push({ parametre: 'curiosite', verrou, etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'curiosite', verrou: verrouDe('curiosite'), etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('garde')) {
     const c = tenu('garde', T[TB_PHI_COEUR]);
-    rangees.push({ parametre: 'garde', verrou, etat: etatReglage(nomGarde(c), mot('garde')), crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), bref: nomGardeBref(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'garde', verrou: verrouDe('garde'), etat: etatReglage(nomGarde(c), mot('garde')), crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), bref: nomGardeBref(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   return { rangees };
 }
@@ -2548,7 +2549,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, sorts = AUCUNE, placeLigne = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2574,7 +2575,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
-  const ligneRefus = texteGeste(e.message) ?? (e.refus ? texteRefus(e.refus.commande, e.refus.raison) : null);
+  const ligneRefus = texteGeste(e.message) ?? (e.refus ? texteRefus(e.refus.commande, e.refus.raison, seuilPoussee) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
   m.carnet = null;
   // (lot U1b, U1-6 ; audit D9, § 3.6) sous u1, la ligne ne passe ni sous une feuille ouverte ni sur la toile au-dessus
@@ -2660,7 +2661,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const besoins = (e.lentille | 0) === LENTILLE_BESOINS;
   const options = actes === undefined ? { notions, u1, pause, besoins } : { notions, actes, u1, pause, besoins };
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
-  m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null) : null;
+  m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
   if (m.pouls !== null) m.pouls.place = placePouls(d, m.pouls.rangees.map(r => r.parametre), menaces, t !== null ? (t.placePouls ??= { x: 0, y: 0, l: 0, h: 0 }) : { x: 0, y: 0, l: 0, h: 0 });
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;

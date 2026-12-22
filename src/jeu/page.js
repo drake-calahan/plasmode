@@ -27,6 +27,7 @@ import {
   lancerFantomeCarte, avancerFantomeCarte, annulerFantomeCarte, resultatFantomeCarte, progressionCarte, POULS_FANTOME,
 } from '../logique/evolution/apercus-cartes.js';
 import { CAMPAGNE, titreLieu, pageDuLieu } from '../interface/textes/campagne.js';
+import { POUSSEE } from '../logique/poussee.js';
 import { observer } from '../interface/observer.js';
 import { distancesCorps } from '../interface/vue-ecran.js';
 import { decide } from '../interface/automates/scripte.js';
@@ -84,6 +85,8 @@ export function ecranDuLieu(lieu) {
   const toucher = lieu && lieu.objectif && lieu.objectif.type === 'tenir' && Number.isInteger(lieu.objectif.toucher) ? lieu.objectif.toucher : 0;
   return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif, toucher });
 }
+/** (Contre-s1-1d.md, m1) Le trésor S qu'il faut au joueur pour pousser dans ce lieu : sa donnée, sinon 1 S (la règle, poussee.js). */
+export const seuilPoussee = lieu => (lieu && lieu.tresorMinJoueur !== undefined ? lieu.tresorMinJoueur : POUSSEE.tresorMin);
 /** (Lot I5-carmin) La durée d'une ronde de l'acte II, en tics (1 800 : 3:00 ; partie 4 § 2.4). */
 const RONDE_ACTE_II = 1800;
 const LETTRES_STOCK = Object.freeze(['S', 'P', 'M']);

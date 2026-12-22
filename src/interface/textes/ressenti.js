@@ -25,6 +25,8 @@ export const MESSAGES_GESTE = gele({
   sansJeton: 'Aucun Appel libre : attends la fin du verrou d\'un jeton, puis mords.',
   // l'épingle choisie est levée pour une Morsure ; son jeton est verrouillé un pouls
   morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dès que son jeton est libre, dans 1 pouls.',
+  // (contre-s1-1d.md, m4) le joueur a ouvert autre chose avant que le jeton se libère
+  morsureQuittee: 'Morsure annulée : tu as ouvert autre chose. Touche la rivale pour recommencer.',
   // la cible de cette Morsure n'est plus là quand le jeton se libère
   cibleMorsure: 'Morsure annulée : la cible n\'est plus là. Choisis-en une autre.',
   // le mot « Azur » touché avant qu'elle soit vue
@@ -36,6 +38,8 @@ export const texteGeste = message => (message ? MESSAGES_GESTE[message.cle] ?? n
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
 
 const C = COMMANDES, R = RAISONS;
+// (contre-s1-1d.md, m1) le seuil est celui du lieu : 5 S à l'acte I, 1 S à Carmin et au Dédale (poussee.js, tresorMinPoussee)
+const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {
@@ -47,7 +51,7 @@ const REMEDES = {
   [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.' },
   [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.' },
   [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.' },
-  [C.pousser]: { [R.tresorVide]: 'Trésor trop bas : il faut 5 S dans ce cœur pour pousser.', [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
+  [C.pousser]: { [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.' },
@@ -64,9 +68,9 @@ const REMEDES = {
 gele(REMEDES);
 /**
  * Le refus `raison` de la commande `commande` (codes du champ 17), en mots : la cause et le remède. Sans texte écrit pour ce
- * couple, celui de textes/acte2.js (« Refus : … »).
+ * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js).
  */
-export const texteRefus = (commande, raison) => REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
+export const texteRefus = (commande, raison, seuilPoussee = 5) => commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee) : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
 
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {

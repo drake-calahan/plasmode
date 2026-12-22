@@ -45,7 +45,7 @@ import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, 
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
-  GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
+  GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
   OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON,
 } from './lecteur-trame.js';
 
@@ -55,6 +55,8 @@ export const LOUPE_RAYON = 80, LOUPE_FACTEUR = 2;
 export const DUREE_REFUS = 90;
 /** (Sprint S1, lot S1-1d) Combien de tics après une commande un refus de sa sorte est tenu pour sa réponse. */
 export const FENETRE_REFUS = 12;
+/** (Contre-s1-1d.md, m4) Combien de tics une Morsure due attend son jeton (verrouillé un pouls), au plus. */
+export const ATTENTE_MORSURE = 120;
 /** (Sprint S1, § 3.2) Deux touchers en moins de DOUBLE_TOUCHER ms et JEU_DOUBLE px sur une épingle : « d'abord ». */
 export const DOUBLE_TOUCHER = 400, JEU_DOUBLE = 12;
 /** La hauteur de la feuille du bas, au plus (§ 5.6). */
@@ -263,13 +265,19 @@ export function creerControle({
   function repondre(numero, q) {
     if (q.type === 'mordre') {
       soumettre({ type: 'rappeler', epingle: numero }); compte.levees++;
-      morsureDue = { cible: q.cible, x: q.x, y: q.y, tic: vue.tic }; dire('morsureDue');
+      morsureDue = { cible: q.cible, x: q.x, y: q.y, tic: vue.tic }; message = null;
       return;
     }
     soumettre(remplacement(numero, q)); compte.remplacements++;
   }
+  // (contre-s1-1d.md, m4) elle n'attend ni une feuille refermée, ni un jeton qui ne vient pas : autre chose d'ouvert, ou
+  // ATTENTE_MORSURE tics passés, elle s'abandonne et le dit ; le tic recule (une partie neuve), elle s'oublie
   function rendreMorsure(v) {
-    if (morsureDue === null || v.tic <= morsureDue.tic || pioche || fantome || question || loupe || feuille || libres() <= 0) return;
+    if (morsureDue === null || v.tic === morsureDue.tic) return;
+    if (v.tic < morsureDue.tic) { morsureDue = null; return; }
+    if (pioche || fantome || question || feuille) { morsureDue = null; dire('morsureQuittee'); return; }
+    if (v.tic - morsureDue.tic > ATTENTE_MORSURE) { morsureDue = null; dire('sansJeton'); return; }
+    if (loupe || libres() <= 0) return;
     const d = morsureDue, W = v.W; morsureDue = null; message = null;
     let meilleure = -1, dMin = Infinity;
     for (let y = Math.max(0, d.y - 4); y <= Math.min(v.H - 1, d.y + 4); y++) for (let x = Math.max(0, d.x - 4); x <= Math.min(W - 1, d.x + 4); x++) {
@@ -763,6 +771,29 @@ export function creerControle({
   // s'efface quand le tableau de bord (champ 29) le suit, quand la logique le refuse, ou après deux pouls
   let reglages = null, reglagesTic = -1;
   const COLONNES_REGLAGE = { cran: TB_CRAN, curiosite: TB_CURIOSITE, garde: TB_PHI_COEUR };
+  // (contre-s1-1d.md, m2) la fin du verrou de chaque réglage (tic). Le tableau de bord n'en porte qu'une, la plus lointaine des
+  // trois (trame.js, TB_VERROU) : quand elle avance, elle est celle du réglage que ce contrôle vient de demander et que sa
+  // colonne suit, ou dont la colonne a changé. D'un verrou déjà là à la première trame, ou quand le tic recule, on ne sait pas
+  // duquel il est : les trois portent cette fin (`finCommune`), et l'écran laisse la règle répondre.
+  const verrous = { cran: -1, curiosite: -1, garde: -1 }, colonnes = { cran: 0, curiosite: 0, garde: 0 }, PARAMETRES = Object.keys(COLONNES_REGLAGE);
+  let finVerrou = -1, finCommune = -1, ticVerrous = -1;
+  const pres = (a, b) => Math.abs(a - b) <= 1e-3;
+  function verrousDuTic(v) {
+    const T = v.tableauBord, fin = T[TB_VERROU];
+    if (ticVerrous < 0 || v.tic < ticVerrous) {
+      finCommune = fin;
+      for (let k = 0; k < 3; k++) verrous[PARAMETRES[k]] = fin;
+    } else if (fin > finVerrou) {
+      for (let k = 0; k < 3; k++) {
+        const p = PARAMETRES[k], x = T[COLONNES_REGLAGE[p]];
+        if (!pres(x, colonnes[p]) || (reglages !== null && reglages[p] !== undefined && pres(x, reglages[p]))) verrous[p] = fin;
+      }
+    }
+    for (let k = 0; k < 3; k++) colonnes[PARAMETRES[k]] = T[COLONNES_REGLAGE[PARAMETRES[k]]];
+    finVerrou = fin; ticVerrous = v.tic;
+  }
+  // le réglage p refuserait-il un choix à la commande qui part maintenant ? (elle joue au tic suivant)
+  const verrouille = p => vue !== null && (reglages !== null && reglages[p] !== undefined || (verrous[p] !== finCommune && verrous[p] - vue.tic > 1));
   function reglagesDuTic(v) {
     if (reglages === null) return;
     const reste = {};
@@ -796,6 +827,7 @@ export function creerControle({
     if (refus && (v.tic - refus.tic >= DUREE_REFUS || v.tic < refus.tic)) refus = null;
   }
   function trameJ2(v) {
+    verrousDuTic(v);
     refusDuTic(v);
     reglagesDuTic(v);
     rendreTenir(v);
@@ -854,7 +886,7 @@ export function creerControle({
   /** À chaque image : l'appui long et le repos du survol (instant t, en ms), la vue aux touches tenues, la visée de la caméra. */
   function image(t, secondes) {
     if (Number.isFinite(t)) instant = t;
-    if (message !== null && instant - message.t >= DUREE_MESSAGE && message.cle !== 'morsureDue') { message = null; version++; }
+    if (message !== null && instant - message.t >= DUREE_MESSAGE) { message = null; version++; }
     machine.tic(t);
     // (J2, décision 91 a) l'appui long : la lecture ouverte, le doigt resté à JEU_APPUI_LONG de son appui, APPUI_LONG passés
     if (appuiLong && !appuiLong.fait && lecture && lecture.doigt && machine.etat() === 'lecture' && t - appuiLong.t >= APPUI_LONG
@@ -953,6 +985,9 @@ export function creerControle({
       case 'cran': {
         const rangee = RANGEES[k];
         if (!rangee || !feuille || feuille.genre !== 'pouls' || !ouverte(k) || !rangee.includes(t)) return false;
+        if (reglages !== null && reglages[k] === t) return true;   // déjà choisi : il attend le prochain pouls
+        // (contre-s1-1d.md, m2) sous son verrou, le refus de la règle dès le clic, en pause aussi : rien n'est soumis
+        if (verrouille(k)) { refus = { commande: COMMANDES.regler, raison: RAISONS.verrou, tic: vue.tic }; return false; }
         soumettre({ type: 'regler', parametre: k, valeur: t });
         reglages = { ...reglages, [k]: t }; reglagesTic = Math.max(0, ticVu);
         return true;
@@ -1333,8 +1368,9 @@ export function creerControle({
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
     return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
-      message: message ? { cle: message.cle } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
-      attendus, lame, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, reglages };
+      // une Morsure due dit ce qu'elle attend tant qu'elle attend, sous un message plus frais
+      message: message ? { cle: message.cle } : morsureDue ? { cle: 'morsureDue' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
+      attendus, lame, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, reglages, verrous };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche
