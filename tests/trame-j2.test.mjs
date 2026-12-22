@@ -253,7 +253,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot R7 du J3, partie 2 § 5.5 : pacteEnCours 28 s'ajoute ; avant, « assert.equal(Object.keys(F.RAISONS).length, 29) »)
   // (lot R8 du J3, partie 2 § 5.5 : fusionImpossible 26 et fusionDejaFaite 27 s'ajoutent ; avant,
   // « assert.equal(Object.keys(F.RAISONS).length, 30) »)
-  assert.equal(Object.keys(F.RAISONS).length, 32);
+  // (lot S1-1b du sprint S1, § 2.6 : ordreInvalide 34 s'ajoute ; avant, « assert.equal(Object.keys(F.RAISONS).length, 32) »)
+  assert.equal(Object.keys(F.RAISONS).length, 33);
   assert.equal(F.RAISONS.greffeExclue, 29); assert.equal(F.RAISONS.alleleNonAcquis, 30);
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))

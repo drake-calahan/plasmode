@@ -261,7 +261,8 @@ test('S1 § 2.6 : un journal sans champ ordre se rejoue au bit près — le Scri
   const releve = readFileSync(new URL('../docs/v2/s1/releves/s1b-j2-38-contact.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
   const ouvert = lireLieu('contact'), ferme = { ...ouvert, aides: ouvert.aides.filter(n => n !== 'tenir') };
   assert.ok(ouvert.aides.includes('tenir'), 'Premier contact ouvre Tenir (151 a)');
-  for (const nom of ['eveil', 'detour', 'lampe', 'dedale', 'carmin']) { const d = lireLieu(nom); assert.ok(![...d.notions, ...(d.aides ?? [])].includes('tenir'), `${nom} : pas encore (151 a)`); }
+  for (const nom of ['eveil', 'detour', 'dedale', 'carmin']) { const d = lireLieu(nom); assert.ok(![...d.notions, ...(d.aides ?? [])].includes('tenir'), `${nom} : pas encore (151 a)`); }
+  assert.ok(lireLieu('lampe').aides.includes('tenir'), 'ouverte à Premier contact, elle le reste à La lampe (J2-50)');
   for (const graine of [1, 5]) for (const source of [ferme, ouvert]) {
     const r = releve.find(l => l.graine === graine), P = creerPartie(source, { graine }), A = creerScripteLieu('contact');
     let gagne = null;

@@ -325,7 +325,9 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
     pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20,
     greffeExclue: 29, alleleNonAcquis: 30, sitePasMur: 31,
     yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32, pacteEnCours: 28,
-    fusionImpossible: 26, fusionDejaFaite: 27 });
+    fusionImpossible: 26, fusionDejaFaite: 27, ordreInvalide: 34 });
+  // (refondu au lot S1-1b du sprint S1, § 2.6 : la raison 34 ordreInvalide ; forme d'avant : la même table close sur
+  // fusionDejaFaite: 27)
   // (refondu au lot R8 du J3, partie 2 § 5.5 : les raisons 26 fusionImpossible et 27 fusionDejaFaite ; forme d'avant : la
   // même table close sur pacteEnCours: 28)
   // (refondu au lot R7 du J3, partie 2 § 5.5 : la raison 28 pacteEnCours ; forme d'avant : la même table close sur
@@ -334,7 +336,8 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // sitePasMur: 31)
   // (refondu au lot E4 du J3, partie 3 § 5 : sitePasMur 31 ; forme d'avant : la même table close sur alleleNonAcquis: 30)
   assert.deepEqual(F.GENRES, { premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
-  assert.deepEqual(F.TYPES_EPINGLE, { gisement: 1, etendue: 2, soin: 3, route: 4 });
+  // refondu au lot S1-1b (sprint S1, § 2.7 : Tenir, 6) ; forme d'avant : { gisement: 1, etendue: 2, soin: 3, route: 4 }
+  assert.deepEqual(F.TYPES_EPINGLE, { gisement: 1, etendue: 2, soin: 3, route: 4, tenir: 6 });
   assert.deepEqual(F.CLASSES_TACHE, { petite: 0, moyenne: 1, riche: 2 });
   assert.deepEqual(F.CLASSES_TRONCON, { veine: 1, tronc: 2, artere: 3 });
   // refondu au J2 (§ 3.6) : lieuPerdu gagne la cause 4, objectif manqué
