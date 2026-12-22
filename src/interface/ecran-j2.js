@@ -73,7 +73,7 @@ const COULEURS = {
   // (lot I3b) le voile du Phage (§ 2.4) ; le glyphe des sites (trait et remplissage d'un organe)
   voilePhage: 'rgb(150, 80, 210)', site: 'rgba(255, 236, 170, 0.95)', organe: 'rgba(255, 236, 170, 0.35)',
   meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', region: 'rgba(240, 232, 205, 0.10)',
-  solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)',
+  solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)', cicatriceBord: 'rgba(255, 154, 134, 0.9)',
   stock: 'rgba(250, 244, 226, 0.7)',
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
   fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0', hausse: 'rgba(120, 235, 160, 0.55)', baisse: 'rgba(255, 110, 90, 0.55)',
@@ -216,7 +216,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
 
-  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false } = {}) {
+  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false, rang = -1 } = {}) {
     d = disposition(largeur, hauteur, { j2: true, u1, portraitU1 });
     const P = d.places;
     if (P.menace) placer(menace, P.menace);
@@ -240,6 +240,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       else { placeCarnet.x = P.pouls.x; placeCarnet.l = b; placeCarnet.y = P.pouls.y - b; placeCarnet.h = b; }
     }
     placer(carnetPage, placeCarnet);
+    // (S1-1d, S1-05) la bulle et les étiquettes l'évitent, au lieu `rang` qui a sa page (hud.js, PLACES_BULLE)
+    if (carnetMontre(rang)) d = { ...d, places: { ...d.places, carnetPage: placeCarnet } };
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
     if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', d.portrait ? 'portrait' : 'paysage'); }
     if (duHud.question) placer(duHud.question, P.feuille);
@@ -351,7 +353,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (S2.frontCommun) etiquette(S2.frontCommun.texte, S2.frontCommun.x, S2.frontCommun.y, S2.frontCommun.alerte ? COULEURS.menace : COULEURS.texte);
     optionsCouches.solidite = solidite; optionsCouches.echelle = d.e;
     const C = couchesJ2(vue, etat, camera, optionsCouches);
-    for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
+    for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); cicatrice(c); }
+    nCicatrices = C.cicatrices.length;
     if (C.solidite) {
       for (const t of C.solidite.territoires) traits(t.segments, COULEURS.souches[t.org] ?? COULEURS.solidite, t.trait, PLEIN);
       for (const c of C.solidite.contours) traits(c.segments, COULEURS.solidite, 2, c.plein ? PLEIN : TIRETS);
@@ -399,6 +402,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
   const AUCUNE = Object.freeze([]);
   const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleGrande = [];
+  // (S1-1d, § 3.3 point 5) le bord en tirets d'une cicatrice : le disque seul (12 %) ne se voyait pas sur la peau
+  let nCicatrices = 0;
+  function cicatrice(c) {
+    ctx.setLineDash(TIRETS); ctx.strokeStyle = COULEURS.cicatriceBord; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash(PLEIN);
+  }
   const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false });
   // une clé s'ouvre, reçoit ses valeurs une à une (poser : réécrite où elle diffère) et se ferme : vrai si elle a changé
   let nCle = 0;
@@ -702,5 +711,5 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(aide, [h, lignes, boutons]);
     cacher(); montrer(aide, true); montree = 'aide';
   }
-  return { disposer, image, carnet: carnetImage, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, carteMontree: () => montree, disposition: () => d };
+  return { disposer, image, carnet: carnetImage, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, carteMontree: () => montree, disposition: () => d };
 }

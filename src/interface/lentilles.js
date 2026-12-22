@@ -1104,7 +1104,7 @@ function glyphesSites(vue, camera, sortie) {
 
 // (sprint S1, lot S1-1b) le mot du ruban d'un glisser qui porte l'ordre Tenir
 /** (S1-1d) Le mot du trait de coupe. */
-const TEXTE_COUPE = 'Coupe', TIRETS_CICATRICE = Object.freeze([4, 5]);
+const TEXTE_COUPE = 'Coupe';
 const TEXTE_TENIR = 'Tenir';
 const COULEURS = {
   zone: 'rgba(244, 234, 208, 0.08)', zoneBord: 'rgba(244, 234, 208, 0.85)',
@@ -1112,7 +1112,7 @@ const COULEURS = {
   tache: ['rgba(214, 196, 120, 0.22)', 'rgba(214, 196, 120, 0.3)', 'rgba(214, 196, 120, 0.38)'],
   epingle: '#f4ead0', epingleBord: 'rgba(20, 16, 10, 0.85)', coeur: 'rgba(255, 214, 92, 0.92)', coeurBord: 'rgba(80, 50, 10, 0.9)',
   lobe: 'rgba(255, 214, 92, 0.75)', contour: 'rgba(240, 232, 205, 0.85)', choisi: '#ffffff', fleche: '#ffcf5a',
-  cicatrice: 'rgba(240, 232, 205, 0.12)', cicatriceBord: 'rgba(255, 154, 134, 0.9)', solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
+  cicatrice: 'rgba(240, 232, 205, 0.12)', solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
   // les couleurs des souches, par organisme (1 : toi ; 2 à 4 : les rivales)
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
   coupe: '#ff9a86', ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
@@ -1248,8 +1248,6 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (let k = 0; k < c.cicatrices.length; k++) {
       const o = c.cicatrices[k];
       ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.fill();
-      // (S1-1d, § 3.3 point 5) son bord en tirets : le disque seul ne se voyait pas sur la peau
-      ctx.setLineDash(TIRETS_CICATRICE); ctx.strokeStyle = COULEURS.cicatriceBord; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash(PLEIN);
     }
     const s = c.solidite;
     if (s) {
@@ -1280,10 +1278,10 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (S1-1d) ces trois-là hors de dessiner : V8 a un budget d'intégration par fonction, et dessiner, plus longue d'eux, le dépassait
   // (108 octets par redessin sans rien de neuf à l'écran, contre 44 ; J1-21, tests/ecran-allocations.test.mjs)
-  function poserLeRessenti(s, ressenti, couches, camera, bandeau) {
+  function poserLeRessenti(s, ressenti, sansTombe, camera, bandeau) {
     const F = etiquettesScene(s, eviterRess), pas = Math.round(PAS_EVITER * echelleToile);
     optionsRess.echelle = echelleToile; optionsRess.fortes = F; optionsRess.nFortes = F.length - (s.etiquettes ? s.etiquettes.posees.length : 0) - s.tombe.length;
-    optionsRess.bandeau = bandeau; optionsRess.sansTombe = couches !== null && couches.solidite !== null && couches.solidite.niveau === 'complete';
+    optionsRess.bandeau = bandeau; optionsRess.sansTombe = sansTombe;
     cameraRess = camera;
     s.ressenti = placerRessenti(ressenti, camera, versEcranRess, optionsRess);
     // sous u1, elles rejoignent les fortes de la scène : un chiffre qui s'écarte ensuite d'une puce ne se pose pas dessus
@@ -1321,7 +1319,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null, ressenti = null, eviterRessenti = eviter, carnet = null } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null, ressenti = null, eviterRessenti = eviter, carnet = null, sansTombe = false } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1341,10 +1339,9 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       couches = couchesJ2(vue, etat, camera, optionsJ2);
       if (couches.solidite) s.tombe = couches.solidite.tombe;
     }
-    s.cicatrices = couches !== null ? couches.cicatrices : AUCUNE_PLACE;
     // (S1-1d, § 3.3) le ressenti (ressenti.js) : posé après la scène, devant ses étiquettes fortes, celles de la Solidité et
     // le bandeau ; les chiffres de la lentille lui cèdent, et les puces l'évitent (etiquettesScene)
-    if (ressenti !== null) poserLeRessenti(s, ressenti, couches, camera, eviterRessenti);
+    if (ressenti !== null) poserLeRessenti(s, ressenti, sansTombe, camera, eviterRessenti);
     if (typeof avantTrace === 'function') cederAuxPuces(s, avantTrace(s));
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

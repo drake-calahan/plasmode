@@ -42,7 +42,7 @@ import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, cree
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
-import { creerRencontres } from '../interface/rencontres.js';
+import { creerRencontres, redite } from '../interface/rencontres.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
@@ -373,7 +373,7 @@ async function demarrer() {
     const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
     // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
     d = hud.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1 });
-    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1 });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
+    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, rang: rangJ2 });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
     redimensionner(camera, w, h, d.marges);
     return { w, h };
   }
@@ -579,7 +579,9 @@ async function demarrer() {
   const cle = new Float64Array(13), cleNeuve = new Float64Array(13);
   let ligneVue = null;
   function ecran(forcer, ts) {
-    const ligne = carnet.ligne(), choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
+    // (S1-1d, § 3.5) la bulle montrée dit déjà ce conseil : la ligne se tait à l'écran, et reste au carnet
+    const dite = carnet.ligne(), bulleVue = rencontres ? rencontres.bulle() : null, ligne = redite(bulleVue, dite) ? null : dite;
+    const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
@@ -594,6 +596,7 @@ async function demarrer() {
     vitesseEcran.choisie = choisie; vitesseEcran.effective = ecartAffiche(choisie, effective) ? effective : null;
     entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
     entreeLentilles.echelle = d.e;   // (lot U1a, U1-1) les étiquettes de la toile à l'échelle de l'écran
+    entreeLentilles.sansTombe = solidite === 2 && etat.lentille === 2;   // (S1-1d) la Solidité complète écrit déjà « tombe dans N »
     entreeLentilles.u1 = d.u1 === true;   // (lot U1c, U1-10) Azur nommée sur la toile, à l'acte I
     // (lot U1e, 138 b) son repère avant qu'elle soit révélée ; (corrections d'U1e, m1 de contre-u1e) plus après Dévorer ou
     // sa mort, que le suivi d'Azur sait (sa ligne du champ 23 est alors vide)
@@ -610,7 +613,7 @@ async function demarrer() {
     entreeLentilles.carnet = ligne && d.places.carnet ? d.places.carnet : null;   // l'étiquette de l'objectif la cède aussi
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
-    entreeHud.bulle = rencontres ? rencontres.bulle() : null;
+    entreeHud.bulle = bulleVue;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
     // fortes de la toile, et les chiffres de la lentille cèdent aux puces avant d'être tracés
     sceneVue = lentilles.dessiner(vue, etat, camera, entreeLentilles);
@@ -641,8 +644,8 @@ async function demarrer() {
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null }, sortieHud = {};
-  const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame'];
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false }, sortieHud = {};
+  const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
@@ -934,7 +937,7 @@ async function demarrer() {
       const s = sceneVue, r = s ? s.ressenti : null;
       return !s ? null : { ruban: s.ruban ? { ...s.ruban } : null, traits: r ? r.traits : [], croix: r ? r.croix : [], ondes: r ? r.ondes : [], glyphes: r ? r.glyphes : [],
         etiquettes: r ? r.etiquettes : [], cachees: r ? r.cachees : 0, azur: s.azur ? { ...s.azur, etiquette: { ...s.azur.etiquette } } : null, menaces: s.menaces ? s.menaces.length : 0,
-        cicatrices: s.cicatrices ? s.cicatrices.length : 0, attendus: s.attendus.map(a => ({ ...a })), rectangles: rectanglesToile(s, mImage ? mImage.emergences : []) };
+        cicatrices: ecranJ2 ? ecranJ2.cicatrices() : 0, attendus: s.attendus.map(a => ({ ...a })), rectangles: rectanglesToile(s, mImage ? mImage.emergences : []) };
     },
     /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */
     versEcran: (x, y) => versEcran(camera, x, y),

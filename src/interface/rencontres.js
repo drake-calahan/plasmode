@@ -39,6 +39,13 @@ export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'd
 const BULLES_TEXTES = Object.freeze({ ...BULLES_ACTE_I, ...BULLES_ACTE_II });
 /** (Lot I5-carmin) La souche de Carmin (partie 2 § 1). */
 const SOUCHE_CARMIN = 3;
+/**
+ * (Sprint S1, lot S1-1d, § 3.5 : « bulle et carnet ne disent pas la même phrase au même moment ») Les lignes du carnet qui
+ * répètent une bulle, par bulle. redite(bulle, ligne) : la ligne `ligne` ({ id }) se tait-elle à l'écran sous `bulle` ?
+ */
+const REDITES = Object.freeze({ citerne: ['dedale.siteMur', 'carmin.siteMur'], colonie: ['carmin.colonie.conseil'], raid: ['carmin.raid.conseil'], repu: ['detour.repu'] });
+export const redite = (bulle, ligne) => !!bulle && !!ligne && REDITES[bulle.id] !== undefined && REDITES[bulle.id].includes(ligne.id);
+
 /** Le site mûr offre-t-il la Citerne ? a2 de siteMur : c1 + 8·c2 + 64·c3 (codes de VOCATIONS_SITE). */
 const offreCiterne = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].includes(VOCATIONS_SITE.citerne);
 /** Secondes d'affichage au bout desquelles une bulle s'en va d'elle-même (audit § 3.5). */
