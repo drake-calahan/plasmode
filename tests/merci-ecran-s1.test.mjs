@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
 import * as A1 from '../src/interface/textes/acte1.js';
 import { POUR_GAGNER, victoireLieu, lignesFin } from '../src/interface/textes/fins.js';
-import { disposition, modeleHud } from '../src/interface/hud.js';
+import { disposition, modeleHud, creerHud, STYLE } from '../src/interface/hud.js';
+import { creerDocument, role } from './aides/dom.mjs';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerSuiviAzur, suivreAzur } from '../src/interface/vue-ecran.js';
@@ -189,4 +190,19 @@ test('153 (c) : les feuilles d\'Azur disent que leur compte porte sur les cellul
   // le même mot que la Menace et l'Objectif : à ta merci (neuf-v1-b.md § 5.3)
   assert.equal(t.titre, 'Azur est à ta merci · 0:18');
   for (const x of [t.titre, ...t.vu]) conforme(x, 'feuille');
+});
+
+// Vu au banc (tenir-1400-01) : la ligne « ou tue … » était décalée par la place vide des pastilles, et le moyen de la merci
+// passait en gris sous elle, en blanc. Mutation : les pastilles laissées montrées à 0 ; data-voies ôté.
+test('153 (a) : au panneau, le moyen de la merci ressort et l\'autre voie passe en gris, sans la place vide des pastilles ; le Détour garde les siennes', () => {
+  const document = creerDocument(), hud = creerHud({ document, racine: document.body, controle: { bouton: () => true } }), d = hud.disposer(1400, 966, { j2: true, u1: true });
+  const v = azurVue(voies(copier(VUE), 0, 47, 0), 32), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d }));
+  const o = role(document.body, 'objectif');
+  assert.equal(o.getAttribute('data-voies'), '1'); assert.equal(role(o, 'objectif-pastilles').hidden, true);
+  assert.equal(role(o, 'objectif-etape').textContent, 'ou tue toutes ses cellules (reste 47, dont 32 visibles)');
+  const P = creerPartie(lireLieu('detour'), { graine: 1 }); avancerPartie(P, 60);
+  hud.image(modeleHud({ vue: lire(P), etat: {}, camera: c, disposition: d }));
+  assert.equal(o.getAttribute('data-voies'), '0'); assert.equal(role(o, 'objectif-pastilles').hidden, false);
+  for (const r of ['.hud .objectif.u1[data-voies="1"] .doux { color: inherit; }', '.hud .objectif.u1[data-voies="1"] .etapes { color: #c9c1ab; margin-top: 2px; }']) assert.ok(STYLE.includes(r), r);
 });
