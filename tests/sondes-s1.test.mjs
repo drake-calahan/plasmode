@@ -169,3 +169,23 @@ test('S1-15 : merci-contact-v1.mjs --riposte10 et --siege surchargent les donné
   assert.notEqual(lancer(...base, '--riposte10', '5').code, 0);
   assert.notEqual(lancer(...base, '--siege', 'jamais').code, 0);
 });
+
+// Lot S1-1c : les ruptures d'une partie et leur `delie` (§ 2.16), et les Poussées sous `tresorMinJoueur` (§ 2.15, § 6.2).
+test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 2 400 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
+  const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '2-2', '--duree', '2400'); assert.equal(r.code, 0, r.erreur);
+  const [p, s] = r.lignes;
+  assert.deepEqual([p.lieu, p.graine, s.resume, s.parties], ['detour', 2, true, 1]);
+  assert.ok(p.ruptures >= 1 && p.delies >= 1, JSON.stringify(p));
+  assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
+  assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
+  assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
+});
+
+test('§ 2.15 : fumée de poussees-s1c.mjs — le journal gelé du Détour, graine 1, a deux Poussées du joueur, aucune sous 5 S, toutes deux sous un seuil de 1 000 ; en Scripté, une ligne par partie ; sans mode, refusé', () => {
+  const j = lancer('poussees-s1c.mjs', '--journaux', '--fichier', 'j2-detour-g1.json'); assert.equal(j.code, 0, j.erreur);
+  assert.deepEqual(j.lignes, [{ fichier: 'j2-detour-g1.json', lieu: 'detour', graine: 1, poussees: 2, sousSeuil: [] }]);
+  const h = lancer('poussees-s1c.mjs', '--journaux', '--fichier', 'j2-detour-g1.json', '--seuil', '1000'); assert.equal(h.lignes[0].sousSeuil.length, 2);
+  const s = lancer('poussees-s1c.mjs', '--scriptes', '--lieux', 'detour', '--graines', '1-1'); assert.equal(s.code, 0, s.erreur);
+  assert.deepEqual([s.lignes.length, s.lignes[0].lieu, s.lignes[0].refusees], [1, 'detour', 0], JSON.stringify(s.lignes));
+  assert.equal(lancer('poussees-s1c.mjs').code, 2);
+});
