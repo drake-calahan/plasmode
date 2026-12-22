@@ -357,6 +357,9 @@ const exclu = chemin => {
   // jalon 1 dans la scène, y avancent depuis les corrections après contre-épreuve du lot 0a ; ils sont donc exigés (la
   // dépense, que seule la Poussée écrit, reste une notion d'après pour cette scène)
   if (chemin === 'organismes[].etatJ2.accusFlux.prelevement' || chemin === 'organismes[].etatJ2.accusFlux.tempsRepu') return null;
+  // le budget du pouls (sprint S1, § 2.17, lot S1-1c) : écrit à chaque fin de pouls, dans la scène aussi (revenu, entretien,
+  // surplus), il est donc exigé ; ajout du lot S1-1c, forme d'avant : la liste sans cette ligne
+  if (chemin === 'organismes[].etatJ2.budget') return null;
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
   const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
   return e ? e[1] : null;
