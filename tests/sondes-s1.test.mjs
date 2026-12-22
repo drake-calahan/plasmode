@@ -126,6 +126,17 @@ test('fumée : tools/sondes/mutations-s1a.mjs (lot S1-1a) porte les mutations de
   assert.equal(noeud(['tools/sondes/mutations-s1a.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
 });
 
+test('fumée : tools/sondes/mutations-s1b.mjs (lot S1-1b) porte les mutations des paires B et T nommées au § 4.3, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s1b.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(l.map(m => m.id), ['B1', 'B2', 'B3', 'B4', 'R1', 'R2', 'R3', 'O1', 'O2', 'O3', 'O4', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'E1', 'E2', 'M1', 'M2', 'M3', 'M4', 'M5']);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s1b.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-s1b.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
+});
+
 // Lot S1-1b : le joueur `inerte` de merci-contact-v1.mjs (S1-11 : aucune merci sans jouer) et la voie du siège sans brèche.
 test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande) ; une merci du siège sans brèche se dit « siege »', () => {
   const r = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'inerte', '--json'); assert.equal(r.code, 0, r.erreur);
