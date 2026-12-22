@@ -102,7 +102,7 @@ export const TEXTES = `(() => {
 export function debordeBouton(texte, bouton) {
   return texte.left < bouton.left - 1 || texte.right > bouton.right + 1;
 }
-export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page', 'carte', 'loupe-lecture', 'loupe']);
+export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page', 'carte', 'loupe-lecture', 'loupe', 'refus', 'stock-portrait']);
 export const CARTES_PLEINES = Object.freeze(['titre', 'fin', 'titre-j2', 'fin-j2', 'fin-acte', 'aide-gestes', 'page-carnet']);
 export const RELEVE = `(() => {
   ${debordeBouton.toString()}

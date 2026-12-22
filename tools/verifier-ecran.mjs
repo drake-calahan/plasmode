@@ -23,7 +23,7 @@
 // Usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]
 //   (défaut : graine 1, la durée du lieu + 60 tics ; code 0 si tous les seuils tiennent, 1 sinon)
 // (Sprint S1, lot S1-1d, S1-05) node tools/verifier-ecran.mjs --fenetre [--graine g] [--lieux a,b] [--captures dossier] [--json] : les
-//   six lieux dans Chromium sans tête, trois tailles et trois instants ; code 0 si tout bouton visible est dans la fenêtre et
+//   six lieux dans Chromium sans tête, trois tailles, les instants du banc (panneau Pouls ouvert compris) ; code 0 si tout bouton visible est dans la fenêtre, texte compris, et
 //   si aucune place du HUD n'en coupe une autre
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -37,6 +37,7 @@ import { goal } from '../src/logique/lieux/objectifs.js';
 import { creerLecteur, EVENEMENTS, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { instantsFenetre } from './banc/fenetre-s1.mjs';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
 import { creerPolitiqueEcran, COMMANDES_SCRIPTE_ACTE2 } from '../src/interface/automates/politiques-ecran.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
@@ -256,11 +257,12 @@ async function releverFenetre(lieu, { graine = 1, captures = '' } = {}) {
 }
 
 /**
- * S1-05 : à chaque lieu, aux trois tailles (1400 × 966, 823 × 707, 369 × 905) et aux trois instants (début, milieu, feuille
- * ouverte), tout bouton visible a sa boîte dans la fenêtre et aucune place du HUD n'en coupe une autre. `relever(lieu)` rend
+ * S1-05 : à chaque lieu, aux trois tailles (1400 × 966, 823 × 707, 369 × 905) et à ses instants (instantsFenetre : début, milieu,
+ * feuille ouverte, et le panneau Pouls ouvert, un cran choisi, un cran refusé), tout bouton visible a sa boîte dans la fenêtre et son
+ * texte dans sa boîte, et aucune place du HUD n'en coupe une autre. `relever(lieu)` rend
  * les relevés du banc. Rend { releves, boutons, coupes, manquements } ; `coupes` : les textes coupés, dits et non jugés.
  */
-export async function verifierFenetre({ lieux = ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale'], relever = releverFenetre, attendus = 9 } = {}) {
+export async function verifierFenetre({ lieux = ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale'], relever = releverFenetre } = {}) {
   const r = { releves: 0, boutons: 0, coupes: [], manquements: [] };
   for (const lieu of lieux) {
     const l = await relever(lieu);
@@ -268,9 +270,11 @@ export async function verifierFenetre({ lieux = ['eveil', 'detour', 'contact', '
       const ou = `${lieu}, ${x.instant}, ${x.taille}`;
       r.releves++; r.boutons += x.boutons;
       for (const b of x.hors) r.manquements.push(`${ou} : bouton hors de la fenêtre, « ${b.nom} » (x ${Math.round(b.x)} à ${Math.round(b.x + b.l)})`);
+      for (const b of x.debords ?? []) r.manquements.push(`${ou} : texte hors de son bouton, « ${b.nom} » (y ${Math.round(b.texte.haut)} à ${Math.round(b.texte.bas)} pour ${Math.round(b.y)} à ${Math.round(b.y + b.h)})`);
       for (const [a, b, largeur, hauteur] of x.chevauchements) r.manquements.push(`${ou} : ${a} / ${b} : ${largeur} × ${hauteur}`);
       for (const c of x.coupes ?? []) r.coupes.push(`${ou} : ${typeof c === 'string' ? c : JSON.stringify(c)}`);
     }
+    const attendus = 3 * instantsFenetre(lieu).length;
     if (l.length !== attendus) r.manquements.push(`${lieu} : ${l.length} relevés, ${attendus} attendus`);
   }
   return r;

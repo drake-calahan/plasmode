@@ -1,6 +1,7 @@
 // PLASMODE v2 — le banc de la fenêtre du sprint S1 (lot S1-1d ; docs/v2/s1/SPEC.md § 3.5, critère S1-05) : la vraie page, dans
-// Chromium sans tête (tools/conteneur.mjs). Une partie d'un lieu par le Scripté, trois instants (le début, le milieu, une
-// feuille ouverte au milieu) ; à chacun la fenêtre passe par les trois tailles (1400 × 966, 823 × 707, 369 × 905), et on relève
+// Chromium sans tête (tools/conteneur.mjs). Une partie d'un lieu par le Scripté, des instants (instantsFenetre : le début, le
+// milieu, une feuille ouverte au milieu ; puis, corrections après contre-s1-1d, D1 et D2, où [Pouls] existe : le panneau Pouls
+// ouvert, un cran choisi, un cran refusé sous le verrou) ; à chacun la fenêtre passe par les trois tailles (1400 × 966, 823 × 707, 369 × 905), et on relève
 // chaque bouton visible (sa boîte dans la fenêtre) et les places du HUD qui se chevauchent (RELEVE et chevauchements de
 // ui-u1-captures.mjs). Joué par `node tools/verifier-ecran.mjs --fenetre` (tools/verifier-ecran.mjs), ou à la main :
 //   LIEU=carmin SORTIE=/tmp/carmin.json node tools/conteneur.mjs tools/banc/fenetre-s1.mjs --largeur 1400 --hauteur 966 \
@@ -17,14 +18,22 @@ export const LIEUX_FENETRE = Object.freeze(['eveil', 'detour', 'contact', 'lampe
 /** Le tic du milieu : la moitié de la durée du lieu, ou plus tôt là où le Scripté finit avant elle. */
 export const MILIEU = Object.freeze({ eveil: 800, detour: 2700, contact: 1500, lampe: 3000, carmin: 3600, dedale: 3000 });
 
-/** Les fautes d'un relevé : `{ boutons, hors: [bouton hors de la fenêtre], chevauchements }`. */
+/** Les instants relevés à un lieu ; Éveil n'a ni réglage, ni bouton [Pouls]. */
+export const instantsFenetre = lieu => ['debut', 'milieu', 'feuille', ...(lieu === 'eveil' ? [] : ['pouls', 'pouls-choix', 'pouls-refus'])];
+
+/**
+ * Les fautes d'un relevé : `{ boutons, hors: [bouton hors de la fenêtre], debords: [bouton dont le texte sort de sa boîte],
+ * chevauchements }`. `texte` : le haut et le bas du texte du bouton (px de la fenêtre), sans lui il n'est pas jugé.
+ */
 export function fautesFenetre({ boutons, places, largeur, hauteur }) {
   const hors = boutons.filter(b => b.x < -0.5 || b.y < -0.5 || b.x + b.l > largeur + 0.5 || b.y + b.h > hauteur + 0.5);
-  return { boutons: boutons.length, hors, chevauchements: chevauchements(places) };
+  const debords = boutons.filter(b => b.texte && (b.texte.haut < b.y - 1 || b.texte.bas > b.y + b.h + 1));
+  return { boutons: boutons.length, hors, debords, chevauchements: chevauchements(places) };
 }
 
 const BOUTONS = `[...document.querySelectorAll('button')].filter(e => { if (!e.getClientRects().length) return false; for (let x = e; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.display === 'none') return false; } return true; })
-  .map(b => { const r = b.getBoundingClientRect(); return { nom: b.dataset.nom || b.dataset.role || b.innerText.trim().slice(0, 30), x: r.x, y: r.y, l: r.width, h: r.height }; })`;
+  .map(b => { const r = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect();
+    return { nom: (b.dataset.nom || b.dataset.role || b.innerText.trim().slice(0, 30)) + (b.dataset.parametre ? ' ' + b.dataset.parametre + ' ' + b.dataset.valeur : ''), x: r.x, y: r.y, l: r.width, h: r.height, texte: t.height > 0 ? { haut: t.top, bas: t.bottom } : null }; })`;
 
 export default async function banc(a) {
   const env = process.env, LIEU = env.LIEU, { seanceBanc } = await import('./seance-banc.mjs'), { LIEUX_ACTE_I } = await import('../../src/jeu/campagne.js');
@@ -66,6 +75,17 @@ export default async function banc(a) {
   const p = await lire('(() => { const c = window.__v2.observer().coeur; return c ? window.__v2.versEcran(c.x + 0.5, c.y + 0.5) : null; })()');
   if (p) { await a.move(p.x, p.y); await a.mouse('mousePressed', p.x, p.y); await a.mouse('mouseReleased', p.x, p.y); await image(); }
   await relever('feuille');
+  if (instantsFenetre(LIEU).includes('pouls')) {
+    // le bouton [Pouls], puis un cran que le lieu n'a pas (jamais le cran tenu), puis un autre sous le verrou
+    const cliquer = sel => a.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`);
+    const choisir = () => cliquer('[data-role=crans] button[data-parametre=cran][data-courant="0"]');
+    await a.eval(`(() => { const f = () => window.__v2.controle().feuille; if (f() !== null && f().genre !== 'pouls') document.querySelector('[data-role=pouls]').click(); })()`); await image();
+    if (await lire('window.__v2.controle().feuille?.genre !== "pouls"')) { await cliquer('[data-role=pouls]'); await image(); }
+    await relever('pouls');
+    await choisir(); await image(); await relever('pouls-choix');
+    await a.eval('window.__v2.avancer(7)'); await image();
+    await choisir(); await image(); await a.eval('window.__v2.avancer(0.2)'); await image(); await relever('pouls-refus');
+  }
   writeFileSync(env.SORTIE, JSON.stringify(releves, null, 1));
   return { releves: releves.length };
 }
