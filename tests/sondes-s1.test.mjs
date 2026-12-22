@@ -125,3 +125,15 @@ test('fumée : tools/sondes/mutations-s1a.mjs (lot S1-1a) porte les mutations de
   assert.equal(noeud(['tools/sondes/mutations-s1a.mjs']).status, 2);
   assert.equal(noeud(['tools/sondes/mutations-s1a.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
 });
+
+// Lot S1-1b : le joueur `inerte` de merci-contact-v1.mjs (S1-11 : aucune merci sans jouer) et la voie du siège sans brèche.
+test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande) ; une merci du siège sans brèche se dit « siege »', () => {
+  const r = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'inerte', '--json'); assert.equal(r.code, 0, r.erreur);
+  const [p, s] = r.lignes;
+  assert.deepEqual([p.joueur, p.graine, p.merci, p.soumises], ['inerte', 1, false, {}], JSON.stringify(p));
+  assert.equal(p.issue.etat, 'perdu');
+  assert.deepEqual([s.joueur, s.parties, s.mercis, s.gagnees], ['inerte', 1, 0, 0]);
+  const e = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  const n = e.lignes[0];
+  assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
+});
