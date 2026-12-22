@@ -359,6 +359,9 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
     // refondu au lot S1-1b du sprint S1 (§ 2.6) : 34 ordre invalide, vue par tests/tenir-s1.test.mjs (forme d'avant : la même
     // table close sur 'fusion déjà faite': 27)
     'ordre invalide': 34,
+    // refondu au lot S1-1f (décision 154 f du J3) : 35 déjà là, vue par tests/obeit-s1f.test.mjs (forme d'avant : la même table
+    // close sur 'ordre invalide': 34)
+    'déjà là': 35,
   });
   // refondu au J2 (§ 3.4) : codes 8 à 13 ; refondu au lot C2 du J3 (cahier du jalon 3, § 3.2) : `retenue` 14 (forme
   // d'avant : la même table close sur pioche: 13) ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18
