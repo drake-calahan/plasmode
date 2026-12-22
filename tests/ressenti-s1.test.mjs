@@ -11,17 +11,19 @@ import * as T from '../src/interface/textes/ressenti.js';
 import * as T1 from '../src/interface/textes/acte1.js';
 import * as T3 from '../src/interface/textes/fins.js';
 import * as T2 from '../src/interface/textes/acte2.js';
-import { modeleHud, disposition, marqueurMenace, panneauPouls, feuilleDe } from '../src/interface/hud.js';
+import { creerHud, modeleHud, disposition, marqueurMenace, panneauPouls, feuilleDe } from '../src/interface/hud.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerCarnetActe1, avecAnnonces } from '../src/interface/carnet.js';
 import { creerControle } from '../src/interface/controle.js';
-import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
+import { carteFinLieuModele, creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { scene as sceneLentilles, creerLentilles } from '../src/interface/lentilles.js';
 import { ecranDuLieu, reglesPage } from '../src/jeu/page.js';
 import { LIEUX_CAMPAGNE } from '../src/jeu/campagne.js';
 import { prendreTrame, rendreTrame, republierTrame } from '../src/jeu/partie.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { readFileSync } from 'node:fs';
+import { creerDocument, role } from './aides/dom.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { lireLieu } from './aides/s1.mjs';
 
@@ -34,6 +36,16 @@ const ordre = ({ o = 2, dabord = 0, servie = 0, tenues = 0, sans = 0, seuil = 1,
   l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste;
   return l;
 };
+const SANS_FEUILLE = { boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null };
+// l'écran du J2 de la page, sa caméra et les appels faits à sa toile
+function pageJ2(v) {
+  const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(1400, 966, { u1: true }); ecran.disposer(1400, 966, { u1: true });
+  const camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  redimensionner(camera, 1400, 966); poserBoite(camera, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
+  const appels = role(hud.racine, 'couches-j2').getContext('2d').appels; appels.length = 0;
+  return { ecran, camera, appels };
+}
 const lire = o => creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: EPINGLES, jetons: { libres: 1 }, tic: 300, ...o }));
 // un ressenti qui a lu une suite de trames
 function suite(...trames) { const r = creerRessenti(); let t = 0; for (const o of trames) { r.trame(lire(o)); t++; } return r; }
@@ -229,16 +241,31 @@ test('S1-02, § 3.3 point 5 : pendant le geste, le trait de coupe se dessine et 
   assert.equal(de(null).texte, 'Appel'); assert.equal(de('tenir').texte, 'Tenir');
 });
 
-test('S1-02, § 3.3 point 5 : la cicatrice d\'une coupe a un bord en tirets, lisible sur la peau (avant, un disque à 12 %, qu\'aucune capture ne montrait)', () => {
+// (refondu : le banc des gestes, contact, graine 3, ne voyait aucun bord. La page trace les couches du J2 sur la toile « couches-j2 »
+// (ecran-j2.js) et n'appelle jamais dessiner de lentilles.js avec `j2` ; la première forme de cet essai jugeait ce chemin-là :
+//   creerLentilles({ toile: … }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, j2: { solidite: 0 } }))
+test('S1-02, § 3.3 point 5 : la cicatrice d\'une coupe a un bord en tirets sur la toile de la page (couches-j2), et l\'écran dit combien il en trace', () => {
   const v = lire({ j2: { mercisCicatrices: [[F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [60, 52, 5, 660]] } });
-  const camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  const { ecran, camera, appels } = pageJ2(v), p = versEcran(camera, 60.5, 52.5);
+  ecran.image(SANS_FEUILLE, v, camera, { lentille: 0 }, {});
+  let tirets = 0, arc = null; const bords = [];
+  for (const a of appels) {
+    if (a[0] === 'setLineDash') tirets = a[1].length; else if (a[0] === 'beginPath') arc = null; else if (a[0] === 'arc') arc = a;
+    else if (a[0] === 'stroke' && arc && tirets > 0 && Math.hypot(arc[1] - p.x, arc[2] - p.y) < camera.echelle && arc[3] > 5) bords.push(arc);
+  }
+  assert.equal(bords.length, 1, 'un bord en tirets autour de (60, 52)');
+  assert.equal(ecran.cicatrices(), 1);
+  ecran.image(SANS_FEUILLE, lire({}), camera, { lentille: 0 }, {}); assert.equal(ecran.cicatrices(), 0);
+});
+
+test('S1 § 3.3 point 5 : sous la lentille Solidité complète, « tombe dans N » s\'écrit une fois : la couche du J2 le dit, le ressenti se tait', () => {
+  // la page passe la Solidité allumée à la toile (principal.js) ; lentilles.js la prend sans la couche du J2
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeLentilles\.sansTombe = solidite === 2 && etat\.lentille === 2/);
+  const v = lire({}), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   redimensionner(camera, 1400, 966); poserBoite(camera, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
-  const p = versEcran(camera, 60.5, 52.5), traits = []; let tirets = [], arc = null;
-  const ctx = new Proxy({}, { get: (o, k) => k === 'setLineDash' ? t => { tirets = t; } : k === 'arc' ? (x, y, r) => { arc = [x, y, r]; } : k === 'stroke' ? () => { if (arc) traits.push([...arc, tirets.length, o.strokeStyle]); arc = null; }
-    : k === 'beginPath' ? () => { arc = null; } : k === 'measureText' ? () => ({ width: 8 }) : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k in o ? o[k] : () => {}, set: (o, k, x) => { o[k] = x; return true; } });
-  creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, j2: { solidite: 0 } });
-  const t = traits.find(q => q[2] > 5 && Math.hypot(q[0] - p.x, q[1] - p.y) < camera.echelle && q[3] > 0);
-  assert.ok(t, `un bord en tirets autour de (60, 52) ; ${JSON.stringify(traits)}`);
+  const ressenti = { services: [], ruptures: [], coeurs: [], ondes: [], usees: [], sites: [], marques: [], tombes: [{ x: 60, y: 52, texte: 'tombe dans 2 pouls', soi: false, n: 2 }] };
+  const dites = sansTombe => creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, ressenti, sansTombe }).ressenti.etiquettes.map(e => e.texte);
+  assert.deepEqual(dites(false), ['tombe dans 2 pouls']); assert.deepEqual(dites(true), []);
 });
 
 test('S1-01 : les ordres soumis que la trame ne montre pas encore sont dans la scène, à leur cellule ; sans ordre, une liste vide', () => {
