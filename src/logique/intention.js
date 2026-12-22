@@ -18,11 +18,12 @@
 //
 // Le service relatif (sprint S1, docs/v2/s1/SPEC.md § 2.1 à § 2.4 ; lot S1-1a), dans un lieu qui donne `service`
 // « relatif » (monde.etatJ2.lieu.service ; absent ou « max », tout ce qui précède vaut tel quel) :
-// - l'attrait de la cellule i est max_p [portée − (d_p(i) − dmin_p)/PAS + BONUS_DABORD·[p d'abord]]⁺ sur les épingles qui
-//   attirent (types 1 et 2) ; d_p, le champ de distance de p, borné à 2 × portée et calculé une fois à sa pose (murs
-//   fixes) ; dmin_p, sa plus petite valeur sur le corps. dmin_p et le maximum sont refaits quand les épingles changent et
-//   une fois par seconde, à l'étape « intentions » : sans cela, le bord qui avance vers une épingle garde des notes de
-//   plus en plus hautes et l'autre n'est plus servie. Chaque épingle a ainsi un bord à la même note ;
+// - l'attrait de la cellule i est max_p [portée − (d_p(i) − dmin_p)/PAS + B·[p d'abord]]⁺ sur les épingles qui attirent
+//   (types 1 et 2) ; d_p, le champ de distance de p, borné à 2 × portée et calculé une fois à sa pose (murs fixes) ;
+//   dmin_p, sa plus petite valeur sur le corps ; B, la fenêtre de service du tic plus une note (noterBonus). dmin_p, B et
+//   le maximum sont refaits quand les épingles changent et une fois par seconde, à l'étape « intentions » : sans cela, le
+//   bord qui avance vers une épingle garde des notes de plus en plus hautes et l'autre n'est plus servie. Chaque épingle a
+//   ainsi un bord à la même note ;
 // - une épingle Prendre (type 1 sur un gisement) est atteinte quand l'organisme y tient min(8 ; cellules du gisement)
 //   cellules (tenue.js), à la pose ou à l'étape « intentions » ; une épingle Explorer, à la première cellule ;
 // - avec la donnée `usure` (tics), une épingle qui n'a battu ni sa plus petite distance ni son plus grand nombre de
@@ -47,14 +48,18 @@ export function installerIntention(monde) {
   monde.travail.chemin = new Int32Array(monde.N);   // le chemin d'un couloir de Morsure (§ 3.10.3)
   // le service relatif (S1) : le travail de chaque organisme (travailEpingles) et les cases de l'essai du tic
   monde.travail.epingles = [];
-  monde.travail.essaiService = { d: Float64Array.of(0.5, 0.5), e: new Uint8Array(1), t: new Int32Array(3), c: new Int32Array(1) };
+  monde.travail.essaiService = { d: Float64Array.of(0.5, 0.5), e: new Uint8Array(1), t: new Int32Array(3), c: new Int32Array(1), b: Float64Array.of(0.5) };
   apresRestauration(monde, m => { for (const E of m.travail.epingles) if (E) E.cible.fill(-1); });
 }
 
 // ------------------------------------------------------------------------------- le service relatif (S1, § 2.1 à § 2.4)
 
-/** Les notes de plus de l'épingle « d'abord » (docs/v2/s1/SPEC.md § 2.2 : au-dessus de la fenêtre de service, ≤ 2,95). */
-export const BONUS_DABORD = 3;
+/**
+ * « D'abord » vaut la fenêtre de service du tic (largeur0 + largeur1·φ̄, le seuil du front dans transport.js) plus cette marge, en
+ * notes (docs/v2/s1/SPEC.md § 2.2 et Choix A3). Forme d'avant : 3 notes fixes, que la fenêtre dépasse à Premier contact (4,98 chez
+ * Azur, 3,50 chez le joueur : docs/v2/s1/contre-s1-1a.md, M1).
+ */
+export const MARGE_DABORD = 1;
 /** Épingles d'un organisme au plus (autant que de jetons : corps.js, JETONS_MAX). */
 export const EPINGLES_MAX = 6;
 /** Les pointes servies par épingle (champ 50) : 6 cases de 10 tics, 7 valeurs par case (rang + 1 ; 0, sans épingle). */
@@ -71,10 +76,11 @@ export function serviceRelatif(monde) { return monde.etatJ2.lieu.service === 're
 /** Une épingle de ce type attire-t-elle les pointes ? (ni la Morsure ni le soin) */
 const attire = type => type !== TYPE_MORSURE && type !== TYPE_SOIN;
 
-// le travail d'un organisme : le champ de distance de six cibles, la cellule de chacune (−1 : case vide), dmin de chacune
+// le travail d'un organisme : le champ de distance de six cibles, la cellule de chacune (−1 : case vide), dmin de chacune, et les
+// notes de plus de « d'abord » au dernier recalcul (dans une case : un nombre à virgule passé en argument serait mis en boîte)
 function travailEpingles(monde, id) {
   const T = monde.travail.epingles;
-  if (T[id] === undefined) T[id] = { dist: new Float64Array(EPINGLES_MAX * monde.N), cible: new Int32Array(EPINGLES_MAX).fill(-1), dmin: new Float64Array(EPINGLES_MAX) };
+  if (T[id] === undefined) T[id] = { dist: new Float64Array(EPINGLES_MAX * monde.N), cible: new Int32Array(EPINGLES_MAX).fill(-1), dmin: new Float64Array(EPINGLES_MAX), bonus: new Float64Array(1) };
   return T[id];
 }
 function caseCible(E, c) { for (let s = 0; s < EPINGLES_MAX; s++) if (E.cible[s] === c) return s; return -1; }
@@ -121,13 +127,17 @@ function poserAttrait(monde, org) {
   att.fill(0); de.fill(0);
   for (let r = 0; r < liste.length; r++) {
     if (!attire(liste[r].type)) continue;
-    const E = travailEpingles(monde, org.id), s = caseCible(E, liste[r].y * L + liste[r].x), bonus = liste[r].n === org.epingleDabord[0] ? BONUS_DABORD : 0;
-    for (let a = 0; a < N; a += BLOC_ATTRAIT) maxBloc(att, de, E.dist, s * N, E.dmin, s, portee, bonus, r + 1, a, a + BLOC_ATTRAIT < N ? a + BLOC_ATTRAIT : N);
+    const E = travailEpingles(monde, org.id), s = caseCible(E, liste[r].y * L + liste[r].x), dabord = liste[r].n === org.epingleDabord[0] ? 1 : 0;
+    noterBonus(E.bonus, org.P, org.etat);
+    for (let a = 0; a < N; a += BLOC_ATTRAIT) maxBloc(att, de, E.dist, s * N, E.dmin, s, portee, E.bonus, dabord, r + 1, a, a + BLOC_ATTRAIT < N ? a + BLOC_ATTRAIT : N);
   }
 }
+// bonus[0] ← les notes de plus de « d'abord » : la fenêtre de service du tic plus MARGE_DABORD
+function noterBonus(bonus, P, etat) { bonus[0] = P.largeur0 + P.largeur1 * etat.phiMoy + MARGE_DABORD; }
 // le maximum des attraits, sur les cellules a à b − 1 (sans branche ; à note égale, la première épingle garde la cellule)
-function maxBloc(att, de, dist, base, dmin, s, portee, bonus, rang, a, b) {
-  const m = dmin[s];
+// (`dabord` : 1 pour l'épingle « d'abord », qui prend les notes de bonus[0] ; 0 sinon)
+function maxBloc(att, de, dist, base, dmin, s, portee, notes, dabord, rang, a, b) {
+  const m = dmin[s], bonus = notes[0] * dabord;
   for (let i = a; i < b; i++) {
     const d = dist[base + i], v = portee - (d - m) / PAS + bonus, o = att[i], mieux = (d < LOIN) & (m < LOIN) & (v > o);
     att[i] = mieux ? v : o; de[i] = mieux ? rang : de[i];
@@ -148,8 +158,8 @@ function pousseeVers(monde, id, n) {
 }
 
 /**
- * « D'abord » (commande prioriser, § 2.2) : l'épingle n de `org` prend les BONUS_DABORD notes de plus, au prochain
- * recalcul d'une seconde ; une seule à la fois (le drapeau passe d'une épingle à l'autre) ; posé deux fois, il s'ôte.
+ * « D'abord » (commande prioriser, § 2.2) : l'épingle n de `org` prend la fenêtre de service plus MARGE_DABORD notes, au
+ * prochain recalcul, puis une fois par seconde ; une seule à la fois (le drapeau passe d'une épingle à l'autre) ; posé deux fois, il s'ôte.
  * @returns false si `org` n'a pas d'épingle n qui attire (rien ne change).
  */
 export function prioriserEpingle(org, n) {
@@ -198,7 +208,7 @@ export function essayerAttrait(monde) {
     const S = T.essaiService, d = S.d;
     d[0] = 0.5; d[1] = 1.5;
     dminBloc(d, 1, S.c, dist, 0, 0, 1);
-    maxBloc(e, S.e, dist, 0, d, 0, 1, 0, 1, 0, 1);
+    maxBloc(e, S.e, dist, 0, d, 0, 1, S.b, 1, 1, 0, 1);
     // (progresser n'a pas de boucle : seize appels par tic, sinon elle est encore interprétée au tic 600 et met en boîte
     // les distances qu'elle lit, 32 octets par épingle et par seconde)
     for (let k = 0; k < 16; k++) progresser(d, 0, d, S.t, S.t, S.t, 1, 10);

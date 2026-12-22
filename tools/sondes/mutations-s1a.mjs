@@ -1,7 +1,8 @@
 // PLASMODE v2 — les mutations du lot S1-1a (sprint S1, paire A : docs/v2/s1/SPEC.md § 2.1 à § 2.5 et § 4.3 ; lot-s1-1a.md),
 // versées au dépôt par les décisions 78 (f) et 86 (j) du cahier du J3 : chaque mutation dont le rapport cite le résultat, sur
 // le modèle de mutations-l34.mjs. Celles que le § 4.3 nomme pour la paire A (dmin_p ôté, bonus d'abord nul, TENU_MIN à 1,
-// usure jamais remise à 0, usure lue à vol d'oiseau, tenuesEpingles non sauvé), et d'autres du lot.
+// usure jamais remise à 0, usure lue à vol d'oiseau, tenuesEpingles non sauvé), et d'autres du lot ; D4, A4 à A6, P4, U6, U7 et T4 viennent de la
+// contre-épreuve (docs/v2/s1/contre-s1-1a.md, M1, m1 et m2).
 //
 // Usage : node tools/sondes/mutations-s1a.mjs <copie> [--json] [--seules=D1,U1,…]
 //         node tools/sondes/mutations-s1a.mjs <dépôt> --verifier [--json]
@@ -27,26 +28,34 @@ const MUTATIONS = [
   ['D1', 'dmin_p ôté du maximum (l\'attrait redevient portée − d)', IN, 'v = portee - (d - m) / PAS + bonus', 'v = portee - d / PAS + bonus', appels('2.1')],
   ['D2', 'l\'attrait relatif n\'est plus refait chaque seconde', IN, 'user(monde, org, usure); retirees = 1; }', 'user(monde, org, usure); }', appels('2.1')],
   ['D3', 'le champ d_p recalculé chaque seconde', IN, '  if (s0 >= 0) return s0;\n', '  if (s0 >= 0) E.cible[s0] = -1;\n', appels('2.1')],
-  // § 2.2, d'abord
-  ['A1', 'le bonus d\'abord nul', IN, 'export const BONUS_DABORD = 3;', 'export const BONUS_DABORD = 0;', appels('2.2')],
+  ['D4', 'epingleDe n\'est pas refait quand une Morsure tombe', IN, 'if (tombees > 0 && serviceRelatif(monde)) recalculerAttrait(monde, org);', '', appels('2.1 et § 3.1')],
+  // § 2.2, d'abord (A1, forme d'avant : « export const BONUS_DABORD = 3; » mis à 0)
+  ['A1', 'le bonus d\'abord nul', IN, 'bonus = notes[0] * dabord;', 'bonus = 0;', appels('2.2')],
   ['A2', 'le drapeau reste quand l\'épingle part', IN, '  if (org.epingleDabord[0] === liste[a].n) org.epingleDabord[0] = 0;\n', '', appels('2.2')],
   ['A3', 'prioriser accepté sous le service « max »', CO, "  if (!serviceRelatif(monde)) { refuser(monde, c, 0, 'notion fermée'); return; }\n", '', appels('2.2')],
+  ['A4', 'le bonus d\'abord fixe, 3 notes (la règle d\'avant contre-s1-1a.md, M1)', IN, 'bonus[0] = P.largeur0 + P.largeur1 * etat.phiMoy + MARGE_DABORD;', 'bonus[0] = 3;', appels('2.2')],
+  ['A5', 'epingleDabord non sauvé (état creux)', 'src/jeu/creux.js', 'for (const c of monde.champsOrganisme) if (!(', "for (const c of monde.champsOrganisme) if (c.nom !== 'epingleDabord' && !(", appels('2.3 et § 2.4')],
+  ['A6', 'epingleDabord non copié dans la jumelle du fantôme', 'src/logique/monde.js', 'o[co[c].nom].set(q[co[c].nom]);', "if (co[c].nom !== 'epingleDabord') o[co[c].nom].set(q[co[c].nom]);", appels('2.1 : la jumelle')],
   // § 2.3, la prise
   ['P1', 'TENU_MIN à 1', TE, 'export const TENU_MIN = 8;', 'export const TENU_MIN = 1;', appels('2.3')],
   ['P2', 'les cellules tenues comptées depuis un cœur provisoire aussi', TE, 'if (cs[h].provisoire !== 0 || c < 0', 'if (c < 0', appels('2.3')],
   ['P3', 'tenuesEpingles non sauvé (état creux)', 'src/jeu/creux.js', 'for (const c of monde.champsOrganisme) if (!(', "for (const c of monde.champsOrganisme) if (c.nom !== 'tenuesEpingles' && !(", appels('2.3 et § 2.4')],
+  ['P4', 'les cellules tenues relevées pour le joueur seul', TE, '  for (let id = 1; id < O.length; id++) {\n    const org = O[id], liste = org.etat.intentions;', '  for (let id = 1; id < 2; id++) {\n    const org = O[id], liste = org.etat.intentions;', appels('2.3')],
   // § 2.4, l'usure
   ['U1', 'le compteur d\'usure jamais remis à 0', IN, 'sans[r] = mieuxD | mieuxT ? 0 : sans[r] + pas;', 'sans[r] = sans[r] + pas;', appels('2.4')],
   ['U2', 'l\'usure lue à vol d\'oiseau (Chebyshev)', IN, 'progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist', 'progresser(Float64Array.of(org.liste.subarray(0, org.n).reduce((v, i) => Math.min(v, PAS * Math.max(Math.abs(i % monde.L - t.x), Math.abs(((i / monde.L) | 0) - t.y))), LOIN)), 0, org.meilleureDist', appels('2.4')],
   ['U3', 'le jeton d\'une épingle usée est verrouillé', IN, "    org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;\n    publier(monde, 'epingleUsee'", "    { const j = org.etat.jetons[jetonDans(org, PRIS)]; j.etat = VERROUILLE; j.fin = monde.tic + VERROU_JETON; }\n    publier(monde, 'epingleUsee'", appels('2.4')],
   ['U4', 'le compteur avance pendant une Poussée vers l\'épingle', IN, 'pousseeVers(monde, org.id, t.n) ? 0 : 10', '10', appels('2.4')],
   ['U5', 'les compteurs ne suivent plus leur épingle quand une autre part', IN, 'function decaler(t, a, fin) { t.copyWithin(a, a + 1, fin); t[fin - 1] = 0; }', 'function decaler() {}', appels('2.4')],
+  ['U6', 'la Poussée d\'un autre organisme arrête le compteur', IN, 'oui |= (l[a].org === id) & (l[a].epingle === n)', 'oui |= (l[a].epingle === n)', appels('2.4')],
+  ['U7', 'une Poussée vers une autre épingle arrête le compteur', IN, 'oui |= (l[a].org === id) & (l[a].epingle === n)', 'oui |= (l[a].org === id)', appels('2.4')],
   // § 2.5, les jetons
   ['J1', 'jetonsJoueur ignoré', 'src/logique/lieux/charger.js', 'poserJetons(org, d.jetonsJoueur ?? jetonsActe(d.acte));', 'poserJetons(org, jetonsActe(d.acte));', appels('2.5')],
   // § 3.1, le champ 50 et l'événement 60
   ['T1', 'champ 50 : tenues et sans progrès échangés', TR, 't[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];', 't[b + OR_SANS_PROGRES] = org.tenuesEpingles[r]; t[b + OR_TENUES] = org.sansProgres[r];', T_TRAME],
   ['T2', 'champ 50 : servie donnée au rang suivant', TR, 'org.serviesEpingles[SERVIES_LARGEUR * c + r + 1]', 'org.serviesEpingles[SERVIES_LARGEUR * c + r]', T_TRAME],
   ['T3', 'l\'épingle usée d\'une rivale passe à la trame', TR, "if (type === 'epingleUsee') { if (org === 1) ranger(", "if (type === 'epingleUsee') { ranger(", T_TRAME],
+  ['T4', 'les pointes servies ne suivent plus leur épingle quand une autre part', IN, '  for (let c = 1; c <= SERVIES_CASES; c++) decaler(org.serviesEpingles, (c - 1) * SERVIES_LARGEUR + 1 + a, c * SERVIES_LARGEUR);\n', '', appels('3.1')],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

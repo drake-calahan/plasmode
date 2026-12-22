@@ -854,15 +854,16 @@ L'attrait est recalculé quand les cibles changent (`appeler`, `remplacer`, `rap
 **Le service relatif** (sprint S1, docs/v2/s1/SPEC.md § 2.1 à § 2.5 ; lot S1-1a ; `tests/appels-s1.test.mjs`). Un lieu qui
 donne `service` : « relatif » (Éveil, Le détour, Premier contact, La lampe) change quatre règles pour tous ses organismes ;
 absent ou « max », tout ce qui précède vaut tel quel, au bit près.
-- *Plusieurs points poussent ensemble.* `attrait`[i] = max_p (`porteeIntention` − (d_p(i) − dmin_p) / 5 + 3·[p d'abord])⁺ sur
+- *Plusieurs points poussent ensemble.* `attrait`[i] = max_p (`porteeIntention` − (d_p(i) − dmin_p) / 5 + B·[p d'abord])⁺ sur
   les épingles qui attirent (types 1 et 2), où d_p est la distance géodésique à la cible de p (chanfrein 5-7, murs compris,
   bornée à 2 × `porteeIntention`) et dmin_p sa plus petite valeur sur les cellules de l'organisme : le bord le plus proche
   de chaque épingle porte la même note. d_p est calculé une fois à la pose (`monde.travail.epingles`, dérivé, refait après
   une restauration) ; dmin_p et le maximum, quand les épingles changent et une fois par seconde (`intentions`). À note
   égale, la première épingle garde la cellule ; `epingleDe` (champ d'organisme) dit laquelle donne l'attrait, et le
   transport compte les pointes servies de chacune (`serviesEpingles`, 6 cases de 10 tics, lues par le champ 50 de la trame).
-- *D'abord* (commande `prioriser`, notion `priorite`) : l'épingle prend 3 notes de plus (`BONUS_DABORD`, plus que la fenêtre
-  de service). Une seule à la fois (`epingleDabord`, 0 aucune) ; posé deux fois, il s'ôte ; il tombe avec l'épingle.
+- *D'abord* (commande `prioriser`, notion `priorite`) : l'épingle prend B notes de plus, la fenêtre de service du tic
+  (`largeur0` + `largeur1`·φ̄, φ̄ = `phiMoy`) plus `MARGE_DABORD` = 1 note, relue à chaque recalcul : elle passe toujours au-dessus de la
+  largeur du front (3 notes fixes, la forme d'avant, passaient dessous à Premier contact). Une seule à la fois (`epingleDabord`, 0 aucune) ; posé deux fois, il s'ôte ; il tombe avec l'épingle.
 - *Atteinte à la prise* (`tenue.js`) : une épingle Prendre (type 1) sur un gisement est atteinte quand l'organisme y tient
   min(8 ; cellules du gisement) cellules reliées à un cœur non provisoire. Le relevé (`tenuesEpingles`) est fait à l'étape
   `objectifs` (tics ≡ 0 mod 10) et lu à l'étape `intentions` (≡ 9). Une épingle Explorer reste atteinte à la première

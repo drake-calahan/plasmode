@@ -13,7 +13,12 @@
 // sansProgres30 (tics où au moins une épingle n'a pas progressé depuis 300 tics ou plus) ; puis un résumé par lieu :
 // part = sansProgres30 / tics (S1-10 : ≤ 5 %).
 //   nice -n 19 node tools/sondes/usure-s1.mjs [--lieux a,b] [--graines a-b] [--joueur ecran|scripte]
-//     [--donnees avant|lieu|s1] [--usure n] [--duree n] [--json]
+//     [--donnees avant|lieu|s1] [--usure n] [--duree n] [--causes] [--json]
+// --causes ajoute à chaque ligne d'où viennent ces épingles (docs/v2/s1/contre-s1-1a.md, m4). « Au corps » : la cible est une cellule du
+// joueur et l'épingle Prendre ne tient aucune cellule de son gisement (un morceau coupé du cœur) : ni distance à gagner, ni cellule
+// tenue. auCorps : tics où une telle épingle au moins est posée ; useesAuCorps : les épingles usées qui l'étaient à leur dernier
+// relevé ; retenues : les épingles encore posées après 300 tics sans progrès (celles qui font sansProgres30) ; parmi elles,
+// retenuesAuCorps, au corps à ce moment-là, et retenuesPoussee, vers lesquelles une Poussée a couru depuis leur dernier progrès.
 // --usure n remplace le délai d'usure du lieu (une mesure pour le directeur ; les données livrées ne changent pas) ;
 // sansProgres30 se compte toujours à 300 tics.
 // --donnees : « lieu », le fichier livré ; « avant », sans les données S1 (sansS1) ; « s1 », service relatif, usure de 300
@@ -43,10 +48,11 @@ export function donneesDe(nom, donnees, usure = null) {
   return lieu;
 }
 
-/** Le relevé d'une partie : `suivre(P, evenements)` après chaque tic, `bilan()` à la fin. */
-export function releveurUsure() {
+/** Le relevé d'une partie : `suivre(P, evenements)` après chaque tic, `bilan()` à la fin (`causes` : voir l'en-tête). */
+export function releveurUsure({ causes = false } = {}) {
   const suivi = new Map(), champs = new Map();
   let calcul = null, tics = 0, epingles = 0, usees = 0, useesGeo = 0, useesVol = 0, sansProgres30 = 0;
+  const C = { auCorps: 0, useesAuCorps: 0, retenues: 0, retenuesAuCorps: 0, retenuesPoussee: 0 };
   const champDe = (M, c) => {
     if (!champs.has(c)) {
       calcul ??= creerDistances(M.L, M.H);
@@ -62,12 +68,13 @@ export function releveurUsure() {
       if (e.type !== 'epingleUsee' || e.org !== 1) continue;
       usees++;
       const s = suivi.get(e.epingle);
+      if (s?.auCorps) C.useesAuCorps++;
       if (s === undefined || !s.geo) useesGeo++;  // (retirée par la règle à l'étape même où son compteur arrive au bout)
       suivi.delete(e.epingle);
     }
     if (M.tic % 10 !== 0) return;
     const org = M.organismes[1], vues = new Set();
-    let coincee = false;
+    let coincee = false, auCorps = false;
     for (const p of org.etat.intentions) {
       if (p.type !== 1 && p.type !== 2 && p.type !== 4) continue;
       vues.add(p.n);
@@ -78,19 +85,23 @@ export function releveurUsure() {
         if (dist[i] < dg) dg = dist[i];
         dv = Math.min(dv, Math.max(Math.abs(x - p.x), Math.abs(y - p.y)));
       }
-      const s = suivi.get(p.n);
-      if (s === undefined) { suivi.set(p.n, { c, dg, dv, tenues, sg: 0, sv: 0, geo: false, vol: false }); epingles++; continue; }
+      const s = suivi.get(p.n), ici = p.type === 1 && M.proprio[c] === org.id && tenues === 0;
+      auCorps ||= ici;
+      if (s === undefined) { suivi.set(p.n, { c, dg, dv, tenues, sg: 0, sv: 0, geo: false, vol: false, auCorps: ici, poussee: false }); epingles++; continue; }
       if (s.c !== c) { Object.assign(s, { c, dg: LOIN, dv: LOIN, tenues: 0 }); }  // (épingle déplacée : le record repart)
       s.sg = dg < s.dg || tenues > s.tenues ? 0 : s.sg + 10;
       s.sv = dv < s.dv ? 0 : s.sv + 10;
       s.dg = Math.min(s.dg, dg); s.dv = Math.min(s.dv, dv); s.tenues = Math.max(s.tenues, tenues);
-      if (s.sg >= USURE) { coincee = true; if (!s.geo) { s.geo = true; useesGeo++; } }
+      s.auCorps = ici;
+      s.poussee = s.sg > 0 && (s.poussee || M.etatJ2.poussees.some(q => q.org === org.id && q.epingle === p.n && q.fin > M.tic - 1));
+      if (s.sg >= USURE) { coincee = true; if (!s.geo) { s.geo = true; useesGeo++; C.retenues++; if (ici) C.retenuesAuCorps++; if (s.poussee) C.retenuesPoussee++; } }
       if (s.sv >= USURE && !s.vol) { s.vol = true; useesVol++; }
     }
     for (const n of suivi.keys()) if (!vues.has(n)) suivi.delete(n);
     if (coincee) sansProgres30 += 10;
+    if (auCorps) C.auCorps += 10;
   };
-  return { suivre, bilan: () => ({ tics, epingles, usees, useesGeo, useesVol, sansProgres30 }) };
+  return { suivre, bilan: () => ({ tics, epingles, usees, useesGeo, useesVol, sansProgres30, ...(causes ? C : {}) }) };
 }
 
 /** Une partie de `nom` à l'écran sur les données `donnees` (`usure` : donneesDe) ; `suivre(monde, partie, evenements)` après chaque tic. */
@@ -103,8 +114,8 @@ export function jouerEcranS1(nom, { graine = 1, duree = null, donnees = 'lieu', 
 }
 
 /** La ligne d'une partie (voir l'en-tête). */
-export function mesurerUsure(nom, graine, { joueur = 'ecran', donnees = 'lieu', duree = null, usure = null } = {}) {
-  const rel = releveurUsure();
+export function mesurerUsure(nom, graine, { joueur = 'ecran', donnees = 'lieu', duree = null, usure = null, causes = false } = {}) {
+  const rel = releveurUsure({ causes });
   let issue, ticGagne;
   if (joueur === 'scripte') {
     ({ issue, ticGagne } = jouerScripte(nom, { graine, source: donneesDe(nom, donnees, usure), duree: duree ?? 7200, suivre: (P, ev) => rel.suivre(P, ev) }));
@@ -114,18 +125,21 @@ export function mesurerUsure(nom, graine, { joueur = 'ecran', donnees = 'lieu', 
   return { lieu: nom, graine, joueur, donnees, usure: donneesDe(nom, donnees, usure).usure ?? null, ...rel.bilan(), issue: issue.etat, cause: issue.cause ?? null, ticGagne };
 }
 
+const CAUSES = ['auCorps', 'useesAuCorps', 'retenues', 'retenuesAuCorps', 'retenuesPoussee'];
 /** Le résumé d'un lieu sur ses parties. */
 export function resumer(nom, lignes) {
   const L = lignes.filter(l => l.lieu === nom), somme = cle => L.reduce((a, l) => a + l[cle], 0), tics = somme('tics');
   return { resume: true, lieu: nom, parties: L.length, gagnees: L.filter(l => l.ticGagne !== null).length, epingles: somme('epingles'), usees: somme('usees'),
-    useesGeo: somme('useesGeo'), useesVol: somme('useesVol'), sansProgres30: somme('sansProgres30'), tics, part: tics > 0 ? somme('sansProgres30') / tics : 0 };
+    useesGeo: somme('useesGeo'), useesVol: somme('useesVol'), sansProgres30: somme('sansProgres30'), tics, part: tics > 0 ? somme('sansProgres30') / tics : 0,
+    ...(L.length > 0 && 'auCorps' in L[0] ? Object.fromEntries(CAUSES.map(c => [c, somme(c)])) : {}) };
 }
 
 function options(args) {
-  const o = { lieux: ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin'], a: 1, b: 10, joueur: 'ecran', donnees: 'lieu', usure: null, duree: null, json: false };
+  const o = { lieux: ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin'], a: 1, b: 10, joueur: 'ecran', donnees: 'lieu', usure: null, duree: null, causes: false, json: false };
   for (let i = 0; i < args.length; i++) {
     const x = args[i], v = args[i + 1] ?? '';
     if (x === '--json') { o.json = true; continue; }
+    if (x === '--causes') { o.causes = true; continue; }
     i++;
     if (x === '--lieux' && v.split(',').every(l => SCRIPTES.includes(l))) o.lieux = v.split(',');
     else if (x === '--graines' && /^\d+-\d+$/.test(v)) [o.a, o.b] = v.split('-').map(Number);
@@ -141,7 +155,7 @@ function options(args) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const o = options(process.argv.slice(2));
   if (o === null) {
-    console.error('usage : usure-s1.mjs [--lieux a,b] [--graines a-b] [--joueur ecran|scripte] [--donnees avant|lieu|s1] [--usure n] [--duree n] [--json]');
+    console.error('usage : usure-s1.mjs [--lieux a,b] [--graines a-b] [--joueur ecran|scripte] [--donnees avant|lieu|s1] [--usure n] [--duree n] [--causes] [--json]');
     process.exit(2);
   }
   const lignes = [];
@@ -152,6 +166,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log(o.json ? JSON.stringify(l) : `${nom} graine ${g} (${l.joueur}, données ${l.donnees}) : ${l.epingles} épingles, ${l.usees} usées (sans progrès 300 tics : ${l.useesGeo} par le chemin, ${l.useesVol} à vol d'oiseau) ; ${l.sansProgres30} tics sur ${l.tics} ; ${l.issue}`);
     }
     const r = resumer(nom, lignes);
-    console.log(o.json ? JSON.stringify(r) : `résumé ${nom} : ${r.usees} usées sur ${r.epingles} épingles (${r.useesGeo} par le chemin, ${r.useesVol} à vol d'oiseau) ; ${(100 * r.part).toFixed(1)} % du temps avec une épingle sans progrès depuis 30 s ; ${r.gagnees} gagnées sur ${r.parties}`);
+    console.log(o.json ? JSON.stringify(r) : `résumé ${nom} : ${r.usees} usées sur ${r.epingles} épingles (${r.useesGeo} par le chemin, ${r.useesVol} à vol d'oiseau) ; ${(100 * r.part).toFixed(1)} % du temps avec une épingle sans progrès depuis 30 s ; ${r.gagnees} gagnées sur ${r.parties}${o.causes ? ` ; au corps sans rien tenir : ${r.useesAuCorps} des usées, ${r.auCorps} tics sur ${r.tics} ; ${r.retenues} posées après 300 tics sans progrès, dont ${r.retenuesAuCorps} au corps et ${r.retenuesPoussee} retenues par une Poussée` : ''}`);
   }
 }
