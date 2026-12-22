@@ -12,9 +12,11 @@ import { creerMonde, instantane, empreinteMonde, soumettre } from '../src/logiqu
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
-import { LIBRE } from '../src/logique/intention.js';
+import { LIBRE, appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { pousser } from '../src/logique/poussee.js';
 import { RAISONS, refuser } from '../src/logique/commandes.js';
+import { poserGisement } from '../src/logique/sol.js';
+import { candidatsExpert } from '../src/jeu/automates/expert.js';
 import { chargerLieu, verifierLieu } from '../src/logique/lieux/charger.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerEcrivain, ecrireTrame, validerEvenements } from '../src/logique/trame.js';
@@ -114,6 +116,16 @@ test('S1 § 2.15 : un raid de Carmin joué dont le cœur payeur a 3 S pousse, av
   assert.deepEqual(sans.quantite, [[180, 3]], 'le raid pousse ses 3 S');
   assert.ok(sans.fini > 0);
   assert.deepEqual(avec, sans);
+});
+
+test('S1 § 2.15 : l\'expert ne propose pas une Poussée que la règle refuse — à 3 S, candidate sans la donnée, absente sous 5 S ; à 5 S, candidate', () => {
+  const candidate = (tresor, tresorMinJoueur) => {
+    const s = scene({ tresor, tresorMinJoueur }), g = poserGisement(s.monde, { k: 0, x: 20, y: 5, rayon: 1, quantite: 100, richesse: 1.5, odorat: 6 });
+    s.monde.etat.gisementsReveles[g] |= 1; s.a.etat.jetons[0].etat = LIBRE;
+    const n = appelerEpingle(s.monde, s.a, 20, 5, TYPE_GISEMENT); assert.ok(n > 0);
+    return candidatsExpert(s.monde, 1).some(c => c.commande !== null && c.commande.type === 'pousser' && c.commande.epingle === n);
+  };
+  assert.deepEqual([candidate(3, undefined), candidate(3, 5), candidate(5, 5), candidate(0.5, undefined)], [true, false, true, false]);
 });
 
 test('S1 § 0.4 et § 2.15 : le chargeur lit tresorMinJoueur (un entier de 1 à 40), le pose seulement si le lieu le donne, refuse le reste en le nommant ; 5 S aux quatre lieux de l\'acte I ; sansS1 l\'ôte', () => {
