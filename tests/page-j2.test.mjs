@@ -22,11 +22,15 @@ import { CAMPAGNE, titreLieu, pageDuLieu } from '../src/interface/textes/campagn
 import { LOCUS_FANTOME } from '../src/interface/textes/acte1.js';
 import { profilFin } from '../src/logique/evolution/marques.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 import { creerCamera, redimensionner, poserBoite, paliersDe } from '../src/interface/camera.js';
 
 const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const donnee = f => JSON.parse(readFileSync(new URL(`./donnees/${f}`, import.meta.url), 'utf8'));
 const LIEUX = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lieu(n)]));
+// Refonte (sprint S1, lot S1-1a) : les essais qui rejouent un journal gelé du J2 (j2-campagne-g1.json, j2-detour-g1.json)
+// prennent les données d'avant S1 (LIEUX_GELES) ; forme d'avant : `lieux: LIEUX` et `LIEUX.detour`.
+const LIEUX_GELES = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, sansS1(lieu(n))]));
 const json = o => JSON.parse(JSON.stringify(o));
 const IMAGE = { intervalle: 16.7, rendu: 4 };
 
@@ -94,7 +98,7 @@ test('page : la carte de titre de chaque lieu est tirée de textes/campagne.js (
 
 test('J2-37 (page) : la campagne de graine 1 jouée par la séance — victoire → [Continuer] → lieu suivant, [Rejouer] à la victoire, pioche en pause sans tic, carte « Fin de l\'acte I », [Rejouer l\'acte] à la graine 2', () => {
   const d = donnee('j2-campagne-g1.json');
-  const S = creerSeance({ lieux: LIEUX, graine: 1, campagne: true, titre: true, journal: rang => d.lieux.find(b => b.rang === rang).journal });
+  const S = creerSeance({ lieux: LIEUX_GELES, graine: 1, campagne: true, titre: true, journal: rang => d.lieux.find(b => b.rang === rang).journal });
   for (const b of d.lieux) {
     assert.equal(S.etat(), 'titre'); assert.equal(S.rang(), b.rang); assert.equal(S.carteTitre().titre, titreLieu(b.rang));
     assert.deepEqual(json(S.campagne().porte), b.porte, `${b.lieu} : l'état porté à l'entrée`);
@@ -104,7 +108,7 @@ test('J2-37 (page) : la campagne de graine 1 jouée par la séance — victoire 
     if (b.rang === 0) {
       // [Rejouer] à la victoire : le même lieu, la même empreinte au tic 0, sans essai compté
       assert.equal(carte.genre, 'lieu'); assert.equal(carte.victoire, true); assert.deepEqual(carte.boutons, ['continuer', 'rejouer']);
-      const temoin = creerPartie(LIEUX.eveil, { graine: graineDuLieu(1, 0) });
+      const temoin = creerPartie(LIEUX_GELES.eveil, { graine: graineDuLieu(1, 0) });
       S.rejouer();
       assert.equal(S.etat(), 'jeu'); assert.equal(S.campagne().essais, 0); assert.equal(S.rang(), 0);
       avancerPartie(temoin, 1); avancerPartie(S.partie(), 1);
@@ -229,12 +233,12 @@ test('page : pause de la pioche — aucun tic, le fantôme de carte reçoit le b
 // entrée au Détour, Éveil gagné par le journal de la campagne de graine 1.)
 test('page : le bloc de campagne de la séance se relit (rang, graine, essais, état porté)', () => {
   const d = donnee('j2-campagne-g1.json');
-  const S = creerSeance({ lieux: LIEUX, graine: 1, campagne: true, journal: rang => d.lieux.find(b => b.rang === rang).journal });
+  const S = creerSeance({ lieux: LIEUX_GELES, graine: 1, campagne: true, journal: rang => d.lieux.find(b => b.rang === rang).journal });
   jouer(S); S.continuer();
   assert.equal(S.rang(), 1);
   const b = S.bloc();
   assert.equal(b.length, TAILLE_BLOC_CAMPAGNE);
-  const R = creerSeance({ lieux: LIEUX, bloc: b });
+  const R = creerSeance({ lieux: LIEUX_GELES, bloc: b });
   assert.deepEqual(
     (({ rang, graine, essais, porte }) => json({ rang, graine, essais, porte }))(R.campagne()),
     (({ rang, graine, essais, porte }) => json({ rang, graine, essais, porte }))(S.campagne()));
@@ -257,7 +261,7 @@ test('page : window.__v2.fantome, pioche, campagne, observer (§ 3.9), en lectur
 
 test('page : le conseil du Scripté (le robot le traduit en gestes) rend les décisions que le Scripté a jouées au journal', () => {
   const d = donnee('j2-detour-g1.json');
-  const P = creerPartie(LIEUX.detour, { graine: 1, journal: d.journal }), lecteur = creerLecteur(), C = creerConseil('detour');
+  const P = creerPartie(LIEUX_GELES.detour, { graine: 1, journal: d.journal }), lecteur = creerLecteur(), C = creerConseil('detour');
   let vues = 0;
   for (let tic = 0; tic < 1500; tic++) {
     avancerPartie(P, 1);

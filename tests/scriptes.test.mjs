@@ -391,6 +391,47 @@ test('décision 72 du J3, Scripté de Premier contact, étape 4 bis (c) : sans j
   for (const tic of [3119, 3719]) assert.deepEqual(decider(politiqueContact, m2, { tic, ...scene, epingles: [{ numero: 8, x: 20, y: 30, type: 2 }], jetons: { libres: 0 } }), [], `tic ${tic}`);
 });
 
+// Sprint S1, lot S1-1a (docs/v2/s1/SPEC.md § 2.4 et S1-12) : sous l'usure, une épingle peut partir sans être atteinte. Les
+// Appels que le Scripté ne posait qu'une fois (2 bis, la bouche ; 5, le cœur d'Azur) se rejouent quand leur épingle, vue,
+// a disparu sans que sa cellule soit au joueur. Sans cette étape, les graines 3 et 5 se perdent au temps sous les données de
+// S1 (13 victoires sur 15). Mutations : le rejeu ôté ; l'épingle atteinte rejouée aussi.
+test('S1-12, Scripté de Premier contact, étape 5 bis : l\'Appel de la bouche et celui du cœur d\'Azur, leur épingle vue puis usée (partie, la cellule pas au joueur), se rejouent ; pas s\'ils sont atteints, pas tant que l\'épingle est là, pas si elle n\'a jamais été vue', () => {
+  const breche = { x0: 33, y0: 29, x1: 37, y1: 31 }, bouche = appel(32, 30, 'etendue'), LOIN_DU_CORPS = disque(20, 40, 2);
+  const neuve = () => { const m = creerMemoireContact({ coeurAzur: COEUR_A, breche }); decider(politiqueContact, m, { tic: 0, taches: TACHES }); return m; };
+  const scene = { proprio: proprio(LOIN_DU_CORPS, AZUR), jetons: { libres: 1 } }, ep = [{ numero: 7, x: 32, y: 30, type: 2 }];
+  // la bouche : posée au tic 2 459, vue, puis usée : rejouée une fois
+  const m = neuve();
+  assert.deepEqual(decider(politiqueContact, m, { tic: 2459, ...scene }), [bouche]);
+  assert.deepEqual(decider(politiqueContact, m, { tic: 2519, ...scene, epingles: ep }), [], 'l\'épingle est là : rien');
+  assert.deepEqual(decider(politiqueContact, m, { tic: 2819, ...scene }), [bouche], 'usée : rejouée');
+  assert.deepEqual(decider(politiqueContact, m, { tic: 2879, ...scene }), [], 'la neuve pas encore vue : rien');
+  // atteinte : la cellule est au joueur, puis perdue ensuite : jamais rejouée
+  const m2 = neuve();
+  decider(politiqueContact, m2, { tic: 2459, ...scene });
+  decider(politiqueContact, m2, { tic: 2519, ...scene, epingles: ep });
+  const prise = { proprio: proprio([...LOIN_DU_CORPS, [32, 30]], AZUR), jetons: { libres: 1 } };
+  assert.ok(!decider(politiqueContact, m2, { tic: 2819, ...prise }).some(c => c.x === 32 && c.y === 30), 'atteinte : pas rejouée');
+  assert.ok(!decider(politiqueContact, m2, { tic: 2879, ...scene }).some(c => c.x === 32 && c.y === 30), 'jugée une fois');
+  // la brèche coupée : la bouche ne se rejoue plus
+  const m3 = neuve();
+  decider(politiqueContact, m3, { tic: 2459, ...scene });
+  decider(politiqueContact, m3, { tic: 2519, ...scene, epingles: ep });
+  m3.coupeBreche = true; m3.entree = true;
+  assert.deepEqual(decider(politiqueContact, m3, { tic: 2819, ...scene }), [], 'brèche coupée');
+  // le cœur d'Azur : le pont tombé, l'Appel d'entrée usé se rejoue de même
+  const m4 = neuve(); m4.approche = true; m4.coupeBreche = true;
+  const e = decider(politiqueContact, m4, { tic: 2459, ...scene });
+  assert.equal(e.length, 1); assert.equal(e[0].type, 'appeler'); assert.ok(m4.entree);
+  const epE = [{ numero: 9, x: e[0].x, y: e[0].y, type: 2 }];
+  assert.deepEqual(decider(politiqueContact, m4, { tic: 2519, ...scene, epingles: epE }), []);
+  assert.deepEqual(decider(politiqueContact, m4, { tic: 2819, ...scene }), e, 'usée : rejouée');
+});
+
+test('S1-12, J2-38 : sous les données de S1 (usure 300), le Scripté de Premier contact gagne la graine 3 (perdue au temps sans l\'étape 5 bis)', () => {
+  const r = jouerScripte('contact', { graine: 3 });
+  assert.equal(r.issue.etat, 'gagne', `cause ${r.issue.cause}, tic ${r.issue.tic}`);
+});
+
 test('décision 86 (c), Scripté de Premier contact, étape 2 : un Appel de F2 n\'est pas refait moins de 600 tics après le précédent (dans ce délai, le gisement révélé le plus riche hors F2) ; un jeton libre est servi même sans atteinte', () => {
   const m = creerMemoireContact({ coeurAzur: COEUR_A });
   decider(politiqueContact, m, { tic: 0, taches: TACHES });

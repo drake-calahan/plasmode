@@ -166,7 +166,9 @@ test('Décision 144 (d) : la campagne passe de La lampe à Carmin dès qu\'il es
   const d = JSON.parse(readFileSync(new URL('./donnees/j2-campagne-g1.json', import.meta.url), 'utf8'));
   const lampe = d.lieux.find(b => b.rang === LIEUX_ACTE_I.length - 1);
   assert.equal(lampe.lieu, 'lampe');
-  const TOUS = { ...LIEUX, carmin: lire('carmin') };
+  // (refonte du lot S1-1a : le journal gelé se joue sur les données d'avant S1 ; forme d'avant : `{ ...LIEUX, carmin: … }`)
+  const { sansS1 } = await import('../tools/moteurs/lieux-s1.js');
+  const TOUS = { ...LIEUX, lampe: sansS1(LIEUX.lampe), carmin: lire('carmin') };
   // l'entrée de La lampe dans la campagne de graine 1 : un bloc du J2 au rang 3, l'état porté du journal de la campagne
   const bloc3 = new Uint8Array(TAILLE_BLOC_CAMPAGNE);
   C.ecrireBlocCampagne({ rang: lampe.rang, graine: 1, essais: 0, porte: lampe.porte }, new DataView(bloc3.buffer), 0);

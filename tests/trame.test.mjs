@@ -152,6 +152,18 @@ function comparer(v, monde) {
   vis.sort((p, q) => p.cle - q.cle);
   const rang = new Uint8Array(N);
   for (let r = Math.min(vis.length, 64) - 1; r >= 0; r--) { const { b } = vis[r]; for (let a = 0; a < Pi[b + P_N]; a++) rang[Ce[Pi[b + P_DEB] + a]] = r + 1; }
+  // refondu au lot S1-1a (sprint S1) : sous les données de S1, la partie d'Éveil de cet essai a dès le tic 541 un Pont dont la
+  // puce tombe sur le Tronc ; sa cellule porte alors le rang du Pont (décision 91 a du J2, structures/selection.js : « la puce
+  // de chaque structure porte son rang au champ 4, même couverte par une structure d'avant »), règle que le modèle de l'essai
+  // n'avait pas, la partie d'avant S1 n'ayant aucune puce couverte à ces tics. Forme d'avant : le rang de la première
+  // structure qui couvre la cellule, seul.
+  for (let r = Math.min(vis.length, 64) - 1; r >= 0; r--) {
+    const { b } = vis[r], deb = Pi[b + P_DEB], n = Pi[b + P_N];
+    let sx = 0, sy = 0, puce = -1, bd = Infinity;
+    for (let a = 0; a < n; a++) { sx += Ce[deb + a] % W; sy += (Ce[deb + a] / W) | 0; }
+    for (let a = 0; a < n; a++) { const i = Ce[deb + a], d = (n * (i % W) - sx) ** 2 + (n * ((i / W) | 0) - sy) ** 2; if (d < bd || (d === bd && i < puce)) { bd = d; puce = i; } }
+    if (puce >= 0) rang[puce] = r + 1;
+  }
   assert.deepEqual(Array.from(v.structure), Array.from(rang), 'rangs des structures par cellule');
   for (let r = 0; r < 64; r++) {
     const s = vis[r];
