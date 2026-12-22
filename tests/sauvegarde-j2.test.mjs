@@ -22,6 +22,7 @@ import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I, 
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
 import { creerStockage, supportMemoire } from '../src/jeu/stockage.js';
 import { hache, empreinte } from '../src/logique/alea.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lire = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
 const LIEUX = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lire(`../src/logique/lieux/${n}.json`)]));
@@ -294,12 +295,16 @@ test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700
 // Refondu au lot R5 du jalon 3 (décision 101 e : etatJ2.prise par paire, l'état creux passe à la version 5) ; la forme
 // d'avant : « l'état creux est de version 4 (3 avant l'acte II) … assert.equal(VERSION_CREUX, 4) … getUint32(4, true), 4,
 // 'versionEtat 4 à l'en-tête' ».
-test('J2-46 : l\'état creux est de version 5 (4 avant la prise par paire, 3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
-  assert.equal(VERSION_CREUX, 5);
+// Refondu au lot S1-1a du sprint S1 (docs/v2/s1/SPEC.md § 2 : epingleDabord, tenuesEpingles, sansProgres… entrent dans
+// l'état creux, version 6 ; les versions 1 à 5 se relisent) ; la forme d'avant : « l'état creux est de version 5 (4 avant
+// la prise par paire, 3 avant l'acte II) … assert.equal(VERSION_CREUX, 5) … getUint32(4, true), 5, 'versionEtat 5 à
+// l'en-tête' ». La propriété éprouvée (sK gardé tel quel, l'empreinte ne le lit pas) est inchangée.
+test('J2-46 : l\'état creux est de version 6 (5 avant le sprint S1, 4 avant la prise par paire, 3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
+  assert.equal(VERSION_CREUX, 6);
   const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
   avancerPartie(P, 2700, { auDela: true });
   const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 5, 'versionEtat 5 à l\'en-tête');
+  assert.equal(new DataView(tampon).getUint32(4, true), 6, 'versionEtat 6 à l\'en-tête');
   const R = restaurerPartie(LIEUX.contact, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 2700) });
   const a = mondeDe(P).travail.sK, b = mondeDe(R).travail.sK;
   assert.equal(b.length, a.length);
@@ -391,4 +396,28 @@ test('décision 101 (e) : un état de version 4, où la prise est un seul nombre
   assert.equal(empreintePartie(R), e, 'même empreinte que la partie d\'où vient l\'état');
   avancerPartie(P, 300, { auDela: true }); avancerPartie(R, 300, { auDela: true });
   assert.equal(empreintePartie(R), empreintePartie(P), '300 tics plus loin');
+});
+
+// Sprint S1, lot S1-1a (docs/v2/s1/SPEC.md § 2.1 à § 2.4) : les champs d'organisme du service des épingles entrent dans
+// l'état creux, dont les tableaux sont rangés sans leur nom : la version passe à 6 et un état de version 5 se relit sans
+// eux, à leur valeur de chargement. Et la sauvegarde fait foi (décision 76 h) : l'Éveil d'avant S1, relu sous eveil.json
+// d'aujourd'hui, garde la règle « max », sans usure ni jeton de plus, et finit comme il aurait fini. L'état est figé par
+// tools/figer-sauvegarde-j3-v5.mjs avec le code de 54d09c8.
+test('S1-13 : un état de version 5 (Éveil, tic 500, tests/donnees/sauvegarde-j3-eveil-v5.plsm) se relit, garde la règle « max » et rend la partie 600 tics plus loin', () => {
+  const brut = readFileSync(new URL('./donnees/sauvegarde-j3-eveil-v5.plsm', import.meta.url));
+  const r = decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });
+  assert.equal(new DataView(r.etat).getUint32(4, true), 5, 'versionEtat 5');
+  assert.deepEqual({ nom: r.nom, tic: r.tic }, { nom: 'eveil', tic: 500 });
+  const d = lire('./donnees/j1-01-g1.json'), avant = sansS1(LIEUX.eveil);
+  const R = restaurerPartie(LIEUX.eveil, r.etat, { queue: d.journal.filter(e => e.tic >= 500) }), org = mondeDe(R).organismes[1];
+  assert.equal(empreintePartie(R), 763049773, 'l\'empreinte écrite par l\'outil au tic 500');
+  assert.deepEqual([org.epingleDabord.length, org.epingleDabord[0]], [1, 0], 'd\'abord : aucune');
+  assert.deepEqual([...org.tenuesEpingles, ...org.sansProgres], Array(12).fill(0), 'tenues et compteurs à leur valeur de chargement');
+  assert.equal(mondeDe(R).etatJ2.lieu.service, undefined, 'la règle « max » de la sauvegarde');
+  assert.equal(org.etat.jetons.length, 2);
+  const Q = creerPartie(avant, { graine: d.graine, journal: d.journal });
+  avancerPartie(Q, 500, { auDela: true });
+  assert.equal(empreintePartie(Q), 763049773, 'la partie du journal au tic 500, sur l\'Éveil sans les données de S1');
+  avancerPartie(R, 600, { auDela: true }); avancerPartie(Q, 600, { auDela: true });
+  assert.equal(empreintePartie(R), empreintePartie(Q), '600 tics plus loin');
 });

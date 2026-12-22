@@ -132,9 +132,11 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   // 'versionEtat 2') ». Refondu au lot C1 du jalon 3 (J3-02 : les champs de l'acte II, typeTissu et mtEcart, entrent dans
   // l'état creux, qui passe à la version 4) ; la forme d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 3,
   // 'versionEtat 3') ». Refondu au lot R5 du jalon 3 (décision 101 e : etatJ2.prise par paire, version 5) ; la forme
-  // d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4') ».
+  // d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4') ». Refondu au lot S1-1a du sprint S1
+  // (champs du service des épingles, version 6) ; la forme d'avant : « assert.equal(new DataView(tampon).getUint32(4,
+  // true), 5, 'versionEtat 5') ».
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 5, 'versionEtat 5');
+  assert.equal(new DataView(tampon).getUint32(4, true), 6, 'versionEtat 6');
   const R = restaurerPartie(eveil(), tampon.slice(0, nb));
   assert.equal(empreintePartie(R), empreintePartie(P));
 });
