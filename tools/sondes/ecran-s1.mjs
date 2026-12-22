@@ -30,7 +30,7 @@ import { jouerScripte, SCRIPTES, lireLieu } from '../automates/scriptes.mjs';
 /** Les mots interdits du critère S1-07, chacun avec le nom du cahier. */
 export const INTERDITS = Object.freeze([
   ['Fin datée', /Fin datée/], ['Vigilance n/m', /Vigilance \d+\/\d+/], ['lysat', /lysat/i], ['ronde sans « sur 4 »', /\brondes?\b(?! \d sur 4)/i],
-  ['Voracité', /Voracité/], ['U −', /\bU [−-]/], ['addition sans mots', /^[+−±] ?\d+( [+−±·] ?\d+)+$/],
+  ['Voracité', /Voracité/], ['U −', /\bU [−-]/], ['addition sans mots', /^[+−±] ?\d+( (= )?[+−±] ?\d+)+$/],
 ]);
 /** Le délai du critère S1-03, en tics. */
 export const DELAI = 10;
@@ -85,15 +85,20 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
     const menace = m.menace, ici = t => R.ruptures.some(c => c.t0 >= t - DELAI);
 
     // S1-07
-    textesDe(m, prendre); textesDe(R, prendre); textesDe(dites, prendre); if (ligne) prendre(ligne.texte); if (bulle) textesDe(bulle, prendre);
+    // l'addition du bandeau n'est pas rendue quand le panneau Économie la dit (paysage)
+    const cachee = d.panneaux && !d.portrait ? m.bandeau.addition : null;
+    if (cachee !== null) m.bandeau.addition = '';
+    textesDe(m, prendre); if (cachee !== null) m.bandeau.addition = cachee;
+    textesDe(R, prendre); textesDe(dites, prendre); if (ligne) prendre(ligne.texte); if (bulle) textesDe(bulle, prendre);
     if (tic % feuilles === feuilles - 1) for (const f of feuillesDe(vue)) textesDe(feuilleDe(vue, f, { notions, actes, u1: true }), prendre);
 
     // S1-06
     if (lieuEcran.objectif && tic % 60 === 59) {
       const E = m.bandeau.economie, G = vue.budget, p = Math.floor(G[F.BP_STOCK_P]), q = lieuEcran.objectif.quantite, S = releve.stock;
       S.pouls++;
-      if (E.stockP === `P stocké ${p}` && (m.bandeau.panneau.etape === `Manque ${q - p} P` || (p >= q && m.bandeau.panneau.etape === 'Stock tenu'))) S.egaux++;
-      if (G[F.BP_POURRI_P] > 0) { S.pertes++; if (E.pourri !== null) S.pertesDites++; }
+      const dit = d.portrait ? m.bandeau.acte2.stock : null;
+      if ((dit !== null ? dit.texte : E.stockP) === `P stocké ${p}` && (m.bandeau.panneau.etape === `Manque ${q - p} P` || (p >= q && m.bandeau.panneau.etape === 'Stock tenu'))) S.egaux++;
+      if (G[F.BP_POURRI_P] > 0) { S.pertes++; if ((dit !== null ? dit.pourri : E.pourri) !== null) S.pertesDites++; }
     }
 
     courante = {

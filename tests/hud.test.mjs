@@ -84,7 +84,8 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   assert.equal(b.decompte, null);
   assert.deepEqual(b.objectif, ['Flocons tenus 1/3', 'hors le premier · 7:55']);
   assert.equal(b.alterne, null);
-  assert.equal(bandeau(vueDe(base), 0, { portrait: true }).addition, '+ 74 − 72 = + 2');
+  // (refondu au lot S1-1d, S1-07 : « une addition sans mots » ; avant : '+ 74 − 72 = + 2')
+  assert.equal(bandeau(vueDe(base), 0, { portrait: true }).addition, 'Revenu + 74\nDépensé − 72');
   // avant la fin du premier pouls (tic 59), la trame porte un bilan tout nul : pas d'addition « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   // (banc, ctr-d-02-depart), mais l'attente du premier pouls et son décompte
   const zero = { S: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0, arrondi: 0, ecart: 0 } };

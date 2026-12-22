@@ -16,6 +16,10 @@ for (const lieu of LIEUX) test(`S1-07 : ${lieu}, graine 1, aucun mot du code dan
   assert.deepEqual(r.interdits, []);
 });
 
+test('S1-07 : en portrait (369 × 905), Le détour et Carmin, 1 500 tics : aucun mot du code, aucune addition sans mots', () => {
+  for (const lieu of ['detour', 'carmin']) assert.deepEqual(jouerEcran(lieu, { largeur: 369, hauteur: 905, duree: 1500 }).interdits, [], lieu);
+});
+
 test('S1-06 : Carmin, graine 1, à chaque fin de pouls (120, plus que les 100 trames du cahier) : bandeau = panneau = champ 49, la perte affichée ; la carte de fin dit la même valeur', () => {
   const S = de('carmin').stock;
   assert.ok(S.pouls >= 100, String(S.pouls));
@@ -43,7 +47,7 @@ test('S1-07 : la sonde prend chaque mot interdit, là où il est, et laisse « r
   textesDe({ genre: 'lysat', a: ['un', { b: 'deux', nom: 'trois' }] }, t => vus.push(t));
   assert.deepEqual(vus, ['un', 'deux'], 'les codes ne sont pas des textes');
   assert.deepEqual(prises('Fin datée'), ['Fin datée']); assert.deepEqual(prises('Vigilance 8/6'), ['Vigilance n/m']);
-  assert.deepEqual(prises('+ 15 − 14 − 0 − 2'), ['addition sans mots']); assert.deepEqual(prises('Gains de la ronde'), ['ronde sans « sur 4 »']);
+  assert.deepEqual(prises('+ 15 − 14 − 0 − 2'), ['addition sans mots']); assert.deepEqual(prises('+ 28 − 24 = + 4'), ['addition sans mots']); assert.deepEqual(prises('Gains de la ronde'), ['ronde sans « sur 4 »']);
   assert.deepEqual(prises('U −15,4 · prix 15,6'), ['U −']); assert.deepEqual(prises('Examen à 12:00 (ronde 4 sur 4)'), []);
 });
 

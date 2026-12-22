@@ -11,6 +11,7 @@ import * as T from '../src/interface/textes/ressenti.js';
 import * as T1 from '../src/interface/textes/acte1.js';
 import * as T3 from '../src/interface/textes/fins.js';
 import * as T2 from '../src/interface/textes/acte2.js';
+import * as H from '../src/interface/hud.js';
 import { creerHud, modeleHud, disposition, marqueurMenace, panneauPouls, feuilleDe } from '../src/interface/hud.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerCarnetActe1, avecAnnonces } from '../src/interface/carnet.js';
@@ -30,6 +31,7 @@ import { lireLieu } from './aides/s1.mjs';
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)], AZUR = [...segment(72, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
 const EPINGLES = [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 30, y: 60, t0: 160 }];
 const L = 104;
+const placeLigneLibre = (...a) => H.placeLigneLibre(...a);
 // une ligne du champ 50 : ordre, dabord, servie, tenues, sans progrès ; le seuil et le reste
 const ordre = ({ o = 2, dabord = 0, servie = 0, tenues = 0, sans = 0, seuil = 1, reste = -1 } = {}) => {
   const l = new Array(OR_LARGEUR).fill(-1);
@@ -510,4 +512,41 @@ test('S1-06 : 99,7 P ne se lit ni « 100 » ni « Stock tenu » : le bandeau et 
 test('S1 § 3.5 : la Vigilance en portrait tient en deux lignes de dix signes', () => {
   const lignes = t => t.split(' ').reduce((l, mot) => { const d = l[l.length - 1]; if (d !== undefined && `${d} ${mot}`.length <= 10) l[l.length - 1] = `${d} ${mot}`; else l.push(mot); return l; }, []);
   for (const v of [0, 8, 12]) { const l = lignes(T1.vigilanceCourte(v)); assert.ok(l.length <= 2 && l.every(x => x.length <= 10), l.join(' / ')); }
+});
+
+// (vu aux captures de verifier-ecran --fenetre, Carmin, 369 × 905) le portrait montrait « 0 P », le trésor, et jamais le P stocké
+test('S1-06 : en portrait aussi, le P stocké et la perte du pouls, sous les étages, sans couvrir ni puce, ni icône, ni panneau ; le trésor de P s\'y tait', () => {
+  const m = enCarmin({}, 369, 905), a = m.bandeau.acte2, s = a.stock, d = disposition(369, 905, { j2: true, u1: true, portraitU1: true });
+  assert.deepEqual([s.texte, s.pourri], ['P stocké 58', '− 6 P pourris']);
+  assert.deepEqual(a.jauges.map(j => j.lettre), ['S']);
+  const q = s.place, coupe = r => q.x < r.x + r.l && q.x + q.l > r.x && q.y < r.y + r.h && q.y + q.h > r.y;
+  assert.ok(q.x >= 0 && q.x + q.l <= 369 && q.l >= 200, JSON.stringify(q));
+  for (const r of [d.places.objectif, d.places.menace, d.places.tresor, a.icones.place, ...a.puces.map(p => p.place)]) assert.ok(!coupe(r), JSON.stringify([q, r]));
+  assert.equal(enCarmin().bandeau.acte2.stock, null, 'en paysage, le panneau Économie le dit');
+  const doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true } }); hud.disposer(369, 905, { u1: true, portraitU1: true }); hud.image(m);
+  assert.equal(role(hud.racine, 'stock-portrait').textContent, 'P stocké 58− 6 P pourris');
+});
+
+test('S1 § 3.5 : la ligne du carnet ne couvre ni une épingle, ni une croix : elle monte, sans bouger ensuite tant qu\'elle ne couvre rien ; sans rien dessous, elle garde sa place', () => {
+  for (const [l, h] of [[1400, 966], [823, 707], [369, 905]]) {
+    const d = disposition(l, h, { j2: true, u1: true, portraitU1: true }), p = d.places.carnet, c = creerCamera({ largeur: 104, hauteur: 104, j2: true });
+    redimensionner(c, l, h); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+    // la cellule sous le milieu de la ligne
+    const x = Math.floor(c.cx + (p.x + p.l / 2 - c.largeurEcran / 2) / c.echelle), y = Math.floor(c.cy + (p.y + p.h / 2 - c.hauteurEcran / 2) / c.echelle);
+    const v = lire({ epingles: [{ numero: 3, x, y, t0: 100 }] }), vide = lire({ epingles: [] }), ligne = { id: 'a' }, q = {}, e = versEcran(c, x + 0.5, y + 0.5);
+    placeLigneLibre(d, vide, c, [], null, ligne, q); assert.deepEqual([q.x, q.y, q.l, q.h], [p.x, p.y, p.l, p.h], `${l}`);
+    const couvre = r => e.x > r.x && e.x < r.x + r.l && e.y > r.y && e.y < r.y + r.h;
+    assert.ok(couvre(p), 'l\'épingle est sous la place d\'avant');
+    placeLigneLibre(d, v, c, [], null, ligne, q); assert.ok(!couvre(q) && q.y < p.y && q.y >= 0, `${l} × ${h} : ${JSON.stringify(q)}`);
+    const y1 = q.y; placeLigneLibre(d, vide, c, [], null, ligne, q); assert.equal(q.y, y1, 'elle ne redescend pas sous la même ligne');
+    placeLigneLibre(d, vide, c, [], null, { id: 'b' }, q); assert.equal(q.y, p.y, 'une autre ligne reprend la place');
+    placeLigneLibre(d, vide, c, [{ x, y }], null, { id: 'c' }, q); assert.ok(!couvre(q), 'une croix aussi');
+  }
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /placeLigneLibre\(/, 'la page l\'appelle');
+});
+
+test('S1-02 : deux sites presque au même endroit (Le dédale, 1400) : deux glyphes, une seule étiquette, celle du plus mûr', () => {
+  const site = (x, y, mat, etat) => { const l = new Array(16).fill(0); l[0] = 4; l[F.SG_TYPE] = 3; l[F.SG_X] = x; l[F.SG_Y] = y; l[F.SG_MATURITE] = mat; l[F.SG_ETAT] = etat; return l; };
+  const r = suite({ j3: { sitesOrgane: [site(60, 52, 0, F.ETATS_SITE.germe), site(61, 53, 10, F.ETATS_SITE.mur), site(50, 52, 4, F.ETATS_SITE.germe)] } });
+  assert.deepEqual(r.modele.sites.map(s => [s.x, s.texte]), [[60, null], [61, 'mûr'], [50, '4 sur 10']]);
 });
