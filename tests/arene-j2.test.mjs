@@ -346,7 +346,10 @@ test('agregerJ2 sur les relevés de la nuit 1 (docs/v2/j2/batteries/n1-*) : les 
   // Poussée, F3 non tenu à 3 600 ; complet, F3 tenu à chaque évaluation de [3 600, 3 719] ; leurs deux lectures publiées
   // de la décision 87 ; Calme, F3 non tenu dans [5 400, 5 519] ; Calme, perd, publiée), soit 3 lignes qui échouaient et 3
   // publiées sans seuil ; restent le premier coeurRepu et la victoire du complet. Forme d'avant 66 : [7, 4, 3].
-  assert.deepEqual([j41.filter(x => x.passe === true).length, j41.filter(x => x.passe === false).length, j41.filter(x => x.passe === undefined).length], [7, 1, 0]);
+  // Refondu au lot S1-1b (décision 151 e) : la ligne neuve du Scripté sans coupe, que ces relevés ne portent pas (non comptée :
+  // échoue, 0 partie). Ancienne forme : [7, 1, 0].
+  assert.deepEqual([j41.filter(x => x.passe === true).length, j41.filter(x => x.passe === false).length, j41.filter(x => x.passe === undefined).length], [7, 2, 0]);
+  assert.equal(a['J2-41'].lignes['contact Trancher : Scripte sans coupe, merci au moins 5 % plus tard que le complet ou defaite (16/20)'].n, 0);
   assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(l => { const x = a['J2-32'].lieux[l]; return [x.novice.victoires, x.novice.parties, x.novice.d13.decision, x.expert.victoires, x.expert.parties, x.expert.d13.decision]; }),
     [[138, 240, 'passe', 72, 100, 'echoue'], [117, 240, 'echoue', 42, 100, 'echoue'], [203, 240, 'echoue', 218, 240, 'passe'], [200, 240, 'echoue', 74, 100, 'echoue']]);
   assert.deepEqual(Object.fromEntries(Object.entries(a['J2-33'].notions).map(([n, x]) => [n, [x.prive.defaites, x.prive.parties, x.prive.d13.decision === 'passe' && x.avec.d13.decision === 'passe']])),
@@ -446,7 +449,7 @@ test('J2-41 (S1-1b, 151 e) : la ligne du Scripté sans coupe, bornes de 5 % et d
   const lignes = f => {
     const L = [];
     for (const g of graines(1, 20)) {
-      L.push({ ...fixee('J2-38', 'contact', 'scripte', g, 3040), ticMerci: 3000 });
+      L.push({ ...fixee('J2-38', 'contact', 'scripte', g, 3040), chronique: { coeurAMerci: 3000 } });
       const t = f(g);
       if (t !== undefined) L.push({ ...fixee('J2-41', 'contact', 'scripteSansCoupe', g, t === null ? null : t + 40), ticMerci: t });
     }
