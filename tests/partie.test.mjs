@@ -62,7 +62,8 @@ test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tam
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(t.buffer.byteLength - (15 * 104 * 104 + 3612), 695220, 'les champs du J2 : 63·N + 13 812 octets'); »
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(t.buffer.byteLength - (15 * 104 * 104 + 3612), 695228, 'les champs du J2 : 63·N + 13 820 octets'); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(t.buffer.byteLength - (15 * 104 * 104 + 3628), 695228, 'les champs du J2 : 63·N + 13 820 octets'); »
-  assert.equal(t.buffer.byteLength - (15 * 104 * 104 + 4036), 695228, 'les champs du J2 : 63·N + 13 820 octets');
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 3.1 : les champs 48 et 49 suivent le champ 50, 224 octets de plus) ; forme d'avant : « assert.equal(t.buffer.byteLength - (15 * 104 * 104 + 4036), 695228, 'les champs du J2 : 63·N + 13 820 octets'); »
+  assert.equal(t.buffer.byteLength - (15 * 104 * 104 + 4260), 695228, 'les champs du J2 : 63·N + 13 820 octets');
   assert.equal(prendreTrame(P), null, 'la même trame ne se prend pas deux fois');
   rendreTrame(P, t.buffer);
   assert.throws(() => rendreTrame(P, t.buffer), RangeError);
