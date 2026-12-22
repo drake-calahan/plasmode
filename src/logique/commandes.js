@@ -20,6 +20,8 @@ import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
 import { distanceDansCorps } from './coeur.js';
+import { causeMort } from './rupture.js';
+import { CAUSES_RUPTURE } from './trame-format.js';
 import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
 import { fusionner, noterMorsure } from './fusion.js';
 
@@ -254,7 +256,9 @@ function couper(monde, c) {
   const { x0, y0, x1, y1 } = c;
   if (!(pointValide(monde, x0, y0) && pointValide(monde, x1, y1))) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
   const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
+  causeMort(monde, CAUSES_RUPTURE.coupe);   // (sprint S1, § 2.16 : la cause d'une rupture ; rupture.js)
   const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 1, tStar);
+  causeMort(monde, 0);
   publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1, partiel });
   // la cicatrice de toute coupe (cahier du jalon 2, § 3.10.3 ; coupe.js)
   cicatriser(monde, cellules);

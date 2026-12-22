@@ -369,6 +369,9 @@ export const EVENEMENTS = Object.freeze({
   // J3 : décision 68 (a) du cahier du jalon 3, la succession d'un cœur provisoire (décision 63 e) ; les codes 38 à 58 sont
   // ceux de l'acte II (§ 3.2), donnés par leurs lots
   coeurSuccede: 59,
+  // sprint S1, § 2.16 (rupture.js) : la mort d'une cellule du joueur sépare une partie de son corps de son cœur ; a1
+  // l'organisme (toujours 1), a2 la cellule morte (y·L + x), a3 la cause (CAUSES_RUPTURE)
+  rupture: 61,
   // lot C2 : la colonie vidée (39 : a1 le numéro du gisement dans le lieu, a2 le nutriment)
   lysat: 39,
   // lot C2, décision 73 (f) : un changement de type qui attend depuis plus de 20 pouls (38 : a1 la cellule, a2 le type
@@ -473,6 +476,11 @@ export const CAUSES_JETON = Object.freeze({ aucune: 0, poussee: 1, coupeEtranger
 /** sortAnnonce : l'acte (a2). */
 export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */
+/**
+ * Causes d'une rupture (événement 61, a3 ; docs/v2/s1/SPEC.md, § 2.16) ; 0 : une mort que cette table ne nomme pas (lampe,
+ * Phage, branche rendue par le joueur). La mort d'un cœur l'emporte sur ce qui l'a tué.
+ */
+export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6 });
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */
 // (lot R7 : tribut 7, l'Humeur gagnée par un Tribut ; pacteRompu 8, la rupture d'un Pacte ; Choix du lot)
@@ -501,6 +509,7 @@ const CODES = Object.freeze({
   typesEpingle: TYPES_EPINGLE, classesTache: CLASSES_TACHE, classesTroncon: CLASSES_TRONCON, causesPerte: CAUSES_PERTE,
   causesDeplacement: CAUSES_DEPLACEMENT, objectifs: OBJECTIFS, typesStructure: TYPES_STRUCTURE,
   genresIntention: GENRES_INTENTION, categoriesMarque: CATEGORIES_MARQUE, causesJeton: CAUSES_JETON, actesSort: ACTES_SORT,
+  causesRupture: CAUSES_RUPTURE,
   genresAnnonce: GENRES_ANNONCE, causesHumeur: CAUSES_HUMEUR,
 });
 

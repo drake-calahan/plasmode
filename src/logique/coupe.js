@@ -12,6 +12,8 @@ import { changerHumeur, HUMEUR } from './humeur.js';
 import { refuser } from './commandes.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { rompreSiPacte } from './troc.js';
+import { causeMort } from './rupture.js';
+import { CAUSES_RUPTURE } from './trame-format.js';
 
 /**
  * Projection sur le segment (x0, y0)–(x1, y1) de la cellule i (L : largeur de la maille), bornée à [0, 1], et carré de sa
@@ -279,7 +281,9 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
     // (décision 45 : le S des cellules qu'une coupe du joueur ôte à une rivale, ses détritus, compte à la prise de la
     // rivale, § 3.10.6)
     const d0 = cib.etat.cumul.detritus[0];
+    causeMort(monde, CAUSES_RUPTURE.coupeEtrangere);   // (sprint S1, § 2.16 : la cause d'une rupture du joueur)
     cellules = couperSegment(monde, cib, x0, y0, x1, y1, cib.P.rayonCoupe, 1, tStar);
+    causeMort(monde, 0);
     // (décision 101 e du J3, lot R5 : à l'indice de qui coupe, joueur ou rivale ; forme d'avant : « if (org.joueur &&
     // !cib.joueur) cib.etatJ2.prise += … », le joueur seul)
     if (!cib.joueur) cib.etatJ2.prise[o] += cib.etat.cumul.detritus[0] - d0;

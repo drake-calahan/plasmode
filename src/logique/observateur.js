@@ -25,6 +25,8 @@
 
 import { champ, publier, retirer } from './monde.js';
 import { cicatriser, COUPE } from './coupe.js';
+import { causeMort } from './rupture.js';
+import { CAUSES_RUPTURE } from './trame-format.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { TYPES, T_PONT, T_TRONC } from './structures/types.js';
 import { SEL } from './sel.js';
@@ -456,6 +458,7 @@ function prelever(monde, O, org, tic) {
   if (O.sansIntervention === 1) return;
   const P = org.P, K = monde.K, sorti = monde.etatJ2.sorti, cu = org.etat.cumul, zone = [a.c0, a.c1, a.c2];
   let n = 0, total = 0;
+  causeMort(monde, CAUSES_RUPTURE.prelevement);   // (sprint S1, § 2.16 : la cause d'une rupture ; rupture.js)
   for (let z = 0; z < a.n; z++) {
     const i = zone[z]; if (i < 0 || monde.proprio[i] !== org.id || estCoeur(org, i)) continue;
     const mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
@@ -465,6 +468,7 @@ function prelever(monde, O, org, tic) {
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
   }
+  causeMort(monde, 0);
   // la cicatrice, de rayon 3 pendant 360 tics, sur la cellule du milieu (la puce)
   if (a.c0 >= 0) { monde.travail.coupees[0] = a.c0; cicatriser(monde, 1); }
   publier(monde, 'intervention', { genre: 1, cellules: n, matiere: total });

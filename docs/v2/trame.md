@@ -197,10 +197,25 @@ celle du tic t_A + 360 compris.
 | piochePassee | 58 | numéro de la pioche dans le lieu | — | — (lot E3b, J3-43, décision 120 g : une pioche de l'acte II passée ; aucune marque) |
 | coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 40 à 58 sont ceux des lots suivants de l'acte II) |
 | epingleUsee | 60 | épingle | org, toujours 1 | cible (indice de cellule) (sprint S1, § 2.4 : une épingle du joueur retirée faute de progrès, son jeton libre ; 56 et 57 restent réservés) |
+| rupture | 61 | org, toujours 1 | cellule morte (y·L + x) | cause : 1 atrophie (entretien), 2 coupe du joueur, 3 coupe étrangère, 4 prélèvement du scalpel, 5 Morsure (contact), 6 mort d'un cœur ; 0 une mort que la table ne nomme pas (lampe, Phage, branche rendue) (sprint S1, § 2.16) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
 numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 
+
+### `rupture` et `delie` (sprint S1, § 2.16 ; `src/logique/rupture.js`)
+
+`rupture` part au tic de la mort qui sépare une partie du corps du joueur de son cœur ; `delie` (inchangé : a1 organisme,
+a2 corps, a3 cellules) part au tic ≡ 9 (mod 10) suivant, quand les corps sont recomposés. L'écran apparie une `rupture` et
+le `delie` du même pouls : la première dit où et pourquoi, le second combien de cellules sont perdues.
+
+- Une cellule morte publie une `rupture` au plus, même si elle détache deux morceaux. Plusieurs cellules mortes au même tic
+  (une coupe, un prélèvement) publient une `rupture` par morceau détaché : la cellule morte par où le cœur atteignait ce
+  morceau, au bord de lui.
+- Un corps déjà délié qui se rompt encore ne publie que son `delie`.
+- Relais : quand le cœur de rang 0 meurt et qu'un autre prend son rang, `rupture` porte la cellule du cœur mort et la cause
+  6, que le corps se sépare ou non. Un cœur mort l'emporte sur ce qui l'a tué.
+- Une diagonale fermée par la naissance d'une cellule d'une autre souche délie sans mort : `delie` part seul.
 
 ## Écriture (`src/logique/trame.js`)
 

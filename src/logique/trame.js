@@ -254,6 +254,8 @@ function coderJ2(E, e, T) {
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
+    // sprint S1, § 2.16 : la cellule rompue du joueur et sa cause (rupture.js ne publie que pour l'organisme 1)
+    case 'rupture': if ((e.org | 0) === 1) ranger(E, T, 1, e.cellule | 0, e.cause | 0); break;
     // lot C2 : la colonie vidée, a1 le numéro du gisement dans le lieu (celui du champ 7), a2 le nutriment
     case 'lysat': ranger(E, T, e.gisement - 1, e.k | 0, 0); break;
     // lot C2, décision 73 (f) : a1 la cellule, a2 le type visé, a3 l'organisme ; celui du joueur seulement (la cellule
