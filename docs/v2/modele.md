@@ -873,6 +873,19 @@ absent ou « max », tout ce qui précède vaut tel quel, au bit près.
   sinon le remet à 0 ; à `usure`, elle est retirée, son jeton redevient libre sans verrou, et `epingleUsee` est publié. Le
   compteur attend pendant une Poussée vers elle ; ni le soin ni la Morsure ne s'usent.
 
+**Tenir** (sprint S1, § 2.6 et § 2.7, décision 151 a et c ; lot S1-1b ; `tenir.js`, `tests/tenir-s1.test.mjs`). `appeler` et
+`remplacer` portent un champ `ordre` : absent ou « defaut », la règle d'avant, au bit près ; « tenir » (notion `tenir`,
+ouverte à Premier contact et gardée à La lampe) pose une épingle de type 6. Sa cible est une cellule de l'organisme, ou un
+gisement révélé et non vide où il a une cellule ; sinon « ordre invalide » (34). L'ordre des refus : organisme, notion
+fermée, puis l'ordre et la cible.
+- *Sur le corps* : dans Z, le disque euclidien de rayon 6 (`RAYON_TENIR`, borne comprise) autour de l'épingle, murs ignorés,
+  τDown des veines des cellules de l'organisme est multiplié par 4 (`FACTEUR_TENIR`) : elles maigrissent 4 fois moins vite
+  (`masquerTenir`, posé en `masqueDescente` par le chargeur là où la notion est ouverte). L'épingle n'attire pas les pointes.
+- *Sur un gisement non vide* (`attireTenir`) : elle attire comme Prendre et garde son attrait une fois le gisement tenu ;
+  Z n'agit pas. Le gisement épuisé, l'attrait s'éteint et Z s'allume.
+- Elle n'est ni atteinte ni usée : le joueur la lève, ou la remplace. `remplacer` sans champ `ordre` garde Tenir ; lever ou
+  remplacer coûte le verrou de 60 tics. Une Tenir sans attrait ne reçoit pas de Poussée.
+
 La donnée `jetonsJoueur` (2 à 6) remplace le nombre de jetons de départ de l'acte pour le joueur, sous l'un ou l'autre
 service : 2 à Éveil, 3 au Détour, à Premier contact et à La lampe.
 
@@ -1099,6 +1112,12 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
   pression compte aussi quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (`assiegee` :
   aucune de ses cellules sur une cellule de gisement dont une réserve n'est pas vide). L'estimateur de l'objectif rivale
   (décision 86 b) compte m = 6 quand C vaut 1 et que la souche est assiégée sur les seules cellules révélées au joueur.
+- **Siège sans brèche** (sprint S1, § 2.9, décision 151 b ; lot S1-1b) : l'objectif rivale porte `siege`, « breche » (ou
+  absent : la règle ci-dessus) ou « sansBreche » (Premier contact) : la brèche n'est plus une condition (`siegeOuvert`), ni
+  pour le pas ni pour m. Le contact des corps n'en est pas une non plus : priver Azur de flocons 6 pas de suite suffit.
+- **Riposte** (§ 2.10) : la donnée `riposte10` du lieu, un facteur en dixièmes (10 à 100) ; tant que la souche visée est
+  assiégée, U de ses candidats Appel vers un gisement non vide où le joueur a une cellule est multipliée, si U > 0. Posée
+  par aucun lieu : mesurée sans effet à Premier contact (docs/v2/s1/lot-s1-1b.md).
 - **État** : `monde.etatJ2.mercis`, 4 lignes `{ org, coeur, fin, attaquant, compte }` (org 0 : libre ; fin −1 : ligne de
   comptage, non écrite au champ 28 de la trame). Sans ligne libre, une paire nouvelle attend. `tuerCoeur` tient le rang
   des lignes quand un cœur quitte `coeurs[]` (rang −1 pour le cœur tué).
@@ -1589,6 +1608,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
 | `{ type: 'vouer', org, site, carte }` | J3 (lot E4, code 16) : la vocation `carte` (nom : citerne, sphincter…) du site de ce rang (0 à 31), qui doit être mûr et l'offrir parmi ses cartes ; le site passe en construction et se verrouille 300 tics, ses cellules vivantes demandent le tissu organe (§ 3.21) | « notion fermée » (vouer : ouverte dès qu'une vocation l'est), « organisme inconnu », « organisme mort », puis dans l'ordre « invalide » (pas un site occupé, ou carte inconnue), « verrou », « site pas mûr » (31), « invalide » (carte absente des cartes du site : une vocation fermée n'y est jamais) | `voeu` |
 | `{ type: 'fermer', org, site }`, `{ type: 'ouvrir', org, site }` | J3 (lot E4, codes 17 et 18) : ferme (facteur 0,02) ou ouvre (0,8) un Sphincter actif (§ 3.21) ; sans effet s'il l'est déjà | « notion fermée » (sphincter), « organisme inconnu », « organisme mort », « invalide » (pas un Sphincter actif), « verrou » (moins de 60 tics depuis la dernière bascule) | `sphincter` |
+| champ `ordre` d'`appeler` et de `remplacer` | sprint S1 (lot S1-1b) : « defaut » ou absent, ou « tenir » (§ 3.10, Tenir) | « notion fermée » (tenir), « ordre invalide » (34 : autre ordre, `typeAppel` 'soin', cible qui n'est ni une cellule du corps ni un gisement non vide touché) | — |
 | `{ type: 'prioriser', org, epingle }` | sprint S1 (code 19) : l'épingle de ce numéro passe « d'abord », ou ne l'est plus si elle l'était (§ 3.10, le service relatif) | « notion fermée » (priorite, ou un lieu sous le service « max »), « organisme inconnu », « organisme mort », « intention inconnue » (aussi pour une épingle de soin ou de Morsure) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
