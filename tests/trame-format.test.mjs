@@ -338,7 +338,8 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
     pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20,
     greffeExclue: 29, alleleNonAcquis: 30, sitePasMur: 31,
     yChange: 21, trocRefuse: 22, pasDeContact: 23, humeurInsuffisante: 24, pasDeProposition: 25, tresorInsuffisant: 32, pacteEnCours: 28,
-    fusionImpossible: 26, fusionDejaFaite: 27, ordreInvalide: 34 });
+    // refondu au lot S1-1f (décision 154 f du J3 : dejaLa 35) ; forme d'avant : « fusionImpossible: 26, fusionDejaFaite: 27, ordreInvalide: 34 }); »
+    fusionImpossible: 26, fusionDejaFaite: 27, ordreInvalide: 34, dejaLa: 35 });
   // (refondu au lot S1-1b du sprint S1, § 2.6 : la raison 34 ordreInvalide ; forme d'avant : la même table close sur
   // fusionDejaFaite: 27)
   // (refondu au lot R8 du J3, partie 2 § 5.5 : les raisons 26 fusionImpossible et 27 fusionDejaFaite ; forme d'avant : la

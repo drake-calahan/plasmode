@@ -216,11 +216,17 @@ const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOST
 // tresorMinPoussee ; absente : 1, la règle d'avant) ; les rivales gardent 1 S.
 // (décision 154 a, lot S1-1f) `pousseChoisie`, 0 ou 1 : à 1, le corps du joueur ne pousse seul que là où sa Curiosité le
 // laisse aller (pointes.js, porteeSeule ; absente : 0, l'exploration libre d'avant) ; les rivales gardent la leur.
+// (décision 154 e, lot S1-1f) `usureMorsure`, des tics, un multiple de 60 (elle se lit à la fin d'un pouls), sous « relatif »
+// seulement : la Morsure du joueur sans effet depuis ce temps tombe (intention.js, entretenirMorsures) ; absente : jamais.
 function verifierService(d) {
   if (d.service !== undefined && !SERVICES.includes(d.service)) throw new RangeError(`lieu : service ${JSON.stringify(d.service)} (« max » ou « relatif »)`);
   if (d.usure !== undefined) {
     if (d.service !== 'relatif') throw new RangeError('lieu : usure sans service « relatif » (les épingles ne s\'usent que sous lui)');
     if (!(entier(d.usure) && d.usure > 0 && d.usure % 10 === 0)) throw new RangeError(`lieu : usure ${JSON.stringify(d.usure)} (des tics, un multiple de 10 positif)`);
+  }
+  if (d.usureMorsure !== undefined) {
+    if (d.service !== 'relatif') throw new RangeError('lieu : usureMorsure sans service « relatif »');
+    if (!(entier(d.usureMorsure) && d.usureMorsure > 0 && d.usureMorsure % 60 === 0)) throw new RangeError(`lieu : usureMorsure ${JSON.stringify(d.usureMorsure)} (des tics, un multiple de 60 positif)`);
   }
   const ob = d.objectif ?? null, rivale = ob !== null && ob.type === 'rivale';
   if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
@@ -527,6 +533,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };
   // le service des épingles (sprint S1, § 2.1 et § 2.4 ; intention.js) : posé seulement si le lieu le donne
   if (d.service !== undefined) installerService(monde, { service: d.service, usure: d.usure });
+  // l'usure d'une Morsure (décision 154 e ; intention.js) : posée seulement si le lieu la donne
+  if (d.usureMorsure !== undefined) L.usureMorsure = d.usureMorsure;
   // la riposte de la souche visée (sprint S1, § 2.10 ; rivales/rivale.js, riposter) : posée seulement si le lieu la donne
   if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne

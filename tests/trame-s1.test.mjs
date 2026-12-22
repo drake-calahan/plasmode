@@ -58,7 +58,9 @@ test('S1 § 3.1 : Éveil sous S1, graine 1 — ordre, dabord, tenues, sansProgre
   let vuTenues = 0, vuProgres = 0; const servies = [0, 0], total = [];
   // (corrigé avec le code : « d'abord » est ôté au tic 330 ; gardé, l'épingle 1 n'est plus servie et s'use au tic 739, sans une
   // cellule tenue : lot-s1-1a.md, au directeur. Forme d'avant : « d'abord » gardé jusqu'au tic 900)
-  for (let t = 301; t < 900; t++) {
+  // refondu au lot S1-1f (décision 154 a : le corps ne pousse plus seul, le premier bras touche le flocon au tic 1 000 et non
+  // plus au tic 900) ; forme d'avant : « for (let t = 301; t < 900; t++) { »
+  for (let t = 301; t < 1100; t++) {
     if (t === 330) soumettreJoueur(P, { type: 'prioriser', epingle: 2 });
     avancerPartie(P, 1); v = trameDe(P, lecteur);
     total.push(org.etat.pointes);

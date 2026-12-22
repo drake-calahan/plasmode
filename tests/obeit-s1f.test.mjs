@@ -105,10 +105,18 @@ test('154 e : à Premier contact, une Morsure au contact d\'Azur note ses morts,
   let mortes = 0, vues = 0;
   jouerScripte('contact', { graine: 1, suivre: P => {
     const M = mondeDe(P);
+    // (corrigé avec le code : le Scripté assiège sans mordre ; au premier contact, l'essai mord pour lui, contre la rivale)
+    if (vues === 0) {
+      const org = M.organismes[1];
+      for (let a = 0; a < org.n; a++) for (const d of M.voisin) {
+        const i = org.liste[a] + d;
+        if (M.proprio[i] === 2 && i !== M.organismes[2].etat.coeurs[0].cellule) { org.revele[i] = 1; soumettre(M, { type: 'mordre', org: 1, cible: 2, x: i % M.L, y: i / M.L | 0 }); a = org.n; break; }
+      }
+    }
     for (const e of M.organismes[1].etat.intentions) if (e.type === 5) { vues++; if (e.morte === 1) mortes++; }
     for (const e of M.organismes[2].etat.intentions) assert.equal('vu' in e, false);
   } });
-  assert.ok(vues > 0, 'le Scripté mord'); assert.ok(mortes > 0, 'ses Morsures tuent');
+  assert.ok(vues > 0, 'le joueur mord'); assert.ok(mortes > 0, 'ses Morsures tuent');
 });
 
 test('154 f : un Appel sur une cellule que le corps couvre est refusé « déjà là » (35), sans jeton, sans épingle, sans numéro ; de même un remplacement ; sans la donnée pousseChoisie, l\'Appel est atteint au même tic (la règle d\'avant)', () => {

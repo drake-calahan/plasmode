@@ -43,7 +43,7 @@ import { mourir } from './corps.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE } from './trame-format.js';
 import { evaluerMercis } from './traiter.js';
-import { TYPE_MORSURE } from './intention.js';
+import { TYPE_MORSURE, noterMorteVisee } from './intention.js';
 import { sousPacte } from './rivales/lichen.js';
 
 /** Les constantes du cahier (§ 3.10.1). */
@@ -310,7 +310,7 @@ export function etapeContacts(monde) {
     for (let c = 0; c < nL; c++) { const j = liste[c]; if (proprio[j] === id && cDm[j] > 0 && m[j] <= mMort) { morts[nM++] = j; mourante[j] = 1; } }
   }
   causeMort(monde, CAUSES_RUPTURE.morsure);   // (sprint S1, § 2.16 : la cause d'une rupture du joueur ; rupture.js)
-  for (let a = 0; a < nM; a++) { const j = morts[a], org = O[proprio[j]]; org.etatJ2.contact.mortes++; mourir(monde, org, j); }
+  for (let a = 0; a < nM; a++) { const j = morts[a], org = O[proprio[j]]; org.etatJ2.contact.mortes++; noterMorteVisee(monde, j); mourir(monde, org, j); }
   causeMort(monde, 0);
   for (let a = 0; a < nM; a++) mourante[morts[a]] = 0;
   for (let id = 1; id < nO; id++) O[id].livre.fill(0);

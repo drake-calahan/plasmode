@@ -192,7 +192,8 @@ function coder(E, e, L) {
   if (!aCle(EVENEMENTS, type)) return;
   const T = EVENEMENTS[type];
   // S1 (§ 2.4) : l'épingle usée du joueur seulement, codée comme intentionAtteinte
-  if (type === 'epingleUsee') { if (org === 1) ranger(E, T, e.epingle | 0, org, (e.y | 0) * L + (e.x | 0)); return; }
+  // (et la Morsure usée, décision 154 e du J3)
+  if (type === 'epingleUsee' || type === 'morsureUsee') { if (org === 1) ranger(E, T, e.epingle | 0, org, (e.y | 0) * L + (e.x | 0)); return; }
   if (T >= 22) { coderJ2(E, e, T); return; }   // J2 : pour tout organisme
   if (org !== undefined && org !== 0 && org !== 1) return;
   switch (type) {
@@ -536,7 +537,7 @@ function ecrireJ3(v, monde, org) {
   // 47 (lot V1, décision 148 b) : les voies de l'objectif rivale
   ecrireVoies(monde, v.voies);
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
-  ecrireOrdres(monde, org, v.ordres);
+  ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
   ecrireEcheances(monde, org, v.echeances);
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
@@ -578,9 +579,9 @@ function insererEcheance(t, n, genre, debut, effet, x, y, etat) {
 
 // Champ 50 (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; trame-format.js, OR_*) : une ligne par épingle du joueur, dans l'ordre
 // de org.etat.intentions (celui du champ 9). Lu de l'état, rien n'y est écrit ; des entiers seulement.
-function ecrireOrdres(monde, org, t) {
+function ecrireOrdres(monde, org, t, tic) {
   const liste = org !== null ? org.etat.intentions : null, n = liste !== null ? liste.length : 0;
-  const relatif = serviceRelatif(monde), usure = relatif ? monde.etatJ2.lieu.usure | 0 : 0;
+  const relatif = serviceRelatif(monde), usure = relatif ? monde.etatJ2.lieu.usure | 0 : 0, usureM = monde.etatJ2.lieu.usureMorsure | 0;
   for (let r = 0; r < OR_LIGNES; r++) {
     const b = OR_LARGEUR * r;
     for (let c = 0; c < OR_X1; c++) t[b + c] = 0;
@@ -595,6 +596,11 @@ function ecrireOrdres(monde, org, t) {
     t[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];
     t[b + OR_SEUIL] = g !== 0 ? seuilTenue(monde, g) : appel ? 1 : 0;
     t[b + OR_RESTE] = usure > 0 && appel ? usure - org.sansProgres[r] : -1;
+    // (décision 154 e du J3 : une Morsure qui s'use dit de même ses tics sans effet et ceux qui lui restent, 0 au moins ;
+    // relevée à la fin d'un pouls)
+    if (usureM > 0 && type === TYPE_MORSURE && e.vu !== undefined) {
+      const sans = tic - e.vu; t[b + OR_SANS_PROGRES] = sans; t[b + OR_RESTE] = sans < usureM ? usureM - sans : 0;
+    }
   }
 }
 

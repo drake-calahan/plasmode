@@ -1,14 +1,15 @@
 // Sprint S1, lot S1-1a (docs/v2/s1/SPEC.md § 0.4) : les données d'un lieu d'avant S1. Les journaux gelés du J1 et du J2
 // (tests/donnees/), leurs empreintes et leurs sauvegardes ont été joués sans les données `service`, `usure`, `jetonsJoueur`
 // ni la notion `priorite` (lot S1-1a), ni `siege` à l'objectif, ni `riposte10`, ni la notion `tenir` (lot S1-1b), ni
-// `tresorMinJoueur` (lot S1-1c), ni `pousseChoisie` (lot S1-1f, décision 154 a) ; ils se rejouent au bit près sur sansS1(lieu), partout où un essai ou un harnais (Node, Chromium,
+// `tresorMinJoueur` (lot S1-1c), ni `pousseChoisie` ni
+// `usureMorsure` (lot S1-1f, décisions 154 a et e) ; ils se rejouent au bit près sur sansS1(lieu), partout où un essai ou un harnais (Node, Chromium,
 // WebKit) relit un lieu livré pour les rejouer. Sans import : ce module se charge aussi dans une page.
 // La copie passe par JSON (un lieu est fait d'entiers, de textes, de tableaux et d'objets) : une copie par structuredClone
 // change la forme cachée des objets du lieu, et le redessin de l'écran passait de 52 à 212 octets sur la même partie
 // (tests/ecran-allocations.test.mjs).
 /** Une copie de `lieu` sans les données ni la notion du sprint S1 (paire A) : la règle « max » du J1. */
 export function sansS1(lieu) {
-  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
+  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, usureMorsure, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
   for (const c of ['notions', 'aides']) if (Array.isArray(d[c])) d[c] = d[c].filter(n => n !== 'priorite' && n !== 'tenir');
   if (d.objectif && d.objectif.siege !== undefined) delete d.objectif.siege;
   return d;

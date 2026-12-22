@@ -424,6 +424,8 @@ export const EVENEMENTS = Object.freeze({
   // sprint S1 (docs/v2/s1/SPEC.md § 2.4) : une épingle du joueur retirée faute de progrès, a1 l'épingle, a2 l'organisme,
   // a3 la cellule visée (comme intentionAtteinte ; 56 et 57 restent réservés, 59 aux ambitions)
   epingleUsee: 60,
+  // lot S1-1f (décision 154 e du J3) : une Morsure du joueur retirée faute d'effet ; mêmes champs qu'epingleUsee
+  morsureUsee: 62,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -455,6 +457,8 @@ export const RAISONS = Object.freeze({
   // sprint S1, § 2.6 (lot S1-1b) : un ordre inconnu, ou une cible qui ne convient pas à l'ordre (33, un jalon de Route hors de
   // portée, vient avec T2)
   ordreInvalide: 34,
+  // lot S1-1f (décision 154 f du J3) : un Appel vers une cible que le corps tient déjà
+  dejaLa: 35,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });

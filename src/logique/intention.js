@@ -28,7 +28,12 @@
 //   cellules (tenue.js), à la pose ou à l'étape « intentions » ; une épingle Explorer, à la première cellule ;
 // - avec la donnée `usure` (tics), une épingle qui n'a battu ni sa plus petite distance ni son plus grand nombre de
 //   cellules tenues depuis `usure` tics est retirée : jeton LIBRE, sans verrou, événement epingleUsee. Le compteur attend
-//   pendant une Poussée vers elle. Ni le soin ni la Morsure ne s'usent.
+//   pendant une Poussée vers elle, et pendant qu'une autre épingle porte « d'abord » (décision 154 g du J3 : le joueur a
+//   choisi l'ordre). Ni le soin ni la Morsure ne s'usent ainsi.
+// La Morsure du joueur s'use à sa façon, dans un lieu qui donne `usureMorsure` (tics ; décision 154 e du J3) : sans cellule
+// visée morte ni pas du bras vers sa cible depuis ce temps, elle tombe à la fin d'un pouls, son jeton LIBRE, et `morsureUsee`
+// est publié. Son épingle porte alors trois champs de plus : `proche`, la plus petite distance du corps à sa cible (−1 : pas
+// encore relevée), `vu`, le tic de son dernier progrès, et `morte`, 1 si une cellule visée est morte depuis le dernier relevé.
 // Tenir (type 6, S1 § 2.7, lot S1-1b ; tenir.js) : posée par l'ordre « tenir », jamais atteinte ni usée ; elle n'attire que
 // sur un gisement non vide, avant comme après la tenue (décision 151 c), sous « relatif » comme sous « max ».
 // Les champs d_p et dmin_p sont du travail (monde.travail.epingles[id], une case par cible, vidé à la restauration) : ils
@@ -341,6 +346,16 @@ function verrouiller(monde, jeton, x, y, type) {
 }
 
 /**
+ * Une épingle de type `type` posée par `org` à la cellule (x, y) serait-elle atteinte aussitôt ? Prendre, sous le service
+ * relatif : assez de cellules tenues du gisement ; sinon la cible est au corps ; Tenir : jamais.
+ */
+export function dejaTenue(monde, org, x, y, type) {
+  if (type === TYPE_TENIR) return false;
+  const i = y * monde.L + x, g = serviceRelatif(monde) && type === TYPE_GISEMENT ? monde.gisement[i] : 0;
+  return g !== 0 ? tenuesDe(monde, org, g) >= seuilTenue(monde, g) : monde.proprio[i] === org.id;
+}
+
+/**
  * Pose une épingle de `org` à la cellule (x, y), de type `type`, avec le jeton j (libre ou en fin de verrou), au tic t0.
  * Elle prend le numéro suivant. Si une cellule de l'organisme occupe déjà la cible, elle est atteinte aussitôt
  * (intentionAtteinte) et le jeton reste ou redevient libre au même tic ; sinon le jeton est pris.
@@ -353,7 +368,7 @@ function poserEpingle(monde, org, j, x, y, type, t0) {
   // (S1, § 2.7 : Tenir n'est jamais atteinte ; sur un gisement, ses cellules tenues se comptent aussi)
   const relatif = serviceRelatif(monde), tenir = type === TYPE_TENIR, g = relatif && (tenir || type === TYPE_GISEMENT) ? monde.gisement[y * monde.L + x] : 0;
   const tenues = g !== 0 ? tenuesDe(monde, org, g) : 0;
-  if (!tenir && (g !== 0 ? tenues >= seuilTenue(monde, g) : monde.proprio[y * monde.L + x] === org.id)) {
+  if (dejaTenue(monde, org, x, y, type)) {
     jeton.etat = LIBRE;
     publier(monde, 'intentionAtteinte', { org: org.id, epingle: n, x, y });
     return n;
@@ -425,8 +440,45 @@ export function poserMorsure(monde, org, x, y, cible) {
   const E = org.etat, n = ++E.numeroIntention, jeton = E.jetons[j], c = org.etatJ2.jetons[j];
   jeton.etat = IMMOBILISE; jeton.fin = -1; jeton.x = -1; jeton.y = -1; jeton.type = 0;
   c.cause = CAUSE_MORSURE; c.fin = -1;
-  E.intentions.push({ n, x: x | 0, y: y | 0, type: TYPE_MORSURE, t0: monde.tic, cible: cible | 0 });
+  // (décision 154 e du J3 : les champs de l'usure, dans un lieu qui la donne, et pour le joueur seul ; sinon la forme d'avant)
+  if (monde.etatJ2.lieu.usureMorsure !== undefined && org.id === 1) {
+    E.intentions.push({ n, x: x | 0, y: y | 0, type: TYPE_MORSURE, t0: monde.tic, cible: cible | 0, proche: -1, vu: monde.tic, morte: 0 });
+  } else E.intentions.push({ n, x: x | 0, y: y | 0, type: TYPE_MORSURE, t0: monde.tic, cible: cible | 0 });
   return n;
+}
+
+/**
+ * Une cellule j d'une rivale va mourir au contact (contact.js, avant sa mort) : si une cellule voisine du joueur est dans un
+ * couloir de Morsure vers elle, c'est une cellule visée ; la Morsure de cette cible la plus proche de j la note (`morte`).
+ * Rien dans un lieu sans `usureMorsure`.
+ */
+export function noterMorteVisee(monde, j) {
+  if (monde.etatJ2.lieu.usureMorsure === undefined) return;
+  const cible = monde.proprio[j], org = monde.organismes[1], cou = org.couloir;
+  if (cible === 1) return;
+  let vise = 0;
+  for (let d = 0; d < 8; d++) { const i = j + monde.voisin[d]; if (monde.proprio[i] === 1) vise |= (cou[i] >> cible) & 1; }
+  if (vise === 0) return;
+  const liste = org.etat.intentions, L = monde.L, x = j % L, y = (j - x) / L;
+  let plus = -1, pres = 0;
+  for (let a = 0; a < liste.length; a++) {
+    const t = liste[a];
+    if (t.type !== TYPE_MORSURE || t.cible !== cible) continue;
+    const d2 = (t.x - x) * (t.x - x) + (t.y - y) * (t.y - y);
+    if (plus < 0 || d2 < pres) { plus = a; pres = d2; }
+  }
+  if (plus >= 0) liste[plus].morte = 1;
+}
+
+// le relevé d'une Morsure à la fin d'un pouls (décision 154 e) : `best`, la distance du corps à sa cible ; un pas vers elle ou
+// une cellule visée morte fait repartir `vu` ; rend vrai si elle est usée. Une épingle sans ces champs ne s'use pas.
+function morsureEstUsee(monde, t, best) {
+  const usure = monde.etatJ2.lieu.usureMorsure;
+  if (usure === undefined || t.vu === undefined) return false;
+  if (t.morte === 1 || (t.proche >= 0 && best < t.proche)) t.vu = monde.tic;
+  t.morte = 0;
+  if (t.proche < 0 || best < t.proche) t.proche = best;
+  return monde.tic - t.vu >= usure;
 }
 
 /**
@@ -435,7 +487,8 @@ export function poserMorsure(monde, org, x, y, cible) {
  * tombent (jeton libre, sans verrou, cause 0) ; puis les couloirs de chaque organisme sont recalculés (§ 3.10.3) :
  * pour une Morsure de cible T, c_o est la cellule vivante de o la plus proche de T (cellules étrangères franchissables,
  * murs bloquants ; départage par indice), P le plus court chemin de c_o à T (au prédécesseur d'indice le plus petit),
- * et le couloir les cellules à ≤ 3 cellules de P (murs bloquants) : bit `cible` de org.couloir.
+ * et le couloir les cellules à ≤ 3 cellules de P (murs bloquants) : bit `cible` de org.couloir. Une Morsure usée
+ * (décision 154 e : morsureEstUsee) tombe de même, sans couloir, et `morsureUsee` est publié.
  */
 export function entretenirMorsures(monde) {
   if ((monde.etat.acte | 0) < 1) return;
@@ -446,17 +499,29 @@ export function entretenirMorsures(monde) {
     for (let a = 0; a < liste.length;) {
       const t = liste[a];
       if (t.type !== TYPE_MORSURE || proprio[t.y * L + t.x] === t.cible) { a++; continue; }
-      retirerEpingle(org, a); tombees++;
-      const j = jetonMorsure(org), jeton = org.etat.jetons[j], c = org.etatJ2.jetons[j];
-      jeton.etat = LIBRE; jeton.fin = -1; c.cause = 0; c.fin = -1;
+      lacherMorsure(org, a); tombees++;
     }
     // (S1 : les épingles suivantes ont changé de rang, epingleDe se refait)
     if (tombees > 0 && serviceRelatif(monde)) recalculerAttrait(monde, org);
     org.couloir.fill(0);
-    for (let a = 0; a < liste.length; a++) if (liste[a].type === TYPE_MORSURE) tracerCouloir(monde, org, liste[a]);
+    let usees = 0;
+    for (let a = 0; a < liste.length;) {
+      const t = liste[a];
+      if (t.type !== TYPE_MORSURE || !tracerCouloir(monde, org, t)) { a++; continue; }
+      lacherMorsure(org, a); usees++;
+      publier(monde, 'morsureUsee', { org: id, epingle: t.n, x: t.x, y: t.y });
+    }
+    if (usees > 0) recalculerAttrait(monde, org);
   }
 }
+// retire la Morsure de rang a et rend son jeton LIBRE, sans verrou
+function lacherMorsure(org, a) {
+  retirerEpingle(org, a);
+  const j = jetonMorsure(org), jeton = org.etat.jetons[j], c = org.etatJ2.jetons[j];
+  jeton.etat = LIBRE; jeton.fin = -1; c.cause = 0; c.fin = -1;
+}
 
+// le couloir de la Morsure t ; rend vrai, sans le tracer, si elle est usée (morsureEstUsee)
 function tracerCouloir(monde, org, t) {
   const T = monde.travail, calc = T.distances, c = T.cibles, L = monde.L, voisin = monde.voisin, mur = monde.mur;
   c[0] = t.y * L + t.x;
@@ -464,7 +529,8 @@ function tracerCouloir(monde, org, t) {
   let dist = calc.dist, best = LOIN, co = -1;
   const liste = org.liste;
   for (let a = 0; a < org.n; a++) { const i = liste[a], d = dist[i]; if (d < best || (d === best && i < co)) { best = d; co = i; } }
-  if (co < 0 || best >= LOIN) return;
+  if (morsureEstUsee(monde, t, best)) return true;
+  if (co < 0 || best >= LOIN) return false;
   // le chemin, de c_o vers T : à chaque pas, la voisine d'indice le plus petit qui est sur un plus court chemin
   const chemin = T.chemin;
   let n = 0, i = co;
@@ -483,6 +549,7 @@ function tracerCouloir(monde, org, t) {
   dist = calc.dist;
   const bit = 1 << t.cible, cou = org.couloir, N = monde.N;
   for (let k = 0; k < N; k++) if (dist[k] <= 3 * PAS) cou[k] |= bit;
+  return false;
 }
 
 
@@ -584,11 +651,13 @@ function prise(monde, org, a) {
   return g !== 0 ? org.tenuesEpingles[a] >= seuilTenue(monde, g) : monde.proprio[i] === org.id;
 }
 // le progrès de chaque épingle de `org`, puis les usées (`usure` tics sans progrès ; 0 : aucune ne s'use, le compteur va)
+// (décision 154 g du J3 : tant qu'une épingle porte « d'abord », le compteur des autres attend, comme sous une Poussée ; le
+// sien va)
 function user(monde, org, usure) {
-  const liste = org.etat.intentions, E = travailEpingles(monde, org.id);
+  const liste = org.etat.intentions, E = travailEpingles(monde, org.id), dabord = org.epingleDabord[0];
   for (let r = 0; r < liste.length; r++) {
     const t = liste[r];
-    if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) ? 0 : 10);
+    if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || (dabord !== 0 && dabord !== t.n) ? 0 : 10);
   }
   for (let r = 0; r < liste.length;) {
     const t = liste[r];
