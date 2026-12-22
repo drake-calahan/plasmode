@@ -403,7 +403,10 @@ test('arène J2 : des parties gagnées entières (Éveil, Scripté et expert ; P
       const t5 = fileURLToPath(new URL('../docs/v2/j3/batteries/t5-2026-12-12/', import.meta.url));
       const r5 = readdirSync(t5).filter(f => f.startsWith('c-P60~J2-38~contact~scripte~')).flatMap(f => lire(path.join(t5, f))).find(x => x.critere === critere && x.variante === variante && x.graine === graine);
       assert.ok(r5, `${quoi} : relevé de la tâche T5`);
-      const { temps: _t1, ...sans } = l, { temps: _t2, ...attendu } = r5;
+      // (refondu au lot S1-1b, décision 151 e : la ligne porte en plus ticMerci, que ce relevé n'a pas ; elle est retirée et
+      // vérifiée à part. Ancienne forme : « const { temps: _t1, ...sans } = l »)
+      const { temps: _t1, ticMerci, ...sans } = l, { temps: _t2, ...attendu } = r5;
+      assert.equal(ticMerci, 2881, `${quoi} : le tic de la merci`);
       assert.deepEqual(sans, attendu, `${quoi} : la ligne de la course T5`);
       continue;
     }
@@ -449,7 +452,7 @@ test('J2-41 (S1-1b, 151 e) : la ligne du Scripté sans coupe, bornes de 5 % et d
   const lignes = f => {
     const L = [];
     for (const g of graines(1, 20)) {
-      L.push({ ...fixee('J2-38', 'contact', 'scripte', g, 3040), chronique: { coeurAMerci: 3000 } });
+      L.push({ ...fixee('J2-38', 'contact', 'scripte', g, 3040), ticMerci: 3000 });
       const t = f(g);
       if (t !== undefined) L.push({ ...fixee('J2-41', 'contact', 'scripteSansCoupe', g, t === null ? null : t + 40), ticMerci: t });
     }

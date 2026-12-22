@@ -296,7 +296,7 @@ const estMerciAzur = e => e.type === 'coeurAMerci' && e.org === 2 && e.attaquant
 // une partie du Scripté (J2-38) : ses mesures pour J2-40 et J2-41
 function partieScripte(base, duree, avantS1 = false) {
   const { lieu, graine } = base, chron = suiviChronique(lieu), f3 = lieu === 'detour' ? suiviF3() : null;
-  let pont = null, sauvegarde = null, revelationF6 = null, premierRepu = null, annonceLampe = null;
+  let pont = null, sauvegarde = null, revelationF6 = null, premierRepu = null, annonceLampe = null, ticMerci = null;
   const r = jouerLieu({
     lieu, graine, automate: 'scripte', duree, avantS1,
     suivre(P, ev, t) {
@@ -305,6 +305,7 @@ function partieScripte(base, duree, avantS1 = false) {
         if (e.type === 'coeurRepu' && e.org === 1 && premierRepu === null) premierRepu = e.tic;
         if (e.type === 'gisementRevele' && e.gisement === 6 && e.org === 1 && revelationF6 === null) revelationF6 = e.tic;
         if (e.type === 'annonce' && e.genre === 2 && annonceLampe === null) annonceLampe = e.tic;
+        if (ticMerci === null && estMerciAzur(e)) ticMerci = e.tic;
         if (lieu === 'contact' && graine <= 20 && sauvegarde === null && e.type === 'coeurAMerci' && e.org === 2 && e.attaquant === 1) sauvegarde = instantanePartie(P);
       }
       if (f3 !== null) f3.suivre(P, t);
@@ -314,7 +315,7 @@ function partieScripte(base, duree, avantS1 = false) {
   const l = ligneDe(base, r);
   l.chronique = chron.tics; l.premierRepu = premierRepu;
   if (f3 !== null) l.f3 = f3.resultat();
-  if (lieu === 'contact') { l.pontBreche2400 = pont; if (sauvegarde !== null) l.traiter = casTraiter(r.source, sauvegarde); }
+  if (lieu === 'contact') { l.pontBreche2400 = pont; l.ticMerci = ticMerci; if (sauvegarde !== null) l.traiter = casTraiter(r.source, sauvegarde); }
   if (lieu === 'lampe') { l.revelationF6 = revelationF6; l.annonceLampe = annonceLampe; }
   return l;
 }
@@ -491,8 +492,9 @@ export function agregerJ2(toutes) {
     const sc = de(L, 'J2-41', 'contact', 'sansCoupe'), hors = part(sc, l => l.dansAnneauAvant5400 === null);
     lignes['contact Trancher : expert sans Trancher, aucune cellule dans l anneau avant 5 400 (16/20)'] = { ...hors, passe: hors.n === 20 && hors.k >= 16 };
     // (sprint S1, proposition 12, décision 151 e) sans coupe, la merci vient au moins 5 % plus tard que celle du Scripté
-    // complet de la même graine (chronique, coeurAMerci), ou ne vient pas ; une ligne sans la mesure ticMerci n'est pas comptée
-    const tC = new Map(con.map(l => [l.graine, l.chronique?.coeurAMerci ?? null]));
+    // complet de la même graine, ou ne vient pas ; une ligne sans la mesure ticMerci n'est pas comptée (la chronique ne suffit
+    // pas : son coeurAMerci ne lit que le cœur 0 d'Azur, que la merci peut manquer ; graine 3 de Premier contact)
+    const tC = new Map(con.filter(l => l.ticMerci !== undefined).map(l => [l.graine, l.ticMerci]));
     const ssc = part(de(L, 'J2-41', 'contact', 'scripteSansCoupe').filter(l => l.ticMerci !== undefined && tC.has(l.graine)),
       l => l.ticMerci === null || (tC.get(l.graine) !== null && l.ticMerci * 100 >= tC.get(l.graine) * 105));
     lignes['contact Trancher : Scripte sans coupe, merci au moins 5 % plus tard que le complet ou defaite (16/20)'] = { ...ssc, passe: ssc.n === 20 && ssc.k >= 16 };
