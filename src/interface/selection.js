@@ -208,7 +208,13 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
       const d = distanceCellule(x, y, i, j);
       if (d <= porteeRivale && d < dMin) { dMin = d; meilleure = j * W + i; }
     }
-  if (meilleure >= 0) C.push({ genre: 'rivale', org: vue.proprio[meilleure], x: meilleure % W, y: (meilleure - (meilleure % W)) / W, distance: dMin });
+  // (sprint S1, 153 e) la cellule d'une rivale sous le doigt même passe avant tes structures : toucher son cœur au milieu de
+  // ton corps la choisit, elle
+  if (meilleure >= 0 && dMin === 0) {
+    k = 0;
+    while (k < C.length && C[k].genre !== 'structure') k++;
+    const x0 = meilleure % W; C.splice(k, 0, { genre: 'rivale', org: vue.proprio[meilleure], x: x0, y: (meilleure - x0) / W, distance: 0 });
+  } else if (meilleure >= 0) C.push({ genre: 'rivale', org: vue.proprio[meilleure], x: meilleure % W, y: (meilleure - (meilleure % W)) / W, distance: dMin });
   return resultat;
 }
 
@@ -240,8 +246,14 @@ export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCar
   return { choisi, selection };
 }
 
-/** La loupe de sélection s'ouvre-t-elle sur cette sélection ? Deux candidats au moins, et une cellule de moins de 8 px. */
+/**
+ * La loupe de sélection s'ouvre-t-elle sur cette sélection ? Deux candidats au moins, et une cellule de moins de 8 px. (Sprint
+ * S1, § 3.3 points 7 et 8, 153 e) Jamais quand le premier candidat est une colonie couverte, un site ou un organe, ou la
+ * cellule d'une rivale sous le doigt même : le premier toucher ouvre leur feuille (les autres candidats restent en puces).
+ */
 export function loupeOuverte(selection, echelle) {
+  const c = selection.candidats[0];
+  if (c !== undefined && (c.genre === 'gisement' || c.genre === 'site' || c.genre === 'organe' || (c.genre === 'rivale' && c.distance === 0))) return false;
   return selection.candidats.length >= 2 && echelle < ECHELLE_LOUPE;
 }
 

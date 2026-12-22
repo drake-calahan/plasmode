@@ -30,6 +30,8 @@ export const BOUTONS = gele({
   // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer] sur la feuille de l'épingle
   // (sprint S1, lot S1-1b, § 3.2) [Tenir] sur la feuille de l'épingle
   tenir: 'Tenir',
+  // (lot S1-1d, § 3.2) [D'abord] sur la feuille de l'épingle : elle est servie la première
+  dabord: 'D\'abord',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
@@ -86,11 +88,12 @@ export const deSouche = nom => (/^[AEIOUÉÈÊÂÎÔÛaeiouéèêâîôû]/.test
  * donne l'Appel quand seules tes structures sont candidates (2c96fc3) ; l'appui long (500 ms) ouvre la feuille de toute
  * structure du joueur (variante B, 851804e). Son écran (décision 93 a du J2, tâche I1b du J3) : la carte « Les gestes »
  * de l'écran du J2, ouverte par [Gestes] sur la carte de titre de chaque lieu (ecran-j2.js), une ligne par geste, dans
- * l'ordre de cet objet.
+ * l'ordre de cet objet. (Lot S1-1d, docs/v2/s1/SPEC.md § 3.2) Les touches neuves s'y lisent : Tab, F et Suppr pour les
+ * épingles, V, B, et le bouton du milieu.
  */
 export const AIDE_TITRE = 'Les gestes';
 export const AIDE_GESTES = gele({
-  appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi.',
+  appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi. Tab va d\'une épingle à l\'autre. F la met d\'abord. Suppr la lève.',
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
   feuille: 'Appui long sur une de tes structures : sa feuille, même sur un flocon. Hors des flocons, un toucher l\'ouvre aussi.',
   morsure: 'Le même glisser, relâché sur une rivale : une Morsure.',
@@ -98,7 +101,7 @@ export const AIDE_GESTES = gele({
   pouls: 'Le bouton Pouls ouvre les crans ; chacun montre son effet chiffré avant le choix.',
   // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
   pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
-  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol.',
+  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V change de lentille. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
 });
 
 // ---------------------------------------------------------------- le bandeau (§ 5.1)

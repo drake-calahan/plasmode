@@ -10,6 +10,8 @@
 //              dureeLecture (doigt et stylet, constaté par tic), une lecture
 //   intention  glisser parti du corps du joueur (intention:debut, intention:bouge, puis intention:fin ou intention:annule)
 //   vue        glisser parti du vide, ou bouton droit ou du milieu de la souris tenu (vue:debut, vue:bouge, vue:fin)
+//   vide       (sprint S1, § 3.2, option videSansVue) glisser gauche de la souris parti hors du corps : il ne bouge pas la vue
+//              (vide:debut, vide:bouge, puis vide:fin ou vide:annule) ; l'appelant dit pourquoi il ne donne rien
 //   lecture    la loupe suit le contact jusqu'à sa levée (lecture:debut, lecture:bouge, lecture:fin)
 //   coupe      (J2, option coupe) glisser au bouton droit de la souris quand coupe.droit() est vrai, ou tout glisser quand
 //              coupe.armee() est vrai (la Lame armée) : coupe:debut, coupe:bouge, puis coupe:fin ou coupe:annule ; le
@@ -35,7 +37,7 @@
 //     annulé, comme par 'annule', et le pointeur survole.
 //   molette({ x, y, dy, mode: 'pixel' | 'ligne' | 'page', t, ctrl })   zoome autour de (x, y), ou de centre() sans position
 //                                                                       finie ; t et ctrl ne comptent pas
-//   touche({ phase: 'bas' | 'haut', code, t, repete })                 rend true si la table connaît ce code
+//   touche({ phase: 'bas' | 'haut', code, t, repete, maj })            rend true si la table connaît ce code ; maj : Maj tenue
 //   tic(t)       à chaque image : lui seul constate l'appui long et le repos du survol
 //   annuler(t)   perte de focus, page cachée : tout se ferme, les contacts et les touches tenues sont oubliés
 // Une entrée qui n'est pas un objet (absente, null, un nombre…) est ignorée ; aucune entrée ne lève d'exception.
@@ -58,11 +60,13 @@ export const TOUCHES = Object.freeze({
 });
 
 /**
- * La table du J1 (cahier du J1, § 6.5) : celle du socle, plus Maj des deux côtés, l'action « lent » (× 0,5 tant qu'elle
- * est tenue), émise à l'appui (phase 'bas') et au relâchement (phase 'haut'). La page la passe à creerGestes ; la table du
- * socle reste telle quelle.
+ * La table du J1 (cahier du J1, § 6.5), refondue au sprint S1 (docs/v2/s1/SPEC.md § 3.2) : celle du socle, où Tab passe à
+ * l'épingle suivante (avec Maj, la précédente : l'action porte `maj: true`), plus V (la lentille suivante, à la place de Tab),
+ * B (l'action « lent », × 0,5 tant qu'elle est tenue, à la place de Maj), F (« d'abord »), Suppr (lever) et Entrée (ouvrir la
+ * feuille de l'épingle choisie, ou confirmer). Chaque action part à l'appui (phase 'bas') et au relâchement (phase 'haut'). La
+ * page la passe à creerGestes ; la table du socle reste telle quelle.
  */
-export const TOUCHES_J1 = Object.freeze({ ...TOUCHES, ShiftLeft: 'lent', ShiftRight: 'lent' });
+export const TOUCHES_J1 = Object.freeze({ ...TOUCHES, Tab: 'epingle:suivante', KeyV: 'lentille:suivante', KeyB: 'lent', KeyF: 'dabord', Delete: 'lever', Enter: 'valider' });
 
 /**
  * La table du J2 (cahier du jalon 2, § 6.1 et § 5.3) : celle du J1, plus L (arme ou désarme la Lame) et P (ouvre et ferme
@@ -76,7 +80,7 @@ const LIGNE = 16, PAGE = 400, CRAN_MAX = 400;   // px : ce que valent une ligne 
 const ZOOM_PAR_PIXEL = 0.002;                   // un cran ordinaire de 100 px zoome de exp(0,2), soit 22 %
 const CRAN = Math.exp(100 * ZOOM_PAR_PIXEL);    // ce que vaut une touche de zoom
 // ce qu'émet un geste que l'on quitte sans l'accomplir
-const FERMETURES = { intention: 'intention:annule', vue: 'vue:fin', pincement: 'vue:fin', lecture: 'lecture:fin', coupe: 'coupe:annule' };
+const FERMETURES = { intention: 'intention:annule', vue: 'vue:fin', pincement: 'vue:fin', lecture: 'lecture:fin', coupe: 'coupe:annule', vide: 'vide:annule' };
 const fini = Number.isFinite;
 // Une entrée (ou les options) est un objet ; toute autre valeur, null compris, compte pour une entrée absente.
 const objet = e => typeof e === 'object' && e !== null;
@@ -92,7 +96,8 @@ const survolant = genre => genre === 'souris' || genre === 'stylet';
  * Crée la machine à gestes. Options : `surCorps(x, y, rayon)` dit si le point de l'écran touche le corps du joueur (par
  * défaut : jamais) ; `emettre(geste)` reçoit chaque geste ; `jeuDoigt` (10 px) et `jeuSouris` (4 px), déplacement en deçà
  * duquel un appui n'est pas un glisser ; `jeuLame` (4 px), le jeu du doigt Lame armée (J2, décision 90 b : une coupe
- * courte au portrait ouvre son fantôme) ; `dureeLecture` (350 ms) ; `rayonDoigt` (14 px) et `rayonSouris` (3 px), passés à
+ * courte au portrait ouvre son fantôme) ; `videSansVue` (faux ; S1, § 3.2) : à la souris, le glisser gauche parti hors du
+ * corps ne bouge pas la vue (état vide) ; `dureeLecture` (350 ms) ; `rayonDoigt` (14 px) et `rayonSouris` (3 px), passés à
  * surCorps ; `dureeRepos` (350 ms) d'immobilité avant survol:repos ; `touches` (table code → action) ; `centre()` rend
  * `{ x, y }`, le point de l'écran autour duquel se fait un zoom qui n'a pas de point à lui (touches de zoom, zoomer() sans
  * point, molette sans position) : le centre de la zone utile, que seul l'appelant connaît (par défaut le coin haut-gauche,
@@ -103,7 +108,7 @@ const survolant = genre => genre === 'souris' || genre === 'stylet';
 export function creerGestes(options) {
   const {
     surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, jeuLame = JEU_LAME, dureeLecture = 350,
-    rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES, centre = () => ({ x: 0, y: 0 }), coupe = null,
+    rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES, centre = () => ({ x: 0, y: 0 }), coupe = null, videSansVue = false,
   } = objet(options) ? options : {};
   // (J2) le glisser droit est une coupe ; la Lame armée fait de tout glisser une coupe
   const droitCoupe = () => objet(coupe) && typeof coupe.droit === 'function' && coupe.droit() === true;
@@ -209,6 +214,7 @@ export function creerGestes(options) {
     contact.x = x; contact.y = y;
     if (etat === 'intention') emettre({ type: 'intention:bouge', x0: appui.x, y0: appui.y, x, y });
     else if (etat === 'coupe') emettre({ type: 'coupe:bouge', x0: appui.x, y0: appui.y, x, y });
+    else if (etat === 'vide') emettre({ type: 'vide:bouge', dx, dy });
     else if (etat === 'vue') deplacer(dx, dy);
     else if (etat === 'lecture') emettre({ type: 'lecture:bouge', x, y });
     else if (etat === 'appui' && Math.hypot(x - appui.x, y - appui.y) >= appui.jeu) {   // le jeu se mesure depuis le point d'appui
@@ -220,6 +226,10 @@ export function creerGestes(options) {
         etat = 'intention';
         emettre({ type: 'intention:debut', x: appui.x, y: appui.y });
         emettre({ type: 'intention:bouge', x0: appui.x, y0: appui.y, x, y });
+      } else if (videSansVue && contact.genre === 'souris') {   // (S1, § 3.2) la souris : la vue est au bouton du milieu
+        etat = 'vide';
+        emettre({ type: 'vide:debut' });
+        emettre({ type: 'vide:bouge', dx: x - appui.x, dy: y - appui.y });
       } else {
         etat = 'vue';
         emettre({ type: 'vue:debut' });
@@ -238,6 +248,9 @@ export function creerGestes(options) {
     } else if (etat === 'intention' && !annule && Math.hypot(x - appui.x, y - appui.y) >= appui.jeu) {
       etat = 'repos';
       emettre({ type: 'intention:fin', x0: appui.x, y0: appui.y, x, y });
+    } else if (etat === 'vide' && !annule) {
+      etat = 'repos';
+      emettre({ type: 'vide:fin', x0: appui.x, y0: appui.y, x, y });
     } else if (etat === 'coupe' && !annule) {
       etat = contacts.size ? 'attente' : 'repos';
       emettre({ type: 'coupe:fin', x0: appui.x, y0: appui.y, x, y });
@@ -310,7 +323,7 @@ export function creerGestes(options) {
       else if (nom === 'annuler' && FERMETURES[etat]) { tenues.set(code, null); quitter('attente'); }   // d'abord le geste ouvert
       else {
         if (nom === 'annuler' && etat === 'appui') quitter('attente');   // l'appui pas encore décidé n'ouvrait rien : il est abandonné
-        tenues.set(code, nom); emettre({ type: 'action', nom, phase: 'bas' });
+        tenues.set(code, nom); emettre(entree.maj === true ? { type: 'action', nom, phase: 'bas', maj: true } : { type: 'action', nom, phase: 'bas' });
       }
     } else if (phase === 'haut' && tenues.has(code)) {
       const tenue = tenues.get(code);

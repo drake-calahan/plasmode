@@ -30,7 +30,8 @@ const CAHIER = {
     deuxJetons: 'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
     atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
     lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
-    lentille: 'Tab ou le bouton Lentille : voir ce que portent les veines.',
+    // (refondu au lot S1-1d, SPEC § 3.2 : V pour la lentille ; forme d'avant : 'Tab ou le bouton Lentille : …')
+    lentille: 'V ou le bouton Lentille : voir ce que portent les veines.',
     // arbitrages du directeur sur le second contrôle du lot C (point 3) : deux gestes, dans la voix du carnet
     tache: 'Plus un flocon net de libre. Une tache, ça s\'appelle aussi.',
     tenu: 'Ce flocon est déjà tenu. L\'épingle peut aller ailleurs.',

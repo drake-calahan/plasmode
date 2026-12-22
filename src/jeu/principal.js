@@ -304,7 +304,7 @@ async function demarrer() {
     soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else if (FIL) portail.soumettre(c).catch(signalerFil); else soumettreJoueur(P, c); },
     regler: v => regler(horloge, v),
     ralentir: o => ralentir(horloge, o),
-    notions, actes, solidite, besoins, traces,
+    notions, actes, solidite, besoins, traces, priorite: J2 && Array.isArray(lieu.notions) && lieu.notions.includes('priorite'),
     lancerFantome: c => { if (J2) seance.lancerFantome(c); },
     annulerFantome: () => { if (J2) seance.annulerFantome(); },
     confirmerFantome: c => { if (J2) seance.confirmerFantome(c); },
@@ -521,6 +521,8 @@ async function demarrer() {
   }
   function commencer() {
     enJeu = true;
+    // (S1-1d, § 3.2) la trame du tic 0 au contrôle : le premier geste agit sans attendre le premier tic
+    if (!controleAJour) { controle.trame(vue); controleAJour = true; }
     carnet.commencer(temps);
     lireRencontres();   // (U1-9) la trame du tic 0 : la bulle de l'objectif dès l'entrée
     // (décision 94 f du J3, lot I2b) les événements du portail (filIndisponible), publiés avant la partie : au carnet du J1
@@ -617,6 +619,7 @@ async function demarrer() {
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
+    controle.etiquettes(s.azur ?? null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }

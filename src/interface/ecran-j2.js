@@ -171,6 +171,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const refusLigne = creer('div', 'refus', 'refus', hud);
   refusLigne.style.cssText = 'position:absolute;left:16px;right:16px;top:96px;text-align:center;pointer-events:none;color:#f0c0a8;text-shadow:0 1px 2px #000';
   refusLigne.style.fontSize = '16px';
+  refusLigne.setAttribute('role', 'status'); refusLigne.setAttribute('aria-live', 'polite');   // (S1-1d ; WCAG 4.1.3)
   refusLigne.hidden = true;
   pioche.addEventListener('pointerdown', () => { const p = A.progression(); if (p > 0 && p < 1) A.annulerFantomeCarte(); }, true);
   // les cartes pleines

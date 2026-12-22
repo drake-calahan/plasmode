@@ -121,7 +121,8 @@ const CONSEILS_EVEIL = [
   'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
   'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
   'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
-  'Tab ou le bouton Lentille : voir ce que portent les veines.',
+  // (refondu au lot S1-1d, SPEC § 3.2 : V pour la lentille ; forme d'avant : 'Tab ou le bouton Lentille : …')
+  'V ou le bouton Lentille : voir ce que portent les veines.',
 ];
 
 test('lexique : la liste close de l\'annexe, famille par famille et terme par terme, figée', () => {

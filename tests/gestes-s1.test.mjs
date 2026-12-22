@@ -46,7 +46,7 @@ function banc({ notions = ACTE_I, monde = {}, sansTrame = false, zoom = 30, ecra
       for (let k = 1; k <= 5; k++) { b.attendre(20); b.p('bouge', { x: d.x + (f.x - d.x) * k / 5, y: d.y + (f.y - d.y) * k / 5 }, genre, bouton); }
       b.p('haut', f, genre, bouton); return b.attendre(10);
     },
-    touche(code, { maj = false, phases = ['bas', 'haut'] } = {}) { let r; for (const phase of phases) r = ctl.gestes.touche({ phase, code, t, repete: false, maj }) || r; return r; },
+    touche(code, { maj = false, phases = ['bas', 'haut'] } = {}) { let r = false; for (const phase of phases) r = ctl.gestes.touche({ phase, code, t, repete: false, maj }) || r; return r; },
     finir() { for (let k = 0; k < 200 && camera.cible; k++) animer(camera, 0.1); return b; },
     etat: () => ctl.etat(),
     // la ligne écrite sous le bandeau à l'image qui suit : un refus, ou ce qu'un geste raté dit
