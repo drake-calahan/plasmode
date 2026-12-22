@@ -88,9 +88,10 @@ test('décision 6 du J3 (décision 58, voie a) : le plafond du trésor à l\'act
 import { creerPartie, avancerPartie, restaurerPartie, empreintePartie, mondeDe, etatPartie, copierEtat, tailleEtat } from '../src/jeu/partie.js';
 import { decoderPartie } from '../src/jeu/sauvegarde.js';
 import { LIEUX_ACTE_I } from '../src/jeu/campagne.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lireJson = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
-const LIEUX = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lireJson(`../src/logique/lieux/${n}.json`)]));
+const LIEUX = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, sansS1(lireJson(`../src/logique/lieux/${n}.json`))]));   // (S1 § 0.4 : journaux et sauvegardes d'avant les données S1)
 const relire = fichier => {
   const brut = readFileSync(new URL(`./donnees/${fichier}`, import.meta.url));
   return decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });

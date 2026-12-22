@@ -11,6 +11,7 @@ import * as T from '../src/interface/textes/eveil.js';
 import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE, CONSEILS_DATES, CONSEILS_CARNET, FENETRE_TENU, SILENCE_TENU } from '../src/interface/carnet.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { trameEveil } from './aides/eveil-trame.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const conforme = (texte, options) => { const m = relever(texte, options); assert.equal(m.length, 0, decrireManques(texte, m)); };
 const droit = s => s.replace(/’/g, '\'');
@@ -655,7 +656,9 @@ const GRAINE_J1 = Number(process.env.J1_GRAINE || 1);
 const manquant = FICHIERS_A.find(u => !existsSync(u));
 test('J1-16 : file du carnet rejouée sur les événements de la graine 1 de J1-01', { skip: manquant ? `les trames de J1-01 ne sont pas encore là (${manquant.pathname.split('/').slice(-2).join('/')} manque, lot A)` : false }, async () => {
   const partie = await import(FICHIERS_A[0]);
-  const lieu = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
+  // (S1 § 0.4 : le journal gelé du dépôt se rejoue sans les données S1 du lieu, un journal neuf de l'arène (J1_JOURNAL) sur le lieu
+  // livré ; ancienne forme : le lieu livré dans les deux cas)
+  const livre = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), lieu = process.env.J1_JOURNAL ? livre : sansS1(livre), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
   const journal = Array.isArray(donnees) ? donnees : donnees.journal;
   const p = partie.creerPartie(lieu, { graine: GRAINE_J1, journal }), lecteur = creerLecteur(), carnet = creerCarnet({ memoire: memoireMorte() });
   const ecran = { lectures: 1, ouverturesFlux: 0, levees: 0, remplacements: 0 };

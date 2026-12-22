@@ -15,6 +15,7 @@ import { creerCamera, redimensionner, poserBoite } from '../../src/interface/cam
 import { creerHud, panneauPouls, piocheModele } from '../../src/interface/hud.js';
 import { creerEcranJ2 } from '../../src/interface/ecran-j2.js';
 import { creerDocument } from './dom.mjs';
+import { sansS1 } from '../../tools/moteurs/lieux-s1.js';
 
 const VARIANTE = process.argv[2] || 'aucun', REDESSINS = Number(process.argv[3]) || 2000;
 if (!['aucun', 'decisions', 'pouls', 'pioche'].includes(VARIANTE)) throw new Error(`variante inconnue : ${VARIANTE}`);
@@ -22,7 +23,7 @@ const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name ===
 const jeunes = () => v8.getHeapSpaceStatistics()[ESPACE_JEUNE].space_used_size;
 
 const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-const lieu = lire('../../src/logique/lieux/contact.json'), journal = lire('../donnees/j2-contact-g1.json').journal;
+const lieu = sansS1(lire('../../src/logique/lieux/contact.json')), journal = lire('../donnees/j2-contact-g1.json').journal;
 const P = creerPartie(lieu, { graine: 1, journal });
 avancerPartie(P, 1800, { auDela: true });
 let t = null;

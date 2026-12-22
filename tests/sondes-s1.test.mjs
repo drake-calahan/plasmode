@@ -49,3 +49,15 @@ test('S1-10 : fumée de usure-s1.mjs — à l\'écran et en Scripté, à Éveil 
     if (donnees === 's1') assert.ok(b.sansProgres30 <= 10, JSON.stringify(b)); else assert.ok(b.sansProgres30 >= 100, JSON.stringify(b));
   }
 });
+
+test('fumée : tools/sondes/mutations-s1a.mjs (lot S1-1a) porte les mutations de la paire A nommées au § 4.3, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s1a.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(l.map(m => m.id), ['D1', 'D2', 'D3', 'A1', 'A2', 'A3', 'P1', 'P2', 'P3', 'U1', 'U2', 'U3', 'U4', 'U5', 'J1', 'T1', 'T2', 'T3']);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s1a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-s1a.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-s1a.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
+});

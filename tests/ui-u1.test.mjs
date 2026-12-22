@@ -70,7 +70,9 @@ test('U1-1 : l\'échelle e = clamp(1, H/707, 1,4) au vingtième ; 823 × 707 gar
 // Scripté, tests/donnees/j2-<lieu>-g1.json), comme dans hud-j2.test.mjs
 function vueDuLieu(nom, tic, journal = false) {
   const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-  const P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
+  // (S1 § 0.4 : un journal enregistré se rejoue sans les données S1 du lieu ; ancienne forme : le lieu livré dans les deux cas)
+  const livre = lire(`../src/logique/lieux/${nom}.json`);
+  const P = creerPartie(journal ? sansS1(livre) : livre, { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
   avancerPartie(P, tic);
   const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
   rendreTrame(P, T.buffer);
@@ -703,6 +705,7 @@ test('U1-6 : sous u1, la ligne du carnet se tait quand une feuille ou une questi
 // place à côté du carnet). Mutations qui doivent faire échouer l'essai : la légende montrée sans lentille ; jamais repliée ;
 // repliée dès l'allumage ; le repli gardé à un nouvel allumage ; le toucher sans effet ; la place sur le carnet en 823.
 import * as HUD from '../src/interface/hud.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 const rouvrirLegende = m => HUD.rouvrirLegende(m);
 
 test('U1-8 : les textes de la légende (Flux, Solidité) passent le relevé du lexique', () => {

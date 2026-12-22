@@ -20,6 +20,7 @@ import { creerPartie, avancerPartie, porteePartie, mondeDe } from '../src/jeu/pa
 import { creerCampagne, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from '../src/jeu/campagne.js';
 import { carteFinActeModele } from '../src/interface/hud.js';
 import { relever } from './aides/lexique.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 
@@ -214,7 +215,8 @@ test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier c
   // contact.json tel quel.
   const b = JSON.parse(readFileSync(join(RACINE, 'tests/donnees/j2-campagne-g1-contact-7200.json'), 'utf8'));
   assert.equal(b.lieu, 'contact'); assert.equal(b.fin, 7200);
-  const P = creerPartie({ ...JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8')), fin: b.fin }, { graine: b.graine, porte: b.porte, journal: b.journal });
+  // (S1 § 0.4 : et sans les données S1 du lieu, que ce journal n'a pas connues ; ancienne forme : contact.json et la fin)
+  const P = creerPartie({ ...sansS1(JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8'))), fin: b.fin }, { graine: b.graine, porte: b.porte, journal: b.journal });
   const m = mondeDe(P);
   let devore = 0;
   for (let t = 0; t < b.duree; t++) { avancerPartie(P, 1); for (const e of m.evenements) if (e.type === 'devore' && e.tic === m.tic - 1) devore++; }

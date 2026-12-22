@@ -15,6 +15,7 @@ import { PerformanceObserver } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, soumettreJoueur, copierEtat, tailleEtat, mondeDe, etatPartie } from '../../src/jeu/partie.js';
 import { creerEcrivain, ecrireTrame, validerEvenements } from '../../src/logique/trame.js';
 import { tailleTrame } from '../../src/logique/trame-format.js';
+import { sansS1 } from '../../tools/moteurs/lieux-s1.js';
 
 const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name === 'new_space');
 const jeunes = () => v8.getHeapSpaceStatistics()[ESPACE_JEUNE].space_used_size;
@@ -53,7 +54,7 @@ const GROUPES = {
   async partie() {
     const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
     const journal = JSON.parse(readFileSync(new URL('../donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
-    const P = creerPartie(lieu, { graine: 1, journal }), monde = mondeDe(P);
+    const P = creerPartie(sansS1(lieu), { graine: 1, journal }), monde = mondeDe(P);   // (journal d'avant S1)
     avancerPartie(P, 1000, { auDela: true });
     if (globalThis.gc) globalThis.gc();
     const gros = []; let tics = 0, ramasses = 0, pire = 0;

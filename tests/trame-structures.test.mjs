@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, instantanePartie, restaurerPartie } from '../src/jeu/partie.js';
 import { disposition, VIDE } from '../src/logique/trame-format.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 // les champs 15 (structures) et 4 (structure) d'une trame, en tableaux simples
 function champs(P) {
@@ -57,7 +58,7 @@ test('décision 91 a : chaque structure du champ 15 a sa puce au champ 4 (un Pon
   const { readFileSync } = await import('node:fs');
   const d = JSON.parse(readFileSync(new URL('./donnees/j2-detour-g2.json', import.meta.url), 'utf8'));
   const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/detour.json', import.meta.url), 'utf8'));
-  const P = creerPartie(lieu, { graine: d.graine, porte: d.porte, journal: d.journal });
+  const P = creerPartie(sansS1(lieu), { graine: d.graine, porte: d.porte, journal: d.journal });   // (S1 § 0.4 : journal d'avant les données S1)
   let vues = 0, ponts = 0;
   for (let t = 0; t < 1800; t++) {
     avancerPartie(P, 1);

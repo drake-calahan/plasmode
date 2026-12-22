@@ -13,11 +13,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { creerPartie, avancerPartie, empreintePartie, etatPartie, mondeDe, porteePartie } from '../src/jeu/partie.js';
 import { creerCampagne, finirLieu, graineDuLieu, LIEUX_ACTE_I } from '../src/jeu/campagne.js';
 import { matiere } from '../src/logique/monde.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const LIEUX = ['detour', 'contact', 'lampe'];
 const url = f => new URL(`./donnees/${f}`, import.meta.url);
 const lire = f => JSON.parse(readFileSync(url(f), 'utf8'));
-const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
+// (S1 § 0.4 : les journaux ont été enregistrés avant les données S1 des lieux ; ancienne forme : le fichier livré tel quel)
+const lieu = nom => sansS1(JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8')));
 const json = v => JSON.parse(JSON.stringify(v));
 
 function bienForme(b, nom) {

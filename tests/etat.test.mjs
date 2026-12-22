@@ -338,6 +338,12 @@ const EXCLUS = [
   // active, à l'acte II ; la scène est à l'acte I. tests/organes-e4c.test.mjs le voit passer à 4 et revenir à 1 (liste
   // étendue de ce champ neuf, rien d'autre ; forme d'avant : la liste close sur travail.contactPression)
   ['champs.facteurC', 'notion d\'après : facteur de capacité de la Citerne de l\'acte II'],
+  // les champs des épingles du sprint S1 (docs/v2/s1/SPEC.md § 2.1 à § 2.4 et § 3.1, lot S1-1a) : ils ne changent que sous le
+  // service relatif, une donnée de lieu ; la scène, sans lieu, garde la règle « max ». tests/appels-s1.test.mjs les voit
+  // changer, passer par l'instantané et l'état creux (liste étendue de ces sept champs neufs, rien d'autre ; forme d'avant :
+  // la liste close sur champs.facteurC)
+  ...['epingleDabord', 'tenuesEpingles', 'sansProgres', 'meilleureDist', 'meilleuresTenues', 'epingleDe', 'serviesEpingles']
+    .map(c => [`organismes[].${c}`, 'notion d\'après : service relatif des épingles (sprint S1)']),
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé

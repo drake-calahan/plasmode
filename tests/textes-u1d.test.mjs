@@ -31,7 +31,7 @@ const entier = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00
 
 // une trame du banc (graine 2, journal du Scripté) au tic `tic`
 function trame(nom, tic) {
-  const J = lire(`./donnees/j2-${nom}-g2.json`), P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 2, journal: J.journal });
+  const J = lire(`./donnees/j2-${nom}-g2.json`), P = creerPartie(sansS1(lire(`../src/logique/lieux/${nom}.json`)), { graine: 2, journal: J.journal });   // (S1 § 0.4 : journal d'avant les données S1)
   avancerPartie(P, tic);
   const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
   rendreTrame(P, T.buffer);
@@ -181,6 +181,7 @@ test('U1d, m3 : un cran en mots (nom et deux lignes de chiffres, la Curiosité) 
 // (lot-u1d.md, corrections). En attendant, cet essai garde les deux égales. Mutation qui le fait échouer : la borne de
 // l'écran changée seule (4 ou 6).
 import { HUMEUR_BORNE } from '../src/interface/textes/acte1.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 test('U1d, m4 : la borne de l\'Humeur que l\'écran écrit est celle de la règle (src/jeu/campagne.js)', () => {
   const source = readFileSync(new URL('../src/jeu/campagne.js', import.meta.url), 'utf8');
   const m = /\bHUMEUR_BORNE = (\d+)\b/.exec(source);

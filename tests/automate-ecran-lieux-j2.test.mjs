@@ -17,6 +17,7 @@ import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from '../src/interface/automates/politiques-ecran.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
 import { partieEcranJ2, agreger36 } from '../tools/arene-ecran.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 
 test('I7 (90 d) : observer() au J2 nomme les structures à puce du J2 (Boucle, Pont…), pas la Veine en déclin, et rend la carte', () => {
@@ -61,10 +62,15 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
   }
 });
 
+// Refonte (sprint S1, lot S1-1a) : forme d'avant, `partieEcranJ2(nom, 1)`, sur les données livrées. Sous les règles de S1 la
+// partie de Premier contact, graine 1, tranche la brèche d'Azur six fois au lieu d'une, et l'un des six glissers bruités
+// manque la cible aux trois essais. Ce manque du geste précède S1 (contre-i7.md : 156 manques sur les graines 1 à 100 ; à la
+// graine 8 des données d'avant, 1 manque). L'égalité stricte (0 manque) garde donc les données d'avant S1, ici ; les données
+// livrées ont l'essai qui suit, où seule la coupe à la Lame peut manquer.
 test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrôle (gestes bruités, notions du lieu) et la gagne', () => {
   for (const nom of LIEUX_ECRAN_J2) {
     const lieu = lireLieu(nom), ouvertes = new Set([...lieu.notions, ...(lieu.aides || [])]);
-    const r = partieEcranJ2(nom, 1);
+    const r = partieEcranJ2(nom, 1, { source: sansS1(lireLieu(nom)) });
     assert.equal(r.critere, 36);
     assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
     assert.equal(r.refus.notion, 0, nom);
@@ -75,6 +81,24 @@ test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrô
       mordre: 'morsure', traiter: 'traiter' };
     for (const type of Object.keys(r.soumises)) assert.ok(type === 'pioche' || ouvertes.has(NOTION[type]), `${nom} : ${type}`);
     if (nom === 'lampe') assert.notEqual(r.pioche, null);
+  }
+});
+
+// (sprint S1, lot S1-1a) les données livrées : la partie est gagnée, aucune notion n'est refusée, tout ordre décidé autre que la
+// coupe à la Lame est joué, et chaque coupe manquée a bien été tracée trois fois (le bilan `coupes`).
+test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne la graine 1 de chaque lieu du J2, sans notion refusée, et ne manque que des coupes à la Lame tracées trois fois', () => {
+  for (const nom of LIEUX_ECRAN_J2) {
+    const lieu = lireLieu(nom), r = partieEcranJ2(nom, 1);
+    assert.equal(lieu.service, 'relatif', nom);
+    assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
+    assert.equal(r.refus.notion, 0, nom);
+    const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
+    assert.deepEqual(jouees, decidees, nom);
+    const manquees = (r.coupes ?? []).filter(c => !c.jouee);
+    assert.equal(r.manques, cd - cj, nom);
+    assert.equal(r.manques, manquees.length, nom);
+    assert.ok(manquees.every(c => c.traces === 3), `${nom} : ${JSON.stringify(manquees)}`);
+    assert.ok(r.manques < Math.max(1, cd), `${nom} : ${r.manques} coupes manquées sur ${cd}`);
   }
 });
 

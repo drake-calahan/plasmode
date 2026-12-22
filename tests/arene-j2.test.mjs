@@ -369,7 +369,9 @@ test('arène J2 : des parties gagnées entières (Éveil, Scripté et expert ; P
   const releve = (motif, critere, lieu, variante, graine) => readdirSync(dossier).filter(f => f.startsWith(motif)).flatMap(f => lire(path.join(dossier, f)))
     .find(l => l.critere === critere && l.lieu === lieu && l.variante === variante && l.graine === graine);
   for (const [critere, lieu, variante, graine] of [['J2-32', 'eveil', 'expert', 4], ['J2-38', 'contact', 'scripte', 3], ['J2-38', 'lampe', 'scripte', 4]]) {
-    const [l] = await J2.jouerTranche({ critere, lieu, variante, graines: [graine, graine] }, () => {});
+    // (refondu au lot S1-1a du sprint S1, § 0.4 et S1-12 : les relevés ont été joués avant les données S1 des lieux, la partie
+    // comparée se joue donc sans elles, avantS1 ; ancienne forme : le même appel sans avantS1)
+    const [l] = await J2.jouerTranche({ critere, lieu, variante, graines: [graine, graine], avantS1: true }, () => {});
     const quoi = `${critere} ${lieu} graine ${graine}`;
     formeLigne(l, { critere, lieu, graine });
     assert.equal(l.gagne, true, quoi);

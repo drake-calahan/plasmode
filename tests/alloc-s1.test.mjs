@@ -41,7 +41,10 @@ const SONDE = (nom, gestes) => `
   }
   console.log(JSON.stringify(R));
 `;
-for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52], [590, 72, 30], [1000, 30, 74]]], ['contact', [[60, 34, 36], [70, 49, 57], [580, 34, 36], [590, 49, 57]]]]) {
+// (corrigé avec le code : à Premier contact, les quatre Appels d'abord écrits — [60, 34, 36], [70, 49, 57], [580, 34, 36], [590,
+// 49, 57] — ne donnaient que 56 épingles relevées aux 96 secondes mesurées, sous le minimum de 80 que l'essai demande ; deux
+// Appels lointains au tic 900 les complètent. Le minimum et le seuil, 0 octet, sont inchangés.)
+for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52], [590, 72, 30], [1000, 30, 74]]], ['contact', [[60, 34, 36], [70, 49, 57], [580, 34, 36], [590, 49, 57], [900, 80, 70], [910, 60, 20]]]]) {
   test(`S1-13 : les étapes intentions, objectifs et transport n'allouent rien hors événements sous les règles de S1 (${nom}, tics 600 à 1 600)`, () => {
     const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE(nom, gestes)], { cwd: racine, encoding: 'utf8', timeout: 170000 });
     assert.equal(r.status, 0, r.stderr);

@@ -360,9 +360,10 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
   // refondu au J2 (§ 3.4) : codes 8 à 13 ; refondu au lot C2 du J3 (cahier du jalon 3, § 3.2) : `retenue` 14 (forme
   // d'avant : la même table close sur pioche: 13) ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18
   // (forme d'avant : la même table close sur retenue: 14) ; refondu au lot R6 du J3 (partie 2 § 3.3) : accepter 15 (forme
-  // d'avant : la même table sans accepter)
+  // d'avant : la même table sans accepter) ; refondu au lot S1-1a du sprint S1 (docs/v2/s1/SPEC.md § 2.2) : prioriser 19 (forme
+  // d'avant : la même table close sur ouvrir: 18)
   assert.deepEqual({ ...COMMANDES }, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, rendre: 8, pousser: 9,
-    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, accepter: 15, vouer: 16, fermer: 17, ouvrir: 18 });
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13, retenue: 14, accepter: 15, vouer: 16, fermer: 17, ouvrir: 18, prioriser: 19 });
   const { monde } = petitMonde(), vus = new Set();
   const voir = (c, raison, epingle = 0) => {
     const e = refus(jouer(monde, c));

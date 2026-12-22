@@ -19,7 +19,8 @@ test('lieu : eveil.json est fait d\'entiers, W et H pairs, boîte d\'au plus 132
   assert.ok(entiers(d), 'aucun nombre à virgule dans le lieu');
   assert.equal(d.largeur % 2, 0); assert.equal(d.hauteur % 2, 0);
   assert.ok(2 * d.murs.boiteRonde.rayon <= 132, 'boîte de plus de 132 cellules');
-  assert.deepEqual(d.notions, ['appel']);
+  // (refondu au lot S1-1a du sprint S1, docs/v2/s1/SPEC.md § 2.2 : la notion priorite s'ouvre à Éveil ; forme d'avant : ['appel'])
+  assert.deepEqual(d.notions, ['appel', 'priorite']);
   assert.deepEqual(d.objectif, { type: 'flocons', n: 3, exclus: [0] });
   assert.equal(d.fin, 4800); assert.equal(d.goutte, 40); assert.equal(d.acte, 1); assert.equal(d.nom, 'eveil');
   assert.deepEqual(d.gisements.map(g => g.numero), [0, 1, 2, 3, 4]);
@@ -45,7 +46,7 @@ test('lieu : deux chargements donnent la même grille et la même empreinte d\'�
   assert.equal(a.bruitLongueur, 0.15);
   assert.equal(chargerLieu(eveil(), { graine: 3, bruitLongueur: 0 }).bruitLongueur, 0);
   assert.equal(a.etat.acte, 1);
-  assert.deepEqual([...a.notions], ['appel']);
+  assert.deepEqual([...a.notions], ['appel', 'priorite']);   // (refondu, S1 § 2.2 ; forme d'avant : ['appel'])
 });
 
 /** La goutte d'un chargement, en indices de cellules rangés. */

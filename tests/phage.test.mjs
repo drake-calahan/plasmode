@@ -37,6 +37,7 @@ import { tailleTrame, disposition, EVENEMENTS } from '../src/logique/trame-forma
 import { PHAGE, marquerMortsPhage, travailPhage, cumulerFlux, preparerPhage, propagerPhage } from '../src/logique/rivales/phage.js';
 import { naitre } from '../src/logique/corps.js';
 import { FACTEUR_FERME, FACTEUR_OUVERT } from '../src/logique/organes/organes.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const GRAINES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const TICS = 1200;
@@ -254,7 +255,7 @@ test('J3-22 (6) : deux processus donnent la même empreinte de ι et de tPhage �
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 
 test('J3-22 (lieu) : chargerLieu pose le Phage de `phage.source` (trois cellules) ; un lieu sans Phage n\'en a pas', () => {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiPhage'; d.acte = 2; d.nutriments = 2;
   const g = d.gisements[0];
   d.phage = { source: [{ x: g.x - 1, y: g.y }, { x: g.x, y: g.y }, { x: g.x + 1, y: g.y }] };

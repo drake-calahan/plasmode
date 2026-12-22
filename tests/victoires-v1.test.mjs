@@ -110,8 +110,10 @@ test('V1 (b) : hors de l\'objectif rivale (Éveil, La lampe), le champ 47 vaut �
 // docs/v2/j3/merci-contact-v1.jsonl) : chaque trame est comparée au monde du même tic, la vue de la merci gardée.
 const CONTACT = (() => {
   let attendu = null, ecarts = [], vues = 0, merci = null, avant = null, maxPression = 0;
+  // (refondu au lot S1-1a du sprint S1, § 0.4 : ce relevé est d'avant les données S1 de Premier contact ; forme d'avant : le
+  // lieu livré, sans `source`)
   partieEcranJ2('contact', 1, {
-    duree: 2700,
+    source: sansS1(LIEU('contact')), duree: 2700,
     suivre: P => {
       const m = mondeDe(P), az = m.organismes.find(o => o && o.etatJ2 && o.etatJ2.souche === 2 && o.id !== 1);
       let p = 0;
@@ -332,6 +334,7 @@ test('V1 (c) : les chiffres des cartes de fin suivent les données des lieux ; l
 import { creerDocument } from './aides/dom.mjs';
 import { creerHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 test('V1 (b) : la Menace se pose sous le panneau Objectif quand il grandit, jamais plus haut que sa place', () => {
   for (const [L, H] of [[1400, 966], [823, 707]]) {

@@ -20,6 +20,7 @@ import * as PARTIE from '../src/jeu/partie.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const MAILLES = [[2, 2], [4, 6], [104, 104], [114, 114], [120, 90], [2, 1000]];
 const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
@@ -190,7 +191,7 @@ test('J3-85 (39 à 42, 45) : une trame de la logique porte 0 aux champs réserv�
 // donc un hab non nul que le champ 43, qui ne parle que du joueur, ne doit pas porter. Montage : la maille d'Éveil à
 // l'acte II, une rivale (souche 3) sur un gisement à l'est, du sel sous elle.
 function lieuRivaleSalee() {
-  const d = eveil();
+  const d = sansS1(eveil());  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiSelRivale'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.observateur = null;
   const g = d.gisements.length;
   d.gisements.push({ numero: g, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });

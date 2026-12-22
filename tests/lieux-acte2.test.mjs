@@ -19,6 +19,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { chargerLieu, verifierLieu, verifierNotions, AMBITIONS_RESERVE, LENTILLES } from '../src/logique/lieux/charger.js';
 import { empreinteMonde } from '../src/logique/monde.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const copie = o => JSON.parse(JSON.stringify(o));
@@ -36,7 +37,7 @@ const LABORANTIN = {
 // Un lieu de l'acte II fabriqué sur la maille d'Éveil : deux nutriments, une colonie de P (gisement 5), une rivale Carmin
 // (souche 3) sur un gisement 6 à l'est, l'objectif stock et sa variante, le laborantin commun.
 function lieuActe2(o = {}) {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiActe2'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });
@@ -283,6 +284,10 @@ test('J3-60 (4) et (7), Le dédale : aucune métrique ne nomme une notion ; ambi
   assert.equal(d.plafond, undefined, 'plafond du trésor : le défaut de l\'acte II, 120 S (§ 3.5)');
 });
 
+// Refondu au lot S1-1a du sprint S1 (docs/v2/s1/SPEC.md § 2.2) : la table ouvre `priorite` à Éveil ; elle n'a de sens que sous le
+// service relatif, que Carmin et Le dédale reçoivent à la tâche T2 du sprint (leurs JSON sont inchangés en T1). Les notions
+// cumulées de ces deux lieux se lisent donc sans elle jusque-là. Forme d'avant : `…flatMap(x => x.neuves)` tel quel.
+const sansPriorite = l => l.filter(n => n !== 'priorite');
 test('J3-60 (3), Le dédale : notions.json porte la ligne du Dédale (deplacerCoeur neuve, aucune aide neuve), la phrase de nécessité de la conception, ses critères (J3-73, J3-58) et sa règle (chemin dans dedale.json) ; la table reste valide', () => {
   const T = lireJSON('notions'), l = T.lieux.find(x => x.nom === 'dedale');
   assert.ok(l, 'la ligne du Dédale');
@@ -299,7 +304,7 @@ test('J3-60 (3), Le dédale : notions.json porte la ligne du Dédale (deplacerCo
   assert.ok(noms.indexOf('dedale') > noms.indexOf('lampe'));
   // les notions cumulées de la table jusqu'au Dédale sont ouvertes au Dédale (égalité quand les lignes de Carmin à Trois
   // cœurs seront là, lots L3 à L6)
-  const cumul = T.lieux.slice(0, noms.indexOf('dedale') + 1).flatMap(x => x.neuves);
+  const cumul = sansPriorite(T.lieux.slice(0, noms.indexOf('dedale') + 1).flatMap(x => x.neuves));
   for (const n of cumul) assert.ok(d.notions.includes(n), `${n} ouverte au Dédale`);
   if (['carmin', 'merdesel', 'fievre', 'troiscoeurs'].every(n => noms.includes(n))) assert.deepEqual(d.notions, cumul);
   assert.equal(verifierNotions(T), true);
@@ -446,7 +451,7 @@ test('J3-60 (3), Carmin : notions.json porte la ligne de Carmin (retenue et cite
   const noms = T.lieux.map(x => x.nom);
   assert.ok(noms.indexOf('carmin') > noms.indexOf('lampe') && noms.indexOf('carmin') < noms.indexOf('dedale'), 'après La lampe, avant Le dédale (ordre de LIEUX_ACTE_II)');
   // les notions cumulées de la table jusqu'à Carmin sont exactement celles de Carmin (premier lieu de l'acte II)
-  const cumul = T.lieux.slice(0, noms.indexOf('carmin') + 1).flatMap(x => x.neuves);
+  const cumul = sansPriorite(T.lieux.slice(0, noms.indexOf('carmin') + 1).flatMap(x => x.neuves));
   assert.deepEqual([...d.notions].sort(), [...cumul].sort());
   assert.equal(verifierNotions(T), true);
 });

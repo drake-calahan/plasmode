@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { LIEUX_ACTE_I, LIEUX_ACTE_II, creerCampagne, partieDuLieu, finirLieu } from '../../src/jeu/campagne.js';
 import { mondeDe } from '../../src/jeu/partie.js';
+import { sansS1 } from '../../tools/moteurs/lieux-s1.js';
 
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const copie = o => JSON.parse(JSON.stringify(o));
@@ -20,7 +21,7 @@ const rivale = (souche, numero, x, gisementSous, humeur) => ({
 
 // Un lieu factice de l'acte II, de nom et de rang donnés, avec ses rivales (souche 2 Azur, 3 Carmin, 4 Lichen)
 function lieuFactice(nom, rang, rivales) {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : sans les données S1 du lieu)
   d.nom = nom; d.rang = rang; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });

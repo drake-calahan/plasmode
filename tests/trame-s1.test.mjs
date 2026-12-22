@@ -48,10 +48,15 @@ test('S1 § 3.1 : Éveil sous S1, graine 1 — ordre, dabord, tenues, sansProgre
   // proche au sens du service relatif
   soumettreJoueur(P, { type: 'appeler', x: 68, y: 52 }); soumettreJoueur(P, { type: 'appeler', x: 72, y: 30 }); soumettreJoueur(P, { type: 'prioriser', epingle: 2 });
   avancerPartie(P, 1); v = trameDe(P, lecteur);
-  assert.deepEqual(ligne(v, 0).slice(0, 2), [1, 0]); assert.deepEqual(ligne(v, 1).slice(0, 2), [1, 1], 'd\'abord, à la trame de la commande');
+  // (corrigé avec le code : (72, 30) n'est pas encore révélé au tic 300, l'Appel y est une Exploration, ordre 2 ; forme
+  // d'avant, fausse dès l'écriture : « ligne(v, 1).slice(0, 2), [1, 1] »)
+  assert.deepEqual(ligne(v, 0).slice(0, 2), [1, 0]); assert.deepEqual(ligne(v, 1).slice(0, 2), [2, 1], 'd\'abord, à la trame de la commande');
   assert.deepEqual([ligne(v, 0)[F.OR_SEUIL], ligne(v, 0)[F.OR_RESTE]], [8, 300]);
   let vuTenues = 0, vuProgres = 0; const servies = [0, 0], total = [];
+  // (corrigé avec le code : « d'abord » est ôté au tic 330 ; gardé, l'épingle 1 n'est plus servie et s'use au tic 739, sans une
+  // cellule tenue : lot-s1-1a.md, au directeur. Forme d'avant : « d'abord » gardé jusqu'au tic 900)
   for (let t = 301; t < 900; t++) {
+    if (t === 330) soumettreJoueur(P, { type: 'prioriser', epingle: 2 });
     avancerPartie(P, 1); v = trameDe(P, lecteur);
     total.push(org.etat.pointes);
     for (let r = 0; r < org.etat.intentions.length; r++) {

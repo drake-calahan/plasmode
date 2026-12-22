@@ -16,6 +16,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, goutte, segment, puce } from './aides/eveil-trame.mjs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { attentePouls } from '../src/interface/textes/eveil.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lecteur = creerLecteur();
 const vueDe = o => lecteur.lire(trameEveil(o));
@@ -469,7 +470,7 @@ test('B2 : le modèle gardé d\'un panneau ouvert montre ce que montre le modèl
   const { creerPartie, avancerPartie, prendreTrame, rendreTrame } = await import('../src/jeu/partie.js');
   const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
   const journal = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
-  const P = creerPartie(lieu, { graine: 1, journal });
+  const P = creerPartie(sansS1(lieu), { graine: 1, journal });   // (S1 § 0.4 : journal d'avant les données S1)
   avancerPartie(P, 900, { auDela: true });
   const d = disposition(823, 707), cam = camera(), lire = creerLecteur();
   const sorties = new Map(), points = [[411, 353], [300, 250], [520, 420], [600, 300], [200, 500], [450, 200]];

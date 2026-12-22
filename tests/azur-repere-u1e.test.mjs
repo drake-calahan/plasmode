@@ -21,10 +21,12 @@ import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera
 import { scene } from '../src/interface/lentilles.js';
 import * as VE from '../src/interface/vue-ecran.js';
 import { ecranDuLieu } from '../src/jeu/page.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const J = lire('./donnees/j2-contact-g2.json');
-const LIEU = lire('../src/logique/lieux/contact.json');
+// (S1 § 0.4 : le journal rejoué a été enregistré avant les données S1 du lieu ; ancienne forme : lire('…/contact.json') tel quel)
+const LIEU = sansS1(lire('../src/logique/lieux/contact.json'));
 const DEPART = ecranDuLieu(LIEU).azur;
 function camera(v) {
   const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });

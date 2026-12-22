@@ -26,6 +26,7 @@ import * as F from '../src/logique/trame-format.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, republierTrame, mondeDe, copierEtat, tailleEtat, restaurerPartie, empreintePartie } from '../src/jeu/partie.js';
 import { rangLieu } from '../src/interface/textes/campagne.js';
 import * as SOL from '../src/logique/sol.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const LIEUX = ['eveil', 'detour', 'contact', 'lampe'];
@@ -485,7 +486,8 @@ test('décision 61 : les colonnes 0 à 5 du champ 29 (Coût, Longueur, Détour, 
   // (le journal enregistré de la graine 1 de J1-01 : sans commande, le corps ne relie pas encore assez de gisements à
   // 1 200 tics pour définir plusieurs mesures ; Dépendance au cœur y reste indéfinie et éprouve l'écriture de −1)
   const journal = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
-  const P = creerPartie(lire('eveil'), { graine: 1, journal }), monde = mondeDe(P);
+  // (S1 § 0.4 : un journal d'avant les données S1 ; ancienne forme : lire('eveil') tel quel)
+  const P = creerPartie(sansS1(lire('eveil')), { graine: 1, journal }), monde = mondeDe(P);
   avancerPartie(P, 1200, { auDela: true });
   republierTrame(P);
   const t = prendreTrame(P), d = F.disposition(monde.L, monde.H), tb = new Float32Array(t.buffer.slice(0), d.parties.tableauBord.decalage, d.parties.tableauBord.nombre);

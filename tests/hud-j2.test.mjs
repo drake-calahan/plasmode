@@ -18,6 +18,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const TOUTES = ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde'];
 const TRONC = { numero: 7, t: 'tronc', cellules: segment(55, 52, 64, 52) };
@@ -294,7 +295,9 @@ test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytiqu
 // (avec `journal` : la partie du Scripté, tests/donnees/j2-<lieu>-g1.json)
 function vueDuLieu(nom, tic, journal = false) {
   const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-  const P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
+  // (S1 § 0.4 : un journal enregistré se rejoue sans les données S1 du lieu ; ancienne forme : le lieu livré dans les deux cas)
+  const livre = lire(`../src/logique/lieux/${nom}.json`);
+  const P = creerPartie(journal ? sansS1(livre) : livre, { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
   avancerPartie(P, tic);
   const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
   rendreTrame(P, T.buffer);

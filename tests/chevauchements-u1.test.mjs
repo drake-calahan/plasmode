@@ -49,8 +49,10 @@ function tramesDuBanc(nom) {
   // Éveil est de l'acte I : ses puces sont celles du J1 (principal.js : creerEmergences({ j2: J2 && rangJ2 > 0 }))
   const lecteur = creerLecteur(), emergences = creerEmergences({ j2: nom !== 'eveil' }), gardees = [], reserve = [];
   let duree, P = null;
-  if (nom === 'eveil') duree = jouerScripte('eveil', { graine: 2, duree: lire('../src/logique/lieux/eveil.json').fin }).ticGagne + 1;
-  else { const J = lire(`./donnees/j2-${nom}-g2.json`); duree = J.duree; P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 2, journal: J.journal }); }
+  // (S1 § 0.4 : les trames du banc sont celles des lieux sans les données S1, sous lesquelles leurs journaux ont été enregistrés ;
+  // ancienne forme : les lieux livrés tels quels)
+  if (nom === 'eveil') duree = jouerScripte('eveil', { graine: 2, source: sansS1(lire('../src/logique/lieux/eveil.json')), duree: lire('../src/logique/lieux/eveil.json').fin }).ticGagne + 1;
+  else { const J = lire(`./donnees/j2-${nom}-g2.json`); duree = J.duree; P = creerPartie(sansS1(lire(`../src/logique/lieux/${nom}.json`)), { graine: 2, journal: J.journal }); }
   const fixes = new Set([0.1, 0.3, 0.5, 0.7, 0.9].map(f => 10 * Math.round(f * duree / 10)));
   const voulus = new Set(fixes);
   // le complément, si le lieu n'a pas quatre apparitions et une annonce (Éveil n'a pas d'observateur) : 20, 40, 60 et
@@ -208,6 +210,7 @@ import { pucesEcran } from '../src/interface/hud.js';
 import { cellule } from '../src/interface/camera.js';
 import { celluleAzur } from '../src/interface/vue-ecran.js';
 import * as F from '../src/logique/trame-format.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 // deux étiquettes centrées qui se coupent de plus de 1 px dans chaque sens (coupeCentres de lentilles.js)
 const coupeC = (o, q) => coupe(coin(o), coin(q));

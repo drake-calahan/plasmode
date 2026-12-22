@@ -27,9 +27,13 @@ import { partieEcranJ2 } from '../tools/arene-ecran.mjs';
 import { creerNaifContact } from '../tools/automates/naif-contact-ecran.mjs';
 import { TYPE_MORSURE } from '../src/logique/intention.js';
 import { creerDocument } from './aides/dom.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const source = f => readFileSync(new URL(f, import.meta.url), 'utf8');
 const LIEU = JSON.parse(source('../src/logique/lieux/contact.json'));
+// (refondu au lot S1-1a du sprint S1, § 0.4 : les tics de ces vues — la merci au tic 2 571, le front au tic 1 151 — ont été relevés
+// avant les données S1 de Premier contact ; les parties qui les donnent se jouent donc sans elles, `source` ; ancienne forme :
+// partieEcranJ2('contact', 1, { … }) sur le lieu livré)
 const NOTIONS = [...LIEU.notions, ...(LIEU.aides || [])], ACTES = LIEU.actes ?? ['devorer', 'epargner'];
 const cloner = v => { const c = {}; for (const [k, x] of Object.entries(v)) c[k] = ArrayBuffer.isView(x) ? x.slice() : x; return c; };
 const recouvre = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -52,7 +56,7 @@ const avecFront = v => { for (let i = 0; i < v.N; i++) if (v.contact[i] >= 1 && 
 let FRONT = null;
 const MERCI = (() => {
   let vue = null;
-  partieEcranJ2('contact', 1, { duree: 2700, voir: v => { if (vue === null && marqueMerci(v)) vue = cloner(v); if (FRONT === null && avecFront(v)) FRONT = cloner(v); } });
+  partieEcranJ2('contact', 1, { source: sansS1(LIEU), duree: 2700, voir: v => { if (vue === null && marqueMerci(v)) vue = cloner(v); if (FRONT === null && avecFront(v)) FRONT = cloner(v); } });
   return vue;
 })();
 // Premier contact, graine 1 : le joueur naïf (il mord Azur où l'écran l'y invite), 1 200 tics ; à chaque trame, les
@@ -61,7 +65,7 @@ const NAIF = (() => {
   let P = null, morsure = null;
   const ecarts = [], d = dispositionHud(1400, 966, { j2: true, u1: true });
   let camera = null, vues = 0, avecMorsure = 0;
-  partieEcranJ2('contact', 1, {
+  partieEcranJ2('contact', 1, { source: sansS1(LIEU),
     duree: 1200, decider: creerNaifContact({ variante: 'etiquette' }).decider, suivre: p => { P = p; },
     voir: v => {
       vues++;
