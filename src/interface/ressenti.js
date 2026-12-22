@@ -167,7 +167,7 @@ export function creerRessenti() {
       const p = plusProche(vue, x, y);
       if (p === null) continue;
       const servie = O[b + OR_SERVIE] > 0, dabord = O[b + OR_DABORD] === 1;
-      const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(O[b + OR_TENUES], O[b + OR_SEUIL]) : '';
+      const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       const texte = !servie ? SERVICE_ATTENTE : dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null;
       const use = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? suse(O[b + OR_RESTE]) : null;
       L.push({ numero: E[e + EP_NUMERO], x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, use });
