@@ -26,6 +26,24 @@ test('S1-08 : fumée de file-appels-s1.mjs — deux Appels à Éveil, graine 1, 
   assert.equal(lancer('file-appels-s1.mjs', '--lieu', 'eveil').code, 2, 'sans cibles : refusé');
 });
 
+test('S1-08 : --usure n joue le même Appel sous un autre délai d\'usure (proposition mesurée du rapport S1-1a), refusé sous 0 tic', () => {
+  const base = ['--lieu', 'eveil', '--graines', '1-1', '--tic', '300', '--cibles', '68,52', '72,30', '--dabord', '--duree', '1500', '--json'];
+  const donnee = lancer('file-appels-s1.mjs', ...base), autre = lancer('file-appels-s1.mjs', ...base, '--usure', '450');
+  assert.equal(autre.code, 0, autre.erreur);
+  assert.deepEqual([donnee.lignes[0].usure, autre.lignes[0].usure], [300, 450]);
+  // d'abord sur B : A, privée de service, est usée à 300 tics sans progrès ; sous 450, elle l'est plus tard ou jamais
+  assert.ok(donnee.lignes[0].res[0].usee !== null, JSON.stringify(donnee.lignes[0]));
+  assert.ok(autre.lignes[0].res[0].usee === null || autre.lignes[0].res[0].usee >= donnee.lignes[0].res[0].usee + 100, JSON.stringify(autre.lignes[0]));
+  assert.equal(lancer('file-appels-s1.mjs', ...base, '--usure', '0').code, 2);
+});
+
+test('fumée : tools/sondes/j238-eveil.mjs — J2-38 à Éveil (relivraison, décision 62 d du J3) : une ligne par graine, à la forme que tools/verif-j3.mjs recompte', () => {
+  const r = lancer('j238-eveil.mjs', '1', '2'); assert.equal(r.code, 0, r.erreur);
+  assert.deepEqual(r.lignes.map(l => [l.critere, l.lieu, l.automate, l.variante, l.graine]), [1, 2].map(g => ['J2-38', 'eveil', 'scripte', 'scripte', g]));
+  for (const l of r.lignes) { assert.equal(l.gagne, true); assert.ok(Number.isInteger(l.ticGagne) && Number.isInteger(l.empreinte), JSON.stringify(l)); }
+  assert.equal(lancer('j238-eveil.mjs', '2', '1').code, 2, 'graines à l\'envers : refusé');
+});
+
 test('S1-10 : fumée de usure-s1.mjs — à l\'écran et en Scripté, à Éveil et au Dédale (données S1 forcées), 900 tics ; une ligne par partie puis un résumé par lieu', async () => {
   const e = lancer('usure-s1.mjs', '--lieux', 'eveil', '--graines', '1-1', '--duree', '900', '--json'); assert.equal(e.code, 0, e.erreur);
   const [p, r] = e.lignes;

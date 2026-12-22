@@ -17,6 +17,7 @@ import { creerPartie, avancerPartie, mondeDe, empreintePartie } from '../src/jeu
 import { creerExpert } from '../src/jeu/automates/expert.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 import * as V from '../tools/verif-lampe.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lampe = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8'));
 // (décision 88 a : la durée de la lampe de lampe.json passe à 720 tics ; avant, « dureeLampe: 600 »)
@@ -539,8 +540,11 @@ test('J2-15 : branche restaurée au tic d\'application, sans intervention, même
 // 4400, lieu: l }) ») jouait F6 à la place de départ, alors (10, 43) ; elle est désormais (46, 64), où le Scripté ne le
 // tient pas avant 4 400. L'essai joue F6 à la place du J2 (V.PLACE_J2, donnees.place) : révélé à 3 024 par une
 // exploratrice élue à 13,8 cellules (décision 63 b), tenu à 4 399. La propriété vérifiée ne change pas.
+// Refondé de nouveau par S1-1a (décision 151) : la forme d'avant (« const l = V.lieuLampe() ») joue désormais La lampe sous
+// les données de S1 (service relatif, usure, 3 jetons), où le Scripté ne tient pas F6 avant 4 400 (« F6 tenu (-1) »).
+// L'essai joue la même partie sur les données d'avant S1 (sansS1). La propriété vérifiée, celle de l'outil, ne change pas.
 test('partie jouée : F6 révélé au joueur au tic de son gisementRevele (numéro 6 du lieu), avant d\'être tenu (graine 6, F3 en (57, 100), sans lampe)', () => {
-  const l = V.lieuLampe(); l.gisements[3].y = 100; l.vigilanceDepart = 0;
+  const l = sansS1(V.lieuLampe()); l.gisements[3].y = 100; l.vigilanceDepart = 0;
   const a = V.jouerLampe({ graine: 6, variante: 'complet', duree: 4400, lieu: l, donnees: { ...V.DONNEES_BASE, place: [...V.PLACE_J2] } });
   assert.ok(a.f6.ticTenu >= 0, `F6 tenu (${a.f6.ticTenu})`);
   assert.ok(a.f6.ticRevele >= 0 && a.f6.ticRevele <= a.f6.ticTenu, `révélé (${a.f6.ticRevele}) avant d'être tenu (${a.f6.ticTenu})`);

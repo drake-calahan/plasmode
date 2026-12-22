@@ -441,7 +441,9 @@ test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa 
   // avant le premier pouls : l'attente en tête, pas d'addition
   const d = bandeau(vueDuLieu('detour', 1), 0, { j2: true }).economie;
   assert.equal(d.surplus, 'Premier pouls dans 0:06'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
-  assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 2');
+  // (refondu par S1-1a, décision 151 : le Détour ouvre à 3 jetons, donnée jetonsJoueur. Forme d'avant :
+  //   assert.equal(d.appels, 'Appels libres : 2');)
+  assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 3');
   assert.deepEqual({ ...d.puces }, { repu: false, delie: null });
 });
 
