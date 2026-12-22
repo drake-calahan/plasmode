@@ -6,13 +6,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerDocument, role, visible } from './aides/dom.mjs';
-import { creerHud, disposition, marqueurMenace, modeleHud, STYLE } from '../src/interface/hud.js';
+import { creerHud, disposition, marqueurMenace, modeleHud, placeBulle, STYLE } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { scene } from '../src/interface/lentilles.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { trameEveil, goutte } from './aides/eveil-trame.mjs';
 import { ecranDuLieu } from '../src/jeu/page.js';
+import { BULLES_ACTE_II } from '../src/interface/textes/acte2.js';
+import { redite } from '../src/interface/rencontres.js';
 import { readFileSync } from 'node:fs';
 
 const TAILLES = [[1400, 966], [823, 707], [369, 905]], DEDALE = 8;
@@ -75,4 +77,31 @@ test('§ 3.5 : l\'étiquette de l\'objectif cède la place à la ligne du carnet
   const E = scene(v, {}, c, { u1: true, carnet }).objectif.etiquette;
   assert.equal(E.cachee, false);
   assert.ok(!coupent({ x: E.x - E.l / 2, y: E.y - E.h / 2, l: E.l, h: E.h }, carnet), JSON.stringify(E));
+});
+
+test('S1-05 : la bulle de première rencontre ne se pose pas sur [Carnet] au Dédale (relevé du banc : milieu, 1400 × 966, 7 × 34 px)', () => {
+  for (const [l, h] of [[1400, 966], [823, 707]]) {
+    const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    const d = ecran.disposer(l, h, { u1: true, portraitU1: true, rang: DEDALE }), c = creerCamera({ largeur: 114, hauteur: 114, j2: true });
+    ecran.carnet({ rang: DEDALE, page: null });
+    const bouton = boite(role(document.body, 'carnet-page'));
+    redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 57, cy: 57, rayon: 50 });
+    let n = 0;
+    for (let y = 40; y < 112; y += 2) for (let x = 2; x < 60; x += 2) {
+      const b = placeBulle(d, c, { id: 'citerne', titre: 'Première fois', texte: BULLES_ACTE_II.citerne.texte(), ancre: { genre: 'monde', x, y } }); n++;
+      assert.ok(!coupent(b, bouton), `${l} : site en (${x}, ${y}), bulle ${Math.round(b.x)}, ${Math.round(b.y)}`);
+    }
+    assert.ok(n > 1000);
+    // un lieu sans page de carnet n'a pas la place : ses bulles se posent comme avant
+    assert.equal(ecran.disposer(l, h, { u1: true, portraitU1: true, rang: 1 }).places.carnetPage, undefined);
+  }
+});
+
+test('S1 § 3.5 : la bulle et le carnet ne disent pas la même phrase au même moment : la ligne se tait tant que sa bulle est là', () => {
+  for (const [bulle, ligne] of [['citerne', 'dedale.siteMur'], ['citerne', 'carmin.siteMur'], ['colonie', 'carmin.colonie.conseil'], ['raid', 'carmin.raid.conseil'], ['repu', 'detour.repu']]) {
+    assert.equal(redite({ id: bulle }, { id: ligne }), true, `${bulle} et ${ligne}`);
+  }
+  assert.equal(redite({ id: 'citerne' }, { id: 'carmin.citerne' }), false); assert.equal(redite(null, { id: 'dedale.siteMur' }), false); assert.equal(redite({ id: 'citerne' }, null), false);
+  // la page s'en sert (principal.js), à l'écran seulement : la ligne reste au carnet
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /redite\(bulleVue, dite\) \? null : dite/);
 });
