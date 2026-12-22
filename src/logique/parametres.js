@@ -51,6 +51,7 @@ export const SCALAIRES = {
   // --- exploration sans cible (financée par le surplus) ---
   gExploratrice: [0.3, 'conductance', 'appétit d\'une pointe exploratrice'],
   phiExploratrice: [0.4, 'concentration', 'une exploratrice ne puise qu\'au-dessus de ce niveau (surplus)'],
+  pousseChoisie: [0, '-', '1 (le joueur d\'un lieu, posé par lieux/charger.js) : une pointe non dirigée ne pousse que là où la Curiosité du joueur la laisse aller (pointes.js, porteeSeule) ; 0 : partout'],
   bloc: [16, 'cellules', 'une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale)'],
   mucusBloquant: [0.5, '-', 'une pointe n\'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur)'],
   wNourriture: [3, 'note', 'prime d\'une cellule libre posée sur un gisement révélé à l\'organisme et non vide'],
@@ -261,7 +262,7 @@ export function appliquerReglage(P, parametre, valeur, entretien1) {
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
 // les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1) : les
 // interrupteurs
-const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'delieGele', 'preconditionneur', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
+const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'delieGele', 'preconditionneur', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu', 'pousseChoisie']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -295,6 +296,7 @@ export function parametres(surcharges = {}, K = 1) {
   if (P.retenueLobe !== 0 && P.retenueLobe !== 1) throw new RangeError('parametres : retenueLobe vaut 0 ou 1');
   if (P.rendreTresor !== 0 && P.rendreTresor !== 1) throw new RangeError('parametres : rendreTresor vaut 0 ou 1');
   if (P.pasFaim !== 60 && P.pasFaim !== 30) throw new RangeError('parametres : pasFaim vaut 60 ou 30');
+  if (P.pousseChoisie !== 0 && P.pousseChoisie !== 1) throw new RangeError('parametres : pousseChoisie vaut 0 ou 1');
   if (P.capContinu !== 0 && P.capContinu !== 1) throw new RangeError('parametres : capContinu vaut 0 ou 1');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
