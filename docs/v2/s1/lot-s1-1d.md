@@ -12,7 +12,7 @@ Toutes les mesures sont prises **sous charge** : 4 cœurs partagés, `nice -n 19
 | S1-02, effet voulu à 10 s | **tenu** | 0 geste sur 55 sans effet voulu ; 0 parmi les cinq de ressenti.md |
 | S1-03, chaque coup a son lieu et sa cause | **tenu** | 11 sur 11, dont 4 prouvés sur trames fabriquées seulement (3, 7, 10, 11) |
 | S1-04, aucun geste perdu | **tenu** | essais 17 sur 17 ; les 8 cas du banc |
-| S1-05, tout bouton dans la fenêtre | **tenu** | 466 boutons visibles sur 466 dans la fenêtre, 54 relevés, 0 texte coupé |
+| S1-05, tout bouton dans la fenêtre | **tenu après corrections** (§ 8) | 1 124 boutons visibles sur 1 124 dans la fenêtre, 99 relevés, panneau Pouls ouvert compris ; 0 texte coupé |
 | S1-06, une seule grandeur de P | **tenu** | 120 pouls sur 120 égaux, 120 pertes dites sur 120 (Carmin, graines 1 à 3) |
 | S1-07, aucun mot du code | **tenu** | 0 mot interdit aux six lieux |
 | S1-08, plusieurs points | **tenu** | premier pas de B 29 tics (≤ 50) ; « d'abord » 10 sur 10 (≥ 9) |
@@ -39,7 +39,7 @@ fausse et attend une décision : le « 0:30 » de La lampe (§ 6, 1).
   sur le cœur ; « Passage fermé ici » pour une séparation sans mort.
 - **Sites (7), colonie couverte (8), cran (10).** Glyphe permanent, « 7 sur 10 » puis « mûr », flèche de la bulle. Toucher une
   colonie couverte ouvre sa feuille et ne pose aucun Appel. Le cran choisi est « en cours » à l'image qui suit ; sous
-  verrou, le refus est écrit et le panneau dit « verrouillé · 4 pouls ».
+  verrou, le refus est écrit et le panneau dit « verrouillé · 4 pouls » (au portrait depuis les corrections, § 8).
 - **Gestes (§ 3.2).** Le glisser gauche ne bouge plus la vue ; elle suit le bouton du milieu, les flèches et WASD (ZQSD). Un
   glisser raté dit pourquoi. Tab, Maj + Tab, Entrée, Suppr et F servent les épingles ; V change de lentille, B ralentit. Un
   clic sur une bulle la ferme sans traverser.
@@ -152,7 +152,9 @@ Les événements 3, 7, 10 et 11 n'arrivent pas dans les parties du Scripté : au
 au-delà de la portée, Morsure sans Appel libre, clic sur une bulle, Déplacer le cœur hors d'atteinte. Chacun a son effet ou
 son refus nommé ; aucun Appel posé par un clic de bulle.
 
-### S1-05 : tenu
+### S1-05 : tenu après corrections
+
+**Ce relevé n'ouvrait pas le panneau Pouls** : la contre-épreuve y a trouvé six boutons hors de la fenêtre. Mesure à jour au § 8.
 
 `nice -n 19 node tools/verifier-ecran.mjs --fenetre` (six lieux, début, milieu et feuille ouverte, trois tailles, graine 1) :
 54 relevés, 466 boutons visibles, **0 manquement**, 0 texte coupé (sous charge). Le nombre de boutons varie d'un passage à l'autre (466 à
@@ -300,3 +302,59 @@ Sous charge, au commit 8d8f4b4 (tout le code du lot) :
 - Les traces d'avant une reprise de sauvegarde (croix, cicatrices) ne sont pas relues.
 - `placerRessenti` alloue à chaque redessin, sous le seuil de J1-21 (`ecran-allocations` passe).
 - « affamé 2/3 » suit la logique : la marche annoncée n'a lieu que 20 fois sur 53 (contre-épreuve S1-1c, m2).
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/s1/contre-s1-1d.md` (renvoyé ; D1 et D2 majeurs, m1 à m4 mineurs). Les six défauts sont réels : tous
+rejoués, aucun refusé. Base 3c683d4, tête du code 9bb64ff. `src/logique/`, la trame et les données de lieu ne changent pas.
+Mesures **sous charge**, `nice -n 19`.
+
+### 8.1 Défaut par défaut
+
+| Défaut | Rejoué avant | Correction | Après |
+|---|---|---|---|
+| **D1**, le panneau Pouls sort de la fenêtre au portrait | banc étendu au panneau Pouls, quatre lieux : 72 relevés, 895 boutons, **65 manquements** ; rangée de Garde de y 869 à 925 pour 905, à Carmin et au Dédale | à l'acte II, le panneau (268 px) monte au-dessus des boutons, y 365 à 633 ; en paysage, il passe sous le bas vrai de l'Objectif, de la Menace et de l'Économie | six lieux : 99 relevés, 1 124 boutons, **0 manquement**, 0 texte coupé |
+| **D2**, ni cran en cours ni verrou au portrait | essai vu échouer | une ligne au-dessus de chaque rangée : « Franc en cours · verrouillé · 4 pouls », « … au prochain pouls » | essais aux trois tailles ; captures |
+| **m1**, « il faut 5 S » faux à Carmin et au Dédale | essai vu échouer | la phrase dit le seuil du lieu : 1 S dans ces deux lieux, 5 S aux quatre autres | essai aux six lieux |
+| **m2**, un cran refusé se montre accepté en pause | essai vu échouer | le refus est nommé au clic et rien n'est soumis | essai sur 50 images de la même trame |
+| **m3**, douze mutations sans essai | les douze survivent dans la contre-épreuve | un cran valide, « d'une rivale, rien », le tic qui recule, et les autres gardes manquantes | les douze prises (C1 à C12) |
+| **m4**, une Morsure due attend sans borne | essai vu échouer | abandon dit : « Morsure annulée : tu as ouvert autre chose. » si le joueur ouvre autre chose, sinon refus après 120 tics (2 pouls) | essais des deux cas |
+
+Vus en rejouant, et corrigés avec D1 et D2 :
+
+- Un seul réglage verrouillé faisait dire « verrouillé » aux trois rangées, alors que la logique verrouille chaque réglage à part.
+  L'écran suit maintenant une fin de verrou par réglage. Au Dédale, sur 760 tics, elle égale celle de la logique à 1 tic près.
+- Au Détour (1400 × 966), la réponse d'un geste passait sous l'Économie (65 × 59 px).
+- À 823 × 707, « en cours » touchait « Garde Moyenne » : le cran tenu y perd le mot « Garde ».
+
+### 8.2 Preuves
+
+- **Essais d'abord**, chacun commis avant son code : b81d5f5 (D1, D2 : 6 échecs sur 35), c9238d1 (m1 à m4 : les deux fichiers ne se
+  chargent pas ; avec des bouchons, 10 échecs sur 71), 52c47af (« Garde Moyenne »). Code : ff82033 et 4e4d540, fa182fa, 12fc42d.
+- **Banc** : `nice -n 19 node tools/verifier-ecran.mjs --fenetre` ouvre désormais le panneau Pouls, choisit un cran, puis un cran
+  refusé, à chaque taille, et relève le texte qui sort de son bouton. Rejoué à 9bb64ff : code 0, chiffres du tableau.
+- **Gestes** : `tools/banc/gestes-s1.mjs`, six lieux, graine 3, rejoué à 9bb64ff : 55 gestes, 0 sans retour,
+  0 sans effet voulu, 0 bouton hors de la fenêtre.
+- **Mutations** : `mutations-s1d.mjs` en compte 66 (26 neuves, C1 à C26). Premier passage : 64 prises ; C12 et C17 survivaient. Leurs
+  deux essais resserrés (9bb64ff), C12 à C19 rejouées : toutes prises.
+- **Suite complète**, `nice -n 19 npm test` à 9bb64ff : 2 883 essais, 2 877 passent, **6 échouent**, 1 757 s :
+  les six de la dette nommée (590, 591, 735, 737, 738 et 2652, « trésor : à deux nutriments », 2634 avant les essais neufs).
+  Aucun intermittent d'allocation. `npm run verifier` : code 0.
+- **Captures** : `captures/s1d-corr-dedale-369-pouls.png`, `s1d-corr-carmin-823-pouls.png`, `s1d-corr-lampe-1400-pouls.png`,
+  dans la copie de travail seulement (`captures/` est ignoré par git) ; le banc les refait avec `--captures <dossier>`.
+
+### 8.3 Au directeur
+
+1. **Le panneau Pouls ouvert couvre le bas du disque au portrait de l'acte II** (268 px de haut), comme la contre-épreuve le
+   proposait. La feuille de 160 px reste alors presque vide : seuls le refus et le carnet y passent. Mon avis : l'accepter en T1 ;
+   revoir la place du disque et des boutons au portrait avec l'anneau d'ordres de T2.
+2. **Seuil de Poussée à l'acte II : 1 S ou 5 S ?** La phrase est juste dans les deux cas. Mon avis : garder 1 S tant qu'aucune
+   mesure ne montre de Poussée gâchée à Carmin ou au Dédale.
+3. **La trame ne porte que la plus lointaine des trois fins de verrou.** L'écran déduit les autres en suivant la partie. Après une
+   reprise de sauvegarde sous verrou, il ne sait pas quel réglage est pris ; il soumet, et la règle répond au tic suivant. Mon
+   avis : porter les trois fins dans la trame au prochain lot qui la touche.
+4. **Choix à confirmer** : la borne de 2 pouls d'une Morsure due, et son abandon quand le joueur ouvre autre chose. Le cahier ne
+   donne ni l'une ni l'autre.
+5. Restent ouverts, confirmés par la contre-épreuve : le « 0:30 » de La lampe (§ 6, 1) et le cinquième bouton de coin (§ 6, 3).
+
+Limites : une graine au banc de la fenêtre et une à celui des gestes ; Chromium sans tête seul ; aucun joueur humain.
