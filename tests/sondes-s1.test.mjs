@@ -179,6 +179,9 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 2 400 tics, c
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
+  // Premier contact, graine 5 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '5-5', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
 test('§ 2.15 : fumée de poussees-s1c.mjs — le journal gelé du Détour, graine 1, a deux Poussées du joueur, aucune sous 5 S, toutes deux sous un seuil de 1 000 ; en Scripté, une ligne par partie ; sans mode, refusé', () => {
