@@ -236,7 +236,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // (lot R9 du J3, partie 2 § 2.8 : raidAnnonce 40 et raidFini 41 s'ajoutent ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 54) »)
   // (lot E3b du J3, partie 3 § 2.5, décision 120 g : piochePassee 58 s'ajoute ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 56) »)
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 2.4 : l'événement epingleUsee, 60, s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.EVENEMENTS).length, 57); »
-  assert.equal(Object.keys(F.EVENEMENTS).length, 58);
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.16 : l'événement rupture, 61, s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.EVENEMENTS).length, 58); »
+  assert.equal(Object.keys(F.EVENEMENTS).length, 59);
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);
