@@ -527,7 +527,11 @@ test('J3-88 (objectif) : les fiches 7 à 12 ne nomment aucune notion, passent le
   for (const o of [...OBJECTIFS_ACTE2, [12, 999, 99999, 9999, 999999, 999999, 0, 99999], [9, 999, 0, 99999, 0, 0, 99999, 99999]]) {
     const v = vueObjectif(o), f = feuilleDe(v, { genre: 'objectif' }, { notions: NOTIONS_COEUR });
     const textes = [...textesObjectif(f), ...bandeau(v, 0, { j2: true }).objectif];
-    assert.deepEqual(textes.flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
+    // (refondu au lot S1-1b, décision 151 a : la notion « tenir » porte le nom d'un verbe d'objectif, celui des types 8, 10 et 12,
+    // comme au point 4 de J3-60 (charger.js) ; ces débuts de phrase exacts sont mis à part, le reste est lu comme avant. Forme
+    // d'avant : « assert.deepEqual(textes.flatMap(notionsNommees), [], … »)
+    const sansVerbe = t => t.replace(/^Tenir (?=l.autre rive|des pôles|des gisements|le revenu)/, '');
+    assert.deepEqual(textes.map(sansVerbe).flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
     assert.deepEqual(textes.flatMap(t => relever(t)), [], `lexique, type ${o[0]} : ${JSON.stringify(textes)}`);
     for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
       const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;

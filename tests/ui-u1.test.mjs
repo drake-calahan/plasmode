@@ -144,8 +144,11 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // assert.equal(c.condition, ''); »
   const vc = vueDuLieu('contact', 600);
   assert.ok(vc.voies[2] > 0, `reste ${vc.voies[2]}`);
-  assert.equal(c.but, 'Épargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)');
-  assert.equal(c.condition, `ou ne lui laisse aucune cellule (reste ${vc.voies[2]})`); assert.equal(c.etape, '');
+  // (refondu au lot S1-1b, décision 153 a et c : le moyen de la merci, et les cellules qui restent dont celles que tu vois.
+  // Forme d'avant : « assert.equal(c.but, 'Épargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)');
+  // assert.equal(c.condition, `ou ne lui laisse aucune cellule (reste ${vc.voies[2]})`); assert.equal(c.etape, ''); »)
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, 'Prive-la de flocons : 6 s de suite (0/6)');
+  assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);
   assert.equal(l.but, 'Touche le flocon caché, puis tiens le riche après la lampe'); assert.equal(l.temps, 'Temps restant 11:00');
@@ -176,7 +179,10 @@ test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier co
   assert.deepEqual({ ...s.panneau.pastilles }, { faites: 1, total: 2 });
   for (const [nom, v] of [['Premier contact', vc], ['La lampe', vl]]) {
     const p = bandeau(v, 0, { j2: true }, s).panneau;
-    assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`);
+    // (refondu au lot S1-1b, décision 153 c : Premier contact écrit à cette place sa seconde voie ; La lampe la laisse vide.
+    // Forme d'avant, pour les deux : « assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`); »)
+    if (v === vc) assert.match(p.etape, /^ou tue toutes ses cellules/, `${nom} : l'étape du Détour est restée`);
+    else assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`);
     assert.deepEqual({ ...p.pastilles }, { faites: 0, total: 0 }, `${nom} : les pastilles du Détour sont restées`);
   }
   // par modeleHud et le DOM, comme le jeu : une sortie gardée d'une image à l'autre
@@ -187,9 +193,12 @@ test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier co
   const o = role(document.body, 'objectif');
   assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 1 sur 2');
   hud.image(modeleHud({ vue: vc, etat: {}, camera, disposition: d }, sortie));
-  assert.equal(sortie.bandeau.panneau.etape, '', 'Premier contact, la sortie reprise : l\'étape du Détour est restée');
+  // (refondu au lot S1-1b, décision 153 c, comme plus haut ; forme d'avant : « assert.equal(sortie.bandeau.panneau.etape, '',
+  // …) ; assert.ok(!visible(role(o, 'objectif-etape')) || role(o, 'objectif-etape').textContent === '', 'Premier contact :
+  // pas d'étape au panneau'); »)
+  assert.match(sortie.bandeau.panneau.etape, /^ou tue toutes ses cellules/, 'Premier contact, la sortie reprise : l\'étape du Détour est restée');
   assert.deepEqual({ ...sortie.bandeau.panneau.pastilles }, { faites: 0, total: 0 });
-  assert.ok(!visible(role(o, 'objectif-etape')) || role(o, 'objectif-etape').textContent === '', 'Premier contact : pas d\'étape au panneau');
+  assert.match(role(o, 'objectif-etape').textContent, /^ou tue toutes ses cellules/, 'Premier contact : pas d\'étape du Détour au panneau');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).filter(visible).length, 0, 'Premier contact : pas de pastille');
 });
 
@@ -576,7 +585,9 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   // (refondu par le lot U1e, décision 138 c : l'épingle dite. Forme d'avant : « Ton cœur est repu. Touche une épingle : sa
   // feuille s'ouvre, et [Poussée] y envoie 40 S. »)
   assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu. Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S.");
-  assert.equal(texteLigne(l('contact.noue.conseil')), "Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls.");
+  // (refondu au lot S1-1b, décision 153 a : le moyen de la merci, puis le geste. Forme d'avant : « Glisse depuis ton corps
+  // jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls. »)
+  assert.equal(texteLigne(l('contact.noue.conseil')), "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton.");
   for (const t of [DEBUT, texteLigne(annonce, { scalpel: 1799 }), texteLigne(l('detour.repu')), texteLigne(l('contact.noue.conseil'))]) {
     const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m));
     assert.doesNotMatch(t, /ronde/, 'pas de mot de mécanique non montré (§ 3.8)');

@@ -312,7 +312,9 @@ test('§ 5.1 : l\'objectif abrégé de chaque lieu au bandeau (§ 4.3 à § 4.5)
   assert.deepEqual(ob('detour', 3700, true), ['Flocon riche relié après 2 prélèvements', '2:50'], 'prélèvement du tic 5 399, au tic 3 699');
   // Premier contact : « Azur : épargnée ou plus de cellule », puis le temps restant (fin datée à 6 000, décision 72 du J3 ;
   // refondu : avant, fin datée à 7 200 et « 11:00 » au tic 600)
-  assert.deepEqual(ob('contact', 600), ['Azur : épargnée ou plus de cellule', '9:00']);
+  // (refondu au lot S1-1b, décision 153 a : les deux voies et leur moyen ; forme d'avant : « ['Azur : épargnée ou plus de
+  // cellule', '9:00'] »)
+  assert.deepEqual(ob('contact', 600), ['Azur : 6 s sans flocon, ou tuée', '9:00']);
   // La lampe : « Caché touché, riche tenu après la lampe » (décision 63 c du J3 : l'objectif demande de toucher le
   // garde-manger caché, F6, et de tenir F3, la tache riche, après la lampe ; 40 caractères au plus sur deux lignes, § 5.1 ;
   // avant : « Flocon d'en face tenu après

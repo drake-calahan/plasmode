@@ -384,7 +384,10 @@ test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa 
   const fR = etatPartie(R);
   assert.deepEqual([fR.etat, fR.tic, fR.cause], ['gagne', 6290, 'objectif'], 'gagnée après 6 000, sous sa fin de 7 200');
   // une partie neuve : la fin de contact.json, 6 000 ; le novice privé de Trancher, graine 1, perd par la fin datée
-  const Q = creerPartie(LIEUX.contact, { graine: 1 });
+  // (refondu au lot S1-1b, décision 151 b : sous le siège sans brèche, ce novice, qui ne coupe pas, gagne au tic 2 520 ; il
+  // joue ici la règle d'avant (`siege` « breche »), la fin restant celle de contact.json. Forme d'avant : « creerPartie(
+  // LIEUX.contact, { graine: 1 }) »)
+  const Q = creerPartie({ ...LIEUX.contact, objectif: { ...LIEUX.contact.objectif, siege: 'breche' } }, { graine: 1 });
   assert.equal(mondeDe(Q).etat.lieu.fin, 6000);
   const X = creerExpertPrive(1, ['coupe']);
   while (etatPartie(Q).etat === 'enCours' && mondeDe(Q).tic < 7300) { X.avant(Q); if (avancerPartie(Q, 1) === 0) break; X.apres(Q); }

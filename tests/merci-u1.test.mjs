@@ -59,10 +59,12 @@ test('U1-11 : sous u1, la feuille Traiter en deux cartes — titre, ligne d\'Azu
   const v = vue({ humeur: -1 });
   const f = feuilleDe(v, TRAITER, { notions: TOUTES, actes: ACTES, u1: true, pause: true });
   assert.equal(f.cartes, true, 'la feuille dit ses cartes');
-  assert.equal(f.titre, 'Le cœur d\'Azur ne tient plus · 0:18', 'le titre et le décompte de la merci (champ 28 : 180 tics)');
+  // (refondu au lot S1-1b, décision 153 a : le même mot que l'Objectif et la Menace. Forme d'avant : « Le cœur d'Azur ne
+  // tient plus · 0:18 », ici et au DOM plus bas)
+  assert.equal(f.titre, 'Azur est à ta merci · 0:18', 'le titre et le décompte de la merci (champ 28 : 180 tics)');
   assert.equal(f.arret, A1.ARRET_CHOISIS);
   assert.equal(A1.ARRET_CHOISIS, 'Temps arrêté : choisis');
-  assert.deepEqual(f.vu, ['Azur : 26 cellules · Trésor 2 S · Humeur − 1'], 'cellules, Trésor et Humeur au champ 23');
+  assert.deepEqual(f.vu, ['Azur : 26 cellules vues · Trésor 2 S · Humeur − 1'], 'cellules (vues : 153 c ; avant, « 26 cellules »), Trésor et Humeur au champ 23');
   assert.deepEqual(f.pourquoi, [], 'les effets passent dans les cartes');
   assert.deepEqual(f.decisions.map(d => [d.nom, d.texte, d.apercu]), [
     ['devorer', 'Dévorer', DEVORER],
@@ -163,7 +165,7 @@ test('U1-11 : le DOM — la feuille porte data-cartes, son entête (titre, Temps
   assert.equal(feuille.getAttribute('data-cartes'), '1');
   const entete = role(feuille, 'feuille-entete');
   assert.ok(entete && visible(entete), 'l\'entête des cartes');
-  assert.equal(role(entete, 'feuille-titre').textContent, 'Le cœur d\'Azur ne tient plus · 0:18');
+  assert.equal(role(entete, 'feuille-titre').textContent, 'Azur est à ta merci · 0:18');
   const arret = role(entete, 'feuille-arret');
   assert.ok(visible(arret)); assert.equal(arret.textContent, 'Temps arrêté : choisis');
   const cartes = chercher(feuille, e => e.tagName === 'BUTTON' && ['devorer', 'epargner'].includes(e.getAttribute('data-nom')));

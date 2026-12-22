@@ -43,7 +43,8 @@ test('I4c (rivale) : la feuille de la rivale de l\'acte II dit d\'abord sa situa
   // (corrections après la contre-épreuve d'I4c, M1 : à l'acte II, la ligne des chiffres ne dit plus de borne ; « au plus
   // + 5 » était la borne du report de campagne, non celle du lieu. Forme d'avant : « f.vu, ['Lichen : en Pacte avec
   // toi', '6 cellules · Humeur + 3 · au plus + 5', `Pacte : encore ${duree(4800)}`] »)
-  assert.deepEqual(f.vu, ['Lichen : en Pacte avec toi', '6 cellules · Humeur + 3', `Pacte : encore ${duree(4800)}`]);
+  // (refondu au lot S1-1b, décision 153 c : « cellules vues ». Forme d'avant : « 6 cellules · … »)
+  assert.deepEqual(f.vu, ['Lichen : en Pacte avec toi', '6 cellules vues · Humeur + 3', `Pacte : encore ${duree(4800)}`]);
   // Pourquoi garde les lignes adoptées (décision 141 b)
   assert.deepEqual(f.pourquoi, ['Elle propose un Troc · encore 18 s', 'Elle prépare : Appel', 'Front commun : ta part 0,42 / seuil 0,50', 'Ses besoins : S en manque · P en prend']);
   assert.deepEqual(signesMots(f), [['morsure', '⋀', 'Morsure'], ['troc', '⇄', 'Troc'], ['tribut', '⤓', 'Tribut'], ['pacte', '∥', 'Pacte'], ['fusionner', '⋈', 'Fusionner']]);
@@ -56,9 +57,11 @@ test('I4c (rivale) : la feuille de la rivale de l\'acte II dit d\'abord sa situa
   // (corrections après la contre-épreuve d'I4c, M1. Formes d'avant : « …vu, ['Lichen : ta rivale', '6 cellules · Humeur
   // − 2 · au plus + 5'] » et « …vu, ['Lichen : Pacte rompu', '6 cellules · Humeur + 3 · au plus + 5', `Pacte rompu :
   // encore ${duree(300)}`] »)
-  assert.deepEqual(feuilleDe(vueRivale({ relations: [nu], humeur: -2, intentions: [] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : ta rivale', '6 cellules · Humeur − 2']);
+  // (refondu au lot S1-1b, décision 153 c : « cellules vues ». Forme d'avant : « 6 cellules · … »)
+  assert.deepEqual(feuilleDe(vueRivale({ relations: [nu], humeur: -2, intentions: [] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : ta rivale', '6 cellules vues · Humeur − 2']);
   const rompu = [...nu]; rompu[F.RL_PACTE_ROMPU] = 900;
-  assert.deepEqual(feuilleDe(vueRivale({ relations: [rompu] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : Pacte rompu', '6 cellules · Humeur + 3', `Pacte rompu : encore ${duree(300)}`]);
+  // (refondu au lot S1-1b, décision 153 c : « cellules vues ». Forme d'avant : « 6 cellules · … »)
+  assert.deepEqual(feuilleDe(vueRivale({ relations: [rompu] }), RIVALE, { notions: TOUTES }).vu, ['Lichen : Pacte rompu', '6 cellules vues · Humeur + 3', `Pacte rompu : encore ${duree(300)}`]);
   const propose = [...RELATION]; propose[F.RL_PACTE] = -1;
   assert.equal(feuilleDe(vueRivale({ relations: [propose] }), RIVALE, { notions: TOUTES }).vu[0], 'Lichen : elle te propose un Troc');
   // l'acte I (le champ 39 à 0) : la feuille du J2, hors de cette grammaire
@@ -222,7 +225,8 @@ test('I4c, corrections (M1) : à l\'acte II, la ligne de l\'Humeur ne dit aucune
   for (const [h, t] of attendus) {
     const f = feuilleDe(vueRivale({ humeur: h }), RIVALE, { notions: TOUTES });
     assert.equal(f.u1, true);
-    assert.equal(f.vu[1], `6 cellules · Humeur ${t}`, `Humeur ${h}`);
+    // (refondu au lot S1-1b, décision 153 c : « cellules vues ». Forme d'avant : « 6 cellules · … »)
+    assert.equal(f.vu[1], `6 cellules vues · Humeur ${t}`, `Humeur ${h}`);
     for (const ligne of [...f.vu, ...f.pourquoi]) assert.equal(/au plus/.test(ligne), false, `Humeur ${h} : « ${ligne} » ne dit pas de borne`);
   }
 });

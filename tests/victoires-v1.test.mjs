@@ -73,6 +73,7 @@ test('V1 (a) : le joueur naïf de Premier contact (tools/automates/naif-contact-
 import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { disposition as dispositionHud, modeleHud, marqueurMenace } from '../src/interface/hud.js';
+import { cellulesAzurVues } from '../src/interface/vue-ecran.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerControle, HAUTEUR_FEUILLE } from '../src/interface/controle.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
@@ -164,17 +165,23 @@ test('V1 (b) : le panneau Objectif de Premier contact montre les deux voies et l
     const v = CONTACT.avant, n = v.voies[F.VO_PRESSION], N = v.voies[F.VO_RESTE];
     assert.ok(N > 0 && n >= 0 && n < 6, `pression ${n}, reste ${N}`);
     const q = p(v);
-    assert.equal(q.but, `Épargner ou dévorer : mets son cœur à ta merci (pression ${n} sur 6)`);
-    assert.equal(q.condition, `ou ne lui laisse aucune cellule (reste ${N})`);
+    // (refondu au lot S1-1b, décision 153 a et c : le moyen de la merci et son état, l'autre voie avec les cellules vues.
+    // Forme d'avant : but « Épargner ou dévorer : mets son cœur à ta merci (pression ${n} sur 6) », condition « ou ne lui
+    // laisse aucune cellule (reste ${N}) » ; plus bas « (reste 7) », « (pression 4 sur 6) », et sans le champ les deux sans
+    // leur parenthèse)
+    const M = cellulesAzurVues(v), siege = (v.voies[F.VO_SIEGE] & F.VO_ASSIEGEE) !== 0;
+    assert.equal(q.but, 'Mets Azur à ta merci, puis choisis');
+    assert.equal(q.condition, `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`);
+    assert.equal(q.etape, `ou tue toutes ses cellules (reste ${N}, dont ${M} visible${M > 1 ? 's' : ''})`);
     assert.equal(q.issue, 'À 0:00, le lieu est perdu.');
     // le reste vient de la trame, pas des cellules révélées : un autre nombre au champ 47 change le panneau
     const w = cloner(v); w.voies[F.VO_RESTE] = 7; w.voies[F.VO_PRESSION] = 4;
-    assert.equal(p(w).condition, 'ou ne lui laisse aucune cellule (reste 7)');
-    assert.equal(p(w).but, 'Épargner ou dévorer : mets son cœur à ta merci (pression 4 sur 6)');
+    assert.match(p(w).etape, /\(reste 7, dont /);
+    assert.match(p(w).condition, / : 6 s de suite \(4\/6\)$/);
     // une trame sans le champ (−1 ou 0 pas) : les voies sans leur parenthèse
     const x = cloner(v); x.voies.fill(-1);
-    assert.equal(p(x).but, 'Épargner ou dévorer : mets son cœur à ta merci');
-    assert.equal(p(x).condition, 'ou ne lui laisse aucune cellule');
+    assert.equal(p(x).but, 'Mets Azur à ta merci, puis choisis');
+    assert.equal(p(x).condition, 'Prive-la de flocons, 6 s de suite'); assert.equal(p(x).etape, 'ou tue toutes ses cellules');
   }
 });
 
@@ -255,9 +262,12 @@ test('V1 (c) : Premier contact perdu au temps — « Temps écoulé : Azur n\'a 
   await fins();
   const c = carteFinLieuModele({ rang: rangLieu('contact'), cause: 'finDatee', tic: 5999, pic: 180 });
   assert.equal(c.titre, 'Temps écoulé');
-  assert.deepEqual(c.lignes.slice(ENTETE), ['Azur n\'a été ni épargnée ni dévorée.', 'Pour gagner : mets son cœur à ta merci, puis choisis.']);
+  // (refondu au lot S1-1b, décision 153 a : la carte de défaite dit le moyen, et l'autre voie. Forme d'avant, dans les deux
+  // lignes ci-dessous : « Pour gagner : mets son cœur à ta merci, puis choisis. »)
+  const moyen = 'Pour gagner : prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.';
+  assert.deepEqual(c.lignes.slice(ENTETE), ['Azur n\'a été ni épargnée ni dévorée.', moyen]);
   assert.equal(`${c.titre} : ${c.lignes[ENTETE]} ${c.lignes[ENTETE + 1]}`,
-    'Temps écoulé : Azur n\'a été ni épargnée ni dévorée. Pour gagner : mets son cœur à ta merci, puis choisis.');
+    `Temps écoulé : Azur n'a été ni épargnée ni dévorée. ${moyen}`);
   assert.equal(ISSUES.finDatee, 'Temps écoulé');
 });
 
@@ -288,7 +298,8 @@ test('V1 (c) : chaque victoire dit ce qui l\'a donnée, sans « Pour gagner »',
   assert.deepEqual(gagne('contact', { choix: 'epargnee' }), ['Tu as épargné Azur.']);
   assert.deepEqual(gagne('contact', { choix: 'devoree' }), ['Tu as dévoré Azur.']);
   assert.deepEqual(gagne('contact', { choix: 'aucune' }), ['Azur n\'a plus de cellule.']);
-  assert.deepEqual(gagne('contact'), ['Azur est épargnée, ou n\'a plus de cellule.']);
+  // (refondu au lot S1-1b, décision 153 b ; forme d'avant : « ['Azur est épargnée, ou n'a plus de cellule.'] »)
+  assert.deepEqual(gagne('contact'), ['Azur n\'a plus de cellule.']);
   assert.deepEqual(gagne('dedale'), ['Ton cœur de départ est sorti.']);
   assert.deepEqual(gagne('carmin'), ['Tu as gardé 100 P, et tes 2 colonies au-dessus de 60 P.']);
   for (const l of ['eveil', 'detour', 'contact', 'dedale', 'carmin']) {
