@@ -207,7 +207,8 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 
 `rupture` part au tic de la mort qui sépare une partie du corps du joueur de son cœur ; `delie` (inchangé : a1 organisme,
 a2 corps, a3 cellules) part au tic ≡ 9 (mod 10) suivant, quand les corps sont recomposés. L'écran apparie une `rupture` et
-le `delie` du même pouls : la première dit où et pourquoi, le second combien de cellules sont perdues.
+le `delie` qui la suit sous 10 tics. C'est le même pouls, sauf au prélèvement du scalpel : il tombe à la fin du dernier tic
+d'une ronde (3 599, 5 399), après la recomposition de ce tic, et son `delie` part au tic 9 du pouls suivant (3 609, 5 409) : la première dit où et pourquoi, le second combien de cellules sont perdues.
 
 - Une cellule morte publie une `rupture` au plus, même si elle détache deux morceaux. Plusieurs cellules mortes au même tic
   (une coupe, un prélèvement) publient une `rupture` par morceau détaché : la cellule morte par où le cœur atteignait ce
