@@ -23,7 +23,8 @@ const MUTATIONS = [
   // la mutation nommée (décision 106 f) : « un toucher hors de la feuille à l'étape 3 qui garde la saisie doit faire
   // échouer le test » (tests/controle-acte2.test.mjs)
   ['N1', '106 f : un toucher hors de la feuille de Troc garde la saisie', 'src/interface/controle.js',
-    '    if (feuille) { feuille = null; return; }\n    toucherRien(x, y);', "    if (feuille) { if (feuille.genre !== 'troc') feuille = null; return; }\n    toucherRien(x, y);", CONTROLE],
+    // (S1-1d : le motif suit le double toucher d'une épingle ; forme d'avant : « if (feuille) { feuille = null; return; } »)
+    '      feuille = null; return;\n    }\n    toucherRien(x, y);', "      if (feuille.genre !== 'troc') feuille = null; return;\n    }\n    toucherRien(x, y);", CONTROLE],
   ['C1', '[Confirmer] du Troc sans l\'aperçu du champ 45 (y pris à 0)', 'src/interface/controle.js',
     '          const y = yApercu(c);\n          if (y === null) return false;', '          const y = yApercu(c) ?? 0;', CONTROLE],
   ['C2', 'la pioche n\'attend pas la fin du fantôme du Troc (T4)', 'src/interface/controle.js',

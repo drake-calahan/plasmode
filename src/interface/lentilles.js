@@ -483,6 +483,10 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true;
   }
   tronquer(epingles, n);
+  // (S1-1d, S1-01) les ordres soumis que la trame ne montre pas encore (etat().attendus de controle.js)
+  const attendus = (sortie.attendus ??= []), A = e.attendus ?? AUCUNE_PLACE;
+  for (n = 0; n < A.length; n++) { const o = objet(R.attendus ??= [], attendus, n); centreDans(camera, A[n].x, A[n].y, p); o.x = p.x; o.y = p.y; o.genre = A[n].genre; }
+  tronquer(attendus, n);
   // la question ouverte : le rang de chaque épingle dans ses choix (la plus ancienne d'abord, comme questionDe de hud.js)
   const marques = (sortie.marques ??= []);
   n = 0;
@@ -1362,6 +1366,19 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       // (S1-1b) Tenir : un carré plein au centre, une forme de plus que la couleur (§ 3.5)
       if (!p.attente && p.type === 'tenir') { ctx.fillStyle = COULEURS.epingle; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
       else if (!p.attente && p.type !== 'gisement') { ctx.strokeStyle = COULEURS.epingle; ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 3, 0, 2 * Math.PI); ctx.stroke(); }
+    }
+    ctx.setLineDash(PLEIN);
+    // (S1-1d, S1-01) l'ordre qui attend le tic : l'Appel, un anneau en tirets à sa cible ; « d'abord », un anneau doré autour de
+    // l'épingle ; lever, l'épingle barrée ; chacun sur un liseré noir
+    for (let k = 0; k < s.attendus.length; k++) {
+      const a = s.attendus[k], leve = a.genre === 'lever', r = RAYON_EPINGLE + (a.genre === 'dabord' ? 6 : 1);
+      for (let q = 0; q < 2; q++) {
+        ctx.strokeStyle = q === 0 ? COULEURS.fond : a.genre === 'dabord' ? COULEUR_OBJECTIF : COULEURS.epingle; ctx.lineWidth = q === 0 ? 5 : 2.5;
+        ctx.setLineDash(q === 1 && a.genre === 'appel' ? TIRETS_ATTENTE : PLEIN);
+        ctx.beginPath();
+        if (leve) { ctx.moveTo(a.x - r, a.y - r); ctx.lineTo(a.x + r, a.y + r); } else ctx.arc(a.x, a.y, r, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
     }
     ctx.setLineDash(PLEIN);
     // la flèche du cœur affamé, toujours

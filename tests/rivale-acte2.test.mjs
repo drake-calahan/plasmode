@@ -126,7 +126,9 @@ test('J3-88 (rivale) : à l\'acte II, la feuille dit l\'Humeur, le Pacte, le Fro
   // l'acte I (champ 39 à 0) : la feuille du J2, sans les boutons de l'acte II
   const a1 = feuilleDe(vueRivale({ relations: null }), { genre: 'rivale', org: 2, x: 5, y: 1 }, { notions: TOUTES });
   assert.deepEqual(texteDecisions(a1), ['morsure']);
-  assert.deepEqual(a1.vu, texteRivaleActe1({ souche: 4, cellules: 6, humeur: 3, pulsions: [10, 20, 30, 40, 50], genre: 2, U: 12, prix: 4 }).vu);
+  // (refondu au lot S1-1d, § 3.4 : la feuille de l'acte I dit à qui va l'Humeur et sa borne ; forme d'avant : le texte sans
+  // `u1`, « Humeur + 3 »)
+  assert.deepEqual(a1.vu, texteRivaleActe1({ souche: 4, cellules: 6, humeur: 3, pulsions: [10, 20, 30, 40, 50], genre: 2, U: 12, prix: 4, u1: true }).vu);
 });
 
 test('J3-88 (épingle avec proposition) : la proposition vue du joueur, son décompte, les pulsions, l\'action préparée ; [Accepter] dans la fenêtre', () => {
