@@ -2333,6 +2333,23 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE)
   c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
   return (c.valeur = carteDans(vue, l, camera, d, c.travail, menaces, flocons));
 }
+/**
+ * (Sprint S1, lot S1-1d, § 3.2 et § 3.5) Où s'écrit un refus ou ce que dit un geste raté : entre les panneaux du paysage ; au
+ * portrait des panneaux, juste au-dessus de la ligne du carnet ; au portrait de l'acte I, sous le bandeau. px, sans hauteur.
+ */
+export function placeRefus(d, largeur) {
+  const P = d.places, h = Math.round(44 * d.e);
+  if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8; return { x, y: 96, l: P.economie.x - 8 - x, h }; }
+  return { x: 8, y: d.panneaux ? P.carnet.y - h - 4 : 100, l: largeur - 16, h };
+}
+
+/** La place de l'aperçu d'un acte et de [Confirmer], écrite dans `o` : la rangée de puces au paysage, le haut de la feuille au portrait. */
+export function zoneFantome(d, o) {
+  const q = d.portrait ? d.places.feuille : d.places.puces;
+  o.x = q.x; o.y = q.y; o.l = q.l; o.h = d.portrait ? 2 * PUCE_TOUCHER : q.h;
+  return o;
+}
+
 // (Lot U1c, U1-9 ; audit § 3.5) La place d'une bulle de première rencontre. Largeur 270 px × e (maquettes) ; hauteur
 // estimée : le titre et les lignes du texte à 14 px × e (7,4 px × e par signe, interligne 1,35), le jeu de 8 px × e en haut
 // et en bas. Ancrée au monde : parmi six places autour du point (au-dessus à droite, au-dessus à gauche, dessous à droite,
@@ -2397,9 +2414,11 @@ const POIDS_PANNEAU = 1e6;
 // POIDS_PANNEAU ; puis le point (×100), les étiquettes de la toile (centrées), et sur la toile les murs et le corps du
 // joueur (chaque relevé compte PAS_BULLE² px²). (Forme d'avant : les panneaux au poids 1, comme le corps ; au banc du Détour
 // en 1400 × 966, la bulle Cœur repu coupait l'Objectif de 4 × 127 px plutôt que de couvrir le cœur ou le corps.)
-function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco = null) {
+function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) {
   let couvre = aireCouverte(x, y, l, h, { x: p.x - 12 * e, y: p.y - 12 * e, l: 24 * e, h: 24 * e }) * 100;
   for (let j = 0; j < PLACES_BULLE.length; j++) { const q = Eco !== null && PLACES_BULLE[j] === 'economie' ? Eco : P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q) * POIDS_PANNEAU; }
+  // (S1-1d) l'aperçu d'un acte et la réponse d'un geste, tant qu'ils sont montrés : au poids d'un panneau
+  for (let j = 0; j < zones.length; j++) if (zones[j] !== null) couvre += aireCouverte(x, y, l, h, zones[j]) * POIDS_PANNEAU;
   for (let j = 0; j < etiquettes.length; j++) {
     const q = etiquettes[j], a = Math.min(x + l, q.x + q.l / 2) - Math.max(x, q.x - q.l / 2), b = Math.min(y + h, q.y + q.h / 2) - Math.max(y, q.y - q.h / 2);
     if (a > 0 && b > 0) couvre += a * b;
@@ -2424,7 +2443,7 @@ function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco = nul
   }
   return couvre;
 }
-export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null) {
+export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
   const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e;
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e);
   const meme = o.id === bulle.id && o.l === l && o.h === h, x0 = o.x, y0 = o.y;
@@ -2445,7 +2464,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   }
   let mx = 0, my = 0, pire = Infinity;
   // la place d'avant, gardée si elle reste libre
-  if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco) === 0) { pire = 0; mx = x0; my = y0; }
+  if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) === 0) { pire = 0; mx = x0; my = y0; }
   const N = ECARTS_BULLE.length, NL = ECARTS_BULLE_LOIN.length;
   for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_PANNEAU); n++) {
     const ecart = (n < N ? ECARTS_BULLE[n] : ECARTS_BULLE_LOIN[n - N]) * e;
@@ -2454,7 +2473,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
       let x = sx > 0 ? p.x + (sy === 0 ? ecart : 0.6 * ecart) : p.x - (sy === 0 ? ecart : 0.6 * ecart) - l;
       let y = sy < 0 ? p.y - ecart - h : sy > 0 ? p.y + ecart : p.y - h / 2;
       x = Math.max(marge, Math.min(L - marge - l, x)); y = Math.max(marge, Math.min(H - marge - h, y));
-      const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco);
+      const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones);
       if (couvre < pire) { pire = couvre; mx = x; my = y; }
       if (couvre === 0) break;
     }
@@ -2464,6 +2483,14 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   t.x1 = p.x; t.y1 = p.y; t.x0 = Math.max(mx, Math.min(mx + l, p.x)); t.y0 = Math.max(my, Math.min(my + h, p.y));
   o.trait = t;
   return o;
+}
+// (S1-1d, § 3.3 point 5 et § 3.5) ce que la bulle évite tant que c'est montré : l'aperçu d'un acte, la réponse d'un geste ;
+// une liste reprise, ses places refaites quand la disposition change
+function zonesBulle(d, fantome, refus, t) {
+  const z = t.zonesBulle ??= { d: null, liste: [null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
+  if (z.d !== d) { z.d = d; zoneFantome(d, z.fantome); z.refus = placeRefus(d, d.largeur); }
+  z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null;
+  return z.liste;
 }
 const AUCUNE_PUCE = Object.freeze([]);
 const AUCUNE_LEGENDE = Object.freeze([]);
@@ -2534,7 +2561,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   }
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie) : null;
+  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refus, t)) : null;
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);

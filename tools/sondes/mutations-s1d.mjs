@@ -37,7 +37,7 @@ const MUTATIONS = [
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
-  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', EJ, 'y: d.panneaux ? P.carnet.y - h - 4 : 100,', 'y: 100,', fenetre],
+  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, 'y: d.panneaux ? P.carnet.y - h - 4 : 100,', 'y: 100,', fenetre],
   // S1-03, les coups subis
   ['X1', 'une séparation sans mort reste muette', RE, 'if (delie && t - ticRupture > APPARIEMENT) {', 'if (false) {', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
@@ -66,6 +66,8 @@ const MUTATIONS = [
   ['E7', 'le cran choisi attend la trame', HU, "return k >= 0 ? k : proche(RANGEES[p], v); };", 'return proche(RANGEES[p], v); };', ressenti],
   ['E8', 'le bouton focalisé perd Entrée', EC, "|| (e.code === 'Enter' && !!e.target && e.target.tagName === 'BUTTON')", '', ['tests/ecoute.test.mjs']],
   ['E9', 'au portrait de l\'acte I, l\'étiquette de l\'objectif sous la ligne du carnet', 'src/interface/lentilles.js', 'if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);', '', fenetre],
+  ['E10', 'la bulle sur l\'aperçu d\'un acte', HU, 'z.liste[0] = fantome ? z.fantome : null;', 'z.liste[0] = null;', fenetre],
+  ['E11', 'la bulle sous la réponse d\'un geste', HU, 'z.liste[1] = refus !== null ? z.refus : null;', 'z.liste[1] = null;', fenetre],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -106,11 +106,13 @@ test('S1-05 : la bulle de première rencontre ne se pose pas sur [Carnet] au Dé
 });
 
 // (captures du banc des gestes, 1400 × 966 : Premier contact, « Azur, la rivale. » sur « meurent : 9 à toi » de l'aperçu de la Morsure ;
-// Le détour, « Réglage verrouillé » écrit sur la bulle de l'Appel) La bulle évite l'aperçu et la réponse d'un geste tant qu'ils sont là, posée avant eux ou non.
-test('S1 § 3.3 point 5, § 3.5 : la bulle de première rencontre ne couvre ni l\'aperçu d\'un acte, ni la réponse d\'un geste, aux trois tailles', () => {
+// Le détour, « Réglage verrouillé » écrit sur la bulle de l'Appel) La bulle évite l'aperçu et la réponse d'un geste tant qu'ils
+// sont là, posée avant eux ou non.
+test('S1 § 3.3 point 5, § 3.5 : la bulle de première rencontre ne couvre ni l\'aperçu d\'un acte, ni la réponse d\'un geste, aux deux tailles du paysage', () => {
   const v = monde();
   const TEXTE = 'Azur, la rivale. Ses fils ne se rejoignent jamais.';
-  for (const [l, h] of TAILLES) {
+  // (premier jet : les trois tailles ; en portrait, il n'y a pas de bulle du tout, d.u1 y est faux)
+  for (const [l, h] of TAILLES.slice(0, 2)) {
     const { document, d } = page(l, h), c = creerCamera({ largeur: 104, hauteur: 104, j2: true });
     redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 48 });
     const refus = placeRefus(d, l), apercu = boite(role(document.body, 'fantome'));

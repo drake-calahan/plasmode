@@ -13,7 +13,8 @@
 //     les cicatrices (couchesJ2), et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
-import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
+import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, placeRefus, zoneFantome } from './hud.js';
+export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
@@ -81,16 +82,6 @@ const COULEURS = {
   fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0', hausse: 'rgba(120, 235, 160, 0.55)', baisse: 'rgba(255, 110, 90, 0.55)',
 };
 const TIRETS = [5, 4], PLEIN = [];
-
-/**
- * (Sprint S1, lot S1-1d, § 3.2 et § 3.5) Où s'écrit un refus ou ce que dit un geste raté : entre les panneaux du paysage ; au
- * portrait des panneaux, juste au-dessus de la ligne du carnet ; au portrait de l'acte I, sous le bandeau. px, sans hauteur.
- */
-export function placeRefus(d, largeur) {
-  const P = d.places, h = Math.round(44 * d.e);
-  if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8; return { x, y: 96, l: P.economie.x - 8 - x, h }; }
-  return { x: 8, y: d.panneaux ? P.carnet.y - h - 4 : 100, l: largeur - 16, h };
-}
 
 /**
  * Crée l'écran du J2 dans `hud` (l'élément .hud de creerHud). `actions` : { commencer, continuer, rejouer, rejouerActe,
@@ -267,11 +258,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (duHud.puces) placer(duHud.puces, P.puces);
     placer(panneau, P.feuille);
     const f = P.feuille, hf = 2 * PUCE_TOUCHER;
+    zoneFantome(d, placeFantome);
     if (d.portrait) {
-      placeFantome.x = f.x; placeFantome.y = f.y; placeFantome.l = f.l; placeFantome.h = hf;
       feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + hf; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - hf);
-    } else {
-      placeFantome.x = P.puces.x; placeFantome.y = P.puces.y; placeFantome.l = P.puces.l; placeFantome.h = P.puces.h;
     }
     placer(fantome, placeFantome);
     feuilleBasse = false;
