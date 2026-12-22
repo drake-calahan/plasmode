@@ -46,7 +46,8 @@ const MUTATIONS = [
     '{ j2, echelleCarte: camera.echelle }', '{ j2 }', TOUCHERS],
   // décision 141 d : les cas de l'automate à l'écran
   ['A1', 'l\'acte troc lu notion traiter (forme d\'avant de notionCommande)', 'src/interface/automates/ecran.js',
-    "(c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte", "(false ? c.acte", AUTOMATE],
+    // (lot S1-1b du sprint S1 : l'ordre « tenir » se lit avant ; motif d'avant : « (c.type === 'traiter' && … » et « (false »)
+    " c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte", " false ? c.acte", AUTOMATE],
   ['A2', 'le Troc lancé n\'attend pas son aperçu', 'src/interface/automates/ecran.js',
     '      attente = { d, trames: 0 };\n      return ATTENDU;', '      return false;', AUTOMATE],
   ['A3', 'Accepter touché au centre de la case de l\'épingle', 'src/interface/automates/ecran.js',

@@ -34,7 +34,8 @@ const MUTATIONS = [
   ['R1', 'refus 21 à 28 annoncés de toute commande', 'src/interface/controle.js',
     'a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)', 'a3 === 0', REFUS],
   ['R2', 'refus 21 à 28 non annoncés (la liste du lot I3)', 'src/interface/textes/acte2.js',
-    'export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);', 'export const RAISONS_ANNONCEES = gele([29, 30, 31, 32]);', REFUS],
+    // (lot S1-1b du sprint S1 : la raison 34 à la liste ; motif d'avant : la même liste finissant à 32)
+    'export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34]);', 'export const RAISONS_ANNONCEES = gele([29, 30, 31, 32, 34]);', REFUS],
   ['R3', 'refus 32 annoncé d\'une rivale (a3 non lu)', 'src/interface/controle.js',
     'RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR :', 'RAISONS_ORGANISME.includes(raison) ? true :', REFUS],
   // le Front commun sous Besoins (J3-87)
