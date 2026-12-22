@@ -22,7 +22,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VO_RESTE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -558,6 +558,13 @@ export function choixAzur(vue) {
  */
 export function creerSuiviAzur() { return { org: -1, choix: null }; }
 
+/** (Lot S1-1b, décision 153 c) Les cellules d'Azur que le joueur voit (champ 23, SO_CELLULES), 0 sans ligne. */
+export function cellulesAzurVues(vue) {
+  const S = vue.souches;
+  if (S) for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) return S[b + SO_CELLULES] | 0; }
+  return 0;
+}
+
 /**
  * Lit une trame dans le suivi `s` et rend `s.choix` : l'état épargnée (ou dévorée) d'Azur au champ 23 ; l'événement
  * devore ou epargne du joueur sur Azur au champ 17 ; organismeMort d'Azur quand aucun geste du joueur n'est lu
@@ -583,7 +590,9 @@ export function suivreAzur(vue, s) {
     else if (t === EVENEMENTS.epargne && V[b + EV_A2] === JOUEUR) s.choix = 'epargnee';
     else if (t === EVENEMENTS.organismeMort && s.org >= 0) mort = true;
   }
-  if (mort && s.choix === null) s.choix = 'aucune';
+  // (lot S1-1b, décision 153 b) sa dernière cellule tombée, le lieu est gagné avant l'événement organismeMort (il suit à la
+  // seconde, bilan.js) : la voie est lue au champ 47, le reste à 0 (−1 hors de l'objectif rivale)
+  if ((mort || (vue.voies && vue.voies[VO_RESTE] === 0)) && s.choix === null) s.choix = 'aucune';
   return s.choix;
 }
 

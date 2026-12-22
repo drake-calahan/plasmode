@@ -133,9 +133,9 @@ export const LIGNE_MERCI = 'Choisis Dévorer ou Épargner avant la fin.';
 /**
  * L'objectif abrégé des lieux 2 à 4 (§ 4.3 à § 4.5 ; Éveil garde objectifAbrege de eveil.js), par le type d'objectif du
  * champ 14 : la première ligne ; la seconde est le décompte (au Détour, celui du prochain prélèvement annoncé ; ailleurs,
- * le temps restant).
+ * le temps restant). (Lot S1-1b, décision 153 a : Azur, les deux voies ; avant, « Azur : épargnée ou plus de cellule ».)
  */
-export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : épargnée ou plus de cellule', tenir: 'Caché touché, riche tenu après la lampe' });
+export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : 6 s sans flocon, ou tuée', tenir: 'Caché touché, riche tenu après la lampe' });
 /**
  * (Lot U1a, U1-2 ; audit-design.md D1, C1, M6 et § 3.8 ; décision 125 c) Le panneau Objectif de l'acte I en paysage : le
  * mot d'en-tête, puis le but en gros et sa condition, par le type d'objectif du champ 14 ; l'étape et le temps restant
@@ -158,16 +158,25 @@ export const OBJECTIFS_PANNEAU = gele({
   // (lot V1, décision 148 b) les deux voies et leur progression, lues au champ 47 (voiesRivale) ; le but et la condition
   // ci-dessous sont ceux d'une trame sans ce champ. Forme d'avant : but: 'Azur : l\'épargner, ou ne lui laisser aucune
   // cellule', condition: ''
-  rivale: gele({ but: 'Épargner ou dévorer : mets son cœur à ta merci', condition: 'ou ne lui laisse aucune cellule', issue: 'À 0:00, le lieu est perdu.' }),
+  // (lot S1-1b, décision 153 a et c ; docs/v2/j3/neuf-v1-b.md § 5.1) le but, le moyen de la merci (la condition d'assiegee,
+  // traiter.js : aucune de ses cellules sur un flocon non vide, MERCI.pas pas de suite), l'autre voie. Forme d'avant : but:
+  // 'Épargner ou dévorer : mets son cœur à ta merci', condition: 'ou ne lui laisse aucune cellule'
+  rivale: gele({ but: 'Mets Azur à ta merci, puis choisis', condition: 'Prive-la de flocons, 6 s de suite', etape: 'ou tue toutes ses cellules', issue: 'À 0:00, le lieu est perdu.' }),
   tenir: gele({ but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '' }),
 });
 /**
- * (Lot V1 du J3, décision 148 b) Les deux voies de l'objectif rivale, avec leur progression lue au champ 47 : la pression
- * (n pas de suite sur `pas`) et les cellules qui restent ; sans le champ (pas ≤ 0), les voies sans parenthèse.
+ * (Lot V1 du J3, décision 148 b ; refondu au lot S1-1b, décision 153 a et c) Les deux voies de l'objectif rivale : le moyen
+ * de la merci et son état, lus au champ 47 (`sansFlocon` : VO_ASSIEGEE, la souche assiégée ; `compte` sur `pas`, un pas par
+ * seconde), et les cellules qui restent (champ 47) dont celles que tu vois (`visibles`, champ 23). Sans le champ (pas ≤ 0),
+ * les voies sans leurs nombres. Forme d'avant : voiesRivale(pression, pas, reste), « … (pression 0 sur 6) » et « … (reste 47) ».
  */
-export const voiesRivale = (pression, pas, reste) => pas > 0
-  ? { but: `${OBJECTIFS_PANNEAU.rivale.but} (pression ${pression} sur ${pas})`, condition: `${OBJECTIFS_PANNEAU.rivale.condition} (reste ${reste})` }
-  : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition };
+export const voiesRivale = (compte, pas, reste, visibles, sansFlocon) => pas > 0
+  ? {
+    but: OBJECTIFS_PANNEAU.rivale.but,
+    condition: `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
+    etape: `${OBJECTIFS_PANNEAU.rivale.etape} (reste ${reste}, dont ${visibles} visible${visibles > 1 ? 's' : ''})`,
+  }
+  : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition, etape: OBJECTIFS_PANNEAU.rivale.etape };
 /** (U1-3) L'étiquette de l'anneau de l'objectif sur la toile, sous le gisement visé (OB_GISEMENT). */
 export const ETIQUETTE_OBJECTIF = 'Objectif · flocon riche';
 /** (Lot U1c, U1-10 ; audit C1) L'étiquette bleue d'Azur sur la toile, à côté de son anneau. */
@@ -208,10 +217,15 @@ const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
 // (Lot U1d du J3, U1-13 ; Choix 8 du lot U1c) Sous u1, la ligne de l'Humeur dit sa borne : « Humeur + 2 · au plus + 5 »
 // (la borne de feuilleTraiter, « bornée à + 5 »).
 export const HUMEUR_BORNE = 5;
+/**
+ * (Lot S1-1b, décision 153 c) « 32 cellules vues » : le compte des feuilles d'une rivale est celui du champ 23, les cellules
+ * révélées seulement ; l'Objectif, lui, les compte toutes (champ 47). Avant : « 32 cellules ».
+ */
+export const cellulesVues = n => `${n} cellule${n > 1 ? 's' : ''} vue${n > 1 ? 's' : ''}`;
 export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false } = {}) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
   return {
-    vu: [`${nom} · ${cellules} cellules${etat}`, u1 ? `Humeur ${signeEntier(humeur)} · au plus ${signeEntier(HUMEUR_BORNE)}` : `Humeur ${signeEntier(humeur)}`],
+    vu: [`${nom} · ${cellulesVues(cellules)}${etat}`, u1 ? `Humeur ${signeEntier(humeur)} · au plus ${signeEntier(HUMEUR_BORNE)}` : `Humeur ${signeEntier(humeur)}`],
     // U (l'utilité de l'action, champ 25) n'a pas de terme au lexique : elle ouvre sa ligne (rapport du lot I, au directeur)
     pourquoi: [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`],
   };
@@ -233,7 +247,7 @@ export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, deco
 export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
   const nom = nomSouche(souche);
   return {
-    vu: [`Cœur ${deSouche(nom)} à merci · ${duree(reste)}`, `${nom} : ${cellules} cellules · trésor ${Math.round(tresor)} S`, `Humeur ${signeEntier(humeur)}`],
+    vu: [`Cœur ${deSouche(nom)} à merci · ${duree(reste)}`, `${nom} : ${cellulesVues(cellules)} · trésor ${Math.round(tresor)} S`, `Humeur ${signeEntier(humeur)}`],
     pourquoi: [
       `Dévorer : toute ${nom} meurt et tombe au sol en lysat ; le laborantin le saura : Vigilance + 4 au lieu suivant`,
       `Épargner : Humeur ${signeEntier(humeur)} → ${Math.max(Math.round(humeur) + 3, 3)} ; tes Morsures sur elle sont levées ; elle reviendra avec cette Humeur, bornée à + 5`,
@@ -250,7 +264,8 @@ export const CHOIX_AZUR = gele({ epargnee: 'Tu as épargné Azur.', devoree: 'Tu
 export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
   const nom = nomSouche(souche);
   return {
-    titre: `Le cœur ${deSouche(nom)} ne tient plus · ${duree(reste)}`,
+    // (lot S1-1b, décision 153 a) le même mot que l'Objectif et la Menace ; avant, « Le cœur d'Azur ne tient plus · 0:18 »
+    titre: `${nom} est à ta merci · ${duree(reste)}`,
     // (lot U1e, décision 138 c) « de − 10 à + 3 » au lieu de « − 10 → 3 », qui se lisait de deux façons, et ce que fait
     // l'Humeur (plus haute, plus la rivale épargne ton cœur : sortDuCoeur de rivale.js) ; le laborantin et la Vigilance
     // expliqués (la Vigilance s'ajoute aux points de l'observateur : son niveau, et son intervention, viennent plus tôt).
@@ -258,7 +273,7 @@ export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tres
     //   vu: [`${nom} : ${cellules} cellules · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
     //   devorer: `Toute ${nom} meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu suivant.`,
     //   epargner: `Humeur ${deSouche(nom)} ${signeEntier(humeur)} → ${Math.max(Math.round(humeur) + 3, 3)}. Tes Morsures sur elle sont levées ; elle reviendra.`,
-    vu: [`${nom} : ${cellules} cellules · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
+    vu: [`${nom} : ${cellulesVues(cellules)} · Trésor ${Math.round(tresor)} S · Humeur ${signeEntier(humeur)}`],
     pourquoi: [],
     effets: {
       devorer: `Toute ${nom} meurt en lysat. Le laborantin qui t'observe le saura : Vigilance + 4, il interviendra plus tôt.`,
@@ -453,17 +468,22 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.perdu', 'aparte', 'Le flocon derrière la pierre lui a échappé.'),
   // (lot U1e, décision 138 b ; relecture-finale.md, Premier contact 1 à 3) le conseil du tic 0 de Premier contact, ligne
   // neuve : où est Azur, ce qu'elle peut faire, les deux issues
-  ligne('contact.debut', 'conseil', "Azur, la rivale, vit derrière l'anneau. Elle peut te mordre et te délier. Mords-la jusqu'à son cœur : à ta merci, choisis Dévorer ou Épargner."),
+  // (lot S1-1b, décision 153 a : le moyen de la merci est celui de la règle, assiegee. Avant, « … Mords-la jusqu'à son
+  // cœur : à ta merci, choisis Dévorer ou Épargner. »)
+  ligne('contact.debut', 'conseil', "Azur, la rivale, vit derrière l'anneau. Elle peut te mordre et te délier. Prive-la de flocons, 6 s de suite : à ta merci, choisis Dévorer ou Épargner."),
   ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
   // (lot U1b, U1-6 ; décision 125 c, maquette contact-1-azur-823. Avant, « Glisse depuis ton corps et relâche sur Azur :
   // une Morsure. … »)
-  ligne('contact.noue.conseil', 'conseil', "Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls."),
+  // (lot S1-1b, décision 153 a : le moyen de la merci d'abord, la Morsure ensuite, comme un geste et non comme la voie.
+  // Avant, « Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur
+  // − 2 par pouls. »)
+  ligne('contact.noue.conseil', 'conseil', "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton."),
   ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
   // (lot U1e, décision 138 c : la Lame dite là où elle sert. Avant, « Arme la Lame et traverse son pont, puis
   // [Confirmer]. À la souris : glisser au bouton droit. »)
   ligne('contact.pont', 'conseil', `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
-  ligne('contact.merci', 'aparte', 'Le cœur bleu ne tient plus.'),
+  ligne('contact.merci', 'aparte', 'La bleue est à sa merci.'),   // (153 a, un seul mot ; avant, « Le cœur bleu ne tient plus. »)
   // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, décision 68 a)
   ligne('contact.succession', 'aparte', 'Un autre cœur a pris le relais.'),
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),

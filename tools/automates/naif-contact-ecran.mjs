@@ -3,7 +3,9 @@
 // rivale, vit derrière l'anneau. Elle peut te mordre et te délier. Mords-la jusqu'à son cœur : à ta merci, choisis
 // Dévorer ou Épargner. » ; l'écran montre Azur par son anneau bleu et son étiquette, sur la cellule de son corps la plus
 // proche de son centre (celluleAzur, U1-10), ou par un repère en pointillé sur son départ tant qu'elle n'est pas révélée
-// (lentilles.js, U1e). Le naïf ne lit que la vue observée (vue-observee.js, refaite de la sortie d'observer()) ; il ne
+// (lentilles.js, U1e). (Lot S1-1b du sprint S1, décision 153 a : cette ligne dit depuis « Prive-la de flocons, 6 s de
+// suite : à ta merci, choisis … ». Le naïf garde ses règles, écrites sur l'ancienne, pour que S1-11 et S1-16 se comparent
+// aux relevés d'avant.) Le naïf ne lit que la vue observée (vue-observee.js, refaite de la sortie d'observer()) ; il ne
 // coupe pas, ne pousse pas, ne règle rien.
 // À chaque décision (tic 0, fins de pouls ; scripte.js) :
 //   1. un cœur d'Azur à sa merci (champ 28, attaquant le joueur) : Traiter, avec l'acte de son option (une fois) ;

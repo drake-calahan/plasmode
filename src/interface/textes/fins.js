@@ -19,7 +19,8 @@ const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 100, SEUIL_CO
 export const POUR_GAGNER = gele({
   eveil: `tiens ${FLOCONS_EVEIL} flocons à la fois, hors le premier.`,
   detour: `garde le flocon riche relié ; coupé, relie-le en ${DELAI_DETOUR}.`,
-  contact: 'mets son cœur à ta merci, puis choisis.',
+  // (lot S1-1b, décision 153 a : le moyen, et l'autre voie ; avant, « mets son cœur à ta merci, puis choisis. »)
+  contact: 'prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.',
   lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',
   dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
   carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4.`,
@@ -45,11 +46,14 @@ export const RAISONS_FIN = gele({
   }),
 });
 
-/** Ce qui a donné la victoire, par lieu (Premier contact : le choix fait sur Azur, sinon cette ligne). */
+/**
+ * Ce qui a donné la victoire, par lieu. Premier contact (lot S1-1b, décision 153 b) : le choix fait sur Azur (choixAzur),
+ * sinon la seule voie qui reste, plus aucune cellule ; avant, « Azur est épargnée, ou n'a plus de cellule. »
+ */
 export const VICTOIRES = gele({
   eveil: `Tu as tenu ${FLOCONS_EVEIL} flocons à la fois.`,
   detour: `Le flocon riche est resté relié après les ${PRELEVEMENTS_DETOUR} prélèvements.`,
-  contact: 'Azur est épargnée, ou n\'a plus de cellule.',
+  contact: CHOIX_AZUR.aucune,
 });
 /** La ligne de la carte « Fin de l'acte I » : la victoire à La lampe, qui la donne (page.js, le dernier lieu de l'acte I). */
 // (le nom du lieu vient de campagne.js, seul fichier qui écrit les noms des lieux de l'acte I)
