@@ -1,7 +1,8 @@
 // PLASMODE v2 — les mutations du lot S1-1d (sprint S1, paire D : docs/v2/s1/SPEC.md § 2.11, § 3.2 à § 3.5 et § 4.3 ;
 // docs/v2/s1/lot-s1-1d.md), versées au dépôt par les décisions 78 (f) et 86 (j) du cahier du J3, sur le modèle de
 // mutations-s1c.mjs : celles que le § 4.3 nomme pour la paire D (B1, une bulle qui laisse passer le clic ; M1, le décompte du
-// scalpel avant l'annonce), et d'autres du lot : les gestes (G), les coups subis (X), la Menace (M), le P (P), l'écran (E).
+// scalpel avant l'annonce), et d'autres du lot : les gestes (G), les coups subis (X), la Menace (M), le P (P), l'écran (E),
+// les corrections après la contre-épreuve (C).
 //
 // Usage : node tools/sondes/mutations-s1d.mjs <copie> [--json] [--seules=B1,M1,…]
 //         node tools/sondes/mutations-s1d.mjs <dépôt> --verifier [--json]
@@ -37,7 +38,7 @@ const MUTATIONS = [
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
-  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, 'y: d.panneaux ? P.carnet.y - h - 4 : 100,', 'y: 100,', fenetre],
+  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? P.carnet.y - h - 4 : 100,', ': 100,', fenetre],
   // S1-03, les coups subis
   ['X1', 'une séparation sans mort reste muette', RE, 'if (delie && t - ticRupture > APPARIEMENT) {', 'if (false) {', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
@@ -68,6 +69,35 @@ const MUTATIONS = [
   ['E9', 'au portrait de l\'acte I, l\'étiquette de l\'objectif sous la ligne du carnet', 'src/interface/lentilles.js', 'if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);', '', fenetre],
   ['E10', 'la bulle sur l\'aperçu d\'un acte', HU, 'z.liste[0] = fantome ? z.fantome : null;', 'z.liste[0] = null;', fenetre],
   ['E11', 'la bulle sous la réponse d\'un geste', HU, 'z.liste[1] = refus !== null ? z.refus : null;', 'z.liste[1] = null;', fenetre],
+  // les corrections après la contre-épreuve (contre-s1-1d.md) ; C1 à C12 : les douze qui survivaient (Y4 à Y6, Y19, Y8 à Y12, Y16, Y18, Y20)
+  ['C1', 'une partie neuve garde les silences de l\'autre', RE, 'silences.clear(); ', '', ressenti],
+  ['C2', 'une partie neuve garde les croix de l\'autre', RE, 'modele.ruptures.length = 0; ', '', ressenti],
+  ['C3', 'une partie neuve garde les marques de l\'autre', RE, 'modele.marques.length = 0; ', '', ressenti],
+  ['C4', 'l\'étape de La lampe reste cochée quand le tic recule', HU, 'p.cacheTrouve === undefined || vue.tic < p.cacheTic', 'p.cacheTrouve === undefined', ressenti],
+  ['C5', 'un refus de réglage garde le cran choisi', CT, 'if (a1 === COMMANDES.regler) reglages = null;', '', gestes],
+  ['C6', 'le relais du cœur d\'une rivale dit au joueur', RE, 'type === EVENEMENTS.coeurSuccede && a3 === JOUEUR', 'type === EVENEMENTS.coeurSuccede', ressenti],
+  ['C7', 'l\'épingle usée d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.epingleUsee && a2 === JOUEUR && a3 >= 0', 'type === EVENEMENTS.epingleUsee && a3 >= 0', ressenti],
+  ['C8', 'la rupture d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.rupture && a1 === JOUEUR', 'type === EVENEMENTS.rupture', ressenti],
+  ['C9', 'la séparation d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.delie && a1 === JOUEUR', 'type === EVENEMENTS.delie', ressenti],
+  ['C10', 'le carnet lit les annonces avant la trame', RE, '  ressenti.trame(vue);\n  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n', '  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n  ressenti.trame(vue);\n', ressenti],
+  ['C11', 'Échap ne lâche plus une Morsure due', CT, 'else if (morsureDue) { morsureDue = null; message = null; }', '', gestes],
+  ['C12', 'un sort gardé un tic de trop', RE, 'modele.sorts[0].tEffet <= vue.tic', 'modele.sorts[0].tEffet < vue.tic', ressenti],
+  // D1 et D2, le panneau Pouls
+  ['C13', 'le panneau Pouls dans une feuille trop basse au portrait de l\'acte II', HU, 'if (h <= f.h) return f;', 'return f;', fenetre],
+  ['C14', 'au portrait, rien ne dit le cran en cours ni son verrou', EJ, 'if (d.portrait && k === 0 && R.etat) {', 'if (false) {', fenetre],
+  ['C15', 'le panneau Pouls monté sur la Menace descendue', EJ, 'if (y === pp.y) return pp;', 'return pp;', fenetre],
+  ['C16', 'la réponse d\'un geste sous l\'Économie élargie', HU, 'Math.max(E.l, economie)', 'E.l', fenetre],
+  ['C17', 'une quatrième ligne dans le cran de Curiosité verrouillé', EJ, 'cr.effet && cr.court ? cr.court : cr.detail', 'cr.detail', fenetre],
+  ['C18', 'le refus et le carnet sous le panneau Pouls monté du portrait', HU, "d.portrait && pouls !== null && pouls.place !== d.places.feuille", 'false', fenetre],
+  ['C19', 'le panneau monté du portrait sur la menace du bas', HU, 'o.y = haut;\n    return o;', 'o.y += 0;\n    return o;', fenetre],
+  // m1, m2, m4
+  ['C20', '« il faut 5 S » à Carmin et au Dédale', 'src/jeu/page.js', ': POUSSEE.tresorMin);', ': 5);', gestes],
+  ['C21', 'un cran verrouillé se montre accepté jusqu\'à la trame', CT, 'if (verrouille(k)) {', 'if (false) {', gestes],
+  ['C22', 'le verrou d\'un réglage dit des trois', HU, 'const fin = verrous ? verrous[p] : T[TB_VERROU];', 'const fin = T[TB_VERROU];', gestes],
+  ['C23', 'un réglage peut-être libre refusé sans la règle', CT, 'verrous[p] !== finCommune && verrous[p]', 'verrous[p]', gestes],
+  ['C24', 'une Morsure due attend derrière une feuille', CT, 'if (pioche || fantome || question || feuille) { morsureDue', 'if (pioche || fantome || question || feuille) return; if (false) { morsureDue', gestes],
+  ['C25', 'une Morsure due sans borne', CT, 'ATTENTE_MORSURE = 120;', 'ATTENTE_MORSURE = Infinity;', gestes],
+  ['C26', 'le message d\'une Morsure due perdu au premier bouton', CT, ": morsureDue ? { cle: 'morsureDue' } : null", ': null', gestes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
