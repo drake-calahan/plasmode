@@ -477,3 +477,23 @@ test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 
   assert.ok(!fin({}).some(l => /P stocké/.test(l)));
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{ \.\.\.carte, .*stockP: /, 'la page la passe à la carte');
 });
+
+// (vu à la sonde ecran-s1, Premier contact, graines 2, 4 et 5 ; constat 1 de lot-s1-1c.md) un corps se sépare sans qu'une cellule
+// meure : une cellule d'une rivale ferme un pas en diagonale. `delie` part sans `rupture`
+test('S1-03 : une part déliée sans rupture sous 10 tics dit « Passage fermé ici », au bord de la part séparée ; après une rupture, sa croix suffit', () => {
+  const loin = [...segment(68, 53, 74, 53)], corps = [...CORPS, [67, 52], ...loin], delie = [{ type: 'delie', a1: 1, a2: 0, a3: loin.length }];
+  // (68, 53) touche (67, 52) par un coin ; la cellule d'Azur en (68, 52) ferme ce pas (la fabrique : une diagonale au coin étranger)
+  const o = { corps, etrangers: [[68, 52, 2]] };
+  const r = suite({ tic: 300, ...o }, { tic: 301, ...o, evenements: delie });
+  assert.deepEqual(r.modele.ruptures.map(c => c.texte), ['Passage fermé ici']);
+  assert.ok(Math.abs(r.modele.ruptures[0].x - 68) <= 1 && Math.abs(r.modele.ruptures[0].y - 53) <= 1, JSON.stringify(r.modele.ruptures));
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.']);
+  const s = suite({ tic: 300, ...o, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 67, a3: 4 }] }, { tic: 310, ...o, evenements: delie });
+  assert.deepEqual(s.modele.ruptures.map(c => c.texte), ['Rompu ici : scalpel']);
+});
+
+test('S1-06 : une perte de P sous 0,5 se dit aussi (« moins de 1 P pourri ») ; une perte nulle, non', () => {
+  assert.equal(enCarmin({ pourri: 0.3 }).bandeau.economie.pourri, 'moins de 1 P pourri');
+  assert.equal(enCarmin({ pourri: 0.6 }).bandeau.economie.pourri, '− 1 P pourri');
+  assert.equal(enCarmin({ pourri: 0 }).bandeau.economie.pourri, null);
+});
