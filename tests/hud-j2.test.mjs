@@ -61,10 +61,11 @@ test('I3 : le marqueur de menace — Scalpel pendant une annonce, Vigilance en p
   assert.equal(marqueurMenace(vue()), null, 'sans observateur ni annonce : rien');
   const scalpel = marqueurMenace(vue({ annonces: [[GENRES_ANNONCE.prelevement, 600, 1000, 1100, 0, 70, 60, 3, 0, 0, 0, 0]] }));
   assert.deepEqual([scalpel.genre, scalpel.texte], ['scalpel', 'Scalpel · 0:40']);
-  assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6] })).texte, 'Vigilance 6/6');
+  // (refondu au lot S1-1d, SPEC S1 § 3.4 : une phrase. Forme d'avant : « 'Vigilance 6/6' »)
+  assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6] })).texte, 'Le laborantin t\'observe : 6 (au-delà de 6, il agit).');
   assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6], annonces: [[GENRES_ANNONCE.lampe, 600, 1900, 2400, 0, 70, 60, 0, 0, 0, 0, 0]] })).texte, 'Lampe · 2:10');
   assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6], annonces: [[GENRES_ANNONCE.lampe, 0, 400, 1100, 0, 70, 60, 0, 0, 0, 0, 1]] })).texte, 'Lampe · 0:50');
-  garder(scalpel.texte, 'Vigilance 6/6', 'Lampe · 2:10');
+  garder(scalpel.texte, 'Le laborantin t\'observe : 6 (au-delà de 6, il agit).', 'Lampe · 2:10');
   // sa place : étage 2 à gauche, 90 × 40 ; « Cœur repu » et Délié à sa droite, 90 × 40
   for (const [L, H] of [[823, 707], [369, 905]]) {
     const p = disposition(L, H, { j2: true }).places;
@@ -115,8 +116,15 @@ test('I3 : la feuille d\'une cellule d\'une rivale — souche, cellules, Humeur,
   const f = feuilleDe(vue(), { genre: 'rivale', org: 2, x: 80, y: 61 }, { notions: TOUTES });
   assert.match(f.vu[0], /^Azur · 26 cellules/);
   assert.ok(f.vu.some(l => /Humeur − 1/.test(l)), f.vu.join(' | '));
-  for (const nom of ['Voracité', 'Expansion', 'Prudence', 'Rancune', 'Flair']) assert.ok(f.pourquoi.join(' ').includes(nom), nom);
-  assert.ok(f.pourquoi.some(l => /U 3,2/.test(l) && /prix 1,1/.test(l)), f.pourquoi.join(' | '));
+  // (refondu au lot S1-1d, SPEC S1 § 3.4, S1-07 : des mots ; les chiffres bruts des pulsions à la lentille Besoins seulement.
+  // Forme d'avant, sur la feuille sans lentille : « for (const nom of ['Voracité', 'Expansion', 'Prudence', 'Rancune', 'Flair'])
+  // assert.ok(f.pourquoi.join(' ').includes(nom), nom); assert.ok(f.pourquoi.some(l => /U 3,2/.test(l) && /prix 1,1/.test(l))) »)
+  assert.ok(f.pourquoi.includes('Azur se défend (prudente).'), f.pourquoi.join(' | '));
+  assert.ok(f.pourquoi.includes('Elle prépare : Appel sur un flocon'), f.pourquoi.join(' | '));
+  for (const nom of ['Voracité', 'Expansion', 'Prudence', 'Rancune', 'Flair', 'prix']) assert.ok(!f.pourquoi.join(' ').includes(nom), `sans lentille, pas de « ${nom} »`);
+  const chiffres = feuilleDe(vue(), { genre: 'rivale', org: 2, x: 80, y: 61 }, { notions: TOUTES, besoins: true });
+  for (const nom of ['Voracité', 'Expansion', 'Prudence', 'Rancune', 'Flair']) assert.ok(chiffres.pourquoi.join(' ').includes(nom), nom);
+  assert.ok(chiffres.pourquoi.some(l => /U 3,2/.test(l) && /prix 1,1/.test(l)), chiffres.pourquoi.join(' | '));
   assert.deepEqual(f.decisions.map(d => d.nom), ['morsure']);
   const m = feuilleDe(vue({ merci: true }), { genre: 'rivale', org: 2, x: 80, y: 61 }, { notions: TOUTES });
   assert.deepEqual(m.decisions.map(d => [d.nom, d.texte]), [['morsure', 'Morsure'], ['traiter', 'Traiter']]);
@@ -142,7 +150,8 @@ test('I3 : la feuille Traiter — « Cœur d\'Azur à merci · 0:18 », le prix 
   const f = feuilleDe(v, { genre: 'traiter', org: 2 }, { notions: TOUTES, actes: ['devorer', 'epargner'] });
   assert.equal(f.vu[0], 'Cœur d\'Azur à merci · 0:18');
   assert.ok(f.vu.some(l => /26 cellules/.test(l) && /2 S/.test(l)), f.vu.join(' | '));
-  assert.ok(f.pourquoi[0].startsWith('Dévorer : toute Azur meurt et tombe au sol en lysat'), f.pourquoi[0]);
+  // (refondu au lot S1-1d, S1-07 ; forme d'avant : « … meurt et tombe au sol en lysat »)
+  assert.ok(f.pourquoi[0].startsWith('Dévorer : toute Azur meurt et nourrit le sol'), f.pourquoi[0]);
   assert.ok(f.pourquoi[0].includes('Vigilance + 4 au lieu suivant'));
   assert.equal(f.pourquoi[1], 'Épargner : Humeur − 1 → 3 ; tes Morsures sur elle sont levées ; elle reviendra avec cette Humeur, bornée à + 5');
   assert.deepEqual(f.decisions.map(d => [d.nom, d.texte]), [['devorer', 'Dévorer'], ['epargner', 'Épargner']]);
@@ -168,7 +177,8 @@ test('I3 : le bouton Pouls et ses aperçus — une rangée par réglage ouvert, 
   assert.deepEqual(panneauPouls(vue(), ['appel', 'cran']).rangees.map(r => r.parametre), ['cran'], 'Le détour : la seule rangée Cran');
   // le verrou de réglage (champ 29) se montre en décompte sur la rangée
   TB[23] = 900; const v = panneauPouls(vue(), TOUTES); TB[23] = -1;
-  assert.equal(v.rangees[0].verrou, 'réglage libre dans 0:30');
+  // (refondu au lot S1-1d, SPEC S1 § 3.3 point 10 ; forme d'avant : « 'réglage libre dans 0:30' »)
+  assert.equal(v.rangees[0].verrou, 'verrouillé · 5 pouls');
   for (const r of p.rangees) garder(r.crans.map(c => c.texte));
   garder(v.rangees[0].verrou);
 });

@@ -180,6 +180,9 @@ function vueStock({ colonies = [80, 50], stock = 2, tresorP = 12, tic = 600, pro
       cellulesP: () => [0, 0, stock], retenue: [null, ...colonies.map(n => [1, 4, n, 80, -1, 4])],
       objectifActe: [7, progres, 0, 100, 0, 0, 0, 7200],
     },
+    // (refondu au lot S1-1d, S1-06 : le panneau lit la grandeur de l'objectif au champ 49 ; forme d'avant : sans `s1`, l'écran
+    // refaisait la somme des cellules et du cœur)
+    s1: { budget: [0, 0, 0, 10 * stock + tresorP] },
   }));
 }
 function modele(v, { largeur = 823, hauteur = 707, lieuEcran = ecranDuLieu(CARMIN), etat = {}, bulle = null } = {}) {
@@ -352,7 +355,9 @@ test('I5-carmin (9) : la page — Carmin joué seul au banc, ni hors banc ni dan
   assert.deepEqual(s.carteTitre().page, { titre: 'Jour 7', texte: RESTEE }, 'joué seul : sans porte');
   assert.equal(s.carteTitre().titre, 'Acte II · Jour 7 · Carmin');
   assert.equal(grammaireU1('carmin'), true);
-  assert.equal(grammaireU1('dedale'), false, 'le Dédale garde son écran (au directeur)');
+  // (refondu au lot S1-1d, SPEC S1 § 3.5 : la grammaire d'U1 dans tous les lieux, Le dédale compris. Forme d'avant :
+  // « assert.equal(grammaireU1('dedale'), false, 'le Dédale garde son écran (au directeur)'); »)
+  assert.equal(grammaireU1('dedale'), true, 'le Dédale à la grammaire d\'U1 (S1 § 3.5)');
   for (const n of ['eveil', 'detour', 'contact', 'lampe']) assert.equal(grammaireU1(n), true, n);
   const c = creerConseil('carmin');
   assert.equal(c.nom, 'carmin');

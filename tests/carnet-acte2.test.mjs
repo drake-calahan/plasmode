@@ -221,20 +221,24 @@ test('I5-dédale (5) : J3-98 — Scripté complet, graines 1 et 2, et autoCoupe,
   assert.equal(g2.page13, g2.ancrages['dedale.culDeSac.aparte']);
   // (6) la carte de fin de cette partie dit la mort du cœur de départ (108 i)
   assert.equal(coupe.issue.cause, 'plusDeCoeur');
+  // (refondu au lot S1-1d, SPEC S1 § 3.4 : la ligne dit pourquoi le lieu est perdu quand un autre cœur bat. Forme d'avant :
+  // « c.lignes.includes('Ton cœur de départ est mort.') »)
   const c = carteFinLieuModele({ rang: R, cause: coupe.issue.cause, tic: coupe.issue.tic, pic: coupe.issue.pic });
-  assert.ok(c.lignes.includes('Ton cœur de départ est mort.'), JSON.stringify(c));
+  assert.ok(c.lignes.includes(MORT_DU_DEPART), JSON.stringify(c));
 });
 
+// (lot S1-1d, SPEC S1 § 3.4 ; avant, « Ton cœur de départ est mort. »)
+const MORT_DU_DEPART = 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.';
 test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ est mort » par plusDeCoeur comme par coeurDepartMort (108 i) ; titre de chaque cause', () => {
   for (const cause of ['plusDeCoeur', 'coeurDepartMort']) {
-    assert.equal(ligneIssue('dedale', cause), 'Ton cœur de départ est mort.', cause);
+    assert.equal(ligneIssue('dedale', cause), MORT_DU_DEPART, cause);
     const c = carteFinLieuModele({ rang: R, cause, tic: 4716, pic: 251 });
     // (forme d'avant, au commit des essais : 'Durée 7:52', faute de calcul ; duree(4 717) arrondit à la seconde inférieure,
     // 471,7 s : 7:51, comme 'Durée 9:00' pour le tic 5 399 de l'acte I plus bas)
     // (refondu au lot V1 du J3, décision 148 c : la carte d'une défaite dit aussi ce qui aurait gagné, « Pour gagner : … »,
     // textes/fins.js) ; forme d'avant :
     //   assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
-    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.', 'Pour gagner : mène ton cœur de départ hors du dernier cercle de murs.']);
+    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', MORT_DU_DEPART, 'Pour gagner : mène ton cœur de départ hors du dernier cercle de murs.']);
   }
   assert.equal(carteFinLieuModele({ rang: R, cause: 'plusDeCoeur', tic: 1, pic: 1 }).titre, 'Plus de cœur');
   assert.equal(carteFinLieuModele({ rang: R, cause: 'coeurDepartMort', tic: 1, pic: 1 }).titre, ISSUES_ACTE_II.coeurDepartMort);

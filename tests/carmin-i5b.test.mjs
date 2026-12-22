@@ -74,11 +74,13 @@ test('I5-carmin-b (2), m2 : la règle de la page (reglesPage de page.js) — act
   // le J1 : la grammaire d'U1 (paysage), ni bulles ni lieuEcran (ce sont des J2)
   assert.deepEqual({ ...reglesPage({ j2: false, rang: -1 }) }, { acteII: false, u1: true, rencontres: false, lieuEcran: false, portraitU1: false });
   for (let r = 0; r < LIEUX_CAMPAGNE.length; r++) {
-    const n = LIEUX_CAMPAGNE[r], acteII = r >= LIEUX_ACTE_I.length, u1 = !acteII || n === 'carmin';
+    // (refondu au lot S1-1d, SPEC S1 § 3.5 : Le dédale aussi. Forme d'avant : « u1 = !acteII || n === 'carmin' »)
+    const n = LIEUX_CAMPAGNE[r], acteII = r >= LIEUX_ACTE_I.length, u1 = !acteII || n === 'carmin' || n === 'dedale';
     assert.deepEqual({ ...reglesPage({ j2: true, rang: r }) }, { acteII, u1, rencontres: u1, lieuEcran: u1, portraitU1: acteII && u1 }, n);
   }
   assert.equal(reglesPage({ j2: true, rang: R }).portraitU1, true, 'Carmin : la grammaire d\'U1 aussi en portrait (D8)');
-  assert.equal(reglesPage({ j2: true, rang: LIEUX_CAMPAGNE.indexOf('dedale') }).u1, false, 'Le dédale garde l\'écran de son I5');
+  // (refondu au lot S1-1d ; forme d'avant : « .u1, false, 'Le dédale garde l'écran de son I5' »)
+  assert.equal(reglesPage({ j2: true, rang: LIEUX_CAMPAGNE.indexOf('dedale') }).u1, true, 'Le dédale à la grammaire d\'U1 (S1 § 3.5)');
   // principal.js lit cette règle, et elle seule (forme d'avant : « const U1 = !J2 || !acteII || grammaireU1(LIEUX_CAMPAGNE[rangJ2]); »)
   const p = source('../src/jeu/principal.js');
   assert.match(p, /const regles = reglesPage\(\{ j2: J2, rang: rangJ2 \}\)/);
@@ -165,6 +167,8 @@ function vueStock({ colonies = [80, 50], stock = 2, tresorP = 12, tic = 600, pro
   return creerLecteur().lire(fabriquerTrame({
     carte: CARTE, tic, revele: true, gisements: gis, coeurs: [{ x: 1, y: 1, tresor: [10, tresorP, 0], plafond: [120, 60, 0] }],
     j3: { cellulesP: () => [0, 0, stock], retenue: [null, ...colonies.map(n => [1, 4, n, 80, -1, 4])], objectifActe: [7, progres, 0, 100, 0, 0, 0, 7200] },
+    // (refondu au lot S1-1d, S1-06 : la grandeur du champ 49 ; forme d'avant : sans `s1`, la somme refaite par l'écran)
+    s1: { budget: [0, 0, 0, 10 * stock + tresorP] },
   }));
 }
 function modele(v, { largeur = 823, hauteur = 707, portraitU1 = false } = {}) {

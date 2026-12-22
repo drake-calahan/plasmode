@@ -180,7 +180,8 @@ test('U1e (c) Premier contact : l\'Humeur s\'écrit « de − 10 à + 3 » et di
   assert.equal(t.effets.epargner, 'Son Humeur passe de − 10 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   assert.doesNotMatch(t.effets.epargner, /→/);
   assert.equal(t.vu.length, 1, 'le Vu garde sa ligne');
-  assert.equal(t.effets.devorer, 'Toute Azur meurt en lysat. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.');
+  // (refondu au lot S1-1d, S1-07 ; forme d'avant : « Toute Azur meurt en lysat. … »)
+  assert.equal(t.effets.devorer, 'Toute Azur meurt et nourrit le sol. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.');
   assert.equal(A1.feuilleTraiterCartes({ souche: 2, humeur: 1 }).effets.epargner, 'Son Humeur passe de + 1 à + 4 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   for (const x of [...t.vu, t.effets.devorer, t.effets.epargner]) conforme(x, 'carte Traiter');
 });

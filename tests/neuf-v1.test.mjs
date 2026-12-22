@@ -134,7 +134,9 @@ test('V1 neuf (M2) : l\'aperçu d\'un acte nomme l\'acte — « Morsure · … �
     ecran.image(m, w, camera, { fantome: cas[0][0] }, {});
     const t = document.body.querySelector('[data-role=fantome-texte]')?.textContent ?? '';
     assert.match(t, /^Morsure · /, `statut ${statut} : « ${t} »`);
-    if (statut === 2) assert.match(t, /meurent/);
+    // (refondu au lot S1-1d, SPEC S1 § 3.3 point 5 : l'aperçu prêt dit ce que l'acte entraîne, et ne dit plus « 0 meurent » d'une
+    // Morsure sans mort prévue ; le compte des morts est éprouvé par tests/ressenti-s1.test.mjs. Forme d'avant : « /meurent/ »)
+    if (statut === 2) assert.match(t, /jeton pris tant qu'elle mord/);
   }
 });
 

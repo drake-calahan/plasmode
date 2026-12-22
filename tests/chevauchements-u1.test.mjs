@@ -19,8 +19,9 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { disposition, modeleHud, creerEmergences, carteDe, cransPouls } from '../src/interface/hud.js';
-import { scene, etiquettesScene, zonesMenace, rectanglesToile, cederAuxPuces, PRIORITES_TOILE, PAS_EVITER } from '../src/interface/lentilles.js';
+import { creerLentilles, scene, etiquettesScene, zonesMenace, rectanglesToile, cederAuxPuces, PRIORITES_TOILE, PAS_EVITER } from '../src/interface/lentilles.js';
 import { LOUPE_RAYON } from '../src/interface/controle.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
 import { observateurDe } from '../src/interface/vue-ecran.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 
@@ -47,7 +48,7 @@ const TRAMES = new Map();
 function tramesDuBanc(nom) {
   if (TRAMES.has(nom)) return TRAMES.get(nom);
   // Éveil est de l'acte I : ses puces sont celles du J1 (principal.js : creerEmergences({ j2: J2 && rangJ2 > 0 }))
-  const lecteur = creerLecteur(), emergences = creerEmergences({ j2: nom !== 'eveil' }), gardees = [], reserve = [];
+  const lecteur = creerLecteur(), emergences = creerEmergences({ j2: nom !== 'eveil' }), ressenti = creerRessenti(), gardees = [], reserve = [];
   let duree, P = null;
   // (S1 § 0.4 : les trames du banc sont celles des lieux sans les données S1, sous lesquelles leurs journaux ont été enregistrés ;
   // ancienne forme : les lieux livrés tels quels)
@@ -64,11 +65,11 @@ function tramesDuBanc(nom) {
     const T = prendreTrame(Pp), v = lecteur.lire(T.buffer.slice(0));
     rendreTrame(Pp, T.buffer);
     const temps = t / 10;
-    emergences.trame(v, temps);
+    emergences.trame(v, temps); ressenti.trame(v);
     const n = emergences.planche().length;
     while (apparitions < n) { if (apparitions < 4) voulus.add(t + 20); apparitions++; }
     if (!annonce && observateurDe(v).n > 0) { annonce = true; voulus.add(t + 10); }
-    const garder = () => ({ tic: t, vue: v, actives: emergences.actives(v, temps, null).map(a => ({ ...a })) });
+    const garder = () => ({ tic: t, vue: v, actives: emergences.actives(v, temps, null).map(a => ({ ...a })), ressenti: structuredClone(ressenti.modele) });
     if (voulus.has(t) && gardees.length < 10) gardees.push(garder());
     else if (complements.includes(t)) reserve.push(garder());
   };
@@ -83,9 +84,18 @@ function tramesDuBanc(nom) {
 // ce qu'une image pose sur la toile et dans le DOM, sous la grammaire u1 (comme principal.js) : la scène, les étiquettes
 // fortes que les puces évitent, le modèle du HUD (les puces et la bulle), puis les chiffres de la lentille qui cèdent aux
 // puces ; rend `{ s, m, R }`, R les rectangles de la toile par priorité (rectanglesToile)
-function image(v, actives, L, H, lentille) {
+// (lot S1-1d) `ressenti` : le modèle de ressenti.js de cette trame ; la toile est alors faite par dessiner() même, comme la page
+// (toile sans contexte), les étiquettes du ressenti posées entre la scène et les puces
+function image(v, actives, L, H, lentille, ressenti = null) {
   const d = disposition(L, H, { j2: true, u1: true }), camera = cameraDe(v, L, H), etat = { lentille };
   const eviter = ['objectif', 'menace', 'economie'].map(k => d.places[k]).filter(Boolean);
+  if (ressenti !== null) {
+    let m = null;
+    const avantTrace = s => { m = modeleHud({ vue: v, etat, camera, disposition: d, emergences: actives, etiquettes: etiquettesScene(s, []), menaces: zonesMenace(s, []) }, {}); return m.emergences; };
+    const s = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 })
+      .dessiner(v, etat, camera, { largeur: L, hauteur: H, emergences: actives, u1: true, echelle: d.e, eviter, avantTrace, ressenti });
+    return { s, m, R: rectanglesToile(s, m.emergences, []) };
+  }
   const s = scene(v, etat, camera, { emergences: actives, u1: true, echelle: d.e, eviter });
   const m = modeleHud({ vue: v, etat, camera, disposition: d, emergences: actives, etiquettes: etiquettesScene(s, []), menaces: zonesMenace(s, []) }, {});
   cederAuxPuces(s, m.emergences);
@@ -93,7 +103,9 @@ function image(v, actives, L, H, lentille) {
 }
 
 test('U1-12 : l\'ordre de priorité de la toile — menace, objectif, cœur, Azur, puces, chiffres de la lentille ; le pas de 18 px', () => {
-  assert.deepEqual([...PRIORITES_TOILE], ['menace', 'objectif', 'coeur', 'azur', 'puce', 'lentille']);
+  // (refondu au lot S1-1d : les étiquettes du ressenti, SPEC S1 § 3.3 ; forme d'avant : « ['menace', 'objectif', 'coeur', 'azur',
+  // 'puce', 'lentille'] »)
+  assert.deepEqual([...PRIORITES_TOILE], ['menace', 'objectif', 'coeur', 'azur', 'ressenti', 'puce', 'lentille']);
   assert.equal(PAS_EVITER, 18);
 });
 
@@ -104,9 +116,9 @@ test('U1-12 : sur dix trames du banc par lieu (823 × 707, Le détour aussi en 1
     const T = tramesDuBanc(nom);
     assert.equal(T.length, 10, `${nom} : dix trames (${T.map(t => t.tic).join(', ')})`);
     for (const [L, H] of nom === 'detour' ? [[823, 707], [1400, 966]] : [[823, 707]]) {
-      for (const { tic, vue, actives } of T) {
+      for (const { tic, vue, actives, ressenti } of T) {
         for (const lentille of [0, 1]) {
-          const { R } = image(vue, actives, L, H, lentille);
+          const { R } = image(vue, actives, L, H, lentille, ressenti);
           for (const r of R) { assert.ok(PRIORITES_TOILE.includes(r.priorite), r.priorite); vus[r.priorite]++; }
           for (let a = 0; a < R.length; a++) for (let b = 0; b < R.length; b++) {
             const pa = PRIORITES_TOILE.indexOf(R[a].priorite), pb = PRIORITES_TOILE.indexOf(R[b].priorite);
@@ -117,7 +129,7 @@ test('U1-12 : sur dix trames du banc par lieu (823 × 707, Le détour aussi en 1
     }
   }
   assert.deepEqual(fautes, []);
-  // l'essai n'est pas vide : chaque rang a paru sur ces trames
+  // l'essai n'est pas vide : chaque rang a paru sur ces trames (lot S1-1d : « ressenti » compris)
   for (const p of PRIORITES_TOILE) assert.ok(vus[p] > 0, `${p} : ${vus[p]} rectangles`);
 });
 

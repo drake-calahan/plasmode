@@ -12,12 +12,14 @@ import * as T1 from '../src/interface/textes/acte1.js';
 import * as T3 from '../src/interface/textes/fins.js';
 import * as T2 from '../src/interface/textes/acte2.js';
 import { modeleHud, disposition, marqueurMenace, panneauPouls, feuilleDe } from '../src/interface/hud.js';
-import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerCarnetActe1, avecAnnonces } from '../src/interface/carnet.js';
 import { creerControle } from '../src/interface/controle.js';
-import { scene as sceneLentilles } from '../src/interface/lentilles.js';
+import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
+import { scene as sceneLentilles, creerLentilles } from '../src/interface/lentilles.js';
 import { ecranDuLieu, reglesPage } from '../src/jeu/page.js';
-import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { LIEUX_CAMPAGNE } from '../src/jeu/campagne.js';
+import { prendreTrame, rendreTrame, republierTrame } from '../src/jeu/partie.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -54,34 +56,35 @@ test('S1 § 2.11 (voie a) : avant son annonce, la Menace dit « Scalpel possible
   assert.equal(de(3700), null, 'après la dernière date sans annonce, plus rien');
 });
 
-test('S1 § 2.11 : le Scripté du Détour, graines 1 à 5 ; le décompte ne remonte jamais et tombe à ± 1 tic du prélèvement ; sans annonce, aucun décompte pour ce coup', () => {
-  const { menaces } = ecranDuLieu(lireLieu('detour')), lecteur = creerLecteur();
-  const annonces = { 1799: [], 3599: [] };
-  for (let graine = 1; graine <= 5; graine++) {
-    let avant = -1, zero = -1, montrees = 0;
-    const coups = [], vues = new Set();
+test('S1 § 2.11 : le Détour, graines 1 à 5, joué par le Scripté puis laissé seul : le décompte suit une annonce de la logique, ne remonte jamais et tombe à ± 1 tic du prélèvement ; sans annonce, aucun décompte', () => {
+  // (première écriture : les graines annoncées du § 2.11 en dur, mesurées avant les règles de T1, et la trame prise au Scripté,
+  // qui ne jouait plus ; depuis T1 le Scripté est annoncé aux cinq graines, et un corps laissé seul à une sur cinq)
+  const { menaces } = ecranDuLieu(lireLieu('detour')), lecteur = creerLecteur(), annonces = { scripte: 0, seul: 0 };
+  for (const joueur of ['scripte', 'seul']) for (let graine = 1; graine <= 5; graine++) {
+    const effets = new Set(), coups = [], dernier = new Map();
     jouerScripte('detour', {
       graine, duree: 5402,
       suivre(P, ev, t) {
         for (const e of ev) {
-          if (e.type === 'annonce' && e.genre === 'prelevement') { annonces[t]?.push(graine); vues.add(t); }
-          if (e.type === 'intervention' && e.genre === 'prelevement') coups.push(t);
+          if (e.type === 'annonce' && e.genre === F.GENRES_ANNONCE.prelevement) effets.add(e.tEffet);
+          if (e.type === 'intervention' && e.genre === F.GENRES_ANNONCE.prelevement) coups.push(e.tic);
         }
         const prise = prendreTrame(P);
         if (prise === null) return;
-        const m = marqueurMenace(lecteur.lire(prise.buffer), menaces);
+        const v = lecteur.lire(prise.buffer), m = marqueurMenace(v, menaces), tic = v.tic;
         rendreTrame(P, prise.buffer);
-        if (m === null || m.genre !== 'scalpel' || m.prevue) { if (avant > 0) zero = t; avant = -1; return; }
-        montrees++;
-        if (avant >= 0) assert.ok(m.reste <= avant, `graine ${graine}, tic ${t} : ${avant} puis ${m.reste}`);
-        if (m.reste === 0 && avant > 0) zero = t;
-        avant = m.reste;
-        if (coups.length > 0 && zero >= 0) { assert.ok(Math.abs(zero - coups.at(-1)) <= 1, `graine ${graine} : le décompte finit au tic ${zero}, le coup au tic ${coups.at(-1)}`); }
+        if (joueur === 'scripte') republierTrame(P);   // la trame que le Scripté lit après nous
+        if (m === null || m.genre !== 'scalpel' || m.prevue) { for (const e of effets) assert.ok(tic >= e, `${joueur} ${graine}, tic ${tic} : un coup annoncé pour ${e} sans décompte`); return; }
+        const effet = tic + m.reste;
+        assert.ok(effets.has(effet), `${joueur} ${graine}, tic ${tic} : un décompte vers ${effet} sans annonce`);
+        assert.ok(m.reste < (dernier.get(effet) ?? Infinity), `${joueur} ${graine}, tic ${tic} : le décompte remonte`);
+        dernier.set(effet, m.reste);
       },
     });
-    assert.equal(montrees > 0, vues.size > 0, `graine ${graine} : un décompte sans annonce, ou l'inverse`);
+    for (const e of dernier.keys()) assert.ok(coups.some(c => Math.abs(c - e) <= 1), `${joueur} ${graine} : le décompte vers ${e}, les coups ${coups}`);
+    annonces[joueur] += effets.size;
   }
-  assert.deepEqual(annonces, { 1799: [2, 4, 5], 3599: [1, 2, 3, 4] });
+  assert.deepEqual(annonces, { scripte: 10, seul: 1 }, 'les deux cas sont vus : annoncé et manqué');
 });
 
 // ---------------------------------------------------------------- § 3.3 point 1, S1-09
@@ -152,6 +155,8 @@ test('S1 § 3.3 point 6 : « affamé 2/3 » sur le cœur avant sa marche (champ 
   const r = suite({ s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
   assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'affamé 2/3']]);
   assert.equal(suite({}).modele.coeurs.length, 0);
+  // à 3 pouls, la flèche « Cœur affamé » (lentilles.js) le dit déjà : pas deux étiquettes pour le même fait
+  assert.equal(suite({ s1: { echeances: [[4, 240, 420, 52, 52, 3]] } }).modele.coeurs.length, 0);
 });
 
 test('S1-03, § 3.4 : le relais du cœur dit lequel est mort, de quoi, et lequel prend le relais', () => {
@@ -190,7 +195,7 @@ test('S1-02 : « tombe dans N » au-dessus des cellules de contact dont N ≤ 3,
 
 test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, sans pulsion ni chiffre du code', () => {
   const j2 = { ...codeAzur(CORPS.length, AZUR.length), ...contactAu([[72, 60, 2]]), contactIndices: [[60 * L + 72]], contactForces: [[0.09, 0.12]] };
-  j2.souches[1][3] = -3;
+  j2.souches[1][F.SO_HUMEUR] = -3;
   const o = { notions: ['morsure'] }, f = feuilleDe(lire({ j2 }), { genre: 'rivale', org: 2, x: 72, y: 60 }, o), t = [...f.vu, ...f.pourquoi];
   assert.ok(t.includes('Au contact : ta force 12 contre sa tenue 9. Sa cellule tombe.'), t.join(' | '));
   assert.ok(t.some(l => /Humeur − 3 envers toi/.test(l)), t.join(' | '));
@@ -215,12 +220,36 @@ test('S1 § 3.3 point 5 : une Poussée laisse une onde sur son trajet pendant un
   assert.equal(etq(-3), 'Azur · Humeur − 3'); assert.equal(etq(0), 'Azur');
 });
 
+test('S1-02, § 3.3 point 5 : pendant le geste, le trait de coupe se dessine et dit « Coupe », non « Appel »', () => {
+  const v = lire(), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  redimensionner(camera, 1400, 966); poserBoite(camera, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
+  const de = genre => sceneLentilles(v, { ruban: { x0: 300, y0: 350, x: 380, y: 420, valide: true, ...(genre ? { genre } : {}) } }, camera, { u1: true }).ruban;
+  assert.equal(de('lame').texte, 'Coupe');
+  assert.deepEqual([de('lame').x0, de('lame').y0, de('lame').x1, de('lame').y1], [300, 350, 380, 420]);
+  assert.equal(de(null).texte, 'Appel'); assert.equal(de('tenir').texte, 'Tenir');
+});
+
+test('S1-02, § 3.3 point 5 : la cicatrice d\'une coupe a un bord en tirets, lisible sur la peau (avant, un disque à 12 %, qu\'aucune capture ne montrait)', () => {
+  const v = lire({ j2: { mercisCicatrices: [[F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [60, 52, 5, 660]] } });
+  const camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  redimensionner(camera, 1400, 966); poserBoite(camera, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
+  const p = versEcran(camera, 60.5, 52.5), traits = []; let tirets = [], arc = null;
+  const ctx = new Proxy({}, { get: (o, k) => k === 'setLineDash' ? t => { tirets = t; } : k === 'arc' ? (x, y, r) => { arc = [x, y, r]; } : k === 'stroke' ? () => { if (arc) traits.push([...arc, tirets.length, o.strokeStyle]); arc = null; }
+    : k === 'beginPath' ? () => { arc = null; } : k === 'measureText' ? () => ({ width: 8 }) : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k in o ? o[k] : () => {}, set: (o, k, x) => { o[k] = x; return true; } });
+  creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, j2: { solidite: 0 } });
+  const t = traits.find(q => q[2] > 5 && Math.hypot(q[0] - p.x, q[1] - p.y) < camera.echelle && q[3] > 0);
+  assert.ok(t, `un bord en tirets autour de (60, 52) ; ${JSON.stringify(traits)}`);
+});
+
 test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui meurt, l\'Humeur et le jeton', () => {
   const fantome = new Uint8Array(L * L);
   fantome[52 * L + 60] = 1; fantome[52 * L + 61] = 1; for (let x = 72; x < 78; x++) fantome[60 * L + x] = 1;
   const v = lire({ j2: { ...codeAzur(CORPS.length, AZUR.length), fantome, pause: [[1, 2, 1000]], additionFantome: [[23, -8, -1, -2, 12, 8, 3, -3]] } });
   const m = f => modeleHud({ vue: v, etat: { fantome: f }, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: ['morsure', 'coupe', 'poussee', 'rendre'] }).fantome;
-  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · jeton bloqué 3 pouls');
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · jeton pris tant qu\'elle mord');
+  // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
+  // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
+  assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · jeton bloqué 3 pouls$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · jeton bloqué 1 pouls$/);
   assert.equal(m({ type: 'pousser', epingle: 3 }).texte.split(' · ')[0], 'Poussée');
   assert.equal(m({ type: 'rendre', structure: 1 }).texte.split(' · ')[0], 'Rétracter');
   assert.equal(m({ type: 'couper', x0: 0 }).texte.split(' · ')[0], 'Trancher');
@@ -323,10 +352,39 @@ test('S1-07 : une cellule d\'une souche étrangère ne se lit pas « de ton corp
   const v = lire({ j2: codeAzur(CORPS.length, AZUR.length) }), ec = (x, y) => ({ x: 700 + (x + 0.5 - c.cx) * c.echelle, y: 483 + (y + 0.5 - c.cy) * c.echelle, doigt: false });
   for (const sortie of [undefined, {}]) {
     const m = l => modeleHud({ vue: v, etat: { lecture: l }, camera: c, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: [] }, sortie).lecture.lignes[0];
-    assert.match(m(ec(78, 60)), /d'Azur$/); assert.match(m(ec(52, 52)), /de ton corps$/);
+    assert.match(m(ec(78, 60)), /d'Azur$/); assert.match(m(ec(58, 52)), /de ton corps$/);
   }
 });
 
 test('S1 § 3.5 : la grammaire U1 dans tous les lieux, Le dédale compris', () => {
-  for (let rang = 0; rang < 6; rang++) assert.equal(reglesPage({ rang }).u1, true, `rang ${rang}`);
+  for (const lieu of ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']) assert.equal(reglesPage({ rang: LIEUX_CAMPAGNE.indexOf(lieu) }).u1, true, lieu);
+});
+
+// ---------------------------------------------------------------- § 3.4 la carte de fin ; § 3.3 point 7, la bulle et le toucher d'un site
+
+test('S1-02, § 3.4 : la carte de fin dit les marques gagnées dans le lieu et le profil', () => {
+  const r = suite({ tic: 300, evenements: [{ type: 'marque', a1: 1, a2: 6, a3: 1 }] }, { tic: 301, evenements: [{ type: 'marque', a1: 0, a2: 14, a3: 1 }, { type: 'marque', a1: 6, a2: 18, a3: 2 }] });
+  assert.deepEqual(r.modele.marques, [{ categorie: 1, fait: 6 }, { categorie: 0, fait: 14 }], 'celles d\'un autre organisme ne comptent pas');
+  const l = carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400, marques: r.modele.marques, profil: [0.4, 0.6, 0, 0, 0, 0] }).lignes;
+  assert.ok(l.includes('Prédation + 1 : Morsure tenue'), l.join(' | ')); assert.ok(l.includes('Réseau + 1 : Filet tenu'), l.join(' | '));
+  assert.ok(l.some(x => /^Profil : Réseau\u00a040\u00a0% · Prédation\u00a060\u00a0% · /.test(x)), l.join(' | '));
+  assert.ok(!carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400 }).lignes.some(x => /Profil|\+ 1/.test(x)), 'sans marque, rien');
+});
+
+test('S1 § 3.4 : au Dédale, la carte de fin ne dit « Plus de cœur » que si aucun autre ne bat', () => {
+  const fin = (cause, coeurs) => carteFinLieuModele({ rang: LIEUX_CAMPAGNE.indexOf('dedale'), cause, tic: 3000, pic: 400, coeurs });
+  const SPEC = 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.';
+  for (const cause of ['plusDeCoeur', 'coeurDepartMort']) {
+    assert.equal(fin(cause, 1).titre, 'Cœur de départ mort'); assert.ok(fin(cause, 1).lignes.includes(SPEC));
+  }
+  assert.equal(fin('plusDeCoeur', 0).titre, 'Plus de cœur');
+  assert.ok(fin('plusDeCoeur', 0).lignes.includes('Ton premier cœur est mort.')); assert.ok(!fin('plusDeCoeur', 0).lignes.includes(SPEC));
+});
+
+test('S1 § 3.5 : au Dédale, le panneau Objectif d\'U1 dit le but, l\'avancement et le temps', () => {
+  const v = lire({ tic: 600, j3: { objectifActe: [11, 400, 0, 120, 0, 0, 0, 7200] } });
+  for (const [l, h] of [[1400, 966], [823, 707], [369, 905]]) {
+    const p = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(l, h, { j2: true, u1: true, portraitU1: true }), notions: [], lieuEcran: ecranDuLieu(lireLieu('dedale')) }).bandeau.panneau;
+    assert.deepEqual([p.but, p.condition, p.etape, p.temps, p.progres], ['Sors ton premier cœur', 'Mène-le hors du dernier cercle de murs.', 'Fait à 40 %', 'Temps restant 11:00', 400]);
+  }
 });

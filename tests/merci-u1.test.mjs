@@ -52,7 +52,8 @@ const TRAITER = { genre: 'traiter', org: 2 };
 // qu'elle fait. Formes d'avant : « Toute Azur meurt et tombe au sol en lysat. Le laborantin le saura : Vigilance + 4 au lieu
 // suivant. » ; Épargner « Humeur d'Azur − 1 → 3. Tes Morsures sur elle sont levées ; elle reviendra. », « Humeur d'Azur + 4
 // → 7 », « Humeur d'Azur − 10 → 3 ».)
-const DEVORER = 'Toute Azur meurt en lysat. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.';
+// (refondu au lot S1-1d, S1-07 ; forme d'avant : « Toute Azur meurt en lysat. … »)
+const DEVORER = 'Toute Azur meurt et nourrit le sol. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.';
 const EPARGNER = 'Son Humeur passe de − 1 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.';
 
 test('U1-11 : sous u1, la feuille Traiter en deux cartes — titre, ligne d\'Azur, Dévorer et Épargner avec leur effet lu dans la trame', () => {

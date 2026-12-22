@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { releverProvisoires } from './aides/provisoires.mjs';
 import * as A from '../src/interface/textes/acte1.js';
+import { ligneRelais } from '../src/interface/textes/ressenti.js';
 import { CAMPAGNE, pageDuLieu } from '../src/interface/textes/campagne.js';
 import { ANCRAGES_ACTE_I } from '../src/interface/carnet.js';
 
@@ -54,7 +55,8 @@ test('I5 : pages et apartés de l\'acte I — aucun terme hors du lexique, aucun
   // (refondu par la décision 74 (b) du J3, qui ajoute un aparté de succession par lieu : les 15 du § 4.7 se comptent hors
   // d'elles. Forme d'avant : « assert.equal(apartes.length, 15, …) ».)
   assert.equal(apartes.filter(l => !/\.succession$/.test(l.id)).length, 15, 'les apartés du § 4.7 : 6 du Détour, 5 de Premier contact, 4 de La lampe');
-  assert.equal(apartes.length, 18, 'et les trois apartés de succession (décision 74 b du J3)');
+  // (refondu au lot S1-1d, SPEC S1 § 3.4 : la ligne du relais passe à textes/ressenti.js ; forme d'avant : « apartes.length, 18 »)
+  assert.equal(apartes.length, 15, 'aucun aparté de succession');
   for (const l of apartes) conforme(A.texteLigne(l, GRANDEURS), { carnet: true });
 });
 
@@ -113,7 +115,8 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
   // [12, 10, 8].)
   // (refondu par le lot U1e, décision 138 b : la ligne neuve contact.debut. Formes d'avant : [12, 9, 7] et [13, 10, 8].)
   assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [12, 10, 7]);
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [13, 11, 8]);
+  // (refondu au lot S1-1d : plus de ligne de succession ; forme d'avant : [13, 11, 8])
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [12, 10, 7]);
 });
 
 // Décision 92 (c) : les deux règles de geste confirmées (2c96fc3, 851804e) s'écrivent dans l'aide des gestes de l'acte I
@@ -161,16 +164,21 @@ test('décision 68 (c) du J3 : lampe.debut et lampe.gagne au texte de la décisi
 // relais. », dans chaque lieu du carnet de l'acte I (Le détour, Premier contact, La lampe) ; aparté (la voix du laborantin,
 // qui constate ; Choix de T5) ; elle passe le relevé du lexique dans la voix du carnet, sans nom provisoire. Avant : aucune
 // ligne (décision 68 a, « sans ligne »). Mutation : un autre texte, une autre voix, un lieu sans la ligne.
-test('décision 74 (b) du J3 : la ligne de coeurSuccede, « Un autre cœur a pris le relais. », aparté, dans les trois lieux du carnet de l\'acte I, au relevé du lexique', () => {
-  for (const lieu of ['detour', 'contact', 'lampe']) {
-    const l = A.LIGNES_ACTE_I.find(x => x.id === `${lieu}.succession`);
-    assert.ok(l, `${lieu}.succession`);
-    assert.equal(l.lieu, lieu);
-    assert.equal(A.texteLigne(l, GRANDEURS), 'Un autre cœur a pris le relais.');
-    assert.equal(l.voix, 'aparte');
-    assert.deepEqual([l.structures, l.grandeurs], [[], []]);
-    conforme(A.texteLigne(l, GRANDEURS), { carnet: true });
-    assert.equal(releverProvisoires(A.texteLigne(l, GRANDEURS)).length, 0);
+// (refondu au lot S1-1d, SPEC S1 § 3.4 : la ligne dit quel cœur est mort, de quoi, et lequel prend le relais, à chaque relais ;
+// son texte est dans textes/ressenti.js. Forme d'avant, titre « décision 74 (b) du J3 : la ligne de coeurSuccede, « Un autre cœur
+// a pris le relais. », aparté, dans les trois lieux du carnet de l'acte I, au relevé du lexique » : pour chaque lieu, la ligne
+// `${lieu}.succession` trouvée, « A.texteLigne(l, GRANDEURS) === 'Un autre cœur a pris le relais.' », « l.voix === 'aparte' », sans
+// structure ni grandeur, conforme au lexique ; trois lignes en tout.)
+test('décision 74 (b) du J3, refondue par S1 § 3.4 : la ligne du relais nomme le cœur mort et celui qui le relaie, dans les quatre directions, au relevé du lexique', () => {
+  for (const [dx, dy, faim, texte] of [
+    [30, 2, true, 'Ton cœur de l\'est est mort de faim ici. Celui de l\'ouest prend le relais.'],
+    [-30, 2, false, 'Ton cœur de l\'ouest est mort ici. Celui de l\'est prend le relais.'],
+    [2, 30, false, 'Ton cœur du sud est mort ici. Celui du nord prend le relais.'],
+    [2, -30, true, 'Ton cœur du nord est mort de faim ici. Celui du sud prend le relais.'],
+  ]) {
+    assert.equal(ligneRelais(dx, dy, faim), texte);
+    conforme(texte, { carnet: true });
+    assert.equal(releverProvisoires(texte).length, 0);
   }
-  assert.equal(A.LIGNES_ACTE_I.filter(x => /\.succession$/.test(x.id)).length, 3);
+  assert.equal(A.LIGNES_ACTE_I.filter(x => /\.succession$/.test(x.id)).length, 0);
 });
