@@ -433,6 +433,9 @@ export const RAISONS = Object.freeze({
   pacteEnCours: 28,
   // lot R8 (partie 2 § 3.6 et § 5.5) : la Fusion refusée (une condition manque) ; une fusion déjà faite dans l'acte
   fusionImpossible: 26, fusionDejaFaite: 27,
+  // sprint S1, § 2.6 (lot S1-1b) : un ordre inconnu, ou une cible qui ne convient pas à l'ordre (33, un jalon de Route hors de
+  // portée, vient avec T2)
+  ordreInvalide: 34,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
@@ -444,7 +447,7 @@ export const DEBORDEMENTS = Object.freeze({
   cellulesPistes: 17, paires: 18, noyaux: 19, terminaux: 20,
 });
 /** Le type d'une épingle (champ 9) et d'une cible en attente (champ 10 ; 0 sans cible) : celui de l'Appel (typeAppel). */
-export const TYPES_EPINGLE = Object.freeze({ gisement: 1, etendue: 2, soin: 3, route: 4 });
+export const TYPES_EPINGLE = Object.freeze({ gisement: 1, etendue: 2, soin: 3, route: 4, tenir: 6 });   // tenir : sprint S1, § 2.7 (5 : TYPE_MORSURE)
 /** La classe d'une tache (champ 8) : matière de départ < 200, < 1 000, ≥ 1 000. */
 export const CLASSES_TACHE = Object.freeze({ petite: 0, moyenne: 1, riche: 2 });
 /** La classe d'un tronçon épais (champ 16), selon son D moyen. */

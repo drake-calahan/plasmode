@@ -10,7 +10,7 @@
 // intentions dans la note d'une voisine, pointes.js). reste compte dans les trésors de l'invariant (corps.js, bilan.js).
 
 import { publier } from './monde.js';
-import { jetonDans, rangEpingle, LIBRE, IMMOBILISE, CAUSE_POUSSEE, TYPE_MORSURE } from './intention.js';
+import { jetonDans, rangEpingle, LIBRE, IMMOBILISE, CAUSE_POUSSEE, TYPE_MORSURE, TYPE_TENIR, attireTenir } from './intention.js';
 import { refuser } from './commandes.js';
 import { fluxOuvert } from './coeur.js';
 import { placeJeu } from './evolution/regles-propres.js';
@@ -61,7 +61,7 @@ export function coeurPlusProche(monde, org, x, y) {
 export function pousser(monde, c, quantiteRaid = 0) {
   const org = monde.organismes[c.org], o = org.id;
   const r = Number.isInteger(c.epingle) ? rangEpingle(org, c.epingle) : -1;
-  if (r < 0 || org.etat.intentions[r].type === TYPE_MORSURE) { refuser(monde, c, o, 'intention inconnue'); return; }
+  if (r < 0 || org.etat.intentions[r].type === TYPE_MORSURE || tientCorps(monde, org.etat.intentions[r])) { refuser(monde, c, o, 'intention inconnue'); return; }
   const j = jetonDans(org, LIBRE);
   if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
   if (poussee(monde, o) !== null) { refuser(monde, c, o, 'verrou'); return; }
@@ -108,6 +108,9 @@ export function versementPoussee(monde, rhs) {
   }
 }
 
+// une épingle Tenir posée sur le corps n'attire pas : elle ne se pousse pas (S1, § 2.7)
+function tientCorps(monde, e) { return e.type === TYPE_TENIR && !attireTenir(monde, e); }
+
 /**
  * Facteur de gd (pointsPointe, cible −1) pour la pointe i de o : 3 si o a une Poussée active et que la cible la plus
  * proche de i (à vol d'oiseau, distance du § 0 ; départage par rang des épingles) est son épingle, 1 sinon.
@@ -117,7 +120,7 @@ export function facteurPoussee(monde, o, i) {
   const liste = monde.organismes[o].etat.intentions, L = monde.L, x = i % L, y = (i / L) | 0;
   let best = -1, dMin = Infinity;
   for (let a = 0; a < liste.length; a++) {
-    const e = liste[a]; if (e.type === TYPE_MORSURE) continue;
+    const e = liste[a]; if (e.type === TYPE_MORSURE || tientCorps(monde, e)) continue;
     const d = chanfrein(e.x - x, e.y - y); if (d < dMin) { dMin = d; best = e.n; }
   }
   return best === p.epingle ? POUSSEE.facteur : 1;

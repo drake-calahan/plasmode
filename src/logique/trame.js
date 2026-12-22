@@ -45,7 +45,7 @@ import {
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
 } from './trame-format.js';
 import { MERCI, assiegee } from './traiter.js';
-import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
@@ -547,7 +547,7 @@ function ecrireOrdres(monde, org, t) {
     t[b + OR_SEUIL] = 0; t[b + OR_RESTE] = -1;
     if (r >= n) continue;
     const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE;
-    const g = relatif && type === TYPE_GISEMENT ? monde.gisement[e.y * monde.L + e.x] : 0;
+    const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
     let servie = 0;
     for (let c = 0; c < SERVIES_CASES; c++) servie += org.serviesEpingles[SERVIES_LARGEUR * c + r + 1];
     t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : 0; t[b + OR_SERVIE] = relatif ? servie : -1;

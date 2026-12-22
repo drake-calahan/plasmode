@@ -24,6 +24,7 @@ import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, JETONS_MAX } from '../corps.js';
 import { poserGisement, poserLumiereLieu } from '../sol.js';
 import { poserColonie } from '../retenue.js';
+import { masquerTenir } from '../tenir.js';
 import { placerCoeur } from '../coeur.js';
 import { trier } from '../alea.js';
 import { appliquerReglage, REGLAGES } from '../parametres.js';
@@ -101,7 +102,9 @@ function verifierObjectif(o, nom, d) {
   if (!TYPES_ACTE_I.includes(t) && !Object.hasOwn(CHAMPS_OBJECTIF, t)) throw new RangeError(`${pre}type d'objectif « ${t} » inconnu`);
   // aucune métrique ne nomme une notion ni une aide (J3-60, point 4)
   const interdits = new Set([...NOMS_NOTIONS, ...(d.notions ?? []), ...(d.aides ?? [])]);
-  for (const n of nomsDe(o, [])) if (interdits.has(n)) throw new RangeError(`lieu : ${nom} nomme « ${n} », une notion ou une aide (une métrique ne nomme aucune notion, J3-60)`);
+  // (sprint S1, lot S1-1b : le nom du type, vérifié juste au-dessus, n'est pas une métrique ; La lampe a le type « tenir », le
+  // nom d'une notion depuis la décision 151 a ; forme d'avant : nomsDe(o, []))
+  for (const n of nomsDe({ ...o, type: '' }, [])) if (interdits.has(n)) throw new RangeError(`lieu : ${nom} nomme « ${n} », une notion ou une aide (une métrique ne nomme aucune notion, J3-60)`);
   if (TYPES_ACTE_I.includes(t)) return;
   const p = `lieu : ${nom} ${t} : `, W = d.largeur, H = d.hauteur;
   if (d.acte !== 2) throw new RangeError(`lieu : ${nom} ${t} à l'acte ${d.acte} (types 7 à 12 : acte II)`);
@@ -444,7 +447,11 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   const abLieu = d.observateur && d.observateur.type === 'laborantin' && d.observateur.antibiotique !== undefined;
   // (la Citerne n'y passe plus : sa perte suit la notion ouverte, tissu.js, perteComposee ; décision 98 j du J3)
   const tp = abLieu ? tauxPerteAntibiotique : null;
-  installerRegles(monde, tp !== null ? { appels: { tauxPerte: tp } } : {});
+  // (sprint S1, § 2.7 : le masque de descente de Tenir, posé seulement dans un lieu qui l'ouvre ; ailleurs, rien n'est préparé)
+  const appels = {};
+  if (tp !== null) appels.tauxPerte = tp;
+  if (ouvertes.includes('tenir')) appels.masqueDescente = masquerTenir;
+  installerRegles(monde, tp !== null || appels.masqueDescente !== undefined ? { appels } : {});
   monde.etat.acte = d.acte;
   // les zones de sel du lieu (J3-61 ; partie 4 § 2.3 : bit 0 du champ sel, sel.js)
   if (d.sel !== undefined) poserSelLieu(monde, d.sel.zones);

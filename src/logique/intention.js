@@ -29,6 +29,8 @@
 // - avec la donnée `usure` (tics), une épingle qui n'a battu ni sa plus petite distance ni son plus grand nombre de
 //   cellules tenues depuis `usure` tics est retirée : jeton LIBRE, sans verrou, événement epingleUsee. Le compteur attend
 //   pendant une Poussée vers elle. Ni le soin ni la Morsure ne s'usent.
+// Tenir (type 6, S1 § 2.7, lot S1-1b ; tenir.js) : posée par l'ordre « tenir », jamais atteinte ni usée ; elle n'attire que
+// sur un gisement non vide, avant comme après la tenue (décision 151 c), sous « relatif » comme sous « max ».
 // Les champs d_p et dmin_p sont du travail (monde.travail.epingles[id], une case par cible, vidé à la restauration) : ils
 // se refont de l'état. Les compteurs sont des champs d'organisme (corps.js), par rang d'épingle.
 
@@ -73,8 +75,10 @@ export function installerService(monde, { service, usure }) {
 }
 /** Le service des épingles est-il relatif dans ce monde ? */
 export function serviceRelatif(monde) { return monde.etatJ2.lieu.service === 'relatif'; }
-/** Une épingle de ce type attire-t-elle les pointes ? (ni la Morsure ni le soin) */
-const attire = type => type !== TYPE_MORSURE && type !== TYPE_SOIN;
+/** Une épingle Tenir attire-t-elle ? Oui si sa cible est sur un gisement non vide (S1, § 2.7). */
+export function attireTenir(monde, t) { const g = monde.gisement[t.y * monde.L + t.x]; return g !== 0 && monde.etat.gisements[g].reste > 0; }
+/** L'épingle `t` attire-t-elle les pointes ? (ni la Morsure ni le soin ; Tenir, sur un gisement non vide seulement) */
+function attire(monde, t) { const type = t.type; return type === TYPE_TENIR ? attireTenir(monde, t) : type !== TYPE_MORSURE && type !== TYPE_SOIN; }
 
 // le travail d'un organisme : le champ de distance de six cibles, la cellule de chacune (−1 : case vide), dmin de chacune, et les
 // notes de plus de « d'abord » au dernier recalcul (dans une case : un nombre à virgule passé en argument serait mis en boîte)
@@ -92,7 +96,7 @@ function preparerCible(monde, org, E, c) {
   let s = 0;
   for (; s < EPINGLES_MAX - 1; s++) {
     let prise = 0;
-    for (let a = 0; a < liste.length; a++) prise |= attire(liste[a].type) && liste[a].y * L + liste[a].x === E.cible[s] ? 1 : 0;
+    for (let a = 0; a < liste.length; a++) prise |= attire(monde, liste[a]) && liste[a].y * L + liste[a].x === E.cible[s] ? 1 : 0;
     if (prise === 0) break;
   }
   const calc = monde.travail.distances, cibles = monde.travail.cibles;
@@ -107,7 +111,7 @@ function releverDistances(monde, org) {
   const liste = org.etat.intentions, L = monde.L, N = monde.N, corps = org.liste, n = org.n;
   let vues = 0;
   for (let r = 0; r < liste.length; r++) {
-    if (!attire(liste[r].type)) continue;
+    if (!attire(monde, liste[r])) continue;
     const E = travailEpingles(monde, org.id), s = preparerCible(monde, org, E, liste[r].y * L + liste[r].x);
     vues++;
     E.dmin[s] = LOIN;
@@ -126,7 +130,7 @@ function poserAttrait(monde, org) {
   const att = org.attrait, de = org.epingleDe, liste = org.etat.intentions, L = monde.L, N = monde.N, portee = org.P.porteeIntention;
   att.fill(0); de.fill(0);
   for (let r = 0; r < liste.length; r++) {
-    if (!attire(liste[r].type)) continue;
+    if (!attire(monde, liste[r])) continue;
     const E = travailEpingles(monde, org.id), s = caseCible(E, liste[r].y * L + liste[r].x), dabord = liste[r].n === org.epingleDabord[0] ? 1 : 0;
     noterBonus(E.bonus, org.P, org.etat);
     for (let a = 0; a < N; a += BLOC_ATTRAIT) maxBloc(att, de, E.dist, s * N, E.dmin, s, portee, E.bonus, dabord, r + 1, a, a + BLOC_ATTRAIT < N ? a + BLOC_ATTRAIT : N);
@@ -162,9 +166,9 @@ function pousseeVers(monde, id, n) {
  * prochain recalcul, puis une fois par seconde ; une seule à la fois (le drapeau passe d'une épingle à l'autre) ; posé deux fois, il s'ôte.
  * @returns false si `org` n'a pas d'épingle n qui attire (rien ne change).
  */
-export function prioriserEpingle(org, n) {
+export function prioriserEpingle(monde, org, n) {
   const a = rangEpingle(org, n);
-  if (a < 0 || !attire(org.etat.intentions[a].type)) return false;
+  if (a < 0 || !attire(monde, org.etat.intentions[a])) return false;
   org.epingleDabord[0] = org.epingleDabord[0] === n ? 0 : n;
   return true;
 }
@@ -257,7 +261,8 @@ export function recalculerAttrait(monde, org) {
   let n = 0;
   // (une épingle de Morsure n'attire pas les pointes : le contact et son couloir font son effet ; une épingle de soin non
   // plus, posée sur le corps : lot E4 du J3, Nourrir d'abord)
-  for (let a = 0; a < liste.length; a++) if ((liste[a].type !== TYPE_MORSURE) & (liste[a].type !== TYPE_SOIN)) c[n++] = liste[a].y * L + liste[a].x;
+  // (Tenir, S1 § 2.7, n'attire que sur un gisement non vide)
+  for (let a = 0; a < liste.length; a++) if (attire(monde, liste[a])) c[n++] = liste[a].y * L + liste[a].x;
   if (E.visee >= 0) c[n++] = E.visee;
   calculerAttrait(monde, org, c, n);
 }
@@ -274,6 +279,8 @@ export const TYPE_MORSURE = 5;
  * rappeler. Les sites d'organe la lisent (organes/sites-organe.js).
  */
 export const TYPE_SOIN = 3;
+/** Type d'une épingle Tenir (sprint S1, § 2.7 ; TYPES_EPINGLE.tenir de la trame ; tenir.js) : jamais atteinte, jamais usée. */
+export const TYPE_TENIR = 6;
 /** Causes d'une immobilisation (org.etatJ2.jetons[j].cause) : 1 Poussée, 2 coupe étrangère, 3 Morsure. */
 export const CAUSE_POUSSEE = 1, CAUSE_COUPE = 2, CAUSE_MORSURE = 3;
 /** Jetons d'un organisme à l'acte I (le seul du J1 ; les relais en ajoutent dès le J3). */
@@ -339,9 +346,10 @@ function poserEpingle(monde, org, j, x, y, type, t0) {
   const E = org.etat, n = ++E.numeroIntention, jeton = E.jetons[j];
   jeton.fin = -1; jeton.x = -1; jeton.y = -1; jeton.type = 0;
   // (S1, § 2.3 : sous le service relatif, une épingle Prendre est atteinte par les cellules tenues de son gisement)
-  const relatif = serviceRelatif(monde), g = relatif && type === TYPE_GISEMENT ? monde.gisement[y * monde.L + x] : 0;
+  // (S1, § 2.7 : Tenir n'est jamais atteinte ; sur un gisement, ses cellules tenues se comptent aussi)
+  const relatif = serviceRelatif(monde), tenir = type === TYPE_TENIR, g = relatif && (tenir || type === TYPE_GISEMENT) ? monde.gisement[y * monde.L + x] : 0;
   const tenues = g !== 0 ? tenuesDe(monde, org, g) : 0;
-  if (g !== 0 ? tenues >= seuilTenue(monde, g) : monde.proprio[y * monde.L + x] === org.id) {
+  if (!tenir && (g !== 0 ? tenues >= seuilTenue(monde, g) : monde.proprio[y * monde.L + x] === org.id)) {
     jeton.etat = LIBRE;
     publier(monde, 'intentionAtteinte', { org: org.id, epingle: n, x, y });
     return n;
@@ -351,9 +359,9 @@ function poserEpingle(monde, org, j, x, y, type, t0) {
   E.intentions.push({ n, x: x | 0, y: y | 0, type, t0 });
   recalculerAttrait(monde, org);
   if (relatif) {
-    const w = travailEpingles(monde, org.id);
+    const w = travailEpingles(monde, org.id), s = caseCible(w, y * monde.L + x);
     org.tenuesEpingles[r] = tenues; org.meilleuresTenues[r] = tenues; org.sansProgres[r] = 0;
-    org.meilleureDist[r] = w.dmin[caseCible(w, y * monde.L + x)];
+    org.meilleureDist[r] = s >= 0 ? w.dmin[s] : 0;   // (−1 : Tenir sur le corps, qui n'attire pas)
   }
   return n;
 }
@@ -500,7 +508,7 @@ export function leverTout(monde, org) {
  * Morsure est son jeton immobilisé, cause remise à 0 (décision 145 a du J3, comme leverEpingle). @returns false si
  * l'épingle n'existe pas (rien ne change).
  */
-export function remplacerEpingle(monde, org, n, x, y) {
+export function remplacerEpingle(monde, org, n, x, y, type = typeDeCible(monde, org, x, y)) {
   const a = rangEpingle(org, n);
   if (a < 0) return false;
   const morsure = org.etat.intentions[a].type === TYPE_MORSURE;
@@ -510,7 +518,7 @@ export function remplacerEpingle(monde, org, n, x, y) {
   // jetons[jetonDans(org, PRIS)], qui plantait sans jeton pris et verrouillait un autre jeton sinon)
   const j = morsure ? jetonMorsure(org) : jetonDans(org, PRIS);
   if (morsure) { const c = org.etatJ2.jetons[j]; c.cause = 0; c.fin = -1; }
-  verrouiller(monde, org.etat.jetons[j], x, y, typeDeCible(monde, org, x, y));
+  verrouiller(monde, org.etat.jetons[j], x, y, type);
   recalculerAttrait(monde, org);
   return true;
 }
@@ -554,8 +562,8 @@ export function verifierIntentions(monde) {
     let retirees = 0;
     for (let a = 0; a < liste.length;) {
       const t = liste[a];
-      // (une Morsure n'est jamais atteinte, un soin non plus : lot E4 du J3)
-      if (t.type === TYPE_MORSURE || t.type === TYPE_SOIN || !(relatif && t.type === TYPE_GISEMENT ? prise(monde, org, a) : proprio[t.y * L + t.x] === id)) { a++; continue; }
+      // (une Morsure n'est jamais atteinte, un soin non plus : lot E4 du J3 ; ni Tenir : S1, § 2.7)
+      if (t.type === TYPE_MORSURE || t.type === TYPE_SOIN || t.type === TYPE_TENIR || !(relatif && t.type === TYPE_GISEMENT ? prise(monde, org, a) : proprio[t.y * L + t.x] === id)) { a++; continue; }
       retirerEpingle(org, a); retirees++;
       org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
       publier(monde, 'intentionAtteinte', { org: id, epingle: t.n, x: t.x, y: t.y });
@@ -576,7 +584,7 @@ function user(monde, org, usure) {
   const liste = org.etat.intentions, E = travailEpingles(monde, org.id);
   for (let r = 0; r < liste.length; r++) {
     const t = liste[r];
-    if (attire(t.type)) progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) ? 0 : 10);
+    if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) ? 0 : 10);
   }
   for (let r = 0; r < liste.length;) {
     const t = liste[r];

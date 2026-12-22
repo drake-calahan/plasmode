@@ -8,7 +8,7 @@
     "necessite": {},
     "criteres": {},
     "regles": { "cran": "observateur", "poussee": "acte" } },
-  { "nom": "contact", "neuves": ["coupe", "morsure", "traiter"], "aides": [],
+  { "nom": "contact", "neuves": ["coupe", "morsure", "traiter"], "aides": ["tenir"],
     "necessite": {
       "coupe": "Le cœur d'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce presque jamais avant la fin datée",
       "morsure": "Une voisine du cœur d'Azur tient 1,25 en systole : sans Morsure, la mettre à merci demande φ ≥ 5,6 ; avec elle, φ 1 suffit (pression 1,33)",
