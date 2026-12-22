@@ -497,3 +497,16 @@ test('S1-06 : une perte de P sous 0,5 se dit aussi (« moins de 1 P pourri ») ;
   assert.equal(enCarmin({ pourri: 0.6 }).bandeau.economie.pourri, '− 1 P pourri');
   assert.equal(enCarmin({ pourri: 0 }).bandeau.economie.pourri, null);
 });
+
+test('S1-06 : 99,7 P ne se lit ni « 100 » ni « Stock tenu » : le bandeau et le panneau arrondissent vers le bas, comme l\'examen', () => {
+  const m = enCarmin({ p: 99.7 });
+  assert.equal(m.bandeau.economie.stockP, 'P stocké 99'); assert.equal(m.bandeau.panneau.etape, 'Manque 1 P');
+  assert.equal(enCarmin({ p: 100 }).bandeau.panneau.etape, 'Stock tenu');
+});
+
+// (vu à verifier-ecran --fenetre, La lampe, 369 × 905 : « Observé : 8, agit dès 7 », 57 px de haut pour 40) la case de la Menace en
+// portrait tient deux lignes de dix signes
+test('S1 § 3.5 : la Vigilance en portrait tient en deux lignes de dix signes', () => {
+  const lignes = t => t.split(' ').reduce((l, mot) => { const d = l[l.length - 1]; if (d !== undefined && `${d} ${mot}`.length <= 10) l[l.length - 1] = `${d} ${mot}`; else l.push(mot); return l; }, []);
+  for (const v of [0, 8, 12]) { const l = lignes(T1.vigilanceCourte(v)); assert.ok(l.length <= 2 && l.every(x => x.length <= 10), l.join(' / ')); }
+});

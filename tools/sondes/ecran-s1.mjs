@@ -90,7 +90,7 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
 
     // S1-06
     if (lieuEcran.objectif && tic % 60 === 59) {
-      const E = m.bandeau.economie, G = vue.budget, p = Math.round(G[F.BP_STOCK_P]), q = lieuEcran.objectif.quantite, S = releve.stock;
+      const E = m.bandeau.economie, G = vue.budget, p = Math.floor(G[F.BP_STOCK_P]), q = lieuEcran.objectif.quantite, S = releve.stock;
       S.pouls++;
       if (E.stockP === `P stocké ${p}` && (m.bandeau.panneau.etape === `Manque ${q - p} P` || (p >= q && m.bandeau.panneau.etape === 'Stock tenu'))) S.egaux++;
       if (G[F.BP_POURRI_P] > 0) { S.pertes++; if (E.pourri !== null) S.pertesDites++; }
