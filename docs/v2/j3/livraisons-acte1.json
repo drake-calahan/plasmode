@@ -33,8 +33,8 @@
    "docs/v2/s1/releves/s1b-j2-38-contact-apres-tenir.jsonl"
   ],
   "j238": {
-   "parties": 15,
-   "tenues": 15
+   "parties": 10,
+   "tenues": 10
   },
   "seuil": "gagnée avant 6 000"
  },
@@ -46,8 +46,8 @@
    "docs/v2/s1/releves/s1b-j2-38-lampe.jsonl"
   ],
   "j238": {
-   "parties": 15,
-   "tenues": 15
+   "parties": 10,
+   "tenues": 10
   },
   "seuil": "gagnée avant 6 000"
  }
