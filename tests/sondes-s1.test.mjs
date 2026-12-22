@@ -141,7 +141,7 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
 // Lot S1-1b : la mesure de la riposte (S1-15) et du siège se fait en surchargeant les données du lieu, sans les changer.
 test('S1-16 (b) : merci-contact-v1.mjs joue le naïf avec Tenir (naifTenir) — une épingle Tenir au moins posée par ses gestes ; le naïf sans Tenir n\'en pose aucune', () => {
   const r = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif,naifTenir', '--json'); assert.equal(r.code, 0, r.erreur);
-  const L = r.sortie.trim().split('\n').map(l => JSON.parse(l)).filter(l => !l.resume);
+  const L = r.lignes.filter(l => !l.resume);
   assert.deepEqual(L.map(l => l.joueur), ['naif', 'naifTenir']);
   assert.equal(L[0].tenirPosees, 0); assert.ok(L[1].tenirPosees >= 1, JSON.stringify(L[1])); assert.equal(L[1].manques, 0);
   for (const l of L) for (const c of ['perdues', 'perduesSiege', 'perduesGisement', 'prisesSiege', 'appelsRiposte']) assert.ok(Number.isInteger(l[c]), c);
