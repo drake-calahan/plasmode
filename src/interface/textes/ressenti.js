@@ -4,7 +4,7 @@
 import { RAISONS, COMMANDES } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
-import { nomSouche } from './acte1.js';
+import { nomSouche, CRAN_EN_COURS } from './acte1.js';
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -141,6 +141,8 @@ const avecSigne = x => (x > 0 ? `+ ${x}` : x < 0 ? `${N} ${-x}` : '± 0');
 /** (§ 3.3, point 10) Le réglage : le choix que le prochain pouls prendra, puis son verrou. */
 export const REGLAGE_ATTENDU = 'au prochain pouls';
 export const verrouPouls = n => `verrouillé · ${n} pouls`;
+/** La même chose en une ligne, au-dessus d'une rangée du portrait : « Franc en cours · verrouillé · 4 pouls ». */
+export const etatReglage = (nom, mot) => `${nom} ${CRAN_EN_COURS}${mot ? ` · ${mot}` : ''}`;
 
 /** (§ 3.3, point 5) L'aperçu d'un acte. */
 export const fantomeEnCalcul = pour100 => `aperçu ${pour100} %`;

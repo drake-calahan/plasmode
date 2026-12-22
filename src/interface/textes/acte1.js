@@ -361,8 +361,11 @@ export const detailCran = (veines, courant) => `veines ${ecart(veines - courant)
 export const EFFETS_CRANS = gele(['un chemin : coupé, délié', 'deux chemins tiennent', 'plus de chemins, cher']);
 export const CRAN_EN_COURS = 'en cours';
 export const nomCuriosite = k => `Curiosité ${k}`;
-export const detailCuriosite = (tissu, exploratrices) => `tissu ${virgule(tissu)} S par pouls · ${Math.round(exploratrices)} cellules en quête`;
+export const detailTissu = tissu => `tissu ${virgule(tissu)} S par pouls`;
+export const detailCuriosite = (tissu, exploratrices) => `${detailTissu(tissu)} · ${Math.round(exploratrices)} cellules en quête`;
 export const nomGarde = k => NOMS_CRANS.garde[k];
+/** Au portrait, sous une ligne qui dit déjà « Garde Moyenne en cours » : le seul mot du cran (112 px de large). */
+export const nomGardeBref = k => NOMS_CRANS.garde[k].replace(/^Garde /, '');
 export const detailGarde = coeur => `cœur ${virgule(coeur)} S par pouls`;
 export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 

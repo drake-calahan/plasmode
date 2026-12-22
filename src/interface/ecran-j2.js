@@ -13,7 +13,7 @@
 //     les cicatrices (couchesJ2), et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
-import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, placeRefus, zoneFantome } from './hud.js';
+import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGEE, placeRefus, surDisque, zoneFantome } from './hud.js';
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
@@ -119,7 +119,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   };
   const px = n => `${Math.round(n)}px`;
   // (lot S1-1d) la réponse d'un geste raté ; la page l'appelle aussi à l'Éveil, dont les places sont celles du J1
-  function placerRefus(disposee, largeur) { placer(refusLigne, placeRefus(disposee, largeur)); refusLigne.style.fontSize = px(Math.round(16 * disposee.e)); }
+  // (contre-s1-1d.md, D1) `economie` et `monte` : la largeur vraie de l'Économie, le panneau Pouls monté (placeRefus de hud.js)
+  function placerRefus(disposee, largeur, economie = 0, monte = false) {
+    placer(refusLigne, placeRefus(disposee, largeur, economie, monte)); refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
+    refusEconomie = economie; refusMonte = monte;
+  }
+  let refusEconomie = 0, refusMonte = false;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
@@ -213,7 +218,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // de menace (§ 5.1 ; creerHud les pose aux places du J1, où le marqueur s'écrivait dessus), la feuille, la question et
   // la rangée de puces
   const duHud = {};
-  for (const role of ['alterne', 'feuille', 'question', 'puces', 'objectif']) duHud[role] = hud.querySelector(`[data-role=${role}]`);
+  for (const role of ['alterne', 'feuille', 'question', 'puces', 'objectif', 'economie']) duHud[role] = hud.querySelector(`[data-role=${role}]`);
   // l'objectif abrégé du lieu va à la ligne (§ 5.1 : 40 caractères sur deux lignes ; c2-3, c2-4, c2-12)
   if (duHud.objectif) duHud.objectif.className += ' objectif-j2';
   // (décision 91 a, c2-6) la feuille du J2 : ses décisions empilées, Pourquoi la part la plus large au paysage, et sur
@@ -439,6 +444,22 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const y = Math.round(bas > P.menace.y && !d.portrait ? bas : P.menace.y) | 0;
     if (menace.hautHud !== y) { menace.style.top = px(y); menace.hautHud = y; }
   }
+  // (contre-s1-1d.md, D1 ; La lampe, 1400 × 966 : 232 × 9 px) le panneau Pouls monté au paysage se pose sous le bas vrai de
+  // l'Objectif, de la Menace et de l'Économie, qui grandissent avec leurs lignes (offsetHeight), sans descendre sur la menace qu'il
+  // évite (limite), ses crans à 48 px × e au moins ; sans mesure (hors d'un navigateur), à sa place
+  const placeMontee = { x: 0, y: 0, l: 0, h: 0 };
+  function sousPanneaux(pp) {
+    if (d.portrait || pp === d.places.feuille || !(pp.minimum > 0)) return pp;
+    const P = d.places;
+    let y = pp.y;
+    if (duHud.objectif && P.objectif) y = Math.max(y, sous(duHud.objectif, P.objectif.y));
+    if (P.menace) y = Math.max(y, sous(menace, menace.hautHud));
+    if (duHud.economie && P.economie) y = Math.max(y, sous(duHud.economie, P.economie.y));
+    if (y === pp.y) return pp;
+    placeMontee.x = pp.x; placeMontee.y = y; placeMontee.l = pp.l; placeMontee.h = Math.max(pp.minimum, Math.min(pp.h, Math.floor(pp.limite - y)));
+    return placeMontee;
+  }
+  const sous = (e, haut) => { const h = e.hidden ? 0 : e.offsetHeight; return Number.isFinite(h) && h > 0 ? haut + h + ECART_MENACE : 0; };
   function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
@@ -495,12 +516,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       // les places des crans ne changent qu'avec la disposition ou les rangées présentes
       // (lot U1d, U1-12) la place du panneau : celle de la feuille, ou au-dessus de la cible d'une menace (m.pouls.place,
       // placePouls de hud.js : le panneau ne se pose plus sur la lampe)
-      const pp = m.pouls.place || d.places.feuille;
+      const pp = sousPanneaux(m.pouls.place || d.places.feuille);
       ouvrir(cleCrans);
       poser(cleCrans, d); poser(cleCrans, pp.x); poser(cleCrans, pp.y); poser(cleCrans, pp.l); poser(cleCrans, pp.h);
       for (let k = 0; k < rangees.length; k++) {
         const R = rangees[k];
-        poser(cleCrans, R.parametre);
+        poser(cleCrans, R.parametre); poser(cleCrans, R.etat ?? '');
         for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, R.crans[j].etat ?? ''); poser(cleCrans, !!R.crans[j].courant); }
       }
       if (fermer(cleCrans)) {
@@ -510,9 +531,18 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         placer(panneau, pp);
         for (const c of cransPouls(d, presentes, pp)) {
           const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
+          // (contre-s1-1d.md, D2) au portrait, trois crans de 112 px n'ont pas la place de ces mots : une ligne au-dessus de la
+          // rangée dit le cran en cours et son verrou
+          if (d.portrait && k === 0 && R.etat) {
+            const t = creer('div', 'etatRangee', null, null); t.textContent = R.etat;
+            t.style.left = px(c.x); t.style.top = px(c.y - ENTETE_RANGEE); t.style.width = px(pp.l - 2 * (c.x - pp.x)); t.style.height = px(ENTETE_RANGEE); enfants.push(t);
+          }
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
           // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
-          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
+          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.nom; const t = creer('span', 'detail', null, b); t.textContent = cr.effet && cr.court ? cr.court : cr.detail;
+            // « veines + 14,8 S par pouls » : 165,4 px mesurés pour une colonne de 165 ; coupée, sa ligne de plus sortait du cran
+            if (!cr.court) t.style.whiteSpace = 'nowrap'; }
+          else if (d.portrait && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.bref ?? cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
           // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
           if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = cr.effet;
           if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = cr.etat;
@@ -537,7 +567,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (lot I3, J3-95) l'annonce d'un refus
     montrer(refusLigne, !!m.refus);
-    if (m.refus) texte(refusTexte, m.refus.texte);
+    if (m.refus) {
+      const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
+      if (eco !== refusEconomie || monte !== refusMonte) placerRefus(d, d.largeur, eco, monte);
+      texte(refusTexte, m.refus.texte);
+    }
     // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient
     // avant la carte de fin (seance.issue(), page.js), et un contrôle qui la garde encore ne la remontre pas par-dessus
     montrer(pioche, !!m.pioche && montree === null);

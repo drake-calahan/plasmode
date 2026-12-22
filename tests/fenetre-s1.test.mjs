@@ -176,7 +176,7 @@ test('S1 § 3.2, § 3.5 : à l\'Éveil aussi, dont les places sont celles du J1,
 // Le banc n'ouvrait jamais le panneau Pouls : à 369 × 905 et à l'acte II, la rangée Garde finissait à y 925 et les textes des
 // crans, plus hauts que 56 px, s'écrivaient les uns sur les autres ; au portrait, aucun mot ne disait le cran en cours ni son
 // verrou. La mesure vraie est au navigateur (`verifier-ecran --fenetre` ouvre désormais ce panneau) ; ici, un texte s'estime à
-// 7 px par signe (14 px) ou 8 px (16 px), coupé aux espaces.
+// 6,65 px par signe (14 px) ou 8,5 px (16 px gras) ; mesurés dans Chromium : 165,4 px pour 25 signes, 123,6 px pour « Garde Moyenne », coupé aux espaces.
 const REGLAGES = ['cran', 'curiosite', 'garde'];
 const tableau = ({ cran = 1, curiosite = 1, garde = 0.6, verrou = -1 } = {}) => {
   const t = new Array(F.TB_LARGEUR).fill(0);
@@ -185,8 +185,9 @@ const tableau = ({ cran = 1, curiosite = 1, garde = 0.6, verrou = -1 } = {}) => 
   return { tableauBord: [t] };
 };
 const lignesDe = (t, l, signe) => { let n = 1, x = 0; for (const mot of t.split(' ')) { const w = mot.length * signe; if (x > 0 && x + signe + w > l) { n++; x = w; } else x += (x > 0 ? signe : 0) + w; } return n; };
-// la hauteur que demande un cran, ses enfants l'un sous l'autre (« en cours », posé dans le coin, à part)
-const demande = (b, e) => b.children.filter(c => c.className !== 'etat').reduce((h, c) => h + (c.className === 'nom' ? 18 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 16, 8) : 15 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 16, 7)), 6) * e;
+// la hauteur que demande un cran, ses enfants l'un sous l'autre (« en cours », posé dans le coin, à part ; .effet ne se coupe pas,
+// white-space: nowrap de la feuille de style : une ligne ; premier jet : coupé comme les autres, deux lignes pour 1 px)
+const demande = (b, e) => b.children.filter(c => c.className !== 'etat').reduce((h, c) => h + (c.className === 'effet' || c.style.whiteSpace === 'nowrap' ? 15 : c.className === 'nom' ? 18 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 18, 8.5) : 15 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 18, 6.65)), 6) * e;
 // la page d'un lieu, son panneau Pouls ouvert ; image(o) : une trame (tableau de bord `o`), puis l'image qui suit
 function panneauOuvert(l, h, portraitU1, notions = REGLAGES) {
   const document = creerDocument(), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }), soumis = [];

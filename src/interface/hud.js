@@ -23,7 +23,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, CRAN_EN_COURS, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
@@ -58,7 +58,7 @@ import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_L
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { texteGeste, texteRefus, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { texteGeste, texteRefus, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe } from './vue-ecran.js';
@@ -191,13 +191,36 @@ export function cartesPioche(d, nombre, defilement = 0) {
 }
 
 /**
+ * (Contre-s1-1d.md, D1 et D2) Au portrait, une rangée du panneau Pouls a une ligne au-dessus de ses crans, qui dit le cran tenu
+ * et son verrou (ENTETE_RANGEE px), et ses crans, larges de 112 px, prennent au moins la hauteur de leur texte : le nom, puis
+ * deux lignes de chiffres (quatre à la Curiosité).
+ */
+export const ENTETE_RANGEE = 18;
+const CRANS_PORTRAIT = Object.freeze({ cran: 56, curiosite: 86, garde: 56 });
+const nombreRangees = rangees => rangees.reduce((n, p) => n + (CRANS_PORTRAIT[p] ? 1 : 0), 0);
+// la hauteur du panneau du portrait, ses crans au plus bas
+const hauteurPortrait = rangees => rangees.reduce((h, p) => h + (CRANS_PORTRAIT[p] ? ENTETE_RANGEE + CRANS_PORTRAIT[p] + ECART / 2 : 0), ECART / 2);
+
+/**
  * (J2, § 5.3) Les crans du panneau Pouls, dans la feuille du bas : une rangée de trois crans de 56 px par réglage ouvert
- * (`rangees`, dans l'ordre Cran, Curiosité, Garde), `[{ parametre, valeur, x, y, l, h }]`.
+ * (`rangees`, dans l'ordre Cran, Curiosité, Garde), `[{ parametre, valeur, x, y, l, h }]`. Au portrait, la ligne de chaque
+ * rangée (ENTETE_RANGEE) est juste au-dessus de ses crans, et la place qui reste se partage entre les rangées.
  */
 export function cransPouls(d, rangees, place = d.places.feuille) {
   const f = place, crans = [], l = Math.floor((f.l - 4 * ECART) / 3), marge = ECART / 2;
-  let n = 0;
-  for (const parametre of ['cran', 'curiosite', 'garde']) if (rangees.includes(parametre)) n++;
+  const n = nombreRangees(rangees);
+  if (d.portrait) {
+    const reste = Math.max(0, Math.floor((f.h - hauteurPortrait(rangees)) / Math.max(1, n)));
+    let y = f.y + marge;
+    for (const parametre of ['cran', 'curiosite', 'garde']) {
+      if (!rangees.includes(parametre)) continue;
+      const h = Math.max(CRANS_PORTRAIT[parametre], Math.min(2 * HAUTEUR_CRAN, CRANS_PORTRAIT[parametre] + reste));
+      y += ENTETE_RANGEE;
+      RANGEES[parametre].forEach((valeur, c) => crans.push({ parametre, valeur, x: f.x + ECART + c * (l + ECART), y, l, h }));
+      y += h + marge;
+    }
+    return crans;
+  }
   // (contre-épreuve du lot C2, c2-7) la hauteur d'un cran : la feuille partagée entre les rangées (56 px au moins, 112 au
   // plus), pour que l'aperçu tienne sur ses lignes (au portrait, trois colonnes de 112 px en prennent cinq)
   // (lot U1a, U1-1) à l'échelle de l'écran : 56 px à e = 1, 76 px à 1,35
@@ -216,17 +239,27 @@ export function cransPouls(d, rangees, place = d.places.feuille) {
 }
 
 /**
- * (Lot U1d, U1-12 ; audit § 3.6, M1, lampe-24) La place du panneau Pouls pour `rangees` rangées, écrite dans `o` : la
+ * (Lot U1d, U1-12 ; audit § 3.6, M1, lampe-24) La place du panneau Pouls pour `rangees` (leurs paramètres), écrite dans `o` : la
  * feuille du bas (`d.places.feuille`, rendue telle quelle) tant qu'aucune menace (`menaces` : zonesMenace, centrées) ne la
  * coupe ; sinon, du côté opposé du disque : en haut, de la même largeur, sous les panneaux du haut (Objectif, Menace,
  * Économie), sa hauteur bornée au-dessus de la plus haute menace qui coupe sa colonne (au plus celle de la feuille, au
- * moins les crans de 48 px × e) ; si elle n'y tient pas, celle des deux qui couvre le moins de menace. Hors de u1 : la
- * feuille.
+ * moins les crans de 48 px × e) ; si elle n'y tient pas, celle des deux qui couvre le moins de menace. `o.limite` : jusqu'où
+ * elle peut descendre, `o.minimum` : sa plus petite hauteur (ecran-j2.js la pose sous le bas vrai des panneaux).
+ * (Contre-s1-1d.md, D1) Au portrait : la feuille si les rangées y tiennent (acte I : 344 px) ; sinon (acte II : 160 px) sur le
+ * disque, à sa hauteur, contre les boutons du bas, ou contre les panneaux du haut si elle y couvre moins de menace.
  */
 export function placePouls(d, rangees, menaces, o = { x: 0, y: 0, l: 0, h: 0 }) {
   const f = d.places.feuille;
+  if (d.portrait) {
+    const h = hauteurPortrait(rangees), D = d.disque;
+    if (h <= f.h) return f;
+    o.x = f.x; o.l = f.l; o.h = h; o.y = Math.round(D.cy + D.rayon) - h;
+    const haut = Math.round(D.cy - D.rayon);
+    if (menaces.length > 0 && aireZones(o.x, haut, o.l, h, menaces) < aireZones(o.x, o.y, o.l, h, menaces)) o.y = haut;
+    return o;
+  }
   if (d.u1 !== true || menaces.length === 0 || aireZones(f.x, f.y, f.l, f.h, menaces) === 0) return f;
-  const P = d.places, e = d.e ?? 1, n = Math.max(1, rangees);
+  const P = d.places, e = d.e ?? 1, n = Math.max(1, rangees.length);
   let haut = P.objectif.y + P.objectif.h;
   if (P.menace) haut = Math.max(haut, P.menace.y + P.menace.h);
   if (P.economie) haut = Math.max(haut, P.economie.y + P.economie.h);
@@ -237,7 +270,7 @@ export function placePouls(d, rangees, menaces, o = { x: 0, y: 0, l: 0, h: 0 }) 
     if (zx1 > f.x && zx0 < f.x + f.l && z.y + z.h / 2 > haut) limite = Math.min(limite, zy0 - ECART);
   }
   const minimum = n * aEchelle(PUCE_TOUCHER, e) + (n + 1) * (ECART / 2);
-  o.x = f.x; o.y = haut; o.l = f.l; o.h = Math.min(f.h, Math.floor(limite - haut));
+  o.x = f.x; o.y = haut; o.l = f.l; o.h = Math.min(f.h, Math.floor(limite - haut)); o.limite = limite; o.minimum = minimum;
   if (o.h >= minimum) return o;
   o.h = minimum;
   return aireZones(o.x, o.y, o.l, o.h, menaces) < aireZones(f.x, f.y, f.l, f.h, menaces) ? o : f;
@@ -683,7 +716,9 @@ export function boutonsCoin(notions) {
  * réglage ouvert (Cran, Curiosité, Garde), chaque cran avec son aperçu chiffré du champ 29 ; le cran en cours marqué ; le
  * verrou de réglage en pouls (null sans verrou). (Sprint S1, lot S1-1d, § 3.3 point 10) `reglages` : les réglages choisis que la
  * trame n'a pas encore pris (controle.etat().reglages, { paramètre: valeur }) : le cran choisi est « en cours » à l'image
- * qui suit le clic, « au prochain pouls » ; puis, sous le verrou, « verrouillé · 4 pouls ».
+ * qui suit le clic, « au prochain pouls » ; puis, sous le verrou, « verrouillé · 4 pouls ». `etat` d'une rangée : les mêmes
+ * mots sur une ligne, pour le portrait (contre-s1-1d.md, D2). `court` d'un cran : ses chiffres sur une ligne, quand le mot du
+ * réglage prend la dernière.
  */
 export function panneauPouls(vue, notions, reglages = null) {
   const T = vue.tableauBord, n = Array.isArray(notions) ? notions : [], rangees = [];
@@ -692,18 +727,19 @@ export function panneauPouls(vue, notions, reglages = null) {
   // le cran tenu : le choix en attente, sinon celui de la trame ; et ce que dit sa troisième ligne
   const tenu = (p, v) => { const x = reglages ? reglages[p] : undefined, k = x === undefined ? -1 : RANGEES[p].indexOf(x); return k >= 0 ? k : proche(RANGEES[p], v); };
   const enAttente = p => !!reglages && reglages[p] !== undefined;
-  const effetDe = (p, k, c, defaut) => (k !== c ? defaut : enAttente(p) ? REGLAGE_ATTENDU : verrou ?? defaut);
+  const mot = p => (enAttente(p) ? REGLAGE_ATTENDU : verrou);
+  const effetDe = (p, k, c, defaut) => (k !== c ? defaut : mot(p) ?? defaut);
   if (n.includes('cran')) {
     const c = tenu('cran', T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
-    rangees.push({ parametre: 'cran', verrou, crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), effet: effetDe('cran', k, c, EFFETS_CRANS[k]), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'cran', verrou, etat: etatReglage(nomCran(c), mot('cran')), crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), nom: nomCran(k), detail: detailCran(T[TB_APERCU_CRAN + k], courant), effet: effetDe('cran', k, c, EFFETS_CRANS[k]), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('curiosite')) {
     const c = tenu('curiosite', T[TB_CURIOSITE]);
-    rangees.push({ parametre: 'curiosite', verrou, crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), effet: effetDe('curiosite', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'curiosite', verrou, etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('garde')) {
     const c = tenu('garde', T[TB_PHI_COEUR]);
-    rangees.push({ parametre: 'garde', verrou, crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'garde', verrou, etat: etatReglage(nomGarde(c), mot('garde')), crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), nom: nomGarde(k), bref: nomGardeBref(k), detail: detailGarde(T[TB_APERCU_GARDE + k]), effet: effetDe('garde', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   return { rangees };
 }
@@ -2336,12 +2372,16 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE)
 /**
  * (Sprint S1, lot S1-1d, § 3.2 et § 3.5) Où s'écrit un refus ou ce que dit un geste raté : entre les panneaux du paysage ; au
  * portrait des panneaux, juste au-dessus de la ligne du carnet ; au portrait de l'acte I, sous le bandeau. px, sans hauteur.
+ * (Contre-s1-1d.md, D1) `economie` : la largeur vraie de l'Économie, qui grandit vers la gauche avec ses lignes ; `monte` : le
+ * panneau Pouls est sur le disque du portrait (surDisque) : le refus passe alors dans la feuille du bas, vide.
  */
-export function placeRefus(d, largeur) {
+export function placeRefus(d, largeur, economie = 0, monte = false) {
   const P = d.places, h = Math.round(44 * d.e);
-  if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8; return { x, y: 96, l: P.economie.x - 8 - x, h }; }
-  return { x: 8, y: d.panneaux ? P.carnet.y - h - 4 : 100, l: largeur - 16, h };
+  if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: 96, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
+  return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? P.carnet.y - h - 4 : 100, l: largeur - 16, h };
 }
+/** Le panneau Pouls `pouls` (modeleHud().pouls, ou null) est-il monté sur le disque du portrait ? */
+export const surDisque = (d, pouls) => d.portrait && pouls !== null && pouls.place !== d.places.feuille;
 
 /** La place de l'aperçu d'un acte et de [Confirmer], écrite dans `o` : la rangée de puces au paysage, le haut de la feuille au portrait. */
 export function zoneFantome(d, o) {
@@ -2578,6 +2618,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   F[9] = m.bulle !== null ? m.bulle : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts);
+  // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
+  if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
   // (lot V1, joueur neuf, m3) la légende ne passe pas sous la feuille du bas ni sous le panneau Pouls ouverts : elle monte
   // au-dessus d'eux, de sa hauteur (sa place d'avant sans feuille)
   if (m.legende !== null) m.legende.place = placeLegende(d.places.legende, m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null, t.placeLegende ??= { x: 0, y: 0, l: 0, h: 0 });
@@ -2620,7 +2662,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
-  if (m.pouls !== null) m.pouls.place = placePouls(d, m.pouls.rangees.length, menaces, t !== null ? (t.placePouls ??= { x: 0, y: 0, l: 0, h: 0 }) : { x: 0, y: 0, l: 0, h: 0 });
+  if (m.pouls !== null) m.pouls.place = placePouls(d, m.pouls.rangees.map(r => r.parametre), menaces, t !== null ? (t.placePouls ??= { x: 0, y: 0, l: 0, h: 0 }) : { x: 0, y: 0, l: 0, h: 0 });
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif)
   // (lot V1, joueur neuf, M2) l'aperçu nomme l'acte qu'il calcule : le nom de son bouton (Morsure, Dévorer, Épargner)
@@ -2740,6 +2782,7 @@ export const STYLE = `
 .hud .cran .detail { display: block; font-size: var(--t, 14px); line-height: calc(15px * var(--e, 1)); }
 .hud .cran .effet { display: block; font-size: var(--t, 14px); line-height: calc(15px * var(--e, 1)); color: #c9c1ab; white-space: nowrap; }
 .hud .cran .etat { position: absolute; right: calc(8px * var(--e, 1)); top: calc(3px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); color: #ffd27a; }
+.hud .etatRangee { position: absolute; pointer-events: none; overflow: hidden; white-space: nowrap; font-size: 14px; line-height: 18px; color: #ffd27a; }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
 .hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
