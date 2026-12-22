@@ -33,6 +33,9 @@
 //    distance d'écran, puis de plus petit indice) ;
 // 6. une cellule d'Azur voisine de son cœur (à une cellule au plus, 8 voisines) au contact de son corps (une de ses 8
 //    voisines est au joueur) : mordre cette cellule (une fois par cellule) ;
+// 5 bis. (sprint S1, lot S1-1a : l'usure des épingles) l'Appel de la bouche (2 bis) et celui du cœur d'Azur (5) ne se
+//    posaient qu'une fois. L'épingle vue, puis partie sans que sa cellule soit au joueur, s'est usée : l'étape se rejoue
+//    (la bouche tant que la brèche n'est pas coupée). Sans usure (service « max »), une épingle ne part qu'atteinte : rien ;
 // 7. coeurAMerci, attaquant 1 (champ 28) : traiter avec l'acte de son option.
 // Le cœur d'Azur : la trame ne le marque pas ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
@@ -65,7 +68,7 @@ export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
 /** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, f2t: -1, f2r: -1, mordF2: {} };
+  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {} };
 }
 
 // une cellule du joueur parmi les 8 voisines de (x, y) ?
@@ -90,6 +93,22 @@ export function boucheBreche(B, coeur) {
   if (coeur.x > B.x1) return { x: B.x0 - 1, y: cy };
   if (coeur.x < B.x0) return { x: B.x1 + 1, y: cy };
   return coeur.y > B.y1 ? { x: cx, y: B.y0 - 1 } : { x: cx, y: B.y1 + 1 };
+}
+/**
+ * L'Appel attendu `nom` de A ({ i : sa cellule, vue : son épingle a été vue }, ou null) s'est-il usé ? Son épingle vue, puis
+ * partie, sans que la cellule soit au joueur (5 bis) ; jugé une fois, à la première décision sans elle.
+ */
+function appelUse(vue, A, nom) {
+  const a = A[nom];
+  if (a === null) return false;
+  const E = vue.epingles, W = vue.W;
+  for (let p = 0; p < EP_LIGNES; p++) {
+    const b = p * EP_LARGEUR;
+    if (E[b + EP_NUMERO] !== VIDE && E[b + EP_Y] * W + E[b + EP_X] === a.i) { a.vue = true; return false; }
+  }
+  if (!a.vue) return false;
+  A[nom] = null;
+  return vue.proprio[a.i] !== JOUEUR;
 }
 const presentPont = (vue, id) => {
   const T = vue.structuresAutres;
@@ -138,6 +157,12 @@ export function politiqueContact(vue, distances, sortie, memoire) {
     const c = centreTache(vue, t); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'etendue' }); libres--;
     break;
   }
+  // 5 bis (S1). les Appels d'une seule fois qui se sont usés se rejouent
+  {
+    const A = memoire.attendues;
+    if (appelUse(vue, A, 'bouche') && memoire.bouche >= 0 && !memoire.coupeBreche) memoire.approche = false;
+    if (appelUse(vue, A, 'entree')) memoire.entree = false;
+  }
   // 2 bis (décision 79 b). F2 tenu (ou, décision 72 du J3, dès le tic DEBUT_BOUCHE), la brèche pas coupée : un Appel
   // d'étendue sur sa bouche, une fois
   if (!memoire.approche && !memoire.coupeBreche && libres > 0) {
@@ -145,7 +170,7 @@ export function politiqueContact(vue, distances, sortie, memoire) {
     if ((g >= 0 && tenu(vue, g)) || vue.tic >= DEBUT_BOUCHE) {
       const b = boucheBreche(memoire.breche, memoire.coeurAzur);
       if (b.x >= 0 && b.y >= 0 && b.x < W && b.y < H && P[b.y * W + b.x] !== PROPRIO_MUR) {
-        memoire.approche = true; memoire.bouche = vue.tic;
+        memoire.approche = true; memoire.bouche = vue.tic; memoire.attendues.bouche = { i: b.y * W + b.x, vue: false };
         sortie.push({ type: 'appeler', x: b.x, y: b.y, typeAppel: 'etendue' }); libres--;
       }
     }
@@ -268,7 +293,7 @@ export function politiqueContact(vue, distances, sortie, memoire) {
         }
       }
       if (meilleure >= 0) {
-        memoire.entree = true;
+        memoire.entree = true; memoire.attendues.entree = { i: meilleure, vue: false };
         sortie.push({ type: 'appeler', x: meilleure % W, y: (meilleure - (meilleure % W)) / W, typeAppel: 'etendue' }); libres--;
       }
     }
