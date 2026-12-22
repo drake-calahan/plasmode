@@ -4,6 +4,7 @@
 // ici, et les deux aides les réexportent, inchangés, pour les essais qui les importent.
 import { readFileSync } from 'node:fs';
 import { deciderEcran } from '../src/interface/automates/ecran.js';
+import { sansS1 } from './moteurs/lieux-s1.js';
 
 // ------------------------------------------------------------------------------------------------------------ le couloir
 // La scène de l'objectif `sortie` la plus proche du Dédale que le lot L1 fournit (tests/objectifs-acte2.test.mjs,
@@ -15,7 +16,8 @@ import { deciderEcran } from '../src/interface/automates/ecran.js';
 // couloir ; deplacerCoeur est ouvert. Rend des données de lieu neuves (pour chargerLieu ou creerPartie).
 
 export function lieuCouloir({ notions = ['appel', 'cran', 'poussee', 'coupe', 'deplacerCoeur'], rayon = 20, fin = 3000, avant } = {}) {
-  const d = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
+  const d = sansS1(JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8')));
   d.nom = 'essaiCouloir'; d.rang = 8; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.fin = fin;
   d.notions = notions.slice(); d.observateur = null;
   d.murs.rectangles = [{ x0: 0, y0: 0, x1: 103, y1: 45 }, { x0: 0, y0: 59, x1: 103, y1: 103 }, { x0: 0, y0: 46, x1: 45, y1: 58 },

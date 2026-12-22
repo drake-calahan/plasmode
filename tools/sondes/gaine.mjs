@@ -33,6 +33,7 @@
 //   cellules dans l'empreinte d'un tronc visible.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sansS1 } from '../moteurs/lieux-s1.js';
 
 const args = process.argv.slice(2);
 const options = new Set(args.filter(a => a.startsWith('--')));
@@ -211,7 +212,8 @@ if (quoi === 'tout' || quoi === 'eveil') {
   // (5) une partie d'Éveil (les commandes de tests/partie.test.mjs : Appel de F1 au tic 0, étendue au tic 150…), 3 000
   // tics, échantillonnée tous les 300 ; acte I, K = 1 : la règle des tissus passifs n'y joue pas, les critères seuls
   const { creerPartie, soumettreJoueur, avancerPartie, mondeDe } = await import(src('jeu/partie.js'));
-  const eveil = JSON.parse(readFileSync(`${R}/src/logique/lieux/eveil.json`, 'utf8'));
+  // (S1 : la partie publiée se rejoue sur Éveil d'avant S1)
+  const eveil = sansS1(JSON.parse(readFileSync(`${R}/src/logique/lieux/eveil.json`, 'utf8')));
   const P = creerPartie(eveil), monde = mondeDe(P);
   const C = [[0, { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' }], [150, { type: 'appeler', x: 40, y: 60, typeAppel: 'etendue' }], [420, { type: 'rappeler', tout: true }], [480, { type: 'appeler', x: 30, y: 40, typeAppel: 'etendue' }]];
   const joueur = () => monde.organismes.find(o => o && o.joueur);

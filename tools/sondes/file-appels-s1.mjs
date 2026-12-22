@@ -8,7 +8,8 @@
 // Avec --dabord, « D'abord » (prioriser) est posé sur la seconde épingle (B) dès qu'elle existe.
 // Une ligne par graine, puis un résumé : la médiane des `premier` de B et le nombre de graines où B est atteinte avant A.
 //   nice -n 19 node tools/sondes/file-appels-s1.mjs --lieu eveil --graines 1-10 --tic 300 --cibles 68,52 72,30
-//     [--dabord] [--duree n] [--donnees avant|lieu|s1] [--json]        (--donnees : voir usure-s1.mjs)
+//     [--dabord] [--usure n] [--duree n] [--donnees avant|lieu|s1] [--json]        (--donnees : voir usure-s1.mjs)
+// --usure n remplace le délai d'usure du lieu (une mesure pour le directeur ; les données livrées ne changent pas).
 import { fileURLToPath } from 'node:url';
 import { creerPartie, avancerPartie, soumettreJoueur, mondeDe, evenements } from '../../src/jeu/partie.js';
 import { creerDistances, PAS, LOIN } from '../../src/logique/distances.js';
@@ -17,9 +18,11 @@ import { donneesDe, DONNEES } from './usure-s1.mjs';
 
 const mediane = v => { if (v.length === 0) return null; const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 
-/** La partie d'une graine : { lieu, graine, donnees, dabord, pose, res: [{ cible, d0, premier, atteint, usee }] }. */
-export function mesurerFile(nom, graine, { tic = 300, cibles, dabord = false, duree = 4800, donnees = 'lieu' }) {
-  const P = creerPartie(donneesDe(nom, donnees), { graine }), M = mondeDe(P), org = M.organismes[1];
+/** La partie d'une graine : { lieu, graine, donnees, usure (tics, null sans la règle), dabord, pose, res: [{ cible, d0, premier, atteint, usee }] }. */
+export function mesurerFile(nom, graine, { tic = 300, cibles, dabord = false, duree = 4800, donnees = 'lieu', usure = null }) {
+  const source = donneesDe(nom, donnees);
+  if (usure !== null) source.usure = usure;
+  const P = creerPartie(source, { graine }), M = mondeDe(P), org = M.organismes[1];
   const calcul = creerDistances(M.L, M.H);
   const res = cibles.map(cible => ({ cible, d0: null, premier: null, atteint: null, usee: null }));
   const champs = cibles.map(([x, y]) => {
@@ -43,7 +46,7 @@ export function mesurerFile(nom, graine, { tic = 300, cibles, dabord = false, du
     if (depuis > 0 && t % 10 === 9) res.forEach((r, k) => { if (r.premier === null && distance(k) <= r.d0 - 2) r.premier = depuis; });
     if (depuis > 0 && res.every(r => r.atteint !== null || r.usee !== null)) break;
   }
-  return { lieu: nom, graine, donnees, dabord, pose: tic, res };
+  return { lieu: nom, graine, donnees, usure: source.usure ?? null, dabord, pose: tic, res };
 }
 
 /** B atteinte, et A non atteinte ou après elle. */
@@ -56,7 +59,7 @@ export function resumer(lignes) {
 }
 
 function options(args) {
-  const o = { lieu: 'eveil', a: 1, b: 10, tic: 300, cibles: [], dabord: false, duree: 4800, donnees: 'lieu', json: false };
+  const o = { lieu: 'eveil', a: 1, b: 10, tic: 300, cibles: [], dabord: false, duree: 4800, donnees: 'lieu', usure: null, json: false };
   for (let i = 0; i < args.length; i++) {
     const x = args[i], v = args[i + 1] ?? '';
     if (x === '--json') o.json = true;
@@ -66,6 +69,7 @@ function options(args) {
     else if (x === '--graines' && /^\d+-\d+$/.test(v)) { [o.a, o.b] = v.split('-').map(Number); i++; }
     else if (x === '--tic' && /^\d+$/.test(v)) { o.tic = Number(v); i++; }
     else if (x === '--duree' && /^\d+$/.test(v)) { o.duree = Number(v); i++; }
+    else if (x === '--usure' && /^[1-9]\d*$/.test(v)) { o.usure = Number(v); i++; }
     else if (x === '--donnees' && DONNEES.includes(v)) { o.donnees = v; i++; }
     else return null;
   }
@@ -75,7 +79,7 @@ function options(args) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const o = options(process.argv.slice(2));
   if (o === null) {
-    console.error('usage : file-appels-s1.mjs --lieu <lieu> --graines a-b --tic t --cibles x1,y1 x2,y2 [--dabord] [--duree n] [--donnees avant|lieu|s1] [--json]');
+    console.error('usage : file-appels-s1.mjs --lieu <lieu> --graines a-b --tic t --cibles x1,y1 x2,y2 [--dabord] [--usure n] [--duree n] [--donnees avant|lieu|s1] [--json]');
     process.exit(2);
   }
   const lignes = [];

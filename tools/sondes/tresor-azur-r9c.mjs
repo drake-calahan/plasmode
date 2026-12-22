@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { avancer } from '../../src/logique/monde.js';
 import { chargerLieu } from '../../src/logique/lieux/charger.js';
 import { estColonie, SU_DEMANDE_DER, SU_PERMISE_DER, SUIVI_LARGEUR } from '../../src/logique/retenue.js';
+import { sansS1 } from '../moteurs/lieux-s1.js';
 
 const args = process.argv.slice(2);
 const opts = { graines: [2, 6], tics: 3000, pas: 100, json: false, colonie: { capacite: 2, taux1000: 5 } };
@@ -39,7 +40,8 @@ if (!ok || opts.tics < 1 || opts.pas < 1 || opts.graines.some(g => g < 1)) {
 
 // le lieu de tests/retenue-azur.test.mjs (recopié de tools/sondes/mort-azur-r9b.mjs, à l'identique)
 function lieu(graine) {
-  const d = JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
+  const d = sansS1(JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8')));
   d.nom = 'essaiRetenue'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { ...opts.colonie } });
