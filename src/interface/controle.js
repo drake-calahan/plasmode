@@ -738,7 +738,7 @@ export function creerControle({
   /** La vue de la dernière trame lue : les états dont la cible a disparu se ferment (sauf la feuille d'une épingle levée). */
   function trame(v) {
     vue = v; version++;
-    if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; attendus = AUCUN_ATTENDU; }
+    if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; attendus = AUCUN_ATTENDU; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
     if (j2) trameJ2(v); else refusDuTic(v);
     if (nutriment > 0 && nutriment >= nutrimentsEnJeu(v)) nutriment = 0;   // (J3) un nutriment sorti du jeu : retour à S
     if (feuille && !feuille.leve) {
@@ -999,6 +999,7 @@ export function creerControle({
       case 'cueillir': case 'recolter': case 'piller': {
         if (fantome || !vue || !ouverte('retenue') || !feuille || feuille.genre !== 'gisement' || colonieDe(vue, feuille.numero) < 0) return false;
         soumettre({ type: 'retenue', gisement: feuille.numero, cran: CRANS_RETENUE.indexOf(nom) });
+        feuille = { ...feuille, cranChoisi: CRANS_RETENUE.indexOf(nom) };   // (S1-1d, S1-01) pressé à l'image qui suit, jusqu'au tic suivant
         return true;
       }
       // (décision 82 f du J3, tâche I1b) [Appel] sur la feuille d'un gisement à colonie : l'Appel « gisement » sur son centre

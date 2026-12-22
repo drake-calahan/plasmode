@@ -36,6 +36,8 @@ const MUTATIONS = [
   ['G9', 'le mot « Azur » n\'est plus une cible', CT, 'if (j2 && azurToile !== null) {', 'if (false) {', gestes],
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
+  ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
+  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', EJ, 'y: d.panneaux ? P.carnet.y - h - 4 : 100,', 'y: 100,', fenetre],
   // S1-03, les coups subis
   ['X1', 'une séparation sans mort reste muette', RE, 'if (delie && t - ticRupture > APPARIEMENT) {', 'if (false) {', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],

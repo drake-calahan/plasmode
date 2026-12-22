@@ -83,6 +83,16 @@ const COULEURS = {
 const TIRETS = [5, 4], PLEIN = [];
 
 /**
+ * (Sprint S1, lot S1-1d, § 3.2 et § 3.5) Où s'écrit un refus ou ce que dit un geste raté : entre les panneaux du paysage ; au
+ * portrait des panneaux, juste au-dessus de la ligne du carnet ; au portrait de l'acte I, sous le bandeau. px, sans hauteur.
+ */
+export function placeRefus(d, largeur) {
+  const P = d.places, h = Math.round(44 * d.e);
+  if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8; return { x, y: 96, l: P.economie.x - 8 - x, h }; }
+  return { x: 8, y: d.panneaux ? P.carnet.y - h - 4 : 100, l: largeur - 16, h };
+}
+
+/**
  * Crée l'écran du J2 dans `hud` (l'élément .hud de creerHud). `actions` : { commencer, continuer, rejouer, rejouerActe,
  * reprendre (le [Continuer] de la carte de titre, la sauvegarde), fantomeCarte(k), annulerFantomeCarte(), progression() }.
  * Rend `{ disposer(l, h), image(m, vue, camera, etat, options), titre(t, o), fin(carte, o), finActe(carte), cacher(),
@@ -117,6 +127,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     creer('span', 'signe', null, b).textContent = signe; creer('span', 'mot', null, b).textContent = mot;
   };
   const px = n => `${Math.round(n)}px`;
+  // (lot S1-1d) la réponse d'un geste raté ; la page l'appelle aussi à l'Éveil, dont les places sont celles du J1
+  function placerRefus(disposee, largeur) { placer(refusLigne, placeRefus(disposee, largeur)); refusLigne.style.fontSize = px(Math.round(16 * disposee.e)); }
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
@@ -183,8 +195,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   passer.setAttribute('data-role', 'passer'); passer.hidden = true;
   // (lot I3, J3-95) l'annonce du dernier refus : une ligne sous le bandeau, en 16 px (14 px au moins), sans toucher
   const refusLigne = creer('div', 'refus', 'refus', hud);
-  refusLigne.style.cssText = 'position:absolute;left:16px;right:16px;top:96px;text-align:center;pointer-events:none;color:#f0c0a8;text-shadow:0 1px 2px #000';
+  // (lot S1-1d) sur une plaque sombre, à l'échelle de l'écran, hors des panneaux (placeRefus) : c'est toute la réponse d'un geste
+  // raté. Avant : 16 px sans fond, à 96 px du haut, sur les panneaux d'un écran étroit
+  refusLigne.style.cssText = 'position:absolute;text-align:center;pointer-events:none;z-index:4;color:#f0c0a8;line-height:1.25';
   refusLigne.style.fontSize = '16px';
+  const refusTexte = creer('span', null, null, refusLigne);
+  refusTexte.style.cssText = 'display:inline-block;padding:2px 10px;border-radius:8px;background: rgba(10, 9, 7, 0.8)';
   refusLigne.setAttribute('role', 'status'); refusLigne.setAttribute('aria-live', 'polite');   // (S1-1d ; WCAG 4.1.3)
   refusLigne.hidden = true;
   pioche.addEventListener('pointerdown', () => { const p = A.progression(); if (p > 0 && p < 1) A.annulerFantomeCarte(); }, true);
@@ -225,6 +241,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const classeMenace = d.panneaux ? 'place menace u1' : 'place menace';
     if (menace.className !== classeMenace) menace.className = classeMenace;
     if (P.pouls) placer(pouls, P.pouls);
+    placerRefus(d, largeur);
     if (P.lame) placer(lame, P.lame);
     // (lot U1d, U1-14) sous u1, un signe et un mot ; sinon le mot seul, comme avant
     signeMot(pouls, d.u1, SIGNES_BOUTONS.pouls, texteBouton('pouls')); u1Coin = d.u1; motLame();
@@ -531,7 +548,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (lot I3, J3-95) l'annonce d'un refus
     montrer(refusLigne, !!m.refus);
-    if (m.refus) texte(refusLigne, m.refus.texte);
+    if (m.refus) texte(refusTexte, m.refus.texte);
     // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient
     // avant la carte de fin (seance.issue(), page.js), et un contrôle qui la garde encore ne la remontre pas par-dessus
     montrer(pioche, !!m.pioche && montree === null);
@@ -713,5 +730,5 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(aide, [h, lignes, boutons]);
     cacher(); montrer(aide, true); montree = 'aide';
   }
-  return { disposer, image, carnet: carnetImage, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, carteMontree: () => montree, disposition: () => d };
+  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, carteMontree: () => montree, disposition: () => d };
 }

@@ -604,7 +604,15 @@ function cederChiffres(E, F, n, B, pas) {
   tronquer(P, np);
   return E;
 }
-const cederAuCarnet = (o, carnet) => { const E = o.etiquette; if (carnet !== null && coupeBoite(E, carnet)) E.y = o.y - (E.y - o.y); };
+// (S1-1d, § 3.5) l'étiquette de l'objectif sous la ligne du carnet montrée : montée d'autant si MONTEE px suffisent, sinon
+// au-dessus de son anneau
+const MONTEE = 8;
+function cederAuCarnet(o, carnet) {
+  const E = o.etiquette;
+  if (carnet === null || !coupeBoite(E, carnet)) return;
+  const sous = E.y + E.h / 2 - carnet.y;
+  E.y = sous <= MONTEE ? E.y - sous : o.y - (E.y - o.y);
+}
 // L'ordre de priorité sur la scène `s` (sous u1) : les menaces (plaque et cercle) d'abord ; puis l'étiquette de l'objectif,
 // celle du cœur (la flèche de faim), celle d'Azur, chacune devant les plus fortes déjà posées ; puis les chiffres de la
 // lentille. Les puces (DOM) viennent après la scène : cederAuxPuces.

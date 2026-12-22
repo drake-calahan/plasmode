@@ -374,6 +374,7 @@ async function demarrer() {
     // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
     d = hud.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1 });
     if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, rang: rangJ2 });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
+    else if (ecranJ2) ecranJ2.placerRefus(d, w);   // (lot S1-1d) à l'Éveil, la réponse d'un geste raté a sa place aussi
     redimensionner(camera, w, h, d.marges);
     return { w, h };
   }
