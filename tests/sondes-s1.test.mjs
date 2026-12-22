@@ -1,0 +1,51 @@
+// Sprint S1, lot S1-1a : les fumées des deux sondes du lot (docs/v2/s1/SPEC.md § 0.4 et § 4.9, S1-08 et S1-10), celles dont
+// le rapport cite les chiffres. Une partie courte de chaque mode, en ligne de commande et par l'API.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+function lancer(outil, ...args) {
+  const r = spawnSync(process.execPath, [`tools/sondes/${outil}`, ...args], { cwd: racine, encoding: 'utf8', timeout: 170000 });
+  return { code: r.status, lignes: r.stdout.trim().split('\n').filter(Boolean).map(l => JSON.parse(l)), erreur: r.stderr };
+}
+
+test('S1-08 : fumée de file-appels-s1.mjs — deux Appels à Éveil, graine 1, données du lieu, puis « avant » ; le résumé porte les médianes', () => {
+  const base = ['--lieu', 'eveil', '--graines', '1-1', '--tic', '300', '--cibles', '68,52', '72,30', '--duree', '1500', '--json'];
+  const s1 = lancer('file-appels-s1.mjs', ...base); assert.equal(s1.code, 0, s1.erreur);
+  assert.equal(s1.lignes.length, 2);
+  const [p, r] = s1.lignes;
+  assert.deepEqual([p.lieu, p.graine, p.donnees, p.dabord, p.res.length], ['eveil', 1, 'lieu', false, 2]);
+  assert.deepEqual([r.resume, r.parties, r.medianePremierB, r.bAvantA], [true, 1, p.res[1].premier, p.res[1].atteint !== null && (p.res[0].atteint === null || p.res[1].atteint < p.res[0].atteint) ? 1 : 0]);
+  assert.ok(p.res[1].premier < 50, JSON.stringify(p));
+  const avant = lancer('file-appels-s1.mjs', ...base, '--donnees', 'avant'); assert.equal(avant.code, 0, avant.erreur);
+  assert.ok(avant.lignes[0].res[1].premier > 50, JSON.stringify(avant.lignes[0]));
+  const dabord = lancer('file-appels-s1.mjs', ...base, '--dabord'); assert.equal(dabord.code, 0, dabord.erreur);
+  assert.deepEqual([dabord.lignes[0].dabord, dabord.lignes[1].bAvantA], [true, 1], JSON.stringify(dabord.lignes));
+  assert.equal(lancer('file-appels-s1.mjs', '--lieu', 'eveil').code, 2, 'sans cibles : refusé');
+});
+
+test('S1-10 : fumée de usure-s1.mjs — à l\'écran et en Scripté, à Éveil et au Dédale (données S1 forcées), 900 tics ; une ligne par partie puis un résumé par lieu', async () => {
+  const e = lancer('usure-s1.mjs', '--lieux', 'eveil', '--graines', '1-1', '--duree', '900', '--json'); assert.equal(e.code, 0, e.erreur);
+  const [p, r] = e.lignes;
+  assert.deepEqual([p.lieu, p.graine, p.joueur, p.donnees], ['eveil', 1, 'ecran', 'lieu']);
+  assert.ok(p.tics >= 890 && p.epingles >= 1 && p.sansProgres30 >= 0 && p.sansProgres30 <= p.tics, JSON.stringify(p));
+  assert.deepEqual([r.resume, r.lieu, r.parties, r.epingles, r.usees], [true, 'eveil', 1, p.epingles, p.usees]);
+  assert.equal(r.part, p.sansProgres30 / p.tics);
+  const s = lancer('usure-s1.mjs', '--lieux', 'dedale', '--graines', '1-1', '--joueur', 'scripte', '--donnees', 's1', '--duree', '900', '--json'); assert.equal(s.code, 0, s.erreur);
+  assert.deepEqual([s.lignes[0].lieu, s.lignes[0].joueur, s.lignes[0].donnees], ['dedale', 'scripte', 's1']);
+  assert.ok(s.lignes[0].epingles >= 1 && Number.isInteger(s.lignes[0].useesGeo) && Number.isInteger(s.lignes[0].useesVol), JSON.stringify(s.lignes[0]));
+  // la sonde voit les mêmes usures que la règle : une épingle dans un enclos, retirée à 300 tics
+  const { releveurUsure, donneesDe } = await import('../tools/sondes/usure-s1.mjs');
+  const { creerPartie, avancerPartie, mondeDe, evenements } = await import('../src/jeu/partie.js');
+  const { appelerEpingle } = await import('../src/logique/intention.js');
+  for (const donnees of ['s1', 'avant']) {
+    const l = donneesDe('eveil', donnees); l.murs.anneaux = [{ cx: 40, cy: 20, rayonInterieur: 2, rayonExterieur: 4, breches: [] }];
+    const P = creerPartie(l, { graine: 1 }), rel = releveurUsure();
+    for (let t = 0; t < 500; t++) { if (t === 80) appelerEpingle(mondeDe(P), mondeDe(P).organismes[1], 40, 20, 2); avancerPartie(P, 1); rel.suivre(P, evenements(P)); }
+    const b = rel.bilan();
+    assert.deepEqual([b.epingles, b.useesGeo, b.usees], [1, 1, donnees === 's1' ? 1 : 0], `${donnees} ${JSON.stringify(b)}`);
+    if (donnees === 's1') assert.ok(b.sansProgres30 <= 10, JSON.stringify(b)); else assert.ok(b.sansProgres30 >= 100, JSON.stringify(b));
+  }
+});

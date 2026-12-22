@@ -49,6 +49,10 @@
 //   Champ 39 (lot I4, J3-85) : `relations`, une liste de 4 lignes au plus (organismes 2 à 5), chacune de 19 entiers au
 //   plus dans l'ordre des colonnes RL_* (les colonnes non données à 0) ; null, ou une ligne non donnée : 0 partout, comme
 //   une ligne sans organisme (troc.js, ecrireRelations).
+// - champ 50 du sprint S1 (docs/v2/s1/SPEC.md § 3.1 ; ajout du lot S1-1a) : `s1`, un objet de clé `ordres`, une liste de 6
+//   lignes au plus (une par épingle, dans l'ordre d'`epingles`), chacune de 17 entiers au plus dans l'ordre des colonnes
+//   OR_* ; les colonnes non données, et les lignes non données, sont celles d'une ligne vide de trame.js : 0 partout, −1
+//   aux jalons (x1 à y4) et à `reste`.
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -356,6 +360,16 @@ export function fabriquerTrame(d, tampon) {
       for (let c = 0; c < l.length; c++) ecrire('relations', r * P.relations.largeur + c, l[c]);
     });
   }
+  // 50. Ordres et routes (sprint S1, lot S1-1a).
+  for (const cle of Object.keys(d.s1 ?? {})) if (cle !== 'ordres') throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  if (P.ordres !== undefined) {
+    const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
+    for (let r = 0; r < P.ordres.lignes; r++) {
+      const l = lignes[r] ?? [];
+      if (l.length > P.ordres.largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans ordres, ${P.ordres.largeur} au plus`);
+      for (let c = 0; c < P.ordres.largeur; c++) ecrire('ordres', r * P.ordres.largeur + c, l[c] ?? (c === 16 || (c >= 7 && c <= 14) ? VIDE : 0));
+    }
+  } else if (d.s1?.ordres !== undefined) throw new RangeError('fabrique : ordres n\'est pas dans la disposition de la trame');
   for (const nom of ['objectifActe', 'apercuActe', 'autodigestion']) {
     const l = j3[nom];
     if (l === undefined) continue;

@@ -185,6 +185,42 @@ test('rotation : inverser ou décaler l\'ordre de service laisse l\'empreinte id
   assert.ok(contacts > 0, 'les deux corps se touchent (des naissances se disputent entre organismes)');
 });
 
+// Sprint S1, lot S1-1a (docs/v2/s1/SPEC.md § 2, S1-13) : les règles du service relatif, de la prise, de l'usure et de
+// « d'abord » jouent par organisme et par numéro d'épingle croissants : la rotation ne change rien.
+test('rotation (S1) : service relatif, prise, usure et d\'abord — mêmes événements et même empreinte dans les trois ordres de service, 240 s', async () => {
+  const { installerService, appelerEpingle, leverTout } = await import('../src/logique/intention.js');
+  const variantes = [[1, 0], [-1, 0], [1, 1]];
+  const parties = variantes.map(([sens, decalage]) => {
+    const p = sceneDeuxOrganismes({ graine: 3, bruitLongueur: 0.15 }), m = p.monde, L = m.L;
+    // un enclos fermé loin des deux corps : l'épingle qu'il cache s'use
+    for (let y = 2; y <= 6; y++) for (let x = 2; x <= 6; x++) if (x === 2 || x === 6 || y === 2 || y === 6) m.mur[y * L + x] = 1;
+    installerService(m, { service: 'relatif', usure: 300 });
+    m.sensRotation = sens; m.decalageRotation = decalage;
+    return p;
+  });
+  const types = new Set();
+  for (let t = 1; t <= 2400; t++) {
+    for (const p of parties) {
+      if (t === 100) for (const org of p.orgs) {
+        // les épingles des joueurs scriptés de la scène, puis celles de l'essai : une vers l'autre corps, une dans l'enclos
+        leverTout(p.monde, org); for (const j of org.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; }
+        const autre = p.orgs.find(o => o !== org), c = autre.liste[0], L = p.monde.L;
+        appelerEpingle(p.monde, org, c % L, Math.floor(c / L), 2); appelerEpingle(p.monde, org, 4, 4, 2);
+        org.epingleDabord[0] = org.etat.intentions[0].n;
+      }
+      avancer(p.monde);
+    }
+    const ev = parties.map(p => JSON.stringify(p.monde.evenements));
+    assert.equal(ev[1], ev[0], `tic ${t} : événements, rotation inversée`); assert.equal(ev[2], ev[0], `tic ${t} : événements, rotation décalée`);
+    for (const e of parties[0].monde.evenements) types.add(`${e.type} ${e.org}`);
+    for (const p of parties) p.monde.evenements.length = 0;
+    if (t % 200 !== 0) continue;
+    const e = parties.map(p => empreinteMonde(p.monde));
+    assert.equal(e[1], e[0], `tic ${t} : empreinte, rotation inversée`); assert.equal(e[2], e[0], `tic ${t} : empreinte, rotation décalée`);
+  }
+  assert.ok(types.has('epingleUsee 1') && types.has('epingleUsee 2'), 'les deux organismes ont usé leur épingle de l\'enclos');
+});
+
 test('rangerAnnonces : les événements publiés depuis e0 sont rangés par organisme croissant, ceux d\'un même organisme dans leur ordre', () => {
   const monde = creerMonde({ largeur: 8, hauteur: 8 });
   monde.evenements.push({ type: 'avant', org: 9, n: 0 });

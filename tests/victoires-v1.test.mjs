@@ -81,14 +81,18 @@ import { MERCI, assiegee } from '../src/logique/traiter.js';
 
 const LIEU = n => JSON.parse(source(`../src/logique/lieux/${n}.json`));
 
+// refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; le titre de l'essai garde le nombre de V1, où finit le champ 47
 test('V1 (b) : le champ 47 « Voies de la rivale », Int32 × 4, après le champ 46 ; la trame fait 78·N + 17 448 octets', () => {
   for (const [W, H] of [[2, 2], [120, 120], [160, 100]]) {
-    const d = F.disposition(W, H), c = d.champs[d.champs.length - 1], N = W * H;
-    assert.equal(d.champs.length, 47);
+    // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « const d = F.disposition(W, H), c = d.champs[d.champs.length - 1], N = W * H; »
+    const d = F.disposition(W, H), c = d.champs[46], N = W * H;
+    // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.champs.length, 47); »
+    assert.equal(d.champs.length, 48);
     assert.equal(c.numero, 47); assert.equal(c.nom, 'voies'); assert.equal(c.titre, 'Voies de la rivale');
     assert.equal(c.decalage, 78 * N + 17432, 'à la place de la fin de la trame d\'avant');
     assert.deepEqual({ type: d.parties.voies.type, lignes: d.parties.voies.lignes, largeur: d.parties.voies.largeur }, { type: 'Int32', lignes: 1, largeur: 4 });
-    assert.equal(d.taille, 78 * N + 17448); assert.equal(F.tailleTrame(W, H), 78 * N + 17448);
+    // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17448); assert.equal(F.tailleTrame(W, H), 78 * N + 17448); »
+    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 17856); assert.equal(F.tailleTrame(W, H), 78 * N + 17856);
   }
   assert.deepEqual([F.VO_PRESSION, F.VO_PAS, F.VO_RESTE, F.VO_SIEGE, F.VO_LARGEUR], [0, 1, 2, 3, 4]);
   assert.deepEqual([F.VO_BRECHE, F.VO_ASSIEGEE], [1, 2]);

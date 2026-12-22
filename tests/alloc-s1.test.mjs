@@ -1,0 +1,55 @@
+// Sprint S1, lot S1-1a (S1-13, docs/v2/s1/SPEC.md § 4.9) : aucune allocation dans le tic hors des événements, service
+// relatif, prise et usure. La sonde est celle de tests/objectifs.test.mjs et tests/alloc-rares.test.mjs (relevé du tas sans
+// allocation, %DisableOptimizationFinalization), sur les étapes que le lot touche : « intentions » (dmin_p, le maximum et
+// l'usure une fois par seconde), « objectifs » (le relevé des tenues) et « transport » (le compte des pointes servies).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const SONDE = (nom, gestes) => `
+  const { readFileSync } = await import('node:fs');
+  const { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, mondeDe } = await import('./src/jeu/partie.js');
+  const { avecS1 } = await import('./tests/aides/s1.mjs');
+  const d = avecS1(JSON.parse(readFileSync('./src/logique/lieux/${nom}.json', 'utf8')), { jetonsJoueur: 4 });
+  const P = creerPartie(d, { graine: 1 }), m = mondeDe(P), org = m.organismes[1], A = { auDela: true };
+  const { createRequire } = await import('node:module');
+  const { internalBinding } = createRequire(process.cwd() + '/')('internal/test/binding');
+  const B8 = internalBinding('v8'), majTas = B8.updateHeapStatisticsBuffer, IU = 4 * B8.kUsedHeapSizeIndex;
+  const W = new Uint16Array(B8.heapStatisticsBuffer.buffer, B8.heapStatisticsBuffer.byteOffset, 4 * B8.heapStatisticsBuffer.length);
+  const tas = () => { majTas(); const h = W[IU + 3], e = (h >> 4) - 1023, t = (h & 0xf) | 0x10; if (h === 0) return 0;
+    return e <= 20 ? (t << (e - 4)) | (W[IU + 2] >> (20 - e)) : (t << (e - 4)) | (W[IU + 2] << (e - 20)) | (W[IU + 1] >> (36 - e)); };
+  const T = new Int32Array(3), R = {};
+  let actif = false;
+  const mesurer = (g, x) => { %DisableOptimizationFinalization(); for (let i = 0; i < 3; i++) { if (i === 2) g(x); T[i] = tas(); } %FinalizeOptimization(); return T[1] < T[0] || T[2] < T[1] ? NaN : (T[2] - T[1]) - (T[1] - T[0]); };
+  for (const e of m.etapes) if (['intentions', 'objectifs', 'transport'].includes(e.nom)) {
+    const f = e.fonction, r = R[e.nom] = { appels: 0, nonNuls: 0, octets: 0, avecEv: 0, epingles: 0 };
+    e.fonction = mm => {
+      const n0 = mm.evenements.length, x = mesurer(f, mm);
+      if (!actif) return;
+      if (mm.evenements.length !== n0) { r.avecEv++; return; }
+      if (x === x) { r.appels++; r.epingles += org.etat.intentions.length; if (x > 0) { r.nonNuls++; r.octets += x; } }
+    };
+  }
+  const gestes = ${JSON.stringify(gestes)};
+  for (let t = 0; t < 1600; t++) {
+    for (const [g, x, y] of gestes) if (g === t) soumettreJoueur(P, { type: 'appeler', x, y });
+    if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });
+    actif = t >= 600;
+    avancerPartie(P, 1, A); const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer);
+  }
+  console.log(JSON.stringify(R));
+`;
+for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52], [590, 72, 30], [1000, 30, 74]]], ['contact', [[60, 34, 36], [70, 49, 57], [580, 34, 36], [590, 49, 57]]]]) {
+  test(`S1-13 : les étapes intentions, objectifs et transport n'allouent rien hors événements sous les règles de S1 (${nom}, tics 600 à 1 600)`, () => {
+    const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE(nom, gestes)], { cwd: racine, encoding: 'utf8', timeout: 170000 });
+    assert.equal(r.status, 0, r.stderr);
+    const R = JSON.parse(r.stdout.trim().split('\n').pop());
+    for (const [etape, min] of [['intentions', 80], ['objectifs', 850], ['transport', 850]]) {
+      const x = R[etape];
+      assert.ok(x.appels >= min && x.epingles >= min, `${etape} : ${JSON.stringify(x)}`);
+      assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
+    }
+  });
+}

@@ -71,7 +71,8 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
     },
   });
   assert.deepEqual(T.lieux.map(l => l.nom), LIEUX, 'un lieu par rang, dans l\'ordre de la campagne');
-  const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] };
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 0.4 : la notion priorite s'ouvre à Éveil, mesurée par S1-08) ; forme d'avant : « const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] }; »
+  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] };
   for (const l of T.lieux) {
     assert.deepEqual([l.neuves, l.aides], attendu[l.nom], `table du § 4.1, ${l.nom}`);
     assert.ok(l.neuves.length <= 3, `${l.nom} : ${l.neuves.length} notions neuves`);
@@ -86,7 +87,8 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
       }
       assert.equal(typeof l.necessite[n], 'string', `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(l.necessite[n].length >= 20, `${l.nom}, ${n} : phrase de nécessité`);
-      assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^J[12]-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`);
+      // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 0.4 : la notion priorite s'ouvre à Éveil, mesurée par S1-08) ; forme d'avant : « assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^J[12]-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`); »
+      assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^(J[12]|S1)-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`);
       // la règle ou la métrique du lieu, un chemin dans le JSON du lieu, qui existe et n'est pas vide ; ou (décision 68 b du
       // J3) une règle du code nommée dans REGLES_DU_CODE, qui existe et dont le lieu porte la donnée sur laquelle elle agit
       // (avant la décision 68 b, seul le chemin dans le JSON du lieu était lu)
