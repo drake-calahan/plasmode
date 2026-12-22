@@ -13,25 +13,28 @@
 //   4. Azur vue, par jeton libre : une Morsure (variante « etiquette ») sur la cellule que l'écran désigne (l'étiquette
 //      d'Azur), sinon sur la cellule d'Azur la plus proche d'elle qu'il n'a pas encore mordue ; (variante « contact ») sur
 //      la cellule d'Azur au contact de son corps la plus proche de l'étiquette, sinon comme « etiquette ».
+// Avec l'option `tenir` (sprint S1, lot S1-1b, S1-16 b), un ordre de plus, entre 3 et 4 : Azur vue, aucune épingle Tenir
+// posée et un jeton libre, Tenir sur le flocon révélé, non vide, où il a une cellule, le plus proche de l'étiquette d'Azur
+// (celui qu'elle voudrait reprendre). Cette épingle ne compte pas pour se nourrir (2).
 // Le Choix de la variante « contact » : un joueur qui mord là où ses deux corps se touchent, ce que fait un joueur qui
 // voit qu'une Morsure loin de son corps ne mord rien.
-import { VIDE, JOUEUR, ME_ORG, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES } from '../../src/interface/lecteur-trame.js';
+import { VIDE, JOUEUR, ME_ORG, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES } from '../../src/interface/lecteur-trame.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
 import { decide, jetonsLibres, gisementLePlusRiche, tacheLaPlusRiche, centreGisement, centreTache } from '../../src/interface/automates/scripte.js';
-import { distancesCorps } from '../../src/interface/vue-ecran.js';
+import { distancesCorps, tenirConvient } from '../../src/interface/vue-ecran.js';
 
 /** La souche d'Azur (champ 23) ; le départ d'Azur (contact.json, rivales[0].depart), où l'écran pose son repère. */
 export const SOUCHE_AZUR = 2, REPERE_AZUR = Object.freeze({ x: 92, y: 57 });
 
 /**
  * Le naïf : `{ decider(o, sortie), memoire }`, à passer à creerAutomateEcran({ decider, parGestes: true }) ; `variante` :
- * 'etiquette' (défaut) ou 'contact' ; `acte` : 'epargner' (défaut) ou 'devorer'.
+ * 'etiquette' (défaut) ou 'contact' ; `acte` : 'epargner' (défaut) ou 'devorer' ; `tenir` : faux par défaut.
  */
-export function creerNaifContact({ variante = 'etiquette', acte = 'epargner', repere = REPERE_AZUR } = {}) {
+export function creerNaifContact({ variante = 'etiquette', acte = 'epargner', repere = REPERE_AZUR, tenir = false } = {}) {
   if (variante !== 'etiquette' && variante !== 'contact') throw new RangeError(`naïf de Premier contact : variante « ${variante} »`);
   const vo = creerVueObservee();
   let distances = new Int32Array(0);
-  const memoire = { variante, acte, appel: false, traite: false, mordues: new Set(), morsures: 0 };
+  const memoire = { variante, acte, appel: false, traite: false, mordues: new Set(), morsures: 0, tenues: 0 };
   function decider(o, sortie) {
     sortie.length = 0;
     if (!decide(o.tic)) return 0;
@@ -49,9 +52,10 @@ export function creerNaifContact({ variante = 'etiquette', acte = 'epargner', re
     if (distances.length < v.N) distances = new Int32Array(v.N);
     distancesCorps(v, distances);
     // 2. se nourrir : une épingle d'Appel hors du repère, sinon un Appel au flocon le plus riche ou à la tache la plus riche
-    let nourrie = false;
+    let nourrie = false, tenue = false;
     for (let r = 0; r < EP_LIGNES; r++) {
       const b = r * EP_LARGEUR;
+      if (v.epingles[b + EP_NUMERO] !== VIDE && v.epingles[b + EP_TYPE] === TYPES_EPINGLE.tenir) { tenue = true; continue; }
       if (v.epingles[b + EP_NUMERO] !== VIDE && !(v.epingles[b + EP_X] === repere.x && v.epingles[b + EP_Y] === repere.y)) nourrie = true;
     }
     if (!nourrie && libres > 0) {
@@ -78,6 +82,18 @@ export function creerNaifContact({ variante = 'etiquette', acte = 'epargner', re
       if (d < d2e) { d2e = d; etiquette = i; }
     }
     const ex = etiquette % W, ey = (etiquette - ex) / W;
+    // 3 bis. (option `tenir`) le flocon tenu le plus proche de l'étiquette
+    if (tenir && !tenue && libres > 0) {
+      const G = v.gisements;
+      let m = -1, dm = Infinity;
+      for (let r = 0; r < GI_LIGNES; r++) {
+        const b = r * GI_LARGEUR;
+        if (G[b + GI_NUMERO] < 0 || !(G[b + GI_RESTE] > 0) || !tenirConvient(v, G[b + GI_X], G[b + GI_Y])) continue;
+        const d = (G[b + GI_X] - ex) ** 2 + (G[b + GI_Y] - ey) ** 2;
+        if (d < dm) { dm = d; m = b; }
+      }
+      if (m >= 0) { memoire.tenues++; sortie.push({ type: 'appeler', x: G[m + GI_X], y: G[m + GI_Y], typeAppel: 'gisement', ordre: 'tenir' }); libres--; }
+    }
     const auContact = i => {
       const x = i % W, y = (i - x) / W;
       for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {

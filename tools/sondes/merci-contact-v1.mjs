@@ -6,6 +6,7 @@
 //   naif        : le joueur naïf qui mord Azur là où l'écran l'y invite (tools/automates/naif-contact-ecran.mjs, variante
 //                 « etiquette » : la cellule que l'étiquette d'Azur désigne), qui épargne à la merci ;
 //   naifContact : le même, variante « contact » (la cellule d'Azur au contact de son corps la plus proche de l'étiquette) ;
+//   naifTenir   : le naïf « etiquette » qui pose aussi Tenir sur le flocon qu'il tient le plus près d'Azur (S1-16 b, lot S1-1b) ;
 //   inerte      : aucune commande (S1-11, docs/v2/s1/SPEC.md § 4.9 : zéro merci sans jouer).
 // Elle relève, après chaque tic, dans l'état de la logique (lecture seule, la politique n'en voit rien) :
 //   merci, ticMerci : un cœur d'Azur passé à la merci du joueur, et le tic où il y passe (fin de la ligne − 180) ;
@@ -20,6 +21,7 @@
 //                     Azur est assiégée ; perduesGisement, parmi elles, celles d'une case de gisement non vide ; prises et
 //                     prisesSiege, celles qu'Azur occupe au tic suivant (S1-15 et S1-16 b, lot S1-1b) ;
 //   appelsRiposte   : les épingles d'Appel qu'Azur pose, assiégée, sur un gisement non vide où le joueur a une cellule ;
+//   tenirPosees     : les épingles Tenir que le joueur a posées (S1-16 b) ;
 //   picAzur, cellulesAzur : le pic des cellules d'Azur et leur nombre à la fin ; l'issue ; les commandes soumises.
 // Une ligne JSON par partie, puis un résumé par joueur (parties, mercis, gagnées, tics de la merci).
 //   node tools/sondes/merci-contact-v1.mjs [--graines 1-10] [--joueurs ecran,naif,naifContact] [--profil paysage] [--json]
@@ -30,10 +32,11 @@ import { fileURLToPath } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
 import { assiegee, siegeOuvert, MERCI } from '../../src/logique/traiter.js';
+import { TYPE_TENIR } from '../../src/logique/intention.js';
 import { verifierLieu } from '../../src/logique/lieux/charger.js';
 import { creerNaifContact } from '../automates/naif-contact-ecran.mjs';
 
-export const JOUEURS = Object.freeze(['ecran', 'naif', 'naifContact', 'inerte']);
+export const JOUEURS = Object.freeze(['ecran', 'naif', 'naifContact', 'naifTenir', 'inerte']);
 
 // le premier organisme de la souche Azur (2), ou null
 const azurDe = m => m.organismes.find((o, q) => q >= 2 && o && o.etatJ2 && o.etatJ2.souche === 2) ?? null;
@@ -48,8 +51,8 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
   if (riposte10 !== null) lieu.riposte10 = riposte10;
   verifierLieu(lieu);
   const r = { siege: lieu.objectif.siege ?? 'breche', riposte10: lieu.riposte10 ?? null, merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null,
-    perdues: 0, perduesSiege: 0, perduesGisement: 0, prises: 0, prisesSiege: 0, appelsRiposte: 0 };
-  let avant = null, assiegeeAvant = false; const vues = new Set();
+    perdues: 0, perduesSiege: 0, perduesGisement: 0, prises: 0, prisesSiege: 0, appelsRiposte: 0, tenirPosees: 0 };
+  let avant = null, assiegeeAvant = false; const vues = new Set(), tenues = new Set();
   const suivre = P => {
     const m = mondeDe(P), az = azurDe(m);
     if (az === null) return;
@@ -63,6 +66,7 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
       r.perdues++; r.prises += pris;
       if (assiegeeAvant) { r.perduesSiege++; r.prisesSiege += pris; if (nonVide(m, m.gisement[i])) r.perduesGisement++; }
     }
+    for (const e of m.organismes[1].etat.intentions) if (e.type === TYPE_TENIR && !tenues.has(e.n)) { tenues.add(e.n); r.tenirPosees++; }
     avant.set(Q0); assiegeeAvant = az.n > 0 && assiegee(m, az);
     if (assiegeeAvant) for (const e of az.etat.intentions) {
       if (vues.has(e.n) || e.type === 5) continue;
@@ -87,7 +91,7 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
       }
     }
   };
-  const decider = joueur === 'ecran' ? null : joueur === 'inerte' ? (o, sortie) => { sortie.length = 0; return 0; } : creerNaifContact({ variante: joueur === 'naif' ? 'etiquette' : 'contact' }).decider;
+  const decider = joueur === 'ecran' ? null : joueur === 'inerte' ? (o, sortie) => { sortie.length = 0; return 0; } : creerNaifContact({ variante: joueur === 'naifContact' ? 'contact' : 'etiquette', tenir: joueur === 'naifTenir' }).decider;
   const p = partieEcranJ2('contact', graine, { profil, duree, decider, suivre, source: lieu });
   return { graine, joueur, profil, ...r, issue: p.issue, ticGagne: p.ticGagne, soumises: p.soumises, manques: p.manques, cellules: p.cellules, temps: p.temps };
 }
