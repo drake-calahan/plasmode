@@ -177,11 +177,13 @@ test('rupture : une reprise entre deux tics publie la même suite ; un instantan
   assert.equal(ruptures(a).length, 1); assert.deepEqual(b.evenements, a.evenements); assert.equal(empreinteMonde(b), empreinteMonde(a));
 });
 
-test('rupture : un pont large de trois, rompu d\'un coup, fait une rupture, pas une par cellule du bord du morceau', () => {
+test('rupture : un pont large de cinq, rompu d\'un coup, fait une rupture, pas une par cellule du bord du morceau', () => {
   const { monde, org } = scene();
-  bloc(monde, org, 10, 16, 9, 11);
-  jusquA(monde, 2); for (const y of [9, 10, 11]) affamer(monde, ix(13, y)); jusquA(monde, 12);
-  assert.equal(monde.proprio[ix(13, 9)] + monde.proprio[ix(13, 10)] + monde.proprio[ix(13, 11)], 0, 'les trois sont mortes');
+  // cinq de large : une cellule morte touche trois cellules du morceau au plus, plusieurs mortes en touchent donc le bord
+  // (forme d'avant : trois de large, « bloc(monde, org, 10, 16, 9, 11); » ; la première morte touchait tout le bord)
+  bloc(monde, org, 10, 16, 8, 12); const Y = [8, 9, 10, 11, 12];
+  jusquA(monde, 2); for (const y of Y) affamer(monde, ix(13, y)); jusquA(monde, 12);
+  assert.equal(Y.reduce((n, y) => n + monde.proprio[ix(13, y)], 0), 0, 'les cinq sont mortes');
   assert.equal(delies(monde).length, 1); assert.equal(ruptures(monde).length, 1);
 });
 
