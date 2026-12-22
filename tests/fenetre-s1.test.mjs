@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerDocument, role, visible } from './aides/dom.mjs';
 import { creerHud, disposition, marqueurMenace, modeleHud, placeBulle, STYLE } from '../src/interface/hud.js';
-import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerEcranJ2, placeRefus } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { scene } from '../src/interface/lentilles.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
@@ -102,6 +102,29 @@ test('S1-05 : la bulle de première rencontre ne se pose pas sur [Carnet] au Dé
     assert.ok(n > 1000);
     // un lieu sans page de carnet n'a pas la place : ses bulles se posent comme avant
     assert.equal(ecran.disposer(l, h, { u1: true, portraitU1: true, rang: 1 }).places.carnetPage, undefined);
+  }
+});
+
+// (captures du banc des gestes, 1400 × 966 : Premier contact, « Azur, la rivale. » sur « meurent : 9 à toi » de l'aperçu de la Morsure ;
+// Le détour, « Réglage verrouillé » écrit sur la bulle de l'Appel) La bulle évite l'aperçu et la réponse d'un geste tant qu'ils sont là, posée avant eux ou non.
+test('S1 § 3.3 point 5, § 3.5 : la bulle de première rencontre ne couvre ni l\'aperçu d\'un acte, ni la réponse d\'un geste, aux trois tailles', () => {
+  const v = monde();
+  const TEXTE = 'Azur, la rivale. Ses fils ne se rejoignent jamais.';
+  for (const [l, h] of TAILLES) {
+    const { document, d } = page(l, h), c = creerCamera({ largeur: 104, hauteur: 104, j2: true });
+    redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 48 });
+    const refus = placeRefus(d, l), apercu = boite(role(document.body, 'fantome'));
+    for (const [nom, zone, etat] of [['aperçu', apercu, { fantome: { type: 'mordre', cible: 2 } }], ['réponse', refus, { message: { cle: 'depart' } }]]) {
+      let couvraient = 0, n = 0;
+      for (let y = 6; y < 100; y += 4) for (let x = 6; x < 100; x += 4) {
+        const bulle = { id: 'azur', titre: 'Première rencontre', texte: TEXTE, ancre: { genre: 'monde', x, y } }, sortie = {};
+        const m = e => modeleHud({ vue: v, etat: e, camera: c, disposition: d, bulle, notions: ['appel', 'morsure', 'poussee'] }, sortie);
+        n++; if (coupent(m({}).bulle, zone)) couvraient++;
+        const b = m(etat).bulle;
+        assert.ok(!coupent(b, zone), `${l} × ${h}, ${nom}, ancre (${x}, ${y}) : bulle ${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.l)} × ${Math.round(b.h)}`);
+      }
+      assert.ok(couvraient > 0, `${l} × ${h}, ${nom} : ${couvraient} ancres sur ${n} le couvraient sans lui (témoin)`);
+    }
   }
 });
 
