@@ -284,3 +284,12 @@ test('S1-01 : l\'ordre dont l\'effet n\'arrive qu\'au tic suivant se voit à l\'
     b.trame(); assert.deepEqual(b.etat().attendus, []);
   }
 });
+
+test('S1 § 3.2, S1-01 : avec trois épingles, Maj et Tab va à la précédente, non à la suivante ; deux ordres donnés dans la même image se voient tous les deux', () => {
+  const trois = { epingles: [...EPINGLES, { numero: 8, x: 66, y: 66, t0: 200 }] }, b = banc({ monde: trois });
+  b.touche('Tab'); assert.equal(b.etat().epingle, 3);
+  b.touche('Tab', { maj: true }); assert.equal(b.etat().epingle, 8, 'avant la première, la dernière');
+  b.touche('Tab', { maj: true }); assert.equal(b.etat().epingle, 5);
+  b.touche('KeyF'); b.touche('Tab'); b.touche('KeyF');
+  assert.deepEqual(b.etat().attendus, [{ genre: 'dabord', x: 40, y: 60 }, { genre: 'dabord', x: 66, y: 66 }]);
+});

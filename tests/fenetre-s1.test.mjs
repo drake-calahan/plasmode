@@ -79,6 +79,14 @@ test('§ 3.5 : l\'étiquette de l\'objectif cède la place à la ligne du carnet
   assert.ok(!coupent({ x: E.x - E.l / 2, y: E.y - E.h / 2, l: E.l, h: E.h }, carnet), JSON.stringify(E));
 });
 
+test('§ 3.5 : l\'étiquette de l\'objectif cède aussi au portrait de l\'acte I, qui n\'est pas à la grammaire U1 (capture de La lampe, début, 369 × 905 : la ligne écrite sur « Objectif · … »)', () => {
+  const v = monde({ gisements: [{ numero: 0, x: 52, y: 60, rayon: 2, reste: 100, initial: 100, revele: true }], objectif: { gisement: 0 } }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  redimensionner(c, 369, 905); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+  const E0 = { ...scene(v, {}, c, { u1: false }).objectif.etiquette }, carnet = { x: 10, y: E0.y - 4, l: 349, h: 60 };
+  const E = scene(v, {}, c, { u1: false, carnet }).objectif.etiquette;
+  assert.ok(!coupent({ x: E.x - E.l / 2, y: E.y - E.h / 2, l: E.l, h: E.h }, carnet), JSON.stringify(E));
+});
+
 test('S1-05 : la bulle de première rencontre ne se pose pas sur [Carnet] au Dédale (relevé du banc : milieu, 1400 × 966, 7 × 34 px)', () => {
   for (const [l, h] of [[1400, 966], [823, 707]]) {
     const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });

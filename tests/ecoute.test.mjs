@@ -263,3 +263,13 @@ test('ecoute : de la page aux gestes, avec la vraie machine', () => {
   s.retirer();
   assert.deepEqual(releve(), [{ type: 'vue:fin' }]); assert.equal(gestes.etat(), 'repos');
 });
+
+test('ecoute (sprint S1, lot S1-1d ; WCAG 2.1.1) : Entrée frappée sur un bouton qui a le focus le presse, elle ne vient pas au jeu ; une carte pleine montrée garde Tab et Entrée pour ses boutons ; ailleurs, elles viennent au jeu', () => {
+  const s = scene(), bouton = { tagName: 'BUTTON' };
+  assert.equal(s.fenetre.envoyer('keydown', { code: 'Enter', target: bouton }).defaultPrevented, false); assert.deepEqual(s.releve(), []);
+  s.fenetre.envoyer('keydown', { code: 'Enter', target: { tagName: 'CANVAS' } }); assert.equal(s.releve().length, 1);
+  s.page.querySelector = () => ({});
+  for (const code of ['Tab', 'Enter']) { assert.equal(s.fenetre.envoyer('keydown', { code }).defaultPrevented, false); assert.deepEqual(s.releve(), [], code); }
+  s.page.querySelector = () => null;
+  assert.equal(s.fenetre.envoyer('keydown', { code: 'Tab' }).defaultPrevented, true); assert.equal(s.releve().length, 1);
+});
