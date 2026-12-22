@@ -51,7 +51,7 @@ import { nutrimentsEnJeu, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSo
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
-  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
+  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_TENIR, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
 import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
@@ -604,6 +604,17 @@ function merciDuJoueur(vue) {
   const reste = fin - vue.tic;
   return { genre: 'merci', texte: menaceMerci(reste), mot: MOT_MERCI, titre: titreMerci(souche, reste), ligne: LIGNE_MERCI, reste, org };
 }
+// (sprint S1, lot S1-1d, § 3.3 point 9, S1-03) le sort Dévorer qu'une rivale annonce sur un cœur du joueur (`sorts` : ressenti.js,
+// qui garde l'acte lu à l'événement sortAnnonce ; la trame n'en porte que l'épingle, champ 24), en panneau Menace, ou null
+function menaceSort(vue, sorts, notions) {
+  for (let k = 0; k < sorts.length; k++) {
+    const s = sorts[k], reste = s.tEffet - vue.tic;
+    if (!(reste > 0)) continue;
+    const t = titreSort(s.souche, reste), n = Array.isArray(notions) ? notions : AUCUNE;
+    return { genre: 'sort', texte: t, mot: MOT_MENACE, titre: t, ligne: n.includes('tenir') && n.includes('deplacerCoeur') ? LIGNE_SORT_TENIR : LIGNE_SORT, reste };
+  }
+  return null;
+}
 // (lot I5-carmin, 144 c) au lieu qui date ses raids, la ligne du raid annoncé dit la parade (Poussée, Morsure) ; ailleurs ''
 function marqueurRaid(tr, parade) { return { genre: 'raid', texte: tr, mot: MOT_MENACE, titre: tr, ligne: parade ? LIGNE_RAID : '', reste: 0 }; }
 function raidAnnonce(vue) {
@@ -810,9 +821,8 @@ function bandeauDans(vue, phase, portrait, b) {
   // que le pouls a fait pourrir, et depuis combien de pouls le trésor est plein (la ligne se pose dans modeleHud, qui
   // connaît les gestes ouverts)
   const G = vue.budget, aP = G !== undefined && nutrimentsEnJeu(vue) >= 2;
-  ec.stockP = aP ? STOCK_P(Math.round(Math.max(0, G[BP_STOCK_P])) | 0) : null;
-  const perduP = aP ? Math.round(Math.abs(G[BP_POURRI_P])) | 0 : 0;
-  ec.pourri = perduP > 0 ? POURRIS_P(perduP) : null;
+  ec.stockP = aP ? STOCK_P(Math.floor(Math.max(0, G[BP_STOCK_P])) | 0) : null;
+  ec.pourri = aP && Math.abs(G[BP_POURRI_P]) > 0 ? POURRIS_P(Math.round(Math.abs(G[BP_POURRI_P])) | 0) : null;
   ec.plein = null;
   ec.puces.repu = repu;
   ec.puces.delie = vue.delieN >= 1 ? DELIE_ETAT(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0) : null;
@@ -914,7 +924,7 @@ function panneauStock(vue, ob, p) {
   // à chaque trame, corps déliés compris. Une trame sans le champ garde ce compte
   let stock = 0;
   const G = vue.budget;
-  if (G !== undefined && k === 1) stock = Math.round(G[BP_STOCK_P]);
+  if (G !== undefined && k === 1) stock = Math.floor(G[BP_STOCK_P]);   // (vers le bas : 99,7 ne se lit pas « Stock tenu »)
   else {
     const Q = vue.proprio, CP = vue.cellulesP, N = vue.N, C = vue.coeurs;
     if (CP) for (let i = 0; i < N; i++) if (Q[i] === JOUEUR) stock += CP[CP_LARGEUR * i + CP_STOCK];
@@ -2425,7 +2435,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, sorts = AUCUNE }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2492,7 +2502,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // allouer chaque redessin, vu à tests/ecran-allocations.test.mjs)
   F[9] = m.bulle !== null ? m.bulle : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts);
   // (lot V1, joueur neuf, m3) la légende ne passe pas sous la feuille du bas ni sous le panneau Pouls ouverts : elle monte
   // au-dessus d'eux, de sa hauteur (sa place d'avant sans feuille)
   if (m.legende !== null) m.legende.place = placeLegende(d.places.legende, m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null, t.placeLegende ??= { x: 0, y: 0, l: 0, h: 0 });
@@ -2521,10 +2531,11 @@ function cacheTrouve(vue, numero, p, montre) {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE) {
   immobilisesDans(vue, m.bandeau);
   // (lot U1e, décision 138 a) les menaces datées du lieu (lieuEcran : ecranDuLieu de la page)
-  m.menace = marqueurMenace(vue, lieuEcran !== null && lieuEcran.menaces ? lieuEcran.menaces : AUCUNE);
+  // (sprint S1, lot S1-1d, S1-03) le sort annoncé d'une rivale sur un cœur du joueur passe avant tout : il ne dure que 6 s
+  m.menace = menaceSort(vue, sorts, notions) ?? marqueurMenace(vue, lieuEcran !== null && lieuEcran.menaces ? lieuEcran.menaces : AUCUNE);
   m.boutons = { ...boutonsCoin(notions), lameArmee: !!e.lame };
   // (lot U1c, U1-11) la disposition u1 et le temps arrêté passent à la feuille (Traiter en deux cartes)
   const u1 = d.u1 === true, pause = !!e.pause;

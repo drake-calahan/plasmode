@@ -4,6 +4,7 @@
 import { RAISONS, COMMANDES } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
+import { nomSouche } from './acte1.js';
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -99,6 +100,12 @@ export function ligneRelais(dx, dy, faim) {
   const [mort, vif] = COTES[Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'est' : 'ouest') : dy >= 0 ? 'sud' : 'nord'];
   return `Ton cœur ${mort} est mort${faim ? ' de faim' : ''} ici. Celui ${vif} prend le relais.`;
 }
+/** Une séparation sans mort : une cellule d'une rivale a fermé le dernier passage (constat 1 du lot S1-1c). */
+export const PASSAGE_FERME = 'Passage fermé ici', LIGNE_PASSAGE = 'Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.';
+/** Une rivale sans plus une cellule : l'étiquette au lieu de sa dernière cellule vue, et la ligne du carnet. */
+const SOUCHE_LICHEN = 4;
+export const rivaleMorte = souche => `${nomSouche(souche)} est ${souche === SOUCHE_LICHEN ? 'mort' : 'morte'} ici`;
+export const ligneRivaleMorte = souche => `${rivaleMorte(souche)} : ${souche === SOUCHE_LICHEN ? 'il' : 'elle'} n'a plus une cellule.`;
 /** L'étiquette au lieu d'un cœur mort. */
 export const COEUR_MORT = 'Ton cœur est mort ici';
 
@@ -120,7 +127,7 @@ export const ligneSansService = (rang, premiere) => (premiere > 0 ? `Rien ne pou
 
 /** (§ 3.3, point 4) Le bandeau économique. */
 export const stockP = p => `P stocké ${p}`;
-export const pourrisP = p => `${N} ${p} P pourris`;
+export const pourrisP = p => (p < 1 ? 'moins de 1 P pourri' : `${N} ${p} P pourri${p > 1 ? 's' : ''}`);
 export const tresorPlein = gestes => `Trésor plein : dépense-le (${gestes.join(', ')})`;
 export const manqueP = (p, lettre) => `Manque ${p} ${lettre}`;
 /** Les gestes qui dépensent le trésor, dans l'ordre de la ligne. */
@@ -158,8 +165,8 @@ export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur
 // (marques.js), dit comme un geste réussi
 const CATEGORIES = Object.freeze(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage', 'Organes']);
 const FAITS = Object.freeze(['', 'Fourche gardée', 'chemins courts', 'cœur remplaçable', 'cœur très remplaçable', 'Azur dévorée', 'Morsure tenue', '', 'lieu presque tout révélé',
-  'gisement trouvé en explorant', 'une ronde au Calme', 'gagné sans Trancher', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
-  'organe actif toute une ronde', 'trois vocations', 'habitude acquise', 'raid paré', 'dons à une rivale', 'fusion']);
+  'gisement trouvé en explorant', '3:00 au Calme', 'gagné sans Trancher', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
+  'organe actif 3:00 de suite', 'trois vocations', 'habitude acquise', 'raid paré', 'dons à une rivale', 'fusion']);
 /** « Prédation + 1 : Morsure tenue » ; sans fait connu, la catégorie seule. */
 export const ligneMarque = (categorie, fait) => `${CATEGORIES[categorie] ?? 'Marque'} + 1${FAITS[fait] ? ` : ${FAITS[fait]}` : ''}`;
 /** Le profil de la carte de fin, par ses lignes de catégorie déjà écrites. */

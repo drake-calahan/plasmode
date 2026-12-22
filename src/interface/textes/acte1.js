@@ -129,7 +129,7 @@ export const LIGNE_SCALPEL = 'Il coupera le chemin où passe le plus.';
 export const titreScalpelPossible = tics => `Scalpel possible à ${duree(tics)}`;
 // (S1-1d, S1-05) les formes courtes du marqueur du portrait (deux lignes de 90 px)
 export const scalpelCourt = tics => `Scalpel dès ${duree(tics)}`;
-export const vigilanceCourte = (v, plafond = 6) => `Observé : ${Math.round(v)}, agit dès ${plafond + 1}`;
+export const vigilanceCourte = (v, plafond = 6) => `Vu : ${Math.round(v)}, agit dès ${plafond + 1}`;
 export const LIGNE_SCALPEL_PREVU = 'S\'il trouve un pont ou un tronc. Un second chemin te garde relié.';
 export const LIGNE_LAMPE = 'Elle brûlera le flocon marqué.';
 export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';
@@ -339,7 +339,7 @@ export const BULLES_TEXTES = gele({
 export function feuilleObservateur({ points = 0, niveau = 0, plafond = 0, annonce = null, gains = 0, part = 0, extraction = 0 } = {}) {
   return {
     vu: [`Points ${Math.round(points)} · niveau ${Math.round(niveau)} sur ${Math.round(plafond)}`, ...(annonce ? [annonce] : [])],
-    pourquoi: [`Gains prévus de la ronde : ${Math.round(gains)} points`, `Part visible ${Math.round(100 * part)} % · extraction ${virgule(extraction)} S par pouls`],
+    pourquoi: [`Points prévus à son prochain relevé, toutes les 3:00 : ${Math.round(gains)}`, `Part visible ${Math.round(100 * part)} % · extraction ${virgule(extraction)} S par pouls`],
   };
 }
 

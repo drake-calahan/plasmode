@@ -44,7 +44,7 @@ import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vites
 import { creerEnregistrement } from './enregistrement.js';
 import { creerRencontres, redite } from '../interface/rencontres.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
-import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
+import { creerLecteur, PROPRIO_MUR, VIDE, BP_STOCK_P, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
 import { masqueMurs } from '../peau/murs.js';
 import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
@@ -568,7 +568,7 @@ async function demarrer() {
     enJeu = false;
     // (lot U1e, décision 138 c) la carte de fin de Premier contact dit le choix fait sur Azur, suivi de trame en trame
     // (la dernière trame seule ne le dit plus après Dévorer : la ligne d'Azur au champ 23 est vide)
-    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, marques: ressenti.modele.marques, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue) });
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin({ ...carte, choix: suiviAzur.choix, marques: ressenti.modele.marques, profil: marquesDe(vue).profil, coeurs: coeursVivants(vue), stockP: lieuEcran !== null && lieuEcran.objectif && vue.budget ? vue.budget[BP_STOCK_P] : undefined });
   }
 
   // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière
@@ -653,7 +653,7 @@ async function demarrer() {
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, sorts: ressenti.modele.sorts };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;

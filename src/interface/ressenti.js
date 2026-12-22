@@ -9,11 +9,13 @@ import {
   EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
+  SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
+  IA_LARGEUR, IA_LIGNES,
 } from './lecteur-trame.js';
-import { tenirAttire, siteDe } from './vue-ecran.js';
+import { tenirAttire, siteDe, lieuSeparation } from './vue-ecran.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues,
-  suse, affame, tombe, siteMaturite,
+  suse, affame, tombe, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte,
 } from './textes/ressenti.js';
 
 /** Les durées, en tics : la croix d'une rupture (3 pouls), l'onde d'une Poussée (1 pouls), l'épingle usée (0,5 s). */
@@ -22,6 +24,9 @@ export const DUREE_RUPTURE = 180, DUREE_ONDE = 60, DUREE_USURE = 5;
 export const RUPTURES_MAX = 4, SILENCE_RUPTURE = 300, SANS_PROGRES = 150;
 /** « tombe dans N » : N au plus. */
 export const TOMBE_MAX = 3;
+/** Un `delie` sans `rupture` dans ces 10 tics est une séparation sans mort (lot-s1-1c.md, § 5, 2). */
+export const APPARIEMENT = 10;
+const SOUCHE_AZUR = 2;
 const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
 
 /**
@@ -29,12 +34,13 @@ const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
  * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use }), `ruptures` ({ x, y, texte }),
  * `tombes` ({ x, y, texte, soi, n }), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
- * `sites` ({ x, y, mur, texte }), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
+ * `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
 export function creerRessenti() {
-  const modele = { services: [], ruptures: [], tombes: [], coeurs: [], ondes: [], usees: [], sites: [], marques: [] };
+  const modele = { services: [], ruptures: [], tombes: [], coeurs: [], ondes: [], usees: [], sites: [], sorts: [], marques: [] };
+  const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
-  let annonces = [], dernierTic = -1, coeursAvant = [], faims = [], marques = null, pile = null;
+  let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], marques = null, pile = null;
 
   // les cœurs du joueur de la trame, dans l'ordre du champ 11
   function coeursDe(vue) {
@@ -56,9 +62,11 @@ export function creerRessenti() {
 
   function evenements(vue) {
     const E = vue.evenements, W = vue.W, t = vue.tic;
+    let delie = false;
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
+        ticRupture = t;
         modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3), t0: t });
         if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3) }); }
       } else if (type === EVENEMENTS.epingleUsee && a2 === JOUEUR && a3 >= 0) {
@@ -70,8 +78,57 @@ export function creerRessenti() {
       } else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
       else if (type === EVENEMENTS.marque && a3 === JOUEUR) modele.marques.push({ categorie: a1, fait: a2 });
       else if (type === EVENEMENTS.coeurSuccede && a3 === JOUEUR) relais(vue, a2 % W, (a2 - a2 % W) / W);
+      else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = true;
+      else if (type === EVENEMENTS.sortAnnonce && a2 === ACTES_SORT.devorer) sort(vue, a1, a3);
+    }
+    if (delie && t - ticRupture > APPARIEMENT) {
+      const i = lieuSeparation(vue);
+      if (i >= 0) {
+        modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: PASSAGE_FERME, t0: t });
+        if (!(t - (silences.get('passage') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('passage', t); annonces.push({ cle: 'rupture.passage', texte: LIGNE_PASSAGE }); }
+      }
     }
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
+  }
+  // le sort Dévorer de la rivale org, s'il vise un cœur du joueur (l'épingle du sort, champ 24)
+  function sort(vue, org, tEffet) {
+    const T = vue.intentionsAutres;
+    for (let r = 0; r < IA_LIGNES; r++) {
+      const b = r * IA_LARGEUR, x = T[b + 2], y = T[b + 3];
+      if (T[b] !== org || T[b + 1] !== GENRES_INTENTION.sort || !coeursDe(vue).some(c => c.x === x && c.y === y)) continue;
+      modele.sorts.push({ org, souche: rivales.get(org)?.souche ?? soucheDe(vue, org), x, y, tEffet });
+      return;
+    }
+  }
+  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
+  // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
+  // le joueur, fusionnée : la feuille, le carnet et la carte de fin le disent déjà
+  function finsRivales(vue, neuve) {
+    const S = vue.souches, E = vue.evenements, W = vue.W;
+    if (!S) return;
+    let mortes = 0;
+    for (let r = 0; neuve && r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR, v = rivales.get(E[b + EV_A1]);
+      if (v === undefined) continue;
+      if (E[b + EV_TYPE] === EVENEMENTS.devore) v.tue = true; else if (E[b + EV_TYPE] === EVENEMENTS.organismeMort) { v.morte = true; mortes++; }
+    }
+    for (let r = 0; r < SO_LIGNES; r++) {
+      const b = r * SO_LARGEUR, org = S[b + SO_NUMERO], e = S[b + SO_ETAT] | 0;
+      if (org === VIDE || org === JOUEUR || !(org > 0)) continue;
+      let v = rivales.get(org);
+      if (v === undefined) rivales.set(org, v = { souche: S[b + SO_SOUCHE], i: -1, tue: false, morte: false });
+      if ((e & (SO_DEVOREE | SO_FUSIONNEE)) !== 0) v.tue = true;
+      // à Premier contact, l'issue passe avant l'événement organismeMort (décision 153 b) : le reste de la voie, à 0
+      else if ((e & SO_VIVANT) === 0 || (v.souche === SOUCHE_AZUR && vue.voies && vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0))) { v.morte = true; mortes++; }
+      const i = S[b + SO_CELLULES] > 0 ? vue.proprio.indexOf(org) : -1;
+      if (i >= 0) v.i = i;
+    }
+    if (mortes > 0) for (const v of rivales.values()) {
+      if (!v.morte || v.tue || v.i < 0) continue;
+      v.tue = true;
+      modele.ruptures.push({ x: v.i % W, y: (v.i - v.i % W) / W, texte: rivaleMorte(v.souche), t0: vue.tic });
+      annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche) });
+    }
   }
   // l'onde d'une Poussée : du cœur qui pousse (champ 27) à son épingle (champ 9)
   function onde(vue, numero) {
@@ -177,8 +234,11 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.marques.length = 0; silences.clear(); coeursAvant = []; }
-      if (vue.tic !== dernierTic) evenements(vue);
+      if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
+      const neuve = vue.tic !== dernierTic;
+      if (neuve) evenements(vue);
+      finsRivales(vue, neuve);
+      while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();
       dernierTic = vue.tic;
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic);
       services(vue); tombes(vue); faim(vue); sites(vue);

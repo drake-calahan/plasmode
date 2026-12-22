@@ -13,7 +13,7 @@ import {
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
-  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
+  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
   CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_ALLELES, SO_GREFFES,
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
   PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
@@ -610,14 +610,10 @@ export function repereAzur(vue, s, depart) {
   return depart;
 }
 
-/**
- * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
- * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
- * n'y en a pas, ou sans veines ni cœur. Le travail (marques, file) est celui de lobeDe : rien de neuf après le premier
- * appel pour une maille.
- */
-export function celluleDeliee(vue) {
-  if (!vue.veines || !vue.coeurs || !vue.proprio) return -1;
+// marque les corps des cœurs du joueur (arêtes D > 0) ; rend la première marque de l'appel (les cellules reliées la portent, ou
+// une plus haute), 0 sans veines ni cœur
+function marquerRelies(vue) {
+  if (!vue.veines || !vue.coeurs || !vue.proprio) return 0;
   preparer(vue.N);
   // (les marques de cet appel restent au-dessus de g0 : pas de remise à zéro entre deux cœurs)
   if (generation[0] >= 0x3fffffff - CO_LIGNES) { marques.fill(0); generation[0] = 0; }
@@ -629,7 +625,42 @@ export function celluleDeliee(vue) {
     if (g0 === 0) g0 = g;
     n++;
   }
-  if (n === 0) return -1;
+  return n === 0 ? 0 : g0;
+}
+/**
+ * (Sprint S1, lot S1-1d, S1-03) Où un corps s'est séparé sans qu'une cellule meure : la cellule déliée qui touche une cellule
+ * reliée (voisinage de 8), un coin du pas pris par une autre souche d'abord ; sinon celluleDeliee ; −1 sans part déliée.
+ */
+export function lieuSeparation(vue) {
+  const g0 = marquerRelies(vue);
+  if (g0 === 0) return -1;
+  const W = vue.W, H = vue.H, P = vue.proprio;
+  let bord = -1;
+  for (let i = 0; i < vue.N; i++) {
+    if (P[i] !== JOUEUR || marques[i] >= g0) continue;
+    const x = i % W, y = (i - x) / W;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const u = x + dx, v = y + dy;
+      if (u < 0 || v < 0 || u >= W || v >= H) continue;
+      const j = v * W + u;
+      if (P[j] !== JOUEUR || marques[j] < g0) continue;
+      const a = P[y * W + u], b = P[v * W + x];
+      if ((a > JOUEUR && a !== PROPRIO_MUR) || (b > JOUEUR && b !== PROPRIO_MUR)) return i;
+      if (bord < 0) bord = i;
+    }
+  }
+  return bord >= 0 ? bord : celluleDeliee(vue);
+}
+
+/**
+ * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
+ * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
+ * n'y en a pas, ou sans veines ni cœur. Le travail (marques, file) est celui de lobeDe : rien de neuf après le premier
+ * appel pour une maille.
+ */
+export function celluleDeliee(vue) {
+  const g0 = marquerRelies(vue);
+  if (g0 === 0) return -1;
   const W = vue.W, P = vue.proprio, N = vue.N;
   let k = 0, sx = 0, sy = 0;
   for (let i = 0; i < N; i++) if (P[i] === JOUEUR && marques[i] < g0) { const x = i % W; k++; sx += x; sy += (i - x) / W; }

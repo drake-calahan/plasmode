@@ -80,3 +80,6 @@ export function lignesFin(lieu, cause, choix = null) {
   if (g !== null) lignes.push(g);
   return lignes;
 }
+
+/** (Sprint S1, lot S1-1d, S1-06) Le P stocké au dernier pouls (champ 49), sur ce qu'il fallait : l'écran le montrait au bandeau. */
+export const ligneStockFin = p => `P stocké ${Math.floor(p)} sur ${STOCK_CARMIN} à la fin.`;

@@ -463,7 +463,8 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
     const v = lire(p); r.trame(v);
     return modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions, sorts: r.modele.sorts }).menace;
   };
-  const m = de(F.ACTES_SORT.devorer, 301, ['appel', 'poussee', 'morsure']);
+  // (première écriture : lu au tic 301, « 0:06 » attendu ; les décomptes de l'écran arrondissent vers le bas, 0:06 est l'annonce)
+  const m = de(F.ACTES_SORT.devorer, 300, ['appel', 'poussee', 'morsure']);
   assert.deepEqual([m.genre, m.titre, m.ligne], ['sort', 'Carmin va dévorer ton cœur dans 0:06', 'Dégage-le : Poussée vers lui, Morsure sur elle.']);
   assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Tiens-le ou éloigne-le.');
   assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
