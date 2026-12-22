@@ -188,8 +188,8 @@ const lignesDe = (t, l, signe) => { let n = 1, x = 0; for (const mot of t.split(
 // la hauteur que demande un cran, ses enfants l'un sous l'autre (« en cours », posé dans le coin, à part ; .effet ne se coupe pas,
 // white-space: nowrap de la feuille de style : une ligne ; premier jet : coupé comme les autres, deux lignes pour 1 px)
 const demande = (b, e) => b.children.filter(c => c.className !== 'etat').reduce((h, c) => h + (c.className === 'effet' || c.style.whiteSpace === 'nowrap' ? 15 : c.className === 'nom' ? 18 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 18, 8.5) : 15 * lignesDe(c.textContent, parseFloat(b.style.width) / e - 18, 6.65)), 6) * e;
-// la page d'un lieu, son panneau Pouls ouvert ; image(o) : une trame (tableau de bord `o`), puis l'image qui suit
-function panneauOuvert(l, h, portraitU1, notions = REGLAGES) {
+// la page d'un lieu, son panneau Pouls ouvert, reprise au tableau de bord `debut` (un verrou déjà là : les trois rangées le disent) ; image(o) : une trame (tableau de bord `o`), puis l'image qui suit
+function panneauOuvert(l, h, portraitU1, debut = {}, notions = REGLAGES) {
   const document = creerDocument(), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }), soumis = [];
   const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c) });
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
@@ -207,15 +207,15 @@ function panneauOuvert(l, h, portraitU1, notions = REGLAGES) {
     texte: () => role(document.body, 'crans').textContent,
     panneau: () => boite(role(document.body, 'panneau-pouls')),
   };
-  p.image({}); assert.equal(controle.bouton('pouls'), true);
+  p.image(debut); assert.equal(controle.bouton('pouls'), true);
   return p.image();
 }
 const COINS = ['lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'carnetPage', 'objectif', 'menace', 'economie'];
 
 test('contre-s1-1d D1 : le panneau Pouls ouvert, ses neuf crans sont dans la fenêtre, d\'au moins 48 px, chacun tient son texte, sans se couvrir ni couvrir un bouton ou un panneau ; aux trois tailles, actes I et II, avec et sans verrou', () => {
   for (const [l, h] of TAILLES) for (const portraitU1 of [false, true]) for (const verrou of [-1, 540]) {
-    const p = panneauOuvert(l, h, portraitU1).image({ verrou }), ou = `${l} × ${h}, acte ${portraitU1 ? 'II' : 'I'}, verrou ${verrou}`, C = p.crans(), P = p.panneau();
-    assert.equal(C.length, 9, ou);
+    const p = panneauOuvert(l, h, portraitU1, { verrou }), ou = `${l} × ${h}, acte ${portraitU1 ? 'II' : 'I'}, verrou ${verrou}`, C = p.crans(), P = p.panneau();
+    assert.equal(C.length, 9, ou); assert.equal(p.texte().split('verrouillé').length - 1, verrou > 0 ? 3 : 0, `${ou} : le cas le plus long, trois verrous`);
     C.forEach((b, k) => {
       const c = boite(b), nom = `${ou} : ${b.getAttribute('data-parametre')} ${b.getAttribute('data-valeur')} ${JSON.stringify(c)}`;
       assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.l <= l && c.y + c.h <= h, `${nom} hors de la fenêtre`);
@@ -289,7 +289,7 @@ test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le pa
 
 test('contre-s1-1d D1 (vu aux captures, 823 × 707) : « en cours », dans le coin du cran tenu, ne touche pas son nom, pour les neuf crans', () => {
   for (const [l, h] of TAILLES.slice(0, 2)) for (const [k, garde] of [0.45, 0.6, 0.8].entries()) for (const verrou of [-1, 540]) {
-    const p = panneauOuvert(l, h, true).image({ cran: [1, 2, 4][k], curiosite: k, garde, verrou }), e = p.d.e;
+    const p = panneauOuvert(l, h, true, { cran: [1, 2, 4][k], curiosite: k, garde, verrou }), e = p.d.e;
     const tenus = p.crans().filter(b => b.getAttribute('data-courant') === '1'); assert.equal(tenus.length, 3);
     for (const b of tenus) {
       const nom = b.children.find(c => c.className === 'nom').textContent;

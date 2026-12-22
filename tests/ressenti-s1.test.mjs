@@ -482,6 +482,10 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');
   // (contre-s1-1d.md, m3, Y20) au tic même de l'effet, il est tombé ; au tic d'avant, il menace encore
   assert.equal(de(F.ACTES_SORT.devorer, 359, ['morsure'])?.genre, 'sort'); assert.notEqual(de(F.ACTES_SORT.devorer, 360, ['morsure'])?.genre, 'sort', 'au tic de l\'effet');
+  // le modèle lui-même le lâche à ce tic (la Menace a sa propre garde, qui cachait l'oubli)
+  const g = creerRessenti(), o = sort(300); o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
+  g.trame(lire({ ...o, evenements: [{ type: 'sortAnnonce', a1: 3, a2: F.ACTES_SORT.devorer, a3: 360 }] }));
+  g.trame(lire(sort(359))); assert.equal(g.modele.sorts.length, 1); g.trame(lire(sort(360))); assert.equal(g.modele.sorts.length, 0);
 });
 
 test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 que montrait le bandeau ; un lieu sans P n\'a pas la ligne', () => {
