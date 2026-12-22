@@ -241,6 +241,15 @@ test('S1-02, § 3.3 point 5 : la cicatrice d\'une coupe a un bord en tirets, lis
   assert.ok(t, `un bord en tirets autour de (60, 52) ; ${JSON.stringify(traits)}`);
 });
 
+test('S1-01 : les ordres soumis que la trame ne montre pas encore sont dans la scène, à leur cellule ; sans ordre, une liste vide', () => {
+  const v = lire({}), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  redimensionner(camera, 1400, 966); poserBoite(camera, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
+  assert.deepEqual([...sceneLentilles(v, {}, camera, { u1: true }).attendus], []);
+  const s = sceneLentilles(v, { attendus: [{ genre: 'appel', x: 60, y: 34 }, { genre: 'lever', x: 60, y: 40 }] }, camera, { u1: true }).attendus, p = versEcran(camera, 60.5, 34.5);
+  assert.deepEqual(s.map(o => o.genre), ['appel', 'lever']);
+  assert.ok(Math.hypot(s[0].x - p.x, s[0].y - p.y) < 0.01);
+});
+
 test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui meurt, l\'Humeur et le jeton', () => {
   const fantome = new Uint8Array(L * L);
   fantome[52 * L + 60] = 1; fantome[52 * L + 61] = 1; for (let x = 72; x < 78; x++) fantome[60 * L + x] = 1;

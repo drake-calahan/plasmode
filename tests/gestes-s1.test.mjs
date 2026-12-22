@@ -267,3 +267,20 @@ test('S1-07 : chaque message de geste et chaque refus est dans le lexique, sans 
     assert.doesNotMatch(t, /organisme|souche inconnue|jeton immobilisé|invalide|null|undefined|NaN/, t);
   }
 });
+
+test('S1-01 : l\'ordre dont l\'effet n\'arrive qu\'au tic suivant se voit à l\'image qui suit (l\'Appel, « d\'abord », lever), même en pause ; la trame du tic suivant l\'efface', () => {
+  for (const notions of [null, ACTE_I]) {
+    const b = banc({ notions });
+    assert.deepEqual(b.etat().attendus, []);
+    b.clic(SOL);
+    assert.deepEqual(b.etat().attendus, [{ genre: 'appel', x: SOL[0], y: SOL[1] }]);
+    b.trame(); assert.deepEqual(b.etat().attendus, [], 'la trame du tic suivant montre l\'épingle');
+    b.touche('Tab'); b.touche('KeyF');
+    assert.deepEqual(b.etat().attendus, [{ genre: 'dabord', x: 60, y: 40 }]);
+    b.trame(); b.touche('Delete');
+    assert.deepEqual(b.etat().attendus, [{ genre: 'lever', x: 60, y: 40 }]);
+    // la même trame relue (en pause, le tic n\'avance pas) : l\'ordre reste montré
+    b.ctl.trame(b.vue); assert.equal(b.etat().attendus.length, 1);
+    b.trame(); assert.deepEqual(b.etat().attendus, []);
+  }
+});

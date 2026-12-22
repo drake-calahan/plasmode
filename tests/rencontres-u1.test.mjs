@@ -194,6 +194,12 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   assert.ok(croix, 'la croix');
   croix.ecouteurs.get('click')[0]({});
   assert.equal(fermee, 1, 'la croix appelle fermerBulle');
+  // (S1-1d, § 3.2, S1-04) un clic sur le titre ou le texte la ferme aussi : la bulle prend le clic, il a donc un effet ; avant,
+  // il n'en avait aucun, ni sur la carte ni sur la bulle (banc gestes-s1 à Éveil : « toucher le sol » tombé sur un titre)
+  b.ecouteurs.get('click')[0]({ target: role(b, 'bulle-texte') });
+  assert.equal(fermee, 2, 'le texte aussi');
+  b.ecouteurs.get('click')[0]({ target: croix });
+  assert.equal(fermee, 2, 'le clic de la croix, qui remonte, ne ferme pas deux fois (la bulle suivante resterait)');
   R.fermer();
   hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }));
   assert.equal(R.bulle().id, 'delie');
