@@ -265,7 +265,11 @@ test('S1-1b : la notion tenir porte le nom d\'un type d\'objectif (La lampe) —
 // tenir, ni masque de descente posé). Les journaux du Scripté n'ont pas le champ : ils se rejouent au même état.
 test('S1 § 2.6 : un journal sans champ ordre se rejoue au bit près — le Scripté de Premier contact, graines 1 et 5, contre le relevé d\'avant Tenir ; la notion ouverte ne change ni les cellules ni la victoire', () => {
   const releve = readFileSync(new URL('../docs/v2/s1/releves/s1b-j2-38-contact.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
-  const ouvert = lireLieu('contact'), ferme = { ...ouvert, aides: ouvert.aides.filter(n => n !== 'tenir') };
+  // (refondu par S1-1c : le relevé a été joué avant la donnée `tresorMinJoueur` (§ 2.15), que l'état du lieu porte ; il se
+  // rejoue sous les données de son temps, et le lieu ouvert, avec la donnée, garde le tic et les cellules. Forme d'avant :
+  // « const ouvert = lireLieu('contact'), ferme = { ...ouvert, aides: ouvert.aides.filter(n => n !== 'tenir') }; »)
+  const ouvert = lireLieu('contact'), { tresorMinJoueur, ...avant } = ouvert, ferme = { ...avant, aides: ouvert.aides.filter(n => n !== 'tenir') };
+  assert.equal(tresorMinJoueur, 5);
   assert.ok(ouvert.aides.includes('tenir'), 'Premier contact ouvre Tenir (151 a)');
   for (const nom of ['eveil', 'detour', 'dedale', 'carmin']) { const d = lireLieu(nom); assert.ok(![...d.notions, ...(d.aides ?? [])].includes('tenir'), `${nom} : pas encore (151 a)`); }
   assert.ok(lireLieu('lampe').aides.includes('tenir'), 'ouverte à Premier contact, elle le reste à La lampe (J2-50)');
