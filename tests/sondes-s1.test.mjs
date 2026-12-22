@@ -203,3 +203,12 @@ test('fumée : tools/sondes/mutations-s1c.mjs (lot S1-1c) porte les mutations de
   assert.equal(noeud(['tools/sondes/mutations-s1c.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/mutations-s1c.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
 });
+
+test('fumée : tools/sondes/empreintes-s1c.mjs (lot S1-1c) rend les empreintes d\'un lieu tous les 600 tics, --sans ôte une donnée du lieu, usage refusé', () => {
+  const noeud = args => spawnSync(process.execPath, ['tools/sondes/empreintes-s1c.mjs', ...args], { cwd: racine, encoding: 'utf8' });
+  const lire = r => { assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout.trim()); };
+  const P = [racine, '--lieux', 'eveil', '--graines', '1-1', '--duree', '600'], a = lire(noeud(P)), b = lire(noeud([...P, '--sans', 'tresorMinJoueur']));
+  assert.deepEqual([a.lieu, a.graine, a.empreintes.length], ['eveil', 1, 1]);
+  assert.notEqual(a.empreintes[0], b.empreintes[0], 'la donnée est dans l\'empreinte');
+  for (const u of [[], [racine, '--autre', '1'], [racine, '--lieux']]) assert.equal(noeud(u).status, 2);
+});
