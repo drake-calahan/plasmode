@@ -318,14 +318,21 @@ export function leverTout(monde, org) {
 
 /**
  * Remplace l'épingle de numéro `n` par la cible (x, y), déjà validée : l'épingle part, son jeton est verrouillé 60 tics
- * en gardant la cible, de type tiré de la cible (typeDeCible) ; elle sera posée à la fin du verrou. @returns false si
+ * en gardant la cible, de type tiré de la cible (typeDeCible) ; elle sera posée à la fin du verrou. Le jeton d'une
+ * Morsure est son jeton immobilisé, cause remise à 0 (décision 145 a du J3, comme leverEpingle). @returns false si
  * l'épingle n'existe pas (rien ne change).
  */
 export function remplacerEpingle(monde, org, n, x, y) {
   const a = rangEpingle(org, n);
   if (a < 0) return false;
+  const morsure = org.etat.intentions[a].type === TYPE_MORSURE;
   retirerEpingle(org, a);
-  verrouiller(monde, org.etat.jetons[jetonDans(org, PRIS)], x, y, typeDeCible(monde, org, x, y));
+  // (décision 145 a du J3 : l'épingle d'une Morsure se traite comme leverEpingle — son jeton est le jeton immobilisé,
+  // cause Morsure : cause remise à 0, verrouillé 60 tics, ici en gardant la cible. Forme d'avant : le premier jeton pris,
+  // jetons[jetonDans(org, PRIS)], qui plantait sans jeton pris et verrouillait un autre jeton sinon)
+  const j = morsure ? jetonMorsure(org) : jetonDans(org, PRIS);
+  if (morsure) { const c = org.etatJ2.jetons[j]; c.cause = 0; c.fin = -1; }
+  verrouiller(monde, org.etat.jetons[j], x, y, typeDeCible(monde, org, x, y));
   recalculerAttrait(monde, org);
   return true;
 }
