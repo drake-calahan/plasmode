@@ -499,8 +499,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       poser(cleFantome, pret);
       if (pret) for (const j of ADDITION_LUE) poser(cleFantome, F[j]);
       else poser(cleFantome, Math.round((A0 ? A0[2] : 0) / 10));
-      if (fermer(cleFantome)) texte(fantomeTexte, pret ? `${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
-        : `Fantôme ${cleFantome[1]} %`);
+      // (lot V1, joueur neuf, M2) l'aperçu nomme son acte : « Morsure · + 23 − 8 … », « Épargner · Fantôme 40 % »
+      const nom = m.fantome.nom;
+      poser(cleFantome, nom);
+      const tete = nom ? `${nom} · ` : '';
+      if (fermer(cleFantome)) texte(fantomeTexte, pret ? `${tete}${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
+        : `${tete}Fantôme ${cleFantome[1]} %`);
     }
     // (lot I3, J3-95) l'annonce d'un refus
     montrer(refusLigne, !!m.refus);

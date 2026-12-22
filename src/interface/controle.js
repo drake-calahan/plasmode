@@ -564,6 +564,11 @@ export function creerControle({
     if (pioche && piocheGardee !== null) feuille = piocheGardee;
     piocheGardee = null;
     pioche = null;
+    // (lot V1, joueur neuf, M1) la merci levée (le temps repris sans choix, traiter.js : merciLeve) : la feuille Traiter se
+    // ferme, et l'aperçu de son acte avec elle ; rien n'y reste à confirmer (§ 3.5 du cahier S1 : jamais de texte périmé)
+    if (feuille !== null && feuille.genre === 'traiter' && !aMerci(feuille.org)) {
+      if (fantome !== null && fantome.type === 'traiter') annuler(); else feuille = null;
+    }
     if (v.tic === ticMerci || !ouverte('traiter')) return;
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR;
@@ -725,7 +730,8 @@ export function creerControle({
         feuille = { genre: 'traiter', org: feuille.org, leve: false, puces: [] };
         return true;
       case 'devorer': case 'epargner':
-        if (fantome || !feuille || feuille.genre !== 'traiter' || !actes.includes(nom)) return false;
+        // (lot V1, joueur neuf, M1) hors merci, rien à lancer : la logique le refuserait sans le dire (refus 14)
+        if (fantome || !vue || !feuille || feuille.genre !== 'traiter' || !actes.includes(nom) || !aMerci(feuille.org)) return false;
         lancer({ type: 'traiter', cible: feuille.org, acte: nom });
         return true;
       // (J3, lot I1, partie 5 § 3.1) la Retenue : [Cueillir], [Récolter] ou [Piller] sur la feuille d'un gisement à colonie,

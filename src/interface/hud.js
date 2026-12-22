@@ -24,7 +24,7 @@ import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, CRAN_EN_COURS, nomCuriosite, detailCuriosite, nomGarde, detailGarde,
-  verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
+  verrouReglage, nomSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
@@ -35,7 +35,7 @@ import {
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
   OB_FIN, OB_ETAPE, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
-  JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
+  JJ_LIGNES, EJ_VISE, EP_TYPE, TYPE_MORSURE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, COMMANDES, RAISONS, AF_HUMEUR,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
@@ -755,7 +755,12 @@ function bandeauDans(vue, phase, portrait, b) {
   const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
   let n = 0;
   for (let k = 0; k < j.libres; k++) jetons[n++] = 'libre';
-  for (let k = 0; k < j.pris; k++) jetons[n++] = 'pris';
+  // (lot V1, joueur neuf, m2) l'épingle d'une Morsure ne prend pas de jeton « pris » : son jeton est le jeton immobilisé
+  // (cause Morsure, intention.js, poserMorsure) qu'immobilisesDans montre déjà ; compté deux fois, il faisait passer les
+  // logements de 2 à 4
+  let morsures = 0;
+  for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && soucheMorsure(vue, r) > 0) morsures++;
+  for (let k = 0; k < j.pris - morsures; k++) jetons[n++] = 'pris';
   for (let k = 0; k < j.verrouilles; k++) jetons[n++] = 'verrou';
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
@@ -899,8 +904,20 @@ function ligneEpingle(vue, numero) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_NUMERO] === numero) return r;
   return -1;
 }
-// La cible d'une épingle posée en (x, y) : 'flocon' (classe du gisement visé), 'tache' (sa classe) ou 'sol'.
-function cibleEpingle(vue, x, y) {
+// (lot V1, joueur neuf, m1) la souche visée par l'épingle de Morsure de la ligne r du champ 9 (champ 35, même ordre :
+// l'organisme visé, puis sa souche au champ 23) ; 0 pour une autre épingle
+function soucheMorsure(vue, r) {
+  if (vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE || !vue.epinglesJetons) return 0;
+  const org = vue.epinglesJetons[r * EJ_LARGEUR + EJ_VISE], S = vue.souches;
+  let souche = org;
+  for (let k = 0; S && k < SO_LIGNES_V1; k++) { const b = k * SO_LARGEUR_V1; if (S[b + SO_NUMERO_V1] === org) souche = S[b + SO_SOUCHE_V1]; }
+  return souche;
+}
+// La cible d'une épingle de la ligne r du champ 9, posée en (x, y) : 'flocon' (classe du gisement visé), 'tache' (sa
+// classe), 'morsure' (la souche mordue, et son nom) ou 'sol'.
+function cibleEpingle(vue, x, y, r) {
+  const souche = soucheMorsure(vue, r);
+  if (souche > 0) return { cible: 'morsure', classe: souche, nom: nomSouche(souche) };
   const i = dedans(vue, x, y) ? y * vue.W + x : -1, g = gisementDe(vue, i);
   if (g >= 0) return { cible: 'flocon', classe: classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]) };
   const t = tacheDe(vue, i);
@@ -1054,7 +1071,7 @@ export function feuilleDe(vue, feuille, options = null) {
       const r = ligneEpingle(vue, feuille.numero);
       if (r < 0) return feuille.leve ? { genre: 'epingle', vu: [], pourquoi: [ETIQUETTES.annonceVerrou], decision: null } : null;
       const E = vue.epingles, b = r * EP_LARGEUR;
-      return forme(feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y]), age: vue.tic - E[b + EP_T0], leve: !!feuille.leve }));
+      return forme(feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), age: vue.tic - E[b + EP_T0], leve: !!feuille.leve }));
     }
     case 'coeur': {
       const C = vue.coeurs, b = (feuille.rang | 0) * CO_LARGEUR;
@@ -1101,6 +1118,9 @@ function trocApercu(vue, f) {
  * pas l'aperçu (code traiter, rivale, k1, x, k2), ou un refus prévu ; un Tribut, un Pacte, une Fusion ou Accepter dont
  * l'aperçu porte un refus prévu. Les autres actes : jamais (le comportement des lots I1 à I3).
  */
+// (lot V1, joueur neuf, M2) le nom de l'acte d'un aperçu : celui du bouton qui l'a ouvert, null pour les autres
+export const nomActeFantome = c => c.type === 'mordre' ? texteBouton('morsure')
+  : c.type === 'traiter' && (c.acte === 'devorer' || c.acte === 'epargner') ? texteBouton(c.acte) : null;
 export function confirmerInactif(vue, c) {
   if (!c || vue.apercuActe === undefined) return false;
   const A = vue.apercuActe;
@@ -1347,7 +1367,7 @@ export function questionDe(vue, question) {
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = E[b + EP_NUMERO];
     if (numero === VIDE) continue;
-    liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y]), age: vue.tic - E[b + EP_T0] }).vu });
+    liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), age: vue.tic - E[b + EP_T0] }).vu });
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
   // chaque choix porte son rang (1, 2…), que la surcouche écrit près de son épingle sur la carte (lentilles.js, marques)
@@ -1729,17 +1749,20 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
 }
 
 // La question gardée : les mêmes choix que questionDe, dans une liste et des objets repris ; le texte de chaque choix est
-// gardé par son rang, sa cible (code : 8 × genre + classe ; genre 0 sol, 1 flocon, 2 tache) et l'âge en secondes affiché.
-function cibleCode(vue, x, y) {
+// gardé par son rang, sa cible (code : 8 × genre + classe ; genre 0 sol, 1 flocon, 2 tache, 3 morsure dont la « classe »
+// est la souche mordue) et l'âge en secondes affiché.
+function cibleCode(vue, x, y, r) {
+  const souche = soucheMorsure(vue, r);
+  if (souche > 0) return 24 + (souche & 7);
   const i = dedans(vue, x, y) ? y * vue.W + x : -1, g = gisementDe(vue, i);
   if (g >= 0) return 8 + classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]);
   const t = tacheDe(vue, i);
   return t >= 0 ? 16 + vue.taches[t * TA_LARGEUR + TA_CLASSE] : 0;
 }
-const GENRES_CIBLE = ['sol', 'flocon', 'tache'];
+const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure'];
 // (le début de chaque choix, gardé par son rang et sa cible ; l'âge, écrit d'avance jusqu'à 20 minutes : un âge qui change
 // ne coûte que l'assemblage des deux morceaux)
-const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang)));
+const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '')));
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
@@ -1763,7 +1786,7 @@ function questionDans(vue, c) {
     let o = c.reserve[k];
     if (o === undefined) { o = { numero: 0, rang: 0, texte: '' }; c.reserve[k] = o; }
     o.numero = E[b + EP_NUMERO]; o.rang = k + 1;
-    o.texte = TEXTES_CHOIX[k](k + 1, cibleCode(vue, E[b + EP_X], E[b + EP_Y]), Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)));
+    o.texte = TEXTES_CHOIX[k](k + 1, cibleCode(vue, E[b + EP_X], E[b + EP_Y], R[k]), Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)));
     liste[k] = o;
   }
   tronquer(liste, n);
@@ -1778,7 +1801,7 @@ function signatureEpingle(vue, numero, sig) {
   const r = ligneEpingle(vue, numero);
   if (r < 0) { sig[0] = 0; return 1; }
   const E = vue.epingles, b = r * EP_LARGEUR;
-  sig[0] = 1; sig[1] = cibleCode(vue, E[b + EP_X], E[b + EP_Y]); sig[2] = Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)) | 0;
+  sig[0] = 1; sig[1] = cibleCode(vue, E[b + EP_X], E[b + EP_Y], r); sig[2] = Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)) | 0;
   return 3;
 }
 function signatureStructure(vue, numero, t, sig) {
@@ -2318,7 +2341,17 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   F[9] = m.bulle !== null ? m.bulle : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran);
+  // (lot V1, joueur neuf, m3) la légende ne passe pas sous la feuille du bas ni sous le panneau Pouls ouverts : elle monte
+  // au-dessus d'eux, de sa hauteur (sa place d'avant sans feuille)
+  if (m.legende !== null) m.legende.place = placeLegende(d.places.legende, m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null, t.placeLegende ??= { x: 0, y: 0, l: 0, h: 0 });
   return m;
+}
+// La place de la légende de lentille `q` hors du panneau `f` qui la couvrirait (feuille ou Pouls) : au-dessus de lui ; `q`
+// elle-même sans panneau ni recouvrement ; `o` repris.
+function placeLegende(q, f, o) {
+  if (f === null || !(q.x < f.x + f.l && f.x < q.x + q.l && q.y < f.y + f.h && f.y < q.y + q.h)) return q;
+  o.x = q.x; o.l = q.l; o.h = q.h; o.y = Math.min(q.y, f.y - ECART - q.h);
+  return o;
 }
 
 // (J2) Ce que le modèle gagne au J2 : les jetons immobilisés au bandeau, le marqueur de menace, les boutons de coin neufs
@@ -2339,7 +2372,8 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   if (m.pouls !== null) m.pouls.place = placePouls(d, m.pouls.rangees.length, menaces, t !== null ? (t.placePouls ??= { x: 0, y: 0, l: 0, h: 0 }) : { x: 0, y: 0, l: 0, h: 0 });
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif)
-  m.fantome = e.fantome ? { confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) } : null;
+  // (lot V1, joueur neuf, M2) l'aperçu nomme l'acte qu'il calcule : le nom de son bouton (Morsure, Dévorer, Épargner)
+  m.fantome = e.fantome ? { nom: nomActeFantome(e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) } : null;
   // (lot I3, J3-95) l'annonce du dernier refus gardé par le contrôle (raisons 29 à 31), à l'image qui suit son tic
   m.refus = e.refus ? { texte: annonceRefus(e.refus.raison) } : null;
 }

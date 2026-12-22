@@ -742,8 +742,16 @@ async function demarrer() {
           return vue.tic;
         })();
       }
-      // (J2) ni pendant une pause, ni hors du jeu (carte de titre ou de fin)
-      for (let i = 0; i < n; i++) { if (J2 && (!enJeu || seance.ticsPermis(1) === 0)) break; if (jouerTic() < 0) break; fin(); }
+      // (J2) ni pendant une pause, ni hors du jeu (carte de titre ou de fin) ; (lot V1, joueur neuf, m4) ni au-delà du tic où
+      // le contrôle met le jeu en pause (la merci : temps arrêté, feuille Dévorer / Épargner) — au banc (vitesse 0), la pause
+      // du contrôle n'arrêtait pas les tics demandés, et 18 s de merci passaient sans choix ; controle.etat().pause le dit
+      const pauseAvant = controle.etat().pause;
+      for (let i = 0; i < n; i++) {
+        if (J2 && (!enJeu || seance.ticsPermis(1) === 0)) break;
+        if (jouerTic() < 0) break;
+        fin();
+        if (!pauseAvant && controle.etat().pause) break;
+      }
       if (J2) fin();
       peau.tic(adaptateur.remplir(vue), true);
       return vue.tic;

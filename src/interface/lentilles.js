@@ -685,8 +685,11 @@ function contourStructure(t, vue, camera, c, r) {
 
 // Les fronts du contact (champ 21) : chaque composante (8-voisins) des cellules au contact qui perd ou sans perte ; son
 // étiquette se pose sur sa cellule de plus petit N (de 1 à 254 ; 255 n'écrit rien), la plus petite N d'abord, et une
-// étiquette qui en chevauche une déjà posée se cache.
-function fronts(t, vue, camera, mesurer, liste) {
+// étiquette qui en chevauche une déjà posée se cache ; (lot V1, joueur neuf, m3) de même, une qui chevauche une étiquette
+// de la scène (`eviter`, centrées : etiquettesScene — Azur, la flèche, les rangs, les nombres de Flux) ; chacune essaie
+// d'abord sa cellule, puis une ligne d'étiquette au-dessus, au-dessous, deux au-dessus, deux au-dessous, et ne se cache
+// que si les cinq places sont prises.
+function fronts(t, vue, camera, mesurer, liste, eviter = AUCUNE_PLACE) {
   const W = vue.W, H = vue.H, N = vue.N, C = vue.contact, vus = t.vus, file = t.file, cand = t.candidats, nb = t.nombres;
   const g = ++t.generation, L = camera.largeurEcran, Hh = camera.hauteurEcran;
   let nCand = 0;
@@ -716,8 +719,14 @@ function fronts(t, vue, camera, mesurer, liste) {
     centreDans(camera, x, y, t.p);
     o.cx = x; o.cy = y; o.n = nb[k]; o.texte = tombeDans(nb[k]); o.x = t.p.x; o.y = t.p.y; o.l = mesurer(o.texte); o.h = HAUTEUR_ETIQUETTE;
     if (!visibleDans(o, L, Hh)) continue;
-    let cache = false;
-    for (let q = 0; q < n && !cache; q++) cache = chevauche(o, liste[q]);
+    // sur sa cellule ; sinon (lot V1, joueur neuf, m3) une ligne au-dessus, une au-dessous, puis deux, avant de se cacher
+    let cache = true;
+    for (let essai = 0; essai < 5 && cache; essai++) {
+      o.y = t.p.y + ((essai + 1) >> 1) * (essai % 2 === 1 ? -1 : 1) * (HAUTEUR_ETIQUETTE + 2);
+      cache = !visibleDans(o, L, Hh);
+      for (let q = 0; q < n && !cache; q++) cache = chevauche(o, liste[q]);
+      for (let q = 0; q < eviter.length && !cache; q++) cache = chevauche(o, eviter[q]);
+    }
     if (!cache) n++;
   }
   return tronquer(liste, n);
@@ -749,7 +758,7 @@ function fronts(t, vue, camera, mesurer, liste) {
 // refait pas (placeEpingleRivale, appelée une fois par redessin, n'était pas encore compilée après la chauffe de la
 // mesure des allocations, et ses nombres en boîte y comptaient pour 96 octets par redessin)
 const PLACE_RIVALE = new Float64Array(2), PLACES_RIVALES = new Float64Array(24 * 8), VUES_RIVALES = new Array(24).fill(null);
-export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = largeurTexte, sortie = {}, echelle = 1 } = {}) {
+export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = largeurTexte, sortie = {}, echelle = 1, eviter = AUCUNE_PLACE } = {}) {
   const e = etat ?? {}, t = travailJ2(sortie), R = t.reserve, p = t.p, ech = camera.echelle, W = vue.W;
   t.nCotes = 0;
   tailles(t, vue.N);
@@ -782,7 +791,7 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
       }
     }
     tronquer(s.territoires, n);
-    if (complete && !etroit(camera)) fronts(t, vue, camera, mesurer, s.tombe); else tronquer(s.tombe, 0);
+    if (complete && !etroit(camera)) fronts(t, vue, camera, mesurer, s.tombe, eviter); else tronquer(s.tombe, 0);
     if (complete) {
       const f = vue.tableauBord[TB_FRAGILITE];
       if (!(f === t.fragilite.valeur)) { t.fragilite.valeur = f; t.fragilite.texte = fragiliteDe(f); }
@@ -1100,6 +1109,8 @@ export function etiquettesScene(s, liste) {
   liste.fortes = u1 ? n : 0;
   for (let k = 0; k < s.marques.length; k++) liste[n++] = s.marques[k];
   if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) liste[n++] = s.etiquettes.posees[k];
+  // (lot V1, joueur neuf, m3) les étiquettes « tombe dans N pouls » de la Solidité posées pour cette scène (dessiner)
+  if (Array.isArray(s.tombe)) for (let k = 0; k < s.tombe.length; k++) liste[n++] = s.tombe[k];
   return tronquer(liste, n);
 }
 
@@ -1191,7 +1202,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   const placer = (x, y, l) => { place.x = x; place.y = y; place.l = l; return place; };
 
   // (J2) les couches de couchesJ2, reprises d'une image à l'autre
-  const sortieJ2 = {}, optionsJ2 = { solidite: 0, mesurer, sortie: sortieJ2, echelle: 1 };
+  const sortieJ2 = {}, optionsJ2 = { solidite: 0, mesurer, sortie: sortieJ2, echelle: 1, eviter: AUCUNE_PLACE }, eviterJ2 = [];
   function dessinerJ2(c) {
     for (let k = 0; k < c.cicatrices.length; k++) {
       const o = c.cicatrices[k];
@@ -1234,6 +1245,16 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
     optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur;
     const s = scene(vue, etat, camera, optionsScene);
+    // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
+    // (lot V1, joueur neuf, m3) les étiquettes « tombe » se cachent sous les étiquettes de la scène, et la scène les porte
+    // (s.tombe) pour que les puces des premières apparitions les évitent (etiquettesScene)
+    s.tombe = AUCUNE_PLACE;
+    let couches = null;
+    if (j2) {
+      optionsJ2.solidite = j2.solidite | 0; optionsJ2.echelle = echelleToile; optionsJ2.eviter = etiquettesScene(s, eviterJ2); camera0 = camera;
+      couches = couchesJ2(vue, etat, camera, optionsJ2);
+      if (couches.solidite) s.tombe = couches.solidite.tombe;
+    }
     if (typeof avantTrace === 'function') cederAuxPuces(s, avantTrace(s));
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1313,7 +1334,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     // la lentille Flux
     if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices
-    if (j2) { optionsJ2.solidite = j2.solidite | 0; optionsJ2.echelle = echelleToile; camera0 = camera; dessinerJ2(couchesJ2(vue, etat, camera, optionsJ2)); }
+    if (couches !== null) dessinerJ2(couches);
     if (s.objectif) anneauObjectif(s.objectif);
     if (s.azur) anneauAzur(s.azur);
     return s;

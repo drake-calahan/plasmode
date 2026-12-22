@@ -233,18 +233,23 @@ export function phraseDistance(d) {
   if (!(d > 0)) return 'Une de tes cellules y touche.';
   return `Ta cellule la plus proche est à ${decimal(d)} cellule${d >= 2 ? 's' : ''}.`;
 }
-const cibleEpingle = (cible, classe) => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
-  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : 'sol');
+// (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
+// (« Morsure sur Azur ») ; elle se lisait « sol »
+const cibleEpingle = (cible, classe, nom = '') => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : 'sol');
 
 /**
  * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
  * la question), « Cible 2 : … » (hud.js le garde et n'ajoute que l'âge, qui change chaque seconde).
  */
-export const debutEpingle = (cible, classe, rang = 0) => `Cible${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe)} · âge `;
-/** La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol', classe, age (tics), leve }` → { vu, pourquoi, decision }. */
-export function feuilleEpingle({ cible = 'sol', classe = 0, age = 0, leve = false } = {}) {
+export const debutEpingle = (cible, classe, rang = 0, nom = '') => `Cible${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe, nom)} · âge `;
+/**
+ * La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol' | 'morsure', classe, nom (la rivale mordue, pour une
+ * Morsure), age (tics), leve }` → { vu, pourquoi, decision }.
+ */
+export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, leve = false } = {}) {
   return {
-    vu: `${debutEpingle(cible, classe)}${duree(age)}`,
+    vu: `${debutEpingle(cible, classe, 0, nom)}${duree(age)}`,
     pourquoi: leve ? ETIQUETTES.annonceVerrou : 'Son jeton est pris tant qu’elle tient.',
     decision: leve ? null : ETIQUETTES.lever,
   };
