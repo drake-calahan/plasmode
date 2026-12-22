@@ -433,3 +433,47 @@ test('S1 § 3.3 point 6 : un cœur repu ne se dit pas affamé, comme sa flèche 
   const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 1 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 1]] } });
   assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'affamé 1/3']]);
 });
+
+// ---------------------------------------------------------------- S1-03, les trois causes encore tues (11 sur 11) ; S1-06, la carte de fin
+
+// une trame où Azur (organisme 2) est encore là, puis une où sa dernière cellule est tombée (l'événement organismeMort suit)
+const azurVue = { j2: codeAzur(CORPS.length, 2), etrangers: [[80, 60, 2], [81, 60, 2]] };
+test('S1-03 (écart 3 de ressenti.md) : Azur sans plus une cellule meurt à l\'écran, là où était sa dernière cellule vue, et le carnet le dit au même tic ; dévorée ou seulement cachée, rien', () => {
+  const mort = [{ type: 'organismeMort', a1: 2 }], sans = j2 => ({ ...codeAzur(CORPS.length, 0), ...j2 });
+  const eteinte = sans(); eteinte.souches[1][F.SO_ETAT] = 0;
+  const r = suite({ tic: 300, ...azurVue }, { tic: 301, etrangers: [[80, 60, 2]], j2: codeAzur(CORPS.length, 1) }, { tic: 302, etrangers: [], j2: eteinte, evenements: mort });
+  assert.deepEqual(r.modele.ruptures.map(c => [c.x, c.y, c.texte]), [[80, 60, 'Azur est morte ici']]);
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Azur est morte ici : elle n\'a plus une cellule.']);
+  // une fois
+  r.trame(lire({ tic: 303, etrangers: [], j2: eteinte })); assert.equal(r.modele.ruptures.length, 1); assert.deepEqual(r.annonces(), []);
+  // à Premier contact, l'issue passe avant l'événement (153 b) : le reste de la voie, au champ 47, à 0
+  const voie = suite({ tic: 300, ...azurVue }, { tic: 301, etrangers: [], j2: eteinte, voies: [0, 0, 0, 0].map((v, k) => (k === F.VO_RESTE ? 0 : v)) });
+  assert.equal(voie.modele.ruptures.length, 1);
+  // cachée : sa ligne reste vivante ; dévorée par le joueur : la carte et le carnet le disent déjà
+  assert.equal(suite({ tic: 300, ...azurVue }, { tic: 301, etrangers: [], j2: codeAzur(CORPS.length, 40) }).modele.ruptures.length, 0);
+  assert.equal(suite({ tic: 300, ...azurVue }, { tic: 301, etrangers: [], j2: eteinte, evenements: [{ type: 'devore', a1: 2, a2: 1 }, ...mort] }).modele.ruptures.length, 0);
+});
+
+test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur ton cœur passe au panneau Menace, avec son temps et la parade ouverte dans le lieu ; épargné, rien', () => {
+  const sort = (tic, x = 52, y = 52) => ({ tic, j2: { ...codeAzur(CORPS.length, AZUR.length), intentionsAutres: [[3, F.GENRES_INTENTION.sort, x, y, 1, 360]] } });
+  const de = (acte, tic, notions, xy = [52, 52]) => {
+    const r = creerRessenti(), o = sort(300, ...xy); o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
+    r.trame(lire({ ...o, evenements: [{ type: 'sortAnnonce', a1: 3, a2: acte, a3: 360 }] }));
+    const p = sort(tic, ...xy); p.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
+    const v = lire(p); r.trame(v);
+    return modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions, sorts: r.modele.sorts }).menace;
+  };
+  const m = de(F.ACTES_SORT.devorer, 301, ['appel', 'poussee', 'morsure']);
+  assert.deepEqual([m.genre, m.titre, m.ligne], ['sort', 'Carmin va dévorer ton cœur dans 0:06', 'Dégage-le : Poussée vers lui, Morsure sur elle.']);
+  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Tiens-le ou éloigne-le.');
+  assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
+  assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40])?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
+  assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');
+});
+
+test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 que montrait le bandeau ; un lieu sans P n\'a pas la ligne', () => {
+  const fin = o => carteFinLieuModele({ rang: LIEUX_CAMPAGNE.indexOf('carmin'), cause: 'stockInsuffisant', tic: 7200, pic: 400, ...o }).lignes;
+  assert.ok(fin({ stockP: 58.4 }).includes('P stocké 58 sur 100 à la fin.'), fin({ stockP: 58.4 }).join(' | '));
+  assert.ok(!fin({}).some(l => /P stocké/.test(l)));
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{ \.\.\.carte, .*stockP: /, 'la page la passe à la carte');
+});
