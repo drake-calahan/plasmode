@@ -204,5 +204,5 @@ test('153 (a) : au panneau, le moyen de la merci ressort et l\'autre voie passe 
   const P = creerPartie(lireLieu('detour'), { graine: 1 }); avancerPartie(P, 60);
   hud.image(modeleHud({ vue: lire(P), etat: {}, camera: c, disposition: d }));
   assert.equal(o.getAttribute('data-voies'), '0'); assert.equal(role(o, 'objectif-pastilles').hidden, false);
-  for (const r of ['.hud .objectif.u1[data-voies="1"] .doux { color: inherit; }', '.hud .objectif.u1[data-voies="1"] .etapes { color: #c9c1ab; margin-top: 2px; }']) assert.ok(STYLE.includes(r), r);
+  for (const r of ['.hud .objectif.u1[data-voies="1"] [data-role="objectif-condition"] { color: inherit; }', '.hud .objectif.u1[data-voies="1"] .etapes { color: #c9c1ab; margin-top: 2px; }']) assert.ok(STYLE.includes(r), r);
 });

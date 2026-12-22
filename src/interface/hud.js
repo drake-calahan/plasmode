@@ -2433,6 +2433,8 @@ export const STYLE = `
 .hud .objectif.u1 .but { margin-top: 2px; line-height: 1.3; white-space: normal; }
 .hud .objectif.u1 .doux { margin-top: 2px; color: #c9c1ab; white-space: normal; }
 .hud .objectif.u1 .etapes { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.hud .objectif.u1[data-voies="1"] [data-role="objectif-condition"] { color: inherit; }
+.hud .objectif.u1[data-voies="1"] .etapes { color: #c9c1ab; margin-top: 2px; }
 .hud .objectif.u1 .pastilles { display: inline-flex; gap: 6px; }
 .hud .objectif.u1 .pastille { display: inline-block; box-sizing: border-box; width: calc(14px * var(--e, 1)); height: calc(14px * var(--e, 1)); border-radius: 50%; border: 2px solid #ffd27a; }
 .hud .objectif.u1 .pastille[data-faite="1"] { background: #ffd27a; }
@@ -2869,6 +2871,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (!vu) return;
     poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps); poser(obIssue, p.issue ?? '');
     const n = p.pastilles.total | 0;
+    // (lot S1-1b, vu au banc) sans pastille, l'étape est la seconde voie de Premier contact : en gris, le moyen de la merci
+    // au-dessus d'elle ressort (data-voies), et la place vide des pastilles s'en va
+    montrer(obPastilles, n > 0); attribut(objectif, 'data-voies', n === 0 && p.etape !== '' ? '1' : '0');
     if (pastilles.length !== n) {
       while (pastilles.length < n) pastilles.push(creer('span', 'pastille', null, obPastilles));
       while (pastilles.length > n) { const e = pastilles.pop(); e.remove ? e.remove() : obPastilles.removeChild(e); }
