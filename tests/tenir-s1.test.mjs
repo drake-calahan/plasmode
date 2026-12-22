@@ -20,7 +20,7 @@ import { RAISONS } from '../src/logique/commandes.js';
 import { verifierLieu } from '../src/logique/lieux/charger.js';
 import * as INTENTION from '../src/logique/intention.js';
 import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, empreintePartie, etatPartie, prendreTrame, rendreTrame, copierEtat, tailleEtat, restaurerPartie } from '../src/jeu/partie.js';
-import { TYPES_EPINGLE, RAISONS as RAISONS_TRAME, OR_ORDRE, OR_RESTE, OR_SEUIL, OR_TENUES, OR_DABORD, EP_TYPE } from '../src/logique/trame-format.js';
+import { TYPES_EPINGLE, RAISONS as RAISONS_TRAME, OR_ORDRE, OR_RESTE, OR_SEUIL, OR_TENUES, OR_DABORD, EP_TYPE, EVENEMENTS, COMMANDES } from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerScripteLieu } from '../tools/automates/scriptes.mjs';
 import { lireLieu, petiteScene, poser, oter, coeurEn } from './aides/s1.mjs';
@@ -245,6 +245,12 @@ test('S1 § 3.1 : la trame porte l\'épingle Tenir — type 6 au champ 9 et au c
   assert.deepEqual([O[L + OR_ORDRE], O[L + OR_RESTE]], [6, -1]);
   assert.ok(O[L + OR_SEUIL] > 0 && O[L + OR_TENUES] === org.tenuesEpingles[1] && org.tenuesEpingles[1] > 0, `seuil ${O[L + OR_SEUIL]}, tenues ${O[L + OR_TENUES]}`);
   rendreTrame(P, T.buffer);
+  // (écran, lot S1-1b) l'événement refus de la raison 34 porte l'organisme en a3, comme 29 à 32 (décision 106 d du J3)
+  soumettreJoueur(P, { type: 'appeler', x: 57, y: 57, ordre: 'autre' }); avancerPartie(P, 1);
+  const T2 = prendreTrame(P), E = lecteur.lire(T2.buffer).evenements, refus = [];
+  for (let b = 0; b < E.length; b += 4) if (E[b] === EVENEMENTS.refus) refus.push([E[b + 1], E[b + 2], E[b + 3]]);
+  assert.deepEqual(refus, [[COMMANDES.appeler, 34, 1]]);
+  rendreTrame(P, T2.buffer);
 });
 
 test('S1-1b : la notion tenir porte le nom d\'un type d\'objectif (La lampe) — le type n\'est pas une notion nommée, tout autre nom le reste (J3-60, point 4)', () => {
