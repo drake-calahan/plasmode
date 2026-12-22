@@ -221,6 +221,33 @@ test('rotation (S1) : service relatif, prise, usure et d\'abord — mêmes évé
   assert.ok(types.has('epingleUsee 1') && types.has('epingleUsee 2'), 'les deux organismes ont usé leur épingle de l\'enclos');
 });
 
+// Lot S1-1c (§ 2.16 et § 2.17, S1-13) : les ruptures sont dans les événements comparés ; le budget, hors de l'empreinte, se
+// compare à part.
+test('rotation (S1-1c) : scène contact (Morsure du corps 2) — mêmes ruptures et même budget du pouls dans les trois ordres de service, 90 s', () => {
+  const parties = [[1, 0], [-1, 0], [1, 1]].map(([sens, decalage]) => {
+    const p = sceneContact({ graine: 1, morsure: [0, 1], bruitLongueur: 0.15 }); p.monde.sensRotation = sens; p.monde.decalageRotation = decalage; return p;
+  });
+  // (la scène coupe le corps du joueur au milieu, une fois : une rupture au moins)
+  let ruptures = 0, pouls = 0;
+  for (let t = 1; t <= 900; t++) {
+    for (const p of parties) {
+      if (t === 300) { const a = p.orgs[0], L = p.monde.L; let y0 = 1e9, y1 = -1, x = 0, x1 = 0, xc = a.etat.coeurs[0].cellule % L;
+        for (let k = 0; k < a.n; k++) { const i = a.liste[k]; if (Math.abs(i % L - xc) > Math.abs(x1)) x1 = i % L - xc; y0 = Math.min(y0, Math.floor(i / L)); y1 = Math.max(y1, Math.floor(i / L)); }
+        x = xc + Math.trunc(x1 / 2); soumettre(p.monde, { type: 'couper', org: 1, x0: x, y0: y0 - 1, x1: x, y1: y1 + 1 }); }
+      avancer(p.monde);
+    }
+    const r = parties.map(p => JSON.stringify(p.monde.evenements.filter(e => e.type === 'rupture')));
+    assert.equal(r[1], r[0], `tic ${t}, rotation inversée`); assert.equal(r[2], r[0], `tic ${t}, rotation décalée`);
+    ruptures += JSON.parse(r[0]).length;
+    for (const p of parties) p.monde.evenements.length = 0;
+    if (t % 60 !== 0) continue;
+    const b = parties.map(p => p.orgs[0].etatJ2.budget);
+    assert.deepEqual(b[1], b[0], `tic ${t} : budget, rotation inversée`); assert.deepEqual(b[2], b[0], `tic ${t} : budget, rotation décalée`);
+    if (b[0][0] !== 0) pouls++;
+  }
+  assert.ok(ruptures >= 1 && pouls >= 5, `${ruptures} ruptures, ${pouls} pouls à revenu`);
+});
+
 test('rangerAnnonces : les événements publiés depuis e0 sont rangés par organisme croissant, ceux d\'un même organisme dans leur ordre', () => {
   const monde = creerMonde({ largeur: 8, hauteur: 8 });
   monde.evenements.push({ type: 'avant', org: 9, n: 0 });
