@@ -137,3 +137,16 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
+
+// Lot S1-1b : la mesure de la riposte (S1-15) et du siège se fait en surchargeant les données du lieu, sans les changer.
+test('S1-15 : merci-contact-v1.mjs --riposte10 et --siege surchargent les données de Premier contact et relèvent les cellules perdues par gisement ; valeurs hors bornes refusées', () => {
+  const base = ['merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'];
+  const r = lancer(...base, '--riposte10', '20', '--siege', 'breche'); assert.equal(r.code, 0, r.erreur);
+  const p = r.lignes[0];
+  assert.deepEqual([p.siege, p.riposte10], ['breche', 20], JSON.stringify(p));
+  assert.ok(Number.isInteger(p.appelsRiposte) && Number.isInteger(p.prises) && Number.isInteger(p.prisesSiege) && p.prisesSiege <= p.prises, JSON.stringify(p));
+  assert.ok(p.perdues >= p.perduesSiege && p.perduesSiege >= p.perduesGisement && p.perduesGisement >= 0 && p.perdues >= p.prises, JSON.stringify(p));
+  assert.deepEqual([r.lignes[1].medianePerdues, r.lignes[1].medianePerduesSiege, r.lignes[1].medianePerduesGisement, r.lignes[1].medianePrises], [p.perdues, p.perduesSiege, p.perduesGisement, p.prises]);
+  assert.notEqual(lancer(...base, '--riposte10', '5').code, 0);
+  assert.notEqual(lancer(...base, '--siege', 'jamais').code, 0);
+});
