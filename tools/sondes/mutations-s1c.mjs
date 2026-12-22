@@ -38,6 +38,7 @@ const MUTATIONS = [
   ['R6', 'les morts d\'avant une restauration gardées', RU, 'apresRestauration(monde, oublier); apresCopie(monde, oublier);', '', rupture],
   ['R7', 'les ruptures d\'une rivale relevées', RU, 'if (org.id !== JOUEUR) return;', '', rupture],
   ['R8', 'aucun essai à blanc', RU, 'const ESSAIS = 16;', 'const ESSAIS = 0;', tic],
+  ['R9', 'l\'essai à blanc ne passe pas par un cœur mort', RU, 'causes[c] = CAUSES_RUPTURE.coeur;', 'causes[0] = CAUSES_RUPTURE.coeur;', essai('désoptimisation', 'tests/perf-j2.test.mjs')],
   // § 2.11 et § 2.16, la faim au champ 48
   ['F1', 'la marche annoncée un pouls trop tard', TM, 't1 + (2 - k) * per', 't1 + (3 - k) * per', faim],
   ['F2', 'le pas de faim ignoré', TM, 't1 + (2 - k) * per, pas)', 't1 + (2 - k) * per, per)', faim],
@@ -51,6 +52,7 @@ const MUTATIONS = [
   ['C5', 'le budget dans l\'empreinte', 'src/logique/monde.js', "if (k !== 'budget' && !neutre(", 'if (!neutre(', budget],
   ['C6', 'une vieille sauvegarde compte tout le P pourri', 'src/logique/corps.js', 'if (sansBudget && m.K > 1)', 'if (false)', budget],
   ['C7', 'le budget calculé sans essai à blanc', BU, 'const ESSAIS = 600;', 'const ESSAIS = 0;', alloc],
+  ['C8', 'le budget fait par nombres()', 'src/logique/corps.js', 'budget: budgetNeuf(),', 'budget: nombres(9),', essai('tic seul tient son budget', 'tests/perf-j2.test.mjs')],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
