@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { verifierLieux, compterRefus, COMMANDES_ACTE2, libelleCommande, commandesAbsentes, partieEcranActe2 } from '../tools/verifier-ecran.mjs';
+import { verifierLieux, compterRefus, COMMANDES_ACTE2, libelleCommande, commandesAbsentes, partieEcranActe2, verifierFenetre } from '../tools/verifier-ecran.mjs';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
@@ -225,4 +225,19 @@ test('J3-100 (L3-4) : la politique écran de Carmin — non livré, il n\'est pa
   assert.equal(p.refus.notion, 0, 'aucun refus « notion fermée »');
   assert.equal(p.soumises.regler, p.jouees.regler, 'le réglage de la Garde, par le bouton Pouls');
   assert.equal(typeof p.manquesTypes, 'object', 'les décisions manquées, par type');
+});
+
+// (Sprint S1, lot S1-1d, critère S1-05) `--fenetre` : le banc tools/banc/fenetre-s1.mjs joué aux six lieux ; `verifierFenetre`
+// reçoit le joueur du banc (`relever(lieu)` rend ses relevés), et l'essai lui en donne de faux. Le navigateur n'est pas ouvert ici.
+const bon = (lieu, instant, taille) => ({ lieu, instant, taille, tic: 1, boutons: 7, hors: [], chevauchements: [], coupes: [] });
+const neuf = lieu => ['debut', 'milieu', 'feuille'].flatMap(i => ['1400 × 966', '823 × 707', '369 × 905'].map(t => bon(lieu, i, t)));
+test('S1-05 : verifierFenetre joue les six lieux, trois tailles et trois instants ; un bouton hors de la fenêtre, un chevauchement ou un relevé absent est un manquement', async () => {
+  const joues = [];
+  const r = await verifierFenetre({ relever: async lieu => { joues.push(lieu); return neuf(lieu); } });
+  assert.deepEqual(joues, ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']);
+  assert.deepEqual([r.releves, r.boutons, r.manquements], [54, 54 * 7, []]);
+  const faux = await verifierFenetre({ lieux: ['carmin'], relever: async lieu => {
+    const l = neuf(lieu); l[0].hors = [{ nom: 'P − 1', x: 1396, y: 10, l: 48, h: 48 }]; l[1].chevauchements = [['economie', 'carnet', 112, 46]]; return l.slice(0, 8); } });
+  assert.deepEqual(faux.manquements, ['carmin, debut, 1400 × 966 : bouton hors de la fenêtre, « P − 1 » (x 1396 à 1444)',
+    'carmin, debut, 823 × 707 : economie / carnet : 112 × 46', 'carmin : 8 relevés, 9 attendus']);
 });

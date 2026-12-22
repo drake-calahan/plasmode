@@ -212,3 +212,26 @@ test('fumée : tools/sondes/empreintes-s1c.mjs (lot S1-1c) rend les empreintes d
   assert.notEqual(a.empreintes[0], b.empreintes[0], 'la donnée est dans l\'empreinte');
   for (const u of [[], [racine, '--autre', '1'], [racine, '--lieux']]) assert.equal(noeud(u).status, 2);
 });
+
+test('fumée : tools/banc/gestes-s1.mjs (lot S1-1d) — le verdict de S1-01 et de S1-02 : un geste sans retour à l\'image qui suit, un des cinq sans effet, moins de 40 gestes ; usage refusé', async () => {
+  const { verdict, SEUILS, CINQ, LIEUX_GESTES } = await import('../tools/banc/gestes-s1.mjs');
+  assert.deepEqual([SEUILS.gestes, SEUILS.sansRetour, SEUILS.sansEffet, SEUILS.effetTics], [40, 0, 0.05, 100], 'les seuils du cahier');
+  const bon = k => ({ nom: `g${k}`, famille: CINQ[k] ?? null, retour: 0, effet: 0 }), l = Array.from({ length: 40 }, (_, k) => bon(k));
+  assert.deepEqual([verdict(l).s101, verdict(l).s102, verdict(l).joues], [true, true, 40]);
+  assert.deepEqual([verdict(l.slice(1)).s101, verdict(l.slice(1)).s102], [false, false], '39 gestes');
+  const tard = l.map((g, k) => (k === 30 ? { ...g, retour: 1 } : g)), v = verdict(tard);
+  assert.deepEqual([v.s101, v.s102, v.sansRetour], [false, true, ['g30']]);
+  const deux = l.map((g, k) => (k === 30 || k === 31 ? { ...g, effet: null } : g)); assert.equal(verdict(deux).s102, true, '2 sur 40 : 5 %');
+  const un = l.map((g, k) => (k === 0 ? { ...g, effet: null } : g)); assert.equal(verdict(un).s102, false, 'la Morsure sans effet');
+  assert.equal(verdict([...l, { nom: 'x', manque: true }]).manques.length, 1, 'un geste non joué est nommé, et non compté');
+  assert.deepEqual([...LIEUX_GESTES], ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']);
+  assert.equal(spawnSync(process.execPath, ['tools/banc/gestes-s1.mjs', '--lieux', 'nulle'], { cwd: racine, encoding: 'utf8', timeout: 60000 }).status, 2);
+});
+
+test('fumée : tools/banc/fenetre-s1.mjs (lot S1-1d) — fautesFenetre : la puce « P − 1 » à x 1396 pour 1400 est hors de la fenêtre, un bouton contre le bord y est ; deux panneaux qui se coupent se disent', async () => {
+  const { fautesFenetre, TAILLES } = await import('../tools/banc/fenetre-s1.mjs');
+  assert.deepEqual(TAILLES.map(t => [...t]), [[1400, 966], [823, 707], [369, 905]]);
+  const b = (nom, x, l) => ({ nom, x, y: 10, l, h: 48 }), r = (role, x) => ({ role, x, y: 0, l: 100, h: 50 });
+  const f = fautesFenetre({ boutons: [b('P − 1', 1396, 48), b('coin', 1352, 48)], places: [r('economie', 0), r('carnet', 60), r('menace', 300)], largeur: 1400, hauteur: 966 });
+  assert.deepEqual([f.boutons, f.hors.map(x => x.nom), f.chevauchements], [2, ['P − 1'], [['economie', 'carnet', 40, 50]]]);
+});
