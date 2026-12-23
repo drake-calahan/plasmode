@@ -26,6 +26,8 @@
 //   le dernier cran vu ou posé (`noterRetenue`, la politique écran note les crans qu'elle décide : la feuille montre ce
 //   cran après le geste) ; −1 (inconnu) avant. **Choix** du lot (au directeur) : la feuille du gisement n'est ouverte qu'au
 //   geste ; un geste manqué laisse un cran noté que l'écran ne montre pas. Les autres colonnes du champ 38 restent à −1.
+// Lot S1-1f (décision 154 a et c) : les Scriptés du Détour et de Premier contact lisent où le corps va sans Appel (champ 49, BP_SEUL) ;
+// la vue le refait de `pousse` d'observer (la ligne d'état le dit). Les autres colonnes du champ 49 restent à 0.
 // Forme d'avant : ni retenue, ni sitesOrgane, ni intentionsAutres (le Scripté de Carmin ne pouvait pas lire la vue).
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
@@ -36,10 +38,12 @@ import {
   AN_GENRE, AN_T_ANNONCE, AN_T_EFFET, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_N, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, PI_ETAT,
   PI_NOMBRE, PI_LARGEUR, RE_CRAN, RE_LARGEUR, RE_LIGNES, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT,
   SG_CARTES, SG_SCORES, SG_VERROU, SG_DRAPEAUX, SG_FERME, SG_SOIN, SG_TROISIEME, SG_LARGEUR, SG_LIGNES, IA_ORG, IA_GENRE, IA_X, IA_Y,
-  IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
+  IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, BP_SEUL, BP_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
   coderStructure, coderEtat,
 } from '../lecteur-trame.js';
 
+// (S1-1f) la colonne BP_SEUL du mot d'observer().pousse
+const POUSSE = Object.freeze({ partout: 1, odeur: 2, flocon: 3 });
 const remplir = (t, v) => { t.fill(v); return t; };
 // le rang de la classe `nom` du type t (CLASSES_STRUCTURE), 0 sans nom
 const rangClasse = (t, nom) => Math.max(0, (CLASSES_STRUCTURE[t] ?? []).indexOf(nom));
@@ -65,7 +69,7 @@ export function creerVueObservee() {
       structuresAutres: new Int32Array(SA_LIGNES * SA_LARGEUR), mercisCicatrices: new Int32Array((ME_LIGNES + CI_LIGNES) * MC_LARGEUR),
       annonces: new Int32Array(AN_LIGNES * AN_LARGEUR), pioche: new Int32Array(PI_LARGEUR), tableauBord: new Float64Array(TB_LARGEUR),
       retenue: new Float64Array(RE_LIGNES * RE_LARGEUR), sitesOrgane: new Int32Array(SG_LIGNES * SG_LARGEUR),
-      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR),
+      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR), budget: new Float32Array(BP_LARGEUR),
     };
   }
   function lire(o) {
@@ -112,6 +116,8 @@ export function creerVueObservee() {
     // champ 29 : les réglages des aperçus (lot L2, tâche 4)
     const TB = remplir(v.tableauBord, 0), rg = o.apercus?.reglages;
     if (rg) { TB[TB_CRAN] = rg.cran ?? 0; TB[TB_CURIOSITE] = rg.curiosite ?? 0; TB[TB_PHI_COEUR] = rg.phiCoeur ?? 0; }
+    // champ 49 : où le corps va sans Appel (S1-1f)
+    v.budget[BP_SEUL] = POUSSE[o.pousse] ?? 0;
     // champ 13 : le corps délié
     v.delieN = o.delie.n; v.delieX = o.delie.x;
     // champ 15 : les structures que l'écran nomme

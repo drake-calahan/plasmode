@@ -15,7 +15,7 @@ import {
   TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, PA_STATUT, PA_PROGRESSION, PA_COMMANDE, AF_REVENU, AF_ENTRETIEN,
   AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
   BI_LARGEUR, CP_LARGEUR, CP_SAT, CP_STOCK, SH_SEL, SH_HAB, OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
-  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES,
+  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES, BP_SEUL,
 } from './lecteur-trame.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
@@ -227,7 +227,9 @@ const tb = (T, k, n) => Array.from({ length: n }, (_, j) => T[k + j]);
  *   retracter }` (champ 29 ; l'aperçu de Rétracter n'est pas dans la trame : null) ;
  * - fantome : `{ statut, progression, commande, revenu, entretien, pertes, echanges, surplus, meurent, tombent, humeur }`
  *   (champ 31) ;
- * - pioche : `{ etat, nombre, cartes: [{ locus, allele }], focus, attente, progression, perte }` (champ 30).
+ * - pioche : `{ etat, nombre, cartes: [{ locus, allele }], focus, attente, progression, perte }` (champ 30) ;
+ * - pousse (décision 154 a et c) : où le corps va sans Appel, 'flocon' (le flocon touché), 'odeur', 'partout', ou null sous la
+ *   règle d'avant (champ 49, BP_SEUL ; la ligne d'état et la feuille Pouls le disent).
  */
 function champsJ2(vue, sortie) {
   const W = vue.W, N = vue.N, P = vue.proprio;
@@ -296,6 +298,7 @@ function champsJ2(vue, sortie) {
   };
   sortie.fantome = { statut: A[PA_STATUT], progression: A[PA_PROGRESSION], commande: NOMS_COMMANDES[A[PA_COMMANDE]] ?? null, revenu: F[AF_REVENU], entretien: F[AF_ENTRETIEN],
     pertes: F[AF_PERTES], echanges: F[AF_ECHANGES], surplus: F[AF_SURPLUS], meurent: F[AF_MEURENT], tombent: F[AF_TOMBENT], humeur: F[AF_HUMEUR] };
+  sortie.pousse = [null, 'partout', 'odeur', 'flocon'][vue.budget[BP_SEUL]] ?? null;
   sortie.pioche = { etat: Pi.etat, nombre: Pi.nombre, cartes: Pi.cartes.slice(0, Math.max(0, Math.min(5, Pi.nombre))).map(k => ({ locus: k.locus, allele: k.allele })),
     focus: Pi.focus, attente: Pi.attente ? { locus: Pi.attente.locus, allele: Pi.attente.allele } : null, progression: Pi.progression, perte: Pi.perte };
 }

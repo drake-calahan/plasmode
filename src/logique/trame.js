@@ -43,7 +43,7 @@ import {
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
-  EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR,
+  EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
 } from './trame-format.js';
 import { MERCI, assiegee } from './traiter.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
@@ -52,6 +52,7 @@ import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { plafondCoeur } from './coeur.js';
+import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
 import { progressionCarte } from './evolution/apercus-cartes.js';
@@ -542,6 +543,8 @@ function ecrireJ3(v, monde, org) {
   ecrireEcheances(monde, org, v.echeances);
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
+  // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
+  bp[BP_SEUL] = org !== null && choisitSaPousse(monde, org) ? 3 - porteeSeule(monde, org) : 0;
 }
 
 // Champ 48 (trame-format.js, EC_*) : la faim de chaque cœur du joueur (coeur.js, migrerCoeurs), lue de l'état ; rien n'y est

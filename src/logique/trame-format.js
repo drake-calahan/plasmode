@@ -355,9 +355,11 @@ export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_
 export const EC_GENRE = 0, EC_DEBUT = 1, EC_EFFET = 2, EC_X = 3, EC_Y = 4, EC_ETAT = 5, EC_LARGEUR = 6, EC_LIGNES = 8;
 /** Champ 49, budget du pouls (sprint S1, § 2.17 ; budget.js), à la dernière fin de pouls : revenu, entretien (négatif) et
  * surplus de S au bilan ; P stocké, la grandeur de l'objectif `stock` ; P pourri pendant ce pouls ; P en Citerne ; pouls
- * d'affilée où le trésor S est plein (≥ 90 % du plafond) ; la colonne 7 est réservée (0). */
+ * d'affilée où le trésor S est plein (≥ 90 % du plafond) ; colonne 7
+ * (décision 154 c), où le corps pousse sans ordre : 0, il explore comme avant (un lieu sans `pousseChoisie`) ; 1, partout ; 2,
+ * là où un flocon se touche ou se sent ; 3, seulement sur un flocon qu'il touche. */
 export const BP_REVENU = 0, BP_ENTRETIEN = 1, BP_SURPLUS = 2, BP_STOCK_P = 3, BP_POURRI_P = 4, BP_CITERNE_P = 5, BP_PLEIN = 6,
-  BP_LARGEUR = 8;
+  BP_SEUL = 7, BP_LARGEUR = 8;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
