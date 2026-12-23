@@ -1331,7 +1331,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.strokeStyle = COULEURS.fond; ctx.lineWidth = 6; ctx.setLineDash(PLEIN);
       ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
     }
-    ctx.strokeStyle = coupe ? COULEURS.coupe : r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = coupe ? 2.5 : 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
+    ctx.strokeStyle = coupe && r.valide ? COULEURS.coupe : r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = coupe ? 2.5 : 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
     ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
     ctx.setLineDash(PLEIN);
     // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)

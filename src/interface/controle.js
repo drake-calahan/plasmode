@@ -646,14 +646,24 @@ export function creerControle({
 
   // Une coupe tracée de (sx0, sy0) à (sx1, sy1) à l'écran : son fantôme, ou rien si elle ne croise aucune veine ni ne passe à
   // moins de rayonCoupe d'une veine (décision 91 a, J2-60 ii : l'écran suit la règle, qui coupe dans P.rayonCoupe).
-  function coupeTracee(sx0, sy0, sx1, sy1) {
+  // (décision 155 g, D6) Le tracé lit le même refus que la commande (offre.js, refusCoupe) : refusé, il ne lance rien et la ligne dit
+  // où couper ; dans le vide, elle le dit aussi. Formes d'avant : un aperçu, [Confirmer], puis « Refus : hors du territoire » ;
+  // et rien, sans un mot.
+  function coupeSous(sx0, sy0, sx1, sy1) {
     const [x0, y0] = mondeEntier(sx0, sy0), [x1, y1] = mondeEntier(sx1, sy1);
     let cible = (x0 !== x1 || y0 !== y1) ? premiereVivante(x0, y0, x1, y1) : 0;
     if (cible === 0 && (x0 !== x1 || y0 !== y1) && vue) cible = procheVivante(x0, y0, x1, y1, rayonCoupe);
+    if (cible === 0) return null;
+    return cible === JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible };
+  }
+  // le trait de la Lame est plein, ou en tirets là où la coupe serait refusée ; dans le vide, il reste plein : il n'a pas fini
+  function traitPermis(g) { const c = vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null; return c === null || refusCoupe(vue, c) === 0; }
+  function coupeTracee(sx0, sy0, sx1, sy1) {
+    const c = coupeSous(sx0, sy0, sx1, sy1), raison = c === null ? RAISONS.invalide : refusCoupe(vue, c);
     lame = false;
-    if (cible === 0) return;
+    if (raison !== 0) { if (vue) refuserIci(COMMANDES.couper, raison); return; }
     feuille = null;
-    lancer(cible === JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible });
+    lancer(c);
   }
 
   function recevoirJ2(g) {
@@ -708,7 +718,7 @@ export function creerControle({
         ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, genre: 'lame', valide: false };
         return true;
       case 'coupe:bouge':
-        if (!consommeCoupe) ruban = { x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', valide: true };
+        if (!consommeCoupe) ruban = { x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', valide: traitPermis(g) };
         return true;
       case 'coupe:fin':
         if (!consommeCoupe) coupeTracee(g.x0, g.y0, g.x, g.y); else if (pioche) dire('piocheDabord');
