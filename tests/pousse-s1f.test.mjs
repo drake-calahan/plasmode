@@ -68,3 +68,26 @@ test('154 l : une partie sauvée sous la règle la garde ; la partie relue est l
   assert.equal(bras(P, 600), 0); assert.equal(bras(Q, 600), 0);
   assert.equal(empreintePartie(Q), empreintePartie(P));
 });
+
+// (corrections après la contre-épreuve de S1-1f, m5 : sa mutation K6b survivait)
+test('154 a, c : sous la règle, une cellule du joueur dont aucune voisine n\'est libre dit qu\'elle n\'a pas de direction (bdir 8) dès sa note, sans garder la dernière : l\'aperçu d\'un autre cran ne la compte pas', () => {
+  const P = creerPartie(lire('lampe'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1];
+  soumettreJoueur(P, { type: 'appeler', x: M.L >> 1, y: M.H >> 1 });
+  // une cellule entourée avant ce tic (voisines nées plus tôt, ou murs) et notée à ce tic (tous les 4 tics de son âge)
+  const aEu = new Set(); let jugees = 0;
+  for (let t = 0; t < 900; t++) {
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (M.bdir[i] <= 7 && M.front[i] !== 0) aEu.add(i); }
+    if (avancerPartie(P, 1) === 0) break;
+    const T = M.tic - 1;
+    for (let a = 0; a < org.n; a++) {
+      const i = org.liste[a];
+      if (((T - M.ne[i]) & 3) !== 0 || M.ne[i] >= T) continue;
+      let close = true;
+      for (let d = 0; d < 8 && close; d++) { const j = i + M.voisin[d]; close = M.mur[j] !== 0 || (M.proprio[j] !== 0 && M.ne[j] < T); }
+      if (!close) continue;
+      if (aEu.has(i)) jugees++;
+      assert.deepEqual([M.front[i], M.bdir[i]], [0, 8], `tic ${T}, cellule ${i % M.L}, ${i / M.L | 0}`);
+    }
+  }
+  assert.ok(jugees > 20, `${jugees} notes de cellules entourées qui avaient eu une direction`);
+});

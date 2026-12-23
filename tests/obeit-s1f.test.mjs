@@ -18,10 +18,11 @@ import { soumettre } from '../src/logique/monde.js';
 import { verifierLieu } from '../src/logique/lieux/charger.js';
 import { RAISONS } from '../src/logique/commandes.js';
 import { EVENEMENTS, RAISONS as RAISONS_TRAME } from '../src/logique/trame-format.js';
-import { CAUSE_MORSURE, IMMOBILISE, LIBRE, PRIS, VERROUILLE } from '../src/logique/intention.js';
+import { CAUSE_MORSURE, entretenirMorsures, IMMOBILISE, LIBRE, PRIS, VERROUILLE } from '../src/logique/intention.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
 import { creerAlea } from '../src/logique/alea.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
-import { lireLieu } from './aides/s1.mjs';
+import { coeurEn, lireLieu, petiteScene, poser } from './aides/s1.mjs';
 
 const evenementsDe = (M, type) => M.evenements.filter(e => e.type === type);
 /** Avance d'un tic à la fois et rend les événements de type `types` ([tic, type, …]). */
@@ -117,6 +118,38 @@ test('154 e : à Premier contact, une Morsure au contact d\'Azur note ses morts,
     for (const e of M.organismes[2].etat.intentions) assert.equal('vu' in e, false);
   } });
   assert.ok(vues > 0, 'le joueur mord'); assert.ok(mortes > 0, 'ses Morsures tuent');
+});
+
+// (corrections après la contre-épreuve de S1-1f, m5 : ses mutations K8 et K11 survivaient ; la partie de l'essai précédent
+// n'a aucune Morsure d'Azur, sa dernière assertion ne juge rien)
+test('154 e : une Morsure dont la cible n\'a aucun chemin (un mur la sépare du corps) s\'use elle aussi, à la fin du premier pouls où 300 tics ont passé', () => {
+  const { monde, org } = petiteScene({ L: 40, H: 30, murs: Array.from({ length: 30 }, (_, y) => [16, y]) }), b = creerCorps(monde, { nom: 'azur' });
+  monde.etat.acte = 1; monde.etatJ2.lieu.service = 'relatif'; monde.etatJ2.lieu.usureMorsure = 300;
+  poser(monde, org, [[10, 15], [11, 15], [12, 15]]); coeurEn(monde, org, 10, 15);
+  for (const x of [20, 21, 22]) assert.ok(naitre(monde, b, 15 * monde.L + x, 1)); coeurEn(monde, b, 22, 15);
+  org.revele[15 * monde.L + 20] = 1; monde.tic = 5;
+  monde.executeurs.mordre(monde, { type: 'mordre', org: 1, cible: 2, x: 20, y: 15 });
+  assert.equal(org.etat.intentions.length, 1, 'posée');
+  const vus = [];
+  for (let t = 59; t < 600; t += 60) { monde.tic = t; entretenirMorsures(monde); vus.push([t, org.etat.intentions.length]); }
+  assert.deepEqual(vus.slice(0, 7), [[59, 1], [119, 1], [179, 1], [239, 1], [299, 1], [359, 0], [419, 0]]);
+  assert.ok(org.couloir.every(v => v === 0), 'aucun couloir'); assert.ok(etats(org).every(e => e === LIBRE));
+  assert.equal(evenementsDe(monde, 'morsureUsee').length, 1);
+});
+
+test('154 e : une Morsure qu\'Azur pose sur le joueur ne porte aucun compteur et ne s\'use pas : elle tient encore 720 tics après', () => {
+  const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), A = M.organismes[2], org = M.organismes[1];
+  // (dès le premier tic : ensuite Azur tient toujours ses deux jetons)
+  avancerPartie(P, 1);
+  // une cellule du joueur contre son cœur, révélée d'office à Azur
+  const c = org.etat.coeurs[0].cellule + 1; assert.equal(M.proprio[c], 1); A.revele[c] = 1;
+  M.executeurs.mordre(M, { type: 'mordre', org: 2, cible: 1, x: c % M.L, y: c / M.L | 0 });
+  const e = A.etat.intentions.find(i => i.type === 5);
+  assert.ok(e, 'Azur mord');
+  assert.deepEqual(Object.keys(e).sort(), ['cible', 'n', 't0', 'type', 'x', 'y'], 'la forme d\'avant la décision 154');
+  avancerPartie(P, 720);
+  assert.ok(A.etat.intentions.includes(e), 'elle tient encore'); assert.equal(M.proprio[c], 1);
+  assert.deepEqual(evenementsDe(M, 'morsureUsee'), []);
 });
 
 test('154 f : un Appel sur une cellule que le corps couvre est refusé « déjà là » (35), sans jeton, sans épingle, sans numéro ; de même un remplacement ; sans la donnée pousseChoisie, l\'Appel est atteint au même tic (la règle d\'avant)', () => {
