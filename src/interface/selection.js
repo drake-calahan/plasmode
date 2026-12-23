@@ -384,6 +384,12 @@ export function surCorps(vue, x, y, rayon) {
 }
 
 /**
+ * La feuille de genre `genre` est-elle celle d'une rivale : elle, une de ses structures, une de ses épingles ? (décision 154 f :
+ * ouverte par un toucher à côté, elle offre l'Appel à cet endroit)
+ */
+export function feuilleDAutrui(genre) { return genre === 'rivale' || genre === 'structureAutre' || genre === 'epingleRivale'; }
+
+/**
  * Deux candidats désignent-ils la même cible ? (même genre, même numéro ; un cœur par son rang ; une structure par son
  * numéro et son type t quand les deux le portent : la logique numérote les structures par type)
  */

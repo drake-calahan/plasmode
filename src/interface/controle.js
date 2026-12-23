@@ -38,7 +38,7 @@ import {
   versMonde, versEcran, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
-import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
+import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { jetonsVus, celluleAzur, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
@@ -140,7 +140,7 @@ export function creerControle({
   // dernier point survolé, le dernier toucher qui a ouvert une feuille d'épingle (deux touchers : « d'abord »), la Morsure
   // qui attend le jeton d'une épingle levée ({ cible, x, y, tic }), l'anneau et le mot « Azur » de la toile, et le tic de la
   // dernière commande soumise de chaque type (un refus sans organisme n'est annoncé que s'il répond à elle)
-  let message = null, epingleChoisie = 0, survole = null, dernierToucher = null, morsureDue = null, azurToile = null;
+  let message = null, epingleChoisie = 0, survole = null, dernierToucher = null, solTouche = null, morsureDue = null, azurToile = null;
   const soumisesAu = new Map();
   // (S1-1d, S1-01) les ordres soumis que la trame ne montre pas encore ({ genre: 'appel' | 'dabord' | 'lever', x, y }) : la toile
   // les dessine à l'image qui suit (leur effet n'arrive qu'au tic suivant, et en pause il attend la reprise)
@@ -334,6 +334,7 @@ export function creerControle({
   function lancer(commande) { fantome = commande; lancerFantome(commande); }
 
   function ouvrirFeuille(c, puces) {
+    solTouche = null;
     feuille = { genre: c.genre, ...identite(c), rang: c.rang, x: c.x, y: c.y, leve: false, puces: puces.map(puceDe) };
     garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille());
   }
@@ -453,11 +454,14 @@ export function creerControle({
     if (j2 && appelSurCorps(sel)) { toucherSol(w, camera.echelle); return; }
     if (!ouvrirSous(sx, sy, w, sel)) toucherSol(w, camera.echelle);
   }
-  // (décision 154 f) la feuille d'une rivale garde l'endroit touché : [Appel] y va, offert (hud.js) et joué tant que la cellule est libre
-  function garderSol(c, w) {
-    const x = Math.floor(w.x), y = Math.floor(w.y);
-    if (c.genre === 'rivale') feuille.sol = { x, y };
+  // (décision 154 f) la feuille d'une rivale, d'une de ses structures ou de ses épingles garde l'endroit touché, et la cible
+  // qu'aurait eue un Appel touché là (le flocon à l'aimant près, sinon la cellule) : [Appel] l'envoie, offert (hud.js) et joué
+  // tant que la cellule touchée est libre
+  function garderSol(w, echelle) {
+    solTouche = { x: Math.floor(w.x), y: Math.floor(w.y), cible: cibleAppel(vue, w.x, w.y, echelle, aimant()) };
+    poserSol();
   }
+  function poserSol() { if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche; }
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat.
   function ouvrirSous(sx, sy, w, sel) {
     if (loupeOuverte(sel, camera.echelle)) {
@@ -468,7 +472,7 @@ export function creerControle({
     }
     if (sel.candidats.length > 0) {
       const c = sel.candidats[0];
-      ouvrirFeuille(c, sel.candidats.slice(0, PUCES)); garderSol(c, w);
+      ouvrirFeuille(c, sel.candidats.slice(0, PUCES)); garderSol(w, camera.echelle);
       dernierToucher = c.genre === 'epingle' ? { numero: c.numero, x: sx, y: sy, t: instant } : null;   // (S1-1d) deux touchers : d'abord
       return true;
     }
@@ -485,7 +489,7 @@ export function creerControle({
       const w = versMonde(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
       const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle });
-      if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(choisi, w); }
+      if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(w, echelle); }
       else toucherSol(w, echelle);
       return;
     }
@@ -945,6 +949,7 @@ export function creerControle({
         const c = trouver(p);
         if (!c) return false;
         feuille = { genre: c.genre, ...identite(c), rang: c.rang, x: c.x, y: c.y, leve: false, puces };
+        poserSol();
         return true;
       }
       case 'remplacer': {
@@ -1044,13 +1049,13 @@ export function creerControle({
       }
       // (décision 82 f du J3, tâche I1b) [Appel] sur la feuille d'un gisement à colonie : l'Appel « gisement » sur son centre
       // (champ 7), ou la question sans jeton libre ; la feuille se ferme
-      // (décision 154 f) sur la feuille d'une rivale ouverte à côté d'elle, l'Appel à l'endroit touché, tant qu'il est libre
+      // (décision 154 f) sur une feuille d'Azur ouverte à côté d'elle, l'Appel à l'endroit touché, tant qu'il est libre
       case 'appel': {
-        if (!fantome && vue && feuille && feuille.genre === 'rivale') {
+        if (!fantome && vue && feuille && feuilleDAutrui(feuille.genre)) {
           const s = feuille.sol;
-          if (!s || proprioSous(s.x, s.y) !== PROPRIO_LIBRE) return false;
+          if (!s || !s.cible || proprioSous(s.x, s.y) !== PROPRIO_LIBRE) return false;
           feuille = null;
-          appel({ x: s.x, y: s.y, typeAppel: 'etendue' });
+          appel(s.cible);
           return true;
         }
         if (fantome || !vue || !feuille || feuille.genre !== 'gisement') return false;

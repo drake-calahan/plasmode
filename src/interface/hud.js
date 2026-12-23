@@ -1276,6 +1276,13 @@ function motsDeCellule(vue, x, y, l) {
 const NOMS_ACTES_FANTOME = { mordre: 'morsure', pousser: 'poussee', rendre: 'retracter', couper: 'trancher' };
 export const nomActeFantome = c => NOMS_ACTES_FANTOME[c.type] !== undefined ? texteBouton(NOMS_ACTES_FANTOME[c.type])
   : c.type === 'traiter' && (c.acte === 'devorer' || c.acte === 'epargner') ? texteBouton(c.acte) : null;
+// (décision 154 f) la feuille d'une rivale, d'une de ses structures ou de ses épingles, ouverte par un toucher à côté d'elle
+// (controle.js, garderSol), offre l'Appel à l'endroit touché tant qu'il est libre
+function appelIci(vue, feuille, notions) {
+  const s = feuille.sol;
+  return s !== undefined && s.cible !== null && notions.includes('appel') && vue.proprio[s.y * vue.W + s.x] === PROPRIO_LIBRE;
+}
+
 /**
  * (Sprint S1, lot S1-1d, § 3.3 point 5) Ce que dit l'aperçu `c`, lu aux champs 22, 30 et 31 : son acte et les quatre termes nommés,
  * puis, à la ligne, qui meurt (par propriétaire), ce qui tombe, l'Humeur et le jeton ; « Morsure · Fantôme 40 % » tant qu'il se
@@ -1395,8 +1402,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
       if (ouverte('morsure')) decisions.push(decision('morsure'));
       if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
-      // (décision 154 f) ouverte par un toucher à côté d'elle (controle.js, garderSol) : l'Appel à cet endroit, tant qu'il est libre
-      if (feuille.sol && ouverte('appel') && vue.proprio[feuille.sol.y * vue.W + feuille.sol.x] === PROPRIO_LIBRE) decisions.push(decision('appel'));
+      if (appelIci(vue, feuille, notions)) decisions.push(decision('appel'));
       // (lot I4, § 2.3) à l'acte II (le champ 39 porte la rivale) : Humeur, Pacte, Front commun, besoins ; les actes
       // d'échange selon les notions ouvertes
       const rel = relationsDe(vue, feuille.org);
@@ -1440,17 +1446,20 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const l = structureAutreDe(vue, feuille.org, feuille.numero);
       if (!l) return null;
       const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;
-      return avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), ouverte('coupe') ? [decision('trancher')] : []);
+      const decisions = ouverte('coupe') ? [decision('trancher')] : [];
+      if (appelIci(vue, feuille, notions)) decisions.push(decision('appel'));
+      return avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), decisions);
     }
     case 'epingleRivale': {
       const e = epinglesRivales(vue), l = feuille.rang < e.n ? e.lignes[feuille.rang] : null;
       if (!l || l.org !== feuille.org) return null;
+      const ici = appelIci(vue, feuille, notions) ? [decision('appel')] : [];
       // (lot I4, § 2.3) l'épingle avec proposition (genre 11) : la proposition du champ 39 ; [Accepter] dans sa fenêtre
       if (l.genre === GENRE_PROPOSITION) {
         const r = feuilleRivale(vue, l.org), rel = relationsDe(vue, l.org), propose = rel !== null ? rel.propose : null;
-        if (r) return enU1(avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter')] : []));
+        if (r) return enU1(avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter'), ...ici] : ici));
       }
-      return avec(feuilleEpingleRivale({ souche: feuilleRivale(vue, l.org)?.souche ?? l.org, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte }), []);
+      return avec(feuilleEpingleRivale({ souche: feuilleRivale(vue, l.org)?.souche ?? l.org, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte }), ici);
     }
     case 'traiter': {
       const r = feuilleRivale(vue, feuille.org), m = merciDeToi(vue, feuille.org);

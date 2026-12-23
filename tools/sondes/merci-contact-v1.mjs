@@ -10,6 +10,7 @@
 //   inerte      : aucune commande (S1-11, docs/v2/s1/SPEC.md § 4.9 : zéro merci sans jouer).
 // Elle relève, après chaque tic, dans l'état de la logique (lecture seule, la politique n'en voit rien) :
 //   merci, ticMerci : un cœur d'Azur passé à la merci du joueur, et le tic où il y passe (fin de la ligne − 180) ;
+//   usureMorsure    : la donnée du lieu (null : une Morsure ne s'use pas) ;
 //   siege           : la donnée `siege` de l'objectif (« breche » sans donnée ; S1, § 2.9) ; riposte10 : celle du lieu ou null ;
 //   voie            : « siege » si à ce tic le siège compte les pas (siegeOuvert de traiter.js : la brèche coupée,
 //                     etatJ2.brecheC, ou le siège sans brèche) et Azur est assiégée (assiegee de
@@ -25,7 +26,8 @@
 //   picAzur, cellulesAzur : le pic des cellules d'Azur et leur nombre à la fin ; l'issue ; les commandes soumises.
 // Une ligne JSON par partie, puis un résumé par joueur (parties, mercis, gagnées, tics de la merci).
 //   node tools/sondes/merci-contact-v1.mjs [--graines 1-10] [--joueurs ecran,naif,naifContact] [--profil paysage] [--json]
-//     [--siege breche|sansBreche] [--riposte10 n] : ces données au lieu de celles du fichier (n : le facteur en dixièmes)
+//     [--siege breche|sansBreche] [--riposte10 n] [--usureMorsure n|sans] : ces données au lieu de celles du fichier (n : le
+//     facteur en dixièmes ; les tics d'usure d'une Morsure, « sans » : elle ne s'use pas, la règle d'avant le lot S1-1f)
 // Sous charge : les durées ne sont pas des mesures de coût.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -44,13 +46,14 @@ const azurDe = m => m.organismes.find((o, q) => q >= 2 && o && o.etatJ2 && o.eta
 const nonVide = (m, g) => g !== 0 && m.etat.gisements[g].reste > 0;
 
 /** Une partie de Premier contact à la graine `graine`, jouée par `joueur` ; voir l'en-tête. */
-export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', duree = null, siege = null, riposte10 = null } = {}) {
+export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', duree = null, siege = null, riposte10 = null, usureMorsure = null } = {}) {
   if (!JOUEURS.includes(joueur)) throw new RangeError(`merci-contact-v1 : joueur « ${joueur} » (${JOUEURS.join(', ')})`);
   const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/contact.json', import.meta.url), 'utf8'));
   if (siege !== null) lieu.objectif.siege = siege;
   if (riposte10 !== null) lieu.riposte10 = riposte10;
+  if (usureMorsure === 'sans') delete lieu.usureMorsure; else if (usureMorsure !== null) lieu.usureMorsure = usureMorsure;
   verifierLieu(lieu);
-  const r = { siege: lieu.objectif.siege ?? 'breche', riposte10: lieu.riposte10 ?? null, merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null,
+  const r = { siege: lieu.objectif.siege ?? 'breche', riposte10: lieu.riposte10 ?? null, usureMorsure: lieu.usureMorsure ?? null, merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null,
     perdues: 0, perduesSiege: 0, perduesGisement: 0, prises: 0, prisesSiege: 0, appelsRiposte: 0, tenirPosees: 0 };
   let avant = null, assiegeeAvant = false; const vues = new Set(), tenues = new Set();
   const suivre = P => {
@@ -120,9 +123,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const opt = (nom, def) => { const k = args.indexOf(nom); return k >= 0 ? args[k + 1] : def; };
   const G = graines(opt('--graines', '1-10')), J = opt('--joueurs', JOUEURS.join(',')).split(','), profil = opt('--profil', 'paysage');
   const siege = opt('--siege', null), riposte10 = opt('--riposte10', null) === null ? null : Number(opt('--riposte10', null));
+  const uM = opt('--usureMorsure', null), usureMorsure = uM === null || uM === 'sans' ? uM : Number(uM);
   const lignes = [];
   for (const joueur of J) for (const g of G) {
-    const l = mesurerMerci(g, { joueur, profil, siege, riposte10 });
+    const l = mesurerMerci(g, { joueur, profil, siege, riposte10, usureMorsure });
     lignes.push(l);
     console.log(json ? JSON.stringify(l) : `${joueur} graine ${g} : ${l.issue.etat} (${l.issue.cause}, tic ${l.issue.tic}) ; merci ${l.merci ? `au tic ${l.ticMerci} (${l.voie})` : 'jamais'} ; compte max ${l.compteMax}/6 ; brèche ${l.ticBreche ?? '—'} ; assiégée ${l.ticAssiegee ?? '—'} ; contact ${l.contactAzur ?? '—'} ; Azur ${l.cellulesAzur}/${l.picAzur} ; ${JSON.stringify(l.soumises)}`);
   }

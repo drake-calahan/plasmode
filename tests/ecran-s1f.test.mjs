@@ -191,7 +191,7 @@ test('154 f : près d\'un filament d\'Azur, tout clic répond ; sa feuille offre
 // (corrections après la contre-épreuve de S1-1f, m2 : [Appel] sur la feuille d'Azur partait toujours « étendue » à la cellule
 // touchée, même sur un flocon ou à 14 px de lui ; les feuilles d'une structure et d'une épingle d'Azur ne l'offraient pas)
 test('154 f : près d\'Azur, [Appel] envoie ce que le même toucher enverrait sans elle (le flocon sous le doigt ou à l\'aimant près, sinon la cellule) ; la feuille d\'une structure ou d\'une épingle d\'Azur l\'offre aussi, et changer de puce le garde', () => {
-  const G = [{ numero: 0, x: 78, y: 57, reste: 200, resteInitial: 200 }], j2 = { ...codeAzur(CORPS.length, AZUR.length),
+  const G = [{ numero: 0, x: 78, y: 58, reste: 200, resteInitial: 200 }], j2 = { ...codeAzur(CORPS.length, AZUR.length),
     structuresAutres: [[2, 93, F.coderStructure(F.TYPES_STRUCTURE.pont, 0), 74, 60, F.coderEtat(false, 6), 0, 1000, 0, 5]], intentionsAutres: [[2, 2, 83, 62, 0, -1]] };
   const vus = {}, types = {};
   for (const genre of ['doigt', 'souris']) for (let y = 54; y <= 64; y++) for (let x = 69; x <= 87; x++) {
