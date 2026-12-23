@@ -15,9 +15,10 @@ import { creerHud, modeleHud, disposition, panneauPouls } from '../src/interface
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
+import { selectionner, TETE_EPINGLE, SOMMET_EPINGLE } from '../src/interface/selection.js';
 import * as T from '../src/interface/textes/ressenti.js';
 import * as T1 from '../src/interface/textes/acte1.js';
-import { relever, decrireManques } from './aides/lexique.mjs';
+import { relever } from './aides/lexique.mjs';
 import { creerDocument } from './aides/dom.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
@@ -41,7 +42,7 @@ test('154 c : sans Appel, une ligne d\'état dit ce que fait le corps — il att
   // une Morsure seule n'envoie pas le corps
   const m = new Array(F.OR_LARGEUR).fill(-1); m[0] = 5;
   assert.equal(modele({ epingles: EPINGLES, s1: { ...seul(3).s1, ordres: [m] } }).etatCorps?.texte, ATTEND);
-  for (const t of Object.values(T.ETATS_CORPS)) assert.deepEqual(relever(t), [], decrireManques(t));
+  for (const t of Object.values(T.ETATS_CORPS)) assert.deepEqual(relever(t), [], t);
 });
 
 test('154 c : la ligne tient dans la place des états — le panneau Économie au paysage, la place des refus au portrait —, jamais en carte', () => {
@@ -77,13 +78,15 @@ function chemins(o, etat = { feuille: null, lentille: 0, ruban: null }) {
   const l = []; for (const a of toile.getContext('2d').appels) { if (a[0] === 'beginPath') l.push([]); else if (['arc', 'lineTo', 'moveTo'].includes(a[0])) l.at(-1)?.push(a); }
   return { l, c };
 }
-const cercle = (a, q) => a[0] === 'arc' && Math.abs(a[1] - q.x) < 1 && Math.abs(a[2] - q.y) < 1 && Math.abs(Math.abs(a[5] - a[4]) - 2 * Math.PI) < 1e-6;
+// (le voile du disque Z d'une épingle Tenir, bien plus large, n'est pas un signe posé sur la cible : au plus 20 px ici)
+const cercle = (a, q) => a[3] <= 20 && a[0] === 'arc' && Math.abs(a[1] - q.x) < 1 && Math.abs(a[2] - q.y) < 1 && Math.abs(Math.abs(a[5] - a[4]) - 2 * Math.PI) < 1e-6;
 
 test('154 d : un Appel n\'est jamais un disque posé sur sa cible, comme un flocon : c\'est une épingle, sa tête au-dessus et sa pointe sur la cible — posé, au sol, sur un flocon ou en attente de son tic', () => {
   const pointe = (o, etat) => {
     const { l, c } = chemins({ gisements: [], ...o }, etat), q = versEcran(c, 60.5, 40.5);
     assert.ok(!l.some(p => p.some(a => cercle(a, q))), 'aucun cercle centré sur la cible');
-    const p = l.find(x => x.some(a => a[0] === 'arc' && Math.abs(a[1] - q.x) < 1 && a[2] < q.y - 6) && x.some(a => a[0] === 'lineTo' && Math.abs(a[1] - q.x) < 1 && Math.abs(a[2] - q.y) < 1));
+    // (la pointe est un sommet du chemin, départ ou arrivée ; première écriture : « a[0] === 'lineTo' » seul)
+    const p = l.find(x => x.some(a => a[0] === 'arc' && Math.abs(a[1] - q.x) < 1 && a[2] < q.y - 6) && x.some(a => (a[0] === 'lineTo' || a[0] === 'moveTo') && Math.abs(a[1] - q.x) < 1 && Math.abs(a[2] - q.y) < 1));
     assert.ok(p, 'une tête au-dessus, une pointe sur la cible');
   };
   for (const type of ['etendue', 'gisement', 'tenir']) pointe({ epingles: [{ ...EPINGLES[0], type }] });
@@ -157,4 +160,14 @@ test('n2 (contre-s1-1d-b.md, Z1 et Z12) : le cran déjà tenu, recliqué, est un
   b.trame(tableau(b.vue.tic + 301));   // la commande jouée : le même cran, verrouillé 300 tics
   assert.equal(b.ctl.bouton('cran', 'cran', 4), false); assert.equal(b.soumis.length, 1, 'rien que la règle refuserait');
   assert.match(b.ligne() ?? '', /^Réglage verrouillé/);
+});
+
+test('154 d : un toucher sur la tête de l\'épingle la choisit ; une épingle dont la cible est sous le doigt passe avant', () => {
+  const vue = lire({ epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 4, x: 60, y: 38, t0: 120 }] });
+  const e = 6.5, a = 8, tete = n => selectionner(vue, 60.5, (n === 3 ? 40.5 : 38.5) - TETE_EPINGLE / e, e, a).candidats.filter(c => c.genre === 'epingle').map(c => c.numero);
+  assert.equal(tete(4)[0], 4, 'la tête de l\'épingle 4, loin de toute cible');
+  // la tête de l'épingle 3 touche la cible de l'épingle 4 : la cible la plus proche du doigt gagne
+  assert.deepEqual(tete(3), [4, 3]);
+  const seule = lire({ epingles: EPINGLES }), touche = dy => selectionner(seule, 60.5, 40.5 - dy / e, e, 0).candidats.some(c => c.genre === 'epingle');
+  assert.equal(touche(SOMMET_EPINGLE - 1), true, 'le sommet de la tête'); assert.equal(touche(SOMMET_EPINGLE + 3), false, 'au-dessus d\'elle, rien');
 });

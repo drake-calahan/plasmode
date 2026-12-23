@@ -60,8 +60,11 @@ for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52
 // Lot S1-1b, paire T (§ 2.7) : deux épingles Tenir à Premier contact, l'une sur le corps (le masque de descente de Z, étape
 // « veines », à chaque tic), l'autre sur le flocon du départ (l'attrait et le relevé des tenues, une fois par seconde), et
 // l'étape du siège (« contacts ») : rien n'est alloué hors événements.
+// (refondu au lot S1-1f, décision 154 a : sans Appel, le corps du joueur ne sort plus de son flocon, et au tic 300 aucune de ses
+// cellules n'en est dehors : la première épingle se posait nulle part. La partie se joue sans la donnée pousseChoisie ; les
+// sondes d'Éveil et de Carmin, ci-dessus et ci-dessous, mesurent la règle livrée. Forme d'avant : « { ...d0, aides: ['rendre', 'tenir'] } »)
 const SONDE_T = `${SONDE('contact', [])}`
-  .replace("const d = avecS1(", "const d0 = avecS1(").replace("{ jetonsJoueur: 4 });", "{ jetonsJoueur: 4 }), d = { ...d0, aides: ['rendre', 'tenir'] };")
+  .replace("const d = avecS1(", "const d0 = avecS1(").replace("{ jetonsJoueur: 4 });", "{ jetonsJoueur: 4 }), d = { ...d0, aides: ['rendre', 'tenir'], pousseChoisie: undefined };")
   .replace("['intentions', 'objectifs', 'transport']", "['intentions', 'objectifs', 'veines', 'contacts']")
   .replace("if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });",
     "if (t === 300) { let c = -1, g = -1; for (let a = 0; a < org.n; a++) { const i = org.liste[a], k = m.gisement[i]; if (k === 0) c = i; else if (m.etat.gisements[k].reste > 0) g = i; } for (const i of [c, g]) soumettreJoueur(P, { type: 'appeler', x: i % m.L, y: Math.floor(i / m.L), ordre: 'tenir' }); }");

@@ -74,10 +74,14 @@ test('S1 § 2.11 : le Détour, graines 1 à 5, joué par le Scripté puis laiss�
   // (première écriture : les graines annoncées du § 2.11 en dur, mesurées avant les règles de T1, et la trame prise au Scripté,
   // qui ne jouait plus ; depuis T1 le Scripté est annoncé aux cinq graines, et un corps laissé seul à une sur cinq)
   const { menaces } = ecranDuLieu(lireLieu('detour')), lecteur = creerLecteur(), annonces = { scripte: 0, seul: 0 };
+  const { pousseChoisie, ...sansPousseChoisie } = lireLieu('detour');
   for (const joueur of ['scripte', 'seul']) for (let graine = 1; graine <= 5; graine++) {
     const effets = new Set(), coups = [], dernier = new Map();
+    // (refondu au lot S1-1f, décision 154 a : un corps laissé seul ne pousse plus hors de ses flocons et n'offre plus de pont au
+    // scalpel, il n'est annoncé à aucune graine ; la passe « seul » garde les données d'avant, où l'annonce tombe à une graine
+    // sur cinq. Forme d'avant : « jouerScripte('detour', { graine, duree: 5402, » pour les deux passes)
     jouerScripte('detour', {
-      graine, duree: 5402,
+      graine, duree: 5402, source: joueur === 'seul' ? sansPousseChoisie : null,
       suivre(P, ev, t) {
         for (const e of ev) {
           if (e.type === 'annonce' && e.genre === F.GENRES_ANNONCE.prelevement) effets.add(e.tEffet);
