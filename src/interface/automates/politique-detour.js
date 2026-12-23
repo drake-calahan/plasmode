@@ -31,12 +31,14 @@ export const F1 = 1, F3 = 3;
 /**
  * La parade (décision 87 d) : seuil (cellules à 2 au plus du centre d'un gisement pour le dire couvert ou relié), garde
  * (tics après une coupe où un jeton reste gardé, et où Rendre attend), elargir (tics avant l'effet où la zone ôtée
- * s'élargit d'une cellule), elargirSeul (décision 154 m : la même marge là où le corps ne pousse plus seul, champ 49, colonne
- * 7, au-dessus de 1 : dès l'annonce — avant, ses pousses libres comblaient l'écart d'une cellule qui manquait au second
- * chemin ; campagne 3, Le détour), points (au plus par annonce ou par brèche), relance (tics avant un nouveau point non atteint),
+ * s'élargit d'une cellule), points (au plus par annonce ou par brèche), relance (tics avant un nouveau point non atteint),
  * premier point à d² de anneau[0] à anneau[1] du centre, points suivants hors de d² < centre, fenêtre de recherche.
+ * PARADE_SEUL (décision 154 m) : les mêmes marges là où le corps ne pousse plus seul (champ 49, colonne 7, au-dessus de 1).
+ * Ses pousses libres comblaient l'écart d'une cellule qui manquait au second chemin ; le joueur l'élargit plus tôt et
+ * repointe plus vite. Choisies par mesure (docs/v2/s1/lot-s1-1f.md) : 15 parties sur 15 au Scripté et à l'écran.
  */
-export const PARADE = Object.freeze({ seuil: 8, garde: 900, elargir: 300, elargirSeul: 1800, points: 10, relance: 300, anneau: [30, 42], centre: 20, fenetre: 14 });
+export const PARADE = Object.freeze({ seuil: 8, garde: 900, elargir: 300, points: 10, relance: 300, anneau: [30, 42], centre: 20, fenetre: 14 });
+export const PARADE_SEUL = Object.freeze({ ...PARADE, elargir: 600, points: 16, relance: 180 });
 
 /** La mémoire neuve du Scripté du Détour. */
 export function creerMemoireDetour() {
@@ -179,7 +181,7 @@ export function paradeDetour(vue, sortie, memoire, g3, libres) {
       }
     }
   };
-  const Gs = [];
+  const marges = vue.budget[BP_SEUL] > 1 ? PARADE_SEUL : PARADE, Gs = [];
   for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (vue.gisements[b + GI_NUMERO] < 0 || !(vue.gisements[b + GI_RESTE] > 0)) continue; Gs.push({ x: vue.gisements[b + GI_X], y: vue.gisements[b + GI_Y], f3: r === g3 }); }
   const compte = (g, relie) => {
     let n = 0;
@@ -216,7 +218,7 @@ export function paradeDetour(vue, sortie, memoire, g3, libres) {
       const b = r * AN_LARGEUR;
       if (A[b + AN_GENRE] !== 1 || A[b + AN_ETAT] !== 0 || !(A[b + AN_T_EFFET] > vue.tic)) continue;
       const z = [A[b + AN_C0], A[b + AN_C1], A[b + AN_C2]].map(i => (i >= 0 && estCoeur(vue, i) ? -1 : i));
-      const elargie = A[b + AN_T_EFFET] - vue.tic <= (vue.budget[BP_SEUL] > 1 ? PARADE.elargirSeul : PARADE.elargir);
+      const elargie = A[b + AN_T_EFFET] - vue.tic <= marges.elargir;
       if (elargie) {
         OTE.fill(0);
         for (const i of z) {
@@ -237,7 +239,7 @@ export function paradeDetour(vue, sortie, memoire, g3, libres) {
   const libre = (x, y) => x >= 0 && y >= 0 && x < W && y < H && PR[y * W + x] === 0;
   const murs = (x, y) => { let n = 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H || PR[Y * W + X] === 255) n++; } return n; };
   const atteinte = E.cible !== null && PR[E.cible.y * W + E.cible.x] === 1;
-  if (!((E.cible === null || atteinte || vue.tic - E.tPose > PARADE.relance) && E.etape <= PARADE.points)) return libres;
+  if (!((E.cible === null || atteinte || vue.tic - E.tPose > marges.relance) && E.etape <= marges.points)) return libres;
   let best = null, bs = Infinity;
   if (E.etape === 1) {
     for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
