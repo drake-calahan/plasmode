@@ -104,6 +104,13 @@ test('155 (d) : [Rétracter] nomme la structure de la feuille même quand une au
   }
 });
 
+test('155 (d) : [Trancher] n\'est offerte sur une structure que si une veine passe sous sa puce ; sans elle, le bouton ne faisait rien, sans un mot', () => {
+  const structures = [{ numero: 7, t: 'tronc', cellules: segment(57, 52, 62, 52) }];
+  const noms = (nom, retouche) => { const b = banc({ monde: { structures, epingles: [] }, retouche }).clic([59, 52]); assert.equal(b.ctl.etat().feuille?.t, F.TYPES_STRUCTURE.tronc, nom); return b.hud().feuille.decisions.map(d => d.nom); };
+  assert.ok(noms('une veine', v => { v.veines.fill(0); for (let x = 55; x < 66; x++) v.veines[(52 * v.W + x) * F.VE_LARGEUR + F.VE_D + F.ARETE_DX.findIndex((dx, k) => dx === 1 && F.ARETE_DY[k] === 0)] = 3; }).includes('trancher'));
+  assert.ok(!noms('aucune', v => v.veines.fill(0)).includes('trancher'));
+});
+
 // ---------------------------------------------------------------- l'aperçu
 
 const lire = (P, lecteur, f) => { const t = prendreTrame(P); try { return f(lecteur.lire(t.buffer)); } finally { rendreTrame(P, t.buffer); } };

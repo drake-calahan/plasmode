@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { avancerPartie, creerPartie, evenements, mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { coeurFixe } from '../src/logique/coeur.js';
 import { chargerLieu, verifierLieu } from '../src/logique/lieux/charger.js';
 import { creerLecteur, EC_EFFET, EC_ETAT, EC_GENRE, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE } from '../src/interface/lecteur-trame.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
@@ -58,6 +59,7 @@ test('155 c : sous coeurFixe 1, le cœur du joueur affamé ne fait aucun pas (Pr
   // une rivale suit la règle d'avant : la donnée ne la touche pas (le cœur d'Azur, seul au monde, ne dépend que d'elle)
   const A = chargerLieu(avec('contact', 1), { graine: 1 }), org = A.organismes[2];
   assert.equal(A.etatJ2.lieu.coeurFixe, 1); assert.equal(org.id, 2);
+  assert.deepEqual([coeurFixe(A, A.organismes[1]), coeurFixe(A, org)], [true, false], 'le joueur seul');
 });
 
 test('155 c : l\'échéance de la faim (champ 48) garde son décompte k sur 3 et ne date aucune marche (EC_EFFET −1) sous coeurFixe ; sans la donnée, elle la date', () => {

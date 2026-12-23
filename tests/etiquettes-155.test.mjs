@@ -50,6 +50,14 @@ test('155 e : l\'étiquette d\'un combat ne couvre ni ses cellules ni une éping
   assert.deepEqual(q.etiquettes.filter(e => e.genre === 'tombe').map(e => e.texte), ['3 mordues, la première dans 1 pouls']);
 });
 
+test('155 e : le mot d\'un combat laisse libre ce qu\'il ne doit pas couvrir (`evites`) s\'il a une autre place ; sans autre place, il se dit quand même', () => {
+  const v = lire([[67, 50, 1], [67, 52, 2]]), r = ressentiDe(v), c = cameraDe(v);
+  const mot = evites => placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length, evites }).etiquettes.find(e => e.genre === 'tombe');
+  const E0 = mot([]), flocon = { x: E0.x, y: E0.y, l: 24, h: 24 }, E = mot([flocon]);
+  assert.ok(E && !couvre(E, flocon.x - 12, flocon.y - 12, flocon.x + 12, flocon.y + 12), 'écarté du flocon');
+  assert.deepEqual([E0.texte, mot([{ x: 700, y: 483, l: 1400, h: 966 }])?.texte], [E0.texte, E0.texte], 'tout l\'écran à éviter : à sa première place');
+});
+
 test('155 e : le bandeau d\'Azur s\'écarte d\'une épingle, d\'un Appel qui part, d\'un flocon et du combat ; sans rien dessous il reste à sa droite', () => {
   const vide = lire([]), c = cameraDe(vide), libre = toileDe()(vide, {}, c, ressentiDe(vide)).azur, E0 = { ...libre.etiquette }, ech = c.echelle;
   assert.equal(E0.cachee, false); assert.ok(E0.x - E0.l / 2 > libre.x + libre.r, 'à droite de l\'anneau');
