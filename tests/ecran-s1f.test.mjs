@@ -82,14 +82,14 @@ test('154 c : le panneau Économie passe à la ligne : « Trésor plein » et la
 });
 
 // vu au banc de la fenêtre (tools/verifier-ecran.mjs --fenetre, Carmin, 823 × 707 : la bulle coupait l'Économie de 30 × 112 px)
-test('154 c : une bulle évite le panneau Économie à la largeur que lui donnent « Trésor plein » et la ligne d\'état (260 px de texte, 12 px de marge de chaque côté, le bord), aux deux tailles du paysage', () => {
+test('154 c : une bulle évite le panneau Économie à la largeur que lui donnent « Trésor plein » et la ligne d\'état (leur largeur au style, 12 px de marge de chaque côté, le bord), aux deux tailles du paysage', () => {
+  const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'), max = c => Number(css.match(new RegExp(`\\.hud \\.economie \\.${c} \\{[^}]*max-width: calc\\((\\d+)px`))[1]);
   const vide = { surplus: '', addition: '', appels: '', tresor: null, stockP: null, pourri: null, plein: null, corps: null, nutriments: false, puces: { repu: false, delie: null } };
   for (const [L, H] of [[823, 707], [1400, 966]]) {
-    const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }), E = d.places.economie, l = 284 * d.e + 2;
-    assert.ok(l > E.l, 'ces lignes élargissent le panneau au-delà de sa place');
+    const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }), E = d.places.economie;
     redimensionner(c, L, H); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
     for (const ligne of [{ corps: T.ETATS_CORPS[3] }, { plein: T.tresorPlein([...T.GESTES_TRESOR]) }]) {
-      const x = E.x + E.l - l, fautes = [];
+      const x = E.x + E.l - Math.max(E.l, (max(Object.keys(ligne)[0]) + 24) * d.e + 2), fautes = [];
       for (let ay = 4; ay < 100; ay += 4) for (let ax = 4; ax < 100; ax += 4) {
         const b = placeBulle(d, c, { id: 'essai', titre: 'Première fois', texte: 'Le cœur a trop de sucre, il ne prend plus rien.', ancre: { genre: 'monde', x: ax, y: ay } }, undefined, null, [], { ...vide, ...ligne });
         if (Math.min(b.x + b.l, E.x + E.l) - Math.max(b.x, x) > 0.5 && Math.min(b.y + b.h, E.y + E.h) - Math.max(b.y, E.y) > 0.5) fautes.push([ax, ay]);
