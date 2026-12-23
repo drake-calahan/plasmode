@@ -275,6 +275,26 @@ test('fumée : tools/sondes/mutations-s1f.mjs (lot S1-1f, décision 154) porte l
   assert.equal(noeud(['tools/sondes/mutations-s1f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
+test('fumée : tools/banc/t1-captures.mjs (lot S1-1e, « Montrer au client ») porte une scène par sujet du § 4.3, et ne force la riposte que pour le bras tenu : aucun lieu livré ne la porte', async () => {
+  const { SCENES, RIPOSTE_FORCEE, lieuxDeScene } = await import('../tools/banc/t1-captures.mjs'), { chargerLieu } = await import('../src/logique/lieux/charger.js');
+  assert.deepEqual({ ...SCENES }, { epingles: 'eveil', use: 'detour', scalpel: 'detour', tenu: 'contact', gisement: 'carmin', merci: 'contact', fin: null });
+  const lieux = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale'].map(n => [n, JSON.parse(readFileSync(new URL(`../src/logique/lieux/${n}.json`, import.meta.url), 'utf8'))]));
+  for (const [n, l] of Object.entries(lieux)) assert.equal(l.riposte10, undefined, n);
+  for (const s of Object.keys(SCENES)) assert.equal(lieuxDeScene(lieux, s).contact.riposte10, s === 'tenu' ? RIPOSTE_FORCEE : undefined, s);
+  assert.equal(lieux.contact.riposte10, undefined, 'la donnée du lieu reste intacte');
+  chargerLieu(lieuxDeScene(lieux, 'tenu').contact, { graine: 1 });
+});
+
+test('fumée : tools/sondes/mutations-s1e.mjs (lot S1-1e) porte les mutations des politiques, de la ligne d\'état, de la bulle du Délié et les survivantes des deux contre-épreuves (L4 à L6, L9, L13 à L15, X2, M3), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s1e.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(l.map(m => m.id), [...Array.from({ length: 13 }, (_, k) => `P${k + 1}`), 'O2a', 'O2b', 'O5a', 'O5b', 'N1', 'N2', 'L4', 'L5', 'L6', 'L9', 'L13', 'L14', 'L15', 'X2', 'X2s', 'X2r', 'M3']);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s1e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
 test('fumée : tools/banc/epingles-s1f.mjs (lot S1-1f, 154 d) vise un flocon et deux places du sol libres de mur à Premier contact, aux trois tailles, au repos, en attente et posées', async () => {
   const { TAILLES, INSTANTS, cibles } = await import('../tools/banc/epingles-s1f.mjs'), { mondeDe, creerPartie } = await import('../src/jeu/partie.js');
   assert.deepEqual([TAILLES.map(t => [...t]), [...INSTANTS]], [[[1400, 966], [823, 707], [369, 905]], ['repos', 'attente', 'poses']]);
