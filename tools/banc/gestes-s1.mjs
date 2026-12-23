@@ -207,9 +207,12 @@ export default async function banc(a) {
       if (!await lire(libre)) { await fermer(); await touche('Tab', 'Tab', 9); await touche('Delete', 'Delete', 46); await attendreJeton(); const e = (await lire('window.__v2.epingles()'))[0]; await toucher(e.x, e.y)(); await image(); }
       const vide = () => lire('window.__v2.observer().coeur.tresor');
       journal(`trésor ${await vide()}`);
-      await geste('la Poussée, son aperçu', cliquer(nom('poussee')), r => r.etat.fantome !== null && dit('Poussée')(r));
-      const plein = await vide() >= 5;
-      await geste(plein ? 'confirmer la Poussée' : 'confirmer la Poussée, trésor vide', async () => { await attendre(400); await cliquer(nom('confirmer'))(); }, r => (plein ? r.dessins.ondes > 0 : dit('Trésor trop bas')(r)), { famille: 'poussee' });
+      // (refondu, décision 155 d) sous le seuil du lieu, [Poussée] est grisée : pressée, elle redit la cause, sans aperçu. Forme d'avant : son
+      // aperçu s'ouvrait dans tous les cas, et « confirmer la Poussée, trésor vide » recevait le refus
+      if (await vide() >= 5) {
+        await geste('la Poussée, son aperçu', cliquer(nom('poussee')), r => r.etat.fantome !== null && dit('Poussée')(r));
+        await geste('confirmer la Poussée', async () => { await attendre(400); await cliquer(nom('confirmer'))(); }, r => r.dessins.ondes > 0, { famille: 'poussee' });
+      } else await geste('la Poussée grisée, trésor vide', cliquer(nom('poussee')), r => r.etat.fantome === null && dit('Trésor trop bas')(r), { famille: 'poussee' });
       await fermer();
       await mener('window.__v2.observer().coeur && window.__v2.observer().coeur.tresor >= 8 && window.__v2.epingles().length > 0', 240);
       const e = (await lire('window.__v2.epingles()'))[0];
