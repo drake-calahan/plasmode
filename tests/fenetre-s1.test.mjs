@@ -344,3 +344,18 @@ test('S1-05 : la bulle évite l\'Objectif, la Menace et l\'Économie à leur pla
   }
   assert.ok(temoins > 0, 'des places prises sur la hauteur estimée coupent un panneau (témoin)');
 });
+
+// (corrections de S1-1f, m6 ; banc : La lampe, 823 × 707, « Cœur repu » sur l'Économie après un changement de taille, le jeu arrêté) la page ne
+// redessine que si quelque chose change : la mesure qui change demande l'image qui suit, une seule
+test('S1-05 : une taille de panneau qui change sous une bulle demande un redessin, même jeu arrêté ; la même taille n\'en demande plus', () => {
+  const [l, h] = TAILLES[1], { document, hud, ecran, d } = page(l, h), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }), v = monde({ tic: 10 }), sortie = {};
+  redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+  const eco = role(document.body, 'economie'), taille = q => Object.defineProperty(eco, 'offsetHeight', { value: q, configurable: true });
+  const image = bulle => { const r = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, notions: ['appel'], lieuEcran: ecranDuLieu(lieu('lampe')) }, sortie); hud.image(r); ecran.image(r, v, c, {}, {}); return d.vraies?.change ?? false; };
+  const bulle = { id: 'repu', titre: 'Première fois', texte: 'Cœur repu.', ancre: { genre: 'monde', x: 50, y: 50 } };
+  taille(200); assert.equal(image(null), false, 'sans bulle, rien n\'est mesuré');
+  assert.equal(image(bulle), true); assert.equal(image(bulle), false);
+  taille(260); assert.equal(image(bulle), true); assert.equal(image(bulle), false);
+  taille(300); image(bulle); assert.equal(image(null), false, 'la bulle partie, plus de redessin demandé');
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /pareil = !forcer && [^;]*d\.vraies\?\.change !== true;/);
+});
