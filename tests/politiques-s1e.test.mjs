@@ -107,7 +107,19 @@ test('S1-1e, 154 (o.4) : à La lampe, une épingle usée n\'est pas une épingle
   assert.deepEqual(lampe(m, { tic: 119, epingles: [autre] }), []); assert.deepEqual(lampe(m, { tic: 179, epingles: [autre] }), []);
   assert.deepEqual(lampe(m, { tic: 239, epingles: [autre], gisements: [F1] }), [appel(20, 31, 'gisement')]);
   assert.deepEqual(lampe(m, { tic: 299, epingles: [autre], gisements: [{ numero: 7, x: 40, y: 40, reste: 900 }] }), [appel(40, 40, 'gisement')], 'cet Appel, atteint entre deux décisions, rend le sien');
-  assert.deepEqual(lampe(m, { tic: 359, epingles: [autre, { numero: 9, x: 40, y: 40, type: 1 }], gisements: [F1] }), [], 'le jeton dû n\'a servi qu\'une fois');
+  assert.deepEqual(lampe(m, { tic: 359, epingles: [autre, { numero: 9, x: 40, y: 40, type: 1 }], gisements: [{ numero: 8, x: 50, y: 20, reste: 900 }] }), [], 'le jeton dû n\'a servi qu\'une fois');
+});
+
+test('S1-1e, 154 (o.4) : à La lampe, une épingle qui s\'usait et que la politique lève elle-même (étape 3, une lampe annoncée) ne laisse aucun jeton dû', () => {
+  const une = [[2, 1799, 3599, 4199, 0b11, 30, 30, 0, -1, -1, -1, 0]], riche = { numero: 5, x: 30, y: 52, type: 2 }, loin = { gisements: [{ numero: 8, x: 12, y: 20, reste: 900 }] };
+  for (const sans of [280, 0]) {
+    const m = creerMemoireLampe();
+    lampe(m, { tic: 0 });
+    lampe(m, { tic: 1739, epingles: [{ numero: 4, x: 34, y: 34, type: 1 }], s1: { ordres: [ordre(1, 1, { sans })] } });
+    const l = lampe(m, { tic: 1799, epingles: [{ numero: 4, x: 34, y: 34, type: 1 }], s1: { ordres: [ordre(1, 1, { sans })] }, j2: { annonces: une } });
+    assert.ok(l.some(c => c.type === 'rappeler' && c.epingle === 4), JSON.stringify(l));
+    assert.deepEqual(lampe(m, { tic: 1859, epingles: [riche], ...loin, j2: { annonces: une } }), [], `${sans} tics sans progrès avant d'être levée`);
+  }
 });
 
 test('S1-1e, 154 (o.4) : La lampe jouée à l\'écran, graine 7, est gagnée (plusDeCoeur au tic 4 795 avant : trois jetons sur le même point, F1 jamais rappelé)', () => {

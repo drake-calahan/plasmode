@@ -81,23 +81,25 @@ test('n2, L13 à L15 : la bulle évite l\'Économie à sa largeur vraie, la Mena
     hud.disposer(l, h, { u1: true, j2: true }); const d = ecran.disposer(l, h, { u1: true, j2: true }), P = d.places, e = d.e, c = cam(l, h, 50, d.marges);
     const el = n => role(document.body, n), pose = (n, hauteur, largeur) => { Object.defineProperty(el(n), 'offsetHeight', { value: Math.round(hauteur), configurable: true }); Object.defineProperty(el(n), 'offsetWidth', { value: Math.round(largeur), configurable: true }); };
     // (l'Objectif grandi pousse la Menace, plus basse que sa place : « menace descendue » ne regarde qu'elle)
-    pose('objectif', P.objectif.h + (quoi === 'objectif haut' ? 150 * e : quoi === 'menace descendue' ? DESCENTE * e : 0), P.objectif.l);
-    pose('menace', P.menace.h, P.menace.l);
+    pose('objectif', P.objectif.h + (quoi === 'objectif haut' ? 260 * e : quoi === 'menace descendue' ? DESCENTE * e : 0), P.objectif.l);
+    // (« objectif haut » : aucune menace montrée, sa place vide, et l'Objectif descend au-dessous d'elle ; avec elle, rien n'y tient)
+    pose('menace', quoi === 'objectif haut' ? 0 : P.menace.h, P.menace.l);
     pose('economie', P.economie.h + (quoi === 'economie haute' ? 120 * e : 0), P.economie.l + (quoi === 'economie large' ? 170 * e : 0));
-    const vue = lire({ j2: { annonces: [[F.GENRES_ANNONCE.prelevement, 200, 1000, 1100, 0, 70, 60, 3, 0, 0, 0, 0]] } }), sortie = {};
+    const vue = lire({ objectif: { id: 1, progres: 1, cible: 3, fin: 4800 }, j2: { annonces: [[F.GENRES_ANNONCE.prelevement, 200, 1000, 1100, 0, 70, 60, 3, 0, 0, 0, 0]] } }), sortie = {};
     const image = bulle => { const r = modeleHud({ vue, etat: {}, camera: c, disposition: d, bulle, notions: NOTIONS }, sortie); hud.image(r); ecran.image(r, vue, c, {}, {}); return r.bulle; };
     const vrai = () => {
       const n = quoi.split(' ')[0], q = P[n], L = el(n).offsetWidth, x = n === 'economie' ? q.x + q.l - L : q.x;
       return { x, y: n === 'menace' ? parseFloat(el('menace').style.top) : q.y, l: L, h: el(n).offsetHeight };
     };
     let fautes = 0, temoins = 0;
+    image({ id: 'premiere', titre: '', texte: TEXTE, ancre: { genre: 'monde', x: 52, y: 52 } }); assert.ok(!el(quoi.split(' ')[0]).hidden, `${quoi} : montré`);
     // (un nom par ancre : une bulle du même nom garde sa place d'une image à l'autre)
     for (let y = 6; y < 98; y += 4) for (let x = 6; x < 98; x += 4) {
       const bulle = { id: `pont-${x}-${y}`, titre: 'Première fois', texte: TEXTE, ancre: { genre: 'monde', x, y } };
       d.vraies = null; const avant = { ...image(bulle) }; if (coupent(avant, vrai())) temoins++;
       if (coupent(image(bulle), vrai())) fautes++;
     }
-    if (quoi === 'economie haute') { d.vraies = null; image(DELIE); assert.ok(!coupent(image(DELIE), vrai()), `${l} × ${h} : la bulle du Délié sur l'Économie grandie`); }
+    if (quoi === 'economie haute') { d.vraies = null; image(DELIE); const r = image(DELIE), E = vrai(); assert.ok(!coupent(r, E), `${l} × ${h} : la bulle du Délié sur l'Économie grandie`); assert.ok(Math.abs(r.y - E.y - E.h - 8 * e) < 1 && Math.abs(r.x + r.l - E.x - E.l) < 1, `${l} × ${h} : pas sous son bas vrai (${r.x}, ${r.y})`); }
     if (quoi === 'menace descendue') assert.ok(vrai().y > P.menace.y + 20, 'la Menace est descendue');
     assert.equal(fautes, 0, `${l} × ${h}, ${quoi}`);
     // (823 × 707 : 93 px entre les places de la Menace et de la légende, moins que la bulle, 96 px : rien ne s'y pose, mesure ou non)
