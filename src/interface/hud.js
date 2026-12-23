@@ -15,7 +15,7 @@
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
-import { memeCible, ligneStructure, enScene, PUCES, STRUCTURES_PUCE_J2 } from './selection.js';
+import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
   marquesDe, cellulesAzurVues,
@@ -2468,6 +2468,9 @@ function hauteurEconomie(ec, e) {
 // qu'une bulle peut couvrir (le point ×100 sur 24 × 24 px × e², le corps, les murs et les étiquettes sous ses 378 × 200 px
 // au plus), pour qu'une place qui coupe un panneau ne soit jamais retenue tant qu'une autre n'en coupe aucun
 const POIDS_PANNEAU = 1e6;
+// (S1-1e) une épingle du joueur : sa demi-largeur et 2 px ; le poids d'un de ses px², et de toutes au plus ; au-delà de POIDS_LOIN (le
+// corps, les murs et les étiquettes sous une bulle n'y arrivent pas), la bulle cherche aussi aux écarts lointains
+const MARGE_EPINGLE = RAYON_TETE + 2, POIDS_EPINGLE = 1000, EPINGLES_MAX = 9e5, POIDS_LOIN = 1e5;
 // ce que couvre la bulle posée en (x, y) : les panneaux fixes (l'Économie à sa largeur vraie, `Eco`), d'abord, au poids
 // POIDS_PANNEAU ; puis le point (×100), les étiquettes de la toile (centrées), et sur la toile les murs et le corps du
 // joueur (chaque relevé compte PAS_BULLE² px²). (Forme d'avant : les panneaux au poids 1, comme le corps ; au banc du Détour
@@ -2481,6 +2484,17 @@ function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zone
     const q = etiquettes[j], a = Math.min(x + l, q.x + q.l / 2) - Math.max(x, q.x - q.l / 2), b = Math.min(y + h, q.y + q.h / 2) - Math.max(y, q.y - q.h / 2);
     if (a > 0 && b > 0) couvre += a * b;
   }
+  // (S1-1e, banc des gestes) les épingles du joueur, tête et pointe : sous la bulle, un toucher ne les atteint pas. Elles pèsent plus que
+  // tout le reste, moins qu'un px² de panneau (EPINGLES_MAX)
+  let epingles = 0;
+  if (vue && vue.epingles) for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR;
+    if (vue.epingles[b + EP_NUMERO] === VIDE) continue;
+    const q = versEcranDans(camera, 2 * vue.epingles[b + EP_X] + 1, 2 * vue.epingles[b + EP_Y] + 1, POINT_LIGNE, 0.5);
+    const a = Math.min(x + l, q.x + MARGE_EPINGLE) - Math.max(x, q.x - MARGE_EPINGLE), c = Math.min(y + h, q.y + 3) - Math.max(y, q.y - SOMMET_EPINGLE - 2);
+    if (a > 0 && c > 0) epingles += a * c * POIDS_EPINGLE;
+  }
+  couvre += Math.min(EPINGLES_MAX, epingles);
   if (vue && vue.proprio) {
     // (un relevé au plus par cellule de la toile, bords compris : une cellule de mur sous le bord de la bulle compte)
     // (les murs du dedans de la boîte ronde seulement : son dehors, fait de murs, est la vignette sombre)
@@ -2547,7 +2561,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   // la place d'avant, gardée si elle reste libre
   if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) === 0) { pire = 0; mx = x0; my = y0; }
   const N = ECARTS_BULLE.length, NL = ECARTS_BULLE_LOIN.length;
-  for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_PANNEAU); n++) {
+  for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_LOIN); n++) {
     const ecart = (n < N ? ECARTS_BULLE[n] : ECARTS_BULLE_LOIN[n - N]) * e;
     for (let k = 0; k < COTES_BULLE.length; k++) {
       const sx = COTES_BULLE[k][0], sy = COTES_BULLE[k][1];
