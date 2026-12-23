@@ -315,7 +315,7 @@ test('fumée : tools/sondes/mutations-155.mjs (corrections de S1-1 après le jou
   const r = noeud(['tools/sondes/mutations-155.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
-  assert.deepEqual([...new Set(l.map(m => m.id.replace(/[a-z]$/, '')))], ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'H1', 'N1']); assert.equal(l.length, 31);
+  assert.deepEqual([...new Set(l.map(m => m.id.replace(/[a-z]$/, '')))], ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'H1', 'N1']); assert.equal(l.length, 33);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-155.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

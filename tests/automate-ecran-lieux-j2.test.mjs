@@ -125,10 +125,19 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
     // (refondu au lot S1-1f, décision 154 a : l'égalité stricte vaut pour les données d'avant la pousse choisie, celles où ces deux
     // graines ont été choisies ; sur le lieu livré la partie prend un autre cours et la graine 3 trace une coupe manquée trois
     // fois, le manque du geste que l'essai « S1 § 2, I7 » admet et compte. Forme d'avant : « partieEcranJ2('contact', graine) »)
+    // (refondu, décision 155 g du J3, D6) La Lame est maintenant refusée au tracé là où la commande la refuserait. Forme d'avant :
+    // « assert.equal(r.manques, 0) » et « assert.deepEqual(r.jouees, r.decidees) », coupes comprises. Elle comptait « jouée » toute coupe
+    // confirmée, même refusée ensuite : à a74abd9 les quatre coupes « jouées » de la graine 7 étaient toutes refusées par la règle
+    // (hors du territoire), et une sur deux à la graine 3. L'égalité reste stricte pour tout autre ordre ; une coupe comptée jouée
+    // est maintenant acceptée par la règle (aucun refus, de rien) ; une coupe manquée a été tracée trois fois.
     const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', 'libre') });
-    assert.equal(r.manques, 0, `graine ${graine} : ${JSON.stringify([r.decidees, r.jouees])}`);
-    assert.deepEqual(r.jouees, r.decidees, `graine ${graine}`);
-    assert.equal(r.refus.notion, 0);
+    const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
+    assert.deepEqual(jouees, decidees, `graine ${graine}`);
+    assert.deepEqual(r.refus, { notion: 0, autres: 0 }, `graine ${graine} : un ordre compté joué est refusé par la règle`);
+    const manquees = r.coupes.filter(c => !c.jouee);
+    assert.equal(r.manques, cd - cj, `graine ${graine}`); assert.equal(r.manques, manquees.length, `graine ${graine}`);
+    assert.ok(manquees.every(c => c.traces === 3), `graine ${graine} : ${JSON.stringify(manquees)}`);
+    assert.ok(cj > 0, `graine ${graine} : au moins une coupe à la Lame aboutit`);
   }
 });
 
@@ -149,7 +158,10 @@ test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la ci
       const depuisX1 = c.bouts[1] === c.cible && c.bouts[0] !== c.cible;
       assert.deepEqual(c.premier, depuisX1 ? { x: x1, y: y1 } : { x: x0, y: y0 }, `graine ${graine}, tic ${c.tic} : ${JSON.stringify(c)}`);
       assert.ok(c.traces >= 1 && c.traces <= 3, `graine ${graine}, tic ${c.tic} : ${c.traces} tracés`);
-      assert.ok(c.jouee === true || (donnees === 'lieu' && c.traces === 3), `${donnees}, graine ${graine}, tic ${c.tic}`);
+      // (refondu, décision 155 g du J3, D6 : voir l'essai qui précède. Forme d'avant : « c.jouee === true || (donnees === 'lieu' &&
+      // c.traces === 3) » ; sur les données d'avant la pousse choisie, « jouée » valait aussi pour une coupe refusée par la règle)
+      assert.ok(c.jouee === true || c.traces === 3, `${donnees}, graine ${graine}, tic ${c.tic}`);
     }
+    assert.equal(r.refus.autres, 0, `${donnees}, graine ${graine} : une coupe comptée jouée est refusée par la règle`);
   }
 });
