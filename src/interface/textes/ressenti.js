@@ -109,6 +109,10 @@ export const ligneUsure = (dx, dy) => { const d = direction(dx, dy); return `Ton
 /** (décision 154 e) Une Morsure usée : la même phrase, et ce qui n'avance plus. */
 export const ligneMorsureUsee = (dx, dy) => { const d = direction(dx, dy); return `Ta Morsure${d ? ` vers ${d}` : ''} s'est épuisée : son bras n'avance plus.`; };
 
+/** (décision 155 f) Le trou de n cellules qui reste devant un bras arrivé : l'étiquette, et la ligne du carnet, qui dit quoi faire. */
+export const trouReste = n => `il reste un trou ${n > 1 ? `de ${n} cellules` : 'd\'une cellule'}`;
+export const ligneTrou = n => `Ton bras est arrivé, mais ${trouReste(n)} devant lui. Pose un Appel ${n > 1 ? 'au milieu du' : 'dans ce'} trou.`;
+
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
 const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
 /** (§ 3.4) Quel cœur est mort, de quoi, et lequel prend le relais ; (dx, dy) : du cœur qui prend le relais vers le mort. */

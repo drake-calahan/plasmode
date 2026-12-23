@@ -676,6 +676,68 @@ export function celluleDeliee(vue) {
   return meilleure;
 }
 
+/** Un trou entre deux bras : au plus ces cellules libres ; un détour d'au moins ces pas, par le corps, d'un bord à l'autre. */
+export const TROU_MAX = 8, TROU_DETOUR = 24;
+// marque les cellules du joueur à TROU_DETOUR − 1 pas au plus de i dans le corps (voisinage de 8 du champ propriétaire : une
+// cellule née à ce tic n'a pas encore de veine) ; rend la marque
+function marquerProches(vue, i) {
+  preparer(vue.N);
+  if (generation[0] >= 0x3fffffff) { marques.fill(0); generation[0] = 0; }
+  const g = ++generation[0], W = vue.W, H = vue.H, P = vue.proprio;
+  marques[i] = g; file[0] = i;
+  for (let debut = 0, fin = 1, pas = 1; pas < TROU_DETOUR && debut < fin; pas++) {
+    for (const bout = fin; debut < bout; debut++) {
+      const c = file[debut], x = c % W, y = (c - x) / W;
+      for (let d = 0; d < 8; d++) {
+        const u = x + VX[d], v = y + VY[d], j = v * W + u;
+        if (u >= 0 && v >= 0 && u < W && v < H && P[j] === JOUEUR && marques[j] !== g) { marques[j] = g; file[fin++] = j; }
+      }
+    }
+  }
+  return g;
+}
+/** Les cellules strictement entre (x0, y0) et (x1, y1), pas à pas, dans leur ordre : des indices. */
+function entre(vue, x0, y0, x1, y1) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), l = [];
+  for (let k = 1; k < n; k++) l.push(Math.round(y0 + (y1 - y0) * k / n) * vue.W + Math.round(x0 + (x1 - x0) * k / n));
+  return l;
+}
+// le trou de (x0, y0) à (x1, y1) tel qu'il est à cette trame : ses cellules libres et celle du milieu ; null si une autre souche ou un
+// mur le coupe, ou s'il est comblé
+function trouEntre(vue, x0, y0, x1, y1) {
+  const libres = [];
+  for (const j of entre(vue, x0, y0, x1, y1)) { const p = vue.proprio[j]; if (p === 0) libres.push(j); else if (p !== JOUEUR) return null; }
+  if (libres.length === 0) return null;
+  const m = libres[libres.length >> 1];
+  return { x0, y0, x1, y1, n: libres.length, x: m % vue.W, y: (m - m % vue.W) / vue.W };
+}
+/**
+ * (Décision 155 f du J3) Le trou qui reste à la cellule i du joueur, où une épingle vient d'être atteinte : la cellule du joueur la
+ * plus proche en face, à TROU_MAX cellules libres au plus en ligne droite, que le corps n'atteint pas en moins de TROU_DETOUR
+ * pas (l'autre bras, ou une part déliée). `{ x0, y0, x1, y1, n, x, y }` : les deux bords, ses cellules, celle du milieu ; null sans trou.
+ */
+export function trouPres(vue, i) {
+  const W = vue.W, H = vue.H, P = vue.proprio;
+  if (!(i >= 0 && i < vue.N) || P[i] !== JOUEUR) return null;
+  const g = marquerProches(vue, i), x0 = i % W, y0 = (i - x0) / W;
+  let mieux = null, note = Infinity;
+  for (let y = Math.max(0, y0 - TROU_MAX - 1); y <= Math.min(H - 1, y0 + TROU_MAX + 1); y++) for (let x = Math.max(0, x0 - TROU_MAX - 1); x <= Math.min(W - 1, x0 + TROU_MAX + 1); x++) {
+    const j = y * W + x;
+    if (P[j] !== JOUEUR || marques[j] === g) continue;
+    const dx = x - x0, dy = y - y0, q = Math.max(Math.abs(dx), Math.abs(dy)) * 1000 + dx * dx + dy * dy;
+    if (q >= note || !entre(vue, x0, y0, x, y).every(k => P[k] === 0)) continue;
+    const t = trouEntre(vue, x0, y0, x, y);
+    if (t !== null) { note = q; mieux = t; }
+  }
+  return mieux;
+}
+/** Le même trou, une trame plus tard : null si un bord est mort, si les deux bords se sont rejoints, ou s'il est comblé. */
+export function suivreTrou(vue, t) {
+  const a = t.y0 * vue.W + t.x0, b = t.y1 * vue.W + t.x1;
+  if (vue.proprio[a] !== JOUEUR || vue.proprio[b] !== JOUEUR || marquerProches(vue, a) === marques[b]) return null;
+  return trouEntre(vue, t.x0, t.y0, t.x1, t.y1);
+}
+
 const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });
 /**
  * L'observateur (champ 26) : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, n, annonces }`. part :
