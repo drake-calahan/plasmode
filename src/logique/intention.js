@@ -38,6 +38,10 @@
 // 1 si une cellule visée est morte depuis le dernier relevé.
 // Tenir (type 6, S1 § 2.7, lot S1-1b ; tenir.js) : posée par l'ordre « tenir », jamais atteinte ni usée ; elle n'attire que
 // sur un gisement non vide, avant comme après la tenue (décision 151 c), sous « relatif » comme sous « max ».
+// Un morceau délié (sans cœur : ses pointes sont gelées, rien n'y pousse) ne vaut pas le corps du joueur, dans un lieu où il ne
+// pousse que sur ordre (`pousseChoisie` ; décision 155 f du J3) : une épingle dont la cible est sur lui part, attire le bord du
+// corps relié (dmin_p et la portée se relèvent sur lui seul) et tient jusqu'à ce que ce corps occupe la cible. Ailleurs, et pour
+// une rivale, une cellule déliée vaut le corps, comme avant.
 // Les champs d_p et dmin_p sont du travail (monde.travail.epingles[id], une case par cible, vidé à la restauration) : ils
 // se refont de l'état. Les compteurs sont des champs d'organisme (corps.js), par rang d'épingle.
 
@@ -88,6 +92,10 @@ export function serviceRelatif(monde) { return monde.etatJ2.lieu.service === 're
  * le met en boîte (16 octets par épingle et par seconde, vus par tests/alloc-s1.test.mjs).
  */
 export function attireTenir(monde, t) { const g = monde.gisement[t.y * monde.L + t.x]; return g !== 0 && !monde.etat.gisements[g].epuise; }
+// 1 : une cellule déliée de `org` vaut son corps ; 0 : non (le joueur d'un lieu où il ne pousse que sur ordre ; décision 155 f)
+function compteDelies(monde, org) { return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 ? 0 : 1; }
+/** Le corps de `org` occupe-t-il la cellule i ? (décision 155 f du J3 : un morceau délié du joueur ne compte pas, compteDelies) */
+export function occupe(monde, org, i) { return monde.proprio[i] === org.id && (compteDelies(monde, org) === 1 || monde.tDelie[i] < 0); }
 /** L'épingle `t` attire-t-elle les pointes ? (ni la Morsure ni le soin ; Tenir, sur un gisement non vide seulement) */
 function attire(monde, t) { const type = t.type; return type === TYPE_TENIR ? attireTenir(monde, t) : type !== TYPE_MORSURE && type !== TYPE_SOIN; }
 
@@ -119,21 +127,22 @@ function preparerCible(monde, org, E, c) {
 }
 /** Relève dmin_p pour chaque épingle qui attire (son champ calculé s'il manque). @returns le nombre de ces épingles. */
 function releverDistances(monde, org) {
-  const liste = org.etat.intentions, L = monde.L, N = monde.N, corps = org.liste, n = org.n;
+  const liste = org.etat.intentions, L = monde.L, N = monde.N, corps = org.liste, n = org.n, tDelie = monde.tDelie, tous = compteDelies(monde, org);
   let vues = 0;
   for (let r = 0; r < liste.length; r++) {
     if (!attire(monde, liste[r])) continue;
     const E = travailEpingles(monde, org.id), s = preparerCible(monde, org, E, liste[r].y * L + liste[r].x);
     vues++;
     E.dmin[s] = LOIN;
-    for (let a = 0; a < n; a += BLOC_ATTRAIT) dminBloc(E.dmin, s, corps, E.dist, s * N, a, a + BLOC_ATTRAIT < n ? a + BLOC_ATTRAIT : n);
+    for (let a = 0; a < n; a += BLOC_ATTRAIT) dminBloc(E.dmin, s, corps, E.dist, s * N, tDelie, tous, a, a + BLOC_ATTRAIT < n ? a + BLOC_ATTRAIT : n);
   }
   return vues;
 }
-// dmin[s] ← la plus petite des distances dist[base + corps[a..b − 1]] (par blocs courts : voir attraitBloc)
-function dminBloc(dmin, s, corps, dist, base, a, b) {
+// dmin[s] ← la plus petite des distances dist[base + corps[a..b − 1]] (par blocs courts : voir attraitBloc), des cellules reliées
+// seulement si `tous` vaut 0
+function dminBloc(dmin, s, corps, dist, base, tDelie, tous, a, b) {
   let d = dmin[s];
-  for (let i = a; i < b; i++) { const e = dist[base + corps[i]]; if (e < d) d = e; }
+  for (let i = a; i < b; i++) { const c = corps[i], e = dist[base + c]; if ((e < d) & (tous | (tDelie[c] < 0))) d = e; }
   dmin[s] = d;
 }
 /** L'attrait relatif de `org` et l'épingle qui le donne (epingleDe), d'après dmin (releverDistances). */
@@ -217,12 +226,12 @@ export function essayerAttrait(monde) {
   const T = monde.travail, dist = T.distances.dist, e = T.essaiAttrait;
   attraitBloc(e, dist, 1, 0, 1);
   e[0] = 0.5;
-  plusProcheBloc(e, T.cibles, dist, 0, 1);
+  plusProcheBloc(e, T.cibles, dist, monde.tDelie, 1, 0, 1);
   // (de même pour les blocs du service relatif, appelés une fois par seconde : sur des cases à part, jamais l'état)
   if (monde.etatJ2.lieu.service === 'relatif') {
     const S = T.essaiService, d = S.d;
     d[0] = 0.5; d[1] = 1.5;
-    dminBloc(d, 1, S.c, dist, 0, 0, 1);
+    dminBloc(d, 1, S.c, dist, 0, monde.tDelie, 1, 0, 1);
     maxBloc(e, S.e, dist, 0, d, 0, 1, S.b, 1, 1, 0, 1);
     // (progresser n'a pas de boucle : seize appels par tic, sinon elle est encore interprétée au tic 600 et met en boîte
     // les distances qu'elle lit, 32 octets par épingle et par seconde)
@@ -241,20 +250,21 @@ export function aPortee(monde, org, x, y) {
   const T = monde.travail, c = T.cibles, m = T.essaiAttrait, portee = org.P.porteeIntention, calc = T.distances;
   c[0] = y * monde.L + x;
   calc.calculer(monde.mur, c, 1, Math.ceil(portee * PAS), monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
-  const dist = calc.dist, liste = org.liste, n = org.n;
+  const dist = calc.dist, liste = org.liste, n = org.n, tDelie = monde.tDelie, tous = compteDelies(monde, org);
   m[0] = LOIN;
-  for (let a = 0; a < n; a += BLOC_ATTRAIT) plusProcheBloc(m, liste, dist, a, a + BLOC_ATTRAIT < n ? a + BLOC_ATTRAIT : n);
+  for (let a = 0; a < n; a += BLOC_ATTRAIT) plusProcheBloc(m, liste, dist, tDelie, tous, a, a + BLOC_ATTRAIT < n ? a + BLOC_ATTRAIT : n);
   const d = m[0];
   return d < LOIN && portee - d / PAS > 0;
 }
 
 /**
  * m[0] ← la plus petite de m[0] et des distances dist[liste[a..b − 1]] (par blocs courts, comme attraitBloc, et le
- * résultat dans une case : rien n'est mis en boîte, même quand l'appelant est interprété).
+ * résultat dans une case : rien n'est mis en boîte, même quand l'appelant est interprété) ; des cellules reliées seulement
+ * si `tous` vaut 0.
  */
-function plusProcheBloc(m, liste, dist, a, b) {
+function plusProcheBloc(m, liste, dist, tDelie, tous, a, b) {
   let d = m[0];
-  for (let i = a; i < b; i++) { const e = dist[liste[i]]; if (e < d) d = e; }
+  for (let i = a; i < b; i++) { const c = liste[i], e = dist[c]; if ((e < d) & (tous | (tDelie[c] < 0))) d = e; }
   m[0] = d;
 }
 
@@ -354,7 +364,7 @@ function verrouiller(monde, jeton, x, y, type) {
 export function dejaTenue(monde, org, x, y, type) {
   if (type === TYPE_TENIR) return false;
   const i = y * monde.L + x, g = serviceRelatif(monde) && type === TYPE_GISEMENT ? monde.gisement[i] : 0;
-  return g !== 0 ? tenuesDe(monde, org, g) >= seuilTenue(monde, g) : monde.proprio[i] === org.id;
+  return g !== 0 ? tenuesDe(monde, org, g) >= seuilTenue(monde, g) : occupe(monde, org, i);
 }
 
 /**
@@ -653,14 +663,14 @@ function suspendue(org, n) {
  * (epingleUsee), et l'attrait refait chaque seconde.
  */
 export function verifierIntentions(monde) {
-  const { proprio, L } = monde, relatif = serviceRelatif(monde), usure = monde.etatJ2.lieu.usure | 0;
+  const { L } = monde, relatif = serviceRelatif(monde), usure = monde.etatJ2.lieu.usure | 0;
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id], liste = org.etat.intentions;
     let retirees = 0;
     for (let a = 0; a < liste.length;) {
       const t = liste[a];
       // (une Morsure n'est jamais atteinte, un soin non plus : lot E4 du J3 ; ni Tenir : S1, § 2.7)
-      if (t.type === TYPE_MORSURE || t.type === TYPE_SOIN || t.type === TYPE_TENIR || !(relatif && t.type === TYPE_GISEMENT ? prise(monde, org, a) : proprio[t.y * L + t.x] === id)) { a++; continue; }
+      if (t.type === TYPE_MORSURE || t.type === TYPE_SOIN || t.type === TYPE_TENIR || !(relatif && t.type === TYPE_GISEMENT ? prise(monde, org, a) : occupe(monde, org, t.y * L + t.x))) { a++; continue; }
       retirerEpingle(org, a); retirees++;
       org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
       publier(monde, 'intentionAtteinte', { org: id, epingle: t.n, x: t.x, y: t.y });
@@ -674,7 +684,7 @@ export function verifierIntentions(monde) {
 // l'épingle Prendre de rang a est-elle prise ? (assez de cellules tenues ; hors de tout gisement, la cible occupée)
 function prise(monde, org, a) {
   const t = org.etat.intentions[a], i = t.y * monde.L + t.x, g = monde.gisement[i];
-  return g !== 0 ? org.tenuesEpingles[a] >= seuilTenue(monde, g) : monde.proprio[i] === org.id;
+  return g !== 0 ? org.tenuesEpingles[a] >= seuilTenue(monde, g) : occupe(monde, org, i);
 }
 // le progrès de chaque épingle de `org`, puis les usées (`usure` tics sans progrès ; 0 : aucune ne s'use, le compteur va)
 // (décision 154 g du J3 : tant qu'une épingle porte « d'abord », le compteur des autres attend, comme sous une Poussée ; le

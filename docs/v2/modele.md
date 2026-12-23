@@ -904,6 +904,10 @@ absent ou « max », tout ce qui précède vaut tel quel, au bit près.
   compteur attend tant qu'une autre épingle porte « d'abord » (décision 154 g), à l'étape `jetons`, tic par tic : ce que dit
   l'écran ne bouge pas, et une Morsure dont le compteur était déjà plein tient jusqu'à ce que « d'abord » s'ôte. Une
   partie sauvée avant cette donnée se relit sans elle : ses Morsures ne s'usent pas.
+- *Part déliée* (décision 155 f du J3) : sous `pousseChoisie`, une cellule du joueur dans un morceau délié (`tDelie` ≥ 0 : sans cœur,
+  ses pointes gelées) ne vaut pas son corps. La portée d'un Appel (`aPortee`) et dmin_p se relèvent sur les cellules reliées ; une
+  épingle dont la cible est dans cette part se pose, attire le bord du corps relié et n'est atteinte que quand il occupe la cible
+  (la part recousue redevient reliée au calcul des corps suivant). Avant, elle était atteinte ou refusée à la pose.
 - *Déjà là* (décision 154 f du J3) : sous `pousseChoisie`, un Appel ou un remplacement du joueur dont l'épingle serait atteinte
   à la pose (`dejaTenue`) est refusé « déjà là » (35), avant « aucun jeton » ; rien n'est posé ni retiré, aucun jeton ne bouge.
   Un flocon tenu en partie reste appelable. Une sauvegarde d'avant garde la pose suivie de `intentionAtteinte` au même tic.
