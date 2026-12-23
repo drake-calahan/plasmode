@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, poserBoite, redimensionner, versEcran, versMonde } from '../src/interface/camera.js';
-import { cibleAppel } from '../src/interface/selection.js';
+import { cibleAppel, RAYON_TETE, SOMMET_EPINGLE } from '../src/interface/selection.js';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerHud, disposition, hauteurBulle, marqueurMenace, modeleHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
@@ -204,3 +204,21 @@ test('captures de T1 : un refus des neuf dernières secondes (DUREE_REFUS), gard
     ecran.cacher(); ecran.image(m, null, null, {}, {}); assert.equal(visible(ligne()), dite, `${ou} : la carte fermée`);
   }
 });
+
+// ---------------------------------------------------------------- vu au banc des gestes (S1-02) : une bulle sur une autre épingle
+
+test('S1-02, banc des gestes, Le détour : la bulle « Ton Appel » ne cache pas une autre épingle du joueur (tête et pointe) ; un toucher sur l\'épingle fermait la bulle et n\'ouvrait pas sa feuille', () => {
+  const E = (n, x, y) => ({ numero: n, x, y, t0: 100 }), fautes = [];
+  let vus = 0;
+  for (const [l, h] of [[1400, 966], [823, 707]]) {
+    const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, 50, d.marges);
+    for (let ay = 20; ay <= 84; ay += 8) for (let ax = 20; ax <= 84; ax += 8) for (const [dx, dy] of [[12, 0], [-12, 0], [0, 10], [0, -10], [14, 8], [-14, 8]]) {
+      const vue = lire({ epingles: [E(1, ax, ay), E(2, ax + dx, ay + dy)] }), bulle = { id: 'appel', titre: 'Première fois', texte: 'Ton Appel : ton corps pousse vers cette épingle.', ancre: { genre: 'monde', x: ax, y: ay } };
+      const b = modeleHud({ vue, etat: {}, camera, disposition: d, notions: NOTIONS, bulle }).bulle, q = versEcran(camera, ax + dx + 0.5, ay + dy + 0.5);
+      vus++; if (coupent({ x: b.x, y: b.y, l: b.l, h: b.h }, { x: q.x - RAYON_TETE, y: q.y - SOMMET_EPINGLE, l: 2 * RAYON_TETE, h: SOMMET_EPINGLE })) fautes.push([l, ax, ay, dx, dy]);
+    }
+  }
+  assert.ok(vus > 900, String(vus));
+  assert.deepEqual(fautes, []);
+});
+
