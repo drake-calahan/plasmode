@@ -23,13 +23,13 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
-  JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
+  JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
@@ -59,8 +59,8 @@ import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_L
 import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { texteGeste, texteRefus, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome } from './textes/ressenti.js';
-import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
+  consequencesFantome, ETATS_CORPS } from './textes/ressenti.js';
+import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe } from './vue-ecran.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
@@ -736,7 +736,7 @@ export function panneauPouls(vue, notions, reglages = null, verrous = null) {
   }
   if (n.includes('curiosite')) {
     const c = tenu('curiosite', T[TB_CURIOSITE]);
-    rangees.push({ parametre: 'curiosite', verrou: verrouDe('curiosite'), etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
+    rangees.push({ parametre: 'curiosite', verrou: verrouDe('curiosite'), etat: etatReglage(nomCuriosite(c), mot('curiosite')), crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), nom: nomCuriosite(k), detail: detailCuriosite(T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), court: detailTissu(T[TB_APERCU_CURIOSITE + k]), effet: effetDe('curiosite', k, c, vue.budget !== undefined && vue.budget[BP_SEUL] > 0 ? EFFETS_CURIOSITE[k] : ''), etat: k === c ? CRAN_EN_COURS : '', courant: k === c })) });
   }
   if (n.includes('garde')) {
     const c = tenu('garde', T[TB_PHI_COEUR]);
@@ -906,7 +906,7 @@ function bandeauDans(vue, phase, portrait, b) {
   const G = vue.budget, aP = G !== undefined && nutrimentsEnJeu(vue) >= 2;
   ec.stockP = aP ? STOCK_P(Math.floor(Math.max(0, G[BP_STOCK_P])) | 0) : null;
   ec.pourri = aP && Math.abs(G[BP_POURRI_P]) > 0 ? POURRIS_P(Math.round(Math.abs(G[BP_POURRI_P])) | 0) : null;
-  ec.plein = null;
+  ec.plein = null; ec.corps = null;
   ec.puces.repu = repu;
   ec.puces.delie = vue.delieN >= 1 ? DELIE_ETAT(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0) : null;
   b.economie = ec;
@@ -1395,6 +1395,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
       if (ouverte('morsure')) decisions.push(decision('morsure'));
       if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
+      // (décision 154 f) ouverte par un toucher à côté d'elle (controle.js, garderSol) : l'Appel à cet endroit, tant qu'il est libre
+      if (feuille.sol && ouverte('appel') && vue.proprio[feuille.sol.y * vue.W + feuille.sol.x] === PROPRIO_LIBRE) decisions.push(decision('appel'));
       // (lot I4, § 2.3) à l'acte II (le champ 39 porte la rivale) : Humeur, Pacte, Front commun, besoins ; les actes
       // d'échange selon les notions ouvertes
       const rel = relationsDe(vue, feuille.org);
@@ -2445,6 +2447,7 @@ function hauteurEconomie(ec, e) {
   let n = 5;
   if (ec.stockP) n++;
   if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / 260);
+  if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / 260);
   return (24 + 19 * n + (ec.puces.repu ? 28 : 0) + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
 }
 // (corrections d'u1d, M1 de contre-u1d.md ; décision 127 a) le poids d'un px² de panneau fixe : plus que tout le reste
@@ -2577,6 +2580,10 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
   const ligneRefus = texteGeste(e.message) ?? (e.refus ? texteRefus(e.refus.commande, e.refus.raison, seuilPoussee) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
+  // (décision 154 c) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
+  m.etatCorps = null;
+  const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;
+  if (corps > 0) { t.etatCorps ??= { texte: '' }; t.etatCorps.texte = ETATS_CORPS[corps]; m.etatCorps = t.etatCorps; if (m.bandeau.economie !== null) m.bandeau.economie.corps = t.etatCorps.texte; }
   m.carnet = null;
   // (lot U1b, U1-6 ; audit D9, § 3.6) sous u1, la ligne ne passe ni sous une feuille ouverte ni sur la toile au-dessus
   // d'elle : elle se tait tant qu'une feuille ou une question est ouverte (son temps court ; Choix, rapport du lot u1b)
@@ -2633,6 +2640,18 @@ function placeLegende(q, f, o) {
   o.x = q.x; o.l = q.l; o.h = q.h; o.y = Math.min(q.y, f.y - ECART - q.h);
   return o;
 }
+
+// (Décision 154 c) Le code d'ETATS_CORPS : BP_SEUL quand aucun Appel n'est actif ni attendu (une Morsure n'envoie pas le corps), ou 0.
+function etatCorps(vue, attendus) {
+  const seul = vue.budget === undefined ? 0 : vue.budget[BP_SEUL] | 0;
+  if (seul <= 0 || seul >= ETATS_CORPS.length) return 0;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE && !(vue.ordres !== undefined && vue.ordres[r * OR_LARGEUR + OR_ORDRE] === ORDRE_MORSURE)) return 0;
+  }
+  if (Array.isArray(attendus)) for (let k = 0; k < attendus.length; k++) if (attendus[k].genre === 'appel') return 0;
+  return seul;
+}
+const ORDRE_MORSURE = 5;
 
 // (Sprint S1, lot S1-1d, § 3.4) La première étape de La lampe : le flocon caché `numero` (ecranDuLieu(lieu).toucher) touché une
 // fois reste trouvé (objectifs.js, E.touche, que la trame ne porte pas) ; le fait vit dans le panneau gardé `p`, d'une trame à l'autre,
@@ -2747,6 +2766,7 @@ export const STYLE = `
 .hud .stock-portrait { display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000; }
 .hud .stock-portrait[hidden] { display: none; }
 .hud .economie .plein { margin-top: 4px; max-width: calc(260px * var(--e, 1)); color: #ffcf5a; font-weight: 600; }
+.hud .economie .corps { margin-top: 4px; max-width: calc(260px * var(--e, 1)); color: #f1ead6; }
 .hud .nutriments[data-panneau="1"] { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .hud .nutriments[data-panneau="1"] .nutriment { position: static; min-height: 48px; padding: 0 10px; }
 .hud .economie .pucesEtat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
@@ -3007,6 +3027,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // (sprint S1, lot S1-1d, § 3.3 point 4) le P du corps et celui que le dernier pouls a perdu ; le trésor plein
   const ecStock = creer('div', 'ligne', 'economie-stock', economie), ecStockP = creer('span', null, 'economie-stock-p', ecStock), ecPourri = creer('span', 'pourri', 'economie-pourri', ecStock);
   const ecPlein = creer('div', 'plein', 'economie-plein', economie);
+  const ecEtat = creer('div', 'corps', 'economie-etat', economie); ecEtat.hidden = true;   // (décision 154 c) le corps sans Appel
   const ecPuces = creer('div', 'pucesEtat', 'economie-puces', economie);
   const puceRepu = creer('span', 'puceEtat', 'puce-repu', ecPuces), puceDelie = creer('span', 'puceEtat', 'puce-delie', ecPuces);
   puceRepu.setAttribute('data-etat', 'repu'); puceDelie.setAttribute('data-etat', 'delie');
@@ -3243,6 +3264,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       poser(ecStockP, ec.stockP); poser(ecPourri, ec.pourri);
       montrer(ecStock, ec.stockP !== null); montrer(ecPourri, ec.pourri !== null);
       poser(ecPlein, ec.plein); montrer(ecPlein, ec.plein !== null);
+      const corps = m.etatCorps ?? null;
+      poser(ecEtat, corps === null ? null : corps.texte); montrer(ecEtat, corps !== null);
     } else montrer(additionB, true);
     liste(jetonsP, b.jetons, memesTextes, copieTextes, fabriquerJetons);
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);

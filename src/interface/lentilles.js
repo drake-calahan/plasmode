@@ -10,7 +10,7 @@
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
-import { RAYON_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
+import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec } from './vue-ecran.js';
 import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { FAIM_AFFAME } from './observer.js';
@@ -510,7 +510,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
       const o = objet(R.marques, marques, n++);
       // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
       // troisième contrôle du lot C, arbitrage 2, la question ouverte)
-      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
+      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - SOMMET_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
       o.l = mesurer(o.texte) + 6; o.h = HAUTEUR_ETIQUETTE;
     }
   }
@@ -889,7 +889,7 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     if (r < 0) continue;
     const o = objet(R.poussees, pous, n++);
     centreDans(camera, P[r * EP_LARGEUR + EP_X], P[r * EP_LARGEUR + EP_Y], p);
-    o.org = l.org; o.x = p.x; o.y = p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2; o.texte = restePoussee(l.reste);
+    o.org = l.org; o.x = p.x; o.y = p.y - SOMMET_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2; o.texte = restePoussee(l.reste);
   }
   tronquer(pous, n);
   // les cicatrices : un disque pâle
@@ -1118,6 +1118,8 @@ function glyphesSites(vue, camera, sortie) {
 /** (S1-1d) Le mot du trait de coupe. */
 const TEXTE_COUPE = 'Coupe';
 const TEXTE_TENIR = 'Tenir';
+// (décision 154 d) les deux angles où les flancs de la goutte touchent sa tête
+const GOUTTE_DEMI = Math.acos(RAYON_TETE / TETE_EPINGLE), GOUTTE_DEBUT = Math.PI / 2 + GOUTTE_DEMI, GOUTTE_FIN = 2.5 * Math.PI - GOUTTE_DEMI;
 const COULEURS = {
   zone: 'rgba(244, 234, 208, 0.08)', zoneBord: 'rgba(244, 234, 208, 0.85)',
   flocon: 'rgba(205, 255, 220, 0.8)', floconVide: 'rgba(205, 255, 220, 0.35)',
@@ -1301,14 +1303,21 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (s.u1 === true) { for (let k = 0; k < R.length; k++) s.fortes[s.nFortes++] = R[k]; tronquer(s.fortes, s.nFortes); }
     if (s.etiquettes) cederChiffres(s.etiquettes, R, R.length, AUCUNE_BOITE, pas);
   }
+  // (décision 154 d) le contour d'une épingle d'Appel : une goutte, la pointe sur la cible (x, y), la tête au-dessus ; un flocon est
+  // un disque posé sur sa cellule, un Appel ne l'est jamais
+  // (posée au pixel entier, comme les étiquettes : des nombres à virgule calculés ici seraient mis en boîte à chaque image)
+  function goutteEpingle(x, y) {
+    ctx.moveTo(x, y); ctx.arc(x, y - TETE_EPINGLE, RAYON_TETE, GOUTTE_DEBUT, GOUTTE_FIN); ctx.closePath();   // closePath trace le second flanc
+  }
   function tracerAttendus(attendus) {
     for (let k = 0; k < attendus.length; k++) {
-      const a = attendus[k], leve = a.genre === 'lever', r = RAYON_EPINGLE + (a.genre === 'dabord' ? 6 : 1);
+      // (décision 154 d) l'Appel qui part a déjà la forme de son épingle ; « d'abord » entoure la tête, lever la barre
+      const a = attendus[k], leve = a.genre === 'lever', r = leve ? RAYON_TETE + 2 : RAYON_TETE + 5, x = Math.round(a.x) | 0, bas = Math.round(a.y) | 0, y = bas - TETE_EPINGLE;
       for (let q = 0; q < 2; q++) {
         ctx.strokeStyle = q === 0 ? COULEURS.fond : a.genre === 'dabord' ? COULEUR_OBJECTIF : COULEURS.epingle; ctx.lineWidth = q === 0 ? 5 : 2.5;
         ctx.setLineDash(q === 1 && a.genre === 'appel' ? TIRETS_ATTENTE : PLEIN);
         ctx.beginPath();
-        if (leve) { ctx.moveTo(a.x - r, a.y - r); ctx.lineTo(a.x + r, a.y + r); } else ctx.arc(a.x, a.y, r, 0, 2 * Math.PI);
+        if (leve) { ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); } else if (a.genre === 'appel') goutteEpingle(x, bas); else ctx.arc(x, y, r, 0, 2 * Math.PI);
         ctx.stroke();
       }
     }
@@ -1399,17 +1408,17 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // (S1-1d) le trait de service, l'onde, la croix d'une rupture, les glyphes des sites, et leurs étiquettes, sous les épingles
     if (s.ressenti) { tracerRessenti(ctx, s.ressenti, echelleToile); ctx.setLineDash(PLEIN); }
-    // les épingles : pleine (Appel sur un gisement), creuse (étendue), pointillée (cible en attente d'un jeton)
+    // les épingles, en goutte (décision 154 d ; avant, un cercle sur la cible, comme un flocon) : la tête pleine (Appel sur un
+    // gisement), trouée (étendue), à carré (Tenir) ; en tirets et vide, la cible en attente d'un jeton
     for (let k = 0; k < s.epingles.length; k++) {
-      const p = s.epingles[k];
+      const p = s.epingles[k], x = Math.round(p.x) | 0, y = Math.round(p.y) | 0;
       ctx.setLineDash(p.attente ? TIRETS_ATTENTE : PLEIN);
-      ctx.lineWidth = 2; ctx.strokeStyle = p.attente ? COULEURS.epingle : COULEURS.epingleBord;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
-      if (!p.attente) { ctx.fillStyle = p.type === 'gisement' ? COULEURS.epingle : 'rgba(244, 234, 208, 0.25)'; ctx.fill(); }
-      ctx.stroke();
+      ctx.lineWidth = p.attente ? 2 : 2.5; ctx.strokeStyle = p.attente ? COULEURS.epingle : COULEURS.epingleBord;
+      ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();
+      if (!p.attente) { ctx.fillStyle = COULEURS.epingle; ctx.fill(); }
       // (S1-1b) Tenir : un carré plein au centre, une forme de plus que la couleur (§ 3.5)
-      if (!p.attente && p.type === 'tenir') { ctx.fillStyle = COULEURS.epingle; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
-      else if (!p.attente && p.type !== 'gisement') { ctx.strokeStyle = COULEURS.epingle; ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 3, 0, 2 * Math.PI); ctx.stroke(); }
+      if (!p.attente && p.type === 'tenir') { ctx.fillStyle = COULEURS.epingleBord; ctx.fillRect(x - 3, y - TETE_EPINGLE - 3, 6, 6); }
+      else if (!p.attente && p.type !== 'gisement') { ctx.fillStyle = COULEURS.epingleBord; ctx.beginPath(); ctx.arc(x, y - TETE_EPINGLE, 3, 0, 2 * Math.PI); ctx.fill(); }
     }
     ctx.setLineDash(PLEIN);
     // (S1-1d, S1-01) l'ordre qui attend le tic : l'Appel, un anneau en tirets à sa cible ; « d'abord », un anneau doré autour de

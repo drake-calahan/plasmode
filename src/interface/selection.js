@@ -18,6 +18,9 @@ import { SG_LIGNES, ETATS_SITE } from './lecteur-trame.js';
 
 /** Le rayon du glyphe d'une épingle, en pixels : l'aimant s'y ajoute. */
 export const RAYON_EPINGLE = 8;
+/** (Décision 154 d) L'épingle dessinée : une goutte, sa pointe sur la cible ; TETE_EPINGLE px au-dessus, le centre de sa tête, de
+ * RAYON_TETE px ; SOMMET_EPINGLE, son sommet. Un toucher sur la tête la choisit aussi, après celles dont la cible est sous le doigt. */
+export const TETE_EPINGLE = 13, RAYON_TETE = 7, SOMMET_EPINGLE = TETE_EPINGLE + RAYON_TETE;
 /** Le rayon du disque du cœur, en cellules, et celui du cœur gonflé. */
 export const RAYON_COEUR = 0.6, RAYON_COEUR_GONFLE = 1;
 /** Une structure est candidate quand une cellule de son empreinte, ou celle de sa puce, est à 1,5 cellule au plus du toucher. */
@@ -92,7 +95,9 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
     const b = r * EP_LARGEUR, numero = vue.epingles[b + EP_NUMERO];
     if (numero === VIDE) continue;
     const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = Math.hypot(x - ex - 0.5, y - ey - 0.5) * echelle;
-    if (d <= a + RAYON_EPINGLE) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d });
+    if (d <= a + RAYON_EPINGLE) { epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d }); continue; }
+    const tete = Math.hypot((x - ex - 0.5) * echelle, (y - ey - 0.5) * echelle + TETE_EPINGLE);
+    if (tete <= RAYON_TETE) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d });
   }
   epingles.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
   candidats.push(...epingles);

@@ -43,7 +43,7 @@ import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { jetonsVus, celluleAzur, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
-  JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
+  JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
   OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON,
@@ -453,6 +453,11 @@ export function creerControle({
     if (j2 && appelSurCorps(sel)) { toucherSol(w, camera.echelle); return; }
     if (!ouvrirSous(sx, sy, w, sel)) toucherSol(w, camera.echelle);
   }
+  // (décision 154 f) la feuille d'une rivale ouverte par un toucher sur une cellule libre, à côté d'elle, garde cet endroit : [Appel] y va
+  function garderSol(c, w) {
+    const x = Math.floor(w.x), y = Math.floor(w.y);
+    if (c.genre === 'rivale' && ouverte('appel') && proprioSous(x, y) === PROPRIO_LIBRE) feuille.sol = { x, y };
+  }
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat.
   function ouvrirSous(sx, sy, w, sel) {
     if (loupeOuverte(sel, camera.echelle)) {
@@ -463,7 +468,7 @@ export function creerControle({
     }
     if (sel.candidats.length > 0) {
       const c = sel.candidats[0];
-      ouvrirFeuille(c, sel.candidats.slice(0, PUCES));
+      ouvrirFeuille(c, sel.candidats.slice(0, PUCES)); garderSol(c, w);
       dernierToucher = c.genre === 'epingle' ? { numero: c.numero, x: sx, y: sy, t: instant } : null;   // (S1-1d) deux touchers : d'abord
       return true;
     }
@@ -480,7 +485,7 @@ export function creerControle({
       const w = versMonde(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
       const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle });
-      if (choisi) ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES));
+      if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(choisi, w); }
       else toucherSol(w, echelle);
       return;
     }
@@ -1039,7 +1044,15 @@ export function creerControle({
       }
       // (décision 82 f du J3, tâche I1b) [Appel] sur la feuille d'un gisement à colonie : l'Appel « gisement » sur son centre
       // (champ 7), ou la question sans jeton libre ; la feuille se ferme
+      // (décision 154 f) sur la feuille d'une rivale ouverte à côté d'elle, l'Appel à l'endroit touché, tant qu'il est libre
       case 'appel': {
+        if (!fantome && vue && feuille && feuille.genre === 'rivale') {
+          const s = feuille.sol;
+          if (!s || proprioSous(s.x, s.y) !== PROPRIO_LIBRE) return false;
+          feuille = null;
+          appel({ x: s.x, y: s.y, typeAppel: 'etendue' });
+          return true;
+        }
         if (fantome || !vue || !feuille || feuille.genre !== 'gisement') return false;
         const r = colonieDe(vue, feuille.numero);
         if (r < 0) return false;

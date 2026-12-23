@@ -177,7 +177,7 @@ export const OBJECTIFS_PANNEAU = gele({
   rivale: gele({ but: 'Mets Azur à ta merci, puis choisis', condition: 'Prive-la de flocons, 6 s de suite', etape: 'ou tue toutes ses cellules', issue: 'À 0:00, le lieu est perdu.' }),
   // (S1-1d, § 3.4 : les deux étapes, la première cochée une fois le flocon caché touché ; le texte est celui du SPEC. Avant :
   // but: 'Touche le flocon caché, puis tiens le riche après la lampe', condition: '')
-  tenir: gele({ but: '1. Trouve le flocon caché (la Curiosité aide).', condition: '2. Après la lampe, tiens le flocon riche 0:30.' }),
+  tenir: gele({ but: '1. Trouve le flocon caché (la Curiosité aide).', condition: '2. Après la lampe, tiens le flocon riche.' }),
 });
 /**
  * (Lot V1 du J3, décision 148 b ; refondu au lot S1-1b, décision 153 a et c) Les deux voies de l'objectif rivale : le moyen
@@ -360,6 +360,8 @@ export const detailCran = (veines, courant) => `veines ${ecart(veines - courant)
 //   ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher']
 export const EFFETS_CRANS = gele(['un chemin : coupé, délié', 'deux chemins tiennent', 'plus de chemins, cher']);
 export const CRAN_EN_COURS = 'en cours';
+/** (décision 154 c) Ce que fait le corps sans Appel à chaque cran de Curiosité, là où la règle du lieu le veut ; 25 signes au plus. */
+export const EFFETS_CURIOSITE = gele(['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailTissu = tissu => `tissu ${virgule(tissu)} S par pouls`;
 export const detailCuriosite = (tissu, exploratrices) => `${detailTissu(tissu)} · ${Math.round(exploratrices)} cellules en quête`;
@@ -524,7 +526,7 @@ export const LIGNES_ACTE_I = gele([
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),
   ligne('contact.perdu', 'aparte', 'La bleue tient toujours sa part de la boîte.'),
   // (décision 68 c du J3 ; avant, « Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls. »)
-  ligne('lampe.debut', 'conseil', 'Curiosité : tes cellules en quête trouvent ce qui ne sent rien. Bouton Pouls.'),
+  ligne('lampe.debut', 'conseil', 'Curiosité 1 : ton corps suit l\'odeur des flocons. À 2, il explore partout. Bouton Pouls.'),
   ligne('lampe.annonce.aparte', 'aparte', 'Je règle la lampe sur le grain riche.'),
   ligne('lampe.annonce.conseil', 'conseil', "La lampe s'allumera sur le grain marqué : elle y brûle tout sauf les cœurs pendant 12 pouls, puis y laisse une cicatrice 10 pouls."),
   ligne('lampe.intervention', 'aparte', 'La lampe chauffe le grain. Tout ce qui y pousse brûle.'),

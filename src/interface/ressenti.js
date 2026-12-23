@@ -14,7 +14,7 @@ import {
 } from './lecteur-trame.js';
 import { tenirAttire, siteDe, lieuSeparation } from './vue-ecran.js';
 import {
-  etiquetteRupture, ligneRupture, ligneUsure, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues,
+  etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues,
   suse, affame, tombe, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte,
 } from './textes/ressenti.js';
 
@@ -69,12 +69,13 @@ export function creerRessenti() {
         ticRupture = t;
         modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3), t0: t });
         if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3) }); }
-      } else if (type === EVENEMENTS.epingleUsee && a2 === JOUEUR && a3 >= 0) {
+      } else if ((type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0) {
         const x = a3 % W, y = (a3 - x) / W;
         let c = null;
         for (const h of coeursAvant) if (c === null || (h.x - x) ** 2 + (h.y - y) ** 2 < (c.x - x) ** 2 + (c.y - y) ** 2) c = h;
         modele.usees.push({ x, y, age: 0, t0: t });
-        annonces.push({ cle: 'usure', texte: ligneUsure(c === null ? 0 : x - c.x, c === null ? 0 : y - c.y) });
+        const ligne = type === EVENEMENTS.morsureUsee ? ligneMorsureUsee : ligneUsure;   // (décision 154 e)
+        annonces.push({ cle: 'usure', texte: ligne(c === null ? 0 : x - c.x, c === null ? 0 : y - c.y) });
       } else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
       else if (type === EVENEMENTS.marque && a3 === JOUEUR) modele.marques.push({ categorie: a1, fait: a2 });
       else if (type === EVENEMENTS.coeurSuccede && a3 === JOUEUR) relais(vue, a2 % W, (a2 - a2 % W) / W);
@@ -161,15 +162,18 @@ export function creerRessenti() {
     if (O === undefined) return;
     for (let r = 0; r < EP_LIGNES; r++) {
       const e = r * EP_LARGEUR, b = r * OR_LARGEUR, o = O[b + OR_ORDRE];
-      if (E[e + EP_NUMERO] === VIDE || !(o > 0) || o === ORDRE_MORSURE || O[b + OR_SERVIE] < 0) continue;
+      if (E[e + EP_NUMERO] === VIDE || !(o > 0)) continue;
       const x = E[e + EP_X], y = E[e + EP_Y];
+      const use = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? suse(O[b + OR_RESTE]) : null;
+      // (décision 154 e) une Morsure n'attire rien : sans trait ni mot de service, elle ne dit que le temps avant de s'user
+      if (o === ORDRE_MORSURE) { if (use !== null) L.push({ numero: E[e + EP_NUMERO], x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use }); continue; }
+      if (O[b + OR_SERVIE] < 0) continue;
       if (E[e + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)) continue;
       const p = plusProche(vue, x, y);
       if (p === null) continue;
       const servie = O[b + OR_SERVIE] > 0, dabord = O[b + OR_DABORD] === 1;
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       const texte = !servie ? SERVICE_ATTENTE : dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null;
-      const use = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? suse(O[b + OR_RESTE]) : null;
       L.push({ numero: E[e + EP_NUMERO], x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, use });
     }
   }
@@ -297,6 +301,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     s.cachees++;
   };
   for (const o of m.services) {
+    if (o.x0 === o.x1 && o.y0 === o.y1) continue;   // une Morsure (154 e) n'a pas de trait
     const a = P(o.x0, o.y0), b = P(o.x1, o.y1);
     s.traits.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, etat: o.etat, use: o.use !== null, dabord: o.dabord });
   }
@@ -310,9 +315,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = P(o.x, o.y); s.croix.push({ x: p.x, y: p.y }); etiquette('rupture', o.texte, p, 8 * e, true); }
   for (const o of m.coeurs) etiquette('faim', o.texte, P(o.x, o.y), Math.max(8, ech), true);
   if (!sansTombe) for (const o of m.tombes) etiquette('tombe', o.texte, P(o.x, o.y), Math.max(4, ech / 2), o.soi);
-  for (const o of m.services) if (o.use !== null) etiquette('usure', o.use, P(o.x1, o.y1), 8 * e, true);
+  for (const o of m.services) if (o.use !== null) etiquette('usure', o.use, P(o.x1, o.y1), Math.max(14, 8 * e), true)   /* au-dessus de la tête de l'épingle (154 d) */;
   for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
-  for (const o of m.services) if (o.texte) etiquette('service', o.texte, P(o.x1, o.y1), 8 * e);
+  for (const o of m.services) if (o.texte) etiquette('service', o.texte, P(o.x1, o.y1), Math.max(14, 8 * e));
   return s;
 }
 

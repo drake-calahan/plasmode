@@ -569,11 +569,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       texte(fantomeTexte, m.fantome.texte);
     }
     // (lot I3, J3-95) l'annonce d'un refus
-    montrer(refusLigne, !!m.refus);
-    if (m.refus) {
+    // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
+    const dit = m.refus ?? (d.portrait ? m.etatCorps ?? null : null);
+    montrer(refusLigne, dit !== null);
+    if (dit !== null) {
       const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
       if (eco !== refusEconomie || monte !== refusMonte) placerRefus(d, d.largeur, eco, monte);
-      texte(refusTexte, m.refus.texte);
+      texte(refusTexte, dit.texte);
     }
     // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient
     // avant la carte de fin (seance.issue(), page.js), et un contrôle qui la garde encore ne la remontre pas par-dessus

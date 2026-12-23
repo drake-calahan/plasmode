@@ -25,8 +25,8 @@ export const MESSAGES_GESTE = gele({
   sansJeton: 'Aucun Appel libre : attends la fin du verrou d\'un jeton, puis mords.',
   // l'épingle choisie est levée pour une Morsure ; son jeton est verrouillé un pouls
   morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dès que son jeton est libre, dans 1 pouls.',
-  // (contre-s1-1d.md, m4) le joueur a ouvert autre chose avant que le jeton se libère
-  morsureQuittee: 'Morsure annulée : tu as ouvert autre chose. Touche la rivale pour recommencer.',
+  // (contre-s1-1d.md, m4 ; contre-s1-1d-b.md, n1) autre chose s'est ouvert avant que le jeton se libère, par le joueur ou par le jeu
+  morsureQuittee: 'Morsure annulée : autre chose s\'est ouvert. Touche la rivale pour recommencer.',
   // la cible de cette Morsure n'est plus là quand le jeton se libère
   cibleMorsure: 'Morsure annulée : la cible n\'est plus là. Choisis-en une autre.',
   // le mot « Azur » touché avant qu'elle soit vue
@@ -40,6 +40,8 @@ export const texteGeste = message => (message ? MESSAGES_GESTE[message.cle] ?? n
 const C = COMMANDES, R = RAISONS;
 // (contre-s1-1d.md, m1) le seuil est celui du lieu : 5 S à l'acte I, 1 S à Carmin et au Dédale (poussee.js, tresorMinPoussee)
 const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
+// (décision 154 f) un Appel dont la cible est déjà couverte
+const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas atteint.';
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {
@@ -48,9 +50,9 @@ const REMEDES = {
     [R.horsDePortee]: 'Trop loin : pose d\'abord un Appel plus près.',
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
   },
-  [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.' },
+  [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA },
   [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.' },
-  [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.' },
+  [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA },
   [C.pousser]: { [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
@@ -96,6 +98,9 @@ const DIRECTIONS = ['l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest'
 export const direction = (dx, dy) => (dx === 0 && dy === 0 ? '' : DIRECTIONS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]);
 /** (§ 2.4, § 3.4) Une épingle usée : laquelle (sa direction depuis le cœur) et pourquoi. */
 export const ligneUsure = (dx, dy) => { const d = direction(dx, dy); return `Ton Appel${d ? ` vers ${d}` : ''} s'est épuisé : rien n'y mène.`; };
+
+/** (décision 154 e) Une Morsure usée : la même phrase, et ce qui n'avance plus. */
+export const ligneMorsureUsee = (dx, dy) => { const d = direction(dx, dy); return `Ta Morsure${d ? ` vers ${d}` : ''} s'est épuisée : son bras n'avance plus.`; };
 
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
 const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
@@ -164,6 +169,15 @@ export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur
   else if (jeton > 0) l.push(`jeton bloqué ${jeton} pouls`);
   return l.join(' · ');
 }
+
+// ---------------------------------------------------------------- le corps sans Appel (décision 154 c)
+
+/**
+ * Ce que fait le corps quand aucun Appel n'est actif, par la règle que porte la trame (champ 49, BP_SEUL) : 3, il ne pousse que sur le
+ * flocon touché ; 2, il suit aussi l'odeur ; 1, il explore partout. Rien sous la règle d'avant (0).
+ */
+export const ETATS_CORPS = Object.freeze(['', 'explore partout', 'suit l\'odeur des flocons', 'attend']
+  .map(quoi => (quoi ? `Aucun Appel : ton corps ${quoi}. Touche un endroit pour l'y envoyer.` : '')));
 
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 
