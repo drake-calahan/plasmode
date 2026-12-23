@@ -34,7 +34,7 @@ import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croi
 import { installerCoeur, etapeCoeurs } from './coeur.js';
 import { installerRuptures, publierRuptures } from './rupture.js';
 import { installerBudget, ecrireBudget } from './budget.js';
-import { installerIntention, verifierIntentions, finirVerrous, entretenirMorsures } from './intention.js';
+import { installerIntention, verifierIntentions, etapeJetons, entretenirMorsures } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
@@ -139,7 +139,7 @@ export function installerRegles(monde, options = {}) {
   installerObservateur(monde);
   // les verrous des jetons qui finissent à ce tic, avant les commandes du tic (un jeton libéré au tic fin sert à une
   // commande de ce tic ; intention.js) : la seule étape placée avant celle des commandes
-  etape(monde, 'jetons', finirVerrous);
+  etape(monde, 'jetons', etapeJetons);
   monde.etapes.unshift(monde.etapes.pop());
   // J2, étape 3 : les effets datés du lieu (observateur.js ; cahier du jalon 2, § 3.2), juste après les commandes
   // (et la fin des mercis : traiter.js)

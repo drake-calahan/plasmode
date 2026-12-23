@@ -32,8 +32,10 @@
 //   choisi l'ordre). Ni le soin ni la Morsure ne s'usent ainsi.
 // La Morsure du joueur s'use à sa façon, dans un lieu qui donne `usureMorsure` (tics ; décision 154 e du J3) : sans cellule
 // visée morte ni pas du bras vers sa cible depuis ce temps, elle tombe à la fin d'un pouls, son jeton LIBRE, et `morsureUsee`
-// est publié. Son épingle porte alors trois champs de plus : `proche`, la plus petite distance du corps à sa cible (−1 : pas
-// encore relevée), `vu`, le tic de son dernier progrès, et `morte`, 1 si une cellule visée est morte depuis le dernier relevé.
+// est publié. Son compteur attend, lui aussi, tant qu'une autre épingle porte « d'abord » (décision 154 g). Son épingle porte
+// alors trois champs de plus : `proche`, la plus petite distance du corps à sa cible (−1 : pas encore relevée), `vu`, le tic
+// de son dernier progrès, reculé d'autant de tics que le compteur a attendu (compteur = tic − vu ; etapeJetons), et `morte`,
+// 1 si une cellule visée est morte depuis le dernier relevé.
 // Tenir (type 6, S1 § 2.7, lot S1-1b ; tenir.js) : posée par l'ordre « tenir », jamais atteinte ni usée ; elle n'attire que
 // sur un gisement non vide, avant comme après la tenue (décision 151 c), sous « relatif » comme sous « max ».
 // Les champs d_p et dmin_p sont du travail (monde.travail.epingles[id], une case par cible, vidé à la restauration) : ils
@@ -471,14 +473,15 @@ export function noterMorteVisee(monde, j) {
 }
 
 // le relevé d'une Morsure à la fin d'un pouls (décision 154 e) : `best`, la distance du corps à sa cible ; un pas vers elle ou
-// une cellule visée morte fait repartir `vu` ; rend vrai si elle est usée. Une épingle sans ces champs ne s'use pas.
-function morsureEstUsee(monde, t, best) {
+// une cellule visée morte fait repartir `vu` ; rend vrai si elle est usée. Une épingle sans ces champs ne s'use pas ; ni tant
+// qu'une autre porte « d'abord », même si son compteur était déjà plein quand il s'est arrêté (décision 154 g).
+function morsureEstUsee(monde, org, t, best) {
   const usure = monde.etatJ2.lieu.usureMorsure;
   if (usure === undefined || t.vu === undefined) return false;
   if (t.morte === 1 || (t.proche >= 0 && best < t.proche)) t.vu = monde.tic;
   t.morte = 0;
   if (t.proche < 0 || best < t.proche) t.proche = best;
-  return monde.tic - t.vu >= usure;
+  return monde.tic - t.vu >= usure && !suspendue(org, t.n);
 }
 
 /**
@@ -529,7 +532,7 @@ function tracerCouloir(monde, org, t) {
   let dist = calc.dist, best = LOIN, co = -1;
   const liste = org.liste;
   for (let a = 0; a < org.n; a++) { const i = liste[a], d = dist[i]; if (d < best || (d === best && i < co)) { best = d; co = i; } }
-  if (morsureEstUsee(monde, t, best)) return true;
+  if (morsureEstUsee(monde, org, t, best)) return true;
   if (co < 0 || best >= LOIN) return false;
   // le chemin, de c_o vers T : à chaque pas, la voisine d'indice le plus petit qui est sur un plus court chemin
   const chemin = T.chemin;
@@ -619,6 +622,29 @@ export function finirVerrous(monde) {
   }
 }
 
+/** L'étape « jetons », à chaque tic, avant les commandes : les verrous qui finissent, puis l'attente des Morsures. */
+export function etapeJetons(monde) {
+  finirVerrous(monde);
+  suspendreMorsures(monde);
+}
+// (décision 154 g du J3, corrections de S1-1f) tant qu'une autre épingle porte « d'abord », le compteur d'usure d'une Morsure
+// du joueur attend : `vu` avance d'un tic à chaque tic, et tic − vu, que lisent la fin de pouls et le champ 50, ne bouge pas
+function suspendreMorsures(monde) {
+  if (monde.etatJ2.lieu.usureMorsure === undefined) return;
+  const org = monde.organismes[1];
+  if (org.epingleDabord[0] === 0) return;
+  const liste = org.etat.intentions;
+  for (let r = 0; r < liste.length; r++) {
+    const t = liste[r];
+    if (t.type === TYPE_MORSURE && t.vu !== undefined && t.vu < monde.tic && suspendue(org, t.n)) t.vu++;
+  }
+}
+// une autre épingle que `n` porte-t-elle « d'abord » ? L'usure de `n` attend alors (décision 154 g du J3)
+function suspendue(org, n) {
+  const dabord = org.epingleDabord[0];
+  return dabord !== 0 && dabord !== n;
+}
+
 /**
  * Étape d'une fois par seconde : les épingles dont une cellule de l'organisme occupe la cible sont retirées (événement
  * intentionAtteinte, dans l'ordre des organismes puis des épingles), leur jeton redevient libre, et l'attrait est recalculé.
@@ -654,10 +680,10 @@ function prise(monde, org, a) {
 // (décision 154 g du J3 : tant qu'une épingle porte « d'abord », le compteur des autres attend, comme sous une Poussée ; le
 // sien va)
 function user(monde, org, usure) {
-  const liste = org.etat.intentions, E = travailEpingles(monde, org.id), dabord = org.epingleDabord[0];
+  const liste = org.etat.intentions, E = travailEpingles(monde, org.id);
   for (let r = 0; r < liste.length; r++) {
     const t = liste[r];
-    if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || (dabord !== 0 && dabord !== t.n) ? 0 : 10);
+    if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10);
   }
   for (let r = 0; r < liste.length;) {
     const t = liste[r];

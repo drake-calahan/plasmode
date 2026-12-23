@@ -895,7 +895,9 @@ absent ou « max », tout ce qui précède vaut tel quel, au bit près.
 - *Usure d'une Morsure* (donnée `usureMorsure`, des tics, un multiple de 60, sous `service` « relatif » ; 300 à Premier contact
   et à La lampe ; décision 154 e du J3) : relevée à la fin d'un pouls, à l'étape des couloirs. Un progrès est une cellule visée
   morte au contact, ou une distance du corps à la cible plus petite que toutes les précédentes. Sans progrès depuis
-  `usureMorsure` tics, l'épingle tombe, son jeton redevient libre sans verrou au même tic, et `morsureUsee` est publié. Une
+  `usureMorsure` tics, l'épingle tombe, son jeton redevient libre sans verrou au même tic, et `morsureUsee` est publié. Le
+  compteur attend tant qu'une autre épingle porte « d'abord » (décision 154 g), à l'étape `jetons`, tic par tic : ce que dit
+  l'écran ne bouge pas, et une Morsure dont le compteur était déjà plein tient jusqu'à ce que « d'abord » s'ôte. Une
   partie sauvée avant cette donnée se relit sans elle : ses Morsures ne s'usent pas.
 - *Déjà là* (décision 154 f du J3) : sous `pousseChoisie`, un Appel ou un remplacement du joueur dont l'épingle serait atteinte
   à la pose (`dejaTenue`) est refusé « déjà là » (35), avant « aucun jeton » ; rien n'est posé ni retiré, aucun jeton ne bouge.
