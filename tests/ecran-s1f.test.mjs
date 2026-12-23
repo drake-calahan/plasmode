@@ -41,9 +41,9 @@ test('154 c : sans Appel, une ligne d\'état dit ce que fait le corps — il att
   assert.equal(modele({ ...seul(3), epingles: EPINGLES }).etatCorps ?? null, null);
   assert.equal(modele(seul(3), { attendus: [{ genre: 'appel', x: 60, y: 30 }] }).etatCorps ?? null, null);
   assert.equal(modele(seul(3), { message: { cle: 'corps' } }).etatCorps ?? null, null);
-  // une Morsure seule n'envoie pas le corps
+  // une Morsure seule n'envoie pas le corps, et la ligne le dit (S1-1e, 154 o.2 ; forme d'avant : ATTEND, « ton corps attend »)
   const m = new Array(F.OR_LARGEUR).fill(-1); m[0] = 5;
-  assert.equal(modele({ epingles: EPINGLES, s1: { ...seul(3).s1, ordres: [m] } }).etatCorps?.texte, ATTEND);
+  assert.equal(modele({ epingles: EPINGLES, s1: { ...seul(3).s1, ordres: [m] } }).etatCorps?.texte, 'Aucun Appel : mordre n\'attire pas ton corps. Touche un endroit pour l\'y envoyer.');
   for (const t of Object.values(T.ETATS_CORPS)) assert.deepEqual(relever(t), [], t);
 });
 

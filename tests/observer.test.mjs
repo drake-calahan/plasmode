@@ -67,7 +67,8 @@ test('J1-14 : observer rend la forme du § 3.7 (jetons, épingles, flocons, tach
   const o = observer(lire(MONDE), { ...ECRAN, ligne: { cle: 'coeurRepu', texte: 'x' } });
   for (const k of ['tic', 'jetons', 'epingles', 'flocons', 'taches', 'coeur', 'bilan', 'delie', 'objectif', 'structures', 'ligne']) assert.ok(k in o, k);
   assert.equal(o.tic, 719);
-  assert.deepEqual(Object.keys(o.epingles[0]).sort(), ['age', 'cible', 'numero', 'type', 'x', 'y']);
+  // (S1-1e ; forme d'avant : ['age', 'cible', 'numero', 'type', 'x', 'y']) `service`, le trait de l'épingle, null sans la règle du S1
+  assert.deepEqual(Object.keys(o.epingles[0]).sort(), ['age', 'cible', 'numero', 'service', 'type', 'x', 'y']);
   for (const k of ['numero', 'x', 'y', 'reste', 'resteInitial', 'debit', 'tenu', 'distance']) assert.ok(k in o.flocons[0], k);
   for (const k of ['numero', 'cx', 'cy', 'rayon', 'classe', 'distance']) assert.ok(k in o.taches[0], k);
   for (const k of ['x', 'y', 'tresor', 'plafond', 'repu', 'affame', 'cible']) assert.ok(k in o.coeur, k);

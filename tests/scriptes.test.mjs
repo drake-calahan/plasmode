@@ -704,6 +704,7 @@ const MONTRE = Object.freeze({
   tic: 'tic', W: 'tic', H: 'tic', N: 'tic', proprio: 'flocons', gisements: 'flocons', taches: 'taches', epingles: 'epingles', jetons: 'jetons',
   coeurs: 'coeur', delieN: 'delie', structures: 'structures', territoire: 'territoires', structuresAutres: 'rivales', intentionsAutres: 'rivales',
   mercisCicatrices: 'contact', annonces: 'observateur', pioche: 'pioche', budget: 'pousse',   // budget : S1-1f, décision 154 (a, c)
+  ordres: 'epingles',   // S1-1e (table d'avant : sans `ordres`, qu'aucun Scripté ne lisait) : le trait de service d'une épingle, epingles[].service
 });
 function releve(lus) {
   return (vue, tic) => new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });
