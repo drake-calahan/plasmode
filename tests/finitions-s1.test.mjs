@@ -10,7 +10,8 @@ import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/inter
 import { RAYON_TETE, SOMMET_EPINGLE } from '../src/interface/selection.js';
 import { creerHud, disposition, modeleHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
-import { placerRessenti } from '../src/interface/ressenti.js';
+import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
+import { creerLentilles } from '../src/interface/lentilles.js';
 import { distancesCorps } from '../src/interface/vue-ecran.js';
 import { politiqueLampe, creerMemoireLampe } from '../src/interface/automates/politique-lampe.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
@@ -47,14 +48,23 @@ test('n2 (contre-s1-1e.md) : la bulle du Délié et celle du scalpel ne couvrent
 test('n3, Z15 (contre-s1-1e.md) : la bulle du Délié écartée d\'une épingle garde sa place d\'une image à l\'autre tant que cette place reste libre, au lieu de suivre le moindre mouvement de la carte', () => {
   for (const [l, h] of TAILLES) {
     const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, d.marges), sortie = {}, image = (x, y) => { const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }, sortie).bulle; return [b.x, b.y]; };
-    // une épingle sous la place d'origine de la bulle, puis une cellule plus loin, puis ailleurs
-    const libre = modeleHud({ vue: lire({}), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle, sous = [];
-    for (let y = 4; y < 100; y++) for (let x = 4; x < 100; x++) { const q = versEcran(camera, x + 0.5, y + 0.5); if (q.x > libre.x + 40 && q.x < libre.x + libre.l - 40 && q.y > libre.y + 45 && q.y < libre.y + libre.h - 10) sous.push([x, y]); }
-    assert.ok(sous.length > 0, `${l} × ${h}`);
-    const [x, y] = sous[sous.length >> 1], une = image(x, y);
-    assert.notDeepEqual(une, [libre.x, libre.y], 'écartée');
-    assert.deepEqual(image(x + 1, y), une, `${l} × ${h} : l'épingle bouge d'une cellule`);
-    assert.deepEqual(image(52, 52), une, `${l} × ${h} : l'épingle est partie`);
+    // deux épingles sous la place d'origine de la bulle, dont l'une l'enverrait seule ailleurs que l'autre
+    const libre = modeleHud({ vue: lire({}), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle, sous = [], seule = new Map();
+    for (let y = 4; y < 100; y++) for (let x = 4; x < 100; x++) {
+      const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle;
+      if (b.x !== libre.x || b.y !== libre.y) { sous.push([x, y]); seule.set(`${x},${y}`, { x: b.x, y: b.y, l: b.l, h: b.h }); }
+    }
+    assert.ok(sous.length > 1, `${l} × ${h}`);
+    const tete = ([x, y]) => { const q = versEcran(camera, x + 0.5, y + 0.5); return { x: q.x - RAYON_TETE - 3, y: q.y - SOMMET_EPINGLE - 3, l: 2 * RAYON_TETE + 6, h: SOMMET_EPINGLE + 7 }; };
+    let paires = 0;
+    for (const A of sous.filter((_, k) => k % 5 === 0)) for (const B of sous.filter((_, k) => k % 7 === 0)) {
+      const a = seule.get(String(A)), b = seule.get(String(B)); if ((a.x === b.x && a.y === b.y) || coupent(a, tete(B))) continue;
+      const une = image(...A); if (une[0] !== a.x || une[1] !== a.y) { image(52, 52); continue; }
+      paires++; assert.deepEqual(image(...B), une, `${l} × ${h} : ${A} puis ${B}`);
+      assert.deepEqual(image(52, 52), [libre.x, libre.y], `${l} × ${h} : l'épingle est partie, elle revient sous l'Économie`);
+      if (paires >= 40) break;
+    }
+    assert.ok(paires > 0, `${l} × ${h} : ${paires} paires`);
   }
 });
 
@@ -95,6 +105,15 @@ test('154 (q.5), vu au Détour : le mot de service d\'une épingle posée dans l
     for (const s of L) assert.ok(!coupent({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h }, { x: 8 * s.x1 - RAYON_TETE, y: 8 * s.y1 - SOMMET_EPINGLE, l: 2 * RAYON_TETE, h: SOMMET_EPINGLE }), `${x},${y} ${voisine} : sur une épingle`);
   }
   assert.deepEqual(poser([service(60, 60, '5 sur 8')], anneau).etiquettes, poser([service(60, 60, '5 sur 8')], null).etiquettes);
+});
+
+test('154 (q.5) : à la toile, l\'anneau dessiné de l\'Objectif est celui que le mot de service évite, et « 5 sur 8 » s\'y lit dehors', () => {
+  const l = new Array(F.OR_LARGEUR).fill(-1); l[F.OR_ORDRE] = 1; l[F.OR_DABORD] = 0; l[F.OR_SERVIE] = 1; l[F.OR_TENUES] = 5; l[F.OR_SANS_PROGRES] = 0; l[F.OR_SEUIL] = 8;
+  const vue = lire({ gisements: [{ numero: 1, x: 68, y: 60, reste: 234, resteInitial: 234 }], objectif: { id: 1, progres: 0, cible: 2, gisement: 1 }, epingles: [{ numero: 1, x: 68, y: 60, t0: 100, type: 'gisement' }], s1: { ordres: [l] } });
+  const ressenti = creerRessenti(); ressenti.trame(vue);
+  const s = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }).dessiner(vue, { lentille: 0 }, cam(1400, 966), { largeur: 1400, hauteur: 966, u1: true, j2: {}, ressenti: ressenti.modele });
+  assert.ok(s.objectif, 'un anneau'); const e = s.ressenti.etiquettes.find(o => o.texte === '5 sur 8'); assert.ok(e, JSON.stringify(s.ressenti));
+  assert.ok(Math.hypot(Math.max(0, Math.abs(e.x - s.objectif.x) - e.l / 2), Math.max(0, Math.abs(e.y - s.objectif.y) - e.h / 2)) >= s.objectif.r, JSON.stringify([e, s.objectif]));
 });
 
 // ---------------------------------------------------------------- n3 : les gardes de La lampe

@@ -14,7 +14,7 @@ Base : `j3` = 5308715. Tout le travail est sur `j3`, essais d'abord (vus échoue
 | 154 o.3, Le détour, S1-10 | **3,56 %** (5,7 % à S1-1f, pour 5 %) | gagné par la politique seule ; la cause reste (§ 5, 1) |
 | 154 o.4, La lampe à l'écran, graine 7 | **gagnée** | écran 30 sur 30, graines 1 à 30 |
 | 154 o.2, ligne d'état sous Morsures seules | **fait** | « Aucun Appel : mordre n'attire pas ton corps. Touche un endroit pour l'y envoyer. » |
-| 154 o.5, essai des fichiers de lieu | **fait** | `tests/politiques-s1e.test.mjs` |
+| 154 o.5, essai des fichiers de lieu | **fait, plus étroit que la décision** | `tests/politiques-s1e.test.mjs` : `usureMorsure` n'est exigée que sous `service: "relatif"` ; Carmin et Le dédale gardent le jeton de leurs Morsures en T1 (accepté, 154 r.1) |
 | 154 p.4, bulle du Délié (n3) | **fait** | S1-05 : 0 manquement, 153 relevés, vrais dessins |
 | m1 à m3 de contre-v1.md ; n1, n2 de contre-s1-1f-b.md | **faits** | § 1.3 |
 | Banc « Montrer au client » | **fait** | 15 captures, regardées (§ 3) |
@@ -48,7 +48,8 @@ Base : `j3` = 5308715. Tout le travail est sur `j3`, essais d'abord (vus échoue
 - **Défaut trouvé sur une capture** : un refus, gardé 9 s, se lisait encore sur la carte de fin (Premier contact, graine 1 :
   « Refus : hors du territoire » sur « Acte I · Jour 3 »). Il se tait maintenant sous une carte pleine (b87d153, 4c80be6).
 - **Défaut trouvé au banc des gestes** : au Détour, graine 3, la bulle « Ton Appel » couvrait une autre épingle du joueur. Le toucher
-  fermait la bulle au lieu d'ouvrir la feuille. La bulle évite maintenant toutes les épingles du joueur : 63 cas couverts sur 972
+  fermait la bulle au lieu d'ouvrir la feuille. La bulle ancrée à la carte évite maintenant les autres épingles du joueur (celles du Délié et du scalpel depuis les
+  finitions de T1, § 7) : 63 cas couverts sur 972
   avant, 0 après (f4f344e, 06ca724).
 
 ### 1.3 Les mineurs
@@ -121,12 +122,12 @@ Commande : `node tools/conteneur.mjs tools/banc/t1-captures.mjs --images finies 
 | une épingle qui s'use | `use-01-une-epingle-s-use` | Le détour : « s'use dans 0:15 » sur une épingle, trait orange |
 | scalpel possible, puis daté | `scalpel-01-possible`, `scalpel-02-date` | « Scalpel possible à 6:00 », puis « Scalpel dans 2:58 », cercle rouge sur le corps et bulle |
 | un Délié avec sa croix | `scalpel-03-delie-croix` | croix, « Rompu ici : capillaire trop fin », puce « 1 corps délié », ligne du carnet |
-| un bras tenu sous la riposte | `tenu-01-bras-tenu-riposte`, `tenu-02-feuille-tenir` | Premier contact : épingle Tenir au contact d'Azur, « ta cellule tombe dans 2 pouls » ; sa feuille |
+| un gisement tenu à Premier contact | `tenu-01-bras-tenu-riposte`, `tenu-02-feuille-tenir` | un gisement tenu, au contact d'Azur, « ta cellule tombe dans 2 pouls » ; sa feuille. (Forme d'avant : « un bras tenu sous la riposte » ; le siège est rompu à cet instant, donc la riposte ne joue pas : n1 de `contre-s1-1e.md`) |
 | la feuille gisement | `gisement-01-feuille-gisement` | Carmin : « Gisement de P · reste 120 P », trois crans, [Appel] |
 | la merci d'Azur par le siège | `merci-01-merci` | siège 6 sur 6, « Azur à ta merci, encore 0:18 », Dévorer ou Épargner |
 | les cartes de fin | `merci-02-carte-de-fin`, `fin-*` | quatre victoires de l'acte I, plus une défaite qui dit pourquoi et comment gagner |
 
-- **La riposte de `tenu-01` est forcée par le banc** (`riposte10`, × 2). Aucun lieu livré ne la porte, et rien à l'écran ne la montre.
+- **La riposte de `tenu-01` est allumée par le banc** (`riposte10`, × 2) **mais ne joue pas à l'instant de l'image** : Azur n'y est pas assiégée. Aucun lieu livré ne la porte.
 - **Premier contact, graine 5**, se gagne au navigateur alors que la sonde la perd. La sonde joue en 823 × 707, la capture en 1400 × 966 ; je n'ai
   pas cherché plus loin.
 - Les captures `tenu`, `merci` et `fin` précèdent 06ca724, qui ne change que la place d'une bulle ; trois des cartes de fin
@@ -163,3 +164,18 @@ Commande : `node tools/conteneur.mjs tools/banc/t1-captures.mjs --images finies 
   S1-16 sont donc dans `lot-s1-1.md` et `docs/v2/j3/taches.md`.
 - Un seul navigateur, Chromium sans tête, dessins calculés par le processeur. Aucun vrai téléphone, aucune mesure de fluidité.
 - Ni la politique à l'écran ni le Scripté ne disent si l'écran est clair pour quelqu'un : c'est S1-14.
+
+## 7. Finitions de T1, après la contre-épreuve (directeur, décision 154 q.5 et r)
+
+Sur `claude/s1-finitions`, pendant la partie du joueur neuf, puis versé dans `j3`. Essais d'abord (`tests/finitions-s1.test.mjs`, 4 vus échouer).
+
+| Point | Avant | Maintenant |
+|---|---|---|
+| n2, bulles sur une épingle (1 000 tirages de trois épingles, à chaque taille) | la bulle du Délié : 74 en 1400 × 966 ; celle du scalpel : 1 | 0 et 0, aux deux tailles, sans couper de panneau |
+| q.5, la ligne d'un refus sur « Scalpel 2:51 » | toujours à 96 px du haut | juste au-dessus ou au-dessous de la menace, et la bulle l'évite là où elle est |
+| q.5, « 5 sur 8 » sous l'anneau de l'Objectif | écrit dans l'anneau | autour de l'anneau, sans couvrir une épingle ; « s'use dans N » aussi |
+| n3 | Z7, Z8, Z9, Z15, Z27 sans essai | un essai chacune, vues prises |
+
+- **Z14** (une épingle pèse plus qu'un panneau) n'a plus d'effet : dès qu'une place proche couvre une épingle ou un panneau, la bulle cherche
+  sur l'écran entier une place qui ne couvre ni l'une ni l'autre. Aucun essai ne la prend, et c'est dit ici.
+- Les motifs N1, N5, N6 (`mutations-s1e`) et B2 (`mutations-s1f`) suivent le code.

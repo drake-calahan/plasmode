@@ -16,7 +16,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const IN = 'src/logique/intention.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', SE = 'src/interface/selection.js', OB = 'src/interface/observer.js';
 const VO = 'src/interface/automates/vue-observee.js', SC = 'src/interface/automates/scripte.js', PD = 'src/interface/automates/politique-detour.js', PL = 'src/interface/automates/politique-lampe.js';
-const politique = ['tests/politiques-s1e.test.mjs'], ecran = ['tests/ecran-s1e.test.mjs'];
+const politique = ['tests/politiques-s1e.test.mjs'], ecran = ['tests/ecran-s1e.test.mjs'], finitions = ['tests/finitions-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['P1', 'observer() rend « en attente » pour un trait plein', OB, "O[b + OR_SERVIE] > 0 ? 'plein' : 'attente'", "O[b + OR_SERVIE] > 0 ? 'attente' : 'plein'", politique],
@@ -36,12 +36,28 @@ const MUTATIONS = [
   ['O2b', 'sans épingle, la ligne parle de mordre', HU, 'if (mordSeulement(vue)) t.etatCorps.texte', 't.etatCorps.texte', ecran],
   ['O5a', 'un lieu oublie pousseChoisie', 'src/logique/lieux/eveil.json', ', "pousseChoisie": 1', '', politique],
   ['O5b', 'un lieu où l\'on mord oublie usureMorsure', 'src/logique/lieux/contact.json', '"usureMorsure": 300, ', '', politique],
-  ['N1', 'la bulle du Délié posée sous l\'Économie sans regarder', HU, '    if (couvertureBulle(o.x, o.y, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones) >= POIDS_PANNEAU) {', '    if (false) {', ecran],
+  ['N1', 'la bulle du Délié posée sous l\'Économie sans regarder', HU, '    if (couvertureBulle(o.x, o.y, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones, epingles) >= POIDS_EPINGLE) {', '    if (false) {', ecran],
   ['N2', 'la bulle du Délié sous la place de l\'Économie, pas sous son bas vrai', HU, 'vraie !== null ? vraie.h : 0);', '0);', ecran],
   ['N3', 'un refus gardé se lit sur la carte de fin, à l\'image d\'après', EJ, 'montrer(refusLigne, dit !== null && montree === null);', 'montrer(refusLigne, dit !== null);', ecran],
   ['N4', 'une carte pleine qui s\'ouvre ne cache pas la ligne des refus', EJ, 'pageCarnet, pioche, refusLigne])', 'pageCarnet, pioche])', ecran],
-  ['N5', 'une bulle couvre une autre épingle du joueur', HU, 'couvre += Math.min(EPINGLES_MAX, epingles);', '', ecran],
-  ['N6', 'la bulle ne cherche pas plus loin pour une épingle', HU, 'pire >= POIDS_LOIN', 'pire >= POIDS_PANNEAU', ecran],
+  ['N5', 'une bulle couvre une autre épingle du joueur', HU, 'couvre += Math.min(EPINGLES_MAX, cachees);', '', ecran],
+  ['N6', 'la bulle ne cherche pas plus loin pour une épingle', HU, 'POIDS_LOIN = 1e5', 'POIDS_LOIN = 1e7', ecran],
+  // (finitions de T1 : n2 et n3 de contre-s1-1e.md, décision 154 q.5 ; Z14, le poids plafonné des épingles, n'a plus d'effet depuis T3)
+  ['Z7', 'La lampe, étape 5 : pousse vers la plus proche, même en attente', PL, 'epingleLaPlusProche(vue, cp.x, cp.y, true)', 'epingleLaPlusProche(vue, cp.x, cp.y)', finitions],
+  ['Z27', 'La lampe, étape 5 : sans épingle qui avance, la Poussée est perdue', PL, 'libres--; memoire.pousserEnAttente = false; }', 'libres--; } memoire.pousserEnAttente = false;', finitions],
+  ['Z8', 'La lampe, étape 0 : le rappel exige la cellule exacte', PL, 'if (n === VIDE || !au(E, e, x, y)) continue;', 'if (n === VIDE || E[e + EP_X] !== x || E[e + EP_Y] !== y) continue;', finitions],
+  ['Z9', 'La lampe, garde-manger : exige la cellule exacte', PL, 'if (E[e + EP_NUMERO] === VIDE || au(E, e, at.x, at.y)) continue;', 'if (E[e + EP_NUMERO] === VIDE || (E[e + EP_X] === at.x && E[e + EP_Y] === at.y)) continue;', finitions],
+  ['Z15', 'la bulle du Délié ne garde pas sa place d\'avant', HU, 'if (c < POIDS_EPINGLE) { o.x = x0; o.y = y0; } else', 'if (false) ; else', finitions],
+  ['T1', 'la place cherchée sur l\'écran entier ignore les épingles', HU, 'etiquettes, null, camera, Eco, zones, epingles), dist', 'etiquettes, null, camera, Eco, zones, null), dist', finitions],
+  ['T2', 'la bulle du Délié posée sur une épingle', HU, 'eco, zones, epingles) >= POIDS_EPINGLE', 'eco, zones, null) >= POIDS_EPINGLE', finitions],
+  ['T3', 'l\'écran entier n\'est pas cherché pour une épingle', HU, '  if (pire >= POIDS_LOIN) {', '  if (pire >= POIDS_PANNEAU) {', finitions],
+  ['T4', 'un bord d\'épingle effleuré ne compte pas', HU, 'cachees += POIDS_LOIN + a', 'cachees += a', finitions],
+  ['T5', 'un refus sur la plaque d\'une menace', HU, 'hautRefus(d, menaces);', 'HAUT_REFUS;', finitions],
+  ['T6', 'une bulle là où le refus s\'est posé', HU, 'z.refus.y = haut;', ';', finitions],
+  ['T7', 'l\'écran garde l\'ancienne hauteur du refus', EJ, ' || m.hautRefus !== refusHaut', '', finitions],
+  ['T8', 'le mot de service sur une épingle voisine', 'src/interface/ressenti.js', '!(tour && surEpingle(o))', 'true', finitions],
+  ['T9', 'le mot de service sous l\'anneau de l\'Objectif', 'src/interface/ressenti.js', 'if (anneau !== null && Math', 'if (false && Math', finitions],
+  ['T10', 'la toile ne donne pas l\'anneau', 'src/interface/lentilles.js', 'optionsRess.anneau = s.objectif;', '', finitions],
   ['L4', 'une Morsure qui porte « d\'abord » ne s\'use plus', IN, 'usure && !suspendue(org, t.n);', 'usure && org.epingleDabord[0] === 0;', ecran],
   ['L5', 'le compteur d\'une Morsure qui porte « d\'abord » ne court plus', IN, 't.vu < monde.tic && suspendue(org, t.n)) t.vu++;', 't.vu < monde.tic && org.epingleDabord[0] !== 0) t.vu++;', ecran],
   ['L6', 'à travers la loupe, l\'aimant de [Appel] à l\'échelle de la carte', CT, 'cible: cibleAppel(vue, w.x, w.y, echelle, aimant())', 'cible: cibleAppel(vue, w.x, w.y, camera.echelle, aimant())', ecran],
