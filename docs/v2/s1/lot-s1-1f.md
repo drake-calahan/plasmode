@@ -233,3 +233,61 @@ La forme est la même partout : ce qui se passe, puis le geste à faire. Les tro
 - Aucun joueur neuf (S1-1e). Aucun navigateur autre que Chromium, aucun téléphone.
 - La vue à l'écran de la Morsure usée et de la feuille d'Azur est prouvée par essais, pas par une capture.
 - Les Scriptés sont réglés aux graines 1 à 15 ; au-delà, rien n'est mesuré. Aucune batterie longue.
+
+## 10. Corrections après contre-épreuve
+
+Réponse à `contre-s1-1f.md` (renvoyé : D1 majeur, m1 à m6). Les sept défauts sont réels, aucun n'est refusé. Toutes les mesures sont
+**sous charge**.
+
+### 10.1 Défaut par défaut
+
+| Défaut | Correction | Preuve |
+|---|---|---|
+| **D1** « d'abord » fait perdre une Morsure (154 g) | Le compteur d'une Morsure attend tant qu'une autre épingle porte « d'abord » : la même suspension que pour un Appel, une seule fonction pour les deux. `modele.md` à jour | essais b199e7b, vus échouer (« partie 420 tics après sa pose »), code 297a1ac. Usée 10 fois sur 10 avant, 0 sur 10 après, en 1 500 tics ; sans « d'abord », rien ne change (graines 1, 6, 8 à 1 439) |
+| **m1** captures non versées | Les neuf `s1f-*` sont versées (f6b9118). La phrase du § 6.1 et le titre de 1e150b3 sont vrais depuis ce commit seulement ; à 1e150b3, ils étaient faux | `git ls-files docs/v2/s1/captures` |
+| **m2** [Appel] près d'Azur toujours « étendue » | La feuille garde la cible qu'aurait eue le même toucher sans Azur. [Appel] s'offre aussi sur les feuilles de structure et de tronçon d'une rivale (93 et 94) | essai c0ca191, code b398ae9. Graine 3, tic 2 500 : 34 touchers sur 138 envoyaient une autre cible, 0 après, au doigt et à la souris |
+| **m3** 5645999, commit de code, modifie des essais | **Écart reconnu, non réparable** : le commit est poussé, l'historique ne se réécrit pas. Il touche `obeit-s1f`, `trame-format`, `trame-j2` et `trame-s1` | Ici, chaque essai a son commit, avant le code ; seules les fumées de la sonde de mutations bougent avec elle |
+| **m4** comparaison sans `usureMorsure` non rejouable | `merci-contact-v1.mjs --usureMorsure n` ou `sans` ; quatre relevés versés, `releves/s1f-merci-sans-usure-*.jsonl` | essai 2ce97cf, code b398ae9. Sans l'usure : écran 9, naïf 8, naïf qui tient 5, inerte 0 |
+| **m5** K8, K6b, K11 sans essai | Trois essais (ec3ae37), dont une Morsure qu'Azur pose vraiment : l'ancien essai était vide | Chaque mutation fait échouer un essai ; elles sont E8, A7 et E9 de la sonde |
+| **m6** bulle sur le panneau Pouls | La bulle évite le panneau Pouls ou la feuille ouverts, et les panneaux du haut à leur taille vraie. Le banc compte en tics | § 10.2 |
+
+### 10.2 m6 en détail
+
+- **Reproduit à l'identique**, dans les conditions de la contre-épreuve (temps des images, dessins WebGL coupés dans une copie
+  jetable) : La lampe, graine 1, 4 manquements, 194 × 69 et 365 × 98 px. Avec la correction : 0. Captures regardées : la bulle est
+  au-dessus du panneau, qui se lit en entier.
+- **Compter en tics ne suffisait pas.** Le banc rendait alors 0 avec l'ancien `hud.js` aussi : la bulle, 100 tics, était partie avant
+  l'ouverture du panneau. Il relève donc maintenant chaque bulle à sa venue, le panneau Pouls ouvert, et un lieu à [Pouls] sans une
+  seule bulle relevée est un manquement.
+- **Deux coupes de plus, trouvées ainsi, déjà là avec l'ancien `hud.js`** : Le détour, 1400 × 966, sur la Menace, 153 × 31 px ; La lampe,
+  823 × 707, sur l'Économie, 166 × 8 px. La bulle se plaçait sur une hauteur estimée. Elle suit maintenant la taille mesurée, jeu
+  arrêté compris (essais 1001851 et b62b531, code 28ab057).
+- **Résultat, six lieux, graine 1** : 153 relevés, 1 948 boutons, 0 manquement, 0 texte coupé.
+- **Limite.** Avec les dessins WebGL, le banc ne finit toujours pas dans ce conteneur (arrêté sans un relevé). Le 0 vaut pour la page
+  sans eux ; ils ne placent aucun panneau.
+
+### 10.3 Mesures rejouées après D1
+
+| Mesure | Résultat à 297a1ac |
+|---|---|
+| S1-08 | premier pas de B, médiane 29 tics ; B avant A 10 sur 10 et A usée 0 avec « d'abord » |
+| Premier contact, graines 1 à 10 | identique ligne à ligne pour les quatre joueurs. Sur 10 : écran 9, naïf 8, naïf qui tient 7, inerte 0 |
+| S1-10, politique à l'écran, cinq lieux | 55 lignes sur 55 identiques ; Le détour reste à 5,7 % pour 5 % |
+| S1-10, Scripté au Dédale | 0 usée sur 87 |
+| J2-38, Premier contact et La lampe | 10 parties sur 10 identiques à chaque lieu, toutes gagnées |
+
+D1 ne change donc aucune partie mesurée ici.
+
+Mutations : `mutations-s1f.mjs` passe de 35 à 50, toutes prises (45 à 3015e19, puis B1 à B8 à f752b2b) ; U4 de `mutations-s1a.mjs`,
+recalée, est prise.
+
+Suite complète à f752b2b, d'un seul tenant : 2 936 essais, 2 930 passent, 6 échouent, les six de la dette (601, 602, 761, 763, 764, 2705),
+3 676 s sous charge. `npm run verifier` : code 0.
+
+### 10.4 Au directeur
+
+1. **Une bulle ancrée à un panneau** (« Délié », sous l'Économie) ne passe pas par cette recherche. Elle pourrait croiser le panneau
+   Pouls monté. Je ne l'ai pas vue le faire ; aucune partie du banc ne la montre. Proposition : un essai et la même recherche.
+2. **[Appel] s'offre sur les feuilles de toute rivale**, pas seulement d'Azur : la règle de 154 (f) y vaut de même. À confirmer.
+3. **S1-10 au Détour, 5,7 %** : inchangé, la question du § 7, point 3, reste ouverte.
+4. **« Mordre n'attire pas le corps »** : aucun texte ne le dit. Je n'en ai pas ajouté ; proposition : S1-1e.
