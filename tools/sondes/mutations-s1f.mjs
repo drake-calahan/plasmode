@@ -1,0 +1,96 @@
+// PLASMODE v2 — les mutations du lot S1-1f (sprint S1, décision 154 du cahier du J3, « le corps n'obéit qu'au joueur » ;
+// docs/v2/s1/lot-s1-1f.md), versées au dépôt par les décisions 78 (f) et 86 (j), sur le modèle de mutations-s1d.mjs : A,
+// pousser seul (a, c à la trame) ; C, la ligne d'état et les crans (c) ; D, l'épingle (d) ; E, la Morsure qui s'use (e) ; F, « déjà
+// là » et la feuille d'Azur (f) ; G, « d'abord » suspend l'usure (g) ; J, les jetons (i) ; N, les deux mineurs (n) ; S, les Scriptés (m).
+// Z1 et Z12 sont celles de docs/v2/s1/contre-s1-1d-b.md, qui survivaient au lot S1-1d.
+//
+// Usage : node tools/sondes/mutations-s1f.mjs <copie> [--json] [--seules=A1,E1,…]
+//         node tools/sondes/mutations-s1f.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Une mutation à la fois, comme mutations-s1d.mjs : code 1 si un motif manque ou se répète, ou si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const PO = 'src/logique/pointes.js', IN = 'src/logique/intention.js', CM = 'src/logique/commandes.js', TA = 'src/logique/trame.js', AP = 'src/logique/apercus.js', KO = 'src/logique/contact.js', LI = 'src/logique/lieux/charger.js';
+const CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', LE = 'src/interface/lentilles.js', SE = 'src/interface/selection.js', TR = 'src/interface/textes/ressenti.js';
+const PC = 'src/interface/automates/politique-contact.js', PD = 'src/interface/automates/politique-detour.js';
+const essai = (motif, fichier) => [`--test-name-pattern=${motif}`, fichier];
+const bras = ['tests/bras.test.mjs'], pousse = ['tests/pousse-s1f.test.mjs'], attend = ['tests/attend-s1f.test.mjs'], obeit = ['tests/obeit-s1f.test.mjs'], ecran = ['tests/ecran-s1f.test.mjs'], joueur = ['tests/controle-joueur-s1f.test.mjs'];
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  ['A1', 'le corps explore partout', PO, "org.etat.curiosite : 0;", "org.etat.curiosite : 2;", bras],
+  ['A2', 'une rivale choisit aussi sa pousse', PO, 'return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1;', 'return monde.etatJ2.lieu.pousseChoisie === 1;', bras],
+  ['A3', 'la règle vaut sans la donnée du lieu', PO, 'return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1;', 'return org.id === 1;', pousse],
+  ['A4', 'le contrôle au repos : une pointe sans attrait passe partout', PO, "  if (!choisitSaPousse(monde, org)) return 2;\n", '  return 2;\n', joueur],
+  ['A5', 'la trame dit la règle à l\'envers', TA, '3 - porteeSeule(monde, org) : 0;', '1 + porteeSeule(monde, org) : 0;', attend],
+  ['A6', 'l\'aperçu compte chaque cran avec la portée du cran en cours', AP, 'blocsCran(monde, org, 12, 2)', 'blocsCran(monde, org, 12, org.etat.curiosite)', attend],
+  ['C1', 'la ligne d\'état montrée pendant un Appel', HU, "&& vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE", '&& false', ecran],
+  ['C2', 'la ligne d\'état montrée pendant un Appel qui attend son tic', HU, "if (attendus[k].genre === 'appel') return 0;", '', ecran],
+  ['C3', 'la ligne d\'état écrite avec un refus', HU, 'const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;', 'const corps = etatCorps(vue, e.attendus);', ecran],
+  ['C4', '« attend » écrit au cran 2', HU, 'texte = ETATS_CORPS[corps];', 'texte = ETATS_CORPS[3];', ecran],
+  ['C5', 'la ligne d\'état coupée par le bord du panneau', HU, '.hud .economie .corps { margin-top: 4px; max-width: calc(260px * var(--e, 1)); margin-left: auto; white-space: normal;', '.hud .economie .corps { margin-top: 4px; max-width: calc(260px * var(--e, 1)); margin-left: auto;', ecran],
+  ['C6', 'l\'état dans la couleur d\'un refus', EJ, "COULEUR_ETAT = '#f1ead6'", "COULEUR_ETAT = '#f0c0a8'", ecran],
+  ['C7', 'l\'Éveil en portrait sans ligne d\'état', EJ, 'refusPortrait = disposee.portrait === true;', '', ecran],
+  ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();', 'ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
+  ['D2', 'l\'Appel en attente en disque sur sa cible', LE, "else if (a.genre === 'appel') goutteEpingle(x, bas);", "else if (a.genre === 'appel') ctx.arc(x, bas, 9, 0, 2 * Math.PI);", ecran],
+  ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'if (tete <= RAYON_TETE)', 'if (false)', ecran],
+  ['E1', 'une Morsure sans effet ne s\'use pas', IN, 'return monde.tic - t.vu >= usure;', 'return false;', obeit],
+  ['E2', 'une cellule visée morte ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.proche >= 0 && best < t.proche', obeit],
+  ['E3', 'un pas du bras ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.morte === 1', obeit],
+  ['E4', 'le jeton d\'une Morsure usée reste pris', IN, "jeton.etat = LIBRE; jeton.fin = -1; c.cause = 0; c.fin = -1;", "c.cause = 0; c.fin = -1;", obeit],
+  ['E5', 'la Morsure usée sans ligne de carnet', RE, '(type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee)', '(type === EVENEMENTS.epingleUsee)', ecran],
+  ['E6', 'la Morsure usée dite comme un Appel', RE, 'type === EVENEMENTS.morsureUsee ? ligneMorsureUsee : ligneUsure', 'ligneUsure', ecran],
+  ['E7', 'la trame tait le temps d\'une Morsure', TA, 'if (usureM > 0 && type === TYPE_MORSURE', 'if (false && type === TYPE_MORSURE', essai('154 e', 'tests/trame-s1.test.mjs')],
+  ['F1', 'un Appel sur son corps se pose et s\'éteint', CM, "monde.etatJ2.lieu.pousseChoisie === 1 && dejaTenue(", 'false && dejaTenue(', obeit],
+  ['F2', 'un remplacement sur son corps rend l\'épingle', CM, "if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }\n  remplacerEpingle(", 'remplacerEpingle(', obeit],
+  ['F3', 'un flocon tenu en partie se refuse', IN, 'return g !== 0 ? tenuesDe(monde, org, g) >= seuilTenue(monde, g) :', 'return g !== 0 ? tenuesDe(monde, org, g) > 0 :', obeit],
+  ['F4', '[Appel] offert sur une cellule d\'Azur', HU, " && vue.proprio[feuille.sol.y * vue.W + feuille.sol.x] === PROPRIO_LIBRE) decisions", ') decisions', ecran],
+  ['F5', 'la feuille d\'Azur sans [Appel]', CT, "if (c.genre === 'rivale') feuille.sol = { x, y };", '', ecran],
+  ['G1', '« d\'abord » ne suspend pas l\'usure des autres', IN, '|| (dabord !== 0 && dabord !== t.n) ? 0 : 10', '? 0 : 10', essai('154 g', 'tests/obeit-s1f.test.mjs')],
+  ['G2', '« d\'abord » suspend aussi la sienne', IN, '(dabord !== 0 && dabord !== t.n)', '(dabord !== 0)', essai('154 g', 'tests/obeit-s1f.test.mjs')],
+  ['N1', 'la Morsure due abandonnée accuse le joueur', TR, "Morsure annulée : autre chose s\\'est ouvert.", "Morsure annulée : tu as ouvert autre chose.", ecran],
+  ['Z1', 'les verrous lus après les réglages (contre-s1-1d-b.md)', CT, '    verrousDuTic(v);\n    refusDuTic(v);\n    reglagesDuTic(v);\n', '    refusDuTic(v);\n    reglagesDuTic(v);\n    verrousDuTic(v);\n', ecran],
+  ['Z12', 'le cran tenu, recliqué, ne verrouille rien à l\'écran (contre-s1-1d-b.md)', CT, ' || (reglages !== null && reglages[p] !== undefined && pres(x, reglages[p]))) verrous[p] = fin;', ') verrous[p] = fin;', ecran],
+  ['S1', 'Premier contact : sans Appel au repos, la campagne 4 perd', PC, 'if (vue.tic - memoire.repos >= DELAI_REPOS && libres > 0) {', 'if (false) {', ['tests/contact-campagnes-72.test.mjs']],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-s1f.mjs <copie> [--json] [--seules=A1,E1,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-s1f : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);

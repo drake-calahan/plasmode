@@ -45,7 +45,7 @@ const MUTATIONS = [
   ['U1', 'le compteur d\'usure jamais remis à 0', IN, 'sans[r] = mieuxD | mieuxT ? 0 : sans[r] + pas;', 'sans[r] = sans[r] + pas;', appels('2.4')],
   ['U2', 'l\'usure lue à vol d\'oiseau (Chebyshev)', IN, 'progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist', 'progresser(Float64Array.of(org.liste.subarray(0, org.n).reduce((v, i) => Math.min(v, PAS * Math.max(Math.abs(i % monde.L - t.x), Math.abs(((i / monde.L) | 0) - t.y))), LOIN)), 0, org.meilleureDist', appels('2.4')],
   ['U3', 'le jeton d\'une épingle usée est verrouillé', IN, "    org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;\n    publier(monde, 'epingleUsee'", "    { const j = org.etat.jetons[jetonDans(org, PRIS)]; j.etat = VERROUILLE; j.fin = monde.tic + VERROU_JETON; }\n    publier(monde, 'epingleUsee'", appels('2.4')],
-  ['U4', 'le compteur avance pendant une Poussée vers l\'épingle', IN, 'pousseeVers(monde, org.id, t.n) ? 0 : 10', '10', appels('2.4')],
+  ['U4', 'le compteur avance pendant une Poussée vers l\'épingle', IN, 'pousseeVers(monde, org.id, t.n) || (dabord', '(dabord', appels('2.4')],
   ['U5', 'les compteurs ne suivent plus leur épingle quand une autre part', IN, 'function decaler(t, a, fin) { t.copyWithin(a, a + 1, fin); t[fin - 1] = 0; }', 'function decaler() {}', appels('2.4')],
   ['U6', 'la Poussée d\'un autre organisme arrête le compteur', IN, 'oui |= (l[a].org === id) & (l[a].epingle === n)', 'oui |= (l[a].epingle === n)', appels('2.4')],
   ['U7', 'une Poussée vers une autre épingle arrête le compteur', IN, 'oui |= (l[a].org === id) & (l[a].epingle === n)', 'oui |= (l[a].org === id)', appels('2.4')],
@@ -54,7 +54,7 @@ const MUTATIONS = [
   // § 3.1, le champ 50 et l'événement 60
   ['T1', 'champ 50 : tenues et sans progrès échangés', TR, 't[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];', 't[b + OR_SANS_PROGRES] = org.tenuesEpingles[r]; t[b + OR_TENUES] = org.sansProgres[r];', T_TRAME],
   ['T2', 'champ 50 : servie donnée au rang suivant', TR, 'org.serviesEpingles[SERVIES_LARGEUR * c + r + 1]', 'org.serviesEpingles[SERVIES_LARGEUR * c + r]', T_TRAME],
-  ['T3', 'l\'épingle usée d\'une rivale passe à la trame', TR, "if (type === 'epingleUsee') { if (org === 1) ranger(", "if (type === 'epingleUsee') { ranger(", T_TRAME],
+  ['T3', 'l\'épingle usée d\'une rivale passe à la trame', TR, "if (type === 'epingleUsee' || type === 'morsureUsee') { if (org === 1) ranger(", "if (type === 'epingleUsee' || type === 'morsureUsee') { ranger(", T_TRAME],
   ['T4', 'les pointes servies ne suivent plus leur épingle quand une autre part', IN, '  for (let c = 1; c <= SERVIES_CASES; c++) decaler(org.serviesEpingles, (c - 1) * SERVIES_LARGEUR + 1 + a, c * SERVIES_LARGEUR);\n', '', appels('3.1')],
 ];
 

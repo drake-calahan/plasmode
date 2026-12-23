@@ -453,10 +453,10 @@ export function creerControle({
     if (j2 && appelSurCorps(sel)) { toucherSol(w, camera.echelle); return; }
     if (!ouvrirSous(sx, sy, w, sel)) toucherSol(w, camera.echelle);
   }
-  // (décision 154 f) la feuille d'une rivale ouverte par un toucher sur une cellule libre, à côté d'elle, garde cet endroit : [Appel] y va
+  // (décision 154 f) la feuille d'une rivale garde l'endroit touché : [Appel] y va, offert (hud.js) et joué tant que la cellule est libre
   function garderSol(c, w) {
     const x = Math.floor(w.x), y = Math.floor(w.y);
-    if (c.genre === 'rivale' && ouverte('appel') && proprioSous(x, y) === PROPRIO_LIBRE) feuille.sol = { x, y };
+    if (c.genre === 'rivale') feuille.sol = { x, y };
   }
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat.
   function ouvrirSous(sx, sy, w, sel) {

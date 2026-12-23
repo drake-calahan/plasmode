@@ -76,7 +76,7 @@ const MUTATIONS = [
   ['C4', 'l\'étape de La lampe reste cochée quand le tic recule', HU, 'p.cacheTrouve === undefined || vue.tic < p.cacheTic', 'p.cacheTrouve === undefined', ressenti],
   ['C5', 'un refus de réglage garde le cran choisi', CT, 'if (a1 === COMMANDES.regler) reglages = null;', '', gestes],
   ['C6', 'le relais du cœur d\'une rivale dit au joueur', RE, 'type === EVENEMENTS.coeurSuccede && a3 === JOUEUR', 'type === EVENEMENTS.coeurSuccede', ressenti],
-  ['C7', 'l\'épingle usée d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.epingleUsee && a2 === JOUEUR && a3 >= 0', 'type === EVENEMENTS.epingleUsee && a3 >= 0', ressenti],
+  ['C7', 'l\'épingle usée d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0', 'type === EVENEMENTS.morsureUsee) && a3 >= 0', ressenti],
   ['C8', 'la rupture d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.rupture && a1 === JOUEUR', 'type === EVENEMENTS.rupture', ressenti],
   ['C9', 'la séparation d\'une rivale dite au joueur', RE, 'type === EVENEMENTS.delie && a1 === JOUEUR', 'type === EVENEMENTS.delie', ressenti],
   ['C10', 'le carnet lit les annonces avant la trame', RE, '  ressenti.trame(vue);\n  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n', '  for (const a of ressenti.annonces()) carnet.annoncer(a, temps);\n  ressenti.trame(vue);\n', ressenti],
