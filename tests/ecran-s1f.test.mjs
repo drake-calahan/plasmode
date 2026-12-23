@@ -7,6 +7,7 @@
 // le cran tenu, recliqué, qui ne verrouille rien à l'écran).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
@@ -56,8 +57,18 @@ test('154 c : la ligne tient dans la place des états — le panneau Économie a
       const m = modele(o, {}, [l, h]);
       hud.image(m); ecran.image(m, lire(o), cam(l, h));
       const e = cherche(document.body, ou); assert.ok(e, `${l}×${h} : ${ou}`); assert.equal(texte(e), vu, `${l}×${h}`);
+      // (vu sur la capture) en portrait, l'état n'a pas la couleur d'un refus : rien n'a été refusé
+      if (d.portrait && vu !== '') {
+        const etat = e.style.color; ecran.image({ ...m, refus: { texte: 'Ton corps y est déjà.' } }, lire(o), cam(l, h));
+        assert.notEqual(e.style.color, etat, 'l\'état et le refus se distinguent');
+      }
     }
   }
+});
+
+test('154 c : le panneau Économie passe à la ligne : « Trésor plein » et la ligne d\'état n\'en débordent pas (vu sur la capture à 1 400 px : la phrase s\'arrêtait à « Touche un »)', () => {
+  const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8');
+  for (const c of ['plein', 'corps']) assert.match(css, new RegExp(`\\.hud \\.economie \\.${c} \\{[^}]*max-width[^}]*white-space: normal`), c);
 });
 
 test('154 c, h : les trois crans de Curiosité disent ce que fait le corps ; le conseil de La lampe s\'accorde ; l\'étape de La lampe ne dit plus « 0:30 »', () => {
