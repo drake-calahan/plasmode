@@ -309,6 +309,27 @@ export function creerControle({
     if (!E.cachee && Math.abs(sx - E.x) <= E.l / 2 + jeu && Math.abs(sy - E.y) <= E.h / 2 + jeu) return true;
     return anneau && Math.hypot(sx - a.x, sy - a.y) <= a.r;
   }
+  // Un glisser du corps relâché en (sx, sy) : la Morsure qu'il demande, ou null (un Appel). Sur une cellule d'une rivale, elle.
+  // (décision 155 g, D7) Dans le cercle « Azur », entre ses fils : sa cellule visible la plus proche du doigt, sauf sur une épingle ou
+  // un flocon ; le repère en pointillé d'une Azur pas encore vue n'est qu'une direction. Forme d'avant : un Appel au sol.
+  function morsureSous(sx, sy) {
+    if (!vue || !ouverte('morsure')) return null;
+    const [cx, cy] = mondeEntier(sx, sy), p = proprioSous(cx, cy);
+    if (etrangere(p)) return { type: 'mordre', cible: p, x: cx, y: cy };
+    const a = azurToile;
+    if (a === null || a.repere || Math.hypot(sx - a.x, sy - a.y) > a.r) return null;
+    const w = versMonde(camera, sx, sy), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+    if (c !== null && c.typeAppel === 'gisement') return null;
+    if (choisir(vue, w.x, w.y, camera.echelle, aimant()).candidats.some(q => q.genre === 'epingle' || q.genre === 'epingleRivale')) return null;
+    const i = celluleAzur(vue), org = i < 0 ? 0 : vue.proprio[i], W = vue.W;
+    let meilleure = -1, dMin = Infinity;
+    for (let k = 0; org > 0 && k < vue.N; k++) {
+      if (vue.proprio[k] !== org) continue;
+      const x = k % W, d = (x + 0.5 - w.x) ** 2 + ((k - x) / W + 0.5 - w.y) ** 2;
+      if (d < dMin) { dMin = d; meilleure = k; }
+    }
+    return meilleure < 0 ? null : { type: 'mordre', cible: org, x: meilleure % W, y: (meilleure - (meilleure % W)) / W };
+  }
   function choisirAzur() {
     const i = azurToile.repere ? -1 : celluleAzur(vue);
     if (i < 0) { dire('azurCachee'); return; }
@@ -436,7 +457,7 @@ export function creerControle({
       ruban = { x0, y0, x, y, genre: 'tenir', valide: c !== null && tenirConvient(vue, c.x, c.y), cx: c === null ? -1 : c.x, cy: c === null ? -1 : c.y };
       return;
     }
-    const morsure = ouverte('morsure') && etrangere(proprioSous(cx, cy));
+    const morsure = morsureSous(x, y) !== null;
     ruban = { x0, y0, x, y, genre: morsure ? 'morsure' : 'appel', valide: morsure || cibleAppel(vue, w.x, w.y, camera.echelle, aimant()) !== null };
   }
 
@@ -685,9 +706,9 @@ export function creerControle({
         return true;
       case 'intention:fin':
         if (!consomme && vue) {
-          const [cx, cy] = mondeEntier(g.x, g.y), p = proprioSous(cx, cy);
+          const m = ordreTenir ? null : morsureSous(g.x, g.y);
           if (ordreTenir) appel(cibleTenirSous(g.x, g.y), true);
-          else if (ouverte('morsure') && etrangere(p)) demanderMorsure({ type: 'mordre', cible: p, x: cx, y: cy });
+          else if (m !== null) demanderMorsure(m);
           else {
             const w = versMonde(camera, g.x, g.y), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
             if (c === null) direSansCible(g.x, g.y); else appel(c);
