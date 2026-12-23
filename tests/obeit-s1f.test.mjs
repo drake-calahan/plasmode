@@ -204,6 +204,53 @@ test('154 g : « d\'abord » sur une épingle suspend l\'usure de l\'autre ; ôt
   assert.equal(u.length, 1, 'elle s\'use elle-même');
 });
 
+// (corrections après la contre-épreuve de S1-1f, D1 : « d'abord » ne suspendait que l'usure des Appels ; une Morsure posée à
+// côté d'une épingle « d'abord » s'usait 10 fois sur 10, entre 419 et 899 tics, alors que l'épingle restait prioritaire)
+test('154 g : « d\'abord » sur une autre épingle suspend aussi l\'usure d\'une Morsure (Premier contact, graines 1 à 10) — tant qu\'il est posé, elle tient et son compteur ne bouge pas', { timeout: 600000 }, () => {
+  for (let graine = 1; graine <= 10; graine++) {
+    const P = creerPartie(lireLieu('contact'), { graine }), M = mondeDe(P), org = M.organismes[1];
+    avancerPartie(P, 300);
+    soumettreJoueur(P, { type: 'appeler', x: 68, y: 50 }); soumettreJoueur(P, { type: 'mordre', cible: 2, ...celluleAzur(M) }); soumettreJoueur(P, { type: 'appeler', x: 30, y: 90 });
+    avancerPartie(P, 1);
+    const m = org.etat.intentions.find(e => e.type === 5), b = org.etat.intentions.find(e => e.x === 30 && e.y === 90).n;
+    soumettreJoueur(P, { type: 'prioriser', epingle: b }); avancerPartie(P, 1);
+    assert.equal(org.epingleDabord[0], b);
+    let tenus = 0, compte = 0;
+    for (; tenus < 1500 && org.epingleDabord[0] === b; tenus++) {
+      if (avancerPartie(P, 1) === 0) break;
+      assert.ok(org.etat.intentions.includes(m), `graine ${graine} : la Morsure est partie ${M.tic - m.t0} tics après sa pose, « d'abord » posé`);
+      if (org.epingleDabord[0] === b) compte = Math.max(compte, M.tic - m.vu);
+    }
+    assert.ok(tenus > 500, `graine ${graine} : « d'abord » a duré ${tenus} tics`);
+    assert.ok(compte <= 3, `graine ${graine} : le compteur est monté à ${compte}`);
+  }
+});
+
+test('154 g : le compteur d\'une Morsure suspendue repart de sa valeur quand « d\'abord » s\'ôte, et la Morsure s\'use alors ; un compteur déjà plein attend aussi', () => {
+  for (const plein of [false, true]) {
+    const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1];
+    avancerPartie(P, 300);
+    soumettreJoueur(P, { type: 'mordre', cible: 2, ...celluleAzur(M) }); soumettreJoueur(P, { type: 'appeler', x: 30, y: 90 });
+    avancerPartie(P, 120);
+    const m = org.etat.intentions.find(e => e.type === 5), b = org.etat.intentions.find(e => e.type !== 5).n;
+    // (le bras ne battra plus cette distance ; plein : 310 tics sans effet au milieu d'un pouls, elle tomberait à la fin de
+    // celui-ci sans « d'abord »)
+    while (M.tic % 60 !== 20) avancerPartie(P, 1);
+    m.proche = 0; m.vu = M.tic - (plein ? 310 : 100);
+    soumettreJoueur(P, { type: 'prioriser', epingle: b }); avancerPartie(P, 1);
+    const c0 = M.tic - m.vu; assert.ok(plein ? c0 > 300 : c0 >= 100 && c0 < 110, String(c0));
+    avancerPartie(P, 400);
+    assert.equal(org.epingleDabord[0], b, '« d\'abord » tient encore');
+    assert.ok(org.etat.intentions.includes(m), 'la Morsure aussi'); assert.equal(M.tic - m.vu, c0, 'le compteur n\'a pas bougé');
+    soumettreJoueur(P, { type: 'prioriser', epingle: b }); avancerPartie(P, 1);
+    assert.equal(org.epingleDabord[0], 0);
+    const ote = M.tic, u = releverTics(P, 400, ['morsureUsee']);
+    assert.deepEqual(u.map(e => e.epingle), [m.n], 'elle s\'use');
+    const reste = Math.max(0, 300 - c0), mis = u[0].tic - ote;
+    assert.ok(mis >= reste - 2 && mis < reste + 60, `${mis} tics après, pour ${reste} qui restaient`);
+  }
+});
+
 test('154 e, S1-13 : une partie sauvée pendant une Morsure en cours d\'usure rend la même suite, au bit près', () => {
   const P = creerPartie(lireLieu('contact'), { graine: 2 }), M = mondeDe(P);
   avancerPartie(P, 200);

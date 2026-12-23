@@ -114,3 +114,23 @@ test('154 e : au champ 50, une Morsure dit ses tics sans effet et ceux qui lui r
     assert.deepEqual([a[1] + a[2], b[1] + b[2], b[1] - a[1]], [300, 300, 100], JSON.stringify([a, b]));
   }
 });
+
+// (corrections après la contre-épreuve de S1-1f, D1)
+test('154 g : au champ 50, tant qu\'une autre épingle porte « d\'abord », les tics sans effet d\'une Morsure et ceux qui lui restent ne bougent pas, tic par tic ; « d\'abord » ôté, ils repartent', () => {
+  const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), lecteur = creerLecteur(M.L, M.H);
+  avancerPartie(P, 300);
+  const c = M.organismes[2].etat.coeurs[0].cellule + 1; M.organismes[1].revele[c] = 1;
+  soumettreJoueur(P, { type: 'mordre', cible: 2, x: c % M.L, y: c / M.L | 0 }); soumettreJoueur(P, { type: 'appeler', x: 30, y: 90 });
+  avancerPartie(P, 100);
+  const b = M.organismes[1].etat.intentions.find(e => e.type !== 5).n;
+  M.organismes[1].etat.intentions[0].proche = 0; M.organismes[1].etat.intentions[0].vu = M.tic - 100;   // (le bras ne battra plus cette distance)
+  const relever = () => { avancerPartie(P, 1); const v = trameDe(P, lecteur), l = ligne(v, 0); assert.equal(l[F.OR_ORDRE], 5); return [l[F.OR_SANS_PROGRES], l[F.OR_RESTE]]; };
+  soumettreJoueur(P, { type: 'prioriser', epingle: b }); avancerPartie(P, 1);
+  const a = relever(), vus = new Set();
+  assert.equal(a[0] + a[1], 300); assert.ok(a[0] >= 100, JSON.stringify(a));
+  for (let t = 0; t < 130; t++) vus.add(JSON.stringify(relever()));
+  assert.deepEqual([...vus], [JSON.stringify(a)]);
+  soumettreJoueur(P, { type: 'prioriser', epingle: b }); avancerPartie(P, 1);
+  const d = relever(); avancerPartie(P, 19); const e = relever();
+  assert.deepEqual([e[0] - d[0], d[1] - e[1]], [20, 20]);
+});
