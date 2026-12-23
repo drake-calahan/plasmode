@@ -70,3 +70,27 @@ test('155 (b, g) : une Lame tracée dans le vide le dit, au lieu de se ranger sa
     rendreTrame(P, t.buffer);
   } });
 });
+
+// (suite de la contre-mesure des essais I7, tests/automate-ecran-lieux-j2.test.mjs) À la brèche d'Azur, un mur sépare le bout du
+// tracé et ton corps : la commande mesure ses 2 cellules en contournant les murs (coupe.js, chercherBorne), le tracé les mesurait
+// à vol d'oiseau. L'automate à l'écran y lançait encore des coupes refusées (graine 7 du lieu livré : 3 sur 5).
+// Mutation qui doit faire échouer l'essai : le mur ne bloque plus, ou son coin ne ferme plus la diagonale.
+test('155 (g), D6 : à la brèche d\'Azur, un bout à 2 cellules de ton corps mais derrière un mur est refusé au tracé, comme par la commande', () => {
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [];
+  jouerScripte('contact', { graine: 7, duree: 3100, suivre(P, ev, tic) {
+    if (tic < 1739 || tic % 240 !== 59) return;
+    const L = mondeDe(P).L, t = prendreTrame(P); if (t === null) return;
+    const v = lecteur.lire(t.buffer);
+    if (!morsure(v)) for (let x = 77; x <= 83; x++) for (const [y0, y1] of [[53, 57], [55, 58], [57, 60], [60, 56]]) for (const pente of [0, 2]) {
+      const a = [x, y0], b = [x + pente, y1], e = banc(v, L), ruban = e.tracer(a, b), refus = e.ctl.etat().refus;
+      if (e.lances.length === 0 && (refus === null || refus.raison === R.invalide)) continue;
+      if (e.lances.length === 1 && e.lances[0].cible !== 2) continue;   // ta propre veine
+      const S = lancerFantome(P, { type: 'couper', x0: a[0], y0: a[1], x1: b[0], y1: b[1], cible: 2 }, { mode: 'complet', tics: 1 }), attendu = S.refus; annulerFantome(S);
+      essais++; if (attendu === R.horsTerritoire) refuses++; else if (attendu === 0) permis++;
+      if ((attendu === R.horsTerritoire) !== (e.lances.length === 0) || ruban.valide !== (e.lances.length === 1)) ecarts.push([v.tic, a, b, attendu, e.lances.length]);
+    }
+    rendreTrame(P, t.buffer);
+  } });
+  assert.ok(refuses >= 10 && permis >= 10, `${refuses} refus et ${permis} coupes permises sur ${essais} tracés`);
+  assert.deepEqual(ecarts, [], `${ecarts.length} écarts sur ${essais}`);
+});
