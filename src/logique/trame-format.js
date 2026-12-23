@@ -512,6 +512,8 @@ export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement
 export const TYPES_STRUCTURE = Object.freeze({
   tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11, declin: 12,
 });
+/** (décision 155 d) Le préfixe de l'identifiant de chaque type, par son code (structures/types.js, TYPES[t].prefixe) : « VD1 ». */
+export const PREFIXES_STRUCTURE = Object.freeze(['T', 'D', 'B', 'P', 'CH', 'PX', 'F', 'AV', 'FO', 'E', 'EM', 'I', 'VD']);
 /** Les classes de chaque type, dans l'ordre de TYPES[t].classes : c est le rang dans cette liste. */
 export const CLASSES_STRUCTURE = Object.freeze([['tronc', 'artere'], ['delta', 'eventail'], ['boucle', 'anneau'], ['pont'], ['charniere'],
   ['carrefour', 'amas'], ['bouture', 'lambeau'], ['avancee'], ['fourche'], ['etoile'], ['empreinte'], ['isthme'], ['declin']].map(c => Object.freeze(c)));

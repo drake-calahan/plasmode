@@ -48,6 +48,7 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
+import { JAMAIS, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
 import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
@@ -87,8 +88,9 @@ export const LENTILLE_TRACES = 4;
 export const RANGEES = Object.freeze({
   cran: Object.freeze([1, 2, 4]), curiosite: Object.freeze([0, 1, 2]), garde: Object.freeze([0.45, 0.6, 0.8]),
 });
-/** (J2) La portée du segment de [Trancher] de part et d'autre de la puce, en cellules (de puce − 2·n à puce + 2·n). */
-export const DEMI_COUPE = 2;
+export { DEMI_COUPE } from './offre.js';
+/** (décision 155 d) les actes dont l'aperçu refusé se ferme et dit la cause (apercuRefuse). */
+const APERCUS_ACTE_I = new Set(['mordre', 'pousser', 'rendre', 'couper', 'traiter']);
 /** (J2, décision 91 a, J2-60) Le rayon de coupe du joueur (P.rayonCoupe de parametres.js, en cellules) : un tracé de la Lame
  * qui ne croise aucune veine coupe encore une veine à moins de ce rayon, comme la règle (coupe.js, couperSegment). */
 export const RAYON_COUPE = 1.5;
@@ -123,7 +125,7 @@ export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false, traces = false, priorite = false,
+  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false, traces = false, priorite = false, seuilPoussee = 5,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -242,9 +244,12 @@ export function creerControle({
     const b = rangEpinglePosee(n) * EP_LARGEUR;
     viser(camera, { cx: vue.epingles[b + EP_X] + 0.5, cy: vue.epingles[b + EP_Y] + 0.5 });
   }
+  // (décision 155 d) le refus que la commande aurait, dit tout de suite, sans rien soumettre ni lancer
+  function refuserIci(commande, raison) { refus = { commande, raison, tic: vue.tic }; message = null; version++; return false; }
   function mettreDabord(numero) {
     if (!dabordOuvert) return false;
     if (numero === 0) { dire('sansEpingle'); return false; }
+    if (refusDabord(vue, numero) !== 0) return refuserIci(COMMANDES.prioriser, RAISONS.epingleInconnue);
     soumettre({ type: 'prioriser', epingle: numero });
     if (feuille !== null && feuille.genre === 'epingle') feuille = null;
     return true;
@@ -868,9 +873,19 @@ export function creerControle({
     }
     if (refus && (v.tic - refus.tic >= DUREE_REFUS || v.tic < refus.tic)) refus = null;
   }
+  // (décision 155 d, D3 et D6) l'aperçu dont la commande serait refusée (champ 45 : son code et sa raison, fantome.js) se ferme à la
+  // trame qui le dit, et la ligne donne la cause : ni chiffre, ni [Confirmer]. Sa feuille reste. Les actes de l'acte II, dont la
+  // feuille écrit elle-même « Refus prévu », gardent leur aperçu.
+  function apercuRefuse(v) {
+    const A = v.apercuActe;
+    if (fantome === null || A === undefined || A[AA_RAISON] === 0 || A[AA_CODE] !== COMMANDES[fantome.type] || !APERCUS_ACTE_I.has(fantome.type) || (fantome.type === 'traiter' && fantome.acte !== 'devorer' && fantome.acte !== 'epargner')) return;
+    fantome = null; annulerFantome();
+    refuserIci(A[AA_CODE], A[AA_RAISON]);
+  }
   function trameJ2(v) {
     verrousDuTic(v);
     refusDuTic(v);
+    apercuRefuse(v);
     reglagesDuTic(v);
     rendreTenir(v);
     issueTroc(v);
@@ -1039,7 +1054,7 @@ export function creerControle({
         if (fantome || !vue || !ouverte('rendre') || !feuille || feuille.genre !== 'structure') return false;
         const r = ligneStructure(vue, feuille.numero, feuille.t);
         if (r < 0 || coeurDans(r)) return false;
-        lancer({ type: 'rendre', structure: feuille.numero });
+        lancer({ type: 'rendre', structure: nomDeStructure(vue, feuille.numero, feuille.t) });   // (155 d) forme d'avant : feuille.numero
         return true;
       }
       case 'trancher': {
@@ -1047,18 +1062,27 @@ export function creerControle({
         if (feuille.genre === 'structure') {
           const r = ligneStructure(vue, feuille.numero, feuille.t);
           if (r < 0) return false;
-          const px = vue.structures[r * ST_LARGEUR + ST_X], py = vue.structures[r * ST_LARGEUR + ST_Y], n = normaleA(px, py);
+          const px = vue.structures[r * ST_LARGEUR + ST_X], py = vue.structures[r * ST_LARGEUR + ST_Y], n = normaleA(vue, px, py);
           if (!n) return false;
           lancer(segmentCoupe(px, py, n[0], n[1], 0));
           return true;
         }
-        if (feuille.genre === 'structureAutre') { lancer(segmentCoupe(feuille.x, feuille.y, feuille.nx, feuille.ny, feuille.org)); return true; }
+        if (feuille.genre === 'structureAutre') {
+          const c = segmentCoupe(feuille.x, feuille.y, feuille.nx, feuille.ny, feuille.org), raison = refusCoupe(vue, c);
+          if (raison !== 0) return refuserIci(COMMANDES.couper, raison);
+          lancer(c);
+          return true;
+        }
         return false;
       }
-      case 'poussee':
-        if (fantome || !ouverte('poussee') || !feuille || feuille.genre !== 'epingle') return false;
+      case 'poussee': {
+        if (fantome || !vue || !ouverte('poussee') || !feuille || feuille.genre !== 'epingle' || feuille.leve) return false;
+        const raison = refusPoussee(vue, feuille.numero, seuilPoussee);
+        if (raison === JAMAIS) return false;
+        if (raison !== 0) return refuserIci(COMMANDES.pousser, raison);
         lancer({ type: 'pousser', epingle: feuille.numero });
         return true;
+      }
       case 'morsure':
         if (fantome || !ouverte('morsure') || !feuille || feuille.genre !== 'rivale') return false;
         demanderMorsure({ type: 'mordre', cible: feuille.org, x: feuille.x, y: feuille.y });
@@ -1111,7 +1135,9 @@ export function creerControle({
       // feuille se ferme (§ 3.5) ; une cible qui ne convient pas est refusée par la logique (34) et dite en mots
       case 'tenir': {
         if (fantome || pioche || !vue || !ouverte('tenir') || !feuille || feuille.genre !== 'epingle' || feuille.leve) return false;
-        const E = vue.epingles;
+        const E = vue.epingles, raison = refusTenir(vue, feuille.numero);
+        if (raison === JAMAIS) return false;
+        if (raison !== 0) return refuserIci(COMMANDES.remplacer, raison);
         for (let r = 0; r < EP_LIGNES; r++) {
           const b = r * EP_LARGEUR;
           if (E[b + EP_NUMERO] === VIDE || E[b + EP_NUMERO] !== feuille.numero || E[b + EP_TYPE] === TYPES_EPINGLE.tenir) continue;
@@ -1343,31 +1369,6 @@ export function creerControle({
       if (x >= 0 && y >= 0 && x < vue.W && y < vue.H && vue.structure[y * vue.W + x] === r + 1) return true;
     }
     return false;
-  }
-  // (J2) La normale au squelette en (x, y) : perpendiculaire à l'arête de plus fort D parmi les 8 qui touchent la cellule
-  // (la première trouvée à égalité), orientée vers y croissant (puis x croissant) ; null sans arête.
-  function normaleA(x, y) {
-    const W = vue.W, V = vue.veines;
-    let dMax = 0, ax = 0, ay = 0;
-    for (let k = 0; k < 4; k++) {
-      for (let sens = 1; sens >= -1; sens -= 2) {
-        const bx = sens > 0 ? x : x - ARETE_DX[k], by = sens > 0 ? y : y - ARETE_DY[k];
-        if (bx < 0 || by < 0 || bx >= W || by >= vue.H) continue;
-        const d = V[(by * W + bx) * VE_LARGEUR + VE_D + k];
-        if (d > dMax) { dMax = d; ax = ARETE_DX[k]; ay = ARETE_DY[k]; }
-      }
-    }
-    if (dMax <= 0) return null;
-    const l = Math.hypot(ax, ay);
-    let nx = -ay / l, ny = ax / l;
-    if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
-    return [nx, ny];
-  }
-  // (J2) Le segment de [Trancher] : de puce − 2·n à puce + 2·n, arrondi à la cellule ; cible 0 : la tienne.
-  function segmentCoupe(px, py, nx, ny, cible) {
-    const c = { type: 'couper', x0: Math.round(px - DEMI_COUPE * nx), y0: Math.round(py - DEMI_COUPE * ny), x1: Math.round(px + DEMI_COUPE * nx), y1: Math.round(py + DEMI_COUPE * ny) };
-    if (cible) c.cible = cible;
-    return c;
   }
   const lesMercis = { n: 0, lignes: [] }, rivalesVues = { n: 0, lignes: [] }, autresVues = { n: 0, lignes: [] };
   const GENRE_PROPOSITION = 11;   // (lot I4) le genre de l'épingle avec proposition (champ 24)

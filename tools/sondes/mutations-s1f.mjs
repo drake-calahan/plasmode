@@ -71,7 +71,8 @@ const MUTATIONS = [
   ['G3', '« d\'abord » ne suspend pas l\'usure d\'une Morsure', IN, '  suspendreMorsures(monde);\n', '', essai('154 g', 'tests/obeit-s1f.test.mjs')],
   ['G4', 'une Morsure au compteur déjà plein tombe sous « d\'abord »', IN, ' && !suspendue(org, t.n);', ';', essai('154 g', 'tests/obeit-s1f.test.mjs')],
   ['N1', 'la Morsure due abandonnée accuse le joueur', TR, "Morsure annulée : autre chose s\\'est ouvert.", "Morsure annulée : tu as ouvert autre chose.", ecran],
-  ['Z1', 'les verrous lus après les réglages (contre-s1-1d-b.md)', CT, '    verrousDuTic(v);\n    refusDuTic(v);\n    reglagesDuTic(v);\n', '    refusDuTic(v);\n    reglagesDuTic(v);\n    verrousDuTic(v);\n', ecran],
+  // (motif refondu, décision 155 d ; forme d'avant : sans « apercuRefuse(v); », ajouté après refusDuTic)
+  ['Z1', 'les verrous lus après les réglages (contre-s1-1d-b.md)', CT, '    verrousDuTic(v);\n    refusDuTic(v);\n    apercuRefuse(v);\n    reglagesDuTic(v);\n', '    refusDuTic(v);\n    apercuRefuse(v);\n    reglagesDuTic(v);\n    verrousDuTic(v);\n', ecran],
   ['Z12', 'le cran tenu, recliqué, ne verrouille rien à l\'écran (contre-s1-1d-b.md)', CT, ' || (reglages !== null && reglages[p] !== undefined && pres(x, reglages[p]))) verrous[p] = fin;', ') verrous[p] = fin;', ecran],
   ['S1', 'Premier contact : sans Appel au repos, la campagne 4 perd', PC, 'if (vue.tic - memoire.repos >= DELAI_REPOS && libres > 0) {', 'if (false) {', ['tests/contact-campagnes-72.test.mjs']],
 ];

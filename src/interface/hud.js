@@ -62,6 +62,7 @@ import { texteGeste, texteRefus, ligneSansService, stockP, pourrisP, tresorPlein
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe } from './vue-ecran.js';
+import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe } from './offre.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -1359,8 +1360,18 @@ function contactRivale(vue, org, x, y) {
   return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE] };
 }
 const travailContact = {};
-function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false }) {
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5 }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
+  // (décision 155 d) l'offre lit le même refus que la commande (offre.js) : la décision `nom` est offerte, grisée avec sa cause
+  // écrite dans `causes`, ou absente (JAMAIS)
+  const causes = [];
+  const offrir = (decisions, nom, commande, raison) => {
+    if (raison === JAMAIS) return;
+    if (raison === 0) { decisions.push(decision(nom)); return; }
+    decisions.push({ ...decision(nom), inactif: true });
+    const cause = texteRefus(commande, raison, seuilPoussee);
+    if (!causes.includes(cause)) causes.push(cause);
+  };
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: decisions[0] ?? null, decisions });
   switch (feuille.genre) {
     case 'structure': {
@@ -1373,7 +1384,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       }
       const r = ligneStructure(vue, feuille.numero, feuille.t), decisions = [];
       if (ouverte('rendre') && !coeurDansEmpreinte(vue, r)) decisions.push(decision('retracter'));
-      if (ouverte('coupe')) decisions.push(decision('trancher'));
+      // (décision 155 d) sans veine sous la puce, il n'y a rien à trancher : le bouton ne faisait rien, sans un mot
+      if (ouverte('coupe') && r >= 0 && normaleA(vue, vue.structures[r * ST_LARGEUR + ST_X], vue.structures[r * ST_LARGEUR + ST_Y]) !== null) decisions.push(decision('trancher'));
       return { ...base, decision: decisions[0] ?? null, decisions };
     }
     case 'epingle': {
@@ -1386,14 +1398,16 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // rien : la Poussée n'y mène pas (poussee.js la refuse)
       const l = ligneEpingle(vue, feuille.numero) * EP_LARGEUR, type = l >= 0 ? vue.epingles[l + EP_TYPE] : 0;
       // (lot S1-1d, § 3.2) [D'abord], posé deux fois il s'ôte : la même commande au clavier (F) et à deux touchers
-      if (!feuille.leve && ouverte('priorite')) decisions.push(decision('dabord'));
-      const tenue = type === TYPES_EPINGLE.tenir, garde = tenue && !tenirAttire(vue, vue.epingles[l + EP_X], vue.epingles[l + EP_Y]);
-      if (!feuille.leve && ouverte('tenir') && !tenue && type !== TYPE_MORSURE) decisions.push(decision('tenir'));
-      if (!feuille.leve && ouverte('poussee') && !garde) decisions.push(decision('poussee'));
+      // (décision 155 d) forme d'avant : [D'abord] sur toute épingle, [Tenir] sauf sur une Morsure ou une épingle Tenir, [Poussée]
+      // sauf sur une épingle Tenir du corps, Morsure comprise (D3)
+      if (!feuille.leve && ouverte('priorite')) offrir(decisions, 'dabord', COMMANDES.prioriser, refusDabord(vue, feuille.numero));
+      if (!feuille.leve && ouverte('tenir')) offrir(decisions, 'tenir', COMMANDES.remplacer, refusTenir(vue, feuille.numero));
+      if (!feuille.leve && ouverte('poussee')) offrir(decisions, 'poussee', COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee));
       if (feuille.cible === 'attente') base.pourquoi = [LIGNE_REMPLACER, ...base.pourquoi];
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       const sans = sansService(vue, feuille.numero);
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
+      if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];
       return { ...base, decision: decisions[0] ?? null, decisions };
     }
     case 'rivale': {
@@ -1446,9 +1460,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const l = structureAutreDe(vue, feuille.org, feuille.numero);
       if (!l) return null;
       const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;
-      const decisions = ouverte('coupe') ? [decision('trancher')] : [];
+      const decisions = [], norme = Math.hypot(l.nx, l.ny) || 1;
+      if (ouverte('coupe')) offrir(decisions, 'trancher', COMMANDES.couper, refusCoupe(vue, segmentCoupe(l.x, l.y, l.nx / norme, l.ny / norme, l.org)));
       if (appelIci(vue, feuille, notions)) decisions.push(decision('appel'));
-      return avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), decisions);
+      const f = avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), decisions);
+      if (causes.length > 0) f.pourquoi = [...f.pourquoi, ...causes];
+      return f;
     }
     case 'epingleRivale': {
       const e = epinglesRivales(vue), l = feuille.rang < e.n ? e.lignes[feuille.rang] : null;
@@ -2645,8 +2662,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau);
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   // (sprint S1, lot S1-1d, § 3.3 point 4) le trésor plein depuis au moins 2 pouls : par quels gestes ouverts le dépenser
+  // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
   if (vue.budget !== undefined && m.bandeau.economie !== null && vue.budget[BP_PLEIN] >= 2 && Array.isArray(notions)) {
-    m.bandeau.economie.plein = PLEIN((notions.includes('poussee') ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') ? 4 : 0));
+    m.bandeau.economie.plein = PLEIN((notions.includes('poussee') && pousseePossible(vue, seuilPoussee) ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') ? 4 : 0));
   }
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
@@ -2695,7 +2713,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     m.legende = o;
   }
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee);
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
@@ -2762,7 +2780,7 @@ function cacheTrouve(vue, numero, p, montre) {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE, seuilPoussee = 5) {
   immobilisesDans(vue, m.bandeau);
   // (lot U1e, décision 138 a) les menaces datées du lieu (lieuEcran : ecranDuLieu de la page)
   // (sprint S1, lot S1-1d, S1-03) le sort annoncé d'une rivale sur un cœur du joueur passe avant tout : il ne dure que 6 s
@@ -2772,7 +2790,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const u1 = d.u1 === true, pause = !!e.pause;
   // (lot S1-1d) la lentille Besoins allumée : les chiffres bruts de la rivale
   const besoins = (e.lentille | 0) === LENTILLE_BESOINS;
-  const options = actes === undefined ? { notions, u1, pause, besoins } : { notions, actes, u1, pause, besoins };
+  const options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee } : { notions, actes, u1, pause, besoins, seuilPoussee };
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
