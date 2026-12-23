@@ -58,12 +58,12 @@ function bilanCorps(monde, org, lab) {
  * Une partie de Carmin (graine, durée en tics, seuil de cellules d'un délié, options du Scripté) : { graine, options,
  * delies: [relevé par délié], evenementsDelie: [{ tic, corps, cellules }] (les événements delie du joueur au seuil), fin }.
  */
-export function sonderDelie({ graine = 8, duree = 7210, seuil = 10, options = {}, suivre = [] } = {}) {
+export function sonderDelie({ graine = 8, duree = 7210, seuil = 10, options = {}, suivre = [], source = null } = {}) {
   if (!(Number.isInteger(graine) && graine >= 1)) throw new RangeError(`delie-carmin-l35 : graine ${graine} (un entier ≥ 1)`);
   if (!(Number.isInteger(duree) && duree >= 1)) throw new RangeError(`delie-carmin-l35 : durée ${duree}`);
   if (!(Number.isInteger(seuil) && seuil >= 1)) throw new RangeError(`delie-carmin-l35 : seuil ${seuil}`);
   const A = scripteCarmin(options);
-  const P = creerPartie(lieuCarmin(), { graine }), monde = mondeDe(P), joueur = monde.organismes[1], L = monde.L;
+  const P = creerPartie(source ?? lieuCarmin(), { graine }), monde = mondeDe(P), joueur = monde.organismes[1], L = monde.L;
   const { proprio, corps, voisin, pasX, pasY, mur, gisement } = monde;
   // la composition d'avant : les cellules du joueur et leur corps
   let avantN = 0;

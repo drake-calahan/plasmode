@@ -451,7 +451,10 @@ test('verif-carmin (9) : décision 145 (c) — graine 3 : C2 survit à la ronde 
       return s.apres(P, ev);
     }, get derniereDecision() { return s.derniereDecision; } };
   };
-  jouerCarmin({ graine: 3, variante: 'complet', politique });
+  // (refondu au lot S1-1f, décision 154 a : les deux preneurs de la graine 3 sont un relevé d'avant la pousse choisie ; la borne se
+  // juge sur les données de son temps. Forme d'avant : sans `lieu`)
+  const { pousseChoisie, usureMorsure, ...lieu } = VC.lieuCarmin();
+  jouerCarmin({ graine: 3, variante: 'complet', politique, lieu });
   assert.equal(sterile, 0, 'C2 n\'est pas un lysat au tic 7 200');
   assert.ok(C2fin > 0, `C2 au tic 7 200 : ${C2fin}`);
   const deux = releve.filter(r => r.joueur > 0 && r.carmin > 0);

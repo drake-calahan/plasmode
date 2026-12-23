@@ -20,6 +20,7 @@ import { disposition } from '../src/logique/trame-format.js';
 import { GRANDEURS_AFFICHEES, GRANDEURS_J2 } from '../src/interface/grandeurs-affichees.js';
 import { observer } from '../src/interface/observer.js';
 import { LIEUX_ECRAN_ACTE2, creerPolitiqueEcran } from '../src/interface/automates/politiques-ecran.js';
+import { donneesDe } from '../tools/sondes/usure-s1.mjs';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 
 const D = disposition(8, 8);
@@ -159,11 +160,12 @@ test('L3-4 (J3-81 b) : Carmin a sa politique écran ; COMMANDES_CARMIN est ce qu
 //     assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
 // (la clé « acte2 », toujours présente, rendait l'essai vert sur le champ 38). La partie est jouée une fois pour cet essai
 // et le suivant (partieCarmin1).
-let carmin1 = null;
-function partieCarmin1() {
-  if (carmin1) return carmin1;
+// (S1-1f) `donnees` : 'lieu', le lieu livré, ou 'libre', ses données d'avant la pousse choisie (décision 154 a)
+const carmin1 = {};
+function partieCarmin1(donnees = 'lieu') {
+  if (carmin1[donnees]) return carmin1[donnees];
   const lus = new Map(), vus = new Map(), ombre = new Map(), pe = creerPolitiqueEcran('carmin'), sortie = [];
-  const r = jouerScripte('carmin', { graine: 1, duree: 7220, options: { envelopper: (vue, tic) => {
+  const r = jouerScripte('carmin', { graine: 1, duree: 7220, source: donneesDe('carmin', donnees), options: { envelopper: (vue, tic) => {
     const o = observer(vue, { j2: true });
     vus.set(tic, o);
     const n = pe.decider(o, sortie);
@@ -178,7 +180,7 @@ function partieCarmin1() {
     const valeur = valeurDe(vus.get(tic), g.chemin);
     if (valeur === undefined || valeur === null) { const t = horsEcran.get(c) ?? []; if (t.at(-1) !== tic) t.push(tic); horsEcran.set(c, t); }
   }
-  return (carmin1 = { r, lus, vus, ombre, horsEcran });
+  return (carmin1[donnees] = { r, lus, vus, ombre, horsEcran });
 }
 
 test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de LU, chaque champ de LU est lu, sa grandeur est dans observer() du même tic ; la politique écran, sur observer() seul, décide comme le Scripté', async () => {
@@ -225,7 +227,10 @@ test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le 
     assert.match(e.raison, /D2/, 'la raison nomme le Choix D2');
     assert.match(e.raison, /directeur/, 'la raison dit qu\'il attend le directeur');
   }
-  const { horsEcran } = partieCarmin1();
+  // (refondu au lot S1-1f, décision 154 a : le compte est celui d'une partie d'avant la pousse choisie et s'y relit ; l'exception
+  // elle-même, un seul champ, se juge aussi sur le lieu livré. Forme d'avant : « const { horsEcran } = partieCarmin1(); »)
+  assert.deepEqual([...partieCarmin1().horsEcran.keys()], [38], 'le seul champ lu hors de l\'écran, au lieu livré');
+  const { horsEcran } = partieCarmin1('libre');
   assert.deepEqual([...horsEcran.keys()], [38], 'le seul champ lu hors de l\'écran');
   const t = horsEcran.get(38);
   // Refonte L3-5 (décision 145 b et c) : forme d'avant « [98, 659, 6479] », titre d'avant « … compté (98 tics, premier 659) » ; le compte se relit quand le Scripté ou la

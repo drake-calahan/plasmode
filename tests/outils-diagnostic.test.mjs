@@ -2337,7 +2337,10 @@ test('fumée : tools/sondes/raids-carmin-l35.mjs (décision 145 b) somme les rai
 // l'événement `delie` de la partie, et ses comptes tiennent entre eux ; une option fausse rend le code 2.
 test('fumée : tools/sondes/delie-carmin-l35.mjs (décision 145 d) relève la topologie de chaque corps délié du joueur', { timeout: 300000 }, async () => {
   const D = await import(pathToFileURL(join(RACINE, 'tools/sondes/delie-carmin-l35.mjs')).href);
-  const r = D.sonderDelie({ graine: 10, duree: 5730, options: D.OPTIONS_SANS_RELIER });
+  // (refondu au lot S1-1f, décision 154 a : le corps délié de la graine 10 est un relevé du lot L3, d'avant la pousse choisie ; il
+  // se rejoue sur les données de son temps. Forme d'avant : sans `source`)
+  const { lieuCarmin } = await import(pathToFileURL(join(RACINE, 'tools/verif-carmin.mjs')).href), { pousseChoisie, usureMorsure, ...source } = lieuCarmin();
+  const r = D.sonderDelie({ graine: 10, duree: 5730, options: D.OPTIONS_SANS_RELIER, source });
   assert.equal(r.graine, 10);
   assert.ok(Array.isArray(r.delies) && Array.isArray(r.evenementsDelie));
   assert.deepEqual(r.delies.map(d => [d.tic, d.cellules]), r.evenementsDelie.map(e => [e.tic, e.cellules]), 'un relevé par événement delie du joueur (seuil de 10 cellules)');
