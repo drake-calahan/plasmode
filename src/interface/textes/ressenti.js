@@ -96,8 +96,11 @@ const N = '−';
 export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'coupe d\'une rivale', 'scalpel', 'Morsure', 'ton cœur est mort']);
 /** L'étiquette au lieu d'une rupture. */
 export const etiquetteRupture = cause => (MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}` : 'Rompu ici');
-/** La même au carnet, avec ce que cela veut dire. */
-export const ligneRupture = cause => `${etiquetteRupture(cause)}. Ce qui est au-delà n'est plus relié à ton cœur.`;
+/**
+ * La même au carnet, avec ce que cela veut dire ; et, pour un capillaire trop fin (décision 155 h), quoi faire : la logique recoud la
+ * part déliée quand une épingle y est posée (décision 155 f, intention.js). Forme d'avant : la phrase sans la suite.
+ */
+export const ligneRupture = cause => `${etiquetteRupture(cause)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
 
 // les huit directions, de l'est dans le sens des aiguilles d'une montre (y vers le bas) : « vers le … »
 const DIRECTIONS = ['l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest', 'le nord', 'le nord-est'];
