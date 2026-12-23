@@ -269,8 +269,8 @@ test('fumée : tools/sondes/mutations-s1f.mjs (lot S1-1f, décision 154) porte l
   const r = noeud(['tools/sondes/mutations-s1f.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  // (jusqu'aux corrections de la contre-épreuve : A à 6, E à 7, F à 5, G à 2, sans B)
-  assert.deepEqual(l.map(m => m.id), [...suite('A', 7), ...suite('B', 3), ...suite('C', 8), ...suite('D', 3), ...suite('E', 9), ...suite('F', 7), ...suite('G', 4), 'N1', 'Z1', 'Z12', 'S1']);
+  // (jusqu'aux corrections de la contre-épreuve : A à 6, E à 7, F à 5, G à 2, sans B ; à 3015e19, B à 3)
+  assert.deepEqual(l.map(m => m.id), [...suite('A', 7), ...suite('B', 8), ...suite('C', 8), ...suite('D', 3), ...suite('E', 9), ...suite('F', 7), ...suite('G', 4), 'N1', 'Z1', 'Z12', 'S1']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s1f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

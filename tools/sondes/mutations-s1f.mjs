@@ -4,7 +4,7 @@
 // là » et la feuille d'Azur (f) ; G, « d'abord » suspend l'usure (g) ; J, les jetons (i) ; N, les deux mineurs (n) ; S, les Scriptés (m).
 // Z1 et Z12 sont celles de docs/v2/s1/contre-s1-1d-b.md, qui survivaient au lot S1-1d. Corrections après la contre-épreuve
 // (docs/v2/s1/contre-s1-1f.md) : A7, E8 et E9 sont ses mutations K6b, K8 et K11, qui survivaient (m5) ; F6 et F7, [Appel] près
-// d'Azur (m2) ; G3 et G4, « d'abord » et la Morsure (D1) ; B1 à B3, la bulle et le banc de la fenêtre (m6).
+// d'Azur (m2) ; G3 et G4, « d'abord » et la Morsure (D1) ; B1 à B8, la bulle et le banc de la fenêtre (m6).
 //
 // Usage : node tools/sondes/mutations-s1f.mjs <copie> [--json] [--seules=A1,E1,…]
 //         node tools/sondes/mutations-s1f.mjs <dépôt> --verifier [--json]
@@ -21,6 +21,7 @@ const CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', HU = '
 const PG = 'src/jeu/page.js', PC = 'src/interface/automates/politique-contact.js', PD = 'src/interface/automates/politique-detour.js';
 const essai = (motif, fichier) => [`--test-name-pattern=${motif}`, fichier];
 const bras = ['tests/bras.test.mjs'], pousse = ['tests/pousse-s1f.test.mjs'], attend = ['tests/attend-s1f.test.mjs'], obeit = ['tests/obeit-s1f.test.mjs'], ecran = ['tests/ecran-s1f.test.mjs'], joueur = ['tests/controle-joueur-s1f.test.mjs'];
+const fenetre = ['tests/fenetre-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'le corps explore partout', PO, "org.etat.curiosite : 0;", "org.etat.curiosite : 2;", bras],
@@ -33,6 +34,11 @@ const MUTATIONS = [
   ['B1', 'la bulle ne compte pas ce qui est ouvert en bas', HU, 'z.liste[2] = ouvert;', '', ecran],
   ['B2', 'aucune place cherchée quand toutes celles autour du point coupent un panneau', HU, '  if (pire >= POIDS_PANNEAU) {', '  if (false) {', ecran],
   ['B3', 'au banc de la fenêtre, le temps des images compte encore', PG, 'if (!enTics) temps += rdt;', 'temps += rdt;', ['tests/fenetre-s1.test.mjs']],
+  ['B4', 'la bulle ignore la hauteur vraie de l\'Économie', HU, 'z.liste[5] = v && v.economie;', '', fenetre],
+  ['B5', 'la bulle ignore la hauteur vraie de la Menace', HU, 'z.liste[4] = v && v.menace;', '', fenetre],
+  ['B6', 'une mesure qui change ne demande pas d\'image', EJ, 'o.h = h; V.change = true;', 'o.h = h;', fenetre],
+  ['B7', 'la page ne lit pas la mesure qui change', 'src/jeu/principal.js', " && d.vraies?.change !== true;", ';', fenetre],
+  ['B8', 'le banc de la fenêtre accepte un lieu sans bulle relevée', 'tools/verifier-ecran.mjs', "if (bulles === 0 && ", 'if (false && ', essai('S1-05', 'tests/verifier-ecran.test.mjs')],
   ['C1', 'la ligne d\'état montrée pendant un Appel', HU, "&& vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE", '&& false', ecran],
   ['C2', 'la ligne d\'état montrée pendant un Appel qui attend son tic', HU, "if (attendus[k].genre === 'appel') return 0;", '', ecran],
   ['C3', 'la ligne d\'état écrite avec un refus', HU, 'const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;', 'const corps = etatCorps(vue, e.attendus);', ecran],
