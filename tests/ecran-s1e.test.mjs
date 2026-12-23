@@ -18,7 +18,7 @@ import { TEXTES_BULLES } from '../src/interface/rencontres.js';
 import * as T from '../src/interface/textes/ressenti.js';
 import { avancerPartie, creerPartie, mondeDe, soumettreJoueur } from '../src/jeu/partie.js';
 import { relever } from './aides/lexique.mjs';
-import { creerDocument, role } from './aides/dom.mjs';
+import { creerDocument, role, visible } from './aides/dom.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { lireLieu } from './aides/s1.mjs';
@@ -185,5 +185,22 @@ test('m2 et m3 (contre-v1.md) : la merci passe avant un scalpel daté, un raid e
     for (const fin of [-1, 299, 300]) assert.equal(de(j2, [[2, 0, fin, 1]]), sans, `${genre}, une ligne dont la fin est ${fin}, au tic 300`);
     // la ligne de comptage d'un autre cœur ne cache pas la merci, ni ne lui prend son heure
     assert.equal(marqueurMenace(lire({ j2: { ...codeAzur(CORPS.length, AZUR.length), ...j2, mercisCicatrices: [[2, 1, -1, 1], [2, 0, 480, 1]] } })).reste, 180, genre);
+  }
+});
+
+// ---------------------------------------------------------------- vu aux captures de clôture : un refus sur la carte de fin
+
+test('captures de T1 : un refus des neuf dernières secondes (DUREE_REFUS), gardé quand la partie s\'arrête, ne se lit pas par-dessus la carte de fin, ni une ligne d\'état au portrait ; il se lit de nouveau une fois la carte fermée', () => {
+  const fins = [['fin-j2', e => e.fin({ genre: 'lieu', victoire: true, cause: 'objectif', tic: 3180, pic: 232, rang: 3, boutons: ['continuer', 'rejouer'] })],
+    ['fin-acte', e => e.finActe({ genre: 'acte', sort: 'sans', profil: [0.3, 0.1, 0.2, 0.25, 0.1, 0.05], locus: null, allele: null, boutons: ['rejouerActe'] })]];
+  for (const [nom, montrerFin] of fins) for (const [l, h] of [[1400, 966], [823, 707], [369, 905]]) for (const etat of [{ refus: { commande: 'appeler', raison: 3, tic: 290 } }, {}]) {
+    const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(l, h, { u1: true, j2: true }); const d = ecran.disposer(l, h, { u1: true, j2: true });
+    const m = modeleHud({ vue: lire({ s1: { budget: [0, 0, 0, 0, 0, 0, 0, 3] } }), etat, camera: cam(l, h, 50, d.marges), disposition: d, notions: NOTIONS }), ligne = () => role(document.body, 'refus'), ou = `${nom}, ${l} x ${h}, ${etat.refus ? 'un refus' : 'un état'}`;
+    const dite = !!etat.refus || d.portrait === true;
+    ecran.image(m, null, null, {}, {}); assert.equal(visible(ligne()), dite, `${ou} : pendant la partie`);
+    montrerFin(ecran); assert.ok(visible(role(document.body, nom)), ou); assert.ok(!visible(ligne()), `${ou} : sous la carte, dès qu'elle s'ouvre`);
+    ecran.image(m, null, null, {}, {}); assert.ok(!visible(ligne()), `${ou} : sous la carte, à l'image d'après`);
+    ecran.cacher(); ecran.image(m, null, null, {}, {}); assert.equal(visible(ligne()), dite, `${ou} : la carte fermée`);
   }
 });
