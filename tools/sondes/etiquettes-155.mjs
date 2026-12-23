@@ -14,6 +14,7 @@ import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../../src/interface/camera.js';
 import { disposition } from '../../src/interface/hud.js';
 import { creerLentilles } from '../../src/interface/lentilles.js';
+import { RAYON_TETE, SOMMET_EPINGLE } from '../../src/interface/selection.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { ecranDuLieu } from '../../src/jeu/page.js';
 import { CONTACT_SANS_PERTE } from '../../src/logique/trame-format.js';
@@ -44,7 +45,7 @@ export function mesurerEtiquettes(graine, { joueur = 'scripte', duree = null, to
       let combat = false;
       if (E) for (let i = 0; i < v.N && !combat; i++) if (v.contact[i] > 0 && v.contact[i] !== CONTACT_SANS_PERTE && v.contact[i] <= 3) { const p = versEcran(camera, i % v.W, (i - i % v.W) / v.W); combat = coupe(E, p.x, p.y, p.x + ech, p.y + ech); }
       detail.push({ tic: v.tic, anneau: ressenti.modele.tombes.filter(t => Math.hypot(t.x - mur.cx, t.y - mur.cy) <= mur.rayonExterieur).length, tombes: ressenti.modele.tombes.map(t => t.texte), posees: posees.map(e => e.texte), azur: E === null ? null : { x: E.x, y: E.y },
-        sur: E === null ? [] : [s.epingles.some(p => coupe(E, p.x - 9, p.y - 28, p.x + 9, p.y)) && 'epingle', s.flocons.some(f => coupe(E, f.x - f.r, f.y - f.r, f.x + f.r, f.y + f.r)) && 'flocon', combat && 'combat'].filter(Boolean) });
+        sur: E === null ? [] : [s.epingles.some(p => coupe(E, p.x - RAYON_TETE, p.y - SOMMET_EPINGLE, p.x + RAYON_TETE, p.y)) && 'epingle', s.flocons.some(f => coupe(E, f.x - f.r, f.y - f.r, f.x + f.r, f.y + f.r)) && 'flocon', combat && 'combat'].filter(Boolean) });
     }
     rendreTrame(P, prise.buffer); republierTrame(P);
   };

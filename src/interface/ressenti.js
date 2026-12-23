@@ -17,7 +17,7 @@ import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTro
 import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues,
-  suse, tombe, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou,
+  suse, combat, combatCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou,
 } from './textes/ressenti.js';
 
 /** Les durées, en tics : la croix d'une rupture et le trou devant un bras arrivé (3 pouls), l'onde d'une Poussée (1 pouls), l'épingle usée (0,5 s). */
@@ -26,6 +26,12 @@ export const DUREE_RUPTURE = 180, DUREE_ONDE = 60, DUREE_USURE = 5, DUREE_TROU =
 export const RUPTURES_MAX = 4, TROUS_MAX = 2, SILENCE_RUPTURE = 300, SILENCE_FAIM = 600, SANS_PROGRES = 150;
 /** « tombe dans N » : N au plus. */
 export const TOMBE_MAX = 3;
+/**
+ * (Décision 155 e) Deux cellules mordues à 8 cellules l'une de l'autre au plus (de colonne et de ligne) sont du même combat : une seule
+ * étiquette. Mesuré à Premier contact (joueur neuf, graine 11 ; Scripté, graines 1 et 3) : dès 4, l'anneau de mur n'en garde qu'une ;
+ * 8 vaut 70 px à l'écran de 1400 × 966, moins que la largeur de l'étiquette.
+ */
+export const DISTANCE_COMBAT = 8;
 /** Un `delie` sans `rupture` dans ces 10 tics est une séparation sans mort (lot-s1-1c.md, § 5, 2). */
 export const APPARIEMENT = 10;
 const SOUCHE_AZUR = 2, SITES_JOINTS = 3;
@@ -35,14 +41,14 @@ const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
  * Le ressenti d'une partie : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
  * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use }), `ruptures` ({ x, y, texte }),
- * `tombes` ({ x, y, texte, soi, n }), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
+ * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
 export function creerRessenti() {
   const modele = { services: [], ruptures: [], tombes: [], coeurs: [], ondes: [], usees: [], trous: [], sites: [], sorts: [], marques: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
-  let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], marques = null, pile = null;
+  let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [];
 
   // les cœurs du joueur de la trame, dans l'ordre du champ 11
   function coeursDe(vue) {
@@ -196,31 +202,34 @@ export function creerRessenti() {
       L.push({ numero: E[e + EP_NUMERO], x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, use });
     }
   }
-  // « tombe dans N » : les cellules de contact dont N ≤ 3, par grappe de même propriétaire (voisinage de 8), la plus pressée
+  // « tombe dans N » : une étiquette par combat (décision 155 e). Un combat : les cellules de contact qui perdent, des deux côtés, liées
+  // de proche en proche à DISTANCE_COMBAT ; il parle quand l'une tombe dans TOMBE_MAX pouls ou moins, à la plus pressée (à terme égal,
+  // celle du joueur). Avant, une étiquette par grappe de même propriétaire (voisinage de 8) : jusqu'à sept empilées dans l'anneau de mur
+  const mordues = [];
   function tombes(vue) {
-    const K = vue.contact, P = vue.proprio, W = vue.W, H = vue.H, L = modele.tombes;
-    L.length = 0;
-    if (marques === null || marques.length < vue.N) { marques = new Uint8Array(vue.N); pile = new Int32Array(vue.N); }
-    let vues = 0;
-    const court = i => K[i] > 0 && K[i] !== CONTACT_SANS_PERTE && K[i] <= TOMBE_MAX;
-    for (let d = 0; d < vue.N; d++) {
-      if (!court(d) || marques[d] === 1) continue;
-      const org = P[d];
-      let haut = 0, mieux = d;
-      pile[haut++] = d; marques[d] = 1; vues++;
-      while (haut > 0) {
-        const i = pile[--haut], x = i % W, y = (i - x) / W;
-        if (K[i] < K[mieux] || (K[i] === K[mieux] && i < mieux)) mieux = i;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-          const u = x + dx, v = y + dy, j = v * W + u;
-          if (u < 0 || v < 0 || u >= W || v >= H || marques[j] === 1 || P[j] !== org || !court(j)) continue;
-          marques[j] = 1; pile[haut++] = j;
+    const K = vue.contact, P = vue.proprio, W = vue.W, L = modele.tombes;
+    L.length = 0; mordues.length = 0;
+    let proche = false;
+    for (let i = 0; i < vue.N; i++) if (K[i] > 0 && K[i] !== CONTACT_SANS_PERTE) { mordues.push(i); proche = proche || K[i] <= TOMBE_MAX; }
+    if (!proche) return;
+    // `mordues` se vide combat par combat : [0, fait[ est à un combat déjà dit, [fait, haut[ au combat en cours
+    for (let fait = 0, haut = 0; fait < mordues.length; fait = haut) {
+      let mieux = mordues[fait], miennes = 0, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+      haut = fait + 1;
+      for (let k = fait; k < haut; k++) {
+        const i = mordues[k], x = i % W, y = (i - x) / W, moi = P[i] === JOUEUR;
+        if (moi) miennes++;
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        if (K[i] < K[mieux] || (K[i] === K[mieux] && (moi !== (P[mieux] === JOUEUR) ? moi : i < mieux))) mieux = i;
+        for (let q = haut; q < mordues.length; q++) {
+          const j = mordues[q], u = j % W;
+          if (Math.abs(u - x) <= DISTANCE_COMBAT && Math.abs((j - u) / W - y) <= DISTANCE_COMBAT) { mordues[q] = mordues[haut]; mordues[haut++] = j; }
         }
       }
-      const x = mieux % W, soi = org === JOUEUR;
-      L.push({ x, y: (mieux - x) / W, texte: tombe(K[mieux], soi), soi, n: K[mieux] });
+      if (K[mieux] > TOMBE_MAX) continue;
+      const x = mieux % W, soi = P[mieux] === JOUEUR, n = haut - fait;
+      L.push({ x, y: (mieux - x) / W, texte: combat(K[mieux], soi, n, miennes), court: combatCourt(K[mieux], n), soi, n: K[mieux], x0, y0, x1, y1 });
     }
-    if (vues > 0) marques.fill(0);
     if (L.length > 1) L.sort((a, b) => a.n - b.n || a.y - b.y || a.x - b.x);
   }
   function faim(vue) {
@@ -299,8 +308,11 @@ const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(
  * une autre d'ici ; sans place elle est cachée (comptée), son signe reste. `options.sansTombe` : la Solidité allumée écrit
  * déjà les siennes. `options.anneau` : le cercle de l'Objectif (`{ x, y, r }`, ou null) ; le mot de service d'une épingle posée dedans se
  * lit autour de lui, hors des épingles (décision 154 q.5 ; vu sur use-01 : « 5 sur 8 » sous le trait de l'anneau).
+ * (Décision 155 e) `options.evites` : les épingles posées ou qui partent et les flocons, en boîtes centrées ; un mot qui n'est pas
+ * celui d'une épingle prend d'abord une place qui n'en couvre aucune. L'étiquette d'un combat se pose hors de sa boîte ; sans
+ * place, elle se dit en court.
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [] } = {}) {
   const e = echelle > 1 ? echelle : 1, h = Math.round(18 * e), L = camera.largeurEcran, H = camera.hauteurEcran, ech = camera.echelle;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], glyphes: [], etiquettes: [], cachees: 0 };
   const P = (x, y) => versEcran(x, y);
@@ -313,15 +325,22 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   };
   // la tête d'une épingle du joueur sous le rectangle centré o
   const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + RAYON_TETE && o.y + o.h / 2 > p.y - SOMMET_EPINGLE && o.y - o.h / 2 < p.y; });
-  const etiquette = (genre, texte, p, r, alerte = false, tour = false) => {
+  const couvre = o => evites.some(q => coupent(o, q));
+  // `boite` : ce qu'elle désigne quand c'est plus qu'un point (un combat) ; `court` : son texte à l'étroit
+  const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null) => {
     if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
-    const o = { genre, texte, x: 0, y: 0, l: mesurer(texte), h, alerte }, dv = r + h / 2 + ECART_TEXTE, dl = r + o.l / 2 + ECART_TEXTE;
-    const places = [[0, -dv], [0, dv], [dl, 0], [-dl, 0], [0, -dv - h], [0, dv + h], [dl, -h], [-dl, -h], [dl, h], [-dl, h]];
-    // une étiquette dont le lieu est près d'un bord glisse le long de ce bord plutôt que de se cacher
-    for (const [dx, dy] of places) {
-      o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
-      if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
-      if (libre(o) && !(tour && surEpingle(o))) { s.etiquettes.push(o); return; }
+    const propre = genre === 'service' || genre === 'usure';
+    for (const large of propre ? [true] : [false, true]) for (const t of court === null ? [texte] : [texte, court]) {
+      const o = { genre, texte: t, x: 0, y: 0, l: mesurer(t), h, alerte };
+      const haut = (boite ? p.y - boite.y0 : r) + h / 2 + ECART_TEXTE, bas = (boite ? boite.y1 - p.y : r) + h / 2 + ECART_TEXTE;
+      const droite = (boite ? boite.x1 - p.x : r) + o.l / 2 + ECART_TEXTE, gauche = (boite ? p.x - boite.x0 : r) + o.l / 2 + ECART_TEXTE;
+      const places = [[0, -haut], [0, bas], [droite, 0], [-gauche, 0], [0, -haut - h], [0, bas + h], [droite, -h], [-gauche, -h], [droite, h], [-gauche, h]];
+      // une étiquette dont le lieu est près d'un bord glisse le long de ce bord plutôt que de se cacher
+      for (const [dx, dy] of places) {
+        o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
+        if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
+        if (libre(o) && !(tour && surEpingle(o)) && (large || !couvre(o))) { s.etiquettes.push(o); return; }
+      }
     }
     s.cachees++;
   };
@@ -345,7 +364,10 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = P(o.x, o.y); s.croix.push({ x: p.x, y: p.y }); etiquette('rupture', o.texte, p, 8 * e, true); }
   for (const o of m.coeurs) etiquette('faim', o.texte, P(o.x, o.y), Math.max(8, ech), true);
   for (const o of m.trous ?? []) { const a = P(o.x0, o.y0), b = P(o.x1, o.y1); s.trous.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }); etiquette('trou', o.texte, P(o.x, o.y), Math.max(8, ech)); }
-  if (!sansTombe) for (const o of m.tombes) etiquette('tombe', o.texte, P(o.x, o.y), Math.max(4, ech / 2), o.soi);
+  if (!sansTombe) for (const o of m.tombes) {
+    const p = P(o.x, o.y), a = P(o.x0 ?? o.x, o.y0 ?? o.y), b = P(o.x1 ?? o.x, o.y1 ?? o.y), d = Math.max(4, ech / 2);
+    etiquette('tombe', o.texte, p, d, o.soi, false, { x0: a.x - d, y0: a.y - d, x1: b.x + d, y1: b.y + d }, o.court ?? null);
+  }
   for (const o of m.services) if (o.use !== null) epingle('usure', o.use, P(o.x1, o.y1), true);
   for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
   for (const o of m.services) if (o.texte) epingle('service', o.texte, P(o.x1, o.y1), false);

@@ -137,6 +137,13 @@ export const serviceTenues = (k, n) => `${k} sur ${n}`;
 export const suse = tics => `s'use dans ${duree(tics)}`;
 /** (§ 3.3, point 5) Le combat : une cellule de contact qui perd ; `soi` : la tienne. */
 export const tombe = (n, soi) => `${soi ? 'ta cellule ' : ''}tombe dans ${n} pouls`;
+/**
+ * (décision 155 e) L'étiquette d'un combat : `mordues` cellules y perdent, dont `miennes` au joueur, la première dans `n` pouls (à lui :
+ * `soi`). « 5 cellules mordues, dont 2 à toi, la première tombe dans 1 pouls » ; une cellule seule garde le texte de tombe().
+ */
+export const combat = (n, soi, mordues, miennes) => (mordues < 2 ? tombe(n, soi) : `${mordues} cellules mordues${miennes === mordues ? ', toutes à toi' : miennes > 0 ? `, dont ${miennes} à toi` : ''}, la première tombe dans ${n} pouls`);
+/** La même, à l'étroit : « 5 mordues, la première dans 1 pouls » ; null pour une cellule seule. */
+export const combatCourt = (n, mordues) => (mordues < 2 ? null : `${mordues} mordues, la première dans ${n} pouls`);
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */
 export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
 

@@ -8,6 +8,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
+import { RAYON_TETE, SOMMET_EPINGLE } from '../src/interface/selection.js';
 import { mesurerEtiquettes } from '../tools/sondes/etiquettes-155.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -21,7 +22,7 @@ const cameraDe = (v, l = 1400, h = 966) => { const c = creerCamera({ largeur: v.
 // la vraie toile de la page, sans dessin : la scène qu'elle rend
 const toileDe = () => { const t = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }); return (v, etat, camera, r) => t.dessiner(v, { lentille: 0, ...etat }, camera, { largeur: camera.largeurEcran, hauteur: camera.hauteurEcran, u1: true, ressenti: r.modele }); };
 const couvre = (E, x0, y0, x1, y1) => !E.cachee && E.x - E.l / 2 < x1 && E.x + E.l / 2 > x0 && E.y - E.h / 2 < y1 && E.y + E.h / 2 > y0;
-const tete = p => [p.x - 9, p.y - 28, p.x + 9, p.y];
+const tete = p => [p.x - RAYON_TETE, p.y - SOMMET_EPINGLE, p.x + RAYON_TETE, p.y];
 
 test('155 e : un combat, une étiquette : cinq cellules mordues des deux côtés disent leur nombre, celles du joueur, et la première qui tombe, à sa cellule', () => {
   const T = tombes([[67, 50, 3], [67, 52, 2], [67, 55, 3], [66, 52, 1], [65, 52, 3]]);
