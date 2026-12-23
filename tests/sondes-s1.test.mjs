@@ -285,12 +285,26 @@ test('fumée : tools/banc/t1-captures.mjs (lot S1-1e, « Montrer au client ») p
   chargerLieu(lieuxDeScene(lieux, 'tenu').contact, { graine: 1 });
 });
 
+test('fumée : tools/conteneur.mjs --images finies (lot S1-1e) : une image n\'est demandée qu\'une fois la précédente dessinée ; une autre valeur, à l\'option ou à la variable IMAGES, est refusée avant d\'ouvrir le navigateur (code 2)', async () => {
+  const lancer = (args, IMAGES) => spawnSync(process.execPath, ['tools/conteneur.mjs', 'aucun.mjs', ...args], { cwd: racine, encoding: 'utf8', timeout: 60000, env: { ...process.env, IMAGES } });
+  for (const r of [lancer(['--images', 'rapides'], ''), lancer([], 'rapides')]) assert.deepEqual([r.status, r.stderr.trim()], [2, 'images : libres ou finies']);
+  // le script posé dans la page, joué ici sur une toile fabriquée : l'ordre des appels
+  const source = /const IMAGES_FINIES = `([\s\S]*?)`;/.exec(readFileSync(new URL('../tools/conteneur.mjs', import.meta.url), 'utf8'))[1], fil = [], minuteurs = [];
+  class HTMLCanvasElement { getContext() { return { getParameter: () => null, bindFramebuffer() {}, readPixels() { fil.push('dessinée'); } }; } }
+  const window = {}; new Function('window', 'HTMLCanvasElement', 'setTimeout', 'performance', 'reportError', source)(window, HTMLCanvasElement, f => minuteurs.push(f), { now: () => 5 }, e => { throw e; });
+  new HTMLCanvasElement().getContext('webgl2');
+  let n = 0; const image = t => { fil.push(`image ${++n}`); assert.equal(t, 5); if (n < 3) window.requestAnimationFrame(image); };
+  window.requestAnimationFrame(image); window.cancelAnimationFrame(window.requestAnimationFrame(() => fil.push('annulée')));
+  while (minuteurs.length) { assert.equal(minuteurs.length, 1, 'une seule image en attente'); minuteurs.shift()(); }
+  assert.deepEqual(fil, ['image 1', 'dessinée', 'image 2', 'dessinée', 'image 3', 'dessinée']);
+});
+
 test('fumée : tools/sondes/mutations-s1e.mjs (lot S1-1e) porte les mutations des politiques, de la ligne d\'état, de la bulle du Délié et les survivantes des deux contre-épreuves (L4 à L6, L9, L13 à L15, X2, M3), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s1e.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
-  assert.deepEqual(l.map(m => m.id), [...Array.from({ length: 13 }, (_, k) => `P${k + 1}`), 'O2a', 'O2b', 'O5a', 'O5b', 'N1', 'N2', 'L4', 'L5', 'L6', 'L9', 'L13', 'L14', 'L15', 'X2', 'X2s', 'X2r', 'M3']);
+  assert.deepEqual(l.map(m => m.id), [...Array.from({ length: 13 }, (_, k) => `P${k + 1}`), 'O2a', 'O2b', 'O5a', 'O5b', 'N1', 'N2', 'N3', 'N4', 'L4', 'L5', 'L6', 'L9', 'L13', 'L14', 'L15', 'X2', 'X2s', 'X2r', 'M3']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s1e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

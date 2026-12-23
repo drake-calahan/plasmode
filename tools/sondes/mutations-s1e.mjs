@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot S1-1e (sprint S1, clôture de T1 ; docs/v2/s1/lot-s1-1e.md), sur le modèle de
 // mutations-s1f.mjs : P, le trait de service lu par les politiques (observer, vue observée, Le détour, La lampe) ; O, la ligne d'état sous
-// une Morsure (154 o.2) et la règle qu'un lieu neuf ne peut pas oublier (154 o.5) ; N, la bulle du Délié (154 p.7, n3). Celles des
+// une Morsure (154 o.2) et la règle qu'un lieu neuf ne peut pas oublier (154 o.5) ; N, la bulle du Délié (154 p.7, n3) et la ligne des refus sous une carte pleine. Celles des
 // contre-épreuves qui survivaient : L4 à L6, L9, L13 à L15 (n2 de docs/v2/s1/contre-s1-1f-b.md), X2 et sa suite (m2 de
 // docs/v2/j3/contre-v1.md) et M3, la garde `fin > tic` de merciDuJoueur (m3 du même).
 //
@@ -38,6 +38,8 @@ const MUTATIONS = [
   ['O5b', 'un lieu où l\'on mord oublie usureMorsure', 'src/logique/lieux/contact.json', '"usureMorsure": 300, ', '', politique],
   ['N1', 'la bulle du Délié posée sous l\'Économie sans regarder', HU, '    if (couvertureBulle(o.x, o.y, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones) >= POIDS_PANNEAU) {', '    if (false) {', ecran],
   ['N2', 'la bulle du Délié sous la place de l\'Économie, pas sous son bas vrai', HU, 'vraie !== null ? vraie.h : 0);', '0);', ecran],
+  ['N3', 'un refus gardé se lit sur la carte de fin, à l\'image d\'après', EJ, 'montrer(refusLigne, dit !== null && montree === null);', 'montrer(refusLigne, dit !== null);', ecran],
+  ['N4', 'une carte pleine qui s\'ouvre ne cache pas la ligne des refus', EJ, 'pageCarnet, pioche, refusLigne])', 'pageCarnet, pioche])', ecran],
   ['L4', 'une Morsure qui porte « d\'abord » ne s\'use plus', IN, 'usure && !suspendue(org, t.n);', 'usure && org.epingleDabord[0] === 0;', ecran],
   ['L5', 'le compteur d\'une Morsure qui porte « d\'abord » ne court plus', IN, 't.vu < monde.tic && suspendue(org, t.n)) t.vu++;', 't.vu < monde.tic && org.epingleDabord[0] !== 0) t.vu++;', ecran],
   ['L6', 'à travers la loupe, l\'aimant de [Appel] à l\'échelle de la carte', CT, 'cible: cibleAppel(vue, w.x, w.y, echelle, aimant())', 'cible: cibleAppel(vue, w.x, w.y, camera.echelle, aimant())', ecran],

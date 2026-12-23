@@ -2,6 +2,10 @@
 // logiciel (SwiftShader), là où il n'y a pas de carte graphique (machine de travail sans écran, intégration continue).
 //   node tools/conteneur.mjs tools/banc/peau-regard.mjs --page v2.html --requete "mute&touch&dpr=2.6" --largeur 839 --hauteur 802
 //   options : --page (défaut : index.html)  --requete (défaut : mute)  --largeur 1280  --hauteur 720  --attente 1500 (ms)
+//             --images libres (défaut) ou finies (aussi : la variable IMAGES, pour les bancs qui lancent ce fichier) : une image
+//             n'est demandée qu'une fois la précédente vraiment dessinée. Sans cela, le rendu logiciel prend du retard sur les images
+//             demandées, sa file grandit et chaque évaluation attend des dizaines de secondes (S1-1f § 11 ; S1-1e) : les dessins
+//             sont les mêmes, il y en a moins par seconde.
 // Le script reçoit la même api que sous tools/cdp.mjs (send, sleep, eval, shot, mouse, move, click, key, wheel). Les captures
 // vont dans shots/, celles que la page envoie à /__shot/ aussi (server.js les range).
 // Ce qui se voit est fidèle (mêmes shaders, mêmes textures, même logique) ; les durées ne le sont pas : un rendu logiciel ne dit
@@ -41,7 +45,7 @@ const surveillance = setInterval(rabaisser, 1000);
 surveillance.unref();
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const options = { page: '', requete: 'mute', largeur: '1280', hauteur: '720', attente: '1500' };
+const options = { page: '', requete: 'mute', largeur: '1280', hauteur: '720', attente: '1500', images: process.env.IMAGES || 'libres' };
 let script = null;
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
@@ -53,9 +57,23 @@ for (let i = 0; i < argv.length; i++) {
   } else if (!script) script = a;
   else { console.error(`argument en trop : ${a}`); process.exit(2); }
 }
-if (!script) { console.error('usage : node tools/conteneur.mjs <script.mjs> [--page v2.html] [--requete "mute&touch"] [--largeur 823] [--hauteur 707]'); process.exit(2); }
+if (!script) { console.error('usage : node tools/conteneur.mjs <script.mjs> [--page v2.html] [--requete "mute&touch"] [--largeur 823] [--hauteur 707] [--images finies]'); process.exit(2); }
 const largeur = Number(options.largeur), hauteur = Number(options.hauteur), attente = Number(options.attente);
 if (!(largeur > 0 && hauteur > 0 && attente >= 0)) { console.error('largeur, hauteur et attente : des nombres positifs'); process.exit(2); }
+if (options.images !== 'libres' && options.images !== 'finies') { console.error('images : libres ou finies'); process.exit(2); }
+// dans la page, avant ses scripts : les rappels d'une image, puis la lecture d'un pixel de chaque toile WebGL (elle attend la fin des
+// dessins), puis seulement l'image suivante
+const IMAGES_FINIES = `(() => {
+  let n = 0, demandee = false; const file = new Map(), toiles = new Set(), px = new Uint8Array(4), prendre = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (genre, ...o) { const g = prendre.call(this, genre, ...o); if (g && genre === 'webgl2') toiles.add(g); return g; };
+  function image() {
+    demandee = false; const l = [...file.values()]; file.clear(); const t = performance.now();
+    for (const f of l) try { f(t); } catch (e) { reportError(e); }
+    for (const g of toiles) { const f = g.getParameter(g.READ_FRAMEBUFFER_BINDING); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); g.bindFramebuffer(g.READ_FRAMEBUFFER, f); }
+  }
+  window.requestAnimationFrame = f => { file.set(++n, f); if (!demandee) { demandee = true; setTimeout(image, 16); } return n; };
+  window.cancelAnimationFrame = i => { file.delete(i); };
+})()`;
 
 // le serveur du jeu : celui de server.js (fichiers du dépôt, captures envoyées à /__shot/), sans son arrêt automatique (il
 // s'arrête 45 s après le dernier signe de la page, ce qu'un long essai en rendu logiciel peut dépasser)
@@ -89,6 +107,7 @@ let code = 0;
 try {
   const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, deviceScaleFactor: 1 });
   const page = await contexte.newPage();
+  if (options.images === 'finies') await page.addInitScript(IMAGES_FINIES);
   await page.goto(`http://127.0.0.1:${port}/${options.page}?${options.requete}`, { waitUntil: 'load' });
   await page.waitForTimeout(attente);
   const session = await contexte.newCDPSession(page);
