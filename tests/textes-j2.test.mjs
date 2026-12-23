@@ -104,7 +104,9 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
     // une grandeur entre accolades est nommée par la ligne, et la ligne ne s'écrit pas sans elle
     // (refondu par le lot U1b, U1-6 : la grandeur `scalpel` du conseil de l'annonce. Forme d'avant :
     // « assert.ok(['r80', 'r60', 'e2'].includes(g), … ) ».)
-    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2', 'scalpel'].includes(g), `${l.id} : ${g}`);
+    // (refondu, décision 155 g du J3, D8 : la grandeur `coups` de detour.intervention, les coups de scalpel passés. Forme d'avant :
+    // « ['r80', 'r60', 'e2', 'scalpel'] ».)
+    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2', 'scalpel', 'coups'].includes(g), `${l.id} : ${g}`);
   }
   for (const id of Object.keys(ANCRAGES_ACTE_I)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
   // les lignes du § 4.7 : 11 du Détour, 9 de Premier contact, 7 de La lampe ; (refondu par la décision 74 (b) du J3) plus
