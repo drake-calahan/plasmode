@@ -4,8 +4,8 @@ Agent des contre-épreuves, qui n'a écrit aucun commit de S1-1e. Tête éprouv�
 Copie propre : `/tmp/contre-s1-1e` ; le rejeu de l'historique et les mutations se jouent dans deux autres copies jetables. Tout est
 joué **sous charge** (`nice -n 19`). Aucun run de CI, aucune mesure de coût.
 
-**Verdict : tenu.** Chaque critère mesuré par l'auteur est reproduit, au chiffre près. Aucun défaut bloquant ni majeur. Quatre mineurs
-(n1 à n4). **n1 est à corriger avant de montrer les captures au client** : une légende dit ce que l'image ne montre pas.
+**Verdict : tenu.** Chaque critère mesuré par l'auteur est reproduit, au chiffre près. Aucun défaut bloquant ni majeur. Cinq mineurs
+(n1 à n5). **n1 est à corriger avant de montrer les captures au client** : une légende dit ce que l'image ne montre pas.
 
 ## 1. Critère par critère
 
@@ -103,12 +103,21 @@ que sous `service: "relatif"`. Carmin et Le dédale ouvrent la Morsure sans `usu
 raisonnable (`charger.js` refuse `usureMorsure` sans « relatif ») et le titre de l'essai la dit, mais le rapport écrit « fait » sans la
 signaler. Attendu : l'écart écrit au rapport, et tranché par le directeur.
 
+**n5. La ligne de S1-1e au registre déclare un mauvais intervalle de commits.** `docs/v2/j3/taches.md` donne f4f344e comme « Premier
+commit » et 06ca724 comme « Dernier commit ». Le premier est en fait 0360100, et 805d0c6 vient après. `node tools/verif-j3.mjs --taches`
+(J3-111) rend donc neuf « commit hors tâche » de S1-1e. Avec 0360100 et 805d0c6, dans une copie jetable, ces neuf disparaissent
+(27 violations, puis 18). Le code reste 1 : les 18 autres précèdent ce lot. Le rapport ne parle pas de cette commande.
+Attendu : les deux colonnes corrigées. Je ne l'ai pas fait : c'est la ligne de l'auteur.
+
 ## 6. Au directeur
 
 1. **n4** : la restriction de l'essai vous convient-elle ? Si oui, les Morsures de Carmin et du Dédale gardent leur jeton en T1.
 2. **S1-10 au Détour passe par la politique, pas par la règle.** L'auteur le dit. Un joueur qui pousse vers une épingle en attente garde
    le défaut. 154 (o) 3 reste « non atteint à S1-1f », à remesurer en T2.
 3. Le détour reste étroit : la graine 17 perd encore, et une partie sur les dix dépasse 9 % d'épingles usées.
+
+4. **J3-111 reste rouge sans S1-1e** : 18 violations plus anciennes (V1, S1-1a, S1-1c, S1-1d, S1-1f, « Appels bloqués », « bras qui
+   partent seuls », trois fusions), à corriger au registre ou à inscrire aux exceptions.
 
 ## 7. Non vérifié
 
