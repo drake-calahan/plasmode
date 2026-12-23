@@ -2765,8 +2765,8 @@ export const STYLE = `
 .hud .economie .pourri, .hud .stock-portrait .pourri { color: #ff9a86; margin-left: 8px; }
 .hud .stock-portrait { display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000; }
 .hud .stock-portrait[hidden] { display: none; }
-.hud .economie .plein { margin-top: 4px; max-width: calc(260px * var(--e, 1)); color: #ffcf5a; font-weight: 600; }
-.hud .economie .corps { margin-top: 4px; max-width: calc(260px * var(--e, 1)); color: #f1ead6; }
+.hud .economie .plein { margin-top: 4px; max-width: calc(260px * var(--e, 1)); margin-left: auto; white-space: normal; color: #ffcf5a; font-weight: 600; }
+.hud .economie .corps { margin-top: 4px; max-width: calc(260px * var(--e, 1)); margin-left: auto; white-space: normal; color: #f1ead6; }
 .hud .nutriments[data-panneau="1"] { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .hud .nutriments[data-panneau="1"] .nutriment { position: static; min-height: 48px; padding: 0 10px; }
 .hud .economie .pucesEtat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }

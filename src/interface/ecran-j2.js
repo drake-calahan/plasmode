@@ -125,9 +125,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (contre-s1-1d.md, D1) `economie` et `monte` : la largeur vraie de l'Économie, le panneau Pouls monté (placeRefus de hud.js)
   function placerRefus(disposee, largeur, economie = 0, monte = false) {
     placer(refusLigne, placeRefus(disposee, largeur, economie, monte)); refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
-    refusEconomie = economie; refusMonte = monte;
+    refusEconomie = economie; refusMonte = monte; refusPortrait = disposee.portrait === true;
   }
-  let refusEconomie = 0, refusMonte = false;
+  let refusEconomie = 0, refusMonte = false, refusPortrait = false;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
@@ -197,6 +197,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (lot S1-1d) sur une plaque sombre, à l'échelle de l'écran, hors des panneaux (placeRefus) : c'est toute la réponse d'un geste
   // raté. Avant : 16 px sans fond, à 96 px du haut, sur les panneaux d'un écran étroit
   refusLigne.style.cssText = 'position:absolute;text-align:center;pointer-events:none;z-index:4;color:#f0c0a8;line-height:1.25';
+  const COULEUR_REFUS = '#f0c0a8', COULEUR_ETAT = '#f1ead6';
+  let refusTon = COULEUR_REFUS;
   refusLigne.style.fontSize = '16px';
   const refusTexte = creer('span', null, null, refusLigne);
   refusTexte.style.cssText = 'display:inline-block;padding:2px 10px;border-radius:8px;background: rgba(10, 9, 7, 0.8)';
@@ -570,8 +572,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
-    const dit = m.refus ?? (d.portrait ? m.etatCorps ?? null : null);
+    const dit = m.refus ?? (refusPortrait ? m.etatCorps ?? null : null);
     montrer(refusLigne, dit !== null);
+    const ton = m.refus == null ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus
+    if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
       const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
       if (eco !== refusEconomie || monte !== refusMonte) placerRefus(d, d.largeur, eco, monte);
