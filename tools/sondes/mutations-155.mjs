@@ -1,0 +1,91 @@
+// PLASMODE v2 — les mutations des corrections de S1-1 après le joueur neuf (décision 155 ; docs/v2/s1/lot-s1-1.md, « Corrections après
+// contre-épreuve »), sur le modèle de mutations-s1e.mjs. Chaque numéro est celui du défaut : D1 un ordre par-dessus un état ouvert,
+// D2 le cœur en place, D3 l'offre qui lit le refus, D4 les étiquettes, D5 la part déliée et le trou dit, D6 la Lame, D7 le cercle
+// d'Azur, D8 et D9 la fin du Détour, H le remède d'une rupture, N le nom que la page ne déclarait pas.
+//
+// Usage : node tools/sondes/mutations-155.mjs <copie> [--json] [--seules=D1a,D4c,…]
+//         node tools/sondes/mutations-155.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Code 1 si un motif manque ou se répète, ou si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', OF = 'src/interface/offre.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', VE = 'src/interface/vue-ecran.js';
+const IN = 'src/logique/intention.js', CO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', T1 = 'src/interface/textes/acte1.js', TX = 'src/interface/textes/ressenti.js', CA = 'src/interface/carnet.js';
+const ordres = ['tests/ordres-155.test.mjs'], coeur = ['tests/coeur-155.test.mjs'], offres = ['tests/offres-155.test.mjs'], etiquettes = ['tests/etiquettes-155.test.mjs'], arrivee = ['tests/arrivee-155.test.mjs'];
+const lame = ['tests/lame-155.test.mjs'], cercle = ['tests/cercle-azur-155.test.mjs'], fin = ['tests/fin-detour-155.test.mjs'], mots = ['tests/ressenti-s1.test.mjs'], noms = ['tests/noms-libres-155.test.mjs'];
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v.nette) appel(v.cible); else dire(mot);', 'dire(mot);', ordres],
+  ['D1b', 'un glisser du corps laisse l\'état ouvert', CT, 'consomme = false; if (ouvert()) fermerTout();', 'consomme = false;', ordres],
+  ['D1c', 'l\'Appel retenu par la pioche se perd sans un mot', CT, "} else if (consomme && pioche) dire('piocheDabord');", '}', ordres],
+  ['D1d', 'une lecture qui finit sur une cible ne dit rien', CT, "viseeSous(lecture.x, lecture.y) !== null) dire('lecture');", 'viseeSous(lecture.x, lecture.y) !== null) ;', ordres],
+  ['D2a', 'le cœur du joueur marche malgré coeurFixe', CO, 'const marche = coeurFixe(monde, org) ? 0 : 1;', 'const marche = 1;', coeur],
+  ['D2b', 'le cœur d\'une rivale reste en place aussi', CO, 'return org.id === 1 && monde.etatJ2.lieu.coeurFixe === 1;', 'return monde.etatJ2.lieu.coeurFixe === 1;', coeur],
+  ['D2c', 'la trame date une marche qui n\'aura pas lieu', TR, 'fixe ? -1 : effet, x,', 'effet, x,', coeur],
+  ['D2d', 'la page parle d\'un cœur en place comme d\'un cœur qui marche', VE, 'return T[b + EC_ETAT] >= 3 ? -1 : null;', 'return null;', coeur],
+  ['D3a', '[Poussée] offerte sans lire le refus', HU, 'COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee)', 'COMMANDES.pousser, 0', offres],
+  ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'return b < 0 || !attire(vue, b) ? JAMAIS : 0;', 'return b < 0 ? JAMAIS : 0;', offres],
+  ['D3c', 'la cause d\'un bouton grisé n\'est pas écrite', HU, 'if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];', '', offres],
+  ['D3d', '[Trancher] offerte sans veine sous la puce', HU, 'vue.structures[r * ST_LARGEUR + ST_Y]) !== null) decisions', 'vue.structures[r * ST_LARGEUR + ST_Y]) !== undefined) decisions', offres],
+  ['D3e', '[Rétracter] au numéro que deux structures portent', OF, 'return n > 1 ? PREFIXES_STRUCTURE[t] + numero : numero;', 'return numero;', offres],
+  ['D4a', 'une étiquette par cellule mordue', RE, 'export const DISTANCE_COMBAT = 8;', 'export const DISTANCE_COMBAT = 0;', etiquettes],
+  ['D4b', 'le bandeau d\'Azur sur une épingle', LE, 'for (let k = 0; k < s.epingles.length; k++) { const o = s.epingles[k]; if (azurCoupe', 'for (let k = 0; k < 0; k++) { const o = s.epingles[k]; if (azurCoupe', etiquettes],
+  ['D4c', 'le bandeau d\'Azur sur un flocon', LE, 'if (azurCoupe(E, o.x - r, o.y - r, o.x + r, o.y + r)) return true;', '', etiquettes],
+  ['D4d', 'le bandeau d\'Azur sur le combat', LE, 'if (azurCoupe(E, x0, y0, p.x + d, p.y + d)) return true;', '', etiquettes],
+  ['D4e', 'les mots du ressenti sur un flocon', RE, 'const couvre = o => evites.some(q => coupent(o, q));', 'const couvre = () => false;', etiquettes],
+  ['D5a', 'une part déliée vaut le corps du joueur', IN, 'return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 ? 0 : 1;', 'return 1;', arrivee],
+  ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) ;', arrivee],
+  ['D5c', 'un trou comblé reste dit', RE, 'if (o === null) L.splice(k, 1); else', 'if (o !== null)', arrivee],
+  ['D6a', 'la coupe hors du territoire n\'est pas refusée au tracé', OF, '&& !morsurePosee(vue)) return RAISONS.horsTerritoire;', '&& !morsurePosee(vue)) return 0;', lame],
+  ['D6b', 'le trait refusé reste plein', CT, 'return c === null || refusCoupe(vue, c) === 0; }', 'return true; }', lame],
+  ['D7a', 'dans le cercle d\'Azur, entre ses fils, un Appel', CT, 'if (a === null || a.repere || Math.hypot(sx - a.x, sy - a.y) > a.r) return null;', 'return null;', cercle],
+  ['D7b', 'le repère d\'une Azur pas encore vue vaut une cellule', CT, 'a === null || a.repere || Math', 'a === null || Math', cercle],
+  ['D7c', 'un flocon dans le cercle se mord', CT, "if (c !== null && c.typeAppel === 'gisement') return null;", '', cercle],
+  ['D8', 'l\'intervention ne compte pas les coups passés', CA, 'return k >= 1 ? k : null; }', 'return k >= 1 ? 3 : null; }', fin],
+  ['D9a', 'le décompte de la fin ne se lit pas', HU, 'if (k === PRELEVEMENTS_DETOUR && reste >= 0) {', 'if (false) {', fin],
+  ['D9b', 'le flocon perdu, on lit « Reste relié »', HU, 'p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);', 'p.temps = RESTE_RELIE(sec);', fin],
+  ['H1', 'la ligne « capillaire trop fin » sans remède', TX, 'Pose un Appel dessus : ton corps le recoud.', '', mots],
+  ['N1', 'la page emploie un nom jamais déclaré', 'src/jeu/principal.js', 'seuilPoussee: seuilPoussee(lieu),   //', 'seuilPoussee: seuilPoussee(DONNEES),   //', noms],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-155.mjs <copie> [--json] [--seules=D1a,D4c,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-155 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);
