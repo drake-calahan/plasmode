@@ -362,7 +362,8 @@ test('S1 § 3.4 : les réécritures retenues', () => {
   assert.equal(T2.LIGNES_ISSUE.dedale.plusDeCoeur, 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.');
   assert.equal(T1.menaceVigilance(8), 'Le laborantin t\'observe : 8 (au-delà de 6, il agit).');
   assert.equal(T1.OBJECTIFS_PANNEAU.tenir.but, '1. Trouve le flocon caché (la Curiosité aide).');
-  assert.equal(T1.OBJECTIFS_PANNEAU.tenir.condition, '2. Après la lampe, tiens le flocon riche 0:30.');
+  // (refondu au lot S1-1f, décision 154 h ; forme d'avant : « '2. Après la lampe, tiens le flocon riche 0:30.' »)
+  assert.equal(T1.OBJECTIFS_PANNEAU.tenir.condition, '2. Après la lampe, tiens le flocon riche.');
   // la Citerne : la même valeur dans la bulle et sur la carte
   const carte = T2.EFFETS_VOCATION[F.VOCATIONS_SITE.citerne], bulle = T2.BULLES_ACTE_II.citerne.texte();
   for (const t of [carte, bulle]) assert.match(t, /P perdu ÷ 2/, t);

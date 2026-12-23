@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancerPartie, copierEtat, creerPartie, mondeDe, prendreTrame, rendreTrame, restaurerPartie, tailleEtat } from '../src/jeu/partie.js';
-import { evaluerPointes } from '../src/logique/pointes.js';
+import { blocDe, evaluerPointes } from '../src/logique/pointes.js';
 import { calculerApercus } from '../src/logique/apercus.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
@@ -41,9 +41,9 @@ test('154 c : l\'aperçu des cellules en quête d\'un cran se compte avec la por
     const P = creerPartie(lieu, { graine }); avancerPartie(P, 420 + 60 * graine);
     // l'évaluation des pointes d'un pas entier (4 tics) au cran voulu, sans rien d'autre
     const evaluee = cran => { const Q = clone(lieu, P), M = mondeDe(Q), t = M.tic; M.organismes[1].etat.curiosite = cran; for (let k = 0; k < 4; k++) { M.tic = t + k; evaluerPointes(M); } M.tic = t; return M; };
-    const blocs = (M, taille) => { const org = M.organismes[1], s = new Set(), axe = (x, L) => { const n = Math.ceil(L / taille) | 0; return [x, n]; };
-      const A = new Float32Array(F.TB_LARGEUR); calculerApercus(M, 1, A); void org; void s; void axe; return A[F.TB_APERCU_EXPLORATRICES + (taille === 12 ? 2 : 1)]; };
-    // à son propre cran, l'aperçu se lit des pointes de l'état : c'est la mesure
+    // les blocs qui portent une pointe (ce que l'élection des exploratrices compte), lus du front
+    const blocs = (M, taille) => { const org = M.organismes[1], s = new Set(); for (let a = 0; a < org.n; a++) if (M.front[org.liste[a]] === 1) s.add(blocDe(M, org.liste[a], taille)); return s.size; };
+    // la mesure : les pointes telles que le tic les évalue à ce cran
     const vrai = [0, blocs(evaluee(1), 16), blocs(evaluee(2), 12)];
     for (const cran of [0, 1, 2]) {
       const A = new Float32Array(F.TB_LARGEUR); calculerApercus(evaluee(cran), 1, A);

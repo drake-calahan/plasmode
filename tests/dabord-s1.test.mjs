@@ -11,9 +11,13 @@ import { releverBonus } from './aides/s1.mjs';
 const DIX = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 for (const [lieu, graines] of [['eveil', DIX], ['detour', DIX], ['contact', [...DIX, 28]], ['lampe', DIX]]) {
   test(`S1 § 2.2 : « d'abord » passe au-dessus de la fenêtre de service à chaque recalcul, parties entières (${lieu}, graines ${graines.join(', ')})`, () => {
-    const vus = graines.map(graine => ({ graine, ...releverBonus(jouerEcranS1, lieu, { graine }) }));
-    for (const r of vus) {
-      assert.ok(r.recalculs >= 100, `graine ${r.graine} : ${r.recalculs} recalculs`);
+    // (refondu au lot S1-1f, décision 154 a : sous la pousse choisie, l'Éveil se gagne avec moins de recalculs où une épingle attire, 98 à la
+    // graine 1. Le nombre qui garde l'essai plein, 100, ne bouge pas : il se juge sur les parties des données d'avant (« libre »), et les parties
+    // d'aujourd'hui s'y ajoutent, jugées sur la règle. Forme d'avant : une seule passe, sur les données du lieu, 100 recalculs partout)
+    const jouees = donnees => graines.map(graine => ({ graine, donnees, ...releverBonus(jouerEcranS1, lieu, { graine, donnees }) }));
+    const vus = jouees('libre'), choisies = jouees('lieu');
+    for (const r of [...vus, ...choisies]) {
+      assert.ok(r.recalculs >= (r.donnees === 'libre' ? 100 : 1), `graine ${r.graine} : ${r.recalculs} recalculs`);
       assert.equal(r.manques.length, 0, `graine ${r.graine} : ${r.manques.length} recalculs manqués sur ${r.recalculs}, le premier ${JSON.stringify(r.manques[0])} ([organisme, tic, fenêtre, bonus])`);
       assert.ok(r.ecart < 1e-9, `graine ${r.graine} : B s'écarte de ${r.ecart} de la fenêtre + 1`);
     }

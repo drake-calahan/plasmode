@@ -1,0 +1,160 @@
+// Décision 154 du J3 (sprint S1, lot S1-1f), à l'écran : (c) la ligne d'état d'un corps sans Appel et les trois crans de
+// Curiosité, (d) un Appel ne se confond plus avec un flocon, (e) une Morsure usée se dit, (f) un geste sur le corps ou près
+// d'Azur répond toujours, (h) La lampe sans « 0:30 », (n1, n2) les deux mineurs de contre-s1-1d-b.md. Trames fabriquées.
+// Mutations qui doivent faire échouer un essai : la ligne d'état montrée pendant un Appel, un Appel qui attend son tic ou un
+// refus ; « attend » écrit au cran 2 ; la ligne écrite sous la règle d'avant ; l'Appel redessiné en disque sur sa cible ; la
+// Morsure usée sans ligne de carnet ; [Appel] offert sur une cellule d'Azur ; Z1 et Z12 (les verrous lus après les réglages ;
+// le cran tenu, recliqué, qui ne verrouille rien à l'écran).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creerControle } from '../src/interface/controle.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
+import { creerLecteur, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerHud, modeleHud, disposition, panneauPouls } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerLentilles } from '../src/interface/lentilles.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import * as T from '../src/interface/textes/ressenti.js';
+import * as T1 from '../src/interface/textes/acte1.js';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { creerDocument } from './aides/dom.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+
+const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)], AZUR = [...segment(72, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
+const EPINGLES = [{ numero: 3, x: 60, y: 40, t0: 100 }], NOTIONS = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir'];
+const seul = k => ({ s1: { budget: [0, 0, 0, 0, 0, 0, 0, k] } });
+const lire = o => creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 3 }, tic: 300, ...o }));
+const cam = (l = 1400, h = 966) => { const c = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(c, l, h); poserBoite(c, { cx: 60, cy: 52, rayon: 30 }); return c; };
+const modele = (o, etat = {}, [l, h] = [1400, 966]) => modeleHud({ vue: lire(o), etat, camera: cam(l, h), disposition: disposition(l, h, { j2: true, u1: true }), notions: NOTIONS });
+const ATTEND = 'Aucun Appel : ton corps attend. Touche un endroit pour l\'y envoyer.';
+
+test('154 c : sans Appel, une ligne d\'état dit ce que fait le corps — il attend, suit l\'odeur ou explore selon la règle que porte la trame ; rien pendant un Appel, un Appel qui attend son tic, un refus, ni sous la règle d\'avant', () => {
+  assert.equal(modele(seul(3)).etatCorps?.texte, ATTEND);
+  assert.equal(modele(seul(2)).etatCorps?.texte, 'Aucun Appel : ton corps suit l\'odeur des flocons. Touche un endroit pour l\'y envoyer.');
+  assert.equal(modele(seul(1)).etatCorps?.texte, 'Aucun Appel : ton corps explore partout. Touche un endroit pour l\'y envoyer.');
+  assert.equal(modele(seul(0)).etatCorps ?? null, null); assert.equal(modele({}).etatCorps ?? null, null);
+  assert.equal(modele({ ...seul(3), epingles: EPINGLES }).etatCorps ?? null, null);
+  assert.equal(modele(seul(3), { attendus: [{ genre: 'appel', x: 60, y: 30 }] }).etatCorps ?? null, null);
+  assert.equal(modele(seul(3), { message: { cle: 'corps' } }).etatCorps ?? null, null);
+  // une Morsure seule n'envoie pas le corps
+  const m = new Array(F.OR_LARGEUR).fill(-1); m[0] = 5;
+  assert.equal(modele({ epingles: EPINGLES, s1: { ...seul(3).s1, ordres: [m] } }).etatCorps?.texte, ATTEND);
+  for (const t of Object.values(T.ETATS_CORPS)) assert.deepEqual(relever(t), [], decrireManques(t));
+});
+
+test('154 c : la ligne tient dans la place des états — le panneau Économie au paysage, la place des refus au portrait —, jamais en carte', () => {
+  for (const [l, h] of [[1400, 966], [823, 707], [369, 707]]) {
+    const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(l, h, { u1: true, j2: true }); ecran.disposer(l, h, { u1: true, j2: true });
+    const cherche = (e, r) => { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === r) return c; const q = cherche(c, r); if (q) return q; } return null; };
+    const texte = e => (e === null || e.hidden ? '' : (e.children ?? []).length ? e.children.map(texte).join('') : e.textContent);
+    const d = disposition(l, h, { j2: true, u1: true }), ou = d.portrait ? 'refus' : 'economie-etat';
+    for (const [o, vu] of [[seul(3), ATTEND], [{ ...seul(3), epingles: EPINGLES }, '']]) {
+      const m = modele(o, {}, [l, h]);
+      hud.image(m); ecran.image(m, lire(o), cam(l, h));
+      const e = cherche(document.body, ou); assert.ok(e, `${l}×${h} : ${ou}`); assert.equal(texte(e), vu, `${l}×${h}`);
+    }
+  }
+});
+
+test('154 c, h : les trois crans de Curiosité disent ce que fait le corps ; le conseil de La lampe s\'accorde ; l\'étape de La lampe ne dit plus « 0:30 »', () => {
+  const t = new Array(F.TB_LARGEUR).fill(0); t[F.TB_CRAN] = 1; t[F.TB_CURIOSITE] = 1; t[F.TB_PHI_COEUR] = 0.6; t[F.TB_VERROU] = -1;
+  const rangee = k => panneauPouls(lire({ ...seul(k), j2: { tableauBord: [t] } }), ['curiosite']).rangees[0].crans.map(c => c.effet);
+  assert.deepEqual(rangee(2), ['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);
+  assert.deepEqual(rangee(0), ['', '', ''], 'sous la règle d\'avant, ces mots seraient faux');
+  for (const e of rangee(2)) assert.ok(e.length <= 25, e);
+  const debut = T1.LIGNES_ACTE_I.find(l => l.id === 'lampe.debut').texte;
+  assert.equal(debut, 'Curiosité 1 : ton corps suit l\'odeur des flocons. À 2, il explore partout. Bouton Pouls.');
+  assert.equal(T1.OBJECTIFS_PANNEAU.tenir.condition, '2. Après la lampe, tiens le flocon riche.');
+});
+
+// les tracés d'un dessin de la toile, sans leurs couleurs : [['arc', …], ['lineTo', …], …] par chemin
+function chemins(o, etat = { feuille: null, lentille: 0, ruban: null }) {
+  const document = creerDocument(), toile = document.createElement('canvas'), c = cam();
+  creerLentilles({ toile, densite: () => 1 }).dessiner(lire(o), etat, c, { largeur: 1400, hauteur: 966 });
+  const l = []; for (const a of toile.getContext('2d').appels) { if (a[0] === 'beginPath') l.push([]); else if (['arc', 'lineTo', 'moveTo'].includes(a[0])) l.at(-1)?.push(a); }
+  return { l, c };
+}
+const cercle = (a, q) => a[0] === 'arc' && Math.abs(a[1] - q.x) < 1 && Math.abs(a[2] - q.y) < 1 && Math.abs(Math.abs(a[5] - a[4]) - 2 * Math.PI) < 1e-6;
+
+test('154 d : un Appel n\'est jamais un disque posé sur sa cible, comme un flocon : c\'est une épingle, sa tête au-dessus et sa pointe sur la cible — posé, au sol, sur un flocon ou en attente de son tic', () => {
+  const pointe = (o, etat) => {
+    const { l, c } = chemins({ gisements: [], ...o }, etat), q = versEcran(c, 60.5, 40.5);
+    assert.ok(!l.some(p => p.some(a => cercle(a, q))), 'aucun cercle centré sur la cible');
+    const p = l.find(x => x.some(a => a[0] === 'arc' && Math.abs(a[1] - q.x) < 1 && a[2] < q.y - 6) && x.some(a => a[0] === 'lineTo' && Math.abs(a[1] - q.x) < 1 && Math.abs(a[2] - q.y) < 1));
+    assert.ok(p, 'une tête au-dessus, une pointe sur la cible');
+  };
+  for (const type of ['etendue', 'gisement', 'tenir']) pointe({ epingles: [{ ...EPINGLES[0], type }] });
+  pointe({ epingles: [] }, { feuille: null, lentille: 0, ruban: null, attendus: [{ genre: 'appel', x: 60, y: 40 }] });
+  // le flocon garde son disque : les deux formes ne se confondent pas
+  const f = chemins({ gisements: [{ numero: 1, x: 68, y: 40, reste: 234, resteInitial: 234 }] }), q = versEcran(f.c, 68.5, 40.5);
+  assert.ok(f.l.some(p => p.some(a => cercle(a, q))), 'le flocon est un disque');
+});
+
+test('154 e : une Morsure qui n\'avance plus dit quand elle s\'use, puis s\'efface et le carnet dit pourquoi', () => {
+  const ordre = (sans, reste) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = 5; l[1] = 0; l[F.OR_SANS_PROGRES] = sans; l[F.OR_RESTE] = reste; return l; };
+  const E = [{ numero: 3, x: 72, y: 60, t0: 100 }], r = creerRessenti();
+  r.trame(lire({ tic: 300, epingles: E, s1: { ordres: [ordre(140, 160)] } }));
+  assert.ok(!r.modele.services.some(s => s.use), 'avant 15 s, rien');
+  r.trame(lire({ tic: 301, epingles: E, s1: { ordres: [ordre(200, 100)] } }));
+  assert.equal(r.modele.services.find(s => s.numero === 3)?.use, T.suse(100));
+  r.trame(lire({ tic: 302, evenements: [{ type: 'morsureUsee', a1: 3, a2: 1, a3: 60 * 104 + 72 }] }));
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ta Morsure vers l\'est s\'est épuisée : son bras n\'avance plus.']);
+  assert.deepEqual(r.modele.usees.map(u => [u.x, u.y]), [[72, 60]]);
+  assert.deepEqual(relever(T.ligneMorsureUsee(3, 0)), []);
+});
+
+// ---------------------------------------------------------------- le contrôle
+
+function banc(o = {}) {
+  const camera = cam(), soumis = [], lances = [], lecteur = creerLecteur();
+  const ctl = creerControle({ camera, notions: NOTIONS, priorite: true, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), ralentir() {}, regler() {} });
+  let t = 1000, tic = 300;
+  const b = {
+    ctl, soumis, lances, camera,
+    trame(x = {}) { tic++; b.vue = lecteur.lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 2 }, tic, j2: codeAzur(CORPS.length, AZUR.length), ...o, ...x })); ctl.trame(b.vue); return b; },
+    clic([x, y], genre = 'souris') { const q = versEcran(camera, x + 0.5, y + 0.5); for (const phase of ['bas', 'haut']) { ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre, bouton: 0 }); t += 40; ctl.image(t, 0.04); } return b; },
+    m: () => modeleHud({ vue: b.vue, etat: ctl.etat(), camera, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: ['devorer', 'epargner'] }),
+    ligne: () => b.m().refus?.texte ?? null,
+  };
+  return b.trame();
+}
+
+test('154 f : l\'Appel et le remplacement refusés « déjà là » se disent en mots ; un clic n\'importe où sur le corps, et à 14 px de lui, répond', () => {
+  assert.equal(T.texteRefus(COMMANDES.appeler, RAISONS.dejaLa), 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas atteint.');
+  assert.equal(T.texteRefus(COMMANDES.remplacer, RAISONS.dejaLa), 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas atteint.');
+  for (const c of [...CORPS, ...CORPS.map(([x, y]) => [x, y - 1])]) {
+    const b = banc(); b.clic(c); const e = b.ctl.etat();
+    assert.ok(b.soumis.length > 0 || e.feuille || e.loupe || e.question || b.ligne() !== null, `(${c}) : rien`);
+  }
+});
+
+test('154 f : près d\'un filament d\'Azur, tout clic répond ; sa feuille offre l\'Appel à l\'endroit touché quand il est libre, et l\'Appel part là ; sur une cellule d\'Azur, elle ne l\'offre pas', () => {
+  let offerts = 0;
+  for (let y = 57; y <= 63; y++) for (let x = 70; x <= 86; x++) {
+    const b = banc(); b.clic([x, y], 'doigt'); const e = b.ctl.etat(), azur = AZUR.some(a => a[0] === x && a[1] === y);
+    assert.ok(b.soumis.length > 0 || e.feuille || e.loupe || e.question || b.ligne() !== null, `(${x}, ${y}) : rien`);
+    if (e.feuille?.genre !== 'rivale') continue;
+    const offre = b.m().feuille.decisions.some(d => d.nom === 'appel');
+    assert.equal(offre, !azur, `(${x}, ${y})`);
+    if (!offre) continue;
+    offerts++; assert.equal(b.ctl.bouton('appel'), true);
+    assert.deepEqual(b.soumis, [{ type: 'appeler', x, y, typeAppel: 'etendue' }]); assert.equal(b.ctl.etat().feuille, null);
+  }
+  assert.ok(offerts > 0, 'un clic au bord du filament ouvre la feuille d\'Azur');
+});
+
+test('n1 (contre-s1-1d-b.md) : une Morsure due abandonnée parce que le jeu a ouvert une feuille ne dit pas que le joueur l\'a ouverte', () => {
+  assert.equal(T.MESSAGES_GESTE.morsureQuittee, 'Morsure annulée : autre chose s\'est ouvert. Touche la rivale pour recommencer.');
+});
+
+test('n2 (contre-s1-1d-b.md, Z1 et Z12) : le cran déjà tenu, recliqué, est une commande que la règle verrouille ; dès la trame qui la prend, un autre cran est refusé au clic', () => {
+  const tableau = verrou => { const t = new Array(F.TB_LARGEUR).fill(0); t[F.TB_CRAN] = 2; t[F.TB_CURIOSITE] = 1; t[F.TB_PHI_COEUR] = 0.6; t[F.TB_VERROU] = verrou; return { j2: { ...codeAzur(CORPS.length, AZUR.length), tableauBord: [t] } }; };
+  const b = banc(tableau(-1)); b.ctl.bouton('pouls'); b.ctl.bouton('cran', 'cran', 2);
+  assert.deepEqual(b.soumis, [{ type: 'regler', parametre: 'cran', valeur: 2 }]);
+  b.trame(tableau(b.vue.tic + 301));   // la commande jouée : le même cran, verrouillé 300 tics
+  assert.equal(b.ctl.bouton('cran', 'cran', 4), false); assert.equal(b.soumis.length, 1, 'rien que la règle refuserait');
+  assert.match(b.ligne() ?? '', /^Réglage verrouillé/);
+});

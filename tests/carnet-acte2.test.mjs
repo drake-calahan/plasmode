@@ -40,6 +40,7 @@ import { creerLecteur, EVENEMENTS, CAUSES_DEPLACEMENT } from '../src/interface/l
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { relever } from './aides/lexique.mjs';
 import { jouerAvecCarnet, attendues } from '../tools/sondes/carnet-dedale-i5.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 const dedale = JSON.parse(readFileSync(new URL('../src/logique/lieux/dedale.json', import.meta.url), 'utf8'));
@@ -185,8 +186,8 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
 });
 
 // (5) les parties du Scripté : chaque ligne dont l'événement vient sort une fois, jamais avant lui, et aucune autre
-function verifierPartie(graine, options, attendu) {
-  const r = jouerAvecCarnet(graine, { options });
+function verifierPartie(graine, options, attendu, source = null) {
+  const r = jouerAvecCarnet(graine, { options, source });
   const sorties = r.historique.map(h => h.id);
   assert.equal(new Set(sorties).size, sorties.length, `graine ${graine} : une ligne sort une fois`);
   assert.deepEqual([...sorties].sort(), Object.keys(r.ancrages).sort(), `graine ${graine} : les lignes sorties sont celles dont l'événement est venu`);
@@ -196,7 +197,7 @@ function verifierPartie(graine, options, attendu) {
     assert.ok(h.debut <= t + DUREE_LIGNE * sorties.length, `${h.id} : sortie à ${h.debut} s, trop tard après ${t} s`);
   }
   for (let k = 1; k < r.historique.length; k++) assert.ok(r.historique[k].debut >= r.historique[k - 1].debut + DUREE_LIGNE, 'deux lignes passent l\'une après l\'autre');
-  assert.deepEqual([...sorties].sort(), [...attendu].sort(), `graine ${graine}`);
+  if (attendu !== null) assert.deepEqual([...sorties].sort(), [...attendu].sort(), `graine ${graine}`);
   return r;
 }
 
@@ -205,12 +206,22 @@ test('I5-dédale (5) : J3-98 — Scripté complet, graines 1 et 2, et autoCoupe,
   // 'dedale.gagne'] ; graine 2 ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.culDeSac.aparte',
   // 'dedale.culDeSac.conseil', 'dedale.rendu.aparte', 'dedale.rendu.conseil', 'dedale.gagne'] ; autoCoupe ['dedale.debut',
   // 'dedale.faim', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu'])
-  const g1 = verifierPartie(1, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.gagne']);
+  // (refondu au lot S1-1f, décision 154 l, « relevé » : les listes et les tics relevés à la contre-épreuve d'I5 sont ceux du lieu sans les données
+  // du sprint S1 ; ils se rejouent au bit près sur sansS1(dedale). Forme d'avant : les mêmes appels, sur le lieu livré. Les parties du
+  // lieu livré s'y ajoutent, sur la règle : chaque ligne une fois, à son événement, le cul-de-sac et sa page ensemble)
+  const avant = sansS1(dedale);
+  for (const [graine, options] of [[1, {}], [2, {}], [1, { autoCoupe: true }]]) {
+    const r = verifierPartie(graine, options, null);
+    assert.equal(r.issue.etat, options.autoCoupe ? 'perdu' : 'gagne', `graine ${graine}`);
+    assert.ok(r.sorties.includes('dedale.debut') && r.sorties.includes(options.autoCoupe ? 'dedale.perdu' : 'dedale.marche'));
+    assert.equal(r.page13, r.ancrages['dedale.culDeSac.aparte'] ?? null, `graine ${graine} : la page du jour 13 et la ligne du cul-de-sac`);
+  }
+  const g1 = verifierPartie(1, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.gagne'], avant);
   assert.equal(g1.issue.etat, 'gagne');
   const g2 = verifierPartie(2, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil',
-    'dedale.rendu.aparte', 'dedale.rendu.conseil', 'dedale.gagne']);
+    'dedale.rendu.aparte', 'dedale.rendu.conseil', 'dedale.gagne'], avant);
   assert.equal(g2.issue.etat, 'gagne');
-  const coupe = verifierPartie(1, { autoCoupe: true }, ['dedale.debut', 'dedale.faim', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu']);
+  const coupe = verifierPartie(1, { autoCoupe: true }, ['dedale.debut', 'dedale.faim', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu'], avant);
   assert.equal(coupe.issue.etat, 'perdu');
   // (reprise D1) le premier siteMur du joueur, aux tics relevés par la contre-épreuve (graine 1 complet 2 459, graine 2
   // complet 3 779) et à 2 579 en autoCoupe

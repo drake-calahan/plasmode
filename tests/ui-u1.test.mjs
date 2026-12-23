@@ -152,8 +152,8 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);
   // (refondu au lot S1-1d, SPEC S1 § 3.4 : les deux étapes numérotées. Forme d'avant : « 'Touche le flocon caché, puis tiens le
-  // riche après la lampe' »)
-  assert.equal(l.but, '1. Trouve le flocon caché (la Curiosité aide).'); assert.equal(l.condition, '2. Après la lampe, tiens le flocon riche 0:30.'); assert.equal(l.temps, 'Temps restant 11:00');
+  // riche après la lampe' » ; puis au lot S1-1f, décision 154 h, la durée ôtée : « '2. Après la lampe, tiens le flocon riche 0:30.' »)
+  assert.equal(l.but, '1. Trouve le flocon caché (la Curiosité aide).'); assert.equal(l.condition, '2. Après la lampe, tiens le flocon riche.'); assert.equal(l.temps, 'Temps restant 11:00');
   const e = pan('eveil', 600), vE = vueDuLieu('eveil', 600);
   assert.equal(e.but, 'Tiens 3 flocons à la fois'); assert.equal(e.condition, 'hors le premier');
   assert.equal(e.etape, `Flocons tenus : ${vE.objectif[1]} sur 3`); assert.deepEqual(e.pastilles, { faites: vE.objectif[1], total: 3 });

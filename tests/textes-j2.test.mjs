@@ -151,7 +151,9 @@ test('décision 93 b : la décision 49 est appliquée — chaque nom provisoire 
 test('décision 68 (c) du J3 : lampe.debut et lampe.gagne au texte de la décision, au relevé du lexique, sans « exploratrice »', () => {
   const ligne = id => A.LIGNES_ACTE_I.find(l => l.id === id);
   const debut = ligne('lampe.debut'), gagne = ligne('lampe.gagne');
-  assert.equal(A.texteLigne(debut, GRANDEURS), 'Curiosité : tes cellules en quête trouvent ce qui ne sent rien. Bouton Pouls.');
+  // (refondu au lot S1-1f, décision 154 c : le conseil dit les crans ; forme de la décision 68 c : « 'Curiosité : tes cellules en
+  // quête trouvent ce qui ne sent rien. Bouton Pouls.' »)
+  assert.equal(A.texteLigne(debut, GRANDEURS), 'Curiosité 1 : ton corps suit l\'odeur des flocons. À 2, il explore partout. Bouton Pouls.');
   assert.equal(debut.voix, 'conseil');
   assert.equal(A.texteLigne(gagne, GRANDEURS), 'Elle a trouvé le garde-manger, puis tenu le grain riche.');
   assert.equal(gagne.voix, 'aparte');

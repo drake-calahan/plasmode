@@ -400,7 +400,7 @@ const PLEIN = { jetons: { libres: 0 } }, LIBRE = { jetons: { libres: 1 }, epingl
 test('contre-s1-1d m4 : une Morsure due s\'abandonne, et le dit, quand le joueur ouvre autre chose ; l\'aperçu ne s\'ouvre pas plus tard à la fermeture', () => {
   for (const ouvrir of [b => b.ctl.bouton('pouls'), b => b.ctl.bouton('bilan'), b => b.clic([60, 40])]) {
     const b = due(); ouvrir(b); assert.ok(b.etat().feuille, 'une feuille ouverte');
-    b.trame(PLEIN); assert.equal(b.ligne(), 'Morsure annulée : tu as ouvert autre chose. Touche la rivale pour recommencer.');
+    b.trame(PLEIN); assert.equal(b.ligne(), 'Morsure annulée : autre chose s\'est ouvert. Touche la rivale pour recommencer.');
     b.ctl.bouton('fermer'); for (let k = 0; k < 5; k++) b.trame(LIBRE);
     assert.deepEqual(b.lances, [], 'aucun aperçu surprise');
   }

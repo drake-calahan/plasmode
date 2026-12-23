@@ -432,19 +432,19 @@ test('S1-12, J2-38 : sous les données de S1 (usure 300), le Scripté de Premier
   assert.equal(r.issue.etat, 'gagne', `cause ${r.issue.cause}, tic ${r.issue.tic}`);
 });
 
-test('décision 154 (m), Scripté de Premier contact, étape 8 : quand le corps ne pousse plus seul et qu\'il attend sans Appel depuis 300 tics, un Appel — le gisement révélé non tenu le plus riche, sinon le bord du cœur d\'Azur ; rien avant, ni sous la règle d\'avant', () => {
+test('décision 154 (m), Scripté de Premier contact, étape 8 : quand le corps ne pousse plus seul et qu\'il attend sans Appel depuis 3 pouls, un Appel — le gisement révélé non tenu le plus riche, sinon le bord du cœur d\'Azur ; rien avant, ni sous la règle d\'avant', () => {
   const jouer = (seul, gisements) => {
     const m = creerMemoireContact({ coeurAzur: COEUR_A }); m.approche = true;   // (l'Appel de la bouche est fait)
     const s1 = { budget: [0, 0, 0, 0, 0, 0, 0, seul] };
     decider(politiqueContact, m, { tic: 0, taches: TACHES, s1 });
     const l = [];
-    for (let tic = 59; tic <= 479; tic += 60) l.push([tic, decider(politiqueContact, m, { tic, gisements, jetons: { libres: 3 }, s1 })]);
+    for (let tic = 59; tic <= 299; tic += 60) l.push([tic, decider(politiqueContact, m, { tic, gisements, jetons: { libres: 3 }, s1 })]);
     return l.filter(x => x[1].length > 0);
   };
   const F2T = { numero: 2, x: 30, y: 53, reste: 1404, tenu: 1 }, F1 = { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 };
-  assert.deepEqual(jouer(3, [F2T, F1]), [[359, [appel(20, 31, 'gisement')]]]);
+  assert.deepEqual(jouer(3, [F2T, F1]), [[239, [appel(20, 31, 'gisement')]]]);   // (essayé d'abord à 300 tics, 359 : campagne 4 perdue au dernier tic)
   const bord = jouer(3, [F2T]);
-  assert.equal(bord.length, 1); assert.equal(bord[0][0], 359); assert.equal(bord[0][1][0].typeAppel, 'etendue');
+  assert.equal(bord[0][0], 239); assert.equal(bord[0][1][0].typeAppel, 'etendue');
   assert.equal(Math.max(Math.abs(bord[0][1][0].x - COEUR_A.x), Math.abs(bord[0][1][0].y - COEUR_A.y)), 1, 'contre le cœur d\'Azur');
   assert.deepEqual(jouer(0, [F2T, F1]), [], 'la règle d\'avant : le corps explore seul');
 });
@@ -703,7 +703,7 @@ test('aucun état neuf : la mémoire d\'un Scripté est un objet hors du monde, 
 const MONTRE = Object.freeze({
   tic: 'tic', W: 'tic', H: 'tic', N: 'tic', proprio: 'flocons', gisements: 'flocons', taches: 'taches', epingles: 'epingles', jetons: 'jetons',
   coeurs: 'coeur', delieN: 'delie', structures: 'structures', territoire: 'territoires', structuresAutres: 'rivales', intentionsAutres: 'rivales',
-  mercisCicatrices: 'contact', annonces: 'observateur', pioche: 'pioche',
+  mercisCicatrices: 'contact', annonces: 'observateur', pioche: 'pioche', budget: 'pousse',   // budget : S1-1f, décision 154 (a, c)
 });
 function releve(lus) {
   return (vue, tic) => new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });

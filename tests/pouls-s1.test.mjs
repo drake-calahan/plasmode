@@ -12,6 +12,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerPartie, avancerPartie, soumettreJoueur, evenements, prendreTrame, rendreTrame, mondeDe, instantanePartie, restaurerPartie } from '../src/jeu/partie.js';
 import { empreinteMonde } from '../src/logique/monde.js';
 import { stockCompte, evaluerActeII } from '../src/logique/lieux/objectifs-acte2.js';
+import { porteeSeule } from '../src/logique/pointes.js';
 import { plafondCoeur } from '../src/logique/coeur.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
@@ -35,7 +36,7 @@ test('§ 3.1 : les champs 48 et 49 suivent le champ 50 ; leurs colonnes nommées
     assert.deepEqual(b.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['budget', 'Float32', 1, 8]]);
   }
   assert.deepEqual([F.EC_GENRE, F.EC_DEBUT, F.EC_EFFET, F.EC_X, F.EC_Y, F.EC_ETAT, F.EC_LARGEUR, F.EC_LIGNES], [0, 1, 2, 3, 4, 5, 6, 8]);
-  assert.deepEqual([F.BP_REVENU, F.BP_ENTRETIEN, F.BP_SURPLUS, F.BP_STOCK_P, F.BP_POURRI_P, F.BP_CITERNE_P, F.BP_PLEIN, F.BP_LARGEUR], [0, 1, 2, 3, 4, 5, 6, 8]);
+  assert.deepEqual([F.BP_REVENU, F.BP_ENTRETIEN, F.BP_SURPLUS, F.BP_STOCK_P, F.BP_POURRI_P, F.BP_CITERNE_P, F.BP_PLEIN, F.BP_SEUL, F.BP_LARGEUR], [0, 1, 2, 3, 4, 5, 6, 7, 8]);   // (154 c ; la colonne 7 était réservée, sans nom)
   // les genres du § 2.11, tous numérotés ; seul 4 est écrit au lot S1-1c
   assert.deepEqual(F.GENRES_ECHEANCE, { objectif: 1, ronde: 2, raid: 3, faim: 4, usure: 5, scelle: 6, verrou: 7, cran: 8, fin: 9, eclosion: 10 });
   assert.equal(F.disposition(2, 2).codes.genresEcheance, F.GENRES_ECHEANCE);
@@ -124,11 +125,13 @@ test('§ 2.17 : à Carmin (Scripté, graine 1, 7 200 tics), à chaque fin de pou
   const suivre = (v, t) => {
     if (P === null) return;
     const c = { tic: v.tic, budget: Array.from(v.budget) }, M = mondeDe(P), org = M.organismes[1]; assert.equal(c.tic, t);
-    if (t % 60 !== 59) { assert.deepEqual(c.budget, avant ?? new Array(8).fill(0), `tic ${t}`); return; }
+    // (refondu au lot S1-1f, décision 154 c : la colonne 7 n'est plus réservée, elle porte la règle de pousse, à chaque tic ; Carmin
+    // donne pousseChoisie et part au cran 1 de Curiosité : 2. Formes d'avant : « new Array(8).fill(0) » et « …, pleins, 0] »)
+    if (t % 60 !== 59) { assert.deepEqual(c.budget, avant ?? [0, 0, 0, 0, 0, 0, 0, c.budget[7]], `tic ${t}`); return; }
     const S = stockCompte(M, org, 1), Ci = stockCompte(M, org, 1, true), B = org.etat.bilan, cu = org.etat.cumul.perissable[1], H = org.etat.coeurs[0];
     const pl = plafondCoeur(M, org, 0, 0);
     pleins = H !== undefined && H.tresor[0] >= 0.9 * pl ? pleins + 1 : 0;
-    assert.deepEqual(c.budget, [B.termes[0], B.termes[1], B.surplus[0], S, cu - pourriAvant, Ci, pleins, 0].map(Math.fround), `tic ${t}`);
+    assert.deepEqual(c.budget, [B.termes[0], B.termes[1], B.surplus[0], S, cu - pourriAvant, Ci, pleins, 3 - porteeSeule(M, org)].map(Math.fround), `tic ${t}`);
     if (S > 0) assert.deepEqual([objectifDit(M, org, S), objectifDit(M, org, suivant(S))], [1, F.CAUSES_PERTE.stockInsuffisant], `tic ${t} : l'objectif lit ce stock, au bit près`);
     if (Ci > 0) citernes++; if (cu > pourriAvant) pourris++;
     pouls++; avant = c.budget; pourriAvant = cu;
@@ -147,7 +150,7 @@ test('§ 2.17 : à l\'acte I (un seul nutriment), les colonnes de P valent 0 ; l
     org.etat.coeurs[0].tresor[0] = part * pl; avancerPartie(P, 1);
     const c = champs(P); assert.equal(c.tic, 60 * p + 59);
     assert.equal(c.budget[6], attendu, `pouls ${p}, trésor à ${100 * part} %`);
-    assert.deepEqual([c.budget[3], c.budget[4], c.budget[5], c.budget[7]], [0, 0, 0, 0]);
+    assert.deepEqual([c.budget[3], c.budget[4], c.budget[5], c.budget[7]], [0, 0, 0, 3]);   // (154 c : 3, l'Éveil n'a pas la Curiosité ; avant, 0)
     assert.deepEqual(c.budget.slice(0, 3), [org.etat.bilan.termes[0], org.etat.bilan.termes[1], org.etat.bilan.surplus[0]]);
   });
 });
