@@ -188,6 +188,32 @@ test('154 f : près d\'un filament d\'Azur, tout clic répond ; sa feuille offre
   assert.ok(offerts > 0, 'un clic au bord du filament ouvre la feuille d\'Azur');
 });
 
+// (corrections après la contre-épreuve de S1-1f, m2 : [Appel] sur la feuille d'Azur partait toujours « étendue » à la cellule
+// touchée, même sur un flocon ou à 14 px de lui ; les feuilles d'une structure et d'une épingle d'Azur ne l'offraient pas)
+test('154 f : près d\'Azur, [Appel] envoie ce que le même toucher enverrait sans elle (le flocon sous le doigt ou à l\'aimant près, sinon la cellule) ; la feuille d\'une structure ou d\'une épingle d\'Azur l\'offre aussi, et changer de puce le garde', () => {
+  const G = [{ numero: 0, x: 78, y: 57, reste: 200, resteInitial: 200 }], j2 = { ...codeAzur(CORPS.length, AZUR.length),
+    structuresAutres: [[2, 93, F.coderStructure(F.TYPES_STRUCTURE.pont, 0), 74, 60, F.coderEtat(false, 6), 0, 1000, 0, 5]], intentionsAutres: [[2, 2, 83, 62, 0, -1]] };
+  const vus = {}, types = {};
+  for (const genre of ['doigt', 'souris']) for (let y = 54; y <= 64; y++) for (let x = 69; x <= 87; x++) {
+    if (AZUR.some(a => a[0] === x && a[1] === y)) continue;
+    const b = banc({ gisements: G, j2 }); b.clic([x, y], genre); const f = b.ctl.etat().feuille;
+    if (!f) continue;
+    assert.ok(['rivale', 'structureAutre', 'epingleRivale'].includes(f.genre), f.genre);
+    const ou = `${genre}, (${x}, ${y}), ${f.genre}`;
+    assert.ok(b.m().feuille.decisions.some(d => d.nom === 'appel'), `${ou} : sans [Appel]`);
+    const seul = banc({ gisements: G, etrangers: [], j2: codeAzur(CORPS.length, 0) }); seul.clic([x, y], genre);
+    assert.equal(seul.soumis.length, 1, ou);
+    // (d'une puce à l'autre, l'endroit touché reste)
+    for (let k = 1; k < f.puces.length; k++) { assert.equal(b.ctl.bouton('puce'), true); if (['rivale', 'structureAutre', 'epingleRivale'].includes(b.ctl.etat().feuille.genre)) assert.ok(b.m().feuille.decisions.some(d => d.nom === 'appel'), `${ou}, puce ${k}`); }
+    if (b.ctl.etat().feuille.genre !== f.genre) b.ctl.bouton('puce');
+    assert.equal(b.ctl.bouton('appel'), true, ou);
+    assert.deepEqual(b.soumis, seul.soumis, ou);
+    vus[f.genre] = (vus[f.genre] ?? 0) + 1; types[seul.soumis[0].typeAppel] = (types[seul.soumis[0].typeAppel] ?? 0) + 1;
+  }
+  assert.ok(vus.rivale > 10 && vus.structureAutre > 5 && vus.epingleRivale > 2, JSON.stringify(vus));
+  assert.ok(types.gisement > 5 && types.etendue > 20, JSON.stringify(types));
+});
+
 test('n1 (contre-s1-1d-b.md) : une Morsure due abandonnée parce que le jeu a ouvert une feuille ne dit pas que le joueur l\'a ouverte', () => {
   assert.equal(T.MESSAGES_GESTE.morsureQuittee, 'Morsure annulée : autre chose s\'est ouvert. Touche la rivale pour recommencer.');
 });
