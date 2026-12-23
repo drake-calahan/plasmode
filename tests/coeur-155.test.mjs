@@ -143,3 +143,11 @@ test('155 c : l\'annonce au carnet — sans marche, la cause et le remède au tr
   e.trame(lireVue(3, -1, { evenements: [{ type: 'coeurAffame', a1: 0, a2: -1, a3: 1 }] }), 1);
   assert.ok(!(e.historique ? e.historique() : [e.ligne()]).some(l => l && l.cle === 'coeurAffame'));
 });
+
+test('155 c : la règle écrite, lue sur la mesure (docs/v2/s1/releves/155-coeur-fixe.jsonl) : le cœur reste en place à l\'Éveil, au Détour et à La lampe ; Premier contact, où le Scripté y perd la graine 3, garde la règle d\'avant', () => {
+  // (première écriture, avant la reprise de l'épingle sur la part déliée, 155 f : posée aux quatre lieux)
+  const releve = readFileSync(new URL('../docs/v2/s1/releves/155-coeur-fixe.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const verdicts = Object.fromEntries(releve.filter(l => l.verdict).map(l => [l.lieu, l.adoptee]));
+  assert.deepEqual(verdicts, { eveil: true, detour: true, contact: false, lampe: true });
+  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']) assert.equal(lire(nom).coeurFixe === 1, verdicts[nom] === true, nom);
+});
