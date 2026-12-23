@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -27,13 +28,17 @@ test('S1-08 : fumée de file-appels-s1.mjs — deux Appels à Éveil, graine 1, 
 });
 
 test('S1-08 : --usure n joue le même Appel sous un autre délai d\'usure (proposition mesurée du rapport S1-1a), refusé sous 0 tic', () => {
-  const base = ['--lieu', 'eveil', '--graines', '1-1', '--tic', '300', '--cibles', '68,52', '72,30', '--dabord', '--duree', '1500', '--json'];
+  const base = ['--lieu', 'eveil', '--graines', '1-1', '--tic', '300', '--cibles', '68,52', '72,30', '--duree', '1500', '--json'];
   const donnee = lancer('file-appels-s1.mjs', ...base), autre = lancer('file-appels-s1.mjs', ...base, '--usure', '450');
   assert.equal(autre.code, 0, autre.erreur);
   assert.deepEqual([donnee.lignes[0].usure, autre.lignes[0].usure], [300, 450]);
-  // d'abord sur B : A, privée de service, est usée à 300 tics sans progrès ; sous 450, elle l'est plus tard ou jamais
-  assert.ok(donnee.lignes[0].res[0].usee !== null, JSON.stringify(donnee.lignes[0]));
-  assert.ok(autre.lignes[0].res[0].usee === null || autre.lignes[0].res[0].usee >= donnee.lignes[0].res[0].usee + 100, JSON.stringify(autre.lignes[0]));
+  // Refondu au lot S1-1f (décision 154 g : « d'abord » suspend l'usure des autres, A n'y est plus jamais usée) : la même partie sans
+  // « d'abord », où B, la moins servie, est usée à 300 tics sans progrès ; sous 450, elle l'est plus tard ou jamais. Forme d'avant : `base`
+  // avec '--dabord', et « d'abord sur B : A, privée de service, est usée à 300 tics sans progrès » lue sur res[0].usee.
+  assert.ok(donnee.lignes[0].res[1].usee !== null, JSON.stringify(donnee.lignes[0]));
+  assert.ok(autre.lignes[0].res[1].usee === null || autre.lignes[0].res[1].usee >= donnee.lignes[0].res[1].usee + 100, JSON.stringify(autre.lignes[0]));
+  const dabord = lancer('file-appels-s1.mjs', ...base, '--dabord');
+  assert.equal(dabord.lignes[0].res[0].usee, null, '« d\'abord » sur B : l\'usure de A attend');
   assert.equal(lancer('file-appels-s1.mjs', ...base, '--usure', '0').code, 2);
 });
 
@@ -248,4 +253,22 @@ test('fumée : tools/sondes/mutations-s1d.mjs (lot S1-1d) porte les mutations de
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s1d.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/mutations-s1d.mjs', racine, '--verifier', '--seules=Q9']).status, 2);
+});
+
+test('fumée : tools/sondes/mutations-s1f.mjs (lot S1-1f, décision 154) porte les mutations de « le corps n\'obéit qu\'au joueur », dont Z1 et Z12 du contrôle de la paire D, trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s1f.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...suite('A', 6), ...suite('C', 7), ...suite('D', 3), ...suite('E', 7), ...suite('F', 5), 'G1', 'G2', 'N1', 'Z1', 'Z12', 'S1']);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s1f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/banc/epingles-s1f.mjs (lot S1-1f, 154 d) vise un flocon et deux places du sol libres de mur à Premier contact, aux trois tailles, au repos, en attente et posées', async () => {
+  const { TAILLES, INSTANTS, cibles } = await import('../tools/banc/epingles-s1f.mjs'), { mondeDe, creerPartie } = await import('../src/jeu/partie.js');
+  assert.deepEqual([TAILLES.map(t => [...t]), [...INSTANTS]], [[[1400, 966], [823, 707], [369, 905]], ['repos', 'attente', 'poses']]);
+  const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/contact.json', import.meta.url), 'utf8')), M = mondeDe(creerPartie(lieu, { graine: 1 })), c = cibles(lieu);
+  assert.equal(c.length, 3); assert.ok(lieu.gisements.some(g => g.x === c[0][0] && g.y === c[0][1]), 'la première est un flocon');
+  for (const [x, y] of c) assert.deepEqual([M.mur[y * M.L + x], M.proprio[y * M.L + x] === 1], [0, false], `${x}, ${y}`);
 });

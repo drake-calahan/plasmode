@@ -94,3 +94,23 @@ test('S1 § 2.4 : epingleUsee à la trame — a1 l\'épingle, a2 le joueur, a3 l
   for (let t = 0; t < 400; t++) { avancerPartie(P, 1); const v = trameDe(P, lecteur); for (let r = 0; r < F.EV_LIGNES; r++) if (v.evenements[4 * r] === F.EVENEMENTS.epingleUsee) vus.push(v.evenements.slice(4 * r + 1, 4 * r + 4)); }
   assert.deepEqual(vus, [[n, 1, 90 * M.L + 40]]);
 });
+
+// Sprint S1, lot S1-1f (décision 154 e du J3). Mutation qui survivait sans cet essai : E7 de tools/sondes/mutations-s1f.mjs.
+test('154 e : au champ 50, une Morsure dit ses tics sans effet et ceux qui lui restent avant de s\'user (300 en tout) ; sans la donnée, −1 comme avant', () => {
+  const avec = lireLieu('contact'), { usureMorsure, ...sans } = avec;
+  assert.equal(usureMorsure, 300);
+  for (const [lieu, use] of [[avec, true], [sans, false]]) {
+    const P = creerPartie(lieu, { graine: 1 }), M = mondeDe(P), lecteur = creerLecteur(M.L, M.H);
+    avancerPartie(P, 200);
+    const c = M.organismes[2].etat.coeurs[0].cellule + 1; M.organismes[1].revele[c] = 1;   // hors d'atteinte : aucun bras n'y mène
+    soumettreJoueur(P, { type: 'mordre', cible: 2, x: c % M.L, y: c / M.L | 0 });
+    avancerPartie(P, 1); trameDe(P, lecteur);
+    const relever = () => { avancerPartie(P, 1); const v = trameDe(P, lecteur), l = ligne(v, 0); return [l[F.OR_ORDRE], l[F.OR_SANS_PROGRES], l[F.OR_RESTE]]; };
+    const a = relever();
+    avancerPartie(P, 99);
+    const b = relever();
+    assert.equal(a[0], 5); assert.equal(b[0], 5, 'la Morsure tient encore');
+    if (!use) { assert.deepEqual([a[2], b[2]], [-1, -1]); continue; }
+    assert.deepEqual([a[1] + a[2], b[1] + b[2], b[1] - a[1]], [300, 300, 100], JSON.stringify([a, b]));
+  }
+});
