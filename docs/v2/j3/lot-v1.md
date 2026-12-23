@@ -40,7 +40,8 @@ commentaire la mutation qu'il prend.
 ### 1.2 (a) Le diagnostic
 
 La sonde joue Premier contact à l'écran : `partieEcranJ2` de `tools/arene-ecran.mjs`, `observer()`, gestes bruités de
-± 12 px passés par `controle.js`, 1400 × 966 en paysage. Elle prend l'un de trois joueurs :
+± 12 px passés par `controle.js`, profil « paysage », soit 823 × 707 (`PROFILS_J2.paysage` ; « 1400 × 966 » écrit ici jusqu'à
+S1-1e était faux : m1 de contre-v1.md). Elle prend l'un de trois joueurs :
 - `ecran` : la politique à l'écran du lieu, `creerPolitiqueEcran('contact')`, qui choisit Dévorer ;
 - `naif` : `tools/automates/naif-contact-ecran.mjs`, variante « etiquette ». Il mord la cellule que l'étiquette d'Azur
   désigne, et il épargne à la merci ;
@@ -170,9 +171,9 @@ du J1 seul (`carteFinModele`) reçoit les mêmes lignes pour Éveil. Les chiffre
 
 ## 4. Écarts
 
-1. **Le banc de la page diffère de l'arène.** À la graine 4, la sonde (arène, 1400 × 966) perd par finDatee. Au banc de
-   la page, en 1400 × 966, la même graine passe à merci au tic 3 861 et gagne au tic 3 900. En 823 × 707, elle perd
-   par plusDeCellule au tic 5 001, sans merci. La politique à l'écran joue par gestes sur la caméra et la taille de la
+1. **Le banc de la page diffère de l'arène.** À la graine 4, la sonde (arène, 823 × 707) perd par finDatee. Au banc de
+   la page, à la même taille, elle perd aussi, mais par plusDeCellule au tic 5 001, sans merci ; en 1400 × 966, elle passe à
+   merci au tic 3 861 et gagne au tic 3 900 (deux tailles : pas la même comparaison ; m1 de contre-v1.md, corrigé en S1-1e). La politique à l'écran joue par gestes sur la caméra et la taille de la
    page : la partie dépend de l'écran. Les chiffres du § 1.2 sont ceux de l'arène, et seulement d'elle.
 2. **La merci dure peu sous l'automate.** La politique à l'écran choisit dans les tics qui suivent la merci (merci au
    3 861, fin au 3 900). Le banc avance donc d'un tic à la fois dès que le panneau dit « pression ≥ 5 sur 6 ». Un

@@ -1,7 +1,7 @@
 // Sonde du lot V1 du sprint S1 (cahier du jalon 3, § 0.33, décision 148 a ; décisions 78 f et 86 j : sa fumée vit dans
 // tests/victoires-v1.test.mjs) : pourquoi une partie de 10:00 à Premier contact peut finir sans victoire. Elle joue le
 // lieu à l'écran (partieEcranJ2 de tools/arene-ecran.mjs : observer(), gestes bruités de ± 12 px passés par controle.js,
-// 1400 × 966 en paysage) avec l'un de ces joueurs :
+// 823 × 707, le profil « paysage » de PROFILS_J2) avec l'un de ces joueurs :
 //   ecran       : la politique à l'écran du lieu (creerPolitiqueEcran('contact'), celle de J2-36, sort Dévorer) ;
 //   naif        : le joueur naïf qui mord Azur là où l'écran l'y invite (tools/automates/naif-contact-ecran.mjs, variante
 //                 « etiquette » : la cellule que l'étiquette d'Azur désigne), qui épargne à la merci ;
