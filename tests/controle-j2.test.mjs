@@ -76,6 +76,9 @@ const sans = (b, etat) => {   // l'état de départ n'est plus là
   if (etat === 'lame') assert.equal(e.lame, false, 'Lame désarmée');
   if (etat === 'fantome') { assert.equal(e.fantome, null, 'fantôme annulé'); assert.equal(b.annules.length, 1, 'annulerFantome appelé'); }
 };
+// (refondu, décision 155 g, D6 : la Lame n'ouvre son aperçu chez une rivale que si un bout est à 2 cellules de ton corps, dans ton
+// territoire ou dans le couloir d'une Morsure ; forme d'avant de ces essais : « banc() », sans cellule du joueur près d'Azur)
+const PRES = { monde: { corps: [...CORPS, [78, 57], [81, 57]] } };
 const SOL = [80, 40], CELLULE_AZUR = [72, 60], CORPS_DEPART = [55, 52];
 
 test('J2-56 : glisser depuis le corps — Appel ou Morsure ; ferme la feuille ; coupe Lame armée ; annule le fantôme ; rien en pioche', () => {
@@ -122,7 +125,7 @@ test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe s
   b = ouvrir.feuille(banc()); const cx2 = b.camera.cx;
   b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'feuille'); assert.equal(b.camera.cx, cx2, 'le glisser ne fait que fermer');
   // Lame armée, en travers d'Azur depuis le vide : coupe étrangère sur Azur (la première cellule vivante croisée est à elle)
-  b = ouvrir.lame(banc());
+  b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(76, 57), b.ecran(76, 64));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); sans(b, 'lame');
   // Lame armée, sans veine sous le segment : désarme, sans fantôme
@@ -139,16 +142,16 @@ test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe s
 
 test('J2-56 : glisser droit (souris) — coupe et fantôme ; ferme la feuille puis coupe ; Lame : coupe et désarme ; annule ; rien', () => {
   const droit = (b, a, c) => b.glisser(b.ecran(...a), b.ecran(...c), 'souris', 2);
-  let b = banc(); const cx = b.camera.cx, cy = b.camera.cy;
+  let b = banc(PRES); const cx = b.camera.cx, cy = b.camera.cy;
   droit(b, [76, 57], [76, 64]);
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]);
   assert.deepEqual([b.camera.cx, b.camera.cy], [cx, cy], 'le glisser droit ne bouge jamais la vue');
   b = ouvrir.feuille(banc());
   droit(b, [58, 49], [58, 56]); sans(b, 'feuille'); assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 49, x1: 58, y1: 56 }]);
-  b = ouvrir.lame(banc());
+  b = ouvrir.lame(banc(PRES));
   droit(b, [76, 57], [76, 64]); sans(b, 'lame'); assert.equal(b.lances.length, 1);
   // refondu (décision 155 b) : la coupe tracée remplace l'aperçu ; ancienne forme : sans(b, 'fantome'); assert.deepEqual(b.lances, []);
-  b = ouvrir.fantome(banc());
+  b = ouvrir.fantome(banc(PRES));
   droit(b, [76, 57], [76, 64]); assert.equal(b.annules.length, 1, 'l\'aperçu d\'avant annulé'); assert.deepEqual(b.soumis, []);
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); assert.deepEqual(b.etat().fantome, b.lances[0]);
   b = ouvrir.pioche(banc());
@@ -458,7 +461,7 @@ test('décision 91 a, J2-60 (i) : sur une cellule du sol d\'un gisement révél�
 test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune veine mais passe à moins de P.rayonCoupe d\'une cellule d\'Azur ouvre le fantôme de sa coupe, cible Azur ; au-delà, la Lame se désarme sans coupe', () => {
   assert.equal(CONTROLE.RAYON_COUPE, SCALAIRES.rayonCoupe[0], 'le rayon de coupe du joueur (parametres.js)');
   // x = 83 : à 1 cellule de la rangée d'Azur (x 70 à 82, y 60 et 61), sans la croiser
-  let b = ouvrir.lame(banc());
+  let b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(83, 57), b.ecran(83, 64));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 83, y0: 57, x1: 83, y1: 64, cible: 2 }]); sans(b, 'lame');
   // x = 85 : à 3 cellules, au-delà de 1,5 : rien
