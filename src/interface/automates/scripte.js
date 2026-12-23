@@ -11,18 +11,27 @@
 // Scripté garde ce qu'il a vu et ce qu'il a fait) :
 // - intentionAtteinte : une épingle vue à la décision d'avant a disparu sans que le Scripté l'ait rappelée ni remplacée ;
 // - coeurRepu : le bit repu du cœur (champ 11) passe à 1 ;
+// - (sprint S1, lot S1-1e) le trait de service d'une épingle (champ 50, ce que l'écran en dessine : ressenti.js) : plein ou
+//   « en attente », et « s'use dans N ». Là où la trame ne le porte pas (service « max », OR_SERVIE −1 ; aucune usure,
+//   OR_RESTE −1), rien ne change ;
 // - une structure (Boucle, Veine en déclin, Pont d'Azur) : sa ligne aux champs 15 ou 32.
 import {
   GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
   TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, JE_LIBRES,
-  JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, JOUEUR, VIDE, tenuDe, rayonDe,
+  JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, JOUEUR, VIDE, TYPE_MORSURE, OR_ORDRE, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR, tenuDe, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
+import { SANS_PROGRES } from '../ressenti.js';
 
 /** La période d'un pouls et le reste d'une fin de pouls (tic ≡ 59 mod 60). */
 export const POULS = 60, FIN_DE_POULS = 59;
 /** Les classes de quantité du J1 (§ 4) : petite sous 200 S, moyenne sous 1 000 S, riche au-delà. */
 export const SEUILS_CLASSE = Object.freeze([200, 1000]);
+/**
+ * (S1-1e) Le carré de la distance (3 cellules) à laquelle une épingle est celle d'un Appel posé en (x, y) : à l'écran, le
+ * doigt la pose à côté (± 12 px par axe, 2 cellules au plus sur chacun à l'échelle du téléphone cible).
+ */
+export const GESTE2 = 9;
 /** Les codes de classe d'une tache (champ 8). */
 export const PETITE = 0, MOYENNE = 1, RICHE = 2;
 
@@ -132,9 +141,38 @@ export function gisementLePlusRiche(vue, sortie, exclu = null) {
   return meilleur;
 }
 
-/** Une mémoire neuve de suivi des épingles : `{ vues, levees, poses }` (numéros vus à la décision d'avant, levés par le
- * Scripté, Appels posés à la décision d'avant). */
-export const creerSuivi = () => ({ vues: new Int32Array(EP_LIGNES).fill(VIDE), levees: [], poses: 0 });
+/** Une mémoire neuve de suivi des épingles : `{ vues, levees, poses, usant }` (numéros vus à la décision d'avant, levés par
+ * le Scripté, Appels posés à la décision d'avant ; (S1-1e) épingles vues en train de s'user, { n, x, y }). */
+export const creerSuivi = () => ({ vues: new Int32Array(EP_LIGNES).fill(VIDE), levees: [], poses: 0, usant: [] });
+
+/** (S1-1e) L'épingle de la ligne p (champ 9) montre-t-elle « s'use dans N » ? */
+export function sUse(vue, p) {
+  const O = vue.ordres, b = p * OR_LARGEUR;
+  return O !== undefined && O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0;
+}
+/**
+ * (S1-1e) L'épingle de la ligne p avance-t-elle : ni « en attente », ni « s'use dans N » ? (vrai sans trait de service : une
+ * Morsure, ou le service « max »)
+ */
+export function enMarche(vue, p) {
+  const O = vue.ordres, b = p * OR_LARGEUR;
+  if (O === undefined || !(O[b + OR_ORDRE] > 0)) return true;
+  return !sUse(vue, p) && (O[b + OR_ORDRE] === TYPE_MORSURE || O[b + OR_SERVIE] !== 0);
+}
+/**
+ * (S1-1e) Les épingles usées depuis la décision d'avant, [{ n, x, y }] : vues en train de s'user, parties sans avoir été
+ * levées par le Scripté. À lire avant suivreAtteintes, qui les compte aussi (leur jeton est revenu) et oublie les levées.
+ */
+export function useesDepuis(vue, suivi) {
+  const E = vue.epingles, la = n => { for (let p = 0; p < EP_LIGNES; p++) if (E[p * EP_LARGEUR + EP_NUMERO] === n) return true; return false; };
+  const parties = suivi.usant.filter(u => !la(u.n) && !suivi.levees.includes(u.n));
+  suivi.usant = [];
+  for (let p = 0; p < EP_LIGNES; p++) {
+    const b = p * EP_LARGEUR;
+    if (E[b + EP_NUMERO] !== VIDE && sUse(vue, p)) suivi.usant.push({ n: E[b + EP_NUMERO], x: E[b + EP_X], y: E[b + EP_Y] });
+  }
+  return parties;
+}
 
 /**
  * Les épingles atteintes depuis la décision d'avant (voir l'en-tête) : celles qui ont disparu sans avoir été levées par
@@ -188,13 +226,17 @@ export function epingleLaPlusAncienne(vue) {
   return meilleure;
 }
 
-/** La ligne (champ 9) de l'épingle la plus proche du point (x, y) (distance euclidienne ; à égalité, plus petit numéro), ou -1. */
-export function epingleLaPlusProche(vue, x, y) {
+/**
+ * La ligne (champ 9) de l'épingle la plus proche du point (x, y) (distance euclidienne ; à égalité, plus petit numéro), ou -1.
+ * (S1-1e) `avance` : seulement parmi celles qui avancent (enMarche) : une Poussée vers une autre ne la fait pas venir, et
+ * suspend son usure.
+ */
+export function epingleLaPlusProche(vue, x, y, avance = false) {
   const E = vue.epingles;
   let meilleure = -1, dM = 0, nM = 0;
   for (let p = 0; p < EP_LIGNES; p++) {
     const b = p * EP_LARGEUR, n = E[b + EP_NUMERO];
-    if (n === VIDE) continue;
+    if (n === VIDE || (avance && !enMarche(vue, p))) continue;
     const d = (E[b + EP_X] - x) * (E[b + EP_X] - x) + (E[b + EP_Y] - y) * (E[b + EP_Y] - y);
     if (meilleure < 0 || d < dM || (d === dM && n < nM)) { meilleure = p; dM = d; nM = n; }
   }

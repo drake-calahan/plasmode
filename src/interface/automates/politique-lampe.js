@@ -20,7 +20,8 @@
 //    corps qui s'en est éloigné y revient ;
 // 2. intentionAtteinte : le jeton va au gisement révélé non tenu le plus riche hors des secteurs annoncés et non appelé
 //    depuis moins de 600 tics (décision 83 b), F6 compris s'il est révélé (classe de quantité, puis à richesse égale la
-//    plus grande quantité, puis le plus petit numéro) ;
+//    plus grande quantité, puis le plus petit numéro). (S1-1e, décision 154 o.4) Une épingle usée rend aussi un jeton dû : le
+//    gisement qu'elle visait n'est plus « appelé depuis moins de 600 tics », et le jeton reste dû tant qu'aucun Appel n'est parti ;
 // 3. annonce de lampe (champ 26, genre 2, vue pour la première fois) : rappeler l'épingle dont la cible est dans un
 //    secteur annoncé (l'octant autour du centre de l'annonce, comme observateur.js) ;
 // 4. première annonce de lampe vue (décision 88 b ; avec `avance` à 'lampe' : la première fin de pouls où la fin de la
@@ -28,7 +29,9 @@
 //    tic 0). Avec `avance` à 0, cette étape a été jouée au tic 0 ; avec `avance` à 5 400, elle se joue sur la trame du
 //    tic 5 399 (effet au tic 5 400). Sans jeton libre, son Appel remplace l'épingle la plus ancienne (remplacer ;
 //    Choix : dans les trois variantes) ;
-// 5. coeurRepu et jeton libre après l'étape 4 : pousser sur l'épingle la plus proche de la tache riche ;
+// 5. coeurRepu et jeton libre après l'étape 4 : pousser sur l'épingle la plus proche de la tache riche parmi celles qui avancent
+//    (S1-1e : trait de service plein, sans « s'use dans N ») ; aucune : il attend ;
+// Une épingle est au point d'un Appel à 3 cellules près (S1-1e : le doigt la pose à côté ; au point exact avant) ;
 // Décision 89 (b), la lampe qui brûle (annonce dont la cellule visée, AN_C0, est ≥ 0 ; AN_CIBLE est alors son rayon r, AN_CX
 // et AN_CY son centre) : avec parade, la cible des étapes 1 bis, 4 et 5 est le point d'attente (sur le segment du départ du
 // corps, barycentre de ses cellules au tic 0, au centre, à r + 2 cellules du centre) jusqu'à l'extinction de la première
@@ -44,7 +47,7 @@ import {
 } from '../lecteur-trame.js';
 import {
   decide, jetonsLibres, tacheProche, gisementLePlusRiche, creerSuivi, suivreAtteintes, finDecision, epingleLaPlusProche, repu,
-  centreTache, centreGisement, appelOuRemplacement, lever, MOYENNE, PETITE, RICHE,
+  centreTache, centreGisement, appelOuRemplacement, lever, useesDepuis, MOYENNE, PETITE, RICHE, GESTE2,
 } from './scripte.js';
 
 /** La Garde Faible (étape 4) ; le tic de l'étape 4 sans lampe ; les valeurs de l'option avance. */
@@ -78,6 +81,8 @@ export function creerMemoireLampe({ curiosite = 1, avance = 'annonce', parade = 
     depart: null, disque: null, attente: null, audela: null, eteinte: false,
     // décision 63 (d) du J3 : le garde-manger — gisements appelés (x, y, tic à la suite), un d'eux vu tenu
     gm: [], gmFait: false,
+    // S1-1e : les jetons revenus d'une épingle usée, pas encore rejoués
+    dus: 0,
   };
 }
 
@@ -124,10 +129,13 @@ function voirDisque(memoire, A, b) {
   memoire.audela = { x: Math.round(cx + k * ux), y: Math.round(cy + k * uy) };
 }
 
+// (S1-1e) L'épingle de la colonne e est-elle celle d'un Appel posé en (x, y) ? (à GESTE2 près : le doigt la pose à côté)
+const pres = (a, b, x, y) => (a - x) * (a - x) + (b - y) * (b - y) <= GESTE2;
+const au = (E, e, x, y) => pres(E[e + EP_X], E[e + EP_Y], x, y);
 // Une épingle est-elle posée en (x, y) ?
 function epinglee(vue, x, y) {
   const E = vue.epingles;
-  for (let p = 0; p < EP_LIGNES; p++) { const e = p * EP_LARGEUR; if (E[e + EP_NUMERO] !== VIDE && E[e + EP_X] === x && E[e + EP_Y] === y) return true; }
+  for (let p = 0; p < EP_LIGNES; p++) { const e = p * EP_LARGEUR; if (E[e + EP_NUMERO] !== VIDE && au(E, e, x, y)) return true; }
   return false;
 }
 
@@ -160,7 +168,7 @@ function gardeManger(vue, sortie, memoire, libres) {
       const E = vue.epingles; let pm = -1, t0 = 0;
       for (let p = 0; p < EP_LIGNES; p++) {
         const e = p * EP_LARGEUR;
-        if (E[e + EP_NUMERO] === VIDE || (E[e + EP_X] === at.x && E[e + EP_Y] === at.y)) continue;
+        if (E[e + EP_NUMERO] === VIDE || au(E, e, at.x, at.y)) continue;
         if (pm < 0 || E[e + EP_T0] < t0) { pm = p; t0 = E[e + EP_T0]; }
       }
       if (pm < 0) break;
@@ -200,6 +208,12 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
   }
   if (!decide(vue.tic)) return 0;
   let libres = jetonsLibres(vue);
+  // (S1-1e) une épingle usée : le gisement qu'elle visait n'est plus un Appel vain, et son jeton reste dû jusqu'à un Appel
+  for (const u of useesDepuis(vue, memoire.suivi)) {
+    const a = memoire.appels;
+    memoire.dus++;
+    for (let k = a.length - 3; k >= 0; k -= 3) if (pres(a[k], a[k + 1], u.x, u.y)) a.splice(k, 3);
+  }
   const atteintes = suivreAtteintes(vue, memoire.suivi);
   // 1. tic 0
   if (!memoire.debut) {
@@ -225,7 +239,7 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
     const E = vue.epingles, { x, y } = memoire.attente;
     for (let p = 0; p < EP_LIGNES; p++) {
       const e = p * EP_LARGEUR, n = E[e + EP_NUMERO];
-      if (n === VIDE || E[e + EP_X] !== x || E[e + EP_Y] !== y) continue;
+      if (n === VIDE || !au(E, e, x, y)) continue;
       lever(memoire.suivi, n); sortie.push({ type: 'rappeler', epingle: n }); libres++;
     }
   }
@@ -241,12 +255,13 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
   // 2. intentionAtteinte : le gisement le plus riche hors des secteurs annoncés (sans parade : sans les écarter)
   // (décision 89 b : après l'extinction d'une lampe qui brûle, rien n'est plus écarté que les Appels vains)
   const ecarte = memoire.parade && !memoire.eteinte ? (x, y) => dansSecteur(vue, x, y) || vain(memoire, vue.tic, x, y) : (x, y) => vain(memoire, vue.tic, x, y);
-  for (let k = 0; k < atteintes && libres > 0; k++) {
+  for (let k = Math.max(atteintes, memoire.dus); k > 0 && libres > 0; k--) {
     // (décision 83 b : pas un gisement appelé depuis moins de APPEL_VAIN tics ; atteint sans être tenu, il rendait le jeton à
     // chaque pouls)
     const g = gisementLePlusRiche(vue, sortie, ecarte);
     if (g < 0) break;
     const c = centreGisement(vue, g); memoire.appels.push(c.x, c.y, vue.tic); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement' }); libres--;
+    if (memoire.dus > 0) memoire.dus--;
   }
   // 3. une annonce de lampe neuve : rappeler les épingles des secteurs annoncés (sans parade : aucune)
   const A = vue.annonces;
@@ -282,7 +297,7 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
   if (!rp) memoire.pousserEnAttente = false;
   memoire.repuAvant = rp;
   if (memoire.etape4 && memoire.pousserEnAttente && libres > 0 && memoire.riche !== null) {
-    const cp = cible(memoire), p = epingleLaPlusProche(vue, cp.x, cp.y);
+    const cp = cible(memoire), p = epingleLaPlusProche(vue, cp.x, cp.y, true);
     if (p >= 0) { sortie.push({ type: 'pousser', epingle: vue.epingles[p * EP_LARGEUR + EP_NUMERO] }); libres--; memoire.pousserEnAttente = false; }
   }
   return finDecision(memoire.suivi, sortie);

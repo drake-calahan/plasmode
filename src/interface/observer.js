@@ -16,7 +16,9 @@ import {
   AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
   BI_LARGEUR, CP_LARGEUR, CP_SAT, CP_STOCK, SH_SEL, SH_HAB, OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
   AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES, BP_SEUL,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR,
 } from './lecteur-trame.js';
+import { SANS_PROGRES } from './ressenti.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
   observateurDe, piocheDe, nutrimentsEnJeu, siteDe,
@@ -44,15 +46,29 @@ function touche(vue, b) {
 }
 
 /**
+ * (Sprint S1, lot S1-1e) Le trait de service de l'épingle de la ligne r (champ 50), tel que ressenti.js l'écrit à côté d'elle :
+ * `{ etat, dabord, use }`, ou null quand l'écran n'en montre rien. etat : 'plein', 'attente' (« en attente »), ou null pour une
+ * Morsure, qui n'a pas de trait, et sous le service « max » ; dabord : « d'abord » ; use : les tics de « s'use dans N », null
+ * tant que ces mots ne sont pas écrits (moins de SANS_PROGRES tics sans progrès).
+ */
+function serviceVu(vue, r) {
+  const O = vue.ordres, b = r * OR_LARGEUR;
+  if (O === undefined || !(O[b + OR_ORDRE] > 0)) return null;
+  const morsure = O[b + OR_ORDRE] === TYPE_MORSURE, use = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
+  const etat = morsure || O[b + OR_SERVIE] < 0 ? null : O[b + OR_SERVIE] > 0 ? 'plein' : 'attente';
+  return etat === null && use === null ? null : { etat, dabord: etat !== null && O[b + OR_DABORD] === 1, use };
+}
+
+/**
  * Ce que l'écran montre. `ecran` : `{ camera, feuille, question, loupe, pause, lentille, vitesse, vitesseEffective, ligne }`
  * (l'état du contrôle et la ligne du carnet). Rend :
- * `{ tic, jetons: { libres, pris, verrouilles, prochainLibre, attentes }, epingles: [{ numero, x, y, type, age, cible }],
+ * `{ tic, jetons: { libres, pris, verrouilles, prochainLibre, attentes }, epingles: [{ numero, x, y, type, age, cible, service }],
  *   flocons: [{ numero, x, y, reste, resteInitial, debit, tenu, rayon, touche, distance }],
  *   taches: [{ numero, cx, cy, rayon, classe, distance }], coeur: { x, y, tresor, plafond, repu, affame, cible } | null,
  *   bilan: { revenu, entretien, pertes, echanges, surplus, arrondi, ecart }, delie: { n, x },
  *   objectif: { progres, cible, resteTics }, structures: [{ numero, type, classe, nom, x, y, longueur, sursis }], ligne }`.
  * La cible d'une épingle : `{ genre: 'flocon', numero, reste, distance }`, `{ genre: 'tache', numero, classe, distance }`
- * ou `{ genre: 'sol', distance }`. type d'une épingle : 'gisement' ou 'etendue' ; classe d'une tache : son nom.
+ * ou `{ genre: 'sol', distance }`. (S1-1e) Son `service` : serviceVu. type d'une épingle : 'gisement' ou 'etendue' ; classe d'une tache : son nom.
  */
 export function observer(vue, ecran = {}) {
   if (distances.length < vue.N) distances = new Int32Array(vue.N);
@@ -88,7 +104,7 @@ export function observer(vue, ecran = {}) {
     }
     // (J2 : une épingle de Morsure porte le type 5 au champ 9, comme au champ 35, TYPE_MORSURE)
     const ty = E[b + EP_TYPE];
-    epingles.push({ numero, x, y, type: ty === TYPE_MORSURE ? 'morsure' : NOMS_TYPES_EPINGLE[ty] ?? null, age: vue.tic - E[b + EP_T0], cible });
+    epingles.push({ numero, x, y, type: ty === TYPE_MORSURE ? 'morsure' : NOMS_TYPES_EPINGLE[ty] ?? null, age: vue.tic - E[b + EP_T0], cible, service: serviceVu(vue, r) });
   }
   // le cœur du joueur : la première ligne du champ 11
   let coeur = null;

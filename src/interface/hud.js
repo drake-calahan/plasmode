@@ -59,7 +59,7 @@ import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_L
 import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { texteGeste, texteRefus, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, ETATS_CORPS } from './textes/ressenti.js';
+  consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe } from './vue-ecran.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
@@ -2410,7 +2410,7 @@ export function zoneFantome(d, o) {
 // boîte (la pierre) ou le corps du joueur (un relevé par cellule de la toile, au plus tous les 12 px, bords compris) ;
 // sinon celle qui en couvre le moins. Une bulle déjà posée garde sa place tant que celle-ci reste libre (elle ne saute pas
 // quand le corps pousse). Le trait part du bord de la bulle le plus proche et finit
-// sur le point. Ancrée à une place (le Délié) : sous l'Économie, bord droit aligné, sans trait.
+// sur le point. Ancrée à une place (le Délié) : sous l'Économie, bord droit aligné, sans trait, ou au plus près de là si un panneau y est.
 const PLACES_BULLE = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'carnetPage']);
 const COTES_BULLE = Object.freeze([[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0]]);
 const ECARTS_BULLE = Object.freeze([28, 70, 112]), PAS_BULLE = 12;
@@ -2501,6 +2501,26 @@ function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zone
   }
   return couvre;
 }
+// l'Économie à la largeur et à la hauteur que ses lignes lui donnent (`economie` : le modèle du panneau), écrite dans `o.economie` ; null sans elle
+function placeEconomie(o, P, economie, e) {
+  if (!P.economie) return null;
+  const E = P.economie, w = largeurEconomie(economie, e, E.l), Eco = o.economie ??= { x: 0, y: 0, l: 0, h: 0 };
+  Eco.x = E.x + E.l - w; Eco.y = E.y; Eco.l = w; Eco.h = Math.max(E.h, hauteurEconomie(economie, e));
+  return Eco;
+}
+// (S1-1f, m6 ; commune depuis S1-1e, n3) la place de l'écran entier, au pas PAS_GRILLE, qui couvre le moins de panneaux, le point `point`
+// et d'étiquettes, et de celles-là la plus proche du point `vers`, écrite dans `o`
+const ZONE_ECONOMIE = 5, SANS_POINT = Object.freeze({ x: -1e6, y: -1e6 });
+function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Eco, zones) {
+  const l = o.l, h = o.h, pas = PAS_GRILLE * e, nx = Math.max(1, Math.ceil((L - 2 * marge - l) / pas)), ny = Math.max(1, Math.ceil((H - 2 * marge - h) / pas));
+  const vx = vers.x, vy = vers.y;
+  let pire = Infinity, dMin = Infinity;
+  for (let j = 0; j <= ny; j++) for (let k = 0; k <= nx; k++) {
+    const x = marge + (L - 2 * marge - l) * k / nx, y = marge + (H - 2 * marge - h) * j / ny;
+    const couvre = couvertureBulle(x, y, l, h, point, e, P, etiquettes, null, camera, Eco, zones), dist = Math.hypot(x + l / 2 - vx, y + h / 2 - vy);
+    if (couvre < pire || (couvre === pire && dist < dMin)) { pire = couvre; dMin = dist; o.x = x; o.y = y; }
+  }
+}
 export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
   const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e;
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e);
@@ -2508,18 +2528,21 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.l = l; o.h = h; o.trait = null;
   const a = bulle.ancre;
   if (a.genre === 'place') {
-    const E = P[a.place] ?? P.economie;
-    o.x = Math.max(marge, Math.min(L - marge - l, E.x + E.l - l)); o.y = Math.min(H - marge - h, E.y + E.h + marge);
+    // (S1-1e ; n3 de contre-s1-1f-b.md) sous le bas de l'Économie à sa hauteur vraie, ou estimée ; là, si elle coupait un panneau (le
+    // panneau Pouls remonté au-dessus d'une menace), la place de l'écran entier la plus proche qui n'en coupe aucun, sans trait
+    const E = P[a.place] ?? P.economie, vraie = E === P.economie && zones.length > ZONE_ECONOMIE ? zones[ZONE_ECONOMIE] : null;
+    const bas = E.y + Math.max(E.h, E === P.economie ? hauteurEconomie(economie, e) : 0, vraie !== null ? vraie.h : 0);
+    o.x = Math.max(marge, Math.min(L - marge - l, E.x + E.l - l)); o.y = Math.min(H - marge - h, bas + marge);
+    const libre = o.p, eco = placeEconomie(o, P, economie, e); libre.x = o.x + l / 2; libre.y = o.y + h / 2;
+    if (couvertureBulle(o.x, o.y, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones) >= POIDS_PANNEAU) {
+      const c = meme ? couvertureBulle(x0, y0, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones) : Infinity;
+      if (c < POIDS_PANNEAU) { o.x = x0; o.y = y0; } else chercherPlace(o, L, H, marge, libre, SANS_POINT, e, P, AUCUNE, camera, eco, zones);
+    }
     return o;
   }
   const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, o.p, 0.5);
   // (banc d'u1c) l'Économie à la largeur que ses lignes lui donnent (economie : le modèle du panneau, bandeau().economie)
-  let Eco = null;
-  if (P.economie) {
-    Eco = o.economie ??= { x: 0, y: 0, l: 0, h: 0 };
-    const E = P.economie, w = largeurEconomie(economie, e, E.l);
-    Eco.x = E.x + E.l - w; Eco.y = E.y; Eco.l = w; Eco.h = Math.max(E.h, hauteurEconomie(economie, e));
-  }
+  const Eco = placeEconomie(o, P, economie, e);
   let mx = 0, my = 0, pire = Infinity;
   // la place d'avant, gardée si elle reste libre
   if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) === 0) { pire = 0; mx = x0; my = y0; }
@@ -2542,15 +2565,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   if (pire >= POIDS_PANNEAU) {
     pire = Infinity;
     const c0 = meme ? couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) : Infinity;
-    if (c0 < POIDS_PANNEAU) { mx = x0; my = y0; } else {
-      const pas = PAS_GRILLE * e, nx = Math.max(1, Math.ceil((L - 2 * marge - l) / pas)), ny = Math.max(1, Math.ceil((H - 2 * marge - h) / pas));
-      let dMin = Infinity;
-      for (let j = 0; j <= ny; j++) for (let k = 0; k <= nx; k++) {
-        const x = marge + (L - 2 * marge - l) * k / nx, y = marge + (H - 2 * marge - h) * j / ny;
-        const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, null, camera, Eco, zones), dist = Math.hypot(x + l / 2 - p.x, y + h / 2 - p.y);
-        if (couvre < pire || (couvre === pire && dist < dMin)) { pire = couvre; dMin = dist; mx = x; my = y; }
-      }
-    }
+    if (c0 < POIDS_PANNEAU) { mx = x0; my = y0; } else { chercherPlace(o, L, H, marge, p, p, e, P, etiquettes, camera, Eco, zones); mx = o.x; my = o.y; }
   }
   o.x = mx; o.y = my;
   const t = o.t;
@@ -2612,10 +2627,10 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
   const ligneRefus = texteGeste(e.message) ?? (e.refus ? texteRefus(e.refus.commande, e.refus.raison, seuilPoussee) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
-  // (décision 154 c) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
+  // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;
-  if (corps > 0) { t.etatCorps ??= { texte: '' }; t.etatCorps.texte = ETATS_CORPS[corps]; m.etatCorps = t.etatCorps; if (m.bandeau.economie !== null) m.bandeau.economie.corps = t.etatCorps.texte; }
+  if (corps > 0) { t.etatCorps ??= { texte: '' }; t.etatCorps.texte = ETATS_CORPS[corps]; if (mordSeulement(vue)) t.etatCorps.texte = ETAT_MORSURES; m.etatCorps = t.etatCorps; if (m.bandeau.economie !== null) m.bandeau.economie.corps = t.etatCorps.texte; }
   m.carnet = null;
   // (lot U1b, U1-6 ; audit D9, § 3.6) sous u1, la ligne ne passe ni sous une feuille ouverte ni sur la toile au-dessus
   // d'elle : elle se tait tant qu'une feuille ou une question est ouverte (son temps court ; Choix, rapport du lot u1b)
@@ -2686,6 +2701,11 @@ function etatCorps(vue, attendus) {
   return seul;
 }
 const ORDRE_MORSURE = 5;
+// (S1-1e, décision 154 o.2) Une épingle est-elle posée ? Lue seulement quand etatCorps() a dit qu'aucune n'est un Appel : c'est une Morsure.
+function mordSeulement(vue) {
+  for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE) return true;
+  return false;
+}
 
 // (Sprint S1, lot S1-1d, § 3.4) La première étape de La lampe : le flocon caché `numero` (ecranDuLieu(lieu).toucher) touché une
 // fois reste trouvé (objectifs.js, E.touche, que la trame ne porte pas) ; le fait vit dans le panneau gardé `p`, d'une trame à l'autre,

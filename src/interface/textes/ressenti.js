@@ -178,6 +178,8 @@ export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur
  */
 export const ETATS_CORPS = Object.freeze(['', 'explore partout', 'suit l\'odeur des flocons', 'attend']
   .map(quoi => (quoi ? `Aucun Appel : ton corps ${quoi}. Touche un endroit pour l'y envoyer.` : '')));
+/** (S1-1e, décision 154 o.2) La même ligne quand des Morsures sont posées et aucun Appel : l'épingle ne le fait pas venir. */
+export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touche un endroit pour l\'y envoyer.';
 
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 

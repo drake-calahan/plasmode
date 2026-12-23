@@ -28,6 +28,8 @@
 //   geste ; un geste manqué laisse un cran noté que l'écran ne montre pas. Les autres colonnes du champ 38 restent à −1.
 // Lot S1-1f (décision 154 a et c) : les Scriptés du Détour et de Premier contact lisent où le corps va sans Appel (champ 49, BP_SEUL) ;
 // la vue le refait de `pousse` d'observer (la ligne d'état le dit). Les autres colonnes du champ 49 restent à 0.
+// Lot S1-1e : le trait de service de chaque épingle (champ 50 : OR_ORDRE, OR_DABORD, OR_SERVIE 1, 0 ou −1, et « s'use dans N »,
+// OR_SANS_PROGRES et OR_RESTE), refait d'`epingles[].service` d'observer ; ses autres colonnes restent à 0.
 // Forme d'avant : ni retenue, ni sitesOrgane, ni intentionsAutres (le Scripté de Carmin ne pouvait pas lire la vue).
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
@@ -38,9 +40,10 @@ import {
   AN_GENRE, AN_T_ANNONCE, AN_T_EFFET, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_N, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, PI_ETAT,
   PI_NOMBRE, PI_LARGEUR, RE_CRAN, RE_LARGEUR, RE_LIGNES, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT,
   SG_CARTES, SG_SCORES, SG_VERROU, SG_DRAPEAUX, SG_FERME, SG_SOIN, SG_TROISIEME, SG_LARGEUR, SG_LIGNES, IA_ORG, IA_GENRE, IA_X, IA_Y,
-  IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, BP_SEUL, BP_LARGEUR, TYPES_STRUCTURE, TYPES_EPINGLE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
+  IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, BP_SEUL, BP_LARGEUR, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR, OR_LIGNES, TYPES_STRUCTURE, TYPES_EPINGLE, TYPE_MORSURE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
   coderStructure, coderEtat,
 } from '../lecteur-trame.js';
+import { SANS_PROGRES } from '../ressenti.js';
 
 // (S1-1f) la colonne BP_SEUL du mot d'observer().pousse
 const POUSSE = Object.freeze({ partout: 1, odeur: 2, flocon: 3 });
@@ -69,7 +72,7 @@ export function creerVueObservee() {
       structuresAutres: new Int32Array(SA_LIGNES * SA_LARGEUR), mercisCicatrices: new Int32Array((ME_LIGNES + CI_LIGNES) * MC_LARGEUR),
       annonces: new Int32Array(AN_LIGNES * AN_LARGEUR), pioche: new Int32Array(PI_LARGEUR), tableauBord: new Float64Array(TB_LARGEUR),
       retenue: new Float64Array(RE_LIGNES * RE_LARGEUR), sitesOrgane: new Int32Array(SG_LIGNES * SG_LARGEUR),
-      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR), budget: new Float32Array(BP_LARGEUR),
+      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR), budget: new Float32Array(BP_LARGEUR), ordres: new Int32Array(OR_LIGNES * OR_LARGEUR),
     };
   }
   function lire(o) {
@@ -99,6 +102,15 @@ export function creerVueObservee() {
     o.epingles.slice(0, EP_LIGNES).forEach((p, r) => {
       const b = r * EP_LARGEUR;
       E[b + EP_NUMERO] = p.numero; E[b + EP_X] = p.x; E[b + EP_Y] = p.y; E[b + EP_TYPE] = TYPES_EPINGLE[p.type] ?? 0; E[b + EP_T0] = o.tic - p.age;
+    });
+    // champ 50 : le trait de service de chaque épingle (S1-1e) ; sans trait, OR_SERVIE −1, comme sous le service « max »
+    const O = remplir(v.ordres, 0);
+    for (let r = 0; r < OR_LIGNES; r++) O[r * OR_LARGEUR + OR_RESTE] = -1;
+    o.epingles.slice(0, OR_LIGNES).forEach((p, r) => {
+      const b = r * OR_LARGEUR, s = p.service ?? null;
+      O[b + OR_ORDRE] = TYPES_EPINGLE[p.type] ?? (p.type === 'morsure' ? TYPE_MORSURE : 0);
+      O[b + OR_DABORD] = s !== null && s.dabord ? 1 : 0; O[b + OR_SERVIE] = s === null || s.etat === null ? -1 : s.etat === 'plein' ? 1 : 0;
+      if (s !== null && s.use !== null) { O[b + OR_SANS_PROGRES] = SANS_PROGRES; O[b + OR_RESTE] = s.use; }
     });
     // champ 10 : les jetons libres et les cibles en attente
     const J = remplir(v.jetons, 0);

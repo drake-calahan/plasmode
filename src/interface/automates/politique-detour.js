@@ -4,7 +4,9 @@
 // 2. intentionAtteinte : chaque jeton revenu va au gisement révélé non tenu le plus riche (classe de quantité, puis
 //    quantité, puis numéro ; Appel de gisement), sinon à la tache la plus riche non atteinte (Appel d'étendue) ;
 // 3. coeurRepu (Poussée ouverte dans le lieu) et jeton libre : pousser sur l'épingle la plus proche de la tache riche
-//    (F3, son centre vu au tic 0) ; le cœur resté repu sans jeton libre pousse dès qu'un jeton se libère ;
+//    (F3, son centre vu au tic 0) parmi celles qui avancent (S1-1e, décision 154 o.3 : trait de service plein, sans « s'use
+//    dans N » ; aucune : il attend ; une Poussée vers une épingle qui n'avance pas suspendait son usure) ; le cœur resté repu
+//    sans jeton libre pousse dès qu'un jeton se libère ;
 // 4. première Boucle ou premier Anneau (champ 15, type boucle) : regler cran 2 (Franc) ;
 // 5. intervention avec Délié (n ≥ 1, champ 13, à son passage de 0 à au moins 1) : appeler gisement F1 si F1 n'est plus
 //    tenu (et a un jeton libre) ;
@@ -94,7 +96,7 @@ export function politiqueDetour(vue, distances, sortie, memoire) {
   if (!r) memoire.pousserEnAttente = false;
   memoire.repuAvant = r;
   if (memoire.pousserEnAttente && libres > 0 && memoire.riche !== null) {
-    const p = epingleLaPlusProche(vue, memoire.riche.x, memoire.riche.y);
+    const p = epingleLaPlusProche(vue, memoire.riche.x, memoire.riche.y, true);
     if (p >= 0) { sortie.push({ type: 'pousser', epingle: vue.epingles[p * EP_LARGEUR + EP_NUMERO] }); libres--; memoire.pousserEnAttente = false; }
   }
   // 4. première Boucle ou premier Anneau : le Franc
