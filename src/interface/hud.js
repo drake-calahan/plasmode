@@ -61,7 +61,7 @@ import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './
 import { texteGeste, texteRefus, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe } from './vue-ecran.js';
+import { contactDe, marcheDuCoeur } from './vue-ecran.js';
 import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe } from './offre.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
@@ -1224,7 +1224,7 @@ export function feuilleDe(vue, feuille, options = null) {
     case 'coeur': {
       const C = vue.coeurs, b = (feuille.rang | 0) * CO_LARGEUR;
       if (!(feuille.rang >= 0 && feuille.rang < CO_LIGNES) || C[b + CO_X] < 0) return null;
-      return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS] }));
+      return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, feuille.rang | 0) }));
     }
     case 'structure': {
       const r = ligneStructure(vue, feuille.numero, feuille.t);
@@ -1518,7 +1518,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const apercu = A !== undefined && A[AA_CODE] === COMMANDES.deplacerCoeur
         ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
-      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], etat,
+      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), etat,
         apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
       return { ...avec(texte, decisions), coeur, apercu };
     }
@@ -2076,7 +2076,8 @@ function signatureCoeur(vue, rang, sig) {
   if (!(rang >= 0 && rang < CO_LIGNES) || C[b + CO_X] < 0) { sig[0] = 0; return 1; }
   sig[0] = 1; sig[1] = Math.round(C[b + CO_TRESOR]) | 0; sig[2] = Math.round(C[b + CO_PLAFOND]) | 0; sig[3] = C[b + CO_REPU] & 1;
   sig[4] = C[b + CO_FAIM] >= 3 ? 1 : 0; sig[5] = rnd(vue.bilan[BI_SURPLUS]) | 0;
-  return 6;
+  const m = marcheDuCoeur(vue, rang); sig[6] = m === null ? -2 : m;
+  return 7;
 }
 function signatureFeuille(vue, f, sig) {
   switch (f.genre) {
@@ -2349,13 +2350,14 @@ function feuilleGardee(c, vue, f) {
   // la feuille du cœur (celle qu'on garde ouverte en jouant) : ses deux lignes gardées par leurs valeurs, dans un objet repris
   if (f.genre === 'coeur' && sig[0] === 1) {
     const o = c.coeur;
-    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi[0] = POURQUOI_COEUR(sig[5]);
+    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi = POURQUOI_COEUR(sig[5], sig[6]);
     return (c.valeur = o);
   }
   return (c.valeur = feuilleDe(vue, f));
 }
 const VU_COEUR = memoire((tresor, plafond, repu, affame) => feuilleCoeur({ tresor, plafond, repu: repu === 1, faim: affame === 1 ? 3 : 0 }).vu);
-const POURQUOI_COEUR = memoire(surplus => feuilleCoeur({ surplus }).pourquoi);
+// (décision 155 c) marche : −2 sans faim à dire, sinon celle de marcheDuCoeur ; la liste des lignes, gardée par ses valeurs
+const POURQUOI_COEUR = memoire((surplus, marche) => [feuilleCoeur({ surplus, marche: marche === -2 ? null : marche }).pourquoi].flat());
 // la question, relue à chaque trame dans ses objets repris (questionDans)
 function questionGardee(c, vue, q) {
   if (!q) return null;

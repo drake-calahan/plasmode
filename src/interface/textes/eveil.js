@@ -260,10 +260,23 @@ export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, l
     decision: leve ? null : ETIQUETTES.lever,
   };
 }
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus }` (affamé : faim ≥ 3) ; aucun bouton. */
-export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0 } = {}) {
+// (décision 155 c, défaut D2 du joueur neuf de S1-1) La faim du cœur : sa cause, puis ce qui la guérit (un cœur qui reste en
+// place) ou ce qu'il va faire, quand et vers où (un cœur qui marche seul). `marche` : −1, il reste en place ; sinon les pouls
+// avant son premier pas (0 : il marche).
+const SANS_SUCRE = 'Le sucre n’arrive pas jusqu’à ton cœur';
+export const phraseFaim = marche => (marche < 0 ? `${SANS_SUCRE} : pose un Appel vers un flocon proche de lui.`
+  : `${SANS_SUCRE}. ${marche > 0 ? `Dans ${entier(marche)} pouls, il marchera vers ce qui te nourrit.` : 'Il marche vers ce qui te nourrit.'}`);
+/** Le surplus du pouls à côté d'un cœur affamé : où il va, ou qu'il n'y en a pas (jamais « + 17 S » sans ce lien). */
+const surplusLoin = s => (s > 0 ? `Ton corps gagne ${entier(s)} S ce pouls, mais loin de lui.` : `Surplus du pouls : ${signe(s)} S, rien de trop pour lui.`);
+/** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
+export const COEUR_SANS_SUCRE = 'Le sucre n’arrive pas à ton cœur';
+export const etiquetteDepart = pouls => `Le sucre n’arrive pas : il part dans ${entier(pouls)} pouls`;
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 ; `marche` : phraseFaim, null sans
+ * faim à dire) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null } = {}) {
   const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 ? ETIQUETTES.coeurAffame : null;
-  return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`, pourquoi: `Surplus du pouls : ${signe(rnd(surplus))} S`, decision: null };
+  return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
+    pourquoi: marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : [phraseFaim(marche), surplusLoin(rnd(surplus))], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {

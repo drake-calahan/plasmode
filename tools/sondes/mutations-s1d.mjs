@@ -44,7 +44,8 @@ const MUTATIONS = [
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
   ['X3', 'Azur morte ne se dit pas', RE, "annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche) });", '', ressenti],
   ['X4', 'Azur dite morte dès que sa voie est à zéro', RE, 'vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0)', 'vue.voies[VO_RESTE] === 0', ressenti],
-  ['X5', 'un cœur repu dit affamé', RE, 'k <= FAIM_MORTELLE && !repuEn(vue, x, y)', 'k <= FAIM_MORTELLE', ressenti],
+  // (motif refondu, décision 155 c ; forme d'avant : « k <= FAIM_MORTELLE && !repuEn(vue, x, y) », mis à « k <= FAIM_MORTELLE »)
+  ['X5', 'un cœur repu dit affamé', RE, 'C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null', 'C[b + CO_X] < 0 ? null', ressenti],
   ['X6', 'une épingle sans service en trait plein', RE, 'const servie = O[b + OR_SERVIE] > 0,', 'const servie = true,', ressenti],
   ['X7', 'une cellule à toi dite à elle', RE, 'texte: tombe(K[mieux], soi), soi,', 'texte: tombe(K[mieux], !soi), soi,', ressenti],
   ['X8', 'une annonce attend la fin de la ligne du carnet', CA, 'ligne: () => courante ?? c.ligne(),', 'ligne: () => c.ligne() ?? courante,', ressenti],

@@ -13,16 +13,17 @@ import {
   IA_LARGEUR, IA_LIGNES,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
-import { tenirAttire, siteDe, lieuSeparation } from './vue-ecran.js';
+import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur } from './vue-ecran.js';
+import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues,
-  suse, affame, tombe, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte,
+  suse, tombe, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte,
 } from './textes/ressenti.js';
 
 /** Les durées, en tics : la croix d'une rupture (3 pouls), l'onde d'une Poussée (1 pouls), l'épingle usée (0,5 s). */
 export const DUREE_RUPTURE = 180, DUREE_ONDE = 60, DUREE_USURE = 5;
-/** Au plus quatre croix à la fois ; une ligne de carnet par cause en 30 s ; le liseré dès 15 s sans progrès. */
-export const RUPTURES_MAX = 4, SILENCE_RUPTURE = 300, SANS_PROGRES = 150;
+/** Au plus quatre croix à la fois ; une ligne de carnet par cause de rupture en 30 s, et de faim en 60 s ; le liseré dès 15 s sans progrès. */
+export const RUPTURES_MAX = 4, SILENCE_RUPTURE = 300, SILENCE_FAIM = 600, SANS_PROGRES = 150;
 /** « tombe dans N » : N au plus. */
 export const TOMBE_MAX = 3;
 /** Un `delie` sans `rupture` dans ces 10 tics est une séparation sans mort (lot-s1-1c.md, § 5, 2). */
@@ -211,17 +212,19 @@ export function creerRessenti() {
     for (let r = 0; T !== undefined && r < EC_LIGNES; r++) {
       const b = r * EC_LARGEUR;
       if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim) continue;
-      const k = T[b + EC_ETAT], x = T[b + EC_X], y = T[b + EC_Y];
-      faims.push({ x, y, k });
-      // à 3 pouls, la flèche « Cœur affamé » (lentilles.js) prend le relais
-      // (vu au banc des gestes) un cœur repu ne se dit pas affamé, comme sa flèche (lot U1b, U1-7)
-      if (k > 0 && k <= FAIM_MORTELLE && !repuEn(vue, x, y)) L.push({ x, y, texte: affame(k) });
+      faims.push({ x: T[b + EC_X], y: T[b + EC_Y], k: T[b + EC_ETAT] });
     }
-  }
-  function repuEn(vue, x, y) {
-    const C = vue.coeurs;
-    for (let r = 0; C && r < CO_LIGNES; r++) { const b = r * CO_LARGEUR; if (C[b + CO_X] === x && C[b + CO_Y] === y) return (C[b + CO_REPU] & 1) === 1; }
-    return false;
+    // (décision 155 c, h) l'étiquette dit la cause et le départ, avant la marche seulement : à 3 pouls, la flèche de lentilles.js
+    // prend le relais, et un cœur qui reste en place n'a rien à dater. Forme d'avant : « affamé 2/3 ».
+    // (vu au banc des gestes) un cœur repu ne se dit pas affamé, comme sa flèche (lot U1b, U1-7)
+    const C = vue.coeurs, t = vue.tic;
+    for (let r = 0; r < CO_LIGNES; r++) {
+      const b = r * CO_LARGEUR, m = C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r);
+      if (m === null) continue;
+      if (m > 0) L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: etiquetteDepart(m) });
+      // au carnet, une fois par minute au plus : la cause et le remède, ou la cause, le délai et la destination un pouls avant le pas
+      if ((m === 1 || m === -1) && !(t - (silences.get('faim') ?? -Infinity) < SILENCE_FAIM)) { silences.set('faim', t); annonces.push({ cle: 'faim', texte: phraseFaim(m) }); }
+    }
   }
   function sites(vue) {
     const L = modele.sites;

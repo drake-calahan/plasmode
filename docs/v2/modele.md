@@ -784,6 +784,11 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   `coeurAffame` { coeur, cible } au premier pas d'un épisode (la faim revenue sous 3 le finit : `cible` = −1),
   `coeurDeplace` { coeur, vers, cause : 'faim' } à chaque pas. Elle remplace le cœur affamé du prototype (`coeurMobile`,
   retiré) : un cœur ne bouge plus d'une case par seconde, mais d'un pas par pouls au plus, après trois pouls de faim.
+  **En place** (`coeurFixe`, une donnée de lieu, 0 ou 1, décision 155 c du J3 : 1 dans les quatre lieux de l'acte I, posée à
+  l'état du lieu par `lieux/charger.js` ; absente, la marche d'avant, pour les rivales, Le dédale, Carmin, les scènes d'essai et
+  une partie sauvée avant elle) : le cœur affamé du joueur ne fait aucun pas. Sa faim se compte comme avant ; `coeurAffame`
+  se publie au pouls où elle atteint 3, avec `cible` = −1 (aucune marche). Le refuge et le relais d'un cœur mort ne changent
+  pas. Mesure : `tools/sondes/coeur-fixe-s1.mjs`, `docs/v2/s1/releves/155-coeur-fixe.jsonl`.
 - **Cœur provisoire et fonte** (`coeursProvisoires`, au tic de reste 9 modulo 10, après les corps et la migration).
   Fontes d'abord, du plus grand rang au plus petit : un cœur provisoire dont le corps est celui d'un autre cœur fond dans
   le premier cœur non provisoire de ce corps (rang dans `coeurs[]`), sinon dans le provisoire de plus petit rang (entre
@@ -1659,7 +1664,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `rupture` | org (1), cellule, cause | sprint S1 (§ 2.16, lot S1-1c ; rupture.js) : au tic même, la mort d'une cellule du joueur sépare un morceau vivant de ses cœurs ; cause (CAUSES_RUPTURE) : 1 atrophie, 2 coupe du joueur, 3 coupe d'une rivale, 4 prélèvement, 5 Morsure, 6 mort d'un cœur (aussi au relais, sans séparation), 0 une autre mort. Lue par l'écran seul ; `delie` suit au calcul des corps |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
-| `coeurAffame` | org, coeur, cible | au premier pas d'un épisode de faim du cœur (rang dans coeurs[]) ; cible : la cellule du corps visée (§ 3.9, migration de faim) |
+| `coeurAffame` | org, coeur, cible | au premier pas d'un épisode de faim du cœur (rang dans coeurs[]) ; cible : la cellule du corps visée (§ 3.9, migration de faim) ; sous `coeurFixe`, au pouls où la faim atteint 3, cible −1 |
 | `coeurDeplace` | org, coeur, vers, cause = 'faim' ou 'refuge' ; org, coeur, de, vers, cause = 'morceau' | 'faim' : à chaque pas de la migration de faim (vers : la nouvelle cellule du cœur ; la cellule de départ se lit dans l'état d'avant) ; 'refuge' : le cœur quitte sa cellule qui meurt de maigreur pour sa voisine la plus épaisse (§ 3.9) ; 'morceau' : un corps séparé sans coupe, le cœur passe dans le plus grand morceau (coeurMorceau = 1, § 3.9) |
 | `coeurPerdu` | org, coeur, cellule | la cellule du cœur meurt : son trésor tombe au sol, il quitte coeurs[] et ne renaît jamais (§ 3.9) ; coeur : son rang avant sa mort |
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |

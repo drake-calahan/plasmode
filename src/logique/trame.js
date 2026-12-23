@@ -51,7 +51,7 @@ import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
-import { plafondCoeur } from './coeur.js';
+import { coeurFixe, plafondCoeur } from './coeur.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
@@ -555,12 +555,13 @@ function ecrireEcheances(monde, org, t) {
   if (org === null) return;
   const coeurs = org.etat.coeurs, per = org.P.periodePouls | 0, pas = org.P.pasFaim | 0, tic = monde.tic, L = monde.L;
   const t1 = prochain(tic, per);   // la prochaine fin de pouls
+  const fixe = coeurFixe(monde, org);   // (décision 155 c) un cœur qui ne marche pas seul n'a pas de date de marche : EC_EFFET −1
   let n = 0;
   for (let h = 0; h < coeurs.length; h++) {
     const k = coeurs[h].faim, c = coeurs[h].cellule;
     if (k <= 0 || c < 0) continue;
     const effet = prochain(k >= 3 ? tic : t1 + (2 - k) * per, pas), x = c % L;
-    n = insererEcheance(t, n, GENRES_ECHEANCE.faim, t1 - k * per, effet, x, (c / L) | 0, k < 3 ? k : 3);
+    n = insererEcheance(t, n, GENRES_ECHEANCE.faim, t1 - k * per, fixe ? -1 : effet, x, (c / L) | 0, k < 3 ? k : 3);
   }
 }
 // le premier tic ≥ t congru à per − 1 (mod per)

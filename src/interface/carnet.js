@@ -277,7 +277,8 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
         if (type === 0) continue;
         if (type === EVENEMENTS.gisementRevele && a2 === JOUEUR && vue.tic > 0) mettre('gisementRevele', 'aparte', temps);
         else if (type === EVENEMENTS.coeurRepu && a3 === JOUEUR) mettre('coeurRepu', 'aparte', temps);
-        else if (type === EVENEMENTS.coeurAffame && a3 === JOUEUR) mettre('coeurAffame', 'aparte', temps);
+        // (décision 155 c) la cible −1 : ce cœur ne marche pas seul, « Le centre se met en marche » serait faux (ressenti.js dit la cause)
+        else if (type === EVENEMENTS.coeurAffame && a3 === JOUEUR && a2 >= 0) mettre('coeurAffame', 'aparte', temps);
         else if (type === EVENEMENTS.premierTronc) {
           mettre('premierTronc', 'aparte', temps, { identite: a1, cellule: a2 });
           if (!(ecran.ouverturesFlux > 0)) mettre('lentille', 'conseil', temps);

@@ -34,6 +34,9 @@ Sprint S1, lot S1-1f (décision 154 a et e, § 0.36 du cahier) : `pousseChoisie`
 Premier contact et à La lampe ; les lignes sont au tableau « Recalages ». Au dédale, livré, `pousseChoisie` est une règle de
 lieu du directeur : elle est déclarée au tableau « Leviers » sous « 154 a (directeur) », hors des leviers du § 3.1.
 
+Sprint S1, corrections après le joueur neuf (décision 155 c, § 0.37 du cahier) : `coeurFixe` est posée aux quatre lieux de
+l'acte I, sur la mesure et la règle écrites là ; Le dédale et Carmin ne l'ont pas.
+
 Tableau « Leviers » (lot L2, tâche 1) : la tâche de relevé d'un lieu y déclare ses leviers du § 3 de la partie 4, dans
 leur ordre : le numéro (« (directeur) » pour une règle de lieu, § 8.2), les clés de données qu'il change (« — » pour une
 règle), son pas et sa borne, sa condition, la décision. L'outil refuse un levier de données sans clé, un levier directeur
@@ -95,6 +98,10 @@ du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68
 | lampe | S1, 154 a (directeur) | `pousseChoisie` | absente (0, l'exploration libre) | 1 | `docs/v2/s1/releves/` : J2-38 (`s1f-j2-38-lampe.jsonl`), S1-10 (`s1f-usure-*.jsonl`) | 1 à 10 | J2-38 10/10 ; écran 9/10 (graine 7, perdue aussi avant) ; S1-10 0,1 % | décision 154 a (§ 0.36 du cahier du J3 ; lot-s1-1f.md) |
 | dedale | 154 a (directeur) | `pousseChoisie` | absente (0, l'exploration libre) | 1 | `docs/v2/s1/releves/` : J3-68 (`s1f-dedale.jsonl`), S1-10 (`s1f-usure-*.jsonl`) | 1 à 10 | J3-68 10/10 (tics 5 330 à 6 090), culs-de-sac 9/10 ; écran 10/10 ; S1-10 0 % | décision 154 a (§ 0.36 du cahier du J3 ; lot-s1-1f.md) |
 | carmin | S1, 154 a (directeur) | `pousseChoisie` | absente (0, l'exploration libre) | 1 | `docs/v2/s1/releves/` : S1-10 (`s1f-usure-*.jsonl`) | 1 à 10 | écran 0/10 et Scripté sans victoire, comme avant (le lieu n'est pas livré) | décision 154 a (§ 0.36 du cahier du J3 ; lot-s1-1f.md) |
+| eveil | S1, 155 c (directeur) | `coeurFixe` | absente (0, la marche de faim) | 1 | `docs/v2/s1/releves/155-coeur-fixe.jsonl` (`tools/sondes/coeur-fixe-s1.mjs`) | 1 à 10 | Scripté 10/10 et 10/10, médiane 1 350 → 1 320 ; écran 10/10 et 10/10, 1 230 → 1 200 | décision 155 c (§ 0.37 du cahier du J3 ; lot-s1-1.md) |
+| detour | S1, 155 c (directeur) | `coeurFixe` | absente (0, la marche de faim) | 1 | `docs/v2/s1/releves/155-coeur-fixe.jsonl` (`tools/sondes/coeur-fixe-s1.mjs`) | 1 à 10 | Scripté 10/10 et 10/10, médiane 6 290 → 6 290 ; écran 10/10 → 8/10 (graines 1 et 5 perdues ; hors de la règle, au directeur), 6 290 → 6 290 | décision 155 c (§ 0.37 du cahier du J3 ; lot-s1-1.md) |
+| contact | S1, 155 c (directeur) | `coeurFixe` | absente (0, la marche de faim) | 1 | `docs/v2/s1/releves/155-coeur-fixe.jsonl` (`tools/sondes/coeur-fixe-s1.mjs`) | 1 à 10 | Scripté 10/10 et 10/10, médiane 3 240 → 3 240 ; écran 9/10 et 9/10, 3 240 → 3 180 | décision 155 c (§ 0.37 du cahier du J3 ; lot-s1-1.md) |
+| lampe | S1, 155 c (directeur) | `coeurFixe` | absente (0, la marche de faim) | 1 | `docs/v2/s1/releves/155-coeur-fixe.jsonl` (`tools/sondes/coeur-fixe-s1.mjs`) | 1 à 10 | Scripté 10/10 et 10/10, médiane 4 520 → 4 460 ; écran 10/10 et 10/10, 4 490 → 4 590 ; une mort de cœur (écran, 0 avant), trésor encaissé en baisse | décision 155 c (§ 0.37 du cahier du J3 ; lot-s1-1.md) |
 | contact | S1, 154 e (directeur) | `usureMorsure` | absente (une Morsure ne s'use pas) | 300 | `docs/v2/s1/releves/` : J2-38 (`s1f-j2-38-contact.jsonl`), S1-11 et S1-16 (`s1f-merci-*.jsonl`), S1-10 (`s1f-usure-*.jsonl`) | 1 à 10 | 300 contre sans usure : naïf 8 et 8, écran 9 et 9, naïf avec Tenir 7 et 5, Scripté 10 et 10, inerte 0 et 0 | décision 154 e (§ 0.36 du cahier du J3 ; lot-s1-1f.md) |
 | lampe | S1, 154 e (directeur) | `usureMorsure` | absente (une Morsure ne s'use pas) | 300 | `docs/v2/s1/releves/` : J2-38 (`s1f-j2-38-lampe.jsonl`), S1-10 (`s1f-usure-*.jsonl`) | 1 à 10 | J2-38 10/10 ; écran 9/10, comme sans usure | décision 154 e (§ 0.36 du cahier du J3 ; lot-s1-1f.md) |
 

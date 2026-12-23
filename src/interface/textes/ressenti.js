@@ -131,8 +131,6 @@ export const SERVICE_ATTENTE = 'en attente', SERVICE_DABORD = 'd\'abord';
 export const serviceTenues = (k, n) => `${k} sur ${n}`;
 /** Une épingle qui ne progresse plus : le temps avant qu'elle s'use. */
 export const suse = tics => `s'use dans ${duree(tics)}`;
-/** (§ 3.3, point 6) La faim d'un cœur : k pouls sans nourriture, sur les 3 avant sa marche. */
-export const affame = k => `affamé ${k}/3`;
 /** (§ 3.3, point 5) Le combat : une cellule de contact qui perd ; `soi` : la tienne. */
 export const tombe = (n, soi) => `${soi ? 'ta cellule ' : ''}tombe dans ${n} pouls`;
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */

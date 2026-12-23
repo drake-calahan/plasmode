@@ -218,6 +218,8 @@ const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOST
 // laisse aller (pointes.js, porteeSeule ; absente : 0, l'exploration libre d'avant) ; les rivales gardent la leur.
 // (décision 154 e, lot S1-1f) `usureMorsure`, des tics, un multiple de 60 (elle se lit à la fin d'un pouls), sous « relatif »
 // seulement : la Morsure du joueur sans effet depuis ce temps tombe (intention.js, entretenirMorsures) ; absente : jamais.
+// (décision 155 c, lot S1-1) `coeurFixe`, 0 ou 1 : à 1, le cœur affamé du joueur ne marche plus seul (coeur.js, migrerCoeurs) ;
+// absente : 0, la marche d'avant ; les rivales gardent la leur.
 function verifierService(d) {
   if (d.service !== undefined && !SERVICES.includes(d.service)) throw new RangeError(`lieu : service ${JSON.stringify(d.service)} (« max » ou « relatif »)`);
   if (d.usure !== undefined) {
@@ -233,6 +235,7 @@ function verifierService(d) {
   if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
   if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
   if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
+  if (d.coeurFixe !== undefined && d.coeurFixe !== 0 && d.coeurFixe !== 1) throw new RangeError(`lieu : coeurFixe ${JSON.stringify(d.coeurFixe)} (0 ou 1)`);
   if (d.jetonsJoueur !== undefined && !(entier(d.jetonsJoueur) && d.jetonsJoueur >= JETONS_ACTE_I && d.jetonsJoueur <= JETONS_MAX)) throw new RangeError(`lieu : jetonsJoueur ${JSON.stringify(d.jetonsJoueur)} (${JETONS_ACTE_I} à ${JETONS_MAX})`);
 }
 
@@ -541,6 +544,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
   // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne
   if (d.pousseChoisie !== undefined) L.pousseChoisie = d.pousseChoisie;
+  // le cœur du joueur en place (décision 155 c ; coeur.js, coeurFixe) : posé seulement si le lieu le donne
+  if (d.coeurFixe !== undefined) L.coeurFixe = d.coeurFixe;
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);
