@@ -205,11 +205,13 @@ test('J2-56 : boutons de la feuille — chaque acte à fantôme met en pause ; [
   // [Trancher] sur ta structure : le segment perpendiculaire au squelette à la puce, de puce − 2·n à puce + 2·n
   b = banc(); b.toucher(b.ecran(58, 52)); assert.ok(b.ctl.bouton('trancher'));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 59, y0: 50, x1: 59, y1: 54 }]);
-  // [Trancher] sur le pont d'Azur : normale (0, 1), cible 2
-  b = banc(); b.toucher(b.ecran(75, 60)); assert.ok(b.ctl.bouton('trancher'));
+  // [Trancher] sur le pont d'Azur : normale (0, 1), cible 2 (refondu, décision 155 d : le bouton lit le refus de la commande, un
+  // bout de la coupe doit être chez toi ; ancienne forme : « b = banc(); … », sans cellule du joueur près du pont)
+  b = banc({ monde: { corps: [...CORPS, [75, 57]] } }); b.toucher(b.ecran(75, 60)); assert.ok(b.ctl.bouton('trancher'));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 75, y0: 58, x1: 75, y1: 62, cible: 2 }]);
   // [Poussée ici] et [Lever] sur ton épingle
-  b = banc(); b.toucher(b.ecran(60, 40)); assert.ok(b.ctl.bouton('poussee'));
+  // (refondu, décision 155 d : un trésor qui paie la Poussée ; ancienne forme : « b = banc(); … », trésor vide)
+  b = banc({ monde: { coeurs: [{ x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] }] } }); b.toucher(b.ecran(60, 40)); assert.ok(b.ctl.bouton('poussee'));
   assert.deepEqual(b.lances, [{ type: 'pousser', epingle: 3 }]);
   // [Morsure] sur une cellule d'Azur
   b = banc(); b.toucher(b.ecran(80, 61)); assert.ok(b.ctl.bouton('morsure'));

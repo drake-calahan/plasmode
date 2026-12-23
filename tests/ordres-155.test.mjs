@@ -18,6 +18,8 @@ const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(64, 50,
 const AZUR = [...segment(72, 70, 84, 70)].map(([x, y]) => [x, y, 2]);
 const ACTE = ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'deplacerCoeur'];
 const PIOCHE_OUVERTE = [1, 4, 0, 1, 0, 1, 2, 0, 2, 0, 0, 3, 1, 0, -1, 0, 0, -1, -1, -1];
+// (décision 155 d : la Poussée n'ouvre son aperçu que si le trésor la paie ; forme d'avant : le trésor vide de la fabrique)
+const COEUR = { x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] };
 const EPINGLE = [60, 40], DEPART = [56, 52], FLOCON = [69, 52], TACHE = [72, 30], NU = [40, 30];
 
 function banc({ notions = ACTE, monde = {}, genre = 'souris' } = {}) {
@@ -31,7 +33,7 @@ function banc({ notions = ACTE, monde = {}, genre = 'souris' } = {}) {
     ctl, camera, soumis, lances, annules,
     trame(o = {}, pioche = null) {
       const j2 = codeAzur(CORPS.length, AZUR.length); if (pioche) j2.pioche = [pioche];
-      tic++; b.vue = lecteur.lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, structures: [TRONC, DELTA], tic, j2, ...monde, ...o }));
+      tic++; b.vue = lecteur.lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [COEUR], structures: [TRONC, DELTA], tic, j2, ...monde, ...o }));
       ctl.trame(b.vue); return b;
     },
     ecran: ([x, y]) => versEcran(camera, Number.isInteger(x) ? x + 0.5 : x, Number.isInteger(y) ? y + 0.5 : y),

@@ -90,13 +90,16 @@ test('S1 § 3.2 : sans jeton libre, la question garde l\'ordre ; choisir une ép
 });
 
 test('S1 § 3.2 : [Tenir] sur la feuille d\'une épingle posée — remplacer au même point avec l\'ordre ; absent d\'une épingle Tenir et sans la notion ; la feuille se ferme', () => {
-  const e = { numero: 3, x: 60, y: 40, t0: 100 }, b = banc({ monde: { epingles: [e] } });
+  // (refondu, décision 155 d : la feuille lit le refus de la commande ; [Tenir] n'y est vif que sur ton corps ou un flocon, et une
+  // épingle sur le sol le montre grisé, avec sa cause. Forme d'avant : l'épingle en (60, 40), sur le sol, où la commande est refusée 34)
+  const sol = { numero: 3, x: 60, y: 40, t0: 100 }, e = { numero: 3, x: MOI[0], y: MOI[1], t0: 100 }, b = banc({ monde: { epingles: [e] } }), g = banc({ monde: { epingles: [sol] } });
+  assert.equal(feuilleDe(g.vue, { genre: 'epingle', numero: 3, rang: 0 }, { notions: NOTIONS }).decisions.find(d => d.nom === 'tenir').inactif, true);
   const ouvrir = (c, q) => { const p = c.ecran([q.x, q.y]); c.p('bas', p); c.attendre(30); c.p('haut', p); assert.equal(c.ctl.etat().feuille?.genre, 'epingle'); };
   ouvrir(b, e);
   const f = feuilleDe(b.vue, { genre: 'epingle', numero: 3, rang: 0 }, { notions: NOTIONS });
   assert.deepEqual(f.decisions.map(d => [d.nom, d.texte]), [['lever', 'Lever'], ['remplacerEpingle', 'Remplacer'], ['tenir', 'Tenir'], ['poussee', 'Poussée']]);
   assert.equal(b.ctl.bouton('tenir'), true);
-  assert.deepEqual(b.soumis, [{ type: 'remplacer', epingle: 3, x: 60, y: 40, ordre: 'tenir' }]);
+  assert.deepEqual(b.soumis, [{ type: 'remplacer', epingle: 3, x: MOI[0], y: MOI[1], ordre: 'tenir' }]);
   assert.equal(b.ctl.etat().feuille, null, 'la feuille se ferme après l\'action (§ 3.5)');
   // une épingle Tenir : sa feuille dit ce qu'elle garde ; ni [Tenir], ni [Poussée] sur le corps
   const t = banc({ monde: { epingles: [{ numero: 3, x: MOI[0], y: MOI[1], type: TYPES_EPINGLE.tenir, t0: 100 }, { numero: 5, x: 52, y: 52, type: TYPES_EPINGLE.tenir, t0: 100 }] } });
@@ -152,8 +155,9 @@ test('S1 § 2.6 et décision 90 e : l\'automate à l\'écran lit la notion tenir
   assert.equal(AUTOMATE.notionDeCommandeEcran({ type: 'appeler', x: 1, y: 1, ordre: 'defaut' }), 'appel');
   assert.equal(AUTOMATE.notionDeCommandeEcran({ type: 'appeler', x: 1, y: 1, typeAppel: 'soin' }), 'soin');
   // et la joue par gestes : un glisser avec T, ou [Tenir] sur la feuille de l'épingle
-  const e = { numero: 3, x: 60, y: 40, t0: 100, type: TYPES_EPINGLE.etendue };
-  for (const [d, geste] of [[{ type: 'appeler', x: MOI[0], y: MOI[1], typeAppel: 'etendue', ordre: 'tenir' }, { genre: 'touche', code: 'KeyT' }], [{ type: 'remplacer', epingle: 3, x: 60, y: 40, ordre: 'tenir' }, { genre: 'bouton', nom: 'tenir' }]]) {
+  // (refondu, décision 155 d ; forme d'avant : l'épingle en (60, 40), sur le sol, où [Tenir] est maintenant grisé)
+  const e = { numero: 3, x: 58, y: 52, t0: 100, type: TYPES_EPINGLE.etendue };
+  for (const [d, geste] of [[{ type: 'appeler', x: MOI[0], y: MOI[1], typeAppel: 'etendue', ordre: 'tenir' }, { genre: 'touche', code: 'KeyT' }], [{ type: 'remplacer', epingle: 3, x: 58, y: 52, ordre: 'tenir' }, { genre: 'bouton', nom: 'tenir' }]]) {
     const b = banc({ monde: { epingles: [e], jetons: { libres: 1 } } });
     const automate = AUTOMATE.creerAutomateEcran({ controle: b.ctl, camera: b.camera, graine: 1, bruit: 0, notions: NOTIONS, decider: (o, sortie) => { sortie.length = 0; sortie.push(d); return 1; }, parGestes: true });
     b.trame({ tic: 659 }); automate.trame(b.vue);
