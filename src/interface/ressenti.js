@@ -12,6 +12,7 @@ import {
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_LARGEUR, IA_LIGNES,
 } from './lecteur-trame.js';
+import { RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation } from './vue-ecran.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues,
@@ -275,9 +276,10 @@ const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(
  * l'écran, étiquettes centrées. Une étiquette se pose au-dessus de son lieu, sinon dessous, à droite, à gauche ; jamais hors
  * de la fenêtre, ni sur une étiquette plus forte (`fortes`, centrées), ni sur le bandeau (`bandeau`, coins haut gauche), ni sur
  * une autre d'ici ; sans place elle est cachée (comptée), son signe reste. `options.sansTombe` : la Solidité allumée écrit
- * déjà les siennes.
+ * déjà les siennes. `options.anneau` : le cercle de l'Objectif (`{ x, y, r }`, ou null) ; le mot de service d'une épingle posée dedans se
+ * lit autour de lui, hors des épingles (décision 154 q.5 ; vu sur use-01 : « 5 sur 8 » sous le trait de l'anneau).
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null } = {}) {
   const e = echelle > 1 ? echelle : 1, h = Math.round(18 * e), L = camera.largeurEcran, H = camera.hauteurEcran, ech = camera.echelle;
   const s = { traits: [], croix: [], ondes: [], usees: [], glyphes: [], etiquettes: [], cachees: 0 };
   const P = (x, y) => versEcran(x, y);
@@ -288,7 +290,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     for (const q of s.etiquettes) if (coupent(o, q)) return false;
     return true;
   };
-  const etiquette = (genre, texte, p, r, alerte = false) => {
+  // la tête d'une épingle du joueur sous le rectangle centré o
+  const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + RAYON_TETE && o.y + o.h / 2 > p.y - SOMMET_EPINGLE && o.y - o.h / 2 < p.y; });
+  const etiquette = (genre, texte, p, r, alerte = false, tour = false) => {
     if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
     const o = { genre, texte, x: 0, y: 0, l: mesurer(texte), h, alerte }, dv = r + h / 2 + ECART_TEXTE, dl = r + o.l / 2 + ECART_TEXTE;
     const places = [[0, -dv], [0, dv], [dl, 0], [-dl, 0], [0, -dv - h], [0, dv + h], [dl, -h], [-dl, -h], [dl, h], [-dl, h]];
@@ -296,9 +300,14 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     for (const [dx, dy] of places) {
       o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
       if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
-      if (libre(o)) { s.etiquettes.push(o); return; }
+      if (libre(o) && !(tour && surEpingle(o))) { s.etiquettes.push(o); return; }
     }
     s.cachees++;
+  };
+  // le mot d'une épingle, au-dessus de sa tête (154 d) ; dans l'anneau de l'Objectif, autour de lui
+  const epingle = (genre, texte, p, alerte) => {
+    if (anneau !== null && Math.hypot(p.x - anneau.x, p.y - anneau.y) < anneau.r) etiquette(genre, texte, anneau, anneau.r, alerte, true);
+    else etiquette(genre, texte, p, Math.max(14, 8 * e), alerte);
   };
   for (const o of m.services) {
     if (o.x0 === o.x1 && o.y0 === o.y1) continue;   // une Morsure (154 e) n'a pas de trait
@@ -315,9 +324,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = P(o.x, o.y); s.croix.push({ x: p.x, y: p.y }); etiquette('rupture', o.texte, p, 8 * e, true); }
   for (const o of m.coeurs) etiquette('faim', o.texte, P(o.x, o.y), Math.max(8, ech), true);
   if (!sansTombe) for (const o of m.tombes) etiquette('tombe', o.texte, P(o.x, o.y), Math.max(4, ech / 2), o.soi);
-  for (const o of m.services) if (o.use !== null) etiquette('usure', o.use, P(o.x1, o.y1), Math.max(14, 8 * e), true)   /* au-dessus de la tête de l'épingle (154 d) */;
+  for (const o of m.services) if (o.use !== null) epingle('usure', o.use, P(o.x1, o.y1), true);
   for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
-  for (const o of m.services) if (o.texte) etiquette('service', o.texte, P(o.x1, o.y1), Math.max(14, 8 * e));
+  for (const o of m.services) if (o.texte) epingle('service', o.texte, P(o.x1, o.y1), false);
   return s;
 }
 

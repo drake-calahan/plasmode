@@ -2386,11 +2386,33 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE)
  * portrait des panneaux, juste au-dessus de la ligne du carnet ; au portrait de l'acte I, sous le bandeau. px, sans hauteur.
  * (Contre-s1-1d.md, D1) `economie` : la largeur vraie de l'Économie, qui grandit vers la gauche avec ses lignes ; `monte` : le
  * panneau Pouls est sur le disque du portrait (surDisque) : le refus passe alors dans la feuille du bas, vide.
+ * (Finitions de T1, décision 154 q.5) `haut` : sa hauteur entre les panneaux du paysage, hors des menaces (hautRefus).
  */
-export function placeRefus(d, largeur, economie = 0, monte = false) {
+export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS) {
   const P = d.places, h = Math.round(44 * d.e);
-  if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: 96, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
+  if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: haut, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
   return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? P.carnet.y - h - 4 : 100, l: largeur - 16, h };
+}
+const HAUT_REFUS = 96;
+/**
+ * (Finitions de T1, décision 154 q.5 ; vue sur use-01 : « Ton corps y est déjà » couvrait « Scalpel 2:51 ») La hauteur de la ligne des
+ * refus entre les panneaux du paysage : la plus proche de HAUT_REFUS, juste au-dessus ou au-dessous d'une menace (`menaces` : zonesMenace,
+ * centrées), qui n'en coupe aucune ; HAUT_REFUS sans menace dessous, ou si rien n'est libre. Rien n'est alloué.
+ */
+export function hautRefus(d, menaces) {
+  if (!d.panneaux || d.portrait) return HAUT_REFUS;
+  const h = Math.round(44 * d.e), g = d.places.objectif.x + d.places.objectif.l + 8, D = d.places.economie.x - 8;
+  if (refusLibre(HAUT_REFUS, h, g, D, menaces)) return HAUT_REFUS;
+  let mieux = HAUT_REFUS, ecart = Infinity;
+  for (let k = 0; k < menaces.length; k++) for (let s = 0; s < 2; s++) {
+    const Z = menaces[k], y = s === 0 ? Math.floor(Z.y - Z.h / 2) - h - 4 : Math.ceil(Z.y + Z.h / 2) + 4, a = Math.abs(y - HAUT_REFUS);
+    if (a < ecart && y >= 8 && y + h <= d.hauteur - 8 && refusLibre(y, h, g, D, menaces)) { mieux = y; ecart = a; }
+  }
+  return mieux;
+}
+function refusLibre(y, h, g, D, menaces) {
+  for (let k = 0; k < menaces.length; k++) { const Z = menaces[k]; if (Z.x + Z.l / 2 > g && Z.x - Z.l / 2 < D && Z.y + Z.h / 2 > y && Z.y - Z.h / 2 < y + h) return false; }
+  return true;
 }
 /** Le panneau Pouls `pouls` (modeleHud().pouls, ou null) est-il monté sur le disque du portrait ? */
 export const surDisque = (d, pouls) => d.portrait && pouls !== null && pouls.place !== d.places.feuille;
@@ -2475,7 +2497,8 @@ const MARGE_EPINGLE = RAYON_TETE + 2, POIDS_EPINGLE = 1000, EPINGLES_MAX = 9e5, 
 // POIDS_PANNEAU ; puis le point (×100), les étiquettes de la toile (centrées), et sur la toile les murs et le corps du
 // joueur (chaque relevé compte PAS_BULLE² px²). (Forme d'avant : les panneaux au poids 1, comme le corps ; au banc du Détour
 // en 1400 × 966, la bulle Cœur repu coupait l'Objectif de 4 × 127 px plutôt que de couvrir le cœur ou le corps.)
-function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) {
+// (finitions de T1, n2 de contre-s1-1e.md) `epingles` : celles du joueur, évitées aussi là où le corps et les murs ne sont pas relevés (vue nulle)
+function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) {
   let couvre = aireCouverte(x, y, l, h, { x: p.x - 12 * e, y: p.y - 12 * e, l: 24 * e, h: 24 * e }) * 100;
   for (let j = 0; j < PLACES_BULLE.length; j++) { const q = Eco !== null && PLACES_BULLE[j] === 'economie' ? Eco : P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q) * POIDS_PANNEAU; }
   // (S1-1d) l'aperçu d'un acte et la réponse d'un geste, tant qu'ils sont montrés : au poids d'un panneau
@@ -2486,15 +2509,15 @@ function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zone
   }
   // (S1-1e, banc des gestes) les épingles du joueur, tête et pointe : sous la bulle, un toucher ne les atteint pas. Elles pèsent plus que
   // tout le reste, moins qu'un px² de panneau (EPINGLES_MAX)
-  let epingles = 0;
-  if (vue && vue.epingles) for (let r = 0; r < EP_LIGNES; r++) {
+  let cachees = 0;
+  if (epingles !== null) for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
-    if (vue.epingles[b + EP_NUMERO] === VIDE) continue;
-    const q = versEcranDans(camera, 2 * vue.epingles[b + EP_X] + 1, 2 * vue.epingles[b + EP_Y] + 1, POINT_LIGNE, 0.5);
+    if (epingles[b + EP_NUMERO] === VIDE) continue;
+    const q = versEcranDans(camera, 2 * epingles[b + EP_X] + 1, 2 * epingles[b + EP_Y] + 1, POINT_LIGNE, 0.5);
     const a = Math.min(x + l, q.x + MARGE_EPINGLE) - Math.max(x, q.x - MARGE_EPINGLE), c = Math.min(y + h, q.y + 3) - Math.max(y, q.y - SOMMET_EPINGLE - 2);
-    if (a > 0 && c > 0) epingles += a * c * POIDS_EPINGLE;
+    if (a > 0 && c > 0) cachees += POIDS_LOIN + a * c * POIDS_EPINGLE;   // (finitions de T1) un bord effleuré suffit pour chercher plus loin
   }
-  couvre += Math.min(EPINGLES_MAX, epingles);
+  couvre += Math.min(EPINGLES_MAX, cachees);
   if (vue && vue.proprio) {
     // (un relevé au plus par cellule de la toile, bords compris : une cellule de mur sous le bord de la bulle compte)
     // (les murs du dedans de la boîte ronde seulement : son dehors, fait de murs, est la vignette sombre)
@@ -2525,18 +2548,18 @@ function placeEconomie(o, P, economie, e) {
 // (S1-1f, m6 ; commune depuis S1-1e, n3) la place de l'écran entier, au pas PAS_GRILLE, qui couvre le moins de panneaux, le point `point`
 // et d'étiquettes, et de celles-là la plus proche du point `vers`, écrite dans `o`
 const ZONE_ECONOMIE = 5, SANS_POINT = Object.freeze({ x: -1e6, y: -1e6 });
-function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Eco, zones) {
+function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Eco, zones, epingles) {
   const l = o.l, h = o.h, pas = PAS_GRILLE * e, nx = Math.max(1, Math.ceil((L - 2 * marge - l) / pas)), ny = Math.max(1, Math.ceil((H - 2 * marge - h) / pas));
   const vx = vers.x, vy = vers.y;
   let pire = Infinity, dMin = Infinity;
   for (let j = 0; j <= ny; j++) for (let k = 0; k <= nx; k++) {
     const x = marge + (L - 2 * marge - l) * k / nx, y = marge + (H - 2 * marge - h) * j / ny;
-    const couvre = couvertureBulle(x, y, l, h, point, e, P, etiquettes, null, camera, Eco, zones), dist = Math.hypot(x + l / 2 - vx, y + h / 2 - vy);
+    const couvre = couvertureBulle(x, y, l, h, point, e, P, etiquettes, null, camera, Eco, zones, epingles), dist = Math.hypot(x + l / 2 - vx, y + h / 2 - vy);
     if (couvre < pire || (couvre === pire && dist < dMin)) { pire = couvre; dMin = dist; o.x = x; o.y = y; }
   }
 }
 export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
-  const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e;
+  const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e, epingles = vue !== null && vue.epingles !== undefined ? vue.epingles : null;
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e);
   const meme = o.id === bulle.id && o.l === l && o.h === h, x0 = o.x, y0 = o.y;
   o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.l = l; o.h = h; o.trait = null;
@@ -2548,9 +2571,9 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
     const bas = E.y + Math.max(E.h, E === P.economie ? hauteurEconomie(economie, e) : 0, vraie !== null ? vraie.h : 0);
     o.x = Math.max(marge, Math.min(L - marge - l, E.x + E.l - l)); o.y = Math.min(H - marge - h, bas + marge);
     const libre = o.p, eco = placeEconomie(o, P, economie, e); libre.x = o.x + l / 2; libre.y = o.y + h / 2;
-    if (couvertureBulle(o.x, o.y, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones) >= POIDS_PANNEAU) {
-      const c = meme ? couvertureBulle(x0, y0, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones) : Infinity;
-      if (c < POIDS_PANNEAU) { o.x = x0; o.y = y0; } else chercherPlace(o, L, H, marge, libre, SANS_POINT, e, P, AUCUNE, camera, eco, zones);
+    if (couvertureBulle(o.x, o.y, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones, epingles) >= POIDS_EPINGLE) {
+      const c = meme ? couvertureBulle(x0, y0, l, h, SANS_POINT, e, P, AUCUNE, null, camera, eco, zones, epingles) : Infinity;
+      if (c < POIDS_EPINGLE) { o.x = x0; o.y = y0; } else chercherPlace(o, L, H, marge, libre, SANS_POINT, e, P, AUCUNE, camera, eco, zones, epingles);
     }
     return o;
   }
@@ -2559,7 +2582,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   const Eco = placeEconomie(o, P, economie, e);
   let mx = 0, my = 0, pire = Infinity;
   // la place d'avant, gardée si elle reste libre
-  if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) === 0) { pire = 0; mx = x0; my = y0; }
+  if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) === 0) { pire = 0; mx = x0; my = y0; }
   const N = ECARTS_BULLE.length, NL = ECARTS_BULLE_LOIN.length;
   for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_LOIN); n++) {
     const ecart = (n < N ? ECARTS_BULLE[n] : ECARTS_BULLE_LOIN[n - N]) * e;
@@ -2568,7 +2591,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
       let x = sx > 0 ? p.x + (sy === 0 ? ecart : 0.6 * ecart) : p.x - (sy === 0 ? ecart : 0.6 * ecart) - l;
       let y = sy < 0 ? p.y - ecart - h : sy > 0 ? p.y + ecart : p.y - h / 2;
       x = Math.max(marge, Math.min(L - marge - l, x)); y = Math.max(marge, Math.min(H - marge - h, y));
-      const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones);
+      const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles);
       if (couvre < pire) { pire = couvre; mx = x; my = y; }
       if (couvre === 0) break;
     }
@@ -2576,10 +2599,11 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   // (corrections de S1-1f, m6) chacune de ces places coupe un panneau (le panneau Pouls monté au milieu du disque, au-dessus d'une
   // menace) : la place d'avant si elle n'en coupe aucun, sinon, de celles de l'écran entier, la plus proche du point qui ne couvre ni un
   // panneau, ni lui, ni une étiquette (le corps et les murs ne sont pas relevés ici : la recherche tient dans une image)
-  if (pire >= POIDS_PANNEAU) {
+  // (finitions de T1, n2) ou couvre une épingle du joueur
+  if (pire >= POIDS_LOIN) {
     pire = Infinity;
-    const c0 = meme ? couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) : Infinity;
-    if (c0 < POIDS_PANNEAU) { mx = x0; my = y0; } else { chercherPlace(o, L, H, marge, p, p, e, P, etiquettes, camera, Eco, zones); mx = o.x; my = o.y; }
+    const c0 = meme ? couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) : Infinity;
+    if (c0 < POIDS_LOIN) { mx = x0; my = y0; } else { chercherPlace(o, L, H, marge, p, p, e, P, etiquettes, camera, Eco, zones, epingles); mx = o.x; my = o.y; }
   }
   o.x = mx; o.y = my;
   const t = o.t;
@@ -2589,9 +2613,10 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
 }
 // (S1-1d, § 3.3 point 5 et § 3.5) ce que la bulle évite tant que c'est montré : l'aperçu d'un acte, la réponse d'un geste,
 // (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle), les panneaux du haut à leur taille vraie ; une liste reprise, ses places refaites quand la disposition change
-function zonesBulle(d, fantome, refus, ouvert, t) {
+function zonesBulle(d, fantome, refus, ouvert, t, haut) {
   const z = t.zonesBulle ??= { d: null, liste: [null, null, null, null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; zoneFantome(d, z.fantome); z.refus = placeRefus(d, d.largeur); }
+  if (d.panneaux && !d.portrait) z.refus.y = haut;
   z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
   // (corrections de S1-1f, m6) l'Objectif, la Menace et l'Économie tels qu'ils sont à l'écran (d.vraies, mesurés par ecran-j2.js)
   const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie;
@@ -2641,6 +2666,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
   const ligneRefus = texteGeste(e.message) ?? (e.refus ? texteRefus(e.refus.commande, e.refus.raison, seuilPoussee) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
+  m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;
@@ -2673,7 +2699,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refus, ouvert, t)) : null;
+  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refus, ouvert, t, m.hautRefus)) : null;
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
