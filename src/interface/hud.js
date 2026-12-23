@@ -25,7 +25,7 @@ import {
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
-  OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
+  OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
@@ -433,6 +433,7 @@ const OBJECTIF_ACTE2 = memoire((type, progres) => objectifAbregeActe2(type, prog
 // (lot U1a, U1-2) les textes du panneau Objectif, gardés de même
 const ETAPE_PRELEVEMENTS = tableEntiers(k => etapePrelevements(k, PRELEVEMENTS_DETOUR), PRELEVEMENTS_DETOUR + 1);
 const TEMPS_RESTANT = tableEntiers(sec => tempsRestant(10 * sec), 1200);
+const RESTE_RELIE = tableEntiers(sec => resteRelie(10 * sec), 1200), RELIE_LE = tableEntiers(sec => relieLe(10 * sec), 1200);
 const BUT_FLOCONS = memoire(n => objectifPanneau(n).but), CONDITION_FLOCONS = objectifPanneau(3).condition;
 const ETAPE_FLOCONS = memoire((p, n) => etapeFlocons(p, n));
 // (lot U1b, U1-5) les textes du panneau Économie, gardés de même
@@ -929,6 +930,7 @@ function bandeauDans(vue, phase, portrait, b) {
         const a = o.annonces[k];
         if (a.genre === GENRES_ANNONCE.prelevement && a.etat === 0 && (reste < 0 || a.decompte < reste)) reste = a.decompte;
       }
+      if (O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0) reste = Math.max(0, O[OB_FIN] - vue.tic);   // (décision 155 g) ce qu'il reste à tenir
     } else if (O[OB_FIN] >= 0) reste = Math.max(0, O[OB_FIN] - vue.tic);
     paire[0] = id === OBJECTIFS.relie ? OBJECTIFS_ABREGES.relie : id === OBJECTIFS.rivale ? OBJECTIFS_ABREGES.rivale : OBJECTIFS_ABREGES.tenir;
     paire[1] = reste < 0 ? '' : DECOMPTE_OBJECTIF(Math.floor(reste / 10) | 0);
@@ -943,6 +945,7 @@ function bandeauDans(vue, phase, portrait, b) {
   return b;
 }
 
+const TENU_RELIE = 750;   // l'avancement de relie, sa première fenêtre passée et son flocon tenu (lieux/objectifs.js)
 /**
  * (Lot U1a, U1-2 ; audit D1, C1, M6, § 3.9) Le panneau Objectif de l'acte I, lu au champ 14 : `{ titre, but, condition,
  * etape, temps, pastilles: { faites, total }, progres }` (null sans objectif des types 1 à 4). progres : OB_PROGRES sur
@@ -974,6 +977,20 @@ function panneauDans(vue, id, p) {
     // (lot U1e, 138 c) ce qu'est un prélèvement, et ce qui fait monter son compte
     p.issue = OBJECTIFS_PANNEAU.relie.issue;
     p.pastilles.faites = k; p.pastilles.total = PRELEVEMENTS_DETOUR;
+    // (décision 155 g, D9 du joueur neuf) les prélèvements passés, il reste à tenir le flocon riche jusqu'à la fin du lieu : le
+    // décompte, à la place des deux lignes qui parlent d'une coupe à venir, et une barre qui avance avec lui (OB_PROGRES y reste
+    // à 750 millièmes tenu, 500 perdu : le flocon perdu, elle retombe). La durée de l'attente : du dernier coup, au champ 26, à OB_FIN
+    if (k === PRELEVEMENTS_DETOUR && reste >= 0) {
+      const tenu = O[OB_PROGRES] >= TENU_RELIE, sec = Math.min(1199, Math.floor(reste / 10)) | 0;
+      p.condition = ''; p.issue = ''; p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);
+      if (tenu && p.progres < 1000) {
+        const o = observateurDe(vue, travailObjectif);
+        let coup = -1;
+        for (let j = 0; j < o.n; j++) { const a = o.annonces[j]; if (a.genre === GENRES_ANNONCE.prelevement && a.tEffet > coup) coup = a.tEffet; }
+        const attente = coup >= 0 ? O[OB_FIN] - coup : 0;
+        if (attente > 0) p.progres = TENU_RELIE + Math.round((1000 - TENU_RELIE) * Math.max(0, Math.min(1, 1 - reste / attente))) | 0;
+      }
+    }
   } else {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
     p.but = T.but; p.condition = T.condition;

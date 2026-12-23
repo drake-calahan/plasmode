@@ -206,6 +206,12 @@ export const PRELEVEMENTS_DETOUR = 2;
 export const etapePrelevements = (k, n) => `Prélèvements : ${k} sur ${n}`;
 /** « Temps restant 8:34 » : jusqu'à la fin datée du lieu (champ 14, OB_FIN). */
 export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
+/**
+ * (décision 155 g, D9 du joueur neuf) Au Détour, le dernier prélèvement passé : ce qu'il reste à tenir, jusqu'à la fin du lieu.
+ * « Reste relié : 1:30 » ; le flocon riche perdu, « Relie-le : 1:12 ». Avant, rien ne le disait.
+ */
+export const resteRelie = tics => `Reste relié : ${duree(tics)}`;
+export const relieLe = tics => `Relie-le : ${duree(tics)}`;
 // ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
 
 /** « tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N. */
@@ -499,7 +505,9 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
   ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),
-  ligne('detour.intervention', 'aparte', 'Trois coups de scalpel. Elle referme ailleurs.'),
+  // (décision 155 g, D8 du joueur neuf : les coups passés, lus à OB_ETAPE du champ 14. Avant, « Trois coups de scalpel. … », écrit en
+  // dur, après le premier des deux)
+  ligne('detour.intervention', 'aparte', g => `${g.coups === 1 ? 'Un coup' : g.coups === 2 ? 'Deux coups' : `${g.coups} coups`} de scalpel. Elle referme ailleurs.`, { grandeurs: ['coups'] }),
   ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
   // (lot U1e, décision 138 c : un seul mot pour le flocon de l'objectif. Avant, « Le grain derrière la pierre … »)
   ligne('detour.gagne', 'aparte', 'Le flocon derrière la pierre est resté relié.'),

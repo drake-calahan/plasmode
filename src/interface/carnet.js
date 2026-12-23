@@ -59,7 +59,7 @@ import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT, VOCATIONS_SITE } from './lecteur-trame.js';
+import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -391,15 +391,17 @@ export const ANCRAGES_ACTE_I = Object.freeze({
 });
 
 /**
- * Les grandeurs des conseils lues dans la trame par défaut : scalpel, le temps qui reste au prélèvement annoncé (lot U1b) ; e2, l'écart des veines du Franc au Calme (aperçus du champ
+ * Les grandeurs des conseils lues dans la trame par défaut : scalpel, le temps qui reste au prélèvement annoncé (lot U1b) ; coups, les
+ * prélèvements passés (OB_ETAPE du champ 14 ; décision 155 g) ; e2, l'écart des veines du Franc au Calme (aperçus du champ
  * 29, celui que le panneau Pouls affiche au Calme ; **proposé au directeur**) ; r80 et r60 (le fantôme de rendre) ne sont
  * pas dans la trame : null, et le conseil qui les montre attend que la page les passe (`grandeurs`) ; la page les prend
  * de jeu/partie.js, grandeursRetracter (décision 57, proposition B).
  */
 export function grandeursTrame(vue) {
   const T = vue.tableauBord, e2 = T[TB_APERCU_CRAN + 1] - T[TB_APERCU_CRAN];
-  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue) };
+  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue), coups: coupsPasses(vue) };
 }
+function coupsPasses(vue) { const k = vue.objectif !== undefined ? vue.objectif[OB_ETAPE] | 0 : -1; return k >= 1 ? k : null; }
 // (Lot U1b, U1-6) La grandeur `scalpel` : le temps (tics) qui reste au premier prélèvement annoncé et pas encore fini du
 // champ 26, lu par resteMenace comme le panneau Menace et la toile (une seule heure à l'écran) ; null sans annonce. La
 // ligne est écrite une fois, à l'instant où elle entre dans la file (Choix : le texte ne suit pas le décompte pendant
