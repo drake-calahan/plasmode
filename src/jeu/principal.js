@@ -300,7 +300,7 @@ async function demarrer() {
   const camera = creerCamera({ largeur: W, hauteur: H, j2: J2 });
   const horloge = creerHorloge({ dt: 0.1, ticsMax: 2 });
   const controle = creerControle({
-    seuilPoussee: seuilPoussee(DONNEES),   // (155 d) l'offre lit le seuil du lieu, comme la commande
+    seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
     soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else if (FIL) portail.soumettre(c).catch(signalerFil); else soumettreJoueur(P, c); },
