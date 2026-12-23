@@ -58,14 +58,17 @@ export const fenetreService = org => org.P.largeur0 + org.P.largeur1 * org.etat.
  * Les notes de plus que « d'abord » donnerait en ce moment à une épingle de `org`, lues dans l'attrait que la logique pose
  * (la cellule du corps la plus proche de l'épingle vaut portée + B), puis l'état remis tel quel ; null si aucune épingle
  * n'attire une cellule du corps.
+ * (refondu, décision 155 f du J3) Pour le joueur d'un lieu où il ne pousse que sur ordre, la cellule la plus proche se cherche sur le
+ * corps relié : une part déliée, gelée, peut en être plus près et lire plus haut. Forme d'avant : toutes les cellules, partout.
  */
 export function bonusLu(monde, org) {
+  const relie = org.id === 1 && monde.etatJ2?.lieu?.pousseChoisie === 1;
   const garde = [org.epingleDabord[0], org.attrait.slice(), org.epingleDe.slice()];
   let lu = null;
   for (const p of org.etat.intentions) {
     if (p.type === 3 || p.type === 5) continue;
     org.epingleDabord[0] = p.n; recalculerAttrait(monde, org);
-    let haut = 0; for (let a = 0; a < org.n; a++) haut = Math.max(haut, org.attrait[org.liste[a]]);
+    let haut = 0; for (let a = 0; a < org.n; a++) { const c = org.liste[a]; if (!relie || monde.tDelie[c] < 0) haut = Math.max(haut, org.attrait[c]); }
     // (hors de sa borne, l'épingle n'attire rien : le plus haut attrait du corps est alors celui d'une autre, ou 0)
     let sien = false; for (let i = 0; i < monde.N && !sien; i++) sien = org.epingleDe[i] !== 0 && org.etat.intentions[org.epingleDe[i] - 1].n === p.n;
     if (sien) { lu = haut - org.P.porteeIntention; break; }
