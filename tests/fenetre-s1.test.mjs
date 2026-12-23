@@ -299,3 +299,24 @@ test('contre-s1-1d D1 (vu aux captures, 823 × 707) : « en cours », dans le co
     }
   }
 });
+
+// (corrections après la contre-épreuve de S1-1f, m6) le banc attendait en temps réel : une bulle, 10 s à l'écran, y était encore ou
+// non selon la vitesse du rendu, et le relevé changeait avec elle
+test('S1-05 : le banc de la fenêtre compte en tics — sa requête demande « temps=tics » ; le temps d\'affichage vaut alors les tics joués, 0,1 s chacun, quelle que soit la durée des images', async () => {
+  const { requeteFenetre } = await import('../tools/verifier-ecran.mjs'), { creerTempsAffiche } = await import('../src/jeu/page.js');
+  const q = new URLSearchParams(requeteFenetre('lampe', 3));
+  assert.deepEqual([q.get('lieu'), q.get('graine'), q.get('vitesse'), q.get('temps'), q.has('banc')], ['lampe', '3', '0', 'tics', true]);
+  // une page lente et une rapide : le même temps après les mêmes tics
+  for (const images of [1, 400]) {
+    const t = creerTempsAffiche(true);
+    for (let tic = 0; tic <= 3000; tic++) { t.tic(tic); if (tic % 50 === 0) for (let k = 0; k < images; k++) t.image(0.25); }
+    assert.ok(Math.abs(t.image(0.25) - 300) < 1e-6, String(t.image(0)));
+    // un lieu neuf repart au tic 0 : le temps ne recule pas
+    t.tic(0); t.tic(10); assert.ok(Math.abs(t.image(0) - 301) < 1e-6);
+  }
+  // sans la requête : les secondes des images, comme avant
+  const s = creerTempsAffiche(); s.tic(0); s.tic(500); assert.equal(s.image(0.25), 0.25); assert.equal(s.image(0.5), 0.75);
+  // la page branche ce temps, au banc seulement
+  const page = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(page, /creerTempsAffiche\(BANC && q\.get\('temps'\) === 'tics'\)/); assert.doesNotMatch(page, /temps \+= rdt/);
+});

@@ -15,6 +15,7 @@ import * as F from '../src/interface/lecteur-trame.js';
 import { creerHud, modeleHud, disposition, panneauPouls, placeBulle } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
+import { TEXTES_BULLES } from '../src/interface/rencontres.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { selectionner, TETE_EPINGLE, SOMMET_EPINGLE } from '../src/interface/selection.js';
 import * as T from '../src/interface/textes/ressenti.js';
@@ -235,4 +236,30 @@ test('154 d : un toucher sur la tête de l\'épingle la choisit ; une épingle d
   assert.deepEqual(tete(3), [4, 3]);
   const seule = lire({ epingles: EPINGLES }), touche = dy => selectionner(seule, 60.5, 40.5 - dy / e, e, 0).candidats.some(c => c.genre === 'epingle');
   assert.equal(touche(SOMMET_EPINGLE - 1), true, 'le sommet de la tête'); assert.equal(touche(SOMMET_EPINGLE + 3), false, 'au-dessus d\'elle, rien');
+});
+
+// ---------------------------------------------------------------- m6 de la contre-épreuve : la bulle et ce qui est ouvert
+
+// (antérieur au lot : la bulle « Cœur repu » couvrait le panneau Pouls ouvert de 365 × 98 px à La lampe ; elle évitait le bouton
+// Pouls, non son panneau, ni la feuille du bas)
+test('S1-05 : la bulle de première rencontre ne coupe ni le panneau Pouls ouvert, à sa place ou remonté au-dessus d\'une menace, ni la feuille du bas, où que soit ce qu\'elle désigne', () => {
+  const coupe = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
+  const vue = creerLecteur().lire(trameEveil({ tic: 300 })), fautes = [];
+  let vues = 0, hautes = 0;
+  for (const [l, h] of [[1400, 966], [823, 707]]) for (const ouverte of ['pouls', 'pouls menacé', 'coeur']) {
+    const d = disposition(l, h, { j2: true, u1: true }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true });
+    redimensionner(camera, l, h, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const f = d.places.feuille, menaces = ouverte === 'pouls menacé' ? [{ x: f.x + f.l / 2, y: f.y + f.h - 20, l: 60, h: 30 }] : [];
+    const feuille = ouverte === 'coeur' ? { genre: 'coeur', rang: 0, x: 52, y: 52, puces: [] } : { genre: 'pouls' };
+    for (let y = 6; y < 98; y += 4) for (let x = 6; x < 98; x += 4) {
+      if ((x - 52) ** 2 + (y - 52) ** 2 > 49 * 49) continue;
+      const bulle = { id: 'repu', titre: TEXTES_BULLES.repu.titre, texte: TEXTES_BULLES.repu.texte(0), ancre: { genre: 'monde', x, y, place: null } };
+      const m = modeleHud({ vue, etat: { feuille }, camera, disposition: d, notions: NOTIONS, menaces, bulle }), p = ouverte === 'coeur' ? f : m.pouls.place;
+      vues++; if (p !== f) hautes++;
+      if (coupe(m.bulle, p)) fautes.push(`${l} × ${h}, ${ouverte}, (${x}, ${y})`);
+      for (const n of ['objectif', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame']) if (d.places[n] && coupe(m.bulle, d.places[n])) fautes.push(`${l} × ${h}, ${ouverte}, (${x}, ${y}) : ${n}`);
+    }
+  }
+  assert.ok(vues > 2000 && hautes > 400, `${vues}, ${hautes}`);
+  assert.deepEqual(fautes.slice(0, 6), [], `${fautes.length} sur ${vues}`);
 });
