@@ -175,6 +175,15 @@ test('S1-15 : merci-contact-v1.mjs --riposte10 et --siege surchargent les donné
   assert.notEqual(lancer(...base, '--siege', 'jamais').code, 0);
 });
 
+// (corrections après la contre-épreuve de S1-1f, m4 : la comparaison « sans usure de Morsure » du rapport ne se rejouait pas)
+test('S1-1f : merci-contact-v1.mjs --usureMorsure surcharge la donnée de Premier contact (un nombre de tics, ou « sans ») et la dit sur sa ligne ; une valeur hors bornes est refusée', () => {
+  const base = ['merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'inerte', '--json'];
+  for (const [o, v] of [[[], 300], [['--usureMorsure', '600'], 600], [['--usureMorsure', 'sans'], null]]) {
+    const r = lancer(...base, ...o); assert.equal(r.code, 0, r.erreur); assert.equal(r.lignes[0].usureMorsure, v, JSON.stringify(o));
+  }
+  assert.notEqual(lancer(...base, '--usureMorsure', '70').code, 0);
+});
+
 // Lot S1-1c : les ruptures d'une partie et leur `delie` (§ 2.16), et les Poussées sous `tresorMinJoueur` (§ 2.15, § 6.2).
 test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 2 400 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
   const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '2-2', '--duree', '2400'); assert.equal(r.code, 0, r.erreur);
