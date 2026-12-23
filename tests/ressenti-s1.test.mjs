@@ -151,7 +151,10 @@ test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cau
     const r = suite({ tic: 300 }, { tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] });
     const [c] = r.modele.ruptures;
     assert.deepEqual([c.x, c.y, c.texte], [60, 52, `Rompu ici : ${mots}`]);
-    assert.deepEqual(r.annonces().map(a => a.texte), [`Rompu ici : ${mots}. Ce qui est au-delà n'est plus relié à ton cœur.`]);
+    // (décision 155 h : « capillaire trop fin » dit aussi quoi faire ; ce que la ligne promet est joué à arrivee-155.test.mjs, l'Appel
+    // posé sur la part déliée la recoud. Forme d'avant, pour lui comme pour les autres : la phrase sans la suite)
+    const suite155 = nom === 'atrophie' ? ' Pose un Appel dessus : ton corps le recoud.' : '';
+    assert.deepEqual(r.annonces().map(a => a.texte), [`Rompu ici : ${mots}. Ce qui est au-delà n'est plus relié à ton cœur.${suite155}`]);
     r.trame(lire({ tic: 480 })); assert.equal(r.modele.ruptures.length, 1);
     r.trame(lire({ tic: 482 })); assert.equal(r.modele.ruptures.length, 0, '3 pouls');
   }
@@ -612,7 +615,7 @@ test('contre-s1-1d m3 (Y16) : la page dit au carnet ce que la trame lue vient de
   const r = creerRessenti(), dites = [], carnet = { annoncer: (a, t) => dites.push([a.texte, t]) };
   direRessenti(r, lire({ tic: 300 }), carnet, 30); assert.deepEqual(dites, []);
   direRessenti(r, lire({ tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 1 }] }), carnet, 30.1);
-  assert.deepEqual(dites, [['Rompu ici : capillaire trop fin. Ce qui est au-delà n\'est plus relié à ton cœur.', 30.1]]);
+  assert.deepEqual(dites, [['Rompu ici : capillaire trop fin. Ce qui est au-delà n\'est plus relié à ton cœur. Pose un Appel dessus : ton corps le recoud.', 30.1]]);
   direRessenti(r, lire({ tic: 302 }), carnet, 30.2); assert.equal(dites.length, 1, 'une fois');
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /direRessenti\(ressenti, vue, carnet, temps\);/);
 });

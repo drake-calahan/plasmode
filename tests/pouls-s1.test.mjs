@@ -51,9 +51,12 @@ test('§ 3.1 : les champs 48 et 49 suivent le champ 50 ; leurs colonnes nommées
 /**
  * Éveil graine 1 où le cœur a toujours faim (le surplus demandé est hors d'atteinte), avec ses rythmes ; `des` : le tic où sa
  * faim commence, après un Appel au loin (sans lui, le cœur est déjà au plus près de ce que le corps absorbe et ne marche pas).
+ * (Décision 155 c : sous la marche de faim, que Premier contact garde ; l'Éveil livré a le cœur en place, dont l'échéance sans date
+ * est à coeur-155.test.mjs. Forme d'avant : le lieu tel quel, creerPartie(lireLieu('eveil'), …).)
  */
 function affame({ periodePouls = 60, pasFaim = 60, des = 0 } = {}) {
-  const P = creerPartie(lireLieu('eveil'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1];
+  const { coeurFixe, ...marche } = lireLieu('eveil');
+  const P = creerPartie(marche, { graine: 1 }), M = mondeDe(P), org = M.organismes[1];
   org.P.faimCoeur = -100;
   if (des > 0) soumettreJoueur(P, { type: 'appeler', x: 68, y: 52 });
   for (let t = 0; t < des; t++) avancerPartie(P, 1);
