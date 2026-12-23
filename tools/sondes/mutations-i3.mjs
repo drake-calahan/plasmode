@@ -52,7 +52,7 @@ const MUTATIONS = [
   ['R2', 'la ligne du refus en 12 px', 'src/interface/ecran-j2.js',
     "refusLigne.style.fontSize = '16px';", "refusLigne.style.fontSize = '12px';", ['tests/refus-acte2.test.mjs']],
   ['R3', 'la ligne du refus jamais montrée (montrer oublié)', 'src/interface/ecran-j2.js',
-    'montrer(refusLigne, !!m.refus);', '', ['tests/refus-acte2.test.mjs']],
+    'montrer(refusLigne, dit !== null);', '', ['tests/refus-acte2.test.mjs']],
   // décision 96 (d)
   ['D1', 'k2 du déplacement : le rang au lieu du rang + 1', 'src/jeu/fantome.js',
     'F.acteK2 = c.coeur + 1;', 'F.acteK2 = c.coeur;', ['tests/fantome-acte2.test.mjs']],

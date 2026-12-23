@@ -399,11 +399,11 @@ test('S1 § 3.1 : les pointes servies suivent leur épingle quand une autre part
  * « d'abord » est posé au tic 90 sur la seconde (contre-s1-1a.md, m1 : la forme d'avant, sans « d'abord », laissait passer un drapeau
  * non sauvé ou non copié ; elle se joue encore, car elle seule voit les cellules tenues non sauvées).
  */
+const GESTES_S1 = new Map([[60, [68, 52]], [70, [72, 30]], [600, [30, 74]]]);
 function partieS1(graine = 1, { dabord = false } = {}) {
   const l = avecS1(lireLieu('eveil'), { jetonsJoueur: 4 }); l.murs.anneaux = [{ cx: 40, cy: 20, rayonInterieur: 2, rayonExterieur: 4, breches: [] }];
   const P = creerPartie(l, { graine });
-  const gestes = new Map([[60, [68, 52]], [70, [72, 30]], [600, [30, 74]]]);
-  return { P, l, pas(t) { const g = gestes.get(t); if (g) soumettreJoueur(P, { type: 'appeler', x: g[0], y: g[1] }); if (t === 80) { const M = mondeDe(P); INTENTION.appelerEpingle(M, M.organismes[1], 40, 20, 2); } if (dabord && t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 2 }); avancerPartie(P, 1, { auDela: true }); } };
+  return { P, l, pas(t) { const g = GESTES_S1.get(t); if (g) soumettreJoueur(P, { type: 'appeler', x: g[0], y: g[1] }); if (t === 80) { const M = mondeDe(P); INTENTION.appelerEpingle(M, M.organismes[1], 40, 20, 2); } if (dabord && t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 2 }); avancerPartie(P, 1, { auDela: true }); } };
 }
 const faits = P => evenements(P).filter(e => ['intentionAtteinte', 'epingleUsee'].includes(e.type) && e.org === 1).map(e => [e.type, e.epingle]);
 
@@ -416,21 +416,37 @@ test('S1 § 2.3 et § 2.4 : une partie restaurée au tic ≡ 5 libère l\'éping
       if (t % 10 === 9) empreintes.set(t, empreintePartie(P));
     }
     const prise = releve.find(r => r[1] === 'intentionAtteinte'), usure = releve.find(r => r[1] === 'epingleUsee');
-    assert.ok(prise && usure, JSON.stringify(releve)); assert.equal(usure[0], 379, `l'épingle de l'enclos, posée au tic 80, usée au tic 379 (${JSON.stringify(releve)})`);
+    assert.ok(prise && usure, JSON.stringify(releve));
+    // Refondu au lot S1-1f (décision 154 g du J3 : l'usure attend tant qu'une autre épingle porte « d'abord »). Forme d'avant, pour les deux
+    // passes : « assert.equal(usure[0], 379, … posée au tic 80, usée au tic 379 …) ». Le compte se fait aux tics ≡ 9, trente fois 10 : sans
+    // « d'abord », de 89 à 379. Avec lui, posé au tic 90 sur l'épingle 2 : une fois au tic 89, puis les 29 autres dès le tic où l'épingle 2
+    // est tenue et perd « d'abord » (la libération passe avant l'usure), donc 280 tics après lui.
+    const tenue2 = releve.find(r => r[1] === 'intentionAtteinte' && r[2] === 2);
+    assert.equal(usure[2], 3, 'l\'épingle de l\'enclos');
+    assert.equal(usure[0], dabord ? tenue2[0] + 280 : 379, `l'épingle de l'enclos, posée au tic 80 (${JSON.stringify(releve)})`);
     assert.equal(prise[0] % 10, 9);
-    for (const [genre, tFait] of [['prise', prise[0]], ['usure', usure[0]]]) {
-      const q = partieS1(1, { dabord }), tR = tFait - 4;   // (tR ≡ 5 : entre le relevé des tenues, ≡ 0, et l'étape intentions, ≡ 9)
+    // (même refonte : à l'usure, « d'abord » est déjà tombé ; une troisième reprise, au tic 375, pendant que l'usure attend, garde l'exigence
+    // d'avant, un drapeau posé et sauvé jusqu'à l'usure. Forme d'avant : « [['prise', prise[0]], ['usure', usure[0]]] », tR = tFait − 4)
+    const reprises = [['prise', prise[0], prise[0] - 4, dabord ? 2 : 0], ['usure', usure[0], usure[0] - 4, 0], ...(dabord ? [['attente', usure[0], 375, 2]] : [])];
+    for (const [genre, tFait, tR, porte] of reprises) {
+      const q = partieS1(1, { dabord });   // (tR ≡ 5 : entre le relevé des tenues, ≡ 0, et l'étape intentions, ≡ 9)
       for (let t = 0; t < tR; t++) { q.pas(t); evenements(q.P); }
       assert.equal(mondeDe(q.P).tic % 10, 5);
-      assert.equal(mondeDe(q.P).organismes[1].epingleDabord[0], dabord ? 2 : 0, `${genre} : « d'abord » ${dabord ? 'est' : 'n\'est pas'} posé au moment de la sauvegarde`);
+      assert.equal(mondeDe(q.P).organismes[1].epingleDabord[0], porte, `${genre} : « d'abord » ${porte ? 'est' : 'n\'est pas'} posé au moment de la sauvegarde`);
       const s = instantane(mondeDe(q.P)), m2 = chargerLieu(l, { graine: 1 }); restaurer(m2, JSON.parse(JSON.stringify(s)));
       const tampon = new ArrayBuffer(tailleEtat(q.P)); copierEtat(q.P, tampon); const R = restaurerPartie(l, tampon);
       const n0 = m2.evenements.length;
-      assert.deepEqual([m2.organismes[1].epingleDabord[0], mondeDe(R).organismes[1].epingleDabord[0]], dabord ? [2, 2] : [0, 0], `${genre} : « d'abord » restauré (instantané, état creux)`);
-      for (let t = tR; t <= tFait; t++) { avancer(m2); avancerPartie(R, 1, { auDela: true }); }
+      assert.deepEqual([m2.organismes[1].epingleDabord[0], mondeDe(R).organismes[1].epingleDabord[0]], [porte, porte], `${genre} : « d'abord » restauré (instantané, état creux)`);
+      const depuis = releve.filter(r => r[0] >= tR && r[0] <= tFait), faitsR = [];
+      for (let t = tR; t <= tFait; t++) {
+        const g = GESTES_S1.get(t);   // (le geste du tic 600 tombe pendant la reprise du tic 375)
+        if (g) soumettreJoueur(R, { type: 'appeler', x: g[0], y: g[1] });
+        if (g) soumettre(m2, { type: 'appeler', org: 1, x: g[0], y: g[1] });
+        avancer(m2); avancerPartie(R, 1, { auDela: true }); for (const f of faits(R)) faitsR.push([t, ...f]);
+      }
       const vus = m2.evenements.slice(n0).filter(e => ['intentionAtteinte', 'epingleUsee'].includes(e.type) && e.org === 1).map(e => [e.tic, e.type, e.epingle]);
-      assert.deepEqual(vus, releve.filter(r => r[0] === tFait), `${genre} : l'instantané restauré au tic ${tR}`);
-      assert.deepEqual(faits(R), releve.filter(r => r[0] === tFait).map(r => r.slice(1)), `${genre} : l'état creux restauré au tic ${tR}`);
+      assert.deepEqual(vus, depuis, `${genre} : l'instantané restauré au tic ${tR}`);
+      assert.deepEqual(faitsR, depuis, `${genre} : l'état creux restauré au tic ${tR}`);
       assert.equal(empreinteMonde(m2), empreintes.get(tFait), `${genre} : empreinte de l'instantané`);
       assert.equal(empreintePartie(R), empreintes.get(tFait), `${genre} : empreinte de l'état creux`);
     }
