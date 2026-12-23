@@ -5,8 +5,9 @@
 // chaque bouton visible (sa boîte dans la fenêtre) et les places du HUD qui se chevauchent (RELEVE et chevauchements de
 // ui-u1-captures.mjs). Joué par `node tools/verifier-ecran.mjs --fenetre` (tools/verifier-ecran.mjs), ou à la main :
 //   LIEU=carmin SORTIE=/tmp/carmin.json node tools/conteneur.mjs tools/banc/fenetre-s1.mjs --largeur 1400 --hauteur 966 \
-//     --requete "mute&touch&banc&campagne=1&lieu=carmin&graine=1&vitesse=0&dpr=0.4&automate=scripte"
-// CAPTURES=dossier garde les images. Aucune durée n'est mesurée : le rendu est logiciel.
+//     --requete "mute&touch&banc&campagne=1&lieu=carmin&graine=1&vitesse=0&temps=tics&dpr=0.4&automate=scripte"
+// « temps=tics » (corrections de S1-1f, m6) : le temps d'affichage est celui des tics joués ; sans lui, une bulle de 10 s était
+// encore là ou non selon la vitesse du rendu. CAPTURES=dossier garde les images. Aucune durée n'est mesurée : le rendu est logiciel.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

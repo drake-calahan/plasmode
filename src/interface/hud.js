@@ -2417,6 +2417,8 @@ const ECARTS_BULLE = Object.freeze([28, 70, 112]), PAS_BULLE = 12;
 // (corrections d'u1d, M1 de contre-u1d.md) les écarts essayés ensuite, seulement si chaque place des trois premiers
 // coupe un panneau fixe : la bulle s'éloigne de ce qu'elle désigne (son trait s'allonge) plutôt que de couvrir un panneau
 const ECARTS_BULLE_LOIN = Object.freeze([160, 220, 300, 400, 520]);
+// (corrections de S1-1f, m6) puis, si toutes en coupent un, les places de l'écran entier, à ce pas
+const PAS_GRILLE = 24;
 export const LARGEUR_BULLE = 270;
 /** La hauteur estimée d'une bulle de largeur `l` (px) pour `texte`, à l'échelle `e`. */
 export function hauteurBulle(texte, l, e) {
@@ -2534,18 +2536,34 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
       if (couvre === 0) break;
     }
   }
+  // (corrections de S1-1f, m6) chacune de ces places coupe un panneau (le panneau Pouls monté au milieu du disque, au-dessus d'une
+  // menace) : la place d'avant si elle n'en coupe aucun, sinon, de celles de l'écran entier, la plus proche du point qui ne couvre ni un
+  // panneau, ni lui, ni une étiquette (le corps et les murs ne sont pas relevés ici : la recherche tient dans une image)
+  if (pire >= POIDS_PANNEAU) {
+    pire = Infinity;
+    const c0 = meme ? couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones) : Infinity;
+    if (c0 < POIDS_PANNEAU) { mx = x0; my = y0; } else {
+      const pas = PAS_GRILLE * e, nx = Math.max(1, Math.ceil((L - 2 * marge - l) / pas)), ny = Math.max(1, Math.ceil((H - 2 * marge - h) / pas));
+      let dMin = Infinity;
+      for (let j = 0; j <= ny; j++) for (let k = 0; k <= nx; k++) {
+        const x = marge + (L - 2 * marge - l) * k / nx, y = marge + (H - 2 * marge - h) * j / ny;
+        const couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, null, camera, Eco, zones), dist = Math.hypot(x + l / 2 - p.x, y + h / 2 - p.y);
+        if (couvre < pire || (couvre === pire && dist < dMin)) { pire = couvre; dMin = dist; mx = x; my = y; }
+      }
+    }
+  }
   o.x = mx; o.y = my;
   const t = o.t;
   t.x1 = p.x; t.y1 = p.y; t.x0 = Math.max(mx, Math.min(mx + l, p.x)); t.y0 = Math.max(my, Math.min(my + h, p.y));
   o.trait = t;
   return o;
 }
-// (S1-1d, § 3.3 point 5 et § 3.5) ce que la bulle évite tant que c'est montré : l'aperçu d'un acte, la réponse d'un geste ;
-// une liste reprise, ses places refaites quand la disposition change
-function zonesBulle(d, fantome, refus, t) {
-  const z = t.zonesBulle ??= { d: null, liste: [null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
+// (S1-1d, § 3.3 point 5 et § 3.5) ce que la bulle évite tant que c'est montré : l'aperçu d'un acte, la réponse d'un geste,
+// (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle) ; une liste reprise, ses places refaites quand la disposition change
+function zonesBulle(d, fantome, refus, ouvert, t) {
+  const z = t.zonesBulle ??= { d: null, liste: [null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; zoneFantome(d, z.fantome); z.refus = placeRefus(d, d.largeur); }
-  z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null;
+  z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
   return z.liste;
 }
 const AUCUNE_PUCE = Object.freeze([]);
@@ -2619,9 +2637,12 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     o.replie = tps - tl.depuis >= DUREE_LEGENDE; o.place = d.places.legende;
     m.legende = o;
   }
+  // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts);
+  const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refus, t)) : null;
+  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refus, ouvert, t)) : null;
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
@@ -2637,12 +2658,11 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // allouer chaque redessin, vu à tests/ecran-allocations.test.mjs)
   F[9] = m.bulle !== null ? m.bulle : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
   // (lot V1, joueur neuf, m3) la légende ne passe pas sous la feuille du bas ni sous le panneau Pouls ouverts : elle monte
   // au-dessus d'eux, de sa hauteur (sa place d'avant sans feuille)
-  if (m.legende !== null) m.legende.place = placeLegende(d.places.legende, m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null, t.placeLegende ??= { x: 0, y: 0, l: 0, h: 0 });
+  if (m.legende !== null) m.legende.place = placeLegende(d.places.legende, ouvert, t.placeLegende ??= { x: 0, y: 0, l: 0, h: 0 });
   return m;
 }
 // La place de la légende de lentille `q` hors du panneau `f` qui la couvrirait (feuille ou Pouls) : au-dessus de lui ; `q`

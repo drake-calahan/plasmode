@@ -19,7 +19,7 @@
 //                             (window.__v2.conseil, que le robot du banc rejoue en gestes, tools/banc/jalon2.mjs)
 //   index.html?mesure         la page de mesure (src/jeu/mesure.js, § 3.9)
 //   index.html?banc&...       le mode banc (§ 3.9) : source, graine, bruit, automate | journal, vitesse (0 : seul __v2.avancer
-//                             fait avancer le temps), auDela, reprendre ;
+//                             fait avancer le temps), temps=tics (l'affichage compte en tics joués), auDela, reprendre ;
 //                             ni carte ni entrée ; &sauver=0 : pas de sauvegarde tous les 100 tics (seulement __v2.sauver())
 //   &f=0|1|2                  cran de finesse du profil (défaut 1) ; &profil=n ; &touch ; &pc
 //   &fil=1                    (J3, lot C4, § 5.5) au banc du J1 seulement : la logique tourne dans un Worker de module
@@ -38,7 +38,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, chargerContres, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, LIEUX_BANC_ACTE_II, sauvegardeLieu, refusSauver, ecranDuLieu, seuilPoussee, reglesPage, decideAuChargement } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, chargerContres, fantomeCarteDe, LIEUX_ECRAN_ACTE_II, LIEUX_BANC_ACTE_II, sauvegardeLieu, refusSauver, ecranDuLieu, seuilPoussee, reglesPage, decideAuChargement, creerTempsAffiche } from './page.js';
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -479,6 +479,7 @@ async function demarrer() {
   const secondes = [];   // par seconde réelle : { images, ticPiloteMoyParImage, ticsMax, pire image }
   let seconde = { t0: 0, images: 0, tp: 0, ticsMax: 0, imagePire: 0 };
   const empreintes = [];
+  const affiche = creerTempsAffiche(BANC && q.get('temps') === 'tics');   // (corrections de S1-1f, m6) au banc, en tics
   let temps = 0;   // secondes d'affichage depuis le départ
 
   const soumettreAutomatePage = c => seance.soumettre(c);
@@ -490,6 +491,7 @@ async function demarrer() {
     const t1 = maintenant();
     if (!prendre()) return -1;
     decider();
+    temps = affiche.tic(vue.tic);
     controle.trame(vue); controleAJour = true; lireCarnet(); emergences.trame(vue, temps); lireRencontres();
     if (automateEcran !== null) automateEcran.trame(vue);
     const t2 = maintenant();
@@ -508,6 +510,7 @@ async function demarrer() {
   let coutFil = 0;
   function traiterTrameFil() {
     const t2 = maintenant();
+    temps = affiche.tic(vue.tic);
     controle.trame(vue); controleAJour = true; lireCarnet(); emergences.trame(vue, temps); lireRencontres();
     peau.tic(adaptateur.remplir(vue), net); net = false;
     const t3 = maintenant();
@@ -669,7 +672,7 @@ async function demarrer() {
     requestAnimationFrame(image);
     const ti = maintenant();
     const rdt = dernier ? Math.min(0.25, (now - dernier) / 1000) : 0; dernier = now;
-    temps += rdt;
+    temps = affiche.image(rdt);
     if (regulateur && enJeu) gov.sample(rdt);
     // les tics dus
     let tp = 0, joues = 0;
@@ -905,7 +908,7 @@ async function demarrer() {
       const im = creerSerie(), pp = creerSerie(), co = creerSerie(), at = creerSerie(), sc = creerSerie(), hu = creerSerie(), sh = creerSerie(), px = new Uint8Array(4), gl = M.gl;
       for (let k = 0; k < n; k++) {
         const t0 = maintenant();
-        M.pas(); temps += 1 / 60;
+        M.pas(); temps = affiche.image(1 / 60);
         const t1 = maintenant(); pp.noter(t1 - t0);
         M.dessiner(temps);
         const t2 = maintenant(); co.noter(t2 - t1);

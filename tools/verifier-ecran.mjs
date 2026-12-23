@@ -247,11 +247,17 @@ export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuLivre, charge
 
 // ---------------------------------------------------------------- (sprint S1, lot S1-1d, critère S1-05) la fenêtre
 
+/**
+ * La requête du banc de la fenêtre. « temps=tics » (page.js, creerTempsAffiche ; corrections de S1-1f, m6) : une bulle ou une
+ * ligne y dure ses secondes de jeu, non celles du rendu, et le relevé est le même sur une machine lente.
+ */
+export const requeteFenetre = (lieu, graine = 1) => `mute&touch&banc&campagne=1&lieu=${lieu}&graine=${graine}&vitesse=0&temps=tics&dpr=0.4&automate=scripte`;
+
 /** Le banc de la fenêtre (tools/banc/fenetre-s1.mjs) joué à un lieu, dans Chromium sans tête : ses relevés. */
 async function releverFenetre(lieu, { graine = 1, captures = '' } = {}) {
   const sortie = path.join(tmpdir(), `fenetre-s1-${process.pid}-${lieu}.json`), ici = path.dirname(fileURLToPath(import.meta.url));
   const code = await new Promise(ok => spawn(process.execPath, [path.join(ici, 'conteneur.mjs'), path.join(ici, 'banc', 'fenetre-s1.mjs'), '--largeur', '1400', '--hauteur', '966', '--attente', '3000',
-    '--requete', `mute&touch&banc&campagne=1&lieu=${lieu}&graine=${graine}&vitesse=0&dpr=0.4&automate=scripte`], { stdio: ['ignore', 'ignore', 'inherit'],
+    '--requete', requeteFenetre(lieu, graine)], { stdio: ['ignore', 'ignore', 'inherit'],
     env: { ...process.env, LIEU: lieu, SORTIE: sortie, CAPTURES: captures } }).on('exit', ok));
   try { return JSON.parse(readFileSync(sortie, 'utf8')); } catch { throw new Error(`${lieu} : le banc n'a rien relevé (code ${code})`); }
 }

@@ -211,6 +211,20 @@ export function lireAdresse(recherche) {
   return { banc, mesure, lieu, campagne, automate, fantome, graine };
 }
 
+/**
+ * Le temps d'affichage de la page (s), que lisent le carnet, les bulles et les légendes : `image(rdt)` à chaque image, `tic(tic)`
+ * à chaque trame lue ; chacune rend le temps. Celui des images, ou, `enTics` vrai (au banc, « &temps=tics » ; corrections de
+ * S1-1f, m6), celui des tics joués, 0,1 s chacun : ce que montre un relevé ne dépend plus de la vitesse du rendu. Un tic qui
+ * recule (un lieu neuf) ne le fait pas reculer.
+ */
+export function creerTempsAffiche(enTics = false) {
+  let temps = 0, vu = -1;
+  return {
+    image(rdt) { if (!enTics) temps += rdt; return temps; },
+    tic(tic) { if (enTics) { if (vu >= 0 && tic > vu) temps += (tic - vu) / 10; vu = tic; } return temps; },
+  };
+}
+
 /** Le budget du fantôme pour une image : l'intervalle entre deux images moins le rendu, au moins 8 ms (§ 6.3). */
 export function budgetImage(intervalle, rendu) {
   const i = Number.isFinite(intervalle) ? intervalle : 0, r = Number.isFinite(rendu) ? Math.max(0, rendu) : Infinity;
