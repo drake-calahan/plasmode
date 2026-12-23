@@ -98,16 +98,18 @@ test('J2-56 : glisser depuis le corps — Appel ou Morsure ; ferme la feuille ; 
   b = banc({ monde: { jetons: { libres: 0 } } });
   b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL));
   assert.deepEqual([b.soumis, b.etat().question], [[], { x: 80, y: 40, typeAppel: 'etendue' }]);
-  // feuille : ferme, sans commande
+  // feuille : ferme, et pose l'Appel. Refondu (décision 155 b, D1) ; ancienne forme : « ferme, sans commande »,
+  //   … sans(b, 'feuille'); assert.deepEqual(b.soumis, []);
+  const APPEL_SOL = [{ type: 'appeler', x: 80, y: 40, typeAppel: 'etendue' }];
   b = ouvrir.feuille(banc());
-  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'feuille'); assert.deepEqual(b.soumis, []);
+  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'feuille'); assert.deepEqual(b.soumis, APPEL_SOL);
   // Lame armée : la coupe, segment du glisser, par son fantôme ; la première cellule croisée est la tienne : ta coupe
   b = ouvrir.lame(banc());
   b.glisser(b.ecran(58, 51), b.ecran(58, 56));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 51, x1: 58, y1: 56 }]); sans(b, 'lame'); assert.deepEqual(b.soumis, []);
-  // fantôme en attente : annule
+  // fantôme en attente : annule, et pose l'Appel. Refondu (décision 155 b) ; ancienne forme : … assert.deepEqual(b.soumis, []);
   b = ouvrir.fantome(banc());
-  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'fantome'); assert.deepEqual(b.soumis, []);
+  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'fantome'); assert.deepEqual(b.soumis, APPEL_SOL);
   // pioche ouverte : rien
   b = ouvrir.pioche(banc());
   b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); assert.deepEqual([b.soumis, b.lances], [[], []]);
@@ -145,8 +147,10 @@ test('J2-56 : glisser droit (souris) — coupe et fantôme ; ferme la feuille pu
   droit(b, [58, 49], [58, 56]); sans(b, 'feuille'); assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 49, x1: 58, y1: 56 }]);
   b = ouvrir.lame(banc());
   droit(b, [76, 57], [76, 64]); sans(b, 'lame'); assert.equal(b.lances.length, 1);
+  // refondu (décision 155 b) : la coupe tracée remplace l'aperçu ; ancienne forme : sans(b, 'fantome'); assert.deepEqual(b.lances, []);
   b = ouvrir.fantome(banc());
-  droit(b, [76, 57], [76, 64]); sans(b, 'fantome'); assert.deepEqual(b.lances, []);
+  droit(b, [76, 57], [76, 64]); assert.equal(b.annules.length, 1, 'l\'aperçu d\'avant annulé'); assert.deepEqual(b.soumis, []);
+  assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); assert.deepEqual(b.etat().fantome, b.lances[0]);
   b = ouvrir.pioche(banc());
   droit(b, [76, 57], [76, 64]); assert.deepEqual(b.lances, []);
   // le bouton du milieu bouge la vue ; sans la notion coupe (Éveil), le glisser droit reste la vue du J1
@@ -379,11 +383,12 @@ test('décision 90 (a) : un toucher sur une cellule de son corps qui porte un gi
   b = banc({ monde: { gisements: GIS_CORPS } });
   b.glisser(b.ecran(55, 52), b.ecran(63, 52));
   assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }]);
-  // états ouverts : le toucher ferme ou désarme, sans Appel (la table du § 6.2)
+  // états ouverts : le toucher ferme ou désarme, sans Appel (la table du § 6.2), sauf la feuille, qui se ferme et pose l'Appel du
+  // flocon. Refondu (décision 155 b) ; ancienne forme, pour les quatre états : assert.deepEqual(b.soumis, [], etat);
   for (const etat of ['feuille', 'lame', 'fantome', 'pioche']) {
     b = ouvrir[etat](banc({ monde: { gisements: GIS_CORPS } }));
     b.toucher(b.ecran(63, 52)); sans(b, etat);
-    assert.deepEqual(b.soumis, [], etat);
+    assert.deepEqual(b.soumis, etat === 'feuille' ? [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }] : [], etat);
   }
 });
 

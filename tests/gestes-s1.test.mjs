@@ -104,7 +104,9 @@ test('S1 § 3.2 : un glisser depuis le corps vers un mur, ou hors du lieu, dit p
     f.clic([60, 40]); assert.equal(f.etat().feuille?.genre, 'epingle');
     const avant = vueDe(f.finir().camera);
     f.glisser(VIDE_ECRAN, [90, 30]);
-    assert.equal(f.etat().feuille, null, 'la feuille se ferme : c\'est la réponse du geste'); assert.equal(f.ligne(), null); assert.deepEqual(vueDe(f.camera), avant);
+    assert.equal(f.etat().feuille, null, 'la feuille se ferme : c\'est la réponse du geste');
+    // refondu (décision 155 b : aucun ordre perdu sans un mot) ; ancienne forme : assert.equal(f.ligne(), null);
+    assert.equal(f.ligne(), 'Pars de ton corps pour appeler.'); assert.deepEqual(vueDe(f.camera), avant);
   }
 });
 

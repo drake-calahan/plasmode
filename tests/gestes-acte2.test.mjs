@@ -184,12 +184,14 @@ test('J3-91 (Déplacer le cœur) : pendant l\'attente de la cible, un glisser ne
   b.toucher(1, 1);
   assert.ok(b.bouton('deplacerCoeur'));
   b.glisser([3, 2], [8, 2]);
-  assert.deepEqual(b.soumis, [], 'aucun Appel');
+  // refondu (décision 155 b, D1) : le glisser annule l'attente, ferme la feuille et pose son Appel ; ancienne forme :
+  //   assert.deepEqual(b.soumis, [], 'aucun Appel');
+  assert.deepEqual(b.soumis.map(c => c.type), ['appeler'], 'l\'ordre donné part');
   assert.deepEqual(b.lances, [], 'aucun fantôme');
   assert.notEqual(b.ctl.etat().feuille?.cible, 'attente', 'l\'attente annulée');
-  // (ajout après la sonde mutations-i2b, C3) le glisser n'est consommé que par l'annulation : la feuille du cœur reste
-  // ouverte, sans attente (le geste ordinaire l'aurait fermée)
-  assert.equal(b.ctl.etat().feuille?.genre, 'coeur', 'la feuille du cœur reste ouverte');
+  // (ajout après la sonde mutations-i2b, C3 ; refondu, décision 155 b) ancienne forme : le glisser n'était consommé que par
+  // l'annulation, la feuille du cœur restait ouverte, sans attente : assert.equal(b.ctl.etat().feuille?.genre, 'coeur', …);
+  assert.equal(b.ctl.etat().feuille, null, 'la feuille se ferme avec l\'ordre');
   // sans attente, le même glisser pose l'Appel (non-régression du geste du J2)
   const a = bancFantome();
   a.glisser([3, 2], [8, 2]);

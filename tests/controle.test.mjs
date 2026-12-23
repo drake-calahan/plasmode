@@ -71,12 +71,15 @@ test('J1-17 : glisser depuis le corps — Appel ; sans jeton libre, la question 
   b.glisser(b.ecran(55, 52), b.ecran(80, 40));
   assert.deepEqual(b.soumis, []);
   assert.deepEqual(b.etat().question, { x: 80, y: 40, typeAppel: 'etendue' });
-  // feuille, question, loupe : le glisser ferme l'état, sans commande, et ne fait rien d'autre
+  // feuille, loupe : le glisser ferme l'état et pose son Appel ; question : il en change la cible. Refondu (décision 155 b,
+  // D1 du joueur neuf : l'Appel se perdait en silence) ; ancienne forme, pour les trois états :
+  //   ferme(b, etat);
+  //   assert.deepEqual(b.soumis, [], etat);
   for (const etat of ['feuille', 'question', 'loupe']) {
     b = ouvrir[etat](banc());
     b.glisser(b.ecran(55, 52), b.ecran(80, 30));
-    ferme(b, etat);
-    assert.deepEqual(b.soumis, [], etat);
+    if (etat === 'question') assert.deepEqual(b.etat().question, { x: 80, y: 30, typeAppel: 'etendue' }); else ferme(b, etat);
+    assert.deepEqual(b.soumis, etat === 'question' ? [] : [appeler(80, 30, 'etendue')], etat);
     assert.equal(b.etat().ruban, null);
   }
 });
@@ -96,10 +99,11 @@ test('J1-17 : toucher le sol libre, une tache ou un flocon révélé — Appel p
   b = banc({ jetons: { libres: 0 } });
   b.toucher(b.ecran(80, 40));
   assert.deepEqual([b.soumis, b.etat().question], [[], { x: 80, y: 40, typeAppel: 'etendue' }]);
-  // feuille et question : le toucher ferme, sans commande
+  // feuille et question : le toucher du sol nu ferme, sans commande. Refondu (décision 155 b : (80, 30) est dans la tache de F2,
+  // une cible, que tests/ordres-155.test.mjs essaie) ; ancienne forme : b.toucher(b.ecran(80, 30));
   for (const etat of ['feuille', 'question']) {
     b = ouvrir[etat](banc());
-    b.toucher(b.ecran(80, 30));
+    b.toucher(b.ecran(40, 30));
     ferme(b, etat); assert.deepEqual(b.soumis, [], etat);
   }
   // loupe : dehors, elle se ferme ; dedans, le toucher choisit sous le doigt, à la loupe (× 2) : ici le sol, donc un Appel
@@ -247,7 +251,8 @@ test('J1-17 : bouton de la feuille — [Lever] soumet rappeler et annonce le jet
   // l'épingle disparue de la trame ne ferme pas la feuille d'une épingle levée ; un toucher la ferme
   b.trame({ epingles: [], jetons: { libres: 1, verrous: [{ fin: 360 }] } });
   assert.equal(b.etat().feuille.leve, true);
-  b.toucher(b.ecran(80, 30)); ferme(b, 'feuille'); assert.equal(b.soumis.length, 1);
+  // (refondu, décision 155 b : un point du sol nu ; ancienne forme : b.ecran(80, 30), dans la tache de F2)
+  b.toucher(b.ecran(40, 30)); ferme(b, 'feuille'); assert.equal(b.soumis.length, 1);
   // la feuille du cœur n'a pas de bouton
   b = banc(); b.toucher(b.ecran(51, 50)); b.ctl.bouton('lever'); assert.deepEqual(b.soumis, []);
 });

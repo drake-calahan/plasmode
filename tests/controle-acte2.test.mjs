@@ -100,11 +100,12 @@ test('J3-92 (T4) : un toucher hors de la feuille ou un glisser annule le fantôm
   g.glisser([2, 2], [9, 6]);
   assert.equal(g.ctl.etat().fantome, null); assert.equal(g.feuille(), null);
   assert.ok(g.soumis.every(c => c.type !== 'traiter'), 'aucun Troc envoyé');
-  // T1 à T3 : le glisser ferme la feuille sans Appel
+  // T1 à T3 : le glisser ferme la feuille et pose l'Appel, jamais un Troc. Refondu (décision 155 b, D1) ; ancienne forme :
+  //   assert.deepEqual(h.soumis, [], 'le glisser qui ferme ne pose pas d\'Appel');
   const h = jusqua(banc(), 2);
   h.glisser([2, 2], [9, 6]);
   assert.notEqual(h.feuille()?.genre, 'troc');
-  assert.deepEqual(h.soumis, [], 'le glisser qui ferme ne pose pas d\'Appel');
+  assert.deepEqual(h.soumis.map(c => c.type), ['appeler'], 'le glisser qui ferme pose son Appel');
 });
 
 test('J3-92 (T5) : l\'issue au tic suivant — l\'événement troc, ou le refus 21 « y changé » et [Refaire] qui revient à T4 avec k1, x, k2 gardés', () => {
