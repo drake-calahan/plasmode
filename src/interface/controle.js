@@ -8,15 +8,21 @@
 //
 // Les quatre états (§ 6.4) : feuille, question (« Remplacer quelle épingle ? »), loupe (de sélection), pause. Quand
 // plusieurs sont présents, le plus haut décide : loupe, puis question, puis feuille. La table état × geste :
-//   glisser depuis le corps       rien : Appel ; sans jeton libre, la question ; sinon : ferme l'état, sans commande
-//   toucher le sol, une tache,    rien : Appel par toucher ; feuille : la ferme ; question : l'annule ;
-//   un flocon révélé              loupe : choisit sous le doigt dans la loupe (dehors : la ferme)
+//   glisser depuis le corps       toujours : Appel ; sans jeton libre, la question ; un état ouvert se ferme avec lui
+//   toucher un flocon révélé,     rien : Appel par toucher ; feuille : la ferme, et Appel ; question : la cible change ;
+//   une tache                     loupe : choisit sous le doigt dans la loupe (dehors : la ferme, et Appel)
+//   toucher le sol nu             rien : Appel par toucher ; sinon ferme l'état, et le dit
 //   toucher une épingle           rien : sa feuille ; feuille : la ferme ; question : remplacer cette épingle par la cible
 //                                 du glisser ; loupe : la choisit
 //   toucher une structure, le     rien : sa feuille, ou la loupe (deux candidats, cellule de moins de 8 px) ; feuille : la
 //   cœur                          ferme ; question : l'annule ; loupe : choisit sous le doigt
 //   + ou −                        change de palier ; la feuille et la question restent ; la loupe se ferme
 //   Temps, Lentille               agissent dans tous les états
+// (Décision 155 b ; joueur neuf de S1-1, D1) Un geste d'ordre donné pendant qu'un état est ouvert ferme l'état et pose l'ordre ;
+// un toucher qui ne vise rien ferme seulement ; aucun état ne perd un ordre sans un mot. La forme d'avant perdait l'Appel :
+//   glisser depuis le corps       rien : Appel ; sans jeton libre, la question ; sinon : ferme l'état, sans commande
+//   toucher le sol, une tache,    rien : Appel par toucher ; feuille : la ferme ; question : l'annule ;
+//   un flocon révélé              loupe : choisit sous le doigt dans la loupe (dehors : la ferme)
 // Dans la loupe, « sous le doigt » est la forme dessinée la plus proche du doigt, à l'aimant près, à l'échelle de la loupe
 // (sousLeDoigt de selection.js) ; sans forme sous le doigt, le toucher vaut celui du sol, du flocon ou de la tache.
 // Toucher son propre corps hors de toute cible ne produit rien : sur son corps, seul un flocon révélé est une cible (l'Appel
@@ -30,6 +36,8 @@
 // question, fantôme, Lame, feuille. Le glisser droit (souris, notion coupe ouverte) et le glisser Lame armée tracent une
 // coupe, dont la cible est la propriétaire de la première cellule vivante croisée ; le glisser droit ne bouge jamais la
 // vue (le bouton du milieu la bouge). Un glisser depuis le corps relâché sur une cellule étrangère est une Morsure.
+// (Décision 155 b) Un glisser donné pendant un aperçu, ou pendant qu'une feuille attend une cible, l'annule et pose son ordre ;
+// un toucher de cible y annule, et le dit, comme Lame armée. La pioche garde la main : elle dit de choisir une carte d'abord.
 // (Décision 90 a) Au J2, toucher une cellule de son corps qui porte un gisement révélé donne l'Appel « gisement » quand
 // aucun autre candidat n'est sous le doigt (appelSurCorps) ; (décision 90 b) Lame armée, le jeu du doigt est de 4 px.
 import { echelleEcran } from './echelle.js';
@@ -40,7 +48,7 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
-import { jetonsVus, celluleAzur, gisementDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient } from './vue-ecran.js';
+import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
@@ -129,7 +137,7 @@ export function creerControle({
   let feuille = null, question = null, loupe = null, ruban = null, lecture = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
   let nutriment = 0;                         // (J3, § 2.1) le nutriment de l'addition du bandeau à K ≥ 2 : S au départ
-  let consomme = false;                      // le glisser en cours a fermé un état : il ne fait rien d'autre
+  let consomme = false;                      // le glisser en cours ne donnera rien (la pioche est ouverte)
   let pincement = false, pinceX = NaN, pinceY = NaN, cumulMolette = 0;
   // (sprint S1, lot S1-1b, § 3.2) Tenir : l'ordre armé par T pendant le glisser ; le dernier relâcher, sa cible, le
   // tic et l'instant de son Appel ({ x, y, typeAppel, tic, t }, t en ms) ; l'ordre dû à une épingle que la trame ne montre pas encore
@@ -175,7 +183,7 @@ export function creerControle({
   });
   // La machine que la page écoute : la même, qui note au passage le genre de chaque contact posé, et (J2, décision 91 a)
   // l'instant et le point de l'appui d'un doigt ou d'un stylet, pour l'appui long qui ouvre la feuille du corps.
-  let appuiLong = null, lectureConsommee = false;
+  let appuiLong = null, lectureConsommee = false, lueDuCorps = false;   // lueDuCorps : la lecture en cours est partie du corps
   const gestes = {
     ...machine,
     pointeur(entree) {
@@ -328,6 +336,29 @@ export function creerControle({
     return true;
   }
   const ouvert = () => loupe !== null || question !== null || feuille !== null || (j2 && (fantome !== null || lame));
+  // (décision 155 b) un ordre donné par-dessus ferme tout ce qui est ouvert, sauf la pioche ; la feuille gardée sous Pouls aussi
+  function fermerTout() {
+    if (fantome) annuler();
+    loupe = null; question = null; feuille = null; feuilleGardee = null; lame = false;
+  }
+  // (décision 155 b) Ce que viserait un toucher au point de l'écran s'il n'y avait rien d'ouvert : la cible de son Appel, et
+  // `nette` si c'est un flocon ou une tache (le sol nu ne l'est pas) ; null s'il n'appellerait rien (une forme, Azur, le corps, un mur)
+  function viseeSous(sx, sy) {
+    const w = versMonde(camera, sx, sy), sel = choisir(vue, w.x, w.y, camera.echelle, aimant()), x = Math.floor(w.x), y = Math.floor(w.y);
+    if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H) || (j2 && surAzur(sx, sy, true))) return null;
+    if (sel.candidats.length > 0 && !(j2 && appelSurCorps(sel))) return null;
+    const i = y * vue.W + x, p = vue.proprio[i];
+    if (p === PROPRIO_MUR) return null;
+    if (p === JOUEUR) { const f = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y); return f === null ? null : { cible: f, nette: true }; }
+    const cible = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+    return cible === null ? null : { cible, nette: cible.typeAppel === 'gisement' || tacheDe(vue, i) >= 0 };
+  }
+  // Le toucher qui ferme un état : l'Appel s'il vise un flocon ou une tache ; sinon `mot` s'il visait le sol nu
+  function appelerEnFermant(sx, sy, mot) {
+    const v = viseeSous(sx, sy);
+    if (v === null) return;
+    if (v.nette) appel(v.cible); else dire(mot);
+  }
   // (J2) le fantôme en attente est annulé : la commande n'est pas soumise ; sa feuille se ferme avec lui
   function annuler() { fantome = null; feuille = null; annulerFantome(); }
   // (J2) le premier toucher d'un acte à fantôme : la pause, la commande en attente de [Confirmer]
@@ -484,7 +515,7 @@ export function creerControle({
     if (loupe) {
       const l = loupe;
       loupe = null;
-      if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) return;   // dehors : la loupe se ferme
+      if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) { appelerEnFermant(x, y, 'feuilleFermee'); return; }   // dehors : la loupe se ferme
       // dedans : le point du monde sous le doigt, vu à l'échelle de la loupe
       const w = versMonde(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
@@ -497,14 +528,16 @@ export function creerControle({
       const q = question, sel = selectionner(vue, ...monde(x, y), camera.echelle, aimant());
       question = null;
       const c = sel.candidats[0];
-      if (c && c.genre === 'epingle') repondre(c.numero, q);
+      if (c && c.genre === 'epingle') { repondre(c.numero, q); return; }
+      const v = viseeSous(x, y);
+      if (v !== null && v.nette) appel(v.cible); else dire('questionFermee');
       return;
     }
     if (feuille) {
       // (S1, § 3.2) le second de deux touchers rapides au même point, sur une épingle : « d'abord »
       const d = dernierToucher; dernierToucher = null;
       if (d !== null && feuille.genre === 'epingle' && feuille.numero === d.numero && instant - d.t <= DOUBLE_TOUCHER && Math.hypot(x - d.x, y - d.y) <= JEU_DOUBLE && mettreDabord(d.numero)) return;
-      feuille = null; return;
+      feuille = null; appelerEnFermant(x, y, 'feuilleFermee'); return;
     }
     toucherRien(x, y);
   }
@@ -621,19 +654,16 @@ export function creerControle({
   function recevoirJ2(g) {
     switch (g.type) {
       case 'toucher':
-        if (pioche) return true;
-        if (fantome) { annuler(); return true; }
-        if (lame) { lame = false; return true; }
+        if (pioche) { if (vue && viseeSous(g.x, g.y) !== null) dire('piocheDabord'); return true; }
+        if (fantome) { annuler(); if (vue && viseeSous(g.x, g.y) !== null) dire('apercuFerme'); return true; }
+        if (lame) { lame = false; if (vue && viseeSous(g.x, g.y) !== null) dire('lameRangee'); return true; }
         if (attenteCible()) { cibleCoeur(g.x, g.y); return true; }
         if (attenteRemplacer()) { cibleRemplacer(g.x, g.y); return true; }
         return false;
       case 'intention:debut':
         ordreTenir = false; relache = null;   // (S1-1b) un ordre armé ne passe pas au glisser suivant
         if (pioche) { consomme = true; return true; }
-        if (fantome) { annuler(); consomme = true; return true; }
-        if (attenteCible()) { feuille = sansCible(feuille); consomme = true; return true; }   // (lot I2b) l'attente annulée, sans Appel
-        if (attenteRemplacer()) { feuille = sansCible(feuille); consomme = true; return true; }   // (lot I5-carmin-b) de même
-        return false;
+        return false;   // (décision 155 b) un aperçu ou l'attente d'une cible se ferme, et l'ordre part (recevoir)
       case 'intention:bouge':
         if (consomme || !vue) return true;
         majRuban(g.x0, g.y0, g.x, g.y);
@@ -648,7 +678,7 @@ export function creerControle({
             if (c === null) direSansCible(g.x, g.y); else appel(c);
             relache = c === null ? null : { ...c, tic: vue.tic, t: instant };   // (S1-1b) la cible gardée pour T
           }
-        }
+        } else if (consomme && pioche) dire('piocheDabord');
         ruban = null; consomme = false; ordreTenir = false;
         return true;
       case 'vide:bouge': if (pioche) pioche.defilement += g.dy; return true;
@@ -668,7 +698,7 @@ export function creerControle({
       case 'coupe:debut':
         consommeCoupe = false;
         if (pioche) { consommeCoupe = true; return true; }
-        if (fantome) { annuler(); consommeCoupe = true; return true; }
+        if (fantome) annuler();   // (décision 155 b) la coupe tracée remplace l'aperçu
         if (feuille) feuille = null;
         ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, genre: 'lame', valide: false };
         return true;
@@ -676,7 +706,7 @@ export function creerControle({
         if (!consommeCoupe) ruban = { x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', valide: true };
         return true;
       case 'coupe:fin':
-        if (!consommeCoupe) coupeTracee(g.x0, g.y0, g.x, g.y);
+        if (!consommeCoupe) coupeTracee(g.x0, g.y0, g.x, g.y); else if (pioche) dire('piocheDabord');
         ruban = null; consommeCoupe = false;
         return true;
       case 'coupe:annule': ruban = null; consommeCoupe = false; return true;
@@ -692,23 +722,23 @@ export function creerControle({
     }
   }
 
-  // (S1, § 3.2) le glisser gauche de la souris parti hors du corps : il ferme l'état le plus haut, ou dit pourquoi il ne
-  // donne rien ; la vue ne bouge jamais
+  // (S1, § 3.2) le glisser gauche de la souris parti hors du corps : il ferme l'état le plus haut et dit pourquoi il ne
+  // donne rien (155 b) ; la vue ne bouge jamais
   let consommeVide = false;
   const EFFACENT = new Set(['toucher', 'intention:debut', 'vide:debut', 'vue:debut', 'coupe:debut']);
   function recevoir(g) {
     version++;
     if (EFFACENT.has(g.type)) message = null;
     if (g.type === 'survol') survole = { x: g.x, y: g.y }; else if (g.type === 'survol:fin') survole = null;
-    if (g.type === 'vide:debut') { consommeVide = pioche !== null || (ouvert() && fermerHaut()); return; }
+    if (g.type === 'vide:debut') { consommeVide = pioche !== null; if (!consommeVide && ouvert()) fermerHaut(); return; }
     if (g.type === 'vide:annule') { consommeVide = false; return; }
     if (g.type === 'vide:fin') { if (!consommeVide) dire(vue === null ? 'ouverture' : 'depart'); consommeVide = false; return; }
     if (j2 && recevoirJ2(g)) return;
     switch (g.type) {
       case 'toucher': toucher(g.x, g.y); break;
       case 'intention:debut':
-        consomme = ouvert() && fermerHaut();
-        if (!consomme) ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, valide: false };
+        consomme = false; if (ouvert()) fermerTout();
+        ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, valide: false };
         break;
       case 'intention:bouge':
         if (ruban && vue) { const w = versMonde(camera, g.x, g.y); ruban = { x0: g.x0, y0: g.y0, x: g.x, y: g.y, valide: cibleAppel(vue, w.x, w.y, camera.echelle, aimant()) !== null }; }
@@ -738,10 +768,13 @@ export function creerControle({
         break;
       case 'lecture:debut': case 'lecture:bouge':
         if (lectureConsommee) break;   // (J2) l'appui long a ouvert la feuille du corps : plus de lecture jusqu'à la levée
-        if (g.type === 'lecture:debut') compte.lectures++;
+        if (g.type === 'lecture:debut') { compte.lectures++; lueDuCorps = corpsSous(g.x, g.y, aimant()); }
         lecture = { x: g.x, y: g.y, doigt: true };
         break;
-      case 'lecture:fin': lecture = null; lectureConsommee = false; break;
+      case 'lecture:fin':
+        // (décision 155 b) un doigt resté posé sur le corps, puis glissé vers une cible : il lisait, et l'écran le dit
+        if (lueDuCorps && !lectureConsommee && lecture !== null && vue !== null && !corpsSous(lecture.x, lecture.y, aimant()) && viseeSous(lecture.x, lecture.y) !== null) dire('lecture');
+        lecture = null; lectureConsommee = false; lueDuCorps = false; break;
       case 'survol': if (lecture && !lecture.doigt) lecture = null; break;
       case 'survol:repos': compte.lectures++; lecture = { x: g.x, y: g.y, doigt: false }; break;
       case 'survol:fin': if (lecture && !lecture.doigt) lecture = null; break;
@@ -1294,7 +1327,7 @@ export function creerControle({
       if (p === JOUEUR) c = gisementDe(vue, i) >= 0 ? { x, y } : floconDessine(vue, w.x, w.y);
       else if (p !== PROPRIO_MUR) c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
     }
-    if (!c) { feuille = f; return; }
+    if (!c) { feuille = f; if (proprioSous(x, y) === JOUEUR) dire('corps'); else direSansCible(sx, sy); return; }
     soumettre({ type: 'remplacer', epingle: f.numero, x: c.x, y: c.y }); compte.remplacements++;
     feuille = null;
   }

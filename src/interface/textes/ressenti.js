@@ -19,6 +19,13 @@ export const MESSAGES_GESTE = gele({
   mur: 'Un mur : aucun chemin par là.',
   dehors: 'Hors du lieu : relâche sur le sol.',
   corps: 'C\'est ton corps : glisse d\'ici vers le sol ou un flocon pour appeler.',
+  // (décision 155 b) ce qu'un état ouvert a pris d'un ordre : le toucher l'a fermé, il reste à refaire
+  feuilleFermee: 'Feuille fermée : touche de nouveau pour appeler.',
+  questionFermee: 'Ordre annulé : aucune épingle n\'a été remplacée.',
+  apercuFerme: 'Aperçu fermé, rien n\'est fait : touche de nouveau pour appeler.',
+  lameRangee: 'Lame rangée : touche de nouveau pour appeler.',
+  piocheDabord: 'Choisis d\'abord une carte.',
+  lecture: 'Doigt posé longtemps : tu lisais. Glisse sans attendre pour appeler.',
   ouverture: 'Un instant : le lieu s\'ouvre.',
   sansEpingle: 'Aucune épingle choisie : mets la souris dessus. Tab va aussi de l\'une à l\'autre.',
   // une Morsure sans Appel libre et sans épingle à lever : tous les jetons sont verrouillés
