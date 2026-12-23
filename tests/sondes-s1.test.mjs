@@ -337,3 +337,9 @@ test('155 f : fumée de arrivees-155.mjs — les ordres du joueur neuf au Détou
   assert.equal(detail.filter(d => d.trou !== null).length, r.trous);
   assert.equal(lancer('arrivees-155.mjs', '--joueur', 'neuf', '--lieux', 'eveil').code, 2);
 });
+
+test('155 e : fumée de etiquettes-155.mjs — Premier contact, les ordres du joueur neuf, 600 tics : une image par seconde', async () => {
+  const { mesurerEtiquettes } = await import('../tools/sondes/etiquettes-155.mjs'), r = mesurerEtiquettes(11, { joueur: 'neuf', duree: 600 });
+  assert.equal(r.images, 60); assert.equal(r.detail.length, 60); assert.equal(r.azur, 60); assert.deepEqual(Object.keys(r.azurSur), ['epingle', 'flocon', 'combat']);
+  assert.equal(lancer('etiquettes-155.mjs', '--joueur', 'autre').code, 2);
+});
