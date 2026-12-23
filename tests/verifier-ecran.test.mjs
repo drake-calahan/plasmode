@@ -234,17 +234,23 @@ const bon = (lieu, instant, taille) => ({ lieu, instant, taille, tic: 1, boutons
 // refondu (contre-s1-1d.md, D1 : le banc n'ouvrait jamais le panneau Pouls) : ses instants sont ceux du lieu (instantsFenetre), le
 // panneau Pouls compris où [Pouls] existe ; et un texte hors de son bouton est un manquement. Forme de d815be3 :
 // « ['debut', 'milieu', 'feuille'].flatMap(…) », 54 relevés, « carmin : 8 relevés, 9 attendus »
-const neuf = lieu => instantsFenetre(lieu).flatMap(i => ['1400 × 966', '823 × 707', '369 × 905'].map(t => bon(lieu, i, t)));
+// refondu (corrections de S1-1f, m6 : compté en tics, le banc ne montrait plus jamais une bulle sur le panneau Pouls ouvert) : là où [Pouls]
+// existe, une bulle au moins est relevée à sa venue, sur ce panneau (« bulle <id> »), en plus des instants fixes. Forme de 3015e19 :
+// « neuf = lieu => instantsFenetre(lieu).flatMap(…) », 99 relevés, un seul manquement de compte à carmin
+const TROIS = ['1400 × 966', '823 × 707', '369 × 905'], fixes = lieu => instantsFenetre(lieu).flatMap(i => TROIS.map(t => bon(lieu, i, t)));
+const neuf = lieu => [...fixes(lieu), ...(lieu === 'eveil' ? [] : TROIS.map(t => bon(lieu, 'bulle repu', t)))];
 test('S1-05 : verifierFenetre joue les six lieux, trois tailles et leurs instants, le panneau Pouls ouvert compris ; un bouton hors de la fenêtre, un texte hors de son bouton, un chevauchement ou un relevé absent est un manquement', async () => {
   assert.deepEqual(instantsFenetre('eveil'), ['debut', 'milieu', 'feuille']);
   for (const l of ['detour', 'contact', 'lampe', 'carmin', 'dedale']) assert.deepEqual(instantsFenetre(l), ['debut', 'milieu', 'feuille', 'pouls', 'pouls-choix', 'pouls-refus'], l);
   const joues = [];
   const r = await verifierFenetre({ relever: async lieu => { joues.push(lieu); return neuf(lieu); } });
   assert.deepEqual(joues, ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']);
-  assert.deepEqual([r.releves, r.boutons, r.manquements], [99, 99 * 7, []]);
+  assert.deepEqual([r.releves, r.boutons, r.manquements], [99 + 15, (99 + 15) * 7, []]);
+  const sans = await verifierFenetre({ lieux: ['eveil', 'lampe'], relever: async lieu => fixes(lieu) });
+  assert.deepEqual(sans.manquements, ['lampe : aucune bulle relevée sur le panneau Pouls ouvert']);
   const faux = await verifierFenetre({ lieux: ['carmin'], relever: async lieu => {
     const l = neuf(lieu); l[0].hors = [{ nom: 'P − 1', x: 1396, y: 10, l: 48, h: 48 }]; l[1].chevauchements = [['economie', 'carnet', 112, 46]]; l[2].debords = [{ nom: 'cran curiosite 1', y: 440, h: 77, texte: { haut: 435, bas: 522 } }]; return l.slice(0, 8); } });
   assert.deepEqual(faux.manquements, ['carmin, debut, 1400 × 966 : bouton hors de la fenêtre, « P − 1 » (x 1396 à 1444)',
     'carmin, debut, 823 × 707 : economie / carnet : 112 × 46', 'carmin, debut, 369 × 905 : texte hors de son bouton, « cran curiosite 1 » (y 435 à 522 pour 440 à 517)',
-    'carmin : 8 relevés, 18 attendus']);
+    'carmin : 8 relevés, 18 attendus', 'carmin : aucune bulle relevée sur le panneau Pouls ouvert']);
 });

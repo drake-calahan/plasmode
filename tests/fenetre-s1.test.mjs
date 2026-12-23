@@ -320,3 +320,27 @@ test('S1-05 : le banc de la fenêtre compte en tics — sa requête demande « t
   const page = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(page, /creerTempsAffiche\(BANC && q\.get\('temps'\) === 'tics'\)/); assert.doesNotMatch(page, /temps \+= rdt/);
 });
+
+// (corrections après la contre-épreuve de S1-1f, m6 ; relevés du banc en tics, une bulle sur le panneau Pouls ouvert : Le détour, 1400 × 966,
+// « Pont » sur la Menace, 153 × 31 px ; La lampe, 823 × 707, « Cœur repu » sur l'Économie, 166 × 8 px) la bulle se plaçait sur la place des
+// panneaux ou sur leur hauteur estimée ; ils sont plus hauts, et la Menace descend sous l'Objectif
+test('S1-05 : la bulle évite l\'Objectif, la Menace et l\'Économie à leur place et à leur hauteur vraies (offsetHeight), dès l\'image qui suit', () => {
+  let temoins = 0;
+  for (const [l, h] of TAILLES.slice(0, 2)) {
+    const { document, hud, ecran, d } = page(l, h), e = d.e, P = d.places, c = creerCamera({ largeur: 104, hauteur: 104, j2: true });
+    redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+    const hauts = { objectif: Math.round(P.objectif.h + 20 * e), menace: Math.round(P.menace.h + 40 * e), economie: Math.round(P.economie.h + 110 * e) };
+    for (const n of ['objectif', 'menace', 'economie']) Object.defineProperty(role(document.body, n), 'offsetHeight', { value: hauts[n], configurable: true });
+    const v = monde({ tic: 10 });
+    for (let y = 10; y < 96; y += 6) for (let x = 10; x < 96; x += 6) {
+      const bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x, y } }, sortie = {};
+      const m = () => { const r = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, notions: ['appel', 'coupe'], lieuEcran: ecranDuLieu(lieu('detour')) }, sortie); hud.image(r); ecran.image(r, v, c, {}, {}); return r.bulle; };
+      const vrais = () => ['objectif', 'menace', 'economie'].map(n => ({ n, x: P[n].x, y: parseFloat(role(document.body, n).style.top), l: P[n].l, h: hauts[n] }));
+      d.vraies = null;
+      const premiere = { ...m() }; if (vrais().some(q => coupent(premiere, q))) temoins++;
+      const b = m();
+      for (const q of vrais()) assert.ok(!coupent(b, q), `${l} × ${h}, ancre (${x}, ${y}) : bulle ${Math.round(b.x)}, ${Math.round(b.y)} sur ${q.n}`);
+    }
+  }
+  assert.ok(temoins > 0, 'des places prises sur la hauteur estimée coupent un panneau (témoin)');
+});
