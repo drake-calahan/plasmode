@@ -169,12 +169,14 @@ test('S1-03 : des ruptures de même cause à moins de 30 s donnent chacune leur 
   assert.equal(r.annonces().length, 1, 'une autre cause a sa ligne');
 });
 
-test('S1 § 3.3 point 6 : « affamé 2/3 » sur le cœur avant sa marche (champ 48), et rien d\'autre', () => {
-  const r = suite({ s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
-  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'affamé 2/3']]);
+// (refondu, décision 155 c et h : « affamé » seul n'est pas une cause ; l'étiquette dit la cause et le départ. Forme d'avant, titre
+// et attendu : « affamé 2/3 », sur la seule échéance, sans la faim du champ 11)
+test('S1 § 3.3 point 6 : la cause et le départ en pouls sur le cœur avant sa marche (champ 48), et rien d\'autre', () => {
+  const coeurs = [{ x: 52, y: 52, faim: 2 }], r = suite({ coeurs, s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
+  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'Le sucre n’arrive pas : il part dans 2 pouls']]);
   assert.equal(suite({}).modele.coeurs.length, 0);
   // à 3 pouls, la flèche « Cœur affamé » (lentilles.js) le dit déjà : pas deux étiquettes pour le même fait
-  assert.equal(suite({ s1: { echeances: [[4, 240, 420, 52, 52, 3]] } }).modele.coeurs.length, 0);
+  assert.equal(suite({ coeurs: [{ x: 52, y: 52, faim: 3 }], s1: { echeances: [[4, 240, 420, 52, 52, 3]] } }).modele.coeurs.length, 0);
 });
 
 test('S1-03, § 3.4 : le relais du cœur dit lequel est mort, de quoi, et lequel prend le relais', () => {
@@ -446,7 +448,8 @@ test('S1 § 3.3 point 6 : un cœur repu ne se dit pas affamé, comme sa flèche 
   const r = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }], s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
   assert.deepEqual(r.modele.coeurs, []);
   const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 1 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 1]] } });
-  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'affamé 1/3']]);
+  // (texte refondu, décision 155 h ; forme d'avant : « affamé 1/3 »)
+  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Le sucre n’arrive pas : il part dans 2 pouls']]);
 });
 
 // ---------------------------------------------------------------- S1-03, les trois causes encore tues (11 sur 11) ; S1-06, la carte de fin

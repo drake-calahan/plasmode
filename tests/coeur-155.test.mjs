@@ -124,9 +124,9 @@ test('155 c, h : au cœur, l\'étiquette dit la cause — sans marche, « Le suc
   const camera = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(camera, 823, 707); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const dire = v => { const r = creerRessenti(); r.trame(v); const f = scene(v, { lentille: 0 }, camera).fleche; return [r.modele.coeurs.map(c => c.texte), f && [f.texte, f.trait]]; };
   const FLOCONS = { gisements: [{ numero: 1, x: 68, y: 52, reste: 200, resteInitial: 299, debit: 10 }] };
-  assert.deepEqual(dire(lireVue(3, -1, FLOCONS)), [[], ['Le sucre n\'arrive pas à ton cœur', false]]);
+  assert.deepEqual(dire(lireVue(3, -1, FLOCONS)), [[], ['Le sucre n’arrive pas à ton cœur', false]]);
   assert.deepEqual(dire(lireVue(2, -1, FLOCONS)), [[], null], 'deux pouls sans sucre n\'y changent rien : rien à dire');
-  assert.deepEqual(dire(lireVue(1, TIC + 119, FLOCONS)), [['Le sucre n\'arrive pas : il part dans 2 pouls'], null]);
+  assert.deepEqual(dire(lireVue(1, TIC + 119, FLOCONS)), [['Le sucre n’arrive pas : il part dans 2 pouls'], null]);
   assert.deepEqual(dire(lireVue(3, TIC, FLOCONS)), [[], ['Cœur affamé → flocon', true]]);
 });
 

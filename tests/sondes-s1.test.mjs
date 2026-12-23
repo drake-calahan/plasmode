@@ -316,3 +316,15 @@ test('fumée : tools/banc/epingles-s1f.mjs (lot S1-1f, 154 d) vise un flocon et 
   assert.equal(c.length, 3); assert.ok(lieu.gisements.some(g => g.x === c[0][0] && g.y === c[0][1]), 'la première est un flocon');
   for (const [x, y] of c) assert.deepEqual([M.mur[y * M.L + x], M.proprio[y * M.L + x] === 1], [0, false], `${x}, ${y}`);
 });
+
+test('155 c : fumée de coeur-fixe-s1.mjs — les deux règles aux deux joueurs, 600 tics d\'Éveil ; le jugement suit la règle écrite', async () => {
+  const e = lancer('coeur-fixe-s1.mjs', '--lieux', 'eveil', '--graines', '1-1', '--duree', '600', '--json'); assert.equal(e.code, 0, e.erreur);
+  const parties = e.lignes.filter(l => !l.resume && !l.verdict), fixe = parties.filter(l => l.regle === 'fixe');
+  assert.deepEqual(parties.map(l => [l.joueur, l.regle]), [['scripte', 'marche'], ['scripte', 'fixe'], ['ecran', 'marche'], ['ecran', 'fixe']]);
+  assert.ok(fixe.every(l => l.pasFaim === 0), 'en place, aucun pas'); assert.ok(e.lignes.at(-1).verdict);
+  const { juger } = await import('../tools/sondes/coeur-fixe-s1.mjs');
+  const l = (joueur, regle, graine, ticGagne) => ({ lieu: 'detour', joueur, regle, graine, gagnee: ticGagne !== null, ticGagne });
+  const de = (a, b) => juger([l('scripte', 'marche', 1, 1000), l('scripte', 'fixe', 1, a), l('ecran', 'marche', 1, 1000), l('ecran', 'fixe', 1, b)], 'detour').adoptee;
+  assert.deepEqual([de(1150, 1150), de(1151, 1000), de(1000, 1151), de(null, 1000)], [true, false, false, false], '15 % au plus, aucune victoire du Scripté perdue');
+  assert.equal(lancer('coeur-fixe-s1.mjs', '--lieux', 'carmin').code, 2);
+});
