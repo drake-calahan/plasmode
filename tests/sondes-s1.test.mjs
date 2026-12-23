@@ -328,3 +328,12 @@ test('155 c : fumée de coeur-fixe-s1.mjs — les deux règles aux deux joueurs,
   assert.deepEqual([de(1150, 1150), de(1151, 1000), de(1000, 1151), de(null, 1000)], [true, false, false, false], '15 % au plus, aucune victoire du Scripté perdue');
   assert.equal(lancer('coeur-fixe-s1.mjs', '--lieux', 'carmin').code, 2);
 });
+
+test('155 f : fumée de arrivees-155.mjs — les ordres du joueur neuf au Détour : chaque épingle atteinte l\'est par une cellule de son corps relié', () => {
+  const e = lancer('arrivees-155.mjs', '--joueur', 'neuf', '--detail'); assert.equal(e.code, 0, e.erreur);
+  const [r, ...detail] = e.lignes;
+  assert.equal(r.joueur, 'neuf'); assert.equal(detail.length, r.atteintes); assert.ok(r.etendues >= 10);
+  assert.equal(r.occupees, r.etendues); assert.equal(r.reliees, r.etendues);
+  assert.equal(detail.filter(d => d.trou !== null).length, r.trous);
+  assert.equal(lancer('arrivees-155.mjs', '--joueur', 'neuf', '--lieux', 'eveil').code, 2);
+});

@@ -10,6 +10,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancerPartie, creerPartie, mondeDe, soumettreJoueur } from '../src/jeu/partie.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
+import { creerLecteur, EVENEMENTS } from '../src/interface/lecteur-trame.js';
+import { creerRessenti, DUREE_TROU, placerRessenti } from '../src/interface/ressenti.js';
+import * as V from '../src/interface/vue-ecran.js';
+import * as T from '../src/interface/textes/ressenti.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
+import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 
 const JOUEUR = 1;
 
@@ -86,4 +92,51 @@ test('155 f : sans `pousseChoisie`, et pour une rivale, la règle d\'avant : l\'
   for (const k of azur.etat.jetons) { k.etat = 0; k.fin = -1; k.x = -1; k.y = -1; } azur.etat.intentions.length = 0;
   N.executeurs.appeler(N, { type: 'appeler', org: 2, x: j % N.L, y: j / N.L | 0 });
   assert.equal(N.evenements.filter(e => e.type === 'intentionAtteinte' && e.org === 2).length, 1);
+});
+
+// ---------------------------------------------------------------- ce que l'écran dit du trou qui reste (trames fabriquées)
+
+const W = 104;
+// deux bras partis du cœur (52, 52), qui montent et reviennent l'un vers l'autre à la ligne y = 36 : le trou y va de x0 à x1
+const BRAS = (x0 = 50, x1 = 54) => [...goutte(52, 52), ...segment(44, 52, 40, 48), ...segment(40, 48, 40, 37), ...segment(41, 36, x0, 36), ...segment(60, 52, 64, 48), ...segment(64, 48, 64, 37), ...segment(63, 36, x1, 36)];
+const arrivee = (x, y, n = 7) => [{ type: EVENEMENTS.intentionAtteinte, a1: n, a2: JOUEUR, a3: y * W + x }];
+const lire = o => creerLecteur().lire(trameEveil({ tic: 300, ...o }));
+const ressentir = (...trames) => { const r = creerRessenti(), lignes = []; for (const o of trames) { r.trame(lire(o)); lignes.push(r.annonces().map(a => a.texte)); } return { r, lignes }; };
+
+test('155 f : un trou qui reste entre deux bras à l\'arrivée d\'une épingle se compte en cellules, de la cible à la cellule d\'en face', () => {
+  const trou = (corps, x, y, plus = {}) => { const t = V.trouPres(lire({ corps, ...plus }), y * W + x); return t && { n: t.n, x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 }; };
+  assert.deepEqual(trou(BRAS(), 50, 36), { n: 3, x0: 50, y0: 36, x1: 54, y1: 36 });
+  assert.deepEqual(trou(BRAS(50, 52), 50, 36), { n: 1, x0: 50, y0: 36, x1: 52, y1: 36 });
+  assert.deepEqual(trou(BRAS(48, 57), 48, 36), { n: 8, x0: 48, y0: 36, x1: 57, y1: 36 }, 'huit cellules au plus');
+  assert.equal(trou(BRAS(47, 57), 47, 36), null, 'neuf : ce n\'est plus un trou, c\'est du sol');
+  assert.equal(trou(BRAS(50, 51), 50, 36), null, 'les bras se touchent');
+  assert.equal(trou(goutte(52, 52), 52, 49), null, 'une goutte pleine');
+  // un seul bras : la cellule d'en face est la sienne, à quelques pas dans le corps
+  assert.equal(trou([...goutte(52, 52), ...segment(60, 52, 66, 52), ...segment(66, 51, 66, 49)], 66, 49), null, 'un coude n\'est pas un trou');
+  // une cellule d'une autre souche au milieu : le trou n'est pas à combler
+  assert.equal(trou(BRAS(), 50, 40, { etrangers: [[52, 35, 2], [52, 36, 2], [52, 37, 2]] }), null);
+  // une part déliée en face : le trou se dit aussi
+  assert.deepEqual(trou([...goutte(52, 52), ...segment(60, 52, 66, 52), ...segment(70, 52, 76, 52)], 66, 52), { n: 3, x0: 66, y0: 52, x1: 70, y1: 52 });
+});
+
+test('155 f : à l\'arrivée, « Il reste un trou de 3 cellules » au milieu du trou, en pointillé, et le remède au carnet au même tic ; comblé ou après 3 pouls, plus rien', () => {
+  const { r, lignes } = ressentir({ corps: BRAS(49), tic: 299 }, { corps: BRAS(), tic: 300, evenements: arrivee(50, 36) });
+  assert.deepEqual(lignes, [[], ['Ton bras est arrivé, mais il reste un trou de 3 cellules devant lui. Pose un Appel au milieu du trou.']]);
+  assert.equal(r.modele.trous.length, 1);
+  assert.deepEqual([r.modele.trous[0].x, r.modele.trous[0].y, r.modele.trous[0].texte], [52, 36, 'il reste un trou de 3 cellules']);
+  // à l'écran : un pointillé d'un bord à l'autre et son étiquette
+  const camera = creerCamera({ largeur: 104, hauteur: 104, j2: true });
+  redimensionner(camera, 1400, 966); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+  const s = placerRessenti(r.modele, camera, (x, y) => versEcran(camera, x, y), { mesurer: t => 7 * t.length });
+  assert.equal(s.trous.length, 1); assert.deepEqual([s.trous[0].x0, s.trous[0].x1].map(Math.round), [50, 54].map(x => Math.round(versEcran(camera, x, 36).x)));
+  assert.ok(s.etiquettes.some(e => e.genre === 'trou' && e.texte === 'il reste un trou de 3 cellules'));
+  // une cellule de plus : le compte suit ; comblé, il s'en va
+  r.trame(lire({ corps: BRAS(51), tic: 340 })); assert.equal(r.modele.trous[0].texte, 'il reste un trou de 2 cellules');
+  r.trame(lire({ corps: BRAS(53), tic: 380 })); assert.deepEqual(r.modele.trous, []);
+  const { r: q } = ressentir({ corps: BRAS(), tic: 300, evenements: arrivee(50, 36) });
+  q.trame(lire({ corps: BRAS(), tic: 300 + DUREE_TROU })); assert.equal(q.modele.trous.length, 1);
+  q.trame(lire({ corps: BRAS(), tic: 301 + DUREE_TROU })); assert.deepEqual(q.modele.trous, []);
+  // une arrivée sans trou, ou celle d'une rivale : rien
+  assert.deepEqual(ressentir({ corps: BRAS(), tic: 300, evenements: [{ type: EVENEMENTS.intentionAtteinte, a1: 7, a2: 2, a3: 36 * W + 50 }] }).lignes, [[]]);
+  assert.equal(T.trouReste(1), 'il reste un trou d\'une cellule');
 });
