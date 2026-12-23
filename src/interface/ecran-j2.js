@@ -464,6 +464,23 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     placeMontee.x = pp.x; placeMontee.y = y; placeMontee.l = pp.l; placeMontee.h = Math.max(pp.minimum, Math.min(pp.h, Math.floor(pp.limite - y)));
     return placeMontee;
   }
+  // (corrections de S1-1f, m6 ; banc de la fenêtre) l'Objectif, la Menace et l'Économie grandissent avec leurs lignes : tant qu'une bulle
+  // est montrée, leur place vraie est lue ici, et la bulle les évite à l'image qui suit (zonesBulle de hud.js) ; sans mesure (hors d'un
+  // navigateur), ou caché, un panneau a une hauteur nulle et ne compte pas
+  function mesurerPanneaux(bulle) {
+    const V = bulle ? d.vraies ??= { change: false, objectif: { x: 0, y: 0, l: 0, h: 0 }, menace: { x: 0, y: 0, l: 0, h: 0 }, economie: { x: 0, y: 0, l: 0, h: 0 } } : d.vraies ?? null, P = d.places;
+    if (V === null) return;
+    V.change = false;   // (lu par la page : une mesure qui change demande l'image qui suit, même jeu arrêté)
+    if (!bulle) return;
+    mesurer(V, V.objectif, duHud.objectif, P.objectif, false, 0); mesurer(V, V.menace, menace, P.menace, false, P.menace && Number.isFinite(menace.hautHud) ? menace.hautHud - P.menace.y : 0);
+    mesurer(V, V.economie, duHud.economie, P.economie, true, 0);
+  }
+  // `droite` : le panneau est ancré à droite et grandit vers la gauche ; `bas` : de combien il est descendu sous sa place
+  function mesurer(V, o, e, p, droite, bas) {
+    const n = !e || !p || e.hidden ? 0 : e.offsetHeight, h = n > 0 ? n : 0, L = h > 0 ? e.offsetWidth : 0, l = h === 0 ? 0 : L > 0 ? L : p.l;
+    const x = h === 0 ? 0 : droite ? p.x + p.l - l : p.x, y = h === 0 ? 0 : p.y + bas;
+    if (o.x !== x || o.y !== y || o.l !== l || o.h !== h) { o.x = x; o.y = y; o.l = l; o.h = h; V.change = true; }
+  }
   const sous = (e, haut) => { const h = e.hidden ? 0 : e.offsetHeight; return Number.isFinite(h) && h > 0 ? haut + h + ECART_MENACE : 0; };
   function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
@@ -563,6 +580,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       feuilleBasse = !!m.fantome;
       placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
     }
+    mesurerPanneaux(m.bulle != null);
     if (m.fantome) {
       // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');

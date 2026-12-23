@@ -7,7 +7,8 @@
 //   LIEU=carmin SORTIE=/tmp/carmin.json node tools/conteneur.mjs tools/banc/fenetre-s1.mjs --largeur 1400 --hauteur 966 \
 //     --requete "mute&touch&banc&campagne=1&lieu=carmin&graine=1&vitesse=0&temps=tics&dpr=0.4&automate=scripte"
 // « temps=tics » (corrections de S1-1f, m6) : le temps d'affichage est celui des tics joués ; sans lui, une bulle de 10 s était
-// encore là ou non selon la vitesse du rendu. CAPTURES=dossier garde les images. Aucune durée n'est mesurée : le rendu est logiciel.
+// encore là ou non selon la vitesse du rendu. Où [Pouls] existe, chaque bulle venue avant le milieu est relevée, le panneau Pouls ouvert
+// (« bulle <id> ») : sans cela, compté en tics, le banc ne les montrait plus ensemble. CAPTURES=dossier garde les images. Aucune durée n'est mesurée : le rendu est logiciel.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,8 +66,20 @@ export default async function banc(a) {
   await a.eval('window.__v2.avancer(0.1)');
   await relever('debut');
   const but = Number(env.MILIEU) || MILIEU[LIEU], tic = () => lire('window.__v2.info().tic');
+  const cliquer = sel => a.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`);
+  const bulleVue = () => lire(`(() => { const b = document.querySelector('[data-role=bulle]'); return b && b.getClientRects().length ? b.getAttribute('data-id') : null; })()`);
+  const feuille = () => lire('window.__v2.controle().feuille?.genre ?? null'), vues = new Set();
   for (let k = 0; k < 400 && await tic() < but; k++) {
     await a.eval('window.__v2.avancer(5)');
+    // (corrections de S1-1f, m6) chaque bulle à sa venue, le panneau Pouls ouvert sous elle : une bulle dure 100 tics, un pas en fait 50
+    if (instantsFenetre(LIEU).includes('pouls')) {
+      const id = await bulleVue();
+      if (id !== null && !vues.has(id) && await feuille() === null) {
+        await cliquer('[data-role=pouls]'); await image();
+        if (await feuille() === 'pouls' && await bulleVue() === id) { vues.add(id); await relever(`bulle ${id}`); }
+        if (await feuille() === 'pouls') { await cliquer('[data-role=pouls]'); await image(); }
+      }
+    }
     // une carte ou une feuille qui met en pause (la merci d'Azur) se ferme ; une carte de fin arrête la partie
     if (await lire('window.__v2.controle().pause && window.__v2.controle().feuille !== null')) await a.key('keyDown', 'Escape', 'Escape', 27);
     if (await lire('window.__v2.campagne()?.enJeu === false')) break;
@@ -78,7 +91,6 @@ export default async function banc(a) {
   await relever('feuille');
   if (instantsFenetre(LIEU).includes('pouls')) {
     // le bouton [Pouls], puis un cran que le lieu n'a pas (jamais le cran tenu), puis un autre sous le verrou
-    const cliquer = sel => a.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`);
     const choisir = () => cliquer('[data-role=crans] button[data-parametre=cran][data-courant="0"]');
     await a.eval(`(() => { const f = () => window.__v2.controle().feuille; if (f() !== null && f().genre !== 'pouls') document.querySelector('[data-role=pouls]').click(); })()`); await image();
     if (await lire('window.__v2.controle().feuille?.genre !== "pouls"')) { await cliquer('[data-role=pouls]'); await image(); }

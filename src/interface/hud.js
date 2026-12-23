@@ -2559,11 +2559,13 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   return o;
 }
 // (S1-1d, § 3.3 point 5 et § 3.5) ce que la bulle évite tant que c'est montré : l'aperçu d'un acte, la réponse d'un geste,
-// (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle) ; une liste reprise, ses places refaites quand la disposition change
+// (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle), les panneaux du haut à leur taille vraie ; une liste reprise, ses places refaites quand la disposition change
 function zonesBulle(d, fantome, refus, ouvert, t) {
-  const z = t.zonesBulle ??= { d: null, liste: [null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
+  const z = t.zonesBulle ??= { d: null, liste: [null, null, null, null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; zoneFantome(d, z.fantome); z.refus = placeRefus(d, d.largeur); }
   z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
+  // (corrections de S1-1f, m6) l'Objectif, la Menace et l'Économie tels qu'ils sont à l'écran (d.vraies, mesurés par ecran-j2.js)
+  const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie;
   return z.liste;
 }
 const AUCUNE_PUCE = Object.freeze([]);

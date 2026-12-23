@@ -589,7 +589,8 @@ async function demarrer() {
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
     cleNeuve[12] = rencontres ? rencontres.version() : 0;   // (U1-9) une bulle qui vient ou s'en va
-    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte();
+    // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
+    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
     if (pareil) return ts;
     cle.set(cleNeuve); ligneVue = ligne;

@@ -264,7 +264,7 @@ async function releverFenetre(lieu, { graine = 1, captures = '' } = {}) {
 
 /**
  * S1-05 : à chaque lieu, aux trois tailles (1400 × 966, 823 × 707, 369 × 905) et à ses instants (instantsFenetre : début, milieu,
- * feuille ouverte, et le panneau Pouls ouvert, un cran choisi, un cran refusé), tout bouton visible a sa boîte dans la fenêtre et son
+ * feuille ouverte, et le panneau Pouls ouvert, un cran choisi, un cran refusé ; et chaque bulle à sa venue, sur ce panneau), tout bouton visible a sa boîte dans la fenêtre et son
  * texte dans sa boîte, et aucune place du HUD n'en coupe une autre. `relever(lieu)` rend
  * les relevés du banc. Rend { releves, boutons, coupes, manquements } ; `coupes` : les textes coupés, dits et non jugés.
  */
@@ -280,8 +280,10 @@ export async function verifierFenetre({ lieux = ['eveil', 'detour', 'contact', '
       for (const [a, b, largeur, hauteur] of x.chevauchements) r.manquements.push(`${ou} : ${a} / ${b} : ${largeur} × ${hauteur}`);
       for (const c of x.coupes ?? []) r.coupes.push(`${ou} : ${typeof c === 'string' ? c : JSON.stringify(c)}`);
     }
-    const attendus = 3 * instantsFenetre(lieu).length;
-    if (l.length !== attendus) r.manquements.push(`${lieu} : ${l.length} relevés, ${attendus} attendus`);
+    // (corrections de S1-1f, m6) les bulles relevées à leur venue s'ajoutent aux instants fixes ; un lieu à [Pouls] en montre une au moins
+    const attendus = 3 * instantsFenetre(lieu).length, bulles = l.filter(x => x.instant.startsWith('bulle ')).length, fixes = l.length - bulles;
+    if (fixes !== attendus) r.manquements.push(`${lieu} : ${fixes} relevés, ${attendus} attendus`);
+    if (bulles === 0 && instantsFenetre(lieu).includes('pouls')) r.manquements.push(`${lieu} : aucune bulle relevée sur le panneau Pouls ouvert`);
   }
   return r;
 }
