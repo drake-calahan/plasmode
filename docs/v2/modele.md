@@ -240,7 +240,10 @@ dirigée du joueur ne reste une pointe que si la voisine retenue est permise (`p
 | Curiosité 2 | partout |
 
 Le corps couvre donc seul un flocon qu'il touche, et n'envoie un bras ailleurs que vers un Appel ou parce que le joueur a
-choisi la Curiosité. `tests/bras.test.mjs`.
+choisi la Curiosité. Sous cette règle, une pointe refusée porte `bdir` = 8 (sans direction) : l'aperçu d'un autre cran relit alors
+sa direction et compte les cellules en quête avec la portée de ce cran (`apercus.js`). La trame dit la règle en cours au champ
+49, colonne 7 (`trame.md`). `tests/bras.test.mjs`, `tests/pousse-s1f.test.mjs`, `tests/attend-s1f.test.mjs` ; le critère du
+joueur, au contrôle et par gestes : `tests/controle-joueur-s1f.test.mjs`.
 
 **Décision J1-06b (lot 0b du jalon 1, tâche 7) : la croix est acceptée, le cap continu reste éteint.** Mesures, graines
 1 à 20 appariées, règle actuelle (cap 0) contre cap continu (cap 1) :
@@ -887,7 +890,16 @@ absent ou « max », tout ce qui précède vaut tel quel, au bit près.
 - *Usure* (donnée `usure`, des tics ; 300 aux quatre lieux) : à l'étape `intentions`, une épingle qui n'a battu ni sa plus
   petite dmin_p (`meilleureDist`) ni son plus grand nombre de cellules tenues (`meilleuresTenues`) ajoute 10 à `sansProgres`,
   sinon le remet à 0 ; à `usure`, elle est retirée, son jeton redevient libre sans verrou, et `epingleUsee` est publié. Le
-  compteur attend pendant une Poussée vers elle ; ni le soin ni la Morsure ne s'usent.
+  compteur attend pendant une Poussée vers elle, et pendant qu'une autre épingle porte « d'abord » (décision 154 g du J3 : le
+  joueur a choisi l'ordre ; le compteur de l'épingle prioritaire, lui, avance) ; le soin ne s'use pas.
+- *Usure d'une Morsure* (donnée `usureMorsure`, des tics, un multiple de 60, sous `service` « relatif » ; 300 à Premier contact
+  et à La lampe ; décision 154 e du J3) : relevée à la fin d'un pouls, à l'étape des couloirs. Un progrès est une cellule visée
+  morte au contact, ou une distance du corps à la cible plus petite que toutes les précédentes. Sans progrès depuis
+  `usureMorsure` tics, l'épingle tombe, son jeton redevient libre sans verrou au même tic, et `morsureUsee` est publié. Une
+  partie sauvée avant cette donnée se relit sans elle : ses Morsures ne s'usent pas.
+- *Déjà là* (décision 154 f du J3) : sous `pousseChoisie`, un Appel ou un remplacement du joueur dont l'épingle serait atteinte
+  à la pose (`dejaTenue`) est refusé « déjà là » (35), avant « aucun jeton » ; rien n'est posé ni retiré, aucun jeton ne bouge.
+  Un flocon tenu en partie reste appelable. Une sauvegarde d'avant garde la pose suivie de `intentionAtteinte` au même tic.
 
 **Tenir** (sprint S1, § 2.6 et § 2.7, décision 151 a et c ; lot S1-1b ; `tenir.js`, `tests/tenir-s1.test.mjs`). `appeler` et
 `remplacer` portent un champ `ordre` : absent ou « defaut », la règle d'avant, au bit près ; « tenir » (notion `tenir`,
@@ -1641,6 +1653,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
 | `epingleUsee` | org, epingle, x, y | sprint S1 : une épingle sans progrès depuis `usure` tics est retirée, son jeton libre au même tic, sans verrou (§ 3.10, le service relatif) |
+| `morsureUsee` | org, epingle, x, y | sprint S1 (décision 154 e) : une Morsure du joueur sans progrès depuis `usureMorsure` tics tombe, son jeton libre au même tic, sans verrou (§ 3.10) |
 | `rupture` | org (1), cellule, cause | sprint S1 (§ 2.16, lot S1-1c ; rupture.js) : au tic même, la mort d'une cellule du joueur sépare un morceau vivant de ses cœurs ; cause (CAUSES_RUPTURE) : 1 atrophie, 2 coupe du joueur, 3 coupe d'une rivale, 4 prélèvement, 5 Morsure, 6 mort d'un cœur (aussi au relais, sans séparation), 0 une autre mort. Lue par l'écran seul ; `delie` suit au calcul des corps |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
