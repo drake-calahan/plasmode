@@ -784,8 +784,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   `coeurAffame` { coeur, cible } au premier pas d'un épisode (la faim revenue sous 3 le finit : `cible` = −1),
   `coeurDeplace` { coeur, vers, cause : 'faim' } à chaque pas. Elle remplace le cœur affamé du prototype (`coeurMobile`,
   retiré) : un cœur ne bouge plus d'une case par seconde, mais d'un pas par pouls au plus, après trois pouls de faim.
-  **En place** (`coeurFixe`, une donnée de lieu, 0 ou 1, décision 155 c du J3 : 1 dans les quatre lieux de l'acte I, posée à
-  l'état du lieu par `lieux/charger.js` ; absente, la marche d'avant, pour les rivales, Le dédale, Carmin, les scènes d'essai et
+  **En place** (`coeurFixe`, une donnée de lieu, 0 ou 1, décision 155 c du J3 : 1 à l'Éveil, au Détour et à La lampe, posée à
+  l'état du lieu par `lieux/charger.js` ; absente, la marche d'avant, pour les rivales, Premier contact (le Scripté y perdrait
+  une victoire), Le dédale, Carmin, les scènes d'essai et
   une partie sauvée avant elle) : le cœur affamé du joueur ne fait aucun pas. Sa faim se compte comme avant ; `coeurAffame`
   se publie au pouls où elle atteint 3, avec `cible` = −1 (aucune marche). Le refuge et le relais d'un cœur mort ne changent
   pas. Mesure : `tools/sondes/coeur-fixe-s1.mjs`, `docs/v2/s1/releves/155-coeur-fixe.jsonl`.
