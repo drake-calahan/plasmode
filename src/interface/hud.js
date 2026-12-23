@@ -2442,12 +2442,15 @@ function largeurEconomie(ec, e, l) {
   return Math.max(l, w + 24 * e + 2);
 }
 // (lot S1-1d) la hauteur du panneau par ses lignes, estimée : l'addition sur deux lignes, le P, le trésor plein, les puces des nutriments
+// (lot S1-1f) « Trésor plein » et la ligne d'état vont à la ligne dans la largeur de la place (212 px moins 24 de marge et 2 de bord) :
+// à 260 px, elles élargissaient le panneau sous une bulle qui le croyait à sa place
+const LIGNE_ETAT = 186;
 function hauteurEconomie(ec, e) {
   if (!ec) return 0;
   let n = 5;
   if (ec.stockP) n++;
-  if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / 260);
-  if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / 260);
+  if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / LIGNE_ETAT);
+  if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / LIGNE_ETAT);
   return (24 + 19 * n + (ec.puces.repu ? 28 : 0) + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
 }
 // (corrections d'u1d, M1 de contre-u1d.md ; décision 127 a) le poids d'un px² de panneau fixe : plus que tout le reste
@@ -2765,8 +2768,8 @@ export const STYLE = `
 .hud .economie .pourri, .hud .stock-portrait .pourri { color: #ff9a86; margin-left: 8px; }
 .hud .stock-portrait { display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000; }
 .hud .stock-portrait[hidden] { display: none; }
-.hud .economie .plein { margin-top: 4px; max-width: calc(260px * var(--e, 1)); margin-left: auto; white-space: normal; color: #ffcf5a; font-weight: 600; }
-.hud .economie .corps { margin-top: 4px; max-width: calc(260px * var(--e, 1)); margin-left: auto; white-space: normal; color: #f1ead6; }
+.hud .economie .plein { margin-top: 4px; max-width: calc(186px * var(--e, 1)); margin-left: auto; white-space: normal; color: #ffcf5a; font-weight: 600; }
+.hud .economie .corps { margin-top: 4px; max-width: calc(186px * var(--e, 1)); margin-left: auto; white-space: normal; color: #f1ead6; }
 .hud .nutriments[data-panneau="1"] { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .hud .nutriments[data-panneau="1"] .nutriment { position: static; min-height: 48px; padding: 0 10px; }
 .hud .economie .pucesEtat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
