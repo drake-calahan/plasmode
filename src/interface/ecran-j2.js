@@ -591,7 +591,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
     const dit = m.refus ?? (refusPortrait ? m.etatCorps ?? null : null);
-    montrer(refusLigne, dit !== null);
+    // (S1-1e, vu aux captures de T1) ni l'un ni l'autre sous une carte pleine : un refus vit 90 tics, et la partie finie les arrête
+    montrer(refusLigne, dit !== null && montree === null);
     const ton = m.refus == null ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
@@ -698,7 +699,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
   // (lot P1, 122 c) la pioche aussi : une carte pleine qui s'ouvre la cache aussitôt ; à la fermeture, l'image suivante
   // la rend si le contrôle l'a encore (montree null)
-  function cacher() { for (const e of [titre, fin, acte, aide, pageCarnet, pioche]) montrer(e, false); montree = null; }
+  function cacher() { for (const e of [titre, fin, acte, aide, pageCarnet, pioche, refusLigne]) montrer(e, false); montree = null; }
   /**
    * (Lot L2-5, décision 119 c) À chaque image (principal.js) : le rang du lieu et la page du carnet (carnet.page()). Le
    * bouton se montre au lieu qui a sa page ; « page neuve » tant que la page ouverte n'est pas lue. Aucune carte, aucun
