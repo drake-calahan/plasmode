@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (le couloir d'une Morsure, deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
@@ -15,7 +15,7 @@ import { tenirAttire, tenirConvient } from './vue-ecran.js';
 export const JAMAIS = -1;
 /** (J2) La portée du segment de [Trancher] de part et d'autre de la puce, en cellules (de puce − 2·n à puce + 2·n). */
 export const DEMI_COUPE = 2;
-const PORTEE_COUPE = 10;   // COUPE.acceptation (coupe.js), en cinquièmes de cellule
+const PAS_DROITS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 function ligneDe(vue, numero) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] === numero && numero !== VIDE) return r * EP_LARGEUR;
@@ -111,15 +111,23 @@ function morsurePosee(vue) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPE_MORSURE) return true;
   return false;
 }
-// le bout (x, y) est dans le territoire du joueur, ou à PORTEE_COUPE d'une de ses cellules (à vol d'oiseau, distance du § 0 : au
-// pire elle laisse passer un bout derrière un mur, que l'aperçu refuse)
+// le bout (x, y) est dans le territoire du joueur, ou à 2 cellules d'une des siennes (COUPE.acceptation, 10), comme la commande la mesure (coupe.js,
+// chercherBorne : 5 par pas droit, 7 en diagonale) : les murs et les cellules d'une autre bloquent, et leur coin ferme la diagonale.
+// Forme d'avant : à vol d'oiseau, un bout derrière le mur de la brèche passait, et la commande le refusait. À 2 cellules, seuls un
+// pas droit, une diagonale ou deux pas droits tiennent dans la portée.
 function boutChezToi(vue, x, y) {
-  const cx = Math.round(x), cy = Math.round(y);
-  if (!(cx >= 0 && cy >= 0 && cx < vue.W && cy < vue.H)) return false;
-  if (vue.territoire[cy * vue.W + cx] === JOUEUR) return true;
-  for (let j = Math.max(0, cy - 2); j <= Math.min(vue.H - 1, cy + 2); j++) for (let i = Math.max(0, cx - 2); i <= Math.min(vue.W - 1, cx + 2); i++) {
-    const dx = Math.abs(i - cx), dy = Math.abs(j - cy);
-    if (5 * Math.max(dx, dy) + 2 * Math.min(dx, dy) <= PORTEE_COUPE && vue.proprio[j * vue.W + i] === JOUEUR) return true;
+  const cx = Math.round(x), cy = Math.round(y), W = vue.W;
+  if (!(cx >= 0 && cy >= 0 && cx < W && cy < vue.H)) return false;
+  if (vue.territoire[cy * W + cx] === JOUEUR || vue.proprio[cy * W + cx] === JOUEUR) return true;
+  const en = (i, j) => (i >= 0 && j >= 0 && i < W && j < vue.H ? vue.proprio[j * W + i] : PROPRIO_MUR);
+  const passe = q => q === PROPRIO_LIBRE || q === JOUEUR;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    if (i === 0 && j === 0) continue;
+    const q = en(cx + i, cy + j);
+    if (i !== 0 && j !== 0) { if (q === JOUEUR && passe(en(cx + i, cy)) && passe(en(cx, cy + j))) return true; continue; }
+    if (q === JOUEUR) return true;
+    if (q !== PROPRIO_LIBRE) continue;
+    for (const [a, b] of PAS_DROITS) if (en(cx + i + a, cy + j + b) === JOUEUR) return true;
   }
   return false;
 }
