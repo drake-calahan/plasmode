@@ -2,7 +2,9 @@
 // docs/v2/s1/lot-s1-1f.md), versées au dépôt par les décisions 78 (f) et 86 (j), sur le modèle de mutations-s1d.mjs : A,
 // pousser seul (a, c à la trame) ; C, la ligne d'état et les crans (c) ; D, l'épingle (d) ; E, la Morsure qui s'use (e) ; F, « déjà
 // là » et la feuille d'Azur (f) ; G, « d'abord » suspend l'usure (g) ; J, les jetons (i) ; N, les deux mineurs (n) ; S, les Scriptés (m).
-// Z1 et Z12 sont celles de docs/v2/s1/contre-s1-1d-b.md, qui survivaient au lot S1-1d.
+// Z1 et Z12 sont celles de docs/v2/s1/contre-s1-1d-b.md, qui survivaient au lot S1-1d. Corrections après la contre-épreuve
+// (docs/v2/s1/contre-s1-1f.md) : A7, E8 et E9 sont ses mutations K6b, K8 et K11, qui survivaient (m5) ; F6 et F7, [Appel] près
+// d'Azur (m2) ; G3 et G4, « d'abord » et la Morsure (D1) ; B1 à B3, la bulle et le banc de la fenêtre (m6).
 //
 // Usage : node tools/sondes/mutations-s1f.mjs <copie> [--json] [--seules=A1,E1,…]
 //         node tools/sondes/mutations-s1f.mjs <dépôt> --verifier [--json]
@@ -16,7 +18,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const PO = 'src/logique/pointes.js', IN = 'src/logique/intention.js', CM = 'src/logique/commandes.js', TA = 'src/logique/trame.js', AP = 'src/logique/apercus.js', KO = 'src/logique/contact.js', LI = 'src/logique/lieux/charger.js';
 const CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', LE = 'src/interface/lentilles.js', SE = 'src/interface/selection.js', TR = 'src/interface/textes/ressenti.js';
-const PC = 'src/interface/automates/politique-contact.js', PD = 'src/interface/automates/politique-detour.js';
+const PG = 'src/jeu/page.js', PC = 'src/interface/automates/politique-contact.js', PD = 'src/interface/automates/politique-detour.js';
 const essai = (motif, fichier) => [`--test-name-pattern=${motif}`, fichier];
 const bras = ['tests/bras.test.mjs'], pousse = ['tests/pousse-s1f.test.mjs'], attend = ['tests/attend-s1f.test.mjs'], obeit = ['tests/obeit-s1f.test.mjs'], ecran = ['tests/ecran-s1f.test.mjs'], joueur = ['tests/controle-joueur-s1f.test.mjs'];
 const MUTATIONS = [
@@ -27,6 +29,10 @@ const MUTATIONS = [
   ['A4', 'le contrôle au repos : une pointe sans attrait passe partout', PO, "  if (!choisitSaPousse(monde, org)) return 2;\n", '  return 2;\n', joueur],
   ['A5', 'la trame dit la règle à l\'envers', TA, '3 - porteeSeule(monde, org) : 0;', '1 + porteeSeule(monde, org) : 0;', attend],
   ['A6', 'l\'aperçu compte chaque cran avec la portée du cran en cours', AP, 'blocsCran(monde, org, 12, 2)', 'blocsCran(monde, org, 12, org.etat.curiosite)', attend],
+  ['A7', 'une pointe sans direction garde l\'ancienne (K6b)', PO, "if ((best < -1e8) | (egal === 1)) { front[i] = 0; bdir[i] = choisie === 1 ? 8 : bdir[i]; continue; }", "if ((best < -1e8) | (egal === 1)) { front[i] = 0; continue; }", pousse],
+  ['B1', 'la bulle ne compte pas ce qui est ouvert en bas', HU, 'z.liste[2] = ouvert;', '', ecran],
+  ['B2', 'aucune place cherchée quand toutes celles autour du point coupent un panneau', HU, '  if (pire >= POIDS_PANNEAU) {', '  if (false) {', ecran],
+  ['B3', 'au banc de la fenêtre, le temps des images compte encore', PG, 'if (!enTics) temps += rdt;', 'temps += rdt;', ['tests/fenetre-s1.test.mjs']],
   ['C1', 'la ligne d\'état montrée pendant un Appel', HU, "&& vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE", '&& false', ecran],
   ['C2', 'la ligne d\'état montrée pendant un Appel qui attend son tic', HU, "if (attendus[k].genre === 'appel') return 0;", '', ecran],
   ['C3', 'la ligne d\'état écrite avec un refus', HU, 'const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;', 'const corps = etatCorps(vue, e.attendus);', ecran],
@@ -38,20 +44,26 @@ const MUTATIONS = [
   ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();', 'ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
   ['D2', 'l\'Appel en attente en disque sur sa cible', LE, "else if (a.genre === 'appel') goutteEpingle(x, bas);", "else if (a.genre === 'appel') ctx.arc(x, bas, 9, 0, 2 * Math.PI);", ecran],
   ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'if (tete <= RAYON_TETE)', 'if (false)', ecran],
-  ['E1', 'une Morsure sans effet ne s\'use pas', IN, 'return monde.tic - t.vu >= usure;', 'return false;', obeit],
+  ['E1', 'une Morsure sans effet ne s\'use pas', IN, 'return monde.tic - t.vu >= usure && !suspendue(org, t.n);', 'return false;', obeit],
   ['E2', 'une cellule visée morte ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.proche >= 0 && best < t.proche', obeit],
   ['E3', 'un pas du bras ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.morte === 1', obeit],
   ['E4', 'le jeton d\'une Morsure usée reste pris', IN, "jeton.etat = LIBRE; jeton.fin = -1; c.cause = 0; c.fin = -1;", "c.cause = 0; c.fin = -1;", obeit],
   ['E5', 'la Morsure usée sans ligne de carnet', RE, '(type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee)', '(type === EVENEMENTS.epingleUsee)', ecran],
   ['E6', 'la Morsure usée dite comme un Appel', RE, 'type === EVENEMENTS.morsureUsee ? ligneMorsureUsee : ligneUsure', 'ligneUsure', ecran],
   ['E7', 'la trame tait le temps d\'une Morsure', TA, 'if (usureM > 0 && type === TYPE_MORSURE', 'if (false && type === TYPE_MORSURE', essai('154 e', 'tests/trame-s1.test.mjs')],
+  ['E8', 'une Morsure sans chemin ne s\'use jamais (K8)', IN, "  if (morsureEstUsee(monde, org, t, best)) return true;\n  if (co < 0 || best >= LOIN) return false;\n", "  if (co < 0 || best >= LOIN) return false;\n  if (morsureEstUsee(monde, org, t, best)) return true;\n", obeit],
+  ['E9', 'la Morsure d\'une rivale reçoit les compteurs (K11)', IN, 'usureMorsure !== undefined && org.id === 1', 'usureMorsure !== undefined', obeit],
   ['F1', 'un Appel sur son corps se pose et s\'éteint', CM, "monde.etatJ2.lieu.pousseChoisie === 1 && dejaTenue(", 'false && dejaTenue(', obeit],
   ['F2', 'un remplacement sur son corps rend l\'épingle', CM, "if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }\n  remplacerEpingle(", 'remplacerEpingle(', obeit],
   ['F3', 'un flocon tenu en partie se refuse', IN, 'return g !== 0 ? tenuesDe(monde, org, g) >= seuilTenue(monde, g) :', 'return g !== 0 ? tenuesDe(monde, org, g) > 0 :', obeit],
-  ['F4', '[Appel] offert sur une cellule d\'Azur', HU, " && vue.proprio[feuille.sol.y * vue.W + feuille.sol.x] === PROPRIO_LIBRE) decisions", ') decisions', ecran],
-  ['F5', 'la feuille d\'Azur sans [Appel]', CT, "if (c.genre === 'rivale') feuille.sol = { x, y };", '', ecran],
-  ['G1', '« d\'abord » ne suspend pas l\'usure des autres', IN, '|| (dabord !== 0 && dabord !== t.n) ? 0 : 10', '? 0 : 10', essai('154 g', 'tests/obeit-s1f.test.mjs')],
-  ['G2', '« d\'abord » suspend aussi la sienne', IN, '(dabord !== 0 && dabord !== t.n)', '(dabord !== 0)', essai('154 g', 'tests/obeit-s1f.test.mjs')],
+  ['F4', '[Appel] offert sur une cellule d\'Azur', HU, " && vue.proprio[s.y * vue.W + s.x] === PROPRIO_LIBRE;", ';', ecran],
+  ['F5', 'la feuille d\'Azur sans [Appel]', CT, 'if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche;', '', ecran],
+  ['F6', '[Appel] près d\'Azur part toujours « étendue », à la cellule touchée', CT, 'appel(s.cible);', "appel({ x: s.x, y: s.y, typeAppel: 'etendue' });", ecran],
+  ['F7', 'les feuilles d\'une structure et d\'une épingle d\'Azur sans [Appel]', SE, "return genre === 'rivale' || genre === 'structureAutre' || genre === 'epingleRivale';", "return genre === 'rivale';", ecran],
+  ['G1', '« d\'abord » ne suspend pas l\'usure des autres', IN, '|| suspendue(org, t.n) ? 0 : 10', '? 0 : 10', essai('154 g', 'tests/obeit-s1f.test.mjs')],
+  ['G2', '« d\'abord » suspend aussi la sienne', IN, 'return dabord !== 0 && dabord !== n;', 'return dabord !== 0;', essai('154 g', 'tests/obeit-s1f.test.mjs')],
+  ['G3', '« d\'abord » ne suspend pas l\'usure d\'une Morsure', IN, '  suspendreMorsures(monde);\n', '', essai('154 g', 'tests/obeit-s1f.test.mjs')],
+  ['G4', 'une Morsure au compteur déjà plein tombe sous « d\'abord »', IN, ' && !suspendue(org, t.n);', ';', essai('154 g', 'tests/obeit-s1f.test.mjs')],
   ['N1', 'la Morsure due abandonnée accuse le joueur', TR, "Morsure annulée : autre chose s\\'est ouvert.", "Morsure annulée : tu as ouvert autre chose.", ecran],
   ['Z1', 'les verrous lus après les réglages (contre-s1-1d-b.md)', CT, '    verrousDuTic(v);\n    refusDuTic(v);\n    reglagesDuTic(v);\n', '    refusDuTic(v);\n    reglagesDuTic(v);\n    verrousDuTic(v);\n', ecran],
   ['Z12', 'le cran tenu, recliqué, ne verrouille rien à l\'écran (contre-s1-1d-b.md)', CT, ' || (reglages !== null && reglages[p] !== undefined && pres(x, reglages[p]))) verrous[p] = fin;', ') verrous[p] = fin;', ecran],
