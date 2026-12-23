@@ -66,6 +66,16 @@ test('154 c : la ligne tient dans la place des états — le panneau Économie a
   }
 });
 
+test('154 c : à l\'Éveil en portrait, où la page ne pose que la place des refus (placerRefus), la ligne d\'état s\'y montre aussi', () => {
+  const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const refus = e => { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === 'refus') return c; const q = refus(c); if (q) return q; } return null; };
+  for (const [l, h, vu] of [[369, 905, true], [1400, 966, false]]) {
+    ecran.placerRefus(disposition(l, h, { u1: true }), l);
+    ecran.image(modele(seul(3), {}, [l, h]), lire(seul(3)), cam(l, h));
+    assert.equal(refus(document.body).hidden, !vu, `${l}×${h}`);
+  }
+});
+
 test('154 c : le panneau Économie passe à la ligne : « Trésor plein » et la ligne d\'état n\'en débordent pas (vu sur la capture à 1 400 px : la phrase s\'arrêtait à « Touche un »)', () => {
   const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8');
   for (const c of ['plein', 'corps']) assert.match(css, new RegExp(`\\.hud \\.economie \\.${c} \\{[^}]*max-width[^}]*white-space: normal`), c);
