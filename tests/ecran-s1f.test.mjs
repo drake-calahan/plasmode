@@ -12,7 +12,7 @@ import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerHud, modeleHud, disposition, panneauPouls, placeBulle } from '../src/interface/hud.js';
+import { creerHud, modeleHud, disposition, panneauPouls, placeBulle, carteDe } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { TEXTES_BULLES } from '../src/interface/rencontres.js';
@@ -285,4 +285,25 @@ test('S1-05 : la bulle de première rencontre ne coupe ni le panneau Pouls ouver
   }
   assert.ok(vues > 2000 && hautes > 400, `${vues}, ${hautes}`);
   assert.deepEqual(fautes.slice(0, 6), [], `${fautes.length} sur ${vues}`);
+});
+
+test('160 (i) : la carte d\'un flocon dit qui le tient — toi, Azur, ou les deux — et ne montre jamais une distance qui n\'existe pas', () => {
+  const flocon = (tenu, etrangers, corps = CORPS) => {
+    const v = lire({ corps, etrangers, gisements: [{ numero: 4, x: 78, y: 60, reste: 9, resteInitial: 100, debit: 6, tenu, rayon: 3 }] }), c = cam(), d = disposition(1400, 966, { j2: true, u1: true });
+    const p = versEcran(c, 78.5, 60.5), lecture = { x: Math.floor(p.x), y: Math.floor(p.y), doigt: false };
+    const sans = carteDe(v, lecture, c, d).lignes, entree = { vue: v, etat: { lecture }, camera: c, disposition: d, notions: NOTIONS };
+    assert.deepEqual([...modeleHud(entree, {}).lecture.lignes], sans, 'carteDans = carteDe');
+    for (const t of sans) { assert.deepEqual(relever(t), [], t); assert.doesNotMatch(t, /Infinity|NaN/); }
+    return sans;
+  };
+  const pres = [...CORPS, ...segment(67, 52, 78, 58)];
+  // Azur dans le disque : son nom ; le centre sous elle, aucune distance
+  const a = flocon(0, AZUR); assert.match(a[0], /^Flocon \S+, tenu par Azur : 9 S restent$/); assert.equal(a.at(-1), 'Aucun chemin libre n\'y mène depuis ton corps.');
+  assert.match(flocon(1, AZUR, pres)[0], /^Flocon \S+, tenu par toi et Azur : 9 S restent$/);
+  // Azur ailleurs : les lignes d'avant
+  const loin = segment(72, 70, 84, 70).map(([x, y]) => [x, y, 2]);
+  const l = flocon(0, loin); assert.match(l[0], /^Flocon \S+, pas tenu : 9 S restent$/); assert.match(l.at(-1), /^Ta cellule la plus proche est à \d+(,\d)? cellules\.$/);
+  assert.match(flocon(1, loin, pres)[0], /^Flocon \S+, tenu : 9 S restent$/);
+  // au bord : une cellule d'Azur à 3 cases tient, à 4 non (la règle du disque de rayon 3)
+  assert.match(flocon(0, [[81, 60, 2]])[0], /tenu par Azur/); assert.match(flocon(0, [[82, 60, 2]])[0], /pas tenu/);
 });
