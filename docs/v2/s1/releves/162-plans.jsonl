@@ -1,0 +1,105 @@
+{"plan":"attendre","graine":1,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":2,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":3,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":4,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":5,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":6,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":7,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":8,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":9,"etat":"gagne","cause":"objectif","tic":5940,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":10,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":11,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":12,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":13,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":14,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":15,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":16,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":17,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":18,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":19,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre","graine":20,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":2,"coupes":1,"siennes":0,"refus":{}}
+{"resume":true,"plan":"attendre","parties":20,"gagnees":1}
+{"plan":"attendre3","graine":1,"etat":"gagne","cause":"objectif","tic":2580,"ordres":4,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":2,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":3,"etat":"perdu","cause":"plusDeCellule","tic":5932,"ordres":3,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":4,"etat":"gagne","cause":"objectif","tic":5760,"ordres":4,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":5,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":4,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":6,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":3,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":7,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":8,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":9,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":10,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":11,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":12,"etat":"perdu","cause":"plusDeCoeur","tic":4293,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":13,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":3,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":14,"etat":"gagne","cause":"objectif","tic":2580,"ordres":4,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":15,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":16,"etat":"gagne","cause":"objectif","tic":3420,"ordres":4,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":17,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":18,"etat":"perdu","cause":"plusDeCoeur","tic":5683,"ordres":3,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":19,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":3,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"attendre3","graine":20,"etat":"perdu","cause":"plusDeCoeur","tic":4102,"ordres":3,"coupes":2,"siennes":0,"refus":{}}
+{"resume":true,"plan":"attendre3","parties":20,"gagnees":4}
+{"plan":"assaut","graine":1,"etat":"gagne","cause":"objectif","tic":2520,"ordres":10,"coupes":2,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":2,"etat":"gagne","cause":"objectif","tic":3720,"ordres":17,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":3,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":22,"coupes":3,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":4,"etat":"gagne","cause":"objectif","tic":4020,"ordres":19,"coupes":3,"siennes":0,"refus":{"appeler : déjà là":1}}
+{"plan":"assaut","graine":5,"etat":"gagne","cause":"objectif","tic":2340,"ordres":11,"coupes":2,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":6,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":31,"coupes":2,"siennes":0,"refus":{"appeler : déjà là":5}}
+{"plan":"assaut","graine":7,"etat":"gagne","cause":"objectif","tic":2340,"ordres":9,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":8,"etat":"gagne","cause":"objectif","tic":3540,"ordres":15,"coupes":6,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":9,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":24,"coupes":2,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":10,"etat":"gagne","cause":"objectif","tic":2880,"ordres":12,"coupes":2,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":11,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":32,"coupes":0,"siennes":0,"refus":{"appeler : déjà là":2}}
+{"plan":"assaut","graine":12,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":30,"coupes":0,"siennes":0,"refus":{"appeler : déjà là":3}}
+{"plan":"assaut","graine":13,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":31,"coupes":7,"siennes":0,"refus":{"appeler : déjà là":4}}
+{"plan":"assaut","graine":14,"etat":"gagne","cause":"objectif","tic":3600,"ordres":15,"coupes":2,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":15,"etat":"gagne","cause":"objectif","tic":3420,"ordres":17,"coupes":0,"siennes":0,"refus":{"appeler : déjà là":1}}
+{"plan":"assaut","graine":16,"etat":"gagne","cause":"objectif","tic":3120,"ordres":12,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":17,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":24,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":18,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":23,"coupes":4,"siennes":0,"refus":{}}
+{"plan":"assaut","graine":19,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":31,"coupes":0,"siennes":0,"refus":{"appeler : déjà là":6}}
+{"plan":"assaut","graine":20,"etat":"gagne","cause":"objectif","tic":3900,"ordres":16,"coupes":3,"siennes":0,"refus":{"appeler : déjà là":1}}
+{"resume":true,"plan":"assaut","parties":20,"gagnees":11}
+{"plan":"vivres","graine":1,"etat":"gagne","cause":"objectif","tic":3000,"ordres":9,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":2,"etat":"gagne","cause":"objectif","tic":2580,"ordres":8,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":3,"etat":"gagne","cause":"objectif","tic":2940,"ordres":9,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":4,"etat":"gagne","cause":"objectif","tic":3060,"ordres":8,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":5,"etat":"gagne","cause":"objectif","tic":3060,"ordres":11,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":6,"etat":"gagne","cause":"objectif","tic":2820,"ordres":9,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":7,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":15,"coupes":8,"siennes":0,"refus":{"appeler : déjà là":1}}
+{"plan":"vivres","graine":8,"etat":"gagne","cause":"objectif","tic":3840,"ordres":7,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":9,"etat":"gagne","cause":"objectif","tic":3960,"ordres":11,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":10,"etat":"gagne","cause":"objectif","tic":4740,"ordres":14,"coupes":4,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":11,"etat":"gagne","cause":"objectif","tic":1980,"ordres":7,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":12,"etat":"gagne","cause":"objectif","tic":3660,"ordres":11,"coupes":0,"siennes":0,"refus":{"appeler : déjà là":1}}
+{"plan":"vivres","graine":13,"etat":"gagne","cause":"objectif","tic":4740,"ordres":15,"coupes":7,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":14,"etat":"gagne","cause":"objectif","tic":3060,"ordres":7,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":15,"etat":"gagne","cause":"objectif","tic":2760,"ordres":9,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":16,"etat":"gagne","cause":"objectif","tic":2820,"ordres":7,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":17,"etat":"gagne","cause":"objectif","tic":4500,"ordres":8,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":18,"etat":"gagne","cause":"objectif","tic":2760,"ordres":7,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":19,"etat":"gagne","cause":"objectif","tic":3180,"ordres":11,"coupes":3,"siennes":0,"refus":{}}
+{"plan":"vivres","graine":20,"etat":"gagne","cause":"objectif","tic":3540,"ordres":11,"coupes":1,"siennes":0,"refus":{}}
+{"resume":true,"plan":"vivres","parties":20,"gagnees":19}
+{"plan":"trancher","graine":1,"etat":"gagne","cause":"objectif","tic":2640,"ordres":5,"coupes":1,"siennes":0,"refus":{"appeler : déjà là":1}}
+{"plan":"trancher","graine":2,"etat":"gagne","cause":"objectif","tic":3180,"ordres":10,"coupes":0,"siennes":1,"refus":{}}
+{"plan":"trancher","graine":3,"etat":"gagne","cause":"objectif","tic":2880,"ordres":6,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"trancher","graine":4,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":4,"coupes":1,"siennes":0,"refus":{}}
+{"plan":"trancher","graine":5,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":11,"coupes":2,"siennes":0,"refus":{}}
+{"plan":"trancher","graine":6,"etat":"gagne","cause":"objectif","tic":5460,"ordres":11,"coupes":0,"siennes":1,"refus":{"appeler : déjà là":1}}
+{"plan":"trancher","graine":7,"etat":"gagne","cause":"objectif","tic":3060,"ordres":7,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"trancher","graine":8,"etat":"gagne","cause":"objectif","tic":3540,"ordres":10,"coupes":4,"siennes":2,"refus":{}}
+{"plan":"trancher","graine":9,"etat":"gagne","cause":"objectif","tic":2640,"ordres":7,"coupes":2,"siennes":0,"refus":{}}
+{"plan":"trancher","graine":10,"etat":"gagne","cause":"objectif","tic":3000,"ordres":10,"coupes":4,"siennes":1,"refus":{}}
+{"plan":"trancher","graine":11,"etat":"gagne","cause":"objectif","tic":5160,"ordres":8,"coupes":3,"siennes":1,"refus":{}}
+{"plan":"trancher","graine":12,"etat":"gagne","cause":"objectif","tic":4140,"ordres":17,"coupes":1,"siennes":4,"refus":{"couper : cœur":2}}
+{"plan":"trancher","graine":13,"etat":"gagne","cause":"objectif","tic":2280,"ordres":7,"coupes":1,"siennes":3,"refus":{}}
+{"plan":"trancher","graine":14,"etat":"gagne","cause":"objectif","tic":2940,"ordres":9,"coupes":0,"siennes":0,"refus":{}}
+{"plan":"trancher","graine":15,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":10,"coupes":0,"siennes":0,"refus":{"appeler : déjà là":3}}
+{"plan":"trancher","graine":16,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":12,"coupes":0,"siennes":2,"refus":{"appeler : déjà là":1}}
+{"plan":"trancher","graine":17,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":14,"coupes":0,"siennes":0,"refus":{"appeler : déjà là":2}}
+{"plan":"trancher","graine":18,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":12,"coupes":1,"siennes":0,"refus":{"appeler : déjà là":1}}
+{"plan":"trancher","graine":19,"etat":"gagne","cause":"objectif","tic":2760,"ordres":10,"coupes":0,"siennes":2,"refus":{"appeler : déjà là":2}}
+{"plan":"trancher","graine":20,"etat":"perdu","cause":"finDatee","tic":5999,"ordres":8,"coupes":2,"siennes":3,"refus":{"appeler : déjà là":1,"couper : cœur":1}}
+{"resume":true,"plan":"trancher","parties":20,"gagnees":13}

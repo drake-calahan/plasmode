@@ -54,9 +54,10 @@ import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, 
   titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_TENIR, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
-import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
-  SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
-import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
+import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
+  SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
+import { apercuAffame } from './nourrice.js';
+import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
@@ -1002,7 +1003,9 @@ function panneauDans(vue, id, p) {
     // (champ 23) ; sans le champ, les voies sans leurs nombres
     if (id === OBJECTIFS.rivale) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
-      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0);
+      // (décision 162 e) ce qui reste à manger à son cœur, et sa faim (champ 51)
+      const M = vue.vivres, mange = M !== undefined && M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1;
+      const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, mange >= 0 && M[VI_FAIM] === 1);
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
       // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait
@@ -1330,7 +1333,10 @@ export function texteFantome(vue, c) {
   const meurent = new Map(), Q = vue.proprio;
   for (let i = 0; i < vue.N; i++) if ((vue.fantome[i] & 1) === 1 && Q[i] !== PROPRIO_MUR && Q[i] > 0) meurent.set(Q[i], (meurent.get(Q[i]) ?? 0) + 1);
   const morts = [...meurent].sort((a, b) => a[0] - b[0]).map(([org, n]) => ({ n, nom: org === JOUEUR ? null : nomSouche(soucheDe(vue, org)) }));
-  const suite = consequencesFantome({ morts, total: Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
+  // (décision 162 e) la coupe qui laisse le cœur d'Azur sans rien à manger le dit, avant le compte des morts
+  const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
+  const autres = consequencesFantome({ morts, total: Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
+  const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   const termes = additionNommee({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] }).replace('\n', ' · ');
   return `${tete}${termes}${suite ? `\n${suite}` : ''}`;
 }

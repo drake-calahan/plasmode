@@ -1,10 +1,10 @@
 // PLASMODE v2 — les textes du ressenti (sprint S1, lot S1-1d ; docs/v2/s1/SPEC.md § 3.2 à § 3.4 ; décisions 152 et 153 d, e).
 // Chaque texte dit ce qui s'est passé, pourquoi, et comment réparer (audit A2 ; design:ux-copy), sans mot du code
 // (critère S1-07). Données et fonctions pures ; aucun accès au navigateur. Voix : l'instinct (tu).
-import { RAISONS, COMMANDES } from '../lecteur-trame.js';
+import { RAISONS, COMMANDES, GENRES_INTENTION } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
-import { nomSouche, CRAN_EN_COURS } from './acte1.js';
+import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -172,10 +172,14 @@ export const tombe = (n, soi) => `${soi ? 'ta cellule ' : ''}tombe dans ${n} pou
 /**
  * (décision 155 e) L'étiquette d'un combat : `mordues` cellules y perdent, dont `miennes` au joueur, la première dans `n` pouls (à lui :
  * `soi`). « 5 cellules mordues, dont 2 à toi, la première tombe dans 1 pouls » ; une cellule seule garde le texte de tombe().
+ * (décision 162 g) Sans Morsure posée près d'elles (`morsure`), elles s'usent au contact : « mordues » disait un geste que personne n'avait fait.
  */
-export const combat = (n, soi, mordues, miennes) => (mordues < 2 ? tombe(n, soi) : `${mordues} cellules mordues${miennes === mordues ? ', toutes à toi' : miennes > 0 ? `, dont ${miennes} à toi` : ''}, la première tombe dans ${n} pouls`);
+export const combat = (n, soi, mordues, miennes, morsure = true) => (mordues < 2 ? tombe(n, soi) : `${mordues} cellules ${morsure ? 'mordues' : 'usées au contact'}${miennes === mordues ? ', toutes à toi' : miennes > 0 ? `, dont ${miennes} à toi` : ''}, la première tombe dans ${n} pouls`);
 /** La même, à l'étroit : « 5 mordues, la première dans 1 pouls » ; null pour une cellule seule. */
-export const combatCourt = (n, mordues) => (mordues < 2 ? null : `${mordues} mordues, la première dans ${n} pouls`);
+export const combatCourt = (n, mordues, morsure = true) => (mordues < 2 ? null : `${mordues} ${morsure ? 'mordues' : 'usées'}, la première dans ${n} pouls`);
+/** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
+export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);
+const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_INTENTION.poussee]: 'Poussée', [GENRES_INTENTION.coupeEtrangere]: 'Coupe' });
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */
 export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
 

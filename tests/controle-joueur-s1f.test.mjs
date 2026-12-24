@@ -64,7 +64,9 @@ test('154 i : à Premier contact, sans aucun geste pendant toute la partie, aucu
   }
 });
 
-for (const [a, z] of [[1, 5], [6, 10], [11, 15], [16, 20]]) test(`154 i : vingt suites de gestes au hasard, graines ${a} à ${z} — jamais un jeton pris ou immobilisé par une Morsure sans épingle vivante, et sans Appel actif rien ne naît hors d'un flocon`, () => {
+// (refondu à la décision 162 : Azur quitte son flocon, et le hasard des graines 16 à 23 ne la croise plus assez pour la mordre ; la dernière
+// file va jusqu'à la graine 24, qui mord. Forme d'avant : vingt suites, [16, 20])
+for (const [a, z] of [[1, 5], [6, 10], [11, 15], [16, 24]]) test(`154 i : vingt-quatre suites de gestes au hasard, graines ${a} à ${z} — jamais un jeton pris ou immobilisé par une Morsure sans épingle vivante, et sans Appel actif rien ne naît hors d'un flocon`, () => {
   const total = {}; let seuls = 0, immobilises = 0;
   for (let graine = a; graine <= z; graine++) {
     const alea = creerAlea(154000 + graine), r = releveSeul(), un = l => l[alea.entier(l.length)];

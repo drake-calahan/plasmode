@@ -18,7 +18,10 @@ import { lireLieu } from './aides/s1.mjs';
 
 const P = creerPartie(lireLieu('contact'), { graine: 1 }); avancerPartie(P, 60);
 const T = prendreTrame(P), VUE = creerLecteur().lire(T.buffer.slice(0)); rendreTrame(P, T.buffer);
-const POUR_GAGNER = 'Pour gagner : prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.';
+// (refondu à la décision 162 g ; formes d'avant : « Pour gagner : prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules. »,
+// et « Azur a toujours gardé un flocon. » pour une Azur jamais privée : la carte compte maintenant les flocons qui l'ont nourrie, champ 51)
+const POUR_GAGNER = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
+const JAMAIS = 'Azur a mangé jusqu\'au bout, sur un seul flocon.';
 /** Une trame : Azur (organisme 2) vue, son compte de pas `k`, assiégée ou non, et les événements du tic. */
 function trame({ k = 0, siege = true, reste = 40, ev = [], pas = MERCI.pas }) {
   const v = {}; for (const [c, x] of Object.entries(VUE)) v[c] = ArrayBuffer.isView(x) ? x.slice() : x;
@@ -53,7 +56,7 @@ test('159 (b) : dévoré par Azur, la carte le dit, avec la durée de la règle 
 
 test('159 (b) : le temps écoulé, la carte dit jusqu\'où tu es allé : jamais, k s sur 6 par le siège ou par la pression', () => {
   const l = trames => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.equal(c.lignes.length, 2); assert.equal(c.lignes[1], POUR_GAGNER); return c.lignes[0]; };
-  assert.equal(l([{ k: 0, siege: false }, { k: 0, siege: false }]), 'Azur a toujours gardé un flocon.');
+  assert.equal(l([{ k: 0, siege: false }, { k: 0, siege: false }]), JAMAIS);
   assert.equal(l([{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 0, siege: false }, { k: 2 }]), 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'la plus longue suite, pas la dernière');
   assert.equal(l([{ k: 1, siege: false }, { k: 2, siege: false }, { k: 0, siege: false }]), 'Tu as pressé le cœur d\'Azur 2 s : il en faut 6 de suite.');
   assert.match(l([{ k: 4, pas: 8 }]), /il en faut 8 de suite/, 'le nombre vient de la règle');
@@ -65,7 +68,7 @@ test('159 (b) : Azur a été à ta merci, puis ne l\'a plus été : son cœur mo
   assert.equal(l([merci, { k: 0, ev: [['merciLeve', 0, 2]] }]), 'Azur a été à ta merci, mais tu n\'as pas choisi à temps.');
   assert.equal(l([merci, { k: 6 }]), 'Azur a été à ta merci, mais tu n\'as pas choisi à temps.', 'encore à merci quand le temps s\'écoule');
   // la merci d'Azur sur ton cœur, levée, n'est pas celle-là
-  assert.equal(l([{ k: 0, siege: false, ev: [['merciLeve', 0, F.JOUEUR]] }]), 'Azur a toujours gardé un flocon.');
+  assert.equal(l([{ k: 0, siege: false, ev: [['merciLeve', 0, F.JOUEUR]] }]), JAMAIS);
 });
 
 test('160 (j) : la carte de victoire dit pourquoi Azur était à merci — sans flocon, ou son cœur pressé — puis ton choix ; sans plus une cellule, la ligne d\'avant', () => {
