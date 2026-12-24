@@ -15,7 +15,8 @@
 //   Le détour : l'Appel du tic 0 vers la tache riche (F3, derrière la roche) devient une Route jusqu'à elle, par l'est (F2, puis le
 //     coin de la roche) ou par l'ouest (F1, où va déjà son premier Appel, puis l'autre coin) ;
 //   La lampe : l'Appel de l'étape 4 (à la première annonce d'une lampe ; politique-lampe.js), devant la vis, devient une Route au même
-//     point par F2 (« est ») ; si le Scripté n'a plus de jeton (il y remplace une épingle), il la lève et la Route part au jeton rendu ;
+//     point par F2 (« est »), ou fait le tour du disque annoncé par F2 et finit derrière lui (« tour », ajoutée après la lecture de
+//     « est », dont le bras arrive au bord du disque avant la lampe et brûle : rapport, § 3.2) ; si le Scripté n'a plus de jeton (il y remplace une épingle), il la lève et la Route part au jeton rendu ;
 //   Le dédale : l'option `route` de son Scripté, une Route de 4 jalons au tic 0 (politique-dedale.js).
 // Tant que la Route court, les Appels du Scripté à DOUBLON cellules de son dernier jalon ne se soumettent pas : son jeton y va déjà.
 // Une ligne par partie : score (§ 2.1 du cahier du J2, la métrique du lieu : 1 + part du temps restant à la victoire, sinon
@@ -55,7 +56,7 @@ import { scoreLieu } from '../arene-j2.mjs';
 /** Les options de la fourche par lieu : « sans », et les jalons d'une Route (null au dernier : la cible de l'Appel qu'elle remplace). */
 export const OPTIONS = Object.freeze({
   detour: { sans: null, est: [[80, 38], [68, 64], null], ouest: [[37, 32], [45, 64], null] },
-  lampe: { sans: null, est: [[74, 62], null] },
+  lampe: { sans: null, est: [[74, 62], null], tour: [[74, 62], [68, 80], [57, 87]] },
   dedale: { sans: null, route: 'politique' },
 });
 /** Le gisement du but de chaque lieu (numéro du lieu). */
