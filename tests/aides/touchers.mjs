@@ -5,7 +5,7 @@
 import { creerControle, LOUPE_FACTEUR } from '../../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/interface/camera.js';
 import { selectionner, memeCible, enScene, PORTEE_STRUCTURE } from '../../src/interface/selection.js';
-import { gisementDe, tacheDe } from '../../src/interface/vue-ecran.js';
+import { gisementDe, tacheDe, jetonsVus } from '../../src/interface/vue-ecran.js';
 import {
   VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
   GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_LARGEUR, TA_LIGNES,
@@ -87,7 +87,8 @@ export function cameraTouchers({ largeur = 823, hauteur = 707, W = 104, H = 104,
  * Un toucher bruité sur une cible, au palier × 1, joué par un contrôle neuf sur la vue : le doigt se pose au point de la
  * cible décalé de (bx, by) px et se lève 100 ms plus tard ; si la loupe s'ouvre, il touche dans la loupe le point où elle
  * montre la cible, décalé de (lx, ly) px. Rend `{ ouvre, atteint, loupe }` : ouvre, la cible voulue est ouverte (sa
- * feuille, ou l'Appel sur le flocon ou la tache, la question comprise quand aucun jeton n'est libre) ; atteint, elle l'est,
+ * feuille, ou l'Appel sur le flocon ou la tache, la question comprise quand aucun jeton n'est libre ; sur un
+ * flocon déjà appelé, la feuille de ton épingle ou « un Appel part déjà », décision 157 b) ; atteint, elle l'est,
  * ou une puce de la feuille ouverte la nomme, ou elle était parmi les candidats de la loupe ; loupe, la loupe s'est ouverte.
  */
 export function toucherCible(camera, vue, cible, bx, by, lx, ly, boite = BOITE_EVEIL) {
@@ -117,6 +118,11 @@ export function toucherCible(camera, vue, cible, bx, by, lx, ly, boite = BOITE_E
       const i = a.y * vue.W + a.x;
       ouvre = cible.genre === 'flocon' ? a.typeAppel === 'gisement' && gisementDe(vue, i) === cible.rang : tacheDe(vue, i) === cible.rang;
     }
+    // (décision 157 b) un flocon déjà appelé : le toucher ouvre la feuille de ton épingle, ou dit qu'un Appel y part (un jeton
+    // verrouillé l'attend), au lieu d'en poser un second (forme d'avant : le second Appel était compté comme le bon résultat)
+    const la = q => gisementDe(vue, q.y * vue.W + q.x) === cible.rang;
+    if (cible.genre === 'flocon' && e.feuille?.genre === 'epingle') ouvre = la(e.feuille);
+    if (cible.genre === 'flocon' && e.message?.cle === 'dejaAppele') ouvre = jetonsVus(vue).attentes.some(la);
     atteint = ouvre;
   } else {
     ouvre = !!e.feuille && memeCible(e.feuille, cible);
