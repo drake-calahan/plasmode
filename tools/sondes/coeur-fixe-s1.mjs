@@ -7,7 +7,7 @@
 //   - surplus : la somme des surplus de S affichés à chaque pouls (bilan.js) ; encaisse : le sucre entré dans le trésor des
 //     cœurs du joueur (la somme des hausses du trésor S, tic par tic) ;
 //   - mortsCoeur (événement coeurPerdu du joueur) ; pasFaim (coeurDeplace, cause faim) ; faim3 : les pouls finis avec un cœur
-//     affamé (faim ≥ 3).
+//     affamé (faim ≥ 3) ; ordresCoeur (S1-2a2) : les ordres « deplacerCoeur » du joueur, lus au journal.
 // Un résumé par lieu, joueur et règle : victoires, durée médiane des victoires (la plus haute des deux du milieu), sommes. Puis le verdict de la règle
 // écrite : adoptée si aucune victoire du Scripté n'est perdue (graine par graine) et si la durée médiane du lieu, pour chacun
 // des deux joueurs, ne s'allonge pas de plus de 15 %.
@@ -31,12 +31,12 @@ export function donneesDe(nom, regle) {
 /** La ligne d'une partie (voir l'en-tête). */
 export function mesurer(nom, graine, { joueur = 'scripte', regle = 'marche', duree = null } = {}) {
   const source = donneesDe(nom, regle), fin = duree ?? source.fin + 60;
-  const r = { lieu: nom, graine, joueur, regle, gagnee: false, ticGagne: null, tics: 0, surplus: 0, encaisse: 0, mortsCoeur: 0, pasFaim: 0, faim3: 0 };
-  let avant = null;
+  const r = { lieu: nom, graine, joueur, regle, gagnee: false, ticGagne: null, tics: 0, surplus: 0, encaisse: 0, mortsCoeur: 0, pasFaim: 0, faim3: 0, ordresCoeur: 0 };
+  let avant = null, partie = null;
   // (le Scripté donne les événements du tic, déjà pris de la partie ; l'écran les laisse prendre)
   const suivre = (P, ev = null) => {
     const M = mondeDe(P), org = M.organismes[1], coeurs = org.etat.coeurs;
-    r.tics++;
+    r.tics++; partie = P;
     let tresor = 0;
     for (const h of coeurs) tresor += h.tresor[0];
     if (avant !== null && tresor > avant) r.encaisse += tresor - avant;
@@ -52,6 +52,7 @@ export function mesurer(nom, graine, { joueur = 'scripte', regle = 'marche', dur
   else if (joueur === 'ecran') partieEcranJ2(nom, graine, { source, duree: fin, suivre });
   else throw new RangeError(`coeur-fixe-s1 : joueur « ${joueur} » (scripte, ecran)`);
   r.encaisse = Math.round(r.encaisse);
+  if (partie !== null) r.ordresCoeur = partie.journal.filter(e => e.commande.org === 1 && e.commande.type === 'deplacerCoeur').length;
   return r;
 }
 
@@ -60,7 +61,7 @@ export function resumer(lignes, lieu, joueur, regle) {
   const L = lignes.filter(l => l.lieu === lieu && l.joueur === joueur && l.regle === regle), somme = c => L.reduce((a, l) => a + l[c], 0);
   const durees = L.filter(l => l.gagnee).map(l => l.ticGagne).sort((a, b) => a - b);
   return { resume: true, lieu, joueur, regle, parties: L.length, victoires: durees.length, dureeMediane: durees.length ? durees[durees.length >> 1] : null,
-    ...Object.fromEntries(['surplus', 'encaisse', 'mortsCoeur', 'pasFaim', 'faim3'].map(c => [c, somme(c)])) };
+    ...Object.fromEntries(['surplus', 'encaisse', 'mortsCoeur', 'pasFaim', 'faim3', 'ordresCoeur'].map(c => [c, somme(c)])) };
 }
 
 /** Le verdict de la règle écrite (décision 155 c) pour `lieu`, sur les lignes des deux règles : `{ adoptee, perdues, allongements }`. */
