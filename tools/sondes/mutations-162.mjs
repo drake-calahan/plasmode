@@ -51,7 +51,11 @@ const MUTATIONS = [
   ['J4', 'le lieu à rejoindre pris loin du joueur', CO, 'distances[j] < dLieu', '(dLieu === Infinity || distances[j] > dLieu)', joueurs],
   ['J5', 'les flocons pris du plus loin d\'elle au plus près', PO, '.sort((p, q) => p.d - q.d ||', '.sort((p, q) => q.d - p.d ||', scripte],
   ['J6', 'le flocon où elle est posée appelé', PO, 'L.filter(v => v.d > CHEZ_ELLE)', 'L', scripte],
-  ['J7', 'les Appels passent avant la coupe', PO, 'if (bras !== null && bras.coupe !== null) { sortie.push(bras.coupe); libres--; }', '', scripte],
+  ['J7', 'la coupe qui l\'affame oubliée', PO, 'if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }', '', scripte],
+  ['J8', 'un flocon vu demandé comme un sol', PO, "typeAppel: 'gisement', d: loin(", "typeAppel: 'etendue', d: loin(", scripte],
+  ['J9', 'posée sur son flocon, il ne va pas à son cœur', PO, "else if (bras.coupe === null && bras.etat !== 'affame') presser(", 'else if (false) presser(', scripte],
+  ['J10', 'perdue de vue, il va à son cœur de départ', PO, 'if (vu >= 0) memoire.coeurAzur = { x: vu % W, y: (vu - (vu % W)) / W };', '', scripte],
+  ['J11', 'la même Morsure redonnée aussitôt', PO, 'memoire.mordF2[i] = vue.tic; sortie.push({ type: \'mordre\', cible: AZUR, x, y }); libres--;\n  }', 'sortie.push({ type: \'mordre\', cible: AZUR, x, y }); libres--;\n  }', scripte],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
