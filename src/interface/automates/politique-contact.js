@@ -71,8 +71,8 @@ export const PROCHE_BOUT = 40, DELAI_BOUT = 600;
 export const DEBUT_BOUCHE = 2400;
 /** Décision 154 (m), étape 8 : les tics sans Appel avant d'en poser un, là où le corps ne pousse plus seul (3 pouls : la mesure du lot S1-1f, graines 1 à 15 et campagnes 1 à 10) ; avant de rappeler le même gisement. */
 export const DELAI_REPOS = 180, DELAI_REPOSE = 1200;
-/** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur). */
-export const DELAI_VIVRES = 180, DELAI_BRAS = 240, CHEZ_ELLE = 5;
+/** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur : une odeur se montre à 6 au plus de son flocon). */
+export const DELAI_VIVRES = 180, DELAI_BRAS = 240, CHEZ_ELLE = 6;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 /** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
