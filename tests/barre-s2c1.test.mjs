@@ -66,7 +66,12 @@ test('critère 2, 161 (g) : « Remplacer quelle épingle ? » montre ses trois c
     assert.deepEqual([P.question.x, P.question.l, P.question.y + P.question.h], [P.feuille.x, P.feuille.l, P.feuille.y + P.feuille.h], `${cas} : le bas et les bords de la feuille`);
     for (const b of ['lentille', 'pouls', 'pause', 'vitesse', 'plus', 'moins', 'objectif', 'economie']) if (P[b]) assert.ok(!coupent(P.question, P[b]), `${cas} : la question sur ${b}`);
     for (const c of Object.keys(P.cases)) assert.ok(!coupent(P.question, P.cases[c]), `${cas} : la question sur ${c}`);
-    if (l > h) { const q = placeCarnet(d, { feuille: null, question: {} }, { x: 0, y: 0, l: 0, h: 0 }); assert.ok(q.y + q.h <= P.question.y, `${cas} : la ligne du carnet sous la question`); }
+    // (la ligne du carnet, au portrait aussi : relevé sur la vraie page à 369 × 905, elle s'écrivait sur la rangée des boutons ; forme d'avant : le paysage seul)
+    for (const portraitU1 of [false, true]) for (const etat of [{ feuille: null, question: {} }, { feuille: { genre: 'epingle' }, question: null }]) {
+      const e2 = plan(l, h, lieu(nom), { portraitU1 }), R = e2.places, q = placeCarnet(e2, etat, { x: 0, y: 0, l: 0, h: 0 }), quoi = `${cas}, portraitU1 ${portraitU1}, ${etat.question ? 'question' : 'feuille'} : la ligne du carnet`;
+      assert.ok(q.y >= 0 && q.y + q.h <= (etat.question ? R.question : R.feuille).y, `${quoi} au-dessus`);
+      for (const b of ['lentille', 'pouls', 'pause', 'vitesse', 'plus', 'moins']) assert.ok(!coupent(q, R[b]), `${quoi} sur ${b} : ${JSON.stringify([q, R[b]])}`);
+    }
   }
   const p = page(823, 707), e = role(p.document.body, 'question'), P = p.d.places;
   assert.deepEqual(boite(e), { x: P.question.x, y: P.question.y, l: P.question.l, h: P.question.h });

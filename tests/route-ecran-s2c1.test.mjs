@@ -123,8 +123,9 @@ test('161 (i) : la bulle de visée ne couvre pas l\'étiquette de l\'objectif �
     let dessous = 0, dessus = 0;
     for (let y = 18; y <= 60; y++) for (const x of [70, 76, 80]) {
       b.survol([x, y]);
-      const S = scene(b.vue, b.etat(), b.camera, { u1, echelle: e }), B = S.ordres.bulle, E = S.objectif.etiquette, p = b.ecran([x, y]);
-      if (B === null || b.etat().visee.envoi) continue;
+      const S = scene(b.vue, b.etat(), b.camera, { u1, echelle: e }), B = S.ordres.bulle, E = S.objectif.etiquette, v = b.etat().visee;
+      if (B === null || v.envoi) continue;
+      const p = b.ecran([v.x, v.y]);   // le point visé : la souris, ou le flocon qui l'aimante
       assert.ok(E.cachee || !coupent(B, E), `${l} × ${h}, u1 ${u1}, point ${x},${y} : ${JSON.stringify([B, E])}`);
       if (B.y > p.y) dessous++; else { dessus++; assert.ok(Math.abs(p.y - 52 * e - B.y) <= 1, 'à sa place d\'avant'); }
     }
