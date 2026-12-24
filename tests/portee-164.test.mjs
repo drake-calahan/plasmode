@@ -14,7 +14,7 @@ import * as FORMAT from '../src/interface/lecteur-trame.js';
 import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
 import { RATES, vueRatee, vueDe, doigt, NOTIONS } from './aides/viser-163.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
-import { creerDocument, role } from './aides/dom.mjs';
+import { creerDocument, chercher } from './aides/dom.mjs';
 
 const module = () => import('../src/interface/portee-morsure.js');
 const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
@@ -137,13 +137,14 @@ test('164 b : à l\'écran, les deux boutons dans l\'ordre, assez grands pour un
     hud.disposer(L, H, { u1: true, j2: true }); ecran.disposer(L, H, { u1: true, j2: true });
     const v = vueCarte(['', '1111.2222'], [1, 2]), d = doigt(v), montre = fantome => ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome, pioche: null }, v, d.camera, { lentille: 0 }, { solidite: 0, besoins: false });
     montre({ nom: 'Morsure', texte: LOIN, appelJusquici: 'Appel jusqu\'ici', confirmer: 'Mordre quand même', inactif: false });
-    const appel = role(hud.racine, 'appelJusquici'), confirmer = role(hud.racine, 'confirmer'), actes = appel.parentNode;
+    const de = nom => chercher(hud.racine, e => e.getAttribute('data-nom') === nom)[0], appel = de('appelJusquici'), confirmer = de('confirmer'), actes = appel.parentNode;
     assert.equal(appel.hidden, false, `${L} × ${H}`);
     assert.equal(appel.textContent, 'Appel jusqu\'ici'); assert.equal(confirmer.textContent, 'Mordre quand même');
     assert.equal(confirmer.parentNode, actes); assert.ok([...actes.children].indexOf(appel) < [...actes.children].indexOf(confirmer), 'l\'Appel d\'abord');
-    assert.equal(actes.style.flexDirection, L === 390 ? 'column' : 'row');
+    assert.equal(actes.style.display, L === 390 ? 'grid' : 'flex');
+    if (L === 390) { assert.match(actes.style.gridTemplate, /^48px 48px \//, 'deux rangs d\'un doigt'); assert.equal(actes.style.gridAutoFlow, 'column'); assert.equal(actes.children[0].style.gridRow, '1 / 3', 'le texte sur les deux'); }
     appel.declencher('click'); assert.deepEqual(clics, ['appelJusquici']);
     montre({ nom: 'Morsure', texte: 'Morsure · …', confirmer: 'Confirmer', inactif: false });
-    assert.equal(appel.hidden, true); assert.equal(confirmer.textContent, 'Confirmer'); assert.equal(actes.style.flexDirection, 'row');
+    assert.equal(appel.hidden, true); assert.equal(confirmer.textContent, 'Confirmer'); assert.equal(actes.style.display, 'flex');
   }
 });

@@ -48,6 +48,7 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
+import { tropLoin, cibleAppelJusquici } from './portee-morsure.js';
 import { rivaleVisee, rivaleDouteuse, solDouteux, sansRivale, floconCouvert, appelDuSol, refusCouvert } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { JAMAIS, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
@@ -283,7 +284,7 @@ export function creerControle({
     soumettre({ type: 'rappeler', epingle: n }); compte.levees++; epingleChoisie = 0;
   }
   function valider() {
-    if (fantome !== null) { bouton('confirmer'); return; }
+    if (fantome !== null) { bouton(tropLoin(vue, fantome) ? 'appelJusquici' : 'confirmer'); return; }   // (164 b) Entrée suit le premier bouton de l'aperçu
     const n = epingleVisee(), r = rangEpinglePosee(n);
     if (r < 0) return;
     const b = r * EP_LARGEUR, c = { genre: 'epingle', numero: n, rang: r, x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] };
@@ -1393,6 +1394,15 @@ export function creerControle({
         if (pioche || fantome || !vue || !(vue.objectifActe[OA_TYPE] >= 7 && vue.objectifActe[OA_TYPE] <= 12)) return false;
         loupe = null; question = null;
         feuille = feuille && feuille.genre === 'objectif' ? null : { genre: 'objectif', leve: false, puces: [] };
+        return true;
+      }
+      // (décision 164 b) l'aperçu d'une Morsure hors de portée : l'Appel jusqu'à elle, à la place de la Morsure
+      case 'appelJusquici': {
+        if (!fantome || !vue || !tropLoin(vue, fantome)) return false;
+        const c = cibleAppelJusquici(vue, fantome);
+        if (c === null) return refuserIci(COMMANDES.appeler, RAISONS.invalide);
+        fantome = null; feuille = null; annulerFantome();
+        appel(c);
         return true;
       }
       case 'confirmer': {

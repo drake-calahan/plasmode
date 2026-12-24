@@ -60,13 +60,14 @@ import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { MORSURE_LOIN, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
 import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert } from './visee.js';
 import { vientMangerLa } from './annonces.js';
+import { tropLoin } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -1672,7 +1673,7 @@ export function questionDe(vue, question, attendus) {
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
   // chaque choix porte son rang (1, 2…), que la surcouche écrit près de son épingle sur la carte (lentilles.js, marques)
-  return { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
+  return { texte: ETIQUETTES.question, annonce: annonceQuestion(vue, question), epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
 }
 
 /**
@@ -2079,6 +2080,8 @@ const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon'];  
 const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 >= 4)));
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
+// (décision 164 b) la question d'une Morsure que le corps ne peut pas mener d'ici le dit avant qu'une épingle soit levée pour elle
+const annonceQuestion = (vue, q) => tropLoin(vue, q) ? `${MORSURE_LOIN} · ${ETIQUETTES.annonceVerrou}` : ETIQUETTES.annonceVerrou;
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
 function questionDans(vue, c, attendus) {
   const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
@@ -2430,6 +2433,7 @@ function questionGardee(c, vue, q, attendus) {
   if (!q) return null;
   if (c.vue === vue && c.tic === vue.tic && c.q === q) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.q = q;
+  c.travail.sortie.annonce = annonceQuestion(vue, q);
   return (c.valeur = questionDans(vue, c.travail, attendus));
 }
 // la rangée de puces, gardée tant que la feuille, sa liste de puces et leurs noms (signaturePuces) ne changent pas
@@ -2882,7 +2886,10 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif)
   // (lot V1, joueur neuf, M2) l'aperçu nomme l'acte qu'il calcule : le nom de son bouton (Morsure, Dévorer, Épargner)
-  m.fantome = e.fantome ? { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) } : null;
+  // (décision 164 b) hors de portée, il le dit à la place de ce qu'il calcule, et [Appel jusqu'ici] passe d'abord ; au contact, rien ne change
+  m.fantome = !e.fantome ? null : tropLoin(vue, e.fantome)
+    ? { nom: nomActeFantome(e.fantome), texte: MORSURE_LOIN, appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
+    : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) };
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */

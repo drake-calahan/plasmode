@@ -49,6 +49,7 @@ import { publier, variables, apresRestauration } from './monde.js';
 import { gisementRevele } from './sol.js';
 import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
+import { PORTEE_MORSURE } from './trame-format.js';
 
 /**
  * Déclare les tableaux de travail : le calculateur de distances, la liste des cibles et une case de travail (l'essai
@@ -558,10 +559,10 @@ function tracerCouloir(monde, org, t) {
     if (suivant < 0) break;
     i = suivant; chemin[n++] = i;
   }
-  calc.calculer(mur, chemin, n, 3 * PAS);
+  calc.calculer(mur, chemin, n, PORTEE_MORSURE * PAS);
   dist = calc.dist;
   const bit = 1 << t.cible, cou = org.couloir, N = monde.N;
-  for (let k = 0; k < N; k++) if (dist[k] <= 3 * PAS) cou[k] |= bit;
+  for (let k = 0; k < N; k++) if (dist[k] <= PORTEE_MORSURE * PAS) cou[k] |= bit;
   return false;
 }
 

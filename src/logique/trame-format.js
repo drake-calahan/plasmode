@@ -161,6 +161,8 @@ export const CE_M = 0, CE_SAT = 1, CE_JEUNESSE = 2, CE_STOCK = 3, CE_LARGEUR = 4
 export const SAT_LAMBEAU = -1;
 /** Champ 3 : 0 libre, 1 à 4 organisme, 255 mur. Le joueur est l'organisme 1. */
 export const PROPRIO_LIBRE = 0, PROPRIO_MUR = 255, JOUEUR = 1;
+/** (Décision 164 b) La demi-largeur du couloir d'une Morsure, en cellules : la règle (intention.js, tracerCouloir) et l'écran (src/interface/portee-morsure.js) la lisent ici. */
+export const PORTEE_MORSURE = 3;
 /**
  * Champ 5, par cellule : D des 4 arêtes « avant » (VE_D + k), puis Qm du sucre sur les mêmes (VE_QM + k), k dans l'ordre
  * E, S, SE, SO ; Qm signé de la cellule vers la voisine, en S par seconde ; 0 sans arête.

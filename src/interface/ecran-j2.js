@@ -180,6 +180,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:flex-end;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
   fantomeTexte.style.cssText = 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line';
+  // (décision 164 b) [Appel jusqu'ici] passe d'abord quand la Morsure ne toucherait pas la rivale ; caché sinon
+  const jusquici = bouton('action', 'appelJusquici', fantome, texteBouton('appelJusquici'), () => controle.bouton('appelJusquici'));
+  jusquici.hidden = true;
   const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
@@ -601,6 +604,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       // (sprint S1, lot S1-1d, § 3.3 point 5) l'acte, ses termes nommés, qui meurt, l'Humeur et le jeton (texteFantome de hud.js).
       // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
       texte(fantomeTexte, m.fantome.texte);
+      // (164 b) au portrait, les deux boutons l'un sous l'autre (48 px chacun), le texte à leur gauche sur les deux rangs
+      const loin = m.fantome.appelJusquici !== undefined, forme = loin && d.portrait ? 'grid' : 'flex';
+      montrer(jusquici, loin); texte(confirmer, m.fantome.confirmer);
+      if (fantome.style.display !== forme) {
+        fantome.style.display = forme;
+        fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';
+        fantome.style.rowGap = forme === 'grid' ? '0' : '';
+      }
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
