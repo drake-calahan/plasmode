@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { MESSAGES_GESTE, NOUVELLES } from '../src/interface/textes/ressenti.js';
+import { scene } from '../src/interface/lentilles.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancPartie } from './aides/partie-s2c1.mjs';
 import { banc, resume, appeler, route, ETATS, AZUR, CORPS, EPINGLE, DEPART, FLOCON, TACHE, NU, CORPS_NU, JALONS, LOIN, MUR, PIOCHE_OUVERTE } from './aides/ordres-s2c1.mjs';
@@ -18,6 +19,8 @@ const pose = (numero, [x, y], type) => ({ numero, x, y, t0: 100, ...(type === un
 const tenir = (numero, [x, y]) => ({ type: 'remplacer', epingle: numero, x, y, ordre: 'tenir' });
 /** Le champ 50 de ces épingles : `premiere`, le rang de celle qui passe « d'abord ». */
 const ordres = (n, premiere = -1) => ({ ordres: Array.from({ length: n }, (_, r) => { const l = new Array(OR_LARGEUR).fill(-1); l[OR_ORDRE] = 1; l[OR_DABORD] = r === premiere ? 1 : 0; l[OR_SERVIE] = 1; return l; }) });
+/** Ce que la toile montre des ordres (trace-ordres.js), et le genre de ses jalons. */
+const toile = (b, sortie = {}) => scene(b.vue, b.etat(), b.camera, { u1: true, sortie }).ordres, genres = b => toile(b).jalons.map(j => j.genre);
 const SERVIR = 'Servir d\'abord', DEJA = 'Déjà servie d\'abord : ne plus l\'être';
 
 // ---------------------------------------------------------------- D1 : la bulle dit ce que « d'abord » fera, l'écran dit ce qu'il a fait
@@ -211,6 +214,15 @@ test('D2, 161 critère 1 : l\'écran qui s\'ouvre de lui-même — un ordre arm�
   for (const nom of ['repos', 'feuille']) { const b = ETATS[nom](); b.trame({}, PIOCHE_OUVERTE); assert.equal(message(b), null, nom); }
 });
 
+test('D2, trouvé en corrigeant : un Tenir promis à un Appel qui n\'a pas pris attend la réponse à la question ouverte, puis pose la sienne ; T après un glisser vise aussi la question recouverte', () => {
+  const b = banc(); b.clic(FLOCON); b.ordre('tenir'); b.clic(FLOCON); b.glisser(DEPART, NU); assert.deepEqual([b.soumis, b.etat().question], [[A(FLOCON)], QUESTIONS.Appel[1]]);
+  for (let k = 0; k < 3; k++) { b.trame(PLEIN); assert.deepEqual(b.etat().question, QUESTIONS.Appel[1], 'forme d\'avant : la question du Tenir prenait sa place'); }
+  b.ctl.bouton('remplacer', 3); b.trame(PLEIN); assert.deepEqual(b.etat().question, { x: FLOCON[0], y: FLOCON[1], typeAppel: 'gisement', ordre: 'tenir' });
+  // Azur à merci entre le relâcher et T : l'Appel de la question devient Tenir, un seul ordre
+  const c = banc({ monde: PLEIN }); c.glisser(DEPART, CORPS_NU); c.trame(MERCI); c.touche('KeyT'); assert.equal(resume(c), 'feuille traiter'); c.ctl.bouton('fermer'); c.attendre(20);
+  assert.deepEqual(c.etat().question, QUESTIONS.Tenir[1]); c.ctl.bouton('remplacer', 3); assert.deepEqual(c.soumis, [QUESTIONS.Tenir[2]]);
+});
+
 test('D2 : à l\'Éveil (table du J1), un glisser perdu rend aussi la question', () => {
   const b = banc({ notions: null, monde: PLEIN }); b.glisser(DEPART, NU); assert.equal(resume(b), 'question');
   b.glisser(DEPART, MUR); assert.deepEqual([b.etat().question, message(b)], [{ x: 40, y: 30, typeAppel: 'etendue' }, 'mur']);
@@ -224,4 +236,50 @@ test('D2, en vraie partie (Premier contact, graine 1, le journal de tests/donnee
   assert.deepEqual([b.etat().feuille.genre, b.etat().question, b.etat().pause], ['traiter', null, true]);
   b.ctl.bouton('fermer'); b.attendre(20); assert.deepEqual([b.etat().question, b.etat().feuille, b.soumis.length], [q, null, n]);
   const [[numero]] = b.epingles(); assert.ok(b.ctl.bouton('remplacer', numero)); assert.deepEqual(b.soumis.at(-1), { type: 'remplacer', epingle: numero, x: q.x, y: q.y });
+});
+
+// ---------------------------------------------------------------- m2 : les règles que l'essai ne gardait pas (mutations X2 à X13 ; X4 : barre-s2c1)
+
+test('m2 (X2), 161 (e) : pendant que la vue rejoint la croix, une flèche de plus ne la vise pas de nouveau — elle se juge de là où la caméra va', () => {
+  for (const [d, axe] of [['Left', 'cx'], ['Right', 'cx'], ['Up', 'cy'], ['Down', 'cy']]) {
+    const b = banc(); b.ctl.bouton('plus'); b.ctl.bouton('plus'); for (let k = 0; k < 60; k++) b.attendre(50);
+    b.touche('KeyC'); assert.equal(b.camera.cible, null, 'la croix se voit, la vue ne bouge pas');
+    for (let k = 0; k < 20 && b.camera.cible === null; k++) b.touche(`Shift+Arrow${d}`);
+    const but = { ...b.camera.cible }; assert.ok(Math.abs(but[axe] - 52.5) > 20, `${d} : ${JSON.stringify(but)}`);
+    for (const f of [`Arrow${d}`, `Shift+Arrow${d}`]) { b.touche(f); assert.ok(b.camera.cible !== null && Math.abs(b.camera[axe] - but[axe]) > 10, `${f} : la caméra n'y est pas encore`); assert.deepEqual({ ...b.camera.cible }, but, f); }
+  }
+});
+
+test('m2 (X7, X9), 161 (c) : le jalon refusé s\'efface avec son esquisse — envoyée, ou reprise d\'un jalon — et la toile n\'en montre plus rien', () => {
+  const refuse = () => { const b = banc(); b.ordre('route'); b.clic(JALONS[0]).clic(JALONS[1]).clic(LOIN); assert.equal(b.etat().jalonRefuse?.cause, 'portee'); assert.deepEqual(genres(b), ['pose', 'pose', 'refuse']); return b; };
+  let b = refuse(); b.ordre('route'); assert.deepEqual(b.soumis, [route(JALONS.slice(0, 2))]); assert.equal(b.etat().jalonRefuse, null, 'la Route est partie');
+  b.trame(); b.ordre('route'); assert.deepEqual(genres(b), [], 'la Route suivante commence sans lui');
+  b = refuse(); b.touche('Backspace'); assert.deepEqual([b.etat().jalonRefuse, b.etat().jalons], [null, [JALONS[0]]]); assert.deepEqual(genres(b), ['pose']);
+});
+
+test('m2, D3 : un jalon refusé dit sa cause du moment, pas celle du refus d\'avant', () => {
+  const b = banc(), sortie = {}; b.ordre('route'); b.clic(JALONS[0]);   // la même toile d'une image à l'autre : elle garde le texte (D3)
+  for (const [c, dit] of [[LOIN, 'Jalon 2 : trop loin'], [MUR, 'Jalon 2 : un mur'], [LOIN, 'Jalon 2 : trop loin']]) { b.clic(c); assert.equal(net(toile(b, sortie).jalons.find(j => j.genre === 'refuse')?.texte), dit); }
+});
+
+test('m2 (X11), 161 (b) : « d\'abord » donné à une cible neuve s\'oublie quand son Appel n\'a pas d\'épingle après 12 tics ; une épingle posée là plus tard ne le reçoit pas', () => {
+  for (const [tics, recu] of [[6, true], [14, false]]) {
+    const b = banc({ monde: { jetons: { libres: 2 } } }); b.ordre('dabord'); b.clic(TACHE); assert.deepEqual(b.soumis, [A(TACHE)]);
+    for (let k = 0; k < tics; k++) b.trame();
+    b.trame({ epingles: [pose(3, EPINGLE), pose(8, TACHE)] }); assert.deepEqual(b.soumis.slice(1), recu ? [prioriser(8)] : [], `${tics} tics`);
+  }
+});
+
+test('m2 (X12), 161 (e) : [Lame] rangée oublie le premier bout de son trait — réarmée, Entrée pose un premier bout, elle ne coupe pas', () => {
+  const b = banc(); b.touche('KeyC'); b.ordre('lame'); b.touche('Enter'); assert.deepEqual(b.etat().boutTrait, { x: 52, y: 52 });
+  b.ordre('lame'); assert.deepEqual([b.etat().lame, b.etat().boutTrait], [false, null]);
+  b.ordre('lame'); for (let k = 0; k < 2; k++) b.touche('Shift+ArrowRight'); b.touche('Enter');
+  assert.deepEqual([b.etat().boutTrait, resume(b), b.lances, b.soumis, message(b)], [{ x: 62, y: 52 }, 'lame', [], [], null]);
+});
+
+test('m2 (X13), 161 (c) : la fenêtre perd la main, Maj tenue — l\'esquisse reste, et un relâcher de Maj, plus tard, n\'envoie rien', () => {
+  const b = banc(); b.majBas(); b.clic(JALONS[0]).clic(JALONS[1]); assert.equal(resume(b), 'route 2');
+  b.ctl.gestes.annuler(5000); b.majHaut(); assert.deepEqual([b.soumis, resume(b)], [[], 'route 2']);
+  b.majBas(); b.majHaut(); assert.deepEqual([b.soumis, resume(b)], [[], 'route 2'], 'une frappe de Maj sans jalon n\'envoie rien');
+  b.ordre('route'); assert.deepEqual(b.soumis, [route(JALONS.slice(0, 2))], '[Envoyer] l\'envoie');
 });

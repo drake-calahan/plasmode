@@ -239,7 +239,11 @@ test('161 (i) : un tracé d\'ordre passe sous les étiquettes, jamais dessus ; l
   const bulle = A.findIndex(a => a[0] === 'fillText' && /^Jalon 3/.test(a[1]));
   assert.ok(numeros >= 0, 'les jalons sont numérotés'); assert.ok(bulle > numeros, 'la bulle après le tracé'); assert.ok(trait >= 0);
   const etiquettes = A.map((a, k) => [a, k]).filter(([a]) => a[0] === 'fillText' && a[1].length > 3 && !/^Jalon/.test(a[1])).map(([, k]) => k);
-  if (etiquettes.length > 0) assert.ok(Math.min(...etiquettes) > A.findIndex(a => a[0] === 'stroke'), 'des étiquettes après les traits');
+  // le dernier tracé de l'ordre est le rang du jalon visé, le 3 ; toute étiquette vient après lui. Forme d'avant (contre-s1-2c1.md, m2, X4) :
+  // « s'il y a des étiquettes, la première vient après le premier trait de la toile », un trait du corps : l'ordre tracé par-dessus elles passait
+  const dernier = A.findLastIndex(a => a[0] === 'fillText' && a[1] === '3');
+  assert.ok(dernier > numeros && etiquettes.length > 0, `le jalon visé est numéroté, et la toile porte des étiquettes : ${JSON.stringify(etiquettes.map(k => A[k][1]))}`);
+  assert.ok(Math.min(...etiquettes) > dernier, `les étiquettes après l'ordre : ${JSON.stringify([etiquettes, dernier])}`);
   for (const c of [[2, 52], [101, 52], [52, 3], [52, 100]]) { b.survol(c); const S = ecranDe(b); if (S.bulle) assert.ok(S.bulle.x - S.bulle.l / 2 >= 0 && S.bulle.x + S.bulle.l / 2 <= 823 && S.bulle.y - S.bulle.h / 2 >= 0 && S.bulle.y + S.bulle.h / 2 <= 707, JSON.stringify(S.bulle)); }
   assert.ok(FLOCON && LOIN && DEPART && changerPalier);
 });
