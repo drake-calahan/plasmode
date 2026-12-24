@@ -492,15 +492,15 @@ test('fumée : tools/sondes/campagne-s1.mjs — la campagne 4 du Scripté jusqu\
 });
 
 test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --longueurs — les passages libres offerts par un lieu, sans rien changer aux règles : le plus court entre deux bras, murs et corps contournés ; le résumé dit la part que la borne de 20 cellules laisse ouverte', async () => {
-  const { passageLibre, resumerLongueurs, BORNE } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
+  const { passageLibre, passages, resumerLongueurs, BORNE } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
   assert.equal(BORNE, 20);
   // un tronc de (10, 5) à (10, 20) et deux bras vers l'est : du bout de l'un au bout de l'autre, 14 cellules libres (6 à 19)
   const ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), bras = y => ligne(20, k => [11 + k, y]);
   for (const mur of [false, true]) {
-    const { monde: M, org } = petiteScene({ murs: mur ? ligne(48, k => [11 + k, 12]) : [] });
+    const { monde: M, org } = petiteScene({ murs: mur ? ligne(58, k => [1 + k, 12]).filter(([x]) => x !== 10) : [] });
     poser(M, org, [...ligne(16, k => [10, 5 + k]), ...bras(5), ...bras(20)]); coeurEn(M, org, 10, 12);
     const i = (x, y) => y * M.L + x, r = passageLibre(M, [i(30, 5)], [i(30, 20)]);
-    // (le mur va du tronc au bord est de la maille : aucun passage)
+    // (le mur va des bords de la maille au tronc : aucun passage ; corrigé avec le code : il laissait d'abord l'ouest du tronc ouvert)
     if (mur) { assert.equal(r, null); continue; }
     assert.equal(r.n, 14); assert.deepEqual([r.chemin[0], r.chemin.at(-1)], [i(30, 5), i(30, 20)]);
     assert.ok(r.chemin.slice(1, -1).every(c => M.proprio[c] === 0 && M.mur[c] === 0));
@@ -508,7 +508,16 @@ test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --longueurs — les pas
     const interdit = new Uint8Array(M.N); interdit[i(30, 12)] = 1;
     const s = passageLibre(M, [i(30, 5)], [i(30, 20)], interdit); assert.ok(s.n >= 14 && !s.chemin.includes(i(30, 12)), JSON.stringify(s));
   }
-  const l = [4, 8, 12, 30, null].map(n => ({ longueurs: true, lieu: 'detour', nature: 'joindre', n })), [r] = resumerLongueurs(l);
+  // « déjà reliés de près » (158 d) : autour du milieu d'un bras droit, le corps fait à peine plus court que le passage ; entre les deux bras,
+  // le détour par le tronc vaut deux fois le passage dès qu'on s'en éloigne assez
+  {
+    const { monde: M, org } = petiteScene({}), i = (x, y) => y * M.L + x; poser(M, org, [...ligne(16, k => [10, 5 + k]), ...bras(5), ...bras(20)]); coeurEn(M, org, 10, 12);
+    const zone = new Uint8Array(M.N); for (let x = 18; x <= 24; x++) for (let y = 2; y <= 8; y++) zone[i(x, y)] = 1;
+    const droit = passages(M, org, ligne(7, k => i(11 + k, 5)), ligne(6, k => i(25 + k, 5)), zone); assert.ok(droit.detour < 2 && droit.permis === null, JSON.stringify(droit));
+    const deux = passages(M, org, ligne(20, k => i(11 + k, 5)), ligne(20, k => i(11 + k, 20))); assert.deepEqual([deux.n, deux.permis], [14, 14], JSON.stringify(deux));
+  }
+  const l = [4, 8, 12, 30, null].map(n => ({ longueurs: true, lieu: 'detour', nature: 'joindre', n, permis: n === 4 ? 9 : null })), [r] = resumerLongueurs(l);
+  assert.deepEqual(r.permis, { cas: 1, mediane: 9, ouverts: 0.25, deuxTiers: null });
   assert.deepEqual([r.lieu, r.nature, r.cas, r.sansPassage, r.mediane, r.ouverts, r.deuxTiers], ['detour', 'joindre', 4, 1, 10, 0.75, 12]);
   const e = lancer('relier-s1.mjs', '--longueurs', '--lieux', 'detour', '--graines', '1-1', '--duree', '1900'); assert.equal(e.code, 0, e.erreur);
   const cas = e.lignes.filter(x => !x.resume); assert.ok(cas.length >= 2 && cas.every(c => c.longueurs === true && c.lieu === 'detour' && c.graine === 1 && ['coupe', 'doubler', 'joindre'].includes(c.nature) && (c.n === null || c.n >= 1)), JSON.stringify(cas));
