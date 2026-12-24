@@ -11,6 +11,10 @@
 //     cellule d'Azur vue, tirée au sort parmi celles qu'une cellule du joueur reliée à son cœur touche par un pas ouvert (lu dans le monde, pas par
 //     portee-morsure.js). `fausses` : combien l'écran dit trop loin (0 exigé) ; `mordent` : combien mordent en `duree` tics (dans la copie de
 //     la partie, contre la même sans l'ordre) ; `maigres` : celles qui ne mordent pas quand la cellule au contact a 0,3 de S ou moins (contact.js).
+//   node tools/sondes/ordre-164.mjs faims   [--graines 1-20] [--joueurs ecran,trancher] [--json]
+//     (point c) Chaque faim qu'une baisse en une fois ouvre (rivale.js, noterVivres), dans des parties entières jouées à l'écran, par la politique
+//     ou un plan de plans-contact.mjs : `avant` et `apres`, ses vivres comptés ; `gardes`, ce qui reste au cœur compté au tic d'avant (null : il est
+//     mort) ; `vraie` : ce cœur a perdu plus de la moitié de ses vivres, ou il est mort ; sinon, un autre cœur, moins nourri, est venu compter à sa place.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { avancerPartie, creerJumelle, copierDans, mondeDe, soumettreJoueur } from '../../src/jeu/partie.js';
@@ -20,7 +24,9 @@ import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame } from '../../src/logique/trame-format.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { tropLoin, cibleAppelJusquici } from '../../src/interface/portee-morsure.js';
+import { vivres, CONDUITE } from '../../src/logique/rivales/rivale.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
+import { joueurDePlan } from './plans-contact.mjs';
 import { RATES, ordresAvant, tirage } from './viser-163.mjs';
 
 const AZUR = 2, PAS = 30, ARRIVEE = 600, ATTENTE = 120;
@@ -96,14 +102,34 @@ export function auContactDe(graine, { points = 10, duree = 150, fin = null } = {
   return lignes;
 }
 
+// les vivres d'un seul cœur de l'organisme `o` ; null s'il est mort
+const vivresDuCoeur = (m, o, c) => c === undefined || c.cellule < 0 ? null : vivres(m, { id: o, etat: { coeurs: [c] } });
+/** Une baisse comptée, `avant` puis `apres` : le cœur d'avant garde `gardes` ; est-ce une perte à lui ? */
+export const vraiePerte = (avant, gardes) => gardes === null || (avant - gardes >= CONDUITE.perte && 2 * (avant - gardes) > avant);
+/** Les faims ouvertes par une baisse en une fois, dans la partie de la graine `graine` jouée par `joueur` ('ecran', ou un plan). */
+export function faimsDe(graine, joueur = 'ecran', { fin = null } = {}) {
+  const l = []; let bas = -1, avant = 0, rang = 0;
+  partieEcranJ2('contact', graine, { duree: fin, decider: joueur === 'ecran' ? null : joueurDePlan(joueur), suivre: P => {
+    const m = mondeDe(P), org = m.organismes[AZUR], f = org.etatJ2.faimCoupe, C = org.etat.coeurs, v = C.map(c => vivresDuCoeur(m, AZUR, c));
+    if (f.bas >= 0 && bas < 0) { const gardes = v[rang] ?? null; l.push({ graine, joueur, tic: m.tic, avant: Math.round(avant), apres: Math.round(f.avant), gardes: gardes === null ? null : Math.round(gardes), vraie: vraiePerte(avant, gardes) }); }
+    bas = f.bas; avant = f.avant; rang = 0;
+    for (let h = 0; h < v.length; h++) if (v[h] !== null && (v[rang] === null || v[rang] === undefined || v[h] < v[rang])) rang = h;
+  } });
+  return l;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [mode, ...args] = process.argv.slice(2), opt = (nom, def) => { const k = args.indexOf(nom); return k >= 0 ? args[k + 1] : def; }, json = args.includes('--json');
   const duree = Number(opt('--duree', 150));
-  if (!['ratees', 'contact'].includes(mode) || !(Number.isInteger(duree) && duree > 0)) { console.error('usage : node tools/sondes/ordre-164.mjs ratees|contact [--points 100] [--graines 1-10] [--duree 150] [--json]'); process.exit(2); }
+  if (!['ratees', 'contact', 'faims'].includes(mode) || !(Number.isInteger(duree) && duree > 0)) { console.error('usage : node tools/sondes/ordre-164.mjs ratees|contact|faims [--points 100] [--graines 1-10] [--duree 150] [--json]'); process.exit(2); }
   const dire = o => console.log(JSON.stringify(o));
   if (mode === 'ratees') {
     const l = RATES.filter(r => r.mord).map(r => { const o = rejouerRatee(r, { duree }); if (json) dire(o); return o; });
     dire({ resume: true, mode, morsures: l.length, mordent: l.filter(o => o.mord).length, loin: l.filter(o => o.loin).length, sansRienDire: l.filter(o => !o.mord && !o.loin).length, fausses: l.filter(o => o.mord && o.loin).length });
+  } else if (mode === 'faims') {
+    const [a, b] = opt('--graines', '1-20').split('-').map(Number), l = [];
+    for (const j of opt('--joueurs', 'ecran,trancher').split(',')) for (let g = a; g <= (b ?? a); g++) for (const o of faimsDe(g, j)) { l.push(o); if (json) dire(o); }
+    dire({ resume: true, mode, faims: l.length, vraies: l.filter(o => o.vraie).length, autreCoeur: l.filter(o => !o.vraie).length });
   } else {
     const [a, b] = opt('--graines', '1-10').split('-').map(Number), N = Number(opt('--points', 100)), n = (b ?? a) - a + 1, l = [];
     for (let g = a; g <= (b ?? a) && l.length < N; g++) for (const o of auContactDe(g, { points: Math.ceil((N - l.length) / (a + n - g)), duree })) { l.push(o); if (json) dire(o); }

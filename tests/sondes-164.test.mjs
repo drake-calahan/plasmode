@@ -17,6 +17,12 @@ test('fumée : tools/sondes/ordre-164.mjs rejoue la première Morsure ratée du 
   assert.equal(noeud(['tools/sondes/ordre-164.mjs']).status, 2); assert.equal(noeud(['tools/sondes/ordre-164.mjs', 'ratees', '--duree', '0']).status, 2);
 });
 
+test('fumée : tools/sondes/ordre-164.mjs faims (point c) dit si la baisse qui affame est celle du cœur compté, ou un autre cœur qui vient compter à sa place', async () => {
+  const { faimsDe, vraiePerte } = await import('../tools/sondes/ordre-164.mjs');
+  assert.deepEqual([[300, 100], [300, null], [300, 290], [300, 150], [150, 60]].map(([a, g]) => vraiePerte(a, g)), [true, true, false, false, false]);
+  assert.deepEqual(faimsDe(1, 'trancher', { fin: 60 }), []);
+});
+
 test('fumée : tools/sondes/parades-164.mjs essaie les parades de la première annonce d\'Azur d\'une partie d\'écran, et les résume', async () => {
   const { mesurerParades, resumer } = await import('../tools/sondes/parades-164.mjs');
   const o = mesurerParades(3, { duree: 2300, parades: ['rien', 'trancher'], max: 1 }), [a] = o.annonces;
