@@ -20,7 +20,7 @@ const CHERCHE = 'Ton cœur cherche à manger', AFFAME = 'Cœur affamé', CORPS =
 /** Un cœur en marche depuis 5 pouls, son Trésor et le gain de son corps ; `cible` : où il va (sans elle, rien à montrer). */
 const lire = ({ tresor, surplus, cible = null, faim = 5, x = 52, y = 52 }) => creerLecteur().lire(trameEveil({ corps: CORPS, tic: 300, bilan: { S: { surplus } },
   coeurs: [{ x, y, tresor: [tresor, 0, 0], plafond: [60, 0, 0], faim, ...(cible ? { cible } : {}) }] }));
-const cameraDe = (L, H) => { const c = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(c, L, H, disposition(L, H, { j2: true }).marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 }); return c; };
+const cameraDe = (L, H, options = {}) => { const c = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(c, L, H, disposition(L, H, { j2: true, ...options }).marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 }); return c; };
 const fleche = (v, c = cameraDe(1400, 966), options = {}) => scene(v, { lentille: 0 }, c, options).fleche;
 const vu = o => feuilleDe(lire(o), { genre: 'coeur', rang: 0, puces: [] }).vu.join(' ');
 
@@ -62,8 +62,9 @@ test('163 (k) : rejouée, sa partie de la graine 13 dit à 1:52 que son cœur ch
 });
 
 test('163 (k) : l\'étiquette, plus longue, tient à l\'écran et hors du bandeau aux trois tailles', () => {
-  for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
-    const d = disposition(L, H, { j2: true }), eviter = ['addition', 'alterne', 'tresor', 'objectif', 'menace'].map(k => d.places[k]).filter(Boolean), c = cameraDe(L, H);
+  // les places que la page évite (principal.js, BANDEAU), à la disposition de ses lieux (u1), au portrait dans ses deux formes
+  for (const [L, H, portraitU1] of [[1400, 966, false], [823, 707, false], [390, 844, false], [390, 844, true]]) {
+    const d = disposition(L, H, { j2: true, u1: true, portraitU1 }), eviter = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'].map(k => d.places[k]).filter(Boolean), c = cameraDe(L, H, { u1: true, portraitU1 });
     for (const [x, y] of [[52, 52], [70, 12], [30, 20]]) {
       const f = fleche(lire({ tresor: 10, surplus: 20, x, y }), c, { eviter });
       assert.equal(f.texte, CHERCHE);

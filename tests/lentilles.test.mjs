@@ -120,14 +120,15 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   assert.equal(scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 2, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche, null);
   // affamé sans cible de migration : l'étiquette reste (« toujours visible », § 1.6), sans trait
   const seule = scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 5 }] }), { lentille: 0 }, cam).fleche;
-  assert.ok(seule && seule.texte === 'Cœur affamé' && seule.trait === false, 'affamé sans cible : l\'étiquette seule');
+  // (décision 163 k : ce corps gagne 13 S par pouls, son cœur n'a pas faim ; forme d'avant : « Cœur affamé », ici et au cœur arrivé plus bas)
+  assert.ok(seule && seule.texte === 'Ton cœur cherche à manger' && seule.trait === false, 'en route sans cible : l\'étiquette seule');
   // banc (ctr-f-01-fin, j1-19-*-360) : le cœur arrivé au barycentre de ce qu'il absorbe a pour cible sa propre cellule ;
   // la flèche de longueur nulle se cachait sous son disque. (décision 157 e, défaut N4 du second joueur neuf de S1-1) Elle montrait
   // alors le flocon du plus fort débit, où le cœur n'allait pas : aucune flèche ne ment, l'étiquette seule
   const nourri = { ...BASE, gisements: [{ numero: 0, x: 52, y: 52, reste: 0, resteInitial: 299 }, { numero: 1, x: 68, y: 52, reste: 180, resteInitial: 234, debit: 6, tenu: 1 },
     { numero: 2, x: 72, y: 30, reste: 400, resteInitial: 481, debit: 9, tenu: 1 }] };
   let f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [57, 52] }] }), { lentille: 0 }, cam).fleche;
-  assert.ok(f && !f.trait && f.texte === 'Cœur affamé', 'aucune flèche vers un flocon où il ne va pas');
+  assert.ok(f && !f.trait && f.texte === 'Ton cœur cherche à manger', 'aucune flèche vers un flocon où il ne va pas');
   // une cible de migration sur un flocon révélé reste la tête de la flèche
   f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [68, 53] }] }), { lentille: 0 }, cam).fleche;
   const c68 = versEcran(cam, 68.5, 52.5);
@@ -141,7 +142,7 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   assert.equal(scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 5, y: 5, valide: false } }, cam).ruban.valide, false);
   // avec Flux : les étiquettes
   assert.ok(scene(v, { lentille: 1 }, cam).etiquettes.posees.length > 0);
-  for (const t of ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit', 'Cœur affamé', 'Appel']) assert.equal(relever(t).length, 0, decrireManques(t, relever(t)));
+  for (const t of ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit', 'Ton cœur cherche à manger', 'Cœur affamé', 'Appel']) assert.equal(relever(t).length, 0, decrireManques(t, relever(t)));
 });
 
 test('B3 : le dessin — la toile suit l\'écran et sa densité, le cœur et les étiquettes au bon endroit, aucun texte sous 14 px', () => {
