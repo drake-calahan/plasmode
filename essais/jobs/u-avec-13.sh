@@ -1,0 +1,1 @@
+printf '%s\n' "sans 0" "regle 0" "regle 1" "regle 2" "demi 0" "demi 2" "egal 0" "egal 1" "egal 2" "souple 0" "souple 1" "souple 2" "souple 3" "souple 4" | xargs -P 4 -L 1 sh -c 'node tools/sondes/relier-s1.mjs --utilite --bras $0 --variante $1  --graines 13-16 --sortie out/c-util-avec-$0-$1-13.jsonl > /dev/null'
