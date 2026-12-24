@@ -1,0 +1,89 @@
+// Une Route posée, vue et touchée sur la carte (tâche S1-2c1 ; décisions 157 a, 158 c et 161 c du cahier du J3) : corrections nées de la
+// vraie page, où la petite épingle blanche couvrait le rang du jalon courant, un trait droit traversait les murs à côté du chemin, et un
+// toucher sur le rang d'un jalon posait un Appel à côté. Trames fabriquées (tests/aides/ordres-s2c1.mjs), trois tailles.
+// Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-s2c1.mjs, E1 à E6.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creerDocument } from './aides/dom.mjs';
+import { scene, creerLentilles } from '../src/interface/lentilles.js';
+import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
+import { disposition, modeleHud, placeBulle } from '../src/interface/hud.js';
+import { echelleEcran } from '../src/interface/echelle.js';
+import { casesBarre } from '../src/interface/ordres.js';
+import { tousLesTextesDOrdre } from '../src/interface/textes/ordres.js';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { banc, resume, JALONS, NU, TOUT } from './aides/ordres-s2c1.mjs';
+
+const TAILLES = [[823, 707], [1400, 966], [369, 905]];
+// une Route de trois jalons, numéro 5 : le premier passé, le deuxième courant ; servie, ou en attente
+const POSEE = ({ courant = 2, servie = 2 } = {}) => ({ epingles: [{ numero: 5, x: JALONS[courant - 1][0], y: JALONS[courant - 1][1], t0: 100, type: 4 }],
+  s1: { ordres: [[4, 0, servie, 0, 0, courant, 3, ...JALONS[0], ...JALONS[1], ...JALONS[2], -1, -1, 1, 600]] } });
+// la hauteur du centre du rang d'un jalon au-dessus de sa cellule, et son rayon (trace-ordres.js), à l'échelle de l'écran
+const TETE = 21, RAYON = 11;
+const surRang = (b, c, e, dy = 0) => { const q = b.ecran(c); return { x: q.x, y: q.y - TETE * e + dy }; };
+
+test('158 (c), 161 (c) : une Route posée se montre par son chemin et ses jalons, sans l\'épingle d\'un Appel ni un trait droit à travers les murs ; une Route qui attend a son chemin en tirets', () => {
+  const b = banc(); b.trame(POSEE());
+  const S = scene(b.vue, b.etat(), b.camera, { u1: true });
+  assert.deepEqual(S.epingles.map(p => p.type), [], 'la petite épingle couvrait le rang du jalon courant');
+  assert.deepEqual(S.ordres.jalons.map(j => j.genre), ['passe', 'courant', 'suite']);
+  const r = creerRessenti(); r.trame(b.vue);
+  const pose = placerRessenti(r.modele, b.camera, (x, y) => b.ecran([x, y]), { mesurer: t => 7 * t.length });
+  assert.deepEqual(pose.traits, [], 'le chemin de la Route est son trait');
+  b.trame(POSEE({ servie: 0 }));
+  assert.equal(scene(b.vue, b.etat(), b.camera, { u1: true }).ordres.chemins[0].genre, 'attente');
+  // un Appel, lui, garde son épingle et son trait
+  b.trame({ s1: { ordres: [[2, 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 1, 600]] } });
+  assert.equal(scene(b.vue, b.etat(), b.camera, { u1: true }).epingles.length, 1);
+  const q = creerRessenti(); q.trame(b.vue); assert.equal(placerRessenti(q.modele, b.camera, (x, y) => b.ecran([x, y]), { mesurer: t => 7 * t.length }).traits.length, 1);
+});
+
+test('157 (a) : on touche ce qui est dessiné — le rang d\'un jalon d\'une Route posée, courant ou à venir, ouvre sa feuille aux trois tailles ; juste à côté, un Appel ; un jalon passé ne se touche plus', () => {
+  for (const [l, h] of TAILLES) {
+    const e = echelleEcran(l, h), b = banc({ largeur: l, hauteur: h });
+    b.trame(POSEE());
+    for (const c of [JALONS[1], JALONS[2]]) for (const dy of [0, -RAYON * e + 2, RAYON * e - 2]) {
+      b.clicEn(surRang(b, c, e, dy)); assert.equal(resume(b), 'feuille epingle', `${l} × ${h}, jalon ${c}, à ${dy} px`); assert.deepEqual(b.soumis, []);
+      b.touche('Escape');
+    }
+    const loin = surRang(b, JALONS[2], e); b.clicEn({ x: loin.x + RAYON * e + 20, y: loin.y }); assert.equal(b.soumis.length, 1, 'à côté, un Appel');
+  }
+  const b = banc(); b.trame(POSEE()); b.clicEn(surRang(b, JALONS[0], 1)); assert.equal(b.soumis.length, 1, 'le jalon passé n\'a plus qu\'une pastille');
+});
+
+test('161 (i) : les mots d\'une Route et la bulle de première rencontre laissent lire les rangs de ses jalons', () => {
+  const b = banc(); b.trame(POSEE({ servie: 0 }));
+  const r = creerRessenti(); r.trame(b.vue);
+  const mesurer = t => 7 * t.length, pose = placerRessenti(r.modele, b.camera, (x, y) => b.ecran([x, y]), { mesurer });
+  const q = surRang(b, JALONS[1], 1), dit = pose.etiquettes.filter(o => o.genre === 'service');
+  assert.equal(dit.length, 1, 'elle dit qu\'elle attend');
+  const sur = (o, p, m) => Math.abs(o.x - p.x) < o.l / 2 + m && Math.abs(o.y - p.y) < o.h / 2 + m;
+  assert.ok(!sur(dit[0], q, RAYON - 1), JSON.stringify([dit[0], q]));
+  // la bulle, son ancre au milieu du chemin : elle évite les deux rangs
+  const d = disposition(823, 707, { j2: true, u1: true, barre: casesBarre(TOUT) });
+  for (const ancre of [[76, 34], [70, 20], [66, 17]]) {
+    const B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x: ancre[0], y: ancre[1] } }, undefined, b.vue);
+    for (const c of [JALONS[1], JALONS[2]]) { const p = surRang(b, c, 1); assert.ok(p.x + RAYON < B.x || p.x - RAYON > B.x + B.l || p.y + RAYON < B.y || p.y - RAYON > B.y + B.h, `ancre ${ancre}, jalon ${c} : ${JSON.stringify([B.x, B.y, B.l, B.h, p])}`); }
+  }
+});
+
+test('161 (c) : la question « Remplacer quelle épingle ? » pose le rang d\'une Route au-dessus de sa tête, pas dessus', () => {
+  const b = banc(); b.trame({ ...POSEE(), jetons: { libres: 0, pris: 3 } }); b.clic(NU);
+  assert.equal(resume(b), 'question');
+  const S = scene(b.vue, b.etat(), b.camera, { u1: true }), p = surRang(b, JALONS[1], 1);
+  assert.equal(S.marques.length, 1); assert.ok(S.marques[0].y + S.marques[0].h / 2 <= p.y - RAYON, JSON.stringify([S.marques[0], p]));
+});
+
+test('158 (c) : la feuille d\'une Route dit son jalon — « Route : jalon 2 sur 3 » ; le tracé d\'une image à l\'autre ne change que si la Route change', () => {
+  const b = banc(); b.trame(POSEE()); b.clic(JALONS[1]); assert.equal(resume(b), 'feuille epingle');
+  const m = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707, { j2: true, u1: true, barre: casesBarre(TOUT) }), notions: TOUT });
+  assert.match(JSON.stringify(m.feuille).replaceAll('\u00a0', ' '), /Route.{0,12}jalon 2 sur 3/i, JSON.stringify(m.feuille).slice(0, 400));
+  const document = creerDocument(), toile = document.createElement('canvas'), L = creerLentilles({ toile }), sorties = [0, 1].map(() => L.dessiner(b.vue, b.etat(), b.camera, { largeur: 823, hauteur: 707, u1: true, echelle: 1, eviter: [], eviterRessenti: [] }).ordres);
+  assert.equal(sorties[0].jalons[0], sorties[1].jalons[0], 'les objets sont repris');
+});
+
+test('S1-09, 158 : les textes d\'ordre passent au relevé du lexique, sans espace avant une ponctuation double qui se coupe', () => {
+  const T = tousLesTextesDOrdre();
+  assert.ok(T.length >= 20, `${T.length} textes`);
+  for (const t of T) { assert.doesNotMatch(t, / [:;?!»]/, `« ${t} » : une espace insécable`); const m = relever(t); assert.equal(m.length, 0, decrireManques(t, m)); }
+});
