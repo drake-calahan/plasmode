@@ -27,8 +27,8 @@ mesures sont prises **sous charge** (4 cœurs partagés, `nice -n 19`). La logiq
 | (j) Les mots | **fait** | [Envoyer], [Annuler] au lexique ; § 6 |
 | 160 (e) : `feuille.leve` ôté, `prendJeton` pour tout ordre | **fait** | |
 | S1-18 sur la vraie page | **tenu**, avec une réserve | Appel 1, D'abord 2, Tenir 2, Lame 3 ; Route de 4 en 6 ; une Route de 3 en 5 dépasse la lettre de « chaque ordre ≤ 3 » (§ 3.1) |
-| Allocations par image | **aucune de plus** | au plus 0,25 octet d'écart par redessin avec la base, dans les deux sens (§ 3.3) |
-| Suite complète (CI) | **tenue** | 3190 sur 3196 ; les six échecs sont la dette nommée (§ 5) |
+| Allocations par image | **aucune de plus**, Route comprise depuis les corrections (§ 8) | au plus 0,25 octet d'écart par redessin avec la base, dans les deux sens (§ 3.3) ; trois Routes à l'écran : 74,8 et 77,0, sous les 96 |
+| Suite complète (CI) | **tenue** | 3190 sur 3196 (§ 5) ; après les corrections, 3220 sur 3226 (§ 8) ; les six échecs sont la dette nommée |
 
 ## 1. Fait
 
@@ -71,7 +71,7 @@ Critères 4 et 5 de 161 : de la tâche suivante. Aucune mesure de temps sur un v
 | Essais neufs | `ordres-s2c1`, `barre-s2c1`, `route-ecran-s2c1`, `sondes-s2c1` ; aides `ordres-s2c1.mjs`, `barre-s2c1.mjs` |
 | Essais refondus, forme d'avant citée | `boutons-u1d`, `carmin-i5b`, `carnet-acte2`, `controle`, `ecran-j2`, `gestes-j1`, `gestes-s1`, `hud`, `lexique`, `ordres-155` ; `rencontres-u1` : un essai de plus |
 | Outils | `tools/sondes/ordres-s2c1.mjs` et `mutations-s2c1.mjs` (neufs, essais de fumée dans `sondes-s2c1`) ; motifs remis à jour : `mutations-157`, `-160`, `-s1d`, `-s1f` |
-| Preuves | `docs/v2/s1/captures/s1-2c1/` (33 JPEG, 139 Ko au plus), `docs/v2/s1/releves/s2c1-barre.jsonl`, `s2c1-gestes.jsonl` |
+| Preuves | `docs/v2/s1/captures/s1-2c1/` (33 JPEG, 139 Ko au plus ; et une des corrections, § 8), `docs/v2/s1/releves/s2c1-barre.jsonl`, `s2c1-gestes.jsonl` |
 
 Aucune commande neuve : `NOTION_DE_COMMANDE` ne change pas (la Route y est depuis S1-2a1). Un journal d'avant se rejoue au bit près :
 aucun fichier de `src/logique` n'est touché.
@@ -138,8 +138,8 @@ quatre. Autres fenêtres essayées (700 × 483, 1024 × 768, 390 × 844, 360 × 
 | question | 107,2 ; 107,4 | 78,3 ; 78,3 |
 | feuille | 175,6 ; 175,3 | 118,8 ; 118,8 |
 
-L'écart, 504 octets sur 2 000 redessins, va dans les deux sens. **Limite** : cet essai joue l'Éveil, qui n'a ni barre ni Route. Sur la toile d'un ordre,
-les objets sont repris d'une image à l'autre (un essai le vérifie) et le chemin n'est refait que toutes les dix tics. L'essai lui-même dépasse
+L'écart, 504 octets sur 2 000 redessins, va dans les deux sens. **Corrigé après la contre-épreuve** : cette table n'avait ni Route ni ordre armé, et une
+Route allouait 248 octets de plus par image. La variante « Route » et ses mesures sont au § 8 (D3). L'essai lui-même dépasse
 ici ses 110 s par variante quand la machine est chargée (8 des 14 variantes) ; ses mesures, prises une à une, sont celles de la table, et la CI le joue.
 
 ## 4. Essais et mutations
@@ -171,7 +171,8 @@ six mutations D et huit E au lieu de sept et dix : corrigée dans b5c76462.
 
 > Ordres (la barre, dite par un lecteur d'écran) · Appel, D'abord, Tenir, Route, Relier, Cœur, Lame (les cases) · Envoyer, Annuler (la Route) · jalon
 > (un point d'une Route, numéroté) · Prendre, Explorer (dans la bulle de visée seulement : « Prendre ce flocon », « Explorer jusqu'ici ») ·
-> « Servir d'abord », « Tenir ce bras », « Tenir ce flocon », « Rien à tenir ici », « Jalon 2 · 23 cellules », « Jalon 3 : un mur ».
+> « Servir d'abord », « Tenir ce bras », « Tenir ce flocon », « Rien à tenir ici », « Jalon 2 · 23 cellules », « Jalon 3 : un mur » ; depuis les corrections, « Déjà
+> servie d'abord : ne plus l'être », et la réponse « Cette épingle ne passe plus d'abord. »
 
 `Envoyer` et `Annuler` sont entrés à `textes/lexique.js` ; tous les textes neufs passent au relevé du lexique et des espaces insécables.
 
@@ -221,3 +222,71 @@ sans légende ; le refus est à l'endroit touché ; rien ne bouge d'une image à
 **Limites.** La vraie page est jouée dans le Chromium du conteneur, sans carte graphique, au doigt simulé ; graine 1. Premier contact et Le détour ont leur
 partie entière à la sonde ; La lampe, Le dédale et Carmin n'ont que les essais de disposition. Le critère 5 (un joueur neuf emploie trois ordres sans qu'on
 les nomme) n'a pas été essayé.
+
+## 8. Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/s1/contre-s1-2c1.md`, tête bb519178, verdict **renvoyé** (D1, D2, D3 majeurs ; m1, m2 mineurs). Les cinq défauts se
+reproduisent : **tous corrigés, aucun refusé**. Essais d'abord, vus échouer, commis seuls ; ceux de m2 naissent verts, puisque le code était juste,
+et sont prouvés par leurs mutations. Aucun fichier de `src/logique` n'est touché. Toutes les mesures : **sous charge**.
+
+| Défaut | Correction | Preuve |
+|---|---|---|
+| **D1** la bulle dit « Servir d'abord » quand le toucher l'ôte | La visée lit le champ 50 (`OR_DABORD`). Sur l'épingle qui passe déjà d'abord, ou sur son flocon : « Déjà servie d'abord : ne plus l'être » ; l'ordre donné : « Cette épingle ne passe plus d'abord. » De même par F, par la feuille, par deux touchers, et à la pause, où la trame ne montre pas encore l'ordre | essais fae4e4b5, 4 échecs ; code 46027da5 ; mutations F1 à F3 |
+| **D1, suite** : à 823 × 707, le panneau de l'objectif cachait le début de cette bulle | Trouvé en relisant D1 sur la vraie page. La bulle de visée et la cause d'un jalon refusé évitent les panneaux, les boutons, la barre et la ligne d'aide : elles glissent de côté, ou passent de l'autre côté du point | essais 5e9678ae, 5ef774f9, 2 échecs ; code 5f3e7bf2 ; mutations F9 à F12 ; capture `corrections-823-deja-dabord.jpg` |
+| **D2** la question se perd sans un mot | Ce que l'écran ouvre par-dessus elle (pioche, Azur à merci, addition, objectif) la garde ; elle revient dès que rien ne la couvre, et son ordre part s'il y a un jeton. Un glisser perdu la rend aussi. L'Appel, Tenir, D'abord, la Route et la Morsure suivent la même règle | essais 84bc10a9, 5 échecs, dont une vraie partie ; f272c3cf, 1 échec ; code 14766152, 1cf60346 ; mutations G1 à G10 |
+| **D3** une Route alloue par image | Aucune fonction ni liste n'y naît plus par image, ses chemins s'écrivent dans des listes gardées, la toile reçoit des entiers. `ordresDans` ne fait plus calculer la réponse entière de `apercuRoute` : `cheminRouteDans` n'écrit que le chemin | essais 41a8b845, 23fc2033 ; code 4abf1bcf ; variante « route » de `allocations-ecran.mjs` ; mutations H1, H2 |
+| **m1** un second jeton à la pause | [D'abord] et [Tenir] visent aussi l'Appel déjà parti, ou noté en attente d'un jeton : il reçoit l'ordre à sa première trame, comme T juste après le relâcher | essais fae4e4b5, 8 échecs ; code 46027da5 ; mutations F4 à F8 |
+| **m2** sept règles sans essai | X4 : la première étiquette se compare au dernier tracé de l'ordre, forme d'avant citée. Un essai pour X2, X7, X9, X11, X12 et X13 | essais fe45e9ca ; les sept mutations prises |
+
+**Sorties d'échec**, une par défaut majeur :
+
+```
+D1  not ok 1 - … + "Servir d'abord"   - "Déjà servie d'abord : ne plus l'être"
+D2  not ok 1 - … + null, 'repos'      - { typeAppel: 'etendue', x: 40, y: 30 }, 'question'
+D3  {"panneau":"aucun","route":[3,9],"debut":1000,…,"parRedessin":4674.208,"ramassages":11}   (seuil 96, 0 ramassage)
+```
+
+**Les scripts de la contre-épreuve, rejoués au code final.** D1 : la bulle, puis `prioriser` et sa ligne. D2 : la question est là après la pioche. m1 : un
+seul `appeler` pour [D'abord] comme pour [Tenir]. D3 : 49,136 octets par dessin avec une Route comme
+sans (avant : 297 et 49). Avec une bulle de visée, 49,136 aussi (81 avant 5f3e7bf2).
+
+**Allocations avec trois Routes à l'écran** (une posée, une qui attend le tic suivant, une qu'on trace ; `--route`), octets par redessin :
+
+| Fenêtre | Sans Route | Trois Routes, avant | Trois Routes, après |
+|---|---|---|---|
+| trames 1 000 | 90,8 | 4 674, 11 ramassages | **74,8**, 0 ramassage |
+| trames 400 | 92,5 | 4 317, 11 ramassages | **77,0**, 0 ramassage |
+
+La vue de cet essai avance d'un tic par image : ses chemins s'y refont une image sur dix, bien plus souvent qu'en jeu, et les 4 674 octets comprennent ce calcul. La
+moyenne plus basse avec les Routes que sans n'a pas été expliquée ; je ne la compte pas comme un gain. L'essai entier, lancé ici sous charge, perd cinq de ses seize
+variantes au délai de 110 s ; mesurées une à une, elles tiennent, et la CI le joue entier. **Limite** : la toile est muette, comme dans tout cet essai ; ce que le
+navigateur alloue lui-même n'est pas mesuré.
+
+**Trouvé en corrigeant**, chacun avec son essai : « d'abord » donné à une cible neuve se perdait quand la question remplaçait une épingle, qui ne renaît
+qu'au bout de 60 tics ; un Tenir promis prenait la place d'une question ouverte ; la Lame se rangeait et l'aperçu se fermait sans un mot quand l'écran
+s'ouvrait de lui-même. La table en tête de `controle.js` a deux lignes de plus, pour l'écran qui s'ouvre de lui-même et pour l'addition ou l'objectif touchés.
+
+**Mutations** : `mutations-s2c1.mjs` en porte 92, dont 31 neuves (F 12, G 10, H 2, X 7). **91 jouées, 91 prises.** La dernière, H1, demande l'essai des allocations,
+trop long ici sous charge : mesurée à la main, elle donne 3 221 octets par redessin contre 74,8, pour un seuil de 96. X2 survivait au premier essai écrit pour elle (à
+gauche, la vue rattrape la croix avant le second pas) : il joue maintenant les quatre directions. Les 61 d'avant ont été rejouées à db4843ef ; après le placement de
+la bulle, E9, D2, T1 et X4 de nouveau. Motifs déplacés dans d'autres sondes, rejoués et pris : `mutations-s1d` G8, `-s2a1` A1, A3, A4, A5. De `mutations-160`, les
+14 qui touchent le contrôle ou les visées : prises. Les 50 sondes `--verifier` : code 0.
+
+**Rejoué sur la vraie page** (Chromium du conteneur, graine 1) : les six tables de S1-18. Au code de db4843ef, Premier contact à 1400 × 966 (29 ordres sur 29)
+et Le détour à 369 × 905 (23 sur 23) ; au code final, 65454908, Premier contact à 823 × 707 et 369 × 905 (29 et 29), Le détour à 1400 × 966 et 823 × 707 (23 et
+23). Les 156 ordres partent, avec les mêmes comptes et les mêmes suites de gestes qu'au relevé d'avant ; 0 erreur de console. Au code de 5f3e7bf2, la bulle de D1
+regardée à 823 × 707 et 369 × 905, une Route tracée à 1400 × 966. Le relevé de la barre au pixel n'a pas été rejoué.
+
+**Suite complète**, lue dans la CI (« Vérification »). Au commit 65454908, qui porte tout le code et tous les essais, run 51629879358 : 3 226 essais, 3 220 réussis,
+6 échecs, qui sont les six de la dette nommée ; aucun intermittent. Au commit db4843ef, avant le placement de la bulle, run 51624557947 : 3 218 sur 3 224, les mêmes
+six. Les commits d'après n'ajoutent que des documents. `npm run verifier` : code 0.
+
+**Au directeur.**
+1. *[D'abord] sur l'épingle qui l'est déjà* : je garde la règle du § 2.2 du cahier du sprint, elle l'ôte, et l'écran le dit avant et après. L'autre choix, ne rien
+   faire, demanderait une décision.
+2. *[Tenir] sur une épingle qui passe d'abord* la remplace, et « d'abord » se perd avec elle, sans que l'écran le dise (la règle, § 2.2). Proposition : le contrôle le
+   redonne à la nouvelle épingle, comme il sait déjà le faire pour un Appel qui part.
+3. *La question revient* plutôt que de dire « Ordre annulé » : la contre-épreuve laissait le choix. Un ordre neuf qui demande lui aussi une épingle prend sa place.
+4. *La Lame armée se range*, et le dit, quand la pioche ou Azur à merci s'ouvre ; Tenir, D'abord et la Route restent armés. 161 (a) dit que sa règle n'a pas
+   changé. Proposition : la garder armée comme les autres.
+5. *Décision 163 (e)*, qui n'est pas sur cette branche : à la fusion, « d'abord » sur un Appel seul (bouton gris) est à accorder avec la case [D'abord].
