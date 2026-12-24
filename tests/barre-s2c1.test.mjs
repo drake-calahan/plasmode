@@ -132,7 +132,7 @@ test('161 (c) : dès le premier jalon la case [Route] devient [Envoyer], à la m
 test('161 (e) : la lettre de chaque case se lit quand un clavier a servi, jamais au doigt', () => {
   const p = page(823, 707), lettres = () => CASES.filter(c => c.ecrite && c.lettre).map(c => { const k = chercher(p.caseDe(c.nom), x => x.className === 'touche')[0]; return k && visible(k) ? k.textContent : null; });
   p.montrer(REPOS); assert.deepEqual(lettres(), [null, null, null, null]);
-  p.montrer({ ...REPOS, clavier: true }); assert.deepEqual(lettres(), ['F', 'T', 'G', 'L']);
+  p.montrer({ ...REPOS, clavier: true }); assert.deepEqual(lettres(), ['F', 'T', 'J', 'L']);
 });
 
 test('161 (a) et (i) : la barre se cache sous la pioche ; à l\'Éveil et sans notion d\'ordre, elle n\'existe pas', () => {

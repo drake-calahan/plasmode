@@ -27,8 +27,9 @@ test('161 (a) : sept cases dans l\'ordre fixe, une ligne de données par case �
     for (const champ of ['nom', 'mot', 'signe', 'code', 'lettre', 'notion', 'reserve', 'ecrite', 'prix', 'viser']) assert.ok(champ in c, `${c.nom} : ${champ}`);
     assert.equal(caseDe(c.nom), c);
   }
-  // les touches de la décision 161 (e) ; R réservée à Relier ; la Route n'a pas de touche au cahier, G est proposée au directeur
-  assert.deepEqual(Object.fromEntries(CASES.filter(c => c.code).map(c => [c.nom, c.code])), { dabord: 'KeyF', tenir: 'KeyT', route: 'KeyG', relier: 'KeyR', lame: 'KeyL' });
+  // les touches de la décision 161 (e) ; R réservée à Relier ; la Route n'a pas de touche au cahier, J (jalons) est proposée
+  // au directeur (forme d'avant, dans la même tâche : G, que le § 3.2 de docs/v2/s1/SPEC.md garde à « Échéance suivante »)
+  assert.deepEqual(Object.fromEntries(CASES.filter(c => c.code).map(c => [c.nom, c.code])), { dabord: 'KeyF', tenir: 'KeyT', route: 'KeyJ', relier: 'KeyR', lame: 'KeyL' });
   for (const c of CASES) if (c.code) { assert.equal(c.code, `Key${c.lettre}`, c.nom); assert.ok(!(c.code in TOUCHES_J2) || ['KeyF', 'KeyT', 'KeyL'].includes(c.code), `${c.code} ne prend la place d'aucune autre touche`); }
   // Relier et Cœur : leur place, sans règle à l'écran (tâche suivante)
   assert.deepEqual(CASES.filter(c => !c.ecrite).map(c => c.nom), ['relier', 'coeur']);
@@ -302,17 +303,17 @@ test('161 (e) : la croix reste dans le lieu, et la vue la suit quand elle sort d
 });
 
 test('161 (e) : T, F, G et L arment leur case, la même touche désarme ; Entrée donne l\'ordre à la croix ; Maj + Entrée pose un jalon', () => {
-  const b = banc(); for (const [code, arme] of [['KeyT', 'tenir'], ['KeyG', 'route 0'], ['KeyF', 'dabord'], ['KeyL', 'lame']]) { b.touche(code); assert.equal(resume(b), arme, code); }
+  const b = banc(); for (const [code, arme] of [['KeyT', 'tenir'], ['KeyJ', 'route 0'], ['KeyF', 'dabord'], ['KeyL', 'lame']]) { b.touche(code); assert.equal(resume(b), arme, code); }
   b.touche('KeyL'); assert.equal(resume(b), 'repos');
-  for (const code of ['KeyT', 'KeyG', 'KeyF']) { b.touche(code); b.touche(code); assert.equal(resume(b), 'repos', `${code} deux fois`); }
+  for (const code of ['KeyT', 'KeyJ', 'KeyF']) { b.touche(code); b.touche(code); assert.equal(resume(b), 'repos', `${code} deux fois`); }
   // Tenir, la croix sur son cœur : C, T, Entrée
   const t = banc(); t.touche('KeyC'); t.touche('KeyT'); t.touche('Enter'); assert.deepEqual(t.soumis, [appeler([52, 52], 'gisement', 'tenir')]); assert.equal(resume(t), 'repos');
   // la Route : Maj + Entrée pose, Entrée pose le dernier et envoie
-  const r = banc(); r.touche('KeyC'); r.touche('KeyG');
+  const r = banc(); r.touche('KeyC'); r.touche('KeyJ');
   viserCroix(r, JALONS[0]); r.touche('Shift+Enter'); viserCroix(r, JALONS[1]); r.touche('Shift+Enter'); assert.deepEqual([r.soumis, r.etat().jalons.length], [[], 2]);
   viserCroix(r, JALONS[2]); r.touche('Enter'); assert.deepEqual(r.soumis, [route(JALONS.slice(0, 3))]);
   // Entrée sur le dernier jalon l'envoie sans le doubler
-  const s = banc(); s.touche('KeyC'); s.touche('KeyG'); for (const j of JALONS.slice(0, 2)) { viserCroix(s, j); s.touche('Shift+Enter'); } s.touche('Enter'); assert.deepEqual(s.soumis, [route(JALONS.slice(0, 2))]);
+  const s = banc(); s.touche('KeyC'); s.touche('KeyJ'); for (const j of JALONS.slice(0, 2)) { viserCroix(s, j); s.touche('Shift+Enter'); } s.touche('Enter'); assert.deepEqual(s.soumis, [route(JALONS.slice(0, 2))]);
 });
 
 test('161 (e) : au clavier, F et Suppr agissent sur l\'épingle sous la croix ; Tab y mène la croix ; un ordre armé sans croix ni épingle dit quoi faire', () => {
@@ -331,7 +332,7 @@ test('161 (e) : la Lame au clavier — Entrée pose un bout du trait, puis l\'au
 
 test('161 (e) : la croix marche à l\'Éveil aussi (table du J1), sans barre ni ordre armé', () => {
   const b = banc({ notions: null }); b.touche('KeyC'); viserCroix(b, TACHE); b.touche('Enter'); assert.deepEqual(b.soumis, [A(TACHE)]);
-  for (const code of ['KeyT', 'KeyG', 'KeyL']) b.touche(code); assert.equal(resume(b), 'repos'); assert.equal(b.ordre('route'), false);
+  for (const code of ['KeyT', 'KeyJ', 'KeyL']) b.touche(code); assert.equal(resume(b), 'repos'); assert.equal(b.ordre('route'), false);
   assert.equal(TOUCHES_J1.KeyC, 'croix'); assert.equal(TOUCHES_J2.KeyC, 'croix');
 });
 
