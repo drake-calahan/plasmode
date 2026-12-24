@@ -4,7 +4,7 @@
 // cellule vaut −1, et la peau, qui grise déjà une cellule affamée, l'éteint. Seules les cellules montrées le disent, sous la donnée
 // `conduite: 1` seulement : ailleurs, un lambeau posé sur un flocon nourrit encore Azur (le siège y compte toutes ses cellules).
 // Mutations qui doivent faire échouer un essai (tools/sondes/mutations-163b.mjs) : le lambeau éteint dans tous les lieux ; une cellule cachée
-// marquée ; le corps relié éteint aussi ; les cellules du joueur éteintes.
+// marquée ; le corps relié éteint aussi ; les cellules du joueur éteintes ; le bord du lambeau resté vif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -69,6 +69,19 @@ test('163 (i), peau : l\'adaptateur et la texture `corps` éteignent le lambeau,
   peau.tic(c, true);
   const B = l => [...new Set(l.map(i => peau.corps[4 * i + 2]))];
   assert.deepEqual(B(s.lambeau), [0]); assert.deepEqual(B(s.azurRelie), [191]); assert.deepEqual(B(s.relie), [191]); assert.deepEqual(B(s.delie), [191]);
+});
+
+test('163 (i), peau : le lambeau s\'éteint jusqu\'à son bord — la matière déborde d\'une cellule et le rendu lit la texture entre quatre cellules ; autour du corps relié, le bord reste vif', () => {
+  // (vu dans la vraie page, graine 13, à 2:50 : les 58 cellules éteintes à la trame, et seul le milieu des parties épaisses gris ; les cellules
+  // mortes autour valaient 255, « hors du corps : neutre », et le mélange de quatre cellules rallumait tous les bords et les fils minces)
+  const s = scene(), v = lire(s.monde), W = v.W, peau = new Peau({ W, H: v.H, cell: 8, agents: 1024, finesse: 1 });
+  peau.tic(creerAdaptateur(W, v.H).remplir(v), true);
+  // ce que lit le rendu au point (x, y), en cellules : le mélange linéaire des quatre centres voisins (texture LINEAR), 0 à 1 ; éteint : 0,12 au plus (render.js, `fed`)
+  const lu = (x, y) => { const gx = x - 0.5, gy = y - 0.5, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0, B = (a, b) => peau.corps[4 * (b * W + a) + 2] / 255; return (B(x0, y0) * (1 - fx) + B(x0 + 1, y0) * fx) * (1 - fy) + (B(x0, y0 + 1) * (1 - fx) + B(x0 + 1, y0 + 1) * fx) * fy; };
+  const autour = (x0, y0, n) => { const l = []; for (let y = y0 - 1; y <= y0 + n + 1; y += 0.25) for (let x = x0 - 1; x <= x0 + n + 1; x += 0.25) l.push(lu(x, y)); return l; };
+  assert.ok(Math.max(...autour(40, 19, 3)) <= 0.12, `le lambeau et une cellule autour : ${Math.max(...autour(40, 19, 3))}`);
+  assert.ok(Math.min(...autour(28, 18, 5)) >= 0.74, `Azur reliée et son bord : ${Math.min(...autour(28, 18, 5))}`);
+  assert.ok(Math.min(...autour(12, 19, 3), ...autour(4, 18, 5)) >= 0.74, 'les corps du joueur et leurs bords');
 });
 
 test('163 (i) : au rejeu de la graine 13, après la coupe de 2:18, les cellules montrées qu\'aucun chemin ne relie au cœur d\'Azur sont éteintes, et elles seules', () => {
