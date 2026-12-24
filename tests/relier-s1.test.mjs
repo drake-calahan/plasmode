@@ -372,3 +372,50 @@ test('158 d et f : l\'aperçu (apercuRelier) refait la règle sur la trame seule
   }
   assert.ok(compte.ok >= 5 && compte[BRAS] >= 5 && compte[PRES] >= 5 && compte[LOIN] >= 5, JSON.stringify(compte));
 });
+
+// ------------------------------------------------------------------------------------------- nés des mutations (docs/v2/s1/lot-s1-2a2.md § 4)
+
+/** Ce que l'aperçu lit d'une petite scène : la maille, à qui est chaque cellule, les cœurs du joueur (comme tests/route-s1.test.mjs). */
+function vueScene(m, org) {
+  const proprio = Uint8Array.from(m.proprio, (p, i) => (m.mur[i] ? F.PROPRIO_MUR : p)), coeurs = new Int16Array(F.CO_LIGNES * F.CO_LARGEUR).fill(-1);
+  org.etat.coeurs.forEach((c, r) => { coeurs[r * F.CO_LARGEUR + F.CO_X] = c.cellule % m.L; coeurs[r * F.CO_LARGEUR + F.CO_Y] = Math.floor(c.cellule / m.L); });
+  return { W: m.L, H: m.H, N: m.N, proprio, coeurs };
+}
+
+test('158 d, nés des mutations : les bornes au plus juste, pour la commande et pour l\'aperçu — 20 cellules passent, 21 non ; un détour de 1,99 fois le passage est de près, de 2,12 fois non ; deux parts détachées ; l\'amas', async () => {
+  const { apercuRelier } = await import('../src/interface/relier.js');
+  const coupe = s => { oter(s.monde, s.org, [[22, 20], [22, 35]]); composerCorps(s.monde, s.org); };
+  for (const [dit, options, a, b, cause, n, avant] of [
+    ['20 cellules', { cellules: PEIGNE(41) }, [40, 20], [40, 41], 0, 20], ['21 cellules', { cellules: PEIGNE(42) }, [40, 20], [40, 42], LOIN, 21],
+    // par le corps, en cinquièmes de cellule : 5 × (2 × (x − 20) + 15) − 6, les deux coins pris en biais ; le passage : 75
+    ['le corps fait 149 pour 75', {}, [28, 20], [28, 35], PRES, 14], ['159 pour 75', {}, [29, 20], [29, 35], 0, 14],
+    ['deux parts détachées', {}, [40, 20], [40, 35], DETACHE, 0, coupe],
+    ['du milieu d\'un amas', { cellules: [...PEIGNE(45), ...rect(41, 14, 53, 26)] }, [47, 20], [40, 45], 0, 18]]) {
+    const s = await scene(options); if (avant) avant(s);
+    const m = s.monde, v = apercuRelier(vueScene(m, s.org), a, b), e = commander(m, relier(...a, ...b));
+    assert.deepEqual(e.map(x => [x.cause, x.cellules]), cause === 0 ? [] : [[cause, n]], dit);
+    assert.deepEqual([v.refus?.cause ?? 0, v.cellules], [cause, n], `l'aperçu, ${dit}`);
+    if (cause === 0) assert.deepEqual(v.chemin, [...s.org.etat.intentions[0].chemin], dit);
+  }
+});
+
+test('158 d, nés des mutations : une seule cellule d\'un autre sur un pas en biais du passage, ses coins libres, suffit à le refaire ; et il repart du bout de la pousse, non du bras', async () => {
+  const s = await scene({ cellules: [...PEIGNE(35), ...rect(41, 35, 52, 35)] }), m = s.monde, org = s.org; assert.deepEqual(commander(m, relier(40, 20, 52, 35)), []);
+  const c = [...org.etat.intentions[0].chemin].map(s.xy), biais = k => c[k][0] !== c[k - 1][0] && c[k][1] !== c[k - 1][1], k = c.findIndex((_, q) => q > 1 && q < c.length - 1 && biais(q) && biais(q + 1));
+  assert.ok(k > 0, 'deux pas en biais de suite'); poser(m, creerCorps(m, { nom: 'azur' }), [c[k]]);
+  assert.deepEqual(s.seconde(), []); const apres = [...org.etat.intentions[0].chemin].map(s.xy);
+  assert.notDeepEqual(apres, c); assert.ok(!apres.some(([x, y]) => x === c[k][0] && y === c[k][1]));
+  // sept cellules poussées depuis le haut, puis un mur vivant plus bas : le passage refait part de la septième, ou de l'une des trois d'avant
+  const p = await scene(), M = p.monde; commander(M, relier(40, 20, 40, 35)); poser(M, p.org, rect(40, 21, 40, 27)); poser(M, creerCorps(M, { nom: 'azur' }), rect(38, 31, 42, 31));
+  assert.deepEqual(p.seconde(), []); const [t] = p.org.etat.intentions; assert.ok(t.y >= 24 && t.y <= 27, `${t.x}, ${t.y}`);
+  assert.equal(t.chemin.length - 2, passageLibre(M, bout(M, p.i(40, 27)), bout(M, p.i(40, 35))).n);
+});
+
+test('158 d, nés des mutations : relierTombe dit sa cause à l\'écran ; l\'automate de l\'écran lit la notion d\'un Relier', async () => {
+  const { notionDeCommandeEcran } = await import('../src/interface/automates/ecran.js'); assert.equal(notionDeCommandeEcran(relier(1, 1, 2, 2)), 'relier');
+  const { P, M, org, c } = partieAuDetour(); soumettreJoueur(P, c); avancerPartie(P, 1); evenements(P); assert.equal(org.etat.intentions.length, 1);
+  oter(M, org, rect(c.x - 17, c.y, c.x, c.y)); let e = null;
+  for (let t = 0; t < 20 && e === null; t++) { avancerPartie(P, 1); e = evenements(P).find(x => x.type === 'relierTombe') ?? null; }
+  assert.equal(e?.cause, BRAS); const tr = prendreTrame(P), v = creerLecteur().lire(tr.buffer), b = [...Array(F.EV_LIGNES).keys()].find(r => v.evenements[r * F.EV_LARGEUR + F.EV_TYPE] === 65) * F.EV_LARGEUR;
+  assert.deepEqual([v.evenements[b + F.EV_A1], v.evenements[b + F.EV_A2]], [e.epingle, BRAS]); rendreTrame(P, tr.buffer);
+});
