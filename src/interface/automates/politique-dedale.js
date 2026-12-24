@@ -13,7 +13,8 @@
 //    en attente ou Appel de cette décision à RAYON_EPINGLE près) est gardé ; sans jeton libre, l'épingle la plus ancienne
 //    qui ne sert aucun point voulu ni G3 est relevée (remplacer ; une épingle par commande de la décision : lot L2R, m3 de
 //    contre-l2-2.md, la même épingle était relevée pour deux points). Le troisième jeton sert l'Appel de gisement sur G3 dès
-//    qu'il est révélé (non vide, non tenu, non épinglé, à portée) ;
+//    qu'il est révélé (non vide, non tenu, non épinglé, à portée, et son centre pas encore au corps du cœur : sous le service
+//    « max » du lieu, un Appel vers une cellule déjà prise est refusé « déjà là » (décision 154 f) ; D1 de contre-s1-2a1.md) ;
 // 3. (parade) toute branche du corps qui s'écarte du chemin de plus de ECART_RENDRE (6) cellules et ne porte pas de
 //    gisement tenu : rendre (une structure du champ 15 dont la puce est à plus de 6 cellules du chemin, distance à pied,
 //    et à plus de rayon + 2 du centre de tout gisement tenu ; une fois par numéro) ;
@@ -72,7 +73,7 @@ import {
   PI_OUVERTE, PI_PASSABLE, TB_CURIOSITE, TB_PHI_COEUR, TYPES_EPINGLE, tenuDe, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
-import { JALONS_MAX } from '../route.js';
+import { JALONS_MAX, corpsRelie } from '../route.js';
 import { decide, jetonsLibres, creerSuivi, suivreAtteintes, finDecision, ligneGisement, lever } from './scripte.js';
 
 /**
@@ -337,11 +338,11 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     lever(memoire.suivi, n);
     sortie.push({ type: 'remplacer', epingle: n, x: v.x, y: v.y });
   }
-  //    le troisième jeton : G3 révélé, non vide, non tenu, non épinglé, à portée
+  //    le troisième jeton : G3 révélé, non vide, non tenu, non épinglé, à portée, son centre pas encore au corps du cœur
   if (g3 >= 0 && libres > 0) {
     const b = g3 * GI_LARGEUR, x = G[b + GI_X], y = G[b + GI_Y];
     if (G[b + GI_RESTE] > 0 && tenuDe(G[b + GI_TENU_RAYON]) !== 1 && !epingleA(vue, x, y, rayonDe(G[b + GI_TENU_RAYON]), sortie)
-      && distances[y * W + x] < PORTEE_APPEL) { sortie.push({ type: 'appeler', x, y, typeAppel: 'gisement' }); libres--; }
+      && distances[y * W + x] < PORTEE_APPEL && !corpsRelie(vue).includes(y * W + x)) { sortie.push({ type: 'appeler', x, y, typeAppel: 'gisement' }); libres--; }
   }
   if (memoire.parade) paradeDedale(vue, sortie, memoire);
   // 7. autoCoupe : à 3:00, couper à 40 pas derrière le front

@@ -37,7 +37,8 @@ export const USURE = 300, BORNE = 400;
 export const DONNEES = Object.freeze(['avant', 'lieu', 's1', 'libre']);
 
 /** Les données du lieu `nom` : « avant », « lieu », « s1 » (voir l'en-tête) ou « libre » (celles du lot S1-1d : le lieu livré sans
- * `pousseChoisie` ni `usureMorsure`, décisions 154 a et e) ; `usure` (tics) remplace leur délai d'usure. */
+ * `pousseChoisie` ni `usureMorsure`, décisions 154 a et e, ni `conduite`, venue après, décision 162) ; `usure` (tics) remplace leur délai
+ * d'usure. */
 export function donneesDe(nom, donnees, usure = null) {
   if (!DONNEES.includes(donnees)) throw new RangeError(`usure-s1 : données « ${donnees} » (${DONNEES.join(', ')})`);
   const lieu = donnees === 'avant' ? sansS1(lireLieu(nom)) : lireLieu(nom);
@@ -45,7 +46,7 @@ export function donneesDe(nom, donnees, usure = null) {
     lieu.service = 'relatif'; lieu.usure = USURE;
     if (Array.isArray(lieu.notions) && !lieu.notions.includes('priorite')) lieu.notions.push('priorite');
   }
-  if (donnees === 'libre') { delete lieu.pousseChoisie; delete lieu.usureMorsure; }
+  if (donnees === 'libre') { delete lieu.pousseChoisie; delete lieu.usureMorsure; delete lieu.conduite; }
   if (usure !== null) lieu.usure = usure;
   return lieu;
 }

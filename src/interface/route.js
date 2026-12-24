@@ -77,7 +77,7 @@ function cheminDans(vue, dist, a, sortie, n) {
   return n;
 }
 /** Dans `t.corps` : les cellules du joueur reliées à l'un de ses cœurs (coeur.js, composerCorps : un coin tenu par un autre ou un mur est fermé) ; rend leur nombre. */
-function corpsRelie(vue, t) {
+function corpsRelieDans(vue, t) {
   const { W, H, proprio, coeurs } = vue, { vu, corps } = t;
   let n = 0;
   vu.fill(0);
@@ -96,6 +96,11 @@ function corpsRelie(vue, t) {
   }
   return n;
 }
+/** Les mêmes, en une liste neuve : relier.js et la politique du Dédale la gardent le temps d'un calcul, les tampons se reprennent (S1-2a1, D1 ; S1-2a2). */
+export function corpsRelie(vue) {
+  const t = tamponsDe(vue.N);
+  return Array.from(t.corps.subarray(0, corpsRelieDans(vue, t)));
+}
 /**
  * Juge le jalon (x, y), étape partie de la cellule `depart` (−1 : le corps) : rend sa cause (CAUSES_JALON ; null s'il est accepté), et laisse
  * dans `t.dist` les distances à lui, dans `t.depart` la cellule d'où part l'étape, −1 si elle n'a pas de chemin.
@@ -108,7 +113,7 @@ function jugerJalon(vue, x, y, depart, t) {
   distancesA(vue, y * W + x, t);
   const { dist, corps } = t;
   let a = depart;
-  if (a < 0) for (let q = 0, n = corpsRelie(vue, t); q < n; q++) { const i = corps[q]; if (a < 0 || dist[i] < dist[a] || (dist[i] === dist[a] && i < a)) a = i; }
+  if (a < 0) for (let q = 0, n = corpsRelieDans(vue, t); q < n; q++) { const i = corps[q]; if (a < 0 || dist[i] < dist[a] || (dist[i] === dist[a] && i < a)) a = i; }
   if (a >= 0 && dist[a] < LOIN) t.depart = a;
   return a < 0 || !(dist[a] < PORTEE_JALON * PAS) ? CAUSES_JALON.portee : null;
 }

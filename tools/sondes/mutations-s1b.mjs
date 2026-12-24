@@ -25,7 +25,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // § 2.9, le siège sans brèche
   ['B1', 'la condition de brèche remise', TR, 'monde.etatJ2.brecheC === 1 || (monde.etat.lieu', 'monde.etatJ2.brecheC === 1 || (false && monde.etat.lieu', siege('2.9')],
-  ['B2', 'le siège compte sans lire assiegee', TR, '=== soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;', '=== soucheVisee(monde)) presse = 1;', siege('2.9')],
+  ['B2', 'le siège compte sans lire assiegee', TR, '=== soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;', '=== soucheVisee(monde)) presse = 1;', siege('2.9')],
   ['B3', 'le siège vaut pour toute attaquante', TR, 'siegeOuvert(monde) && O[o].joueur && ', 'siegeOuvert(monde) && ', siege('2.9')],
   ['B4', 'l\'estimateur de l\'expert garde la brèche', 'src/logique/lieux/objectifs.js', '(C === 1 || siegeSansBreche(ob))', '(C === 1)', siege('2.9')],
   // § 2.10, la riposte (donnée riposte10, non posée à Premier contact)
@@ -35,7 +35,9 @@ const MUTATIONS = [
   // § 2.6, l'ordre
   // (tâche S1-2a1 : ordreValide juge les ordres d'ORDRES ; motifs d'avant : « const raison = ordre !== 'tenir' ? 'ordre invalide' : »
   // et « notionOuverte(monde, 'tenir') ? null »)
-  ['O1', 'un ordre inconnu accepté', CO, "if (!ORDRES.includes(ordre) || (ordre === 'route'", "if ((ordre === 'route'", tenir('2.6')],
+  ['O1', 'un ordre inconnu accepté', CO,
+    // (tâche S1-2a2 : la pose, Route ou Relier ; motif d'avant : "if (!ORDRES.includes(ordre) || (ordre === 'route'")
+    'if (!ORDRES.includes(ordre) || (pose ', 'if ((pose ', tenir('2.6')],
   ['O2', 'la notion tenir ignorée', CO, "else if (ordre === 'tenir' && !notionOuverte(monde, 'tenir')) raison", "else if (false) raison", tenir('2.6')],
   ['O3', 'l\'ordre perdu au remplacer', CO, "c.ordre === 'tenir' || (c.ordre === undefined && org.etat.intentions[rangEpingle(org, c.epingle)].type === TYPE_TENIR)", "c.ordre === 'tenir'", tenir('2.7')],
   ['O4', 'Tenir posée sur le sol libre', TE, '  if (monde.proprio[i] === org.id) return true;\n', '  if (monde.proprio[i] === org.id || monde.proprio[i] === 0) return true;\n', tenir('2.6')],

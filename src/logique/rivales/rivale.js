@@ -45,6 +45,12 @@
 // joueur : l'Humeur, envers l'organisme 1, ne restreint que les cibles du joueur ; entre rivales elle vaut 0) ; le sort
 // d'un cœur à merci porte sur le premier adversaire, par numéro croissant, dont elle tient un cœur, avec g_P = 20 envers
 // une rivale.
+//
+// Décision 162 (sprint S1, cahier du J3 § 0.44), dans un lieu qui donne `conduite: 1` (Premier contact) : le jeton de ce
+// qu'elle a annoncé est réservé (a) ; ni étendue ni flair à CONDUITE.ecart cellules ou moins d'une de ses épingles (b) ; un
+// flocon où il lui reste CONDUITE.bouchee ou moins redevient une cible, et, ses vivres (vivres) à CONDUITE.faim ou moins, un
+// flocon vaut ce qu'il contient (c) ; une annonce refusée à son échéance publie `annonceTombee` (f). Sans la donnée, rien de
+// tout cela ne joue.
 
 import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
@@ -73,6 +79,13 @@ const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIV
 // (CANDIDATS_MAX : 128 pour un adversaire — le plafond du J2 —, plus 40 par adversaire de plus, ses 8 Morsures et ses 32
 // coupes, lot R1 du J3 ; DEBUT_LIBRE : le début de la part de T.liste qui sert de liste de passage, inchangé)
 const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
+/**
+ * (Décision 162, sprint S1 ; un lieu qui donne `conduite: 1`) La conduite d'une rivale. `faim` : ses vivres (vivres), en S, sous
+ * lesquels un flocon vaut pour elle ce qu'il contient ; `bouchee` : ce qu'il lui reste d'un flocon, en S, sous quoi elle va au reste ;
+ * `ecart` : les cellules entre deux de ses épingles.
+ */
+export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6 });
+const conduite = monde => monde.etatJ2.lieu.conduite === 1;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 // la coupe du gué du Lichen (lot R3 du J3, partie 2 § 2.3) : la marque de sa ligne de télégraphe (acte, sans emploi pour
@@ -255,9 +268,11 @@ function calculerCandidats(monde, o) {
   const T = travail(monde), org = monde.organismes[o], L = monde.L, E = org.etat, w = poidsRivale(org), g = T.g;
   T.n = 0;
   preparerEstimateurs(monde, o);
+  // (décision 162 a : dans un lieu à `conduite`, le jeton de ce qu'elle a annoncé est réservé)
+  const reglee = conduite(monde);
   // (décision 104 b, lot R34b : le Lichen d'un lieu à gué garde un jeton pour la garde ; toute autre rivale, forme d'avant :
   // « const libre = jetonDans(org, LIBRE) >= 0 »)
-  const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : jetonDans(org, LIBRE) >= 0;
+  const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0;
   const revele = org.revele, adv = T.adv, nAdv = adversairesDe(monde, o, adv);
   const { proprio, mur, territoire, voisin } = monde;
   // (lot R7, partie 2 § 3.5 : sous Pacte avec le joueur, ni Morsure ni coupe étrangère sur lui, ni Appel de gisement sur un
@@ -272,7 +287,13 @@ function calculerCandidats(monde, o) {
       if (f.epuise || !gisementRevele(monde, k, org) || !(f.reste > 0)) continue;
       let pris = false;
       for (let a = 0; a < I.length; a++) if (monde.gisement[I[a].y * L + I[a].x] === k) { pris = true; break; }
-      if (pris || tient(monde, f, o) || (pacte && tient(monde, f, 1))) continue;
+      if (pris || (reglee ? sousElle(monde, f, o) > CONDUITE.bouchee : tient(monde, f, o)) || (pacte && tient(monde, f, 1))) continue;
+      // (décision 162 c) elle y mange encore un peu, ou plus : sa cellule pleine la plus proche du centre, hors de son corps
+      if (reglee && tient(monde, f, o)) {
+        const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity) continue;
+        ajouter(T, G.appelGisement, k, v % L, (v - v % L) / L, v); ng++;
+        continue;
+      }
       const i = f.y * L + f.x; if (mur[i] || distanceRivale(monde, i) === Infinity) continue;
       ajouter(T, G.appelGisement, k, f.x, f.y, i); ng++;
     }
@@ -292,7 +313,7 @@ function calculerCandidats(monde, o) {
       const x = j % L, y = (j - x) / L;
       nb = garder(liste, cle, nb, ETENDUES_MAX, j, -comptageHors(monde, o, x, y));
     }
-    for (let a = 0; a < nb; a++) { const j = liste[a], x = j % L; ajouter(T, G.appelEtendue, j, x, (j - x) / L, j); }
+    for (let a = 0; a < nb; a++) { const j = liste[a], x = j % L, y = (j - x) / L; if (!(reglee && dejaAppele(I, x, y))) ajouter(T, G.appelEtendue, j, x, y, j); }
     // flair : la tache de chaque gisement non révélé
     let nt = 0;
     const st = monde.etatJ2.sansTache;
@@ -300,6 +321,7 @@ function calculerCandidats(monde, o) {
       const f = Gs[k]; if (f.epuise || gisementRevele(monde, k, org) || st[k] === 1) continue;
       const t = tache(monde, k, T.t); if (t.cx < 1 || t.cy < 1 || t.cx >= L - 1 || t.cy >= monde.H - 1) continue;
       const i = t.cy * L + t.cx; if (mur[i] || distanceRivale(monde, i) === Infinity) continue;
+      if (reglee && dejaAppele(I, t.cx, t.cy)) continue;
       ajouter(T, G.appelFlair, k, t.cx, t.cy, i); nt++;
     }
   }
@@ -371,6 +393,7 @@ function calculerCandidats(monde, o) {
     }
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
+  if (reglee) affamer(monde, org, T);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
   // ses parts, son prix la somme de leurs prix
   if (T.n < CANDIDATS_MAX && candidatRaid(monde, o, T.candidats[T.n], g, jetonsDisponibles(org))) { const c = T.candidats[T.n++]; utiliteDans(c, g, w); }
@@ -456,6 +479,56 @@ function pontsVus(monde, org, q, T) {
   }
   for (let b = 0; b < nv; b++) { const v = vus[b]; coupe[v] = 0; disc[v] = 0; }
   return np;
+}
+
+// (décision 162 b) une de ses épingles à CONDUITE.ecart cellules ou moins de (x, y) ?
+function dejaAppele(I, x, y) {
+  for (let a = 0; a < I.length; a++) { const dx = I[a].x - x, dy = I[a].y - y; if (dx * dx + dy * dy <= CONDUITE.ecart * CONDUITE.ecart) return true; }
+  return false;
+}
+
+/**
+ * (Décision 162 c) Ses vivres à CONDUITE.faim ou moins : l'Appel vers un flocon vu vaut tout ce qu'il contient, vers un flocon flairé la
+ * valeur de sa classe (valeursTache), moins leur prix. L'estimation d'avant, à l'horizon de 10 pouls, ne comptait rien au-delà de 30
+ * cellules : elle mourait de faim sans aller au flocon suivant, qu'elle connaissait.
+ */
+function affamer(monde, org, T) {
+  if (vivres(monde, org) > CONDUITE.faim) return;
+  const Gs = monde.etat.gisements, V = DONNEES_RIVALES.estimateurs.valeursTache;
+  for (let a = 0; a < T.n; a++) {
+    const c = T.candidats[a]; if (!(c.prix < Infinity)) continue;
+    if (c.genre === G.appelGisement) c.U = Gs[c.cible].reste - c.prix;
+    else if (c.genre === G.appelFlair) c.U = V[tache(monde, c.cible, T.t).classe] - c.prix;
+  }
+}
+
+/** (Décision 162 c) Les vivres de org : la réserve sous ses cellules, tous gisements et nutriments, en unités. */
+export function vivres(monde, org) {
+  const Gs = monde.etat.gisements; let s = 0;
+  for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0) s += sousElle(monde, Gs[k], org.id);
+  return s;
+}
+
+// (décision 162 c) la réserve du gisement f sous les cellules de o
+function sousElle(monde, f, o) {
+  const { L, gisement, proprio, reserve } = monde, R = f.rayon; let s = 0;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const X = f.x + dx, Y = f.y + dy; if (X < 1 || Y < 1 || X >= L - 1 || Y >= monde.H - 1) continue;
+    const i = Y * L + X; if (gisement[i] !== f.numero || proprio[i] !== o) continue;
+    for (let k = 0; k < reserve.length; k++) s += reserve[k][i];
+  }
+  return s;
+}
+// (décision 162 c) la cellule de f encore pleine, hors du corps de o, la plus proche de son centre ; -1 sans aucune
+function resteDe(monde, f, o) {
+  const { L, gisement, proprio, reserve } = monde, R = f.rayon; let m = -1, dm = Infinity;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const X = f.x + dx, Y = f.y + dy; if (X < 1 || Y < 1 || X >= L - 1 || Y >= monde.H - 1) continue;
+    const i = Y * L + X, d = dx * dx + dy * dy; if (gisement[i] !== f.numero || proprio[i] === o || d >= dm) continue;
+    let r = 0; for (let k = 0; k < reserve.length; k++) r += reserve[k][i];
+    if (r > 0) { dm = d; m = i; }
+  }
+  return m;
 }
 
 // r a-t-elle une cellule sur le gisement f ?
@@ -563,49 +636,64 @@ const executer = (monde, c) => { const f = monde.executeurs[c.type]; if (f) f(mo
 
 // revalide et joue les télégraphes venus à échéance (commandes prises des réserves de travail : aucun objet créé)
 function echeances(monde, org, T) {
-  const t = org.etatJ2.telegraphes, o = org.id, L = monde.L;
+  const t = org.etatJ2.telegraphes;
   for (let a = 0; a < t.length; a++) {
     const l = t[a];
     if (l.genre === 0 || l.tEffet > monde.tic) continue;
-    const genre = l.genre, x = l.x, y = l.y, cible = l.cible, x1 = l.x1, y1 = l.y1, acte = l.acte;
+    const genre = l.genre, x = l.x, y = l.y, cible = l.cible, x1 = l.x1, y1 = l.y1, acte = l.acte, deja = monde.evenements.length;
     vider(l);
+    jouer(monde, org, T, genre, x, y, cible, x1, y1, acte);
+    // (décision 162 f) ce qui est annoncé finit par une issue dite : refusée à son échéance, l'annonce est tombée
+    if (conduite(monde) && genre !== G.sort && refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee', { org: org.id, x, y, genre });
+  }
+}
+// un refus de o publié depuis le rang `deja` de la file du tic ?
+function refuseDepuis(monde, deja, o) {
+  const E = monde.evenements;
+  for (let a = deja; a < E.length; a++) if (E[a].type === 'refus' && E[a].org === o) return true;
+  return false;
+}
+// joue un télégraphe venu à échéance, revalidé
+function jouer(monde, org, T, genre, x, y, cible, x1, y1, acte) {
+  const t = org.etatJ2.telegraphes, o = org.id, L = monde.L;
+  {
     if (genre === G.morsure) {
       const c = T.cMordre, i = y * L + x; c.org = o; c.cible = cible; c.x = x; c.y = y;
       // (lot R7 : une Morsure télégraphiée avant le Pacte, venue à échéance sous Pacte, est refusée « pacte en cours »)
-      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); continue; }
-      if (monde.proprio[i] !== cible || org.revele[i] === 0) { refuser(monde, c, o, 'cible invalide'); continue; }
-      if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, o, 'aucun jeton'); continue; }
+      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); return; }
+      if (monde.proprio[i] !== cible || org.revele[i] === 0) { refuser(monde, c, o, 'cible invalide'); return; }
+      if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
       executer(monde, c);
     } else if (genre === G.poussee) {
       const c = T.cPousser; c.org = o; c.epingle = cible;
       let existe = false; const I = org.etat.intentions; for (let b = 0; b < I.length; b++) if (I[b].n === cible) { existe = true; break; }
-      if (!existe) { refuser(monde, c, o, 'intention inconnue'); continue; }
+      if (!existe) { refuser(monde, c, o, 'intention inconnue'); return; }
       executer(monde, c);
     } else if (genre === G.coupeEtrangere && estActeGue(acte)) {
       // la coupe du gué (lot R3) : une règle du lieu, sans acceptation ; sans jeton libre ou sans notion coupe, elle tombe
       // sans rien publier (partie 2 § 2.3). Elle passe par l'entrée propre couperDuGue (coupe.js), que la file des
       // commandes n'atteint pas, et ne marque pas la commande de travail (contre-r3.md, M1 et C3)
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
-      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) continue;
+      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) return;
       // (lot R7 : sous Pacte, la garde du gué est éteinte ; une coupe du gué télégraphiée avant le Pacte tombe de même,
       // sans rien publier)
-      if (sousPacte(monde, o)) continue;
+      if (sousPacte(monde, o)) return;
       // (décision 104 a : la coupe, ou l'entaille de la seule arête visée, celle du milieu du segment)
       couperDuGue(monde, c, acte === ACTE_GUE_ENTAILLE ? areteDuSegment(monde, x, y, x1, y1) : -1);
     } else if (genre === G.coupeEtrangere) {
       const c = T.cCouper; c.org = o; c.x0 = x; c.y0 = y; c.x1 = x1; c.y1 = y1; c.cible = cible;
       // (lot R7 : une coupe télégraphiée avant le Pacte, venue à échéance sous Pacte, est refusée « pacte en cours »)
-      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); continue; }
+      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); return; }
       preparerEstimateurs(monde, o);
-      if (!acceptable(monde, o, x, y) && !acceptable(monde, o, x1, y1)) { refuser(monde, c, o, 'hors territoire'); continue; }
+      if (!acceptable(monde, o, x, y) && !acceptable(monde, o, x1, y1)) { refuser(monde, c, o, 'hors territoire'); return; }
       executer(monde, c);
     } else if (genre === G.sort) {
       const nom = acte === ACTES_SORT.devorer ? 'devorer' : 'epargner', c = T.cTraiter; c.org = o; c.cible = cible; c.acte = nom;
       const m = merciDe(monde, o, cible);
-      if (m === null) { refuser(monde, c, o, 'pas à merci'); continue; }
-      if (nom === 'devorer') { executer(monde, c); continue; }
+      if (m === null) { refuser(monde, c, o, 'pas à merci'); return; }
+      if (nom === 'devorer') { executer(monde, c); return; }
       // (décision 61 : l'Épargner d'une rivale suit aussi les actes du lieu ; Dévorer passe par traiter, qui le vérifie)
-      if (!acteOuvert(monde, 'epargner')) { refuser(monde, c, o, 'notion fermée'); continue; }
+      if (!acteOuvert(monde, 'epargner')) { refuser(monde, c, o, 'notion fermée'); return; }
       // Épargner décidé par la rivale : ses Morsures sur toi retirées (télégraphes compris), la merci levée ; ni Humeur ni
       // epargnee ne changent (§ 3.10.6)
       for (let b = 0; b < t.length; b++) if (t[b].genre === G.morsure && t[b].cible === cible) vider(t[b]);

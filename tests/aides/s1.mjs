@@ -39,9 +39,9 @@ export function distanceCorps(monde, org, x, y) {
   return m;
 }
 
-/** Une petite scène sans structures : une maille L × H, un corps vide ; `murs` : liste de cellules [x, y]. */
-export function petiteScene({ L = 60, H = 30, murs = [], graine = 5 } = {}) {
-  const monde = creerMonde({ largeur: L, hauteur: H, graine });
+/** Une petite scène sans structures : une maille L × H, un corps vide ; `murs` : liste de cellules [x, y] ; `bruitLongueur` : celui du monde. */
+export function petiteScene({ L = 60, H = 30, murs = [], graine = 5, bruitLongueur = 0 } = {}) {
+  const monde = creerMonde({ largeur: L, hauteur: H, graine, bruitLongueur });
   installerRegles(monde, { structures: false });
   for (const [x, y] of murs) monde.mur[y * L + x] = 1;
   const org = creerCorps(monde, { nom: 'joueur', joueur: true });

@@ -29,7 +29,7 @@ function banc(v, L) {
 
 test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur Azur hors de ta portée est refusée au tracé, avec le remède ; sur ton corps, elle ouvre son aperçu ; le tracé et la commande lisent le même refus', () => {
   // (décision 157 g) les longs traits, dont les bouts sont loin de toi, passent quand leur milieu est à portée
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0;
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0, autres = 0;
   jouerScripte('contact', { graine: 11, duree: 3000, suivre(P, ev, tic) {
     if (tic !== 1025 && tic % 600 !== 599) return;
     const M = mondeDe(P), t = prendreTrame(P); if (t === null) return;
@@ -51,6 +51,10 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
         assert.equal(e.ctl.etat().fantome, null); assert.equal(e.ctl.bouton('confirmer'), false); assert.deepEqual(e.soumis, []);
         assert.equal(ruban.valide, false, `le trait le montre avant qu'on relâche (tic ${v.tic}, ${JSON.stringify([a, b, ruban, refus])})`); assert.equal(e.ctl.etat().lame, true, 'elle reste armée (décision 157 k ; avant : rangée sans un mot)');
         assert.deepEqual([refus.commande, refus.raison], [couper, R.horsTerritoire]);
+      } else if (attendu === R.aucunJeton) {
+        // (décision 162 : le Scripté tient plus d'Appels, et n'a plus de jeton libre au tic 1 199 ; le tracé et la commande le disent pareil,
+        // sans aperçu. Forme d'avant : pas de branche, le cas ne se présentait pas)
+        assert.deepEqual(e.lances, [], `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.deepEqual([refus.commande, refus.raison], [couper, attendu]); autres++;
       } else {
         assert.equal(e.lances.length, 1, `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.equal(ruban.valide, true);
         const loin = ([u, w]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (v.proprio[(w + j) * v.W + u + i] === 1 || v.territoire[w * v.W + u] === 1) return false; return true; };
@@ -59,7 +63,7 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
     }
     rendreTrame(P, t.buffer);
   } });
-  assert.ok(refuses >= 3 && essais > refuses, `${refuses} refus sur ${essais} tracés`);
+  assert.ok(refuses >= 3 && essais > refuses + autres, `${refuses} refus de portée et ${autres} faute de jeton sur ${essais} tracés`);
   assert.ok(milieu >= 1, 'au moins un trait accepté par son seul milieu');
   const dit = texteRefus(couper, R.horsTerritoire);
   assert.doesNotMatch(dit, /^Refus|territoire/); assert.match(dit, /à 2 cellules de ton corps/);   // (157 k : la distance dite ; avant : « près de ton corps »)
@@ -83,8 +87,11 @@ test('155 (b, g) : une Lame tracée dans le vide le dit, au lieu de se ranger sa
 // à vol d'oiseau. L'automate à l'écran y lançait encore des coupes refusées (graine 7 du lieu livré : 3 sur 5).
 // Mutation qui doit faire échouer l'essai : le mur ne bloque plus, ou son coin ne ferme plus la diagonale.
 test('155 (g), D6 : à la brèche d\'Azur, un bout à 2 cellules de ton corps mais derrière un mur est refusé au tracé, comme par la commande', () => {
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [];
-  jouerScripte('contact', { graine: 7, duree: 3100, suivre(P, ev, tic) {
+  // (refondu à la décision 162 : sous `conduite: 1` le Scripté ne se bat plus à la brèche ; la partie se joue sans cette donnée, la même
+  // qu'avant à l'octet. Forme d'avant : le lieu livré)
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [], { conduite, ...source } = lireLieu('contact');
+  assert.equal(conduite, 1);
+  jouerScripte('contact', { graine: 7, duree: 3100, source, suivre(P, ev, tic) {
     if (tic < 1739 || tic % 240 !== 59) return;
     const L = mondeDe(P).L, t = prendreTrame(P); if (t === null) return;
     const v = lecteur.lire(t.buffer);

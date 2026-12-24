@@ -15,7 +15,7 @@ import {
   TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, PA_STATUT, PA_PROGRESSION, PA_COMMANDE, AF_REVENU, AF_ENTRETIEN,
   AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
   BI_LARGEUR, CP_LARGEUR, CP_SAT, CP_STOCK, SH_SEL, SH_HAB, OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
-  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES, BP_SEUL,
+  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES, BP_SEUL, VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR,
 } from './lecteur-trame.js';
 import { SANS_PROGRES } from './ressenti.js';
@@ -235,9 +235,12 @@ const tb = (T, k, n) => Array.from({ length: n }, (_, j) => T[k + j]);
  *   proche) ;
  * - contact : `{ cellules: [{ x, y, etat, tombe, tenue, pression }], tombeMin, mercis, cicatrices }` (champs 21, 34, 28) ;
  * - territoires : `{ comptes }`, les cellules des organismes 1 à 4 (champ 20) ;
- * - carte (I7, décision 90 d) : `{ W, H, proprio, territoire, coeurs }`, la carte que l'écran dessine, copiée : le
+ * - carte (I7, décision 90 d) : `{ W, H, proprio, territoire, coeurs, revele }`, la carte que l'écran dessine, copiée : le
  *   propriétaire de chaque cellule (champ 3, masqué par la pénombre), son territoire (champ 20), les cœurs du joueur
  *   `[{ x, y }]` (champ 11) ;
+ *   (décision 162) `revele` : la pénombre (champ 6), une cellule vue ou non ;
+ * - coeurAzur (décision 162 e) : `{ x, y, reste, flocons, faim, coeur }`, le cœur d'Azur, −1 tant qu'il est caché, ce qu'il lui reste à
+ *   manger et sa faim, que l'anneau et le panneau Objectif disent (champ 51), ou null hors de l'objectif rivale ;
  * - observateur : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, annonces: [{ genre, tEffet, fin,
  *   cible, cx, cy, cellules: [[x, y]], etat, decompte }] }` (champ 26) ;
  * - apercus : `{ cran, curiosite, exploratrices, garde, reglages: { cran, curiosite, phiCoeur }, verrou, fragilite,
@@ -307,7 +310,9 @@ function champsJ2(vue, sortie) {
   const coeurs = [];
   for (let r = 0; r < CO_LIGNES; r++) if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0) coeurs.push({ x: vue.coeurs[r * CO_LARGEUR + CO_X], y: vue.coeurs[r * CO_LARGEUR + CO_Y] });
   sortie.territoires = { comptes };
-  sortie.carte = { W, H: vue.H, proprio: Uint8Array.from(P), territoire: Uint8Array.from(vue.territoire), coeurs };
+  sortie.carte = { W, H: vue.H, proprio: Uint8Array.from(P), territoire: Uint8Array.from(vue.territoire), coeurs, revele: Uint8Array.from(vue.revele) };
+  const Vi = vue.vivres;
+  sortie.coeurAzur = Vi !== undefined && Vi[VI_COEUR] >= 0 ? { x: Vi[VI_X], y: Vi[VI_Y], reste: Vi[VI_RESTE], flocons: Vi[VI_FLOCONS], faim: Vi[VI_FAIM] === 1, coeur: Vi[VI_COEUR] } : null;
   sortie.observateur = { points: O.points, niveau: O.niveau, plafond: O.plafond, finRonde: O.finRonde, part: O.part, extraction: O.extraction, gains: O.gains, vigilance: O.vigilance, annonces };
   sortie.apercus = {
     cran: tb(T, TB_APERCU_CRAN, 3), curiosite: tb(T, TB_APERCU_CURIOSITE, 3), exploratrices: tb(T, TB_APERCU_EXPLORATRICES, 3), garde: tb(T, TB_APERCU_GARDE, 3),

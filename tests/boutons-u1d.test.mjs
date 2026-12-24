@@ -82,9 +82,13 @@ test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — É
   // Le détour : le Pouls (cran) s'ajoute ; ni Morsure ni Lame
   assert.deepEqual(cles(LIEUX.detour, { pioche: LIEUX.detour.pioche }), ['appel', 'appelFlocon', 'feuille', 'barre', 'route', 'pouls', 'lire', 'croix']);
   // Premier contact : la Morsure et la Lame (coupe) s'ajoutent ; pas de pioche
-  assert.deepEqual(cles(LIEUX.contact, { pioche: LIEUX.contact.pioche }), ['appel', 'appelFlocon', 'feuille', 'morsure', 'barre', 'route', 'lame', 'pouls', 'lire', 'croix']);
+  // (refondu à la tâche S1-2a2 : Déplacer le cœur s'ouvre à Premier contact et à La lampe, décision 158 e, et son geste vient à la suite ;
+  // formes d'avant : « ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'lire'] » et « Object.keys(AIDE_GESTES) » ; à la tâche
+  // S1-2c1b, les lignes de 161 et celle de 158 e ensemble : « […, 'barre', 'route', 'lame', 'pouls', 'lire', 'croix'] » d'un côté,
+  // « ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'lire', 'deplacerCoeur'] » de l'autre)
+  assert.deepEqual(cles(LIEUX.contact, { pioche: LIEUX.contact.pioche }), ['appel', 'appelFlocon', 'feuille', 'morsure', 'barre', 'route', 'lame', 'pouls', 'lire', 'croix', 'deplacerCoeur']);
   // La lampe : la pioche (lampe.json : "pioche": true)
-  assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), Object.keys(AIDE_GESTES));
+  assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur']);
   // le dédale : tout l'acte I, puis les gestes de l'acte II ouverts
   // (refondu au lot I5-carmin : la Retenue, ouverte au Dédale, a son aide, AIDE_GESTES_ACTE_II.retenue ; forme d'avant :
   //     assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin']);)

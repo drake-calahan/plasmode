@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -502,7 +502,12 @@ export function greffesPortees(vue, org) {
  * centre de toutes (la première dans l'ordre de lecture à égalité) ; elle ne saute pas d'un bout du corps à l'autre quand
  * Azur pousse. −1 sans Azur au champ 23 ou sans cellule révélée. Deux passes sur la maille, sans objet neuf.
  */
-export function celluleAzur(vue) { return celluleSouche(vue, SOUCHE_AZUR); }
+export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i : celluleSouche(vue, SOUCHE_AZUR); }
+/**
+ * (Décision 162 e) La cellule du cœur d'Azur, dès qu'il est vu (champ 51), ou −1 : l'anneau, la bulle et le toucher d'Azur vont à lui,
+ * et plus au milieu de son corps, qui ne disait ni où trancher ni quoi presser.
+ */
+export function coeurAzur(vue) { const V = vue.vivres; return V !== undefined && V[VI_X] >= 0 && V[VI_Y] >= 0 ? V[VI_Y] * vue.W + V[VI_X] : -1; }
 /**
  * (Lot I5-carmin) La cellule montrée d'une rivale de souche `souche` (celle de son corps la plus proche de son centre ;
  * celluleAzur pour Azur, la souche 2), ou −1 sans cellule vue ; Carmin est la souche 3.
@@ -560,9 +565,9 @@ export function choixAzur(vue) {
  * (Décision 159 b du J3) Il garde aussi ce que la carte de défaite doit dire : `serie`, la plus longue suite de pas de merci tenue
  * sur Azur (champ 47), et `siege`, si elle l'était par le siège (assiégée) ou par la pression sur son cœur ; `pas`, ce qu'il en faut
  * (VO_PAS) ; `merci`, le sort de sa merci : null (jamais), 'tenue', 'coeurMort' (merciLeve, le cœur mort : rang −1) ou 'passee'
- * (merciLeve) ; `devore`, si Azur a dévoré le joueur.
+ * (merciLeve) ; `devore`, si Azur a dévoré le joueur. (Décision 162 g) `flocons` : un bit par flocon qui a nourri son cœur (champ 51).
  */
-export function creerSuiviAzur() { return { org: -1, choix: null, serie: 0, siege: false, pas: 0, merci: null, devore: false }; }
+export function creerSuiviAzur() { return { org: -1, choix: null, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0 }; }
 
 // (159 b) le compte de pas du champ 47 dans le suivi ; −1 hors de l'objectif rivale : rien
 function suivreVoies(V, s) {
@@ -596,6 +601,7 @@ export function suivreAzur(vue, s) {
   }
   const V = vue.evenements;
   if (vue.voies) suivreVoies(vue.voies, s);
+  if (vue.vivres && vue.vivres[VI_COEUR] >= 0) s.flocons |= vue.vivres[VI_FLOCONS];
   if (!V) return s.choix;
   let mort = false;
   for (let r = 0; r < EV_LIGNES; r++) {

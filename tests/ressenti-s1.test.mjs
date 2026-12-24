@@ -214,10 +214,11 @@ test('S1 § 3.3 point 6 : une annonce prend la ligne du carnet tout de suite, 6 
 const contactAu = cellules => ({ contact: (x, y) => cellules.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 });
 // (décision 155 e : une seule étiquette par combat, la plus proche de son terme, avec le nombre des autres ; forme d'avant, une
 // étiquette par grappe de même propriétaire : [[66, 52, 'ta cellule tombe dans 1 pouls', true], [67, 52, 'tombe dans 2 pouls', false]])
+// (refondu à la décision 162 g : « usées au contact » sans Morsure posée ; forme d'avant : « 3 cellules mordues, dont 1 à toi, … »)
 test('S1-02 : « tombe dans N » au-dessus des cellules de contact dont N ≤ 3, à elle et à toi ; une étiquette par grappe', () => {
   const etr = [...AZUR, [67, 52, 2], [67, 53, 2], [67, 54, 2]];
   const r = suite({ etrangers: etr, j2: { ...codeAzur(CORPS.length, etr.length), ...contactAu([[67, 52, 2], [67, 53, 3], [66, 52, 1], [80, 60, 4], [74, 60, 255]]) } });
-  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '3 cellules mordues, dont 1 à toi, la première tombe dans 1 pouls', true]]);
+  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '3 cellules usées au contact, dont 1 à toi, la première tombe dans 1 pouls', true]]);
 });
 
 test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, sans pulsion ni chiffre du code', () => {
@@ -494,7 +495,10 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   // ôte la pression au premier pas, la Morsure à aucun ; forme d'avant : « 'Dégage-le : Poussée vers lui, Morsure sur elle.' », et
   // « 'Tiens-le ou éloigne-le.' » là où le cœur se déplace)
   assert.deepEqual([m.genre, m.titre, m.ligne], ['sort', 'Carmin va dévorer ton cœur dans 0:06', 'Dégage-le : tranche à la Lame ce qui le presse.']);
-  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Tranche ce qui le presse, ou éloigne-le.');
+  // (refondu par la tâche S1-2a2, décisions 158 e et 159 c : forme d'avant, là où Tenir et Déplacer le cœur sont ouverts, « 'Tranche ce qui
+  // le presse, ou éloigne-le.' ». Mesuré, docs/v2/s1/releves/s2a2-coeur-presse.jsonl : le trésor d'un cœur pressé ne paie pas un seul pas
+  // 61 fois sur 86, et la ligne ne promet que ce que la règle fait)
+  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Dégage-le : tranche à la Lame ce qui le presse.');
   assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
   assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40])?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
   assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');

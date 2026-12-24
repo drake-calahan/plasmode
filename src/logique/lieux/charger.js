@@ -205,14 +205,14 @@ export function verifierLieu(d) {
 }
 
 // (sprint S1, § 2.6 ; tâche S1-2a1) `ordres`, facultative : les ordres d'un Appel que le lieu ouvre (commandes.js, ORDRES), une fois
-// chacun, d'accord avec ses notions et ses aides pour « tenir » et « route », qui en sont aussi (l'écran, l'arène et la table des notions
+// chacun, d'accord avec ses notions et ses aides pour « tenir », « route » et « relier », qui en sont aussi (l'écran, l'arène et la table des notions
 // les lisent là) ; absente, les notions disent seules quels ordres sont ouverts
 function verifierOrdres(d) {
   const o = d.ordres;
   if (o === undefined) return;
   if (!(Array.isArray(o) && o.length > 0 && o.every((n, a) => ORDRES.includes(n) && o.indexOf(n) === a))) throw new RangeError(`lieu : ordres ${JSON.stringify(o)} (une liste, sans doublon, de ${ORDRES.join(', ')})`);
   const ouvertes = [...d.notions, ...(d.aides ?? [])];
-  for (const n of ['tenir', 'route']) if (o.includes(n) !== ouvertes.includes(n)) throw new RangeError(`lieu : ordres et notions ne disent pas la même chose de « ${n} » (${o.includes(n) ? 'un ordre sans sa notion' : 'une notion sans son ordre'})`);
+  for (const n of ['tenir', 'route', 'relier']) if (o.includes(n) !== ouvertes.includes(n)) throw new RangeError(`lieu : ordres et notions ne disent pas la même chose de « ${n} » (${o.includes(n) ? 'un ordre sans sa notion' : 'une notion sans son ordre'})`);
 }
 
 // Les données du sprint S1 (docs/v2/s1/SPEC.md § 0.4, § 2.1, § 2.4 et § 2.5 ; lot S1-1a) : `service`, « max » (la règle du
@@ -224,6 +224,9 @@ const SERVICES = Object.freeze(['max', 'relatif']);
 // « sansBreche » ; `riposte10`, dans un lieu à objectif rivale : le facteur de la riposte, en dixièmes (10 : × 1, 20 : × 2),
 // car les nombres d'un lieu sont entiers et le Choix A5 prévoit × 1,5.
 const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOSTE_MAX = 100;
+// (décision 162) `conduite`, 0 ou 1, dans un lieu qui a une rivale : à 1, elle réserve l'Appel de ce qu'elle a annoncé, ne se
+// répète pas, compte ses vivres et va au flocon suivant avant d'être vide (rivales/rivale.js, CONDUITE), son siège se compte à
+// son cœur (traiter.js, assiegee) et l'écran dit ce qu'il mange (champ 51) ; absente : 0, les règles et l'écran d'avant.
 // (lot S1-1c, § 2.15) `tresorMinJoueur`, 1 à 40 S (POUSSEE.quantite) : le trésor S qu'il faut au joueur pour pousser (poussee.js,
 // tresorMinPoussee ; absente : 1, la règle d'avant) ; les rivales gardent 1 S.
 // (décision 154 a, lot S1-1f) `pousseChoisie`, 0 ou 1 : à 1, le corps du joueur ne pousse seul que là où sa Curiosité le
@@ -245,6 +248,7 @@ function verifierService(d) {
   const ob = d.objectif ?? null, rivale = ob !== null && ob.type === 'rivale';
   if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
   if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
+  if (d.conduite !== undefined && !((d.conduite === 0 || d.conduite === 1) && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : conduite ${JSON.stringify(d.conduite)} (0 ou 1, dans un lieu qui a une rivale)`);
   if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
   if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
   if (d.coeurFixe !== undefined && d.coeurFixe !== 0 && d.coeurFixe !== 1) throw new RangeError(`lieu : coeurFixe ${JSON.stringify(d.coeurFixe)} (0 ou 1)`);
@@ -552,6 +556,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.usureMorsure !== undefined) L.usureMorsure = d.usureMorsure;
   // la riposte de la souche visée (sprint S1, § 2.10 ; rivales/rivale.js, riposter) : posée seulement si le lieu la donne
   if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
+  // la conduite des rivales (décision 162 ; rivales/rivale.js) : posée seulement si le lieu la donne
+  if (d.conduite !== undefined) L.conduite = d.conduite;
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
   // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne

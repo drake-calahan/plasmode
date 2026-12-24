@@ -59,7 +59,7 @@ import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE } from './lecteur-trame.js';
+import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -375,6 +375,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     return false;
   }),
   'contact.entaille': evenement(E.entaille, a1 => a1 !== JOUEUR),
+  // (décision 162 g) la première faim d'Azur (champ 51)
+  'contact.faim': etatVu(vue => vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1),
   'contact.merci': evenement(E.coeurAMerci, (a1, a2, a3) => a3 === JOUEUR),
   'contact.devore': evenement(E.devore, (a1, a2) => a2 === JOUEUR),
   'contact.epargne': evenement(E.epargne, (a1, a2) => a2 === JOUEUR),

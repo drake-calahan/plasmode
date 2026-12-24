@@ -7,12 +7,17 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// (refondu à la décision 162 : la partie se joue deux fois dans le même processus, et seule la seconde se mesure. Azur y pose sa
+// première épingle sur un flocon au tic 1 072 ; la prise, jamais jouée avant, recevait du moteur ses vecteurs de profil au bout de cinq
+// appels, 280 octets au tic 1 119, comptés au jeu. Ils disparaissent sous --no-lazy-feedback-allocation. Le monde de la seconde partie est
+// neuf : ce que le jeu créerait au premier besoin se voit toujours. Forme d'avant : une seule partie, mesurée du tic 600 au tic 1 600.)
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const SONDE = (nom, gestes) => `
   const { readFileSync } = await import('node:fs');
   const { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, mondeDe } = await import('./src/jeu/partie.js');
   const { avecS1 } = await import('./tests/aides/s1.mjs');
   const d = avecS1(JSON.parse(readFileSync('./src/logique/lieux/${nom}.json', 'utf8')), { jetonsJoueur: 4 });
+  for (let tour = 0; tour < 2; tour++) {
   const P = creerPartie(d, { graine: 1 }), m = mondeDe(P), org = m.organismes[1], A = { auDela: true };
   const { createRequire } = await import('node:module');
   const { internalBinding } = createRequire(process.cwd() + '/')('internal/test/binding');
@@ -36,10 +41,11 @@ const SONDE = (nom, gestes) => `
   for (let t = 0; t < 1600; t++) {
     for (const [g, x, y] of gestes) if (g === t) soumettreJoueur(P, { type: 'appeler', x, y });
     if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });
-    actif = t >= 600;
+    actif = tour === 1 && t >= 600;
     avancerPartie(P, 1, A); const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer);
   }
-  console.log(JSON.stringify(R));
+  if (tour === 1) console.log(JSON.stringify(R));
+  }
 `;
 // (corrigé avec le code : à Premier contact, les quatre Appels d'abord écrits — [60, 34, 36], [70, 49, 57], [580, 34, 36], [590,
 // 49, 57] — ne donnaient que 56 épingles relevées aux 96 secondes mesurées, sous le minimum de 80 que l'essai demande ; deux
@@ -62,9 +68,10 @@ for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52
 // l'étape du siège (« contacts ») : rien n'est alloué hors événements.
 // (refondu au lot S1-1f, décision 154 a : sans Appel, le corps du joueur ne sort plus de son flocon, et au tic 300 aucune de ses
 // cellules n'en est dehors : la première épingle se posait nulle part. La partie se joue sans la donnée pousseChoisie ; les
-// sondes d'Éveil et de Carmin, ci-dessus et ci-dessous, mesurent la règle livrée. Forme d'avant : « { ...d0, aides: ['rendre', 'tenir'] } »)
+// sondes d'Éveil et de Carmin, ci-dessus et ci-dessous, mesurent la règle livrée. Forme d'avant : « { ...d0, aides: ['rendre', 'tenir'] } » ; refondu à la tâche S1-2a2, décision 158 b :
+// Premier contact ouvre aussi Relier, une aide que ses `ordres` nomment ; forme d'avant : « aides: ['rendre', 'tenir'], pousseChoisie: undefined »)
 const SONDE_T = `${SONDE('contact', [])}`
-  .replace("const d = avecS1(", "const d0 = avecS1(").replace("{ jetonsJoueur: 4 });", "{ jetonsJoueur: 4 }), d = { ...d0, aides: ['rendre', 'tenir'], pousseChoisie: undefined };")
+  .replace("const d = avecS1(", "const d0 = avecS1(").replace("{ jetonsJoueur: 4 });", "{ jetonsJoueur: 4 }), d = { ...d0, aides: ['rendre', 'relier', 'tenir'], pousseChoisie: undefined };")
   .replace("['intentions', 'objectifs', 'transport']", "['intentions', 'objectifs', 'veines', 'contacts']")
   .replace("if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });",
     "if (t === 300) { let c = -1, g = -1; for (let a = 0; a < org.n; a++) { const i = org.liste[a], k = m.gisement[i]; if (k === 0) c = i; else if (m.etat.gisements[k].reste > 0) g = i; } for (const i of [c, g]) soumettreJoueur(P, { type: 'appeler', x: i % m.L, y: Math.floor(i / m.L), ordre: 'tenir' }); }");
@@ -117,4 +124,30 @@ test('S1-13 (S1-2a1) : une Route, ses passages d\'un jalon au suivant compris, n
     assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
   }
   assert.ok(R.intentions.passages >= 2, `des passages sont mesurés : ${JSON.stringify(R.intentions)}`);
+});
+
+// Tâche S1-2a2 (décision 158 d du J3) : un Relier au Détour, entre deux bras posés à la main : ses têtes à chaque tic (étape « jetons »),
+// l'état de son passage et son usure une fois par seconde (« intentions »), n'allouent rien hors événements. Dès que six cellules du
+// passage sont poussées, la sonde les ôte : le Relier dure, et ses têtes avancent et reculent. Un passage coupé, lui, se refait dans une
+// liste neuve : une fois par coupure, pas par tic ; aucune ici.
+const SONDE_L = SONDE('detour', [])
+  .replace("['intentions', 'objectifs', 'transport']", "['jetons', 'intentions', 'transport']")
+  .replace("if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });", `
+    const L = m.L, c0 = org.etat.coeurs[0].cellule, x0 = c0 % L, y0 = Math.floor(c0 / L);
+    if (t === 2) { const S1 = await import('./tests/aides/s1.mjs'); globalThis.oterS1 = S1.oter; const l = [];
+      for (let k = -7; k <= 7; k++) l.push([x0, y0 + k]); for (let k = 1; k <= 18; k++) l.push([x0 + k, y0 - 7], [x0 + k, y0 + 7]);
+      S1.poser(m, org, l.filter(([x, y]) => m.proprio[y * L + x] === 0)); for (let a = 0; a < org.n; a++) m.phi[0][org.liste[a]] = 1; }
+    if (t % 10 === 5) { const e = org.etat.intentions.find(q => q.type === 7);
+      if (e === undefined) soumettreJoueur(P, { type: 'appeler', ordre: 'relier', x: x0 + 18, y: y0 - 7, x2: x0 + 18, y2: y0 + 7 });
+      else { const p = e.chemin.slice(1, -1).filter(i => m.proprio[i] === 1); if (p.length >= 6) globalThis.oterS1(m, org, p.map(i => [i % L, Math.floor(i / L)])); } }`)
+  .replace('if (x === x) {', 'if (x === x && org.etat.intentions[0]?.type === 7) r.relier = (r.relier ?? 0) + 1; if (x === x) {');
+test('S1-13 (S1-2a2) : un Relier, ses têtes à chaque tic et son passage relevé chaque seconde, n\'alloue rien hors événements (detour, tics 600 à 1 600)', () => {
+  const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE_L], { cwd: racine, encoding: 'utf8', timeout: 240000 });
+  assert.equal(r.status, 0, r.stderr);
+  const R = JSON.parse(r.stdout.trim().split('\n').pop());
+  for (const [etape, min] of [['jetons', 850], ['intentions', 80], ['transport', 850]]) {
+    const x = R[etape];
+    assert.ok(x.appels >= min && x.relier >= min, `${etape} : ${JSON.stringify(x)}`);
+    assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
+  }
 });

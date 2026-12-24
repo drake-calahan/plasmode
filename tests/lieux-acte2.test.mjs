@@ -277,7 +277,8 @@ test('J3-60 (4) et (7), Le dédale : aucune métrique ne nomme une notion ; ambi
   // refondu à la tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8, décision 158 c : Le dédale ouvre la Route, à la fin de la liste : une seule
   // clé de plus au registre des recalages, J3-84) ; forme d'avant : la même liste sans 'route'
   assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur', 'route']);
-  assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition', 'tribut', 'fusionner']);
+  // refondu à la tâche S1-2a2 (décision 158 b : Le dédale ouvre Relier, une aide) ; forme d'avant : la même liste sans 'relier'
+  assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition', 'tribut', 'fusionner', 'relier']);
   assert.deepEqual(d.actes, ['devorer', 'epargner', 'troc', 'pacte', 'tribut', 'fusionner']);
   assert.deepEqual(d.lentilles, ['flux', 'solidite', 'besoins', 'traces', 'tracesComplete']);
   assert.deepEqual(d.marquesOffertes, [1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 18]);

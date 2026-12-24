@@ -784,6 +784,8 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   `coeurAffame` { coeur, cible } au premier pas d'un épisode (la faim revenue sous 3 le finit : `cible` = −1),
   `coeurDeplace` { coeur, vers, cause : 'faim' } à chaque pas. Elle remplace le cœur affamé du prototype (`coeurMobile`,
   retiré) : un cœur ne bouge plus d'une case par seconde, mais d'un pas par pouls au plus, après trois pouls de faim.
+  Rejugée à Premier contact, où le cœur se déplace aussi sur ordre depuis la tâche S1-2a2, par la règle de 155 (c) : elle y reste, le
+  Scripté perd la graine 2 sans elle (`docs/v2/s1/releves/s2a2-coeur-fixe.jsonl`).
   **En place** (`coeurFixe`, une donnée de lieu, 0 ou 1, décision 155 c du J3 : 1 à l'Éveil, au Détour et à La lampe, posée à
   l'état du lieu par `lieux/charger.js` ; absente, la marche d'avant, pour les rivales, Premier contact (le Scripté y perdrait
   une victoire), Le dédale, Carmin, les scènes d'essai et
@@ -932,15 +934,15 @@ fermée, puis l'ordre et la cible.
 (commandes.js), ou aucun (« defaut » : le type tiré de la cible, comme avant) :
 - « prendre » : une épingle de type 1, sur un gisement révélé seulement (sinon « ordre invalide », 34) ; atteinte à la prise ;
 - « explorer » : une épingle de type 2 partout, un gisement compris ; atteinte à la première cellule ;
-- « tenir » (ci-dessus) et « route » (ci-dessous). Un `typeAppel` contraire à l'ordre est refusé 34.
+- « tenir » (ci-dessus), « route » et « relier » (ci-dessous). Un `typeAppel` contraire à l'ordre est refusé 34.
 
 La donnée `ordres` d'un lieu est la liste de ceux qu'il ouvre (`monde.ordres` ; vérifiée au chargement : des noms d'`ORDRES`, une
-fois chacun, et « tenir » et « route » là seulement où leur notion est ouverte). Elle est donnée à l'Éveil (prendre,
-explorer), au Détour (et route), à Premier contact et à La lampe (et tenir, route), au Dédale (prendre, explorer, route). Sans
-elle (Carmin, scènes), « prendre » et « explorer » sont ouverts, « tenir » et « route » selon leur notion. Un ordre fermé
+fois chacun, et « tenir », « route » et « relier » là seulement où leur notion est ouverte). Elle est donnée à l'Éveil (prendre,
+explorer), au Détour (et route, relier), à Premier contact et à La lampe (et tenir, route, relier), au Dédale (prendre, explorer, route,
+relier). Sans elle (Carmin, scènes), « prendre » et « explorer » sont ouverts, « tenir », « route » et « relier » selon leur notion. Un ordre fermé
 par la donnée est refusé 34 ; « tenir » sans sa notion garde « notion fermée ». C'est une donnée de la partie, comme
-`monde.notions` : ni sauvegardée, ni dans l'empreinte. `remplacer` porte les mêmes ordres, sauf « route » (34) ; sans champ, il
-garde Tenir et tire le type de la cible pour les autres : une Route remplacée devient un Appel.
+`monde.notions` : ni sauvegardée, ni dans l'empreinte. `remplacer` porte les mêmes ordres, sauf « route » et « relier » (34) ; sans
+champ, il garde Tenir et tire le type de la cible pour les autres : une Route ou un Relier remplacés deviennent un Appel.
 
 **La Route** (sprint S1, § 2.8, décision 158 c ; tâche S1-2a1 ; `route.js`, `intention.js`, `tests/route-s1.test.mjs`).
 `{ type: 'appeler', org, ordre: 'route', jalons: [[x, y], …] }`, 2 à 4 jalons, pose une épingle de type 4 (`TYPE_ROUTE`), un numéro et
@@ -962,6 +964,29 @@ un jeton jusqu'à la fin : { n, x, y, type, t0, `jalon`, `jalons` }, où (x, y) 
 - *Lever* (`rappeler`) lève toute la Route et verrouille son jeton 60 tics, à tout jalon. *Usure* : `usure` tics sans progrès vers le
   jalon courant font tomber toute la Route (`epingleUsee`), son jeton libre. Une Route tenue en entier est refusée « déjà là »
   (35) sous `pousseChoisie`, atteinte à la pose ailleurs. « D'abord » vaut pour la Route, d'un jalon à l'autre.
+
+**Relier deux bras** (sprint S1, décision 158 d ; tâche S1-2a2 ; `relier.js`, `intention.js`, `tests/relier-s1.test.mjs`).
+`{ type: 'appeler', org, ordre: 'relier', x, y, x2, y2 }`, deux cellules du corps, pose une épingle de type 7 (`TYPE_RELIER`), un numéro et
+un jeton jusqu'à la jonction : { n, x, y, type, t0, x2, y2, `chemin` }, où `chemin` est la liste des cellules du passage, les deux bouts compris.
+- *Le passage.* Le plus court chemin libre entre les deux bras, en pas nominaux (5 et 7), sans le bruit de longueur de la maille : ni mur,
+  ni cellule d'un organisme ; un pas en biais est fermé par un coin de mur ou d'un autre organisme ; à chaque pas, la voisine d'indice le
+  plus petit. Il est jugé sur la maille vraie, pénombre comprise.
+- *Un bout* est la cellule choisie et les cellules du corps à `RAYON_BOUT` = 3 cellules d'elle au plus, dans le corps ; au cœur d'un amas,
+  jusqu'à son bord et une cellule de plus. À longueur égale, le passage part de la cellule la plus proche de celle qui est choisie.
+- *Refus*, avec leur cause (`CAUSES_RELIER`) et les cellules du passage dans l'événement ; rien ne change. « Ordre invalide » (34) : 1 `bras`,
+  pas deux cellules du corps ou deux bouts qui se touchent ; 5 `detache`, deux parts détachées du cœur, où rien ne pousse ; 2 `mur`, aucun
+  passage ; 4 `pres`, le chemin par le corps vaut moins de `DETOUR_MIN` = 2 fois le passage. « Passage trop long » (33) : 3 `loin`, plus de
+  `RELIER_MAX` = 20 cellules libres. Puis « aucun jeton ».
+- *Deux têtes attirent, elles seules* : la première cellule libre du passage depuis chaque bout, avec la note d'un Appel à sa cible, refaite à
+  chaque tic à l'étape `jetons`. « D'abord » leur donne la fenêtre de service et sa marge.
+- *Fin.* Une fois par seconde, toutes les cellules du passage au corps : `relie`, l'épingle part, le jeton est libre, sans verrou. Si un autre
+  organisme prend une cellule du passage, ou si un bout meurt, le passage se refait de ce qui est déjà poussé (un bout mort se reprend à 3
+  cellules au plus) ; sans passage, ou à plus de 20 cellules, l'ordre tombe : `relierTombe` et sa cause, jeton libre.
+- *Lever* verrouille le jeton 60 tics. *Usure* : `usure` tics sans une cellule de plus au passage font tomber l'ordre (`epingleUsee`) ; un
+  passage refait remet son compteur à 0.
+- La règle n'ajoute rien à la boucle une fois fermée : le flux décide. Mesuré, elle est encore fermée 90 s plus tard 5 fois sur 33
+  (`docs/v2/s1/lot-s1-2a2.md` § 3).
+- *L'aperçu.* `apercuRelier(vue, a, b)` et `cheminRelier(vue, r)` (`src/interface/relier.js`) refont la règle et le passage de la trame seule.
 
 La donnée `jetonsJoueur` (2 à 6) remplace le nombre de jetons de départ de l'acte pour le joueur, sous l'un ou l'autre
 service : 2 à Éveil, 3 au Détour, à Premier contact et à La lampe.
@@ -1663,8 +1688,10 @@ quittent la file : aucune ne s'applique deux fois.
 **Notions.** `monde.notions` (option `notions` de `creerMonde`, et de `sceneReference`) est la liste des notions que le
 lieu ou la scène ouvre ; null (par défaut, scènes d'essai et outils) les ouvre toutes. Les notions qu'un lieu du J1
 peut ouvrir sont `NOTIONS_J1` (commandes.js) : appel (`appeler`, `remplacer`, `rappeler`), coupe (`couper`), cran et
-curiosite (`regler` de ce paramètre), visee (`viser`). garde, phaseRelais, deplacerCoeur et les Appels de type « soin »
-ou « route » sont fermés dans tout lieu du J1, même s'il les nomme. Une commande d'une notion fermée est refusée
+curiosite (`regler` de ce paramètre), visee (`viser`). garde, phaseRelais et les Appels de type « soin »
+ou « route » sont fermés dans tout lieu du J1, même s'il les nomme. deplacerCoeur, notion de l'acte II, s'ouvre à l'acte I là où le lieu la
+nomme (Premier contact et La lampe, une aide ; décision 158 e, tâche S1-2a2) ; un monde de l'acte I qui ouvre toutes les notions la garde
+fermée (J3-83). Une commande d'une notion fermée est refusée
 « notion fermée » (org = 0), avant tout autre refus, et ne change rien.
 
 **Codes des raisons** (`RAISONS`, commandes.js ; cahier du jalon 1, § 3.6) : 1 « notion fermée », 2 « aucun jeton »,
@@ -1684,7 +1711,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'rappeler', org, epingle }`, `{ type: 'rappeler', org, tout: true }` | lève l'épingle de ce numéro (son jeton est verrouillé 60 tics) ; avec `tout: true`, les lève toutes et annule les cibles en attente | « intention inconnue » | — |
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus, richesse au moins `richesseDetritus`) et chacune laisse du mucus 1 (§ 3.7). Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
 | `{ type: 'regler', org, parametre, valeur }` | un réglage de jeu (`REGLAGES`, parametres.js) : `cran` kc ∈ {1, 2, 4} → `pompe` 0,15·kc, `aspiration` kc, `modulationCoeur` min(1 ; 0,5·kc) ; `curiosite` 0 → `gExploratrice` 0 (et `phiExploratrice` 0,4, `bloc` 16) ; 1 → 0,3, 0,4, 16 ; 2 → 0,6, 0,3, 12 et `entretien` × 1,15 (de l'entretien à la curiosité 1, gardé dans `org.etat.entretien1`) ; `org.etat.cran` ou `org.etat.curiosite` prend la valeur, et le réglage est verrouillé 300 tics (`org.etat.verrous[parametre]` = tic + 300, le premier tic où il se peut de nouveau). Au départ : cran 1, curiosité 1, garde 0 | dans l'ordre : « paramètre non réglable » (pas un réglage de `REGLAGES` ; les anciens champs `nom` et `k` ne sont plus lus), « notion fermée » (sa notion ; `garde` et `phaseRelais` toujours au J1), « valeur invalide » (hors de la table, ou un champ `k`), « verrou » | — |
-| `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 | « notion fermée », toujours au J1 | — |
+| `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 (J3-83) : le cœur de ce rang va d'un pas par seconde par son corps, 2 S par pas pris à son trésor ; sous 2 S le pas attend et l'ordre reste | « notion fermée » à l'acte I hors de Premier contact et de La lampe (décision 158 e, tâche S1-2a2) | `coeurDeplace` |
 | `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js) ; le cœur qui paie a 1 S au moins, ou, pour le joueur, `tresorMinJoueur` du lieu (sprint S1, § 2.15 : 5 S aux quatre lieux de l'acte I ; les rivales et le raid gardent 1 S), sinon « trésor vide » (17) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
@@ -1697,6 +1724,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'fermer', org, site }`, `{ type: 'ouvrir', org, site }` | J3 (lot E4, codes 17 et 18) : ferme (facteur 0,02) ou ouvre (0,8) un Sphincter actif (§ 3.21) ; sans effet s'il l'est déjà | « notion fermée » (sphincter), « organisme inconnu », « organisme mort », « invalide » (pas un Sphincter actif), « verrou » (moins de 60 tics depuis la dernière bascule) | `sphincter` |
 | champ `ordre` d'`appeler` et de `remplacer` | sprint S1 (lot S1-1b, tâche S1-2a1) : « defaut » ou absent, « prendre », « explorer », « tenir » (§ 3.10) ; pour `appeler` seul, « route » | « notion fermée » (tenir), « ordre invalide » (34 : ordre inconnu ou que le lieu ferme, `typeAppel` contraire à l'ordre, cible qui ne lui convient pas : hors d'un gisement révélé pour prendre ; ni une cellule du corps ni un gisement non vide touché pour tenir) | — |
 | `{ type: 'appeler', org, ordre: 'route', jalons }` | sprint S1 (tâche S1-2a1) : une Route par 2 à 4 jalons [[x, y], …] (§ 3.10, la Route) ; `x`, `y` ignorés | « ordre invalide » (34 : ordre fermé, liste mal formée, `typeAppel` présent, jalon hors de la maille ou dans un mur), « jalon hors de portée » (33), « déjà là » (35), « aucun jeton » ; `rang` : celui du jalon refusé | `intentionAtteinte` si elle est tenue en entier (hors de `pousseChoisie`) |
+| `{ type: 'appeler', org, ordre: 'relier', x, y, x2, y2 }` | sprint S1 (tâche S1-2a2) : Relier deux cellules du corps par le plus court passage libre (§ 3.10, Relier) | « ordre invalide » (34, avec sa `cause` : 1, 2, 4 ou 5 ; 0 pour un ordre fermé ou un `typeAppel`), « passage trop long » (33, cause 3), « aucun jeton » ; `cellules` : celles du passage | `relie`, `relierTombe` |
 | `{ type: 'prioriser', org, epingle }` | sprint S1 (code 19) : l'épingle de ce numéro passe « d'abord », ou ne l'est plus si elle l'était (§ 3.10, le service relatif) | « notion fermée » (priorite, ou un lieu sous le service « max »), « organisme inconnu », « organisme mort », « intention inconnue » (aussi pour une épingle de soin ou de Morsure) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
@@ -1714,6 +1742,8 @@ liste vide). Chacun porte `tic` et `type`.
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
 | `epingleUsee` | org, epingle, x, y | sprint S1 : une épingle sans progrès depuis `usure` tics est retirée, son jeton libre au même tic, sans verrou (§ 3.10, le service relatif) |
 | `morsureUsee` | org, epingle, x, y | sprint S1 (décision 154 e) : une Morsure du joueur sans progrès depuis `usureMorsure` tics tombe, son jeton libre au même tic, sans verrou (§ 3.10) |
+| `relie` | org, epingle, x, y, x2, y2, milieu, cellules | sprint S1 (décision 158 d) : le passage d'un Relier est au corps en entier ; son épingle part, son jeton est libre au même tic (§ 3.10) |
+| `relierTombe` | org, epingle, x, y, x2, y2, milieu, cellules, cause | sprint S1 (décision 158 d) : le passage d'un Relier s'est refermé, ou ne se refait qu'à plus de 20 cellules (`cellules`) ; cause : CAUSES_RELIER ; l'épingle part, son jeton est libre (§ 3.10) |
 | `rupture` | org (1), cellule, cause | sprint S1 (§ 2.16, lot S1-1c ; rupture.js) : au tic même, la mort d'une cellule du joueur sépare un morceau vivant de ses cœurs ; cause (CAUSES_RUPTURE) : 1 atrophie, 2 coupe du joueur, 3 coupe d'une rivale, 4 prélèvement, 5 Morsure, 6 mort d'un cœur (aussi au relais, sans séparation), 0 une autre mort. Lue par l'écran seul ; `delie` suit au calcul des corps |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
@@ -1723,7 +1753,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
 | `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, qui a son droit (né à 30 cellules ou plus, encore 15) et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
-| `refus` | commande, org, raison, code, epingle ; pour une Route, rang (1 à 4 : le jalon refusé ; 0 sinon) | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
+| `refus` | commande, org, raison, code, epingle ; pour une Route, rang (1 à 4 : le jalon refusé ; 0 sinon) ; pour un Relier, cause et cellules | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
 | `siteNe` | org, site, typeStructure | J3 (lot E4) : un site d'organe naît sur une piste suivie depuis 300 tics (typeStructure : indice du type de structure ; § 3.21) |
 | `siteMur` | org, site, cartes | le site atteint la maturité 10 (cartes : c1 + 8·c2 + 64·c3, codes des vocations, 0 sans carte) |
 | `voeu` | org, site, vocation | après un `vouer` accepté (vocation : son code) |

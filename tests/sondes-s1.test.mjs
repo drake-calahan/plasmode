@@ -149,7 +149,8 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   assert.deepEqual([p.joueur, p.graine, p.merci, p.soumises], ['inerte', 1, false, {}], JSON.stringify(p));
   assert.equal(p.issue.etat, 'perdu');
   assert.deepEqual([s.joueur, s.parties, s.mercis, s.gagnees], ['inerte', 1, 0, 0]);
-  const e = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; il le fait à la graine 2. Forme d'avant : « '1-1' »)
+  const e = lancer('merci-contact-v1.mjs', '--graines', '2-2', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
@@ -193,9 +194,10 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 2 400 tics, c
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 7 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
-  // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '7-7', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // Premier contact, graine 14 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
+  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '14-14', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
@@ -351,6 +353,25 @@ test('fumée : tools/sondes/mutations-160.mjs (un ordre donné n\'est jamais per
   assert.equal(noeud(['tools/sondes/mutations-160.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
+test('fumée : tools/sondes/mutations-162.mjs (Azur dangereuse, plusieurs façons de la battre, décision 162) porte la conduite (A), le siège (S), la trame (T), l\'écran (E) et les joueurs d\'essai (J), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-162.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('S', 2), ...rangs('T', 4), ...rangs('E', 14), ...rangs('J', 11)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-162.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/promesses-rivales.mjs (décision 162 a et f) — chaque Morsure, Poussée ou coupe annoncée par une rivale est faite, refusée avec sa raison, tombée ou finie ; le résumé les compte par genre', async () => {
+  const { mesurerPromesses, resumer } = await import('../tools/sondes/promesses-rivales.mjs');
+  const l = mesurerPromesses(1, { joueur: 'inerte', duree: 300 });
+  assert.deepEqual([l.graine, l.joueur, l.lieu, l.issue.tic <= 300], [1, 'inerte', 'contact', true]); assert.ok(Array.isArray(l.annonces));
+  const faux = [{ joueur: 'naif', issue: { etat: 'gagne' }, annonces: [{ genre: 'coupe', sort: 'faite' }, { genre: 'coupe', sort: 'hors territoire' }, { genre: 'morsure', sort: 'faite' }] }, { joueur: 'naif', issue: { etat: 'perdu' }, annonces: [{ genre: 'coupe', sort: 'faite' }] }];
+  assert.deepEqual(resumer('naif', [...faux, l]), { resume: true, joueur: 'naif', parties: 2, gagnees: 1, coupe: { faite: 2, 'hors territoire': 1 }, morsure: { faite: 1 } });
+  assert.throws(() => mesurerPromesses(1, { joueur: 'triche' }), /joueur/);
+});
+
 test('fumée : tools/banc/epingles-s1f.mjs (lot S1-1f, 154 d) vise un flocon et deux places du sol libres de mur à Premier contact, aux trois tailles, au repos, en attente et posées', async () => {
   const { TAILLES, INSTANTS, cibles } = await import('../tools/banc/epingles-s1f.mjs'), { mondeDe, creerPartie } = await import('../src/jeu/partie.js');
   assert.deepEqual([TAILLES.map(t => [...t]), [...INSTANTS]], [[[1400, 966], [823, 707], [369, 905]], ['repos', 'attente', 'poses']]);
@@ -403,6 +424,21 @@ test('S1-20 : fumée de route-s1.mjs --fourche — Le détour, graine 1, sans Ro
   assert.equal(lancer('route-s1.mjs', '--fourche', '--lieu', 'eveil').code, 2);
 });
 
+test('S1-20 et D2 de contre-s1-2a1.md : route-s1.mjs --agreger juge « l\'ordre contre son absence », chaque Route seule contre « sans », et non toutes les options réunies — La lampe, trois options, 20 graines : la réunion tiendrait (part 65 %), aucune des deux paires ne tient ; le tic où le flocon du but est tenu se publie de même, sans verdict', async () => {
+  const releve = 'docs/v2/s1/releves/s2a1-fourche-lampe.jsonl', e = lancer('route-s1.mjs', '--agreger', releve, '--json'), r = e.lignes[0];
+  assert.equal(e.code, 1, 'La lampe ne tient pas'); assert.deepEqual([r.lieu, r.tient, r.part], ['lampe', false, 0.65]);
+  assert.deepEqual([r.paires.est, r.paires.tour].map(p => [p.ecart, p.meilleure, p.part, p.tient]), [[0.1162, { sans: 17, route: 3 }, 0.85, false], [0.1062, { sans: 16, route: 4 }, 0.8, false]]);
+  // le tic du but au Détour (la métrique proposée au § 7 du rapport) : jamais tenu vaut la fin du lieu
+  const d = lancer('route-s1.mjs', '--agreger', 'docs/v2/s1/releves/s2a1-fourche-detour.jsonl', '--json').lignes[0];
+  assert.deepEqual([d.paires.est.cible, d.paires.ouest.cible].map(c => [c.meilleure, c.part]), [[{ sans: 2, route: 18 }, 0.9], [{ sans: 3, route: 17 }, 0.85]]);
+  assert.ok(d.paires.est.cible.ecart > 0.2 && d.paires.ouest.cible.ecart > 0.2, JSON.stringify(d.paires));
+  // deux Routes qui tiennent chacune ; l'une des deux perd ; sans l'option « sans », il n'y a rien à comparer
+  const { jugerFourche } = await import('../tools/sondes/route-s1.mjs');
+  const lot = (...f) => [...Array(20)].flatMap((_, g) => [{ lieu: 'lampe', option: 'sans', graine: g + 1, score: 1, biomasse: 100 }, ...f.map((h, k) => ({ lieu: 'lampe', option: `r${k}`, graine: g + 1, score: h(g), biomasse: 100 }))]);
+  const bonne = g => (g < 12 ? 1.25 : 0.9), autre = g => (g < 8 ? 0.9 : 1.25), mauvaise = g => (g < 17 ? 0.8 : 1.3);
+  assert.deepEqual([lot(bonne, autre), lot(bonne, mauvaise), lot(bonne, autre).filter(l => l.option !== 'sans')].map(l => jugerFourche(l).tient), [true, false, false]);
+});
+
 test('S1-17 : fumée de route-s1.mjs --refus — des Routes au sort, un jalon refusé est dit avec son rang et sa raison par la commande et par l\'aperçu, n sur n', () => {
   const e = lancer('route-s1.mjs', '--refus', '40', '--lieu', 'dedale', '--graines', '1-1', '--json'); assert.equal(e.code, 0, e.erreur);
   const r = e.lignes.at(-1); assert.equal(r.routes, 40); assert.deepEqual([r.accords, r.nommes], [40, r.refusees]);
@@ -440,4 +476,156 @@ test('S1-20 : la fourche de route-s1.mjs à La lampe joue aussi « tour », une 
   const P = creerPartie(lieu, { graine: 1 }); avancerPartie(P, 1800);
   const vue = creerLecteur().lire(prendreTrame(P).buffer), a = apercuRoute(vue, tour); assert.equal(a.refus, null, JSON.stringify(a.refus)); assert.equal(a.complete, true);
   const pres = Math.min(...a.chemin.map(i => Math.hypot(i % vue.W - f.x, Math.floor(i / vue.W) - f.y))); assert.ok(pres > lieu.observateur.lampe.rayon, `le chemin passe à ${pres.toFixed(1)} cellules du centre`);
+});
+
+test('fumée : tools/sondes/campagne-s1.mjs — la campagne 4 du Scripté jusqu\'à Éveil, à l\'état porté : une ligne par lieu, l\'issue, le tic et les tics des Lames ; une fin écrite change la fin du dernier lieu ; usage refusé', () => {
+  const r = lancer('campagne-s1.mjs', '--graine', '4', '--jusqua', 'eveil'); assert.equal(r.code, 0, r.erreur);
+  assert.equal(r.lignes.length, 1);
+  const [l] = r.lignes;
+  assert.deepEqual([l.campagne, l.lieu, l.etat, l.cause], [4, 'eveil', 'gagne', 'objectif']);
+  assert.ok(Number.isInteger(l.tic) && Array.isArray(l.lames) && l.commandes.appeler >= 1, JSON.stringify(l));
+  const f = lancer('campagne-s1.mjs', '--graine', '4', '--jusqua', 'eveil', '--fin', '300'); assert.equal(f.code, 0, f.erreur);
+  assert.deepEqual([f.lignes[0].etat, f.lignes[0].tic <= 300], ['perdu', true], JSON.stringify(f.lignes[0]));
+  for (const mauvais of [['--graine', '0', '--jusqua', 'eveil'], ['--graine', '4', '--jusqua', 'dedale'], ['--graine', '4', '--jusqua', 'eveil', '--fin', 'x']]) {
+    assert.equal(lancer('campagne-s1.mjs', ...mauvais).code, 2, mauvais.join(' '));
+  }
+});
+
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --longueurs — les passages libres offerts par un lieu, sans rien changer aux règles : le plus court entre deux bras, murs et corps contournés ; le résumé dit la part que la borne de 20 cellules laisse ouverte', async () => {
+  const { passageLibre, passages, resumerLongueurs, BORNE } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
+  assert.equal(BORNE, 20);
+  // un tronc de (10, 5) à (10, 20) et deux bras vers l'est : du bout de l'un au bout de l'autre, 14 cellules libres (6 à 19)
+  const ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), bras = y => ligne(20, k => [11 + k, y]);
+  for (const mur of [false, true]) {
+    const { monde: M, org } = petiteScene({ murs: mur ? ligne(58, k => [1 + k, 12]).filter(([x]) => x !== 10) : [] });
+    poser(M, org, [...ligne(16, k => [10, 5 + k]), ...bras(5), ...bras(20)]); coeurEn(M, org, 10, 12);
+    const i = (x, y) => y * M.L + x, r = passageLibre(M, [i(30, 5)], [i(30, 20)]);
+    // (le mur va des bords de la maille au tronc : aucun passage ; corrigé avec le code : il laissait d'abord l'ouest du tronc ouvert)
+    if (mur) { assert.equal(r, null); continue; }
+    assert.equal(r.n, 14); assert.deepEqual([r.chemin[0], r.chemin.at(-1)], [i(30, 5), i(30, 20)]);
+    assert.ok(r.chemin.slice(1, -1).every(c => M.proprio[c] === 0 && M.mur[c] === 0));
+    // une cellule défendue sur la ligne droite : le passage la contourne, sans être plus court
+    const interdit = new Uint8Array(M.N); interdit[i(30, 12)] = 1;
+    const s = passageLibre(M, [i(30, 5)], [i(30, 20)], interdit); assert.ok(s.n >= 14 && !s.chemin.includes(i(30, 12)), JSON.stringify(s));
+  }
+  // « déjà reliés de près » (158 d) : autour du milieu d'un bras droit, le corps fait à peine plus court que le passage ; entre les deux bras,
+  // le détour par le tronc vaut deux fois le passage dès qu'on s'en éloigne assez
+  {
+    const { monde: M, org } = petiteScene({}), i = (x, y) => y * M.L + x; poser(M, org, [...ligne(16, k => [10, 5 + k]), ...bras(5), ...bras(20)]); coeurEn(M, org, 10, 12);
+    const zone = new Uint8Array(M.N); for (let x = 18; x <= 24; x++) for (let y = 2; y <= 8; y++) zone[i(x, y)] = 1;
+    const droit = passages(M, org, ligne(7, k => i(11 + k, 5)), ligne(6, k => i(25 + k, 5)), zone); assert.ok(droit.detour < 2 && droit.permis === null, JSON.stringify(droit));
+    const deux = passages(M, org, ligne(20, k => i(11 + k, 5)), ligne(20, k => i(11 + k, 20))); assert.deepEqual([deux.n, deux.permis], [14, 14], JSON.stringify(deux));
+  }
+  const l = [4, 8, 12, 30, null].map(n => ({ longueurs: true, lieu: 'detour', nature: 'joindre', n, permis: n === 4 ? 9 : null })), [r] = resumerLongueurs(l);
+  assert.deepEqual(r.permis, { cas: 1, mediane: 9, ouverts: 0.25, deuxTiers: null });
+  assert.deepEqual([r.lieu, r.nature, r.cas, r.sansPassage, r.mediane, r.ouverts, r.deuxTiers], ['detour', 'joindre', 4, 1, 10, 0.75, 12]);
+  const e = lancer('relier-s1.mjs', '--longueurs', '--lieux', 'detour', '--graines', '1-1', '--duree', '1900'); assert.equal(e.code, 0, e.erreur);
+  const cas = e.lignes.filter(x => !x.resume); assert.ok(cas.length >= 2 && cas.every(c => c.longueurs === true && c.lieu === 'detour' && c.graine === 1 && ['coupe', 'doubler', 'joindre'].includes(c.nature) && (c.n === null || c.n >= 1)), JSON.stringify(cas));
+  assert.ok(e.lignes.some(x => x.resume === true && x.cas + x.sansPassage === cas.filter(c => c.nature === x.nature).length), JSON.stringify(e.lignes));
+  assert.equal(lancer('relier-s1.mjs', '--longueurs', '--lieux', 'carmin').code, 2);
+  assert.equal(lancer('relier-s1.mjs').code, 2);
+});
+
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --tenue — une boucle est fermée quand ses deux bouts se tiennent par le passage et par le reste du corps ; le résumé rend la part encore fermée, par variante et par seuil du refus « déjà reliés de près »', async () => {
+  const { boucleDe, ancienBras, resumerTenue, VARIANTES, TENUE } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
+  assert.deepEqual([TENUE, VARIANTES.length], [900, 5]);
+  const ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), tronc = ligne(16, k => [10, 5 + k]), bras = y => ligne(15, k => [11 + k, y]), passage = ligne(16, k => [25, 5 + k]);
+  for (const [nom, cellules, attendu] of [['fermée', [...tronc, ...bras(5), ...bras(20), ...passage.slice(1, -1)], { passage: true, corps: true }],
+    ['ouverte par le passage', [...tronc, ...bras(5), ...bras(20), ...passage.slice(1, 6)], { passage: false, corps: true }],
+    ['ouverte par le corps', [...tronc.slice(0, 4), ...tronc.slice(9), ...bras(5), ...bras(20), ...passage.slice(1, -1)], { passage: true, corps: false }]]) {
+    const { monde: M, org } = petiteScene({}), i = (x, y) => y * M.L + x, chemin = passage.map(([x, y]) => i(x, y));
+    poser(M, org, cellules); coeurEn(M, org, 10, 5);
+    assert.deepEqual(boucleDe(M, org, chemin), attendu, nom);
+    const vieux = ancienBras(M, org, chemin);
+    if (attendu.corps) assert.ok(vieux.includes(i(10, 12)) && !vieux.includes(i(25, 12)), 'l\'ancien bras passe par le tronc'); else assert.deepEqual(vieux, []);
+  }
+  const l = (fermee, plus = {}) => ({ tenue: true, lieu: 'detour', variante: 0, issue: 'relie', delai: 40, mesuree: true, fermee, passage: true, apres: fermee, ...(fermee ? {} : { ouverte: 300 }), ...plus });
+  const R = resumerTenue([l(true), l(true), l(true), l(true), l(false), { ...l(false), issue: 'usee', mesuree: undefined }, l(false, { detourMin: 0 })]);
+  const r = R.find(x => x.lieu === 'detour' && x.detourMin === undefined), s = R.find(x => x.lieu === 'detour' && x.detourMin === 0);
+  assert.deepEqual([r.poses, r.jonctions, r.mesurees, r.fermees, r.part, r.vie, r.usees, r.tient], [6, 5, 5, 4, 0.8, TENUE, 1, true]);
+  assert.deepEqual([s.poses, s.fermees, s.part, s.tient], [1, 0, 0, false], 'un autre seuil, une autre ligne');
+  const e = lancer('relier-s1.mjs', '--tenue', '--lieux', 'contact', '--graines', '1-1', '--duree', '1500', '--detour', '0'); assert.equal(e.code, 0, e.erreur);
+  const poses = e.lignes.filter(x => x.tenue); assert.ok(poses.length >= 1 && poses.every(x => x.lieu === 'contact' && x.detourMin === 0 && x.n >= 0 && ['relie', 'usee', 'tombe', 'leve', 'fin'].includes(x.issue)), JSON.stringify(e.lignes));
+  assert.equal(e.lignes.find(x => x.resume && x.lieu === 'tous').poses, poses.length);
+  for (const mauvais of [['--variante', '5'], ['--detour', '-1']]) assert.equal(lancer('relier-s1.mjs', '--tenue', ...mauvais).code, 2, mauvais.join(' '));
+});
+
+test('S1-2a2, contre-épreuve m1 : relier-s1.mjs, variantes 2 et 4 — l\'ordre que la sonde reprend à la jonction est un Relier pour le jeu aussi : une cellule du passage qui meurt attire de nouveau dès le tic suivant', async () => {
+  const { garderOrdre } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, oter, coeurEn } = await import('./aides/s1.mjs');
+  const { monde: M, org } = petiteScene({}), ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), i = (x, y) => y * M.L + x, passage = ligne(16, k => [25, 5 + k]);
+  poser(M, org, [...ligne(16, k => [10, 5 + k]), ...ligne(14, k => [11 + k, 5]), ...ligne(14, k => [11 + k, 20]), ...passage]); coeurEn(M, org, 10, 5);
+  garderOrdre(M, org, 1, passage.map(([x, y]) => i(x, y)), 0); assert.deepEqual([org.etat.intentions.length, org.etat.jetons.filter(j => j.etat === 1).length], [1, 1]);
+  oter(M, org, [[25, 12]]); M.etapes.find(e => e.nom === 'jetons').fonction(M);
+  assert.equal(org.attrait[i(25, 12)], org.P.porteeIntention);
+});
+
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --utilite — au Détour, le temps où le flocon riche est coupé du cœur après un prélèvement, avec et sans Relier, graines appariées ; le jugement suit la règle écrite : un quart de moins, une dépense qui monte, aucune victoire perdue', async () => {
+  const { resumerUtilite, BRAS } = await import('../tools/sondes/relier-s1.mjs');
+  assert.deepEqual({ ...BRAS }, { sans: null, regle: 2, demi: 1.5, egal: 1, souple: 0 });
+  const l = (graine, bras, coupe, depense, gagnee = true) => ({ utilite: true, graine, bras, variante: 0, parade: true, gagnee, coupe, depense, poses: bras === 'sans' ? 0 : 1, jonctions: bras === 'sans' ? 0 : 1 });
+  const juger = (coupe, depense, gagnee) => resumerUtilite([1, 2, 3].flatMap(g => [l(g, 'sans', 400, 1000), l(g, 'regle', coupe, depense, gagnee)]))[0];
+  const bon = juger(300, 1010); assert.deepEqual([bon.graines, bon.coupe, bon.baisse, bon.depense, bon.monte, bon.perdues, bon.tient], [3, [400, 300], 0.25, [1000, 1010], 3, [], true]);
+  assert.equal(juger(301, 1010).tient, false, 'moins d\'un quart'); assert.equal(juger(300, 1000).tient, false, 'la dépense ne monte pas');
+  assert.deepEqual([juger(0, 2000, false).tient, juger(0, 2000, false).perdues], [false, [1, 2, 3]], 'une victoire perdue');
+  // (la première annonce du scalpel tombe au tic 1 799 : jusque-là, rien à relier ; à la graine 3, elle vise le bras du flocon riche)
+  const e = lancer('relier-s1.mjs', '--utilite', '--bras', 'sans,souple', '--sans-parade', '--graines', '3-3', '--duree', '2000'); assert.equal(e.code, 0, e.erreur);
+  const [a, b] = e.lignes.filter(x => x.utilite); assert.deepEqual([a.bras, a.poses, b.bras, b.parade], ['sans', 0, 'souple', false]);
+  assert.ok(b.poses >= 1 && a.prelevements.length === 0, JSON.stringify(e.lignes));
+  assert.equal(lancer('relier-s1.mjs', '--utilite', '--bras', 'autre').code, 2);
+});
+
+test('S1-2a2 (décision 158 d) : relier-s1.mjs --longueurs, serre — une coupe ne fait tomber que ses cellules : le passage qui longe le bras de près compte, la cicatrice n\'interdisant que de naître', async () => {
+  const { casDeLInstant, resumerLongueurs, floconsTenus } = await import('../tools/sondes/relier-s1.mjs'), { creerPartie, avancerPartie, mondeDe } = await import('../src/jeu/partie.js'), { lireLieu } = await import('./aides/s1.mjs');
+  const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1];
+  for (let t = 0; t < 60; t++) avancerPartie(P, 1);
+  assert.ok(Array.isArray(casDeLInstant(M, org, true)) && Array.isArray(floconsTenus(M, org)));
+  const r = resumerLongueurs([{ longueurs: true, lieu: 'detour', nature: 'coupe', n: 9, permis: null, serre: { n: 3, permis: 4 } }, { longueurs: true, lieu: 'detour', nature: 'coupe', n: 9, permis: null, serre: { n: 3, permis: null } }])[0];
+  assert.deepEqual(r.serre, { cas: 2, mediane: 3, permis: 1, ouverts: 0.5 });
+  const e = lancer('relier-s1.mjs', '--longueurs', '--lieux', 'detour', '--graines', '1-1', '--duree', '1900'); assert.equal(e.code, 0, e.erreur);
+  const S = e.lignes.filter(x => x.serre && !x.resume); assert.ok(S.length >= 1 && S.every(x => x.serre.n <= x.n), JSON.stringify(e.lignes));
+});
+
+test('S1-2a2 (décisions 158 e et 159 c) : fumée de coeur-presse-s1.mjs — un cœur pressé par Azur, laissé, déplacé au prix de la règle, déplacé sans compter : part des sièges levés en 6 s ; la fuite s\'éloigne d\'Azur sans dépasser les pas payés', async () => {
+  const { fuite, resumer, DELAI } = await import('../tools/sondes/coeur-presse-s1.mjs'), { creerPartie, avancerPartie, mondeDe, soumettreJoueur } = await import('../src/jeu/partie.js'), { lireLieu } = await import('./aides/s1.mjs');
+  assert.equal(DELAI, 60);
+  const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), c = M.organismes[1].etat.coeurs[0].cellule;
+  soumettreJoueur(P, { type: 'appeler', x: 43, y: 56, typeAppel: 'etendue' });
+  for (let t = 0; t < 120; t++) avancerPartie(P, 1);
+  const loin = (x, y) => { let m = Infinity; const o = M.organismes[2]; for (let a = 0; a < o.n; a++) m = Math.min(m, Math.hypot(x - o.liste[a] % M.L, y - Math.floor(o.liste[a] / M.L))); return m; };
+  const f = fuite(M, 0, 2); assert.ok(f !== null && f.pas >= 1 && f.pas <= 2 && loin(f.x, f.y) > loin(c % M.L, Math.floor(c / M.L)), JSON.stringify(f));
+  assert.equal(fuite(M, 0, 0), null, 'rien de payé : aucun pas');
+  const l = (copie, degage, pas, perdu = null) => ({ joueur: 'assaut', graine: 1, moment: 'siege', copie, pas, degage, perdu });
+  const r = resumer([l('rien', false, 0, 61), l('deplacer', false, 0, 61), l('riche', true, 5), l('rien', true, 0), l('deplacer', true, 2), l('riche', true, 6)]);
+  assert.deepEqual(r.map(x => [x.copie, x.instants, x.payables, x.degages, x.part, x.perdus]), [['rien', 2, 0, 1, 0.5, 1], ['deplacer', 2, 1, 1, 0.5, 1], ['riche', 2, 2, 2, 1, 0]]);
+  const e = lancer('coeur-presse-s1.mjs', '--graines', '1-1', '--joueurs', 'assaut', '--expose', '--duree', '1300'); assert.equal(e.code, 0, e.erreur);
+  const L = e.lignes.filter(x => !x.resume); assert.ok(L.length >= 3 && L.length % 3 === 0 && L.every(x => x.expose === true && ['siege', 'annonce'].includes(x.moment) && typeof x.degage === 'boolean'), JSON.stringify(e.lignes));
+  assert.equal(lancer('coeur-presse-s1.mjs', '--joueurs', 'autre').code, 2);
+});
+
+test('fumée : tools/sondes/mutations-s2a2.mjs (tâche S1-2a2) porte les mutations de Relier et de Déplacer le cœur à l\'acte I (décision 158 d et e), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2a2.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.ok(l.length >= 40, `${l.length} mutations`); assert.equal(new Set(l.map(m => m.id)).size, l.length);
+  for (const id of ['G1', 'P1', 'P3', 'T1', 'S1', 'S3', 'O1', 'C1', 'A1', 'D1', 'L2']) assert.ok(l.some(m => m.id === id), id);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2a2.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('S1-2a2 : fumée de desopt.mjs --relier t — le premier Relier d\'une partie, posé au tic 3 000 de l\'exploration graine 8, ne désoptimise l\'étape des jetons qu\'une fois au plus, au tic de la pose, et rien du tic ensuite', () => {
+  const r = spawnSync(process.execPath, ['tools/desopt.mjs', '--scene', 'explo', '--graine', '8', '--tics', '3600', '--apres', '2900', '--relier', '3000'], { cwd: racine, encoding: 'utf8', timeout: 240000 });
+  assert.equal(r.status, 0, r.stderr);
+  const pose = r.stdout.match(/Relier posé au tic 3000, (\d+) cellules, joint au tic (\d+)/); assert.ok(pose !== null && Number(pose[1]) >= 4 && Number(pose[2]) > 3000, r.stdout);
+  const L = [...r.stdout.matchAll(/vers le tic (\d+) : (\S+) \(/g)].map(m => [Number(m[1]), m[2]]);
+  // (`tracer` et `jugerRelier` : la commande elle-même, au tic de la pose, et la recherche de deux bras par la sonde)
+  assert.ok(L.every(([t]) => t === 3000), r.stdout); assert.ok(L.filter(([, f]) => f === 'etapeJetons').length <= 1, r.stdout);
+});
+
+test('S1-2a2 (décision 158 e) : coeur-fixe-s1.mjs dit combien d\'ordres de cœur chaque joueur donne — à Premier contact, graine 1, 1 500 tics : le cœur en place, le Scripté en donne un ; sous la marche de faim, aucun, le cœur marche déjà seul', async () => {
+  const { mesurer, resumer } = await import('../tools/sondes/coeur-fixe-s1.mjs'), L = ['marche', 'fixe'].map(regle => mesurer('contact', 1, { regle, duree: 1500 }));
+  assert.deepEqual(L.map(l => [l.regle, l.ordresCoeur]), [['marche', 0], ['fixe', 1]]);
+  assert.ok(L[0].pasFaim > 0, 'il marche seul'); assert.equal(L[1].pasFaim, 0);
+  assert.equal(resumer(L, 'contact', 'scripte', 'fixe').ordresCoeur, 1);
+  assert.equal(mesurer('eveil', 1, { joueur: 'ecran', duree: 120 }).ordresCoeur, 0);
 });

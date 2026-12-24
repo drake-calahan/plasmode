@@ -57,8 +57,8 @@ export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
 const ACTES_DE_NOTION = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']);
 /** La notion d'une commande `c` à l'écran, son ordre, son acte et son réglage compris. */
 export const notionDeCommandeEcran = c => notionCommande(c);
-// (tâche S1-2a1, § 2.8) appeler avec l'ordre « route » porte la notion route
-const notionCommande = c => ((c.type === 'appeler' || c.type === 'remplacer') && c.ordre === 'tenir' ? 'tenir' : c.type === 'appeler' && c.ordre === 'route' ? 'route' : c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte
+// (tâche S1-2a1, § 2.8) appeler avec l'ordre « route » porte la notion route ; (158 d) avec « relier », la notion relier
+const notionCommande = c => ((c.type === 'appeler' || c.type === 'remplacer') && c.ordre === 'tenir' ? 'tenir' : c.type === 'appeler' && (c.ordre === 'route' || c.ordre === 'relier') ? c.ordre : c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte
   : c.type === 'regler' && (c.curiosite !== undefined || c.reglage === 'curiosite') ? 'curiosite'
   : c.type === 'regler' && (c.garde !== undefined || c.reglage === 'garde') ? 'garde'
     : c.type === 'vouer' && typeof c.carte === 'string' ? c.carte

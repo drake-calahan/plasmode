@@ -18,8 +18,11 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RO = 'src/logique/route.js', IN = 'src/logique/intention.js', TN = 'src/logique/tenue.js', CO = 'src/logique/commandes.js', TR = 'src/logique/trame.js';
+const DE = 'src/interface/automates/politique-dedale.js', SO = 'tools/sondes/route-s1.mjs';
 const CH = 'src/logique/lieux/charger.js', MO = 'src/logique/monde.js', PA = 'src/jeu/partie.js', AP = 'src/interface/route.js', EC = 'src/interface/automates/ecran.js';
 // `route` : tout le fichier ; `vite` : sans ses trois essais longs (la donnée des lieux, l'état et le journal, les 300 Routes au sort)
+// `dedale` : le Scripté du Dédale sur sa vue fabriquée ; `fourche` : le jugement de S1-20
+const dedale = ['tests/politique-dedale.test.mjs'], fourche = ['--test-name-pattern=S1-20', 'tests/sondes-s1.test.mjs'];
 const route = ['tests/route-s1.test.mjs'], vite = ['--test-skip-pattern=158 b, d|état d.une Route se garde|300 Routes', 'tests/route-s1.test.mjs'], alloc = ['--test-name-pattern=S1-13', 'tests/alloc-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -32,6 +35,8 @@ const MUTATIONS = [
   ['R6', 'le chemin coupe les coins des murs', RO, 'if (d >= 4 && (mur[i - (i % L) + (j % L)] !== 0 || mur[j - (j % L) + (i % L)] !== 0)) continue;', '', vite],
   ['R7', 'à égalité, la voisine du plus grand indice', RO, 'if (suivant < 0 || j < suivant) suivant = j;', 'if (suivant < 0 || j > suivant) suivant = j;', vite],
   ['R8', 'le couloir de rayon 3', RO, 'export const RAYON_ROUTE = 6;', 'export const RAYON_ROUTE = 3;', vite],
+  ['R12', 'le couloir mesuré avec le bruit de longueur (K12, m4)', RO, 'calc.calculer(monde.mur, chemin, n, T.rayonRoute * PAS);', 'calc.calculer(monde.mur, chemin, n, T.rayonRoute * PAS, T.facteurRoute);', vite],
+  ['R13', 'la distance au jalon mesurée sans le bruit de longueur (m4)', RO, 'calc.calculer(hors, c, 1, bornes[1], T.facteurRoute);', 'calc.calculer(hors, c, 1, bornes[1]);', vite],
   ['R9', 'sous « max », une Route attire comme un Appel', IN, 'if (liste[a].type === TYPE_ROUTE) routes++; else c[n++]', 'if (false) routes++; else c[n++]', vite],
   ['R10', 'deux Routes partagent un champ par leur seule cible', IN, '(cle >= 0 || memeChemin(E.jalons, s * CASE_ROUTE, t))', 'true', vite],
   // la pose, les refus 33 et 34
@@ -43,7 +48,11 @@ const MUTATIONS = [
   ['P6', 'un jeton de plus par jalon', IN, 'E.jetons[j].etat = PRIS;\n  E.intentions.push(t);\n  noterBornes', 'for (let q = 0, k = nb; q < E.jetons.length && k > 0; q++) if (E.jetons[q].etat === LIBRE) { E.jetons[q].etat = PRIS; k--; }\n  E.intentions.push(t);\n  noterBornes', vite],
   ['P7', 'une Route tenue en entier se pose quand même là où l\'on ne pousse que sur ordre', CO, 'monde.etatJ2.lieu.pousseChoisie === 1 && routeDejaTenue(monde, org, v.jalons)', 'false', vite],
   ['P8', 'les jalons déjà occupés ne se passent pas à la pose', IN, 'const jalon = premierJalon(monde, org, jalons, 1), r = E.intentions.length', 'const jalon = 1, r = E.intentions.length', vite],
-  ['P9', 'une Route remplace une épingle', CO, "(ordre === 'route' && c.type !== 'appeler')", 'false', route],
+  ['P9', 'une Route remplace une épingle', CO, "(pose && c.type !== 'appeler')", "(ordre === 'relier' && c.type !== 'appeler')", route],   // (S1-2a2 : la pose, Route ou Relier ; motif d'avant : "(ordre === 'route' && c.type !== 'appeler')")
+  ['P11', 'un jalon à la portée tout juste accepté (K6 de contre-s1-2a1.md, m4)', RO, 'd < LOIN && portee - d / PAS > 0;', 'd < LOIN && portee - d / PAS >= 0;', vite],
+  ['P12', '« aucun jeton » dit avant le jalon refusé (K7, m4)', CO, "  const v = c.typeAppel === undefined && formeDeRoute(c.jalons) ?", "  if (org.etat.jetons.every(j => j.etat !== 0)) { refuser(monde, c, org.id, 'aucun jeton'); return; }\n  const v = c.typeAppel === undefined && formeDeRoute(c.jalons) ?", vite],
+  ['P13', 'à égalité, l\'origine est la cellule du plus grand indice (K8, m4)', RO, '(de[i] === de[o] && i < o)', '(de[i] === de[o] && i > o)', vite],
+  ['P14', 'à égalité, l\'origine est la première cellule du corps (m4)', RO, ' || (de[i] === de[o] && i < o)', '', vite],
   ['P10', 'un morceau délié vaut le corps pour le premier jalon', IN, 'return jugerRoute(monde, org, points, compteDelies(monde, org)); }', 'return jugerRoute(monde, org, points, 1); }', vite],
   // l'usure sur le jalon courant, l'issue du dernier
   ['U1', 'les compteurs gardés au passage', IN, 'if (relatif) repartir(monde, org, a); }', '}', vite],
@@ -55,20 +64,27 @@ const MUTATIONS = [
   ['O2', 'la donnée ordres non vérifiée au chargement', CH, '  verifierOrdres(d);', '', vite],
   ['O3', '« prendre » accepté hors d\'un gisement révélé', CO, "(t === undefined || t === 'gisement') && typeDeCible(monde, org, c.x, c.y) === TYPE_GISEMENT", "(t === undefined || t === 'gisement')", vite],
   ['O4', '« explorer » sur un gisement devient Prendre', CO, "c.typeAppel === 'etendue' || (c.ordre === 'explorer' && c.typeAppel === undefined)", "c.typeAppel === 'etendue'", vite],
-  ['O5', 'l\'automate à l\'écran ne lit pas la notion route', EC, "c.type === 'appeler' && c.ordre === 'route' ? 'route'", "false ? 'route'", vite],
+  ['O5', 'l\'automate à l\'écran ne lit pas la notion route', EC, "(c.ordre === 'route' || c.ordre === 'relier') ? c.ordre", "c.ordre === 'relier' ? c.ordre", vite],   // (S1-2a2 : relier aussi ; motif d'avant : "c.type === 'appeler' && c.ordre === 'route' ? 'route'")
   // le champ 50 et le refus 33
   ['T1', 'le jalon courant absent du champ 50', TR, 't[b + OR_JALON] = e.jalon;', 't[b + OR_JALON] = 1;', vite],
   ['T2', 'les jalons écrits depuis l\'origine', TR, 'for (let c = 2; c < e.jalons.length; c++) t[b + OR_X1 + c - 2] = e.jalons[c];', 'for (let c = 0; c < e.jalons.length - 2; c++) t[b + OR_X1 + c] = e.jalons[c];', vite],
-  ['T3', 'le refus 33 sans rang dans la trame', TR, 'r === REFUS_JALON ? e.rang | 0 : ', '', vite],
+  ['T3', 'le refus 33 sans rang dans la trame', TR, '(e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0', '(e.cause === CAUSES_RELIER.loin ? e.cellules : e.epingle) | 0', vite],   // (S1-2a2 : 33 porte aussi une longueur ; motif d'avant : 'r === REFUS_JALON ? e.rang | 0 : ')
   // l'aperçu de l'écran
   ['A1', 'l\'aperçu s\'arrête au premier jalon', AP, 'k < JALONS_MAX; k++) {\n    const x = jalons[k][0], y = jalons[k][1], rang', 'k < 1; k++) {\n    const x = jalons[k][0], y = jalons[k][1], rang', vite],
   ['A2', 'l\'aperçu part toujours du corps', AP, 'let a = depart;', 'let a = -1;', vite],
   ['A3', 'l\'aperçu sans la portée', AP, 'return a < 0 || !(dist[a] < PORTEE_JALON * PAS) ?', 'return a < 0 ?', vite],
-  ['A4', 'l\'aperçu mesure depuis un morceau délié', AP, 'for (let q = 0, n = corpsRelie(vue, t); q < n; q++) { const i = corps[q]; if (a < 0', 'for (let i = 0; i < proprio.length; i++) { if (proprio[i] !== JOUEUR) continue; if (a < 0', vite],
+  ['A4', 'l\'aperçu mesure depuis un morceau délié', AP, 'for (let q = 0, n = corpsRelieDans(vue, t); q < n; q++) { const i = corps[q]; if (a < 0', 'for (let i = 0; i < proprio.length; i++) { if (proprio[i] !== JOUEUR) continue; if (a < 0', vite],
+  ['A6', 'dans l\'aperçu, à égalité, l\'origine est la cellule du plus grand indice (K9, m4)', AP, '(dist[i] === dist[a] && i < a)', '(dist[i] === dist[a] && i > a)', vite],
+  ['A7', 'l\'aperçu relie le corps en diagonale entre deux cellules d\'un autre (K18, m4)', AP, '      if (v >= 4 && (proprio[y * W + nx] > JOUEUR || proprio[ny * W + x] > JOUEUR)) continue;\n', '', vite],
+  ['A8', 'l\'aperçu ne ferme le coin que si les deux cellules sont à un autre (m4)', AP, '(proprio[y * W + nx] > JOUEUR || proprio[ny * W + x] > JOUEUR)', '(proprio[y * W + nx] > JOUEUR && proprio[ny * W + x] > JOUEUR)', vite],
   ['A5', 'l\'aperçu dit la même cause pour un mur et pour la portée', AP, 'if (proprio[y * W + x] === PROPRIO_MUR) return CAUSES_JALON.mur;', 'if (proprio[y * W + x] === PROPRIO_MUR) return CAUSES_JALON.portee;', vite],
   // l'état, le journal, la file
   ['E1', 'la file ne garde pas les jalons', MO, "cle === 'jalons' ? pointsSimples(v) : null", 'null', route],
   ['E2', 'le journal partage la liste des jalons', PA, 'd.jalons = d.jalons.map(p => (Array.isArray(p) ? p.slice() : p));', '', route],
+  // les corrections après la contre-épreuve : D1 (S1-17), le Scripté du Dédale ; D2 (S1-20), le jugement de la fourche
+  ['D1', 'le Scripté du Dédale repose un Appel que la logique dira « déjà là »', DE, ' && !corpsRelie(vue).includes(y * W + x)', '', dedale],
+  ['D2', 'S1-20 jugé sur toutes les options réunies', SO, 'paires, tient: routes.length > 0 && routes.every(o => paires[o].tient),', 'paires, tient: ecart > ECART_FOURCHE && part <= PART_FOURCHE,', fourche],
+  ['D3', 'une seule Route qui tient suffit au lieu', SO, 'routes.every(o => paires[o].tient)', 'routes.some(o => paires[o].tient)', fourche],
   // S1-13, l'allocation
   ['L1', 'le champ d\'une Route alloue à chaque passage', RO, 'const T = monde.travail, calc = T.distances, hors = T.horsRoute,', 'const T = monde.travail, calc = T.distances, hors = new Uint8Array(monde.N),', alloc],
   ['L2', 'la portée relue au passage (un nombre à virgule mis en boîte)', IN, 'if (E.bornes[1] === 0) noterBornes(E, org.P);\n    champDeRoute(monde, t, E.bornes);', 'champDeRoute(monde, t, [Math.ceil(org.P.porteeIntention * PAS), Math.ceil(2 * org.P.porteeIntention * PAS)]);', alloc],

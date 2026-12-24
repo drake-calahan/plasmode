@@ -70,16 +70,43 @@ export function siegeOuvert(monde) { return monde.etatJ2.brecheC === 1 || (monde
 /** L'objectif est-il en siège « sansBreche » ? (donnée `siege` de l'objectif rivale ; absente : « breche ») */
 export function siegeSansBreche(objectif) { return objectif !== null && objectif !== undefined && objectif.siege === 'sansBreche'; }
 /**
- * Décision 86 (a, b) : l'organisme `org` est-il assiégé — aucune de ses cellules sur une cellule de gisement dont une
- * réserve n'est pas vide ? Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées
- * sont lues ; une cellule cachée compte pour non nourrie (l'estimateur de l'expert ne lit rien de caché).
+ * (Décision 162 e) Ce qui reste à manger au cœur posé sur `coeur` : dans sortie[0], la réserve sous le corps qui le porte (les
+ * cellules que lit assiegee), arrondie au-dessus — 0 : il est assiégé ; dans sortie[1], un bit par gisement qui la porte.
  */
-export function assiegee(monde, org, revele = null) {
-  const Lq = org.liste, R = monde.reserve, gis = monde.gisement;
+export function vivresDuCoeur(monde, org, coeur, sortie) {
+  const Lq = org.liste, R = monde.reserve, gis = monde.gisement, corps = monde.corps, lab = corps[coeur];
+  let s = 0, bits = 0;
+  for (let a = 0; a < org.n; a++) {
+    const i = Lq[a], g = gis[i];
+    if (g === 0 || (lab !== 0 && corps[i] !== 0 && corps[i] !== lab)) continue;
+    let r = 0;
+    for (let k = 0; k < R.length; k++) r += R[k][i];
+    if (r > 0) { s += r; bits |= 1 << (g - 1); }
+  }
+  sortie[0] = Math.ceil(s); sortie[1] = bits;
+}
+/**
+ * Décision 86 (a, b), comptée au cœur depuis la décision 162 (d) : le cœur posé sur la cellule `coeur` de `org` est-il
+ * assiégé — aucune cellule du corps qui le porte (l'étiquette de composerCorps ; une cellule pas encore étiquetée compte)
+ * sur une cellule de gisement dont une réserve n'est pas vide ? Ce que mange un lambeau délié ne le nourrit pas. Sans
+ * `coeur`, l'organisme est assiégé dès qu'un de ses cœurs vivants l'est ; sans cœur vivant, toutes ses cellules comptent.
+ * Le compte au cœur dépend de la donnée `conduite: 1` du lieu (second amendement) ; sans elle, la forme de la décision 86 :
+ * toutes les cellules de `org` comptent, `coeur` n'est pas lu (les parties jouées sur des données d'avant restent les mêmes).
+ * Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées sont lues ; une cellule
+ * cachée compte pour non nourrie (l'estimateur de l'expert ne lit rien de caché).
+ */
+export function assiegee(monde, org, revele = null, coeur = -1) {
+  const Lq = org.liste, R = monde.reserve, gis = monde.gisement, corps = monde.corps, auCoeur = monde.etatJ2.lieu.conduite === 1;
+  if (auCoeur && coeur < 0) {
+    const cs = org.etat.coeurs; let vivants = 0;
+    for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) { vivants++; if (assiegee(monde, org, revele, cs[h].cellule)) return true; }
+    if (vivants > 0) return false;
+  }
+  const lab = auCoeur && coeur >= 0 ? corps[coeur] : 0;
   for (let a = 0; a < org.n; a++) {
     const i = Lq[a];
     if (revele !== null && revele[i] !== 1) continue;
-    if (gis[i] === 0) continue;
+    if (gis[i] === 0 || (lab !== 0 && corps[i] !== 0 && corps[i] !== lab)) continue;
     for (let k = 0; k < R.length; k++) if (R[k][i] > 0) return false;
   }
   return true;
@@ -116,7 +143,7 @@ export function evaluerMercis(monde, sansK) {
         }
         // décision 86 (a) : le siège — ouvert (la brèche coupée, ou « sansBreche »), le pas compte pour le joueur si la
         // souche visée est assiégée
-        if (presse === 0 && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;
+        if (presse === 0 && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;
         const a = ligne(M, q, h, o);
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
         if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }

@@ -104,7 +104,9 @@ test('154 e : une Morsure qui tue ou dont le bras avance ne s\'use pas — son c
 test('154 e : à Premier contact, une Morsure au contact d\'Azur note ses morts, et une Morsure d\'Azur ne porte aucun compteur', async () => {
   const { jouerScripte } = await import('../tools/automates/scriptes.mjs');
   let mortes = 0, vues = 0;
-  jouerScripte('contact', { graine: 1, suivre: P => {
+  // (refondu à la décision 162 : Azur suit ses vivres, la partie change ; à la graine 1 les Morsures du joueur ne tuent plus, aux graines 3 et 4 elles
+  // tuent. La règle jugée n'a pas changé. Forme d'avant : « graine: 1 »)
+  jouerScripte('contact', { graine: 3, suivre: P => {
     const M = mondeDe(P);
     // (corrigé avec le code : le Scripté assiège sans mordre ; au premier contact, l'essai mord pour lui, contre la rivale)
     if (vues === 0) {

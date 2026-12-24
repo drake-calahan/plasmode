@@ -11,7 +11,7 @@
 // intentions dans la note d'une voisine, pointes.js). reste compte dans les trésors de l'invariant (corps.js, bilan.js).
 
 import { publier } from './monde.js';
-import { jetonDans, rangEpingle, LIBRE, IMMOBILISE, CAUSE_POUSSEE, TYPE_MORSURE, TYPE_TENIR, attireTenir } from './intention.js';
+import { jetonDans, rangEpingle, LIBRE, IMMOBILISE, CAUSE_POUSSEE, TYPE_MORSURE, TYPE_TENIR, TYPE_RELIER, attireTenir } from './intention.js';
 import { refuser } from './commandes.js';
 import { fluxOuvert } from './coeur.js';
 import { placeJeu } from './evolution/regles-propres.js';
@@ -123,7 +123,8 @@ function tientCorps(monde, e) { return e.type === TYPE_TENIR && !attireTenir(mon
 
 /**
  * Facteur de gd (pointsPointe, cible −1) pour la pointe i de o : 3 si o a une Poussée active et que la cible la plus
- * proche de i (à vol d'oiseau, distance du § 0 ; départage par rang des épingles) est son épingle, 1 sinon.
+ * proche de i (à vol d'oiseau, distance du § 0 ; départage par rang des épingles) est son épingle, 1 sinon. Un Relier attire par
+ * ses deux bouts (158 d du J3) : le plus proche des deux compte.
  */
 export function facteurPoussee(monde, o, i) {
   const p = poussee(monde, o); if (p === null) return 1;
@@ -131,7 +132,9 @@ export function facteurPoussee(monde, o, i) {
   let best = -1, dMin = Infinity;
   for (let a = 0; a < liste.length; a++) {
     const e = liste[a]; if (e.type === TYPE_MORSURE || tientCorps(monde, e)) continue;
-    const d = chanfrein(e.x - x, e.y - y); if (d < dMin) { dMin = d; best = e.n; }
+    let d = chanfrein(e.x - x, e.y - y);
+    if (e.type === TYPE_RELIER) { const d2 = chanfrein(e.x2 - x, e.y2 - y); if (d2 < d) d = d2; }
+    if (d < dMin) { dMin = d; best = e.n; }
   }
   return best === p.epingle ? POUSSEE.facteur : 1;
 }

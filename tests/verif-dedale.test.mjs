@@ -85,7 +85,7 @@ test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne chan
   // refondu à la tâche S1-2a1 (décision 158 b du J3 : la notion route et la donnée ordres, une règle de lieu du directeur) ; forme
   // d'avant : « assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)']); »
   assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)', '158 b (directeur)']);
-  assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']]);
+  assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres', 'aides[6]'], 15, ['prendre', 'explorer', 'route', 'relier']]);   // (refondu à la tâche S1-2a2, décision 158 b : Le dédale ouvre Relier, une aide ; forme d'avant : « [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']] »)
   assert.deepEqual([de('154 a').cles, base.pousseChoisie], [['pousseChoisie'], 1]);
   assert.deepEqual(clesChangees(base, l1).sort(), de('1').cles.sort(), 'levier 1 : ses clés au registre');
   assert.deepEqual(clesChangees(base, l2).sort(), de('2').cles.sort(), 'levier 2 : ses clés au registre');
@@ -664,4 +664,11 @@ test('verif-dedale (9) : S1-17 — la ligne porte la sortie du corps de l\'annea
   assert.deepEqual([lot(1050, 4), lot(1056, 4), lot(1000, 5), lot(null, 1)].map(l => verdictRoute(l).tient), [true, false, false, false]);
   assert.deepEqual(verdictRoute(lot(1050, 4)).medianes, { complet: 1004.5, route: 1054.5 });
   assert.throws(() => verdictRoute(lot(1000, 1).slice(1)), /graines 1 à 10/);
+});
+
+// (D1 de contre-s1-2a1.md) La graine 8 sous l'option route : l'Appel vers G3, soumis au tic 3 719, puis « déjà là » à chaque pouls dès 3 960
+// (deux fois ici, onze fois jusqu'à la sortie de l'anneau) tant que le corps ne tenait que le centre du flocon.
+test('verif-dedale (9) : S1-17 — graine 8, option route, 4 030 tics : le Scripté ne repose pas un Appel que la commande refuse « déjà là »', () => {
+  const a = jouerDedale({ graine: 8, variante: 'route', duree: 4030 });
+  assert.deepEqual(a.anneau, { sortie: null, appels: 2, refus: 0 });
 });
