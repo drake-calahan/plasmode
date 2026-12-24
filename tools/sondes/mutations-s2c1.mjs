@@ -80,7 +80,7 @@ const MUTATIONS = [
   ['E6', 'une Route qui attend se dessine comme une Route servie', TO, 'R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\'', '\'route\'', posee],
   ['E7', 'la ligne du carnet couvre le rang d\'un jalon', HU, 'goutte = T.route ? SOMMET_JALON * (e > 1 ? e : 1) : 0;', 'goutte = 0;', posee],
   ['E8', 'le rang de la question se pose sur celui du jalon', LE, 'sommet = tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE;', 'sommet = SOMMET_EPINGLE;', posee],
-  ['E9', 'la bulle de visée couvre l\'étiquette de l\'objectif', LE, 'if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera);', '', posee],
+  ['E9', 'la bulle de visée couvre l\'étiquette de l\'objectif', LE, 'if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera, eviterBulle);', '', posee],
   ['E10', 'la bulle de visée passe toujours sous le point visé', TO, 'if (B === null || E.cachee || !coupent(B, E)) return;', 'if (B === null) return;', posee],
   // B : la bulle « Cœur repu » sur une Route
   ['B1', 'la bulle « Cœur repu » reste au jalon passé', RC, 'if (p >= 0) { a.numero = E[p + EP_NUMERO];', 'if (p >= 0 && libre(K.repu)) { a.numero = E[p + EP_NUMERO];', bulle],
@@ -98,6 +98,10 @@ const MUTATIONS = [
   ['F6', '« d\'abord » redonné à l\'Appel qui part ne s\'ôte pas', OR, 'dabord: !a.dabord', 'dabord: true', corr],
   ['F7', '« d\'abord » n\'attend pas l\'épingle remplacée qui renaît', CT, 'a.y === d.y) || appelEnRoute(d.x, d.y) !== null) { d.tic = v.tic; return; }', 'a.y === d.y)) { d.tic = v.tic; return; }', corr],
   ['F8', '« d\'abord » repris à l\'Appel promis s\'ôte aussi de l\'épingle qui l\'avait', CT, 'if (promis && sienne) return;', '', corr],
+  ['F9', 'la bulle de visée s\'écrit sous un panneau', TO, 'const x = ecarter(t, x0, y, l, h, min, max), a', 'const x = x0, a', ecran],
+  ['F10', 'couverte au-dessus du point, elle ne passe pas dessous', TO, 'for (let k = 0; k < 2 && aire !== 0; k++) {', 'for (let k = 0; k < 1; k++) {', ecran],
+  ['F11', 'elle évite le bandeau, pas les boutons ni la barre', LE, 'optionsScene.eviterBulle = eviterRessenti;', 'optionsScene.eviterBulle = eviter;', ecran],
+  ['F12', 'en cédant à l\'étiquette de l\'objectif, elle va sous un panneau', TO, ' || sousPanneau(B, eviter)) B.y = y;', ') B.y = y;', ecran],
   // G : D2, la question recouverte revient ; ce qui se ferme le dit
   ['G1', 'la pioche qui s\'ouvre perd la question', CT, 'loupe = null; garderQuestion();\n      } else pioche.nombre', 'loupe = null; question = null;\n      } else pioche.nombre', corr],
   ['G2', 'Azur à merci perd la question', CT, 'rangerLame(); loupe = null; garderQuestion();', 'rangerLame(); loupe = null; question = null;', corr],
