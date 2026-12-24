@@ -5,7 +5,7 @@ Lot S1-2, « des ordres, plus seulement des points » (T2a, décision 158 du cah
 code. Toutes les mesures sont prises **sous charge** (4 cœurs partagés, `nice -n 19`). **Pas d'écran ici** : personne ne peut encore
 tracer une Route à la souris.
 
-**En bref.**
+**En bref.** Lot renvoyé par la contre-épreuve (`contre-s1-2a1.md`), puis corrigé : § 8. Les lignes changées depuis le disent.
 
 | Point | Verdict | Valeur |
 |---|---|---|
@@ -14,12 +14,12 @@ tracer une Route à la souris.
 | Les lieux | **fait** | Le détour (notion neuve, la troisième : plafond J2-50 atteint), puis Premier contact, La lampe, Le dédale |
 | L'aperçu pour l'écran | **fait** | `apercuRoute(vue, jalons)`, la trame seule ; d'accord avec la commande 900 Routes au sort sur 900 |
 | S1-17, retard de la Route au Dédale | **tenu** | 4 555 contre 4 670 (médianes) : 2,5 % plus tôt, pour 5 % plus tard permis |
-| S1-17, au plus 4 commandes d'Appel | **manqué à la graine 8** | 3 ou 4 aux neuf autres ; 13 à la graine 8, dont 11 refus « déjà là » du même Appel, que le Scripté répète (§ 3.1) |
+| S1-17, au plus 4 commandes d'Appel | **tenu après correction** (§ 8, D1) | 2 aux dix graines, aucun refus ; avant : 3 ou 4 à neuf graines, 13 à la graine 8 (§ 3.1) |
 | S1-17, refus nommés avec leur rang | **tenu** | 855 refusées, 855 nommées avec leur rang, dont 259 hors de portée |
 | S1-20, Route, sur le score du lieu | **manqué aux trois lieux** | Détour : écart 0 %, la victoire y est datée par la donnée ; La lampe : écart 11,6 % et 10,6 %, mais sans Route est le meilleur dans 85 % et 80 % des graines ; Dédale : 0,5 % (§ 3.2) |
 | Relivraison des lieux de l'acte I (62 d) | **tenu** | J2-38 : 10 sur 10 à l'Éveil, au Détour, à Premier contact et à La lampe |
 | S1-13, aucune allocation | **tenu** | une Route et ses passages, tics 600 à 1 600 du Détour |
-| Suite complète (CI) | **aucun échec neuf** | 3 083 sur 3 090 à 330b2be ; les sept échecs sont ceux de la base ec8f694 : la dette nommée (6) et la campagne 4, née de la décision 157 g (§ 5) |
+| Suite complète (CI) | **aucun échec neuf** | 3 083 sur 3 090 à 330b2be ; les sept échecs sont ceux de la base ec8f694 : la dette nommée (6) et la campagne 4, née de la décision 157 g (§ 5), réparée depuis (§ 8, D3) |
 
 ## 1. Fait
 
@@ -79,9 +79,9 @@ Toutes **sous charge** ; les tics et les scores n'en dépendent pas, les durées
 | Critère | Seuil | Valeur | Verdict | Commande |
 |---|---|---|---|---|
 | S1-17, retard | ≤ 5 % (médianes) | anneau extérieur complet : route **4 555**, complet 4 670 (− 2,5 %) | tenu | `node tools/verif-dedale.mjs --variante route --graines 1-10 --sortie f` (et `complet`), puis `node tools/verif-dedale.mjs --route <f route> <f complet>` |
-| S1-17, commandes d'Appel | ≤ 4 | 3, 3, 4, 4, 3, 3, 4, **13**, 3, 4 (complet : 8 à 10) | **manqué, graine 8** | la même |
+| S1-17, commandes d'Appel | ≤ 4 | **2** aux dix graines (complet : 8) ; avant D1 : 3, 3, 4, 4, 3, 3, 4, **13**, 3, 4 (complet : 8 à 10) | tenu depuis D1 (§ 8) | la même |
 | S1-17, refus nommés | n sur n | **855 sur 855** (300 Routes au sort par lieu ; 259 hors de portée, 596 dans un mur) | tenu | `node tools/sondes/route-s1.mjs --refus 100 --lieu detour\|lampe\|dedale --graines 1-3` |
-| S1-20, Le détour | écart > 5 % ; aucune option meilleure dans > 70 % | écart **0 %** ; part 65 % | **manqué** | `node tools/sondes/route-s1.mjs --fourche --lieu <lieu> --graines 1-20 --sortie f`, puis `--agreger f` |
+| S1-20, Le détour | écart > 5 % ; aucune option meilleure dans > 70 % | écart **0 %** ; part 70 % (est) et 75 % (ouest), sans Route | **manqué** | `node tools/sondes/route-s1.mjs --fourche --lieu <lieu> --graines 1-20 --sortie f`, puis `--agreger f` |
 | S1-20, La lampe, Route directe | les mêmes | 11,6 % ; part **85 %** (sans Route) | **manqué** | la même |
 | S1-20, La lampe, autour du disque | les mêmes | 10,6 % ; part **80 %** (sans Route) | **manqué** | la même |
 | S1-20, Le dédale | les mêmes | **0,5 %** ; part 50 % | **manqué** | la même |
@@ -89,7 +89,7 @@ Toutes **sous charge** ; les tics et les scores n'en dépendent pas, les durées
 | J2-38, Premier contact | aucune perte (S1-12) | **10 sur 10** | tenu | `node tools/arene.mjs --critere J2-38 --lieu contact --variante scripte --graines 1-10` |
 | J3-68, Le dédale | 10 sur 10 | **10 sur 10** sans Route et avec | tenu | les relevés de S1-17 |
 
-### 3.1 S1-17, la graine 8
+### 3.1 S1-17, la graine 8 (avant D1 ; corrigé, § 8)
 
 Treize commandes, deux Appels acceptés (la Route, puis G3, comme partout). Les onze autres sont le même Appel vers G3 (90, 49), refusé
 « déjà là » (35) une fois par pouls : le Scripté d'aujourd'hui repose un Appel refusé, et le fait aussi sans Route (0 à 2 par partie). Ce
@@ -115,7 +115,8 @@ n'est pas la Route. Rien n'a été recalé. Proposition au § 7.
   s'annule. Elle demande moins de gestes : 4 Appels au lieu de 10 (médianes).
 - **La lampe : trois options réunies tiendraient le critère (part 65 %), et ce serait faux.** Le critère compare « l'ordre contre son
   absence » : deux à deux, l'absence gagne dans 85 % et 80 % des graines. L'option « tour » a été ajoutée après lecture de la première,
-  parce que le § 1 du cahier décrit « une Route autour du disque annoncé » ; elle fait à peine mieux.
+  parce que le § 1 du cahier décrit « une Route autour du disque annoncé » ; elle fait à peine mieux. (`--agreger` rendait bien ce faux
+  « tient » ; il compare deux à deux depuis D2, § 8.)
 - **Pourquoi la Route perd à La lampe.** Suivi sur deux parties. Directe, graine 2 : le bras tient le flocon vers le tic 3 100, avant la
   lampe (annoncée au tic 1 799, effet au tic 3 599) ; il brûle, et le reste posé sur le flocon se délie. Autour, graine 1 : le
   flocon, tenu au tic 3 030, ne l'est plus au tic 3 600. Ensuite le Scripté répète des Appels qui s'usent, et la partie finit
@@ -169,6 +170,13 @@ Vus en échec, commis seuls, avant leur code :
 | Option « tour » | 6e5c105 | « l'option existe », attendu true, lu false | 17e19ec |
 | Sonde `campagne-s1.mjs` | 7973422 | « Cannot find module » | le commit suivant |
 
+**Deux commits de code retouchent des essais**, contre la règle « un essai refondu est commis seul » (m2 de la contre-épreuve). Les messages et
+les essais le disent ; ce rapport l'avait omis :
+- **d45439b** : `sondes-s1`, le dernier jalon de la Route de l'est, attendu en (57, 72), l'est à 6 cellules au plus (la cible de l'Appel
+  remplacé est le centre d'une tache floue) ; `lieux-acte2`, `route` à la fin de la liste des notions du Dédale et non à sa place dans la
+  table ; `verif-dedale`, une aide de l'essai (`null + g` valait `g`).
+- **1cbd76a** : `sondes-s1`, la scène de `--cout` attendue à plus de 100 cellules l'est à 50 au moins ; elle en compte 75.
+
 **Mutations** : `node tools/sondes/mutations-s2a1.mjs <copie>`, 42 mutations. Au premier passage **six survivaient** : R6 et R7 (le chemin
 coupe un coin, ou choisit l'autre voisine), R10 (deux Routes vers le même point partagent un couloir), P10 et A4 (un morceau délié vaut
 le corps, pour la commande et pour l'aperçu), U3 (le seuil d'un jalon de passage). Trois essais neufs et un complété les prennent
@@ -189,7 +197,7 @@ pour S1-2c : la Route se montre comme un Appel à son jalon courant, et le refus
 | 3aa0fec | 51525308571 | 3 090 | 8 : les 7 de la base et J3-110, qui réclamait la relivraison (§ 1) |
 | 330b2be | 51526606688 | 3 090 | 7 : ceux de la base |
 
-Six des sept sont la dette nommée. Le septième n'y est pas : **la campagne 4 perd Premier contact** (`contact-campagnes-72`, « décision 72 du
+(Le septième échec est réparé depuis : § 8, D3.) Six des sept sont la dette nommée. Le septième n'y est pas : **la campagne 4 perd Premier contact** (`contact-campagnes-72`, « décision 72 du
 J3 »). Rejoué seul, il échoue de même à ec8f694 et ici : `finDatee` au tic 5 999. Rejoué aux sept commits qui touchent `src` entre c7a4ddb et
 ec8f694, il passe jusqu'à 3c50c71 et tombe à **3df8015** (décision 157 g : la Lame juge tout son trait, et non ses deux bouts). Le Scripté
 gagnait au tic 5 760 (à 3c50c71) ; il gagnerait ici au tic 6 060, soit 60 tics après la fin, portée à 7 200 pour le voir :
@@ -201,6 +209,8 @@ la correction touche le Scripté de Premier contact, donc ses mesures (§ 7, poi
 1. Le rang d'un refus 33 est en a3 de la trame, non en a2 (§ 2.8) : a2 porte déjà la raison. 34 garde l'organisme en a3 ; son rang est
    dans l'événement et dans l'aperçu.
 2. `remplacer` ne pose pas de Route (34), et une Route remplacée devient un Appel, alors que le § 2.6 dit « Remplacer garde l'ordre ».
+   Il perd aussi « explorer » (m3 de la contre-épreuve) : une épingle posée « explorer » sur un flocon révélé (type 2), remplacée sans champ
+   `ordre` par la cellule voisine, devient Prendre (type 1). Voir § 8.
 3. La portée se mesure en pas nominaux, sans le bruit de longueur que l'attrait d'un Appel subit : l'écran doit pouvoir la refaire.
 4. La nature du dernier jalon se lit à chaque relevé, non à la pose : un flocon révélé en chemin se prend.
 5. Quand plus aucune cellule du corps n'est dans le couloir, la Route s'use sous « relatif » ; au Dédale, qui n'a pas d'usure, elle
@@ -210,21 +220,87 @@ la correction touche le Scripté de Premier contact, donc ses mesures (§ 7, poi
 
 ## 7. Au directeur
 
-1. **S1-20 sur le score ne peut pas bouger au Détour.** Proposition : juger la Route au tic où le flocon du but est tenu. Le détour le
-   tiendrait (écart 23 % des moyennes, part 45 %) ; je ne l'ai pas changé.
-2. **S1-20 à La lampe.** Aujourd'hui une Route y fait perdre 7 à 8 parties sur 20 au Scripté. Trois voies : lui apprendre à attendre la
-   lampe avec une Route ; la garder comme leçon, si l'aperçu montre le disque ; ne pas l'ouvrir là. Je propose la première, puis
-   de remesurer avant S1-2c.
-3. **S1-17, 4 Appels.** Compter les Appels acceptés (2 partout), ou faire que le Scripté ne repose pas un Appel refusé « déjà là ». Je
-   propose la seconde : c'est aussi un défaut sans Route.
+1. **S1-20, métrique du Détour**, et 2. **la Route à La lampe** : ces deux points sont récrits au § 8.3. La part de 45 % qui les fondait
+   réunissait trois options ; deux à deux elle est de 90 % et 85 %.
+3. **S1-17, 4 Appels.** Fait : le Scripté ne repose plus un Appel que la logique refuse « déjà là » (§ 8, D1).
 4. **Le rayon 6** (§ 3.3). Garder 6, ou 10 si finir au Dédale compte plus.
 5. **Premier contact a la Route** par le cumul de J2-50, sans mesure de Route là. La retirer demanderait une exception à J2-50.
 6. **Le dédale** : 158 b dit « tous » les ordres. Tenir et « d'abord » n'y sont pas ouverts ici, la tâche ne parlant que de la Route.
 7. **La phrase de nécessité** de la Route au Détour (`notions.json`) est de moi : à relire.
 8. **Remplacer une Route** (écart 2) : un Appel, ou garder la Route et déplacer son jalon courant ?
-9. **La campagne 4 perd Premier contact depuis la décision 157 g** (§ 5), avant ce lot, et n'est pas dans la dette nommée. Entre les tics
-   1 920 et 3 360 le Scripté lance 20 Lames, contre 13 avant ; que ces Lames soient la cause du retard n'est pas prouvé. Proposition : une
-   tâche qui la cherche dans le Scripté de Premier contact, puis rejoue J2-38 et les campagnes 1 à 10, sans toucher à la fin de 6 000 ni à
-   l'essai.
+9. **La campagne 4** : réparée par la reprise de la décision 157 g, amenée sur `j3` (§ 8, D3). Aucune recherche de plus n'est due.
 
 **Pour S1-2c** : ne recalculer l'aperçu que si le pointeur change de cellule (§ 3.4) ; un texte pour 33 ; le texte de 34 selon l'ordre.
+
+## 8. Corrections après contre-épreuve
+
+`docs/v2/s1/contre-s1-2a1.md` : trois défauts majeurs, cinq mineurs. Chaque reproduction a été rejouée d'abord ; les huit sont réelles. Mesures
+**sous charge**.
+
+### 8.1 Ce qui est corrigé
+
+| Défaut | Correction | Essai, vu en échec → code | Preuve |
+|---|---|---|---|
+| **D1** S1-17, 13 commandes d'Appel à la graine 8 | le Scripté du Dédale n'Appelle plus G3 quand son centre est déjà au corps du cœur | cfddf9d3 → aef06f39 | S1-17 **tenu** : 2 commandes aux dix graines, 0 refus, retard − 2,5 % ; J3-68 10 sur 10 sans Route et avec |
+| **D2** `--agreger` rend « tient » à La lampe | chaque Route est jugée seule contre son absence | 58e7999d → 3efbbd61 | les trois lieux rendent `tient: false`, code 1 ; S1-20 reste **manqué**, au directeur (§ 8.3) |
+| **D3** la campagne 4 perd Premier contact | la reprise de 157 g est sur `j3` | 02a948ff → 32c9dd50 ; cff8c177 | campagne 4 gagnée au tic 5 760 ; J2-38 10 sur 10 |
+| **m4** six gardes sans essai | cinq essais | 95ee63e6, nés verts | douze mutations neuves, toutes prises (58109b1e) |
+| **m5** ligne S1-2a1 du registre | dernier commit 396eec3 ; une ligne pour ces corrections | sans code | `verif-j3 --taches` ne relève plus aucun commit de S1-2a1 ; il demande encore la seconde contre-épreuve |
+| **m1**, **m2** | écrits au rapport : § 8.2 et § 4 | sans code | |
+| **m3** Remplacer perd « explorer » | écart écrit (§ 6, 2), non corrigé : § 8.3 | sans code | |
+
+**D1, la cause.** Le dédale n'a pas de donnée `service` : un Appel vers un flocon finit à la première cellule du corps sur sa cible. Le Scripté,
+lui, attendait que le flocon soit « tenu » (8 cellules), et reposait donc à chaque pouls un Appel mort à sa naissance, refusé « déjà là » (35).
+Il lit maintenant ce que la commande lira. Un Appel refusé ne changeait rien à la partie : aux vingt parties rejouées, tics, empreintes
+finales et mesures sont ceux d'avant, seuls les comptes d'Appels et de refus bougent. Sans Route aussi, les refus tombent à zéro.
+`node tools/verif-dedale.mjs --variante route --graines 1-10 --sortie f`, puis `complet`, puis `--route <f route> <f complet>`.
+Relevés : `s2a1b-dedale-route.jsonl`, `s2a1b-dedale-complet.jsonl`.
+
+**D3.** Quatre commits repris un à un, sans fusion (`verif-j3` les refuse sur `j3`) : 0e2e3a1, 498ae2a, ce98e50 et 895ec8c. Rejoué ensuite :
+- J2-38 à Premier contact, graines 1 à 10 : **10 sur 10**, de 2 640 à 4 260. Les Lames changent, donc les tics aussi : médiane 3 180,
+  contre 2 820 avant la reprise. Relevé `s2a1b-j2-38-contact.jsonl`, inscrit à `livraisons-acte1.json`.
+- Le détour et La lampe, mêmes graines : mêmes tics et mêmes empreintes que leurs relevés d'avant ; ils ne sont pas à relivrer.
+- Campagnes 1 à 10 du Scripté jusqu'à Premier contact : **9 sur 10**. La perdue est la 3 (le cœur dévoré, tic 2 542), celle que le cahier du J3
+  annonce au § 0.39. `node tools/sondes/campagne-s1.mjs --graine <n> --jusqua contact` ; relevé `s2a1b-campagnes.jsonl`.
+
+**m4.** Jalon à 60 cellules tout juste (K6) ; « aucun jeton » après le jalon refusé (K7) ; deux bras égaux, dans la commande et dans l'aperçu
+(K8, K9) ; couloir sous le bruit 0,15 (K12) ; diagonale fermée par un autre ou par un mur (K18). Le code était juste : ces essais sont nés
+verts, et leur échec est celui de la mutation. Douze mutations de plus à `mutations-s2a1.mjs`, 54 en tout : R12, R13, P11 à P14, A6 à A8 pour m4,
+D1 pour le Scripté, D2 et D3 pour S1-20. Les douze sont prises dans une copie jetable.
+
+### 8.2 S1-13, une chauffe (m1)
+
+L'essai S1-13 de la Route **remet la Route à un jalon chaque seconde avant le tic 600**, pour que le code du passage soit déjà compilé quand la
+mesure commence. Rejoué au Détour, graines 1 à 3, étape « intentions » : avec la chauffe, 0 octet aux trois ; sans elle, 0 octet à la graine 1, et
+**360 octets une seule fois** aux graines 2 (tic 889) et 3 (tic 1 189), sur 4 passages chacune. C'est le coût d'une première exécution, non une fuite.
+
+### 8.3 Au directeur
+
+**S1-20, deux à deux.** `node tools/sondes/route-s1.mjs --agreger docs/v2/s1/releves/s2a1-fourche-<lieu>.jsonl`, 20 graines appariées. « Tic du
+but » : la première seconde où le flocon du but est tenu. La part est celle de la meilleure des deux options ; le seuil est 70 %.
+
+| Lieu, Route | Score : écart ; part | Tic du but : écart ; part | Biomasse finale, sans → avec | Victoires, sans → avec |
+|---|---|---|---|---|
+| Le détour, est | 0 % ; 70 % (sans) | 23,3 % ; **90 %** (Route) | 100,6 → 86,8 | 20 → 20 |
+| Le détour, ouest | 0 % ; 75 % (sans) | 21,2 % ; **85 %** (Route) | 100,6 → 88,7 | 20 → 20 |
+| La lampe, directe | 11,6 % ; 85 % (sans) | 20,2 % ; 85 % (Route) | 131,8 → 119,4 | 20 → 12 |
+| La lampe, tour | 10,6 % ; 80 % (sans) | 10,5 % ; 55 % (Route) | 131,8 → 109,9 | 20 → 13 |
+| Le dédale | 0,5 % ; 50 % | 1,9 % ; 55 % (Route) | 154,6 → 152,2 | 20 → 20 |
+
+1. **Au Détour, changer de métrique ne suffit pas.** Le tic du but voit la Route (− 21 à − 23 %), mais elle y est la meilleure dans 85 à 90 %
+   des graines : la seconde moitié du critère tombe. La proposition d'avant, reprise par la contre-épreuve, ne tient donc pas telle
+   quelle. *Proposition* : au Détour, le lieu qui enseigne la Route, juger l'écart sur le tic du but, et la part entre les **deux** Routes (l'est
+   plus tôt dans 10 graines, l'ouest dans 9, une à égalité) : le choix y est par où passer, non s'il faut passer. Son prix existe : 12 à
+   14 % de biomasse finale en moins.
+2. **À La lampe, le score ne peut pas récompenser une Route.** La donnée du lieu interdit de gagner avant le tic 4 320 : le score le plus
+   haut possible est 1,400, et sans Route le Scripté en est à 1,378. Une Route parfaite gagnerait **1,6 % au plus**. Les 5 % ne peuvent venir
+   que de défaites. Apprendre au Scripté à attendre la lampe avec une Route, ma première proposition, ne ferait donc pas tenir S1-20.
+   *Proposition* : retirer La lampe de la part Route de S1-20 ; y garder l'ordre ouvert (158 b) si S1-2c montre le disque annoncé dans l'aperçu.
+   Tenir le flocon avant l'effet de la lampe (tic 3 599) n'explique pas à lui seul les défaites : 5 sur 15 parmi les parties qui le font par la
+   Route directe, 3 sur 5 parmi les autres.
+3. **Au Dédale**, la Route vaut le Scripté au score et demande 2 Appels au lieu de 8. *Proposition* : l'y juger par S1-17, tenu.
+4. **Lieu à plusieurs Routes mesurées** : `--agreger` demande que chacune tienne (Choix, sans effet sur les verdicts d'aujourd'hui).
+5. **Remplacer et « explorer »** (m3). Garder l'ordre demande que l'épingle le retienne : un Appel par défaut sur le sol et un « explorer » ont le
+   même type 2, et les distinguer après coup est impossible. *Proposition* : une clé de plus à l'état de l'épingle, écrite seulement quand le
+   geste donne « explorer », donc sans effet sur les journaux d'avant ; et trancher en même temps le cas de la Route (§ 7, point 8), avant S1-2c.
+   L'autre voie : écrire au § 2.6 que Remplacer sans ordre vaut un geste neuf, sauf pour Tenir.
