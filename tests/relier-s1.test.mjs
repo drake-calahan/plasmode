@@ -440,6 +440,31 @@ test('158 d, nés des mutations : relierTombe dit sa cause à l\'écran ; l\'aut
 
 // ------------------------------------------------------------------------------------------- nés de la contre-épreuve (docs/v2/s1/contre-s1-2a2.md)
 
+test('158 d, contre-épreuve m3 (X6) : deux cellules d\'un même bras détaché — « pas deux bras » se dit avant « détachées », pour la commande et pour l\'aperçu', async () => {
+  const { apercuRelier } = await import('../src/interface/relier.js'), s = await scene(), m = s.monde; oter(m, s.org, [[22, 20], [22, 35]]); composerCorps(m, s.org);
+  assert.ok(m.tDelie[s.i(40, 20)] >= 0 && m.tDelie[s.i(36, 20)] >= 0, 'le bras du haut est détaché');
+  for (const [b, cause] of [[[36, 20], BRAS], [[40, 35], DETACHE]]) {
+    assert.equal(apercuRelier(vueScene(m, s.org), [40, 20], b).refus.cause, cause, `l'aperçu, ${b}`);
+    assert.deepEqual(commander(m, relier(40, 20, ...b)).map(e => [e.code, e.cause]), [[34, cause]], `la commande, ${b}`);
+  }
+});
+
+test('158 d, contre-épreuve m3 (X11, X12) : le passage coupé, les deux pousses qui se touchent par le corps ferment la boucle (relie) ; si l\'un des deux bouts est mort, elles ne la ferment pas (relierTombe, un bras perdu)', async () => {
+  // les deux pousses contournent d'elles-mêmes la cellule (40, 28), qu'un autre a prise
+  const s = await scene(), m = s.monde; commander(m, relier(40, 20, 40, 35));
+  poser(m, creerCorps(m, { nom: 'azur' }), [[40, 28]]); poser(m, s.org, [...rect(40, 21, 40, 27), ...rect(40, 29, 40, 34), [41, 27], [42, 28], [41, 29]]);
+  assert.deepEqual(s.seconde(), [['relie', 1]]); assert.deepEqual([s.org.etat.intentions.length, etats(s.org).every(x => x === LIBRE)], [0, true]);
+  // la pousse du bas a rempli tout le passage ; le bout du haut meurt : le bras (39, 20) la touche encore
+  const p = await scene(), M = p.monde; commander(M, relier(40, 20, 40, 35)); poser(M, p.org, rect(40, 21, 40, 34)); oter(M, p.org, [[40, 20]]);
+  assert.deepEqual(p.seconde(), [['relierTombe', 1]]); assert.equal(M.evenements.at(-1).cause, BRAS);
+});
+
+test('158 d, contre-épreuve m3 (X13) : un bout mort se reprend sur le bras, jamais sur sa propre pousse, isolée', async () => {
+  const s = await scene(), m = s.monde, org = s.org; commander(m, relier(40, 20, 40, 35));
+  poser(m, org, [[40, 21], [40, 22]]); oter(m, org, [[40, 20], [39, 20]]); assert.deepEqual(s.seconde(), []);
+  const [t] = org.etat.intentions; assert.deepEqual([t.x, t.y], [38, 20]); assert.deepEqual(s.xy(t.chemin[0]), [38, 20]);
+});
+
 test('158 d, contre-épreuve m5 : une Poussée vers un Relier presse les pointes de ses deux bouts — la cible la plus proche se mesure au plus proche des deux (J2, § 3.10.4) ; celles d\'une autre épingle, non', async () => {
   const { facteurPoussee } = await import('../src/logique/poussee.js'), s = await scene(), m = s.monde;
   commander(m, relier(40, 20, 40, 35)); commander(m, { type: 'appeler', org: 1, x: 48, y: 41 }); assert.deepEqual(s.org.etat.intentions.map(t => [t.n, t.type]), [[1, RELIER], [2, 2]]);
