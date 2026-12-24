@@ -9,8 +9,8 @@ import { creerLecteur, OR_DABORD, OR_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR,
 const lire = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
 
 /** La partie du lieu `lieu` à la graine `graine`, jouée jusqu'au tic `tic` (`journal` : un relevé de tests/donnees), une page de 823 × 707 devant elle. */
-export function bancPartie({ lieu = 'contact', graine = 1, journal = null, tic = 1 } = {}) {
-  const source = lire(`../../src/logique/lieux/${lieu}.json`), notions = [...source.notions, ...(source.aides ?? [])];
+export function bancPartie({ lieu = 'contact', graine = 1, journal = null, tic = 1, sans = [] } = {}) {
+  const livre = lire(`../../src/logique/lieux/${lieu}.json`), source = Object.fromEntries(Object.entries(livre).filter(([cle]) => !sans.includes(cle))), notions = [...source.notions, ...(source.aides ?? [])];
   const P = creerPartie(source, { graine, journal: journal === null ? [] : lire(`../donnees/${journal}.json`).journal });
   const camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }), lecteur = creerLecteur(), soumis = [];
   redimensionner(camera, 823, 707); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });

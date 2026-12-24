@@ -230,7 +230,9 @@ test('D2 : à l\'Éveil (table du J1), un glisser perdu rend aussi la question',
 });
 
 test('D2, en vraie partie (Premier contact, graine 1, le journal de tests/donnees/j2-contact-g1.json) : Azur tombe à merci une question ouverte ; la feuille Traiter refermée, elle est là, et le jeu attend la réponse', () => {
-  const b = bancPartie({ journal: 'j2-contact-g1', tic: 4006 });
+  // (refondu à la fusion de la décision 162 : le journal date d'avant la donnée `conduite: 1` de Premier contact, sous laquelle Azur va
+  // manger et ne tombe plus à merci dans cette partie-là ; sans elle, la partie est la même tic pour tic. Forme d'avant : le lieu livré)
+  const b = bancPartie({ journal: 'j2-contact-g1', tic: 4006, sans: ['conduite'] });
   for (const c of [[40, 74], [50, 80], [30, 60], [60, 80]]) { if (b.etat().question !== null) break; b.clic(c); }
   const q = b.etat().question; assert.ok(q !== null); const n = b.soumis.length;
   for (let k = 0; k < 20 && b.etat().feuille === null; k++) { assert.deepEqual(b.etat().question, q); b.jouer(1); }
