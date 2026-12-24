@@ -14,7 +14,7 @@
 // - menace : la première annonce d'un scalpel (champ 26, genre prélèvement, annoncée) ; ancrée sur sa cible ; le temps
 //   qui reste lu par resteMenace, comme le panneau Menace ;
 // - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte et permise vers une épingle (offre.js : le
-//   texte dit de la faire ; décision 157 j, N5) ; ancrée sur cette épingle ; elle s'en va si la Poussée n'y est plus permise ;
+//   texte dit de la faire ; décision 157 j, N5) ; ancrée sur cette épingle, qu'elle suit ; elle s'en va si la Poussée n'y est plus permise ;
 // - delie : la première ligne Délié non nulle (champ 13 : au moins un corps délié qui coûte) ; sous l'Économie, sans trait ;
 // - pont : la première puce Pont (champ 15) ; ancrée sur elle ;
 // - azur : la première trame où une cellule d'Azur est révélée (champ 3, l'organisme de souche Azur au champ 23) ; ancrée
@@ -140,12 +140,19 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         const a = ancres[K.repu];
         // (lot U1e, décision 138 c ; 157 j) sur la première épingle dont la feuille offre [Poussée] à cet instant ; sans elle, la
         // bulle attend (forme d'avant : sur la première épingle, ou sur le cœur, la Poussée permise ou non)
-        if (poussee && (libre(K.repu) || courante === K.repu)) {
+        // (S1-2c1, décision 158 c) elle suit son épingle, montrée ou en attente : une Route change de place à chaque jalon, et la
+        // bulle dit « cette épingle » (forme d'avant : l'ancre se fixait à la naissance, sur un jalon passé)
+        if (poussee && ((vu & (1 << K.repu)) === 0 || courante === K.repu)) {
           const E = vue.epingles;
           let p = -1;
-          for (let r = 0; r < EP_LIGNES && p < 0; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE && refusPoussee(vue, E[r * EP_LARGEUR + EP_NUMERO], seuilPoussee) === 0) p = r * EP_LARGEUR;
+          for (let r = 0; r < EP_LIGNES; r++) {
+            const b = r * EP_LARGEUR, n = E[b + EP_NUMERO];
+            if (n === VIDE || (p >= 0 && n !== a.numero) || refusPoussee(vue, n, seuilPoussee) !== 0) continue;
+            p = b;
+            if (n === a.numero) break;
+          }
           a.valeur = p < 0 ? 0 : 1;
-          if (p >= 0 && libre(K.repu)) { a.x = E[p + EP_X]; a.y = E[p + EP_Y]; declencher(K.repu); }
+          if (p >= 0) { a.numero = E[p + EP_NUMERO]; a.x = E[p + EP_X]; a.y = E[p + EP_Y]; if (libre(K.repu)) declencher(K.repu); }
         }
         break;
       }
