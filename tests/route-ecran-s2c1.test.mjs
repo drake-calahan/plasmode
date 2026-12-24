@@ -1,13 +1,14 @@
 // Une Route posée, vue et touchée sur la carte (tâche S1-2c1 ; décisions 157 a, 158 c et 161 c du cahier du J3) : corrections nées de la
 // vraie page, où la petite épingle blanche couvrait le rang du jalon courant, un trait droit traversait les murs à côté du chemin, et un
 // toucher sur le rang d'un jalon posait un Appel à côté. Trames fabriquées (tests/aides/ordres-s2c1.mjs), trois tailles.
-// Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-s2c1.mjs, E1 à E6.
+// Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-s2c1.mjs, E1 à E7.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerDocument } from './aides/dom.mjs';
 import { scene, creerLentilles } from '../src/interface/lentilles.js';
 import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
-import { disposition, modeleHud, placeBulle } from '../src/interface/hud.js';
+import { disposition, modeleHud, placeBulle, placeLigneLibre } from '../src/interface/hud.js';
+import { versEcran } from '../src/interface/camera.js';
 import { echelleEcran } from '../src/interface/echelle.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { tousLesTextesDOrdre } from '../src/interface/textes/ordres.js';
@@ -65,6 +66,17 @@ test('161 (i) : les mots d\'une Route et la bulle de première rencontre laissen
     const B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x: ancre[0], y: ancre[1] } }, undefined, b.vue);
     for (const c of [JALONS[1], JALONS[2]]) { const p = surRang(b, c, 1); assert.ok(p.x + RAYON < B.x || p.x - RAYON > B.x + B.l || p.y + RAYON < B.y || p.y - RAYON > B.y + B.h, `ancre ${ancre}, jalon ${c} : ${JSON.stringify([B.x, B.y, B.l, B.h, p])}`); }
   }
+});
+
+test('§ 3.5, 161 (i) : la ligne du carnet laisse lire le rang d\'un jalon : elle monte au-dessus de sa goutte, comme pour une épingle', () => {
+  const b = banc(); b.trame(POSEE());
+  const d = disposition(823, 707, { j2: true, u1: true, barre: casesBarre(TOUT) }), c = d.places.carnet, q = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null };
+  // la caméra glisse : le rang du jalon courant au milieu de la ligne, sa cellule au-dessous d'elle
+  const p = surRang(b, JALONS[1], 1), camera = { ...b.camera };
+  camera.cy += (p.y - (c.y + c.h - 4)) / camera.echelle; camera.cx += (p.x - (c.x + c.l / 2)) / camera.echelle;
+  const v = versEcran(camera, JALONS[1][0] + 0.5, JALONS[1][1] + 0.5); assert.ok(v.y > c.y + c.h + 12 && v.y - TETE < c.y + c.h, JSON.stringify([v, c]));
+  placeLigneLibre(d, b.vue, camera, [], null, {}, q);
+  assert.ok(q.y + q.h <= v.y - TETE - RAYON || q.y >= v.y - TETE + RAYON, JSON.stringify([q.y, q.h, v.y - TETE]));
 });
 
 test('161 (c) : la question « Remplacer quelle épingle ? » pose le rang d\'une Route au-dessus de sa tête, pas dessus', () => {
