@@ -254,9 +254,9 @@ export default async function sonde(a) {
     if (e.tic > fin) break;
   }
   await relireErreurs('la partie');
-  // la question « Remplacer quelle épingle ? » : trois Appels posés, un quatrième demandé ; les bulles de première rencontre sont passées
+  // la question « Remplacer quelle épingle ? » : trois Appels posés, un quatrième demandé ; une bulle posée sur une cible en prend le toucher : la suivante
   await taille(TAILLES[0]); await ouvrir(); await a.eval('window.__v2.automate(false)'); await a.eval('window.__v2.avancer(0.1)'); await image();
-  for (const [x, y] of CIBLES[LIEU].jalons) { const p = await lire(`(() => { const p = window.__v2.versEcran(${x} + 0.5, ${y} + 0.5); return { x: p.x, y: p.y }; })()`); await a.click(p.x, p.y); await image(); if (await lire('window.__v2.controle().question === null')) { await a.eval('window.__v2.avancer(0.2)'); await image(); } }
+  for (const [x, y] of [0, 6, 12].flatMap(d => CIBLES[LIEU].jalons.map(([a, b]) => [a + d, b + d]))) { if (await lire('window.__v2.controle().question !== null')) break; const p = await lire(`(() => { const p = window.__v2.versEcran(${x} + 0.5, ${y} + 0.5); return { x: p.x, y: p.y }; })()`); await a.click(p.x, p.y); await image(); if (await lire('window.__v2.controle().question === null')) { await a.eval('window.__v2.avancer(0.2)'); await image(); } }
   if (await lire('window.__v2.controle().question !== null')) await relever('la question ouverte'); else erreurs.push('la question ne s\'est pas ouverte');
   await relireErreurs('la question');
   const v = verdictBarre(releves);

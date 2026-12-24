@@ -57,6 +57,7 @@ const MUTATIONS = [
   ['D4', 'la ligne d\'aide se pose sur la barre', HU, 'places.carnet = rect(c.x, y - ECART - c.h, c.l, c.h);', 'places.carnet = rect(c.x, y, c.l, c.h);', ecran],
   ['D5', 'la question garde la hauteur de la feuille : son troisième choix se coupe', HU, 'const hq = Math.max(places.feuille.h, hauteurQuestion(e))', 'const hq = places.feuille.h', ecran],
   ['D6', 'la consigne d\'un ordre garde la largeur de la ligne du carnet', HU, 'places.aide = rect(Math.round((L - la) / 2), places.carnet.y, la, places.carnet.h);', 'places.aide = places.carnet;', ecran],
+  ['D7', 'au portrait, pendant la question, la ligne du carnet s\'écrit sur les boutons', HU, 'if (coupePlace(q.x, q.y, q.l, q.h, b) !== 0) q.y = b.y - ECART - p.h;', '', ecran],
   // W : la barre dans la page
   ['W1', '[Route] ne devient pas [Envoyer]', BA, 'envoi = arme === \'route\' && etat.jalons.length > 0;', 'envoi = false;', ecran],
   ['W2', 'la lettre de la touche se lit au doigt', BA, 'montrer(f.touche, etat.clavier === true && f.c.lettre !== null);', 'montrer(f.touche, f.c.lettre !== null);', ecran],
@@ -79,6 +80,8 @@ const MUTATIONS = [
   ['E6', 'une Route qui attend se dessine comme une Route servie', TO, 'R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\'', '\'route\'', posee],
   ['E7', 'la ligne du carnet couvre le rang d\'un jalon', HU, 'goutte = T.route ? SOMMET_JALON * (e > 1 ? e : 1) : 0;', 'goutte = 0;', posee],
   ['E8', 'le rang de la question se pose sur celui du jalon', LE, 'sommet = tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE;', 'sommet = SOMMET_EPINGLE;', posee],
+  ['E9', 'la bulle de visée couvre l\'étiquette de l\'objectif', LE, 'if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera);', '', posee],
+  ['E10', 'la bulle de visée passe toujours sous le point visé', TO, 'if (B === null || E.cachee || !coupent(B, E)) return;', 'if (B === null) return;', posee],
   // B : la bulle « Cœur repu » sur une Route
   ['B1', 'la bulle « Cœur repu » reste au jalon passé', RC, 'if (p >= 0) { a.numero = E[p + EP_NUMERO];', 'if (p >= 0 && libre(K.repu)) { a.numero = E[p + EP_NUMERO];', bulle],
   ['B2', 'la bulle « Cœur repu » saute d\'une épingle à l\'autre', RC, '(p >= 0 && n !== a.numero)', 'p >= 0', bulle],
