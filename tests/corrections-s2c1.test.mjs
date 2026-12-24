@@ -9,7 +9,7 @@ import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE } from '../sr
 import { MESSAGES_GESTE, NOUVELLES } from '../src/interface/textes/ressenti.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancPartie } from './aides/partie-s2c1.mjs';
-import { banc, resume, appeler, route, AZUR, CORPS, EPINGLE, DEPART, FLOCON, TACHE, NU, CORPS_NU, JALONS, LOIN, MUR, PIOCHE_OUVERTE } from './aides/ordres-s2c1.mjs';
+import { banc, resume, appeler, route, ETATS, AZUR, CORPS, EPINGLE, DEPART, FLOCON, TACHE, NU, CORPS_NU, JALONS, LOIN, MUR, PIOCHE_OUVERTE } from './aides/ordres-s2c1.mjs';
 
 const net = t => (t ?? null) === null ? null : t.replaceAll('\u00a0', ' ').replaceAll('’', '\'');
 const mot = b => net(b.etat().visee?.mot), message = b => b.etat().message?.cle ?? null;
@@ -196,6 +196,19 @@ test('D2 : un glisser commencé sur la question, puis perdu (relâché sur un mu
     assert.equal(message(b), nom === 'Route' ? 'routeRangee' : null); b.touche('Escape'); b.attendre(20); assert.equal(resume(b), 'repos', `${nom} : la remplacée ne revient pas`);
     b = demander(nom); b.trame(MERCI); b.ordre('tenir'); assert.deepEqual([resume(b), message(b)], ['tenir', 'questionFermee'], nom); b.touche('Escape'); b.attendre(20); assert.equal(resume(b), 'repos');
   }
+});
+
+test('D2, 161 critère 1 : l\'écran qui s\'ouvre de lui-même — un ordre armé le reste, l\'esquisse d\'une Route aussi ; la Lame rangée et l\'aperçu fermé le disent', () => {
+  const rien = { arme: null, lame: false, fantome: null }, vu = b => { const e = b.etat(); return { arme: e.arme, lame: e.lame, fantome: e.fantome }; };
+  for (const [quoi, ouvrir] of Object.entries({ 'la pioche': b => b.trame({}, PIOCHE_OUVERTE), 'Azur à merci': b => b.trame({ ...MERCI, jetons: { libres: 1 } }) })) {
+    for (const nom of ['tenir', 'dabord', 'route', 'jalons']) {
+      const b = ETATS[nom](), avant = resume(b); ouvrir(b); assert.equal(message(b), null, `${nom}, ${quoi}`); if (quoi === 'la pioche') b.trame(); else b.ctl.bouton('fermer'); b.attendre(20); assert.equal(resume(b), avant, `${nom}, ${quoi}`);
+    }
+    const l = ETATS.lame(); ouvrir(l); assert.deepEqual([vu(l), message(l)], [rien, 'lameRangee'], quoi); assert.match(l.ligne(), /Lame rangée/, quoi);
+  }
+  const a = ETATS.apercu(); a.trame({ ...MERCI, jetons: { libres: 1 } }); assert.deepEqual([vu(a), message(a), a.soumis], [rien, 'apercuFerme', []]);
+  // rien à dire quand rien ne s'est perdu
+  for (const nom of ['repos', 'feuille']) { const b = ETATS[nom](); b.trame({}, PIOCHE_OUVERTE); assert.equal(message(b), null, nom); }
 });
 
 test('D2 : à l\'Éveil (table du J1), un glisser perdu rend aussi la question', () => {
