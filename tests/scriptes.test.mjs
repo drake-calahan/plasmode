@@ -223,6 +223,16 @@ test('décision 162, Scripté de Premier contact, étape 0 : le flocon riche et 
   assert.ok(!decider(politiqueContact, sans, d(239, 1, n)).some(c => c.type === 'couper'));
 });
 
+// Une odeur se montre à 6 cellules au plus de son flocon : à la graine 4, celle du flocon d'Azur était à 5,8 cellules de son cœur, le
+// Scripté l'appelait dès le tic 0, puis toute la partie, et perdait (J2-38 : 9 sur 10).
+test('décision 162, Scripté de Premier contact, étape 0 : au vrai lieu, graines 1 à 20, il n\'envoie jamais son premier Appel au flocon où Azur est posée', () => {
+  for (let graine = 1; graine <= 20; graine++) {
+    const { scripte } = jouerScripte('contact', { graine, duree: 1 }), l = scripte.decisions.flatMap(q => q.commandes);
+    assert.equal(l.length, 3, `graine ${graine} : trois Appels au départ`);
+    for (const c of l) assert.ok(Math.hypot(c.x - 92, c.y - 57) > 15, `graine ${graine} : ${c.x}, ${c.y} est chez elle`);
+  }
+});
+
 test('Scripté de Premier contact, étape 4 : un Pont d\'Azur à 2 cellules du corps ou dans son territoire, coupé en travers à sa puce ; le coup suivant dès qu\'un jeton est libre, tant que le pont tient', () => {
   const m = creerMemoireContact({ coeurAzur: COEUR_A });
   decider(politiqueContact, m, { tic: 0, taches: TACHES });
