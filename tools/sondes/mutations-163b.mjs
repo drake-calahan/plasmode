@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RI = 'src/logique/rivales/rivale.js', CT = 'src/logique/contact.js', TA = 'src/logique/trame.js';
 const VI = 'src/interface/vivres-azur.js', CP = 'src/interface/ce-qui-a-compte.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', RS = 'src/interface/ressenti.js';
-const TR = 'src/interface/textes/ressenti.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js', PR = 'src/jeu/principal.js', VE = 'src/interface/vue-ecran.js';
+const TR = 'src/interface/textes/ressenti.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js', PR = 'src/jeu/principal.js', PE = 'src/v2/peau.js', VE = 'src/interface/vue-ecran.js';
 const vivres = ['tests/vivres-coeur-163.test.mjs'], usure = ['tests/usure-163.test.mjs'], barre = ['tests/vivres-azur-163.test.mjs'];
 const lambeau = ['tests/lambeau-163.test.mjs'], compter = ['tests/compte-163.test.mjs'], faim = ['tests/coeur-faim-163.test.mjs'];
 const MUTATIONS = [
@@ -45,6 +45,8 @@ const MUTATIONS = [
   ['I2', 'une cellule cachée du lambeau marquée', TA, '(tDelie[i] >= 0) & (revele[i] === 1)', '(tDelie[i] >= 0) & 1', lambeau],
   ['I3', 'son corps relié éteint aussi', TA, '(tDelie[i] >= 0) & (revele[i] === 1)', '1 & (revele[i] === 1)', lambeau],
   ['I4', 'les cellules du joueur éteintes à sa place', TA, 'const liste = az.liste, tDelie', 'az = org; const liste = az.liste, tDelie', lambeau],
+  ['I5', 'le bord et les fils minces du lambeau restent vifs', PE, 'if (sat && sat[v * W + u] < 0) tc[4 * i + 2] = 0; ', '', lambeau],
+  ['I6', 'le bord de tout corps s\'éteint', PE, 'if (sat && sat[v * W + u] < 0) tc[4 * i + 2] = 0; ', 'tc[4 * i + 2] = 0; ', lambeau],
   ['J1', 'la dernière baisse au lieu de la plus forte', CP, 'baisse >= BOUCHEE && baisse > s.baisse && (coupe', 'baisse >= BOUCHEE && (coupe', compter],
   ['J2', 'une baisse sans coupe ni Morsure attribuée au joueur', CP, "&& (coupe || (s.mort >= 0 && tic - s.mort <= DELAI_CORPS))) {", ') {', compter],
   ['J3', 'ce qu\'elle mange attribué à une coupe', CP, 'baisse >= BOUCHEE && baisse > s.baisse', 'baisse > s.baisse', compter],

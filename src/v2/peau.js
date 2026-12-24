@@ -427,8 +427,10 @@ export class Peau {
   // elles (la page d'essai, le corps du J1), l'organisme o a la souche o et le battement d'avant (R.periode pas, calé sur le tic).
   // Puis la texture forme : R l'organisme de la cellule, ou pour une cellule morte celui de la première cellule vivante de ses
   // 8 voisines puis de l'anneau de 2 (ordre fixe), G sa souche. Seule la boîte du corps élargie de 2 cellules est parcourue.
+  // (décision 163 i du J3) Une cellule éteinte (satisfaction négative : le lambeau d'une rivale) éteint aussi les cellules mortes qui
+  // prennent d'elle leur souche : sans cela, le bord et les fils minces, lus entre quatre cellules, restaient vifs.
   _souches(corps, x0, y0, x1, y1) {
-    const { W, H, N } = this, alive = corps.alive, fo = this.forme, so = this.soucheOrg, pe = this.periodeOrg, ph = this.phaseOrg;
+    const { W, H, N } = this, alive = corps.alive, sat = corps.sat, tc = this.corps, fo = this.forme, so = this.soucheOrg, pe = this.periodeOrg, ph = this.phaseOrg;
     const per0 = Math.max(1, Math.round(this.R.periode / 6));
     for (let o = 1; o <= 4; o++) {
       const s = corps.souche ? corps.souche[o] : 0, p = corps.periode ? corps.periode[o] : 0;
@@ -446,7 +448,7 @@ export class Peau {
         const u = x + dx, v = y + dy;
         if (u < 0 || v < 0 || u >= W || v >= H) continue;
         const a = alive[v * W + u];
-        if (a) { o = a; break; }
+        if (a) { o = a; if (sat && sat[v * W + u] < 0) tc[4 * i + 2] = 0; break; }
       }
       if (o > 4) o = 1;
       fo[4 * i] = o; fo[4 * i + 1] = o ? so[o] : 0;
