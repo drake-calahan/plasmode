@@ -488,6 +488,20 @@ test('S1 § 2.8 et 158 c : l\'aperçu montre le chemin entier avant le clic — 
   assert.deepEqual([...org.etat.intentions[0].jalons].slice(0, 2), [pts[0] % L, Math.floor(pts[0] / L)], 'la même origine');
 });
 
+test('S1 § 2.8 et décision 155 f : l\'aperçu part du corps relié, jamais d\'un morceau délié plus proche — la même origine que la commande', async () => {
+  // (S1-2a1, après la mutation A4 : aucune scène de l'aperçu n'avait de morceau délié)
+  const { apercuRoute } = await import('../src/interface/route.js');
+  const P = creerPartie(lireLieu('detour'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1], L = M.L, morceau = rect(90, 20, 93, 23), jalons = [[88, 40], [80, 50]];
+  avancerPartie(P, 21); poser(M, org, morceau); avancerPartie(P, 10); evenements(P);
+  const reste = morceau.filter(([x, y]) => M.proprio[y * L + x] === 1);
+  assert.ok(reste.length > 0 && reste.every(([x, y]) => M.tDelie[y * L + x] >= 0), 'le morceau est là, délié');
+  const tr = prendreTrame(P), a = apercuRoute(creerLecteur().lire(tr.buffer), jalons), o = plusProche(M, org, 40 * L + 88);
+  assert.equal(a.refus, null); assert.equal(a.etapes[0].cellules[0], o, 'le bout du corps relié');
+  assert.ok(reste.some(([x, y]) => Math.max(Math.abs(x - 88), Math.abs(y - 40)) < Math.max(Math.abs(o % L - 88), Math.abs(Math.floor(o / L) - 40))), 'le morceau est plus près');
+  soumettreJoueur(P, route(jalons)); avancerPartie(P, 1);
+  assert.deepEqual(org.etat.intentions[0].jalons.slice(0, 2), [o % L, Math.floor(o / L)], 'la commande aussi');
+});
+
 test('S1 § 2.8 et 158 c : l\'aperçu dit chaque jalon refusé en son lieu et sa cause — hors de portée, mur, hors de la maille — et montre la suite depuis le dernier jalon accepté ; le premier refusé est celui de la commande', async () => {
   const { apercuRoute, CAUSES_JALON } = await import('../src/interface/route.js');
   const { P, M, vue } = vueDe('dedale', 1, 60);
