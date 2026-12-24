@@ -49,7 +49,7 @@
 import {
   PROPRIO_MUR, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_NX, SA_NY, SA_LARGEUR, SA_LIGNES, ME_ORG, ME_ATTAQUANT, CI_PREMIERE, CI_FIN,
   CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode, BP_SEUL, VI_COEUR,
-  TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES,
+  TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN, coeurAzur } from '../vue-ecran.js';
 import { coupeQuiAffame } from './coupe-affame.js';
@@ -151,6 +151,18 @@ const presentPont = (vue, id) => {
   return false;
 };
 
+// la cellule du flocon la plus proche de son milieu qui n'est ni à Azur ni un mur (à l'écran, un trait vers une cellule d'Azur prépare une
+// Morsure), ou null si elle le tient en entier
+function placeLibre(vue, gx, gy, R) {
+  let m = null, dm = Infinity;
+  for (let y = gy - R; y <= gy + R; y++) for (let x = gx - R; x <= gx + R; x++) {
+    const d = (x - gx) ** 2 + (y - gy) ** 2;
+    if (d > R * R || d >= dm || x < 0 || y < 0 || x >= vue.W || y >= vue.H) continue;
+    const p = vue.proprio[y * vue.W + x];
+    if (p !== AZUR && p !== PROPRIO_MUR) { m = { x, y }; dm = d; }
+  }
+  return m;
+}
 /**
  * (Décision 162, étape 0) Les flocons vus et les odeurs qu'Azur visera, du plus proche de son cœur au plus loin : `{ x, y, riche }`, sans
  * celui où il est posé, ni ceux que le joueur tient, ni les vides.
@@ -159,7 +171,9 @@ function vivresAPrendre(vue, coeur) {
   const L = [], G = vue.gisements, T = vue.taches, loin = (x, y) => Math.hypot(x - coeur.x, y - coeur.y);
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;
-    if (G[b + GI_NUMERO] !== VIDE && G[b + GI_RESTE] > 0 && !tenu(vue, r)) L.push({ x: G[b + GI_X], y: G[b + GI_Y], d: loin(G[b + GI_X], G[b + GI_Y]) });
+    if (G[b + GI_NUMERO] === VIDE || !(G[b + GI_RESTE] > 0) || tenu(vue, r)) continue;
+    const c = placeLibre(vue, G[b + GI_X], G[b + GI_Y], rayonDe(G[b + GI_TENU_RAYON]));
+    if (c !== null) L.push({ x: c.x, y: c.y, d: loin(G[b + GI_X], G[b + GI_Y]) });
   }
   for (let r = 0; r < TA_LIGNES; r++) {
     const b = r * TA_LARGEUR;

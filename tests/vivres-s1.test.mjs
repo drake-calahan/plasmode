@@ -91,6 +91,9 @@ test('162 (e), trame : le cœur montré est celui que le joueur presse le plus ;
   assert.deepEqual(champ(s), [30, 20, 50, 1, 0, 0], 'le premier est le moins nourri (50 S contre 90)');
   Object.assign(monde.etatJ2.mercis[0], { coeur: 1, org: azur.id, attaquant: 1, compte: 2, fin: -1 });
   assert.deepEqual(champ(s), [50, 20, 90, 2, 0, 1], 'pressé 2 s : c\'est lui');
+  // le premier pressé : il reste montré, un cœur que rien ne presse ne prend pas sa place
+  monde.etatJ2.mercis[0].coeur = 0;
+  assert.deepEqual(champ(s), [30, 20, 50, 1, 0, 0], 'le premier, pressé 2 s');
 });
 
 test('162 (e), trame : la faim est celle de la règle — sous `conduite` et à 200 S ou moins ; −1 partout hors de l\'objectif rivale', () => {

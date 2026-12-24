@@ -112,13 +112,15 @@ test('V1 (b) : hors de l\'objectif rivale (Éveil, La lampe), le champ 47 vaut �
 });
 
 // Premier contact, graine 1, joué par la politique à l'écran jusqu'à la merci (au tic 2 571 dans le relevé
-// docs/v2/j3/merci-contact-v1.jsonl) : chaque trame est comparée au monde du même tic, la vue de la merci gardée.
+// docs/v2/j3/merci-contact-v1.jsonl, 3 951 depuis la décision 162) : chaque trame est comparée au monde du même tic, la vue de la merci gardée.
 const CONTACT = (() => {
   let attendu = null, ecarts = [], vues = 0, merci = null, avant = null, maxPression = 0;
   // (refondu au lot S1-1a du sprint S1, § 0.4 : ce relevé est d'avant les données S1 de Premier contact ; forme d'avant : le
   // lieu livré, sans `source`)
   partieEcranJ2('contact', 1, {
-    source: sansS1(LIEU('contact')), duree: 2700,
+    // (refondu à la décision 162 : la politique à l'écran suit le cœur d'Azur, et la merci vient au tic 3 951 sur ces données d'avant
+    // S1 ; forme d'avant : « duree: 2700 », la merci au tic 2 571)
+    source: sansS1(LIEU('contact')), duree: 4000,
     suivre: P => {
       const m = mondeDe(P), az = m.organismes.find(o => o && o.etatJ2 && o.etatJ2.souche === 2 && o.id !== 1);
       let p = 0;
@@ -153,7 +155,7 @@ test('V1 (b) : Premier contact, graine 1, joué à l\'écran : le champ 47 dit l
   assert.ok(CONTACT.vues > 2000, `${CONTACT.vues} trames`);
   assert.deepEqual(CONTACT.ecarts, [], 'trame contre monde');
   assert.equal(CONTACT.maxPression, 6, 'la pression monte à 6 sur 6 à la merci');
-  assert.ok(CONTACT.merci !== null, 'la merci est vue à l\'écran avant le tic 2 700');
+  assert.ok(CONTACT.merci !== null, 'la merci est vue à l\'écran avant le tic 4 000');
 });
 
 function cameraDe(v, L = 1400, H = 966) {

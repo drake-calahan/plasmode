@@ -100,6 +100,9 @@ test('162 (e) : l\'aperçu de la Lame dit « Cette coupe affame Azur » quand so
   assert.equal(dit([]), false);
   // un second chemin contourne la coupe
   assert.equal(dit(COUPE, { etrangers: [...CORPS_AZUR, ...segment(78, 60, 82, 64).map(([x, y]) => [x, y, AZUR]), ...segment(82, 64, 86, 60).map(([x, y]) => [x, y, AZUR])] }), false, 'un second chemin');
+  // … qu'une cellule du joueur ferme, à l'angle d'une de ses diagonales : son corps n'y passe pas (composerCorps), la coupe affame
+  const DETOUR = [...CORPS_AZUR, ...segment(78, 60, 82, 64).map(([x, y]) => [x, y, AZUR]), ...segment(82, 64, 86, 60).map(([x, y]) => [x, y, AZUR])];
+  assert.equal(dit(COUPE, { etrangers: DETOUR, corps: [...CORPS, [80, 61]] }), true, 'une diagonale fermée');
   // une cellule cachée au bord de ce que le cœur touche encore : on ne sait pas, rien n'est promis
   assert.equal(dit(COUPE, { caches: [[73, 41]] }), false, 'une voisine cachée');
   // un flocon sous le cœur

@@ -218,6 +218,12 @@ test('décision 162, Scripté de Premier contact, étape 0 : le flocon riche et 
   const r = decider(politiqueContact, m, d(239, 1, n));
   assert.equal(r.length, 1); assert.equal(r[0].type, 'couper'); assert.equal(r[0].cible, 2);
   assert.ok(Math.min(r[0].y0, r[0].y1) > 30 && Math.max(r[0].y0, r[0].y1) < 45, `entre son cœur et le flocon : ${JSON.stringify(r[0])}`);
+  // Azur posée au milieu d'un flocon : à l'écran, un trait vers une de ses cellules prépare une Morsure. L'Appel va à la cellule la plus
+  // proche du milieu qui n'est pas à elle, et nulle part si elle tient tout le flocon
+  const pris = R => proprio(CORPS, Array.from({ length: 49 }, (_, k) => [k % 7 - 3, Math.floor(k / 7) - 3]).filter(([u, v]) => u * u + v * v <= R * R).map(([u, v]) => [30 + u, 8 + v, 2]));
+  const sur = R => { const w = creerMemoireContact({ coeurAzur: COEUR_A }); decider(politiqueContact, w, { tic: 0, taches: odeurs, s1: VI(-1, -1), jetons: { libres: 3 } });
+    return decider(politiqueContact, w, { tic: 239, taches: [], gisements: [{ numero: 4, x: 30, y: 8, reste: 200, rayon: 2 }], epingles: [{ numero: 3, x: 20, y: 30, type: 2 }], jetons: { libres: 1 }, s1: VI(-1, -1), proprio: pris(R) }).filter(c => c.type === 'appeler'); };
+  assert.deepEqual(sur(0), [appel(30, 7, 'etendue')], 'à côté de sa cellule'); assert.deepEqual(sur(3), [], 'elle tient tout le flocon');
   // privé de la coupe (décision 151 e) : jamais
   const sans = creerMemoireContact({ coeurAzur: COEUR_A, sansCoupe: true }); decider(politiqueContact, sans, { tic: 0, taches: odeurs, s1: VI(-1, -1) });
   assert.ok(!decider(politiqueContact, sans, d(239, 1, n)).some(c => c.type === 'couper'));
@@ -741,6 +747,7 @@ const MONTRE = Object.freeze({
   coeurs: 'coeur', delieN: 'delie', structures: 'structures', territoire: 'territoires', structuresAutres: 'rivales', intentionsAutres: 'rivales',
   mercisCicatrices: 'contact', annonces: 'observateur', pioche: 'pioche', budget: 'pousse',   // budget : S1-1f, décision 154 (a, c)
   ordres: 'epingles',   // S1-1e (table d'avant : sans `ordres`, qu'aucun Scripté ne lisait) : le trait de service d'une épingle, epingles[].service
+  vivres: 'coeurAzur', revele: 'carte',   // décision 162 (table d'avant : sans eux, qu'aucun Scripté ne lisait) : ce que mange le cœur d'Azur, et la pénombre, carte.revele
 });
 function releve(lus) {
   return (vue, tic) => new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });
@@ -763,8 +770,11 @@ for (const [lieu, options] of [['detour', {}], ['contact', {}], ['lampe', {}]]) 
     const zero = r.scripte.decisions[0], o = vus.get(0);
     assert.equal(zero.tic, 0);
     const appels = zero.commandes.filter(c => c.type === 'appeler');
-    assert.ok(appels.length === 2 && appels.every(a => a.typeAppel === 'etendue' && o.taches.some(t => t.cx === a.x && t.cy === a.y)), JSON.stringify(zero));
+    // (refondu à la décision 162 : à Premier contact, trois Appels, la riche puis les deux qu'Azur visera ; forme d'avant : deux partout,
+    // « lieu === 'lampe' ? ['moyenne', 'petite'] : ['moyenne', 'riche'] »)
+    const attendues = { detour: ['moyenne', 'riche'], contact: ['riche', 'moyenne', 'moyenne'], lampe: ['moyenne', 'petite'] }[lieu];
+    assert.ok(appels.length === attendues.length && appels.every(a => a.typeAppel === 'etendue' && o.taches.some(t => t.cx === a.x && t.cy === a.y)), JSON.stringify(zero));
     const classes = appels.map(a => o.taches.find(t => t.cx === a.x && t.cy === a.y).classe);
-    assert.deepEqual(classes, lieu === 'lampe' ? ['moyenne', 'petite'] : ['moyenne', 'riche']);
+    assert.deepEqual(classes, attendues);
   });
 }

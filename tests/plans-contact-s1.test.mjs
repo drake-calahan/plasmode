@@ -60,6 +60,9 @@ test('162 (automates) : le trait qui affame coupe le seul bras du cœur, à port
   assert.equal(q.etat, 'nourri'); assert.equal(q.coupe, null); assert.ok(q.lieu >= 0);
   const x = q.lieu % l.W, y = (q.lieu - x) / l.W;
   assert.equal(l.proprio[q.lieu], 0); assert.ok(y >= 57 && y <= 63 && x >= 74 && x < 94, `au bord du bras : ${x}, ${y}`);
+  // … la plus proche du joueur : au bout du bras qui est de son côté, non à l'autre
+  const D = new Int32Array(l.N); distancesCorps(l, D);
+  assert.ok(x <= 78 && D[q.lieu] < D[60 * l.W + 95], `du côté du joueur : ${x}, ${y}, à ${D[q.lieu]} cellules`);
 });
 
 test('162 (automates) : rien à trancher si le cœur est posé sur son flocon, ne mange plus, ou n\'est pas vu', () => {
