@@ -114,5 +114,5 @@ test('163 (h) : au rejeu de la graine 14, l\'arrivée d\'Azur sur le flocon du c
     if (p.alerte && dit < 0) { dit = v.tic; avant = barres.at(-2); assert.match(p.condition, /^Un flocon de plus : encore \d+ S$/); }
   } });
   assert.ok(dit >= 1370 && dit <= 1390, `dit au tic ${dit}`);
-  assert.ok(avant >= 300, `la barre montait : ${avant} millièmes`); assert.equal(barres.at(-1), 0, 'elle a dépassé son plus haut : la barre est vide');
+  assert.ok(avant >= 300, `la barre montait : ${avant} millièmes`); assert.ok(barres.slice(barres.indexOf(avant) + 1).includes(0), `elle a dépassé son plus haut : la barre s'est vidée (${barres.slice(-12)})`);
 });

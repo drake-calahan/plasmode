@@ -25,6 +25,7 @@ import {
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
   SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
 } from './lecteur-trame.js';
+import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
 export const LOIN = 0x3fffffff;
@@ -566,8 +567,9 @@ export function choixAzur(vue) {
  * sur Azur (champ 47), et `siege`, si elle l'était par le siège (assiégée) ou par la pression sur son cœur ; `pas`, ce qu'il en faut
  * (VO_PAS) ; `merci`, le sort de sa merci : null (jamais), 'tenue', 'coeurMort' (merciLeve, le cœur mort : rang −1) ou 'passee'
  * (merciLeve) ; `devore`, si Azur a dévoré le joueur. (Décision 162 g) `flocons` : un bit par flocon qui a nourri son cœur (champ 51).
+ * (Décision 163 h) `vivres` : le plus haut de ses vivres et le flocon de plus, pour le panneau (vivres-azur.js).
  */
-export function creerSuiviAzur() { return { org: -1, choix: null, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0 }; }
+export function creerSuiviAzur() { return { org: -1, choix: null, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres() }; }
 
 // (159 b) le compte de pas du champ 47 dans le suivi ; −1 hors de l'objectif rivale : rien
 function suivreVoies(V, s) {
@@ -602,6 +604,7 @@ export function suivreAzur(vue, s) {
   const V = vue.evenements;
   if (vue.voies) suivreVoies(vue.voies, s);
   if (vue.vivres && vue.vivres[VI_COEUR] >= 0) s.flocons |= vue.vivres[VI_FLOCONS];
+  suivreVivres(vue, s.vivres);
   if (!V) return s.choix;
   let mort = false;
   for (let r = 0; r < EV_LIGNES; r++) {

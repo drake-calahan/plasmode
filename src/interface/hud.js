@@ -57,6 +57,7 @@ import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE
 import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { apercuAffame } from './nourrice.js';
+import { vivresAuPanneau } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
@@ -1008,7 +1009,8 @@ function panneauDans(vue, id, p) {
       const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, mange >= 0 && M[VI_FAIM] === 1);
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
-      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait
+      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 163 h) avec le suivi de la
+      // page, la barre part des vivres de son cœur, écrits eux aussi au-dessus d'elle (vivresAuPanneau) : celle-ci reste d'une trame sans eux
       p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;
     }
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
@@ -2715,7 +2717,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2726,6 +2728,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (vue.budget !== undefined && m.bandeau.economie !== null && vue.budget[BP_PLEIN] >= 2 && Array.isArray(notions)) {
     m.bandeau.economie.plein = PLEIN((notions.includes('poussee') && pousseePossible(vue, seuilPoussee) ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') ? 4 : 0));
   }
+  // (décision 163 h) Premier contact : la barre et le flocon de plus, de ce que la page a vu des vivres d'Azur (vivres-azur.js)
+  if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
   // lieu que la trame ne porte pas (lieuEcran.objectif : la lettre, le seuil et le nombre des colonies)
@@ -2913,6 +2917,7 @@ export const STYLE = `
 .hud .objectif.u1 .doux { margin-top: 2px; color: #c9c1ab; white-space: normal; }
 .hud .objectif.u1 .etapes { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .hud .objectif.u1[data-voies="1"] [data-role="objectif-condition"] { color: inherit; }
+.hud .objectif.u1 [data-role="objectif-condition"][data-alerte="1"] { color: #ff6a4d; font-weight: 600; }
 .hud .objectif.u1[data-voies="1"] .etapes { color: #c9c1ab; margin-top: 2px; }
 .hud .objectif.u1 .pastilles { display: inline-flex; gap: 6px; }
 .hud .objectif.u1 .pastille { display: inline-block; box-sizing: border-box; width: calc(14px * var(--e, 1)); height: calc(14px * var(--e, 1)); border-radius: 50%; border: 2px solid #ffd27a; }
@@ -3369,6 +3374,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     montrer(obCondition, vu && p.condition !== ''); montrer(obTemps, vu && p.temps !== ''); montrer(obIssue, vu && p.issue !== '' && p.issue !== undefined); montrer(obEtapes, vu && p.etape !== '');
     if (!vu) return;
     poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps); poser(obIssue, p.issue ?? '');
+    attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');   // (décision 163 h) un flocon de plus
     const n = p.pastilles.total | 0;
     // (lot S1-1b, vu au banc) sans pastille, l'étape est la seconde voie de Premier contact : en gris, le moyen de la merci
     // au-dessus d'elle ressort (data-voies), et la place vide des pastilles s'en va

@@ -57,6 +57,7 @@ import {
 } from './lecteur-trame.js';
 import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
+import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
 import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM } from './lecteur-trame.js';
@@ -377,6 +378,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   'contact.entaille': evenement(E.entaille, a1 => a1 !== JOUEUR),
   // (décision 162 g) la première faim d'Azur (champ 51)
   'contact.faim': etatVu(vue => vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1),
+  // (décision 163 h) le premier flocon qui la nourrit après le sien (vivres-azur.js : une trame seule ne le dit pas)
+  'contact.flocon': etatVu((vue, ctx) => { suivreVivres(vue, ctx.vivres); return ctx.vivres.autre; }),
   'contact.merci': evenement(E.coeurAMerci, (a1, a2, a3) => a3 === JOUEUR),
   'contact.devore': evenement(E.devore, (a1, a2) => a2 === JOUEUR),
   'contact.epargne': evenement(E.epargne, (a1, a2) => a2 === JOUEUR),
@@ -444,7 +447,7 @@ const VIVANTES = Object.freeze(['scalpel']);
 function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   const declenchees = new Set(), attente = [], file = [], historique = [];
   let pageOuverte = null;
-  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {} };
+  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {}, vivres: creerSuiviVivres() };
   // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
   // organisme) ; leur ligne vient de ressenti.js, à chacune (S1-1d ; avant, `<lieu>.succession` à la première, décision 74 b)
   const successions = [];
