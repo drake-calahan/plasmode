@@ -107,6 +107,11 @@ les parties divergent alors : 80 instants, dont 14 communs aux 87 d'avant.
 bras de la sonde, `tient` sur les boucles, l'ordre repris par la sonde ; dans `deplacer-coeur` (J3-83) et `deplacer-acte1` (158 e), la scène d'un cœur au trésor vide, dont la faim est maintenant fermée par
 son seuil pour garder ce que l'essai vérifie : un cœur sans faim attend d'avoir 2 S.
 
+**Deux de plus, trouvés par la CI** (run 51671898901, vus en échec là) : des relevés de parties du dédale que le pas gratuit change, refondus dans b10dd8f3.
+- J3-98 (`carnet-acte2`) : le corps de la graine 2 atteint le cul-de-sac au tic **4 639**, 5 159 avant. C'est la date d'un événement d'une partie, relue sur l'événement brut à la ligne suivante ; pas un seuil.
+- J3-90 (`donnees-lus`) : l'essai demande 20 décisions au moins pour que la comparaison dise quelque chose. Le Scripté redonne l'ordre quand son cœur atteint sa cible ; affamé, le cœur l'atteint moins
+  souvent, et la graine 1 n'en compte plus que **11**. **Le seuil ne bouge pas** : la graine 2 (12 décisions) se joue en plus, sous les mêmes vérifications, et il se lit sur les deux.
+
 **Mutations** : `tools/sondes/mutations-s2a3.mjs`, **31, toutes prises**. Deux survivaient d'abord, B3 (le passage par le corps repasse par une de ses cellules) et G8 (deux pas de cœur au même tic) ; deux
 essais de plus, verts sur le code et vus en échec sous elles (5272cbe7, 84ae2f13), les prennent. Le titre du commit ebfb37be dit 32 : c'est 31. Les outils d'avant dont une ligne visée a changé sont à jour et les
 mutations touchées rejouées, toutes prises : `mutations-s2a2` (P4, S1, S2, S6, S7, S9, S11, A2, X11, X12, M1), `mutations-i2` (F2), `mutations-l1` (D83b, D83e). `--verifier` : code 0 pour tous les outils.
@@ -115,7 +120,8 @@ mutations touchées rejouées, toutes prises : `mutations-s2a2` (P4, S1, S2, S6,
 
 ## 5. La suite complète
 
-Le run « Vérification » de ce commit, et celui d'ebfb37be, sont lus au commit suivant, qui ne porte que des documents.
+- **ebfb37be** (tout le code), run 51671898901 : 3 213 essais, 3 205 réussis, 8 échecs. Six sont la dette nommée ; les deux autres sont les relevés du dédale ci-dessus, refondus depuis.
+- Le run du dernier commit d'essais est lu au commit suivant, qui ne porte que des documents.
 
 ## 6. Écarts et choix
 
