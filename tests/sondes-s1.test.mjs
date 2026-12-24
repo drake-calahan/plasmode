@@ -383,6 +383,21 @@ test('S1-20 : fumée de route-s1.mjs --fourche — Le détour, graine 1, sans Ro
   assert.equal(lancer('route-s1.mjs', '--fourche', '--lieu', 'eveil').code, 2);
 });
 
+test('S1-20 et D2 de contre-s1-2a1.md : route-s1.mjs --agreger juge « l\'ordre contre son absence », chaque Route seule contre « sans », et non toutes les options réunies — La lampe, trois options, 20 graines : la réunion tiendrait (part 65 %), aucune des deux paires ne tient ; le tic où le flocon du but est tenu se publie de même, sans verdict', async () => {
+  const releve = 'docs/v2/s1/releves/s2a1-fourche-lampe.jsonl', e = lancer('route-s1.mjs', '--agreger', releve, '--json'), r = e.lignes[0];
+  assert.equal(e.code, 1, 'La lampe ne tient pas'); assert.deepEqual([r.lieu, r.tient, r.part], ['lampe', false, 0.65]);
+  assert.deepEqual([r.paires.est, r.paires.tour].map(p => [p.ecart, p.meilleure, p.part, p.tient]), [[0.1162, { sans: 17, route: 3 }, 0.85, false], [0.1062, { sans: 16, route: 4 }, 0.8, false]]);
+  // le tic du but au Détour (la métrique proposée au § 7 du rapport) : jamais tenu vaut la fin du lieu
+  const d = lancer('route-s1.mjs', '--agreger', 'docs/v2/s1/releves/s2a1-fourche-detour.jsonl', '--json').lignes[0];
+  assert.deepEqual([d.paires.est.cible, d.paires.ouest.cible].map(c => [c.meilleure, c.part]), [[{ sans: 2, route: 18 }, 0.9], [{ sans: 3, route: 17 }, 0.85]]);
+  assert.ok(d.paires.est.cible.ecart > 0.2 && d.paires.ouest.cible.ecart > 0.2, JSON.stringify(d.paires));
+  // deux Routes qui tiennent chacune ; l'une des deux perd ; sans l'option « sans », il n'y a rien à comparer
+  const { jugerFourche } = await import('../tools/sondes/route-s1.mjs');
+  const lot = (...f) => [...Array(20)].flatMap((_, g) => [{ lieu: 'lampe', option: 'sans', graine: g + 1, score: 1, biomasse: 100 }, ...f.map((h, k) => ({ lieu: 'lampe', option: `r${k}`, graine: g + 1, score: h(g), biomasse: 100 }))]);
+  const bonne = g => (g < 12 ? 1.25 : 0.9), autre = g => (g < 8 ? 0.9 : 1.25), mauvaise = g => (g < 17 ? 0.8 : 1.3);
+  assert.deepEqual([lot(bonne, autre), lot(bonne, mauvaise), lot(bonne, autre).filter(l => l.option !== 'sans')].map(l => jugerFourche(l).tient), [true, false, false]);
+});
+
 test('S1-17 : fumée de route-s1.mjs --refus — des Routes au sort, un jalon refusé est dit avec son rang et sa raison par la commande et par l\'aperçu, n sur n', () => {
   const e = lancer('route-s1.mjs', '--refus', '40', '--lieu', 'dedale', '--graines', '1-1', '--json'); assert.equal(e.code, 0, e.erreur);
   const r = e.lignes.at(-1); assert.equal(r.routes, 40); assert.deepEqual([r.accords, r.nommes], [40, r.refusees]);
