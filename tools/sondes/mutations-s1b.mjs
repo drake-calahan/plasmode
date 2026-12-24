@@ -33,8 +33,10 @@ const MUTATIONS = [
   ['R2', 'la riposte sur tout Appel', RI, 'if (g !== 0 && Gs[g].reste > 0 && tient(monde, Gs[g], 1)) c.U *= facteur;', 'c.U *= facteur;', siege('2.10')],
   ['R3', 'la riposte sur une utilité négative', RI, ' || !(c.U > 0)) continue;', ') continue;', siege('2.10')],
   // § 2.6, l'ordre
-  ['O1', 'un ordre inconnu accepté', CO, "const raison = ordre !== 'tenir' ? 'ordre invalide' : ", 'const raison = ', tenir('2.6')],
-  ['O2', 'la notion tenir ignorée', CO, "notionOuverte(monde, 'tenir') ? null", 'true ? null', tenir('2.6')],
+  // (tâche S1-2a1 : ordreValide juge les ordres d'ORDRES ; motifs d'avant : « const raison = ordre !== 'tenir' ? 'ordre invalide' : »
+  // et « notionOuverte(monde, 'tenir') ? null »)
+  ['O1', 'un ordre inconnu accepté', CO, "if (!ORDRES.includes(ordre) || (ordre === 'route'", "if ((ordre === 'route'", tenir('2.6')],
+  ['O2', 'la notion tenir ignorée', CO, "else if (ordre === 'tenir' && !notionOuverte(monde, 'tenir')) raison", "else if (false) raison", tenir('2.6')],
   ['O3', 'l\'ordre perdu au remplacer', CO, "c.ordre === 'tenir' || (c.ordre === undefined && org.etat.intentions[rangEpingle(org, c.epingle)].type === TYPE_TENIR)", "c.ordre === 'tenir'", tenir('2.7')],
   ['O4', 'Tenir posée sur le sol libre', TE, '  if (monde.proprio[i] === org.id) return true;\n', '  if (monde.proprio[i] === org.id || monde.proprio[i] === 0) return true;\n', tenir('2.6')],
   // § 2.7, Tenir

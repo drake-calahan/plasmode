@@ -10,7 +10,7 @@
 // (evenementsReportes les compte), et son tampon redevient libre. prendreTrame rend toujours la trame du dernier tic joué.
 // Le lecteur garde 2 tampons au plus (prendreTrame lève une RangeError s'il en tient déjà 2).
 
-import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans } from '../logique/monde.js';
+import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans, pointsSimples } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
 import {
@@ -148,7 +148,14 @@ function verifierGraine(g) { if (!(Number.isInteger(g) && g >= 1)) throw new Ran
 // texte, un nombre ou un booléen, et devient null sinon (le journal reste enregistrable ; la logique la refuse de même)
 function commandeJoueur(c) {
   if (c === null || typeof c !== 'object') return typeof c === 'string' || typeof c === 'number' || typeof c === 'boolean' ? c : null;
-  try { return { ...c, org: 1 }; } catch { return { org: 1 }; }
+  try { const d = { ...c, org: 1 }; if (d.jalons !== undefined) d.jalons = pointsSimples(d.jalons); return d; } catch { return { org: 1 }; }
+}
+// la copie d'une commande du journal (les jalons d'une Route compris : sprint S1, § 2.8)
+function copieCommande(c) {
+  if (c === null || typeof c !== 'object') return c;
+  const d = { ...c };
+  if (Array.isArray(d.jalons)) d.jalons = d.jalons.map(p => (Array.isArray(p) ? p.slice() : p));
+  return d;
 }
 
 function verifierJournal(journal) {
@@ -563,7 +570,7 @@ export function evenements(P) {
 }
 
 /** Copie du journal [{ tic, commande }]. */
-export function journal(P) { return P.journal.map(e => ({ tic: e.tic, commande: e.commande !== null && typeof e.commande === 'object' ? { ...e.commande } : e.commande })); }
+export function journal(P) { return P.journal.map(e => ({ tic: e.tic, commande: copieCommande(e.commande) })); }
 
 /** `{ version : 1, lieu, graine, monde : instantane(monde), journal, pic }`. */
 export function instantanePartie(P) {

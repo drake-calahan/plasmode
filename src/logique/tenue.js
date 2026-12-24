@@ -6,6 +6,7 @@
 // d'organisme, sauvé : une partie restaurée libère l'épingle au même tic) ; l'étape « intentions » le lit au tic ≡ 9.
 
 import { ouverte } from './monde.js';
+import { gisementRevele } from './sol.js';
 
 /** Le nombre de cellules qui tiennent un flocon (cahier du J1, § 4.6). */
 export const TENU_MIN = 8;
@@ -76,8 +77,9 @@ export function tenuesDe(monde, org, g) {
 
 /**
  * Le relevé d'une fois par seconde (tics ≡ 0 mod 10, étape « objectifs ») sous le service relatif : pour chaque organisme
- * qui a une épingle Prendre (type 1) ou Tenir (type 6, S1 § 2.7), les cellules tenues sur le gisement de sa cible, dans org.tenuesEpingles, au rang
- * de l'épingle. Sous « max », rien : le champ reste à sa valeur de chargement.
+ * qui a une épingle Prendre (type 1), Tenir (type 6, S1 § 2.7) ou une Route à son dernier jalon (type 4, § 2.8), sur un gisement
+ * révélé, les cellules tenues sur le gisement de sa cible, dans org.tenuesEpingles, au rang de l'épingle. Sous « max », rien : le
+ * champ reste à sa valeur de chargement.
  */
 export function releverTenues(monde) {
   if (monde.etatJ2.lieu.service !== 'relatif') return;
@@ -85,13 +87,18 @@ export function releverTenues(monde) {
   for (let id = 1; id < O.length; id++) {
     const org = O[id], liste = org.etat.intentions;
     let n = 0;
-    for (let a = 0; a < liste.length; a++) n += (liste[a].type === 1) | (liste[a].type === 6);
+    for (let a = 0; a < liste.length; a++) n += compteSesTenues(monde, org, liste[a]);
     if (n === 0) continue;
     const compte = compteEpingles(monde), tenues = org.tenuesEpingles;
     compterTenus(monde, org, compte);
     for (let a = 0; a < liste.length; a++) {
       const t = liste[a], g = monde.gisement[t.y * L + t.x];
-      tenues[a] = ((t.type === 1) | (t.type === 6)) & (g !== 0) ? compte[g] : 0;
+      tenues[a] = compteSesTenues(monde, org, t) & (g !== 0) ? compte[g] : 0;
     }
   }
+}
+// l'épingle t se relève-t-elle ? (1 ou 0 ; le dernier jalon d'une Route, s'il est sur un gisement que l'organisme voit)
+function compteSesTenues(monde, org, t) {
+  if (t.type !== 4) return (t.type === 1) | (t.type === 6);
+  return t.jalon === t.jalons.length / 2 - 1 && gisementRevele(monde, monde.gisement[t.y * monde.L + t.x], org) ? 1 : 0;
 }

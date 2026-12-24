@@ -105,6 +105,7 @@ export function jouerLieu({ lieu, graine, automate, options = {}, fermees = [], 
   if (fermees.length && !expert) {
     if ((source.rivales ?? []).some(r => r.notions.some(n => fermees.includes(n)))) throw new RangeError(`arène J2 : ${fermees.join(', ')} fermée à ${lieu}, où une rivale s'en sert`);
     source.notions = source.notions.filter(n => !fermees.includes(n));
+    if (Array.isArray(source.ordres)) source.ordres = source.ordres.filter(n => !fermees.includes(n));   // (S1, § 2.6)
   }
   const P = creerPartie(source, { graine, reglagesForces }), H = automate === 'novice' ? 1 : 10;
   const A = automate === 'scripte' ? creerScripteLieu(lieu, options)

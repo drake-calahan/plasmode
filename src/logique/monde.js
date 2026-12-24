@@ -21,13 +21,14 @@ export const ORGANISMES_MAX = 4;
  * diagonales). 0 par défaut : longueurs exactes, 1 et √2.
  * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number, bruitLongueur?: number }} o
  */
-export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0, notions = null, succession = false }) {
+export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0, notions = null, ordres = null, succession = false }) {
   const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments;
   if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
   // (de 1 à 4, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création)
   if (!(Number.isInteger(K) && K >= 1 && K <= 4)) throw new RangeError(`monde : de 1 à 4 nutriments (${nutriments})`);
   if (!(typeof bruitLongueur === 'number' && bruitLongueur >= 0 && bruitLongueur < 1)) throw new RangeError('monde : bruitLongueur va de 0 à moins de 1');
   if (notions !== null && !(Array.isArray(notions) && notions.every(n => typeof n === 'string'))) throw new TypeError('monde : notions est une liste de noms, ou null');
+  if (ordres !== null && !(Array.isArray(ordres) && ordres.every(n => typeof n === 'string'))) throw new TypeError('monde : ordres est une liste de noms, ou null');
   if (typeof succession !== 'boolean') throw new TypeError('monde : succession est un booléen');
   const monde = {
     L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,
@@ -35,6 +36,9 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     // commandes.js) ; null : toutes celles que les règles connaissent (scènes d'essai et outils). Une donnée de la partie,
     // comme la graine : ni sauvegardée ni restaurée
     notions: notions === null ? null : Object.freeze(notions.slice()),
+    // ordres qu'un Appel peut porter dans ce lieu (sprint S1, docs/v2/s1/SPEC.md § 2.6 : la donnée `ordres`) ; null : ceux des
+    // notions ouvertes (commandes.js, ordreValide). Une donnée de la partie, comme les notions : ni sauvegardée ni restaurée
+    ordres: ordres === null ? null : Object.freeze(ordres.slice()),
     // succession d'un cœur provisoire (décision 63 e du cahier du J3 ; lieux/regle.js) : portée par les lieux qui la
     // déclarent (succession: true, les quatre de l'acte I), fermée ailleurs. Une donnée de la partie, comme les notions :
     // ni sauvegardée ni restaurée
@@ -316,17 +320,37 @@ export function soumettre(monde, commande) {
 /**
  * Copie d'une commande en données simples : chaque champ propre et énumérable qui est une chaîne, un booléen ou un
  * nombre fini est gardé ; tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève)
- * devient null, que l'exécuteur refuse comme une valeur invalide. Une clé « __proto__ » est ignorée.
+ * devient null, que l'exécuteur refuse comme une valeur invalide. Une clé « __proto__ » est ignorée. Seule exception, le champ
+ * `jalons` d'une Route (sprint S1, § 2.8), une petite liste de points : pointsSimples.
  */
 function donneesSimples(commande) {
   const copie = {};
   for (const cle of Object.keys(commande)) {
     if (cle === '__proto__') continue;
     let v; try { v = commande[cle]; } catch { v = null; }
-    copie[cle] = typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+    copie[cle] = typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? v : cle === 'jalons' ? pointsSimples(v) : null;
   }
   return copie;
 }
+/**
+ * Une copie neuve d'une liste de POINTS_MAX points au plus, chacun un couple de nombres finis ; null pour toute autre valeur (un
+ * accesseur qui lève compris). La file, le journal et une sauvegarde n'en gardent que des nombres.
+ */
+export function pointsSimples(v) {
+  try {
+    if (!Array.isArray(v) || v.length > POINTS_MAX) return null;
+    const copie = [];
+    for (let a = 0; a < v.length; a++) {
+      const p = v[a];
+      if (!Array.isArray(p) || p.length !== 2) return null;
+      const x = p[0], y = p[1];
+      if (!(typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y))) return null;
+      copie.push([x, y]);
+    }
+    return copie;
+  } catch { return null; }
+}
+const POINTS_MAX = 8;
 
 /**
  * Range par numéro d'organisme croissant (champ `org`), sur place et sans changer l'ordre de deux événements du même

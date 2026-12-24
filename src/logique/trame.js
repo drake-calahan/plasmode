@@ -42,11 +42,12 @@ import {
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
-  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
 } from './trame-format.js';
 import { MERCI, assiegee } from './traiter.js';
-import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { nbJalons } from './route.js';
 import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
@@ -179,7 +180,7 @@ function ranger(E, type, a1, a2, a3) {
 
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
 // (sprint S1, lot S1-1b) et 34, l'ordre invalide
-const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34;
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_JALON = 33;
 // a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
 function tresorFusion(t) {
   if (t === undefined || t === null) return 0;
@@ -211,8 +212,9 @@ function coder(E, e, L) {
     case 'coeurFondu': ranger(E, T, e.coeur | 0, e.recoit | 0, org | 0); break;
     case 'coeurPerdu': ranger(E, T, e.coeur | 0, e.cellule | 0, org | 0); break;
     case 'organismeMort': ranger(E, T, org | 0, 0, 0); break;
-    // (décision 106 d du J3, lot I3b) les refus 29 à 32 (et 34, S1) portent en a3 l'organisme refusé, les autres l'épingle (0 sans)
-    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : e.epingle | 0); break; }
+    // (décision 106 d du J3, lot I3b) les refus 29 à 32 (et 34, S1) portent en a3 l'organisme refusé, les autres l'épingle (0 sans) ;
+    // (S1, § 2.8) 33, le rang du jalon refusé
+    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : r === REFUS_JALON ? e.rang | 0 : e.epingle | 0); break; }
     case 'structure': {
       const nom = e.structure, t = aCle(TYPES_STRUCTURE, nom) ? TYPES_STRUCTURE[nom] : -1;
       const c = t >= 0 ? CLASSES_STRUCTURE[t].indexOf(e.classe) : 0;
@@ -591,14 +593,19 @@ function ecrireOrdres(monde, org, t, tic) {
     for (let c = OR_X1; c < OR_SEUIL; c++) t[b + c] = -1;
     t[b + OR_SEUIL] = 0; t[b + OR_RESTE] = -1;
     if (r >= n) continue;
-    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE;
-    const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
+    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE || type === TYPE_ROUTE;
+    const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e) || type === TYPE_ROUTE && routePrend(monde, org, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
     let servie = 0;
     for (let c = 0; c < SERVIES_CASES; c++) servie += org.serviesEpingles[SERVIES_LARGEUR * c + r + 1];
     t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : 0; t[b + OR_SERVIE] = relatif ? servie : -1;
     t[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];
     t[b + OR_SEUIL] = g !== 0 ? seuilTenue(monde, g) : appel ? 1 : 0;
     t[b + OR_RESTE] = usure > 0 && appel ? usure - org.sansProgres[r] : -1;
+    // (tâche S1-2a1, § 2.8 : le rang du jalon courant, le nombre de jalons et leurs cellules ; l'origine, à l'état, ne s'écrit pas)
+    if (type === TYPE_ROUTE) {
+      t[b + OR_JALON] = e.jalon; t[b + OR_NB_JALONS] = nbJalons(e);
+      for (let c = 2; c < e.jalons.length; c++) t[b + OR_X1 + c - 2] = e.jalons[c];
+    }
     // (décision 154 e du J3 : une Morsure qui s'use dit de même ses tics sans effet et ceux qui lui restent, 0 au moins ;
     // relevée à la fin d'un pouls)
     if (usureM > 0 && type === TYPE_MORSURE && e.vu !== undefined) {

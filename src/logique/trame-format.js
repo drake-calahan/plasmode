@@ -341,9 +341,11 @@ export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR
  * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
  * vers elle, tic par tic, sur les 51 à 60 derniers tics (6 cases de 10 tics ; −1 sous le service « max », qui ne les
  * compte pas) ; OR_TENUES les cellules tenues sur sa cible (Prendre, dernier relevé) ; OR_SANS_PROGRES les tics sans
- * progrès ; OR_JALON et OR_NB_JALONS, puis OR_X1 à OR_X1 + 7 (x1, y1 … x4, y4), la route d'une tête (S1-1c : 0 et −1 d'ici
- * là). Puis (écart du lot S1-1a, décision 148 b) OR_SEUIL les cellules à tenir pour que l'épingle se libère (min(8 ;
- * cellules du gisement) pour Prendre, 1 pour Explorer, 0 pour un soin ou une Morsure), et OR_RESTE les tics avant qu'elle
+ * progrès ; OR_JALON et OR_NB_JALONS, puis OR_X1 à OR_X1 + 7 (x1, y1 … x4, y4), les jalons d'une Route (tâche S1-2a1) : le rang
+ * du jalon courant (1 à 4), leur nombre (2 à 4) et leurs cellules, −1 au-delà ; 0, 0 et −1 pour toute autre épingle. Sur une
+ * Route, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL et OR_RESTE parlent du jalon courant. Puis (écart du lot S1-1a, décision 148 b) OR_SEUIL les cellules à tenir pour que l'épingle se libère (min(8 ;
+ * cellules du gisement) pour Prendre et pour le dernier jalon d'une Route sur un gisement révélé, 1 pour Explorer et les autres
+ * jalons, 0 pour un soin ou une Morsure), et OR_RESTE les tics avant qu'elle
  * ne s'use (−1 : elle ne s'use pas). */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
   OR_X1 = 7, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
@@ -457,8 +459,10 @@ export const RAISONS = Object.freeze({
   pacteEnCours: 28,
   // lot R8 (partie 2 § 3.6 et § 5.5) : la Fusion refusée (une condition manque) ; une fusion déjà faite dans l'acte
   fusionImpossible: 26, fusionDejaFaite: 27,
-  // sprint S1, § 2.6 (lot S1-1b) : un ordre inconnu, ou une cible qui ne convient pas à l'ordre (33, un jalon de Route hors de
-  // portée, vient avec T2)
+  // sprint S1, § 2.8 (tâche S1-2a1) : un jalon de Route hors de portée du précédent (le premier : du corps) ; a3 porte son rang, de
+  // 1 à 4
+  jalonHorsDePortee: 33,
+  // sprint S1, § 2.6 (lot S1-1b) : un ordre inconnu ou fermé dans le lieu, ou une cible qui ne convient pas à l'ordre
   ordreInvalide: 34,
   // lot S1-1f (décision 154 f du J3) : un Appel vers une cible que le corps tient déjà
   dejaLa: 35,
