@@ -713,6 +713,7 @@ export function creerControle({
     feuille = null; feuilleGardee = null; pointe = null;
     if (r.refus !== null) {
       if (r.refus.cle === 'jalon') jalonRefuse = { rang: r.refus.rang, x: r.x, y: r.y, cause: r.refus.cause };
+      else if (genre !== 'croix') { viserEn(sx, sy); pointe.refus = genre === 'doigt'; }   // la bulle du refus reste là où l'on a touché
       if (r.refus.raison !== undefined) refuserIci(r.refus.commande, r.refus.raison); else dire(r.refus.cle, r.refus.cle === 'jalon' ? { rang: r.refus.rang, cause: r.refus.cause } : null);
       return;
     }
@@ -799,7 +800,7 @@ export function creerControle({
   }
   function cibleAttendue(sx, sy) { if (attenteCible()) cibleCoeur(sx, sy); else cibleRemplacer(sx, sy); }
 
-  function viserEn(x, y) { pointe = { x, y }; parCroix = false; }
+  function viserEn(x, y) { pointe = { x, y, refus: false }; parCroix = false; }
   // (161 b, j) L'aperçu de l'ordre visé, refait à l'image quand son point, la vue ou l'ordre ont changé, ou toutes les 10 tics (le corps
   // pousse) : l'ordre armé à la souris et au glisser, [Appel] au glisser ; à la croix, l'ordre armé, ou [Appel] si rien n'est ouvert.
   // Rien d'alloué tant que rien ne change.
@@ -819,6 +820,7 @@ export function creerControle({
     return parCroix && feuille === null ? 'appel' : null;
   }
   function majVisee() {
+    if (pointe !== null && pointe.refus === true && message === null && refus === null) pointe = null;   // le doigt est parti : la bulle suit la cause
     const nom = ordreVise();
     if (nom === null) { vOrdre = null; if (visee !== null) { visee = null; version++; } return; }
     const x = parCroix ? croix.x : pointe.x, y = parCroix ? croix.y : pointe.y, tic = Math.floor(vue.tic / 10), g = parCroix ? 'croix' : genre;
@@ -1169,8 +1171,9 @@ export function creerControle({
     if (g.type === 'vide:annule') { consommeVide = false; glisseVide = false; pointe = null; return; }
     if (g.type === 'vide:fin') {
       // (161 b) un ordre armé part vers le point où le glisser finit ; sans lui, la forme d'avant : « Pars de ton corps »
+      pointe = null;
       if (!consommeVide) { if (arme !== null && vue !== null) donner(g.x, g.y); else dire(vue === null ? 'ouverture' : 'depart'); }
-      consommeVide = false; glisseVide = false; pointe = null; return;
+      consommeVide = false; glisseVide = false; return;
     }
     if (j2 && recevoirJ2(g)) return;
     switch (g.type) {

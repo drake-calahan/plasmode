@@ -10,7 +10,7 @@ const JALONS_MAX = 4, PORTEE = 60;   // route.js : JALONS_MAX, PORTEE_JALON (un 
 export const NOM_BARRE = 'Ordres', ENVOYER = 'Envoyer', ANNULER = 'Annuler';
 
 /** Les prix, après le geste attendu. */
-export const PRIX_APPEL = '1 Appel';
+export const PRIX_APPEL = '1\u00a0Appel';   // insécable : la ligne d'aide ne se coupe pas dans le prix
 const prix = (texte, p = PRIX_APPEL) => I(`${texte} · ${p}`);
 
 /** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés. */
@@ -20,7 +20,7 @@ export const AIDES = Object.freeze({
   route: jalons => (jalons === 0 ? prix('Route : touche le sol pour poser le jalon 1')
     : jalons === 1 ? prix('Jalon 1 posé : touche le sol pour le jalon 2')
       : jalons < JALONS_MAX ? prix(`Jalon ${jalons} posé : touche pour le jalon ${jalons + 1}, ou ${ENVOYER}`) : I(`Route complète : ${ENVOYER}`)),
-  lame: () => prix('Lame : trace un trait en travers d\'une veine', 'gratuit chez toi, 1 Appel chez une rivale'),
+  lame: () => prix('Lame : trace un trait en travers d\'une veine', `gratuit chez toi, ${PRIX_APPEL} chez une rivale`),
 });
 /**
  * (161 b) La ligne au-dessus de la barre pour l'état du contrôle : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
