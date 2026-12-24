@@ -123,11 +123,14 @@ test('J1-17 : toucher une épingle — sa feuille ; remplacer dans la question ;
   let b = banc();
   b.toucher(b.ecran(60, 40));
   assert.deepEqual(b.etat().feuille, { genre: 'epingle', numero: 3, rang: 0, x: 60, y: 40, leve: false, puces: [{ genre: 'epingle', numero: 3, rang: 0 }] });
-  // une autre feuille ouverte (le cœur) : le toucher sur l'épingle ne fait que la fermer
+  // une autre feuille ouverte (le cœur) : le toucher sur l'épingle la remplace par celle de l'épingle (décision 157 b ; il ne
+  // faisait que la fermer) ; le toucher suivant, sur la même épingle, ferme
   b = banc();
   b.toucher(b.ecran(51, 50));
   assert.equal(b.etat().feuille?.genre, 'coeur');
   b.toucher(b.ecran(60, 40));
+  assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero, b.soumis], ['epingle', 3, []]);
+  b.attendre(600); b.toucher(b.ecran(60, 40));
   ferme(b, 'feuille'); assert.deepEqual(b.soumis, []);
   // la question : remplacer cette épingle par la cible du glisser
   b = ouvrir.question(banc());

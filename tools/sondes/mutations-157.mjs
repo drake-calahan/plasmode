@@ -1,0 +1,65 @@
+// PLASMODE v2 — les mutations de la visée mesurée là où c'est dessiné (décision 157 a) et du toucher sur ce qui est déjà appelé
+// (157 b ; docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
+//
+// Usage : node tools/sondes/mutations-157.mjs <copie> [--json] [--seules=V1,T2,…]
+//         node tools/sondes/mutations-157.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Code 1 si un motif manque ou se répète, ou si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 'src/interface/camera.js';
+const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'];
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  ['V1', 'l\'écart se mesure dans la maille (forme d\'avant)', SE, 'if (vise !== null && vise.versAffiche !== null)', 'if (false)', viser],
+  ['V2', 'la tête de l\'épingle n\'est pas grossie dans la loupe', SE, 'vise !== null && vise.echelle > 0 ? echelle / vise.echelle : 1', '1', viser],
+  ['V3', 'le cercle dessiné d\'un flocon n\'attire que par l\'aimant', SE, 'if (dessine !== null) return dessine;', '', viser],
+  ['V4', 'le toucher simple ne passe pas le point affiché', CT, 'const w = pointVise(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', 'const w = versMonde(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', viser],
+  ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') { appel(c); return; }", 'appel(c); return;', viser],
+  ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, "{ dire('dejaAppele'); return; }", '{ }', viser],
+  ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],
+  ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'return;', ordres],
+  ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-157.mjs <copie> [--json] [--seules=V1,T2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-157 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);

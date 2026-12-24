@@ -20,6 +20,7 @@ export const MESSAGES_GESTE = gele({
   dehors: 'Hors du lieu : relâche sur le sol.',
   corps: 'C\'est ton corps : glisse d\'ici vers le sol ou un flocon pour appeler.',
   // (décision 155 b) ce qu'un état ouvert a pris d'un ordre : le toucher l'a fermé, il reste à refaire
+  dejaAppele: 'Un Appel part déjà vers ce flocon.',   // (décision 157 b)
   feuilleFermee: 'Feuille fermée : touche de nouveau pour appeler.',
   questionFermee: 'Ordre annulé : aucune épingle n\'a été remplacée.',
   apercuFerme: 'Aperçu fermé, rien n\'est fait : touche de nouveau pour appeler.',

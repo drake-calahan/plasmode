@@ -43,7 +43,7 @@ const MUTATIONS = [
   ['E3', '141 c : l\'épingle dessinée au centre de sa case', 'src/interface/lentilles.js',
     'placeEpingleRivale(vue, l, ech, PLACE_RIVALE);', 'placeEpingleRivale(vue, l, 0, PLACE_RIVALE);', TOUCHERS],
   ['E4', '141 c : dans la loupe, l\'épingle placée à l\'échelle grossie', 'src/interface/controle.js',
-    '{ j2, echelleCarte: camera.echelle }', '{ j2 }', TOUCHERS],
+    '{ j2, echelleCarte: camera.echelle, vise: w }', '{ j2, vise: w }', TOUCHERS],
   // décision 141 d : les cas de l'automate à l'écran
   ['A1', 'l\'acte troc lu notion traiter (forme d\'avant de notionCommande)', 'src/interface/automates/ecran.js',
     // (lot S1-1b du sprint S1 : l'ordre « tenir » se lit avant ; motif d'avant : « (c.type === 'traiter' && … » et « (false »)

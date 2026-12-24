@@ -19,7 +19,7 @@ const ordres = ['tests/ordres-155.test.mjs'], coeur = ['tests/coeur-155.test.mjs
 const lame = ['tests/lame-155.test.mjs'], cercle = ['tests/cercle-azur-155.test.mjs'], fin = ['tests/fin-detour-155.test.mjs'], mots = ['tests/ressenti-s1.test.mjs'], noms = ['tests/noms-libres-155.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v.nette) appel(v.cible); else dire(mot);', 'dire(mot);', ordres],
+  ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v.nette) appelTouche(v.cible); else dire(mot);', 'dire(mot);', ordres],
   ['D1b', 'un glisser du corps laisse l\'état ouvert', CT, 'consomme = false; if (ouvert()) fermerTout();', 'consomme = false;', ordres],
   ['D1c', 'l\'Appel retenu par la pioche se perd sans un mot', CT, "} else if (consomme && pioche) dire('piocheDabord');", '}', ordres],
   ['D1d', 'une lecture qui finit sur une cible ne dit rien', CT, "viseeSous(lecture.x, lecture.y) !== null) dire('lecture');", 'viseeSous(lecture.x, lecture.y) !== null) ;', ordres],

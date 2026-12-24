@@ -60,7 +60,7 @@ const MUTATIONS = [
   ['T10', 'la toile ne donne pas l\'anneau', 'src/interface/lentilles.js', 'optionsRess.anneau = s.objectif;', '', finitions],
   ['L4', 'une Morsure qui porte « d\'abord » ne s\'use plus', IN, 'usure && !suspendue(org, t.n);', 'usure && org.epingleDabord[0] === 0;', ecran],
   ['L5', 'le compteur d\'une Morsure qui porte « d\'abord » ne court plus', IN, 't.vu < monde.tic && suspendue(org, t.n)) t.vu++;', 't.vu < monde.tic && org.epingleDabord[0] !== 0) t.vu++;', ecran],
-  ['L6', 'à travers la loupe, l\'aimant de [Appel] à l\'échelle de la carte', CT, 'cible: cibleAppel(vue, w.x, w.y, echelle, aimant())', 'cible: cibleAppel(vue, w.x, w.y, camera.echelle, aimant())', ecran],
+  ['L6', 'à travers la loupe, l\'aimant de [Appel] à l\'échelle de la carte', CT, 'cible: cibleAppel(vue, w.x, w.y, echelle, aimant(), w)', 'cible: cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w)', ecran],
   ['L9', 'la feuille d\'une proposition sans [Appel]', HU, "[decision('accepter'), ...ici] : ici));", "[decision('accepter')] : []));", ecran],
   ['L13', 'la largeur vraie de l\'Économie ignorée', EJ, 'l = h === 0 ? 0 : L > 0 ? L : p.l;', 'l = h === 0 ? 0 : p.l;', ecran],
   ['L14', 'la descente de la Menace ignorée', EJ, 'y = h === 0 ? 0 : p.y + bas;', 'y = h === 0 ? 0 : p.y;', ecran],

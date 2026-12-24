@@ -9,6 +9,12 @@
 // dans l'aimant quand le toucher est à aimant + RAYON_EPINGLE px au plus de son centre (le glyphe que dessine la lentille) ;
 // un cœur, à aimant px au plus de son disque (0,6 cellule, 1 cellule gonflé : trésor S au plafond S, § 7.6 B3). La
 // distance d'un toucher à une cellule est celle qui le sépare du carré de la cellule.
+//
+// (Décision 157 a) La peau courbe l'affichage (camera.js, `ondes`) : ce qui est dessiné autour d'un point (épingle, cœur, cercle
+// d'un flocon, épingle d'une rivale, colonie, site) se mesure à l'écran, du doigt au point où il est dessiné ; ce qui couvre des
+// cellules (le corps, une rivale, une empreinte) reste dans la maille, que la peau courbe avec elles. `vise`, le dernier
+// paramètre, est le point de camera.js (pointVise) ; sans lui, ou sans ondes, les deux mesures sont la même. Forme d'avant :
+// tout dans la maille ; à la souris, un clic au centre de la tête d'une épingle la ratait une fois sur quatre.
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, RE_CRAN, RE_LARGEUR,
@@ -66,6 +72,13 @@ function distanceCellule(x, y, i, j) {
   const dx = x < i ? i - x : x > i + 1 ? x - i - 1 : 0, dy = y < j ? j - y : y > j + 1 ? y - j - 1 : 0;
   return Math.sqrt(dx * dx + dy * dy);
 }
+// (157 a) l'écart du doigt au point (px, py) du monde là où il est dessiné, en cellules : écrit dans ECART (x, y), sa longueur rendue
+const ECART = new Float64Array(2);
+function ecartDessin(x, y, px, py, vise) {
+  if (vise !== null && vise.versAffiche !== null) { const q = vise.versAffiche(px, py); ECART[0] = vise.ax - q[0]; ECART[1] = vise.ay - q[1]; }
+  else { ECART[0] = x - px; ECART[1] = y - py; }
+  return Math.hypot(ECART[0], ECART[1]);
+}
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
 
 /** Le rayon du cœur de rang `rang` dans coeurs[] (champ 11), en cellules : 0,6, 1 gonflé, 0 pour une ligne vide. */
@@ -81,23 +94,24 @@ export function rayonCoeur(vue, rang) {
  *   px), `{ genre: 'coeur', rang, x, y, distance }` (rang dans coeurs[]), `{ genre: 'structure', rang, numero, type, x, y,
  *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules) ;
  * - `portee` (J2 seulement) : la portée des structures en cellules, PORTEE_STRUCTURE par défaut ;
+ * - `vise` (décision 157 a) : le point de pointVise ; une épingle porte `bord`, la distance du doigt à sa goutte dessinée, en px
+ *   (0 dedans) ; dans la loupe, qui grossit l'image, la tête est à l'échelle de la loupe ;
  * - cellule : l'indice de la cellule sous le toucher (−1 hors de la maille), proprio son propriétaire (−1 hors de la
  *   maille), gisement et tache les rangs des lignes des champs 7 et 8 qui la couvrent (−1 sinon).
  */
-export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTURE) {
+export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTURE, vise = null) {
   const candidats = [], cellule = celluleSous(vue, x, y);
   const resultat = { candidats, cellule, proprio: cellule < 0 ? -1 : vue.proprio[cellule], gisement: gisementDe(vue, cellule), tache: tacheDe(vue, cellule) };
   if (!fini(x) || !fini(y) || !(echelle > 0)) return resultat;
   const a = fini(aimant) && aimant > 0 ? aimant : 0;
   // les épingles, la plus proche d'abord
-  const epingles = [];
+  const epingles = [], grossi = vise !== null && vise.echelle > 0 ? echelle / vise.echelle : 1;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = vue.epingles[b + EP_NUMERO];
     if (numero === VIDE) continue;
-    const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = Math.hypot(x - ex - 0.5, y - ey - 0.5) * echelle;
-    if (d <= a + RAYON_EPINGLE) { epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d }); continue; }
-    const tete = Math.hypot((x - ex - 0.5) * echelle, (y - ey - 0.5) * echelle + TETE_EPINGLE);
-    if (tete <= RAYON_TETE) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d });
+    const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = ecartDessin(x, y, ex + 0.5, ey + 0.5, vise) * echelle;
+    const tete = Math.max(0, Math.hypot(ECART[0] * echelle, ECART[1] * echelle + TETE_EPINGLE * grossi) - RAYON_TETE * grossi);
+    if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });
   }
   epingles.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
   candidats.push(...epingles);
@@ -106,7 +120,7 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
   for (let r = 0; r < CO_LIGNES; r++) {
     const rayon = rayonCoeur(vue, r);
     if (rayon === 0) continue;
-    const cx = vue.coeurs[r * CO_LARGEUR + CO_X], cy = vue.coeurs[r * CO_LARGEUR + CO_Y], d = Math.hypot(x - cx - 0.5, y - cy - 0.5) * echelle;
+    const cx = vue.coeurs[r * CO_LARGEUR + CO_X], cy = vue.coeurs[r * CO_LARGEUR + CO_Y], d = ecartDessin(x, y, cx + 0.5, cy + 0.5, vise) * echelle;
     if (d <= a + rayon * echelle) coeurs.push({ genre: 'coeur', rang: r, x: cx, y: cy, distance: d });
   }
   coeurs.sort((p, q) => p.distance - q.distance || p.rang - q.rang);
@@ -149,9 +163,9 @@ const intentions = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] }, ligneSit
  * au rapport du lot I). (Lot I4c, 141 c) `echelleCarte` : l'échelle de la carte (celle de la caméra ; dans la loupe,
  * `echelle` est grossie, la carte non), qui place l'épingle avec proposition hors de sa case (placeEpingleRivale).
  */
-export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echelle) {
+export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echelle, vise = null) {
   const a = fini(aimant) && aimant > 0 ? aimant : 0, portee = echelle > 0 ? Math.max(PORTEE_STRUCTURE, a / echelle) : PORTEE_STRUCTURE;
-  const resultat = selectionner(vue, x, y, echelle, aimant, portee);
+  const resultat = selectionner(vue, x, y, echelle, aimant, portee, vise);
   if (!fini(x) || !fini(y) || !(echelle > 0)) return resultat;
   const C = resultat.candidats;
   // les épingles des rivales, après les tiennes
@@ -159,7 +173,7 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
   const rivales = [];
   for (let r = 0; r < intentions.n; r++) {
     // (lot I4c, 141 c) là où l'écran la dessine : l'épingle avec proposition hors de la case de contact
-    const l = intentions.lignes[r], q = placeEpingleRivale(vue, l, echelleCarte, placeRivale), d = Math.hypot(x - q[0], y - q[1]) * echelle;
+    const l = intentions.lignes[r], q = placeEpingleRivale(vue, l, echelleCarte, placeRivale), d = ecartDessin(x, y, q[0], q[1], vise) * echelle;
     if (d <= a + RAYON_EPINGLE) rivales.push({ genre: 'epingleRivale', rang: r, org: l.org, x: l.x, y: l.y, distance: d });
   }
   rivales.sort((p, q) => p.distance - q.distance || p.rang - q.rang);
@@ -172,7 +186,7 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
   if (R38) for (let r = 0; r < GI_LIGNES; r++) {
     const numero = G[r * GI_LARGEUR + GI_NUMERO];
     if (numero < 0 || !(R38[r * RE_LARGEUR + RE_CRAN] >= 0)) continue;
-    const gx = G[r * GI_LARGEUR + GI_X], gy = G[r * GI_LARGEUR + GI_Y], d = Math.hypot(x - gx - 0.5, y - gy - 0.5) * echelle;
+    const gx = G[r * GI_LARGEUR + GI_X], gy = G[r * GI_LARGEUR + GI_Y], d = ecartDessin(x, y, gx + 0.5, gy + 0.5, vise) * echelle;
     const rayon = Math.max(0.5, rayonDe(G[r * GI_LARGEUR + GI_TENU_RAYON]));
     if (d <= a + rayon * echelle) colonies.push({ genre: 'gisement', rang: r, numero, x: gx, y: gy, distance: d, rayon });
   }
@@ -188,7 +202,7 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
   if (vue.sitesOrgane) for (let r = 0; r < SG_LIGNES; r++) {
     const l = siteDe(vue, r, ligneSite);
     if (l === null) continue;
-    const d = Math.hypot(x - l.x - 0.5, y - l.y - 0.5) * echelle;
+    const d = ecartDessin(x, y, l.x + 0.5, l.y + 0.5, vise) * echelle;
     if (d <= a + RAYON_SITE * echelle) sites.push({ genre: l.etat <= ETATS_SITE.mur ? 'site' : 'organe', rang: r, numero: r, piste: l.piste, x: l.x, y: l.y, distance: d, rayon: RAYON_SITE });
   }
   sites.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
@@ -232,11 +246,11 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
  * souche, la cellule d'une rivale. Rend `{ choisi, selection }` : choisi est null quand aucune forme n'est sous le doigt (le doigt est alors
  * sur le sol, un flocon ou une tache) ; selection est celle de selectionner au même point.
  */
-export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCarte = echelle } = {}) {
-  const selection = j2 ? selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte) : selectionner(vue, x, y, echelle, aimant), a = fini(aimant) && aimant > 0 ? aimant : 0;
+export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCarte = echelle, vise = null } = {}) {
+  const selection = j2 ? selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte, vise) : selectionner(vue, x, y, echelle, aimant, PORTEE_STRUCTURE, vise), a = fini(aimant) && aimant > 0 ? aimant : 0;
   let choisi = null, dMin = Infinity, puceMin = Infinity;
   for (const c of selection.candidats) {
-    const d = c.genre === 'epingle' || c.genre === 'epingleRivale' ? Math.max(0, c.distance - RAYON_EPINGLE)
+    const d = c.genre === 'epingle' ? c.bord : c.genre === 'epingleRivale' ? Math.max(0, c.distance - RAYON_EPINGLE)
       : c.genre === 'coeur' ? Math.max(0, c.distance - rayonCoeur(vue, c.rang) * echelle)
         : c.genre === 'structureAutre' ? Math.max(0, c.distance - PORTEE_STRUCTURE) * echelle   // la puce et son voisinage dessiné
           : c.genre === 'gisement' ? Math.max(0, c.distance - c.rayon * echelle)   // (J3) le disque du gisement à colonie
@@ -266,13 +280,16 @@ export function loupeOuverte(selection, echelle) {
  * La cible d'un Appel relâché ou touché en (x, y) : `{ x, y, typeAppel }` (la cellule visée, entière), ou null sur un mur
  * ou hors de la maille. typeAppel vaut 'gisement' sur une cellule d'un gisement révélé (règle du disque, gisementDe),
  * 'etendue' ailleurs ; une cellule d'un gisement révélé dans l'aimant (à aimant px au plus) attire l'Appel : la plus
- * proche devient la cible (à égalité, le plus petit indice).
+ * proche devient la cible (à égalité, le plus petit indice). (Décision 157 a) Avec un aimant, le cercle dessiné d'un flocon
+ * le vise aussi (floconDessine), avant lui : le doigt est sur le flocon qu'il voit. `vise` : le point de pointVise.
  */
-export function cibleAppel(vue, x, y, echelle, aimant) {
+export function cibleAppel(vue, x, y, echelle, aimant, vise = null) {
   const i = celluleSous(vue, x, y);
   if (i < 0 || vue.proprio[i] === PROPRIO_MUR) return null;
   const W = vue.W, cx = i % W, cy = (i - cx) / W;
   if (gisementDe(vue, i) >= 0) return { x: cx, y: cy, typeAppel: 'gisement' };
+  const dessine = fini(aimant) && aimant > 0 ? floconDessine(vue, x, y, vise) : null;
+  if (dessine !== null) return dessine;
   const portee = echelle > 0 && fini(aimant) && aimant > 0 ? aimant / echelle : 0;
   let meilleure = -1, dMin = Infinity;
   if (portee > 0) {
@@ -352,7 +369,7 @@ function atteintesDuCoeur(vue, depuis) {
  * indice), pour le premier flocon dont le cercle dessiné contient le point (le plus petit numéro) ; null sinon. Sert au
  * toucher sur son propre corps, où l'aimant n'attire pas : le doigt n'y vise que ce qui est dessiné.
  */
-export function floconDessine(vue, x, y) {
+export function floconDessine(vue, x, y, vise = null) {
   if (!fini(x) || !fini(y)) return null;
   const G = vue.gisements, W = vue.W;
   let ligne = -1, numero = 0;
@@ -360,7 +377,7 @@ export function floconDessine(vue, x, y) {
     const b = r * GI_LARGEUR, n = G[b + GI_NUMERO];
     if (n < 0) continue;
     const rc = rayonDe(G[b + GI_TENU_RAYON]) + 0.5;
-    if (Math.hypot(x - G[b + GI_X] - 0.5, y - G[b + GI_Y] - 0.5) <= rc && (ligne < 0 || n < numero)) { ligne = r; numero = n; }
+    if (ecartDessin(x, y, G[b + GI_X] + 0.5, G[b + GI_Y] + 0.5, vise) <= rc && (ligne < 0 || n < numero)) { ligne = r; numero = n; }
   }
   if (ligne < 0) return null;
   const b = ligne * GI_LARGEUR, gx = G[b + GI_X], gy = G[b + GI_Y], rayon = rayonDe(G[b + GI_TENU_RAYON]), R = Math.floor(rayon);

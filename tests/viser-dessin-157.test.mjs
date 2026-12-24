@@ -36,6 +36,8 @@ function banc(graine, [l, h, genre], { rayon = 50, cx = 52, cy = 52 } = {}) {
     camera, ctl, soumis,
     trame(o = {}) { this.vue = lecteur.lire(trameEveil({ corps: CORPS, etrangers: AZUR, jetons: { libres: 1 }, tic: ++tic, j2: J2, ...o })); ctl.trame(this.vue); return this; },
     fermer() { for (const phase of ['bas', 'haut']) ctl.gestes.touche({ phase, code: 'Escape', t, repete: false }); t += 2000; ctl.image(t, 2); return this; },
+    // où la cellule est dessinée : la vue peut avoir bougé (garderAuDessus : une feuille s'ouvre sous l'épingle)
+    ou(x, y) { for (let k = 0; k < 200 && camera.cible; k++) C.animer(camera, 0.1); return versEcran(camera, x + 0.5, y + 0.5); },
     toucher(x, y) {
       soumis.length = 0;
       ctl.gestes.pointeur({ phase: 'bas', id: 1, x, y, t, genre, bouton: 0 }); t += 40; ctl.image(t, 0.04);
@@ -55,9 +57,8 @@ test('157 a : sur l\'affichage courbé, toucher l\'épingle là où elle est des
     const b = banc(graine, ecran); let n = 0; const rates = [];
     for (const [x, y] of SOLS) {
       b.trame({ epingles: [{ numero: 3, x, y, t0: 100 }], gisements: [], taches: [] });
-      const p = versEcran(b.camera, x + 0.5, y + 0.5);
       for (const [dx, dy] of points) {
-        const e = b.toucher(p.x + dx, p.y + dy); n++;
+        const p = b.ou(x, y), e = b.toucher(p.x + dx, p.y + dy); n++;
         if (!(e.feuille?.genre === 'epingle' && e.feuille.numero === 3) || b.soumis.length > 0) rates.push([x, y, dx, dy, b.soumis[0]?.type ?? e.feuille?.genre ?? e.message?.cle ?? 'rien']);
         b.fermer();
       }
@@ -72,11 +73,11 @@ test('157 a : le cœur se touche dans son disque dessiné ; un point à plus de 
     const b = banc(graine, ECRANS[0]), rates = [];
     for (const [x, y] of SOLS) {
       b.trame({ corps: goutte(x, y, 9), coeurs: [{ x, y }], gisements: [], taches: [], epingles: [] });
-      const p = versEcran(b.camera, x + 0.5, y + 0.5), r = RAYON_COEUR * b.camera.echelle;
+      const r = RAYON_COEUR * b.camera.echelle;
       for (let k = 0; k < 8; k++) {
-        const c = Math.cos(k * Math.PI / 4), s = Math.sin(k * Math.PI / 4);
+        let p = b.ou(x, y); const c = Math.cos(k * Math.PI / 4), s = Math.sin(k * Math.PI / 4);
         if (b.toucher(p.x + 0.9 * r * c, p.y + 0.9 * r * s).feuille?.genre !== 'coeur') rates.push(['dedans', x, y, k]);
-        b.fermer();
+        b.fermer(); p = b.ou(x, y);
         const e = b.toucher(p.x + (r + 6) * c, p.y + (r + 6) * s);
         if (e.feuille?.genre === 'coeur' || e.loupe !== null) rates.push(['dehors', x, y, k]);
         b.fermer();
@@ -144,20 +145,31 @@ test('157 b : toucher un flocon qui porte déjà ton épingle ouvre la feuille d
   for (const ecran of ECRANS) {
     const b = banc(4, ecran), gisements = [{ numero: 0, x: 30, y: 40, reste: 200, resteInitial: 299 }, { numero: 1, x: 40, y: 80, reste: 200, resteInitial: 299 }];
     const monde = { gisements, taches: [], epingles: [{ numero: 12, x: 31, y: 41, t0: 100, type: 'gisement' }], jetons: { libres: 2 } };
-    const p = versEcran(b.camera, 28.7, 38.9), q = versEcran(b.camera, 40.5, 80.5);
+    let p = b.ou(28.2, 38.4), q = b.ou(40, 80);
     b.trame(monde);
     let e = b.toucher(p.x, p.y);
     assert.deepEqual([e.feuille?.genre, e.feuille?.numero, b.soumis], ['epingle', 12, []], `${ecran} : rien d'ouvert`);
     b.fermer();
     // une autre feuille ouverte (le cœur) : elle se ferme, celle de l'épingle s'ouvre
-    const c = versEcran(b.camera, 52.5, 52.5);
+    const c = b.ou(52, 52);
     e = b.toucher(c.x, c.y); if (e.loupe) { b.fermer(); } else {
       assert.notEqual(e.feuille, null);
-      e = b.toucher(p.x, p.y);
+      p = b.ou(28.2, 38.4); e = b.toucher(p.x, p.y);
       assert.deepEqual([e.feuille?.genre, e.feuille?.numero, b.soumis], ['epingle', 12, []], `${ecran} : une feuille ouverte`);
       b.fermer();
     }
-    b.toucher(q.x, q.y);
+    q = b.ou(40, 80); b.toucher(q.x, q.y);
     assert.deepEqual([b.soumis[0]?.type, b.soumis[0]?.typeAppel], ['appeler', 'gisement'], `${ecran} : l'autre flocon`);
+    // à la pause, la trame ne montre pas encore l'ordre : le second toucher ne le double pas, et le dit ; un jeton qui attend de même
+    e = b.toucher(q.x, q.y);
+    assert.deepEqual([b.soumis, e.message?.cle], [[], 'dejaAppele'], `${ecran} : deux touchers à la pause`);
+    b.trame({ ...monde, jetons: { libres: 1, verrous: [{ fin: 9999, x: 40, y: 80, type: 'gisement' }] } });
+    e = b.toucher(q.x, q.y);
+    assert.deepEqual([b.soumis, e.message?.cle], [[], 'dejaAppele'], `${ecran} : un jeton qui attend`);
+    // une Morsure plantée sur le flocon n'est pas un Appel : l'Appel part
+    b.trame({ ...monde, epingles: [{ numero: 13, x: 40, y: 81, t0: 100, type: 5 }] });
+    const h = b.ou(38.7, 78.4);
+    b.toucher(h.x, h.y);
+    assert.deepEqual([b.soumis[0]?.type, b.soumis[0]?.typeAppel], ['appeler', 'gisement'], `${ecran} : la Morsure`);
   }
 });

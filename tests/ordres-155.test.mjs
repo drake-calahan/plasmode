@@ -100,7 +100,7 @@ test('155 (b), D1 : la question ouverte, un nouveau glisser ou un flocon touché
   }
 });
 
-test('155 (b), D1 : toucher un flocon ou une tache, une feuille ouverte, ferme et pose l\'Appel ; le sol nu ferme et dit comment appeler ; le corps, une épingle ou un mur ferme seulement', () => {
+test('155 (b), D1 : toucher un flocon ou une tache, une feuille ouverte, ferme et pose l\'Appel ; le sol nu ferme et dit comment appeler ; une autre épingle ouvre sa feuille (157 b) ; le corps ou un mur ferme seulement', () => {
   for (const [notions, etats] of [[null, FEUILLES], [ACTE, { ...FEUILLES, 'feuille d\'Azur': FEUILLES_J2['feuille d\'Azur'], 'panneau Pouls': FEUILLES_J2['panneau Pouls'] }]]) for (const [nom, ouvrir] of Object.entries(etats)) {
     const cas = `${notions ? 'J2' : 'J1'}, ${nom}`, loupe = nom.startsWith('loupe');
     if (!loupe) { const b = banc({ notions }); ouvrir(b); b.clic(FLOCON); assert.deepEqual(b.soumis, [appeler(FLOCON, 'gisement')], `${cas} : le flocon`); rienDOuvert(b, cas); }
@@ -112,7 +112,10 @@ test('155 (b), D1 : toucher un flocon ou une tache, une feuille ouverte, ferme e
     for (const c of [EPINGLE, [50, 54], [52, 1]]) {
       b = banc({ notions }); ouvrir(b); b.attendre(600);   // pas deux touchers rapides (« d'abord »)
       if (loupe && Math.hypot(b.ecran(c).x - b.etat().loupe.cx, b.ecran(c).y - b.etat().loupe.cy) <= LOUPE_RAYON) continue;
-      b.clic(c); assert.deepEqual(b.soumis, [], `${cas} : ${c}`); rienDOuvert(b, cas); assert.equal(b.ligne(), null, `${cas} : ${c}, la fermeture suffit`);
+      const laSienne = b.etat().feuille?.genre === 'epingle';
+      b.clic(c); assert.deepEqual(b.soumis, [], `${cas} : ${c}`); assert.equal(b.ligne(), null, `${cas} : ${c}, la fermeture suffit`);
+      if (c === EPINGLE && !laSienne) assert.deepEqual([b.etat().feuille?.genre, b.etat().loupe], ['epingle', null], `${cas} : la feuille de l'épingle touchée`);
+      else rienDOuvert(b, cas);
     }
   }
 });

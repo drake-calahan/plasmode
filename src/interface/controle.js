@@ -43,10 +43,10 @@
 import { echelleEcran } from './echelle.js';
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import {
-  versMonde, versEcran, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
+  versMonde, versEcran, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, animer, estPortrait,
 } from './camera.js';
-import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES } from './selection.js';
+import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { JAMAIS, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
 import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient } from './vue-ecran.js';
@@ -118,6 +118,8 @@ const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { num
  * `ralentir(oui)` : les sorties ; `hauteurFeuille` : la place de la feuille du bas (200 px).
  * @returns {{ gestes: object, trame: Function, image: Function, bouton: Function, etat: Function }}
  */
+// (157 b) les épingles d'Appel qui servent un flocon : Prendre, le sol et Tenir (ni la Morsure, ni le soin, ni la Route)
+const APPELS_FLOCON = Object.freeze([TYPES_EPINGLE.gisement, TYPES_EPINGLE.etendue, TYPES_EPINGLE.tenir]);
 const AUCUN_ATTENDU = Object.freeze([]);   // (S1-1d) la liste vide des ordres attendus : la même, sans allocation
 
 /** (Sprint S1, lot S1-1b, § 3.2) Après le relâcher d'un glisser, T change l'ordre de son Appel pendant 1,5 s (ms). */
@@ -165,7 +167,8 @@ export function creerControle({
   const jetons = { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] };
 
   const aimant = () => (genre === 'souris' ? AIMANT_SOURIS : AIMANT_DOIGT);
-  const choisir = j2 ? selectionnerJ2 : selectionner;
+  // (décision 157 a) ce que désigne le point `w` (pointVise), mesuré là où c'est dessiné, à l'échelle `echelle`
+  const choisir = (v, w, echelle, a) => (j2 ? selectionnerJ2(v, w.x, w.y, echelle, a, echelle, w) : selectionner(v, w.x, w.y, echelle, a, PORTEE_STRUCTURE, w));
   // (J2) en portrait, la feuille du bas tient 344 px, sauf si la page en donne une autre hauteur
   // (lot U1a, U1-1) la feuille de 200 px suit l'échelle de l'écran (270 px à 1400 × 966, comme disposition() de hud.js)
   const hFeuille = () => (j2 && estPortrait(camera) && hauteurFeuille === HAUTEUR_FEUILLE ? HAUTEUR_FEUILLE_PORTRAIT
@@ -232,7 +235,7 @@ export function creerControle({
   function epingleVisee() {
     if (feuille !== null && feuille.genre === 'epingle' && !feuille.leve) return feuille.numero;
     if (vue !== null && survole !== null) {
-      const w = versMonde(camera, survole.x, survole.y), c = selectionner(vue, w.x, w.y, camera.echelle, AIMANT_SOURIS).candidats[0];
+      const w = pointVise(camera, survole.x, survole.y), c = selectionner(vue, w.x, w.y, camera.echelle, AIMANT_SOURIS, PORTEE_STRUCTURE, w).candidats[0];
       if (c !== undefined && c.genre === 'epingle') return c.numero;
     }
     return rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0;
@@ -318,9 +321,9 @@ export function creerControle({
     if (etrangere(p)) return { type: 'mordre', cible: p, x: cx, y: cy };
     const a = azurToile;
     if (a === null || a.repere || Math.hypot(sx - a.x, sy - a.y) > a.r) return null;
-    const w = versMonde(camera, sx, sy), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+    const w = pointVise(camera, sx, sy), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
     if (c !== null && c.typeAppel === 'gisement') return null;
-    if (choisir(vue, w.x, w.y, camera.echelle, aimant()).candidats.some(q => q.genre === 'epingle' || q.genre === 'epingleRivale')) return null;
+    if (choisir(vue, w, camera.echelle, aimant()).candidats.some(q => q.genre === 'epingle' || q.genre === 'epingleRivale')) return null;
     const i = celluleAzur(vue), org = i < 0 ? 0 : vue.proprio[i], W = vue.W;
     let meilleure = -1, dMin = Infinity;
     for (let k = 0; org > 0 && k < vue.N; k++) {
@@ -370,20 +373,23 @@ export function creerControle({
   // (décision 155 b) Ce que viserait un toucher au point de l'écran s'il n'y avait rien d'ouvert : la cible de son Appel, et
   // `nette` si c'est un flocon ou une tache (le sol nu ne l'est pas) ; null s'il n'appellerait rien (une forme, Azur, le corps, un mur)
   function viseeSous(sx, sy) {
-    const w = versMonde(camera, sx, sy), sel = choisir(vue, w.x, w.y, camera.echelle, aimant()), x = Math.floor(w.x), y = Math.floor(w.y);
+    const w = pointVise(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant()), x = Math.floor(w.x), y = Math.floor(w.y);
     if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H) || (j2 && surAzur(sx, sy, true))) return null;
     if (sel.candidats.length > 0 && !(j2 && appelSurCorps(sel))) return null;
     const i = y * vue.W + x, p = vue.proprio[i];
     if (p === PROPRIO_MUR) return null;
-    if (p === JOUEUR) { const f = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y); return f === null ? null : { cible: f, nette: true }; }
-    const cible = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+    if (p === JOUEUR) { const f = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w); return f === null ? null : { cible: f, nette: true }; }
+    const cible = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
     return cible === null ? null : { cible, nette: cible.typeAppel === 'gisement' || tacheDe(vue, i) >= 0 };
   }
-  // Le toucher qui ferme un état : l'Appel s'il vise un flocon ou une tache ; sinon `mot` s'il visait le sol nu
-  function appelerEnFermant(sx, sy, mot) {
+  // Le toucher qui ferme un état : l'Appel s'il vise un flocon ou une tache ; sinon `mot` s'il visait le sol nu. (décision 157 b)
+  // Sur une autre épingle que celle de la feuille fermée (`numero`), sa feuille s'ouvre : un toucher, un effet
+  function appelerEnFermant(sx, sy, mot, numero = VIDE) {
+    const w = pointVise(camera, sx, sy), c = choisir(vue, w, camera.echelle, aimant()).candidats[0];
+    if (c !== undefined && c.genre === 'epingle') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }
     const v = viseeSous(sx, sy);
     if (v === null) return;
-    if (v.nette) appel(v.cible); else dire(mot);
+    if (v.nette) appelTouche(v.cible); else dire(mot);
   }
   // (J2) le fantôme en attente est annulé : la commande n'est pas soumise ; sa feuille se ferme avec lui
   function annuler() { fantome = null; feuille = null; annulerFantome(); }
@@ -418,10 +424,25 @@ export function creerControle({
     if (libres() > 0) { soumettre({ type: 'appeler', ...c }); enVol++; compte.appels++; }
     else question = c;
   }
+  // (décision 157 b) L'Appel que donne un TOUCHER : sur un flocon qui porte déjà une de tes épingles, sa feuille s'ouvre (c'est elle
+  // qu'on touche) ; s'il en part une (jeton verrouillé, ordre soumis à la pause), l'écran le dit. Forme d'avant : un second Appel
+  // sur le même flocon, un jeton perdu. Le glisser pose toujours.
+  function appelTouche(c) {
+    if (!c || c.typeAppel !== 'gisement') { appel(c); return; }
+    const g = gisementDe(vue, c.y * vue.W + c.x), la = (x, y) => gisementDe(vue, y * vue.W + x) === g, E = vue.epingles;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const b = r * EP_LARGEUR, x = E[b + EP_X], y = E[b + EP_Y];
+      if (E[b + EP_NUMERO] === VIDE || !APPELS_FLOCON.includes(E[b + EP_TYPE]) || !la(x, y)) continue;
+      const q = { genre: 'epingle', rang: r, numero: E[b + EP_NUMERO], x, y };
+      ouvrirFeuille(q, [q]); return;
+    }
+    if (jetonsVus(vue, jetons).attentes.some(a => la(a.x, a.y)) || attendus.some(a => a.genre === 'appel' && la(a.x, a.y))) { dire('dejaAppele'); return; }
+    appel(c);
+  }
   // (S1-1b, § 3.2) la cible d'un glisser qui porte Tenir : la cellule de son corps sous le doigt (à l'aimant près), sinon
   // celle d'un Appel (sur le sol libre aussi : la logique la refuse, et l'écran dit pourquoi)
   function cibleTenirSous(sx, sy) {
-    const w = versMonde(camera, sx, sy), a = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+    const w = pointVise(camera, sx, sy), a = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
     if (a !== null && a.typeAppel === 'gisement' && tenirConvient(vue, a.x, a.y)) return a;
     const i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant());
     return i >= 0 ? { x: i % vue.W, y: (i - (i % vue.W)) / vue.W, typeAppel: 'etendue' } : a;
@@ -451,14 +472,14 @@ export function creerControle({
   }
   // le ruban du glisser en cours, de (x0, y0) à (x, y) : Morsure sur une rivale, Tenir si T l'a armé, Appel sinon
   function majRuban(x0, y0, x, y) {
-    const [cx, cy] = mondeEntier(x, y), w = versMonde(camera, x, y);
+    const [cx, cy] = mondeEntier(x, y), w = pointVise(camera, x, y);
     if (ordreTenir) {
       const c = cibleTenirSous(x, y);
       ruban = { x0, y0, x, y, genre: 'tenir', valide: c !== null && tenirConvient(vue, c.x, c.y), cx: c === null ? -1 : c.x, cy: c === null ? -1 : c.y };
       return;
     }
     const morsure = morsureSous(x, y) !== null;
-    ruban = { x0, y0, x, y, genre: morsure ? 'morsure' : 'appel', valide: morsure || cibleAppel(vue, w.x, w.y, camera.echelle, aimant()) !== null };
+    ruban = { x0, y0, x, y, genre: morsure ? 'morsure' : 'appel', valide: morsure || cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w) !== null };
   }
 
   // Un toucher hors de toute forme, au point du monde w : l'Appel sur le sol, la tache ou le flocon révélé ; rien dehors, sur
@@ -470,11 +491,11 @@ export function creerControle({
     const i = y * vue.W + x, p = vue.proprio[i];
     if (p === PROPRIO_MUR) { dire('mur'); return; }
     if (p === JOUEUR) {
-      const c = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y);
-      if (c === null) dire('corps'); else appel(c);
+      const c = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);
+      if (c === null) dire('corps'); else appelTouche(c);
       return;
     }
-    appel(cibleAppel(vue, w.x, w.y, echelle, aimant()));
+    appelTouche(cibleAppel(vue, w.x, w.y, echelle, aimant(), w));
   }
 
   // (J2, décision 90 a, puis décision 91 a, J2-60 i) Le toucher sur une cellule de son corps qui porte un gisement révélé
@@ -494,7 +515,7 @@ export function creerControle({
   // feuille du premier), à la place de la lecture ; rend vrai s'il a ouvert quelque chose.
   function feuilleDuCorps(sx, sy) {
     if (!vue || pioche || fantome || lame || feuille || loupe || question) return false;
-    const w = versMonde(camera, sx, sy), sel = choisir(vue, w.x, w.y, camera.echelle, aimant());
+    const w = pointVise(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant());
     if (!sel.candidats.some(c => c.genre === 'structure')) return false;
     ouvrirSous(sx, sy, w, sel);
     return true;
@@ -502,7 +523,7 @@ export function creerControle({
 
   // Un toucher sans état ouvert, au point de l'écran (sx, sy) : la loupe, la feuille du premier candidat, ou le sol.
   function toucherRien(sx, sy) {
-    const w = versMonde(camera, sx, sy), sel = choisir(vue, w.x, w.y, camera.echelle, aimant());
+    const w = pointVise(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant());
     // (153 e) le mot « Azur » passe avant la carte ; l'anneau, après une épingle ou un cœur
     if (j2 && azurToile !== null) {
       const g = sel.candidats.length > 0 ? sel.candidats[0].genre : '';
@@ -515,7 +536,7 @@ export function creerControle({
   // qu'aurait eue un Appel touché là (le flocon à l'aimant près, sinon la cellule) : [Appel] l'envoie, offert (hud.js) et joué
   // tant que la cellule touchée est libre
   function garderSol(w, echelle) {
-    solTouche = { x: Math.floor(w.x), y: Math.floor(w.y), cible: cibleAppel(vue, w.x, w.y, echelle, aimant()) };
+    solTouche = { x: Math.floor(w.x), y: Math.floor(w.y), cible: cibleAppel(vue, w.x, w.y, echelle, aimant(), w) };
     poserSol();
   }
   function poserSol() { if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche; }
@@ -543,15 +564,15 @@ export function creerControle({
       loupe = null;
       if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) { appelerEnFermant(x, y, 'feuilleFermee'); return; }   // dehors : la loupe se ferme
       // dedans : le point du monde sous le doigt, vu à l'échelle de la loupe
-      const w = versMonde(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
+      const w = pointVise(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
-      const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle });
+      const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle, vise: w });
       if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(w, echelle); }
       else toucherSol(w, echelle);
       return;
     }
     if (question) {
-      const q = question, sel = selectionner(vue, ...monde(x, y), camera.echelle, aimant());
+      const q = question, w = pointVise(camera, x, y), sel = selectionner(vue, w.x, w.y, camera.echelle, aimant(), PORTEE_STRUCTURE, w);
       question = null;
       const c = sel.candidats[0];
       if (c && c.genre === 'epingle') { repondre(c.numero, q); return; }
@@ -563,7 +584,8 @@ export function creerControle({
       // (S1, § 3.2) le second de deux touchers rapides au même point, sur une épingle : « d'abord »
       const d = dernierToucher; dernierToucher = null;
       if (d !== null && feuille.genre === 'epingle' && feuille.numero === d.numero && instant - d.t <= DOUBLE_TOUCHER && Math.hypot(x - d.x, y - d.y) <= JEU_DOUBLE && mettreDabord(d.numero)) return;
-      feuille = null; appelerEnFermant(x, y, 'feuilleFermee'); return;
+      const n = feuille.genre === 'epingle' ? feuille.numero : VIDE;
+      feuille = null; appelerEnFermant(x, y, 'feuilleFermee', n); return;
     }
     toucherRien(x, y);
   }
@@ -710,7 +732,7 @@ export function creerControle({
           if (ordreTenir) appel(cibleTenirSous(g.x, g.y), true);
           else if (m !== null) demanderMorsure(m);
           else {
-            const w = versMonde(camera, g.x, g.y), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+            const w = pointVise(camera, g.x, g.y), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
             if (c === null) direSansCible(g.x, g.y); else appel(c);
             relache = c === null ? null : { ...c, tic: vue.tic, t: instant };   // (S1-1b) la cible gardée pour T
           }
@@ -777,11 +799,11 @@ export function creerControle({
         ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, valide: false };
         break;
       case 'intention:bouge':
-        if (ruban && vue) { const w = versMonde(camera, g.x, g.y); ruban = { x0: g.x0, y0: g.y0, x: g.x, y: g.y, valide: cibleAppel(vue, w.x, w.y, camera.echelle, aimant()) !== null }; }
+        if (ruban && vue) { const w = pointVise(camera, g.x, g.y); ruban = { x0: g.x0, y0: g.y0, x: g.x, y: g.y, valide: cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w) !== null }; }
         break;
       case 'intention:fin':
         if (!consomme && vue) {
-          const w = versMonde(camera, g.x, g.y), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+          const w = pointVise(camera, g.x, g.y), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
           if (c === null) direSansCible(g.x, g.y); else appel(c);
         }
         ruban = null; consomme = false;
@@ -1377,12 +1399,12 @@ export function creerControle({
   // de son corps qui porte un gisement, un flocon révélé ; sinon cibleAppel, l'aimant compris) ; trouvée, remplacer est
   // soumis et la feuille se ferme ; sinon l'attente est annulée, sans commande.
   function cibleRemplacer(sx, sy) {
-    const f = sansCible(feuille), w = versMonde(camera, sx, sy), x = Math.floor(w.x), y = Math.floor(w.y);
+    const f = sansCible(feuille), w = pointVise(camera, sx, sy), x = Math.floor(w.x), y = Math.floor(w.y);
     let c = null;
     if (x >= 0 && y >= 0 && x < vue.W && y < vue.H) {
       const i = y * vue.W + x, p = vue.proprio[i];
-      if (p === JOUEUR) c = gisementDe(vue, i) >= 0 ? { x, y } : floconDessine(vue, w.x, w.y);
-      else if (p !== PROPRIO_MUR) c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant());
+      if (p === JOUEUR) c = gisementDe(vue, i) >= 0 ? { x, y } : floconDessine(vue, w.x, w.y, w);
+      else if (p !== PROPRIO_MUR) c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
     }
     if (!c) { feuille = f; if (proprioSous(x, y) === JOUEUR) dire('corps'); else direSansCible(sx, sy); return; }
     soumettre({ type: 'remplacer', epingle: f.numero, x: c.x, y: c.y }); compte.remplacements++;
