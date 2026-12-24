@@ -34,7 +34,7 @@ import {
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_FIN, JE_X, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
   OB_FIN, OB_ETAPE, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
-  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
+  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, rayonDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, EJ_VISE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, COMMANDES, RAISONS, AF_HUMEUR,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
@@ -1188,12 +1188,23 @@ function distanceA(vue, x, y) {
  * grand D parmi les 8 de la cellule (ses 4 arêtes « avant » et celles de ses voisines O, N, NO et NE qui arrivent sur
  * elle ; à égalité de D, le plus fort |Qm|) ; débit = 6·|Qm| S par pouls ; calibre −1 sans arête. Sur un flocon révélé,
  * `flocon` porte le contenu de sa feuille (reste, reste initial, débit du dernier pouls, tenu, distance de ta cellule la
- * plus proche) ; sur une tache, `tache` porte sa classe et cette distance, et le reste est caché.
+ * plus proche, et `org`, l'organisme étranger qui le tient, 0 sans) ; sur une tache, `tache` porte sa classe et cette distance, et le reste est caché.
  */
 export function lectureDe(vue, x, y) {
   const s = lectureDans(vue, x, y, {}, {}, {});
   if (s !== null) s.reste = s.flocon !== null ? s.flocon.reste : null;
   return s;
+}
+// (décision 160 i) l'organisme étranger dont une cellule est dans le disque du gisement `g` (la règle du disque, gisementDe), 0 sans :
+// c'est elle que le flocon nourrit, et Azur n'est à merci que si aucun flocon plein ne la nourrit (traiter.js, assiegee)
+function autreSur(vue, g) {
+  const G = vue.gisements, b = g * GI_LARGEUR, gx = G[b + GI_X], gy = G[b + GI_Y], r = rayonDe(G[b + GI_TENU_RAYON]);
+  for (let y = Math.ceil(gy - r); y <= gy + r; y++) for (let x = Math.ceil(gx - r); x <= gx + r; x++) {
+    if (!dedans(vue, x, y) || (x - gx) * (x - gx) + (y - gy) * (y - gy) > r * r) continue;
+    const p = vue.proprio[y * vue.W + x];
+    if (p > JOUEUR && p !== PROPRIO_MUR) return p;
+  }
+  return 0;
 }
 // lectureDe, écrite dans `s` (son flocon dans `f`, sa tache dans `t`), sans fermeture : la carte de lecture gardée la relit
 // à chaque trame (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30)
@@ -1217,6 +1228,7 @@ function lectureDans(vue, x, y, s, f, t) {
   if (g >= 0) {
     f.reste = G[g * GI_LARGEUR + GI_RESTE]; f.resteInitial = G[g * GI_LARGEUR + GI_RESTE_INITIAL]; f.debit = G[g * GI_LARGEUR + GI_DEBIT];
     f.tenu = tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1; f.distance = distanceA(vue, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]);
+    f.org = autreSur(vue, g);
   }
   if (ta >= 0) { t.classe = T[ta * TA_LARGEUR + TA_CLASSE]; t.distance = distanceA(vue, T[ta * TA_LARGEUR + TA_CX], T[ta * TA_LARGEUR + TA_CY]); }
   s.biomasse = vue.cellules[i * CE_LARGEUR + CE_M]; s.concentration = vue.phi[i]; s.stock = vue.cellules[i * CE_LARGEUR + CE_STOCK];
@@ -1659,6 +1671,7 @@ export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUC
   if (!l) return null;
   // (lot U1d, U1-13 ; audit M2) sous u1, la ligne en mots d'abord (16 px), puis les chiffres (carteLectureU1)
   const u1 = d.u1 === true, mots = u1 ? 1 : 0;
+  if (l.flocon) l.flocon.autre = l.flocon.org > 0 ? nomSouche(soucheDe(vue, l.flocon.org)) : null;
   const lignes = u1 ? carteLectureU1(l) : carteLecture(l);
   // (sprint S1, lot S1-1d, § 3.4 ; S1-07) la cellule d'une autre souche porte son nom (« Capillaire d'Azur »)
   if (u1 && !l.flocon && !l.tache) lignes[0] = motsDeCellule(vue, Math.floor(w.x), Math.floor(w.y), l);
@@ -1966,11 +1979,13 @@ const L_TACHE_VU = memoire(c => feuilleTache({ classe: c }).vu), L_TACHE_POURQUO
 // (lot U1d, U1-13) les lignes de la carte sous u1 : la ligne en mots d'un flocon (sa tête par classe et tenu, son reste
 // écrit d'avance jusqu'à 3 000 S), son débit, la ligne d'une tache
 const TETES_MOTS_FLOCON = [0, 1, 2].map(c => [teteMotsFlocon(c, false), teteMotsFlocon(c, true)]), RESTES_MOTS = tableEntiers(resteMots, 3000);
-const L_MOTS_FLOCON = memoire((classe, tenu, reste) => TETES_MOTS_FLOCON[classe][tenu] + RESTES_MOTS(reste));
+// (décision 160 i) `souche` : celle de la rivale qui le tient, 0 sans
+const TETE_FLOCON_AUTRE = memoire((classe, tenu, souche) => teteMotsFlocon(classe, tenu === 1, nomSouche(souche)));
+const L_MOTS_FLOCON = memoire((classe, tenu, reste, souche) => (souche > 0 ? TETE_FLOCON_AUTRE(classe, tenu, souche) : TETES_MOTS_FLOCON[classe][tenu]) + RESTES_MOTS(reste));
 const L_DEBIT_FLOCON = tableEntiers(debitFlocon, 3000), L_MOTS_TACHE = memoire(motsTache);
 const travailLecture = () => ({
   s: { biomasse: 0.5, concentration: 0.5, stock: 0.5, calibre: 0, debit: 0.5, cache: false, flocon: null, tache: null },
-  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5 }, t: { classe: 0, distance: 0.5 },
+  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5, org: 0 }, t: { classe: 0, distance: 0.5 },
   lignes: [], sortie: { lignes: null, mots: 0, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
   loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
 });
@@ -1984,7 +1999,7 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
   let n = 0;
   if (u1) {
     // (lot U1d, U1-13) les lignes de carteLectureU1, gardées par la valeur qu'elles affichent
-    if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
+    if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0, f.org > 0 ? soucheDe(vue, f.org) | 0 : 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
     else if (t !== null) { L[n++] = L_MOTS_TACHE(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
     else {
       L[n++] = motsDeCellule(vue, x0, (i - x0) / vue.W, l);

@@ -78,6 +78,8 @@ test('160 (j) : la carte de victoire dit pourquoi Azur était à merci — sans 
   // la plus longue suite d'un compte manqué ne dit pas la voie de la merci : la dernière, menée au bout, la dit
   assert.match(l([{ k: 4, siege: false }, { k: 0, siege: false }, ...suite(true), choix('epargne')]), /sans flocon/);
   assert.equal(l([...suite(true), { k: 0, reste: 0, ev: [['organismeMort', 2, 0]] }]), 'Azur n\'a plus de cellule.');
+  // un compte que l'écran n'a pas vu mené au bout : aucune voie inventée
+  assert.equal(l([{ k: 3 }, { ...choix('epargne'), k: 3 }]), 'Tu as épargné Azur.');
 });
 
 test('159 (b) : une victoire et un lieu sans suivi gardent leurs lignes', () => {

@@ -305,5 +305,5 @@ test('160 (i) : la carte d\'un flocon dit qui le tient — toi, Azur, ou les deu
   const l = flocon(0, loin); assert.match(l[0], /^Flocon \S+, pas tenu : 9 S restent$/); assert.match(l.at(-1), /^Ta cellule la plus proche est à \d+(,\d)? cellules\.$/);
   assert.match(flocon(1, loin, pres)[0], /^Flocon \S+, tenu : 9 S restent$/);
   // au bord : une cellule d'Azur à 3 cases tient, à 4 non (la règle du disque de rayon 3)
-  assert.match(flocon(0, [[81, 60, 2]])[0], /tenu par Azur/); assert.match(flocon(0, [[82, 60, 2]])[0], /pas tenu/);
+  assert.match(flocon(0, [[81, 60, 2]])[0], /tenu par Azur/); assert.match(flocon(0, [[82, 60, 2]])[0], /pas tenu/); assert.match(flocon(0, [[81, 63, 2]])[0], /pas tenu/, 'le coin du carré est hors du disque');
 });

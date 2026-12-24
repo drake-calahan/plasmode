@@ -86,17 +86,27 @@ export function causeContact(cause, azur) {
   return azur.siege ? `Azur n'a été privée de flocons que ${fin}` : `Tu as pressé le cœur d'Azur ${fin}`;
 }
 
+/**
+ * (Décision 160 j) La victoire à Premier contact dit la voie de la merci (le suivi d'Azur), puis le choix : « Azur est restée 6 s sans
+ * flocon : à ta merci, tu l'as épargnée. » ; null sans suivi, sans compte mené au bout ou sans choix (la ligne de CHOIX_AZUR).
+ */
+const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as dévorée.' });
+function voieContact(choix, azur) {
+  if (azur === null || !(azur.pas > 0) || azur.serie < azur.pas || CHOIX_FAIT[choix] === undefined) return null;
+  return `${azur.siege ? `Azur est restée ${secondes(azur.pas)} sans flocon` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
+}
+
 /** Ce qui a donné la victoire, ou null. */
-export const victoireLieu = (lieu, choix = null) => (lieu === 'contact' && CHOIX_AZUR[choix]) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
+export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'contact' && (voieContact(choix, azur) ?? CHOIX_AZUR[choix])) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
 
 /**
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
- * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact).
+ * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact).
  */
 export function lignesFin(lieu, cause, choix = null, azur = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
-  if (cause === 'objectif') { const v = victoireLieu(lieu, choix); return v ? [v] : []; }
+  if (cause === 'objectif') { const v = victoireLieu(lieu, choix, azur); return v ? [v] : []; }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
   if (g !== null) lignes.push(g);

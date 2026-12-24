@@ -11,8 +11,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const CT = 'src/interface/controle.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js';
+const CT = 'src/interface/controle.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js';
 const ordres = ['tests/ordres-155.test.mjs'], lame = ['tests/ordres-155.test.mjs', 'tests/textes-157.test.mjs'], feuille = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'], attente = ['tests/ecran-s1f.test.mjs'], bande = ['tests/ecran-j2.test.mjs'];
+const victoire = ['tests/fin-contact-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['J1', 'une Poussée en route ne prend aucun jeton au compte de l\'écran (forme d\'avant)', CT, " || c.type === 'pousser' || (c.type", " || (c.type", ordres],
@@ -38,6 +39,14 @@ const MUTATIONS = [
   ['G1', 'la barre de Premier contact suit encore l\'avancement de la logique', HU, 'p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;', '', attente],
   ['B1', '[Confirmer] est centré avec son texte (forme d\'avant)', EJ, 'align-items:center;justify-content:flex-end;background', 'align-items:center;justify-content:center;background', bande],
   ['B2', 'le texte de l\'aperçu ne prend que sa largeur', EJ, 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line', 'min-width:0;text-align:right;white-space:pre-line', bande],
+  ['I1', 'la carte d\'un flocon ne voit pas Azur dessus (forme d\'avant)', HU, 'f.org = autreSur(vue, g);', 'f.org = 0;', attente],
+  ['I2', 'le disque d\'un flocon est un carré', HU, ' || (x - gx) * (x - gx) + (y - gy) * (y - gy) > r * r', '', attente],
+  ['I3', 'la carte gardée ne nomme pas la rivale', HU, 'f.org > 0 ? soucheDe(vue, f.org) | 0 : 0', '0', attente],
+  ['I4', 'une distance qui n\'existe pas s\'écrit (forme d\'avant)', EV, "if (!Number.isFinite(d)) return", "if (d === null) return", attente],
+  ['I5', 'un flocon tenu à deux ne dit qu\'Azur', EV, "${tenu ? 'toi et ' : ''}", '', attente],
+  ['V1', 'la carte de victoire ne dit pas pourquoi (forme d\'avant)', FI, '(voieContact(choix, azur) ?? CHOIX_AZUR[choix])', 'CHOIX_AZUR[choix]', victoire],
+  ['V2', 'elle dit l\'autre voie', FI, '${azur.siege ? `Azur est restée', '${!azur.siege ? `Azur est restée', victoire],
+  ['V3', 'elle invente une voie que l\'écran n\'a pas vue', FI, ' || azur.serie < azur.pas || CHOIX_FAIT', ' || CHOIX_FAIT', victoire],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -235,6 +235,8 @@ export function phraseCause(cause) {
 /** La distance de ta cellule la plus proche, en cellules (Pourquoi d'un flocon ou d'une tache). */
 export function phraseDistance(d) {
   if (!(d > 0)) return 'Une de tes cellules y touche.';
+  // (décision 160 i) aucune distance : un mur ou une autre souche ferme le passage ; avant, « à Infinity cellules »
+  if (!Number.isFinite(d)) return 'Aucun chemin libre n\'y mène depuis ton corps.';
   return `Ta cellule la plus proche est à ${decimal(d)} cellule${d >= 2 ? 's' : ''}.`;
 }
 // (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
@@ -338,8 +340,11 @@ export const LIGNE_CACHE = 'reste caché';
 // moyenne : son reste est caché », la distance ; cellule : « Veine de ton corps », son débit, son Stock, sa biomasse.
 /** Les classes d'un flocon, au masculin (« Flocon moyen ») : CLASSES est au féminin (« de classe moyenne »). */
 export const CLASSES_FLOCON = Object.freeze(['petit', 'moyen', 'riche']);
-/** Le début de la ligne en mots d'un flocon : « Flocon moyen, tenu : ». */
-export const teteMotsFlocon = (classe, tenu) => `Flocon ${CLASSES_FLOCON[classe] ?? CLASSES_FLOCON[0]}, ${tenu ? 'tenu' : 'pas tenu'} : `;
+/**
+ * Le début de la ligne en mots d'un flocon : « Flocon moyen, tenu : ». `autre` (décision 160 i) : le nom de la rivale dont une
+ * cellule est dans son disque (« tenu par Azur », « tenu par toi et Azur ») ; avant, « pas tenu » pour le flocon qui la nourrit.
+ */
+export const teteMotsFlocon = (classe, tenu, autre = null) => `Flocon ${CLASSES_FLOCON[classe] ?? CLASSES_FLOCON[0]}, ${autre === null ? (tenu ? 'tenu' : 'pas tenu') : `tenu par ${tenu ? 'toi et ' : ''}${autre}`} : `;
 /** La fin de la ligne en mots d'un flocon : « 668 S restent ». */
 export const resteMots = r => `${entier(r)} S restent`;
 /** Le débit d'un flocon au dernier pouls : « 8 S par pouls ». */
@@ -356,11 +361,11 @@ export const motsCellule = (calibre, biomasse, autre = null) => {
 };
 /**
  * (U1-13) La carte de lecture sous u1 : les mêmes grandeurs que carteLecture (et le Vu et le Pourquoi d'un flocon ou d'une
- * tache), la ligne en mots d'abord ; `flocon` : `{ reste, resteInitial, debit, tenu, distance }` ou null ; `tache` :
+ * tache), la ligne en mots d'abord ; `flocon` : `{ reste, resteInitial, debit, tenu, distance, autre }` ou null ; `tache` :
  * `{ classe, distance }` ou null.
  */
 export function carteLectureU1({ biomasse = 0, stock = 0, calibre = -1, debit = 0, flocon = null, tache = null } = {}) {
-  if (flocon) return [teteMotsFlocon(classeDe(flocon.resteInitial), flocon.tenu) + resteMots(flocon.reste), debitFlocon(flocon.debit), phraseDistance(flocon.distance)];
+  if (flocon) return [teteMotsFlocon(classeDe(flocon.resteInitial), flocon.tenu, flocon.autre ?? null) + resteMots(flocon.reste), debitFlocon(flocon.debit), phraseDistance(flocon.distance)];
   if (tache) return [motsTache(tache.classe), phraseDistance(tache.distance)];
   const l = [motsCellule(calibre, biomasse)];
   if (calibre >= 0) l.push(queueCalibre(debit));
