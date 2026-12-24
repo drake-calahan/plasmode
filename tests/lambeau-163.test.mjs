@@ -24,7 +24,7 @@ import { mondeDe } from '../src/jeu/partie.js';
 
 const LAMBEAU = -1;
 /** Azur (son cœur en (30, 20), et un lambeau de 3 × 3 en (40, 20)) et le joueur (son cœur en (6, 20), et un corps délié en (12, 20)) ; tout est vu. */
-function scene({ conduite = 1 } = {}) {
+function scene({ conduite = 1, voisin = false } = {}) {
   const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
   installerRegles(monde, { structures: false });
   monde.etat.acte = 1;
@@ -32,6 +32,7 @@ function scene({ conduite = 1 } = {}) {
   azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
   const bloc = (o, x0, y0, n) => { const l = []; for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) { naitre(monde, o, y * L + x, 1); l.push(y * L + x); } return l; };
   const s = { monde, azurRelie: bloc(azur, 28, 18, 5), lambeau: bloc(azur, 40, 19, 3), relie: bloc(joueur, 4, 18, 5), delie: bloc(joueur, 12, 19, 3) };
+  if (voisin) bloc(joueur, 40, 23, 3);   // un corps du joueur, une ligne de sol sous le lambeau
   placerCoeur(monde, azur, 20 * L + 30); placerCoeur(monde, joueur, 20 * L + 6);
   installerLieu(monde, { nom: 'contact', fin: 7200, objectif: { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } } });
   if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
@@ -83,6 +84,16 @@ test('163 (i), peau : le lambeau s\'éteint jusqu\'à son bord — la matière d
   assert.ok(Math.max(...autour(40, 19, 3)) <= 0.12, `le lambeau et une cellule autour : ${Math.max(...autour(40, 19, 3))}`);
   assert.ok(Math.min(...autour(28, 18, 5)) >= 0.74, `Azur reliée et son bord : ${Math.min(...autour(28, 18, 5))}`);
   assert.ok(Math.min(...autour(12, 19, 3), ...autour(4, 18, 5)) >= 0.74, 'les corps du joueur et leurs bords');
+});
+
+test('163 (i), peau : un corps vivant collé au lambeau garde son bord vif', () => {
+  // au contact, le joueur et le lambeau ne laissent souvent qu'une cellule de sol entre eux : elle prend sa souche du premier voisin trouvé, et
+  // la forme d'abord écrite éteignait avec le lambeau le bord du corps du joueur
+  const s = scene({ voisin: true }), v = lire(s.monde), W = v.W, peau = new Peau({ W, H: v.H, cell: 8, agents: 1024, finesse: 1 });
+  peau.tic(creerAdaptateur(W, v.H).remplir(v), true);
+  const B = (x, y) => peau.corps[4 * (y * W + x) + 2];
+  for (let x = 39; x <= 43; x++) assert.equal(B(x, 22), 255, `le sol entre les deux, en ${x}, 22`);
+  for (let x = 39; x <= 43; x++) assert.equal(B(x, 18), 0, `l'autre bord du lambeau, en ${x}, 18`);
 });
 
 test('163 (i) : l\'anneau « Azur » se pose sur le corps que son cœur tient, pas sur le lambeau éteint ; quand on ne voit d\'elle que le lambeau, sur lui, comme avant', () => {
