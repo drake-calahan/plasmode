@@ -41,7 +41,7 @@ export const LIGNES_PAGE = gele({
 /** Les conseils, par clé : ceux du § 5.3 dans son ordre (voix de l'instinct), puis les deux gestes (voix du carnet). */
 export const CONSEILS = gele({
   appel: 'Glisse depuis ton corps vers un flocon.',
-  deuxJetons: 'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
+  deuxJetons: 'Deux Appels au plus. Touche une épingle, puis [Lever], ou glisse encore pour en remplacer une.',
   atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
   lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
   lentille: 'V ou le bouton Lentille : voir ce que portent les veines.',
