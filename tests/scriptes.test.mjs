@@ -235,7 +235,8 @@ test('décision 162, Scripté de Premier contact, étape 0 : le flocon riche et 
 // il l'envoie, le long du corps, vers le milieu du flocon tenu le plus proche par le corps, d'autant de pas que son trésor en paie (2 S le pas,
 // J3-83) : un pas qu'il ne peut pas payer attendrait, et la marche de faim avec lui. Mutations qui doivent faire échouer l'essai : un cœur qui n'a
 // pas faim déplacé ; un ordre sans de quoi payer un pas, ou plus loin qu'il ne peut payer ; le flocon le plus proche à vol d'oiseau, un flocon
-// vide, ou qui n'est pas tenu ; l'ordre redonné quand le cœur y est ; l'ordre donné sans le champ 51 ; un jeton demandé pour lui.
+// vide, ou qui n'est pas tenu ; l'ordre redonné quand le cœur y est ; l'ordre donné à un cœur qui marche déjà seul ; l'ordre donné sans le
+// champ 51 ; un jeton demandé pour lui.
 test('décision 158 e, Scripté de Premier contact : son cœur affamé va vers le flocon tenu le plus proche par le corps, d\'autant de pas que son trésor en paie', () => {
   const VI = { vivres: [-1, -1, 165, 1 << 3, 0, 0] };
   // le corps : le disque du cœur (30, 30), un bras à l'est jusqu'au flocon (43, 30), et un bras au nord, qui revient à l'est, jusqu'au flocon
@@ -253,6 +254,9 @@ test('décision 158 e, Scripté de Premier contact : son cœur affamé va vers l
   assert.deepEqual(jouer({ faim: 3, tresor: [1.9, 0, 0] }), [], 'pas de quoi payer un pas');
   assert.deepEqual(jouer({ faim: 2, tresor: [60, 0, 0] }), [], 'pas encore affamé');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0], x: 43 }), [], 'il y est déjà');
+  // (la campagne 4 de tests/contact-campagnes-72.test.mjs perdait Premier contact : la marche de faim, gratuite, menait le cœur vers l'absorption,
+  // l'ordre l'en ramenait, et chaque pas payé prenait au trésor ce qui l'aurait nourri)
+  assert.deepEqual(jouer({ faim: 9, tresor: [60, 0, 0], cible: [30, 20] }), [], 'il marche déjà seul (sa cible au champ des cœurs) : la marche est gratuite, l\'ordre l\'arrêterait');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { gisements: [NORD, { ...EST, reste: 0 }] }), vers(36, 24), 'le flocon de l\'est est vide : celui du nord, le long du corps');
   assert.deepEqual(jouer({ faim: 3, tresor: [32, 0, 0] }, { gisements: [NORD, { ...EST, tenu: 0 }] }), vers(31, 14), 'ou pas tenu ; 16 pas, tout au nord d\'abord');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { gisements: [] }), [], 'aucun flocon');
