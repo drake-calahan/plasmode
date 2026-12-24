@@ -23,25 +23,26 @@ const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'org
  * La rivale que vise le point `w` (pointVise) : `{ genre: 'rivale', org, x, y, distance }`, sa cellule montrée la plus proche du doigt
  * là où elle est dessinée (distance en cellules), ou null. Elle est visée à PORTEE_PEAU cellules, ou à l'aimant du doigt (`aimant` px)
  * de son bord si c'est plus ; `anneau` : le doigt est dans l'anneau de son cœur, elle y est visée à toute distance. Passent avant
- * elle : un des `candidats` de PASSENT, le disque d'un flocon révélé dont la cellule sous le doigt est libre, une cellule à toi plus
- * proche qu'elle. Une de ses cellules sous le doigt même ne cède qu'aux premiers.
+ * elle : un des `candidats` de PASSENT, le disque d'un flocon révélé dont la cellule sous le doigt est libre (et dessinée plus près du
+ * doigt qu'une des siennes), une cellule à toi plus proche qu'elle. Une de ses cellules sous le doigt même ne cède qu'aux premiers.
  */
 export function rivaleVisee(vue, w, echelle, aimant, candidats, anneau = false) {
   for (const c of candidats) if (PASSENT.includes(c.genre)) return null;
   const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), dedans = x0 >= 0 && y0 >= 0 && x0 < W && y0 < vue.H, i = dedans ? y0 * W + x0 : -1;
   if (dedans && etrangere(vue.proprio[i])) return { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0 };
-  if (dedans && vue.proprio[i] === PROPRIO_LIBRE && floconSous(vue, w) >= 0) return null;
   const portee = anneau ? Infinity : Math.max(PORTEE_PEAU, echelle > 0 && aimant > 0 ? aimant / echelle + 0.5 : 0);
   // la peau courbée écarte une cellule de sa place d'un rien : la fenêtre lue est plus large que la portée
   const R = anneau ? Math.max(W, vue.H) : Math.ceil(1.6 * portee) + 1;
-  let elle = -1, dElle = Infinity, dToi = Infinity;
+  let elle = -1, dElle = Infinity, dToi = Infinity, nue = -1, dNue = Infinity;
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
-    const p = vue.proprio[y * W + x];
-    if (p !== JOUEUR && !etrangere(p)) continue;
+    const p = vue.proprio[y * W + x], voisine = p === PROPRIO_LIBRE && Math.abs(x - x0) <= 2 && Math.abs(y - y0) <= 2;
+    if (p !== JOUEUR && !etrangere(p) && !voisine) continue;
     const d = ecart(w, x + 0.5, y + 0.5);
-    if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) { dElle = d; elle = y * W + x; }
+    if (voisine) { if (d < dNue) { dNue = d; nue = y * W + x; } } else if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) { dElle = d; elle = y * W + x; }
   }
   if (elle < 0 || dElle > portee || dToi < dElle) return null;
+  // le flocon dont la cellule sous le doigt est libre, là où elle est dessinée : une cellule à elle, dessinée plus près du doigt, l'emporte
+  if (dedans && vue.proprio[i] === PROPRIO_LIBRE && dNue <= dElle && (gisementDe(vue, nue) >= 0 || floconSous(vue, w) >= 0)) return null;
   return { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle };
 }
 /** La sélection `sel` sans ses candidats 'rivale', quand rien de PASSENT n'y est : une rivale que rivaleVisee ne vise pas cède à ce qui est dessous. */
