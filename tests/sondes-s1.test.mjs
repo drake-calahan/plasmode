@@ -405,3 +405,10 @@ test('fumée : tools/sondes/mutations-s2a1.mjs (tâche S1-2a1) porte les mutatio
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2a1.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
+
+test('S1-2a1 : fumée de route-s1.mjs --cout — l\'aperçu, le jugement des jalons et le champ d\'un jalon, en millisecondes, à côté du champ d\'un Appel ; la partie n\'en est pas changée', () => {
+  const e = lancer('route-s1.mjs', '--cout', '20', '--lieu', 'detour', '--graines', '1-1', '--json'); assert.equal(e.code, 0, e.erreur);
+  const [r] = e.lignes; assert.deepEqual([r.cout, r.lieu, r.graine, r.fois, r.jalons, r.intacte], [true, 'detour', 1, 20, 3, true], JSON.stringify(r));
+  for (const n of ['apercu', 'jugement', 'champRoute', 'champAppel']) assert.ok(r[n].mediane > 0 && r[n].p95 >= r[n].mediane, `${n} : ${JSON.stringify(r[n])}`);
+  assert.ok(r.cellules > 100);
+});
