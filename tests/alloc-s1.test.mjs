@@ -151,3 +151,26 @@ test('S1-13 (S1-2a2) : un Relier, ses têtes à chaque tic et son passage relev�
     assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
   }
 });
+
+// Tâche S1-2a3 (décision 164 f du J3) : le même Relier, sa jonction faite : l'ordre tient le passage jusqu'à [Lever]. La descente freinée de ses
+// cellules à chaque tic (étape « veines »), ses têtes, son relevé d'une fois par seconde n'allouent rien hors événements. Jusqu'au tic 500, la sonde
+// laisse le passage ouvert comme la précédente (le code des têtes, qu'un passage tenu ne joue plus que si l'une de ses cellules meurt, est chaud
+// quand la mesure commence) ; puis elle pose ses cellules, garde le corps nourri, et repose celles qui meurent : le passage reste tenu.
+const SONDE_LT = SONDE_L
+  .replace("['jetons', 'intentions', 'transport']", "['jetons', 'intentions', 'veines']")
+  .replace("else { const p =", "else if (t < 500) { const p =")
+  .replace("if (p.length >= 6) globalThis.oterS1(m, org, p.map(i => [i % L, Math.floor(i / L)])); } }", `if (p.length >= 6) globalThis.oterS1(m, org, p.map(i => [i % L, Math.floor(i / L)])); }
+      else { const S1 = await import('./tests/aides/s1.mjs'), v = e.chemin.filter(i => m.proprio[i] === 0); if (v.length > 0) S1.poser(m, org, v.map(i => [i % L, Math.floor(i / L)])); }
+      for (let a = 0; a < org.n; a++) m.phi[0][org.liste[a]] = 1; }`)
+  .replace("org.etat.intentions[0]?.type === 7)", "org.etat.intentions[0]?.type === 7 && org.etat.intentions[0].tenu === 1)");
+test('S1-13 (S1-2a3) : un Relier tenu, la descente freinée de son passage à chaque tic, n\'alloue rien hors événements (detour, tics 600 à 1 600)', () => {
+  assert.ok(['veines', 't < 500', 'S1.poser(m, org, v.map', '.tenu === 1'].every(q => SONDE_LT.includes(q)), 'la sonde de S1-2a2, ses quatre remplacements faits');
+  const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE_LT], { cwd: racine, encoding: 'utf8', timeout: 240000 });
+  assert.equal(r.status, 0, r.stderr);
+  const R = JSON.parse(r.stdout.trim().split('\n').pop());
+  for (const [etape, min] of [['jetons', 850], ['intentions', 80], ['veines', 850]]) {
+    const x = R[etape];
+    assert.ok(x.appels >= min && x.relier >= min, `${etape} : ${JSON.stringify(x)}`);
+    assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
+  }
+});

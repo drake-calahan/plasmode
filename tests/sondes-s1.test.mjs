@@ -508,13 +508,17 @@ test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --longueurs — les pas
     const interdit = new Uint8Array(M.N); interdit[i(30, 12)] = 1;
     const s = passageLibre(M, [i(30, 5)], [i(30, 20)], interdit); assert.ok(s.n >= 14 && !s.chemin.includes(i(30, 12)), JSON.stringify(s));
   }
-  // « déjà reliés de près » (158 d) : autour du milieu d'un bras droit, le corps fait à peine plus court que le passage ; entre les deux bras,
-  // le détour par le tronc vaut deux fois le passage dès qu'on s'en éloigne assez
+  // « déjà reliés de près » (158 d ; 164 f : une fois le passage, au lieu de deux) : autour du milieu d'un bras droit, le corps fait plus court que
+  // le passage ; entre les deux bras, tout détour par le tronc est plus long que le passage
   {
     const { monde: M, org } = petiteScene({}), i = (x, y) => y * M.L + x; poser(M, org, [...ligne(16, k => [10, 5 + k]), ...bras(5), ...bras(20)]); coeurEn(M, org, 10, 12);
     const zone = new Uint8Array(M.N); for (let x = 18; x <= 24; x++) for (let y = 2; y <= 8; y++) zone[i(x, y)] = 1;
-    const droit = passages(M, org, ligne(7, k => i(11 + k, 5)), ligne(6, k => i(25 + k, 5)), zone); assert.ok(droit.detour < 2 && droit.permis === null, JSON.stringify(droit));
+    const droit = passages(M, org, ligne(7, k => i(11 + k, 5)), ligne(6, k => i(25 + k, 5)), zone); assert.ok(droit.detour <= 1 && droit.permis === null, JSON.stringify(droit));
     const deux = passages(M, org, ligne(20, k => i(11 + k, 5)), ligne(20, k => i(11 + k, 20))); assert.deepEqual([deux.n, deux.permis], [14, 14], JSON.stringify(deux));
+    // (164 f) « n'est pas plus long » : au facteur juste, encore « de près » ; une auge de quatre cellules, 19 par le corps pour 15 de passage
+    const { monde: Q, org: o } = petiteScene({}), j = (x, y) => y * Q.L + x; poser(Q, o, [[10, 10], [11, 11], [12, 11], [13, 10]]); coeurEn(Q, o, 11, 11);
+    const juste = passages(Q, o, [j(10, 10)], [j(13, 10)]); assert.deepEqual([juste.n, juste.detour, juste.permis], [2, 1.27, 2], JSON.stringify(juste));
+    const egal = passages(Q, o, [j(10, 10)], [j(13, 10)], null, 19 / 15); assert.equal(egal.permis, null, JSON.stringify(egal));
   }
   const l = [4, 8, 12, 30, null].map(n => ({ longueurs: true, lieu: 'detour', nature: 'joindre', n, permis: n === 4 ? 9 : null })), [r] = resumerLongueurs(l);
   assert.deepEqual(r.permis, { cas: 1, mediane: 9, ouverts: 0.25, deuxTiers: null });
@@ -526,9 +530,9 @@ test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --longueurs — les pas
   assert.equal(lancer('relier-s1.mjs').code, 2);
 });
 
-test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --tenue — une boucle est fermée quand ses deux bouts se tiennent par le passage et par le reste du corps ; le résumé rend la part encore fermée, par variante et par seuil du refus « déjà reliés de près »', async () => {
-  const { boucleDe, ancienBras, resumerTenue, VARIANTES, TENUE } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
-  assert.deepEqual([TENUE, VARIANTES.length], [900, 5]);
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --tenue — une boucle est fermée quand ses deux bouts se tiennent par le passage et par le reste du corps ; le résumé rend la part encore fermée, celle des passages encore ouverts, que la règle juge (164 f), par variante et par seuil du refus « déjà reliés de près »', async () => {
+  const { boucleDe, ancienBras, resumerTenue, VARIANTES, TENUE, REGLE, FACTEUR_DETOUR } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
+  assert.deepEqual([TENUE, VARIANTES.length, REGLE, { ...VARIANTES[REGLE] }, FACTEUR_DETOUR], [900, 5, 2, {}, 1], 'la variante 2, à 1 fois : le jeu lui-même');
   const ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), tronc = ligne(16, k => [10, 5 + k]), bras = y => ligne(15, k => [11 + k, y]), passage = ligne(16, k => [25, 5 + k]);
   for (const [nom, cellules, attendu] of [['fermée', [...tronc, ...bras(5), ...bras(20), ...passage.slice(1, -1)], { passage: true, corps: true }],
     ['ouverte par le passage', [...tronc, ...bras(5), ...bras(20), ...passage.slice(1, 6)], { passage: false, corps: true }],
@@ -543,30 +547,42 @@ test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --tenue — une boucle 
   const R = resumerTenue([l(true), l(true), l(true), l(true), l(false), { ...l(false), issue: 'usee', mesuree: undefined }, l(false, { detourMin: 0 })]);
   const r = R.find(x => x.lieu === 'detour' && x.detourMin === undefined), s = R.find(x => x.lieu === 'detour' && x.detourMin === 0);
   assert.deepEqual([r.poses, r.jonctions, r.mesurees, r.fermees, r.part, r.vie, r.usees, r.tient], [6, 5, 5, 4, 0.8, TENUE, 1, true]);
-  assert.deepEqual([s.poses, s.fermees, s.part, s.tient], [1, 0, 0, false], 'un autre seuil, une autre ligne');
+  // (refondu, décision 164 f : « on juge le passage, pas la boucle » ; forme d'avant : `tient` sur les boucles, et cette ligne, l'ancien bras mort et le
+  // passage ouvert, valait [1, 0, 0, false])
+  assert.deepEqual([s.poses, s.fermees, s.part, s.passages, s.tient], [1, 0, 0, 1, true], 'un autre seuil, une autre ligne');
+  const passe = ouverts => resumerTenue(Array.from({ length: 10 }, (_, k) => l(true, { passage: k < ouverts })))[0]; assert.deepEqual([passe(8), passe(7)].map(x => [x.passages, x.tient]), [[0.8, true], [0.7, false]]);
   const e = lancer('relier-s1.mjs', '--tenue', '--lieux', 'contact', '--graines', '1-1', '--duree', '1500', '--detour', '0'); assert.equal(e.code, 0, e.erreur);
   const poses = e.lignes.filter(x => x.tenue); assert.ok(poses.length >= 1 && poses.every(x => x.lieu === 'contact' && x.detourMin === 0 && x.n >= 0 && ['relie', 'usee', 'tombe', 'leve', 'fin'].includes(x.issue)), JSON.stringify(e.lignes));
   assert.equal(e.lignes.find(x => x.resume && x.lieu === 'tous').poses, poses.length);
   for (const mauvais of [['--variante', '5'], ['--detour', '-1']]) assert.equal(lancer('relier-s1.mjs', '--tenue', ...mauvais).code, 2, mauvais.join(' '));
 });
 
-test('S1-2a2, contre-épreuve m1 : relier-s1.mjs, variantes 2 et 4 — l\'ordre que la sonde reprend à la jonction est un Relier pour le jeu aussi : une cellule du passage qui meurt attire de nouveau dès le tic suivant', async () => {
-  const { garderOrdre } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, oter, coeurEn } = await import('./aides/s1.mjs');
-  const { monde: M, org } = petiteScene({}), ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), i = (x, y) => y * M.L + x, passage = ligne(16, k => [25, 5 + k]);
-  poser(M, org, [...ligne(16, k => [10, 5 + k]), ...ligne(14, k => [11 + k, 5]), ...ligne(14, k => [11 + k, 20]), ...passage]); coeurEn(M, org, 10, 5);
-  garderOrdre(M, org, 1, passage.map(([x, y]) => i(x, y)), 0); assert.deepEqual([org.etat.intentions.length, org.etat.jetons.filter(j => j.etat === 1).length], [1, 1]);
-  oter(M, org, [[25, 12]]); M.etapes.find(e => e.nom === 'jetons').fonction(M);
-  assert.equal(org.attrait[i(25, 12)], org.P.porteeIntention);
+// (refondu, décision 164 f, tâche S1-2a3 : la règle garde elle-même l'ordre à la jonction ; forme d'avant : la sonde le reprenait, « garderOrdre(M, org,
+// 1, passage…) », et l'essai vérifiait que le jeu le comptait. Même chose à voir : la cellule morte d'un passage tenu attire dès le tic suivant)
+test('S1-2a2, contre-épreuve m1 : relier-s1.mjs, variantes 2 et 4 — l\'ordre tenu après la jonction est un Relier pour le jeu aussi : une cellule du passage qui meurt attire de nouveau dès le tic suivant ; variantes 0, 1 et 3 — la sonde le rend comme la règle nue le faisait : épingle ôtée, jeton libre sans verrou, les autres épingles gardées', async () => {
+  const { lacherOrdre, VARIANTES } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, oter, coeurEn } = await import('./aides/s1.mjs'), { soumettre } = await import('../src/logique/monde.js'), { verifierIntentions } = await import('../src/logique/intention.js');
+  assert.deepEqual(VARIANTES.map(v => v.nue === true), [true, true, false, true, false]);
+  const { monde: M, org } = petiteScene({ L: 90 }), ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), i = (x, y) => y * M.L + x, passage = ligne(16, k => [25, 5 + k]), jouer = nom => M.etapes.find(e => e.nom === nom).fonction(M);
+  poser(M, org, [...ligne(16, k => [10, 5 + k]), ...ligne(15, k => [11 + k, 5]), ...ligne(15, k => [11 + k, 20])]); coeurEn(M, org, 10, 5); for (let c = 0; c < M.N; c++) org.revele[c] = 1;
+  soumettre(M, { type: 'appeler', org: 1, ordre: 'relier', x: 25, y: 5, x2: 25, y2: 20 }); soumettre(M, { type: 'appeler', org: 1, x: 60, y: 12 }); jouer('commandes');
+  poser(M, org, passage.slice(1, -1)); M.tic = 9; verifierIntentions(M); M.tic = 10;
+  assert.deepEqual(org.etat.intentions.map(e => [e.n, e.type, e.tenu]), [[1, 7, 1], [2, 2, undefined]]);
+  oter(M, org, [[25, 12]]); jouer('jetons'); assert.equal(org.attrait[i(25, 12)], org.P.porteeIntention);
+  lacherOrdre(M, org, org.etat.intentions[0]);
+  assert.deepEqual([org.etat.intentions.map(e => e.n), org.etat.jetons.map(j => [j.etat, j.fin])], [[2], [[0, -1], [1, -1]]]); assert.notEqual(org.attrait[i(25, 12)], org.P.porteeIntention);
 });
 
-test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --utilite — au Détour, le temps où le flocon riche est coupé du cœur après un prélèvement, avec et sans Relier, graines appariées ; le jugement suit la règle écrite : un quart de moins, une dépense qui monte, aucune victoire perdue', async () => {
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --utilite — au Détour, le temps où le flocon riche est coupé du cœur après un prélèvement, avec et sans Relier, graines appariées ; le jugement suit la règle écrite : un quart de moins, une dépense qui monte, une victoire perdue au plus (164 f)', async () => {
   const { resumerUtilite, BRAS } = await import('../tools/sondes/relier-s1.mjs');
-  assert.deepEqual({ ...BRAS }, { sans: null, regle: 2, demi: 1.5, egal: 1, souple: 0 });
+  // (refondu, décision 164 f : la règle est à 1 fois le passage ; forme d'avant : « regle: 2, demi: 1.5, egal: 1 »)
+  assert.deepEqual({ ...BRAS }, { sans: null, regle: 1, demi: 1.5, double: 2, souple: 0 });
   const l = (graine, bras, coupe, depense, gagnee = true) => ({ utilite: true, graine, bras, variante: 0, parade: true, gagnee, coupe, depense, poses: bras === 'sans' ? 0 : 1, jonctions: bras === 'sans' ? 0 : 1 });
   const juger = (coupe, depense, gagnee) => resumerUtilite([1, 2, 3].flatMap(g => [l(g, 'sans', 400, 1000), l(g, 'regle', coupe, depense, gagnee)]))[0];
   const bon = juger(300, 1010); assert.deepEqual([bon.graines, bon.coupe, bon.baisse, bon.depense, bon.monte, bon.perdues, bon.tient], [3, [400, 300], 0.25, [1000, 1010], 3, [], true]);
   assert.equal(juger(301, 1010).tient, false, 'moins d\'un quart'); assert.equal(juger(300, 1000).tient, false, 'la dépense ne monte pas');
-  assert.deepEqual([juger(0, 2000, false).tient, juger(0, 2000, false).perdues], [false, [1, 2, 3]], 'une victoire perdue');
+  assert.deepEqual([juger(0, 2000, false).tient, juger(0, 2000, false).perdues], [false, [1, 2, 3]], 'trois victoires perdues');
+  // (164 f : une au plus ; aucune sous 158 d)
+  const perdre = n => resumerUtilite([1, 2, 3].flatMap(g => [l(g, 'sans', 400, 1000), l(g, 'regle', 0, 2000, g > n)]))[0]; assert.deepEqual([perdre(1).tient, perdre(2).tient], [true, false]);
   // (la première annonce du scalpel tombe au tic 1 799 : jusque-là, rien à relier ; à la graine 3, elle vise le bras du flocon riche)
   const e = lancer('relier-s1.mjs', '--utilite', '--bras', 'sans,souple', '--sans-parade', '--graines', '3-3', '--duree', '2000'); assert.equal(e.code, 0, e.erreur);
   const [a, b] = e.lignes.filter(x => x.utilite); assert.deepEqual([a.bras, a.poses, b.bras, b.parade], ['sans', 0, 'souple', false]);
