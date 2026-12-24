@@ -21,7 +21,7 @@ import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS 
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
-import { lignesFin, ligneStockFin } from './textes/fins.js';
+import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 
 /** (Lot V1) L'écart entre le bas du panneau Objectif et la Menace, à l'échelle 1 (ECART_U1 de hud.js). */
@@ -41,14 +41,16 @@ export function carteFinLieuModele(carte) {
   // (sprint S1, lot S1-1d, § 3.4) au Dédale, seul le premier cœur compte : « Plus de cœur » n'est vrai que si aucun autre ne bat
   // (`coeurs` : ceux de la dernière trame) ; avant, « Plus de cœur · Ton cœur de départ est mort » dans les deux cas
   const dedale = CAMPAGNE[carte.rang]?.lieu === 'dedale' && carte.cause === 'plusDeCoeur';
-  const titre = dedale && carte.coeurs > 0 ? ISSUES_ACTE_II.coeurDepartMort : ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
+  // (décision 159 b) à Premier contact, `carte.azur` (le suivi d'Azur) : dévoré par elle, le titre le dit
+  const azur = carte.azur ?? null, devore = azur !== null && azur.devore === true && carte.cause !== 'objectif' && CAMPAGNE[carte.rang]?.lieu === 'contact';
+  const titre = devore ? COEUR_DEVORE : dedale && carte.coeurs > 0 ? ISSUES_ACTE_II.coeurDepartMort : ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
   const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
   // (lot V1 du J3, décision 148 c) les lignes de fin du lieu (textes/fins.js) : une défaite dit sa cause en clair puis
   // ce qui aurait gagné, une victoire ce qui l'a donnée ; à Premier contact, le choix fait sur Azur (carte.choix,
   // choixAzur de vue-ecran.js, suivi de trame en trame ; lot U1e, décision 138 c) ; au Dédale et à Carmin, leurs lignes de
   // l'acte II (ligneIssue, décision 108 i). Forme d'avant : la ligne de l'acte II seule (ligneIssue), puis CHOIX_AZUR à
   // Premier contact quand un choix était lu ; aucune ligne de plus aux lieux de l'acte I.
-  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null)) lignes.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
+  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur)) lignes.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
   // (lot S1-1d, S1-06) à Carmin, le P stocké du dernier pouls (champ 49), la valeur du bandeau
   if (Number.isFinite(carte.stockP)) lignes.push(ligneStockFin(carte.stockP));
   // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil

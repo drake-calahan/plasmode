@@ -18,7 +18,7 @@ import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, combat, combatCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE,
 } from './textes/ressenti.js';
 
 /** Les durées, en tics : la croix d'une rupture, le trou devant un bras arrivé et le saut du cœur (3 pouls), l'onde d'une Poussée (1 pouls), l'épingle usée (0,5 s). */
@@ -96,6 +96,7 @@ export function creerRessenti() {
       else if (type === EVENEMENTS.coeurDeplace && a3 === CAUSES_DEPLACEMENT.morceau) saut(vue, a2 % W, (a2 - a2 % W) / W);
       else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = true;
       else if (type === EVENEMENTS.sortAnnonce && a2 === ACTES_SORT.devorer) sort(vue, a1, a3);
+      else if (type === EVENEMENTS.merciLeve && a2 === JOUEUR) leverSorts(vue);
     }
     if (delie && t - ticRupture > APPARIEMENT) {
       const i = lieuSeparation(vue);
@@ -131,6 +132,17 @@ export function creerRessenti() {
       modele.sorts.push({ org, souche: rivales.get(org)?.souche ?? soucheDe(vue, org), x, y, tEffet });
       return;
     }
+  }
+  // (décision 159 c) une rivale ne presse plus un cœur du joueur : sa merci tombe, et le sort qu'elle avait annoncé quitte le champ 24 ;
+  // l'alerte part au même tic, et le carnet le dit. Le sort d'une autre, encore annoncé, reste
+  function leverSorts(vue) {
+    const T = vue.intentionsAutres, L = modele.sorts, n = L.length;
+    for (let k = n - 1; k >= 0; k--) {
+      let tient = false;
+      for (let r = 0; r < IA_LIGNES && !tient; r++) tient = T[r * IA_LARGEUR] === L[k].org && T[r * IA_LARGEUR + 1] === GENRES_INTENTION.sort;
+      if (!tient) L.splice(k, 1);
+    }
+    if (L.length < n) annonces.push({ cle: 'sort.leve', texte: SORT_LEVE });
   }
   const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
