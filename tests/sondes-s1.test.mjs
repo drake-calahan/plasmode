@@ -351,6 +351,25 @@ test('fumée : tools/sondes/mutations-160.mjs (un ordre donné n\'est jamais per
   assert.equal(noeud(['tools/sondes/mutations-160.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
+test('fumée : tools/sondes/mutations-162.mjs (Azur dangereuse, plusieurs façons de la battre, décision 162) porte la conduite (A), le siège (S), la trame (T), l\'écran (E) et les joueurs d\'essai (J), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-162.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), 'S1', ...rangs('T', 4), ...rangs('E', 14), ...rangs('J', 7)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-162.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/promesses-rivales.mjs (décision 162 a et f) — chaque Morsure, Poussée ou coupe annoncée par une rivale est faite, refusée avec sa raison, tombée ou finie ; le résumé les compte par genre', async () => {
+  const { mesurerPromesses, resumer } = await import('../tools/sondes/promesses-rivales.mjs');
+  const l = mesurerPromesses(1, { joueur: 'inerte', duree: 300 });
+  assert.deepEqual([l.graine, l.joueur, l.lieu, l.issue.tic <= 300], [1, 'inerte', 'contact', true]); assert.ok(Array.isArray(l.annonces));
+  const faux = [{ joueur: 'naif', issue: { etat: 'gagne' }, annonces: [{ genre: 'coupe', sort: 'faite' }, { genre: 'coupe', sort: 'hors territoire' }, { genre: 'morsure', sort: 'faite' }] }, { joueur: 'naif', issue: { etat: 'perdu' }, annonces: [{ genre: 'coupe', sort: 'faite' }] }];
+  assert.deepEqual(resumer('naif', [...faux, l]), { resume: true, joueur: 'naif', parties: 2, gagnees: 1, coupe: { faite: 2, 'hors territoire': 1 }, morsure: { faite: 1 } });
+  assert.throws(() => mesurerPromesses(1, { joueur: 'triche' }), /joueur/);
+});
+
 test('fumée : tools/banc/epingles-s1f.mjs (lot S1-1f, 154 d) vise un flocon et deux places du sol libres de mur à Premier contact, aux trois tailles, au repos, en attente et posées', async () => {
   const { TAILLES, INSTANTS, cibles } = await import('../tools/banc/epingles-s1f.mjs'), { mondeDe, creerPartie } = await import('../src/jeu/partie.js');
   assert.deepEqual([TAILLES.map(t => [...t]), [...INSTANTS]], [[[1400, 966], [823, 707], [369, 905]], ['repos', 'attente', 'poses']]);
