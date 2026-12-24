@@ -415,7 +415,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -540,7 +540,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; ruban.texte = e.ruban.genre === 'tenir' ? TEXTE_TENIR : e.ruban.genre === 'lame' ? TEXTE_COUPE : ETIQUETTES.appel; }
   sortie.fleche = fleche; sortie.ruban = ruban;
   // (S1-2c1, décision 161) les ordres qu'on vise, qui attendent ou qui sont posés ; au glisser, la bulle est l'étiquette du ruban (161 j)
-  sortie.ordres = ordresDans(sortie, vue, e, camera, mesurer, echelle);
+  sortie.ordres = ordresDans(sortie, vue, e, camera, mesurer, echelle, eviterBulle);
   if (ruban !== null && e.visee && (e.ruban.genre === 'appel' || e.ruban.genre === 'tenir')) ruban.texte = e.visee.mot;
   // (J2, § 5.7) en portrait, les étiquettes ne s'écrivent qu'à partir du palier × 3
   sortie.etiquettes = e.lentille === 1 && !etroit(camera) ? etiquettesDans(vue, camera, mesurer, t) : null;
@@ -554,7 +554,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);   // (S1-1d) le portrait de l'acte I aussi
     if (sortie.menaces !== undefined) { tronquer(sortie.menaces, 0); sortie.nFortes = 0; }
   }
-  if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera);   // (161 i)
+  if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera, eviterBulle);   // (161 i)
   return sortie;
 }
 
@@ -1285,7 +1285,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, eviterBulle: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -1416,7 +1416,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE;
     const s = scene(vue, etat, camera, optionsScene);
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
     // (lot V1, joueur neuf, m3) les étiquettes « tombe » se cachent sous les étiquettes de la scène, et la scène les porte

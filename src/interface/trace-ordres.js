@@ -12,7 +12,7 @@ import { tronquer } from './garde.js';
 import { VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_SERVIE, OR_LARGEUR } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON } from './selection.js';
 
-/** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran. */
+/** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
 const ECART_BULLE = 52, BORD_BULLE = 6, HAUTEUR_BULLE = 24;
 /** La croix : demi-bras, trou du milieu. */
 const BRAS_CROIX = 17, TROU_CROIX = 5;
@@ -26,7 +26,7 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, jalons: [], chemins: [], disque: null, trait: null, croix: null, bulle: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [],
+      o: { echelle: 1, jalons: [], chemins: [], disque: null, trait: null, croix: null, bulle: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
       disque: { x: 0.5, y: 0.5, r: 0.5 }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
     };
@@ -57,23 +57,60 @@ function poserChemin(t, camera, W, cellules, genre) {
   tronquer(c.xs, n); tronquer(c.ys, n);
 }
 
-// la plaque d'un mot au-dessus du point `t.p`, dessous près du haut, dans l'écran
+// La part (px²) de la bulle de milieu (x, y) que les panneaux `t.eviter` couvrent.
+function couverte(t, x, y, l, h) {
+  const Q = t.eviter;
+  let aire = 0;
+  for (let k = 0; k < Q.length; k++) {
+    const q = Q[k], lx = Math.min(x + l / 2, q.x + q.l) - Math.max(x - l / 2, q.x), ly = Math.min(y + h / 2, q.y + q.h) - Math.max(y - h / 2, q.y);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  return Math.ceil(aire) | 0;
+}
+// Le milieu le plus proche de x, entre `min` et `max`, où la bulle à la hauteur y sort des panneaux qui la couvrent ; x sans lui.
+function ecarter(t, x, y, l, h, min, max) {
+  const Q = t.eviter;
+  let mieux = x, aire = couverte(t, x, y, l, h), loin = 0;
+  for (let k = 0; k < Q.length && aire > 0; k++) for (let c = 0; c < 2; c++) {
+    const q = Q[k], b = (c === 0 ? Math.floor(q.x - BORD_BULLE - l / 2) : Math.ceil(q.x + q.l + BORD_BULLE + l / 2)) | 0;
+    if (b < min || b > max) continue;
+    const a = couverte(t, b, y, l, h), e = Math.abs(b - x) | 0;
+    if (a < aire || (a === aire && mieux !== x && e < loin)) { mieux = b; aire = a; loin = e; }
+  }
+  return mieux;
+}
+// La plaque d'un mot au droit du point `t.p`, dans l'écran et hors des panneaux (un mot dessous ne se lit pas) : au-dessus, dessous près du
+// haut ; couverte, elle glisse de côté, le point restant à son droit ; sinon elle passe de l'autre côté ; sinon la place la moins couverte.
 function poserBulle(B, t, texte, refus, camera, mesurer) {
-  const e = t.o.echelle, p = t.p, h = Math.round(HAUTEUR_BULLE * e), l = mesurer(texte) + Math.round(12 * e), m = BORD_BULLE, haut = p.y - ECART_BULLE * e, y = haut - h / 2 < m ? p.y + ECART_BULLE * e : haut;
+  const e = t.o.echelle, p = t.p, h = Math.round(HAUTEUR_BULLE * e) | 0, l = Math.ceil(mesurer(texte) + 12 * e) | 0, m = BORD_BULLE, H = camera.hauteurEcran, L = camera.largeurEcran;
+  const px = Math.round(p.x) | 0, py = Math.round(p.y) | 0, pas = Math.round(ECART_BULLE * e) | 0, bas = Math.ceil(h / 2 + m) | 0, haut = Math.floor(H - h / 2 - m) | 0;
+  const g = Math.ceil(l / 2 + m) | 0, dr = Math.max(g, Math.floor(L - l / 2 - m)) | 0, x0 = Math.min(Math.max(px, g), dr) | 0;
+  const min = Math.max(g, Math.floor(px - l / 2 - m)) | 0, max = Math.min(dr, Math.ceil(px + l / 2 + m)) | 0, dessus = py - pas >= bas;
   B.l = l; B.h = h; B.texte = texte; B.refus = refus;
-  B.x = Math.round(Math.min(Math.max(p.x, l / 2 + m), camera.largeurEcran - l / 2 - m)) | 0; B.y = Math.round(Math.min(Math.max(y, h / 2 + m), camera.hauteurEcran - h / 2 - m)) | 0;
+  let aire = -1;
+  for (let k = 0; k < 2 && aire !== 0; k++) {
+    let y = (dessus ? py - pas : py + pas) | 0;
+    if (k === 1) { y = 2 * py - y | 0; if (y < bas || y > haut) break; }
+    y = Math.min(Math.max(y, bas), haut) | 0;
+    const x = ecarter(t, x0, y, l, h, min, max), a = couverte(t, x, y, l, h);
+    if (aire < 0 || a < aire) { aire = a; B.x = x; B.y = y; }
+  }
 }
 
 const coupent = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
 /**
  * (161 i) La bulle de visée de `o` (ordresDans) ne couvre pas l'étiquette `E` de l'objectif, posée après elle : elle passe de l'autre côté du
- * point visé, s'il y a la place. À appeler une fois les étiquettes placées.
+ * point visé, s'il y a la place, hors des panneaux `eviter`. À appeler une fois les étiquettes placées.
  */
-export function cederBulle(o, E, camera) {
+export function cederBulle(o, E, camera, eviter = JALONS_VIDES) {
   const B = o.bulle;
   if (B === null || E.cachee || !coupent(B, E)) return;
   const y = B.y, yp = o.yVise; B.y = Math.round(2 * yp - y) | 0;
-  if (B.y - B.h / 2 < BORD_BULLE || B.y + B.h / 2 > camera.hauteurEcran - BORD_BULLE || coupent(B, E)) B.y = y;
+  if (B.y - B.h / 2 < BORD_BULLE || B.y + B.h / 2 > camera.hauteurEcran - BORD_BULLE || coupent(B, E) || sousPanneau(B, eviter)) B.y = y;
+}
+function sousPanneau(B, Q) {
+  for (let k = 0; k < Q.length; k++) { const q = Q[k]; if (Math.abs(2 * (B.x - q.x) - q.l) < B.l + q.l && Math.abs(2 * (B.y - q.y) - q.h) < B.h + q.h) return true; }
+  return false;
 }
 
 /**
@@ -81,10 +118,11 @@ export function cederBulle(o, E, camera) {
  * genre, xs, ys }], disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
- * chemin : 'esquisse', 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert encore). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran. Repris de `sortie`.
+ * chemin : 'esquisse', 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert encore). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
+ * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. Repris de `sortie`.
  */
-export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1) {
-  const t = travail(sortie), o = t.o; o.echelle = echelle;
+export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
+  const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
   const p = t.p, v = etat.visee ?? null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
   t.nJalons = 0; t.nChemins = 0;
   // les Routes posées : le chemin du corps au dernier jalon par ceux qui restent
