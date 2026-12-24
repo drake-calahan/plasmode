@@ -166,10 +166,24 @@ export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly, { boite
     e = b.ctl.etat();
   }
   const voulue = { ...cible, t: typeof cible.t === 'number' ? cible.t : undefined };
-  ouvre = !!e.feuille && memeCible(e.feuille, voulue);
-  atteint = ouvre || (!!e.feuille && (e.feuille.puces ?? []).some(q => memeCible(q, voulue))) || (!!candidats && candidats.some(q => memeCible(q, voulue)));
-  const commande = b.lances[0] ?? b.soumis[0];
+  const nommee = !!e.feuille && (e.feuille.puces ?? []).some(q => memeCible(q, voulue)), commande = b.lances[0] ?? b.soumis[0];
+  // refondu (décision 163 a : une rivale se vise là où on la voit, et ne cède qu'à une épingle, un cœur, un flocon libre ou une cellule à
+  // toi plus proche du doigt). Sa peau passe donc devant ses structures : le toucher juste sur l'une d'elles ouvre la feuille de la
+  // rivale, où elle a sa puce. Et le bruit qui met le doigt plus près de ton corps que d'elle vise ton corps : la feuille d'une de tes
+  // structures garde la puce de la rivale (atteint, comme avant) ; sans structure là, ton corps répond (l'Appel au sol, ou son mot).
+  // Ancienne forme : ouvre = !!e.feuille && memeCible(e.feuille, voulue);
+  //   atteint = ouvre || nommee || (!!candidats && candidats.some(q => memeCible(q, voulue)));
+  ouvre = !!e.feuille && (memeCible(e.feuille, voulue) || (cible.genre === 'structureAutre' && e.feuille.genre === 'rivale' && e.feuille.org === cible.org && nommee));
+  const toi = cible.genre === 'rivale' && !e.feuille && !candidats && plusPresDeToi(vue, camera, p.x + bx, p.y + by, cible.org) && (commande?.type === 'appeler' || e.message?.cle === 'corps');
+  atteint = ouvre || nommee || toi || (!!candidats && candidats.some(q => memeCible(q, voulue)));
   return { ouvre, atteint, loupe, type: commande ? commande.type : e.feuille ? 'feuille' : 'rien' };
+}
+
+// (décision 163 a) le point (sx, sy) de l'écran est-il plus près d'une de tes cellules que de toutes celles de la rivale `org` ?
+function plusPresDeToi(vue, camera, sx, sy, org) {
+  const w = versMonde(camera, sx, sy), d = [Infinity, Infinity];
+  for (let i = 0; i < vue.N; i++) { const k = vue.proprio[i] === 1 ? 0 : vue.proprio[i] === org ? 1 : -1; if (k >= 0) d[k] = Math.min(d[k], Math.hypot(i % vue.W + 0.5 - w.x, Math.floor(i / vue.W) + 0.5 - w.y)); }
+  return d[0] < d[1];
 }
 
 // la normale au squelette d'une structure fabriquée, à sa puce : perpendiculaire au pas vers la cellule voisine de

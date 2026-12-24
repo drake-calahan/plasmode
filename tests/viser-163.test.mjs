@@ -122,6 +122,18 @@ test('163 (a) : une épingle, ton cœur et une cellule à toi plus proche passen
   assert.deepEqual([r.g.ruban, effet(r.g), effet(r.t)], ['appel', 'appel', 'appel']);
 });
 
+test('163 (a) : au front, ton corps est plus près du doigt et l\'une de tes structures est à l\'aimant : sa feuille s\'ouvre et garde la puce d\'Azur, un toucher de plus la vise', () => {
+  // vu par J2-55 (parties du Scripté, graine 2, tic 1582, portrait) : la puce avait disparu avec la cible, Azur à 1,8 cellule du doigt
+  const structures = [{ numero: 7, t: 'tronc', cellules: segment(57, 52, 62, 52) }], etrangers = segment(50, 50, 74, 50).map(([x, y]) => [x, y, 2]);
+  for (const [genre, echelle] of [['doigt', 6.5], ['doigt', 9.5]]) {
+    const b = doigt(monde({ structures, etrangers }), { genre, camera: { cx: 60, cy: 52, echelle, palier: 1 } }), p = b.ecran(59, 51.4), t = b.toucher(p), f = t.etat.feuille;
+    assert.ok(b.proche(p, 1).d < b.proche(p, 2).d && b.proche(p, 2).d < 14 / echelle + 0.5, 'le doigt : plus près de toi, elle à l\'aimant');
+    assert.equal(f?.genre, 'structure', `${genre} × ${echelle} : ${effet(t)}`);
+    const k = f.puces.findIndex(q => q.genre === 'rivale'); assert.ok(k > 0, `${genre} × ${echelle}, les puces : ${f.puces.map(q => q.genre).join(', ')}`);
+    assert.equal(t.ctl.bouton('puce', k), true); assert.deepEqual([t.ctl.etat().feuille.genre, t.ctl.etat().feuille.org], ['rivale', 2]);
+  }
+});
+
 test('163 (a) : la feuille d\'Azur ouverte à côté d\'elle garde [Appel ici] vers le point touché ; un toucher sur sa peau par-dessus une feuille ouverte ne pose pas d\'Appel', () => {
   const b = doigt(monde()), p = b.ecran(76, 42), t = b.toucher(p);
   assert.equal(effet(t), 'azur');
