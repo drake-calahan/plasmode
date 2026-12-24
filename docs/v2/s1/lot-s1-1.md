@@ -5,11 +5,12 @@ reprend chaque critère S1-01 à S1-16 avec la valeur du code livré, mesurée �
 partagés, `nice -n 19`). Aucune mesure de coût, aucun run de CI.
 
 **En bref.** Quand le joueur donne un ordre, l'écran répond à l'image suivante ; quand il subit un coup, l'écran dit où et
-pourquoi. Le corps ne va plus que là où le joueur l'envoie. Premier contact se gagne par le siège, et l'écran l'explique.
+pourquoi. Le corps ne pousse que vers les Appels du joueur. **Son cœur, lui, peut encore bouger sans ordre** : quand il a faim à
+Premier contact, et quand son corps se rompt (§ 6). Premier contact se gagne par le siège, et l'écran l'explique.
 
 - **Tenus : S1-01 à S1-09, S1-11 à S1-13**, et S1-10 avec le joueur automatique d'aujourd'hui.
 - **Non tenu : S1-15** (la riposte d'Azur ne joue jamais). Reportée en T2, comme S1-16 (a) et (c).
-- **Pas encore mesuré : S1-14**, le joueur neuf. C'est la seule preuve qui dira si le ressenti est bon. **Personne n'a encore joué.**
+- **S1-14, le joueur neuf : renvoyé** (`neuf-s1-1.md`), neuf défauts. Ils sont corrigés au § 6 ; un second joueur neuf doit rejouer.
 
 ## 1. Les tâches
 
@@ -21,6 +22,8 @@ pourquoi. Le corps ne va plus que là où le joueur l'envoie. Premier contact se
 | S1-1d | l'écran du ressenti : retours, coups subis, fenêtre, P unique, mots | tenue après corrections | `lot-s1-1d.md` |
 | S1-1f | le corps n'obéit qu'au joueur (décision 154) ; l'Appel en épingle ; la Morsure s'use | tenue après corrections ; S1-10 au Détour non atteint | `lot-s1-1f.md` |
 | S1-1e | politiques qui lisent le trait de service ; deux défauts d'écran corrigés ; banc et clôture | tenue ; contre-épreuve à venir | `lot-s1-1e.md` |
+
+Les § 1 à 5 datent de S1-1e, avant le joueur neuf ; le § 6 donne les valeurs d'aujourd'hui.
 
 Contre-épreuves : `contre-s1-1a.md`, `-1a-b`, `-1b`, `-1c`, `-1d`, `-1d-b`, `-1f`, `-1f-b`.
 
@@ -76,3 +79,115 @@ Quinze captures dans `docs/v2/s1/captures/t1/`, 1400 × 966, vrais dessins, déc
 à dire avec elles : la riposte de `tenu-01` est forcée par le banc, aucun lieu livré ne l'a.
 
 Le joueur neuf répond aussi aux deux questions de la décision 154 (k) ; un « oui » renvoie le lot.
+
+## 6. Corrections après contre-épreuve
+
+Le joueur neuf a renvoyé le lot (`neuf-s1-1.md`, D1 à D9) ; la décision 155 tranche chaque défaut. Pour chacun, la reproduction a été
+rejouée, l'essai commis seul après avoir été vu échouer, puis le code. Tout est sous charge ; aucun run de CI ; aucun seuil recalé.
+
+### 6.1 Ce que le joueur voit de changé
+
+| | Avant | Maintenant | Preuve (essai ; code) |
+|---|---|---|---|
+| D1 | une feuille ouverte avalait l'Appel, sans un mot | l'ordre ferme la feuille **et** part ; un toucher dans le vide ferme seulement ; la pioche, la Lame et la lecture disent ce qu'elles retiennent | `tests/ordres-155` ; a74abd9, d65250a |
+| D2 | le cœur affamé partait seul | **en place à l'Éveil, au Détour et à La lampe** ; la feuille dit « Le sucre n'arrive pas jusqu'à ton cœur » et le remède. À Premier contact il marche encore, annoncé : cause, délai, destination (§ 6.2) | `tests/coeur-155` ; cbc93f6, cf1a9fc, 552137c, 753e1e2 |
+| D3 | [Poussée] offerte sur une Morsure, puis refusée | une décision offerte passe ; sinon elle est grisée et dit pourquoi | `tests/offres-155` ; 7c8e3aa, 630dd0b |
+| D4 | bandeau d'Azur et jusqu'à 6 étiquettes sur le combat | une étiquette par combat ; le bandeau s'écarte (§ 6.3) | `tests/etiquettes-155` ; 91d22ee, 2ca65f5 |
+| D5 | une épingle « atteinte » s'effaçait, le trou restait | la cause : une part déliée comptait pour le corps. Elle ne compte plus, l'épingle tient jusqu'à la couture ; un trou restant se dit, « il reste un trou de 3 cellules » | `tests/arrivee-155` ; 45befc0, a6c87b5, 85a6b78, 1eac49c |
+| D6 | la Lame ouvrait un aperçu, puis « hors du territoire » | refusée au tracé, avec le remède : « trace près de ton corps, ou pose d'abord une Morsure sur elle » | `tests/lame-155` ; edfb76f, 0f3dfcf |
+| D7 | relâcher dans le cercle « Azur » posait un Appel | c'est une Morsure sur sa cellule visible la plus proche | `tests/cercle-azur-155` ; 87510da, aa65e81 |
+| D8 | « Trois coups de scalpel » après le premier | « Un coup de scalpel », compté dans la trame | `tests/fin-detour-155` ; 26f5974, 4c37605 |
+| D9 | 90 s d'attente sans rien dire | « Reste relié : 1:30 », un décompte et une barre qui avance ; « Relie-le : 1:00 » si le flocon est perdu | les mêmes |
+| 155 (h) | « capillaire trop fin », sans suite | « Pose un Appel dessus : ton corps le recoud. » | `tests/ressenti-s1` ; f3a8272, ae831ed |
+
+Le relevé des causes nommées par le joueur neuf, **17 sur 24 (71 %)**, reste publié tel quel : il est sous le seuil de 80 %.
+
+Trois défauts de plus, trouvés par l'essai général de D3 et corrigés avec lui : [Trancher] offerte sans veine sous la puce ;
+[Rétracter] refusée dès que deux structures portent le même numéro ; [Tenir] offerte sur le sol.
+
+**Une faute de cette passe, corrigée.** Le code de D3 (630dd0b) employait dans `principal.js` un nom qui n'existe pas : la page restait
+noire, dans tous les lieux, et toute la suite passait, car aucun essai n'ouvre ce fichier. Je l'ai vu en ouvrant la vraie page. La branche
+`j3` est restée cassée de 630dd0b à ae831ed. L'essai `tests/noms-libres-155` cherche maintenant ce défaut dans chaque fichier de
+la page (c013d75, vu échouer ; edc9156).
+
+**La suite complète a trouvé une seconde faute, corrigée.** La Lame mesurait ta portée à vol d'oiseau : derrière le mur de la brèche
+d'Azur, elle ouvrait encore un aperçu que la commande refusait (graine 7 de Premier contact, 3 coupes sur 5). Elle contourne maintenant les
+murs comme la commande (950a22c, vu échouer sur 12 tracés de 293 ; 7c55e0b). Deux essais d'I7 cachaient ce défaut : ils comptaient
+« jouée » une coupe refusée ensuite ; à a74abd9, les quatre de la graine 7 l'étaient. Refondus, ils exigent zéro refus (5159e1c).
+
+### 6.2 La mesure de D2
+
+Graines 1 à 10 ; « marche » : la règle d'avant ; « place » : le cœur ne marche que sur ordre. Règle de la décision : aucune victoire du Scripté
+perdue, durée médiane allongée de 15 % au plus.
+
+| Lieu | Joueur | Victoires, marche → place | Durée médiane, tics | Surplus (S) | dont encaissé (S) | Morts du cœur | Verdict |
+|---|---|---|---|---|---|---|---|
+| Éveil | Scripté | 10 → 10 | 1 350 → 1 320 | 2 694 → 2 734 | 79 → 82 | 0 → 0 | **en place** |
+| | écran | 10 → 10 | 1 230 → 1 200 | 2 397 → 2 458 | 75 → 76 | 0 → 0 | |
+| Le détour | Scripté | 10 → 10 | 6 290 → 6 290 | 4 050 → 3 959 | 293 → 466 | 0 → 0 | **en place** |
+| | écran | 10 → **9** | 6 290 → 6 290 | 3 943 → 4 033 | 920 → 961 | 0 → 0 | |
+| Premier contact | Scripté | 10 → **9** (graine 3) | 3 240 → 3 180 | 3 154 → 3 241 | 150 → 151 | 0 → 0 | **garde la marche** |
+| | écran | 10 → 9 (graine 3) | 3 120 → 3 120 | 3 094 → 3 152 | 184 → 150 | 0 → 0 | |
+| La lampe | Scripté | 10 → 10 | 4 510 → 4 470 | 3 696 → 3 715 | 208 → 107 | 0 → 0 | **en place** |
+| | écran | 10 → 10 | 4 520 → 4 590 | 3 722 → 3 564 | 206 → 117 | 0 → **1** (graine 7) | |
+
+Commande : `node tools/sondes/coeur-fixe-s1.mjs` ; relevé `releves/155-coeur-fixe.jsonl`, refait après D5 et, à Premier contact, après la Lame. La règle ne regarde que le Scripté :
+la partie d'écran perdue au Détour (graine 6), la mort du cœur et l'encaissé qui baisse à La lampe ne l'arrêtent pas, ils sont dits ici.
+
+### 6.3 La mesure de D4
+
+Premier contact, une image par seconde. « Couvert » : images où le bandeau d'Azur cache la chose.
+
+| | Images | Épingle | Flocon | Combat | Étiquettes à la fois, au plus |
+|---|---|---|---|---|---|
+| Scripté, graines 1 à 4, avant | 1 569 | 530 | 319 | 188 | 4 |
+| Le joueur neuf rejoué, graine 11, avant | 600 | non relevé | 153 | 29 | 6 |
+| Les cinq, après | 2 169 | **0** | **0** | **0** | **2**, 1 dans l'anneau de mur |
+
+Le bandeau reste montré à chaque image. Commande : `node tools/sondes/etiquettes-155.mjs`. Vu aussi sur la vraie page :
+`captures/155/contact-2-tic-2300-combat.jpg` et `detour-2-tic-5800-reste-relie.jpg`.
+
+### 6.4 Les critères rejoués
+
+La règle du corps a changé (D2, D5) ; les critères qu'elle touche ont été rejoués, avec les commandes du § 2.
+
+| Critère | À S1-1e | Aujourd'hui | Verdict |
+|---|---|---|---|
+| S1-01, S1-02 | 53 gestes, 0 muet, 0 sans effet | 52 gestes, 0 muet, 0 sans effet ; un de moins : [Confirmer] n'existe plus sans trésor | tenus |
+| S1-03, S1-06, S1-07 | 0 coup sans cause, une seule grandeur de P, 0 mot du code | les mêmes | tenus |
+| S1-05 | 0 manquement sur 153 | 0 sur 153, 1 945 boutons | tenu |
+| S1-08 | 29 tics ; 10 sur 10 | 29 tics ; 10 sur 10 | tenu |
+| S1-10, à l'écran (≤ 5 %) | Éveil 0 ; Détour 3,56 ; Contact 0 ; Lampe 0,09 ; Dédale 0 | 0 ; **4,13** ; 0 ; **1,05** ; 0 | tenu, plus juste au Détour |
+| S1-11 | naïf 8, écran 9, inerte 0 | naïf 8, écran **10**, inerte 0 ; naïf avec Tenir 7 | tenu |
+| S1-12, J1-01, J1-02, J2-38, J2-39 | Scripté 10 sur 10 aux cinq lieux, inerte 0 | les mêmes | tenu |
+
+Relevés : `releves/155-*`. J2-38, 10 sur 10, relivre les quatre lieux (`livraisons-acte1.json`). S1-14 attend le second joueur neuf ; S1-15 et S1-16 (a), (c) restent en T2.
+
+### 6.5 Essais refondus, mutations, suite
+
+- **Refondus, forme d'avant citée dans chacun** : l'étiquette « affamé 2/3 » (ressenti-s1) ; le tracé de Lame sur un pont lointain, juste
+  s'il est refusé (touchers-j2) ; la graine de la fumée de ruptures-s1c ; la marche datée, jouée sans `coeurFixe` (pouls-s1) ; « d'abord »,
+  lu sur le corps relié (aides/s1.mjs) ; la phrase du scalpel (carnet-acte1) ; [Poussée] sans trésor au banc des gestes ; les coupes de l'automate (automate-ecran-lieux-j2) ;
+  la grandeur « coups » (textes-j2). Aucun essai sauté ni ôté.
+- **Mutations** : `tools/sondes/mutations-155.mjs`, 33 sur 33 prises. Trois survivaient d'abord (la règle du cœur pour une rivale,
+  [Trancher] sans veine, un mot sur un flocon) : chacune a maintenant son essai (42bb9b1). D6c et D6d (les murs) sont
+  venues avec 7c55e0b.
+- **Suite complète**, seule sur la machine, à c7a4ddb : 3 014 essais, 3 008 passent, 6 échouent en 49 minutes. Ce sont les six de la dette :
+  coupe de tronc contournée ; vraie boucle ; exploration clairsemée ; les deux famines du tiers lointain ; le trésor à deux nutriments (base
+  prise à 05807ab). Une première passe avait trouvé quatre échecs de plus, tous nés de ces corrections : les deux essais d'I7 (§ 6.1), la
+  grandeur « coups », la relivraison des lieux. `npm run verifier` : code 0.
+
+### 6.6 Ce qui reste, à trancher par le directeur
+
+1. **Premier contact : le cœur y marche encore** quand il a faim (155 i : jugé à part, annoncé). Proposition : garder ainsi, et donner l'ordre
+   « déplacer le cœur » en T2.
+2. **Le cœur peut encore sauter sans ordre après une rupture**, dans tous les lieux : coupé de son corps, il rejoint le plus gros morceau. Vu à Premier
+   contact, campagne 4, tic 2 639, de (22, 57) à (73, 57). La décision ne parle que de la faim. **Au sens de 155 (i), c'est une partie qui bouge
+   sans ordre** : le second joueur neuf peut renvoyer le lot pour cela. Proposition : le trancher avant lui, au moins par une annonce.
+3. **La lampe** : l'encaissé baisse de moitié et un cœur meurt une fois (écran, graine 7), sans défaite. Proposition : le regarder avec S1-10 en T2.
+4. **La Lame, une Morsure déjà posée** : l'écran ne connaît pas le couloir qu'elle ouvre ; l'aperçu s'ouvre, puis dit le refus. Proposition : porter le
+   couloir dans la trame en T2.
+5. **Deux cœurs, un seul mot** : au Détour, une part rompue reçoit un second cœur. « Le sucre n'arrive pas à ton cœur » parle alors de lui pendant que
+   le panneau dit « Cœur repu » du premier (Scripté, graine 2, tic 6 200) ; rien ne dit lequel. Non corrigé ; proposition : nommer le second en T2.
+6. **T2 (155 j)** : relier deux bras ; déplacer le cœur à l'acte I ; les temps morts de l'Éveil (73 à 76 %) et de la fin du Détour ; « en attente »
+   plus de 70 s avec trois jetons.
