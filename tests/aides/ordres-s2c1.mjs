@@ -11,7 +11,7 @@ import { trameEveil, segment, goutte } from './eveil-trame.mjs';
 const TRONC = { numero: 7, t: 'tronc', cellules: segment(55, 52, 64, 52) };
 const DELTA = { numero: 9, t: 'delta', cellules: [[64, 50], [65, 50], [66, 51], [66, 52], [66, 53], [65, 54], [64, 54]] };
 export const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(64, 50, 66, 50), ...segment(64, 54, 66, 54), [66, 51], [66, 53]];
-const AZUR = [...segment(72, 70, 84, 70)].map(([x, y]) => [x, y, 2]);
+export const AZUR = [...segment(72, 70, 84, 70)].map(([x, y]) => [x, y, 2]);
 export const COEUR = { x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] };
 /** Toutes les notions d'ordre, comme à La lampe. */
 export const TOUT = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'route', 'deplacerCoeur']);
