@@ -12,7 +12,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { observer } from '../src/interface/observer.js';
-import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, EVENEMENTS, COMMANDES, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
 import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from '../src/interface/automates/politiques-ecran.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
@@ -118,6 +118,19 @@ test('I7 (90 d) : agreger36 rend, par lieu et profil, la part de victoires, la r
   } finally { rmSync(dossier, { recursive: true, force: true }); }
 });
 
+// (refondu, décision 163 a) Une partie de Premier contact et ses coupes arrêtées au cœur. Une coupe qui atteint le cœur d'une rivale a lieu en
+// deçà de lui et l'événement de refus le dit quand même (coupe.js, raison « cœur ») : la seule exception que l'essai 155 (d) admette. Elle est
+// comptée à part, et seulement si la rivale a perdu des cellules à ce tic. Forme d'avant : r.refus lu tel quel, « autres » compris.
+function partieAuCoeur(graine, donnees) {
+  let coeur = 0, avant = 0;
+  const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', donnees), voir: vue => {
+    let n = 0; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === 2) n++;
+    for (let l = 0; l < EV_LIGNES; l++) { const b = l * EV_LARGEUR, E = vue.evenements; if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.couper && E[b + 2] === RAISONS.coeur && n < avant) coeur++; }
+    avant = n;
+  } });
+  return { ...r, coeur, refus: { ...r.refus, autres: r.refus.autres - coeur } };
+}
+
 test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manqué, et tranchent depuis le bout de la rivale (Premier contact, graines 3 et 7)', () => {
   // graine 3 : la coupe de la brèche d'Azur, Lame armée, tracée depuis le bout qui est à Azur (la coupe frappe la première
   // cellule vivante du tracé) ; graine 7 : deux épingles sous le doigt (la loupe, puis la puce de la feuille)
@@ -130,10 +143,10 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
     // confirmée, même refusée ensuite : à a74abd9 les quatre coupes « jouées » de la graine 7 étaient toutes refusées par la règle
     // (hors du territoire), et une sur deux à la graine 3. L'égalité reste stricte pour tout autre ordre ; une coupe comptée jouée
     // est maintenant acceptée par la règle (aucun refus, de rien) ; une coupe manquée a été tracée trois fois.
-    const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', 'libre') });
+    const r = partieAuCoeur(graine, 'libre');
     const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
     // (refondu, décision 163 a) Un flocon dont la cellule sous le doigt est libre passe avant Azur : à la graine 3, un toucher bruité qui
-    // ouvrait sa feuille au tic 1 260 pose un Appel, la partie prend un autre cours, et au tic 2 699 un Appel visé contre un mur y tombe trois
+    // ouvrait sa feuille au tic 1 260 pose un Appel, la partie prend un autre cours, et au tic 2 939 un Appel visé contre un mur y tombe trois
     // fois. Forme d'avant : « assert.deepEqual(jouees, decidees) » et « r.manques === cd - cj », aux deux graines. L'égalité reste stricte à
     // la graine 7 ; à la graine 3, un seul Appel peut manquer, essayé trois fois, et l'écran a dit « mur » à chacune.
     const appels = r.manquees.filter(m => m.type !== 'couper');
@@ -141,6 +154,7 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
     for (const m of appels) assert.deepEqual([m.type, m.mots], ['appeler', ['mur', 'mur', 'mur']], `graine ${graine} : ${JSON.stringify(m)}`);
     assert.deepEqual({ ...jouees, appeler: jouees.appeler + appels.length }, decidees, `graine ${graine}`);
     assert.deepEqual(r.refus, { notion: 0, autres: 0 }, `graine ${graine} : un ordre compté joué est refusé par la règle`);
+    assert.ok(r.coeur <= (graine === 3 ? 1 : 0), `graine ${graine} : ${r.coeur} coupes arrêtées au cœur`);
     const manquees = r.coupes.filter(c => !c.jouee);
     assert.equal(r.manques - appels.length, cd - cj, `graine ${graine}`); assert.equal(r.manques - appels.length, manquees.length, `graine ${graine}`);
     assert.ok(manquees.every(c => c.traces === 3), `graine ${graine} : ${JSON.stringify(manquees)}`);
@@ -158,7 +172,7 @@ test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la ci
   // joué en plus, garde le bout de départ, et une coupe n'y manque qu'après trois tracés. Forme d'avant : « partieEcranJ2('contact',
   // graine) », une passe par graine)
   for (const donnees of ['libre', 'lieu']) for (const graine of [3, 7]) {
-    const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', donnees) });
+    const r = partieAuCoeur(graine, donnees);   // (refondu, décision 163 a ; ancienne forme : partieEcranJ2, une coupe arrêtée au cœur comptée refusée)
     assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);
     for (const c of r.coupes) {
       const [x0, y0, x1, y1] = c.segment;
