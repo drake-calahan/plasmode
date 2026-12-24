@@ -39,6 +39,12 @@ test('156 a : ni la faim, ni un ordre, ni un refuge (d\'une cellule à sa voisin
   const azur = { etrangers: [[80, 20, 2], [81, 20, 2]] };
   const { r, lignes } = jouer({ ...AVANT, ...azur }, { ...APRES, ...azur, coeurs: AVANT.coeurs, evenements: deplace('morceau', 20 * W + 80) });
   assert.deepEqual([r.modele.sauts, lignes[1]], [[], []]);
+  // le même, au tic où le cœur du joueur fait un pas de faim : ce pas n'est pas un saut
+  const pas = jouer({ ...AVANT, ...azur }, { ...APRES, ...azur, coeurs: [{ x: 23, y: 57 }], evenements: deplace('morceau', 20 * W + 80) });
+  assert.deepEqual([pas.r.modele.sauts, pas.lignes[1]], [[], []]);
+  // la première trame d'une partie reprise : on ne sait pas d'où il vient, rien ne se dit
+  const reprise = jouer({ ...APRES, evenements: deplace('morceau') });
+  assert.deepEqual([reprise.r.modele.sauts, reprise.lignes[0]], [[], []]);
 });
 
 test('156 a : deux cœurs, un seul saute : le trait part de celui qui n\'est plus à sa place', () => {
@@ -71,5 +77,5 @@ test('156 a : à l\'écran, un trait fléché de l\'ancienne place à la neuve, 
   const pas = [], ctx = new Proxy({}, { get: (o, k) => o[k] ?? ((...a) => { pas.push([k, ...a]); }), set: (o, k, v) => { o[k] = v; return true; } });
   tracerRessenti(ctx, s, 1);
   const arrive = pas.filter(q => q[0] === 'lineTo' && q[1] === s.sauts[0].x1 && q[2] === s.sauts[0].y1);
-  assert.ok(arrive.length >= 2, `le trait et sa flèche : ${arrive.length}`);
+  assert.equal(arrive.length, 6, 'le trait et les deux ailes de sa flèche, en noir puis en couleur');
 });
