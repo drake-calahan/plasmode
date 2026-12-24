@@ -11,8 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const CT = 'src/interface/controle.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js';
-const ordres = ['tests/ordres-155.test.mjs'], lame = ['tests/ordres-155.test.mjs', 'tests/textes-157.test.mjs'], feuille = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'], attente = ['tests/ecran-s1f.test.mjs'];
+const CT = 'src/interface/controle.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js';
+const ordres = ['tests/ordres-155.test.mjs'], lame = ['tests/ordres-155.test.mjs', 'tests/textes-157.test.mjs'], feuille = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'], attente = ['tests/ecran-s1f.test.mjs'], bande = ['tests/ecran-j2.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['J1', 'une Poussée en route ne prend aucun jeton au compte de l\'écran (forme d\'avant)', CT, " || c.type === 'pousser' || (c.type", " || (c.type", ordres],
@@ -36,6 +36,8 @@ const MUTATIONS = [
   ['P3', 'tout jeton verrouillé se lit comme un Appel qui se pose', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_FIN] === fin', attente],
   ['P4', 'un Appel qui attend ailleurs prend le décompte du premier jeton', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_X] >= 0', attente],
   ['G1', 'la barre de Premier contact suit encore l\'avancement de la logique', HU, 'p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;', '', attente],
+  ['B1', '[Confirmer] est centré avec son texte (forme d\'avant)', EJ, 'align-items:center;justify-content:flex-end;background', 'align-items:center;justify-content:center;background', bande],
+  ['B2', 'le texte de l\'aperçu ne prend que sa largeur', EJ, 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line', 'min-width:0;text-align:right;white-space:pre-line', bande],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
