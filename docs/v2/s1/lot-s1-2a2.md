@@ -274,6 +274,7 @@ Elle se lit dans la CI de GitHub (« Vérification »), pas ici.
 | 01445336 (la base) | 51576221128 | 3 161 | 6 | 0 |
 | bf757f86 (premier rendu) | 51609661587 | 3 193 | 8 | **2, nés de cette tâche** |
 | 74a3cdfe (code corrigé) | 51622577011 | 3 193 | 6 | **0** |
+| d008d275 (outils, fumées, relevés, documents) | 51630675295 | 3 195 | 6 | **0** |
 
 Les six de la dette : coupe de tronc contournée, vraie boucle, exploration clairsemée, les deux famines du tiers lointain, trésor à deux nutriments (05807ab).
 
