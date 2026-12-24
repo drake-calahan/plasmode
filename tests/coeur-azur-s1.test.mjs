@@ -1,5 +1,5 @@
 // Décision 162 (e), (f) et (g) du J3 (cahier, § 0.44) : à Premier contact, l'écran dit où en est le cœur d'Azur, comment finissent ses
-// annonces, et pourquoi attendre échoue. Thomas (21/12) : « contre azure la victoire ne se declanche pas ou alors les conditions ne sont
+// annonces, et pourquoi attendre échoue. Le joueur (21/12) : « contre azure la victoire ne se declanche pas ou alors les conditions ne sont
 // pas clair » ; le coordinateur (24/12) : le joueur doit comprendre pourquoi attendre ne marche plus.
 // Mutations qui doivent faire échouer un essai : l'anneau laissé au milieu de son corps, ou posé sur un cœur pas encore vu ; la condition
 // sans le moyen (« 6 s de suite ») ; la faim lue du reste et non du champ ; le compte tu pendant qu'on presse son cœur ; « vient manger

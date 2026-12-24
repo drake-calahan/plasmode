@@ -11,6 +11,7 @@ import { LEXIQUE } from './lexique.js';
 import { duree } from './eveil.js';
 import { nomStructure, PAGE_JOUR_1 } from './eveil.js';
 import { TYPES_STRUCTURE } from '../lecteur-trame.js';
+import { paradeAnnonce } from './parades.js';
 
 const gele = o => Object.freeze(o);
 
@@ -303,10 +304,11 @@ export function feuilleStructureAutre({ souche = 2, t = 0, c = 0, longueur = 0, 
     pourquoi: [`Elle relie ${gisements} gisement${gisements > 1 ? 's' : ''} ; la couper délierait ${cellules} cellule${cellules > 1 ? 's' : ''}`],
   };
 }
-export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1 } = {}) {
+/** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger. Avant, « Pourquoi » suivi de rien. */
+export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false } = {}) {
   return {
     vu: [`${nomAction(genre)} ${deSouche(nomSouche(souche))} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
-    pourquoi: [],
+    pourquoi: [...paradeAnnonce(genre, libres, faim)],
   };
 }
 /** La feuille Traiter (§ 5.4) : le décompte de la merci, cellules et trésor, Humeur ; le prix réel de chaque acte. */

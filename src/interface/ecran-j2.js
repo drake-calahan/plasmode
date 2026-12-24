@@ -18,6 +18,7 @@ export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
 import { creerMots } from './etiquettes.js';
+import { HAUT_ANNONCE } from './annonces.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
@@ -398,7 +399,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
       // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
       if (e.pastille) { ctx.strokeStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
-      if (e.texte) etiquette(e.texte, e.x, e.y - 18, COULEURS.texte, 'intention', e);
+      if (e.texte) etiquette(e.texte, e.x, e.y - HAUT_ANNONCE, COULEURS.texte, 'intention', e);
     }
     for (const q of C.poussees) etiquette(q.texte, q.x, q.y, COULEURS.texte, 'poussee', q);
     ctx.setLineDash(PLEIN);

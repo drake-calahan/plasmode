@@ -51,7 +51,7 @@ import {
   JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
 import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
-import { APARTES, CONSEILS, LIGNES_PAGE } from './textes/eveil.js';
+import { APARTES, CONSEILS, LIGNES_PAGE, aFaim } from './textes/eveil.js';
 import {
   GENRES, GENRES_ANNONCE, GENRES_INTENTION, TYPES_STRUCTURE, ST_NUMERO, ST_TYPE, ST_ETAT, ST_LARGEUR, ST_LIGNES, TB_APERCU_CRAN, sursisDe,
 } from './lecteur-trame.js';
@@ -60,7 +60,7 @@ import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM } from './lecteur-trame.js';
+import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM, CO_X, CO_TRESOR, BI_SURPLUS } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -407,8 +407,10 @@ export const ANCRAGES_ACTE_I = Object.freeze({
  */
 export function grandeursTrame(vue) {
   const T = vue.tableauBord, e2 = T[TB_APERCU_CRAN + 1] - T[TB_APERCU_CRAN];
-  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue), coups: coupsPasses(vue) };
+  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue), coups: coupsPasses(vue), faim: coeurAFaim(vue) };
 }
+// (décision 164 d) `faim` : 1 si le cœur de départ a faim aux nombres que l'écran montre (aFaim, 163 k), 0 sinon ; null sans cœur
+const coeurAFaim = vue => (vue.coeurs === undefined || vue.coeurs[CO_X] === VIDE ? null : aFaim(vue.coeurs[CO_TRESOR], vue.bilan[BI_SURPLUS]) ? 1 : 0);
 function coupsPasses(vue) { const k = vue.objectif !== undefined ? vue.objectif[OB_ETAPE] | 0 : -1; return k >= 1 ? k : null; }
 // (Lot U1b, U1-6) La grandeur `scalpel` : le temps (tics) qui reste au premier prélèvement annoncé et pas encore fini du
 // champ 26, lu par resteMenace comme le panneau Menace et la toile (une seule heure à l'écran) ; null sans annonce. La

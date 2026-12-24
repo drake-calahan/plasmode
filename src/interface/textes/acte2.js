@@ -266,7 +266,8 @@ const ligne = (id, voix, texte) => gele({ id, lieu: id.split('.')[0], voix, text
  */
 export const LIGNES_ACTE_II = gele([
   ligne('dedale.debut', 'conseil', 'Seul ton cœur de départ compte : mène-le hors du dernier cercle de murs. Touche-le, puis [Déplacer le cœur].'),
-  ligne('dedale.faim', 'conseil', 'Ton cœur affamé avance seul, d\'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur].'),
+  // (décision 164 d) « affamé » seulement quand il a faim (163 k ; `faim`, lue dans la trame) ; avant, « Ton cœur affamé avance seul… » toujours
+  ligne('dedale.faim', 'conseil', g => `Ton cœur${g.faim === 0 ? '' : ' affamé'} avance seul, d'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur].`),
   ligne('dedale.marche', 'aparte', 'Son cœur se met en route. Il suit ses propres fils.'),
   ligne('dedale.culDeSac.aparte', 'aparte', "Le couloir s'arrête sur le grain. Il ne mène nulle part."),
   ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),
