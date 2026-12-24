@@ -13,7 +13,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RC = 'src/interface/rencontres.js', TX = 'src/interface/textes/ordres.js';
 const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', TO = 'src/interface/trace-ordres.js', PR = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', SE = 'src/interface/selection.js', OF = 'src/interface/offre.js';
-const table = ['tests/ordres-s2c1.test.mjs'], ecran = ['tests/barre-s2c1.test.mjs'], posee = ['tests/route-ecran-s2c1.test.mjs'], bulle = ['tests/rencontres-u1.test.mjs'], corr = ['tests/corrections-s2c1.test.mjs'], viser = ['tests/barre-163.test.mjs'], alloc = ['tests/ecran-allocations.test.mjs'];
+const table = ['tests/ordres-s2c1.test.mjs'], ecran = ['tests/barre-s2c1.test.mjs'], posee = ['tests/route-ecran-s2c1.test.mjs'], bulle = ['tests/rencontres-u1.test.mjs'], corr = ['tests/corrections-s2c1.test.mjs'], viser = ['tests/barre-163.test.mjs'], AU = 'src/interface/automates/ecran.js', epaisse = ['--test-name-pattern=164 \\(a\\)', 'tests/robot-ecran-j2.test.mjs'], partie = ['--test-name-pattern=sous les règles de S1', 'tests/automate-ecran-lieux-j2.test.mjs'], alloc = ['tests/ecran-allocations.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : les cases et leurs visées
@@ -140,6 +140,10 @@ const MUTATIONS = [
   ['V13', 'le mot « Azur » prend la croix', CT, 'if (a === null || genre === \'croix\') return false;', 'if (a === null) return false;', viser],
   ['V14', 'la question se perd au toucher d\'un mot', CT, 'questionGardee = q; toucherEtiquette(x, y, w); return;', 'toucherEtiquette(x, y, w); return;', viser],
   ['V15', 'un « d\'abord » promis à une cible neuve se perd s\'il est seul', CT, 'refusDabord(v, n) !== JAMAIS && porteuse() !== n', 'refusDabord(v, n) === 0 && porteuse() !== n', viser],
+  // l'automate à l'écran, 164 (a) : Azur à merci en lambeaux
+  ['V16', '[Traiter] vise la première cellule d\'Azur, son lambeau', AU, '(i - (i % C.W)) / C.W, true);', '(i - (i % C.W)) / C.W);', partie],
+  ['V17', 'la plus mince passe pour la plus épaisse', AU, 'if (n > nm) { nm = n; m = j * C.W + i; }', 'if (m < 0 || n < nm) { nm = n; m = j * C.W + i; }', epaisse],
+  ['V18', 'la Morsure quitte la cellule de sa décision', AU, 'export function auCoeurDe(C, org, x, y, mince = false) {', 'export function auCoeurDe(C, org, x, y, mince = true) {', epaisse],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

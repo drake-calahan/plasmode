@@ -19,7 +19,7 @@ test('fumée : tools/sondes/mutations-s2c1.mjs (barre d\'ordres, décision 161) 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
   assert.deepEqual(l.map(m => m.id), [...suite('A', 6), ...suite('O', 9), ...suite('R', 8), ...suite('C', 3), ...suite('Q', 3), ...suite('D', 7), ...suite('W', 8), ...suite('T', 3), ...suite('E', 10), ...suite('B', 2), ...suite('P', 2),
-    ...suite('F', 12), ...suite('G', 10), ...suite('H', 2), ...[2, 4, 7, 9, 11, 12, 13].map(k => `X${k}`), ...suite('V', 15)]);   // X : les numéros de contre-s1-2c1.md, m2 ; V : la barre sous la décision 163 (tâche S1-2c1b ; ancienne forme : sans elles)
+    ...suite('F', 12), ...suite('G', 10), ...suite('H', 2), ...[2, 4, 7, 9, 11, 12, 13].map(k => `X${k}`), ...suite('V', 18)]);   // X : les numéros de contre-s1-2c1.md, m2 ; V : la barre sous la décision 163 (tâche S1-2c1b ; ancienne forme : sans elles)
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2c1.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
