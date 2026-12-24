@@ -35,7 +35,8 @@ function pas({ monde, a, b }, t, F) {
   monde.tic = t;
   a.livre.fill(0); b.livre.fill(0);
   for (let y = 5; y <= 9; y++) b.livre[ix(10, y)] = F;
-  for (let k = 0; k < a.n; k++) monde.travail.sK[0][a.liste[k]] = 0;
+  // (le tissu du corps pressé est remis à 3 : sans cela, son front meurt au neuvième pas et la pression quitte le cœur)
+  for (let k = 0; k < a.n; k++) { monde.travail.sK[0][a.liste[k]] = 0; monde.m[a.liste[k]] = 3; }
   const garde = { ...REGLAGE_CONTACT };
   Object.assign(REGLAGE_CONTACT, { r0: CONTACT.r0, kC: CONTACT.kC, mordant: 1, paroiPerte: 0 });
   try { etapeContacts(monde); } finally { Object.assign(REGLAGE_CONTACT, garde); }
