@@ -24,7 +24,7 @@ import { mondeDe } from '../src/jeu/partie.js';
 
 const LAMBEAU = -1;
 /** Azur (son cœur en (30, 20), et un lambeau de 3 × 3 en (40, 20)) et le joueur (son cœur en (6, 20), et un corps délié en (12, 20)) ; tout est vu. */
-function scene({ conduite = 1, voisin = false } = {}) {
+function scene({ conduite = 1, voisin = null, bras = false } = {}) {
   const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
   installerRegles(monde, { structures: false });
   monde.etat.acte = 1;
@@ -32,7 +32,8 @@ function scene({ conduite = 1, voisin = false } = {}) {
   azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
   const bloc = (o, x0, y0, n) => { const l = []; for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) { naitre(monde, o, y * L + x, 1); l.push(y * L + x); } return l; };
   const s = { monde, azurRelie: bloc(azur, 28, 18, 5), lambeau: bloc(azur, 40, 19, 3), relie: bloc(joueur, 4, 18, 5), delie: bloc(joueur, 12, 19, 3) };
-  if (voisin) bloc(joueur, 40, 23, 3);   // un corps du joueur, une ligne de sol sous le lambeau
+  if (voisin !== null) bloc(joueur, 40, voisin, 3);   // un corps du joueur, collé au lambeau (une ligne de sol entre eux)
+  if (bras) for (let x = 33; x < 39; x++) naitre(monde, azur, 20 * L + x, 1);   // un bras d'Azur que son cœur tient, une cellule de sol à gauche du lambeau
   placerCoeur(monde, azur, 20 * L + 30); placerCoeur(monde, joueur, 20 * L + 6);
   installerLieu(monde, { nom: 'contact', fin: 7200, objectif: { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } } });
   if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
@@ -86,14 +87,17 @@ test('163 (i), peau : le lambeau s\'éteint jusqu\'à son bord — la matière d
   assert.ok(Math.min(...autour(12, 19, 3), ...autour(4, 18, 5)) >= 0.74, 'les corps du joueur et leurs bords');
 });
 
-test('163 (i), peau : un corps vivant collé au lambeau garde son bord vif', () => {
-  // au contact, le joueur et le lambeau ne laissent souvent qu'une cellule de sol entre eux : elle prend sa souche du premier voisin trouvé, et
-  // la forme d'abord écrite éteignait avec le lambeau le bord du corps du joueur
-  const s = scene({ voisin: true }), v = lire(s.monde), W = v.W, peau = new Peau({ W, H: v.H, cell: 8, agents: 1024, finesse: 1 });
-  peau.tic(creerAdaptateur(W, v.H).remplir(v), true);
-  const B = (x, y) => peau.corps[4 * (y * W + x) + 2];
-  for (let x = 39; x <= 43; x++) assert.equal(B(x, 22), 255, `le sol entre les deux, en ${x}, 22`);
-  for (let x = 39; x <= 43; x++) assert.equal(B(x, 18), 0, `l'autre bord du lambeau, en ${x}, 18`);
+test('163 (i), peau : au contact, s\'éteint le sol peint de la souche du lambeau ; le bord d\'un corps vivant collé reste vif', () => {
+  // Au front, le joueur et le lambeau ne laissent souvent qu'une cellule de sol entre eux, peinte de la souche du premier voisin trouvé (forme, R).
+  // (décision 163 i ; forme d'abord écrite, aadc5049 : « un corps vivant collé au lambeau garde son bord vif », tout sol touchant une cellule
+  // nourrie restait vif ; vu dans la vraie page, graine 13, à 2:50 : un liseré bleu vif au front, peint de la souche d'Azur et nourri par le joueur)
+  const peindre = o => { const s = scene(o), v = lire(s.monde), W = v.W, p = new Peau({ W, H: v.H, cell: 8, agents: 1024, finesse: 1 }); p.tic(creerAdaptateur(W, v.H).remplir(v), true); return (x, y) => [p.forme[4 * (y * W + x)], p.corps[4 * (y * W + x) + 2]]; };
+  const dessous = peindre({ voisin: 23 }), dessus = peindre({ voisin: 15 }), bras = peindre({ bras: true });
+  for (let x = 40; x <= 42; x++) {
+    assert.deepEqual(dessous(x, 22), [2, 0], `entre les deux, peint d'Azur, en ${x}, 22`); assert.deepEqual(dessous(x, 26), [1, 255], `l'autre bord du joueur, en ${x}, 26`);
+    assert.deepEqual(dessus(x, 18), [1, 255], `entre les deux, peint du joueur, en ${x}, 18`); assert.deepEqual(dessus(x, 22), [2, 0], `l'autre bord du lambeau, en ${x}, 22`);
+  }
+  assert.deepEqual([bras(39, 20), bras(43, 20)], [[2, 255], [2, 0]], 'entre le bras vivant d\'Azur et son lambeau : le bord du bras');
 });
 
 test('163 (i) : l\'anneau « Azur » se pose sur le corps que son cœur tient, pas sur le lambeau éteint ; quand on ne voit d\'elle que le lambeau, sur lui, comme avant', () => {
