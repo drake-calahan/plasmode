@@ -19,8 +19,9 @@ const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 100, SEUIL_CO
 export const POUR_GAGNER = gele({
   eveil: `tiens ${FLOCONS_EVEIL} flocons à la fois, hors le premier.`,
   detour: `garde le flocon riche relié ; s'il est coupé, relie-le en ${DELAI_DETOUR}.`,
-  // (lot S1-1b, décision 153 a : le moyen, et l'autre voie ; avant, « mets son cœur à ta merci, puis choisis. »)
-  contact: 'prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.',
+  // (décision 162 g : les façons de faire, et non la seule condition ; avant, lot S1-1b, décision 153 a : « prive Azur de flocons,
+  // 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules. »)
+  contact: 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.',
   lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',
   dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
   carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4 sur 4.`,
@@ -65,17 +66,55 @@ export const pourGagner = lieu => (POUR_GAGNER[lieu] ? `Pour gagner : ${POUR_GAG
 /** La cause d'une défaite en clair, ou null. */
 export const raisonFin = (lieu, cause) => RAISONS_FIN[lieu]?.[cause] ?? ligneIssue(lieu, cause) ?? RAISONS_FIN.commun[cause] ?? null;
 
+/** (Décision 159 b) Azur a dévoré le joueur : le titre de la carte, à la place de « Plus de cellule » ou « Plus de cœur ». */
+export const COEUR_DEVORE = 'Cœur dévoré';
+/** (Décision 162 g) Azur n'a jamais manqué : `bits`, un par flocon qui a nourri son cœur (champ 51) ; 0 sans le champ. */
+function repas(bits) {
+  let n = 0;
+  for (let b = bits; b !== 0; b &= b - 1) n++;
+  return n === 0 ? 'Azur a toujours gardé un flocon.' : `Azur a mangé jusqu'au bout${n === 1 ? ', sur un seul flocon.' : ` : ${n} flocons de suite.`}`;
+}
+const secondes = n => `${n} s`;   // (un pas de merci par seconde : contact.js, un pas tous les 10 tics)
+/**
+ * (Décision 159 b) La vraie cause d'une défaite à Premier contact, d'après le suivi d'Azur, ou null (sans suivi, ou rien à en dire :
+ * la ligne de RAISONS_FIN). Avant, « Ton organisme n'a plus de cellule. » disait qu'on avait perdu, pas qu'Azur avait dévoré le cœur,
+ * et « Azur n'a été ni épargnée ni dévorée. » ne disait pas jusqu'où on était allé.
+ */
+export function causeContact(cause, azur) {
+  if (azur === null || !(azur.pas > 0)) return null;
+  if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') {
+    return azur.devore ? `Azur a pressé ton cœur ${secondes(azur.pas)} de suite, puis l'a dévoré, et ton corps avec. À la Lame, tranche ce qui le presse.` : null;
+  }
+  if (cause !== 'finDatee') return null;
+  if (azur.merci === 'coeurMort') return 'Azur a été à ta merci, mais son cœur est mort avant ton choix.';
+  if (azur.merci !== null) return 'Azur a été à ta merci, mais tu n\'as pas choisi à temps.';
+  if (azur.serie === 0) return repas(azur.flocons ?? 0);
+  const fin = `${secondes(azur.serie)} : il en faut ${azur.pas} de suite.`;
+  return azur.siege ? `Azur n'a été privée de flocons que ${fin}` : `Tu as pressé le cœur d'Azur ${fin}`;
+}
+
+/**
+ * (Décision 160 j) La victoire à Premier contact dit la voie de la merci (le suivi d'Azur), puis le choix : « Azur est restée 6 s sans
+ * flocon : à ta merci, tu l'as épargnée. » ; null sans suivi, sans compte mené au bout ou sans choix (la ligne de CHOIX_AZUR).
+ */
+const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as dévorée.' });
+function voieContact(choix, azur) {
+  if (azur === null || !(azur.pas > 0) || azur.serie < azur.pas || CHOIX_FAIT[choix] === undefined) return null;
+  return `${azur.siege ? `Azur est restée ${secondes(azur.pas)} sans flocon` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
+}
+
 /** Ce qui a donné la victoire, ou null. */
-export const victoireLieu = (lieu, choix = null) => (lieu === 'contact' && CHOIX_AZUR[choix]) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
+export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'contact' && (voieContact(choix, azur) ?? CHOIX_AZUR[choix])) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
 
 /**
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
+ * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact).
  */
-export function lignesFin(lieu, cause, choix = null) {
+export function lignesFin(lieu, cause, choix = null, azur = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
-  if (cause === 'objectif') { const v = victoireLieu(lieu, choix); return v ? [v] : []; }
-  const lignes = [], r = raisonFin(lieu, cause), g = pourGagner(lieu);
+  if (cause === 'objectif') { const v = victoireLieu(lieu, choix, azur); return v ? [v] : []; }
+  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
   if (g !== null) lignes.push(g);
   return lignes;

@@ -25,7 +25,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // § 2.9, le siège sans brèche
   ['B1', 'la condition de brèche remise', TR, 'monde.etatJ2.brecheC === 1 || (monde.etat.lieu', 'monde.etatJ2.brecheC === 1 || (false && monde.etat.lieu', siege('2.9')],
-  ['B2', 'le siège compte sans lire assiegee', TR, '=== soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;', '=== soucheVisee(monde)) presse = 1;', siege('2.9')],
+  ['B2', 'le siège compte sans lire assiegee', TR, '=== soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;', '=== soucheVisee(monde)) presse = 1;', siege('2.9')],
   ['B3', 'le siège vaut pour toute attaquante', TR, 'siegeOuvert(monde) && O[o].joueur && ', 'siegeOuvert(monde) && ', siege('2.9')],
   ['B4', 'l\'estimateur de l\'expert garde la brèche', 'src/logique/lieux/objectifs.js', '(C === 1 || siegeSansBreche(ob))', '(C === 1)', siege('2.9')],
   // § 2.10, la riposte (donnée riposte10, non posée à Premier contact)

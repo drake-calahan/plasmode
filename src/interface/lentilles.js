@@ -11,18 +11,18 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
+import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
 import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
-  TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
+  TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, COEUR_SANS_SUCRE, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, epingleDans, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, epingleDans, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, vientManger, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
@@ -364,13 +364,13 @@ export const rayonAnneauAzur = e => Math.round(15 * (Number.isFinite(e) && e > 1
 // du côté du centre. La direction suffit (décision 138 b).
 const MARGE_REPERE = 34;
 // (S1-1d, § 3.3 point 5) l'Humeur d'Azur envers le joueur (champ 23), sur son étiquette quand elle n'est pas nulle
-const TEXTE_AZUR_HUMEUR = memoire(h => etiquetteAzur(h));
+const TEXTE_AZUR_HUMEUR = memoire(h => etiquetteAzur(h)), TEXTE_COEUR_AZUR = memoire(h => etiquetteCoeurAzur(h));
 function humeurAzur(vue) {
   const S = vue.souches;
   for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_SOUCHE] === SOUCHE_AZUR_TOILE) return S[r * SO_LARGEUR + SO_HUMEUR] | 0;
   return 0;
 }
-const SOUCHE_AZUR_TOILE = 2;
+const SOUCHE_AZUR_TOILE = 2, VIENT_MANGER = vientManger(SOUCHE_AZUR_TOILE);
 function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
   const i = celluleAzur(vue);
   let repere = false;
@@ -387,8 +387,10 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
   a.x = p.x; a.y = p.y; a.r = repere ? Math.round(rayonAnneauAzur(echelle) * 1.6) : rayonAnneauAzur(echelle);
   a.repere = repere; a.bord = false; a.angle = 0;
   const E = a.etiquette;
-  a.texte = repere ? ETIQUETTE_AZUR : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
-  E.l = Math.round(mesurer(a.texte) * e + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
+  // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
+  a.texte = repere ? ETIQUETTE_AZUR : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
+  // (`mesurer` rend déjà la largeur à la police de l'écran, comme pour l'objectif ; 1,08 : le gras)
+  E.l = Math.round(mesurer(a.texte) * 1.08 + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
   const L = camera.largeurEcran, H = camera.hauteurEcran, m = MARGE_REPERE * e;
   if (repere && L > 0 && H > 0 && (a.x < m || a.x > L - m || a.y < m || a.y > H - m)) {
     // au bord : la droite du centre de l'écran vers le départ, coupée au rectangle de l'écran moins la marge
@@ -921,7 +923,8 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.x = p.x; o.y = p.y;
     // (lot I4, § 2.3) le Troc proposé porte la pastille « Troc » et le décompte de sa fenêtre ; le raid son décompte
     o.pastille = o.genre === 'trocPropose';
-    o.texte = l.decompte < 0 ? null : o.pastille ? pastilleTroc(l.decompte) : o.genre === 'raid' ? epingleRaid(l.decompte) : epingleDans(l.genre, soucheDe(vue, l.org), l.decompte);
+    // (décision 162 e) l'Appel d'Azur affamée sur un flocon est un rendez-vous : elle y vient manger
+    o.texte = l.decompte < 0 ? (l.genre === GENRES_INTENTION.appelGisement && vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && soucheDe(vue, l.org) === SOUCHE_AZUR_TOILE ? VIENT_MANGER : null) : o.pastille ? pastilleTroc(l.decompte) : o.genre === 'raid' ? epingleRaid(l.decompte) : epingleDans(l.genre, soucheDe(vue, l.org), l.decompte);
   }
   tronquer(rivales, n);
   // les Poussées, sur leur épingle

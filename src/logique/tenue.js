@@ -15,6 +15,9 @@ export const TENU_MIN = 8;
 export function preparerTenue(monde) {
   const T = monde.travail;
   if (!T.lieuVu || T.lieuVu.length !== monde.N) { T.lieuVu = new Int32Array(monde.N); T.lieuFile = new Int32Array(monde.N); T.lieuGen = new Int32Array(1); }
+  // (décision 162 : le tableau de compte des épingles naît ici, au chargement ; né à la première épingle Prendre d'une rivale,
+  // il allouait dans l'étape des objectifs, au tic 1 090 de Premier contact)
+  compteEpingles(monde);
 }
 
 /**

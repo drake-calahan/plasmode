@@ -85,20 +85,24 @@ function comparer(lignes, W, H, titres) {
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45 ou 46 (acte II), pas ${n}`); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46 || n === 47, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45, 46 ou 47 (acte II), pas ${n}`); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46 || n === 47 || n === 48, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45, 46 ou 47 (acte II), 48 (S1), pas ${n}`); »
-  assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46 || n === 47 || n === 48 || n === 50, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45, 46 ou 47 (acte II), 48 ou 50 (S1), pas ${n}`);
+  // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46 || n === 47 || n === 48 || n === 50, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45, 46 ou 47 (acte II), 48 ou 50 (S1), pas ${n}`); »
+  assert.ok(n === 19 || n === 35 || n === 38 || n === 45 || n === 46 || n === 47 || n === 48 || n === 50 || n === 51, `le tableau a 19 champs (J1), 35 (J2), 38 (acte II, partie 1), 45, 46 ou 47 (acte II), 48, 50 ou 51 (S1), pas ${n}`);
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.champs.length, 46); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.champs.length, 47); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.length, 48); »
-  assert.equal(d.champs.length, 50);
+  // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(d.champs.length, 50); »
+  assert.equal(d.champs.length, 51);
   let fin = 0;
   for (let k = 0; k < n; k++) {
     const l = lignes[k], c = d.champs[k], nom = `champ ${k + 1} (${l.champ}), maille ${W} × ${H}`;
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(l.numero, k + 1, `${nom} : numéro`); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(l.numero, k < 47 ? k + 1 : 50, `${nom} : numéro`); »
-    assert.equal(l.numero, k < 47 ? k + 1 : [50, 48, 49][k - 47], `${nom} : numéro`);
+    // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(l.numero, k < 47 ? k + 1 : [50, 48, 49][k - 47], `${nom} : numéro`); »
+    assert.equal(l.numero, k < 47 ? k + 1 : [50, 48, 49, 51][k - 47], `${nom} : numéro`);
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(c.numero, k + 1, `${nom} : numéro`); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(c.numero, k < 47 ? k + 1 : 50, `${nom} : numéro`); »
-    assert.equal(c.numero, k < 47 ? k + 1 : [50, 48, 49][k - 47], `${nom} : numéro`);
+    // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(c.numero, k < 47 ? k + 1 : [50, 48, 49][k - 47], `${nom} : numéro`); »
+    assert.equal(c.numero, k < 47 ? k + 1 : [50, 48, 49, 51][k - 47], `${nom} : numéro`);
     if (titres) assert.equal(c.titre, l.champ, `${nom} : titre`);
     assert.equal(c.decalage, l.decalage[0] + l.decalage[1] * N, `${nom} : décalage`);
     assert.equal(c.longueur, l.taille[0] + l.taille[1] * N, `${nom} : taille`);
@@ -130,7 +134,9 @@ function comparer(lignes, W, H, titres) {
   else if (n === 47) assert.equal(fin, 17448 + 78 * N, `maille ${W} × ${H} : les 47 champs finissent à 78·N + 17 448, où commence le champ 50`);
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 50`); »
   else if (n === 48) assert.equal(fin, 17856 + 78 * N, `maille ${W} × ${H} : le champ 50 finit à 78·N + 17 856, où commence le champ 48`);
-  else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 49`);
+  // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 49`); »
+  else if (n === 50) assert.equal(fin, 18080 + 78 * N, `maille ${W} × ${H} : le champ 49 finit à 78·N + 18 080, où commence le champ 51`);
+  else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 51`);
 }
 
 const MAILLES = [[2, 2], [4, 6], [104, 104], [120, 90], [118, 118], [2, 1000], [1000, 2]];
@@ -160,7 +166,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
     // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17432, `maille ${W} × ${H} : 78·N + 17 432 octets`); »
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17448, `maille ${W} × ${H} : 78·N + 17 448 octets`); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17856, `maille ${W} × ${H} : 78·N + 17 856 octets`); »
-    assert.equal(d.taille, 78 * N + 18080, `maille ${W} × ${H} : 78·N + 18 080 octets`);
+    // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18080, `maille ${W} × ${H} : 78·N + 18 080 octets`); »
+    assert.equal(d.taille, 78 * N + 18104, `maille ${W} × ${H} : 78·N + 18 104 octets`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2'); »
@@ -172,7 +179,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets'); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861096, 'Éveil : 861 096 octets'); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 504 octets'); »
-  assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 728 octets');
+  // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 728 octets'); »
+  assert.equal(F.tailleTrame(104, 104), 861752, 'Éveil : 861 752 octets');
   // La lecture du tableau elle-même : une expression mal écrite est refusée, pas lue de travers.
   assert.deepEqual(expression('1 236 + 55N'), [1236, 55]);
   assert.deepEqual(expression('N'), [0, 1]);
@@ -209,7 +217,8 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « voies: ['Int32', 1, 4], »
     voies: ['Int32', 1, 4],
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « ordres: ['Int32', 6, 17], »
-    ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8],
+    // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8], »
+    ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8], vivres: ['Int32', 1, 6],
   };
   assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
@@ -229,7 +238,8 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : la liste close sur 'autodigestion'
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « 'autodigestion', 'voies']); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « 'autodigestion', 'voies', 'ordres']); »
-    'autodigestion', 'voies', 'ordres', 'echeances', 'budget']);
+    // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « 'autodigestion', 'voies', 'ordres', 'echeances', 'budget']); »
+    'autodigestion', 'voies', 'ordres', 'echeances', 'budget', 'vivres']);
   assert.equal(d.parties.resteSol.decalage, 20 + 51 * N, 'resteSol suit les N octets de revele');
   assert.equal(d.parties.delieX.decalage, 1736 + 55 * N);
 
@@ -309,7 +319,7 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
     ...Object.fromEntries(e4.map((n, k) => [n, 50 + k])), mortPhage: 49, frontCommun: 48, trocPropose: 42, troc: 43, tribut: 44, pacte: 45, pacteRompu: 46,
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.16 : l'événement rupture, 61, s'ajoute) ; forme d'avant : « fusion: 47, raidAnnonce: 40, raidFini: 41, piochePassee: 58, epingleUsee: 60 }); »
     // refondu au lot S1-1f (décision 154 e du J3 : l'événement morsureUsee, 62, s'ajoute) ; forme d'avant : « fusion: 47, raidAnnonce: 40, raidFini: 41, piochePassee: 58, epingleUsee: 60, rupture: 61 }); »
-    fusion: 47, raidAnnonce: 40, raidFini: 41, piochePassee: 58, epingleUsee: 60, rupture: 61, morsureUsee: 62 });
+    fusion: 47, raidAnnonce: 40, raidFini: 41, piochePassee: 58, epingleUsee: 60, rupture: 61, morsureUsee: 62, annonceTombee: 63 });   // (décision 162 f : annonceTombee, 63, s'ajoute ; avant, la table close sur morsureUsee)
   // (refondu au lot S1-1a du sprint S1, docs/v2/s1/SPEC.md § 2.4 : epingleUsee 60 ; forme d'avant : la table close sur
   // « piochePassee: 58 », et la liste des noms ci-dessous close sur « 'coeurSuccede' »)
   // (refondu au lot R6 du J3, partie 2 § 5.6 : trocPropose 42 et troc 43 ; forme d'avant : la table sans eux, et
@@ -323,7 +333,7 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   // (refondu au lot E3b du J3, partie 3 § 2.5 et § 5, décision 120 g : piochePassee 58 ; forme d'avant : la table close sur
   // « raidFini: 41 », et « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, null, 'coeurSuccede']) »)
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.16 : l'événement rupture, 61, s'ajoute) ; forme d'avant : « assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede', 'epingleUsee']); »
-  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede', 'epingleUsee', 'rupture', 'morsureUsee']);   // (S1-1f : la même liste close sur 'rupture')
+  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, 'typeEnAttente', 'lysat', 'raidAnnonce', 'raidFini', 'trocPropose', 'troc', 'tribut', 'pacte', 'pacteRompu', 'fusion', 'frontCommun', 'mortPhage', ...e4, null, null, 'piochePassee', 'coeurSuccede', 'epingleUsee', 'rupture', 'morsureUsee', 'annonceTombee']);   // (S1-1f : la même liste close sur 'rupture')
   // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1 ; refondu au lot C2 du J3 (§ 3.2) :
   // `retenue` 14 (forme d'avant : la même table close sur pioche: 13)
   // ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18 (forme d'avant : la même table close sur retenue: 14)

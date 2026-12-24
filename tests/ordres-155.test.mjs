@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerControle, LOUPE_RAYON } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
-import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { COMMANDES, creerLecteur, EVENEMENTS, RAISONS, TYPE_MORSURE } from '../src/interface/lecteur-trame.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
 import { MESSAGES_GESTE } from '../src/interface/textes/ressenti.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -220,4 +220,86 @@ test('157 (h), N2 : en vraie partie (Éveil, graine 4), deux Appels, [Lever], un
   tirer(60, 75); assert.equal(ctl.etat().question, null);
   for (let k = 0; k < 75; k++) { avancerPartie(P, 1); v = voir(); }
   assert.deepEqual(posees().map(l => [l[1], l[2]]), [[70, 40], [60, 75]]);
+});
+
+// ---------------------------------------------------------------- 160 : un ordre donné n'est jamais perdu
+// Décision 160 du J3, trois ordres perdus du troisième joueur neuf (version en ligne 4cf15a4) : un Appel derrière une Poussée donnée à
+// la pause (Détour, 2:50), un Appel derrière un [Lever] (Premier contact, 3:12), un Appel posé par une Lame que l'écran disait armée.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-160.mjs.
+const AVEC_MORSURE = { epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 4, x: 72, y: 70, type: TYPE_MORSURE, t0: 200 }] };
+const pousserVers = b => { b.clic(EPINGLE); assert.ok(b.ctl.bouton('poussee')); assert.ok(b.ctl.bouton('confirmer')); };
+const POUSSEE = { type: 'pousser', epingle: 3 };
+
+test('160 (a) : à la pause, une Poussée confirmée prend le jeton libre ; l\'Appel qui suit est noté, montré, et part quand ce jeton revient', () => {
+  const b = banc(); pousserVers(b); b.glisser(DEPART, NU);
+  assert.deepEqual([b.soumis, b.etat().question, b.etat().message?.cle], [[POUSSEE], null, 'appelDu']);
+  assert.ok(b.etat().attendus.some(a => a.genre === 'appel' && a.x === 40 && a.y === 30), 'la toile le montre');
+  // la Poussée prise : son jeton immobilisé un pouls
+  const prise = { jetons: { libres: 0, verrous: [{ fin: b.vue.tic + 61 }] } };
+  for (let k = 0; k < 5; k++) b.trame(prise);
+  assert.equal(b.soumis.length, 1); b.trame({ jetons: { libres: 1 } });
+  assert.deepEqual(b.soumis.slice(1), [appeler(NU, 'etendue')]);
+});
+
+test('160 (a) : une Morsure ou une coupe chez Azur prend le jeton libre et le garde : l\'Appel qui suit ouvre la question ; avec deux jetons libres, il part ; une coupe de son corps n\'en prend pas', () => {
+  const mordre = b => { b.glisser(DEPART, [78, 70]); assert.ok(b.ctl.bouton('confirmer')); assert.equal(b.soumis.at(-1).type, 'mordre'); };
+  const couperAzur = b => { b.ctl.bouton('lame'); b.glisser([78, 67], [78, 73]); assert.ok(b.ctl.bouton('confirmer')); assert.equal(b.soumis.at(-1).cible, 2); };
+  const couperMoi = b => { b.ctl.bouton('lame'); b.glisser([60, 49], [60, 55]); assert.ok(b.ctl.bouton('confirmer')); assert.equal(b.soumis.at(-1).type, 'couper'); };
+  for (const [nom, ordre] of [['Morsure', mordre], ['coupe chez Azur', couperAzur]]) {
+    let b = banc({ monde: AVEC_MORSURE }); ordre(b); b.glisser(DEPART, NU);
+    assert.equal(b.soumis.length, 1, nom); assert.deepEqual(b.etat().question, { x: 40, y: 30, typeAppel: 'etendue' }, nom);
+    b = banc({ monde: { ...AVEC_MORSURE, jetons: { libres: 2 } } }); ordre(b); b.glisser(DEPART, NU);
+    assert.deepEqual(b.soumis.slice(1), [appeler(NU, 'etendue')], `${nom}, deux jetons`);
+  }
+  const b = banc(); couperMoi(b); b.glisser(DEPART, NU); assert.deepEqual(b.soumis.slice(1), [appeler(NU, 'etendue')]);
+});
+
+test('160 (a) : le dernier jeton parti avec un Appel, une Poussée et une Lame chez Azur sont refusées tout de suite, sans aperçu ; la trame qui montre l\'Appel remet le compte à elle', () => {
+  const b = banc({ monde: AVEC_MORSURE }); b.glisser(DEPART, NU); assert.equal(b.soumis.length, 1);
+  b.clic(EPINGLE); assert.equal(b.ctl.bouton('poussee'), false);
+  assert.deepEqual([b.lances, b.etat().fantome, b.etat().refus?.commande, b.etat().refus?.raison], [[], null, COMMANDES.pousser, RAISONS.aucunJeton]);
+  b.ctl.bouton('fermer'); b.ctl.bouton('lame'); b.glisser([78, 67], [78, 73]);
+  assert.deepEqual([b.lances, b.etat().lame, b.etat().refus?.commande, b.etat().refus?.raison], [[], false, COMMANDES.couper, RAISONS.aucunJeton]);
+  b.trame({ epingles: [...AVEC_MORSURE.epingles, { numero: 5, x: 40, y: 30, t0: 300 }], jetons: { libres: 1 } });
+  b.clic(EPINGLE); assert.ok(b.ctl.bouton('poussee')); assert.equal(b.lances.length, 1);
+});
+
+test('160 (b) : une Morsure posée, un trait de Lame que l\'aperçu ou la règle refuse pour sa place laisse la Lame armée, comme la ligne le dit : le trait suivant coupe, et le bouton la range', () => {
+  const tracer = b => b.glisser([78, 67], [78, 73]);
+  for (const raison of [RAISONS.horsTerritoire, RAISONS.invalide]) {
+    // l'aperçu (champ 45)
+    let b = banc({ monde: AVEC_MORSURE }); b.ctl.bouton('lame'); tracer(b); assert.equal(b.lances.length, 1); assert.equal(b.etat().lame, false);
+    b.trame({ j3: { apercuActe: [COMMANDES.couper, 2, 0, 0, 0, 0, 0, raison] } });
+    assert.deepEqual([b.etat().fantome, b.etat().lame, b.etat().refus?.raison], [null, true, raison]); assert.match(b.ligne(), /La Lame reste armée/);
+    tracer(b); assert.deepEqual([b.lances.length, b.lances.at(-1).type, b.soumis], [2, 'couper', []], 'le trait suivant coupe : aucun Appel');
+    // la règle, après [Confirmer]
+    b = banc({ monde: AVEC_MORSURE }); b.ctl.bouton('lame'); tracer(b); assert.ok(b.ctl.bouton('confirmer'));
+    b.trame({ evenements: [{ type: EVENEMENTS.refus, a1: COMMANDES.couper, a2: raison, a3: 0 }] });
+    assert.deepEqual([b.etat().lame, b.etat().refus?.raison], [true, raison]); assert.match(b.ligne(), /La Lame reste armée/);
+    b.ctl.bouton('lame'); assert.equal(b.etat().lame, false, 'le bouton la range'); b.glisser(DEPART, NU); assert.deepEqual(b.soumis.slice(1), [appeler(NU, 'etendue')]);
+  }
+  // un refus sans rapport avec la place ne l'arme pas
+  const b = banc({ monde: AVEC_MORSURE }); b.ctl.bouton('lame'); tracer(b); b.trame({ j3: { apercuActe: [COMMANDES.couper, 2, 0, 0, 0, 0, 0, RAISONS.coeur] } }); assert.equal(b.etat().lame, false);
+});
+
+test('160 (b) : un [Trancher] de feuille refusé pour sa place n\'arme pas la Lame, et sa ligne ne dit pas qu\'elle reste armée', () => {
+  const b = banc({ monde: AVEC_MORSURE }); b.clic([59, 52]); assert.ok(b.ctl.bouton('trancher')); assert.equal(b.lances.length, 1);
+  b.trame({ j3: { apercuActe: [COMMANDES.couper, 1, 0, 0, 0, 0, 0, RAISONS.invalide] } });
+  assert.deepEqual([b.etat().fantome, b.etat().lame, b.etat().refus?.raison], [null, false, RAISONS.invalide]);
+  assert.ok(b.ligne()); assert.doesNotMatch(b.ligne(), /Lame/);
+  // la règle, après [Confirmer] : la feuille est fermée, un trait de Lame l'a précédé
+  const c = banc({ monde: AVEC_MORSURE }); c.ctl.bouton('lame'); c.glisser([78, 67], [78, 73]); assert.ok(c.ctl.bouton('confirmer'));
+  c.trame(); c.clic([59, 52]); assert.ok(c.ctl.bouton('trancher')); assert.ok(c.ctl.bouton('confirmer')); assert.equal(c.etat().feuille, null);
+  c.trame({ evenements: [{ type: EVENEMENTS.refus, a1: COMMANDES.couper, a2: RAISONS.invalide, a3: 0 }] });
+  assert.deepEqual([c.etat().lame, c.etat().refus?.raison], [false, RAISONS.invalide]); assert.doesNotMatch(c.ligne(), /Lame/);
+});
+
+test('160 (c) : [Lever] ferme la feuille de l\'épingle : le toucher suivant du sol nu pose l\'Appel, au lieu de la fermer', () => {
+  for (const notions of [null, ACTE]) {
+    const b = banc({ notions, monde: { jetons: { libres: 1 } } }); b.clic(EPINGLE); assert.ok(b.ctl.bouton('lever'));
+    assert.equal(b.etat().feuille, null); b.clic(NU);
+    assert.deepEqual(b.soumis, [{ type: 'rappeler', epingle: 3 }, appeler(NU, 'etendue')]);
+    // Suppr sur la feuille ouverte fait de même
+    const c = banc({ notions }); c.clic(EPINGLE); c.ctl.gestes.touche({ phase: 'bas', code: 'Delete', t: 2000, repete: false }); assert.equal(c.etat().feuille, null);
+  }
 });

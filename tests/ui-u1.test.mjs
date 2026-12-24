@@ -147,7 +147,10 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // (refondu au lot S1-1b, décision 153 a et c : le moyen de la merci, et les cellules qui restent dont celles que tu vois.
   // Forme d'avant : « assert.equal(c.but, 'Épargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)');
   // assert.equal(c.condition, `ou ne lui laisse aucune cellule (reste ${vc.voies[2]})`); assert.equal(c.etape, ''); »)
-  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, 'Prive-la de flocons : 6 s de suite (0/6)');
+  // (refondu à la décision 162 e : l'état de son cœur suit le moyen, lu au champ 51 ; forme d'avant : « assert.equal(c.condition,
+  // 'Prive-la de flocons : 6 s de suite (0/6)'); »)
+  assert.ok(vc.vivres[F.VI_RESTE] > 0, `à manger ${vc.vivres[F.VI_RESTE]}`);
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${vc.vivres[F.VI_RESTE]} S.`);
   assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);
@@ -244,11 +247,13 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 072 + 8 octets'); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861096, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47)'); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50)'); »
-  assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49)');
+  // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49)'); »
+  assert.equal(F.tailleTrame(104, 104), 861752, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51)');
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544); »
-  assert.equal(F.tailleTrame(114, 114), 1031768);
+  // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031768); »
+  assert.equal(F.tailleTrame(114, 114), 1031792);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');

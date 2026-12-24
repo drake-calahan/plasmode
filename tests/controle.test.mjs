@@ -241,24 +241,19 @@ test('J1-17 : toucher son corps dans le cercle dessiné d\'un flocon révélé, 
   assert.deepEqual([b.etat().feuille, b.etat().loupe, b.etat().question], [null, null, null]);
 });
 
-test('J1-17 : bouton de la feuille — [Lever] soumet rappeler et annonce le jeton verrouillé ; sans feuille d\'épingle, rien', () => {
+test('J1-17 : bouton de la feuille — [Lever] soumet rappeler et ferme la feuille ; sans feuille d\'épingle, rien', () => {
   let b = banc();
   b.ctl.bouton('lever');
   assert.deepEqual(b.soumis, []);
   b.toucher(b.ecran(60, 40));
   b.ctl.bouton('lever');
   assert.deepEqual(b.soumis, [{ type: 'rappeler', epingle: 3 }]);
-  assert.equal(b.etat().feuille.leve, true, 'la feuille dit « jeton libre dans 1 pouls »');
-  b.ctl.bouton('lever');
-  assert.equal(b.soumis.length, 1, 'une seule fois');
-  // l'épingle disparue de la trame ne ferme pas la feuille d'une épingle levée ; un toucher la ferme
-  b.trame({ epingles: [], jetons: { libres: 1, verrous: [{ fin: 360 }] } });
-  assert.equal(b.etat().feuille.leve, true);
-  // (décision 157 h) le pouls annoncé passé, elle se ferme : elle restait ouverte et vide
-  { const c = banc(), T0 = c.ctl.etat() && MONDE.tic; c.toucher(c.ecran(60, 40)); c.ctl.bouton('lever'); const vide = { epingles: [], jetons: { libres: 1 } };
-    c.trame({ ...vide, tic: T0 + 60 }); assert.equal(c.etat().feuille?.leve, true); c.trame({ ...vide, tic: T0 + 61 }); assert.equal(c.etat().feuille, null); }
-  // (refondu, décision 155 b : un point du sol nu ; ancienne forme : b.ecran(80, 30), dans la tache de F2)
-  b.toucher(b.ecran(40, 30)); ferme(b, 'feuille'); assert.equal(b.soumis.length, 1);
+  // (décision 160 c du J3) la feuille se ferme avec l'action ; forme d'avant : elle restait ouverte et vide un pouls (« jeton libre dans 1 pouls »,
+  // que le bandeau dit aussi), et le toucher suivant ne faisait que la fermer
+  assert.equal(b.etat().feuille, null);
+  assert.equal(b.ctl.bouton('lever'), false); assert.equal(b.soumis.length, 1, 'une seule fois');
+  // rouverte avant le tic, elle ne lève pas deux fois
+  b.toucher(b.ecran(60, 40)); assert.equal(b.ctl.bouton('lever'), false); assert.equal(b.soumis.length, 1);
   // la feuille du cœur n'a pas de bouton
   b = banc(); b.toucher(b.ecran(51, 50)); b.ctl.bouton('lever'); assert.deepEqual(b.soumis, []);
 });

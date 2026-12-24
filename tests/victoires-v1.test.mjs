@@ -89,13 +89,15 @@ test('V1 (b) : le champ 47 « Voies de la rivale », Int32 × 4, après le champ
     const d = F.disposition(W, H), c = d.champs[46], N = W * H;
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.champs.length, 47); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.length, 48); »
-    assert.equal(d.champs.length, 50);
+    // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(d.champs.length, 50); »
+    assert.equal(d.champs.length, 51);
     assert.equal(c.numero, 47); assert.equal(c.nom, 'voies'); assert.equal(c.titre, 'Voies de la rivale');
     assert.equal(c.decalage, 78 * N + 17432, 'à la place de la fin de la trame d\'avant');
     assert.deepEqual({ type: d.parties.voies.type, lignes: d.parties.voies.lignes, largeur: d.parties.voies.largeur }, { type: 'Int32', lignes: 1, largeur: 4 });
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17448); assert.equal(F.tailleTrame(W, H), 78 * N + 17448); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 17856); assert.equal(F.tailleTrame(W, H), 78 * N + 17856); »
-    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 18080); assert.equal(F.tailleTrame(W, H), 78 * N + 18080);
+    // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 18080); assert.equal(F.tailleTrame(W, H), 78 * N + 18080); »
+    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 18104); assert.equal(F.tailleTrame(W, H), 78 * N + 18104);
   }
   assert.deepEqual([F.VO_PRESSION, F.VO_PAS, F.VO_RESTE, F.VO_SIEGE, F.VO_LARGEUR], [0, 1, 2, 3, 4]);
   assert.deepEqual([F.VO_BRECHE, F.VO_ASSIEGEE], [1, 2]);
@@ -266,7 +268,9 @@ test('V1 (c) : Premier contact perdu au temps — « Temps écoulé : Azur n\'a 
   assert.equal(c.titre, 'Temps écoulé');
   // (refondu au lot S1-1b, décision 153 a : la carte de défaite dit le moyen, et l'autre voie. Forme d'avant, dans les deux
   // lignes ci-dessous : « Pour gagner : mets son cœur à ta merci, puis choisis. »)
-  const moyen = 'Pour gagner : prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.';
+  // (refondu à la décision 162 g : les trois façons de faire ; forme d'avant : « const moyen = 'Pour gagner : prive Azur de
+  // flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.'; »)
+  const moyen = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
   assert.deepEqual(c.lignes.slice(ENTETE), ['Azur n\'a été ni épargnée ni dévorée.', moyen]);
   assert.equal(`${c.titre} : ${c.lignes[ENTETE]} ${c.lignes[ENTETE + 1]}`,
     `Temps écoulé : Azur n'a été ni épargnée ni dévorée. ${moyen}`);

@@ -73,12 +73,13 @@ const MUTATIONS = [
     '    if (pacte && adv[b] === 1) continue;\n    const q = adv[b], H = humeurEnvers(org, q);\n    const np', '    const q = adv[b], H = humeurEnvers(org, q);\n    const np', T_TP],
   ['N3', 'préemption : l\'Appel d\'un gisement du joueur gardé sous Pacte', RIV,
     ' || (pacte && tient(monde, f, 1))', '', T_TP],
+  // (N4 à N6, motifs refondus à la décision 162 f : l'échéance vit dans jouer(), « continue » y est « return »)
   ['N4', 'une Morsure télégraphiée avant le Pacte joue sous Pacte', RIV,
-    "      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); continue; }\n      if (monde.proprio[i]", '      if (monde.proprio[i]', T_TP],
+    "      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); return; }\n      if (monde.proprio[i]", '      if (monde.proprio[i]', T_TP],
   ['N5', 'une coupe télégraphiée avant le Pacte joue sous Pacte', RIV,
-    "      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); continue; }\n      preparerEstimateurs", '      preparerEstimateurs', T_TP],
+    "      if (cible === 1 && sousPacte(monde, o)) { refuser(monde, c, o, 'pacte en cours'); return; }\n      preparerEstimateurs", '      preparerEstimateurs', T_TP],
   ['N6', 'une coupe du gué télégraphiée avant le Pacte joue sous Pacte', RIV,
-    '      if (sousPacte(monde, o)) continue;\n', '', T_LICHEN],
+    '      if (sousPacte(monde, o)) return;\n', '', T_LICHEN],
   ['G1', 'décision 110 m4 : la réserve du jeton gardée sous Pacte', 'src/logique/rivales/lichen.js',
     ' && !sousPacte(monde, org.id) ? 1 : 0;', ' ? 1 : 0;', T_LICHEN],
   // le contact (contact.js) et la merci (traiter.js) de la paire

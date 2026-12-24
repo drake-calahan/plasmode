@@ -42,8 +42,9 @@ const MUTATIONS = [
     "m !== null && !estLichen(org) ? acteOuvert(monde, 'devorer')", "m !== null ? acteOuvert(monde, 'devorer')", R3],
   ['L8', 'la garde du gué sous Pacte', RIVALE, 'if (sousPacte(monde, o) || ', 'if (', R3],
   ['L9', 'la garde sans jeton libre à la décision', RIVALE, 'sousPacte(monde, o) || jetonDans(org, LIBRE) < 0 || ', 'sousPacte(monde, o) || ', R3],
+  // (motif refondu à la décision 162 f : l'échéance vit dans jouer(), « continue » y est « return »)
   ['L10', "sans jeton à l'échéance, le refus est publié", RIVALE,
-    "      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) continue;\n", '', R3],
+    "      if (jetonDans(org, LIBRE) < 0 || !notionOuverte(monde, 'coupe')) return;\n", '', R3],
   ['L11', 'le départage par indice inversé', LICHEN, '(d === bd && e < best)', '(d === bd && e > best)', R3],
   // (refondue au lot R34b : la décision 104 a retire le seuil absolu de la veine ; forme d'avant : « 'la veine sans seuil
   // de calibre', LICHEN, 'D[e] < seuil) continue;' → 'D[e] < 0) continue;' »)

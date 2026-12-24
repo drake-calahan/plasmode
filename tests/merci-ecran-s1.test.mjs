@@ -57,17 +57,19 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
   for (const [L, H] of [[1400, 966], [823, 707]]) {
     const v = azurVue(voies(copier(VUE), 0, 47, 0), 32), p = panneau(v, L, H);
     assert.equal(p.but, 'Mets Azur à ta merci, puis choisis');
-    assert.equal(p.condition, 'Prive-la de flocons : 6 s de suite (0/6)');
+    // (refondu à la décision 162 e : le moyen reste dit, l'état de son cœur le suit, lu au champ 51 ; formes d'avant : « Prive-la de flocons : 6 s de suite
+    // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
+    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${v.vivres[F.VI_RESTE]} S.`); assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
-    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Elle est sans flocon : 6 s de suite (3/6)');
-    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Elle est sans flocon : 6 s de suite (0/6)');
-    assert.equal(panneau(voies(copier(v), 2, 47, F.VO_BRECHE), L, H).condition, 'Prive-la de flocons : 6 s de suite (2/6)');
+    assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
+    assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (0/6)');
+    assert.equal(panneau(voies(copier(v), 2, 47, F.VO_BRECHE), L, H).condition, 'Son cœur est pressé : 6 s de suite (2/6)');
     // une trame sans le champ : les voies sans leurs nombres
     const x = copier(v); x.voies.fill(-1); const q = panneau(x, L, H);
     assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou tue toutes ses cellules']);
   }
-  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons : 6 s de suite (0/6)', 'Elle est sans flocon : 6 s de suite (3/6)']) conforme(t, 'Objectif');
+  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
 });
 
 test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte de défaite disent la même condition', () => {
@@ -79,12 +81,15 @@ test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte
   }
   for (const ou of ['debut', 'conseil', 'defaite']) assert.match(textes[ou], /à ta merci/, ou);
   assert.match(textes.debut, /choisis Dévorer ou Épargner/);
-  assert.equal(POUR_GAGNER.contact, 'prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.');
+  // (refondu à la décision 162 g : les trois façons de faire ; forme d'avant : « prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes
+  // ses cellules. »)
+  assert.equal(POUR_GAGNER.contact, 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.');
 });
 
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {
   const textes = [ligneCarnet('contact.debut'), ligneCarnet('contact.noue.conseil'), ligneCarnet('contact.merci'), A1.OBJECTIFS_ABREGES.rivale, POUR_GAGNER.contact,
-    ...Object.values(A1.OBJECTIFS_PANNEAU.rivale), ...Object.values(A1.voiesRivale(2, 6, 47, 32, false)), ...Object.values(A1.voiesRivale(2, 6, 47, 32, true))];
+    ...Object.values(A1.OBJECTIFS_PANNEAU.rivale), ...Object.values(A1.voiesRivale(2, 6, 47, 32, false)), ...Object.values(A1.voiesRivale(2, 6, 47, 32, true)),
+    ...[[0, false, false], [0, false, true], [2, false, false], [3, true, true]].flatMap(([k, siege, faim]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, 60, faim)))];
   for (const t of textes) {
     assert.doesNotMatch(t, /brèche|pression|contact|[Mm]ords-la|lysat|Fin datée|Voracité|ne tient plus/, t);
     // une phrase qui parle de mordre ne parle pas de merci

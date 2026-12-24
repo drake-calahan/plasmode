@@ -187,7 +187,7 @@ test('B2 : la carte de lecture — biomasse, concentration, Stock, veine la plus
   const v = vueDe({ m: (x, y) => (x === 52 && y === 52 ? 0.63 : 1), phi: 0.41, stock: 2.25, aretes });
   // les 8 arêtes de (52, 52) : la plus forte (D = 120, un tronc), débit 6·|Qm| = 3 S par pouls
   assert.deepEqual(lectureDe(v, 52, 52), { biomasse: Math.fround(0.63), concentration: Math.fround(0.41), stock: 2.25, calibre: 2, debit: 3, reste: 299, cache: false,
-    flocon: { reste: 299, resteInitial: 299, debit: 0, tenu: false, distance: 0 }, tache: null });
+    flocon: { reste: 299, resteInitial: 299, debit: 0, tenu: false, distance: 0, org: 0 }, tache: null });   // (décision 160 i : `org`, la rivale qui le tient)
   const cam = camera(), d = disposition(823, 707), ecran = (x, y, doigt) => ({ ...versEcran(cam, x, y), doigt });
   const c = carteDe(v, ecran(52.5, 52.5, false), cam, d);
   assert.deepEqual(c.lignes.slice(0, 5), ['biomasse 63 %', 'concentration 0,41', 'Stock 2,3 S', 'calibre tronc · débit 3 S par pouls', 'reste 299 S']);

@@ -286,7 +286,8 @@ function roderTic() {
  * (de la forme de celui d'une partie), dans un lieu à cet objectif : le corps visé sur un gisement vide, et nourri d'une
  * seule cellule un pas sur cinq (le siège se rompt avant le sixième pas : aucune merci). Le mot du siège y est une chaîne
  * assemblée, comme celles qu'un lieu lu par JSON ou un instantané restauré portent : une constante du code est d'un autre
- * genre pour le moteur, qui désoptimiserait la comparaison.
+ * genre pour le moteur, qui désoptimiserait la comparaison. La seconde moitié se joue sous la donnée `conduite: 1`, où le siège
+ * se compte au cœur (décision 162 d, second amendement) : une partie de Premier contact ne prend que ce chemin.
  */
 const RELEVES_SIEGE = 1500;
 function siege(monde, org) {
@@ -295,6 +296,7 @@ function siege(monde, org) {
   installerLieu(monde, { nom: 'chauffe', fin: null, objectif: { type: 'rivale', souche: 2, siege: ['sans', 'Breche'].join(''), breche: { x0: 1, y0: 1, x1: 2, y1: 1 } } });
   for (let a = 0; a < org.n; a++) { const i = org.liste[a]; monde.gisement[i] = 1; for (let k = 0; k < monde.K; k++) monde.reserve[k][i] = 0; }
   for (let r = 0; r < RELEVES_SIEGE; r++) {
+    if (2 * r === RELEVES_SIEGE) monde.etatJ2.lieu.conduite = 1;
     monde.reserve[monde.K - 1][dernier] = r % 5 === 4 ? 0.5 : 0;
     evaluerMercis(monde, 0);
     if (assiegee(monde, org)) compte.siege++;

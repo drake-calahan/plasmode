@@ -185,13 +185,16 @@ test('S1 § 2.7 : Z est le disque euclidien de rayon 6 des cellules de l\'organi
   assert.equal(f[4 * (15 * 70 + 22)], 4);
 });
 
-/** Premier contact, graine 1, le Scripté jusqu'au tic `t0`, puis deux mondes jumeaux par l'instantané creux. */
+/** Premier contact, graine 1, le Scripté jusqu'au tic `t0`, puis deux mondes jumeaux par l'instantané creux. (Refondu à la décision 162 : sans
+ * la donnée `conduite`, la partie est la même qu'avant à l'octet ; avec elle, le Scripté va ailleurs et trop peu de veines du disque
+ * descendent au tic 970, 6 pour 11 au moins exigées. Forme d'avant : le lieu livré.) */
+function sansConduite() { const { conduite, ...lieu } = lireLieu('contact'); assert.equal(conduite, 1); return lieu; }
 function contactAu(t0) {
-  const P = creerPartie(lireLieu('contact'), { graine: 1 }), A = creerScripteLieu('contact');
+  const P = creerPartie(sansConduite(), { graine: 1 }), A = creerScripteLieu('contact');
   for (let t = 0; t < t0; t++) { avancerPartie(P, 1); A.apres(P, evenements(P)); }
   return P;
 }
-const jumelle = P => { const T = new ArrayBuffer(tailleEtat(P)); copierEtat(P, T); return restaurerPartie(lireLieu('contact'), T.slice(0)); };
+const jumelle = P => { const T = new ArrayBuffer(tailleEtat(P)); copierEtat(P, T); return restaurerPartie(sansConduite(), T.slice(0)); };
 
 test('S1 § 2.7 : à Premier contact, une veine de Z qui descend perd en un tic 4 fois moins que sans Tenir ; hors de Z, rien ne change ; matière et restauration exactes', () => {
   const P = contactAu(900), org = mondeDe(P).organismes[1];
@@ -219,7 +222,7 @@ test('S1 § 2.7 : à Premier contact, une veine de Z qui descend perd en un tic 
   assert.ok(descendues > 10, `${descendues} veines de Z descendent`);
   // 200 tics de plus : la matière du monde est exacte et la partie restaurée est la même
   const m0 = matiere(b, 0), T = new ArrayBuffer(tailleEtat(B)); copierEtat(B, T);
-  const C = restaurerPartie(lireLieu('contact'), T);
+  const C = restaurerPartie(sansConduite(), T);
   for (let t = 0; t < 200; t++) { avancerPartie(B, 1); avancerPartie(C, 1); }
   assert.equal(empreintePartie(C), empreintePartie(B));
   assert.ok(Math.abs(matiere(b, 0) - m0) < 1e-6, `matière ${m0} → ${matiere(b, 0)}`);
@@ -268,12 +271,13 @@ test('S1 § 2.6 : un journal sans champ ordre se rejoue au bit près — le Scri
   // (refondu par S1-1c : le relevé a été joué avant la donnée `tresorMinJoueur` (§ 2.15), que l'état du lieu porte ; il se
   // rejoue sous les données de son temps, et le lieu ouvert, avec la donnée, garde le tic et les cellules. Forme d'avant :
   // « const ouvert = lireLieu('contact'), ferme = { ...ouvert, aides: ouvert.aides.filter(n => n !== 'tenir') }; »)
-  const { pousseChoisie, usureMorsure, ordres, ...ouvert } = lireLieu('contact'), { tresorMinJoueur, ...avant } = ouvert, ferme = { ...avant, aides: ouvert.aides.filter(n => n !== 'tenir') };
+  const { pousseChoisie, usureMorsure, ordres, conduite, ...ouvert } = lireLieu('contact'), { tresorMinJoueur, ...avant } = ouvert, ferme = { ...avant, aides: ouvert.aides.filter(n => n !== 'tenir') };
   // (refondu par S1-1f, décision 154 a et e : le relevé précède aussi `pousseChoisie` et `usureMorsure` ; les deux passes se
   // jouent sans elles. Forme d'avant : « const ouvert = lireLieu('contact'), { tresorMinJoueur, ...avant } = ouvert »)
   // (refondu par S1-2a1, § 2.6 : le relevé précède la donnée `ordres`, qui doit dire la même chose que les notions ; les deux passes se
   // jouent sans elle. Forme d'avant : « const { pousseChoisie, usureMorsure, ...ouvert } = lireLieu('contact') »)
-  assert.deepEqual([pousseChoisie, usureMorsure], [1, 300]); assert.ok(ordres.includes('tenir'));
+  // (refondu à la décision 162, second amendement : il précède aussi `conduite`. Forme d'avant : « const { pousseChoisie, usureMorsure, ...ouvert } »)
+  assert.deepEqual([pousseChoisie, usureMorsure, conduite], [1, 300, 1]); assert.ok(ordres.includes('tenir'));
   assert.equal(tresorMinJoueur, 5);
   assert.ok(ouvert.aides.includes('tenir'), 'Premier contact ouvre Tenir (151 a)');
   for (const nom of ['eveil', 'detour', 'dedale', 'carmin']) { const d = lireLieu(nom); assert.ok(![...d.notions, ...(d.aides ?? [])].includes('tenir'), `${nom} : pas encore (151 a)`); }
