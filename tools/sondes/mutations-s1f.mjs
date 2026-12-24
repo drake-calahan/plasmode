@@ -41,7 +41,7 @@ const MUTATIONS = [
   ['B8', 'le banc de la fenêtre accepte un lieu sans bulle relevée', 'tools/verifier-ecran.mjs', "if (bulles === 0 && ", 'if (false && ', essai('S1-05', 'tests/verifier-ecran.test.mjs')],
   ['C1', 'la ligne d\'état montrée pendant un Appel', HU, "&& vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE", '&& false', ecran],
   ['C2', 'la ligne d\'état montrée pendant un Appel qui attend son tic', HU, "if (attendus[k].genre === 'appel') return 0;", '', ecran],
-  ['C3', 'la ligne d\'état écrite avec un refus', HU, 'const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;', 'const corps = etatCorps(vue, e.attendus);', ecran],
+  ['C3', 'la ligne d\'état écrite avec un refus', HU, 'const corps = ligneRefus === null && !ordreEnCours(e) ? etatCorps(vue, e.attendus) : 0;', 'const corps = !ordreEnCours(e) ? etatCorps(vue, e.attendus) : 0;', ecran],
   ['C4', '« attend » écrit au cran 2', HU, 'texte = ETATS_CORPS[corps];', 'texte = ETATS_CORPS[3];', ecran],
   ['C5', 'la ligne d\'état coupée par le bord du panneau', HU, '.hud .economie .corps { margin-top: 4px; max-width: calc(186px * var(--e, 1)); margin-left: auto; white-space: normal;', '.hud .economie .corps { margin-top: 4px; max-width: calc(186px * var(--e, 1)); margin-left: auto;', ecran],
   ['C6', 'l\'état dans la couleur d\'un refus', EJ, "COULEUR_ETAT = '#f1ead6'", "COULEUR_ETAT = '#f0c0a8'", ecran],
@@ -49,7 +49,7 @@ const MUTATIONS = [
   ['C8', 'la ligne d\'état élargit le panneau Économie sous la bulle', HU, '.hud .economie .corps { margin-top: 4px; max-width: calc(186px', '.hud .economie .corps { margin-top: 4px; max-width: calc(260px', ecran],
   ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();', 'ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
   ['D2', 'l\'Appel en attente en disque sur sa cible', LE, "else if (a.genre === 'appel') goutteEpingle(x, bas);", "else if (a.genre === 'appel') ctx.arc(x, bas, 9, 0, 2 * Math.PI);", ecran],
-  ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'const tete = Math.max(0,', 'const tete = Infinity + Math.max(0,', ecran],
+  ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'tete = Math.min(tete, Math.max(0,', 'tete = Math.min(Infinity, Infinity + Math.max(0,', ecran],   // (S1-2c1 : la plus proche des jalons d'une Route)
   ['E1', 'une Morsure sans effet ne s\'use pas', IN, 'return monde.tic - t.vu >= usure && !suspendue(org, t.n);', 'return false;', obeit],
   ['E2', 'une cellule visée morte ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.proche >= 0 && best < t.proche', obeit],
   ['E3', 'un pas du bras ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.morte === 1', obeit],

@@ -61,7 +61,7 @@ const MUTATIONS = [
   // § 3.4 et § 3.5, les textes et la place
   ['E1', '« ronde » de retour dans les faits des marques', TR, 'organe actif 3:00 de suite', 'organe actif toute une ronde', essai('S1-07 : carmin', 'tests/ecran-s1.test.mjs')],
   ['E2', 'une cellule d\'Azur dite « de ton corps »', HU, 'return org > 0 && org !== JOUEUR ? MOTS_AUTRE', 'return false ? MOTS_AUTRE', ressenti],
-  ['E3', 'la ligne du carnet reste sur une épingle', HU, 'if (E[b + EP_NUMERO] !== VIDE && sousLigne(', 'if (false && sousLigne(', ressenti],
+  ['E3', 'la ligne du carnet reste sur une épingle', HU, 'for (let k = 0; k < T.n; k++) if (sousLigne(', 'for (let k = 0; k < T.n; k++) if (false && sousLigne(', ressenti],   // (S1-2c1 : chaque jalon d'une Route aussi)
   ['E4', 'deux sites collés, deux étiquettes', RE, 'SITES_JOINTS = 3;', 'SITES_JOINTS = -1;', ressenti],
   ['E5', 'la bulle se pose sur [Carnet]', HU, "'pouls', 'lame', 'barre', 'carnetPage']", "'pouls', 'lame', 'barre']", fenetre],
   ['E6', 'la bulle et la ligne du carnet disent la même phrase', RC, 'REDITES[bulle.id].includes(ligne.id)', 'false', fenetre],

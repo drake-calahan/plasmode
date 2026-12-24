@@ -1,0 +1,64 @@
+// Sprint S1, tâche S1-2c1 (décision 161, critères 2 et 3 ; S1-18) : les fumées des deux sondes de la barre d'ordres, celles dont
+// docs/v2/s1/lot-s1-2c1.md cite les chiffres. ordres-s2c1.mjs joue la vraie page dans Chromium, que la suite n'ouvre pas : ses
+// parties pures (scénarios, cibles, verdicts) se jouent ici sur des relevés écrits à la main.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { TAILLES, MOYENS, SEUILS, CIBLES, scenarios, verdictGestes, verdictBarre } from '../tools/sondes/ordres-s2c1.mjs';
+import { creerPartie, avancerPartie, prendreTrame } from '../src/jeu/partie.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { apercuRoute } from '../src/interface/route.js';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+
+test('fumée : tools/sondes/mutations-s2c1.mjs (barre d\'ordres, décision 161) porte les cases (A), un ordre armé (O), la Route (R), la croix (C), la question (Q), la disposition (D), l\'écran (W, T, E), la bulle (B) et la page (P), trouve chaque motif une fois et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-s2c1.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...suite('A', 6), ...suite('O', 9), ...suite('R', 8), ...suite('C', 3), ...suite('Q', 3), ...suite('D', 4), ...suite('W', 8), ...suite('T', 3), ...suite('E', 8), ...suite('B', 2), ...suite('P', 2)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2c1.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('S1-18 : ordres-s2c1.mjs — les trois tailles du cahier, les ordres du lieu à la souris, au doigt et au clavier, et des cibles que le lieu offre (sol nu, Route permise)', () => {
+  assert.deepEqual([TAILLES.map(t => [...t]), [...MOYENS]], [[[1400, 966], [823, 707], [369, 905]], ['souris', 'doigt', 'clavier']]);
+  assert.deepEqual(SEUILS, { souris: 3, doigt: 4, route: 6, case: 54 });
+  const noms = lieu => [...new Set(scenarios(lieu).map(s => s.nom))], communs = ['Appel, toucher la cible', 'Appel, glisser depuis le corps', 'D\'abord, une cible neuve', 'Route de 3 jalons', 'Route de 4 jalons', 'Route de 3 jalons, Maj tenue', 'Route de 4 jalons, Maj tenue'];
+  assert.deepEqual(noms('detour'), communs); assert.deepEqual(noms('contact'), [...communs, 'Tenir, une place du corps', 'Lame, un trait dans son corps']);
+  for (const lieu of ['detour', 'contact']) {
+    for (const nom of noms(lieu)) if (!/glisser|Maj/.test(nom)) assert.deepEqual(scenarios(lieu).filter(s => s.nom === nom).map(s => s.moyen), [...MOYENS], `${lieu}, ${nom}`);
+    const P = creerPartie(JSON.parse(readFileSync(new URL(`../src/logique/lieux/${lieu}.json`, import.meta.url), 'utf8')), { graine: 1 }); avancerPartie(P, 1);
+    const v = creerLecteur().lire(prendreTrame(P).buffer), C = CIBLES[lieu], de = ([x, y]) => v.proprio[y * v.W + x];
+    assert.equal(de(C.depart), 1, `${lieu} : le départ du glisser est au corps`);
+    for (const c of [C.appel, ...C.jalons]) assert.equal(de(c), 0, `${lieu} : ${c} est du sol nu`);
+    const a = apercuRoute(v, C.jalons); assert.deepEqual([a.refus, a.complete], [null, true], lieu);
+  }
+});
+
+test('S1-18 : ordres-s2c1.mjs — le verdict des gestes nomme l\'ordre au-dessus de son seuil, celui qui n\'est pas parti, et dit si le clavier seul les donne tous', () => {
+  const r = (nom, moyen, gestes, o = {}) => ({ nom, moyen, gestes, route: false, parti: true, ...o });
+  const bons = [r('Appel', 'souris', 1), r('Tenir', 'doigt', 4), r('Route de 4 jalons', 'souris', 6, { route: true }), r('Appel', 'clavier', 9)];
+  assert.deepEqual(verdictGestes(bons), { depassent: [], manques: [], clavier: true });
+  assert.deepEqual(verdictGestes([...bons, r('Lame', 'souris', 4), r('Route de 4 jalons', 'doigt', 7, { route: true }), r('Lame', 'clavier', 5, { parti: false })]),
+    { depassent: ['Lame (souris) : 4', 'Route de 4 jalons (doigt) : 7'], manques: ['Lame (clavier)'], clavier: false });
+  // les commandes du journal : la Route porte ses jalons d'avant et finit à l'épingle
+  const route = scenarios('detour').find(s => s.nom === 'Route de 3 jalons'), [a, b, c] = CIBLES.detour.jalons, dite = { type: 'appeler', ordre: 'route', jalons: [a, b], x: c[0], y: c[1] };
+  assert.equal(route.voulu([dite]), true); assert.equal(route.voulu([{ ...dite, jalons: [a] }]), false, 'un jalon manque'); assert.equal(route.voulu([]), false);
+});
+
+test('161, critère 2 : ordres-s2c1.mjs — le verdict de la barre rend, par taille, la plus petite case, celles qui bougent ou s\'en vont, et les fautes de l\'écran avec leur instant', () => {
+  const c = (nom, x, cote = 60) => ({ nom, x, y: 600, l: cote, h: cote }), r = (o = {}) => ({ taille: '823 × 707', instant: 'tic 1', tic: 1, carte: false, cases: [c('appel', 0), c('dabord', 70, 56)], coupes: [], chevauchements: [], hors: [], ...o });
+  const [bon] = verdictBarre([r({ disque: { dessous: 0, basse: { dessus: true } } }), r({ instant: 'tic 2' })]);
+  assert.deepEqual([bon.taille, bon.instants, bon.plusPetite, bon.bougent, bon.coupes, bon.sousLaBarre, bon.basse.dessus], ['823 × 707', 2, { nom: 'dabord', cote: 56 }, [], [], 0, true]);
+  const [mal] = verdictBarre([r(), r({ instant: 'tic 2', cases: [c('appel', 1)], coupes: ['Objectif'], hors: ['pause'] })]);
+  assert.deepEqual([mal.bougent, mal.coupes, mal.hors], [['appel', 'dabord'], [{ instant: 'tic 2', tic: 1, quoi: 'Objectif' }], [{ instant: 'tic 2', tic: 1, quoi: 'pause' }]]);
+  assert.deepEqual(verdictBarre([r(), r({ carte: true, cases: [] })])[0].bougent, [], 'une carte plein écran cache la barre : ce n\'est pas une case qui bouge');
+  assert.equal(verdictBarre([r(), { ...r(), taille: '369 × 905' }]).length, 2);
+});
+
+test('fumée : ordres-s2c1.mjs lancée sans conteneur dit son usage (code 2)', () => {
+  const r = noeud(['tools/sondes/ordres-s2c1.mjs']); assert.equal(r.status, 2); assert.match(r.stderr, /usage : LIEU=detour\|contact MODE=barre\|gestes/);
+});

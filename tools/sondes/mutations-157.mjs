@@ -62,7 +62,7 @@ const MUTATIONS = [
   ['B5', 'sans contact, la feuille d\'Azur n\'explique pas la Morsure', T1, 'contact === undefined ? []', 'contact == null ? []', boutons],
   ['P1', 'la bulle s\'use pendant la pause', RE, 'if (pause && efface < 0) depuis +=', 'if (false) depuis +=', bulles],
   ['P2', 'la bulle échue disparaît d\'un coup', RE, '{ efface = temps; version++; }', '{ return true; }', bulles],
-  ['P3', '« Cœur repu » se pose sur une épingle qui refuse la Poussée', RE, ' && refusPoussee(vue, E[r * EP_LARGEUR + EP_NUMERO], seuilPoussee) === 0) p =', ') p =', bulles],
+  ['P3', '« Cœur repu » se pose sur une épingle qui refuse la Poussée', RE, ' || refusPoussee(vue, n, seuilPoussee) !== 0) continue;', ') continue;', bulles],
   ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (id === \'repu\' && ancres[K.repu].valeur === 0) fin = true;', '', bulles],
   ['K1', 'un flocon épuisé n\'a plus de mot', LE, '? FLOCON_VIDE : null;', '? null : null;', textes],
   ['K2', 'le décompte d\'une Morsure ne dit plus de qui', LE, 'epingleDans(l.genre, soucheDe(vue, l.org), l.decompte)', 'epingleDans(l.genre, 0, l.decompte)', textes],
