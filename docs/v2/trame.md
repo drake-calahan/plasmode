@@ -22,7 +22,7 @@ contre lui (les 51 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | # | Champ | Contenu et codage | Type | Taille (octets) | Décalage |
 |---|---|---|---|---|---|
 | 1 | En-tête | tic (le tic joué), pouls = floor(tic/60), W, H, cellules vivantes (tous organismes) | Uint32 × 5 | 20 | 0 |
-| 2 | Cellules | m ; satisfaction en S (sat du corps, de 0 à 1) ; jeunesse = max(0 ; 1 − (tic − ne0)/12) ; Stock res_S (provision) ; 0 hors des cellules vivantes | Float32 × 4 | 16·N | 20 |
+| 2 | Cellules | m ; satisfaction en S (sat du corps, de 0 à 1 ; −1 pour une cellule d'un lambeau de la rivale visée, montrée, qu'aucun de ses cœurs ne tient plus, sous `conduite: 1` : `SAT_LAMBEAU`, décision 163 i du J3) ; jeunesse = max(0 ; 1 − (tic − ne0)/12) ; Stock res_S (provision) ; 0 hors des cellules vivantes | Float32 × 4 | 16·N | 20 |
 | 3 | Propriétaire | 0 libre, 1 à 4 organisme, 255 mur | Uint8 | N | 20 + 16N |
 | 4 | Structure par cellule | Rang, de 1 à 64, dans la liste des structures visibles (champ 15), de la première qui couvre la cellule dans l'ordre de la Sélection ; 0 sinon | Uint8 | N | 20 + 17N |
 | 5 | Veines | 8 valeurs par cellule, dans cet ordre : D_E, D_S, D_SE, D_SO, puis Qm_E, Qm_S, Qm_SE, Qm_SO, du sucre, sur les arêtes « avant » de la cellule ; Qm signé, de la cellule vers la voisine, en S par seconde ; 0 sans arête | Float32 × 8 | 32·N | 20 + 18N |

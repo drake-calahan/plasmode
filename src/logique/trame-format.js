@@ -157,6 +157,8 @@ export function disposition(W, H) {
 export const EN_TIC = 0, EN_POULS = 1, EN_W = 2, EN_H = 3, EN_VIVANTES = 4, EN_LARGEUR = 5;
 /** Champ 2, par cellule : m ; satisfaction en S ; jeunesse ; Stock res_S. 0 hors des cellules vivantes du joueur. */
 export const CE_M = 0, CE_SAT = 1, CE_JEUNESSE = 2, CE_STOCK = 3, CE_LARGEUR = 4;
+/** (Décision 163 i du J3) CE_SAT d'une cellule montrée d'un lambeau de la rivale visée : aucun de ses cœurs ne la tient plus. La peau l'éteint. */
+export const SAT_LAMBEAU = -1;
 /** Champ 3 : 0 libre, 1 à 4 organisme, 255 mur. Le joueur est l'organisme 1. */
 export const PROPRIO_LIBRE = 0, PROPRIO_MUR = 255, JOUEUR = 1;
 /**

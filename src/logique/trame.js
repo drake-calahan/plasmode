@@ -44,7 +44,7 @@ import {
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
-  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR,
+  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
 import { vivres, CONDUITE } from './rivales/rivale.js';
@@ -544,6 +544,8 @@ function ecrireJ3(v, monde, org) {
   ecrireVoies(monde, visee, v.voies);
   // 51 (décision 162 e) : où en est son cœur
   ecrireVivres(monde, visee, org, v.vivres);
+  // 2, encore (décision 163 i) : ses lambeaux, éteints
+  eteindreLambeaux(monde, visee, org, v.cellules);
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
@@ -634,6 +636,18 @@ function ecrireVoies(monde, az, vo) {
   for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) p = l.compte; }
   vo[VO_PRESSION] = p < MERCI.pas ? p : MERCI.pas; vo[VO_PAS] = MERCI.pas; vo[VO_RESTE] = az.n;
   vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0);
+}
+
+// (décision 163 i) Un lambeau de la rivale visée `az` (un corps sans cœur : tDelie, composerCorps) ne la nourrit plus, et l'écran l'éteint : la
+// satisfaction de ses cellules montrées vaut SAT_LAMBEAU. Sous la donnée `conduite: 1` seulement : ailleurs, le siège compte encore ce
+// qu'il tient (vivresDuCoeur, traiter.js). (Sans branche rare : chaque cellule est réécrite, la sienne ou la marque.)
+function eteindreLambeaux(monde, az, org, ce) {
+  if (az === null || org === null || monde.etatJ2.lieu.conduite !== 1) return;
+  const liste = az.liste, tDelie = monde.tDelie, revele = org.revele;
+  for (let a = 0; a < az.n; a++) {
+    const i = liste[a], j = CE_LARGEUR * i + CE_SAT, eteinte = (tDelie[i] >= 0) & (revele[i] === 1);
+    ce[j] = eteinte === 1 ? SAT_LAMBEAU : ce[j];
+  }
 }
 
 // Champ 51 (décision 162 e ; trame-format.js, VI_*) : le cœur de la rivale visée que le joueur presse le plus, sinon le moins
