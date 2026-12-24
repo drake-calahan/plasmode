@@ -4,7 +4,7 @@
 // cellule vaut −1, et la peau, qui grise déjà une cellule affamée, l'éteint. Seules les cellules montrées le disent, sous la donnée
 // `conduite: 1` seulement : ailleurs, un lambeau posé sur un flocon nourrit encore Azur (le siège y compte toutes ses cellules).
 // Mutations qui doivent faire échouer un essai (tools/sondes/mutations-163b.mjs) : le lambeau éteint dans tous les lieux ; une cellule cachée
-// marquée ; le corps relié éteint aussi ; les cellules du joueur éteintes ; le bord du lambeau resté vif.
+// marquée ; le corps relié éteint aussi ; les cellules du joueur éteintes ; le bord du lambeau resté vif ; l'anneau sur le lambeau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { celluleAzur } from '../src/interface/vue-ecran.js';
 import { creerAdaptateur } from '../src/peau/adaptateur.js';
 import { Peau } from '../src/v2/peau.js';
 import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
@@ -82,6 +83,14 @@ test('163 (i), peau : le lambeau s\'éteint jusqu\'à son bord — la matière d
   assert.ok(Math.max(...autour(40, 19, 3)) <= 0.12, `le lambeau et une cellule autour : ${Math.max(...autour(40, 19, 3))}`);
   assert.ok(Math.min(...autour(28, 18, 5)) >= 0.74, `Azur reliée et son bord : ${Math.min(...autour(28, 18, 5))}`);
   assert.ok(Math.min(...autour(12, 19, 3), ...autour(4, 18, 5)) >= 0.74, 'les corps du joueur et leurs bords');
+});
+
+test('163 (i) : l\'anneau « Azur » se pose sur le corps que son cœur tient, pas sur le lambeau éteint ; quand on ne voit d\'elle que le lambeau, sur lui, comme avant', () => {
+  // (vu dans la vraie page, graine 13, à 2:50 : 58 cellules éteintes, une seule vive, et l'anneau « Azur · Humeur − 10 » au milieu des éteintes)
+  const s = scene(), joueur = s.monde.organismes[1], vive = s.azurRelie[0];
+  for (const i of s.azurRelie) joueur.revele[i] = i === vive ? 1 : 0;
+  assert.equal(celluleAzur(lire(s.monde)), vive, 'neuf cellules éteintes, une vive');
+  joueur.revele[vive] = 0; assert.equal(celluleAzur(lire(s.monde)), 20 * s.monde.L + 41, 'le lambeau seul : son milieu');
 });
 
 test('163 (i) : au rejeu de la graine 13, après la coupe de 2:18, les cellules montrées qu\'aucun chemin ne relie au cœur d\'Azur sont éteintes, et elles seules', () => {
