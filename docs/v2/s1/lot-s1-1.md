@@ -6,7 +6,7 @@ partagés, `nice -n 19`). Aucune mesure de coût, aucun run de CI.
 
 **En bref.** Quand le joueur donne un ordre, l'écran répond à l'image suivante ; quand il subit un coup, l'écran dit où et
 pourquoi. Le corps ne pousse que vers les Appels du joueur. **Son cœur, lui, peut encore bouger sans ordre** : quand il a faim à
-Premier contact, et quand son corps se rompt (§ 6). Premier contact se gagne par le siège, et l'écran l'explique.
+Premier contact, et quand son corps se rompt ; l'écran l'annonce dans les deux cas (§ 6). Premier contact se gagne par le siège, et l'écran l'explique.
 
 - **Tenus : S1-01 à S1-09, S1-11 à S1-13**, et S1-10 avec le joueur automatique d'aujourd'hui.
 - **Non tenu : S1-15** (la riposte d'Azur ne joue jamais). Reportée en T2, comme S1-16 (a) et (c).
@@ -181,9 +181,11 @@ Relevés : `releves/155-*`. J2-38, 10 sur 10, relivre les quatre lieux (`livrais
 
 1. **Premier contact : le cœur y marche encore** quand il a faim (155 i : jugé à part, annoncé). Proposition : garder ainsi, et donner l'ordre
    « déplacer le cœur » en T2.
-2. **Le cœur peut encore sauter sans ordre après une rupture**, dans tous les lieux : coupé de son corps, il rejoint le plus gros morceau. Vu à Premier
-   contact, campagne 4, tic 2 639, de (22, 57) à (73, 57). La décision ne parle que de la faim. **Au sens de 155 (i), c'est une partie qui bouge
-   sans ordre** : le second joueur neuf peut renvoyer le lot pour cela. Proposition : le trancher avant lui, au moins par une annonce.
+2. **Le cœur qui saute après une rupture** sans coupe : tranché par la décision 156 (a). La règle reste, elle garde au joueur la plus grande part
+   de son corps ; elle ne se fait plus en silence. Au même tic : « Ton cœur est passé ici, sur ton plus gros morceau », un trait fléché depuis
+   son ancienne place (trois pouls), et au carnet la cause, la direction et le remède. Rare : une partie sur 18 (Premier contact, Le détour, La
+   lampe, Scripté et écran, graines 1 à 3). Vérifié dans cette partie-là (Le détour, écran, graine 3, tic 3 609, de (57, 20) à (76, 39)).
+   Essais 49dfc55 (vus échouer) et 0e7cc7d, code a94bffb ; huit mutations jouées à la main, trois survivaient, prises par 0e7cc7d.
 3. **La lampe** : l'encaissé baisse de moitié et un cœur meurt une fois (écran, graine 7), sans défaite. Proposition : le regarder avec S1-10 en T2.
 4. **La Lame, une Morsure déjà posée** : l'écran ne connaît pas le couloir qu'elle ouvre ; l'aperçu s'ouvre, puis dit le refus. Proposition : porter le
    couloir dans la trame en T2.
