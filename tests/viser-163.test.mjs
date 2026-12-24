@@ -109,15 +109,25 @@ test('163 (a) : la feuille d\'Azur ouverte à côté d\'elle garde [Appel ici] v
 
 test('163 (a) : l\'automate à l\'écran pose un Appel à côté d\'Azur comme un joueur, par sa feuille : jamais une Morsure à la place, sa cellule à un doigt près', () => {
   const vue = monde({ tic: 0 });   // au tic 0, l'automate décide
-  for (let graine = 1; graine <= 20; graine++) {
+  const jouer = (graine, notions) => {
     const camera = creerCamera({ largeur: vue.W, hauteur: vue.H }), soumis = [], lances = [];
     redimensionner(camera, 823, 707); poserBoite(camera, { cx: 60, cy: 52, rayon: 50 });
-    const controle = creerControle({ camera, notions: NOTIONS, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
-    const automate = creerAutomateEcran({ controle, camera, graine, notions: NOTIONS, parGestes: true, decider: (o, l) => { l.push({ type: 'appeler', x: 76, y: 42, typeAppel: 'etendue' }); } });
+    const controle = creerControle({ camera, notions, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
+    const automate = creerAutomateEcran({ controle, camera, graine, notions, parGestes: true, decider: (o, l) => { l.push({ type: 'appeler', x: 76, y: 42, typeAppel: 'etendue' }); } });
     controle.trame(vue); automate.trame(vue);
-    assert.deepEqual([soumis.map(c => c.type), automate.bilan().manques.length], [['appeler'], 0], `graine ${graine} : ${JSON.stringify(soumis)}`);
-    assert.ok(Math.hypot(soumis[0].x - 76, soumis[0].y - 42) <= 12 * Math.SQRT2 / camera.echelle + 1, `graine ${graine} : ${JSON.stringify(soumis)} à ${camera.echelle}`);
+    return { soumis, manques: automate.bilan().manques.length, echelle: camera.echelle };
+  };
+  let memes = 0;
+  for (let graine = 1; graine <= 20; graine++) {
+    const { soumis, manques, echelle } = jouer(graine, NOTIONS);
+    assert.deepEqual([soumis.map(c => c.type), manques], [['appeler'], 0], `graine ${graine} : ${JSON.stringify(soumis)}`);
+    assert.ok(Math.hypot(soumis[0].x - 76, soumis[0].y - 42) <= 12 * Math.SQRT2 / echelle + 1, `graine ${graine} : ${JSON.stringify(soumis)} à ${echelle}`);
+    // la feuille ouverte là où le doigt s'est relevé : l'Appel que donnait ce même glisser avant la décision 163 (celui d'un lieu sans
+    // Morsure), à la même cellule ; seul un doigt relevé sur une cellule d'Azur même recommence, comme avant
+    const avant = jouer(graine, NOTIONS.filter(n => n !== 'morsure')).soumis;
+    if (vue.proprio[avant[0].y * vue.W + avant[0].x] === 0) { memes++; assert.deepEqual(soumis, avant, `graine ${graine}`); }
   }
+  assert.ok(memes >= 15, `${memes} graines sur 20 au même endroit`);
 });
 
 // ---------------------------------------------------------------- (b) un flocon couvert
