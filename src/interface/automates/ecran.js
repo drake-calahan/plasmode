@@ -158,6 +158,25 @@ export function auCoeurDe(C, org, x, y) {
   }
   return { x, y };
 }
+/**
+ * (Décision 164 a) La cellule la plus épaisse de l'organisme `org`, `{ x, y }` : celle qui a le plus de cellules à lui et le moins à ton
+ * corps autour d'elle (à 2 cellules, les plus proches comptant double) ; à égalité, le plus petit indice ; null s'il n'en a pas. Là
+ * s'ouvre la feuille d'une rivale : c'est ce que vise un œil. Avant, auCoeurDe depuis sa première cellule : un éclat seul au bord d'un
+ * flocon (Premier contact, graine 1, tic 2938), où le doigt bruité posait un Appel.
+ */
+export function plusEpaisse(C, org) {
+  let m = -1, mieux = -Infinity;
+  for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) {
+    if (C.proprio[j * C.W + i] !== org) continue;
+    let n = 0;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+      const u = i + a, w = j + b, p = u < 0 || w < 0 || u >= C.W || w >= C.H ? 0 : C.proprio[w * C.W + u];
+      if (p === org) n += 3 - Math.max(Math.abs(a), Math.abs(b)); else if (p === JOUEUR) n -= 3 - Math.max(Math.abs(a), Math.abs(b));
+    }
+    if (n > mieux) { mieux = n; m = j * C.W + i; }
+  }
+  return m < 0 ? null : { x: m % C.W, y: (m - (m % C.W)) / C.W };
+}
 
 /**
  * Crée l'automate à l'écran sur un contrôle (creerControle) et sa caméra (au palier × 1). `graine` : celle du bruit ;
@@ -308,8 +327,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   function echanger(d, C) {
     const m = MONTANTS_ECHANGE.indexOf(d.x);
     if ((d.acte === 'troc' || d.acte === 'tribut') && (m < 0 || !Number.isInteger(d.k1))) return false;
-    const i = C.proprio.indexOf(d.cible);
-    const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W);
+    const cellule = plusEpaisse(C, d.cible);
     if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible)) return false;
     if (d.acte === 'troc') {
       if (!bouton('troc') || !bouton('donne', d.k1) || !bouton('montant', m) || !bouton('demande', d.k2)) return false;
@@ -459,9 +477,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       case 'traiter': {
         if (ACTES_DE_NOTION.includes(d.acte)) return echanger(d, C);
         if (controle.etat().feuille?.genre !== 'traiter') {
-          // la feuille de la rivale (touchée au cœur de son corps, depuis sa première cellule), puis [Traiter]
-          const i = C.proprio.indexOf(d.cible);
-          const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W);
+          // la feuille de la rivale (touchée là où elle est la plus épaisse), puis [Traiter]
+          const cellule = plusEpaisse(C, d.cible);
           if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible) || !bouton('traiter')) return false;
         }
         return bouton(d.acte) && confirmer(f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte);

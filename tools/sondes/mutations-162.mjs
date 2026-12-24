@@ -36,7 +36,7 @@ const MUTATIONS = [
   ['E2', 'l\'anneau est sur son cœur et ne le dit pas', LE, 'coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue))', 'TEXTE_AZUR_HUMEUR(humeurAzur(vue))', ecran],
   ['E3', 'l\'Objectif tait ce qui lui reste à manger', HU, 'M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1', 'M[VI_COEUR] >= 0 ? -1 : -1', ecran],
   ['E4', 'l\'Objectif perd le moyen', A1, ': `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim', ': `${faim', ecran],
-  ['E5', '« vient manger ici » sans faim', LE, 'vue.vivres[VI_FAIM] === 1 && soucheDe(vue, l.org) === SOUCHE_AZUR_TOILE ? VIENT_MANGER', 'soucheDe(vue, l.org) === SOUCHE_AZUR_TOILE ? VIENT_MANGER', ecran],
+  ['E5', '« vient manger ici » sans faim', 'src/interface/annonces.js', 'vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && souche', 'souche', ecran],   // (annonces.js, décision 164 d ; avant, lentilles.js)
   ['E6', '« affame » malgré une voisine cachée', NO, '!coeurMange(vue, coeur, meurt, true)', '!coeurMange(vue, coeur, meurt, false)', ecran],
   ['E7', '« affame » d\'un cœur qui ne mangeait déjà plus', NO, 'return !meurt(coeur) && coeurMange(vue, coeur, RIEN, false) &&', 'return !meurt(coeur) &&', ecran],
   ['E8', 'une diagonale fermée laisse passer', NO, 'if (u !== 0 && v !== 0 && (ferme(y * W + a) || ferme(b * W + x))) continue;', '', ecran],
