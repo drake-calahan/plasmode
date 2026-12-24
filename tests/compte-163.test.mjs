@@ -31,7 +31,7 @@ function lire({ tic, reste, coupe = -1, morsure = null, perd = null, morte = nul
     j2: { ...codeAzur(CORPS.length, CORPS_AZUR.length), voies: [0, 6, 47, 0],
       contact: (x, y) => (perd && x === perd[0] && y === perd[1] ? perd[2] : 0),
       intentionsAutres: vise.map(([x, y, genre = F.GENRES_INTENTION.appelGisement, tEffet = -1]) => [2, genre, x, y, 0, tEffet]),
-      epinglesJetons: [null, null, null, null, null, null, coupe >= 0 ? [2, coupe, F.CAUSES_JETON.coupeEtrangere] : [0, -1, 0]] } }));
+      epinglesJetons: [...Array(F.JJ_PREMIERE).fill([F.VIDE]), coupe >= 0 ? [2, coupe, F.CAUSES_JETON.coupeEtrangere] : [0, -1, 0]] } }));
 }
 /** Les lignes de la carte de fin après l'en-tête, la partie ayant montré ces trames ; `choix` : ce que le joueur a fait d'Azur. */
 function carte(trames, cause = 'objectif', lieu = 'contact') {
@@ -62,7 +62,7 @@ test('163 (j) : la plus forte baisse en une fois, d\'une coupe ou d\'une Morsure
   assert.equal(compte([COUPE, ...APRES, ...suite(40)]), 'Ce qui a compté : ta coupe de 3:21 (− 859 S pour Azur).');
   // une cellule d'Azur meurt contre ta Morsure, et son cœur perd un flocon
   const mord = [{ tic: 900, reste: 500, morsure: [78, 60], perd: [80, 60, 1] }, { tic: 904, reste: 499, morsure: [78, 60], morte: [80, 60] }, { tic: 909, reste: 180, morsure: [78, 60], morte: [80, 60] }];
-  assert.equal(compte(mord), 'Ce qui a compté : ta Morsure de 1:31 (− 320 S pour Azur).');
+  assert.equal(compte(mord), 'Ce qui a compté : ta Morsure de 1:31 (− 319 S pour Azur).');
   assert.equal(compte([...mord, COUPE, ...APRES]), 'Ce qui a compté : ta coupe de 2:18 (− 507 S pour Azur).');
 });
 

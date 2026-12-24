@@ -240,10 +240,10 @@ export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touc
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 
 // les catégories du champ `marque` (corps.js, CATEGORIES : les 6 du profil, puis Organes) et ce qui donne chaque fait
-// (marques.js), dit comme un geste réussi
+// (marques.js), dit comme un geste réussi ; (décision 163 j) le fait 11 disait « gagné sans couper ton corps » à qui avait coupé Azur
 const CATEGORIES = Object.freeze(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage', 'Organes']);
 const FAITS = Object.freeze(['', 'Fourche gardée', 'chemins courts', 'cœur remplaçable', 'cœur très remplaçable', 'Azur dévorée', 'Morsure tenue', '', 'lieu presque tout révélé',
-  'gisement trouvé en explorant', '3:00 au Calme', 'gagné sans couper ton corps', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
+  'gisement trouvé en explorant', '3:00 au Calme', 'sans coupe dans ton propre corps', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
   'organe actif 3:00 de suite', 'trois vocations', 'habitude acquise', 'raid paré', 'dons à une rivale', 'fusion']);
 /** « Prédation + 1 : Morsure tenue » ; sans fait connu, la catégorie seule. */
 export const ligneMarque = (categorie, fait) => `${CATEGORIES[categorie] ?? 'Marque'} + 1${FAITS[fait] ? ` : ${FAITS[fait]}` : ''}`;
