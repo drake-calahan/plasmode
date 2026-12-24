@@ -287,6 +287,11 @@ test('160 (b) : un [Trancher] de feuille refusé pour sa place n\'arme pas la La
   b.trame({ j3: { apercuActe: [COMMANDES.couper, 1, 0, 0, 0, 0, 0, RAISONS.invalide] } });
   assert.deepEqual([b.etat().fantome, b.etat().lame, b.etat().refus?.raison], [null, false, RAISONS.invalide]);
   assert.ok(b.ligne()); assert.doesNotMatch(b.ligne(), /Lame/);
+  // la règle, après [Confirmer] : la feuille est fermée, un trait de Lame l'a précédé
+  const c = banc({ monde: AVEC_MORSURE }); c.ctl.bouton('lame'); c.glisser([78, 67], [78, 73]); assert.ok(c.ctl.bouton('confirmer'));
+  c.trame(); c.clic([59, 52]); assert.ok(c.ctl.bouton('trancher')); assert.ok(c.ctl.bouton('confirmer')); assert.equal(c.etat().feuille, null);
+  c.trame({ evenements: [{ type: EVENEMENTS.refus, a1: COMMANDES.couper, a2: RAISONS.invalide, a3: 0 }] });
+  assert.deepEqual([c.etat().lame, c.etat().refus?.raison], [false, RAISONS.invalide]); assert.doesNotMatch(c.ligne(), /Lame/);
 });
 
 test('160 (c) : [Lever] ferme la feuille de l\'épingle : le toucher suivant du sol nu pose l\'Appel, au lieu de la fermer', () => {
