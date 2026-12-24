@@ -54,7 +54,7 @@
 // Les champs d_p et dmin_p sont du travail (monde.travail.epingles[id], une case par cible, vidé à la restauration) : ils
 // se refont de l'état. Les compteurs sont des champs d'organisme (corps.js), par rang d'épingle.
 
-import { publier, variables, apresRestauration } from './monde.js';
+import { publier, variables, apresRestauration, apresCopie } from './monde.js';
 import { gisementRevele } from './sol.js';
 import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
@@ -78,6 +78,9 @@ export function installerIntention(monde) {
   monde.travail.epingles = [];
   monde.travail.essaiService = { d: Float64Array.of(0.5, 0.5), e: new Uint8Array(1), t: new Int32Array(3), c: new Int32Array(1), b: Float64Array.of(0.5) };
   apresRestauration(monde, m => { for (const E of m.travail.epingles) if (E) E.cible.fill(-1); });
+  // (le compte des Relier posés n'est pas de l'état : une partie reprise et une jumelle le refont, sinon leurs têtes attendraient le relevé
+  // de la seconde ; docs/v2/s1/contre-s1-2a2.md, D1)
+  apresRestauration(monde, compterRelier); apresCopie(monde, compterRelier);
 }
 
 // ------------------------------------------------------------------------------- le service relatif (S1, § 2.1 à § 2.4)
@@ -224,6 +227,19 @@ function poserTetes(monde, org, frais) {
     for (let k = 0; k < 2; k++) if (tetes[k] >= 0) maxBloc(org.attrait, org.epingleDe, T.zeroRelier, -tetes[k], E.note, 0, 0, E.bonus, dabord, (r + 1) * relatif, tetes[k], tetes[k] + 1);
   }
   T.posesRelier[org.id] = poses;
+}
+/**
+ * Refait de l'état seul le compte des Relier posés de chaque organisme (monde.travail.posesRelier), que l'étape des jetons lit et que poserTetes
+ * tient au fil du jeu : après une restauration, une copie, ou une épingle posée hors des commandes. N'alloue rien.
+ */
+export function compterRelier(monde) {
+  const O = monde.organismes, poses = monde.travail.posesRelier;
+  for (let id = 1; id < O.length; id++) {
+    const liste = O[id].etat.intentions;
+    let n = 0;
+    for (let r = 0; r < liste.length; r++) n += liste[r].type === TYPE_RELIER ? 1 : 0;
+    poses[id] = n;
+  }
 }
 function noterPortee(note, P) { note[0] = P.porteeIntention * PAS; }
 // bonus[0] ← les notes de plus de « d'abord » : la fenêtre de service du tic plus MARGE_DABORD

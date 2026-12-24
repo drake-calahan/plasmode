@@ -25,7 +25,7 @@ export function installerRelier(monde) {
   T.boutsRelier = [new Int32Array(N), new Int32Array(N)];   // les cellules des deux bouts, et la distance de chacune à la cellule choisie
   T.rangsRelier = [new Int32Array(N), new Int32Array(N)];
   T.tetesRelier = new Int32Array(2);
-  T.posesRelier = new Int32Array(ORGANISMES_MAX + 1);   // les Relier posés de chaque organisme (intention.js, poserTetes)
+  T.posesRelier = new Int32Array(ORGANISMES_MAX + 1);   // les Relier posés de chaque organisme (intention.js, poserTetes et compterRelier)
   T.zeroRelier = new Float64Array(1);   // la distance d'une tête à elle-même (intention.js, poserTetes)
   // (le jeu n'en change jamais ; tools/sondes/relier-s1.mjs y mesure d'autres valeurs)
   T.reglesRelier = { max: RELIER_MAX, detour: DETOUR_MIN };
