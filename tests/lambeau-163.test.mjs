@@ -1,0 +1,87 @@
+// Décision 163 (i) du J3 (cahier, § 0.45) : un lambeau d'Azur, qu'aucun de ses cœurs ne tient plus, se dessine éteint. Au rejeu de la
+// graine 13, un morceau de 18 à 58 cellules reste bleu vif pendant deux minutes : le joueur neuf le mord et le coupe, croyant couper Azur.
+// La logique le sait (composerCorps : un corps sans cœur, tDelie) ; la trame le porte sans champ neuf : la satisfaction (champ 2) d'une telle
+// cellule vaut −1, et la peau, qui grise déjà une cellule affamée, l'éteint. Seules les cellules montrées le disent, sous la donnée
+// `conduite: 1` seulement : ailleurs, un lambeau posé sur un flocon nourrit encore Azur (le siège y compte toutes ses cellules).
+// Mutations qui doivent faire échouer un essai (tools/sondes/mutations-163b.mjs) : le lambeau éteint dans tous les lieux ; une cellule cachée
+// marquée ; le corps relié éteint aussi ; les cellules du joueur éteintes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as F from '../src/logique/trame-format.js';
+import { creerMonde } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
+import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
+import { installerLieu } from '../src/logique/lieux/regle.js';
+import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerAdaptateur } from '../src/peau/adaptateur.js';
+import { Peau } from '../src/v2/peau.js';
+import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
+import { mondeDe } from '../src/jeu/partie.js';
+
+const LAMBEAU = -1;
+/** Azur (son cœur en (30, 20), et un lambeau de 3 × 3 en (40, 20)) et le joueur (son cœur en (6, 20), et un corps délié en (12, 20)) ; tout est vu. */
+function scene({ conduite = 1 } = {}) {
+  const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 1;
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' }), L = monde.L;
+  azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
+  const bloc = (o, x0, y0, n) => { const l = []; for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) { naitre(monde, o, y * L + x, 1); l.push(y * L + x); } return l; };
+  const s = { monde, azurRelie: bloc(azur, 28, 18, 5), lambeau: bloc(azur, 40, 19, 3), relie: bloc(joueur, 4, 18, 5), delie: bloc(joueur, 12, 19, 3) };
+  placerCoeur(monde, azur, 20 * L + 30); placerCoeur(monde, joueur, 20 * L + 6);
+  installerLieu(monde, { nom: 'contact', fin: 7200, objectif: { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } } });
+  if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
+  monde.tic = 9; composerCorps(monde);
+  for (const i of [...s.azurRelie, ...s.lambeau]) joueur.revele[i] = 1;
+  monde.sat.fill(0.75);
+  return s;
+}
+const lire = m => { const t = new ArrayBuffer(F.tailleTrame(m.L, m.H)), E = creerEcrivain(m, [t]); ecrireTrame(E, 0); return creerLecteur().lire(t); };
+const sat = (v, l) => [...new Set(l.map(i => v.cellules[F.CE_LARGEUR * i + F.CE_SAT]))];
+
+test('163 (i), trame : la satisfaction d\'une cellule montrée d\'un lambeau d\'Azur vaut − 1 ; son corps relié et les corps du joueur gardent la leur', () => {
+  const s = scene(), v = lire(s.monde);
+  assert.deepEqual(sat(v, s.lambeau), [LAMBEAU]); assert.deepEqual(sat(v, s.azurRelie), [0.75]);
+  assert.deepEqual(sat(v, s.relie), [0.75]); assert.deepEqual(sat(v, s.delie), [0.75], 'le corps délié du joueur : comme avant');
+  assert.equal(F.SAT_LAMBEAU, LAMBEAU, 'nommée dans trame-format.js');
+  assert.ok(readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8').includes('−1 pour une cellule d\'un lambeau'), 'trame.md le dit');
+});
+
+test('163 (i), trame : une cellule cachée du lambeau ne dit rien ; hors de la donnée `conduite: 1`, la satisfaction est écrite comme avant', () => {
+  const s = scene(); s.monde.organismes[1].revele[s.lambeau[4]] = 0;
+  const v = lire(s.monde);
+  assert.deepEqual(sat(v, [s.lambeau[4]]), [0], 'dans l\'ombre'); assert.deepEqual(sat(v, s.lambeau.filter((_, k) => k !== 4)), [LAMBEAU]);
+  for (const conduite of [null, 0]) { const t = scene({ conduite }), w = lire(t.monde); assert.deepEqual(sat(w, t.lambeau), [0.75], `conduite ${conduite}`); }
+});
+
+test('163 (i), trame : recousu, le lambeau se rallume au calcul suivant des corps', () => {
+  const s = scene(), { monde: m } = s, L = m.L, azur = m.organismes[2];
+  assert.deepEqual(sat(lire(m), s.lambeau), [LAMBEAU]);
+  for (let x = 33; x <= 39; x++) naitre(m, azur, 20 * L + x, 1);
+  m.sat.fill(0.75); composerCorps(m); assert.deepEqual(sat(lire(m), s.lambeau), [0.75], 'recousu');
+});
+
+test('163 (i), peau : l\'adaptateur et la texture `corps` éteignent le lambeau, et lui seul (le gris de la faim, satisfaction 0)', () => {
+  const s = scene(), v = lire(s.monde), A = creerAdaptateur(v.W, v.H), c = A.remplir(v), peau = new Peau({ W: v.W, H: v.H, cell: 8, agents: 1024, finesse: 1 });
+  peau.tic(c, true);
+  const B = l => [...new Set(l.map(i => peau.corps[4 * i + 2]))];
+  assert.deepEqual(B(s.lambeau), [0]); assert.deepEqual(B(s.azurRelie), [191]); assert.deepEqual(B(s.relie), [191]); assert.deepEqual(B(s.delie), [191]);
+});
+
+test('163 (i) : au rejeu de la graine 13, après la coupe de 2:18, les cellules montrées qu\'aucun chemin ne relie au cœur d\'Azur sont éteintes, et elles seules', () => {
+  const m = mondeDe(rejouerNeuf(13, { fin: 1400 })), v = lecteurDuMonde(m)(), az = m.organismes[2], vus = new Set(), pile = az.etat.coeurs.filter(c => c.cellule >= 0).map(c => c.cellule);
+  // les cellules d'Azur que son cœur tient, par les voisines de 8 (une diagonale fermée par un mur ou un autre corps ne passe pas)
+  const ferme = j => m.mur[j] !== 0 || (m.proprio[j] !== 0 && m.proprio[j] !== 2);
+  for (const c of pile) vus.add(c);
+  while (pile.length > 0) { const i = pile.pop(); for (let d = 0; d < 8; d++) { const j = i + m.voisin[d]; if (m.proprio[j] === 2 && !vus.has(j) && !ferme(i + m.pasX[d]) && !ferme(i + m.pasY[d])) { vus.add(j); pile.push(j); } } }
+  let eteintes = 0, vives = 0;
+  for (let a = 0; a < az.n; a++) {
+    const i = az.liste[a]; if (v.revele[i] !== 1) continue;
+    const e = v.cellules[4 * i + F.CE_SAT] === LAMBEAU; assert.equal(e, !vus.has(i), `cellule ${i % m.L}, ${(i / m.L) | 0}`); if (e) eteintes++; else vives++;
+  }
+  assert.ok(eteintes >= 15 && vives >= 15, `${eteintes} éteintes, ${vives} vives`);
+  for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) assert.ok(v.cellules[4 * i + F.CE_SAT] >= 0, 'le joueur');
+});
