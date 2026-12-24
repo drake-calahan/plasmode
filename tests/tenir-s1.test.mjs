@@ -268,10 +268,12 @@ test('S1 § 2.6 : un journal sans champ ordre se rejoue au bit près — le Scri
   // (refondu par S1-1c : le relevé a été joué avant la donnée `tresorMinJoueur` (§ 2.15), que l'état du lieu porte ; il se
   // rejoue sous les données de son temps, et le lieu ouvert, avec la donnée, garde le tic et les cellules. Forme d'avant :
   // « const ouvert = lireLieu('contact'), ferme = { ...ouvert, aides: ouvert.aides.filter(n => n !== 'tenir') }; »)
-  const { pousseChoisie, usureMorsure, ...ouvert } = lireLieu('contact'), { tresorMinJoueur, ...avant } = ouvert, ferme = { ...avant, aides: ouvert.aides.filter(n => n !== 'tenir') };
+  const { pousseChoisie, usureMorsure, ordres, ...ouvert } = lireLieu('contact'), { tresorMinJoueur, ...avant } = ouvert, ferme = { ...avant, aides: ouvert.aides.filter(n => n !== 'tenir') };
   // (refondu par S1-1f, décision 154 a et e : le relevé précède aussi `pousseChoisie` et `usureMorsure` ; les deux passes se
   // jouent sans elles. Forme d'avant : « const ouvert = lireLieu('contact'), { tresorMinJoueur, ...avant } = ouvert »)
-  assert.deepEqual([pousseChoisie, usureMorsure], [1, 300]);
+  // (refondu par S1-2a1, § 2.6 : le relevé précède la donnée `ordres`, qui doit dire la même chose que les notions ; les deux passes se
+  // jouent sans elle. Forme d'avant : « const { pousseChoisie, usureMorsure, ...ouvert } = lireLieu('contact') »)
+  assert.deepEqual([pousseChoisie, usureMorsure], [1, 300]); assert.ok(ordres.includes('tenir'));
   assert.equal(tresorMinJoueur, 5);
   assert.ok(ouvert.aides.includes('tenir'), 'Premier contact ouvre Tenir (151 a)');
   for (const nom of ['eveil', 'detour', 'dedale', 'carmin']) { const d = lireLieu(nom); assert.ok(![...d.notions, ...(d.aides ?? [])].includes('tenir'), `${nom} : pas encore (151 a)`); }

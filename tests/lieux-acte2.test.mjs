@@ -274,7 +274,9 @@ test('J3-60 (4) et (7), Le dédale : aucune métrique ne nomme une notion ; ambi
   for (const champ of ['objectif', 'objectifVariante']) for (const n of noms(d[champ])) assert.ok(!interdits.has(n), `${champ} nomme ${n}`);
   assert.deepEqual(d.ambitions, [1, 5, 6, 7, 8]);
   assert.ok(d.ambitions.every(a => AMBITIONS_RESERVE.includes(a)) && !d.ambitions.includes(3) && !d.ambitions.includes(4));
-  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur']);
+  // refondu à la tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8, décision 158 c : Le dédale ouvre la Route, à sa place dans l'ordre de la
+  // table, après « poussee ») ; forme d'avant : la même liste sans 'route'
+  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'route', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur']);
   assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition', 'tribut', 'fusionner']);
   assert.deepEqual(d.actes, ['devorer', 'epargner', 'troc', 'pacte', 'tribut', 'fusionner']);
   assert.deepEqual(d.lentilles, ['flux', 'solidite', 'besoins', 'traces', 'tracesComplete']);
@@ -451,7 +453,9 @@ test('J3-60 (3), Carmin : notions.json porte la ligne de Carmin (retenue et cite
   const noms = T.lieux.map(x => x.nom);
   assert.ok(noms.indexOf('carmin') > noms.indexOf('lampe') && noms.indexOf('carmin') < noms.indexOf('dedale'), 'après La lampe, avant Le dédale (ordre de LIEUX_ACTE_II)');
   // les notions cumulées de la table jusqu'à Carmin sont exactement celles de Carmin (premier lieu de l'acte II)
-  const cumul = sansPriorite(T.lieux.slice(0, noms.indexOf('carmin') + 1).flatMap(x => x.neuves));
+  // refondu à la tâche S1-2a1 (décision 158 c : la Route s'ouvre au Détour ; Carmin reçoit ses données S1 à T3, comme « priorite ») ;
+  // forme d'avant : « const cumul = sansPriorite(T.lieux.slice(0, noms.indexOf('carmin') + 1).flatMap(x => x.neuves)); »
+  const cumul = sansPriorite(T.lieux.slice(0, noms.indexOf('carmin') + 1).flatMap(x => x.neuves)).filter(n => n !== 'route');
   assert.deepEqual([...d.notions].sort(), [...cumul].sort());
   assert.equal(verifierNotions(T), true);
 });
