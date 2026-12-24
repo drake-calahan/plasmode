@@ -17,7 +17,7 @@ import { creerCamera, redimensionner, poserBoite, versEcranDans } from '../src/i
 import { disposition, creerHud, modeleHud, STYLE } from '../src/interface/hud.js';
 import { duree } from '../src/interface/textes/eveil.js';
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
-import { creerRencontres, BULLES, DUREE_BULLE, TEXTES_BULLES } from '../src/interface/rencontres.js';
+import { creerRencontres, BULLES, DUREE_BULLE, DUREE_EFFACEMENT, TEXTES_BULLES } from '../src/interface/rencontres.js';
 
 // une vue factice : les champs que lit rencontres.js, vides (W × H cellules)
 function vueVide(tic = 0, W = 20, H = 20) {
@@ -29,11 +29,13 @@ function vueVide(tic = 0, W = 20, H = 20) {
     epingles: plein(F.EP_LIGNES * F.EP_LARGEUR, F.VIDE), coeurs: plein(F.CO_LIGNES * F.CO_LARGEUR, F.VIDE),
     structures: plein(F.ST_LIGNES * F.ST_LARGEUR, F.VIDE), souches: plein(F.SO_LIGNES * F.SO_LARGEUR, F.VIDE),
     observateur: new Float32Array(F.OBS_LARGEUR), annonces: new Float32Array(F.AN_LIGNES * F.AN_LARGEUR),
+    // (décision 157 j) un Appel libre, aucune Poussée en route : ce que lit offre.js
+    jetons: Float32Array.from({ length: F.JE_PREMIER + F.JE_LIGNES * F.JE_LARGEUR }, (_, k) => (k === F.JE_LIBRES ? 1 : 0)), poussees: plein(F.PO_LIGNES * F.PO_LARGEUR, F.VIDE),
   };
 }
 const epingle = (v, x, y, numero = 1) => { const b = 0; v.epingles[b + F.EP_NUMERO] = numero; v.epingles[b + F.EP_X] = x; v.epingles[b + F.EP_Y] = y; return v; };
 const delie = (v, n, x) => { v.delieN = n; v.delieX = x; return v; };
-const coeur = (v, x, y, repu) => { v.coeurs[F.CO_X] = x; v.coeurs[F.CO_Y] = y; v.coeurs[F.CO_REPU] = repu ? 1 : 0; return v; };
+const coeur = (v, x, y, repu) => { v.coeurs[F.CO_X] = x; v.coeurs[F.CO_Y] = y; v.coeurs[F.CO_REPU] = repu ? 1 : 0; v.coeurs[F.CO_TRESOR] = 40; return v; };
 const scalpel = (v, cellule, tEffet) => { const A = v.annonces; A[F.AN_GENRE] = F.GENRES_ANNONCE.prelevement; A[F.AN_T_EFFET] = tEffet; A[F.AN_C0] = cellule; A[F.AN_C1] = -1; A[F.AN_C2] = -1; A[F.AN_ETAT] = 0; return v; };
 const pont = (v, x, y, numero = 7) => { const S = v.structures; S[F.ST_NUMERO] = numero; S[F.ST_TYPE] = F.coderStructure(F.TYPES_STRUCTURE.pont, 0); S[F.ST_X] = x; S[F.ST_Y] = y; return v; };
 const azur = (v, x, y) => { v.souches[F.SO_LARGEUR + F.SO_NUMERO] = 2; v.souches[F.SO_LARGEUR + F.SO_SOUCHE] = F.SOUCHE_AZUR; v.proprio[y * v.W + x] = 2; return v; };
@@ -85,10 +87,12 @@ test('U1-9 : rejouer la trame d\'un déclencheur ne remontre pas sa bulle ; deux
   assert.ok(R.version() > v0, 'la croix change la version (l\'image se refait)');
   assert.equal(R.bulle().id, 'delie', 'le second déclencheur du même tic suit');
   assert.deepEqual({ genre: R.bulle().ancre.genre, place: R.bulle().ancre.place }, { genre: 'place', place: 'economie' });
-  // 10 s : elle s'en va d'elle-même (avancer, sans trame : la page en pause)
+  // 10 s : elle s'en va d'elle-même (avancer, sans trame) ; (décision 157 j) elle s'efface d'abord à sa place
   R.avancer(2 + DUREE_BULLE - 0.1);
   assert.equal(R.bulle().id, 'delie');
   R.avancer(2 + DUREE_BULLE + 0.1);
+  assert.deepEqual([R.bulle().id, R.bulle().partante], ['delie', true]);
+  R.avancer(2 + DUREE_BULLE + 0.2 + DUREE_EFFACEMENT);
   assert.equal(R.bulle(), null);
   // la même trame rejouée deux fois : plus rien
   R.trame(v, 20, {}); R.trame(v, 21, {});
@@ -124,9 +128,46 @@ test('U1-9 : la bulle se ferme au premier geste sur ce qu\'elle désigne ; l\'ob
   P.trame(coeur(vueVide(9), 6, 6, true), 0, {});
   assert.equal(P.bulle(), null);
   const Q = creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'] });
+  // (refondu, décision 157 j ; forme d'avant : la bulle venait sans épingle, sur le cœur (6, 6), et envoyait le joueur vers un refus)
   Q.trame(coeur(vueVide(9), 6, 6, true), 0, {});
+  assert.equal(Q.bulle(), null, 'aucune épingle : rien à toucher');
+  Q.trame(epingle(coeur(vueVide(10), 6, 6, true), 3, 4), 0.1, {}); Q.fermer();
   assert.equal(Q.bulle().id, 'repu');
-  assert.deepEqual([Q.bulle().ancre.x, Q.bulle().ancre.y], [6, 6]);
+  assert.deepEqual([Q.bulle().ancre.x, Q.bulle().ancre.y], [3, 4]);
+});
+
+test('157 (j), N5 : la bulle « Cœur repu » ne vient que sur une épingle dont la feuille offre [Poussée], et s\'en va si elle ne l\'offre plus', () => {
+  const vues = 1 << BULLES.indexOf('epingle'), v = tic => epingle(coeur(vueVide(tic), 6, 6, true), 3, 4);
+  const neuve = (o = {}) => creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'], vues, ...o });
+  const refus = {
+    'aucun Appel libre': w => { w.jetons[F.JE_LIBRES] = 0; }, 'une Morsure': w => { w.epingles[F.EP_TYPE] = 5; },
+    'une Poussée en route': w => { w.poussees.set([1, 0, 3, 20, 340]); }, 'trésor sous le seuil': w => { w.coeurs[F.CO_TRESOR] = 4; },
+  };
+  for (const [nom, casse] of Object.entries(refus)) {
+    const R = neuve(), w = v(9); casse(w);
+    R.trame(w, 0, {}); assert.equal(R.bulle(), null, nom);
+    R.trame(v(10), 0.1, {}); assert.equal(R.bulle()?.id, 'repu', `${nom}, levé : elle vient`);
+    const x = v(11); casse(x); R.trame(x, 0.2, {}); assert.equal(R.bulle(), null, `${nom}, revenu : elle s'en va`);
+  }
+  // le seuil est celui du lieu
+  const bas = v(9); bas.coeurs[F.CO_TRESOR] = 4; const C = neuve({ seuilPoussee: 1 }); C.trame(bas, 0, {}); assert.equal(C.bulle()?.id, 'repu');
+  // deux épingles, la première est une Morsure : la bulle va sur l'autre
+  const deux = v(9); deux.epingles[F.EP_TYPE] = 5; deux.epingles.set([2, 11, 12], F.EP_LARGEUR); deux.epingles[F.EP_LARGEUR + F.EP_TYPE] = 1;
+  const D = neuve(); D.trame(deux, 0, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [11, 12]);
+});
+
+test('157 (j), N12 : en pause, une bulle reste ; échue, elle s\'efface à sa place avant de s\'en aller ; la croix la ferme aussitôt', () => {
+  const R = creerRencontres({ lieu: 'detour', notions: [] }), v = delie(epingle(vueVide(4), 3, 4), 1, 9.2);
+  R.trame(v, 0, {}); assert.equal(R.bulle().id, 'epingle');
+  for (let t = 0; t <= 60; t += 0.5) R.avancer(t, true);
+  assert.deepEqual([R.bulle().id, R.bulle().partante], ['epingle', false], 'une minute de pause : elle est là');
+  R.avancer(60 + DUREE_BULLE - 0.1); assert.equal(R.bulle().partante, false);
+  const avant = R.version(); R.avancer(60 + DUREE_BULLE + 0.1);
+  assert.deepEqual([R.bulle().id, R.bulle().partante], ['epingle', true], 'elle s\'efface, encore là pour le doigt qui la visait'); assert.ok(R.version() > avant);
+  R.avancer(60 + DUREE_BULLE + 0.1 + DUREE_EFFACEMENT / 2, true); assert.equal(R.bulle().id, 'epingle');
+  R.avancer(60 + DUREE_BULLE + 0.2 + DUREE_EFFACEMENT, true);
+  assert.deepEqual([R.bulle().id, R.bulle().partante], ['delie', false], 'la suivante vient, entière');
+  R.fermer(); assert.equal(R.bulle(), null, 'la croix : aussitôt');
 });
 
 // la vraie trame du Détour, tic 1 : la bulle de l'objectif sur le flocon riche (OB_GISEMENT)
