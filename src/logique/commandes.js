@@ -96,7 +96,8 @@ export const ORDRES = Object.freeze(['prendre', 'explorer', 'tenir', 'route', 'r
 const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3])]);
 /**
  * Les notions de l'acte II connues des règles à l'acte II seulement (fermées dans tout monde de l'acte I, même quand il
- * ouvre tout ou les nomme, comme deplacerCoeur, J3-83) : deplacerCoeur, et celles du lot E4 (partie 3 § 2.8) : soin
+ * ouvre tout ou les nomme) : deplacerCoeur (J3-83 ; depuis la décision 158 e, un lieu de l'acte I qui la nomme l'ouvre : Premier
+ * contact et La lampe ; un monde de l'acte I qui ouvre tout la garde fermée), et celles du lot E4 (partie 3 § 2.8) : soin
  * (Nourrir d'abord), et les vocations livrées, citerne et sphincter, puis bouche (lot E4b). Les vocations relais, jardin
  * et enclos viennent avec leur lot ; vouer est ouvert dès qu'une vocation l'est (VOCATIONS_NOTIONS). Lot R6 (partie 2 § 3) :
  * troc (traiter { acte: 'troc' }, accepter, le Troc proposé des rivales). Lot R7 (partie 2 § 3.4 et § 3.5) : tribut (une
@@ -116,7 +117,8 @@ export function notionOuverte(monde, notion) {
   if (notion === 'vouer') return uneVocationOuverte(monde);
   // (deplacerCoeur, J3-83, et les notions du lot E4 : des notions de l'acte II, connues des règles à l'acte II seulement ;
   // fermées dans tout monde de l'acte I, même quand il ouvre tout ou les nomme, comme au J1)
-  const connue = NOTIONS_CONNUES.includes(notion) || (NOTIONS_ACTE_II.includes(notion) && monde.etat.acte >= 2);
+  // (décision 158 e, tâche S1-2a2) Déplacer le cœur, à l'acte I : connue là où le lieu la nomme, jamais dans un monde qui ouvre tout
+  const connue = NOTIONS_CONNUES.includes(notion) || (NOTIONS_ACTE_II.includes(notion) && (monde.etat.acte >= 2 || (notion === 'deplacerCoeur' && monde.notions !== null)));
   return connue && (monde.notions === null || monde.notions.includes(notion));
 }
 
