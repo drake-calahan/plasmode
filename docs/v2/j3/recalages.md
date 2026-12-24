@@ -36,12 +36,18 @@ lieu du directeur : elle est déclarée au tableau « Leviers » sous « 154 a (
 
 Sprint S1, corrections après le joueur neuf (décision 155 c, § 0.37 du cahier) : `coeurFixe` est posée à l'Éveil, au Détour
 et à La lampe, sur la mesure et la règle écrites là. Premier contact ne l'a pas : le Scripté y perd la graine 3, qu'il gagne
-sous la marche de faim (`docs/v2/s1/releves/155-coeur-fixe.jsonl`, relevé après 155 f). Le dédale et Carmin ne l'ont pas.
+sous la marche de faim (`docs/v2/s1/releves/155-coeur-fixe.jsonl`, relevé après 155 f). Rejugé par la même règle quand le Scripté sait
+déplacer son cœur (tâche S1-2a2, décision 158 e) : toujours non, il y perd la graine 2 (`docs/v2/s1/releves/s2a2-coeur-fixe.jsonl`).
+Le dédale et Carmin ne l'ont pas.
 
 Sprint S1, tâche S1-2a1 (décision 158 b et c, § 0.40 du cahier) : la notion `route` est ouverte au Détour, à Premier contact, à La lampe
 et au Dédale, et la donnée `ordres` dit à cinq lieux quels ordres un Appel peut porter ; la colonne « Levier » nomme la proposition
 du cahier S1 (7 l'ordre, 9 la Route). Au dédale, livré, c'est une règle de lieu du directeur, déclarée au tableau « Leviers » sous
 « 158 b (directeur) ». Carmin n'a ni l'une ni l'autre.
+
+Sprint S1, tâche S1-2a2 (décision 158 b, d et e, § 0.40 du cahier) : l'aide `relier` et l'ordre « relier » s'ouvrent au Détour, à Premier
+contact, à La lampe et au Dédale ; l'aide `deplacerCoeur` à Premier contact et à La lampe. La colonne « Levier » nomme la proposition du
+cahier S1 (7 l'ordre) ou le point de la décision. Au dédale, livré, le levier « 158 b (directeur) » déclare aussi `aides[6]`.
 
 Tableau « Leviers » (lot L2, tâche 1) : la tâche de relevé d'un lieu y déclare ses leviers du § 3 de la partie 4, dans
 leur ordre : le numéro (« (directeur) » pour une règle de lieu, § 8.2), les clés de données qu'il change (« — » pour une
@@ -118,6 +124,16 @@ du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68
 | lampe | S1, 7 (directeur) | `ordres` | absente (les ordres des notions) | `["prendre","explorer","tenir","route"]` | `docs/v2/s1/releves/` : S1-20 (`s2a1-fourche-lampe.jsonl`) | 1 à 20 | Scripté sans Route 20/20 (graines 1 à 10 : les tics de victoire du relevé 155, inchangés) ; avec une Route 12/20 (directe) et 13/20 (autour du disque annoncé) : le Scripté ne reprend pas le flocon après la lampe (au directeur, lot-s1-2a1.md § 3.2) | décision 158 b (§ 0.40 du cahier du J3 ; lot-s1-2a1.md) |
 | dedale | 158 b (directeur) | `notions[15]` | (route absente) | `route` ajoutée | `docs/v2/s1/releves/` : J3-68 et S1-17 (`s2a1-dedale-complet.jsonl`, `s2a1-dedale-route.jsonl`), S1-20 (`s2a1-fourche-dedale.jsonl`) | 1 à 10 (S1-17), 1 à 20 (S1-20) | J3-68 10/10 sans Route (tics 5 330 à 6 090, comme avant) et 10/10 avec une Route (tics 5 300 à 6 360) | décision 158 b et c (§ 0.40 du cahier du J3 ; lot-s1-2a1.md) |
 | dedale | 158 b (directeur) | `ordres` | absente (les ordres des notions) | `["prendre","explorer","route"]` | `docs/v2/s1/releves/` : les mêmes | 1 à 10 (S1-17), 1 à 20 (S1-20) | les mêmes ; « tenir » et « d'abord » n'y sont pas ouverts (au directeur) | décision 158 b (§ 0.40 du cahier du J3 ; lot-s1-2a1.md) |
+| detour | S1, 158 d (directeur) | `aides[1]` | (absente) | `relier` ajoutée | `docs/v2/s1/releves/` : J2-38 (`s2a2-j2-38-detour.jsonl`), longueurs, tenue, utilité (`s2a2-longueurs.jsonl`, `s2a2-tenue.jsonl`, `s2a2-utilite.jsonl`) | 1 à 10 (utilité : 1 à 20) | J2-38 10/10, mêmes tics (6 290) et mêmes empreintes finales qu'avant ; aucun Relier au Scripté ; utilité et tenue manquées sous la règle écrite (au directeur, lot-s1-2a2.md § 3.2 et § 3.3) | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| detour | S1, 7 (directeur) | `ordres` | `["prendre","explorer","route"]` | `["prendre","explorer","route","relier"]` | `docs/v2/s1/releves/` : les mêmes | 1 à 10 (utilité : 1 à 20) | les mêmes | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| contact | S1, 158 d (directeur) | `aides[1]` | (absente) | `relier` ajoutée | `docs/v2/s1/releves/` : J2-38 (`s2a2-j2-38-contact.jsonl`), plans (`s2a2-plans.jsonl`), longueurs et tenue | 1 à 10 (plans : 1 à 20) | J2-38 10/10 (médiane 3 300) ; plans : « attendre » 1/20, « vivres » 19/20, « trancher » 13/20, « assaut » 11/20 | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| contact | S1, 7 (directeur) | `ordres` | `["prendre","explorer","tenir","route"]` | `["prendre","explorer","tenir","route","relier"]` | `docs/v2/s1/releves/` : les mêmes | 1 à 10 (plans : 1 à 20) | les mêmes | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| contact | S1, 158 e (directeur) | `aides[3]` | (absente) | `deplacerCoeur` ajoutée | `docs/v2/s1/releves/` : les mêmes, et `s2a2-coeur-fixe.jsonl`, `s2a2-coeur-presse.jsonl` | 1 à 10 (plans : 1 à 20) | les mêmes ; le Scripté y déplace son cœur ; `coeurFixe` rejugée par la règle de 155 c : non adoptée (graine 2 perdue) | décision 158 b et e (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| lampe | S1, 158 d (directeur) | `aides[1]` | (absente) | `relier` ajoutée | `docs/v2/s1/releves/` : J2-38 (`s2a2-j2-38-lampe.jsonl`), longueurs | 1 à 10 | J2-38 10/10, mêmes tics et mêmes empreintes finales qu'avant | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| lampe | S1, 7 (directeur) | `ordres` | `["prendre","explorer","tenir","route"]` | `["prendre","explorer","tenir","route","relier"]` | `docs/v2/s1/releves/` : les mêmes | 1 à 10 | les mêmes | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| lampe | S1, 158 e (directeur) | `aides[3]` | (absente) | `deplacerCoeur` ajoutée | `docs/v2/s1/releves/` : J2-38 (`s2a2-j2-38-lampe.jsonl`) | 1 à 10 | J2-38 10/10, mêmes tics et mêmes empreintes finales qu'avant : le Scripté de La lampe, au cœur fixe (155 c), ne s'en sert pas | décision 158 b et e (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| dedale | 158 b (directeur) | `aides[6]` | (absente) | `relier` ajoutée | `docs/v2/s1/releves/` : J3-68 (`s2a2-dedale-complet.jsonl`), longueurs | 1 à 10 | J3-68 10/10, tics 5 330 à 6 090 ; mêmes lignes qu'au relevé s2a1b, durées ôtées ; aucun Relier au Scripté | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
+| dedale | 158 b (directeur) | `ordres` | `["prendre","explorer","route"]` | `["prendre","explorer","route","relier"]` | `docs/v2/s1/releves/` : les mêmes | 1 à 10 | les mêmes | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
 
 ## Leviers
 

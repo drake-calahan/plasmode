@@ -13,11 +13,11 @@
   "seuil": "gagnée"
  },
  "detour": {
-  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "d45439b",
-  "run": null,
+  "decision": "décisions 158 b et d du J3 (sprint S1, tâche S1-2a2 : l'aide et l'ordre Relier ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "5cfc20ab",
+  "run": 51599532760,
   "releves": [
-   "docs/v2/s1/releves/s2a1-j2-38-detour.jsonl"
+   "docs/v2/s1/releves/s2a2-j2-38-detour.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -26,11 +26,11 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décisions 158 b et c, puis 162 du J3 (sprint S1 : notion route et donnée ordres ; Azur suit ses vivres, conduite 1 ; le siège compté à son cœur ; relivraison selon la décision 62 d, sur les deux réunies ; relevé joué au conteneur, sans run CI)",
-  "commit": "6c148ce8",
-  "run": null,
+  "decision": "décisions 158 b, d et e du J3 (sprint S1, tâche S1-2a2 : les aides Relier et Déplacer le cœur, l'ordre Relier ; le Scripté sait déplacer son cœur ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "5cfc20ab",
+  "run": 51599532760,
   "releves": [
-   "docs/v2/s1/releves/162-j2-38-contact-j3.jsonl"
+   "docs/v2/s1/releves/s2a2-j2-38-contact.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -39,11 +39,11 @@
   "seuil": "gagnée avant 6 000"
  },
  "lampe": {
-  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "d45439b",
-  "run": null,
+  "decision": "décisions 158 b, d et e du J3 (sprint S1, tâche S1-2a2 : les aides Relier et Déplacer le cœur, l'ordre Relier ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "5cfc20ab",
+  "run": 51599532760,
   "releves": [
-   "docs/v2/s1/releves/s2a1-j2-38-lampe.jsonl"
+   "docs/v2/s1/releves/s2a2-j2-38-lampe.jsonl"
   ],
   "j238": {
    "parties": 10,
