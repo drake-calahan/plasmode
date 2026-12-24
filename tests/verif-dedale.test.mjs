@@ -665,3 +665,10 @@ test('verif-dedale (9) : S1-17 — la ligne porte la sortie du corps de l\'annea
   assert.deepEqual(verdictRoute(lot(1050, 4)).medianes, { complet: 1004.5, route: 1054.5 });
   assert.throws(() => verdictRoute(lot(1000, 1).slice(1)), /graines 1 à 10/);
 });
+
+// (D1 de contre-s1-2a1.md) La graine 8 sous l'option route : l'Appel vers G3, soumis au tic 3 719, puis « déjà là » à chaque pouls dès 3 960
+// (deux fois ici, onze fois jusqu'à la sortie de l'anneau) tant que le corps ne tenait que le centre du flocon.
+test('verif-dedale (9) : S1-17 — graine 8, option route, 4 030 tics : le Scripté ne repose pas un Appel que la commande refuse « déjà là »', () => {
+  const a = jouerDedale({ graine: 8, variante: 'route', duree: 4030 });
+  assert.deepEqual(a.anneau, { sortie: null, appels: 2, refus: 0 });
+});
