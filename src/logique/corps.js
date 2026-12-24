@@ -445,6 +445,9 @@ export function etatOrganismeJ2(org) {
     // (fait 18), bits des vocations actives au moins une fois dans le lieu (19), valeur nette donnée par Troc ou Tribut
     // (22, troc.js), raid repoussé (21, carmin.js) et fusion faite dans le lieu (23, fusion.js)
     faitsII: { organesRonde: 1, vocations: 0, donNet: 0, raid: 0, fusion: 0 },
+    // la faim d'une coupe (décision 164 c du J3 ; rivales/rivale.js, noterVivres), sous `conduite: 1` : ses vivres au tic d'avant et son plus
+    // bas depuis la coupe (−1 : aucune). Valeurs neutres ailleurs : l'empreinte des autres lieux ne les voit pas
+    faimCoupe: { avant: -1, bas: -1 },
   };
 }
 

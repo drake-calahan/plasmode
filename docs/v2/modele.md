@@ -1602,6 +1602,19 @@ morsure et coupe ouvertes, 3 jetons disponibles.
 - **Pendant le raid** (`enRaid`, de t_A à t_A + 360 compris), la décision de Carmin ne joue que le raid (feuille de genre 10).
 - **Retenue de départ** (décision 130 d) : sans cran du lieu, le Lichen est à Récolter (`retenue.fill(1)`), Carmin à Piller.
 
+### 3.30 La faim d'une rivale sous `conduite: 1` (`rivales/rivale.js`, sprint S1, décisions 162 c, 163 f et 164 c)
+
+La donnée `conduite: 1` du lieu (Premier contact seul) donne à une rivale des vivres et une faim ; ailleurs, rien de ce qui suit ne joue.
+
+- **Vivres** (`vivres`) : la réserve, tous nutriments, sous le corps qui porte son cœur vivant le moins nourri. Un lambeau tranché n'y compte pas.
+- **Elle a faim** (`affamee`) quand ses vivres sont à `CONDUITE.faim` (200 S) ou moins, **ou** quand une baisse en une fois lui a pris
+  `CONDUITE.perte` (100 S) au moins et plus de la moitié de ses vivres (décision 164 c : elle vient d'être coupée), jusqu'à ce qu'elle ait
+  regagné `CONDUITE.regain` (100 S) sur son plus bas depuis. Affamée, l'Appel vers un flocon vaut pour elle ce qu'il contient (`affamer`), et
+  la trame le dit (champ 51, `VI_FAIM`).
+- **État** : `etatJ2.faimCoupe` { `avant`, ses vivres du tic d'avant ; `bas`, son plus bas depuis la coupe ; −1 sans }, noté à chaque tic par
+  l'étape des rivales (`suivreCoupes`, `noterVivres`), avant toute décision. Il est sauvé, repris et copié avec le reste de l'état
+  (`tests/faim-coupee-164.test.mjs`) ; à −1 partout ailleurs, l'empreinte des autres lieux ne le voit pas.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,

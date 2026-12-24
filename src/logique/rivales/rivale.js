@@ -83,9 +83,10 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
 /**
  * (Décision 162, sprint S1 ; un lieu qui donne `conduite: 1`) La conduite d'une rivale. `faim` : ses vivres (vivres), en S, sous
  * lesquels un flocon vaut pour elle ce qu'il contient ; `bouchee` : ce qu'il lui reste d'un flocon, en S, sous quoi elle va au reste ;
- * `ecart` : les cellules entre deux de ses épingles.
+ * `ecart` : les cellules entre deux de ses épingles. (Décision 164 c) Coupée, elle a faim aussi : `perte`, ce qu'une baisse en une fois lui
+ * prend au moins, en S (et plus de la moitié de ses vivres) ; `regain`, ce qu'elle doit regagner sur son plus bas pour ne plus l'avoir.
  */
-export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6 });
+export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
@@ -489,12 +490,12 @@ function dejaAppele(I, x, y) {
 }
 
 /**
- * (Décision 162 c) Ses vivres à CONDUITE.faim ou moins : l'Appel vers un flocon vu vaut tout ce qu'il contient, vers un flocon flairé la
+ * (Décisions 162 c et 164 c) Elle a faim (affamee) : l'Appel vers un flocon vu vaut tout ce qu'il contient, vers un flocon flairé la
  * valeur de sa classe (valeursTache), moins leur prix. L'estimation d'avant, à l'horizon de 10 pouls, ne comptait rien au-delà de 30
  * cellules : elle mourait de faim sans aller au flocon suivant, qu'elle connaissait.
  */
 function affamer(monde, org, T, corps) {
-  if (vivresDe(monde, org, corps) > CONDUITE.faim) return;
+  if (!affamee(org, vivresDe(monde, org, corps))) return;
   const Gs = monde.etat.gisements, V = DONNEES_RIVALES.estimateurs.valeursTache;
   for (let a = 0; a < T.n; a++) {
     const c = T.candidats[a]; if (!(c.prix < Infinity)) continue;
@@ -512,6 +513,28 @@ function vivresDe(monde, org, corps) {
   const Gs = monde.etat.gisements; let s = 0;
   for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0) s += sousElle(monde, Gs[k], org.id, corps);
   return s;
+}
+
+/** (Décisions 162 c et 164 c) org a-t-elle faim ? `v` : ses vivres (vivres) ; CONDUITE.faim ou moins, ou une coupe dont elle ne s'est pas remise. */
+export function affamee(org, v) { return v <= CONDUITE.faim || org.etatJ2.faimCoupe.bas >= 0; }
+
+/**
+ * (Décision 164 c) Note les vivres `v` de ce tic dans `f` (org.etatJ2.faimCoupe : ses vivres du tic d'avant, son plus bas depuis la coupe, −1
+ * sans) : une baisse en une fois de CONDUITE.perte S au moins et de plus de la moitié de ses vivres ouvre la faim ; CONDUITE.regain S
+ * regagnés sur son plus bas la ferment.
+ */
+export function noterVivres(f, v) {
+  const perte = f.avant - v;
+  if (perte >= CONDUITE.perte && 2 * perte > f.avant) f.bas = v;
+  else if (f.bas >= 0) f.bas = v >= f.bas + CONDUITE.regain ? -1 : Math.min(f.bas, v);
+  f.avant = v;
+}
+
+/** (Décision 164 c) À chaque tic, sous `conduite: 1` : les vivres de chaque rivale, notés (noterVivres). */
+export function suivreCoupes(monde) {
+  if (!conduite(monde)) return;
+  const O = monde.organismes;
+  for (let o = 1; o < O.length; o++) if (estRivale(monde, o)) noterVivres(O[o].etatJ2.faimCoupe, vivres(monde, O[o]));
 }
 
 // (décision 163 f) l'étiquette du corps qui porte le cœur vivant le moins nourri de org (le premier, à égalité) ; 0, toutes ses

@@ -45,13 +45,14 @@ test('164 c : ses deux nombres sont dans l\'état déclaré, neutres au chargeme
 });
 
 test('164 c : reprise d\'un état écrit, d\'un instantané, et copiée, la partie coupée est la même à chaque tic pendant 130 tics ; sans ces deux nombres, elle ne l\'est plus', () => {
-  // graine 13 : la coupe au tic 1372 ; l'état est pris 6 tics avant elle, puis 20 tics après, elle affamée ; ses ordres d'après sont dans la queue
-  for (const depart of [1366, 1392]) {
+  // graine 13 : sa coupe de 1372 prend au tic 1380 ; l'état est pris au tic d'avant (seul `avant` compte), puis 20 tics après, elle affamée
+  // (`bas` compte) ; ses ordres d'après sont soumis à toutes les parties
+  for (const depart of [1379, 1400]) {
     const P = rejouerNeuf(13, { fin: depart }), m = mondeDe(P), lieu = lireLieu('contact');
     const tampon = new ArrayBuffer(tailleEtat(P)); copierEtat(P, tampon);
     const parties = { 'état écrit': restaurerPartie(lieu, tampon), 'instantané': restaurerPartie(lieu, JSON.parse(JSON.stringify(instantanePartie(P)))) };
     const J = creerJumelle(P); copierDans(J, P);
-    assert.deepEqual(etat(m)[1].bas >= 0, depart > 1372, `${depart} : elle a faim de sa coupe`);
+    assert.equal(etat(m)[1].bas >= 0, depart > 1380, `${depart} : elle a faim de sa coupe`);
     // la copie sans les deux nombres : ce qu'une sauvegarde qui les oublierait rejouerait
     const sansEux = restaurerPartie(lieu, tampon); for (const o of mondeDe(sansEux).organismes.slice(1)) Object.assign(o.etatJ2.faimCoupe, NEUTRE);
     const ordres = partieNeuve(13).ordres.filter(([t]) => t >= depart);
