@@ -85,3 +85,31 @@ test('159 (a) : [Commencer] pendant le chargement attend la nouvelle version, au
   // sans service worker (poste local, vieux navigateur) : rien
   s = suivi(undefined); dit = null; s.avantDeJouer().then(v => { dit = v; }); await tick(); assert.equal(dit, true);
 });
+
+/** Exécute le modèle du service worker dans une fausse portée ; `anciens` : { nom du cache : le texte de son index }. */
+async function activer({ famille = 'plasmode-apercu-', anciens }) {
+  const s = cible(), garde = new Map(Object.entries(anciens)), faits = { claim: 0, ouvertes: [] };
+  const source = readFileSync(new URL('../tools/sw.modele.js', import.meta.url), 'utf8').replace('__VERSION__', `${famille || 'plasmode-'}neuf`).replace('__FAMILLE__', famille).replace('__FICHIERS__', '["./"]');
+  garde.set(`${famille || 'plasmode-'}neuf`, '<script>window.__maj</script>');
+  const caches = {
+    keys: async () => [...garde.keys()], delete: async k => garde.delete(k),
+    open: async k => ({ match: async u => (u === './' && garde.get(k) !== null ? { text: async () => garde.get(k) } : undefined) }),
+  };
+  const fenetre = { url: 'https://site/v2/', navigate: async u => { faits.ouvertes.push([u, faits.claim]); } };
+  const self = { addEventListener: s.addEventListener, skipWaiting() { }, clients: { claim: async () => { faits.claim++; }, matchAll: async () => [fenetre] } };
+  vm.runInContext(source, vm.createContext({ self, caches, fetch() { } }));
+  let fini; for (const g of s.f.activate) g({ waitUntil: p => { fini = p; } });
+  await fini;
+  return { ...faits, restent: [...garde.keys()] };
+}
+
+test('159 (a) : le nouveau service worker de l\'aperçu rouvre une page d\'avant le suivi, une fois la main prise ; une page qui suit, un autre site, jamais', async () => {
+  const vieille = '<html>sans suivi</html>', suit = '<script>window.__maj = {}</script>';
+  let r = await activer({ anciens: { 'plasmode-apercu-a': vieille, 'plasmode-1.5.1': vieille } });
+  assert.deepEqual(r.ouvertes, [['https://site/v2/', 1]]); assert.deepEqual(r.restent, ['plasmode-1.5.1', 'plasmode-apercu-neuf'], 'le cache du jeu publié reste');
+  r = await activer({ anciens: { 'plasmode-apercu-b': suit } }); assert.deepEqual(r.ouvertes, []); assert.equal(r.claim, 1);
+  r = await activer({ anciens: {} }); assert.deepEqual(r.ouvertes, [], 'première visite');
+  r = await activer({ anciens: { 'plasmode-1.5.1': vieille } }); assert.deepEqual(r.ouvertes, [], 'le jeu publié n\'est pas l\'aperçu');
+  r = await activer({ famille: '', anciens: { 'plasmode-1.5.0': vieille } }); assert.deepEqual(r.ouvertes, [], 'édition publiée : la page de la 1.x se recharge elle-même');
+  assert.deepEqual(r.restent, ['plasmode-neuf']);
+});

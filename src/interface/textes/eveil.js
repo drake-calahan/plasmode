@@ -59,6 +59,8 @@ export const ETIQUETTES = gele({
   // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
   jeu: 'PLASMODE', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
   jetonLibre: 'jeton libre', jetonPris: 'jeton pris', jetonVerrouille: 'jeton verrouillé', reprendre: 'reprendre',
+  // (décision 159 a) [Commencer] ou [Continuer] pendant que la nouvelle version du site se charge (jeu/mise-a-jour.js)
+  nouvelleVersion: 'Une nouvelle version se charge. La page va se rouvrir seule.',
 });
 
 /** Les calibres d'une veine, d'après son D (seuils des tronçons, § 3.5) : capillaire < 16, veine < 100, tronc < 900. */
