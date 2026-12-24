@@ -58,6 +58,8 @@ export const MESSAGES_GESTE = gele({
   // (décision 161 e) Entrée sans rien de visé
   croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
+/** (161 g) Ces réponses annoncent un ordre servi, pas un refus : l'écran leur donne la couleur d'un état (154 c). */
+export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie']);
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : MESSAGES_GESTE[message.cle] ?? null);
 

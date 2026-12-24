@@ -219,7 +219,6 @@ test('161 (i) : un ordre armé fait taire « Aucun Appel : … Touche un endroit
 
 test('161 (g) : « Un Appel s\'est libéré : le tien est parti. » a la couleur d\'un état, pas celle d\'un refus', () => {
   const p = page(823, 707), ligne = () => role(p.document.body, 'refus').style.color;
-  p.montrer({ ...REPOS, message: { cle: 'mur' } }); const refus = ligne();
-  for (const cle of ['ordreServi', 'morsureServie']) { p.montrer({ ...REPOS, message: { cle } }); assert.notEqual(ligne(), refus, cle); assert.equal(ligne(), '#f1ead6', cle); }
-  p.montrer({ ...REPOS, message: { cle: 'tenirCible' } }); assert.equal(ligne(), refus);
+  for (const cle of ['ordreServi', 'morsureServie']) { p.montrer({ ...REPOS, message: { cle } }); assert.equal(ligne(), '#f1ead6', cle); }
+  for (const cle of ['tenirCible', 'mur']) { p.montrer({ ...REPOS, message: { cle } }); assert.equal(ligne(), '#f0c0a8', cle); }
 });

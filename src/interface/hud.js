@@ -17,6 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE } from './barre.js';
 import { etapeRoute } from './textes/ordres.js';
+import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
@@ -61,7 +62,7 @@ import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_L
 import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
+  consequencesFantome, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
 import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe } from './offre.js';
@@ -2795,10 +2796,12 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
   const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee)) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
+  m.nouvelle = ligneRefus !== null && e.message != null && NOUVELLES.includes(e.message.cle);   // (161 g)
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
-  const corps = ligneRefus === null ? etatCorps(vue, e.attendus) : 0;
+  // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
+  const corps = ligneRefus === null && !ordreEnCours(e) ? etatCorps(vue, e.attendus) : 0;
   if (corps > 0) { t.etatCorps ??= { texte: '' }; t.etatCorps.texte = ETATS_CORPS[corps]; if (mordSeulement(vue)) t.etatCorps.texte = ETAT_MORSURES; m.etatCorps = t.etatCorps; if (m.bandeau.economie !== null) m.bandeau.economie.corps = t.etatCorps.texte; }
   m.carnet = null;
   // (lot U1b, U1-6 ; audit D9, § 3.6) sous u1, la ligne ne passe ni sous une feuille ouverte ni sur la toile au-dessus

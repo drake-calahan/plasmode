@@ -608,7 +608,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const dit = m.refus ?? (refusPortrait ? m.etatCorps ?? null : null);
     // (S1-1e, vu aux captures de T1) ni l'un ni l'autre sous une carte pleine : un refus vit 90 tics, et la partie finie les arrête
     montrer(refusLigne, dit !== null && montree === null);
-    const ton = m.refus == null ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus
+    const ton = m.refus == null || m.nouvelle === true ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus ; (161 g) un ordre servi non plus
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
       const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
