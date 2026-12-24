@@ -16,6 +16,8 @@
 // qui ne lève que le jalon courant ; la donnée `ordres` ignorée ; l'aperçu qui s'arrête au premier jalon.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { creerCorps } from '../src/logique/corps.js';
+import { composerCorps } from '../src/logique/coeur.js';
 import { soumettre, avancer, matiere, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from '../src/logique/distances.js';
@@ -43,8 +45,8 @@ function commander(m, c) {
 const route = (jalons, plus = {}) => ({ type: 'appeler', org: 1, ordre: 'route', jalons, ...plus });
 
 /** Une scène sous le service donné, notions ouvertes : un corps, son cœur sur la première cellule, des gisements révélés ou non. */
-async function scene({ L = 120, H = 60, murs = [], cellules, gisements = [], usure = 300, service = 'relatif', notions = null, pousseChoisie = 0 }) {
-  const s = petiteScene({ L, H, murs });
+async function scene({ L = 120, H = 60, murs = [], cellules, gisements = [], usure = 300, service = 'relatif', notions = null, pousseChoisie = 0, bruitLongueur = 0 }) {
+  const s = petiteScene({ L, H, murs, bruitLongueur });
   s.nums = gisements.map(({ cache, ...g }) => poserGisement(s.monde, { k: 0, quantite: 40, ...g }));
   poser(s.monde, s.org, cellules); coeurEn(s.monde, s.org, ...cellules[0]);
   for (let i = 0; i < s.monde.N; i++) s.org.revele[i] = 1;
@@ -548,6 +550,79 @@ test('S1 § 2.8 : l\'aperçu ne change pas la vue, ne lit que la trame, et rend 
   const o = octets(), a = apercuRoute(vue, [[57, 30], [57, 45]]), copie = JSON.stringify(a);
   apercuRoute(vue, [[40, 30], [30, 45]]);
   assert.equal(JSON.stringify(a), copie, 'le premier aperçu ne bouge pas'); assert.equal(octets(), o);
+});
+
+// ---- six gardes que rien n'éprouvait (m4 de contre-s1-2a1.md : K6, K7, K8, K9, K12, K18), l'aperçu et la commande sur les mêmes scènes
+
+/** Le bruit de longueur d'une partie (src/logique/lieux/charger.js) ; les autres petites scènes n'en ont pas. */
+const BRUIT = 0.15;
+/** Ce que l'aperçu lit d'une trame (cellules, murs, cœurs), écrit depuis une petite scène. */
+function vueScene(m, org) {
+  const proprio = Uint8Array.from(m.proprio, (p, i) => (m.mur[i] ? F.PROPRIO_MUR : p)), coeurs = new Int16Array(F.CO_LIGNES * F.CO_LARGEUR).fill(-1);
+  org.etat.coeurs.forEach((c, r) => { coeurs[r * F.CO_LARGEUR + F.CO_X] = c.cellule % m.L; coeurs[r * F.CO_LARGEUR + F.CO_Y] = Math.floor(c.cellule / m.L); });
+  return { W: m.L, H: m.H, N: m.N, proprio, coeurs };
+}
+
+test('S1 § 2.8 et m4 de contre-s1-2a1.md : un jalon à 60 cellules tout juste est refusé 33, à 59 il passe — le premier depuis le corps, le suivant depuis le jalon d\'avant ; de même dans l\'aperçu, avec et sans le bruit de longueur', async () => {
+  // (K6 : la scène des refus n'avait à « 60 tout juste » qu'un jalon derrière un mur, donc plus loin)
+  const { apercuRoute } = await import('../src/interface/route.js');
+  for (const bruitLongueur of [0, BRUIT]) {
+    const s = await scene({ L: 160, cellules: rect(10, 8, 16, 12), bruitLongueur }), m = s.monde, org = s.org;
+    for (const [jalons, attendu] of [[[[76, 10], [76, 20]], [[33, 1]]], [[[40, 10], [100, 10]], [[33, 2]]], [[[40, 10], [40, 50], [100, 50]], [[33, 3]]], [[[75, 10], [134, 10]], []]]) {
+      const v = apercuRoute(vueScene(m, org), jalons), dit = commander(m, route(jalons)).map(e => [e.code, e.rang]);
+      assert.deepEqual(dit, attendu, `${JSON.stringify(jalons)}, bruit ${bruitLongueur}`);
+      assert.deepEqual(v.refus === null ? [] : [[v.refus.code, v.refus.rang]], attendu, `l'aperçu, ${JSON.stringify(jalons)}, bruit ${bruitLongueur}`);
+    }
+  }
+});
+
+test('S1 § 2.8 et m4 : sans jeton libre, une Route au jalon refusé dit son jalon et son rang, non « aucun jeton » : le joueur corrige d\'abord ce qu\'il a tracé', async () => {
+  // (K7 : l'essai des refus ne vidait la réserve que devant une Route aux jalons bons)
+  const s = await scene({ cellules: rect(10, 26, 16, 30), murs: [[40, 40]] }), m = s.monde, org = s.org;
+  while (org.etat.jetons.some(j => j.etat === LIBRE)) assert.deepEqual(commander(m, { type: 'appeler', org: 1, x: 40, y: 10 + org.etat.intentions.length }), []);
+  const dit = jalons => commander(m, route(jalons)).map(e => [e.raison, e.rang]);
+  assert.deepEqual([dit([[40, 28], [110, 28]]), dit([[40, 28], [40, 40]]), dit([[40, 28], [60, 28]])], [[['jalon hors de portée', 2]], [['ordre invalide', 2]], [['aucun jeton', undefined]]]);
+});
+
+test('S1 § 2.8 et m4 : deux bras à égale distance du premier jalon — l\'origine est la cellule du plus petit indice, dans la commande comme dans l\'aperçu, quel que soit l\'ordre où le corps les a pris ; le chemin montré est celui du couloir', async () => {
+  // (K8 et K9 : aucune scène n'avait deux cellules à égalité, et le chemin montré aurait quitté celui de la commande)
+  const { apercuRoute } = await import('../src/interface/route.js');
+  const haut = rect(21, 26, 26, 26), bas = rect(21, 30, 26, 30), tronc = [[20, 28], [20, 27], [20, 29], [20, 26], [20, 30]], jalons = [[40, 28], [40, 45]];
+  for (const cellules of [[...tronc, ...bas, ...haut], [...tronc, ...haut, ...bas]]) {
+    const s = await scene({ cellules }), m = s.monde, org = s.org, L = m.L, d = champ(m, m.mur, [28 * L + 40]);
+    assert.equal(d[26 * L + 26], d[30 * L + 26], 'les deux bouts, à égalité');
+    const v = apercuRoute(vueScene(m, org), jalons);
+    assert.deepEqual(commander(m, route(jalons)), []); assert.deepEqual(org.etat.intentions[0].jalons.slice(0, 2), [26, 26], 'la commande');
+    assert.equal(v.etapes[0].cellules[0], 26 * L + 26, 'l\'aperçu');
+    const points = [26 * L + 26, 28 * L + 40, 45 * L + 40];
+    assert.deepEqual([...v.etapes[0].cellules], chemin(m, points[0], points[1])); memeAttrait(org, attraitRoute(m, org, points, 1), 'le couloir part du même bout');
+  }
+});
+
+test('S1 § 2.8 et m4 : sous le bruit de longueur d\'un lieu (0,15), le couloir garde ses 6 cellules en pas nominaux — celles de l\'écran — et seule la distance au jalon, dedans, suit le bruit', async () => {
+  // (K12 : toutes les petites scènes avaient un bruit nul)
+  assert.equal(mondeDe(creerPartie(lireLieu('detour'), { graine: 1 })).bruitLongueur, BRUIT, 'le bruit du Détour');
+  const s = await scene({ ...LEURRE, bruitLongueur: BRUIT }), m = s.monde, org = s.org, L = m.L;
+  assert.ok(m.facteurLongueur.some(f => f > 1.1) && m.facteurLongueur.some(f => f < 0.9), 'des longueurs bruitées');
+  assert.deepEqual(commander(m, route(JALONS)), []);
+  const points = [plusProche(m, org, 12 * L + 48), ...JALONS.map(([x, y]) => y * L + x)];
+  memeAttrait(org, attraitRoute(m, org, points, 1), 'à la pose');
+  poser(m, org, rect(25, 12, 48, 12)); assert.deepEqual(s.seconde(), []); assert.equal(org.etat.intentions[0].jalon, 2);
+  memeAttrait(org, attraitRoute(m, org, points, 2), 'au passage');
+});
+
+test('S1 § 2.8, décision 155 f et m4 : un pas en diagonale entre des cellules d\'un autre, ou au coin d\'un mur, ne relie pas le corps — l\'aperçu part du même bout que la commande', async () => {
+  // (K18 : aucune scène de l'aperçu n'avait un morceau qui touche le corps par un coin fermé)
+  const { apercuRoute } = await import('../src/interface/route.js');
+  const jalons = [[70, 31], [70, 45]], bout = rect(31, 31, 40, 31);   // le corps finit en (30, 30) ; le morceau commence en (31, 31), par le coin
+  for (const [autre, murs, relie, quoi] of [[[[31, 30], [30, 31]], [], false, 'deux coins à un autre'], [[[31, 30]], [], false, 'un coin à un autre'], [[], [[30, 31]], false, 'un coin au mur'], [[], [], true, 'deux coins libres']]) {
+    const s = await scene({ murs, cellules: [...rect(20, 28, 29, 32), [30, 30], ...bout], pousseChoisie: 1 }), m = s.monde, org = s.org, L = m.L;
+    poser(m, creerCorps(m, { nom: 'autre' }), autre); composerCorps(m);
+    assert.equal(m.tDelie[31 * L + 40] < 0, relie, `${quoi} : la logique`);
+    const v = apercuRoute(vueScene(m, org), jalons); assert.deepEqual(commander(m, route(jalons)), []);
+    assert.deepEqual(org.etat.intentions[0].jalons.slice(0, 2), relie ? [40, 31] : [30, 30], `${quoi} : la commande`);
+    assert.equal(v.etapes[0].cellules[0], relie ? 31 * L + 40 : 30 * L + 30, `${quoi} : l'aperçu`);
+  }
 });
 
 // ------------------------------------------------------------------------------------------- l'automate à l'écran
