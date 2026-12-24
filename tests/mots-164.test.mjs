@@ -65,3 +65,35 @@ test('164 (d) : « Ton cœur affamé avance seul » ne se dit que d\'un cœur qu
   for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), `Ton cœur${suite}`, JSON.stringify(o));
   conforme(`Ton cœur${suite}`);
 });
+
+test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « Pourquoi » n\'est plus vide', () => {
+  const PREND = 'Elle ne prend que quelques cellules, mais ce qui est au-delà se détache un moment.';
+  const attendus = [
+    [G.coupeEtrangere, 60, 1, [PREND, 'Pour la parer : tranche son bras près d\'ici. Si elle ne touche plus cet endroit, sa coupe n\'a pas lieu.']],
+    [G.coupeEtrangere, 60, 0, [PREND, 'Aucun Appel libre pour trancher son bras : laisse-la faire, ton corps se referme seul.']],
+    [G.morsure, 60, 1, ['Elle ne mord que là où son corps touche le tien.', 'Pour la parer : tranche le bras qui te touche.']],
+    [G.morsure, 60, 0, ['Elle ne mord que là où son corps touche le tien.', 'Pour la parer, il te faut un Appel libre : lève une épingle, puis tranche le bras qui te touche.']],
+    [G.poussee, 60, 1, ['Son corps va pousser plus vite vers cette épingle.', 'Là où vous vous touchez, une Poussée ou une Morsure à toi renforce tes cellules.']],
+    [G.appelEtendue, -400, 1, ['Son corps pousse vers cette épingle.']],
+  ];
+  for (const [genre, decompte, libres, lignes] of attendus) {
+    const vue = monde({ annonce: [genre, 66, 50, decompte], libres }), b = doigt(vue, { camera: { cx: 66, cy: 50, echelle: 11, palier: 1 } });
+    if (decompte < 0) vue.intentionsAutres[5] = -1;
+    const t = b.toucher(b.ecran(66, 50)); assert.equal(t.etat.feuille?.genre, 'epingleRivale', `genre ${genre}`);
+    assert.deepEqual(t.hud().feuille.pourquoi, lignes, `genre ${genre}, ${libres} Appel libre`);
+    for (const l of lignes) conforme(l);
+  }
+  // elle a faim et y vient manger (162 e) : la feuille dit comment l'en priver
+  const vue = monde({ annonce: [G.appelGisement, 66, 50, -400] }); vue.intentionsAutres[5] = -1; vue.vivres[F.VI_FAIM] = 1;
+  const b = doigt(vue, { camera: { cx: 66, cy: 50, echelle: 11, palier: 1 } }), dit = b.toucher(b.ecran(66, 50)).hud().feuille.pourquoi;
+  assert.deepEqual(dit, ['Elle a faim et vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']); dit.forEach(conforme);
+});
+
+test('164 (d) : le raid de Carmin dit la sienne ; aucune annonce datée ne laisse « Pourquoi » vide', async () => {
+  const { feuilleEpingleRivale } = await import('../src/interface/textes/acte1.js');
+  assert.deepEqual(feuilleEpingleRivale({ souche: 3, genre: G.raid, decompte: 100, libres: 2 }).pourquoi, ['Un second chemin te garde la colonie. Sinon, une Poussée vers le pont, puis une Morsure sur elle.']);
+  for (const [nom, genre] of Object.entries(G)) for (const libres of [0, 1]) for (const decompte of [-1, 60]) {
+    const p = feuilleEpingleRivale({ souche: 2, genre, decompte, libres }).pourquoi;
+    assert.ok(p.length > 0 && p.every(l => typeof l === 'string' && l.length > 0), `${nom}, ${libres}, ${decompte} : ${JSON.stringify(p)}`); p.forEach(conforme);
+  }
+});
