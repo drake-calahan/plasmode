@@ -738,6 +738,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
     cacher(); montrer(titre, true); montree = 'titre';
   }
+  /** (Décision 159 a) La carte de titre pendant que la nouvelle version du site se charge : une ligne à la place des boutons. */
+  function montrerMiseAJour() {
+    const boutons = titre.querySelector('.boutons'), l = titreDe('p', ETIQUETTES.nouvelleVersion);
+    l.setAttribute('data-role', 'nouvelle-version');
+    if (boutons) boutons.replaceChildren(l);
+  }
   /** La carte de fin d'un lieu (`carte` : seance.issue()). */
   function montrerFin(carte) {
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
@@ -781,5 +787,5 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(aide, [h, lignes, boutons]);
     cacher(); montrer(aide, true); montree = 'aide';
   }
-  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, carteMontree: () => montree, disposition: () => d };
+  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, carteMontree: () => montree, disposition: () => d };
 }
