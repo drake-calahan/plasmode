@@ -188,18 +188,20 @@ export default async function (api) {
   if (mode === 'captures') {
     const voir = async nom => { await api.sleep(4000); await photo(`${taille[0]}-${nom}`); dire({ mode, nom, etat: await etat() }); };
     const place = async (x, y) => { const p = await lire(`JSON.stringify(window.__v2.versEcran(${x} + 0.5, ${y} + 0.5))`); return [p.x, p.y]; };
-    const au = async (graine, tic, [cx, cy], crans = 1) => { await poser(graine, tic); for (let k = 0; k < crans; k++) await zoomer(taille[0] / 2, taille[1] / 2); await centrer(cx, cy); await api.sleep(1500); };
+    // les bulles de première rencontre se ferment par leur croix : elles prendraient le toucher
+    const sansBulle = async () => { for (let k = 0; k < 6; k++) { const q = await lire(`JSON.stringify((() => { const b = [...document.querySelectorAll('button')].find(q => q.textContent.trim() === '×' && q.getBoundingClientRect().width > 0 && getComputedStyle(q).visibility !== 'hidden'); const r = b && b.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })())`); if (q === null) return; await toucher0(q); await api.sleep(900); } };
+    const au = async (graine, tic, [cx, cy], crans = 1) => { await poser(graine, tic); for (let k = 0; k < crans; k++) await zoomer(taille[0] / 2, taille[1] / 2); await centrer(cx, cy); await api.sleep(1500); await sansBulle(); };
     // le fil d'Azur que le joueur neuf visait à 4:07 (graine 14) : le glisser tenu, puis relâché ; le toucher
     await au(14, 2463, [62, 44]); const a = await place(66.2, 42.4), de = await lire('JSON.stringify((p => [p.ex, p.ey])(window.__v2.corpsProche(66, 43, 5)))');
     if (!portrait) await api.move(...de); await doigt('bas', ...de); for (let i = 1; i <= 5; i++) await doigt('bouge', de[0] + (a[0] - de[0]) * i / 5, de[1] + (a[1] - de[1]) * i / 5);
-    await voir('01-ruban'); await doigt('haut', ...a); await voir('02-morsure'); await echap();
+    await voir('01-ruban'); await doigt('haut', ...a); await voir('02-morsure'); await echap(); await sansBulle();
     await toucher0(a); await voir('03-feuille-azur'); await echap();
     // le flocon qu'elle couvre (10 de ses 13 cellules)
-    await centrer(50, 54); await api.sleep(1500); await toucher0(await place(49, 57)); await voir('04-flocon-couvert'); await echap();
+    await centrer(50, 54); await api.sleep(1500); await sansBulle(); await toucher0(await place(49, 57)); await voir('04-flocon-couvert'); await echap();
     // l'annonce « Coupe d'Azur dans … » (graine 13)
-    await au(13, 1367, [62, 60]); const e = await place(62, 63); await voir('05-etiquette'); await toucher0([e[0], e[1] - 18]); await voir('06-etiquette-touchee'); await echap();
+    await au(13, 1367, [62, 60]); const e = await place(62, 63); await voir('05-etiquette'); await sansBulle(); await toucher0([e[0], e[1] - 18]); await voir('06-etiquette-touchee'); await echap();
     // un Appel seul : [D'abord], le prix de la Poussée ; puis la Lame, son trait commencé sous le panneau Économie
-    await au(14, 2870, [60, 46]); const p = await place(69, 46); await toucher0([p[0], p[1] - 13]); await voir('07-appel-seul'); await echap();
+    await au(14, 2870, [60, 46]); const p = await place(69, 46); await sansBulle(); await toucher0([p[0], p[1] - 13]); await voir('07-appel-seul'); await echap();
     const E = await lire(`JSON.stringify((() => { const l = [...document.querySelectorAll('.economie, .menace, .objectif')].map(q => q.getBoundingClientRect()).filter(q => q.width > 40 && q.height > 10); const q = l.at(-1); return q ? [q.left + q.width / 2, q.top + q.height / 2] : null; })())`);
     const lame = await lire(`JSON.stringify((() => { const q = [...document.querySelectorAll('button')].find(b => /Lame/.test(b.textContent) && b.getBoundingClientRect().width > 0); const r = q && q.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })())`);
     if (E !== null && lame !== null) {
