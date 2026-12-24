@@ -31,6 +31,10 @@
 //   (C, puis les flèches)     à la croix          à la croix                                  pose seulement) ; la Lame : un bout, puis l'autre
 //   un jeton se libère        rien                question : elle se ferme, l'ordre part et   rien
 //                                                 l'écran le dit
+//   l'écran s'ouvre de lui-   la carte de la      question : gardée dessous, elle revient     la pioche : l'ordre reste armé, il attend ; Azur
+//   même : la pioche, Azur    pioche, la feuille  quand la carte ou la feuille se ferme ;     à merci : de même, sous sa feuille ; la Lame se
+//   à merci ; [Bilan],        Traiter, le bilan   aperçu : se ferme (la pioche attend la fin  range
+//   [Objectif] touchés        ou l'objectif       d'un aperçu de Troc)
 // La pioche garde la main : tout ordre y attend, et l'écran dit de choisir une carte d'abord. Sans la barre (à l'Éveil, dont la table est
 // celle du J1), aucun ordre ne s'arme ; la croix, la question et les feuilles y suivent la même table. Les boutons de vue et de temps
 // agissent dans tous les états ; un changement de palier ferme la loupe.
@@ -181,6 +185,8 @@ export function creerControle({
   let vue = null, ticVu = -1;
   let genre = 'doigt';                       // le genre du dernier contact posé : son aimant sert au toucher
   let feuille = null, question = null, loupe = null, ruban = null, lecture = null;
+  // (contre-s1-2c1.md, D2) la question recouverte par ce qui s'est ouvert sur elle, ou par le glisser en cours : elle revient (rendreQuestion)
+  let questionGardee = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
   let nutriment = 0;                         // (J3, § 2.1) le nutriment de l'addition du bandeau à K ≥ 2 : S au départ
   let consomme = false;                      // le glisser en cours ne donnera rien (la pioche est ouverte)
@@ -384,9 +390,9 @@ export function creerControle({
   // sans épingle à lever, la cause en mots. L'épingle choisie est levée, et l'aperçu s'ouvre au tic où un jeton est libre.
   function demanderMorsure(c) {
     if (libres() > 0) { lancer(c); return; }
-    if (aRevenir() > 0) { feuille = null; question = null; message = null; morsureDue = { cible: c.cible, x: c.x, y: c.y, tic: vue.tic }; return; }   // (157 h) après [Lever], son jeton la sert
+    if (aRevenir() > 0) { feuille = null; message = null; morsureDue = { cible: c.cible, x: c.x, y: c.y, tic: vue.tic }; return; }   // (157 h) après [Lever], son jeton la sert
     if (epingleVoisine(0, 1) === 0) { dire('sansJeton'); return; }
-    feuille = null; question = { type: 'mordre', cible: c.cible, x: c.x, y: c.y };
+    feuille = null; poserQuestion({ type: 'mordre', cible: c.cible, x: c.x, y: c.y });
   }
   function repondre(numero, q) {
     if (q.type === 'mordre') {
@@ -411,6 +417,16 @@ export function creerControle({
       return;
     }
     question = null; poster(q); dire('ordreServi');
+  }
+  // (contre-s1-2c1.md, D2 ; 161, critère 1 : « aucun état ne perd un ordre sans un mot ») Ce que l'écran ouvre par-dessus la question (la
+  // pioche, Azur à merci, l'addition, l'objectif) la garde, un glisser aussi ; elle revient dès que rien ne la couvre, et l'ordre part s'il a
+  // un jeton. L'ordre neuf qui demande lui aussi une épingle prend sa place : la question se repose pour lui.
+  function garderQuestion() { if (question !== null) { questionGardee = question; question = null; } }
+  function poserQuestion(c) { if (questionGardee !== null && questionGardee.ordre === 'route') dire('routeRangee'); questionGardee = null; question = c; }
+  function rendreQuestion() {
+    if (questionGardee === null || vue === null || pioche !== null || feuille !== null || loupe !== null || fantome !== null || ruban !== null || question !== null
+      || lame || arme !== null || morsureDue !== null) return;
+    question = questionGardee; questionGardee = null; version++; servirQuestion(vue);
   }
   // (contre-s1-1d.md, m4) elle n'attend ni une feuille refermée, ni un jeton qui ne vient pas : autre chose d'ouvert, ou
   // ATTENTE_MORSURE tics passés, elle s'abandonne et le dit ; le tic recule (une partie neuve), elle s'oublie
@@ -495,11 +511,11 @@ export function creerControle({
     return true;
   }
   const ouvert = () => loupe !== null || question !== null || feuille !== null || (j2 && (fantome !== null || lame));
-  // (décision 155 b) un ordre donné par-dessus ferme tout ce qui est ouvert, sauf la pioche ; la feuille gardée sous Pouls aussi
+  // (décision 155 b) un ordre donné par-dessus ferme tout ce qui est ouvert, sauf la pioche ; la feuille gardée sous Pouls aussi ; la
+  // question, elle, est gardée : un glisser perdu la rend (contre-s1-2c1.md, D2)
   function fermerTout() {
     if (fantome) annuler();
-    if (question !== null && question.ordre === 'route') dire('routeRangee');   // (161 c) sa Route se perd avec elle : l'écran le dit
-    loupe = null; question = null; feuille = null; feuilleGardee = null; lame = false;
+    garderQuestion(); loupe = null; feuille = null; feuilleGardee = null; lame = false;
   }
   // (décision 155 b) Ce que viserait un toucher au point de l'écran s'il n'y avait rien d'ouvert : la cible de son Appel, et
   // `nette` si c'est un flocon ou une tache (le sol nu ne l'est pas) ; null s'il n'appellerait rien (une forme, Azur, le corps, un mur)
@@ -589,8 +605,8 @@ export function creerControle({
   // d'abord) part s'il y a un jeton ; sinon il attend celui qui revient, ou l'écran demande quelle épingle remplacer
   function deposer(c) {
     if (libres() > 0 && appelsDus.length === 0) poster(c);
-    else if (aRevenir() > 0) { if (c.dabord) oublierDabord(); appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; question = null; }
-    else question = c;
+    else if (aRevenir() > 0) { if (c.dabord) oublierDabord(); appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; }
+    else poserQuestion(c);
   }
   function poster({ x, y, typeAppel, ordre, jalons: js, dabord }) {
     soumettre(ordre === 'route' ? { type: 'appeler', ordre, jalons: js } : ordre ? { type: 'appeler', x, y, typeAppel, ordre } : { type: 'appeler', x, y, typeAppel });
@@ -683,7 +699,11 @@ export function creerControle({
     if (ruban !== null && ruban.genre !== 'lame' && !consomme) { ordreTenir = !ordreTenir; majRuban(ruban.x0, ruban.y0, ruban.x, ruban.y); return; }
     if (relache === null || instant - relache.t > DELAI_ORDRE || fantome || arme !== null) { ordonner('tenir'); return; }
     const r = relache; relache = null;
-    if (question !== null && !appelsDus.some(a => a.x === r.x && a.y === r.y)) { if (question.type !== 'mordre' && question.x === r.x && question.y === r.y) question = { ...question, ordre: 'tenir' }; return; }
+    const q = question ?? questionGardee;
+    if (q !== null && !appelsDus.some(a => a.x === r.x && a.y === r.y)) {
+      if (q.type !== 'mordre' && q.x === r.x && q.y === r.y) { if (question !== null) question = { ...q, ordre: 'tenir' }; else questionGardee = { ...q, ordre: 'tenir' }; }
+      return;
+    }
     ordonnerEnRoute({ ...r, ordre: 'tenir' }); rendreTenir(vue);
   }
   function rangEpingleEn(v, x, y) {
@@ -691,7 +711,8 @@ export function creerControle({
     return -1;
   }
   // les épingles posées de la trame v reçoivent le Tenir qui leur est dû ; il attend l'Appel encore en route ; un tic passé sans épingle
-  // (atteinte aussitôt, sur son corps, ou l'Appel refusé), Tenir s'y pose d'un jeton libre ; le tic recule (une partie neuve), il s'oublie
+  // (atteinte aussitôt, sur son corps, ou l'Appel refusé), Tenir s'y pose d'un jeton libre, sans prendre la place d'une question ouverte ; le
+  // tic recule (une partie neuve), il s'oublie
   function rendreTenir(v) {
     if (tenirsDus.length === 0) return;
     const dus = tenirsDus, reste = [];
@@ -700,7 +721,8 @@ export function creerControle({
       if (v.tic < d.tic) continue;
       const r = rangEpingleEn(v, d.x, d.y), n = r < 0 ? 0 : v.epingles[r * EP_LARGEUR + EP_NUMERO];
       if (n !== 0) { if (v.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPES_EPINGLE.tenir) { soumettre({ type: 'remplacer', epingle: n, x: d.x, y: d.y, ordre: 'tenir' }); compte.remplacements++; } continue; }
-      if (appelEnRoute(d.x, d.y) !== null) { d.tic = v.tic; reste.push(d); } else if (v.tic > d.tic) appel(d, true); else reste.push(d);
+      if (appelEnRoute(d.x, d.y) !== null) { d.tic = v.tic; reste.push(d); }
+      else if (v.tic > d.tic && (libres() > 0 || (question === null && questionGardee === null))) appel(d, true); else reste.push(d);
     }
     if (reste.length > 0) tenirsDus = reste;
   }
@@ -728,8 +750,8 @@ export function creerControle({
     if (pioche !== null || !(cases.includes(nom) || (nom === 'lame' && ouverte('coupe')))) return false;
     const meme = nom === (lame ? 'lame' : arme);
     if (meme && jalons.length > 0) return envoyer();
-    const mot = question !== null ? 'questionFermee' : jalons.length > 0 ? 'routeRangee' : null;
-    fermerTout(); oublierOrdre(); relache = null; lecture = null;   // un Tenir promis à un Appel en route (tenirsDus) reste dû
+    const mot = question !== null || questionGardee !== null ? 'questionFermee' : jalons.length > 0 ? 'routeRangee' : null;
+    fermerTout(); questionGardee = null; oublierOrdre(); relache = null; lecture = null;   // un Tenir promis à un Appel en route (tenirsDus) reste dû
     if (!meme && nom === 'lame') lame = true; else if (!meme && nom !== 'appel') arme = nom;
     if (mot !== null) dire(mot);
     return true;
@@ -1313,6 +1335,7 @@ export function creerControle({
         else { const g = l.etat <= ETATS_SITE.mur ? 'site' : 'organe'; if (g !== feuille.genre) feuille = { ...feuille, genre: g }; }
       }
     }
+    rendreQuestion();
   }
   // (J2) La pioche ouverte par la trame (champ 29) passe avant tout ; à coeurAMerci dont l'attaquante est le joueur, la
   // feuille Traiter s'ouvre seule et le jeu se met en pause (une fois par tic).
@@ -1404,7 +1427,7 @@ export function creerControle({
       if (!pioche && fantomeTroc()) { piochePassable = false; return; }
       if (!pioche) {
         piocheGardee = feuille !== null && feuille.genre === 'troc' ? feuille : null;
-        pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; lame = false; feuille = null; loupe = null; quitterQuestion();
+        pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; lame = false; feuille = null; loupe = null; garderQuestion();
       } else pioche.nombre = v.pioche[PI_NOMBRE];
       piochePassable = e === PI_PASSABLE;
       return;
@@ -1424,7 +1447,7 @@ export function creerControle({
       if (v.evenements[b + EV_TYPE] !== EVENEMENTS.coeurAMerci || v.evenements[b + EV_A3] !== JOUEUR) continue;
       ticMerci = v.tic;
       if (fantome) annuler();
-      lame = false; loupe = null; quitterQuestion();
+      lame = false; loupe = null; garderQuestion();
       feuille = { genre: 'traiter', org: v.evenements[b + EV_A2], puces: [] };
       // (lot V1, décision 148 b) la feuille ouverte d'elle-même ne recouvre pas le corps de la rivale à merci : la caméra
       // garde sa cellule révélée la plus basse au-dessus de la feuille, comme une feuille ouverte sur une cellule
@@ -1460,7 +1483,7 @@ export function creerControle({
     const d = machine.deplacement(), s = Number.isFinite(secondes) && secondes > 0 ? Math.min(secondes, 0.1) : 0;
     if (s > 0 && (d.x !== 0 || d.y !== 0)) deplacerCamera(camera, d.x * VITESSE_CLAVIER * s, d.y * VITESSE_CLAVIER * s);
     const r = animer(camera, s);
-    majVisee();
+    rendreQuestion(); majVisee();
     return r;
   }
 
@@ -1490,7 +1513,7 @@ export function creerControle({
       case 'dabord':   // (S1, § 3.2) [D'abord] sur la feuille d'une épingle : la feuille se ferme avec l'action
         if (!feuille || feuille.genre !== 'epingle') return false;
         return mettreDabord(feuille.numero);
-      case 'bilan': loupe = null; question = null; feuille = { genre: 'bilan', puces: [] }; return true;
+      case 'bilan': loupe = null; garderQuestion(); feuille = { genre: 'bilan', puces: [] }; return true;
       // (J3, partie 5 § 2.1, J3-86) toucher la puce d'un nutriment en jeu passe l'addition du bandeau à lui, sans commande
       case 'nutriment':
         if (!vue || !Number.isInteger(k) || k < 0 || k >= nutrimentsEnJeu(vue)) return false;
@@ -1698,7 +1721,7 @@ export function creerControle({
       // (J3, lot I2b, § 2.3) toucher l'objectif abrégé : la fiche de l'objectif des types 7 à 12 (champ 44), ou la fermer
       case 'objectif': {
         if (pioche || fantome || !vue || !(vue.objectifActe[OA_TYPE] >= 7 && vue.objectifActe[OA_TYPE] <= 12)) return false;
-        loupe = null; question = null;
+        loupe = null; garderQuestion();
         feuille = feuille && feuille.genre === 'objectif' ? null : { genre: 'objectif', puces: [] };
         return true;
       }
