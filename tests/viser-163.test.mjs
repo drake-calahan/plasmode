@@ -43,7 +43,7 @@ test('163 (a) : le ruban, le glisser et le toucher visent la même chose partout
   for (const [nom, o, [x0, y0, x1, y1]] of SCENES) for (const [genre, echelle, graine] of VUES) {
     const vue = monde(o), b = doigt(vue, { graine, genre, camera: { cx: (x0 + x1) / 2 - 6, cy: (y0 + y1) / 2, echelle, palier: 1 } });
     const aimant = (genre === 'souris' ? 3 : 14) / echelle + 0.5, portee = Math.max(PORTEE_PEAU, aimant), de = b.ecran(55, 52);
-    let visees = 0, autres = 0;
+    let visees = 0, autres = 0, douteux = 0;
     for (let y = y0; y <= y1; y += 0.83) for (let x = x0; x <= x1; x += 0.83) {
       const p = b.ecran(x, y); if (p[0] < 70 || p[1] < 70 || p[0] > 1330 || p[1] > 896) continue;
       const g = b.glisser(de, p), t = b.toucher(p), az = b.proche(p, 2), moi = b.proche(p, 1), w = b.vise(p), sous = vue.proprio[Math.floor(w.y) * vue.W + Math.floor(w.x)];
@@ -51,13 +51,18 @@ test('163 (a) : le ruban, le glisser et le toucher visent la même chose partout
       assert.equal(g.ruban === 'morsure', effet(g) === 'morsure', ou);
       const epingle = t.etat.feuille?.genre === 'epingle' || t.etat.loupe !== null || t.etat.feuille?.genre === 'coeur';
       if (epingle) { if (sous !== 2) assert.equal(effet(g), 'appel', ou); continue; }   // (une cellule d'Azur sous le doigt même reste une Morsure : la forme d'avant)
-      assert.equal(effet(g) === 'morsure', effet(t) === 'azur', ou);
+      // (refondu, décision 164 a) forme d'avant : « assert.equal(effet(g) === 'morsure', effet(t) === 'azur', ou); » partout. Là où un flocon
+      // libre et sa peau sont tous deux sous le doigt, le ruban et le glisser disent toujours Appel ; le toucher demande, [Appel au flocon] d'abord
+      const doute = effet(g) === 'appel' && effet(t) === 'azur' && t.hud().feuille.decisions[0]?.nom === 'appelFlocon';
+      if (doute) { douteux++; assert.ok(o.gisements && Math.hypot(w.x - 88.5, w.y - 50.5) < 4.5 && az.d <= portee && moi.d >= az.d && sous === 0, `${ou} : le doute sans flocon ni peau`); }
+      else assert.equal(effet(g) === 'morsure', effet(t) === 'azur', ou);
       if (effet(g) === 'morsure') { visees++; const m = morsure(g); if (sous !== 2) assert.deepEqual([m.x, m.y, t.etat.feuille.x, t.etat.feuille.y], [az.x, az.y, az.x, az.y], ou); } else autres++;
       if (sous === 2) assert.equal(effet(g), 'morsure', ou);
       else if (az.d > portee || moi.d < az.d) assert.notEqual(effet(g), 'morsure', ou);
       else if (!(o.gisements && Math.hypot(b.vise(p).x - 88.5, b.vise(p).y - 50.5) < 4.5)) assert.equal(effet(g), 'morsure', ou);
     }
     assert.ok(visees > 60 && autres > 60, `${nom}, ${genre} : ${visees} visées, ${autres} autres`);
+    assert.equal(douteux > 0, o.gisements !== undefined, `${nom}, ${genre} : ${douteux} touchers douteux`);
   }
 });
 
@@ -67,9 +72,12 @@ test('163 (a) : poser un Appel à côté d\'Azur reste possible : un flocon libr
   for (const [genre, echelle, graine] of [...VUES, ['souris', 8.62, 9]]) {
     const b = doigt(monde(o), { graine, genre, camera: { cx: 72, cy: 42, echelle, palier: 1 } }), de = b.ecran(55, 52);
     for (const [x, y] of [[78, 36], [78, 38], [77, 37], [79, 37]]) {
-      const p = b.ecran(x, y), g = b.glisser(de, p), t = b.toucher(p);
-      assert.deepEqual([g.ruban, effet(g), effet(t)], ['appel', 'appel', 'appel'], `${genre} × ${echelle}, flocon (${x}, ${y})`);
-      assert.equal(g.soumis[0].typeAppel, 'gisement'); assert.equal(t.soumis[0].typeAppel, 'gisement');
+      // (refondu, décision 164 a) forme d'avant : « assert.deepEqual([g.ruban, effet(g), effet(t)], ['appel', 'appel', 'appel'], …) ». Où sa
+      // peau est aussi sous le doigt (portée 2,25 cellules, ou l'aimant), le toucher ouvre sa feuille ; [Appel au flocon] donne le même ordre
+      const p = b.ecran(x, y), g = b.glisser(de, p), t = b.toucher(p), douteux = b.proche(p, 2).d <= Math.max(2.25, (genre === 'souris' ? 3 : 14) / echelle + 0.5), ou = `${genre} × ${echelle}, flocon (${x}, ${y})`;
+      assert.deepEqual([g.ruban, effet(g), effet(t)], ['appel', 'appel', douteux ? 'azur' : 'appel'], ou);
+      if (douteux) { assert.deepEqual(t.soumis, [], ou); assert.equal(t.ctl.bouton('appelFlocon'), true, ou); }
+      assert.equal(g.soumis[0].typeAppel, 'gisement'); assert.deepEqual(t.soumis, g.soumis, ou);
     }
     for (let y = 26; y <= 70; y += 1.7) for (let x = 62; x <= 88; x += 1.7) {
       const p = b.ecran(x, y); if (p[0] < 70 || p[1] < 70 || p[0] > 1330 || p[1] > 896 || b.proche(p, 2).d <= 3.05 || b.proche(p, 1).d <= 3) continue;
@@ -99,7 +107,12 @@ test('163 (a) : au bord d\'un flocon qu\'Azur borde, la cellule sous le doigt es
       const ou = `${genre} × ${echelle}, graine ${graine}, (${x.toFixed(2)}, ${y.toFixed(2)}) : Azur à ${az.d.toFixed(2)}, libre (${nu.x}, ${nu.y}) à ${nu.d.toFixed(2)} ; ruban ${g.ruban}, glisser ${effet(g)}, toucher ${effet(t)}`;
       if (Math.abs(az.d - nu.d) < 0.02) continue;
       if (az.d < nu.d) { elle++; assert.deepEqual([g.ruban, effet(g), effet(t)], ['morsure', 'morsure', 'azur'], ou); }
-      else if (sous === 0 && Math.hypot(p[0] - c[0], p[1] - c[1]) <= G.rayon * echelle) { flocon++; assert.deepEqual([g.ruban, effet(g), effet(t)], ['appel', 'appel', 'appel'], ou); }
+      else if (sous === 0 && Math.hypot(p[0] - c[0], p[1] - c[1]) <= G.rayon * echelle) {
+        // (refondu, décision 164 a) forme d'avant : « assert.deepEqual([g.ruban, effet(g), effet(t)], ['appel', 'appel', 'appel'], ou); » : le
+        // toucher demande quand sa peau est aussi sous le doigt
+        const portee = Math.max(2.25, (genre === 'souris' ? 3 : 14) / echelle + 0.5);
+        flocon++; assert.deepEqual([g.ruban, effet(g), effet(t)], ['appel', 'appel', az.d <= portee ? 'azur' : 'appel'], ou);
+      }
     }
     assert.ok(elle > 40 && flocon > 100, `${genre} × ${echelle} : ${elle} à elle, ${flocon} au flocon`);
   }
