@@ -147,7 +147,10 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // (refondu au lot S1-1b, décision 153 a et c : le moyen de la merci, et les cellules qui restent dont celles que tu vois.
   // Forme d'avant : « assert.equal(c.but, 'Épargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)');
   // assert.equal(c.condition, `ou ne lui laisse aucune cellule (reste ${vc.voies[2]})`); assert.equal(c.etape, ''); »)
-  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, 'Prive-la de flocons : 6 s de suite (0/6)');
+  // (refondu à la décision 162 e : l'état de son cœur suit le moyen, lu au champ 51 ; forme d'avant : « assert.equal(c.condition,
+  // 'Prive-la de flocons : 6 s de suite (0/6)'); »)
+  assert.ok(vc.vivres[F.VI_RESTE] > 0, `à manger ${vc.vivres[F.VI_RESTE]}`);
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${vc.vivres[F.VI_RESTE]} S.`);
   assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);

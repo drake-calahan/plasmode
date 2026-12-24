@@ -175,7 +175,13 @@ test('V1 (b) : le panneau Objectif de Premier contact montre les deux voies et l
     // leur parenthèse)
     const M = cellulesAzurVues(v), siege = (v.voies[F.VO_SIEGE] & F.VO_ASSIEGEE) !== 0;
     assert.equal(q.but, 'Mets Azur à ta merci, puis choisis');
-    assert.equal(q.condition, `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`);
+    // (refondu à la décision 162 e : l'état de son cœur, lu au champ 51 ; forme d'avant : « assert.equal(q.condition,
+    // `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`); », gardée sans le champ 51)
+    const mange = v.vivres[F.VI_RESTE], faim = v.vivres[F.VI_FAIM] === 1;
+    assert.equal(q.condition, siege ? `Son cœur ne mange plus : 6 s de suite (${n}/6)` : n > 0 ? `Son cœur est pressé : 6 s de suite (${n}/6)`
+      : `Prive-la de flocons, 6 s de suite. ${faim ? `Azur a faim : plus que ${mange} S.` : `Son cœur mange : encore ${mange} S.`}`);
+    const z = cloner(v); z.vivres.fill(-1);
+    assert.equal(p(z).condition, `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`);
     assert.equal(q.etape, `ou tue toutes ses cellules (reste ${N}, dont ${M} visible${M > 1 ? 's' : ''})`);
     assert.equal(q.issue, 'À 0:00, le lieu est perdu.');
     // le reste vient de la trame, pas des cellules révélées : un autre nombre au champ 47 change le panneau
@@ -268,7 +274,9 @@ test('V1 (c) : Premier contact perdu au temps — « Temps écoulé : Azur n\'a 
   assert.equal(c.titre, 'Temps écoulé');
   // (refondu au lot S1-1b, décision 153 a : la carte de défaite dit le moyen, et l'autre voie. Forme d'avant, dans les deux
   // lignes ci-dessous : « Pour gagner : mets son cœur à ta merci, puis choisis. »)
-  const moyen = 'Pour gagner : prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.';
+  // (refondu à la décision 162 g : les trois façons de faire ; forme d'avant : « const moyen = 'Pour gagner : prive Azur de
+  // flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.'; »)
+  const moyen = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
   assert.deepEqual(c.lignes.slice(ENTETE), ['Azur n\'a été ni épargnée ni dévorée.', moyen]);
   assert.equal(`${c.titre} : ${c.lignes[ENTETE]} ${c.lignes[ENTETE + 1]}`,
     `Temps écoulé : Azur n'a été ni épargnée ni dévorée. ${moyen}`);
