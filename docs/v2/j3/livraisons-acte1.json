@@ -1,10 +1,10 @@
 {
  "eveil": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
+  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "d45439b",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-eveil.jsonl"
+   "docs/v2/s1/releves/s2a1-j2-38-eveil.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -13,11 +13,11 @@
   "seuil": "gagnée"
  },
  "detour": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
+  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "d45439b",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-detour.jsonl"
+   "docs/v2/s1/releves/s2a1-j2-38-detour.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -26,11 +26,11 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
+  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "d45439b",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-contact.jsonl"
+   "docs/v2/s1/releves/s2a1-j2-38-contact.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -39,11 +39,11 @@
   "seuil": "gagnée avant 6 000"
  },
  "lampe": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
+  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "d45439b",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-lampe.jsonl"
+   "docs/v2/s1/releves/s2a1-j2-38-lampe.jsonl"
   ],
   "j238": {
    "parties": 10,

@@ -17,6 +17,7 @@ tracer une Route à la souris.
 | S1-17, au plus 4 commandes d'Appel | **manqué à la graine 8** | 3 ou 4 aux neuf autres ; 13 à la graine 8, dont 11 refus « déjà là » du même Appel, que le Scripté répète (§ 3.1) |
 | S1-17, refus nommés avec leur rang | **tenu** | 855 refusées, 855 nommées avec leur rang, dont 259 hors de portée |
 | S1-20, Route, sur le score du lieu | **manqué aux trois lieux** | Détour : écart 0 %, la victoire y est datée par la donnée ; La lampe : écart 11,6 % et 10,6 %, mais sans Route est le meilleur dans 85 % et 80 % des graines ; Dédale : 0,5 % (§ 3.2) |
+| Relivraison des lieux de l'acte I (62 d) | **tenu** | J2-38 : 10 sur 10 à l'Éveil, au Détour, à Premier contact et à La lampe |
 | S1-13, aucune allocation | **tenu** | une Route et ses passages, tics 600 à 1 600 du Détour |
 | Suite complète (CI) | au § 5 | run « Vérification » du commit qui porte ce rapport |
 
@@ -43,6 +44,12 @@ lampe de même. Le dédale l'ouvre. L'Éveil et Carmin non (158 b ; Carmin atten
 
 **La trame.** Champ 50 : `jalonCourant`, `nbJalons`, les jalons ; `seuil`, `tenues`, `sansProgres` et `reste` parlent du jalon courant.
 Refus 33 : le rang en a3. Documentés dans `docs/v2/trame.md` et `docs/v2/modele.md` (§ 3.10, § 4, § 5).
+
+**Relivraison** (décision 62 d). La notion et la donnée `ordres` changent les données des quatre lieux de l'acte I : J2-38 y est rejoué,
+Scripté, graines 1 à 10, et inscrit à `docs/v2/j3/livraisons-acte1.json` (commit des données : d45439b). Dix sur dix partout ; à l'Éveil, au Détour et à
+La lampe, mêmes tics et mêmes empreintes que les relevés 155 ; à Premier contact, mêmes tics et mêmes empreintes qu'à ec8f694.
+Commandes : `node tools/sondes/j238-eveil.mjs 1 10` ; `node tools/arene.mjs --critere J2-38 --lieu <lieu> --variante scripte --graines 1-10`.
+Oubliée d'abord, c'est l'essai J3-110 de `verif-j3` qui l'a réclamée.
 
 **L'aperçu** (`src/interface/route.js`, `apercuRoute(vue, jalons)`). Fonction pure de la dernière trame : le chemin entier, étape par
 étape ; chaque jalon refusé avec son code et sa cause (« mur », « maille », « portee », « nombre ») ; le refus que la commande
