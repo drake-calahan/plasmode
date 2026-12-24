@@ -205,3 +205,21 @@ test('161 (i) : un tracé d\'ordre passe sous les étiquettes, jamais dessus ; l
   for (const c of [[2, 52], [101, 52], [52, 3], [52, 100]]) { b.survol(c); const S = ecranDe(b); if (S.bulle) assert.ok(S.bulle.x - S.bulle.l / 2 >= 0 && S.bulle.x + S.bulle.l / 2 <= 823 && S.bulle.y - S.bulle.h / 2 >= 0 && S.bulle.y + S.bulle.h / 2 <= 707, JSON.stringify(S.bulle)); }
   assert.ok(FLOCON && LOIN && DEPART && changerPalier);
 });
+
+// ---------------------------------------------------------------- une seule consigne à la fois, et une bonne nouvelle n'est pas un refus
+
+test('161 (i) : un ordre armé fait taire « Aucun Appel : … Touche un endroit pour l\'y envoyer. » — deux consignes à la fois se contredisent', () => {
+  // vu sur la vraie page à Premier contact (captures 003 et portrait) : Tenir armé, « touche ton corps » au bas et « touche un endroit » en haut
+  const l = 1400, h = 966, d = plan(l, h, TOUT), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, l, h, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+  const vue = creerLecteur().lire(trameEveil({ corps: CORPS, coeurs: [COEUR], jetons: { libres: 1 }, tic: 300, s1: { budget: [0, 0, 0, 0, 0, 0, 0, 3] } }));
+  const dit = etat => { const m = modeleHud({ vue, etat, camera, disposition: d, notions: TOUT }); return [m.etatCorps?.texte ?? null, m.bandeau.economie?.corps ?? null]; };
+  assert.match(dit(REPOS)[0], /^Aucun Appel : ton corps attend/);
+  for (const o of [{ arme: 'tenir' }, { arme: 'dabord' }, { arme: 'route' }, { lame: true }]) assert.deepEqual(dit({ ...REPOS, ...o }), [null, null], JSON.stringify(o));
+});
+
+test('161 (g) : « Un Appel s\'est libéré : le tien est parti. » a la couleur d\'un état, pas celle d\'un refus', () => {
+  const p = page(823, 707), ligne = () => role(p.document.body, 'refus').style.color;
+  p.montrer({ ...REPOS, message: { cle: 'mur' } }); const refus = ligne();
+  for (const cle of ['ordreServi', 'morsureServie']) { p.montrer({ ...REPOS, message: { cle } }); assert.notEqual(ligne(), refus, cle); assert.equal(ligne(), '#f1ead6', cle); }
+  p.montrer({ ...REPOS, message: { cle: 'tenirCible' } }); assert.equal(ligne(), refus);
+});
