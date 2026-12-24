@@ -603,3 +603,12 @@ test('fumée : tools/sondes/mutations-s2a2.mjs (tâche S1-2a2) porte les mutatio
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2a2.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
+
+test('S1-2a2 : fumée de desopt.mjs --relier t — le premier Relier d\'une partie, posé au tic 3 000 de l\'exploration graine 8, ne désoptimise l\'étape des jetons qu\'une fois au plus, au tic de la pose, et rien du tic ensuite', () => {
+  const r = spawnSync(process.execPath, ['tools/desopt.mjs', '--scene', 'explo', '--graine', '8', '--tics', '3600', '--apres', '2900', '--relier', '3000'], { cwd: racine, encoding: 'utf8', timeout: 240000 });
+  assert.equal(r.status, 0, r.stderr);
+  const pose = r.stdout.match(/Relier posé au tic 3000, (\d+) cellules, joint au tic (\d+)/); assert.ok(pose !== null && Number(pose[1]) >= 4 && Number(pose[2]) > 3000, r.stdout);
+  const L = [...r.stdout.matchAll(/vers le tic (\d+) : (\S+) \(/g)].map(m => [Number(m[1]), m[2]]);
+  // (`tracer` et `jugerRelier` : la commande elle-même, au tic de la pose, et la recherche de deux bras par la sonde)
+  assert.ok(L.every(([t]) => t === 3000), r.stdout); assert.ok(L.filter(([, f]) => f === 'etapeJetons').length <= 1, r.stdout);
+});
