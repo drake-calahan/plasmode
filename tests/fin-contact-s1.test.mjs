@@ -84,7 +84,8 @@ test('159 (b) : sur la carte de fin, la cause se lit juste sous le titre ; le li
   const carteDe = { genre: 'lieu', victoire: false, rang: rangLieu('contact'), cause: 'plusDeCellule', tic: 2541, pic: 170, boutons: ['rejouer'], choix: null, azur: s };
   ecran.fin(carteDe);
   const lignes = chercher(role(document.body, 'fin-j2'), e => e.className === 'lignes')[0].children, mo = carteFinLieuModele(carteDe).lignes;
-  assert.deepEqual([...lignes].map(e => e.textContent), [...mo.slice(3), ...mo.slice(0, 3)]);
+  assert.deepEqual([...lignes].map(e => e.textContent.replaceAll('\u00a0', ' ')), [...mo.slice(3), ...mo.slice(0, 3)]);
+  for (const e of lignes) assert.doesNotMatch(e.textContent, / [;:!?»]/, 'aucune ligne ne commence par une ponctuation');
   assert.match(lignes[0].textContent, /^Azur a pressé ton cœur/);
   assert.deepEqual([...lignes].map(e => e.getAttribute('data-genre') ?? null), [...mo.slice(3).map(() => null), 'entete', 'entete', 'entete']);
 });
