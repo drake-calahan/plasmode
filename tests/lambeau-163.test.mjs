@@ -33,7 +33,7 @@ function scene({ conduite = 1, voisin = null, bras = false } = {}) {
   const bloc = (o, x0, y0, n) => { const l = []; for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) { naitre(monde, o, y * L + x, 1); l.push(y * L + x); } return l; };
   const s = { monde, azurRelie: bloc(azur, 28, 18, 5), lambeau: bloc(azur, 40, 19, 3), relie: bloc(joueur, 4, 18, 5), delie: bloc(joueur, 12, 19, 3) };
   if (voisin !== null) bloc(joueur, 40, voisin, 3);   // un corps du joueur, collé au lambeau (une ligne de sol entre eux)
-  if (bras) for (let x = 33; x < 39; x++) naitre(monde, azur, 20 * L + x, 1);   // un bras d'Azur que son cœur tient, une cellule de sol à gauche du lambeau
+  if (bras) for (let x = 33; x < 39; x++) s.azurRelie.push(...bloc(azur, x, 20, 1));   // un bras d'Azur que son cœur tient, une cellule de sol à gauche du lambeau
   placerCoeur(monde, azur, 20 * L + 30); placerCoeur(monde, joueur, 20 * L + 6);
   installerLieu(monde, { nom: 'contact', fin: 7200, objectif: { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } } });
   if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
