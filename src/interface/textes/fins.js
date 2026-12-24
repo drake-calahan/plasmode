@@ -93,20 +93,23 @@ export function causeContact(cause, azur) {
   return azur.siege ? `Azur n'a été privée de flocons que ${fin}` : `Tu as pressé le cœur d'Azur ${fin}`;
 }
 
+const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as dévorée.' });
+// Azur a-t-elle été vue à la merci du joueur, le compte mené au bout, et un choix fait ?
+const aMerci = (choix, azur) => azur !== null && azur.pas > 0 && azur.serie >= azur.pas && CHOIX_FAIT[choix] !== undefined;
 /**
  * (Décision 160 j) La victoire à Premier contact dit la voie de la merci (le suivi d'Azur), puis le choix : « Azur est restée 6 s sans
  * flocon : à ta merci, tu l'as épargnée. » ; null sans suivi, sans compte mené au bout ou sans choix (la ligne de CHOIX_AZUR).
  */
-const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as dévorée.' });
 function voieContact(choix, azur) {
-  if (azur === null || !(azur.pas > 0) || azur.serie < azur.pas || CHOIX_FAIT[choix] === undefined) return null;
+  if (!aMerci(choix, azur)) return null;
   return `${azur.siege ? `Azur est restée ${secondes(azur.pas)} sans flocon` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
 }
 
 /**
  * (Décision 163 j) Ce qui a compté à Premier contact, d'après le suivi `compte` (ce-qui-a-compte.js), ou null : la plus forte baisse des
  * vivres du cœur d'Azur causée par le joueur, avec son heure (comptée comme la durée de la carte) ; sans elle, les flocons tenus qu'elle
- * visait. Une seule ligne : le quatrième joueur neuf a cru que ses quatre coupes avaient compté, une seule l'avait fait.
+ * visait. Une seule ligne : le quatrième joueur neuf a cru que ses quatre coupes avaient compté, une seule l'avait fait. Elle n'est dite que
+ * de la « Victoire par la faim » (lignesFin) : son cœur pressé 6 s, une coupe d'avant n'y est pour rien (contre-163b.md, D2).
  */
 export function ligneCompte(compte) {
   if (compte.baisse > 0) return `Ce qui a compté : ta ${compte.parMorsure ? 'Morsure' : 'coupe'} de ${duree(compte.quand + 1)} (− ${Math.round(compte.baisse)} S pour Azur).`;
@@ -125,8 +128,8 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
 export function lignesFin(lieu, cause, choix = null, azur = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
   if (cause === 'objectif') {
-    const v = victoireLieu(lieu, choix, azur), c = lieu === 'contact' && azur !== null ? ligneCompte(azur.compte) : null;
-    return [v, c].filter(l => l);
+    const parLaFaim = lieu === 'contact' && aMerci(choix, azur) && azur.siege;
+    return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null].filter(l => l);
   }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
