@@ -10,7 +10,7 @@
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
-import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
+import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
 import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { FAIM_AFFAME } from './observer.js';
@@ -52,7 +52,7 @@ const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.
 // par le rang et se raccourcissent par pop (qui garde leur place ; `length = 0` la rend, et chaque image la redemandait) ;
 // leurs objets, les côtés des contours, la flèche, le ruban et les étiquettes viennent de réserves gardées pour chaque
 // sortie (TRAVAUX), hors de ce que la scène rend ; les textes qui changent sont gardés par leur valeur affichée (garde.js).
-const TRAVAUX = new WeakMap();
+const TRAVAUX = new WeakMap(), TETES = tetesNeuves();
 const RANGS = Array.from({ length: EP_LIGNES + 1 }, (_, k) => String(k + 1));
 const TEXTE_FAIM = etiquetteFaim(''), TEXTE_FAIM_FLOCON = etiquetteFaim('flocon'), TEXTE_FAIM_VERS = etiquetteFaim('corps');
 // les restes et les débits de la lentille Flux, écrits d'avance jusqu'à 4 095 S
@@ -452,7 +452,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
-    if (P[b + EP_NUMERO] === VIDE) continue;
+    if (P[b + EP_NUMERO] === VIDE || tetesDe(vue, r, TETES).route) continue;   // (S1-2c1) une Route a ses jalons (trace-ordres.js)
     centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
     const o = objet(R.epingles, epingles, n++);
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false;
@@ -499,12 +499,12 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
       choix[k] = r;
     }
     for (let k = 0; k < m; k++) {
-      const b = choix[k] * EP_LARGEUR;
+      const b = choix[k] * EP_LARGEUR, sommet = tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE;
       centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
       const o = objet(R.marques, marques, n++);
       // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
       // troisième contrôle du lot C, arbitrage 2, la question ouverte)
-      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - SOMMET_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
+      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - sommet - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
       o.l = mesurer(o.texte) + 6; o.h = HAUTEUR_ETIQUETTE;
     }
   }
@@ -627,6 +627,8 @@ function azurCouvre(E, s, t, camera, combats) {
   for (let k = 0; k < s.epingles.length; k++) { const o = s.epingles[k]; if (azurCoupe(E, o.x - M, o.y - SOMMET_EPINGLE - 2, o.x + M, o.y + 3)) return true; }
   for (let k = 0; k < s.attendus.length; k++) { const o = s.attendus[k]; if (azurCoupe(E, o.x - M, o.y - SOMMET_EPINGLE - 2, o.x + M, o.y + 3)) return true; }
   for (let k = 0; k < s.flocons.length; k++) { const o = s.flocons[k], r = o.r + 2; if (azurCoupe(E, o.x - r, o.y - r, o.x + r, o.y + r)) return true; }
+  const J = s.ordres.jalons, e = s.ordres.echelle, r = RAYON_JALON * e + 2;   // (S1-2c1) les jalons d'une Route, à l'échelle de l'écran
+  for (let k = 0; k < J.length; k++) if (J[k].genre !== 'passe' && azurCoupe(E, J[k].x - r, J[k].y - SOMMET_JALON * e - 2, J[k].x + r, J[k].y + 3)) return true;
   const p = t.p, d = camera.echelle / 2 + 2;
   for (let k = 0; k < combats.length; k++) {
     const o = combats[k]; centreDans(camera, o.x0, o.y0, p); const x0 = p.x - d, y0 = p.y - d;
@@ -1352,6 +1354,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     const boite = (x, y, l, h) => { const o = liste[n] ?? (liste[n] = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }); o.x = x; o.y = y; o.l = l; o.h = h; n++; };
     for (const p of s.epingles) boite(p.x, p.y - SOMMET_EPINGLE / 2, 2 * RAYON_TETE + 4, SOMMET_EPINGLE + 4);
     for (const p of s.attendus) boite(p.x, p.y - SOMMET_EPINGLE / 2, 2 * RAYON_TETE + 4, SOMMET_EPINGLE + 4);
+    for (const j of s.ordres.jalons) if (j.genre !== 'passe') boite(j.x, j.y - SOMMET_JALON * s.ordres.echelle / 2, 2 * RAYON_JALON * s.ordres.echelle + 4, SOMMET_JALON * s.ordres.echelle + 4);
     for (const f of s.flocons) boite(f.x, f.y, 2 * f.r, 2 * f.r);
     tronquer(liste, n);
   }

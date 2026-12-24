@@ -110,8 +110,8 @@ export const CASES = Object.freeze([
   ligne({ nom: 'dabord', mot: 'D\'abord', notion: 'priorite', code: 'KeyF', lettre: 'F', prix: 0, viser: viserDabord,
     signe: [{ d: GOUTTE, t: 'translate(3.4 3.4) scale(.72)' }, { d: 'M2.8 12 A9.2 9.2 0 1 1 21.2 12 A9.2 9.2 0 1 1 2.8 12', trait: 2.2 }] }),
   ligne({ nom: 'tenir', mot: 'Tenir', notion: 'tenir', code: 'KeyT', lettre: 'T', viser: viserTenir, signe: [{ d: GOUTTE }, { d: 'M9 7 H15 V13 H9 Z', creux: true }] }),
-  // (au directeur) la décision 161 ne donne pas de touche à la Route ; R est à Relier : G, voisine de T et de F, libre dans la table du J2
-  ligne({ nom: 'route', mot: 'Route', notion: 'route', code: 'KeyG', lettre: 'G', viser: viserRoute,
+  // (au directeur) la décision 161 ne donne pas de touche à la Route ; R est à Relier, G à « Échéance suivante » (docs/v2/s1/SPEC.md § 3.2) : J, pour jalons, libre dans la table du J2
+  ligne({ nom: 'route', mot: 'Route', notion: 'route', code: 'KeyJ', lettre: 'J', viser: viserRoute,
     signe: [{ d: 'M4 19 L10 11 L15 14 L20 5', trait: 2, tirets: '3 2.2' }, { d: 'M1.2 19 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M7.2 11 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M17.2 5 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0' }] }),
   ligne({ nom: 'relier', mot: 'Relier', notion: 'relier', code: 'KeyR', lettre: 'R', reserve: ['relier', 'route'], ecrite: false,
     signe: [{ d: 'M5 3 V21 M19 3 V21', trait: 3 }, { d: 'M5 9 H19 M5 15 H19', trait: 2 }] }),

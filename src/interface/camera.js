@@ -8,6 +8,7 @@
 // `cible` en place, elles les remplacent, donc une copie superficielle suffit.
 // Une entrée illisible (NaN, infini, texte) est ignorée ou remplacée par sa valeur par défaut (une dimension : 0, un point
 // de zoom : le centre de la zone utile) : la caméra reste toujours faite de nombres finis.
+import { echelleEcran } from './echelle.js';
 
 const ECHELLE_MAX = 48;      // pixels par cellule, au plus près : la valeur de départ de camera.echelleMax
 const CADRAGE = 0.96;        // une boîte cadrée occupe 96 % de la zone utile : 4 % de marge, la moitié de chaque côté
@@ -120,9 +121,10 @@ export function versMonde(c, xEcran, yEcran) {
  */
 export function pointVise(c, xEcran, yEcran) {
   const ax = c.cx + (xEcran - centreX(c)) / c.echelle, ay = c.cy + (yEcran - centreY(c)) / c.echelle;
-  if (!c.ondes) return { x: ax, y: ay, ax, ay, versAffiche: null, echelle: c.echelle };
+  const ecran = echelleEcran(c.largeurEcran, c.hauteurEcran);
+  if (!c.ondes) return { x: ax, y: ay, ax, ay, versAffiche: null, echelle: c.echelle, ecran };
   const l = c.ondes.versLogique(ax, ay);
-  return { x: l[0], y: l[1], ax, ay, versAffiche: c.ondes.versAffiche, echelle: c.echelle };
+  return { x: l[0], y: l[1], ax, ay, versAffiche: c.ondes.versAffiche, echelle: c.echelle, ecran };
 }
 
 /** Le point de l'écran où se trouve un point du monde. */

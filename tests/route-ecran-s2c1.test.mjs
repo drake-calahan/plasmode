@@ -1,7 +1,7 @@
 // Une Route posée, vue et touchée sur la carte (tâche S1-2c1 ; décisions 157 a, 158 c et 161 c du cahier du J3) : corrections nées de la
 // vraie page, où la petite épingle blanche couvrait le rang du jalon courant, un trait droit traversait les murs à côté du chemin, et un
 // toucher sur le rang d'un jalon posait un Appel à côté. Trames fabriquées (tests/aides/ordres-s2c1.mjs), trois tailles.
-// Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-s2c1.mjs, E1 à E7.
+// Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-s2c1.mjs, E1 à E8.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerDocument } from './aides/dom.mjs';

@@ -302,7 +302,8 @@ test('161 (e) : la croix reste dans le lieu, et la vue la suit quand elle sort d
   const q = c.ecran([c.etat().croix.x, c.etat().croix.y]); assert.ok(q.x > 40 && q.x < 783 && q.y > 40 && q.y < 667, `la croix se voit : ${JSON.stringify(q)}`);
 });
 
-test('161 (e) : T, F, G et L arment leur case, la même touche désarme ; Entrée donne l\'ordre à la croix ; Maj + Entrée pose un jalon', () => {
+// (forme d'avant, dans la même tâche : « T, F, G et L arment leur case » ; G rendue à « Échéance suivante », § 3.2 de docs/v2/s1/SPEC.md)
+test('161 (e) : T, F, J et L arment leur case, la même touche désarme ; Entrée donne l\'ordre à la croix ; Maj + Entrée pose un jalon', () => {
   const b = banc(); for (const [code, arme] of [['KeyT', 'tenir'], ['KeyJ', 'route 0'], ['KeyF', 'dabord'], ['KeyL', 'lame']]) { b.touche(code); assert.equal(resume(b), arme, code); }
   b.touche('KeyL'); assert.equal(resume(b), 'repos');
   for (const code of ['KeyT', 'KeyJ', 'KeyF']) { b.touche(code); b.touche(code); assert.equal(resume(b), 'repos', `${code} deux fois`); }

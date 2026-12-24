@@ -12,7 +12,7 @@ import {
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT,
 } from './lecteur-trame.js';
-import { RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
+import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou } from './vue-ecran.js';
 import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
@@ -41,7 +41,7 @@ const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
 /**
  * Le ressenti d'une partie : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
- * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use }), `ruptures` ({ x, y, texte }),
+ * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, route : une Route, (x1, y1) son jalon courant, S1-2c1 }), `ruptures` ({ x, y, texte }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
@@ -226,7 +226,7 @@ export function creerRessenti() {
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
       const texte = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : !servie ? SERVICE_ATTENTE : prend || null;
-      L.push({ numero: E[e + EP_NUMERO], rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, use });
+      L.push({ numero: E[e + EP_NUMERO], rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, use, route: o === TYPES_EPINGLE.route });
     }
     // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles
     if (n > 1 && L.some(s => s.etat === 'attente')) for (const s of L) if (s.rang !== undefined) s.texte = serviceNumero(s.rang, s.texte);
@@ -356,7 +356,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     return true;
   };
   // la tête d'une épingle du joueur sous le rectangle centré o
-  const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + RAYON_TETE && o.y + o.h / 2 > p.y - SOMMET_EPINGLE && o.y - o.h / 2 < p.y; });
+  const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + (q.route ? RAYON_JALON * e : RAYON_TETE) && o.y + o.h / 2 > p.y - (q.route ? SOMMET_JALON * e : SOMMET_EPINGLE) && o.y - o.h / 2 < p.y; });
   const couvre = o => evites.some(q => coupent(o, q));
   // `boite` : ce qu'elle désigne quand c'est plus qu'un point (un combat) ; `court` : son texte à l'étroit
   const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null) => {
@@ -376,13 +376,14 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     }
     s.cachees++;
   };
-  // le mot d'une épingle, au-dessus de sa tête (154 d) ; dans l'anneau de l'Objectif, autour de lui
-  const epingle = (genre, texte, p, alerte) => {
+  // le mot d'une épingle, au-dessus de sa tête (154 d ; S1-2c1, une Route : au-dessus de son jalon, plus haut) ; dans l'anneau de l'Objectif, autour de lui
+  const epingle = (genre, texte, o, alerte) => {
+    const p = P(o.x1, o.y1);
     if (anneau !== null && Math.hypot(p.x - anneau.x, p.y - anneau.y) < anneau.r) etiquette(genre, texte, anneau, anneau.r, alerte, true);
-    else etiquette(genre, texte, p, Math.max(14, 8 * e), alerte);
+    else etiquette(genre, texte, p, o.route ? SOMMET_JALON * e : Math.max(14, 8 * e), alerte);
   };
   for (const o of m.services) {
-    if (o.x0 === o.x1 && o.y0 === o.y1) continue;   // une Morsure (154 e) n'a pas de trait
+    if (o.route || (o.x0 === o.x1 && o.y0 === o.y1)) continue;   // une Morsure (154 e) n'a pas de trait ; une Route a son chemin (trace-ordres.js)
     const a = P(o.x0, o.y0), b = P(o.x1, o.y1);
     s.traits.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, etat: o.etat, use: o.use !== null, dabord: o.dabord });
   }
@@ -401,9 +402,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     const p = P(o.x, o.y), a = P(o.x0 ?? o.x, o.y0 ?? o.y), b = P(o.x1 ?? o.x, o.y1 ?? o.y), d = Math.max(4, ech / 2);
     etiquette('tombe', o.texte, p, d, o.soi, false, { x0: a.x - d, y0: a.y - d, x1: b.x + d, y1: b.y + d }, o.court ?? null);
   }
-  for (const o of m.services) if (o.use !== null) epingle('usure', o.use, P(o.x1, o.y1), true);
+  for (const o of m.services) if (o.use !== null) epingle('usure', o.use, o, true);
   for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
-  for (const o of m.services) if (o.texte) epingle('service', o.texte, P(o.x1, o.y1), false);
+  for (const o of m.services) if (o.texte) epingle('service', o.texte, o, false);
   return s;
 }
 

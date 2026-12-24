@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE } from './barre.js';
 import { etapeRoute } from './textes/ordres.js';
-import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, STRUCTURES_PUCE_J2 } from './selection.js';
+import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
   marquesDe, cellulesAzurVues,
@@ -317,7 +317,7 @@ export function placeLigneLibre(d, vue, camera, ruptures, bulle, ligne, q) {
   }
   return q;
 }
-const PAS_LIGNE = 24, HAUTS_LIGNE = 10, MARGE_MARQUE = 12, POINT_LIGNE = { x: 0, y: 0 };
+const PAS_LIGNE = 24, HAUTS_LIGNE = 10, MARGE_MARQUE = 12, POINT_LIGNE = { x: 0, y: 0 }, TETES = tetesNeuves();
 function airePlacesHautes(x, y, l, h, P) { return coupePlace(x, y, l, h, P.objectif) + coupePlace(x, y, l, h, P.menace) + coupePlace(x, y, l, h, P.economie); }
 const coupePlace = (x, y, l, h, r) => (r && x < r.x + r.l && x + l > r.x && y < r.y + r.h && y + h > r.y ? 1 : 0);
 function couvreMarque(x, y, l, h, e, vue, camera, ruptures, bulle) {
@@ -325,14 +325,17 @@ function couvreMarque(x, y, l, h, e, vue, camera, ruptures, bulle) {
   if (bulle !== null && coupePlace(x, y, l, h, bulle) === 1) return true;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
-    if (E[b + EP_NUMERO] !== VIDE && sousLigne(x, y, l, h, m, camera, E[b + EP_X], E[b + EP_Y])) return true;
+    if (E[b + EP_NUMERO] === VIDE) continue;
+    const T = tetesDe(vue, r, TETES), goutte = T.route ? SOMMET_JALON * (e > 1 ? e : 1) : 0;   // (S1-2c1) une Route : chaque jalon, sa goutte entière
+    for (let k = 0; k < T.n; k++) if (sousLigne(x, y, l, h, m, camera, T.xy[2 * k], T.xy[2 * k + 1], goutte)) return true;
   }
-  for (let r = 0; r < ruptures.length; r++) if (sousLigne(x, y, l, h, m, camera, ruptures[r].x, ruptures[r].y)) return true;
+  for (let r = 0; r < ruptures.length; r++) if (sousLigne(x, y, l, h, m, camera, ruptures[r].x, ruptures[r].y, 0)) return true;
   return false;
 }
-function sousLigne(x, y, l, h, m, camera, cx, cy) {
+// `goutte` : la hauteur au-dessus de la cellule que la ligne laisse lire aussi (0 : la marge suffit)
+function sousLigne(x, y, l, h, m, camera, cx, cy, goutte) {
   const p = versEcranDans(camera, 2 * cx + 1, 2 * cy + 1, POINT_LIGNE, 0.5);
-  return p.x > x - m && p.x < x + l + m && p.y > y - m && p.y < y + h + m;
+  return p.x > x - m && p.x < x + l + m && p.y > y - m && p.y - goutte < y + h + (goutte > 0 ? 0 : m);
 }
 
 /** Le rang du premier rectangle `{ x, y, l, h }` qui contient le point (x, y), −1 sinon. */
@@ -2618,7 +2621,7 @@ const MARGE_EPINGLE = RAYON_TETE + 2, POIDS_EPINGLE = 1000, EPINGLES_MAX = 9e5, 
 // POIDS_PANNEAU ; puis le point (×100), les étiquettes de la toile (centrées), et sur la toile les murs et le corps du
 // joueur (chaque relevé compte PAS_BULLE² px²). (Forme d'avant : les panneaux au poids 1, comme le corps ; au banc du Détour
 // en 1400 × 966, la bulle Cœur repu coupait l'Objectif de 4 × 127 px plutôt que de couvrir le cœur ou le corps.)
-// (finitions de T1, n2 de contre-s1-1e.md) `epingles` : celles du joueur, évitées aussi là où le corps et les murs ne sont pas relevés (vue nulle)
+// (finitions de T1, n2 de contre-s1-1e.md) `epingles` : la vue où les lire, évitées aussi là où le corps et les murs ne sont pas relevés (vue nulle)
 function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) {
   let couvre = aireCouverte(x, y, l, h, { x: p.x - 12 * e, y: p.y - 12 * e, l: 24 * e, h: 24 * e }) * 100;
   for (let j = 0; j < PLACES_BULLE.length; j++) { const q = Eco !== null && PLACES_BULLE[j] === 'economie' ? Eco : P[PLACES_BULLE[j]]; if (q) couvre += aireCouverte(x, y, l, h, q) * POIDS_PANNEAU; }
@@ -2633,10 +2636,14 @@ function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zone
   let cachees = 0;
   if (epingles !== null) for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
-    if (epingles[b + EP_NUMERO] === VIDE) continue;
-    const q = versEcranDans(camera, 2 * epingles[b + EP_X] + 1, 2 * epingles[b + EP_Y] + 1, POINT_LIGNE, 0.5);
-    const a = Math.min(x + l, q.x + MARGE_EPINGLE) - Math.max(x, q.x - MARGE_EPINGLE), c = Math.min(y + h, q.y + 3) - Math.max(y, q.y - SOMMET_EPINGLE - 2);
-    if (a > 0 && c > 0) cachees += POIDS_LOIN + a * c * POIDS_EPINGLE;   // (finitions de T1) un bord effleuré suffit pour chercher plus loin
+    if (epingles.epingles[b + EP_NUMERO] === VIDE) continue;
+    // (S1-2c1) une Route : chaque jalon qui reste, à l'échelle de l'écran
+    const T = tetesDe(epingles, r, TETES), m = T.route ? RAYON_JALON * e + 2 : MARGE_EPINGLE, haut = T.route ? SOMMET_JALON * e : SOMMET_EPINGLE;
+    for (let k = 0; k < T.n; k++) {
+      const q = versEcranDans(camera, 2 * T.xy[2 * k] + 1, 2 * T.xy[2 * k + 1] + 1, POINT_LIGNE, 0.5);
+      const a = Math.min(x + l, q.x + m) - Math.max(x, q.x - m), c = Math.min(y + h, q.y + 3) - Math.max(y, q.y - haut - 2);
+      if (a > 0 && c > 0) cachees += POIDS_LOIN + a * c * POIDS_EPINGLE;   // (finitions de T1) un bord effleuré suffit pour chercher plus loin
+    }
   }
   couvre += Math.min(EPINGLES_MAX, cachees);
   if (vue && vue.proprio) {
@@ -2680,7 +2687,7 @@ function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Ec
   }
 }
 export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
-  const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e, epingles = vue !== null && vue.epingles !== undefined ? vue.epingles : null;
+  const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e, epingles = vue !== null && vue.epingles !== undefined ? vue : null;
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e);
   const meme = o.id === bulle.id && o.l === l && o.h === h, x0 = o.x, y0 = o.y;
   o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.l = l; o.h = h; o.trait = null;

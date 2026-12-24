@@ -8,11 +8,9 @@ import { versEcranDans } from './camera.js';
 import { apercuRoute } from './route.js';
 import { bulleJalonRefuse } from './textes/ordres.js';
 import { tronquer } from './garde.js';
-import { VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR } from './lecteur-trame.js';
-import { RAYON_Z } from './vue-ecran.js';
+import { VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_SERVIE, OR_LARGEUR } from './lecteur-trame.js';
+import { TETE_JALON, RAYON_JALON } from './selection.js';
 
-/** La tête d'un jalon et la hauteur de son centre au-dessus de sa cellule, en px à l'échelle 1 : son rang s'y lit en 14 px. */
-export const RAYON_JALON = 11, TETE_JALON = 21;
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran. */
 const ECART_BULLE = 52, BORD_BULLE = 6, HAUTEUR_BULLE = 24;
 /** La croix : demi-bras, trou du milieu. */
@@ -27,7 +25,7 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { jalons: [], chemins: [], disque: null, trait: null, croix: null, bulle: null }, jalons: [], chemins: [], p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [],
+      o: { echelle: 1, jalons: [], chemins: [], disque: null, trait: null, croix: null, bulle: null }, jalons: [], chemins: [], p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [],
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })),
       disque: { x: 0.5, y: 0.5, r: 0.5 }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
     };
@@ -54,10 +52,11 @@ function poserBulle(B, p, texte, refus, camera, mesurer, e) {
  * genre, xs, ys }], disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
- * chemin : 'esquisse', 'attendue', 'route'. `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran. Repris de `sortie`.
+ * chemin : 'esquisse', 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert encore). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran. Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1) {
-  const t = travail(sortie), o = t.o, p = t.p, v = etat.visee ?? null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null;
+  const t = travail(sortie), o = t.o; o.echelle = echelle;
+  const p = t.p, v = etat.visee ?? null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null;
   let nj = 0, nc = 0;
   const jalon = (rang, genre, x, y, texte = null) => {
     const m = t.jalons[nj] ?? (t.jalons[nj] = { rang: 0, genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
@@ -87,7 +86,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1) {
     }
     const jalons = m.jalons, dizaine = Math.floor(vue.tic / 10);
     if (m.dizaine !== dizaine) { m.dizaine = dizaine; m.chemin = apercuRoute(vue, jalons).chemin; }
-    chemin(m.chemin, 'route');
+    chemin(m.chemin, R[b + OR_SERVIE] === 0 ? 'attente' : 'route');
     for (let k = 1; k <= n; k++) jalon(k, k < courant ? 'passe' : k === courant ? 'courant' : 'suite', R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1]);
   }
   // les Routes parties que la trame ne montre pas encore
@@ -141,7 +140,7 @@ function goutte(ctx, x, y, e) {
 /** Trace les chemins, les jalons, le disque et le trait de `o` (ordresDans) sur `ctx`, alignement réglé ; `police` et `grasse` : celles de la toile. */
 export function tracerOrdres(ctx, o, e, police, grasse) {
   for (const c of o.chemins) {
-    const tirets = c.genre === 'route' ? PLEIN : c.genre === 'attendue' ? ATTENDUE : ESQUISSE;
+    const tirets = c.genre === 'route' ? PLEIN : c.genre === 'esquisse' ? ESQUISSE : ATTENDUE;
     ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 6 * e; suivre(ctx, c);
     ctx.setLineDash(tirets); ctx.strokeStyle = COULEURS.ordre; ctx.lineWidth = 3 * e; suivre(ctx, c);
   }
