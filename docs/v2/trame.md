@@ -22,7 +22,7 @@ contre lui (les 51 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | # | Champ | Contenu et codage | Type | Taille (octets) | Décalage |
 |---|---|---|---|---|---|
 | 1 | En-tête | tic (le tic joué), pouls = floor(tic/60), W, H, cellules vivantes (tous organismes) | Uint32 × 5 | 20 | 0 |
-| 2 | Cellules | m ; satisfaction en S (sat du corps, de 0 à 1) ; jeunesse = max(0 ; 1 − (tic − ne0)/12) ; Stock res_S (provision) ; 0 hors des cellules vivantes | Float32 × 4 | 16·N | 20 |
+| 2 | Cellules | m ; satisfaction en S (sat du corps, de 0 à 1 ; −1 pour une cellule d'un lambeau de la rivale visée, montrée, qu'aucun de ses cœurs ne tient plus, sous `conduite: 1` : `SAT_LAMBEAU`, décision 163 i du J3) ; jeunesse = max(0 ; 1 − (tic − ne0)/12) ; Stock res_S (provision) ; 0 hors des cellules vivantes | Float32 × 4 | 16·N | 20 |
 | 3 | Propriétaire | 0 libre, 1 à 4 organisme, 255 mur | Uint8 | N | 20 + 16N |
 | 4 | Structure par cellule | Rang, de 1 à 64, dans la liste des structures visibles (champ 15), de la première qui couvre la cellule dans l'ordre de la Sélection ; 0 sinon | Uint8 | N | 20 + 17N |
 | 5 | Veines | 8 valeurs par cellule, dans cet ordre : D_E, D_S, D_SE, D_SO, puis Qm_E, Qm_S, Qm_SE, Qm_SO, du sucre, sur les arêtes « avant » de la cellule ; Qm signé, de la cellule vers la voisine, en S par seconde ; 0 sans arête | Float32 × 8 | 32·N | 20 + 18N |
@@ -202,7 +202,7 @@ celle du tic t_A + 360 compris.
 | piochePassee | 58 | numéro de la pioche dans le lieu | — | — (lot E3b, J3-43, décision 120 g : une pioche de l'acte II passée ; aucune marque) |
 | coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 40 à 58 sont ceux des lots suivants de l'acte II) |
 | epingleUsee | 60 | épingle | org, toujours 1 | cible (indice de cellule) (sprint S1, § 2.4 : une épingle du joueur retirée faute de progrès, son jeton libre ; 56 et 57 restent réservés) |
-| rupture | 61 | org, toujours 1 | cellule morte (y·L + x) | cause : 1 atrophie (entretien), 2 coupe du joueur, 3 coupe étrangère, 4 prélèvement du scalpel, 5 Morsure (contact), 6 mort d'un cœur ; 0 une mort que la table ne nomme pas (lampe, Phage, branche rendue) (sprint S1, § 2.16) |
+| rupture | 61 | org, toujours 1 | cellule morte (y·L + x) | cause : 1 atrophie (entretien), 2 coupe du joueur, 3 coupe étrangère, 4 prélèvement du scalpel, 5 Morsure (au contact, une Morsure de la rivale posée à 6 cellules ou moins), 6 mort d'un cœur, 7 usure (au contact, sans elle ; décision 163 g) ; 0 une mort que la table ne nomme pas (lampe, Phage, branche rendue) (sprint S1, § 2.16) |
 | morsureUsee | 62 | épingle | org, toujours 1 | cible (y·L + x) (sprint S1, lot S1-1f, décision 154 e : une Morsure du joueur tombée faute d'effet, son jeton libre) |
 | annonceTombee | 63 | org | cellule annoncée (y·L + x) | genre (GENRES_INTENTION) (décision 162 f du J3 : une Morsure, une coupe ou une Poussée annoncée par une rivale et refusée à son échéance ; sous la donnée `conduite` du lieu) |
 

@@ -1,0 +1,33 @@
+// Décision 163 (f) à (k) du J3 (cahier, § 0.45 ; docs/v2/s1/lot-163b.md) : les fumées des deux outils du lot, la sonde cause-163.mjs et les
+// mutations-163b.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+
+test('fumée : tools/sondes/cause-163.mjs rejoue une partie du quatrième joueur neuf, 200 tics (la dernière trame est celle du tic 199) : chaque relevé à sa forme, et son coût ; un usage faux est refusé', async () => {
+  const { mesurer } = await import('../tools/sondes/cause-163.mjs'), [r, ...autres] = await mesurer(racine, { graines: [14], fin: 200, cout: true });
+  assert.equal(autres.length, 0);
+  assert.deepEqual([r.graine, r.tics, r.baisses, r.faim, r.delaiFaim, r.ruptures, r.morsures], [14, 199, [], [], null, [], []]);
+  assert.deepEqual(r.lambeau, { tics: 0, moins: null, plus: null, eteintes: 0, montrees: 0 });
+  assert.ok(r.seuils.avant > 0 && r.seuils.apres === null, JSON.stringify(r.seuils));
+  assert.equal(r.cout.images, 100); assert.equal(r.cout.contre, undefined); assert.ok([...r.cout.trame, ...r.cout.peau].every(x => x > 0), JSON.stringify(r.cout));
+  const cli = noeud(['tools/sondes/cause-163.mjs', racine, '--graines=13', '--fin=50', '--json']);
+  assert.equal(cli.status, 0, cli.stderr); assert.equal(JSON.parse(cli.stdout.trim()).graine, 13);
+  assert.deepEqual(Object.keys((await mesurer(racine, { graines: [14], fin: 60, cout: true, contre: racine }))[0].cout.contre), ['trame', 'peau', 'ecartTrame', 'ecartPeau']);
+  assert.equal(noeud(['tools/sondes/cause-163.mjs', racine, '--graines=12']).status, 2);
+  assert.equal(noeud(['tools/sondes/cause-163.mjs', racine, `--contre=${racine}`]).status, 2, '--contre sans --cout');
+  assert.equal(noeud(['tools/sondes/cause-163.mjs']).status, 2);
+});
+
+test('fumée : tools/sondes/mutations-163b.mjs porte les vivres à son cœur (F), l\'usure (G), le flocon de plus et la barre (H), le lambeau (I), ce qui a compté (J) et la faim du cœur (K), trouve chaque motif une fois (--verifier) et refuse le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-163b.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('F', 5), ...rangs('G', 7), ...rangs('H', 10), ...rangs('I', 10), ...rangs('J', 9), ...rangs('K', 7)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-163b.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});

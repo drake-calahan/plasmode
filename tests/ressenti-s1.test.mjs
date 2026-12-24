@@ -147,7 +147,8 @@ test('S1 § 3.4 : la feuille d\'une épingle en attente dit laquelle passe d\'ab
 // ---------------------------------------------------------------- § 3.3 point 6, S1-03
 
 test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cause, la même ligne au carnet au même tic', () => {
-  const attendus = { atrophie: 'capillaire trop fin', coupe: 'ta coupe', coupeEtrangere: 'coupe d\'une rivale', prelevement: 'scalpel', morsure: 'Morsure', coeur: 'ton cœur est mort' };
+  // (décision 163 g : l'usure au contact, sans rivale autour de la cellule morte ; forme d'avant : six causes)
+  const attendus = { atrophie: 'capillaire trop fin', coupe: 'ta coupe', coupeEtrangere: 'coupe d\'une rivale', prelevement: 'scalpel', morsure: 'Morsure', coeur: 'ton cœur est mort', usure: 'usé au contact d\'une rivale' };
   for (const [nom, mots] of Object.entries(attendus)) {
     const r = suite({ tic: 300 }, { tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] });
     const [c] = r.modele.ruptures;

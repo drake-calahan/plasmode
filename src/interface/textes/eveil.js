@@ -278,10 +278,15 @@ const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en s
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
 export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
 export const etiquetteDepart = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 dans un corps qui ne gagne
- * rien ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire) ; aucun bouton. */
+/**
+ * (Décision 163 k) Un cœur a faim quand son Trésor est vide et que son corps ne gagne rien, aux nombres que l'écran montre ; « Cœur affamé » ne
+ * se dit que de lui. Avant : d'un corps qui ne gagne rien, à la feuille, et de tout cœur en route sans cible à montrer, à l'étiquette.
+ * (0,5 : l'arrondi de rnd, sans l'appeler : à chaque image, son nombre rendu coûtait 16 octets, essai ecran-allocations.)
+ */
+export const aFaim = (tresor, surplus) => !(tresor >= 0.5) && !(surplus >= 0.5);
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire) ; aucun bouton. */
 export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null } = {}) {
-  const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && !(rnd(surplus) > 0) ? ETIQUETTES.coeurAffame : null;
+  const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && aFaim(t, surplus) ? ETIQUETTES.coeurAffame : null;
   return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
     pourquoi: marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
@@ -382,8 +387,10 @@ export function phraseCauseU1(cause) {
   return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
 }
 
-/** La flèche du cœur en marche (§ 1, 4 ; décision 157 e) : « Ton cœur → flocon » vers un flocon révélé, « → ce qui te nourrit » ailleurs ; sans flèche, « Cœur affamé ». */
-export const etiquetteFaim = vers => (vers ? `Ton cœur → ${vers === 'flocon' ? 'flocon' : 'ce qui te nourrit'}` : ETIQUETTES.coeurAffame);
+/** La flèche du cœur en marche (§ 1, 4 ; décision 157 e) : « Ton cœur → flocon » vers un flocon révélé, « → ce qui te nourrit » ailleurs ; sans
+ * flèche, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon COEUR_CHERCHE (décision 163 k). */
+export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
+export const etiquetteFaim = (vers, affame = true) => (vers ? `Ton cœur → ${vers === 'flocon' ? 'flocon' : 'ce qui te nourrit'}` : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 

@@ -195,6 +195,8 @@ export const OBJECTIFS_PANNEAU = gele({
 const etatDuCoeur = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
   : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})`
     : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange} S.` : `Son cœur mange : encore ${mange} S.`}`;
+/** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
+export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange} S`;
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
@@ -557,8 +559,11 @@ export const LIGNES_ACTE_I = gele([
   // [Confirmer]. À la souris : glisser au bouton droit. »)
   ligne('contact.pont', 'conseil', `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
-  // (décision 162 g) sa première faim : le plus gros flocon ne dure pas la partie, et c'est là qu'elle bouge
-  ligne('contact.faim', 'conseil', 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.'),
+  // (décision 162 g) sa première faim : c'est là qu'elle bouge. (décision 163 f : d'un flocon presque vide ou d'un bras tranché ; avant, « Azur a
+  // presque vidé son flocon : elle part manger ailleurs », faux d'une coupe)
+  ligne('contact.faim', 'conseil', 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.'),
+  // (décision 163 h) le premier flocon qu'elle trouve après le sien : attendre vient d'échouer
+  ligne('contact.flocon', 'conseil', 'Azur a trouvé un autre flocon : attendre ne l\'affamera pas. Tranche son bras ou prends-lui la place.'),
   ligne('contact.merci', 'aparte', 'La bleue est à sa merci.'),   // (153 a, un seul mot ; avant, « Le cœur bleu ne tient plus. »)
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),
