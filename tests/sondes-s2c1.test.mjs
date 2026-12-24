@@ -18,7 +18,7 @@ test('fumée : tools/sondes/mutations-s2c1.mjs (barre d\'ordres, décision 161) 
   const r = noeud(['tools/sondes/mutations-s2c1.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('A', 6), ...suite('O', 9), ...suite('R', 8), ...suite('C', 3), ...suite('Q', 3), ...suite('D', 6), ...suite('W', 8), ...suite('T', 3), ...suite('E', 8), ...suite('B', 2), ...suite('P', 2)]);
+  assert.deepEqual(l.map(m => m.id), [...suite('A', 6), ...suite('O', 9), ...suite('R', 8), ...suite('C', 3), ...suite('Q', 3), ...suite('D', 7), ...suite('W', 8), ...suite('T', 3), ...suite('E', 10), ...suite('B', 2), ...suite('P', 2)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2c1.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
@@ -26,10 +26,10 @@ test('fumée : tools/sondes/mutations-s2c1.mjs (barre d\'ordres, décision 161) 
 test('S1-18 : ordres-s2c1.mjs — les trois tailles du cahier, les ordres du lieu à la souris, au doigt et au clavier, et des cibles que le lieu offre (sol nu, Route permise)', () => {
   assert.deepEqual([TAILLES.map(t => [...t]), [...MOYENS]], [[[1400, 966], [823, 707], [369, 905]], ['souris', 'doigt', 'clavier']]);
   assert.deepEqual(SEUILS, { souris: 3, doigt: 4, route: 6, case: 54 });
-  const noms = lieu => [...new Set(scenarios(lieu).map(s => s.nom))], communs = ['Appel, toucher la cible', 'Appel, glisser depuis le corps', 'D\'abord, une cible neuve', 'Route de 3 jalons', 'Route de 4 jalons', 'Route de 3 jalons, Maj tenue', 'Route de 4 jalons, Maj tenue'];
+  const noms = lieu => [...new Set(scenarios(lieu).map(s => s.nom))], communs = ['Appel, toucher la cible', 'Appel, glisser depuis le corps', 'D\'abord, une cible neuve', 'Route de 3 jalons', 'Route de 4 jalons', 'Route de 3 jalons, Maj tenue', 'Route de 4 jalons, Maj tenue', 'D\'abord, une épingle posée', 'Lever, une épingle posée', 'Tab, les épingles par numéro'];
   assert.deepEqual(noms('detour'), communs); assert.deepEqual(noms('contact'), [...communs, 'Tenir, une place du corps', 'Lame, un trait dans son corps']);
   for (const lieu of ['detour', 'contact']) {
-    for (const nom of noms(lieu)) if (!/glisser|Maj/.test(nom)) assert.deepEqual(scenarios(lieu).filter(s => s.nom === nom).map(s => s.moyen), [...MOYENS], `${lieu}, ${nom}`);
+    for (const nom of noms(lieu)) if (!/glisser|Maj|Tab/.test(nom)) assert.deepEqual(scenarios(lieu).filter(s => s.nom === nom).map(s => s.moyen), [...MOYENS], `${lieu}, ${nom}`);
     const P = creerPartie(JSON.parse(readFileSync(new URL(`../src/logique/lieux/${lieu}.json`, import.meta.url), 'utf8')), { graine: 1 }); avancerPartie(P, 1);
     const v = creerLecteur().lire(prendreTrame(P).buffer), C = CIBLES[lieu], de = ([x, y]) => v.proprio[y * v.W + x];
     assert.equal(de(C.depart), 1, `${lieu} : le départ du glisser est au corps`);
@@ -44,6 +44,11 @@ test('S1-18 : ordres-s2c1.mjs — le verdict des gestes nomme l\'ordre au-dessus
   assert.deepEqual(verdictGestes(bons), { depassent: [], manques: [], clavier: true });
   assert.deepEqual(verdictGestes([...bons, r('Lame', 'souris', 4), r('Route de 4 jalons', 'doigt', 7, { route: true }), r('Lame', 'clavier', 5, { parti: false })]),
     { depassent: ['Lame (souris) : 4', 'Route de 4 jalons (doigt) : 7'], manques: ['Lame (clavier)'], clavier: false });
+  // les épingles posées avant le geste (`avant`, qui ne compte pas) : D'abord sur la deuxième, Lever la première, Tab dans l'ordre des numéros
+  const S = nom => scenarios('contact').filter(s => s.nom === nom);
+  for (const s of S('D\'abord, une épingle posée')) { assert.equal(typeof s.avant, 'function'); assert.equal(s.voulu([{ type: 'prioriser', epingle: 2 }]), true); assert.equal(s.voulu([{ type: 'prioriser', epingle: 1 }]), false, 'la mauvaise épingle'); }
+  for (const s of S('Lever, une épingle posée')) { assert.equal(s.voulu([{ type: 'rappeler', epingle: 1 }]), true); assert.equal(s.voulu([]), false); }
+  const [tab] = S('Tab, les épingles par numéro'); assert.equal(tab.moyen, 'clavier'); assert.equal(tab.voulu([], [1, 2, 3]), true); assert.equal(tab.voulu([], [1, 3, 2]), false);
   // les commandes du journal : la Route porte ses jalons d'avant et finit à l'épingle
   const route = scenarios('detour').find(s => s.nom === 'Route de 3 jalons'), [a, b, c] = CIBLES.detour.jalons, dite = { type: 'appeler', ordre: 'route', jalons: [a, b], x: c[0], y: c[1] };
   assert.equal(route.voulu([dite]), true); assert.equal(route.voulu([{ ...dite, jalons: [a] }]), false, 'un jalon manque'); assert.equal(route.voulu([]), false);
