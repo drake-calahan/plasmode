@@ -979,6 +979,10 @@ un jeton jusqu'à la jonction : { n, x, y, type, t0, x2, y2, `chemin` }, où `ch
   `RELIER_MAX` = 20 cellules libres. Puis « aucun jeton ».
 - *Deux têtes attirent, elles seules* : la première cellule libre du passage depuis chaque bout, avec la note d'un Appel à sa cible, refaite à
   chaque tic à l'étape `jetons`. « D'abord » leur donne la fenêtre de service et sa marge.
+  L'étape ne lit les épingles que des organismes qui ont un Relier : leur compte (`travail.posesRelier`) est refait de l'état après une
+  restauration et après une copie (`compterRelier`), si bien qu'une partie reprise pendant un Relier est la même au bit près.
+- *Une Poussée vers un Relier* presse ses deux bouts : une pointe compte sa distance au plus proche des deux. Le cœur qui paie est le plus proche
+  du premier bout.
 - *Fin.* Une fois par seconde, toutes les cellules du passage au corps : `relie`, l'épingle part, le jeton est libre, sans verrou. Si un autre
   organisme prend une cellule du passage, ou si un bout meurt, le passage se refait de ce qui est déjà poussé (un bout mort se reprend à 3
   cellules au plus) ; sans passage, ou à plus de 20 cellules, l'ordre tombe : `relierTombe` et sa cause, jeton libre.
