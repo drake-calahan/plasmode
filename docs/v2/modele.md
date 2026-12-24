@@ -928,6 +928,41 @@ fermée, puis l'ordre et la cible.
 - Elle n'est ni atteinte ni usée : le joueur la lève, ou la remplace. `remplacer` sans champ `ordre` garde Tenir ; lever ou
   remplacer coûte le verrou de 60 tics. Une Tenir sans attrait ne reçoit pas de Poussée.
 
+**Le champ `ordre`** (sprint S1, § 2.6 ; tâche S1-2a1 ; `tests/route-s1.test.mjs`). Un Appel porte l'un des ordres d'`ORDRES`
+(commandes.js), ou aucun (« defaut » : le type tiré de la cible, comme avant) :
+- « prendre » : une épingle de type 1, sur un gisement révélé seulement (sinon « ordre invalide », 34) ; atteinte à la prise ;
+- « explorer » : une épingle de type 2 partout, un gisement compris ; atteinte à la première cellule ;
+- « tenir » (ci-dessus) et « route » (ci-dessous). Un `typeAppel` contraire à l'ordre est refusé 34.
+
+La donnée `ordres` d'un lieu est la liste de ceux qu'il ouvre (`monde.ordres` ; vérifiée au chargement : des noms d'`ORDRES`, une
+fois chacun, et « tenir » et « route » là seulement où leur notion est ouverte). Elle est donnée à l'Éveil (prendre,
+explorer), au Détour (et route), à Premier contact et à La lampe (et tenir, route), au Dédale (prendre, explorer, route). Sans
+elle (Carmin, scènes), « prendre » et « explorer » sont ouverts, « tenir » et « route » selon leur notion. Un ordre fermé
+par la donnée est refusé 34 ; « tenir » sans sa notion garde « notion fermée ». C'est une donnée de la partie, comme
+`monde.notions` : ni sauvegardée, ni dans l'empreinte. `remplacer` porte les mêmes ordres, sauf « route » (34) ; sans champ, il
+garde Tenir et tire le type de la cible pour les autres : une Route remplacée devient un Appel.
+
+**La Route** (sprint S1, § 2.8, décision 158 c ; tâche S1-2a1 ; `route.js`, `intention.js`, `tests/route-s1.test.mjs`).
+`{ type: 'appeler', org, ordre: 'route', jalons: [[x, y], …] }`, 2 à 4 jalons, pose une épingle de type 4 (`TYPE_ROUTE`), un numéro et
+un jeton jusqu'à la fin : { n, x, y, type, t0, `jalon`, `jalons` }, où (x, y) est le jalon courant, `jalon` son rang (1 à 4) et
+`jalons` la liste à plat [x0, y0, x1, y1, …], l'origine (x0, y0) en tête : la cellule du corps la plus proche du premier jalon.
+- *Portée.* Le premier jalon se juge du corps, chacun des autres du précédent : à moins de `porteeIntention` (60) cellules de
+  chemin, murs contournés, sinon « jalon hors de portée » (33). Un jalon hors de la maille ou dans un mur : 34. Le premier refusé
+  arrête la commande ; l'événement `refus` porte son `rang` (1 à 4, 0 pour une liste mal formée) ; rien ne change.
+  La distance de ces jugements et du chemin est en pas nominaux (5 et 7), sans le bruit de longueur de la maille : c'est ce que
+  l'écran peut refaire de la trame seule (`src/interface/route.js`, `apercuRoute`).
+- *Un seul jalon attire, et aucun autre bord ne part.* Le champ de distance du jalon courant n'existe que dans son couloir, les cellules
+  à `RAYON_ROUTE` = 6 au plus du chemin de l'origine jusqu'à lui (Choix, mesuré : docs/v2/s1/lot-s1-2a1.md) ; hors de lui, la
+  Route n'attire rien. Dans le couloir, la règle d'une épingle qui attire, sous « relatif » comme sous « max ». Les étapes
+  passées restent au couloir : un bras qui a reculé repousse le long de la Route.
+- *Passage.* À l'étape `intentions`, une fois par seconde, un jalon occupé par une cellule de l'organisme passe au suivant au
+  même tic, sans événement, et les compteurs de l'usure repartent pour le nouveau ; des jalons déjà occupés se sautent, à la pose
+  comme en route. Le dernier finit en Prendre (min(8 ; cellules) tenues, sous « relatif ») s'il est sur un gisement révélé à cet
+  instant, en Explorer sinon : `intentionAtteinte`, le jeton redevient libre.
+- *Lever* (`rappeler`) lève toute la Route et verrouille son jeton 60 tics, à tout jalon. *Usure* : `usure` tics sans progrès vers le
+  jalon courant font tomber toute la Route (`epingleUsee`), son jeton libre. Une Route tenue en entier est refusée « déjà là »
+  (35) sous `pousseChoisie`, atteinte à la pose ailleurs. « D'abord » vaut pour la Route, d'un jalon à l'autre.
+
 La donnée `jetonsJoueur` (2 à 6) remplace le nombre de jetons de départ de l'acte pour le joueur, sous l'un ou l'autre
 service : 2 à Éveil, 3 au Détour, à Premier contact et à La lampe.
 
@@ -1601,7 +1636,8 @@ morsure et coupe ouvertes, 3 jetons disponibles.
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
 § 2), dans l'ordre de soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal
 suffisent à rejouer la partie. La file en garde une copie en données simples : chaque champ propre qui est une chaîne, un booléen ou un nombre
-fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null,
+fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null ; seul le champ
+`jalons` d'une Route garde une liste, 8 points [x, y] de nombres finis au plus, copiée (`pointsSimples`, monde.js ; sprint S1) ;
 une clé `__proto__` est ignorée ; l'objet soumis peut changer ensuite sans effet. Chaque exécuteur vérifie d'abord que
 la notion de la commande est ouverte, puis valide ses arguments ; une commande invalide ne change rien et publie `refus`
 { commande, org, raison, code, epingle } (org = 0 quand l'organisme n'est pas valide ou pas encore lu ; code : celui de
@@ -1653,7 +1689,8 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
 | `{ type: 'vouer', org, site, carte }` | J3 (lot E4, code 16) : la vocation `carte` (nom : citerne, sphincter…) du site de ce rang (0 à 31), qui doit être mûr et l'offrir parmi ses cartes ; le site passe en construction et se verrouille 300 tics, ses cellules vivantes demandent le tissu organe (§ 3.21) | « notion fermée » (vouer : ouverte dès qu'une vocation l'est), « organisme inconnu », « organisme mort », puis dans l'ordre « invalide » (pas un site occupé, ou carte inconnue), « verrou », « site pas mûr » (31), « invalide » (carte absente des cartes du site : une vocation fermée n'y est jamais) | `voeu` |
 | `{ type: 'fermer', org, site }`, `{ type: 'ouvrir', org, site }` | J3 (lot E4, codes 17 et 18) : ferme (facteur 0,02) ou ouvre (0,8) un Sphincter actif (§ 3.21) ; sans effet s'il l'est déjà | « notion fermée » (sphincter), « organisme inconnu », « organisme mort », « invalide » (pas un Sphincter actif), « verrou » (moins de 60 tics depuis la dernière bascule) | `sphincter` |
-| champ `ordre` d'`appeler` et de `remplacer` | sprint S1 (lot S1-1b) : « defaut » ou absent, ou « tenir » (§ 3.10, Tenir) | « notion fermée » (tenir), « ordre invalide » (34 : autre ordre, `typeAppel` 'soin', cible qui n'est ni une cellule du corps ni un gisement non vide touché) | — |
+| champ `ordre` d'`appeler` et de `remplacer` | sprint S1 (lot S1-1b, tâche S1-2a1) : « defaut » ou absent, « prendre », « explorer », « tenir » (§ 3.10) ; pour `appeler` seul, « route » | « notion fermée » (tenir), « ordre invalide » (34 : ordre inconnu ou que le lieu ferme, `typeAppel` contraire à l'ordre, cible qui ne lui convient pas : hors d'un gisement révélé pour prendre ; ni une cellule du corps ni un gisement non vide touché pour tenir) | — |
+| `{ type: 'appeler', org, ordre: 'route', jalons }` | sprint S1 (tâche S1-2a1) : une Route par 2 à 4 jalons [[x, y], …] (§ 3.10, la Route) ; `x`, `y` ignorés | « ordre invalide » (34 : ordre fermé, liste mal formée, `typeAppel` présent, jalon hors de la maille ou dans un mur), « jalon hors de portée » (33), « déjà là » (35), « aucun jeton » ; `rang` : celui du jalon refusé | `intentionAtteinte` si elle est tenue en entier (hors de `pousseChoisie`) |
 | `{ type: 'prioriser', org, epingle }` | sprint S1 (code 19) : l'épingle de ce numéro passe « d'abord », ou ne l'est plus si elle l'était (§ 3.10, le service relatif) | « notion fermée » (priorite, ou un lieu sous le service « max »), « organisme inconnu », « organisme mort », « intention inconnue » (aussi pour une épingle de soin ou de Morsure) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
@@ -1680,7 +1717,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
 | `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, qui a son droit (né à 30 cellules ou plus, encore 15) et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
-| `refus` | commande, org, raison, code, epingle | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
+| `refus` | commande, org, raison, code, epingle ; pour une Route, rang (1 à 4 : le jalon refusé ; 0 sinon) | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
 | `siteNe` | org, site, typeStructure | J3 (lot E4) : un site d'organe naît sur une piste suivie depuis 300 tics (typeStructure : indice du type de structure ; § 3.21) |
 | `siteMur` | org, site, cartes | le site atteint la maturité 10 (cartes : c1 + 8·c2 + 64·c3, codes des vocations, 0 sans carte) |
 | `voeu` | org, site, vocation | après un `vouer` accepté (vocation : son code) |
