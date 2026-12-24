@@ -412,3 +412,12 @@ test('S1-2a1 : fumée de route-s1.mjs --cout — l\'aperçu, le jugement des jal
   for (const n of ['apercu', 'jugement', 'champRoute', 'champAppel']) assert.ok(r[n].mediane > 0 && r[n].p95 >= r[n].mediane, `${n} : ${JSON.stringify(r[n])}`);
   assert.ok(r.cellules >= 50);   // (corrigé avec le code : 100 était deviné ; la scène en compte 75 au tic 900)
 });
+
+test('S1-20 : la fourche de route-s1.mjs à La lampe joue aussi « tour », une Route autour du disque annoncé (docs/v2/s1/SPEC.md § 1) : aucune cellule de son chemin n\'entre dans le disque (rayon 4 autour de F3)', async () => {
+  const { OPTIONS } = await import('../tools/sondes/route-s1.mjs'), { apercuRoute } = await import('../src/interface/route.js'), { creerLecteur } = await import('../src/interface/lecteur-trame.js');
+  const { creerPartie, avancerPartie, prendreTrame } = await import('../src/jeu/partie.js'), lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8'));
+  const f = lieu.gisements[lieu.observateur.lampe.gisement], tour = OPTIONS.lampe.tour; assert.ok(Array.isArray(tour), 'l\'option existe');
+  const P = creerPartie(lieu, { graine: 1 }); avancerPartie(P, 1800);
+  const vue = creerLecteur().lire(prendreTrame(P).buffer), a = apercuRoute(vue, tour); assert.equal(a.refus, null, JSON.stringify(a.refus)); assert.equal(a.complete, true);
+  const pres = Math.min(...a.chemin.map(i => Math.hypot(i % vue.W - f.x, Math.floor(i / vue.W) - f.y))); assert.ok(pres > lieu.observateur.lampe.rayon, `le chemin passe à ${pres.toFixed(1)} cellules du centre`);
+});
