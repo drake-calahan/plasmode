@@ -33,8 +33,9 @@ test('158 (c), 161 (c) : une Route posée se montre par son chemin et ses jalons
   assert.deepEqual(pose.traits, [], 'le chemin de la Route est son trait');
   b.trame(POSEE({ servie: 0 }));
   assert.equal(scene(b.vue, b.etat(), b.camera, { u1: true }).ordres.chemins[0].genre, 'attente');
-  // un Appel, lui, garde son épingle et son trait
-  b.trame({ s1: { ordres: [[2, 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 1, 600]] } });
+  // un Appel, lui, garde son épingle et son trait (S1-2c1b : l'épingle 3 dite ici. Forme d'avant : la trame du banc, qui n'avait qu'elle ;
+  // il en a deux depuis que 163 e refuse « d'abord » à un Appel seul)
+  b.trame({ epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], s1: { ordres: [[2, 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 1, 600]] } });
   assert.equal(scene(b.vue, b.etat(), b.camera, { u1: true }).epingles.length, 1);
   const q = creerRessenti(); q.trame(b.vue); assert.equal(placerRessenti(q.modele, b.camera, (x, y) => b.ecran([x, y]), { mesurer: t => 7 * t.length }).traits.length, 1);
 });
