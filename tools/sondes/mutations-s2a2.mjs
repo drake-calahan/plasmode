@@ -18,12 +18,13 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RE = 'src/logique/relier.js', IN = 'src/logique/intention.js', CO = 'src/logique/commandes.js', TR = 'src/logique/trame.js', CH = 'src/logique/lieux/charger.js';
-const AP = 'src/interface/relier.js', EC = 'src/interface/automates/ecran.js', PO = 'src/interface/automates/politique-contact.js', S1 = 'tools/moteurs/lieux-s1.js', CT = 'src/logique/lieux/contact.json';
+const SO = 'tools/sondes/relier-s1.mjs', PU = 'src/logique/poussee.js', AP = 'src/interface/relier.js', EC = 'src/interface/automates/ecran.js', PO = 'src/interface/automates/politique-contact.js', S1 = 'tools/moteurs/lieux-s1.js', CT = 'src/logique/lieux/contact.json';
 // `relier` : tout le fichier ; `vite` : sans ses trois essais longs (les lieux, l'état et le journal, l'aperçu sur 300 paires) ; `apercu` : l'aperçu
 // seul ; `coeur` : Déplacer le cœur à l'acte I ; `scripte` : l'étape du cœur du Scripté de Premier contact
 const relier = ['tests/relier-s1.test.mjs'], vite = ['--test-skip-pattern=158 b et d|se garde|refait la règle', 'tests/relier-s1.test.mjs'];
 const apercu = ['--test-name-pattern=refait la règle|au plus juste', 'tests/relier-s1.test.mjs'], ouvre = ['--test-name-pattern=158 b et d|automate de l.écran', 'tests/relier-s1.test.mjs'];
 const coeur = ['tests/deplacer-acte1.test.mjs'], scripte = ['--test-name-pattern=décision 158 e', 'tests/scriptes.test.mjs'], alloc = ['--test-name-pattern=S1-2a2', 'tests/alloc-s1.test.mjs'];
+const reprise = ['--test-name-pattern=contre-épreuve D1', 'tests/relier-s1.test.mjs'], sonde = ['--test-name-pattern=contre-épreuve m1', 'tests/sondes-s1.test.mjs'];
 const tardive = ['--test-name-pattern=première commande tardive', 'tests/tic.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -92,6 +93,17 @@ const MUTATIONS = [
   // l'état
   ['E1', 'une pose sans numéro neuf', IN, 'n = ++E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER,', 'n = E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER,', vite],
   ['E2', 'les têtes ne se refont pas un tic sur dix', IN, 'for (let id = 1; id < O.length; id++) if (poses[id] > 0) poserTetes(monde, O[id], 1);', 'for (let id = 1; id < O.length; id++) if (poses[id] > 0 && monde.tic % 10 !== 5) poserTetes(monde, O[id], 1);', vite],
+  // la contre-épreuve (docs/v2/s1/contre-s1-2a2.md) : D1, le compte des Relier posés refait ; m3, quatre gardes ; m1, la sonde ; m5, la Poussée
+  ['E3', 'le compte des Relier posés pas refait après une restauration', IN, 'apresRestauration(monde, compterRelier); ', '', reprise],
+  ['E4', 'le compte des Relier posés pas refait après une copie', IN, ' apresCopie(monde, compterRelier);', '', reprise],
+  ['E5', 'le compte refait vaut toujours zéro', IN, 'n += liste[r].type === TYPE_RELIER ? 1 : 0;', 'n += 0;', reprise],
+  ['X6', '« détachées » dit avant « pas deux bras »', RE, 'if (v === null || v.cause === CAUSES_RELIER.bras) return', 'if (v === null || (v.cause === CAUSES_RELIER.bras && !(tDelie[a] >= 0 && tDelie[b] >= 0))) return', vite],
+  ['X6b', 'l\'aperçu dit « détachées » avant « pas deux bras »', AP, 'if (A.de[cb] <= A.rayon + B.rayon) return dire(C.bras);', 'if (A.de[cb] <= A.rayon + B.rayon && (new Set(corpsRelie(vue)).has(ca) || new Set(corpsRelie(vue)).has(cb))) return dire(C.bras);', ['--test-name-pattern=X6', 'tests/relier-s1.test.mjs']],
+  ['X11', 'une boucle fermée par le corps dite tombée', RE, 'return { ...v, joint: v.cause === CAUSES_RELIER.bras && proprio[c[0]] === id && proprio[c[n - 1]] === id };', 'return { ...v, joint: false };', vite],
+  ['X12', 'une boucle dite fermée quand un bout est mort', RE, 'joint: v.cause === CAUSES_RELIER.bras && proprio[c[0]] === id && proprio[c[n - 1]] === id };', 'joint: v.cause === CAUSES_RELIER.bras };', vite],
+  ['X13', 'un bout mort repris sur sa propre pousse', RE, ' && !chemin.includes(i)) { m = i; r = d; }', ') { m = i; r = d; }', vite],
+  ['M1', 'l\'ordre repris par la sonde (variantes 2 et 4) inconnu du compte', SO, '  compterRelier(M);\n', '', sonde],
+  ['M5', 'une Poussée vers un Relier ne presse que son premier bout', PU, 'if (d2 < d) d = d2;', '', vite],
   // Déplacer le cœur à l'acte I
   ['D1', 'Déplacer le cœur ouvert dans tout monde de l\'acte I', CO, "|| (notion === 'deplacerCoeur' && monde.notions !== null)", "|| notion === 'deplacerCoeur'", coeur],
   ['D2', 'Déplacer le cœur fermé à l\'acte I', CO, " || (notion === 'deplacerCoeur' && monde.notions !== null)", '', coeur],
