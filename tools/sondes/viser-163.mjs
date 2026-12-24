@@ -215,7 +215,16 @@ export default async function (api) {
     await poser(s.graine, s.tic); const m = await milieuAzur(), i = SCENES.indexOf(s);
     // la vue : le palier demandé, entre le corps du joueur le plus proche et le milieu d'Azur
     async function vue() { for (let k = 0; k < cran; k++) await zoomer(taille[0] / 2, taille[1] / 2); const p = await lire(`JSON.stringify(window.__v2.corpsProche(${m}))`); await centrer((m[0] * 2 + p.x) / 3, (m[1] * 2 + p.y) / 3); await api.sleep(5000); await api.eval(OU); }
-    await vue(); await photo(`points-${i}-${taille[0]}`);
+    await vue(); await photo(`points-${i}-${taille[0]}`); const repere = await cam();
+    // la partie reprise se regarde de la même place exactement : un cran de molette perdu en chargeant fausserait tous les points d'après
+    async function reprendre() {
+      for (let k = 0; k < 5; k++) {
+        await recharger(); await vue(); const c = await cam();
+        if (Math.hypot(c.cx - repere.cx, c.cy - repere.cy) * c.echelle < 0.5 && Math.abs(c.echelle - repere.echelle) < 1e-6) return;
+        avance(`la vue a changé (${JSON.stringify(c)}) : reprise encore`);
+      }
+      throw new Error(`${s.nom} : la vue ne revient pas à sa place`);
+    }
     const R = (await lire(PEAU(SEUIL_BLEU, 1))).R; await tenir(true);   // chaque lecture attendrait sinon l'image en cours
     const alea = tirage(163 + i), echelle = (await cam()).echelle, bleus = [], sols = [];
     const ou = (x, y) => lire(`JSON.stringify(window.__ou(${x}, ${y}))`);
@@ -238,7 +247,7 @@ export default async function (api) {
       const file = [...points];
       while (file.length > 0) {
         let k = 0; while (k < file.length && ((await ou(file[k][0], file[k][1]))?.pose ?? 0) < 24) k++;   // (sous une ligne de l'écran que ces gestes ont fait paraître : il attend aussi)
-        if (k === file.length) { avance(`la partie est reprise, reste ${file.length}`); await tenir(false); await recharger(); await vue(); await tenir(true); k = 0; }
+        if (k === file.length) { avance(`la partie est reprise, reste ${file.length}`); await tenir(false); await reprendre(); await tenir(true); k = 0; }
         const [x, y, d, avant] = file.splice(k, 1)[0], b = bilan[avant ? 'avantElle' : genre];
         const de = departs.find(p => Math.hypot(p[0] - x, p[1] - y) > 40) ?? departs[0], g = await glisser(de, [x, y]), t = await toucher([x, y]);
         compter(b.glisser, g.fait); compter(b.ruban, g.ruban ?? 'rien'); compter(b.toucher, t.fait);
