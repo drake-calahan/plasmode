@@ -308,7 +308,8 @@ export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF =
 /** Champ 45, aperçu de l'acte (le fantôme de l'acte II ; 0 hors du fantôme) : code de l'acte (celui de COMMANDES ; 0
  * aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune).
  * deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé (rang + 1 ; 0 au refus prévu : décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant
- * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas. */
+ * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas ; 0 S tant que
+ * son cœur a faim, là où sa marche de faim est ouverte (décision 164 g, coeur.js : pasGratuit) : des pas et un coût 0 disent un pas tous les pasFaim tics. */
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
 /** Champ 39, relations des rivales (lot R6 ; cahier du J3, partie 2 § 5.4 ; décision 116 d), une ligne par organisme 2 à
  * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; −1 sans

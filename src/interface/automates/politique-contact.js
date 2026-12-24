@@ -48,7 +48,8 @@
 //    son cœur et mordre ses voisines. Avant, il attendait à la brèche : il gagnait parce qu'elle mourait de faim toute seule.
 // 0 bis (décision 158 e du J3, tâche S1-2a2). au même endroit, son propre cœur : affamé depuis FAIM_COEUR pouls (la faim où il marcherait seul),
 //    il l'envoie (deplacerCoeur, aucun jeton) le long de son corps vers le flocon tenu le plus proche par le corps, d'autant de pas que son
-//    trésor en paie (PRIX_PAS S le pas) : un pas impayé attendrait, et la marche de faim avec lui. Un cœur qui marche déjà seul n'est pas envoyé.
+//    trésor en paie (PRIX_PAS S le pas). Depuis la décision 164 (g), affamé, il ne paie plus ces pas : la borne n'est qu'un choix de ce Scripté, gardé
+//    tel quel (lot-s1-2a3.md). Un cœur qui marche déjà seul n'est pas envoyé.
 // Le cœur d'Azur : la trame ne le marque pas avant le champ 51 ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
 import {
