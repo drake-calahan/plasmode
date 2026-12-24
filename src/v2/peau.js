@@ -417,6 +417,7 @@ export class Peau {
     M.surface = surface;                                            // l'aire du corps (unités²)
     M.poids = surface * pw.tissu + poidsVeines;                     // ∫ du poids de naissance sur le corps (unités²), à peu près
     this._souches(corps, x0, y0, x1, y1);
+    if (sat) this._eteindre(alive, sat, nl);
     this.tic0 = tick; this.sous = 0;
     if (net) this.est = 0;
     this._naissances(0.1);
@@ -427,10 +428,8 @@ export class Peau {
   // elles (la page d'essai, le corps du J1), l'organisme o a la souche o et le battement d'avant (R.periode pas, calé sur le tic).
   // Puis la texture forme : R l'organisme de la cellule, ou pour une cellule morte celui de la première cellule vivante de ses
   // 8 voisines puis de l'anneau de 2 (ordre fixe), G sa souche. Seule la boîte du corps élargie de 2 cellules est parcourue.
-  // (décision 163 i du J3) Une cellule éteinte (satisfaction négative : le lambeau d'une rivale) éteint aussi les cellules mortes qui
-  // prennent d'elle leur souche : sans cela, le bord et les fils minces, lus entre quatre cellules, restaient vifs.
   _souches(corps, x0, y0, x1, y1) {
-    const { W, H, N } = this, alive = corps.alive, sat = corps.sat, tc = this.corps, fo = this.forme, so = this.soucheOrg, pe = this.periodeOrg, ph = this.phaseOrg;
+    const { W, H, N } = this, alive = corps.alive, fo = this.forme, so = this.soucheOrg, pe = this.periodeOrg, ph = this.phaseOrg;
     const per0 = Math.max(1, Math.round(this.R.periode / 6));
     for (let o = 1; o <= 4; o++) {
       const s = corps.souche ? corps.souche[o] : 0, p = corps.periode ? corps.periode[o] : 0;
@@ -448,12 +447,31 @@ export class Peau {
         const u = x + dx, v = y + dy;
         if (u < 0 || v < 0 || u >= W || v >= H) continue;
         const a = alive[v * W + u];
-        if (a) { o = a; if (sat && sat[v * W + u] < 0) tc[4 * i + 2] = 0; break; }
+        if (a) { o = a; break; }
       }
       if (o > 4) o = 1;
       fo[4 * i] = o; fo[4 * i + 1] = o ? so[o] : 0;
     }
     void N;
+  }
+
+  // (décision 163 i du J3) Une cellule éteinte (satisfaction négative : le lambeau d'une rivale) éteint aussi le sol à deux cellules ou moins :
+  // hors du corps la texture dit 255, et le rendu, qui la lit entre quatre cellules, laissait vifs le bord et les fils minces. Le sol
+  // qui touche une cellule nourrie reste neutre : c'est le bord d'un corps vivant. Un corps sans lambeau ne coûte que la lecture de `sat`.
+  _eteindre(alive, sat, nl) {
+    const { W, H, liste } = this, tc = this.corps;
+    for (let a = 0; a < nl; a++) {
+      const i = liste[a];
+      if (!(sat[i] < 0)) continue;
+      const x = i % W, y = (i - x) / W;
+      for (let v = Math.max(0, y - 2); v <= Math.min(H - 1, y + 2); v++) for (let u = Math.max(0, x - 2); u <= Math.min(W - 1, x + 2); u++) {
+        const j = v * W + u;
+        if (alive[j] || tc[4 * j + 2] === 0) continue;
+        let nourrie = false;
+        for (let q = Math.max(0, v - 1); q <= Math.min(H - 1, v + 1) && !nourrie; q++) for (let p = Math.max(0, u - 1); p <= Math.min(W - 1, u + 1); p++) if (alive[q * W + p] && sat[q * W + p] >= 0) { nourrie = true; break; }
+        if (!nourrie) tc[4 * j + 2] = 0;
+      }
+    }
   }
 
   // la distance de l'onde : le plus court chemin depuis l'amont le long des arêtes où le flux net coule (au-dessus de 2 % de Qref),

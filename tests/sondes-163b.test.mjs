@@ -27,7 +27,7 @@ test('fumée : tools/sondes/mutations-163b.mjs porte les vivres à son cœur (F)
   const r = noeud(['tools/sondes/mutations-163b.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('F', 5), ...rangs('G', 7), ...rangs('H', 10), ...rangs('I', 7), ...rangs('J', 9), ...rangs('K', 7)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('F', 5), ...rangs('G', 7), ...rangs('H', 10), ...rangs('I', 8), ...rangs('J', 9), ...rangs('K', 7)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-163b.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
