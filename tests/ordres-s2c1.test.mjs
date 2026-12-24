@@ -217,6 +217,11 @@ test('161 (b), (j) : la ligne d\'aide ne se coupe jamais entre « 1 » et « App
   for (const t of [...lignes, aideOrdre({ arme: null, lame: true, jalons: [] }).texte]) { assert.match(t, /1\u00a0Appel/, t); assert.doesNotMatch(t, /1 Appel/, t); }
 });
 
+test('161 (b), (j) : une ligne de l\'aide ne commence jamais par « · »', () => {
+  // vu sur la vraie page en portrait (la Lame à Premier contact) : « … en travers d'une veine / · gratuit chez toi, 1 Appel chez une rivale »
+  for (const o of [{ arme: 'dabord' }, { arme: 'tenir' }, { arme: 'route' }, { arme: null, lame: true }]) assert.doesNotMatch(aideOrdre({ lame: false, jalons: [], ...o }).texte, / ·/);
+});
+
 test('161 (b) : la ligne d\'aide dit le geste attendu et le prix ; rien au repos', () => {
   assert.equal(aideOrdre({ arme: null, lame: false, jalons: [] }), null);
   const t = (arme, jalons = []) => aideOrdre({ arme, lame: false, jalons }).texte.replaceAll('\u00a0', ' ');
