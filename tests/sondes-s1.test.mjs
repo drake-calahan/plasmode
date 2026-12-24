@@ -646,6 +646,24 @@ test('163 a : fumée de viser-163.mjs — sept ordres ratés, trois scènes, un 
     ['morsure', 'azur', 'appel', 'appel demandé', 'feuille gisement', 'rien']);
   assert.equal(lancer('viser-163.mjs').code, 2);
 });
+test('163-2 sous la barre de 161 : viser-163.mjs rend au doigt du joueur neuf le lieu qu\'il montrait, là où la page le montre maintenant — la barre prend le bas de l\'écran, la carte y est plus haute et plus petite', async () => {
+  const { RATES, memeLieu } = await import('../tools/sondes/viser-163.mjs'), { disposition } = await import('../src/interface/hud.js');
+  const { creerCamera, redimensionner, poserBoite, versEcran, versMonde } = await import('../src/interface/camera.js');
+  // la vue du joueur neuf est celle des essais (tests/donnees/viser-163.json) : 1400 × 966, aucune marge
+  const donnees = JSON.parse(readFileSync(new URL('./donnees/viser-163.json', import.meta.url), 'utf8'));
+  assert.deepEqual(RATES.map(r => r.vue), donnees.map(d => [d.camera.cx, d.camera.cy, d.camera.echelle]));
+  assert.deepEqual(disposition(1400, 966, { u1: true, j2: true }).marges, { haut: 0, bas: 0, gauche: 0, droite: 0 });
+  const vueDe = (marges, boite) => { const c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, 1400, 966, marges); poserBoite(c, boite); return c; };
+  const lue = c => ({ cx: c.cx, cy: c.cy, echelle: c.echelle, marges: c.marges, largeur: 1400, hauteur: 966 });   // window.__v2.camera()
+  const avant = vueDe({}, { cx: 54, cy: 58, rayon: 40 }), memes = [avant.cx, avant.cy, avant.echelle];
+  for (const [marges, boite] of [[{}, { cx: 54, cy: 58, rayon: 40 }], [{ bas: 72 }, { cx: 54, cy: 58, rayon: 40 }], [{ bas: 126, gauche: 58 }, { cx: 60, cy: 52, rayon: 30 }]]) {
+    const c = vueDe(marges, boite);
+    for (const p of [[930, 455], [700, 483], [1052, 345]]) {
+      const m = versMonde(avant, ...p), q = versEcran(c, m.x, m.y), r = memeLieu(p, memes, lue(c));
+      assert.ok(Math.hypot(r[0] - q.x, r[1] - q.y) < 1e-6, JSON.stringify({ marges, p, r, q }));
+    }
+  }
+});
 
 test('163 a : fumée de morsure-loin-163.mjs — le premier ordre raté, rejoué 2 tics : la Morsure vise une cellule d\'Azur et prend son jeton, à plus de 10 cellules du corps', async () => {
   const { rejouer } = await import('../tools/sondes/morsure-loin-163.mjs'), { RATES } = await import('../tools/sondes/viser-163.mjs');
