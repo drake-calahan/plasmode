@@ -230,6 +230,34 @@ test('décision 162, Scripté de Premier contact, étape 0 : le flocon riche et 
   assert.ok(!decider(politiqueContact, sans, d(239, 1, n)).some(c => c.type === 'couper'));
 });
 
+// Décision 158 (e) (tâche S1-2a2) : le Scripté de Premier contact sait déplacer son cœur. Affamé depuis 3 pouls (la faim où il marcherait seul),
+// il l'envoie, le long du corps, vers le milieu du flocon tenu le plus proche par le corps, d'autant de pas que son trésor en paie (2 S le pas,
+// J3-83) : un pas qu'il ne peut pas payer attendrait, et la marche de faim avec lui. Mutations qui doivent faire échouer l'essai : un cœur qui n'a
+// pas faim déplacé ; un ordre sans de quoi payer un pas, ou plus loin qu'il ne peut payer ; le flocon le plus proche à vol d'oiseau, un flocon
+// vide, ou qui n'est pas tenu ; l'ordre redonné quand le cœur y est ; l'ordre donné sans le champ 51 ; un jeton demandé pour lui.
+test('décision 158 e, Scripté de Premier contact : son cœur affamé va vers le flocon tenu le plus proche par le corps, d\'autant de pas que son trésor en paie', () => {
+  const VI = { vivres: [-1, -1, 165, 1 << 3, 0, 0] };
+  // le corps : le disque du cœur (30, 30), un bras à l'est jusqu'au flocon (43, 30), et un bras au nord, qui revient à l'est, jusqu'au flocon
+  // (36, 24) : à vol d'oiseau le second est plus près du cœur, par le corps il est plus loin (30 pas de huit voisines, contre 13)
+  const est = Array.from({ length: 13 }, (_, k) => [31 + k, 30]), nord = [...Array.from({ length: 16 }, (_, k) => [30, 29 - k]), ...Array.from({ length: 6 }, (_, k) => [31 + k, 14]), ...Array.from({ length: 10 }, (_, k) => [36, 15 + k])];
+  const corps = proprio([...CORPS, ...est, ...nord]), EST = { numero: 7, x: 43, y: 30, reste: 300, rayon: 1, tenu: 1 }, NORD = { numero: 8, x: 36, y: 24, reste: 300, rayon: 1, tenu: 1 };
+  const jouer = (coeur, { gisements = [NORD, EST], s1 = VI, tic = 599 } = {}) => {
+    const m = creerMemoireContact({ coeurAzur: { x: 50, y: 50 } }); decider(politiqueContact, m, { tic: 0, proprio: corps, taches: [], jetons: { libres: 0 }, s1 });
+    return decider(politiqueContact, m, { tic, proprio: corps, taches: [], gisements, jetons: { libres: 0 }, s1, coeurs: [{ x: 30, y: 30, plafond: [60, 0, 0], ...coeur }] }).filter(c => c.type === 'deplacerCoeur');
+  };
+  const vers = (x, y) => [{ type: 'deplacerCoeur', coeur: 0, x, y }];
+  assert.deepEqual(jouer({ faim: 3, tresor: [7, 0, 0] }), vers(33, 30), '7 S : trois pas');
+  assert.deepEqual(jouer({ faim: 9, tresor: [60, 0, 0] }), vers(43, 30), 'de quoi aller au bout : le milieu du flocon, pas plus loin');
+  assert.deepEqual(jouer({ faim: 3, tresor: [1.9, 0, 0] }), [], 'pas de quoi payer un pas');
+  assert.deepEqual(jouer({ faim: 2, tresor: [60, 0, 0] }), [], 'pas encore affamé');
+  assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0], x: 43 }), [], 'il y est déjà');
+  assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { gisements: [NORD, { ...EST, reste: 0 }] }), vers(36, 24), 'le flocon de l\'est est vide : celui du nord, le long du corps');
+  assert.deepEqual(jouer({ faim: 3, tresor: [32, 0, 0] }, { gisements: [NORD, { ...EST, tenu: 0 }] }), vers(31, 14), 'ou pas tenu ; 16 pas, tout au nord d\'abord');
+  assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { gisements: [] }), [], 'aucun flocon');
+  assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { s1: {} }), [], 'sans le champ 51 : le Scripté d\'avant');
+  assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { tic: 600 }), [], 'à la fin des pouls seulement');
+});
+
 // À la graine 5 du critère J2-38, Azur s'était posée sur un flocon qu'elle avait pris : 100 cellules contre 300, et le Scripté coupait la
 // brèche par où elle n'arrivait plus, sans jamais aller à son cœur. À la graine 4, il levait l'Appel qui reprenait son propre flocon.
 // Mutations qui doivent faire échouer l'essai : presser avant de prendre les flocons ; presser quand un bras la nourrit ; le bord du cœur

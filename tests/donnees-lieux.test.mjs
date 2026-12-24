@@ -79,7 +79,9 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
   // plafond) ; forme d'avant : « detour: [['cran', 'poussee'], ['rendre']] »
   // refondu à la tâche S1-2a2 (décision 158 b : Relier s'ouvre au Détour, une aide, hors du plafond) ; forme d'avant : « detour: [['cran',
   // 'poussee', 'route'], ['rendre']] »
-  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee', 'route'], ['rendre', 'relier']], contact: [['coupe', 'morsure', 'traiter'], ['tenir']], lampe: [['curiosite'], ['garde']] };
+  // refondu à la tâche S1-2a2 (décision 158 b et e : Déplacer le cœur s'ouvre à Premier contact, une aide) ; forme d'avant : « contact: [['coupe',
+  // 'morsure', 'traiter'], ['tenir']] »
+  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee', 'route'], ['rendre', 'relier']], contact: [['coupe', 'morsure', 'traiter'], ['tenir', 'deplacerCoeur']], lampe: [['curiosite'], ['garde']] };
   for (const l of T.lieux) {
     assert.deepEqual([l.neuves, l.aides], attendu[l.nom], `table du § 4.1, ${l.nom}`);
     assert.ok(l.neuves.length <= 3, `${l.nom} : ${l.neuves.length} notions neuves`);

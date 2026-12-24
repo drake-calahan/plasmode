@@ -273,7 +273,8 @@ test('regler : cran et curiosite seulement, valeurs de la table, verrou de 300 t
 
 test('notions : une commande d\'une notion fermée est refusée « notion fermée » (code 1), état intact', () => {
   // cahier du jalon 1, § 3.4 : appeler, remplacer, rappeler → appel ; couper → coupe ; regler → le paramètre (cran,
-  // curiosite ; garde et phaseRelais jamais au J1) ; deplacerCoeur → fermée dans tout lieu du J1 ; viser → visee ;
+  // curiosite ; garde et phaseRelais jamais au J1) ; deplacerCoeur → fermée dans tout lieu du J1 (depuis la décision 158 e : là où
+  // le lieu ne la nomme pas) ; viser → visee ;
   // typeAppel « soin » et « route » : notions fermées au J1. L'état reste celui d'un jumeau qui n'a rien reçu.
   const intact = (notions, c, avant = () => {}) => {
     const x = petitMonde(notions), y = petitMonde(notions);
@@ -304,7 +305,14 @@ test('notions : une commande d\'une notion fermée est refusée « notion fermé
   intact(['appel', 'coupe', 'cran', 'curiosite', 'visee'], { type: 'regler', org: 1, parametre: 'garde', valeur: 0.45 });
   for (const notions of [null, ['appel', 'coupe', 'cran', 'curiosite', 'visee', 'garde', 'phaseRelais', 'deplacerCoeur', 'soin', 'route']]) {
     intact(notions, { type: 'regler', org: 1, parametre: 'phaseRelais', valeur: 1 });
-    intact(notions, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 11, y: 15 });
+    // refondu à la tâche S1-2a2 (décision 158 e : Déplacer le cœur s'ouvre à l'acte I, là où le lieu le nomme) : fermée quand il ouvre tout, et
+    // seulement alors ; forme d'avant, pour les deux listes : « intact(notions, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 11, y: 15 }); »
+    if (notions === null) intact(notions, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 11, y: 15 });
+    else {
+      const x = petitMonde(notions), i = x.a.etat.coeurs[0].cellule, L = x.monde.L;
+      assert.deepEqual(jouer(x.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: i % L, y: Math.floor(i / L) }), [], 'nommée par le lieu : acceptée');
+      assert.deepEqual(jouer(x.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 1, y: 1 }).map(v => v.raison), ['cible invalide'], 'jugée par la règle de J3-83');
+    }
     intact(notions, { ...appel, typeAppel: 'soin' });
     intact(notions, { ...appel, typeAppel: 'route' });
   }
