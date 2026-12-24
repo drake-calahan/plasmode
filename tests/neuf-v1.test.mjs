@@ -56,7 +56,9 @@ const avecFront = v => { for (let i = 0; i < v.N; i++) if (v.contact[i] >= 1 && 
 let FRONT = null;
 const MERCI = (() => {
   let vue = null;
-  partieEcranJ2('contact', 1, { source: sansS1(LIEU), duree: 2700, voir: v => { if (vue === null && marqueMerci(v)) vue = cloner(v); if (FRONT === null && avecFront(v)) FRONT = cloner(v); } });
+  // (refondu à la décision 163 a : un glisser relâché à côté d'Azur est une Morsure, l'Appel de l'automate passe par sa feuille et tombe à une
+  // autre cellule ; la merci vient un pouls plus tard. Forme d'avant : duree 2700)
+  partieEcranJ2('contact', 1, { source: sansS1(LIEU), duree: 3300, voir: v => { if (vue === null && marqueMerci(v)) vue = cloner(v); if (FRONT === null && avecFront(v)) FRONT = cloner(v); } });
   return vue;
 })();
 // Premier contact, graine 1 : le joueur naïf (il mord Azur où l'écran l'y invite), 1 200 tics ; à chaque trame, les
@@ -92,7 +94,7 @@ function merciLevee(v) {
 }
 
 test('V1 neuf (M1) : la feuille Dévorer / Épargner se ferme à la levée de la merci ; hors merci, [Épargner] ne lance rien', () => {
-  assert.ok(MERCI, 'la merci vue avant le tic 2 700');
+  assert.ok(MERCI, 'la merci vue avant le tic 3 300');
   const camera = cameraDe(MERCI);
   const controle = creerControle({ camera, notions: NOTIONS, actes: ACTES });
   controle.trame(MERCI);

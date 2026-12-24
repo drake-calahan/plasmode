@@ -8,6 +8,9 @@ import { RATES, vueRatee, vueDe, doigt, effet, NOTIONS } from './aides/viser-163
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever } from './aides/lexique.mjs';
+import { creerControle } from '../src/interface/controle.js';
+import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
 
 const CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)];
 const fil = [...segment(68, 40, 90, 40), ...segment(90, 41, 90, 60)].map(([x, y]) => [x, y, 2]);
@@ -102,6 +105,19 @@ test('163 (a) : la feuille d\'Azur ouverte à côté d\'elle garde [Appel ici] v
   const f = doigt(monde({ gisements: [{ numero: 0, x: 76, y: 44, reste: 200, resteInitial: 200, rayon: 2 }] }));
   const u = f.toucher(f.ecran(76, 41.4), (ctl, q) => { q('bas', f.ecran(40, 52)); q('haut', f.ecran(40, 52)); assert.equal(ctl.etat().feuille?.genre, 'coeur'); });
   assert.deepEqual(u.soumis, []);
+});
+
+test('163 (a) : l\'automate à l\'écran pose un Appel à côté d\'Azur comme un joueur, par sa feuille : jamais une Morsure à la place, sa cellule à un doigt près', () => {
+  const vue = monde({ tic: 0 });   // au tic 0, l'automate décide
+  for (let graine = 1; graine <= 20; graine++) {
+    const camera = creerCamera({ largeur: vue.W, hauteur: vue.H }), soumis = [], lances = [];
+    redimensionner(camera, 823, 707); poserBoite(camera, { cx: 60, cy: 52, rayon: 50 });
+    const controle = creerControle({ camera, notions: NOTIONS, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
+    const automate = creerAutomateEcran({ controle, camera, graine, notions: NOTIONS, parGestes: true, decider: (o, l) => { l.push({ type: 'appeler', x: 76, y: 42, typeAppel: 'etendue' }); } });
+    controle.trame(vue); automate.trame(vue);
+    assert.deepEqual([soumis.map(c => c.type), automate.bilan().manques.length], [['appeler'], 0], `graine ${graine} : ${JSON.stringify(soumis)}`);
+    assert.ok(Math.hypot(soumis[0].x - 76, soumis[0].y - 42) <= 12 * Math.SQRT2 / camera.echelle + 1, `graine ${graine} : ${JSON.stringify(soumis)} à ${camera.echelle}`);
+  }
 });
 
 // ---------------------------------------------------------------- (b) un flocon couvert

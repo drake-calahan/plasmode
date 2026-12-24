@@ -189,7 +189,10 @@ test('J2-56 : toucher une structure, un cœur, une cellule ou une structure d\'u
   b.toucher(b.ecran(58, 52)); assert.deepEqual([b.etat().feuille.genre, b.etat().feuille.numero], ['structure', 7]);
   b = banc(); b.toucher(b.ecran(80, 61));
   assert.deepEqual([b.etat().feuille.genre, b.etat().feuille.org], ['rivale', 2], 'une cellule d\'Azur : la feuille de la rivale');
-  b = banc(); b.toucher(b.ecran(75, 60));
+  // (refondu, décision 163 a : un toucher sur la peau d'Azur ouvre sa feuille, ses structures sont dans les puces ; ancienne forme : la
+  // feuille ['structureAutre', 2, 9] dès le toucher)
+  b = banc(); b.toucher(b.ecran(75, 60)); assert.deepEqual([b.etat().feuille.genre, b.etat().feuille.org], ['rivale', 2]);
+  const pont = b.etat().feuille.puces.findIndex(q => q.genre === 'structureAutre'); assert.ok(b.ctl.bouton('puce', pont));
   assert.deepEqual([b.etat().feuille.genre, b.etat().feuille.org, b.etat().feuille.numero], ['structureAutre', 2, 9], 'le pont d\'Azur');
   for (const etat of ['feuille', 'lame', 'fantome', 'pioche']) {
     b = ouvrir[etat](banc());
@@ -211,7 +214,9 @@ test('J2-56 : boutons de la feuille — chaque acte à fantôme met en pause ; [
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 59, y0: 50, x1: 59, y1: 54 }]);
   // [Trancher] sur le pont d'Azur : normale (0, 1), cible 2 (refondu, décision 155 d : le bouton lit le refus de la commande, un
   // bout de la coupe doit être chez toi ; ancienne forme : « b = banc(); … », sans cellule du joueur près du pont)
-  b = banc({ monde: { corps: [...CORPS, [75, 57]] } }); b.toucher(b.ecran(75, 60)); assert.ok(b.ctl.bouton('trancher'));
+  b = banc({ monde: { corps: [...CORPS, [75, 57]] } }); b.toucher(b.ecran(75, 60));
+  assert.ok(b.ctl.bouton('puce', b.etat().feuille.puces.findIndex(q => q.genre === 'structureAutre')));   // (refondu, décision 163 a ; ancienne forme : sans cette puce)
+  assert.ok(b.ctl.bouton('trancher'));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 75, y0: 58, x1: 75, y1: 62, cible: 2 }]);
   // [Poussée ici] et [Lever] sur ton épingle
   // (refondu, décision 155 d : un trésor qui paie la Poussée ; ancienne forme : « b = banc(); … », trésor vide)
