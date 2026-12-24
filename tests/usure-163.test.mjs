@@ -53,7 +53,8 @@ test('163 (g) : une cellule usée au contact, sans Morsure de la rivale, a la ca
   const c = user()[0].cellule, x = c % L, y = (c - x) / L;
   const a = (dx, dy) => cause((m, bas) => assert.ok(poserMorsure(m, bas, x + dx, y + dy, 1) > 0));
   assert.deepEqual([a(0, 0), a(PRES_MORSURE, 0), a(0, -PRES_MORSURE), a(-PRES_MORSURE, PRES_MORSURE)], [5, 5, 5, 5]);
-  assert.deepEqual([a(PRES_MORSURE + 1, 0), a(0, PRES_MORSURE + 1)], [7, 7], 'plus loin : ce n\'est pas elle');
+  // (contre-épreuve de 163 b, D5 ; forme d'avant : l'est et le sud seulement, [a(PRES_MORSURE + 1, 0), a(0, PRES_MORSURE + 1)])
+  assert.deepEqual([a(PRES_MORSURE + 1, 0), a(0, PRES_MORSURE + 1), a(-PRES_MORSURE - 1, 0), a(0, -PRES_MORSURE - 1)], [7, 7, 7, 7], 'plus loin, des quatre côtés : ce n\'est pas elle');
 });
 
 test('163 (g) : la Morsure du joueur, ou une Morsure de la rivale sur une autre qu\'elle, n\'est pas la cause ; un Appel de la rivale non plus', () => {
