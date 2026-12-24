@@ -25,10 +25,11 @@ import { lireLieu } from './aides/s1.mjs';
 
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } };
 
-/** Azur (x 28..32, y 18..22), le joueur loin à l'ouest ; `flocons` : [x, y, rayon, quantité] ; `cache` : Azur n'en voit aucun. */
+/** Azur (x 28..32, y 18..22), le joueur loin à l'ouest ; `flocons` : [x, y, rayon, S par cellule] ; `cache` : Azur n'en voit aucun. */
 function scene({ conduite, flocons = [], cache = false } = {}) {
   const monde = creerMonde({ largeur: 120, hauteur: 60, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
   installerRegles(monde, { structures: false });
+  monde.etat.acte = 1;
   const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' }), L = monde.L;
   azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
   if (!cache) for (let i = 0; i < monde.N; i++) azur.revele[i] = 1;
@@ -77,7 +78,7 @@ test('162 (b) : elle ne se répète pas — une étendue ou un flair à 6 cellul
 });
 
 test('162 (c) : ses vivres sont la réserve sous ses cellules — un flocon où elle n\'a plus que 100 S redevient une cible, sur sa cellule pleine la plus proche du centre', () => {
-  const s = scene({ conduite: 1, flocons: [[33, 20, 2, 1300]] }), { monde, azur, ix } = s;   // 13 cellules, 100 S chacune
+  const s = scene({ conduite: 1, flocons: [[33, 20, 2, 100]] }), { monde, azur, ix } = s;   // 13 cellules, 100 S chacune
   const dessous = [], dehors = [];
   for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === 1) (monde.proprio[i] === azur.id ? dessous : dehors).push(i);
   assert.ok(dessous.length >= 2 && dehors.length >= 2, `${dessous.length} et ${dehors.length}`);
@@ -96,13 +97,13 @@ test('162 (c) : ses vivres sont la réserve sous ses cellules — un flocon où 
   for (const j of dehors) monde.reserve[0][j] = 0;
   assert.equal(cible().length, 0, 'plus rien autour : plus de cible');
   // sans la donnée : elle touche ce flocon, il n'est pas une cible
-  const a = scene({ flocons: [[33, 20, 2, 1300]] });
+  const a = scene({ flocons: [[33, 20, 2, 100]] });
   for (const j of dessous) a.monde.reserve[0][j] = 1;
   assert.equal(lire(a).filter(c => c.genre === G.appelGisement).length, 0);
 });
 
 test('162 (c) : à 200 S de vivres ou moins, un flocon vu vaut tout ce qu\'il contient, un flocon flairé la valeur de sa classe, moins le prix ; au-dessus, l\'estimation d\'avant', () => {
-  const loin = [80, 20, 2, 700], fin = quantite => [30, 20, 1, quantite];
+  const loin = [80, 20, 1, 140], fin = quantite => [30, 20, 1, quantite / 5];   // (5 cellules chacun ; 700 S au loin)
   const U = (conduite, quantite, options = {}) => lire(scene({ conduite, flocons: [fin(quantite), loin], ...options })).find(c => c.genre === (options.cache ? G.appelFlair : G.appelGisement) && c.cible === 2);
   const faim = U(1, 200), repue = U(1, 205), avant = U(undefined, 200);
   assert.ok(Math.abs(faim.U - (700 - faim.prix)) < 1e-6, `${faim.U} pour 700 − ${faim.prix}`);

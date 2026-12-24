@@ -70,16 +70,25 @@ export function siegeOuvert(monde) { return monde.etatJ2.brecheC === 1 || (monde
 /** L'objectif est-il en siège « sansBreche » ? (donnée `siege` de l'objectif rivale ; absente : « breche ») */
 export function siegeSansBreche(objectif) { return objectif !== null && objectif !== undefined && objectif.siege === 'sansBreche'; }
 /**
- * Décision 86 (a, b) : l'organisme `org` est-il assiégé — aucune de ses cellules sur une cellule de gisement dont une
- * réserve n'est pas vide ? Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées
- * sont lues ; une cellule cachée compte pour non nourrie (l'estimateur de l'expert ne lit rien de caché).
+ * Décision 86 (a, b), comptée au cœur depuis la décision 162 (d) : le cœur posé sur la cellule `coeur` de `org` est-il
+ * assiégé — aucune cellule du corps qui le porte (l'étiquette de composerCorps ; une cellule pas encore étiquetée compte)
+ * sur une cellule de gisement dont une réserve n'est pas vide ? Ce que mange un lambeau délié ne le nourrit pas. Sans
+ * `coeur`, l'organisme est assiégé dès qu'un de ses cœurs vivants l'est ; sans cœur vivant, toutes ses cellules comptent.
+ * Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées sont lues ; une cellule
+ * cachée compte pour non nourrie (l'estimateur de l'expert ne lit rien de caché).
  */
-export function assiegee(monde, org, revele = null) {
-  const Lq = org.liste, R = monde.reserve, gis = monde.gisement;
+export function assiegee(monde, org, revele = null, coeur = -1) {
+  const Lq = org.liste, R = monde.reserve, gis = monde.gisement, corps = monde.corps;
+  if (coeur < 0) {
+    const cs = org.etat.coeurs; let vivants = 0;
+    for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) { vivants++; if (assiegee(monde, org, revele, cs[h].cellule)) return true; }
+    if (vivants > 0) return false;
+  }
+  const lab = coeur < 0 ? 0 : corps[coeur];
   for (let a = 0; a < org.n; a++) {
     const i = Lq[a];
     if (revele !== null && revele[i] !== 1) continue;
-    if (gis[i] === 0) continue;
+    if (gis[i] === 0 || (lab !== 0 && corps[i] !== 0 && corps[i] !== lab)) continue;
     for (let k = 0; k < R.length; k++) if (R[k][i] > 0) return false;
   }
   return true;
@@ -116,7 +125,7 @@ export function evaluerMercis(monde, sansK) {
         }
         // décision 86 (a) : le siège — ouvert (la brèche coupée, ou « sansBreche »), le pas compte pour le joueur si la
         // souche visée est assiégée
-        if (presse === 0 && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;
+        if (presse === 0 && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;
         const a = ligne(M, q, h, o);
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
         if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }
