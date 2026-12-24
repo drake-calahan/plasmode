@@ -440,6 +440,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
     o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
     o.mot = o.vide && !sousEpingle(vue, G[b + GI_X], G[b + GI_Y]) ? FLOCON_VIDE : null;   // (décision 157 k)
+    if (o.mot !== null) { o.motL = Math.round(mesurer(o.mot)) | 0; o.motH = (echelle > 1 ? Math.round(HAUTEUR_ETIQUETTE * echelle) : HAUTEUR_ETIQUETTE) | 0; }   // (163 c) sa place : un toucher y lit le flocon
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
   }
   tronquer(flocons, n);
@@ -539,7 +540,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let a = 0; a < emergences.length; a++) ajouterContour(t, vue, camera, contours, emergences[a].numero, emergences[a].t, false, true);
   tronquer(contours, t.nContours);
   let ruban = null;
-  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; ruban.texte = e.ruban.genre === 'tenir' ? TEXTE_TENIR : e.ruban.genre === 'lame' ? TEXTE_COUPE : ETIQUETTES.appel; }
+  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; ruban.texte = MOTS_RUBAN[e.ruban.genre] ?? ETIQUETTES.appel; }
   sortie.fleche = fleche; sortie.ruban = ruban;
   // (S1-2c1, décision 161) les ordres qu'on vise, qui attendent ou qui sont posés ; au glisser, la bulle est l'étiquette du ruban (161 j)
   sortie.ordres = ordresDans(sortie, vue, e, camera, mesurer, echelle, eviterBulle);
@@ -1175,6 +1176,8 @@ function glyphesSites(vue, camera, sortie) {
 /** (S1-1d) Le mot du trait de coupe. */
 const TEXTE_COUPE = 'Coupe';
 const TEXTE_TENIR = 'Tenir';
+/** (décision 163 a) Le mot écrit au bout du ruban, par le genre de l'ordre ; tout autre : « Appel ». Avant, une Morsure s'y lisait « Appel ». */
+const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure' });
 // (décision 154 d) les deux angles où les flancs de la goutte touchent sa tête
 const GOUTTE_DEMI = Math.acos(RAYON_TETE / TETE_EPINGLE), GOUTTE_DEBUT = Math.PI / 2 + GOUTTE_DEMI, GOUTTE_FIN = 2.5 * Math.PI - GOUTTE_DEMI;
 const COULEURS = {

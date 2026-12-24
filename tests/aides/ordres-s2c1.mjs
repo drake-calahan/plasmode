@@ -24,7 +24,13 @@ export const JALONS = [[76, 40], [76, 24], [60, 14], [44, 16]], LOIN = [8, 70], 
 export const appeler = ([x, y], typeAppel, ordre) => ({ type: 'appeler', x, y, typeAppel, ...(ordre ? { ordre } : null) });
 export const route = jalons => ({ type: 'appeler', ordre: 'route', jalons });
 
-/** Le banc : une page de 823 × 707, une épingle posée (numéro 3) et un jeton libre, sauf si la description dit autrement. */
+/** Une seconde épingle (numéro 9), à l'écart : ce qui attire ailleurs. */
+export const SECONDE = [30, 84];
+/**
+ * Le banc : une page de 823 × 707, deux épingles posées (numéros 3 et 9) et un jeton libre, sauf si la description dit autrement.
+ * (refondu à la fusion de la décision 163 dans la barre de 161 : « d'abord » sur un Appel seul se refuse, 163 e, et les essais de la case
+ * [D'abord] y donnent un ordre servi. Forme d'avant : la seule épingle 3)
+ */
 export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 823, hauteur = 707 } = {}) {
   const camera = creerCamera({ largeur: 104, hauteur: 104, j2: notions !== null });
   redimensionner(camera, largeur, hauteur); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
@@ -37,7 +43,7 @@ export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 8
     genre(g) { forme = g; return b; },
     trame(o = {}, pioche = null, pas = 1) {
       const j2 = codeAzur(CORPS.length, AZUR.length); if (pioche) j2.pioche = [pioche];
-      tic += pas; b.vue = lecteur.lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [COEUR], structures: [TRONC, DELTA], tic, j2, ...monde, ...o }));
+      tic += pas; b.vue = lecteur.lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 9, x: SECONDE[0], y: SECONDE[1], t0: 200 }], jetons: { libres: 1 }, coeurs: [COEUR], structures: [TRONC, DELTA], tic, j2, ...monde, ...o }));
       ctl.trame(b.vue); return b;
     },
     ecran: ([x, y]) => versEcran(camera, Number.isInteger(x) ? x + 0.5 : x, Number.isInteger(y) ? y + 0.5 : y),

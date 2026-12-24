@@ -28,7 +28,7 @@ const MUTATIONS = [
   ['D2c', 'la trame date une marche qui n\'aura pas lieu', TR, 'coeurIrait(monde, org, coeurs[h]) ? effet : -1, x,', 'effet, x,', coeur],
   ['D2d', 'la page parle d\'un cœur en place comme d\'un cœur qui marche', VE, ' ? FAIM_MUETTE : -1) : null;', ' ? null : null) : null;', coeur],
   ['D3a', '[Poussée] offerte sans lire le refus', HU, 'COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee)', 'COMMANDES.pousser, 0', offres],
-  ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'return b < 0 || !attire(vue, b) ? JAMAIS : 0;', 'return b < 0 ? JAMAIS : 0;', offres],
+  ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'if (b < 0 || !attire(vue, b)) return JAMAIS;\n  let n', 'if (b < 0) return JAMAIS;\n  let n', offres],   // (motif refondu, décision 163 e ; forme d'avant : « return b < 0 || !attire(vue, b) ? JAMAIS : 0; »)
   ['D3c', 'la cause d\'un bouton grisé n\'est pas écrite', HU, 'if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];', '', offres],
   ['D3d', '[Trancher] offerte sans veine sous la puce', HU, 'vue.structures[r * ST_LARGEUR + ST_Y]) !== null) decisions', 'vue.structures[r * ST_LARGEUR + ST_Y]) !== undefined) decisions', offres],
   ['D3e', '[Rétracter] au numéro que deux structures portent', OF, 'return n > 1 ? PREFIXES_STRUCTURE[t] + numero : numero;', 'return numero;', offres],
@@ -44,9 +44,9 @@ const MUTATIONS = [
   ['D6b', 'le trait refusé reste plein', CT, 'return c === null || auCompte(refusCoupe(vue, c), c) === 0; }', 'return true; }', lame],
   ['D6c', 'un mur ne ferme plus la diagonale', OF, 'if (q === JOUEUR && passe(en(cx + i, cy)) && passe(en(cx, cy + j))) return true; continue;', 'if (q === JOUEUR) return true; continue;', lame],
   ['D6d', 'un mur se traverse', OF, 'if (q !== PROPRIO_LIBRE) continue;', '', lame],
-  ['D7a', 'dans le cercle d\'Azur, entre ses fils, un Appel', CT, 'if (a === null || a.repere || Math.hypot(sx - a.x, sy - a.y) > a.r) return null;', 'return null;', cercle],
-  ['D7b', 'le repère d\'une Azur pas encore vue vaut une cellule', CT, 'a === null || a.repere || Math', 'a === null || Math', cercle],
-  ['D7c', 'un flocon dans le cercle se mord', CT, "if (c !== null && c.typeAppel === 'gisement') return null;", '', cercle],
+  ['D7a', 'dans le cercle d\'Azur, entre ses fils, un Appel', CT, 'anneau = a !== null && !a.repere && Math', 'anneau = false && Math', cercle],   // (D7a à D7c : motifs refondus, décision 163 a, visee.js décide ; forme d'avant : « if (a === null || a.repere || … > a.r) return null; »)
+  ['D7b', 'le repère d\'une Azur pas encore vue vaut une cellule', CT, 'anneau = a !== null && !a.repere && Math', 'anneau = a !== null && Math', cercle],
+  ['D7c', 'un flocon dans le cercle se mord', 'src/interface/visee.js', 'if (dedans && vue.proprio[i] === PROPRIO_LIBRE && dNue <= dElle && (gisementDe(vue, nue) >= 0 || floconSous(vue, w) >= 0)) return null;', '', cercle],
   ['D8', 'l\'intervention ne compte pas les coups passés', CA, 'return k >= 1 ? k : null; }', 'return k >= 1 ? 3 : null; }', fin],
   ['D9a', 'le décompte de la fin ne se lit pas', HU, 'if (k === PRELEVEMENTS_DETOUR && reste >= 0) {', 'if (false) {', fin],
   ['D9b', 'le flocon perdu, on lit « Reste relié »', HU, 'p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);', 'p.temps = RESTE_RELIE(sec);', fin],

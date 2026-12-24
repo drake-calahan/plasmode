@@ -55,7 +55,8 @@ test('D1 : à la pause, la trame ne montre pas encore l\'ordre qu\'on vient de d
 });
 
 test('D1, en vraie partie (Premier contact, graine 1) : deux fois [D\'abord] sur la même épingle — ce que la bulle annonce est ce que la règle fait', () => {
-  const b = bancPartie({ tic: 161 }); b.clic([48, 61]); b.jouer(3); const [[n, x, y]] = b.epingles();
+  // (refondu à la fusion de la décision 163 : un second Appel, à l'écart — seul, le premier n'a rien à passer « d'abord », 163 e. Forme d'avant : lui seul)
+  const b = bancPartie({ tic: 161 }); b.clic([48, 61]); b.clic([40, 30]); b.jouer(3); const [[n, x, y]] = b.epingles(); assert.equal(b.epingles().length, 2);
   for (const [attendu, premiere, dit] of [[SERVIR, n, null], [DEJA, 0, 'dabordOte'], [SERVIR, n, null]]) {
     b.ordre('dabord'); b.survol([x, y]); assert.equal(mot(b), attendu); b.clic([x, y]); assert.equal(b.message(), dit); b.jouer(2); assert.equal(b.premiere(), premiere);
   }

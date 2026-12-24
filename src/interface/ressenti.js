@@ -377,11 +377,11 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + (q.route ? RAYON_JALON * e : RAYON_TETE) && o.y + o.h / 2 > p.y - (q.route ? SOMMET_JALON * e : SOMMET_EPINGLE) && o.y - o.h / 2 < p.y; });
   const couvre = o => evites.some(q => coupent(o, q));
   // `boite` : ce qu'elle désigne quand c'est plus qu'un point (un combat) ; `court` : son texte à l'étroit
-  const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null) => {
+  const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null, lieu = p) => {   // `lieu` (163 c) : ce que le mot nomme
     if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
     const propre = genre === 'service' || genre === 'usure';
     for (const large of propre ? [true] : [false, true]) for (const t of court === null ? [texte] : [texte, court]) {
-      const o = { genre, texte: t, x: 0, y: 0, l: mesurer(t), h, alerte };
+      const o = { genre, texte: t, x: 0, y: 0, l: mesurer(t), h, alerte, ax: lieu.x, ay: lieu.y };
       const haut = (boite ? p.y - boite.y0 : r) + h / 2 + ECART_TEXTE, bas = (boite ? boite.y1 - p.y : r) + h / 2 + ECART_TEXTE;
       const droite = (boite ? boite.x1 - p.x : r) + o.l / 2 + ECART_TEXTE, gauche = (boite ? p.x - boite.x0 : r) + o.l / 2 + ECART_TEXTE;
       const places = [[0, -haut], [0, bas], [droite, 0], [-gauche, 0], [0, -haut - h], [0, bas + h], [droite, -h], [-gauche, -h], [droite, h], [-gauche, h]];
@@ -397,7 +397,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   // le mot d'une épingle, au-dessus de sa tête (154 d ; S1-2c1, une Route : au-dessus de son jalon, plus haut) ; dans l'anneau de l'Objectif, autour de lui
   const epingle = (genre, texte, o, alerte) => {
     const p = P(o.x1, o.y1);
-    if (anneau !== null && Math.hypot(p.x - anneau.x, p.y - anneau.y) < anneau.r) etiquette(genre, texte, anneau, anneau.r, alerte, true);
+    if (anneau !== null && Math.hypot(p.x - anneau.x, p.y - anneau.y) < anneau.r) etiquette(genre, texte, anneau, anneau.r, alerte, true, null, null, p);
     else etiquette(genre, texte, p, o.route ? SOMMET_JALON * e : Math.max(14, 8 * e), alerte);
   };
   for (const o of m.services) {
