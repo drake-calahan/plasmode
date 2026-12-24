@@ -19,7 +19,7 @@ tracer une Route à la souris.
 | S1-20, Route, sur le score du lieu | **manqué aux trois lieux** | Détour : écart 0 %, la victoire y est datée par la donnée ; La lampe : écart 11,6 % et 10,6 %, mais sans Route est le meilleur dans 85 % et 80 % des graines ; Dédale : 0,5 % (§ 3.2) |
 | Relivraison des lieux de l'acte I (62 d) | **tenu** | J2-38 : 10 sur 10 à l'Éveil, au Détour, à Premier contact et à La lampe |
 | S1-13, aucune allocation | **tenu** | une Route et ses passages, tics 600 à 1 600 du Détour |
-| Suite complète (CI) | au § 5 | run « Vérification » du commit qui porte ce rapport |
+| Suite complète (CI) | **aucun échec neuf** | 3 083 sur 3 090 à 330b2be ; les sept échecs sont ceux de la base ec8f694 : la dette nommée (6) et la campagne 4, née de la décision 157 g (§ 5) |
 
 ## 1. Fait
 
@@ -68,7 +68,7 @@ n'était pas demandée. Le coût n'a pas pu être mesuré sur une machine calme 
 | Logique | `src/logique/route.js` (neuf : chemin, couloir, jugement), `intention.js`, `tenue.js`, `commandes.js`, `monde.js`, `trame.js`, `trame-format.js` |
 | Lieux | `eveil`, `detour`, `contact`, `lampe`, `dedale`, `notions` (.json), `charger.js` |
 | Interface, jeu | `src/interface/route.js` (neuf : l'aperçu), `automates/ecran.js` (NOTION_DE_COMMANDE), `automates/politique-dedale.js` (option `route`), `src/jeu/partie.js` |
-| Outils | `tools/sondes/route-s1.mjs` et `mutations-s2a1.mjs` (neufs), `tools/verif-dedale.mjs` (variante `route`), `tools/automates/scriptes.mjs` (option `changer`), `arene-j2.mjs`, `arene-acte2.mjs`, `moteurs/lieux-s1.js` ; motifs remis à jour : mutations-i3b, -s1a, -s1b, -l24 |
+| Outils | `tools/sondes/route-s1.mjs`, `mutations-s2a1.mjs` et `campagne-s1.mjs` (neufs), `tools/verif-dedale.mjs` (variante `route`), `tools/automates/scriptes.mjs` (option `changer`), `arene-j2.mjs`, `arene-acte2.mjs`, `moteurs/lieux-s1.js` ; motifs remis à jour : mutations-i3b, -s1a, -s1b, -l24 |
 | Essais | `tests/route-s1.test.mjs` (neuf), `ordre`, `alloc-s1`, `sondes-s1`, `verif-dedale` ; refondus avec leur forme d'avant citée : `arene-acte2`, `commandes`, `donnees-lieux`, `lieux-acte2`, `tenir-s1`, `trame-format`, `trame-j2` |
 | Relevés | `docs/v2/s1/releves/s2a1-*.jsonl` |
 
@@ -167,6 +167,7 @@ Vus en échec, commis seuls, avant leur code :
 | Variante `route` du Dédale, sondes | 4e22457 | 6 sur 6 « not ok » | d45439b |
 | `--cout` | f3c0ce2 | not ok | 1cbd76a |
 | Option « tour » | 6e5c105 | « l'option existe », attendu true, lu false | 17e19ec |
+| Sonde `campagne-s1.mjs` | 7973422 | « Cannot find module » | le commit suivant |
 
 **Mutations** : `node tools/sondes/mutations-s2a1.mjs <copie>`, 42 mutations. Au premier passage **six survivaient** : R6 et R7 (le chemin
 coupe un coin, ou choisit l'autre voisine), R10 (deux Routes vers le même point partagent un couloir), P10 et A4 (un morceau délié vaut
@@ -180,7 +181,20 @@ trois jalons : l'épingle se pose sur le premier, passe au deuxième entre les t
 partie ne bouge pas ; [Lever] rend « jeton libre dans 1 pouls ». Console : aucune erreur, aucun avertissement. Deux défauts d'écran
 pour S1-2c : la Route se montre comme un Appel à son jalon courant, et le refus 34 s'écrit « Tenir vise ton corps ou ton flocon ».
 
-**Suite complète** : le run « Vérification » du commit qui porte ce rapport ; son résultat est ajouté au commit suivant.
+**Suite complète**, lue aux journaux de la CI :
+
+| Commit | Run | Essais | Échecs |
+|---|---|---|---|
+| ec8f694 (base) | 51498701618 | 3 055 | 7 |
+| 3aa0fec | 51525308571 | 3 090 | 8 : les 7 de la base et J3-110, qui réclamait la relivraison (§ 1) |
+| 330b2be | 51526606688 | 3 090 | 7 : ceux de la base |
+
+Six des sept sont la dette nommée. Le septième n'y est pas : **la campagne 4 perd Premier contact** (`contact-campagnes-72`, « décision 72 du
+J3 »). Rejoué seul, il échoue de même à ec8f694 et ici : `finDatee` au tic 5 999. Rejoué aux sept commits qui touchent `src` entre c7a4ddb et
+ec8f694, il passe jusqu'à 3c50c71 et tombe à **3df8015** (décision 157 g : la Lame juge tout son trait, et non ses deux bouts). Le Scripté
+gagnait au tic 5 760 (à 3c50c71) ; il gagnerait ici au tic 6 060, soit 60 tics après la fin, portée à 7 200 pour le voir :
+`node tools/sondes/campagne-s1.mjs --graine 4 --jusqua contact --fin 7200`. **Je ne l'ai pas corrigé** : il ne vient pas de la Route, et
+la correction touche le Scripté de Premier contact, donc ses mesures (§ 7, point 9).
 
 ## 6. Écarts au cahier
 
@@ -208,5 +222,9 @@ pour S1-2c : la Route se montre comme un Appel à son jalon courant, et le refus
 6. **Le dédale** : 158 b dit « tous » les ordres. Tenir et « d'abord » n'y sont pas ouverts ici, la tâche ne parlant que de la Route.
 7. **La phrase de nécessité** de la Route au Détour (`notions.json`) est de moi : à relire.
 8. **Remplacer une Route** (écart 2) : un Appel, ou garder la Route et déplacer son jalon courant ?
+9. **La campagne 4 perd Premier contact depuis la décision 157 g** (§ 5), avant ce lot, et n'est pas dans la dette nommée. Entre les tics
+   1 920 et 3 360 le Scripté lance 20 Lames, contre 13 avant ; que ces Lames soient la cause du retard n'est pas prouvé. Proposition : une
+   tâche qui la cherche dans le Scripté de Premier contact, puis rejoue J2-38 et les campagnes 1 à 10, sans toucher à la fin de 6 000 ni à
+   l'essai.
 
 **Pour S1-2c** : ne recalculer l'aperçu que si le pointeur change de cellule (§ 3.4) ; un texte pour 33 ; le texte de 34 selon l'ordre.
