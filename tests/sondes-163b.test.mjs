@@ -1,5 +1,5 @@
-// Décision 163 (f) à (k) du J3 (cahier, § 0.45 ; docs/v2/s1/lot-163b.md) : les fumées des deux outils du lot, la sonde cause-163.mjs et les
-// mutations-163b.mjs.
+// Décision 163 (f) à (k) du J3 (cahier, § 0.45 ; docs/v2/s1/lot-163b.md) : les fumées des trois outils du lot, les sondes cause-163.mjs et
+// cartes-163.mjs (ajoutée après contre-163b.md) et les mutations-163b.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -21,6 +21,15 @@ test('fumée : tools/sondes/cause-163.mjs rejoue une partie du quatrième joueur
   assert.equal(noeud(['tools/sondes/cause-163.mjs', racine, '--graines=12']).status, 2);
   assert.equal(noeud(['tools/sondes/cause-163.mjs', racine, `--contre=${racine}`]).status, 2, '--contre sans --cout');
   assert.equal(noeud(['tools/sondes/cause-163.mjs']).status, 2);
+});
+
+test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « trancher » à la graine 13 : une victoire par la faim, et la carte dit la coupe qui l\'a donnée (contre-163b.md, D3 : 98 S, la carte se taisait) ; une partie arrêtée n\'a pas de carte ; un usage faux est refusé', async () => {
+  const { modules, carteDe } = await import('../tools/sondes/cartes-163.mjs'), M = await modules(racine), r = carteDe(M, 'trancher', 13);
+  assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 13, 'faim', 2], JSON.stringify(r));
+  assert.match(r.lignes[1], /^Ce qui a compté : ta coupe de \d+:\d\d \(− \d+ S pour Azur\)\.$/);
+  assert.ok(r.coupes.some(t => t <= r.baisse[0] && t >= r.baisse[0] - 10) && r.tenus.every(([n, s]) => n > 0 && s > 0), JSON.stringify(r));
+  assert.equal(carteDe(M, 'vivres', 1, { fin: 40 }), null);
+  for (const args of [[], [racine, '--graines=x'], [racine, '--autre']]) assert.equal(noeud(['tools/sondes/cartes-163.mjs', ...args]).status, 2, args.join(' '));
 });
 
 test('fumée : tools/sondes/mutations-163b.mjs porte les vivres à son cœur (F), l\'usure (G), le flocon de plus et la barre (H), le lambeau (I), ce qui a compté (J) et la faim du cœur (K), trouve chaque motif une fois (--verifier) et refuse le dépôt lui-même', () => {
