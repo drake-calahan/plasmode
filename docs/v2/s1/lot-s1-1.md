@@ -228,14 +228,28 @@ Seule règle du corps touchée (157 g), pour le joueur d'un lieu à `pousseChois
 après (31f68ed) : **10 victoires sur 10 des deux côtés** ; durée moyenne 3 270 puis 3 102 tics (− 5 %). Quatre graines gagnent plus tôt (1, 4, 7, 8 : de 360 à 1 020
 tics), une plus tard (6 : de 3 120 à 4 260), cinq ne changent pas. Les journaux gelés se rejouent au bit près.
 
+**Reprise du 24/12.** Cette mesure ne jouait que le lieu seul. La suite complète, à ec8f694, a trouvé un septième échec, hors de la dette : la campagne 4,
+corps porté depuis Le détour, perdait Premier contact par la fin datée. Cause : la première forme de la règle sautait les murs partout, aux deux bouts
+compris. Le trait qui barre la brèche d'Azur, (80, 55) à (80, 58), va d'un mur de l'anneau à l'autre ; il était permis depuis le J2, et il était refusé
+dix-neuf fois de suite, du tic 1 920 au tic 3 360. La règle devait ajouter des coupes, elle en retirait. Les deux bouts se lisent maintenant comme avant ; seul un mur
+entre eux est sauté, à l'écran comme dans la commande. Essai J2-08 b bis, vu échouer : bout sur un mur, mur au milieu, et 400 traits au hasard dont aucun permis par ses
+bouts n'est refusé par le trait entier. Essai J2-08 b ter : 600 traits entre des murs, jugés de même par l'écran et par la commande. Mutations L4 à L8, toutes prises ; L8 (un mur au milieu, à l'écran)
+survivait sans J2-08 b ter.
+
+Campagnes du Scripté (Éveil, Le détour, Premier contact, La lampe, corps porté) : de 1 à 20, la règle rendue et celle d'avant 157 (g) donnent les vingt mêmes parties, au tic près.
+Premier contact y est gagné 18 fois sur 20. Sur les dix premières, 9 victoires contre 8 pour la version publiée (ce2a877), qui perd la 9 et la 10 par la fin datée.
+Restent la 19 (fin datée) et la 3 : une Morsure coupe le corps en deux, le cœur passe sur le plus gros morceau, à 8 cellules de la brèche, et Azur le dévore au tic 2 542 après
+l'avoir annoncé 6 s. La carte de fin dit alors « Ton organisme n'a plus de cellule » au lieu de dire qui l'a mangé : à corriger avec l'écran de T2a.
+
 ### 7.4 Essais refondus, mutations
 
 - **Refondus, forme d'avant citée dans chacun** : les textes ci-dessus (arrivee-155, ressenti-s1, lentilles-j2, finitions-s1, fin-detour-155, relecture-u1e,
   ui-u1, carnet-acte2, offres-155) ; « la Lame se désarme » devenu « reste armée » (lame-155, controle-j2, J2-56 et J2-60 ii) ; la longueur d'une
   partie du Scripté, gagnée plus tôt (etiquettes-155) ; le modèle des touchers bruités (J1-18), qui suit la règle b. Aucun essai sauté ni ôté.
-- **Mutations** : `tools/sondes/mutations-157.mjs`, 58 mutations. Les 27 des lettres i à m et les quatre du recousage rejouées à 737636a : 29 prises, deux survivaient
+- **Mutations** : `tools/sondes/mutations-157.mjs`, 63 mutations. Les 27 des lettres i à m et les quatre du recousage rejouées à 737636a : 29 prises, deux survivaient
   (la Morsure sans le nom de sa souche, la part touchée sur une structure) ; chacune a maintenant son essai.
-- **Suite** : SUITE_157.
+- **Suite**, au contrôle de GitHub : à ec8f694, 3 055 essais, 7 échecs, les six de la dette et la campagne 4 (reprise ci-dessus). À 498ae2a, la Lame corrigée, 3 056 essais, 7 échecs :
+  les six de la dette et la fumée de `mutations-157.mjs`, dont la liste ne portait pas encore L4 à L8 ; complétée, elle passe. La campagne 4 regagne.
 
 ### 7.5 Ce qui attend T2
 
