@@ -48,13 +48,13 @@
 //    son cœur et mordre ses voisines. Avant, il attendait à la brèche : il gagnait parce qu'elle mourait de faim toute seule.
 // 0 bis (décision 158 e du J3, tâche S1-2a2). au même endroit, son propre cœur : affamé depuis FAIM_COEUR pouls (la faim où il marcherait seul),
 //    il l'envoie (deplacerCoeur, aucun jeton) le long de son corps vers le flocon tenu le plus proche par le corps, d'autant de pas que son
-//    trésor en paie (PRIX_PAS S le pas) : un pas impayé attendrait, et la marche de faim avec lui.
+//    trésor en paie (PRIX_PAS S le pas) : un pas impayé attendrait, et la marche de faim avec lui. Un cœur qui marche déjà seul n'est pas envoyé.
 // Le cœur d'Azur : la trame ne le marque pas avant le champ 51 ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
 import {
   PROPRIO_MUR, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_NX, SA_NY, SA_LARGEUR, SA_LIGNES, ME_ORG, ME_ATTAQUANT, CI_PREMIERE, CI_FIN,
   CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode, BP_SEUL, VI_COEUR,
-  CO_X, CO_Y, CO_TRESOR, CO_FAIM, TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
+  CO_X, CO_Y, CO_TRESOR, CO_FAIM, CO_CIBLE_X, TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN, coeurAzur } from '../vue-ecran.js';
 import { coupeQuiAffame } from './coupe-affame.js';
@@ -224,7 +224,8 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
 // 0 bis. son cœur affamé va, le long du corps, vers le flocon tenu et non vide le plus proche, d'autant de pas que son trésor en paie
 function deplacerSonCoeur(vue, sortie) {
   const C = vue.coeurs, W = vue.W, P = vue.proprio, depart = C[CO_Y] * W + C[CO_X], pas = Math.floor(C[CO_TRESOR] / PRIX_PAS);
-  if (C[CO_X] < 0 || !(C[CO_FAIM] >= FAIM_COEUR) || pas < 1 || P[depart] !== JOUEUR) return;
+  // (sa cible n'est pas vide : il marche déjà, gratuitement, vers l'absorption ; un ordre l'en ramènerait, et le trésor payé ne le nourrirait plus)
+  if (C[CO_X] < 0 || !(C[CO_FAIM] >= FAIM_COEUR) || C[CO_CIBLE_X] >= 0 || pas < 1 || P[depart] !== JOUEUR) return;
   // les milieux des flocons tenus : la cellule de son corps la plus proche de chacun, dans son disque
   const buts = new Set(), G = vue.gisements;
   for (let r = 0; r < GI_LIGNES; r++) {

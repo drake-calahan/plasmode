@@ -13,6 +13,7 @@
 //   DETOUR_MIN fois le passage ; `loin`, plus de RELIER_MAX cellules libres.
 import { PAS, DIAGONALE, LOIN } from './distances.js';
 import { CAUSES_RELIER } from './trame-format.js';
+import { ORGANISMES_MAX } from './monde.js';
 
 /** Le plus long passage, en cellules libres (158 d, mesuré : docs/v2/s1/lot-s1-2a2.md) ; le détour, en part du passage ; le rayon d'un bout. */
 export const RELIER_MAX = 20, DETOUR_MIN = 2, RAYON_BOUT = 3;
@@ -24,6 +25,7 @@ export function installerRelier(monde) {
   T.boutsRelier = [new Int32Array(N), new Int32Array(N)];   // les cellules des deux bouts, et la distance de chacune à la cellule choisie
   T.rangsRelier = [new Int32Array(N), new Int32Array(N)];
   T.tetesRelier = new Int32Array(2);
+  T.posesRelier = new Int32Array(ORGANISMES_MAX + 1);   // les Relier posés de chaque organisme (intention.js, poserTetes)
   T.zeroRelier = new Float64Array(1);   // la distance d'une tête à elle-même (intention.js, poserTetes)
   // (le jeu n'en change jamais ; tools/sondes/relier-s1.mjs y mesure d'autres valeurs)
   T.reglesRelier = { max: RELIER_MAX, detour: DETOUR_MIN };

@@ -213,14 +213,17 @@ function poserAttrait(monde, org) {
  */
 function poserTetes(monde, org, frais) {
   const liste = org.etat.intentions, T = monde.travail, tetes = T.tetesRelier, relatif = serviceRelatif(monde) ? 1 : 0;
+  let poses = 0;
   for (let r = 0; r < liste.length; r++) {
     if (liste[r].type !== TYPE_RELIER) continue;
+    poses++;
     const E = travailEpingles(monde, org.id), dabord = liste[r].n === org.epingleDabord[0] ? 1 : 0;
     noterTetes(monde, org.id, liste[r], tetes);
     if (frais === 1) { noterBonus(E.bonus, org.P, org.etat); noterPortee(E.note, org.P); }
     // (maxBloc sur une seule cellule, à la distance 0 d'une cible dont la plus petite distance vaudrait −portée : la note est la portée)
     for (let k = 0; k < 2; k++) if (tetes[k] >= 0) maxBloc(org.attrait, org.epingleDe, T.zeroRelier, -tetes[k], E.note, 0, 0, E.bonus, dabord, (r + 1) * relatif, tetes[k], tetes[k] + 1);
   }
+  T.posesRelier[org.id] = poses;
 }
 function noterPortee(note, P) { note[0] = P.porteeIntention * PAS; }
 // bonus[0] ← les notes de plus de « d'abord » : la fenêtre de service du tic plus MARGE_DABORD
@@ -814,8 +817,10 @@ export function finirVerrous(monde) {
 export function etapeJetons(monde) {
   finirVerrous(monde);
   suspendreMorsures(monde);
-  const O = monde.organismes;
-  for (let id = 1; id < O.length; id++) poserTetes(monde, O[id], 1);
+  // (le compte de poserTetes, refait à chaque recalcul de l'attrait, donc à chaque épingle posée ou partie : sans Relier, l'étape ne lit aucune
+  // épingle, et la première commande d'une partie, si tard qu'elle vienne, ne la désoptimise pas ; tests/tic.test.mjs)
+  const O = monde.organismes, poses = monde.travail.posesRelier;
+  for (let id = 1; id < O.length; id++) if (poses[id] > 0) poserTetes(monde, O[id], 1);
 }
 // (décision 154 g du J3, corrections de S1-1f) tant qu'une autre épingle porte « d'abord », le compteur d'usure d'une Morsure
 // du joueur attend : `vu` avance d'un tic à chaque tic, et tic − vu, que lisent la fin de pouls et le champ 50, ne bouge pas
