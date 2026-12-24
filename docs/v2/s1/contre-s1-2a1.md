@@ -127,6 +127,10 @@ refusé à accepté ; l'origine de deux bras symétriques passe de (26, 26) à (
 la commande. K12 : les petites scènes ont un bruit nul, une partie a 0,15.
 Attendu : un essai à 60 cellules, un à deux bras égaux (commande et aperçu), un du couloir sous le bruit.
 
+**m5, mineur : trois commits du lot sont « hors tâche » au registre.** `node tools/verif-j3.mjs --taches` à 396eec3 : 3aa0fec, 7973422 et
+396eec3, parce que la ligne de S1-2a1 donne f2e6cf6 pour dernier commit. Les 37 écarts de l'outil existaient avant ma ligne, qui n'en ajoute
+aucun. Attendu : 396eec3 pour dernier commit.
+
 ## 6. Non vérifié
 
 - La Route dans la vraie page (§ 5 du rapport) : aucun geste n'existe encore, et je n'ai pas rejoué la copie de banc de l'auteur.
