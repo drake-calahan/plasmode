@@ -27,6 +27,7 @@ const MUTATIONS = [
   ['A9', 'au bord d\'un flocon, la cellule des règles et non celle qu\'on voit', VI, '=== PROPRIO_LIBRE && dNue <= dElle && (', '=== PROPRIO_LIBRE && (', viser],
   ['A10', 'le ruban d\'une Morsure écrit « Appel »', LE, "lame: TEXTE_COUPE, morsure: 'Morsure' }", 'lame: TEXTE_COUPE }', viser],
   ['A11', 'l\'automate ouvre la feuille ailleurs qu\'où son doigt s\'est relevé', EC, 'fermer(); toucher(b);', 'fermer(); toucher(point(d.x, d.y));', viser],
+  ['A12', 'au front, la feuille de ton corps perd la puce d\'Azur', CT, 'if (!ouvrirSous(sx, sy, w, sel, tout)) toucherSol(', 'if (!ouvrirSous(sx, sy, w, sel)) toucherSol(', viser],
   ['B1', 'le flocon couvert oublié', CT, 'flocon: floconCouvert(vue, w) };', 'flocon: -1 };', viser],
   ['B2', 'la cellule libre la plus loin du centre', VI, 'if (d < dMin) { dMin = d; mieux = { x, y, typeAppel', 'if (d > dMin || mieux === null) { dMin = d; mieux = { x, y, typeAppel', viser],
   ['B3', 'le bouton gris sans sa cause', HU, 'causes.push(texteRefus(COMMANDES.appeler, refusCouvert(vue, feuille.org)));', '', viser],

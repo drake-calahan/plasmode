@@ -645,7 +645,7 @@ export function creerControle({
     if (j2 && appelSurCorps(sel)) { toucherSol(w, camera.echelle); return; }
     // (157 d) sur une part détachée, sans autre forme qu'une de ses structures : l'Appel qui la recoud (l'appui long ouvre la feuille)
     if (sel.gisement < 0 && sel.candidats.every(c => c.genre === 'structure') && (vue.delieN >= 1 && bordARecoudre(vue, sel.cellule) >= 0 || passageVersPart(vue, sel.cellule) !== null) && recoudre(w, camera.echelle)) return;
-    if (!ouvrirSous(sx, sy, w, sel)) toucherSol(w, camera.echelle);
+    if (!ouvrirSous(sx, sy, w, sel, tout)) toucherSol(w, camera.echelle);
   }
   // (décision 154 f) la feuille d'une rivale, d'une de ses structures ou de ses épingles garde l'endroit touché, et la cible
   // qu'aurait eue un Appel touché là (le flocon à l'aimant près, sinon la cellule) : [Appel] l'envoie, offert (hud.js) et joué
@@ -655,8 +655,9 @@ export function creerControle({
     poserSol();
   }
   function poserSol() { if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche; }
-  // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat.
-  function ouvrirSous(sx, sy, w, sel) {
+  // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat. (163 a) `tout` : la
+  // sélection avant sansRivale, dont la rivale à l'aimant garde sa puce sur la feuille de ton corps, plus près du doigt.
+  function ouvrirSous(sx, sy, w, sel, tout = sel) {
     if (loupeOuverte(sel, camera.echelle)) {
       const r = LOUPE_RAYON;
       loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)),
@@ -665,7 +666,7 @@ export function creerControle({
     }
     if (sel.candidats.length > 0) {
       const c = sel.candidats[0];
-      ouvrirFeuille(c, sel.candidats.slice(0, PUCES)); garderSol(w, camera.echelle);
+      ouvrirFeuille(c, [...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q))].slice(0, PUCES)); garderSol(w, camera.echelle);
       dernierToucher = c.genre === 'epingle' ? { numero: c.numero, x: sx, y: sy, t: instant } : null;   // (S1-1d) deux touchers : d'abord
       return true;
     }
