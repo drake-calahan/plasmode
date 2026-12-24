@@ -322,21 +322,39 @@ test('158 d, trame : le champ 50 d\'un Relier — ordre 7, cellules poussées et
   assert.deepEqual(refus(relier(c.x, c.y, c.x, c.y + 27)), [33, v.n]);
 });
 
-test('158 d : l\'état d\'un Relier se garde — instantané, sauvegarde du jeu, journal rejoué et jumelle, chemin entamé, au bit près ; la matière est gardée', () => {
+test('158 d : l\'état d\'un Relier se garde — instantané, sauvegarde du jeu, journal rejoué et jumelle, chemin entamé, au bit près, à chaque tic ; la matière est gardée', () => {
   // (le journal ne porte pas les cellules posées à la main : la partie rejouée part de la même scène)
   const { P, M, org, c } = partieAuDetour(2), m0 = matiere(M, 0); soumettreJoueur(P, c);
   for (let t = 0; t < 600 && !(org.etat.intentions[0]?.chemin?.filter(i => M.proprio[i] === 1).length >= 5); t++) avancerPartie(P, 1);
   assert.equal(org.etat.intentions[0]?.type, RELIER, 'le Relier est en cours');
   const tampon = new ArrayBuffer(tailleEtat(P)); copierEtat(P, tampon); const Q = restaurerPartie(lireLieu('detour'), tampon);
   const N = mondeDe(creerPartie(lireLieu('detour'), { graine: 2 })); restaurer(N, JSON.parse(JSON.stringify(instantane(M)))); assert.equal(empreinteMonde(N), empreinteMonde(M));
-  const J = creerJumelle(P); copierDans(J, P); avancerJumelle(J, 60);
+  const J = creerJumelle(P); copierDans(J, P);
   const R = partieAuDetour(2); soumettreJoueur(R.P, c); avancerPartie(R.P, M.tic - R.M.tic);
+  // (forme d'avant : les empreintes un tic sur cinquante, le seul attrait de la jumelle au tic 60. Un travail mal repris se rattrape au relevé de
+  // la seconde : l'essai passait à côté, docs/v2/s1/contre-s1-2a2.md, D1)
   for (let t = 0; t < 400; t++) {
-    avancerPartie(P, 1); avancerPartie(Q, 1); avancerPartie(R.P, 1); avancer(N);
+    avancerPartie(P, 1); avancerPartie(Q, 1); avancerPartie(R.P, 1); avancer(N); avancerJumelle(J, 1); const e = empreintePartie(P);
+    assert.equal(empreintePartie(Q), e, `sauvegarde, ${t}`); assert.equal(empreinteMonde(N), e, `instantané, ${t}`); assert.equal(empreinteMonde(J.monde), e, `jumelle, ${t}`); assert.equal(empreintePartie(R.P), e, `rejeu, ${t}`);
     if (t === 59) assert.deepEqual(Array.from(J.monde.organismes[1].attrait), Array.from(org.attrait), 'la jumelle');
-    if (t % 50 === 49) { assert.equal(empreintePartie(Q), empreintePartie(P), `sauvegarde, ${t}`); assert.equal(empreintePartie(R.P), empreintePartie(P), `rejeu, ${t}`); assert.equal(empreinteMonde(N), empreinteMonde(M), `instantané, ${t}`); }
   }
   assert.ok(Math.abs(matiere(M, 0) - m0) <= 1e-9 * m0, 'matière'); assert.equal(journal(P).at(-1).commande.x2, c.x2);
+});
+
+test('158 d, contre-épreuve D1 : une partie sauvée ou copiée à n\'importe quel tic de la seconde, pendant un Relier, reste la même — treize reprises et treize copies, une tous les trois tics ; la jumelle avait servi sans Relier', () => {
+  const { P, M, org, c } = partieAuDetour(2), V = partieAuDetour(2).P, J = creerJumelle(P), N = mondeDe(creerPartie(lireLieu('detour'), { graine: 2 })), vide = instantane(mondeDe(V)); soumettreJoueur(P, c); avancerPartie(P, 1);
+  const ecarts = { reprise: [], copie: [] };
+  for (let k = 0; k < 13; k++) {
+    assert.equal(org.etat.intentions[0]?.type, RELIER, `le Relier se pousse, reprise ${k}`);
+    // (d'abord un monde sans Relier, joué une seconde : son travail est celui d'une partie qui n'en a pas)
+    copierDans(J, V); avancerJumelle(J, 10); restaurer(N, vide); for (let t = 0; t < 10; t++) avancer(N);
+    copierDans(J, P); restaurer(N, instantane(M));
+    for (let t = 0; t < 3; t++) {
+      avancerPartie(P, 1); avancer(N); avancerJumelle(J, 1); const e = empreintePartie(P);
+      if (empreinteMonde(N) !== e) ecarts.reprise.push([k, t]); if (empreinteMonde(J.monde) !== e) ecarts.copie.push([k, t]);
+    }
+  }
+  assert.deepEqual(ecarts, { reprise: [], copie: [] });
 });
 
 test('158 d : pendant un Relier seul, rien d\'autre que ses têtes n\'attire, à chaque tic, au début de l\'étape des pointes ; les cellules nées en réponse sont sur le chemin', () => {
@@ -418,4 +436,13 @@ test('158 d, nés des mutations : relierTombe dit sa cause à l\'écran ; l\'aut
   for (let t = 0; t < 20 && e === null; t++) { avancerPartie(P, 1); e = evenements(P).find(x => x.type === 'relierTombe') ?? null; }
   assert.equal(e?.cause, BRAS); const tr = prendreTrame(P), v = creerLecteur().lire(tr.buffer), b = [...Array(F.EV_LIGNES).keys()].find(r => v.evenements[r * F.EV_LARGEUR + F.EV_TYPE] === 65) * F.EV_LARGEUR;
   assert.deepEqual([v.evenements[b + F.EV_A1], v.evenements[b + F.EV_A2]], [e.epingle, BRAS]); rendreTrame(P, tr.buffer);
+});
+
+// ------------------------------------------------------------------------------------------- nés de la contre-épreuve (docs/v2/s1/contre-s1-2a2.md)
+
+test('158 d, contre-épreuve m5 : une Poussée vers un Relier presse les pointes de ses deux bouts — la cible la plus proche se mesure au plus proche des deux (J2, § 3.10.4) ; celles d\'une autre épingle, non', async () => {
+  const { facteurPoussee } = await import('../src/logique/poussee.js'), s = await scene(), m = s.monde;
+  commander(m, relier(40, 20, 40, 35)); commander(m, { type: 'appeler', org: 1, x: 48, y: 41 }); assert.deepEqual(s.org.etat.intentions.map(t => [t.n, t.type]), [[1, RELIER], [2, 2]]);
+  const vers = epingle => { Object.assign(m.etatJ2.poussees[0], { org: 1, coeur: 0, epingle, reste: 10, fin: m.tic + 60 }); return [[40, 20], [40, 35], [47, 41]].map(c => facteurPoussee(m, 1, s.i(...c))); };
+  assert.deepEqual(vers(1), [3, 3, 1], 'le premier bout, le second, l\'Appel'); assert.deepEqual(vers(2), [1, 1, 3]);
 });

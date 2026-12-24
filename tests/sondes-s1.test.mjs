@@ -550,6 +550,15 @@ test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --tenue — une boucle 
   for (const mauvais of [['--variante', '5'], ['--detour', '-1']]) assert.equal(lancer('relier-s1.mjs', '--tenue', ...mauvais).code, 2, mauvais.join(' '));
 });
 
+test('S1-2a2, contre-épreuve m1 : relier-s1.mjs, variantes 2 et 4 — l\'ordre que la sonde reprend à la jonction est un Relier pour le jeu aussi : une cellule du passage qui meurt attire de nouveau dès le tic suivant', async () => {
+  const { garderOrdre } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, oter, coeurEn } = await import('./aides/s1.mjs');
+  const { monde: M, org } = petiteScene({}), ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), i = (x, y) => y * M.L + x, passage = ligne(16, k => [25, 5 + k]);
+  poser(M, org, [...ligne(16, k => [10, 5 + k]), ...ligne(14, k => [11 + k, 5]), ...ligne(14, k => [11 + k, 20]), ...passage]); coeurEn(M, org, 10, 5);
+  garderOrdre(M, org, 1, passage.map(([x, y]) => i(x, y)), 0); assert.deepEqual([org.etat.intentions.length, org.etat.jetons.filter(j => j.etat === 1).length], [1, 1]);
+  oter(M, org, [[25, 12]]); M.etapes.find(e => e.nom === 'jetons').fonction(M);
+  assert.equal(org.attrait[i(25, 12)], org.P.porteeIntention);
+});
+
 test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --utilite — au Détour, le temps où le flocon riche est coupé du cœur après un prélèvement, avec et sans Relier, graines appariées ; le jugement suit la règle écrite : un quart de moins, une dépense qui monte, aucune victoire perdue', async () => {
   const { resumerUtilite, BRAS } = await import('../tools/sondes/relier-s1.mjs');
   assert.deepEqual({ ...BRAS }, { sans: null, regle: 2, demi: 1.5, egal: 1, souple: 0 });
