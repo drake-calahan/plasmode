@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la décision 164, la réunion des deux lots de 163 : le toucher douteux (A), la Morsure hors de portée (B), la
-// faim d'une coupe (C), les trois mots (D) ; docs/v2/s1/lot-164.md. Sur le modèle de mutations-163a.mjs.
+// faim d'une coupe (C), les trois mots (D), et les douze gardes de 163 que contre-163a (n2) a vues sans essai (E) ; docs/v2/s1/lot-164.md. Sur le modèle de mutations-163a.mjs.
 //
 // Usage : node tools/sondes/mutations-164.mjs <copie> [--json] [--seules=A1,C2,…]
 //         node tools/sondes/mutations-164.mjs <dépôt> --verifier [--json]
@@ -13,8 +13,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const CT = 'src/interface/controle.js', VI = 'src/interface/visee.js', HU = 'src/interface/hud.js', J2 = 'src/interface/ecran-j2.js', LE = 'src/interface/lentilles.js', EC = 'src/interface/automates/ecran.js';
 const PM = 'src/interface/portee-morsure.js', RI = 'src/logique/rivales/rivale.js', RE = 'src/logique/regles.js', TR = 'src/logique/trame.js', RS = 'src/interface/ressenti.js';
-const A2 = 'src/interface/textes/acte2.js', PA = 'src/interface/textes/parades.js', A1 = 'src/interface/textes/acte1.js', IN = 'src/logique/intention.js';
-const douteux = ['tests/douteux-164.test.mjs'], portee = ['tests/portee-164.test.mjs'], faim = ['tests/faim-coupee-164.test.mjs'], neuf = ['tests/vivres-coeur-163.test.mjs'], mots = ['tests/mots-164.test.mjs'];
+const A2 = 'src/interface/textes/acte2.js', PA = 'src/interface/textes/parades.js', A1 = 'src/interface/textes/acte1.js', IN = 'src/logique/intention.js', PR = 'src/jeu/principal.js', OF = 'src/interface/offre.js';
+const douteux = ['tests/douteux-164.test.mjs'], portee = ['tests/portee-164.test.mjs'], faim = ['tests/faim-coupee-164.test.mjs'], neuf = ['tests/vivres-coeur-163.test.mjs'], gardes = ['tests/gardes-164.test.mjs'], mots = ['tests/mots-164.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'le toucher douteux pose l\'Appel, comme avant', CT, '    if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;   // (164 a)\n', '', douteux],
@@ -49,6 +49,18 @@ const MUTATIONS = [
   ['D4', 'le combat s\'écrit sur l\'annonce', RS, 'for (const a of annonces) if (coupent(o, a)) return false;', '', mots],
   ['D5', 'l\'annonce cherchée ailleurs qu\'où elle est tracée', 'src/interface/annonces.js', 'o.y = p.y - HAUT_ANNONCE;', 'o.y = p.y + 3 * HAUT_ANNONCE;', mots],
   ['D6', 'elle vient manger, la feuille ne le dit pas', HU, 'faim: vientMangerLa(vue, l, souche)', 'faim: false', mots],
+  ['E1', 'les mots de l\'écran du J2 ne se vident plus d\'une image à l\'autre (Z4)', J2, 'ctx.clearRect(0, 0, L, H); mots.vider();', 'ctx.clearRect(0, 0, L, H);', gardes],
+  ['E2', 'la page ne donne pas les mots de l\'écran du J2 (Z12)', PR, 'controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);', 'controle.etiquettes(s.azur ?? null, s, null);', gardes],
+  ['E3', 'la page ne dit pas la pause aux puces (Z13)', PR, 'emergences.actives(vue, temps, ligne, etat.pause)', 'emergences.actives(vue, temps, ligne)', gardes],
+  ['E4', 'un flocon couvert envoie l\'Appel vers un autre (Z23)', VI, '!== PROPRIO_LIBRE || gisementDe(vue, i) !== r) continue;', '!== PROPRIO_LIBRE || gisementDe(vue, i) < 0) continue;', gardes],
+  ['E5', 'sous la loupe, la visée d\'avant (Z7)', CT, "const r = j2 && (!choisi || choisi.genre === 'rivale') ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;", 'const r = null;', gardes],
+  ['E6', 'pendant la question, le mot d\'autre chose ne répond pas (Z8)', CT, '      if (toucherEtiquette(x, y, w)) return;\n', '', gardes],
+  ['E7', 'un cœur provisoire paie la Poussée (Z10)', OF, ' && (C[c + CO_REPU] & REPU_PROVISOIRE) === 0) coeurs.push(c);', ') coeurs.push(c);', gardes],
+  ['E8', '« couvert par » nomme toujours Azur (Z11)', VI, 'return REFUS_ECRAN.couvert + S[r * SO_LARGEUR + SO_SOUCHE];', 'return REFUS_ECRAN.couvert + 2;', gardes],
+  ['E9', 'un site ne passe plus avant elle (Z16)', VI, "'coeur', 'site', 'organe'", "'coeur', 'organe'", gardes],
+  ['E10', 'la carte d\'un mot ne se dit plus tenue (Z14)', HU, 'm.tenue = m.lecture !== null && e.lecture.tenue !== undefined;', 'm.tenue = false;', gardes],
+  ['E11', 'l\'automate n\'essaie plus [Appel au flocon] (Z15)', EC, "&& !bouton('appel')) bouton('appelFlocon');", ") bouton('appel');", gardes],
+  ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'anneau.r, alerte, true, null, null, p);', 'anneau.r, alerte, true);', gardes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

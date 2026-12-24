@@ -25,11 +25,11 @@ test('fumée : tools/sondes/parades-164.mjs essaie les parades de la première a
   const R = resumer([o]); assert.deepEqual([R.coupe.rien.essais, R.coupe.rien.gain, R.coupe.trancher.essais], [1, 0, 1]);
 });
 
-test('fumée : tools/sondes/mutations-164.mjs porte le toucher douteux (A), la Morsure hors de portée (B), la faim d\'une coupe (C) et les mots (D), trouve chaque motif une fois (--verifier) et refuse le dépôt lui-même', () => {
+test('fumée : tools/sondes/mutations-164.mjs porte le toucher douteux (A), la Morsure hors de portée (B), la faim d\'une coupe (C), les mots (D) et les gardes de 163 (E), trouve chaque motif une fois (--verifier) et refuse le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-164.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('B', 9), ...rangs('C', 9), ...rangs('D', 6)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('B', 9), ...rangs('C', 9), ...rangs('D', 6), ...rangs('E', 12)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-164.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

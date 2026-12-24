@@ -12,7 +12,9 @@
 //                    épingle, plus proche d'une cellule du joueur, ou sur un flocon dont la cellule dessinée sous le doigt est libre
 //   VISER=douteux  : (critère 164-1, décision 164 a) POINTS (200) points tirés, dans les trois scènes, là où un flocon libre et la peau d'Azur sont
 //                    tous deux sous le doigt : un toucher sur chacun, qui ne doit rien poser et ouvrir la feuille qui offre les deux ;
-//                    LUS (4) feuilles par scène sont lues à l'écran, leurs boutons dans l'ordre
+//                    LUS (4) feuilles par scène sont lues à l'écran, leurs boutons dans l'ordre. Un pixel bleu plus loin d'elle que sa
+//                    portée (visee.js, PORTEE_PEAU : 98 sur 100 des pixels bleus) n'est pas à elle, et n'est donc pas douteux : il est
+//                    joué et compté à part (`auDela`)
 //   VISER=captures : ce que le joueur voit, une image par geste, dans CAPTURES : le ruban puis l'aperçu d'une Morsure, la feuille
 //                    d'Azur, un flocon qu'elle couvre, une étiquette touchée, un Appel seul, un trait de Lame parti d'un panneau
 //   SCENES=0,1,2   : les scènes voulues ; CRAN=1 : le palier de zoom de `points` ; CAPTURES=<dossier> : une capture par scène
@@ -22,6 +24,7 @@
 // retenues (le contrôle décide aux événements, pas aux images) : un geste dure 30 ms au lieu de 6 s en rendu logiciel sous charge.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { PORTEE_PEAU } from '../../src/interface/visee.js';
 
 const A = (x, y, typeAppel = 'etendue') => ({ type: 'appeler', x, y, typeAppel }), G = 'gisement', L = epingle => ({ type: 'rappeler', epingle });
 const D = epingle => ({ type: 'prioriser', epingle }), M = (x, y) => ({ type: 'mordre', cible: 2, x, y }), P = epingle => ({ type: 'pousser', epingle });
@@ -198,7 +201,7 @@ export default async function (api) {
     dire({ mode, bons: n, sur: RATES.length }); return;
   }
   if (mode === 'douteux') {
-    const LUS = Number(process.env.LUS || 4), aimant = portrait ? 14 : 3, bilan = { mode, ecran: taille.join('x'), points: 0, appels: 0, feuilles: 0, dabord: 0, lues: 0, autres: {} };
+    const LUS = Number(process.env.LUS || 4), aimant = portrait ? 14 : 3, bilan = { mode, ecran: taille.join('x'), points: 0, appels: 0, feuilles: 0, dabord: 0, lues: 0, autres: {}, auDela: {} };
     for (const s of scenes) {
       const reste = Math.ceil((N - bilan.points) / (scenes.length - scenes.indexOf(s)));
       await poser(s.graine, s.tic); const m = await milieuAzur(), i = SCENES.indexOf(s);
@@ -206,24 +209,25 @@ export default async function (api) {
       const p = await lire(`JSON.stringify(window.__v2.corpsProche(${m}))`); await centrer((m[0] * 2 + p.x) / 3, (m[1] * 2 + p.y) / 3); await api.sleep(5000); await api.eval(OU);
       const R = (await lire(PEAU(SEUIL_BLEU, 1))).R, alea = tirage(164 + i); for (let k = R.length - 1; k > 0; k--) { const j = Math.floor(alea() * (k + 1)); [R[k], R[j]] = [R[j], R[k]]; }
       // les points bleus où elle céderait au flocon (avantElle), tirés par lots de 500 dans la page
-      const pts = []; let vus = 0;
+      const pts = [], loin = [], portee = Math.max(PORTEE_PEAU, aimant / (await cam()).echelle + 0.5); let vus = 0;
       for (; vus < R.length && pts.length < reste; vus += 500) {
         const lot = R.slice(vus, vus + 500).map(q => [q[0], q[1]]), l = await lire(`JSON.stringify(${JSON.stringify(lot)}.map(([x, y]) => window.__ou(x, y)))`);
-        for (let k = 0; k < lot.length && pts.length < reste; k++) if (l[k] && !l[k].etiquette && avantElle(l[k], aimant) === 'flocon') pts.push(lot[k]);
+        for (let k = 0; k < lot.length && pts.length < reste; k++) if (l[k] && !l[k].etiquette && avantElle(l[k], aimant) === 'flocon') (l[k].az <= portee ? pts : loin).push([...lot[k], l[k]]);
       }
-      const b = { points: 0, appels: 0, feuilles: 0, dabord: 0, autres: {} }, lues = [];
+      const b = { points: 0, appels: 0, feuilles: 0, dabord: 0, autres: {}, auDela: {} }, lues = [];
       await tenir(true);
       for (const q of pts) {
         const avant = await etat(); await toucher0(q); const apres = await etat(), fait = effet(avant, apres); b.points++;
         if (apres.n > avant.n || fait === 'appel demandé') b.appels++;
-        if (fait === 'azur') b.feuilles++; else b.autres[fait] = (b.autres[fait] ?? 0) + 1;
+        if (fait === 'azur') b.feuilles++; else { b.autres[fait] = (b.autres[fait] ?? 0) + 1; avance(JSON.stringify([s.nom, fait, q])); }
         if (fait === 'azur' && apres.dabord) b.dabord++;
         await echap();
       }
+      for (const q of loin) { const { fait } = await toucher(q); b.auDela[fait] = (b.auDela[fait] ?? 0) + 1; }
       await tenir(false);
       for (const q of pts.slice(0, LUS)) { await toucher0(q); await api.sleep(3000); lues.push((await lire(`JSON.stringify(${boutons('[data-nom]')})`)).filter(t => /Appel au flocon|Morsure|Trancher|Coupe|Traiter/.test(t))); if (lues.length === 1) await photo(`douteux-${i}-${taille[0]}`); await echap(); }
       dire({ mode, scene: s.nom, ecran: taille.join('x'), bleus: R.length, vus: Math.min(vus, R.length), ...b, lues });
-      for (const k of ['points', 'appels', 'feuilles', 'dabord']) bilan[k] += b[k]; for (const [k, n] of Object.entries(b.autres)) bilan.autres[k] = (bilan.autres[k] ?? 0) + n; bilan.lues += lues.length;
+      for (const k of ['points', 'appels', 'feuilles', 'dabord']) bilan[k] += b[k]; for (const c of ['autres', 'auDela']) for (const [k, n] of Object.entries(b[c])) bilan[c][k] = (bilan[c][k] ?? 0) + n; bilan.lues += lues.length;
     }
     dire(bilan); return;
   }
