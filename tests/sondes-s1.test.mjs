@@ -525,3 +525,70 @@ test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --longueurs — les pas
   assert.equal(lancer('relier-s1.mjs', '--longueurs', '--lieux', 'carmin').code, 2);
   assert.equal(lancer('relier-s1.mjs').code, 2);
 });
+
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --tenue — une boucle est fermée quand ses deux bouts se tiennent par le passage et par le reste du corps ; le résumé rend la part encore fermée, par variante et par seuil du refus « déjà reliés de près »', async () => {
+  const { boucleDe, ancienBras, resumerTenue, VARIANTES, TENUE } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
+  assert.deepEqual([TENUE, VARIANTES.length], [900, 5]);
+  const ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), tronc = ligne(16, k => [10, 5 + k]), bras = y => ligne(15, k => [11 + k, y]), passage = ligne(16, k => [25, 5 + k]);
+  for (const [nom, cellules, attendu] of [['fermée', [...tronc, ...bras(5), ...bras(20), ...passage.slice(1, -1)], { passage: true, corps: true }],
+    ['ouverte par le passage', [...tronc, ...bras(5), ...bras(20), ...passage.slice(1, 6)], { passage: false, corps: true }],
+    ['ouverte par le corps', [...tronc.slice(0, 4), ...tronc.slice(9), ...bras(5), ...bras(20), ...passage.slice(1, -1)], { passage: true, corps: false }]]) {
+    const { monde: M, org } = petiteScene({}), i = (x, y) => y * M.L + x, chemin = passage.map(([x, y]) => i(x, y));
+    poser(M, org, cellules); coeurEn(M, org, 10, 5);
+    assert.deepEqual(boucleDe(M, org, chemin), attendu, nom);
+    const vieux = ancienBras(M, org, chemin);
+    if (attendu.corps) assert.ok(vieux.includes(i(10, 12)) && !vieux.includes(i(25, 12)), 'l\'ancien bras passe par le tronc'); else assert.deepEqual(vieux, []);
+  }
+  const l = (fermee, plus = {}) => ({ tenue: true, lieu: 'detour', variante: 0, issue: 'relie', delai: 40, mesuree: true, fermee, passage: true, apres: fermee, ...(fermee ? {} : { ouverte: 300 }), ...plus });
+  const R = resumerTenue([l(true), l(true), l(true), l(true), l(false), { ...l(false), issue: 'usee', mesuree: undefined }, l(false, { detourMin: 0 })]);
+  const r = R.find(x => x.lieu === 'detour' && x.detourMin === undefined), s = R.find(x => x.lieu === 'detour' && x.detourMin === 0);
+  assert.deepEqual([r.poses, r.jonctions, r.mesurees, r.fermees, r.part, r.vie, r.usees, r.tient], [6, 5, 5, 4, 0.8, TENUE, 1, true]);
+  assert.deepEqual([s.poses, s.fermees, s.part, s.tient], [1, 0, 0, false], 'un autre seuil, une autre ligne');
+  const e = lancer('relier-s1.mjs', '--tenue', '--lieux', 'contact', '--graines', '1-1', '--duree', '1500', '--detour', '0'); assert.equal(e.code, 0, e.erreur);
+  const poses = e.lignes.filter(x => x.tenue); assert.ok(poses.length >= 1 && poses.every(x => x.lieu === 'contact' && x.detourMin === 0 && x.n >= 0 && ['relie', 'usee', 'tombe', 'leve', 'fin'].includes(x.issue)), JSON.stringify(e.lignes));
+  assert.equal(e.lignes.find(x => x.resume && x.lieu === 'tous').poses, poses.length);
+  for (const mauvais of [['--variante', '5'], ['--detour', '-1']]) assert.equal(lancer('relier-s1.mjs', '--tenue', ...mauvais).code, 2, mauvais.join(' '));
+});
+
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --utilite — au Détour, le temps où le flocon riche est coupé du cœur après un prélèvement, avec et sans Relier, graines appariées ; le jugement suit la règle écrite : un quart de moins, une dépense qui monte, aucune victoire perdue', async () => {
+  const { resumerUtilite, BRAS } = await import('../tools/sondes/relier-s1.mjs');
+  assert.deepEqual({ ...BRAS }, { sans: null, regle: 2, demi: 1.5, egal: 1, souple: 0 });
+  const l = (graine, bras, coupe, depense, gagnee = true) => ({ utilite: true, graine, bras, variante: 0, parade: true, gagnee, coupe, depense, poses: bras === 'sans' ? 0 : 1, jonctions: bras === 'sans' ? 0 : 1 });
+  const juger = (coupe, depense, gagnee) => resumerUtilite([1, 2, 3].flatMap(g => [l(g, 'sans', 400, 1000), l(g, 'regle', coupe, depense, gagnee)]))[0];
+  const bon = juger(300, 1010); assert.deepEqual([bon.graines, bon.coupe, bon.baisse, bon.depense, bon.monte, bon.perdues, bon.tient], [3, [400, 300], 0.25, [1000, 1010], 3, [], true]);
+  assert.equal(juger(301, 1010).tient, false, 'moins d\'un quart'); assert.equal(juger(300, 1000).tient, false, 'la dépense ne monte pas');
+  assert.deepEqual([juger(0, 2000, false).tient, juger(0, 2000, false).perdues], [false, [1, 2, 3]], 'une victoire perdue');
+  // (la première annonce du scalpel tombe au tic 1 799 : jusque-là, rien à relier ; à la graine 3, elle vise le bras du flocon riche)
+  const e = lancer('relier-s1.mjs', '--utilite', '--bras', 'sans,souple', '--sans-parade', '--graines', '3-3', '--duree', '2000'); assert.equal(e.code, 0, e.erreur);
+  const [a, b] = e.lignes.filter(x => x.utilite); assert.deepEqual([a.bras, a.poses, b.bras, b.parade], ['sans', 0, 'souple', false]);
+  assert.ok(b.poses >= 1 && a.prelevements.length === 0, JSON.stringify(e.lignes));
+  assert.equal(lancer('relier-s1.mjs', '--utilite', '--bras', 'autre').code, 2);
+});
+
+test('S1-2a2 (décision 158 d) : relier-s1.mjs --longueurs, serre — une coupe ne fait tomber que ses cellules : le passage qui longe le bras de près compte, la cicatrice n\'interdisant que de naître', async () => {
+  const { casDeLInstant, resumerLongueurs, floconsTenus } = await import('../tools/sondes/relier-s1.mjs'), { creerPartie, avancerPartie, mondeDe } = await import('../src/jeu/partie.js'), { lireLieu } = await import('./aides/s1.mjs');
+  const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1];
+  for (let t = 0; t < 60; t++) avancerPartie(P, 1);
+  assert.ok(Array.isArray(casDeLInstant(M, org, true)) && Array.isArray(floconsTenus(M, org)));
+  const r = resumerLongueurs([{ longueurs: true, lieu: 'detour', nature: 'coupe', n: 9, permis: null, serre: { n: 3, permis: 4 } }, { longueurs: true, lieu: 'detour', nature: 'coupe', n: 9, permis: null, serre: { n: 3, permis: null } }])[0];
+  assert.deepEqual(r.serre, { cas: 2, mediane: 3, permis: 1, ouverts: 0.5 });
+  const e = lancer('relier-s1.mjs', '--longueurs', '--lieux', 'detour', '--graines', '1-1', '--duree', '1900'); assert.equal(e.code, 0, e.erreur);
+  const S = e.lignes.filter(x => x.serre && !x.resume); assert.ok(S.length >= 1 && S.every(x => x.serre.n <= x.n), JSON.stringify(e.lignes));
+});
+
+test('S1-2a2 (décisions 158 e et 159 c) : fumée de coeur-presse-s1.mjs — un cœur pressé par Azur, laissé, déplacé au prix de la règle, déplacé sans compter : part des sièges levés en 6 s ; la fuite s\'éloigne d\'Azur sans dépasser les pas payés', async () => {
+  const { fuite, resumer, DELAI } = await import('../tools/sondes/coeur-presse-s1.mjs'), { creerPartie, avancerPartie, mondeDe, soumettreJoueur } = await import('../src/jeu/partie.js'), { lireLieu } = await import('./aides/s1.mjs');
+  assert.equal(DELAI, 60);
+  const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), c = M.organismes[1].etat.coeurs[0].cellule;
+  soumettreJoueur(P, { type: 'appeler', x: 43, y: 56, typeAppel: 'etendue' });
+  for (let t = 0; t < 120; t++) avancerPartie(P, 1);
+  const loin = (x, y) => { let m = Infinity; const o = M.organismes[2]; for (let a = 0; a < o.n; a++) m = Math.min(m, Math.hypot(x - o.liste[a] % M.L, y - Math.floor(o.liste[a] / M.L))); return m; };
+  const f = fuite(M, 0, 2); assert.ok(f !== null && f.pas >= 1 && f.pas <= 2 && loin(f.x, f.y) > loin(c % M.L, Math.floor(c / M.L)), JSON.stringify(f));
+  assert.equal(fuite(M, 0, 0), null, 'rien de payé : aucun pas');
+  const l = (copie, degage, pas, perdu = null) => ({ joueur: 'assaut', graine: 1, moment: 'siege', copie, pas, degage, perdu });
+  const r = resumer([l('rien', false, 0, 61), l('deplacer', false, 0, 61), l('riche', true, 5), l('rien', true, 0), l('deplacer', true, 2), l('riche', true, 6)]);
+  assert.deepEqual(r.map(x => [x.copie, x.instants, x.payables, x.degages, x.part, x.perdus]), [['rien', 2, 0, 1, 0.5, 1], ['deplacer', 2, 1, 1, 0.5, 1], ['riche', 2, 2, 2, 1, 0]]);
+  const e = lancer('coeur-presse-s1.mjs', '--graines', '1-1', '--joueurs', 'assaut', '--expose', '--duree', '1300'); assert.equal(e.code, 0, e.erreur);
+  const L = e.lignes.filter(x => !x.resume); assert.ok(L.length >= 3 && L.length % 3 === 0 && L.every(x => x.expose === true && ['siege', 'annonce'].includes(x.moment) && typeof x.degage === 'boolean'), JSON.stringify(e.lignes));
+  assert.equal(lancer('coeur-presse-s1.mjs', '--joueurs', 'autre').code, 2);
+});
