@@ -14,7 +14,7 @@
 //                    d'Azur, un flocon qu'elle couvre, une étiquette touchée, un Appel seul, un trait de Lame parti d'un panneau
 //   SCENES=0,1,2   : les scènes voulues ; CRAN=1 : le palier de zoom de `points` ; CAPTURES=<dossier> : une capture par scène
 // Le code mesuré est celui du dossier d'où vient conteneur.mjs : le lancer par une copie d'avant donne le nombre d'avant.
-// Les parties sont celles du joueur neuf (docs/v2/s1/neuf-s1-1d.md), rejouées de ses ordres : la sonde joue la logique dans la page
+// Les parties sont celles du joueur neuf (docs/v2/s1/neuf-s1-1-d.md), rejouées de ses ordres : la sonde joue la logique dans la page
 // jusqu'au tic voulu, l'enregistre comme le jeu (enregistrement.js) et recharge la page dessus. Pendant les gestes, les images sont
 // retenues (le contrôle décide aux événements, pas aux images) : un geste dure 30 ms au lieu de 6 s en rendu logiciel sous charge.
 import { mkdirSync, writeFileSync } from 'node:fs';
