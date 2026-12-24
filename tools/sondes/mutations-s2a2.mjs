@@ -11,6 +11,8 @@
 //   son texte d'avant. Rend, par mutation, le nombre d'essais et d'échecs, et `prise` (au moins un essai nommé en échec, juger-
 //   mutation.mjs). --verifier : sans rien changer, compte chaque motif dans son fichier (1 attendu) et dit si le texte
 //   muté se lit ; code 1 si un motif manque ou se répète. Code 1 aussi si une mutation survit.
+// La tâche S1-2a3 (décision 164 f) a changé la jonction, le refus de près et la sonde : P4, S1, S2, S6, S7, S9, S11, A2, X11, X12 et M1 visent les
+// lignes neuves de la même règle ; les mutations de ce qui est neuf sont dans mutations-s2a3.mjs.
 import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -42,7 +44,7 @@ const MUTATIONS = [
   ['P1', 'la borne de 20 cellules à 21', RE, 'n > T.reglesRelier.max ? C.loin', 'n > T.reglesRelier.max + 1 ? C.loin', vite],
   ['P2', 'la borne de 20 cellules à 19', RE, 'n > T.reglesRelier.max ? C.loin', 'n >= T.reglesRelier.max ? C.loin', vite],
   ['P3', 'deux bras déjà reliés de près acceptés', RE, 'if (detour > 0) { T.cibles[0] = depart;', 'if (false) { T.cibles[0] = depart;', vite],
-  ['P4', 'le détour jugé à une fois et demie', RE, 'export const RELIER_MAX = 20, DETOUR_MIN = 2, RAYON_BOUT = 3;', 'export const RELIER_MAX = 20, DETOUR_MIN = 1.5, RAYON_BOUT = 3;', vite],
+  ['P4', 'le détour jugé à une fois et demie', RE, 'export const RELIER_MAX = 20, DETOUR_MIN = 1, RAYON_BOUT = 3;', 'export const RELIER_MAX = 20, DETOUR_MIN = 1.5, RAYON_BOUT = 3;', vite],
   ['P5', 'un passage trop long dit « de près » même quand il ne l\'est pas', RE, 'return { cause: C.pres, n, chemin };', 'return { cause: C.loin, n, chemin };', vite],
   ['P6', 'deux parts détachées acceptées', RE, 'return tDelie[a] >= 0 && tDelie[b] >= 0 ? { cause: CAUSES_RELIER.detache, n: 0, chemin: null } : v;', 'return v;', vite],
   ['P7', 'une seule part détachée refusée', RE, 'return tDelie[a] >= 0 && tDelie[b] >= 0 ?', 'return tDelie[a] >= 0 || tDelie[b] >= 0 ?', vite],
@@ -61,17 +63,17 @@ const MUTATIONS = [
   ['T6', 'le Relier attire aussi par un champ, comme un Appel', IN, 'return t.type !== TYPE_RELIER && attire(monde, t);', 'return attire(monde, t);', vite],
   ['T7', 'le compte des Relier posés jamais noté : leurs têtes ne se refont plus à chaque tic', IN, 'T.posesRelier[org.id] = poses;', '', vite],
   // le suivi : la jonction, le chemin refait, l'ordre tombé, l'usure
-  ['S1', 'la jonction jamais vue', RE, 'siennes === n ? JOINT : OUVERT', 'OUVERT', vite],
-  ['S2', 'la jonction dite à une cellule près', RE, 'siennes === n ? JOINT : OUVERT', 'siennes >= n - 1 ? JOINT : OUVERT', vite],
+  ['S1', 'la jonction jamais vue', RE, 'if (siennes === n) return JOINT;', '', vite],
+  ['S2', 'la jonction dite à une cellule près', RE, 'if (siennes === n) return JOINT;', 'if (siennes >= n - 1) return JOINT;', vite],
   ['S3', 'un chemin pris par un autre jamais refait', RE, 'if ((p !== 0 && p !== id) || (k > 0 &&', 'if ((k > 0 &&', vite],
   ['S4', 'le chemin refait repart des deux bouts, non de ce qui est poussé', RE, 'if (proprio[c[0]] === id) while (a + 1 < n && proprio[c[a + 1]] === id && pasOuvert(monde, id, c[a], c[a + 1])) a++;', '', vite],
   ['S5', 'un bout mort fait tomber l\'ordre', RE, 'const A = proprio[c[0]] === id ? c[a] : presDe(monde, org, c[0], c),', 'const A = proprio[c[0]] === id ? c[a] : -1,', vite],
-  ['S6', 'l\'ordre tombé garde son jeton', IN, "retirerEpingle(org, a);\n  org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;\n  const e = {", 'retirerEpingle(org, a);\n  const e = {', vite],
-  ['S7', 'un passage refait trop long tenu quand même', IN, 'if (v !== null && v.cause === 0) {', 'if (v !== null && (v.cause === 0 || v.cause === 3)) {', vite],
+  ['S6', 'l\'ordre tombé garde son jeton', IN, "    org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;\n    publier(monde, 'relierTombe'", "    publier(monde, 'relierTombe'", vite],
+  ['S7', 'un passage refait trop long tenu quand même', IN, 'if (v !== null && v.cause !== 0) {', 'if (v !== null && v.cause !== 0 && v.cause !== 3) {', vite],
   ['S8', 'une cellule poussée ne fait pas repartir l\'usure', IN, 'org.meilleuresTenues[r] = mieux ? fait : p; org.sansProgres[r] = mieux ? 0 : org.sansProgres[r] + pas;', 'org.meilleuresTenues[r] = mieux ? fait : p; org.sansProgres[r] = org.sansProgres[r] + pas;', vite],
-  ['S9', 'un Relier ne s\'use jamais', IN, 'pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10);\n    else if', '0);\n    else if', vite],
+  ['S9', 'un Relier ne s\'use jamais', IN, 'pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10); }\n    else if', '0); }\n    else if', vite],
   ['S10', 'le chemin refait ne fait pas repartir l\'usure', IN, 'org.meilleuresTenues[a] = -1; return 1; }', 'return 1; }', vite],
-  ['S11', 'relie sans le nombre de cellules', IN, "publier(monde, 'relie', { ...e, cellules: c.length - 2 });", "publier(monde, 'relie', { ...e, cellules: c.length });", vite],
+  ['S11', 'relie sans le nombre de cellules', IN, 'milieu: c[c.length >> 1], cellules: c.length - 2, tenu: 1 });', 'milieu: c[c.length >> 1], cellules: c.length, tenu: 1 });', vite],
   // l'ouverture dans les lieux
   ['O1', 'la notion relier non vérifiée contre les ordres du lieu', CH, "for (const n of ['tenir', 'route', 'relier'])", "for (const n of ['tenir', 'route'])", relier],
   ['O2', 'l\'ordre relier accepté sans sa notion', CO, '(pose && !notionOuverte(monde, ordre))', "(ordre === 'route' && !notionOuverte(monde, ordre))", relier],
@@ -85,7 +87,7 @@ const MUTATIONS = [
   ['C6', 'relierTombe sans sa cause', TR, "ranger(E, T, e.epingle | 0, e.cause | 0, e.milieu | 0); break;", "ranger(E, T, e.epingle | 0, 0, e.milieu | 0); break;", vite],
   // l'aperçu de l'écran
   ['A1', 'l\'aperçu accepte 21 cellules', AP, 'n > RELIER_MAX ? C.loin : 0', 'n > RELIER_MAX + 1 ? C.loin : 0', apercu],
-  ['A2', 'l\'aperçu ne dit pas « de près »', AP, 'champ(vue, corps, [depart])[fin] < DETOUR_MIN * de[fin] ? C.pres :', '', apercu],
+  ['A2', 'l\'aperçu ne dit pas « de près »', AP, 'champ(vue, corps, [depart])[fin] <= DETOUR_MIN * de[fin] ? C.pres :', '', apercu],
   ['A3', 'l\'aperçu coupe les coins', AP, 'return d >= 4 && (ferme(proprio, i + PAS_X[d]) || ferme(proprio, i + W * PAS_Y[d])) ? -1 : ny * W + nx;', 'return ny * W + nx;', apercu],
   ['A4', 'à égalité, l\'aperçu prend un autre chemin', AP, '=== de[i] && (s < 0 || j < s)) s = j;', '=== de[i] && (s < 0 || j > s)) s = j;', apercu],
   ['A5', 'l\'aperçu ne connaît pas les parts détachées', AP, 'if (!relie.has(ca) && !relie.has(cb)) return dire(C.detache);', '', apercu],
@@ -99,10 +101,11 @@ const MUTATIONS = [
   ['E5', 'le compte refait vaut toujours zéro', IN, 'n += liste[r].type === TYPE_RELIER ? 1 : 0;', 'n += 0;', reprise],
   ['X6', '« détachées » dit avant « pas deux bras »', RE, 'if (v === null || v.cause === CAUSES_RELIER.bras) return', 'if (v === null || (v.cause === CAUSES_RELIER.bras && !(tDelie[a] >= 0 && tDelie[b] >= 0))) return', vite],
   ['X6b', 'l\'aperçu dit « détachées » avant « pas deux bras »', AP, 'if (A.de[cb] <= A.rayon + B.rayon) return dire(C.bras);', 'if (A.de[cb] <= A.rayon + B.rayon && (new Set(corpsRelie(vue)).has(ca) || new Set(corpsRelie(vue)).has(cb))) return dire(C.bras);', ['--test-name-pattern=X6', 'tests/relier-s1.test.mjs']],
-  ['X11', 'une boucle fermée par le corps dite tombée', RE, 'return { ...v, joint: v.cause === CAUSES_RELIER.bras && proprio[c[0]] === id && proprio[c[n - 1]] === id };', 'return { ...v, joint: false };', vite],
-  ['X12', 'une boucle dite fermée quand un bout est mort', RE, 'joint: v.cause === CAUSES_RELIER.bras && proprio[c[0]] === id && proprio[c[n - 1]] === id };', 'joint: v.cause === CAUSES_RELIER.bras };', vite],
+  ['X11', 'une boucle fermée par le corps dite tombée', RE, 'if (v.cause !== CAUSES_RELIER.bras || proprio[c[0]] !== id || proprio[c[n - 1]] !== id) return', 'if (true) return', vite],
+  ['X12', 'une boucle dite fermée quand un bout est mort', RE, 'if (v.cause !== CAUSES_RELIER.bras || proprio[c[0]] !== id || proprio[c[n - 1]] !== id) return', 'if (v.cause !== CAUSES_RELIER.bras) return', vite],
   ['X13', 'un bout mort repris sur sa propre pousse', RE, ' && !chemin.includes(i)) { m = i; r = d; }', ') { m = i; r = d; }', vite],
-  ['M1', 'l\'ordre repris par la sonde (variantes 2 et 4) inconnu du compte', SO, '  compterRelier(M);\n', '', sonde],
+  // (avant 164 f, M1 ôtait le compte refait quand la sonde reprenait l'ordre à la jonction ; la règle le garde, et c'est la règle nue de la sonde qui le rend)
+  ['M1', 'l\'ordre rendu par la sonde (variantes 0, 1 et 3) garde son jeton verrouillé', SO, ' j.etat = LIBRE; j.fin = -1;', '', sonde],
   ['M5', 'une Poussée vers un Relier ne presse que son premier bout', PU, 'if (d2 < d) d = d2;', '', vite],
   // Déplacer le cœur à l'acte I
   ['D1', 'Déplacer le cœur ouvert dans tout monde de l\'acte I', CO, "|| (notion === 'deplacerCoeur' && monde.notions !== null)", "|| notion === 'deplacerCoeur'", coeur],

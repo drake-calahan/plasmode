@@ -43,7 +43,7 @@ const MUTATIONS = [
   ['F1', 'pas restants jamais lus à la fin du fantôme', 'src/jeu/fantome.js',
     '  resteActe(m, F);\n', '', ['tests/fantome-acte2.test.mjs']],
   ['F2', 'coût sans le prix du pas', 'src/jeu/fantome.js',
-    'a[6] = 1000 * PRIX_PAS_COEUR * F.actePas;', 'a[6] = 1000 * F.actePas;', ['tests/fantome-acte2.test.mjs']],
+    'a[6] = 1000 * F.actePrix * F.actePas;', 'a[6] = 1000 * F.actePas;', ['tests/fantome-acte2.test.mjs']],
   // (contre-i2.md, m2 et m3)
   ['F3', 'champ 45 : x d\'un refus prévu à −1 pendant le calcul', 'src/jeu/fantome.js',
     'a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;', 'a[3] = F.fini ? F.acteReste : -1;', ['tests/fantome-acte2.test.mjs']],
