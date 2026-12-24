@@ -9,7 +9,7 @@ import { creerLecteur, OR_LARGEUR } from '../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import * as T from '../src/interface/textes/ressenti.js';
 import * as A1 from '../src/interface/textes/acte1.js';
-import { feuilleDe } from '../src/interface/hud.js';
+import { feuilleDe, disposition } from '../src/interface/hud.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerControle } from '../src/interface/controle.js';
 import { scene, couchesJ2 } from '../src/interface/lentilles.js';
@@ -40,6 +40,10 @@ test('157 (k), N14 : « 2 cellules sur 8 », « Morsure d\'Azur dans 5 s », et 
   assert.doesNotMatch(T.ligneTrou(8), /\d/, 'le carnet reste 12 s, le trou se comble pendant ce temps');
   const G = F.GENRES_INTENTION;
   assert.equal(A1.epingleDans(G.morsure, 2, 50), 'Morsure d\'Azur dans 5 s');
+  // à la toile, le nom de celle qui mord : la souche de l'organisme, pas Azur par défaut
+  const d = disposition(823, 707, { j2: true }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, 823, 707, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 20 });
+  const mord = souche => couchesJ2(lire({ j2: { souches: [[1, 1, 60, 0, 0, 0, 1, CORPS.length, 0, 0], [2, souche, 54, 0, 0, 0, 1, AZUR.length, 5000, 2000]], intentionsAutres: [[2, G.morsure, 66, 52, 1, 350]] } }), { lentille: 0 }, c, { solidite: 1 }).epinglesRivales.map(e => e.texte);
+  assert.deepEqual([mord(2), mord(3)], [['Morsure d\'Azur dans 5 s'], ['Morsure de Carmin dans 5 s']]);
   assert.equal(A1.epingleDans(G.coupeEtrangere, 2, 41), 'Coupe d\'Azur dans 5 s');
   for (const t of [T.serviceTenues(2, 8), T.ligneTrou(8), A1.epingleDans(G.morsure, 2, 50)]) conforme(t, t);
 });

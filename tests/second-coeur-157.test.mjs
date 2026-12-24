@@ -82,6 +82,7 @@ test('157 (m), N7 : toucher la part du second cœur, ou y tirer un Appel, le pos
   const g = passageVersPart(lire(), 52 * L + 72); assert.ok((g.x === 65 || g.x === 66) && g.y === 52 && g.n === 6, JSON.stringify(g));
   const cible = { ...MILIEU, x: g.x };
   let b = banc(); b.toucher([72.5, 52.5]); assert.deepEqual(b.soumis, [cible]);
+  b = banc({ structures: [{ numero: 7, t: 'tronc', cellules: PART }], delie: { n: 0, x: 0 } }); b.toucher([72.5, 52.5]); assert.deepEqual([b.soumis, b.ctl.etat().feuille], [[cible], null], 'même sur une structure de la part');
   b = banc(); b.tirer([60.5, 52.5], [72.5, 52.5]); assert.deepEqual(b.soumis, [cible]);
   b = banc({ epingles: [{ numero: 4, x: cible.x, y: 52, t0: 200 }] }); const e = b.toucher([72.5, 52.5]);
   assert.deepEqual([b.soumis, e.feuille?.genre, e.feuille?.numero], [[], 'epingle', 4]);

@@ -233,7 +233,8 @@ tics), une plus tard (6 : de 3 120 à 4 260), cinq ne changent pas. Les journaux
 - **Refondus, forme d'avant citée dans chacun** : les textes ci-dessus (arrivee-155, ressenti-s1, lentilles-j2, finitions-s1, fin-detour-155, relecture-u1e,
   ui-u1, carnet-acte2, offres-155) ; « la Lame se désarme » devenu « reste armée » (lame-155, controle-j2, J2-56 et J2-60 ii) ; la longueur d'une
   partie du Scripté, gagnée plus tôt (etiquettes-155) ; le modèle des touchers bruités (J1-18), qui suit la règle b. Aucun essai sauté ni ôté.
-- **Mutations** : `tools/sondes/mutations-157.mjs`, MUTATIONS_157.
+- **Mutations** : `tools/sondes/mutations-157.mjs`, 58 mutations. Les 27 des lettres i à m et les quatre du recousage rejouées à 737636a : 29 prises, deux survivaient
+  (la Morsure sans le nom de sa souche, la part touchée sur une structure) ; chacune a maintenant son essai.
 - **Suite** : SUITE_157.
 
 ### 7.5 Ce qui attend T2
