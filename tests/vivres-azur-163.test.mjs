@@ -4,7 +4,7 @@
 // barre de l'objectif retombe : vide au plus haut vu, elle se remplit quand ses vivres baissent (80 %), le dernier cinquième compte les 6 s.
 // Mutations qui doivent faire échouer un essai (tools/sondes/mutations-163b.mjs) : la barre qui ne montre que le compte ; le plus haut oublié
 // d'une trame à l'autre ; le flocon de plus dit du premier repas, d'un flocon perdu puis repris (au carnet), d'un autre cœur, ou plus de 6 s ;
-// le flocon de plus dit d'un cœur assiégé ; la couleur d'alerte tue ; la page qui ne passe pas son suivi au panneau.
+// le flocon de plus dit d'un cœur pressé ; la couleur d'alerte tue ; la page qui ne passe pas son suivi au panneau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

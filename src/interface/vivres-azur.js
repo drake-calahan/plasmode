@@ -4,7 +4,7 @@
 // Le quatrième joueur neuf (docs/v2/s1/neuf-s1-1-d.md) a vu « encore 235 S » devenir « encore 835 S » sans un mot, sous une barre vide :
 // rien ne disait qu'attendre venait d'échouer. La page retient, d'une trame à l'autre, le plus haut des vivres de son cœur et ses
 // flocons ; le panneau se calcule de ce suivi et de la trame, à chaque image, et ne retient rien lui-même.
-import { VI_RESTE, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE } from './lecteur-trame.js';
+import { VI_RESTE, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS } from './lecteur-trame.js';
 import { FLOCON_DE_PLUS } from './textes/acte1.js';
 
 /** Combien de tics un flocon de plus reste dit (6 s, la durée d'une ligne du carnet). */
@@ -47,13 +47,13 @@ export function barreVivres(haut, reste, compte, pas) {
   return haut > 0 ? Math.round(PART_VIVRES * Math.max(0, Math.min(1, 1 - reste / haut))) | 0 : 0;
 }
 
-/** Écrit dans le panneau `p` de Premier contact la barre et, 6 s, le flocon de plus (`alerte`) ; le siège et le cœur pressé se disent d'abord. */
+/** Écrit dans le panneau `p` de Premier contact la barre et, 6 s, le flocon de plus (`alerte`) ; le cœur pressé se dit d'abord (un cœur assiégé n'a plus de flocon). */
 export function vivresAuPanneau(vue, s, p) {
   const M = vue.vivres, V = vue.voies;
   p.alerte = false;
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return;
   const compte = V[VO_PRESSION] | 0;
   p.progres = barreVivres(s.haut, M[VI_RESTE], compte, V[VO_PAS] | 0);
-  if (compte > 0 || (V[VO_SIEGE] & VO_ASSIEGEE) !== 0 || !vientDeTrouver(s, vue.tic)) return;
+  if (compte > 0 || !vientDeTrouver(s, vue.tic)) return;
   p.condition = FLOCON_DE_PLUS(M[VI_RESTE] | 0); p.alerte = true;
 }
