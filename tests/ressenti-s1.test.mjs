@@ -495,7 +495,10 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   // ôte la pression au premier pas, la Morsure à aucun ; forme d'avant : « 'Dégage-le : Poussée vers lui, Morsure sur elle.' », et
   // « 'Tiens-le ou éloigne-le.' » là où le cœur se déplace)
   assert.deepEqual([m.genre, m.titre, m.ligne], ['sort', 'Carmin va dévorer ton cœur dans 0:06', 'Dégage-le : tranche à la Lame ce qui le presse.']);
-  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Tranche ce qui le presse, ou éloigne-le.');
+  // (refondu par la tâche S1-2a2, décisions 158 e et 159 c : forme d'avant, là où Tenir et Déplacer le cœur sont ouverts, « 'Tranche ce qui
+  // le presse, ou éloigne-le.' ». Mesuré, docs/v2/s1/releves/s2a2-coeur-presse.jsonl : le trésor d'un cœur pressé ne paie pas un seul pas
+  // 61 fois sur 86, et la ligne ne promet que ce que la règle fait)
+  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Dégage-le : tranche à la Lame ce qui le presse.');
   assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
   assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40])?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
   assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');
