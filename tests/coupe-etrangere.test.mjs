@@ -49,9 +49,11 @@ test('J2-08 a : coupe sur le cœur, la tienne ou une étrangère — refus parti
 
 // (décision 157 g du J3, second joueur neuf de S1-1 : quinze traits de Lame à Premier contact, trois acceptés) le trait entier compte,
 // pas ses seuls bouts : « trace près de ton corps » veut dire que la Lame passe près de toi. Un trait parti de ton corps coupait
-// déjà n'importe où : la portée ne grandit pas, elle se comprend. Forme d'avant : un bout du segment.
+// déjà n'importe où : la portée ne grandit pas, elle se comprend. Forme d'avant : un bout du segment ; elle reste celle d'un lieu
+// d'avant la pousse choisie (les journaux gelés s'y rejouent au bit près) et des rivales.
 test('J2-08 b : acceptation — le trait passe à ≤ 2 cellules de ton corps, ou dans ton territoire, ou dans ton couloir de Morsure ; sinon « hors territoire », état intact', () => {
   const seg = { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 };
+  const choisie = s => { s.monde.etatJ2.lieu.pousseChoisie = 1; return s; };
   // trop loin : le joueur est en x ≤ 7
   const loin = scene(), avant = etat(loin.monde);
   couper(loin.monde, seg);
@@ -69,25 +71,28 @@ test('J2-08 b : acceptation — le trait passe à ≤ 2 cellules de ton corps, o
   // le milieu du trait : ta cellule à 2 cases de lui, ses deux bouts à 6 cellules et plus de toi (ses cases : la colonne 19)
   const long = { org: 1, x0: 18.5, y0: 5, x1: 18.5, y1: 25, cible: 2 };
   for (const [x, y, code] of [[17, 11, []], [16, 11, [11]], [21, 19, []], [22, 19, [11]]]) {
-    const m = scene({ xa: 17, xb: 25, joueur: [[5, 15], [x, y]] });
+    const m = choisie(scene({ xa: 17, xb: 25, joueur: [[5, 15], [x, y]] }));
     couper(m.monde, long);
     assert.deepEqual(refus(m.monde), code, `ta cellule en (${x}, ${y}), le trait sur la colonne 19`);
     assert.equal(m.monde.proprio[m.ix(18, 15)], code.length === 0 ? 0 : 2);
+    const gele = scene({ xa: 17, xb: 25, joueur: [[5, 15], [x, y]] });
+    couper(gele.monde, long);
+    assert.deepEqual(refus(gele.monde), [11], 'un lieu d\'avant la pousse choisie : ses deux bouts seulement');
   }
   // un mur entre le milieu du trait et toi : la mesure le contourne, comme au bout
-  const mur = scene({ xa: 17, xb: 25, joueur: [[5, 15], [17, 11]] });
+  const mur = choisie(scene({ xa: 17, xb: 25, joueur: [[5, 15], [17, 11]] }));
   for (let y = 8; y <= 13; y++) mur.monde.mur[mur.ix(18, y)] = 1;
   couper(mur.monde, long);
   assert.deepEqual(refus(mur.monde), [11], 'derrière un mur : refus');
   // dans ton territoire : un bout, ou le milieu
   for (const y of [12, 14]) {
-    const ter = scene(); ter.monde.territoire[ter.ix(19, y)] = 1;
+    const ter = choisie(scene()); ter.monde.territoire[ter.ix(19, y)] = 1;
     couper(ter.monde, seg);
     assert.deepEqual(refus(ter.monde), [], `case (19, ${y}) dans le territoire du joueur : acceptée`);
   }
   // dans ton couloir de Morsure (bit de la souche visée) : un bout, ou le milieu
   for (const y of [17, 14]) {
-    const cou = scene(); cou.a.couloir[cou.ix(19, y)] = 1 << 2;
+    const cou = choisie(scene()); cou.a.couloir[cou.ix(19, y)] = 1 << 2;
     couper(cou.monde, seg);
     assert.deepEqual(refus(cou.monde), [], `case (19, ${y}) dans un couloir de Morsure du joueur : acceptée`);
   }

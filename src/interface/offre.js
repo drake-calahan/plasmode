@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (le couloir d'une Morsure, deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  BP_SEUL, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
@@ -111,21 +111,23 @@ function morsurePosee(vue) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPE_MORSURE) return true;
   return false;
 }
-// les cases du trait, d'un bout à l'autre, par demi-pas, comme la commande les lit (coupe.js, acceptee)
+// les cases du trait, d'un bout à l'autre, par demi-pas, comme la commande les lit (coupe.js, acceptee) ; ses deux bouts dans un
+// lieu d'avant la pousse choisie (champ 49, BP_SEUL à 0)
 function traitChezToi(vue, c) {
   const n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(c.x1 - c.x0), Math.abs(c.y1 - c.y0))));
-  for (let s = 0; s <= n; s++) if (pointChezToi(vue, c.x0 + (c.x1 - c.x0) * s / n, c.y0 + (c.y1 - c.y0) * s / n)) return true;
+  const tout = vue.budget !== undefined && vue.budget[BP_SEUL] > 0, pas = tout ? 1 : n;
+  for (let s = 0; s <= n; s += pas) if (pointChezToi(vue, c.x0 + (c.x1 - c.x0) * s / n, c.y0 + (c.y1 - c.y0) * s / n, tout)) return true;
   return false;
 }
 // le point (x, y) est dans le territoire du joueur, ou à 2 cellules d'une des siennes (COUPE.acceptation, 10), comme la commande la mesure (coupe.js,
 // chercherBorne : 5 par pas droit, 7 en diagonale) : les murs et les cellules d'une autre bloquent, et leur coin ferme la diagonale.
 // Forme d'avant : à vol d'oiseau, un bout derrière le mur de la brèche passait, et la commande le refusait. À 2 cellules, seuls un
 // pas droit, une diagonale ou deux pas droits tiennent dans la portée.
-function pointChezToi(vue, x, y) {
+function pointChezToi(vue, x, y, tout) {
   const cx = Math.round(x), cy = Math.round(y), W = vue.W;
   if (!(cx >= 0 && cy >= 0 && cx < W && cy < vue.H)) return false;
   if (vue.territoire[cy * W + cx] === JOUEUR || vue.proprio[cy * W + cx] === JOUEUR) return true;
-  if (vue.proprio[cy * W + cx] === PROPRIO_MUR) return false;
+  if (tout && vue.proprio[cy * W + cx] === PROPRIO_MUR) return false;
   const en = (i, j) => (i >= 0 && j >= 0 && i < W && j < vue.H ? vue.proprio[j * W + i] : PROPRIO_MUR);
   const passe = q => q === PROPRIO_LIBRE || q === JOUEUR;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {

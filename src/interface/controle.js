@@ -52,6 +52,7 @@ import { JAMAIS, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee
 import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
+  JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
@@ -66,6 +67,8 @@ export const DUREE_REFUS = 90;
 export const FENETRE_REFUS = 12;
 /** (Contre-s1-1d.md, m4) Combien de tics une Morsure due attend son jeton (verrouillé un pouls), au plus. */
 export const ATTENTE_MORSURE = 120;
+/** (décision 157 h) Les tics qu'un Appel noté attend son jeton : un verrou dure 60 tics. */
+const ATTENTE_JETON = 90;
 /** (Sprint S1, § 3.2) Deux touchers en moins de DOUBLE_TOUCHER ms et JEU_DOUBLE px sur une épingle : « d'abord ». */
 export const DOUBLE_TOUCHER = 400, JEU_DOUBLE = 12;
 /** La hauteur de la feuille du bas, au plus (§ 5.6). */
@@ -157,6 +160,9 @@ export function creerControle({
   // (S1-1d, S1-01) les ordres soumis que la trame ne montre pas encore ({ genre: 'appel' | 'dabord' | 'lever', x, y }) : la toile
   // les dessine à l'image qui suit (leur effet n'arrive qu'au tic suivant, et en pause il attend la reprise)
   let attendus = AUCUN_ATTENDU;
+  // (décision 157 h) les Appels notés, donnés sans jeton libre mais avec un jeton qui revient ({ x, y, typeAppel, ordre, tic })
+  let appelsDus = AUCUN_ATTENDU;
+  let leveeAu = 0;                           // (157 h) le tic du [Lever] de la feuille ouverte
   function attendre(c) {
     const b = rangEpinglePosee(c.epingle ?? 0) * EP_LARGEUR, genre = c.type === 'appeler' || c.type === 'remplacer' ? 'appel' : c.type === 'prioriser' ? 'dabord' : c.type === 'rappeler' ? 'lever' : null;
     if (genre === null || (genre !== 'appel' && b < 0)) return;
@@ -275,6 +281,7 @@ export function creerControle({
   // sans épingle à lever, la cause en mots. L'épingle choisie est levée, et l'aperçu s'ouvre au tic où un jeton est libre.
   function demanderMorsure(c) {
     if (libres() > 0) { lancer(c); return; }
+    if (aRevenir() > 0) { feuille = null; question = null; message = null; morsureDue = { cible: c.cible, x: c.x, y: c.y, tic: vue.tic }; return; }   // (157 h) après [Lever], son jeton la sert
     if (epingleVoisine(0, 1) === 0) { dire('sansJeton'); return; }
     feuille = null; question = { type: 'mordre', cible: c.cible, x: c.x, y: c.y };
   }
@@ -414,6 +421,34 @@ export function creerControle({
   }
 
   function libres() { return vue ? jetonsVus(vue, jetons).libres - enVol : 0; }
+  // (décision 157 h, défaut N2 du second joueur neuf de S1-1) les jetons qui reviennent d'eux-mêmes et que rien n'attend : une épingle
+  // levée que la trame montre encore, un verrou sans cible d'un pouls au plus ; moins les Appels notés et la Morsure due
+  function aRevenir() {
+    if (!vue) return 0;
+    const J = vue.jetons;
+    let n = -appelsDus.length - (morsureDue !== null ? 1 : 0);
+    for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR, fin = J[b + JE_FIN]; if (fin >= 0 && fin - vue.tic <= 60 && J[b + JE_X] < 0) n++; }
+    for (const a of attendus) if (a.genre === 'lever') n++;
+    return n;
+  }
+  // l'épingle `numero` est-elle déjà levée, à un tic que la trame ne montre pas encore ?
+  function enLevee(numero) {
+    const b = rangEpinglePosee(numero) * EP_LARGEUR;
+    return b >= 0 && attendus.some(a => a.genre === 'lever' && a.x === vue.epingles[b + EP_X] && a.y === vue.epingles[b + EP_Y]);
+  }
+  // les Appels notés partent dans l'ordre où ils ont été donnés, dès qu'un jeton est libre ; ATTENTE_JETON tics passés, ils
+  // s'abandonnent et l'écran le dit ; le tic recule (une partie neuve), ils s'oublient
+  function rendreAppels(v) {
+    if (appelsDus.length === 0) return;
+    if (v.tic < appelsDus[0].tic) { appelsDus = AUCUN_ATTENDU; return; }
+    while (appelsDus.length > 0 && v.tic > appelsDus[0].tic) {
+      const { tic, ...c } = appelsDus[0];
+      if (libres() > 0) { soumettre({ type: 'appeler', ...c }); enVol++; compte.appels++; }
+      else if (v.tic - tic > ATTENTE_JETON) dire('appelAbandonne');
+      else return;
+      appelsDus = appelsDus.length > 1 ? appelsDus.slice(1) : AUCUN_ATTENDU;
+    }
+  }
 
   // Un Appel vers la cible : appeler, ou la question s'il ne reste aucun jeton libre (rien n'est remplacé en silence).
   // (sprint S1, lot S1-1b, § 2.6) avec `tenir`, l'Appel porte l'ordre « tenir » ; la question le garde.
@@ -421,7 +456,8 @@ export function creerControle({
     if (!cible) return;
     const c = { x: cible.x, y: cible.y, typeAppel: cible.typeAppel };
     if (tenir) c.ordre = 'tenir';
-    if (libres() > 0) { soumettre({ type: 'appeler', ...c }); enVol++; compte.appels++; }
+    if (libres() > 0 && appelsDus.length === 0) { soumettre({ type: 'appeler', ...c }); enVol++; compte.appels++; }
+    else if (aRevenir() > 0) { appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; question = null; }
     else question = c;
   }
   // (décision 157 b) L'Appel que donne un TOUCHER : sur un flocon qui porte déjà une de tes épingles, sa feuille s'ouvre (c'est elle
@@ -441,7 +477,7 @@ export function creerControle({
       const q = { genre: 'epingle', rang: r, numero: E[b + EP_NUMERO], x, y };
       ouvrirFeuille(q, [q]); return;
     }
-    if (jetonsVus(vue, jetons).attentes.some(a => la(a.x, a.y)) || attendus.some(a => a.genre === 'appel' && la(a.x, a.y))) { dire('dejaAppele'); return; }
+    if (jetonsVus(vue, jetons).attentes.some(a => la(a.x, a.y)) || attendus.some(a => a.genre === 'appel' && la(a.x, a.y)) || appelsDus.some(a => la(a.x, a.y))) { dire('dejaAppele'); return; }
     appel(c);
   }
   // (décision 157 d) Le toucher sur son corps qui recoud : sur une part détachée (ou le corps relié à l'aimant d'elle), l'Appel va sur
@@ -483,6 +519,8 @@ export function creerControle({
     if (ruban !== null && ruban.genre !== 'lame' && !consomme) { ordreTenir = !ordreTenir; majRuban(ruban.x0, ruban.y0, ruban.x, ruban.y); return; }
     if (relache === null || instant - relache.t > DELAI_ORDRE) return;
     const r = relache; relache = null;
+    const du = appelsDus.findIndex(a => a.x === r.x && a.y === r.y);
+    if (du >= 0) { appelsDus = appelsDus.map((a, k) => (k === du ? { ...a, ordre: 'tenir' } : a)); return; }
     if (question !== null) { if (question.type !== 'mordre' && question.x === r.x && question.y === r.y) question = { ...question, ordre: 'tenir' }; return; }
     tenirDu = r; rendreTenir(vue);
   }
@@ -606,6 +644,7 @@ export function creerControle({
       const q = question, w = pointVise(camera, x, y), sel = selectionner(vue, w.x, w.y, camera.echelle, aimant(), PORTEE_STRUCTURE, w);
       question = null;
       const c = sel.candidats[0];
+      if (c && c.genre === 'epingle' && enLevee(c.numero)) { question = q; return; }   // (157 h) elle part déjà : la question attend une autre réponse
       if (c && c.genre === 'epingle') { repondre(c.numero, q); return; }
       const v = viseeSous(x, y);
       if (v !== null && v.nette) appel(v.cible); else dire('questionFermee');
@@ -878,8 +917,11 @@ export function creerControle({
   function trame(v) {
     vue = v; version++;
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; attendus = AUCUN_ATTENDU; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
+    rendreAppels(v);
     if (j2) trameJ2(v); else refusDuTic(v);
     if (nutriment > 0 && nutriment >= nutrimentsEnJeu(v)) nutriment = 0;   // (J3) un nutriment sorti du jeu : retour à S
+    // (décision 157 h) la feuille d'une épingle levée annonce « jeton libre dans 1 pouls » : ce pouls passé, elle n'a plus rien à dire
+    if (feuille && feuille.leve && feuille.genre === 'epingle' && (v.tic - leveeAu > 60 || v.tic < leveeAu)) feuille = null;
     if (feuille && !feuille.leve) {
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
       else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
@@ -1058,9 +1100,9 @@ export function creerControle({
       case 'vitesse': vitesseSuivante(); return true;
       case 'lentille': lentilleSuivante(); return true;
       case 'lever':
-        if (!feuille || feuille.genre !== 'epingle' || feuille.leve) return false;
+        if (!feuille || feuille.genre !== 'epingle' || feuille.leve || enLevee(feuille.numero)) return false;
         soumettre({ type: 'rappeler', epingle: feuille.numero }); compte.levees++;
-        feuille = { ...feuille, leve: true };
+        feuille = { ...feuille, leve: true }; leveeAu = ticVu;
         return true;
       case 'dabord':   // (S1, § 3.2) [D'abord] sur la feuille d'une épingle : la feuille se ferme avec l'action
         if (!feuille || feuille.genre !== 'epingle' || feuille.leve) return false;
@@ -1085,7 +1127,7 @@ export function creerControle({
         return true;
       }
       case 'remplacer': {
-        if (!question || !vue || !cherche(vue.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, k)) return false;
+        if (!question || !vue || !cherche(vue.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, k) || enLevee(k)) return false;
         const q = question;
         question = null;
         repondre(k, q);
@@ -1505,8 +1547,8 @@ export function creerControle({
   function etat() {
     return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
       // une Morsure due dit ce qu'elle attend tant qu'elle attend, sous un message plus frais
-      message: message ? { cle: message.cle } : morsureDue ? { cle: 'morsureDue' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
-      attendus, lame, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, reglages, verrous };
+      message: message ? { cle: message.cle } : morsureDue ? { cle: 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
+      attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => ({ genre: 'appel', x: a.x, y: a.y }))], lame, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, reglages, verrous };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche

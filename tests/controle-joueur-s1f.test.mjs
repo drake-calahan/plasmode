@@ -15,6 +15,7 @@ import { creerAlea } from '../src/logique/alea.js';
 import { PRIS, IMMOBILISE, CAUSE_MORSURE, TYPE_MORSURE } from '../src/logique/intention.js';
 import { lireLieu } from './aides/s1.mjs';
 
+const AZUR = lireLieu('contact').rivales[0].depart;
 /** Une partie de Premier contact jouée par le contrôle : `gestes(b, tic)` à chaque tic, `voir(M, tic)` après lui. */
 function jouer(graine, duree, gestes, voir) {
   const lieu = lireLieu('contact'), P = creerPartie(lieu, { graine }), M = mondeDe(P), lecteur = creerLecteur(), envoyees = {};
@@ -71,14 +72,18 @@ for (const [a, z] of [[1, 5], [6, 10], [11, 15], [16, 20]]) test(`154 i : vingt 
     const gestes = (b, tic) => {
       const v = b.vue(), e = b.ctl.etat(), corps = cellules(v, 1), azur = cellules(v, 2);
       if (corps.length === 0) return;
+      if (graine % 2 === 1 && e.message !== null && e.message.cle === 'morsureDue') return;   // une partie sur deux, il laisse venir la Morsure notée
       const repos = tic % 900 >= 600, epingles = []; for (let k = 0; k < EP_LIGNES * EP_LARGEUR; k += EP_LARGEUR) if (v.epingles[k + EP_NUMERO] !== VIDE) epingles.push([v.epingles[k + EP_X], v.epingles[k + EP_Y], v.epingles[k + EP_NUMERO]]);
       if (e.fantome) { b.ctl.bouton('confirmer'); return; }
       if (e.question) { if (epingles.length) b.ctl.bouton('remplacer', un(epingles)[2]); else b.ctl.bouton('annuler'); return; }
       if (repos) { if (tic % 7 === 0 && epingles.length) { b.clic(un(epingles)); if (!b.ctl.bouton('lever')) b.ctl.bouton('fermer'); } else if (e.feuille) b.ctl.bouton('fermer'); return; }
       if (alea.entier(8) !== 0) return;
       const sol = () => { const p = un(corps); return [Math.max(1, Math.min(v.W - 2, p[0] + alea.entier(41) - 20)), Math.max(1, Math.min(v.H - 2, p[1] + alea.entier(41) - 20))]; };
+      // un Appel sur deux va vers Azur : au hasard pur, une part des vingt parties ne la voyait presque jamais, et ne mordait pas
+      const versAzur = () => { const p = un(corps), dx = AZUR.x - p[0], dy = AZUR.y - p[1], k = Math.min(1, (10 + alea.entier(11)) / Math.max(1, Math.hypot(dx, dy))); return [Math.round(p[0] + dx * k) + alea.entier(11) - 5, Math.round(p[1] + dy * k) + alea.entier(11) - 5]; };
       switch (alea.entier(6)) {
-        case 0: case 1: b.glisser(un(corps), sol()); break;
+        case 0: b.glisser(un(corps), sol()); break;
+        case 1: b.glisser(un(corps), versAzur()); break;
         case 2: if (azur.length) { b.clic(un(azur)); if (!b.ctl.bouton('morsure')) b.ctl.bouton('fermer'); } break;
         case 3: if (epingles.length) { b.clic(un(epingles)); if (b.ctl.bouton('remplacerEpingle')) b.clic(sol()); } break;
         case 4: if (epingles.length) { b.clic(un(epingles)); if (!b.ctl.bouton(alea.entier(2) ? 'lever' : 'dabord')) b.ctl.bouton('fermer'); } break;

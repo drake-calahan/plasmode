@@ -140,17 +140,19 @@ function boutPres(monde, T, o, x, y) {
 
 /**
  * Acceptation (point 1) : le segment passe à ≤ 2 cellules de o, ou dans son territoire, ou dans un couloir de Morsure de o ; ses
- * cases sont lues d'un bout à l'autre, par demi-pas. (Décision 157 g du J3 ; forme d'avant : ses deux bouts seulement. Un segment
- * parti de o coupait déjà n'importe où : la portée ne grandit pas.)
+ * cases sont lues d'un bout à l'autre, par demi-pas. (Décision 157 g du J3, pour le joueur d'un lieu qui donne `pousseChoisie` ;
+ * absente, et pour les rivales, la règle d'avant : ses deux bouts seulement, et les journaux gelés se rejouent au bit près. Un
+ * segment parti de o coupait déjà n'importe où : la portée ne grandit pas.)
  */
 function acceptee(monde, T, org, c) {
   const L = monde.L, o = org.id, n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(c.x1 - c.x0), Math.abs(c.y1 - c.y0))));
+  const tout = o === 1 && monde.etatJ2.lieu.pousseChoisie === 1, pas = tout ? 1 : n;
   let avant = -1;
-  for (let s = 0; s <= n; s++) {
+  for (let s = 0; s <= n; s += pas) {
     const x = c.x0 + (c.x1 - c.x0) * s / n, y = c.y0 + (c.y1 - c.y0) * s / n, i = Math.round(y) * L + Math.round(x);
     if (i === avant) continue;
     avant = i;
-    if (monde.territoire[i] === o || org.couloir[i] !== 0 || (!monde.mur[i] && boutPres(monde, T, o, x, y))) return true;
+    if (monde.territoire[i] === o || org.couloir[i] !== 0 || (!(tout && monde.mur[i]) && boutPres(monde, T, o, x, y))) return true;
   }
   return false;
 }

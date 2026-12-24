@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la visée mesurée là où c'est dessiné (décision 157 a) et du toucher sur ce qui est déjà appelé
-// (157 b), du recousage d'un toucher (157 d), de la faim dite vraie (157 e) et de la Lame qui lit tout le trait (157 g ;
+// (157 b), du recousage d'un toucher (157 d), de la faim dite vraie (157 e) de la Lame qui lit tout le trait (157 g) et de l'Appel noté (157 h ;
 // docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
 //
 // Usage : node tools/sondes/mutations-157.mjs <copie> [--json] [--seules=V1,T2,…]
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 'src/interface/camera.js', VE = 'src/interface/vue-ecran.js', CO = 'src/logique/coeur.js', LE = 'src/interface/lentilles.js', TX = 'src/interface/textes/eveil.js', LO = 'src/logique/coupe.js', OF = 'src/interface/offre.js';
+const HU = 'src/interface/hud.js', noter = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'];
 const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -34,8 +35,19 @@ const MUTATIONS = [
   ['F3', 'le cœur qui va partir est dit en marche, sans délai', VE, 'T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0', 'T[b + EC_ETAT] >= 3 ? 0', faim],
   ['F4', 'la feuille dit « Cœur affamé » sur un corps qui gagne', TX, 'faim >= 3 && !(rnd(surplus) > 0) ? ETIQUETTES', 'faim >= 3 ? ETIQUETTES', faim],
   ['F5', 'la flèche ne nomme plus où va le cœur', LE, ': trouvee ? TEXTE_FAIM_VERS : TEXTE_FAIM;', ': TEXTE_FAIM;', faim],
-  ['L1', 'la commande ne lit que le premier bout du trait', LO, 'for (let s = 0; s <= n; s++) {', 'for (let s = 0; s <= 0; s++) {', lame],
-  ['L2', 'l\'écran ne lit que le premier bout du trait', OF, 'for (let s = 0; s <= n; s++) if (pointChezToi', 'for (let s = 0; s <= 0; s++) if (pointChezToi', lameEcran],
+  ['L1', 'la commande ne lit que le premier bout du trait', LO, 's <= n; s += pas) {', 's <= 0; s += pas) {', lame],
+  ['L2', 'l\'écran ne lit que le premier bout du trait', OF, 's <= n; s += pas) if (pointChezToi', 's <= 0; s += pas) if (pointChezToi', lameEcran],
+  ['L3', 'la règle du trait entier vaut aussi dans un lieu d\'avant la pousse choisie', LO, 'const tout = o === 1 && monde.etatJ2.lieu.pousseChoisie === 1,', 'const tout = true,', lame],
+  ['H1', 'la question propose l\'épingle déjà levée', HU, 'if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;', 'if (numero === VIDE) continue;', noter],
+  ['H2', 'toucher l\'épingle levée répond à la question et perd l\'Appel', CT, 'if (c && c.genre === \'epingle\' && enLevee(c.numero)) { question = q; return; }', '', noter],
+  ['H3', 'l\'Appel noté ne part jamais', CT, 'if (libres() > 0) { soumettre({ type: \'appeler\', ...c }); enVol++; compte.appels++; }\n      else if', 'if', noter],
+  ['H4', 'le même jeton est promis à deux Appels', CT, 'let n = -appelsDus.length - (morsureDue !== null ? 1 : 0);', 'let n = 0;', noter],
+  ['H5', 'l\'épingle levée ne compte pas pour un jeton qui revient', CT, 'for (const a of attendus) if (a.genre === \'lever\') n++;', '', noter],
+  ['H6', 'l\'Appel noté s\'abandonne sans un mot', CT, 'dire(\'appelAbandonne\');', ';', noter],
+  ['H7', 'la feuille d\'une épingle levée ne se ferme plus', CT, 'if (feuille && feuille.leve && feuille.genre === \'epingle\' && (', 'if (false && (', noter],
+  ['H8', 'la ligne d\'état ne dit pas l\'Appel noté', CT, ': appelsDus.length > 0 ? { cle: \'appelDu\' } : null', ': null', noter],
+  ['H9', '[Lever] deux fois sur la même épingle', CT, 'feuille.leve || enLevee(feuille.numero)) return false;', 'feuille.leve) return false;', noter],
+  ['H10', 'une Morsure demandée après [Lever] ouvre la question', CT, 'if (aRevenir() > 0) { feuille = null;', 'if (false) { feuille = null;', noter],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

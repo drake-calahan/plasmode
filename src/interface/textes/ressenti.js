@@ -30,6 +30,9 @@ export const MESSAGES_GESTE = gele({
   ouverture: 'Un instant : le lieu s\'ouvre.',
   sansEpingle: 'Aucune épingle choisie : mets la souris dessus. Tab va aussi de l\'une à l\'autre.',
   // une Morsure sans Appel libre et sans épingle à lever : tous les jetons sont verrouillés
+  // (décision 157 h) l'Appel donné juste après [Lever] : il attend le jeton qui revient
+  appelDu: 'Appel noté : il part dès que son jeton est libre, dans 1 pouls.',
+  appelAbandonne: 'Appel annulé : aucun jeton ne s\'est libéré. Rappelle.',
   sansJeton: 'Aucun Appel libre : attends la fin du verrou d\'un jeton, puis mords.',
   // l'épingle choisie est levée pour une Morsure ; son jeton est verrouillé un pouls
   morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dès que son jeton est libre, dans 1 pouls.',

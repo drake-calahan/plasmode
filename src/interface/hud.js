@@ -1626,12 +1626,12 @@ function coeurDansEmpreinte(vue, r) {
  * texte, l'annonce du verrou (« jeton libre dans 1 pouls ») et les épingles posées, la plus ancienne d'abord (t0, puis
  * numéro), chacune décrite par sa cible et son âge ; null sans question.
  */
-export function questionDe(vue, question) {
+export function questionDe(vue, question, attendus) {
   if (!question) return null;
   const E = vue.epingles, liste = [];
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = E[b + EP_NUMERO];
-    if (numero === VIDE) continue;
+    if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;
     liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), age: vue.tic - E[b + EP_T0] }).vu });
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
@@ -2015,6 +2015,11 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
   return o;
 }
 
+// une épingle en (x, y) est-elle déjà levée, à un tic que la trame ne montre pas encore ? (`attendus` de controle.js)
+function levee(attendus, x, y) {
+  if (attendus !== undefined) for (let k = 0; k < attendus.length; k++) if (attendus[k].genre === 'lever' && attendus[k].x === x && attendus[k].y === y) return true;
+  return false;
+}
 // La question gardée : les mêmes choix que questionDe, dans une liste et des objets repris ; le texte de chaque choix est
 // gardé par son rang, sa cible (code : 8 × genre + classe ; genre 0 sol, 1 flocon, 2 tache, 3 morsure dont la « classe »
 // est la souche mordue) et l'âge en secondes affiché.
@@ -2036,12 +2041,14 @@ const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
-function questionDans(vue, c) {
+function questionDans(vue, c, attendus) {
   const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
   let n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
     if (E[b + EP_NUMERO] === VIDE) continue;
+    // (décision 157 h) une épingle déjà levée, que la trame montre encore, n'est plus à remplacer
+    if (levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;
     // rangée par t0 puis numéro (la plus ancienne d'abord), en place
     let k = n++;
     while (k > 0) {
@@ -2376,11 +2383,11 @@ const VU_COEUR = memoire((tresor, plafond, repu, affame) => feuilleCoeur({ treso
 // (décision 155 c) marche : −3 sans faim à dire, sinon celle de marcheDuCoeur ; la liste des lignes, gardée par ses valeurs
 const POURQUOI_COEUR = memoire((surplus, marche) => [feuilleCoeur({ surplus, marche: marche === -3 ? null : marche }).pourquoi].flat());
 // la question, relue à chaque trame dans ses objets repris (questionDans)
-function questionGardee(c, vue, q) {
+function questionGardee(c, vue, q, attendus) {
   if (!q) return null;
   if (c.vue === vue && c.tic === vue.tic && c.q === q) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.q = q;
-  return (c.valeur = questionDans(vue, c.travail));
+  return (c.valeur = questionDans(vue, c.travail, attendus));
 }
 // la rangée de puces, gardée tant que la feuille, sa liste de puces et leurs noms (signaturePuces) ne changent pas
 function pucesGardees(c, vue, f, vide) {
@@ -2697,7 +2704,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     : VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
   m.lentille.active = (e.lentille | 0) > 0;
   m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille) : feuilleDe(vue, e.feuille);
-  m.question = garder ? questionGardee(t.question, vue, e.question) : questionDe(vue, e.question);
+  m.question = garder ? questionGardee(t.question, vue, e.question, e.attendus) : questionDe(vue, e.question, e.attendus);
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi

@@ -254,6 +254,9 @@ test('J1-17 : bouton de la feuille — [Lever] soumet rappeler et annonce le jet
   // l'épingle disparue de la trame ne ferme pas la feuille d'une épingle levée ; un toucher la ferme
   b.trame({ epingles: [], jetons: { libres: 1, verrous: [{ fin: 360 }] } });
   assert.equal(b.etat().feuille.leve, true);
+  // (décision 157 h) le pouls annoncé passé, elle se ferme : elle restait ouverte et vide
+  { const c = banc(), T0 = c.ctl.etat() && MONDE.tic; c.toucher(c.ecran(60, 40)); c.ctl.bouton('lever'); const vide = { epingles: [], jetons: { libres: 1 } };
+    c.trame({ ...vide, tic: T0 + 60 }); assert.equal(c.etat().feuille?.leve, true); c.trame({ ...vide, tic: T0 + 61 }); assert.equal(c.etat().feuille, null); }
   // (refondu, décision 155 b : un point du sol nu ; ancienne forme : b.ecran(80, 30), dans la tache de F2)
   b.toucher(b.ecran(40, 30)); ferme(b, 'feuille'); assert.equal(b.soumis.length, 1);
   // la feuille du cœur n'a pas de bouton

@@ -11,6 +11,8 @@ import { modeleHud, disposition } from '../src/interface/hud.js';
 import { MESSAGES_GESTE } from '../src/interface/textes/ressenti.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { readFileSync } from 'node:fs';
+import { avancerPartie, creerPartie, mondeDe, prendreTrame, rendreTrame, soumettreJoueur } from '../src/jeu/partie.js';
 
 const TRONC = { numero: 7, t: 'tronc', cellules: segment(55, 52, 64, 52) };
 const DELTA = { numero: 9, t: 'delta', cellules: [[64, 50], [65, 50], [66, 51], [66, 52], [66, 53], [65, 54], [64, 54]] };
@@ -142,4 +144,80 @@ test('155 (b) : aucun état ne perd un ordre sans un mot : aperçu, Lame armée,
   // une coupe au bouton droit donnée pendant un aperçu : l'aperçu se ferme et celui de la coupe s'ouvre
   b = banc(); FEUILLES_J2['aperçu d\'un acte'](b); b.lances.length = 0; b.glisser([59, 48], [59, 56], 2);
   assert.equal(b.annules.length, 1); assert.deepEqual(b.lances, [{ type: 'couper', x0: 59, y0: 48, x1: 59, y1: 56 }]);
+});
+
+// ---------------------------------------------------------------- 157 (h) : l'Appel qui suit un Lever
+// Défaut N2 (bloquant) du second joueur neuf de S1-1 : à la pause, [Lever] puis un glisser ouvraient « Remplacer quelle épingle ? » avec
+// l'épingle qu'on venait de lever ; la choisir perdait l'Appel (« Cette épingle n'est plus là »). La règle : un jeton qui revient tout
+// seul (épingle levée à l'instant, verrou sans cible) prend l'Appel, qui part quand il est libre ; la question ne propose jamais une
+// épingle déjà levée.
+const DEUX = [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 4, x: 40, y: 60, t0: 200 }];
+test('157 (h), N2 : un Appel donné juste après [Lever], à temps arrêté, attend le jeton levé et part dès qu\'il est libre ; aucune question ; la toile le montre et la ligne le dit', () => {
+  for (const notions of [null, ACTE]) {
+    const plein = { epingles: DEUX, jetons: { libres: 0 } }, b = banc({ notions, monde: plein });
+    b.clic(EPINGLE); assert.ok(b.ctl.bouton('lever'));
+    // sa feuille refermée puis rouverte au même tic : elle part déjà, [Lever] ne la lève pas deux fois
+    b.ctl.bouton('fermer'); b.clic(EPINGLE); assert.equal(b.ctl.bouton('lever'), false); b.ctl.bouton('fermer');
+    b.glisser(DEPART, NU);
+    assert.deepEqual([b.soumis, b.etat().question], [[{ type: 'rappeler', epingle: 3 }], null]);
+    assert.ok(b.etat().attendus.some(a => a.genre === 'appel' && a.x === 40 && a.y === 30), 'la toile montre l\'Appel noté');
+    b.attendre(4000); assert.equal(b.ligne(), MESSAGES_GESTE.appelDu, 'la ligne le dit tant qu\'il attend');
+    // la levée prise au tic : un jeton verrouillé, puis libre
+    const verrou = { epingles: [DEUX[1]], jetons: { libres: 0, verrous: [{ fin: 340 }] } };
+    for (let k = 0; k < 5; k++) b.trame(verrou);
+    assert.equal(b.soumis.length, 1); assert.ok(b.etat().attendus.some(a => a.genre === 'appel'), 'encore montré, tic après tic');
+    b.trame({ epingles: [DEUX[1]], jetons: { libres: 1 } });
+    assert.deepEqual(b.soumis.slice(1), [appeler(NU, 'etendue')]);
+    b.trame({ epingles: [DEUX[1], { numero: 5, x: 40, y: 30, t0: 300 }], jetons: { libres: 0 } });
+    assert.equal(b.soumis.length, 2, 'une seule fois'); assert.deepEqual(b.etat().attendus, []); assert.equal(b.ligne(), null);
+  }
+});
+
+test('157 (h), N2 : un verrou sans cible prend aussi l\'Appel ; un verrou déjà promis, non ; la question ne propose pas l\'épingle levée, et la toucher ne perd pas l\'Appel', () => {
+  const v1 = { epingles: [DEUX[0]], jetons: { libres: 0, verrous: [{ fin: 340 }] } };
+  let b = banc({ monde: v1 }); b.clic(TACHE);
+  assert.deepEqual([b.soumis, b.etat().question], [[], null]); assert.equal(b.etat().message.cle, 'appelDu');
+  // un second Appel : plus de jeton à venir, la question
+  b.glisser(DEPART, NU); assert.deepEqual(b.etat().question, { x: 40, y: 30, typeAppel: 'etendue' });
+  b = banc({ monde: { ...v1, jetons: { libres: 0, verrous: [{ fin: 340, x: 30, y: 30, type: 'etendue' }] } } });
+  b.clic(TACHE); assert.deepEqual(b.etat().question, { x: 72, y: 30, typeAppel: 'etendue' });
+  // trois jetons, une levée, deux Appels : le second ouvre la question, sans l'épingle levée
+  b = banc({ monde: { epingles: DEUX, jetons: { libres: 0 } } }); b.clic(EPINGLE); b.ctl.bouton('lever');
+  b.glisser(DEPART, NU); b.glisser(DEPART, TACHE); assert.ok(b.etat().question);
+  const m = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707), notions: ACTE });
+  assert.deepEqual(m.question.epingles.map(e => e.numero), [4]);
+  assert.equal(b.ctl.bouton('remplacer', 3), false); assert.ok(b.etat().question, 'elle n\'est plus à remplacer : la question reste');
+  b.clic(EPINGLE); assert.ok(b.etat().question, 'touchée sur la carte : la question reste');
+  assert.ok(b.ctl.bouton('remplacer', 4)); assert.deepEqual(b.soumis.at(-1), { type: 'remplacer', epingle: 4, x: 72, y: 30 });
+});
+
+test('157 (h) : un Appel noté s\'abandonne en le disant si le jeton ne vient pas, s\'oublie dans une partie neuve ; une Morsure demandée après [Lever] attend de même', () => {
+  const v1 = { epingles: [DEUX[0]], jetons: { libres: 0, verrous: [{ fin: 340 }] } };
+  let b = banc({ monde: v1 }); b.clic(TACHE);
+  for (let k = 0; k <= 120; k++) b.trame(k < 30 ? {} : { epingles: DEUX, jetons: { libres: 0 } });
+  assert.deepEqual([b.soumis, b.etat().attendus], [[], []]); assert.equal(b.ligne(), MESSAGES_GESTE.appelAbandonne);
+  b = banc({ monde: v1 }); b.clic(TACHE); b.trame({ tic: 5 }); assert.deepEqual([b.etat().attendus, b.etat().message], [[], null]);
+  b = banc({ monde: { epingles: DEUX, jetons: { libres: 0 } } }); b.clic(EPINGLE); b.ctl.bouton('lever');
+  b.glisser(DEPART, [78, 70]); assert.deepEqual([b.etat().question, b.etat().message?.cle], [null, 'morsureDue']);
+  b.trame({ epingles: [DEUX[1]], jetons: { libres: 0, verrous: [{ fin: 340 }] } }); b.trame({ epingles: [DEUX[1]], jetons: { libres: 1 } });
+  assert.deepEqual(b.lances, [{ type: 'mordre', cible: 2, x: 78, y: 70 }]);
+});
+
+test('157 (h), N2 : en vraie partie (Éveil, graine 4), deux Appels, [Lever], un glisser à la pause : la troisième épingle est posée un pouls plus tard, aucun refus', () => {
+  const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8')), P = creerPartie(lieu, { graine: 4 }), lecteur = creerLecteur();
+  const M = mondeDe(P), camera = creerCamera({ largeur: M.L, hauteur: M.H }); redimensionner(camera, 823, 707); poserBoite(camera, { cx: M.L / 2, cy: M.H / 2, rayon: 50 });
+  const ctl = creerControle({ camera, soumettre: c => soumettreJoueur(P, c) }); let t = 0;
+  const voir = () => { const T = prendreTrame(P); if (!T) return; const v = lecteur.lire(T.buffer); ctl.trame(v); rendreTrame(P, T.buffer); return v; };
+  const tirer = (x, y) => { const c = M.organismes[1].etat.coeurs[0].cellule, d = versEcran(camera, c % M.L + 0.5, Math.floor(c / M.L) + 0.5), f = versEcran(camera, x + 0.5, y + 0.5);
+    for (const [phase, q] of [['bas', d], ['bouge', f], ['haut', f]]) { ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'souris', bouton: 0 }); t += 20; ctl.image(t, 0.02); } };
+  avancerPartie(P, 1); let v = voir(); assert.ok(v);
+  tirer(70, 40); avancerPartie(P, 1); voir(); tirer(36, 62); avancerPartie(P, 1); v = voir();
+  const posees = () => Array.from({ length: 6 }, (_, k) => Array.from(v.epingles.slice(k * 5, k * 5 + 5))).filter(l => l[0] >= 0);
+  assert.equal(posees().length, 2, 'deux épingles');
+  const n = posees().find(l => l[1] === 36)[0], q = versEcran(camera, 36.5, 62.5);
+  ctl.gestes.pointeur({ phase: 'bas', id: 1, x: q.x, y: q.y, t, genre: 'souris', bouton: 0 }); t += 20; ctl.gestes.pointeur({ phase: 'haut', id: 1, x: q.x, y: q.y, t, genre: 'souris', bouton: 0 });
+  assert.equal(ctl.etat().feuille?.numero, n); assert.ok(ctl.bouton('lever'));
+  tirer(60, 75); assert.equal(ctl.etat().question, null);
+  for (let k = 0; k < 75; k++) { avancerPartie(P, 1); v = voir(); }
+  assert.deepEqual(posees().map(l => [l[1], l[2]]), [[70, 40], [60, 75]]);
 });
