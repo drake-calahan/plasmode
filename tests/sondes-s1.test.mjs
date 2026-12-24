@@ -612,3 +612,11 @@ test('S1-2a2 : fumée de desopt.mjs --relier t — le premier Relier d\'une part
   // (`tracer` et `jugerRelier` : la commande elle-même, au tic de la pose, et la recherche de deux bras par la sonde)
   assert.ok(L.every(([t]) => t === 3000), r.stdout); assert.ok(L.filter(([, f]) => f === 'etapeJetons').length <= 1, r.stdout);
 });
+
+test('S1-2a2 (décision 158 e) : coeur-fixe-s1.mjs dit combien d\'ordres de cœur chaque joueur donne — à Premier contact, graine 1, 1 500 tics : le cœur en place, le Scripté en donne un ; sous la marche de faim, aucun, le cœur marche déjà seul', async () => {
+  const { mesurer, resumer } = await import('../tools/sondes/coeur-fixe-s1.mjs'), L = ['marche', 'fixe'].map(regle => mesurer('contact', 1, { regle, duree: 1500 }));
+  assert.deepEqual(L.map(l => [l.regle, l.ordresCoeur]), [['marche', 0], ['fixe', 1]]);
+  assert.ok(L[0].pasFaim > 0, 'il marche seul'); assert.equal(L[1].pasFaim, 0);
+  assert.equal(resumer(L, 'contact', 'scripte', 'fixe').ordresCoeur, 1);
+  assert.equal(mesurer('eveil', 1, { joueur: 'ecran', duree: 120 }).ordresCoeur, 0);
+});
