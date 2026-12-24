@@ -176,6 +176,9 @@ test('161 (b) : Tenir armé — une cible de son corps ou un flocon tenu, une fo
   // sur une de ses épingles posée sur un flocon tenu : la même, qui devient Tenir, sans jeton de plus
   const b = banc({ monde: { epingles: [{ numero: 3, x: 68, y: 52, t0: 100 }] } }); b.ordre('tenir'); b.clic([68, 52]);
   assert.deepEqual(b.soumis, [{ type: 'remplacer', epingle: 3, x: 68, y: 52, ordre: 'tenir' }]); assert.equal(resume(b), 'repos');
+  // de même au bord du flocon, loin de la tête de l'épingle : un flocon déjà appelé ne prend pas un second jeton
+  const f = banc({ monde: { epingles: [{ numero: 3, x: 66, y: 52, t0: 100 }] } }); f.ordre('tenir'); f.clic([70, 52]);
+  assert.deepEqual(f.soumis, [{ type: 'remplacer', epingle: 3, x: 66, y: 52, ordre: 'tenir' }]);
   // sans jeton libre : la question garde l'ordre, comme un Appel
   const q = banc({ monde: { jetons: { libres: 0 } } }); q.ordre('tenir'); q.clic(CORPS_NU);
   assert.equal(resume(q), 'question'); assert.equal(q.etat().question.ordre, 'tenir');
@@ -209,6 +212,13 @@ test('161 (b) : une cible refusée garde sa bulle là où l\'on a touché, à la
   for (const [genre, reste] of [['doigt', false], ['souris', true]]) { const b = banc({ genre }); b.ordre('tenir'); b.clic(NU); b.attendre(20000); assert.deepEqual([b.etat().message, b.etat().visee !== null, resume(b)], [null, reste, 'tenir'], genre); }
   // l'ordre désarmé, elle s'en va aussitôt
   const d = banc({ genre: 'doigt' }); d.ordre('tenir'); d.clic(NU); d.ordre('tenir'); d.attendre(20); assert.equal(d.etat().visee, null);
+});
+
+test('161 (b), (e) : sous la pioche, ni une case ni une touche d\'ordre n\'arme rien, même après elle', () => {
+  for (const faire of [...['tenir', 'dabord', 'route', 'appel'].map(n => b => b.ordre(n)), b => b.ctl.bouton('lame'), ...['KeyT', 'KeyF', 'KeyJ', 'KeyL', 'KeyC', 'Shift+KeyJ'].map(c => b => b.touche(c))]) {
+    const b = ETATS.pioche(); faire(b); assert.equal(resume(b), 'pioche', String(faire));
+    b.trame(); assert.equal(resume(b), 'repos', String(faire)); assert.deepEqual(b.soumis, []);
+  }
 });
 
 test('161 (b), (j) : la ligne d\'aide ne se coupe jamais entre « 1 » et « Appel »', () => {

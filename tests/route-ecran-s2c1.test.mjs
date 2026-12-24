@@ -68,6 +68,19 @@ test('161 (i) : les mots d\'une Route et la bulle de première rencontre laissen
   }
 });
 
+test('161 (i) : la bulle de première rencontre ne couvre pas la goutte du jalon qui reste, même si elle laisse sa cellule libre', () => {
+  // (relevé : sans la hauteur de la goutte, 711 places sur les 5 000 essayées couvraient un rang, à 823 × 707 surtout)
+  const [l, h] = TAILLES[0], d = disposition(l, h, { j2: true, u1: true, barre: casesBarre(TOUT) });
+  for (const [J, ancres] of [[[76, 40], [[82, 30], [86, 30], [78, 40], [80, 42]]], [[80, 60], [[66, 60], [74, 60], [82, 60], [72, 62]]]]) {
+    const b = banc({ largeur: l, hauteur: h }); b.trame({ epingles: [{ numero: 5, x: J[0], y: J[1], t0: 100, type: 4 }], s1: { ordres: [[4, 0, 2, 0, 0, 3, 3, 60, 14, 60, 30, ...J, -1, -1, 1, 600]] } });
+    const p = surRang(b, J, 1);
+    for (const [x, y] of ancres) {
+      const B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x, y } }, undefined, b.vue);
+      assert.ok(p.x + RAYON <= B.x || p.x - RAYON >= B.x + B.l || p.y + RAYON <= B.y || p.y - RAYON >= B.y + B.h, `jalon ${J}, ancre ${[x, y]} : ${JSON.stringify([B.x, B.y, B.l, B.h, p])}`);
+    }
+  }
+});
+
 test('§ 3.5, 161 (i) : la ligne du carnet laisse lire le rang d\'un jalon : elle monte au-dessus de sa goutte, comme pour une épingle', () => {
   const b = banc(); b.trame(POSEE());
   const d = disposition(823, 707, { j2: true, u1: true, barre: casesBarre(TOUT) }), c = d.places.carnet, q = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null };
@@ -77,6 +90,13 @@ test('§ 3.5, 161 (i) : la ligne du carnet laisse lire le rang d\'un jalon : ell
   const v = versEcran(camera, JALONS[1][0] + 0.5, JALONS[1][1] + 0.5); assert.ok(v.y > c.y + c.h + 12 && v.y - TETE < c.y + c.h, JSON.stringify([v, c]));
   placeLigneLibre(d, b.vue, camera, [], null, {}, q);
   assert.ok(q.y + q.h <= v.y - TETE - RAYON || q.y >= v.y - TETE + RAYON, JSON.stringify([q.y, q.h, v.y - TETE]));
+  // le dernier jalon seul (les autres sont passés) : sa cellule sous la ligne, sa goutte dedans
+  b.trame(POSEE({ courant: 3 }));
+  const p2 = surRang(b, JALONS[2], 1), k2 = { ...b.camera }, q2 = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null };
+  k2.cy += (p2.y - (c.y + c.h - 4)) / k2.echelle; k2.cx += (p2.x - (c.x + c.l / 2)) / k2.echelle;
+  const v2 = versEcran(k2, JALONS[2][0] + 0.5, JALONS[2][1] + 0.5); assert.ok(v2.y > c.y + c.h + 12 && v2.y - TETE < c.y + c.h, JSON.stringify([v2, c]));
+  placeLigneLibre(d, b.vue, k2, [], null, {}, q2);
+  assert.ok(q2.y + q2.h <= v2.y - TETE - RAYON || q2.y >= v2.y - TETE + RAYON, JSON.stringify([q2.y, q2.h, v2.y - TETE]));
 });
 
 test('161 (c) : la question « Remplacer quelle épingle ? » pose le rang d\'une Route au-dessus de sa tête, pas dessus', () => {

@@ -98,6 +98,8 @@ test('161 (i) : toute cellule du disque peut être amenée au-dessus de la barre
   for (const [l, h] of TAILLES) {
     const d = plan(l, h, TOUT), haut = d.places.barre.y;
     assert.ok(d.disque.cy + d.disque.rayon <= haut, `${l} : le disque finit à ${d.disque.cy + d.disque.rayon}, la barre commence à ${haut}`);
+    // vue entière, sans rien viser : la carte sait que la barre la couvre
+    const entiere = placerCamera(l, h, d, 0); for (const [x, y] of [[52, 102], [30, 96], [74, 96]]) assert.ok(versEcran(entiere, x, y).y <= haut, `${l}, vue entière, (${x}, ${y})`);
     for (const palier of [0, 1, 2]) for (const [x, y] of [[52, 101], [20, 88], [84, 88], [52, 90]]) {
       const c = placerCamera(l, h, d, palier); viser(c, { cx: x + 0.5, cy: y + 0.5 }); for (let k = 0; k < 200; k++) animer(c, 0.05);
       const q = versEcran(c, x + 0.5, y + 0.5); assert.ok(q.y <= haut, `${l}, palier ${palier}, (${x}, ${y}) : ${q.y} sous ${haut}`);
@@ -174,6 +176,9 @@ test('161 (i) : la ligne du carnet et la bulle de première rencontre se taisent
   for (const e of [{ arme: 'tenir' }, { arme: 'route', jalons: JALONS }, { lame: true }]) assert.equal(ordreEnCours({ ...REPOS, ...e }), true, JSON.stringify(e));
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(src, /ordreEnCours\(/); assert.match(src, /casesBarre\(/); assert.match(src, /barre/);
+  // (la suite n'ouvre pas principal.js : ses deux règles s'y lisent) la ligne se tait, et le temps de la bulle attend la fin de l'ordre
+  assert.match(src, /vise = ordreEnCours\(etat\), dite = vise \? null : carnet\.ligne\(\), bulleVue = rencontres && !vise \?/);
+  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\)\)/);
 });
 
 // ---------------------------------------------------------------- l'accessibilité (WCAG 1.4.1, 1.4.3, 1.4.11)
