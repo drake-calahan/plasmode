@@ -47,6 +47,7 @@ const MUTATIONS = [
   ['I4', 'les cellules du joueur éteintes à sa place', TA, 'const liste = az.liste, tDelie', 'az = org; const liste = az.liste, tDelie', lambeau],
   ['I5', 'le bord et les fils minces du lambeau restent vifs', PE, 'if (sat && sat[v * W + u] < 0) tc[4 * i + 2] = 0; ', '', lambeau],
   ['I6', 'le bord de tout corps s\'éteint', PE, 'if (sat && sat[v * W + u] < 0) tc[4 * i + 2] = 0; ', 'tc[4 * i + 2] = 0; ', lambeau],
+  ['I7', 'l\'anneau « Azur » se pose sur le lambeau éteint (forme d\'avant)', VE, 'const i = milieuDe(vue, org, true);', 'const i = milieuDe(vue, org, false);', lambeau],
   ['J1', 'la dernière baisse au lieu de la plus forte', CP, 'baisse >= BOUCHEE && baisse > s.baisse && (coupe', 'baisse >= BOUCHEE && (coupe', compter],
   ['J2', 'une baisse sans coupe ni Morsure attribuée au joueur', CP, "&& (coupe || (s.mort >= 0 && tic - s.mort <= DELAI_CORPS))) {", ') {', compter],
   ['J3', 'ce qu\'elle mange attribué à une coupe', CP, 'baisse >= BOUCHEE && baisse > s.baisse', 'baisse > s.baisse', compter],

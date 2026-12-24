@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerSuiviCompte, suivreCompte } from './ce-qui-a-compte.js';
@@ -512,7 +512,8 @@ export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i :
 export function coeurAzur(vue) { const V = vue.vivres; return V !== undefined && V[VI_X] >= 0 && V[VI_Y] >= 0 ? V[VI_Y] * vue.W + V[VI_X] : -1; }
 /**
  * (Lot I5-carmin) La cellule montrée d'une rivale de souche `souche` (celle de son corps la plus proche de son centre ;
- * celluleAzur pour Azur, la souche 2), ou −1 sans cellule vue ; Carmin est la souche 3.
+ * celluleAzur pour Azur, la souche 2), ou −1 sans cellule vue ; Carmin est la souche 3. (Décision 163 i) Un lambeau éteint
+ * (SAT_LAMBEAU) ne compte que s'il est tout ce qu'on voit d'elle.
  */
 export function celluleSouche(vue, souche) {
   const S = vue.souches, Q = vue.proprio;
@@ -520,14 +521,19 @@ export function celluleSouche(vue, souche) {
   let org = 0;
   for (let r = 0; r < SO_LIGNES && org === 0; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === souche) org = S[b + SO_NUMERO] | 0; }
   if (org <= 0) return -1;
-  const W = vue.W, N = vue.N;
+  const i = milieuDe(vue, org, true);
+  return i >= 0 ? i : milieuDe(vue, org, false);
+}
+// la cellule montrée de `org` la plus proche du centre de ses cellules montrées (`vives` : sans les lambeaux éteints), ou −1
+function milieuDe(vue, org, vives) {
+  const Q = vue.proprio, C = vue.cellules, W = vue.W, N = vue.N;
   let n = 0, sx = 0, sy = 0;
-  for (let i = 0; i < N; i++) if (Q[i] === org) { const x = i % W; n++; sx += x; sy += (i - x) / W; }
+  for (let i = 0; i < N; i++) if (Q[i] === org && !(vives && C[CE_LARGEUR * i + CE_SAT] < 0)) { const x = i % W; n++; sx += x; sy += (i - x) / W; }
   if (n === 0) return -1;
   const mx = sx / n, my = sy / n;
   let meilleure = -1, d2 = Infinity;
   for (let i = 0; i < N; i++) {
-    if (Q[i] !== org) continue;
+    if (Q[i] !== org || (vives && C[CE_LARGEUR * i + CE_SAT] < 0)) continue;
     const x = i % W, dx = x - mx, dy = (i - x) / W - my, d = dx * dx + dy * dy;
     if (d < d2) { d2 = d; meilleure = i; }
   }
