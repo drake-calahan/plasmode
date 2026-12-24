@@ -14,7 +14,7 @@ Le jeu n'a aucune dépendance : pas de `npm install`, pas de moteur, pas d'étap
 
 ## Ce qui sort de la construction
 
-- `dist/web` : le site tel qu'il est publié. Il contient `sw.js`, le service worker fabriqué à partir de `tools/sw.modele.js` : la liste des fichiers à garder hors connexion et un nom de cache qui porte l'empreinte du contenu. Le moindre fichier changé donne un nouveau nom, donc une mise à jour sur les appareils où le jeu est installé (elle s'applique au lancement suivant).
+- `dist/web` : le site tel qu'il est publié. Il contient `sw.js`, le service worker fabriqué à partir de `tools/sw.modele.js` : la liste des fichiers à garder hors connexion et un nom de cache qui porte l'empreinte du contenu. Le moindre fichier changé donne un nouveau nom, donc une mise à jour sur les appareils où le jeu est installé. Dans la v2, elle s'applique dès que la page est ouverte : sur la carte de titre, la page se recharge sur la nouvelle version ; en partie, elle attend le lancement suivant (`src/jeu/mise-a-jour.js` ; preuve dans un vrai navigateur : `tools/sondes/mise-a-jour.mjs`).
 - `dist/plasmode-<version>` : le paquet à jouer sur un PC. Le jeu, `Jouer.bat`, `jouer.sh`, `server.js`, `tools/serveur.ps1` (serveur de secours quand Node.js est absent), `LISEZMOI.md`, `docs/MANUEL.md`.
 
 ## L'automatisation (GitHub Actions)

@@ -55,6 +55,7 @@ import { creerLentilles, etiquettesScene, zonesMenace, rectanglesToile } from '.
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerEcranJ2 } from '../interface/ecran-j2.js';
+import { suivreMiseAJour } from './mise-a-jour.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -354,8 +355,10 @@ async function demarrer() {
   const ecranJ2 = J2 ? creerEcranJ2({
     document, hud: hud.racine, controle,
     actions: {
-      commencer: () => { ecranJ2.cacher(); seance.commencer(); commencer(); },
-      reprendre: () => { try { sessionStorage.setItem(SESSION.reprendre, '1'); } catch { /* rien */ } location.reload(); },
+      // (décision 159 a) une nouvelle version du site qui se charge est attendue avant de jouer (mise-a-jour.js)
+      commencer: async () => { if (!(await maj.avantDeJouer())) return; ecranJ2.cacher(); seance.commencer(); commencer(); },
+      // (rechargée par la nouvelle version, la page reprend aussi la partie : la session est lue à ce rechargement-là)
+      reprendre: async () => { const joue = await maj.avantDeJouer(); try { sessionStorage.setItem(SESSION.reprendre, '1'); } catch { /* rien */ } if (joue) location.reload(); },
       continuer: () => { seance.continuer(); recharger('titre'); },
       rejouer: () => { const g = seance.graineSeule(); seance.rejouer(); recharger('jeu', g); },
       rejouerActe: () => { seance.rejouerActe(); enreg.effacer(); recharger('titre'); },
@@ -743,6 +746,15 @@ async function demarrer() {
   addEventListener('pagehide', cacher);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cacher(); });
   if (ENTREES) ecouter(toile, controle.gestes, { fenetre: window });
+
+  // (décision 159 a) la nouvelle version du site : sur la carte de titre, la page se recharge dessus ; le bloc de la campagne
+  // (un lieu suivant, pas encore commencé) passe par la session, comme au changement de lieu ; sans lui, la carte de titre
+  // retrouve la sauvegarde
+  const maj = suivreMiseAJour(BANC || !J2 ? undefined : window.__maj, {
+    titre: () => seance.etat() === 'titre' && !enJeu,
+    recharger: () => { if (blocSession) recharger('titre'); else location.reload(); },
+    montrer: () => ecranJ2.miseAJour(),
+  });
 
   // le départ : la carte de titre, ou la partie (banc, ou [Rejouer])
   let rejouer = false; try { rejouer = sessionStorage.getItem('plasmode.v2.rejouer') === '1'; sessionStorage.removeItem('plasmode.v2.rejouer'); } catch { /* rien */ }
