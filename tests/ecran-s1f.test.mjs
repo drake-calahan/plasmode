@@ -17,7 +17,8 @@ import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { TEXTES_BULLES } from '../src/interface/rencontres.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
-import { selectionner, TETE_EPINGLE, SOMMET_EPINGLE } from '../src/interface/selection.js';
+import { gisementDe } from '../src/interface/vue-ecran.js';
+import { selectionner, floconDessine, TETE_EPINGLE, SOMMET_EPINGLE } from '../src/interface/selection.js';
 import * as T from '../src/interface/textes/ressenti.js';
 import * as T1 from '../src/interface/textes/acte1.js';
 import { relever } from './aides/lexique.mjs';
@@ -219,6 +220,11 @@ test('154 f : près d\'Azur, [Appel] envoie ce que le même toucher enverrait sa
     structuresAutres: [[2, 93, F.coderStructure(F.TYPES_STRUCTURE.pont, 0), 74, 60, F.coderEtat(false, 6), 0, 1000, 0, 5]], intentionsAutres: [[2, 2, 83, 62, 0, -1]] };
   // (refondu à la décision 163 a : la peau d'Azur passe devant ses structures, qui sont dans les puces ; chaque puce d'Azur est jouée.
   // Forme d'avant : seule la feuille du premier toucher l'était, et vus.structureAutre > 5 se comptait sur elle)
+  // (refondu à la décision 164 a : là où un flocon libre et la peau d'Azur sont tous deux sous le doigt, ce bouton est le premier de la
+  // feuille et s'appelle [Appel au flocon]. Forme d'avant : `decisions.some(d => d.nom === 'appel')` et `bouton('appel')` partout)
+  const offert = b => { const D = b.m().feuille.decisions, A = D.filter(d => d.nom === 'appel' || d.nom === 'appelFlocon'); assert.ok(A.length <= 1, 'deux boutons d\'Appel');
+    return A.length === 0 ? null : { nom: A[0].nom, premier: D[0] === A[0] }; };
+  let douteux = 0;
   const vus = {}, types = {}, DELLE = ['rivale', 'structureAutre', 'epingleRivale'];
   for (const genre of ['doigt', 'souris']) for (let y = 54; y <= 64; y++) for (let x = 69; x <= 87; x++) {
     if (AZUR.some(a => a[0] === x && a[1] === y)) continue;
@@ -226,25 +232,29 @@ test('154 f : près d\'Azur, [Appel] envoie ce que le même toucher enverrait sa
     if (!f) continue;
     assert.ok(['rivale', 'structureAutre', 'epingleRivale'].includes(f.genre), f.genre);
     const ou = `${genre}, (${x}, ${y}), ${f.genre}`;
-    assert.ok(b.m().feuille.decisions.some(d => d.nom === 'appel'), `${ou} : sans [Appel]`);
+    const o = offert(b); assert.ok(o, `${ou} : sans [Appel]`);
     const seul = banc({ gisements: G, etrangers: [], j2: codeAzur(CORPS.length, 0) }); seul.clic([x, y], genre);
     assert.equal(seul.soumis.length, 1, ou);
+    // sur le flocon (sa cellule, ou le cercle que l'écran dessine) et la feuille d'Azur ouverte : [Appel au flocon], le premier ; à l'aimant près, [Appel], après les ordres
+    const flocon = f.genre === 'rivale' && (gisementDe(b.vue, y * b.vue.W + x) >= 0 || floconDessine(b.vue, x + 0.5, y + 0.5) !== null);
+    assert.equal(o.nom, flocon ? 'appelFlocon' : 'appel', ou); if (f.genre === 'rivale') assert.equal(o.premier, flocon, ou); if (flocon) { douteux++; assert.equal(seul.soumis[0].typeAppel, 'gisement', ou); }
     // (d'une puce à l'autre, l'endroit touché reste)
-    for (let k = 1; k < f.puces.length; k++) { assert.equal(b.ctl.bouton('puce'), true); if (['rivale', 'structureAutre', 'epingleRivale'].includes(b.ctl.etat().feuille.genre)) assert.ok(b.m().feuille.decisions.some(d => d.nom === 'appel'), `${ou}, puce ${k}`); }
+    for (let k = 1; k < f.puces.length; k++) { assert.equal(b.ctl.bouton('puce'), true); if (['rivale', 'structureAutre', 'epingleRivale'].includes(b.ctl.etat().feuille.genre)) assert.equal(offert(b)?.nom, o.nom, `${ou}, puce ${k}`); }
     if (b.ctl.etat().feuille.genre !== f.genre) b.ctl.bouton('puce');
-    assert.equal(b.ctl.bouton('appel'), true, ou);
+    assert.equal(b.ctl.bouton(o.nom), true, ou);
     assert.deepEqual(b.soumis, seul.soumis, ou);
     vus[f.genre] = (vus[f.genre] ?? 0) + 1;
     f.puces.forEach((q, k) => {
       if (k === 0 || !DELLE.includes(q.genre)) return;
       const c = banc({ gisements: G, j2 }); c.clic([x, y], genre); assert.equal(c.ctl.bouton('puce', k), true);
-      assert.equal(c.ctl.etat().feuille.genre, q.genre); assert.equal(c.ctl.bouton('appel'), true, `${ou}, puce ${k}`); assert.deepEqual(c.soumis, seul.soumis, `${ou}, puce ${k}`);
+      assert.equal(c.ctl.etat().feuille.genre, q.genre); assert.equal(c.ctl.bouton(o.nom), true, `${ou}, puce ${k}`); assert.deepEqual(c.soumis, seul.soumis, `${ou}, puce ${k}`);
       vus[q.genre] = (vus[q.genre] ?? 0) + 1;
     });
     types[seul.soumis[0].typeAppel] = (types[seul.soumis[0].typeAppel] ?? 0) + 1;
   }
   assert.ok(vus.rivale > 10 && vus.structureAutre > 5 && vus.epingleRivale > 2, JSON.stringify(vus));
   assert.ok(types.gisement > 5 && types.etendue > 20, JSON.stringify(types));
+  assert.ok(douteux > 5, `douteux : ${douteux}`);
 });
 
 test('n1 (contre-s1-1d-b.md) : une Morsure due abandonnée parce que le jeu a ouvert une feuille ne dit pas que le joueur l\'a ouverte', () => {
