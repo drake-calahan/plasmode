@@ -1469,7 +1469,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
       if (ouverte('morsure')) decisions.push(decision('morsure'));
       if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
-      decisions.push(...appelIci(vue, feuille, notions, causes));
+      // (164 a) le toucher douteux, sur un flocon et sur elle : l'Appel au flocon d'abord
+      decisions[feuille.sol?.dabord === true ? 'unshift' : 'push'](...appelIci(vue, feuille, notions, causes));
       // (lot I4, § 2.3) à l'acte II (le champ 39 porte la rivale) : Humeur, Pacte, Front commun, besoins ; les actes
       // d'échange selon les notions ouvertes
       const rel = relationsDe(vue, feuille.org);

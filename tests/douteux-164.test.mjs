@@ -62,6 +62,15 @@ test('164 (a) : par-dessus une feuille ou une question ouverte, et sous la loupe
   const s = doigt(monde({ jetons: { libres: 0 }, epingles: [{ numero: 3, x: 50, y: 60, t0: 100 }] }), { camera: camera(9.5, 66, 46) });
   const u = s.toucher(s.ecran(78, 38.2), (ctl, q) => { const de = s.ecran(55, 52), a = s.ecran(60, 66); q('bas', de); q('bouge', [(de[0] + a[0]) / 2, (de[1] + a[1]) / 2]); q('bouge', a); q('haut', a); assert.ok(ctl.etat().question, 'la question est posée'); });
   assert.deepEqual([u.soumis, u.etat.question, effet(u)], [[], null, 'azur']);
+  // la loupe, ouverte entre deux épingles voisines : dedans, le même point, grossi
+  const l = doigt(monde({ jetons: { libres: 1 }, epingles: [{ numero: 3, x: 74, y: 38, t0: 100 }, { numero: 6, x: 75, y: 38, t0: 120 }] }), { camera: camera(7), genre: 'doigt' });
+  let q0 = null; const point = l.ecran(74.5, 38);
+  const v = l.toucher([700, 480], (ctl, q) => {
+    q('bas', point); q('haut', point); const o = ctl.etat().loupe; assert.ok(o, 'la loupe est ouverte');
+    const p = l.ecran(78, 38.2); q0 = [o.cx + (p[0] - point[0]) * o.facteur, o.cy + (p[1] - point[1]) * o.facteur]; assert.ok(Math.hypot(q0[0] - o.cx, q0[1] - o.cy) < o.rayon, `dans la loupe : ${JSON.stringify([q0, o.rayon, o.facteur])}`);
+    q('bas', q0); q('haut', q0); assert.deepEqual([ctl.etat().feuille?.genre, ctl.etat().feuille?.sol?.dabord], ['rivale', true]); ctl.bouton('fermer');
+  });
+  assert.equal(v.soumis.length, 0, 'sous la loupe non plus');
 });
 
 test('164 (a) : la cellule touchée prise entre-temps, [Appel au flocon] vise la cellule libre du flocon la plus proche de son centre ; plus aucune, il est gris et dit pourquoi', () => {
@@ -72,7 +81,7 @@ test('164 (a) : la cellule touchée prise entre-temps, [Appel au flocon] vise la
   const w = monde(), c = doigt(w, { camera: camera(9.5) }), u = c.toucher(c.ecran(78, 38.2));
   for (let i = 0; i < w.N; i++) if (Math.hypot(i % w.W - 78, Math.floor(i / w.W) - 37) <= 3) w.proprio[i] = 2;
   assert.deepEqual([u.hud().feuille.decisions[0].nom, u.hud().feuille.decisions[0].inactif], ['appelFlocon', true]);
-  assert.ok(u.hud().feuille.pourquoi.includes('Flocon couvert par Azur : mords-la d\'abord')); assert.equal(u.ctl.bouton('appelFlocon'), false); assert.deepEqual(u.soumis, []);
+  assert.ok(u.hud().feuille.pourquoi.includes('Flocon couvert par Azur : mords-la d\'abord.')); assert.equal(u.ctl.bouton('appelFlocon'), false); assert.deepEqual(u.soumis, []);
 });
 
 test('164 (a) : une épingle à toi posée ailleurs sur ce flocon : [Appel au flocon] ouvre sa feuille, sans second Appel (157 b)', () => {
