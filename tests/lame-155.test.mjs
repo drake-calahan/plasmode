@@ -2,7 +2,7 @@
 // Lame tracée sur Azur ouvrait un aperçu et [Confirmer], puis « Refus : hors du territoire », sans remède. La Lame est refusée
 // au tracé (le trait le montre avant qu'on relâche), sans aperçu ni [Confirmer], et la ligne dit où l'on peut couper.
 // Mutations qui doivent faire échouer un essai : coupeTracee ne lit plus refusCoupe ; le trait reste plein ; la coupe permise refusée ;
-// le remède ôté.
+// le remède ôté ; (décision 157 g) le tracé ne lit que les deux bouts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -28,14 +28,15 @@ function banc(v, L) {
 }
 
 test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur Azur hors de ta portée est refusée au tracé, avec le remède ; sur ton corps, elle ouvre son aperçu ; le tracé et la commande lisent le même refus', () => {
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0;
+  // (décision 157 g) les longs traits, dont les bouts sont loin de toi, passent quand leur milieu est à portée
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0;
   jouerScripte('contact', { graine: 11, duree: 3000, suivre(P, ev, tic) {
     if (tic !== 1025 && tic % 600 !== 599) return;
     const M = mondeDe(P), t = prendreTrame(P); if (t === null) return;
     const v = lecteur.lire(t.buffer), c = M.organismes[2].etat.coeurs[0].cellule, x = c % M.L, y = (c - x) / M.L;
     const h = M.organismes[1].etat.coeurs[0].cellule, hx = h % M.L, hy = (h - hx) / M.L;
     const cas = [[[x - 3, y - 3], [x + 3, y + 3]], [[x, y - 4], [x, y + 4]], [[hx + 3, hy - 3], [hx + 3, hy + 3]]];
-    for (let i = 0, n = 0; i < v.N && n < 12; i++) if (v.proprio[i] === 2 && v.revele[i] && i % 7 === 0) { n++; const q = [i % v.W, Math.floor(i / v.W)]; cas.push([[q[0], q[1] - 3], [q[0], q[1] + 3]]); }
+    for (let i = 0, n = 0; i < v.N && n < 12; i++) if (v.proprio[i] === 2 && v.revele[i] && i % 7 === 0) { n++; const q = [i % v.W, Math.floor(i / v.W)]; cas.push([[q[0], q[1] - 3], [q[0], q[1] + 3]], [[q[0], q[1] - 8], [q[0], q[1] + 8]], [[q[0] - 8, q[1]], [q[0] + 8, q[1]]]); }
     for (const [a, b] of cas) {
       const e = banc(v, M.L), ruban = e.tracer(a, b), refus = e.ctl.etat().refus;
       if (e.lances.length === 0 && (refus === null || refus.raison === R.invalide)) continue;   // rien de vu sous le trait
@@ -50,11 +51,16 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
         assert.equal(e.ctl.etat().fantome, null); assert.equal(e.ctl.bouton('confirmer'), false); assert.deepEqual(e.soumis, []);
         assert.equal(ruban.valide, false, `le trait le montre avant qu'on relâche (tic ${v.tic}, ${JSON.stringify([a, b, ruban, refus])})`); assert.equal(e.ctl.etat().lame, false);
         assert.deepEqual([refus.commande, refus.raison], [couper, R.horsTerritoire]);
-      } else { assert.equal(e.lances.length, 1, `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.equal(ruban.valide, true); }
+      } else {
+        assert.equal(e.lances.length, 1, `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.equal(ruban.valide, true);
+        const loin = ([u, w]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (v.proprio[(w + j) * v.W + u + i] === 1 || v.territoire[w * v.W + u] === 1) return false; return true; };
+        if (commande.cible === 2 && loin(a) && loin(b)) milieu++;
+      }
     }
     rendreTrame(P, t.buffer);
   } });
   assert.ok(refuses >= 3 && essais > refuses, `${refuses} refus sur ${essais} tracés`);
+  assert.ok(milieu >= 1, 'au moins un trait accepté par son seul milieu');
   const dit = texteRefus(couper, R.horsTerritoire);
   assert.doesNotMatch(dit, /^Refus|territoire/); assert.match(dit, /près de ton corps/); assert.match(dit, /Morsure/);
 });

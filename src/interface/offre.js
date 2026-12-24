@@ -99,26 +99,33 @@ export function segmentCoupe(px, py, nx, ny, cible) {
 }
 
 /**
- * Une coupe chez une rivale : un bout dans ton territoire (champ 20) ou à 2 cellules de ton corps, puis un jeton libre. Une
- * Morsure posée ouvre aussi son couloir, que la trame ne porte pas : le lieu n'est alors pas jugé ici, l'aperçu le dira.
+ * Une coupe chez une rivale : le trait passe dans ton territoire (champ 20) ou à 2 cellules de ton corps, puis un jeton libre
+ * (décision 157 g ; avant : un de ses bouts). Une Morsure posée ouvre aussi son couloir, que la trame ne porte pas : le lieu n'est alors pas jugé ici, l'aperçu le dira.
  */
 export function refusCoupe(vue, c) {
   if (!(c.cible > 0) || c.cible === JOUEUR) return 0;
-  if (!boutChezToi(vue, c.x0, c.y0) && !boutChezToi(vue, c.x1, c.y1) && !morsurePosee(vue)) return RAISONS.horsTerritoire;
+  if (!traitChezToi(vue, c) && !morsurePosee(vue)) return RAISONS.horsTerritoire;
   return vue.jetons[JE_LIBRES] <= 0 ? RAISONS.aucunJeton : 0;
 }
 function morsurePosee(vue) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPE_MORSURE) return true;
   return false;
 }
-// le bout (x, y) est dans le territoire du joueur, ou à 2 cellules d'une des siennes (COUPE.acceptation, 10), comme la commande la mesure (coupe.js,
+// les cases du trait, d'un bout à l'autre, par demi-pas, comme la commande les lit (coupe.js, acceptee)
+function traitChezToi(vue, c) {
+  const n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(c.x1 - c.x0), Math.abs(c.y1 - c.y0))));
+  for (let s = 0; s <= n; s++) if (pointChezToi(vue, c.x0 + (c.x1 - c.x0) * s / n, c.y0 + (c.y1 - c.y0) * s / n)) return true;
+  return false;
+}
+// le point (x, y) est dans le territoire du joueur, ou à 2 cellules d'une des siennes (COUPE.acceptation, 10), comme la commande la mesure (coupe.js,
 // chercherBorne : 5 par pas droit, 7 en diagonale) : les murs et les cellules d'une autre bloquent, et leur coin ferme la diagonale.
 // Forme d'avant : à vol d'oiseau, un bout derrière le mur de la brèche passait, et la commande le refusait. À 2 cellules, seuls un
 // pas droit, une diagonale ou deux pas droits tiennent dans la portée.
-function boutChezToi(vue, x, y) {
+function pointChezToi(vue, x, y) {
   const cx = Math.round(x), cy = Math.round(y), W = vue.W;
   if (!(cx >= 0 && cy >= 0 && cx < W && cy < vue.H)) return false;
   if (vue.territoire[cy * W + cx] === JOUEUR || vue.proprio[cy * W + cx] === JOUEUR) return true;
+  if (vue.proprio[cy * W + cx] === PROPRIO_MUR) return false;
   const en = (i, j) => (i >= 0 && j >= 0 && i < W && j < vue.H ? vue.proprio[j * W + i] : PROPRIO_MUR);
   const passe = q => q === PROPRIO_LIBRE || q === JOUEUR;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {

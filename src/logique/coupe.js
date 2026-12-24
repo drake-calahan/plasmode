@@ -126,7 +126,7 @@ function effacerBorne(T) { const n = T.bCompte[0], tou = T.bTouchees, dist = T.b
 /** (x, y) est-il un point de la maille ? (comme pour ta coupe : commandes.js) */
 function pointDe(monde, x, y) { return typeof x === 'number' && typeof y === 'number' && x >= 0 && y >= 0 && x <= monde.L - 1 && y <= monde.H - 1; }
 
-/** Un bout (x, y) du segment est-il à ≤ 2 cellules (distance du § 0) d'une cellule vivante de o ? (case arrondie) */
+/** Un point (x, y) du segment est-il à ≤ 2 cellules (distance du § 0) d'une cellule vivante de o ? (case arrondie) */
 function boutPres(monde, T, o, x, y) {
   const i = Math.round(y) * monde.L + Math.round(x);
   if (monde.proprio[i] === o) return true;
@@ -138,13 +138,19 @@ function boutPres(monde, T, o, x, y) {
   return oui;
 }
 
-/** Acceptation (point 1) : un bout à ≤ 2 cellules de o, ou dans son territoire, ou dans un couloir de Morsure de o. */
+/**
+ * Acceptation (point 1) : le segment passe à ≤ 2 cellules de o, ou dans son territoire, ou dans un couloir de Morsure de o ; ses
+ * cases sont lues d'un bout à l'autre, par demi-pas. (Décision 157 g du J3 ; forme d'avant : ses deux bouts seulement. Un segment
+ * parti de o coupait déjà n'importe où : la portée ne grandit pas.)
+ */
 function acceptee(monde, T, org, c) {
-  const L = monde.L, o = org.id;
-  for (let b = 0; b < 2; b++) {
-    const x = b === 0 ? c.x0 : c.x1, y = b === 0 ? c.y0 : c.y1, i = Math.round(y) * L + Math.round(x);
-    if (monde.territoire[i] === o || org.couloir[i] !== 0) return true;
-    if (boutPres(monde, T, o, x, y)) return true;
+  const L = monde.L, o = org.id, n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(c.x1 - c.x0), Math.abs(c.y1 - c.y0))));
+  let avant = -1;
+  for (let s = 0; s <= n; s++) {
+    const x = c.x0 + (c.x1 - c.x0) * s / n, y = c.y0 + (c.y1 - c.y0) * s / n, i = Math.round(y) * L + Math.round(x);
+    if (i === avant) continue;
+    avant = i;
+    if (monde.territoire[i] === o || org.couloir[i] !== 0 || (!monde.mur[i] && boutPres(monde, T, o, x, y))) return true;
   }
   return false;
 }
