@@ -984,7 +984,7 @@ un jeton jusqu'à la jonction : { n, x, y, type, t0, x2, y2, `chemin` }, où `ch
   cellules au plus) ; sans passage, ou à plus de 20 cellules, l'ordre tombe : `relierTombe` et sa cause, jeton libre.
 - *Lever* verrouille le jeton 60 tics. *Usure* : `usure` tics sans une cellule de plus au passage font tomber l'ordre (`epingleUsee`) ; un
   passage refait remet son compteur à 0.
-- La règle n'ajoute rien à la boucle une fois fermée : le flux décide. Mesuré, elle est encore fermée 90 s plus tard 5 fois sur 31
+- La règle n'ajoute rien à la boucle une fois fermée : le flux décide. Mesuré, elle est encore fermée 90 s plus tard 5 fois sur 33
   (`docs/v2/s1/lot-s1-2a2.md` § 3).
 - *L'aperçu.* `apercuRelier(vue, a, b)` et `cheminRelier(vue, r)` (`src/interface/relier.js`) refont la règle et le passage de la trame seule.
 
