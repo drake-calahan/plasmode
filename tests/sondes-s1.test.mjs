@@ -490,3 +490,29 @@ test('fumée : tools/sondes/campagne-s1.mjs — la campagne 4 du Scripté jusqu\
     assert.equal(lancer('campagne-s1.mjs', ...mauvais).code, 2, mauvais.join(' '));
   }
 });
+
+test('S1-2a2 (décision 158 d) : fumée de relier-s1.mjs --longueurs — les passages libres offerts par un lieu, sans rien changer aux règles : le plus court entre deux bras, murs et corps contournés ; le résumé dit la part que la borne de 20 cellules laisse ouverte', async () => {
+  const { passageLibre, resumerLongueurs, BORNE } = await import('../tools/sondes/relier-s1.mjs'), { petiteScene, poser, coeurEn } = await import('./aides/s1.mjs');
+  assert.equal(BORNE, 20);
+  // un tronc de (10, 5) à (10, 20) et deux bras vers l'est : du bout de l'un au bout de l'autre, 14 cellules libres (6 à 19)
+  const ligne = (n, f) => Array.from({ length: n }, (_, k) => f(k)), bras = y => ligne(20, k => [11 + k, y]);
+  for (const mur of [false, true]) {
+    const { monde: M, org } = petiteScene({ murs: mur ? ligne(48, k => [11 + k, 12]) : [] });
+    poser(M, org, [...ligne(16, k => [10, 5 + k]), ...bras(5), ...bras(20)]); coeurEn(M, org, 10, 12);
+    const i = (x, y) => y * M.L + x, r = passageLibre(M, [i(30, 5)], [i(30, 20)]);
+    // (le mur va du tronc au bord est de la maille : aucun passage)
+    if (mur) { assert.equal(r, null); continue; }
+    assert.equal(r.n, 14); assert.deepEqual([r.chemin[0], r.chemin.at(-1)], [i(30, 5), i(30, 20)]);
+    assert.ok(r.chemin.slice(1, -1).every(c => M.proprio[c] === 0 && M.mur[c] === 0));
+    // une cellule défendue sur la ligne droite : le passage la contourne, sans être plus court
+    const interdit = new Uint8Array(M.N); interdit[i(30, 12)] = 1;
+    const s = passageLibre(M, [i(30, 5)], [i(30, 20)], interdit); assert.ok(s.n >= 14 && !s.chemin.includes(i(30, 12)), JSON.stringify(s));
+  }
+  const l = [4, 8, 12, 30, null].map(n => ({ longueurs: true, lieu: 'detour', nature: 'joindre', n })), [r] = resumerLongueurs(l);
+  assert.deepEqual([r.lieu, r.nature, r.cas, r.sansPassage, r.mediane, r.ouverts, r.deuxTiers], ['detour', 'joindre', 4, 1, 10, 0.75, 12]);
+  const e = lancer('relier-s1.mjs', '--longueurs', '--lieux', 'detour', '--graines', '1-1', '--duree', '1900'); assert.equal(e.code, 0, e.erreur);
+  const cas = e.lignes.filter(x => !x.resume); assert.ok(cas.length >= 2 && cas.every(c => c.longueurs === true && c.lieu === 'detour' && c.graine === 1 && ['coupe', 'doubler', 'joindre'].includes(c.nature) && (c.n === null || c.n >= 1)), JSON.stringify(cas));
+  assert.ok(e.lignes.some(x => x.resume === true && x.cas + x.sansPassage === cas.filter(c => c.nature === x.nature).length), JSON.stringify(e.lignes));
+  assert.equal(lancer('relier-s1.mjs', '--longueurs', '--lieux', 'carmin').code, 2);
+  assert.equal(lancer('relier-s1.mjs').code, 2);
+});
