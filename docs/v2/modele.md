@@ -1489,8 +1489,10 @@ ne sont pas connues des règles : leurs vocations ne sont jamais offertes ; lot-
   l'entrée propre `couperDuGue` de `coupe.js`, que la file des commandes n'atteint pas : la commande `couper` (et
   `couperEtranger`) garde toujours l'acceptation, quel que soit l'objet soumis (corrections de contre-r3, M1).
   L'acceptation lit les deux bouts du segment (cahier du jalon 2, § 3.10.3, point 1) ; pour le joueur d'un lieu qui donne
-  `pousseChoisie`, elle lit tout le segment, par demi-pas, murs exclus (décision 157 g du J3) : une case à 2 cellules au plus de
-  son corps, dans son territoire ou dans un couloir de Morsure suffit, où qu'elle soit sur le trait.
+  `pousseChoisie`, elle lit tout le segment, par demi-pas (décision 157 g du J3) : une case à 2 cellules au plus de
+  son corps, dans son territoire ou dans un couloir de Morsure suffit, où qu'elle soit sur le trait. Un mur entre les deux bouts ne
+  compte pas ; un bout posé sur un mur compte comme avant (la coupe d'une brèche va d'un mur à l'autre). Tout ce que les deux
+  bouts permettaient reste permis.
 - **Scène** : `sceneLichen({ graine, lumiere, gue, veine, notions })` (64 × 32, acte II, le joueur en barre, le Lichen en
   disque au bout de la barre ; option `veine` : une veine tenue sur la ligne y = 15, x de 30 à 45, montage déclaré).
 
