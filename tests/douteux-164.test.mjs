@@ -122,3 +122,13 @@ test('164 (a) : l\'automate à l\'écran lit la feuille qui s\'ouvre : une Morsu
     assert.deepEqual([a.soumis.map(c => [c.type, c.typeAppel]), a.manques], [[['appeler', 'gisement']], 0], `${ou} : ${JSON.stringify(a.soumis)}`);
   }
 });
+
+test('164 a : l\'automate ouvre la feuille d\'une rivale là où elle est épaisse, loin de ton corps, comme un œil ; pas sur sa première cellule', async () => {
+  // (Premier contact, graine 1, tic 2938 : la première cellule d'Azur est un éclat seul au bord d'un flocon ; le doigt bruité de l'automate y posait un
+  // Appel, [Traiter] n'était jamais touché, et la partie gagnée finissait perdue. Essai I7 de tests/automate-ecran-lieux-j2.test.mjs)
+  const { plusEpaisse } = await import('../src/interface/automates/ecran.js');
+  const carte = ['....A.......', '............', '.....oo.....', '.AAAoo..AAA.', '.AAAoo..AAA.', '.AAAoo..AAA.', '............'], W = 12;
+  const C = { W, H: carte.length, proprio: Uint8Array.from(carte.join(''), c => (c === 'A' ? 2 : c === 'o' ? 1 : 0)) };
+  assert.deepEqual(plusEpaisse(C, 2), { x: 9, y: 4 }, 'le milieu de la masse que ton corps ne touche pas');
+  assert.equal(plusEpaisse(C, 3), null, 'plus rien d\'elle');
+});
