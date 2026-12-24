@@ -266,7 +266,7 @@ Relevés : `s2a1b-dedale-route.jsonl`, `s2a1b-dedale-complet.jsonl`.
 **m4.** Jalon à 60 cellules tout juste (K6) ; « aucun jeton » après le jalon refusé (K7) ; deux bras égaux, dans la commande et dans l'aperçu
 (K8, K9) ; couloir sous le bruit 0,15 (K12) ; diagonale fermée par un autre ou par un mur (K18). Le code était juste : ces essais sont nés
 verts, et leur échec est celui de la mutation. Douze mutations de plus à `mutations-s2a1.mjs`, 54 en tout : R12, R13, P11 à P14, A6 à A8 pour m4,
-D1 pour le Scripté, D2 et D3 pour S1-20. Les douze sont prises dans une copie jetable.
+D1 pour le Scripté, D2 et D3 pour S1-20. Rejouées toutes dans une copie jetable : **54 sur 54 prises**.
 
 ### 8.2 S1-13, une chauffe (m1)
 
@@ -294,7 +294,7 @@ but » : la première seconde où le flocon du but est tenu. La part est celle d
    14 % de biomasse finale en moins.
 2. **À La lampe, le score ne peut pas récompenser une Route.** La donnée du lieu interdit de gagner avant le tic 4 320 : le score le plus
    haut possible est 1,400, et sans Route le Scripté en est à 1,378. Une Route parfaite gagnerait **1,6 % au plus**. Les 5 % ne peuvent venir
-   que de défaites. Apprendre au Scripté à attendre la lampe avec une Route, ma première proposition, ne ferait donc pas tenir S1-20.
+   que de défaites. Apprendre au Scripté à attendre la lampe avec une Route, la première proposition du lot, ne ferait donc pas tenir S1-20.
    *Proposition* : retirer La lampe de la part Route de S1-20 ; y garder l'ordre ouvert (158 b) si S1-2c montre le disque annoncé dans l'aperçu.
    Tenir le flocon avant l'effet de la lampe (tic 3 599) n'explique pas à lui seul les défaites : 5 sur 15 parmi les parties qui le font par la
    Route directe, 3 sur 5 parmi les autres.
@@ -304,3 +304,8 @@ but » : la première seconde où le flocon du but est tenu. La part est celle d
    même type 2, et les distinguer après coup est impossible. *Proposition* : une clé de plus à l'état de l'épingle, écrite seulement quand le
    geste donne « explorer », donc sans effet sur les journaux d'avant ; et trancher en même temps le cas de la Route (§ 7, point 8), avant S1-2c.
    L'autre voie : écrire au § 2.6 que Remplacer sans ordre vaut un geste neuf, sauf pour Tenir.
+
+### 8.4 La suite complète
+
+Lue au journal de la CI, à c14f874 (tout le code de ces corrections) : run 51559395303, 3 101 essais, 3 095 passent, **6 échouent, les six de la
+dette nommée**. La campagne 4 n'y est plus. `npm run verifier` : code 0. Le commit qui ajoute ce paragraphe ne touche que des documents.
