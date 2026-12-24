@@ -98,7 +98,7 @@ const MUTATIONS = [
   ['C23', 'un réglage peut-être libre refusé sans la règle', CT, 'verrous[p] !== finCommune && verrous[p]', 'verrous[p]', gestes],
   ['C24', 'une Morsure due attend derrière une feuille', CT, 'if (pioche || fantome || question || feuille) { morsureDue', 'if (pioche || fantome || question || feuille) return; if (false) { morsureDue', gestes],
   ['C25', 'une Morsure due sans borne', CT, 'ATTENTE_MORSURE = 120;', 'ATTENTE_MORSURE = Infinity;', gestes],
-  ['C26', 'le message d\'une Morsure due perdu au premier bouton', CT, ": morsureDue ? { cle: 'morsureDue' } : null", ': null', gestes],
+  ['C26', 'le message d\'une Morsure due perdu au premier bouton', CT, ": morsureDue ? { cle: 'morsureDue' } : appelsDus", ': appelsDus', gestes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

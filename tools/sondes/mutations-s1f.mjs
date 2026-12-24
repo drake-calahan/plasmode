@@ -49,7 +49,7 @@ const MUTATIONS = [
   ['C8', 'la ligne d\'état élargit le panneau Économie sous la bulle', HU, '.hud .economie .corps { margin-top: 4px; max-width: calc(186px', '.hud .economie .corps { margin-top: 4px; max-width: calc(260px', ecran],
   ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();', 'ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
   ['D2', 'l\'Appel en attente en disque sur sa cible', LE, "else if (a.genre === 'appel') goutteEpingle(x, bas);", "else if (a.genre === 'appel') ctx.arc(x, bas, 9, 0, 2 * Math.PI);", ecran],
-  ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'if (tete <= RAYON_TETE)', 'if (false)', ecran],
+  ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'const tete = Math.max(0,', 'const tete = Infinity + Math.max(0,', ecran],
   ['E1', 'une Morsure sans effet ne s\'use pas', IN, 'return monde.tic - t.vu >= usure && !suspendue(org, t.n);', 'return false;', obeit],
   ['E2', 'une cellule visée morte ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.proche >= 0 && best < t.proche', obeit],
   ['E3', 'un pas du bras ne fait pas repartir le compteur', IN, 't.morte === 1 || (t.proche >= 0 && best < t.proche)', 't.morte === 1', obeit],

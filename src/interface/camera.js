@@ -112,6 +112,19 @@ export function versMonde(c, xEcran, yEcran) {
   return { x: l[0], y: l[1] };
 }
 
+/**
+ * (Décision 157 a) Le point du monde sous un point de l'écran, avec de quoi mesurer là où c'est dessiné : `{ x, y }`, celui de
+ * versMonde ; `ax, ay`, le point affiché (en cellules, avant que la courbure ne soit défaite) ; `versAffiche(x, y)`, qui
+ * courbe un point du monde (null sans ondes) ; `echelle`, celle de la carte. La distance à l'écran du doigt à un glyphe posé en
+ * (px, py) est celle de (ax, ay) à versAffiche(px, py) : dans la maille, la courbure l'étire ou la serre (selection.js, `vise`).
+ */
+export function pointVise(c, xEcran, yEcran) {
+  const ax = c.cx + (xEcran - centreX(c)) / c.echelle, ay = c.cy + (yEcran - centreY(c)) / c.echelle;
+  if (!c.ondes) return { x: ax, y: ay, ax, ay, versAffiche: null, echelle: c.echelle };
+  const l = c.ondes.versLogique(ax, ay);
+  return { x: l[0], y: l[1], ax, ay, versAffiche: c.ondes.versAffiche, echelle: c.echelle };
+}
+
 /** Le point de l'écran où se trouve un point du monde. */
 export function versEcran(c, x, y) {
   if (c.ondes) { const a = c.ondes.versAffiche(x, y); x = a[0]; y = a[1]; }

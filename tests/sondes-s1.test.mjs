@@ -320,6 +320,17 @@ test('fumée : tools/sondes/mutations-155.mjs (corrections de S1-1 après le jou
   assert.equal(noeud(['tools/sondes/mutations-155.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
+test('fumée : tools/sondes/mutations-157.mjs (la visée là où c\'est dessiné, décision 157) porte la visée (V), le toucher déjà appelé (T), le recousage (R), la faim (F) et la Lame (L), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-157.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(l.map(m => m.id), ['V1', 'V2', 'V3', 'V4', 'T1', 'T2', 'T3', 'T4', 'T5', 'R1', 'R2', 'R3', 'R4', 'F1', 'F2', 'F3', 'F4', 'F5', 'L1', 'L2', 'L3', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H10',
+    'B1', 'B2', 'B3', 'B4', 'B5', 'P1', 'P2', 'P3', 'P4', 'K1', 'K2', 'K3', 'K4', 'K5', 'N1', 'N2', 'N3', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S10', 'S7', 'S8', 'S9']);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-157.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
 test('fumée : tools/banc/epingles-s1f.mjs (lot S1-1f, 154 d) vise un flocon et deux places du sol libres de mur à Premier contact, aux trois tailles, au repos, en attente et posées', async () => {
   const { TAILLES, INSTANTS, cibles } = await import('../tools/banc/epingles-s1f.mjs'), { mondeDe, creerPartie } = await import('../src/jeu/partie.js');
   assert.deepEqual([TAILLES.map(t => [...t]), [...INSTANTS]], [[[1400, 966], [823, 707], [369, 905]], ['repos', 'attente', 'poses']]);

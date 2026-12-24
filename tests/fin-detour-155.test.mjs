@@ -30,7 +30,7 @@ test('155 g : Le détour entier (Scripté, graine 1) : après le premier prélè
   } });
   assert.ok(dites.has('Un coup de scalpel. Elle referme ailleurs.'), [...dites].filter(t => /scalpel/.test(t)).join(' | '));
   assert.ok(![...dites].some(t => /Trois coups/.test(t)));
-  const avant = P.get(5390); assert.equal(avant.temps, ''); assert.equal(avant.condition, 'Coupé : relie-le en 1:30.');
+  const avant = P.get(5390); assert.equal(avant.temps, ''); assert.equal(avant.condition, 'Coupé ? Relie-le en 1:30.');
   assert.deepEqual([5400, 5550, 5700, 6000, 6280].map(t => P.get(t).temps), ['Reste relié : 1:30', 'Reste relié : 1:15', 'Reste relié : 1:00', 'Reste relié : 0:30', 'Reste relié : 0:02']);
   assert.deepEqual([P.get(5700).condition, P.get(5700).issue, P.get(5700).etape], ['', '', 'Prélèvements : 2 sur 2'], 'plus de coupe à venir : deux lignes de moins, une de plus');
   const barres = [5390, 5400, 5550, 5700, 6000, 6280].map(t => P.get(t).progres);

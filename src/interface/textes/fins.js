@@ -18,7 +18,7 @@ const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 100, SEUIL_CO
 /** Ce qui aurait gagné, par lieu, après « Pour gagner : ». */
 export const POUR_GAGNER = gele({
   eveil: `tiens ${FLOCONS_EVEIL} flocons à la fois, hors le premier.`,
-  detour: `garde le flocon riche relié ; coupé, relie-le en ${DELAI_DETOUR}.`,
+  detour: `garde le flocon riche relié ; s'il est coupé, relie-le en ${DELAI_DETOUR}.`,
   // (lot S1-1b, décision 153 a : le moyen, et l'autre voie ; avant, « mets son cœur à ta merci, puis choisis. »)
   contact: 'prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.',
   lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',

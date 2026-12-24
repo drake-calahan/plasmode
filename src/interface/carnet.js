@@ -48,7 +48,7 @@
 import {
   JOUEUR, EVENEMENTS, CAUSES_PERTE, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, VIDE, GI_NUMERO, GI_RESTE,
   GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES,
-  JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, tenuDe,
+  JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
 import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
 import { APARTES, CONSEILS, LIGNES_PAGE } from './textes/eveil.js';
@@ -77,6 +77,9 @@ export const SILENCE_TENU = 200;
 export const CLE_CONSEILS = 'plasmode.v2.conseils';
 /** L'entrée de cette liste qui dit que le geste de « tache » a été fait (un Appel a visé une tache) dans une partie. */
 export const GESTE_TACHE = 'gesteTache';
+
+/** (Décision 157 m du J3) « repu » ou « affamé », de rang a1, d'un cœur provisoire : le carnet parle du premier ; ressenti.js dit le second. */
+const duSecondCoeur = (vue, type, a1) => (type === EVENEMENTS.coeurRepu || type === EVENEMENTS.coeurAffame) && !!vue.coeurs && (vue.coeurs[a1 * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0;
 
 /** La mémoire locale du navigateur (localStorage), sous try/catch ; sans elle (Node, stockage refusé), elle se tait. */
 export function memoireLocale() {
@@ -274,7 +277,7 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       const E = vue.evenements;
       for (let r = 0; r < EV_LIGNES; r++) {
         const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
-        if (type === 0) continue;
+        if (type === 0 || duSecondCoeur(vue, type, a1)) continue;
         if (type === EVENEMENTS.gisementRevele && a2 === JOUEUR && vue.tic > 0) mettre('gisementRevele', 'aparte', temps);
         else if (type === EVENEMENTS.coeurRepu && a3 === JOUEUR) mettre('coeurRepu', 'aparte', temps);
         // (décision 155 c) la cible −1 : ce cœur ne marche pas seul, « Le centre se met en marche » serait faux (ressenti.js dit la cause)
@@ -492,7 +495,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
       else if (a.etat) vu = a.etat(vue, ctx);
       else for (let r = 0; r < EV_LIGNES && !vu; r++) {
         const b = r * EV_LARGEUR;
-        vu = V[b + EV_TYPE] === a.evenement && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
+        vu = V[b + EV_TYPE] === a.evenement && !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
       }
       if (vu) { declenchees.add(l.id); attente.push(l); }
     }

@@ -88,7 +88,8 @@ test('155 e : le bandeau d\'Azur garde sa place tant qu\'elle est libre : il ne 
 
 for (const [joueur, graine, duree] of [['neuf', 11, 3200], ['scripte', 1, 3200]]) test(`155 e : Premier contact entier (${joueur}, graine ${graine}), une image par seconde : le bandeau d'Azur ne couvre ni épingle, ni flocon, ni combat ; une étiquette au plus par combat, et le bandeau reste montré`, () => {
   const r = mesurerEtiquettes(graine, { joueur, duree });
-  assert.ok(r.images >= 300 && r.combats > 0, JSON.stringify({ ...r, detail: undefined }));
+  // (157 g) au moins 250 images : la Lame lit tout le trait, le Scripté gagne la graine 1 au tic 2 580 au lieu de 3 360 (avant : 300)
+  assert.ok(r.images >= 250 && r.combats > 0, JSON.stringify({ ...r, detail: undefined }));
   assert.deepEqual(r.azurSur, { epingle: 0, flocon: 0, combat: 0 });
   assert.ok(r.anneauMax <= 1, `${r.anneauMax} étiquettes dans l'anneau de mur`); assert.ok(r.azur >= 0.95 * r.images, `${r.azur} sur ${r.images}`);
 });

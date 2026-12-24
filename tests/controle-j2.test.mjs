@@ -118,7 +118,7 @@ test('J2-56 : glisser depuis le corps — Appel ou Morsure ; ferme la feuille ; 
   b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); assert.deepEqual([b.soumis, b.lances], [[], []]);
 });
 
-test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe si le segment croise une veine, sinon désarme ; annule ; défile', () => {
+test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe si le segment croise une veine, sinon reste armée ; annule ; défile', () => {
   let b = banc(); const cx = b.camera.cx;
   b.glisser(b.ecran(85, 70), b.ecran(70, 70));
   assert.ok(b.camera.cx > cx + 5, 'la vue a glissé'); assert.deepEqual(b.soumis, []);
@@ -128,10 +128,11 @@ test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe s
   b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(76, 57), b.ecran(76, 64));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); sans(b, 'lame');
-  // Lame armée, sans veine sous le segment : désarme, sans fantôme
+  // Lame armée, sans veine sous le segment : ni fantôme ni vue qui glisse, et la Lame reste armée (refondu, décision 157 k, défaut N9 :
+  // un second joueur neuf, son trait refusé sans un mot, posait un Appel au trait suivant ; forme d'avant : « désarme »)
   b = ouvrir.lame(banc()); const cx3 = b.camera.cx;
   b.glisser(b.ecran(85, 30), b.ecran(85, 40));
-  assert.deepEqual(b.lances, []); sans(b, 'lame'); assert.equal(b.camera.cx, cx3);
+  assert.deepEqual(b.lances, []); assert.equal(b.etat().lame, true, 'la Lame reste armée'); assert.equal(b.camera.cx, cx3);
   b = ouvrir.fantome(banc());
   b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'fantome');
   // pioche : défile les cartes, la vue ne bouge pas
@@ -458,7 +459,7 @@ test('décision 91 a, J2-60 (i) : sur une cellule du sol d\'un gisement révél�
   assert.deepEqual(b.soumis, []); assert.equal(b.etat().feuille?.genre, 'structure');
 });
 
-test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune veine mais passe à moins de P.rayonCoupe d\'une cellule d\'Azur ouvre le fantôme de sa coupe, cible Azur ; au-delà, la Lame se désarme sans coupe', () => {
+test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune veine mais passe à moins de P.rayonCoupe d\'une cellule d\'Azur ouvre le fantôme de sa coupe, cible Azur ; au-delà, rien n\'est coupé et la Lame reste armée (157 k)', () => {
   assert.equal(CONTROLE.RAYON_COUPE, SCALAIRES.rayonCoupe[0], 'le rayon de coupe du joueur (parametres.js)');
   // x = 83 : à 1 cellule de la rangée d'Azur (x 70 à 82, y 60 et 61), sans la croiser
   let b = ouvrir.lame(banc(PRES));
@@ -467,7 +468,7 @@ test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune v
   // x = 85 : à 3 cellules, au-delà de 1,5 : rien
   b = ouvrir.lame(banc());
   b.glisser(b.ecran(85, 57), b.ecran(85, 64));
-  assert.deepEqual(b.lances, []); sans(b, 'lame');
+  assert.deepEqual(b.lances, []); assert.equal(b.etat().lame, true);   // forme d'avant : désarmée (sans(b, 'lame'))
 });
 
 // Décision 92 (f), défaut 1 de contre-d91a : la mutation de signe de procheVivante (`d2 > r2` devenu `d2 < r2`) passait les
@@ -476,7 +477,7 @@ test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune v
 test('décision 92 (f), J2-60 (ii) : Lame armée, un tracé à 2 cellules d\'Azur (x = 84, dans la boîte de recherche, au-delà de P.rayonCoupe) ne lance aucune coupe', () => {
   const b = ouvrir.lame(banc());
   b.glisser(b.ecran(84, 57), b.ecran(84, 64));
-  assert.deepEqual(b.lances, []); sans(b, 'lame');
+  assert.deepEqual(b.lances, []); assert.equal(b.etat().lame, true);   // (157 k) forme d'avant : désarmée
 });
 
 test('décision 90 (b) : Lame armée, le jeu du doigt est de 4 px (une coupe courte ouvre son fantôme) ; sans Lame, 10 px', () => {

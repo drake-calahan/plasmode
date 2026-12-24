@@ -351,7 +351,7 @@ export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_
  * d'abord (puis genre, puis x) ; une ligne vide a le genre 0, et 0 partout. EC_GENRE (GENRES_ECHEANCE), EC_DEBUT et EC_EFFET
  * des tics, EC_X et EC_Y la cellule, EC_ETAT selon le genre. Faim (4, le seul écrit au lot S1-1c) : une ligne par cœur
  * affamé du joueur, EC_DEBUT la fin de pouls qui a compté sa première faim, EC_EFFET le tic de sa marche si la faim dure, ou −1
- * s'il ne marche pas seul (décision 155 c, `coeurFixe`),
+ * s'il n'ira nulle part (décisions 155 c et 157 e, `coeurIrait` de coeur.js),
  * EC_X et EC_Y le cœur, EC_ETAT ses pouls de faim d'affilée, 3 au plus. */
 export const EC_GENRE = 0, EC_DEBUT = 1, EC_EFFET = 2, EC_X = 3, EC_Y = 4, EC_ETAT = 5, EC_LARGEUR = 6, EC_LIGNES = 8;
 /** Champ 49, budget du pouls (sprint S1, § 2.17 ; budget.js), à la dernière fin de pouls : revenu, entretien (négatif) et

@@ -6,7 +6,7 @@ partagés, `nice -n 19`). Aucune mesure de coût, aucun run de CI.
 
 **En bref.** Quand le joueur donne un ordre, l'écran répond à l'image suivante ; quand il subit un coup, l'écran dit où et
 pourquoi. Le corps ne pousse que vers les Appels du joueur. **Son cœur, lui, peut encore bouger sans ordre** : quand il a faim à
-Premier contact, et quand son corps se rompt (§ 6). Premier contact se gagne par le siège, et l'écran l'explique.
+Premier contact, et quand son corps se rompt ; l'écran l'annonce dans les deux cas (§ 6). Premier contact se gagne par le siège, et l'écran l'explique.
 
 - **Tenus : S1-01 à S1-09, S1-11 à S1-13**, et S1-10 avec le joueur automatique d'aujourd'hui.
 - **Non tenu : S1-15** (la riposte d'Azur ne joue jamais). Reportée en T2, comme S1-16 (a) et (c).
@@ -181,9 +181,11 @@ Relevés : `releves/155-*`. J2-38, 10 sur 10, relivre les quatre lieux (`livrais
 
 1. **Premier contact : le cœur y marche encore** quand il a faim (155 i : jugé à part, annoncé). Proposition : garder ainsi, et donner l'ordre
    « déplacer le cœur » en T2.
-2. **Le cœur peut encore sauter sans ordre après une rupture**, dans tous les lieux : coupé de son corps, il rejoint le plus gros morceau. Vu à Premier
-   contact, campagne 4, tic 2 639, de (22, 57) à (73, 57). La décision ne parle que de la faim. **Au sens de 155 (i), c'est une partie qui bouge
-   sans ordre** : le second joueur neuf peut renvoyer le lot pour cela. Proposition : le trancher avant lui, au moins par une annonce.
+2. **Le cœur qui saute après une rupture** sans coupe : tranché par la décision 156 (a). La règle reste, elle garde au joueur la plus grande part
+   de son corps ; elle ne se fait plus en silence. Au même tic : « Ton cœur est passé ici, sur ton plus gros morceau », un trait fléché depuis
+   son ancienne place (trois pouls), et au carnet la cause, la direction et le remède. Rare : une partie sur 18 (Premier contact, Le détour, La
+   lampe, Scripté et écran, graines 1 à 3). Vérifié dans cette partie-là (Le détour, écran, graine 3, tic 3 609, de (57, 20) à (76, 39)).
+   Essais 49dfc55 (vus échouer) et 0e7cc7d, code a94bffb ; huit mutations jouées à la main, trois survivaient, prises par 0e7cc7d.
 3. **La lampe** : l'encaissé baisse de moitié et un cœur meurt une fois (écran, graine 7), sans défaite. Proposition : le regarder avec S1-10 en T2.
 4. **La Lame, une Morsure déjà posée** : l'écran ne connaît pas le couloir qu'elle ouvre ; l'aperçu s'ouvre, puis dit le refus. Proposition : porter le
    couloir dans la trame en T2.
@@ -191,3 +193,51 @@ Relevés : `releves/155-*`. J2-38, 10 sur 10, relivre les quatre lieux (`livrais
    le panneau dit « Cœur repu » du premier (Scripté, graine 2, tic 6 200) ; rien ne dit lequel. Non corrigé ; proposition : nommer le second en T2.
 6. **T2 (155 j)** : relier deux bras ; déplacer le cœur à l'acte I ; les temps morts de l'Éveil (73 à 76 %) et de la fin du Détour ; « en attente »
    plus de 70 s avec trois jetons.
+
+## 7. Après le second joueur neuf (décision 157)
+
+Le second joueur neuf (`neuf-s1-1-b.md`) gagne six parties sur six et renvoie : 70 % de causes connues pour 80 % demandés, trois défauts bloquants
+ou lourds (N1 à N3), quatorze en tout. N1 est réglé par la décision 156 (a) ; le reste ici, sur `claude/s1-coeur-saut`.
+
+### 7.1 La cause trouvée en rejouant, que personne n'avait mesurée
+
+La peau courbe l'image ; la sélection mesurait ses distances dans la maille droite. **À la souris, un clic au centre de la tête d'une épingle la
+ratait une fois sur quatre, et posait un second Appel.** C'est une part de « plus de contrôle » et de « les Appels ne marchent plus ». Tout se mesure
+maintenant à l'écran, à la forme dessinée (`pointVise`), sur la carte comme dans la loupe (157 a). Toucher un flocon déjà appelé ouvre la feuille
+de son Appel au lieu d'en poser un second (157 b).
+
+### 7.2 Ce qui a changé, défaut par défaut
+
+| Défaut | Avant | Maintenant | Lettre |
+|---|---|---|---|
+| N2 | un Appel donné après [Lever] se perdait | il est noté, montré, et part dès que le jeton est libre | h |
+| N3, N4 | « affamé » sur un corps qui gagne ; date et flèche fausses | rien tant que le corps gagne ; date seulement si le cœur va marcher ; flèche vers sa vraie cible | e |
+| N5 | la bulle conseille une Poussée refusée | elle ne vient que sur une épingle dont la feuille l'offre à cet instant | j |
+| N6, N13 | bouton refusé de la même couleur, boutons et puces sans nom, « Refus : » non demandé | style propre, un nom partout, la cause commence par le nom du bouton | i |
+| N7 | « recoudre » refusé, « ton corps y est déjà » | un toucher sur la part pose l'Appel au bon endroit | d, m |
+| N8 | un second cœur naît et disparaît sans un mot | sa naissance et ses deux fins sont dites, il porte son nom, le panneau ne parle que du premier | m |
+| N9 | la Lame ne lisait que les bouts du trait, puis se rangeait sans un mot | tout le trait compte ; mal placée, elle reste armée et dit où passer | g, k |
+| N10 | « gagné sans Trancher » après avoir tranché Azur | « gagné sans couper ton corps » | n |
+| N11 | « d'abord » et « en attente » sur la même épingle | une seule vérité, et un numéro par épingle sur la carte dès qu'une attend | l |
+| N12 | la bulle s'efface sous le doigt | elle ne s'use pas en pause, s'efface en 0,6 s à sa place et prend encore les touchers | j |
+| N14 | « Coupé : », « 2 sur 8 », « dans 5 s », flocon épuisé muet, deux tailles pour un trou | « Coupé ? Relie-le en 1:30. », « 2 cellules sur 8 », « Morsure d'Azur dans 5 s », « vide », une taille | k |
+
+### 7.3 Ce que la Lame change au jeu
+
+Seule règle du corps touchée (157 g), pour le joueur d'un lieu à `pousseChoisie`. Premier contact, Scripté, graines 1 à 10, avant (4be76f7) et
+après (31f68ed) : **10 victoires sur 10 des deux côtés** ; durée moyenne 3 270 puis 3 102 tics (− 5 %). Quatre graines gagnent plus tôt (1, 4, 7, 8 : de 360 à 1 020
+tics), une plus tard (6 : de 3 120 à 4 260), cinq ne changent pas. Les journaux gelés se rejouent au bit près.
+
+### 7.4 Essais refondus, mutations
+
+- **Refondus, forme d'avant citée dans chacun** : les textes ci-dessus (arrivee-155, ressenti-s1, lentilles-j2, finitions-s1, fin-detour-155, relecture-u1e,
+  ui-u1, carnet-acte2, offres-155) ; « la Lame se désarme » devenu « reste armée » (lame-155, controle-j2, J2-56 et J2-60 ii) ; la longueur d'une
+  partie du Scripté, gagnée plus tôt (etiquettes-155) ; le modèle des touchers bruités (J1-18), qui suit la règle b. Aucun essai sauté ni ôté.
+- **Mutations** : `tools/sondes/mutations-157.mjs`, 58 mutations. Les 27 des lettres i à m et les quatre du recousage rejouées à 737636a : 29 prises, deux survivaient
+  (la Morsure sans le nom de sa souche, la part touchée sur une structure) ; chacune a maintenant son essai.
+- **Suite** : SUITE_157.
+
+### 7.5 Ce qui attend T2
+
+Relier deux bras et déplacer le cœur, comme ordres ; « Azur a recousu » après ta coupe (la trame ne le publie pas) ; montrer la zone où la Lame coupe ; la
+faim à Premier contact, continue (14 à 24) sur un corps qui gagne : l'écran ne ment plus, la mesure reste à revoir.

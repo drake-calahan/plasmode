@@ -20,6 +20,7 @@ export const MESSAGES_GESTE = gele({
   dehors: 'Hors du lieu : relâche sur le sol.',
   corps: 'C\'est ton corps : glisse d\'ici vers le sol ou un flocon pour appeler.',
   // (décision 155 b) ce qu'un état ouvert a pris d'un ordre : le toucher l'a fermé, il reste à refaire
+  dejaAppele: 'Un Appel part déjà vers ce flocon.',   // (décision 157 b)
   feuilleFermee: 'Feuille fermée : touche de nouveau pour appeler.',
   questionFermee: 'Ordre annulé : aucune épingle n\'a été remplacée.',
   apercuFerme: 'Aperçu fermé, rien n\'est fait : touche de nouveau pour appeler.',
@@ -29,6 +30,9 @@ export const MESSAGES_GESTE = gele({
   ouverture: 'Un instant : le lieu s\'ouvre.',
   sansEpingle: 'Aucune épingle choisie : mets la souris dessus. Tab va aussi de l\'une à l\'autre.',
   // une Morsure sans Appel libre et sans épingle à lever : tous les jetons sont verrouillés
+  // (décision 157 h) l'Appel donné juste après [Lever] : il attend le jeton qui revient
+  appelDu: 'Appel noté : il part dès que son jeton est libre, dans 1 pouls.',
+  appelAbandonne: 'Appel annulé : aucun jeton ne s\'est libéré. Rappelle.',
   sansJeton: 'Aucun Appel libre : attends la fin du verrou d\'un jeton, puis mords.',
   // l'épingle choisie est levée pour une Morsure ; son jeton est verrouillé un pouls
   morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dès que son jeton est libre, dans 1 pouls.',
@@ -59,11 +63,11 @@ const REMEDES = {
   },
   [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA },
   [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.' },
-  [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA },
+  [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA, [R.ordreInvalide]: 'Ton corps n\'est pas encore à cette épingle : attends qu\'il y arrive.' },
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
-  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: 'Trop loin pour couper : trace près de ton corps, ou pose d\'abord une Morsure sur elle.' },
+  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine. La Lame reste armée.', [R.horsTerritoire]: 'Trop loin pour couper : passe à 2 cellules de ton corps, ou le long du bras d\'une Morsure. La Lame reste armée.' },
   [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Cette forme ne se rétracte pas : choisis-en une autre.' },
   [C.traiter]: {
     [R.pasAMerci]: 'Plus à ta merci : son cœur s\'est dégagé. Entoure-le encore.',
@@ -80,6 +84,9 @@ gele(REMEDES);
  * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js).
  */
 export const texteRefus = (commande, raison, seuilPoussee = 5) => commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee) : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
+
+/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle d'abord. » */
+export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {
@@ -114,7 +121,21 @@ export const ligneMorsureUsee = (dx, dy) => { const d = direction(dx, dy); retur
 
 /** (décision 155 f) Le trou de n cellules qui reste devant un bras arrivé : l'étiquette, et la ligne du carnet, qui dit quoi faire. */
 export const trouReste = n => `il reste un trou ${n > 1 ? `de ${n} cellules` : 'd\'une cellule'}`;
-export const ligneTrou = n => `Ton bras est arrivé, mais ${trouReste(n)} devant lui. Pose un Appel ${n > 1 ? 'au milieu du' : 'dans ce'} trou.`;
+// (décision 157 k) sans la taille : la ligne reste 12 s, le trou se comble pendant ce temps, et l'étiquette seule la suit
+export const ligneTrou = n => `Ton bras est arrivé, mais il reste un trou devant lui. Pose un Appel ${n > 1 ? 'au milieu du' : 'dans ce'} trou.`;
+
+/**
+ * (décision 156 a) Le corps s'est rompu sans coupe et le cœur est passé sur le plus gros morceau : l'étiquette où il arrive, et la ligne du
+ * carnet ; (dx, dy) : de son ancienne place à la neuve.
+ */
+export const COEUR_SAUTE = 'Ton cœur est passé ici, sur ton plus gros morceau';
+export const ligneSaut = (dx, dy) => { const d = direction(dx, dy); return `Ton corps s'est rompu : ton cœur est passé sur le plus gros morceau${d ? `, vers ${d}` : ''}. Pose un Appel sur l'autre part : ton corps la recoud.`; };
+
+/** (décision 157 m) Le second cœur, né seul dans une part coupée (coeur.js, cœur provisoire) : son nom, sa naissance, et ses deux fins. */
+export const SECOND_COEUR = 'Second cœur';
+export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra son sucre.';
+export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a rendu son sucre au premier.';
+export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
 
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
 const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
@@ -135,7 +156,9 @@ export const COEUR_MORT = 'Ton cœur est mort ici';
 /** (§ 3.3, point 1) Le trait de service : ses mots. */
 export const SERVICE_ATTENTE = 'en attente', SERVICE_DABORD = 'd\'abord';
 /** Une épingle Prendre : les cellules de sa cible qu'elle tient, sur ce qu'il en faut. */
-export const serviceTenues = (k, n) => `${k} sur ${n}`;
+export const serviceTenues = (k, n) => `${k} cellule${k > 1 ? 's' : ''} sur ${n}`;
+/** (décision 157 l) Le numéro que disent les feuilles, devant le mot de l'épingle ; seul quand elle n'en a pas. */
+export const serviceNumero = (rang, texte) => (texte === null ? String(rang) : `${rang} · ${texte}`);
 /** Une épingle qui ne progresse plus : le temps avant qu'elle s'use. */
 export const suse = tics => `s'use dans ${duree(tics)}`;
 /** (§ 3.3, point 5) Le combat : une cellule de contact qui perd ; `soi` : la tienne. */
@@ -150,8 +173,8 @@ export const combatCourt = (n, mordues) => (mordues < 2 ? null : `${mordues} mor
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */
 export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
 
-/** (§ 3.4) La feuille d'une épingle qui ne reçoit rien : `premiere`, le rang de l'épingle servie avant elle (0 : aucune). */
-export const ligneSansService = (rang, premiere) => (premiere > 0 ? `Rien ne pousse vers l'épingle ${rang} : l'épingle ${premiere} passe d'abord.` : 'Rien ne pousse encore vers cette épingle.');
+/** (§ 3.4) La feuille d'une épingle qui ne reçoit rien : `premiere`, le rang de l'épingle servie avant elle (0 : aucune ; le sien : elle porte « d'abord », décision 157 l). */
+export const ligneSansService = (rang, premiere) => (premiere === rang ? 'Cette épingle passe d\'abord, mais rien ne pousse encore vers elle.' : premiere > 0 ? `Rien ne pousse vers l'épingle ${rang} : l'épingle ${premiere} passe d'abord.` : 'Rien ne pousse encore vers cette épingle.');
 
 /** (§ 3.3, point 4) Le bandeau économique. */
 export const stockP = p => `P stocké ${p}`;
@@ -206,7 +229,7 @@ export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touc
 // (marques.js), dit comme un geste réussi
 const CATEGORIES = Object.freeze(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage', 'Organes']);
 const FAITS = Object.freeze(['', 'Fourche gardée', 'chemins courts', 'cœur remplaçable', 'cœur très remplaçable', 'Azur dévorée', 'Morsure tenue', '', 'lieu presque tout révélé',
-  'gisement trouvé en explorant', '3:00 au Calme', 'gagné sans Trancher', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
+  'gisement trouvé en explorant', '3:00 au Calme', 'gagné sans couper ton corps', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
   'organe actif 3:00 de suite', 'trois vocations', 'habitude acquise', 'raid paré', 'dons à une rivale', 'fusion']);
 /** « Prédation + 1 : Morsure tenue » ; sans fait connu, la catégorie seule. */
 export const ligneMarque = (categorie, fait) => `${CATEGORIES[categorie] ?? 'Marque'} + 1${FAITS[fait] ? ` : ${FAITS[fait]}` : ''}`;

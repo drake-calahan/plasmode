@@ -19,14 +19,14 @@ const ordres = ['tests/ordres-155.test.mjs'], coeur = ['tests/coeur-155.test.mjs
 const lame = ['tests/lame-155.test.mjs'], cercle = ['tests/cercle-azur-155.test.mjs'], fin = ['tests/fin-detour-155.test.mjs'], mots = ['tests/ressenti-s1.test.mjs'], noms = ['tests/noms-libres-155.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v.nette) appel(v.cible); else dire(mot);', 'dire(mot);', ordres],
+  ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v.nette) appelTouche(v.cible); else dire(mot);', 'dire(mot);', ordres],
   ['D1b', 'un glisser du corps laisse l\'état ouvert', CT, 'consomme = false; if (ouvert()) fermerTout();', 'consomme = false;', ordres],
   ['D1c', 'l\'Appel retenu par la pioche se perd sans un mot', CT, "} else if (consomme && pioche) dire('piocheDabord');", '}', ordres],
   ['D1d', 'une lecture qui finit sur une cible ne dit rien', CT, "viseeSous(lecture.x, lecture.y) !== null) dire('lecture');", 'viseeSous(lecture.x, lecture.y) !== null) ;', ordres],
   ['D2a', 'le cœur du joueur marche malgré coeurFixe', CO, 'const marche = coeurFixe(monde, org) ? 0 : 1;', 'const marche = 1;', coeur],
   ['D2b', 'le cœur d\'une rivale reste en place aussi', CO, 'return org.id === 1 && monde.etatJ2.lieu.coeurFixe === 1;', 'return monde.etatJ2.lieu.coeurFixe === 1;', coeur],
-  ['D2c', 'la trame date une marche qui n\'aura pas lieu', TR, 'fixe ? -1 : effet, x,', 'effet, x,', coeur],
-  ['D2d', 'la page parle d\'un cœur en place comme d\'un cœur qui marche', VE, 'return T[b + EC_ETAT] >= 3 ? -1 : null;', 'return null;', coeur],
+  ['D2c', 'la trame date une marche qui n\'aura pas lieu', TR, 'coeurIrait(monde, org, coeurs[h]) ? effet : -1, x,', 'effet, x,', coeur],
+  ['D2d', 'la page parle d\'un cœur en place comme d\'un cœur qui marche', VE, ' ? FAIM_MUETTE : -1) : null;', ' ? null : null) : null;', coeur],
   ['D3a', '[Poussée] offerte sans lire le refus', HU, 'COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee)', 'COMMANDES.pousser, 0', offres],
   ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'return b < 0 || !attire(vue, b) ? JAMAIS : 0;', 'return b < 0 ? JAMAIS : 0;', offres],
   ['D3c', 'la cause d\'un bouton grisé n\'est pas écrite', HU, 'if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];', '', offres],
