@@ -16,12 +16,12 @@ import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
-  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
-  CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
+  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y, CO_TRESOR,
+  CO_LARGEUR, CO_LIGNES, BI_REVENU, BI_SURPLUS, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
-import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, COEUR_SANS_SUCRE, rnd, nomStructure } from './textes/eveil.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, aFaim, COEUR_SANS_SUCRE, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, epingleDans, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, vientManger, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
@@ -54,7 +54,7 @@ const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.
 // sortie (TRAVAUX), hors de ce que la scène rend ; les textes qui changent sont gardés par leur valeur affichée (garde.js).
 const TRAVAUX = new WeakMap(), TETES = tetesNeuves();
 const RANGS = Array.from({ length: EP_LIGNES + 1 }, (_, k) => String(k + 1));
-const TEXTE_FAIM = etiquetteFaim(''), TEXTE_FAIM_FLOCON = etiquetteFaim('flocon'), TEXTE_FAIM_VERS = etiquetteFaim('corps');
+const TEXTE_FAIM = etiquetteFaim(''), TEXTE_CHERCHE = etiquetteFaim('', false), TEXTE_FAIM_FLOCON = etiquetteFaim('flocon'), TEXTE_FAIM_VERS = etiquetteFaim('corps');
 // les restes et les débits de la lentille Flux, écrits d'avance jusqu'à 4 095 S
 const RESTES = tableEntiers(etiquetteReste, 4095, GI_LIGNES), DEBITS = tableEntiers(etiquetteDebit, 4095, TR_LIGNES);
 
@@ -225,14 +225,15 @@ export const FLECHE_MIN = 3;
  * montre, “Cœur affamé → flocon” » ; toujours visible). Sa tête, dans cet ordre :
  * 1. la cible de la migration (champ 11) quand elle est sur un flocon révélé : le centre de ce flocon, « → flocon » ;
  * 2. sinon la cible elle-même, le barycentre de ce que le corps absorbe : « → ce qui te nourrit » ;
- * 3. sans cible distincte du cœur, l'étiquette seule au-dessus du cœur (`trait` faux).
+ * 3. sans cible distincte du cœur, l'étiquette seule au-dessus du cœur (`trait` faux) : « Cœur affamé » s'il a faim (`affame`, décision
+ *    163 k), sinon « Ton cœur cherche à manger ».
  * (décision 157 e, défaut N4 du second joueur neuf) Avant, sans cible sur un flocon, la flèche montrait le flocon du plus fort débit :
  * souvent celui que le cœur quittait, pendant qu'il partait à l'opposé.
  * Un cœur qui reste en place dans un corps qui perd (`enPlace`) n'a pas de flèche : la cause seule, « Ton cœur ne reçoit rien ».
  * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Écrit `{ x0, y0, x1, y1, texte, trait }`
  * dans la flèche de t (p : le centre du cœur à l'écran), la rend.
  */
-function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter, enPlace) {
+function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter, enPlace, affame) {
   const G = vue.gisements, f = t.fleche, tete = t.q;
   let trouvee = false, versFlocon = false;
   if (!enPlace && cx >= 0 && cy >= 0 && dedans(vue, cx, cy)) {
@@ -240,19 +241,24 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter, enPlace)
     if (g >= 0) { centreDans(camera, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
   }
   if (!enPlace && !trouvee && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) { centreDans(camera, cx, cy, tete); trouvee = true; }
-  f.x0 = p.x; f.y0 = p.y; f.x1 = p.x; f.y1 = p.y; f.trait = false;
-  f.texte = enPlace ? COEUR_SANS_SUCRE : versFlocon ? TEXTE_FAIM_FLOCON : trouvee ? TEXTE_FAIM_VERS : TEXTE_FAIM;
+  const px = p.x, py = p.y;   // lus une fois : chaque lecture d'un nombre à virgule d'un objet peut allouer (ecran-allocations)
+  f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = false;
+  f.texte = enPlace ? COEUR_SANS_SUCRE : versFlocon ? TEXTE_FAIM_FLOCON : trouvee ? TEXTE_FAIM_VERS : affame ? TEXTE_FAIM : TEXTE_CHERCHE;
   f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
   // sans trait, l'étiquette seule au-dessus du cœur ; avec, au-dessus du milieu du trait
-  f.x = p.x; f.y = p.y - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
+  let x = px;
+  f.y = py - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
   if (trouvee) {
-    const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
+    const dx = tete.x - px, dy = tete.y - py, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
     if (l > 0) {
       const k = l < min ? min / l : 1;
-      f.x1 = p.x + dx * k; f.y1 = p.y + dy * k; f.trait = true;
-      f.x = (f.x0 + f.x1) / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
+      f.x1 = px + dx * k; f.y1 = py + dy * k; f.trait = true;
+      x = px + dx * k / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
     }
   }
+  // (décision 163 k) près d'un bord, elle rentre toute à l'écran ; hors de la vue, elle reste avec son cœur
+  const L = camera.largeurEcran, demi = (f.l >> 1) + 1;
+  f.x = x >= 0 && x < demi ? demi : x <= L && x > L - demi ? L - demi : x;
   // (décision 91 a, c2-8) l'étiquette évite les places du bandeau (`eviter`) : posée au-dessus, elle passe au-dessous
   // (symétrique, par rapport au cœur ou au milieu du trait) si elle y couvre plus ; au portrait, « Cœur affamé »
   // s'écrivait sur le temps de l'objectif
@@ -260,8 +266,20 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter, enPlace)
     const dessus = f.y, dessous = f.trait ? 2 * ((f.y0 + f.y1) / 2) - f.y : p.y + DECALAGE_FLECHE + HAUTEUR_ETIQUETTE;
     const a = couvert(f.x, dessus, f.l, f.h, eviter);
     if (a > 0 && couvert(f.x, dessous, f.l, f.h, eviter) < a) f.y = dessous;
+    if (a > 0 && !f.trait) glisser(f, eviter, camera.largeurEcran);
   }
   return f;
+}
+// (décision 163 k) « Ton cœur cherche à manger », deux fois plus longue que « Cœur affamé » : l'étiquette seule qui couvre encore une place
+// glisse le long d'elle, du moins possible, sans sortir de l'écran ; sans bord libre, elle reste sur son cœur
+function glisser(f, places, largeur) {
+  const x0 = f.x;
+  if (couvert(x0, f.y, f.l, f.h, places) === 0) return;
+  let ecart = largeur;
+  for (let k = 0; k < 2 * places.length; k++) {
+    const q = places[k >> 1], x = (k & 1) === 0 ? Math.floor(q.x - f.l / 2) : Math.ceil(q.x + q.l + f.l / 2), e = Math.abs(x - x0);
+    if (e < ecart && x - f.l / 2 >= 0 && x + f.l / 2 <= largeur && couvert(x, f.y, f.l, f.h, places) === 0) { ecart = e; f.x = x; }
+  }
 }
 // l'aire (px) de l'étiquette centrée en (x, y), l × h, couverte par les places (coin haut gauche) de `places`
 function couvert(x, y, l, h, places) {
@@ -525,7 +543,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
     const marche = fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
     if (marche === null || marche === 0 || marche === -1) {   // (décision 157 e) avant son premier pas, l'étiquette datée de ressenti.js suffit
-      fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviter, marche === -1);
+      fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviter, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]));
       // (lot U1b, U1-7 ; audit D7) un cœur repu (bit du nutriment S) et affamé à la fois : « Cœur repu » le dit au panneau
       // Économie ; « Cœur affamé » se tait, la flèche reste sans texte, à 50 % au dessin (repu) ; sans trait, rien
       fleche.repu = (C[b + CO_REPU] & 1) === 1;

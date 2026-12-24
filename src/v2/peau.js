@@ -417,6 +417,7 @@ export class Peau {
     M.surface = surface;                                            // l'aire du corps (unités²)
     M.poids = surface * pw.tissu + poidsVeines;                     // ∫ du poids de naissance sur le corps (unités²), à peu près
     this._souches(corps, x0, y0, x1, y1);
+    if (sat) this._eteindre(alive, sat, nl);
     this.tic0 = tick; this.sous = 0;
     if (net) this.est = 0;
     this._naissances(0.1);
@@ -452,6 +453,25 @@ export class Peau {
       fo[4 * i] = o; fo[4 * i + 1] = o ? so[o] : 0;
     }
     void N;
+  }
+
+  // (décision 163 i du J3) Une cellule éteinte (satisfaction négative : le lambeau d'une rivale) éteint aussi le sol peint de sa souche, à
+  // deux cellules ou moins : hors du corps la texture dit 255, et le rendu, qui la lit entre quatre cellules, laissait vifs le bord et les fils
+  // minces. Le sol qui touche une cellule nourrie du même organisme reste neutre : c'est le bord d'un corps vivant. Après _souches (forme).
+  _eteindre(alive, sat, nl) {
+    const { W, H, liste } = this, tc = this.corps, fo = this.forme;
+    for (let a = 0; a < nl; a++) {
+      const i = liste[a], o = alive[i];
+      if (!(sat[i] < 0)) continue;
+      const x = i % W, y = (i - x) / W;
+      for (let v = Math.max(0, y - 2); v <= Math.min(H - 1, y + 2); v++) for (let u = Math.max(0, x - 2); u <= Math.min(W - 1, x + 2); u++) {
+        const j = v * W + u;
+        if (alive[j] || fo[4 * j] !== o || tc[4 * j + 2] === 0) continue;
+        let nourrie = false;
+        for (let q = Math.max(0, v - 1); q <= Math.min(H - 1, v + 1) && !nourrie; q++) for (let p = Math.max(0, u - 1); p <= Math.min(W - 1, u + 1); p++) if (alive[q * W + p] === o && sat[q * W + p] >= 0) { nourrie = true; break; }
+        if (!nourrie) tc[4 * j + 2] = 0;
+      }
+    }
   }
 
   // la distance de l'onde : le plus court chemin depuis l'amont le long des arêtes où le flux net coule (au-dessus de 2 % de Qref),

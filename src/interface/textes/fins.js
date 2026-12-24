@@ -69,9 +69,9 @@ export const raisonFin = (lieu, cause) => RAISONS_FIN[lieu]?.[cause] ?? ligneIss
 /** (Décision 159 b) Azur a dévoré le joueur : le titre de la carte, à la place de « Plus de cellule » ou « Plus de cœur ». */
 export const COEUR_DEVORE = 'Cœur dévoré';
 /** (Décision 162 g) Azur n'a jamais manqué : `bits`, un par flocon qui a nourri son cœur (champ 51) ; 0 sans le champ. */
+const compter = bits => { let n = 0; for (let b = bits; b !== 0; b &= b - 1) n++; return n; };
 function repas(bits) {
-  let n = 0;
-  for (let b = bits; b !== 0; b &= b - 1) n++;
+  const n = compter(bits);
   return n === 0 ? 'Azur a toujours gardé un flocon.' : `Azur a mangé jusqu'au bout${n === 1 ? ', sur un seul flocon.' : ` : ${n} flocons de suite.`}`;
 }
 const secondes = n => `${n} s`;   // (un pas de merci par seconde : contact.js, un pas tous les 10 tics)
@@ -103,17 +103,31 @@ function voieContact(choix, azur) {
   return `${azur.siege ? `Azur est restée ${secondes(azur.pas)} sans flocon` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
 }
 
+/**
+ * (Décision 163 j) Ce qui a compté à Premier contact, d'après le suivi `compte` (ce-qui-a-compte.js), ou null : la plus forte baisse des
+ * vivres du cœur d'Azur causée par le joueur, avec son heure (comptée comme la durée de la carte) ; sans elle, les flocons tenus qu'elle
+ * visait. Une seule ligne : le quatrième joueur neuf a cru que ses quatre coupes avaient compté, une seule l'avait fait.
+ */
+export function ligneCompte(compte) {
+  if (compte.baisse > 0) return `Ce qui a compté : ta ${compte.parMorsure ? 'Morsure' : 'coupe'} de ${duree(compte.quand + 1)} (− ${Math.round(compte.baisse)} S pour Azur).`;
+  const n = compter(compte.vises);
+  return n === 0 ? null : `Ce qui a compté : tu tenais ${n === 1 ? 'un flocon' : `${n} flocons`} qu'elle visait.`;
+}
+
 /** Ce qui a donné la victoire, ou null. */
 export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'contact' && (voieContact(choix, azur) ?? CHOIX_AZUR[choix])) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
 
 /**
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
- * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact).
+ * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte).
  */
 export function lignesFin(lieu, cause, choix = null, azur = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
-  if (cause === 'objectif') { const v = victoireLieu(lieu, choix, azur); return v ? [v] : []; }
+  if (cause === 'objectif') {
+    const v = victoireLieu(lieu, choix, azur), c = lieu === 'contact' && azur !== null ? ligneCompte(azur.compte) : null;
+    return [v, c].filter(l => l);
+  }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
   if (g !== null) lignes.push(g);

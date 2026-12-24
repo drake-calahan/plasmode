@@ -150,7 +150,10 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
   // (décision 157 e) « Cœur affamé » ne se dit que d'un corps qui ne gagne rien
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S']);
   v = vueDe({ ...monde, bilan: { S: { revenu: 20, entretien: -23, pertes: 0, echanges: 0, surplus: -3 } }, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
-  assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S · Cœur affamé']);
+  // (décision 163 k) ni d'un cœur qui a encore du Trésor ; forme d'avant : « ['Trésor 3 / 60 S · Cœur affamé'] » avec tresor: [3, 0, 0]
+  assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S']);
+  v = vueDe({ ...monde, bilan: { S: { revenu: 20, entretien: -23, pertes: 0, echanges: 0, surplus: -3 } }, coeurs: [{ x: 52, y: 52, tresor: [0, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
+  assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 0 / 60 S · Cœur affamé']);
   // la structure : nom, longueur, débit (tronçons dont la cellule du milieu porte son rang), phrase de cause
   const troncons = [{ x0: 56, y0: 52, x1: 62, y1: 52, debit: 14.4, classe: 1 }, { x0: 20, y0: 20, x1: 22, y1: 20, debit: 99, classe: 2 }];
   v = vueDe({ ...CHEMIN, aretes: veine(-2), troncons });

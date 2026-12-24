@@ -133,15 +133,19 @@ export function tousLesTextesDeGeste() {
 // ---------------------------------------------------------------- ce que la toile et le carnet disent (§ 3.3, § 3.4)
 
 const N = '−';
+const USURE = 7;
 /** Les causes d'une rupture, par leur code (CAUSES_RUPTURE, a3 de l'événement `rupture`) ; '' pour une cause inconnue. */
-export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'coupe d\'une rivale', 'scalpel', 'Morsure', 'ton cœur est mort']);
-/** L'étiquette au lieu d'une rupture. */
-export const etiquetteRupture = cause => (MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}` : 'Rompu ici');
+export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'coupe d\'une rivale', 'scalpel', 'Morsure', 'ton cœur est mort', 'usé au contact']);
+/**
+ * L'étiquette au lieu d'une rupture. (décision 163 g) L'usure nomme la rivale touchée (`souche`), ou « d'une rivale » si l'écran n'en montre
+ * plus aucune autour ; forme d'avant : « Rompu ici : Morsure » pour toute mort au contact.
+ */
+export const etiquetteRupture = (cause, souche = 0) => (MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}${cause === USURE ? ` ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : ''}` : 'Rompu ici');
 /**
  * La même au carnet, avec ce que cela veut dire ; et, pour un capillaire trop fin (décision 155 h), quoi faire : la logique recoud la
  * part déliée quand une épingle y est posée (décision 155 f, intention.js). Forme d'avant : la phrase sans la suite.
  */
-export const ligneRupture = cause => `${etiquetteRupture(cause)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
+export const ligneRupture = (cause, souche = 0) => `${etiquetteRupture(cause, souche)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
 
 // les huit directions, de l'est dans le sens des aiguilles d'une montre (y vers le bas) : « vers le … »
 const DIRECTIONS = ['l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest', 'le nord', 'le nord-est'];
@@ -266,10 +270,10 @@ export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touc
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 
 // les catégories du champ `marque` (corps.js, CATEGORIES : les 6 du profil, puis Organes) et ce qui donne chaque fait
-// (marques.js), dit comme un geste réussi
+// (marques.js), dit comme un geste réussi ; (décision 163 j) le fait 11 disait « gagné sans couper ton corps » à qui avait coupé Azur
 const CATEGORIES = Object.freeze(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage', 'Organes']);
 const FAITS = Object.freeze(['', 'Fourche gardée', 'chemins courts', 'cœur remplaçable', 'cœur très remplaçable', 'Azur dévorée', 'Morsure tenue', '', 'lieu presque tout révélé',
-  'gisement trouvé en explorant', '3:00 au Calme', 'gagné sans couper ton corps', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
+  'gisement trouvé en explorant', '3:00 au Calme', 'sans coupe dans ton propre corps', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
   'organe actif 3:00 de suite', 'trois vocations', 'habitude acquise', 'raid paré', 'dons à une rivale', 'fusion']);
 /** « Prédation + 1 : Morsure tenue » ; sans fait connu, la catégorie seule. */
 export const ligneMarque = (categorie, fait) => `${CATEGORIES[categorie] ?? 'Marque'} + 1${FAITS[fait] ? ` : ${FAITS[fait]}` : ''}`;

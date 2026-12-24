@@ -1,0 +1,76 @@
+diff --git a/src/logique/regles.js b/src/logique/regles.js
+index a24c9f41..a09f41fe 100644
+--- a/src/logique/regles.js
++++ b/src/logique/regles.js
+@@ -49,7 +49,7 @@ import { fonteRendre, installerRendre } from './rendre.js';
+ import { installerSel, autodigerer, habituer } from './sel.js';
+ import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
+ import { calculerApercus, installerApercus } from './apercus.js';
+-import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
++import { suivreCoupe, deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
+ import { finDeRondeTroc, finDePacte } from './troc.js';
+ import { avancerContactAmi } from './fusion.js';
+ import { naissanceAzur } from './rivales/azur.js';
+@@ -220,6 +220,7 @@ function etapeTerritoires(monde) {
+ }
+ 
+ function etapeRivales(monde) {
++  suivreCoupe(monde);
+   // (dès l'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)
+   if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);
+ }
+diff --git a/src/logique/rivales/rivale.js b/src/logique/rivales/rivale.js
+index 16e120c1..a0ffca44 100644
+--- a/src/logique/rivales/rivale.js
++++ b/src/logique/rivales/rivale.js
+@@ -494,7 +494,7 @@ function dejaAppele(I, x, y) {
+  * cellules : elle mourait de faim sans aller au flocon suivant, qu'elle connaissait.
+  */
+ function affamer(monde, org, T, corps) {
+-  if (vivresDe(monde, org, corps) > CONDUITE.faim) return;
++  if (!aFaim(monde, org, vivresDe(monde, org, corps))) return;
+   const Gs = monde.etat.gisements, V = DONNEES_RIVALES.estimateurs.valeursTache;
+   for (let a = 0; a < T.n; a++) {
+     const c = T.candidats[a]; if (!(c.prix < Infinity)) continue;
+@@ -507,6 +507,19 @@ function affamer(monde, org, T, corps) {
+  * (Décisions 162 c et 163 f) Les vivres de org : la réserve sous le corps qui porte son cœur le moins nourri, tous gisements et
+  * nutriments, en unités. Un lambeau tranché n'y compte pas.
+  */
++// PROTOTYPE (mesure pour le directeur, pas livré) : une baisse en une fois de plus de la moitié de ses vivres (100 S au moins) l'affame
++// jusqu'à ce qu'elle ait regagné 100 S sur son plus bas
++export function suivreCoupe(monde) {
++  if (monde.etatJ2 === undefined || monde.etatJ2.lieu === undefined || monde.etatJ2.lieu === null || monde.etatJ2.lieu.conduite !== 1) return;
++  for (let o = 2; o < monde.organismes.length; o++) {
++    const org = monde.organismes[o]; if (org === undefined || !org.etat || !org.etat.coeurs) continue;
++    const v = vivres(monde, org), p = org.protoV === undefined ? v : org.protoV;
++    if (p - v >= 100 && p - v > p / 2) { org.protoC = 1; org.protoB = v; }
++    if (org.protoC === 1) { if (v < org.protoB) org.protoB = v; else if (v >= org.protoB + 100) org.protoC = 0; }
++    org.protoV = v;
++  }
++}
++export function aFaim(monde, org, v) { return v <= CONDUITE.faim || org.protoC === 1; }
+ export function vivres(monde, org) { return vivresDe(monde, org, corpsMoinsNourri(monde, org)); }
+ function vivresDe(monde, org, corps) {
+   const Gs = monde.etat.gisements; let s = 0;
+diff --git a/src/logique/trame.js b/src/logique/trame.js
+index 9d0a725e..96de46e7 100644
+--- a/src/logique/trame.js
++++ b/src/logique/trame.js
+@@ -47,7 +47,7 @@ import {
+   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+ } from './trame-format.js';
+ import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
+-import { vivres, CONDUITE } from './rivales/rivale.js';
++import { vivres, aFaim } from './rivales/rivale.js';
+ import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+ import { seuilTenue } from './tenue.js';
+ import { ecrireRetenueTrame } from './retenue.js';
+@@ -670,7 +670,7 @@ function ecrireVivres(monde, az, org, vi) {
+   const c = cs[choisi].cellule;
+   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
+   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
+-  vi[VI_FAIM] = vivres(monde, az) <= CONDUITE.faim ? 1 : 0;
++  vi[VI_FAIM] = aFaim(monde, az, vivres(monde, az)) ? 1 : 0;
+ }
+ 
+ // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.
