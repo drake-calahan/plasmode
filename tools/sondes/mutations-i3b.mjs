@@ -37,11 +37,14 @@ const MUTATIONS = [
     // REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0')
     // (tâche S1-2a1 : 33 porte le rang du jalon ; motif d'avant : '… || r === REFUS_ORDRE ? org | 0 : e.epingle | 0', remplacé
     // par 'e.epingle | 0')
-    '(r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : r === REFUS_JALON', 'r === REFUS_JALON', REFUS],
+    // (tâche S1-2a2 : 34 porte aussi la cause d'un Relier ; motif d'avant : '(r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) ||
+    // r === REFUS_ORDRE ? org | 0 : r === REFUS_JALON', remplacé par 'r === REFUS_JALON')
+    '(r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? e.org | 0 : r === REFUS_ORDRE ? (e.org | 0) + PAR_CAUSE * (e.cause | 0)\n  : r === REFUS_LONGUEUR', '(r === REFUS_LONGUEUR', REFUS],
   // (lot I4 : refusDuTic lit a1 et a3 pour les refus 21 à 28 et 32 ; motif d'avant : ' && v.evenements[b + EV_A3] ===
   // JOUEUR) {', remplacé par ') {')
   ['T2', '106 d : l\'écran annonce aussi les refus d\'un autre organisme', 'src/interface/controle.js',
-    'RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR :', 'RAISONS_ORGANISME.includes(raison) ? true :', REFUS],
+    // (tâche S1-2a2 : les 4 bits bas de a3 ; motif d'avant : le même avec 'a3 === JOUEUR')
+    'RAISONS_ORGANISME.includes(raison) ? (a3 & 15) === JOUEUR :', 'RAISONS_ORGANISME.includes(raison) ? true :', REFUS],
   // paire B : rendu du Phage, glyphe du site, observer(), tools/grandeurs.mjs
   ['P1', 'voile du Phage à 0,6·ι', 'src/interface/ecran-j2.js',
     'ctx.globalAlpha = c.opacite; ctx.fillStyle = COULEURS.voilePhage;', 'ctx.globalAlpha = 0.6 * c.opacite; ctx.fillStyle = COULEURS.voilePhage;', ECRAN],

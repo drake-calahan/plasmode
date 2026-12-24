@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['P6', 'un jeton de plus par jalon', IN, 'E.jetons[j].etat = PRIS;\n  E.intentions.push(t);\n  noterBornes', 'for (let q = 0, k = nb; q < E.jetons.length && k > 0; q++) if (E.jetons[q].etat === LIBRE) { E.jetons[q].etat = PRIS; k--; }\n  E.intentions.push(t);\n  noterBornes', vite],
   ['P7', 'une Route tenue en entier se pose quand même là où l\'on ne pousse que sur ordre', CO, 'monde.etatJ2.lieu.pousseChoisie === 1 && routeDejaTenue(monde, org, v.jalons)', 'false', vite],
   ['P8', 'les jalons déjà occupés ne se passent pas à la pose', IN, 'const jalon = premierJalon(monde, org, jalons, 1), r = E.intentions.length', 'const jalon = 1, r = E.intentions.length', vite],
-  ['P9', 'une Route remplace une épingle', CO, "(ordre === 'route' && c.type !== 'appeler')", 'false', route],
+  ['P9', 'une Route remplace une épingle', CO, "(pose && c.type !== 'appeler')", "(ordre === 'relier' && c.type !== 'appeler')", route],   // (S1-2a2 : la pose, Route ou Relier ; motif d'avant : "(ordre === 'route' && c.type !== 'appeler')")
   ['P11', 'un jalon à la portée tout juste accepté (K6 de contre-s1-2a1.md, m4)', RO, 'd < LOIN && portee - d / PAS > 0;', 'd < LOIN && portee - d / PAS >= 0;', vite],
   ['P12', '« aucun jeton » dit avant le jalon refusé (K7, m4)', CO, "  const v = c.typeAppel === undefined && formeDeRoute(c.jalons) ?", "  if (org.etat.jetons.every(j => j.etat !== 0)) { refuser(monde, c, org.id, 'aucun jeton'); return; }\n  const v = c.typeAppel === undefined && formeDeRoute(c.jalons) ?", vite],
   ['P13', 'à égalité, l\'origine est la cellule du plus grand indice (K8, m4)', RO, '(de[i] === de[o] && i < o)', '(de[i] === de[o] && i > o)', vite],
@@ -64,11 +64,11 @@ const MUTATIONS = [
   ['O2', 'la donnée ordres non vérifiée au chargement', CH, '  verifierOrdres(d);', '', vite],
   ['O3', '« prendre » accepté hors d\'un gisement révélé', CO, "(t === undefined || t === 'gisement') && typeDeCible(monde, org, c.x, c.y) === TYPE_GISEMENT", "(t === undefined || t === 'gisement')", vite],
   ['O4', '« explorer » sur un gisement devient Prendre', CO, "c.typeAppel === 'etendue' || (c.ordre === 'explorer' && c.typeAppel === undefined)", "c.typeAppel === 'etendue'", vite],
-  ['O5', 'l\'automate à l\'écran ne lit pas la notion route', EC, "c.type === 'appeler' && c.ordre === 'route' ? 'route'", "false ? 'route'", vite],
+  ['O5', 'l\'automate à l\'écran ne lit pas la notion route', EC, "(c.ordre === 'route' || c.ordre === 'relier') ? c.ordre", "c.ordre === 'relier' ? c.ordre", vite],   // (S1-2a2 : relier aussi ; motif d'avant : "c.type === 'appeler' && c.ordre === 'route' ? 'route'")
   // le champ 50 et le refus 33
   ['T1', 'le jalon courant absent du champ 50', TR, 't[b + OR_JALON] = e.jalon;', 't[b + OR_JALON] = 1;', vite],
   ['T2', 'les jalons écrits depuis l\'origine', TR, 'for (let c = 2; c < e.jalons.length; c++) t[b + OR_X1 + c - 2] = e.jalons[c];', 'for (let c = 0; c < e.jalons.length - 2; c++) t[b + OR_X1 + c] = e.jalons[c];', vite],
-  ['T3', 'le refus 33 sans rang dans la trame', TR, 'r === REFUS_JALON ? e.rang | 0 : ', '', vite],
+  ['T3', 'le refus 33 sans rang dans la trame', TR, '(e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0', '(e.cause === CAUSES_RELIER.loin ? e.cellules : e.epingle) | 0', vite],   // (S1-2a2 : 33 porte aussi une longueur ; motif d'avant : 'r === REFUS_JALON ? e.rang | 0 : ')
   // l'aperçu de l'écran
   ['A1', 'l\'aperçu s\'arrête au premier jalon', AP, 'k < jalons.length && k < JALONS_MAX', 'k < jalons.length && k < 1', vite],
   ['A2', 'l\'aperçu part toujours du corps', AP, 'let a = depart;', 'let a = -1;', vite],

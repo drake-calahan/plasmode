@@ -66,7 +66,9 @@ const MUTATIONS = [
   ['F5', 'la feuille d\'Azur sans [Appel]', CT, 'if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche;', '', ecran],
   ['F6', '[Appel] près d\'Azur part toujours « étendue », à la cellule touchée', CT, 'appel(s.cible);', "appel({ x: s.x, y: s.y, typeAppel: 'etendue' });", ecran],
   ['F7', 'les feuilles d\'une structure et d\'une épingle d\'Azur sans [Appel]', SE, "return genre === 'rivale' || genre === 'structureAutre' || genre === 'epingleRivale';", "return genre === 'rivale';", ecran],
-  ['G1', '« d\'abord » ne suspend pas l\'usure des autres', IN, '|| suspendue(org, t.n) ? 0 : 10', '? 0 : 10', essai('154 g', 'tests/obeit-s1f.test.mjs')],
+  ['G1', '« d\'abord » ne suspend pas l\'usure des autres', IN,
+    // (tâche S1-2a2 : un Relier compte aussi les siennes, sur sa ligne ; motif d'avant : '|| suspendue(org, t.n) ? 0 : 10')
+    'org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10', 'org.sansProgres, r, pousseeVers(monde, org.id, t.n) ? 0 : 10', essai('154 g', 'tests/obeit-s1f.test.mjs')],
   ['G2', '« d\'abord » suspend aussi la sienne', IN, 'return dabord !== 0 && dabord !== n;', 'return dabord !== 0;', essai('154 g', 'tests/obeit-s1f.test.mjs')],
   ['G3', '« d\'abord » ne suspend pas l\'usure d\'une Morsure', IN, '  suspendreMorsures(monde);\n', '', essai('154 g', 'tests/obeit-s1f.test.mjs')],
   ['G4', 'une Morsure au compteur déjà plein tombe sous « d\'abord »', IN, ' && !suspendue(org, t.n);', ';', essai('154 g', 'tests/obeit-s1f.test.mjs')],
