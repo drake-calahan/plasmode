@@ -5,7 +5,8 @@
 //   trois tailles (1400 × 966, 823 × 707, 369 × 905) et l'on relève la boîte de chaque case, les places du HUD qui se chevauchent, les
 //   textes coupés et les boutons hors de la fenêtre (RELEVE de ui-u1-captures.mjs, fautesFenetre de fenetre-s1.mjs) ; au début et au
 //   milieu, aussi la Route armée, un jalon posé (la ligne d'aide et [Annuler]) ; au début, la place à l'écran de chaque cellule du
-//   disque, vue entière, puis la croix menée à la cellule la plus basse au plus fort zoom (la vue la suit au-dessus de la barre).
+//   disque, vue entière, puis la croix menée à la cellule la plus basse au plus fort zoom (la vue la suit au-dessus de la barre) ; à la fin,
+//   une page neuve où trois Appels sont posés et un quatrième demandé : la question ouverte. Un panneau qui défile (une part cachée) se relève.
 //   LIEU=detour MODE=barre SORTIE=/tmp/barre.json node tools/conteneur.mjs tools/sondes/ordres-s2c1.mjs --images finies --largeur 1400 \
 //     --hauteur 966 --requete "mute&touch&banc&campagne=1&lieu=detour&graine=1&vitesse=0&temps=tics&dpr=0.4&automate=scripte"
 // MODE=gestes : S1-18. Chaque ordre du lieu est donné par des entrées du navigateur (souris, doigt, clavier), à la taille TAILLE (rang de
@@ -83,7 +84,7 @@ export function verdictGestes(releves) {
 }
 
 /**
- * Le verdict de la barre : par taille, `{ taille, instants, cases, plusPetite: { nom, cote }, bougent: [nom], coupes, chevauchements, hors,
+ * Le verdict de la barre : par taille, `{ taille, instants, cases, plusPetite: { nom, cote }, bougent: [nom], coupes, defilent, chevauchements, hors,
  * sousLaBarre, basse }` ; `bougent` : une case dont la boîte n'est pas partout la même ; `sousLaBarre` : les cellules du disque qui, vue entière,
  * ne sont pas au-dessus de la barre ; `basse` : la croix à la cellule la plus basse au plus fort zoom est-elle au-dessus ?
  */
@@ -99,8 +100,8 @@ export function verdictBarre(releves) {
       if (cote < plusPetite.cote) plusPetite = { nom: c.nom, cote };
     }
     for (const r of l) for (const nom of boites.keys()) if (!r.cases.some(c => c.nom === nom) && !r.carte) bougent.add(nom);
-    const plat = n => l.flatMap(r => r[n].map(x => ({ instant: r.instant, tic: r.tic, quoi: x }))), D = l.find(r => r.disque)?.disque ?? null;
-    return { taille, instants: l.length, cases: Object.fromEntries(boites), plusPetite, bougent: [...bougent], coupes: plat('coupes'), chevauchements: plat('chevauchements'), hors: plat('hors'), sousLaBarre: D ? D.dessous : null, basse: D ? D.basse : null };
+    const plat = n => l.flatMap(r => (r[n] ?? []).map(x => ({ instant: r.instant, tic: r.tic, quoi: x }))), D = l.find(r => r.disque)?.disque ?? null;
+    return { taille, instants: l.length, cases: Object.fromEntries(boites), plusPetite, bougent: [...bougent], coupes: plat('coupes'), defilent: plat('defilent'), chevauchements: plat('chevauchements'), hors: plat('hors'), sousLaBarre: D ? D.dessous : null, basse: D ? D.basse : null };
   });
 }
 
@@ -152,6 +153,9 @@ export function mainNeuve(a, moyen, { lire, image }) {
 
 const CASES_VUES = `[...document.querySelectorAll('.hud [data-ordre]')].filter(e => { for (let x = e; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.display === 'none') return false; } return e.getClientRects().length > 0; })
   .map(e => { const r = e.getBoundingClientRect(); return { nom: e.dataset.ordre, x: r.x, y: r.y, l: r.width, h: r.height }; })`;
+
+// un panneau du HUD dont le contenu dépasse la place : il défile, une part de lui est cachée
+const DEFILENT = `[...document.querySelectorAll('.hud, .hud *')].filter(e => { const s = getComputedStyle(e); return /auto|scroll/.test(s.overflowY) && e.clientHeight > 0 && e.scrollHeight > e.clientHeight + 1 && s.visibility !== 'hidden'; }).map(e => e.dataset.role ?? e.className)`;
 
 export default async function sonde(a) {
   const env = process.env, { LIEU, MODE, SORTIE } = env;
@@ -216,7 +220,7 @@ export default async function sonde(a) {
     for (const T of TAILLES) {
       await taille(T);
       const r = await lire(RELEVE), e = await etat(), boutons = await lire(`[...document.querySelectorAll('button')].filter(b => { for (let x = b; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.display === 'none') return false; } return b.getClientRects().length > 0; }).map(b => { const q = b.getBoundingClientRect(); return { nom: b.dataset.nom || b.dataset.role || b.innerText.trim().slice(0, 30), x: q.x, y: q.y, l: q.width, h: q.height }; })`);
-      const f = fautesFenetre({ boutons, places: r.places, largeur: T[0], hauteur: T[1] }), o = { lieu: LIEU, instant, taille: `${T[0]} × ${T[1]}`, tic: e.tic, feuille: e.feuille, arme: e.arme, carte: r.places.some(p => p.plein), cases: await lire(CASES_VUES), coupes: r.coupes, chevauchements: chevauchements(r.places), hors: f.hors.map(b => b.nom) };
+      const f = fautesFenetre({ boutons, places: r.places, largeur: T[0], hauteur: T[1] }), o = { lieu: LIEU, instant, taille: `${T[0]} × ${T[1]}`, tic: e.tic, feuille: e.feuille, arme: e.arme, carte: r.places.some(p => p.plein), cases: await lire(CASES_VUES), coupes: r.coupes, defilent: await lire(DEFILENT), chevauchements: chevauchements(r.places), hors: f.hors.map(b => b.nom) };
       if (disque) {
         const D = await lire(DISQUE); o.disque = D;
         // au plus fort zoom, la croix à la cellule la plus basse : la vue la suit au-dessus de la barre
@@ -250,6 +254,11 @@ export default async function sonde(a) {
     if (e.tic > fin) break;
   }
   await relireErreurs('la partie');
+  // la question « Remplacer quelle épingle ? » : trois Appels posés, un quatrième demandé ; les bulles de première rencontre sont passées
+  await taille(TAILLES[0]); await ouvrir(); await a.eval('window.__v2.automate(false)'); await a.eval('window.__v2.avancer(0.1)'); await image();
+  for (const [x, y] of CIBLES[LIEU].jalons) { const p = await lire(`(() => { const p = window.__v2.versEcran(${x} + 0.5, ${y} + 0.5); return { x: p.x, y: p.y }; })()`); await a.click(p.x, p.y); await image(); if (await lire('window.__v2.controle().question === null')) { await a.eval('window.__v2.avancer(0.2)'); await image(); } }
+  if (await lire('window.__v2.controle().question !== null')) await relever('la question ouverte'); else erreurs.push('la question ne s\'est pas ouverte');
+  await relireErreurs('la question');
   const v = verdictBarre(releves);
   writeFileSync(SORTIE, JSON.stringify({ lieu: LIEU, verdict: v, erreurs, releves }, null, 1));
   return { verdict: v, erreurs };

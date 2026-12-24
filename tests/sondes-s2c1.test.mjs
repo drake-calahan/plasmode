@@ -18,7 +18,7 @@ test('fumée : tools/sondes/mutations-s2c1.mjs (barre d\'ordres, décision 161) 
   const r = noeud(['tools/sondes/mutations-s2c1.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('A', 6), ...suite('O', 9), ...suite('R', 8), ...suite('C', 3), ...suite('Q', 3), ...suite('D', 4), ...suite('W', 8), ...suite('T', 3), ...suite('E', 8), ...suite('B', 2), ...suite('P', 2)]);
+  assert.deepEqual(l.map(m => m.id), [...suite('A', 6), ...suite('O', 9), ...suite('R', 8), ...suite('C', 3), ...suite('Q', 3), ...suite('D', 6), ...suite('W', 8), ...suite('T', 3), ...suite('E', 8), ...suite('B', 2), ...suite('P', 2)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2c1.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
@@ -53,6 +53,7 @@ test('161, critère 2 : ordres-s2c1.mjs — le verdict de la barre rend, par tai
   const c = (nom, x, cote = 60) => ({ nom, x, y: 600, l: cote, h: cote }), r = (o = {}) => ({ taille: '823 × 707', instant: 'tic 1', tic: 1, carte: false, cases: [c('appel', 0), c('dabord', 70, 56)], coupes: [], chevauchements: [], hors: [], ...o });
   const [bon] = verdictBarre([r({ disque: { dessous: 0, basse: { dessus: true } } }), r({ instant: 'tic 2' })]);
   assert.deepEqual([bon.taille, bon.instants, bon.plusPetite, bon.bougent, bon.coupes, bon.sousLaBarre, bon.basse.dessus], ['823 × 707', 2, { nom: 'dabord', cote: 56 }, [], [], 0, true]);
+  assert.deepEqual(bon.defilent, []); assert.deepEqual(verdictBarre([r({ defilent: ['question'] })])[0].defilent, [{ instant: 'tic 1', tic: 1, quoi: 'question' }], 'un panneau qui défile cache une part de lui-même');
   const [mal] = verdictBarre([r(), r({ instant: 'tic 2', cases: [c('appel', 1)], coupes: ['Objectif'], hors: ['pause'] })]);
   assert.deepEqual([mal.bougent, mal.coupes, mal.hors], [['appel', 'dabord'], [{ instant: 'tic 2', tic: 1, quoi: 'Objectif' }], [{ instant: 'tic 2', tic: 1, quoi: 'pause' }]]);
   assert.deepEqual(verdictBarre([r(), r({ carte: true, cases: [] })])[0].bougent, [], 'une carte plein écran cache la barre : ce n\'est pas une case qui bouge');

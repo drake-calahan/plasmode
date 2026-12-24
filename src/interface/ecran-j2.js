@@ -277,7 +277,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (carnetMontre(rang)) d = { ...d, places: { ...d.places, carnetPage: placeCarnet } };
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
     if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', d.portrait ? 'portrait' : 'paysage'); }
-    if (duHud.question) placer(duHud.question, P.feuille);
+    if (duHud.question) placer(duHud.question, P.question ?? P.feuille);
     if (duHud.puces) placer(duHud.puces, P.puces);
     placer(panneau, P.feuille);
     const f = P.feuille, hf = 2 * PUCE_TOUCHER;

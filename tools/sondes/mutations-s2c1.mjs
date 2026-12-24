@@ -55,6 +55,8 @@ const MUTATIONS = [
   ['D2', 'la carte ne sait pas que la barre la couvre', HU, 'marges: { ...marges, bas } };', 'marges };', ecran],
   ['D3', 'la feuille du portrait passe sous la barre', HU, 'Math.max(0, y - ECART_CASE - bas - b)', 'Math.max(0, H - bas - b)', ecran],
   ['D4', 'la ligne d\'aide se pose sur la barre', HU, 'places.carnet = rect(c.x, y - ECART - c.h, c.l, c.h);', 'places.carnet = rect(c.x, y, c.l, c.h);', ecran],
+  ['D5', 'la question garde la hauteur de la feuille : son troisième choix se coupe', HU, 'const hq = Math.max(places.feuille.h, hauteurQuestion(e))', 'const hq = places.feuille.h', ecran],
+  ['D6', 'la consigne d\'un ordre garde la largeur de la ligne du carnet', HU, 'places.aide = rect(Math.round((L - la) / 2), places.carnet.y, la, places.carnet.h);', 'places.aide = places.carnet;', ecran],
   // W : la barre dans la page
   ['W1', '[Route] ne devient pas [Envoyer]', BA, 'envoi = arme === \'route\' && etat.jalons.length > 0;', 'envoi = false;', ecran],
   ['W2', 'la lettre de la touche se lit au doigt', BA, 'montrer(f.touche, etat.clavier === true && f.c.lettre !== null);', 'montrer(f.touche, f.c.lettre !== null);', ecran],

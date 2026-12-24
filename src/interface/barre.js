@@ -109,7 +109,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
       if (f.envoi !== e) { f.envoi = e; ecrire(f.mot, e ? ENVOYER : f.c.mot); dessiner(document, f.signe, e ? SIGNE_ENVOYER : f.c.signe); }
       montrer(f.touche, etat.clavier === true && f.c.lettre !== null);
     }
-    // la ligne d'aide, à la place de celle du carnet ; une feuille ou une question ouverte prend cette place
+    // la ligne d'aide, à la hauteur de celle du carnet ; une feuille ou une question ouverte prend cette place
     const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat);
     montrer(ligne, a !== null);
     if (a !== null) { ecrire(aide, a.texte); montrer(annuler, a.annuler); }

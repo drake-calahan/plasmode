@@ -296,7 +296,8 @@ function aireZones(x, y, l, h, Z) {
 export function placeCarnet(d, e, q) {
   const p = d.places.carnet;
   q.x = p.x; q.l = p.l; q.h = p.h; q.y = p.y;
-  if (e.question && d.places.feuille.y < p.y + p.h) q.y = d.places.feuille.y - ECART - p.h;
+  const f = d.places.question ?? d.places.feuille;
+  if (e.question && f.y < p.y + p.h) q.y = f.y - ECART - p.h;
   else if (e.feuille && d.places.puces.y < p.y + p.h) q.y = d.places.puces.y - ECART - p.h;
   return q;
 }
@@ -351,6 +352,9 @@ export function placeSous(rects, x, y) {
 // Portrait : toute la largeur, sur un rang jusqu'à six places, deux au-delà (sept cases d'un rang auraient 47 px, sous les 54 de la
 // décision) ; les boutons tiennent sur un seul rang sous le disque, la feuille va d'eux à la barre.
 const CASE_BASE = 80, CASE_PORTRAIT = 96, CASE_MIN = 54, ECART_CASE = 6;
+// La question « Remplacer quelle épingle ? » entière, sans défiler : ses bords, sa phrase et son annonce à l'échelle, un choix par jeton de
+// l'acte II (48 px et sa marge ; style .question). Au portrait, elle garde la place de la feuille, plus haute sauf à l'acte II.
+const CHOIX_QUESTION = 3, hauteurQuestion = e => 34 + 2 * aEchelle(18, e) + CHOIX_QUESTION * 54;
 function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, u1, j2, carnetPage }) {
   const cases = {}, m = barre.length + (portrait && carnetPage ? 1 : 0), parRang = portrait ? Math.max(1, Math.floor((L + ECART_CASE) / (CASE_MIN + ECART_CASE))) : m;
   const rangs = Math.ceil(m / parRang), n = Math.ceil(m / rangs), x0 = portrait ? 0 : BOUTON + ECART, x1 = portrait ? L : L - 2 * BOUTON - ECART;
@@ -370,7 +374,9 @@ function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, 
     places.puces = rect(x0, places.feuille.y - PUCE_TOUCHER - ECART, x1 - x0, PUCE_TOUCHER);
     const lc = Math.min(c.l, x1 - x0);
     places.carnet = rect(Math.min(x1 - lc, Math.max(x0, Math.round(L / 2 - lc / 2))), H - bas - c.h, lc, c.h);
-    places.aide = places.carnet;
+    const hq = Math.max(places.feuille.h, hauteurQuestion(e)), la = 2 * Math.min(Math.floor(L / 2) - x0, x1 - Math.ceil(L / 2));
+    places.question = rect(x0, H - bas - hq, x1 - x0, hq);
+    places.aide = rect(Math.round((L - la) / 2), places.carnet.y, la, places.carnet.h);   // la consigne et [Annuler] sur une ligne, centrés sur le disque
     if (u1) places.legende = legendeU1(places, L, H, BOUTON, e);
     return { disque, marges: { ...marges, bas } };
   }
@@ -380,6 +386,7 @@ function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, 
   if (j2) places.pouls = rang(1);
   places.feuille = rect(0, bas + b, L, Math.max(0, y - ECART_CASE - bas - b));
   places.puces = rect(0, bas - PUCE_TOUCHER - ECART, L, PUCE_TOUCHER);
+  places.question = places.feuille;
   places.carnet = rect(c.x, y - ECART - c.h, c.l, c.h);
   places.aide = places.carnet;
   return { disque, marges };
@@ -394,7 +401,7 @@ function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, 
  * Paysage : le disque occupe toute la hauteur, le bandeau tient sur deux étages de 40 px de chaque côté du disque, les
  * boutons aux coins du bas. Portrait : le bandeau passe au-dessus du disque, les boutons au-dessous, la feuille en bas.
  * (S1-2c1, décision 161 i) `barre` : les places de la barre d'ordres du lieu (casesBarre d'ordres.js), ouvertes ou réservées ; `places` a
- * alors `barre`, `cases` ({ nom: rect }) et `aide` (la ligne d'aide, à la place de celle du carnet) ; `carnetPage` : au portrait, le bouton
+ * alors `barre`, `cases` ({ nom: rect }), `aide` (la ligne d'aide, à la hauteur de celle du carnet) et `question` (ses trois choix entiers) ; `carnetPage` : au portrait, le bouton
  * [Carnet] de l'acte II prend une place au bout de la barre. Sans `barre`, rien ne change.
  */
 export function disposition(largeur, hauteur, { j2 = false, u1 = false, portraitU1 = false, barre = null, carnetPage = false } = {}) {
@@ -3377,7 +3384,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     signeMot(plus, d.u1, SB.plus[0], SB.plus[1], ETIQUETTES.plus); signeMot(moins, d.u1, SB.moins[0], SB.moins[1], ETIQUETTES.moins);
     const cc = d.u1 ? 'place carnet u1' : 'place carnet';
     if (carnet.className !== cc) carnet.className = cc;
-    placer(carnet, P.carnet); placer(feuille, P.feuille); placer(question, P.feuille); placer(puces, P.puces);
+    placer(carnet, P.carnet); placer(feuille, P.feuille); placer(question, P.question ?? P.feuille); placer(puces, P.puces);
     return d;
   }
 
