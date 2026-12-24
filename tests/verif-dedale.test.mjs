@@ -657,7 +657,7 @@ test('verif-dedale (9) : S1-17 — la ligne porte la sortie du corps de l\'annea
   assert.deepEqual(a.anneau, { sortie: null, appels: 1, refus: 0 });
   const { verdictRoute } = await import('../tools/verif-dedale.mjs');
   const ligne = (variante, graine, sortie, appels) => ({ lieu: 'dedale', variante, graine, ticGagne: 6000, anneau: { sortie, appels, refus: 0 } });
-  const lot = (tic, appels) => [...Array(10)].flatMap((_, g) => [ligne('complet', g + 1, 1000 + g, 9), ligne('route', g + 1, tic + g, appels)]);
+  const lot = (tic, appels) => [...Array(10)].flatMap((_, g) => [ligne('complet', g + 1, 1000 + g, 9), ligne('route', g + 1, tic === null ? null : tic + g, appels)]);   // (corrigé avec le code : null + g valait g)
   assert.deepEqual([lot(1050, 4), lot(1056, 4), lot(1000, 5), lot(null, 1)].map(l => verdictRoute(l).tient), [true, false, false, false]);
   assert.deepEqual(verdictRoute(lot(1050, 4)).medianes, { complet: 1004.5, route: 1054.5 });
   assert.throws(() => verdictRoute(lot(1000, 1).slice(1)), /graines 1 à 10/);

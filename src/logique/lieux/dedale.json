@@ -19,7 +19,7 @@
     { "numero": 9, "x": 71, "y": 32, "rayon": 2, "parCellule": 46, "richesse10": 15, "odorat": 6 } ],
   "pousseChoisie": 1,
   "ordres": ["prendre", "explorer", "route"],
-  "notions": ["appel", "cran", "poussee", "route", "coupe", "morsure", "traiter", "curiosite", "retenue", "citerne", "troc", "pacte", "sphincter", "relais", "soin", "deplacerCoeur"],
+  "notions": ["appel", "cran", "poussee", "coupe", "morsure", "traiter", "curiosite", "retenue", "citerne", "troc", "pacte", "sphincter", "relais", "soin", "deplacerCoeur", "route"],
   "aides": ["rendre", "garde", "exprimer", "ambition", "tribut", "fusionner"],
   "actes": ["devorer", "epargner", "troc", "pacte", "tribut", "fusionner"],
   "lentilles": ["flux", "solidite", "besoins", "traces", "tracesComplete"], "rivales": [],

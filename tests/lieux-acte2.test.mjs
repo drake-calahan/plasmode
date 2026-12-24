@@ -274,9 +274,9 @@ test('J3-60 (4) et (7), Le dédale : aucune métrique ne nomme une notion ; ambi
   for (const champ of ['objectif', 'objectifVariante']) for (const n of noms(d[champ])) assert.ok(!interdits.has(n), `${champ} nomme ${n}`);
   assert.deepEqual(d.ambitions, [1, 5, 6, 7, 8]);
   assert.ok(d.ambitions.every(a => AMBITIONS_RESERVE.includes(a)) && !d.ambitions.includes(3) && !d.ambitions.includes(4));
-  // refondu à la tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8, décision 158 c : Le dédale ouvre la Route, à sa place dans l'ordre de la
-  // table, après « poussee ») ; forme d'avant : la même liste sans 'route'
-  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'route', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur']);
+  // refondu à la tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8, décision 158 c : Le dédale ouvre la Route, à la fin de la liste : une seule
+  // clé de plus au registre des recalages, J3-84) ; forme d'avant : la même liste sans 'route'
+  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur', 'route']);
   assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition', 'tribut', 'fusionner']);
   assert.deepEqual(d.actes, ['devorer', 'epargner', 'troc', 'pacte', 'tribut', 'fusionner']);
   assert.deepEqual(d.lentilles, ['flux', 'solidite', 'besoins', 'traces', 'tracesComplete']);

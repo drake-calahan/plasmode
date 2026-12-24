@@ -8,6 +8,7 @@
 //   node tools/verif-dedale.mjs --prochain f1.jsonl f2.jsonl …   (les essais joués, dans l'ordre : le levier suivant)
 //                                    (« f.jsonl+arene.jsonl » : un essai fait de deux relevés ; décision 115 e : aucun levier
 //                                    quand le seuil 112 (e) tient)
+//   node tools/verif-dedale.mjs --route f.jsonl [g.jsonl …]      (S1-17, graines 1 à 10 de complet et de route ; code 1 s'il manque)
 //   node tools/verif-dedale.mjs --longueurs                       (L0 du départ pour chaque pas du levier 1, J3-60 (5))
 //
 // Le Dédale se joue seul, hors campagne, au porté neutre, sur les données de src/logique/lieux/dedale.json et les données
@@ -18,6 +19,8 @@
 //   sansDeplacer  le même Scripté, option sansDeplacer en plus (jamais de deplacerCoeur) : J3-73 (a), graines 1 à 20 ;
 //   autoCoupe     le même Scripté, option autoCoupe en plus (à 3:00, couper à 40 cellules du front, cœur jamais déplacé) :
 //                 J3-73 (b) ;
+//   route         (sprint S1, tâche S1-2a1) le même Scripté, option route : une Route de 4 jalons posée au tic 0 à la place des
+//                 Appels de chemin (politique-dedale.js) : S1-17, graines 1 à 10, contre `complet` (--route) ;
 //   naif, aleatoire, inerte   les automates du J2 (src/jeu/automates/), sans changement : J3-70 ;
 //   expert, novice            l'expert à l'horizon 10 et 1 (publiés, sans verdict ici : J3-76 et J3-77 sont des batteries).
 // Le Scripté vient de la tâche 2 du lot L2 (src/interface/automates/politique-dedale.js, connu de
@@ -49,6 +52,9 @@
 //   suiviCulsDeSac (lot L2, tâche 3) b1 et b2 : le tic où le joueur les atteint (gisementAtteint ; b1Atteint, b2Atteint)
 //                et la première fin de pouls, après l'atteinte, où aucune de ses cellules n'est plus dessus (b1Rendu,
 //                b2Rendu : le corps l'a quitté, par rendre, coupe ou mort).
+//   anneau       (S1-17) sortie : le premier tic ≡ 0 mod 10 où une cellule du corps est à plus de RAYON_ANNEAU (43) cellules du centre
+//                (hors de l'anneau extérieur ; mesure E6 du sprint S1), ou null ; appels : les commandes appeler et remplacer
+//                soumises jusque-là (jusqu'à la fin sans sortie) ; refus : les refus du joueur jusque-là.
 // Plus les commandes soumises par type (journal et décisions des automates), l'empreinte finale, la matière (écart relatif le plus grand, toutes les
 // 10 tics) et la durée du calcul. Aucun état neuf : l'outil lit le monde après chaque tic.
 //
@@ -121,6 +127,9 @@ export const RELAIS_LEVIER_5 = Object.freeze([299, 598, 897]);
 export const PLACES_RELAIS = Object.freeze([Object.freeze([7, 54, 77]), Object.freeze([8, 36, 45]), Object.freeze([9, 71, 32])]);
 /** Au plus 8 essais (J3-64, « au plus 8 essais », repris par J3-68). */
 export const ESSAIS_MAX = 8;
+/** (S1-17) Le corps est sorti de l'anneau extérieur quand une de ses cellules est à plus de 43 cellules du centre (mesure E6) ; le
+ * retard permis à la Route contre le Scripté (médianes) et ses Appels au plus. */
+export const RAYON_ANNEAU = 43, RETARD_ROUTE = 0.05, APPELS_ROUTE = 4;
 const G3 = 3, ANNEAU_C = 2, ZONE = Object.freeze({ cx: 62, cy: 62, rayon: 42 }), CULS_DE_SAC = Object.freeze([['b1', 1], ['b2', 2]]);
 /** Le seuil d'adoption de la décision 112 (e) : la fenêtre du tic de victoire médian (fractions de la fin), r moyen, parties
  * du Scripté complet où un cul-de-sac est tenu, graines 1 à 10. */
@@ -179,6 +188,8 @@ export const VARIANTES = Object.freeze({
   complet: { automate: 'scripte', options: {} },
   sansDeplacer: { automate: 'scripte', options: { sansDeplacer: true } },
   autoCoupe: { automate: 'scripte', options: { autoCoupe: true } },
+  // (sprint S1, S1-17 ; tâche S1-2a1) le même Scripté, une Route de 4 jalons à la place des Appels de chemin
+  route: { automate: 'scripte', options: { route: true } },
   naif: { automate: 'naif' }, aleatoire: { automate: 'aleatoire' }, inerte: { automate: 'inerte' },
   expert: { automate: 'expert', horizon: 10 }, novice: { automate: 'expert', horizon: 1 },
 });
@@ -209,6 +220,8 @@ function surGisement(monde, org, numero) {
   return false;
 }
 
+// une commande du joueur qui pose ou déplace un Appel (S1-17)
+const estAppel = c => c !== null && typeof c === 'object' && (c.org === undefined || c.org === 1) && (c.type === 'appeler' || c.type === 'remplacer');
 const hors = (i, L) => { const dx = i % L - ZONE.cx, dy = ((i / L) | 0) - ZONE.cy; return dx * dx + dy * dy; };
 
 /**
@@ -240,6 +253,7 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
   const suiviCulsDeSac = { b1Atteint: null, b2Atteint: null, b1Rendu: null, b2Rendu: null };
   let rayon2Max = hors(H0.cellule, L), mort = null, coeursMax = 0, prelevePas = null, coeursFenetre = 0, cumulSortie = null;
   const tresor = [], prelevement = [], commandes = {};
+  const anneau = { sortie: null, appels: 0, refus: 0 }; let journalVu = 0;
   let premiereCommande = null, derniere = null;
   let cumulPouls = cumulCoeur();
   evenements(P);
@@ -256,6 +270,10 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
         pas++;
         if (premierPas === null) { premierPas = e.tic; prelevePas = cumulCoeur(); }
       }
+    }
+    if (anneau.sortie === null) {
+      for (const e of ev) if (e.type === 'refus' && e.org === 1) anneau.refus++;
+      if (tic % 10 === 0) for (let a = 0; a < org.n; a++) if (hors(org.liste[a], L) > RAYON_ANNEAU * RAYON_ANNEAU) { anneau.sortie = tic; break; }
     }
     const H = coeurDeDepart(org), nc = org.etat.coeurs.length;
     if (nc > coeursMax) coeursMax = nc;
@@ -282,6 +300,7 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
       tresor.push(H === null ? null : H.tresor[0]); prelevement.push(c - cumulPouls); cumulPouls = c;
     }
     if (A.apres) A.apres(P, ev);
+    if (anneau.sortie === null) { const J = journal(P); for (; journalVu < J.length; journalVu++) if (estAppel(J[journalVu].commande)) anneau.appels++; }
     // les automates (expert, naïf, aléatoire) soumettent par soumettreAutomate, hors du journal de la partie : leur
     // dernière décision est comptée ici, comme l'arène (tools/arene-acte2.mjs) ; le Scripté soumet au journal (plus bas)
     const dd = A.derniereDecision ?? null;
@@ -320,7 +339,7 @@ export function jouerDedale({ graine, variante, donnees = DONNEES_BASE, lieu = n
     lieu: 'dedale', variante, graine, donnees: dn, tics: monde.tic, l0,
     issue: { etat: e.etat, cause: e.cause ?? null, tic: monde.etat.lieu.issue.tic ?? null }, ticGagne, ticSortie, avancement,
     score: scoreLieu({ ticGagne, avancement }, fin),
-    avance: { max: avanceMax, tic100 },
+    avance: { max: avanceMax, tic100 }, anneau,
     deplacer: { premiereCommande, premierPas, pas, commandes: commandes.deplacerCoeur ?? 0 },
     tresor, prelevement, traversee,
     coeurDepart: { rayon2Max, sortie: ticSortie, mort }, coeursMax, g3: { ticTenu: ticTenuG3 }, culsDeSac, suiviCulsDeSac, fin,
@@ -405,6 +424,20 @@ export function verdictDedale(lignes) {
   const NOMS = { j368: 'J3-68', j374: 'J3-74', j373a: 'J3-73 a', j373b: 'J3-73 b', j373c: 'J3-73 c', j370: 'J3-70' };
   const juges = Object.keys(tient).map(k => NOMS[k]), manques = Object.keys(tient).filter(k => !tient[k]).map(k => NOMS[k]);
   return { passe: manques.length === 0, tient, juges, absents, manques, detail };
+}
+
+/**
+ * (Sprint S1, S1-17) La Route contre les Appels du Scripté, graines 1 à 10 des variantes `complet` et `route` : { tient, medianes (tic de
+ * sortie de l'anneau extérieur ; une graine sans sortie compte pour Infinity), retard (part), appelsMax (de `route`), sorties, refus }.
+ * Tient : retard ≤ RETARD_ROUTE et 4 Appels au plus sur chacune. RangeError sans ces lignes.
+ */
+export function verdictRoute(lignes) {
+  const C = graines(lignes, deVariante('complet'), GRAINES_LIVRAISON, 'complet'), R = graines(lignes, deVariante('route'), GRAINES_LIVRAISON, 'route');
+  if (C === null || R === null) throw new RangeError('Le dédale : il faut les graines 1 à 10 des variantes complet et route (S1-17), une fois chacune');
+  const sortie = l => l.anneau.sortie ?? Infinity, medianes = { complet: mediane(C.map(sortie)), route: mediane(R.map(sortie)) };
+  const retard = medianes.route / medianes.complet - 1, appelsMax = Math.max(...R.map(l => l.anneau.appels));
+  const sorties = { complet: C.map(l => l.anneau.sortie), route: R.map(l => l.anneau.sortie) }, victoires = { complet: C.filter(gagne).length, route: R.filter(gagne).length };
+  return { tient: medianes.route <= medianes.complet * (1 + RETARD_ROUTE) && appelsMax <= APPELS_ROUTE, medianes, retard, appelsMax, sorties, appels: { complet: C.map(l => l.anneau.appels), route: R.map(l => l.anneau.appels) }, refus: R.map(l => l.anneau.refus), victoires };
 }
 
 /**
@@ -523,7 +556,7 @@ export const lireReleve = f => readFileSync(f, 'utf8').split('\n').filter(x => x
 
 function principal(args) {
   const val = (n, d) => { const k = args.indexOf(n); return k >= 0 ? args[k + 1] : d; };
-  const connues = ['--variante', '--graines', '--essai', '--breche-c', '--richesse-g3', '--relais', '--duree', '--sortie', '--verdict', '--prochain', '--longueurs'];
+  const connues = ['--variante', '--graines', '--essai', '--breche-c', '--richesse-g3', '--relais', '--duree', '--sortie', '--verdict', '--prochain', '--longueurs', '--route'];
   for (const a of args) if (a.startsWith('--') && !connues.includes(a)) throw new RefusVerif(`Le dédale : option inconnue ${a} (${connues.join(', ')})`);
   if (args.includes('--longueurs')) {
     for (const y of [DONNEES_BASE.brecheC, ...BRECHES_LEVIER_1]) console.log(JSON.stringify({ brecheC: y, l0: longueurDepart(donneesEssai(lieuDedale(), { brecheC: y })) }));
@@ -535,6 +568,11 @@ function principal(args) {
     const lignes = fichiers.flatMap(lireReleve), v = verdictDedale(lignes);
     console.log(JSON.stringify({ donnees: lignes.find(l => l.donnees)?.donnees ?? null, parties: lignes.length, ...v, seuil112: seuilL2d(lignes), publication: publicationDedale(lignes) }));
     return v.passe ? 0 : 1;
+  }
+  if (args.includes('--route')) {
+    const v = verdictRoute(args.slice(args.indexOf('--route') + 1).filter(a => !a.startsWith('--')).flatMap(lireReleve));
+    console.log(JSON.stringify(v));
+    return v.tient ? 0 : 1;
   }
   if (args.includes('--prochain')) {
     const fichiers = args.slice(args.indexOf('--prochain') + 1).filter(a => !a.startsWith('--'));

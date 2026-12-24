@@ -58,6 +58,10 @@
 //               cellules au moins du corps, à portée, deux Appels de chemin au plus). Sans lui, le corps qui atteint la
 //               sortie n'a plus où grandir, se replie dans le disque, et le cœur, qui suit la cellule la plus avancée,
 //               s'arrête au bord (mesuré au lot L2D : rayon 39,6 à 41).
+//   route       (sprint S1, S1-17 ; tâche S1-2a1 ; faux par défaut) à la décision du tic 0, une Route de JALONS_MAX jalons, à parts
+//               égales du chemin prolongé jusqu'au point dehors (sans lui, jusqu'à la sortie), à la place des Appels de l'étape 2 ;
+//               tant qu'elle court (une épingle Route au champ 9), ni point de passage, ni raccord, ni point dehors : ils
+//               reprennent après elle ;
 // Option parade false (Choix, au directeur : le § 3.5 nomme l'option sans la décrire) : ni l'étape 3 ni les étapes 4 et 5
 // (le corps sans rendre, le cœur jamais déplacé).
 // Le cœur de départ est la première ligne du champ 11 (rang 0 de coeurs[]) : le Scripté du Dédale ne fait ni relais ni
@@ -68,6 +72,7 @@ import {
   PI_OUVERTE, PI_PASSABLE, TB_CURIOSITE, TB_PHI_COEUR, TYPES_EPINGLE, tenuDe, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
+import { JALONS_MAX } from '../route.js';
 import { decide, jetonsLibres, creerSuivi, suivreAtteintes, finDecision, ligneGisement, lever } from './scripte.js';
 
 /**
@@ -120,16 +125,16 @@ const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 /**
  * La mémoire neuve du Scripté du Dédale ; options `parade`, `garde` et `dehors` (true par défaut ; garde et dehors depuis la
  * décision 115 a, lot L2, tâche 4 — forme d'avant : false par défaut, portées par les variantes de tools/verif-dedale.mjs),
- * `sansDeplacer`, `autoCoupe`, `remplir`, `sansGrandir`, `traine` (false par défaut), booléens (RangeError sinon) ; `zone` ({ cx, cy, rayon } : le disque de l'objectif, ZONE par défaut ; une autre
+ * `sansDeplacer`, `autoCoupe`, `remplir`, `sansGrandir`, `traine`, `route` (false par défaut), booléens (RangeError sinon) ; `zone` ({ cx, cy, rayon } : le disque de l'objectif, ZONE par défaut ; une autre
  * zone sert aux essais sur des trames fabriquées).
  */
-export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, remplir = false, sansGrandir = false, traine = false, garde = true, dehors = true, zone = ZONE } = {}) {
-  for (const [n, v] of [['parade', parade], ['sansDeplacer', sansDeplacer], ['autoCoupe', autoCoupe], ['remplir', remplir], ['sansGrandir', sansGrandir], ['traine', traine], ['garde', garde], ['dehors', dehors]]) {
+export function creerMemoireDedale({ parade = true, sansDeplacer = false, autoCoupe = false, remplir = false, sansGrandir = false, traine = false, garde = true, dehors = true, route = false, zone = ZONE } = {}) {
+  for (const [n, v] of [['parade', parade], ['sansDeplacer', sansDeplacer], ['autoCoupe', autoCoupe], ['remplir', remplir], ['sansGrandir', sansGrandir], ['traine', traine], ['garde', garde], ['dehors', dehors], ['route', route]]) {
     if (typeof v !== 'boolean') throw new RangeError(`politiqueDedale : ${n} ${v} (true ou false)`);
   }
   if (!(zone && Number.isInteger(zone.cx) && Number.isInteger(zone.cy) && zone.rayon > 0)) throw new RangeError(`politiqueDedale : zone ${JSON.stringify(zone)}`);
   return {
-    parade, sansDeplacer, autoCoupe, remplir, sansGrandir, traine, garde, dehors, pointDehors: -1, zone, debut: false, suivi: creerSuivi(),
+    parade, sansDeplacer, autoCoupe, remplir, sansGrandir, traine, garde, dehors, route, pointDehors: -1, zone, debut: false, suivi: creerSuivi(),
     // marche économe : phase (0 avant le déclencheur, 1 remplir, 2 marche), tic du début du remplissage, Curiosité d'avant
     phase: 0, debutRemplir: -1, curiositeAvant: -1, rappelees: 0, rendre3: 0, rendreTraine: 0,
     // étape 1 : longueur de sortie par cellule (−1 : mur ou hors d'atteinte), chemin (cellules du cœur à la sortie), points
@@ -302,7 +307,10 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
   suivreAtteintes(vue, memoire.suivi);
   let libres = jetonsLibres(vue);
   const Lg = memoire.longueur, best = avanceCorps(vue, Lg);
-  const appelsEtendue = econome(vue, sortie, memoire, best);
+  // (option route) la Route du tic 0, puis aucun Appel d'étendue tant qu'elle court
+  const poseRoute = memoire.route && vue.tic === 0 && libres > 0 ? jalonsDuChemin(vue, memoire) : null;
+  if (poseRoute !== null) { sortie.push({ type: 'appeler', ordre: 'route', x: poseRoute[0][0], y: poseRoute[0][1], jalons: poseRoute }); libres--; }
+  const appelsEtendue = econome(vue, sortie, memoire, best) && poseRoute === null && !routeEnCours(vue);
   // 2. deux Appels d'étendue sur les deux prochains points non atteints, à 4 cellules au moins du corps
   const voulus = [];
   for (const p of memoire.points) {
@@ -343,6 +351,28 @@ export function politiqueDedale(vue, distances, sortie, memoire) {
     if (c !== null) sortie.push(c);
   }
   return finDecision(memoire.suivi, sortie);
+}
+
+// (option route) les JALONS_MAX jalons d'une Route le long du chemin, à parts égales de sa longueur (5 par pas, 7 en diagonale), le
+// dernier au point dehors, ou à la sortie sans lui ; null sans chemin
+function jalonsDuChemin(vue, memoire) {
+  const W = vue.W, cellules = [...memoire.chemin];
+  if (cellules.length < 2) return null;
+  const fin = memoire.pointDehors, cumul = [0];
+  for (let k = 1; k < cellules.length; k++) { const d = Math.abs(cellules[k] - cellules[k - 1]); cumul.push(cumul[k - 1] + (d === 1 || d === W ? 5 : 7)); }
+  // (du bout du chemin au point dehors : au plus DELA_SORTIE cellules, presque droit)
+  const e = cellules[cellules.length - 1], dx = fin < 0 ? 0 : Math.abs(fin % W - e % W), dy = fin < 0 ? 0 : Math.abs((fin - fin % W) / W - (e - e % W) / W);
+  const total = cumul[cumul.length - 1] + 5 * Math.max(dx, dy) + 2 * Math.min(dx, dy), jalons = [];
+  for (let j = 1; j < JALONS_MAX; j++) { const k = cumul.findIndex(c => c >= total * j / JALONS_MAX), i = cellules[k < 0 ? cellules.length - 1 : k]; jalons.push([i % W, (i - i % W) / W]); }
+  const dernier = fin >= 0 ? fin : e;
+  jalons.push([dernier % W, (dernier - dernier % W) / W]);
+  return jalons;
+}
+// (option route) une épingle Route est-elle posée (champ 9) ?
+function routeEnCours(vue) {
+  const E = vue.epingles;
+  for (let p = 0; p < EP_LIGNES; p++) { const b = p * EP_LARGEUR; if (E[b + EP_NUMERO] !== VIDE && E[b + EP_TYPE] === TYPES_EPINGLE.route) return true; }
+  return false;
 }
 
 // 5 bis. le raccord : si la cellule la plus avancée reliée au cœur est derrière le front du corps (`best`), la cellule du

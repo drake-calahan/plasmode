@@ -370,7 +370,9 @@ test('S1-20 : fumée de route-s1.mjs --fourche — Le détour, graine 1, sans Ro
   const e = lancer('route-s1.mjs', '--fourche', '--lieu', 'detour', '--graines', '1-1', '--options', 'sans,est', '--duree', '300', '--json'); assert.equal(e.code, 0, e.erreur);
   const [sans, est, r] = e.lignes;
   assert.deepEqual([sans.option, est.option, sans.lieu, est.graine], ['sans', 'est', 'detour', 1]);
-  assert.equal(sans.route, null); assert.deepEqual([est.route.pose, est.route.jalons, est.route.refus], [0, [[80, 38], [68, 64], [57, 72]], 0], JSON.stringify(est.route));
+  assert.equal(sans.route, null); assert.deepEqual([est.route.pose, est.route.jalons.slice(0, 2), est.route.refus], [0, [[80, 38], [68, 64]], 0], JSON.stringify(est.route));
+  // (corrigé avec le code : la cible de l'Appel remplacé est le centre de la tache riche, floue, non le centre de F3, (57, 72))
+  const [fx, fy] = est.route.jalons[2]; assert.ok(Math.hypot(fx - 57, fy - 72) <= 6, `${fx}, ${fy}`);
   assert.equal(r.resume, true);
   const { jugerFourche } = await import('../tools/sondes/route-s1.mjs');
   const l = (option, graine, score) => ({ lieu: 'lampe', option, graine, score, biomasse: 100 }), lot = f => [...Array(20)].flatMap((_, g) => [l('sans', g + 1, 1), l('route', g + 1, f(g))]);

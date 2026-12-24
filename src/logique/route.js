@@ -28,6 +28,7 @@ export function installerRoute(monde) {
   // (les facteurs de longueur, ou null : bruitLongueur, un nombre à virgule, lu ici une fois ; le lire à chaque passage d'un jalon, dans
   // une fonction encore interprétée, le mettrait en boîte)
   T.facteurRoute = monde.bruitLongueur > 0 ? monde.facteurLongueur : null;
+  T.rayonRoute = RAYON_ROUTE;   // (le jeu n'en change jamais ; tools/sondes/route-s1.mjs --couloir y mesure d'autres valeurs)
 }
 
 /** Le nombre de jalons de l'épingle Route t. */
@@ -74,7 +75,7 @@ export function champDeRoute(monde, t, bornes) {
   hors.fill(1);
   let n = 0;
   for (let k = 1; k <= t.jalon; k++) n = ajouterEtape(monde, J[2 * k - 1] * L + J[2 * k - 2], J[2 * k + 1] * L + J[2 * k], bornes[0], chemin, hors, n);
-  calc.calculer(monde.mur, chemin, n, RAYON_ROUTE * PAS);
+  calc.calculer(monde.mur, chemin, n, T.rayonRoute * PAS);
   const de = calc.de;
   for (let i = 0; i < N; i++) hors[i] = de[i] < LOIN ? 0 : 1;
   c[0] = t.y * L + t.x;
