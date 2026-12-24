@@ -22,6 +22,7 @@ import { SANS_PROGRES } from './ressenti.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
   observateurDe, piocheDe, nutrimentsEnJeu, siteDe,
+  coeurRepu,
 } from './vue-ecran.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { feuilleDe } from './hud.js';
@@ -168,7 +169,7 @@ function champsActe2(vue, ecran) {
     for (let h = 0; h < CO_LIGNES; h++) {
       if (C[h * CO_LARGEUR + CO_X] < 0) continue;
       if (premier < 0) premier = h;
-      repus += (C[h * CO_LARGEUR + CO_REPU] >> choisi) & 1;
+      repus += coeurRepu(vue, h, choisi) ? 1 : 0;
     }
     const b = premier < 0 ? -1 : premier * CO_LARGEUR, surplus = [], tresor = [], plafond = [];
     for (let k = 0; k < K; k++) {

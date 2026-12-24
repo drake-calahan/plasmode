@@ -705,6 +705,51 @@ export function bordARecoudre(vue, i) {
   return i;
 }
 
+/** (Décision 157 m du J3) Le cœur du rang r est-il repu du nutriment k ? Jamais un cœur provisoire : le panneau, sa puce et la bulle parlent du premier. */
+export const coeurRepu = (vue, r, k = 0) => vue.coeurs[r * CO_LARGEUR + CO_X] >= 0 && ((vue.coeurs[r * CO_LARGEUR + CO_REPU] >> k) & 1) === 1 && (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0;
+
+/**
+ * (Décision 157 m du J3, défaut N7 du second joueur neuf) La cellule i est-elle d'une part qui vit de son propre cœur provisoire ? Où poser
+ * l'Appel qui la recoud : le milieu du plus court passage libre (voisinage de 8 ; ni mur ni autre souche) entre elle et le corps d'un
+ * cœur qui n'est pas provisoire. `{ x, y, n }` (n : les cellules libres du passage) ; null sinon, ou sans passage. Une cellule de cette
+ * part est tenue par un cœur : la commande y refuse l'Appel (« ton corps y est déjà »), et l'écran le disait.
+ */
+export function passageVersPart(vue, i) {
+  const P = vue.proprio, C = vue.coeurs, W = vue.W, H = vue.H;
+  if (!(i >= 0 && i < vue.N) || P[i] !== JOUEUR || !vue.veines || !C) return null;
+  preparer(vue.N);
+  if (generation[0] >= 0x3fffffff - 2 * CO_LIGNES) { marques.fill(0); generation[0] = 0; }
+  // les parts des cœurs provisoires d'abord, puis les corps des autres : un corps qui porte les deux garde la seconde marque
+  const debutParts = generation[0] + 1;
+  let debutCorps = 0;
+  for (let tour = 0; tour < 2; tour++) {
+    if (tour === 1) debutCorps = generation[0] + 1;
+    for (let c = 0; c < CO_LIGNES; c++) { const h = celluleCoeur(vue, c); if (h >= 0 && ((C[c * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0) === (tour === 1)) marquerCorps(vue, h); }
+  }
+  const part = marques[i];
+  if (part < debutParts || part >= debutCorps) return null;
+  const g = ++generation[0], avant = new Map();
+  let fin = 0;
+  for (let j = 0; j < vue.N; j++) if (P[j] === JOUEUR && marques[j] === part) file[fin++] = j;
+  for (let debut = 0; debut < fin; debut++) {
+    const c = file[debut], x = c % W, y = (c - x) / W;
+    for (let d = 0; d < 8; d++) {
+      const u = x + VX[d], v = y + VY[d], j = v * W + u;
+      if (u < 0 || v < 0 || u >= W || v >= H || marques[j] === g) continue;
+      if (P[j] === JOUEUR && marques[j] >= debutCorps) {
+        const passage = [];
+        for (let q = c; P[q] === 0; q = avant.get(q)) passage.push(q);
+        if (passage.length === 0) continue;   // elles se touchent : le corps se referme seul
+        const m = passage[passage.length >> 1];
+        return { x: m % W, y: (m - m % W) / W, n: passage.length };
+      }
+      if (P[j] !== 0) continue;
+      marques[j] = g; avant.set(j, c); file[fin++] = j;
+    }
+  }
+  return null;
+}
+
 /** Un trou entre deux bras : au plus ces cellules libres ; un détour d'au moins ces pas, par le corps, d'un bord à l'autre. */
 export const TROU_MAX = 8, TROU_DETOUR = 24;
 // marque les cellules du joueur à TROU_DETOUR − 1 pas au plus de i dans le corps (voisinage de 8 du champ propriétaire : une
@@ -1062,7 +1107,7 @@ export const FAIM_MUETTE = -2;
  */
 export function marcheDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
-  if (T === undefined || !(C[c + CO_FAIM] > 0)) return null;
+  if (T === undefined || !(C[c + CO_FAIM] > 0) || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0) return null;   // (157 m : le second cœur ne parle pas à la place du premier)
   for (let l = 0; l < EC_LIGNES; l++) {
     const b = l * EC_LARGEUR;
     if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim || T[b + EC_X] !== C[c + CO_X] || T[b + EC_Y] !== C[c + CO_Y]) continue;

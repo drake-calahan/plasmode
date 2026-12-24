@@ -11,7 +11,8 @@ import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/inter
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { segmentCoupe } from '../src/interface/offre.js';
 import { modeleHud, disposition, feuilleDe } from '../src/interface/hud.js';
-import { texteRefus } from '../src/interface/textes/ressenti.js';
+import { texteRefus, causeBouton } from '../src/interface/textes/ressenti.js';
+import { bouton as texteBouton } from '../src/interface/textes/acte1.js';
 import { lancerFantome, ecrireFantome, annulerFantome } from '../src/jeu/fantome.js';
 import { prendreTrame, rendreTrame, avancerPartie, creerPartie, mondeDe } from '../src/jeu/partie.js';
 import { seuilPoussee } from '../src/jeu/page.js';
@@ -69,7 +70,7 @@ test('155 (d) : sur un Appel, [Poussée] est grisée quand la commande serait re
     if (raison === 0) { assert.notEqual(d.inactif, true, nom); assert.equal(b.ctl.bouton('poussee'), true, nom); assert.deepEqual(b.lances, [{ type: 'pousser', epingle: 3 }], nom); continue; }
     const cause = texteRefus(pousser, raison, seuil);
     assert.doesNotMatch(cause, /^Refus/, `${nom} : une cause écrite`);
-    assert.equal(d.inactif, true, nom); assert.ok(dit.includes(cause), `${nom} : « ${dit} » dit « ${cause} »`);
+    assert.equal(d.inactif, true, nom); assert.ok(dit.includes(causeBouton(texteBouton('poussee'), cause)), `${nom} : « ${dit} » dit « ${cause} »`);   // (157 i) sous le nom du bouton
     assert.equal(b.ctl.bouton('poussee'), false, nom); assert.deepEqual(b.lances, [], nom);
     assert.equal(b.hud().refus?.texte, cause, `${nom} : le bouton pressé redit la cause`);
   }
@@ -78,7 +79,7 @@ test('155 (d) : sur un Appel, [Poussée] est grisée quand la commande serait re
 test('155 (d) : [Tenir] est grisé, avec sa cause, là où l\'ordre serait refusé (un point du sol) ; actif sur un flocon où le corps est', () => {
   const b = banc().clic([60, 40]);
   assert.equal(b.decision('tenir').inactif, true);
-  assert.ok(b.hud().feuille.pourquoi.includes(texteRefus(F.COMMANDES.remplacer, R.ordreInvalide)), b.hud().feuille.pourquoi.join('\n'));
+  assert.ok(b.hud().feuille.pourquoi.includes(causeBouton('Tenir', texteRefus(F.COMMANDES.remplacer, R.ordreInvalide))), b.hud().feuille.pourquoi.join('\n'));
   assert.equal(b.ctl.bouton('tenir'), false); assert.deepEqual(b.soumis, []);
   const f = banc({ monde: { epingles: [{ numero: 3, x: 68, y: 52, t0: 100, type: 1 }] } }).clic([68, 52]);
   assert.notEqual(f.decision('tenir').inactif, true); assert.equal(f.ctl.bouton('tenir'), true); assert.equal(f.soumis[0]?.ordre, 'tenir');

@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations de la visée mesurée là où c'est dessiné (décision 157 a) et du toucher sur ce qui est déjà appelé
-// (157 b), du recousage d'un toucher (157 d), de la faim dite vraie (157 e) de la Lame qui lit tout le trait (157 g) et de l'Appel noté (157 h ;
-// docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
+// (157 b), du recousage d'un toucher (157 d), de la faim dite vraie (157 e) de la Lame qui lit tout le trait (157 g), de l'Appel noté (157 h),
+// des noms (157 i), des bulles (157 j), des textes (157 k), des numéros (157 l) et du second cœur (157 m ; docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
 //
 // Usage : node tools/sondes/mutations-157.mjs <copie> [--json] [--seules=V1,T2,…]
 //         node tools/sondes/mutations-157.mjs <dépôt> --verifier [--json]
@@ -14,6 +14,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 'src/interface/camera.js', VE = 'src/interface/vue-ecran.js', CO = 'src/logique/coeur.js', LE = 'src/interface/lentilles.js', TX = 'src/interface/textes/eveil.js', LO = 'src/logique/coupe.js', OF = 'src/interface/offre.js';
 const HU = 'src/interface/hud.js', noter = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'];
+const T1 = 'src/interface/textes/acte1.js', TR = 'src/interface/textes/ressenti.js', RS = 'src/interface/ressenti.js', RE = 'src/interface/rencontres.js';
+const boutons = ['tests/boutons-157.test.mjs'], bulles = ['tests/rencontres-u1.test.mjs'], textes = ['tests/textes-157.test.mjs'], second = ['tests/second-coeur-157.test.mjs'];
 const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -29,7 +31,7 @@ const MUTATIONS = [
   ['R1', 'l\'Appel qui recoud va sous le doigt, pas sur le bord qui fait face', VE, 'if (libre === 1) return origine.get(c) ?? c; continue;', 'if (libre === 1) return i; continue;', recoudre],
   ['R2', 'toucher deux fois la part détachée pose deux Appels', CT, '(u, v) => bordARecoudre(vue, v * W + u) >= 0', '() => false', recoudre],
   ['R3', 'le trou étroit entre deux bras n\'attire pas le toucher', CT, 'if (t === null || Math.hypot', 'if (true || Math.hypot', recoudre],
-  ['R4', 'toucher une part détachée ouvre la feuille de sa structure', CT, 'if (vue.delieN >= 1 && sel.gisement < 0', 'if (false && sel.gisement < 0', recoudre],
+  ['R4', 'toucher une part détachée ouvre la feuille de sa structure', CT, '(vue.delieN >= 1 && bordARecoudre(vue, sel.cellule) >= 0 || passageVersPart', '(false || passageVersPart', recoudre],
   ['F1', 'une marche se date alors que le cœur est à sa cible', CO, '&& cibleMigration(monde, org, monde.corps[c], c) !== c;', ';', faim],
   ['F2', 'l\'alerte se dit sur un corps qui gagne', VE, '? FAIM_MUETTE : -1) : null;', '? -1 : -1) : null;', faim],
   ['F3', 'le cœur qui va partir est dit en marche, sans délai', VE, 'T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0', 'T[b + EC_ETAT] >= 3 ? 0', faim],
@@ -48,6 +50,33 @@ const MUTATIONS = [
   ['H8', 'la ligne d\'état ne dit pas l\'Appel noté', CT, ': appelsDus.length > 0 ? { cle: \'appelDu\' } : null', ': null', noter],
   ['H9', '[Lever] deux fois sur la même épingle', CT, 'feuille.leve || enLevee(feuille.numero)) return false;', 'feuille.leve) return false;', noter],
   ['H10', 'une Morsure demandée après [Lever] ouvre la question', CT, 'if (aRevenir() > 0) { feuille = null;', 'if (false) { feuille = null;', noter],
+  ['B1', 'la puce d\'une rivale, de ses formes et de ses épingles est vide', HU, 'p.org > JOUEUR ? puceAutrui(vue, p) : \'\'', '\'\'', boutons],
+  ['B2', 'le bouton qui pose un Appel ici n\'a plus de nom', T1, 'appel: \'Appel ici\',', '', boutons],
+  ['B3', 'un bouton refusé garde le style d\'un bouton permis', HU, '.hud .action[data-inactif="1"] {', '.hud .action[data-inactif="x"] {', boutons],
+  ['B4', 'la cause d\'un bouton grisé ne dit plus lequel', HU, 'causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee))', 'texteRefus(commande, raison, seuilPoussee)', boutons],
+  ['B5', 'sans contact, la feuille d\'Azur n\'explique pas la Morsure', T1, 'contact === undefined ? []', 'contact == null ? []', boutons],
+  ['P1', 'la bulle s\'use pendant la pause', RE, 'if (pause && efface < 0) depuis +=', 'if (false) depuis +=', bulles],
+  ['P2', 'la bulle échue disparaît d\'un coup', RE, '{ efface = temps; version++; }', '{ return true; }', bulles],
+  ['P3', '« Cœur repu » se pose sur une épingle qui refuse la Poussée', RE, ' && refusPoussee(vue, E[r * EP_LARGEUR + EP_NUMERO], seuilPoussee) === 0) p =', ') p =', bulles],
+  ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (id === \'repu\' && ancres[K.repu].valeur === 0) fin = true;', '', bulles],
+  ['K1', 'un flocon épuisé n\'a plus de mot', LE, '? FLOCON_VIDE : null;', '? null : null;', textes],
+  ['K2', 'le décompte d\'une Morsure ne dit plus de qui', LE, 'epingleDans(l.genre, soucheDe(vue, l.org), l.decompte)', 'epingleDans(l.genre, 0, l.decompte)', textes],
+  ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = raison === RAISONS.invalide || raison === RAISONS.horsTerritoire;', 'lame = false;', textes],
+  ['K4', 'la condition du Détour se lit comme un état', T1, 'Coupé ? Relie-le en 1:30.', 'Coupé : relie-le en 1:30.', textes],
+  ['K5', 'le service se compte sans unité', TR, '`${k} cellule${k > 1 ? \'s\' : \'\'} sur ${n}`', '`${k} sur ${n}`', textes],
+  ['N1', 'les épingles qui attendent n\'ont pas de numéro sur la carte', RS, 'if (n > 1 && L.some(', 'if (false && L.some(', textes],
+  ['N2', 'une épingle mise d\'abord se dit en attente', RS, 'const texte = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : !servie', 'const texte = dabord && servie ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : !servie', textes],
+  ['N3', 'la feuille nomme la première servie, pas celle qui passe d\'abord', HU, 'for (const c of [OR_DABORD, OR_SERVIE])', 'for (const c of [OR_SERVIE])', textes],
+  ['S1', 'le second cœur naît sans un mot', RS, 'texte: SECOND_NE }', 'texte: \'\' }', second],
+  ['S2', 'le second cœur se fond sans un mot', RS, 'texte: SECOND_FONDU }', 'texte: \'\' }', second],
+  ['S3', 'le second cœur disparaît sans un mot', RS, 'texte: SECOND_PERDU }', 'texte: \'\' }', second],
+  ['S4', 'le second cœur repu parle pour le premier', VE, ' && (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0;', ';', second],
+  ['S5', 'le second cœur affamé parle pour le premier', VE, ' || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0) return null;', ') return null;', second],
+  ['S6', 'le second cœur ne porte pas son nom', RS, 'L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: SECOND_COEUR }); continue;', 'continue;', second],
+  ['S10', 'le carnet dit « Cœur repu » pour le second cœur', 'src/interface/carnet.js', '&& !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(', '&& a.si(', second],
+  ['S7', 'le passage vers la part traverse les murs et les rivales', VE, 'if (P[j] !== 0) continue;\n      marques[j] = g; avant.set(j, c);', 'marques[j] = g; avant.set(j, c);', second],
+  ['S8', 'toucher la part du second cœur ne la recoud pas', CT, ' || passageVersPart(vue, sel.cellule) !== null)', ')', second],
+  ['S9', 'l\'Appel tiré sur la part du second cœur est refusé', CT, 'return q === null ? c : { x: q.x, y: q.y, typeAppel: \'etendue\' };', 'return c;', second],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -19,10 +19,10 @@ import {
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
+  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, COEUR_SANS_SUCRE, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, epingleDans, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
@@ -436,6 +436,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     centreDans(camera, G[b + GI_X], G[b + GI_Y], p);
     const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
     o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
+    o.mot = o.vide && !sousEpingle(vue, G[b + GI_X], G[b + GI_Y]) ? FLOCON_VIDE : null;   // (décision 157 k)
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
   }
   tronquer(flocons, n);
@@ -728,6 +729,18 @@ const etroit = camera => camera.j2 === true && estPortrait(camera) && !(camera.p
 // contour de leur face, les autres un contour plein
 const SOLIDITE_REDUITE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle];
 const SOLIDITE_COMPLETE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle, TYPES_STRUCTURE.charniere, TYPES_STRUCTURE.isthme];
+// la souche de l'organisme `org` (champ des souches) ; 0 s'il n'y est pas
+function soucheDe(vue, org) {
+  const S = vue.souches;
+  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0;
+  return 0;
+}
+// une épingle du joueur est-elle sur la cellule (x, y) ?
+function sousEpingle(vue, x, y) {
+  const P = vue.epingles;
+  for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (P[b + EP_NUMERO] !== VIDE && P[b + EP_X] === x && P[b + EP_Y] === y) return true; }
+  return false;
+}
 const NOMS_INTENTION = (() => {
   const n = [];
   for (const [nom, code] of Object.entries(GENRES_INTENTION)) n[code] = nom.startsWith('appel') ? 'appel' : nom;
@@ -908,7 +921,7 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.x = p.x; o.y = p.y;
     // (lot I4, § 2.3) le Troc proposé porte la pastille « Troc » et le décompte de sa fenêtre ; le raid son décompte
     o.pastille = o.genre === 'trocPropose';
-    o.texte = l.decompte < 0 ? null : o.pastille ? pastilleTroc(l.decompte) : o.genre === 'raid' ? epingleRaid(l.decompte) : dansSecondes(l.decompte);
+    o.texte = l.decompte < 0 ? null : o.pastille ? pastilleTroc(l.decompte) : o.genre === 'raid' ? epingleRaid(l.decompte) : epingleDans(l.genre, soucheDe(vue, l.org), l.decompte);
   }
   tronquer(rivales, n);
   // les Poussées, sur leur épingle
@@ -1431,6 +1444,11 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.setLineDash(f.vide ? TIRETS_VIDE : PLEIN);
       ctx.strokeStyle = f.vide ? COULEURS.floconVide : COULEURS.flocon; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 2 * Math.PI); ctx.stroke();
+      if (f.mot !== null) {
+        const x = Math.round(f.x) | 0, y = Math.round(f.y) | 0;
+        ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.fond; ctx.lineWidth = 4; ctx.strokeText(f.mot, x, y);
+        ctx.fillStyle = COULEURS.flocon; ctx.fillText(f.mot, x, y);
+      }
     }
     ctx.setLineDash(PLEIN);
     // le Lobe gras, les contours des structures

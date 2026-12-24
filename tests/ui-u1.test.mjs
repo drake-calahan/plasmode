@@ -124,7 +124,7 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // signes au plus pour tenir aussi en 1400 × 966 ; puis « Après un coup, relie-le en 1:30. », « Prélèvement : un coup de
   // scalpel. », sur deux lignes en 1400. Forme de c : condition: 'Après chaque prélèvement, relie-le dans la 1:30.', issue: 'Un prélèvement : le scalpel coupe ton
   // chemin le plus passant. Le compte monte à chaque coupe.')
-  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Coupé : relie-le en 1:30.',
+  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Coupé ? Relie-le en 1:30.',
     etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Prélèvement : une coupe.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
   // son décompte (2:50) n'est plus dans l'objectif.
@@ -218,7 +218,7 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   // (refondu par le lot U1e, décision 138 c. Forme d'avant : 'Garde-le relié après 2 prélèvements')
   // (lot U1e, vu au banc final-2 ; forme de c : 'Après chaque prélèvement, relie-le dans la 1:30.', puis 'Après un coup,
   // relie-le en 1:30.', sur deux lignes en 1400 × 966)
-  assert.equal(role(o, 'objectif-condition').textContent, 'Coupé : relie-le en 1:30.');
+  assert.equal(role(o, 'objectif-condition').textContent, 'Coupé ? Relie-le en 1:30.');
   assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 0 sur 2');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).length, 2);
   assert.ok(visible(role(o, 'objectif-barre')));
@@ -588,7 +588,7 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   assert.equal(texteLigne(annonce, { scalpel: 1799 }), 'Dans 2:59, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.');
   // (refondu par le lot U1e, décision 138 c : l'épingle dite. Forme d'avant : « Ton cœur est repu. Touche une épingle : sa
   // feuille s'ouvre, et [Poussée] y envoie 40 S. »)
-  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu. Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S.");
+  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [Poussée] : elle y envoie 40 S.");   // (157 j) avant : « Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S. »
   // (refondu au lot S1-1b, décision 153 a : le moyen de la merci, puis le geste. Forme d'avant : « Glisse depuis ton corps
   // jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls. »)
   assert.equal(texteLigne(l('contact.noue.conseil')), "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton.");

@@ -49,7 +49,7 @@ import {
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { JAMAIS, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
-import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, trouPres } from './vue-ecran.js';
+import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
@@ -499,10 +499,18 @@ export function creerControle({
         return true;
       }
     }
+    // (décision 157 m) une part qui vit de son second cœur : au milieu du passage libre, celui que la commande accepte
+    const q = passageVersPart(vue, i);
+    if (q !== null) { appelUnique({ x: q.x, y: q.y, typeAppel: 'etendue' }, (u, v) => Math.max(Math.abs(u - q.x), Math.abs(v - q.y)) <= Math.max(4, q.n >> 1)); return true; }
     const t = trouPres(vue, i);
     if (t === null || Math.hypot(t.x + 0.5 - w.x, t.y + 0.5 - w.y) > r + 0.5) return false;
     appel({ x: t.x, y: t.y, typeAppel: 'etendue' });
     return true;
+  }
+  // (décision 157 m) un Appel tiré sur la part d'un second cœur : là où il la recoud ; ailleurs, la cible même
+  function versPart(c) {
+    const q = c.typeAppel === 'etendue' ? passageVersPart(vue, c.y * vue.W + c.x) : null;
+    return q === null ? c : { x: q.x, y: q.y, typeAppel: 'etendue' };
   }
   // (S1-1b, § 3.2) la cible d'un glisser qui porte Tenir : la cellule de son corps sous le doigt (à l'aimant près), sinon
   // celle d'un Appel (sur le sol libre aussi : la logique la refuse, et l'écran dit pourquoi)
@@ -598,7 +606,7 @@ export function creerControle({
     }
     if (j2 && appelSurCorps(sel)) { toucherSol(w, camera.echelle); return; }
     // (157 d) sur une part détachée, sans autre forme qu'une de ses structures : l'Appel qui la recoud (l'appui long ouvre la feuille)
-    if (vue.delieN >= 1 && sel.gisement < 0 && sel.candidats.every(c => c.genre === 'structure') && bordARecoudre(vue, sel.cellule) >= 0 && recoudre(w, camera.echelle)) return;
+    if (sel.gisement < 0 && sel.candidats.every(c => c.genre === 'structure') && (vue.delieN >= 1 && bordARecoudre(vue, sel.cellule) >= 0 || passageVersPart(vue, sel.cellule) !== null) && recoudre(w, camera.echelle)) return;
     if (!ouvrirSous(sx, sy, w, sel)) toucherSol(w, camera.echelle);
   }
   // (décision 154 f) la feuille d'une rivale, d'une de ses structures ou de ses épingles garde l'endroit touché, et la cible
@@ -773,7 +781,9 @@ export function creerControle({
   function traitPermis(g) { const c = vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null; return c === null || refusCoupe(vue, c) === 0; }
   function coupeTracee(sx0, sy0, sx1, sy1) {
     const c = coupeSous(sx0, sy0, sx1, sy1), raison = c === null ? RAISONS.invalide : refusCoupe(vue, c);
-    lame = false;
+    // (décision 157 k, N9) un trait mal placé se retrace : la Lame reste armée, et le refus le dit. Avant, elle se rangeait sans un mot,
+    // et le trait suivant posait un Appel
+    lame = raison === RAISONS.invalide || raison === RAISONS.horsTerritoire;
     if (raison !== 0) { if (vue) refuserIci(COMMANDES.couper, raison); return; }
     feuille = null;
     lancer(c);
@@ -803,7 +813,7 @@ export function creerControle({
           else if (m !== null) demanderMorsure(m);
           else {
             const w = pointVise(camera, g.x, g.y), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-            if (c === null) direSansCible(g.x, g.y); else appel(c);
+            if (c === null) direSansCible(g.x, g.y); else appel(versPart(c));
             relache = c === null ? null : { ...c, tic: vue.tic, t: instant };   // (S1-1b) la cible gardée pour T
           }
         } else if (consomme && pioche) dire('piocheDabord');
@@ -874,7 +884,7 @@ export function creerControle({
       case 'intention:fin':
         if (!consomme && vue) {
           const w = pointVise(camera, g.x, g.y), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-          if (c === null) direSansCible(g.x, g.y); else appel(c);
+          if (c === null) direSansCible(g.x, g.y); else appel(versPart(c));
         }
         ruban = null; consomme = false;
         break;

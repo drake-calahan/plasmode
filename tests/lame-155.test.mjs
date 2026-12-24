@@ -49,7 +49,7 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
         refuses++;
         assert.deepEqual(e.lances, [], `tic ${v.tic}, ${JSON.stringify([a, b])} : aucun aperçu`);
         assert.equal(e.ctl.etat().fantome, null); assert.equal(e.ctl.bouton('confirmer'), false); assert.deepEqual(e.soumis, []);
-        assert.equal(ruban.valide, false, `le trait le montre avant qu'on relâche (tic ${v.tic}, ${JSON.stringify([a, b, ruban, refus])})`); assert.equal(e.ctl.etat().lame, false);
+        assert.equal(ruban.valide, false, `le trait le montre avant qu'on relâche (tic ${v.tic}, ${JSON.stringify([a, b, ruban, refus])})`); assert.equal(e.ctl.etat().lame, true, 'elle reste armée (décision 157 k ; avant : rangée sans un mot)');
         assert.deepEqual([refus.commande, refus.raison], [couper, R.horsTerritoire]);
       } else {
         assert.equal(e.lances.length, 1, `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.equal(ruban.valide, true);
@@ -62,7 +62,8 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
   assert.ok(refuses >= 3 && essais > refuses, `${refuses} refus sur ${essais} tracés`);
   assert.ok(milieu >= 1, 'au moins un trait accepté par son seul milieu');
   const dit = texteRefus(couper, R.horsTerritoire);
-  assert.doesNotMatch(dit, /^Refus|territoire/); assert.match(dit, /près de ton corps/); assert.match(dit, /Morsure/);
+  assert.doesNotMatch(dit, /^Refus|territoire/); assert.match(dit, /à 2 cellules de ton corps/);   // (157 k : la distance dite ; avant : « près de ton corps »)
+  assert.match(dit, /Morsure/);
 });
 
 test('155 (b, g) : une Lame tracée dans le vide le dit, au lieu de se ranger sans un mot', () => {

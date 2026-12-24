@@ -111,8 +111,8 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
   const r = suite({ s1: { ordres: [ordre({ servie: 2, dabord: 1 }), ordre({ servie: 0 })] } });
   const [a, b] = r.modele.services;
   assert.equal(r.modele.services.length, 2);
-  assert.deepEqual([a.numero, a.etat, a.dabord, a.texte], [3, 'plein', true, 'd\'abord']);
-  assert.deepEqual([b.numero, b.etat, b.dabord, b.texte], [5, 'attente', false, 'en attente']);
+  assert.deepEqual([a.numero, a.etat, a.dabord, a.texte], [3, 'plein', true, '1 · d\'abord']);   // (décision 157 l) le numéro que disent les feuilles, dès qu'une épingle attend ; avant : « d'abord », « en attente »
+  assert.deepEqual([b.numero, b.etat, b.dabord, b.texte], [5, 'attente', false, '2 · en attente']);
   assert.deepEqual([a.x1, a.y1], [60, 40]);
   const d = ([x, y]) => (x - 60) ** 2 + (y - 40) ** 2, pres = Math.min(...CORPS.map(d));
   assert.equal(d([a.x0, a.y0]), pres, 'la cellule du corps la plus proche');
@@ -121,7 +121,7 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
     assert.equal(s.use, use, `${sans} tics`); assert.equal(s.etat, 'plein');
   }
   // une épingle qui tient sa cible dit où elle en est ; une Morsure et un Tenir du corps n'ont pas de trait
-  assert.equal(suite({ s1: { ordres: [ordre({ o: 1, servie: 1, tenues: 5, seuil: 8 }), ordre()] } }).modele.services[0].texte, '5 sur 8');
+  assert.equal(suite({ s1: { ordres: [ordre({ o: 1, servie: 1, tenues: 5, seuil: 8 }), ordre()] } }).modele.services[0].texte, '1 · 5 cellules sur 8');   // (157 k, l) avant : « 5 sur 8 »
   assert.equal(suite({ epingles: [{ numero: 3, x: 72, y: 60, type: 5 }, { numero: 4, x: 60, y: 52, type: 6 }], s1: { ordres: [ordre({ o: 5 }), ordre({ o: 6 })] } }).modele.services.length, 0);
 });
 
@@ -227,7 +227,7 @@ test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, s
   assert.ok(t.some(l => /Humeur − 3 envers toi/.test(l)), t.join(' | '));
   assert.ok(!t.some(l => /Voracité|Prudence|\bU\b|prix/.test(l)), t.join(' | '));
   const sans = feuilleDe(lire({ j2: codeAzur(CORPS.length, AZUR.length) }), { genre: 'rivale', org: 2, x: 72, y: 60 }, o);
-  assert.ok([...sans.vu, ...sans.pourquoi].includes('Pas de contact : pousse jusqu\'à elle pour mordre.'));
+  assert.ok([...sans.vu, ...sans.pourquoi].includes('Pas encore de contact : une Morsure n\'agit que là où ton corps touche Azur. Appelle-le d\'abord près d\'elle.'));
   // les chiffres bruts : à la lentille Besoins seulement
   const b = feuilleDe(lire({ j2 }), { genre: 'rivale', org: 2, x: 72, y: 60 }, { ...o, besoins: true });
   assert.ok([...b.vu, ...b.pourquoi].some(l => /Voracité/.test(l)));
@@ -580,7 +580,7 @@ test('S1-02 : deux sites presque au même endroit (Le dédale, 1400) : deux glyp
 });
 
 test('S1-03, événement 5 : un flocon tenu par plus de cellules qu\'il n\'en faut se lit « 8 sur 8 », jamais « 10 sur 8 »', () => {
-  assert.equal(suite({ s1: { ordres: [ordre({ o: 1, servie: 1, tenues: 10, seuil: 8 }), ordre()] } }).modele.services[0].texte, '8 sur 8');
+  assert.equal(suite({ s1: { ordres: [ordre({ o: 1, servie: 1, tenues: 10, seuil: 8 }), ordre()] } }).modele.services[0].texte, '1 · 8 cellules sur 8');
 });
 
 // ---------------------------------------------------------------- corrections après la contre-épreuve (contre-s1-1d.md, m3)

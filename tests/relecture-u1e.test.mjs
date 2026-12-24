@@ -84,7 +84,7 @@ test('U1e (c) Le détour : le panneau Objectif dit ce qu\'est un prélèvement, 
     //   'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.')
     // (vu au banc final-2 en 1400 × 966 : à 19 px dans 262 px, une ligne tient 29 signes ; « Après un coup, relie-le en
     // 1:30. » et « Prélèvement : un coup de scalpel. » y passaient sur deux lignes, sous la Menace. Formes d'avant celles-ci)
-    assert.equal(p.condition, 'Coupé : relie-le en 1:30.', `tic ${tic}`);
+    assert.equal(p.condition, 'Coupé ? Relie-le en 1:30.', `tic ${tic}`);
     assert.equal(p.issue, 'Prélèvement : une coupe.', `tic ${tic}`);
     assert.match(p.etape, /^Prélèvements : [0-2] sur 2$/);
     for (const t of [p.condition, p.issue]) conforme(t, 'panneau du Détour');
@@ -100,26 +100,27 @@ test('U1e (c) Le détour : la bulle Cœur repu se pose sur ton épingle, dit ce 
       epingles: plein(F.EP_LIGNES * F.EP_LARGEUR, F.VIDE), coeurs: plein(F.CO_LIGNES * F.CO_LARGEUR, F.VIDE),
       structures: plein(F.ST_LIGNES * F.ST_LARGEUR, F.VIDE), souches: plein(F.SO_LIGNES * F.SO_LARGEUR, F.VIDE),
       observateur: new Float32Array(F.OBS_LARGEUR), annonces: new Float32Array(F.AN_LIGNES * F.AN_LARGEUR),
+      jetons: Float32Array.from({ length: F.JE_PREMIER + F.JE_LIGNES * F.JE_LARGEUR }, (_, k) => (k === F.JE_LIBRES ? 1 : 0)), poussees: plein(F.PO_LIGNES * F.PO_LARGEUR, F.VIDE),
     };
   };
   const R = creerRencontres({ lieu: 'detour', notions: ['poussee'], vues: 0b111 });   // objectif, épingle et menace déjà vues
   const v = vide();
   v.epingles[F.EP_NUMERO] = 4; v.epingles[F.EP_X] = 12; v.epingles[F.EP_Y] = 9;
-  v.coeurs[F.CO_X] = 3; v.coeurs[F.CO_Y] = 3; v.coeurs[F.CO_REPU] = 1;
+  v.coeurs[F.CO_X] = 3; v.coeurs[F.CO_Y] = 3; v.coeurs[F.CO_REPU] = 1; v.coeurs[F.CO_TRESOR] = 40;
   R.trame(v, 0, {});
   const b = R.bulle();
   assert.equal(b.id, 'repu');
   assert.deepEqual([b.ancre.genre, b.ancre.x, b.ancre.y], ['monde', 12, 9], 'sur l\'épingle, pas sur le cœur');
   assert.equal(b.texte, `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${A1.bouton('poussee')}].`);
-  // sans épingle : sur le cœur, et le texte dit où la trouver
+  // (refondu, décision 157 j ; forme d'avant : sans épingle, elle se posait sur le cœur et disait « Touche une épingle, la marque
+  // d'un Appel : sa feuille offre [Poussée] ») sans épingle, elle attend
   const Q = creerRencontres({ lieu: 'detour', notions: ['poussee'], vues: 0b111 }), w = vide();
-  w.coeurs[F.CO_X] = 3; w.coeurs[F.CO_Y] = 3; w.coeurs[F.CO_REPU] = 1;
+  w.coeurs[F.CO_X] = 3; w.coeurs[F.CO_Y] = 3; w.coeurs[F.CO_REPU] = 1; w.coeurs[F.CO_TRESOR] = 40;
   Q.trame(w, 0, {});
-  assert.deepEqual([Q.bulle().ancre.x, Q.bulle().ancre.y], [3, 3]);
-  assert.equal(Q.bulle().texte, `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle, la marque d'un Appel : sa feuille offre [${A1.bouton('poussee')}].`);
+  assert.equal(Q.bulle(), null);
   const l = A1.LIGNES_ACTE_I.find(x => x.id === 'detour.repu');
-  assert.equal(A1.texteLigne(l, {}), `Ton cœur est repu. Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [${A1.bouton('poussee')}] y envoie 40 S.`);
-  for (const t of [b.texte, Q.bulle().texte, A1.texteLigne(l, {})]) conforme(t, 'repu');
+  assert.equal(A1.texteLigne(l, {}), `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${A1.bouton('poussee')}] : elle y envoie 40 S.`);
+  for (const t of [b.texte, A1.texteLigne(l, {})]) conforme(t, 'repu');
 });
 
 test('U1e (c) Le détour : l\'Économie nomme ses quatre termes, sur deux lignes', () => {

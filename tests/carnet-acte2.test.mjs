@@ -264,7 +264,7 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
   //   // un lieu de l'acte I garde sa carte : aucune ligne de plus
   //   assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120']);
   assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120',
-    'Le flocon riche n\'était plus relié à la fin.', 'Pour gagner : garde le flocon riche relié ; coupé, relie-le en 1:30.']);
+    'Le flocon riche n\'était plus relié à la fin.', 'Pour gagner : garde le flocon riche relié ; s\'il est coupé, relie-le en 1:30.']);
   assert.equal(ligneIssue('detour', 'finDatee'), null);
   for (const cause of ['objectif', 'plusDeCoeur', 'coeurDepartMort', 'finDatee', 'objectifManque']) {
     conforme(ligneIssue('dedale', cause));

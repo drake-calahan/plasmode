@@ -1,5 +1,5 @@
 // Sprint S1, finitions de la tranche 1 (décision 154 q.5 et r ; docs/v2/s1/contre-s1-1e.md, n2 et n3) : les bulles du Délié et du
-// scalpel évitent les épingles du joueur ; la ligne d'un refus ne couvre pas la plaque d'une menace ; « 5 sur 8 » se lit hors
+// scalpel évitent les épingles du joueur ; la ligne d'un refus ne couvre pas la plaque d'une menace ; « 5 cellules sur 8 » se lit hors
 // de l'anneau de l'Objectif, et ne couvre pas une épingle ; les gardes de La lampe et de la bulle du Délié, sans essai jusque-là.
 // Mutations qui doivent faire échouer un essai : chercherPlace sans les épingles ; la bulle du Délié posée sur une épingle ;
 // placeRefus sans menaces ; placerRessenti sans anneau ; Z7, Z8, Z9, Z15 et Z27 de contre-s1-1e.md.
@@ -90,7 +90,7 @@ test('154 (q.5), vu au Détour : la ligne d\'un refus ne couvre ni la plaque ni 
   }
 });
 
-// ---------------------------------------------------------------- q.5 : « 5 sur 8 » et l'anneau de l'Objectif
+// ---------------------------------------------------------------- q.5 : « 5 cellules sur 8 » et l'anneau de l'Objectif
 
 test('154 (q.5), vu au Détour : le mot de service d\'une épingle posée dans l\'anneau de l\'Objectif se lit hors de l\'anneau, sans couvrir une épingle ; hors de l\'anneau, sa place ne change pas', () => {
   const service = (x, y, texte) => ({ numero: 1, x0: x + 8, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte, use: null });
@@ -98,21 +98,21 @@ test('154 (q.5), vu au Détour : le mot de service d\'une épingle posée dans l
   const poser = (services, anneau, fortes = []) => placerRessenti(modele(services), camera, versEcranFixe, { mesurer: t => 8 * t.length + 10, fortes, anneau });
   const anneau = { x: 800, y: 480, r: 40 }, plaque = { x: 800, y: 537, l: 240, h: 22 };
   const loinDe = o => Math.hypot(Math.max(0, Math.abs(o.x - anneau.x) - o.l / 2), Math.max(0, Math.abs(o.y - anneau.y) - o.h / 2));
-  for (const [x, y] of [[100, 60], [98, 60], [103, 61], [100, 57], [101, 63]]) for (const voisine of [null, [101, 53], [94, 60], [106, 60]]) {
-    const L = [service(x, y, '5 sur 8')]; if (voisine) L.push({ ...service(...voisine, null), numero: 2 });
+  for (const [x, y] of [[100, 60], [98, 60], [103, 61], [100, 57], [101, 63]]) for (const voisine of [null, [101, 53], [94, 60], [106, 60]]) for (const mot of ['5 cellules sur 8', '1 · d\'abord · 5 cellules sur 8']) {   // (157 k, l) le plus long mot de service ; avant : « 5 sur 8 »
+    const L = [service(x, y, mot)]; if (voisine) L.push({ ...service(...voisine, null), numero: 2 });
     const E = poser(L, anneau, [plaque]).etiquettes; assert.equal(E.length, 1, `${x},${y} ${voisine}`);
     const e = E[0]; assert.ok(loinDe(e) >= anneau.r, `${x},${y} ${voisine} : ${loinDe(e)} px du centre`); assert.ok(loinDe(e) < anneau.r + 60, 'près de lui');
     for (const s of L) assert.ok(!coupent({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h }, { x: 8 * s.x1 - RAYON_TETE, y: 8 * s.y1 - SOMMET_EPINGLE, l: 2 * RAYON_TETE, h: SOMMET_EPINGLE }), `${x},${y} ${voisine} : sur une épingle`);
   }
-  assert.deepEqual(poser([service(60, 60, '5 sur 8')], anneau).etiquettes, poser([service(60, 60, '5 sur 8')], null).etiquettes);
+  assert.deepEqual(poser([service(60, 60, '5 cellules sur 8')], anneau).etiquettes, poser([service(60, 60, '5 cellules sur 8')], null).etiquettes);
 });
 
-test('154 (q.5) : à la toile, l\'anneau dessiné de l\'Objectif est celui que le mot de service évite, et « 5 sur 8 » s\'y lit dehors', () => {
+test('154 (q.5) : à la toile, l\'anneau dessiné de l\'Objectif est celui que le mot de service évite, et « 5 cellules sur 8 » s\'y lit dehors', () => {
   const l = new Array(F.OR_LARGEUR).fill(-1); l[F.OR_ORDRE] = 1; l[F.OR_DABORD] = 0; l[F.OR_SERVIE] = 1; l[F.OR_TENUES] = 5; l[F.OR_SANS_PROGRES] = 0; l[F.OR_SEUIL] = 8;
   const vue = lire({ gisements: [{ numero: 1, x: 68, y: 60, reste: 234, resteInitial: 234 }], objectif: { id: 1, progres: 0, cible: 2, gisement: 1 }, epingles: [{ numero: 1, x: 68, y: 60, t0: 100, type: 'gisement' }], s1: { ordres: [l] } });
   const ressenti = creerRessenti(); ressenti.trame(vue);
   const s = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }).dessiner(vue, { lentille: 0 }, cam(1400, 966), { largeur: 1400, hauteur: 966, u1: true, j2: {}, ressenti: ressenti.modele });
-  assert.ok(s.objectif, 'un anneau'); const e = s.ressenti.etiquettes.find(o => o.texte === '5 sur 8'); assert.ok(e, JSON.stringify(s.ressenti));
+  assert.ok(s.objectif, 'un anneau'); const e = s.ressenti.etiquettes.find(o => o.texte === '5 cellules sur 8'); assert.ok(e, JSON.stringify(s.ressenti));
   assert.ok(Math.hypot(Math.max(0, Math.abs(e.x - s.objectif.x) - e.l / 2), Math.max(0, Math.abs(e.y - s.objectif.y) - e.h / 2)) >= s.objectif.r, JSON.stringify([e, s.objectif]));
 });
 

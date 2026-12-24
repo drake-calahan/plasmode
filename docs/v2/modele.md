@@ -790,6 +790,8 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   une partie sauvée avant elle) : le cœur affamé du joueur ne fait aucun pas. Sa faim se compte comme avant ; `coeurAffame`
   se publie au pouls où elle atteint 3, avec `cible` = −1 (aucune marche). Le refuge et le relais d'un cœur mort ne changent
   pas. Mesure : `tools/sondes/coeur-fixe-s1.mjs`, `docs/v2/s1/releves/155-coeur-fixe.jsonl`.
+  Une marche ne se date dans la trame (champ 48) que si elle aura lieu : `coeurIrait` relit les conditions de la migration, sauf
+  la faim et l'heure (décision 157 e). Un cœur déjà sur sa cible n'a donc plus de date.
 - **Cœur provisoire et fonte** (`coeursProvisoires`, au tic de reste 9 modulo 10, après les corps et la migration).
   Fontes d'abord, du plus grand rang au plus petit : un cœur provisoire dont le corps est celui d'un autre cœur fond dans
   le premier cœur non provisoire de ce corps (rang dans `coeurs[]`), sinon dans le provisoire de plus petit rang (entre
@@ -1451,6 +1453,9 @@ ne sont pas connues des règles : leurs vocations ne sont jamais offertes ; lot-
   étrangère, la garde comprise) prendront (`reserveDuGue`, `jetonsDisponibles`). Elle passe par
   l'entrée propre `couperDuGue` de `coupe.js`, que la file des commandes n'atteint pas : la commande `couper` (et
   `couperEtranger`) garde toujours l'acceptation, quel que soit l'objet soumis (corrections de contre-r3, M1).
+  L'acceptation lit les deux bouts du segment (cahier du jalon 2, § 3.10.3, point 1) ; pour le joueur d'un lieu qui donne
+  `pousseChoisie`, elle lit tout le segment, par demi-pas, murs exclus (décision 157 g du J3) : une case à 2 cellules au plus de
+  son corps, dans son territoire ou dans un couloir de Morsure suffit, où qu'elle soit sur le trait.
 - **Scène** : `sceneLichen({ graine, lumiere, gue, veine, notions })` (64 × 32, acte II, le joueur en barre, le Lichen en
   disque au bout de la barre ; option `veine` : une veine tenue sur la ligne y = 15, x de 30 à 45, montage déclaré).
 

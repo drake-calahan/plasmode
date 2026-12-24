@@ -121,7 +121,7 @@ test('155 f : un trou qui reste entre deux bras à l\'arrivée d\'une épingle s
 
 test('155 f : à l\'arrivée, « Il reste un trou de 3 cellules » au milieu du trou, en pointillé, et le remède au carnet au même tic ; comblé ou après 3 pouls, plus rien', () => {
   const { r, lignes } = ressentir({ corps: BRAS(49), tic: 299 }, { corps: BRAS(), tic: 300, evenements: arrivee(50, 36) });
-  assert.deepEqual(lignes, [[], ['Ton bras est arrivé, mais il reste un trou de 3 cellules devant lui. Pose un Appel au milieu du trou.']]);
+  assert.deepEqual(lignes, [[], ['Ton bras est arrivé, mais il reste un trou devant lui. Pose un Appel au milieu du trou.']]);   // (157 k) avant : « un trou de 3 cellules devant lui »
   assert.equal(r.modele.trous.length, 1);
   assert.deepEqual([r.modele.trous[0].x, r.modele.trous[0].y, r.modele.trous[0].texte], [52, 36, 'il reste un trou de 3 cellules']);
   // à l'écran : un pointillé d'un bord à l'autre et son étiquette

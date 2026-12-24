@@ -329,7 +329,7 @@ async function demarrer() {
   }
   // (lot U1c du J3, U1-9) les bulles de première rencontre de la campagne, à l'acte I (J2 hors acte II) : la liste des vues
   // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
-  const rencontres = regles.rencontres ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions }) : null;
+  const rencontres = regles.rencontres ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions, seuilPoussee: seuilPoussee(lieu) }) : null;
   let rencontresNotees = rencontres ? rencontres.vues() : 0;
   function lireRencontres() {
     if (rencontres === null) return;
@@ -707,7 +707,7 @@ async function demarrer() {
     // l'écran
     controle.image(now, rdt);
     carnet.avancer(temps);
-    if (rencontres) rencontres.avancer(temps);
+    if (rencontres) rencontres.avancer(temps, controle.etat().pause);
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;
