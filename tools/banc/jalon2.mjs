@@ -271,7 +271,7 @@ export default async (a) => {
         // (I7) sans bouton Traiter à portée : la feuille de la rivale, touchée au cœur d'Azur (carte d'observer()), puis [Traiter]
         if ((!e.feuille || e.feuille.genre !== 'traiter') && o && o.carte) {
           const i = o.carte.proprio.indexOf(c.cible);
-          const q = i < 0 ? null : auCoeurDe(o.carte, c.cible, i % o.carte.W, Math.floor(i / o.carte.W)), v = q ? await ecran(q.x, q.y) : null;
+          const q = i < 0 ? null : auCoeurDe(o.carte, c.cible, i % o.carte.W, Math.floor(i / o.carte.W), true), v = q ? await ecran(q.x, q.y) : null;
           if (v && (await ouvrirFeuille(v.ex, v.ey, tic, f => f.genre === 'rivale' && f.org === c.cible))) { await appuyer('button[data-nom=traiter]'); e = await controle(); }
         }
         if (veut(6, ['paysage', 'souris']) && e && e.feuille && e.feuille.genre === 'traiter') { await capture(6, lieu, 'feuille Traiter en pause (Azur à merci)'); pris.add(6); }

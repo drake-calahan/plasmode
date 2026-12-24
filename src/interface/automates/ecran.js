@@ -139,9 +139,11 @@ function creerHasard(graine) {
  * (J2, décision 90 c) La cellule de l'organisme `org` la plus proche de (x, y) dont tout le voisinage à r cellules est à
  * lui (r = 2 : à 2 cellules au moins de son bord ; puis r = 1), sur la carte d'observer() `{ W, H, proprio }` (tableaux
  * typés ou simples) ; à égalité, le plus petit indice ; (x, y) s'il n'y en a pas. Là vise la Morsure : un geste bruité de
- * ± 12 px (2 cellules au palier × 1) y retombe encore sur la rivale.
+ * ± 12 px (2 cellules au palier × 1) y retombe encore sur la rivale. (décision 164 a) `mince` : sans carré plein, la cellule
+ * la plus épaisse de `org`, celle qui a le plus de cellules à lui dans le carré de 5 autour d'elle, au lieu de (x, y) ; là
+ * vise [Traiter], que n'importe quelle cellule de la rivale ouvre : un œil touche où elle est le plus, pas sa première cellule.
  */
-export function auCoeurDe(C, org, x, y) {
+export function auCoeurDe(C, org, x, y, mince = false) {
   for (let r = 2; r >= 1; r--) {
     let m = -1, dm = Infinity;
     for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) {
@@ -157,7 +159,14 @@ export function auCoeurDe(C, org, x, y) {
     }
     if (m >= 0) return { x: m % C.W, y: (m - (m % C.W)) / C.W };
   }
-  return { x, y };
+  let m = -1, nm = 0;
+  for (let j = 0; mince && j < C.H; j++) for (let i = 0; i < C.W; i++) {
+    if (C.proprio[j * C.W + i] !== org) continue;
+    let n = 0;
+    for (let w = Math.max(0, j - 2); w <= Math.min(C.H - 1, j + 2); w++) for (let u = Math.max(0, i - 2); u <= Math.min(C.W - 1, i + 2); u++) if (C.proprio[w * C.W + u] === org) n++;
+    if (n > nm) { nm = n; m = j * C.W + i; }
+  }
+  return m < 0 ? { x, y } : { x: m % C.W, y: (m - (m % C.W)) / C.W };
 }
 
 /**
@@ -460,9 +469,10 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       case 'traiter': {
         if (ACTES_DE_NOTION.includes(d.acte)) return echanger(d, C);
         if (controle.etat().feuille?.genre !== 'traiter') {
-          // la feuille de la rivale (touchée au cœur de son corps, depuis sa première cellule), puis [Traiter]
+          // la feuille de la rivale (touchée au cœur de son corps, depuis sa première cellule ; en lambeaux, là où elle est la
+          // plus épaisse, 164 a), puis [Traiter]
           const i = C.proprio.indexOf(d.cible);
-          const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W);
+          const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W, true);
           if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible) || !bouton('traiter')) return false;
         }
         return bouton(d.acte) && confirmer(f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte);
