@@ -416,8 +416,8 @@ test('163 a : fumée de viser-163.mjs — sept ordres ratés, trois scènes, un 
   assert.deepEqual([V.quantile([1, 2, 3, 4], 0.5), V.quantile([1, 2, 3, 4], 1), V.quantile([], 0.5)], [3, 4, null]);
   const a = V.tirage(163), b = V.tirage(163), l = Array.from({ length: 100 }, a); assert.deepEqual(l, Array.from({ length: 100 }, b));
   assert.ok(l.every(v => v >= 0 && v < 1) && new Set(l).size === 100);
-  const q = (ep, jo, az) => V.avantElle({ ep, jo, az }, 3);
-  assert.deepEqual([q(3, 9, 1), q(4, 9, 1), q(9, 0.5, 1), q(9, 1, 1)], ['epingle', null, 'joueur', null]);
+  const q = (ep, jo, az, fl = false) => V.avantElle({ ep, jo, az, fl }, 3);
+  assert.deepEqual([q(3, 9, 1), q(4, 9, 1), q(9, 0.5, 1), q(9, 1, 1), q(9, 9, 1, true)], ['epingle', null, 'joueur', null, 'flocon']);
   const e = (avant, apres) => V.effet({ n: 0, ...avant }, { n: 0, ...apres });
   assert.deepEqual([e({}, { question: 'mordre' }), e({}, { feuille: 'rivale' }), e({}, { n: 1, dernier: 'appeler' }), e({}, { question: 'appel' }), e({}, { feuille: 'gisement' }), e({}, {})],
     ['morsure', 'azur', 'appel', 'appel demandé', 'feuille gisement', 'rien']);

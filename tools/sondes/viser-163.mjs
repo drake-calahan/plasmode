@@ -7,8 +7,9 @@
 //                    qui fixe PORTEE_PEAU (src/interface/visee.js) ; avec les mesures d'un fil et d'une masse
 //   VISER=rates    : les sept ordres ratés du joueur neuf (critère 163-2 ; la décision en annonce six, sa liste en compte sept)
 //   VISER=points   : POINTS (200) points de la peau bleue visible et autant du sol nu, à plus de 3 cellules d'elle, dans les trois
-//                    scènes : un glisser du corps relâché là, et un toucher (critère 163-1). Un point sous une épingle, ou plus proche
-//                    d'une cellule du joueur que d'elle, « passe avant elle » (163 a) : il est joué et compté à part (`avantElle`)
+//                    scènes : un glisser du corps relâché là, et un toucher (critère 163-1). Un point que la décision ne lui donne pas
+//                    (163 a, « passent avant elle ») est joué et compté à part, en plus des POINTS (`avantElle`, `aCote`) : sous une
+//                    épingle, plus proche d'une cellule du joueur, ou sur un flocon dont la cellule dessinée sous le doigt est libre
 //   VISER=captures : ce que le joueur voit, une image par geste, dans CAPTURES : le ruban puis l'aperçu d'une Morsure, la feuille
 //                    d'Azur, un flocon qu'elle couvre, une étiquette touchée, un Appel seul, un trait de Lame parti d'un panneau
 //   SCENES=0,1,2   : les scènes voulues ; CRAN=1 : le palier de zoom de `points` ; CAPTURES=<dossier> : une capture par scène
@@ -56,9 +57,9 @@ export const SCENES = Object.freeze([
 export const SEUIL_BLEU = 60;
 /** Le `q`-quantile (0 à 1) d'une liste rangée, ou null. */
 export const quantile = (l, q) => (l.length ? l[Math.min(l.length - 1, Math.floor(q * l.length))] : null);
-/** Ce qui passe avant Azur sous un point de sa peau (163 a) : une épingle à l'aimant près (`q.ep`, px), ou le corps du joueur s'il est
- * plus proche qu'elle (`q.jo` et `q.az`, cellules) ; ou null, et le point est à elle. */
-export const avantElle = (q, aimant) => (q.ep <= aimant ? 'epingle' : q.jo < q.az ? 'joueur' : null);
+/** Ce qui passe avant Azur sous un point de sa peau (163 a) : une épingle, la tienne ou la sienne, à l'aimant près (`q.ep`, px), le corps
+ * du joueur s'il est plus proche qu'elle (`q.jo` et `q.az`, cellules), un flocon à la cellule libre (`q.fl`) ; ou null, et le point est à elle. */
+export const avantElle = (q, aimant) => (q.ep <= aimant ? 'epingle' : q.jo < q.az ? 'joueur' : q.fl ? 'flocon' : null);
 /** Un tirage reproductible (mulberry32), de 0 à 1. */
 export function tirage(graine) { let a = graine >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Ce qu'un geste a fait, de l'état du contrôle avant et après : 'morsure', 'azur' (sa feuille), 'appel', 'appel demandé' (sans jeton
@@ -86,13 +87,18 @@ const PEAU = (seuil, pas) => `(() => { const v = window.__v2, vue = v.vue(), c =
     const [d, a] = pres(AZ, x, y); if (d > 5) continue; const [j] = pres(JO, x, y); R.push([x, y, +d.toFixed(3), a[4], +j.toFixed(3)]); }
   return JSON.stringify({ c, cellules: AZ.length, R }); })()`;
 // le doigt posé là tombe-t-il sur la carte (aucun panneau dessus) et hors de toute étiquette de la toile ? la cellule, sa part, et les distances
-const OU = `window.__ou = (x, y) => { const v = window.__v2, e = document.elementFromPoint(x, y), vue = v.vue(), c = v.camera(); if (!e || e.tagName !== 'CANVAS') return null;
-  const r = v.dessins().rectangles.find(q => x >= q.x - 5 && x <= q.x + q.l + 5 && y >= q.y - 5 && y <= q.y + q.h + 5); let az = Infinity, jo = Infinity;
-  for (let i = 0; i < vue.N; i++) { const o = vue.proprio[i]; if (o !== 1 && o !== 2) continue; const cx = i % vue.W, p = v.versEcran(cx + 0.5, (i - cx) / vue.W + 0.5), d = Math.hypot(p.x - x, p.y - y) / c.echelle; if (o === 2) az = Math.min(az, d); else jo = Math.min(jo, d); }
-  // ep : le bord de l'épingle de la partie la plus proche (sa tête, 13 px au-dessus de son pied, ou son pied) ; pose : la tête de la plus proche que la sonde vient de poser
+const OU = `(async () => { const F = await import('/src/interface/lecteur-trame.js'), E = await import('/src/interface/vue-ecran.js'), xy = new Float64Array(2); window.__ou = (x, y) => { const v = window.__v2, e = document.elementFromPoint(x, y), vue = v.vue(), c = v.camera(); if (!e || e.tagName !== 'CANVAS') return null;
+  const r = v.dessins().rectangles.find(q => x >= q.x - 5 && x <= q.x + q.l + 5 && y >= q.y - 5 && y <= q.y + q.h + 5); let az = Infinity, jo = Infinity, nu = Infinity, ici = -1;
+  for (let i = 0; i < vue.N; i++) { const o = vue.proprio[i]; if (o > 2) continue; const cx = i % vue.W, p = v.versEcran(cx + 0.5, (i - cx) / vue.W + 0.5), d = Math.hypot(p.x - x, p.y - y) / c.echelle;
+    if (o === 2) az = Math.min(az, d); else if (o === 1) jo = Math.min(jo, d); else if (d < nu) { nu = d; ici = i; } }
+  // fl : la cellule dessinée sous le doigt est libre, et le doigt est dans le cercle dessiné d'un flocon révélé (ou cette cellule dans son disque)
+  let fl = false; for (let r = 0; r < F.GI_LIGNES && nu < az; r++) { const b = r * F.GI_LARGEUR, G = vue.gisements; if (G[b + F.GI_NUMERO] < 0) continue; const p = v.versEcran(G[b + F.GI_X] + 0.5, G[b + F.GI_Y] + 0.5);
+    if (Math.hypot(p.x - x, p.y - y) <= (F.rayonDe(G[b + F.GI_TENU_RAYON]) + 0.5) * c.echelle || E.gisementDe(vue, ici) === r) fl = true; }
+  // ep : le bord de l'épingle de la partie la plus proche, la tienne (sa tête, 13 px au-dessus de son pied, ou son pied) ou celle d'Azur ; pose : la tête de la plus proche que la sonde vient de poser
   let ep = 1e9, pose = 1e9; for (const q of v.epingles()) ep = Math.min(ep, Math.hypot(q.ex - x, q.ey - 13 - y) - 7, Math.hypot(q.ex - x, q.ey - y) - 8);
+  { const l = E.epinglesRivales(vue); for (let k = 0; k < l.n; k++) { E.placeEpingleRivale(vue, l.lignes[k], c.echelle, xy); const p = v.versEcran(xy[0], xy[1]); ep = Math.min(ep, Math.hypot(p.x - x, p.y - y) - 8); } }
   for (const q of v.controle().attendus) { const p = v.versEcran(q.x + 0.5, q.y + 0.5); pose = Math.min(pose, Math.hypot(p.x - x, p.y - 13 - y)); }
-  return { etiquette: !!r, az, jo, ep, pose }; }; 1`;
+  return { etiquette: !!r, az, jo, ep, pose, fl }; }; return 1; })()`;
 const ETAT = `JSON.stringify((() => { const e = window.__v2.controle(), j = window.__v2.journal(), d = j.length ? j[j.length - 1].commande : null;
   const q = e.question || (e.fantome && e.fantome.type === 'mordre' ? e.fantome : null);
   return { ruban: e.ruban && e.ruban.genre, question: q && (q.type || 'appel'), cible: q && [q.x, q.y], feuille: e.feuille && e.feuille.genre, loupe: !!e.loupe, message: e.message && e.message.cle, n: j.length, dernier: d && d.type, ou: d && [d.x, d.y] }; })())`;
@@ -212,7 +218,9 @@ export default async function (api) {
     const alea = tirage(163 + i), echelle = (await cam()).echelle, bleus = [], sols = [];
     const ou = (x, y) => lire(`JSON.stringify(window.__ou(${x}, ${y}))`);
     const aimant = portrait ? 14 : 3;   // l'aimant du doigt, celui de la souris (px)
-    while (bleus.length < N) { const p = R[Math.floor(alea() * R.length)], q = await ou(p[0], p[1]); if (q && !q.etiquette) bleus.push([p[0], p[1], p[2], avantElle(q, aimant)]); }
+    // N points à elle, et ceux que la décision donne à autre chose, tirés en chemin
+    const aCote = {}; let aElle = 0;
+    while (aElle < N) { const p = R[Math.floor(alea() * R.length)], q = await ou(p[0], p[1]); if (!q || q.etiquette) continue; const a = avantElle(q, aimant); if (a) aCote[a] = (aCote[a] ?? 0) + 1; else aElle++; bleus.push([p[0], p[1], p[2], a]); }
     while (sols.length < N) { const x = Math.floor(alea() * taille[0]), y = Math.floor(alea() * taille[1]), q = await ou(x, y); if (q && !q.etiquette && q.az > 3 && q.jo > 1 && q.ep > 16 && await nu(x, y)) sols.push([x, y, +q.az.toFixed(2)]); }
     // le sol nu : une cellule libre de la boîte, hors de tout flocon révélé
     async function nu(x, y) { return api.eval(`(() => { const v = window.__v2, vue = v.vue(); let b = Infinity, m = -1;
@@ -236,7 +244,7 @@ export default async function (api) {
       }
     }
     avance(`${s.nom} : ${bleus.length + sols.length} points tirés`); await jouer('bleu', bleus); avance('peau jouée'); await jouer('sol', sols); await tenir(false);
-    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aElle: bleus.filter(p => !p[3]).length, morsures: bilan.bleu.glisser.morsure ?? 0, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
+    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
   }
 }
 
