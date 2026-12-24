@@ -35,19 +35,28 @@ export const PARTIES = Object.freeze({
 export const ordresAvant = (graine, tic) => PARTIES[graine].filter(([t]) => t < tic).map(([t, c]) => [t + 1, c]);
 /**
  * Les ordres ratés du joueur neuf, à la place de son doigt (px, 1400 × 966) : `crans`, ses coups de molette ; `centre`, le centre de
- * sa vue quand une feuille l'avait déplacée ; `alors`, la cellule où son ordre avait posé un Appel ; `mord`, celle d'Azur que sa
- * Morsure vise maintenant (relevée sur la page). Sept : la décision 163 en annonce
- * six, sa liste en compte sept (deux fois 4:07 : un glisser, puis un toucher).
+ * sa vue quand une feuille l'avait déplacée ; `vue`, sa caméra au moment du geste, `[cx, cy, échelle]` (tests/donnees/viser-163.json) ;
+ * `alors`, la cellule où son ordre avait posé un Appel ; `mord`, celle d'Azur que sa Morsure vise maintenant (relevée sur la page). Sept :
+ * la décision 163 en annonce six, sa liste en compte sept (deux fois 4:07 : un glisser, puis un toucher).
  */
 export const RATES = Object.freeze([
-  { nom: 'graine 13, 2:09', graine: 13, tic: 1286, crans: [[632, 495]], de: [800, 560], a: [930, 455], alors: [71, 56], mord: [72, 56] },
-  { nom: 'graine 13, 2:10', graine: 13, tic: 1296, crans: [[632, 495]], de: [800, 565], a: [905, 490], alors: [69, 58], mord: [69, 59] },
-  { nom: 'graine 13, 2:37', graine: 13, tic: 1563, crans: [[632, 495], [880, 600]], centre: [57.9, 65.5], de: [700, 410], a: [1052, 345], alors: [79, 57], mord: [78, 58] },
-  { nom: 'graine 14, 4:00', graine: 14, tic: 2393, crans: [[640, 500]], de: [690, 345], a: [850, 280], alors: [67, 41], mord: [65, 41] },
-  { nom: 'graine 14, 4:07', graine: 14, tic: 2463, crans: [[640, 500]], de: [700, 330], a: [845, 300], alors: [66, 43], mord: [66, 44] },
-  { nom: 'graine 14, 4:07, un toucher', graine: 14, tic: 2465, crans: [[640, 500]], a: [868, 305], alors: [67, 44] },
-  { nom: 'graine 14, 4:20', graine: 14, tic: 2602, crans: [[640, 500]], de: [745, 302], a: [888, 330], alors: [69, 46], mord: [69, 47] },
+  { nom: 'graine 13, 2:09', graine: 13, tic: 1286, vue: [54.24, 58.1, 12.923560314443717], crans: [[632, 495]], de: [800, 560], a: [930, 455], alors: [71, 56], mord: [72, 56] },
+  { nom: 'graine 13, 2:10', graine: 13, tic: 1296, vue: [54.24, 58.1, 12.923560314443717], crans: [[632, 495]], de: [800, 565], a: [905, 490], alors: [69, 58], mord: [69, 59] },
+  { nom: 'graine 13, 2:37', graine: 13, tic: 1563, vue: [57.94, 65.5, 17.231413752591624], crans: [[632, 495], [880, 600]], centre: [57.9, 65.5], de: [700, 410], a: [1052, 345], alors: [79, 57], mord: [78, 58] },
+  { nom: 'graine 14, 4:00', graine: 14, tic: 2393, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], de: [690, 345], a: [850, 280], alors: [67, 41], mord: [65, 41] },
+  { nom: 'graine 14, 4:07', graine: 14, tic: 2463, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], de: [700, 330], a: [845, 300], alors: [66, 43], mord: [66, 44] },
+  { nom: 'graine 14, 4:07, un toucher', graine: 14, tic: 2465, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], a: [868, 305], alors: [67, 44] },
+  { nom: 'graine 14, 4:20', graine: 14, tic: 2602, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], de: [745, 302], a: [888, 330], alors: [69, 46], mord: [69, 47] },
 ]);
+/**
+ * Le pixel où la page montre maintenant ce que le joueur neuf avait sous le doigt au pixel [x, y] : sa page de 1400 × 966 n'avait pas de
+ * marges, la barre d'ordres (161) prend le bas de l'écran et la carte y est plus haute et plus petite. `vue` : sa caméra ; `c` : celle de
+ * la page, window.__v2.camera(). La courbe de la peau est la même aux deux.
+ */
+export function memeLieu([x, y], [cx, cy, echelle], c) {
+  const g = c.marges, ox = g.gauche + (c.largeur - g.gauche - g.droite) / 2, oy = g.haut + (c.hauteur - g.haut - g.bas) / 2;
+  return [ox + (cx + (x - 700) / echelle - c.cx) * c.echelle, oy + (cy + (y - 483) / echelle - c.cy) * c.echelle];
+}
 /** Les trois scènes de 163-1 : cellules d'Azur montrées, épaisses (cinq voisines à elle au moins), au contact du joueur. */
 export const SCENES = Object.freeze([
   { nom: 'fil mince', graine: 14, tic: 2463 },      // 52 cellules à la vue, peu épaisses
@@ -179,10 +188,10 @@ export default async function (api) {
     for (const r of RATES) {
       await poser(r.graine, r.tic); for (const c of r.crans) await zoomer(...c);
       if (r.centre) await centrer(...r.centre);
-      await api.sleep(2000); await api.eval(OU); const ou = await lire(`JSON.stringify(window.__ou(${r.a}))`);
+      await api.sleep(2000); await api.eval(OU); const c1 = await cam(), a = memeLieu(r.a, r.vue, c1), ou = await lire(`JSON.stringify(window.__ou(${a}))`);
       await photo(`rate-${RATES.indexOf(r)}`); await tenir(true);
-      const e = r.de ? await glisser(r.de, r.a) : await toucher(r.a), bon = e.fait === (r.de ? 'morsure' : 'azur'); if (bon) n++;
-      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: r.a, azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), ...e, alors: r.alors, bon }); await tenir(false);
+      const e = r.de ? await glisser(memeLieu(r.de, r.vue, c1), a) : await toucher(a), bon = e.fait === (r.de ? 'morsure' : 'azur'); if (bon) n++;
+      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: a.map(Math.round), azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), ...e, alors: r.alors, bon }); await tenir(false);
     }
     dire({ mode, bons: n, sur: RATES.length }); return;
   }
