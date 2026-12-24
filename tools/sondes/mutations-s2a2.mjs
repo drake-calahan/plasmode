@@ -21,9 +21,9 @@ const RE = 'src/logique/relier.js', IN = 'src/logique/intention.js', CO = 'src/l
 const AP = 'src/interface/relier.js', EC = 'src/interface/automates/ecran.js', PO = 'src/interface/automates/politique-contact.js', S1 = 'tools/moteurs/lieux-s1.js', CT = 'src/logique/lieux/contact.json';
 // `relier` : tout le fichier ; `vite` : sans ses trois essais longs (les lieux, l'état et le journal, l'aperçu sur 300 paires) ; `apercu` : l'aperçu
 // seul ; `coeur` : Déplacer le cœur à l'acte I ; `scripte` : l'étape du cœur du Scripté de Premier contact
-const relier = ['tests/relier-s1.test.mjs'], vite = ['--test-skip-pattern=158 b et d|se garde|refait la règle', 'tests/relier-s1.test.mjs'], garde = ['--test-name-pattern=se garde', 'tests/relier-s1.test.mjs'];
-const apercu = ['--test-name-pattern=refait la règle', 'tests/relier-s1.test.mjs'], ouvre = ['--test-name-pattern=158 b et d', 'tests/relier-s1.test.mjs'];
-const coeur = ['tests/deplacer-acte1.test.mjs'], scripte = ['--test-name-pattern=décision 158 e', 'tests/scriptes.test.mjs'], alloc = ['--test-name-pattern=S1-2a2', 'tests/alloc-s1.test.mjs'], refus = ['tests/refus-s1.test.mjs', 'tests/relier-s1.test.mjs'];
+const relier = ['tests/relier-s1.test.mjs'], vite = ['--test-skip-pattern=158 b et d|se garde|refait la règle', 'tests/relier-s1.test.mjs'];
+const apercu = ['--test-name-pattern=refait la règle|au plus juste', 'tests/relier-s1.test.mjs'], ouvre = ['--test-name-pattern=158 b et d|automate de l.écran', 'tests/relier-s1.test.mjs'];
+const coeur = ['tests/deplacer-acte1.test.mjs'], scripte = ['--test-name-pattern=décision 158 e', 'tests/scriptes.test.mjs'], alloc = ['--test-name-pattern=S1-2a2', 'tests/alloc-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // le passage : le plus court chemin libre
@@ -89,7 +89,7 @@ const MUTATIONS = [
   ['A6', 'l\'aperçu du bout ne va pas au bord de l\'amas', AP, 'const rayon = Math.max(RAYON_BOUT * PAS, bord < LOIN ? bord + PAS : 0);', 'const rayon = RAYON_BOUT * PAS;', apercu],
   // l'état
   ['E1', 'une pose sans numéro neuf', IN, 'n = ++E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER,', 'n = E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER,', vite],
-  ['E2', 'les têtes gardées de la seconde, non refaites après un instantané', IN, 'for (let id = 1; id < O.length; id++) poserTetes(monde, O[id], 1);', 'for (let id = 1; id < O.length; id++) if (monde.tic % 10 !== 5) poserTetes(monde, O[id], 1);', garde],
+  ['E2', 'les têtes ne se refont pas un tic sur dix', IN, 'for (let id = 1; id < O.length; id++) poserTetes(monde, O[id], 1);', 'for (let id = 1; id < O.length; id++) if (monde.tic % 10 !== 5) poserTetes(monde, O[id], 1);', vite],
   // Déplacer le cœur à l'acte I
   ['D1', 'Déplacer le cœur ouvert dans tout monde de l\'acte I', CO, "|| (notion === 'deplacerCoeur' && monde.notions !== null)", "|| notion === 'deplacerCoeur'", coeur],
   ['D2', 'Déplacer le cœur fermé à l\'acte I', CO, " || (notion === 'deplacerCoeur' && monde.notions !== null)", '', coeur],
