@@ -73,3 +73,20 @@ test('163 (k) : l\'étiquette, plus longue, tient à l\'écran et hors du bandea
     }
   }
 });
+
+test('163 (k) : près d\'un bord, l\'étiquette du cœur rentre toute à l\'écran ; un cœur hors de la vue ne l\'y ramène pas', () => {
+  // vu sur la vraie page (graine 13, 1:48, portrait 390) : elle commençait au ras du bord gauche ; un cœur trois cellules plus à gauche la coupait
+  for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
+    const c = cameraDe(L, H, { u1: true });
+    for (const x of [6, 14, 20, 84, 98]) {
+      for (const [o, texte] of [[{}, CHERCHE], [{ cible: [40, 40] }, 'Ton cœur → ce qui te nourrit']]) {
+        const f = fleche(lire({ tresor: 10, surplus: 20, x, y: 60, ...o }), c);
+        assert.equal(f.texte, texte);
+        assert.ok(f.x - f.l / 2 >= 0 && f.x + f.l / 2 <= L, `${L} × ${H}, « ${texte} », cœur en ${x} : de ${f.x - f.l / 2} à ${f.x + f.l / 2}`);
+      }
+    }
+  }
+  const c = cameraDe(390, 844, { u1: true }); poserBoite(c, { cx: 80, cy: 52, rayon: 12 });
+  const f = fleche(lire({ tresor: 10, surplus: 20, x: 20, y: 52 }), c);
+  assert.ok(f.x < 0, `cœur hors de la vue : l'étiquette à ${f.x}`);
+});
