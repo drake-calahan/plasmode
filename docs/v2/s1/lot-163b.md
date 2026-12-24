@@ -39,7 +39,7 @@ sur cinq, un mot faux de l'écran l'a trompé. Ses deux parties, graines 13 et 1
 - Politique d'écran : **20 sur 20** (10 sur 10 aux graines 1 à 10), entre les tics 2 280 et 4 860 (`node tools/sondes/merci-contact-v1.mjs --graines 1-20 --joueurs ecran --json`,
   `releves/163-ecran-contact.jsonl`).
 - J2-38 : **10 sur 10**, tics 2 640 à 4 560 (`node tools/arene.mjs --critere J2-38 --lieu contact --variante scripte --graines 1-10`, `releves/163-j2-38-contact.jsonl`).
-- Rejoué en entier sur le dernier code du lot (41601f1), parce que le toucher d'Azur a changé après la première mesure : mêmes parties, ligne à ligne.
+- Rejoué en entier sur 41601f1, parce que le toucher d'Azur a changé après la première mesure : mêmes parties, ligne à ligne. Depuis, seule la place d'un appel a bougé dans la trame (741bcee), qui écrit les mêmes nombres.
 - **attendre3 est à sa borne**. Rien n'est cassé, mais il n'y a plus de marge.
 
 **Les parties de référence de Premier contact.** Le Scripté, graines 1 à 10 : 2, 4, 5 et 6 gardent leur empreinte ; 1, 3, 7, 8, 9 et 10 changent, tard, après qu'une
@@ -67,13 +67,13 @@ la coupe), et à 217 S la graine 14 aurait faim avant la sienne, en mangeant. C'
 `node tools/sondes/cause-163.mjs . --cout --json --contre=<copie de 793778c>`, puis l'inverse, deux fois chacun, image contre image sur le même monde
 (`releves/163-cout-lambeau.jsonl`) :
 
-| Partie | Images | Trame, médiane | écart moyen | Peau, médiane | écart moyen |
+| Partie | Images | Trame, médiane | écart après − avant | Peau, médiane | écart après − avant |
 |---|---|---|---|---|---|
-| graine 13 | 1 747 | 0,49 à 0,57 ms | + 0,007 ms | 1,93 à 2,10 ms | − 0,013 ms |
-| graine 14 | 1 627 | 0,47 à 0,53 ms | + 0,013 ms | 1,71 à 1,78 ms | − 0,018 ms |
+| graine 13 | 1 747 | 0,48 à 0,52 ms | + 0,003 ms | 1,90 à 1,94 ms | − 0,005 ms |
+| graine 14 | 1 627 | 0,46 à 0,51 ms | + 0,004 ms | 1,68 à 1,73 ms | − 0,017 ms |
 
-Rien de mesurable au-delà d'un centième de milliseconde. Une première forme, écrite dans la boucle du sol, coûtait 0,03 à 0,18 ms : elle est partie dans une passe à
-elle, qui ne lit que les lambeaux.
+L'écart est la moyenne des quatre passes, chacune la médiane des différences image contre image. Rien de mesurable au-delà de deux centièmes de milliseconde. Une première forme, écrite dans la
+boucle du sol, coûtait 0,03 à 0,18 ms : elle est partie dans une passe à elle, qui ne lit que les lambeaux.
 
 ## Preuves
 
@@ -85,6 +85,8 @@ elle, qui ne lit que les lambeaux.
 - `tools/sondes/mutations-163b.mjs` : **48 mutations, toutes prises**. Trois ne changeaient rien au jeu à la première passe ; elles sont refaites, et l'une d'elles a montré une condition de trop, ôtée. Les motifs de
   `mutations-157` (F4, F5) et `mutations-162` (A4, A5) suivent le code ; tous les outils passent `--verifier`.
 - Les nombres du rejeu sortent de `tools/sondes/cause-163.mjs` ; les deux outils ont leur fumée (`tests/sondes-163b.test.mjs`).
+- La CI a trouvé une vraie faute : le tic allouait 47 664 octets pour 26 528 permis (`perf-j2`, J2-43 b ; rejoué ici, 3 fois sur 3). Un appel de plus dans `ecrireJ3` retardait son
+  optimisation. Il part maintenant de `ecrireVivres` : 14 536 à 16 480 octets, comme avant le lot (741bcee).
 - **La vraie page** (Chromium, 1400 × 966, 823 × 707, portrait 390 × 844) : les deux parties rejouées jusqu'à leur carte de fin, un ordre donné à la main à
   chaque taille, console vide. Dix-sept captures regardées (`captures/163b/`). Quatre défauts vus là, et corrigés : « Azur a presque vidé son flocon » d'un flocon
   plein ; un lambeau éteint au milieu, encore bleu au bord ; l'anneau « Azur » posé sur le lambeau ; « Ton cœur cherche à manger » au ras du bord en portrait.
