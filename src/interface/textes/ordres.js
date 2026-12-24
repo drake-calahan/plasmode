@@ -11,7 +11,7 @@ export const NOM_BARRE = 'Ordres', ENVOYER = 'Envoyer', ANNULER = 'Annuler';
 
 /** Les prix, après le geste attendu. */
 export const PRIX_APPEL = '1\u00a0Appel';   // insécable : la ligne d'aide ne se coupe pas dans le prix
-const prix = (texte, p = PRIX_APPEL) => I(`${texte} · ${p}`);
+const prix = (texte, p = PRIX_APPEL) => I(`${texte} · ${p}`).replaceAll(' ·', '\u00a0·');   // une ligne ne commence pas par « · »
 
 /** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés. */
 export const AIDES = Object.freeze({
