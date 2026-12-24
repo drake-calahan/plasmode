@@ -196,6 +196,27 @@ test('161 (b) : D\'abord armé — une épingle passe d\'abord, gratuitement ; u
   for (const [c, cle] of [[MUR, 'mur'], [CORPS_NU, 'dabordCible']]) { b = banc(); b.ordre('dabord'); b.clic(c); assert.deepEqual([b.soumis, resume(b), message(b)], [[], 'dabord', cle]); }
 });
 
+test('161 (b) : une cible refusée garde sa bulle là où l\'on a touché, à la souris comme au doigt, tant que l\'écran en dit la cause ; le toucher suivant l\'ôte', () => {
+  // vu sur la vraie page à Premier contact (capture 004) : la bulle « Rien à tenir ici » s'en allait au clic, et la cause ne se lisait
+  // plus qu'en haut de l'écran, loin du doigt. (Un jalon refusé, lui, gardait déjà la sienne.)
+  for (const genre of ['souris', 'doigt']) for (const [nom, c, mot] of [['tenir', NU, 'Rien à tenir ici'], ['dabord', CORPS_NU, 'Rien à servir ici']]) {
+    const b = banc({ genre }), cas = `${nom} (${genre})`; b.ordre(nom); if (genre === 'souris') b.survol(c); b.clic(c);
+    const v = b.etat().visee; assert.deepEqual([v?.mot, v?.refus, v?.x, v?.y], [mot, true, ...c], cas); assert.ok(b.ligne() !== null, cas);
+    // la bonne cible part : plus de bulle
+    b.clic(nom === 'tenir' ? CORPS_NU : EPINGLE); assert.deepEqual([b.soumis.length, b.etat().visee, resume(b)], [1, null, 'repos'], cas);
+  }
+  // au doigt, qui n'est plus là, elle s'en va avec la cause ; à la souris, qui y est encore, elle reste
+  for (const [genre, reste] of [['doigt', false], ['souris', true]]) { const b = banc({ genre }); b.ordre('tenir'); b.clic(NU); b.attendre(20000); assert.deepEqual([b.etat().message, b.etat().visee !== null, resume(b)], [null, reste, 'tenir'], genre); }
+  // l'ordre désarmé, elle s'en va aussitôt
+  const d = banc({ genre: 'doigt' }); d.ordre('tenir'); d.clic(NU); d.ordre('tenir'); d.attendre(20); assert.equal(d.etat().visee, null);
+});
+
+test('161 (b), (j) : la ligne d\'aide ne se coupe jamais entre « 1 » et « Appel »', () => {
+  // vu sur la vraie page à Premier contact (capture 003) : « Tenir : touche ton corps ou un flocon tenu · 1 / Appel »
+  const lignes = [['dabord'], ['tenir'], ['route', []], ['route', JALONS.slice(0, 1)], ['route', JALONS.slice(0, 2)]].map(([arme, jalons = []]) => aideOrdre({ arme, lame: false, jalons }).texte);
+  for (const t of [...lignes, aideOrdre({ arme: null, lame: true, jalons: [] }).texte]) { assert.match(t, /1\u00a0Appel/, t); assert.doesNotMatch(t, /1 Appel/, t); }
+});
+
 test('161 (b) : la ligne d\'aide dit le geste attendu et le prix ; rien au repos', () => {
   assert.equal(aideOrdre({ arme: null, lame: false, jalons: [] }), null);
   const t = (arme, jalons = []) => aideOrdre({ arme, lame: false, jalons }).texte.replaceAll('\u00a0', ' ');
