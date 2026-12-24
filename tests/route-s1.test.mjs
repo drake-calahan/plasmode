@@ -253,6 +253,35 @@ test('S1 § 2.8 : une Route de 3 jalons autour d\'un mur — seul le jalon coura
   assert.equal(org.attrait.some(a => a > 0), false);
 });
 
+test('S1 § 2.8 : le chemin d\'une étape en biais va, à longueur égale, par la voisine d\'indice le plus petit, et ne coupe pas le coin d\'un mur ; deux Routes vers le même point, l\'une après l\'autre, ont chacune le couloir de leur chemin', async () => {
+  // (S1-2a1, après les mutations R6, R7 et R10 : les scènes d'avant n'ont que des étapes droites, et des Routes vers des points différents)
+  const s = await scene({ murs: [[59, 20]], cellules: rect(20, 8, 30, 12) }), m = s.monde, org = s.org, L = m.L;
+  const jalons = [[60, 20], [59, 45]], points = [plusProche(m, org, 20 * L + 60), 20 * L + 60, 45 * L + 59];
+  assert.deepEqual(commander(m, route(jalons)), []); const t = org.etat.intentions[0];
+  memeAttrait(org, attraitRoute(m, org, points, 1), 'une étape en biais');
+  poser(m, org, chemin(m, points[0], points[1]).slice(1).map(i => [i % L, Math.floor(i / L)])); assert.deepEqual(s.seconde(), []); assert.equal(t.jalon, 2);
+  assert.ok(!chemin(m, points[1], points[2]).includes(21 * L + 59), 'le mur en (59, 20) ferme la diagonale');
+  memeAttrait(org, attraitRoute(m, org, points, 2), 'une étape qui part au coin d\'un mur');
+  // levée ; une autre Route vers (59, 45), par une cellule déjà occupée du premier corps : son premier jalon se saute, son chemin part de lui
+  commander(m, { type: 'rappeler', org: 1, tout: true }); assert.equal(org.attrait.some(a => a > 0), false);
+  assert.deepEqual(commander(m, route([[20, 12], [59, 45]])), []); assert.deepEqual([org.etat.intentions[0].jalon, org.etat.intentions[0].n], [2, 2]);
+  memeAttrait(org, attraitRoute(m, org, [12 * L + 20, 12 * L + 20, 45 * L + 59], 2), 'la seconde Route');
+});
+
+test('S1 § 2.8 et décision 155 f : là où le joueur ne pousse que sur ordre, un morceau délié n\'est pas le corps d\'où part une Route — son premier jalon se juge, et son chemin part, de la cellule reliée la plus proche ; ailleurs, le morceau compte', async () => {
+  // (S1-2a1, après la mutation P10 : aucune scène d'avant n'avait de morceau délié)
+  const delie = rect(60, 8, 64, 12);
+  for (const pousseChoisie of [1, 0]) {
+    const s = await scene({ cellules: [...rect(20, 8, 30, 12), ...delie], pousseChoisie }), m = s.monde, org = s.org, L = m.L;
+    for (const [x, y] of delie) m.tDelie[y * L + x] = 0;
+    const loin = commander(m, route([[92, 10], [92, 20]])).map(e => [e.code, e.rang]);   // à 62 cellules du corps relié, à 28 du morceau
+    assert.deepEqual(loin, pousseChoisie ? [[33, 1]] : [], `le premier jalon à 62 cellules, pousseChoisie ${pousseChoisie}`);
+    commander(m, { type: 'rappeler', org: 1, tout: true });
+    assert.deepEqual(commander(m, route([[80, 10], [80, 20]])), []);
+    assert.deepEqual(org.etat.intentions[0].jalons.slice(0, 2), pousseChoisie ? [30, 10] : [64, 10], `l'origine, pousseChoisie ${pousseChoisie}`);
+  }
+});
+
 test('S1 § 2.8 et 158 c : aucun autre bord ne part — un bras plus près du jalon 2 que ne l\'est le jalon 1 n\'a aucun attrait ; un Appel au même endroit le ferait partir', async () => {
   const s = await scene(LEURRE), m = s.monde, org = s.org, L = m.L, bout = 44 * L + 35;
   commander(m, route(JALONS)); poser(m, org, rect(25, 12, 48, 12)); s.seconde();
@@ -374,6 +403,16 @@ test('S1 § 3.1 : le champ 50 d\'une Route — ordre 4, jalonCourant, nbJalons, 
     rendreTrame(P, tr.buffer);
   }
   assert.deepEqual([[...vus], finie], [[1, 2], [60, 40]], 'les deux jalons vus, puis la fin');
+  // (S1-2a1, après la mutation U3) un jalon de passage sur un flocon révélé : 1 cellule à tenir, aucune tenue comptée ; le même, dernier : son seuil de Prendre
+  const Q = creerPartie(lireLieu('detour'), { graine: 1 });   // (F2, en (37, 32), révélé ici à la main)
+  mondeDe(Q).etat.gisementsReveles[2] |= 1;
+  const ligne = jalons => {
+    soumettreJoueur(Q, { type: 'rappeler', tout: true }); soumettreJoueur(Q, route(jalons)); avancerPartie(Q, 1);
+    const tr = prendreTrame(Q), l = Array.from(lecteur.lire(tr.buffer).ordres.slice(0, F.OR_LARGEUR)); rendreTrame(Q, tr.buffer);
+    return [l[F.OR_ORDRE], l[F.OR_JALON], l[F.OR_SEUIL], l[F.OR_TENUES]];
+  };
+  assert.deepEqual(ligne([[37, 32], [57, 32]]), [ROUTE, 1, 1, 0], 'de passage'); avancerPartie(Q, 60);
+  assert.deepEqual(ligne([[57, 20], [37, 32]]), [ROUTE, 2, 8, 0], 'dernier, courant à la pose : son premier jalon est sous le cœur');
 });
 
 test('S1 § 2.8 : une Route au Détour, graine 1 — chaque cellule née pendant qu\'elle est seule est dans son couloir ou sur un flocon touché ; la matière est gardée', () => {
