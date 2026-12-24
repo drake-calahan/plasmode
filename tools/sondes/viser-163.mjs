@@ -10,6 +10,9 @@
 //                    scènes : un glisser du corps relâché là, et un toucher (critère 163-1). Un point que la décision ne lui donne pas
 //                    (163 a, « passent avant elle ») est joué et compté à part, en plus des POINTS (`avantElle`, `aCote`) : sous une
 //                    épingle, plus proche d'une cellule du joueur, ou sur un flocon dont la cellule dessinée sous le doigt est libre
+//   VISER=douteux  : (critère 164-1, décision 164 a) POINTS (200) points tirés, dans les trois scènes, là où un flocon libre et la peau d'Azur sont
+//                    tous deux sous le doigt : un toucher sur chacun, qui ne doit rien poser et ouvrir la feuille qui offre les deux ;
+//                    LUS (4) feuilles par scène sont lues à l'écran, leurs boutons dans l'ordre
 //   VISER=captures : ce que le joueur voit, une image par geste, dans CAPTURES : le ruban puis l'aperçu d'une Morsure, la feuille
 //                    d'Azur, un flocon qu'elle couvre, une étiquette touchée, un Appel seul, un trait de Lame parti d'un panneau
 //   SCENES=0,1,2   : les scènes voulues ; CRAN=1 : le palier de zoom de `points` ; CAPTURES=<dossier> : une capture par scène
@@ -102,7 +105,7 @@ const OU = `(async () => { const F = await import('/src/interface/lecteur-trame.
   return { etiquette: !!r, az, jo, ep, pose, fl }; }; return 1; })()`;
 const ETAT = `JSON.stringify((() => { const e = window.__v2.controle(), j = window.__v2.journal(), d = j.length ? j[j.length - 1].commande : null;
   const q = e.question || (e.fantome && e.fantome.type === 'mordre' ? e.fantome : null);
-  return { ruban: e.ruban && e.ruban.genre, question: q && (q.type || 'appel'), cible: q && [q.x, q.y], feuille: e.feuille && e.feuille.genre, loupe: !!e.loupe, message: e.message && e.message.cle, n: j.length, dernier: d && d.type, ou: d && [d.x, d.y] }; })())`;
+  return { ruban: e.ruban && e.ruban.genre, question: q && (q.type || 'appel'), cible: q && [q.x, q.y], feuille: e.feuille && e.feuille.genre, dabord: !!(e.feuille && e.feuille.sol && e.feuille.sol.dabord), loupe: !!e.loupe, message: e.message && e.message.cle, n: j.length, dernier: d && d.type, ou: d && [d.x, d.y] }; })())`;
 
 export default async function (api) {
   const mode = process.env.VISER || 'points', N = Number(process.env.POINTS || 200), CAP = process.env.CAPTURES || null;
@@ -153,6 +156,11 @@ export default async function (api) {
     const avant = await etat(); if (!portrait) await api.move(x0, y0); await doigt('bas', x0, y0); for (let i = 1; i <= 5; i++) await doigt('bouge', x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5);
     const { ruban } = await etat(); await doigt('haut', x1, y1); const apres = await etat(); await echap(); return { ruban, fait: effet(avant, apres), cible: apres.cible, ou: apres.n > avant.n ? apres.ou : null };
   }
+  // le même geste, sans rien fermer après
+  async function tirer([x0, y0], [x1, y1]) { if (!portrait) await api.move(x0, y0); await doigt('bas', x0, y0); for (let i = 1; i <= 5; i++) await doigt('bouge', x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5); await doigt('haut', x1, y1); }
+  // la bande d'aperçu visible : son texte et ses boutons ; ou la feuille : ses boutons
+  const boutons = sous => `[...document.querySelectorAll('${sous}')].filter(b => b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility !== 'hidden').map(b => b.textContent.trim())`;
+  const bande = () => lire(`JSON.stringify((() => { const b = [...document.querySelectorAll('[data-nom="confirmer"]')].find(q => q.getBoundingClientRect().width > 0); if (!b) return null; const l = ${boutons('[data-nom="appelJusquici"], [data-nom="confirmer"], [data-nom="annuler"]')}; let t = b.parentElement.textContent.trim(); for (const q of l) t = t.replace(q, ''); return { texte: t.trim(), boutons: l }; })())`);
   async function toucher0([x, y]) { if (!portrait) await api.move(x, y); await doigt('bas', x, y); await doigt('haut', x, y); }
   async function toucher([x, y]) { const avant = await etat(); if (!portrait) await api.move(x, y); await doigt('bas', x, y); await doigt('haut', x, y); const apres = await etat(); await echap(); return { fait: effet(avant, apres), ou: apres.n > avant.n ? apres.ou : null }; }
   const photo = async nom => { if (!CAP) return; mkdirSync(CAP, { recursive: true }); const r = await api.send('Page.captureScreenshot', { format: 'jpeg', quality: 60 }); writeFileSync(`${CAP}/${nom}.jpg`, Buffer.from(r.result.data, 'base64')); };
@@ -182,9 +190,42 @@ export default async function (api) {
       await api.sleep(2000); await api.eval(OU); const ou = await lire(`JSON.stringify(window.__ou(${r.a}))`);
       await photo(`rate-${RATES.indexOf(r)}`); await tenir(true);
       const e = r.de ? await glisser(r.de, r.a) : await toucher(r.a), bon = e.fait === (r.de ? 'morsure' : 'azur'); if (bon) n++;
-      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: r.a, azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), ...e, alors: r.alors, bon }); await tenir(false);
+      await tenir(false);
+      // (décision 164 b) le même glisser, les images dessinées : ce que l'aperçu dit avant de confirmer, et ses boutons dans l'ordre
+      let apercu; if (r.de && bon) { await tirer(r.de, r.a); for (let k = 0; k < 60 && !(apercu = await bande()); k++) await api.sleep(500); await photo(`rate-${RATES.indexOf(r)}-apercu`); await echap(); }
+      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: r.a, azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), ...e, alors: r.alors, bon, apercu });
     }
     dire({ mode, bons: n, sur: RATES.length }); return;
+  }
+  if (mode === 'douteux') {
+    const LUS = Number(process.env.LUS || 4), aimant = portrait ? 14 : 3, bilan = { mode, ecran: taille.join('x'), points: 0, appels: 0, feuilles: 0, dabord: 0, lues: 0, autres: {} };
+    for (const s of scenes) {
+      const reste = Math.ceil((N - bilan.points) / (scenes.length - scenes.indexOf(s)));
+      await poser(s.graine, s.tic); const m = await milieuAzur(), i = SCENES.indexOf(s);
+      for (let k = 0; k < cran; k++) await zoomer(taille[0] / 2, taille[1] / 2);
+      const p = await lire(`JSON.stringify(window.__v2.corpsProche(${m}))`); await centrer((m[0] * 2 + p.x) / 3, (m[1] * 2 + p.y) / 3); await api.sleep(5000); await api.eval(OU);
+      const R = (await lire(PEAU(SEUIL_BLEU, 1))).R, alea = tirage(164 + i); for (let k = R.length - 1; k > 0; k--) { const j = Math.floor(alea() * (k + 1)); [R[k], R[j]] = [R[j], R[k]]; }
+      // les points bleus où elle céderait au flocon (avantElle), tirés par lots de 500 dans la page
+      const pts = []; let vus = 0;
+      for (; vus < R.length && pts.length < reste; vus += 500) {
+        const lot = R.slice(vus, vus + 500).map(q => [q[0], q[1]]), l = await lire(`JSON.stringify(${JSON.stringify(lot)}.map(([x, y]) => window.__ou(x, y)))`);
+        for (let k = 0; k < lot.length && pts.length < reste; k++) if (l[k] && !l[k].etiquette && avantElle(l[k], aimant) === 'flocon') pts.push(lot[k]);
+      }
+      const b = { points: 0, appels: 0, feuilles: 0, dabord: 0, autres: {} }, lues = [];
+      await tenir(true);
+      for (const q of pts) {
+        const avant = await etat(); await toucher0(q); const apres = await etat(), fait = effet(avant, apres); b.points++;
+        if (apres.n > avant.n || fait === 'appel demandé') b.appels++;
+        if (fait === 'azur') b.feuilles++; else b.autres[fait] = (b.autres[fait] ?? 0) + 1;
+        if (fait === 'azur' && apres.dabord) b.dabord++;
+        await echap();
+      }
+      await tenir(false);
+      for (const q of pts.slice(0, LUS)) { await toucher0(q); await api.sleep(3000); lues.push((await lire(`JSON.stringify(${boutons('[data-nom]')})`)).filter(t => /Appel au flocon|Morsure|Trancher|Coupe|Traiter/.test(t))); if (lues.length === 1) await photo(`douteux-${i}-${taille[0]}`); await echap(); }
+      dire({ mode, scene: s.nom, ecran: taille.join('x'), bleus: R.length, vus: Math.min(vus, R.length), ...b, lues });
+      for (const k of ['points', 'appels', 'feuilles', 'dabord']) bilan[k] += b[k]; for (const [k, n] of Object.entries(b.autres)) bilan.autres[k] = (bilan.autres[k] ?? 0) + n; bilan.lues += lues.length;
+    }
+    dire(bilan); return;
   }
   if (mode === 'captures') {
     const voir = async nom => { await api.sleep(4000); await photo(`${taille[0]}-${nom}`); dire({ mode, nom, etat: await etat() }); };

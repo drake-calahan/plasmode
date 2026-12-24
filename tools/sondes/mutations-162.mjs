@@ -22,7 +22,7 @@ const MUTATIONS = [
   ['A2', 'elle appelle à côté de son épingle', RI, 'if (!(reglee && dejaAppele(I, x, y))) ajouter(T, G.appelEtendue', 'ajouter(T, G.appelEtendue', conduite],
   ['A3', 'elle flaire à côté de son épingle', RI, 'if (reglee && dejaAppele(I, t.cx, t.cy)) continue;', '', conduite],
   ['A4', 'un flocon presque fini reste le sien', RI, '(reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o))', 'tient(monde, f, o)', conduite],
-  ['A5', 'elle attend d\'être vide pour avoir faim', RI, 'if (vivresDe(monde, org, corps) > CONDUITE.faim) return;', 'if (vivresDe(monde, org, corps) > 0) return;', conduite],
+  ['A5', 'elle attend d\'être vide pour avoir faim', RI, 'return v <= CONDUITE.faim || ', 'return v <= 0 || ', conduite],   // (motif refondu, décision 164 c : affamee ; avant, dans affamer)
   ['A6', 'le flocon flairé garde l\'estimation d\'avant', RI, 'else if (c.genre === G.appelFlair) c.U = V[tache(monde, c.cible, T.t).classe] - c.prix;', '', conduite],
   ['A7', 'une annonce refusée se tait', RI, "refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee'", "false) publier(monde, 'annonceTombee'", conduite],
   ['A8', 'la conduite joue dans tous les lieux', RI, 'monde.etatJ2.lieu.conduite === 1', 'true', conduite],
