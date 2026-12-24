@@ -25,8 +25,10 @@ const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const LIEUX = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe'].map(n => [n, lire(`../src/logique/lieux/${n}.json`)]));
 
 // les vues de Premier contact joué sans commande (graine 2, celle du banc), aux tics demandés
+// (refondu au lot S1-1f, décision 154 a : un corps sans Appel ne va plus jusqu'à Azur ; la vue où elle est révélée se joue sans la
+// donnée pousseChoisie. Forme d'avant : « creerPartie(LIEUX.contact, { graine: 2 }) »)
 function vuesContact(tics) {
-  const P = creerPartie(LIEUX.contact, { graine: 2 }), lecteur = creerLecteur(), vues = {};
+  const { pousseChoisie, ...libre } = LIEUX.contact, P = creerPartie(libre, { graine: 2 }), lecteur = creerLecteur(), vues = {};
   let fait = 0;
   for (const t of tics) {
     avancerPartie(P, t + 1 - fait); fait = t + 1;

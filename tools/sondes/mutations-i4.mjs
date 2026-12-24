@@ -23,7 +23,9 @@ const MUTATIONS = [
   // la mutation nommée (décision 106 f) : « un toucher hors de la feuille à l'étape 3 qui garde la saisie doit faire
   // échouer le test » (tests/controle-acte2.test.mjs)
   ['N1', '106 f : un toucher hors de la feuille de Troc garde la saisie', 'src/interface/controle.js',
-    '    if (feuille) { feuille = null; return; }\n    toucherRien(x, y);', "    if (feuille) { if (feuille.genre !== 'troc') feuille = null; return; }\n    toucherRien(x, y);", CONTROLE],
+    // (S1-1d : le motif suit le double toucher d'une épingle ; forme d'avant : « if (feuille) { feuille = null; return; } »)
+    // (155 b : la feuille fermée, un flocon touché s'appelle ; forme d'avant : « feuille = null; return; }\n toucherRien(x, y); »)
+    "feuille = null; appelerEnFermant(x, y, 'feuilleFermee', n); return;", "if (feuille.genre !== 'troc') feuille = null; appelerEnFermant(x, y, 'feuilleFermee', n); return;", CONTROLE],
   ['C1', '[Confirmer] du Troc sans l\'aperçu du champ 45 (y pris à 0)', 'src/interface/controle.js',
     '          const y = yApercu(c);\n          if (y === null) return false;', '          const y = yApercu(c) ?? 0;', CONTROLE],
   ['C2', 'la pioche n\'attend pas la fin du fantôme du Troc (T4)', 'src/interface/controle.js',
@@ -34,7 +36,8 @@ const MUTATIONS = [
   ['R1', 'refus 21 à 28 annoncés de toute commande', 'src/interface/controle.js',
     'a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)', 'a3 === 0', REFUS],
   ['R2', 'refus 21 à 28 non annoncés (la liste du lot I3)', 'src/interface/textes/acte2.js',
-    'export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);', 'export const RAISONS_ANNONCEES = gele([29, 30, 31, 32]);', REFUS],
+    // (lot S1-1b du sprint S1 : la raison 34 à la liste ; motif d'avant : la même liste finissant à 32)
+    'export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34]);', 'export const RAISONS_ANNONCEES = gele([29, 30, 31, 32, 34]);', REFUS],
   ['R3', 'refus 32 annoncé d\'une rivale (a3 non lu)', 'src/interface/controle.js',
     'RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR :', 'RAISONS_ORGANISME.includes(raison) ? true :', REFUS],
   // le Front commun sous Besoins (J3-87)

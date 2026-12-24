@@ -29,7 +29,12 @@ const R = LIEUX_CAMPAGNE.indexOf('dedale');
 test('I5-dédale (1) : l\'adresse admet Le dédale, livré à l\'écran, et refuse les lieux de l\'acte II qui ne le sont pas', () => {
   assert.deepEqual([...LIEUX_ECRAN_ACTE_II], ['dedale']);
   assert.equal(lireAdresse('?banc&lieu=dedale').lieu, 'dedale');
-  for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);
+  // (refondu au lot I5-carmin : Carmin, pas livré, se joue seul au banc, LIEUX_BANC_ACTE_II, et reste refusé hors banc ;
+  // forme d'avant :
+  //     for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);)
+  for (const l of ['merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?banc&lieu=${l}`), RangeError, l);
+  assert.equal(lireAdresse('?banc&lieu=carmin').lieu, 'carmin');
+  for (const l of ['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'etau']) assert.throws(() => lireAdresse(`?lieu=${l}`), RangeError, `${l} hors banc`);
   assert.equal(lireAdresse('?banc&lieu=lampe').lieu, 'lampe', 'l\'acte I inchangé');
 });
 
@@ -139,4 +144,92 @@ test('E3, décision 97 (d) : creerSeance({ bloc }) relit un bloc de l\'acte II d
   const T = creerSeance({ lieux: LIEUX, bloc: b1, titre: true, seul: 7 });
   assert.equal(T.rang(), R);
   assert.deepEqual(T.carteTitre().titre, S.carteTitre().titre);
+});
+
+// Décision 144 (d) (lot L3, tâche 4 ; essai d'abord) : « Dès que Carmin est livré, la campagne passe de La lampe à Carmin
+// (rang 4), puis s'arrête sur la carte « à suivre » tant que La fièvre manque ; aucun rang ne saute un lieu non livré. Le
+// Dédale reste jouable seul (?lieu=dedale). » La séance lit les lieux de l'acte II livrés à l'écran (`livres`, par défaut
+// LIEUX_ECRAN_ACTE_II de page.js ; chaque lot I5 y ajoute son lieu) :
+//   (a) La lampe gagnée : la carte « Fin de l'acte I » offre [Continuer] seulement si le rang 4 (Carmin) est livré à
+//       l'écran et que ses données sont là ; [Continuer] mène à la carte de titre de Carmin, avec l'état porté (le bloc de
+//       l'acte II, relu au rang 4). Par défaut (Carmin non livré, lot-l3-3.md), rien ne change : [Rejouer l'acte] seul — et
+//       Le dédale, livré, n'est pas atteint (aucun rang ne saute Carmin) ;
+//   (b) un lieu de l'acte II gagné dans la campagne, quand le rang suivant n'est pas livré à l'écran (ou que ses données
+//       manquent) : la carte « à suivre » (`aSuivre`, [Rejouer] seul) ; joué seul au banc (?lieu=dedale), pas de carte « à
+//       suivre » (essai I5-dédale (3), inchangé).
+// La lampe se gagne par le journal de la campagne de graine 1 (tests/donnees/j2-campagne-g1.json), son entrée relue d'un
+// bloc au rang 3. Mutations : [Continuer] offert après La lampe sans Carmin livré ; [Continuer] vers Le dédale (un rang
+// sauté) ; `aSuivre` ôté ; la carte « à suivre » au Dédale joué seul.
+test('Décision 144 (d) : la campagne passe de La lampe à Carmin dès qu\'il est livré à l\'écran, puis s\'arrête sur la carte « à suivre » ; aucun rang ne saute un lieu non livré', async () => {
+  const { avancerPartie, etatPartie } = await import('../src/jeu/partie.js');
+  const C = await import('../src/jeu/campagne.js');
+  const d = JSON.parse(readFileSync(new URL('./donnees/j2-campagne-g1.json', import.meta.url), 'utf8'));
+  const lampe = d.lieux.find(b => b.rang === LIEUX_ACTE_I.length - 1);
+  assert.equal(lampe.lieu, 'lampe');
+  // (refonte du lot S1-1a : le journal gelé se joue sur les données d'avant S1 ; forme d'avant : `{ ...LIEUX, carmin: … }`)
+  const { sansS1 } = await import('../tools/moteurs/lieux-s1.js');
+  const TOUS = { ...LIEUX, lampe: sansS1(LIEUX.lampe), carmin: lire('carmin') };
+  // l'entrée de La lampe dans la campagne de graine 1 : un bloc du J2 au rang 3, l'état porté du journal de la campagne
+  const bloc3 = new Uint8Array(TAILLE_BLOC_CAMPAGNE);
+  C.ecrireBlocCampagne({ rang: lampe.rang, graine: 1, essais: 0, porte: lampe.porte }, new DataView(bloc3.buffer), 0);
+  const S = creerSeance({ lieux: TOUS, bloc: bloc3, journal: r => (r === lampe.rang ? lampe.journal : []) });
+  assert.equal(S.rang(), lampe.rang);
+  for (let n = 0; n < 2000 && S.issue() === null; n++) { if (S.ticsPermis(10) > 0) avancerPartie(S.partie(), 10); else S.image({ intervalle: 16.7, rendu: 4 }); }
+  assert.equal(etatPartie(S.partie()).etat, 'gagne', 'La lampe gagnée par le journal');
+  const P = S.partie();
+  // par défaut : Carmin n'est pas livré à l'écran — [Rejouer l'acte] seul, comme au J2
+  assert.equal(S.carte().genre, 'acte');
+  assert.deepEqual(S.carte().boutons, ['rejouerActe']);
+  assert.throws(() => S.continuer(), RangeError);
+  // Le dédale livré seul : aucun rang ne saute Carmin
+  const D = creerSeance({ lieux: TOUS, bloc: bloc3, partie: P, livres: ['dedale'] });
+  assert.deepEqual(D.issue().boutons, ['rejouerActe'], 'Le dédale livré ne se joue pas après La lampe : Carmin manque');
+  // Carmin livré à l'écran, mais ses données absentes : pas de [Continuer]
+  const sansDonnees = creerSeance({ lieux: LIEUX, bloc: bloc3, partie: P, livres: ['carmin', 'dedale'] });
+  assert.deepEqual(sansDonnees.issue().boutons, ['rejouerActe']);
+  // Carmin livré à l'écran, ses données là : [Continuer] puis [Rejouer l'acte] ; [Continuer] mène à Carmin
+  const K = creerSeance({ lieux: TOUS, bloc: bloc3, partie: P, livres: ['carmin', 'dedale'] });
+  const c = K.issue();
+  assert.equal(c.genre, 'acte');
+  assert.deepEqual(c.boutons, ['continuer', 'rejouerActe']);
+  assert.equal(K.etat(), 'finActe');
+  K.continuer();
+  assert.equal(K.etat(), 'titre');
+  assert.equal(K.rang(), LIEUX_CAMPAGNE.indexOf('carmin'));
+  assert.equal(K.rang(), 4);
+  assert.equal(K.carteTitre().lieu, 'carmin');
+  assert.equal(K.partie().nom, 'carmin');
+  assert.equal(K.graineSeule(), null, 'Carmin dans la campagne, pas joué seul');
+  assert.equal(K.partie().graine, C.graineDuLieu(1, 4));
+  assert.ok(K.campagne().porte && K.campagne().porte.genome, 'l\'état porté passe');
+  // le bloc de Carmin est celui de l'acte II, relu au rang 4 avec les mêmes lieux livrés
+  const b4 = K.bloc();
+  assert.equal(b4.byteLength, TAILLE_BLOC_CAMPAGNE_II);
+  const T = creerSeance({ lieux: TOUS, bloc: b4, titre: true, livres: ['carmin', 'dedale'] });
+  assert.equal(T.rang(), 4);
+  assert.equal(T.carteTitre().titre, K.carteTitre().titre);
+  // (b) la carte « à suivre » : Le dédale gagné dans la campagne (bloc de l'acte II au rang 8, sans `seul`), L'étau (rang 9)
+  // non livré à l'écran ; puis livré mais sans ses données
+  const gagnee = jouerScripte('dedale', { graine: 1, duree: 7300 });
+  assert.equal(gagnee.issue.etat, 'gagne');
+  const b8 = creerSeance({ lieux: LIEUX, lieu: 'dedale' }).bloc();
+  for (const livres of [['dedale'], ['dedale', 'etau']]) {
+    const V = creerSeance({ lieux: LIEUX, bloc: b8, partie: gagnee.P, livres });
+    assert.equal(V.rang(), R);
+    assert.equal(V.graineSeule(), null);
+    const cv = V.issue() ?? (V.soumettre({ type: 'pioche', carte: 0 }), V.issue());
+    assert.equal(cv.victoire, true);
+    assert.equal(cv.aSuivre, true, `livrés ${livres.join(', ')} : la carte « à suivre »`);
+    assert.deepEqual(cv.boutons, ['rejouer']);
+    assert.throws(() => V.continuer(), RangeError);
+  }
+  // joué seul (?lieu=dedale) : pas de carte « à suivre »
+  const seul = creerSeance({ lieux: LIEUX, lieu: 'dedale', partie: gagnee.P });
+  const cs = seul.issue() ?? (seul.soumettre({ type: 'pioche', carte: 0 }), seul.issue());
+  assert.equal(cs.aSuivre, false);
+  // une défaite n'est jamais « à suivre »
+  const perdue = jouerScripte('dedale', { graine: 1, duree: 7300, options: { autoCoupe: true } });
+  const cp = creerSeance({ lieux: LIEUX, bloc: b8, partie: perdue.P }).issue();
+  assert.equal(cp.victoire, false);
+  assert.equal(cp.aSuivre, false);
 });

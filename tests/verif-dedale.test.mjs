@@ -80,7 +80,10 @@ test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne chan
   assert.equal(l2.gisements[3].richesse10, 25);
   const leviers = lireRegistre(readFileSync(REGISTRE, 'utf8')).leviers.filter(l => l.lieu === 'dedale');
   const de = n => leviers.find(l => l.levier.replace(/\s*\(directeur\)/, '') === n);
-  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5']);
+  // refondu au lot S1-1f (décision 154 a du J3 : pousseChoisie, une règle de lieu du directeur, déclarée au registre hors des
+  // leviers du § 3.1) ; forme d'avant : « assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5']); »
+  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)']);
+  assert.deepEqual([de('154 a').cles, base.pousseChoisie], [['pousseChoisie'], 1]);
   assert.deepEqual(clesChangees(base, l1).sort(), de('1').cles.sort(), 'levier 1 : ses clés au registre');
   assert.deepEqual(clesChangees(base, l2).sort(), de('2').cles.sort(), 'levier 2 : ses clés au registre');
   for (const q of RELAIS_LEVIER_5.filter(x => x !== DONNEES_BASE.relais)) assert.deepEqual(clesChangees(base, donneesEssai(base, { relais: q })).sort(), de('5').cles.sort(), `levier 5 (${q} S) : ses clés au registre`);

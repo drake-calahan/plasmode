@@ -48,6 +48,10 @@ test('U1e (a) : ecranDuLieu lit les menaces datées du lieu (les deux scalpels d
   assert.deepEqual([...ecranDuLieu(null).menaces], [], 'sans lieu : rien');
 });
 
+// (refondu au lot S1-1d, SPEC S1 § 2.11, voie a de 13 bis : avant son annonce le coup n'est que possible, à une heure dite,
+// sans décompte. Formes d'avant : « m.reste, 3599 », « 'Scalpel dans 5:59' » ici et au modèle, « /chemin le plus passant/ »,
+// « /second chemin autour de la pierre te garde relié/ » ; plus bas « 'Scalpel dans 3:00' » au tic 1 798, « suivante.reste,
+// 5399 - 1800 » et « 'Scalpel dans 5:59' » au tic 1 800 sans annonce.)
 test('U1e (a) : au Détour, le panneau Menace annonce le scalpel dès le tic 0, avec ce qu\'il coupe et la parade', () => {
   const v = vueDuLieu('detour', 0), datees = ecranDuLieu(LIEUX.detour);
   assert.equal(v.tic, 0);
@@ -56,10 +60,10 @@ test('U1e (a) : au Détour, le panneau Menace annonce le scalpel dès le tic 0, 
   assert.ok(m, 'un panneau Menace au tic 0');
   assert.equal(m.genre, 'scalpel');
   assert.equal(m.prevue, true, 'une menace datée, pas encore annoncée par l\'observateur');
-  assert.equal(m.reste, 3599, 'le temps jusqu\'au prélèvement (tic 3 599), non jusqu\'à l\'annonce');
-  assert.equal(m.titre, 'Scalpel dans 5:59');
-  assert.match(m.ligne, /chemin le plus passant/, 'ce qu\'il coupe');
-  assert.match(m.ligne, /second chemin autour de la pierre te garde relié/, 'la parade');
+  assert.equal(m.reste, 0, 'aucun décompte avant l\'annonce');
+  assert.equal(m.titre, 'Scalpel possible à 6:00');
+  assert.match(m.ligne, /un pont ou un tronc/, 'ce qu\'il coupe');
+  assert.match(m.ligne, /second chemin te garde relié/, 'la parade');
   assert.match(m.mot, /Menace/);
   for (const t of [m.titre, m.ligne, m.texte]) { const r = relever(t); assert.deepEqual(r, [], decrireManques(t, r)); }
   // par le modèle du HUD (la page passe ecranDuLieu(lieu) : `lieuEcran`), dans la disposition u1 de 823 × 707
@@ -67,16 +71,16 @@ test('U1e (a) : au Détour, le panneau Menace annonce le scalpel dès le tic 0, 
   redimensionner(c, 823, 707); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
   const notions = [...LIEUX.detour.notions, ...(LIEUX.detour.aides || [])];
   const mh = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions, lieuEcran: datees }, undefined);
-  assert.ok(mh.menace && mh.menace.titre === 'Scalpel dans 5:59', `le modèle porte le panneau (${mh.menace && mh.menace.titre})`);
+  assert.ok(mh.menace && mh.menace.titre === 'Scalpel possible à 6:00', `le modèle porte le panneau (${mh.menace && mh.menace.titre})`);
   const sans = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions }, undefined);
   assert.equal(sans.menace, null, 'sans lieuEcran, rien ne change (l\'acte II, les essais d\'avant)');
 });
 
 test('U1e (a) : la menace datée cède à l\'annonce de la trame ; sans annonce à son tic, la suivante ; après le dernier prélèvement, rien', () => {
   const datees = ecranDuLieu(LIEUX.detour).menaces;
-  // tic 1 798 : encore daté, 1 801 tics jusqu'au prélèvement (3:00)
+  // tic 1 798 : encore possible seulement
   const avant = marqueurMenace(vueFabriquee(1798), datees);
-  assert.equal(avant.titre, 'Scalpel dans 3:00');
+  assert.equal(avant.titre, 'Scalpel possible à 6:00');
   assert.equal(avant.prevue, true);
   // tic 1 800, l'annonce dans la trame : c'est elle qui parle (sa ligne d'avant, sa cible)
   const annonce = marqueurMenace(vueFabriquee(1800, [[GENRES_ANNONCE.prelevement, 1799, 3599, 3599, 4, 50, 60, 3, 0, 0, 0, 0]]), datees);
@@ -86,8 +90,8 @@ test('U1e (a) : la menace datée cède à l\'annonce de la trame ; sans annonce 
   // tic 1 800 sans annonce (aucun Pont ni Tronc à viser) : le premier scalpel n'a rien pris ; le second est daté
   const suivante = marqueurMenace(vueFabriquee(1800), datees);
   assert.equal(suivante.prevue, true);
-  assert.equal(suivante.reste, 5399 - 1800);
-  assert.equal(suivante.titre, 'Scalpel dans 5:59');
+  assert.equal(suivante.reste, 0);
+  assert.equal(suivante.titre, 'Scalpel possible à 9:00');
   // après le dernier prélèvement : rien de daté
   assert.equal(marqueurMenace(vueFabriquee(5400), datees), null);
   // La lampe (aucune menace datée) : la Vigilance, comme avant

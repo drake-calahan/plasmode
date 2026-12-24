@@ -52,7 +52,8 @@ test('I6 : sans j2, observer garde les champs du J1 ; avec, il ajoute rivales, c
   // Refondu à la tâche I2b du J3 (décision 92 h, partie 5 § 5.1 : observer() gagne les sorties de l'acte II, sous `acte2`,
   // tests/observer-acte2.test.mjs) ; forme d'avant : [...J1, 'apercus', 'carte', 'contact', 'fantome', 'observateur',
   // 'pioche', 'rivales', 'territoires']
-  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'acte2', 'apercus', 'carte', 'contact', 'fantome', 'observateur', 'pioche', 'rivales', 'territoires'].sort());
+  // S1-1f (décision 154 a et c) y ajoute 'pousse', où le corps va sans Appel
+  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'acte2', 'apercus', 'carte', 'contact', 'fantome', 'observateur', 'pioche', 'pousse', 'rivales', 'territoires'].sort());
 });
 
 test('I6 : rivales — feuille (champs 23 et 25), épingles et décomptes (champ 24), structures (champ 32), distance de ton corps', () => {

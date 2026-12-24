@@ -10,7 +10,9 @@ const boutonTenu = b => b & 1 ? 0 : b & 4 ? 1 : b & 2 ? 2 : b ? 3 : -1;
 
 // Une touche frappée avec ctrl, alt ou méta est un raccourci du navigateur ou du système ; une touche frappée dans un champ
 // de saisie appartient au champ. Le jeu ne la voit pas.
+// Entrée frappée sur un bouton qui a le focus presse ce bouton : elle ne vient pas au jeu (WCAG 2.1.1, lot S1-1d).
 const ailleurs = e => e.ctrlKey || e.altKey || e.metaKey
+  || (e.code === 'Enter' && !!e.target && e.target.tagName === 'BUTTON')
   || !!e.target && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
 
 /**
@@ -50,8 +52,10 @@ export function ecouter(element, gestes, { fenetre }) {
     [element, 'contextmenu', e => e.preventDefault()],
     // seules les touches que la machine connaît sont retirées au navigateur ; un relâchement passe toujours, pour qu'une
     // touche tenue puisse se relâcher
+    // (S1-1d, WCAG 2.1.1) une carte pleine montrée (titre, fin) garde Tab et Entrée pour ses boutons
     [fenetre, 'keydown', e => {
-      if (!ailleurs(e) && gestes.touche({ phase: 'bas', code: e.code, t: e.timeStamp, repete: e.repeat === true })) e.preventDefault();
+      if ((e.code === 'Tab' || e.code === 'Enter') && typeof page.querySelector === 'function' && page.querySelector('.cartePleine:not([hidden])')) return;
+      if (!ailleurs(e) && gestes.touche({ phase: 'bas', code: e.code, t: e.timeStamp, repete: e.repeat === true, ...(e.shiftKey === true ? { maj: true } : null) })) e.preventDefault();
     }],
     [fenetre, 'keyup', e => { gestes.touche({ phase: 'haut', code: e.code, t: e.timeStamp, repete: false }); }],
     [fenetre, 'blur', e => gestes.annuler(e.timeStamp)],

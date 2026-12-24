@@ -152,6 +152,18 @@ function comparer(v, monde) {
   vis.sort((p, q) => p.cle - q.cle);
   const rang = new Uint8Array(N);
   for (let r = Math.min(vis.length, 64) - 1; r >= 0; r--) { const { b } = vis[r]; for (let a = 0; a < Pi[b + P_N]; a++) rang[Ce[Pi[b + P_DEB] + a]] = r + 1; }
+  // refondu au lot S1-1a (sprint S1) : sous les données de S1, la partie d'Éveil de cet essai a dès le tic 541 un Pont dont la
+  // puce tombe sur le Tronc ; sa cellule porte alors le rang du Pont (décision 91 a du J2, structures/selection.js : « la puce
+  // de chaque structure porte son rang au champ 4, même couverte par une structure d'avant »), règle que le modèle de l'essai
+  // n'avait pas, la partie d'avant S1 n'ayant aucune puce couverte à ces tics. Forme d'avant : le rang de la première
+  // structure qui couvre la cellule, seul.
+  for (let r = Math.min(vis.length, 64) - 1; r >= 0; r--) {
+    const { b } = vis[r], deb = Pi[b + P_DEB], n = Pi[b + P_N];
+    let sx = 0, sy = 0, puce = -1, bd = Infinity;
+    for (let a = 0; a < n; a++) { sx += Ce[deb + a] % W; sy += (Ce[deb + a] / W) | 0; }
+    for (let a = 0; a < n; a++) { const i = Ce[deb + a], d = (n * (i % W) - sx) ** 2 + (n * ((i / W) | 0) - sy) ** 2; if (d < bd || (d === bd && i < puce)) { bd = d; puce = i; } }
+    if (puce >= 0) rang[puce] = r + 1;
+  }
   assert.deepEqual(Array.from(v.structure), Array.from(rang), 'rangs des structures par cellule');
   for (let r = 0; r < 64; r++) {
     const s = vis[r];
@@ -187,21 +199,31 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « 76 * N + 14964 » et « 836980 »
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « 78 * N + 17412 » et « 861060 »
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17424); »
-  assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17432);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17432); »
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17448); »
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 17856); »
+  assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 18080);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861072); »
-  assert.equal(tailleTrame(monde.L, monde.H), 861080);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861080); »
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861096); »
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861504); »
+  assert.equal(tailleTrame(monde.L, monde.H), 861728);
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « new ArrayBuffer(836595) » refusé, trois « new ArrayBuffer(836596) » acceptés
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(836979) » refusé, trois « new ArrayBuffer(836980) » acceptés
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(861059) » refusé, trois « new ArrayBuffer(861060) » acceptés
   // refondu au lot U1a du J3 (U1-3, décision 125 b : la trame fait 78·N + 17 432 octets) ; forme d'avant : « new ArrayBuffer(861071) » refusé (un octet de moins), la taille d'avant refusée à son tour
-  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861079)]), RangeError);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861079)]), RangeError); »
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861095)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861072)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(861060)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(836980)]), RangeError);
   assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(695220)]), RangeError);
   assert.throws(() => creerEcrivain(monde, []), RangeError);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861072), new ArrayBuffer(861072), new ArrayBuffer(861072)])); »
-  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861080), new ArrayBuffer(861080), new ArrayBuffer(861080)]));
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861080), new ArrayBuffer(861080), new ArrayBuffer(861080)])); »
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861096), new ArrayBuffer(861096), new ArrayBuffer(861096)])); »
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861504), new ArrayBuffer(861504), new ArrayBuffer(861504)])); »
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861728), new ArrayBuffer(861728), new ArrayBuffer(861728)]));
 });
 
 test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {

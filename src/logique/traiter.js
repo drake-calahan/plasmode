@@ -10,6 +10,8 @@
 // Le siège (décision 86 a) : la brèche de l'objectif coupée (etatJ2.brecheC = 1), un pas sans pression compte aussi
 // quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (aucune de ses cellules sur une
 // cellule de gisement dont une réserve n'est pas vide : assiegee).
+// Le siège sans brèche (sprint S1, docs/v2/s1/SPEC.md § 2.9) : dans un lieu dont l'objectif donne `siege` « sansBreche »,
+// la brèche n'est plus une condition (siegeOuvert) ; « breche », ou sans donnée, la phrase d'avant vaut.
 // Fin (finirMercis, étape 3 du tic, effets datés du lieu) : une merci dont la fin est venue (tic ≥ fin) est levée sans
 // traitement (merciLeve { coeur, org, attaquant }, ligne libérée, compte 0) ; une ligne dont le cœur est mort (rang −1 :
 // tuerCoeur, coeur.js, tient le rang des lignes quand un cœur quitte coeurs[]) ou dont l'organisme n'a plus de cellule
@@ -48,7 +50,11 @@ function ligne(M, q, h, o) {
 }
 function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; }
 // la souche que vise l'objectif rivale du lieu (2 par défaut, comme objectifs.js)
-const soucheVisee = monde => (monde.etat.lieu && monde.etat.lieu.objectif && monde.etat.lieu.objectif.souche) ?? 2;
+export const soucheVisee = monde => (monde.etat.lieu && monde.etat.lieu.objectif && monde.etat.lieu.objectif.souche) ?? 2;
+/** Le siège compte-t-il les pas ? La brèche de l'objectif coupée, ou un objectif en siège « sansBreche » (S1, § 2.9). */
+export function siegeOuvert(monde) { return monde.etatJ2.brecheC === 1 || (monde.etat.lieu !== null && monde.etat.lieu !== undefined && siegeSansBreche(monde.etat.lieu.objectif)); }
+/** L'objectif est-il en siège « sansBreche » ? (donnée `siege` de l'objectif rivale ; absente : « breche ») */
+export function siegeSansBreche(objectif) { return objectif !== null && objectif !== undefined && objectif.siege === 'sansBreche'; }
 /**
  * Décision 86 (a, b) : l'organisme `org` est-il assiégé — aucune de ses cellules sur une cellule de gisement dont une
  * réserve n'est pas vide ? Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées
@@ -94,8 +100,9 @@ export function evaluerMercis(monde, sansK) {
           }
           if (s - cF[j] > R[j]) presse = 1;
         }
-        // décision 86 (a) : le siège — la brèche coupée, le pas compte pour le joueur si la souche visée est assiégée
-        if (presse === 0 && monde.etatJ2.brecheC === 1 && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;
+        // décision 86 (a) : le siège — ouvert (la brèche coupée, ou « sansBreche »), le pas compte pour le joueur si la
+        // souche visée est assiégée
+        if (presse === 0 && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;
         const a = ligne(M, q, h, o);
         if (a >= 0 && M[a].fin >= 0) continue;   // à merci : le contact continue, la merci court jusqu'à sa fin
         if (presse === 0) { if (a >= 0) liberer(M[a]); continue; }
@@ -160,7 +167,7 @@ function devorer(monde, o, org) {
   for (let a = org.n - 1; a >= 0; a--) {
     const i = liste[a], mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
     for (let k = 0; k < K; k++) {
-      const v = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+      const v = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.facteurC[i] * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
       monde.reserve[k][i] += v;
       if (monde.richesse[k][i] < r2) monde.richesse[k][i] = r2;
       cumul.detritus[k] += v; cumul.pertesDelie[k] += delie ? v : 0;

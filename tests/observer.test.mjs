@@ -14,6 +14,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { descriptionEveil, trameEveil, goutte, segment, W, H } from './aides/eveil-trame.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 // ---------------------------------------------------------------- les valeurs attendues, tirées de la description
 
@@ -66,7 +67,8 @@ test('J1-14 : observer rend la forme du § 3.7 (jetons, épingles, flocons, tach
   const o = observer(lire(MONDE), { ...ECRAN, ligne: { cle: 'coeurRepu', texte: 'x' } });
   for (const k of ['tic', 'jetons', 'epingles', 'flocons', 'taches', 'coeur', 'bilan', 'delie', 'objectif', 'structures', 'ligne']) assert.ok(k in o, k);
   assert.equal(o.tic, 719);
-  assert.deepEqual(Object.keys(o.epingles[0]).sort(), ['age', 'cible', 'numero', 'type', 'x', 'y']);
+  // (S1-1e ; forme d'avant : ['age', 'cible', 'numero', 'type', 'x', 'y']) `service`, le trait de l'épingle, null sans la règle du S1
+  assert.deepEqual(Object.keys(o.epingles[0]).sort(), ['age', 'cible', 'numero', 'service', 'type', 'x', 'y']);
   for (const k of ['numero', 'x', 'y', 'reste', 'resteInitial', 'debit', 'tenu', 'distance']) assert.ok(k in o.flocons[0], k);
   for (const k of ['numero', 'cx', 'cy', 'rayon', 'classe', 'distance']) assert.ok(k in o.taches[0], k);
   for (const k of ['x', 'y', 'tresor', 'plafond', 'repu', 'affame', 'cible']) assert.ok(k in o.coeur, k);
@@ -216,7 +218,9 @@ const raison = manquant ? `les parties du lot A ne sont pas encore là (${manqua
 
 test('J1-14 : graine 1 de J1-01 — aux ancrages, les grandeurs de la décision ouverte sont présentes', { skip: raison }, async () => {
   const partie = await import(FICHIERS_A[0]);
-  const lieu = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
+  // (S1 § 0.4 : le journal gelé du dépôt se rejoue sans les données S1 du lieu, un journal neuf de l'arène (J1_JOURNAL) sur le lieu
+  // livré ; ancienne forme : le lieu livré dans les deux cas)
+  const livre = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), lieu = process.env.J1_JOURNAL ? livre : sansS1(livre), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
   const journal = Array.isArray(donnees) ? donnees : donnees.journal;
   const remplacements = new Set(journal.filter(e => e.commande?.type === 'remplacer').map(e => e.tic));
   const p = partie.creerPartie(lieu, { graine: GRAINE_J1, journal }), lecteur = creerLecteur();

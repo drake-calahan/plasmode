@@ -26,6 +26,7 @@ import * as F from '../src/logique/trame-format.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, republierTrame, mondeDe, copierEtat, tailleEtat, restaurerPartie, empreintePartie } from '../src/jeu/partie.js';
 import { rangLieu } from '../src/interface/textes/campagne.js';
 import * as SOL from '../src/logique/sol.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const LIEUX = ['eveil', 'detour', 'contact', 'lampe'];
@@ -71,7 +72,10 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
     },
   });
   assert.deepEqual(T.lieux.map(l => l.nom), LIEUX, 'un lieu par rang, dans l\'ordre de la campagne');
-  const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] };
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 0.4 : la notion priorite s'ouvre à Éveil, mesurée par S1-08) ; forme d'avant : « const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] }; »
+  // refondu au lot S1-1b (décision 151 a : Tenir s'ouvre à Premier contact ; une aide, car trois notions neuves y sont déjà, le
+  // plafond du § 4.1) ; forme d'avant : « contact: [['coupe', 'morsure', 'traiter'], []] »
+  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], ['tenir']], lampe: [['curiosite'], ['garde']] };
   for (const l of T.lieux) {
     assert.deepEqual([l.neuves, l.aides], attendu[l.nom], `table du § 4.1, ${l.nom}`);
     assert.ok(l.neuves.length <= 3, `${l.nom} : ${l.neuves.length} notions neuves`);
@@ -86,7 +90,8 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
       }
       assert.equal(typeof l.necessite[n], 'string', `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(l.necessite[n].length >= 20, `${l.nom}, ${n} : phrase de nécessité`);
-      assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^J[12]-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`);
+      // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 0.4 : la notion priorite s'ouvre à Éveil, mesurée par S1-08) ; forme d'avant : « assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^J[12]-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`); »
+      assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^(J[12]|S1)-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`);
       // la règle ou la métrique du lieu, un chemin dans le JSON du lieu, qui existe et n'est pas vide ; ou (décision 68 b du
       // J3) une règle du code nommée dans REGLES_DU_CODE, qui existe et dont le lieu porte la donnée sur laquelle elle agit
       // (avant la décision 68 b, seul le chemin dans le JSON du lieu était lu)
@@ -231,7 +236,8 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
   // refondé (décision 72 du J3) : avant, [6300, 7200, 7200] ; Premier contact finit à 6 000
   assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [6300, 6000, 7200]);
   assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 900, une: true });
-  assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
+  // refondu au lot S1-1b (sprint S1, § 2.9, décision 151 b : le siège sans brèche) ; forme d'avant : sans `siege`
+  assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
   // refondé (décision 88 c) : avant, { type: 'tenir', gisement: 3 } ; désormais gagné seulement après la première lampe
   // refondé (décision 63 c du J3) : avant, { type: 'tenir', gisement: 3, apres: 4320 } ; le garde-manger F6 à toucher
   assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3, apres: 4320, toucher: 6 });
@@ -483,7 +489,8 @@ test('décision 61 : les colonnes 0 à 5 du champ 29 (Coût, Longueur, Détour, 
   // (le journal enregistré de la graine 1 de J1-01 : sans commande, le corps ne relie pas encore assez de gisements à
   // 1 200 tics pour définir plusieurs mesures ; Dépendance au cœur y reste indéfinie et éprouve l'écriture de −1)
   const journal = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
-  const P = creerPartie(lire('eveil'), { graine: 1, journal }), monde = mondeDe(P);
+  // (S1 § 0.4 : un journal d'avant les données S1 ; ancienne forme : lire('eveil') tel quel)
+  const P = creerPartie(sansS1(lire('eveil')), { graine: 1, journal }), monde = mondeDe(P);
   avancerPartie(P, 1200, { auDela: true });
   republierTrame(P);
   const t = prendreTrame(P), d = F.disposition(monde.L, monde.H), tb = new Float32Array(t.buffer.slice(0), d.parties.tableauBord.decalage, d.parties.tableauBord.nombre);

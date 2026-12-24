@@ -145,7 +145,7 @@ function matiereDe(monde, org, k) {
   let s = 0;
   for (let a = 0; a < org.n; a++) {
     const i = liste[a];
-    s += P.composition[k] * m[i] + monde.mtEcart[k][i] + (cap * m[i] + capV * vol[i]) * phi[i] + monde.provision[k][i] + monde.chantier[k][i];
+    s += P.composition[k] * m[i] + monde.mtEcart[k][i] + (cap * m[i] + capV * vol[i]) * monde.facteurC[i] * phi[i] + monde.provision[k][i] + monde.chantier[k][i];
   }
   const cs = org.etat.coeurs;
   for (let h = 0; h < cs.length; h++) s += cs[h].tresor[k];
@@ -183,7 +183,7 @@ function effectuer(monde, r, contact) {
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     for (let k = 0; k < K; k++) {
-      const dc = PR.composition[k] - PJ.composition[k], dm = (PR.capacite[k] - PJ.capacite[k]) * monde.m[i] + (PR.capaciteVeine[k] - PJ.capaciteVeine[k]) * monde.vol[i];
+      const dc = PR.composition[k] - PJ.composition[k], dm = ((PR.capacite[k] - PJ.capacite[k]) * monde.m[i] + (PR.capaciteVeine[k] - PJ.capaciteVeine[k]) * monde.vol[i]) * monde.facteurC[i];
       if (dc !== 0 || dm !== 0) monde.mtEcart[k][i] += dc * monde.m[i] + dm * monde.phi[k][i];
     }
     proprio[i] = 1; pos[i] = J.n; J.liste[J.n++] = i; J.revele[i] = 1;

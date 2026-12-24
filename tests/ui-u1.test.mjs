@@ -70,7 +70,9 @@ test('U1-1 : l\'échelle e = clamp(1, H/707, 1,4) au vingtième ; 823 × 707 gar
 // Scripté, tests/donnees/j2-<lieu>-g1.json), comme dans hud-j2.test.mjs
 function vueDuLieu(nom, tic, journal = false) {
   const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-  const P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
+  // (S1 § 0.4 : un journal enregistré se rejoue sans les données S1 du lieu ; ancienne forme : le lieu livré dans les deux cas)
+  const livre = lire(`../src/logique/lieux/${nom}.json`);
+  const P = creerPartie(journal ? sansS1(livre) : livre, { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
   avancerPartie(P, tic);
   const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
   rendreTrame(P, T.buffer);
@@ -122,7 +124,7 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // signes au plus pour tenir aussi en 1400 × 966 ; puis « Après un coup, relie-le en 1:30. », « Prélèvement : un coup de
   // scalpel. », sur deux lignes en 1400. Forme de c : condition: 'Après chaque prélèvement, relie-le dans la 1:30.', issue: 'Un prélèvement : le scalpel coupe ton
   // chemin le plus passant. Le compte monte à chaque coupe.')
-  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Coupé : relie-le en 1:30.',
+  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Coupé ? Relie-le en 1:30.',
     etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Prélèvement : une coupe.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
   // son décompte (2:50) n'est plus dans l'objectif.
@@ -137,10 +139,21 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   assert.equal(p1.etape, 'Prélèvements : 1 sur 2'); assert.deepEqual(p1.pastilles, { faites: 1, total: 2 });
   assert.equal(p1.temps, '', 'le décompte du prélèvement quitte l\'objectif (audit D1)');
   const c = pan('contact', 600);
-  assert.equal(c.but, 'Azur : l\'épargner, ou ne lui laisser aucune cellule'); assert.equal(c.condition, ''); assert.equal(c.etape, '');
+  // (lot V1, décision 148 b) les deux voies et leur progression, lues au champ 47 (pression 0 sur 6 sans contact, le reste
+  // des cellules d'Azur). Forme d'avant : « assert.equal(c.but, 'Azur : l\'épargner, ou ne lui laisser aucune cellule');
+  // assert.equal(c.condition, ''); »
+  const vc = vueDuLieu('contact', 600);
+  assert.ok(vc.voies[2] > 0, `reste ${vc.voies[2]}`);
+  // (refondu au lot S1-1b, décision 153 a et c : le moyen de la merci, et les cellules qui restent dont celles que tu vois.
+  // Forme d'avant : « assert.equal(c.but, 'Épargner ou dévorer : mets son cœur à ta merci (pression 0 sur 6)');
+  // assert.equal(c.condition, `ou ne lui laisse aucune cellule (reste ${vc.voies[2]})`); assert.equal(c.etape, ''); »)
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, 'Prive-la de flocons : 6 s de suite (0/6)');
+  assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);
-  assert.equal(l.but, 'Touche le flocon caché, puis tiens le riche après la lampe'); assert.equal(l.temps, 'Temps restant 11:00');
+  // (refondu au lot S1-1d, SPEC S1 § 3.4 : les deux étapes numérotées. Forme d'avant : « 'Touche le flocon caché, puis tiens le
+  // riche après la lampe' » ; puis au lot S1-1f, décision 154 h, la durée ôtée : « '2. Après la lampe, tiens le flocon riche 0:30.' »)
+  assert.equal(l.but, '1. Trouve le flocon caché (la Curiosité aide).'); assert.equal(l.condition, '2. Après la lampe, tiens le flocon riche.'); assert.equal(l.temps, 'Temps restant 11:00');
   const e = pan('eveil', 600), vE = vueDuLieu('eveil', 600);
   assert.equal(e.but, 'Tiens 3 flocons à la fois'); assert.equal(e.condition, 'hors le premier');
   assert.equal(e.etape, `Flocons tenus : ${vE.objectif[1]} sur 3`); assert.deepEqual(e.pastilles, { faites: vE.objectif[1], total: 3 });
@@ -168,7 +181,10 @@ test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier co
   assert.deepEqual({ ...s.panneau.pastilles }, { faites: 1, total: 2 });
   for (const [nom, v] of [['Premier contact', vc], ['La lampe', vl]]) {
     const p = bandeau(v, 0, { j2: true }, s).panneau;
-    assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`);
+    // (refondu au lot S1-1b, décision 153 c : Premier contact écrit à cette place sa seconde voie ; La lampe la laisse vide.
+    // Forme d'avant, pour les deux : « assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`); »)
+    if (v === vc) assert.match(p.etape, /^ou tue toutes ses cellules/, `${nom} : l'étape du Détour est restée`);
+    else assert.equal(p.etape, '', `${nom} : l'étape du Détour est restée`);
     assert.deepEqual({ ...p.pastilles }, { faites: 0, total: 0 }, `${nom} : les pastilles du Détour sont restées`);
   }
   // par modeleHud et le DOM, comme le jeu : une sortie gardée d'une image à l'autre
@@ -179,9 +195,12 @@ test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier co
   const o = role(document.body, 'objectif');
   assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 1 sur 2');
   hud.image(modeleHud({ vue: vc, etat: {}, camera, disposition: d }, sortie));
-  assert.equal(sortie.bandeau.panneau.etape, '', 'Premier contact, la sortie reprise : l\'étape du Détour est restée');
+  // (refondu au lot S1-1b, décision 153 c, comme plus haut ; forme d'avant : « assert.equal(sortie.bandeau.panneau.etape, '',
+  // …) ; assert.ok(!visible(role(o, 'objectif-etape')) || role(o, 'objectif-etape').textContent === '', 'Premier contact :
+  // pas d'étape au panneau'); »)
+  assert.match(sortie.bandeau.panneau.etape, /^ou tue toutes ses cellules/, 'Premier contact, la sortie reprise : l\'étape du Détour est restée');
   assert.deepEqual({ ...sortie.bandeau.panneau.pastilles }, { faites: 0, total: 0 });
-  assert.ok(!visible(role(o, 'objectif-etape')) || role(o, 'objectif-etape').textContent === '', 'Premier contact : pas d\'étape au panneau');
+  assert.match(role(o, 'objectif-etape').textContent, /^ou tue toutes ses cellules/, 'Premier contact : pas d\'étape du Détour au panneau');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).filter(visible).length, 0, 'Premier contact : pas de pastille');
 });
 
@@ -199,7 +218,7 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   // (refondu par le lot U1e, décision 138 c. Forme d'avant : 'Garde-le relié après 2 prélèvements')
   // (lot U1e, vu au banc final-2 ; forme de c : 'Après chaque prélèvement, relie-le dans la 1:30.', puis 'Après un coup,
   // relie-le en 1:30.', sur deux lignes en 1400 × 966)
-  assert.equal(role(o, 'objectif-condition').textContent, 'Coupé : relie-le en 1:30.');
+  assert.equal(role(o, 'objectif-condition').textContent, 'Coupé ? Relie-le en 1:30.');
   assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 0 sur 2');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).length, 2);
   assert.ok(visible(role(o, 'objectif-barre')));
@@ -222,8 +241,14 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   assert.equal(F.OB_GISEMENT, 4); assert.equal(F.OB_ETAPE, 5);
   const d = F.disposition(104, 104), c14 = d.champs[13];
   assert.deepEqual([c14.numero, c14.nom, c14.longueur], [14, 'objectif', 24]);
-  assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 072 + 8 octets');
-  assert.equal(F.tailleTrame(114, 114), 1031120);
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 072 + 8 octets'); »
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861096, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47)'); »
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50)'); »
+  assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49)');
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136); »
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544); »
+  assert.equal(F.tailleTrame(114, 114), 1031768);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');
@@ -429,7 +454,9 @@ test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa 
   // avant le premier pouls : l'attente en tête, pas d'addition
   const d = bandeau(vueDuLieu('detour', 1), 0, { j2: true }).economie;
   assert.equal(d.surplus, 'Premier pouls dans 0:06'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
-  assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 2');
+  // (refondu par S1-1a, décision 151 : le Détour ouvre à 3 jetons, donnée jetonsJoueur. Forme d'avant :
+  //   assert.equal(d.appels, 'Appels libres : 2');)
+  assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 3');
   assert.deepEqual({ ...d.puces }, { repu: false, delie: null });
 });
 
@@ -561,8 +588,10 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   assert.equal(texteLigne(annonce, { scalpel: 1799 }), 'Dans 2:59, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.');
   // (refondu par le lot U1e, décision 138 c : l'épingle dite. Forme d'avant : « Ton cœur est repu. Touche une épingle : sa
   // feuille s'ouvre, et [Poussée] y envoie 40 S. »)
-  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu. Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S.");
-  assert.equal(texteLigne(l('contact.noue.conseil')), "Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls.");
+  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [Poussée] : elle y envoie 40 S.");   // (157 j) avant : « Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S. »
+  // (refondu au lot S1-1b, décision 153 a : le moyen de la merci, puis le geste. Forme d'avant : « Glisse depuis ton corps
+  // jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls. »)
+  assert.equal(texteLigne(l('contact.noue.conseil')), "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton.");
   for (const t of [DEBUT, texteLigne(annonce, { scalpel: 1799 }), texteLigne(l('detour.repu')), texteLigne(l('contact.noue.conseil'))]) {
     const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m));
     assert.doesNotMatch(t, /ronde/, 'pas de mot de mécanique non montré (§ 3.8)');
@@ -606,7 +635,7 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   assert.equal(scene(vueDe({ tic: 600, coeurs: [{ ...coeur, cible: undefined, repu: 1 }] }), { lentille: 0 }, cam).fleche, null);
   // affamé seul : la flèche et son texte, comme avant
   const a = scene(affame, { lentille: 0 }, cam).fleche;
-  assert.match(a.texte, /^Cœur affamé/); assert.ok(!a.repu);
+  assert.match(a.texte, /^Ton cœur → flocon/); assert.ok(!a.repu);
   // au dessin : le trait or à 50 % d'opacité, aucun « Cœur affamé » écrit ; affamé seul, à 100 % avec son texte
   const traits = v => {
     const toile = creerDocument().createElement('canvas');
@@ -624,9 +653,9 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   };
   const r = traits(repu), n = traits(affame);
   assert.ok(r.l.length >= 1 && r.l.every(x => x === 0.5), `le trait de la flèche du cœur repu à 0,5 (${r.l})`);
-  assert.ok(!r.ecrits.some(t => /Cœur affamé/.test(t)), 'aucun « Cœur affamé » écrit');
+  assert.ok(!r.ecrits.some(t => /Cœur affamé|Ton cœur →/.test(t)), 'aucun texte de faim écrit');
   assert.ok(n.l.length >= 1 && n.l.every(x => x === 1), `affamé seul : le trait à 1 (${n.l})`);
-  assert.ok(n.ecrits.some(t => /Cœur affamé/.test(t)), 'affamé seul : « Cœur affamé » écrit');
+  assert.ok(n.ecrits.some(t => /Ton cœur → flocon/.test(t)), 'affamé seul : sa flèche nommée (décision 157 e ; avant : « Cœur affamé → flocon »)');
 });
 
 // (Lot U1b, U1-6, banc) Le banc du Détour (rapport du lot u1b) montre le conseil de l'annonce « Dans 3:00, … » au tic 1 880,
@@ -693,6 +722,7 @@ test('U1-6 : sous u1, la ligne du carnet se tait quand une feuille ou une questi
 // place à côté du carnet). Mutations qui doivent faire échouer l'essai : la légende montrée sans lentille ; jamais repliée ;
 // repliée dès l'allumage ; le repli gardé à un nouvel allumage ; le toucher sans effet ; la place sur le carnet en 823.
 import * as HUD from '../src/interface/hud.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 const rouvrirLegende = m => HUD.rouvrirLegende(m);
 
 test('U1-8 : les textes de la légende (Flux, Solidité) passent le relevé du lexique', () => {

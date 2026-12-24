@@ -39,8 +39,10 @@ const MUTATIONS = [
     'i = (k => (k >= 0 ? k : Math.floor(w.y) * vue.W + Math.floor(w.x)))(celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis));', ['tests/gestes-acte2.test.mjs']],
   // (C3 : survivait au premier passage, l'essai ne regardait que l'attente annulée ; le geste ordinaire qui suit ferme la
   // feuille sans poser d'Appel. L'essai garde maintenant la feuille du cœur ouverte, Choix du § 3.3)
-  ['C3', 'le glisser pendant l\'attente passe au geste ordinaire (la feuille du cœur fermée)', 'src/interface/controle.js',
-    'if (attenteCible()) { feuille = sansCible(feuille); consomme = true; return true; }', 'if (attenteCible()) { feuille = sansCible(feuille); }', ['tests/gestes-acte2.test.mjs']],
+  // (décision 155 b : le glisser pose l'Appel, tout fermé ; forme d'avant : « if (attenteCible()) { feuille = sansCible(feuille);
+  // consomme = true; return true; } », le glisser annulait l'attente et se perdait)
+  ['C3', 'le glisser pendant l\'attente est perdu (la feuille du cœur fermée)', 'src/interface/controle.js',
+    'consomme = false; if (ouvert()) fermerTout();', 'consomme = ouvert(); if (ouvert()) fermerTout();', ['tests/gestes-acte2.test.mjs']],
   ['H1', 'aperçu du cœur : coût lu en S (sans /1000)', 'src/interface/textes/acte2.js',
     'coût ${entier(apercu.cout / 1000)} S', 'coût ${entier(apercu.cout)} S', ['tests/feuilles-acte2.test.mjs']],
   ['H2', 'fiche de la sortie : seuil ignoré', 'src/interface/textes/acte2.js',

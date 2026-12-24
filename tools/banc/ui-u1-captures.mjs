@@ -1,9 +1,9 @@
 // Passe d'interface U1 (décisions 125 et 126 du J3) : les captures de l'écran de l'acte I (eveil, detour, contact,
 // lampe), vues dans Chromium sans tête (tools/conteneur.mjs), hors de toute mesure de coût. Versé au dépôt par U1a depuis
 // la copie de l'audit (travail/ui-u1/ui-u1-captures.mjs), avec le relevé du DOM des seuils de 125 (e) et 127 (a).
-// Inspiré de tools/banc/dedale-l25.mjs : le bloc de la séance du lieu (creerSeance({ lieux, lieu, graine: 2, titre: true
-// }).bloc()) est posé dans sessionStorage avec l'entrée « titre » et le rang joué seul, puis la page se recharge sur la
-// carte de titre ; le Scripté joue (&automate=scripte) et le temps avance par window.__v2.avancer.
+// Inspiré de tools/banc/dedale-l25.mjs : le bloc de la séance du lieu (seanceBanc de tools/banc/seance-banc.mjs, à la
+// graine de la requête, &graine=N, 1 par défaut — lot I5-carmin-b, 145 h) est posé dans sessionStorage avec l'entrée
+// « titre » et le rang joué seul, puis la page se recharge sur la carte de titre ; le Scripté joue (&automate=scripte) et le temps avance par window.__v2.avancer.
 //   LIEU=detour SORTIE=docs/v2/j3/ui-u1/captures/avant node tools/conteneur.mjs tools/banc/ui-u1-captures.mjs \
 //     --largeur 823 --hauteur 707 --attente 3000 \
 //     --requete "mute&touch&banc&campagne=1&lieu=detour&graine=2&automate=scripte&vitesse=0&dpr=0.5"
@@ -18,7 +18,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { creerSeance } from '../../src/jeu/page.js';
+import { seanceBanc } from './seance-banc.mjs';
 import { LIEUX_ACTE_I } from '../../src/jeu/campagne.js';
 
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -102,7 +102,7 @@ export const TEXTES = `(() => {
 export function debordeBouton(texte, bouton) {
   return texte.left < bouton.left - 1 || texte.right > bouton.right + 1;
 }
-export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page', 'carte', 'loupe-lecture', 'loupe']);
+export const ROLES_PLACES = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'bulle', 'addition', 'alterne', 'tresor', 'carnet', 'lentille', 'pouls', 'lame', 'temps', 'plus', 'moins', 'feuille', 'panneau-pouls', 'carnet-page', 'carte', 'loupe-lecture', 'loupe', 'refus', 'stock-portrait']);
 export const CARTES_PLEINES = Object.freeze(['titre', 'fin', 'titre-j2', 'fin-j2', 'fin-acte', 'aide-gestes', 'page-carnet']);
 export const RELEVE = `(() => {
   ${debordeBouton.toString()}
@@ -194,8 +194,10 @@ export default async (a) => {
   const lireLieu = nom => JSON.parse(readFileSync(path.join(racine, 'src', 'logique', 'lieux', `${nom}.json`), 'utf8'));
   const lieux = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lireLieu(n)]));
   const FIN = lieux[LIEU].fin;
-  const bloc = Buffer.from(creerSeance({ lieux, lieu: LIEU, graine: 2, titre: true }).bloc()).toString('base64');
-  await a.eval(`(() => { sessionStorage.setItem('plasmode.v2.bloc', ${JSON.stringify(bloc)}); sessionStorage.setItem('plasmode.v2.entree', 'titre'); sessionStorage.setItem('plasmode.v2.seul', '${LIEUX_ACTE_I.indexOf(LIEU)}'); location.reload(); return true; })()`);
+  // (lot I5-carmin-b, 145 h, D4 d'I5-carmin) la graine de la requête (forme d'avant : graine 2, et le rang dans « seul »)
+  const seance = seanceBanc({ requete: await lire('location.search'), lieux, lieu: LIEU });
+  rapport.graine = seance.graine;
+  await a.eval(seance.script);
   await attendre(6000);
   for (let k = 0; k < 40 && (await etat()).carte !== 'titre'; k++) await attendre(250);
   if (!PC) {

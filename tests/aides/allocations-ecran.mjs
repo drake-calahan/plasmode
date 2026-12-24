@@ -31,6 +31,7 @@ import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/in
 import { disposition, modeleHud, creerHud, creerEmergences } from '../../src/interface/hud.js';
 import { etiquettesScene } from '../../src/interface/lentilles.js';
 import { creerDocument } from './dom.mjs';
+import { sansS1 } from '../../tools/moteurs/lieux-s1.js';
 
 const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name === 'new_space');
 const jeunes = () => v8.getHeapSpaceStatistics()[ESPACE_JEUNE].space_used_size;
@@ -42,7 +43,7 @@ if (!['centre', 'flocon'].includes(SUR)) throw new Error(`--sur inconnu : ${SUR}
 if (!['', 'lecture', 'question', 'feuille'].includes(PANNEAU)) throw new Error(`panneau inconnu : ${PANNEAU}`);
 
 // ---------------------------------------------------------------- les trames
-const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+const lieu = sansS1(JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8')));   // (journal d'avant S1)
 const journal = JSON.parse(readFileSync(new URL('../donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
 const P = creerPartie(lieu, { graine: 1, journal });
 avancerPartie(P, DEBUT, { auDela: true });

@@ -32,12 +32,13 @@ import * as COEUR from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { populationColonie } from '../src/logique/retenue.js';
 import * as F from '../src/logique/trame-format.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 
 // la maille d'Éveil à l'acte II, une colonie de P (gisement 5 du lieu, monde 6) en (30, 52) ; l'objectif donné
 function lieu(objectif, fin = 9010) {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiObjectif'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.fin = fin;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.notions = ['appel', 'cran', 'poussee', 'coupe', 'retenue'];
@@ -149,7 +150,7 @@ test('J3-62 (3, 4) : le cœur de départ survit au passage d\'un relais en coeur
 // ne barre le chemin) ; un chemin introuvable n'est jamais une victoire. Le lieu : la maille d'Éveil à l'acte II, une
 // salle (x 46 à 58, y 46 à 58), un couloir d'une case (y = 52, x 59 à 95), le reste en roche ; le cœur en (52, 52).
 function couloirSortie(objectif) {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiSortie'; d.rang = 8; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.fin = 9010;
   d.notions = ['appel', 'cran', 'poussee', 'coupe']; d.observateur = null;
   d.murs.rectangles = [{ x0: 0, y0: 0, x1: 103, y1: 45 }, { x0: 0, y0: 59, x1: 103, y1: 103 }, { x0: 0, y0: 46, x1: 45, y1: 58 },

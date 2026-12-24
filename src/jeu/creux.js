@@ -28,8 +28,13 @@ export const SIGNATURE_CREUX = 0x45534c50;   // « PLSE »
 // l'organisme qui a pris). La forme de l'état simple ne change pas (il s'écrit valeur par valeur) : la version dit
 // seulement qu'un état de version 1 à 4 porte un seul nombre, que restaurer remet à l'indice du joueur (corps.js).
 
-export const VERSION_CREUX = 5;
-const VERSIONS_LUES = [1, 2, 3, 4, 5];
+//
+// Version 6 (sprint S1, docs/v2/s1/SPEC.md § 2 ; lot S1-1a) : les champs d'organisme du service des épingles (déclarés s1 :
+// epingleDabord, tenuesEpingles, sansProgres… corps.js) prennent leur place parmi les tableaux déclarés, qui sont rangés
+// sans leur nom. Un état de version 1 à 5 se relit : il ne les a pas, et restaurer les met à leur valeur de chargement.
+
+export const VERSION_CREUX = 6;
+const VERSIONS_LUES = [1, 2, 3, 4, 5, 6];
 /** Place réservée à l'état simple (octets). */
 export const ETAT_SIMPLE_MAX = 1 << 20;
 const NOM_MAX = 32, ENTETE = 16 + 2 * NOM_MAX + 16;
@@ -52,7 +57,7 @@ function tableauxDe(monde, version = VERSION_CREUX) {
   }
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id];
-    for (const c of monde.champsOrganisme) if (!((c.j2 && version < 2) || (c.j3 && version < 4))) l.push({ nom: c.nom, k: -1, org: id, defaut: c.defaut, t: org[c.nom] });
+    for (const c of monde.champsOrganisme) if (!((c.j2 && version < 2) || (c.j3 && version < 4) || (c.s1 && version < 6))) l.push({ nom: c.nom, k: -1, org: id, defaut: c.defaut, t: org[c.nom] });
   }
   // le travail gardé (version 3), org −1
   if (version >= 3) for (const nom of monde.gardes) {

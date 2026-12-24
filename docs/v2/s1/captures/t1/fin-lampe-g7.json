@@ -1,0 +1,55 @@
+{
+ "scene": "fin",
+ "lieu": "lampe",
+ "graine": 7,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "fin-lampe-g7-01-carte-de-fin.png",
+   "quoi": "la carte de fin",
+   "tic": 4530,
+   "texte": "+ 3 S par pouls Revenu + 22 · Entretien − 16 Pertes − 3 · Échanges ± 0 Trésor 0 / 15 S Appels libres : 1 OBJECTIF ✓ 1. Flocon caché trouvé. 2. Après la lampe, tiens le flocon riche. Temps restant 4:27 ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Elle a trouvé le garde-manger, puis tenu le grain riche. MENACE Lampe dans 1:26 Elle brûlera le flocon marqué. ♥ Pouls ⟋ Lame Fin de l'acte I Azur jamais rencontrée La lampe : tu as touché le flocon caché, puis tenu le riche après la lampe. Réseau 0 % · Prédation 0 % · Alliance 0 % · Exploration 60 % · Sobriété 40 % · Apprentissage 0 % En attente : Plasticité · Maillée · son prix : 80 S au trésor de Carmin Les veines ne s'épaississent qu'à fort débit, et sans à-coup : plus de chemins moyens, moins de troncs. Rejouer",
+   "menace": "MENACE Lampe dans 1:26 Elle brûlera le flocon marqué.",
+   "epingles": [
+    {
+     "numero": 8,
+     "x": 57,
+     "y": 88,
+     "type": "etendue",
+     "age": 30,
+     "cible": {
+      "genre": "sol",
+      "distance": 1.4
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    },
+    {
+     "numero": 9,
+     "x": 56,
+     "y": 79,
+     "type": "gisement",
+     "age": 30,
+     "cible": {
+      "genre": "flocon",
+      "numero": 3,
+      "reste": 1399.8121337890625,
+      "distance": 0
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 1,
+   "feuille": null,
+   "carte": "acte"
+  }
+ ],
+ "erreurs": []
+}

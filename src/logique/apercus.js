@@ -6,6 +6,8 @@
 // - Cran c' : entretien des veines prévu = E_v·L(c')/L(c), L(1) = 293, L(2) = 387, L(4) = 554.
 // - Curiosité c' : entretien du tissu prévu = E_t·fu(c')/fu(c) + (X(c') − X(c))·cX·e, fu = 1, 1, 1,15 ; X : les blocs du
 //   cran (aucun à 0, 16 × 16 à 1, 12 × 12 à 2 ; blocDe de pointes.js) qui contiennent une cellule de front de l'organisme.
+//   Dans un lieu où le corps ne pousse seul que là où sa Curiosité le laisse aller (`pousseChoisie`, décision 154 a et c),
+//   le front dépend du cran : chaque cran se compte avec sa propre portée (blocsPortee), pas avec celle du cran en cours.
 // - Garde φC' (0,45, 0,6, 0,8) : prélèvement du cœur prévu par pouls, la formule du puits du cœur évaluée avec φC'.
 //
 // Lecture de ce lot (Choix, au directeur : rapport du lot 0b, § 12) :
@@ -24,7 +26,7 @@
 import { champOrganisme, apresRestauration, apresCopie } from './monde.js';
 import { notionOuverte } from './commandes.js';
 import { plafondCoeur } from './coeur.js';
-import { blocAxe, nombreBlocsAxe } from './pointes.js';
+import { blocAxe, choisitSaPousse, nombreBlocsAxe } from './pointes.js';
 import {
   TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_LARGEUR,
 } from './trame-format.js';
@@ -137,6 +139,30 @@ function blocsFront(monde, org, taille) {
   return X;
 }
 
+// (décision 154 c) les nouveaux blocs de `taille` des cellules a à b − 1 qui seraient de front à la portée `portee` : la
+// direction retenue à leur dernière note (bdir ; 8, aucune) mène à une cellule encore libre, et cette cellule est attirée
+// par un ordre, est un flocon, ou, à la portée 1, sent un flocon (la même permission que pointes.js) ; à 2, partout
+function blocsPortee(vus, g, front, rendue, bdir, proprio, voisin, gisement, odeur, attrait, portee, liste, a, b, L, H, taille, nbx) {
+  let X = 0;
+  for (let k = a; k < b; k++) {
+    const i = liste[k], d = bdir[i]; if ((front[i] === 2) | (rendue[i] !== 0) | (d > 7)) continue;
+    const j = i + voisin[d]; if (proprio[j] !== 0) continue;
+    if (((attrait[j] > 0) | (gisement[j] !== 0) | (portee === 2) | ((portee === 1) & (odeur[j] > 0))) === 0) continue;
+    const x = i % L, y = (i - x) / L, bl = blocAxe(y, H, taille) * nbx + blocAxe(x, L, taille);
+    if (vus[bl] !== g) { vus[bl] = g; X++; }
+  }
+  return X;
+}
+// les blocs du cran de Curiosité `portee`, compté avec sa portée
+function blocsCran(monde, org, taille, portee) {
+  const T = monde.travail, vus = T.apercusBlocs, gen = T.apercusGeneration, n = org.n, L = monde.L, H = monde.H, nbx = nombreBlocsAxe(L, taille);
+  if (gen[0] >= 0x3fffffff) { vus.fill(0); gen[0] = 0; }
+  const g = gen[0] + 1; gen[0] = g;
+  let X = 0;
+  for (let a = 0; a < n; a += BLOC) X += blocsPortee(vus, g, monde.front, monde.rendue, monde.bdir, monde.proprio, monde.voisin, monde.gisement, monde.odeur, org.attrait, portee, org.liste, a, a + BLOC < n ? a + BLOC : n, L, H, taille, nbx);
+  return X;
+}
+
 /** Étape 15, fin de pouls : les aperçus des réglages de l'organisme o dans `sortie` (Float32Array(24), colonnes TB_ de
  * trame-format.js) ; rien pour un autre organisme que le joueur (1), ni quand aucun réglage n'est ouvert. */
 export function calculerApercus(monde, o, sortie) {
@@ -148,7 +174,8 @@ export function calculerApercus(monde, o, sortie) {
   const sommes = T.apercusSommes, puitsG = T.apercusPuits;
   sommes.fill(0); puitsG.fill(0);
   for (let a = 0; a < n; a += BLOC) sommesBloc(sommes, phi, monde.vol, monde.m, liste, a, a + BLOC < n ? a + BLOC : n, P.demiSaturation, P.entretien, P.entretienVeine);
-  const X1 = blocsFront(monde, org, 16), X2 = blocsFront(monde, org, 12);
+  const choisie = choisitSaPousse(monde, org);
+  const X1 = choisie ? blocsCran(monde, org, 16, 1) : blocsFront(monde, org, 16), X2 = choisie ? blocsCran(monde, org, 12, 2) : blocsFront(monde, org, 12);
   const coeurs = E.coeurs;
   for (let h = 0; h < coeurs.length; h++) {
     const H = coeurs[h], c = H.cellule;
@@ -165,6 +192,8 @@ function prechaufferApercus() {
   chauffee = true;
   const N = 400, L = 20, phi = new Float64Array(N), vol = new Float64Array(N), m = new Float64Array(N), front = new Uint8Array(N);
   const liste = new Int32Array(N), vus = new Int32Array(N + 1), A = new Float64Array(AP_TAILLE), sortie = new Float32Array(TB_LARGEUR);
+  const zeros = new Uint8Array(N), dirs = new Uint8Array(N), vus0 = new Int32Array(N), pas = new Int32Array(8);
+  for (let i = 0; i < N; i++) dirs[i] = i % 9;
   const acc = new Float64Array(3), duree = new Float64Array([6]);
   for (let i = 0; i < N; i++) { liste[i] = i; phi[i] = (i % 7) * 0.2 - 0.1; vol[i] = i % 3; m[i] = 1 + (i % 5) * 0.1; front[i] = i % 4 === 0 ? 1 : 0; }
   const entiers = [[1], [0], [0], [8], [0]], virgules = [[0.2], [0.001], [0.01], [0.5], [0.25]];
@@ -173,6 +202,7 @@ function prechaufferApercus() {
     acc[0] = 0; acc[1] = 0; acc[2] = 0;
     sommesBloc(acc, phi, vol, m, liste, 0, BLOC, Kh, u0, u1);
     blocsBloc(vus, t + 1, front, liste, 0, BLOC, L, L, (t & 1) === 0 ? 16 : 12, 2);
+    blocsPortee(vus, t + 5000, front, zeros, dirs, vus0, pas, zeros, phi, vol, t % 3, liste, 0, BLOC, L, L, (t & 1) === 0 ? 16 : 12, 2);
     puitsCoeur(acc, phi, t % N, t % 3 === 0 ? [1] : [0], t % 5 === 0 ? [1e9] : [0.5], t % 2 === 0 ? 100 : 12.5, pre, duree);
     cum[0] += 0.5;
     A[A_FAIT] = t % 9 === 0 ? 0 : 1;

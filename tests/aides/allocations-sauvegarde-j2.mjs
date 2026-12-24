@@ -9,6 +9,7 @@ import v8 from 'node:v8';
 import { readFileSync } from 'node:fs';
 import { PerformanceObserver } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, copierEtat, tailleEtat } from '../../src/jeu/partie.js';
+import { sansS1 } from '../../tools/moteurs/lieux-s1.js';
 
 const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name === 'new_space');
 const jeunes = () => v8.getHeapSpaceStatistics()[ESPACE_JEUNE].space_used_size;
@@ -16,7 +17,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 const puits = new Float64Array(1);
 
 const nom = process.argv[2] ?? 'detour', appels = Number(process.argv[3] ?? 200);
-const lieu = JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
+const lieu = sansS1(JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8')));   // (journaux d'avant S1)
 const fichier = nom === 'eveil' ? '../donnees/j1-01-g1.json' : `../donnees/j2-${nom}-g1.json`;
 const journal = JSON.parse(readFileSync(new URL(fichier, import.meta.url), 'utf8')).journal;
 

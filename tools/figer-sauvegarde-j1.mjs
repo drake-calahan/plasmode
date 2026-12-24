@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join, resolve } from 'node:path';
+import { sansS1 } from './moteurs/lieux-s1.js';
 
 const [racine, fichierJournal, sortie] = process.argv.slice(2);
 if (!racine || !fichierJournal || !sortie) {
@@ -18,7 +19,7 @@ if (!racine || !fichierJournal || !sortie) {
 const R = resolve(racine), TIC = 600;
 const { creerPartie, avancerPartie, copierEtat, tailleEtat, empreintePartie } = await import(pathToFileURL(join(R, 'src/jeu/partie.js')).href);
 const { encoder } = await import(pathToFileURL(join(R, 'src/jeu/sauvegarde.js')).href);
-const lieu = JSON.parse(readFileSync(join(R, 'src/logique/lieux/eveil.json'), 'utf8'));
+const lieu = sansS1(JSON.parse(readFileSync(join(R, 'src/logique/lieux/eveil.json'), 'utf8')));   // (figée avant le sprint S1)
 const journal = JSON.parse(readFileSync(fichierJournal, 'utf8')).journal;
 const P = creerPartie(lieu, { graine: 1, journal });
 avancerPartie(P, TIC, { auDela: true });

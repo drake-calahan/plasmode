@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { wilson, regleD13, agreger, ordreChronique, repuAvantVictoire, repuRequis, CHRONIQUE, jugerChronique, victoireChronique } from '../tools/arene.mjs';
 import { creerPartie, avancerPartie, empreintePartie, etatPartie } from '../src/jeu/partie.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
 const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
@@ -102,7 +103,8 @@ test('arène : le journal enregistré de la graine 1 de J1-01 se rejoue à l\'id
   const d = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8'));
   assert.equal(d.critere, 1); assert.equal(d.graine, 1); assert.equal(d.lieu, 'eveil'); assert.equal(d.automate, 'eveil');
   assert.ok(d.journal.length > 0 && d.journal.every(e => Number.isInteger(e.tic) && e.commande && typeof e.commande.type === 'string'));
-  const P = creerPartie(eveil(), { graine: 1, journal: d.journal });
+  // (S1 § 0.4 : le journal a été enregistré avant les données S1 du lieu ; ancienne forme : creerPartie(eveil(), …))
+  const P = creerPartie(sansS1(eveil()), { graine: 1, journal: d.journal });
   for (let t = 0; t < d.duree; t++) {
     avancerPartie(P, 1, { auDela: true });
     if (t % 600 === 599) assert.equal(empreintePartie(P), d.empreintes[(t + 1) / 600 - 1], `minute ${(t + 1) / 600}`);

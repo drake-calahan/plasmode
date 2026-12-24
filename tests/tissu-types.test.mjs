@@ -314,7 +314,9 @@ test('J3-18, décision 70 (e) du J3 : l\'état creux de version 4 (copierEtat pu
   // (décision 101 e du J3, lot R5 : l'état creux passe en version 5 pour la prise par paire ; typeTissu et mtEcart y
   // restent, entrés en version 4. Forme d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 4, 'version 4'); »
   // ; le titre de l'essai, qui nomme la version 4, est gardé)
-  assert.equal(new DataView(tampon).getUint32(4, true), 5, 'version 5 (typeTissu et mtEcart depuis la version 4)');
+  // (lot S1-1a du sprint S1 : version 6, pour les champs du service des épingles. Forme d'avant : « assert.equal(new
+  // DataView(tampon).getUint32(4, true), 5, 'version 5 (typeTissu et mtEcart depuis la version 4)'); »)
+  assert.equal(new DataView(tampon).getUint32(4, true), 6, 'version 6 (typeTissu et mtEcart depuis la version 4)');
   const R = restaurerPartie(lieu, tampon.slice(0, nOct)), r = mondeDe(R);
   assert.deepEqual(cs.map(i => r.typeTissu[i]), [ORGANE, 3, 6]);
   assert.deepEqual(cs.map(i => r.mtEcart[0][i]), [0.125, 0.25, 0.375]);

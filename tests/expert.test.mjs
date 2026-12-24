@@ -26,6 +26,7 @@ import { jouerScripte } from '../tools/automates/scriptes.mjs';
 import { apercuRendre } from '../src/logique/rendre.js';
 import { E_TB, M } from '../src/logique/structures/etat.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const TOUTES = ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite'];
@@ -521,7 +522,10 @@ test('inerte : aucune commande (jouer rend null, journal vide, aucun refus) ; il
  */
 function rendreAuxTics(lieu, graine, tics) {
   const vus = new Map();
+  // (refondu au lot S1-1a du sprint S1, § 0.4 : les structures et les tics de ces cas ont été relevés avant les données S1 du
+  // Détour, la partie se joue donc sans elles ; ancienne forme : le lieu livré)
   jouerScripte(lieu, {
+    source: sansS1(JSON.parse(readFileSync(new URL(`../src/logique/lieux/${lieu}.json`, import.meta.url), 'utf8'))),
     graine, duree: Math.max(...tics) + 1,
     suivre(P) {
       const m = mondeDe(P); if (!tics.includes(m.tic) || vus.has(m.tic)) return;

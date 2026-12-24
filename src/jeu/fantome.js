@@ -13,7 +13,7 @@
 // l'Humeur ; ecrireFantome les publie (champs 22 et 31) ; annulerFantome laisse la partie telle quelle.
 
 import { A_LA_DEMANDE, soumettre, ouverte } from '../logique/monde.js';
-import { COMMANDES } from '../logique/commandes.js';
+import { COMMANDES, RAISONS } from '../logique/commandes.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
@@ -495,6 +495,10 @@ export function ecrireFantome(P, F) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[7] = F.refus;
+  } else if (F.refus !== 0 && !(F.code === COMMANDES.couper && F.refus === RAISONS['cœur'])) {
+    // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
+    // ne le chiffre pas, il le dit (controle.js). La coupe arrêtée au cœur (commandes.js, couper) a bien lieu : elle garde le sien.
+    a[0] = F.code; a[1] = F.cible; a[7] = F.refus;
   }
   if (!F.fini) {
     let n0 = 0, n1 = 0;

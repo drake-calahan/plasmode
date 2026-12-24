@@ -25,7 +25,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { verifierLieux, compterRefus, COMMANDES_ACTE2, libelleCommande, commandesAbsentes, partieEcranActe2 } from '../tools/verifier-ecran.mjs';
+import { verifierLieux, compterRefus, COMMANDES_ACTE2, libelleCommande, commandesAbsentes, partieEcranActe2, verifierFenetre } from '../tools/verifier-ecran.mjs';
+import { instantsFenetre } from '../tools/banc/fenetre-s1.mjs';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
@@ -193,4 +194,63 @@ test('J3-100 (118 a) : `npm run verifier-ecran` rend 0 au Dédale (graine 1, dur
   assert.match(r.stdout, /^dedale \(graine 1, politique écran du lieu\) : gagnée au tic \d+/m);
   assert.match(r.stdout, /ouvertes et non portées par le Scripté de leur lieu \(jugées en Z1\) : retenue, vouer, fermer, ouvrir, troc, accepter, tribut, pacte, fusionner, ambition/);
   assert.match(r.stdout, /tous les seuils tiennent/);
+});
+
+// Lot L3, tâche 4 (J3-100 pour Carmin, avant sa livraison) : POLITIQUES_ECRAN_ACTE2 porte la politique écran de Carmin.
+// Carmin n'est pas livré (lot-l3-3.md : J3-64 0/10, J3-70 0/19) : `npm run verifier-ecran` le dit « pas encore livré » et
+// ne le joue pas. Posé livré (comme la sonde tools/sondes/carmin-ecran-l34.mjs), sa partie de la graine 1, 650 tics, est
+// jouée par gestes : la Retenue (décidée au tic 599, mesuré au lot) est soumise par controle.js et jouée par gestes,
+// aucune commande n'est directe, aucun refus « notion fermée » ; ce que le Scripté porte de COMMANDES_ACTE2 : la Retenue et
+// le vœu. Le Remplacer décidé avec un jeton libre n'a pas de geste (lot-l3-4.md, au directeur) : ce seuil n'est pas jugé
+// ici. Mutations : la politique de Carmin ôtée de POLITIQUES_ECRAN_ACTE2 ; le geste de la Retenue ôté de jouerJ2.
+test('J3-100 (L3-4) : la politique écran de Carmin — non livré, il n\'est pas joué ; posé livré, la Retenue est soumise par gestes, sans commande directe ni refus « notion fermée »', async () => {
+  const V = await import('../tools/verifier-ecran.mjs');
+  assert.equal(typeof V.POLITIQUES_ECRAN_ACTE2.carmin, 'function', 'POLITIQUES_ECRAN_ACTE2.carmin');
+  const { lieuLivre } = await import('../tools/arene-acte2.mjs');
+  assert.equal(lieuLivre('carmin'), false, 'Carmin n\'est pas livré (lot-l3-3.md)');
+  const nonLivre = verifierLieux({ lieux: ['carmin'], charger: () => { throw new Error('Carmin non livré : pas de partie'); }, duree: 5, substitut: null });
+  assert.deepEqual(nonLivre.parties, []);
+  assert.deepEqual(nonLivre.lignes, [{ lieu: 'carmin', livre: false, lot: 'L3' }]);
+  // (lot I5-carmin-b, décision 145 h : [Remplacer] sur la feuille de l'épingle, voie P2) forme d'avant : « duree: 650 ».
+  // Le Remplacer décidé est joué par gestes au lieu d'être manqué ; la partie diffère dès là et la première Retenue vient
+  // à la décision du tic 659 (sous 650 tics : regler 1, appeler 3, remplacer 2, pas de retenue ; 700 tics : retenue 1)
+  const r = verifierLieux({ lieux: ['carmin'], livre: () => true, duree: 700, substitut: null });
+  assert.equal(r.parties.length, 1);
+  const p = r.parties[0];
+  assert.equal(p.nom, 'carmin');
+  assert.deepEqual(p.portees, ['retenue', 'vouer'], 'de COMMANDES_ACTE2, le Scripté de Carmin porte la Retenue et le vœu');
+  assert.ok((p.soumises.retenue ?? 0) >= 1, `retenue soumise : ${JSON.stringify(p.soumises)}`);
+  assert.equal(p.soumises.retenue, p.jouees.retenue, 'chaque Retenue soumise est jouée par gestes');
+  assert.equal(p.commandes.retenue, p.soumises.retenue);
+  assert.equal(p.directes, 0, 'aucune commande directe');
+  assert.equal(p.refus.notion, 0, 'aucun refus « notion fermée »');
+  assert.equal(p.soumises.regler, p.jouees.regler, 'le réglage de la Garde, par le bouton Pouls');
+  assert.equal(typeof p.manquesTypes, 'object', 'les décisions manquées, par type');
+});
+
+// (Sprint S1, lot S1-1d, critère S1-05) `--fenetre` : le banc tools/banc/fenetre-s1.mjs joué aux six lieux ; `verifierFenetre`
+// reçoit le joueur du banc (`relever(lieu)` rend ses relevés), et l'essai lui en donne de faux. Le navigateur n'est pas ouvert ici.
+const bon = (lieu, instant, taille) => ({ lieu, instant, taille, tic: 1, boutons: 7, hors: [], chevauchements: [], coupes: [] });
+// refondu (contre-s1-1d.md, D1 : le banc n'ouvrait jamais le panneau Pouls) : ses instants sont ceux du lieu (instantsFenetre), le
+// panneau Pouls compris où [Pouls] existe ; et un texte hors de son bouton est un manquement. Forme de d815be3 :
+// « ['debut', 'milieu', 'feuille'].flatMap(…) », 54 relevés, « carmin : 8 relevés, 9 attendus »
+// refondu (corrections de S1-1f, m6 : compté en tics, le banc ne montrait plus jamais une bulle sur le panneau Pouls ouvert) : là où [Pouls]
+// existe, une bulle au moins est relevée à sa venue, sur ce panneau (« bulle <id> »), en plus des instants fixes. Forme de 3015e19 :
+// « neuf = lieu => instantsFenetre(lieu).flatMap(…) », 99 relevés, un seul manquement de compte à carmin
+const TROIS = ['1400 × 966', '823 × 707', '369 × 905'], fixes = lieu => instantsFenetre(lieu).flatMap(i => TROIS.map(t => bon(lieu, i, t)));
+const neuf = lieu => [...fixes(lieu), ...(lieu === 'eveil' ? [] : TROIS.map(t => bon(lieu, 'bulle repu', t)))];
+test('S1-05 : verifierFenetre joue les six lieux, trois tailles et leurs instants, le panneau Pouls ouvert compris ; un bouton hors de la fenêtre, un texte hors de son bouton, un chevauchement ou un relevé absent est un manquement', async () => {
+  assert.deepEqual(instantsFenetre('eveil'), ['debut', 'milieu', 'feuille']);
+  for (const l of ['detour', 'contact', 'lampe', 'carmin', 'dedale']) assert.deepEqual(instantsFenetre(l), ['debut', 'milieu', 'feuille', 'pouls', 'pouls-choix', 'pouls-refus'], l);
+  const joues = [];
+  const r = await verifierFenetre({ relever: async lieu => { joues.push(lieu); return neuf(lieu); } });
+  assert.deepEqual(joues, ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale']);
+  assert.deepEqual([r.releves, r.boutons, r.manquements], [99 + 15, (99 + 15) * 7, []]);
+  const sans = await verifierFenetre({ lieux: ['eveil', 'lampe'], relever: async lieu => fixes(lieu) });
+  assert.deepEqual(sans.manquements, ['lampe : aucune bulle relevée sur le panneau Pouls ouvert']);
+  const faux = await verifierFenetre({ lieux: ['carmin'], relever: async lieu => {
+    const l = neuf(lieu); l[0].hors = [{ nom: 'P − 1', x: 1396, y: 10, l: 48, h: 48 }]; l[1].chevauchements = [['economie', 'carnet', 112, 46]]; l[2].debords = [{ nom: 'cran curiosite 1', y: 440, h: 77, texte: { haut: 435, bas: 522 } }]; return l.slice(0, 8); } });
+  assert.deepEqual(faux.manquements, ['carmin, debut, 1400 × 966 : bouton hors de la fenêtre, « P − 1 » (x 1396 à 1444)',
+    'carmin, debut, 823 × 707 : economie / carnet : 112 × 46', 'carmin, debut, 369 × 905 : texte hors de son bouton, « cran curiosite 1 » (y 435 à 522 pour 440 à 517)',
+    'carmin : 8 relevés, 18 attendus', 'carmin : aucune bulle relevée sur le panneau Pouls ouvert']);
 });

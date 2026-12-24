@@ -5,9 +5,10 @@
 // scène la plus proche où une rivale emploie une notion que l'arène ferme. Rend des données de lieu neuves.
 import { readFileSync } from 'node:fs';
 import { JETONS_ACTE_II } from '../../src/logique/intention.js';
+import { sansS1 } from '../../tools/moteurs/lieux-s1.js';
 
 export function lieuRivale({ notion = 'deplacerCoeur', fin = 1800 } = {}) {
-  const d = JSON.parse(readFileSync(new URL('../../src/logique/lieux/contact.json', import.meta.url), 'utf8'));
+  const d = sansS1(JSON.parse(readFileSync(new URL('../../src/logique/lieux/contact.json', import.meta.url), 'utf8')));  // (S1 : sans les données S1 du lieu)
   d.nom = 'essaiRivale'; d.acte = 2; d.nutriments = 2; d.succession = false; d.pioche = false; d.fin = fin;
   if (!d.notions.includes(notion)) d.notions = [...d.notions, notion];
   for (const r of d.rivales) { r.jetons = JETONS_ACTE_II; if (!r.notions.includes(notion)) r.notions = [...r.notions, notion]; }

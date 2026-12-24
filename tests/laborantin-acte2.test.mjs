@@ -22,6 +22,7 @@ import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { avancer, matiere, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { populationColonie } from '../src/logique/retenue.js';
 import * as F from '../src/logique/trame-format.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const proche = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(y));
@@ -36,7 +37,7 @@ const LABORANTIN = {
 // la maille d'Éveil à l'acte II : gisements 0 à 4 du lieu (S), et 5, une colonie de P en (30, 52) ; une zone de sel du
 // lieu de (4, 48) à (14, 56), dans le disque de l'intervention 2 centrée sur le gisement 3 (10, 52)
 function lieu({ colonie = true, plafond = 3 } = {}) {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiLaborantin'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.fin = 9000;
   d.gisements.push(colonie
     ? { numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } }

@@ -16,6 +16,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, goutte, segment, puce } from './aides/eveil-trame.mjs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { attentePouls } from '../src/interface/textes/eveil.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lecteur = creerLecteur();
 const vueDe = o => lecteur.lire(trameEveil(o));
@@ -83,7 +84,8 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   assert.equal(b.decompte, null);
   assert.deepEqual(b.objectif, ['Flocons tenus 1/3', 'hors le premier · 7:55']);
   assert.equal(b.alterne, null);
-  assert.equal(bandeau(vueDe(base), 0, { portrait: true }).addition, '+ 74 − 72 = + 2');
+  // (refondu au lot S1-1d, S1-07 : « une addition sans mots » ; avant : '+ 74 − 72 = + 2')
+  assert.equal(bandeau(vueDe(base), 0, { portrait: true }).addition, 'Revenu + 74\nDépensé − 72');
   // avant la fin du premier pouls (tic 59), la trame porte un bilan tout nul : pas d'addition « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   // (banc, ctr-d-02-depart), mais l'attente du premier pouls et son décompte
   const zero = { S: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0, arrondi: 0, ecart: 0 } };
@@ -143,6 +145,9 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
   // le cœur : trésor sur plafond, repu ; Pourquoi : le surplus du pouls ; aucun bouton
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }), { genre: 'coeur', vu: ['Trésor 60 / 60 S · Cœur repu'], pourquoi: ['Surplus du pouls : + 2 S'], decision: null });
   v = vueDe({ ...monde, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
+  // (décision 157 e) « Cœur affamé » ne se dit que d'un corps qui ne gagne rien
+  assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S']);
+  v = vueDe({ ...monde, bilan: { S: { revenu: 20, entretien: -23, pertes: 0, echanges: 0, surplus: -3 } }, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S · Cœur affamé']);
   // la structure : nom, longueur, débit (tronçons dont la cellule du milieu porte son rang), phrase de cause
   const troncons = [{ x0: 56, y0: 52, x1: 62, y1: 52, debit: 14.4, classe: 1 }, { x0: 20, y0: 20, x1: 22, y1: 20, debit: 99, classe: 2 }];
@@ -261,7 +266,9 @@ test('B2 : les cartes de titre et de fin, et la planche datée dans l\'ordre du 
   assert.deepEqual(carteTitreModele({ sauvegarde: false }).boutons, [{ nom: 'commencer', texte: 'Commencer' }]);
   const planche = [{ nom: 'Avancée', numero: 31, tic: 1500, image: null }, { nom: 'Tronc', numero: 11, tic: 720, image: 'data:image/png;base64,AA' }];
   assert.deepEqual(carteFinModele({ cause: 'objectif', tics: 2380, pic: 812, tenus: 3, cible: 3 }, planche), {
-    titre: 'Objectif tenu', lignes: ['Durée 3:58', 'Pic de cellules : 812', 'Flocons tenus 3/3'], bouton: 'Rejouer',
+    // (refondu au lot V1 du J3, décision 148 c : la victoire dit ce qui l'a donnée, textes/fins.js) ; forme d'avant :
+    //   titre: 'Objectif tenu', lignes: ['Durée 3:58', 'Pic de cellules : 812', 'Flocons tenus 3/3'], bouton: 'Rejouer',
+    titre: 'Objectif tenu', lignes: ['Durée 3:58', 'Pic de cellules : 812', 'Flocons tenus 3/3', 'Tu as tenu 3 flocons à la fois.'], bouton: 'Rejouer',
     planche: { titre: 'Planche datée', entrees: [{ nom: 'Tronc', tic: 720, texte: 'Tronc · 1:12', image: 'data:image/png;base64,AA' }, { nom: 'Avancée', tic: 1500, texte: 'Avancée · 2:30', image: null }] } });
 });
 
@@ -362,7 +369,10 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
   hud.fin({ cause: 'finDatee', tics: 4800, pic: 640, tenus: 2, cible: 3 }, [{ nom: 'Tronc', numero: 11, tic: 720, image: 'data:image/png;base64,AA' }, { nom: 'Delta', numero: 21, tic: 1100, image: null }]);
   const fin = role(racine, 'fin');
   assert.ok(visible(fin));
-  assert.match(fin.textContent, /^Fin datéeDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Rejouer/);
+  // (refondu au lot V1 du J3, décision 148 c : « Fin datée » devient « Temps écoulé », la carte dit la cause et ce qui
+  // aurait gagné, textes/fins.js) ; forme d'avant :
+  //   assert.match(fin.textContent, /^Fin datéeDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Rejouer/);
+  assert.match(fin.textContent, /^Temps écouléDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Tu n'as pas tenu 3 flocons à la fois\.Pour gagner : tiens 3 flocons à la fois, hors le premier\.Rejouer/);
   assert.deepEqual(chercher(role(fin, 'planche'), e => e.getAttribute('data-tic') !== null).map(e => [e.getAttribute('data-tic'), e.textContent]), [['720', 'Tronc · 1:12'], ['1100', 'Delta · 1:50']]);
   assert.equal(chercher(role(fin, 'planche'), e => e.tagName === 'IMG')[0].getAttribute('src'), 'data:image/png;base64,AA');
   chercher(fin, e => e.getAttribute('data-nom') === 'rejouer')[0].declencher('click');
@@ -398,7 +408,7 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   const s = scene(v, etat, cam), etiquettes = etiquettesScene(s, []);
   assert.equal(etiquettes.length, 1, 'l\'étiquette de la flèche de faim');
   const f = etiquettes[0];
-  assert.equal(f.texte, 'Cœur affamé → flocon');
+  assert.equal(f.texte, 'Ton cœur → flocon');
   assert.ok(f.l > 0 && f.h === 18 && f.y < s.fleche.y0, 'au-dessus du milieu de la flèche');
   const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 59, y: 52 }];
   const entree = { vue: v, etat, ligne: null, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition };
@@ -431,7 +441,7 @@ test('B2 : la puce d\'une première apparition évite les places fixes du HUD (s
   const cam = camera(), d = disposition(823, 707), etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
   const pointe = versEcran(cam, 52.5, 90.5);
   assert.ok(pointe.y > d.places.carnet.y - PUCE_TOUCHER - 6 && pointe.y + 6 + PUCE_TOUCHER <= 707, 'dessous tient dans l\'écran mais touche la ligne du carnet');
-  const fleche = { texte: 'Cœur affamé → flocon', x: pointe.x, y: pointe.y - 36, l: 160, h: 18 };
+  const fleche = { texte: 'Ton cœur → flocon', x: pointe.x, y: pointe.y - 36, l: 160, h: 18 };
   const apparition = [{ numero: 9, t: 0, nom: 'Tronc', x: 52, y: 90 }];
   const ligne = { cle: 'lire', voix: 'conseil', texte: 'Clique un flocon.', debut: 0, fin: Infinity };
   const entree = { vue: v, etat, ligne, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition, etiquettes: [fleche] };
@@ -464,7 +474,7 @@ test('B2 : le modèle gardé d\'un panneau ouvert montre ce que montre le modèl
   const { creerPartie, avancerPartie, prendreTrame, rendreTrame } = await import('../src/jeu/partie.js');
   const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
   const journal = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
-  const P = creerPartie(lieu, { graine: 1, journal });
+  const P = creerPartie(sansS1(lieu), { graine: 1, journal });   // (S1 § 0.4 : journal d'avant les données S1)
   avancerPartie(P, 900, { auDela: true });
   const d = disposition(823, 707), cam = camera(), lire = creerLecteur();
   const sorties = new Map(), points = [[411, 353], [300, 250], [520, 420], [600, 300], [200, 500], [450, 200]];

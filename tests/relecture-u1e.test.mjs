@@ -84,7 +84,7 @@ test('U1e (c) Le détour : le panneau Objectif dit ce qu\'est un prélèvement, 
     //   'Un prélèvement : le scalpel coupe ton chemin le plus passant. Le compte monte à chaque coupe.')
     // (vu au banc final-2 en 1400 × 966 : à 19 px dans 262 px, une ligne tient 29 signes ; « Après un coup, relie-le en
     // 1:30. » et « Prélèvement : un coup de scalpel. » y passaient sur deux lignes, sous la Menace. Formes d'avant celles-ci)
-    assert.equal(p.condition, 'Coupé : relie-le en 1:30.', `tic ${tic}`);
+    assert.equal(p.condition, 'Coupé ? Relie-le en 1:30.', `tic ${tic}`);
     assert.equal(p.issue, 'Prélèvement : une coupe.', `tic ${tic}`);
     assert.match(p.etape, /^Prélèvements : [0-2] sur 2$/);
     for (const t of [p.condition, p.issue]) conforme(t, 'panneau du Détour');
@@ -100,26 +100,27 @@ test('U1e (c) Le détour : la bulle Cœur repu se pose sur ton épingle, dit ce 
       epingles: plein(F.EP_LIGNES * F.EP_LARGEUR, F.VIDE), coeurs: plein(F.CO_LIGNES * F.CO_LARGEUR, F.VIDE),
       structures: plein(F.ST_LIGNES * F.ST_LARGEUR, F.VIDE), souches: plein(F.SO_LIGNES * F.SO_LARGEUR, F.VIDE),
       observateur: new Float32Array(F.OBS_LARGEUR), annonces: new Float32Array(F.AN_LIGNES * F.AN_LARGEUR),
+      jetons: Float32Array.from({ length: F.JE_PREMIER + F.JE_LIGNES * F.JE_LARGEUR }, (_, k) => (k === F.JE_LIBRES ? 1 : 0)), poussees: plein(F.PO_LIGNES * F.PO_LARGEUR, F.VIDE),
     };
   };
   const R = creerRencontres({ lieu: 'detour', notions: ['poussee'], vues: 0b111 });   // objectif, épingle et menace déjà vues
   const v = vide();
   v.epingles[F.EP_NUMERO] = 4; v.epingles[F.EP_X] = 12; v.epingles[F.EP_Y] = 9;
-  v.coeurs[F.CO_X] = 3; v.coeurs[F.CO_Y] = 3; v.coeurs[F.CO_REPU] = 1;
+  v.coeurs[F.CO_X] = 3; v.coeurs[F.CO_Y] = 3; v.coeurs[F.CO_REPU] = 1; v.coeurs[F.CO_TRESOR] = 40;
   R.trame(v, 0, {});
   const b = R.bulle();
   assert.equal(b.id, 'repu');
   assert.deepEqual([b.ancre.genre, b.ancre.x, b.ancre.y], ['monde', 12, 9], 'sur l\'épingle, pas sur le cœur');
   assert.equal(b.texte, `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${A1.bouton('poussee')}].`);
-  // sans épingle : sur le cœur, et le texte dit où la trouver
+  // (refondu, décision 157 j ; forme d'avant : sans épingle, elle se posait sur le cœur et disait « Touche une épingle, la marque
+  // d'un Appel : sa feuille offre [Poussée] ») sans épingle, elle attend
   const Q = creerRencontres({ lieu: 'detour', notions: ['poussee'], vues: 0b111 }), w = vide();
-  w.coeurs[F.CO_X] = 3; w.coeurs[F.CO_Y] = 3; w.coeurs[F.CO_REPU] = 1;
+  w.coeurs[F.CO_X] = 3; w.coeurs[F.CO_Y] = 3; w.coeurs[F.CO_REPU] = 1; w.coeurs[F.CO_TRESOR] = 40;
   Q.trame(w, 0, {});
-  assert.deepEqual([Q.bulle().ancre.x, Q.bulle().ancre.y], [3, 3]);
-  assert.equal(Q.bulle().texte, `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle, la marque d'un Appel : sa feuille offre [${A1.bouton('poussee')}].`);
+  assert.equal(Q.bulle(), null);
   const l = A1.LIGNES_ACTE_I.find(x => x.id === 'detour.repu');
-  assert.equal(A1.texteLigne(l, {}), `Ton cœur est repu. Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [${A1.bouton('poussee')}] y envoie 40 S.`);
-  for (const t of [b.texte, Q.bulle().texte, A1.texteLigne(l, {})]) conforme(t, 'repu');
+  assert.equal(A1.texteLigne(l, {}), `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${A1.bouton('poussee')}] : elle y envoie 40 S.`);
+  for (const t of [b.texte, A1.texteLigne(l, {})]) conforme(t, 'repu');
 });
 
 test('U1e (c) Le détour : l\'Économie nomme ses quatre termes, sur deux lignes', () => {
@@ -180,7 +181,8 @@ test('U1e (c) Premier contact : l\'Humeur s\'écrit « de − 10 à + 3 » et di
   assert.equal(t.effets.epargner, 'Son Humeur passe de − 10 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   assert.doesNotMatch(t.effets.epargner, /→/);
   assert.equal(t.vu.length, 1, 'le Vu garde sa ligne');
-  assert.equal(t.effets.devorer, 'Toute Azur meurt en lysat. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.');
+  // (refondu au lot S1-1d, S1-07 ; forme d'avant : « Toute Azur meurt en lysat. … »)
+  assert.equal(t.effets.devorer, 'Toute Azur meurt et nourrit le sol. Le laborantin qui t\'observe le saura : Vigilance + 4, il interviendra plus tôt.');
   assert.equal(A1.feuilleTraiterCartes({ souche: 2, humeur: 1 }).effets.epargner, 'Son Humeur passe de + 1 à + 4 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.');
   for (const x of [...t.vu, t.effets.devorer, t.effets.epargner]) conforme(x, 'carte Traiter');
 });
@@ -190,8 +192,15 @@ test('U1e (c) Premier contact : la carte de fin dit le choix fait ; un autre lie
   assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200, choix: 'epargnee' }).lignes.slice(3), ['Tu as épargné Azur.']);
   assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200, choix: 'devoree' }).lignes.slice(3), ['Tu as dévoré Azur.']);
   assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200, choix: 'aucune' }).lignes.slice(3), ['Azur n\'a plus de cellule.']);
-  assert.equal(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200 }).lignes.length, 3, 'sans choix lu : trois lignes, comme avant');
-  assert.equal(carteFinLieuModele({ rang: 1, cause: 'objectif', tic: 5510, pic: 200, choix: 'epargnee' }).lignes.length, 3, 'Le détour : pas de ligne d\'Azur');
+  // (refondu au lot V1 du J3, décision 148 c : une victoire dit ce qui l'a donnée, même sans choix lu, et Le détour dit la
+  // sienne, textes/fins.js) ; forme d'avant :
+  //   assert.equal(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200 }).lignes.length, 3, 'sans choix lu : trois lignes, comme avant');
+  //   assert.equal(carteFinLieuModele({ rang: 1, cause: 'objectif', tic: 5510, pic: 200, choix: 'epargnee' }).lignes.length, 3, 'Le détour : pas de ligne d\'Azur');
+  assert.deepEqual(carteFinLieuModele({ rang, cause: 'objectif', tic: 2900, pic: 200 }).lignes.slice(3), ['Azur n\'a plus de cellule.'],
+    // (refondu au lot S1-1b, décision 153 b : une victoire dit sa voie ; forme d'avant : « ['Azur est épargnée, ou n'a plus de
+    // cellule.'], 'sans choix lu : la victoire générale' »)
+    'sans choix lu : la seule voie qui reste');
+  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'objectif', tic: 5510, pic: 200, choix: 'epargnee' }).lignes.slice(3), ['Le flocon riche est resté relié après les 2 prélèvements.'], 'Le détour : pas de ligne d\'Azur');
   // le choix lu au champ 23 : épargnée, dévorée, sans cellule ; null tant qu'Azur vit (ou n'est pas vue)
   const v = vueDe('contact', 0);
   assert.equal(choixAzur(v), null);
@@ -223,7 +232,7 @@ test('U1e (c) Premier contact : la bulle Délié se pose sur la part séparée e
   assert.equal(b.id, 'delie');
   assert.equal(b.ancre.genre, 'monde', 'sur la carte, plus sous l\'Économie');
   assert.ok(b.ancre.y === 14 && b.ancre.x >= 15 && b.ancre.x <= 17, `sur la part séparée (${b.ancre.x}, ${b.ancre.y})`);
-  assert.equal(b.texte, 'Délié : cette part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, pose un Appel sur elle.');
+  assert.equal(b.texte, 'Délié : cette part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, touche-la.');   // (décision 157 d : un toucher la recoud ; avant : « pose un Appel sur elle »)
   conforme(b.texte, 'bulle Délié');
 });
 

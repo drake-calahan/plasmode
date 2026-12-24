@@ -18,6 +18,7 @@ import { chargerLieu } from '../../src/logique/lieux/charger.js';
 import { plafondCoeur } from '../../src/logique/coeur.js';
 import { PHASE_RIVALES } from '../../src/logique/rivales/rivale.js';
 import { valeurNutriment, coeurPrincipal, satisfactionOrganisme } from '../../src/logique/troc.js';
+import { sansS1 } from '../moteurs/lieux-s1.js';
 
 const args = process.argv.slice(2);
 const opts = { a: 1, b: 10, tics: 3000, json: false, colonie: { capacite: 120, taux1000: 150 } };
@@ -37,7 +38,8 @@ if (!ok || opts.a < 1 || opts.b < opts.a || opts.tics < 1) {
 
 // le lieu de tests/retenue-azur.test.mjs (le même que tools/sondes/retenue-azur-r6.mjs)
 function lieu(graine) {
-  const d = JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
+  const d = sansS1(JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8')));
   d.nom = 'essaiRetenue'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { ...opts.colonie } });

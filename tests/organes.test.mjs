@@ -321,8 +321,11 @@ test('J3-53 (6) : Citerne mordue — une cellule qui perd Δm au contact perd en
   const s = fabriquerSite(monde, o1, { type: FOURCHE, cellules: front, maturite: 10, vocation: 'citerne', etat: ETATS_SITE.actif });
   assert.equal(lireSite(o1, s).etat, ETATS_SITE.actif);
   const M0 = [matiere(monde, 0)], ced0 = o1.etatJ2.contact.cede[0], cedA0 = a.orgs[0].etatJ2.contact.cede[0];
-  const stockA = i => (o1.P.capacite[0] * a.monde.m[i] + o1.P.capaciteVeine[0] * a.monde.vol[i]) * a.monde.phi[0][i];
-  const stockB = i => (o1.P.capacite[0] * monde.m[i] + o1.P.capaciteVeine[0] * monde.vol[i]) * monde.phi[0][i];
+  // (refondu au lot E4c, décision 100 c : la capacité d'une cellule de Citerne active est × 4, φ ÷ 4, et le stock se lit
+  // C·facteurC·φ ; facteurC vaut 1 hors Citerne, donc dans le jumeau a. Forme d'avant : les deux stocks sans facteurC,
+  // « (o1.P.capacite[0] * monde.m[i] + o1.P.capaciteVeine[0] * monde.vol[i]) * monde.phi[0][i] ».)
+  const stockA = i => (o1.P.capacite[0] * a.monde.m[i] + o1.P.capaciteVeine[0] * a.monde.vol[i]) * a.monde.facteurC[i] * a.monde.phi[0][i];
+  const stockB = i => (o1.P.capacite[0] * monde.m[i] + o1.P.capaciteVeine[0] * monde.vol[i]) * monde.facteurC[i] * monde.phi[0][i];
   const mA = a.monde.m.slice();
   etapeContacts(a.monde); etapeContacts(monde);
   let mordues = 0, moitie = 0;

@@ -84,16 +84,16 @@ export default async (a) => {
     const c = await bouton('Commencer');
     if (c) await toucher(c[0], c[1]);
     await attendre(800);
-    // les trois vues d'un instant : simple, lentille Flux (Tab), carte de lecture sur le corps
+    // les trois vues d'un instant : simple, lentille Flux (V ; Tab avant le lot S1-1d), carte de lecture sur le corps
     async function trois(t) {
       const tag = `j1-19-${nom}-${String(t).padStart(3, '0')}`;
       await a.shot(`${tag}-simple`);
       if (doigt) { const l = await role('lentille'); if (l) await toucher(l[0], l[1]); }
-      else { await a.key('keyDown', 'Tab', 'Tab', 9); await a.key('keyUp', 'Tab', 'Tab', 9); }
+      else { await a.key('keyDown', 'v', 'KeyV', 86); await a.key('keyUp', 'v', 'KeyV', 86); }
       await attendre(500);
       await a.shot(`${tag}-flux`);
       if (doigt) { const l = await role('lentille'); if (l) await toucher(l[0], l[1]); }
-      else { await a.key('keyDown', 'Tab', 'Tab', 9); await a.key('keyUp', 'Tab', 'Tab', 9); }
+      else { await a.key('keyDown', 'v', 'KeyV', 86); await a.key('keyUp', 'v', 'KeyV', 86); }
       // la carte de lecture : survol, ou doigt immobile (posé 0,6 s, capture doigt posé)
       const info = await lire('window.__v2.info()');
       const corps = await versEcran(52.5, 52.5);

@@ -43,11 +43,12 @@
 import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
 import { perirHorsTissu } from './perir.js';
-import { plafonnerRetenue, finirRetenue } from './retenue.js';
+import { plafonnerRetenue, finirRetenue, debuterRetenue } from './retenue.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
+import { SERVIES_CASES, SERVIES_TICS, SERVIES_LARGEUR } from './intention.js';
 import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
@@ -285,6 +286,7 @@ export function transporter(monde) {
   // le Phage (J3-22, lot R4 ; rivales/phage.js) : σ du début du tic et flux remis à 0, seulement dans un lieu qui en a un
   const phage = preparerPhage(monde);
   monde.travail.phageActif = phage;
+  debuterRetenue(monde);   // (décision 145 c du J3 : les permises déjà prises au tic sur chaque colonie, à 0)
   for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
   // la propagation de l'étiquette du Phage, après le dernier k de tous les organismes, avant le périssable (partie 2 § 5.3)
   if (phage === 1) propagerPhage(monde);
@@ -386,6 +388,12 @@ function transporterOrganisme(monde, org) {
   // celles d'un corps délié ; sans gel, un rectangle vide (calculé pour toute cellule, sans branche)
   const ZG = zoneGel(monde, org), gx0 = ZG[0], gy0 = ZG[1], gx1 = ZG[2], gy1 = ZG[3], LG = monde.L;
   let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
+  // les pointes servies par épingle (sprint S1, docs/v2/s1/SPEC.md § 3.1, champ 50) : la case des dix tics en cours, remise
+  // à 0 à son premier tic ; une pointe servie compte à l'épingle qui donne l'attrait de la voisine qu'elle vise
+  // (epingleDe : rang + 1, 0 aucune). Sous le service « max », epingleDe est nul et rien n'est écrit.
+  const epingleDe = org.epingleDe, servies = org.serviesEpingles, bdir = monde.bdir, caseS = (((tick / SERVIES_TICS) | 0) % SERVIES_CASES) * SERVIES_LARGEUR;
+  const neuve = tick % SERVIES_TICS === 0;
+  for (let r = 0; r < SERVIES_LARGEUR; r++) servies[caseS + r] = neuve ? 0 : servies[caseS + r];
   for (let a = 0; a < n; a++) {
     const i = liste[a], mi = m[i], ph = phi0[i];
     // l'onde du pouls dans la cellule : la formule d'ondeCellule (pouls.js), écrite ici pour que sa valeur ne soit pas
@@ -420,6 +428,8 @@ function transporterOrganisme(monde, org) {
       smax = d & (sc > smax) ? sc : smax;
       aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiG : exploratrice ? phiX : 0;
       pointes += servie ? 1 : 0; exploratrices += exploratrice ? 1 : 0;
+      const epingle = epingleDe[i + voisin[bdir[i]]];
+      servies[caseS + epingle] += servie & (epingle !== 0);
       const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = decal + blocDe(monde, i, tA);
       const meilleure = x & (note > blocNote[bloc]), bn = blocNote[bloc], be = blocElu[bloc];
       blocNote[bloc] = meilleure ? note : bn; blocElu[bloc] = meilleure ? i : be;
@@ -507,7 +517,7 @@ function transporterOrganisme(monde, org) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k], ecartK = monde.mtEcart[k];
     const solution = monde.solution[k], variation = monde.variation[k];
     const sol = monde.reserve[k], richesse = monde.richesse[k], gis = monde.gisement;
-    const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
+    const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k], facC = monde.facteurC;
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perteK = P.perte[k], perte = perteK * dt;
     const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], gC = P.prelevement[k];
     // le puits d'un cœur, gCoeur·(1 + pCoeur·w_c), est éteint quand il est repu de ce nutriment (repu et trésor à 0,9 du
@@ -522,7 +532,7 @@ function transporterOrganisme(monde, org) {
       hKH[r] = (det === 1) | (h === pz) ? 0 : hk; repuH[r] = (H.repu[k] === 1 ? 1 : 0) & haut; retientH[r] = retenueLobe & haut; upH[r] = 0;
     }
     for (let a = 0; a < n; a++) {
-      const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
+      const i = liste[a], mi = m[i], vi = vol[i], Cm = (cap * mi + capV * vi) * facC[i], Ct = Cm * iDt; C[a] = Cm;
       const ph = phi[i], phr = ph > 0 ? ph : 0;
       // (l'entretien propre du type de la cellule, J3-02 : 0,010 de P par unité de biomasse pour un organe ; 0 sinon, et
       // d0 + 0 = d0)
@@ -774,7 +784,7 @@ function transporterOrganisme(monde, org) {
   if (K === 1) {
     // un seul nutriment (le cas courant) : le même calcul que la boucle générale ci-dessous, sans les boucles sur k
     // (le tissu contient forcément ce nutriment : composition[0] > 0)
-    const s0 = T.sK[0], chan0 = monde.chantier[0], phi0 = monde.phi[0], comp0 = P.composition[0], cap0 = P.capacite[0], capV0 = P.capaciteVeine[0];
+    const s0 = T.sK[0], chan0 = monde.chantier[0], phi0 = monde.phi[0], comp0 = P.composition[0], cap0 = P.capacite[0], capV0 = P.capaciteVeine[0], fC0 = monde.facteurC;
     const entretient0 = P.entretien[0] > 0 || P.entretienVeine[0] > 0, construit = cu.construit;
     for (let a = 0; a < n; a++) {
       const i = liste[a], sk = s0[i];
@@ -793,7 +803,7 @@ function transporterOrganisme(monde, org) {
       // (une exploratrice de l'Éclaireuse garde coutExploration fois le prix : décision 45, croissance.js)
       const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
       const reste = cible[i] - mi, besoin = comp0 * ((reste > 0 ? reste : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ch = chan0[i];
-      if (ch > besoin) { const Cm = cap0 * mi + capV0 * vol[i]; chan0[i] = besoin; phi0[i] += (ch - besoin) / Cm; }
+      if (ch > besoin) { const Cm = (cap0 * mi + capV0 * vol[i]) * fC0[i]; chan0[i] = besoin; phi0[i] += (ch - besoin) / Cm; }
     }
     return;
   }
@@ -829,7 +839,7 @@ function transporterOrganisme(monde, org) {
       const pk = P.perte[k] * dt, sk = k < 3 ? scT[k] : 0, dk = manqueType(typeCible[i], ty, k, mi, monde.mtEcart[k][i]) / (1 - (fPerte === null ? pk : fPerte(monde, k, i, P.perte[k]) * dt));
       const besoin = (sk === 0 ? P.composition[k] * (rp + prix) : (P.composition[k] + sk) * rp + P.composition[k] * prix) + dk, ch = monde.chantier[k][i];
       if (ch > besoin) {
-        const trop = ch - besoin, Cm = P.capacite[k] * mi + P.capaciteVeine[k] * vol[i];
+        const trop = ch - besoin, Cm = (P.capacite[k] * mi + P.capaciteVeine[k] * vol[i]) * monde.facteurC[i];
         monde.chantier[k][i] = besoin; monde.phi[k][i] += trop / Cm;
       }
     }

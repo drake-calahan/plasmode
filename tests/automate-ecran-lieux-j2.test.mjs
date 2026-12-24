@@ -17,6 +17,8 @@ import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from '../src/interface/automates/politiques-ecran.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
 import { partieEcranJ2, agreger36 } from '../tools/arene-ecran.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
+import { donneesDe } from '../tools/sondes/usure-s1.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 
 test('I7 (90 d) : observer() au J2 nomme les structures à puce du J2 (Boucle, Pont…), pas la Veine en déclin, et rend la carte', () => {
@@ -61,10 +63,15 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
   }
 });
 
+// Refonte (sprint S1, lot S1-1a) : forme d'avant, `partieEcranJ2(nom, 1)`, sur les données livrées. Sous les règles de S1 la
+// partie de Premier contact, graine 1, tranche la brèche d'Azur six fois au lieu d'une, et l'un des six glissers bruités
+// manque la cible aux trois essais. Ce manque du geste précède S1 (contre-i7.md : 156 manques sur les graines 1 à 100 ; à la
+// graine 8 des données d'avant, 1 manque). L'égalité stricte (0 manque) garde donc les données d'avant S1, ici ; les données
+// livrées ont l'essai qui suit, où seule la coupe à la Lame peut manquer.
 test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrôle (gestes bruités, notions du lieu) et la gagne', () => {
   for (const nom of LIEUX_ECRAN_J2) {
     const lieu = lireLieu(nom), ouvertes = new Set([...lieu.notions, ...(lieu.aides || [])]);
-    const r = partieEcranJ2(nom, 1);
+    const r = partieEcranJ2(nom, 1, { source: sansS1(lireLieu(nom)) });
     assert.equal(r.critere, 36);
     assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
     assert.equal(r.refus.notion, 0, nom);
@@ -75,6 +82,24 @@ test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrô
       mordre: 'morsure', traiter: 'traiter' };
     for (const type of Object.keys(r.soumises)) assert.ok(type === 'pioche' || ouvertes.has(NOTION[type]), `${nom} : ${type}`);
     if (nom === 'lampe') assert.notEqual(r.pioche, null);
+  }
+});
+
+// (sprint S1, lot S1-1a) les données livrées : la partie est gagnée, aucune notion n'est refusée, tout ordre décidé autre que la
+// coupe à la Lame est joué, et chaque coupe manquée a bien été tracée trois fois (le bilan `coupes`).
+test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne la graine 1 de chaque lieu du J2, sans notion refusée, et ne manque que des coupes à la Lame tracées trois fois', () => {
+  for (const nom of LIEUX_ECRAN_J2) {
+    const lieu = lireLieu(nom), r = partieEcranJ2(nom, 1);
+    assert.equal(lieu.service, 'relatif', nom);
+    assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
+    assert.equal(r.refus.notion, 0, nom);
+    const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
+    assert.deepEqual(jouees, decidees, nom);
+    const manquees = (r.coupes ?? []).filter(c => !c.jouee);
+    assert.equal(r.manques, cd - cj, nom);
+    assert.equal(r.manques, manquees.length, nom);
+    assert.ok(manquees.every(c => c.traces === 3), `${nom} : ${JSON.stringify(manquees)}`);
+    assert.ok(r.manques < Math.max(1, cd), `${nom} : ${r.manques} coupes manquées sur ${cd}`);
   }
 });
 
@@ -97,10 +122,22 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
   // graine 3 : la coupe de la brèche d'Azur, Lame armée, tracée depuis le bout qui est à Azur (la coupe frappe la première
   // cellule vivante du tracé) ; graine 7 : deux épingles sous le doigt (la loupe, puis la puce de la feuille)
   for (const graine of [3, 7]) {
-    const r = partieEcranJ2('contact', graine);
-    assert.equal(r.manques, 0, `graine ${graine} : ${JSON.stringify([r.decidees, r.jouees])}`);
-    assert.deepEqual(r.jouees, r.decidees, `graine ${graine}`);
-    assert.equal(r.refus.notion, 0);
+    // (refondu au lot S1-1f, décision 154 a : l'égalité stricte vaut pour les données d'avant la pousse choisie, celles où ces deux
+    // graines ont été choisies ; sur le lieu livré la partie prend un autre cours et la graine 3 trace une coupe manquée trois
+    // fois, le manque du geste que l'essai « S1 § 2, I7 » admet et compte. Forme d'avant : « partieEcranJ2('contact', graine) »)
+    // (refondu, décision 155 g du J3, D6) La Lame est maintenant refusée au tracé là où la commande la refuserait. Forme d'avant :
+    // « assert.equal(r.manques, 0) » et « assert.deepEqual(r.jouees, r.decidees) », coupes comprises. Elle comptait « jouée » toute coupe
+    // confirmée, même refusée ensuite : à a74abd9 les quatre coupes « jouées » de la graine 7 étaient toutes refusées par la règle
+    // (hors du territoire), et une sur deux à la graine 3. L'égalité reste stricte pour tout autre ordre ; une coupe comptée jouée
+    // est maintenant acceptée par la règle (aucun refus, de rien) ; une coupe manquée a été tracée trois fois.
+    const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', 'libre') });
+    const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
+    assert.deepEqual(jouees, decidees, `graine ${graine}`);
+    assert.deepEqual(r.refus, { notion: 0, autres: 0 }, `graine ${graine} : un ordre compté joué est refusé par la règle`);
+    const manquees = r.coupes.filter(c => !c.jouee);
+    assert.equal(r.manques, cd - cj, `graine ${graine}`); assert.equal(r.manques, manquees.length, `graine ${graine}`);
+    assert.ok(manquees.every(c => c.traces === 3), `graine ${graine} : ${JSON.stringify(manquees)}`);
+    assert.ok(cj > 0, `graine ${graine} : au moins une coupe à la Lame aboutit`);
   }
 });
 
@@ -110,15 +147,21 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
 // premier tracé (bilan de l'automate, `coupes`) : le bout qui est à la cible sur la carte quand l'autre ne l'est pas, sinon
 // (x0, y0), l'ordre du segment du Scripté (aux deux bouts de la brèche d'Azur, les murs : 255).
 test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7)', () => {
-  for (const graine of [3, 7]) {
-    const r = partieEcranJ2('contact', graine);
+  // (refondu au lot S1-1f, décision 154 a : les données d'avant la pousse choisie gardent « chaque coupe est jouée » ; le lieu livré,
+  // joué en plus, garde le bout de départ, et une coupe n'y manque qu'après trois tracés. Forme d'avant : « partieEcranJ2('contact',
+  // graine) », une passe par graine)
+  for (const donnees of ['libre', 'lieu']) for (const graine of [3, 7]) {
+    const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', donnees) });
     assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);
     for (const c of r.coupes) {
       const [x0, y0, x1, y1] = c.segment;
       const depuisX1 = c.bouts[1] === c.cible && c.bouts[0] !== c.cible;
       assert.deepEqual(c.premier, depuisX1 ? { x: x1, y: y1 } : { x: x0, y: y0 }, `graine ${graine}, tic ${c.tic} : ${JSON.stringify(c)}`);
       assert.ok(c.traces >= 1 && c.traces <= 3, `graine ${graine}, tic ${c.tic} : ${c.traces} tracés`);
-      assert.equal(c.jouee, true, `graine ${graine}, tic ${c.tic}`);
+      // (refondu, décision 155 g du J3, D6 : voir l'essai qui précède. Forme d'avant : « c.jouee === true || (donnees === 'lieu' &&
+      // c.traces === 3) » ; sur les données d'avant la pousse choisie, « jouée » valait aussi pour une coupe refusée par la règle)
+      assert.ok(c.jouee === true || c.traces === 3, `${donnees}, graine ${graine}, tic ${c.tic}`);
     }
+    assert.equal(r.refus.autres, 0, `${donnees}, graine ${graine} : une coupe comptée jouée est refusée par la règle`);
   }
 });

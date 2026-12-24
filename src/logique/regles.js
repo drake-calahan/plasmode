@@ -32,7 +32,9 @@ import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu, installerTissusPassifs, tissusPassifs } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { installerCoeur, etapeCoeurs } from './coeur.js';
-import { installerIntention, verifierIntentions, finirVerrous, entretenirMorsures } from './intention.js';
+import { installerRuptures, publierRuptures } from './rupture.js';
+import { installerBudget, ecrireBudget } from './budget.js';
+import { installerIntention, verifierIntentions, etapeJetons, entretenirMorsures } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
@@ -128,13 +130,16 @@ export function installerRegles(monde, options = {}) {
   // les coupes du J2 (coupe.js) : cellules coupées, recherche bornée, chute du drapeau entaillee avec son arête
   installerCoupes(monde);
   installerCroissance(monde);
+  // sprint S1, § 2.16 (rupture.js) : le relevé des morts du joueur, avant le crochet qui ôte un cœur mort de coeurs[]
+  installerRuptures(monde);
   installerCoeur(monde);
   installerBilans(monde);
+  installerBudget(monde);   // sprint S1, § 2.17
   // l'observateur du J2 (observateur.js, lot 0b, § 3.10.10) : champs lampe et qmFige, compte sorti, travail
   installerObservateur(monde);
   // les verrous des jetons qui finissent à ce tic, avant les commandes du tic (un jeton libéré au tic fin sert à une
   // commande de ce tic ; intention.js) : la seule étape placée avant celle des commandes
-  etape(monde, 'jetons', finirVerrous);
+  etape(monde, 'jetons', etapeJetons);
   monde.etapes.unshift(monde.etapes.pop());
   // J2, étape 3 : les effets datés du lieu (observateur.js ; cahier du jalon 2, § 3.2), juste après les commandes
   // (et la fin des mercis : traiter.js)
@@ -189,6 +194,7 @@ function enterrerDuTic(monde) {
   marquerMortsPhage(monde);
   enterrer(monde);
   enterrerPhage(monde);
+  publierRuptures(monde);   // sprint S1, § 2.16 : les séparations des morts du tic, coupes de l'étape des commandes comprises
 }
 
 function etapeLieu(monde) {
@@ -248,4 +254,6 @@ function etapeObservateur(monde) {
   accumuler(monde);
   // (lot R6 : le plafond d'Humeur du Troc, +3 par ronde et par rivale, repart en fin de ronde ; troc.js)
   if (monde.tic % 1800 === 1799) { finDeRonde(monde); finDeRondeTroc(monde); }
+  publierRuptures(monde);   // sprint S1, § 2.16 : celles des morts d'après l'étape des morts (contacts, coupes des rivales, prélèvement)
+  ecrireBudget(monde);      // sprint S1, § 2.17 : le champ 49, à la fin du pouls
 }

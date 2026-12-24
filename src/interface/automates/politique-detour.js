@@ -4,7 +4,9 @@
 // 2. intentionAtteinte : chaque jeton revenu va au gisement révélé non tenu le plus riche (classe de quantité, puis
 //    quantité, puis numéro ; Appel de gisement), sinon à la tache la plus riche non atteinte (Appel d'étendue) ;
 // 3. coeurRepu (Poussée ouverte dans le lieu) et jeton libre : pousser sur l'épingle la plus proche de la tache riche
-//    (F3, son centre vu au tic 0) ; le cœur resté repu sans jeton libre pousse dès qu'un jeton se libère ;
+//    (F3, son centre vu au tic 0) parmi celles qui avancent (S1-1e, décision 154 o.3 : trait de service plein, sans « s'use
+//    dans N » ; aucune : il attend ; une Poussée vers une épingle qui n'avance pas suspendait son usure) ; le cœur resté repu
+//    sans jeton libre pousse dès qu'un jeton se libère ;
 // 4. première Boucle ou premier Anneau (champ 15, type boucle) : regler cran 2 (Franc) ;
 // 5. intervention avec Délié (n ≥ 1, champ 13, à son passage de 0 à au moins 1) : appeler gisement F1 si F1 n'est plus
 //    tenu (et a un jeton libre) ;
@@ -17,7 +19,7 @@
 import {
   ST_NUMERO, ST_TYPE, ST_ETAT, ST_LARGEUR, ST_LIGNES, GI_RESTE, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, GI_LIGNES, EP_NUMERO, EP_LARGEUR,
   EP_X, EP_Y, TA_LARGEUR, TA_CLASSE, AN_GENRE, AN_ETAT, AN_T_EFFET, AN_CX, AN_CY, AN_C0, AN_C1, AN_C2, AN_LARGEUR, AN_LIGNES,
-  CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, VIDE, TYPES_STRUCTURE, typeDeCode, longueurDe,
+  CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, VIDE, TYPES_STRUCTURE, typeDeCode, longueurDe, BP_SEUL,
 } from '../lecteur-trame.js';
 import {
   decide, jetonsLibres, tacheProche, tacheLaPlusRiche, gisementLePlusRiche, creerSuivi, suivreAtteintes, finDecision, epingleLaPlusProche,
@@ -33,8 +35,12 @@ export const F1 = 1, F3 = 3;
  * (tics après une coupe où un jeton reste gardé, et où Rendre attend), elargir (tics avant l'effet où la zone ôtée
  * s'élargit d'une cellule), points (au plus par annonce ou par brèche), relance (tics avant un nouveau point non atteint),
  * premier point à d² de anneau[0] à anneau[1] du centre, points suivants hors de d² < centre, fenêtre de recherche.
+ * PARADE_SEUL (décision 154 m) : les mêmes marges là où le corps ne pousse plus seul (champ 49, colonne 7, au-dessus de 1).
+ * Ses pousses libres comblaient l'écart d'une cellule qui manquait au second chemin ; le joueur l'élargit plus tôt et
+ * repointe plus vite. Choisies par mesure (docs/v2/s1/lot-s1-1f.md) : 15 parties sur 15 au Scripté et à l'écran.
  */
 export const PARADE = Object.freeze({ seuil: 8, garde: 900, elargir: 300, points: 10, relance: 300, anneau: [30, 42], centre: 20, fenetre: 14 });
+export const PARADE_SEUL = Object.freeze({ ...PARADE, elargir: 600, points: 16, relance: 180 });
 
 /** La mémoire neuve du Scripté du Détour. */
 export function creerMemoireDetour() {
@@ -90,7 +96,7 @@ export function politiqueDetour(vue, distances, sortie, memoire) {
   if (!r) memoire.pousserEnAttente = false;
   memoire.repuAvant = r;
   if (memoire.pousserEnAttente && libres > 0 && memoire.riche !== null) {
-    const p = epingleLaPlusProche(vue, memoire.riche.x, memoire.riche.y);
+    const p = epingleLaPlusProche(vue, memoire.riche.x, memoire.riche.y, true);
     if (p >= 0) { sortie.push({ type: 'pousser', epingle: vue.epingles[p * EP_LARGEUR + EP_NUMERO] }); libres--; memoire.pousserEnAttente = false; }
   }
   // 4. première Boucle ou premier Anneau : le Franc
@@ -177,7 +183,7 @@ export function paradeDetour(vue, sortie, memoire, g3, libres) {
       }
     }
   };
-  const Gs = [];
+  const marges = vue.budget[BP_SEUL] > 1 ? PARADE_SEUL : PARADE, Gs = [];
   for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (vue.gisements[b + GI_NUMERO] < 0 || !(vue.gisements[b + GI_RESTE] > 0)) continue; Gs.push({ x: vue.gisements[b + GI_X], y: vue.gisements[b + GI_Y], f3: r === g3 }); }
   const compte = (g, relie) => {
     let n = 0;
@@ -214,7 +220,7 @@ export function paradeDetour(vue, sortie, memoire, g3, libres) {
       const b = r * AN_LARGEUR;
       if (A[b + AN_GENRE] !== 1 || A[b + AN_ETAT] !== 0 || !(A[b + AN_T_EFFET] > vue.tic)) continue;
       const z = [A[b + AN_C0], A[b + AN_C1], A[b + AN_C2]].map(i => (i >= 0 && estCoeur(vue, i) ? -1 : i));
-      const elargie = A[b + AN_T_EFFET] - vue.tic <= PARADE.elargir;
+      const elargie = A[b + AN_T_EFFET] - vue.tic <= marges.elargir;
       if (elargie) {
         OTE.fill(0);
         for (const i of z) {
@@ -235,7 +241,7 @@ export function paradeDetour(vue, sortie, memoire, g3, libres) {
   const libre = (x, y) => x >= 0 && y >= 0 && x < W && y < H && PR[y * W + x] === 0;
   const murs = (x, y) => { let n = 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H || PR[Y * W + X] === 255) n++; } return n; };
   const atteinte = E.cible !== null && PR[E.cible.y * W + E.cible.x] === 1;
-  if (!((E.cible === null || atteinte || vue.tic - E.tPose > PARADE.relance) && E.etape <= PARADE.points)) return libres;
+  if (!((E.cible === null || atteinte || vue.tic - E.tPose > marges.relance) && E.etape <= marges.points)) return libres;
   let best = null, bs = Infinity;
   if (E.etape === 1) {
     for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {

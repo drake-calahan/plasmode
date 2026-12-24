@@ -848,8 +848,10 @@ function corpsEtranger(monde, c, id) {
  * un cœur dont la faim atteint 3, dans un organisme qui absorbe (baryPoids > 0), fait un pas gratuit vers sa cible, la
  * cellule de son corps la plus proche du barycentre de l'absorption (baryX / baryPoids, baryY / baryPoids ; dx² + dy²,
  * départage par indice), le long d'un plus court chemin dans son corps (départage par indice) ; il ne bouge pas si une
- * cellule d'un autre organisme est à 6 cellules au plus, ni pendant un deplacerCoeur actif (commande fermée au J1).
- * Annonces : coeurAffame { coeur, cible } au premier pas d'un épisode (faim revenue à 0 : l'épisode finit, cible = -1),
+ * cellule d'un autre organisme est à 6 cellules au plus, ni pendant un deplacerCoeur actif (commande fermée au J1), ni, pour le
+ * joueur, dans un lieu qui donne `coeurFixe` (décision 155 c, coeurFixe).
+ * Annonces : coeurAffame { coeur, cible } au premier pas d'un épisode (faim revenue à 0 : l'épisode finit, cible = -1), ou,
+ * sous `coeurFixe`, au pouls où la faim atteint 3 (cible −1 : aucune marche),
  * coeurDeplace { coeur, vers, cause : 'faim' } à chaque pas. La cible, les distances (un essai borné à deux couches quand
  * il n'y a pas de pas) et le pas sont calculés à chaque tic, et le cœur replacé (sur lui-même le plus souvent), sans
  * branche : une fonction appelée une fois par pouls resterait interprétée, et l'interpréteur met en boîte chaque nombre à
@@ -868,13 +870,30 @@ function corpsEtranger(monde, c, id) {
 function rendreTresor(monde, org, H, c, oui) {
   const P = org.P, dt = monde.dt, m = monde.m[c], vol = monde.vol[c], tresor = H.tresor;
   for (let k = 0; k < monde.K; k++) {
-    const phik = monde.phi[k], t = tresor[k], manque = P.phiCoeur[k] - phik[c], cap = P.capacite[k] * m + P.capaciteVeine[k] * vol;
+    const phik = monde.phi[k], t = tresor[k], manque = P.phiCoeur[k] - phik[c], cap = (P.capacite[k] * m + P.capaciteVeine[k] * vol) * monde.facteurC[c];
     // (la comparaison est faite à chaque tic, interrupteur éteint compris : faite dans la seule branche du rendu, elle
     // désoptimiserait la fonction le jour où l'interrupteur s'allume)
     const gdt = P.prelevement[k] * dt, q0 = (manque > 0 ? manque : 0) * gdt * cap / (cap + gdt), qm = q0 < t ? q0 : t;
     const q = (oui === 1) & (cap > 0) ? qm : 0;
     tresor[k] = t - q; phik[c] = phik[c] + (cap > 0 ? q / cap : 0);
   }
+}
+
+/**
+ * (décision 155 c du J3) Le cœur d'`org` reste-t-il en place quand sa faim dure ? Le joueur (organisme 1) d'un lieu qui donne
+ * `coeurFixe` 1 (lieux/charger.js) : sa faim se compte comme avant, mais il ne marche que sur ordre. Absente, la règle d'avant.
+ */
+export function coeurFixe(monde, org) { return org.id === 1 && monde.etatJ2.lieu.coeurFixe === 1; }
+
+/**
+ * (décision 157 e du J3) Le cœur H d'`org` ferait-il un pas à cet instant si sa faim valait 3 ? Les conditions de migrerCoeurs, sans la
+ * faim ni l'heure : un cœur qui marche seul, dans un corps qui absorbe, sans déplacement ordonné, loin de tout autre corps, et
+ * dont la cible n'est pas sa propre cellule. Lue par la trame (champ 48) : une marche ne se date que si elle aura lieu. Pur.
+ */
+export function coeurIrait(monde, org, H) {
+  const c = H.cellule;
+  return !coeurFixe(monde, org) && org.etat.baryPoids > 0 && H.deplacement.actif === 0 && corpsEtranger(monde, c, org.id) === 0
+    && cibleMigration(monde, org, monde.corps[c], c) !== c;
 }
 
 export function migrerCoeurs(monde) {
@@ -884,6 +903,7 @@ export function migrerCoeurs(monde) {
   for (let id = 1; id < orgs.length; id++) {
     const org = orgs[id], P = org.P, E = org.etat, coeurs = E.coeurs, per = P.periodePouls | 0, pas = P.pasFaim | 0;
     const faimTic = tic % per === per - 1 ? 1 : 0, agir = tic % pas === pas - 1 ? 1 : 0;
+    const marche = coeurFixe(monde, org) ? 0 : 1;
     const nourri = E.baryPoids > 0 ? 1 : 0, phiC = P.phiCoeur[0], seuil = P.faimCoeur, rendre = P.rendreTresor === 1 ? 1 : 0;
     for (let h = 0; h < coeurs.length; h++) {
       const H = coeurs[h], c = H.cellule, affame = phi0[c] - phiC < seuil ? 1 : 0, f0 = H.faim, f1 = f0 + 1;
@@ -891,16 +911,16 @@ export function migrerCoeurs(monde) {
       H.faim = f;
       rendreTresor(monde, org, H, c, (rendre === 1) & (f >= 3) ? 1 : 0);
       const t = cibleMigration(monde, org, corps[c], c), etranger = corpsEtranger(monde, c, id);
-      const veut = agir & (f >= 3 ? 1 : 0) & nourri & (etranger ^ 1) & (H.deplacement.actif === 0 ? 1 : 0) & (t !== c ? 1 : 0);
+      const veut = marche & agir & (f >= 3 ? 1 : 0) & nourri & (etranger ^ 1) & (H.deplacement.actif === 0 ? 1 : 0) & (t !== c ? 1 : 0);
       distancesCorps(monde, T, id, veut === 1 ? t : c, veut === 1 ? c : -1, veut === 1 ? SANS_BORNE : 14);
       const j = pasDepuis(monde, T, id, c);
       effacerC(T);
-      const bouge = veut & (j !== c ? 1 : 0), vers = bouge === 1 ? j : c, premier = bouge & (H.cible < 0 ? 1 : 0);
+      const bouge = veut & (j !== c ? 1 : 0), vers = bouge === 1 ? j : c, premier = (bouge & (H.cible < 0 ? 1 : 0)) | ((marche ^ 1) & faimTic & (f === 3 ? 1 : 0));
       const cv = bouge === 1 ? t : H.cible;   // (comparaison faite à chaque tic, comme les autres)
       H.cible = f < 3 ? -1 : cv;
       tissu[c] = bouge === 1 ? 0 : tissu[c]; tissu[vers] = 1; H.cellule = vers;
       const cree1 = premier | essai, cree2 = bouge | essai;
-      publierSi(monde, premier, cree1 === 1 ? { tic, type: 'coeurAffame', org: id, coeur: h, cible: t } : SANS_ANNONCE);
+      publierSi(monde, premier, cree1 === 1 ? { tic, type: 'coeurAffame', org: id, coeur: h, cible: marche === 1 ? t : -1 } : SANS_ANNONCE);
       publierSi(monde, bouge, cree2 === 1 ? { tic, type: 'coeurDeplace', org: id, coeur: h, vers, cause: 'faim' } : SANS_ANNONCE);
       vus++;
     }

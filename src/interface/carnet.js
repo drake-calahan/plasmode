@@ -48,7 +48,7 @@
 import {
   JOUEUR, EVENEMENTS, CAUSES_PERTE, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, VIDE, GI_NUMERO, GI_RESTE,
   GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES,
-  JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, tenuDe,
+  JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
 import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
 import { APARTES, CONSEILS, LIGNES_PAGE } from './textes/eveil.js';
@@ -59,7 +59,7 @@ import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT, VOCATIONS_SITE } from './lecteur-trame.js';
+import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -77,6 +77,9 @@ export const SILENCE_TENU = 200;
 export const CLE_CONSEILS = 'plasmode.v2.conseils';
 /** L'entrée de cette liste qui dit que le geste de « tache » a été fait (un Appel a visé une tache) dans une partie. */
 export const GESTE_TACHE = 'gesteTache';
+
+/** (Décision 157 m du J3) « repu » ou « affamé », de rang a1, d'un cœur provisoire : le carnet parle du premier ; ressenti.js dit le second. */
+const duSecondCoeur = (vue, type, a1) => (type === EVENEMENTS.coeurRepu || type === EVENEMENTS.coeurAffame) && !!vue.coeurs && (vue.coeurs[a1 * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0;
 
 /** La mémoire locale du navigateur (localStorage), sous try/catch ; sans elle (Node, stockage refusé), elle se tait. */
 export function memoireLocale() {
@@ -274,10 +277,11 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       const E = vue.evenements;
       for (let r = 0; r < EV_LIGNES; r++) {
         const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
-        if (type === 0) continue;
+        if (type === 0 || duSecondCoeur(vue, type, a1)) continue;
         if (type === EVENEMENTS.gisementRevele && a2 === JOUEUR && vue.tic > 0) mettre('gisementRevele', 'aparte', temps);
         else if (type === EVENEMENTS.coeurRepu && a3 === JOUEUR) mettre('coeurRepu', 'aparte', temps);
-        else if (type === EVENEMENTS.coeurAffame && a3 === JOUEUR) mettre('coeurAffame', 'aparte', temps);
+        // (décision 155 c) la cible −1 : ce cœur ne marche pas seul, « Le centre se met en marche » serait faux (ressenti.js dit la cause)
+        else if (type === EVENEMENTS.coeurAffame && a3 === JOUEUR && a2 >= 0) mettre('coeurAffame', 'aparte', temps);
         else if (type === EVENEMENTS.premierTronc) {
           mettre('premierTronc', 'aparte', temps, { identite: a1, cellule: a2 });
           if (!(ecran.ouverturesFlux > 0)) mettre('lentille', 'conseil', temps);
@@ -355,8 +359,6 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     }
     return false;
   }),
-  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
-  'detour.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'detour.gagne': evenement(E.lieuGagne),
   'detour.perdu': evenement(E.lieuPerdu),
   'contact.debut': Object.freeze({ debut: true }),
@@ -374,8 +376,6 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   }),
   'contact.entaille': evenement(E.entaille, a1 => a1 !== JOUEUR),
   'contact.merci': evenement(E.coeurAMerci, (a1, a2, a3) => a3 === JOUEUR),
-  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
-  'contact.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'contact.devore': evenement(E.devore, (a1, a2) => a2 === JOUEUR),
   'contact.epargne': evenement(E.epargne, (a1, a2) => a2 === JOUEUR),
   'contact.perdu': evenement(E.lieuPerdu),
@@ -389,22 +389,22 @@ export const ANCRAGES_ACTE_I = Object.freeze({
     for (let k = 0; k < O.n; k++) if (O.annonces[k].genre === GENRES_ANNONCE.lampe && O.annonces[k].etat === 2) return true;
     return false;
   }),
-  // décision 74 (b) du J3 : la première succession d'un cœur du joueur (coeurSuccede, a3 l'organisme)
-  'lampe.succession': evenement(E.coeurSuccede, (a1, a2, a3) => a3 === JOUEUR),
   'lampe.gagne': evenement(E.lieuGagne),
   'lampe.perdu': evenement(E.lieuPerdu),
 });
 
 /**
- * Les grandeurs des conseils lues dans la trame par défaut : scalpel, le temps qui reste au prélèvement annoncé (lot U1b) ; e2, l'écart des veines du Franc au Calme (aperçus du champ
+ * Les grandeurs des conseils lues dans la trame par défaut : scalpel, le temps qui reste au prélèvement annoncé (lot U1b) ; coups, les
+ * prélèvements passés (OB_ETAPE du champ 14 ; décision 155 g) ; e2, l'écart des veines du Franc au Calme (aperçus du champ
  * 29, celui que le panneau Pouls affiche au Calme ; **proposé au directeur**) ; r80 et r60 (le fantôme de rendre) ne sont
  * pas dans la trame : null, et le conseil qui les montre attend que la page les passe (`grandeurs`) ; la page les prend
  * de jeu/partie.js, grandeursRetracter (décision 57, proposition B).
  */
 export function grandeursTrame(vue) {
   const T = vue.tableauBord, e2 = T[TB_APERCU_CRAN + 1] - T[TB_APERCU_CRAN];
-  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue) };
+  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue), coups: coupsPasses(vue) };
 }
+function coupsPasses(vue) { const k = vue.objectif !== undefined ? vue.objectif[OB_ETAPE] | 0 : -1; return k >= 1 ? k : null; }
 // (Lot U1b, U1-6) La grandeur `scalpel` : le temps (tics) qui reste au premier prélèvement annoncé et pas encore fini du
 // champ 26, lu par resteMenace comme le panneau Menace et la toile (une seule heure à l'écran) ; null sans annonce. La
 // ligne est écrite une fois, à l'instant où elle entre dans la file (Choix : le texte ne suit pas le décompte pendant
@@ -444,7 +444,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   let pageOuverte = null;
   const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {} };
   // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
-  // organisme) ; la première sort la ligne `<lieu>.succession` (décision 74 b, par ANCRAGES_ACTE_I)
+  // organisme) ; leur ligne vient de ressenti.js, à chacune (S1-1d ; avant, `<lieu>.succession` à la première, décision 74 b)
   const successions = [];
   let premiere = true, courante = null;
   // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, VIVANTES) : sa définition et la
@@ -495,7 +495,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
       else if (a.etat) vu = a.etat(vue, ctx);
       else for (let r = 0; r < EV_LIGNES && !vu; r++) {
         const b = r * EV_LARGEUR;
-        vu = V[b + EV_TYPE] === a.evenement && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
+        vu = V[b + EV_TYPE] === a.evenement && !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
       }
       if (vu) { declenchees.add(l.id); attente.push(l); }
     }
@@ -558,6 +558,14 @@ export const cartesSiteMur = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].filter
 /** Le site mûr compte pour le carnet s'il est du joueur et qu'au moins une de ses cartes a sa notion ouverte (119 b). */
 const siteMurOuvert = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).some(n => (ctx?.notions ?? []).includes(n));
 /**
+ * (Lot I5-carmin) Les colonies de Carmin : C1 et C2, gisements 7 et 8 de carmin.json (partie 4 § 3.1) ; un événement
+ * gisementAtteint porte ce numéro en a1, l'organisme en a2.
+ */
+export const COLONIES_CARMIN = Object.freeze([7, 8]);
+const coloniePrise = (a1, a2) => a2 === JOUEUR && COLONIES_CARMIN.includes(a1);
+/** Le site mûr du joueur offre la Citerne (une de ses cartes) et la notion citerne est ouverte. */
+const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).includes('citerne') && (ctx?.notions ?? []).includes('citerne');
+/**
  * Les ancrages des lignes de l'acte II (LIGNES_ACTE_II d'acte2.js), de la forme d'ANCRAGES_ACTE_I. Le dédale (§ 4.4 :
  * « premier déplacement du cœur » ; les autres sont des **Choix** d'I5-dédale, mesurés sur les parties du Scripté) :
  *   debut         la première trame du lieu
@@ -582,6 +590,19 @@ export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.siteMur': evenement(E.siteMur, siteMurOuvert),
   'dedale.gagne': evenement(E.lieuGagne),
   'dedale.perdu': evenement(E.lieuPerdu),
+  // (Lot I5-carmin ; Choix, au directeur) Carmin : le départ ; la première colonie (C1 ou C2) atteinte par le joueur ; le
+  // premier site mûr du joueur qui offre la Citerne, sa notion ouverte ; la première Citerne active du joueur ; le
+  // premier raid annoncé ; la première colonie vidée ; la fin.
+  'carmin.debut': Object.freeze({ debut: true }),
+  'carmin.colonie.aparte': evenement(E.gisementAtteint, coloniePrise),
+  'carmin.colonie.conseil': evenement(E.gisementAtteint, coloniePrise),
+  'carmin.siteMur': evenement(E.siteMur, citerneOfferte),
+  'carmin.citerne': evenement(E.organeActif, (a1, a2, a3) => a3 === JOUEUR && a2 === VOCATIONS_SITE.citerne),
+  'carmin.raid.aparte': evenement(E.raidAnnonce),
+  'carmin.raid.conseil': evenement(E.raidAnnonce),
+  'carmin.lysat': evenement(E.lysat),
+  'carmin.gagne': evenement(E.lieuGagne),
+  'carmin.perdu': evenement(E.lieuPerdu),
 });
 /** Les ancrages des pages du carnet de l'acte II, par jour (Choix d'I5-dédale) : jour 13, un cul-de-sac atteint. */
 export const ANCRAGES_PAGES_ACTE_II = Object.freeze({
@@ -596,4 +617,40 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
   const jour = CAMPAGNE.find(c => c.lieu === lieu)?.jour;
   const pages = ANCRAGES_PAGES_ACTE_II[jour] ? { [jour]: ANCRAGES_PAGES_ACTE_II[jour] } : {};
   return carnetDeLignes(LIGNES_ACTE_II.filter(l => l.lieu === lieu), ANCRAGES_ACTE_II, grandeurs, pages);
+}
+
+// ---------------------------------------------------------------- les annonces du ressenti (sprint S1, lot S1-1d, § 3.3 point 6)
+
+/**
+ * Le carnet `c` (creerCarnet, creerCarnetActe1 ou creerCarnetActe2) avec les lignes que ressenti.js fait naître au tic d'un
+ * événement (une rupture, une épingle usée, le relais du cœur) : `annoncer({ cle, texte }, temps)` prend la ligne tout de
+ * suite, DUREE_LIGNE secondes, puis l'annonce suivante, puis la ligne d'avant reprend. Le temps que voit le carnet d'en
+ * dessous s'arrête pendant une annonce : aucune de ses lignes ne perd ses secondes. (Un aparté : aucun conseil n'en meurt.)
+ */
+export function avecAnnonces(c) {
+  const file = [];
+  let courante = null, avance = 0;   // avance : les secondes prises par les annonces, ôtées au temps du carnet
+  // le temps du carnet d'en dessous à l'instant t (figé au début de l'annonce affichée)
+  const dessous = t => (courante === null ? t : Math.min(t, courante.debut)) - avance;
+  function avancer(t) {
+    while (courante !== null && t >= courante.fin) {
+      const fin = courante.fin;
+      avance += courante.fin - courante.debut; courante = null;
+      if (file.length > 0) montrer(fin);
+    }
+    c.avancer(dessous(t));
+    return courante ?? c.ligne();
+  }
+  function montrer(t) {
+    const a = file.shift();
+    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true };
+  }
+  return Object.assign(Object.create(c), {
+    commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),
+    trame(v, t, ...reste) { avancer(t); return c.trame(v, dessous(t), ...reste); },
+    evenement: (e, t) => (typeof c.evenement === 'function' ? c.evenement(e, dessous(t)) : false),
+    avancer,
+    annoncer(a, t) { avancer(t); if (courante !== null && courante.cle === a.cle && courante.texte === a.texte) return; file.push(a); if (courante === null) montrer(t); },
+    ligne: () => courante ?? c.ligne(),
+  });
 }

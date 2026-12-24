@@ -71,12 +71,15 @@ test('J1-17 : glisser depuis le corps — Appel ; sans jeton libre, la question 
   b.glisser(b.ecran(55, 52), b.ecran(80, 40));
   assert.deepEqual(b.soumis, []);
   assert.deepEqual(b.etat().question, { x: 80, y: 40, typeAppel: 'etendue' });
-  // feuille, question, loupe : le glisser ferme l'état, sans commande, et ne fait rien d'autre
+  // feuille, loupe : le glisser ferme l'état et pose son Appel ; question : il en change la cible. Refondu (décision 155 b,
+  // D1 du joueur neuf : l'Appel se perdait en silence) ; ancienne forme, pour les trois états :
+  //   ferme(b, etat);
+  //   assert.deepEqual(b.soumis, [], etat);
   for (const etat of ['feuille', 'question', 'loupe']) {
     b = ouvrir[etat](banc());
     b.glisser(b.ecran(55, 52), b.ecran(80, 30));
-    ferme(b, etat);
-    assert.deepEqual(b.soumis, [], etat);
+    if (etat === 'question') assert.deepEqual(b.etat().question, { x: 80, y: 30, typeAppel: 'etendue' }); else ferme(b, etat);
+    assert.deepEqual(b.soumis, etat === 'question' ? [] : [appeler(80, 30, 'etendue')], etat);
     assert.equal(b.etat().ruban, null);
   }
 });
@@ -96,10 +99,11 @@ test('J1-17 : toucher le sol libre, une tache ou un flocon révélé — Appel p
   b = banc({ jetons: { libres: 0 } });
   b.toucher(b.ecran(80, 40));
   assert.deepEqual([b.soumis, b.etat().question], [[], { x: 80, y: 40, typeAppel: 'etendue' }]);
-  // feuille et question : le toucher ferme, sans commande
+  // feuille et question : le toucher du sol nu ferme, sans commande. Refondu (décision 155 b : (80, 30) est dans la tache de F2,
+  // une cible, que tests/ordres-155.test.mjs essaie) ; ancienne forme : b.toucher(b.ecran(80, 30));
   for (const etat of ['feuille', 'question']) {
     b = ouvrir[etat](banc());
-    b.toucher(b.ecran(80, 30));
+    b.toucher(b.ecran(40, 30));
     ferme(b, etat); assert.deepEqual(b.soumis, [], etat);
   }
   // loupe : dehors, elle se ferme ; dedans, le toucher choisit sous le doigt, à la loupe (× 2) : ici le sol, donc un Appel
@@ -119,11 +123,14 @@ test('J1-17 : toucher une épingle — sa feuille ; remplacer dans la question ;
   let b = banc();
   b.toucher(b.ecran(60, 40));
   assert.deepEqual(b.etat().feuille, { genre: 'epingle', numero: 3, rang: 0, x: 60, y: 40, leve: false, puces: [{ genre: 'epingle', numero: 3, rang: 0 }] });
-  // une autre feuille ouverte (le cœur) : le toucher sur l'épingle ne fait que la fermer
+  // une autre feuille ouverte (le cœur) : le toucher sur l'épingle la remplace par celle de l'épingle (décision 157 b ; il ne
+  // faisait que la fermer) ; le toucher suivant, sur la même épingle, ferme
   b = banc();
   b.toucher(b.ecran(51, 50));
   assert.equal(b.etat().feuille?.genre, 'coeur');
   b.toucher(b.ecran(60, 40));
+  assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero, b.soumis], ['epingle', 3, []]);
+  b.attendre(600); b.toucher(b.ecran(60, 40));
   ferme(b, 'feuille'); assert.deepEqual(b.soumis, []);
   // la question : remplacer cette épingle par la cible du glisser
   b = ouvrir.question(banc());
@@ -247,7 +254,11 @@ test('J1-17 : bouton de la feuille — [Lever] soumet rappeler et annonce le jet
   // l'épingle disparue de la trame ne ferme pas la feuille d'une épingle levée ; un toucher la ferme
   b.trame({ epingles: [], jetons: { libres: 1, verrous: [{ fin: 360 }] } });
   assert.equal(b.etat().feuille.leve, true);
-  b.toucher(b.ecran(80, 30)); ferme(b, 'feuille'); assert.equal(b.soumis.length, 1);
+  // (décision 157 h) le pouls annoncé passé, elle se ferme : elle restait ouverte et vide
+  { const c = banc(), T0 = c.ctl.etat() && MONDE.tic; c.toucher(c.ecran(60, 40)); c.ctl.bouton('lever'); const vide = { epingles: [], jetons: { libres: 1 } };
+    c.trame({ ...vide, tic: T0 + 60 }); assert.equal(c.etat().feuille?.leve, true); c.trame({ ...vide, tic: T0 + 61 }); assert.equal(c.etat().feuille, null); }
+  // (refondu, décision 155 b : un point du sol nu ; ancienne forme : b.ecran(80, 30), dans la tache de F2)
+  b.toucher(b.ecran(40, 30)); ferme(b, 'feuille'); assert.equal(b.soumis.length, 1);
   // la feuille du cœur n'a pas de bouton
   b = banc(); b.toucher(b.ecran(51, 50)); b.ctl.bouton('lever'); assert.deepEqual(b.soumis, []);
 });
@@ -310,7 +321,9 @@ test('J1-17 : Temps et Lentille agissent dans chaque état, sans rien fermer', (
     b.touche('Digit2'); b.touche('Digit3'); b.touche('Digit1');
     assert.deepEqual(b.reglages, [0, 1, 2, 4, 1, 0, 1, 2, 4, 1], etat);
     b.ctl.bouton('lentille'); assert.equal(b.etat().lentille, 1);
-    b.touche('Tab'); b.touche('Tab', 'haut'); assert.equal(b.etat().lentille, 0);
+    // (refondu au lot S1-1d, docs/v2/s1/SPEC.md § 3.2 et § 6.2 : la lentille passe de Tab à V ; forme d'avant :
+    //     b.touche('Tab'); b.touche('Tab', 'haut'); assert.equal(b.etat().lentille, 0);)
+    b.touche('KeyV'); b.touche('KeyV', 'haut'); assert.equal(b.etat().lentille, 0);
     const apres = b.etat();
     for (const quoi of ['feuille', 'question', 'loupe']) assert.deepEqual(apres[quoi], avant[quoi], `${etat} : ${quoi}`);
     assert.deepEqual(b.soumis, []);
@@ -333,15 +346,20 @@ test('J1-17 : Échap ferme l\'état le plus haut (loupe, puis question, puis feu
   b.ctl.bouton('fermer'); ferme(b, 'feuille');
 });
 
-test('J1-17 : Maj tenue ralentit, la relâcher rend la vitesse ; deux Maj comptent ensemble', () => {
+// (refondu au lot S1-1d, docs/v2/s1/SPEC.md § 3.2 et § 6.2 : le ralenti passe de Maj à B ; forme d'avant : « Maj tenue ralentit,
+// la relâcher rend la vitesse ; deux Maj comptent ensemble », les mêmes suites avec ShiftLeft et ShiftRight ; le compte de deux
+// touches tenues reste celui du contrôle, joué ici par deux actions « lent » de la même touche après une perte de focus)
+test('J1-17 : B tenue ralentit, la relâcher rend la vitesse ; Maj n\'y fait plus rien', () => {
   const b = banc();
-  b.touche('ShiftLeft'); b.touche('ShiftRight'); b.touche('ShiftLeft', 'haut');
+  b.touche('ShiftLeft'); b.touche('ShiftRight'); assert.deepEqual(b.ralentis, []); assert.equal(b.etat().lent, false);
+  b.touche('ShiftLeft', 'haut'); b.touche('ShiftRight', 'haut');
+  b.touche('KeyB'); b.touche('KeyB');
   assert.deepEqual(b.ralentis, [true]);
   assert.equal(b.etat().lent, true);
-  b.touche('ShiftRight', 'haut');
+  b.touche('KeyB', 'haut');
   assert.deepEqual(b.ralentis, [true, false]);
-  b.touche('ShiftLeft'); b.ctl.gestes.annuler(0);
-  assert.deepEqual(b.ralentis, [true, false, true, false], 'une perte de focus relâche Maj');
+  b.touche('KeyB'); b.ctl.gestes.annuler(0);
+  assert.deepEqual(b.ralentis, [true, false, true, false], 'une perte de focus relâche B');
 });
 
 test('J1-17 : règle — un doigt qui bouge de plus de 10 px avant 0,35 s donne un ruban, jamais une loupe', () => {

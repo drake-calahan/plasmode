@@ -22,6 +22,13 @@
 //
 // Usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]
 //   (défaut : graine 1, la durée du lieu + 60 tics ; code 0 si tous les seuils tiennent, 1 sinon)
+// (Sprint S1, lot S1-1d, S1-05) node tools/verifier-ecran.mjs --fenetre [--graine g] [--lieux a,b] [--captures dossier] [--json] : les
+//   six lieux dans Chromium sans tête, trois tailles, les instants du banc (panneau Pouls ouvert compris) ; code 0 si tout bouton visible est dans la fenêtre, texte compris, et
+//   si aucune place du HUD n'en coupe une autre
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, etatPartie, choisirCarte, mondeDe, journal, evenements } from '../src/jeu/partie.js';
@@ -30,6 +37,7 @@ import { goal } from '../src/logique/lieux/objectifs.js';
 import { creerLecteur, EVENEMENTS, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { instantsFenetre } from './banc/fenetre-s1.mjs';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
 import { creerPolitiqueEcran, COMMANDES_SCRIPTE_ACTE2 } from '../src/interface/automates/politiques-ecran.js';
 import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
@@ -86,20 +94,24 @@ export function libellesPortes(types) {
 /**
  * Les politiques écran des lieux de l'acte II (lots L, tâche 4), fabriques `({ graine, lieu }) => decider(o, sortie)`
  * (décision 96 i) : Le dédale (lot L2, tâche 4), la politique de son Scripté sur la vue observée (creerPolitiqueEcran,
- * politiques-ecran.js ; options par défaut, décision 115 a). Forme d'avant (lot I2b) : aucune.
+ * politiques-ecran.js ; options par défaut, décision 115 a). Forme d'avant (lot I2b) : aucune. (Lot L3, tâche 4) Carmin, la
+ * politique de son Scripté sur la vue observée (options par défaut) ; Carmin n'est pas livré (lot-l3-3.md) : l'outil ne le
+ * joue pas tant que sa ligne manque au tableau « Livraisons ».
  */
 export const POLITIQUES_ECRAN_ACTE2 = Object.freeze({
   dedale: () => { const p = creerPolitiqueEcran('dedale'); return (o, sortie) => p.decider(o, sortie); },
+  carmin: () => { const p = creerPolitiqueEcran('carmin'); return (o, sortie) => p.decider(o, sortie); },
 });
 
 /**
  * Une partie de l'acte II jouée par l'automate à l'écran : `source` (données de lieu), `graine`, `decider(o, sortie)` (la
  * politique sur observer()), `duree` (tics ; la fin du lieu + 60 par défaut). La caméra de la page au téléphone cible
  * (823 × 707, disposition du J2), le contrôle avec les notions et les aides du lieu, l'automate par gestes (parGestes).
- * Rend { gagne, ticGagne, issue, avancement, soumises, commandes (par libellé, libelleCommande), jouees, decidees, manques, directes, refus, pasCoeur, notions,
- * temps } ; `directes` : les commandes du journal de la partie que le contrôle n'a pas soumises (0 attendu).
+ * (Sprint S1, lot S1-1a) `suivre(P, evenements)` : appelé après chaque tic, pour une sonde (tools/sondes/usure-s1.mjs).
+ * Rend { gagne, ticGagne, issue, avancement, soumises, commandes (par libellé, libelleCommande), jouees, decidees, manques, manquesTypes (lot L3,
+ * tâche 4 : les manquées par type), directes, refus, pasCoeur, notions, temps } ; `directes` : les commandes du journal de la partie que le contrôle n'a pas soumises (0 attendu).
  */
-export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12 }) {
+export function partieEcranActe2({ source, graine = 1, decider, duree = null, largeur = 823, hauteur = 707, bruit = 12, suivre = null }) {
   const t0 = performance.now(), lieu = structuredClone(source), P = creerPartie(lieu, { graine }), lecteur = creerLecteur();
   const notions = [...(lieu.notions ?? []), ...(lieu.aides ?? [])];
   const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur, j2: true }), boite = lieu.murs.boiteRonde;
@@ -120,10 +132,12 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
     const e = etatPartie(P);
     if (e.etat !== 'enCours' && !e.pioche) break;
     avancerPartie(P, 1);
-    for (const ev of evenements(P)) {
+    const publies = evenements(P);
+    for (const ev of publies) {
       if (ev.type === 'lieuGagne' && ticGagne === null) ticGagne = ev.tic;
       if (ev.type === 'coeurDeplace' && ev.org === 1 && ev.cause === 'commande') pasCoeur++;
     }
+    if (suivre !== null) suivre(P, publies);
     for (let pris = prendreTrame(P); pris; pris = prendreTrame(P)) {
       const vue = lecteur.lire(pris.buffer);
       compterRefus(vue, refus);
@@ -135,9 +149,12 @@ export function partieEcranActe2({ source, graine = 1, decider, duree = null, la
   const issue = etatPartie(P), b = automate.bilan(), g = goal(mondeDe(P), 1);
   return { lieu: lieu.nom, graine, duree: fin, gagne: issue.etat === 'gagne' || ticGagne !== null, ticGagne,
     issue: { etat: issue.etat, cause: issue.cause ?? null, tic: issue.tic ?? null }, avancement: g.avancement ?? null,
-    soumises, commandes, jouees: b.jouees, decidees: b.decidees, manques: b.manques.length, directes: journal(P).length - parControle,
+    soumises, commandes, jouees: b.jouees, decidees: b.decidees, manques: b.manques.length, manquesTypes: compterTypes(b.manques), directes: journal(P).length - parControle,
     refus, pasCoeur, notions, temps: Math.round(performance.now() - t0) };
 }
+
+// (lot L3, tâche 4) les décisions manquées comptées par type de commande ({ remplacer: 5, … })
+const compterTypes = manques => { const n = {}; for (const m of manques) n[m.type] = (n[m.type] ?? 0) + 1; return n; };
 
 /** Les seuils du § 10.D sur une partie : la liste des manquements (vide si tout tient). */
 export function seuilsPartie(r) {
@@ -228,18 +245,76 @@ export function verifierLieux({ lieux = LIEUX_ACTE_II, livre = lieuLivre, charge
   return { parties, manquements, lignes, sansNotion, nonDecidees, nonPortees: z1 ? [] : commandesNonPortees(parties), z1 };
 }
 
+// ---------------------------------------------------------------- (sprint S1, lot S1-1d, critère S1-05) la fenêtre
+
+/**
+ * La requête du banc de la fenêtre. « temps=tics » (page.js, creerTempsAffiche ; corrections de S1-1f, m6) : une bulle ou une
+ * ligne y dure ses secondes de jeu, non celles du rendu, et le relevé est le même sur une machine lente.
+ */
+export const requeteFenetre = (lieu, graine = 1) => `mute&touch&banc&campagne=1&lieu=${lieu}&graine=${graine}&vitesse=0&temps=tics&dpr=0.4&automate=scripte`;
+
+/** Le banc de la fenêtre (tools/banc/fenetre-s1.mjs) joué à un lieu, dans Chromium sans tête : ses relevés. */
+async function releverFenetre(lieu, { graine = 1, captures = '' } = {}) {
+  const sortie = path.join(tmpdir(), `fenetre-s1-${process.pid}-${lieu}.json`), ici = path.dirname(fileURLToPath(import.meta.url));
+  const code = await new Promise(ok => spawn(process.execPath, [path.join(ici, 'conteneur.mjs'), path.join(ici, 'banc', 'fenetre-s1.mjs'), '--largeur', '1400', '--hauteur', '966', '--attente', '3000',
+    '--requete', requeteFenetre(lieu, graine)], { stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, LIEU: lieu, SORTIE: sortie, CAPTURES: captures } }).on('exit', ok));
+  try { return JSON.parse(readFileSync(sortie, 'utf8')); } catch { throw new Error(`${lieu} : le banc n'a rien relevé (code ${code})`); }
+}
+
+/**
+ * S1-05 : à chaque lieu, aux trois tailles (1400 × 966, 823 × 707, 369 × 905) et à ses instants (instantsFenetre : début, milieu,
+ * feuille ouverte, et le panneau Pouls ouvert, un cran choisi, un cran refusé ; et chaque bulle à sa venue, sur ce panneau), tout bouton visible a sa boîte dans la fenêtre et son
+ * texte dans sa boîte, et aucune place du HUD n'en coupe une autre. `relever(lieu)` rend
+ * les relevés du banc. Rend { releves, boutons, coupes, manquements } ; `coupes` : les textes coupés, dits et non jugés.
+ */
+export async function verifierFenetre({ lieux = ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale'], relever = releverFenetre } = {}) {
+  const r = { releves: 0, boutons: 0, coupes: [], manquements: [] };
+  for (const lieu of lieux) {
+    const l = await relever(lieu);
+    for (const x of l) {
+      const ou = `${lieu}, ${x.instant}, ${x.taille}`;
+      r.releves++; r.boutons += x.boutons;
+      for (const b of x.hors) r.manquements.push(`${ou} : bouton hors de la fenêtre, « ${b.nom} » (x ${Math.round(b.x)} à ${Math.round(b.x + b.l)})`);
+      for (const b of x.debords ?? []) r.manquements.push(`${ou} : texte hors de son bouton, « ${b.nom} » (y ${Math.round(b.texte.haut)} à ${Math.round(b.texte.bas)} pour ${Math.round(b.y)} à ${Math.round(b.y + b.h)})`);
+      for (const [a, b, largeur, hauteur] of x.chevauchements) r.manquements.push(`${ou} : ${a} / ${b} : ${largeur} × ${hauteur}`);
+      for (const c of x.coupes ?? []) r.coupes.push(`${ou} : ${typeof c === 'string' ? c : JSON.stringify(c)}`);
+    }
+    // (corrections de S1-1f, m6) les bulles relevées à leur venue s'ajoutent aux instants fixes ; un lieu à [Pouls] en montre une au moins
+    const attendus = 3 * instantsFenetre(lieu).length, bulles = l.filter(x => x.instant.startsWith('bulle ')).length, fixes = l.length - bulles;
+    if (fixes !== attendus) r.manquements.push(`${lieu} : ${fixes} relevés, ${attendus} attendus`);
+    if (bulles === 0 && instantsFenetre(lieu).includes('pouls')) r.manquements.push(`${lieu} : aucune bulle relevée sur le panneau Pouls ouvert`);
+  }
+  return r;
+}
+
+async function principalFenetre({ graine, lieux, captures, json }) {
+  const r = await verifierFenetre({ ...(lieux ? { lieux } : {}), relever: lieu => releverFenetre(lieu, { graine, captures }) });
+  if (json) console.log(JSON.stringify(r));
+  else {
+    console.log(`S1-05 : ${r.releves} relevés (graine ${graine}), ${r.boutons} boutons visibles, ${r.manquements.length} manquement(s), ${r.coupes.length} texte(s) coupé(s)`);
+    for (const m of r.manquements) console.log(`MANQUEMENT ${m}`);
+    for (const c of r.coupes) console.log(`texte coupé : ${c}`);
+  }
+  return r.manquements.length ? 1 : 0;
+}
+
 // une partie en une ligne de texte
 const resumePartie = r => `${r.gagne ? `gagnée au tic ${r.ticGagne}` : `${r.issue.etat}, avancement ${r.avancement}`} ; soumises ${JSON.stringify(r.soumises)} ; manquées ${r.manques} ; pas du cœur ${r.pasCoeur} ; refus ${JSON.stringify(r.refus)} ; ${r.temps} ms (sous charge)`;
 
 function principal(args) {
-  const o = { graine: 1, duree: null, json: false };
+  const o = { graine: 1, duree: null, json: false, fenetre: false, lieux: null, captures: '' };
   for (let a = 0; a < args.length; a++) {
     const v = args[a];
     if (v === '--json') o.json = true;
+    else if (v === '--fenetre') o.fenetre = true;
+    else if (v === '--lieux' && args[a + 1]) o.lieux = args[++a].split(',');
+    else if (v === '--captures' && args[a + 1]) o.captures = path.resolve(args[++a]);
     else if (v === '--graine' && /^\d+$/.test(args[a + 1] ?? '')) o.graine = Number(args[++a]);
     else if (v === '--duree' && /^\d+$/.test(args[a + 1] ?? '')) o.duree = Number(args[++a]);
-    else { console.error('usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json]'); return 2; }
+    else { console.error('usage : node tools/verifier-ecran.mjs [--graine g] [--duree t] [--json] | --fenetre [--graine g] [--lieux a,b] [--captures dossier] [--json]'); return 2; }
   }
+  if (o.fenetre) return principalFenetre(o);
   const substitut = { nom: 'couloir', source: () => lieuCouloir(), politique: () => creerPolitiqueCouloir() };
   const { parties, manquements, lignes, sansNotion, nonDecidees, nonPortees } = verifierLieux({ graine: o.graine, duree: o.duree, substitut });
   for (const l of lignes) {
@@ -254,4 +329,4 @@ function principal(args) {
   return manquements.length ? 1 : 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = principal(process.argv.slice(2));
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = await principal(process.argv.slice(2));

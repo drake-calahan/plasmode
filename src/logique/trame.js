@@ -41,12 +41,18 @@ import {
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
-  GI_LARGEUR,
+  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
+  EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
 } from './trame-format.js';
+import { MERCI, assiegee } from './traiter.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
-import { plafondCoeur } from './coeur.js';
+import { coeurIrait, plafondCoeur } from './coeur.js';
+import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
 import { progressionCarte } from './evolution/apercus-cartes.js';
@@ -171,8 +177,9 @@ function ranger(E, type, a1, a2, a3) {
   E.fin++;
 }
 
-// (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32
-const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32;
+// (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
+// (sprint S1, lot S1-1b) et 34, l'ordre invalide
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34;
 // a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
 function tresorFusion(t) {
   if (t === undefined || t === null) return 0;
@@ -185,6 +192,9 @@ function coder(E, e, L) {
   const org = e.org, type = e.type;
   if (!aCle(EVENEMENTS, type)) return;
   const T = EVENEMENTS[type];
+  // S1 (§ 2.4) : l'épingle usée du joueur seulement, codée comme intentionAtteinte
+  // (et la Morsure usée, décision 154 e du J3)
+  if (type === 'epingleUsee' || type === 'morsureUsee') { if (org === 1) ranger(E, T, e.epingle | 0, org, (e.y | 0) * L + (e.x | 0)); return; }
   if (T >= 22) { coderJ2(E, e, T); return; }   // J2 : pour tout organisme
   if (org !== undefined && org !== 0 && org !== 1) return;
   switch (type) {
@@ -201,8 +211,8 @@ function coder(E, e, L) {
     case 'coeurFondu': ranger(E, T, e.coeur | 0, e.recoit | 0, org | 0); break;
     case 'coeurPerdu': ranger(E, T, e.coeur | 0, e.cellule | 0, org | 0); break;
     case 'organismeMort': ranger(E, T, org | 0, 0, 0); break;
-    // (décision 106 d du J3, lot I3b) les refus 29 à 32 portent en a3 l'organisme refusé, les autres l'épingle (0 sans)
-    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0); break; }
+    // (décision 106 d du J3, lot I3b) les refus 29 à 32 (et 34, S1) portent en a3 l'organisme refusé, les autres l'épingle (0 sans)
+    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : e.epingle | 0); break; }
     case 'structure': {
       const nom = e.structure, t = aCle(TYPES_STRUCTURE, nom) ? TYPES_STRUCTURE[nom] : -1;
       const c = t >= 0 ? CLASSES_STRUCTURE[t].indexOf(e.classe) : 0;
@@ -247,6 +257,8 @@ function coderJ2(E, e, T) {
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
+    // sprint S1, § 2.16 : la cellule rompue du joueur et sa cause (rupture.js ne publie que pour l'organisme 1)
+    case 'rupture': if ((e.org | 0) === 1) ranger(E, T, 1, e.cellule | 0, e.cause | 0); break;
     // lot C2 : la colonie vidée, a1 le numéro du gisement dans le lieu (celui du champ 7), a2 le nutriment
     case 'lysat': ranger(E, T, e.gisement - 1, e.k | 0, 0); break;
     // lot C2, décision 73 (f) : a1 la cellule, a2 le type visé, a3 l'organisme ; celui du joueur seulement (la cellule
@@ -485,7 +497,7 @@ function ecrireJ3(v, monde, org) {
       const j = CP_LARGEUR * i;
       if (proprio[i] !== 1) { cp[j] = 0; cp[j + 1] = 0; cp[j + 2] = 0; ti[i] = 0; continue; }
       const mi = m[i], t = tt[i], c = tc[i];
-      cp[j] = comp * mi + ecart[i]; cp[j + 1] = sK !== null ? sK[i] : 0; cp[j + 2] = (cap * mi + capV * vol[i]) * phi[i] + prov[i];
+      cp[j] = comp * mi + ecart[i]; cp[j + 1] = sK !== null ? sK[i] : 0; cp[j + 2] = (cap * mi + capV * vol[i]) * monde.facteurC[i] * phi[i] + prov[i];
       ti[i] = t | ((c !== 255) & (c !== t) ? TI_ATTENTE : 0);
     }
   }
@@ -523,6 +535,95 @@ function ecrireJ3(v, monde, org) {
   // dans etatJ2.autodigestionDernier) ; 0 sans organisme et au-delà de K
   const ad = v.autodigestion, dernier = org !== null && org.etatJ2 ? org.etatJ2.autodigestionDernier : undefined, nK = dernier !== undefined ? dernier.length : 0;
   for (let k = 0; k < 3; k++) ad[k] = k < nK ? dernier[k] : 0;
+  // 47 (lot V1, décision 148 b) : les voies de l'objectif rivale
+  ecrireVoies(monde, v.voies);
+  // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
+  ecrireOrdres(monde, org, v.ordres, monde.tic);
+  // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
+  ecrireEcheances(monde, org, v.echeances);
+  const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
+  for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
+  // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
+  bp[BP_SEUL] = org !== null && choisitSaPousse(monde, org) ? 3 - porteeSeule(monde, org) : 0;
+}
+
+// Champ 48 (trame-format.js, EC_*) : la faim de chaque cœur du joueur (coeur.js, migrerCoeurs), lue de l'état ; rien n'y est
+// écrit. La faim d'un cœur monte d'un cran aux tics ≡ per − 1 (mod per) ; il marche au premier tic ≡ pas − 1 (mod pas) où
+// elle vaut 3 au moins. (décisions 155 c, 157 e) Un cœur qui n'irait nulle part n'a pas de date de marche : EC_EFFET −1. Lignes insérées à leur rang (tEffet, puis genre, puis x), les plus tardives perdues au-delà de 8.
+function ecrireEcheances(monde, org, t) {
+  t.fill(0);
+  if (org === null) return;
+  const coeurs = org.etat.coeurs, per = org.P.periodePouls | 0, pas = org.P.pasFaim | 0, tic = monde.tic, L = monde.L;
+  const t1 = prochain(tic, per);   // la prochaine fin de pouls
+  let n = 0;
+  for (let h = 0; h < coeurs.length; h++) {
+    const k = coeurs[h].faim, c = coeurs[h].cellule;
+    if (k <= 0 || c < 0) continue;
+    const effet = prochain(k >= 3 ? tic : t1 + (2 - k) * per, pas), x = c % L;
+    n = insererEcheance(t, n, GENRES_ECHEANCE.faim, t1 - k * per, coeurIrait(monde, org, coeurs[h]) ? effet : -1, x, (c / L) | 0, k < 3 ? k : 3);
+  }
+}
+// le premier tic ≥ t congru à per − 1 (mod per)
+function prochain(t, per) { return t + (per - 1 - t % per); }
+function insererEcheance(t, n, genre, debut, effet, x, y, etat) {
+  let r = n;
+  while (r > 0) {
+    const a = EC_LARGEUR * (r - 1), d = t[a + EC_EFFET] - effet, g = t[a + EC_GENRE] - genre;
+    if (d < 0 || (d === 0 && (g < 0 || (g === 0 && t[a + EC_X] <= x)))) break;
+    r--;
+  }
+  if (r >= EC_LIGNES) return n;
+  const m = n < EC_LIGNES ? n : EC_LIGNES - 1;
+  for (let a = EC_LARGEUR * (m + 1) - 1; a >= EC_LARGEUR * (r + 1); a--) t[a] = t[a - EC_LARGEUR];
+  const b = EC_LARGEUR * r;
+  t[b + EC_GENRE] = genre; t[b + EC_DEBUT] = debut; t[b + EC_EFFET] = effet; t[b + EC_X] = x; t[b + EC_Y] = y; t[b + EC_ETAT] = etat;
+  return m + 1;
+}
+
+// Champ 50 (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; trame-format.js, OR_*) : une ligne par épingle du joueur, dans l'ordre
+// de org.etat.intentions (celui du champ 9). Lu de l'état, rien n'y est écrit ; des entiers seulement.
+function ecrireOrdres(monde, org, t, tic) {
+  const liste = org !== null ? org.etat.intentions : null, n = liste !== null ? liste.length : 0;
+  const relatif = serviceRelatif(monde), usure = relatif ? monde.etatJ2.lieu.usure | 0 : 0, usureM = monde.etatJ2.lieu.usureMorsure | 0;
+  for (let r = 0; r < OR_LIGNES; r++) {
+    const b = OR_LARGEUR * r;
+    for (let c = 0; c < OR_X1; c++) t[b + c] = 0;
+    for (let c = OR_X1; c < OR_SEUIL; c++) t[b + c] = -1;
+    t[b + OR_SEUIL] = 0; t[b + OR_RESTE] = -1;
+    if (r >= n) continue;
+    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE;
+    const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
+    let servie = 0;
+    for (let c = 0; c < SERVIES_CASES; c++) servie += org.serviesEpingles[SERVIES_LARGEUR * c + r + 1];
+    t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : 0; t[b + OR_SERVIE] = relatif ? servie : -1;
+    t[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];
+    t[b + OR_SEUIL] = g !== 0 ? seuilTenue(monde, g) : appel ? 1 : 0;
+    t[b + OR_RESTE] = usure > 0 && appel ? usure - org.sansProgres[r] : -1;
+    // (décision 154 e du J3 : une Morsure qui s'use dit de même ses tics sans effet et ceux qui lui restent, 0 au moins ;
+    // relevée à la fin d'un pouls)
+    if (usureM > 0 && type === TYPE_MORSURE && e.vu !== undefined) {
+      const sans = tic - e.vu; t[b + OR_SANS_PROGRES] = sans; t[b + OR_RESTE] = sans < usureM ? usureM - sans : 0;
+    }
+  }
+}
+
+// Champ 47 (lot V1 du J3, décision 148 b ; trame-format.js, VO_*) : à l'objectif rivale du lieu, le plus long compte de
+// pas de merci (monde.etatJ2.mercis, traiter.js) d'un cœur du premier organisme de la souche visée envers le joueur, borné
+// à MERCI.pas ; MERCI.pas ; ses cellules vivantes ; la brèche coupée (etatJ2.brecheC) et le siège (assiegee, la règle de
+// traiter.js, sans masque de pénombre : celle qui fait compter les pas). −1 partout ailleurs. Rien de neuf dans l'état.
+function ecrireVoies(monde, vo) {
+  const lieu = monde.etat.lieu, ob = lieu ? lieu.objectif : null, J = monde.etatJ2, O = monde.organismes;
+  let az = null;
+  if (ob !== null && ob !== undefined && ob.type === 'rivale' && J !== undefined) {
+    const s = ob.souche ?? 2;
+    for (let q = 2; q < O.length && az === null; q++) if (O[q] && O[q].etatJ2 && O[q].etatJ2.souche === s) az = O[q];
+  }
+  if (az === null) { vo[VO_PRESSION] = -1; vo[VO_PAS] = -1; vo[VO_RESTE] = -1; vo[VO_SIEGE] = -1; return; }
+  const M = J.mercis;
+  let p = 0;
+  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) p = l.compte; }
+  vo[VO_PRESSION] = p < MERCI.pas ? p : MERCI.pas; vo[VO_PAS] = MERCI.pas; vo[VO_RESTE] = az.n;
+  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0);
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

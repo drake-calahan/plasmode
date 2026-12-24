@@ -34,7 +34,8 @@ const ANNEXE = {
     'Lame', 'Rétracter', 'Vouer', 'Fermer', 'Ouvrir', 'Enkyster', 'Déplacer le cœur', 'Traiter', 'Troc', 'Accepter',
     'Semer', 'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle',
     'Exprimer', 'Ambition', 'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer',
-    'Continuer', 'Rejouer', 'Choisir', 'Refaire'],
+    'Continuer', 'Rejouer', 'Choisir', 'Refaire',
+    'Tenir'],   // Tenir : sprint S1 (docs/v2/s1/SPEC.md § 2.7 et § 3.2 ; décision 151 a), à la fin de sa famille ; forme d'avant : sans lui
   'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],
@@ -120,7 +121,8 @@ const CONSEILS_EVEIL = [
   'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
   'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
   'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
-  'Tab ou le bouton Lentille : voir ce que portent les veines.',
+  // (refondu au lot S1-1d, SPEC § 3.2 : V pour la lentille ; forme d'avant : 'Tab ou le bouton Lentille : …')
+  'V ou le bouton Lentille : voir ce que portent les veines.',
 ];
 
 test('lexique : la liste close de l\'annexe, famille par famille et terme par terme, figée', () => {

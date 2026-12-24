@@ -145,14 +145,16 @@ const CHAMPS_DE_L_ORGANISME = ['id', 'nom', 'joueur', 'P', 'etat', 'etatJ2', 'li
  * `taille` : un tableau de taille fixe (par exemple une table de pistes), créé avec l'organisme, sauvegardé et restauré
  * comme les autres.
  */
-export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N, j2 = false, j3 = false } = {}) {
+export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N, j2 = false, j3 = false, s1 = false } = {}) {
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   if (monde.champsOrganisme.some(c => c.nom === nom)) throw new Error(`monde : le champ d'organisme « ${nom} » existe déjà`);
   if (CHAMPS_DE_L_ORGANISME.includes(nom)) throw new Error(`monde : « ${nom} » est un nom réservé de l'organisme`);
   if (!Number.isInteger(taille) || taille < 1) throw new RangeError(`monde : taille du champ d'organisme « ${nom} » invalide`);
   // j3 : un champ d'organisme de l'acte II (cahier du jalon 3, partie 1 § 5.2 : retenue), compté comme un champ du J2 (j2
   // implicite) ; un état du J1 ou du J2 (instantané sans lui, état creux de version 1 à 3) ne le porte pas
-  monde.champsOrganisme.push({ nom, type, defaut, taille, j2: j2 || j3, j3 });
+  // s1 : un champ du sprint S1 (docs/v2/s1/SPEC.md § 2), compté comme un champ de l'acte II (j3 implicite) ; un état
+  // d'avant S1 (instantané sans lui, état creux de version 1 à 5) ne le porte pas
+  monde.champsOrganisme.push({ nom, type, defaut, taille, j2: j2 || j3 || s1, j3: j3 || s1, s1 });
 }
 
 /** Ajoute une étape au tic. `periode` : une fois tous les `periode` tics (10 = une fois par seconde), au tic de reste `phase`. */
@@ -464,7 +466,9 @@ function champNeutre(c, t) {
 // Les parties du J2 que l'empreinte compte : chaque clé de l'état simple du J2 qui n'est pas à sa valeur de chargement, et
 // chaque champ du J2 qui n'est pas partout à sa valeur par défaut, en entier, sous son nom.
 function partiesJ2(etatJ2, modele, parties) {
-  for (const k of trier(Object.keys(etatJ2), c => c)) if (!neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, k === 'prise' ? priseEmpreinte(etatJ2[k]) : etatJ2[k]);
+  // (sprint S1, § 2.17 : le budget du pouls se déduit du reste, aucune règle ne le lit ; hors de l'empreinte, il laisse aux
+  // journaux d'avant S1 les leurs. Ses propres essais : tests/pouls-s1.test.mjs)
+  for (const k of trier(Object.keys(etatJ2), c => c)) if (k !== 'budget' && !neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, k === 'prise' ? priseEmpreinte(etatJ2[k]) : etatJ2[k]);
 }
 // (décision 101 e du J3, lot R5) la prise par paire (5 nombres, indice = l'organisme qui a pris) entre à l'empreinte comme
 // le nombre du J2 quand seul le joueur (indice 1) a pris, le seul cas d'une partie du J2 : les journaux du J2 gardent

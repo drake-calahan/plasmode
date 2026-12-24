@@ -6,7 +6,7 @@
 // creerScripteLieu(nom, options) rend `{ nom, avant(P), apres(P, evenements), decisions }` (le contrat des automates de
 // tools/automates/automates.mjs) ; `decisions` : [{ tic, commandes }] de chaque trame où il a décidé quelque chose.
 // options : celles de la politique (contact : sort ; lampe : curiosite, avance ; dedale : parade, sansDeplacer, autoCoupe,
-// zone — lot L2, tâche 2) et `envelopper(vue, tic)` → la vue que lit la politique (un relevé, J2-52), null par défaut.
+// zone — lot L2, tâche 2 ; carmin : parade, jardinier, sansCiterne, cran — lot L3, tâche 2) et `envelopper(vue, tic)` → la vue que lit la politique (un relevé, J2-52), null par défaut.
 import { soumettreJoueur, prendreTrame, rendreTrame, etatPartie, choisirCarte, creerPartie, avancerPartie, evenements, empreintePartie, journal, mondeDe } from '../../src/jeu/partie.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../../src/interface/vue-ecran.js';
@@ -15,11 +15,12 @@ import { politiqueContact, creerMemoireContact } from '../../src/interface/autom
 import { politiqueLampe, creerMemoireLampe } from '../../src/interface/automates/politique-lampe.js';
 import { politiqueEveil } from '../../src/interface/automates/politique-eveil.js';
 import { politiqueDedale, creerMemoireDedale } from '../../src/interface/automates/politique-dedale.js';
+import { politiqueCarmin, creerMemoireCarmin } from '../../src/interface/automates/politique-carmin.js';
 import { decide } from '../../src/interface/automates/scripte.js';
 import { readFileSync } from 'node:fs';
 
 /** Les lieux dont un Scripté existe (Éveil : politiqueEveil, aux fins de pouls seulement, comme au J1). */
-export const SCRIPTES = Object.freeze(['eveil', 'detour', 'contact', 'lampe', 'dedale']);
+export const SCRIPTES = Object.freeze(['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']);
 
 /** Les données d'un lieu de l'acte I (src/logique/lieux/<nom>.json). */
 export const lireLieu = nom => JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
@@ -31,6 +32,8 @@ function politiqueDe(nom, options) {
     case 'contact': { const m = creerMemoireContact(options); return { decider: (vue, d, s) => politiqueContact(vue, d, s, m), memoire: m }; }
     case 'lampe': { const m = creerMemoireLampe(options); return { decider: (vue, d, s) => politiqueLampe(vue, d, s, m), memoire: m }; }
     case 'dedale': { const m = creerMemoireDedale(options); return { decider: (vue, d, s) => politiqueDedale(vue, d, s, m), memoire: m }; }
+    // (lot L3, tâche 4) envelopper est une option de la boucle, non du Scripté de Carmin, qui refuse une option inconnue
+    case 'carmin': { const { envelopper, ...o } = options; const m = creerMemoireCarmin(o); return { decider: (vue, d, s) => politiqueCarmin(vue, d, s, m), memoire: m }; }
     default: throw new RangeError(`Scripté inconnu « ${nom} » (${SCRIPTES.join(', ')})`);
   }
 }

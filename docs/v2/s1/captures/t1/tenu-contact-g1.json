@@ -1,0 +1,69 @@
+{
+ "scene": "tenu",
+ "lieu": "contact",
+ "graine": 1,
+ "riposte10": 20,
+ "captures": [
+  {
+   "fichier": "tenu-01-bras-tenu-riposte.png",
+   "quoi": "le bras tenu (Tenir posé à la souris, touche T) pendant le siège d'Azur, sa riposte à × 2",
+   "tic": 2805,
+   "texte": "+ 6 S par pouls Revenu + 27 · Entretien − 19 Pertes − 2 · Échanges ± 0 Trésor 15 / 15 S Appels libres : 2 Trésor plein : dépense-le (Poussée) Cœur repu OBJECTIF Mets Azur à ta merci, puis choisis Prive-la de flocons : 6 s de suite (0/6) ou tue toutes ses cellules (reste 92, dont 73 visibles) Temps restant 5:19 À 0:00, le lieu est perdu. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom ♥ Pouls ⟋ Lame",
+   "menace": "",
+   "epingles": [
+    {
+     "numero": 10,
+     "x": 50,
+     "y": 58,
+     "type": "tenir",
+     "age": 19,
+     "cible": {
+      "genre": "flocon",
+      "numero": 2,
+      "reste": 1053.1212158203125,
+      "distance": 0
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": null,
+   "carte": null
+  },
+  {
+   "fichier": "tenu-02-feuille-tenir.png",
+   "quoi": "la feuille de l'épingle Tenir",
+   "tic": 2805,
+   "texte": "+ 6 S par pouls Revenu + 27 · Entretien − 19 Pertes − 2 · Échanges ± 0 Trésor 15 / 15 S Appels libres : 2 Trésor plein : dépense-le (Poussée) Cœur repu OBJECTIF Mets Azur à ta merci, puis choisis Prive-la de flocons : 6 s de suite (0/6) ou tue toutes ses cellules (reste 92, dont 73 visibles) Temps restant 5:19 À 0:00, le lieu est perdu. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Vu Tenir : flocon de classe riche · âge 0:01 Pourquoi Ton corps reste attiré par ce flocon, même après l’avoir atteint. Son jeton est pris tant qu’elle tient. Décision Lever Remplacer D'abord Poussée Épingle ♥ Pouls ⟋ Lame",
+   "menace": "",
+   "epingles": [
+    {
+     "numero": 10,
+     "x": 50,
+     "y": 58,
+     "type": "tenir",
+     "age": 19,
+     "cible": {
+      "genre": "flocon",
+      "numero": 2,
+      "reste": 1053.1212158203125,
+      "distance": 0
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": "epingle",
+   "carte": null
+  }
+ ],
+ "erreurs": []
+}

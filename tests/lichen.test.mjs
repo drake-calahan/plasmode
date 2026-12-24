@@ -44,6 +44,7 @@ import { LIBRE } from '../src/logique/intention.js';
 import { candidatsRivale, listeCandidats, deciderRivale, sortDuCoeur, PHASE_RIVALES } from '../src/logique/rivales/rivale.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { GENRES_INTENTION as G, ACTES_SORT, disposition, tailleTrame, IA_LIGNES, IA_LARGEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET } from '../src/logique/trame-format.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const sortie = () => new Int32Array(8);
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
@@ -63,7 +64,7 @@ function battements(monde, org, tics) {
 // un lieu de l'acte II fabriqué sur la maille d'Éveil, un Lichen (souche 4) à l'est, une plaque de lumière et un gué
 // (forme de tests/carmin.test.mjs, lieuAvecCarmin)
 function lieuAvecLichen() {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiLichen'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });

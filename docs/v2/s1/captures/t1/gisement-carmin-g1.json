@@ -1,0 +1,49 @@
+{
+ "scene": "gisement",
+ "lieu": "carmin",
+ "graine": 1,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "gisement-01-feuille-gisement.png",
+   "quoi": "la feuille d'une colonie couverte, au toucher",
+   "tic": 840,
+   "texte": "PREMIÈRE FOIS Colonie : du P qui repousse. Ta Retenue règle ce que tu y prends. Touche-la : [Récolter] la garde, [Piller] la vide. × + 8 S par pouls Revenu + 15 · Entretien − 6 Pertes − 1 · Échanges ± 0 Trésor 0 / 120 S Appels libres : 1 P stocké 3moins de 1 P pourri P ± 0 OBJECTIF Stocke 100 P 2 colonies à plus de 60 P Manque 97 P Temps restant 10:36 ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Vu Gisement de P · reste 120 P colonie : 120 P Pourquoi Retenue Piller : prévu 0,2 P par pouls. Au rythme prévu, la colonie tient à 118 P. À ce rythme, elle ne s'épuise pas. Décision Cueillir ≤ 2 P par pouls équilibre 118 P Récolter ≤ 4 P par pouls équilibre 118 P Piller sans plafond équilibre 118 P Appel Colonie MENACE Carmin : raids dans 4:36 Elle coupera un pont vers une colonie. Un second chemin te la garde. ♥ Pouls ⟋ Lame Carnet",
+   "menace": "MENACE Carmin : raids dans 4:36 Elle coupera un pont vers une colonie. Un second chemin te la garde.",
+   "epingles": [
+    {
+     "numero": 2,
+     "x": 33,
+     "y": 89,
+     "type": "etendue",
+     "age": 780,
+     "cible": {
+      "genre": "tache",
+      "numero": 2,
+      "classe": "moyenne",
+      "distance": 33
+     },
+     "service": null
+    },
+    {
+     "numero": 4,
+     "x": 19,
+     "y": 31,
+     "type": "gisement",
+     "age": 60,
+     "cible": {
+      "genre": "flocon",
+      "numero": 7,
+      "reste": 119.77873229980469,
+      "distance": 1
+     },
+     "service": null
+    }
+   ],
+   "croix": 0,
+   "feuille": "gisement",
+   "carte": null
+  }
+ ],
+ "erreurs": []
+}

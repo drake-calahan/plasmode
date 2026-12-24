@@ -76,6 +76,9 @@ const sans = (b, etat) => {   // l'état de départ n'est plus là
   if (etat === 'lame') assert.equal(e.lame, false, 'Lame désarmée');
   if (etat === 'fantome') { assert.equal(e.fantome, null, 'fantôme annulé'); assert.equal(b.annules.length, 1, 'annulerFantome appelé'); }
 };
+// (refondu, décision 155 g, D6 : la Lame n'ouvre son aperçu chez une rivale que si un bout est à 2 cellules de ton corps, dans ton
+// territoire ou dans le couloir d'une Morsure ; forme d'avant de ces essais : « banc() », sans cellule du joueur près d'Azur)
+const PRES = { monde: { corps: [...CORPS, [78, 57], [81, 57]] } };
 const SOL = [80, 40], CELLULE_AZUR = [72, 60], CORPS_DEPART = [55, 52];
 
 test('J2-56 : glisser depuis le corps — Appel ou Morsure ; ferme la feuille ; coupe Lame armée ; annule le fantôme ; rien en pioche', () => {
@@ -98,35 +101,38 @@ test('J2-56 : glisser depuis le corps — Appel ou Morsure ; ferme la feuille ; 
   b = banc({ monde: { jetons: { libres: 0 } } });
   b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL));
   assert.deepEqual([b.soumis, b.etat().question], [[], { x: 80, y: 40, typeAppel: 'etendue' }]);
-  // feuille : ferme, sans commande
+  // feuille : ferme, et pose l'Appel. Refondu (décision 155 b, D1) ; ancienne forme : « ferme, sans commande »,
+  //   … sans(b, 'feuille'); assert.deepEqual(b.soumis, []);
+  const APPEL_SOL = [{ type: 'appeler', x: 80, y: 40, typeAppel: 'etendue' }];
   b = ouvrir.feuille(banc());
-  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'feuille'); assert.deepEqual(b.soumis, []);
+  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'feuille'); assert.deepEqual(b.soumis, APPEL_SOL);
   // Lame armée : la coupe, segment du glisser, par son fantôme ; la première cellule croisée est la tienne : ta coupe
   b = ouvrir.lame(banc());
   b.glisser(b.ecran(58, 51), b.ecran(58, 56));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 51, x1: 58, y1: 56 }]); sans(b, 'lame'); assert.deepEqual(b.soumis, []);
-  // fantôme en attente : annule
+  // fantôme en attente : annule, et pose l'Appel. Refondu (décision 155 b) ; ancienne forme : … assert.deepEqual(b.soumis, []);
   b = ouvrir.fantome(banc());
-  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'fantome'); assert.deepEqual(b.soumis, []);
+  b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'fantome'); assert.deepEqual(b.soumis, APPEL_SOL);
   // pioche ouverte : rien
   b = ouvrir.pioche(banc());
   b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); assert.deepEqual([b.soumis, b.lances], [[], []]);
 });
 
-test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe si le segment croise une veine, sinon désarme ; annule ; défile', () => {
+test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe si le segment croise une veine, sinon reste armée ; annule ; défile', () => {
   let b = banc(); const cx = b.camera.cx;
   b.glisser(b.ecran(85, 70), b.ecran(70, 70));
   assert.ok(b.camera.cx > cx + 5, 'la vue a glissé'); assert.deepEqual(b.soumis, []);
   b = ouvrir.feuille(banc()); const cx2 = b.camera.cx;
   b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'feuille'); assert.equal(b.camera.cx, cx2, 'le glisser ne fait que fermer');
   // Lame armée, en travers d'Azur depuis le vide : coupe étrangère sur Azur (la première cellule vivante croisée est à elle)
-  b = ouvrir.lame(banc());
+  b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(76, 57), b.ecran(76, 64));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); sans(b, 'lame');
-  // Lame armée, sans veine sous le segment : désarme, sans fantôme
+  // Lame armée, sans veine sous le segment : ni fantôme ni vue qui glisse, et la Lame reste armée (refondu, décision 157 k, défaut N9 :
+  // un second joueur neuf, son trait refusé sans un mot, posait un Appel au trait suivant ; forme d'avant : « désarme »)
   b = ouvrir.lame(banc()); const cx3 = b.camera.cx;
   b.glisser(b.ecran(85, 30), b.ecran(85, 40));
-  assert.deepEqual(b.lances, []); sans(b, 'lame'); assert.equal(b.camera.cx, cx3);
+  assert.deepEqual(b.lances, []); assert.equal(b.etat().lame, true, 'la Lame reste armée'); assert.equal(b.camera.cx, cx3);
   b = ouvrir.fantome(banc());
   b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'fantome');
   // pioche : défile les cartes, la vue ne bouge pas
@@ -137,16 +143,18 @@ test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe s
 
 test('J2-56 : glisser droit (souris) — coupe et fantôme ; ferme la feuille puis coupe ; Lame : coupe et désarme ; annule ; rien', () => {
   const droit = (b, a, c) => b.glisser(b.ecran(...a), b.ecran(...c), 'souris', 2);
-  let b = banc(); const cx = b.camera.cx, cy = b.camera.cy;
+  let b = banc(PRES); const cx = b.camera.cx, cy = b.camera.cy;
   droit(b, [76, 57], [76, 64]);
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]);
   assert.deepEqual([b.camera.cx, b.camera.cy], [cx, cy], 'le glisser droit ne bouge jamais la vue');
   b = ouvrir.feuille(banc());
   droit(b, [58, 49], [58, 56]); sans(b, 'feuille'); assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 49, x1: 58, y1: 56 }]);
-  b = ouvrir.lame(banc());
+  b = ouvrir.lame(banc(PRES));
   droit(b, [76, 57], [76, 64]); sans(b, 'lame'); assert.equal(b.lances.length, 1);
-  b = ouvrir.fantome(banc());
-  droit(b, [76, 57], [76, 64]); sans(b, 'fantome'); assert.deepEqual(b.lances, []);
+  // refondu (décision 155 b) : la coupe tracée remplace l'aperçu ; ancienne forme : sans(b, 'fantome'); assert.deepEqual(b.lances, []);
+  b = ouvrir.fantome(banc(PRES));
+  droit(b, [76, 57], [76, 64]); assert.equal(b.annules.length, 1, 'l\'aperçu d\'avant annulé'); assert.deepEqual(b.soumis, []);
+  assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); assert.deepEqual(b.etat().fantome, b.lances[0]);
   b = ouvrir.pioche(banc());
   droit(b, [76, 57], [76, 64]); assert.deepEqual(b.lances, []);
   // le bouton du milieu bouge la vue ; sans la notion coupe (Éveil), le glisser droit reste la vue du J1
@@ -201,11 +209,13 @@ test('J2-56 : boutons de la feuille — chaque acte à fantôme met en pause ; [
   // [Trancher] sur ta structure : le segment perpendiculaire au squelette à la puce, de puce − 2·n à puce + 2·n
   b = banc(); b.toucher(b.ecran(58, 52)); assert.ok(b.ctl.bouton('trancher'));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 59, y0: 50, x1: 59, y1: 54 }]);
-  // [Trancher] sur le pont d'Azur : normale (0, 1), cible 2
-  b = banc(); b.toucher(b.ecran(75, 60)); assert.ok(b.ctl.bouton('trancher'));
+  // [Trancher] sur le pont d'Azur : normale (0, 1), cible 2 (refondu, décision 155 d : le bouton lit le refus de la commande, un
+  // bout de la coupe doit être chez toi ; ancienne forme : « b = banc(); … », sans cellule du joueur près du pont)
+  b = banc({ monde: { corps: [...CORPS, [75, 57]] } }); b.toucher(b.ecran(75, 60)); assert.ok(b.ctl.bouton('trancher'));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 75, y0: 58, x1: 75, y1: 62, cible: 2 }]);
   // [Poussée ici] et [Lever] sur ton épingle
-  b = banc(); b.toucher(b.ecran(60, 40)); assert.ok(b.ctl.bouton('poussee'));
+  // (refondu, décision 155 d : un trésor qui paie la Poussée ; ancienne forme : « b = banc(); … », trésor vide)
+  b = banc({ monde: { coeurs: [{ x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] }] } }); b.toucher(b.ecran(60, 40)); assert.ok(b.ctl.bouton('poussee'));
   assert.deepEqual(b.lances, [{ type: 'pousser', epingle: 3 }]);
   // [Morsure] sur une cellule d'Azur
   b = banc(); b.toucher(b.ecran(80, 61)); assert.ok(b.ctl.bouton('morsure'));
@@ -379,11 +389,12 @@ test('décision 90 (a) : un toucher sur une cellule de son corps qui porte un gi
   b = banc({ monde: { gisements: GIS_CORPS } });
   b.glisser(b.ecran(55, 52), b.ecran(63, 52));
   assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }]);
-  // états ouverts : le toucher ferme ou désarme, sans Appel (la table du § 6.2)
+  // états ouverts : le toucher ferme ou désarme, sans Appel (la table du § 6.2), sauf la feuille, qui se ferme et pose l'Appel du
+  // flocon. Refondu (décision 155 b) ; ancienne forme, pour les quatre états : assert.deepEqual(b.soumis, [], etat);
   for (const etat of ['feuille', 'lame', 'fantome', 'pioche']) {
     b = ouvrir[etat](banc({ monde: { gisements: GIS_CORPS } }));
     b.toucher(b.ecran(63, 52)); sans(b, etat);
-    assert.deepEqual(b.soumis, [], etat);
+    assert.deepEqual(b.soumis, etat === 'feuille' ? [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }] : [], etat);
   }
 });
 
@@ -448,16 +459,16 @@ test('décision 91 a, J2-60 (i) : sur une cellule du sol d\'un gisement révél�
   assert.deepEqual(b.soumis, []); assert.equal(b.etat().feuille?.genre, 'structure');
 });
 
-test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune veine mais passe à moins de P.rayonCoupe d\'une cellule d\'Azur ouvre le fantôme de sa coupe, cible Azur ; au-delà, la Lame se désarme sans coupe', () => {
+test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune veine mais passe à moins de P.rayonCoupe d\'une cellule d\'Azur ouvre le fantôme de sa coupe, cible Azur ; au-delà, rien n\'est coupé et la Lame reste armée (157 k)', () => {
   assert.equal(CONTROLE.RAYON_COUPE, SCALAIRES.rayonCoupe[0], 'le rayon de coupe du joueur (parametres.js)');
   // x = 83 : à 1 cellule de la rangée d'Azur (x 70 à 82, y 60 et 61), sans la croiser
-  let b = ouvrir.lame(banc());
+  let b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(83, 57), b.ecran(83, 64));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 83, y0: 57, x1: 83, y1: 64, cible: 2 }]); sans(b, 'lame');
   // x = 85 : à 3 cellules, au-delà de 1,5 : rien
   b = ouvrir.lame(banc());
   b.glisser(b.ecran(85, 57), b.ecran(85, 64));
-  assert.deepEqual(b.lances, []); sans(b, 'lame');
+  assert.deepEqual(b.lances, []); assert.equal(b.etat().lame, true);   // forme d'avant : désarmée (sans(b, 'lame'))
 });
 
 // Décision 92 (f), défaut 1 de contre-d91a : la mutation de signe de procheVivante (`d2 > r2` devenu `d2 < r2`) passait les
@@ -466,7 +477,7 @@ test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune v
 test('décision 92 (f), J2-60 (ii) : Lame armée, un tracé à 2 cellules d\'Azur (x = 84, dans la boîte de recherche, au-delà de P.rayonCoupe) ne lance aucune coupe', () => {
   const b = ouvrir.lame(banc());
   b.glisser(b.ecran(84, 57), b.ecran(84, 64));
-  assert.deepEqual(b.lances, []); sans(b, 'lame');
+  assert.deepEqual(b.lances, []); assert.equal(b.etat().lame, true);   // (157 k) forme d'avant : désarmée
 });
 
 test('décision 90 (b) : Lame armée, le jeu du doigt est de 4 px (une coupe courte ouvre son fantôme) ; sans Lame, 10 px', () => {

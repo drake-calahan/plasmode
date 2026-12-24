@@ -6,8 +6,10 @@
 //   min(facteurG[i], facteurG[j]) dans le transport et les veines (× 0,02 fermé, × 0,8 ouvert, sur les arêtes qui
 //   touchent le site, pour chaque k). Une multiplication par 1 laisse g inchangé au bit près.
 // - citerne (Uint8) : la cellule est dans une Citerne active (nCiterne : leur nombre). Sa perte de P passe de 0,0174 à
-//   0,0085 (tauxPerteCiterne, lu par tissu.js, perteComposee, dès qu'une cellule de Citerne existe : la règle suit la
-//   notion ouverte, décision 98 j) ; mordue au contact (contact.js, perte Δm), elle perd en plus la moitié de son stock
+//   0,0085 (tauxPerteCiterne, lu par tissu.js, perteComposee, dès qu'une cellule de Citerne active existe, sans point
+//   d'appel ni lecture de la notion : décisions 98 j et 100 d), puis le point d'appel tauxPerte s'il n'est pas neutre ;
+//   sa capacité C du stock mobile est multipliée par 4 (l'état déclaré monde.facteurC, décision 100 c : refaireOrganes
+//   fait les passages φ ← φ/4 et φ ← 4·φ) ; mordue au contact (contact.js, perte Δm), elle perd en plus la moitié de son stock
 //   mobile, partagée comme la Morsure (moitié au sol, moitié aux attaquantes au prorata de f_ij), à chaque pas de
 //   contact où elle perd Δm (lettre du § 31 : « qui perd Δm à un contact (§ 14) » ; décision 98 f).
 // - fu (Float64, 1 hors d'un organe qui le change) : le facteur de l'entretien du tissu, u0·m·fu (§ 6 du modèle ; le
@@ -16,7 +18,7 @@
 //   contact, contact.js).
 // - plancher (Uint8) : la cellule est dans un site sous Nourrir d'abord ; sa biomasse visée est au moins MC_ORGANE
 //   (tissu.js). Le plancher ne vaut que sous le soin (lettre de J3-53 (2) ; décision 98 g).
-// Non livrés (docs/v2/j3/lot-e4b.md) : Citerne C × 4, Cœur relais, Jardin, Enclos.
+// Non livrés (docs/v2/j3/lot-e4c.md) : Cœur relais, Jardin, Enclos.
 
 /** Perte de P (k = 1) par seconde dans une cellule de Citerne active (0,0174 ailleurs : org.P.perte[1]). */
 export const PERTE_CITERNE = 0.0085;
@@ -28,6 +30,8 @@ export const PART_MORDUE = 0.5;
 export const FU_CITERNE = 1.2, FU_BOUCHE = 1.3;
 /** Bouche active : facteur de l'absorption, facteur de la paroi (§ 31). */
 export const ABSORPTION_BOUCHE = 1.5, PAROI_BOUCHE = 0.7;
+/** Facteur de la capacité C du stock mobile dans une cellule de Citerne active (§ 31 : « C × 4 » ; décision 100 c). */
+export const FACTEUR_C_CITERNE = 4;
 /** Biomasse visée au moins dans un site sous Nourrir d'abord (conception : mC 0,8). */
 export const MC_ORGANE = 0.8;
 

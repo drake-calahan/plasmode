@@ -38,6 +38,7 @@ import { creerPartie } from '../src/jeu/partie.js';
 import { naitre as naitreCellule } from '../src/logique/corps.js';
 import { trocRendu, valeurNutriment } from '../src/logique/troc.js';
 import { poserSatisfaction, executer, refusDe, TAILLES } from './aides/troc.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const duel = (o = {}) => sceneDuelMiroir({ graine: 1, carmin: true, ...o });
 
@@ -45,7 +46,7 @@ const duel = (o = {}) => sceneDuelMiroir({ graine: 1, carmin: true, ...o });
 // tests/lieux-acte2.test.mjs, lieuActe2, réduite à ce que le chargeur demande)
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 function lieuAvecCarmin() {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiCarmin'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.gisements.push({ numero: 6, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });

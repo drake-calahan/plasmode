@@ -14,6 +14,7 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadavg } from 'node:os';
+import { sansS1 } from './moteurs/lieux-s1.js';
 
 const SEUIL_S = 0.5, GARDE = 1.1, CHARGE_VOIE2 = 1.5;
 
@@ -64,7 +65,8 @@ if (isMainThread) {
     { tic: 0, commande: { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' } },
   ];
   const lieu = avecDepart => {
-    const d = JSON.parse(readFileSync(new URL(src('logique/lieux/eveil.json')), 'utf8'));
+    // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
+    const d = sansS1(JSON.parse(readFileSync(new URL(src('logique/lieux/eveil.json')), 'utf8')));
     d.nom = 'coutDepart'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false;
     d.gisements.push({ numero: 5, x: 40, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
     d.notions = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue'];

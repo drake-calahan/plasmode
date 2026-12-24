@@ -26,7 +26,10 @@ const f32 = Math.fround;
 test('champ 46 (décision 92 e) : autodigestion, Float32 × 3 à 78·N + 17 412 ; la trame finit à 78·N + 17 424', () => {
   for (const [W, H] of MAILLES) {
     const d = F.disposition(W, H), N = W * H, nom = `${W} × ${H}`;
-    assert.equal(d.champs.length, 46, `${nom} : 46 champs`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.champs.length, 46, `${nom} : 46 champs`); »
+    // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.champs.length, 47, `${nom} : 47 champs`); »
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.length, 48, `${nom} : 48 champs`); »
+    assert.equal(d.champs.length, 50, `${nom} : 50 champs`);
     const c = d.champs[45];
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17412, 12], `${nom} : le champ 46`); »
     assert.deepEqual([c.numero, c.nom, c.decalage, c.longueur], [46, 'autodigestion', 78 * N + 17420, 12], `${nom} : le champ 46`);
@@ -36,13 +39,22 @@ test('champ 46 (décision 92 e) : autodigestion, Float32 × 3 à 78·N + 17 412 
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[44].decalage, 78 * N + 17380, `${nom} : le champ 45 garde sa place`); »
     assert.equal(d.champs[44].decalage, 78 * N + 17388, `${nom} : le champ 45 garde sa place`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
-    assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`); »
+    // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17448, `${nom} : fin de la trame`); »
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17856, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 78 * N + 18080, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861072, 'Éveil : 861 072 octets'); »
-  assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets');
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861080, 'Éveil : 861 080 octets'); »
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861096, 'Éveil : 861 096 octets'); »
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 504 octets'); »
+  assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 728 octets');
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031112, '114 × 114 : 1 031 112 octets'); »
-  assert.equal(F.tailleTrame(114, 114), 1031120, '114 × 114 : 1 031 120 octets');
+  // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120, '114 × 114 : 1 031 120 octets'); »
+  // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136, '114 × 114 : 1 031 136 octets'); »
+  // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544, '114 × 114 : 1 031 544 octets'); »
+  assert.equal(F.tailleTrame(114, 114), 1031768, '114 × 114 : 1 031 768 octets');
 });
 
 test('champ 46 : fabrique → lecteur, chaque valeur relue égale la valeur écrite (Float32 à l\'égalité binaire)', () => {

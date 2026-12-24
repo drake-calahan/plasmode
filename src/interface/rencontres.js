@@ -3,7 +3,9 @@
 // vue ; une bulle à la fois, dans l'ordre de BULLES quand plusieurs tombent ensemble ; chacune une seule fois par
 // campagne (le masque vues(), que la page garde avec la sauvegarde de la campagne : enregistrement.js, rencontres()).
 // Une bulle montrée s'en va à la croix (fermer()), au premier geste sur ce qu'elle désigne (la feuille de la chose
-// ouverte ; pour l'objectif, le premier Appel), ou après DUREE_BULLE secondes d'affichage.
+// ouverte ; pour l'objectif, le premier Appel), ou après DUREE_BULLE secondes d'affichage, hors de la pause (décision 157 j,
+// défaut N12 du second joueur neuf : elle s'effaçait pendant la pause, sous le doigt qui visait sa croix, et le toucher posait un
+// Appel). Elle s'efface alors en DUREE_EFFACEMENT, à sa place, et prend encore les touchers pendant ce temps.
 //
 // Les déclencheurs (audit § 3.5) :
 // - objectif : au premier tic d'un lieu qui a son texte (Le détour seul : les autres lieux n'en ont pas, au directeur),
@@ -11,32 +13,55 @@
 // - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ;
 // - menace : la première annonce d'un scalpel (champ 26, genre prélèvement, annoncée) ; ancrée sur sa cible ; le temps
 //   qui reste lu par resteMenace, comme le panneau Menace ;
-// - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte (le texte dit de la faire) ;
+// - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte et permise vers une épingle (offre.js : le
+//   texte dit de la faire ; décision 157 j, N5) ; ancrée sur cette épingle ; elle s'en va si la Poussée n'y est plus permise ;
 // - delie : la première ligne Délié non nulle (champ 13 : au moins un corps délié qui coûte) ; sous l'Économie, sans trait ;
 // - pont : la première puce Pont (champ 15) ; ancrée sur elle ;
 // - azur : la première trame où une cellule d'Azur est révélée (champ 3, l'organisme de souche Azur au champ 23) ; ancrée
 //   sur la cellule que désigne son anneau (celluleAzur de vue-ecran.js).
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
 import {
-  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, OB_GISEMENT,
+  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_REPU, CO_LARGEUR, CO_LIGNES, OB_GISEMENT,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_LARGEUR, TA_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
   AN_GENRE, AN_T_EFFET, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, TYPES_STRUCTURE, typeDeCode, VIDE,
 } from './lecteur-trame.js';
-import { BULLES_TEXTES, BULLES_OBJECTIF } from './textes/acte1.js';
-import { celluleAzur, celluleDeliee } from './vue-ecran.js';
+import {
+  RE_COLONIE, RE_LARGEUR, RE_LIGNES, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, SG_X, SG_Y, SG_LARGEUR,
+  SG_LIGNES, JOUEUR, VOCATIONS_SITE,
+} from './lecteur-trame.js';
+import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
+import { BULLES_ACTE_II } from './textes/acte2.js';
+import { refusPoussee } from './offre.js';
+import { celluleAzur, celluleDeliee, celluleSouche, coeurRepu } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
-export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur']);
+// (Lot I5-carmin, décision 144 c) Les bulles de l'acte II, à la suite (les bits d'avant ne bougent pas : un masque gardé se
+// relit) : la colonie (la Retenue), le site mûr qui offre la Citerne, Carmin (souche 3), le raid annoncé.
+export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid']);
+const BULLES_TEXTES = Object.freeze({ ...BULLES_ACTE_I, ...BULLES_ACTE_II });
+/** (Lot I5-carmin) La souche de Carmin (partie 2 § 1). */
+const SOUCHE_CARMIN = 3;
+/**
+ * (Sprint S1, lot S1-1d, § 3.5 : « bulle et carnet ne disent pas la même phrase au même moment ») Les lignes du carnet qui
+ * répètent une bulle, par bulle. redite(bulle, ligne) : la ligne `ligne` ({ id }) se tait-elle à l'écran sous `bulle` ?
+ */
+const REDITES = Object.freeze({ citerne: ['dedale.siteMur', 'carmin.siteMur'], colonie: ['carmin.colonie.conseil'], raid: ['carmin.raid.conseil'], repu: ['detour.repu'] });
+export const redite = (bulle, ligne) => !!bulle && !!ligne && REDITES[bulle.id] !== undefined && REDITES[bulle.id].includes(ligne.id);
+
+/** Le site mûr offre-t-il la Citerne ? a2 de siteMur : c1 + 8·c2 + 64·c3 (codes de VOCATIONS_SITE). */
+const offreCiterne = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].includes(VOCATIONS_SITE.citerne);
 /** Secondes d'affichage au bout desquelles une bulle s'en va d'elle-même (audit § 3.5). */
 export const DUREE_BULLE = 10;
+/** (décision 157 j) Secondes pendant lesquelles une bulle qui s'en va d'elle-même s'efface, encore à sa place. */
+export const DUREE_EFFACEMENT = 0.6;
 /** Les titres et textes (textes/acte1.js, BULLES_TEXTES) : `{ titre, texte(valeur) }` par bulle. */
 export const TEXTES_BULLES = BULLES_TEXTES;
 /** Les lieux qui ont une bulle d'objectif (audit § 3.5 : Le détour) : ceux qui ont un texte dans BULLES_OBJECTIF. */
 const OBJECTIF_DES_LIEUX = Object.freeze(Object.keys(BULLES_OBJECTIF));
 /** La feuille dont l'ouverture ferme chaque bulle (le premier geste sur la chose) ; l'objectif se ferme au premier Appel. */
-const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale' });
+const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale', colonie: 'gisement', citerne: 'site', carmin: 'rivale', raid: 'rivale' });
 const TOUTES = (1 << BULLES.length) - 1;
 const K = Object.freeze(Object.fromEntries(BULLES.map((n, k) => [n, k])));
 
@@ -64,16 +89,17 @@ function annonceScalpel(vue) {
  * { genre: 'monde', x, y } | { genre: 'place', place } }` (x, y en cellules), ou null ; version() change à chaque bulle qui
  * vient ou s'en va, et quand son texte change (la page refait l'image).
  */
-export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) {
-  let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES, attente = 0, courante = -1, depuis = 0, version = 0, maintenant = 0;
+export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPoussee = 5 } = {}) {
+  let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES, attente = 0, courante = -1, depuis = 0, version = 0, maintenant = 0, efface = -1;
   const poussee = Array.isArray(notions) && notions.includes('poussee');
+  const citerne = Array.isArray(notions) && notions.includes('citerne');
   const objectifIci = OBJECTIF_DES_LIEUX.includes(lieu);
   // le titre de la bulle d'objectif : le nom du lieu (textes/campagne.js) ; son texte, celui du lieu
   const titreObjectif = objectifIci ? nomLieu(rangLieu(lieu)) : '';
   const texteDe = k => BULLES_TEXTES[BULLES[k]].texte(k === K.objectif ? lieu : ancres[k].valeur);
   // ce que la bulle désigne : la ligne de la chose (numéro), sa place en cellules, une valeur pour le texte
   const ancres = BULLES.map(() => ({ numero: -1, x: 0, y: 0, valeur: 0 }));
-  const sortie = { id: '', titre: '', texte: '', ancre: { genre: 'monde', x: 0, y: 0, place: null } };
+  const sortie = { id: '', titre: '', texte: '', partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let texteVu = '', lu = false;   // lu : une trame a déjà été lue (l'objectif ne se déclenche qu'à la première)
 
   const libre = k => ((vu | attente) & (1 << k)) === 0 && courante !== k;
@@ -110,13 +136,16 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
     for (let h = 0; C && h < CO_LIGNES; h++) {
       const b = h * CO_LARGEUR;
       if (C[b + CO_X] === VIDE) continue;
-      if ((C[b + CO_REPU] & 1) === 1) {
+      if (coeurRepu(vue, h)) {
         const a = ancres[K.repu];
-        // (lot U1e, décision 138 c) sur ton épingle s'il y en a une (la bulle y montre [Poussée]), sinon sur le cœur
-        if (poussee && libre(K.repu)) {
-          a.x = C[b + CO_X]; a.y = C[b + CO_Y]; a.valeur = 0;
-          if (re >= 0) { const E = vue.epingles, c = re * EP_LARGEUR; a.x = E[c + EP_X]; a.y = E[c + EP_Y]; a.valeur = 1; }
-          declencher(K.repu);
+        // (lot U1e, décision 138 c ; 157 j) sur la première épingle dont la feuille offre [Poussée] à cet instant ; sans elle, la
+        // bulle attend (forme d'avant : sur la première épingle, ou sur le cœur, la Poussée permise ou non)
+        if (poussee && (libre(K.repu) || courante === K.repu)) {
+          const E = vue.epingles;
+          let p = -1;
+          for (let r = 0; r < EP_LIGNES && p < 0; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE && refusPoussee(vue, E[r * EP_LARGEUR + EP_NUMERO], seuilPoussee) === 0) p = r * EP_LARGEUR;
+          a.valeur = p < 0 ? 0 : 1;
+          if (p >= 0 && libre(K.repu)) { a.x = E[p + EP_X]; a.y = E[p + EP_Y]; declencher(K.repu); }
         }
         break;
       }
@@ -154,12 +183,42 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
         if (libre(K.azur)) declencher(K.azur);
       }
     }
+    // (lot I5-carmin, 144 c) la première colonie vue (une ligne du champ 38 qui en porte une, alignée sur le champ 7) : sur
+    // son gisement
+    const Re = vue.retenue, G = vue.gisements;
+    if (Re && libre(K.colonie)) {
+      for (let r = 0; r < RE_LIGNES && r < GI_LIGNES; r++) {
+        if (!(Re[r * RE_LARGEUR + RE_COLONIE] >= 0) || G[r * GI_LARGEUR + GI_NUMERO] === VIDE) continue;
+        const a = ancres[K.colonie]; a.x = G[r * GI_LARGEUR + GI_X]; a.y = G[r * GI_LARGEUR + GI_Y]; declencher(K.colonie);
+        break;
+      }
+    }
+    // Carmin vue (une cellule de sa souche) : sur elle
+    if (libre(K.carmin) || courante === K.carmin) {
+      const a = ancres[K.carmin], i = celluleSouche(vue, SOUCHE_CARMIN);
+      if (i >= 0) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; if (libre(K.carmin)) declencher(K.carmin); }
+    }
+    // les événements du tic : le raid annoncé (raidAnnonce : a2 la cellule du pont, a3 tEffet), sur le pont ; le site mûr du
+    // joueur qui offre la Citerne, sa notion ouverte (siteMur : a1 le site, a2 les cartes), sur le site (champ 41)
+    const V = vue.evenements;
+    for (let r = 0; V && r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR, ty = V[b + EV_TYPE];
+      if (ty === EVENEMENTS.raidAnnonce && libre(K.raid)) {
+        const a = ancres[K.raid], i = V[b + EV_A2] | 0;
+        a.x = i % vue.W; a.y = (i - a.x) / vue.W; a.numero = V[b + EV_A3] | 0; declencher(K.raid);
+      } else if (ty === EVENEMENTS.siteMur && citerne && libre(K.citerne) && V[b + EV_A3] === JOUEUR && offreCiterne(V[b + EV_A2] | 0)) {
+        const a = ancres[K.citerne], S2 = vue.sitesOrgane, s = V[b + EV_A1] | 0;
+        if (S2 && s >= 0 && s < SG_LIGNES) { a.x = S2[s * SG_LARGEUR + SG_X]; a.y = S2[s * SG_LARGEUR + SG_Y]; }
+        declencher(K.citerne);
+      }
+    }
+    if (courante === K.raid || libre(K.raid) === false) { const a = ancres[K.raid]; a.valeur = Math.max(0, a.numero - vue.tic); }
     lu = true;
   }
 
   // la bulle montrée s'en va ; la suivante en attente vient (la plus haute dans BULLES)
   function suivante() {
-    courante = -1;
+    courante = -1; efface = -1;
     if (attente !== 0) {
       for (let k = 0; k < BULLES.length; k++) {
         if ((attente & (1 << k)) === 0) continue;
@@ -169,7 +228,13 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
     }
     version++;
   }
-  function echue(temps) { return courante >= 0 && temps - depuis >= DUREE_BULLE; }
+  // la bulle échue s'efface à sa place, puis s'en va : rend vrai quand elle est partie
+  function echue(temps) {
+    if (courante < 0) return false;
+    if (efface >= 0) return temps - efface >= DUREE_EFFACEMENT;
+    if (temps - depuis >= DUREE_BULLE) { efface = temps; version++; }
+    return false;
+  }
 
   return {
     /** Une trame lue (vue), au temps d'affichage `temps` (s), l'état du contrôle `etat` (sa feuille ouverte). */
@@ -182,6 +247,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
         const id = BULLES[courante], f = etat && etat.feuille ? etat.feuille.genre : null;
         let fin = echue(maintenant) || (f !== null && FEUILLE_QUI_FERME[id] === f);
         if (id === 'objectif' && premiereEpingle(vue) >= 0) fin = true;   // le premier Appel
+        if (id === 'repu' && ancres[K.repu].valeur === 0) fin = true;     // (157 j) la Poussée n'est plus permise
         if (fin) suivante();
       }
       if (courante < 0 && attente !== 0) suivante();
@@ -191,9 +257,10 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
         if (texteDe(courante) !== texteVu) version++;
       }
     },
-    /** Le temps passe sans trame (pause) : la bulle échue s'en va, la suivante vient. */
-    avancer(temps) {
+    /** Le temps passe, sans trame : la bulle échue s'en va, la suivante vient. En pause (`pause`), la bulle montrée reste. */
+    avancer(temps, pause = false) {
       if (!Number.isFinite(temps)) return;
+      if (pause && efface < 0) depuis += Math.max(0, temps - maintenant);
       maintenant = temps;
       if (echue(temps)) suivante();
       else if (courante < 0 && attente !== 0) suivante();
@@ -202,7 +269,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null } = {}) 
     bulle() {
       if (courante < 0) return null;
       const id = BULLES[courante], t = BULLES_TEXTES[id], a = ancres[courante], o = sortie;
-      o.id = id; o.titre = id === 'objectif' ? titreObjectif : t.titre; o.texte = texteDe(courante); texteVu = o.texte;
+      o.id = id; o.titre = id === 'objectif' ? titreObjectif : t.titre; o.texte = texteDe(courante); texteVu = o.texte; o.partante = efface >= 0;
       if (id === 'delie' && a.numero < 0) { o.ancre.genre = 'place'; o.ancre.place = 'economie'; o.ancre.x = 0; o.ancre.y = 0; }
       else { o.ancre.genre = 'monde'; o.ancre.place = null; o.ancre.x = a.x; o.ancre.y = a.y; }
       return o;

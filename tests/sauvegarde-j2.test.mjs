@@ -22,9 +22,15 @@ import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I, 
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
 import { creerStockage, supportMemoire } from '../src/jeu/stockage.js';
 import { hache, empreinte } from '../src/logique/alea.js';
+import { jouerScripte } from '../tools/automates/scriptes.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lire = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
 const LIEUX = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lire(`../src/logique/lieux/${n}.json`)]));
+// Refonte (sprint S1, lot S1-1a) : les essais qui rejouent un journal gelé du J1 ou du J2 prennent les données d'avant S1
+// (LIEUX_GELES) ; forme d'avant : LIEUX, partout. Les données livrées ont leur propre essai, « dans chaque lieu … sous les
+// données de S1 », sur le journal du Scripté d'aujourd'hui.
+const LIEUX_GELES = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, sansS1(LIEUX[n])]));
 const journalDe = nom => lire(nom === 'eveil' ? './donnees/j1-01-g1.json' : `./donnees/j2-${nom}-g1.json`).journal;
 const ALLOC = fileURLToPath(new URL('./aides/allocations-sauvegarde-j2.mjs', import.meta.url));
 
@@ -110,7 +116,7 @@ function sauvegardesDe(P, tics) {
 
 test('J2-46 : dans chaque lieu, 10 tics tirés : copierEtat puis restaurerPartie, 600 tics rejoués, même empreinte', () => {
   for (const nom of LIEUX_ACTE_I) {
-    const lieu = LIEUX[nom], d = lire(nom === 'eveil' ? './donnees/j1-01-g1.json' : `./donnees/j2-${nom}-g1.json`), journal = d.journal;
+    const lieu = LIEUX_GELES[nom], d = lire(nom === 'eveil' ? './donnees/j1-01-g1.json' : `./donnees/j2-${nom}-g1.json`), journal = d.journal;
     // les 10 tics, tirés de la graine du lieu (hache), sur toute la partie enregistrée
     const tics = ticsTires(0x4A2D46 + nom.length * 977 + nom.charCodeAt(0), d.duree);
     assert.ok(tics[tics.length - 1] > 1200, `${nom} : des tics au-delà de 1 200 (${tics.join(', ')})`);
@@ -128,22 +134,39 @@ test('J2-46 : dans chaque lieu, 10 tics tirés : copierEtat puis restaurerPartie
   }
 });
 
+test('J2-46, S1-13 : dans chaque lieu, sous les données de S1 (service relatif, prise, usure), le journal du Scripté : 10 tics tirés, copierEtat puis restaurerPartie, 600 tics rejoués, même empreinte', () => {
+  let usees = 0;
+  for (const nom of LIEUX_ACTE_I) {
+    const r = jouerScripte(nom, { graine: 1, suivre: (P, ev) => { for (const e of ev) if (e.type === 'epingleUsee') usees++; } });
+    const lieu = LIEUX[nom], journal = r.journal, duree = r.issue.tic + 1;
+    assert.equal(lieu.service, 'relatif', nom); assert.equal(r.issue.etat, 'gagne', nom);
+    const tics = ticsTires(0x4A2D46 + nom.length * 977 + nom.charCodeAt(0), duree);
+    const { copies, attendues } = sauvegardesDe(creerPartie(lieu, { graine: 1, journal }), tics);
+    for (const t of tics) {
+      const R = restaurerPartie(lieu, copies.get(t), { queue: journal.filter(e => e.tic >= t) });
+      avancerPartie(R, 600, { auDela: true });
+      assert.equal(empreintePartie(R), attendues.get(t), `${nom} : sauvegarde au tic ${t}, 600 tics rejoués`);
+    }
+  }
+  assert.ok(usees > 0, 'des épingles usées dans ces parties');
+});
+
 test('J2-46 : une campagne (j2-campagne-g1, Éveil à La lampe, état porté composé par finirLieu), 10 tics tirés sur toute la campagne : le conteneur relu rend la partie 600 tics plus loin et le bloc de la campagne', () => {
-  const c = lire('./donnees/j2-campagne-g1.json'), C = creerCampagne({ graine: c.campagne, lieux: LIEUX });
+  const c = lire('./donnees/j2-campagne-g1.json'), C = creerCampagne({ graine: c.campagne, lieux: LIEUX_GELES });
   const total = c.lieux.reduce((s, b) => s + b.duree, 0);
   const tirages = ticsTires(0x4A2D46 ^ 0xCA9, total);
   let debut = 0, vus = 0;
   for (const b of c.lieux) {
     const tics = tirages.filter(u => u > debut && u < debut + b.duree).map(u => u - debut);
     debut += b.duree;
-    const lieu = LIEUX[b.lieu], bloc = { rang: C.rang, porte: JSON.stringify(C.porte) };
+    const lieu = LIEUX_GELES[b.lieu], bloc = { rang: C.rang, porte: JSON.stringify(C.porte) };
     assert.deepEqual(JSON.parse(bloc.porte), b.porte, `${b.lieu} : l'état porté est celui du journal`);
     if (tics.length > 0) {
       const { copies, attendues } = sauvegardesDe(creerPartie(lieu, { graine: b.graine, porte: C.porte, journal: b.journal }), tics);
       for (const t of tics) {
-        const campagneDuLieu = creerCampagne({ graine: c.campagne, lieux: LIEUX });
+        const campagneDuLieu = creerCampagne({ graine: c.campagne, lieux: LIEUX_GELES });
         campagneDuLieu.rang = bloc.rang; campagneDuLieu.porte = JSON.parse(bloc.porte);
-        const r = decoderPartie(encoderPartie(campagneDuLieu, new Uint8Array(copies.get(t))), { lieux: LIEUX });
+        const r = decoderPartie(encoderPartie(campagneDuLieu, new Uint8Array(copies.get(t))), { lieux: LIEUX_GELES });
         assert.deepEqual({ nom: r.nom, tic: r.tic, rang: r.campagne.rang }, { nom: b.lieu, tic: t, rang: b.rang }, `${b.lieu} : en-têtes`);
         assert.deepEqual(JSON.parse(JSON.stringify(r.campagne.porte)), JSON.parse(bloc.porte), `${b.lieu} : état porté du bloc`);
         const R = restaurerPartie(lieu, r.etat, { queue: b.journal.filter(e => e.tic >= t) });
@@ -271,7 +294,7 @@ test('J2-46 : une partie de campagne dont la graine dépasse 2^31 (Le détour, g
 const premierContact = () => lire('./donnees/j2-contact-g1.json');
 
 test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700 et 3 000 (contre-exemple du contrôle final), 600 tics rejoués, même empreinte', () => {
-  const d = premierContact(), lieu = LIEUX.contact, tics = [2700, 3000];
+  const d = premierContact(), lieu = LIEUX_GELES.contact, tics = [2700, 3000];
   const P = creerPartie(lieu, { graine: d.graine, journal: d.journal }), copies = new Map(), attendues = new Map();
   const tampon = new ArrayBuffer(tailleEtat(P)), fin = tics[tics.length - 1] + 600;
   for (let t = 0; t <= fin; t++) {
@@ -280,7 +303,7 @@ test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700
     if (t < fin) avancerPartie(P, 1, { auDela: true });
   }
   for (const t of tics) {
-    const r = decoderPartie(encoderPartie(creerCampagne({ graine: 1 }), new Uint8Array(copies.get(t))), { lieux: LIEUX });
+    const r = decoderPartie(encoderPartie(creerCampagne({ graine: 1 }), new Uint8Array(copies.get(t))), { lieux: LIEUX_GELES });
     assert.equal(r.tic, t);
     const R = restaurerPartie(lieu, r.etat, { queue: d.journal.filter(e => e.tic >= t) });
     avancerPartie(R, 600, { auDela: true });
@@ -294,12 +317,16 @@ test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700
 // Refondu au lot R5 du jalon 3 (décision 101 e : etatJ2.prise par paire, l'état creux passe à la version 5) ; la forme
 // d'avant : « l'état creux est de version 4 (3 avant l'acte II) … assert.equal(VERSION_CREUX, 4) … getUint32(4, true), 4,
 // 'versionEtat 4 à l'en-tête' ».
-test('J2-46 : l\'état creux est de version 5 (4 avant la prise par paire, 3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
-  assert.equal(VERSION_CREUX, 5);
+// Refondu au lot S1-1a du sprint S1 (docs/v2/s1/SPEC.md § 2 : epingleDabord, tenuesEpingles, sansProgres… entrent dans
+// l'état creux, version 6 ; les versions 1 à 5 se relisent) ; la forme d'avant : « l'état creux est de version 5 (4 avant
+// la prise par paire, 3 avant l'acte II) … assert.equal(VERSION_CREUX, 5) … getUint32(4, true), 5, 'versionEtat 5 à
+// l'en-tête' ». La propriété éprouvée (sK gardé tel quel, l'empreinte ne le lit pas) est inchangée.
+test('J2-46 : l\'état creux est de version 6 (5 avant le sprint S1, 4 avant la prise par paire, 3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
+  assert.equal(VERSION_CREUX, 6);
   const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
   avancerPartie(P, 2700, { auDela: true });
   const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 5, 'versionEtat 5 à l\'en-tête');
+  assert.equal(new DataView(tampon).getUint32(4, true), 6, 'versionEtat 6 à l\'en-tête');
   const R = restaurerPartie(LIEUX.contact, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 2700) });
   const a = mondeDe(P).travail.sK, b = mondeDe(R).travail.sK;
   assert.equal(b.length, a.length);
@@ -328,7 +355,7 @@ test('J2-46 : un état de version 2 (Premier contact, tic 1 000, tests/donnees/s
   // restauré garde la fin de sa sauvegarde, quel que soit le lieu passé à restaurerPartie (la sauvegarde fait foi) ; il
   // ne sert qu'à Q, la partie neuve rejouée du journal, qui doit se jouer sous la fin de 7 200 de la sauvegarde. Essai de
   // la règle : « décision 76 (h) du J3 », plus bas.)
-  const contact7200 = { ...LIEUX.contact, fin: 7200 };
+  const contact7200 = { ...LIEUX_GELES.contact, fin: 7200 };
   const d = premierContact(), R = restaurerPartie(contact7200, r.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
   const Q = creerPartie(contact7200, { graine: d.graine, journal: d.journal });
   avancerPartie(Q, 1000, { auDela: true });
@@ -357,7 +384,10 @@ test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa 
   const fR = etatPartie(R);
   assert.deepEqual([fR.etat, fR.tic, fR.cause], ['gagne', 6290, 'objectif'], 'gagnée après 6 000, sous sa fin de 7 200');
   // une partie neuve : la fin de contact.json, 6 000 ; le novice privé de Trancher, graine 1, perd par la fin datée
-  const Q = creerPartie(LIEUX.contact, { graine: 1 });
+  // (refondu au lot S1-1b, décision 151 b : sous le siège sans brèche, ce novice, qui ne coupe pas, gagne au tic 2 520 ; il
+  // joue ici la règle d'avant (`siege` « breche »), la fin restant celle de contact.json. Forme d'avant : « creerPartie(
+  // LIEUX.contact, { graine: 1 }) »)
+  const Q = creerPartie({ ...LIEUX.contact, objectif: { ...LIEUX.contact.objectif, siege: 'breche' } }, { graine: 1 });
   assert.equal(mondeDe(Q).etat.lieu.fin, 6000);
   const X = creerExpertPrive(1, ['coupe']);
   while (etatPartie(Q).etat === 'enCours' && mondeDe(Q).tic < 7300) { X.avant(Q); if (avancerPartie(Q, 1) === 0) break; X.apres(Q); }
@@ -376,19 +406,49 @@ test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa 
 // a prise (décision 45 du J2 : seul le joueur y comptait) : il se relit à l'indice du joueur, et rien n'est perdu (même
 // empreinte que la partie d'où il vient). L'état de version 4 est fabriqué : la prise remise en un nombre, l'en-tête à 4.
 test('décision 101 (e) : un état de version 4, où la prise est un seul nombre, se relit à l\'indice du joueur, sans perte', () => {
-  const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
+  const d = premierContact(), P = creerPartie(LIEUX_GELES.contact, { graine: d.graine, journal: d.journal });
   avancerPartie(P, 1500, { auDela: true });
   const az = mondeDe(P).organismes[2], p = az.etatJ2.prise[1];
   assert.ok(p > 0, `Azur a perdu du S au joueur (prise[1] = ${p})`);
   assert.deepEqual([...az.etatJ2.prise].map((v, a) => (a === 1 ? 0 : v)), [0, 0, 0, 0, 0], 'seul le joueur a pris à Azur');
   const e = empreintePartie(P), garde = az.etatJ2.prise;
   az.etatJ2.prise = p;
+  // (refonte du lot S1-1a : un état de version 4 n'a pas les champs de S1, écrits depuis la version 6 ; ils sont ôtés de la
+  // liste des champs le temps de l'écrire. Forme d'avant : la prise et l'en-tête seuls)
+  const champs = mondeDe(P).champsOrganisme, tous = champs.slice();
+  champs.splice(0, champs.length, ...tous.filter(c => !c.s1));
+  assert.ok(champs.length < tous.length);
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
+  champs.splice(0, champs.length, ...tous);
   az.etatJ2.prise = garde;
   new DataView(tampon).setUint32(4, 4, true);
-  const R = restaurerPartie(LIEUX.contact, tampon.slice(0, nb), { queue: d.journal.filter(x => x.tic >= 1500) });
+  const R = restaurerPartie(LIEUX_GELES.contact, tampon.slice(0, nb), { queue: d.journal.filter(x => x.tic >= 1500) });
   assert.deepEqual([...mondeDe(R).organismes[2].etatJ2.prise], [0, p, 0, 0, 0], 'relue à l\'indice du joueur');
   assert.equal(empreintePartie(R), e, 'même empreinte que la partie d\'où vient l\'état');
   avancerPartie(P, 300, { auDela: true }); avancerPartie(R, 300, { auDela: true });
   assert.equal(empreintePartie(R), empreintePartie(P), '300 tics plus loin');
+});
+
+// Sprint S1, lot S1-1a (docs/v2/s1/SPEC.md § 2.1 à § 2.4) : les champs d'organisme du service des épingles entrent dans
+// l'état creux, dont les tableaux sont rangés sans leur nom : la version passe à 6 et un état de version 5 se relit sans
+// eux, à leur valeur de chargement. Et la sauvegarde fait foi (décision 76 h) : l'Éveil d'avant S1, relu sous eveil.json
+// d'aujourd'hui, garde la règle « max », sans usure ni jeton de plus, et finit comme il aurait fini. L'état est figé par
+// tools/figer-sauvegarde-j3-v5.mjs avec le code de 54d09c8.
+test('S1-13 : un état de version 5 (Éveil, tic 500, tests/donnees/sauvegarde-j3-eveil-v5.plsm) se relit, garde la règle « max » et rend la partie 600 tics plus loin', () => {
+  const brut = readFileSync(new URL('./donnees/sauvegarde-j3-eveil-v5.plsm', import.meta.url));
+  const r = decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });
+  assert.equal(new DataView(r.etat).getUint32(4, true), 5, 'versionEtat 5');
+  assert.deepEqual({ nom: r.nom, tic: r.tic }, { nom: 'eveil', tic: 500 });
+  const d = lire('./donnees/j1-01-g1.json'), avant = sansS1(LIEUX.eveil);
+  const R = restaurerPartie(LIEUX.eveil, r.etat, { queue: d.journal.filter(e => e.tic >= 500) }), org = mondeDe(R).organismes[1];
+  assert.equal(empreintePartie(R), 763049773, 'l\'empreinte écrite par l\'outil au tic 500');
+  assert.deepEqual([org.epingleDabord.length, org.epingleDabord[0]], [1, 0], 'd\'abord : aucune');
+  assert.deepEqual([...org.tenuesEpingles, ...org.sansProgres], Array(12).fill(0), 'tenues et compteurs à leur valeur de chargement');
+  assert.equal(mondeDe(R).etatJ2.lieu.service, undefined, 'la règle « max » de la sauvegarde');
+  assert.equal(org.etat.jetons.length, 2);
+  const Q = creerPartie(avant, { graine: d.graine, journal: d.journal });
+  avancerPartie(Q, 500, { auDela: true });
+  assert.equal(empreintePartie(Q), 763049773, 'la partie du journal au tic 500, sur l\'Éveil sans les données de S1');
+  avancerPartie(R, 600, { auDela: true }); avancerPartie(Q, 600, { auDela: true });
+  assert.equal(empreintePartie(R), empreintePartie(Q), '600 tics plus loin');
 });

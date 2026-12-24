@@ -45,7 +45,8 @@ const MUTATIONS = [
   ['M7', 'la pioche remontrée sous une carte pleine', 'src/interface/ecran-j2.js',
     'montrer(pioche, !!m.pioche && montree === null);', 'montrer(pioche, !!m.pioche);', FIN],
   ['M8', 'cacher() laisse la pioche', 'src/interface/ecran-j2.js',
-    'for (const e of [titre, fin, acte, aide, pageCarnet, pioche]) montrer(e, false);', 'for (const e of [titre, fin, acte, aide, pageCarnet]) montrer(e, false);', FIN],
+    // (S1-1e : la ligne des refus aussi ; motif suivi, forme d'avant : « …, pageCarnet, pioche]) montrer(e, false); »)
+    'for (const e of [titre, fin, acte, aide, pageCarnet, pioche, refusLigne]) montrer(e, false);', 'for (const e of [titre, fin, acte, aide, pageCarnet, refusLigne]) montrer(e, false);', FIN],
   ['M9', 'lirePause ne relit pas la trame après le choix du Scripté', 'src/jeu/principal.js',
     "if (conseil !== null && seance.pause() === 'pioche') { decider(); prendre(); }", "if (conseil !== null && seance.pause() === 'pioche') { decider(); }", FIN],
   ['M10', 'cibleCoeur sans la cellule du cœur (toute cellule du joueur)', 'src/interface/controle.js',

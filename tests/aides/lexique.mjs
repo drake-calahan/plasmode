@@ -21,7 +21,7 @@
 // d'ouverture ne comptent pas. Espaces insécables et espaces ordinaires se valent. Un tiret, un deux-points sans guillemet,
 // une virgule ou un point-virgule n'ouvrent pas de phrase : un titre et son texte se séparent par un retour à la ligne
 // (« Jour 1\nBoîte 7, premier jour. »), pas par un tiret. Un nom de touche au milieu d'une phrase (« Appuie sur Espace »)
-// est refusé s'il n'est pas un terme : on le met en tête de phrase (« Tab ou le bouton Lentille : … »).
+// est refusé s'il n'est pas un terme : on le met en tête de phrase (« V ou le bouton Lentille : … »).
 
 import { TERMES, RENOMMAGE, INTERDITS_CARNET } from '../../src/interface/textes/lexique.js';
 

@@ -83,7 +83,9 @@ test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — É
   // La lampe : la pioche (lampe.json : "pioche": true)
   assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), Object.keys(AIDE_GESTES));
   // le dédale : tout l'acte I, puis les gestes de l'acte II ouverts
-  assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin']);
+  // (refondu au lot I5-carmin : la Retenue, ouverte au Dédale, a son aide, AIDE_GESTES_ACTE_II.retenue ; forme d'avant :
+  //     assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin']);)
+  assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin', 'retenue']);
   // la carte de titre de la séance dit si le lieu a une pioche
   for (const nom of ['eveil', 'lampe']) {
     const t = creerSeance({ lieux: LIEUX, lieu: nom, titre: true }).carteTitre();
@@ -103,4 +105,15 @@ test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — É
   const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste').map(e => e.textContent);
   assert.equal(lignes.length, 4, lignes.join(' | '));
   assert.ok(!lignes.some(l => /Morsure|Lame|pioche|carte/.test(l)), `ni Morsure, ni Lame, ni pioche : ${lignes.join(' | ')}`);
+});
+
+// (sprint S1, lot S1-1d, § 3.5 : aucun état porté par la couleur seule) vu au banc des gestes : la touche L ne changeait que le fond
+test('S1 § 3.5 : la Lame armée se dit en mots sur son bouton (« Armée »), son nom reste « Lame » au lecteur d\'écran', () => {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(1400, 966, { u1: true }); ecran.disposer(1400, 966, { u1: true });
+  const image = lameArmee => ecran.image({ boutons: { pouls: true, lame: true, lameArmee }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, null, null, {}, {});
+  const lame = () => role(document.body, 'lame');
+  image(true); assert.deepEqual([signeMot(lame()), lame().getAttribute('aria-pressed'), lame().getAttribute('aria-label')], [[['signe', '⟋'], ['mot', 'Armée']], 'true', 'Lame']);
+  image(false); assert.deepEqual([signeMot(lame())[1], lame().getAttribute('aria-pressed')], [['mot', 'Lame'], 'false']);
 });

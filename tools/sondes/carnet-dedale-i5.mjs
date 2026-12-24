@@ -52,11 +52,12 @@ export function attendues(evenements, premier = 0) {
 }
 
 /**
- * Joue Le dédale à la graine `graine` avec le Scripté (options `options`) et le carnet de l'acte II nourri d'une trame par
+ * Joue Le dédale à la graine `graine` avec le Scripté (options `options`, données
+ * `source`, celles du lieu livré par défaut) et le carnet de l'acte II nourri d'une trame par
  * tic. Rend `{ historique, ancrages, issue, page13, sorties }` : historique, les lignes sorties ({ id, voix, texte, debut }) ;
  * ancrages, attendues(…) ; page13, le tic où la page du jour 13 s'ouvre (carnet.page()), ou null.
  */
-export function jouerAvecCarnet(graine, { options = {}, duree = 7300 } = {}) {
+export function jouerAvecCarnet(graine, { options = {}, duree = 7300, source = null } = {}) {
   const lecteur = creerLecteur(), carnet = creerCarnetActe2({ lieu: 'dedale' }), ctx = { notions: NOTIONS }, bruts = [];
   let premier = null, dernier = 0;
   const nourrir = lue => {
@@ -74,7 +75,7 @@ export function jouerAvecCarnet(graine, { options = {}, duree = 7300 } = {}) {
     rendreTrame(P, t.buffer);
   };
   const envelopper = lue => { nourrir(lue); return lue; };
-  const r = jouerScripte('dedale', { graine, duree, options: { ...options, envelopper }, suivre });
+  const r = jouerScripte('dedale', { graine, duree, options: { ...options, envelopper }, suivre, ...(source === null ? {} : { source }) });
   // la partie finie : la file du carnet se vide
   carnet.avancer(dernier + DUREE_LIGNE * (LIGNES_ACTE_II.length + 1));
   const historique = carnet.historique, p = carnet.page();

@@ -86,9 +86,10 @@ export const PROFILS_J2 = Object.freeze({ paysage: [823, 707], portrait: [369, 9
  * pioche (La lampe) se choisit par la carte et [Prendre]. Rend l'issue, le tic de victoire, les commandes décidées, jouées
  * et soumises par type, les refus « notion fermée », la pioche, le temps de calcul.
  */
-export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre', duree = null, bruit = 12, genre = null } = {}) {
+export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre', duree = null, bruit = 12, genre = null, decider = null, suivre = null, voir = null, source = null } = {}) {
+  // (sprint S1, lot S1-1a) `source` : les données du lieu à jouer à la place du fichier livré (tools/sondes/usure-s1.mjs)
   const t0 = performance.now();
-  const lieu = lireLieuJ2(nom), P = creerPartie(lieu, { graine }), lecteur = creerLecteur(), [L, Hh] = PROFILS_J2[profil];
+  const lieu = source ?? lireLieuJ2(nom), P = creerPartie(lieu, { graine }), lecteur = creerLecteur(), [L, Hh] = PROFILS_J2[profil];
   const j2 = nom !== 'eveil', notions = j2 ? [...lieu.notions, ...(lieu.aides || [])] : ['appel'];
   const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur }), boite = lieu.murs.boiteRonde;
   redimensionner(camera, L, Hh, disposition(L, Hh, { j2 }).marges); poserBoite(camera, { cx: boite.cx, cy: boite.cy, rayon: boite.rayon });
@@ -99,12 +100,16 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
     if (c.type === 'pioche') { pioche = c.carte; choisirCarte(P, { carte: c.carte }); } else soumettreJoueur(P, c);
   };
   const controle = creerControle({ camera, soumettre, notions, actes: lieu.actes ?? [] });
-  const automate = creerAutomateEcran({ controle, camera, graine, bruit, forme, notions, lieu: nom, genre: genre ?? (profil === 'souris' ? 'souris' : 'doigt') });
+  // (lot V1, décision 148 a) `decider` : une autre politique que celle du lieu, jouée par ses gestes (parGestes) ; `suivre(P)` :
+  // appelé après chaque tic, pour une sonde qui relève l'état (tools/sondes/merci-contact-v1.mjs) ; `voir(vue)` : chaque vue
+  // lue, avant que le contrôle et l'automate la reçoivent (essais du lot V1, tests/victoires-v1.test.mjs)
+  const automate = creerAutomateEcran({ controle, camera, graine, bruit, forme, notions, lieu: nom, genre: genre ?? (profil === 'souris' ? 'souris' : 'doigt'), ...(decider !== null ? { decider, parGestes: true } : {}) });
   const fin = duree ?? lieu.fin + 60;
   for (let tic = 0; tic < fin; tic++) {
     const e = etatPartie(P);
     if (e.etat !== 'enCours' && !e.pioche) break;
     avancerPartie(P, 1);
+    if (suivre !== null) suivre(P);
     for (let pris = prendreTrame(P); pris; pris = prendreTrame(P)) {
       const vue = lecteur.lire(pris.buffer), E = vue.evenements;
       for (let r = 0; r < EV_LIGNES; r++) {
@@ -112,6 +117,7 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
         if (E[b] === EVENEMENTS.lieuGagne && ticGagne === null) ticGagne = vue.tic;
         if (E[b] === EVENEMENTS.refus) { if (E[b + 2] === RAISONS.notionFermee) refus.notion++; else refus.autres++; }
       }
+      if (voir !== null) voir(vue);
       controle.trame(vue); automate.trame(vue);
       rendreTrame(P, pris.buffer);
     }

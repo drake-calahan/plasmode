@@ -94,7 +94,7 @@ test('I4 : « tombe dans N pouls » — une étiquette cachée si elle chevauche
 
 test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s » quand elles sont télégraphiées), les épingles de Poussée et leur reste, les cicatrices', () => {
   const c = camera(), s = couchesJ2(vue(), { lentille: 0 }, c, { solidite: 2 });
-  assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte]), [[2, 'morsure', 'dans 10 s'], [2, 'appel', null]]);
+  assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte]), [[2, 'morsure', 'Morsure d\'Azur dans 10 s'], [2, 'appel', null]]);   // (157 k) avant : « dans 10 s »
   assert.deepEqual(s.poussees.map(e => e.texte), ['30 S']);
   assert.equal(s.cicatrices.length, 1);
   assert.ok(Math.abs(s.cicatrices[0].r - 3 * c.echelle) < 1e-9, 'disque pâle de son rayon');

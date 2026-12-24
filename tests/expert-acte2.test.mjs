@@ -24,6 +24,7 @@ import { COMMANDES } from '../src/logique/commandes.js';
 import { prevoirColonie, SUIVI_LARGEUR, SU_DEMANDE_DER } from '../src/logique/retenue.js';
 import { jouerPartieActe2, lieuChargeable, lireLieuActe2, RefusArene } from '../tools/arene-acte2.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const proche = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 const lireJSON = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
@@ -77,7 +78,7 @@ test('A1 (2) : aucun candidat deplacerCoeur ni retenue quand la notion est ferm�
 // la maille d'Éveil à l'acte II, une colonie de P (gisement 5 du lieu, monde 6) en (30, 52), K 120, r 0,15 (la scène de
 // tests/objectifs-acte2.test.mjs) ; l'objectif donné
 function colonie(objectif, notions = ['appel', 'cran', 'poussee', 'coupe', 'retenue', 'garde']) {
-  const d = lireJSON('eveil');
+  const d = sansS1(lireJSON('eveil'));  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiObjectif'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.fin = 9010;
   d.gisements.push({ numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } });
   d.notions = notions; d.observateur = null; d.objectif = objectif;

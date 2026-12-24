@@ -22,7 +22,8 @@
 // etatObjectif : progres, le progrès de la dernière évaluation ; depuis, le tic où il a pris sa valeur (−1 avant la
 // première) ; compte, le nombre d'évaluations faites.
 
-import { ouverte, publier } from '../monde.js';
+import { publier } from '../monde.js';
+import { TENU_MIN, preparerTenue, compterTenus, releverTenues } from '../tenue.js';
 import { P_TYPE, P_NUM, P_DEB, P_N, P_CONFIRME, P_ETEINTE, NF, E_NPISTES } from '../structures/etat.js';
 import { T_TRONC } from '../structures/types.js';
 import { evaluerMarques } from '../evolution/marques.js';
@@ -30,8 +31,8 @@ import { ouvrirPioche, ouvrirPiocheDue } from '../evolution/pioche.js';
 import { declarerObjectif, preparerObjectif, suivreObjectif, evaluerObjectif } from './objectifs.js';
 import { NOMS_CAUSES_PERTE } from '../trame-format.js';
 
-/** Le nombre de cellules qui tiennent un flocon (§ 4.6). */
-export const TENU_MIN = 8;
+/** Le nombre de cellules qui tiennent un flocon (§ 4.6) : tenue.js, où le parcours des cellules tenues est écrit. */
+export { TENU_MIN };
 
 const liste = (n, v) => { const t = Array.from({ length: n }, () => 0.5); for (let a = 0; a < n; a++) t[a] = v(a); return t; };
 
@@ -79,15 +80,24 @@ function objectifDeclare(o) {
 
 function preparerTravail(monde) {
   const T = monde.travail;
-  if (!T.lieuVu || T.lieuVu.length !== monde.N) { T.lieuVu = new Int32Array(monde.N); T.lieuFile = new Int32Array(monde.N); T.lieuGen = new Int32Array(1); }
+  preparerTenue(monde);
   const nG = monde.etat.gisements.length;
   if (!T.lieuCompte || T.lieuCompte.length < nG) T.lieuCompte = new Int32Array(nG + 8);
   // (copie entière de L.gisements.tenu, écrite par l'évaluation, lue par les objectifs du J2 : lieux/objectifs.js)
   if (!T.lieuTenu || T.lieuTenu.length < nG) { T.lieuTenu = new Int32Array(nG + 8); T.lieuPlein = new Int32Array(nG + 8); }
 }
 
-/** L'étape « objectifs » (posée par installerRegles) : la règle du lieu, si le monde en a un. */
+/**
+ * L'étape « objectifs » (posée par installerRegles) : la règle du lieu, si le monde en a un ; puis, aux tics ≡ 0 (mod 10),
+ * les cellules tenues des épingles Prendre sous le service relatif (S1, § 2.3 : tenue.js), dans tout monde et même après
+ * l'issue.
+ */
 export function etapeObjectifs(monde) {
+  jouerRegle(monde);
+  if (monde.tic % 10 === 0) releverTenues(monde);
+}
+
+function jouerRegle(monde) {
   const L = monde.etat.lieu;
   if (L === undefined || L === null) return;
   const org = monde.organismes[1], tic = monde.tic;
@@ -129,27 +139,9 @@ function perdre(monde, L, cause) {
  */
 function evaluer(monde, L, org) {
   preparerTravail(monde);
-  const T = monde.travail, vu = T.lieuVu, file = T.lieuFile, compte = T.lieuCompte, { proprio, voisin, gisement } = monde, id = org.id;
-  const gen = T.lieuGen[0] = T.lieuGen[0] >= 0x3fffffff ? 1 : T.lieuGen[0] + 1;
-  if (gen === 1) vu.fill(0);
+  const T = monde.travail, compte = T.lieuCompte, id = org.id;
+  compterTenus(monde, org, compte);
   const G = monde.etat.gisements, nG = G.length;
-  for (let g = 0; g < nG; g++) compte[g] = 0;
-  let debut = 0, fin = 0;
-  const cs = org.etat.coeurs;
-  for (let h = 0; h < cs.length; h++) {
-    const c = cs[h].cellule;
-    if (cs[h].provisoire !== 0 || c < 0 || proprio[c] !== id || vu[c] === gen) continue;
-    vu[c] = gen; file[fin++] = c;
-  }
-  while (debut < fin) {
-    const i = file[debut++];
-    compte[gisement[i]]++;
-    for (let d = 0; d < 8; d++) {
-      const j = i + voisin[d];
-      if (proprio[j] !== id || vu[j] === gen || !ouverte(monde, i, d)) continue;
-      vu[j] = gen; file[fin++] = j;
-    }
-  }
   const tenu = L.gisements.tenu, tenuI = T.lieuTenu, plein = T.lieuPlein, exclus = L.objectif.exclus;
   let progres = 0;
   for (let g = 1; g < nG; g++) {

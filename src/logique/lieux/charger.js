@@ -21,15 +21,17 @@ import { marquerRivale } from '../rivales/carmin.js';
 import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { installerPhage } from '../rivales/phage.js';
 import { installerRegles } from '../regles.js';
-import { creerCorps, naitre } from '../corps.js';
+import { creerCorps, naitre, JETONS_MAX } from '../corps.js';
 import { poserGisement, poserLumiereLieu } from '../sol.js';
 import { poserColonie } from '../retenue.js';
+import { masquerTenir } from '../tenir.js';
+import { POUSSEE } from '../poussee.js';
 import { placerCoeur } from '../coeur.js';
 import { trier } from '../alea.js';
 import { appliquerReglage, REGLAGES } from '../parametres.js';
 import { configurerObservateur, verifierInterventions, tauxPerteAntibiotique } from '../observateur.js';
 import { poserSelLieu } from '../sel.js';
-import { JETONS_ACTE_I, JETONS_ACTE_II, nouveauJeton } from '../intention.js';
+import { JETONS_ACTE_I, JETONS_ACTE_II, nouveauJeton, installerService } from '../intention.js';
 import { NOTIONS_J1, NOTIONS_J2, NOTIONS_J3 } from '../commandes.js';
 import { ORGANISMES_MAX } from '../monde.js';
 import { installerLieu } from './regle.js';
@@ -101,7 +103,9 @@ function verifierObjectif(o, nom, d) {
   if (!TYPES_ACTE_I.includes(t) && !Object.hasOwn(CHAMPS_OBJECTIF, t)) throw new RangeError(`${pre}type d'objectif « ${t} » inconnu`);
   // aucune métrique ne nomme une notion ni une aide (J3-60, point 4)
   const interdits = new Set([...NOMS_NOTIONS, ...(d.notions ?? []), ...(d.aides ?? [])]);
-  for (const n of nomsDe(o, [])) if (interdits.has(n)) throw new RangeError(`lieu : ${nom} nomme « ${n} », une notion ou une aide (une métrique ne nomme aucune notion, J3-60)`);
+  // (sprint S1, lot S1-1b : le nom du type, vérifié juste au-dessus, n'est pas une métrique ; La lampe a le type « tenir », le
+  // nom d'une notion depuis la décision 151 a ; forme d'avant : nomsDe(o, []))
+  for (const n of nomsDe({ ...o, type: '' }, [])) if (interdits.has(n)) throw new RangeError(`lieu : ${nom} nomme « ${n} », une notion ou une aide (une métrique ne nomme aucune notion, J3-60)`);
   if (TYPES_ACTE_I.includes(t)) return;
   const p = `lieu : ${nom} ${t} : `, W = d.largeur, H = d.hauteur;
   if (d.acte !== 2) throw new RangeError(`lieu : ${nom} ${t} à l'acte ${d.acte} (types 7 à 12 : acte II)`);
@@ -126,6 +130,12 @@ function verifierObjectif(o, nom, d) {
 
 /** Les jetons d'une rivale à l'acte `acte` (cahier du J3, § 2.1 : ceux du joueur, 2 à l'acte I, 3 dès l'acte II). */
 const jetonsActe = acte => (acte >= 2 ? JETONS_ACTE_II : JETONS_ACTE_I);
+/**
+ * Les jetons d'une rivale sont-ils admis à l'acte `acte` ? Aux actes 0 et I, ceux de l'acte ; à l'acte II, au moins ceux
+ * de l'acte et au plus JETONS_MAX (décision 145 b du J3 : Carmin en a 4 ; avant, exactement ceux de l'acte).
+ */
+const jetonsRivaleAdmis = (n, acte) => Number.isInteger(n) && (acte >= 2 ? n >= JETONS_ACTE_II && n <= JETONS_MAX : n === jetonsActe(acte));
+const bornesJetons = acte => (acte >= 2 ? `${JETONS_ACTE_II} à ${JETONS_MAX} à l'acte ${acte}` : `${jetonsActe(acte)} à l'acte ${acte}`);
 
 /**
  * Vérifie la forme du lieu (entiers, maille paire, boîte, numéros ; à l'acte II, les champs du § 2.1 de la partie 4 du
@@ -140,6 +150,7 @@ export function verifierLieu(d) {
   if (o && typeof o === 'object' && o.toucher !== undefined
     && !(entier(o.toucher) && o.toucher !== o.gisement && Array.isArray(d.gisements) && d.gisements.some(g => g && g.numero === o.toucher)))
     throw new RangeError(`lieu : toucher ${JSON.stringify(o.toucher)} (le numéro d'un gisement du lieu, autre que celui de l'objectif)`);
+  verifierService(d);
   if (!tousEntiers(d)) throw new RangeError('lieu : un nombre du lieu n\'est pas entier (les lieux sont des données entières)');
   if (typeof d.nom !== 'string' || d.nom === '') throw new TypeError('lieu : nom manquant');
   if (!(entier(d.largeur) && entier(d.hauteur) && d.largeur >= 4 && d.hauteur >= 4 && d.largeur % 2 === 0 && d.hauteur % 2 === 0))
@@ -192,6 +203,42 @@ export function verifierLieu(d) {
   return true;
 }
 
+// Les données du sprint S1 (docs/v2/s1/SPEC.md § 0.4, § 2.1, § 2.4 et § 2.5 ; lot S1-1a) : `service`, « max » (la règle du
+// J1, comme sans donnée) ou « relatif » ; `usure`, des tics (un multiple de 10 : le progrès se compte une fois par
+// seconde), sous « relatif » seulement ; `jetonsJoueur`, 2 à 6 (JETONS_MAX), les jetons de départ du joueur au lieu de ceux
+// de l'acte. Chacune est facultative ; vues avant le contrôle des entiers, pour que l'erreur les nomme.
+const SERVICES = Object.freeze(['max', 'relatif']);
+// (lot S1-1b, § 2.9 et § 2.10) `siege`, à l'objectif rivale : « breche » (la décision 86 a, comme sans donnée) ou
+// « sansBreche » ; `riposte10`, dans un lieu à objectif rivale : le facteur de la riposte, en dixièmes (10 : × 1, 20 : × 2),
+// car les nombres d'un lieu sont entiers et le Choix A5 prévoit × 1,5.
+const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOSTE_MAX = 100;
+// (lot S1-1c, § 2.15) `tresorMinJoueur`, 1 à 40 S (POUSSEE.quantite) : le trésor S qu'il faut au joueur pour pousser (poussee.js,
+// tresorMinPoussee ; absente : 1, la règle d'avant) ; les rivales gardent 1 S.
+// (décision 154 a, lot S1-1f) `pousseChoisie`, 0 ou 1 : à 1, le corps du joueur ne pousse seul que là où sa Curiosité le
+// laisse aller (pointes.js, porteeSeule ; absente : 0, l'exploration libre d'avant) ; les rivales gardent la leur.
+// (décision 154 e, lot S1-1f) `usureMorsure`, des tics, un multiple de 60 (elle se lit à la fin d'un pouls), sous « relatif »
+// seulement : la Morsure du joueur sans effet depuis ce temps tombe (intention.js, entretenirMorsures) ; absente : jamais.
+// (décision 155 c, lot S1-1) `coeurFixe`, 0 ou 1 : à 1, le cœur affamé du joueur ne marche plus seul (coeur.js, migrerCoeurs) ;
+// absente : 0, la marche d'avant ; les rivales gardent la leur.
+function verifierService(d) {
+  if (d.service !== undefined && !SERVICES.includes(d.service)) throw new RangeError(`lieu : service ${JSON.stringify(d.service)} (« max » ou « relatif »)`);
+  if (d.usure !== undefined) {
+    if (d.service !== 'relatif') throw new RangeError('lieu : usure sans service « relatif » (les épingles ne s\'usent que sous lui)');
+    if (!(entier(d.usure) && d.usure > 0 && d.usure % 10 === 0)) throw new RangeError(`lieu : usure ${JSON.stringify(d.usure)} (des tics, un multiple de 10 positif)`);
+  }
+  if (d.usureMorsure !== undefined) {
+    if (d.service !== 'relatif') throw new RangeError('lieu : usureMorsure sans service « relatif »');
+    if (!(entier(d.usureMorsure) && d.usureMorsure > 0 && d.usureMorsure % 60 === 0)) throw new RangeError(`lieu : usureMorsure ${JSON.stringify(d.usureMorsure)} (des tics, un multiple de 60 positif)`);
+  }
+  const ob = d.objectif ?? null, rivale = ob !== null && ob.type === 'rivale';
+  if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
+  if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
+  if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
+  if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
+  if (d.coeurFixe !== undefined && d.coeurFixe !== 0 && d.coeurFixe !== 1) throw new RangeError(`lieu : coeurFixe ${JSON.stringify(d.coeurFixe)} (0 ou 1)`);
+  if (d.jetonsJoueur !== undefined && !(entier(d.jetonsJoueur) && d.jetonsJoueur >= JETONS_ACTE_I && d.jetonsJoueur <= JETONS_MAX)) throw new RangeError(`lieu : jetonsJoueur ${JSON.stringify(d.jetonsJoueur)} (${JETONS_ACTE_I} à ${JETONS_MAX})`);
+}
+
 // Les champs neufs de l'acte II (cahier du J3, partie 4 § 2.1 et § 2.5 ; J3-60) : lentilles, ambitions, rivales (jetons
 // de l'acte, cran de Retenue de départ), sel, lumière, gué, Phage, étendue, raids, départ pré-simulé.
 function verifierActeII(d) {
@@ -212,7 +259,7 @@ function verifierActeII(d) {
     if (!r || typeof r !== 'object') continue;   // (poserRivale le refuse)
     const voulus = jetonsActe(d.acte);
     if (r.jetons === undefined) throw new RangeError(`lieu : jetons de rivale absents (${voulus} à l'acte ${d.acte})`);
-    if (r.jetons !== voulus) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${voulus} à l'acte ${d.acte})`);
+    if (!jetonsRivaleAdmis(r.jetons, d.acte)) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${bornesJetons(d.acte)})`);
     if (r.retenue !== undefined) {
       if (!(r.retenue === 0 || r.retenue === 1 || r.retenue === 2)) throw new RangeError(`lieu : retenue de rivale ${r.retenue} (0, 1 ou 2)`);
       if (d.acte !== 2) throw new RangeError(`lieu : retenue de rivale à l'acte ${d.acte} (à l'acte II seulement)`);
@@ -359,7 +406,7 @@ function poserRivale(monde, d, r, curiosite, ouvertes) {
   if (!NOMS_SOUCHES[r.souche]) throw new RangeError(`lieu : souche de rivale ${r.souche} (2, 3 ou 4)`);
   if (r.numero !== monde.organismes.length || r.numero >= ORGANISMES_MAX + 1) throw new RangeError(`lieu : rivale de numéro ${r.numero} (les rivales suivent le joueur : ${monde.organismes.length})`);
   if (r.genome !== 'sauvage') throw new RangeError(`lieu : génome de rivale « ${r.genome} » (« sauvage » seul aux actes I et II tant que la partie 3 ne donne pas le génome des rivales, O-9)`);
-  if (r.jetons !== jetonsActe(d.acte)) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${jetonsActe(d.acte)} à l'acte ${d.acte})`);
+  if (!jetonsRivaleAdmis(r.jetons, d.acte)) throw new RangeError(`lieu : ${r.jetons} jetons de rivale (${bornesJetons(d.acte)})`);
   if (!(entier(r.goutte) && r.goutte >= 1)) throw new RangeError(`lieu : goutte de rivale ${r.goutte}`);
   if (!(entier(r.humeur) && r.humeur >= -127 && r.humeur <= 127)) throw new RangeError(`lieu : Humeur de rivale ${r.humeur}`);
   if (!Array.isArray(r.notions)) throw new TypeError('lieu : notions de rivale, une liste');
@@ -416,7 +463,11 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   const abLieu = d.observateur && d.observateur.type === 'laborantin' && d.observateur.antibiotique !== undefined;
   // (la Citerne n'y passe plus : sa perte suit la notion ouverte, tissu.js, perteComposee ; décision 98 j du J3)
   const tp = abLieu ? tauxPerteAntibiotique : null;
-  installerRegles(monde, tp !== null ? { appels: { tauxPerte: tp } } : {});
+  // (sprint S1, § 2.7 : le masque de descente de Tenir, posé seulement dans un lieu qui l'ouvre ; ailleurs, rien n'est préparé)
+  const appels = {};
+  if (tp !== null) appels.tauxPerte = tp;
+  if (ouvertes.includes('tenir')) appels.masqueDescente = masquerTenir;
+  installerRegles(monde, tp !== null || appels.masqueDescente !== undefined ? { appels } : {});
   monde.etat.acte = d.acte;
   // les zones de sel du lieu (J3-61 ; partie 4 § 2.3 : bit 0 du champ sel, sel.js)
   if (d.sel !== undefined) poserSelLieu(monde, d.sel.zones);
@@ -464,7 +515,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (!(entier(x0) && entier(y0) && x0 > 0 && y0 > 0 && x0 < W - 1 && y0 < H - 1) || mur[depart]) throw new RangeError(`lieu : départ (${x0}, ${y0}) hors de la boîte`);
   poserGoutte(monde, org, x0, y0, d.goutte);
   // les jetons du joueur : 2 à l'acte I, 3 dès que acte ≥ 2 (cahier du J3, partie 4 § 2.1, Choix : une règle d'acte)
-  poserJetons(org, jetonsActe(d.acte));
+  // (sprint S1, § 2.5 : jetonsJoueur, la donnée du lieu, les remplace)
+  poserJetons(org, d.jetonsJoueur ?? jetonsActe(d.acte));
   // les rivales (organismes 2 et suivants), dans l'ordre du lieu, chacune révélée depuis sa goutte comme le joueur
   for (const r of d.rivales ?? []) poserRivale(monde, d, r, curiosite, ouvertes);
   monde.etat.cadre = [cx - rayon - 1, cy - rayon - 1, cx + rayon + 2, cy + rayon + 2];
@@ -482,6 +534,18 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.plafond !== undefined) L.plafond = [d.plafond[0], d.plafond[1]];
   // le gué que garde le Lichen (J3-21, lot R3 ; partie 2 § 2.3 : rivales/rivale.js, gardeDuGue)
   if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };
+  // le service des épingles (sprint S1, § 2.1 et § 2.4 ; intention.js) : posé seulement si le lieu le donne
+  if (d.service !== undefined) installerService(monde, { service: d.service, usure: d.usure });
+  // l'usure d'une Morsure (décision 154 e ; intention.js) : posée seulement si le lieu la donne
+  if (d.usureMorsure !== undefined) L.usureMorsure = d.usureMorsure;
+  // la riposte de la souche visée (sprint S1, § 2.10 ; rivales/rivale.js, riposter) : posée seulement si le lieu la donne
+  if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
+  // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
+  if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
+  // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne
+  if (d.pousseChoisie !== undefined) L.pousseChoisie = d.pousseChoisie;
+  // le cœur du joueur en place (décision 155 c ; coeur.js, coeurFixe) : posé seulement si le lieu le donne
+  if (d.coeurFixe !== undefined) L.coeurFixe = d.coeurFixe;
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);

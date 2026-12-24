@@ -27,6 +27,7 @@ import {
   lancerFantomeCarte, avancerFantomeCarte, annulerFantomeCarte, resultatFantomeCarte, progressionCarte, POULS_FANTOME,
 } from '../logique/evolution/apercus-cartes.js';
 import { CAMPAGNE, titreLieu, pageDuLieu } from '../interface/textes/campagne.js';
+import { POUSSEE } from '../logique/poussee.js';
 import { observer } from '../interface/observer.js';
 import { distancesCorps } from '../interface/vue-ecran.js';
 import { decide } from '../interface/automates/scripte.js';
@@ -35,6 +36,7 @@ import { politiqueDetour, creerMemoireDetour } from '../interface/automates/poli
 import { politiqueContact, creerMemoireContact } from '../interface/automates/politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
 import { politiqueDedale, creerMemoireDedale } from '../interface/automates/politique-dedale.js';
+import { politiqueCarmin, creerMemoireCarmin } from '../interface/automates/politique-carmin.js';
 import { deciderExpert, CONSTANTES_EXPERT } from './automates/expert.js';
 
 /** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
@@ -61,10 +63,33 @@ export function ecranDuLieu(lieu) {
   if (o && o.type === 'scalpel' && Array.isArray(o.annonces) && Array.isArray(o.prelevements)) {
     for (let k = 0; k < o.annonces.length && k < o.prelevements.length; k++) menaces.push(Object.freeze({ genre: 'scalpel', annonce: o.annonces[k], effet: o.prelevements[k] }));
   }
+  // (lot I5-carmin, décision 144 c) les raids d'une rivale permis dès la ronde `raids.desRonde` (Carmin : 3), soit dès la
+  // fin de la ronde desRonde − 1 (une ronde : RONDE_ACTE_II tics) : une menace datée, `annonce` = `effet` = ce tic, et la
+  // souche de la rivale qui raide (Carmin, souche 3 : la seule qui raide à l'acte II, partie 2 § 2.8)
+  const raids = lieu && lieu.raids && Number.isInteger(lieu.raids.desRonde) ? lieu.raids.desRonde : 0;
+  if (raids >= 1) {
+    const t = (raids - 1) * RONDE_ACTE_II;
+    menaces.push(Object.freeze({ genre: 'raid', annonce: t, effet: t, souche: 3 }));
+  }
   const r = lieu && Array.isArray(lieu.rivales) ? lieu.rivales.find(v => v && v.souche === 2 && v.depart) : null;
   const azur = r ? Object.freeze({ x: r.depart.x, y: r.depart.y }) : null;
-  return Object.freeze({ menaces: Object.freeze(menaces), azur });
+  // (lot I5-carmin, 144 c) l'objectif de stock du lieu, que la trame ne porte qu'en partie (champ 44 : seuil, progrès, fin) :
+  // la lettre du nutriment, la quantité, le seuil des colonies et leur nombre (les gisements à colonie du lieu)
+  const ob = lieu && lieu.objectif && lieu.objectif.type === 'stock' ? lieu.objectif : null;
+  const objectif = ob ? Object.freeze({
+    type: 'stock', lettre: LETTRES_STOCK[ob.k] ?? '', quantite: ob.quantite, colonies: ob.colonies ?? 0,
+    nombre: Array.isArray(lieu.gisements) ? lieu.gisements.filter(g => g && g.colonie).length : 0,
+  }) : null;
+  // (sprint S1, lot S1-1d, § 3.4) La lampe : le gisement caché à toucher d'abord (objectif `tenir`, `toucher`) ; la trame ne porte
+  // pas l'étape : l'écran la suit au champ 7 et la coche (0 sans lui)
+  const toucher = lieu && lieu.objectif && lieu.objectif.type === 'tenir' && Number.isInteger(lieu.objectif.toucher) ? lieu.objectif.toucher : 0;
+  return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif, toucher });
 }
+/** (Contre-s1-1d.md, m1) Le trésor S qu'il faut au joueur pour pousser dans ce lieu : sa donnée, sinon 1 S (la règle, poussee.js). */
+export const seuilPoussee = lieu => (lieu && lieu.tresorMinJoueur !== undefined ? lieu.tresorMinJoueur : POUSSEE.tresorMin);
+/** (Lot I5-carmin) La durée d'une ronde de l'acte II, en tics (1 800 : 3:00 ; partie 4 § 2.4). */
+const RONDE_ACTE_II = 1800;
+const LETTRES_STOCK = Object.freeze(['S', 'P', 'M']);
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);
 /** Le budget du fantôme par image, au moins (ms, D8 amendée). */
@@ -114,8 +139,42 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
  */
 export const LIEUX_ECRAN_ACTE_II = Object.freeze(['dedale']);
 const LIEUX_ECRAN = Object.freeze([...LIEUX_ACTE_I, ...LIEUX_ECRAN_ACTE_II]);
-/** Un lieu de l'acte II livré à l'écran, au rang r de la campagne. */
-const acteIIEcran = r => r >= LIEUX_ACTE_I.length && LIEUX_ECRAN_ACTE_II.includes(LIEUX_CAMPAGNE[r]);
+/**
+ * (Lot I5-carmin ; décision 144 d) Les lieux de l'acte II jouables seuls au banc (&banc&lieu=), pas encore livrés : la
+ * campagne ne les joue pas, et hors banc l'adresse les refuse. Carmin, que le Scripté ne gagne pas encore (lot L3-4).
+ */
+export const LIEUX_BANC_ACTE_II = Object.freeze(['carmin']);
+/**
+ * (Lot I5-carmin ; décision 144 c) Les lieux joués à la grammaire d'U1 (panneaux Objectif et Menace, bulles, légendes) :
+ * ceux de l'acte I, et Carmin ; Le dédale garde l'écran de son I5 (au directeur).
+ */
+export const LIEUX_U1 = Object.freeze([...LIEUX_ACTE_I, 'carmin', 'dedale']);
+export const grammaireU1 = nom => LIEUX_U1.includes(nom);
+/**
+ * (Lot I5-carmin-b ; m2 de contre-i5-carmin) La règle de la page pour le lieu du rang `rang` (j2 : la page du J2) :
+ * `{ acteII, u1, rencontres, lieuEcran, portraitU1 }` — un lieu de l'acte II ; la grammaire d'U1 (l'acte I, et Carmin :
+ * grammaireU1) ; les bulles de première rencontre et les données du lieu à l'écran (ecranDuLieu), au J2 sous U1 ; (décision
+ * 145 h, D8 d'I5-carmin) les panneaux Objectif et Menace d'U1 aussi en portrait, à l'acte II sous U1 (Carmin ; le portrait de
+ * l'acte I garde sa disposition, décision 128). principal.js lit cette règle.
+ */
+export function reglesPage({ j2 = true, rang = 0 } = {}) {
+  const acteII = j2 && rang >= LIEUX_ACTE_I.length;
+  const u1 = !j2 || !acteII || grammaireU1(LIEUX_CAMPAGNE[rang]);
+  return Object.freeze({ acteII, u1, rencontres: j2 && u1, lieuEcran: j2 && u1, portraitU1: acteII && u1 });
+}
+/**
+ * (Lot I5-carmin) La porte de la page du carnet, lue de la porte de la campagne : le sort d'Azur (jour 5, pageJour5) et
+ * lampeEvitee (jour 7, pageJour7) ; sans porte, Azur vivante et la lampe non évitée.
+ */
+export function portePageDe(porte) {
+  const s = porte && porte.azur ? porte.azur.sort : null;
+  return { sort: s, azurVivante: s !== 'devoree' && s !== 'eteinte', lampeEvitee: porte && porte.lampeEvitee ? 1 : 0 };
+}
+/**
+ * Un lieu de l'acte II livré à l'écran, au rang r de la campagne ; (lot L3, tâche 4) `livres` : les lieux de l'acte II
+ * livrés à l'écran (LIEUX_ECRAN_ACTE_II par défaut ; la séance le reçoit, les essais de la décision 144 d le posent).
+ */
+const acteIIEcran = (r, livres = LIEUX_ECRAN_ACTE_II) => r >= LIEUX_ACTE_I.length && livres.includes(LIEUX_CAMPAGNE[r]);
 /**
  * (Lot I5-dédale, Choix C5 ; reprise après la contre-épreuve, m1) La page sauve-t-elle le lieu du rang r (périodiquement, à
  * l'entrée, à la page cachée) ? Un lieu de l'acte I, oui ; un lieu de l'acte II, non : la sauvegarde du J2 écrit le bloc du
@@ -138,7 +197,7 @@ export function lireAdresse(recherche) {
   const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');
   const banc = q.has('banc'), mesure = q.has('mesure');
   const lieu = q.get('lieu') || null;
-  if (lieu !== null && !LIEUX_ECRAN.includes(lieu)) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ECRAN.join(', ')})`);
+  if (lieu !== null && !LIEUX_ECRAN.includes(lieu) && !(banc && LIEUX_BANC_ACTE_II.includes(lieu))) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ECRAN.join(', ')})`);
   const automate = q.get('automate') || 'inerte';
   if (!AUTOMATES_PAGE.includes(automate)) throw new RangeError(`adresse : automate « ${automate} » inconnu (${AUTOMATES_PAGE.join(', ')})`);
   const fantome = q.get('fantome') || 'complet';
@@ -150,6 +209,20 @@ export function lireAdresse(recherche) {
   }
   const campagne = !banc || (q.has('campagne') && q.get('campagne') !== '0');
   return { banc, mesure, lieu, campagne, automate, fantome, graine };
+}
+
+/**
+ * Le temps d'affichage de la page (s), que lisent le carnet, les bulles et les légendes : `image(rdt)` à chaque image, `tic(tic)`
+ * à chaque trame lue ; chacune rend le temps. Celui des images, ou, `enTics` vrai (au banc, « &temps=tics » ; corrections de
+ * S1-1f, m6), celui des tics joués, 0,1 s chacun : ce que montre un relevé ne dépend plus de la vitesse du rendu. Un tic qui
+ * recule (un lieu neuf) ne le fait pas reculer.
+ */
+export function creerTempsAffiche(enTics = false) {
+  let temps = 0, vu = -1;
+  return {
+    image(rdt) { if (!enTics) temps += rdt; return temps; },
+    tic(tic) { if (enTics) { if (vu >= 0 && tic > vu) temps += (tic - vu) / 10; vu = tic; } return temps; },
+  };
 }
 
 /** Le budget du fantôme pour une image : l'intervalle entre deux images moins le rendu, au moins 8 ms (§ 6.3). */
@@ -170,13 +243,23 @@ export function budgetImage(intervalle, rendu) {
  * 5 au repli du fantôme de carte lent) ; `seul` (avec un bloc : la graine du lieu de son rang joué seul, après un
  * rechargement de [Rejouer] au banc) ; `contres` (lot I4, décision 116 e : la table des contre-allèles de J3-26, que
  * principal.js charge d'assets/arene/contres.json, null sans elle), donnée à la campagne et à la partie de chaque rang.
+ * (Lot L3, tâche 4 ; décision 144 d) `livres` : les lieux de l'acte II livrés à l'écran (LIEUX_ECRAN_ACTE_II par défaut).
+ * La campagne passe de La lampe au rang 4 (Carmin) seulement s'il est livré à l'écran et que ses données sont là : la
+ * carte « Fin de l'acte I » offre alors [Continuer] avant [Rejouer l'acte]. Après un lieu de l'acte II gagné dans la
+ * campagne, [Continuer] mène au rang suivant seulement s'il est livré (et ses données là) ; sinon la carte de fin porte
+ * `aSuivre` (la carte « à suivre », [Rejouer] seul). Aucun rang ne saute un lieu non livré. Un lieu joué seul au banc
+ * n'a pas de carte « à suivre » (`aSuivre` faux).
  */
 export function creerSeance({
   lieux, graine = 1, campagne = false, lieu = null, bloc = null, partie = null, titre = false, fantome = 'complet',
   journal = null, horloge = maintenant, poulsCarte = POULS_FANTOME, seul: graineSeule = null, contres = null,
+  livres = LIEUX_ECRAN_ACTE_II,
 } = {}) {
   if (!lieux || typeof lieux !== 'object') throw new TypeError('séance : les données des lieux manquent');
   if (!MODES_FANTOME.includes(fantome)) throw new RangeError(`séance : fantôme « ${fantome} » inconnu`);
+  if (!Array.isArray(livres)) throw new TypeError('séance : `livres`, une liste de lieux de l\'acte II');
+  // (lot L3, tâche 4 ; décision 144 d) le rang r est-il un lieu de l'acte II livré à l'écran, ses données là ?
+  const ecranII = r => acteIIEcran(r, livres), suivantLivre = r => ecranII(r) && !!lieux[LIEUX_CAMPAGNE[r]];
   let c, seul = -1;   // seul : le rang joué seul (graine donnée, sans état porté), −1 sinon
   if (bloc !== null) {
     const b = bloc instanceof Uint8Array ? bloc : new Uint8Array(bloc), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -189,7 +272,7 @@ export function creerSeance({
   } else {
     c = creerCampagne({ graine, lieux, contres });
     if (lieu !== null && !campagne) {
-      const r = LIEUX_ECRAN.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
+      const r = LIEUX_ECRAN.includes(lieu) || LIEUX_BANC_ACTE_II.includes(lieu) ? LIEUX_CAMPAGNE.indexOf(lieu) : -1;
       if (r < 0) throw new RangeError(`séance : lieu « ${lieu} » inconnu`);
       c.rang = r; seul = r;
     }
@@ -217,7 +300,7 @@ export function creerSeance({
   if (partie !== null) P = partie; else nouvellePartie();
 
   const piocheOuverte = () => { const E = mondeDe(P).etatJ2; return !!E && !!E.pioche && E.pioche.etat === 1; };
-  const portePage = () => { const s = c.porte && c.porte.azur ? c.porte.azur.sort : null; return { sort: s, azurVivante: s !== 'devoree' && s !== 'eteinte' }; };
+  const portePage = () => portePageDe(c.porte);
 
   function finirCarteFantome() {
     if (H === null) return;
@@ -290,20 +373,29 @@ export function creerSeance({
       if (e.etat === 'gagne' && c.rang === LIEUX_ACTE_I.length - 1) {
         finirLieu(c, P);
         const p = c.porte, x = p.expressionEnAttente;
-        carte = { genre: 'acte', sort: p.azur.sort ?? 'sans', profil: partsDeFin(p.profil), locus: x ? x.locus : null, allele: x ? x.allele : null, boutons: ['rejouerActe'] };
+        // (lot L3, tâche 4 ; décision 144 d) [Continuer] vers Carmin (rang 4) dès qu'il est livré à l'écran ; jamais au-delà
+        const boutons = suivantLivre(LIEUX_ACTE_I.length) ? ['continuer', 'rejouerActe'] : ['rejouerActe'];
+        carte = { genre: 'acte', sort: p.azur.sort ?? 'sans', profil: partsDeFin(p.profil), locus: x ? x.locus : null, allele: x ? x.allele : null, boutons };
         etat = 'finActe';
         return carte;
       }
       const victoire = e.etat === 'gagne';
       // (lot I5-dédale) après un lieu de l'acte II, [Continuer] seulement vers un lieu livré à l'écran dont les données sont
       // là (Choix : après Le dédale, L'étau ne l'est pas encore) ; l'acte I inchangé
-      const suite = c.rang < LIEUX_ACTE_I.length || (acteIIEcran(c.rang + 1) && !!lieux[LIEUX_CAMPAGNE[c.rang + 1]]);
-      carte = { genre: 'lieu', victoire, cause: e.cause, tic: e.tic, pic: e.pic, rang: c.rang, boutons: victoire && suite ? ['continuer', 'rejouer'] : ['rejouer'] };
+      const suite = c.rang < LIEUX_ACTE_I.length || suivantLivre(c.rang + 1);
+      // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : un lieu de l'acte II gagné dans la campagne, le rang
+      // suivant non livré à l'écran ; pas au banc (un lieu joué seul)
+      const aSuivre = victoire && !suite && c.rang !== seul;
+      carte = { genre: 'lieu', victoire, cause: e.cause, tic: e.tic, pic: e.pic, rang: c.rang, aSuivre, boutons: victoire && suite ? ['continuer', 'rejouer'] : ['rejouer'] };
       etat = 'finLieu';
       return carte;
     },
-    /** [Continuer] (victoire) : l'état porté passe, le lieu suivant attend sur sa carte de titre. */
+    /**
+     * [Continuer] (victoire) : l'état porté passe, le lieu suivant attend sur sa carte de titre. (Lot L3, tâche 4 ;
+     * décision 144 d) Depuis la carte « Fin de l'acte I » qui l'offre : Carmin (le rang 4, déjà atteint par finirLieu).
+     */
     continuer() {
+      if (etat === 'finActe' && carte && carte.boutons.includes('continuer')) { seul = -1; nouvellePartie(); etat = 'titre'; return; }
       if (etat !== 'finLieu' || !carte || !carte.victoire) throw new RangeError('séance : [Continuer] suit une victoire');
       if (!carte.boutons.includes('continuer')) throw new RangeError('séance : aucun lieu suivant livré à l\'écran');
       finirLieu(c, P); seul = -1;
@@ -325,7 +417,7 @@ export function creerSeance({
      * bloc de l'acte II (TAILLE_BLOC_CAMPAGNE_II octets), que creerSeance({ bloc }) relit par sa taille.
      */
     bloc() {
-      if (acteIIEcran(c.rang)) {
+      if (ecranII(c.rang)) {
         const b = new Uint8Array(TAILLE_BLOC_CAMPAGNE_II);
         ecrireBlocCampagneII(c, new DataView(b.buffer), 0);
         return b;
@@ -438,6 +530,8 @@ function politiqueDe(nom, options) {
     case 'lampe': { const m = creerMemoireLampe(options); return (vue, d, s) => politiqueLampe(vue, d, s, m); }
     // (lot I5-dédale) le Scripté du Dédale (lot L2 ; tools/automates/scriptes.mjs le joue de même)
     case 'dedale': { const m = creerMemoireDedale(options); return (vue, d, s) => politiqueDedale(vue, d, s, m); }
+    // (lot I5-carmin) le Scripté de Carmin (lot L3 ; tools/automates/scriptes.mjs le joue de même), pour le banc
+    case 'carmin': { const m = creerMemoireCarmin(options); return (vue, d, s) => politiqueCarmin(vue, d, s, m); }
     default: throw new RangeError(`conseil : Scripté inconnu « ${nom} »`);
   }
 }
@@ -447,6 +541,12 @@ function politiqueDe(nom, options) {
  * `decider(vue, pioche)` rend ses commandes (copiées) au tic 0, aux fins de pouls et pioche ouverte, null aux autres tics.
  * À appeler une fois par trame lue, dans l'ordre des tics : la mémoire du Scripté suit ce qu'il a vu.
  */
+/**
+ * (Lot I5-carmin-b ; D1 d'I5-carmin, décision 145 h) Le Scripté décide-t-il au chargement de la page ? Oui sur la trame du
+ * tic 0, comme l'arène (tools/automates/scriptes.mjs décide sur la trame du tic 0) ; une partie reprise plus tard est laissée
+ * à la boucle (principal.js, jouerTic). principal.js l'appelle une fois, la trame du tic 0 prise.
+ */
+export const decideAuChargement = (conseil, vue) => conseil !== null && conseil !== undefined && vue !== null && vue !== undefined && vue.tic === 0;
 export function creerConseil(nom, options = {}) {
   const decider = politiqueDe(nom, options), sortie = [];
   let distances = null;

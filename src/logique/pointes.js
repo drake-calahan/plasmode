@@ -15,6 +15,8 @@
 // discrète, sans direction préférée de la maille ; à égalité, la plus forte note ; à égalité encore, aucune. La cellule
 // née prend le cap de sa mère et l'écart e + cap × u_v (croissance.js). L'inertie ne joue plus.
 // Le service des pointes (qui puise, et combien) se décide dans transport.js, la naissance dans croissance.js.
+// Pousser seul (docs/v2/modele.md, § 3.2) : dans un lieu, une pointe non dirigée du joueur n'est une pointe que là où sa
+// Curiosité la laisse aller (porteeSeule) : sur un flocon qu'elle touche, dans l'odeur d'un flocon, ou partout.
 // Arborescence (greffe 1, lot E1b du J3, partie 3 § 2.4 ; drapeau `greffeArbo` du jeu de la cellule) : une pointe
 // n'admet pas une voisine qui touche une cellule de son corps (champ corps) à plus de 20 pas d'elle dans le corps (pas
 // ouverts par les cellules de l'organisme, cherchés jusqu'à 20 : arboExclue) ; dans les deux règles (meilleure note, cap
@@ -123,6 +125,20 @@ export function blocAxe(x, L, t) {
   return x < xl ? kc - 1 - (((xl - 1 - x) / t) | 0) : x > xr ? kc + 1 + (((x - xr - 1) / t) | 0) : kc;
 }
 
+/** `org` ne pousse-t-il seul que là où sa Curiosité le laisse aller (le joueur d'un lieu qui donne `pousseChoisie`) ? */
+export function choisitSaPousse(monde, org) { return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1; }
+
+/**
+ * Où une pointe non dirigée de `org` a le droit de pousser : 0, sur une cellule de gisement seulement ; 1, là ou dans une
+ * odeur ; 2, partout. Seul le joueur (organisme 1) d'un lieu qui donne `pousseChoisie` choisit (lieux/charger.js ; l'état du
+ * lieu, etatJ2.lieu) : sans la notion de Curiosité, 0 ; avec elle, son cran (au cran 0, gExploratrice est nul : aucune
+ * n'est servie). Les autres : 2.
+ */
+export function porteeSeule(monde, org) {
+  if (!choisitSaPousse(monde, org)) return 2;
+  return monde.notions === null || monde.notions.includes('curiosite') ? org.etat.curiosite : 0;
+}
+
 /** Étape du tic : évaluation des pointes de chaque organisme (et l'essai du calcul de leur attrait : intention.js). */
 export function evaluerPointes(monde) {
   const orgs = ordre(monde);
@@ -145,6 +161,10 @@ function pointesOrganisme(monde, org) {
   const reveles = monde.etat.gisementsReveles, bit = id - 1;   // gisements révélés : un bit par organisme (sol.js)
   // (point d'appel pointsPointe du J2 : points ajoutés à la note d'une voisine ; appelé seulement s'il n'est pas neutre)
   const pp = monde.appels === null ? null : monde.appels.pointsPointe, actif = pp !== null && !estNeutre(monde, 'pointsPointe');
+  // (pousser seul : une voisine sans attrait est permise si l'une de ces deux grandeurs n'est pas nulle, ou partout)
+  // (sous cette règle, une pointe sans direction le dit, bdir 8 : l'aperçu d'un autre cran relit la direction, apercus.js)
+  const choisie = choisitSaPousse(monde, org) ? 1 : 0;
+  const seule = porteeSeule(monde, org), partout = seule === 2 ? 1 : 0, sentie = seule >= 1 ? 1 : 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (((tick - ne[i]) & 3) !== 0) continue;
@@ -178,9 +198,11 @@ function pointesOrganisme(monde, org) {
       egal = plus ? 0 : pareil ? 1 : egal; bd = plus ? d : bd; best = plus ? sc : best;
     }
     // aucune voisine admise, ou deux à égalité exacte de la meilleure note : aucune n'est choisie ce tic
-    if ((best < -1e8) | (egal === 1)) { front[i] = 0; continue; }
+    if ((best < -1e8) | (egal === 1)) { front[i] = 0; bdir[i] = choisie === 1 ? 8 : bdir[i]; continue; }
     // (une cellule d'une branche rendue n'est jamais une pointe : rendre.js, § 3.10.5)
-    front[i] = rendue[i] === 0 ? 1 : 0; score[i] = best; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
+    const jb = i + voisin[bd], menee = attrait[jb] > 0 ? 1 : 0;
+    const permise = (menee | partout | (gisement[jb] !== 0 ? 1 : 0) | (sentie & (odeur[jb] > 0 ? 1 : 0)));
+    front[i] = (rendue[i] === 0) & permise; score[i] = best; bdir[i] = bd; dirige[i] = menee;
   }
 }
 
@@ -194,6 +216,10 @@ function pointesCap(monde, org) {
   const g = graineBruit(monde, org, tick);
   const reveles = monde.etat.gisementsReveles, bit = id - 1;
   const pp = monde.appels === null ? null : monde.appels.pointsPointe, actif = pp !== null && !estNeutre(monde, 'pointsPointe');
+  // (pousser seul : une voisine sans attrait est permise si l'une de ces deux grandeurs n'est pas nulle, ou partout)
+  // (sous cette règle, une pointe sans direction le dit, bdir 8 : l'aperçu d'un autre cran relit la direction, apercus.js)
+  const choisie = choisitSaPousse(monde, org) ? 1 : 0;
+  const seule = porteeSeule(monde, org), partout = seule === 2 ? 1 : 0, sentie = seule >= 1 ? 1 : 0;
   // l'Arborescence (drapeau greffeArbo du jeu du corps ; pendant une onde, celui de la cellule qui note)
   const mode = modeJeu(monde, org, JEU), arbo0 = mode === 0 ? 0 : JEU[PC.greffeArbo];
   for (let a = 0; a < n; a++) {
@@ -219,7 +245,7 @@ function pointesCap(monde, org) {
       if (actif) sc += pp(monde, id, j, d);
       ADMISE[d] = 1; NOTE[d] = sc; min = sc < min ? sc : min; admises++;
     }
-    if (admises === 0) { front[i] = 0; continue; }
+    if (admises === 0) { front[i] = 0; bdir[i] = choisie === 1 ? 8 : bdir[i]; continue; }
     // g = Σ (sc_v − sc_min)·u_v, sommé par paires miroir (E et O, SE et SO, NE et NO : l'image x → −x d'une cellule a
     // exactement le g opposé en x et le même en y)
     const w0 = NOTE[0] - min, w1 = NOTE[1] - min, w2 = NOTE[2] - min, w3 = NOTE[3] - min;
@@ -249,7 +275,9 @@ function pointesCap(monde, org) {
       const mieux = (v < bE) | ((v === bE) & (sc > bSc)), pareil = (v === bE) & (sc === bSc);
       egal = mieux ? 0 : pareil ? 1 : egal; bd = mieux ? d : bd; bSc = mieux ? sc : bSc; bE = mieux ? v : bE;
     }
-    if ((bd < 0) | (egal === 1)) { front[i] = 0; continue; }
-    front[i] = rendue[i] === 0 ? 1 : 0; score[i] = bSc; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
+    if ((bd < 0) | (egal === 1)) { front[i] = 0; bdir[i] = choisie === 1 ? 8 : bdir[i]; continue; }
+    const jb = i + voisin[bd], menee = attrait[jb] > 0 ? 1 : 0;
+    const permise = (menee | partout | (gisement[jb] !== 0 ? 1 : 0) | (sentie & (odeur[jb] > 0 ? 1 : 0)));
+    front[i] = (rendue[i] === 0) & permise; score[i] = bSc; bdir[i] = bd; dirige[i] = menee;
   }
 }

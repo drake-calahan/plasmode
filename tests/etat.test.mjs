@@ -334,6 +334,16 @@ const EXCLUS = [
   // tests/rivales-instantane.test.mjs les voit passer par l'instantané (J3-38 c, décision 135 a) (liste étendue de ces deux
   // champs neufs, rien d'autre ; forme d'avant : la liste close sur champs.tPhage)
   ['travail.contactTenue', 'notion d\'après : tenue du contact de l\'acte II'], ['travail.contactPression', 'notion d\'après : pression du contact de l\'acte II'],
+  // le facteur de capacité de la Citerne (lot E4c du J3, décision 100 c) : il ne quitte 1 que dans une cellule de Citerne
+  // active, à l'acte II ; la scène est à l'acte I. tests/organes-e4c.test.mjs le voit passer à 4 et revenir à 1 (liste
+  // étendue de ce champ neuf, rien d'autre ; forme d'avant : la liste close sur travail.contactPression)
+  ['champs.facteurC', 'notion d\'après : facteur de capacité de la Citerne de l\'acte II'],
+  // les champs des épingles du sprint S1 (docs/v2/s1/SPEC.md § 2.1 à § 2.4 et § 3.1, lot S1-1a) : ils ne changent que sous le
+  // service relatif, une donnée de lieu ; la scène, sans lieu, garde la règle « max ». tests/appels-s1.test.mjs les voit
+  // changer, passer par l'instantané et l'état creux (liste étendue de ces sept champs neufs, rien d'autre ; forme d'avant :
+  // la liste close sur champs.facteurC)
+  ...['epingleDabord', 'tenuesEpingles', 'sansProgres', 'meilleureDist', 'meilleuresTenues', 'epingleDe', 'serviesEpingles']
+    .map(c => [`organismes[].${c}`, 'notion d\'après : service relatif des épingles (sprint S1)']),
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
@@ -347,6 +357,9 @@ const exclu = chemin => {
   // jalon 1 dans la scène, y avancent depuis les corrections après contre-épreuve du lot 0a ; ils sont donc exigés (la
   // dépense, que seule la Poussée écrit, reste une notion d'après pour cette scène)
   if (chemin === 'organismes[].etatJ2.accusFlux.prelevement' || chemin === 'organismes[].etatJ2.accusFlux.tempsRepu') return null;
+  // le budget du pouls (sprint S1, § 2.17, lot S1-1c) : écrit à chaque fin de pouls, dans la scène aussi (revenu, entretien,
+  // surplus), il est donc exigé ; ajout du lot S1-1c, forme d'avant : la liste sans cette ligne
+  if (chemin === 'organismes[].etatJ2.budget') return null;
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
   const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
   return e ? e[1] : null;

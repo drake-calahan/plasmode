@@ -44,7 +44,7 @@ export const CONSEILS = gele({
   deuxJetons: 'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
   atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
   lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
-  lentille: 'Tab ou le bouton Lentille : voir ce que portent les veines.',
+  lentille: 'V ou le bouton Lentille : voir ce que portent les veines.',
   // les deux gestes des arbitrages du second contrôle du lot C (point 3), dans la voix du carnet (carnet.js : CONSEILS_CARNET)
   tache: 'Plus un flocon net de libre. Une tache, ça s’appelle aussi.',
   tenu: 'Ce flocon est déjà tenu. L’épingle peut aller ailleurs.',
@@ -80,8 +80,12 @@ export const BILAN = gele({
   ecart: 'écart', arrondi: 'arrondi',
 });
 
-/** Les issues de la carte de fin, par cause (etatPartie(partie).cause). */
-export const ISSUES = gele({ objectif: 'Objectif tenu', finDatee: 'Fin datée', plusDeCellule: 'Plus de cellule', plusDeCoeur: 'Plus de cœur' });
+/**
+ * Les issues de la carte de fin, par cause (etatPartie(partie).cause). (Lot V1 du J3, décision 148 c) la fin datée se dit
+ * « Temps écoulé » à l'écran ; la cause en clair et « Pour gagner : … » suivent (textes/fins.js). Forme d'avant :
+ * finDatee: 'Fin datée'.
+ */
+export const ISSUES = gele({ objectif: 'Objectif tenu', finDatee: 'Temps écoulé', plusDeCellule: 'Plus de cellule', plusDeCoeur: 'Plus de cœur' });
 
 /** Les noms des structures (lexique), par classe (CLASSES_STRUCTURE). */
 export const NOMS_STRUCTURES = gele({
@@ -127,7 +131,7 @@ export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round
 // (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
 // l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
 /** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */
-export const surplusPouls = n => `${signe(rnd(n))} S par pouls`;
+export const surplusPouls = (n, lettre = 'S') => `${signe(rnd(n))} ${lettre} par pouls`;
 /** L'addition du pouls sans son total (le surplus est en tête du panneau) : « + 28 − 16 − 3 ± 0 ». */
 export const additionTermes = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => [revenu, entretien, pertes, echanges].map(x => signe(rnd(x))).join(' ');
 /**
@@ -153,6 +157,10 @@ export const LEGENDES_LENTILLE = gele({
   1: gele({ titre: 'Lentille Flux', ligne: 'Ce que portent tes veines', repli: 'Flux',
     rangs: gele([gele(['1 256 S', 'ce qui reste dans un flocon']), gele(['3', 'S par pouls dans la veine']), gele(['+ 28 S', 'Revenu du dernier pouls, sous le cœur'])]) }),
   2: gele({ titre: 'Lentille Solidité', ligne: 'Ce qui tombe si on coupe ici', repli: 'Solidité', rangs: gele([]) }),
+  // (lot I5-carmin du J3, décision 144 c ; proposée au directeur) la lentille Besoins (3) : la fraîcheur du P, « ça
+  // pourrit » ; les pertes par pouls de la partie 4 § 3.1 (λ 0,0993 hors Citerne, 0,0497 dans une Citerne)
+  3: gele({ titre: 'Lentille Besoins', ligne: 'Ce qui manque, et le P qui pourrit', repli: 'Besoins',
+    rangs: gele([gele(['−9,9 %', 'de P perdu par pouls, hors Citerne']), gele(['−5 %', 'dans une Citerne'])]) }),
 });
 export const delieEtat = (n, x) => `${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
 /**
@@ -225,26 +233,51 @@ export function phraseDistance(d) {
   if (!(d > 0)) return 'Une de tes cellules y touche.';
   return `Ta cellule la plus proche est à ${decimal(d)} cellule${d >= 2 ? 's' : ''}.`;
 }
-const cibleEpingle = (cible, classe) => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
-  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : 'sol');
+// (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
+// (« Morsure sur Azur ») ; elle se lisait « sol »
+const cibleEpingle = (cible, classe, nom = '') => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : 'sol');
 
 /**
  * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
  * la question), « Cible 2 : … » (hud.js le garde et n'ajoute que l'âge, qui change chaque seconde).
  */
-export const debutEpingle = (cible, classe, rang = 0) => `Cible${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe)} · âge `;
-/** La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol', classe, age (tics), leve }` → { vu, pourquoi, decision }. */
-export function feuilleEpingle({ cible = 'sol', classe = 0, age = 0, leve = false } = {}) {
+// (sprint S1, lot S1-1b) une épingle Tenir commence par son ordre : « Tenir : ton corps · âge »
+export const debutEpingle = (cible, classe, rang = 0, nom = '', tenir = false) => `${tenir ? 'Tenir' : 'Cible'}${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe, nom)} · âge `;
+/** (S1-1b, § 2.7) Ce que garde une épingle Tenir : sur le corps, ses veines ; sur un flocon, son attrait. */
+export const LIGNES_TENIR = Object.freeze({
+  corps: 'Dans le cercle, tes veines maigrissent 4 fois moins vite.',
+  flocon: 'Ton corps reste attiré par ce flocon, même après l\u2019avoir atteint.',
+});
+/**
+ * La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol' | 'morsure', classe, nom (la rivale mordue, pour une
+ * Morsure), age (tics), leve }` → { vu, pourquoi, decision }.
+ */
+export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, leve = false, tenir = false } = {}) {
   return {
-    vu: `${debutEpingle(cible, classe)}${duree(age)}`,
-    pourquoi: leve ? ETIQUETTES.annonceVerrou : 'Son jeton est pris tant qu’elle tient.',
+    vu: `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
+    pourquoi: leve ? ETIQUETTES.annonceVerrou : tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Son jeton est pris tant qu’elle tient.'] : 'Son jeton est pris tant qu’elle tient.',
     decision: leve ? null : ETIQUETTES.lever,
   };
 }
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus }` (affamé : faim ≥ 3) ; aucun bouton. */
-export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0 } = {}) {
-  const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 ? ETIQUETTES.coeurAffame : null;
-  return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`, pourquoi: `Surplus du pouls : ${signe(rnd(surplus))} S`, decision: null };
+// (décision 155 c, défaut D2 du joueur neuf de S1-1) La faim du cœur : sa cause, puis ce qui la guérit (un cœur qui reste en
+// place) ou ce qu'il va faire, quand et vers où (un cœur qui marche seul). `marche` : −1, il reste en place ; sinon les pouls
+// avant son premier pas (0 : il marche). (décision 157 e, défaut N3 du second joueur neuf) « Le sucre n'arrive pas » s'affichait
+// sur un corps qui gagne : en place, la phrase ne se dit que d'un corps qui perd.
+// Un cœur qui marche ne manque de rien non plus (mesuré à Premier contact : faim 14 à 24, le corps gagne) : il suit la nourriture.
+export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’il ne gagne : ton cœur ne reçoit rien. Pose un Appel vers un flocon.'
+  : marche > 0 ? `Ton cœur va suivre ce qui te nourrit : il part dans ${entier(marche)} pouls.` : 'Ton cœur marche vers ce qui te nourrit.');
+/** Un corps qui gagne et dont le cœur n'a rien de trop (`marche` : FAIM_MUETTE de vue-ecran.js) : où va ce qu'il gagne. */
+const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
+/** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
+export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
+export const etiquetteDepart = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 dans un corps qui ne gagne
+ * rien ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null } = {}) {
+  const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && !(rnd(surplus) > 0) ? ETIQUETTES.coeurAffame : null;
+  return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
+    pourquoi: marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {
@@ -312,7 +345,11 @@ export const motsTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : son
 // la ligne en mots d'une cellule, d'après sa veine la plus forte (rang dans CALIBRES) ; sans veine, son tissu, ou rien
 const MOTS_CELLULE = Object.freeze(['Capillaire de ton corps', 'Veine de ton corps', 'Tronc de ton corps', 'Artère de ton corps']);
 /** La ligne en mots d'une cellule : « Veine de ton corps » ; « Tissu de ton corps » sans veine ; « Hors de ton corps ». */
-export const motsCellule = (calibre, biomasse) => (calibre >= 0 ? MOTS_CELLULE[calibre] ?? MOTS_CELLULE[0] : biomasse > 0 ? 'Tissu de ton corps' : 'Hors de ton corps');
+// (sprint S1, lot S1-1d, § 3.4 ; S1-07) `autre` : le nom de la souche qui tient la cellule (« Capillaire d'Azur ») ; sans lui, la tienne
+export const motsCellule = (calibre, biomasse, autre = null) => {
+  if (autre !== null) return `${['Capillaire', 'Veine', 'Tronc', 'Artère'][calibre] ?? 'Tissu'} ${/^[AEIOUÉ]/.test(autre) ? 'd\'' : 'de '}${autre}`;
+  return calibre >= 0 ? MOTS_CELLULE[calibre] ?? MOTS_CELLULE[0] : biomasse > 0 ? 'Tissu de ton corps' : 'Hors de ton corps';
+};
 /**
  * (U1-13) La carte de lecture sous u1 : les mêmes grandeurs que carteLecture (et le Vu et le Pourquoi d'un flocon ou d'une
  * tache), la ligne en mots d'abord ; `flocon` : `{ reste, resteInitial, debit, tenu, distance }` ou null ; `tache` :
@@ -336,8 +373,8 @@ export function phraseCauseU1(cause) {
   return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
 }
 
-/** La flèche du cœur affamé (§ 1, 4) : « Cœur affamé → flocon » vers un flocon révélé, « Cœur affamé » ailleurs. */
-export const etiquetteFaim = versFlocon => (versFlocon ? `${ETIQUETTES.coeurAffame} → flocon` : ETIQUETTES.coeurAffame);
+/** La flèche du cœur en marche (§ 1, 4 ; décision 157 e) : « Ton cœur → flocon » vers un flocon révélé, « → ce qui te nourrit » ailleurs ; sans flèche, « Cœur affamé ». */
+export const etiquetteFaim = vers => (vers ? `Ton cœur → ${vers === 'flocon' ? 'flocon' : 'ce qui te nourrit'}` : ETIQUETTES.coeurAffame);
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 

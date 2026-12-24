@@ -15,11 +15,14 @@ import {
   TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, PA_STATUT, PA_PROGRESSION, PA_COMMANDE, AF_REVENU, AF_ENTRETIEN,
   AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
   BI_LARGEUR, CP_LARGEUR, CP_SAT, CP_STOCK, SH_SEL, SH_HAB, OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
-  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES,
+  AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_COUT, AA_RAISON, PH_ECHELLE, SG_LIGNES, BP_SEUL,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR,
 } from './lecteur-trame.js';
+import { SANS_PROGRES } from './ressenti.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
   observateurDe, piocheDe, nutrimentsEnJeu, siteDe,
+  coeurRepu,
 } from './vue-ecran.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { feuilleDe } from './hud.js';
@@ -44,15 +47,29 @@ function touche(vue, b) {
 }
 
 /**
+ * (Sprint S1, lot S1-1e) Le trait de service de l'épingle de la ligne r (champ 50), tel que ressenti.js l'écrit à côté d'elle :
+ * `{ etat, dabord, use }`, ou null quand l'écran n'en montre rien. etat : 'plein', 'attente' (« en attente »), ou null pour une
+ * Morsure, qui n'a pas de trait, et sous le service « max » ; dabord : « d'abord » ; use : les tics de « s'use dans N », null
+ * tant que ces mots ne sont pas écrits (moins de SANS_PROGRES tics sans progrès).
+ */
+function serviceVu(vue, r) {
+  const O = vue.ordres, b = r * OR_LARGEUR;
+  if (O === undefined || !(O[b + OR_ORDRE] > 0)) return null;
+  const morsure = O[b + OR_ORDRE] === TYPE_MORSURE, use = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
+  const etat = morsure || O[b + OR_SERVIE] < 0 ? null : O[b + OR_SERVIE] > 0 ? 'plein' : 'attente';
+  return etat === null && use === null ? null : { etat, dabord: etat !== null && O[b + OR_DABORD] === 1, use };
+}
+
+/**
  * Ce que l'écran montre. `ecran` : `{ camera, feuille, question, loupe, pause, lentille, vitesse, vitesseEffective, ligne }`
  * (l'état du contrôle et la ligne du carnet). Rend :
- * `{ tic, jetons: { libres, pris, verrouilles, prochainLibre, attentes }, epingles: [{ numero, x, y, type, age, cible }],
+ * `{ tic, jetons: { libres, pris, verrouilles, prochainLibre, attentes }, epingles: [{ numero, x, y, type, age, cible, service }],
  *   flocons: [{ numero, x, y, reste, resteInitial, debit, tenu, rayon, touche, distance }],
  *   taches: [{ numero, cx, cy, rayon, classe, distance }], coeur: { x, y, tresor, plafond, repu, affame, cible } | null,
  *   bilan: { revenu, entretien, pertes, echanges, surplus, arrondi, ecart }, delie: { n, x },
  *   objectif: { progres, cible, resteTics }, structures: [{ numero, type, classe, nom, x, y, longueur, sursis }], ligne }`.
  * La cible d'une épingle : `{ genre: 'flocon', numero, reste, distance }`, `{ genre: 'tache', numero, classe, distance }`
- * ou `{ genre: 'sol', distance }`. type d'une épingle : 'gisement' ou 'etendue' ; classe d'une tache : son nom.
+ * ou `{ genre: 'sol', distance }`. (S1-1e) Son `service` : serviceVu. type d'une épingle : 'gisement' ou 'etendue' ; classe d'une tache : son nom.
  */
 export function observer(vue, ecran = {}) {
   if (distances.length < vue.N) distances = new Int32Array(vue.N);
@@ -88,7 +105,7 @@ export function observer(vue, ecran = {}) {
     }
     // (J2 : une épingle de Morsure porte le type 5 au champ 9, comme au champ 35, TYPE_MORSURE)
     const ty = E[b + EP_TYPE];
-    epingles.push({ numero, x, y, type: ty === TYPE_MORSURE ? 'morsure' : NOMS_TYPES_EPINGLE[ty] ?? null, age: vue.tic - E[b + EP_T0], cible });
+    epingles.push({ numero, x, y, type: ty === TYPE_MORSURE ? 'morsure' : NOMS_TYPES_EPINGLE[ty] ?? null, age: vue.tic - E[b + EP_T0], cible, service: serviceVu(vue, r) });
   }
   // le cœur du joueur : la première ligne du champ 11
   let coeur = null;
@@ -152,7 +169,7 @@ function champsActe2(vue, ecran) {
     for (let h = 0; h < CO_LIGNES; h++) {
       if (C[h * CO_LARGEUR + CO_X] < 0) continue;
       if (premier < 0) premier = h;
-      repus += (C[h * CO_LARGEUR + CO_REPU] >> choisi) & 1;
+      repus += coeurRepu(vue, h, choisi) ? 1 : 0;
     }
     const b = premier < 0 ? -1 : premier * CO_LARGEUR, surplus = [], tresor = [], plafond = [];
     for (let k = 0; k < K; k++) {
@@ -227,7 +244,9 @@ const tb = (T, k, n) => Array.from({ length: n }, (_, j) => T[k + j]);
  *   retracter }` (champ 29 ; l'aperçu de Rétracter n'est pas dans la trame : null) ;
  * - fantome : `{ statut, progression, commande, revenu, entretien, pertes, echanges, surplus, meurent, tombent, humeur }`
  *   (champ 31) ;
- * - pioche : `{ etat, nombre, cartes: [{ locus, allele }], focus, attente, progression, perte }` (champ 30).
+ * - pioche : `{ etat, nombre, cartes: [{ locus, allele }], focus, attente, progression, perte }` (champ 30) ;
+ * - pousse (décision 154 a et c) : où le corps va sans Appel, 'flocon' (le flocon touché), 'odeur', 'partout', ou null sous la
+ *   règle d'avant (champ 49, BP_SEUL ; la ligne d'état et la feuille Pouls le disent).
  */
 function champsJ2(vue, sortie) {
   const W = vue.W, N = vue.N, P = vue.proprio;
@@ -296,6 +315,7 @@ function champsJ2(vue, sortie) {
   };
   sortie.fantome = { statut: A[PA_STATUT], progression: A[PA_PROGRESSION], commande: NOMS_COMMANDES[A[PA_COMMANDE]] ?? null, revenu: F[AF_REVENU], entretien: F[AF_ENTRETIEN],
     pertes: F[AF_PERTES], echanges: F[AF_ECHANGES], surplus: F[AF_SURPLUS], meurent: F[AF_MEURENT], tombent: F[AF_TOMBENT], humeur: F[AF_HUMEUR] };
+  sortie.pousse = [null, 'partout', 'odeur', 'flocon'][vue.budget[BP_SEUL]] ?? null;
   sortie.pioche = { etat: Pi.etat, nombre: Pi.nombre, cartes: Pi.cartes.slice(0, Math.max(0, Math.min(5, Pi.nombre))).map(k => ({ locus: k.locus, allele: k.allele })),
     focus: Pi.focus, attente: Pi.attente ? { locus: Pi.attente.locus, allele: Pi.attente.allele } : null, progression: Pi.progression, perte: Pi.perte };
 }

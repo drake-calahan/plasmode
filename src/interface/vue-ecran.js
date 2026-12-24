@@ -9,11 +9,12 @@
 // cellules vivantes du joueur. La distance est en cinquièmes de cellule (d/5 cellules), LOIN là où rien n'arrive. La
 // maille n'a pas besoin d'un bord de murs.
 import {
-  VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
+  VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
-  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
+  RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
+  BI_SURPLUS, CO_CIBLE_X, CO_FAIM, EC_GENRE, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE,
   CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_ALLELES, SO_GREFFES,
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
   PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
@@ -22,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VO_RESTE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -104,6 +105,25 @@ export function gisementDe(vue, i) {
     if (dx * dx + dy * dy <= rayon * rayon && (rang < 0 || n < numero)) { rang = r; numero = n; }
   }
   return rang;
+}
+
+/** (Sprint S1, lot S1-1b, § 2.7) Le rayon de la zone Z d'une épingle Tenir posée sur le corps, en cellules (RAYON_TENIR de la logique). */
+export const RAYON_Z = 6;
+/** (S1-1b, § 2.7) Une épingle Tenir en (x, y) attire-t-elle (un flocon révélé, non vide) ? Sinon, posée sur le corps, elle garde ses veines (Z). */
+export function tenirAttire(vue, x, y) {
+  const g = x >= 0 && y >= 0 && x < vue.W && y < vue.H ? gisementDe(vue, y * vue.W + x) : -1;
+  return g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0;
+}
+/** (S1-1b, § 2.6) Tenir convient-il à la cellule (x, y), d'après la trame ? Une cellule du corps, ou un flocon révélé, non vide, où il a une cellule. */
+export function tenirConvient(vue, x, y) {
+  if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return false;
+  if (vue.proprio[y * vue.W + x] === JOUEUR) return true;
+  if (!tenirAttire(vue, x, y)) return false;
+  const b = gisementDe(vue, y * vue.W + x) * GI_LARGEUR, gx = vue.gisements[b + GI_X], gy = vue.gisements[b + GI_Y], r = rayonDe(vue.gisements[b + GI_TENU_RAYON]);
+  for (let j = Math.max(0, gy - r); j <= Math.min(vue.H - 1, gy + r); j++) for (let i = Math.max(0, gx - r); i <= Math.min(vue.W - 1, gx + r); i++) {
+    if ((i - gx) ** 2 + (j - gy) ** 2 <= r * r && vue.proprio[j * vue.W + i] === JOUEUR) return true;
+  }
+  return false;
 }
 
 /** La tache floue sous la cellule i (champ 8, disque de centre (cx, cy) et de rayon r + 6) : le rang de sa ligne, ou -1
@@ -482,11 +502,16 @@ export function greffesPortees(vue, org) {
  * centre de toutes (la première dans l'ordre de lecture à égalité) ; elle ne saute pas d'un bout du corps à l'autre quand
  * Azur pousse. −1 sans Azur au champ 23 ou sans cellule révélée. Deux passes sur la maille, sans objet neuf.
  */
-export function celluleAzur(vue) {
+export function celluleAzur(vue) { return celluleSouche(vue, SOUCHE_AZUR); }
+/**
+ * (Lot I5-carmin) La cellule montrée d'une rivale de souche `souche` (celle de son corps la plus proche de son centre ;
+ * celluleAzur pour Azur, la souche 2), ou −1 sans cellule vue ; Carmin est la souche 3.
+ */
+export function celluleSouche(vue, souche) {
   const S = vue.souches, Q = vue.proprio;
   if (!S || !Q) return -1;
   let org = 0;
-  for (let r = 0; r < SO_LIGNES && org === 0; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) org = S[b + SO_NUMERO] | 0; }
+  for (let r = 0; r < SO_LIGNES && org === 0; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === souche) org = S[b + SO_NUMERO] | 0; }
   if (org <= 0) return -1;
   const W = vue.W, N = vue.N;
   let n = 0, sx = 0, sy = 0;
@@ -534,6 +559,13 @@ export function choixAzur(vue) {
  */
 export function creerSuiviAzur() { return { org: -1, choix: null }; }
 
+/** (Lot S1-1b, décision 153 c) Les cellules d'Azur que le joueur voit (champ 23, SO_CELLULES), 0 sans ligne. */
+export function cellulesAzurVues(vue) {
+  const S = vue.souches;
+  if (S) for (let r = 0; r < SO_LIGNES; r++) { const b = r * SO_LARGEUR; if (S[b + SO_NUMERO] !== VIDE && S[b + SO_SOUCHE] === SOUCHE_AZUR) return S[b + SO_CELLULES] | 0; }
+  return 0;
+}
+
 /**
  * Lit une trame dans le suivi `s` et rend `s.choix` : l'état épargnée (ou dévorée) d'Azur au champ 23 ; l'événement
  * devore ou epargne du joueur sur Azur au champ 17 ; organismeMort d'Azur quand aucun geste du joueur n'est lu
@@ -559,7 +591,9 @@ export function suivreAzur(vue, s) {
     else if (t === EVENEMENTS.epargne && V[b + EV_A2] === JOUEUR) s.choix = 'epargnee';
     else if (t === EVENEMENTS.organismeMort && s.org >= 0) mort = true;
   }
-  if (mort && s.choix === null) s.choix = 'aucune';
+  // (lot S1-1b, décision 153 b) sa dernière cellule tombée, le lieu est gagné avant l'événement organismeMort (il suit à la
+  // seconde, bilan.js) : la voie est lue au champ 47, le reste à 0 (−1 hors de l'objectif rivale)
+  if ((mort || (vue.voies && vue.voies[VO_RESTE] === 0)) && s.choix === null) s.choix = 'aucune';
   return s.choix;
 }
 
@@ -577,14 +611,10 @@ export function repereAzur(vue, s, depart) {
   return depart;
 }
 
-/**
- * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
- * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
- * n'y en a pas, ou sans veines ni cœur. Le travail (marques, file) est celui de lobeDe : rien de neuf après le premier
- * appel pour une maille.
- */
-export function celluleDeliee(vue) {
-  if (!vue.veines || !vue.coeurs || !vue.proprio) return -1;
+// marque les corps des cœurs du joueur (arêtes D > 0) ; rend la première marque de l'appel (les cellules reliées la portent, ou
+// une plus haute), 0 sans veines ni cœur
+function marquerRelies(vue) {
+  if (!vue.veines || !vue.coeurs || !vue.proprio) return 0;
   preparer(vue.N);
   // (les marques de cet appel restent au-dessus de g0 : pas de remise à zéro entre deux cœurs)
   if (generation[0] >= 0x3fffffff - CO_LIGNES) { marques.fill(0); generation[0] = 0; }
@@ -596,7 +626,42 @@ export function celluleDeliee(vue) {
     if (g0 === 0) g0 = g;
     n++;
   }
-  if (n === 0) return -1;
+  return n === 0 ? 0 : g0;
+}
+/**
+ * (Sprint S1, lot S1-1d, S1-03) Où un corps s'est séparé sans qu'une cellule meure : la cellule déliée qui touche une cellule
+ * reliée (voisinage de 8), un coin du pas pris par une autre souche d'abord ; sinon celluleDeliee ; −1 sans part déliée.
+ */
+export function lieuSeparation(vue) {
+  const g0 = marquerRelies(vue);
+  if (g0 === 0) return -1;
+  const W = vue.W, H = vue.H, P = vue.proprio;
+  let bord = -1;
+  for (let i = 0; i < vue.N; i++) {
+    if (P[i] !== JOUEUR || marques[i] >= g0) continue;
+    const x = i % W, y = (i - x) / W;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const u = x + dx, v = y + dy;
+      if (u < 0 || v < 0 || u >= W || v >= H) continue;
+      const j = v * W + u;
+      if (P[j] !== JOUEUR || marques[j] < g0) continue;
+      const a = P[y * W + u], b = P[v * W + x];
+      if ((a > JOUEUR && a !== PROPRIO_MUR) || (b > JOUEUR && b !== PROPRIO_MUR)) return i;
+      if (bord < 0) bord = i;
+    }
+  }
+  return bord >= 0 ? bord : celluleDeliee(vue);
+}
+
+/**
+ * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
+ * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il
+ * n'y en a pas, ou sans veines ni cœur. Le travail (marques, file) est celui de lobeDe : rien de neuf après le premier
+ * appel pour une maille.
+ */
+export function celluleDeliee(vue) {
+  const g0 = marquerRelies(vue);
+  if (g0 === 0) return -1;
   const W = vue.W, P = vue.proprio, N = vue.N;
   let k = 0, sx = 0, sy = 0;
   for (let i = 0; i < N; i++) if (P[i] === JOUEUR && marques[i] < g0) { const x = i % W; k++; sx += x; sy += (i - x) / W; }
@@ -609,6 +674,142 @@ export function celluleDeliee(vue) {
     if (d < d2) { d2 = d; meilleure = i; }
   }
   return meilleure;
+}
+
+/**
+ * (Décision 157 d du J3) Où poser l'Appel qui recoud la part détachée de la cellule i : la cellule de cette part la plus proche du
+ * corps relié, par les cellules libres (voisinage de 8 ; ni mur ni autre souche). i si rien n'y mène ; −1 si i n'est pas d'une part
+ * détachée. L'Appel posé là tire le bord du corps relié et tient jusqu'à la couture (décision 155 f, intention.js) ; au milieu
+ * d'un grand trou, le bras arrive, l'épingle s'efface et le trou reste.
+ */
+export function bordARecoudre(vue, i) {
+  const P = vue.proprio;
+  if (!(i >= 0 && i < vue.N) || P[i] !== JOUEUR) return -1;
+  const g0 = marquerRelies(vue);
+  if (g0 === 0 || marques[i] >= g0) return -1;
+  const g = ++generation[0], W = vue.W, H = vue.H, origine = new Map();
+  marques[i] = g; file[0] = i;
+  let fin = 1;
+  // la part d'abord (libre = 0), puis le chemin par les cellules libres, depuis toute la part (libre = 1)
+  for (let libre = 0; libre < 2; libre++) for (let debut = 0; debut < fin; debut++) {
+    const c = file[debut], x = c % W, y = (c - x) / W;
+    for (let d = 0; d < 8; d++) {
+      const u = x + VX[d], v = y + VY[d], j = v * W + u;
+      if (u < 0 || v < 0 || u >= W || v >= H || marques[j] === g) continue;
+      if (P[j] === JOUEUR && marques[j] >= g0) { if (libre === 1) return origine.get(c) ?? c; continue; }
+      if (P[j] !== (libre === 0 ? JOUEUR : 0)) continue;
+      marques[j] = g; file[fin++] = j;
+      if (libre === 1) origine.set(j, origine.get(c) ?? c);
+    }
+  }
+  return i;
+}
+
+/** (Décision 157 m du J3) Le cœur du rang r est-il repu du nutriment k ? Jamais un cœur provisoire : le panneau, sa puce et la bulle parlent du premier. */
+export const coeurRepu = (vue, r, k = 0) => vue.coeurs[r * CO_LARGEUR + CO_X] >= 0 && ((vue.coeurs[r * CO_LARGEUR + CO_REPU] >> k) & 1) === 1 && (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0;
+
+/**
+ * (Décision 157 m du J3, défaut N7 du second joueur neuf) La cellule i est-elle d'une part qui vit de son propre cœur provisoire ? Où poser
+ * l'Appel qui la recoud : le milieu du plus court passage libre (voisinage de 8 ; ni mur ni autre souche) entre elle et le corps d'un
+ * cœur qui n'est pas provisoire. `{ x, y, n }` (n : les cellules libres du passage) ; null sinon, ou sans passage. Une cellule de cette
+ * part est tenue par un cœur : la commande y refuse l'Appel (« ton corps y est déjà »), et l'écran le disait.
+ */
+export function passageVersPart(vue, i) {
+  const P = vue.proprio, C = vue.coeurs, W = vue.W, H = vue.H;
+  if (!(i >= 0 && i < vue.N) || P[i] !== JOUEUR || !vue.veines || !C) return null;
+  preparer(vue.N);
+  if (generation[0] >= 0x3fffffff - 2 * CO_LIGNES) { marques.fill(0); generation[0] = 0; }
+  // les parts des cœurs provisoires d'abord, puis les corps des autres : un corps qui porte les deux garde la seconde marque
+  const debutParts = generation[0] + 1;
+  let debutCorps = 0;
+  for (let tour = 0; tour < 2; tour++) {
+    if (tour === 1) debutCorps = generation[0] + 1;
+    for (let c = 0; c < CO_LIGNES; c++) { const h = celluleCoeur(vue, c); if (h >= 0 && ((C[c * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0) === (tour === 1)) marquerCorps(vue, h); }
+  }
+  const part = marques[i];
+  if (part < debutParts || part >= debutCorps) return null;
+  const g = ++generation[0], avant = new Map();
+  let fin = 0;
+  for (let j = 0; j < vue.N; j++) if (P[j] === JOUEUR && marques[j] === part) file[fin++] = j;
+  for (let debut = 0; debut < fin; debut++) {
+    const c = file[debut], x = c % W, y = (c - x) / W;
+    for (let d = 0; d < 8; d++) {
+      const u = x + VX[d], v = y + VY[d], j = v * W + u;
+      if (u < 0 || v < 0 || u >= W || v >= H || marques[j] === g) continue;
+      if (P[j] === JOUEUR && marques[j] >= debutCorps) {
+        const passage = [];
+        for (let q = c; P[q] === 0; q = avant.get(q)) passage.push(q);
+        if (passage.length === 0) continue;   // elles se touchent : le corps se referme seul
+        const m = passage[passage.length >> 1];
+        return { x: m % W, y: (m - m % W) / W, n: passage.length };
+      }
+      if (P[j] !== 0) continue;
+      marques[j] = g; avant.set(j, c); file[fin++] = j;
+    }
+  }
+  return null;
+}
+
+/** Un trou entre deux bras : au plus ces cellules libres ; un détour d'au moins ces pas, par le corps, d'un bord à l'autre. */
+export const TROU_MAX = 8, TROU_DETOUR = 24;
+// marque les cellules du joueur à TROU_DETOUR − 1 pas au plus de i dans le corps (voisinage de 8 du champ propriétaire : une
+// cellule née à ce tic n'a pas encore de veine) ; rend la marque
+function marquerProches(vue, i) {
+  preparer(vue.N);
+  if (generation[0] >= 0x3fffffff) { marques.fill(0); generation[0] = 0; }
+  const g = ++generation[0], W = vue.W, H = vue.H, P = vue.proprio;
+  marques[i] = g; file[0] = i;
+  for (let debut = 0, fin = 1, pas = 1; pas < TROU_DETOUR && debut < fin; pas++) {
+    for (const bout = fin; debut < bout; debut++) {
+      const c = file[debut], x = c % W, y = (c - x) / W;
+      for (let d = 0; d < 8; d++) {
+        const u = x + VX[d], v = y + VY[d], j = v * W + u;
+        if (u >= 0 && v >= 0 && u < W && v < H && P[j] === JOUEUR && marques[j] !== g) { marques[j] = g; file[fin++] = j; }
+      }
+    }
+  }
+  return g;
+}
+/** Les cellules strictement entre (x0, y0) et (x1, y1), pas à pas, dans leur ordre : des indices. */
+function entre(vue, x0, y0, x1, y1) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), l = [];
+  for (let k = 1; k < n; k++) l.push(Math.round(y0 + (y1 - y0) * k / n) * vue.W + Math.round(x0 + (x1 - x0) * k / n));
+  return l;
+}
+// le trou de (x0, y0) à (x1, y1) tel qu'il est à cette trame : ses cellules libres et celle du milieu ; null si une autre souche ou un
+// mur le coupe, ou s'il est comblé
+function trouEntre(vue, x0, y0, x1, y1) {
+  const libres = [];
+  for (const j of entre(vue, x0, y0, x1, y1)) { const p = vue.proprio[j]; if (p === 0) libres.push(j); else if (p !== JOUEUR) return null; }
+  if (libres.length === 0) return null;
+  const m = libres[libres.length >> 1];
+  return { x0, y0, x1, y1, n: libres.length, x: m % vue.W, y: (m - m % vue.W) / vue.W };
+}
+/**
+ * (Décision 155 f du J3) Le trou qui reste à la cellule i du joueur, où une épingle vient d'être atteinte : la cellule du joueur la
+ * plus proche en face, à TROU_MAX cellules libres au plus en ligne droite, que le corps n'atteint pas en moins de TROU_DETOUR
+ * pas (l'autre bras, ou une part déliée). `{ x0, y0, x1, y1, n, x, y }` : les deux bords, ses cellules, celle du milieu ; null sans trou.
+ */
+export function trouPres(vue, i) {
+  const W = vue.W, H = vue.H, P = vue.proprio;
+  if (!(i >= 0 && i < vue.N) || P[i] !== JOUEUR) return null;
+  const g = marquerProches(vue, i), x0 = i % W, y0 = (i - x0) / W;
+  let mieux = null, note = Infinity;
+  for (let y = Math.max(0, y0 - TROU_MAX - 1); y <= Math.min(H - 1, y0 + TROU_MAX + 1); y++) for (let x = Math.max(0, x0 - TROU_MAX - 1); x <= Math.min(W - 1, x0 + TROU_MAX + 1); x++) {
+    const j = y * W + x;
+    if (P[j] !== JOUEUR || marques[j] === g) continue;
+    const dx = x - x0, dy = y - y0, q = Math.max(Math.abs(dx), Math.abs(dy)) * 1000 + dx * dx + dy * dy;
+    if (q >= note || !entre(vue, x0, y0, x, y).every(k => P[k] === 0)) continue;
+    const t = trouEntre(vue, x0, y0, x, y);
+    if (t !== null) { note = q; mieux = t; }
+  }
+  return mieux;
+}
+/** Le même trou, une trame plus tard : null si un bord est mort, si les deux bords se sont rejoints, ou s'il est comblé. */
+export function suivreTrou(vue, t) {
+  const a = t.y0 * vue.W + t.x0, b = t.y1 * vue.W + t.x1;
+  if (vue.proprio[a] !== JOUEUR || vue.proprio[b] !== JOUEUR || marquerProches(vue, a) === marques[b]) return null;
+  return trouEntre(vue, t.x0, t.y0, t.x1, t.y1);
 }
 
 const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });
@@ -754,6 +955,13 @@ export function marquesDe(vue, sortie) {
   return s;
 }
 
+/** (Sprint S1, lot S1-1d, § 3.4) Combien de cœurs du joueur battent dans la trame (champ 11), provisoires compris. */
+export function coeursVivants(vue) {
+  let n = 0;
+  for (let r = 0; r < CO_LIGNES; r++) if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0) n++;
+  return n;
+}
+
 // ---------------------------------------------------------------- l'acte II (cahier du jalon 3, partie 5 ; lot I1, J3-85)
 
 /**
@@ -883,3 +1091,28 @@ export function cibleSoin(vue, rang) {
   return vue.proprio[sy * W + sx] === JOUEUR ? sy * W + sx : -1;
 }
 const celluleSite = {};
+
+/** Le pouls de l'écran, en tics. */
+const POULS_FAIM = 60;
+/**
+ * (décision 157 e, défaut N3 du second joueur neuf de S1-1) Un cœur en place depuis 3 pouls sans sucre de trop, dans un corps qui
+ * gagne : le corps pousse, le sucre part au front ; rien ne manque, et rien ne s'annonce (« Le sucre n'arrive pas » se lisait
+ * 102 fois sur 119 à l'Éveil, le Trésor montant).
+ */
+export const FAIM_MUETTE = -2;
+/**
+ * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
+ * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à
+ * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne.
+ */
+export function marcheDuCoeur(vue, r) {
+  const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
+  if (T === undefined || !(C[c + CO_FAIM] > 0) || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0) return null;   // (157 m : le second cœur ne parle pas à la place du premier)
+  for (let l = 0; l < EC_LIGNES; l++) {
+    const b = l * EC_LARGEUR;
+    if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim || T[b + EC_X] !== C[c + CO_X] || T[b + EC_Y] !== C[c + CO_Y]) continue;
+    if (T[b + EC_EFFET] < 0) return T[b + EC_ETAT] >= 3 ? (Math.round(vue.bilan[BI_SURPLUS]) > 0 ? FAIM_MUETTE : -1) : null;
+    return T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0 : Math.max(1, Math.ceil((T[b + EC_EFFET] - vue.tic) / POULS_FAIM));
+  }
+  return null;
+}

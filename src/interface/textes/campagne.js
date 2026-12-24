@@ -10,7 +10,7 @@
 // d'un lieu de l'acte II vient à son lot I5 : Le dédale a la sienne (jour 13, textes/acte2.js) ; les autres sont null
 // (pageDuLieu rend une page vide) jusqu'à leur I5.
 import { PAGES_ACTE_I, pageJour5 } from './acte1.js';
-import { PAGES_ACTE_II } from './acte2.js';
+import { PAGES_ACTE_II, pageJour7 } from './acte2.js';
 
 const gele = o => Object.freeze(o);
 const lieu = (id, nom, jour, question) => gele({ lieu: id, nom, acte: 1, jour, titre: `Acte I · Jour ${jour} · ${nom}`, question, page: PAGES_ACTE_I[jour] });
@@ -40,12 +40,13 @@ export const rangLieu = id => CAMPAGNE.findIndex(c => c.lieu === id);
 
 /**
  * La page du carnet du lieu de rang r, `{ titre, texte }` ; le jour 5 selon `porte` : `{ sort, azurVivante }` (pageJour5
- * d'acte1.js) ; un lieu de l'acte II sans page encore (son I5 à venir) : `{ titre: '', texte: '' }`.
+ * d'acte1.js) ; le jour 7 selon `porte` : `{ lampeEvitee }` (pageJour7 d'acte2.js) ; un lieu de l'acte II sans page encore (son I5 à venir) : `{ titre: '', texte: '' }`.
  */
 export function pageDuLieu(r, porte = {}) {
   const p = CAMPAGNE[r]?.page;
   if (!p) return { titre: '', texte: '' };
-  // Une page de l'acte II n'a pas de variantes : la même page gelée, quelle que soit la porte.
-  if (CAMPAGNE[r].acte === 2) return p;
+  // Une page de l'acte II n'a pas de variantes : la même page gelée, quelle que soit la porte ; (lot I5-carmin) sauf le
+  // jour 7, choisi par `porte.lampeEvitee` (pageJour7 d'acte2.js).
+  if (CAMPAGNE[r].acte === 2) return CAMPAGNE[r].jour === 7 ? pageJour7(porte ?? {}) : p;
   return { titre: p.titre, texte: p.texte ?? pageJour5(porte ?? {}) };
 }

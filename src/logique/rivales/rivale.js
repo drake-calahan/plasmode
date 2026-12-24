@@ -52,7 +52,7 @@ import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanc
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
-import { acteOuvert } from '../traiter.js';
+import { acteOuvert, assiegee, soucheVisee } from '../traiter.js';
 import { gisementRevele, tache } from '../sol.js';
 import { jetonDans, LIBRE } from '../intention.js';
 import { lireStructures } from '../structures/index.js';
@@ -234,6 +234,22 @@ export function candidatsRivale(monde, o) {
   return n;
 }
 
+/**
+ * La riposte (docs/v2/s1/SPEC.md § 2.10) : tant que la souche visée par l'objectif est assiégée (traiter.js), l'utilité de
+ * chacun de ses candidats Appel dont la cible est une cellule d'un gisement non vide où le joueur a au moins une cellule
+ * est multipliée par riposte10 / 10, si elle est positive. La cible se lit à chaque décision sur la carte : aucun état.
+ */
+function riposter(monde, org, T) {
+  if (org.etatJ2.souche !== soucheVisee(monde) || !assiegee(monde, org)) return;
+  const facteur = monde.etatJ2.lieu.riposte10 / 10, Gs = monde.etat.gisements;
+  for (let a = 0; a < T.n; a++) {
+    const c = T.candidats[a];
+    if ((c.genre !== G.appelGisement && c.genre !== G.appelEtendue && c.genre !== G.appelFlair) || !(c.U > 0)) continue;
+    const g = monde.gisement[c.y * monde.L + c.x];
+    if (g !== 0 && Gs[g].reste > 0 && tient(monde, Gs[g], 1)) c.U *= facteur;
+  }
+}
+
 // les candidats de o ; laisse ouverte la session de d_r (la décision la ferme)
 function calculerCandidats(monde, o) {
   const T = travail(monde), org = monde.organismes[o], L = monde.L, E = org.etat, w = poidsRivale(org), g = T.g;
@@ -364,6 +380,8 @@ function calculerCandidats(monde, o) {
     // (lot R9 : le raid aussi, qui vise le joueur)
     for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (c.genre === G.morsure || c.genre === G.coupeEtrangere) c.U *= facteurFront(monde, c.cible); else if (c.genre === G.raid) c.U *= facteurFront(monde, c.cible); }
   }
+  // la riposte (sprint S1, § 2.10 ; seulement dans un lieu qui donne `riposte10`)
+  if (monde.etatJ2.lieu.riposte10 !== undefined) riposter(monde, org, T);
   return T.n;
 }
 

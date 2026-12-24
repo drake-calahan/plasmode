@@ -20,6 +20,7 @@ import * as PARTIE from '../src/jeu/partie.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const MAILLES = [[2, 2], [4, 6], [104, 104], [114, 114], [120, 90], [2, 1000]];
 const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
@@ -29,7 +30,10 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     const d = F.disposition(W, H), N = W * H, nom = `${W} × ${H}`;
     // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « assert.equal(d.champs.length, 45, `${nom} : 45 champs`) » et, plus bas, « assert.equal(d.taille, 78 * N + 17412,
     // `${nom} : fin de la trame`) » : le champ 45 finit à 78·N + 17 412, où commence le champ 46
-    assert.equal(d.champs.length, 46, `${nom} : 46 champs`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.champs.length, 46, `${nom} : 46 champs`); »
+    // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.champs.length, 47, `${nom} : 47 champs`); »
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.length, 48, `${nom} : 48 champs`); »
+    assert.equal(d.champs.length, 50, `${nom} : 50 champs`);
     const attendu = [
       // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [39, 'relations', 76 * N + 14964, 304, [['relations', 'Int32', 4, 19]]], »
       [39, 'relations', 76 * N + 14972, 304, [['relations', 'Int32', 4, 19]]],
@@ -60,7 +64,10 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.champs[45].decalage, 78 * N + 17412, `${nom} : le champ 46 commence là`); »
     assert.equal(d.champs[45].decalage, 78 * N + 17420, `${nom} : le champ 46 commence là`);
     // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17424, `${nom} : fin de la trame`); »
-    assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`);
+    // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17432, `${nom} : fin de la trame`); »
+    // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17448, `${nom} : fin de la trame`); »
+    // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17856, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 78 * N + 18080, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // colonnes
@@ -186,7 +193,7 @@ test('J3-85 (39 à 42, 45) : une trame de la logique porte 0 aux champs réserv�
 // donc un hab non nul que le champ 43, qui ne parle que du joueur, ne doit pas porter. Montage : la maille d'Éveil à
 // l'acte II, une rivale (souche 3) sur un gisement à l'est, du sel sous elle.
 function lieuRivaleSalee() {
-  const d = eveil();
+  const d = sansS1(eveil());  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.nom = 'essaiSelRivale'; d.rang = 4; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.observateur = null;
   const g = d.gisements.length;
   d.gisements.push({ numero: g, x: 86, y: 52, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 });

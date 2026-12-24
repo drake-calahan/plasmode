@@ -10,6 +10,7 @@ import { creerEmergences, pucesEcran, disposition, DUREE_PUCE } from '../src/int
 import { creerCamera, redimensionner, poserBoite, versMonde, allerAuPalier, animer, deplacer } from '../src/interface/camera.js';
 import { creerLecteur, ST_NUMERO, ST_LARGEUR, ST_LIGNES, EN_TIC, EN_POULS } from '../src/interface/lecteur-trame.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const IMAGES = 60;
 // La chronique : chaque structure, ses tics de vie [de, a) et ses cellules au tic t (classe : c, ou une fonction du tic).
@@ -171,7 +172,9 @@ const raison = manquant ? `les parties du lot A ne sont pas encore là (${manqua
 
 test('J1-15 : graine 1 de J1-01 — chaque premier nom a sa puce, à moins d\'une cellule de son empreinte (champ 4), 3 s au moins à × 4', { skip: raison }, async () => {
   const partie = await import(FICHIERS_A[0]);
-  const lieu = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
+  // (S1 § 0.4 : le journal gelé du dépôt se rejoue sans les données S1 du lieu, un journal neuf de l'arène (J1_JOURNAL) sur le lieu
+  // livré ; ancienne forme : le lieu livré dans les deux cas)
+  const livre = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), lieu = process.env.J1_JOURNAL ? livre : sansS1(livre), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
   const journal = Array.isArray(donnees) ? donnees : donnees.journal;
   const p = partie.creerPartie(lieu, { graine: GRAINE_J1, journal }), lecteur = creerLecteur(), camera = cameraEveil(), suivi = creerEmergences();
   const montrees = new Map();

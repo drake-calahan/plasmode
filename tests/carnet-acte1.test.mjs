@@ -20,6 +20,7 @@ import { creerPartie, avancerPartie, porteePartie, mondeDe } from '../src/jeu/pa
 import { creerCampagne, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from '../src/jeu/campagne.js';
 import { carteFinActeModele } from '../src/interface/hud.js';
 import { relever } from './aides/lexique.mjs';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 
@@ -48,7 +49,9 @@ test('I5 : aucun autre fichier de src/ n\'écrit un nom de lieu de l\'acte I (ho
   const exceptes = ['src/interface/textes/campagne.js', 'src/interface/textes/lexique.js'];
   // la lampe de l'observateur, nom commun en tête d'un aparté du § 4.7 (lampe.intervention), n'est pas le lieu
   // (décision 89 : la lampe brûle le grain riche ; avant, « La lampe chauffe ce côté. »)
-  const communs = [['src/interface/textes/acte1.js', "La lampe chauffe le grain."]];
+  // (lot S1-1d : le conseil de l'annonce, « La lampe s'allumera sur le grain marqué », nomme la même lampe ; forme d'avant : la
+  // première phrase seule)
+  const communs = [['src/interface/textes/acte1.js', "La lampe chauffe le grain."], ['src/interface/textes/acte1.js', "La lampe s'allumera sur le grain marqué"]];
   const sansCommentaires = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
   const trouves = [];
   for (const f of fichiers) {
@@ -88,7 +91,8 @@ function trame(o = {}) {
 }
 // (refondu par le lot U1b, U1-6 : le conseil de l'annonce du scalpel attend le temps qui lui reste, grandeur `scalpel`.
 // Forme d'avant : « const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5 }); ».)
-const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5, scalpel: 1799 });
+// (décision 155 g : `coups`, les prélèvements passés, que la ligne detour.intervention compte. Avant : sans lui, « Trois coups » écrit en dur)
+const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5, scalpel: 1799, coups: 1 });
 function jouer(lieu, suites, { grandeurs = GRANDEURS, notions = [] } = {}) {
   const c = creerCarnetActe1({ lieu, grandeurs });
   let temps = 0;
@@ -214,7 +218,8 @@ test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier c
   // contact.json tel quel.
   const b = JSON.parse(readFileSync(join(RACINE, 'tests/donnees/j2-campagne-g1-contact-7200.json'), 'utf8'));
   assert.equal(b.lieu, 'contact'); assert.equal(b.fin, 7200);
-  const P = creerPartie({ ...JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8')), fin: b.fin }, { graine: b.graine, porte: b.porte, journal: b.journal });
+  // (S1 § 0.4 : et sans les données S1 du lieu, que ce journal n'a pas connues ; ancienne forme : contact.json et la fin)
+  const P = creerPartie({ ...sansS1(JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8'))), fin: b.fin }, { graine: b.graine, porte: b.porte, journal: b.journal });
   const m = mondeDe(P);
   let devore = 0;
   for (let t = 0; t < b.duree; t++) { avancerPartie(P, 1); for (const e of m.evenements) if (e.type === 'devore' && e.tic === m.tic - 1) devore++; }
@@ -269,7 +274,13 @@ test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59)
 // (Le détour, Premier contact, La lampe : les lieux du carnet de l'acte I, Éveil ayant le carnet du J1) ; la succession
 // d'une rivale ne la sort pas. Mutations : l'ancrage sur toute succession (a3 ignoré) ; la ligne à chaque succession ; une
 // autre voix.
-test('décision 74 (b) du J3 : la première succession du joueur sort « Un autre cœur a pris le relais. », une fois par lieu ; celle d\'une rivale, non', () => {
+// (refondu au lot S1-1d, SPEC S1 § 3.4 : la ligne dit quel cœur est mort, de quoi, et lequel prend le relais ; elle vient de
+// ressenti.js à chaque relais (tests/ressenti-s1.test.mjs), et le carnet de l'acte I n'a plus la sienne. Forme d'avant, au
+// joueur : « assert.deepEqual(sansDebut(c), [`${lieu}.succession`], lieu); const h = c.historique.find(x => x.id ===
+// `${lieu}.succession`); assert.equal(h.texte, 'Un autre cœur a pris le relais.'); assert.equal(h.voix, 'aparte');
+// assert.ok(h.debut >= 3 * DUREE_LIGNE, …) » ; titre : « décision 74 (b) du J3 : la première succession du joueur sort « Un
+// autre cœur a pris le relais. », une fois par lieu ; celle d'une rivale, non ».)
+test('décision 74 (b) du J3, refondue par S1 § 3.4 : une succession, du joueur ou d\'une rivale, ne sort plus aucune ligne sans cause du carnet de l\'acte I', () => {
   for (const lieu of ['detour', 'contact', 'lampe']) {
     // (corrigé avant son code : la première trame de La lampe sort son conseil du tic 0, lampe.debut, qui n'est pas lu ici)
     // (refondu par le lot U1b, U1-6 : le Détour a aussi sa ligne du tic 0, detour.debut. Forme d'avant :
@@ -278,10 +289,7 @@ test('décision 74 (b) du J3 : la première succession du joueur sort « Un autr
     const rivale = { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 2 }] };
     assert.deepEqual(sansDebut(jouer(lieu, [rivale, rivale])), [], `${lieu} : la succession d'une rivale ne dit rien`);
     const c = jouer(lieu, [rivale, { evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 1 }] }, { evenements: [{ type: 59, a1: 0, a2: 53 * W + 48, a3: 1 }] }]);
-    assert.deepEqual(sansDebut(c), [`${lieu}.succession`], lieu);
-    const h = c.historique.find(x => x.id === `${lieu}.succession`);
-    assert.equal(h.texte, 'Un autre cœur a pris le relais.');
-    assert.equal(h.voix, 'aparte');
-    assert.ok(h.debut >= 3 * DUREE_LIGNE, `${lieu} : après la succession du joueur (trame du temps ${3 * DUREE_LIGNE}), pas à celle de la rivale`);
+    assert.deepEqual(sansDebut(c), [], lieu);
+    assert.ok(!c.historique.some(x => /a pris le relais/.test(x.texte)), `${lieu} : plus de relais sans cœur nommé`);
   }
 });

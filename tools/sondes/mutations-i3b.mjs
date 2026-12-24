@@ -33,7 +33,9 @@ const MUTATIONS = [
   ['A2', '96 g : l\'aimant de la cible à 3 px (souris) au doigt', 'src/interface/controle.js',
     'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 3, depuis)', GESTES],
   ['T1', '106 d : a3 des refus 29 à 32 resté l\'épingle', 'src/logique/trame.js',
-    'r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0', 'e.epingle | 0', REFUS],
+    // (lot S1-1b du sprint S1 : la raison 34 aussi porte l'organisme ; motif d'avant : 'r >= REFUS_ORGANISME_MIN && r <=
+    // REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0')
+    '(r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : e.epingle | 0', 'e.epingle | 0', REFUS],
   // (lot I4 : refusDuTic lit a1 et a3 pour les refus 21 à 28 et 32 ; motif d'avant : ' && v.evenements[b + EV_A3] ===
   // JOUEUR) {', remplacé par ') {')
   ['T2', '106 d : l\'écran annonce aussi les refus d\'un autre organisme', 'src/interface/controle.js',

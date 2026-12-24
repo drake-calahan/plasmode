@@ -25,7 +25,10 @@ const COEURS2 = [
   { x: 56, y: 56, tresor: [3, 0, 0], plafond: [120, 60, 0], repu: [false, false] },
 ];
 const vueDe = (o = {}) => creerLecteur().lire(trameEveil({ tic: 600, bilan: o.bilan ?? BILAN2, coeurs: o.coeurs ?? COEURS2, delie: o.delie ?? { n: 2, x: 14 } }));
-const texteAddition = (t, portrait) => (portrait ? additionCourte(t) : addition(t));
+// (refondu au lot S1-1d, SPEC S1 § 3.3 point 4 et S1-07 : en portrait à deux nutriments, chaque terme a son mot. Forme d'avant :
+// « portrait ? additionCourte(t) : addition(t) », « + 15 − 3 = + 12 »)
+const enMots = t => { const s = Math.round(t.revenu + t.entretien + t.pertes + t.echanges), r = Math.round(t.revenu); return `Revenu + ${r}\nDépensé − ${r - s}`; };   // (S1-05) sur deux lignes ; écrite d'abord avec « · », elle sortait de sa case (Revenu + 26 · Dépensé − 21)
+const texteAddition = (t, portrait) => (portrait ? enMots(t) : addition(t));
 
 test('J3-86 : à K = 2, l\'étage 1 ne porte que l\'addition du nutriment choisi (S au départ) ; une puce par autre nutriment, au surplus arrondi et au ton de son signe', () => {
   const v = vueDe();

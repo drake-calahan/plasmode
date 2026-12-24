@@ -19,10 +19,12 @@ import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/je
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { disposition, modeleHud } from '../src/interface/hud.js';
 import { scene, etiquettesScene, zonesMenace } from '../src/interface/lentilles.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BANCS = { 1400: lire('./donnees/u1e-banc-detour-1400-t3160.json'), 823: lire('./donnees/u1e-banc-detour-823-t3160.json') };
-const LIEU = lire('../src/logique/lieux/detour.json');
+// (S1 § 0.4 : le journal rejoué a été enregistré avant les données S1 du lieu ; ancienne forme : lire('…/detour.json') tel quel)
+const LIEU = sansS1(lire('../src/logique/lieux/detour.json'));
 const NOTIONS = [...LIEU.notions, ...(LIEU.aides || [])];
 const PANNEAUX = ['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame'];
 const coupe = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;

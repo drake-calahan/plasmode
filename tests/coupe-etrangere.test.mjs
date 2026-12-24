@@ -12,6 +12,8 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
+import { refusCoupe } from '../src/interface/offre.js';
+import { BP_LARGEUR, BP_SEUL, EP_LARGEUR, EP_LIGNES, JE_LIBRES, PROPRIO_MUR, VIDE } from '../src/logique/trame-format.js';
 
 /** Monde de l'acte I, W × H, deux organismes : le joueur (1) et Azur (2), barre d'Azur sur y = yb, x de xa à xb. */
 function scene({ W = 40, H = 30, yb = 15, xa = 15, xb = 25, joueur = [[5, 15], [6, 15], [7, 15]], acte = 1, souche = 0 } = {}) {
@@ -47,8 +49,13 @@ test('J2-08 a : coupe sur le cœur, la tienne ou une étrangère — refus parti
   assert.deepEqual(refus(t.monde), [3]);
 });
 
-test('J2-08 b : acceptation — un bout à ≤ 2 cellules de ton corps, ou dans ton territoire, ou dans ton couloir de Morsure ; sinon « hors territoire », état intact', () => {
+// (décision 157 g du J3, second joueur neuf de S1-1 : quinze traits de Lame à Premier contact, trois acceptés) le trait entier compte,
+// pas ses seuls bouts : « trace près de ton corps » veut dire que la Lame passe près de toi. Un trait parti de ton corps coupait
+// déjà n'importe où : la portée ne grandit pas, elle se comprend. Forme d'avant : un bout du segment ; elle reste celle d'un lieu
+// d'avant la pousse choisie (les journaux gelés s'y rejouent au bit près) et des rivales.
+test('J2-08 b : acceptation — le trait passe à ≤ 2 cellules de ton corps, ou dans ton territoire, ou dans ton couloir de Morsure ; sinon « hors territoire », état intact', () => {
   const seg = { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 };
+  const choisie = s => { s.monde.etatJ2.lieu.pousseChoisie = 1; return s; };
   // trop loin : le joueur est en x ≤ 7
   const loin = scene(), avant = etat(loin.monde);
   couper(loin.monde, seg);
@@ -63,14 +70,93 @@ test('J2-08 b : acceptation — un bout à ≤ 2 cellules de ton corps, ou dans 
   const trois = scene({ joueur: [[5, 15], [19, 9]] });
   couper(trois.monde, seg);
   assert.deepEqual(refus(trois.monde), [11], 'à 3 cellules : refus');
-  // dans ton territoire
-  const ter = scene(); ter.monde.territoire[ter.ix(19, 12)] = 1;   // la case du bout (18,5 ; 12)
-  couper(ter.monde, seg);
-  assert.deepEqual(refus(ter.monde), [], 'bout dans le territoire du joueur : acceptée');
-  // dans ton couloir de Morsure (bit de la souche visée)
-  const cou = scene(); cou.a.couloir[cou.ix(19, 17)] = 1 << 2;   // la case du bout (18,5 ; 17)
-  couper(cou.monde, seg);
-  assert.deepEqual(refus(cou.monde), [], 'bout dans un couloir de Morsure du joueur : acceptée');
+  // le milieu du trait : ta cellule à 2 cases de lui, ses deux bouts à 6 cellules et plus de toi (ses cases : la colonne 19)
+  const long = { org: 1, x0: 18.5, y0: 5, x1: 18.5, y1: 25, cible: 2 };
+  for (const [x, y, code] of [[17, 11, []], [16, 11, [11]], [21, 19, []], [22, 19, [11]]]) {
+    const m = choisie(scene({ xa: 17, xb: 25, joueur: [[5, 15], [x, y]] }));
+    couper(m.monde, long);
+    assert.deepEqual(refus(m.monde), code, `ta cellule en (${x}, ${y}), le trait sur la colonne 19`);
+    assert.equal(m.monde.proprio[m.ix(18, 15)], code.length === 0 ? 0 : 2);
+    const gele = scene({ xa: 17, xb: 25, joueur: [[5, 15], [x, y]] });
+    couper(gele.monde, long);
+    assert.deepEqual(refus(gele.monde), [11], 'un lieu d\'avant la pousse choisie : ses deux bouts seulement');
+  }
+  // un mur entre le milieu du trait et toi : la mesure le contourne, comme au bout
+  const mur = choisie(scene({ xa: 17, xb: 25, joueur: [[5, 15], [17, 11]] }));
+  for (let y = 8; y <= 13; y++) mur.monde.mur[mur.ix(18, y)] = 1;
+  couper(mur.monde, long);
+  assert.deepEqual(refus(mur.monde), [11], 'derrière un mur : refus');
+  // dans ton territoire : un bout, ou le milieu
+  for (const y of [12, 14]) {
+    const ter = choisie(scene()); ter.monde.territoire[ter.ix(19, y)] = 1;
+    couper(ter.monde, seg);
+    assert.deepEqual(refus(ter.monde), [], `case (19, ${y}) dans le territoire du joueur : acceptée`);
+  }
+  // dans ton couloir de Morsure (bit de la souche visée) : un bout, ou le milieu
+  for (const y of [17, 14]) {
+    const cou = choisie(scene()); cou.a.couloir[cou.ix(19, y)] = 1 << 2;
+    couper(cou.monde, seg);
+    assert.deepEqual(refus(cou.monde), [], `case (19, ${y}) dans un couloir de Morsure du joueur : acceptée`);
+  }
+});
+
+// (décision 157 g, reprise) lire tout le trait ajoute des coupes, et n'en retire aucune. La première forme sautait les murs partout, même
+// aux deux bouts : le trait posé en travers de la brèche d'Azur, d'un mur à l'autre, accepté depuis le J2, était refusé dix-neuf
+// fois de suite, et la campagne 4 perdait Premier contact à 10:00. Les murs ne sont sautés qu'entre les deux bouts.
+test('J2-08 b bis : là où tout le trait compte, tout ce que ses deux bouts permettaient reste permis, un bout sur un mur compris ; un mur entre les bouts n\'ouvre rien', () => {
+  const seg = { org: 1, x0: 19, y0: 12, x1: 19, y1: 18, cible: 2 };
+  for (const choisie of [0, 1]) for (const y of [12, 18]) {
+    const s = scene({ joueur: [[5, 15], [17, y]] }); s.monde.etatJ2.lieu.pousseChoisie = choisie;
+    s.monde.mur[s.ix(19, y)] = 1;   // le bout du trait sur un mur, ton corps à 2 cellules
+    couper(s.monde, seg);
+    assert.deepEqual(refus(s.monde), [], `pousseChoisie ${choisie}, bout sur le mur (19, ${y})`);
+    assert.equal(s.monde.proprio[s.ix(19, 15)], 0);
+  }
+  // le même mur entre les deux bouts : rien que lui à ta portée, refus
+  const entre = scene({ xa: 17, xb: 25, joueur: [[5, 15], [17, 11]] }); entre.monde.etatJ2.lieu.pousseChoisie = 1;
+  for (const y of [10, 12]) entre.monde.mur[entre.ix(19, y)] = 1;
+  entre.monde.mur[entre.ix(19, 11)] = 1;
+  couper(entre.monde, { org: 1, x0: 19, y0: 5, x1: 19, y1: 25, cible: 2 });
+  assert.deepEqual(refus(entre.monde), [11], 'un mur au milieu du trait n\'est pas une case à ta portée');
+  // au hasard : 400 scènes, murs et corps semés, le même trait jugé par les deux règles
+  let h = 12345; const de = n => { h = (h * 1103515245 + 12345) % 2147483648; return Math.floor(h / 65536) % n; };
+  let avant = 0, apres = 0;
+  for (let k = 0; k < 400; k++) {
+    const joueur = [[5, 15]]; for (let j = 0; j < 4; j++) joueur.push([15 + de(10), 8 + de(6)]);
+    const murs = []; for (let j = 0; j < 14; j++) murs.push([14 + de(12), 7 + de(8)]);
+    const c = { org: 1, x0: 14 + de(12), y0: 6 + de(6), x1: 14 + de(12), y1: 16 + de(6), cible: 2 }, codes = [];
+    for (const choisie of [0, 1]) {
+      const s = scene({ joueur: joueur.filter(([x, y], i) => joueur.findIndex(q => q[0] === x && q[1] === y) === i) }); s.monde.etatJ2.lieu.pousseChoisie = choisie;
+      for (const [x, y] of murs) if (s.monde.proprio[s.ix(x, y)] === 0) s.monde.mur[s.ix(x, y)] = 1;
+      couper(s.monde, c); codes.push(refus(s.monde).includes(11));
+    }
+    if (!codes[0]) avant++; if (!codes[1]) apres++;
+    assert.ok(codes[0] || !codes[1], `trait ${k} : permis par ses bouts, refusé par le trait entier (${JSON.stringify([c, joueur, murs])})`);
+  }
+  assert.ok(avant >= 60 && apres > avant && apres < 400, `${avant} permis par les bouts, ${apres} par le trait entier, sur 400`);
+});
+
+// (décision 157 g, reprise) l'écran lit le trait comme la commande, dans les deux genres de lieu : sinon un trait plein se refuse à
+// [Confirmer], ou un trait permis reste pointillé. Des murs partout où le trait passe : un mur entre les bouts, et un bout sur un mur.
+test('J2-08 b ter : 600 traits au hasard entre des murs — l\'écran (refusCoupe) et la commande rendent le même « hors territoire »', () => {
+  let h = 777; const de = n => { h = (h * 1103515245 + 12345) % 2147483648; return Math.floor(h / 65536) % n; };
+  const ecarts = [], vus = [0, 0]; let murSeul = 0;
+  for (let k = 0; k < 600; k++) {
+    const choisie = k % 2, joueur = [[5, 15]], murs = [];
+    for (let j = 0; j < 3; j++) { const q = [15 + de(10), 8 + de(6)]; if (!joueur.some(p => p[0] === q[0] && p[1] === q[1])) joueur.push(q); }
+    for (let j = 0; j < 40; j++) murs.push([14 + de(12), 6 + de(9)]);
+    const c = { org: 1, x0: 14 + de(12), y0: 5 + de(6), x1: 14 + de(12), y1: 16 + de(6), cible: 2 };
+    const { monde, ix } = scene({ joueur }); monde.etatJ2.lieu.pousseChoisie = choisie;
+    for (const [x, y] of murs) if (monde.proprio[ix(x, y)] === 0) monde.mur[ix(x, y)] = 1;
+    const budget = new Float32Array(BP_LARGEUR); budget[BP_SEUL] = choisie;
+    const jetons = new Float32Array(64); jetons[JE_LIBRES] = 3;
+    const vue = { W: monde.L, H: monde.H, budget, jetons, epingles: new Float32Array(EP_LARGEUR * EP_LIGNES).fill(VIDE), territoire: monde.territoire, proprio: monde.proprio.map((p, i) => (monde.mur[i] ? PROPRIO_MUR : p)) };
+    const ecran = refusCoupe(vue, c) === 11; couper(monde, c); const jeu = refus(monde).includes(11);
+    vus[jeu ? 1 : 0]++; if (ecran !== jeu) ecarts.push([k, choisie, c, ecran, jeu]);
+    if (choisie && jeu && murs.some(([x, y]) => y > c.y0 && y < c.y1)) murSeul++;
+  }
+  assert.ok(vus[0] >= 100 && vus[1] >= 100 && murSeul >= 50, `${vus[0]} permis, ${vus[1]} refusés, ${murSeul} refusés avec un mur entre les bouts`);
+  assert.deepEqual(ecarts.slice(0, 3), [], `${ecarts.length} écarts sur 600`);
 });
 
 test('J2-08 c : jeton immobilisé 180 tics (cause coupe), puis libre ; Humeur de la souche coupée −3 ; sans jeton libre, refus 2', () => {

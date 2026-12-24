@@ -15,18 +15,19 @@ import { creerCorps, naitre, nouveauCoeur } from './corps.js';
 import { placerCoeur } from './coeur.js';
 import { etapeContacts, REGLAGE_CONTACT, CONTACT } from './contact.js';
 import { couperSegment } from './coupe.js';
+import { assiegee, evaluerMercis } from './traiter.js';
 import { poserGisement } from './sol.js';
 import { passeStructures, lireStructures } from './structures/index.js';
 import { installerLieu, etapeObjectifs } from './lieux/regle.js';
 import { E_PASSE } from './structures/etat.js';
 import { sceneDuelMiroir } from './scenes.js';
 
-const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0, rodageTics: 0, rodageNaissances: 0, rodagePasses: 0 };
+const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0, siege: 0, rodageTics: 0, rodageNaissances: 0, rodagePasses: 0 };
 
 /** Ce que la chauffe de ce processus a joué : `{ faite, coupeEtrangere, entaille, merci, devorer, epargner, coeurTue,
- * poussee, rendre, territoireEgal, rodageTics, rodageNaissances, rodagePasses }` (une copie ; tout à 0 et faite fausse
+ * poussee, rendre, territoireEgal, siege, rodageTics, rodageNaissances, rodagePasses }` (une copie ; tout à 0 et faite fausse
  * avant elle ; territoireEgal : les cellules libres laissées à personne, à égalité entre deux souches, au dernier tic du
- * territoire ; rodage : tics, naissances et passes des structures du rodage du tic). */
+ * territoire ; siege : les relevés d'un corps assiégé ; rodage : tics, naissances et passes des structures du rodage du tic). */
 export function chauffeCorps() { return { ...compte }; }
 
 /** La chauffe du corps, une fois par processus (les appels suivants ne font rien). */
@@ -274,4 +275,29 @@ function roderTic() {
   compte.rodageTics += RODAGE_TICS;
   compte.rodageNaissances += nees() - nees0;
   for (const o of orgs) compte.rodagePasses += o.structEtat[E_PASSE];
+  siege(monde, orgs[1]);
+}
+
+/**
+ * Le siège (traiter.js, evaluerMercis et assiegee ; sprint S1, § 2.9) : la merci s'évalue une fois par pas de contact et lit
+ * des nombres à virgule (forces, tenue, réserves) ; encore interprétée, elle les met en boîte (768 octets par pas aux
+ * tics 601 à 1 011 de Premier contact, tests/alloc-s1.test.mjs). Le rodage du tic la compile, mais sans objectif : le
+ * premier pas d'un lieu en siège « sansBreche » la désoptimisait. Elle se joue donc ici, après le rodage et sur son monde
+ * (de la forme de celui d'une partie), dans un lieu à cet objectif : le corps visé sur un gisement vide, et nourri d'une
+ * seule cellule un pas sur cinq (le siège se rompt avant le sixième pas : aucune merci). Le mot du siège y est une chaîne
+ * assemblée, comme celles qu'un lieu lu par JSON ou un instantané restauré portent : une constante du code est d'un autre
+ * genre pour le moteur, qui désoptimiserait la comparaison.
+ */
+const RELEVES_SIEGE = 1500;
+function siege(monde, org) {
+  const dernier = org.liste[org.n - 1];
+  org.etatJ2.souche = 2;
+  installerLieu(monde, { nom: 'chauffe', fin: null, objectif: { type: 'rivale', souche: 2, siege: ['sans', 'Breche'].join(''), breche: { x0: 1, y0: 1, x1: 2, y1: 1 } } });
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; monde.gisement[i] = 1; for (let k = 0; k < monde.K; k++) monde.reserve[k][i] = 0; }
+  for (let r = 0; r < RELEVES_SIEGE; r++) {
+    monde.reserve[monde.K - 1][dernier] = r % 5 === 4 ? 0.5 : 0;
+    evaluerMercis(monde, 0);
+    if (assiegee(monde, org)) compte.siege++;
+  }
+  relever(monde);
 }

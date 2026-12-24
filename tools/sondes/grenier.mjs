@@ -24,6 +24,7 @@
 //   tout : scenes, eveil, veines, disque.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sansS1 } from '../moteurs/lieux-s1.js';
 
 const args = process.argv.slice(2);
 const options = new Set(args.filter(a => a.startsWith('--')));
@@ -145,7 +146,8 @@ if (quoi === 'scenes' || quoi === 'tout') {
 
 if (quoi === 'eveil' || quoi === 'tout') {
   const { creerPartie, soumettreJoueur, avancerPartie, mondeDe } = await import(src('jeu/partie.js'));
-  const eveil = JSON.parse(readFileSync(new URL(src('logique/lieux/eveil.json')), 'utf8'));
+  // (S1 : la partie publiée se rejoue sur Éveil d'avant S1)
+  const eveil = sansS1(JSON.parse(readFileSync(new URL(src('logique/lieux/eveil.json')), 'utf8')));
   const P = creerPartie(eveil), monde = mondeDe(P);
   const C = [[0, { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' }], [150, { type: 'appeler', x: 40, y: 60, typeAppel: 'etendue' }], [420, { type: 'rappeler', tout: true }], [480, { type: 'appeler', x: 30, y: 40, typeAppel: 'etendue' }]];
   suivre('eveil', monde, () => monde.organismes.find(o => o && o.joueur), court ? 600 : 4000, court ? 200 : 1000, () => {

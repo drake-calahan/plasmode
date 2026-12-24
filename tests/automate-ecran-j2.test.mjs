@@ -52,7 +52,9 @@ test('I7 : l\'automate à l\'écran joue Éveil, graine 1, jusqu\'à la fin, par
   const partie = await import(FICHIERS[0]);
   const lieu = JSON.parse(readFileSync(FICHIERS[1], 'utf8'));
   const notions = lieu.notions;
-  assert.deepEqual(notions, ['appel']);
+  // refondu au lot S1-1a du sprint S1 (§ 2.2 : la notion priorite s'ouvre à Éveil) ; forme d'avant : ['appel']. L'automate ne
+  // s'en sert pas : aucune commande soumise n'est d'une autre notion qu'appel (plus bas, inchangé)
+  assert.deepEqual(notions, ['appel', 'priorite']);
   const p = partie.creerPartie(lieu, { graine: 1 }), lecteur = creerLecteur();
   const b = banc({ notions });
   const types = new Set();

@@ -16,7 +16,7 @@ import { BRUITS, BOITE_EVEIL } from './touchers.mjs';
 // (lot I4b, J3-93 première passe)
 import { rectsDecisions, rectConfirmer } from './rivale-acte2.mjs';
 import { bouton as texteBouton } from '../../src/interface/textes/acte1.js';
-import { COMMANDES } from '../../src/logique/trame-format.js';
+import { COMMANDES, RAISONS } from '../../src/logique/trame-format.js';
 
 /** Les notions et aides ouvertes à La lampe (le lieu le plus ouvert de l'acte I). */
 export const NOTIONS_LAMPE = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde']);
@@ -143,9 +143,14 @@ export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly, { boite
     const a = versEcran(camera, c.x - 6 * n[0], c.y - 6 * n[1]), z = versEcran(camera, c.x + 6 * n[0], c.y + 6 * n[1]);
     b.ctl.bouton('lame');
     b.glisser({ x: a.x + bx, y: a.y + by }, { x: z.x + lx, y: z.y + ly });
-    const f = b.lances[0] ?? b.soumis[0];
-    ouvre = atteint = !!f && f.type === 'couper' && (f.cible ?? 1) === cible.cible;
-    return { ouvre, atteint, loupe, type: f ? f.type : 'rien' };
+    const f = b.lances[0] ?? b.soumis[0], refus = b.ctl.etat().refus;
+    // refondu (décision 155 g, D6 : la Lame lit le refus de la commande au tracé et ne lance pas l'aperçu d'une coupe qui serait
+    // refusée) : loin du corps du joueur, le geste juste sur le pont d'une rivale est cette coupe-là refusée, « Trop loin pour
+    // couper » ; un tracé dans le vide (raison « invalide ») reste un échec. Ancienne forme :
+    //   ouvre = atteint = !!f && f.type === 'couper' && (f.cible ?? 1) === cible.cible;
+    const loin = !f && cible.sur === 'pont' && !!refus && refus.commande === COMMANDES.couper && refus.raison === RAISONS.horsTerritoire;
+    ouvre = atteint = loin || (!!f && f.type === 'couper' && (f.cible ?? 1) === cible.cible);
+    return { ouvre, atteint, loupe, type: f || loin ? 'couper' : 'rien' };
   }
   const point = cible.puce ? puceDe(vue, cible.numero) : cible, p = versEcran(camera, point.x, point.y);
   // refondu (décision 91 a, J2-60 i : sur une cellule du corps qui porte un gisement, le toucher donne l'Appel ; la feuille

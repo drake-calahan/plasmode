@@ -248,6 +248,17 @@ test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène 
   // au joueur seul. Ajout : la forme d'avant n'avait pas ces lignes.)
   assert.equal(notionDeCommande({ type: 'traiter', org: 1, cible: 2, acte: 'fusionner' }), 'fusionner');
   assert.equal(fermerNotion(lieuRivale({ notion: 'fusionner' }), 'fusionner').auJoueur, true, 'fusionner');
+  // (sprint S1, lot S1-1a, décision 90 e : « d'abord ». prioriser porte la notion priorite, que l'arène sait fermer au
+  // joueur seul. Ajout : la forme d'avant n'avait pas ces lignes.)
+  assert.equal(notionDeCommande({ type: 'prioriser', org: 1, epingle: 1 }), 'priorite');
+  assert.equal(fermerNotion(lieuRivale({ notion: 'priorite' }), 'priorite').auJoueur, true, 'priorite');
+  // (sprint S1, lot S1-1b, décision 90 e : Tenir. appeler et remplacer portent la notion tenir avec l'ordre « tenir », la
+  // leur sinon ; l'arène sait la fermer au joueur seul. Ajout : la forme d'avant n'avait pas ces lignes.)
+  for (const c of [{ type: 'appeler', org: 1, x: 3, y: 3 }, { type: 'remplacer', org: 1, epingle: 1, x: 3, y: 3 }]) {
+    assert.equal(notionDeCommande({ ...c, ordre: 'tenir' }), 'tenir', c.type);
+    for (const ordre of [undefined, 'defaut']) assert.equal(notionDeCommande({ ...c, ordre }), 'appel', c.type);
+  }
+  assert.equal(fermerNotion(lieuRivale({ notion: 'tenir' }), 'tenir').auJoueur, true, 'tenir');
   assert.equal(notionDeCommande({ type: 'inconnue' }), null);
 });
 

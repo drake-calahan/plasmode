@@ -8,7 +8,8 @@
 
 import { executeur, publier, REFUS_COMMANDE_INCONNUE } from './monde.js';
 import { REGLAGES, VERROU_REGLAGE, appliquerReglage } from './parametres.js';
-import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, poserSoin, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
+import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, poserSoin, prioriserEpingle, serviceRelatif, dejaTenue, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR } from './intention.js';
+import { cibleTenir } from './tenir.js';
 import { vouerSite, basculerSphincter } from './organes/vouer.js';
 import { refaireOrganes } from './organes/sites-organe.js';
 import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './coupe.js';
@@ -19,6 +20,8 @@ import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
 import { distanceDansCorps } from './coeur.js';
+import { causeMort } from './rupture.js';
+import { CAUSES_RUPTURE } from './trame-format.js';
 import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
 import { fusionner, noterMorsure } from './fusion.js';
 
@@ -44,6 +47,11 @@ export const RAISONS = Object.freeze({
   'greffe exclue': 29, 'allèle non acquis': 30,
   // partie 3 § 5, lot E4 : vouer sur un site qui n'est pas mûr
   'site pas mûr': 31,
+  // sprint S1 (docs/v2/s1/SPEC.md § 2.6 ; lot S1-1b) : un ordre d'Appel inconnu, ou une cible qui ne lui convient pas (Tenir
+  // sur le sol libre ou sur un gisement sans cellule à soi) ; 33 est gardé pour le jalon hors de portée (T2)
+  'ordre invalide': 34,
+  // sprint S1, lot S1-1f (décision 154 f du J3) : un Appel du joueur vers une cible que son corps tient déjà
+  'déjà là': 35,
 });
 /** Code de chaque commande dans l'événement refus de la trame (§ 3.6 ; J2 : 8 à 13, § 3.4) ; toute autre : 7. */
 export const COMMANDES = Object.freeze({
@@ -55,6 +63,8 @@ export const COMMANDES = Object.freeze({
   accepter: 15,
   // J3, partie 3 § 5 (lot E4) : les sites d'organe
   vouer: 16, fermer: 17, ouvrir: 18,
+  // sprint S1 (docs/v2/s1/SPEC.md § 2.2) : l'épingle « d'abord »
+  prioriser: 19,
 });
 /**
  * Les notions qu'un lieu du J1 peut ouvrir (§ 3.4) : appel (appeler, remplacer, rappeler), coupe (couper, scènes d'essai),
@@ -69,9 +79,10 @@ export const NOTIONS_J1 = Object.freeze(['appel', 'coupe', 'cran', 'curiosite', 
 export const NOTIONS_J2 = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde', 'exprimer']);
 /**
  * Les notions de l'acte II livrées par les lots du jalon 3 (cahier du jalon 3, § 3.2) : 'retenue' (lot C2, retenue.js) ;
- * les suivantes viennent avec leurs lots.
+ * les suivantes viennent avec leurs lots. Et 'priorite' (sprint S1, § 2.2 : prioriser), ouverte dès l'Éveil par les lieux, et
+ * 'tenir' (§ 2.7 : l'ordre « tenir » d'appeler et de remplacer), dès Premier contact (décision 151 a).
  */
-export const NOTIONS_J3 = Object.freeze(['retenue']);
+export const NOTIONS_J3 = Object.freeze(['retenue', 'priorite', 'tenir']);
 /** Les notions que les règles connaissent : celles du J1, du J2 et celles de l'acte II déjà livrées. */
 const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3])]);
 /**
@@ -150,12 +161,18 @@ function pointValide(monde, x, y) {
  * 'gisement' ni 'etendue', ou 'gisement' hors d'un gisement révélé), 'hors de portée' (la cible n'attirerait aucune
  * cellule de l'organisme : toutes sont à P.porteeIntention ou plus, murs contournés ; intention.js, aPortee), 'aucun
  * jeton'.
+ * `ordre` (sprint S1, § 2.6 ; facultatif) : absent ou 'defaut', la règle ci-dessus ; 'tenir', l'épingle Tenir (tenir.js), sur
+ * une cellule du corps ou un gisement révélé et non vide où il en a une. Refus de plus : 'ordre invalide' (tout autre ordre, un
+ * ordre avec l'Appel de soin, une cible qui ne convient pas), 'notion fermée' (tenir), après l'organisme (décision 151 f).
+ * 'déjà là' (décision 154 f du J3 ; dejaLa), avant 'aucun jeton' : le corps du joueur tient déjà la cible.
  */
 function appeler(monde, c) {
   // (les Appels « soin » et « route » sont des notions fermées au J1 ; soin s'ouvre à l'acte II, lot E4)
   if (fermee(monde, c, c.typeAppel === 'soin' || c.typeAppel === 'route' ? c.typeAppel : 'appel')) return;
   const org = organismeDe(monde, c); if (!org) return;
+  if (!ordreValide(monde, c, org)) return;
   if (!cibleValide(monde, c, org)) return;
+  if (c.ordre === 'tenir' && (c.typeAppel === 'soin' || !cibleTenir(monde, org, c.x, c.y))) { refuser(monde, c, org.id, 'ordre invalide'); return; }
   // Nourrir d'abord (lot E4, partie 3 § 2.8) : sur une cellule du corps (sinon 'invalide'), avec un jeton libre
   if (c.typeAppel === 'soin') {
     if (monde.proprio[c.y * monde.L + c.x] !== org.id) { refuser(monde, c, org.id, 'invalide'); return; }
@@ -167,9 +184,30 @@ function appeler(monde, c) {
   if (c.typeAppel === 'gisement') { if (type !== TYPE_GISEMENT) { refuser(monde, c, org.id, 'invalide'); return; } }
   else if (c.typeAppel === 'etendue') type = TYPE_ETENDUE;
   else if (c.typeAppel !== undefined) { refuser(monde, c, org.id, 'invalide'); return; }
+  if (c.ordre === 'tenir') type = TYPE_TENIR;
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
+  if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }
   if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
   appelerEpingle(monde, org, c.x, c.y, type);
+}
+
+/**
+ * L'Appel du joueur vers (x, y) serait-il atteint aussitôt ? (intention.js, dejaTenue) Il est alors refusé (décision 154 f du J3 :
+ * un Appel qui s'éteint au tic où il se pose ne dit rien au joueur). Dans un lieu qui donne `pousseChoisie` seulement, et pour
+ * le joueur : les journaux gelés et les rivales gardent l'Appel atteint au même tic.
+ */
+export function dejaLa(monde, org, x, y, type) { return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 && dejaTenue(monde, org, x, y, type); }
+
+/**
+ * L'ordre d'un Appel ou d'un remplacement (sprint S1, § 2.6) : absent ou 'defaut', ou 'tenir' si sa notion est ouverte. Sinon,
+ * le refus est publié ('ordre invalide' pour un ordre inconnu, 'notion fermée' pour tenir fermé).
+ */
+function ordreValide(monde, c, org) {
+  const ordre = c.ordre;
+  if (ordre === undefined || ordre === 'defaut') return true;
+  const raison = ordre !== 'tenir' ? 'ordre invalide' : notionOuverte(monde, 'tenir') ? null : 'notion fermée';
+  if (raison !== null) refuser(monde, c, org.id, raison);
+  return raison === null;
 }
 
 /** La cible (c.x, c.y) d'un Appel ou d'un remplacement est-elle une cellule de la maille hors des murs ? Sinon, le refus est publié. */
@@ -183,15 +221,21 @@ function cibleValide(monde, c, org) {
  * `{ type: 'remplacer', org, epingle, x, y }` : l'épingle part et son jeton est verrouillé 60 tics en gardant la cible
  * (x, y), de type tiré de la cible ; elle se pose à la fin du verrou (intention.js). La cible est validée comme celle
  * d'appeler. Refus (épingle et jeton intacts) : 'notion fermée', 'organisme inconnu', 'organisme mort', 'intention inconnue',
- * 'coordonnées invalides', 'mur', 'hors de portée'.
+ * 'coordonnées invalides', 'mur', 'hors de portée'. L'ordre (sprint S1, § 2.6) : sans champ `ordre`, une épingle Tenir reste
+ * Tenir ; 'defaut' ou 'tenir' le changent ; Tenir vers une cible qui ne lui convient pas : 'ordre invalide'. 'déjà là'
+ * (décision 154 f du J3), comme appeler : l'épingle et son jeton restent.
  */
 function remplacer(monde, c) {
   if (fermee(monde, c, 'appel')) return;
   const org = organismeDe(monde, c); if (!org) return;
   if (!(Number.isInteger(c.epingle) && rangEpingle(org, c.epingle) >= 0)) { refuser(monde, c, org.id, 'intention inconnue'); return; }
-  if (!cibleValide(monde, c, org)) return;
+  if (!ordreValide(monde, c, org) || !cibleValide(monde, c, org)) return;
+  const tenir = c.ordre === 'tenir' || (c.ordre === undefined && org.etat.intentions[rangEpingle(org, c.epingle)].type === TYPE_TENIR);
+  if (tenir && !cibleTenir(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'ordre invalide'); return; }
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
-  remplacerEpingle(monde, org, c.epingle, c.x, c.y);
+  const type = tenir ? TYPE_TENIR : typeDeCible(monde, org, c.x, c.y);
+  if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }
+  remplacerEpingle(monde, org, c.epingle, c.x, c.y, type);
   refaireOrganes(monde);   // (une épingle de soin remplacée : lot E4)
 }
 
@@ -226,7 +270,9 @@ function couper(monde, c) {
   const { x0, y0, x1, y1 } = c;
   if (!(pointValide(monde, x0, y0) && pointValide(monde, x1, y1))) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
   const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
+  causeMort(monde, CAUSES_RUPTURE.coupe);   // (sprint S1, § 2.16 : la cause d'une rupture ; rupture.js)
   const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 1, tStar);
+  causeMort(monde, 0);
   publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1, partiel });
   // la cicatrice de toute coupe (cahier du jalon 2, § 3.10.3 ; coupe.js)
   cicatriser(monde, cellules);
@@ -489,6 +535,19 @@ function basculer(monde, c, ferme) {
   if (raison !== null) refuser(monde, c, org.id, raison);
 }
 
+/**
+ * `{ type: 'prioriser', org, epingle }` (code 19 ; sprint S1, docs/v2/s1/SPEC.md § 2.2) : l'épingle passe « d'abord »
+ * (intention.js, prioriserEpingle : 3 notes de plus au recalcul d'une seconde), ou ne l'est plus si elle l'était ; une
+ * seule à la fois. Refus : 'notion fermée' (priorite, ou un lieu sous le service « max », où le drapeau ne ferait rien),
+ * 'organisme inconnu', 'organisme mort', 'intention inconnue' (ou une épingle de soin ou de Morsure, qui n'attire pas).
+ */
+function prioriser(monde, c) {
+  if (fermee(monde, c, 'priorite')) return;
+  if (!serviceRelatif(monde)) { refuser(monde, c, 0, 'notion fermée'); return; }
+  const org = organismeDe(monde, c); if (!org) return;
+  if (!(Number.isInteger(c.epingle) && prioriserEpingle(monde, org, c.epingle))) refuser(monde, c, org.id, 'intention inconnue');
+}
+
 /** Installe les exécuteurs des commandes. */
 export function installerCommandes(monde) {
   executeur(monde, 'appeler', appeler);
@@ -508,4 +567,5 @@ export function installerCommandes(monde) {
   executeur(monde, 'vouer', vouer);
   executeur(monde, 'fermer', fermer);
   executeur(monde, 'ouvrir', ouvrir);
+  executeur(monde, 'prioriser', prioriser);
 }

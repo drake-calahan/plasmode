@@ -293,6 +293,9 @@ test('J2-10 a : la merci se lit sur l\'état figé du pas — les voisines du c�
   assert.ok(l && l.compte === 1, `compte ${l && l.compte} au premier pas`);
 });
 
+// (sprint S1, lot S1-1b, docs/v2/s1/SPEC.md § 2.9 et § 6.2 : le siège de la décision 86 a est désormais le cas « breche »,
+// celui d'un lieu sans donnée `siege`, que cet essai garde mot pour mot ; le second cas, « sansBreche », où la brèche n'est
+// plus une condition, est dans tests/siege-s1.test.mjs)
 // Décision 86 (a) du cahier du jalon 2 : le siège. La brèche coupée (C = 1), le pas compte pour le joueur quand aucune
 // cellule de la souche n'est sur un gisement nourri, même sans pression au contact ; sinon, rien ne change.
 test('décision 86 (a) : le siège — brèche coupée et Azur sur aucun gisement nourri, chaque pas compte pour le joueur sans pression (merci au sixième) ; brèche non coupée, ou une cellule d\'Azur sur un gisement nourri : le pas sans pression remet à 0', async () => {

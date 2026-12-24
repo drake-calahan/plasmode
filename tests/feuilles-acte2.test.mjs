@@ -91,7 +91,8 @@ test('J3-88 (gisement) : chaque chiffre de la feuille égale le champ dont il vi
     assert.ok(t.includes(`colonie : ${Math.round(g.colonie)} P`), `gisement ${numero} : la colonie écrite`);
     assert.ok(t.includes(`Retenue ${BOUTONS_RETENUE[CRANS_RETENUE[g.cran]]}`), `gisement ${numero} : le cran tenu écrit`);
     assert.ok(g.equilibre < 0 ? t.includes('aucun équilibre') : t.includes(`tient à ${Math.round(g.equilibre)} P`), `gisement ${numero} : l'équilibre écrit`);
-    assert.ok(g.epuisement < 0 ? t.includes('jamais lysat') : t.includes(`Lysat dans ${Math.round(g.epuisement)} pouls`), `gisement ${numero} : l'épuisement écrit`);
+    // (refondu au lot S1-1d, S1-07 : « lysat » est un mot du code. Forme d'avant : « 'jamais lysat' » et « `Lysat dans ${…} pouls` »)
+    assert.ok(g.epuisement < 0 ? t.includes('elle ne s\'épuise pas') : t.includes(`Vide dans ${Math.round(g.epuisement)} pouls`), `gisement ${numero} : l'épuisement écrit (${t})`);
   }
   // un gisement sans colonie (ligne du champ 38 à −1) n'a pas de feuille de Retenue ; un numéro absent non plus
   assert.equal(feuilleDe(v, { genre: 'gisement', numero: 3 }, { notions: TOUTES }), null);
@@ -428,7 +429,8 @@ test('J3-88 (cœur) : le fantôme du déplacement écrit pas, pas restants, coû
   assert.ok(!calc.pourquoi.join('\n').includes('restants'), 'en calcul, pas de pas restants');
   // refus prévu (raison 18, cible hors du corps) : le refus écrit, sans coût
   const refus = feuilleDe(vueCoeur({ apercuActe: [AA[0], AA[1], 0, 0, 0, 0, 0, F.RAISONS.cibleInvalide] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
-  assert.ok(refus.pourquoi.join('\n').includes('Hors du corps'), `le refus prévu écrit (${refus.pourquoi})`);
+  // (refondu au lot S1-1d, S1-04 : le texte est celui de la règle ; forme d'avant, ici et plus bas : « includes('Hors du corps') »)
+  assert.ok(refus.pourquoi.join('\n').includes('Trop loin : ton cœur n\'atteint que les cellules éclairées.'), `le refus prévu écrit (${refus.pourquoi})`);
   assert.ok(!refus.pourquoi.join('\n').includes('coût'), 'pas de coût pour un refus');
   // un autre acte au champ 45 : pas d'aperçu dans la feuille du cœur
   assert.equal(feuilleDe(vueCoeur({ apercuActe: [99, 0, 1, 1, 0, 0, 0, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR }).apercu, null);
@@ -436,7 +438,7 @@ test('J3-88 (cœur) : le fantôme du déplacement écrit pas, pas restants, coû
   const attente = feuilleDe(v, { genre: 'coeur', rang: 0, cible: 'attente' }, { notions: NOTIONS_COEUR });
   assert.ok(attente.pourquoi.join('\n').includes('Touche la cellule de ton corps'), `la cible attendue (${attente.pourquoi})`);
   const hors = feuilleDe(v, { genre: 'coeur', rang: 0, refus: 'horsCorps' }, { notions: NOTIONS_COEUR });
-  assert.ok(hors.pourquoi.join('\n').includes('Hors du corps'), `le refus « hors du corps » (${hors.pourquoi})`);
+  assert.ok(hors.pourquoi.join('\n').includes('Trop loin : ton cœur n\'atteint que les cellules éclairées.'), `le refus « hors du corps » (${hors.pourquoi})`);
 });
 
 test('J3-88 (cœur) : la feuille du cœur tient dans 200 px en paysage et 344 px en portrait, ses textes passent le lexique', () => {
@@ -527,7 +529,11 @@ test('J3-88 (objectif) : les fiches 7 à 12 ne nomment aucune notion, passent le
   for (const o of [...OBJECTIFS_ACTE2, [12, 999, 99999, 9999, 999999, 999999, 0, 99999], [9, 999, 0, 99999, 0, 0, 99999, 99999]]) {
     const v = vueObjectif(o), f = feuilleDe(v, { genre: 'objectif' }, { notions: NOTIONS_COEUR });
     const textes = [...textesObjectif(f), ...bandeau(v, 0, { j2: true }).objectif];
-    assert.deepEqual(textes.flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
+    // (refondu au lot S1-1b, décision 151 a : la notion « tenir » porte le nom d'un verbe d'objectif, celui des types 8, 10 et 12,
+    // comme au point 4 de J3-60 (charger.js) ; ces débuts de phrase exacts sont mis à part, le reste est lu comme avant. Forme
+    // d'avant : « assert.deepEqual(textes.flatMap(notionsNommees), [], … »)
+    const sansVerbe = t => t.replace(/^Tenir (?=l.autre rive|des pôles|des gisements|le revenu)/, '');
+    assert.deepEqual(textes.map(sansVerbe).flatMap(notionsNommees), [], `type ${o[0]} : ${JSON.stringify(textes)}`);
     assert.deepEqual(textes.flatMap(t => relever(t)), [], `lexique, type ${o[0]} : ${JSON.stringify(textes)}`);
     for (const [forme, L, Hc] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
       const p = disposition(L, Hc, { j2: true }).places.feuille, utile = p.l - 2 * MARGE_H;

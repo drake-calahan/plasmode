@@ -249,7 +249,12 @@ test('J3-89 (Le dédale, décision 118 f) : à chaque ancrage d\'I5-dédale de l
   const dedale = (await import('../tools/arene-acte2.mjs')).lireLieuActe2('dedale');
   const notions = [...dedale.notions, ...dedale.aides];
   const ancrages = jouerAvecCarnet(1).ancrages;
-  assert.deepEqual(Object.keys(ancrages).sort(), ['dedale.debut', 'dedale.faim', 'dedale.gagne', 'dedale.marche', 'dedale.siteMur']);
+  // (refondu au lot S1-1f, décision 154 l : la partie du lieu livré atteint aussi b2, la question du lieu, que 112 e demande dans 5 parties sur 10.
+  // Forme d'avant : « assert.deepEqual(Object.keys(ancrages).sort(), ['dedale.debut', 'dedale.faim', 'dedale.gagne', 'dedale.marche',
+  // 'dedale.siteMur']) » ; ces cinq ancrages restent exigés, un sixième n'est admis que parmi le cul-de-sac et la branche rendue)
+  const CINQ = ['dedale.debut', 'dedale.faim', 'dedale.gagne', 'dedale.marche', 'dedale.siteMur'];
+  assert.deepEqual(CINQ.filter(id => !(id in ancrages)), []);
+  assert.deepEqual(Object.keys(ancrages).filter(id => !CINQ.includes(id) && !/^dedale\.(culDeSac|rendu)\./.test(id)), []);
   const tics = new Set(Object.values(ancrages)), compares = new Map(), lecteur = creerLecteur();
   let P = null;
   const comparerA = lue => {

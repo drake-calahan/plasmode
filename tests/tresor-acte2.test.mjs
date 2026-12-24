@@ -21,11 +21,12 @@ import { sceneColonie } from '../src/logique/scenes.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import * as F from '../src/logique/trame-format.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
 const COLONIE = { numero: 5, x: 30, y: 52, rayon: 2, richesse10: 15, odorat: 6, colonie: { capacite: 120, taux1000: 150 } };
 function lieuActe2(o = {}) {
-  const d = eveil();
+  const d = sansS1(eveil());  // (S1 : un lieu de l'acte II fabriqué, sans les données S1 d'Éveil)
   d.acte = 2; d.nutriments = 2; d.gisements.push({ ...COLONIE });
   return Object.assign(d, o);
 }

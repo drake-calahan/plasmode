@@ -13,8 +13,11 @@ import {
   etatPartie, soumettreAutomate, porteePartie, tailleEtat,
 } from '../src/jeu/partie.js';
 import { decoder } from '../src/jeu/sauvegarde.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
-const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+// (refondu au lot S1-1a du sprint S1, § 0.4 : les journaux et la sauvegarde rejoués ici sont d'avant les données S1 des lieux ;
+// ancienne forme : les lieux livrés tels quels ; la jumelle sous le service relatif : tests/appels-s1.test.mjs)
+const eveil = () => sansS1(JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8')));
 const ALLOC = fileURLToPath(new URL('./aides/allocations-jumelle.mjs', import.meta.url));
 
 test('jumelle : après n tics, avancerJumelle rend l\'empreinte que la partie rend après les mêmes n tics', () => {
@@ -37,7 +40,7 @@ test('jumelle : après n tics, avancerJumelle rend l\'empreinte que la partie re
 // monde.travail.sK non plus ; la jumelle de Premier contact (j2-contact-g1) copiée au tic 3 000 rendait, 300 tics plus
 // loin, une autre empreinte que la partie (aux tics 1 000, 2 000 et 2 700, la même).
 test('jumelle : Premier contact (j2-contact-g1), copiée aux tics 2 700 et 3 000, rend l\'empreinte de la partie 300 tics plus loin (le travail gardé, sK, est copié)', () => {
-  const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/contact.json', import.meta.url), 'utf8'));
+  const lieu = sansS1(JSON.parse(readFileSync(new URL('../src/logique/lieux/contact.json', import.meta.url), 'utf8')));
   const d = JSON.parse(readFileSync(new URL('./donnees/j2-contact-g1.json', import.meta.url), 'utf8'));
   for (const t of [2700, 3000]) {
     const P = creerPartie(lieu, { graine: d.graine, journal: d.journal });
@@ -132,9 +135,11 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   // 'versionEtat 2') ». Refondu au lot C1 du jalon 3 (J3-02 : les champs de l'acte II, typeTissu et mtEcart, entrent dans
   // l'état creux, qui passe à la version 4) ; la forme d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 3,
   // 'versionEtat 3') ». Refondu au lot R5 du jalon 3 (décision 101 e : etatJ2.prise par paire, version 5) ; la forme
-  // d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4') ».
+  // d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4') ». Refondu au lot S1-1a du sprint S1
+  // (champs du service des épingles, version 6) ; la forme d'avant : « assert.equal(new DataView(tampon).getUint32(4,
+  // true), 5, 'versionEtat 5') ».
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 5, 'versionEtat 5');
+  assert.equal(new DataView(tampon).getUint32(4, true), 6, 'versionEtat 6');
   const R = restaurerPartie(eveil(), tampon.slice(0, nb));
   assert.equal(empreintePartie(R), empreintePartie(P));
 });

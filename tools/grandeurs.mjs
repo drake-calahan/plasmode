@@ -536,7 +536,8 @@ export function objectifActe2(monde) {
  *   monde.typeCible (≠ 255) en diffère ; 0 ailleurs ;
  * - `besoins` (avec `besoins`, la lentille Besoins ; null sinon) : `{ sat, stock }` par case, sur les cellules vivantes de
  *   l'organisme (0 ailleurs, et partout à monde.K < 2) : sat = monde.travail.sK[1] (la satisfaction en P du dernier
- *   transport), stock = (capacite[1]·m + capaciteVeine[1]·vol)·phi[1] + provision[1] ;
+ *   transport), stock = (capacite[1]·m + capaciteVeine[1]·vol)·facteurC·phi[1] + provision[1]
+ *   (facteurC : 4 dans une Citerne active, décision 100 c du J3) ;
  * - `phage` : `{ iota }`, ι du Phage (monde.iota) sur les cases révélées à l'organisme et tenues par un organisme, 0
  *   ailleurs et partout sans Phage (l'écran le lit à 1/255 près : octet de la trame) ;
  * - `sites` : les sites d'organe occupés de org.sitesOrgane, dans l'ordre des lignes, `{ rang, piste, type, x, y,
@@ -596,7 +597,7 @@ export function acte2(monde, { o = 1, nutriment = 0, traces = false, bilan = tru
       for (let i = 0; i < N; i++) {
         if (proprio[i] !== o) continue;
         sat[i] = sK !== null ? sK[i] : 0;
-        stock[i] = (cap * monde.m[i] + capV * monde.vol[i]) * monde.phi[1][i] + monde.provision[1][i];
+        stock[i] = (cap * monde.m[i] + capV * monde.vol[i]) * monde.facteurC[i] * monde.phi[1][i] + monde.provision[1][i];
       }
     }
     be = { sat, stock };

@@ -2,12 +2,12 @@
 
 La trame est la seule chose que l'interface et la peau lisent de la logique. Ce document reproduit le § 3.5 (disposition) et
 le § 3.6 (événements) du cahier du jalon 1, et leurs ajouts du cahier du jalon 2 (§ 3.5, § 3.6 : champs 20 à 35, codes 22 à
-37), puis les champs 36 à 46 et les codes 38 et 39 du cahier du jalon 3 (§ 3.1, partie 1 § 5.4, partie 4 § 7.4, partie 5
-§ 2.5 ; décisions 73 f, 85 d, 89 b et 92 e), et dit comment
+37), puis les champs 36 à 47 et les codes 38 et 39 du cahier du jalon 3 (§ 3.1, partie 1 § 5.4, partie 4 § 7.4, partie 5
+§ 2.5 ; décisions 73 f, 85 d, 89 b, 92 e et 148 b), puis les champs 50, 48 et 49 et les codes 60 à 62 du sprint S1 (docs/v2/s1/SPEC.md § 3.1), et dit comment
 `src/logique/trame.js` l'écrit et comment `src/jeu/partie.js` la publie. `src/logique/trame-format.js` est la seule source des décalages, des colonnes et des codes : `trame.js` et le
 lecteur (`src/interface/lecteur-trame.js`) l'importent, et `tests/trame-format.test.mjs` relit le tableau ci-dessous
-contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.test.mjs` vérifie les champs 36 à 38,
-`tests/trame-acte2-i2.test.mjs` les champs 39 à 45, `tests/autodigestion-acte2.test.mjs` le champ 46.
+contre lui (les 50 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.test.mjs` vérifie les champs 36 à 38,
+`tests/trame-acte2-i2.test.mjs` les champs 39 à 45, `tests/autodigestion-acte2.test.mjs` le champ 46, `tests/victoires-v1.test.mjs` le champ 47, `tests/trame-s1.test.mjs` le champ 50, `tests/pouls-s1.test.mjs` les champs 48 et 49.
 
 ## Disposition (§ 3.5)
 
@@ -29,7 +29,7 @@ contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | 6 | Pénombre | revele[1][i] (0 ou 1), N octets ; puis reserveSol_S, Float32 × N, 0 hors du révélé | Uint8 ; Float32 | 5·N | 20 + 50N |
 | 7 | Gisements révélés | 32 lignes : numéro (dans le lieu, § 4.2), x, y (centre), reste, reste initial, débit du dernier pouls (S par pouls), tenu + 2·rayon (tenu : 0 ou 1) | Float32 × 7 | 896 | 20 + 55N |
 | 8 | Taches floues | 32 lignes : numéro (dans le lieu), centre x et y, rayon (r + 6), classe (0 petite, 1 moyenne, 2 riche) | Int16 × 5 | 320 | 916 + 55N |
-| 9 | Épingles | 6 lignes : numéro, x, y, type (1 gisement, 2 etendue, 3 soin, 4 route), t0 | Int32 × 5 | 120 | 1 236 + 55N |
+| 9 | Épingles | 6 lignes : numéro, x, y, type (1 gisement, 2 etendue, 3 soin, 4 route ; 5 la Morsure ; sprint S1, lot S1-1b : 6 Tenir), t0 | Int32 × 5 | 120 | 1 236 + 55N |
 | 10 | Jetons | Jetons libres ; puis, pour chacun des 6 jetons : fin de son verrou (−1 s'il n'est pas verrouillé), x et y de la cible en attente (−1 sans cible), type de la cible (codes du champ 9 ; 0 sans cible) | Int32 × 25 | 100 | 1 356 + 55N |
 | 11 | Cœurs | 4 lignes, dans l'ordre de coeurs[] : x, y, trésor S, P, M, plafond S, P, M, repu (bits 0 à 2 : repu_k ; bit 3 : provisoire), faim (faim_c), cible x et y de la migration (−1 sans cible) | Float32 × 12 | 192 | 1 456 + 55N |
 | 12 | Bilan du pouls | 3 blocs de 7 valeurs, dans l'ordre S, P, M ; dans chaque bloc : Revenu, Entretien, Pertes, Échanges, surplus affiché (tous du dernier pouls, déjà arrondis), arrondi[k], ecart[k] (cumulé) | Float32 × 21 | 84 | 1 648 + 55N |
@@ -67,10 +67,20 @@ contre lui (les 46 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | 44 | Objectif de l'acte II | Types 7 à 12 (0 partout sinon) : type ; millièmes d'avancement (`etatObjectif.progres`) ; tenus (tics de la suite, rive et pôles ; 0 ailleurs) ; seuil (quantite pour stock et sain, duree pour rive et pôles, l0 pour sortie, part1000 pour revenu) ; R de la ronde de référence et R de la ronde en cours (revenu ; S × 1 000 par pouls) ; ι max au cœur × 1 000 (sain) ; tic de fin (a pour stock et sain, avant ou la fin du lieu pour sortie, ronde·1 800 pour revenu, la fin du lieu pour rive et pôles ; −1 sans fin). Seuil et fin par type : Choix du lot I2, portés au directeur | Int32 × 8 | 32 | 17 356 + 78N |
 | 45 | Aperçu de l'acte | Le fantôme de l'acte II (0 hors du fantôme : remis à 0 à chaque trame écrite) : code de l'acte (COMMANDES ; 0 aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune) ; deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé, son rang plus 1 (0 au refus prévu ; décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée » du cahier, partie 5 § 2.5), coût 2 S × pas ; vouer, fermer, ouvrir (lot I3, J3-96 (a) ; Choix du lot I3) : cible la cellule de la place du site (y·L + x de sa ligne du champ 41 ; −1 sans site), k1 le site, x l'effet dans la jumelle après la commande (vouer : le code de la vocation du site, 0 sans vœu ; fermer et ouvrir : 1 fermé, 0 ouvert), k2, y et coût à 0 ; le Troc (lot R6, Choix du lot) : code 11 (traiter, acte troc ; y calculé par `trocRendu` quand la commande n'en donne pas) ou 15 (accepter), cible la rivale (son numéro d'organisme, non une cellule), k1, x, k2, y vus du joueur (il donne x de k1, reçoit y de k2 ; pour accepter, la proposition ouverte lue dans la partie), coût 0 | Int32 × 8 | 32 | 17 388 + 78N |
 | 46 | Autodigestion | La perte d'autodigestion du sel du dernier pouls, par nutriment (k = 0 à 2 ; 0 au-delà de K) : la différence d'`etatJ2.autodigestion` d'une fin de pouls à l'autre, prise par `bilanPouls` au même instant que les lignes du champ 18 ; une part de la ligne « part non recyclée » (L4) ; 0 hors du sel (décision 92 e du J3, lot I2b) | Float32 × 3 | 12 | 17 420 + 78N |
+| 47 | Voies de la rivale | Les deux voies de l'objectif rivale (Premier contact ; lot V1 du J3, décision 148 b) : le plus long compte de pas de merci d'un cœur de la souche visée envers le joueur, borné au nombre de pas (VO_PRESSION ; 6 à la merci), ce nombre de pas (VO_PAS, MERCI.pas), les cellules vivantes de la souche visée, toutes, révélées ou non (VO_RESTE), le siège (VO_SIEGE : bit 1 la brèche coupée, bit 2 la souche assiégée) ; −1 partout hors de l'objectif rivale | Int32 × 4 | 16 | 17 432 + 78N |
+| 50 | Ordres et routes | Une ligne par épingle du joueur, dans l'ordre du champ 9 (sprint S1, lot S1-1a ; colonnes OR_* de trame-format.js) : ordre (1 Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir ; 0 sans épingle), d'abord (1 pour l'épingle de `prioriser`), servie (les pointes servies vers elle, tic par tic, sur les 51 à 60 derniers tics ; −1 sous le service « max »), tenues (cellules tenues sur sa cible au dernier relevé, Prendre, et Tenir sur un gisement), sans progrès (tics), jalon et nombre de jalons (0 : la Route vient plus tard), x1, y1, x2, y2, x3, y3, x4, y4 (−1 sans jalon), seuil (cellules à tenir pour que l'épingle se libère : min(8 ; cellules du gisement), 1 pour Explorer, 0 sinon ; Tenir sur un gisement non vide : le seuil de Prendre, qui ne la libère pas), reste (tics avant l'usure ; −1 : elle ne s'use pas ; pour une Morsure, sous `usureMorsure`, les tics depuis son dernier progrès vont dans « sans progrès » et ce qui lui reste ici, lot S1-1f) | Int32 × 6 × 17 | 408 | 17 448 + 78N |
+| 48 | Échéances | `echeances` : ce qui est daté dans la partie du joueur, 8 lignes au plus, triées par tEffet, puis genre, puis x (sprint S1, lot S1-1c ; colonnes EC_* de trame-format.js) : genre (GENRES_ECHEANCE : 1 examen de l'objectif, 2 fin d'une ronde, 3 fenêtre de raid, 4 faim d'un cœur, 5 usure d'une épingle, 6 fin d'un scellé, 7 fin du verrou d'un organe, 8 retour de cran, 9 fin du lieu, 10 éclosion ; 0 ligne vide), tDebut, tEffet (des tics), x, y, etat. Le lot S1-1c n'écrit que le genre 4 (les autres viennent avec la frise, T2) : une ligne par cœur affamé du joueur, tDebut la fin de pouls de sa première faim, tEffet le tic de sa marche si la faim dure, ou −1 si le cœur n'ira nulle part : le lieu le garde en place (`coeurFixe`, décision 155 c), il est déjà à sa cible, rien n'est absorbé, un autre corps est à 6 cellules au plus ou une commande le déplace (`coeurIrait` de coeur.js, décision 157 e) (le premier pas de faim, tic ≡ pasFaim − 1, où elle compte 3 pouls), x et y sa cellule, etat ses pouls de faim d'affilée (1 à 3 ; 3 : il marche, tEffet son prochain pas) | Int32 × 8 × 6 | 192 | 17 856 + 78N |
+| 49 | Budget du pouls | `budget` : les comptes du joueur à la dernière fin de pouls, tic ≡ 59 (mod 60) (sprint S1, lot S1-1c ; budget.js ; colonnes BP_*), 0 avant la première : revenu S, entretien S (négatif) et surplus S (ceux du champ 12, entiers), P stocké (la grandeur que lit l'objectif `stock` de Carmin : réserves, stocks mobiles, chantiers et trésors du corps relié à un cœur non provisoire), P pourri pendant ce pouls, P en Citerne (la part du P stocké dans les cellules de Citerne), pouls d'affilée où le trésor S du cœur de rang 0 finit à 90 % de son plafond au moins, pousse du corps (BP_SEUL, lot S1-1f, décision 154 c, écrite à chaque trame et non au pouls : 0 le lieu n'a pas `pousseChoisie`, 1 sans attrait le corps va partout, 2 il suit l'odeur d'un flocon, 3 il ne prend que le flocon qu'il touche ; avant ce lot, réservé, 0). Les trois colonnes de P valent 0 à un seul nutriment | Float32 × 8 | 32 | 18 048 + 78N |
 
-Une trame fait **78·N + 17 432 octets** (cahier du jalon 3, § 3.1, avec l'errata de la décision 85 d et le champ 46 de
-la décision 92 e : les champs 36 à 46 de l'acte II, écrits à tout acte, à 0 ou −1 à K = 1 ou hors de l'acte II) :
-1 031 120 octets (1,0 Mo) dans un lieu de 114 × 114 (N = 12 996), et 861 080 octets à Éveil (N = 10 816). Les champs 1 à
+Une trame fait **78·N + 18 080 octets** (cahier du jalon 3, § 3.1, avec l'errata de la décision 85 d, le champ 46 de
+la décision 92 e, le champ 47 de la décision 148 b : les champs 36 à 47, écrits à tout acte, à 0 ou −1 à K = 1, hors de
+l'acte II ou hors de l'objectif rivale ; et les champs 50, 48 et 49 du sprint S1) : 1 031 768 octets (1,0 Mo) dans un lieu de
+114 × 114 (N = 12 996), et 861 728 octets à Éveil (N = 10 816). Avant le lot S1-1c, la trame faisait 78·N + 17 856 octets
+(1 031 544 et 861 504) : les champs 48 et 49 commencent là. Les champs 1 à 47 font 78·N + 17 448 octets (avant S1, la
+trame entière : 1 031 136 et 861 096 octets) ; le champ 50 commence là, et les champs 48 et 49, réservés au lot S1-1a, le
+suivent : un champ se lit par son nom ou son numéro, pas par son rang. Les champs 1 à 46
+font 78·N + 17 432 octets (avant le lot V1 du J3, la trame entière : 1 031 120 et 861 080 octets) ; le champ 47 commence
+là. Les champs 1 à
 45 font 78·N + 17 420 octets (lot I2) ; le champ 46 commence là. Les champs 1 à 38 font 76·N + 14 972 octets (76·N +
 14 588 avant les colonnes RE_EQ_0 à RE_EQ_2 de la décision 82 d du J3) ; le champ 39 commence là. Les champs du J2 (1 à 35) font **63·N + 13 820 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N +
 9 796) : 832 568 octets à 114 × 114, 695 228 à Éveil ; le champ 36 commence là. B = 9 796 + 59N est le début du champ 20.
@@ -146,7 +156,7 @@ celle du tic t_A + 360 compris.
 | coeurFondu | 11 | cœur | rang du cœur qui reçoit | org |
 | coeurPerdu | 12 | cœur | cellule | org |
 | organismeMort | 13 | org | — | — |
-| refus | 14 | commande (1 appeler, 2 remplacer, 3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 autre, 8 rendre, 9 pousser, 10 mordre, 11 traiter, 12 exprimer, 13 pioche, 14 retenue ; lot R6 : 15 accepter ; lot E4 : 16 vouer, 17 fermer, 18 ouvrir) | raison (1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande inconnue, 5 invalide, 6 verrou, 7 épingle inconnue, 8 organisme inconnu, 9 organisme mort, 10 hors de portée, 11 hors territoire, 12 lieu gagné, 13 exclu, 14 pas à merci, 15 déjà épargnée, 16 structure inconnue, 17 trésor vide, 18 cible invalide, 19 pas de pioche, 20 expression en attente ; J3, lot E2 : 29 greffe exclue, 30 allèle non acquis ; lot E4 : 31 site pas mûr ; lot R6, le Troc : 21 y changé, 22 Troc refusé, 23 pas de contact, 24 Humeur insuffisante, 25 pas de proposition, 32 trésor insuffisant ; lot R7 : 28 pacte en cours ; lot R8 : 26 fusion impossible, 27 fusion déjà faite) | épingle ou 0 ; raisons 29 à 32 : l'organisme refusé (décision 106 d du J3, lot I3b ; l'écran n'annonce que celles du joueur, a3 = 1) |
+| refus | 14 | commande (1 appeler, 2 remplacer, 3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 autre, 8 rendre, 9 pousser, 10 mordre, 11 traiter, 12 exprimer, 13 pioche, 14 retenue ; lot R6 : 15 accepter ; lot E4 : 16 vouer, 17 fermer, 18 ouvrir ; sprint S1 : 19 prioriser) | raison (1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande inconnue, 5 invalide, 6 verrou, 7 épingle inconnue, 8 organisme inconnu, 9 organisme mort, 10 hors de portée, 11 hors territoire, 12 lieu gagné, 13 exclu, 14 pas à merci, 15 déjà épargnée, 16 structure inconnue, 17 trésor vide, 18 cible invalide, 19 pas de pioche, 20 expression en attente ; J3, lot E2 : 29 greffe exclue, 30 allèle non acquis ; lot E4 : 31 site pas mûr ; lot R6, le Troc : 21 y changé, 22 Troc refusé, 23 pas de contact, 24 Humeur insuffisante, 25 pas de proposition, 32 trésor insuffisant ; lot R7 : 28 pacte en cours ; lot R8 : 26 fusion impossible, 27 fusion déjà faite ; sprint S1, lot S1-1b : 34 ordre invalide ; lot S1-1f : 35 déjà là, décision 154 f) | épingle ou 0 ; raisons 29 à 32, et 34 : l'organisme refusé (décision 106 d du J3, lot I3b ; l'écran n'annonce que celles du joueur, a3 = 1) |
 | structure | 15 | genre (1 premier, 2 naissance, 3 fin, 4 retour, 5 classe, 6 reseau) | identité | type codé comme au champ 15 |
 | debordement | 16 | type (1 stock, 2 solveur, 10 et suivants : DEBORDEMENTS des structures dans leur ordre) | org | — |
 | objectifAtteint | 17 | objectif | progrès | — |
@@ -189,15 +199,33 @@ celle du tic t_A + 360 compris.
 | sphincter | 55 | site | 1 fermé, 0 ouvert | org, toujours 1 |
 | piochePassee | 58 | numéro de la pioche dans le lieu | — | — (lot E3b, J3-43, décision 120 g : une pioche de l'acte II passée ; aucune marque) |
 | coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 40 à 58 sont ceux des lots suivants de l'acte II) |
+| epingleUsee | 60 | épingle | org, toujours 1 | cible (indice de cellule) (sprint S1, § 2.4 : une épingle du joueur retirée faute de progrès, son jeton libre ; 56 et 57 restent réservés) |
+| rupture | 61 | org, toujours 1 | cellule morte (y·L + x) | cause : 1 atrophie (entretien), 2 coupe du joueur, 3 coupe étrangère, 4 prélèvement du scalpel, 5 Morsure (contact), 6 mort d'un cœur ; 0 une mort que la table ne nomme pas (lampe, Phage, branche rendue) (sprint S1, § 2.16) |
+| morsureUsee | 62 | épingle | org, toujours 1 | cible (y·L + x) (sprint S1, lot S1-1f, décision 154 e : une Morsure du joueur tombée faute d'effet, son jeton libre) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
 numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
 
 
+### `rupture` et `delie` (sprint S1, § 2.16 ; `src/logique/rupture.js`)
+
+`rupture` part au tic de la mort qui sépare une partie du corps du joueur de son cœur ; `delie` (inchangé : a1 organisme,
+a2 corps, a3 cellules) part au tic ≡ 9 (mod 10) suivant, quand les corps sont recomposés. L'écran apparie une `rupture` et
+le `delie` qui la suit sous 10 tics. C'est le même pouls, sauf au prélèvement du scalpel : il tombe à la fin du dernier tic
+d'une ronde (3 599, 5 399), après la recomposition de ce tic, et son `delie` part au tic 9 du pouls suivant (3 609, 5 409) : la première dit où et pourquoi, le second combien de cellules sont perdues.
+
+- Une cellule morte publie une `rupture` au plus, même si elle détache deux morceaux. Plusieurs cellules mortes au même tic
+  (une coupe, un prélèvement) publient une `rupture` par morceau détaché : la cellule morte par où le cœur atteignait ce
+  morceau, au bord de lui.
+- Un corps déjà délié qui se rompt encore ne publie que son `delie`.
+- Relais : quand le cœur de rang 0 meurt et qu'un autre prend son rang, `rupture` porte la cellule du cœur mort et la cause
+  6, que le corps se sépare ou non. Un cœur mort l'emporte sur ce qui l'a tué.
+- Une diagonale fermée par la naissance d'une cellule d'une autre souche délie sans mort : `delie` part seul.
+
 ## Écriture (`src/logique/trame.js`)
 
 - `creerEcrivain(monde, tampons)` fait une fois les vues typées de chaque partie de la trame sur chaque tampon (un
-  ArrayBuffer d'au moins `tailleTrame(W, H)` octets, 78·N + 17 432) ; ensuite, rien n'est alloué.
+  ArrayBuffer d'au moins `tailleTrame(W, H)` octets, 78·N + 18 080) ; ensuite, rien n'est alloué.
 - `ecrireTrame(E, rang)` écrit dans `tampons[rang]` l'état à la fin du dernier tic joué (`monde.tic − 1`) et rend le nombre
   d'événements portés. Les données par cellule (champs 2, 5 et 19) ne sont écrites que sur les cellules du joueur
   (`org.liste`), après une remise à zéro ; une arête du champ 5 n'est écrite que si ses deux cellules sont au joueur.
@@ -248,6 +276,19 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   depuis la fin de pouls d'avant (`autodigestionPouls`). La feuille du bilan l'écrit sous les lignes des Pertes,
   « · autodigestion du sel n S » (`ligneAutodigestion`, textes/acte2.js : en minuscules comme les lignes du champ 18,
   « du sel » pour la distinguer de la ligne L5 ; Choix du lot I2b, au directeur), quand elle n'est pas nulle.
+- **Champ 47 (lot V1, décision 148 b).** `ecrireJ3` l'écrit par `ecrireVoies` : à l'objectif rivale du lieu
+  (`etat.lieu.objectif.type`), le premier organisme (2 et suivants) de la souche `objectif.souche` (2 par défaut, comme
+  objectifs.js) ; VO_PRESSION, le plus grand `compte` des lignes de `monde.etatJ2.mercis` de cet organisme dont
+  l'attaquant est le joueur (1), borné à `MERCI.pas` (traiter.js : une ligne à merci garde son compte, 6) ; VO_PAS,
+  `MERCI.pas` ; VO_RESTE, ses cellules vivantes (`n`, toutes : la victoire « plus de cellule » les compte toutes, quand
+  le champ 23 ne donne que les révélées) ; VO_SIEGE, VO_BRECHE (1) si `etatJ2.brecheC` vaut 1, plus VO_ASSIEGEE (2) si
+  `assiegee` (traiter.js, sans masque : la règle du siège de la décision 86 a, celle qui fait compter un pas sans
+  pression) ; −1 dans les quatre colonnes hors de l'objectif rivale. Le panneau Objectif de Premier contact (hud.js,
+  `panneauDans`) en tire « 6 s de suite (n/6) », avec
+  « Elle est sans flocon » (VO_ASSIEGEE) ou « Prive-la de flocons », et « (reste N, dont M visibles) », M au champ 23
+  (SO_CELLULES d'Azur ; lot S1-1b, décision 153 a et c ; avant, « (pression n sur 6) » et « (reste N) ») ; une trame sans ce
+  champ (VO_PAS ≤ 0, ou −1) donne les deux voies sans leurs nombres. VO_RESTE à 0 dit aussi au suivi d'Azur (suivreAzur) que
+  le lieu est gagné sans plus aucune de ses cellules : `organismeMort` ne suit qu'à la seconde (153 b). Rien de neuf dans l'état : le champ ne lit que l'état déclaré.
 - **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
   `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
 

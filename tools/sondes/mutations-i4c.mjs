@@ -43,10 +43,11 @@ const MUTATIONS = [
   ['E3', '141 c : l\'épingle dessinée au centre de sa case', 'src/interface/lentilles.js',
     'placeEpingleRivale(vue, l, ech, PLACE_RIVALE);', 'placeEpingleRivale(vue, l, 0, PLACE_RIVALE);', TOUCHERS],
   ['E4', '141 c : dans la loupe, l\'épingle placée à l\'échelle grossie', 'src/interface/controle.js',
-    '{ j2, echelleCarte: camera.echelle }', '{ j2 }', TOUCHERS],
+    '{ j2, echelleCarte: camera.echelle, vise: w }', '{ j2, vise: w }', TOUCHERS],
   // décision 141 d : les cas de l'automate à l'écran
   ['A1', 'l\'acte troc lu notion traiter (forme d\'avant de notionCommande)', 'src/interface/automates/ecran.js',
-    "(c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte", "(false ? c.acte", AUTOMATE],
+    // (lot S1-1b du sprint S1 : l'ordre « tenir » se lit avant ; motif d'avant : « (c.type === 'traiter' && … » et « (false »)
+    " c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte", " false ? c.acte", AUTOMATE],
   ['A2', 'le Troc lancé n\'attend pas son aperçu', 'src/interface/automates/ecran.js',
     '      attente = { d, trames: 0 };\n      return ATTENDU;', '      return false;', AUTOMATE],
   ['A3', 'Accepter touché au centre de la case de l\'épingle', 'src/interface/automates/ecran.js',
@@ -55,7 +56,7 @@ const MUTATIONS = [
     "bouton('tributMontant', d.k1 * MONTANTS_ECHANGE.length + m)", "bouton('tributMontant', d.k1 * MONTANTS_ECHANGE.length)", AUTOMATE],
   // corrections après la contre-épreuve d'I4c (contre-i4c.md) : M1, et les mutations X3, X5, X7 qui y survivaient
   ['H1', 'M1 : la borne du report de campagne rendue à la ligne de l\'Humeur de l\'acte II (« · au plus + 5 »)', 'src/interface/textes/acte2.js',
-    '`${cellules} cellules · Humeur ${signeEntier(humeur)}`];', '`${cellules} cellules · Humeur ${signeEntier(humeur)} · au plus + 5`];', RIVALE],
+    '`${cellulesVues(cellules)} · Humeur ${signeEntier(humeur)}`];', '`${cellulesVues(cellules)} · Humeur ${signeEntier(humeur)} · au plus + 5`];', RIVALE],
   ['X3', 'm1 : la place gardée de l\'épingle sans l\'échelle dans sa clé', 'src/interface/lentilles.js',
     ' && M[b + 5] === ech)) {', ')) {', TOUCHERS],
   ['X5', 'm3 : un fantôme parti ne finit pas l\'attente de l\'aperçu', 'src/interface/automates/ecran.js',

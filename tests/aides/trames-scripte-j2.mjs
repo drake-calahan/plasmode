@@ -15,10 +15,11 @@ import { creerCamera, redimensionner, poserBoite } from '../../src/interface/cam
 import { disposition, cartesPioche, cransPouls } from '../../src/interface/hud.js';
 import { toucherCibleJ2, ECRANS } from './touchers-j2.mjs';
 import { BRUITS } from './touchers.mjs';
+import { sansS1 } from '../../tools/moteurs/lieux-s1.js';
 
 const lireJSON = u => JSON.parse(readFileSync(u, 'utf8'));
 const donnees = nom => lireJSON(new URL(`../donnees/${nom}.json`, import.meta.url));
-const lieuDe = nom => lireJSON(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url));
+const lieuDe = nom => sansS1(lireJSON(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url)));   // (les journaux ont été enregistrés avant S1)
 
 /**
  * Les parties du Scripté des passages finaux : celles des graines 1 à 3 qui montrent, à elles trois, le plus de premières
