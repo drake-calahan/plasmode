@@ -16,7 +16,7 @@ const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 
 const HU = 'src/interface/hud.js', noter = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'];
 const T1 = 'src/interface/textes/acte1.js', TR = 'src/interface/textes/ressenti.js', RS = 'src/interface/ressenti.js', RE = 'src/interface/rencontres.js';
 const boutons = ['tests/boutons-157.test.mjs'], bulles = ['tests/rencontres-u1.test.mjs'], textes = ['tests/textes-157.test.mjs'], second = ['tests/second-coeur-157.test.mjs'];
-const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs'];
+const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs', 'tests/coupe-etrangere.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['V1', 'l\'écart se mesure dans la maille (forme d\'avant)', SE, 'if (vise !== null && vise.versAffiche !== null)', 'if (false)', viser],
@@ -40,15 +40,20 @@ const MUTATIONS = [
   ['L1', 'la commande ne lit que le premier bout du trait', LO, 's <= n; s += pas) {', 's <= 0; s += pas) {', lame],
   ['L2', 'l\'écran ne lit que le premier bout du trait', OF, 's <= n; s += pas) if (pointChezToi', 's <= 0; s += pas) if (pointChezToi', lameEcran],
   ['L3', 'la règle du trait entier vaut aussi dans un lieu d\'avant la pousse choisie', LO, 'const tout = o === 1 && monde.etatJ2.lieu.pousseChoisie === 1,', 'const tout = true,', lame],
+  ['L4', 'un bout du trait posé sur un mur ne compte plus (première forme de 157 g : la brèche d\'Azur ne se coupe plus)', LO, '((bout || !monde.mur[i]) && boutPres', '(!monde.mur[i] && boutPres', lame],
+  ['L5', 'le dernier bout, déjà lu au demi-pas d\'avant, est sauté', LO, 'if (i === avant && !bout) continue;', 'if (i === avant) continue;', lame],
+  ['L6', 'un mur au milieu du trait compte pour une case à portée', LO, '((bout || !monde.mur[i]) && boutPres', '(boutPres', lame],
+  ['L7', 'l\'écran refuse un trait dont un bout est sur un mur', OF, 'if (!bout && vue.proprio', 'if (vue.proprio', lameEcran],
+  ['L8', 'l\'écran permet un trait par un mur en son milieu', OF, 'if (!bout && vue.proprio', 'if (false && vue.proprio', lameEcran],
   ['H1', 'la question propose l\'épingle déjà levée', HU, 'if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;', 'if (numero === VIDE) continue;', noter],
   ['H2', 'toucher l\'épingle levée répond à la question et perd l\'Appel', CT, 'if (c && c.genre === \'epingle\' && enLevee(c.numero)) { question = q; return; }', '', noter],
-  ['H3', 'l\'Appel noté ne part jamais', CT, 'if (libres() > 0) { soumettre({ type: \'appeler\', ...c }); enVol++; compte.appels++; }\n      else if', 'if', noter],
-  ['H4', 'le même jeton est promis à deux Appels', CT, 'let n = -appelsDus.length - (morsureDue !== null ? 1 : 0);', 'let n = 0;', noter],
+  ['H3', 'l\'Appel noté ne part jamais', CT, 'if (libres() > 0) { soumettre({ type: \'appeler\', ...c }); compte.appels++; }\n      else if', 'if', noter],
+  ['H4', 'le même jeton est promis à deux Appels', CT, 'let n = rendus - appelsDus.length - (morsureDue !== null ? 1 : 0);', 'let n = rendus;', noter],
   ['H5', 'l\'épingle levée ne compte pas pour un jeton qui revient', CT, 'for (const a of attendus) if (a.genre === \'lever\') n++;', '', noter],
   ['H6', 'l\'Appel noté s\'abandonne sans un mot', CT, 'dire(\'appelAbandonne\');', ';', noter],
-  ['H7', 'la feuille d\'une épingle levée ne se ferme plus', CT, 'if (feuille && feuille.leve && feuille.genre === \'epingle\' && (', 'if (false && (', noter],
+  ['H7', 'la feuille d\'une épingle levée ne se ferme plus (décision 160 c)', CT, 'pour se fermer\n        feuille = null;', 'pour se fermer', noter],
   ['H8', 'la ligne d\'état ne dit pas l\'Appel noté', CT, ': appelsDus.length > 0 ? { cle: \'appelDu\' } : null', ': null', noter],
-  ['H9', '[Lever] deux fois sur la même épingle', CT, 'feuille.leve || enLevee(feuille.numero)) return false;', 'feuille.leve) return false;', noter],
+  ['H9', '[Lever] deux fois sur la même épingle', CT, 'feuille.genre !== \'epingle\' || enLevee(feuille.numero)) return false;', 'feuille.genre !== \'epingle\') return false;', noter],
   ['H10', 'une Morsure demandée après [Lever] ouvre la question', CT, 'if (aRevenir() > 0) { feuille = null;', 'if (false) { feuille = null;', noter],
   ['B1', 'la puce d\'une rivale, de ses formes et de ses épingles est vide', HU, 'p.org > JOUEUR ? puceAutrui(vue, p) : \'\'', '\'\'', boutons],
   ['B2', 'le bouton qui pose un Appel ici n\'a plus de nom', T1, 'appel: \'Appel ici\',', '', boutons],
@@ -61,7 +66,7 @@ const MUTATIONS = [
   ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (id === \'repu\' && ancres[K.repu].valeur === 0) fin = true;', '', bulles],
   ['K1', 'un flocon épuisé n\'a plus de mot', LE, '? FLOCON_VIDE : null;', '? null : null;', textes],
   ['K2', 'le décompte d\'une Morsure ne dit plus de qui', LE, 'epingleDans(l.genre, soucheDe(vue, l.org), l.decompte)', 'epingleDans(l.genre, 0, l.decompte)', textes],
-  ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = raison === RAISONS.invalide || raison === RAISONS.horsTerritoire;', 'lame = false;', textes],
+  ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = malPlacee(raison);', 'lame = false;', textes],
   ['K4', 'la condition du Détour se lit comme un état', T1, 'Coupé ? Relie-le en 1:30.', 'Coupé : relie-le en 1:30.', textes],
   ['K5', 'le service se compte sans unité', TR, '`${k} cellule${k > 1 ? \'s\' : \'\'} sur ${n}`', '`${k} sur ${n}`', textes],
   ['N1', 'les épingles qui attendent n\'ont pas de numéro sur la carte', RS, 'if (n > 1 && L.some(', 'if (false && L.some(', textes],

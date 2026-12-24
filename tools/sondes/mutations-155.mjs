@@ -41,7 +41,7 @@ const MUTATIONS = [
   ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) ;', arrivee],
   ['D5c', 'un trou comblé reste dit', RE, 'if (o === null) L.splice(k, 1); else', 'if (o !== null)', arrivee],
   ['D6a', 'la coupe hors du territoire n\'est pas refusée au tracé', OF, '&& !morsurePosee(vue)) return RAISONS.horsTerritoire;', '&& !morsurePosee(vue)) return 0;', lame],
-  ['D6b', 'le trait refusé reste plein', CT, 'return c === null || refusCoupe(vue, c) === 0; }', 'return true; }', lame],
+  ['D6b', 'le trait refusé reste plein', CT, 'return c === null || auCompte(refusCoupe(vue, c), c) === 0; }', 'return true; }', lame],
   ['D6c', 'un mur ne ferme plus la diagonale', OF, 'if (q === JOUEUR && passe(en(cx + i, cy)) && passe(en(cx, cy + j))) return true; continue;', 'if (q === JOUEUR) return true; continue;', lame],
   ['D6d', 'un mur se traverse', OF, 'if (q !== PROPRIO_LIBRE) continue;', '', lame],
   ['D7a', 'dans le cercle d\'Azur, entre ses fils, un Appel', CT, 'if (a === null || a.repere || Math.hypot(sx - a.x, sy - a.y) > a.r) return null;', 'return null;', cercle],

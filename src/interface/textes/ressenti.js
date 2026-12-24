@@ -56,7 +56,7 @@ const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas attein
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {
-    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle d\'abord.',
+    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle, son jeton revient en 1 pouls.',
     [R.epingleInconnue]: 'Cette épingle n\'est plus là : choisis-en une autre.',
     [R.horsDePortee]: 'Trop loin : pose d\'abord un Appel plus près.',
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
@@ -67,7 +67,7 @@ const REMEDES = {
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
-  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine. La Lame reste armée.', [R.horsTerritoire]: 'Trop loin pour couper : passe à 2 cellules de ton corps, ou le long du bras d\'une Morsure. La Lame reste armée.' },
+  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: 'Trop loin pour couper : passe à 2 cellules de ton corps, ou le long du bras d\'une Morsure.' },
   [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Cette forme ne se rétracte pas : choisis-en une autre.' },
   [C.traiter]: {
     [R.pasAMerci]: 'Plus à ta merci : son cœur s\'est dégagé. Entoure-le encore.',
@@ -84,14 +84,18 @@ gele(REMEDES);
  * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js).
  */
 export const texteRefus = (commande, raison, seuilPoussee = 5) => commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee) : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
+/** (décision 160 b) Ce que la ligne d'une coupe refusée ajoute quand la Lame est armée, et seulement alors (contrôle, `lame`). */
+export const LAME_ARMEE = 'La Lame reste armée.';
+export const texteCoupeRefusee = (raison, armee) => `${texteRefus(C.couper, raison)}${armee ? ` ${LAME_ARMEE}` : ''}`;
 
-/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle d'abord. » */
+/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son jeton revient en 1 pouls. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {
   const t = [...Object.values(MESSAGES_GESTE)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
+  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }
@@ -136,6 +140,8 @@ export const SECOND_COEUR = 'Second cœur';
 export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra son sucre.';
 export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a rendu son sucre au premier.';
 export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
+/** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
+export const SORT_LEVE = 'Ton cœur est dégagé.';
 
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
 const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };

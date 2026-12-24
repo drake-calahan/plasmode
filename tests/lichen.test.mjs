@@ -424,9 +424,13 @@ test('J3-21 (gué, C3 de contre-r3) : la coupe du gué ne laisse aucune marque s
 // tranche l'inverse, cet essai se refond en citant sa forme)
 test('J3-21 (gué, m1 de contre-r3) : à la première décision du pouls, la garde du gué prend le créneau avant le sort d\'un cœur à merci ; le sort vient à la décision suivante', () => {
   const { monde, joueur, lichen } = sceneLichen({ graine: 1, gue: GUE, veine: VEINE, notions: ['coupe'] });
-  const m = monde.etatJ2.mercis[0];
-  m.org = joueur.id; m.coeur = 0; m.attaquant = lichen.id; m.fin = 1e6;
-  const vus = relever(monde, 13, e => e.org === lichen.id && (e.type === 'telegraphe' || e.type === 'sortAnnonce') ? [e.tic, e.type, e.type === 'telegraphe' ? e.genre : e.acte] : null);
+  // (décision 159 c : la merci d'une rivale tombe au premier pas sans pression ; la scène ne pose aucun contact, la merci est
+  // donc retenue à la main avant chaque tic. Forme d'avant : la ligne posée une fois)
+  const m = monde.etatJ2.mercis[0], vus = [];
+  for (let t = 1; t <= 13; t++) {
+    m.org = joueur.id; m.coeur = 0; m.attaquant = lichen.id; m.fin = 1e6;
+    vus.push(...relever(monde, t, e => e.org === lichen.id && (e.type === 'telegraphe' || e.type === 'sortAnnonce') ? [e.tic, e.type, e.type === 'telegraphe' ? e.genre : e.acte] : null));
+  }
   assert.deepEqual(vus, [[2, 'telegraphe', G.coupeEtrangere], [12, 'telegraphe', G.sort], [12, 'sortAnnonce', 'epargner']]);
   const l = lichen.etatJ2.telegraphes.find(x => x.genre === G.coupeEtrangere);
   assert.ok(l && l.tEffet === 62, 'la coupe du gué, télégraphiée au tic 2');

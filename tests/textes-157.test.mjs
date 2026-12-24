@@ -89,6 +89,6 @@ test('157 (k), N9 : une Lame refusée pour sa place reste armée, le dit, et le 
   assert.deepEqual([ctl.etat().lame, ctl.etat().refus?.raison, lances.length, soumis.length], [true, F.RAISONS.horsTerritoire, 0, 0]);
   tracer([60, 49], [60, 55]);   // ton bras : elle coupe, et se range
   assert.equal(ctl.etat().lame, false); assert.deepEqual([lances.length, lances[0]?.type, soumis.length], [1, 'couper', 0]);
-  for (const r of [F.RAISONS.invalide, F.RAISONS.horsTerritoire]) { const m = T.texteRefus(F.COMMANDES.couper, r); assert.match(m, /La Lame reste armée/); conforme(m, m); }
+  for (const r of [F.RAISONS.invalide, F.RAISONS.horsTerritoire]) { const m = T.texteCoupeRefusee(r, true); assert.match(m, /La Lame reste armée/); conforme(m, m); assert.doesNotMatch(T.texteCoupeRefusee(r, false), /Lame/); }   // (160 b : dit quand elle l'est, seulement)
   assert.match(T.texteRefus(F.COMMANDES.couper, F.RAISONS.horsTerritoire), /à 2 cellules de ton corps/);
 });

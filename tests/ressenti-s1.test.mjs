@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
+import { relever } from './aides/lexique.mjs';
 import { creerLecteur, OR_LARGEUR, CAUSES_RUPTURE } from '../src/interface/lecteur-trame.js';
 import { creerRessenti, direRessenti } from '../src/interface/ressenti.js';
 import * as T from '../src/interface/textes/ressenti.js';
@@ -489,8 +490,11 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   };
   // (première écriture : lu au tic 301, « 0:06 » attendu ; les décomptes de l'écran arrondissent vers le bas, 0:06 est l'annonce)
   const m = de(F.ACTES_SORT.devorer, 300, ['appel', 'poussee', 'morsure']);
-  assert.deepEqual([m.genre, m.titre, m.ligne], ['sort', 'Carmin va dévorer ton cœur dans 0:06', 'Dégage-le : Poussée vers lui, Morsure sur elle.']);
-  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Tiens-le ou éloigne-le.');
+  // (refondu par la décision 159 c : la parade écrite est celle qui marche. Mesuré sur la campagne 3 du 24/12, au tic 2 483 : la Lame
+  // ôte la pression au premier pas, la Morsure à aucun ; forme d'avant : « 'Dégage-le : Poussée vers lui, Morsure sur elle.' », et
+  // « 'Tiens-le ou éloigne-le.' » là où le cœur se déplace)
+  assert.deepEqual([m.genre, m.titre, m.ligne], ['sort', 'Carmin va dévorer ton cœur dans 0:06', 'Dégage-le : tranche à la Lame ce qui le presse.']);
+  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Tranche ce qui le presse, ou éloigne-le.');
   assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
   assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40])?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
   assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');
@@ -500,6 +504,23 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   const g = creerRessenti(), o = sort(300); o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
   g.trame(lire({ ...o, evenements: [{ type: 'sortAnnonce', a1: 3, a2: F.ACTES_SORT.devorer, a3: 360 }] }));
   g.trame(lire(sort(359))); assert.equal(g.modele.sorts.length, 1); g.trame(lire(sort(360))); assert.equal(g.modele.sorts.length, 0);
+});
+
+test('159 (c) : ton cœur dégagé (merciLeve, son sort retiré du champ 24), l\'alerte tombe au même tic et le carnet le dit ; le sort d\'un autre, ou encore annoncé, reste', () => {
+  const t0 = (tic, sorts) => { const o = { tic, j2: { ...codeAzur(CORPS.length, AZUR.length), intentionsAutres: sorts.map(org => [org, F.GENRES_INTENTION.sort, 52, 52, 1, 360]) } }; o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]); return o; };
+  const annonce = org => ({ type: 'sortAnnonce', a1: org, a2: F.ACTES_SORT.devorer, a3: 360 }), leve = { type: 'merciLeve', a1: 0, a2: 1 };
+  const partie = (...trames) => { const r = creerRessenti(); const dites = []; for (const o of trames) { r.trame(lire(o)); dites.push(...r.annonces().map(a => a.texte)); } return { orgs: r.modele.sorts.map(s => s.org), dites }; };
+  assert.deepEqual(partie({ ...t0(300, [2]), evenements: [annonce(2)] }, { ...t0(321, []), evenements: [leve] }), { orgs: [], dites: ['Ton cœur est dégagé.'] });
+  assert.deepEqual(partie({ ...t0(300, [2]), evenements: [annonce(2)] }, t0(321, [2])), { orgs: [2], dites: [] }, 'pressé, elle reste');
+  assert.deepEqual(partie({ ...t0(300, [2, 3]), evenements: [annonce(2), annonce(3)] }, { ...t0(321, [3]), evenements: [leve] }).orgs, [3], 'deux rivales : l\'autre tient encore');
+  // la merci du joueur sur Azur qui tombe, ou une merci sur ton cœur tombée avant l'annonce : rien à dire
+  assert.deepEqual(partie({ ...t0(300, [2]), evenements: [annonce(2)] }, { ...t0(321, [2]), evenements: [{ type: 'merciLeve', a1: 0, a2: 2 }] }).orgs, [2]);
+  assert.deepEqual(partie(t0(300, []), { ...t0(321, []), evenements: [leve] }).dites, []);
+  // Azur meurt avant son sort : l'alerte tombe avec elle, et rien ne dit « dégagé » (sa mort se dit déjà)
+  const mort = partie({ ...t0(300, [2, 3]), evenements: [annonce(2), annonce(3)] }, { ...t0(321, [3]), evenements: [{ type: 'merciLeve', a1: -1, a2: 2 }, { type: 'organismeMort', a1: 2, a2: 0 }] });
+  assert.deepEqual(mort.orgs, [3], 'le sort d\'une rivale morte ne menace plus');
+  assert.ok(!mort.dites.includes('Ton cœur est dégagé.'), mort.dites.join(' | '));
+  assert.deepEqual(relever('Ton cœur est dégagé.'), []);
 });
 
 test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 que montrait le bandeau ; un lieu sans P n\'a pas la ligne', () => {

@@ -31,16 +31,16 @@ import { nomLieu } from './textes/campagne.js';
 import {
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
-  EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
+  EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_FIN, JE_X, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
   OB_FIN, OB_ETAPE, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
-  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
+  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, rayonDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, EJ_VISE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, COMMANDES, RAISONS, AF_HUMEUR,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
 import {
-  ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
+  ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, objectifAbrege, decompteVerrou, decomptePose, attentePouls, vitesse as texteVitesse,
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
@@ -58,7 +58,7 @@ import { VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_L
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { texteGeste, texteRefus, causeBouton, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
@@ -425,6 +425,8 @@ const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
 const DELIE = memoire((n, x) => delie(n, x));
 const TRESOR = memoire((t, plafond) => tresor(t, plafond));
 const DECOMPTE = tableEntiers(k => (k === 0 ? decompteVerrou(0) : decompteVerrou(10 * k)), 6), ANNONCE = decompteVerrou(60);
+// (décision 160 f) le même quand ce jeton porte déjà un Appel ([Remplacer]) : il ne se libère pas, il se pose
+const DECOMPTE_POSE = tableEntiers(k => decomptePose(10 * k), 6), ANNONCE_POSE = decomptePose(60);
 const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, resteTics: 0 })[0]);
 const RESTE_OBJECTIF = tableEntiers(sec => objectifAbrege({ resteTics: 10 * sec })[1], 1200);
 // (J2) le décompte seul des lieux 2 à 4 (§ 4.3 à § 4.5), écrit d'avance jusqu'à 20 minutes
@@ -886,7 +888,8 @@ function bandeauDans(vue, phase, portrait, b) {
   for (let k = 0; k < j.verrouilles; k++) jetons[n++] = 'verrou';
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
-  b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? ANNONCE : DECOMPTE(Math.max(0, Math.ceil(reste / 10)) | 0);
+  const pose = j.prochainLibre >= 0 && jetonPose(vue, j.prochainLibre), s = Math.max(0, Math.ceil(reste / 10)) | 0;
+  b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? (pose ? ANNONCE_POSE : ANNONCE) : pose ? DECOMPTE_POSE(s) : DECOMPTE(s);
   // (lot U1b, U1-5 ; audit D6, D7) le panneau Économie de l'acte I : le surplus par pouls en tête (l'attente du premier
   // pouls avant lui), l'addition sans son total, le trésor nommé et sa jauge en millièmes, les Appels libres, et les deux
   // puces d'état, « Cœur repu » et Délié, montrées ensemble (elles ne s'alternent plus)
@@ -1001,6 +1004,9 @@ function panneauDans(vue, id, p) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
       const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0);
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
+      // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
+      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait
+      p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;
     }
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
     if (reste >= 0 && T.issue) p.issue = T.issue;
@@ -1182,12 +1188,23 @@ function distanceA(vue, x, y) {
  * grand D parmi les 8 de la cellule (ses 4 arêtes « avant » et celles de ses voisines O, N, NO et NE qui arrivent sur
  * elle ; à égalité de D, le plus fort |Qm|) ; débit = 6·|Qm| S par pouls ; calibre −1 sans arête. Sur un flocon révélé,
  * `flocon` porte le contenu de sa feuille (reste, reste initial, débit du dernier pouls, tenu, distance de ta cellule la
- * plus proche) ; sur une tache, `tache` porte sa classe et cette distance, et le reste est caché.
+ * plus proche, et `org`, l'organisme étranger qui le tient, 0 sans) ; sur une tache, `tache` porte sa classe et cette distance, et le reste est caché.
  */
 export function lectureDe(vue, x, y) {
   const s = lectureDans(vue, x, y, {}, {}, {});
   if (s !== null) s.reste = s.flocon !== null ? s.flocon.reste : null;
   return s;
+}
+// (décision 160 i) l'organisme étranger dont une cellule est dans le disque du gisement `g` (la règle du disque, gisementDe), 0 sans :
+// c'est elle que le flocon nourrit, et Azur n'est à merci que si aucun flocon plein ne la nourrit (traiter.js, assiegee)
+function autreSur(vue, g) {
+  const G = vue.gisements, b = g * GI_LARGEUR, gx = G[b + GI_X], gy = G[b + GI_Y], r = rayonDe(G[b + GI_TENU_RAYON]);
+  for (let y = Math.ceil(gy - r); y <= gy + r; y++) for (let x = Math.ceil(gx - r); x <= gx + r; x++) {
+    if (!dedans(vue, x, y) || (x - gx) * (x - gx) + (y - gy) * (y - gy) > r * r) continue;
+    const p = vue.proprio[y * vue.W + x];
+    if (p > JOUEUR && p !== PROPRIO_MUR) return p;
+  }
+  return 0;
 }
 // lectureDe, écrite dans `s` (son flocon dans `f`, sa tache dans `t`), sans fermeture : la carte de lecture gardée la relit
 // à chaque trame (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30)
@@ -1211,6 +1228,7 @@ function lectureDans(vue, x, y, s, f, t) {
   if (g >= 0) {
     f.reste = G[g * GI_LARGEUR + GI_RESTE]; f.resteInitial = G[g * GI_LARGEUR + GI_RESTE_INITIAL]; f.debit = G[g * GI_LARGEUR + GI_DEBIT];
     f.tenu = tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1; f.distance = distanceA(vue, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]);
+    f.org = autreSur(vue, g);
   }
   if (ta >= 0) { t.classe = T[ta * TA_LARGEUR + TA_CLASSE]; t.distance = distanceA(vue, T[ta * TA_LARGEUR + TA_CX], T[ta * TA_LARGEUR + TA_CY]); }
   s.biomasse = vue.cellules[i * CE_LARGEUR + CE_M]; s.concentration = vue.phi[i]; s.stock = vue.cellules[i * CE_LARGEUR + CE_STOCK];
@@ -1653,6 +1671,7 @@ export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUC
   if (!l) return null;
   // (lot U1d, U1-13 ; audit M2) sous u1, la ligne en mots d'abord (16 px), puis les chiffres (carteLectureU1)
   const u1 = d.u1 === true, mots = u1 ? 1 : 0;
+  if (l.flocon) l.flocon.autre = l.flocon.org > 0 ? nomSouche(soucheDe(vue, l.flocon.org)) : null;
   const lignes = u1 ? carteLectureU1(l) : carteLecture(l);
   // (sprint S1, lot S1-1d, § 3.4 ; S1-07) la cellule d'une autre souche porte son nom (« Capillaire d'Azur »)
   if (u1 && !l.flocon && !l.tache) lignes[0] = motsDeCellule(vue, Math.floor(w.x), Math.floor(w.y), l);
@@ -1960,11 +1979,13 @@ const L_TACHE_VU = memoire(c => feuilleTache({ classe: c }).vu), L_TACHE_POURQUO
 // (lot U1d, U1-13) les lignes de la carte sous u1 : la ligne en mots d'un flocon (sa tête par classe et tenu, son reste
 // écrit d'avance jusqu'à 3 000 S), son débit, la ligne d'une tache
 const TETES_MOTS_FLOCON = [0, 1, 2].map(c => [teteMotsFlocon(c, false), teteMotsFlocon(c, true)]), RESTES_MOTS = tableEntiers(resteMots, 3000);
-const L_MOTS_FLOCON = memoire((classe, tenu, reste) => TETES_MOTS_FLOCON[classe][tenu] + RESTES_MOTS(reste));
+// (décision 160 i) `souche` : celle de la rivale qui le tient, 0 sans
+const TETE_FLOCON_AUTRE = memoire((classe, tenu, souche) => teteMotsFlocon(classe, tenu === 1, nomSouche(souche)));
+const L_MOTS_FLOCON = memoire((classe, tenu, reste, souche) => (souche > 0 ? TETE_FLOCON_AUTRE(classe, tenu, souche) : TETES_MOTS_FLOCON[classe][tenu]) + RESTES_MOTS(reste));
 const L_DEBIT_FLOCON = tableEntiers(debitFlocon, 3000), L_MOTS_TACHE = memoire(motsTache);
 const travailLecture = () => ({
   s: { biomasse: 0.5, concentration: 0.5, stock: 0.5, calibre: 0, debit: 0.5, cache: false, flocon: null, tache: null },
-  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5 }, t: { classe: 0, distance: 0.5 },
+  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5, org: 0 }, t: { classe: 0, distance: 0.5 },
   lignes: [], sortie: { lignes: null, mots: 0, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
   loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
 });
@@ -1978,7 +1999,7 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
   let n = 0;
   if (u1) {
     // (lot U1d, U1-13) les lignes de carteLectureU1, gardées par la valeur qu'elles affichent
-    if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
+    if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0, f.org > 0 ? soucheDe(vue, f.org) | 0 : 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
     else if (t !== null) { L[n++] = L_MOTS_TACHE(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
     else {
       L[n++] = motsDeCellule(vue, x0, (i - x0) / vue.W, l);
@@ -2715,7 +2736,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
-  const ligneRefus = texteGeste(e.message) ?? (e.refus ? texteRefus(e.refus.commande, e.refus.raison, seuilPoussee) : null);
+  const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee)) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
@@ -2789,7 +2810,13 @@ function etatCorps(vue, attendus) {
     if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE && !(vue.ordres !== undefined && vue.ordres[r * OR_LARGEUR + OR_ORDRE] === ORDRE_MORSURE)) return 0;
   }
   if (Array.isArray(attendus)) for (let k = 0; k < attendus.length; k++) if (attendus[k].genre === 'appel') return 0;
+  for (let j = 0; j < JE_LIGNES; j++) if (vue.jetons[JE_PREMIER + j * JE_LARGEUR + JE_X] >= 0) return 0;   // (160 f) un Appel attend son jeton
   return seul;
+}
+// (Décision 160 f) Le jeton dont le verrou finit au tic `fin` porte-t-il un Appel qui attend (champ 10, une cible) ?
+function jetonPose(vue, fin) {
+  for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR; if (vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0) return true; }
+  return false;
 }
 const ORDRE_MORSURE = 5;
 // (S1-1e, décision 154 o.2) Une épingle est-elle posée ? Lue seulement quand etatCorps() a dit qu'aucune n'est un Appel : c'est une Morsure.
