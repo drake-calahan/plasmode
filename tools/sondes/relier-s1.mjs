@@ -69,7 +69,7 @@ import { fileURLToPath } from 'node:url';
 import { mondeDe } from '../../src/jeu/partie.js';
 import { ouverte } from '../../src/logique/monde.js';
 import { APPELS_NEUTRES } from '../../src/logique/appels.js';
-import { jugerRelier } from '../../src/logique/intention.js';
+import { jugerRelier, compterRelier } from '../../src/logique/intention.js';
 import { CAUSES_RELIER } from '../../src/logique/trame-format.js';
 import { FACTEUR_TENIR } from '../../src/logique/tenir.js';
 import { PAS, DIAGONALE, LOIN } from '../../src/logique/distances.js';
@@ -284,12 +284,14 @@ function ralentir(M, lentes) {
   if (!M.travail.facteurDescente) M.travail.facteurDescente = new Float64Array(4 * M.N);
 }
 
-// (variantes 2 et 4 : la règle rend l'épingle et le jeton à la jonction ; la sonde les reprend aussitôt)
-function garderOrdre(M, org, n, c, t0) {
+// (variantes 2 et 4 : la règle rend l'épingle et le jeton à la jonction ; la sonde les reprend aussitôt. L'épingle n'est pas passée par la
+// commande : le jeu recompte ses Relier, sinon ses têtes ne se referaient qu'une fois par seconde ; docs/v2/s1/contre-s1-2a2.md, m1)
+export function garderOrdre(M, org, n, c, t0) {
   const j = org.etat.jetons.find(q => q.etat === LIBRE), L = M.L; if (j === undefined) return;
   j.etat = PRIS;
   org.etat.intentions.push({ n, x: c[0] % L, y: Math.floor(c[0] / L), type: RELIER, t0, x2: c.at(-1) % L, y2: Math.floor(c.at(-1) / L), chemin: [...c] });
   const r = org.etat.intentions.length - 1; org.sansProgres[r] = 0; org.meilleuresTenues[r] = 0; org.meilleureDist[r] = 0; org.tenuesEpingles[r] = 0;
+  compterRelier(M);
 }
 // (et le lève : l'épingle ôtée, son jeton libre)
 function lacherOrdre(org, e) { org.etat.intentions.splice(org.etat.intentions.indexOf(e), 1); org.etat.jetons.find(j => j.etat === PRIS).etat = LIBRE; }
