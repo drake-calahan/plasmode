@@ -101,8 +101,9 @@ const MUTATIONS = [
   ['D6', 'le Scripté déplace un cœur repu', PO, '!(C[CO_FAIM] >= FAIM_COEUR) || ', '', scripte],
   ['D7', 'le Scripté demande plus de pas que son trésor n\'en paie', PO, 'pas = Math.floor(C[CO_TRESOR] / PRIX_PAS);', 'pas = 99;', scripte],
   ['D8', 'le Scripté arrête un cœur qui marche déjà seul', PO, 'C[CO_CIBLE_X] >= 0 || ', '', scripte],
-  // S1-13, l'allocation (L1, L2) et la désoptimisation d'une première commande tardive (L3)
-  ['L1', 'les notes d\'une tête recalculées une seconde fois à l\'étape d\'une fois par seconde', IN, 'poserTetes(monde, org, 0); } else recalculerAttrait', 'poserTetes(monde, org, 1); } else recalculerAttrait', alloc],
+  // S1-13, l'allocation (L2) et la désoptimisation d'une première commande tardive (L3)
+  // (L1, « les notes d'une tête recalculées une seconde fois à l'étape d'une fois par seconde », ôtée : prise jusqu'à bf757f86, où elle allouait,
+  // elle est équivalente depuis le compte des Relier posés (2068d6b1) ; même état, 0 octet sur 98 appels, quatre passages sans échec.)
   ['L2', 'les têtes dans une liste neuve à chaque tic', IN, 'tetes = T.tetesRelier, relatif = serviceRelatif(monde) ? 1 : 0;', 'tetes = [0, 0], relatif = serviceRelatif(monde) ? 1 : 0;', alloc],
   ['L3', 'sans Relier, l\'étape des jetons lit quand même les épingles', IN, 'if (poses[id] > 0) ', '', tardive],
 ];
