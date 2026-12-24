@@ -1,2 +1,0 @@
-sed -i 's/if (d2 < d) d = d2;//' src/logique/poussee.js; git diff --stat
-for g in 1 2 3 4 5; do printf '%s\n' "2 2 detour $g" "2 2 contact $g" "4 2 detour $g" "4 2 contact $g" "2 1 detour $g" "2 1 contact $g" "2 0 detour $g" "2 0 contact $g" "0 2 detour $g" "0 2 contact $g"; done | xargs -P 4 -L 1 sh -c 'node tools/sondes/relier-s1.mjs --tenue --variante $0 --detour $1 --lieux $2 --graines $3-$3 --sortie out/c-unbout-$0-$1-$2-$3.jsonl > /dev/null'

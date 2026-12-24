@@ -1,0 +1,2 @@
+node -e 'const fs=require("fs"),p="src/logique/monde.js",s=fs.readFileSync(p,"utf8"),a="    if (r !== d) dst[cle] = r;\n  }\n  return dst;\n}\n\n// vrai si v est un objet simple";if(s.split(a).length!==2)throw 1;fs.writeFileSync(p,s.replace(a,"    if (r !== d) dst[cle] = r;\n  }\n  for (const cle in dst) if (!(cle in src)) return copie(src);\n  return dst;\n}\n\n// vrai si v est un objet simple"))' && git diff --stat
+printf '%s\n' 5 6 7 8 | xargs -P 4 -I{} node essais/contre-b/alea.mjs "$PWD" detour {} 60 out/c-remede-detour-{}.jsonl

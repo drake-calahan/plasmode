@@ -28,14 +28,14 @@ const donner = c => { P$.soumettreJoueur(P, c); L.ordres[c.ordre ?? c.type] = (L
 const LIMITE = Date.now() + 38 * 60000;
 while (L.reprises < +nb && P$.etatPartie(P).issue !== 'gagne' && Date.now() < LIMITE) {
   if (org.n < 5 || M.tic > 14000) break;
+  if (complete === null || (M.tic - complete.tic >= 100)) { const b = new ArrayBuffer(P$.tailleEtat(P)); P$.copierEtat(P, b); complete = { tic: M.tic, tampon: b, n: P$.journal(P).length }; }
   if (tirer(12) === 0 || (!relie() && tirer(4) === 0)) { const c = ordre(); if (c) donner(c); }
-  if (complete === null || (M.tic - complete.tic >= 100)) { const b = new ArrayBuffer(P$.tailleEtat(P)); P$.copierEtat(P, b); complete = { tic: M.tic, tampon: b }; }
   if (!suivis.length && M.tic % 3 === tirer(3) && (relie() ? tirer(3) : tirer(900)) === 0) {
     const b = new ArrayBuffer(P$.tailleEtat(P)); P$.copierEtat(P, b);
     P$.copierDans(J, P); suivis.push({ Q: P$.restaurerPartie(source, b), genre: 'Reprise', t0: M.tic }, { Q: null, genre: 'Copie', t0: M.tic });
     L.reprises++; if (relie()) L.avecRelier++; if (M.etatJ2.poussees.some(p => p.org === 1 && M.tic < p.fin)) L.avecPoussee++;
     if (M.tic > complete.tic) {
-      const queue = P$.journal(P).filter(e => e.tic >= complete.tic), Q = P$.restaurerPartie(source, complete.tampon, { queue }); P$.avancerPartie(Q, M.tic - complete.tic); L.queues++; if (relie()) L.queuesAvecRelier++;
+      const queue = P$.journal(P).slice(complete.n), Q = P$.restaurerPartie(source, complete.tampon, { queue }); P$.avancerPartie(Q, M.tic - complete.tic); L.queues++; if (relie()) L.queuesAvecRelier++;
       suivis.push({ Q, genre: 'Queue', t0: M.tic });
       if (P$.empreintePartie(Q) !== P$.empreintePartie(P)) { suivis.at(-1).ecart = true; L.ecartsQueue++; if (L.premiers.length < 6) L.premiers.push(['Queue', M.tic, 0]); }
     }
@@ -48,7 +48,11 @@ while (L.reprises < +nb && P$.etatPartie(P).issue !== 'gagne' && Date.now() < LI
       if (s.Q) { P$.avancerPartie(s.Q, 1); P$.evenements(s.Q); } else P$.avancerJumelle(J, 1);
       if (!s.ecart && (s.Q ? P$.empreintePartie(s.Q) : empreinteMonde(J.monde)) !== e) { s.ecart = true; L[`ecarts${s.genre}`]++; if (L.premiers.length < 6) L.premiers.push([s.genre, s.t0, age]); }
     }
-    if (age >= SUITE) suivis.length = 0;
+    if (age >= SUITE) {
+      // un écart de forme : les champs d'une autre sorte d'épingle restés dans la jumelle, qu'aucune règle ne lit ; ôtés, l'empreinte revient
+      if (suivis.some(q => !q.Q && q.ecart)) { for (const t of J.monde.organismes[1].etat.intentions) { if (t.type !== 7) { delete t.x2; delete t.y2; delete t.chemin; } if (t.type !== 4) { delete t.jalons; delete t.jalon; } } if (empreinteMonde(J.monde) === e) L.copieForme = (L.copieForme ?? 0) + 1; else L.copieJeu = (L.copieJeu ?? 0) + 1; }
+      suivis.length = 0;
+    }
   }
 }
 L.fin = M.tic;
