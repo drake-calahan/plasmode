@@ -542,10 +542,8 @@ function ecrireJ3(v, monde, org) {
   // 47 (lot V1, décision 148 b) : les voies de l'objectif rivale
   const visee = rivaleVisee(monde);
   ecrireVoies(monde, visee, v.voies);
-  // 51 (décision 162 e) : où en est son cœur
-  ecrireVivres(monde, visee, org, v.vivres);
-  // 2, encore (décision 163 i) : ses lambeaux, éteints
-  eteindreLambeaux(monde, visee, org, v.cellules);
+  // 51 (décision 162 e) : où en est son cœur ; et ses lambeaux, éteints au champ 2 (décision 163 i)
+  ecrireVivres(monde, visee, org, v);
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
@@ -640,22 +638,21 @@ function ecrireVoies(monde, az, vo) {
 
 // (décision 163 i) Un lambeau de la rivale visée `az` (un corps sans cœur : tDelie, composerCorps) ne la nourrit plus, et l'écran l'éteint : la
 // satisfaction de ses cellules montrées vaut SAT_LAMBEAU. Sous la donnée `conduite: 1` seulement : ailleurs, le siège compte encore ce
-// qu'il tient (vivresDuCoeur, traiter.js). (Sans branche rare : chaque cellule est réécrite, la sienne ou la marque.)
-function eteindreLambeaux(monde, az, org, ce) {
-  if (az === null || org === null || monde.etatJ2.lieu.conduite !== 1) return;
-  const liste = az.liste, tDelie = monde.tDelie, revele = org.revele;
-  for (let a = 0; a < az.n; a++) {
-    const i = liste[a], j = CE_LARGEUR * i + CE_SAT, eteinte = (tDelie[i] >= 0) & (revele[i] === 1);
-    ce[j] = eteinte === 1 ? SAT_LAMBEAU : ce[j];
-  }
+// qu'il tient (vivresDuCoeur, traiter.js). (Appelée par ecrireVivres : une ligne de plus dans ecrireJ3 retardait son optimisation, 28 Kio de
+// plus sur 5 000 tics de la scène contact, J2-43 b. Chauffée comme compterDelies : ses deux chemins ont servi avant le premier lambeau.)
+function eteindreLambeaux(liste, n, tDelie, revele, ce) {
+  for (let a = 0; a < n; a++) { const i = liste[a]; if (tDelie[i] >= 0 && revele[i] === 1) ce[CE_LARGEUR * i + CE_SAT] = SAT_LAMBEAU; }
 }
+{ const l = Int32Array.of(0, 1, 2), td = Int32Array.of(-1, 5, 5), r = Uint8Array.of(1, 1, 0), ce = new Float32Array(3 * CE_LARGEUR); for (let a = 0; a < 64; a++) eteindreLambeaux(l, 3, td, r, ce); }
 
 // Champ 51 (décision 162 e ; trame-format.js, VI_*) : le cœur de la rivale visée que le joueur presse le plus, sinon le moins
 // nourri (puis le premier) : sa place une fois vue, ce qui lui reste à manger et sur quels flocons, sa faim. Lu de l'état.
 const VIVRES_COEUR = new Int32Array(2);
-function ecrireVivres(monde, az, org, vi) {
+function ecrireVivres(monde, az, org, v) {
+  const vi = v.vivres;
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
   if (az === null || monde.etatJ2.lieu.conduite !== 1) return;
+  if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
   for (let h = 0; h < cs.length; h++) {
