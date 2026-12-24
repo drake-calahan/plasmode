@@ -240,22 +240,24 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter, enPlace,
     if (g >= 0) { centreDans(camera, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
   }
   if (!enPlace && !trouvee && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) { centreDans(camera, cx, cy, tete); trouvee = true; }
-  f.x0 = p.x; f.y0 = p.y; f.x1 = p.x; f.y1 = p.y; f.trait = false;
+  const px = p.x, py = p.y;   // lus une fois : chaque lecture d'un nombre à virgule d'un objet peut allouer (ecran-allocations)
+  f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = false;
   f.texte = enPlace ? COEUR_SANS_SUCRE : versFlocon ? TEXTE_FAIM_FLOCON : trouvee ? TEXTE_FAIM_VERS : affame ? TEXTE_FAIM : TEXTE_CHERCHE;
   f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
   // sans trait, l'étiquette seule au-dessus du cœur ; avec, au-dessus du milieu du trait
-  f.x = p.x; f.y = p.y - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
+  let x = px;
+  f.y = py - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
   if (trouvee) {
-    const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
+    const dx = tete.x - px, dy = tete.y - py, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
     if (l > 0) {
       const k = l < min ? min / l : 1;
-      f.x1 = p.x + dx * k; f.y1 = p.y + dy * k; f.trait = true;
-      f.x = (f.x0 + f.x1) / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
+      f.x1 = px + dx * k; f.y1 = py + dy * k; f.trait = true;
+      x = px + dx * k / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
     }
   }
   // (décision 163 k) près d'un bord, elle rentre toute à l'écran ; hors de la vue, elle reste avec son cœur
-  const L = camera.largeurEcran;
-  if (f.x >= 0 && f.x <= L) f.x = Math.max(f.l / 2, Math.min(L - f.l / 2, f.x));
+  const L = camera.largeurEcran, demi = (f.l >> 1) + 1;
+  f.x = x >= 0 && x < demi ? demi : x <= L && x > L - demi ? L - demi : x;
   // (décision 91 a, c2-8) l'étiquette évite les places du bandeau (`eviter`) : posée au-dessus, elle passe au-dessous
   // (symétrique, par rapport au cœur ou au milieu du trait) si elle y couvre plus ; au portrait, « Cœur affamé »
   // s'écrivait sur le temps de l'objectif
