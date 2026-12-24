@@ -98,6 +98,42 @@ test('J2-08 b : acceptation — le trait passe à ≤ 2 cellules de ton corps, o
   }
 });
 
+// (décision 157 g, reprise) lire tout le trait ajoute des coupes, et n'en retire aucune. La première forme sautait les murs partout, même
+// aux deux bouts : le trait posé en travers de la brèche d'Azur, d'un mur à l'autre, accepté depuis le J2, était refusé dix-neuf
+// fois de suite, et la campagne 4 perdait Premier contact à 10:00. Les murs ne sont sautés qu'entre les deux bouts.
+test('J2-08 b bis : là où tout le trait compte, tout ce que ses deux bouts permettaient reste permis, un bout sur un mur compris ; un mur entre les bouts n\'ouvre rien', () => {
+  const seg = { org: 1, x0: 19, y0: 12, x1: 19, y1: 18, cible: 2 };
+  for (const choisie of [0, 1]) for (const y of [12, 18]) {
+    const s = scene({ joueur: [[5, 15], [17, y]] }); s.monde.etatJ2.lieu.pousseChoisie = choisie;
+    s.monde.mur[s.ix(19, y)] = 1;   // le bout du trait sur un mur, ton corps à 2 cellules
+    couper(s.monde, seg);
+    assert.deepEqual(refus(s.monde), [], `pousseChoisie ${choisie}, bout sur le mur (19, ${y})`);
+    assert.equal(s.monde.proprio[s.ix(19, 15)], 0);
+  }
+  // le même mur entre les deux bouts : rien que lui à ta portée, refus
+  const entre = scene({ xa: 17, xb: 25, joueur: [[5, 15], [17, 11]] }); entre.monde.etatJ2.lieu.pousseChoisie = 1;
+  for (const y of [10, 12]) entre.monde.mur[entre.ix(19, y)] = 1;
+  entre.monde.mur[entre.ix(19, 11)] = 1;
+  couper(entre.monde, { org: 1, x0: 19, y0: 5, x1: 19, y1: 25, cible: 2 });
+  assert.deepEqual(refus(entre.monde), [11], 'un mur au milieu du trait n\'est pas une case à ta portée');
+  // au hasard : 400 scènes, murs et corps semés, le même trait jugé par les deux règles
+  let h = 12345; const de = n => { h = (h * 1103515245 + 12345) % 2147483648; return Math.floor(h / 65536) % n; };
+  let avant = 0, apres = 0;
+  for (let k = 0; k < 400; k++) {
+    const joueur = [[5, 15]]; for (let j = 0; j < 4; j++) joueur.push([15 + de(10), 8 + de(6)]);
+    const murs = []; for (let j = 0; j < 14; j++) murs.push([14 + de(12), 7 + de(8)]);
+    const c = { org: 1, x0: 14 + de(12), y0: 6 + de(6), x1: 14 + de(12), y1: 16 + de(6), cible: 2 }, codes = [];
+    for (const choisie of [0, 1]) {
+      const s = scene({ joueur: joueur.filter(([x, y], i) => joueur.findIndex(q => q[0] === x && q[1] === y) === i) }); s.monde.etatJ2.lieu.pousseChoisie = choisie;
+      for (const [x, y] of murs) if (s.monde.proprio[s.ix(x, y)] === 0) s.monde.mur[s.ix(x, y)] = 1;
+      couper(s.monde, c); codes.push(refus(s.monde).includes(11));
+    }
+    if (!codes[0]) avant++; if (!codes[1]) apres++;
+    assert.ok(codes[0] || !codes[1], `trait ${k} : permis par ses bouts, refusé par le trait entier (${JSON.stringify([c, joueur, murs])})`);
+  }
+  assert.ok(avant >= 60 && apres > avant && apres < 400, `${avant} permis par les bouts, ${apres} par le trait entier, sur 400`);
+});
+
 test('J2-08 c : jeton immobilisé 180 tics (cause coupe), puis libre ; Humeur de la souche coupée −3 ; sans jeton libre, refus 2', () => {
   const s = scene({ joueur: [[5, 15], [19, 10]] });
   couper(s.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
