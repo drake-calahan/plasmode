@@ -353,9 +353,11 @@ export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR
  * jalons, 0 pour un soin ou une Morsure), et OR_RESTE les tics avant qu'elle
  * ne s'use (−1 : elle ne s'use pas). Un Relier (décision 158 d du J3, tâche S1-2a2) y écrit son passage : OR_JALON ses cellules poussées,
  * OR_NB_JALONS et OR_SEUIL ses cellules, OR_X1 à OR_X1 + 3 les deux bouts (x, y, x2, y2), OR_X1 + 4 à + 6 ses pas depuis le premier bout
- * (PAS_X ; OR_NB_JALONS + 1 pas, 21 au plus), OR_X1 + 7 à −1, OR_TENUES à 0. */
+ * (PAS_X ; OR_NB_JALONS + 1 pas, 21 au plus), OR_TENUES à 0, et OR_TENU, la case du dernier jalon (décision 164 f, tâche S1-2a3 ; −1 avant) : 1, le passage
+ * est ouvert et cet Appel le tient (OR_RESTE −1 : il ne s'use plus ; OR_JALON sous OR_NB_JALONS : des cellules meurent et se repoussent) ; 0, il se
+ * pousse encore, ou de nouveau. */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
-  OR_X1 = 7, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
+  OR_X1 = 7, OR_TENU = 14, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
 /** Champ 48, échéances (sprint S1, docs/v2/s1/SPEC.md § 2.11 et § 2.16 ; écrit par trame.js) : ce qui est daté, le plus tôt
  * d'abord (puis genre, puis x) ; une ligne vide a le genre 0, et 0 partout. EC_GENRE (GENRES_ECHEANCE), EC_DEBUT et EC_EFFET
  * des tics, EC_X et EC_Y la cellule, EC_ETAT selon le genre. Faim (4, le seul écrit au lot S1-1c) : une ligne par cœur
@@ -448,8 +450,9 @@ export const EVENEMENTS = Object.freeze({
   // décision 162 (f) : une annonce d'une rivale refusée à son échéance ; a1 l'organisme, a2 la cellule (y·L + x), a3 le genre
   // (GENRES_INTENTION)
   annonceTombee: 63,
-  // décision 158 (d) du J3 (tâche S1-2a2) : relie, la boucle d'un Relier fermée ; relierTombe, son passage perdu. a1 l'épingle, a3 une
-  // cellule du passage, au milieu (y·L + x) ; a2 l'organisme (relie), la cause (relierTombe, CAUSES_RELIER). Du joueur seulement
+  // décision 158 (d) du J3 (tâche S1-2a2) : relie, le passage d'un Relier ouvert ; relierTombe, son passage perdu. a1 l'épingle, a3 une
+  // cellule du passage, au milieu (y·L + x) ; a2, relie : 1, l'épingle reste et tient le passage (décision 164 f ; avant, l'organisme, 1
+  // aussi) ; relierTombe : la cause (CAUSES_RELIER). Du joueur seulement
   relie: 64, relierTombe: 65,
 });
 /** Refus : la commande refusée (a1). */

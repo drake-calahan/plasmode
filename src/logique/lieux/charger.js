@@ -479,10 +479,11 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   const abLieu = d.observateur && d.observateur.type === 'laborantin' && d.observateur.antibiotique !== undefined;
   // (la Citerne n'y passe plus : sa perte suit la notion ouverte, tissu.js, perteComposee ; décision 98 j du J3)
   const tp = abLieu ? tauxPerteAntibiotique : null;
-  // (sprint S1, § 2.7 : le masque de descente de Tenir, posé seulement dans un lieu qui l'ouvre ; ailleurs, rien n'est préparé)
+  // (sprint S1, § 2.7, et décision 164 f du J3 : le masque de descente de Tenir et d'un Relier tenu, posé seulement dans un lieu qui ouvre l'un ou
+  // l'autre ; ailleurs, rien n'est préparé)
   const appels = {};
   if (tp !== null) appels.tauxPerte = tp;
-  if (ouvertes.includes('tenir')) appels.masqueDescente = masquerTenir;
+  if (ouvertes.includes('tenir') || ouvertes.includes('relier')) appels.masqueDescente = masquerTenir;
   installerRegles(monde, tp !== null || appels.masqueDescente !== undefined ? { appels } : {});
   monde.etat.acte = d.acte;
   // les zones de sel du lieu (J3-61 ; partie 4 § 2.3 : bit 0 du champ sel, sel.js)

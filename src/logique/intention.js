@@ -45,8 +45,10 @@
 // Relier (type 7, décision 158 d du J3, lot S1-2a2 ; relier.js) : deux cellules du corps, un seul jeton, un passage libre gardé dans
 // l'épingle. Elle n'a pas de champ de distance : la première cellule libre du passage depuis chaque bout, ses deux têtes, vaut la portée (plus
 // les notes de « d'abord »), et rien d'autre n'attire. Les têtes se posent à chaque tic (étape « jetons ») et à chaque recalcul : une
-// cellule née déplace la tête au tic suivant. Une fois par seconde, le passage plein se ferme (événement relie), un passage coupé se refait, et
-// sans passage l'ordre tombe (relierTombe) ; son usure compte les cellules poussées. Sous « max » comme sous « relatif ».
+// cellule née déplace la tête au tic suivant. Une fois par seconde, le passage plein est ouvert (événement relie), un passage coupé se refait, et
+// sans passage l'ordre tombe (relierTombe) ; son usure compte les cellules poussées. Sous « max » comme sous « relatif ». Le passage ouvert,
+// l'épingle et son jeton restent (décision 164 f du J3 ; `tenu` 1) : il ne s'use plus, ses cellules descendent moins vite (tenir.js), et celles qui
+// meurent attirent de nouveau, jusqu'à [Lever].
 // Un morceau délié (sans cœur : ses pointes sont gelées, rien n'y pousse) ne vaut pas le corps du joueur, dans un lieu où il ne
 // pousse que sur ordre (`pousseChoisie` ; décision 155 f du J3) : une épingle dont la cible est sur lui part, attire le bord du
 // corps relié (dmin_p et la portée se relèvent sur lui seul) et tient jusqu'à ce que ce corps occupe la cible. Ailleurs, et pour
@@ -59,7 +61,7 @@ import { gisementRevele } from './sol.js';
 import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from './route.js';
-import { installerRelier, jugerRelier, noterTetes, pousseesDe, etatDuChemin, refaireChemin, OUVERT, COUPE } from './relier.js';
+import { installerRelier, jugerRelier, noterTetes, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
 
 // (les écrans de contrôle et les outils jugent un Relier par la même fonction que la commande)
 export { jugerRelier };
@@ -584,38 +586,45 @@ function avancerRoute(monde, org, a, relatif) {
 
 /**
  * Pose un Relier de `org` par le passage `chemin` (jugerRelier, cause 0), avec son premier jeton libre : une épingle, un numéro, un jeton
- * jusqu'à la jonction. @returns son numéro, ou -1 sans jeton libre (rien ne change).
+ * jusqu'à [Lever] (164 f). @returns son numéro, ou -1 sans jeton libre (rien ne change).
  */
 export function poserRelier(monde, org, chemin) {
   const j = jetonDans(org, LIBRE);
   if (j < 0) return -1;
-  const E = org.etat, n = ++E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER, t0: monde.tic, x2: 0, y2: 0, chemin };
+  const E = org.etat, n = ++E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER, t0: monde.tic, x2: 0, y2: 0, chemin, tenu: 0 };
   suivreChemin(monde, org, t, r, chemin);
   E.jetons[j].etat = PRIS;
   E.intentions.push(t);
   recalculerAttrait(monde, org);
   return n;
 }
-// le passage `chemin` devient celui de l'épingle t, de rang r : ses deux bouts la placent, et ses compteurs repartent
+// le passage `chemin` devient celui de l'épingle t, de rang r : ses deux bouts la placent, et ses compteurs repartent ; il se pousse
 function suivreChemin(monde, org, t, r, chemin) {
   const L = monde.L, a = chemin[0], b = chemin[chemin.length - 1];
-  t.chemin = chemin; t.x = a % L; t.y = (a - (a % L)) / L; t.x2 = b % L; t.y2 = (b - (b % L)) / L;
+  t.chemin = chemin; t.tenu = 0; t.x = a % L; t.y = (a - (a % L)) / L; t.x2 = b % L; t.y2 = (b - (b % L)) / L;
   org.sansProgres[r] = 0; org.meilleureDist[r] = 0; org.tenuesEpingles[r] = 0; org.meilleuresTenues[r] = pousseesDe(monde, org.id, t);
 }
-// le Relier de rang a, une fois par seconde (158 d) ; rend 0 (rien), 1 (son passage est refait), 2 (il est parti : la boucle est fermée, ou
-// plus aucun passage de RELIER_MAX cellules au plus)
+// le Relier de rang a, une fois par seconde (158 d, 164 f) ; rend 0 (rien), 1 (son passage est refait, ou vient de s'ouvrir), 2 (il est parti : plus
+// aucun passage de RELIER_MAX cellules au plus)
 function avancerRelier(monde, org, a) {
-  const t = org.etat.intentions[a], etat = etatDuChemin(monde, org.id, t);
-  if (etat === OUVERT) return 0;
-  const v = etat === COUPE ? refaireChemin(monde, org, t) : null, c = t.chemin, milieu = c[c.length >> 1];
+  const t = org.etat.intentions[a], etat = etatDuChemin(monde, org, t), tenu = t.tenu;
+  if (etat === OUVERT || (etat === JOINT && tenu === 1)) return 0;
+  const v = etat === COUPE ? refaireChemin(monde, org, t) : null;
+  if (v !== null && v.cause !== 0) {
+    const c = t.chemin;
+    retirerEpingle(org, a);
+    org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
+    publier(monde, 'relierTombe', { org: org.id, epingle: t.n, x: t.x, y: t.y, x2: t.x2, y2: t.y2, milieu: c[c.length >> 1], cellules: v.n, cause: v.cause });
+    return 2;
+  }
+  suivreChemin(monde, org, t, a, v !== null ? v.chemin : t.chemin);
   // (−1 : le relevé de cette seconde compte le passage refait comme un progrès ; son compteur repart à 0)
-  if (v !== null && v.cause === 0) { suivreChemin(monde, org, t, a, v.chemin); org.meilleuresTenues[a] = -1; return 1; }
-  retirerEpingle(org, a);
-  org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
-  const e = { org: org.id, epingle: t.n, x: t.x, y: t.y, x2: t.x2, y2: t.y2, milieu };
-  if (v === null || v.joint) publier(monde, 'relie', { ...e, cellules: c.length - 2 });
-  else publier(monde, 'relierTombe', { ...e, cellules: v.n, cause: v.cause });
-  return 2;
+  if (v !== null && !v.joint) { org.meilleuresTenues[a] = -1; return 1; }
+  // la jonction : le passage est ouvert et l'ordre le tient (deux pousses d'un passage tenu qui se touchent encore par le corps : rien de neuf à dire)
+  t.tenu = 1;
+  const c = t.chemin;
+  if (tenu === 0) publier(monde, 'relie', { org: org.id, epingle: t.n, x: t.x, y: t.y, x2: t.x2, y2: t.y2, milieu: c[c.length >> 1], cellules: c.length - 2, tenu: 1 });
+  return 1;
 }
 
 /** Lève l'épingle de numéro `n` : elle part, son jeton est verrouillé 60 tics. @returns false si elle n'existe pas. */
@@ -878,7 +887,7 @@ export function verifierIntentions(monde) {
         finir(monde, org, a);
         continue;
       }
-      // (158 d du J3 : un Relier se ferme, se refait ou tombe)
+      // (158 d et 164 f du J3 : un Relier s'ouvre et se tient, se refait ou tombe)
       if (t.type === TYPE_RELIER) {
         const r = avancerRelier(monde, org, a);
         retirees += r > 0 ? 1 : 0;
@@ -914,8 +923,8 @@ function user(monde, org, usure) {
   const liste = org.etat.intentions, E = travailEpingles(monde, org.id);
   for (let r = 0; r < liste.length; r++) {
     const t = liste[r];
-    // (158 d du J3 : le progrès d'un Relier, ses cellules poussées)
-    if (t.type === TYPE_RELIER) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10);
+    // (158 d du J3 : le progrès d'un Relier, ses cellules poussées ; 164 f : tenu, il ne s'use plus)
+    if (t.type === TYPE_RELIER) { if (t.tenu === 0) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10); }
     else if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseDe(E, t, monde.L), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10);
   }
   for (let r = 0; r < liste.length;) {

@@ -42,7 +42,7 @@ import {
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
-  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR,
 } from './trame-format.js';
@@ -264,8 +264,8 @@ function coderJ2(E, e, T, L) {
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
     // décision 162 (f) : une annonce d'une rivale refusée à son échéance ; a2 la cellule annoncée
     case 'annonceTombee': ranger(E, T, e.org | 0, (e.y | 0) * L + (e.x | 0), e.genre | 0); break;
-    // décision 158 (d), tâche S1-2a2 : la boucle d'un Relier du joueur fermée, et son passage perdu ; a3 une cellule du passage
-    case 'relie': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, 1, e.milieu | 0); break;
+    // décision 158 (d), tâche S1-2a2 : le passage d'un Relier du joueur ouvert (a2 : tenu, 164 f), ou perdu ; a3 une cellule du passage
+    case 'relie': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, e.tenu | 0, e.milieu | 0); break;
     case 'relierTombe': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, e.cause | 0, e.milieu | 0); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
@@ -613,7 +613,7 @@ function ecrireOrdres(monde, org, t, tic) {
     t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : 0; t[b + OR_SERVIE] = relatif ? servie : -1;
     t[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];
     t[b + OR_SEUIL] = g !== 0 ? seuilTenue(monde, g) : appel ? 1 : 0;
-    t[b + OR_RESTE] = usure > 0 && appel ? usure - org.sansProgres[r] : -1;
+    t[b + OR_RESTE] = usure > 0 && appel && !(type === TYPE_RELIER && e.tenu === 1) ? usure - org.sansProgres[r] : -1;
     // (tâche S1-2a1, § 2.8 : le rang du jalon courant, le nombre de jalons et leurs cellules ; l'origine, à l'état, ne s'écrit pas)
     if (type === TYPE_ROUTE) {
       t[b + OR_JALON] = e.jalon; t[b + OR_NB_JALONS] = nbJalons(e);
@@ -629,11 +629,11 @@ function ecrireOrdres(monde, org, t, tic) {
 }
 
 // (décision 158 d, tâche S1-2a2) le passage d'un Relier, à la ligne b du champ 50 : ses cellules poussées et son nombre, ses deux
-// bouts, et ses pas depuis le premier, PAS_PAR_ENTIER par entier (trame-format.js, PAS_X)
+// bouts, ses pas depuis le premier, PAS_PAR_ENTIER par entier (trame-format.js, PAS_X), et s'il est ouvert et tenu (164 f)
 function ecrirePassage(monde, org, e, t, b) {
   const c = e.chemin, n = c.length - 2, L = monde.L;
   t[b + OR_JALON] = pousseesDe(monde, org.id, e); t[b + OR_NB_JALONS] = n; t[b + OR_SEUIL] = n; t[b + OR_TENUES] = 0;
-  t[b + OR_X1] = e.x; t[b + OR_X1 + 1] = e.y; t[b + OR_X1 + 2] = e.x2; t[b + OR_X1 + 3] = e.y2;
+  t[b + OR_X1] = e.x; t[b + OR_X1 + 1] = e.y; t[b + OR_X1 + 2] = e.x2; t[b + OR_X1 + 3] = e.y2; t[b + OR_TENU] = e.tenu;
   for (let k = 4; k < 7; k++) t[b + OR_X1 + k] = 0;
   for (let k = 0; k <= n; k++) {
     const x = c[k] % L, u = c[k + 1] % L, dx = u - x, dy = (c[k + 1] - u - c[k] + x) / L;

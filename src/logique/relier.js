@@ -1,7 +1,8 @@
 // PLASMODE v2 — Relier deux bras (sprint S1 ; décision 158 d du cahier du J3 ; lot S1-2, tâche S1-2a2) : une épingle de type 7
-// (intention.js, TYPE_RELIER), { n, x, y, type, t0, x2, y2, chemin } : `chemin`, les cellules du passage entre deux cellules du corps, les
-// deux bouts compris, (x, y) et (x2, y2). La première cellule libre depuis chaque bout attire (les têtes) ; elle seule. Un jeton jusqu'à la
-// jonction. Ce module dit la géométrie, sans rien changer à l'état :
+// (intention.js, TYPE_RELIER), { n, x, y, type, t0, x2, y2, chemin, tenu } : `chemin`, les cellules du passage entre deux cellules du corps,
+// les deux bouts compris, (x, y) et (x2, y2). La première cellule libre depuis chaque bout attire (les têtes) ; elle seule. Un jeton, jusqu'à
+// [Lever] (décision 164 f ; avant, jusqu'à la jonction) : `tenu` vaut 0 tant que le passage se pousse, 1 dès la jonction. Tenu, il ne s'use plus,
+// ses cellules descendent moins vite (tenir.js), et une cellule qui meurt attire de nouveau. Ce module dit la géométrie, sans rien changer à l'état :
 // - le passage : le plus court chemin libre (chanfrein 5-7 en pas nominaux ; ni mur, ni cellule d'un organisme ; un pas en diagonale est
 //   fermé par un coin de mur ou d'un autre organisme, comme les pas du corps ; à chaque pas, la voisine d'indice le plus petit). Sans le
 //   bruit de longueur de la maille : c'est ainsi le chemin même que l'écran montre avant le geste (src/interface/relier.js) ;
@@ -9,14 +10,14 @@
 //   son bord et une cellule de plus. Le corps occupe les cellules, et un clic n'a pas à tomber sur la seule qui touche le vide. À longueur
 //   égale, le passage part de la cellule la plus proche de celle qui est choisie ;
 // - les refus (CAUSES_RELIER, trame-format.js), dans cet ordre : `bras`, pas deux cellules du corps, ou deux bouts qui se touchent ;
-//   `detache`, deux parts détachées du cœur : rien n'y pousse ; `mur`, aucun passage ; `pres`, le détour par le corps ne vaut pas
-//   DETOUR_MIN fois le passage ; `loin`, plus de RELIER_MAX cellules libres.
+//   `detache`, deux parts détachées du cœur : rien n'y pousse ; `mur`, aucun passage ; `pres`, le chemin par le corps ne dépasse pas
+//   DETOUR_MIN fois le passage (164 f : il n'est pas plus long que lui ; 2 fois avant) ; `loin`, plus de RELIER_MAX cellules libres.
 import { PAS, DIAGONALE, LOIN } from './distances.js';
 import { CAUSES_RELIER } from './trame-format.js';
 import { ORGANISMES_MAX } from './monde.js';
 
 /** Le plus long passage, en cellules libres (158 d, mesuré : docs/v2/s1/lot-s1-2a2.md) ; le détour, en part du passage ; le rayon d'un bout. */
-export const RELIER_MAX = 20, DETOUR_MIN = 2, RAYON_BOUT = 3;
+export const RELIER_MAX = 20, DETOUR_MIN = 1, RAYON_BOUT = 3;
 
 /** Les tableaux de travail (jamais l'état). */
 export function installerRelier(monde) {
@@ -93,13 +94,24 @@ function meilleur(monde, de, k, n) {
   return m;
 }
 
+// le plus court chemin de la cellule i à celle d'où partent les distances `de`, par les cellules où `passe` n'est pas nul (à égalité, le plus petit indice)
+function descendre(monde, id, passe, de, i) {
+  const voisin = monde.voisin, chemin = [i];
+  while (de[i] > 0) {
+    let s = -1;
+    for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (passe[j] !== 0 && de[j] + (d < 4 ? PAS : DIAGONALE) === de[i] && (s < 0 || j < s) && pasOuvert(monde, id, i, j)) s = j; }
+    chemin.push(s); i = s;
+  }
+  return chemin;
+}
+
 /**
  * Le passage entre les bouts des cellules a et b du corps de `org` : { cause, n, chemin } ; `cause` 0, ou `bras` (les bouts se touchent),
- * `mur` (aucun passage), `pres` (seulement avec `detour` > 0 : le corps relie déjà ses deux bouts en moins de `detour` fois le passage),
+ * `mur` (aucun passage), `pres` (seulement avec `detour` > 0 : le corps relie déjà ses deux bouts en `detour` fois le passage au plus),
  * `loin` ; n, ses cellules libres ; chemin, les bouts compris (null sans passage).
  */
 function tracer(monde, org, a, b, detour) {
-  const T = monde.travail, id = org.id, { mur, proprio, voisin, N } = monde, C = CAUSES_RELIER;
+  const T = monde.travail, id = org.id, { mur, proprio, N } = monde, C = CAUSES_RELIER;
   const B = boutDe(monde, org, b, 1), A = boutDe(monde, org, a, 0);
   if (T.distances.de[b] <= A.rayon + B.rayon) return { cause: C.bras, n: 0, chemin: null };
   const passe = T.passeRelier;
@@ -110,15 +122,9 @@ function tracer(monde, org, a, b, detour) {
   const depart = meilleur(monde, champ(monde, id, passe, T.boutsRelier[1], B.n), 0, A.n);
   if (depart < 0) return { cause: C.mur, n: 0, chemin: null };
   T.cibles[0] = depart;
-  const de = champ(monde, id, passe, T.cibles, 1), fin = meilleur(monde, de, 1, B.n), chemin = [fin], long = de[fin];
-  for (let i = fin; de[i] > 0;) {
-    let s = -1;
-    for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (passe[j] !== 0 && de[j] + (d < 4 ? PAS : DIAGONALE) === de[i] && (s < 0 || j < s) && pasOuvert(monde, id, i, j)) s = j; }
-    chemin.push(s); i = s;
-  }
-  chemin.reverse();
+  const de = champ(monde, id, passe, T.cibles, 1), fin = meilleur(monde, de, 1, B.n), long = de[fin], chemin = descendre(monde, id, passe, de, fin).reverse();
   const n = chemin.length - 2;
-  if (detour > 0) { T.cibles[0] = depart; if (champ(monde, id, passerCorps(monde, org), T.cibles, 1)[fin] < detour * long) return { cause: C.pres, n, chemin }; }
+  if (detour > 0) { T.cibles[0] = depart; if (champ(monde, id, passerCorps(monde, org), T.cibles, 1)[fin] <= detour * long) return { cause: C.pres, n, chemin }; }
   return { cause: n > T.reglesRelier.max ? C.loin : 0, n, chemin };
 }
 
@@ -151,21 +157,27 @@ export function pousseesDe(monde, id, t) {
 }
 /** Les états d'un chemin : il se pousse ; la jonction est faite ; il est à refaire. */
 export const OUVERT = 0, JOINT = 1, COUPE = 2;
-/** L'état du chemin de l'épingle t : à refaire si l'un de ses bouts est mort, si un autre tient l'une de ses cellules ou ferme un de ses pas. */
-export function etatDuChemin(monde, id, t) {
-  const c = t.chemin, n = c.length, proprio = monde.proprio;
+/**
+ * L'état du chemin de l'épingle t de `org` : à refaire si un autre tient l'une de ses cellules ou ferme un de ses pas, ou si l'un de ses bouts est
+ * mort. Tenu (164 f), un bout mort est une cellule à repousser comme les autres, tant que son bras est là (presDe).
+ */
+export function etatDuChemin(monde, org, t) {
+  const c = t.chemin, n = c.length, proprio = monde.proprio, id = org.id;
   let siennes = 0;
   for (let k = 0; k < n; k++) {
     const p = proprio[c[k]];
     if ((p !== 0 && p !== id) || (k > 0 && !pasOuvert(monde, id, c[k - 1], c[k]))) return COUPE;
     siennes += p === id ? 1 : 0;
   }
-  return proprio[c[0]] !== id || proprio[c[n - 1]] !== id ? COUPE : siennes === n ? JOINT : OUVERT;
+  if (siennes === n) return JOINT;
+  for (let k = 0; k < n; k += n - 1) if (proprio[c[k]] !== id && (t.tenu === 0 || presDe(monde, org, c[k], c) < 0)) return COUPE;
+  return OUVERT;
 }
 /**
  * Refait le passage de l'épingle t de `org`, depuis ce qui est déjà poussé de chaque côté : { cause, n, chemin, joint }. Un bout mort se
  * reprend à la cellule du corps la plus proche de lui, à RAYON_BOUT au plus à vol d'oiseau, hors du chemin ; sans elle, `bras`. Deux pousses qui
- * se touchent déjà par le corps : `joint` (deux bouts vivants), la boucle est fermée. Ni détour, ni refus de près : l'ordre est donné.
+ * se touchent déjà par le corps : `joint` (deux bouts vivants), le passage est ouvert, et c'est ce chemin du corps (164 f), à RELIER_MAX cellules
+ * au plus lui aussi. Ni détour, ni refus de près : l'ordre est donné.
  */
 export function refaireChemin(monde, org, t) {
   const c = t.chemin, n = c.length, proprio = monde.proprio, id = org.id;
@@ -175,7 +187,17 @@ export function refaireChemin(monde, org, t) {
   const A = proprio[c[0]] === id ? c[a] : presDe(monde, org, c[0], c), B = proprio[c[n - 1]] === id ? c[b] : presDe(monde, org, c[n - 1], c);
   if (A < 0 || B < 0) return { cause: CAUSES_RELIER.bras, n: 0, chemin: null, joint: false };
   const v = tracer(monde, org, A, B, 0);
-  return { ...v, joint: v.cause === CAUSES_RELIER.bras && proprio[c[0]] === id && proprio[c[n - 1]] === id };
+  if (v.cause !== CAUSES_RELIER.bras || proprio[c[0]] !== id || proprio[c[n - 1]] !== id) return { ...v, joint: false };
+  const chemin = parLeCorps(monde, org, c, a, b), long = chemin.length - 2;
+  return { cause: long > monde.travail.reglesRelier.max ? CAUSES_RELIER.loin : 0, n: long, chemin, joint: true };
+}
+// le chemin `c` dont les cellules de a à b sont remplacées par le plus court chemin du corps entre elles, sans repasser deux fois par une cellule
+function parLeCorps(monde, org, c, a, b) {
+  const T = monde.travail, passe = passerCorps(monde, org), chemin = [];
+  T.cibles[0] = c[b];
+  const milieu = descendre(monde, org.id, passe, champ(monde, org.id, passe, T.cibles, 1), c[a]);
+  for (const i of [...c.slice(0, a), ...milieu, ...c.slice(b + 1)]) { const k = chemin.indexOf(i); if (k >= 0) chemin.length = k; chemin.push(i); }
+  return chemin;
 }
 // la cellule de `org` la plus proche de c à vol d'oiseau, à RAYON_BOUT au plus, hors de `chemin` (à égalité, le plus petit indice) ; −1 : aucune
 function presDe(monde, org, c, chemin) {

@@ -225,7 +225,7 @@ function appelerRoute(monde, c, org) {
 
 /**
  * `{ type: 'appeler', org, ordre: 'relier', x, y, x2, y2 }` : Relier deux bras (décision 158 d du J3 ; relier.js, intention.js), deux
- * cellules du corps : une épingle de type 7, un jeton jusqu'à la jonction. Refus, avec leur cause (CAUSES_RELIER) dans `cause` et les
+ * cellules du corps : une épingle de type 7, un jeton jusqu'à [Lever] (164 f : la jonction faite, il tient le passage). Refus, avec leur cause (CAUSES_RELIER) dans `cause` et les
  * cellules du passage dans `cellules` (0 sans passage) : 'ordre invalide' (34) avec un typeAppel (cause 0), pour deux cellules qui ne sont pas
  * deux bras du corps, deux parts détachées, aucun passage, ou deux bras déjà reliés de près ; 'passage trop long' (33) ; puis 'aucun jeton'.
  */
