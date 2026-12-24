@@ -526,14 +526,14 @@ export function celluleSouche(vue, souche) {
 }
 // la cellule montrée de `org` la plus proche du centre de ses cellules montrées (`vives` : sans les lambeaux éteints), ou −1
 function milieuDe(vue, org, vives) {
-  const Q = vue.proprio, C = vue.cellules, W = vue.W, N = vue.N;
+  const Q = vue.proprio, C = vives ? vue.cellules : undefined, W = vue.W, N = vue.N;
   let n = 0, sx = 0, sy = 0;
-  for (let i = 0; i < N; i++) if (Q[i] === org && !(vives && C[CE_LARGEUR * i + CE_SAT] < 0)) { const x = i % W; n++; sx += x; sy += (i - x) / W; }
+  for (let i = 0; i < N; i++) if (Q[i] === org && !(C !== undefined && C[CE_LARGEUR * i + CE_SAT] < 0)) { const x = i % W; n++; sx += x; sy += (i - x) / W; }
   if (n === 0) return -1;
   const mx = sx / n, my = sy / n;
   let meilleure = -1, d2 = Infinity;
   for (let i = 0; i < N; i++) {
-    if (Q[i] !== org || (vives && C[CE_LARGEUR * i + CE_SAT] < 0)) continue;
+    if (Q[i] !== org || (C !== undefined && C[CE_LARGEUR * i + CE_SAT] < 0)) continue;
     const x = i % W, dx = x - mx, dy = (i - x) / W - my, d = dx * dx + dy * dy;
     if (d < d2) { d2 = d; meilleure = i; }
   }
