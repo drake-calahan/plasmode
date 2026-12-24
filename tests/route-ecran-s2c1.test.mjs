@@ -114,6 +114,24 @@ test('158 (c) : la feuille d\'une Route dit son jalon — « Route : jalon 2 sur
   assert.equal(sorties[0].jalons[0], sorties[1].jalons[0], 'les objets sont repris');
 });
 
+test('161 (i) : la bulle de visée ne couvre pas l\'étiquette de l\'objectif — elle passe de l\'autre côté du point visé ; ailleurs, elle reste au-dessus', () => {
+  // vu sur la vraie page (Le détour, 1400 × 966 et 823 × 707) : « Jalon 4 · 23 cellules » écrite sur « Objectif · flocon riche »
+  const coupent = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+  for (const u1 of [true, false]) for (const [l, h] of TAILLES) {
+    const e = echelleEcran(l, h), b = banc({ largeur: l, hauteur: h, monde: { objectif: { gisement: 0 }, gisements: [{ numero: 0, x: 76, y: 24, reste: 300, resteInitial: 300 }] } });
+    b.ordre('route'); b.clic([84, 52]);
+    let dessous = 0, dessus = 0;
+    for (let y = 18; y <= 60; y++) for (const x of [70, 76, 80]) {
+      b.survol([x, y]);
+      const S = scene(b.vue, b.etat(), b.camera, { u1, echelle: e }), B = S.ordres.bulle, E = S.objectif.etiquette, p = b.ecran([x, y]);
+      if (B === null || b.etat().visee.envoi) continue;
+      assert.ok(E.cachee || !coupent(B, E), `${l} × ${h}, u1 ${u1}, point ${x},${y} : ${JSON.stringify([B, E])}`);
+      if (B.y > p.y) dessous++; else { dessus++; assert.ok(Math.abs(p.y - 52 * e - B.y) <= 1, 'à sa place d\'avant'); }
+    }
+    assert.ok(dessous > 0, `${l} × ${h}, u1 ${u1} : elle cède la place`); assert.ok(dessus > dessous, `${dessus} au-dessus, ${dessous} au-dessous`);
+  }
+});
+
 test('S1-09, 158 : les textes d\'ordre passent au relevé du lexique, sans espace avant une ponctuation double qui se coupe', () => {
   const T = tousLesTextesDOrdre();
   assert.ok(T.length >= 20, `${T.length} textes`);
