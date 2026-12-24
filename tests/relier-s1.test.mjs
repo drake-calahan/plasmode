@@ -534,6 +534,18 @@ test('158 d, contre-épreuve m3 (X11, X12) : le passage coupé, les deux pousses
   assert.deepEqual(p.seconde(), [['relierTombe', 1]]); assert.equal(M.evenements.at(-1).cause, BRAS);
 });
 
+test('158 d et 164 f (X11, X12) : le passage fermé par le corps ne repasse jamais par une cellule — le corps remonte d\'une cellule la pousse du haut avant de rejoindre celle du bas', async () => {
+  // deux bras décalés : le passage descend droit, puis en diagonale ; une autre, en (37, 27), ferme son premier pas en diagonale
+  const s = await scene({ cellules: [[20, 28], ...rect(20, 20, 20, 27), ...rect(20, 29, 20, 45), ...rect(21, 20, 36, 20), ...rect(21, 45, 60, 45), ...rect(60, 35, 60, 44), ...rect(44, 35, 59, 35)] }), m = s.monde;
+  const bas = [[38, 29], [39, 30], [40, 31], [41, 32], [42, 33], [43, 34], [44, 35]], lien = [[37, 26], [38, 26], [38, 27], [38, 28]];
+  assert.deepEqual(commander(m, relier(36, 20, 44, 35)), []); const [t] = s.org.etat.intentions;
+  assert.deepEqual(t.chemin.map(s.xy), [...rect(36, 20, 36, 27), [37, 28], ...bas]);
+  poser(m, creerCorps(m, { nom: 'azur' }), [[37, 27]]); poser(m, s.org, [...rect(36, 21, 36, 27), [37, 28], ...bas.slice(0, -1), ...lien]);
+  assert.deepEqual(s.seconde(), [['relie', 1]]);
+  // de (36, 27), le corps repasse par (36, 26) : le passage tenu s'y coupe, sans la pointe morte (36, 27)
+  assert.deepEqual(t.chemin.map(s.xy), [...rect(36, 20, 36, 26), ...lien, [37, 28], ...bas]); assert.equal(m.evenements.at(-1).cellules, t.chemin.length - 2);
+});
+
 test('158 d, contre-épreuve m3 (X13) : un bout mort se reprend sur le bras, jamais sur sa propre pousse, isolée', async () => {
   const s = await scene(), m = s.monde, org = s.org; commander(m, relier(40, 20, 40, 35));
   poser(m, org, [[40, 21], [40, 22]]); oter(m, org, [[40, 20], [39, 20]]); assert.deepEqual(s.seconde(), []);
