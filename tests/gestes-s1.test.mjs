@@ -238,7 +238,7 @@ test('S1 § 3.2 et § 2.15, S1-02, 153 (d) : chaque refus du joueur est écrit �
   p.refus(COMMANDES.pousser, RAISONS.tresorVide, 3);
   assert.equal(p.ligne(), 'Trésor trop bas : il faut 5 S dans ce cœur pour pousser.');
   const m = banc(); m.glisser([64, 52], [76, 60]); m.ctl.bouton('confirmer'); m.refus(COMMANDES.mordre, RAISONS.aucunJeton);
-  assert.equal(m.ligne(), 'Aucun Appel libre : lève une épingle d\'abord.');
+  assert.equal(m.ligne(), 'Aucun Appel libre : lève une épingle, son jeton revient en 1 pouls.');
   const s = banc({ monde: { j2: codeAzur(CORPS.length, AZUR.length, { merci: true }) } });
   s.clic([78, 60]); s.ctl.bouton('traiter'); s.ctl.bouton('devorer'); s.ctl.bouton('confirmer'); s.refus(COMMANDES.traiter, RAISONS.pasAMerci);
   assert.match(s.ligne(), /merci/); assert.match(s.ligne(), /cœur/, 'le remède : assiéger son cœur');
