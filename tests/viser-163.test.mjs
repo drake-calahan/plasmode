@@ -79,6 +79,21 @@ test('163 (a) : poser un Appel à côté d\'Azur reste possible : un flocon libr
   }
 });
 
+test('163 (a) : au bord d\'un flocon qu\'Azur borde, la cellule sous le doigt est celle qu\'on voit : dessinée à elle, c\'est elle ; dessinée libre, c\'est le flocon', () => {
+  const o = SCENES[0][1], G = o.gisements[0];
+  for (const [genre, echelle, graine] of VUES) {
+    const vue = monde(o), b = doigt(vue, { graine, genre, camera: { cx: 80, cy: 52, echelle, palier: 1 } }), de = b.ecran(55, 52), c = b.ecran(G.x, G.y); let elle = 0, flocon = 0;   // c : le centre du cercle dessiné
+    for (let y = 46; y <= 54; y += 0.31) for (let x = 85; x <= 93; x += 0.31) {
+      const p = b.ecran(x, y), az = b.proche(p, 2), nu = b.proche(p, 0), g = b.glisser(de, p), t = b.toucher(p), w = b.vise(p), sous = vue.proprio[Math.floor(w.y) * vue.W + Math.floor(w.x)];
+      const ou = `${genre} × ${echelle}, graine ${graine}, (${x.toFixed(2)}, ${y.toFixed(2)}) : Azur à ${az.d.toFixed(2)}, libre (${nu.x}, ${nu.y}) à ${nu.d.toFixed(2)} ; ruban ${g.ruban}, glisser ${effet(g)}, toucher ${effet(t)}`;
+      if (Math.abs(az.d - nu.d) < 0.02) continue;
+      if (az.d < nu.d) { elle++; assert.deepEqual([g.ruban, effet(g), effet(t)], ['morsure', 'morsure', 'azur'], ou); }
+      else if (sous === 0 && Math.hypot(p[0] - c[0], p[1] - c[1]) <= G.rayon * echelle) { flocon++; assert.deepEqual([g.ruban, effet(g), effet(t)], ['appel', 'appel', 'appel'], ou); }
+    }
+    assert.ok(elle > 40 && flocon > 100, `${genre} × ${echelle} : ${elle} à elle, ${flocon} au flocon`);
+  }
+});
+
 test('163 (a) : une épingle, ton cœur et une cellule à toi plus proche passent avant elle ; sans la Morsure ouverte, le glisser reste un Appel ; aucune rivale, rien ne change', () => {
   const voir = (o, [x, y], extra = {}) => { const b = doigt(monde(o), extra), p = b.ecran(x, y); return { g: b.glisser(b.ecran(55, 52), p), t: b.toucher(p) }; };
   let r = voir({ epingles: [{ numero: 3, x: 76, y: 38, t0: 100 }] }, [76, 38]);

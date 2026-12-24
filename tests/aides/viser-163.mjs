@@ -101,11 +101,11 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
     glisserLame: (de, a) => jouer([de, a], ctl => { if (!ctl.bouton('lame')) throw new Error('la Lame ne s\'arme pas'); }).lances,
     ecran: (x, y) => { const q = versEcran(camera, x + 0.5, y + 0.5); return [q.x, q.y]; },
     vise: ([x, y]) => pointVise(camera, x, y),
-    /** la cellule de l'organisme `org` (ou 'libre' : hors d'elles) dessinée la plus près du point, et sa distance en cellules affichées */
+    /** la cellule du joueur (`org` 1), libre (0) ou d'une rivale (2) dessinée la plus près du point, et sa distance en cellules affichées */
     proche([x, y], org) {
       const w = pointVise(camera, x, y); let d = Infinity, i = -1;
       for (let k = 0; k < vue.N; k++) {
-        const p = vue.proprio[k]; if (org === 1 ? p !== 1 : !(p >= 2 && p <= 4)) continue;
+        const p = vue.proprio[k]; if (org < 2 ? p !== org : !(p >= 2 && p <= 4)) continue;
         const cx = k % vue.W, cy = (k - cx) / vue.W, q = w.versAffiche === null ? [cx + 0.5, cy + 0.5] : w.versAffiche(cx + 0.5, cy + 0.5), e = Math.hypot(w.ax - q[0], w.ay - q[1]);
         if (e < d) { d = e; i = k; }
       }
