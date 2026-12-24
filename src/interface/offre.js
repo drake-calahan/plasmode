@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (le couloir d'une Morsure, deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  BP_SEUL, OR_DABORD, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  BP_SEUL, OR_DABORD, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
@@ -25,10 +25,8 @@ function ligneDe(vue, numero) {
 }
 
 // l'épingle de la ligne b attire-t-elle des veines ? (intention.js, `attire`) Ni une Morsure, ni un soin, ni celle qui tient le corps
-function attire(vue, b) {
-  const type = vue.epingles[b + EP_TYPE];
-  return type !== TYPE_MORSURE && type !== TYPES_EPINGLE.soin && !(type === TYPES_EPINGLE.tenir && !tenirAttire(vue, vue.epingles[b + EP_X], vue.epingles[b + EP_Y]));
-}
+const attire = (vue, b) => attireA(vue, vue.epingles[b + EP_TYPE], vue.epingles[b + EP_X], vue.epingles[b + EP_Y]);
+function attireA(vue, type, x, y) { return type !== TYPE_MORSURE && type !== TYPES_EPINGLE.soin && !(type === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)); }
 
 /** [Poussée] vers l'épingle `numero`, au seuil de trésor `seuil` du lieu : JAMAIS sur une Morsure ou une épingle qui tient le corps. */
 export function refusPoussee(vue, numero, seuil = 5) {
@@ -54,13 +52,25 @@ export function pousseePossible(vue, seuil = 5) {
 /**
  * [D'abord] sur l'épingle `numero` : JAMAIS sur celle qui n'attire rien (intention.js, prioriserEpingle) ; (décision 163 e) refusé
  * quand elle est la seule à attirer : tout le corps y va déjà. Forme d'avant : offert, un ordre sans effet et sans un mot.
+ * `autres` : les Appels en route (appelsEnRoute), que la trame ne montre pas encore (160 a, 161). Lu par le bouton de la feuille (hud.js),
+ * par F et les deux touchers (controle.js) et par la case de la barre (ordres.js) : tous disent la même chose (164 h).
  */
-export function refusDabord(vue, numero) {
+export function refusDabord(vue, numero, autres = 0) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
   let n = 0;
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && attire(vue, r * EP_LARGEUR)) n++;
-  return n > 1 ? 0 : REFUS_ECRAN.seul;
+  return n + autres > 1 ? 0 : REFUS_ECRAN.seul;
+}
+/**
+ * Les Appels en route que la trame ne montre pas en épingle : ceux qu'un jeton sous verrou attend (champ 10), et, dans `attendus`
+ * (controle.js), ceux qui viennent d'être donnés, sauf celui qui prend la place d'une épingle, que la trame compte encore.
+ */
+export function appelsEnRoute(vue, attendus) {
+  let n = 0;
+  for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR; if (vue.jetons[b + JE_X] >= 0 && attireA(vue, vue.jetons[b + JE_TYPE], vue.jetons[b + JE_X], vue.jetons[b + JE_Y])) n++; }
+  if (Array.isArray(attendus)) for (let k = 0; k < attendus.length; k++) { const a = attendus[k]; if (a.genre === 'appel' && a.remplace === undefined && !(a.tenir === true && !tenirAttire(vue, a.x, a.y))) n++; }
+  return n;
 }
 
 /** (Poussée, poussee.js, POUSSEE.quantite) Ce qu'elle prend au plus. Une carte de l'acte II le porte à 60 : la trame ne le dit pas. */

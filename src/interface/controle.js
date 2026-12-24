@@ -79,7 +79,7 @@ import { rivaleVisee, sansRivale, floconCouvert, appelDuSol, refusCouvert } from
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, casesBarre, caseDe, cibleTenir, epingleDuFlocon, prendJeton } from './ordres.js';
 import { apercuRoute, JALONS_MIN } from './route.js';
-import { JAMAIS, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
+import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
 import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
@@ -341,10 +341,12 @@ export function creerControle({
   }
   // (décision 155 d) le refus que la commande aurait, dit tout de suite, sans rien soumettre ni lancer
   function refuserIci(commande, raison) { refus = { commande, raison, tic: vue.tic }; message = null; version++; return false; }
+  // (163 e ; 160 a, contre-s1-2c1.md m1) les Appels que la trame ne montre pas encore en épingle : avec eux, un Appel posé n'est plus seul
+  const autresAppels = () => appelsEnRoute(vue, attendus) + appelsDus.length;
   function mettreDabord(numero) {
     if (!dabordOuvert) return false;
     if (numero === 0) { dire('sansEpingle'); return false; }
-    const non = refusDabord(vue, numero);   // (163 e) un seul Appel : l'ordre ne changerait rien, l'écran le dit
+    const non = refusDabord(vue, numero, autresAppels());   // (163 e) un seul Appel : l'ordre ne changerait rien, l'écran le dit
     if (non !== 0) return refuserIci(COMMANDES.prioriser, non === JAMAIS ? RAISONS.epingleInconnue : non);
     prioriser(numero);
     if (feuille !== null && feuille.genre === 'epingle') feuille = null;
@@ -456,7 +458,7 @@ export function creerControle({
   // (153 e) Le mot « Azur » de la toile, ou l'intérieur de son anneau, sous le point (sx, sy)
   function surAzur(sx, sy, anneau) {
     const a = azurToile;
-    if (a === null) return false;
+    if (a === null || genre === 'croix') return false;   // (161 e) la croix vise la cellule où elle est dessinée, pas un mot posé dessus
     const E = a.etiquette, jeu = 4;
     if (!E.cachee && Math.abs(sx - E.x) <= E.l / 2 + jeu && Math.abs(sy - E.y) <= E.h / 2 + jeu) return true;
     return anneau && Math.hypot(sx - a.x, sy - a.y) <= a.r;
@@ -471,7 +473,7 @@ export function creerControle({
     const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats);
     return r === null ? null : { type: 'mordre', cible: r.org, x: r.x, y: r.y };
   }
-  // (décision 163 a) la rivale que vise le point (sx, sy), `w` au monde : lue par le glisser, son ruban et le toucher (visee.js)
+  // (décision 163 a) la rivale que vise le point (sx, sy), `w` au monde : lue par le glisser, son ruban, le toucher, et (161 b) l'ordre armé et sa bulle, viserOrdre (visee.js)
   function rivaleSous(sx, sy, w, candidats) {
     const a = azurToile, anneau = a !== null && !a.repere && Math.hypot(sx - a.x, sy - a.y) <= a.r;
     return j2 ? rivaleVisee(vue, w, camera.echelle, aimant(), candidats, anneau) : null;
@@ -483,7 +485,7 @@ export function creerControle({
   // (décision 163 c) l'étiquette de la carte sous le doigt et ce qu'elle nomme : `{ e, c }` (c : le candidat de sa feuille, ou null), ou
   // null. Une épingle ou un cœur sous le doigt même est dessiné par-dessus : il répond, et le mot se tait.
   function nommee(sx, sy, w) {
-    const e = etiquetteSous(sceneToile, motsToile, sx, sy);
+    const e = genre === 'croix' ? null : etiquetteSous(sceneToile, motsToile, sx, sy);   // (161 e) la croix, elle, vise sa cellule
     if (e === null || carteDessous(vue, e, w)) return null;
     const la = choisir(vue, w, camera.echelle, 0).candidats[0];
     return la !== undefined && (la.genre === 'epingle' || la.genre === 'epingleRivale' || la.genre === 'coeur') ? null : { e, c: sujetDe(vue, e, camera) };
@@ -805,11 +807,13 @@ export function creerControle({
     if (n === 0 && barre) ordonner('dabord'); else if (!fantome) mettreDabord(n);
   }
 
-  // Ce que l'ordre `nom` ferait au point de l'écran : la réponse de sa ligne (ordres.js, `viser`), pour le toucher comme pour l'aperçu
+  // Ce que l'ordre `nom` ferait au point de l'écran : la réponse de sa ligne (ordres.js, `viser`), pour le toucher comme pour l'aperçu.
+  // (163 a) `rivale` : celle que vise ce point, la même que pour le toucher et le glisser ; (163 c) le mot d'une épingle est cette épingle
   function viserOrdre(nom, sx, sy, apercu = apercuRoute) {
-    const w = pointVise(camera, sx, sy), echelle = camera.echelle;
-    return caseDe(nom).viser({ vue, w, echelle, aimant: aimant(), jeu: JEU_JALON[genre] ?? JEU_JALON.doigt, candidats: choisir(vue, w, echelle, aimant()).candidats, jalons, apercu,
-      premiere: premiereAnnoncee(), enRoute: (x, y) => appelEnRoute(x, y, w) });
+    const w = pointVise(camera, sx, sy), echelle = camera.echelle, tout = choisir(vue, w, echelle, aimant()), m = nommee(sx, sy, w);
+    const nomme = m !== null && m.c !== null && m.c.genre === 'epingle' ? m.c : null, formes = sansRivale(tout).candidats;
+    return caseDe(nom).viser({ vue, w, echelle, aimant: aimant(), jeu: JEU_JALON[genre] ?? JEU_JALON.doigt, candidats: nomme !== null ? [nomme, ...formes] : formes,
+      rivale: nomme !== null ? null : rivaleSous(sx, sy, w, tout.candidats), jalons, apercu, premiere: premiereAnnoncee(), autres: autresAppels(), enRoute: (x, y) => appelEnRoute(x, y, w) });
   }
   // (161 b) L'ordre armé donné au point de l'écran : il part et vaut une fois ; une cible refusée dit pourquoi et le garde armé ; un jalon
   // s'ajoute à l'esquisse. `garde` : le dernier jalon retouché n'envoie pas (Maj + Entrée).
