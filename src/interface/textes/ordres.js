@@ -36,7 +36,7 @@ export function aideOrdre(etat) {
 export const BULLES = Object.freeze({
   prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', feuille: 'Ouvrir sa feuille',
   tenirBras: 'Tenir ce bras', tenirFlocon: 'Tenir ce flocon', tenirRien: 'Rien à tenir ici',
-  servir: 'Servir d\'abord', prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici',
+  servir: 'Servir d\'abord', plusServir: I('Déjà servie d\'abord : ne plus l\'être'), prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici',
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
 });
 /** La bulle d'un jalon accepté : son rang et la longueur de son étape, murs contournés. */

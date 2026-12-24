@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (le couloir d'une Morsure, deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  BP_SEUL, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  BP_SEUL, OR_DABORD, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
@@ -51,6 +51,12 @@ export function pousseePossible(vue, seuil = 5) {
 
 /** [D'abord] sur l'épingle `numero` : JAMAIS sur celle qui n'attire rien (intention.js, prioriserEpingle). */
 export function refusDabord(vue, numero) { const b = ligneDe(vue, numero); return b < 0 || !attire(vue, b) ? JAMAIS : 0; }
+
+/** L'épingle qui passe « d'abord » (champ 50, OR_DABORD), par son numéro ; 0 sans elle. La commande la lui ôte (docs/v2/s1/SPEC.md § 2.2). */
+export function epinglePremiere(vue) {
+  if (vue.ordres !== undefined) for (let r = 0; r < EP_LIGNES; r++) if (vue.ordres[r * OR_LARGEUR + OR_DABORD] === 1 && vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE) return vue.epingles[r * EP_LARGEUR + EP_NUMERO];
+  return 0;
+}
 
 /** [Tenir] sur l'épingle `numero` : JAMAIS sur une Morsure ou une épingle Tenir ; sinon sa cible doit convenir. */
 export function refusTenir(vue, numero) {

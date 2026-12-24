@@ -22,7 +22,7 @@ const MUTATIONS = [
   ['A3', '[Relier], sans règle d\'écran, se montre', OR, 'const ouverte = c.ecrite && notions.includes(c.notion);', 'const ouverte = notions.includes(c.notion);', table],
   ['A4', '[Tenir] sur un flocon déjà appelé prend un second jeton', OR, 'if (r < 0 && convient && c.typeAppel === \'gisement\') r = epingleDuFlocon(vue, c.x, c.y);', '', table],
   ['A5', '[D\'abord] sur une cible neuve pose un Appel qui ne passe pas d\'abord', OR, '{ commande: appeler(c), dabord: true }', '{ commande: appeler(c) }', table],
-  ['A6', '[Tenir] accepte le sol nu', OR, 'if (convient) { const flocon', 'if (c !== null) { const flocon', table],
+  ['A6', '[Tenir] accepte le sol nu', OR, 'if (convient) {\n', 'if (c !== null) {\n', table],
   // O : un ordre armé
   ['O1', 'une cible refusée désarme l\'ordre', CT, '    if (r.refus !== null) {\n', '    if (r.refus !== null) {\n      if (r.refus.cle !== \'jalon\') arme = null;\n', table],
   ['O2', 'un ordre armé vaut deux fois', CT, 'const { type, ...c } = r.commande;\n    oublierOrdre();', 'const { type, ...c } = r.commande;', table],

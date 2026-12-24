@@ -8,8 +8,11 @@
 //
 // `viser(c)` dit ce que l'ordre ferait au point visé, d'après la trame seule ; le toucher, le glisser, la croix du clavier et l'aperçu du
 // survol lisent la même réponse : l'écran montre avant ce qu'il fera après. c : `{ vue, w (pointVise de camera.js), echelle, aimant (px),
-// jeu (px, autour du dernier jalon), candidats (selection.js), jalons, apercu (apercuRoute, ou sa mémoire) }`. Réponse :
+// jeu (px, autour du dernier jalon), candidats (selection.js), jalons, apercu (apercuRoute, ou sa mémoire), et ce que la trame ne montre pas
+// encore : premiere (le numéro de l'épingle qui passe « d'abord », 0 : aucune), enRoute(x, y) (l'Appel parti vers cette cellule, controle.js,
+// appelEnRoute, ou null) }`. Réponse :
 //   { commande   la commande à soumettre, ou null
+//     enRoute    { x, y, typeAppel, ordre } ou { x, y, dabord } : l'Appel déjà parti reçoit l'ordre, sans commande ni jeton ; ou null
 //     dabord     vrai : l'Appel de `commande` passe d'abord dès que son épingle est posée
 //     jalon      [x, y] à ajouter à l'esquisse, ou null ;  envoi   vrai : la Route part
 //     refus      null, { cle, … } (textes/ressenti.js) ou { commande, raison } (codes de la trame) : l'ordre reste armé
@@ -20,14 +23,15 @@ import {
 } from './lecteur-trame.js';
 import { cibleAppel, celluleCorpsAimantee, floconDessine } from './selection.js';
 import { gisementDe, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
-import { JAMAIS, refusDabord, refusTenir } from './offre.js';
+import { JAMAIS, epinglePremiere, refusDabord, refusTenir } from './offre.js';
 import { apercuRoute, JALONS_MIN, JALONS_MAX } from './route.js';
 import { AIDES, BULLES, bulleJalon, bulleJalonRefuse } from './textes/ordres.js';
 
-const reponse = (x, y, mot, o = null) => ({ commande: null, dabord: false, jalon: null, envoi: false, refus: null, mot, x, y, disque: 0, chemin: null, ...o });
+const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, mot, x, y, disque: 0, chemin: null, ...o });
 const refuse = (x, y, mot, refus, o = null) => reponse(x, y, mot, { refus, ...o });
 const proprioA = (vue, x, y) => (x >= 0 && y >= 0 && x < vue.W && y < vue.H ? vue.proprio[y * vue.W + x] : -1);
 const appeler = c => ({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.typeAppel });
+const personne = () => null;
 const epingleSous = candidats => { for (const c of candidats) if (c.genre === 'epingle') return c; return null; };
 // (157 b) les épingles d'Appel qui servent un flocon : Prendre, le sol et Tenir (ni la Morsure, ni le soin, ni la Route)
 /** Les types d'épingle d'un Appel qui sert un flocon. */
@@ -59,7 +63,7 @@ function viserAppel({ vue, w, echelle, aimant, candidats }) {
   return c === null ? refuse(x, y, null, { cle: p === PROPRIO_MUR ? 'mur' : 'dehors' }) : reponse(c.x, c.y, c.typeAppel === 'gisement' ? BULLES.prendre : BULLES.explorer);
 }
 
-function viserTenir({ vue, w, echelle, aimant, candidats }) {
+function viserTenir({ vue, w, echelle, aimant, candidats, enRoute = personne }) {
   const x = Math.floor(w.x), y = Math.floor(w.y), sous = epingleSous(candidats), raison = sous === null ? JAMAIS : refusTenir(vue, sous.numero);
   const c = cibleTenir(vue, w, echelle, aimant), convient = c !== null && tenirConvient(vue, c.x, c.y);
   // la même épingle devient Tenir (sans jeton de plus) : celle du doigt, ou celle de l'Appel déjà posé sur ce flocon
@@ -67,17 +71,28 @@ function viserTenir({ vue, w, echelle, aimant, candidats }) {
   if (r < 0 && convient && c.typeAppel === 'gisement') r = epingleDuFlocon(vue, c.x, c.y);
   if (r >= 0) {
     const b = r * EP_LARGEUR, E = vue.epingles, ex = E[b + EP_X], ey = E[b + EP_Y];
-    if (E[b + EP_TYPE] === TYPES_EPINGLE.tenir) return refuse(ex, ey, BULLES.tenirRien, { cle: 'dejaTenu' });
+    if (E[b + EP_TYPE] === TYPES_EPINGLE.tenir || enRoute(ex, ey)?.tenir === true) return refuse(ex, ey, BULLES.tenirRien, { cle: 'dejaTenu' });
     return reponse(ex, ey, tenirAttire(vue, ex, ey) ? BULLES.tenirFlocon : BULLES.tenirBras, { commande: { type: 'remplacer', epingle: E[b + EP_NUMERO], x: ex, y: ey, ordre: 'tenir' }, disque: tenirAttire(vue, ex, ey) ? 0 : RAYON_Z });
   }
-  if (convient) { const flocon = tenirAttire(vue, c.x, c.y); return reponse(c.x, c.y, flocon ? BULLES.tenirFlocon : BULLES.tenirBras, { commande: { ...appeler(c), ordre: 'tenir' }, disque: flocon ? 0 : RAYON_Z }); }
+  if (convient) {
+    const flocon = tenirAttire(vue, c.x, c.y), mot = flocon ? BULLES.tenirFlocon : BULLES.tenirBras, disque = flocon ? 0 : RAYON_Z, a = enRoute(c.x, c.y);
+    if (a === null || a.route) return reponse(c.x, c.y, mot, { commande: { ...appeler(c), ordre: 'tenir' }, disque });
+    // (contre-s1-2c1.md, m1) l'Appel déjà parti vers ce flocon devient Tenir : un second prendrait un jeton pour rien
+    return a.tenir ? refuse(a.x, a.y, BULLES.tenirRien, { cle: 'dejaTenu' }) : reponse(a.x, a.y, mot, { enRoute: { x: a.x, y: a.y, typeAppel: c.typeAppel, ordre: 'tenir' }, disque });
+  }
   return refuse(x, y, BULLES.tenirRien, raison > 0 ? { commande: COMMANDES.remplacer, raison } : { cle: 'tenirCible' });
 }
 
-function viserDabord({ vue, w, echelle, aimant, candidats }) {
+function viserDabord({ vue, w, echelle, aimant, candidats, premiere = epinglePremiere(vue), enRoute = personne }) {
   const x = Math.floor(w.x), y = Math.floor(w.y), sous = epingleSous(candidats), p = proprioA(vue, x, y);
-  const prioriser = (numero, ex, ey) => (refusDabord(vue, numero) === 0 ? reponse(ex, ey, BULLES.servir, { commande: { type: 'prioriser', epingle: numero } })
-    : refuse(ex, ey, BULLES.dabordRien, { commande: COMMANDES.prioriser, raison: RAISONS.epingleInconnue }));
+  // (contre-s1-2c1.md, D1) l'épingle, ou l'Appel parti, qui passe déjà d'abord ne le fera plus (docs/v2/s1/SPEC.md § 2.2) : la bulle le dit
+  const mot = deja => (deja ? BULLES.plusServir : BULLES.servir), parti = a => reponse(a.x, a.y, mot(a.dabord), { enRoute: { x: a.x, y: a.y, dabord: !a.dabord } });
+  const prioriser = (numero, ex, ey) => {
+    const a = enRoute(ex, ey);
+    if (a !== null && a.remplace === numero) return parti(a);   // elle devient Tenir : celle qui vient à sa place passera d'abord
+    return refusDabord(vue, numero) === 0 ? reponse(ex, ey, mot(numero === premiere), { commande: { type: 'prioriser', epingle: numero } })
+      : refuse(ex, ey, BULLES.dabordRien, { commande: COMMANDES.prioriser, raison: RAISONS.epingleInconnue });
+  };
   if (sous !== null) return prioriser(sous.numero, sous.x, sous.y);
   if (p < 0 || p === PROPRIO_MUR) return refuse(x, y, BULLES.dabordRien, { cle: p < 0 ? 'dehors' : 'mur' });
   // sur son corps, seul un flocon révélé est une cible, comme au repos (toucherSol de controle.js)
@@ -85,6 +100,8 @@ function viserDabord({ vue, w, echelle, aimant, candidats }) {
   if (c === null || (p > JOUEUR && c.typeAppel !== 'gisement')) return refuse(x, y, BULLES.dabordRien, { cle: 'dabordCible' });
   const r = c.typeAppel === 'gisement' ? epingleDuFlocon(vue, c.x, c.y) : -1, b = r * EP_LARGEUR;
   if (r >= 0) return prioriser(vue.epingles[b + EP_NUMERO], vue.epingles[b + EP_X], vue.epingles[b + EP_Y]);
+  const a = enRoute(c.x, c.y);
+  if (a !== null) return parti(a);
   return reponse(c.x, c.y, c.typeAppel === 'gisement' ? BULLES.prendreDabord : BULLES.explorerDabord, { commande: appeler(c), dabord: true });
 }
 

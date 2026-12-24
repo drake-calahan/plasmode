@@ -51,6 +51,8 @@ export const MESSAGES_GESTE = gele({
   tenirCible: I('Tenir vise ton corps ou un flocon que tu tiens : touche l\'un d\'eux.'),
   dejaTenu: I('Déjà tenu : vise un autre bras ou un autre flocon.'),
   dabordCible: I('D\'abord vise une épingle ou une cible : touche l\'une d\'elles.'),
+  // (contre-s1-2c1.md, D1) « d'abord » donné à l'épingle qui l'a déjà le lui ôte (docs/v2/s1/SPEC.md § 2.2) : l'écran le dit
+  dabordOte: I('Cette épingle ne passe plus d\'abord.'),
   routeRangee: I('Route annulée : rien n\'est parti.'),
   routeCourte: I('Une Route a 2 jalons au moins : touche le sol pour le jalon 2.'),
   routeComplete: I(`Route complète, 4 jalons au plus : touche ${ENVOYER}.`),
@@ -58,8 +60,8 @@ export const MESSAGES_GESTE = gele({
   // (décision 161 e) Entrée sans rien de visé
   croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
-/** (161 g) Ces réponses annoncent un ordre servi, pas un refus : l'écran leur donne la couleur d'un état (154 c). */
-export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie']);
+/** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus : l'écran leur donne la couleur d'un état (154 c). */
+export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte']);
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : MESSAGES_GESTE[message.cle] ?? null);
 
