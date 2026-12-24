@@ -5,7 +5,7 @@ Décision 164, points (f) et (g), du cahier du J3 (§ 0.46). Base : `j3` = 1cba6
 
 **En bref.** Les deux règles sont faites. **Relier (f) tient tous ses critères**, réunis comme la décision le demande ; à Premier contact seul, le passage tient
 6 fois sur 9. **Le cœur affamé (g) tient les siens, sauf un** : pressé par Azur, il se dégage en 6 s dans 75 % des cas, pour 80 % demandés. « Ou
-éloigne-le » ne revient donc pas à la ligne du sort, comme la décision le prévoit. Rien n'a été recalé ; la proposition est au § 7.
+éloigne-le » ne revient donc pas à la ligne du sort, comme la décision le prévoit. Rien n'a été recalé ; une ligne de plus le porterait à 78 sur 78 (§ 7, 1).
 
 ## 1. Fait
 
@@ -82,7 +82,7 @@ Toutes **sous charge**. Relevés : `docs/v2/s1/releves/s2a3-*.jsonl`.
 3 s : 38 sur 45 (84 %) ; plus tard : 20 sur 32 (62 %). L'ordre aide pourtant : sans lui, 45 sur 77 dégagés et 26 cœurs perdus ; avec lui, 58 et 11.
 
 **Un cœur affamé et riche va maintenant plus lentement qu'avant.** La décision dit « au rythme de cette marche », sans exception : avec 40 S au trésor, il se dégage 57 fois sur 77 ; à un pas par
-seconde, payé 2 S, S1-2a2 mesurait 86 sur 86. C'est la seule perte de cette règle ; au directeur (§ 7, 1).
+seconde, payé 2 S, S1-2a2 mesurait 86 sur 86. C'est la seule perte de cette règle ; la proposition du § 7 (1) la supprime.
 
 **Les parties qui changent.** Au dédale, **les dix** : la marche de faim y est ouverte et son Scripté donne des ordres de cœur ; elles finissent de 290 tics plus tôt à 170 plus tard. À
 Premier contact, une seule des dix de J2-38 (graine 10) : même victoire, au même tic, une autre empreinte. **Aucune relivraison** : J3-110 ne rouvre un lieu que si ses données changent, et
@@ -121,7 +121,7 @@ mutations touchées rejouées, toutes prises : `mutations-s2a2` (P4, S1, S2, S6,
 ## 5. La suite complète
 
 - **ebfb37be** (tout le code), run 51671898901 : 3 213 essais, 3 205 réussis, 8 échecs. Six sont la dette nommée ; les deux autres sont les relevés du dédale ci-dessus, refondus depuis.
-- Le run du dernier commit d'essais est lu au commit suivant, qui ne porte que des documents.
+- **970f38d0** (les derniers essais ; après lui, des documents seuls), run 51680526511 : **3 215 essais, 3 209 réussis, 6 échecs : la dette nommée, et rien d'autre**. Aucun intermittent n'a paru.
 
 ## 6. Écarts et choix
 
@@ -133,14 +133,18 @@ mutations touchées rejouées, toutes prises : `mutations-s2a2` (P4, S1, S2, S6,
 5. **Un passage tenu refait à plus de 20 cellules tombe** (cause 3), comme en poussée.
 6. **`relie` se publie de nouveau** quand un passage coupé est rouvert.
 7. **La colonne `OR_TENU` reprend la case du dernier jalon** (−1 avant pour un Relier) : le champ 50 garde sa taille.
-8. **Le masque de descente se pose aussi au Détour et au Dédale**, qui ouvrent Relier sans Tenir. Sans Relier tenu, les parties n'y changent pas (§ 3.2).
+8. **Le masque de descente se pose aussi au Détour et au Dédale**, qui ouvrent Relier sans Tenir. Sans Relier tenu, les parties n'y changent pas : dix du Détour (§ 3.2) et dix du
+   Dédale, jouées sur f6d5ae93, le code de (f) seul, sont identiques aux relevés de S1-2a2. Le Dédale change donc par (g) seul.
 9. **Une Poussée vers un Relier tenu et plein reste acceptée** : ses cellules n'attirent plus rien, elle ne sert à rien. L'écran peut la griser (§ 8).
 
 ## 7. Au directeur
 
-1. **Un cœur pressé et affamé : 75 % au lieu de 80 %.** Le plus simple : *quand une rivale le presse, le pas gratuit va au pas par seconde.* La mesure de ce rythme existe : 86 sur 86 dégagés dans la même
-   mise en scène (S1-2a2, trésor porté à 40 S). Une seule condition s'ajoute à `pasGratuit`, et « ou éloigne-le » pourrait revenir après mesure. Autre voie : laisser payer 2 S pour aller vite, au choix du
-   cœur qui a de quoi ; elle ne sert que 29 instants sur 77.
+1. **Un cœur pressé et affamé : 75 % au lieu de 80 %. À trancher.** Je propose : *quand un autre corps est à 6 cellules ou moins de lui, ses pas gratuits vont d'un par seconde.* C'est la condition même qui retient déjà sa
+   marche de faim (`corpsEtranger`) : là, aucun rythme de marche ne vaut. Une ligne change dans `avancerDeplacements` (`coeur.js`) :
+   `if (gratuit ? monde.tic % pasFaim !== pasFaim - 1 && corpsEtranger(monde, c, id) === 0 : …) continue;`
+   Mesurée dans une copie jetable, sous charge, par les commandes du § 3.2 : **78 sur 78 dégagés, aucun perdu** (relevé `s2a3-coeur-presse-proposition.jsonl`) ; les cinq graines du cœur affamé tenues, mêmes pas ;
+   J2-38 à Premier contact et les dix parties du dédale identiques. Reste à rejouer avant de l'adopter : la table 162-1 et la politique d'écran. L'aperçu devrait alors dire le rythme, qui n'est plus lisible du seul
+   coût 0. Si vous l'acceptez, « ou éloigne-le » peut revenir à la ligne du sort.
 2. **La dépense du Relier** : le critère, écrit sur les médianes, est tenu de 30 S ; en écarts appariés il serait manqué (− 21 S). Si le but était « il faut que ce choix coûte », c'est l'Appel gardé qui coûte, et
    c'est vrai à chaque fois. Je propose de ne plus juger la dépense.
 3. **Premier contact seul** : 6 passages sur 9 tiennent. Les corps y ont faim. Rien à changer selon moi ; le mot de l'écran, « il tient tant que cet Appel y reste », y est faux une fois sur trois.
