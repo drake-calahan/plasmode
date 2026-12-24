@@ -103,7 +103,9 @@ Un essai par mot (`tests/etiquettes-163.test.mjs`), et un essai qui échoue si u
 - **Essais refondus, l'ancienne forme citée dans chacun** : `cercle-azur-155`, `controle-j2`, `ecran-s1f`, `automate-ecran-lieux-j2` (graine 3), `offres-155` et l'aide de J2-55 (`tests/aides/touchers-j2.mjs`).
 - **Ce que la suite complète a trouvé.** Au front, le doigt plus près de ton corps que d'Azur, la feuille de ta structure s'ouvrait sans la puce d'Azur : trois touchers sur les 2 000 des parties du Scripté. Corrigé, un essai et une
   mutation (A12) le gardent. J2-55 garde ses deux seuils (95 % et 100 %) : le toucher juste sur une structure d'Azur ouvre maintenant la feuille d'Azur, la structure à un toucher de plus ; deux
-  touchers sur 2 000, tombés plus près de ton corps que d'elle, reviennent à ton corps. 155 (d) joue ces puces aussi.
+  touchers sur 2 000, tombés plus près de ton corps que d'elle, reviennent à ton corps. 155 (d) joue ces puces aussi. La puce gardée change encore le cours de la graine 3
+  d'I7 (données d'avant la pousse choisie) : une coupe y atteint le cœur d'Azur, a lieu en deçà de lui et le dit par un refus « cœur » ; I7 la compte à part, comme 155 (d). La suite complète à c631312a : les six essais de la
+  dette nommée, et ces deux essais d'I7, refondus depuis.
 - **Mutations** : `tools/sondes/mutations-163a.mjs`, 31 mutations, toutes prises. Une survivait à la première passe (le mot d'une annonce passait avant l'épingle ou le cœur dessiné dessous) : un essai ajouté. Les outils des lots 155, 157, S1-1d et S1-1f, dont une ligne citée a bougé, sont remis à jour et rejoués sur ces mutations.
 - **L'automate à l'écran vise comme un joueur** : quand il veut un Appel tout près d'Azur, il passe par sa feuille, là où son doigt s'est relevé. Ses parties d'avant
   sont rendues : `neuf-v1` et `victoires-v1` n'ont pas changé d'une ligne.
