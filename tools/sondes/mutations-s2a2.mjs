@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations de la tâche S1-2a2 (sprint S1, Relier et Déplacer le cœur à l'acte I : décision 158 d et e du cahier du J3 ;
 // docs/v2/s1/lot-s1-2a2.md), versées au dépôt par les décisions 78 (f) et 86 (j) du cahier du J3, sur le modèle de mutations-s2a1.mjs.
 // G : le passage (géométrie) ; P : sa pose et ses refus ; T : les têtes ; S : le suivi d'une fois par seconde ; O : l'ouverture dans les
-// lieux ; C : le champ 50, les événements et les refus de la trame ; A : l'aperçu ; D : Déplacer le cœur ; L : l'allocation (S1-13).
+// lieux ; C : le champ 50, les événements et les refus de la trame ; A : l'aperçu ; D : Déplacer le cœur ; L : l'allocation (S1-13) et les désoptimisations.
 //
 // Usage : node tools/sondes/mutations-s2a2.mjs <copie> [--json] [--seules=G1,T1,…]
 //         node tools/sondes/mutations-s2a2.mjs <dépôt> --verifier [--json]
@@ -24,6 +24,7 @@ const AP = 'src/interface/relier.js', EC = 'src/interface/automates/ecran.js', P
 const relier = ['tests/relier-s1.test.mjs'], vite = ['--test-skip-pattern=158 b et d|se garde|refait la règle', 'tests/relier-s1.test.mjs'];
 const apercu = ['--test-name-pattern=refait la règle|au plus juste', 'tests/relier-s1.test.mjs'], ouvre = ['--test-name-pattern=158 b et d|automate de l.écran', 'tests/relier-s1.test.mjs'];
 const coeur = ['tests/deplacer-acte1.test.mjs'], scripte = ['--test-name-pattern=décision 158 e', 'tests/scriptes.test.mjs'], alloc = ['--test-name-pattern=S1-2a2', 'tests/alloc-s1.test.mjs'];
+const tardive = ['--test-name-pattern=première commande tardive', 'tests/tic.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // le passage : le plus court chemin libre
@@ -52,11 +53,12 @@ const MUTATIONS = [
   ['P13', 'un Relier ne prend pas de jeton', IN, 'suivreChemin(monde, org, t, r, chemin);\n  E.jetons[j].etat = PRIS;', 'suivreChemin(monde, org, t, r, chemin);', vite],
   // les têtes
   ['T1', 'une seule tête attire', IN, 'for (let k = 0; k < 2; k++) if (tetes[k] >= 0) maxBloc(', 'for (let k = 0; k < 1; k++) if (tetes[k] >= 0) maxBloc(', vite],
-  ['T2', 'les têtes ne se refont qu\'une fois par seconde', IN, 'for (let id = 1; id < O.length; id++) poserTetes(monde, O[id], 1);', 'if (monde.tic % 10 === 9) for (let id = 1; id < O.length; id++) poserTetes(monde, O[id], 1);', vite],
+  ['T2', 'les têtes ne se refont qu\'une fois par seconde', IN, 'for (let id = 1; id < O.length; id++) if (poses[id] > 0) poserTetes(monde, O[id], 1);', 'if (monde.tic % 10 === 9) for (let id = 1; id < O.length; id++) if (poses[id] > 0) poserTetes(monde, O[id], 1);', vite],
   ['T3', 'la tête écrase un Appel plus fort', IN, 'for (let k = 0; k < 2; k++) if (tetes[k] >= 0) maxBloc(', 'for (let k = 0; k < 2; k++) if (tetes[k] >= 0) org.attrait[tetes[k]] = -LOIN; for (let k = 0; k < 2; k++) if (tetes[k] >= 0) maxBloc(', vite],
   ['T4', '« d\'abord » sans effet sur un Relier', IN, 'const E = travailEpingles(monde, org.id), dabord = liste[r].n === org.epingleDabord[0] ? 1 : 0;\n    noterTetes(', 'const E = travailEpingles(monde, org.id), dabord = 0;\n    noterTetes(', vite],
   ['T5', 'la première cellule libre seulement si elle touche le bout', RE, 'while (a < n && proprio[c[a]] === id) a++;', 'a = 1;', vite],
   ['T6', 'le Relier attire aussi par un champ, comme un Appel', IN, 'return t.type !== TYPE_RELIER && attire(monde, t);', 'return attire(monde, t);', vite],
+  ['T7', 'le compte des Relier posés jamais noté : leurs têtes ne se refont plus à chaque tic', IN, 'T.posesRelier[org.id] = poses;', '', vite],
   // le suivi : la jonction, le chemin refait, l'ordre tombé, l'usure
   ['S1', 'la jonction jamais vue', RE, 'siennes === n ? JOINT : OUVERT', 'OUVERT', vite],
   ['S2', 'la jonction dite à une cellule près', RE, 'siennes === n ? JOINT : OUVERT', 'siennes >= n - 1 ? JOINT : OUVERT', vite],
@@ -89,7 +91,7 @@ const MUTATIONS = [
   ['A6', 'l\'aperçu du bout ne va pas au bord de l\'amas', AP, 'const rayon = Math.max(RAYON_BOUT * PAS, bord < LOIN ? bord + PAS : 0);', 'const rayon = RAYON_BOUT * PAS;', apercu],
   // l'état
   ['E1', 'une pose sans numéro neuf', IN, 'n = ++E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER,', 'n = E.numeroIntention, r = E.intentions.length, t = { n, x: 0, y: 0, type: TYPE_RELIER,', vite],
-  ['E2', 'les têtes ne se refont pas un tic sur dix', IN, 'for (let id = 1; id < O.length; id++) poserTetes(monde, O[id], 1);', 'for (let id = 1; id < O.length; id++) if (monde.tic % 10 !== 5) poserTetes(monde, O[id], 1);', vite],
+  ['E2', 'les têtes ne se refont pas un tic sur dix', IN, 'for (let id = 1; id < O.length; id++) if (poses[id] > 0) poserTetes(monde, O[id], 1);', 'for (let id = 1; id < O.length; id++) if (poses[id] > 0 && monde.tic % 10 !== 5) poserTetes(monde, O[id], 1);', vite],
   // Déplacer le cœur à l'acte I
   ['D1', 'Déplacer le cœur ouvert dans tout monde de l\'acte I', CO, "|| (notion === 'deplacerCoeur' && monde.notions !== null)", "|| notion === 'deplacerCoeur'", coeur],
   ['D2', 'Déplacer le cœur fermé à l\'acte I', CO, " || (notion === 'deplacerCoeur' && monde.notions !== null)", '', coeur],
@@ -98,9 +100,11 @@ const MUTATIONS = [
   ['D5', 'le Scripté ne déplace jamais son cœur', PO, 'deplacerSonCoeur(vue, sortie); traiter(', 'traiter(', scripte],
   ['D6', 'le Scripté déplace un cœur repu', PO, '!(C[CO_FAIM] >= FAIM_COEUR) || ', '', scripte],
   ['D7', 'le Scripté demande plus de pas que son trésor n\'en paie', PO, 'pas = Math.floor(C[CO_TRESOR] / PRIX_PAS);', 'pas = 99;', scripte],
-  // S1-13, l'allocation
+  ['D8', 'le Scripté arrête un cœur qui marche déjà seul', PO, 'C[CO_CIBLE_X] >= 0 || ', '', scripte],
+  // S1-13, l'allocation (L1, L2) et la désoptimisation d'une première commande tardive (L3)
   ['L1', 'les notes d\'une tête recalculées une seconde fois à l\'étape d\'une fois par seconde', IN, 'poserTetes(monde, org, 0); } else recalculerAttrait', 'poserTetes(monde, org, 1); } else recalculerAttrait', alloc],
   ['L2', 'les têtes dans une liste neuve à chaque tic', IN, 'tetes = T.tetesRelier, relatif = serviceRelatif(monde) ? 1 : 0;', 'tetes = [0, 0], relatif = serviceRelatif(monde) ? 1 : 0;', alloc],
+  ['L3', 'sans Relier, l\'étape des jetons lit quand même les épingles', IN, 'if (poses[id] > 0) ', '', tardive],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
