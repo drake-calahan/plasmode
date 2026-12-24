@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import * as F from '../src/logique/trame-format.js';
 import { creerMonde, publier } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
@@ -39,7 +39,7 @@ function scene({ flocons = [], conduite, objectif = OBJECTIF } = {}) {
   const s = { monde, joueur, azur, L, ix: (x, y) => y * L + x };
   return s;
 }
-const vue = s => { const tampon = new ArrayBuffer(F.tailleTrame(s.monde.L, s.monde.H)), E = creerEcrivain(s.monde, [tampon]); ecrireTrame(E, s.monde, 0); return creerLecteur().lire(tampon); };
+const vue = s => { const tampon = new ArrayBuffer(F.tailleTrame(s.monde.L, s.monde.H)), E = creerEcrivain(s.monde, [tampon]); ecrireTrame(E, 0); return creerLecteur().lire(tampon); };
 const champ = s => Array.from(vue(s).vivres);
 
 test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 octets ; colonnes nommées ; fabrique puis lecteur ; docs/v2/trame.md le dit', () => {
@@ -79,15 +79,15 @@ test('162 (e), trame : un lambeau délié sur un flocon ne compte pas dans les v
   assert.deepEqual(champ(s).slice(2, 4), [0, 0], 'le lambeau mange seul');
   for (let x = 33; x <= 38; x++) naitre(monde, azur, ix(x, 20), 1);
   composerCorps(monde);
-  assert.deepEqual(champ(s).slice(2, 4), [90, 1], 'relié : 9 cellules à 10 S');
+  assert.deepEqual(champ(s).slice(2, 4), [100, 1], 'relié : 9 cellules du lambeau et la dernière du pont, à 10 S');
   const sortie = new Int32Array(2); vivresDuCoeur(monde, azur, ix(30, 20), sortie);
-  assert.deepEqual([...sortie], [90, 1]);
+  assert.deepEqual([...sortie], [100, 1]);
 });
 
 test('162 (e), trame : le cœur montré est celui que le joueur presse le plus ; sinon le moins nourri', () => {
   const s = scene({ flocons: [[29, 20, 1, 10], [50, 20, 2, 10]] }), { monde, joueur, azur, ix } = s;
   for (let y = 19; y <= 21; y++) for (let x = 49; x <= 51; x++) naitre(monde, azur, ix(x, y), 1);
-  placerCoeur(monde, azur, ix(50, 20)); composerCorps(monde); joueur.revele.fill(1);
+  azur.etat.coeurs.push(nouveauCoeur(monde.K, ix(50, 20), azur.etat.coeurs[0].prochain, 0)); composerCorps(monde); joueur.revele.fill(1);
   assert.deepEqual(champ(s), [30, 20, 50, 1, 0, 0], 'le premier est le moins nourri (50 S contre 90)');
   Object.assign(monde.etatJ2.mercis[0], { coeur: 1, org: azur.id, attaquant: 1, compte: 2, fin: -1 });
   assert.deepEqual(champ(s), [50, 20, 90, 2, 0, 1], 'pressé 2 s : c\'est lui');

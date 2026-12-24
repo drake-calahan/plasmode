@@ -70,6 +70,22 @@ export function siegeOuvert(monde) { return monde.etatJ2.brecheC === 1 || (monde
 /** L'objectif est-il en siège « sansBreche » ? (donnée `siege` de l'objectif rivale ; absente : « breche ») */
 export function siegeSansBreche(objectif) { return objectif !== null && objectif !== undefined && objectif.siege === 'sansBreche'; }
 /**
+ * (Décision 162 e) Ce qui reste à manger au cœur posé sur `coeur` : dans sortie[0], la réserve sous le corps qui le porte (les
+ * cellules que lit assiegee), arrondie au-dessus — 0 : il est assiégé ; dans sortie[1], un bit par gisement qui la porte.
+ */
+export function vivresDuCoeur(monde, org, coeur, sortie) {
+  const Lq = org.liste, R = monde.reserve, gis = monde.gisement, corps = monde.corps, lab = corps[coeur];
+  let s = 0, bits = 0;
+  for (let a = 0; a < org.n; a++) {
+    const i = Lq[a], g = gis[i];
+    if (g === 0 || (lab !== 0 && corps[i] !== 0 && corps[i] !== lab)) continue;
+    let r = 0;
+    for (let k = 0; k < R.length; k++) r += R[k][i];
+    if (r > 0) { s += r; bits |= 1 << (g - 1); }
+  }
+  sortie[0] = Math.ceil(s); sortie[1] = bits;
+}
+/**
  * Décision 86 (a, b), comptée au cœur depuis la décision 162 (d) : le cœur posé sur la cellule `coeur` de `org` est-il
  * assiégé — aucune cellule du corps qui le porte (l'étiquette de composerCorps ; une cellule pas encore étiquetée compte)
  * sur une cellule de gisement dont une réserve n'est pas vide ? Ce que mange un lambeau délié ne le nourrit pas. Sans
