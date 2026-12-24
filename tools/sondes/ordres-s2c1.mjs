@@ -85,6 +85,13 @@ export function scenarios(lieu) {
   return l;
 }
 
+/**
+ * L'épingle à lever avant de compter, ou null : depuis la décision 162, le Scripté de Premier contact donne ses trois Appels dès l'ouverture, et
+ * un ordre neuf ouvrirait « Remplacer quelle épingle ? ». La dernière posée ; aucune si un jeton est libre, si le scénario veut ses épingles
+ * (`avant`) ou si la partie se mène d'abord (`meneAvant`).
+ */
+export const aLever = (s, epingles, libres) => (s.avant || s.meneAvant > 0 || libres > 0 || epingles.length === 0 ? null : Math.max(...epingles.map(e => e.numero)));
+
 /** Le verdict de S1-18 : `{ depassent, manques, clavier }` — les ordres au-dessus de leur seuil, ceux qui ne sont pas partis, et si le clavier seul les donne tous. */
 export function verdictGestes(releves) {
   const seuil = r => (r.route ? SEUILS.route : SEUILS[r.moyen] ?? Infinity);
@@ -209,6 +216,8 @@ export default async function sonde(a) {
         await a.eval('window.__v2.automate(true)'); for (let k = 0; k < s.meneAvant; k += 5) await a.eval('window.__v2.avancer(5)');
         await a.eval('window.__v2.automate(false)'); await a.eval('window.__v2.avancer(0.2)'); await image();
         if (s.avant) await s.avant(mainNeuve(a, 'souris', { lire, image }));
+        const M = mainNeuve(a, 'souris', { lire, image }), leve = aLever(s, await M.epingles(), await lire('window.__v2.vue().jetons[0]'));
+        if (leve !== null) { r.leve = leve; await M.epingle(leve); await M.bouton('.hud button[data-nom="lever"], .hud button[data-role="lever"]', '[Lever]'); await M.avancer(7); }   // hors du compte ; le jeton revient au bout de 60 tics
         const avant = await lire('window.__v2.journal().length'), m = mainNeuve(a, s.moyen, { lire, image });
         await s.fait(m);
         // un acte à aperçu attend [Confirmer] : il compte
