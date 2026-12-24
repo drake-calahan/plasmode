@@ -13,7 +13,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RC = 'src/interface/rencontres.js', TX = 'src/interface/textes/ordres.js';
 const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', TO = 'src/interface/trace-ordres.js', PR = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', SE = 'src/interface/selection.js';
-const table = ['tests/ordres-s2c1.test.mjs'], ecran = ['tests/barre-s2c1.test.mjs'], posee = ['tests/route-ecran-s2c1.test.mjs'], bulle = ['tests/rencontres-u1.test.mjs'];
+const table = ['tests/ordres-s2c1.test.mjs'], ecran = ['tests/barre-s2c1.test.mjs'], posee = ['tests/route-ecran-s2c1.test.mjs'], bulle = ['tests/rencontres-u1.test.mjs'], corr = ['tests/corrections-s2c1.test.mjs'], alloc = ['tests/ecran-allocations.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : les cases et leurs visées
@@ -88,6 +88,38 @@ const MUTATIONS = [
   // P : la page
   ['P1', 'la ligne du carnet parle pendant un ordre', PR, 'dite = vise ? null : carnet.ligne()', 'dite = carnet.ligne()', ecran],
   ['P2', 'la bulle de première rencontre s\'use pendant un ordre', PR, 'e.pause || ordreEnCours(e)', 'e.pause', ecran],
+  // Les corrections après la contre-épreuve (docs/v2/s1/contre-s1-2c1.md)
+  // F : D1 et m1, ce que « d'abord » fera, et l'Appel déjà parti
+  ['F1', 'la bulle dit « Servir d\'abord » à l\'épingle qui l\'est déjà', OR, 'const mot = deja => (deja ? BULLES.plusServir : BULLES.servir),', 'const mot = () => BULLES.servir,', corr],
+  ['F2', '« d\'abord » s\'ôte sans un mot', CT, 'if (sienne) dire(\'dabordOte\');', '', corr],
+  ['F3', 'à la pause, la bulle oublie le « d\'abord » qu\'on vient de donner', CT, 'const porteuse = () => (porteuseDue >= 0 ? porteuseDue : epinglePremiere(vue));', 'const porteuse = () => epinglePremiere(vue);', corr],
+  ['F4', '[Tenir] sur un Appel déjà parti prend un second jeton', OR, 'if (a === null || a.route) return reponse(', 'if (a !== undefined) return reponse(', corr],
+  ['F5', '[D\'abord] sur un Appel déjà parti prend un second jeton', OR, '  if (a !== null) return parti(a);\n  return reponse(', '  return reponse(', corr],
+  ['F6', '« d\'abord » redonné à l\'Appel qui part ne s\'ôte pas', OR, 'dabord: !a.dabord', 'dabord: true', corr],
+  ['F7', '« d\'abord » n\'attend pas l\'épingle remplacée qui renaît', CT, 'a.y === d.y) || appelEnRoute(d.x, d.y) !== null) { d.tic = v.tic; return; }', 'a.y === d.y)) { d.tic = v.tic; return; }', corr],
+  ['F8', '« d\'abord » repris à l\'Appel promis s\'ôte aussi de l\'épingle qui l\'avait', CT, 'if (promis && sienne) return;', '', corr],
+  // G : D2, la question recouverte revient ; ce qui se ferme le dit
+  ['G1', 'la pioche qui s\'ouvre perd la question', CT, 'loupe = null; garderQuestion();\n      } else pioche.nombre', 'loupe = null; question = null;\n      } else pioche.nombre', corr],
+  ['G2', 'Azur à merci perd la question', CT, 'rangerLame(); loupe = null; garderQuestion();', 'rangerLame(); loupe = null; question = null;', corr],
+  ['G3', 'à la pause, la feuille refermée ne rend pas la question', CT, 'rendreQuestion(); majVisee();', 'majVisee();', corr],
+  ['G4', 'la question rendue attend une trame pour servir l\'ordre d\'un jeton libre', CT, 'version++; servirQuestion(vue);', 'version++;', corr],
+  ['G5', 'un glisser perdu perd la question', CT, 'garderQuestion(); loupe = null; feuille = null; feuilleGardee = null;', 'question = null; loupe = null; feuille = null; feuilleGardee = null;', corr],
+  ['G6', 'une case armée annule la question recouverte sans un mot', CT, 'question !== null || questionGardee !== null ? \'questionFermee\'', 'question !== null ? \'questionFermee\'', corr],
+  ['G7', 'la Lame se range sans un mot quand l\'écran s\'ouvre', CT, 'boutTrait = null; dire(\'lameRangee\'); } }', 'boutTrait = null; } }', corr],
+  ['G8', 'l\'aperçu se ferme sans un mot à Azur à merci', CT, 'if (fantome) { annuler(); dire(\'apercuFerme\'); }', 'if (fantome) annuler();', corr],
+  ['G9', 'un Tenir promis prend la place de la question ouverte', CT, 'v.tic > d.tic && (libres() > 0 || (question === null && questionGardee === null))', 'v.tic > d.tic', corr],
+  ['G10', 'l\'addition touchée perd la question', CT, 'case \'bilan\': loupe = null; garderQuestion();', 'case \'bilan\': loupe = null; question = null;', corr],
+  // H : D3, une Route n'alloue rien par image (long : tests/ecran-allocations.test.mjs)
+  ['H1', 'les points d\'un chemin s\'écrivent dans des listes neuves à chaque image', TO, 'const c = t.chemins[t.nChemins] ?? (t.chemins[t.nChemins] = {', 'const c = (t.chemins[t.nChemins] = {', alloc],
+  ['H2', 'le jalon refusé garde la cause du refus d\'avant', TO, 'if (t.refus !== refus) {', 'if (t.refus === null) {', corr],
+  // X : m2, les numéros de la contre-épreuve
+  ['X2', 'une suite de flèches vise de nouveau à chaque pas', CT, 'const c = camera.cible ?? camera, p', 'const c = camera, p', corr],
+  ['X4', 'le tracé d\'un ordre passe par-dessus les étiquettes', LE, 'tracerVisee(ctx, s.ordres, echelleToile);', 'tracerOrdres(ctx, s.ordres, echelleToile, police, policeGrasse); tracerVisee(ctx, s.ordres, echelleToile);', ecran],
+  ['X7', 'la Route envoyée garde son jalon refusé', CT, 'jalons = SANS_JALON; jalonRefuse = null; boutTrait = null;', 'jalons = SANS_JALON; boutTrait = null;', corr],
+  ['X9', 'Retour arrière garde le jalon refusé', CT, 'jalons.slice(0, -1) : SANS_JALON; jalonRefuse = null;', 'jalons.slice(0, -1) : SANS_JALON;', corr],
+  ['X11', '« d\'abord » d\'un Appel sans épingle ne s\'oublie jamais', CT, 'if (r < 0) { if (v.tic - d.tic > FENETRE_REFUS) dabordDu = null; return; }', 'if (r < 0) return;', corr],
+  ['X12', 'la Lame rangée garde le premier bout de son trait', CT, 'jalonRefuse = null; boutTrait = null; majRoute = false; }', 'jalonRefuse = null; majRoute = false; }', corr],
+  ['X13', 'la fenêtre qui perd la main garde Maj tenue', CT, 'gestes.annuler = t => { majRoute = false; ', 'gestes.annuler = t => { ', corr],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
