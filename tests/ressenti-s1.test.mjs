@@ -516,6 +516,10 @@ test('159 (c) : ton cœur dégagé (merciLeve, son sort retiré du champ 24), l\
   // la merci du joueur sur Azur qui tombe, ou une merci sur ton cœur tombée avant l'annonce : rien à dire
   assert.deepEqual(partie({ ...t0(300, [2]), evenements: [annonce(2)] }, { ...t0(321, [2]), evenements: [{ type: 'merciLeve', a1: 0, a2: 2 }] }).orgs, [2]);
   assert.deepEqual(partie(t0(300, []), { ...t0(321, []), evenements: [leve] }).dites, []);
+  // Azur meurt avant son sort : l'alerte tombe avec elle, et rien ne dit « dégagé » (sa mort se dit déjà)
+  const mort = partie({ ...t0(300, [2, 3]), evenements: [annonce(2), annonce(3)] }, { ...t0(321, [3]), evenements: [{ type: 'merciLeve', a1: -1, a2: 2 }, { type: 'organismeMort', a1: 2, a2: 0 }] });
+  assert.deepEqual(mort.orgs, [3], 'le sort d\'une rivale morte ne menace plus');
+  assert.ok(!mort.dites.includes('Ton cœur est dégagé.'), mort.dites.join(' | '));
   assert.deepEqual(relever('Ton cœur est dégagé.'), []);
 });
 
