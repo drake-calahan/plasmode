@@ -16,7 +16,7 @@ const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 
 const HU = 'src/interface/hud.js', noter = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'];
 const T1 = 'src/interface/textes/acte1.js', TR = 'src/interface/textes/ressenti.js', RS = 'src/interface/ressenti.js', RE = 'src/interface/rencontres.js';
 const boutons = ['tests/boutons-157.test.mjs'], bulles = ['tests/rencontres-u1.test.mjs'], textes = ['tests/textes-157.test.mjs'], second = ['tests/second-coeur-157.test.mjs'];
-const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs'];
+const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs', 'tests/coupe-etrangere.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['V1', 'l\'écart se mesure dans la maille (forme d\'avant)', SE, 'if (vise !== null && vise.versAffiche !== null)', 'if (false)', viser],
