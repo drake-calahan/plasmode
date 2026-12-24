@@ -7,12 +7,17 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// (refondu à la décision 162 : la partie se joue deux fois dans le même processus, et seule la seconde se mesure. Azur y pose sa
+// première épingle sur un flocon au tic 1 072 ; la prise, jamais jouée avant, recevait du moteur ses vecteurs de profil au bout de cinq
+// appels, 280 octets au tic 1 119, comptés au jeu. Ils disparaissent sous --no-lazy-feedback-allocation. Le monde de la seconde partie est
+// neuf : ce que le jeu créerait au premier besoin se voit toujours. Forme d'avant : une seule partie, mesurée du tic 600 au tic 1 600.)
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const SONDE = (nom, gestes) => `
   const { readFileSync } = await import('node:fs');
   const { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, mondeDe } = await import('./src/jeu/partie.js');
   const { avecS1 } = await import('./tests/aides/s1.mjs');
   const d = avecS1(JSON.parse(readFileSync('./src/logique/lieux/${nom}.json', 'utf8')), { jetonsJoueur: 4 });
+  for (let tour = 0; tour < 2; tour++) {
   const P = creerPartie(d, { graine: 1 }), m = mondeDe(P), org = m.organismes[1], A = { auDela: true };
   const { createRequire } = await import('node:module');
   const { internalBinding } = createRequire(process.cwd() + '/')('internal/test/binding');
@@ -36,10 +41,11 @@ const SONDE = (nom, gestes) => `
   for (let t = 0; t < 1600; t++) {
     for (const [g, x, y] of gestes) if (g === t) soumettreJoueur(P, { type: 'appeler', x, y });
     if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });
-    actif = t >= 600;
+    actif = tour === 1 && t >= 600;
     avancerPartie(P, 1, A); const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer);
   }
-  console.log(JSON.stringify(R));
+  if (tour === 1) console.log(JSON.stringify(R));
+  }
 `;
 // (corrigé avec le code : à Premier contact, les quatre Appels d'abord écrits — [60, 34, 36], [70, 49, 57], [580, 34, 36], [590,
 // 49, 57] — ne donnaient que 56 épingles relevées aux 96 secondes mesurées, sous le minimum de 80 que l'essai demande ; deux
