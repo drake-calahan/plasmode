@@ -17,7 +17,8 @@ import { creerLecteur, VIDE } from '../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../src/interface/vue-ecran.js';
 import { observer } from '../src/interface/observer.js';
 import { politiqueDetour, creerMemoireDetour } from '../src/interface/automates/politique-detour.js';
-import { politiqueContact, creerMemoireContact } from '../src/interface/automates/politique-contact.js';
+import { politiqueContact, creerMemoireContact, PRIX_PAS } from '../src/interface/automates/politique-contact.js';
+import { PRIX_PAS_COEUR } from '../src/logique/coeur.js';
 import { politiqueLampe, creerMemoireLampe } from '../src/interface/automates/politique-lampe.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 
@@ -246,6 +247,7 @@ test('décision 158 e, Scripté de Premier contact : son cœur affamé va vers l
     return decider(politiqueContact, m, { tic, proprio: corps, taches: [], gisements, jetons: { libres: 0 }, s1, coeurs: [{ x: 30, y: 30, plafond: [60, 0, 0], ...coeur }] }).filter(c => c.type === 'deplacerCoeur');
   };
   const vers = (x, y) => [{ type: 'deplacerCoeur', coeur: 0, x, y }];
+  assert.equal(PRIX_PAS, PRIX_PAS_COEUR, 'le prix de la règle');
   assert.deepEqual(jouer({ faim: 3, tresor: [7, 0, 0] }), vers(33, 30), '7 S : trois pas');
   assert.deepEqual(jouer({ faim: 9, tresor: [60, 0, 0] }), vers(43, 30), 'de quoi aller au bout : le milieu du flocon, pas plus loin');
   assert.deepEqual(jouer({ faim: 3, tresor: [1.9, 0, 0] }), [], 'pas de quoi payer un pas');

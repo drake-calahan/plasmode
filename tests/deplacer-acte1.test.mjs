@@ -61,7 +61,8 @@ test('158 e (2) : à Premier contact, le cœur ordonné fait un pas par seconde,
   assert.deepEqual(refus(evenements(P)).map(e => e.raison), ['cible invalide']);
   const E = creerPartie(lireLieu('eveil'), { graine: 1 }), c = mondeDe(E).organismes[1].etat.coeurs[0].cellule, L = mondeDe(E).L;
   soumettreJoueur(E, { type: 'deplacerCoeur', coeur: 0, x: c % L, y: Math.floor(c / L) }); avancerPartie(E, 1);
-  assert.deepEqual(refus(evenements(E)).map(e => e.raison), ['notion fermée']);
+  // (ce refus-là ne nomme pas d'organisme : la notion passe avant tout autre examen)
+  assert.deepEqual(evenements(E).filter(e => e.type === 'refus').map(e => [e.commande, e.raison]), [['deplacerCoeur', 'notion fermée']]);
 });
 
 test('158 e (3) : les mêmes commandes, sans celle-là, se rejouent au bit près, l\'aide ouverte ou non (Premier contact et La lampe, 900 tics)', () => {
