@@ -97,3 +97,24 @@ for (const nom of ['eveil', 'carmin']) {
     assert.ok(R.observateur.pouls >= 14, `les fins de pouls sont mesurées : ${JSON.stringify(R.observateur)}`);
   });
 }
+
+// Tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8) : une Route au Détour (son champ de distance dans le couloir, refait à chaque passage d'un
+// jalon ; le relevé de ses tenues au dernier) n'alloue rien hors événements, passages compris : un passage ne publie rien. Avant le tic
+// 600, la sonde remet chaque seconde la Route à son premier jalon, puis à son dernier : le code du passage, joué trop rarement en 60 s
+// pour que V8 l'ait compilé, est chaud quand la mesure commence (le compilateur alloue une fois par processus, pas par passage).
+const SONDE_R = SONDE('detour', [])
+  .replace("if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });",
+    "if (t % 20 === 10 && !org.etat.intentions.some(e => e.type === 4)) { const X = t % 40 === 10 ? [[50, 24], [57, 32], [64, 36], [70, 44]] : [[64, 24], [57, 32], [48, 36], [44, 46]]; soumettreJoueur(P, { type: 'appeler', ordre: 'route', jalons: X }); } if (t < 600 && t % 10 === 8) for (const e of org.etat.intentions) if (e.type === 4) { const r = t % 20 === 8 ? 1 : 4; e.jalon = r; e.x = e.jalons[2 * r]; e.y = e.jalons[2 * r + 1]; }")
+  .replace('const n0 = mm.evenements.length, x = mesurer(f, mm);', 'const n0 = mm.evenements.length, j0 = org.etat.intentions[0]?.jalon, x = mesurer(f, mm);')
+  .replace('if (x === x) {', 'if (x === x && org.etat.intentions[0]?.jalon !== j0) r.passages = (r.passages ?? 0) + 1; if (x === x) {');
+test('S1-13 (S1-2a1) : une Route, ses passages d\'un jalon au suivant compris, n\'alloue rien hors événements (detour, tics 600 à 1 600)', () => {
+  const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE_R], { cwd: racine, encoding: 'utf8', timeout: 240000 });
+  assert.equal(r.status, 0, r.stderr);
+  const R = JSON.parse(r.stdout.trim().split('\n').pop());
+  for (const [etape, min] of [['intentions', 80], ['objectifs', 850], ['transport', 850]]) {
+    const x = R[etape];
+    assert.ok(x.appels >= min && x.epingles >= min, `${etape} : ${JSON.stringify(x)}`);
+    assert.equal(x.nonNuls, 0, `${etape} : ${x.nonNuls} appels sur ${x.appels} allouent (${x.octets} octets en tout)`);
+  }
+  assert.ok(R.intentions.passages >= 2, `des passages sont mesurés : ${JSON.stringify(R.intentions)}`);
+});
