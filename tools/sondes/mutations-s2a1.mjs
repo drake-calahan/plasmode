@@ -61,11 +61,11 @@ const MUTATIONS = [
   ['T2', 'les jalons écrits depuis l\'origine', TR, 'for (let c = 2; c < e.jalons.length; c++) t[b + OR_X1 + c - 2] = e.jalons[c];', 'for (let c = 0; c < e.jalons.length - 2; c++) t[b + OR_X1 + c] = e.jalons[c];', vite],
   ['T3', 'le refus 33 sans rang dans la trame', TR, 'r === REFUS_JALON ? e.rang | 0 : ', '', vite],
   // l'aperçu de l'écran
-  ['A1', 'l\'aperçu s\'arrête au premier jalon', AP, 'k < jalons.length && k < JALONS_MAX', 'k < jalons.length && k < 1', vite],
+  ['A1', 'l\'aperçu s\'arrête au premier jalon', AP, 'k < JALONS_MAX; k++) {\n    const x = jalons[k][0], y = jalons[k][1], rang', 'k < 1; k++) {\n    const x = jalons[k][0], y = jalons[k][1], rang', vite],
   ['A2', 'l\'aperçu part toujours du corps', AP, 'let a = depart;', 'let a = -1;', vite],
-  ['A3', 'l\'aperçu sans la portée', AP, 'if (a < 0 || !(dist[a] < PORTEE_JALON * PAS)) cause', 'if (a < 0) cause', vite],
-  ['A4', 'l\'aperçu mesure depuis un morceau délié', AP, 'for (const i of corpsRelie(vue)) if (a < 0', 'for (let i = 0; i < proprio.length; i++) if (proprio[i] === JOUEUR) if (a < 0', vite],
-  ['A5', 'l\'aperçu dit la même cause pour un mur et pour la portée', AP, 'else if (proprio[y * W + x] === PROPRIO_MUR) cause = CAUSES_JALON.mur;', 'else if (proprio[y * W + x] === PROPRIO_MUR) cause = CAUSES_JALON.portee;', vite],
+  ['A3', 'l\'aperçu sans la portée', AP, 'return a < 0 || !(dist[a] < PORTEE_JALON * PAS) ?', 'return a < 0 ?', vite],
+  ['A4', 'l\'aperçu mesure depuis un morceau délié', AP, 'for (let q = 0, n = corpsRelie(vue, t); q < n; q++) { const i = corps[q]; if (a < 0', 'for (let i = 0; i < proprio.length; i++) { if (proprio[i] !== JOUEUR) continue; if (a < 0', vite],
+  ['A5', 'l\'aperçu dit la même cause pour un mur et pour la portée', AP, 'if (proprio[y * W + x] === PROPRIO_MUR) return CAUSES_JALON.mur;', 'if (proprio[y * W + x] === PROPRIO_MUR) return CAUSES_JALON.portee;', vite],
   // l'état, le journal, la file
   ['E1', 'la file ne garde pas les jalons', MO, "cle === 'jalons' ? pointsSimples(v) : null", 'null', route],
   ['E2', 'le journal partage la liste des jalons', PA, 'd.jalons = d.jalons.map(p => (Array.isArray(p) ? p.slice() : p));', '', route],

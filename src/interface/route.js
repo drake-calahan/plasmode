@@ -11,6 +11,7 @@
 // Deux différences avec la commande. Après un jalon refusé, l'aperçu juge les suivants depuis le dernier accepté, pour tout dire
 // en une fois ; la commande s'arrête au premier refusé, `refus` ici. Et la logique met à jour les morceaux déliés une fois par
 // seconde : dans la seconde qui suit une rupture, l'aperçu les voit avant elle.
+import { tronquer } from './garde.js';
 import { JOUEUR, PROPRIO_MUR, RAISONS, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES } from './lecteur-trame.js';
 
 /** Le nombre de jalons d'une Route, et la portée d'un Appel en cellules (parametres.js, porteeIntention). */
@@ -22,23 +23,36 @@ const PAS = 5, DIAGONALE = 7, LOIN = 0x3fffffff;
 // (l'ordre des huit pas ne compte pas : le choix d'une voisine se fait par son indice)
 const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 
-/** La distance de chaque cellule à la cellule c, en cinquièmes de cellule, murs contournés ; LOIN sans chemin (Dial, huit seaux). */
-function distancesA(vue, c) {
-  const { W, H, N, proprio } = vue, dist = new Int32Array(N).fill(LOIN), seaux = [[], [], [], [], [], [], [], []];
-  dist[c] = 0; seaux[0].push(c);
-  for (let d = 0, attente = 1; attente > 0; d++) {
-    const seau = seaux[d & 7]; seaux[d & 7] = []; attente -= seau.length;
-    for (const i of seau) {
+/**
+ * Les tampons du calcul, repris d'un appel à l'autre : le chemin d'une Route se refait toutes les dix tics tant qu'elle est à l'écran, et un
+ * redessin n'alloue rien (J1-21 ; contre-épreuve de S1-2c1, D3 — avant, 0,45 Mio par chemin). Une cellule entre trois fois au plus dans les
+ * seaux : atteinte au pas d, elle vaut d + 7 au plus, et toute valeur donnée ensuite est plus petite, d + 5 au moins.
+ */
+let tampons = null;
+function tamponsDe(N) {
+  if (tampons === null || tampons.dist.length !== N) {
+    tampons = { dist: new Int32Array(N), seaux: new Int32Array(8), cellule: new Int32Array(3 * N + 1), suite: new Int32Array(3 * N + 1), vu: new Uint8Array(N), corps: new Int32Array(N), depart: -1 };
+  }
+  return tampons;
+}
+/** Dans `t.dist` : la distance de chaque cellule à la cellule c, en cinquièmes de cellule, murs contournés ; LOIN sans chemin (Dial, huit seaux chaînés). */
+function distancesA(vue, c, t) {
+  const { W, H, proprio } = vue, { dist, seaux, cellule, suite } = t;
+  dist.fill(LOIN); seaux.fill(-1);
+  dist[c] = 0; cellule[0] = c; suite[0] = -1; seaux[0] = 0;
+  for (let d = 0, n = 1, attente = 1; attente > 0; d++) {
+    let e = seaux[d & 7]; seaux[d & 7] = -1;
+    while (e >= 0) {
+      const i = cellule[e]; e = suite[e]; attente--;
       if (dist[i] !== d) continue;   // entrée périmée : la cellule a été atteinte par plus court
       const x = i % W, y = (i - x) / W;
       for (let v = 0; v < 8; v++) {
         const j = pasOuvert(proprio, W, H, x, y, v), nd = d + (v < 4 ? PAS : DIAGONALE);
         if (j < 0 || nd >= dist[j]) continue;
-        dist[j] = nd; seaux[nd & 7].push(j); attente++;
+        dist[j] = nd; cellule[n] = j; suite[n] = seaux[nd & 7]; seaux[nd & 7] = n++; attente++;
       }
     }
   }
-  return dist;
 }
 // la voisine de (x, y) par le pas v, ou −1 (hors de la maille, mur, coin fermé par un mur)
 function pasOuvert(proprio, W, H, x, y, v) {
@@ -47,9 +61,10 @@ function pasOuvert(proprio, W, H, x, y, v) {
   if (v >= 4 && (proprio[y * W + nx] === PROPRIO_MUR || proprio[ny * W + x] === PROPRIO_MUR)) return -1;
   return ny * W + nx;
 }
-/** Les cellules du plus court chemin de `a` à la cible du champ `dist`, les deux bouts compris. */
-function cheminDe(vue, dist, a) {
-  const { W, H, proprio } = vue, sortie = [a];
+/** Écrit dans `sortie`, à partir du rang `n`, les cellules du plus court chemin de `a` à la cible de `dist`, les deux bouts compris ; rend le rang d'après. */
+function cheminDans(vue, dist, a, sortie, n) {
+  const { W, H, proprio } = vue;
+  sortie[n++] = a;
   for (let i = a; dist[i] > 0;) {
     const x = i % W, y = (i - x) / W;
     let suivant = -1;
@@ -57,27 +72,45 @@ function cheminDe(vue, dist, a) {
       const j = pasOuvert(proprio, W, H, x, y, v);
       if (j >= 0 && dist[j] + (v < 4 ? PAS : DIAGONALE) === dist[i] && (suivant < 0 || j < suivant)) suivant = j;
     }
-    sortie.push(suivant); i = suivant;
+    sortie[n++] = suivant; i = suivant;
   }
-  return sortie;
+  return n;
 }
-/** Les cellules du joueur reliées à l'un de ses cœurs (coeur.js, composerCorps : un coin tenu par un autre ou un mur est fermé). */
-function corpsRelie(vue) {
-  const { W, H, N, proprio, coeurs } = vue, vu = new Uint8Array(N), file = [];
+/** Dans `t.corps` : les cellules du joueur reliées à l'un de ses cœurs (coeur.js, composerCorps : un coin tenu par un autre ou un mur est fermé) ; rend leur nombre. */
+function corpsRelie(vue, t) {
+  const { W, H, proprio, coeurs } = vue, { vu, corps } = t;
+  let n = 0;
+  vu.fill(0);
   for (let r = 0; r < CO_LIGNES; r++) {
     const x = coeurs[r * CO_LARGEUR + CO_X], c = coeurs[r * CO_LARGEUR + CO_Y] * W + x;
-    if (x >= 0 && proprio[c] === JOUEUR && vu[c] === 0) { vu[c] = 1; file.push(c); }
+    if (x >= 0 && proprio[c] === JOUEUR && vu[c] === 0) { vu[c] = 1; corps[n++] = c; }
   }
-  for (let q = 0; q < file.length; q++) {
-    const i = file[q], x = i % W, y = (i - x) / W;
+  for (let q = 0; q < n; q++) {
+    const i = corps[q], x = i % W, y = (i - x) / W;
     for (let v = 0; v < 8; v++) {
       const nx = x + VX[v], ny = y + VY[v], j = ny * W + nx;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H || vu[j] !== 0 || proprio[j] !== JOUEUR) continue;
       if (v >= 4 && (proprio[y * W + nx] > JOUEUR || proprio[ny * W + x] > JOUEUR)) continue;
-      vu[j] = 1; file.push(j);
+      vu[j] = 1; corps[n++] = j;
     }
   }
-  return file;
+  return n;
+}
+/**
+ * Juge le jalon (x, y), étape partie de la cellule `depart` (−1 : le corps) : rend sa cause (CAUSES_JALON ; null s'il est accepté), et laisse
+ * dans `t.dist` les distances à lui, dans `t.depart` la cellule d'où part l'étape, −1 si elle n'a pas de chemin.
+ */
+function jugerJalon(vue, x, y, depart, t) {
+  const { W, H, proprio } = vue;
+  t.depart = -1;
+  if (!(Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < W && y < H)) return CAUSES_JALON.maille;
+  if (proprio[y * W + x] === PROPRIO_MUR) return CAUSES_JALON.mur;
+  distancesA(vue, y * W + x, t);
+  const { dist, corps } = t;
+  let a = depart;
+  if (a < 0) for (let q = 0, n = corpsRelie(vue, t); q < n; q++) { const i = corps[q]; if (a < 0 || dist[i] < dist[a] || (dist[i] === dist[a] && i < a)) a = i; }
+  if (a >= 0 && dist[a] < LOIN) t.depart = a;
+  return a < 0 || !(dist[a] < PORTEE_JALON * PAS) ? CAUSES_JALON.portee : null;
 }
 
 /**
@@ -89,28 +122,20 @@ function corpsRelie(vue) {
  * - `chemin` : les cellules des étapes acceptées, bout à bout, chaque jalon une fois ;
  * - `refus` : le refus que la commande publierait, `{ rang, code, cause }` (rang 0 : trop de jalons), ou null ;
  * - `complete` : la Route peut partir (2 à 4 jalons, aucun refusé). Un seul jalon n'est pas un refus : la Route se trace encore.
- * Tout ce qui est rendu est neuf, la vue n'est pas touchée. Un calcul de distance sur la maille par jalon.
+ * Tout ce qui est rendu est neuf, la vue n'est pas touchée (seuls les tampons du calcul se reprennent). Un calcul de distance sur la maille par jalon.
  */
 export function apercuRoute(vue, jalons) {
-  const { W, H, proprio } = vue, sortie = { refus: null, complete: false, jalons: [], etapes: [], chemin: [] };
+  const { W, N } = vue, sortie = { refus: null, complete: false, jalons: [], etapes: [], chemin: [] }, t = tamponsDe(N);
   let depart = -1, depuis = 0;
   for (let k = 0; k < jalons.length && k < JALONS_MAX; k++) {
-    const x = jalons[k][0], y = jalons[k][1], rang = k + 1;
-    let cause = null;
-    if (!(Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < W && y < H)) cause = CAUSES_JALON.maille;
-    else if (proprio[y * W + x] === PROPRIO_MUR) cause = CAUSES_JALON.mur;
-    else {
-      const c = y * W + x, dist = distancesA(vue, c);
-      let a = depart;
-      if (a < 0) for (const i of corpsRelie(vue)) if (a < 0 || dist[i] < dist[a] || (dist[i] === dist[a] && i < a)) a = i;
-      if (a < 0 || !(dist[a] < PORTEE_JALON * PAS)) cause = CAUSES_JALON.portee;
-      if (a >= 0 && dist[a] < LOIN) {
-        const cellules = cheminDe(vue, dist, a);
-        sortie.etapes.push({ rang, depuis, accepte: cause === null, longueur: dist[a] / PAS, cellules });
-        if (cause === null) for (let q = depart < 0 ? 0 : 1; q < cellules.length; q++) sortie.chemin.push(cellules[q]);
-      }
-      if (cause === null) { depart = c; depuis = rang; }
+    const x = jalons[k][0], y = jalons[k][1], rang = k + 1, cause = jugerJalon(vue, x, y, depart, t);
+    if (t.depart >= 0) {
+      const cellules = [];
+      cheminDans(vue, t.dist, t.depart, cellules, 0);
+      sortie.etapes.push({ rang, depuis, accepte: cause === null, longueur: t.dist[t.depart] / PAS, cellules });
+      if (cause === null) for (let q = depart < 0 ? 0 : 1; q < cellules.length; q++) sortie.chemin.push(cellules[q]);
     }
+    if (cause === null) { depart = y * W + x; depuis = rang; }
     const refus = cause === null ? 0 : cause === CAUSES_JALON.portee ? RAISONS.jalonHorsDePortee : RAISONS.ordreInvalide;
     sortie.jalons.push({ rang, x, y, refus, cause });
     if (cause !== null && sortie.refus === null) sortie.refus = { rang, code: refus, cause };
@@ -118,4 +143,16 @@ export function apercuRoute(vue, jalons) {
   if (jalons.length > JALONS_MAX) sortie.refus = { rang: 0, code: RAISONS.ordreInvalide, cause: CAUSES_JALON.nombre };
   sortie.complete = sortie.refus === null && jalons.length >= JALONS_MIN;
   return sortie;
+}
+/** Le `chemin` d'apercuRoute seul, écrit dans la liste `sortie`, reprise d'un appel à l'autre : il n'alloue rien (trace-ordres.js). */
+export function cheminRouteDans(vue, jalons, sortie) {
+  const t = tamponsDe(vue.N);
+  let n = 0, depart = -1;
+  for (let k = 0; k < jalons.length && k < JALONS_MAX; k++) {
+    const x = jalons[k][0], y = jalons[k][1];
+    if (jugerJalon(vue, x, y, depart, t) !== null) continue;
+    n = cheminDans(vue, t.dist, t.depart, sortie, n > 0 ? n - 1 : 0);   // le jalon d'avant finit une étape et commence l'autre
+    depart = y * vue.W + x;
+  }
+  return tronquer(sortie, n);
 }

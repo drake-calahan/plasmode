@@ -68,9 +68,9 @@ const MUTATIONS = [
   ['W7', '« Aucun Appel : touche un endroit » parle pendant un ordre armé', HU, 'const corps = ligneRefus === null && !ordreEnCours(e) ?', 'const corps = ligneRefus === null ?', ecran],
   ['W8', '« Un Appel s\'est libéré » a la couleur d\'un refus', 'src/interface/ecran-j2.js', 'm.refus == null || m.nouvelle === true', 'm.refus == null', ecran],
   // T : la toile
-  ['T1', 'un jalon refusé se montre sans sa cause', TO, 'refus.x, refus.y, bulleJalonRefuse(refus.rang, refus.cause));', 'refus.x, refus.y);', ecran],
-  ['T2', 'le chemin d\'une Route posée ne se voit pas', TO, 'chemin(m.chemin, R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\');', '', ecran],
-  ['T3', 'les jalons d\'une Route envoyée ne se voient qu\'au tic suivant', TO, 'for (let k = 0; k < js.length; k++) jalon(k + 1, \'attendu\', js[k][0], js[k][1]);', '', ecran],
+  ['T1', 'un jalon refusé se montre sans sa cause', TO, 'refus.x, refus.y, t.texteRefus);', 'refus.x, refus.y, null);', ecran],
+  ['T2', 'le chemin d\'une Route posée ne se voit pas', TO, 'poserChemin(t, camera, W, cheminDe(vue, m, m.jalons), R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\');', '', ecran],
+  ['T3', 'les jalons d\'une Route envoyée ne se voient qu\'au tic suivant', TO, 'for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, \'attendu\', js[k][0], js[k][1], null);', '', ecran],
   // E : une Route posée sur la carte
   ['E1', 'la petite épingle couvre le rang du jalon courant', LE, ' || tetesDe(vue, r, TETES).route) continue;', ') continue;', posee],
   ['E2', 'un trait droit double le chemin d\'une Route', RE, 'if (o.route || (o.x0 === o.x1 && o.y0 === o.y1)) continue;', 'if (o.x0 === o.x1 && o.y0 === o.y1) continue;', posee],
