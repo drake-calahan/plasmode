@@ -62,7 +62,7 @@ function cheminDe(vue, dist, a) {
   return sortie;
 }
 /** Les cellules du joueur reliées à l'un de ses cœurs (coeur.js, composerCorps : un coin tenu par un autre ou un mur est fermé). */
-function corpsRelie(vue) {
+export function corpsRelie(vue) {
   const { W, H, N, proprio, coeurs } = vue, vu = new Uint8Array(N), file = [];
   for (let r = 0; r < CO_LIGNES; r++) {
     const x = coeurs[r * CO_LARGEUR + CO_X], c = coeurs[r * CO_LARGEUR + CO_Y] * W + x;
