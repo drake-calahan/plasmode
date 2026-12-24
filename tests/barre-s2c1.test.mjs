@@ -1,0 +1,206 @@
+// La barre d'ordres, sa place et son dessin (tâche S1-2c1 ; décision 161 a, b, e, i du cahier du J3 ; critère 2 : aucune case ne change
+// de place dans un lieu, 54 px au moins, 0 panneau coupé, aux trois tailles). Sans navigateur : la disposition (hud.js), le DOM factice
+// (barre.js, ecran-j2.js) et la toile (trace-ordres.js). Le relevé sur la vraie page est au banc (tools/sondes/ordres-s2c1.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
+import { creerHud, disposition, modeleHud, STYLE } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { COULEURS_BARRE } from '../src/interface/barre.js';
+import { casesBarre, ordreEnCours, CASES } from '../src/interface/ordres.js';
+import { AIDE_GESTES } from '../src/interface/textes/acte1.js';
+import { creerCamera, redimensionner, poserBoite, versEcran, changerPalier, animer, viser } from '../src/interface/camera.js';
+import { creerLentilles, scene } from '../src/interface/lentilles.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { placerCamera } from './aides/barre-s2c1.mjs';
+import { trameEveil } from './aides/eveil-trame.mjs';
+import { banc, TOUT, CORPS, COEUR, JALONS, NU, FLOCON, LOIN, CORPS_NU, DEPART } from './aides/ordres-s2c1.mjs';
+
+const TAILLES = [[1400, 966], [823, 707], [369, 905]];
+const lieu = nom => { const l = JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8')); return [...l.notions, ...(l.aides ?? [])]; };
+const LIEUX = ['detour', 'contact', 'lampe', 'dedale', 'carmin'];
+const coupent = (a, b, jeu = 0) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > jeu && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > jeu;
+const plan = (l, h, notions, o = {}) => disposition(l, h, { j2: true, u1: true, barre: casesBarre(notions), ...o });
+
+test('161 (i) : aux trois tailles, dans chaque lieu, la barre est au bas, ses cases ≥ 54 px (72 à 1 400), dans l\'ordre, hors de tout autre bouton et de tout panneau', () => {
+  for (const [l, h] of TAILLES) for (const nom of LIEUX) {
+    const d = plan(l, h, lieu(nom)), P = d.places, places = casesBarre(lieu(nom)).map(c => c.nom), min = l === 1400 ? 72 : 54, cas = `${l} × ${h}, ${nom}`;
+    assert.deepEqual(Object.keys(P.cases), places, cas);
+    for (const c of places) {
+      const r = P.cases[c];
+      assert.ok(Math.min(r.l, r.h) >= min, `${cas}, ${c} : ${r.l} × ${r.h}`);
+      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.l <= l && r.y + r.h <= h, `${cas}, ${c} dans la fenêtre`);
+      assert.ok(r.x >= P.barre.x && r.x + r.l <= P.barre.x + P.barre.l && r.y >= P.barre.y && r.y + r.h <= P.barre.y + P.barre.h, `${cas}, ${c} dans la barre`);
+      for (const autre of places) if (autre !== c) assert.ok(!coupent(r, P.cases[autre]), `${cas} : ${c} sur ${autre}`);
+      for (const b of ['lentille', 'pouls', 'temps', 'pause', 'vitesse', 'plus', 'moins', 'feuille', 'puces', 'carnet', 'aide', 'legende', 'objectif', 'economie', 'menace']) if (P[b]) assert.ok(!coupent(r, P[b]), `${cas} : ${c} sur ${b}`);
+    }
+    // l'ordre de lecture : rang par rang, de gauche à droite
+    for (let k = 1; k < places.length; k++) { const a = P.cases[places[k - 1]], b = P.cases[places[k]]; assert.ok(b.y > a.y || b.x > a.x, `${cas} : ${places[k]} après ${places[k - 1]}`); }
+    assert.equal(P.lame === undefined, !places.includes('lame'), `${cas} : [Lame] n'est plus dans la colonne de droite`);
+    if (places.includes('lame')) assert.deepEqual(P.lame, P.cases.lame);
+  }
+});
+
+test('161 (i) : les autres places se rangent autour d\'elle — boutons, feuille, puces, ligne du carnet, aide et [Carnet] dans la fenêtre, sans se couper', () => {
+  for (const [l, h] of TAILLES) for (const nom of LIEUX) for (const portraitU1 of [false, true]) {
+    const P = plan(l, h, lieu(nom), { portraitU1 }).places, cas = `${l} × ${h}, ${nom}`;
+    const boutons = ['lentille', 'pouls', 'pause', 'vitesse', 'plus', 'moins'];
+    for (const b of [...boutons, 'feuille', 'puces', 'carnet', 'aide']) assert.ok(P[b].x >= 0 && P[b].y >= 0 && P[b].x + P[b].l <= l && P[b].y + P[b].h <= h, `${cas} : ${b} dans la fenêtre`);
+    for (const a of boutons) { for (const b of boutons) if (a < b) assert.ok(!coupent(P[a], P[b]), `${cas} : ${a} sur ${b}`); for (const b of ['feuille', 'aide', 'carnet']) assert.ok(!coupent(P[a], P[b]), `${cas} : ${a} sur ${b}`); }
+    assert.ok(!coupent(P.feuille, P.puces), cas);
+    // au paysage, la feuille garde sa hauteur ; au portrait, tout ce qui reste entre les boutons et la barre
+    assert.ok(P.feuille.h >= (l > h ? 200 : 150), `${cas} : feuille de ${P.feuille.h} px`);
+  }
+});
+
+test('161 (a), critère 2 : une case qui s\'ouvre en cours de lieu prend sa place sans qu\'aucune autre bouge ; sans la barre, la disposition d\'avant ne change pas', () => {
+  for (const [l, h] of TAILLES) for (const nom of LIEUX) {
+    const reservees = casesBarre(lieu(nom)), ouvertes = reservees.map(c => ({ ...c, ouverte: true }));
+    assert.deepEqual(plan(l, h, null, { barre: ouvertes }).places, plan(l, h, null, { barre: reservees }).places, `${l}, ${nom}`);
+  }
+  for (const [l, h] of TAILLES) for (const o of [{ j2: true }, { j2: true, u1: true }, { j2: true, u1: true, portraitU1: true }, {}, { u1: true }]) {
+    const avant = disposition(l, h, o); assert.deepEqual(disposition(l, h, { ...o, barre: [] }), avant); assert.equal(avant.places.barre, undefined);
+  }
+  assert.deepEqual(disposition(823, 707, { j2: true, u1: true }).places.lame, { x: 655, y: 651, l: 56, h: 56 });
+});
+
+test('161 (i) : toute cellule du disque peut être amenée au-dessus de la barre, aux trois tailles et à chaque palier', () => {
+  for (const [l, h] of TAILLES) {
+    const d = plan(l, h, TOUT), haut = d.places.barre.y;
+    assert.ok(d.disque.cy + d.disque.rayon <= haut, `${l} : le disque finit à ${d.disque.cy + d.disque.rayon}, la barre commence à ${haut}`);
+    for (const palier of [0, 1, 2]) for (const [x, y] of [[52, 101], [20, 88], [84, 88], [52, 90]]) {
+      const c = placerCamera(l, h, d, palier); viser(c, { cx: x + 0.5, cy: y + 0.5 }); for (let k = 0; k < 200; k++) animer(c, 0.05);
+      const q = versEcran(c, x + 0.5, y + 0.5); assert.ok(q.y <= haut, `${l}, palier ${palier}, (${x}, ${y}) : ${q.y} sous ${haut}`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------- le DOM
+
+function page(l, h, notions = TOUT) {
+  const document = creerDocument(), appels = [], controle = { bouton: (...a) => { appels.push(a); return true; } };
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), barre = casesBarre(notions);
+  hud.disposer(l, h, { u1: true, barre });
+  const d = ecran.disposer(l, h, { u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, l, h, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+  const vue = creerLecteur().lire(trameEveil({ corps: CORPS, coeurs: [COEUR], jetons: { libres: 1 }, tic: 300 }));
+  const montrer = etat => { const m = modeleHud({ vue, etat, camera, disposition: d, notions }); hud.image(m); ecran.image(m, vue, camera, etat, {}); return m; };
+  return { document, appels, d, montrer, caseDe: nom => role(document.body, nom === 'lame' ? 'lame' : `ordre-${nom}`) };
+}
+const REPOS = { arme: null, lame: false, jalons: [], jalonRefuse: null, clavier: false, croix: null, visee: null };
+const boite = e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: parseFloat(e.style.height) });
+
+test('161 (a) et (e) : le DOM — une barre d\'outils nommée, une case par ordre ouvert avec signe et mot, [Appel] pressé au repos ; la case touchée va au contrôle', () => {
+  const p = page(823, 707); p.montrer(REPOS);
+  const barre = role(p.document.body, 'barre-ordres'); assert.equal(barre.getAttribute('role'), 'toolbar'); assert.ok(barre.getAttribute('aria-label').length > 3);
+  assert.equal(barre.style.pointerEvents ?? /pointer-events:\s*none/.test(barre.style.cssText) ?? '', /pointer-events:\s*none/.test(barre.style.cssText ?? '') ? true : 'none', 'les trous laissent passer le toucher');
+  for (const c of CASES) {
+    const e = p.caseDe(c.nom);
+    if (!c.ecrite) { assert.ok(e === null || !visible(e), `${c.nom} : place vide`); continue; }
+    assert.ok(visible(e), c.nom); assert.equal(e.tagName, 'BUTTON');
+    assert.deepEqual(boite(e), { x: p.d.places.cases[c.nom].x, y: p.d.places.cases[c.nom].y, l: p.d.places.cases[c.nom].l, h: p.d.places.cases[c.nom].h }, c.nom);
+    assert.equal(e.getAttribute('aria-pressed'), c.nom === 'appel' ? 'true' : 'false', c.nom);
+    assert.ok(chercher(e, x => x.className === 'mot')[0].textContent.includes(c.mot), c.nom);
+    if (c.lettre) assert.equal(e.getAttribute('aria-keyshortcuts'), c.lettre);
+    p.appels.length = 0; e.declencher('click'); assert.deepEqual(p.appels, [c.nom === 'lame' ? ['lame'] : ['ordre', c.nom]], c.nom);
+  }
+  // une seule case pressée, celle de l'ordre armé
+  for (const [etat, nom] of [[{ arme: 'tenir' }, 'tenir'], [{ arme: 'dabord' }, 'dabord'], [{ arme: 'route' }, 'route'], [{ lame: true }, 'lame']]) {
+    p.montrer({ ...REPOS, ...etat });
+    assert.deepEqual(CASES.filter(c => c.ecrite && p.caseDe(c.nom).getAttribute('aria-pressed') === 'true').map(c => c.nom), [nom]);
+  }
+});
+
+test('161 (c) : dès le premier jalon la case [Route] devient [Envoyer], à la même place, et reste pressée ; la ligne d\'aide porte [Annuler], 44 px au moins', () => {
+  for (const [l, h] of TAILLES) {
+    const p = page(l, h); p.montrer({ ...REPOS, arme: 'route' });
+    const e = p.caseDe('route'), avant = boite(e); assert.match(e.textContent, /Route/);
+    const m = p.montrer({ ...REPOS, arme: 'route', jalons: JALONS.slice(0, 1) });
+    assert.match(e.textContent, /Envoyer/); assert.deepEqual(boite(e), avant); assert.equal(e.getAttribute('aria-pressed'), 'true');
+    p.appels.length = 0; e.declencher('click'); assert.deepEqual(p.appels, [['ordre', 'route']]);
+    const aide = role(p.document.body, 'aide-ordre'), annuler = role(p.document.body, 'annuler-ordre');
+    assert.ok(visible(aide)); assert.equal(aide.getAttribute('role'), 'status'); assert.match(aide.textContent, /Jalon 1 posé/); assert.ok(m !== null);
+    assert.ok(visible(annuler)); assert.match(annuler.textContent, /Annuler/);
+    assert.ok(Math.min(parseFloat(annuler.style.minWidth), parseFloat(annuler.style.minHeight)) >= 44, `${annuler.style.minWidth} × ${annuler.style.minHeight}`);
+    p.appels.length = 0; annuler.declencher('click'); assert.deepEqual(p.appels, [['annulerOrdre']]);
+    p.montrer({ ...REPOS, arme: 'tenir' }); assert.equal(visible(annuler), false); assert.match(aide.textContent, /^Tenir/);
+    p.montrer(REPOS); assert.equal(visible(aide), false); assert.match(e.textContent, /Route/);
+  }
+});
+
+test('161 (e) : la lettre de chaque case se lit quand un clavier a servi, jamais au doigt', () => {
+  const p = page(823, 707), lettres = () => CASES.filter(c => c.ecrite && c.lettre).map(c => { const k = chercher(p.caseDe(c.nom), x => x.className === 'touche')[0]; return k && visible(k) ? k.textContent : null; });
+  p.montrer(REPOS); assert.deepEqual(lettres(), [null, null, null, null]);
+  p.montrer({ ...REPOS, clavier: true }); assert.deepEqual(lettres(), ['F', 'T', 'G', 'L']);
+});
+
+test('161 (a) et (i) : la barre se cache sous la pioche ; à l\'Éveil et sans notion d\'ordre, elle n\'existe pas', () => {
+  const p = page(823, 707); p.montrer({ ...REPOS, pioche: { focus: -1, defilement: 0, nombre: 4, planche: 'A', grande: false } });
+  assert.equal(visible(role(p.document.body, 'barre-ordres')), false);
+  const q = page(823, 707, ['appel', 'priorite']); q.montrer(REPOS); const b = role(q.document.body, 'barre-ordres'); assert.ok(b === null || !visible(b));
+});
+
+test('161 (i) : la ligne du carnet et la bulle de première rencontre se taisent tant qu\'un ordre est armé — la page lit ordreEnCours', () => {
+  assert.equal(ordreEnCours(REPOS), false);
+  for (const e of [{ arme: 'tenir' }, { arme: 'route', jalons: JALONS }, { lame: true }]) assert.equal(ordreEnCours({ ...REPOS, ...e }), true, JSON.stringify(e));
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(src, /ordreEnCours\(/); assert.match(src, /casesBarre\(/); assert.match(src, /barre/);
+});
+
+// ---------------------------------------------------------------- l'accessibilité (WCAG 1.4.1, 1.4.3, 1.4.11)
+
+test('161, accessibilité : contraste ≥ 4,5:1 des mots et ≥ 3:1 des bords ; la case armée se distingue aussi par sa forme ; texte ≥ 14 px', () => {
+  const lin = v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+  const lum = c => { const n = parseInt(c.slice(1), 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
+  const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const K = COULEURS_BARRE;
+  for (const [t, f] of [[K.texte, K.fond], [K.texteArmee, K.fondArmee], [K.texte, K.fondAide], [K.lettre, K.fond], [K.lettreArmee, K.fondArmee]]) assert.ok(contraste(t, f) >= 4.5, `${t} sur ${f} : ${contraste(t, f).toFixed(2)}`);
+  for (const [t, f] of [[K.bord, K.fond], [K.bordArmee, K.fond], [K.bordArmee, K.fondArmee]]) assert.ok(contraste(t, f) >= 3, `bord ${t} sur ${f} : ${contraste(t, f).toFixed(2)}`);
+  for (const c of Object.values(K)) assert.ok(STYLE.includes(c), `${c} vient de la feuille de style`);
+  assert.match(STYLE, /\.ordre\[aria-pressed="true"\][^}]*border-width: 3px/, 'armée : un bord de 3 px, pas la couleur seule');
+  assert.doesNotMatch(STYLE.slice(STYLE.indexOf('.barreOrdres')).split('\n').filter(x => /\.ordre|\.barreOrdres|\.aideOrdre/.test(x)).join('\n'), /font-size: (\d|1[0-3])px/);
+});
+
+test('§ 6.5 : l\'aide des gestes dit la barre et la croix du clavier', () => {
+  const lignes = AIDE_GESTES.flatMap(x => (typeof x === 'string' ? [x] : Object.values(x))).flat().join('\n');
+  assert.match(lignes, /barre/); assert.match(lignes, /Maj/); assert.match(lignes, /croix/);
+});
+
+// ---------------------------------------------------------------- la toile
+
+const ecranDe = (b, o = {}) => scene(b.vue, b.etat(), b.camera, { u1: true, ...o }).ordres;
+test('161 (c) : la toile montre le chemin entier de l\'esquisse, ses jalons numérotés, le jalon refusé à sa place avec sa cause', () => {
+  const b = banc(); b.ordre('route'); b.clic(JALONS[0]).clic(JALONS[1]).clic([8, 70]);
+  const S = ecranDe(b); assert.deepEqual(S.jalons.map(j => [j.rang, j.genre]), [[1, 'pose'], [2, 'pose'], [3, 'refuse']]);
+  const q = b.ecran([8, 70]); assert.ok(Math.hypot(S.jalons[2].x - q.x, S.jalons[2].y - q.y) < 2); assert.match(S.jalons[2].texte.replaceAll(' ', ' '), /^Jalon 3 : trop loin$/);
+  assert.ok(S.chemins.length === 1 && S.chemins[0].n > 15, 'le chemin d\'un trait'); assert.equal(S.chemins[0].genre, 'esquisse');
+  b.survol(JALONS[2]); assert.ok(ecranDe(b).chemins[0].n > S.chemins[0].n, 'jusqu\'au point visé');
+});
+
+test('158 (c) et 161 : une Route posée garde son chemin et ses jalons sur la toile, le jalon courant se distingue, les passés s\'effacent ; envoyée et pas encore publiée, elle est en tirets', () => {
+  const b = banc(); b.trame({ epingles: [{ numero: 5, x: 76, y: 24, t0: 100, type: 4 }], s1: { ordres: [[4, 0, 2, 0, 0, 2, 3, ...JALONS[0], ...JALONS[1], ...JALONS[2], -1, -1, 1, 600]] } });
+  const S = ecranDe(b); assert.deepEqual(S.jalons.map(j => [j.rang, j.genre]), [[1, 'passe'], [2, 'courant'], [3, 'suite']]); assert.equal(S.chemins[0].genre, 'route'); assert.ok(S.chemins[0].n > 10);
+  const c = banc(); c.ordre('route'); c.clic(JALONS[0]).clic(JALONS[1]); c.ordre('route');
+  const T = ecranDe(c); assert.equal(T.chemins[0].genre, 'attendue'); assert.deepEqual(T.jalons.map(j => j.genre), ['attendu', 'attendu']);
+});
+
+test('161 (b) et (e) : la toile montre le disque de Tenir, la croix et la bulle de visée ; rien au repos', () => {
+  const b = banc(); let S = ecranDe(b); assert.deepEqual([S.jalons.length, S.chemins.length, S.disque, S.croix, S.bulle], [0, 0, null, null, null]);
+  b.ordre('tenir'); b.survol(CORPS_NU); S = ecranDe(b); const q = b.ecran(CORPS_NU);
+  assert.ok(Math.hypot(S.disque.x - q.x, S.disque.y - q.y) < 2); assert.ok(Math.abs(S.disque.r - 6 * b.camera.echelle) < 1); assert.match(S.bulle.texte, /^Tenir ce bras$/);
+  b.survol(NU); S = ecranDe(b); assert.equal(S.disque, null); assert.equal(S.bulle.refus, true);
+  b.touche('KeyC'); S = ecranDe(b); assert.ok(S.croix !== null);
+});
+
+test('161 (i) : un tracé d\'ordre passe sous les étiquettes, jamais dessus ; la bulle de visée reste dans l\'écran', () => {
+  const b = banc(); b.ordre('route'); b.clic(JALONS[0]).clic(JALONS[1]); b.survol(JALONS[2]);
+  const document = creerDocument(), toile = document.createElement('canvas'), L = creerLentilles({ toile });
+  L.dessiner(b.vue, { ...b.etat(), lentille: 1 }, b.camera, { largeur: 823, hauteur: 707, u1: true, echelle: 1, eviter: [], eviterRessenti: [] });
+  const A = toile.getContext('2d').appels, trait = A.findLastIndex(a => a[0] === '=strokeStyle' && a[1] === '#ffd27a'), numeros = A.findIndex(a => a[0] === 'fillText' && a[1] === '1');
+  const bulle = A.findIndex(a => a[0] === 'fillText' && /^Jalon 3/.test(a[1]));
+  assert.ok(numeros >= 0, 'les jalons sont numérotés'); assert.ok(bulle > numeros, 'la bulle après le tracé'); assert.ok(trait >= 0);
+  const etiquettes = A.map((a, k) => [a, k]).filter(([a]) => a[0] === 'fillText' && a[1].length > 3 && !/^Jalon/.test(a[1])).map(([, k]) => k);
+  if (etiquettes.length > 0) assert.ok(Math.min(...etiquettes) > A.findIndex(a => a[0] === 'stroke'), 'des étiquettes après les traits');
+  for (const c of [[2, 52], [101, 52], [52, 3], [52, 100]]) { b.survol(c); const S = ecranDe(b); if (S.bulle) assert.ok(S.bulle.x - S.bulle.l / 2 >= 0 && S.bulle.x + S.bulle.l / 2 <= 823 && S.bulle.y - S.bulle.h / 2 >= 0 && S.bulle.y + S.bulle.h / 2 <= 707, JSON.stringify(S.bulle)); }
+  assert.ok(FLOCON && LOIN && DEPART && changerPalier);
+});
