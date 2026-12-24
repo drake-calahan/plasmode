@@ -35,7 +35,8 @@ export const CIBLES = Object.freeze({
 const dernier = (l, type) => l.filter(c => c.type === type).pop() ?? null;
 const pres = (c, [x, y]) => c !== null && Math.hypot(c.x - x, c.y - y) <= 3;
 /**
- * Les scénarios d'un lieu : `{ nom, moyen, route (sous le seuil d'une Route), fait(m) (les gestes), voulu(commandes, cibles) }`. m : la main
+ * Les scénarios d'un lieu : `{ nom, moyen, route (sous le seuil d'une Route), avant(m) (les épingles posées d'avance, hors du compte), fait(m)
+ * (les gestes), voulu(commandes, numeros) }` ; `numeros` : les épingles choisies par `parcourir`, dans l'ordre. m : la main
  * (mainNeuve) — `case(nom)` touche une case de la barre, `cible(c)` une cellule, `glisser(a, b)`, `touche(code)`, `maj(tenue)`, `croix(c)` mène
  * la croix à une cellule, flèches tenues.
  */
@@ -59,6 +60,17 @@ export function scenarios(lieu) {
     clavier: async m => { await m.touche('KeyJ'); await m.touche('KeyC'); for (const j of J.slice(0, n)) { await m.croix(j); if (j !== J[n - 1]) await m.touche('Enter', { maj: true }); } await m.touche('Enter', { maj: true }); await m.touche('Enter'); },
   }, { route: true });
   for (const n of [3, 4]) ajouter(`Route de ${n} jalons, Maj tenue`, route(n), { souris: async m => { await m.maj(true); for (const j of J.slice(0, n)) await m.cible(j); await m.maj(false); } }, { route: true });
+  // trois épingles posées d'avance (le Scripté en a posé à l'ouverture du lieu, les jalons complètent) : D'abord sur la 2, Lever la 1, Tab de 1 à 3
+  const posees = { avant: async m => { for (const j of J) { if ((await m.epingles()).length >= 3) break; await m.cible(j); await m.avancer(0.4); } } };
+  ajouter('D\'abord, une épingle posée', cs => dernier(cs, 'prioriser')?.epingle === 2, {
+    souris: async m => { await m.case('dabord'); await m.epingle(2); }, doigt: async m => { await m.case('dabord'); await m.epingle(2); },
+    clavier: async m => { await m.touche('Tab'); await m.touche('Tab'); await m.touche('KeyF'); },
+  }, posees);
+  const lever = async m => { await m.epingle(1); await m.bouton('.hud button[data-nom="lever"], .hud button[data-role="lever"]', '[Lever]'); };
+  ajouter('Lever, une épingle posée', cs => dernier(cs, 'rappeler')?.epingle === 1, {
+    souris: lever, doigt: lever, clavier: async m => { await m.touche('Tab'); await m.touche('Delete'); },
+  }, posees);
+  ajouter('Tab, les épingles par numéro', (cs, n) => n.length === 3 && n.every((x, k) => x === k + 1), { clavier: async m => { for (let k = 0; k < 3; k++) await m.parcourir(); } }, posees);
   if (lieu === 'contact') {
     ajouter('Tenir, une place du corps', cs => { const c = dernier(cs, 'appeler'); return c !== null && c.ordre === 'tenir'; }, {
       souris: async m => { await m.case('tenir'); await m.cible(C.depart); }, doigt: async m => { await m.case('tenir'); await m.cible(C.depart); },
@@ -105,11 +117,11 @@ export function verdictBarre(releves) {
   });
 }
 
-const TOUCHES = { KeyC: ['c', 67], KeyF: ['f', 70], KeyT: ['t', 84], KeyJ: ['j', 74], KeyL: ['l', 76], Enter: ['Enter', 13], Escape: ['Escape', 27], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40] };
+const TOUCHES = { KeyC: ['c', 67], KeyF: ['f', 70], KeyT: ['t', 84], KeyJ: ['j', 74], KeyL: ['l', 76], Enter: ['Enter', 13], Tab: ['Tab', 9], Delete: ['Delete', 46], Escape: ['Escape', 27], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40] };
 
 /** La main : elle donne des entrées au navigateur par l'api de conteneur.mjs, et compte ses gestes (`m.n`, `m.suite`). */
 export function mainNeuve(a, moyen, { lire, image }) {
-  const m = { n: 0, suite: [] }, compter = quoi => { m.n++; m.suite.push(quoi); };
+  const m = { n: 0, suite: [], numeros: [] }, compter = quoi => { m.n++; m.suite.push(quoi); };
   let majTenue = false;
   const ecran = ([x, y]) => lire(`(() => { const p = window.__v2.versEcran(${x} + 0.5, ${y} + 0.5); return { x: p.x, y: p.y }; })()`);
   const surToile = async (p, quoi) => { const e = await lire(`(() => { const e = document.elementFromPoint(${p.x}, ${p.y}); return e ? { toile: e.tagName === 'CANVAS', nom: e.closest('[data-role]')?.dataset.role ?? e.tagName } : null; })()`); if (e === null || !e.toile) throw new Error(`${quoi} est sous ${e ? e.nom : 'rien'} (${Math.round(p.x)}, ${Math.round(p.y)})`); };
@@ -131,10 +143,14 @@ export function mainNeuve(a, moyen, { lire, image }) {
   const cle = (type, code, repete = false) => { const [key, vk] = TOUCHES[code]; return a.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers: majTenue ? 8 : 0, autoRepeat: repete }); };
   m.cible = async c => { const p = await ecran(c); await surToile(p, `la cellule ${c}`); compter(`cible ${c}`); await appui(p); };
   m.glisser = async (c, d) => { const p = await ecran(c), q = await ecran(d); await surToile(p, `la cellule ${c}`); await surToile(q, `la cellule ${d}`); compter(`glisser ${c} > ${d}`); await appui(p, q); };
-  m.bouton = async (sel, quoi) => { const p = await lire(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); if (p === null) throw new Error(`absent : ${quoi}`); compter(quoi); await appui(p); };
+  m.bouton = async (sel, quoi) => { const p = await lire(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); if (p === null) throw new Error(`absent : ${quoi}`); compter(quoi); await appui(p); };
   m.case = nom => m.bouton(`.hud [data-ordre="${nom}"]`, `[${nom}]`);
   m.maj = async tenue => { if (tenue) { majTenue = true; await a.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 8 }); } else { majTenue = false; await a.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 0 }); } await image(); };
   m.touche = async (code, { maj = false } = {}) => { if (maj) await m.maj(true); compter(maj ? `Maj + ${code}` : code); await cle('keyDown', code); await cle('keyUp', code); if (maj) await m.maj(false); await image(); };
+  m.avancer = async s => { await a.eval(`window.__v2.avancer(${s})`); await image(); };
+  m.epingles = () => lire('window.__v2.epingles().map(e => ({ numero: e.numero, x: e.x, y: e.y }))');
+  m.epingle = async n => { const e = (await m.epingles()).find(e => e.numero === n); if (e === undefined) throw new Error(`l'épingle ${n} n'est pas posée`); await m.cible([e.x, e.y]); };
+  m.parcourir = async () => { await m.touche('Tab'); m.numeros.push(await lire('window.__v2.controle().epingle')); };
   // une flèche tenue : un appui, des répétitions
   const tenir = async (code, fois) => { if (fois <= 0) return; compter(`${code} tenue`); for (let k = 0; k < fois; k++) await cle('keyDown', code, k > 0); await cle('keyUp', code); await image(); };
   m.croix = async ([x, y]) => {
@@ -192,13 +208,14 @@ export default async function sonde(a) {
         await ouvrir();
         await a.eval('window.__v2.automate(true)'); for (let k = 0; k < s.meneAvant; k += 5) await a.eval('window.__v2.avancer(5)');
         await a.eval('window.__v2.automate(false)'); await a.eval('window.__v2.avancer(0.2)'); await image();
+        if (s.avant) await s.avant(mainNeuve(a, 'souris', { lire, image }));
         const avant = await lire('window.__v2.journal().length'), m = mainNeuve(a, s.moyen, { lire, image });
         await s.fait(m);
         // un acte à aperçu attend [Confirmer] : il compte
         if (await lire('window.__v2.controle().fantome !== null')) { r.apercu = true; await attendre(600); if (s.moyen === 'clavier') await m.touche('Enter'); else await m.bouton('.hud button[data-nom="confirmer"]', '[Confirmer]'); }
-        r.gestes = m.n; r.suite = m.suite;
+        r.gestes = m.n; r.suite = m.suite; if (m.numeros.length) r.numeros = m.numeros;
         await a.eval('window.__v2.avancer(0.4)'); await image();
-        r.commandes = (await lire('window.__v2.journal()')).slice(avant).map(e => e.commande); r.parti = s.voulu(r.commandes) === true;
+        r.commandes = (await lire('window.__v2.journal()')).slice(avant).map(e => e.commande); r.parti = s.voulu(r.commandes, m.numeros) === true;
         r.message = await lire('window.__v2.controle().message ?? null');
         await relireErreurs(`${s.nom} (${s.moyen})`);
       } catch (e) { r.manque = String(e.message ?? e).slice(0, 300); }
