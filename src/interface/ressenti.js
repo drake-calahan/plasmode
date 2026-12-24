@@ -97,6 +97,7 @@ export function creerRessenti() {
       else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = true;
       else if (type === EVENEMENTS.sortAnnonce && a2 === ACTES_SORT.devorer) sort(vue, a1, a3);
       else if (type === EVENEMENTS.merciLeve && a2 === JOUEUR) leverSorts(vue);
+      else if (type === EVENEMENTS.organismeMort && a1 !== JOUEUR) sansSorts(o => o.org !== a1);
     }
     if (delie && t - ticRupture > APPARIEMENT) {
       const i = lieuSeparation(vue);
@@ -133,16 +134,13 @@ export function creerRessenti() {
       return;
     }
   }
+  // garde les sorts que `tient` retient, et rend si l'un d'eux est parti
+  function sansSorts(tient) { const L = modele.sorts, n = L.length; for (let k = n - 1; k >= 0; k--) if (!tient(L[k])) L.splice(k, 1); return L.length < n; }
   // (décision 159 c) une rivale ne presse plus un cœur du joueur : sa merci tombe, et le sort qu'elle avait annoncé quitte le champ 24 ;
-  // l'alerte part au même tic, et le carnet le dit. Le sort d'une autre, encore annoncé, reste
+  // l'alerte part au même tic, et le carnet le dit. Le sort d'une autre, encore annoncé, reste ; celui d'une rivale morte part sans un mot
   function leverSorts(vue) {
-    const T = vue.intentionsAutres, L = modele.sorts, n = L.length;
-    for (let k = n - 1; k >= 0; k--) {
-      let tient = false;
-      for (let r = 0; r < IA_LIGNES && !tient; r++) tient = T[r * IA_LARGEUR] === L[k].org && T[r * IA_LARGEUR + 1] === GENRES_INTENTION.sort;
-      if (!tient) L.splice(k, 1);
-    }
-    if (L.length < n) annonces.push({ cle: 'sort.leve', texte: SORT_LEVE });
+    const T = vue.intentionsAutres, annonce = o => { for (let r = 0; r < IA_LIGNES; r++) if (T[r * IA_LARGEUR] === o.org && T[r * IA_LARGEUR + 1] === GENRES_INTENTION.sort) return true; return false; };
+    if (sansSorts(annonce)) annonces.push({ cle: 'sort.leve', texte: SORT_LEVE });
   }
   const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par

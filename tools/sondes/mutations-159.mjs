@@ -25,9 +25,11 @@ const MUTATIONS = [
   ['C7', 'la ligne de la merci tombée n\'est pas rendue', TR, "attaquant: l.attaquant });\n  liberer(l);", 'attaquant: l.attaquant });', parade],
   ['E1', 'l\'alerte reste après la merci tombée', RS, 'else if (type === EVENEMENTS.merciLeve && a2 === JOUEUR) leverSorts(vue);', '', alerte],
   ['E2', 'la merci d\'une rivale qui se lève efface l\'alerte du joueur', RS, 'EVENEMENTS.merciLeve && a2 === JOUEUR', 'EVENEMENTS.merciLeve', alerte],
-  ['E3', 'une autre alerte, encore annoncée, tombe avec elle', RS, 'if (!tient) L.splice(k, 1);', 'L.splice(k, 1);', alerte],
-  ['E4', 'le carnet ne dit pas que le cœur est dégagé', RS, "if (L.length < n) annonces.push({ cle: 'sort.leve'", "if (false) annonces.push({ cle: 'sort.leve'", alerte],
+  ['E3', 'une autre alerte, encore annoncée, tombe avec elle', RS, 'if (sansSorts(annonce))', 'if (sansSorts(() => false))', alerte],
+  ['E4', 'le carnet ne dit pas que le cœur est dégagé', RS, 'if (sansSorts(annonce)) annonces.push', 'if (sansSorts(annonce) && false) annonces.push', alerte],
   ['E5', 'l\'alerte conseille la Morsure, qui ne dégage rien', A2, 'Dégage-le : tranche à la Lame ce qui le presse.', 'Dégage-le : Poussée vers lui, Morsure sur elle.', alerte],
+  ['E6', 'l\'alerte d\'une rivale morte reste', RS, 'sansSorts(o => o.org !== a1);', ';', alerte],
+  ['E7', 'la mort d\'une rivale efface l\'alerte d\'une autre', RS, 'sansSorts(o => o.org !== a1);', 'sansSorts(() => false);', alerte],
   ['B1', 'dévoré, la carte dit « Plus de cellule »', EJ, 'const titre = devore ? COEUR_DEVORE', 'const titre = false ? COEUR_DEVORE', carte],
   ['B2', 'dévoré, la ligne de cause est celle d\'avant', FI, 'return azur.devore ?', 'return false ?', carte],
   ['B3', 'le suivi ne lit pas qui a dévoré le joueur', VE, 'a1 === JOUEUR && V[b + EV_A2] === s.org) s.devore', 'a1 === JOUEUR) s.devore', carte],
@@ -38,6 +40,7 @@ const MUTATIONS = [
   ['B8', 'la merci d\'Azur sur le joueur, levée, compte pour la sienne', VE, 'V[b + EV_A2] === s.org && s.merci !== null', 's.merci !== null || a1 >= 0', carte],
   ['B9', 'le nombre de secondes est écrit en dur', FI, 'il en faut ${azur.pas} de suite.', 'il en faut 6 de suite.', carte],
   ['B10', 'jamais privée, la carte garde la ligne d\'avant', FI, "if (azur.serie === 0) return 'Azur a toujours gardé un flocon.';", 'if (azur.serie === 0) return null;', carte],
+  ['B11', '« Pour gagner » se lit avant la cause', EJ, 'for (let k = ENTETE_FIN; k < mo.lignes.length; k++) {', 'for (let k = mo.lignes.length - 1; k >= ENTETE_FIN; k--) {', carte],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

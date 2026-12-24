@@ -32,6 +32,10 @@ const CRAN_ETROIT = 220;
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 
+/** Les lignes d'en-tête de carteFinLieuModele : le lieu, la durée, le pic de cellules. */
+const ENTETE_FIN = 3;
+/** Un texte dont aucune ligne ne commence par « ; », « : », « ! », « ? » ou « » » : leur espace devient insécable. */
+const insecable = t => t.replace(/ (?=[;:!?»])/g, '\u00a0');
 /**
  * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic ; lot L3, tâche
  * 4 : aSuivre) : `{ titre, lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
@@ -749,7 +753,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   /** La carte de fin d'un lieu (`carte` : seance.issue()). */
   function montrerFin(carte) {
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
-    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
+    // (décision 159 b) la cause juste sous le titre, sur des lignes courtes ; le lieu, la durée et le pic (ENTETE_FIN) après, en retrait
+    for (let k = ENTETE_FIN; k < mo.lignes.length; k++) {
+      const l = creer('div', null, null, lignes); l.textContent = insecable(mo.lignes[k]);
+      l.style.cssText = 'max-width:38em;margin:0 auto 6px;text-wrap:balance';
+    }
+    for (let k = 0; k < ENTETE_FIN; k++) {
+      const l = creer('div', null, null, lignes); l.textContent = insecable(mo.lignes[k]); l.setAttribute('data-genre', 'entete');
+      l.style.cssText = k === 0 ? 'opacity:.7;margin-top:14px' : 'opacity:.7';
+    }
     if (carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, 'rejouer', boutons, ETIQUETTES.rejouer, () => A.rejouer());
     // (lot L2-5, 119 c) la page du carnet reste lisible après la fin : [Carnet], quand elle s'est ouverte ; [Fermer] rend
