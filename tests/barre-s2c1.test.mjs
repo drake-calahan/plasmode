@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
-import { creerHud, disposition, modeleHud, STYLE } from '../src/interface/hud.js';
+import { creerHud, disposition, modeleHud, placeCarnet, STYLE } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { COULEURS_BARRE } from '../src/interface/barre.js';
 import { casesBarre, ordreEnCours, CASES } from '../src/interface/ordres.js';
@@ -52,6 +52,34 @@ test('161 (i) : les autres places se rangent autour d\'elle — boutons, feuille
     assert.ok(!coupent(P.feuille, P.puces), cas);
     // au paysage, la feuille garde sa hauteur ; au portrait, tout ce qui reste entre les boutons et la barre
     assert.ok(P.feuille.h >= (l > h ? 200 : 150), `${cas} : feuille de ${P.feuille.h} px`);
+  }
+});
+
+// Relevé sur la vraie page (Premier contact, trois épingles) : la question a 228 px de contenu à l'échelle 1, 240 à 1,35 (deux lignes de 17 px à
+// l'échelle, trois choix de 48 px et leurs marges, 32 px de bords) ; à 823 × 707, sa place en avait 200 et coupait le troisième choix.
+test('critère 2, 161 (g) : « Remplacer quelle épingle ? » montre ses trois choix sans défiler, au ras de la barre, et la ligne du carnet monte au-dessus d\'elle', () => {
+  assert.match(STYLE, /\.question \.choix \{[^}]*min-height: 48px; margin: 0 0 6px/);
+  for (const [l, h] of [...TAILLES, [1024, 768], [1920, 1080]]) for (const nom of LIEUX) {
+    // (l'acte II au portrait n'a que 154 px entre ses boutons et la barre, 160 avant elle : la question y défile, comme avant)
+    const d = plan(l, h, lieu(nom)), P = d.places, cas = `${l} × ${h}, ${nom}`, contenu = 32 + 2 * 17 * (d.e ?? 1) + 3 * 54;
+    assert.ok(P.question, cas); assert.ok(P.question.h >= contenu, `${cas} : ${P.question.h} px pour ${contenu}`);
+    assert.deepEqual([P.question.x, P.question.l, P.question.y + P.question.h], [P.feuille.x, P.feuille.l, P.feuille.y + P.feuille.h], `${cas} : le bas et les bords de la feuille`);
+    for (const b of ['lentille', 'pouls', 'pause', 'vitesse', 'plus', 'moins', 'objectif', 'economie']) if (P[b]) assert.ok(!coupent(P.question, P[b]), `${cas} : la question sur ${b}`);
+    for (const c of Object.keys(P.cases)) assert.ok(!coupent(P.question, P.cases[c]), `${cas} : la question sur ${c}`);
+    if (l > h) { const q = placeCarnet(d, { feuille: null, question: {} }, { x: 0, y: 0, l: 0, h: 0 }); assert.ok(q.y + q.h <= P.question.y, `${cas} : la ligne du carnet sous la question`); }
+  }
+  const p = page(823, 707), e = role(p.document.body, 'question'), P = p.d.places;
+  assert.deepEqual(boite(e), { x: P.question.x, y: P.question.y, l: P.question.l, h: P.question.h });
+});
+
+// Relevé sur la vraie page : « Jalon 2 posé : touche pour le jalon 3, ou Envoyer · 1 Appel » fait 436 px à l'échelle 1 ; à 823 × 707, il lui en restait 417
+// à côté d'[Annuler], et la consigne se pliait en deux lignes dans une plaque à moitié vide.
+test('161 (i) : au paysage, la consigne de la Route tient sur une ligne à côté d\'[Annuler], centrée sur le disque', () => {
+  for (const [l, h] of [[1400, 966], [823, 707]]) for (const nom of LIEUX) {
+    const d = plan(l, h, lieu(nom)), e = d.e ?? 1, a = d.places.aide, cas = `${l} × ${h}, ${nom}`;
+    assert.ok(a.l - 8 - 78 * e - 28 * e >= 436 * e, `${cas} : ${a.l} px`);
+    assert.ok(Math.abs(a.x + a.l / 2 - l / 2) <= 1, `${cas} : centrée`);
+    assert.deepEqual([a.y, a.h], [d.places.carnet.y, d.places.carnet.h], `${cas} : à la hauteur de la ligne du carnet`);
   }
 });
 
