@@ -55,6 +55,15 @@ test('S1-18 : ordres-s2c1.mjs — le verdict des gestes nomme l\'ordre au-dessus
   assert.equal(route.voulu([dite]), true); assert.equal(route.voulu([{ ...dite, jalons: [a] }]), false, 'un jalon manque'); assert.equal(route.voulu([]), false);
 });
 
+test('S1-18 : ordres-s2c1.mjs lève un Appel avant de compter quand le Scripté les a tous donnés à l\'ouverture (décision 162) : un ordre neuf ouvrirait « Remplacer quelle épingle ? », un geste de plus', async () => {
+  const { aLever } = await import('../tools/sondes/ordres-s2c1.mjs'), S = nom => scenarios('contact').find(s => s.nom === nom), trois = [{ numero: 1 }, { numero: 3 }, { numero: 2 }];
+  assert.equal(aLever(S('Appel, toucher la cible'), trois, 0), 3, 'la dernière posée');
+  assert.equal(aLever(S('Tenir, une place du corps'), trois, 0), 3);
+  assert.equal(aLever(S('Appel, toucher la cible'), trois.slice(0, 2), 1), null, 'un jeton est libre : rien à lever');
+  assert.equal(aLever(S('D\'abord, une épingle posée'), trois, 0), null, 'ce scénario veut ses trois épingles');
+  assert.equal(aLever(S('Appel, toucher la cible'), [], 0), null);
+});
+
 test('161, critère 2 : ordres-s2c1.mjs — le verdict de la barre rend, par taille, la plus petite case, celles qui bougent ou s\'en vont, et les fautes de l\'écran avec leur instant', () => {
   const c = (nom, x, cote = 60) => ({ nom, x, y: 600, l: cote, h: cote }), r = (o = {}) => ({ taille: '823 × 707', instant: 'tic 1', tic: 1, carte: false, cases: [c('appel', 0), c('dabord', 70, 56)], coupes: [], chevauchements: [], hors: [], ...o });
   const [bon] = verdictBarre([r({ disque: { dessous: 0, basse: { dessus: true } } }), r({ instant: 'tic 2' })]);
