@@ -12,6 +12,8 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
+import { refusCoupe } from '../src/interface/offre.js';
+import { BP_LARGEUR, BP_SEUL, EP_LARGEUR, EP_LIGNES, JE_LIBRES, PROPRIO_MUR, VIDE } from '../src/logique/trame-format.js';
 
 /** Monde de l'acte I, W × H, deux organismes : le joueur (1) et Azur (2), barre d'Azur sur y = yb, x de xa à xb. */
 function scene({ W = 40, H = 30, yb = 15, xa = 15, xb = 25, joueur = [[5, 15], [6, 15], [7, 15]], acte = 1, souche = 0 } = {}) {
@@ -132,6 +134,29 @@ test('J2-08 b bis : là où tout le trait compte, tout ce que ses deux bouts per
     assert.ok(codes[0] || !codes[1], `trait ${k} : permis par ses bouts, refusé par le trait entier (${JSON.stringify([c, joueur, murs])})`);
   }
   assert.ok(avant >= 60 && apres > avant && apres < 400, `${avant} permis par les bouts, ${apres} par le trait entier, sur 400`);
+});
+
+// (décision 157 g, reprise) l'écran lit le trait comme la commande, dans les deux genres de lieu : sinon un trait plein se refuse à
+// [Confirmer], ou un trait permis reste pointillé. Des murs partout où le trait passe : un mur entre les bouts, et un bout sur un mur.
+test('J2-08 b ter : 600 traits au hasard entre des murs — l\'écran (refusCoupe) et la commande rendent le même « hors territoire »', () => {
+  let h = 777; const de = n => { h = (h * 1103515245 + 12345) % 2147483648; return Math.floor(h / 65536) % n; };
+  const ecarts = [], vus = [0, 0]; let murSeul = 0;
+  for (let k = 0; k < 600; k++) {
+    const choisie = k % 2, joueur = [[5, 15]], murs = [];
+    for (let j = 0; j < 3; j++) { const q = [15 + de(10), 8 + de(6)]; if (!joueur.some(p => p[0] === q[0] && p[1] === q[1])) joueur.push(q); }
+    for (let j = 0; j < 40; j++) murs.push([14 + de(12), 6 + de(9)]);
+    const c = { org: 1, x0: 14 + de(12), y0: 5 + de(6), x1: 14 + de(12), y1: 16 + de(6), cible: 2 };
+    const { monde, ix } = scene({ joueur }); monde.etatJ2.lieu.pousseChoisie = choisie;
+    for (const [x, y] of murs) if (monde.proprio[ix(x, y)] === 0) monde.mur[ix(x, y)] = 1;
+    const budget = new Float32Array(BP_LARGEUR); budget[BP_SEUL] = choisie;
+    const jetons = new Float32Array(64); jetons[JE_LIBRES] = 3;
+    const vue = { W: monde.L, H: monde.H, budget, jetons, epingles: new Float32Array(EP_LARGEUR * EP_LIGNES).fill(VIDE), territoire: monde.territoire, proprio: monde.proprio.map((p, i) => (monde.mur[i] ? PROPRIO_MUR : p)) };
+    const ecran = refusCoupe(vue, c) === 11; couper(monde, c); const jeu = refus(monde).includes(11);
+    vus[jeu ? 1 : 0]++; if (ecran !== jeu) ecarts.push([k, choisie, c, ecran, jeu]);
+    if (choisie && jeu && murs.some(([x, y]) => y > c.y0 && y < c.y1)) murSeul++;
+  }
+  assert.ok(vus[0] >= 100 && vus[1] >= 100 && murSeul >= 50, `${vus[0]} permis, ${vus[1]} refusés, ${murSeul} refusés avec un mur entre les bouts`);
+  assert.deepEqual(ecarts.slice(0, 3), [], `${ecarts.length} écarts sur 600`);
 });
 
 test('J2-08 c : jeton immobilisé 180 tics (cause coupe), puis libre ; Humeur de la souche coupée −3 ; sans jeton libre, refus 2', () => {
