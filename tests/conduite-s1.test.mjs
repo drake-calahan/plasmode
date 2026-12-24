@@ -115,7 +115,7 @@ test('162 (c) : à 200 S de vivres ou moins, un flocon vu vaut tout ce qu\'il co
 });
 
 test('162 (d) : le siège se compte au cœur — un lambeau sans cœur sur un flocon plein ne la nourrit plus ; le corps du cœur, si ; et la merci vient en six pas', () => {
-  const s = scene({ flocons: [[46, 20, 1, 500]] }), { monde, azur, ix } = s;
+  const s = scene({ conduite: 1, flocons: [[46, 20, 1, 500]] }), { monde, azur, ix } = s;
   assert.equal(assiegee(monde, azur), true, 'aucune cellule sur un flocon');
   // un bras de x 33 à 46, jusqu'au flocon : elle mange
   for (let x = 33; x <= 46; x++) naitre(monde, azur, ix(x, 20), 1);
@@ -133,6 +133,20 @@ test('162 (d) : le siège se compte au cœur — un lambeau sans cœur sur un fl
   const revele = new Uint8Array(monde.N); assert.equal(assiegee(monde, azur, revele), true);
   for (let p = 0; p < 6; p++) { monde.tic = 31 + 10 * p; s.joueur.livre.fill(0); azur.livre.fill(0); etapeContacts(monde); }
   assert.deepEqual(monde.evenements.filter(e => e.type === 'coeurAMerci').map(e => [e.tic, e.org, e.attaquant]), [[81, 2, 1]]);
+});
+
+test('162 (d), second amendement : sans la donnée `conduite`, le siège se compte comme avant, sur toutes ses cellules — le lambeau la nourrit, rien ne devient une merci', () => {
+  for (const conduite of [undefined, 0]) {
+    const s = scene({ conduite, flocons: [[46, 20, 1, 500]] }), { monde, azur, ix } = s;
+    for (let x = 45; x <= 47; x++) naitre(monde, azur, ix(x, 20), 1);
+    monde.tic = 19; composerCorps(monde);
+    assert.notEqual(monde.corps[ix(46, 20)], monde.corps[ix(30, 20)], 'deux corps');
+    assert.equal(assiegee(monde, azur), false, `conduite ${conduite} : le lambeau suffit`);
+    assert.equal(assiegee(monde, azur, null, azur.etat.coeurs[0].cellule), false, 'même demandé à son cœur');
+    for (let p = 0; p < 8; p++) { monde.tic = 31 + 10 * p; s.joueur.livre.fill(0); azur.livre.fill(0); etapeContacts(monde); }
+    assert.deepEqual(monde.evenements.filter(e => e.type === 'coeurAMerci'), []);
+    monde.etatJ2.lieu.conduite = 1; assert.equal(assiegee(monde, azur), true, 'avec elle : seul le corps du cœur compte');
+  }
 });
 
 test('162 (f) : une annonce refusée à son échéance publie annonceTombee { org, x, y, genre } ; faite, elle ne le publie pas ; sans la donnée, rien', () => {

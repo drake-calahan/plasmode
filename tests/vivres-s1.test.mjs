@@ -22,8 +22,9 @@ import { lireLieu } from './aides/s1.mjs';
 
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } };
 
-/** Azur (x 28..32, y 18..22, cœur en (30, 20)) et le joueur loin ; `flocons` : [x, y, rayon, S par cellule]. */
-function scene({ flocons = [], conduite, objectif = OBJECTIF } = {}) {
+/** Azur (x 28..32, y 18..22, cœur en (30, 20)) et le joueur loin ; `flocons` : [x, y, rayon, S par cellule] ; `conduite` : la donnée du
+ * lieu, 1 comme à Premier contact, null pour un lieu qui ne la donne pas. */
+function scene({ flocons = [], conduite = 1, objectif = OBJECTIF } = {}) {
   const monde = creerMonde({ largeur: 120, hauteur: 60, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
   installerRegles(monde, { structures: false });
   monde.etat.acte = 1;
@@ -34,7 +35,7 @@ function scene({ flocons = [], conduite, objectif = OBJECTIF } = {}) {
   for (let y = 18; y <= 22; y++) for (let x = 4; x <= 8; x++) naitre(monde, joueur, y * L + x, 1);
   placerCoeur(monde, azur, 20 * L + 30); placerCoeur(monde, joueur, 20 * L + 6);
   if (objectif !== null) installerLieu(monde, { nom: 'contact', fin: 7200, objectif });
-  if (conduite !== undefined) monde.etatJ2.lieu.conduite = conduite;
+  if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
   monde.tic = 9; composerCorps(monde);
   const s = { monde, joueur, azur, L, ix: (x, y) => y * L + x };
   return s;
@@ -61,9 +62,9 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
 test('162 (e), trame : le reste sous le corps du cœur, les flocons qui le nourrissent, et sa place seulement une fois vue', () => {
   // deux flocons : (29, 20) rayon 1, 5 cellules à 10 S sous elle ; (60, 20), loin d'elle
   const s = scene({ flocons: [[29, 20, 1, 10], [60, 20, 1, 40]] }), { monde, joueur, ix } = s;
-  assert.deepEqual(champ(s), [-1, -1, 50, 1, 0, 0], 'cœur caché : pas de place, mais ce qu\'il mange (la règle du siège ne lit pas le masque)');
+  assert.deepEqual(champ(s), [-1, -1, 50, 1, 1, 0], 'cœur caché : pas de place, mais ce qu\'il mange (la règle du siège ne lit pas le masque)');
   joueur.revele[ix(30, 20)] = 1;
-  assert.deepEqual(champ(s), [30, 20, 50, 1, 0, 0]);
+  assert.deepEqual(champ(s), [30, 20, 50, 1, 1, 0]);
   // un reste de moins d'une unité ne se lit jamais 0 : 0 veut dire « son cœur ne mange plus »
   for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === 1) monde.reserve[0][i] = i === ix(29, 20) ? 0.25 : 0;
   assert.deepEqual(champ(s).slice(2, 4), [1, 1]);
@@ -88,17 +89,18 @@ test('162 (e), trame : le cœur montré est celui que le joueur presse le plus ;
   const s = scene({ flocons: [[29, 20, 1, 10], [50, 20, 2, 10]] }), { monde, joueur, azur, ix } = s;
   for (let y = 19; y <= 21; y++) for (let x = 49; x <= 51; x++) naitre(monde, azur, ix(x, y), 1);
   azur.etat.coeurs.push(nouveauCoeur(monde.K, ix(50, 20), azur.etat.coeurs[0].prochain, 0)); composerCorps(monde); joueur.revele.fill(1);
-  assert.deepEqual(champ(s), [30, 20, 50, 1, 0, 0], 'le premier est le moins nourri (50 S contre 90)');
+  assert.deepEqual(champ(s), [30, 20, 50, 1, 1, 0], 'le premier est le moins nourri (50 S contre 90)');
   Object.assign(monde.etatJ2.mercis[0], { coeur: 1, org: azur.id, attaquant: 1, compte: 2, fin: -1 });
-  assert.deepEqual(champ(s), [50, 20, 90, 2, 0, 1], 'pressé 2 s : c\'est lui');
+  assert.deepEqual(champ(s), [50, 20, 90, 2, 1, 1], 'pressé 2 s : c\'est lui');
   // le premier pressé : il reste montré, un cœur que rien ne presse ne prend pas sa place
   monde.etatJ2.mercis[0].coeur = 0;
-  assert.deepEqual(champ(s), [30, 20, 50, 1, 0, 0], 'le premier, pressé 2 s');
+  assert.deepEqual(champ(s), [30, 20, 50, 1, 1, 0], 'le premier, pressé 2 s');
 });
 
-test('162 (e), trame : la faim est celle de la règle — sous `conduite` et à 200 S ou moins ; −1 partout hors de l\'objectif rivale', () => {
+test('162 (e), trame : la faim est celle de la règle, à 200 S ou moins ; −1 partout sans la donnée `conduite` (second amendement) et hors de l\'objectif rivale', () => {
   const faim = (quantite, conduite) => champ(scene({ flocons: [[29, 20, 1, quantite]], conduite }))[F.VI_FAIM];
-  assert.deepEqual([faim(41, 1), faim(40, 1), faim(40, undefined), faim(40, 0)], [0, 1, 0, 0], '205 S : non ; 200 S : oui ; sans la donnée : jamais');
+  assert.deepEqual([faim(41, 1), faim(40, 1)], [0, 1], '205 S : non ; 200 S : oui');
+  for (const conduite of [null, 0]) assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 40]], conduite })), [-1, -1, -1, -1, -1, -1], `conduite ${conduite} : l'écran d'avant`);
   assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif: null })), [-1, -1, -1, -1, -1, -1]);
   assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif: { type: 'flocons', n: 2, exclus: [] } })), [-1, -1, -1, -1, -1, -1]);
   // sans Azur vivante : rien à dire non plus
