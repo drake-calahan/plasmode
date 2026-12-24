@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la visée mesurée là où c'est dessiné (décision 157 a) et du toucher sur ce qui est déjà appelé
-// (157 b ; docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
+// (157 b), et du recousage d'un toucher (157 d ; docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
 //
 // Usage : node tools/sondes/mutations-157.mjs <copie> [--json] [--seules=V1,T2,…]
 //         node tools/sondes/mutations-157.mjs <dépôt> --verifier [--json]
@@ -11,8 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 'src/interface/camera.js';
-const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'];
+const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 'src/interface/camera.js', VE = 'src/interface/vue-ecran.js';
+const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['V1', 'l\'écart se mesure dans la maille (forme d\'avant)', SE, 'if (vise !== null && vise.versAffiche !== null)', 'if (false)', viser],
@@ -24,6 +24,10 @@ const MUTATIONS = [
   ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],
   ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'return;', ordres],
   ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
+  ['R1', 'l\'Appel qui recoud va sous le doigt, pas sur le bord qui fait face', VE, 'if (libre === 1) return origine.get(c) ?? c; continue;', 'if (libre === 1) return i; continue;', recoudre],
+  ['R2', 'toucher deux fois la part détachée pose deux Appels', CT, '(u, v) => bordARecoudre(vue, v * W + u) >= 0', '() => false', recoudre],
+  ['R3', 'le trou étroit entre deux bras n\'attire pas le toucher', CT, 'if (t === null || Math.hypot', 'if (true || Math.hypot', recoudre],
+  ['R4', 'toucher une part détachée ouvre la feuille de sa structure', CT, 'if (vue.delieN >= 1 && sel.gisement < 0', 'if (false && sel.gisement < 0', recoudre],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

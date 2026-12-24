@@ -49,7 +49,7 @@ import {
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { JAMAIS, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
-import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient } from './vue-ecran.js';
+import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
@@ -429,7 +429,12 @@ export function creerControle({
   // sur le même flocon, un jeton perdu. Le glisser pose toujours.
   function appelTouche(c) {
     if (!c || c.typeAppel !== 'gisement') { appel(c); return; }
-    const g = gisementDe(vue, c.y * vue.W + c.x), la = (x, y) => gisementDe(vue, y * vue.W + x) === g, E = vue.epingles;
+    const g = gisementDe(vue, c.y * vue.W + c.x);
+    appelUnique(c, (x, y) => gisementDe(vue, y * vue.W + x) === g);
+  }
+  // l'Appel c, s'il n'y en a pas déjà un là (`la(x, y)`) : posé, sa feuille s'ouvre ; en route, l'écran le dit
+  function appelUnique(c, la) {
+    const E = vue.epingles;
     for (let r = 0; r < EP_LIGNES; r++) {
       const b = r * EP_LARGEUR, x = E[b + EP_X], y = E[b + EP_Y];
       if (E[b + EP_NUMERO] === VIDE || !APPELS_FLOCON.includes(E[b + EP_TYPE]) || !la(x, y)) continue;
@@ -438,6 +443,30 @@ export function creerControle({
     }
     if (jetonsVus(vue, jetons).attentes.some(a => la(a.x, a.y)) || attendus.some(a => a.genre === 'appel' && la(a.x, a.y))) { dire('dejaAppele'); return; }
     appel(c);
+  }
+  // (décision 157 d) Le toucher sur son corps qui recoud : sur une part détachée (ou le corps relié à l'aimant d'elle), l'Appel va sur
+  // le bord de cette part qui fait face au corps relié ; sur le bord d'un trou étroit entre deux bras, au milieu du trou, s'il est à
+  // l'aimant du doigt. Rend vrai s'il a répondu. Forme d'avant : la feuille d'une structure, ou « C'est ton corps ».
+  function recoudre(w, echelle) {
+    const W = vue.W, x = Math.floor(w.x), y = Math.floor(w.y), i = y * W + x, r = echelle > 0 ? aimant() / echelle : 0;
+    if (vue.proprio[i] !== JOUEUR) return false;
+    if (vue.delieN >= 1) {
+      let bord = bordARecoudre(vue, i), dMin = Infinity;
+      if (bord < 0) for (let v = Math.max(0, Math.floor(w.y - r)); v <= Math.min(vue.H - 1, Math.floor(w.y + r)); v++) for (let u = Math.max(0, Math.floor(w.x - r)); u <= Math.min(W - 1, Math.floor(w.x + r)); u++) {
+        const d = Math.hypot(Math.max(u - w.x, 0, w.x - u - 1), Math.max(v - w.y, 0, w.y - v - 1));
+        if (d > r || d >= dMin || vue.proprio[v * W + u] !== JOUEUR) continue;
+        const b = bordARecoudre(vue, v * W + u);
+        if (b >= 0) { bord = b; dMin = d; }
+      }
+      if (bord >= 0) {
+        appelUnique({ x: bord % W, y: (bord - bord % W) / W, typeAppel: 'etendue' }, (u, v) => bordARecoudre(vue, v * W + u) >= 0);
+        return true;
+      }
+    }
+    const t = trouPres(vue, i);
+    if (t === null || Math.hypot(t.x + 0.5 - w.x, t.y + 0.5 - w.y) > r + 0.5) return false;
+    appel({ x: t.x, y: t.y, typeAppel: 'etendue' });
+    return true;
   }
   // (S1-1b, § 3.2) la cible d'un glisser qui porte Tenir : la cellule de son corps sous le doigt (à l'aimant près), sinon
   // celle d'un Appel (sur le sol libre aussi : la logique la refuse, et l'écran dit pourquoi)
@@ -492,7 +521,7 @@ export function creerControle({
     if (p === PROPRIO_MUR) { dire('mur'); return; }
     if (p === JOUEUR) {
       const c = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);
-      if (c === null) dire('corps'); else appelTouche(c);
+      if (c !== null) appelTouche(c); else if (!recoudre(w, echelle)) dire('corps');
       return;
     }
     appelTouche(cibleAppel(vue, w.x, w.y, echelle, aimant(), w));
@@ -530,6 +559,8 @@ export function creerControle({
       if (surAzur(sx, sy, g !== 'epingle' && g !== 'epingleRivale' && g !== 'coeur')) { choisirAzur(); return; }
     }
     if (j2 && appelSurCorps(sel)) { toucherSol(w, camera.echelle); return; }
+    // (157 d) sur une part détachée, sans autre forme qu'une de ses structures : l'Appel qui la recoud (l'appui long ouvre la feuille)
+    if (vue.delieN >= 1 && sel.gisement < 0 && sel.candidats.every(c => c.genre === 'structure') && bordARecoudre(vue, sel.cellule) >= 0 && recoudre(w, camera.echelle)) return;
     if (!ouvrirSous(sx, sy, w, sel)) toucherSol(w, camera.echelle);
   }
   // (décision 154 f) la feuille d'une rivale, d'une de ses structures ou de ses épingles garde l'endroit touché, et la cible

@@ -676,6 +676,35 @@ export function celluleDeliee(vue) {
   return meilleure;
 }
 
+/**
+ * (Décision 157 d du J3) Où poser l'Appel qui recoud la part détachée de la cellule i : la cellule de cette part la plus proche du
+ * corps relié, par les cellules libres (voisinage de 8 ; ni mur ni autre souche). i si rien n'y mène ; −1 si i n'est pas d'une part
+ * détachée. L'Appel posé là tire le bord du corps relié et tient jusqu'à la couture (décision 155 f, intention.js) ; au milieu
+ * d'un grand trou, le bras arrive, l'épingle s'efface et le trou reste.
+ */
+export function bordARecoudre(vue, i) {
+  const P = vue.proprio;
+  if (!(i >= 0 && i < vue.N) || P[i] !== JOUEUR) return -1;
+  const g0 = marquerRelies(vue);
+  if (g0 === 0 || marques[i] >= g0) return -1;
+  const g = ++generation[0], W = vue.W, H = vue.H, origine = new Map();
+  marques[i] = g; file[0] = i;
+  let fin = 1;
+  // la part d'abord (libre = 0), puis le chemin par les cellules libres, depuis toute la part (libre = 1)
+  for (let libre = 0; libre < 2; libre++) for (let debut = 0; debut < fin; debut++) {
+    const c = file[debut], x = c % W, y = (c - x) / W;
+    for (let d = 0; d < 8; d++) {
+      const u = x + VX[d], v = y + VY[d], j = v * W + u;
+      if (u < 0 || v < 0 || u >= W || v >= H || marques[j] === g) continue;
+      if (P[j] === JOUEUR && marques[j] >= g0) { if (libre === 1) return origine.get(c) ?? c; continue; }
+      if (P[j] !== (libre === 0 ? JOUEUR : 0)) continue;
+      marques[j] = g; file[fin++] = j;
+      if (libre === 1) origine.set(j, origine.get(c) ?? c);
+    }
+  }
+  return i;
+}
+
 /** Un trou entre deux bras : au plus ces cellules libres ; un détour d'au moins ces pas, par le corps, d'un bord à l'autre. */
 export const TROU_MAX = 8, TROU_DETOUR = 24;
 // marque les cellules du joueur à TROU_DETOUR − 1 pas au plus de i dans le corps (voisinage de 8 du champ propriétaire : une

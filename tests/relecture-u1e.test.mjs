@@ -231,7 +231,7 @@ test('U1e (c) Premier contact : la bulle Délié se pose sur la part séparée e
   assert.equal(b.id, 'delie');
   assert.equal(b.ancre.genre, 'monde', 'sur la carte, plus sous l\'Économie');
   assert.ok(b.ancre.y === 14 && b.ancre.x >= 15 && b.ancre.x <= 17, `sur la part séparée (${b.ancre.x}, ${b.ancre.y})`);
-  assert.equal(b.texte, 'Délié : cette part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, pose un Appel sur elle.');
+  assert.equal(b.texte, 'Délié : cette part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, touche-la.');   // (décision 157 d : un toucher la recoud ; avant : « pose un Appel sur elle »)
   conforme(b.texte, 'bulle Délié');
 });
 

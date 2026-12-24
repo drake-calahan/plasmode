@@ -69,10 +69,10 @@ test('157 d : deux bras reliés, un trou étroit entre eux : le toucher sur le b
 test('157 d : au Détour, un trou de neuf cellules : l\'Appel sur le bord détaché le referme ; la bulle dit le geste', () => {
   const P = creerPartie(lireLieu('detour'), { graine: 7 }), M = mondeDe(P), L = M.L;
   avancerPartie(P, 1); soumettreJoueur(P, { type: 'appeler', x: 54, y: 77 }); avancerPartie(P, 1200);
-  const rangs = [...Array(M.N).keys()].filter(i => M.proprio[i] === 1), h = M.orgs[1].etat.coeurs[0].cellule;
+  const rangs = [...Array(M.N).keys()].filter(i => M.proprio[i] === 1), h = M.organismes[1].etat.coeurs[0].cellule;
   // la coupe : une bande de neuf rangées sous le milieu du bras
   const ys = rangs.map(i => i / L | 0), y0 = Math.round(((h / L | 0) + Math.max(...ys)) / 2);
-  for (let y = y0 - 3; y <= y0 + 3; y++) couperSegment(M, M.orgs[1], 0, y, L - 1, y, 1.5);
+  for (let y = y0 - 3; y <= y0 + 3; y++) couperSegment(M, M.organismes[1], 0, y, L - 1, y, 1.5);
   avancerPartie(P, 15);
   const vue = creerLecteur().lire(prendreTrame(P).buffer), delies = [...Array(M.N).keys()].filter(i => M.proprio[i] === 1 && M.tDelie[i] >= 0);
   assert.ok(delies.length >= 5, `${delies.length} cellules détachées`);
