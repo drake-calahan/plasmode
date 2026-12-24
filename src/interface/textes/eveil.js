@@ -182,6 +182,8 @@ export function decompteVerrou(tics) {
   const s = Math.max(0, Math.ceil(tics / 10));
   return `jeton libre dans 0:${String(s).padStart(2, '0')}`;
 }
+/** (Décision 160 f) Le même décompte quand le jeton porte déjà un Appel ([Remplacer]) : « ton Appel se pose dans 0:03 ». */
+export const decomptePose = tics => (tics >= 60 ? 'ton Appel se pose dans 1 pouls' : `ton Appel se pose dans 0:${String(Math.max(0, Math.ceil(tics / 10))).padStart(2, '0')}`);
 /** (Lot U1e, décision 138 c) Le mot du bouton du temps à la vitesse 0 (le banc) sous u1 : sa vitesse, pas « pause ». */
 export const VITESSE_NULLE = '× 0';
 /** La vitesse du bouton Temps : « × 4 », et la vitesse effective quand elle s'écarte de plus de 5 % : « × 4 → × 2,6 ». */

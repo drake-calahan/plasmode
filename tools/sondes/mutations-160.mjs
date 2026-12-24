@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const CT = 'src/interface/controle.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js';
-const ordres = ['tests/ordres-155.test.mjs'], lame = ['tests/ordres-155.test.mjs', 'tests/textes-157.test.mjs'], feuille = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'];
+const ordres = ['tests/ordres-155.test.mjs'], lame = ['tests/ordres-155.test.mjs', 'tests/textes-157.test.mjs'], feuille = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'], attente = ['tests/ecran-s1f.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['J1', 'une Poussée en route ne prend aucun jeton au compte de l\'écran (forme d\'avant)', CT, " || c.type === 'pousser' || (c.type", " || (c.type", ordres],
@@ -31,6 +31,11 @@ const MUTATIONS = [
   ['L5', 'la ligne dit la Lame armée sans lire son état', HU, 'texteCoupeRefusee(e.refus.raison, e.lame)', 'texteCoupeRefusee(e.refus.raison, true)', lame],
   ['L6', 'la ligne ne dit plus qu\'elle est armée', RS, "${armee ? ` ${LAME_ARMEE}` : ''}", '', lame],
   ['F1', '[Lever] laisse la feuille ouverte', CT, 'ouverte et vide, elle prenait le toucher suivant pour se fermer\n        feuille = null;', 'ouverte et vide, elle prenait le toucher suivant pour se fermer', feuille],
+  ['P1', 'une épingle remplacée laisse dire « Aucun Appel »', HU, 'if (vue.jetons[JE_PREMIER + j * JE_LARGEUR + JE_X] >= 0) return 0;', ';', attente],
+  ['P2', 'son décompte dit un jeton qui se libère', HU, 'if (vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0) return true;', '', attente],
+  ['P3', 'tout jeton verrouillé se lit comme un Appel qui se pose', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_FIN] === fin', attente],
+  ['P4', 'un Appel qui attend ailleurs prend le décompte du premier jeton', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_X] >= 0', attente],
+  ['G1', 'la barre de Premier contact suit encore l\'avancement de la logique', HU, 'p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;', '', attente],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

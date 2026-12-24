@@ -31,7 +31,7 @@ import { nomLieu } from './textes/campagne.js';
 import {
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
-  EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
+  EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_FIN, JE_X, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
   OB_FIN, OB_ETAPE, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
@@ -40,7 +40,7 @@ import {
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
 import {
-  ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
+  ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, objectifAbrege, decompteVerrou, decomptePose, attentePouls, vitesse as texteVitesse,
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
@@ -425,6 +425,8 @@ const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
 const DELIE = memoire((n, x) => delie(n, x));
 const TRESOR = memoire((t, plafond) => tresor(t, plafond));
 const DECOMPTE = tableEntiers(k => (k === 0 ? decompteVerrou(0) : decompteVerrou(10 * k)), 6), ANNONCE = decompteVerrou(60);
+// (décision 160 f) le même quand ce jeton porte déjà un Appel ([Remplacer]) : il ne se libère pas, il se pose
+const DECOMPTE_POSE = tableEntiers(k => decomptePose(10 * k), 6), ANNONCE_POSE = decomptePose(60);
 const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, resteTics: 0 })[0]);
 const RESTE_OBJECTIF = tableEntiers(sec => objectifAbrege({ resteTics: 10 * sec })[1], 1200);
 // (J2) le décompte seul des lieux 2 à 4 (§ 4.3 à § 4.5), écrit d'avance jusqu'à 20 minutes
@@ -886,7 +888,8 @@ function bandeauDans(vue, phase, portrait, b) {
   for (let k = 0; k < j.verrouilles; k++) jetons[n++] = 'verrou';
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
-  b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? ANNONCE : DECOMPTE(Math.max(0, Math.ceil(reste / 10)) | 0);
+  const pose = j.prochainLibre >= 0 && jetonPose(vue, j.prochainLibre), s = Math.max(0, Math.ceil(reste / 10)) | 0;
+  b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? (pose ? ANNONCE_POSE : ANNONCE) : pose ? DECOMPTE_POSE(s) : DECOMPTE(s);
   // (lot U1b, U1-5 ; audit D6, D7) le panneau Économie de l'acte I : le surplus par pouls en tête (l'attente du premier
   // pouls avant lui), l'addition sans son total, le trésor nommé et sa jauge en millièmes, les Appels libres, et les deux
   // puces d'état, « Cœur repu » et Délié, montrées ensemble (elles ne s'alternent plus)
@@ -1001,6 +1004,9 @@ function panneauDans(vue, id, p) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
       const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0);
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
+      // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
+      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait
+      p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;
     }
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
     if (reste >= 0 && T.issue) p.issue = T.issue;
@@ -2789,7 +2795,13 @@ function etatCorps(vue, attendus) {
     if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE && !(vue.ordres !== undefined && vue.ordres[r * OR_LARGEUR + OR_ORDRE] === ORDRE_MORSURE)) return 0;
   }
   if (Array.isArray(attendus)) for (let k = 0; k < attendus.length; k++) if (attendus[k].genre === 'appel') return 0;
+  for (let j = 0; j < JE_LIGNES; j++) if (vue.jetons[JE_PREMIER + j * JE_LARGEUR + JE_X] >= 0) return 0;   // (160 f) un Appel attend son jeton
   return seul;
+}
+// (Décision 160 f) Le jeton dont le verrou finit au tic `fin` porte-t-il un Appel qui attend (champ 10, une cible) ?
+function jetonPose(vue, fin) {
+  for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR; if (vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0) return true; }
+  return false;
 }
 const ORDRE_MORSURE = 5;
 // (S1-1e, décision 154 o.2) Une épingle est-elle posée ? Lue seulement quand etatCorps() a dit qu'aucune n'est un Appel : c'est une Morsure.

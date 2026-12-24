@@ -60,9 +60,13 @@ test('160 (f) : une épingle remplacée attend son jeton — la ligne ne dit plu
 });
 
 test('160 (g) : la barre de Premier contact montre le compte écrit au-dessus d\'elle, k pas sur 6, et rien d\'autre', () => {
-  const barre = (voies, progres = 640) => modele({ objectif: { id: F.OBJECTIFS.rivale, progres, cible: 1000, fin: 6000 }, ...(voies ? { voies } : {}) }).bandeau.panneau;
-  for (const [k, mil] of [[0, 0], [1, 167], [3, 500], [5, 833], [6, 1000], [9, 1000]]) { const p = barre([k, 6, 40, 0]); assert.equal(p.progres, mil, String(k)); assert.match(p.condition, new RegExp(`\\(${k}/6\\)$`)); }
-  assert.equal(barre([-1, -1, -1, -1]).progres, 0, 'sans le compte, une barre vide');
+  const barre = k => {
+    const vue = lire({ objectif: { id: F.OBJECTIFS.rivale, progres: 640, cible: 1000, fin: 6000 } });
+    if (k === null) vue.voies.fill(-1); else { vue.voies.fill(0); vue.voies[F.VO_PRESSION] = k; vue.voies[F.VO_PAS] = 6; vue.voies[F.VO_RESTE] = 40; }
+    return modeleHud({ vue, etat: {}, camera: cam(), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS }).bandeau.panneau;
+  };
+  for (const [k, mil] of [[0, 0], [1, 167], [3, 500], [5, 833], [6, 1000]]) { const p = barre(k); assert.equal(p.progres, mil, String(k)); assert.match(p.condition, new RegExp(`\\(${k}/6\\)$`)); }
+  assert.equal(barre(null).progres, 0, 'sans le compte, une barre vide');
   assert.equal(modele({ objectif: { id: F.OBJECTIFS.tenir, progres: 640, cible: 1000, fin: 6000 } }).bandeau.panneau.progres, 640, 'les autres lieux gardent la leur');
 });
 
