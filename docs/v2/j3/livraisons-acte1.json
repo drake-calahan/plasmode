@@ -26,11 +26,11 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
+  "decision": "décision 162 du J3 et ses deux amendements (sprint S1 : Azur suit ses vivres, conduite 1 ; le siège compté à son cœur ; trois façons de la battre ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "7187b670",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-contact.jsonl"
+   "docs/v2/s1/releves/162-j2-38-contact.jsonl"
   ],
   "j238": {
    "parties": 10,

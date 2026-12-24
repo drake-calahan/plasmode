@@ -1,0 +1,14 @@
+{"graine":1,"joueur":"naif","lieu":"contact","issue":{"etat":"perdu","cause":"finDatee","tic":5999},"annonces":[]}
+{"graine":2,"joueur":"naif","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":3960},"annonces":[{"tic":2892,"org":2,"genre":"coupe","sort":"faite"}]}
+{"graine":3,"joueur":"naif","lieu":"contact","issue":{"etat":"perdu","cause":"finDatee","tic":5999},"annonces":[{"tic":1942,"org":2,"genre":"coupe","sort":"faite"},{"tic":2182,"org":2,"genre":"coupe","sort":"faite"}]}
+{"graine":4,"joueur":"naif","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":3240},"annonces":[]}
+{"graine":5,"joueur":"naif","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":3120},"annonces":[{"tic":1982,"org":2,"genre":"coupe","sort":"faite"},{"tic":2292,"org":2,"genre":"coupe","sort":"faite"}]}
+{"graine":6,"joueur":"naif","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":3120},"annonces":[{"tic":2012,"org":2,"genre":"coupe","sort":"faite"},{"tic":2252,"org":2,"genre":"coupe","sort":"faite"},{"tic":2872,"org":2,"genre":"coupe","sort":"faite"}]}
+{"resume":true,"joueur":"naif","parties":6,"gagnees":4,"coupe":{"faite":8}}
+{"graine":1,"joueur":"ecran","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":2940},"annonces":[]}
+{"graine":2,"joueur":"ecran","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":3900},"annonces":[{"tic":2312,"org":2,"genre":"coupe","sort":"faite"}]}
+{"graine":3,"joueur":"ecran","lieu":"contact","issue":{"etat":"perdu","cause":"plusDeCellule","tic":4956},"annonces":[]}
+{"graine":4,"joueur":"ecran","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":4200},"annonces":[{"tic":2132,"org":2,"genre":"coupe","sort":"faite"}]}
+{"graine":5,"joueur":"ecran","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":5040},"annonces":[{"tic":1752,"org":2,"genre":"coupe","sort":"faite"}]}
+{"graine":6,"joueur":"ecran","lieu":"contact","issue":{"etat":"gagne","cause":"objectif","tic":3060},"annonces":[{"tic":1212,"org":2,"genre":"coupe","sort":"faite"},{"tic":1472,"org":2,"genre":"coupe","sort":"faite"},{"tic":2012,"org":2,"genre":"coupe","sort":"hors territoire"},{"tic":2472,"org":2,"genre":"coupe","sort":"hors territoire"},{"tic":2532,"org":2,"genre":"coupe","sort":"faite"}]}
+{"resume":true,"joueur":"ecran","parties":6,"gagnees":5,"coupe":{"faite":6,"hors territoire":2}}
