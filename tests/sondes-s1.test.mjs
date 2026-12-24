@@ -149,7 +149,8 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   assert.deepEqual([p.joueur, p.graine, p.merci, p.soumises], ['inerte', 1, false, {}], JSON.stringify(p));
   assert.equal(p.issue.etat, 'perdu');
   assert.deepEqual([s.joueur, s.parties, s.mercis, s.gagnees], ['inerte', 1, 0, 0]);
-  const e = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; il le fait à la graine 2. Forme d'avant : « '1-1' »)
+  const e = lancer('merci-contact-v1.mjs', '--graines', '2-2', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
@@ -193,9 +194,10 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 2 400 tics, c
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 7 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
-  // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '7-7', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // Premier contact, graine 14 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
+  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '14-14', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
@@ -356,7 +358,7 @@ test('fumée : tools/sondes/mutations-162.mjs (Azur dangereuse, plusieurs façon
   const r = noeud(['tools/sondes/mutations-162.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), 'S1', ...rangs('T', 4), ...rangs('E', 14), ...rangs('J', 7)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('S', 2), ...rangs('T', 4), ...rangs('E', 14), ...rangs('J', 11)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-162.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
