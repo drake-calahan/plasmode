@@ -112,6 +112,18 @@ test('163 (c) : « vide » se lit, sous Flux aussi où « 0 S » s\'écrit dessu
 test('163 (c) : une épingle, ou ton cœur, dessiné sous un mot, répond avant lui ; dans la question, le numéro écrit au-dessus d\'une épingle la choisit', () => {
   const v = PLEINE(), b = sur(v), m = mot(b, 'Objectif · flocon riche'), q = b.ecran(40, 52);
   assert.equal(b.toucher(q).etat.feuille?.genre, 'coeur'); assert.ok(m);
+  // le mot d'une annonce d'Azur, tracé à 18 px au-dessus d'elle, en plein sur ton cœur ou sur la pointe de ton épingle
+  for (const [x, y, genre, numero] of [[40, 53, 'coeur'], [50, 43, 'epingle', 3]]) {
+    const n = sur(monde({ epingles: [EPINGLES[0]], j2: { intentionsAutres: [[2, G.coupeEtrangere, x, y, 0, 360]] } })), d = mot(n, /^Coupe d'Azur/);
+    let sous = 0;
+    const [px, py] = n.ecran(x, y - 1);
+    for (const [dx, dy] of [[0, 0], [-5, 0], [5, 0], [0, -4], [0, 4]]) {
+      if (Math.abs(py + dy - d.y) > 8) continue;   // hors du mot, en hauteur ; il est large de plus de 100 px
+      const f = n.toucher([px + dx, py + dy]).etat.feuille; sous++;
+      assert.deepEqual([f?.genre, f?.numero], [genre, numero], `${genre}, (${dx}, ${dy}) : ${f?.genre}`);
+    }
+    assert.ok(sous >= 4, `${genre} : ${sous} points sur lui, sous le mot`);
+  }
   const w = monde({ epingles: [{ numero: 3, x: 50, y: 42, t0: 100 }], jetons: { libres: 0 } }), c = sur(w, { etat: { question: QUESTION } }), un = mot(c, '1');
   const r = c.toucher([un.x, un.y], (ctl, p) => { p('bas', c.ecran(56, 68)); p('haut', c.ecran(56, 68)); assert.ok(ctl.etat().question, 'la question est ouverte'); });
   assert.deepEqual(r.soumis.map(o => [o.type, o.epingle]), [['remplacer', 3]]);
