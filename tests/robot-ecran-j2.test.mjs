@@ -29,6 +29,27 @@ test('I7 (90 c) : auCoeurDe vise la cellule de l\'organisme la plus proche dont 
   assert.deepEqual(auCoeurDe({ W, H, proprio: Array.from(proprio) }, 2, 5, 2), { x: 5, y: 2 });
 });
 
+// (S1-2c1b ; décisions 163 a et 164 a) La réunion des deux lots 163 met Azur à merci en lambeaux (Premier contact, graine 1, tic 2 921) : sa
+// première cellule est seule, au bord d'un flocon libre, qui prend le doigt avant elle (163 a). 164 (a) : l'automate « peut viser la cellule
+// la plus épaisse d'Azur au lieu de la première (c'est ce que fait un œil) ». La Morsure garde la cellule de sa décision.
+test('164 (a) et I7 (90 c) : sans aucun carré plein, [Traiter] vise la cellule la plus épaisse de la rivale, la Morsure sa cellule à elle', () => {
+  const W = 16, H = 12, proprio = new Uint8Array(W * H), carte = { W, H, proprio };
+  const bloc = (x0, y0, x1, y1, org) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) proprio[y * W + x] = org; };
+  // une cellule seule d'abord, un bras de deux de large ensuite, le corps du joueur à côté
+  proprio[1 * W + 3] = 2; bloc(8, 6, 13, 7, 2); bloc(0, 9, 5, 11, 1);
+  assert.deepEqual(auCoeurDe(carte, 2, 3, 1, true), { x: 10, y: 6 }, 'dix cellules à elle dans le carré de 5');
+  assert.deepEqual(auCoeurDe(carte, 2, 3, 1), { x: 3, y: 1 }, 'sans le demander : la cellule donnée, comme avant');
+  // un carré plein : lui, comme avant, qu'on le demande ou non
+  bloc(8, 6, 10, 8, 2);
+  assert.deepEqual(auCoeurDe(carte, 2, 3, 1, true), { x: 9, y: 7 });
+  assert.deepEqual(auCoeurDe(carte, 2, 3, 1), { x: 9, y: 7 });
+  // plus une cellule à elle : la cellule donnée
+  proprio.fill(0); assert.deepEqual(auCoeurDe(carte, 2, 3, 1, true), { x: 3, y: 1 });
+  // le robot du banc vise comme l'automate
+  const robot = readFileSync(new URL('../tools/banc/jalon2.mjs', import.meta.url), 'utf8');
+  assert.match(robot, /auCoeurDe\(o\.carte, c\.cible, i % o\.carte\.W, Math\.floor\(i \/ o\.carte\.W\), true\)/);
+});
+
 test('I7 (90 c) : le robot décide sur observer() relu en JSON comme le Scripté sur la trame (graine 1 de Premier contact et de La lampe)', () => {
   for (const lieu of ['contact', 'lampe']) {
     const robot = creerRobotEcran(), ombre = new Map();
