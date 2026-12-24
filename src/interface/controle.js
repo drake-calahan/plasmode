@@ -31,10 +31,11 @@
 //   (C, puis les flèches)     à la croix          à la croix                                  pose seulement) ; la Lame : un bout, puis l'autre
 //   un jeton se libère        rien                question : elle se ferme, l'ordre part et   rien
 //                                                 l'écran le dit
-//   l'écran s'ouvre de lui-   la carte de la      question : gardée dessous, elle revient     la pioche : l'ordre reste armé, il attend ; Azur
-//   même : la pioche, Azur    pioche, la feuille  quand la carte ou la feuille se ferme ;     à merci : de même, sous sa feuille ; la Lame se
-//   à merci ; [Bilan],        Traiter, le bilan   aperçu : se ferme (la pioche attend la fin  range
-//   [Objectif] touchés        ou l'objectif       d'un aperçu de Troc)
+//   l'écran s'ouvre de lui-   sa carte, ou la     question : gardée dessous, elle revient     l'ordre reste armé, avec ses jalons ; la Lame :
+//   même : la pioche, Azur    feuille Traiter     quand rien ne la couvre ; aperçu : Azur     la range, et le dit
+//   à merci                                       à merci le ferme, et le dit
+//   l'addition ou l'objectif  sa feuille          de même ; l'aperçu reste ouvert             l'ordre reste armé, la Lame aussi
+//   touchés
 // La pioche garde la main : tout ordre y attend, et l'écran dit de choisir une carte d'abord. Sans la barre (à l'Éveil, dont la table est
 // celle du J1), aucun ordre ne s'arme ; la croix, la question et les feuilles y suivent la même table. Les boutons de vue et de temps
 // agissent dans tous les états ; un changement de palier ferme la loupe.
@@ -756,6 +757,8 @@ export function creerControle({
     if (mot !== null) dire(mot);
     return true;
   }
+  // l'écran s'ouvre de lui-même : la Lame armée se range, et le dit ; sans un mot, le trait suivant posait un Appel
+  function rangerLame() { if (lame) { lame = false; boutTrait = null; dire('lameRangee'); } }
   function oublierOrdre() { arme = null; jalons = SANS_JALON; jalonRefuse = null; boutTrait = null; majRoute = false; }
   // l'ordre armé est abandonné ; une Route commencée le dit (155 b : aucun ordre ne se perd sans un mot)
   function desarmer() {
@@ -1427,7 +1430,7 @@ export function creerControle({
       if (!pioche && fantomeTroc()) { piochePassable = false; return; }
       if (!pioche) {
         piocheGardee = feuille !== null && feuille.genre === 'troc' ? feuille : null;
-        pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; lame = false; feuille = null; loupe = null; garderQuestion();
+        pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; rangerLame(); feuille = null; loupe = null; garderQuestion();
       } else pioche.nombre = v.pioche[PI_NOMBRE];
       piochePassable = e === PI_PASSABLE;
       return;
@@ -1446,8 +1449,8 @@ export function creerControle({
       const b = r * EV_LARGEUR;
       if (v.evenements[b + EV_TYPE] !== EVENEMENTS.coeurAMerci || v.evenements[b + EV_A3] !== JOUEUR) continue;
       ticMerci = v.tic;
-      if (fantome) annuler();
-      lame = false; loupe = null; garderQuestion();
+      if (fantome) { annuler(); dire('apercuFerme'); }
+      rangerLame(); loupe = null; garderQuestion();
       feuille = { genre: 'traiter', org: v.evenements[b + EV_A2], puces: [] };
       // (lot V1, décision 148 b) la feuille ouverte d'elle-même ne recouvre pas le corps de la rivale à merci : la caméra
       // garde sa cellule révélée la plus basse au-dessus de la feuille, comme une feuille ouverte sur une cellule
