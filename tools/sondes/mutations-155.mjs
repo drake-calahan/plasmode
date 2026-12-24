@@ -46,7 +46,7 @@ const MUTATIONS = [
   ['D6d', 'un mur se traverse', OF, 'if (q !== PROPRIO_LIBRE) continue;', '', lame],
   ['D7a', 'dans le cercle d\'Azur, entre ses fils, un Appel', CT, 'anneau = a !== null && !a.repere && Math', 'anneau = false && Math', cercle],   // (D7a à D7c : motifs refondus, décision 163 a, visee.js décide ; forme d'avant : « if (a === null || a.repere || … > a.r) return null; »)
   ['D7b', 'le repère d\'une Azur pas encore vue vaut une cellule', CT, 'anneau = a !== null && !a.repere && Math', 'anneau = a !== null && Math', cercle],
-  ['D7c', 'un flocon dans le cercle se mord', 'src/interface/visee.js', 'if (dedans && vue.proprio[i] === PROPRIO_LIBRE && floconSous(vue, w) >= 0) return null;', '', cercle],
+  ['D7c', 'un flocon dans le cercle se mord', 'src/interface/visee.js', 'if (dedans && vue.proprio[i] === PROPRIO_LIBRE && dNue <= dElle && (gisementDe(vue, nue) >= 0 || floconSous(vue, w) >= 0)) return null;', '', cercle],
   ['D8', 'l\'intervention ne compte pas les coups passés', CA, 'return k >= 1 ? k : null; }', 'return k >= 1 ? 3 : null; }', fin],
   ['D9a', 'le décompte de la fin ne se lit pas', HU, 'if (k === PRELEVEMENTS_DETOUR && reste >= 0) {', 'if (false) {', fin],
   ['D9b', 'le flocon perdu, on lit « Reste relié »', HU, 'p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);', 'p.temps = RESTE_RELIE(sec);', fin],
