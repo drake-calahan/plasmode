@@ -57,6 +57,14 @@ test('163 (f) : ses vivres sont ce que mange le corps de son cœur — le bras t
   assert.equal(vivres(n.monde, n.azur), 690);
 });
 
+test('163 (f) : une cellule née depuis le dernier calcul des corps, sans étiquette encore, compte déjà dans ses vivres, à sa conduite comme à l\'objectif', () => {
+  const s = scene({ flocons: [[30, 20, 1, 30], [34, 20, 1, 40]] });   // le second flocon touche le corps de son cœur (x 28..32) sans être mangé
+  assert.deepEqual([vivres(s.monde, s.azur), auCoeur(s, 30, 20)], [150, 150]);
+  naitre(s.monde, s.azur, s.ix(33, 20), 1);
+  assert.equal(s.monde.corps[s.ix(33, 20)], 0, 'le témoin : née au tic 12, le calcul des corps ne la connaît pas');
+  assert.deepEqual([vivres(s.monde, s.azur), auCoeur(s, 30, 20)], [190, 190]);
+});
+
 test('163 (f) : tranchée, elle a faim tout de suite — le flocon vaut ce qu\'il contient, et l\'écran le dit (champ 51)', () => {
   const loin = [80, 20, 1, 140];   // cinq cellules, 700 S, à 33 cellules du lambeau
   const flocons = [[30, 20, 1, 30], [46, 20, 2, 60], loin];
