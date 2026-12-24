@@ -22,9 +22,13 @@
 // Une ligne par partie : score (§ 2.1 du cahier du J2, la métrique du lieu : 1 + part du temps restant à la victoire, sinon
 // l'avancement), biomasse vivante finale, ticGagne, cible (premier tic d'une seconde où F3 ou G3, le gisement du but, est tenu),
 // appels et commandes du joueur, route { pose, jalons, passages, fin, issue (atteinte, usee, null si elle court encore), refus }.
-// jugerFourche (S1-20) : l'écart des moyennes de score entre la meilleure et la pire option, en part de la meilleure, dépasse 5 %, et
-// aucune option n'est la meilleure dans plus de 70 % des graines (à score égal, la biomasse départage ; égales, aucune ne l'emporte),
-// comme tools/fourche.mjs. `cibles` donne la médiane des tics où le gisement du but est tenu, publiée sans verdict.
+// jugerFourche (S1-20, « l'ordre contre son absence ») : chaque Route seule contre « sans » (paires) ; l'écart des deux moyennes de score,
+// en part de la plus haute, dépasse 5 %, et aucune des deux n'est la meilleure dans plus de 70 % des graines (à score égal, la
+// biomasse départage ; égales, aucune ne l'emporte). Le lieu tient (`tient`) si chaque Route mesurée tient. `ecart`, `meilleure` et `part`,
+// au premier rang, réunissent toutes les options, comme tools/fourche.mjs : publiés sans verdict depuis D2 de contre-s1-2a1.md, car
+// deux Routes qui perdent se partagent leurs graines et cachent que « sans » l'emporte (La lampe : part 65 % réunies, 85 % et 80 % seules).
+// Sans verdict aussi : `cibles`, la médiane des tics où le gisement du but est tenu, et `cible` de chaque paire, le même jugement sur ce
+// tic (le plus tôt gagne ; jamais tenu vaut la fin du lieu).
 //
 // --refus : n Routes au sort par graine (2 à 4 jalons, 25 à 70 cellules de l'un à l'autre) sur la partie au tic 240 ; la commande et
 // l'aperçu (src/interface/route.js) disent-ils le même refus, avec son rang et sa raison ? accords (n), refusees, nommes (refusées
@@ -127,6 +131,14 @@ export function jouerFourche({ lieu, graine, option, duree = null }) {
 const moyenne = v => v.reduce((a, b) => a + b, 0) / v.length;
 const mediane = v => { const s = v.map(x => x ?? Infinity).sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 
+/** Deux options face à face sur les mêmes graines ; `valeur` d'une ligne, la plus haute gagne, `departage` à égalité (voir l'en-tête). */
+function comparer(A, B, valeur, departage = () => 0) {
+  const meilleure = { sans: 0, route: 0 };
+  A.forEach((a, g) => { const d = valeur(B[g]) - valeur(a) || departage(B[g]) - departage(a); if (d > 0) meilleure.route++; else if (d < 0) meilleure.sans++; });
+  const m = [A, B].map(L => Math.abs(moyenne(L.map(valeur)))), haut = Math.max(...m), ecart = haut > 0 ? (haut - Math.min(...m)) / haut : 0, part = Math.max(meilleure.sans, meilleure.route) / A.length;
+  return { ecart: +ecart.toFixed(4), meilleure, part: +part.toFixed(3), tient: ecart > ECART_FOURCHE && part <= PART_FOURCHE };
+}
+
 /** S1-20 sur les lignes d'un lieu (voir l'en-tête) ; RangeError si une graine manque à une option ou y est deux fois. */
 export function jugerFourche(lignes) {
   const options = [...new Set(lignes.map(l => l.option))], graines = [...new Set(lignes.map(l => l.graine))].sort((a, b) => a - b);
@@ -139,10 +151,16 @@ export function jugerFourche(lignes) {
   }
   const scores = Object.fromEntries(options.map(o => [o, moyenne(graines.map(g => de(o, g).score))])), v = Object.values(scores), haut = Math.max(...v), ecart = haut > 0 ? (haut - Math.min(...v)) / haut : 0;
   const part = Math.max(...Object.values(meilleure)) / graines.length;
+  // (D2 de contre-s1-2a1.md) chaque Route seule contre « sans »
+  const { fin } = lireLieu(lignes[0].lieu), L = o => graines.map(g => de(o, g)), routes = options.includes('sans') ? options.filter(o => o !== 'sans') : [];
+  const paires = Object.fromEntries(routes.map(o => {
+    const { tient: _, ...cible } = comparer(L('sans'), L(o), l => -(l.cible ?? fin));
+    return [o, { ...comparer(L('sans'), L(o), l => l.score, l => l.biomasse), cible }];
+  }));
   return {
     lieu: lignes[0].lieu, graines: graines.length, scores: Object.fromEntries(options.map(o => [o, +scores[o].toFixed(4)])), ecart: +ecart.toFixed(4), meilleure, egales, part: +part.toFixed(3),
     victoires: Object.fromEntries(options.map(o => [o, graines.filter(g => de(o, g).ticGagne != null).length])), cibles: Object.fromEntries(options.map(o => [o, mediane(graines.map(g => de(o, g).cible))])),
-    biomasses: Object.fromEntries(options.map(o => [o, +moyenne(graines.map(g => de(o, g).biomasse)).toFixed(1)])), tient: ecart > ECART_FOURCHE && part <= PART_FOURCHE,
+    biomasses: Object.fromEntries(options.map(o => [o, +moyenne(graines.map(g => de(o, g).biomasse)).toFixed(1)])), paires, tient: routes.length > 0 && routes.every(o => paires[o].tient),
   };
 }
 
