@@ -19,10 +19,34 @@
 // Résumé par lieu et nature (resumerLongueurs) : cas (avec un passage), sansPassage, mediane, ouverts (la part des cas à BORNE cellules
 // au plus), deuxTiers (la plus petite borne qui en ouvre deux sur trois) ; de même pour `permis` : { cas, mediane, ouverts (parmi tous
 // les cas avec un passage), deuxTiers (la plus petite borne qui ouvre deux de ces cas sur trois ; null : aucune) }.
+//
+// Deuxième mode, --tenue : une boucle fermée par un Relier tient-elle encore 90 s (TENUE tics) après la jonction ?
+//
+//   nice -n 19 node tools/sondes/relier-s1.mjs --tenue [--variante 0|1|2] [--lieux detour,contact] [--graines 1-10] [--duree n] [--sortie f.jsonl]
+//
+// Le Scripté du lieu joue ; à ses décisions, la sonde ajoute un Relier dès qu'un cas utile (doubler ou joindre, ci-dessus) en permet un que
+// la règle accepte (jugerRelier), le plus court d'abord, un seul à la fois et le suivant après la mesure du précédent. Sans jeton libre, elle
+// lève la plus vieille épingle ; tant que son Relier est posé, elle ôte au Scripté les commandes qui le viseraient. Les commandes du Scripté qui
+// n'ont plus de jeton tombent : cette mesure est celle des boucles, pas de la partie.
+//   variante 0, la règle nue : la jonction rend le jeton, et la boucle vit de son flux ;
+//   variante 1 : les veines des cellules du passage descendent FACTEUR_TENIR (4) fois moins vite pendant 90 s après la jonction ;
+//   variante 2 : l'ordre garde son jeton après la jonction ; tant qu'il est posé, la même descente, et une cellule du passage qui meurt se
+//     repousse (ses têtes attirent de nouveau) ; la sonde le lève après la mesure.
+// Les variantes se jouent dans le monde de la sonde (monde.appels, l'état de l'épingle) : le jeu n'en change pas. Une ligne par Relier posé :
+// issue (relie, usee, tombe, leve, fin : la partie finit avant), delai (de la pose à la jonction), n, detour (par le corps, en part du
+// passage) ; et après la jonction, fermee : à +90 s, ses deux bouts se tiennent par le passage (les cellules du corps à MARGE cellules de lui
+// au plus) et par le reste du corps ; passage : par le passage seul ; ouverte : le premier
+// relevé (tous les 50 tics) où elle ne l'est plus, et `par` quoi (absents : jamais) ;
+// apres : l'est-elle encore SUITE tics (30 s) après la mesure, la variante passée ? ; mesuree : false si la partie finit avant (hors du compte).
+// Résumé (resumerTenue), par lieu et réuni : poses, jonctions, mesurees, fermees, part, passages (la part des passages encore tenus), vie (la
+// médiane de `ouverte` ; jamais : TENUE), apres (la part encore fermée 30 s après la mesure), delai médian.
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { mondeDe } from '../../src/jeu/partie.js';
 import { ouverte } from '../../src/logique/monde.js';
+import { APPELS_NEUTRES } from '../../src/logique/appels.js';
+import { jugerRelier } from '../../src/logique/intention.js';
+import { FACTEUR_TENIR } from '../../src/logique/tenir.js';
 import { PAS, DIAGONALE, LOIN } from '../../src/logique/distances.js';
 import { compterTenus, seuilTenue } from '../../src/logique/tenue.js';
 import { jouerScripte, lireLieu } from '../automates/scriptes.mjs';
@@ -33,17 +57,21 @@ export const BORNE = 20;
 export const FACTEUR_DETOUR = 2;
 /** Les lieux où Relier s'ouvre (158 b) ; l'écart entre deux relevés, en tics ; le rayon de la cicatrice d'une coupe, en cellules. */
 export const LIEUX = Object.freeze(['detour', 'contact', 'lampe', 'dedale']), PERIODE = 600, CICATRICE = 3;
+/** --tenue : le délai de la mesure après la jonction, en tics ; la largeur du passage, en cellules de part et d'autre ; la part demandée (158 d). */
+export const TENUE = 900, MARGE = 2, PART_TENUE = 0.8;
+const PAS_RELEVE = 50, SUITE = 300;
+const RELIER = 7, LIBRE = 0, PRIS = 1;
 
 // Les distances (chanfrein 5-7) aux cellules `sources` par les cellules où `passe` n'est pas nul : { de, chemin(i) }, LOIN hors d'atteinte ;
 // un pas en diagonale est fermé si l'un de ses coins est un mur ou une cellule d'un autre organisme que le joueur (monde.js, ouverte).
 // Écrites ici sans rien emprunter à la logique : les essais du Relier y comparent les chemins de la règle (tests/relier-s1.test.mjs).
-// `bouts` : des cellules où l'on arrive sans en repartir.
-function champ(M, passe, sources, bouts = null) {
+// `bouts` : des cellules où l'on arrive sans en repartir ; `limite` : le calcul s'arrête à cette distance.
+function champ(M, passe, sources, bouts = null, limite = LOIN) {
   const { L, voisin, mur, proprio } = M, de = new Int32Array(M.N).fill(LOIN), seaux = Array.from({ length: 8 }, () => []), clos = i => mur[i] !== 0 || proprio[i] > 1;
   const pas = (i, d) => { const j = i + voisin[d]; return passe[j] && (d < 4 || (!clos(i - (i % L) + (j % L)) && !clos(j - (j % L) + (i % L)))) ? j : -1; };
   let attente = 0;
   for (const i of sources) if (passe[i] && de[i] !== 0) { de[i] = 0; seaux[0].push(i); attente++; }
-  for (let t = 0; attente > 0; t++) {
+  for (let t = 0; attente > 0 && t < limite; t++) {
     const seau = seaux[t & 7]; seaux[t & 7] = []; attente -= seau.length;
     for (const i of seau) {
       if (de[i] !== t || (bouts !== null && bouts[i] !== 0 && t > 0)) continue;
@@ -86,7 +114,7 @@ function dansLeCorps(M, org, sources, ote = null) {
  * Les passages entre les parts `A` et `B` du corps de `org`, hors de `zone` : { n, permis, detour } ou null sans aucun passage ; n : le
  * plus court ; detour : le chemin dans le corps entre ses deux bouts, en part du passage (null : aucun, une part détachée) ; permis : le plus
  * court de ceux dont les bouts ne sont pas « déjà reliés de près » (158 d : le détour par le corps vaut au moins deux fois le passage),
- * null si aucun.
+ * null si aucun ; bouts : les deux cellules de ce passage permis, ou null.
  */
 export function passages(M, org, A, B, zone = null) {
   const libre = cs => (zone === null ? cs : cs.filter(i => zone[i] === 0)), a0 = libre(A), b0 = libre(B);
@@ -96,14 +124,16 @@ export function passages(M, org, A, B, zone = null) {
   const passe = new Uint8Array(M.N), bouts = new Uint8Array(M.N);
   for (let i = 0; i < M.N; i++) passe[i] = M.mur[i] === 0 && M.proprio[i] === 0 && (zone === null || zone[i] === 0) ? 1 : 0;
   for (const b of b0) { passe[b] = 1; bouts[b] = 1; }
-  let permis = null, min = LOIN;
+  let permis = null, min = LOIN, extremes = null;
   for (const a of a0) {
     passe[a] = 1;
-    const p = champ(M, passe, [a], bouts), corps = dansLeCorps(M, org, [a]);
+    const p = champ(M, passe, [a], bouts, min);
     passe[a] = bouts[a];
-    for (const b of b0) if (p.de[b] < min && corps.de[b] >= FACTEUR_DETOUR * p.de[b]) { min = p.de[b]; permis = p.chemin(b).length - 2; }
+    if (!b0.some(b => p.de[b] < min)) continue;
+    const corps = dansLeCorps(M, org, [a]);
+    for (const b of b0) if (p.de[b] < min && corps.de[b] >= FACTEUR_DETOUR * p.de[b]) { min = p.de[b]; permis = p.chemin(b).length - 2; extremes = [a, b]; }
   }
-  return { n: court.n, permis, detour: d >= LOIN ? null : +(d / court.chanfrein).toFixed(2) };
+  return { n: court.n, permis, detour: d >= LOIN ? null : +(d / court.chanfrein).toFixed(2), bouts: extremes };
 }
 // les cellules à CICATRICE cellules au plus de la cellule c, à vol d'oiseau
 function disque(M, c, r = CICATRICE) {
@@ -142,8 +172,8 @@ export function passageDeCoupe(M, org, c, cellules, ote, zone) {
   return passages(M, org, avec, siennes, zone);
 }
 
-const RIEN = Object.freeze({ n: null, permis: null, detour: null });
-/** Les cas utiles de l'instant (natures doubler et joindre) : [{ nature, g, h, n, permis, detour }]. */
+const RIEN = Object.freeze({ n: null, permis: null, detour: null, bouts: null });
+/** Les cas utiles de l'instant (natures doubler et joindre) : [{ nature, g, h, n, permis, detour, bouts }]. */
 export function casDeLInstant(M, org) {
   const T = floconsTenus(M, org), c = org.etat.coeurs[0]?.cellule ?? -1, cas = [];
   if (T.length === 0) return cas;
@@ -182,6 +212,96 @@ export function relever(lieu, graine, { duree = null } = {}) {
   return lignes;
 }
 
+// ---- --tenue
+// a-t-on un chemin du corps de `org`, de a à b, par les seules cellules où `passe` n'est pas nul ?
+const relies = (M, passe, a, b) => passe[a] !== 0 && passe[b] !== 0 && champ(M, passe, [a]).de[b] < LOIN;
+/** La boucle du passage `chemin` est-elle fermée ? { passage : ses deux bouts se tiennent par lui ; corps : par le reste du corps }. */
+export function boucleDe(M, org, chemin) {
+  const couloir = new Uint8Array(M.N), dedans = new Uint8Array(M.N), dehors = new Uint8Array(M.N), a = chemin[0], b = chemin.at(-1);
+  for (const c of chemin) { const x = c % M.L, y = (c - x) / M.L; for (let v = -MARGE; v <= MARGE; v++) for (let u = -MARGE; u <= MARGE; u++) if (x + u >= 0 && y + v >= 0 && x + u < M.L && y + v < M.H) couloir[(y + v) * M.L + x + u] = 1; }
+  for (let k = 0; k < org.n; k++) { const i = org.liste[k]; dedans[i] = couloir[i]; dehors[i] = 1; }
+  for (const c of chemin.slice(1, -1)) dehors[c] = 0;
+  // (le reste du corps : sans les cellules du passage, et sans celles qui le longent à une cellule, hors de ses deux bouts)
+  for (const c of chemin.slice(2, -2)) for (let d = 0; d < 8; d++) dehors[c + M.voisin[d]] = 0;
+  return { passage: relies(M, dedans, a, b), corps: relies(M, dehors, a, b) };
+}
+/** Pose la descente lente de Tenir sur les cellules de `lentes` (un ensemble que la sonde tient à jour), dans le monde de la sonde seulement. */
+function ralentir(M, lentes) {
+  const avant = M.appels ?? APPELS_NEUTRES;
+  M.appels = Object.freeze({ ...avant, masqueDescente(m, o, facteur) {
+    avant.masqueDescente(m, o, facteur);
+    if (o === 1) for (const i of lentes) if (m.proprio[i] === 1) for (let k = 0; k < 4; k++) facteur[4 * i + k] = FACTEUR_TENIR;
+  } });
+  if (!M.travail.facteurDescente) M.travail.facteurDescente = new Float64Array(4 * M.N);
+}
+
+/** --tenue : les Relier d'une partie (voir l'en-tête). */
+export function mesurerTenue(lieu, graine, variante = 0, { duree = null } = {}) {
+  const lignes = [], lentes = new Set();
+  let M = null, org = null, cours = null;   // cours : la ligne du Relier en cours ou qui attend sa mesure
+  const suites = [], finir = plus => { const l = { tenue: true, lieu, graine, variante, ...cours.ligne, ...plus }; lignes.push(l); if (l.mesuree) suites.push({ l, chemin: cours.chemin, tic: M.tic + SUITE }); cours = null; lentes.clear(); };
+  const epingle = () => org.etat.intentions.find(e => e.type === RELIER);
+  jouerScripte(lieu, { graine, duree: duree ?? lireLieu(lieu).fin + 10,
+    suivre(P, ev) {
+      if (M === null) { M = mondeDe(P); org = M.organismes[1]; if (variante > 0) ralentir(M, lentes); }
+      for (const q of suites) if (q.tic === M.tic) { const b = boucleDe(M, org, q.chemin); q.l.apres = b.passage && b.corps; }
+      if (cours === null) return;
+      const { ligne } = cours, e = epingle();
+      if (e !== undefined) cours.chemin = [...e.chemin];
+      if (ligne.pose === null) { if (e !== undefined) { ligne.pose = M.tic; ligne.n = e.chemin.length - 2; cours.epingle = e.n; } else if (ev.some(x => x.type === 'refus' && x.org === 1)) cours = null; return; }
+      if (ligne.issue === null) {
+        const x = ev.find(q => q.epingle === cours.epingle && ['relie', 'relierTombe', 'epingleUsee'].includes(q.type));
+        if (x === undefined) { if (e === undefined) finir({ issue: 'leve' }); return; }
+        if (x.type !== 'relie') { finir({ issue: x.type === 'relierTombe' ? 'tombe' : 'usee', cause: x.cause ?? null }); return; }
+        ligne.issue = 'relie'; ligne.delai = M.tic - ligne.pose; ligne.n = x.cellules; cours.jonction = M.tic;
+        if (variante > 0) for (const i of cours.chemin) lentes.add(i);
+      }
+      if (cours.jonction === undefined) return;
+      const age = M.tic - cours.jonction;
+      if (ligne.ouverte === undefined && age % PAS_RELEVE === 0) { const b = boucleDe(M, org, cours.chemin); if (!(b.passage && b.corps)) { ligne.ouverte = age; ligne.par = b.passage ? 'corps' : 'passage'; } }
+      if (age >= TENUE) {
+        const b = boucleDe(M, org, cours.chemin);
+        if (e !== undefined) { org.etat.intentions.splice(org.etat.intentions.indexOf(e), 1); org.etat.jetons.find(j => j.etat === PRIS).etat = LIBRE; }
+        finir({ mesuree: true, fermee: b.passage && b.corps, passage: b.passage });
+        return;
+      }
+      // (variante 2 : la règle rend l'épingle et le jeton à la jonction ; la sonde les reprend aussitôt)
+      if (variante === 2 && ev.some(q => q.type === 'relie' && q.epingle === cours.epingle)) {
+        const j = org.etat.jetons.find(q => q.etat === LIBRE); if (j === undefined) return;
+        j.etat = PRIS; const c = cours.chemin, L = M.L;
+        org.etat.intentions.push({ n: cours.epingle, x: c[0] % L, y: Math.floor(c[0] / L), type: RELIER, t0: ligne.pose, x2: c.at(-1) % L, y2: Math.floor(c.at(-1) / L), chemin: [...c] });
+        const r = org.etat.intentions.length - 1; org.sansProgres[r] = 0; org.meilleuresTenues[r] = 0; org.meilleureDist[r] = 0; org.tenuesEpingles[r] = 0;
+      }
+    },
+    options: { changer(commandes) {
+      if (M === null) return commandes;
+      const n = cours === null ? null : cours.epingle, sans = commandes.filter(c => n === null || c.epingle !== n);
+      if (cours !== null) return sans;
+      const cas = casDeLInstant(M, org).filter(x => x.bouts !== null && x.permis <= BORNE).sort((p, q) => p.permis - q.permis);
+      const xy = i => [i % M.L, Math.floor(i / M.L)], choix = cas.find(x => jugerRelier(M, org, ...xy(x.bouts[0]), ...xy(x.bouts[1])).cause === 0);
+      if (choix === undefined) return sans;
+      if (!org.etat.jetons.some(j => j.etat === LIBRE)) { const e = org.etat.intentions.filter(q => q.type !== 5)[0]; return e === undefined ? sans : [{ type: 'rappeler', epingle: e.n }]; }
+      const [a, b] = choix.bouts.map(xy), passe = new Uint8Array(M.N), v = jugerRelier(M, org, ...a, ...b);
+      for (let k = 0; k < org.n; k++) passe[org.liste[k]] = 1;
+      cours = { epingle: null, chemin: null, ligne: { tic: M.tic, nature: choix.nature, g: choix.g, h: choix.h, pose: null, n: v.n, detour: +(champ(M, passe, [v.chemin[0]]).de[v.chemin.at(-1)] / longueur(M, v.chemin)).toFixed(2), issue: null } };
+      return [{ type: 'appeler', ordre: 'relier', x: a[0], y: a[1], x2: b[0], y2: b[1] }, ...sans];
+    } } });
+  if (cours !== null && cours.ligne.pose !== null) finir(cours.ligne.issue === null ? { issue: 'fin' } : { mesuree: false });
+  return lignes;
+}
+// la longueur d'un chemin, en cinquièmes de cellule
+const longueur = (M, c) => c.reduce((s, i, k) => s + (k === 0 ? 0 : i % M.L !== c[k - 1] % M.L && Math.floor(i / M.L) !== Math.floor(c[k - 1] / M.L) ? DIAGONALE : PAS), 0);
+/** Le résumé des lignes de --tenue, par lieu puis réuni, par variante (voir l'en-tête). */
+export function resumerTenue(lignes) {
+  const R = [], part = (a, b) => (b === 0 ? null : +(a / b).toFixed(3));
+  for (const v of [...new Set(lignes.map(l => l.variante))].sort()) for (const lieu of [...new Set(lignes.map(l => l.lieu)), 'tous']) {
+    const L = lignes.filter(l => l.variante === v && (lieu === 'tous' || l.lieu === lieu)), j = L.filter(l => l.issue === 'relie'), m = j.filter(l => l.mesuree), f = m.filter(l => l.fermee).length;
+    R.push({ resume: true, variante: v, lieu, poses: L.length, jonctions: j.length, mesurees: m.length, fermees: f, part: part(f, m.length), passages: part(m.filter(l => l.passage).length, m.length),
+      apres: part(m.filter(l => l.apres).length, m.filter(l => l.apres !== undefined).length), vie: mediane(m.map(l => l.ouverte ?? TENUE).sort((a, b) => a - b)), delai: mediane(j.map(l => l.delai).sort((a, b) => a - b)), usees: L.filter(l => l.issue === 'usee').length, tombees: L.filter(l => l.issue === 'tombe').length, tient: m.length > 0 && f >= PART_TENUE * m.length });
+  }
+  return R;
+}
+
 // (la plus petite borne qui ouvre la part q des `total` cas, dont les longueurs triées sont s ; null : aucune)
 const borneDe = (s, q, total) => { const k = Math.ceil(q * total - 1e-9) - 1; return k < s.length ? s[Math.max(0, k)] : null; };
 const mediane = s => { const k = s.length >> 1; return s.length === 0 ? null : s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
@@ -209,7 +329,14 @@ function principal(args) {
     for (const r of resumerLongueurs(L)) dire(r);
     return 0;
   }
-  throw new RangeError('usage : node tools/sondes/relier-s1.mjs --longueurs (voir l\'en-tête)');
+  if (args.includes('--tenue')) {
+    const L = [], v = Number(val('--variante', '0')), ici = val('--lieux') === null ? ['detour', 'contact'] : lieux;
+    if (![0, 1, 2].includes(v)) throw new RangeError('relier-s1 : --variante 0, 1 ou 2');
+    for (const lieu of ici) for (let g = a; g <= b; g++) for (const l of mesurerTenue(lieu, g, v, { duree })) { L.push(l); dire(l); }
+    for (const r of resumerTenue(L)) dire(r);
+    return 0;
+  }
+  throw new RangeError('usage : node tools/sondes/relier-s1.mjs --longueurs ou --tenue (voir l\'en-tête)');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
