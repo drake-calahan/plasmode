@@ -1,6 +1,7 @@
 // Sonde de la tâche S1-2a2 (sprint S1 ; décisions 158 e et 159 c du J3 ; rapport docs/v2/s1/lot-s1-2a2.md ; sa fumée :
 // tests/sondes-s1.test.mjs) : à Premier contact, déplacer un cœur qu'Azur presse le dégage-t-il ? La ligne du sort, là où Tenir et Déplacer
-// le cœur sont ouverts, dit « Tranche ce qui le presse, ou éloigne-le » (LIGNE_SORT_TENIR, hud.js) ; une ligne ne promet que ce que la règle fait.
+// le cœur sont ouverts, disait « Tranche ce qui le presse, ou éloigne-le » (hud.js) ; une ligne ne promet que ce que la règle fait, et cette
+// mesure a retiré ces mots : un cœur pressé n'a pas de quoi payer un pas, le plus souvent.
 //
 //   nice -n 19 node tools/sondes/coeur-presse-s1.mjs [--graines 1-10] [--joueurs scripte,attendre,attendre3,vivres,trancher,assaut] [--duree n]
 //     [--expose] [--sortie f.jsonl]
