@@ -365,3 +365,41 @@ test('155 e : fumée de etiquettes-155.mjs — Premier contact, les ordres du jo
   assert.equal(r.images, 60); assert.equal(r.detail.length, 60); assert.equal(r.azur, 60); assert.deepEqual(Object.keys(r.azurSur), ['epingle', 'flocon', 'combat']);
   assert.equal(lancer('etiquettes-155.mjs', '--joueur', 'autre').code, 2);
 });
+
+test('S1-20 : fumée de route-s1.mjs --fourche — Le détour, graine 1, sans Route et avec la Route de l\'est : la première remplace l\'Appel du tic 0 vers la tache riche ; le jugement suit la règle écrite (plus de 5 % d\'écart des moyennes, aucune option la meilleure dans plus de 70 % des graines)', async () => {
+  const e = lancer('route-s1.mjs', '--fourche', '--lieu', 'detour', '--graines', '1-1', '--options', 'sans,est', '--duree', '300', '--json'); assert.equal(e.code, 0, e.erreur);
+  const [sans, est, r] = e.lignes;
+  assert.deepEqual([sans.option, est.option, sans.lieu, est.graine], ['sans', 'est', 'detour', 1]);
+  assert.equal(sans.route, null); assert.deepEqual([est.route.pose, est.route.jalons, est.route.refus], [0, [[80, 38], [68, 64], [57, 72]], 0], JSON.stringify(est.route));
+  assert.equal(r.resume, true);
+  const { jugerFourche } = await import('../tools/sondes/route-s1.mjs');
+  const l = (option, graine, score) => ({ lieu: 'lampe', option, graine, score, biomasse: 100 }), lot = f => [...Array(20)].flatMap((_, g) => [l('sans', g + 1, 1), l('route', g + 1, f(g))]);
+  // la moyenne monte de 10 % et la Route l'emporte dans 12 graines sur 20 ; dans 15 sur 20, elle domine ; à 4 %, elle ne compte pas
+  assert.deepEqual([lot(g => (g < 12 ? 1.25 : 0.9)), lot(g => (g < 15 ? 1.25 : 0.9)), lot(g => (g < 12 ? 1.1 : 0.95))].map(x => jugerFourche(x).tient), [true, false, false]);
+  const j = jugerFourche(lot(g => (g < 12 ? 1.25 : 0.9))); assert.deepEqual([j.meilleure.route, j.meilleure.sans, j.graines], [12, 8, 20]);
+  assert.throws(() => jugerFourche(lot(() => 1).slice(1)), /graine 1/);
+  assert.equal(lancer('route-s1.mjs', '--fourche', '--lieu', 'eveil').code, 2);
+});
+
+test('S1-17 : fumée de route-s1.mjs --refus — des Routes au sort, un jalon refusé est dit avec son rang et sa raison par la commande et par l\'aperçu, n sur n', () => {
+  const e = lancer('route-s1.mjs', '--refus', '40', '--lieu', 'dedale', '--graines', '1-1', '--json'); assert.equal(e.code, 0, e.erreur);
+  const r = e.lignes.at(-1); assert.equal(r.routes, 40); assert.deepEqual([r.accords, r.nommes], [40, r.refusees]);
+  assert.ok(r.refusees >= 5 && r.horsDePortee >= 1, JSON.stringify(r));
+});
+
+test('S1-2a1 : fumée de route-s1.mjs --couloir — deux bras au Détour, une Route qui finit près du second : la part des cellules nées loin de son chemin, sous un couloir de rayon 6 et sans couloir', () => {
+  const e = lancer('route-s1.mjs', '--couloir', '6,sans', '--lieu', 'detour', '--graines', '1-1', '--json'); assert.equal(e.code, 0, e.erreur);
+  const [a, b] = e.lignes; assert.deepEqual([a.rayon, b.rayon], [6, null]);
+  assert.ok(a.jalons.length >= 3 && a.fin !== null, JSON.stringify(a)); assert.ok(a.nees > 0 && a.loin < b.loin, JSON.stringify([a, b]));
+});
+
+test('fumée : tools/sondes/mutations-s2a1.mjs (tâche S1-2a1) porte les mutations de la Route et du champ ordre (§ 2.6, § 2.8), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2a1.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.ok(l.length >= 20, `${l.length} mutations`); assert.equal(new Set(l.map(m => m.id)).size, l.length);
+  for (const id of ['R1', 'R2', 'R3', 'R4', 'O1', 'T1', 'A1', 'L1']) assert.ok(l.some(m => m.id === id), id);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2a1.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});

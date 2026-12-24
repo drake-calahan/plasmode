@@ -640,3 +640,25 @@ test('verif-dedale (4) quater : la publication — culs-de-sac atteints, rendus 
     assert.equal(JSON.parse(r.stdout).publication.necessite.culsDeSac.parties, 2, r.stderr);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+// (sprint S1, tâche S1-2a1 ; docs/v2/s1/SPEC.md S1-17) La variante « route » : l'option `route` du Scripté du Dédale.
+test('verif-dedale (9) : S1-17 — sous l\'option route, le Scripté pose au tic 0 une seule Route de 4 jalons, du départ au point au-delà de la sortie, que l\'aperçu accepte ; aucun Appel de chemin tant qu\'elle court ; par défaut, aucune Route', async () => {
+  const { jouerScripte } = await import('../tools/automates/scriptes.mjs');
+  assert.deepEqual(VARIANTES.route, { automate: 'scripte', options: { route: true } });
+  const r = jouerScripte('dedale', { graine: 1, duree: 900, options: { route: true } }), appels = r.scripte.decisions.flatMap(d => d.commandes.filter(c => c.type === 'appeler' || c.type === 'remplacer').map(c => ({ tic: d.tic, ...c })));
+  assert.deepEqual([appels.length, appels[0].tic, appels[0].ordre, appels[0].jalons.length], [1, 0, 'route', 4], JSON.stringify(appels));
+  const [x, y] = appels[0].jalons[3]; assert.ok((x - 62) ** 2 + (y - 62) ** 2 > 42 * 42, `le dernier jalon (${x}, ${y}) est hors du disque`);
+  assert.equal(r.journal.filter(j => j.commande.ordre === 'route').length, 1);
+  const defaut = jouerScripte('dedale', { graine: 1, duree: 300 }); assert.ok(defaut.scripte.decisions.every(d => d.commandes.every(c => c.ordre === undefined)));
+});
+
+test('verif-dedale (9) : S1-17 — la ligne porte la sortie du corps de l\'anneau extérieur (une cellule à plus de 43 du centre), les Appels soumis jusque-là et les refus ; --route juge : au plus 5 % plus tard (médianes), 4 Appels au plus', async () => {
+  const a = jouerDedale({ graine: 1, variante: 'route', duree: 600 });
+  assert.deepEqual(a.anneau, { sortie: null, appels: 1, refus: 0 });
+  const { verdictRoute } = await import('../tools/verif-dedale.mjs');
+  const ligne = (variante, graine, sortie, appels) => ({ lieu: 'dedale', variante, graine, ticGagne: 6000, anneau: { sortie, appels, refus: 0 } });
+  const lot = (tic, appels) => [...Array(10)].flatMap((_, g) => [ligne('complet', g + 1, 1000 + g, 9), ligne('route', g + 1, tic + g, appels)]);
+  assert.deepEqual([lot(1050, 4), lot(1056, 4), lot(1000, 5), lot(null, 1)].map(l => verdictRoute(l).tient), [true, false, false, false]);
+  assert.deepEqual(verdictRoute(lot(1050, 4)).medianes, { complet: 1004.5, route: 1054.5 });
+  assert.throws(() => verdictRoute(lot(1000, 1).slice(1)), /graines 1 à 10/);
+});
