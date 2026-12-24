@@ -1,0 +1,1 @@
+printf '%s\n' "0 1 detour" "0 0 detour" "1 0 detour" "2 0 detour" "0 0 contact" "1 0 contact" "2 0 contact" | xargs -P 4 -L 1 sh -c 'node tools/sondes/relier-s1.mjs --tenue --variante $0 --detour $1 --lieux $2 --graines 3-4 --sortie out/c-seuil-$0-$1-$2-3-4.jsonl > /dev/null'
