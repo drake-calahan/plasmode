@@ -213,7 +213,8 @@ const SERVICES = Object.freeze(['max', 'relatif']);
 // car les nombres d'un lieu sont entiers et le Choix A5 prévoit × 1,5.
 const SIEGES = Object.freeze(['breche', 'sansBreche']), RIPOSTE_MIN = 10, RIPOSTE_MAX = 100;
 // (décision 162) `conduite`, 0 ou 1, dans un lieu qui a une rivale : à 1, elle réserve l'Appel de ce qu'elle a annoncé, ne se
-// répète pas, compte ses vivres et va au flocon suivant avant d'être vide (rivales/rivale.js, CONDUITE) ; absente : 0.
+// répète pas, compte ses vivres et va au flocon suivant avant d'être vide (rivales/rivale.js, CONDUITE), son siège se compte à
+// son cœur (traiter.js, assiegee) et l'écran dit ce qu'il mange (champ 51) ; absente : 0, les règles et l'écran d'avant.
 // (lot S1-1c, § 2.15) `tresorMinJoueur`, 1 à 40 S (POUSSEE.quantite) : le trésor S qu'il faut au joueur pour pousser (poussee.js,
 // tresorMinPoussee ; absente : 1, la règle d'avant) ; les rivales gardent 1 S.
 // (décision 154 a, lot S1-1f) `pousseChoisie`, 0 ou 1 : à 1, le corps du joueur ne pousse seul que là où sa Curiosité le

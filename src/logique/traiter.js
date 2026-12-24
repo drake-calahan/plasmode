@@ -90,17 +90,19 @@ export function vivresDuCoeur(monde, org, coeur, sortie) {
  * assiégé — aucune cellule du corps qui le porte (l'étiquette de composerCorps ; une cellule pas encore étiquetée compte)
  * sur une cellule de gisement dont une réserve n'est pas vide ? Ce que mange un lambeau délié ne le nourrit pas. Sans
  * `coeur`, l'organisme est assiégé dès qu'un de ses cœurs vivants l'est ; sans cœur vivant, toutes ses cellules comptent.
+ * Le compte au cœur dépend de la donnée `conduite: 1` du lieu (second amendement) ; sans elle, la forme de la décision 86 :
+ * toutes les cellules de `org` comptent, `coeur` n'est pas lu (les parties jouées sur des données d'avant restent les mêmes).
  * Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées sont lues ; une cellule
  * cachée compte pour non nourrie (l'estimateur de l'expert ne lit rien de caché).
  */
 export function assiegee(monde, org, revele = null, coeur = -1) {
-  const Lq = org.liste, R = monde.reserve, gis = monde.gisement, corps = monde.corps;
-  if (coeur < 0) {
+  const Lq = org.liste, R = monde.reserve, gis = monde.gisement, corps = monde.corps, auCoeur = monde.etatJ2.lieu.conduite === 1;
+  if (auCoeur && coeur < 0) {
     const cs = org.etat.coeurs; let vivants = 0;
     for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) { vivants++; if (assiegee(monde, org, revele, cs[h].cellule)) return true; }
     if (vivants > 0) return false;
   }
-  const lab = coeur < 0 ? 0 : corps[coeur];
+  const lab = auCoeur && coeur >= 0 ? corps[coeur] : 0;
   for (let a = 0; a < org.n; a++) {
     const i = Lq[a];
     if (revele !== null && revele[i] !== 1) continue;

@@ -112,15 +112,13 @@ test('V1 (b) : hors de l\'objectif rivale (Éveil, La lampe), le champ 47 vaut �
 });
 
 // Premier contact, graine 1, joué par la politique à l'écran jusqu'à la merci (au tic 2 571 dans le relevé
-// docs/v2/j3/merci-contact-v1.jsonl, 3 951 depuis la décision 162) : chaque trame est comparée au monde du même tic, la vue de la merci gardée.
+// docs/v2/j3/merci-contact-v1.jsonl) : chaque trame est comparée au monde du même tic, la vue de la merci gardée.
 const CONTACT = (() => {
   let attendu = null, ecarts = [], vues = 0, merci = null, avant = null, maxPression = 0;
   // (refondu au lot S1-1a du sprint S1, § 0.4 : ce relevé est d'avant les données S1 de Premier contact ; forme d'avant : le
   // lieu livré, sans `source`)
   partieEcranJ2('contact', 1, {
-    // (refondu à la décision 162 : la politique à l'écran suit le cœur d'Azur, et la merci vient au tic 3 951 sur ces données d'avant
-    // S1 ; forme d'avant : « duree: 2700 », la merci au tic 2 571)
-    source: sansS1(LIEU('contact')), duree: 4000,
+    source: sansS1(LIEU('contact')), duree: 2700,
     suivre: P => {
       const m = mondeDe(P), az = m.organismes.find(o => o && o.etatJ2 && o.etatJ2.souche === 2 && o.id !== 1);
       let p = 0;
@@ -155,7 +153,7 @@ test('V1 (b) : Premier contact, graine 1, joué à l\'écran : le champ 47 dit l
   assert.ok(CONTACT.vues > 2000, `${CONTACT.vues} trames`);
   assert.deepEqual(CONTACT.ecarts, [], 'trame contre monde');
   assert.equal(CONTACT.maxPression, 6, 'la pression monte à 6 sur 6 à la merci');
-  assert.ok(CONTACT.merci !== null, 'la merci est vue à l\'écran avant le tic 4 000');
+  assert.ok(CONTACT.merci !== null, 'la merci est vue à l\'écran avant le tic 2 700');
 });
 
 function cameraDe(v, L = 1400, H = 966) {
@@ -177,13 +175,7 @@ test('V1 (b) : le panneau Objectif de Premier contact montre les deux voies et l
     // leur parenthèse)
     const M = cellulesAzurVues(v), siege = (v.voies[F.VO_SIEGE] & F.VO_ASSIEGEE) !== 0;
     assert.equal(q.but, 'Mets Azur à ta merci, puis choisis');
-    // (refondu à la décision 162 e : l'état de son cœur, lu au champ 51 ; forme d'avant : « assert.equal(q.condition,
-    // `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`); », gardée sans le champ 51)
-    const mange = v.vivres[F.VI_RESTE], faim = v.vivres[F.VI_FAIM] === 1;
-    assert.equal(q.condition, siege ? `Son cœur ne mange plus : 6 s de suite (${n}/6)` : n > 0 ? `Son cœur est pressé : 6 s de suite (${n}/6)`
-      : `Prive-la de flocons, 6 s de suite. ${faim ? `Azur a faim : plus que ${mange} S.` : `Son cœur mange : encore ${mange} S.`}`);
-    const z = cloner(v); z.vivres.fill(-1);
-    assert.equal(p(z).condition, `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`);
+    assert.equal(q.condition, `${siege ? 'Elle est sans flocon' : 'Prive-la de flocons'} : 6 s de suite (${n}/6)`);
     assert.equal(q.etape, `ou tue toutes ses cellules (reste ${N}, dont ${M} visible${M > 1 ? 's' : ''})`);
     assert.equal(q.issue, 'À 0:00, le lieu est perdu.');
     // le reste vient de la trame, pas des cellules révélées : un autre nombre au champ 47 change le panneau

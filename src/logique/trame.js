@@ -641,7 +641,7 @@ function ecrireVoies(monde, az, vo) {
 const VIVRES_COEUR = new Int32Array(2);
 function ecrireVivres(monde, az, org, vi) {
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
-  if (az === null) return;
+  if (az === null || monde.etatJ2.lieu.conduite !== 1) return;
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
   for (let h = 0; h < cs.length; h++) {
@@ -656,7 +656,7 @@ function ecrireVivres(monde, az, org, vi) {
   const c = cs[choisi].cellule;
   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
-  vi[VI_FAIM] = monde.etatJ2.lieu.conduite === 1 && vivres(monde, az) <= CONDUITE.faim ? 1 : 0;
+  vi[VI_FAIM] = vivres(monde, az) <= CONDUITE.faim ? 1 : 0;
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

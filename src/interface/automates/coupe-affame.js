@@ -4,8 +4,7 @@
 //
 // Elle ne lit que la vue : le corps au champ 3, les flocons révélés au champ 7, la pénombre, le cœur au champ 51. Un trait est de quatre
 // cellules, droit ou en diagonale, au milieu d'une cellule du bras ; il retire ce que la Lame retire (à moins d'une cellule et demie).
-import { PROPRIO_LIBRE } from '../lecteur-trame.js';
-import { RAISONS } from '../../logique/trame-format.js';
+import { PROPRIO_LIBRE, RAISONS } from '../lecteur-trame.js';
 import { coeurMange } from '../nourrice.js';
 import { refusCoupe } from '../offre.js';
 

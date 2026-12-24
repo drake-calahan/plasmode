@@ -366,12 +366,12 @@ export const EC_GENRE = 0, EC_DEBUT = 1, EC_EFFET = 2, EC_X = 3, EC_Y = 4, EC_ET
  * là où un flocon se touche ou se sent ; 3, seulement sur un flocon qu'il touche. */
 export const BP_REVENU = 0, BP_ENTRETIEN = 1, BP_SURPLUS = 2, BP_STOCK_P = 3, BP_POURRI_P = 4, BP_CITERNE_P = 5, BP_PLEIN = 6,
   BP_SEUL = 7, BP_LARGEUR = 8;
-/** Champ 51, vivres de la rivale (décision 162 e ; écrit par trame.js), à l'objectif rivale : le cœur que le joueur presse le
+/** Champ 51, vivres de la rivale (décision 162 e ; écrit par trame.js), à l'objectif rivale sous la donnée `conduite: 1` : le cœur que le joueur presse le
  * plus (sinon le moins nourri), VI_X et VI_Y sa cellule, −1 tant que le joueur ne l'a pas révélée ; VI_RESTE ce qui reste à manger
  * sous le corps qui le porte, en unités arrondies au-dessus (0 : il ne mange plus, la règle même du siège, assiegee de
  * traiter.js, sans masque de pénombre) ; VI_FLOCONS les flocons qui le nourrissent (un bit par gisement, 1 << (numéro − 1)) ;
- * VI_FAIM 1 sous la donnée `conduite` quand elle a faim (rivales/rivale.js, CONDUITE) ; VI_COEUR le rang du cœur. −1 partout
- * hors de l'objectif rivale, et sans cœur vivant. */
+ * VI_FAIM 1 quand elle a faim (rivales/rivale.js, CONDUITE) ; VI_COEUR le rang du cœur. −1 partout hors de l'objectif rivale,
+ * dans un lieu qui ne donne pas `conduite: 1`, et sans cœur vivant. */
 export const VI_X = 0, VI_Y = 1, VI_RESTE = 2, VI_FLOCONS = 3, VI_FAIM = 4, VI_COEUR = 5, VI_LARGEUR = 6;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
