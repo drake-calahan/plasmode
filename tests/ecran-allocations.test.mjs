@@ -22,6 +22,8 @@ import assert from 'node:assert/strict';
 // images par seconde ; le coût de J1-21 est l'attente de la carte). npm test garde les deux fenêtres 400 et 1 000 à ces
 // seuils ; le balayage complet est la batterie tools/balayage-allocations.mjs, hors npm test, qui partage ces seuils et
 // ces variantes.
+// Contre-épreuve de S1-2c1 (docs/v2/s1/contre-s1-2c1.md, D3) : la variante « route », trois Routes à la fois (l'une qu'on trace, l'une qui
+// attend le tic suivant, l'une posée), sans panneau : le même seuil de 96 octets, « aucun octet de plus avec une Route ».
 import { SEUIL_SANS_PANNEAU, SEUIL_AVEC_PANNEAU, VARIANTES, mesurer as mesurerFenetre } from '../tools/balayage-allocations.mjs';
 
 async function mesurer(panneau, options, debut) {
@@ -32,13 +34,15 @@ async function mesurer(panneau, options, debut) {
   assert.equal(m.debut, debut);
   assert.equal(m.ramassages, 0, texte);
   const seuil = panneau ? SEUIL_AVEC_PANNEAU : SEUIL_SANS_PANNEAU;
+  if (options.includes('--route')) assert.deepEqual(m.route, [3, 9], `les trois Routes sont à l'écran : leurs chemins, leurs jalons\n${texte}`);
   assert.ok(m.parRedessin <= seuil, `${panneau || 'aucun panneau'} ${options.join(' ')}, trames ${debut} : ${m.parRedessin.toFixed(1)} octets par redessin (seuil ${seuil})\n${texte}`);
   return m;
 }
 
 test('écran : un redessin alloue au plus 96 octets sans panneau et au plus 256 avec un panneau ouvert, 0 ramassage (2 000 redessins d\'une vue d\'Éveil réelle qui change, toutes les variantes, fenêtres 400 et 1 000)', { concurrency: 4 }, async t => {
   assert.deepEqual([SEUIL_SANS_PANNEAU, SEUIL_AVEC_PANNEAU], [96, 256], 'les seuils de l\'arbitrage du 08/12 à 4 h 45');
-  assert.equal(VARIANTES.length, 7, 'sans panneau, quatre lectures, question, feuille');
+  // forme d'avant (S1-2c1) : 7 variantes, « sans panneau, quatre lectures, question, feuille »
+  assert.equal(VARIANTES.length, 8, 'sans panneau, quatre lectures, question, feuille, Route');
   const essais = [];
   for (const debut of [1000, 400]) {
     for (const [nom, panneau, options] of VARIANTES) {
