@@ -341,12 +341,12 @@ test('fumée : tools/sondes/mutations-159.mjs (la parade d\'un Dévorer annoncé
   assert.equal(noeud(['tools/sondes/mutations-159.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
-test('fumée : tools/sondes/mutations-160.mjs (un ordre donné n\'est jamais perdu, décision 160) porte les jetons en route (J), la Lame (L) et la feuille de [Lever] (F), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt', () => {
+test('fumée : tools/sondes/mutations-160.mjs (un ordre donné n\'est jamais perdu, décision 160) porte les jetons en route (J), la Lame (L), la feuille de [Lever] (F), l\'Appel qui attend (P), la barre (G) et [Confirmer] (B), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt', () => {
   const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-160.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
-  assert.deepEqual(l.map(m => m.id), ['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'J8', 'J9', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'F1']);
+  assert.deepEqual(l.map(m => m.id), ['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'J8', 'J9', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'F1', 'P1', 'P2', 'P3', 'P4', 'G1', 'B1', 'B2']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-160.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

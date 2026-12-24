@@ -86,7 +86,7 @@ test('160 (h) : [Confirmer] ne bouge pas quand le texte de l\'aperçu s\'allonge
     const { hud } = page(L, H), boite = cherche(hud.racine, 'fantome'), dit = cherche(hud.racine, 'fantome-texte'), css = e => e.style.cssText ?? '';
     assert.match(css(boite), /display:\s*flex/, forme); assert.doesNotMatch(css(boite), /justify-content:\s*(center|space)/, forme);
     assert.match(css(dit), /flex:\s*1 1 0/, `${forme} : le texte prend la place qui reste, quelle que soit sa longueur`); assert.match(css(dit), /min-width:\s*0/, forme); assert.match(css(dit), /text-align:\s*right/, forme);
-    assert.equal(boite.children.at(-1), cherche(hud.racine, 'confirmer'), `${forme} : le bouton est le dernier de sa bande`);
+    assert.equal(boite.children.at(-1).attributs.get('data-nom'), 'confirmer', `${forme} : le bouton est le dernier de sa bande`); assert.ok(boite.children[0] === dit, forme);
   }
   assert.match(STYLE, /\.hud \.fantome-j2 \.action \{ flex: 0 0 auto;/);
 });
