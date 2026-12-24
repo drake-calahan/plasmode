@@ -179,6 +179,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   // (lots L, tâche 4) passent par là
   const gestesJ2 = politiqueJ2 !== null || (parGestes === true && j2);
   const bilan = { decidees: {}, jouees: {}, manques: [], coupes: [] };
+  let mots = [];   // (décision 163) ce que l'écran a dit à chaque essai de l'Appel en cours, null s'il n'a rien dit
   let t = 0, joues = [];
   // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
   // dans [−bruit ; +bruit] (forme « carre », la lecture retenue) ; « disque » : uniforme dans le disque de rayon bruit
@@ -355,17 +356,21 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
         // décision 90 (a) : un toucher sur une cellule de son corps qui porte le gisement ; sinon (ou s'il ouvre une
         // feuille), un glisser depuis le corps ; 3 essais
         const avant = controle.etat().appels, de = departJ2(C, d.x, d.y);
+        mots = [];
         if (!de) return false;
         for (let k = 0; k < ESSAIS; k++) {
           fermer();
           // (S1-1b) l'ordre Tenir : toujours un glisser, T avant le relâcher
-          if (d.ordre === 'tenir') glisser(point(de.x, de.y), point(d.x, d.y), true);
-          else if (k === 0 && aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
+          const corps = d.ordre !== 'tenir' && k === 0 && aMoi(C, d.x, d.y), a = corps ? null : point(de.x, de.y), b = point(d.x, d.y);
+          if (corps) toucher(b); else glisser(a, b, d.ordre === 'tenir');
           if (controle.etat().appels > avant) return true;
-          // (décision 163 a) le glisser a visé la rivale voisine (une Morsure) : l'Appel passe par sa feuille, ouverte sur ce point (154 f)
+          mots.push(controle.etat().message?.cle ?? null);
+          // (décision 163 a) le glisser a visé la rivale voisine (une Morsure) : l'Appel passe par sa feuille (154 f), ouverte là même où le
+          // doigt s'est relevé
           if (controle.etat().fantome?.type !== 'mordre' && controle.etat().question?.type !== 'mordre') continue;
-          fermer(); toucher(point(d.x, d.y));
-          if (controle.etat().feuille?.genre === 'rivale' && (bouton('appel') || bouton('appelFlocon')) && controle.etat().appels > avant) return true;
+          fermer(); toucher(b);
+          if (controle.etat().feuille?.genre === 'rivale' && !bouton('appel')) bouton('appelFlocon');
+          if (controle.etat().appels > avant) return true;
         }
         return false;
       }
@@ -541,7 +546,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           const r = jouerJ2(d, o);
           if (r === ATTENDU) continue;
           if (r) bilan.jouees[d.type] = (bilan.jouees[d.type] ?? 0) + 1;
-          else bilan.manques.push({ tic: o.tic, type: d.type, commande: { ...d } });
+          else bilan.manques.push({ tic: o.tic, type: d.type, commande: { ...d }, ...(d.type === 'appeler' && mots.length > 0 ? { mots } : {}) });
           if (d.type !== 'pioche') fermer();
         }
         return decisions.length;
@@ -566,7 +571,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     /** Les gestes joués au dernier appel de trame. */
     gestes: () => joues.slice(),
     /**
-     * (J2) Les commandes décidées et jouées par type, les manquées `[{ tic, type }]`, et les coupes à la Lame
+     * (J2) Les commandes décidées et jouées par type, les manquées `[{ tic, type, commande, mots }]` (mots :
+     * ce que l'écran a dit à chaque essai d'un Appel), et les coupes à la Lame
      * `[{ tic, cible, segment, bouts, premier, traces, jouee }]`.
      */
     bilan: () => ({ decidees: { ...bilan.decidees }, jouees: { ...bilan.jouees }, manques: bilan.manques.slice(), coupes: bilan.coupes.map(c => ({ ...c, bouts: c.bouts.slice() })) }),
