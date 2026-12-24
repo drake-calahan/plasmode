@@ -101,10 +101,13 @@ test('163 (f) : sans la donnée `conduite`, rien ne change — ni faim, ni floco
 
 test('163-5 : les deux parties du quatrième joueur neuf rejouées — tranchée, Azur a faim dès que son cœur n\'a plus que 200 S ; graine 14, dans les 3 s de la coupe de 2:56 (avant : jamais)', () => {
   // { graine: [tic de sa première coupe, tic où l'on arrête] } ; avant, à la graine 13, la faim venait à 4:30
+  // Refondu par la décision 164 (c) : coupée, elle a faim aussi quand une baisse en une fois lui prend plus de la moitié de ses vivres ; le
+  // critère est donc exigé aux deux graines, dans les 3 s. Forme d'avant (163 f) : `faim` égale à `reste` (le tic où son cœur tombe à
+  // 200 S) aux deux graines, et les 3 s à la graine 14 seule ; à la graine 13, la faim venait 13,4 s après la coupe.
   for (const [graine, coupe, fin] of [[13, 1372, 1600], [14, 1764, 1860]]) {
     let lireTrame = null, faim = -1, reste = -1;
     rejouerNeuf(graine, { fin, suivre: m => {
-      if (m.tic <= coupe) return true;
+      if (m.tic < coupe - 60) return true;   // (avant : m.tic <= coupe ; les 6 s d'avant la coupe sont lues pour voir qu'elle n'a pas faim avant)
       lireTrame ??= lecteurDuMonde(m);
       const V = lireTrame().vivres;
       if (faim < 0 && V[F.VI_FAIM] === 1) faim = m.tic;
@@ -112,7 +115,7 @@ test('163-5 : les deux parties du quatrième joueur neuf rejouées — tranchée
       return true;
     } });
     assert.ok(reste > 0, `graine ${graine} : le témoin, son cœur tombe à ${CONDUITE.faim} S avant le tic ${fin}`);
-    assert.equal(faim, reste, `graine ${graine} : faim au tic ${faim}, 200 S à son cœur au tic ${reste}`);
-    if (graine === 14) assert.ok(faim - coupe <= 30, `faim ${faim - coupe} tics après la coupe`);
+    assert.ok(faim <= reste, `graine ${graine} : faim au tic ${faim}, 200 S à son cœur au tic ${reste}`);
+    assert.ok(faim >= coupe && faim - coupe <= 30, `graine ${graine} : faim au tic ${faim}, la coupe au tic ${coupe}`);
   }
 });
