@@ -276,6 +276,16 @@ test('164 g : la partie entière : un cœur affamé sans trésor suit l\'ordre, 
   assert.deepEqual(pas, [[59, 'commande', 0], [119, 'commande', 2], [129, 'commande', 2]]);
 });
 
+test('164 g : arrivé par un pas gratuit, le cœur n\'en fait pas un second au même tic, même quand la nourriture est ailleurs : la marche de faim reprend au pouls suivant', () => {
+  const r = ordonne({ faim: 3, tresor: 0, tic: 59, seuil: TOUJOURS }), { monde, org, H } = r, L = monde.L, E = org.etat, c = H.cellule;
+  // l'ordre : la cellule voisine ; l'absorption : au bout du bras, à dix cellules de là
+  Object.assign(H.deplacement, { x: c % L + 1, y: Math.floor(c / L) }); Object.assign(E, { baryPoids: 1, baryX: 19, baryY: 8 });
+  const pas = tic => { const e0 = monde.evenements.length; monde.tic = tic; COEUR.etapeCoeurs(monde); return monde.evenements.slice(e0).filter(e => e.type === 'coeurDeplace').map(e => [e.vers, e.cause]); };
+  assert.deepEqual(pas(59), [[c + 1, 'commande']]); assert.equal(H.cellule, c + 1);
+  assert.deepEqual(pas(69), []); assert.equal(H.deplacement.actif, 0, 'l\'ordre fini à la seconde suivante');
+  const [[vers, cause], ...reste] = pas(119); assert.deepEqual([reste.length, cause], [0, 'faim']); assert.notEqual(vers, c + 1);
+});
+
 test('164 g : ni une rivale ni un lieu où le cœur reste en place (coeurFixe, 155 c) : affamé, un pas ordonné y coûte 2 S, un par seconde ; ni le corps à jeun ni une rivale proche n\'arrêtent l\'ordre gratuit', () => {
   const f = ordonne({ faim: 5, seuil: TOUJOURS }); f.monde.etatJ2.lieu.coeurFixe = 1;
   assert.deepEqual([9, 19, 59].map(t => { f.monde.tic = t; return unPas(f); }), [PAYE, PAYE, ATTEND], 'coeurFixe : 5 S font deux pas');
