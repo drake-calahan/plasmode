@@ -406,3 +406,20 @@ test('155 e : fumée de etiquettes-155.mjs — Premier contact, les ordres du jo
   assert.equal(r.images, 60); assert.equal(r.detail.length, 60); assert.equal(r.azur, 60); assert.deepEqual(Object.keys(r.azurSur), ['epingle', 'flocon', 'combat']);
   assert.equal(lancer('etiquettes-155.mjs', '--joueur', 'autre').code, 2);
 });
+
+test('163 a : fumée de viser-163.mjs — sept ordres ratés, trois scènes, un tirage reproductible, ce qui passe avant Azur et ce qu\'un geste a fait ; hors de la page, la sonde se refuse', async () => {
+  const V = await import('../tools/sondes/viser-163.mjs');
+  assert.deepEqual(V.RATES.map(r => [r.graine, r.tic, r.de === undefined]), [[13, 1286, false], [13, 1296, false], [13, 1563, false], [14, 2393, false], [14, 2463, false], [14, 2465, true], [14, 2602, false]]);
+  // l'ordre raté n'est pas dans ce qu'on rejoue avant lui : c'est le geste qui doit le donner
+  for (const r of V.RATES) assert.ok(V.ordresAvant(r.graine, r.tic).every(([t, c]) => t <= r.tic && !(t > r.tic - 1 && c.type === 'appeler' && c.x === r.alors[0] && c.y === r.alors[1])), r.nom);
+  assert.deepEqual(V.SCENES.map(s => s.nom), ['fil mince', 'masse épaisse', 'front au contact']);
+  assert.deepEqual([V.quantile([1, 2, 3, 4], 0.5), V.quantile([1, 2, 3, 4], 1), V.quantile([], 0.5)], [3, 4, null]);
+  const a = V.tirage(163), b = V.tirage(163), l = Array.from({ length: 100 }, a); assert.deepEqual(l, Array.from({ length: 100 }, b));
+  assert.ok(l.every(v => v >= 0 && v < 1) && new Set(l).size === 100);
+  const q = (ep, jo, az) => V.avantElle({ ep, jo, az }, 3);
+  assert.deepEqual([q(3, 9, 1), q(4, 9, 1), q(9, 0.5, 1), q(9, 1, 1)], ['epingle', null, 'joueur', null]);
+  const e = (avant, apres) => V.effet({ n: 0, ...avant }, { n: 0, ...apres });
+  assert.deepEqual([e({}, { question: 'mordre' }), e({}, { feuille: 'rivale' }), e({}, { n: 1, dernier: 'appeler' }), e({}, { question: 'appel' }), e({}, { feuille: 'gisement' }), e({}, {})],
+    ['morsure', 'azur', 'appel', 'appel demandé', 'feuille gisement', 'rien']);
+  assert.equal(lancer('viser-163.mjs').code, 2);
+});
