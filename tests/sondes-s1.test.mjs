@@ -614,8 +614,21 @@ test('S1-2a2 (décisions 158 e et 159 c) : fumée de coeur-presse-s1.mjs — un 
   const r = resumer([l('rien', false, 0, 61), l('deplacer', false, 0, 61), l('riche', true, 5), l('rien', true, 0), l('deplacer', true, 2), l('riche', true, 6)]);
   assert.deepEqual(r.map(x => [x.copie, x.instants, x.payables, x.degages, x.part, x.perdus]), [['rien', 2, 0, 1, 0.5, 1], ['deplacer', 2, 1, 1, 0.5, 1], ['riche', 2, 2, 2, 1, 0]]);
   const e = lancer('coeur-presse-s1.mjs', '--graines', '1-1', '--joueurs', 'assaut', '--expose', '--duree', '1300'); assert.equal(e.code, 0, e.erreur);
+  // (décision 164 g, tâche S1-2a3 : la faim à l'instant, et si le pas ordonné est gratuit ; le résumé compte à part les cœurs affamés)
+  const af = { ...l('deplacer', true, 1), gratuit: true }, q = resumer([af, { ...af, degage: false }, l('deplacer', true, 2)])[0]; assert.deepEqual([q.affames, q.degagesAffames, q.partAffames], [2, 1, 0.5]);
+  assert.equal(resumer([l('rien', true, 0)])[0].partAffames, null);
+  assert.ok(e.lignes.filter(x => !x.resume).every(x => Number.isInteger(x.faim) && x.gratuit === (x.faim >= 3)), JSON.stringify(e.lignes));   // (Premier contact : la marche de faim est ouverte)
   const L = e.lignes.filter(x => !x.resume); assert.ok(L.length >= 3 && L.length % 3 === 0 && L.every(x => x.expose === true && ['siege', 'annonce'].includes(x.moment) && typeof x.degage === 'boolean'), JSON.stringify(e.lignes));
   assert.equal(lancer('coeur-presse-s1.mjs', '--joueurs', 'autre').code, 2);
+});
+
+test('S1-2a3 (décision 164 g) : fumée de coeur-affame-s1.mjs — à Premier contact, le cœur affamé fait au moins autant de pas avec un ordre que sans ; l\'ordre donné sans trésor, un pas par pouls (graine 1, 700 tics)', () => {
+  const e = lancer('coeur-affame-s1.mjs', '--graines', '1-1', '--duree', '700'); assert.equal(e.code, 0, e.erreur);
+  const [s, o, r, t] = e.lignes; assert.equal(e.lignes.length, 4);
+  assert.deepEqual([s.ordonner, s.ordre, s.commande, o.ordonner, o.ordre.faim >= 3], [false, null, 0, true, true], JSON.stringify([s, o]));
+  assert.ok(o.commande >= 3 && o.arrive !== null && o.arrive - o.ordre.tic >= 60 * (o.commande - 1), `un pas par pouls : ${JSON.stringify(o)}`);
+  assert.deepEqual([r.sans, r.avec, r.tient, t.tient], [s.pas, o.pas, o.pas >= s.pas, r.tient]); assert.equal(t.tient, true, JSON.stringify(e.lignes));
+  assert.equal(lancer('coeur-affame-s1.mjs', '--duree', '0').code, 2);
 });
 
 test('fumée : tools/sondes/mutations-s2a2.mjs (tâche S1-2a2) porte les mutations de Relier et de Déplacer le cœur à l\'acte I (décision 158 d et e), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
@@ -627,6 +640,17 @@ test('fumée : tools/sondes/mutations-s2a2.mjs (tâche S1-2a2) porte les mutatio
   for (const id of ['G1', 'P1', 'P3', 'T1', 'S1', 'S3', 'O1', 'C1', 'A1', 'D1', 'L2']) assert.ok(l.some(m => m.id === id), id);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2a2.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mutations-s2a3.mjs (tâche S1-2a3) porte les mutations du passage tenu et du pas gratuit (décision 164 f et g), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2a3.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.ok(l.length >= 25, `${l.length} mutations`); assert.equal(new Set(l.map(m => m.id)).size, l.length);
+  for (const id of ['T1', 'T3', 'B1', 'R1', 'R2', 'D1', 'C1', 'G1', 'G2', 'G7', 'V1', 'L1']) assert.ok(l.some(m => m.id === id), id);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2a3.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
 test('S1-2a2 : fumée de desopt.mjs --relier t — le premier Relier d\'une partie, posé au tic 3 000 de l\'exploration graine 8, ne désoptimise l\'étape des jetons qu\'une fois au plus, au tic de la pose, et rien du tic ensuite', () => {

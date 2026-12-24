@@ -7,11 +7,14 @@
 //   (5) sous 2 S au trésor, le pas attend, et le déplacement reste actif jusqu'à la cible ;
 //   (6) l'événement coeurDeplace { cause: 'commande' } est publié ;
 //   (7) la migration de faim attend la fin du déplacement ; un cœur ne change jamais de corps ;
+//   (164 g, décision 164) là où la marche de faim du joueur est ouverte, tant que son cœur a faim (3 pouls : la condition de cette
+//       marche), les pas ordonnés sont gratuits, au rythme de cette marche (un pas par pasFaim) ; dès qu'il n'a plus faim, (3) et (4) reviennent ;
 //   (8) sur une scène en dédale fabriquée, sans deplacerCoeur, le cœur de départ reste dedans, même après l'auto-coupe
 //       (commande couper) d'une branche de 40 cellules sur un gisement dehors, graines 1 à 20 ;
 //   (9) le cœur de départ (org.etatJ2.coeurDepart, écart au rapport) et le déplacement entrent dans l'instantané.
 // Mutations qui doivent faire échouer l'essai : (a) prix rendu au stock (point 4) ; (b) pas fait sous 2 S (point 5) ;
-// (c) cible hors du corps acceptée (point 2) ; (d) deux pas par seconde (point 3).
+// (c) cible hors du corps acceptée (point 2) ; (d) deux pas par seconde (point 3) ; (164 g) l'affamé paie encore, ou marche à un pas par
+// seconde ; la faim lue avant son compte du tic ; la règle étendue aux rivales, ou aux lieux coeurFixe ; un pas ordonné et un pas de faim au même tic.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, soumettre, instantane, restaurer, empreinteMonde, matiere, retirer } from '../src/logique/monde.js';
@@ -31,6 +34,8 @@ function scene() {
 }
 const jouer = (monde, c) => { const e0 = monde.evenements.length; soumettre(monde, c); avancer(monde); return monde.evenements.slice(e0); };
 const refus = ev => ev.filter(e => e.type === 'refus');
+// (décision 164 g) les seuils de faim (P.faimCoeur, comparé au surplus de sucre de la cellule du cœur) d'un cœur qui n'a jamais faim, et d'un cœur qui l'a toujours
+const JAMAIS = -1e9, TOUJOURS = 1e9;
 
 // la distance (pas, 8 voisines) dans le corps de org, de la cellule a à la cellule b
 function distanceCorps(monde, org, a, b) {
@@ -65,11 +70,13 @@ test('J3-83 (1, 2) : notion fermée à l\'acte I ; acceptée à l\'acte II ; une
   assert.equal(refus(jouer(c.monde, { type: 'deplacerCoeur', org: 1, coeur: 3, x: 19, y: 8 })).length, 1, 'un cœur qui n\'existe pas');
 });
 
+// (décision 164 g) refondu une fois ; forme d'avant : « H.tresor[0] = 100; H.faim = 5;   // (un cœur affamé : sa migration attend la fin du
+// déplacement) ». Un cœur affamé marche désormais gratuitement, au rythme de sa faim (essais « 164 g » plus bas) : ici, il n'a jamais faim.
 test('J3-83 (3, 6, 7) : un pas par seconde au tic ≡ 9, le long d\'un plus court chemin, coeurDeplace { cause: commande } ; la migration attend', () => {
   const { monde, org, H } = scene();
   const L = monde.L, cible = 8 * L + 19, d0 = distanceCorps(monde, org, H.cellule, cible);
   assert.equal(d0, 11);
-  H.tresor[0] = 100; H.faim = 5;   // (un cœur affamé : sa migration attend la fin du déplacement)
+  H.tresor[0] = 100; org.P.faimCoeur = JAMAIS;
   soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
   let pas = 0, e0 = monde.evenements.length;
   // (forme première : « t < 200 && H.deplacement.actif === 1 » ; la commande ne s'applique qu'au premier avancer,
@@ -204,4 +211,82 @@ test('J3-83 (9) : le cœur de départ et le déplacement entrent dans l\'instant
   assert.equal(b.monde.organismes[1].etat.coeurs[0].deplacement.actif, 1);
   for (let t = 0; t < 60; t++) avancer(b.monde);
   assert.equal(empreinteMonde(b.monde), e1);
+});
+
+// ---------------------------------------------------------------- décision 164 (g) : un cœur affamé va où on lui dit, gratuitement
+// le cœur de la scène, ordonné vers (19, 8) à 11 pas, sa faim et son trésor posés, juste avant l'étape des cœurs du tic `tic`
+function ordonne({ faim = 0, tresor = 5, tic = 9, seuil = JAMAIS } = {}) {
+  const r = scene(); r.org.P.faimCoeur = seuil;
+  soumettre(r.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 }); avancer(r.monde);
+  r.H.faim = faim; r.H.tresor[0] = tresor; r.monde.tic = tic;
+  return r;
+}
+// un passage de l'étape : [fait un pas, prix pris au trésor, prix brûlé, prix aux Pertes] ; la matière est exacte
+function unPas({ monde, org, H }) {
+  const c = H.cellule, t = H.tresor[0], b = monde.brule[0], p = org.etat.cumul.pertes[0], m = matiere(monde, 0);
+  COEUR.avancerDeplacements(monde);
+  assert.ok(proche(matiere(monde, 0), m), 'matière exacte');
+  return [H.cellule !== c, t - H.tresor[0], +(monde.brule[0] - b).toFixed(9), +(org.etat.cumul.pertes[0] - p).toFixed(9)];
+}
+const GRATUIT = [true, 0, 0, 0], PAYE = [true, 2, 2, 2], ATTEND = [false, 0, 0, 0];
+
+test('164 g : tant que son cœur a faim (3 pouls), un pas ordonné est gratuit, au tic du pas de faim seulement, trésor vide ou plein ; à 2 pouls de faim, le prix et le rythme de J3-83', () => {
+  for (const tresor of [0, 1, 5, 100]) for (const faim of [3, 7]) {
+    const r = ordonne({ faim, tresor, seuil: TOUJOURS });
+    for (const tic of [9, 19, 49]) { r.monde.tic = tic; assert.deepEqual(unPas(r), ATTEND, `trésor ${tresor}, faim ${faim}, tic ${tic} : pas encore`); assert.equal(r.H.deplacement.actif, 1); }
+    r.monde.tic = 59; assert.deepEqual(unPas(r), GRATUIT, `trésor ${tresor}, faim ${faim}, tic 59`); assert.equal(r.H.deplacement.actif, 1);
+  }
+  for (const faim of [0, 1, 2]) assert.deepEqual(unPas(ordonne({ faim })), PAYE, `faim ${faim}`);
+  assert.deepEqual(unPas(ordonne({ faim: 2, tresor: 1 })), ATTEND, 'sous 2 S, sans la faim : le pas attend');
+  // le rythme est celui de la marche de faim : pasFaim 30 en fait deux par pouls
+  const r = ordonne({ faim: 3, tresor: 0, seuil: TOUJOURS }); r.org.P.pasFaim = 30;
+  assert.deepEqual([9, 29, 39, 59].map(t => { r.monde.tic = t; return unPas(r)[0]; }), [false, true, false, true]);
+});
+
+test('164 g : la faim est celle de la marche, comptée à la fin du pouls : au tic 59, le pouls qui la porte à 3 rend le pas gratuit, celui qui la finit le fait payer', () => {
+  assert.deepEqual(unPas(ordonne({ faim: 2, tic: 59, seuil: TOUJOURS })), GRATUIT, '2 pouls, et un troisième affamé');
+  assert.deepEqual(unPas(ordonne({ faim: 2, tresor: 0, tic: 59, seuil: TOUJOURS })), GRATUIT, 'le même, sans trésor');
+  assert.deepEqual(unPas(ordonne({ faim: 1, tic: 59, seuil: TOUJOURS })), PAYE, 'un pouls, et un second');
+  assert.deepEqual(unPas(ordonne({ faim: 5, tic: 59, seuil: JAMAIS })), PAYE, 'nourri à la fin de ce pouls');
+  assert.deepEqual(unPas(ordonne({ faim: 5, tresor: 0, tic: 59, seuil: JAMAIS })), ATTEND, 'le même, sans trésor');
+});
+
+test('164 g : la partie entière : un cœur affamé sans trésor suit l\'ordre, un pas tous les 60 tics, cause « commande », jamais un pas de faim de plus au même tic ; l\'ordre fini, il choisit seul comme avant ; rassasié en route, il paie', () => {
+  const { monde, org, H } = scene(), L = monde.L; org.P.faimCoeur = TOUJOURS; org.P.prelevement[0] = 0; H.faim = 3; H.tresor[0] = 0;
+  const cible = H.cellule + 3 * 1, d = distanceCorps(monde, org, H.cellule, cible); assert.equal(d, 3);
+  soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: cible % L, y: Math.floor(cible / L) });
+  const vus = [], brule = [];
+  for (let t = 0; t < 420; t++) {
+    const e0 = monde.evenements.length, b = org.etat.cumul.pertes[0]; avancer(monde);
+    for (const e of monde.evenements.slice(e0)) if (e.type === 'coeurDeplace' && e.org === 1) { vus.push([e.tic, e.cause]); brule.push(org.etat.cumul.pertes[0] - b); }
+    if (vus.length === 3 && vus.at(-1)[0] === monde.tic - 1) assert.equal(H.cellule, cible, 'arrivé au troisième pas');
+  }
+  assert.deepEqual(vus.slice(0, 3), [[59, 'commande'], [119, 'commande'], [179, 'commande']]);
+  assert.equal(new Set(vus.map(v => v[0])).size, vus.length, `un pas par tic au plus : ${JSON.stringify(vus)}`);
+  assert.ok(vus.slice(3).every(([t, c]) => c === 'faim' && t % 60 === 59) && vus.length > 3, `puis la marche de faim : ${JSON.stringify(vus)}`);
+  assert.equal(H.tresor[0], 0); assert.ok(brule.every(b => b < 2), 'aucun prix aux Pertes');
+  // rassasié en route : le même ordre, la faim finie après le premier pas : un pas par seconde, 2 S le pas
+  const b = scene(); b.org.P.faimCoeur = TOUJOURS; b.org.P.prelevement[0] = 0; b.H.faim = 3; b.H.tresor[0] = 10; const pas = [];
+  soumettre(b.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: cible % L, y: Math.floor(cible / L) });
+  for (let t = 0; t < 200; t++) {
+    const e0 = b.monde.evenements.length, a = b.H.tresor[0]; avancer(b.monde);
+    for (const e of b.monde.evenements.slice(e0)) if (e.type === 'coeurDeplace' && e.org === 1) pas.push([e.tic, e.cause, a - b.H.tresor[0]]);
+    if (pas.length === 1) b.org.P.faimCoeur = JAMAIS;
+  }
+  assert.deepEqual(pas, [[59, 'commande', 0], [119, 'commande', 2], [129, 'commande', 2]]);
+});
+
+test('164 g : ni une rivale ni un lieu où le cœur reste en place (coeurFixe, 155 c) : affamé, un pas ordonné y coûte 2 S, un par seconde ; ni le corps à jeun ni une rivale proche n\'arrêtent l\'ordre gratuit', () => {
+  const f = ordonne({ faim: 5, seuil: TOUJOURS }); f.monde.etatJ2.lieu.coeurFixe = 1;
+  assert.deepEqual([9, 19, 59].map(t => { f.monde.tic = t; return unPas(f); }), [PAYE, PAYE, ATTEND], 'coeurFixe : 5 S font deux pas');
+  // (le même corps, tenu pour celui d'une rivale : la règle ne regarde que l'organisme 1)
+  const { monde } = scene(), autre = creerCorps(monde, { nom: 'autre' }), L = monde.L; assert.equal(autre.id, 2);
+  for (let x = 21; x < 28; x++) { monde.mur[13 * L + x] = 0; assert.ok(naitre(monde, autre, 13 * L + x, 1)); }
+  COEUR.placerCoeur(monde, autre, 13 * L + 27);
+  const H2 = autre.etat.coeurs[0]; autre.P.faimCoeur = TOUJOURS; H2.faim = 5; H2.tresor[0] = 5; Object.assign(H2.deplacement, { actif: 1, x: 22, y: 13 });
+  monde.tic = 9; assert.deepEqual(unPas({ monde, org: autre, H: H2 }), PAYE, 'une rivale paie');
+  // les conditions du choix qu'il fait seul (un corps qui absorbe, aucun autre à 6 cellules) ne sont pas celles de la faim : un ordre passe outre
+  const r = ordonne({ faim: 3, tresor: 0, tic: 59, seuil: TOUJOURS }); r.org.etat.baryPoids = 0;
+  const etr = creerCorps(r.monde, { nom: 'proche' }); r.monde.mur[13 * L + 8] = 0; assert.ok(naitre(r.monde, etr, 13 * L + 8, 1));   // (à 5 cellules du cœur)
+  assert.deepEqual(unPas(r), GRATUIT);
 });

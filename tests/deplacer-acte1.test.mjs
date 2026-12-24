@@ -5,6 +5,8 @@
 //   (2) à Premier contact : un pas par seconde, 2 S par pas pris au trésor, coeurDeplace { cause: commande } ; hors du corps, refusée ;
 //   (3) un journal sans cette commande se rejoue au bit près, l'aide ouverte ou non ;
 //   (4) sansS1 l'ôte des lieux de l'acte I, et la laisse au Dédale ;
+//   (6) (décision 164 g, tâche S1-2a3) affamé, le cœur ordonné marche gratuitement à Premier contact, au rythme de sa marche de faim ; à La
+//       lampe, où il reste en place, il paie, comme avant ;
 //   (5) l'écran la montre : la feuille du cœur porte [Déplacer le cœur], là seulement où elle est ouverte ; l'automate à l'écran la joue.
 // Mutations qui doivent faire échouer un essai : toutes les notions de l'acte II ouvertes à l'acte I dès qu'un lieu les nomme ; la notion
 // ouverte aussi quand le monde n'en nomme aucune ; l'aide oubliée à La lampe ; sansS1 qui la garde ; l'aide ouverte change une partie sans elle.
@@ -48,6 +50,9 @@ test('158 e (2) : à Premier contact, le cœur ordonné fait un pas par seconde,
   }
   evenements(P);
   assert.ok(pas >= 6, `le corps s'étend à ${pas} pas`); assert.equal(refus(evenements(P)).length, 0);
+  // (décision 164 g) refondu une fois ; forme d'avant : la ligne suivante seule ; un cœur affamé marche désormais gratuitement, un pas par pouls
+  // (essai 6) : ici, il n'a jamais faim
+  org.P.faimCoeur = -1e9; H.faim = 0;
   H.tresor[0] = 100; H.repu[0] = 1;   // (repu : rien n'entre au trésor pendant la marche ; son plafond ne le rogne pas)
   soumettreJoueur(P, { type: 'deplacerCoeur', coeur: 0, x: cible % M.L, y: Math.floor(cible / M.L) });
   const marche = [], avant = H.tresor[0]; let vu = null;
@@ -83,4 +88,19 @@ test('158 e (5) : à l\'écran, la feuille du cœur porte [Déplacer le cœur] l
   const boutons = notions => (feuilleDe(vue, { genre: 'coeur', rang: 0 }, { notions })?.decisions ?? []).map(d => d.nom);
   for (const nom of OUVERTS) { const d = lireLieu(nom); assert.deepEqual(boutons([...d.notions, ...d.aides]), ['deplacerCoeur'], nom); }
   for (const nom of FERMES) { const d = lireLieu(nom); assert.deepEqual(boutons([...d.notions, ...(d.aides ?? [])]), [], nom); }
+});
+
+test('164 g (6) : à Premier contact, un cœur affamé sans trésor va où on lui dit, gratuitement, un pas tous les 60 tics (la marche de faim) ; à La lampe, où le cœur reste en place, le même ordre attend 2 S', () => {
+  const vus = {};
+  for (const nom of OUVERTS) {
+    const P = creerPartie(lireLieu(nom), { graine: 1 }), M = mondeDe(P), org = M.organismes[1], H = org.etat.coeurs[0], g = lireLieu(nom).gisements[1];
+    soumettreJoueur(P, { type: 'appeler', x: g.x, y: g.y, typeAppel: 'etendue' }); avancerPartie(P, 605);
+    let cible = -1; for (let a = 0; a < org.n; a++) if (distanceDansCorps(M, org, H.cellule, org.liste[a]) === 2) cible = org.liste[a];
+    assert.ok(cible >= 0, nom); evenements(P);
+    org.P.faimCoeur = 1e9; org.P.prelevement[0] = 0; H.faim = 3; H.tresor[0] = 0;
+    soumettreJoueur(P, { type: 'deplacerCoeur', coeur: 0, x: cible % M.L, y: Math.floor(cible / M.L) });
+    const pas = []; for (let t = 0; t < 130; t++) { avancerPartie(P, 1); for (const e of evenements(P)) if (e.type === 'coeurDeplace' && e.org === 1) pas.push([e.tic, e.cause]); }
+    vus[nom] = { pas, arrive: H.cellule === cible, tresor: H.tresor[0] };
+  }
+  assert.deepEqual(vus, { contact: { pas: [[659, 'commande'], [719, 'commande']], arrive: true, tresor: 0 }, lampe: { pas: [], arrive: false, tresor: 0 } });
 });

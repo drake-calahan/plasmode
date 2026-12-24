@@ -1,6 +1,7 @@
 // J3-96 (a), lot I2 (cahier du jalon 3, partie 5 § 2.5 et § 3.3 ; partie 4, J3-83) : le fantôme de deplacerCoeur écrit
 // le champ 45 (apercuActe) : code de l'acte (COMMANDES.deplacerCoeur), cible (la cellule), k1 le nombre de pas (dans le
-// corps, au lancement), x les pas restants à la fin du fantôme, coût 2 S × pas en S × 1 000, raison du refus prévu.
+// corps, au lancement), x les pas restants à la fin du fantôme, coût 2 S × pas en S × 1 000 (0 tant que son cœur a faim, là où
+// sa marche de faim est ouverte : décision 164 g), raison du refus prévu.
 // Le fantôme joue la commande dans la jumelle : ses chiffres égalent l'exécution, rejouée ici dans la partie au même
 // nombre de tics. Tant que le fantôme calcule, x vaut −1 (Choix du lot I2). Hors du fantôme, annulé ou sans acte de
 // l'acte II, le champ vaut 0.
@@ -303,4 +304,30 @@ test('J3-96 (a), lot I4b : l\'effet sur l\'Humeur prévu par le fantôme du Trib
     effets.push(execute);
   }
   assert.ok(effets.some(h => h !== 0), `un acte change l'Humeur (${effets})`);
+});
+
+// Décision 164 (g), tâche S1-2a3 : tant que son cœur a faim, là où sa marche de faim est ouverte, les pas ordonnés sont gratuits, un par pasFaim
+// (coeur.js) : l'aperçu dit 0 S et compte les pas restants de cette marche ; rassasié, ou dans un lieu où le cœur reste en place, le prix.
+test('164 g : l\'aperçu dit le prix de la règle : 0 S pour un cœur affamé, au rythme de sa marche ; 2 S par pas dès qu\'il n\'a plus faim, et partout où il reste en place (coeurFixe) ; égal à l\'exécution', () => {
+  const lecteur = creerLecteur();
+  for (const [nom, seuil, faim, fixe, tresor, gratuit] of [['affamé, sans trésor', 1e9, 3, 0, 0, true], ['affamé, 40 S', 1e9, 5, 0, 40, true], ['2 pouls de faim', 1e9, 2, 0, 40, false], ['jamais affamé', -1e9, 0, 0, 40, false], ['affamé, coeurFixe', 1e9, 5, 1, 40, false]]) {
+    const preparer = () => {
+      const P = partie(), M = PARTIE.mondeDe(P), org = M.organismes[1], H = org.etat.coeurs[0];
+      PARTIE.avancerPartie(P, 5); org.P.faimCoeur = seuil; org.P.prelevement[0] = 0; H.faim = faim; H.tresor[0] = tresor; if (fixe) M.etatJ2.lieu.coeurFixe = 1;
+      return P;
+    };
+    const P = preparer(), monde = PARTIE.mondeDe(P), { t, d } = cibleLoin(monde), L = monde.L, tics = faim === 2 ? 30 : 60;   // (au tic 305 ; à 2 pouls, la faim atteint 3 au tic 359)
+    const commande = { type: 'deplacerCoeur', coeur: 0, x: t % L, y: (t - t % L) / L };
+    const Fa = lancerFantome(P, commande, { mode: 'complet', tics });
+    ecrireFantome(P, Fa);
+    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, 0, gratuit ? 0 : 2000 * d, 0], `${nom} : en calcul`);
+    while (!avancerFantome(Fa, 1e9).fini);
+    ecrireFantome(P, Fa);
+    const Q = preparer(), mq = PARTIE.mondeDe(Q), org = mq.organismes[1], H = org.etat.coeurs[0];
+    PARTIE.soumettreJoueur(Q, commande); PARTIE.avancerPartie(Q, tics);
+    const reste = H.deplacement.actif === 1 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
+    assert.equal(reste, gratuit ? d - 1 : Math.max(0, d - tics / 10), `${nom} : les pas faits en ${tics} tics`);
+    if (gratuit) assert.equal(H.tresor[0], tresor, `${nom} : le trésor intact`);
+    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, reste, 1, 0, gratuit ? 0 : 2000 * d, 0], `${nom} : prêt`);
+  }
 });
