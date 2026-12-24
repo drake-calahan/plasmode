@@ -12,7 +12,7 @@ import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerHud, modeleHud, disposition, panneauPouls, placeBulle } from '../src/interface/hud.js';
+import { creerHud, modeleHud, disposition, panneauPouls, placeBulle, carteDe } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { TEXTES_BULLES } from '../src/interface/rencontres.js';
@@ -45,6 +45,29 @@ test('154 c : sans Appel, une ligne d\'état dit ce que fait le corps — il att
   const m = new Array(F.OR_LARGEUR).fill(-1); m[0] = 5;
   assert.equal(modele({ epingles: EPINGLES, s1: { ...seul(3).s1, ordres: [m] } }).etatCorps?.texte, 'Aucun Appel : mordre n\'attire pas ton corps. Touche un endroit pour l\'y envoyer.');
   for (const t of Object.values(T.ETATS_CORPS)) assert.deepEqual(relever(t), [], t);
+});
+
+test('160 (f) : une épingle remplacée attend son jeton — la ligne ne dit plus « Aucun Appel », et le décompte dit que l\'Appel se pose, pas qu\'un jeton se libère', () => {
+  const attente = (fin, o = {}) => ({ ...seul(3), jetons: { libres: 0, verrous: [{ fin, x: 80, y: 60, type: 'etendue', ...o }] } });
+  for (const [fin, texte] of [[360, 'ton Appel se pose dans 1 pouls'], [330, 'ton Appel se pose dans 0:03'], [301, 'ton Appel se pose dans 0:01']]) {
+    const m = modele(attente(fin)); assert.equal(m.etatCorps ?? null, null, texte); assert.equal(m.bandeau.decompte, texte); assert.deepEqual(relever(texte), []);
+  }
+  // une épingle levée : son jeton revient, sans Appel
+  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'jeton libre dans 0:03');
+  // les deux : le décompte est celui du premier qui finit
+  const deux = (a, b) => modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: a }, { fin: b, x: 80, y: 60, type: 'etendue' }] } }).bandeau.decompte;
+  assert.equal(deux(310, 340), 'jeton libre dans 0:01'); assert.equal(deux(340, 310), 'ton Appel se pose dans 0:01'); assert.equal(deux(320, 320), 'ton Appel se pose dans 0:02');
+});
+
+test('160 (g) : la barre de Premier contact montre le compte écrit au-dessus d\'elle, k pas sur 6, et rien d\'autre', () => {
+  const barre = k => {
+    const vue = lire({ objectif: { id: F.OBJECTIFS.rivale, progres: 640, cible: 1000, fin: 6000 } });
+    if (k === null) vue.voies.fill(-1); else { vue.voies.fill(0); vue.voies[F.VO_PRESSION] = k; vue.voies[F.VO_PAS] = 6; vue.voies[F.VO_RESTE] = 40; }
+    return modeleHud({ vue, etat: {}, camera: cam(), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS }).bandeau.panneau;
+  };
+  for (const [k, mil] of [[0, 0], [1, 167], [3, 500], [5, 833], [6, 1000]]) { const p = barre(k); assert.equal(p.progres, mil, String(k)); assert.match(p.condition, new RegExp(`\\(${k}/6\\)$`)); }
+  assert.equal(barre(null).progres, 0, 'sans le compte, une barre vide');
+  assert.equal(modele({ objectif: { id: F.OBJECTIFS.tenir, progres: 640, cible: 1000, fin: 6000 } }).bandeau.panneau.progres, 640, 'les autres lieux gardent la leur');
 });
 
 test('154 c : la ligne tient dans la place des états — le panneau Économie au paysage, la place des refus au portrait —, jamais en carte', () => {
@@ -262,4 +285,25 @@ test('S1-05 : la bulle de première rencontre ne coupe ni le panneau Pouls ouver
   }
   assert.ok(vues > 2000 && hautes > 400, `${vues}, ${hautes}`);
   assert.deepEqual(fautes.slice(0, 6), [], `${fautes.length} sur ${vues}`);
+});
+
+test('160 (i) : la carte d\'un flocon dit qui le tient — toi, Azur, ou les deux — et ne montre jamais une distance qui n\'existe pas', () => {
+  const flocon = (tenu, etrangers, corps = CORPS) => {
+    const v = lire({ corps, etrangers, gisements: [{ numero: 4, x: 78, y: 60, reste: 9, resteInitial: 100, debit: 6, tenu, rayon: 3 }] }), c = cam(), d = disposition(1400, 966, { j2: true, u1: true });
+    const p = versEcran(c, 78.5, 60.5), lecture = { x: Math.floor(p.x), y: Math.floor(p.y), doigt: false };
+    const sans = carteDe(v, lecture, c, d).lignes, entree = { vue: v, etat: { lecture }, camera: c, disposition: d, notions: NOTIONS };
+    assert.deepEqual([...modeleHud(entree, {}).lecture.lignes], sans, 'carteDans = carteDe');
+    for (const t of sans) { assert.deepEqual(relever(t), [], t); assert.doesNotMatch(t, /Infinity|NaN/); }
+    return sans;
+  };
+  const pres = [...CORPS, ...segment(67, 52, 78, 58)];
+  // Azur dans le disque : son nom ; le centre sous elle, aucune distance
+  const a = flocon(0, AZUR); assert.match(a[0], /^Flocon \S+, tenu par Azur : 9 S restent$/); assert.equal(a.at(-1), 'Aucun chemin libre n\'y mène depuis ton corps.');
+  assert.match(flocon(1, AZUR, pres)[0], /^Flocon \S+, tenu par toi et Azur : 9 S restent$/);
+  // Azur ailleurs : les lignes d'avant
+  const loin = segment(72, 70, 84, 70).map(([x, y]) => [x, y, 2]);
+  const l = flocon(0, loin); assert.match(l[0], /^Flocon \S+, pas tenu : 9 S restent$/); assert.match(l.at(-1), /^Ta cellule la plus proche est à \d+(,\d)? cellules\.$/);
+  assert.match(flocon(1, loin, pres)[0], /^Flocon \S+, tenu : 9 S restent$/);
+  // au bord : une cellule d'Azur à 3 cases tient, à 4 non (la règle du disque de rayon 3)
+  assert.match(flocon(0, [[81, 60, 2]])[0], /tenu par Azur/); assert.match(flocon(0, [[82, 60, 2]])[0], /pas tenu/); assert.match(flocon(0, [[81, 63, 2]])[0], /pas tenu/, 'le coin du carré est hors du disque');
 });

@@ -173,9 +173,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   crans.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
   // le fantôme en attente
   const fantome = creer('div', 'place fantome-j2', 'fantome', hud);
-  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
+  // (décision 160 h) [Confirmer] tient au bord droit, le texte prend le reste : centrés ensemble, le bouton partait de 190 px quand
+  // l'addition remplaçait « aperçu 30 % », et le toucher tombait à côté
+  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:flex-end;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
-  fantomeTexte.style.cssText = 'white-space:pre-line';
+  fantomeTexte.style.cssText = 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line';
   const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);

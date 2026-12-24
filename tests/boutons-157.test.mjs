@@ -56,7 +56,7 @@ test('157 (i) : en vraie partie (Premier contact, graines 4 et 7), aucune feuill
 test('157 (i), N13 : la cause d\'un bouton grisé porte son nom ; plus de « Refus : » sur une feuille que personne n\'a refusée', () => {
   const dit = feuilleSur(vueDe({ jetons: { libres: 0 } }), { genre: 'epingle', numero: 3, rang: 0, leve: false }).pourquoi;
   assert.ok(dit.includes('Tenir : ton corps n\'est pas encore à cette épingle, attends qu\'il y arrive.'), dit.join('\n'));
-  assert.ok(dit.includes('Poussée : aucun Appel libre, lève une épingle d\'abord.'), dit.join('\n'));
+  assert.ok(dit.includes('Poussée : aucun Appel libre, lève une épingle, son jeton revient en 1 pouls.'), dit.join('\n'));
   assert.ok(!dit.some(l => l.includes('Refus')), dit.join('\n'));
 });
 
