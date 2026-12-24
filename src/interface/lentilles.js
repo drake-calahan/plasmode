@@ -253,6 +253,9 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter, enPlace,
       f.x = (f.x0 + f.x1) / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
     }
   }
+  // (décision 163 k) près d'un bord, elle rentre toute à l'écran ; hors de la vue, elle reste avec son cœur
+  const L = camera.largeurEcran;
+  if (f.x >= 0 && f.x <= L) f.x = Math.max(f.l / 2, Math.min(L - f.l / 2, f.x));
   // (décision 91 a, c2-8) l'étiquette évite les places du bandeau (`eviter`) : posée au-dessus, elle passe au-dessous
   // (symétrique, par rapport au cœur ou au milieu du trait) si elle y couvre plus ; au portrait, « Cœur affamé »
   // s'écrivait sur le temps de l'objectif

@@ -62,6 +62,8 @@ const MUTATIONS = [
   ['K3', 'l\'étiquette au cœur ne lit ni l\'un ni l\'autre (forme d\'avant)', LE, ': affame ? TEXTE_FAIM : TEXTE_CHERCHE;', ': TEXTE_FAIM;', faim],
   ['K4', 'la feuille ne lit que le gain (forme d\'avant)', EV, 'faim >= 3 && aFaim(t, surplus)', 'faim >= 3 && !(rnd(surplus) > 0)', faim],
   ['K5', 'l\'étiquette reste sur le bouton qu\'elle couvre', LE, 'if (a > 0 && !f.trait) glisser(f, eviter, camera.largeurEcran);', '', ['tests/lentilles.test.mjs', 'tests/coeur-155.test.mjs', 'tests/chevauchements-u1.test.mjs', ...faim]],
+  ['K6', 'l\'étiquette sort de l\'écran', LE, 'if (f.x >= 0 && f.x <= L) f.x = Math.max(f.l / 2, Math.min(L - f.l / 2, f.x));', '', faim],
+  ['K7', 'l\'étiquette d\'un cœur hors de la vue collée au bord', LE, 'if (f.x >= 0 && f.x <= L) f.x = Math.max', 'f.x = Math.max', faim],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
