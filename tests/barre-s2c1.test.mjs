@@ -13,6 +13,7 @@ import { AIDE_GESTES } from '../src/interface/textes/acte1.js';
 import { creerCamera, redimensionner, poserBoite, versEcran, changerPalier, animer, viser } from '../src/interface/camera.js';
 import { creerLentilles, scene } from '../src/interface/lentilles.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { cederBulle } from '../src/interface/trace-ordres.js';
 import { placerCamera } from './aides/barre-s2c1.mjs';
 import { trameEveil } from './aides/eveil-trame.mjs';
 import { banc, TOUT, CORPS, COEUR, JALONS, NU, FLOCON, LOIN, CORPS_NU, DEPART } from './aides/ordres-s2c1.mjs';
@@ -292,4 +293,11 @@ test('161 (b), (i), trouvé en corrigeant D1 : la bulle de visée et la cause d\
     }
   }
   assert.ok(lues > 3000 && poussees > 50, `${lues} bulles lues, ${poussees} écartées`);
+});
+
+test('161 (i) : la bulle qui cède à l\'étiquette de l\'objectif ne va pas pour autant sous un panneau', () => {
+  const camera = { largeurEcran: 823, hauteurEcran: 707 }, E = { x: 400, y: 100, l: 180, h: 24, cachee: false }, panneau = { x: 300, y: 190, l: 200, h: 60 };
+  const ceder = eviter => { const o = { bulle: { x: 400, y: 100, l: 120, h: 24 }, yVise: 152 }; cederBulle(o, E, camera, eviter); return o.bulle.y; };
+  assert.equal(ceder([]), 204, 'de l\'autre côté du point visé'); assert.equal(ceder([{ ...panneau, x: 470 }]), 204, 'un panneau à côté ne la gêne pas');
+  assert.equal(ceder([panneau]), 100, 'elle reste : sous le panneau, elle ne se lirait plus du tout');
 });
