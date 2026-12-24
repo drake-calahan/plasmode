@@ -156,6 +156,27 @@ test('157 (j), N5 : la bulle « Cœur repu » ne vient que sur une épingle dont
   const D = neuve(); D.trame(deux, 0, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [11, 12]);
 });
 
+test('S1-2c1, décisions 158 (c) et 161 (c) : la bulle « Cœur repu » suit son épingle ; sur une Route, elle passe avec elle au jalon suivant, montrée ou en attente', () => {
+  // vu sur la vraie page au Détour (capture 009) : la bulle dit « Touche cette épingle » et restait sur le jalon 2, déjà passé ;
+  // le toucher y posait un Appel. Forme d'avant : l'ancre se fixait à la naissance de la bulle.
+  const epinglee = 1 << BULLES.indexOf('epingle');
+  const v = (tic, x, y) => epingle(coeur(vueVide(tic), 6, 6, true), x, y);
+  const R = creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'], vues: epinglee });
+  R.trame(v(9, 3, 4), 0, {}); assert.deepEqual([R.bulle().id, R.bulle().ancre.x, R.bulle().ancre.y], ['repu', 3, 4]);
+  R.trame(v(10, 11, 12), 0.1, {}); assert.deepEqual([R.bulle().ancre.x, R.bulle().ancre.y], [11, 12], 'montrée : au jalon courant');
+  // en attente derrière la bulle de l'épingle, elle vient là où l'épingle est
+  const A = creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'] });
+  A.trame(v(9, 3, 4), 0, {}); assert.equal(A.bulle().id, 'epingle');
+  A.trame(v(10, 11, 12), 0.1, {}); A.fermer();
+  assert.deepEqual([A.bulle().id, A.bulle().ancre.x, A.bulle().ancre.y], ['repu', 11, 12], 'en attente : au jalon courant');
+  // deux épingles : elle garde la sienne tant que celle-ci l'offre, puis va sur l'autre
+  const deux = (tic, un) => { const w = v(tic, 3, 4); w.epingles[F.EP_TYPE] = un; w.epingles.set([2, 11, 12], F.EP_LARGEUR); w.epingles[F.EP_LARGEUR + F.EP_TYPE] = 1; return w; };
+  const D = creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'], vues: epinglee });
+  D.trame(deux(9, 5), 0, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [11, 12], 'la première est une Morsure');
+  D.trame(deux(10, 1), 0.1, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [11, 12], 'elle ne saute pas d\'une épingle à l\'autre');
+  D.trame(v(11, 3, 4), 0.2, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [3, 4], 'la sienne levée : elle va sur celle qui l\'offre');
+});
+
 test('157 (j), N12 : en pause, une bulle reste ; échue, elle s\'efface à sa place avant de s\'en aller ; la croix la ferme aussitôt', () => {
   const R = creerRencontres({ lieu: 'detour', notions: [] }), v = delie(epingle(vueVide(4), 3, 4), 1, 9.2);
   R.trame(v, 0, {}); assert.equal(R.bulle().id, 'epingle');
