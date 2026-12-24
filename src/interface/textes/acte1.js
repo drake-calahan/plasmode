@@ -557,7 +557,7 @@ export const LIGNES_ACTE_I = gele([
   ligne('contact.pont', 'conseil', `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
   // (décision 162 g) sa première faim : le plus gros flocon ne dure pas la partie, et c'est là qu'elle bouge
-  ligne('contact.faim', 'conseil', 'Azur a vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.'),
+  ligne('contact.faim', 'conseil', 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.'),
   ligne('contact.merci', 'aparte', 'La bleue est à sa merci.'),   // (153 a, un seul mot ; avant, « Le cœur bleu ne tient plus. »)
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),

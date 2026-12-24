@@ -389,7 +389,8 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
   a.texte = repere ? ETIQUETTE_AZUR : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
-  E.l = Math.round(mesurer(a.texte) * e + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
+  // (`mesurer` rend déjà la largeur à la police de l'écran, comme pour l'objectif ; 1,08 : le gras)
+  E.l = Math.round(mesurer(a.texte) * 1.08 + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
   const L = camera.largeurEcran, H = camera.hauteurEcran, m = MARGE_REPERE * e;
   if (repere && L > 0 && H > 0 && (a.x < m || a.x > L - m || a.y < m || a.y > H - m)) {
     // au bord : la droite du centre de l'écran vers le départ, coupée au rectangle de l'écran moins la marge

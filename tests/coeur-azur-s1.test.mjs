@@ -55,6 +55,17 @@ test('162 (e) : l\'anneau d\'Azur est sur son cœur dès qu\'il est vu, et le di
   conforme(s.azur.texte);
 });
 
+// Vu sur la vraie page à 1400 × 966 : la plaque bleue faisait 356 px pour 245 px de mots, et couvrait les épingles. La toile mesure déjà les mots à
+// l'échelle de l'écran ; la plaque les y remettait une seconde fois. Mutation : la mesure multipliée encore par l'échelle.
+test('162 (e) : la plaque « Cœur d\'Azur » tient ses mots, sans largeur de trop, quelle que soit l\'échelle de l\'écran', () => {
+  const v = humeurDe(lire(), -5), c = cameraDe(v);
+  for (const echelle of [1, 1.35, 1.6]) {
+    const mesurer = texte => Math.ceil(texte.length * 7 * echelle) + 8;   // comme la toile : à la police de l'écran, 4 px de chaque côté
+    const E = scene(v, {}, c, { u1: true, echelle, mesurer }).azur.etiquette, mots = mesurer(E.texte);
+    assert.ok(E.l >= mots && E.l <= mots * 1.08 + 12 * echelle + 1, `échelle ${echelle} : plaque ${E.l}, mots ${mots}`);
+  }
+});
+
 function panneau(v, L = 1400, H = 966) {
   const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   redimensionner(c, L, H, d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
@@ -134,7 +145,7 @@ test('162 (f) : une annonce d\'Azur qui n\'a pas lieu dit « … parée » 3 s �
 });
 
 test('162 (g) : la première faim d\'Azur, une fois, au carnet de Premier contact : ce qui vient, et les trois façons de répondre', () => {
-  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.';
+  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.';
   assert.ok(ligne); assert.equal(ligne.voix, 'conseil'); assert.equal(texteLigne(ligne, {}), TEXTE); conforme(TEXTE);
   const jouer = (lieu, faims) => {
     const c = creerCarnetActe1({ lieu });
