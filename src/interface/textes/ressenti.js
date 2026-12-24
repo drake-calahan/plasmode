@@ -116,6 +116,13 @@ export const ligneMorsureUsee = (dx, dy) => { const d = direction(dx, dy); retur
 export const trouReste = n => `il reste un trou ${n > 1 ? `de ${n} cellules` : 'd\'une cellule'}`;
 export const ligneTrou = n => `Ton bras est arrivé, mais ${trouReste(n)} devant lui. Pose un Appel ${n > 1 ? 'au milieu du' : 'dans ce'} trou.`;
 
+/**
+ * (décision 156 a) Le corps s'est rompu sans coupe et le cœur est passé sur le plus gros morceau : l'étiquette où il arrive, et la ligne du
+ * carnet ; (dx, dy) : de son ancienne place à la neuve.
+ */
+export const COEUR_SAUTE = 'Ton cœur est passé ici, sur ton plus gros morceau';
+export const ligneSaut = (dx, dy) => { const d = direction(dx, dy); return `Ton corps s'est rompu : ton cœur est passé sur le plus gros morceau${d ? `, vers ${d}` : ''}. Pose un Appel sur l'autre part : ton corps la recoud.`; };
+
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
 const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
 /** (§ 3.4) Quel cœur est mort, de quoi, et lequel prend le relais ; (dx, dy) : du cœur qui prend le relais vers le mort. */
