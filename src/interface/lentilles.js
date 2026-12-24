@@ -537,7 +537,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let a = 0; a < emergences.length; a++) ajouterContour(t, vue, camera, contours, emergences[a].numero, emergences[a].t, false, true);
   tronquer(contours, t.nContours);
   let ruban = null;
-  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; ruban.texte = e.ruban.genre === 'tenir' ? TEXTE_TENIR : e.ruban.genre === 'lame' ? TEXTE_COUPE : ETIQUETTES.appel; }
+  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; ruban.texte = MOTS_RUBAN[e.ruban.genre] ?? ETIQUETTES.appel; }
   sortie.fleche = fleche; sortie.ruban = ruban;
   // (J2, § 5.7) en portrait, les étiquettes ne s'écrivent qu'à partir du palier × 3
   sortie.etiquettes = e.lentille === 1 && !etroit(camera) ? etiquettesDans(vue, camera, mesurer, t) : null;
@@ -1167,6 +1167,8 @@ function glyphesSites(vue, camera, sortie) {
 /** (S1-1d) Le mot du trait de coupe. */
 const TEXTE_COUPE = 'Coupe';
 const TEXTE_TENIR = 'Tenir';
+/** (décision 163 a) Le mot écrit au bout du ruban, par le genre de l'ordre ; tout autre : « Appel ». Avant, une Morsure s'y lisait « Appel ». */
+const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure' });
 // (décision 154 d) les deux angles où les flancs de la goutte touchent sa tête
 const GOUTTE_DEMI = Math.acos(RAYON_TETE / TETE_EPINGLE), GOUTTE_DEBUT = Math.PI / 2 + GOUTTE_DEMI, GOUTTE_FIN = 2.5 * Math.PI - GOUTTE_DEMI;
 const COULEURS = {
