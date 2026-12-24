@@ -264,6 +264,10 @@ test('A1 (8) : --fermer d\'une notion dont une rivale se sert et dont l\'arène 
   assert.equal(notionDeCommande({ type: 'appeler', org: 1, ordre: 'route', jalons: [[3, 3], [4, 4]] }), 'route');
   for (const ordre of ['prendre', 'explorer']) assert.equal(notionDeCommande({ type: 'appeler', org: 1, x: 3, y: 3, ordre }), 'appel', ordre);
   assert.equal(fermerNotion(lieuRivale({ notion: 'route' }), 'route').auJoueur, true, 'route');
+  // (tâche S1-2a2, décisions 90 e et 158 d : Relier. appeler porte la notion relier avec l'ordre « relier » ; l'arène sait la fermer au
+  // joueur seul. Ajout : la forme d'avant n'avait pas ces lignes.)
+  assert.equal(notionDeCommande({ type: 'appeler', org: 1, ordre: 'relier', x: 3, y: 3, x2: 9, y2: 9 }), 'relier');
+  assert.equal(fermerNotion(lieuRivale({ notion: 'relier' }), 'relier').auJoueur, true, 'relier');
   assert.equal(notionDeCommande({ type: 'inconnue' }), null);
 });
 

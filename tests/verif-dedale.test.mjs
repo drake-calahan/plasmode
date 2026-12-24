@@ -85,7 +85,7 @@ test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne chan
   // refondu à la tâche S1-2a1 (décision 158 b du J3 : la notion route et la donnée ordres, une règle de lieu du directeur) ; forme
   // d'avant : « assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)']); »
   assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)', '158 b (directeur)']);
-  assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']]);
+  assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres', 'aides[6]'], 15, ['prendre', 'explorer', 'route', 'relier']]);   // (refondu à la tâche S1-2a2, décision 158 b : Le dédale ouvre Relier, une aide ; forme d'avant : « [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']] »)
   assert.deepEqual([de('154 a').cles, base.pousseChoisie], [['pousseChoisie'], 1]);
   assert.deepEqual(clesChangees(base, l1).sort(), de('1').cles.sort(), 'levier 1 : ses clés au registre');
   assert.deepEqual(clesChangees(base, l2).sort(), de('2').cles.sort(), 'levier 2 : ses clés au registre');
