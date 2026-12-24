@@ -197,6 +197,32 @@ test('Scripté de Premier contact, étapes 1 à 3 : au tic 0, F1 puis F2 ; le je
   assert.deepEqual(decider(politiqueContact, m, { tic: 239, epingles: [], gisements: [{ numero: 2, x: 30, y: 53, reste: 1300, tenu: 1 }], jetons: { libres: 2 } }), []);
 });
 
+// Décision 162 (§ 0.44 du J3) : là où l'écran dit ce que mange le cœur d'Azur (champ 51), le Scripté prend ses flocons avant elle et tranche
+// le bras qui la nourrit ; attendre à la brèche ne la battait que parce qu'elle mourait de faim toute seule. Mutations qui doivent faire
+// échouer l'essai : les flocons pris du plus loin d'elle au plus près ; le flocon où elle est posée appelé ; un flocon tenu, ou vide, ou
+// déjà appelé, redemandé ; la coupe jouée sans jeton, ou après les Appels ; l'étape jouée sans le champ 51.
+test('décision 162, Scripté de Premier contact, étape 0 : le flocon riche et les deux odeurs les plus proches d\'Azur, puis les siens un à un, et la coupe du bras dès qu\'elle est à portée', () => {
+  const VI = (x, y) => ({ vivres: [x, y, 165, 1 << 3, 0, 0] }), odeurs = [...TACHES, { numero: 6, cx: 45, cy: 32, classe: 'petite' }];
+  const m = creerMemoireContact({ coeurAzur: COEUR_A });
+  // tic 0 : la riche (30, 52), puis (50, 30) est chez elle (5 cellules de son cœur, (45, 32) aussi) : (44, 18), puis (30, 8) ou (20, 30)
+  assert.deepEqual(decider(politiqueContact, m, { tic: 0, taches: odeurs, jetons: { libres: 3 }, s1: VI(-1, -1) }), [appel(30, 52, 'etendue'), appel(44, 18, 'etendue'), appel(20, 30, 'etendue')]);
+  // (30, 52) tenu, (44, 18) vide, (20, 30) encore appelé : (30, 8), une fois
+  const gis = [{ numero: 3, x: 30, y: 52, reste: 1300, tenu: 1 }, { numero: 5, x: 44, y: 18, reste: 0 }], reste = odeurs.filter(t => ![3, 5].includes(t.numero));
+  const d = (tic, libres, extra = {}) => ({ tic, taches: reste, gisements: gis, epingles: [{ numero: 3, x: 20, y: 30, type: 2 }], jetons: { libres }, s1: VI(-1, -1), ...extra });
+  assert.deepEqual(decider(politiqueContact, m, d(59, 0)), [], 'sans jeton libre : rien');
+  assert.deepEqual(decider(politiqueContact, m, d(119, 2)), [appel(30, 8, 'etendue')]);
+  assert.deepEqual(decider(politiqueContact, m, d(179, 1)).filter(c => c.y === 8), [], 'pas redemandé aussitôt');
+  // son cœur vu en (45, 30), nourri par un bras d'une cellule de large jusqu'au flocon (45, 45), que le corps touche : la coupe d'abord
+  const bras = Array.from({ length: 16 }, (_, k) => [45, 31 + k, 2]), corps = [...CORPS, ...Array.from({ length: 11 }, (_, k) => [33 + k, 30]), ...Array.from({ length: 9 }, (_, k) => [43, 31 + k])];
+  const n = { gisements: [...gis, { numero: 7, x: 45, y: 45, reste: 300, rayon: 2 }], proprio: proprio(corps, [[45, 30, 2], ...bras]), s1: VI(45, 30) };
+  const r = decider(politiqueContact, m, d(239, 1, n));
+  assert.equal(r.length, 1); assert.equal(r[0].type, 'couper'); assert.equal(r[0].cible, 2);
+  assert.ok(Math.min(r[0].y0, r[0].y1) > 30 && Math.max(r[0].y0, r[0].y1) < 45, `entre son cœur et le flocon : ${JSON.stringify(r[0])}`);
+  // privé de la coupe (décision 151 e) : jamais
+  const sans = creerMemoireContact({ coeurAzur: COEUR_A, sansCoupe: true }); decider(politiqueContact, sans, { tic: 0, taches: odeurs, s1: VI(-1, -1) });
+  assert.ok(!decider(politiqueContact, sans, d(239, 1, n)).some(c => c.type === 'couper'));
+});
+
 test('Scripté de Premier contact, étape 4 : un Pont d\'Azur à 2 cellules du corps ou dans son territoire, coupé en travers à sa puce ; le coup suivant dès qu\'un jeton est libre, tant que le pont tient', () => {
   const m = creerMemoireContact({ coeurAzur: COEUR_A });
   decider(politiqueContact, m, { tic: 0, taches: TACHES });
