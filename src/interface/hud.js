@@ -297,7 +297,11 @@ export function placeCarnet(d, e, q) {
   const p = d.places.carnet;
   q.x = p.x; q.l = p.l; q.h = p.h; q.y = p.y;
   const f = d.places.question ?? d.places.feuille;
-  if (e.question && f.y < p.y + p.h) q.y = f.y - ECART - p.h;
+  if (e.question && f.y < p.y + p.h) {
+    q.y = f.y - ECART - p.h;
+    const b = d.places.pouls;   // (S1-2c1) au portrait, la rangée des boutons est juste au-dessus de la question : la ligne passe au-dessus d'elle
+    if (coupePlace(q.x, q.y, q.l, q.h, b) !== 0) q.y = b.y - ECART - p.h;
+  }
   else if (e.feuille && d.places.puces.y < p.y + p.h) q.y = d.places.puces.y - ECART - p.h;
   return q;
 }

@@ -25,7 +25,7 @@ import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteF
 import { tombeDans, fragiliteDe, epingleDans, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
-import { ordresDans, tracerOrdres, tracerVisee } from './trace-ordres.js';
+import { ordresDans, cederBulle, tracerOrdres, tracerVisee } from './trace-ordres.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
@@ -554,6 +554,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);   // (S1-1d) le portrait de l'acte I aussi
     if (sortie.menaces !== undefined) { tronquer(sortie.menaces, 0); sortie.nFortes = 0; }
   }
+  if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera);   // (161 i)
   return sortie;
 }
 

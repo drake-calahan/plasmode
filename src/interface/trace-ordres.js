@@ -25,7 +25,7 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, jalons: [], chemins: [], disque: null, trait: null, croix: null, bulle: null }, jalons: [], chemins: [], p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [],
+      o: { echelle: 1, jalons: [], chemins: [], disque: null, trait: null, croix: null, bulle: null, yVise: 0.5 }, jalons: [], chemins: [], p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [],
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })),
       disque: { x: 0.5, y: 0.5, r: 0.5 }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
     };
@@ -45,6 +45,18 @@ function poserBulle(B, p, texte, refus, camera, mesurer, e) {
   const h = Math.round(HAUTEUR_BULLE * e), l = mesurer(texte) + Math.round(12 * e), m = BORD_BULLE, haut = p.y - ECART_BULLE * e, y = haut - h / 2 < m ? p.y + ECART_BULLE * e : haut;
   B.l = l; B.h = h; B.texte = texte; B.refus = refus;
   B.x = Math.round(Math.min(Math.max(p.x, l / 2 + m), camera.largeurEcran - l / 2 - m)) | 0; B.y = Math.round(Math.min(Math.max(y, h / 2 + m), camera.hauteurEcran - h / 2 - m)) | 0;
+}
+
+const coupent = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+/**
+ * (161 i) La bulle de visée de `o` (ordresDans) ne couvre pas l'étiquette `E` de l'objectif, posée après elle : elle passe de l'autre côté du
+ * point visé, s'il y a la place. À appeler une fois les étiquettes placées.
+ */
+export function cederBulle(o, E, camera) {
+  const B = o.bulle;
+  if (B === null || E.cachee || !coupent(B, E)) return;
+  const y = B.y, yp = o.yVise; B.y = Math.round(2 * yp - y) | 0;
+  if (B.y - B.h / 2 < BORD_BULLE || B.y + B.h / 2 > camera.hauteurEcran - BORD_BULLE || coupent(B, E)) B.y = y;
 }
 
 /**
@@ -117,7 +129,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1) {
   o.bulle = null;
   if (v !== null && !etat.ruban && !(refus !== null && v.refus && v.x === refus.x && v.y === refus.y)) {
     centreDans(camera, v.x, v.y, p);
-    poserBulle(t.bulle, p, v.mot, v.refus === true, camera, mesurer, echelle); o.bulle = t.bulle;
+    poserBulle(t.bulle, p, v.mot, v.refus === true, camera, mesurer, echelle); o.bulle = t.bulle; o.yVise = p.y;
   }
   return o;
 }
