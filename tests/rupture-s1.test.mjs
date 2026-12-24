@@ -205,7 +205,8 @@ test('rupture : une mort en attente s\'oublie à la restauration, même si l\'in
 
 test('rupture dans la trame : code 61, a1 organisme, a2 cellule, a3 cause ; les causes ont leur table', () => {
   assert.equal(F.EVENEMENTS.rupture, 61);
-  assert.deepEqual({ ...F.CAUSES_RUPTURE }, { atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6 });
+  // (décision 163 g : une cause de plus, l'usure au contact, 7 ; forme d'avant : la table s'arrêtait à coeur: 6)
+  assert.deepEqual({ ...F.CAUSES_RUPTURE }, { atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6, usure: 7 });
   const { monde } = scene(), tampon = new ArrayBuffer(F.tailleTrame(L, H)), E = creerEcrivain(monde, [tampon]);
   jusquA(monde, 2); affamer(monde, ix(13, 10)); jusquA(monde, 3);
   validerEvenements(E, ecrireTrame(E, 0));
