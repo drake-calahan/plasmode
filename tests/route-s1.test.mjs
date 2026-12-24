@@ -550,6 +550,19 @@ test('S1 § 2.8 : l\'aperçu ne change pas la vue, ne lit que la trame, et rend 
   assert.equal(JSON.stringify(a), copie, 'le premier aperçu ne bouge pas'); assert.equal(octets(), o);
 });
 
+test('S1 § 2.8 et J1-21 (contre-épreuve de S1-2c1, D3) : le chemin seul, écrit dans une liste reprise, est celui de l\'aperçu — jalons refusés compris, d\'une maille à l\'autre, et la liste ne garde rien du chemin d\'avant', async () => {
+  const { apercuRoute, cheminRouteDans } = await import('../src/interface/route.js');
+  const vues = ['detour', 'dedale'].map(nom => vueDe(nom, 1, 60).vue), liste = [];
+  assert.notEqual(vues[0].N, vues[1].N, 'deux mailles');
+  let a = 11, plus = 0, refus = 0; const hasard = n => { a = (a * 1103515245 + 12345) % 2147483648; return Math.floor(a / 2147483648 * n); };
+  for (let k = 0; k < 120; k++) {
+    const vue = vues[k % 2], jalons = Array.from({ length: hasard(6) }, () => [hasard(vue.W), hasard(vue.H)]), v = apercuRoute(vue, jalons), avant = liste.length;
+    assert.equal(cheminRouteDans(vue, jalons, liste), liste); assert.deepEqual(liste, v.chemin, JSON.stringify(jalons));
+    if (liste.length < avant) plus++; if (v.refus !== null && v.chemin.length > 0) refus++;
+  }
+  assert.ok(plus >= 20 && refus >= 20, JSON.stringify({ plus, refus }));
+});
+
 // ------------------------------------------------------------------------------------------- l'automate à l'écran
 
 test('S1 § 2.8 et décision 90 e : l\'automate à l\'écran lit la notion route d\'une commande qui porte l\'ordre', async () => {
