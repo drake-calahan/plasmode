@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la barre d'ordres, première moitié (tâche S1-2c1, décision 161 a, b, c, e, f, g, i ;
-// docs/v2/s1/lot-s1-2c1.md), sur le modèle de mutations-160.mjs.
+// docs/v2/s1/lot-s1-2c1.md), et de la barre sous la décision 163 (V ; tâche S1-2c1b), sur le modèle de mutations-160.mjs.
 //
 // Usage : node tools/sondes/mutations-s2c1.mjs <copie> [--json] [--seules=A1,R2,…]
 //         node tools/sondes/mutations-s2c1.mjs <dépôt> --verifier [--json]
@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RC = 'src/interface/rencontres.js', TX = 'src/interface/textes/ordres.js';
-const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', TO = 'src/interface/trace-ordres.js', PR = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', SE = 'src/interface/selection.js';
-const table = ['tests/ordres-s2c1.test.mjs'], ecran = ['tests/barre-s2c1.test.mjs'], posee = ['tests/route-ecran-s2c1.test.mjs'], bulle = ['tests/rencontres-u1.test.mjs'], corr = ['tests/corrections-s2c1.test.mjs'], alloc = ['tests/ecran-allocations.test.mjs'];
+const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', BA = 'src/interface/barre.js', TO = 'src/interface/trace-ordres.js', PR = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', SE = 'src/interface/selection.js', OF = 'src/interface/offre.js';
+const table = ['tests/ordres-s2c1.test.mjs'], ecran = ['tests/barre-s2c1.test.mjs'], posee = ['tests/route-ecran-s2c1.test.mjs'], bulle = ['tests/rencontres-u1.test.mjs'], corr = ['tests/corrections-s2c1.test.mjs'], viser = ['tests/barre-163.test.mjs'], alloc = ['tests/ecran-allocations.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : les cases et leurs visées
@@ -124,6 +124,22 @@ const MUTATIONS = [
   ['X11', '« d\'abord » d\'un Appel sans épingle ne s\'oublie jamais', CT, 'if (r < 0) { if (v.tic - d.tic > FENETRE_REFUS) dabordDu = null; return; }', 'if (r < 0) return;', corr],
   ['X12', 'la Lame rangée garde le premier bout de son trait', CT, 'jalonRefuse = null; boutTrait = null; majRoute = false; }', 'jalonRefuse = null; majRoute = false; }', corr],
   ['X13', 'la fenêtre qui perd la main garde Maj tenue', CT, 'gestes.annuler = t => { majRoute = false; ', 'gestes.annuler = t => { ', corr],
+  // V : la barre sous la décision 163, à la fusion (tâche S1-2c1b, docs/v2/s1/lot-s1-2c1b.md)
+  ['V1', 'l\'ordre armé ne lit pas la rivale visée', CT, 'rivale: nomme !== null ? null : rivaleSous(sx, sy, w, tout.candidats), jalons', 'rivale: null, jalons', viser],
+  ['V2', 'la bulle de la croix annonce un Appel sur la peau d\'Azur', OR, 'if (rivale !== null || (candidats.length > 0', 'if ((candidats.length > 0', viser],
+  ['V3', '[Tenir] prend le flocon par-dessus Azur', OR, 'const c = rivale !== null ? null : cibleTenir(', 'const c = cibleTenir(', viser],
+  ['V4', '[D\'abord] pose un Appel sur la peau d\'Azur', OR, 'if (rivale !== null) return refuse(x, y, BULLES.dabordRien, { cle: \'dabordCible\' });', '', viser],
+  ['V5', 'la case ne dit pas qu\'il n\'y a qu\'un Appel', OR, 'non === JAMAIS ? BULLES.dabordRien : BULLES.dabordSeul', 'BULLES.dabordRien', viser],
+  ['V6', 'la case ne compte pas l\'Appel en route', CT, 'autres: autresAppels(), enRoute', 'autres: 0, enRoute', viser],
+  ['V7', 'F et deux touchers ne comptent pas l\'Appel en route', CT, 'refusDabord(vue, numero, autresAppels())', 'refusDabord(vue, numero)', viser],
+  ['V8', 'le bouton gris ne compte pas l\'Appel en route', HU, 'refusDabord(vue, feuille.numero, appelsEnRoute(vue, attendus))', 'refusDabord(vue, feuille.numero)', viser],
+  ['V9', 'l\'Appel qu\'un jeton sous verrou attend ne compte pas', OF, 'if (vue.jetons[b + JE_X] >= 0 && attireA(', 'if (vue.jetons[b + JE_X] < -1 && attireA(', viser],
+  ['V10', 'l\'épingle remplacée compte deux fois', OF, 'a.genre === \'appel\' && a.remplace === undefined && ', 'a.genre === \'appel\' && ', viser],
+  ['V11', 'l\'ordre donné au mot d\'une épingle va dessous', CT, 'candidats: nomme !== null ? [nomme, ...formes] : formes', 'candidats: formes', viser],
+  ['V12', 'la croix lit le mot posé sur sa cellule', CT, 'const e = genre === \'croix\' ? null : etiquetteSous(', 'const e = etiquetteSous(', viser],
+  ['V13', 'le mot « Azur » prend la croix', CT, 'if (a === null || genre === \'croix\') return false;', 'if (a === null) return false;', viser],
+  ['V14', 'la question se perd au toucher d\'un mot', CT, 'questionGardee = q; toucherEtiquette(x, y, w); return;', 'toucherEtiquette(x, y, w); return;', viser],
+  ['V15', 'un « d\'abord » promis à une cible neuve se perd s\'il est seul', CT, 'refusDabord(v, n) !== JAMAIS && porteuse() !== n', 'refusDabord(v, n) === 0 && porteuse() !== n', viser],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

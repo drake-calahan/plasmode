@@ -43,7 +43,7 @@ const MUTATIONS = [
   ['C9', 'le numéro d\'une épingle ne la nomme plus dans la question', CT, "m !== null && m.c !== null && m.c.genre === 'epingle' ? m.c : sel.candidats[0];", 'false ? m.c : sel.candidats[0];', mots],
   ['D1', 'le panneau garde le doigt, la Lame armée', J2, "attribut(hud, 'data-lame', B.lameArmee ? '1' : '0');", "attribut(hud, 'data-lame', '0');", lame],
   ['D2', 'le panneau Économie oublié', HU, ':is(.objectif, .menace, .economie, .legende,', ':is(.objectif, .menace, .legende,', lame],
-  ['E1', '« D\'abord » offert sur un Appel seul', OF, 'return n > 1 ? 0 : REFUS_ECRAN.seul;', 'return 0;', lame],
+  ['E1', '« D\'abord » offert sur un Appel seul', OF, 'return n + autres > 1 ? 0 : REFUS_ECRAN.seul;', 'return 0;', lame],
   ['E2', 'une Morsure compte pour un Appel', OF, '!== VIDE && attire(vue, r * EP_LARGEUR)) n++;', '!== VIDE) n++;', lame],
   ['E3', 'le prix de la Poussée sans le Trésor', OF, 's: Math.round(Math.min(POUSSEE_MAX, t))', 's: POUSSEE_MAX', lame],
   ['E4', 'le prix pris au premier cœur', OF, 'if (d < dMin) { dMin = d; paie = c; }', '', lame],
