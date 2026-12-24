@@ -100,6 +100,12 @@ test('§ 2.11 et § 2.16 : deux cœurs affamés font deux lignes, triées par tE
   assert.ok(c2 >= 0); assert.equal(H.faim, 2);
   const poser = faim => { org.etat.coeurs.length = 1; org.etat.coeurs.push({ ...structuredClone(H), cellule: c2, faim }); };
   const x = i => i % M.L;
+  // (refondu, décision 157 e : une marche ne se date que si le cœur a où aller) ce que le corps absorbe, mis à son bout droit ; sans
+  // cela, le premier cœur est déjà à sa cible, et sa ligne ne date rien : −1, en tête
+  const E = org.etat, bout = Array.from(org.liste.slice(0, org.n)).reduce((a, b) => (x(b) > x(a) ? b : a));
+  assert.ok(x(bout) > x(H.cellule));
+  assert.deepEqual(lignes(champs(T.P)).slice(0, 2).map(r => [r[0], r[2], r[3], r[5]]), [[4, -1, x(H.cellule), 2], [0, 0, 0, 0]], 'à sa cible : aucune marche datée');
+  E.baryX = E.baryPoids * x(bout); E.baryY = E.baryPoids * Math.floor(bout / M.L);
   poser(1); avancerPartie(P, 1);
   let l = lignes(champs(P));
   assert.deepEqual(l.slice(0, 3).map(r => [r[0], r[2], r[3], r[5]]), [[4, 179, x(H.cellule), 2], [4, 239, x(c2), 1], [0, 0, 0, 0]], 'le plus tôt d\'abord');

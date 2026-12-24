@@ -65,7 +65,8 @@ test('155 c : sous coeurFixe 1, le cœur du joueur affamé ne fait aucun pas (Pr
 test('155 c : l\'échéance de la faim (champ 48) garde son décompte k sur 3 et ne date aucune marche (EC_EFFET −1) sous coeurFixe ; sans la donnée, elle la date', () => {
   const sans = jouer('contact', undefined, 1800).faims, fixe = jouer('contact', 1, 1800).faims;
   assert.ok(sans.length > 0 && fixe.length > 0, `${sans.length} et ${fixe.length} faims`);
-  assert.ok(sans.every(f => f[1] > 0));
+  // (décision 157 e) sans la donnée, elle ne la date que si le cœur va marcher : avant, chaque faim en portait une
+  assert.ok(sans.some(f => f[1] > 0));
   assert.ok(fixe.every(f => f[1] === -1), JSON.stringify(fixe.slice(0, 4)));
   assert.ok(fixe.some(f => f[0] === 3));
 });
@@ -94,56 +95,88 @@ const COEUR = { x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0] };
 const lireVue = (faim, effet, o = {}) => creerLecteur().lire(trameEveil({ corps: CORPS, tic: TIC, bilan: { S: { surplus: 17 } }, ...o,
   coeurs: [{ ...COEUR, faim, ...(o.coeur ?? {}) }], ...(faim > 0 ? { s1: { echeances: [[4, 240, effet, 52, 52, Math.min(faim, 3)]] } } : {}) }));
 const feuille = (v, options = null) => { const f = feuilleDe(v, { genre: 'coeur', rang: 0, puces: [] }, options); return [f.vu.join(' '), f.pourquoi.join(' ')]; };
-const REMEDE = /sucre n.arrive pas jusqu.à ton cœur.*Appel vers un flocon proche de lui/;
+// (décision 157 e : la faim d'un cœur qui ne bouge pas ne se dit que si ton corps perd. Second joueur neuf de S1-1 : « Le sucre n'arrive pas »
+// 102 relevés sur 119 à l'Éveil, dont 61 pendant que le Trésor montait. Forme d'avant : /sucre n.arrive pas jusqu.à ton cœur.*Appel vers un flocon proche de lui/.)
+const REMEDE = /Ton corps dépense plus qu.il ne gagne : ton cœur ne reçoit rien\. Pose un Appel vers un flocon/;
+const PERD = { bilan: { S: { surplus: -3 } } };
 
-test('155 c, sans marche : la feuille du cœur affamé dit la cause et le remède, et le surplus du pouls dit qu\'il reste loin de lui ; ni « affamé » ni « Surplus du pouls » seuls', () => {
+test('155 c, 157 e, sans marche : le corps perd — la feuille du cœur dit la cause et le remède ; le corps gagne — ni « affamé » ni alerte, mais où va ce qu\'il gagne', () => {
   for (const options of [null, { notions: ['appel'] }]) {
-    const [vu, dit] = feuille(lireVue(3, -1), options);
-    assert.match(vu, /Cœur affamé/); assert.match(dit, REMEDE);
-    assert.match(dit, /17 S/); assert.doesNotMatch(dit, /Surplus du pouls : \+/); assert.doesNotMatch(dit, /march/);
+    const [vu, dit] = feuille(lireVue(3, -1, PERD), options);
+    assert.match(vu, /Cœur affamé/); assert.match(dit, REMEDE); assert.match(dit, /− 3 S/); assert.doesNotMatch(dit, /march/);
+    const [vuG, ditG] = feuille(lireVue(3, -1), options);
+    assert.doesNotMatch(vuG, /affamé/); assert.match(ditG, /gagne 17 S ce pouls.*pousser.*Trésor/); assert.doesNotMatch(ditG, /n.arrive pas|ne reçoit rien|Surplus du pouls/);
   }
-  // un corps qui ne gagne rien : le surplus, et ce qu'il veut dire pour lui
-  assert.match(feuille(lireVue(3, -1, { bilan: { S: { surplus: -3 } } }))[1], /− 3 S.*rien/);
+  // un surplus nul à l'arrondi ne gagne rien
+  assert.match(feuille(lireVue(3, -1, { bilan: { S: { surplus: 0.4 } } }))[1], REMEDE);
   // un cœur nourri, ou repu : la ligne d'avant
   assert.equal(feuille(lireVue(0, 0))[1], 'Surplus du pouls : + 17 S');
   assert.equal(feuille(lireVue(3, -1, { coeur: { repu: 1 } }))[1], 'Surplus du pouls : + 17 S');
   // la feuille gardée d'une image à l'autre (modeleHud) suit : la faim vient, puis s'en va
   const camera = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(camera, 823, 707); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const etat = { feuille: { genre: 'coeur', rang: 0, puces: [] } }; let m;
-  const image = v => (m = modeleHud({ vue: v, etat, camera, disposition: disposition(823, 707) }, m)).feuille.pourquoi.join(' ');
-  assert.equal(image(lireVue(0, 0)), 'Surplus du pouls : + 17 S');
-  assert.match(image(lireVue(3, -1, { tic: 360 })), REMEDE);
-  assert.equal(image(lireVue(0, 0, { tic: 420 })), 'Surplus du pouls : + 17 S');
+  const image = v => { m = modeleHud({ vue: v, etat, camera, disposition: disposition(823, 707) }, m); return [m.feuille.vu.join(' '), m.feuille.pourquoi.join(' ')]; };
+  assert.equal(image(lireVue(0, 0))[1], 'Surplus du pouls : + 17 S');
+  assert.match(image(lireVue(3, -1, { tic: 360, ...PERD }))[1], REMEDE);
+  const gagne = image(lireVue(3, -1, { tic: 390 }));
+  assert.match(gagne[1], /gagne 17 S/); assert.doesNotMatch(gagne[0], /affamé/);
+  assert.equal(image(lireVue(0, 0, { tic: 420 }))[1], 'Surplus du pouls : + 17 S');
 });
 
 test('155 c, avec marche : la feuille dit la cause, le délai en pouls et la destination avant le premier pas, puis qu\'il y va', () => {
-  assert.match(feuille(lireVue(1, TIC + 119))[1], /sucre n.arrive pas jusqu.à ton cœur.*Dans 2 pouls, il marchera vers ce qui te nourrit/);
-  assert.match(feuille(lireVue(2, TIC + 59))[1], /Dans 1 pouls, il marchera vers ce qui te nourrit/);
-  assert.match(feuille(lireVue(4, TIC))[1], /Il marche vers ce qui te nourrit/);
+  assert.match(feuille(lireVue(1, TIC + 119))[1], /Ton cœur va suivre ce qui te nourrit : il part dans 2 pouls\./);
+  assert.match(feuille(lireVue(2, TIC + 59))[1], /il part dans 1 pouls\./);
+  assert.match(feuille(lireVue(4, TIC + 29))[1], /il part dans 1 pouls\./, 'affamé depuis longtemps, il part dès que sa cible bouge');
+  const [vu, dit] = feuille(lireVue(4, TIC, { coeur: { cible: [68, 52] } }));
+  assert.match(dit, /Ton cœur marche vers ce qui te nourrit/); assert.doesNotMatch(vu, /affamé/, 'le corps gagne : il suit la nourriture, il ne manque de rien');
+  assert.match(feuille(lireVue(4, TIC, { coeur: { cible: [68, 52] }, ...PERD }))[0], /Cœur affamé/);
 });
 
-test('155 c, h : au cœur, l\'étiquette dit la cause — sans marche, « Le sucre n\'arrive pas à ton cœur » dès 3 pouls, sans flèche ; avec, le départ en pouls avant le premier pas ; « affamé » seul, jamais', () => {
+test('155 c, h, 157 e : au cœur, l\'étiquette dit la cause — sans marche, « Ton cœur ne reçoit rien » dès 3 pouls si le corps perd, rien s\'il gagne ; avec, le départ en pouls avant le premier pas, puis la flèche vers sa vraie cible', () => {
   const camera = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(camera, 823, 707); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const dire = v => { const r = creerRessenti(); r.trame(v); const f = scene(v, { lentille: 0 }, camera).fleche; return [r.modele.coeurs.map(c => c.texte), f && [f.texte, f.trait]]; };
   const FLOCONS = { gisements: [{ numero: 1, x: 68, y: 52, reste: 200, resteInitial: 299, debit: 10 }] };
-  assert.deepEqual(dire(lireVue(3, -1, FLOCONS)), [[], ['Le sucre n’arrive pas à ton cœur', false]]);
-  assert.deepEqual(dire(lireVue(2, -1, FLOCONS)), [[], null], 'deux pouls sans sucre n\'y changent rien : rien à dire');
-  assert.deepEqual(dire(lireVue(1, TIC + 119, FLOCONS)), [['Le sucre n’arrive pas : il part dans 2 pouls'], null]);
-  assert.deepEqual(dire(lireVue(3, TIC, FLOCONS)), [[], ['Cœur affamé → flocon', true]]);
+  assert.deepEqual(dire(lireVue(3, -1, { ...FLOCONS, ...PERD })), [[], ['Ton cœur ne reçoit rien', false]]);
+  assert.deepEqual(dire(lireVue(3, -1, FLOCONS)), [[], null], 'ton corps gagne : rien à dire');
+  assert.deepEqual(dire(lireVue(2, -1, { ...FLOCONS, ...PERD })), [[], null], 'deux pouls sans sucre n\'y changent rien : rien à dire');
+  assert.deepEqual(dire(lireVue(1, TIC + 119, FLOCONS)), [['Ton cœur part dans 2 pouls'], null]);
+  assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [68, 52] } })), [[], ['Ton cœur → flocon', true]]);
+  assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [60, 52] } })), [[], ['Ton cœur → ce qui te nourrit', true]]);
 });
 
-test('155 c : l\'annonce au carnet — sans marche, la cause et le remède au troisième pouls ; avec, la cause, le délai et la destination un pouls avant le premier pas ; une fois par minute au plus ; rien pour un cœur repu', () => {
+test('155 c, 157 e : l\'annonce au carnet — sans marche, la cause et le remède au troisième pouls si le corps perd, rien s\'il gagne ; avec, la cause, le délai et la destination un pouls avant le premier pas ; une fois par minute au plus ; rien pour un cœur repu', () => {
   const suite = (...vues) => { const r = creerRessenti(), l = []; for (const v of vues) { r.trame(v); l.push(...r.annonces().map(a => a.texte)); } return l; };
-  const fixe = suite(lireVue(1, -1, { tic: 300 }), lireVue(2, -1, { tic: 360 }), lireVue(3, -1, { tic: 420 }), lireVue(4, -1, { tic: 480 }), lireVue(0, 0, { tic: 540 }), lireVue(3, -1, { tic: 780 }));
+  const p = (faim, tic) => lireVue(faim, faim > 0 ? -1 : 0, { tic, ...PERD });
+  const fixe = suite(p(1, 300), p(2, 360), p(3, 420), p(4, 480), p(0, 540), p(3, 780));
   assert.equal(fixe.length, 1, JSON.stringify(fixe)); assert.match(fixe[0], REMEDE);
-  assert.equal(suite(lireVue(3, -1, { tic: 420 }), lireVue(0, 0, { tic: 480 }), lireVue(3, -1, { tic: 1020 })).length, 2, 'une minute plus tard, elle se redit');
+  assert.equal(suite(p(3, 420), p(0, 480), p(3, 1020)).length, 2, 'une minute plus tard, elle se redit');
+  assert.deepEqual(suite(lireVue(3, -1, { tic: 420 }), lireVue(9, -1, { tic: 780 })), [], 'ton corps gagne : aucune alerte');
   const marche = suite(lireVue(1, 419, { tic: 300 }), lireVue(2, 419, { tic: 360 }), lireVue(3, 420, { tic: 420 }));
-  assert.equal(marche.length, 1, JSON.stringify(marche)); assert.match(marche[0], /sucre n.arrive pas jusqu.à ton cœur.*Dans 1 pouls, il marchera vers ce qui te nourrit/);
-  assert.deepEqual(suite(lireVue(3, -1, { coeur: { repu: 1 } })), []);
+  assert.equal(marche.length, 1, JSON.stringify(marche)); assert.match(marche[0], /Ton cœur va suivre ce qui te nourrit : il part dans 1 pouls/);
+  assert.deepEqual(suite(lireVue(3, -1, { coeur: { repu: 1 }, ...PERD })), []);
   // Éveil : « Le centre se met en marche » ne se dit que s'il marche
   const e = creerCarnet(); e.commencer(0);
   e.trame(lireVue(3, -1, { evenements: [{ type: 'coeurAffame', a1: 0, a2: -1, a3: 1 }] }), 1);
   assert.ok(!(e.historique ? e.historique() : [e.ligne()]).some(l => l && l.cle === 'coeurAffame'));
+});
+
+// (157 e) l'annonce « il part dans 1 pouls » sur un cœur qui n'a nulle part où aller, déjà à sa cible ou au contact d'une autre, était fausse
+test('157 e : une marche ne se date (champ 48, EC_EFFET) que si le cœur va marcher : jamais à sa cible, ni à 6 cellules d\'Azur ; et un cœur daté marche', () => {
+  const P = creerPartie(avec('contact'), { graine: 7 }), A = creerScripteLieu('contact'), lecteur = creerLecteur();
+  let dates = 0, tenus = 0, attendu = null; const faux = [];
+  for (let t = 0; t < 2400; t++) {
+    avancerPartie(P, 1);
+    const ev = evenements(P);
+    if (t === attendu && !ev.some(e => e.type === 'coeurDeplace' && e.org === 1 && e.cause === 'faim')) faux.push(t);
+    if (t % 60 === 29) {   // une demi-pulsation avant l'heure des pas
+      const T = prendreTrame(P), v = lecteur.lire(T.buffer), E = v.echeances;
+      for (let r = 0; r < EC_LIGNES; r++) if (E[r * EC_LARGEUR + EC_GENRE] === GENRES_ECHEANCE.faim) { if (E[r * EC_LARGEUR + EC_EFFET] < 0) tenus++; else { dates++; attendu = E[r * EC_LARGEUR + EC_EFFET]; } }
+      rendreTrame(P, T.buffer);
+    }
+    A.apres(P, ev);
+  }
+  assert.ok(dates > 0 && tenus > 0, `${dates} dates, ${tenus} cœurs tenus`);
+  assert.ok(faux.length <= 1, `annoncées et jamais faites : ${faux}`);
 });
 
 test('155 c : la règle écrite, lue sur la mesure (docs/v2/s1/releves/155-coeur-fixe.jsonl) : le cœur reste en place à l\'Éveil, au Détour et à La lampe ; Premier contact, où le Scripté y perd la graine 3, garde la règle d\'avant', () => {

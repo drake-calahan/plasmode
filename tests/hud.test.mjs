@@ -145,6 +145,9 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
   // le cœur : trésor sur plafond, repu ; Pourquoi : le surplus du pouls ; aucun bouton
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }), { genre: 'coeur', vu: ['Trésor 60 / 60 S · Cœur repu'], pourquoi: ['Surplus du pouls : + 2 S'], decision: null });
   v = vueDe({ ...monde, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
+  // (décision 157 e) « Cœur affamé » ne se dit que d'un corps qui ne gagne rien
+  assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S']);
+  v = vueDe({ ...monde, bilan: { S: { revenu: 20, entretien: -23, pertes: 0, echanges: 0, surplus: -3 } }, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S · Cœur affamé']);
   // la structure : nom, longueur, débit (tronçons dont la cellule du milieu porte son rang), phrase de cause
   const troncons = [{ x0: 56, y0: 52, x1: 62, y1: 52, debit: 14.4, classe: 1 }, { x0: 20, y0: 20, x1: 22, y1: 20, debit: 99, classe: 2 }];
@@ -405,7 +408,7 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   const s = scene(v, etat, cam), etiquettes = etiquettesScene(s, []);
   assert.equal(etiquettes.length, 1, 'l\'étiquette de la flèche de faim');
   const f = etiquettes[0];
-  assert.equal(f.texte, 'Cœur affamé → flocon');
+  assert.equal(f.texte, 'Ton cœur → flocon');
   assert.ok(f.l > 0 && f.h === 18 && f.y < s.fleche.y0, 'au-dessus du milieu de la flèche');
   const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 59, y: 52 }];
   const entree = { vue: v, etat, ligne: null, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition };
@@ -438,7 +441,7 @@ test('B2 : la puce d\'une première apparition évite les places fixes du HUD (s
   const cam = camera(), d = disposition(823, 707), etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
   const pointe = versEcran(cam, 52.5, 90.5);
   assert.ok(pointe.y > d.places.carnet.y - PUCE_TOUCHER - 6 && pointe.y + 6 + PUCE_TOUCHER <= 707, 'dessous tient dans l\'écran mais touche la ligne du carnet');
-  const fleche = { texte: 'Cœur affamé → flocon', x: pointe.x, y: pointe.y - 36, l: 160, h: 18 };
+  const fleche = { texte: 'Ton cœur → flocon', x: pointe.x, y: pointe.y - 36, l: 160, h: 18 };
   const apparition = [{ numero: 9, t: 0, nom: 'Tronc', x: 52, y: 90 }];
   const ligne = { cle: 'lire', voix: 'conseil', texte: 'Clique un flocon.', debut: 0, fin: Infinity };
   const entree = { vue: v, etat, ligne, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition, etiquettes: [fleche] };

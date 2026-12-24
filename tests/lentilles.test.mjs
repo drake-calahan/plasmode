@@ -111,24 +111,23 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   let s = scene(v, { feuille: null, lentille: 0, ruban: null }, cam);
   const a = versEcran(cam, 52.5, 52.5), b = versEcran(cam, 68.5, 52.5);
   assert.ok(s.fleche && proche(s.fleche.x0, a.x) && proche(s.fleche.y0, a.y) && proche(s.fleche.x1, b.x) && proche(s.fleche.y1, b.y));
-  assert.equal(s.fleche.texte, 'Cœur affamé → flocon');
+  // (décision 157 e : le cœur qui marche ne manque de rien, il suit la nourriture ; forme d'avant : « Cœur affamé → flocon »)
+  assert.equal(s.fleche.texte, 'Ton cœur → flocon');
   assert.equal(s.etiquettes, null, 'sans lentille, aucune étiquette de Flux');
-  // une cible hors des flocons révélés : « Cœur affamé » ; pas affamé (faim 2) ou sans cible : pas de flèche
+  // une cible hors des flocons révélés : « → ce qui te nourrit » ; pas affamé (faim 2) ou sans cible : pas de flèche
   v = vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 4, cible: [40, 40] }] });
-  assert.equal(scene(v, { lentille: 0 }, cam).fleche.texte, 'Cœur affamé');
+  assert.equal(scene(v, { lentille: 0 }, cam).fleche.texte, 'Ton cœur → ce qui te nourrit');
   assert.equal(scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 2, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche, null);
   // affamé sans cible de migration : l'étiquette reste (« toujours visible », § 1.6), sans trait
   const seule = scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 5 }] }), { lentille: 0 }, cam).fleche;
   assert.ok(seule && seule.texte === 'Cœur affamé' && seule.trait === false, 'affamé sans cible : l\'étiquette seule');
   // banc (ctr-f-01-fin, j1-19-*-360) : le cœur arrivé au barycentre de ce qu'il absorbe a pour cible sa propre cellule ;
-  // la flèche de longueur nulle se cachait sous son disque. Elle montre alors ce qui nourrit le corps (§ 1.4) : le flocon
-  // révélé du plus fort débit du dernier pouls, « Cœur affamé → flocon »
+  // la flèche de longueur nulle se cachait sous son disque. (décision 157 e, défaut N4 du second joueur neuf de S1-1) Elle montrait
+  // alors le flocon du plus fort débit, où le cœur n'allait pas : aucune flèche ne ment, l'étiquette seule
   const nourri = { ...BASE, gisements: [{ numero: 0, x: 52, y: 52, reste: 0, resteInitial: 299 }, { numero: 1, x: 68, y: 52, reste: 180, resteInitial: 234, debit: 6, tenu: 1 },
     { numero: 2, x: 72, y: 30, reste: 400, resteInitial: 481, debit: 9, tenu: 1 }] };
   let f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [57, 52] }] }), { lentille: 0 }, cam).fleche;
-  const c72 = versEcran(cam, 72.5, 30.5);
-  assert.ok(f && f.trait && proche(f.x1, c72.x) && proche(f.y1, c72.y), 'vers le flocon du plus fort débit');
-  assert.equal(f.texte, 'Cœur affamé → flocon');
+  assert.ok(f && !f.trait && f.texte === 'Cœur affamé', 'aucune flèche vers un flocon où il ne va pas');
   // une cible de migration sur un flocon révélé reste la tête de la flèche
   f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [68, 53] }] }), { lentille: 0 }, cam).fleche;
   const c68 = versEcran(cam, 68.5, 52.5);
@@ -142,7 +141,7 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   assert.equal(scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 5, y: 5, valide: false } }, cam).ruban.valide, false);
   // avec Flux : les étiquettes
   assert.ok(scene(v, { lentille: 1 }, cam).etiquettes.posees.length > 0);
-  for (const t of ['Cœur affamé → flocon', 'Cœur affamé', 'Appel']) assert.equal(relever(t).length, 0, decrireManques(t, relever(t)));
+  for (const t of ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit', 'Cœur affamé', 'Appel']) assert.equal(relever(t).length, 0, decrireManques(t, relever(t)));
 });
 
 test('B3 : le dessin — la toile suit l\'écran et sa densité, le cœur et les étiquettes au bon endroit, aucun texte sous 14 px', () => {
@@ -156,7 +155,7 @@ test('B3 : le dessin — la toile suit l\'écran et sa densité, le cœur et les
   assert.ok(appels.some(a => a[0] === 'arc' && proche(a[1], c.x) && proche(a[2], c.y) && proche(a[3], 0.6 * E)), 'le disque du cœur');
   assert.ok(appels.some(a => a[0] === 'setTransform' && a[1] === 2 && a[4] === 2));
   const textes = () => appels.filter(a => a[0] === 'fillText').map(a => a[1]);
-  assert.ok(textes().includes('Cœur affamé → flocon'));
+  assert.ok(textes().includes('Ton cœur → flocon'));
   assert.ok(!textes().includes('299 S'), 'sans lentille, pas de reste');
   appels.length = 0;
   lentilles.dessiner(v, { feuille: null, lentille: 1, ruban: null }, cam, { largeur: 823, hauteur: 707 });

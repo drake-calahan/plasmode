@@ -2092,8 +2092,8 @@ function signatureCoeur(vue, rang, sig) {
   const C = vue.coeurs, b = rang * CO_LARGEUR;
   if (!(rang >= 0 && rang < CO_LIGNES) || C[b + CO_X] < 0) { sig[0] = 0; return 1; }
   sig[0] = 1; sig[1] = Math.round(C[b + CO_TRESOR]) | 0; sig[2] = Math.round(C[b + CO_PLAFOND]) | 0; sig[3] = C[b + CO_REPU] & 1;
-  sig[4] = C[b + CO_FAIM] >= 3 ? 1 : 0; sig[5] = rnd(vue.bilan[BI_SURPLUS]) | 0;
-  const m = marcheDuCoeur(vue, rang); sig[6] = m === null ? -2 : m;
+  const m = marcheDuCoeur(vue, rang); sig[4] = C[b + CO_FAIM] >= 3 && !(rnd(vue.bilan[BI_SURPLUS]) > 0) ? 1 : 0; sig[5] = rnd(vue.bilan[BI_SURPLUS]) | 0;
+  sig[6] = m === null ? -3 : m;
   return 7;
 }
 function signatureFeuille(vue, f, sig) {
@@ -2373,8 +2373,8 @@ function feuilleGardee(c, vue, f) {
   return (c.valeur = feuilleDe(vue, f));
 }
 const VU_COEUR = memoire((tresor, plafond, repu, affame) => feuilleCoeur({ tresor, plafond, repu: repu === 1, faim: affame === 1 ? 3 : 0 }).vu);
-// (décision 155 c) marche : −2 sans faim à dire, sinon celle de marcheDuCoeur ; la liste des lignes, gardée par ses valeurs
-const POURQUOI_COEUR = memoire((surplus, marche) => [feuilleCoeur({ surplus, marche: marche === -2 ? null : marche }).pourquoi].flat());
+// (décision 155 c) marche : −3 sans faim à dire, sinon celle de marcheDuCoeur ; la liste des lignes, gardée par ses valeurs
+const POURQUOI_COEUR = memoire((surplus, marche) => [feuilleCoeur({ surplus, marche: marche === -3 ? null : marche }).pourquoi].flat());
 // la question, relue à chaque trame dans ses objets repris (questionDans)
 function questionGardee(c, vue, q) {
   if (!q) return null;

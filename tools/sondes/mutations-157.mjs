@@ -1,5 +1,6 @@
 // PLASMODE v2 — les mutations de la visée mesurée là où c'est dessiné (décision 157 a) et du toucher sur ce qui est déjà appelé
-// (157 b), et du recousage d'un toucher (157 d ; docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
+// (157 b), du recousage d'un toucher (157 d), de la faim dite vraie (157 e) et de la Lame qui lit tout le trait (157 g ;
+// docs/v2/s1/lot-s1-1.md), sur le modèle de mutations-155.mjs.
 //
 // Usage : node tools/sondes/mutations-157.mjs <copie> [--json] [--seules=V1,T2,…]
 //         node tools/sondes/mutations-157.mjs <dépôt> --verifier [--json]
@@ -11,8 +12,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 'src/interface/camera.js', VE = 'src/interface/vue-ecran.js';
-const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'];
+const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', CA = 'src/interface/camera.js', VE = 'src/interface/vue-ecran.js', CO = 'src/logique/coeur.js', LE = 'src/interface/lentilles.js', TX = 'src/interface/textes/eveil.js', LO = 'src/logique/coupe.js', OF = 'src/interface/offre.js';
+const viser = ['tests/viser-dessin-157.test.mjs'], ordres = ['tests/ordres-155.test.mjs', 'tests/viser-dessin-157.test.mjs'], recoudre = ['tests/recoudre-157.test.mjs'], faim = ['tests/coeur-155.test.mjs', 'tests/lentilles.test.mjs'], lame = ['tests/coupe-etrangere.test.mjs'], lameEcran = ['tests/lame-155.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['V1', 'l\'écart se mesure dans la maille (forme d\'avant)', SE, 'if (vise !== null && vise.versAffiche !== null)', 'if (false)', viser],
@@ -28,6 +29,13 @@ const MUTATIONS = [
   ['R2', 'toucher deux fois la part détachée pose deux Appels', CT, '(u, v) => bordARecoudre(vue, v * W + u) >= 0', '() => false', recoudre],
   ['R3', 'le trou étroit entre deux bras n\'attire pas le toucher', CT, 'if (t === null || Math.hypot', 'if (true || Math.hypot', recoudre],
   ['R4', 'toucher une part détachée ouvre la feuille de sa structure', CT, 'if (vue.delieN >= 1 && sel.gisement < 0', 'if (false && sel.gisement < 0', recoudre],
+  ['F1', 'une marche se date alors que le cœur est à sa cible', CO, '&& cibleMigration(monde, org, monde.corps[c], c) !== c;', ';', faim],
+  ['F2', 'l\'alerte se dit sur un corps qui gagne', VE, '? FAIM_MUETTE : -1) : null;', '? -1 : -1) : null;', faim],
+  ['F3', 'le cœur qui va partir est dit en marche, sans délai', VE, 'T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0', 'T[b + EC_ETAT] >= 3 ? 0', faim],
+  ['F4', 'la feuille dit « Cœur affamé » sur un corps qui gagne', TX, 'faim >= 3 && !(rnd(surplus) > 0) ? ETIQUETTES', 'faim >= 3 ? ETIQUETTES', faim],
+  ['F5', 'la flèche ne nomme plus où va le cœur', LE, ': trouvee ? TEXTE_FAIM_VERS : TEXTE_FAIM;', ': TEXTE_FAIM;', faim],
+  ['L1', 'la commande ne lit que le premier bout du trait', LO, 'for (let s = 0; s <= n; s++) {', 'for (let s = 0; s <= 0; s++) {', lame],
+  ['L2', 'l\'écran ne lit que le premier bout du trait', OF, 'for (let s = 0; s <= n; s++) if (pointChezToi', 'for (let s = 0; s <= 0; s++) if (pointChezToi', lameEcran],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

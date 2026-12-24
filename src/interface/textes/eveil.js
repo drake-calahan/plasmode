@@ -262,21 +262,22 @@ export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, l
 }
 // (décision 155 c, défaut D2 du joueur neuf de S1-1) La faim du cœur : sa cause, puis ce qui la guérit (un cœur qui reste en
 // place) ou ce qu'il va faire, quand et vers où (un cœur qui marche seul). `marche` : −1, il reste en place ; sinon les pouls
-// avant son premier pas (0 : il marche).
-const SANS_SUCRE = 'Le sucre n’arrive pas jusqu’à ton cœur';
-export const phraseFaim = marche => (marche < 0 ? `${SANS_SUCRE} : pose un Appel vers un flocon proche de lui.`
-  : `${SANS_SUCRE}. ${marche > 0 ? `Dans ${entier(marche)} pouls, il marchera vers ce qui te nourrit.` : 'Il marche vers ce qui te nourrit.'}`);
-/** Le surplus du pouls à côté d'un cœur affamé : où il va, ou qu'il n'y en a pas (jamais « + 17 S » sans ce lien). */
-const surplusLoin = s => (s > 0 ? `Ton corps gagne ${entier(s)} S ce pouls, mais loin de lui.` : `Surplus du pouls : ${signe(s)} S, rien de trop pour lui.`);
+// avant son premier pas (0 : il marche). (décision 157 e, défaut N3 du second joueur neuf) « Le sucre n'arrive pas » s'affichait
+// sur un corps qui gagne : en place, la phrase ne se dit que d'un corps qui perd.
+// Un cœur qui marche ne manque de rien non plus (mesuré à Premier contact : faim 14 à 24, le corps gagne) : il suit la nourriture.
+export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’il ne gagne : ton cœur ne reçoit rien. Pose un Appel vers un flocon.'
+  : marche > 0 ? `Ton cœur va suivre ce qui te nourrit : il part dans ${entier(marche)} pouls.` : 'Ton cœur marche vers ce qui te nourrit.');
+/** Un corps qui gagne et dont le cœur n'a rien de trop (`marche` : FAIM_MUETTE de vue-ecran.js) : où va ce qu'il gagne. */
+const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
-export const COEUR_SANS_SUCRE = 'Le sucre n’arrive pas à ton cœur';
-export const etiquetteDepart = pouls => `Le sucre n’arrive pas : il part dans ${entier(pouls)} pouls`;
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 ; `marche` : phraseFaim, null sans
- * faim à dire) ; aucun bouton. */
+export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
+export const etiquetteDepart = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 dans un corps qui ne gagne
+ * rien ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire) ; aucun bouton. */
 export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null } = {}) {
-  const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 ? ETIQUETTES.coeurAffame : null;
+  const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && !(rnd(surplus) > 0) ? ETIQUETTES.coeurAffame : null;
   return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
-    pourquoi: marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : [phraseFaim(marche), surplusLoin(rnd(surplus))], decision: null };
+    pourquoi: marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {
@@ -372,8 +373,8 @@ export function phraseCauseU1(cause) {
   return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
 }
 
-/** La flèche du cœur affamé (§ 1, 4) : « Cœur affamé → flocon » vers un flocon révélé, « Cœur affamé » ailleurs. */
-export const etiquetteFaim = versFlocon => (versFlocon ? `${ETIQUETTES.coeurAffame} → flocon` : ETIQUETTES.coeurAffame);
+/** La flèche du cœur en marche (§ 1, 4 ; décision 157 e) : « Ton cœur → flocon » vers un flocon révélé, « → ce qui te nourrit » ailleurs ; sans flèche, « Cœur affamé ». */
+export const etiquetteFaim = vers => (vers ? `Ton cœur → ${vers === 'flocon' ? 'flocon' : 'ce qui te nourrit'}` : ETIQUETTES.coeurAffame);
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 

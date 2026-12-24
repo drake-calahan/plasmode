@@ -14,7 +14,7 @@ import {
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
   RL_LARGEUR, RL_LIGNES, VE_LARGEUR, JOUEUR, PROPRIO_MUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
-  CO_FAIM, EC_GENRE, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE,
+  BI_SURPLUS, CO_CIBLE_X, CO_FAIM, EC_GENRE, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE,
   CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_ALLELES, SO_GREFFES,
   SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
   PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
@@ -1050,9 +1050,15 @@ const celluleSite = {};
 /** Le pouls de l'écran, en tics. */
 const POULS_FAIM = 60;
 /**
- * (décision 155 c) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en place ;
- * sinon les pouls avant son premier pas (0 : il marche) ; null, rien à dire (aucune faim, ou moins de 3 pouls de faim d'un cœur
- * qui ne marche pas seul).
+ * (décision 157 e, défaut N3 du second joueur neuf de S1-1) Un cœur en place depuis 3 pouls sans sucre de trop, dans un corps qui
+ * gagne : le corps pousse, le sucre part au front ; rien ne manque, et rien ne s'annonce (« Le sucre n'arrive pas » se lisait
+ * 102 fois sur 119 à l'Éveil, le Trésor montant).
+ */
+export const FAIM_MUETTE = -2;
+/**
+ * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
+ * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à
+ * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne.
  */
 export function marcheDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
@@ -1060,8 +1066,8 @@ export function marcheDuCoeur(vue, r) {
   for (let l = 0; l < EC_LIGNES; l++) {
     const b = l * EC_LARGEUR;
     if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim || T[b + EC_X] !== C[c + CO_X] || T[b + EC_Y] !== C[c + CO_Y]) continue;
-    if (T[b + EC_EFFET] < 0) return T[b + EC_ETAT] >= 3 ? -1 : null;
-    return T[b + EC_ETAT] >= 3 ? 0 : Math.max(1, Math.ceil((T[b + EC_EFFET] - vue.tic) / POULS_FAIM));
+    if (T[b + EC_EFFET] < 0) return T[b + EC_ETAT] >= 3 ? (Math.round(vue.bilan[BI_SURPLUS]) > 0 ? FAIM_MUETTE : -1) : null;
+    return T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0 : Math.max(1, Math.ceil((T[b + EC_EFFET] - vue.tic) / POULS_FAIM));
   }
   return null;
 }

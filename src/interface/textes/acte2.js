@@ -94,7 +94,7 @@ export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche
     // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
     else pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
   }
-  return { vu: [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
+  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
 }
 
 /**

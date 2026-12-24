@@ -11,7 +11,7 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec, marcheDuCoeur } from './vue-ecran.js';
+import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
 import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
@@ -53,7 +53,7 @@ const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.
 // sortie (TRAVAUX), hors de ce que la scène rend ; les textes qui changent sont gardés par leur valeur affichée (garde.js).
 const TRAVAUX = new WeakMap();
 const RANGS = Array.from({ length: EP_LIGNES + 1 }, (_, k) => String(k + 1));
-const TEXTE_FAIM = etiquetteFaim(false), TEXTE_FAIM_FLOCON = etiquetteFaim(true);
+const TEXTE_FAIM = etiquetteFaim(''), TEXTE_FAIM_FLOCON = etiquetteFaim('flocon'), TEXTE_FAIM_VERS = etiquetteFaim('corps');
 // les restes et les débits de la lentille Flux, écrits d'avance jusqu'à 4 095 S
 const RESTES = tableEntiers(etiquetteReste, 4095, GI_LIGNES), DEBITS = tableEntiers(etiquetteDebit, 4095, TR_LIGNES);
 
@@ -222,13 +222,12 @@ export const FLECHE_MIN = 3;
 /**
  * La flèche du cœur affamé (§ 1.4, § 1.6, § 5.4 : « le cœur affamé part vers ce qui nourrit le corps : une flèche le
  * montre, “Cœur affamé → flocon” » ; toujours visible). Sa tête, dans cet ordre :
- * 1. la cible de la migration (champ 11) quand elle est sur un flocon révélé : le centre de ce flocon ;
- * 2. sinon le flocon révélé du plus fort débit du dernier pouls (champ 7 ; à débit égal, le plus petit numéro) : ce qui
- *    nourrit le corps. Le cœur marche vers le barycentre de ce qu'il absorbe ; arrivé, sa cible est sa propre cellule et
- *    une flèche vers elle serait de longueur nulle (banc : jamais vue en jeu) ;
- * 3. sinon la cible de la migration, « Cœur affamé » ;
- * 4. sans cible distincte du cœur, l'étiquette seule au-dessus du cœur (`trait` faux).
- * Un cœur qui ne marche pas seul (`enPlace`, décision 155 c) n'a pas de flèche : la cause seule, « Le sucre n'arrive pas à ton cœur ».
+ * 1. la cible de la migration (champ 11) quand elle est sur un flocon révélé : le centre de ce flocon, « → flocon » ;
+ * 2. sinon la cible elle-même, le barycentre de ce que le corps absorbe : « → ce qui te nourrit » ;
+ * 3. sans cible distincte du cœur, l'étiquette seule au-dessus du cœur (`trait` faux).
+ * (décision 157 e, défaut N4 du second joueur neuf) Avant, sans cible sur un flocon, la flèche montrait le flocon du plus fort débit :
+ * souvent celui que le cœur quittait, pendant qu'il partait à l'opposé.
+ * Un cœur qui reste en place dans un corps qui perd (`enPlace`) n'a pas de flèche : la cause seule, « Ton cœur ne reçoit rien ».
  * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Écrit `{ x0, y0, x1, y1, texte, trait }`
  * dans la flèche de t (p : le centre du cœur à l'écran), la rend.
  */
@@ -239,19 +238,9 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter, enPlace)
     const g = gisementDe(vue, cy * vue.W + cx);
     if (g >= 0) { centreDans(camera, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
   }
-  if (!enPlace && !trouvee) {
-    let meilleur = -1;
-    for (let r = 0; r < GI_LIGNES; r++) {
-      const b = r * GI_LARGEUR;
-      if (G[b + GI_NUMERO] < 0 || !(G[b + GI_DEBIT] > 0)) continue;
-      if (meilleur < 0 || G[b + GI_DEBIT] > G[meilleur * GI_LARGEUR + GI_DEBIT]
-        || (G[b + GI_DEBIT] === G[meilleur * GI_LARGEUR + GI_DEBIT] && G[b + GI_NUMERO] < G[meilleur * GI_LARGEUR + GI_NUMERO])) meilleur = r;
-    }
-    if (meilleur >= 0) { centreDans(camera, G[meilleur * GI_LARGEUR + GI_X], G[meilleur * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
-  }
   if (!enPlace && !trouvee && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) { centreDans(camera, cx, cy, tete); trouvee = true; }
   f.x0 = p.x; f.y0 = p.y; f.x1 = p.x; f.y1 = p.y; f.trait = false;
-  f.texte = enPlace ? COEUR_SANS_SUCRE : versFlocon ? TEXTE_FAIM_FLOCON : TEXTE_FAIM;
+  f.texte = enPlace ? COEUR_SANS_SUCRE : versFlocon ? TEXTE_FAIM_FLOCON : trouvee ? TEXTE_FAIM_VERS : TEXTE_FAIM;
   f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
   // sans trait, l'étiquette seule au-dessus du cœur ; avec, au-dessus du milieu du trait
   f.x = p.x; f.y = p.y - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
@@ -527,8 +516,9 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
     const k = lobeDe(vue, r, lobe);
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
-    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) {
-      fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviter, marcheDuCoeur(vue, r) === -1);
+    const marche = fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
+    if (marche === null || marche === 0 || marche === -1) {   // (décision 157 e) avant son premier pas, l'étiquette datée de ressenti.js suffit
+      fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviter, marche === -1);
       // (lot U1b, U1-7 ; audit D7) un cœur repu (bit du nutriment S) et affamé à la fois : « Cœur repu » le dit au panneau
       // Économie ; « Cœur affamé » se tait, la flèche reste sans texte, à 50 % au dessin (repu) ; sans trait, rien
       fleche.repu = (C[b + CO_REPU] & 1) === 1;

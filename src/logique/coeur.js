@@ -885,6 +885,17 @@ function rendreTresor(monde, org, H, c, oui) {
  */
 export function coeurFixe(monde, org) { return org.id === 1 && monde.etatJ2.lieu.coeurFixe === 1; }
 
+/**
+ * (décision 157 e du J3) Le cœur H d'`org` ferait-il un pas à cet instant si sa faim valait 3 ? Les conditions de migrerCoeurs, sans la
+ * faim ni l'heure : un cœur qui marche seul, dans un corps qui absorbe, sans déplacement ordonné, loin de tout autre corps, et
+ * dont la cible n'est pas sa propre cellule. Lue par la trame (champ 48) : une marche ne se date que si elle aura lieu. Pur.
+ */
+export function coeurIrait(monde, org, H) {
+  const c = H.cellule;
+  return !coeurFixe(monde, org) && org.etat.baryPoids > 0 && H.deplacement.actif === 0 && corpsEtranger(monde, c, org.id) === 0
+    && cibleMigration(monde, org, monde.corps[c], c) !== c;
+}
+
 export function migrerCoeurs(monde) {
   const T = monde.travail, tic = monde.tic, phi0 = monde.phi[0], corps = monde.corps, tissu = monde.tissu, orgs = monde.organismes;
   const essai = T.essaiAnnonces[ESSAI_MIGRER] > 0 ? 1 : 0;
