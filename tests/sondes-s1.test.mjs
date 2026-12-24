@@ -592,3 +592,14 @@ test('S1-2a2 (décisions 158 e et 159 c) : fumée de coeur-presse-s1.mjs — un 
   const L = e.lignes.filter(x => !x.resume); assert.ok(L.length >= 3 && L.length % 3 === 0 && L.every(x => x.expose === true && ['siege', 'annonce'].includes(x.moment) && typeof x.degage === 'boolean'), JSON.stringify(e.lignes));
   assert.equal(lancer('coeur-presse-s1.mjs', '--joueurs', 'autre').code, 2);
 });
+
+test('fumée : tools/sondes/mutations-s2a2.mjs (tâche S1-2a2) porte les mutations de Relier et de Déplacer le cœur à l\'acte I (décision 158 d et e), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2a2.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.ok(l.length >= 40, `${l.length} mutations`); assert.equal(new Set(l.map(m => m.id)).size, l.length);
+  for (const id of ['G1', 'P1', 'P3', 'T1', 'S1', 'S3', 'O1', 'C1', 'A1', 'D1', 'L2']) assert.ok(l.some(m => m.id === id), id);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2a2.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
