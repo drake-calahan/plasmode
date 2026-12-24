@@ -421,3 +421,16 @@ test('S1-20 : la fourche de route-s1.mjs à La lampe joue aussi « tour », une 
   const vue = creerLecteur().lire(prendreTrame(P).buffer), a = apercuRoute(vue, tour); assert.equal(a.refus, null, JSON.stringify(a.refus)); assert.equal(a.complete, true);
   const pres = Math.min(...a.chemin.map(i => Math.hypot(i % vue.W - f.x, Math.floor(i / vue.W) - f.y))); assert.ok(pres > lieu.observateur.lampe.rayon, `le chemin passe à ${pres.toFixed(1)} cellules du centre`);
 });
+
+test('fumée : tools/sondes/campagne-s1.mjs — la campagne 4 du Scripté jusqu\'à Éveil, à l\'état porté : une ligne par lieu, l\'issue, le tic et les tics des Lames ; une fin écrite change la fin du dernier lieu ; usage refusé', () => {
+  const r = lancer('campagne-s1.mjs', '--graine', '4', '--jusqua', 'eveil'); assert.equal(r.code, 0, r.erreur);
+  assert.equal(r.lignes.length, 1);
+  const [l] = r.lignes;
+  assert.deepEqual([l.campagne, l.lieu, l.etat, l.cause], [4, 'eveil', 'gagne', 'objectif']);
+  assert.ok(Number.isInteger(l.tic) && Array.isArray(l.lames) && l.commandes.appeler >= 1, JSON.stringify(l));
+  const f = lancer('campagne-s1.mjs', '--graine', '4', '--jusqua', 'eveil', '--fin', '300'); assert.equal(f.code, 0, f.erreur);
+  assert.deepEqual([f.lignes[0].etat, f.lignes[0].tic <= 300], ['perdu', true], JSON.stringify(f.lignes[0]));
+  for (const mauvais of [['--graine', '0', '--jusqua', 'eveil'], ['--graine', '4', '--jusqua', 'dedale'], ['--graine', '4', '--jusqua', 'eveil', '--fin', 'x']]) {
+    assert.equal(lancer('campagne-s1.mjs', ...mauvais).code, 2, mauvais.join(' '));
+  }
+});
