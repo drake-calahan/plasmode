@@ -424,6 +424,12 @@ test('163 a : fumée de viser-163.mjs — sept ordres ratés, trois scènes, un 
   assert.equal(lancer('viser-163.mjs').code, 2);
 });
 
+test('163 a : fumée de morsure-loin-163.mjs — le premier ordre raté, rejoué 2 tics : la Morsure vise une cellule d\'Azur et prend son jeton, à plus de 10 cellules du corps', async () => {
+  const { rejouer } = await import('../tools/sondes/morsure-loin-163.mjs'), { RATES } = await import('../tools/sondes/viser-163.mjs');
+  const r = rejouer(RATES[0], 2); assert.deepEqual([r.cible, r.posee, typeof r.pareilles], [[72, 56], true, 'boolean']); assert.ok(r.pres > 10 && r.touche > 0, JSON.stringify(r));
+  assert.equal(lancer('morsure-loin-163.mjs', '--duree', 'x').code, 2);
+});
+
 test('fumée : tools/sondes/mutations-163a.mjs (viser juste, décision 163, lot A) porte la rivale visée où on la voit (A), le flocon couvert (B), les étiquettes (C), le trait de Lame (D), « D\'abord » et le prix de la Poussée (E), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-163a.mjs', racine, '--verifier', '--json']);

@@ -35,17 +35,18 @@ export const PARTIES = Object.freeze({
 export const ordresAvant = (graine, tic) => PARTIES[graine].filter(([t]) => t < tic).map(([t, c]) => [t + 1, c]);
 /**
  * Les ordres ratés du joueur neuf, à la place de son doigt (px, 1400 × 966) : `crans`, ses coups de molette ; `centre`, le centre de
- * sa vue quand une feuille l'avait déplacée ; `alors`, la cellule où son ordre avait posé un Appel. Sept : la décision 163 en annonce
+ * sa vue quand une feuille l'avait déplacée ; `alors`, la cellule où son ordre avait posé un Appel ; `mord`, celle d'Azur que sa
+ * Morsure vise maintenant (relevée sur la page). Sept : la décision 163 en annonce
  * six, sa liste en compte sept (deux fois 4:07 : un glisser, puis un toucher).
  */
 export const RATES = Object.freeze([
-  { nom: 'graine 13, 2:09', graine: 13, tic: 1286, crans: [[632, 495]], de: [800, 560], a: [930, 455], alors: [71, 56] },
-  { nom: 'graine 13, 2:10', graine: 13, tic: 1296, crans: [[632, 495]], de: [800, 565], a: [905, 490], alors: [69, 58] },
-  { nom: 'graine 13, 2:37', graine: 13, tic: 1563, crans: [[632, 495], [880, 600]], centre: [57.9, 65.5], de: [700, 410], a: [1052, 345], alors: [79, 57] },
-  { nom: 'graine 14, 4:00', graine: 14, tic: 2393, crans: [[640, 500]], de: [690, 345], a: [850, 280], alors: [67, 41] },
-  { nom: 'graine 14, 4:07', graine: 14, tic: 2463, crans: [[640, 500]], de: [700, 330], a: [845, 300], alors: [66, 43] },
+  { nom: 'graine 13, 2:09', graine: 13, tic: 1286, crans: [[632, 495]], de: [800, 560], a: [930, 455], alors: [71, 56], mord: [72, 56] },
+  { nom: 'graine 13, 2:10', graine: 13, tic: 1296, crans: [[632, 495]], de: [800, 565], a: [905, 490], alors: [69, 58], mord: [69, 59] },
+  { nom: 'graine 13, 2:37', graine: 13, tic: 1563, crans: [[632, 495], [880, 600]], centre: [57.9, 65.5], de: [700, 410], a: [1052, 345], alors: [79, 57], mord: [78, 58] },
+  { nom: 'graine 14, 4:00', graine: 14, tic: 2393, crans: [[640, 500]], de: [690, 345], a: [850, 280], alors: [67, 41], mord: [65, 41] },
+  { nom: 'graine 14, 4:07', graine: 14, tic: 2463, crans: [[640, 500]], de: [700, 330], a: [845, 300], alors: [66, 43], mord: [66, 44] },
   { nom: 'graine 14, 4:07, un toucher', graine: 14, tic: 2465, crans: [[640, 500]], a: [868, 305], alors: [67, 44] },
-  { nom: 'graine 14, 4:20', graine: 14, tic: 2602, crans: [[640, 500]], de: [745, 302], a: [888, 330], alors: [69, 46] },
+  { nom: 'graine 14, 4:20', graine: 14, tic: 2602, crans: [[640, 500]], de: [745, 302], a: [888, 330], alors: [69, 46], mord: [69, 47] },
 ]);
 /** Les trois scènes de 163-1 : cellules d'Azur montrées, épaisses (cinq voisines à elle au moins), au contact du joueur. */
 export const SCENES = Object.freeze([
