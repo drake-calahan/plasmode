@@ -146,3 +146,69 @@ test('160, trouvé en corrigeant m1 (vraie partie, Premier contact, graine 1) : 
   const [[, x, y]] = b.epingles(); b.clic([x, y]); assert.equal(b.soumis.at(-1).type, 'remplacer'); b.jouer(80);
   const neuve = b.epingles().find(e => e[1] === 60 && e[2] === 80); assert.ok(neuve, JSON.stringify(b.epingles())); assert.equal(b.premiere(), neuve[0]); assert.equal(neuve[3], true);
 });
+
+// ---------------------------------------------------------------- D2 : une question que l'écran recouvre de lui-même revient
+
+const PLEIN = { jetons: { libres: 0 } }, MERCI = { ...PLEIN, evenements: [{ type: 'coeurAMerci', a1: 0, a2: 2, a3: 1 }], j2: codeAzur(CORPS.length, AZUR.length, { merci: true }) };
+/** Chaque ordre qui ouvre la question « Remplacer quelle épingle ? », sans jeton libre ; ce qu'elle garde ; la réponse qui le sert. */
+const QUESTIONS = {
+  Appel: [b => b.glisser(DEPART, NU), { x: 40, y: 30, typeAppel: 'etendue' }, { type: 'remplacer', epingle: 3, x: 40, y: 30 }, A(NU)],
+  Tenir: [b => { b.ordre('tenir'); b.clic(CORPS_NU); }, { x: 60, y: 52, typeAppel: 'etendue', ordre: 'tenir' }, { type: 'remplacer', epingle: 3, x: 60, y: 52, ordre: 'tenir' }, A(CORPS_NU, 'tenir')],
+  'D\'abord': [b => { b.ordre('dabord'); b.clic(TACHE); }, { x: 72, y: 30, typeAppel: 'etendue', dabord: true }, { type: 'remplacer', epingle: 3, x: 72, y: 30 }, A(TACHE)],
+  Route: [b => { b.ordre('route'); b.clic(JALONS[0]).clic(JALONS[1]); b.ordre('route'); }, { ordre: 'route', jalons: JALONS.slice(0, 2), x: JALONS[0][0], y: JALONS[0][1] }, { type: 'rappeler', epingle: 3 }, route(JALONS.slice(0, 2))],
+  Morsure: [b => b.glisser(DEPART, [78, 70]), { type: 'mordre', cible: 2, x: 78, y: 70 }, { type: 'rappeler', epingle: 3 }, null],
+};
+const demander = nom => { const b = banc({ monde: PLEIN }); QUESTIONS[nom][0](b); assert.deepEqual([b.etat().question, b.soumis, resume(b)], [QUESTIONS[nom][1], [], 'question'], nom); return b; };
+/** Ce que l'écran ouvre par-dessus la question, et comment on le referme. */
+const OUVERTURES = {
+  'la pioche': [b => b.trame(PLEIN, PIOCHE_OUVERTE), 'pioche', b => { b.ctl.bouton('carte', 0); b.ctl.bouton('prendre'); b.soumis.length = 0; b.trame(PLEIN); }],
+  'Azur à merci': [b => b.trame(MERCI), 'feuille traiter', b => b.ctl.bouton('fermer')],
+  'Azur à merci, dévorée': [b => b.trame(MERCI), 'feuille traiter', b => { assert.ok(b.ctl.bouton('devorer')); assert.ok(b.ctl.bouton('confirmer')); b.soumis.length = 0; }],
+  'l\'addition': [b => b.ctl.bouton('bilan'), 'feuille bilan', b => b.touche('Escape')],
+};
+
+test('D2, 161 critère 1 : la pioche qui s\'ouvre, Azur qui tombe à merci, l\'addition touchée — la question ouverte, quel que soit son ordre, revient dès que rien ne la couvre, et la réponse sert l\'ordre', () => {
+  for (const nom of Object.keys(QUESTIONS)) for (const [quoi, [ouvrir, attendu, fermer]] of Object.entries(OUVERTURES)) {
+    const b = demander(nom), cas = `${nom}, ${quoi}`; ouvrir(b); assert.equal(resume(b), attendu, cas); assert.equal(b.etat().question, null, `${cas} : recouverte`);
+    b.attendre(100); assert.equal(resume(b), attendu, cas);
+    fermer(b); b.attendre(20); assert.deepEqual([b.etat().question, b.soumis, resume(b)], [QUESTIONS[nom][1], [], 'question'], cas);
+    assert.ok(b.ctl.bouton('remplacer', 3)); assert.deepEqual(b.soumis, [QUESTIONS[nom][2]], cas);
+  }
+});
+
+test('D2, 161 (g) : un jeton s\'est libéré pendant ce temps — l\'ordre part au retour de la question, et l\'écran le dit', () => {
+  for (const nom of ['Appel', 'Tenir', 'D\'abord', 'Route']) {
+    let b = demander(nom); b.trame(PLEIN, PIOCHE_OUVERTE); b.trame({ jetons: { libres: 1 } }, PIOCHE_OUVERTE); assert.deepEqual(b.soumis, [], nom);
+    b.trame({ jetons: { libres: 1 } }); assert.deepEqual([b.soumis, resume(b), message(b)], [[QUESTIONS[nom][3]], 'repos', 'ordreServi'], nom);
+    // Azur à merci met le jeu en pause : sans une trame de plus
+    b = demander(nom); b.trame({ ...MERCI, jetons: { libres: 1 } }); if (b.soumis.length === 0) { b.ctl.bouton('fermer'); b.attendre(20); }
+    assert.deepEqual([b.soumis, message(b), b.etat().question], [[QUESTIONS[nom][3]], 'ordreServi', null], nom);
+  }
+});
+
+test('D2 : un glisser commencé sur la question, puis perdu (relâché sur un mur, ou annulé) la rend ; abouti, il la remplace ; une case armée l\'annule et le dit', () => {
+  for (const nom of Object.keys(QUESTIONS)) {
+    let b = demander(nom); b.glisser(DEPART, MUR); assert.deepEqual([b.etat().question, message(b)], [QUESTIONS[nom][1], 'mur'], nom);
+    b = demander(nom); const q = b.ecran(DEPART), f = b.ecran(NU); b.p('bas', q); b.attendre(20); b.p('bouge', { x: (q.x + f.x) / 2, y: (q.y + f.y) / 2 }); b.attendre(20); b.p('bouge', f); b.attendre(20);
+    assert.deepEqual([b.etat().question, b.etat().ruban?.genre], [null, 'appel'], `${nom} : pendant le glisser`); b.trame(PLEIN); assert.equal(b.etat().question, null);
+    b.p('annule', f); b.attendre(20); assert.deepEqual(b.etat().question, QUESTIONS[nom][1], `${nom} : annulé`);
+    b = demander(nom); b.glisser(DEPART, TACHE); assert.deepEqual([b.etat().question, b.soumis], [{ x: 72, y: 30, typeAppel: 'etendue' }, []], `${nom} : la cible neuve`);
+    assert.equal(message(b), nom === 'Route' ? 'routeRangee' : null); b.touche('Escape'); b.attendre(20); assert.equal(resume(b), 'repos', `${nom} : la remplacée ne revient pas`);
+    b = demander(nom); b.trame(MERCI); b.ordre('tenir'); assert.deepEqual([resume(b), message(b)], ['tenir', 'questionFermee'], nom); b.touche('Escape'); b.attendre(20); assert.equal(resume(b), 'repos');
+  }
+});
+
+test('D2 : à l\'Éveil (table du J1), un glisser perdu rend aussi la question', () => {
+  const b = banc({ notions: null, monde: PLEIN }); b.glisser(DEPART, NU); assert.equal(resume(b), 'question');
+  b.glisser(DEPART, MUR); assert.deepEqual([b.etat().question, message(b)], [{ x: 40, y: 30, typeAppel: 'etendue' }, 'mur']);
+});
+
+test('D2, en vraie partie (Premier contact, graine 1, le journal de tests/donnees/j2-contact-g1.json) : Azur tombe à merci une question ouverte ; la feuille Traiter refermée, elle est là, et le jeu attend la réponse', () => {
+  const b = bancPartie({ journal: 'j2-contact-g1', tic: 4006 });
+  for (const c of [[40, 74], [50, 80], [30, 60], [60, 80]]) { if (b.etat().question !== null) break; b.clic(c); }
+  const q = b.etat().question; assert.ok(q !== null); const n = b.soumis.length;
+  for (let k = 0; k < 20 && b.etat().feuille === null; k++) { assert.deepEqual(b.etat().question, q); b.jouer(1); }
+  assert.deepEqual([b.etat().feuille.genre, b.etat().question, b.etat().pause], ['traiter', null, true]);
+  b.ctl.bouton('fermer'); b.attendre(20); assert.deepEqual([b.etat().question, b.etat().feuille, b.soumis.length], [q, null, n]);
+  const [[numero]] = b.epingles(); assert.ok(b.ctl.bouton('remplacer', numero)); assert.deepEqual(b.soumis.at(-1), { type: 'remplacer', epingle: numero, x: q.x, y: q.y });
+});
