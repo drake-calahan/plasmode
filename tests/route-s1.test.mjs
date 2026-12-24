@@ -165,7 +165,8 @@ test('S1 § 2.6 : la donnée `ordres` se vérifie au chargement — une liste d\
   refuse(l => { l.ordres = ['prendre', 'explorer']; }, /ordres.*route/);
   refuse(l => { l.notions = l.notions.filter(n => n !== 'route'); }, /ordres.*route/);
   const { ordres, ...sans } = d; verifierLieu(sans);
-  assert.equal(ordres.length, 3); assert.equal(chargerLieu(sans, { graine: 1 }).ordres, null);
+  // (refondu à la tâche S1-2a2, décision 158 b : Le détour ouvre aussi Relier ; forme d'avant : « assert.equal(ordres.length, 3) »)
+  assert.equal(ordres.length, 4); assert.equal(chargerLieu(sans, { graine: 1 }).ordres, null);
   assert.deepEqual([...chargerLieu(d, { graine: 1 }).ordres], ordres);
 });
 

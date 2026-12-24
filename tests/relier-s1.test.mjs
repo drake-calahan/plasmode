@@ -20,7 +20,7 @@ import { RAISONS, ORDRES, NOTIONS_J3 } from '../src/logique/commandes.js';
 import { verifierLieu, chargerLieu } from '../src/logique/lieux/charger.js';
 import * as INTENTION from '../src/logique/intention.js';
 import * as F from '../src/logique/trame-format.js';
-import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, empreintePartie, prendreTrame, rendreTrame, journal, creerJumelle, copierDans, avancerJumelle, copierEtat, tailleEtat, restaurerPartie } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, empreintePartie, prendreTrame, rendreTrame, republierTrame, journal, creerJumelle, copierDans, avancerJumelle, copierEtat, tailleEtat, restaurerPartie } from '../src/jeu/partie.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { passageLibre } from '../tools/sondes/relier-s1.mjs';
 import { lireLieu, petiteScene, poser, oter, coeurEn, fenetreService } from './aides/s1.mjs';
@@ -317,7 +317,9 @@ test('158 d, trame : le champ 50 d\'un Relier — ordre 7, cellules poussées et
   const refus = commande => { soumettreJoueur(P, commande); avancerPartie(P, 1); evenements(P); return lire(v => { for (let r = F.EV_LIGNES - 1; r >= 0; r--) { const b = r * F.EV_LARGEUR; if (v.evenements[b + F.EV_TYPE] === F.EVENEMENTS.refus) return [v.evenements[b + F.EV_A2], v.evenements[b + F.EV_A3]]; } return null; }); };
   assert.deepEqual(refus(relier(c.x, c.y, c.x, c.y)), [34, 1 + 16 * BRAS]);
   poser(M, org, rect(c.x - 18, c.y2 + 1, c.x - 18, c.y + 27).filter(([x, y]) => M.proprio[y * L + x] === 0)); poser(M, org, rect(c.x - 17, c.y + 27, c.x, c.y + 27).filter(([x, y]) => M.proprio[y * L + x] === 0));
-  const [code, n] = refus(relier(c.x, c.y2, c.x, c.y + 27)); assert.ok(code === 0 || code === 34 || (code === 33 && n > BORNE), `${code}, ${n}`);
+  // (forme d'avant, trop lâche et fausse : du deuxième bras au troisième, 12 cellules, la commande était acceptée) du premier au troisième
+  const v = INTENTION.jugerRelier(M, org, c.x, c.y, c.x, c.y + 27); assert.equal(v.cause, LOIN); assert.ok(v.n > BORNE, `${v.n}`);
+  assert.deepEqual(refus(relier(c.x, c.y, c.x, c.y + 27)), [33, v.n]);
 });
 
 test('158 d : l\'état d\'un Relier se garde — instantané, sauvegarde du jeu, journal rejoué et jumelle, chemin entamé, au bit près ; la matière est gardée', () => {
@@ -353,12 +355,15 @@ test('158 d : pendant un Relier seul, rien d\'autre que ses têtes n\'attire, à
 
 test('158 d et f : l\'aperçu (apercuRelier) refait la règle sur la trame seule — même refus, même cause, même longueur, même chemin que la commande, sur 300 paires au sort de parties jouées', async () => {
   const { apercuRelier } = await import('../src/interface/relier.js'), { jouerScripte } = await import('../tools/automates/scriptes.mjs'), lecteur = creerLecteur();
-  let hasard = 777; const tirer = n => { hasard = (hasard * 1103515245 + 12345) & 0x7fffffff; return hasard % n; }, compte = { ok: 0 };
+  let hasard = 777; const tirer = n => { hasard = (hasard * 48271) % 2147483647; return Math.floor(hasard / 2147483647 * n); }, compte = { ok: 0 };
   for (const [lieu, tic] of [['detour', 2400], ['contact', 1500], ['lampe', 2400]]) {
     let P = null; jouerScripte(lieu, { graine: 3, duree: tic, suivre(p) { P = p; } });
-    const M = mondeDe(P), org = M.organismes[1], tr = prendreTrame(P), vue = lecteur.lire(tr.buffer);
+    const M = mondeDe(P), org = M.organismes[1]; republierTrame(P); const tr = prendreTrame(P), vue = lecteur.lire(tr.buffer);   // (le Scripté a déjà pris la trame du dernier tic)
     for (let k = 0; k < 100; k++) {
-      const au = () => { const i = tirer(12) === 0 ? tirer(M.N) : org.liste[tirer(org.n)]; return [i % M.L, Math.floor(i / M.L)]; }, a = au(), b = au(), r = apercuRelier(vue, a, b);
+      const au = () => { const i = tirer(12) === 0 ? tirer(M.N) : org.liste[tirer(org.n)]; return [i % M.L, Math.floor(i / M.L)]; }, a = au();
+      // (deux cellules proches ne font pas deux bras : cinq fois sur six, la seconde est à 8 cellules au moins)
+      let b = au(); for (let q = tirer(6) === 0 ? 40 : 0; q < 40 && Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) < 8; q++) b = au();
+      const r = apercuRelier(vue, a, b);
       const v = INTENTION.jugerRelier(M, org, ...a, ...b);
       assert.deepEqual([r.refus?.code ?? 0, r.refus?.cause ?? 0, r.cellules, r.chemin], [v.cause === 0 ? 0 : v.cause === LOIN ? 33 : 34, v.cause, v.n, v.chemin], `${lieu} : ${a} et ${b}`);
       const nom = r.refus === null ? 'ok' : r.refus.cause; compte[nom] = (compte[nom] ?? 0) + 1;
