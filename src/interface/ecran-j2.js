@@ -17,12 +17,14 @@ import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGE
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
+import { creerBarre } from './barre.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
+import { insecable } from './textes/typographie.js';
 
 /** (Lot V1) L'écart entre le bas du panneau Objectif et la Menace, à l'échelle 1 (ECART_U1 de hud.js). */
 const ECART_MENACE = 8;
@@ -34,8 +36,6 @@ export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 
 /** Les lignes d'en-tête de carteFinLieuModele : le lieu, la durée, le pic de cellules. */
 const ENTETE_FIN = 3;
-/** Un texte dont aucune ligne ne commence par « ; », « : », « ! », « ? » ou « » » : leur espace devient insécable. */
-const insecable = t => t.replace(/ (?=[;:!?»])/g, '\u00a0');
 /**
  * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic ; lot L3, tâche
  * 4 : aSuivre) : `{ titre, lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
@@ -76,7 +76,8 @@ export function boutonCarnetModele({ rang, page = null, lue = false }) {
   return { montre, marque: marqueCarnet(montre, page, lue) };
 }
 const TEXTE_CARNET_MARQUE = `${CARNET_ACTE_II.bouton}\n${CARNET_ACTE_II.pageNeuve}`;
-const carnetMontre = rang => { const c = CAMPAGNE[rang]; return !!c && c.acte === 2 && !!c.page; };
+/** (Lot L2-5, 119 c) Le lieu de ce rang a-t-il sa page du carnet, et son bouton ? */
+export const carnetMontre = rang => { const c = CAMPAGNE[rang]; return !!c && c.acte === 2 && !!c.page; };
 const marqueCarnet = (montre, page, lue) => (montre && page !== null && !lue ? CARNET_ACTE_II.pageNeuve : null);
 /** Les couleurs de la toile du J2 (cellules du fantôme, menaces, souches). */
 const COULEURS = {
@@ -154,8 +155,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   pouls.setAttribute('data-role', 'pouls');
   const lame = bouton('place coin lame', 'lame', hud, texteBouton('lame'), () => controle.bouton('lame'));
   lame.setAttribute('data-role', 'lame'); lame.setAttribute('aria-label', texteBouton('lame'));
-  let armee = false, u1Coin = false;
-  const motLame = () => signeMot(lame, u1Coin, armee ? SIGNES_BOUTONS.lameArmee : SIGNES_BOUTONS.lame, texteBouton('lame'));
+  // (S1-2c1, décision 161 a) là où la barre d'ordres existe, elle reprend ce bouton (barre.js) et n'en laisse rien à redessiner ici
+  let armee = false, u1Coin = false, enBarre = false;
+  const motLame = () => enBarre || signeMot(lame, u1Coin, armee ? SIGNES_BOUTONS.lameArmee : SIGNES_BOUTONS.lame, texteBouton('lame'));
+  const barreOrdres = creerBarre({ document, parent: hud, controle, placer: (e, r) => placer(e, r), boutons: { lame } });
   // les décisions, dans la feuille du J1 (sa section Décision du J1 ne porte que [Lever] : elle est cachée au J2)
   const feuille = hud.querySelector('[data-role=feuille]'), decisionJ1 = hud.querySelector('[data-role=decision]');
   const decisions = creer('section', 'decision', 'decisions', feuille || hud);
@@ -243,8 +246,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
 
-  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false, rang = -1 } = {}) {
-    d = disposition(largeur, hauteur, { j2: true, u1, portraitU1 });
+  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false, rang = -1, barre = null } = {}) {
+    d = disposition(largeur, hauteur, { j2: true, u1, portraitU1, barre, carnetPage: carnetMontre(rang) });
     const P = d.places;
     if (P.menace) placer(menace, P.menace);
     const classeMenace = d.panneaux ? 'place menace u1' : 'place menace';
@@ -252,6 +255,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (P.pouls) placer(pouls, P.pouls);
     placerRefus(d, largeur);
     if (P.lame) placer(lame, P.lame);
+    enBarre = !!(P.cases && P.cases.lame); barreOrdres.disposer(d, barre);
     // (lot U1d, U1-14) sous u1, un signe et un mot ; sinon le mot seul, comme avant
     signeMot(pouls, d.u1, SIGNES_BOUTONS.pouls, texteBouton('pouls')); u1Coin = d.u1; motLame();
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
@@ -262,7 +266,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     placeCarnet.x = o.x + o.l - 112; placeCarnet.y = o.y + o.h + 28; placeCarnet.l = 112; placeCarnet.h = 48;
     // (S1-1d, S1-05) sous u1, l'Économie et l'Objectif grandissent avec leurs lignes et le couvraient : un bouton de coin
     // de plus, au-dessus de Pouls au paysage, entre Lame et Zoom au portrait
-    if (d.panneaux && P.lame && P.moins) {
+    if (P.carnetPage) { placeCarnet.x = P.carnetPage.x; placeCarnet.y = P.carnetPage.y; placeCarnet.l = P.carnetPage.l; placeCarnet.h = P.carnetPage.h; }   // (S1-2c1) au bout de la barre du portrait
+    else if (d.panneaux && (P.lame || P.barre) && P.moins) {
       const b = P.pouls.l;
       if (d.portrait) { placeCarnet.x = P.lame.x + b + 4; placeCarnet.l = Math.min(112, P.moins.x - placeCarnet.x - 4); placeCarnet.y = P.lame.y; placeCarnet.h = b; }
       else { placeCarnet.x = P.pouls.x; placeCarnet.l = b; placeCarnet.y = P.pouls.y - b; placeCarnet.h = b; }
@@ -507,9 +512,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // Pouls et Lame
     const B = m.boutons ?? BOUTONS_AUCUN;
-    montrer(pouls, B.pouls); montrer(lame, B.lame);
+    montrer(pouls, B.pouls); if (!enBarre) montrer(lame, B.lame);
     if (armee !== !!B.lameArmee) { armee = !!B.lameArmee; motLame(); }
-    attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false');
+    attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); 
+    if (!enBarre) { attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false'); }
+    barreOrdres.image(etat ?? {}, !!m.pioche);   // (S1-2c1) la barre et l'aide de l'ordre armé ; cachées sous la pioche
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
     ouvrir(cleDecisions);

@@ -1,0 +1,61 @@
+// PLASMODE v2 — les mots de la barre d'ordres (tâche S1-2c1 ; décision 161 b, c, j du cahier du J3). Trois sortes de textes : la ligne d'aide
+// (le geste attendu, puis le prix), la bulle de visée (ce que l'ordre ferait là où l'on vise) et la cause d'un jalon refusé. Même voix que
+// textes/ressenti.js (l'instinct, « tu »), mêmes mots que la barre. « Prendre » et « Explorer » ne se choisissent pas : la cible décide, la
+// bulle le dit. Données et fonctions pures ; aucun accès au navigateur.
+import { insecable as I } from './typographie.js';
+
+const JALONS_MAX = 4, PORTEE = 60;   // route.js : JALONS_MAX, PORTEE_JALON (un essai les compare)
+
+/** Le nom de la barre pour un lecteur d'écran, et les deux boutons de la Route. */
+export const NOM_BARRE = 'Ordres', ENVOYER = 'Envoyer', ANNULER = 'Annuler';
+
+/** Les prix, après le geste attendu. */
+export const PRIX_APPEL = '1 Appel';
+const prix = (texte, p = PRIX_APPEL) => I(`${texte} · ${p}`);
+
+/** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés. */
+export const AIDES = Object.freeze({
+  dabord: () => prix('D\'abord : touche une épingle · gratuit, ou une cible'),
+  tenir: () => prix('Tenir : touche ton corps ou un flocon tenu'),
+  route: jalons => (jalons === 0 ? prix('Route : touche le sol pour poser le jalon 1')
+    : jalons === 1 ? prix('Jalon 1 posé : touche le sol pour le jalon 2')
+      : jalons < JALONS_MAX ? prix(`Jalon ${jalons} posé : touche pour le jalon ${jalons + 1}, ou ${ENVOYER}`) : I(`Route complète : ${ENVOYER}`)),
+  lame: () => prix('Lame : trace un trait en travers d\'une veine', 'gratuit chez toi, 1 Appel chez une rivale'),
+});
+/**
+ * (161 b) La ligne au-dessus de la barre pour l'état du contrôle : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
+ * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
+ */
+export function aideOrdre(etat) {
+  const nom = etat.lame === true ? 'lame' : etat.arme ?? null;
+  if (nom === null || AIDES[nom] === undefined) return null;
+  return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
+}
+
+/** (161 j) La bulle de visée : ce que l'ordre ferait à la cible sous la souris, le doigt ou la croix. */
+export const BULLES = Object.freeze({
+  prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', feuille: 'Ouvrir sa feuille',
+  tenirBras: 'Tenir ce bras', tenirFlocon: 'Tenir ce flocon', tenirRien: 'Rien à tenir ici',
+  servir: 'Servir d\'abord', prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici',
+  envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
+});
+/** La bulle d'un jalon accepté : son rang et la longueur de son étape, murs contournés. */
+export const bulleJalon = (rang, longueur) => { const n = Math.max(1, Math.round(longueur)); return `Jalon ${rang} · ${n} cellule${n > 1 ? 's' : ''}`; };
+const CAUSES_COURTES = Object.freeze({ portee: 'trop loin', mur: 'un mur', maille: 'hors du lieu' });
+/** La bulle d'un jalon refusé : son rang et sa cause (CAUSES_JALON de route.js). */
+export const bulleJalonRefuse = (rang, cause) => I(`Jalon ${rang} : ${CAUSES_COURTES[cause] ?? 'refusé'}`);
+/** La ligne d'un jalon refusé : la cause, et quoi faire. */
+export function texteJalon(rang, cause) {
+  if (cause === 'portee') return I(`Jalon ${rang} trop loin : à ${PORTEE} cellules au plus ${rang > 1 ? `du jalon ${rang - 1}` : 'de ton corps'}. Vise plus près.`);
+  return I(cause === 'mur' ? `Jalon ${rang} dans un mur : vise le sol.` : `Jalon ${rang} hors du lieu : vise le sol.`);
+}
+/** (158 c) La première ligne de la feuille d'une Route posée : le jalon que ton corps gagne. */
+export const etapeRoute = (courant, nombre) => I(`Route : jalon ${courant} sur ${nombre}`);
+/** Tous les textes de ce module (essais du lexique et des insécables). */
+export function tousLesTextesDOrdre() {
+  const t = [NOM_BARRE, ENVOYER, ANNULER, ...Object.values(BULLES)];
+  for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : 0); n++) t.push(f(n));
+  for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
+  t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
+  return t;
+}

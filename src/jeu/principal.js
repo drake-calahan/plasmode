@@ -50,11 +50,12 @@ import { masqueMurs } from '../peau/murs.js';
 import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
+import { casesBarre, ordreEnCours } from '../interface/ordres.js';
 import { creerHud, modeleHud, creerEmergences, placeLigneLibre } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, rectanglesToile } from '../interface/lentilles.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
-import { creerEcranJ2 } from '../interface/ecran-j2.js';
+import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
@@ -300,7 +301,10 @@ async function demarrer() {
   // (I8) une caméra du J2 à la page du J2 : les paliers du portrait (§ 5.7)
   const camera = creerCamera({ largeur: W, hauteur: H, j2: J2 });
   const horloge = creerHorloge({ dt: 0.1, ticsMax: 2 });
+  // (S1-2c1, décision 161 a) les places de la barre d'ordres, gardées du chargement du lieu à sa fin ; [] à l'Éveil
+  const barre = casesBarre(notions);
   const controle = creerControle({
+    ...(barre.length > 0 ? { hauteurFeuille: () => d.hauteur - d.places.feuille.y } : null),   // (S1-2c1) la barre sous la feuille compte avec elle
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
@@ -375,8 +379,8 @@ async function demarrer() {
   function disposer() {
     const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
     // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
-    d = hud.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1 });
-    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, rang: rangJ2 });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
+    d = hud.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, barre, carnetPage: carnetMontre(rangJ2) });
+    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, rang: rangJ2, barre });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
     else if (ecranJ2) ecranJ2.placerRefus(d, w);   // (lot S1-1d) à l'Éveil, la réponse d'un geste raté a sa place aussi
     redimensionner(camera, w, h, d.marges);
     return { w, h };
@@ -587,7 +591,8 @@ async function demarrer() {
   let ligneVue = null;
   function ecran(forcer, ts) {
     // (S1-1d, § 3.5) la bulle montrée dit déjà ce conseil : la ligne se tait à l'écran, et reste au carnet
-    const dite = carnet.ligne(), bulleVue = rencontres ? rencontres.bulle() : null, ligne = redite(bulleVue, dite) ? null : dite;
+    // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
+    const etat = controle.etat(), vise = ordreEnCours(etat), dite = vise ? null : carnet.ligne(), bulleVue = rencontres && !vise ? rencontres.bulle() : null, ligne = redite(bulleVue, dite) ? null : dite;
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
@@ -600,7 +605,7 @@ async function demarrer() {
     cle.set(cleNeuve); ligneVue = ligne;
     // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
     // rien, arbitrage du 08/12, J1-21)
-    const etat = controle.etat(), actives = emergences.actives(vue, temps, ligne);
+    const actives = emergences.actives(vue, temps, ligne);
     vitesseEcran.choisie = choisie; vitesseEcran.effective = ecartAffiche(choisie, effective) ? effective : null;
     entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
     entreeLentilles.echelle = d.e;   // (lot U1a, U1-1) les étiquettes de la toile à l'échelle de l'écran
@@ -621,6 +626,7 @@ async function demarrer() {
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles, des croix et de la bulle ; sous une feuille ou une question, sa place
     entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, mImage !== null && bulleVue !== null ? mImage.bulle : null, ligne, placeLigneVue) : null;
     entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? d.places.carnet : null);   // l'étiquette de l'objectif la cède aussi
+    if (vise && d.places.aide) entreeLentilles.carnet = d.places.aide;
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = bulleVue;
@@ -655,7 +661,7 @@ async function demarrer() {
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false }, sortieHud = {};
-  const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'carnetPage'];
+  const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
@@ -710,7 +716,7 @@ async function demarrer() {
     // l'écran
     controle.image(now, rdt);
     carnet.avancer(temps);
-    if (rencontres) rencontres.avancer(temps, controle.etat().pause);
+    if (rencontres) { const e = controle.etat(); rencontres.avancer(temps, e.pause || ordreEnCours(e)); }   // (S1-2c1, 161 i) son temps attend la fin de l'ordre
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;

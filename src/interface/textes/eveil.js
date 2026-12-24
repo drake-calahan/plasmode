@@ -242,7 +242,7 @@ export function phraseDistance(d) {
 // (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
 // (« Morsure sur Azur ») ; elle se lisait « sol »
 const cibleEpingle = (cible, classe, nom = '') => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
-  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : 'sol');
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : cible === 'route' ? 'Route' : 'sol');
 
 /**
  * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
@@ -257,13 +257,13 @@ export const LIGNES_TENIR = Object.freeze({
 });
 /**
  * La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol' | 'morsure', classe, nom (la rivale mordue, pour une
- * Morsure), age (tics), leve }` → { vu, pourquoi, decision }.
+ * Morsure), age (tics), etape (une Route : « Route : jalon 2 sur 3 ») }` → { vu, pourquoi, decision }. (S1-2c1, 160 e) Sans `leve` : la feuille se ferme avec [Lever].
  */
-export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, leve = false, tenir = false } = {}) {
+export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, tenir = false, etape = null } = {}) {
   return {
-    vu: `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
-    pourquoi: leve ? ETIQUETTES.annonceVerrou : tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Son jeton est pris tant qu’elle tient.'] : 'Son jeton est pris tant qu’elle tient.',
-    decision: leve ? null : ETIQUETTES.lever,
+    vu: etape !== null ? `${etape} · âge ${duree(age)}` : `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
+    pourquoi: tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Son jeton est pris tant qu’elle tient.'] : 'Son jeton est pris tant qu’elle tient.',
+    decision: ETIQUETTES.lever,
   };
 }
 // (décision 155 c, défaut D2 du joueur neuf de S1-1) La faim du cœur : sa cause, puis ce qui la guérit (un cœur qui reste en

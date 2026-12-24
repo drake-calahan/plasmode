@@ -17,7 +17,7 @@ export const COEUR = { x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] };
 export const TOUT = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'route', 'deplacerCoeur']);
 export const PIOCHE_OUVERTE = [1, 4, 0, 1, 0, 1, 2, 0, 2, 0, 0, 3, 1, 0, -1, 0, 0, -1, -1, -1];
 /** Les points du lieu : une épingle posée sur le sol, le bout du bras, un flocon tenu, une tache, le sol nu. */
-export const EPINGLE = [60, 40], DEPART = [56, 52], FLOCON = [69, 52], TACHE = [72, 30], NU = [40, 30], CORPS_NU = [50, 54], VIDE_GLISSE = [30, 40];
+export const EPINGLE = [60, 40], DEPART = [56, 52], FLOCON = [69, 52], TACHE = [72, 30], NU = [40, 30], CORPS_NU = [60, 52], VIDE_GLISSE = [30, 40];
 /** Quatre jalons sur le sol, à moins de 60 cellules l'un de l'autre ; un point à plus de 60 cellules du premier ; un mur de la boîte. */
 export const JALONS = [[76, 40], [76, 24], [60, 14], [44, 16]], LOIN = [8, 70], MUR = [52, 1];
 

@@ -341,7 +341,8 @@ test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'ai
   // notions de l'acte I et la pioche, pour que chaque geste de AIDE_GESTES s'écrive ; forme d'avant :
   //     const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'] };)
   const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'],
-    notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'rendre', 'garde'], pioche: true };
+    // (S1-2c1 : la Route a sa ligne ; forme d'avant : la même liste sans 'route')
+    notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'rendre', 'garde', 'route'], pioche: true };
   const nommes = (racine, n) => chercher(racine, e => e.getAttribute && e.getAttribute('data-nom') === n);
   for (const sauvegarde of [false, true]) {
     ecran.titre(t, { sauvegarde });

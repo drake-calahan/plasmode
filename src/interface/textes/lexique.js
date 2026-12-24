@@ -28,6 +28,7 @@
 // un état d'un site), « Choisir » et « Refaire » (Commandes et boutons), et les trois greffes du J3, « Arborescence »,
 // « Trésor gonflé » et « Symbiose » (Allèles ; « Symbiose » est aussi une fin de campagne). Lenteur, Essaimage, Paroi
 // commune et Canalisation n'entrent qu'avec leurs cartes (J4, J5).
+// Décision 161 (j) du J3 (tâche S1-2c1) : entrent « Envoyer » et « Annuler », les deux boutons de la Route (Commandes et boutons).
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -47,7 +48,7 @@ export const LEXIQUE = gele({
     'Rétracter', 'Vouer', 'Fermer', 'Ouvrir', 'Enkyster', 'Déplacer le cœur', 'Traiter', 'Troc', 'Accepter', 'Semer',
     'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle', 'Exprimer', 'Ambition',
     'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer', 'Continuer', 'Rejouer', 'Choisir',
-    'Refaire', 'Tenir'],
+    'Refaire', 'Tenir', 'Envoyer', 'Annuler'],
   'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],

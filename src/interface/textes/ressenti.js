@@ -5,6 +5,8 @@ import { RAISONS, COMMANDES } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { nomSouche, CRAN_EN_COURS } from './acte1.js';
+import { texteJalon, ENVOYER } from './ordres.js';
+import { insecable as I } from './typographie.js';
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -42,9 +44,22 @@ export const MESSAGES_GESTE = gele({
   cibleMorsure: 'Morsure annulée : la cible n\'est plus là. Choisis-en une autre.',
   // le mot « Azur » touché avant qu'elle soit vue
   azurCachee: 'Azur est par là, pas encore vue : pousse vers elle pour la voir.',
+  // (décision 161 g) la question se referme seule : un jeton s'est libéré avant la réponse
+  ordreServi: I('Un Appel s\'est libéré : le tien est parti.'),
+  morsureServie: I('Un Appel s\'est libéré : confirme ta Morsure.'),
+  // (décision 161 b, c) un ordre armé dont la cible ne convient pas reste armé, et dit quoi viser ; la Route rangée le dit
+  tenirCible: I('Tenir vise ton corps ou un flocon que tu tiens : touche l\'un d\'eux.'),
+  dejaTenu: I('Déjà tenu : vise un autre bras ou un autre flocon.'),
+  dabordCible: I('D\'abord vise une épingle ou une cible : touche l\'une d\'elles.'),
+  routeRangee: I('Route annulée : rien n\'est parti.'),
+  routeCourte: I('Une Route a 2 jalons au moins : touche le sol pour le jalon 2.'),
+  routeComplete: I(`Route complète, 4 jalons au plus : touche ${ENVOYER}.`),
+  routeGardee: I(`Aucune épingle remplacée : ta Route attend, touche ${ENVOYER}.`),
+  // (décision 161 e) Entrée sans rien de visé
+  croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
-/** Le texte d'un message `{ cle }` du contrôle ; null sans message. */
-export const texteGeste = message => (message ? MESSAGES_GESTE[message.cle] ?? null : null);
+/** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }`) ; null sans message. */
+export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
 
@@ -61,7 +76,9 @@ const REMEDES = {
     [R.horsDePortee]: 'Trop loin : pose d\'abord un Appel plus près.',
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
   },
-  [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA },
+  // (158 c, 161) les refus d'un Appel qui porte un ordre, si la trame a changé depuis l'aperçu : Tenir (34) et la Route (33)
+  [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA,
+    [R.ordreInvalide]: MESSAGES_GESTE.tenirCible, [R.jalonHorsDePortee]: I('Route refusée : un jalon est à plus de 60 cellules du précédent, ou dans un mur. Repose-la.') },
   [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.' },
   [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA, [R.ordreInvalide]: 'Ton corps n\'est pas encore à cette épingle : attends qu\'il y arrive.' },
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },

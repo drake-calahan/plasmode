@@ -15,6 +15,8 @@
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
+import { STYLE_BARRE } from './barre.js';
+import { etapeRoute } from './textes/ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, resteMenace, mercis, structuresAutres, epinglesRivales, piocheDe,
@@ -60,7 +62,7 @@ import { voiesRivale, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
-import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
+import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
 import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe } from './offre.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
@@ -339,6 +341,46 @@ export function placeSous(rects, x, y) {
   return -1;
 }
 
+// (S1-2c1, décision 161 a, i) La barre d'ordres, au ras du bas : ses cases gardent leur place du début à la fin du lieu, une place réservée
+// comprise. Paysage : entre les boutons de coin, centrée sur le disque (ramenée entre eux à 823 × 707), à leur hauteur (56 px, 72 à
+// e = 1,35) ; [Lame] quitte la colonne de droite pour elle ; le disque, la feuille, les puces et la ligne du carnet montent d'autant.
+// Portrait : toute la largeur, sur un rang jusqu'à six places, deux au-delà (sept cases d'un rang auraient 47 px, sous les 54 de la
+// décision) ; les boutons tiennent sur un seul rang sous le disque, la feuille va d'eux à la barre.
+const CASE_BASE = 80, CASE_PORTRAIT = 96, CASE_MIN = 54, ECART_CASE = 6;
+function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, u1, j2, carnetPage }) {
+  const cases = {}, m = barre.length + (portrait && carnetPage ? 1 : 0), parRang = portrait ? Math.max(1, Math.floor((L + ECART_CASE) / (CASE_MIN + ECART_CASE))) : m;
+  const rangs = Math.ceil(m / parRang), n = Math.ceil(m / rangs), x0 = portrait ? 0 : BOUTON + ECART, x1 = portrait ? L : L - 2 * BOUTON - ECART;
+  const l = Math.min(portrait ? CASE_PORTRAIT : aEchelle(CASE_BASE, e), Math.floor((x1 - x0 - (n - 1) * ECART_CASE) / n)), total = n * l + (n - 1) * ECART_CASE, h = rangs * BOUTON + (rangs - 1) * ECART_CASE;
+  const x = Math.min(x1 - total, Math.max(x0, Math.round(L / 2 - total / 2))), y = H - h;
+  const place = k => rect(x + (k % n) * (l + ECART_CASE), y + Math.floor(k / n) * (BOUTON + ECART_CASE), l, BOUTON);
+  barre.forEach((c, k) => { cases[c.nom] = place(k); });
+  places.barre = rect(x, y, total, h); places.cases = cases;
+  if (portrait && carnetPage) places.carnetPage = place(m - 1);
+  delete places.lame;
+  if (cases.lame) places.lame = cases.lame;
+  const c = places.carnet;
+  if (!portrait) {
+    const bas = BOUTON + ECART, f = places.feuille;
+    disque = { cx: L / 2, cy: (H - bas) / 2, rayon: (H - bas) / 2 };
+    places.feuille = rect(x0, H - bas - f.h, x1 - x0, f.h);
+    places.puces = rect(x0, places.feuille.y - PUCE_TOUCHER - ECART, x1 - x0, PUCE_TOUCHER);
+    const lc = Math.min(c.l, x1 - x0);
+    places.carnet = rect(Math.min(x1 - lc, Math.max(x0, Math.round(L / 2 - lc / 2))), H - bas - c.h, lc, c.h);
+    places.aide = places.carnet;
+    if (u1) places.legende = legendeU1(places, L, H, BOUTON, e);
+    return { disque, marges: { ...marges, bas } };
+  }
+  const bas = disque.cy + disque.rayon, b = Math.min(BOUTON, Math.floor(L / 6)), rang = k => rect(k < 0 ? L + k * b : k * b, bas, b, b);
+  places.lentille = rang(0); places.moins = rang(-4); places.plus = rang(-3); places.pause = rang(-2); places.vitesse = rang(-1);
+  places.temps = rect(L - 2 * b, bas, 2 * b, b);
+  if (j2) places.pouls = rang(1);
+  places.feuille = rect(0, bas + b, L, Math.max(0, y - ECART_CASE - bas - b));
+  places.puces = rect(0, bas - PUCE_TOUCHER - ECART, L, PUCE_TOUCHER);
+  places.carnet = rect(c.x, y - ECART - c.h, c.l, c.h);
+  places.aide = places.carnet;
+  return { disque, marges };
+}
+
 /**
  * La place de chaque chose pour un écran de `largeur × hauteur` px CSS (§ 5.1) : `{ largeur, hauteur, portrait, disque:
  * { cx, cy, rayon }, marges, places }`. `marges` : celles que la caméra laisse à l'interface (redimensionner), pour que la
@@ -347,8 +389,11 @@ export function placeSous(rects, x, y) {
  * de la feuille), carnet (la ligne au bas du disque), chacune `{ x, y, l, h }`.
  * Paysage : le disque occupe toute la hauteur, le bandeau tient sur deux étages de 40 px de chaque côté du disque, les
  * boutons aux coins du bas. Portrait : le bandeau passe au-dessus du disque, les boutons au-dessous, la feuille en bas.
+ * (S1-2c1, décision 161 i) `barre` : les places de la barre d'ordres du lieu (casesBarre d'ordres.js), ouvertes ou réservées ; `places` a
+ * alors `barre`, `cases` ({ nom: rect }) et `aide` (la ligne d'aide, à la place de celle du carnet) ; `carnetPage` : au portrait, le bouton
+ * [Carnet] de l'acte II prend une place au bout de la barre. Sans `barre`, rien ne change.
  */
-export function disposition(largeur, hauteur, { j2 = false, u1 = false, portraitU1 = false } = {}) {
+export function disposition(largeur, hauteur, { j2 = false, u1 = false, portraitU1 = false, barre = null, carnetPage = false } = {}) {
   const L = Number.isFinite(largeur) && largeur > 0 ? largeur : 0, H = Number.isFinite(hauteur) && hauteur > 0 ? hauteur : 0;
   const portrait = H > L;
   // (lot U1a, U1-1 ; décision 125 e) l'échelle de l'écran : 1 à 823 × 707 et en portrait, 1,35 à 1400 × 966 ; chaque taille
@@ -411,6 +456,7 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
     }
     marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
   }
+  if (barre !== null && barre.length > 0) ({ disque, marges } = barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, u1, j2, carnetPage }));
   // panneaux : les panneaux Objectif et Menace d'U1 (le paysage sous u1 ; le portrait avec portraitU1)
   return { largeur: L, hauteur: H, portrait, u1: u1 && !portrait, panneaux: u1 && (!portrait || portraitU1), e, tailles, disque, marges, places };
 }
@@ -1083,9 +1129,12 @@ function soucheMorsure(vue, r) {
 }
 // La cible d'une épingle de la ligne r du champ 9, posée en (x, y) : 'flocon' (classe du gisement visé), 'tache' (sa
 // classe), 'morsure' (la souche mordue, et son nom) ou 'sol'.
+const jalonCourant = (vue, r) => vue.ordres?.[r * OR_LARGEUR + OR_JALON] ?? 1;
 function cibleEpingle(vue, x, y, r) {
   const souche = soucheMorsure(vue, r);
   if (souche > 0) return { cible: 'morsure', classe: souche, nom: nomSouche(souche) };
+  // (S1-2c1 ; 158 c) une Route : le jalon que le corps gagne, et leur nombre
+  if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.route) return { cible: 'route', classe: 0, etape: etapeRoute(jalonCourant(vue, r), vue.ordres?.[r * OR_LARGEUR + OR_NB_JALONS] ?? 0) };
   // (sprint S1, lot S1-1b) une épingle Tenir : le flocon qu'elle attire, sinon le corps qu'elle garde
   const tenir = vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir;
   if (tenir && !tenirAttire(vue, x, y)) return { cible: 'corps', classe: 0, tenir };
@@ -1252,9 +1301,9 @@ export function feuilleDe(vue, feuille, options = null) {
   switch (feuille.genre) {
     case 'epingle': {
       const r = ligneEpingle(vue, feuille.numero);
-      if (r < 0) return feuille.leve ? { genre: 'epingle', vu: [], pourquoi: [ETIQUETTES.annonceVerrou], decision: null } : null;
+      if (r < 0) return null;
       const E = vue.epingles, b = r * EP_LARGEUR;
-      return forme(feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), age: vue.tic - E[b + EP_T0], leve: !!feuille.leve }));
+      return forme(feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), age: vue.tic - E[b + EP_T0] }));
     }
     case 'coeur': {
       const C = vue.coeurs, b = (feuille.rang | 0) * CO_LARGEUR;
@@ -1427,18 +1476,18 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     case 'epingle': {
       const base = feuilleDe(vue, feuille);
       if (!base) return null;
-      const decisions = feuille.leve ? [] : [decision('lever')];
+      const decisions = [decision('lever')];
       // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer], la notion appel ouverte ; la feuille qui attend la cible le dit
-      if (!feuille.leve && ouverte('appel')) decisions.push(decision('remplacerEpingle'));
+      if (ouverte('appel')) decisions.push(decision('remplacerEpingle'));
       // (sprint S1, lot S1-1b, § 3.2) [Tenir], sauf sur une Morsure ou une épingle Tenir ; une épingle Tenir du corps n'attire
       // rien : la Poussée n'y mène pas (poussee.js la refuse)
       const l = ligneEpingle(vue, feuille.numero) * EP_LARGEUR, type = l >= 0 ? vue.epingles[l + EP_TYPE] : 0;
       // (lot S1-1d, § 3.2) [D'abord], posé deux fois il s'ôte : la même commande au clavier (F) et à deux touchers
       // (décision 155 d) forme d'avant : [D'abord] sur toute épingle, [Tenir] sauf sur une Morsure ou une épingle Tenir, [Poussée]
       // sauf sur une épingle Tenir du corps, Morsure comprise (D3)
-      if (!feuille.leve && ouverte('priorite')) offrir(decisions, 'dabord', COMMANDES.prioriser, refusDabord(vue, feuille.numero));
-      if (!feuille.leve && ouverte('tenir')) offrir(decisions, 'tenir', COMMANDES.remplacer, refusTenir(vue, feuille.numero));
-      if (!feuille.leve && ouverte('poussee')) offrir(decisions, 'poussee', COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee));
+      if (ouverte('priorite')) offrir(decisions, 'dabord', COMMANDES.prioriser, refusDabord(vue, feuille.numero));
+      if (ouverte('tenir')) offrir(decisions, 'tenir', COMMANDES.remplacer, refusTenir(vue, feuille.numero));
+      if (ouverte('poussee')) offrir(decisions, 'poussee', COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee));
       if (feuille.cible === 'attente') base.pourquoi = [LIGNE_REMPLACER, ...base.pourquoi];
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       const sans = sansService(vue, feuille.numero);
@@ -2048,6 +2097,7 @@ function levee(attendus, x, y) {
 function cibleCode(vue, x, y, r) {
   const souche = soucheMorsure(vue, r);
   if (souche > 0) return 24 + (souche & 7);
+  if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.route) return 48 + (jalonCourant(vue, r) & 7);   // (S1-2c1) une Route, et son jalon
   // (sprint S1, lot S1-1b) une épingle Tenir : 32 sur le corps, 40 et la classe sur un flocon
   const tenir = vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir;
   if (tenir && !tenirAttire(vue, x, y)) return 32;
@@ -2056,10 +2106,10 @@ function cibleCode(vue, x, y, r) {
   const t = tacheDe(vue, i);
   return t >= 0 ? 16 + vue.taches[t * TA_LARGEUR + TA_CLASSE] : 0;
 }
-const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon'];   // (4 et 5 : une épingle Tenir, S1-1b)
+const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon', 'route'];   // (4 et 5 : une épingle Tenir, S1-1b)
 // (le début de chaque choix, gardé par son rang et sa cible ; l'âge, écrit d'avance jusqu'à 20 minutes : un âge qui change
 // ne coûte que l'assemblage des deux morceaux)
-const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 >= 4)));
+const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 === 4 || code >> 3 === 5)));
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
@@ -2357,7 +2407,7 @@ function travailHud(m) {
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
       // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
-      feuille: { vue: null, tic: -1, f: null, genre: '', numero: 0, rang: 0, t: 0, leve: false, valeur: null, sig: new Float64Array(32), n: 0, tampon: new Float64Array(32),
+      feuille: { vue: null, tic: -1, f: null, genre: '', numero: 0, rang: 0, t: 0, valeur: null, sig: new Float64Array(32), n: 0, tampon: new Float64Array(32),
         coeur: { genre: 'coeur', vu: [''], pourquoi: [''], decision: null } },
       question: { vue: null, tic: -1, q: null, valeur: null, travail: travailQuestion() },
       puces: { vue: null, tic: -1, f: null, liste: null, n: -1, valeur: null, sig: new Float64Array(2 * PUCES), ns: 0, tampon: new Float64Array(2 * PUCES) },
@@ -2382,7 +2432,7 @@ export function rouvrirLegende(m) { if (m) travailHud(m).legende.rouvrir = true;
 // arbitrage 2 du 08/12 à 3 h 30).
 function feuilleGardee(c, vue, f) {
   if (!f) return null;
-  const memeCible = c.f === f && c.genre === f.genre && c.numero === f.numero && c.rang === f.rang && c.t === f.t && c.leve === f.leve;
+  const memeCible = c.f === f && c.genre === f.genre && c.numero === f.numero && c.rang === f.rang && c.t === f.t;
   if (memeCible && c.vue === vue && c.tic === vue.tic) return c.valeur;
   const sig = c.tampon, n = signatureFeuille(vue, f, sig);
   c.vue = vue; c.tic = vue.tic;
@@ -2391,7 +2441,7 @@ function feuilleGardee(c, vue, f) {
     for (let k = 0; k < n && pareil; k++) pareil = sig[k] === c.sig[k];
     if (pareil) return c.valeur;
   }
-  c.f = f; c.genre = f.genre; c.numero = f.numero; c.rang = f.rang; c.t = f.t; c.leve = f.leve;
+  c.f = f; c.genre = f.genre; c.numero = f.numero; c.rang = f.rang; c.t = f.t;
   c.tampon = c.sig; c.sig = sig; c.n = n;
   // la feuille du cœur (celle qu'on garde ouverte en jouant) : ses deux lignes gardées par leurs valeurs, dans un objet repris
   if (f.genre === 'coeur' && sig[0] === 1) {
@@ -2504,7 +2554,7 @@ export function zoneFantome(d, o) {
 // sinon celle qui en couvre le moins. Une bulle déjà posée garde sa place tant que celle-ci reste libre (elle ne saute pas
 // quand le corps pousse). Le trait part du bord de la bulle le plus proche et finit
 // sur le point. Ancrée à une place (le Délié) : sous l'Économie, bord droit aligné, sans trait, ou au plus près de là si un panneau y est.
-const PLACES_BULLE = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'carnetPage']);
+const PLACES_BULLE = Object.freeze(['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage']);
 const COTES_BULLE = Object.freeze([[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0]]);
 const ECARTS_BULLE = Object.freeze([28, 70, 112]), PAS_BULLE = 12;
 // (corrections d'u1d, M1 de contre-u1d.md) les écarts essayés ensuite, seulement si chaque place des trois premiers
@@ -2786,6 +2836,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (sans bulle, une place déjà évitée, l'Addition : une place vide de plus dans la liste, d'une autre forme, faisait
   // allouer chaque redessin, vu à tests/ecran-allocations.test.mjs)
   F[9] = m.bulle !== null ? m.bulle : P.addition;
+  F[10] = P.barre ?? P.addition;   // (S1-2c1) ni la barre d'ordres
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
@@ -3059,7 +3110,7 @@ export const STYLE = `
 .hud .planche figure { margin: 0; width: 160px; }
 .hud .planche img, .hud .planche canvas, .hud .planche .vide { display: block; width: 160px; height: 160px; object-fit: cover; border-radius: 8px; background: #1a1712; }
 .hud .planche figcaption { font-size: var(--t, 14px); margin-top: 4px; }
-`;
+${STYLE_BARRE}`;
 
 /**
  * Crée l'écran au-dessus de la toile, dans `racine` (l'élément qui contient la toile, en position relative). `controle` :
@@ -3290,8 +3341,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     g[nom] = v;
     if (typeof hud.style.setProperty === 'function') hud.style.setProperty(nom, v); else hud.style[nom] = v;
   };
-  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false } = {}) {
-    d = disposition(largeur, hauteur, { u1, portraitU1 });
+  // (S1-2c1) `barre` : les places de la barre d'ordres (casesBarre d'ordres.js), que barre.js remplit ; ici, ce qui se range autour d'elle
+  function disposer(largeur, hauteur, { u1 = false, portraitU1 = false, barre = null, carnetPage = false } = {}) {
+    d = disposition(largeur, hauteur, { u1, portraitU1, j2: barre !== null && barre.length > 0, barre, carnetPage });
     // (lot U1a, U1-2) la classe u1 de l'objectif : le panneau, ou les deux lignes d'avant ; (lot I5-carmin-b) le panneau
     // aussi en portrait (d.panneaux)
     const c = objectif.className.replace(/ u1\b/g, ''), cu = d.panneaux ? `${c} u1` : c;

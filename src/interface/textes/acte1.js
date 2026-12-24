@@ -101,11 +101,15 @@ export const AIDE_GESTES = gele({
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
   feuille: 'Appui long sur une de tes structures : sa feuille, même sur un flocon. Hors des flocons, un toucher l\'ouvre aussi.',
   morsure: 'Le même glisser, relâché sur une rivale : une Morsure.',
+  // (tâche S1-2c1, décision 161 a, c, e) la barre d'ordres, la Route, la croix du clavier
+  barre: 'La barre du bas porte tes ordres : touche une case, ou tape sa lettre, puis touche ta cible. L\'ordre vaut une fois. Retoucher la case le range.',
+  route: 'La Route : touche deux à quatre jalons, puis Envoyer. Maj tenue à la souris, chaque clic pose un jalon ; la relâcher envoie la Route.',
   lame: `La Lame armée, traverse une veine et relâche : une coupe, puis [${bouton('confirmer')}]. À la souris : glisser au bouton droit.`,
   pouls: 'Le bouton Pouls ouvre les crans ; chacun montre son effet chiffré avant le choix.',
   // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
   pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
   lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V change de lentille. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
+  croix: 'C pose une croix sur ton cœur, les flèches la mènent. Entrée donne l\'ordre, comme un toucher. Échap range la croix.',
 });
 
 // ---------------------------------------------------------------- le bandeau (§ 5.1)

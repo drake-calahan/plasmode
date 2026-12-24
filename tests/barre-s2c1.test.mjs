@@ -43,7 +43,8 @@ test('161 (i) : aux trois tailles, dans chaque lieu, la barre est au bas, ses ca
 });
 
 test('161 (i) : les autres places se rangent autour d\'elle — boutons, feuille, puces, ligne du carnet, aide et [Carnet] dans la fenêtre, sans se couper', () => {
-  for (const [l, h] of TAILLES) for (const nom of LIEUX) for (const portraitU1 of [false, true]) {
+  // (les panneaux d'U1 au portrait n'existent qu'à l'acte II : portraitU1 de reglesPage, page.js)
+  for (const [l, h] of TAILLES) for (const nom of LIEUX) for (const portraitU1 of nom === 'dedale' || nom === 'carmin' ? [false, true] : [false]) {
     const P = plan(l, h, lieu(nom), { portraitU1 }).places, cas = `${l} × ${h}, ${nom}`;
     const boutons = ['lentille', 'pouls', 'pause', 'vitesse', 'plus', 'moins'];
     for (const b of [...boutons, 'feuille', 'puces', 'carnet', 'aide']) assert.ok(P[b].x >= 0 && P[b].y >= 0 && P[b].x + P[b].l <= l && P[b].y + P[b].h <= h, `${cas} : ${b} dans la fenêtre`);
@@ -162,8 +163,8 @@ test('161, accessibilité : contraste ≥ 4,5:1 des mots et ≥ 3:1 des bords ; 
 });
 
 test('§ 6.5 : l\'aide des gestes dit la barre et la croix du clavier', () => {
-  const lignes = AIDE_GESTES.flatMap(x => (typeof x === 'string' ? [x] : Object.values(x))).flat().join('\n');
-  assert.match(lignes, /barre/); assert.match(lignes, /Maj/); assert.match(lignes, /croix/);
+  const lignes = Object.values(AIDE_GESTES).join('\n');
+  assert.match(lignes, /barre/); assert.match(lignes, /Maj tenue/); assert.match(lignes, /croix/);
 });
 
 // ---------------------------------------------------------------- la toile
@@ -172,7 +173,7 @@ const ecranDe = (b, o = {}) => scene(b.vue, b.etat(), b.camera, { u1: true, ...o
 test('161 (c) : la toile montre le chemin entier de l\'esquisse, ses jalons numérotés, le jalon refusé à sa place avec sa cause', () => {
   const b = banc(); b.ordre('route'); b.clic(JALONS[0]).clic(JALONS[1]).clic([8, 70]);
   const S = ecranDe(b); assert.deepEqual(S.jalons.map(j => [j.rang, j.genre]), [[1, 'pose'], [2, 'pose'], [3, 'refuse']]);
-  const q = b.ecran([8, 70]); assert.ok(Math.hypot(S.jalons[2].x - q.x, S.jalons[2].y - q.y) < 2); assert.match(S.jalons[2].texte.replaceAll(' ', ' '), /^Jalon 3 : trop loin$/);
+  const q = b.ecran([8, 70]); assert.ok(Math.hypot(S.jalons[2].x - q.x, S.jalons[2].y - q.y) < 2); assert.match(S.jalons[2].texte.replaceAll('\u00a0', ' '), /^Jalon 3 : trop loin$/);
   assert.ok(S.chemins.length === 1 && S.chemins[0].n > 15, 'le chemin d\'un trait'); assert.equal(S.chemins[0].genre, 'esquisse');
   b.survol(JALONS[2]); assert.ok(ecranDe(b).chemins[0].n > S.chemins[0].n, 'jusqu\'au point visé');
 });
@@ -187,7 +188,7 @@ test('158 (c) et 161 : une Route posée garde son chemin et ses jalons sur la to
 test('161 (b) et (e) : la toile montre le disque de Tenir, la croix et la bulle de visée ; rien au repos', () => {
   const b = banc(); let S = ecranDe(b); assert.deepEqual([S.jalons.length, S.chemins.length, S.disque, S.croix, S.bulle], [0, 0, null, null, null]);
   b.ordre('tenir'); b.survol(CORPS_NU); S = ecranDe(b); const q = b.ecran(CORPS_NU);
-  assert.ok(Math.hypot(S.disque.x - q.x, S.disque.y - q.y) < 2); assert.ok(Math.abs(S.disque.r - 6 * b.camera.echelle) < 1); assert.match(S.bulle.texte, /^Tenir ce bras$/);
+  assert.ok(Math.hypot(S.disque.x - q.x, S.disque.y - q.y) < 2); assert.ok(Math.abs(S.disque.r - 6.5 * b.camera.echelle) < 0.01, 'le disque de l\'épingle posée (S1-1b : le rayon 6 et une demi-cellule), pas un autre'); assert.match(S.bulle.texte, /^Tenir ce bras$/);
   b.survol(NU); S = ecranDe(b); assert.equal(S.disque, null); assert.equal(S.bulle.refus, true);
   b.touche('KeyC'); S = ecranDe(b); assert.ok(S.croix !== null);
 });

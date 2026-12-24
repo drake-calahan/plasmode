@@ -11,15 +11,15 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const CT = 'src/interface/controle.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js';
+const CT = 'src/interface/controle.js', OR = 'src/interface/ordres.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js';
 const ordres = ['tests/ordres-155.test.mjs'], lame = ['tests/ordres-155.test.mjs', 'tests/textes-157.test.mjs'], feuille = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'], attente = ['tests/ecran-s1f.test.mjs'], bande = ['tests/ecran-j2.test.mjs'];
 const victoire = ['tests/fin-contact-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['J1', 'une Poussée en route ne prend aucun jeton au compte de l\'écran (forme d\'avant)', CT, " || c.type === 'pousser' || (c.type", " || (c.type", ordres],
-  ['J2', 'une Morsure en route non plus', CT, "c.type === 'appeler' || c.type === 'mordre' ||", "c.type === 'appeler' ||", ordres],
-  ['J3', 'une coupe chez Azur en route non plus', CT, " || (c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR);", ';', ordres],
-  ['J4', 'une coupe de son corps en prend un', CT, "(c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR)", "c.type === 'couper'", ordres],
+  ['J1', 'une Poussée en route ne prend aucun jeton au compte de l\'écran (forme d\'avant)', OR, " || c.type === 'pousser' || (c.type", " || (c.type", ordres],
+  ['J2', 'une Morsure en route non plus', OR, "c.type === 'appeler' || c.type === 'mordre' ||", "c.type === 'appeler' ||", ordres],
+  ['J3', 'une coupe chez Azur en route non plus', OR, " || (c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR);", ';', ordres],
+  ['J4', 'une coupe de son corps en prend un', OR, "(c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR)", "c.type === 'couper'", ordres],
   ['J5', 'le jeton d\'une Poussée ne revient pas : l\'Appel ouvre la question', CT, "if (c.type === 'pousser') rendus++;", '', ordres],
   ['J6', 'celui d\'une Morsure ou d\'une coupe revient aussi', CT, "if (c.type === 'pousser') rendus++;", "if (c.type !== 'appeler') rendus++;", ordres],
   ['J7', 'la trame suivante ne remet pas le compte à elle', CT, 'ticVu = v.tic; enVol = 0; rendus = 0;', 'ticVu = v.tic;', ordres],

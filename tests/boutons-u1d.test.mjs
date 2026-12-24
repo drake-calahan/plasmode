@@ -74,12 +74,15 @@ test('U1-14 : sous u1, chaque bouton de coin porte un signe (18 px) puis un mot 
 
 test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — Éveil n\'a ni Morsure ni Lame', () => {
   const cles = (l, o) => aideGestes(ouvertes(l), o).map(([c]) => c);
+  // (refondu à la tâche S1-2c1, décision 161 a, c, e : la barre d'ordres, la Route et la croix du clavier ont leur ligne ; formes d'avant, dans
+  // l'ordre : ['appel', 'appelFlocon', 'feuille', 'lire'] ; ['appel', 'appelFlocon', 'feuille', 'pouls', 'lire'] ; ['appel', 'appelFlocon',
+  // 'feuille', 'morsure', 'lame', 'pouls', 'lire'])
   // Éveil : l'Appel (et l'Appel sur un flocon), la feuille, la lecture ; ni Morsure, ni Lame, ni Pouls, ni pioche
-  assert.deepEqual(cles(LIEUX.eveil, { pioche: LIEUX.eveil.pioche }), ['appel', 'appelFlocon', 'feuille', 'lire']);
+  assert.deepEqual(cles(LIEUX.eveil, { pioche: LIEUX.eveil.pioche }), ['appel', 'appelFlocon', 'feuille', 'lire', 'croix']);
   // Le détour : le Pouls (cran) s'ajoute ; ni Morsure ni Lame
-  assert.deepEqual(cles(LIEUX.detour, { pioche: LIEUX.detour.pioche }), ['appel', 'appelFlocon', 'feuille', 'pouls', 'lire']);
+  assert.deepEqual(cles(LIEUX.detour, { pioche: LIEUX.detour.pioche }), ['appel', 'appelFlocon', 'feuille', 'barre', 'route', 'pouls', 'lire', 'croix']);
   // Premier contact : la Morsure et la Lame (coupe) s'ajoutent ; pas de pioche
-  assert.deepEqual(cles(LIEUX.contact, { pioche: LIEUX.contact.pioche }), ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'lire']);
+  assert.deepEqual(cles(LIEUX.contact, { pioche: LIEUX.contact.pioche }), ['appel', 'appelFlocon', 'feuille', 'morsure', 'barre', 'route', 'lame', 'pouls', 'lire', 'croix']);
   // La lampe : la pioche (lampe.json : "pioche": true)
   assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), Object.keys(AIDE_GESTES));
   // le dédale : tout l'acte I, puis les gestes de l'acte II ouverts
@@ -103,7 +106,7 @@ test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — É
   const aide = role(document.body, 'aide-gestes');
   assert.ok(aide && visible(aide), 'l\'aide montrée');
   const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste').map(e => e.textContent);
-  assert.equal(lignes.length, 4, lignes.join(' | '));
+  assert.equal(lignes.length, 5, lignes.join(' | '));   // (S1-2c1) la croix du clavier en plus ; forme d'avant : 4
   assert.ok(!lignes.some(l => /Morsure|Lame|pioche|carte/.test(l)), `ni Morsure, ni Lame, ni pioche : ${lignes.join(' | ')}`);
 });
 

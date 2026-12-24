@@ -19,6 +19,7 @@ import { tresorMinPoussee } from '../src/logique/poussee.js';
 import { creerPartie, avancerPartie, soumettreJoueur, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import * as T from '../src/interface/textes/ressenti.js';
+import { aideOrdre } from '../src/interface/textes/ordres.js';
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
 const AZUR = [...segment(72, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
@@ -151,7 +152,11 @@ test('S1 § 3.2 : Tab passe à l\'épingle suivante, Maj et Tab à la précéden
     s.touche('KeyF'); s.touche('Delete');
     assert.deepEqual(s.soumis, [{ type: 'prioriser', epingle: 3 }, { type: 'rappeler', epingle: 3 }]);
     // sans épingle visée, F et Suppr le disent
-    const n = banc({ notions }); n.touche('KeyF'); assert.deepEqual(n.soumis, []); assert.match(n.ligne() ?? '', /épingle/);
+    // (S1-2c1, décision 161 e ; forme d'avant : au J2 aussi, F disait « Aucune épingle choisie ») là où la barre d'ordres existe, F sans
+    // épingle visée arme [D'abord], dont la ligne d'aide dit de toucher une épingle ; à l'Éveil, sans barre, F le dit comme avant
+    const n = banc({ notions }); n.touche('KeyF'); assert.deepEqual(n.soumis, []);
+    if (notions === null) assert.match(n.ligne() ?? '', /épingle/); else { assert.equal(n.etat().arme, 'dabord'); assert.match(aideOrdre(n.etat()).texte, /touche une épingle/); }
+    n.touche('Escape'); n.touche('Delete'); assert.deepEqual(n.soumis, []); assert.match(n.ligne() ?? '', /épingle/);
   }
 });
 

@@ -17,8 +17,9 @@ const lent = phase => ({ type: 'action', nom: 'lent', phase });
 
 // (forme d'avant : TOUCHES_J1.ShiftLeft et ShiftRight valaient 'lent', Tab gardait 'lentille:suivante', et la table n'ajoutait que
 // ces deux touches à celle du socle)
-const NEUVES = { KeyV: 'lentille:suivante', KeyB: 'lent', KeyF: 'dabord', Delete: 'lever', Enter: 'valider' };
-test('gestes J1 : la table du J1 est celle du socle, plus V, B, F, Suppr et Entrée ; Tab y passe aux épingles', () => {
+// (S1-2c1, décision 161 e ; forme d'avant : sans C) la croix de visée du clavier
+const NEUVES = { KeyV: 'lentille:suivante', KeyB: 'lent', KeyF: 'dabord', Delete: 'lever', Enter: 'valider', KeyC: 'croix' };
+test('gestes J1 : la table du J1 est celle du socle, plus V, B, F, C, Suppr et Entrée ; Tab y passe aux épingles', () => {
   assert.ok(Object.isFrozen(TOUCHES_J1));
   assert.equal(TOUCHES_J1.ShiftLeft, undefined); assert.equal(TOUCHES_J1.ShiftRight, undefined);
   for (const [code, nom] of Object.entries(TOUCHES)) assert.equal(TOUCHES_J1[code], code === 'Tab' ? 'epingle:suivante' : nom, code);

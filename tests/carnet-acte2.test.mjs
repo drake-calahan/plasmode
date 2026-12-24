@@ -279,7 +279,7 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   //     const a = aideGestes(ouvertes);)
   const de = (...cles) => cles.map(c => [c, AIDE_GESTES[c]]);
   assert.deepEqual(aideGestes([]), de('feuille', 'lire'), 'sans notion : la feuille et la lecture, toujours ouvertes');
-  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), de('appel', 'appelFlocon', 'feuille', 'pouls', 'lire'));
+  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), de('appel', 'appelFlocon', 'feuille', 'pouls', 'lire', 'croix'));   // (S1-2c1, 161 e : la croix du clavier ; forme d'avant : sans elle)
   const ouvertes = [...dedale.notions, ...dedale.aides];
   const a = aideGestes(ouvertes, { pioche: dedale.pioche });
   // (refondu au lot L2-5, décision 119 g : les aides de vouer, par la notion citerne, et de [Nourrir d'abord], par la

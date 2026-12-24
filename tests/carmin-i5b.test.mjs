@@ -89,7 +89,9 @@ test('I5-carmin-b (2), m2 : la règle de la page (reglesPage de page.js) — act
   assert.match(p, /const rencontres = regles\.rencontres \?/);
   assert.match(p, /const lieuEcran = regles\.lieuEcran \? ecranDuLieu\(lieu\) : null;/);
   assert.doesNotMatch(p, /grammaireU1\(/, 'la règle n\'est plus écrite dans la page');
-  assert.match(p, /hud\.disposer\(w, h, \{ u1: U1, portraitU1: regles\.portraitU1 \}\)/);
+  // (refondu à la tâche S1-2c1 : la disposition reçoit aussi les places de la barre d'ordres et si [Carnet] se montre ; forme d'avant :
+  // « /hud\.disposer\(w, h, \{ u1: U1, portraitU1: regles\.portraitU1 \}\)/ »)
+  assert.match(p, /hud\.disposer\(w, h, \{ u1: U1, portraitU1: regles\.portraitU1, barre, carnetPage: carnetMontre\(rangJ2\) \}\)/);
 });
 
 test('I5-carmin-b (3), D1 : la page fait décider le Scripté sur la trame du tic 0, comme l\'arène — mêmes commandes au tic 1', async () => {

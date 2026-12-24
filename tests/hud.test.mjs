@@ -135,13 +135,15 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
   const monde = { tic: 420, bilan: BILAN, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }],
     epingles: [{ numero: 3, x: 68, y: 52, t0: 0 }, { numero: 5, x: 72, y: 30, t0: 100 }, { numero: 6, x: 40, y: 80, t0: 300 }], jetons: { libres: 0 } };
   let v = vueDe(monde);
-  const epingle = (numero, rang, leve = false) => ({ genre: 'epingle', numero, rang, x: 0, y: 0, leve, puces: [] });
+  const epingle = (numero, rang) => ({ genre: 'epingle', numero, rang, x: 0, y: 0, puces: [] });
   assert.deepEqual(feuilleDe(v, epingle(3, 0)), { genre: 'epingle', vu: ['Cible : flocon de classe moyenne · âge 0:42'], pourquoi: ['Son jeton est pris tant qu’elle tient.'], decision: { nom: 'lever', texte: 'Lever' } });
   assert.deepEqual(feuilleDe(v, epingle(5, 1)).vu, ['Cible : tache moyenne · âge 0:32']);
   assert.deepEqual(feuilleDe(v, epingle(6, 2)).vu, ['Cible : sol · âge 0:12']);
-  // après [Lever] : l'annonce du verrou, plus de bouton (l'épingle peut avoir disparu)
-  assert.deepEqual(feuilleDe(v, epingle(3, 0, true)), { genre: 'epingle', vu: ['Cible : flocon de classe moyenne · âge 0:42'], pourquoi: ['jeton libre dans 1 pouls'], decision: null });
-  assert.deepEqual(feuilleDe(vueDe({ ...monde, epingles: [] }), epingle(3, 0, true)), { genre: 'epingle', vu: [], pourquoi: ['jeton libre dans 1 pouls'], decision: null });
+  // (S1-2c1, décision 160 e) après [Lever], la feuille se ferme : l'état `leve` n'existe plus, le bandeau porte seul le décompte. Forme d'avant :
+  // « feuilleDe(v, epingle(3, 0, true)) » rendait « jeton libre dans 1 pouls » sans bouton, avec l'épingle ou sans elle ; un état que le
+  // contrôle ne posait plus (la branche était morte). Une épingle disparue n'a pas de feuille, et `leve` passé ici ne change rien.
+  assert.equal(feuilleDe(vueDe({ ...monde, epingles: [] }), epingle(3, 0)), null);
+  assert.deepEqual(feuilleDe(v, { ...epingle(3, 0), leve: true }), feuilleDe(v, epingle(3, 0)));
   // le cœur : trésor sur plafond, repu ; Pourquoi : le surplus du pouls ; aucun bouton
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }), { genre: 'coeur', vu: ['Trésor 60 / 60 S · Cœur repu'], pourquoi: ['Surplus du pouls : + 2 S'], decision: null });
   v = vueDe({ ...monde, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });

@@ -25,6 +25,7 @@ import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteF
 import { tombeDans, fragiliteDe, epingleDans, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
+import { ordresDans, tracerOrdres, tracerVisee } from './trace-ordres.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
@@ -476,7 +477,9 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   tronquer(epingles, n);
   // (S1-1d, S1-01) les ordres soumis que la trame ne montre pas encore (etat().attendus de controle.js)
   const attendus = (sortie.attendus ??= []), A = e.attendus ?? AUCUNE_PLACE;
-  for (n = 0; n < A.length; n++) { const o = objet(R.attendus ??= [], attendus, n); centreDans(camera, A[n].x, A[n].y, p); o.x = p.x; o.y = p.y; o.genre = A[n].genre; }
+  n = 0;
+  // (S1-2c1) une Route partie a son chemin et ses jalons (trace-ordres.js)
+  for (let a = 0; a < A.length; a++) if (A[a].jalons === undefined) { const o = objet(R.attendus ??= [], attendus, n++); centreDans(camera, A[a].x, A[a].y, p); o.x = p.x; o.y = p.y; o.genre = A[a].genre; }
   tronquer(attendus, n);
   // la question ouverte : le rang de chaque épingle dans ses choix (la plus ancienne d'abord, comme questionDe de hud.js)
   const marques = (sortie.marques ??= []);
@@ -536,6 +539,9 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   let ruban = null;
   if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; ruban.texte = e.ruban.genre === 'tenir' ? TEXTE_TENIR : e.ruban.genre === 'lame' ? TEXTE_COUPE : ETIQUETTES.appel; }
   sortie.fleche = fleche; sortie.ruban = ruban;
+  // (S1-2c1, décision 161) les ordres qu'on vise, qui attendent ou qui sont posés ; au glisser, la bulle est l'étiquette du ruban (161 j)
+  sortie.ordres = ordresDans(sortie, vue, e, camera, mesurer, echelle);
+  if (ruban !== null && e.visee && (e.ruban.genre === 'appel' || e.ruban.genre === 'tenir')) ruban.texte = e.visee.mot;
   // (J2, § 5.7) en portrait, les étiquettes ne s'écrivent qu'à partir du palier × 3
   sortie.etiquettes = e.lentille === 1 && !etroit(camera) ? etiquettesDans(vue, camera, mesurer, t) : null;
   // (lot U1d, U1-12 ; audit § 3.6, M1) sous la grammaire u1 : les menaces (comme couchesJ2), puis l'ordre de priorité
@@ -1204,6 +1210,8 @@ export function etiquettesScene(s, liste) {
   if (s.fleche && s.fleche.texte !== '') liste[n++] = s.fleche;
   // (lot U1c, U1-10) l'étiquette d'Azur (audit § 3.6 : Azur avant les puces)
   if (s.azur && !s.azur.etiquette.cachee) liste[n++] = s.azur.etiquette;
+  // (S1-2c1) la bulle de visée et la cause d'un jalon refusé
+  if (s.ordres) { if (s.ordres.bulle !== null) liste[n++] = s.ordres.bulle; for (const j of s.ordres.jalons) if (j.texte !== null) liste[n++] = j.bulle; }
   // (S1-1d) les étiquettes du ressenti posées pour cette scène (dessiner) : la croix et sa cause, la faim, le combat
   if (s.ressenti) for (let k = 0; k < s.ressenti.etiquettes.length; k++) liste[n++] = s.ressenti.etiquettes[k];
   liste.fortes = u1 ? n : 0;
@@ -1468,6 +1476,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
     }
     // (S1-1d) le trait de service, l'onde, la croix d'une rupture, les glyphes des sites, et leurs étiquettes, sous les épingles
+    tracerOrdres(ctx, s.ordres, echelleToile, police, policeGrasse);   // (161 i) sous les étiquettes
     if (s.ressenti) { tracerRessenti(ctx, s.ressenti, echelleToile); ctx.setLineDash(PLEIN); }
     // les épingles, en goutte (décision 154 d ; avant, un cercle sur la cible, comme un flocon) : la tête pleine (Appel sur un
     // gisement), trouée (étendue), à carré (Tenir) ; en tirets et vide, la cible en attente d'un jeton
@@ -1511,6 +1520,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (couches !== null) dessinerJ2(couches);
     if (s.objectif) anneauObjectif(s.objectif);
     if (s.azur) anneauAzur(s.azur);
+    tracerVisee(ctx, s.ordres, echelleToile);
     return s;
   }
   // (lot U1a, U1-3 ; audit D1) l'anneau or de 3 px de l'objectif, cerné d'un liseré noir de 2 px dedans et dehors, et son

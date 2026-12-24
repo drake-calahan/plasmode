@@ -35,7 +35,8 @@ const ANNEXE = {
     'Semer', 'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle',
     'Exprimer', 'Ambition', 'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer',
     'Continuer', 'Rejouer', 'Choisir', 'Refaire',
-    'Tenir'],   // Tenir : sprint S1 (docs/v2/s1/SPEC.md § 2.7 et § 3.2 ; décision 151 a), à la fin de sa famille ; forme d'avant : sans lui
+    'Tenir',   // Tenir : sprint S1 (docs/v2/s1/SPEC.md § 2.7 et § 3.2 ; décision 151 a), à la fin de sa famille ; forme d'avant : sans lui
+    'Envoyer', 'Annuler'],   // les boutons de la Route : décision 161 (j) du J3, tâche S1-2c1, de même ; forme d'avant : sans eux
   'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],

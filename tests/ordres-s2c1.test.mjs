@@ -89,7 +89,8 @@ const A = c => appeler(c, 'etendue');
 const TABLE = {
   'glisser du corps à une cible': {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[A(TACHE)], 'repos', null],
-    lame: [[], 'lame', `refus ${C.couper}/${R.horsTerritoire}`], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
+    // la Lame garde sa règle : ce trait croise le bras, son aperçu s'ouvre (premier essai écrit : « refus horsTerritoire », à tort)
+    lame: [[], 'apercu', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
   },
   'toucher un flocon ou une tache': {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[], 'repos', 'apercuFerme'],
@@ -120,7 +121,10 @@ const TABLE = {
     lame: [[], 'route 0', null], tenir: [[], 'route 0', null], dabord: [[], 'route 0', null], route: [[], 'repos', null], jalons: [[route(JALONS.slice(0, 2))], 'repos', null], pioche: [[], 'pioche', null],
   },
   '[Lame]': {
-    repos: [[], 'lame', null], feuille: [[], 'lame', null], question: [[], 'lame', 'questionFermee'], loupe: [[], 'lame', null], apercu: [[], 'lame', null],
+    repos: [[], 'lame', null], feuille: [[], 'lame', null], question: [[], 'lame', 'questionFermee'], loupe: [[], 'lame', null],
+    // sa règle n'a pas changé (161 a) : pendant un aperçu, [Lame] le ferme et ne s'arme pas (controle-j2.test.mjs, « bouton Lame » ;
+    // premier essai écrit : « lame »)
+    apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[], 'lame', null], dabord: [[], 'lame', null], route: [[], 'lame', null], jalons: [[], 'lame', 'routeRangee'], pioche: [[], 'pioche', null],
   },
   '[Pouls]': {
@@ -174,7 +178,7 @@ test('161 (b) : Tenir armé — une cible de son corps ou un flocon tenu, une fo
   // sans jeton libre : la question garde l'ordre, comme un Appel
   const q = banc({ monde: { jetons: { libres: 0 } } }); q.ordre('tenir'); q.clic(CORPS_NU);
   assert.equal(resume(q), 'question'); assert.equal(q.etat().question.ordre, 'tenir');
-  q.clic(EPINGLE); assert.deepEqual(q.soumis, [{ type: 'remplacer', epingle: 3, x: 50, y: 54, ordre: 'tenir' }]);
+  q.clic(EPINGLE); assert.deepEqual(q.soumis, [{ type: 'remplacer', epingle: 3, x: CORPS_NU[0], y: CORPS_NU[1], ordre: 'tenir' }]);
 });
 
 test('161 (b) : D\'abord armé — une épingle passe d\'abord, gratuitement ; une cible neuve prend un Appel qui passe d\'abord dès que son épingle est posée', () => {
@@ -193,7 +197,7 @@ test('161 (b) : D\'abord armé — une épingle passe d\'abord, gratuitement ; u
 
 test('161 (b) : la ligne d\'aide dit le geste attendu et le prix ; rien au repos', () => {
   assert.equal(aideOrdre({ arme: null, lame: false, jalons: [] }), null);
-  const t = (arme, jalons = []) => aideOrdre({ arme, lame: false, jalons }).texte.replaceAll(' ', ' ');
+  const t = (arme, jalons = []) => aideOrdre({ arme, lame: false, jalons }).texte.replaceAll('\u00a0', ' ');
   assert.equal(t('tenir'), 'Tenir : touche ton corps ou un flocon tenu · 1 Appel');
   assert.match(t('dabord'), /^D.abord : touche une épingle · gratuit, ou une cible · 1 Appel$/);
   assert.equal(t('route'), 'Route : touche le sol pour poser le jalon 1 · 1 Appel');
@@ -225,7 +229,7 @@ test('161 (c) : une Route de trois jalons — un jalon par toucher, [Envoyer] ou
 test('161 (c) : un jalon refusé se montre à sa place avec sa cause et ne compte pas ; la Route garde les autres et reste armée', () => {
   const b = banc(); b.ordre('route'); b.clic(JALONS[0]);
   b.clic(LOIN); assert.deepEqual([b.etat().jalons, b.etat().jalonRefuse], [JALONS.slice(0, 1), { rang: 2, x: LOIN[0], y: LOIN[1], cause: 'portee' }]);
-  assert.equal(b.ligne().replaceAll(' ', ' '), 'Jalon 2 trop loin : à 60 cellules au plus du jalon 1. Vise plus près.');
+  assert.equal(b.ligne().replaceAll('\u00a0', ' '), 'Jalon 2 trop loin : à 60 cellules au plus du jalon 1. Vise plus près.');
   b.clic(MUR); assert.equal(b.etat().jalonRefuse.cause, 'mur'); assert.match(b.ligne(), /^Jalon 2 dans un mur/);
   b.clicEn({ x: 12, y: 350 }); assert.equal(b.etat().jalonRefuse.cause, 'maille'); assert.match(b.ligne(), /^Jalon 2 hors du lieu/);
   assert.equal(resume(b), 'route 1'); assert.deepEqual(b.soumis, []);
@@ -351,20 +355,20 @@ test('161 (g) : une Morsure en question part aussi quand un jeton se libère —
 
 test('161 : chaque message neuf a son texte, avec sa cause et son remède', () => {
   for (const cle of ['ordreServi', 'morsureServie', 'routeRangee', 'routeCourte', 'routeComplete', 'routeGardee', 'tenirCible', 'dabordCible', 'croixDabord']) assert.equal(typeof MESSAGES_GESTE[cle], 'string', cle);
-  assert.match(MESSAGES_GESTE.ordreServi, /^Un Appel s.est libéré : le tien est parti\.$/);
-  assert.match(texteGeste({ cle: 'jalon', cause: 'portee', rang: 1 }), /^Jalon 1 trop loin : à 60 cellules au plus de ton corps\. Vise plus près\.$/);
+  assert.match(MESSAGES_GESTE.ordreServi, /^Un Appel s.est libéré\s: le tien est parti\.$/);
+  assert.match(texteGeste({ cle: 'jalon', cause: 'portee', rang: 1 }), /^Jalon 1 trop loin\s: à 60 cellules au plus de ton corps\. Vise plus près\.$/);
 });
 
 // ---------------------------------------------------------------- (b) et (j) l'aperçu et la bulle de visée
 
 test('161 (b) et (j) : l\'aperçu suit la souris, la croix et le glisser, et la bulle nomme l\'ordre — « Prendre ce flocon », « Explorer jusqu\'ici »', () => {
-  const mot = b => b.etat().visee?.mot?.replaceAll(' ', ' ').replaceAll('’', '\'') ?? null;
+  const mot = b => b.etat().visee?.mot?.replaceAll('\u00a0', ' ').replaceAll('’', '\'') ?? null;
   let b = banc(); b.survol(NU); assert.equal(b.etat().visee, null, 'au repos, la souris seule ne montre pas de bulle : la carte de lecture y vient');
   const glisse = (b, a) => { const d = b.ecran(DEPART), f = b.ecran(a); b.p('bas', d); b.attendre(20); b.p('bouge', { x: (d.x + f.x) / 2, y: (d.y + f.y) / 2 }); b.attendre(20); b.p('bouge', f); b.attendre(20); };
   b = banc(); glisse(b, FLOCON); assert.equal(mot(b), 'Prendre ce flocon');
   b = banc(); glisse(b, NU); assert.equal(mot(b), 'Explorer jusqu\'ici');
   b = banc(); b.touche('KeyC'); viserCroix(b, NU); assert.equal(mot(b), 'Explorer jusqu\'ici');
-  b = banc(); b.ordre('tenir'); b.survol(CORPS_NU); assert.equal(mot(b), 'Tenir ce bras'); assert.deepEqual([b.etat().visee.x, b.etat().visee.y, b.etat().visee.refus], [50, 54, false]);
+  b = banc(); b.ordre('tenir'); b.survol(CORPS_NU); assert.equal(mot(b), 'Tenir ce bras'); assert.deepEqual([b.etat().visee.x, b.etat().visee.y, b.etat().visee.refus], [...CORPS_NU, false]);
   b.survol(FLOCON); assert.equal(mot(b), 'Tenir ce flocon'); b.survol(NU); assert.equal(mot(b), 'Rien à tenir ici'); assert.equal(b.etat().visee.refus, true);
   b = banc(); b.ordre('dabord'); b.survol(EPINGLE); assert.equal(mot(b), 'Servir d\'abord');
   b = banc(); b.ordre('route'); b.survol(JALONS[0]); assert.match(mot(b), /^Jalon 1 · \d+ cellules$/); assert.ok(b.etat().visee.chemin.length > 5, 'le chemin entier');

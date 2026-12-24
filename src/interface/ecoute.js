@@ -30,7 +30,7 @@ export function ecouter(element, gestes, { fenetre }) {
     gestes.pointeur({
       phase, id: e.pointerId, x: e.clientX - cadre.left, y: e.clientY - cadre.top, t: e.timeStamp,
       genre: e.pointerType === 'touch' ? 'doigt' : e.pointerType === 'pen' ? 'stylet' : 'souris',
-      bouton: phase === 'bouge' ? boutonTenu(e.buttons) : e.button,
+      bouton: phase === 'bouge' ? boutonTenu(e.buttons) : e.button, ...(e.shiftKey === true ? { maj: true } : null),   // (S1-2c1) Maj + clic : un jalon
     });
   };
   const bas = pointeur('bas');

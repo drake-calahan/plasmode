@@ -97,8 +97,12 @@ test('155 (b), D1 : la question ouverte, un nouveau glisser ou un flocon touché
     let b = ouvrir(); b.glisser(DEPART, TACHE); assert.deepEqual(b.etat().question, { x: 72, y: 30, typeAppel: 'etendue' }); assert.deepEqual(b.soumis, []);
     b = ouvrir(); b.clic(FLOCON); assert.deepEqual(b.etat().question, { x: 69, y: 52, typeAppel: 'gisement' });
     b = ouvrir(); b.clic([30, 40]); assert.equal(b.etat().question, null); assert.deepEqual(b.soumis, []); assert.equal(b.ligne(), MESSAGES_GESTE.questionFermee);
-    // un jeton revenu entre-temps : le nouveau glisser pose l'Appel
-    b = ouvrir(); b.trame({ jetons: { libres: 1 } }); b.glisser(DEPART, TACHE); assert.deepEqual(b.soumis, [appeler(TACHE, 'etendue')]); assert.equal(b.etat().question, null);
+    // (S1-2c1, décision 161 g) un jeton revenu entre-temps : l'Appel de la question part à la trame qui le rend, et l'écran le dit. Forme
+    // d'avant : la question restait ouverte, le glisser suivant la fermait et posait son Appel, et celui de la question était perdu —
+    // « b.trame({ jetons: { libres: 1 } }); b.glisser(DEPART, TACHE); assert.deepEqual(b.soumis, [appeler(TACHE, 'etendue')]) »
+    b = ouvrir(); b.trame({ jetons: { libres: 1 } }); assert.deepEqual(b.soumis, [appeler(NU, 'etendue')]); assert.equal(b.etat().question, null); assert.equal(b.ligne(), MESSAGES_GESTE.ordreServi);
+    // et le glisser qui suit, à un tic où un jeton est encore libre, pose le sien
+    b.trame({ jetons: { libres: 1 } }); b.glisser(DEPART, TACHE); assert.deepEqual(b.soumis, [appeler(NU, 'etendue'), appeler(TACHE, 'etendue')]); assert.equal(b.etat().question, null);
   }
 });
 

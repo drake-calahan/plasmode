@@ -347,6 +347,7 @@ export const AIDE_GESTES_ACTE_II = gele({
  */
 export const NOTIONS_GESTES_ACTE_I = gele({
   appel: gele(['appel']), appelFlocon: gele(['appel']), feuille: gele([]), morsure: gele(['morsure']), lame: gele(['coupe']),
+  barre: gele(['tenir', 'route', 'coupe']), route: gele(['route']), croix: gele(['appel']),   // (S1-2c1) la barre naît avec l'un de ces ordres (casesBarre)
   pouls: gele(['cran', 'curiosite', 'garde']), pioche: null, lire: gele([]),
 });
 /**
