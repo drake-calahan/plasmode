@@ -1,0 +1,32 @@
+{
+ "source": "quatrième joueur neuf, version 793778c (docs/v2/s1/neuf-s1-1-d.md) : ses ordres de Premier contact, rejoués hors écran sans un écart de cellule",
+ "lieu": "contact",
+ "graine": 14,
+ "fin": 3027,
+ "ordres": [
+  [6,{"type":"appeler","x":46,"y":61,"typeAppel":"etendue"}],
+  [6,{"type":"appeler","x":34,"y":38,"typeAppel":"etendue"}],
+  [1501,{"type":"appeler","x":34,"y":36,"typeAppel":"gisement"}],
+  [1551,{"type":"appeler","x":45,"y":59,"typeAppel":"etendue"}],
+  [1551,{"type":"mordre","cible":2,"x":51,"y":58}],
+  [1604,{"type":"prioriser","epingle":4}],
+  [1764,{"type":"couper","x0":52,"y0":54,"x1":51,"y1":61,"cible":2}],
+  [2004,{"type":"appeler","x":47,"y":56,"typeAppel":"etendue"}],
+  [2004,{"type":"appeler","x":71,"y":75,"typeAppel":"etendue"}],
+  [2004,{"type":"appeler","x":63,"y":37,"typeAppel":"etendue"}],
+  [2394,{"type":"appeler","x":67,"y":41,"typeAppel":"etendue"}],
+  [2399,{"type":"rappeler","epingle":9}],
+  [2464,{"type":"appeler","x":66,"y":43,"typeAppel":"etendue"}],
+  [2466,{"type":"rappeler","epingle":10}],
+  [2527,{"type":"appeler","x":67,"y":44,"typeAppel":"etendue"}],
+  [2541,{"type":"rappeler","epingle":11}],
+  [2603,{"type":"appeler","x":69,"y":46,"typeAppel":"etendue"}],
+  [2606,{"type":"prioriser","epingle":12}],
+  [2686,{"type":"rappeler","epingle":7}],
+  [2747,{"type":"appeler","x":64,"y":39,"typeAppel":"etendue"}],
+  [2761,{"type":"rappeler","epingle":13}],
+  [2823,{"type":"appeler","x":68,"y":49,"typeAppel":"etendue"}],
+  [2903,{"type":"rappeler","epingle":8}],
+  [2965,{"type":"couper","x0":65,"y0":49,"x1":71,"y1":47,"cible":2}]
+ ]
+}
