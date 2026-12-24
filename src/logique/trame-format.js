@@ -343,7 +343,7 @@ export const RE_POULS = Object.freeze([2, 4, -1]);
 export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2;
 /** Champ 50, ordres et routes (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; écrit par trame.js) : une ligne par épingle du joueur,
  * dans l'ordre du champ 9 (0 partout sans épingle, sauf les jalons et OR_RESTE à −1). OR_ORDRE le type de l'épingle (1
- * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
+ * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir, 7 Relier) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
  * vers elle, tic par tic, sur les 51 à 60 derniers tics (6 cases de 10 tics ; −1 sous le service « max », qui ne les
  * compte pas) ; OR_TENUES les cellules tenues sur sa cible (Prendre, dernier relevé) ; OR_SANS_PROGRES les tics sans
  * progrès ; OR_JALON et OR_NB_JALONS, puis OR_X1 à OR_X1 + 7 (x1, y1 … x4, y4), les jalons d'une Route (tâche S1-2a1) : le rang
@@ -351,7 +351,9 @@ export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR
  * Route, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL et OR_RESTE parlent du jalon courant. Puis (écart du lot S1-1a, décision 148 b) OR_SEUIL les cellules à tenir pour que l'épingle se libère (min(8 ;
  * cellules du gisement) pour Prendre et pour le dernier jalon d'une Route sur un gisement révélé, 1 pour Explorer et les autres
  * jalons, 0 pour un soin ou une Morsure), et OR_RESTE les tics avant qu'elle
- * ne s'use (−1 : elle ne s'use pas). */
+ * ne s'use (−1 : elle ne s'use pas). Un Relier (décision 158 d du J3, tâche S1-2a2) y écrit son passage : OR_JALON ses cellules poussées,
+ * OR_NB_JALONS et OR_SEUIL ses cellules, OR_X1 à OR_X1 + 3 les deux bouts (x, y, x2, y2), OR_X1 + 4 à + 6 ses pas depuis le premier bout
+ * (PAS_X ; OR_NB_JALONS + 1 pas, 21 au plus), OR_X1 + 7 à −1, OR_TENUES à 0. */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
   OR_X1 = 7, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
 /** Champ 48, échéances (sprint S1, docs/v2/s1/SPEC.md § 2.11 et § 2.16 ; écrit par trame.js) : ce qui est daté, le plus tôt
@@ -446,6 +448,9 @@ export const EVENEMENTS = Object.freeze({
   // décision 162 (f) : une annonce d'une rivale refusée à son échéance ; a1 l'organisme, a2 la cellule (y·L + x), a3 le genre
   // (GENRES_INTENTION)
   annonceTombee: 63,
+  // décision 158 (d) du J3 (tâche S1-2a2) : relie, la boucle d'un Relier fermée ; relierTombe, son passage perdu. a1 l'épingle, a3 une
+  // cellule du passage, au milieu (y·L + x) ; a2 l'organisme (relie), la cause (relierTombe, CAUSES_RELIER). Du joueur seulement
+  relie: 64, relierTombe: 65,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -475,9 +480,10 @@ export const RAISONS = Object.freeze({
   // lot R8 (partie 2 § 3.6 et § 5.5) : la Fusion refusée (une condition manque) ; une fusion déjà faite dans l'acte
   fusionImpossible: 26, fusionDejaFaite: 27,
   // sprint S1, § 2.8 (tâche S1-2a1) : un jalon de Route hors de portée du précédent (le premier : du corps) ; a3 porte son rang, de
-  // 1 à 4
+  // 1 à 4 ; et (décision 158 d du J3, tâche S1-2a2) le passage d'un Relier trop long : a3 porte ses cellules, plus de 20
   jalonHorsDePortee: 33,
   // sprint S1, § 2.6 (lot S1-1b) : un ordre inconnu ou fermé dans le lieu, ou une cible qui ne convient pas à l'ordre
+  // (a3 : l'organisme, plus 16 fois la cause d'un Relier refusé, CAUSES_RELIER ; 0 ailleurs)
   ordreInvalide: 34,
   // lot S1-1f (décision 154 f du J3) : un Appel vers une cible que le corps tient déjà
   dejaLa: 35,
@@ -492,7 +498,13 @@ export const DEBORDEMENTS = Object.freeze({
   cellulesPistes: 17, paires: 18, noyaux: 19, terminaux: 20,
 });
 /** Le type d'une épingle (champ 9) et d'une cible en attente (champ 10 ; 0 sans cible) : celui de l'Appel (typeAppel). */
-export const TYPES_EPINGLE = Object.freeze({ gisement: 1, etendue: 2, soin: 3, route: 4, tenir: 6 });   // tenir : sprint S1, § 2.7 (5 : TYPE_MORSURE)
+export const TYPES_EPINGLE = Object.freeze({ gisement: 1, etendue: 2, soin: 3, route: 4, tenir: 6, relier: 7 });   // tenir : sprint S1, § 2.7 (5 : TYPE_MORSURE) ; relier : 158 d du J3
+/** Pourquoi un Relier est refusé, ou tombe (décision 158 d du J3 ; src/logique/relier.js) : pas deux bras, aucun passage, trop long, déjà
+ * reliés de près, deux parts détachées du cœur. */
+export const CAUSES_RELIER = Object.freeze({ bras: 1, mur: 2, loin: 3, pres: 4, detache: 5 });
+/** Un pas du passage d'un Relier (champ 50) : dx et dy selon son code, de 0 à 7 (les droites, puis les diagonales) ; PAS_PAR_ENTIER pas de
+ * trois bits par entier, le premier au plus bas. */
+export const PAS_X = Object.freeze([1, -1, 0, 0, 1, -1, -1, 1]), PAS_Y = Object.freeze([0, 0, 1, -1, 1, -1, 1, -1]), PAS_PAR_ENTIER = 10;
 /** La classe d'une tache (champ 8) : matière de départ < 200, < 1 000, ≥ 1 000. */
 export const CLASSES_TACHE = Object.freeze({ petite: 0, moyenne: 1, riche: 2 });
 /** La classe d'un tronçon épais (champ 16), selon son D moyen. */
@@ -554,7 +566,7 @@ const CODES = Object.freeze({
   typesEpingle: TYPES_EPINGLE, classesTache: CLASSES_TACHE, classesTroncon: CLASSES_TRONCON, causesPerte: CAUSES_PERTE,
   causesDeplacement: CAUSES_DEPLACEMENT, objectifs: OBJECTIFS, typesStructure: TYPES_STRUCTURE,
   genresIntention: GENRES_INTENTION, categoriesMarque: CATEGORIES_MARQUE, causesJeton: CAUSES_JETON, actesSort: ACTES_SORT,
-  causesRupture: CAUSES_RUPTURE, genresEcheance: GENRES_ECHEANCE,
+  causesRupture: CAUSES_RUPTURE, genresEcheance: GENRES_ECHEANCE, causesRelier: CAUSES_RELIER,
   genresAnnonce: GENRES_ANNONCE, causesHumeur: CAUSES_HUMEUR,
 });
 

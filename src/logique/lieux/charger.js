@@ -205,14 +205,14 @@ export function verifierLieu(d) {
 }
 
 // (sprint S1, § 2.6 ; tâche S1-2a1) `ordres`, facultative : les ordres d'un Appel que le lieu ouvre (commandes.js, ORDRES), une fois
-// chacun, d'accord avec ses notions et ses aides pour « tenir » et « route », qui en sont aussi (l'écran, l'arène et la table des notions
+// chacun, d'accord avec ses notions et ses aides pour « tenir », « route » et « relier », qui en sont aussi (l'écran, l'arène et la table des notions
 // les lisent là) ; absente, les notions disent seules quels ordres sont ouverts
 function verifierOrdres(d) {
   const o = d.ordres;
   if (o === undefined) return;
   if (!(Array.isArray(o) && o.length > 0 && o.every((n, a) => ORDRES.includes(n) && o.indexOf(n) === a))) throw new RangeError(`lieu : ordres ${JSON.stringify(o)} (une liste, sans doublon, de ${ORDRES.join(', ')})`);
   const ouvertes = [...d.notions, ...(d.aides ?? [])];
-  for (const n of ['tenir', 'route']) if (o.includes(n) !== ouvertes.includes(n)) throw new RangeError(`lieu : ordres et notions ne disent pas la même chose de « ${n} » (${o.includes(n) ? 'un ordre sans sa notion' : 'une notion sans son ordre'})`);
+  for (const n of ['tenir', 'route', 'relier']) if (o.includes(n) !== ouvertes.includes(n)) throw new RangeError(`lieu : ordres et notions ne disent pas la même chose de « ${n} » (${o.includes(n) ? 'un ordre sans sa notion' : 'une notion sans son ordre'})`);
 }
 
 // Les données du sprint S1 (docs/v2/s1/SPEC.md § 0.4, § 2.1, § 2.4 et § 2.5 ; lot S1-1a) : `service`, « max » (la règle du

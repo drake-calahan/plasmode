@@ -42,14 +42,15 @@ import {
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
-  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
 import { vivres, CONDUITE } from './rivales/rivale.js';
-import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
+import { pousseesDe } from './relier.js';
 import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
@@ -181,8 +182,11 @@ function ranger(E, type, a1, a2, a3) {
 }
 
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
-// (sprint S1, lot S1-1b) et 34, l'ordre invalide
-const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_JALON = 33;
+// (sprint S1, lot S1-1b) et 34, l'ordre invalide, plus 16 fois sa cause quand c'est un Relier (158 d, tâche S1-2a2 : 34, CAUSES_RELIER) ;
+// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20)
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, PAR_CAUSE = 16;
+const detailRefus = (e, r) => (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? e.org | 0 : r === REFUS_ORDRE ? (e.org | 0) + PAR_CAUSE * (e.cause | 0)
+  : r === REFUS_LONGUEUR ? (e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0 : e.epingle | 0);
 // a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
 function tresorFusion(t) {
   if (t === undefined || t === null) return 0;
@@ -214,9 +218,8 @@ function coder(E, e, L) {
     case 'coeurFondu': ranger(E, T, e.coeur | 0, e.recoit | 0, org | 0); break;
     case 'coeurPerdu': ranger(E, T, e.coeur | 0, e.cellule | 0, org | 0); break;
     case 'organismeMort': ranger(E, T, org | 0, 0, 0); break;
-    // (décision 106 d du J3, lot I3b) les refus 29 à 32 (et 34, S1) portent en a3 l'organisme refusé, les autres l'épingle (0 sans) ;
-    // (S1, § 2.8) 33, le rang du jalon refusé
-    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : r === REFUS_JALON ? e.rang | 0 : e.epingle | 0); break; }
+    // (décision 106 d du J3, lot I3b ; S1, § 2.6 et § 2.8 ; 158 d) a3 : detailRefus
+    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, detailRefus(e, r)); break; }
     case 'structure': {
       const nom = e.structure, t = aCle(TYPES_STRUCTURE, nom) ? TYPES_STRUCTURE[nom] : -1;
       const c = t >= 0 ? CLASSES_STRUCTURE[t].indexOf(e.classe) : 0;
@@ -261,6 +264,9 @@ function coderJ2(E, e, T, L) {
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
     // décision 162 (f) : une annonce d'une rivale refusée à son échéance ; a2 la cellule annoncée
     case 'annonceTombee': ranger(E, T, e.org | 0, (e.y | 0) * L + (e.x | 0), e.genre | 0); break;
+    // décision 158 (d), tâche S1-2a2 : la boucle d'un Relier du joueur fermée, et son passage perdu ; a3 une cellule du passage
+    case 'relie': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, 1, e.milieu | 0); break;
+    case 'relierTombe': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, e.cause | 0, e.milieu | 0); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
     // sprint S1, § 2.16 : la cellule rompue du joueur et sa cause (rupture.js ne publie que pour l'organisme 1)
@@ -600,7 +606,7 @@ function ecrireOrdres(monde, org, t, tic) {
     for (let c = OR_X1; c < OR_SEUIL; c++) t[b + c] = -1;
     t[b + OR_SEUIL] = 0; t[b + OR_RESTE] = -1;
     if (r >= n) continue;
-    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE || type === TYPE_ROUTE;
+    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE || type === TYPE_ROUTE || type === TYPE_RELIER;
     const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e) || type === TYPE_ROUTE && routePrend(monde, org, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
     let servie = 0;
     for (let c = 0; c < SERVIES_CASES; c++) servie += org.serviesEpingles[SERVIES_LARGEUR * c + r + 1];
@@ -613,11 +619,27 @@ function ecrireOrdres(monde, org, t, tic) {
       t[b + OR_JALON] = e.jalon; t[b + OR_NB_JALONS] = nbJalons(e);
       for (let c = 2; c < e.jalons.length; c++) t[b + OR_X1 + c - 2] = e.jalons[c];
     }
+    if (type === TYPE_RELIER) ecrirePassage(monde, org, e, t, b);
     // (décision 154 e du J3 : une Morsure qui s'use dit de même ses tics sans effet et ceux qui lui restent, 0 au moins ;
     // relevée à la fin d'un pouls)
     if (usureM > 0 && type === TYPE_MORSURE && e.vu !== undefined) {
       const sans = tic - e.vu; t[b + OR_SANS_PROGRES] = sans; t[b + OR_RESTE] = sans < usureM ? usureM - sans : 0;
     }
+  }
+}
+
+// (décision 158 d, tâche S1-2a2) le passage d'un Relier, à la ligne b du champ 50 : ses cellules poussées et son nombre, ses deux
+// bouts, et ses pas depuis le premier, PAS_PAR_ENTIER par entier (trame-format.js, PAS_X)
+function ecrirePassage(monde, org, e, t, b) {
+  const c = e.chemin, n = c.length - 2, L = monde.L;
+  t[b + OR_JALON] = pousseesDe(monde, org.id, e); t[b + OR_NB_JALONS] = n; t[b + OR_SEUIL] = n; t[b + OR_TENUES] = 0;
+  t[b + OR_X1] = e.x; t[b + OR_X1 + 1] = e.y; t[b + OR_X1 + 2] = e.x2; t[b + OR_X1 + 3] = e.y2;
+  for (let k = 4; k < 7; k++) t[b + OR_X1 + k] = 0;
+  for (let k = 0; k <= n; k++) {
+    const x = c[k] % L, u = c[k + 1] % L, dx = u - x, dy = (c[k + 1] - u - c[k] + x) / L;
+    let d = 0;
+    while (PAS_X[d] !== dx || PAS_Y[d] !== dy) d++;
+    t[b + OR_X1 + 4 + ((k / PAS_PAR_ENTIER) | 0)] |= d << (3 * (k % PAS_PAR_ENTIER));
   }
 }
 

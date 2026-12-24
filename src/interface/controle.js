@@ -1019,7 +1019,8 @@ export function creerControle({
         continue;
       }
       if (!RAISONS_ANNONCEES.includes(raison)) continue;
-      if (RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) {
+      // (158 d) 34 porte aussi la cause d'un Relier, 16 fois, au-dessus de l'organisme
+      if (RAISONS_ORGANISME.includes(raison) ? (a3 & 15) === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) {
         refus = { commande: v.evenements[b + EV_A1], raison: v.evenements[b + EV_A2], tic: v.tic };
       }
     }
