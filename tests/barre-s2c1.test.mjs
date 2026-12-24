@@ -264,3 +264,32 @@ test('161 (g) : « Un Appel s\'est libéré : le tien est parti. » a la couleur
   for (const cle of ['ordreServi', 'morsureServie']) { p.montrer({ ...REPOS, message: { cle } }); assert.equal(ligne(), '#f1ead6', cle); }
   for (const cle of ['tenirCible', 'mur']) { p.montrer({ ...REPOS, message: { cle } }); assert.equal(ligne(), '#f0c0a8', cle); }
 });
+
+// Relevé sur la vraie page (Le détour, 823 × 707, l'épingle 1) en corrigeant D1 : « Déjà servie d'abord : ne plus l'être » s'écrivait sous le
+// panneau de l'objectif, son début caché ; à gauche, on ne lisait que « abord : ne plus l'être ». Tout panneau du bandeau, bouton de coin et barre compte.
+test('161 (b), (i), trouvé en corrigeant D1 : la bulle de visée et la cause d\'un jalon refusé ne passent sous aucun panneau, et restent au droit du point visé', () => {
+  const PANNEAUX = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'barre', 'carnetPage'];
+  const b = banc(), toile = creerDocument().createElement('canvas'); let ech = 1;
+  toile.getContext('2d').measureText = () => ({ width: 6.7 * ech });   // une lettre en moyenne, relevée sur la vraie page (252 px pour cette bulle à l'échelle 1)
+  const L = creerLentilles({ toile });
+  const boite = B => ({ x: B.x - B.l / 2, y: B.y - B.h / 2, l: B.l, h: B.h });
+  let lues = 0, poussees = 0;
+  for (const [l, h] of TAILLES) for (const nom of ['detour', 'contact']) for (const palier of [0, 2]) {
+    const d = plan(l, h, lieu(nom)), places = PANNEAUX.map(k => [k, d.places[k]]).filter(([, r]) => r), camera = placerCamera(l, h, d, palier); ech = d.e ?? 1;
+    const loin = (q, r, m) => q.x < r.x - m || q.x > r.x + r.l + m || q.y < r.y - m || q.y > r.y + r.h + m;
+    for (let y = 4; y < 104; y += 5) for (let x = 4; x < 104; x += 5) {
+      const q = versEcran(camera, x + 0.5, y + 0.5);
+      if (q.x < 20 || q.y < 20 || q.x > l - 20 || q.y > h - 20 || !places.every(([, r]) => loin(q, r, 20))) continue;   // un point qu'on peut viser, sa goutte hors des panneaux
+      for (const [mot, refus] of [['Déjà servie d\'abord : ne plus l\'être', false], ['Tenir ce bras', false], ['Jalon 3 : trop loin', true]]) {
+        const etat = refus ? { ...b.etat(), arme: 'route', jalons: [], visee: null, jalonRefuse: { x, y, rang: 3, cause: 'portee' } } : { ...b.etat(), arme: 'dabord', visee: { nom: 'dabord', x, y, mot, refus: false, disque: 0, chemin: null, envoi: false } };
+        const S = L.dessiner(b.vue, etat, camera, { largeur: l, hauteur: h, u1: true, echelle: ech, eviter: places.filter(([k]) => PANNEAUX.indexOf(k) < 6).map(([, r]) => r), eviterRessenti: places.map(([, r]) => r) }).ordres;
+        const B = boite(refus ? S.jalons.find(j => j.genre === 'refuse').bulle : S.bulle), cas = `${l} × ${h}, ${nom}, palier ${palier}, (${x}, ${y}) à ${JSON.stringify(q)}, « ${mot} » : ${JSON.stringify(B)}`;
+        for (const [k, r] of places) assert.ok(!coupent(B, r), `${cas} sous ${k} ${JSON.stringify(r)}`);
+        assert.ok(B.x >= 0 && B.y >= 0 && B.x + B.l <= l && B.y + B.h <= h, `${cas} dans la fenêtre`);
+        assert.ok(q.x >= B.x - 8 && q.x <= B.x + B.l + 8, `${cas} : au droit du point`); assert.ok(q.y < B.y || q.y > B.y + B.h, `${cas} : elle ne couvre pas le point`);
+        lues++; if (Math.abs(B.x + B.l / 2 - q.x) > 2) poussees++;
+      }
+    }
+  }
+  assert.ok(lues > 3000 && poussees > 50, `${lues} bulles lues, ${poussees} écartées`);
+});
