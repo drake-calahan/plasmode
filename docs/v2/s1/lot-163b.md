@@ -86,7 +86,7 @@ boucle du sol, coûtait 0,03 à 0,18 ms : elle est partie dans une passe à elle
   `mutations-157` (F4, F5) et `mutations-162` (A4, A5) suivent le code ; tous les outils passent `--verifier`.
 - Les nombres du rejeu sortent de `tools/sondes/cause-163.mjs` ; les deux outils ont leur fumée (`tests/sondes-163b.test.mjs`).
 - La CI a trouvé une vraie faute : le tic allouait 47 664 octets pour 26 528 permis (`perf-j2`, J2-43 b ; rejoué ici, 3 fois sur 3). Un appel de plus dans `ecrireJ3` retardait son
-  optimisation. Il part maintenant de `ecrireVivres` : 14 536 à 16 480 octets, comme avant le lot (741bcee).
+  optimisation. Il part maintenant de `ecrireVivres` : 14 536 à 19 792 octets sur 14 mesures ; la base (e3cfe3a), 15 400 à 18 856 (741bcee).
 - **La vraie page** (Chromium, 1400 × 966, 823 × 707, portrait 390 × 844) : les deux parties rejouées jusqu'à leur carte de fin, un ordre donné à la main à
   chaque taille, console vide. Dix-sept captures regardées (`captures/163b/`). Quatre défauts vus là, et corrigés : « Azur a presque vidé son flocon » d'un flocon
   plein ; un lambeau éteint au milieu, encore bleu au bord ; l'anneau « Azur » posé sur le lambeau ; « Ton cœur cherche à manger » au ras du bord en portrait.
@@ -112,6 +112,10 @@ boucle du sol, coûtait 0,03 à 0,18 ms : elle est partie dans une passe à elle
 5. **Étiquettes qui se couvrent** : « Azur vient manger ici » passe sur « d'abord » ou sur « ta cellule tombe… », et « 6 S » sur « Rompu ici : usé au contact d'Azur ». Le défaut est ancien ; Azur a faim plus tôt, il se voit plus souvent.
    Rien de touché ici : `lentilles.js` est aussi dans la barre d'ordres.
 6. « Ton cœur affamé avance seul… » (Le dédale) ne vérifie pas la faim. Proposition : « Ton cœur avance seul… ».
+
+7. **Un essai intermittent à nommer dans la dette** : le même J2-43 b, sur l'autre scène, `duelMiroir`. Une fois sur quatre environ, le tic y alloue 59 à 68 Kio au lieu de 24 à 29, pour 48 permis. Ce n'est pas de ce
+   lot : 4 fois sur 16 sur la base (e3cfe3a), 7 sur 32 ici (`node --expose-gc tools/alloc.mjs --scene duelMiroir --chauffe 2000 --tics 5000 --profil 0`), et la CI de `j3` l'a vu aussi (123beef). Il a fait
+   échouer la CI du dd578fe ; le même code y passait au 741bcee.
 
 ## Ce qui n'est pas fait ici
 
