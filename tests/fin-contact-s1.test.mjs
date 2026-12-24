@@ -75,3 +75,16 @@ test('159 (b) : une victoire et un lieu sans suivi gardent leurs lignes', () => 
   // (jamais vue : le champ 47 dit le compte, même sans ligne d'Azur au champ 23)
   assert.equal(carteFinLieuModele({ rang: rangLieu('lampe'), cause: 'finDatee', tic: 10, pic: 1, azur: s }).lignes[3], 'Le flocon riche n\'était pas tenu après la lampe, ou le flocon caché n\'a pas été touché.');
 });
+
+test('159 (b) : sur la carte de fin, la cause se lit juste sous le titre ; le lieu, la durée et le pic viennent après, en retrait', async () => {
+  const { creerDocument, chercher, role } = await import('./aides/dom.mjs'), { creerEcranJ2 } = await import('../src/interface/ecran-j2.js'), { creerHud } = await import('../src/interface/hud.js');
+  const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(1400, 966); ecran.disposer(1400, 966);
+  const s = creerSuiviAzur(); for (const t of [{ k: 2 }, { ev: [['devore', F.JOUEUR, 2]] }]) suivreAzur(trame(t), s);
+  const carteDe = { genre: 'lieu', victoire: false, rang: rangLieu('contact'), cause: 'plusDeCellule', tic: 2541, pic: 170, boutons: ['rejouer'], choix: null, azur: s };
+  ecran.fin(carteDe);
+  const lignes = chercher(role(document.body, 'fin-j2'), e => e.className === 'lignes')[0].children, mo = carteFinLieuModele(carteDe).lignes;
+  assert.deepEqual([...lignes].map(e => e.textContent), [...mo.slice(3), ...mo.slice(0, 3)]);
+  assert.match(lignes[0].textContent, /^Azur a pressé ton cœur/);
+  assert.deepEqual([...lignes].map(e => e.getAttribute('data-genre') ?? null), [...mo.slice(3).map(() => null), 'entete', 'entete', 'entete']);
+});
