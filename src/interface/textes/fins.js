@@ -65,17 +65,39 @@ export const pourGagner = lieu => (POUR_GAGNER[lieu] ? `Pour gagner : ${POUR_GAG
 /** La cause d'une défaite en clair, ou null. */
 export const raisonFin = (lieu, cause) => RAISONS_FIN[lieu]?.[cause] ?? ligneIssue(lieu, cause) ?? RAISONS_FIN.commun[cause] ?? null;
 
+/** (Décision 159 b) Azur a dévoré le joueur : le titre de la carte, à la place de « Plus de cellule » ou « Plus de cœur ». */
+export const COEUR_DEVORE = 'Cœur dévoré';
+const secondes = n => `${n} s`;   // (un pas de merci par seconde : contact.js, un pas tous les 10 tics)
+/**
+ * (Décision 159 b) La vraie cause d'une défaite à Premier contact, d'après le suivi d'Azur, ou null (sans suivi, ou rien à en dire :
+ * la ligne de RAISONS_FIN). Avant, « Ton organisme n'a plus de cellule. » disait qu'on avait perdu, pas qu'Azur avait dévoré le cœur,
+ * et « Azur n'a été ni épargnée ni dévorée. » ne disait pas jusqu'où on était allé.
+ */
+export function causeContact(cause, azur) {
+  if (azur === null || !(azur.pas > 0)) return null;
+  if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') {
+    return azur.devore ? `Azur a pressé ton cœur ${secondes(azur.pas)} de suite, puis l'a dévoré, et ton corps avec. À la Lame, tranche ce qui le presse.` : null;
+  }
+  if (cause !== 'finDatee') return null;
+  if (azur.merci === 'coeurMort') return 'Azur a été à ta merci, mais son cœur est mort avant ton choix.';
+  if (azur.merci !== null) return 'Azur a été à ta merci, mais tu n\'as pas choisi à temps.';
+  if (azur.serie === 0) return 'Azur a toujours gardé un flocon.';
+  const fin = `${secondes(azur.serie)} : il en faut ${azur.pas} de suite.`;
+  return azur.siege ? `Azur n'a été privée de flocons que ${fin}` : `Tu as pressé le cœur d'Azur ${fin}`;
+}
+
 /** Ce qui a donné la victoire, ou null. */
 export const victoireLieu = (lieu, choix = null) => (lieu === 'contact' && CHOIX_AZUR[choix]) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
 
 /**
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
+ * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact).
  */
-export function lignesFin(lieu, cause, choix = null) {
+export function lignesFin(lieu, cause, choix = null, azur = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
   if (cause === 'objectif') { const v = victoireLieu(lieu, choix); return v ? [v] : []; }
-  const lignes = [], r = raisonFin(lieu, cause), g = pourGagner(lieu);
+  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
   if (g !== null) lignes.push(g);
   return lignes;

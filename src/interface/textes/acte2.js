@@ -394,7 +394,9 @@ export const titreRaidPrevu = (souche, tics) => `${nomSouche(souche)} : raids da
 export const titreRaidPossible = souche => `${nomSouche(souche)} peut lancer un raid`;
 /** (Sprint S1, § 3.3 point 9 ; S1-03) Le sort qu'une rivale annonce à ton cœur : son temps, puis la parade ouverte dans le lieu. */
 export const titreSort = (souche, tics) => `${nomSouche(souche)} va dévorer ton cœur dans ${duree(tics)}`;
-export const LIGNE_SORT = 'Dégage-le : Poussée vers lui, Morsure sur elle.', LIGNE_SORT_TENIR = 'Tiens-le ou éloigne-le.';
+// (décision 159 c : la parade écrite est celle qui marche ; la merci d'une rivale tombe quand elle ne presse plus ton cœur, traiter.js.
+// Avant, « Dégage-le : Poussée vers lui, Morsure sur elle. », où la Morsure ne dégage rien, et « Tiens-le ou éloigne-le. »)
+export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.', LIGNE_SORT_TENIR = 'Tranche ce qui le presse, ou éloigne-le.';
 export const LIGNE_RAID_PREVU = 'Elle coupera un pont vers une colonie. Un second chemin te la garde.';
 export const LIGNE_RAID = 'Sur ton pont : Poussée vers lui, Morsure sur elle.';
 /**

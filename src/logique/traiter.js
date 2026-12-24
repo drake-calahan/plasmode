@@ -5,7 +5,9 @@
 // c (8 voisines, pas ouvert, cellule de q) a N_j(o) = Σ_{i de o} f_ij − F_j > R_j (forces et tenue du pas : contact.js),
 // compte += 1, sinon la ligne de comptage est libérée (compte 0). À 6 (un pouls), le cœur est à merci de o pendant 180
 // tics : la ligne porte fin = tic + 180, coeurAMerci { coeur, org : q, attaquant : o } est publié. Le contact continue
-// pendant la merci. Les lignes sont l'état déclaré monde.etatJ2.mercis (4 lignes { org, coeur, fin, attaquant, compte } ;
+// pendant la merci. La merci d'une rivale sur un cœur du joueur ne dure que tant qu'elle le presse (décision 159 c du J3) : au
+// premier pas sans pression, elle tombe (merciLeve), et avec elle le sort que cette rivale avait annoncé (son télégraphe) : la
+// parade d'un Dévorer annoncé est de le dégager. Celle du joueur sur une rivale, et celle entre rivales, courent 180 tics. Les lignes sont l'état déclaré monde.etatJ2.mercis (4 lignes { org, coeur, fin, attaquant, compte } ;
 // org 0 : libre ; fin −1 : ligne de comptage) ; sans ligne libre, le comptage d'une paire nouvelle attend (Choix).
 // Le siège (décision 86 a) : la brèche de l'objectif coupée (etatJ2.brecheC = 1), un pas sans pression compte aussi
 // quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (aucune de ses cellules sur une
@@ -36,6 +38,7 @@ import { publier, retirer, ouverte } from './monde.js';
 import { changerHumeur } from './humeur.js';
 import { leverEpingle, TYPE_MORSURE } from './intention.js';
 import { refuser } from './commandes.js';
+import { GENRES_INTENTION } from './trame-format.js';
 
 /** Les constantes de la merci (§ 3.10.6) : pas de contact de suite pour la merci, durée de la merci (tics), richesse du lysat. */
 export const MERCI = Object.freeze({ pas: 6, duree: 180, richesseLysat: 2, epargner: 3 });
@@ -49,6 +52,17 @@ function ligne(M, q, h, o) {
   return -1;
 }
 function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; }
+// (décision 159 c) le cœur du joueur est dégagé : la merci de la rivale tombe, et le sort qu'elle avait annoncé à cet organisme
+function degager(monde, l, rivale) {
+  const t = rivale.etatJ2.telegraphes;
+  for (let a = 0; a < t.length; a++) {
+    const s = t[a];
+    if (s.genre !== GENRES_INTENTION.sort || s.cible !== l.org) continue;
+    s.genre = 0; s.x = -1; s.y = -1; s.cible = -1; s.tEffet = -1; s.x1 = -1; s.y1 = -1; s.acte = 0;
+  }
+  publier(monde, 'merciLeve', { coeur: l.coeur, org: l.org, attaquant: l.attaquant });
+  liberer(l);
+}
 // la souche que vise l'objectif rivale du lieu (2 par défaut, comme objectifs.js)
 export const soucheVisee = monde => (monde.etat.lieu && monde.etat.lieu.objectif && monde.etat.lieu.objectif.souche) ?? 2;
 /** Le siège compte-t-il les pas ? La brèche de l'objectif coupée, ou un objectif en siège « sansBreche » (S1, § 2.9). */
@@ -104,7 +118,8 @@ export function evaluerMercis(monde, sansK) {
         // souche visée est assiégée
         if (presse === 0 && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;
         const a = ligne(M, q, h, o);
-        if (a >= 0 && M[a].fin >= 0) continue;   // à merci : le contact continue, la merci court jusqu'à sa fin
+        // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
+        if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }
         if (presse === 0) { if (a >= 0) liberer(M[a]); continue; }
         let l = null;
         if (a >= 0) l = M[a];

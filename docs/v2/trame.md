@@ -179,7 +179,7 @@ celle du tic t_A + 360 compris.
 | devore | 34 | org dévoré | par | — |
 | epargne | 35 | org épargné | par | — |
 | contactNoue | 36 | org | autre org | — |
-| merciLeve | 37 | cœur | org | — |
+| merciLeve | 37 | cœur (−1 s'il est mort) | org | — (décision 159 c du J3 : aussi au premier pas sans pression, pour un cœur du joueur à la merci d'une rivale ; son sort quitte le champ 24 au même tic) |
 | typeEnAttente | 38 | cellule | type visé | org, toujours 1 (décision 73 f du J3 : un changement de type qui attend depuis plus de 20 pouls, publié une fois au 21e pouls d'attente ; champ attenteType, en tics ; seul celui du joueur entre dans la trame, Choix du lot C2) |
 | lysat | 39 | gisement (numéro dans le lieu) | nutriment | — (J3-05, lot C2 : la colonie vidée devient un lysat stérile) |
 | raidAnnonce | 40 | rivale | cellule du pont visé (indice) | tEffet = t_A + 180, le tic de la Poussée (lot R9, partie 2 § 2.8 ; J3-34) |

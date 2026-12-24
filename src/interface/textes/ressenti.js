@@ -136,6 +136,8 @@ export const SECOND_COEUR = 'Second cœur';
 export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra son sucre.';
 export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a rendu son sucre au premier.';
 export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
+/** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
+export const SORT_LEVE = 'Ton cœur est dégagé.';
 
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
 const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
