@@ -362,6 +362,10 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           if (d.ordre === 'tenir') glisser(point(de.x, de.y), point(d.x, d.y), true);
           else if (k === 0 && aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
           if (controle.etat().appels > avant) return true;
+          // (décision 163 a) le glisser a visé la rivale voisine (une Morsure) : l'Appel passe par sa feuille, ouverte sur ce point (154 f)
+          if (controle.etat().fantome?.type !== 'mordre' && controle.etat().question?.type !== 'mordre') continue;
+          fermer(); toucher(point(d.x, d.y));
+          if (controle.etat().feuille?.genre === 'rivale' && (bouton('appel') || bouton('appelFlocon')) && controle.etat().appels > avant) return true;
         }
         return false;
       }

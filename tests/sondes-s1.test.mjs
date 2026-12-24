@@ -433,3 +433,10 @@ test('fumée : tools/sondes/mutations-163a.mjs (viser juste, décision 163, lot 
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-163a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
+
+test('163-3 : fumée de journaux-163.mjs — l\'automate à l\'écran joue 900 tics d\'Éveil ; les mots de la carte montrés au contrôle ne changent pas son journal ; un lieu à rivale est refusé', async () => {
+  const { jouer } = await import('../tools/sondes/journaux-163.mjs'), a = jouer('eveil', 1, { duree: 900 }), b = jouer('eveil', 1, { duree: 900, etiquettes: true });
+  assert.ok(a.ordres > 0, JSON.stringify(a)); assert.ok(b.mots > 0, JSON.stringify(b)); assert.equal(a.journal.length, 64);
+  assert.deepEqual([b.ordres, b.journal, b.empreinte], [a.ordres, a.journal, a.empreinte]);
+  assert.equal(lancer('journaux-163.mjs', '--lieux', 'contact').code, 2);
+});
