@@ -26,11 +26,11 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d), rejouée après la reprise de la décision 157 g (la Lame lit ses deux bouts comme avant ; D3 de contre-s1-2a1.md) ; relevé joué au conteneur, sans run CI",
-  "commit": "ce54b54b",
+  "decision": "décisions 158 b et c, puis 162 du J3 (sprint S1 : notion route et donnée ordres ; Azur suit ses vivres, conduite 1 ; le siège compté à son cœur ; relivraison selon la décision 62 d, sur les deux réunies ; relevé joué au conteneur, sans run CI)",
+  "commit": "6c148ce8",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/s2a1b-j2-38-contact.jsonl"
+   "docs/v2/s1/releves/162-j2-38-contact-j3.jsonl"
   ],
   "j238": {
    "parties": 10,

@@ -1200,6 +1200,10 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
   des lignes quand un cœur quitte `coeurs[]` (rang −1 pour le cœur tué).
 - **Fin** (`finirMercis`, étape `lieu`) : une merci échue (tic ≥ fin) est levée (`merciLeve { coeur, org, attaquant }`) ;
   une ligne dont le cœur est mort ou l'organisme vide est libérée, avec `merciLeve` si la merci était active.
+- **Dégager son cœur** (décision 159 c du J3, `degager`) : la merci d'une rivale sur un cœur du joueur ne dure que tant qu'elle le
+  presse. Au premier pas de contact sans pression, elle tombe (`merciLeve`), sa ligne est libérée (six nouveaux pas pour une autre),
+  et le sort que cette rivale avait annoncé à cet organisme quitte ses télégraphes. La merci du joueur sur une rivale et celle entre
+  rivales courent leurs 180 tics. Avant, aucun geste ne sauvait un cœur annoncé dévoré (docs/v2/s1/lot-159.md).
 - **traiter** `{ org: o, cible: q, acte }` : un cœur vivant de q à merci de o (sinon 14) ; l'acte ouvert dans
   `etatJ2.lieu.actes` (une liste vide ouvre les deux ; sinon 1) ; Épargner une souche déjà épargnée : 15. Un refus laisse
   l'état intact.

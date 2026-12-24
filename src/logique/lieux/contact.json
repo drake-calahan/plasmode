@@ -10,7 +10,7 @@
     { "numero": 3, "x": 92, "y": 57, "rayon": 2, "parCellule": 40, "richesse10": 15, "odorat": 6 },
     { "numero": 4, "x": 68, "y": 38, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
     { "numero": 5, "x": 68, "y": 76, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 } ],
-  "service": "relatif", "usure": 300, "usureMorsure": 300, "jetonsJoueur": 3, "tresorMinJoueur": 5, "pousseChoisie": 1,
+  "service": "relatif", "usure": 300, "usureMorsure": 300, "conduite": 1, "jetonsJoueur": 3, "tresorMinJoueur": 5, "pousseChoisie": 1,
   "notions": ["appel", "priorite", "cran", "poussee", "route", "coupe", "morsure", "traiter"], "aides": ["rendre", "tenir"],
   "ordres": ["prendre", "explorer", "tenir", "route"],
   "actes": ["devorer", "epargner"], "lentilles": ["flux", "solidite"],

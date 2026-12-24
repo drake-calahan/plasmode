@@ -149,7 +149,8 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   assert.deepEqual([p.joueur, p.graine, p.merci, p.soumises], ['inerte', 1, false, {}], JSON.stringify(p));
   assert.equal(p.issue.etat, 'perdu');
   assert.deepEqual([s.joueur, s.parties, s.mercis, s.gagnees], ['inerte', 1, 0, 0]);
-  const e = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; il le fait à la graine 2. Forme d'avant : « '1-1' »)
+  const e = lancer('merci-contact-v1.mjs', '--graines', '2-2', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
@@ -193,9 +194,10 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 2 400 tics, c
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 7 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
-  // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '7-7', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // Premier contact, graine 14 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
+  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '14-14', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
@@ -329,6 +331,45 @@ test('fumée : tools/sondes/mutations-157.mjs (la visée là où c\'est dessiné
     'B1', 'B2', 'B3', 'B4', 'B5', 'P1', 'P2', 'P3', 'P4', 'K1', 'K2', 'K3', 'K4', 'K5', 'N1', 'N2', 'N3', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S10', 'S7', 'S8', 'S9']);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-157.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mutations-159.mjs (la parade d\'un Dévorer annoncé et la carte de défaite de Premier contact, décision 159) porte la règle (C), l\'alerte (E) et la carte (B), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-159.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(l.map(m => m.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10', 'B11']);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-159.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mutations-160.mjs (un ordre donné n\'est jamais perdu, décision 160) porte les jetons en route (J), la Lame (L), la feuille de [Lever] (F), l\'Appel qui attend (P), la barre (G), [Confirmer] (B), la carte d\'un flocon (I) et celle de la victoire (V), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-160.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(l.map(m => m.id), ['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'J8', 'J9', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'F1', 'P1', 'P2', 'P3', 'P4', 'G1', 'B1', 'B2', 'I1', 'I2', 'I3', 'I4', 'I5', 'V1', 'V2', 'V3']);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-160.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mutations-162.mjs (Azur dangereuse, plusieurs façons de la battre, décision 162) porte la conduite (A), le siège (S), la trame (T), l\'écran (E) et les joueurs d\'essai (J), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-162.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('S', 2), ...rangs('T', 4), ...rangs('E', 14), ...rangs('J', 11)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-162.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/promesses-rivales.mjs (décision 162 a et f) — chaque Morsure, Poussée ou coupe annoncée par une rivale est faite, refusée avec sa raison, tombée ou finie ; le résumé les compte par genre', async () => {
+  const { mesurerPromesses, resumer } = await import('../tools/sondes/promesses-rivales.mjs');
+  const l = mesurerPromesses(1, { joueur: 'inerte', duree: 300 });
+  assert.deepEqual([l.graine, l.joueur, l.lieu, l.issue.tic <= 300], [1, 'inerte', 'contact', true]); assert.ok(Array.isArray(l.annonces));
+  const faux = [{ joueur: 'naif', issue: { etat: 'gagne' }, annonces: [{ genre: 'coupe', sort: 'faite' }, { genre: 'coupe', sort: 'hors territoire' }, { genre: 'morsure', sort: 'faite' }] }, { joueur: 'naif', issue: { etat: 'perdu' }, annonces: [{ genre: 'coupe', sort: 'faite' }] }];
+  assert.deepEqual(resumer('naif', [...faux, l]), { resume: true, joueur: 'naif', parties: 2, gagnees: 1, coupe: { faite: 2, 'hors territoire': 1 }, morsure: { faite: 1 } });
+  assert.throws(() => mesurerPromesses(1, { joueur: 'triche' }), /joueur/);
 });
 
 test('fumée : tools/banc/epingles-s1f.mjs (lot S1-1f, 154 d) vise un flocon et deux places du sol libres de mur à Premier contact, aux trois tailles, au repos, en attente et posées', async () => {

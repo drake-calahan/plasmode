@@ -27,7 +27,7 @@ const CAHIER = {
   },
   conseils: {
     appel: 'Glisse depuis ton corps vers un flocon.',
-    deuxJetons: 'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
+    deuxJetons: 'Deux Appels au plus. Touche une épingle, puis [Lever], ou glisse encore pour en remplacer une.',
     atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
     lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
     // (refondu au lot S1-1d, SPEC § 3.2 : V pour la lentille ; forme d'avant : 'Tab ou le bouton Lentille : …')

@@ -10,7 +10,7 @@ import {
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
-  IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT,
+  IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, TYPE_MORSURE,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou } from './vue-ecran.js';
@@ -18,9 +18,13 @@ import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, combat, combatCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee,
 } from './textes/ressenti.js';
 
+/** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics). */
+export const DUREE_PAREE = 30;
+/** (Décision 162 g) Un combat est une Morsure quand une épingle de Morsure, posée et non annoncée, est à 6 cellules au plus d'une de ses cellules. */
+export const PRES_MORSURE = 6;
 /** Les durées, en tics : la croix d'une rupture, le trou devant un bras arrivé et le saut du cœur (3 pouls), l'onde d'une Poussée (1 pouls), l'épingle usée (0,5 s). */
 export const DUREE_RUPTURE = 180, DUREE_ONDE = 60, DUREE_USURE = 5, DUREE_TROU = 180, DUREE_SAUT = 180;
 /** Au plus quatre croix et deux trous à la fois ; une ligne de carnet par cause de rupture en 30 s, et de faim en 60 s ; le liseré dès 15 s sans progrès. */
@@ -46,7 +50,7 @@ const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
 export function creerRessenti() {
-  const modele = { services: [], ruptures: [], tombes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [] };
+  const modele = { services: [], ruptures: [], tombes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [];
@@ -85,6 +89,10 @@ export function creerRessenti() {
         modele.usees.push({ x, y, age: 0, t0: t });
         const ligne = type === EVENEMENTS.morsureUsee ? ligneMorsureUsee : ligneUsure;   // (décision 154 e)
         annonces.push({ cle: 'usure', texte: ligne(c === null ? 0 : x - c.x, c === null ? 0 : y - c.y) });
+      } else if (type === EVENEMENTS.annonceTombee && a2 >= 0 && vue.revele[a2] === 1) {
+        // (décision 162 f) avant, l'étiquette « Coupe d'Azur dans 0 s » disparaissait, et rien ne disait si elle avait coupé
+        const texte = annonceParee(a3, rivales.get(a1)?.souche ?? soucheDe(vue, a1));
+        if (texte !== null) modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t });
       } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);
       else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
       else if (type === EVENEMENTS.marque && a3 === JOUEUR) modele.marques.push({ categorie: a1, fait: a2 });
@@ -96,6 +104,8 @@ export function creerRessenti() {
       else if (type === EVENEMENTS.coeurDeplace && a3 === CAUSES_DEPLACEMENT.morceau) saut(vue, a2 % W, (a2 - a2 % W) / W);
       else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = true;
       else if (type === EVENEMENTS.sortAnnonce && a2 === ACTES_SORT.devorer) sort(vue, a1, a3);
+      else if (type === EVENEMENTS.merciLeve && a2 === JOUEUR) leverSorts(vue);
+      else if (type === EVENEMENTS.organismeMort && a1 !== JOUEUR) sansSorts(o => o.org !== a1);
     }
     if (delie && t - ticRupture > APPARIEMENT) {
       const i = lieuSeparation(vue);
@@ -131,6 +141,14 @@ export function creerRessenti() {
       modele.sorts.push({ org, souche: rivales.get(org)?.souche ?? soucheDe(vue, org), x, y, tEffet });
       return;
     }
+  }
+  // garde les sorts que `tient` retient, et rend si l'un d'eux est parti
+  function sansSorts(tient) { const L = modele.sorts, n = L.length; for (let k = n - 1; k >= 0; k--) if (!tient(L[k])) L.splice(k, 1); return L.length < n; }
+  // (décision 159 c) une rivale ne presse plus un cœur du joueur : sa merci tombe, et le sort qu'elle avait annoncé quitte le champ 24 ;
+  // l'alerte part au même tic, et le carnet le dit. Le sort d'une autre, encore annoncé, reste ; celui d'une rivale morte part sans un mot
+  function leverSorts(vue) {
+    const T = vue.intentionsAutres, annonce = o => { for (let r = 0; r < IA_LIGNES; r++) if (T[r * IA_LARGEUR] === o.org && T[r * IA_LARGEUR + 1] === GENRES_INTENTION.sort) return true; return false; };
+    if (sansSorts(annonce)) annonces.push({ cle: 'sort.leve', texte: SORT_LEVE });
   }
   const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
@@ -224,20 +242,30 @@ export function creerRessenti() {
   // « tombe dans N » : une étiquette par combat (décision 155 e). Un combat : les cellules de contact qui perdent, des deux côtés, liées
   // de proche en proche à DISTANCE_COMBAT ; il parle quand l'une tombe dans TOMBE_MAX pouls ou moins, à la plus pressée (à terme égal,
   // celle du joueur). Avant, une étiquette par grappe de même propriétaire (voisinage de 8) : jusqu'à sept empilées dans l'anneau de mur
-  const mordues = [];
+  const mordues = [], morsures = [];
+  // (162 g) les Morsures posées, la tienne (champ 9) et les siennes (champ 24, sans échéance)
+  function releverMorsures(vue) {
+    const E = vue.epingles, T = vue.intentionsAutres;
+    morsures.length = 0;
+    for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (E[b + EP_NUMERO] !== VIDE && E[b + EP_TYPE] === TYPE_MORSURE) morsures.push(E[b + EP_X], E[b + EP_Y]); }
+    for (let r = 0; T && r < IA_LIGNES; r++) { const b = r * IA_LARGEUR; if (T[b] !== VIDE && T[b + 1] === GENRES_INTENTION.morsure && T[b + 5] < 0) morsures.push(T[b + 2], T[b + 3]); }
+  }
+  const presDUneMorsure = (x, y) => { for (let k = 0; k < morsures.length; k += 2) if (Math.abs(morsures[k] - x) <= PRES_MORSURE && Math.abs(morsures[k + 1] - y) <= PRES_MORSURE) return true; return false; };
   function tombes(vue) {
     const K = vue.contact, P = vue.proprio, W = vue.W, L = modele.tombes;
     L.length = 0; mordues.length = 0;
     let proche = false;
     for (let i = 0; i < vue.N; i++) if (K[i] > 0 && K[i] !== CONTACT_SANS_PERTE) { mordues.push(i); proche = proche || K[i] <= TOMBE_MAX; }
     if (!proche) return;
+    releverMorsures(vue);
     // `mordues` se vide combat par combat : [0, fait[ est à un combat déjà dit, [fait, haut[ au combat en cours
     for (let fait = 0, haut = 0; fait < mordues.length; fait = haut) {
-      let mieux = mordues[fait], miennes = 0, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+      let mieux = mordues[fait], miennes = 0, morsure = false, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
       haut = fait + 1;
       for (let k = fait; k < haut; k++) {
         const i = mordues[k], x = i % W, y = (i - x) / W, moi = P[i] === JOUEUR;
         if (moi) miennes++;
+        morsure = morsure || presDUneMorsure(x, y);
         x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
         if (K[i] < K[mieux] || (K[i] === K[mieux] && (moi !== (P[mieux] === JOUEUR) ? moi : i < mieux))) mieux = i;
         for (let q = haut; q < mordues.length; q++) {
@@ -247,7 +275,7 @@ export function creerRessenti() {
       }
       if (K[mieux] > TOMBE_MAX) continue;
       const x = mieux % W, soi = P[mieux] === JOUEUR, n = haut - fait;
-      L.push({ x, y: (mieux - x) / W, texte: combat(K[mieux], soi, n, miennes), court: combatCourt(K[mieux], n), soi, n: K[mieux], x0, y0, x1, y1 });
+      L.push({ x, y: (mieux - x) / W, texte: combat(K[mieux], soi, n, miennes, morsure), court: combatCourt(K[mieux], n, morsure), soi, n: K[mieux], x0, y0, x1, y1 });
     }
     if (L.length > 1) L.sort((a, b) => a.n - b.n || a.y - b.y || a.x - b.x);
   }
@@ -292,13 +320,13 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic;
       if (neuve) evenements(vue);
       finsRivales(vue, neuve);
       while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();
       dernierTic = vue.tic;
-      vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic);
+      vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
       trous(vue);
       services(vue); tombes(vue); faim(vue); sites(vue);
       coeursAvant = coeursDe(vue);
@@ -382,11 +410,12 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   }
   for (const o of m.usees) { const p = P(o.x, o.y); s.usees.push({ x: p.x, y: p.y, part: 1 - o.age / (DUREE_USURE + 1) }); }
   for (const o of m.sites) { const p = P(o.x, o.y); s.glyphes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech), mur: o.mur }); }
-  // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, le combat, l'usure, le site, le service
+  // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le site, le service
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = P(o.x, o.y); s.croix.push({ x: p.x, y: p.y }); etiquette('rupture', o.texte, p, 8 * e, true); }
   for (const o of m.sauts ?? []) { const a = P(o.x0, o.y0), b = P(o.x1, o.y1); s.sauts.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }); etiquette('saut', o.texte, b, Math.max(8, ech), true); }
   for (const o of m.coeurs) etiquette('faim', o.texte, P(o.x, o.y), Math.max(8, ech), true);
   for (const o of m.trous ?? []) { const a = P(o.x0, o.y0), b = P(o.x1, o.y1); s.trous.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }); etiquette('trou', o.texte, P(o.x, o.y), Math.max(8, ech)); }
+  for (const o of m.parees ?? []) etiquette('paree', o.texte, P(o.x, o.y), Math.max(8, ech));
   if (!sansTombe) for (const o of m.tombes) {
     const p = P(o.x, o.y), a = P(o.x0 ?? o.x, o.y0 ?? o.y), b = P(o.x1 ?? o.x, o.y1 ?? o.y), d = Math.max(4, ech / 2);
     etiquette('tombe', o.texte, p, d, o.soi, false, { x0: a.x - d, y0: a.y - d, x1: b.x + d, y1: b.y + d }, o.court ?? null);

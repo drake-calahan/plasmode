@@ -187,11 +187,17 @@ export const OBJECTIFS_PANNEAU = gele({
  * de la merci et son état, lus au champ 47 (`sansFlocon` : VO_ASSIEGEE, la souche assiégée ; `compte` sur `pas`, un pas par
  * seconde), et les cellules qui restent (champ 47) dont celles que tu vois (`visibles`, champ 23). Sans le champ (pas ≤ 0),
  * les voies sans leurs nombres. Forme d'avant : voiesRivale(pression, pas, reste), « … (pression 0 sur 6) » et « … (reste 47) ».
+ * (Décision 162 e) `mange` : ce qui reste à manger à son cœur (S, champ 51 ; −1 sans le champ), `faim` : elle cherche ailleurs. Le
+ * moyen reste dit, et l'état de son cœur le suit. Avant : « Prive-la de flocons : 6 s de suite (0/6) » jusqu'au premier pas, et
+ * « Elle est sans flocon : … » : rien ne disait si on s'en approchait.
  */
-export const voiesRivale = (compte, pas, reste, visibles, sansFlocon) => pas > 0
+const etatDuCoeur = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
+  : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})`
+    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange} S.` : `Son cœur mange : encore ${mange} S.`}`;
+export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
-    condition: `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
+    condition: mange >= 0 ? etatDuCoeur(compte, pas, sansFlocon, mange, faim) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
     etape: `${OBJECTIFS_PANNEAU.rivale.etape} (reste ${reste}, dont ${visibles} visible${visibles > 1 ? 's' : ''})`,
   }
   : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition, etape: OBJECTIFS_PANNEAU.rivale.etape };
@@ -202,7 +208,15 @@ export const ETIQUETTE_OBJECTIF = 'Objectif · flocon riche';
 /** (Lot U1c, U1-10 ; audit C1) L'étiquette bleue d'Azur sur la toile, à côté de son anneau. */
 export const ETIQUETTE_AZUR = 'Azur';
 /** (S1-1d, § 3.3 point 5) La même avec son Humeur envers toi, quand elle n'est pas nulle : « Azur · Humeur − 3 ». */
-export const etiquetteAzur = humeur => (humeur === 0 ? ETIQUETTE_AZUR : `${ETIQUETTE_AZUR} · Humeur ${signeEntier(humeur)}`);
+export const etiquetteAzur = humeur => avecHumeur(ETIQUETTE_AZUR, humeur);
+const avecHumeur = (nom, humeur) => (humeur === 0 ? nom : `${nom} · Humeur ${signeEntier(humeur)}`);
+/** (Décision 162 e) La même quand l'anneau est sur son cœur : c'est lui qu'on affame ou qu'on presse. */
+export const COEUR_AZUR = 'Cœur d\'Azur';
+export const etiquetteCoeurAzur = humeur => avecHumeur(COEUR_AZUR, humeur);
+/** (Décision 162 e) L'Appel d'une rivale affamée sur un flocon : un rendez-vous. */
+export const vientManger = souche => `${nomSouche(souche)} vient manger ici`;
+/** (Décision 162 e) Ce que l'aperçu d'une coupe ajoute quand elle laisse un cœur sans rien à manger. */
+export const coupeAffame = souche => `Cette coupe affame ${nomSouche(souche)}`;
 /** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
 export const PRELEVEMENTS_DETOUR = 2;
 /** « Prélèvements : 1 sur 2 » : les prélèvements passés (annonces finies du champ 26) sur ceux du lieu. */
@@ -542,6 +556,8 @@ export const LIGNES_ACTE_I = gele([
   // [Confirmer]. À la souris : glisser au bouton droit. »)
   ligne('contact.pont', 'conseil', `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
+  // (décision 162 g) sa première faim : le plus gros flocon ne dure pas la partie, et c'est là qu'elle bouge
+  ligne('contact.faim', 'conseil', 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.'),
   ligne('contact.merci', 'aparte', 'La bleue est à sa merci.'),   // (153 a, un seul mot ; avant, « Le cœur bleu ne tient plus. »)
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),

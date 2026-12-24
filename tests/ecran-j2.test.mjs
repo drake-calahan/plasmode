@@ -80,6 +80,17 @@ test('§ 6.3 : [Confirmer] du fantôme est une cible de doigt de 48 px au moins 
   }
 });
 
+test('160 (h) : [Confirmer] ne bouge pas quand le texte de l\'aperçu s\'allonge — il tient au bord droit de sa bande, le texte prend le reste', () => {
+  // (Le détour, 1400 × 966 : à « aperçu 30 % », le bouton était à x = 737 ; l'addition écrite, à x = 929 ; le toucher visé au premier tombait à côté)
+  for (const [forme, L, H] of FORMES) {
+    const { hud } = page(L, H), boite = cherche(hud.racine, 'fantome'), dit = cherche(hud.racine, 'fantome-texte'), css = e => e.style.cssText ?? '';
+    assert.match(css(boite), /display:\s*flex/, forme); assert.doesNotMatch(css(boite), /justify-content:\s*(center|space)/, forme);
+    assert.match(css(dit), /flex:\s*1 1 0/, `${forme} : le texte prend la place qui reste, quelle que soit sa longueur`); assert.match(css(dit), /min-width:\s*0/, forme); assert.match(css(dit), /text-align:\s*right/, forme);
+    assert.equal(boite.children.at(-1).attributs.get('data-nom'), 'confirmer', `${forme} : le bouton est le dernier de sa bande`); assert.ok(boite.children[0] === dit, forme);
+  }
+  assert.match(STYLE, /\.hud \.fantome-j2 \.action \{ flex: 0 0 auto;/);
+});
+
 test('§ 6.3, § 5.7 : au portrait, la boîte du fantôme tient son addition sur deux lignes au plus, sous les boutons (c2-5)', () => {
   const t = '+ 22 − 15 − 5 − 3 = − 1 · 10 meurent · 63 tombent', [, L, H] = FORMES[1];
   const { hud, d } = page(L, H), boite = rectDe(cherche(hud.racine, 'fantome'));

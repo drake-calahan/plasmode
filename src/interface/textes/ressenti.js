@@ -1,10 +1,10 @@
 // PLASMODE v2 — les textes du ressenti (sprint S1, lot S1-1d ; docs/v2/s1/SPEC.md § 3.2 à § 3.4 ; décisions 152 et 153 d, e).
 // Chaque texte dit ce qui s'est passé, pourquoi, et comment réparer (audit A2 ; design:ux-copy), sans mot du code
 // (critère S1-07). Données et fonctions pures ; aucun accès au navigateur. Voix : l'instinct (tu).
-import { RAISONS, COMMANDES } from '../lecteur-trame.js';
+import { RAISONS, COMMANDES, GENRES_INTENTION } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
-import { nomSouche, CRAN_EN_COURS } from './acte1.js';
+import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -56,7 +56,7 @@ const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas attein
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {
-    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle d\'abord.',
+    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle, son jeton revient en 1 pouls.',
     [R.epingleInconnue]: 'Cette épingle n\'est plus là : choisis-en une autre.',
     [R.horsDePortee]: 'Trop loin : pose d\'abord un Appel plus près.',
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
@@ -67,7 +67,7 @@ const REMEDES = {
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
-  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine. La Lame reste armée.', [R.horsTerritoire]: 'Trop loin pour couper : passe à 2 cellules de ton corps, ou le long du bras d\'une Morsure. La Lame reste armée.' },
+  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: 'Trop loin pour couper : passe à 2 cellules de ton corps, ou le long du bras d\'une Morsure.' },
   [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Cette forme ne se rétracte pas : choisis-en une autre.' },
   [C.traiter]: {
     [R.pasAMerci]: 'Plus à ta merci : son cœur s\'est dégagé. Entoure-le encore.',
@@ -84,14 +84,18 @@ gele(REMEDES);
  * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js).
  */
 export const texteRefus = (commande, raison, seuilPoussee = 5) => commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee) : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
+/** (décision 160 b) Ce que la ligne d'une coupe refusée ajoute quand la Lame est armée, et seulement alors (contrôle, `lame`). */
+export const LAME_ARMEE = 'La Lame reste armée.';
+export const texteCoupeRefusee = (raison, armee) => `${texteRefus(C.couper, raison)}${armee ? ` ${LAME_ARMEE}` : ''}`;
 
-/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle d'abord. » */
+/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son jeton revient en 1 pouls. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {
   const t = [...Object.values(MESSAGES_GESTE)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
+  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }
@@ -136,6 +140,8 @@ export const SECOND_COEUR = 'Second cœur';
 export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra son sucre.';
 export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a rendu son sucre au premier.';
 export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
+/** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
+export const SORT_LEVE = 'Ton cœur est dégagé.';
 
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
 const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
@@ -166,10 +172,14 @@ export const tombe = (n, soi) => `${soi ? 'ta cellule ' : ''}tombe dans ${n} pou
 /**
  * (décision 155 e) L'étiquette d'un combat : `mordues` cellules y perdent, dont `miennes` au joueur, la première dans `n` pouls (à lui :
  * `soi`). « 5 cellules mordues, dont 2 à toi, la première tombe dans 1 pouls » ; une cellule seule garde le texte de tombe().
+ * (décision 162 g) Sans Morsure posée près d'elles (`morsure`), elles s'usent au contact : « mordues » disait un geste que personne n'avait fait.
  */
-export const combat = (n, soi, mordues, miennes) => (mordues < 2 ? tombe(n, soi) : `${mordues} cellules mordues${miennes === mordues ? ', toutes à toi' : miennes > 0 ? `, dont ${miennes} à toi` : ''}, la première tombe dans ${n} pouls`);
+export const combat = (n, soi, mordues, miennes, morsure = true) => (mordues < 2 ? tombe(n, soi) : `${mordues} cellules ${morsure ? 'mordues' : 'usées au contact'}${miennes === mordues ? ', toutes à toi' : miennes > 0 ? `, dont ${miennes} à toi` : ''}, la première tombe dans ${n} pouls`);
 /** La même, à l'étroit : « 5 mordues, la première dans 1 pouls » ; null pour une cellule seule. */
-export const combatCourt = (n, mordues) => (mordues < 2 ? null : `${mordues} mordues, la première dans ${n} pouls`);
+export const combatCourt = (n, mordues, morsure = true) => (mordues < 2 ? null : `${mordues} ${morsure ? 'mordues' : 'usées'}, la première dans ${n} pouls`);
+/** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
+export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);
+const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_INTENTION.poussee]: 'Poussée', [GENRES_INTENTION.coupeEtrangere]: 'Coupe' });
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */
 export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
 

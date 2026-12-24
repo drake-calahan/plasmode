@@ -53,7 +53,10 @@ test('I6 : sans j2, observer garde les champs du J1 ; avec, il ajoute rivales, c
   // tests/observer-acte2.test.mjs) ; forme d'avant : [...J1, 'apercus', 'carte', 'contact', 'fantome', 'observateur',
   // 'pioche', 'rivales', 'territoires']
   // S1-1f (décision 154 a et c) y ajoute 'pousse', où le corps va sans Appel
-  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'acte2', 'apercus', 'carte', 'contact', 'fantome', 'observateur', 'pioche', 'pousse', 'rivales', 'territoires'].sort());
+  // La décision 162 (e) y ajoute 'coeurAzur', ce que l'écran dit du cœur d'Azur (champ 51 ; null hors de son objectif) ; forme d'avant :
+  // la liste sans lui
+  assert.equal(observer(v, { j2: true }).coeurAzur, null);
+  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'acte2', 'apercus', 'carte', 'coeurAzur', 'contact', 'fantome', 'observateur', 'pioche', 'pousse', 'rivales', 'territoires'].sort());
 });
 
 test('I6 : rivales — feuille (champs 23 et 25), épingles et décomptes (champ 24), structures (champ 32), distance de ton corps', () => {
