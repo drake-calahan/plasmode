@@ -202,7 +202,7 @@ celle du tic t_A + 360 compris.
 | piochePassee | 58 | numéro de la pioche dans le lieu | — | — (lot E3b, J3-43, décision 120 g : une pioche de l'acte II passée ; aucune marque) |
 | coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 40 à 58 sont ceux des lots suivants de l'acte II) |
 | epingleUsee | 60 | épingle | org, toujours 1 | cible (indice de cellule) (sprint S1, § 2.4 : une épingle du joueur retirée faute de progrès, son jeton libre ; 56 et 57 restent réservés) |
-| rupture | 61 | org, toujours 1 | cellule morte (y·L + x) | cause : 1 atrophie (entretien), 2 coupe du joueur, 3 coupe étrangère, 4 prélèvement du scalpel, 5 Morsure (contact), 6 mort d'un cœur ; 0 une mort que la table ne nomme pas (lampe, Phage, branche rendue) (sprint S1, § 2.16) |
+| rupture | 61 | org, toujours 1 | cellule morte (y·L + x) | cause : 1 atrophie (entretien), 2 coupe du joueur, 3 coupe étrangère, 4 prélèvement du scalpel, 5 Morsure (au contact, une Morsure de la rivale posée à 6 cellules ou moins), 6 mort d'un cœur, 7 usure (au contact, sans elle ; décision 163 g) ; 0 une mort que la table ne nomme pas (lampe, Phage, branche rendue) (sprint S1, § 2.16) |
 | morsureUsee | 62 | épingle | org, toujours 1 | cible (y·L + x) (sprint S1, lot S1-1f, décision 154 e : une Morsure du joueur tombée faute d'effet, son jeton libre) |
 | annonceTombee | 63 | org | cellule annoncée (y·L + x) | genre (GENRES_INTENTION) (décision 162 f du J3 : une Morsure, une coupe ou une Poussée annoncée par une rivale et refusée à son échéance ; sous la donnée `conduite` du lieu) |
 

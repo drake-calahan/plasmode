@@ -65,7 +65,7 @@ test('163 (g) : la Morsure du joueur, ou une Morsure de la rivale sur une autre 
 
 test('163 (g) : l\'étiquette et la ligne du carnet disent l\'usure et nomment la rivale ; la Morsure garde son mot', () => {
   assert.equal(etiquetteRupture(7, 2), 'Rompu ici : usé au contact d\'Azur');
-  assert.equal(etiquetteRupture(7, 4), 'Rompu ici : usé au contact du Lichen');
+  assert.equal(etiquetteRupture(7, 3), 'Rompu ici : usé au contact de Carmin');
   assert.equal(etiquetteRupture(7), 'Rompu ici : usé au contact d\'une rivale', 'aucune rivale vue autour');
   assert.equal(ligneRupture(7, 2), 'Rompu ici : usé au contact d\'Azur. Ce qui est au-delà n\'est plus relié à ton cœur.');
   assert.equal(etiquetteRupture(5, 2), 'Rompu ici : Morsure');

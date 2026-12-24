@@ -516,10 +516,11 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */
 /**
  * Causes d'une rupture (événement 61, a3 ; docs/v2/s1/SPEC.md, § 2.16) ; 0 : une mort que cette table ne nomme pas (lampe,
- * Phage, branche rendue par le joueur). La mort d'un cœur l'emporte sur ce qui l'a tué.
+ * Phage, branche rendue par le joueur). La mort d'un cœur l'emporte sur ce qui l'a tué. (décision 163 g) Au contact d'une rivale :
+ * 5 si une de ses Morsures est posée tout près (contact.js, MORSURE_PRES), sinon 7, l'usure ; forme d'avant : 5 dans tous les cas.
  */
 export const GENRES_ECHEANCE = Object.freeze({ objectif: 1, ronde: 2, raid: 3, faim: 4, usure: 5, scelle: 6, verrou: 7, cran: 8, fin: 9, eclosion: 10 });
-export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6 });
+export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6, usure: 7 });
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */
 // (lot R7 : tribut 7, l'Humeur gagnée par un Tribut ; pacteRompu 8, la rupture d'un Pacte ; Choix du lot)
