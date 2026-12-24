@@ -151,6 +151,9 @@ mutations touchées rejouées, toutes prises : `mutations-s2a2` (P4, S1, S2, S6,
    Il faut donc que l'écran dise la chute (`relierTombe`) et le passage qui se repousse (§ 8).
 4. **Le Scripté et l'Expert** comptent encore 2 S par pas pour un cœur affamé (§ 2). À corriger si vous voulez que les automates profitent de la règle ; cela changerait leurs parties.
 
+5. **La seconde contre-épreuve de S1-2a2** (`contre-s1-2a2-b.md`, tenue) est arrivée quand cette tâche était finie. Ses deux mineurs, lus et non traités ici, sont proposés aux corrections de S1-2a3 : n1, une copie
+   réemployée garde les champs d'une autre épingle, plus fréquent maintenant qu'un Relier garde la sienne, sans effet sur le jeu ; n2, cinq gardes sans essai (Y1, Y4, Y6, Y7, Y10).
+
 ## 8. Pour S1-2c2 (l'écran)
 
 - **Relier, l'état.** Champ 50, ligne d'ordre 7 : `OR_TENU` = 1, « Passage ouvert : il tient tant que cet Appel y reste » ; 0, il se pousse (`OR_JALON` cellules sur `OR_NB_JALONS`). `OR_TENU` = 1 avec `OR_JALON` sous `OR_NB_JALONS` :
