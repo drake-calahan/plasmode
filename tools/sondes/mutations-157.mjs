@@ -22,7 +22,7 @@ const MUTATIONS = [
   ['V1', 'l\'écart se mesure dans la maille (forme d\'avant)', SE, 'if (vise !== null && vise.versAffiche !== null)', 'if (false)', viser],
   ['V2', 'la tête de l\'épingle n\'est pas grossie dans la loupe', SE, 'vise !== null && vise.echelle > 0 ? echelle / vise.echelle : 1', '1', viser],
   ['V3', 'le cercle dessiné d\'un flocon n\'attire que par l\'aimant', SE, 'if (dessine !== null) return dessine;', '', viser],
-  ['V4', 'le toucher simple ne passe pas le point affiché', CT, 'const w = pointVise(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', 'const w = versMonde(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', viser],
+  ['V4', 'le toucher simple ne passe pas le point affiché', CT, 'const w = pointVise(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', 'const w = versMonde(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', viser],
   ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') { appel(c); return; }", 'appel(c); return;', viser],
   ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, "{ dire('dejaAppele'); return; }", '{ }', viser],
   ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],

@@ -49,6 +49,11 @@ export const texteGeste = message => (message ? MESSAGES_GESTE[message.cle] ?? n
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
 
 const C = COMMANDES, R = RAISONS;
+/**
+ * (Décision 163 b, e) Les refus que l'écran dit sans que la logique les connaisse : un ordre qui ne changerait rien. `seul` : [D'abord]
+ * sur le seul Appel posé ; `couvert` + la souche de la rivale (2 à 4) : [Appel au flocon] sans une cellule libre.
+ */
+export const REFUS_ECRAN = gele({ seul: 100, couvert: 110 });
 // (contre-s1-1d.md, m1) le seuil est celui du lieu : 5 S à l'acte I, 1 S à Carmin et au Dédale (poussee.js, tresorMinPoussee)
 const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
 // (décision 154 f) un Appel dont la cible est déjà couverte
@@ -62,7 +67,7 @@ const REMEDES = {
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
   },
   [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA },
-  [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.' },
+  [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.', [REFUS_ECRAN.seul]: 'Un seul Appel : tout y va déjà.' },
   [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA, [R.ordreInvalide]: 'Ton corps n\'est pas encore à cette épingle : attends qu\'il y arrive.' },
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
@@ -78,6 +83,7 @@ const REMEDES = {
   [C.deplacerCoeur]: { [R.cibleInvalide]: 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.' },
   [C.retenue]: { [R.invalide]: 'Rien à régler ici : cette colonie n\'est plus là.' },
 };
+for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : mords-la d'abord.`;
 gele(REMEDES);
 /**
  * Le refus `raison` de la commande `commande` (codes du champ 17), en mots : la cause et le remède. Sans texte écrit pour ce
@@ -91,9 +97,12 @@ export const texteCoupeRefusee = (raison, armee) => `${texteRefus(C.couper, rais
 /** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son jeton revient en 1 pouls. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
+/** (décision 163 e) Ce que la Poussée prendra au Trésor du cœur, à cet instant : `s` S, `tout` quand il n'en restera rien. */
+export const coutPoussee = (s, tout) => `Poussée : coûte ${s} S${tout ? ', tout le Trésor de ton cœur' : ''}.`;
+
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {
-  const t = [...Object.values(MESSAGES_GESTE)];
+  const t = [...Object.values(MESSAGES_GESTE), coutPoussee(15, true), coutPoussee(40, false)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
   t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));

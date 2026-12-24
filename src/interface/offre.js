@@ -6,10 +6,12 @@
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
   BP_SEUL, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
-  CO_X, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
+  CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
 import { tenirAttire, tenirConvient } from './vue-ecran.js';
+import { corpsAtteint } from './selection.js';
+import { REFUS_ECRAN } from './textes/ressenti.js';
 
 /** Une décision qui n'a pas de sens sur cette cible : elle n'est pas offerte du tout. */
 export const JAMAIS = -1;
@@ -49,8 +51,42 @@ export function pousseePossible(vue, seuil = 5) {
   return false;
 }
 
-/** [D'abord] sur l'épingle `numero` : JAMAIS sur celle qui n'attire rien (intention.js, prioriserEpingle). */
-export function refusDabord(vue, numero) { const b = ligneDe(vue, numero); return b < 0 || !attire(vue, b) ? JAMAIS : 0; }
+/**
+ * [D'abord] sur l'épingle `numero` : JAMAIS sur celle qui n'attire rien (intention.js, prioriserEpingle) ; (décision 163 e) refusé
+ * quand elle est la seule à attirer : tout le corps y va déjà. Forme d'avant : offert, un ordre sans effet et sans un mot.
+ */
+export function refusDabord(vue, numero) {
+  const b = ligneDe(vue, numero);
+  if (b < 0 || !attire(vue, b)) return JAMAIS;
+  let n = 0;
+  for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && attire(vue, r * EP_LARGEUR)) n++;
+  return n > 1 ? 0 : REFUS_ECRAN.seul;
+}
+
+/** (Poussée, poussee.js, POUSSEE.quantite) Ce qu'elle prend au plus. Une carte de l'acte II le porte à 60 : la trame ne le dit pas. */
+export const POUSSEE_MAX = 40;
+/**
+ * (Décision 163 e) Ce que coûterait la Poussée vers l'épingle `numero` à cet instant : `{ s, tout }`, les S pris au Trésor du cœur qui
+ * paie, et s'il n'y reste rien ; null sans cœur. Le cœur qui paie est celui de la règle (poussee.js, coeurPlusProche) : le cœur non
+ * provisoire dont le corps est le plus proche de l'épingle, le premier à égalité.
+ */
+export function coutDePoussee(vue, numero) {
+  const b = ligneDe(vue, numero), C = vue.coeurs, W = vue.W;
+  if (b < 0) return null;
+  const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], loin = (x, y) => { const dx = Math.abs(x - ex), dy = Math.abs(y - ey); return dx > dy ? 5 * dx + 2 * dy : 5 * dy + 2 * dx; };
+  const coeurs = [];
+  for (let c = 0; c < CO_LIGNES * CO_LARGEUR; c += CO_LARGEUR) if (C[c + CO_X] >= 0 && (C[c + CO_REPU] & REPU_PROVISOIRE) === 0) coeurs.push(c);
+  if (coeurs.length === 0) return null;
+  let paie = coeurs[0], dMin = Infinity;
+  if (coeurs.length > 1) for (const c of coeurs) {   // un seul cœur paie toujours ; à plusieurs, leurs corps se mesurent
+    const x = C[c + CO_X], y = C[c + CO_Y], sien = corpsAtteint(vue, y * W + x);
+    let d = loin(x, y);
+    for (let i = 0; i < vue.N; i++) if (sien(i)) { const e = loin(i % W, (i - i % W) / W); if (e < d) d = e; }
+    if (d < dMin) { dMin = d; paie = c; }
+  }
+  const t = C[paie + CO_TRESOR];
+  return { s: Math.round(Math.min(POUSSEE_MAX, t)), tout: t <= POUSSEE_MAX };
+}
 
 /** [Tenir] sur l'épingle `numero` : JAMAIS sur une Morsure ou une épingle Tenir ; sinon sa cible doit convenir. */
 export function refusTenir(vue, numero) {

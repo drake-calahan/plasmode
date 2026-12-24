@@ -439,6 +439,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
     o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
     o.mot = o.vide && !sousEpingle(vue, G[b + GI_X], G[b + GI_Y]) ? FLOCON_VIDE : null;   // (décision 157 k)
+    if (o.mot !== null) { o.motL = Math.round(mesurer(o.mot)) | 0; o.motH = (echelle > 1 ? Math.round(HAUTEUR_ETIQUETTE * echelle) : HAUTEUR_ETIQUETTE) | 0; }   // (163 c) sa place : un toucher y lit le flocon
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
   }
   tronquer(flocons, n);

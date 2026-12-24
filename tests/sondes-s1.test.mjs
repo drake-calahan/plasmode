@@ -423,3 +423,13 @@ test('163 a : fumée de viser-163.mjs — sept ordres ratés, trois scènes, un 
     ['morsure', 'azur', 'appel', 'appel demandé', 'feuille gisement', 'rien']);
   assert.equal(lancer('viser-163.mjs').code, 2);
 });
+
+test('fumée : tools/sondes/mutations-163a.mjs (viser juste, décision 163, lot A) porte la rivale visée où on la voit (A), le flocon couvert (B), les étiquettes (C), le trait de Lame (D), « D\'abord » et le prix de la Poussée (E), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-163a.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('B', 4), ...rangs('C', 9), ...rangs('D', 2), ...rangs('E', 4)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-163a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});

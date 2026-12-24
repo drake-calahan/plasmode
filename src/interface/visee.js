@@ -1,0 +1,108 @@
+// PLASMODE v2 — ce que vise un point de l'écran quand une rivale est en jeu (décision 163 a, b du cahier du J3 ; plainte du joueur :
+// « des bras qui partent sans contrôle de ma part »). Un fil d'Azur fait une cellule dans les règles et environ quatre à l'écran :
+// le doigt posé sur le bleu, à côté de la cellule, donnait un Appel. Une rivale se vise là où on la voit. Une seule fonction le
+// décide, lue par le glisser (Morsure), par le ruban qui l'annonce et par le toucher (sa feuille) : l'écran ne peut pas annoncer
+// une chose et en faire une autre. Fonctions pures, sans état ni navigateur.
+import { gisementDe } from './vue-ecran.js';
+import { floconDessine } from './selection.js';
+import { REFUS_ECRAN } from './textes/ressenti.js';
+import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES } from './lecteur-trame.js';
+
+/**
+ * La demi-largeur d'un fil d'une rivale telle que la peau la dessine, en cellules : jusqu'à cette distance d'une de ses cellules
+ * montrées, le doigt est sur elle. Mesurée sur la page rendue (tools/sondes/viser-163.mjs, VISER=peau ; docs/v2/s1/lot-163a.md) :
+ * le plus petit quart de cellule qui couvre 98 % des pixels bleus à chaque palier, fil mince, masse épaisse et front (1,84 à 2,23).
+ */
+export const PORTEE_PEAU = 2.25;
+
+const etrangere = p => p >= 2 && p <= 4;
+// ce qui passe avant elle parmi les candidats du toucher : une épingle (la tienne ou la sienne), un cœur, un site, un organe, une colonie
+const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'organe', 'gisement']);
+
+/**
+ * La rivale que vise le point `w` (pointVise) : `{ genre: 'rivale', org, x, y, distance }`, sa cellule montrée la plus proche du doigt
+ * là où elle est dessinée (distance en cellules), ou null. Elle est visée à PORTEE_PEAU cellules, ou à l'aimant du doigt (`aimant` px)
+ * de son bord si c'est plus ; `anneau` : le doigt est dans l'anneau de son cœur, elle y est visée à toute distance. Passent avant
+ * elle : un des `candidats` de PASSENT, le disque d'un flocon révélé dont la cellule sous le doigt est libre, une cellule à toi plus
+ * proche qu'elle. Une de ses cellules sous le doigt même ne cède qu'aux premiers.
+ */
+export function rivaleVisee(vue, w, echelle, aimant, candidats, anneau = false) {
+  for (const c of candidats) if (PASSENT.includes(c.genre)) return null;
+  const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), dedans = x0 >= 0 && y0 >= 0 && x0 < W && y0 < vue.H, i = dedans ? y0 * W + x0 : -1;
+  if (dedans && etrangere(vue.proprio[i])) return { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0 };
+  if (dedans && vue.proprio[i] === PROPRIO_LIBRE && floconSous(vue, w) >= 0) return null;
+  const portee = anneau ? Infinity : Math.max(PORTEE_PEAU, echelle > 0 && aimant > 0 ? aimant / echelle + 0.5 : 0);
+  // la peau courbée écarte une cellule de sa place d'un rien : la fenêtre lue est plus large que la portée
+  const R = anneau ? Math.max(W, vue.H) : Math.ceil(1.6 * portee) + 1;
+  let elle = -1, dElle = Infinity, dToi = Infinity;
+  for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
+    const p = vue.proprio[y * W + x];
+    if (p !== JOUEUR && !etrangere(p)) continue;
+    const d = ecart(w, x + 0.5, y + 0.5);
+    if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) { dElle = d; elle = y * W + x; }
+  }
+  if (elle < 0 || dElle > portee || dToi < dElle) return null;
+  return { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle };
+}
+/** La sélection `sel` sans ses candidats 'rivale', quand rien de PASSENT n'y est : une rivale que rivaleVisee ne vise pas cède à ce qui est dessous. */
+export function sansRivale(sel) {
+  const c = sel.candidats;
+  return c.some(q => PASSENT.includes(q.genre)) || !c.some(q => q.genre === 'rivale') ? sel : { ...sel, candidats: c.filter(q => q.genre !== 'rivale') };
+}
+// l'écart du doigt au point (px, py) du monde, là où il est dessiné, en cellules
+function ecart(w, px, py) {
+  if (w.versAffiche === null) return Math.hypot(w.x - px, w.y - py);
+  const q = w.versAffiche(px, py);
+  return Math.hypot(w.ax - q[0], w.ay - q[1]);
+}
+// la ligne (champ 7) du flocon révélé sous le doigt : son disque de cellules, ou le cercle que la lentille dessine ; −1 sans flocon
+function floconSous(vue, w) {
+  const i = Math.floor(w.y) * vue.W + Math.floor(w.x), g = gisementDe(vue, i);
+  if (g >= 0) return g;
+  const c = floconDessine(vue, w.x, w.y, w);
+  return c === null ? -1 : gisementDe(vue, c.y * vue.W + c.x);
+}
+
+/**
+ * (b) Le flocon révélé que le doigt touche sous une rivale : son numéro, ou −1 (pas de flocon, ou la cellule sous le doigt n'est pas à elle).
+ * La feuille de la rivale le garde (controle.js, garderSol) pour son [Appel au flocon].
+ */
+export function floconCouvert(vue, w) {
+  const x = Math.floor(w.x), y = Math.floor(w.y);
+  if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H) || !etrangere(vue.proprio[y * vue.W + x])) return -1;
+  const r = floconSous(vue, w);
+  return r < 0 ? -1 : vue.gisements[r * GI_LARGEUR + GI_NUMERO];
+}
+// la cellule libre du flocon de numéro `numero` la plus proche de son centre (à égalité, le plus petit indice) ; null s'il n'y en a plus
+function celluleLibreDu(vue, numero) {
+  const G = vue.gisements;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR;
+    if (G[b + GI_NUMERO] !== numero) continue;
+    let mieux = null, dMin = Infinity;
+    for (let i = 0; i < vue.N; i++) {
+      if (vue.proprio[i] !== PROPRIO_LIBRE || gisementDe(vue, i) !== r) continue;
+      const x = i % vue.W, y = (i - x) / vue.W, d = (x - G[b + GI_X]) ** 2 + (y - G[b + GI_Y]) ** 2;
+      if (d < dMin) { dMin = d; mieux = { x, y, typeAppel: 'gisement' }; }
+    }
+    return mieux;
+  }
+  return null;
+}
+/**
+ * (154 f, 163 b) L'[Appel] de la feuille d'une rivale, pour l'endroit touché `sol` ({ x, y, cible, flocon }) : `{ nom, cible }`, ou null
+ * (il n'est pas offert). `nom` : 'appel' vers cet endroit tant qu'il est libre ; 'appelFlocon' sur un flocon qu'elle couvre, vers sa
+ * cellule libre la plus proche du centre, `cible` null quand il n'en reste aucune (le bouton est gris et dit pourquoi). Lu par la
+ * feuille (hud.js) et par le bouton (controle.js).
+ */
+export function appelDuSol(vue, sol) {
+  if (!sol) return null;
+  if (sol.flocon >= 0) return { nom: 'appelFlocon', cible: celluleLibreDu(vue, sol.flocon) };
+  return sol.cible !== null && vue.proprio[sol.y * vue.W + sol.x] === PROPRIO_LIBRE ? { nom: 'appel', cible: sol.cible } : null;
+}
+/** (163 b) Le refus que l'écran dit quand la rivale `org` couvre le flocon tout entier (textes/ressenti.js, REFUS_ECRAN) : sa souche y est. */
+export function refusCouvert(vue, org) {
+  const S = vue.souches;
+  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return REFUS_ECRAN.couvert + S[r * SO_LARGEUR + SO_SOUCHE];
+  return REFUS_ECRAN.couvert + org;
+}

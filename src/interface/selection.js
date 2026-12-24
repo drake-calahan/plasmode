@@ -339,6 +339,8 @@ export function celluleCorpsAimantee(vue, x, y, echelle, aimant, depuis = -1) {
 // distancesCorps, coeur.js ouverte). Marque les cellules atteintes de la génération rendue (tableaux repris d'un appel à
 // l'autre) ; aucune si `depuis` n'est pas au joueur.
 const atteinte = { marques: new Int32Array(0), file: new Int32Array(0), g: 0 };
+/** (163 e) `i => vrai` pour les cellules du corps que le cœur en `depuis` atteint, jusqu'à la demande suivante. */
+export function corpsAtteint(vue, depuis) { const g = atteintesDuCoeur(vue, depuis); return i => atteinte.marques[i] === g; }
 function atteintesDuCoeur(vue, depuis) {
   const N = vue.N, W = vue.W, H = vue.H, pr = vue.proprio;
   if (atteinte.marques.length !== N) { atteinte.marques = new Int32Array(N); atteinte.file = new Int32Array(N); atteinte.g = 0; }

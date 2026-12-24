@@ -600,7 +600,7 @@ async function demarrer() {
     cle.set(cleNeuve); ligneVue = ligne;
     // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
     // rien, arbitrage du 08/12, J1-21)
-    const etat = controle.etat(), actives = emergences.actives(vue, temps, ligne);
+    const etat = controle.etat(), actives = emergences.actives(vue, temps, ligne, etat.pause);
     vitesseEcran.choisie = choisie; vitesseEcran.effective = ecartAffiche(choisie, effective) ? effective : null;
     entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
     entreeLentilles.echelle = d.e;   // (lot U1a, U1-1) les étiquettes de la toile à l'échelle de l'écran
@@ -650,7 +650,7 @@ async function demarrer() {
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
-    controle.etiquettes(s.azur ?? null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher
+    controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher ; (163 c) les autres mots aussi
     mImage = modeleHud(entreeHud, sortieHud);
     return mImage.emergences;
   }
