@@ -14,10 +14,12 @@ test('fumée : tools/sondes/cause-163.mjs rejoue une partie du quatrième joueur
   assert.deepEqual([r.graine, r.tics, r.baisses, r.faim, r.delaiFaim, r.ruptures, r.morsures], [14, 199, [], [], null, [], []]);
   assert.deepEqual(r.lambeau, { tics: 0, moins: null, plus: null, eteintes: 0, montrees: 0 });
   assert.ok(r.seuils.avant > 0 && r.seuils.apres === null, JSON.stringify(r.seuils));
-  assert.equal(r.cout.images, 100); assert.ok([...r.cout.trame, ...r.cout.peau].every(x => x > 0), JSON.stringify(r.cout));
+  assert.equal(r.cout.images, 100); assert.equal(r.cout.contre, undefined); assert.ok([...r.cout.trame, ...r.cout.peau].every(x => x > 0), JSON.stringify(r.cout));
   const cli = noeud(['tools/sondes/cause-163.mjs', racine, '--graines=13', '--fin=50', '--json']);
   assert.equal(cli.status, 0, cli.stderr); assert.equal(JSON.parse(cli.stdout.trim()).graine, 13);
+  assert.deepEqual(Object.keys((await mesurer(racine, { graines: [14], fin: 60, cout: true, contre: racine }))[0].cout.contre), ['trame', 'peau', 'ecartTrame', 'ecartPeau']);
   assert.equal(noeud(['tools/sondes/cause-163.mjs', racine, '--graines=12']).status, 2);
+  assert.equal(noeud(['tools/sondes/cause-163.mjs', racine, `--contre=${racine}`]).status, 2, '--contre sans --cout');
   assert.equal(noeud(['tools/sondes/cause-163.mjs']).status, 2);
 });
 

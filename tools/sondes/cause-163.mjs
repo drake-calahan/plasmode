@@ -13,8 +13,9 @@
 //   - carte : la ligne « Ce qui a compté » à la fin du rejeu (décision 163 j ; null sur un code qui ne la dit pas).
 // --cout : la durée (ms, médiane et 95e centile ; à marquer « sous charge ») d'une écriture de trame, puis de son passage à la peau (l'adaptateur
 // et la peau, sans la carte graphique), sur les tics 1 400 à --fin de chaque partie
-// (les 100 derniers si --fin vient avant 1 500). Le dépôt peut être une copie d'avant : ce qu'il ne sait pas dire vaut null.
-//   nice -n 19 node tools/sondes/cause-163.mjs <dépôt> [--graines=13,14] [--fin=tic] [--cout] [--json]
+// (les 100 derniers si --fin vient avant 1 500). --contre=<copie d'avant> : les deux codes écrivent et peignent le même monde, au même tic, l'un
+// puis l'autre (l'ordre alterne) ; `ecart` est la médiane des différences, que la charge de la machine ne fausse pas. Le dépôt peut être une copie d'avant : ce qu'il ne sait pas dire vaut null.
+//   nice -n 19 node tools/sondes/cause-163.mjs <dépôt> [--graines=13,14] [--fin=tic] [--cout [--contre=<dépôt>]] [--json]
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -31,22 +32,30 @@ async function modules(base) {
 const mediane = l => { const t = [...l].sort((a, b) => a - b); return t.length ? t[t.length >> 1] : null; };
 const centile = (l, q) => { const t = [...l].sort((a, b) => a - b); return t.length ? t[Math.min(t.length - 1, Math.floor(q * t.length))] : null; };
 
-/** Rejoue la partie `graine` avec les modules `M` ; `fin`, le dernier tic ; `cout`, mesurer la durée. Rend le relevé. */
-export async function rejouer(M, graine, { fin = null, cout = false } = {}) {
+/** Ce qui se mesure du code `M` : son écrivain de trame, son adaptateur et sa peau, sur le monde `m`. */
+async function banc(M, m) {
+  const [a, p] = await Promise.all(['src/peau/adaptateur.js', 'src/v2/peau.js'].map(x => import(pathToFileURL(join(M.base, x)).href)));
+  const tampon = new ArrayBuffer(M.format.tailleTrame(m.L, m.H)), ecrivain = M.trame.creerEcrivain(m, [tampon]), lecteur = M.lecteur.creerLecteur();
+  const adaptateur = a.creerAdaptateur(m.L, m.H), peau = new p.Peau({ W: m.L, H: m.H, cell: 8, agents: 1024, finesse: 1 }), l = { trame: [], peau: [] };
+  return { l, jouer() {
+    const t0 = performance.now(); M.trame.ecrireTrame(ecrivain, 0);
+    const t1 = performance.now(), v = lecteur.lire(tampon), t2 = performance.now(); peau.tic(adaptateur.remplir(v), true);
+    l.trame.push(t1 - t0); l.peau.push(performance.now() - t2);
+  } };
+}
+const deuxNombres = l => [mediane(l), centile(l, 0.95)].map(x => +x.toFixed(4)), ecartMedian = (a, b) => +mediane(a.map((x, k) => x - b[k])).toFixed(4);
+
+/** Rejoue la partie `graine` avec les modules `M` ; `fin`, le dernier tic ; `cout`, mesurer la durée, contre celle des modules `contre`. Rend le relevé. */
+export async function rejouer(M, graine, { fin = null, cout = false, contre = null } = {}) {
   const { format: F, base } = M, d = JSON.parse(readFileSync(join(MOI, 'tests', 'donnees', `neuf-d-contact-${graine}.json`), 'utf8'));
   const lieu = JSON.parse(readFileSync(join(base, 'src', 'logique', 'lieux', 'contact.json'), 'utf8')), P = M.partie.creerPartie(lieu, { graine: d.graine }), m = M.partie.mondeDe(P);
-  const tampon = new ArrayBuffer(F.tailleTrame(m.L, m.H)), ecrivain = M.trame.creerEcrivain(m, [tampon]), lecteur = M.lecteur.creerLecteur();
+  const lecteur = M.lecteur.creerLecteur(), bancs = cout ? [await banc(M, m), ...(contre ? [await banc(contre, m)] : [])] : [];
   const camera = M.camera.creerCamera({ largeur: m.L, hauteur: m.H, j2: true });
   M.camera.redimensionner(camera, 1400, 966); M.camera.poserBoite(camera, { cx: m.L / 2, cy: m.H / 2, rayon: m.L / 2 - 2 });
   const suivi = M.suivi.creerSuiviAzur(), ressenti = M.ressenti.creerRessenti(), vues = new Set();
   const r = { graine, tics: 0, baisses: [], faim: [], delaiFaim: null, seuils: { apres: null, avant: null }, flocons: [], ruptures: [], morsures: [], lambeau: { tics: 0, moins: null, plus: null, eteintes: 0, montrees: 0 }, coeur: [], carte: null };
-  const durees = { trame: [], peau: [] };
   const debutCout = Math.min(1400, (fin ?? d.fin) - 100);
-  let peau = null, reste = -1, flocons = 0, avaitFaim = false, etiquette = null, k = 0;
-  if (cout) {
-    const [a, p] = await Promise.all(['src/peau/adaptateur.js', 'src/v2/peau.js'].map(x => import(pathToFileURL(join(base, x)).href)));
-    peau = { adaptateur: a.creerAdaptateur(m.L, m.H), peau: new p.Peau({ W: m.L, H: m.H, cell: 8, agents: 1024, finesse: 1 }) };
-  }
+  let reste = -1, flocons = 0, avaitFaim = false, etiquette = null, k = 0;
   while (m.tic < (fin ?? d.fin)) {
     while (k < d.ordres.length && d.ordres[k][0] <= m.tic) M.partie.soumettreJoueur(P, d.ordres[k++][1]);
     if (M.partie.avancerPartie(P, 1) === 0) break;
@@ -54,11 +63,7 @@ export async function rejouer(M, graine, { fin = null, cout = false } = {}) {
     const T = M.partie.prendreTrame(P);
     if (T === null) continue;
     const v = lecteur.lire(T.buffer), tic = v.tic, I = v.vivres;
-    if (cout && tic >= debutCout) {
-      const t0 = performance.now(); M.trame.ecrireTrame(ecrivain, 0);
-      const t1 = performance.now(); peau.peau.tic(peau.adaptateur.remplir(v), true);
-      durees.trame.push(t1 - t0); durees.peau.push(performance.now() - t1);
-    }
+    if (cout && tic >= debutCout) { if (tic % 2 === 1) bancs.reverse(); for (const x of bancs) x.jouer(); if (tic % 2 === 1) bancs.reverse(); }
     r.tics = tic; M.suivi.suivreAzur(v, suivi); ressenti.trame(v);
     // ses vivres et sa faim
     const n = I[F.VI_RESTE], f = I[F.VI_FLOCONS], faim = I[F.VI_FAIM] === 1;
@@ -88,14 +93,18 @@ export async function rejouer(M, graine, { fin = null, cout = false } = {}) {
   r.carte = M.fin.carteFinLieuModele({ rang: M.campagne.rangLieu('contact'), cause: 'objectif', tic: r.tics, pic: 0, choix: suivi.choix ?? 'epargnee', azur: suivi }).lignes.find(l => /compté/.test(l)) ?? null;
   // la Morsure posée : ses plages, [premier tic, dernier tic]
   r.morsures = r.morsures.reduce((l, t) => { if (l.length && t === l.at(-1)[1] + 1) l.at(-1)[1] = t; else l.push([t, t]); return l; }, []);
-  if (cout) r.cout = { images: durees.trame.length, trame: [mediane(durees.trame), centile(durees.trame, 0.95)].map(x => +x.toFixed(3)), peau: [mediane(durees.peau), centile(durees.peau, 0.95)].map(x => +x.toFixed(3)) };
+  if (cout) {
+    const [{ l }, autre] = bancs;
+    r.cout = { images: l.trame.length, trame: deuxNombres(l.trame), peau: deuxNombres(l.peau) };
+    if (autre) r.cout.contre = { trame: deuxNombres(autre.l.trame), peau: deuxNombres(autre.l.peau), ecartTrame: ecartMedian(l.trame, autre.l.trame), ecartPeau: ecartMedian(l.peau, autre.l.peau) };
+  }
   return r;
 }
 
 /** Les relevés des graines demandées avec le code de `base`. */
-export async function mesurer(base, { graines = [13, 14], fin = null, cout = false } = {}) {
-  const M = await modules(resolve(base)), l = [];
-  for (const g of graines) l.push(await rejouer(M, g, { fin, cout }));
+export async function mesurer(base, { graines = [13, 14], fin = null, cout = false, contre = null } = {}) {
+  const M = await modules(resolve(base)), C = contre ? await modules(resolve(contre)) : null, l = [];
+  for (const g of graines) l.push(await rejouer(M, g, { fin, cout, contre: C }));
   return l;
 }
 
@@ -106,11 +115,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const a of args.filter(x => x.startsWith('--'))) {
     if (a === '--json') json = true;
     else if (a === '--cout') o.cout = true;
+    else if (/^--contre=./.test(a) && existsSync(join(a.slice(9), 'src'))) o.contre = a.slice(9);
     else if (/^--graines=1[34](,1[34])*$/.test(a)) o.graines = a.slice(10).split(',').map(Number);
     else if (/^--fin=\d+$/.test(a)) o.fin = Number(a.slice(6));
     else ok = false;
   }
-  if (!ok) { console.error('usage : node tools/sondes/cause-163.mjs <dépôt> [--graines=13,14] [--fin=tic] [--cout] [--json]'); process.exit(2); }
+  if (!ok || (o.contre && !o.cout)) { console.error('usage : node tools/sondes/cause-163.mjs <dépôt> [--graines=13,14] [--fin=tic] [--cout [--contre=<dépôt>]] [--json]'); process.exit(2); }
   for (const r of await mesurer(pos[0], o)) {
     if (json) { console.log(JSON.stringify(r)); continue; }
     console.log(`graine ${r.graine}, ${r.tics} tics`);
@@ -124,5 +134,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`  au cœur du joueur : ${r.coeur.map(([t, x, s, g]) => `${heure(t)} ${x} (Trésor ${s} S, gain ${g} S)`).join(' ; ') || 'rien'}`);
     console.log(`  carte de fin : ${r.carte}`);
     if (r.cout) console.log(`  coût (ms, médiane et 95e centile, ${r.cout.images} images) : trame ${r.cout.trame.join(' et ')} ; peau ${r.cout.peau.join(' et ')}`);
+    if (r.cout?.contre) console.log(`  contre : trame ${r.cout.contre.trame.join(' et ')} ; peau ${r.cout.contre.peau.join(' et ')} ; écart médian : trame ${r.cout.contre.ecartTrame}, peau ${r.cout.contre.ecartPeau}`);
   }
 }
