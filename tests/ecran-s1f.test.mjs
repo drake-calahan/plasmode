@@ -47,6 +47,25 @@ test('154 c : sans Appel, une ligne d\'état dit ce que fait le corps — il att
   for (const t of Object.values(T.ETATS_CORPS)) assert.deepEqual(relever(t), [], t);
 });
 
+test('160 (f) : une épingle remplacée attend son jeton — la ligne ne dit plus « Aucun Appel », et le décompte dit que l\'Appel se pose, pas qu\'un jeton se libère', () => {
+  const attente = (fin, o = {}) => ({ ...seul(3), jetons: { libres: 0, verrous: [{ fin, x: 80, y: 60, type: 'etendue', ...o }] } });
+  for (const [fin, texte] of [[360, 'ton Appel se pose dans 1 pouls'], [330, 'ton Appel se pose dans 0:03'], [301, 'ton Appel se pose dans 0:01']]) {
+    const m = modele(attente(fin)); assert.equal(m.etatCorps ?? null, null, texte); assert.equal(m.bandeau.decompte, texte); assert.deepEqual(relever(texte), []);
+  }
+  // une épingle levée : son jeton revient, sans Appel
+  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'jeton libre dans 0:03');
+  // les deux : le décompte est celui du premier qui finit
+  const deux = (a, b) => modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: a }, { fin: b, x: 80, y: 60, type: 'etendue' }] } }).bandeau.decompte;
+  assert.equal(deux(310, 340), 'jeton libre dans 0:01'); assert.equal(deux(340, 310), 'ton Appel se pose dans 0:01'); assert.equal(deux(320, 320), 'ton Appel se pose dans 0:02');
+});
+
+test('160 (g) : la barre de Premier contact montre le compte écrit au-dessus d\'elle, k pas sur 6, et rien d\'autre', () => {
+  const barre = (voies, progres = 640) => modele({ objectif: { id: F.OBJECTIFS.rivale, progres, cible: 1000, fin: 6000 }, ...(voies ? { voies } : {}) }).bandeau.panneau;
+  for (const [k, mil] of [[0, 0], [1, 167], [3, 500], [5, 833], [6, 1000], [9, 1000]]) { const p = barre([k, 6, 40, 0]); assert.equal(p.progres, mil, String(k)); assert.match(p.condition, new RegExp(`\\(${k}/6\\)$`)); }
+  assert.equal(barre([-1, -1, -1, -1]).progres, 0, 'sans le compte, une barre vide');
+  assert.equal(modele({ objectif: { id: F.OBJECTIFS.tenir, progres: 640, cible: 1000, fin: 6000 } }).bandeau.panneau.progres, 640, 'les autres lieux gardent la leur');
+});
+
 test('154 c : la ligne tient dans la place des états — le panneau Économie au paysage, la place des refus au portrait —, jamais en carte', () => {
   for (const [l, h] of [[1400, 966], [823, 707], [369, 707]]) {
     const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
