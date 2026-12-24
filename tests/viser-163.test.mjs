@@ -4,7 +4,7 @@
 // Les sept premières trames sont celles des ordres ratés du quatrième joueur neuf. Mesure de la peau : docs/v2/s1/lot-163a.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATES, vueRatee, vueDe, doigt, effet, NOTIONS } from './aides/viser-163.mjs';
+import { RATES, vueRatee, vueDe, pageDe, doigt, effet, NOTIONS } from './aides/viser-163.mjs';
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever } from './aides/lexique.mjs';
@@ -76,6 +76,17 @@ test('163 (a) : poser un Appel à côté d\'Azur reste possible : un flocon libr
       const g = b.glisser(de, p), t = b.toucher(p);
       assert.deepEqual([effet(g), effet(t)], ['appel', 'appel'], `${genre} × ${echelle}, sol nu (${x.toFixed(1)}, ${y.toFixed(1)}), Azur à ${b.proche(p, 2).d.toFixed(2)}`);
     }
+  }
+});
+
+test('163 (a) : le mot écrit au bout du ruban est celui de l\'ordre : « Morsure » sur la peau d\'Azur, « Appel » sur le sol nu', () => {
+  // vu sur la vraie page (VISER=captures, 01-ruban) : l'état disait « morsure », la toile écrivait « Appel » (§ 6.1 du J2 : « le ruban écrit Morsure »)
+  const b = doigt(monde()), de = b.ecran(55, 52);
+  for (const [x, y, mot, autre] of [[76, 41.6, 'Morsure', 'Appel'], [76, 46, 'Appel', 'Morsure']]) {
+    const g = b.glisser(de, b.ecran(x, y)), { scene, ecrits } = pageDe(b.vue, b.camera, { etat: { ruban: g.trace } });
+    assert.equal(effet(g), mot.toLowerCase()); assert.equal(scene.ruban.texte, mot);
+    const bout = ecrits.filter(e => Math.hypot(e.x - g.trace.x, e.y - g.trace.y) < 40).map(e => e.texte);
+    assert.ok(bout.includes(mot) && !bout.includes(autre), `au bout du ruban : ${bout.join(', ')}`);
   }
 });
 

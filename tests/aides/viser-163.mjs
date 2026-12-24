@@ -82,16 +82,16 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
     const soumis = [], lances = [];
     const ctl = creerControle({ camera, notions, priorite: true, soumettre: o => soumis.push(o), lancerFantome: o => lances.push(o) });
     ctl.trame(vue); if (p0 !== null) ctl.etiquettes(p0.azur, p0.scene, p0.mots);
-    let t = 1000, ruban = null;
+    let t = 1000, ruban = null, trace = null;
     const p = (phase, [x, y]) => { ctl.gestes.pointeur({ phase, id: 1, x, y, t, genre, bouton: 0 }); t += 40; ctl.image(t, 0); };
     const cam = { cx: camera.cx, cy: camera.cy };
     if (avant) avant(ctl, p);
     if (points.length === 1) { p('bas', points[0]); p('haut', points[0]); } else {
       const [a, b] = points;
       p('bas', a); for (let k = 1; k <= 4; k++) p('bouge', [a[0] + (b[0] - a[0]) * k / 4, a[1] + (b[1] - a[1]) * k / 4]);
-      ruban = ctl.etat().ruban?.genre ?? null; p('haut', b);
+      trace = ctl.etat().ruban; ruban = trace?.genre ?? null; p('haut', b);
     }
-    const etat = ctl.etat(), r = { ruban, soumis, lances, etat, ctl, hud: () => modeleHud({ vue, etat: ctl.etat(), camera, disposition: DISPO, notions, actes: ['devorer', 'epargner'] }) };
+    const etat = ctl.etat(), r = { ruban, trace, soumis, lances, etat, ctl, hud: () => modeleHud({ vue, etat: ctl.etat(), camera, disposition: DISPO, notions, actes: ['devorer', 'epargner'] }) };
     camera.cx = cam.cx; camera.cy = cam.cy; camera.cible = null;   // une feuille ouverte bouge la vue : elle revient pour le geste suivant
     return r;
   }
