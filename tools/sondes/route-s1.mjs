@@ -1,12 +1,13 @@
 // Sonde du sprint S1, tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8 ; S1-17 et la part Route de S1-20 ; décision 158 c ; rapport
 // docs/v2/s1/lot-s1-2a1.md ; sa fumée : tests/sondes-s1.test.mjs) : la Route change-t-elle la partie, ses refus disent-ils leur
-// jalon, et combien le corps pousse-t-il loin d'elle ? Trois modes :
+// jalon, combien le corps pousse-t-il loin d'elle, et que coûte-t-elle ? Quatre modes :
 //
 //   nice -n 19 node tools/sondes/route-s1.mjs --fourche --lieu detour|lampe|dedale [--graines 1-20] [--options sans,est]
 //     [--duree n] [--sortie f.jsonl] [--json]
 //   node tools/sondes/route-s1.mjs --agreger f.jsonl [g.jsonl …]      (S1-20 ; code 1 si un lieu ne tient pas)
 //   node tools/sondes/route-s1.mjs --refus n --lieu … [--graines a-b] (S1-17, « refus nommé avec son rang, n sur n »)
 //   nice -n 19 node tools/sondes/route-s1.mjs --couloir 3,6,10,sans --lieu detour|dedale [--graines a-b]
+//   node tools/sondes/route-s1.mjs --cout n --lieu detour|dedale [--graines a-b]
 //
 // --fourche, le test de fourche du plan pour un ordre (S1-20 : « l'ordre contre son absence, graines appariées, métrique du
 // lieu ») : le Scripté du lieu joue la même graine sans Route (« sans »), et avec une Route à la place d'un de ses Appels, le jeton
@@ -33,14 +34,21 @@
 // du monde ; « sans » : la carte entière, la Route attire de partout. nees : les cellules nées pendant qu'elle court ; loin : la part de
 // celles qui sont à plus de LOIN_ROUTE (12) cellules de son chemin entier ; jalons : le tic (depuis la pose) de chaque passage ;
 // fin : celui de sa fin (null : usée ou pas finie en 3 000 tics).
+//
+// --cout : sur la même scène, une Route de 3 jalons, n fois chacun, en millisecondes (médiane, p95) : apercu, l'aperçu de l'écran
+// (à chaque mouvement du pointeur qui change de cellule) ; jugement, celui de ses jalons par la commande ; champRoute, le champ de
+// son dernier jalon (à la pose et à chaque passage) ; champAppel, celui d'un Appel au même endroit, pour comparer. intacte : l'empreinte de
+// la partie n'a pas changé. Une machine partagée le dit « sous charge ».
 import { readFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { creerPartie, avancerPartie, evenements, soumettreJoueur, mondeDe, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
+import { creerPartie, avancerPartie, evenements, soumettreJoueur, mondeDe, prendreTrame, rendreTrame, empreintePartie } from '../../src/jeu/partie.js';
 import { creerDistances, PAS, LOIN } from '../../src/logique/distances.js';
 import { gisementTenu } from '../../src/logique/coeur.js';
 import { goal } from '../../src/logique/lieux/objectifs.js';
 import { creerLecteur, EP_NUMERO, EP_TYPE, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, JE_LIBRES, TYPES_EPINGLE, VIDE } from '../../src/interface/lecteur-trame.js';
 import { apercuRoute } from '../../src/interface/route.js';
+import { champDeRoute } from '../../src/logique/route.js';
+import { jugerJalons } from '../../src/logique/intention.js';
 import { jouerScripte, lireLieu } from '../automates/scriptes.mjs';
 import { scoreLieu } from '../arene-j2.mjs';
 
@@ -190,6 +198,32 @@ export function mesurerCouloir({ lieu, graine, rayon, duree = 3000 }) {
   return { couloir: true, lieu, graine, rayon, nees, loin: nees ? +(loin / nees).toFixed(4) : 0, jalons: passages, fin, usee, cellules: org.n };
 }
 
+/** --cout : { apercu, jugement, champRoute, champAppel }, chacun { mediane, p95 } en ms sur `n` appels, après autant pour chauffer. */
+export function mesurerCout({ lieu, graine, n }) {
+  if (!Object.hasOwn(SCENES, lieu)) throw new RangeError(`route-s1 : --cout au lieu ${lieu} (${Object.keys(SCENES).join(', ')})`);
+  if (!(Number.isInteger(n) && n >= 1)) throw new RangeError('route-s1 : --cout n, un entier ≥ 1');
+  const { bras } = SCENES[lieu], jalons = SCENES[lieu].jalons.slice(0, 3), P = creerPartie(lireLieu(lieu), { graine }), M = mondeDe(P), org = M.organismes[1];
+  for (const [x, y] of bras) soumettreJoueur(P, { type: 'appeler', x, y });
+  avancerPartie(P, 900); evenements(P);
+  const trame = prendreTrame(P), vue = creerLecteur().lire(trame.buffer), avant = empreintePartie(P), juge = jugerJalons(M, org, jalons);
+  if (juge.raison !== null || apercuRoute(vue, jalons).refus !== null) throw new RangeError(`route-s1 : ${lieu}, graine ${graine} : la Route du coût est refusée (${juge.raison})`);
+  const J = juge.jalons, nb = J.length / 2 - 1, t = { type: TYPES_EPINGLE.route, x: J[2 * nb], y: J[2 * nb + 1], jalon: nb, jalons: J };
+  const portee = org.P.porteeIntention, bornes = Float64Array.of(Math.ceil(portee * PAS), Math.ceil(2 * portee * PAS)), c = M.travail.cibles, facteur = M.bruitLongueur > 0 ? M.facteurLongueur : null;
+  const chrono = f => {
+    const d = [];
+    for (let k = 0; k < 2 * n; k++) { const t0 = performance.now(); f(); if (k >= n) d.push(performance.now() - t0); }
+    d.sort((a, b) => a - b);
+    return { mediane: +d[n >> 1].toFixed(4), p95: +d[Math.min(n - 1, Math.floor(0.95 * n))].toFixed(4) };
+  };
+  const r = {
+    cout: true, lieu, graine, fois: n, jalons: nb, cellules: org.n,
+    apercu: chrono(() => apercuRoute(vue, jalons)), jugement: chrono(() => jugerJalons(M, org, jalons)),
+    champRoute: chrono(() => champDeRoute(M, t, bornes)), champAppel: chrono(() => { c[0] = t.y * M.L + t.x; M.travail.distances.calculer(M.mur, c, 1, bornes[1], facteur); }),
+  };
+  rendreTrame(P, trame.buffer);
+  return { ...r, intacte: empreintePartie(P) === avant };
+}
+
 function principal(args) {
   const val = (n, d = null) => { const k = args.indexOf(n); return k >= 0 ? args[k + 1] : d; }, lieu = val('--lieu'), [a, b] = val('--graines', args.includes('--fourche') ? '1-20' : '1-5').split('-').map(Number);
   const sortie = val('--sortie'), dire = l => { if (sortie !== null) appendFileSync(sortie, JSON.stringify(l) + '\n'); console.log(JSON.stringify(l)); };
@@ -217,7 +251,11 @@ function principal(args) {
     for (let g = a; g <= b; g++) for (const r of val('--couloir').split(',')) dire(mesurerCouloir({ lieu, graine: g, rayon: r === 'sans' ? null : Number(r) }));
     return 0;
   }
-  throw new RangeError('usage : node tools/sondes/route-s1.mjs --fourche | --agreger | --refus n | --couloir r,… (voir l\'en-tête)');
+  if (args.includes('--cout')) {
+    for (let g = a; g <= b; g++) dire(mesurerCout({ lieu, graine: g, n: Number(val('--cout')) }));
+    return 0;
+  }
+  throw new RangeError('usage : node tools/sondes/route-s1.mjs --fourche | --agreger | --refus n | --couloir r,… | --cout n (voir l\'en-tête)');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
