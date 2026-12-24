@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { modeleHud, disposition } from '../src/interface/hud.js';
 import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE, PROPRIO_LIBRE } from '../src/interface/lecteur-trame.js';
 import { pageDe } from './aides/viser-163.mjs';
-import { banc, resume, appeler, TOUT, EPINGLE, SECONDE, DEPART, NU, TACHE, VIDE_GLISSE } from './aides/ordres-s2c1.mjs';
+import { segment } from './aides/eveil-trame.mjs';
+import { banc, resume, appeler, TOUT, AZUR, EPINGLE, SECONDE, DEPART, NU, TACHE, VIDE_GLISSE } from './aides/ordres-s2c1.mjs';
 
 const net = t => (t ?? null) === null ? null : t.replaceAll('\u00a0', ' ').replaceAll('’', '\'');
 const mot = b => net(b.etat().visee?.mot), message = b => b.etat().message?.cle ?? null;
@@ -40,6 +41,16 @@ test('163 (a) et 161 (b) : là où un toucher au repos ouvre la feuille d\'Azur,
     try { assert.deepEqual(obtenu, attendu); } catch { ecarts.push(`${p} (${genre}) ${azur ? 'Azur' : 'sol'} : ${JSON.stringify(obtenu)}`); }
   }
   assert.ok(sur > 80 && hors > 40, `${sur} points sur elle, ${hors} hors d'elle`); assert.deepEqual(ecarts, []);
+});
+
+test('163 (a) et 161 (b) : Azur borde un flocon que tu tiens — là où un toucher est à elle, [Tenir] ne prend pas le flocon par-dessus elle ; là où il ne l\'est pas, [Tenir] le prend', () => {
+  const etrangers = [...AZUR, ...segment(70, 49, 75, 49), ...segment(74, 50, 74, 53)].map(([x, y]) => [x, y, 2]), ecarts = []; let sur = 0, tenus = 0;
+  for (const genre of ['souris', 'doigt']) for (let y = 47; y <= 53; y += 0.5) for (let x = 67; x <= 75; x += 0.5) {
+    const p = [x + 0.01, y + 0.01], repos = banc({ genre, monde: { etrangers } }); repos.clic(p); const azur = repos.etat().feuille?.genre === 'rivale';
+    const t = banc({ genre, monde: { etrangers } }); t.ordre('tenir'); t.clic(p); if (azur) sur++; if (t.soumis.length > 0) tenus++;
+    if (azur && (t.soumis.length > 0 || resume(t) !== 'tenir' || message(t) !== 'tenirCible')) ecarts.push(`${p} (${genre}) : ${JSON.stringify([t.soumis, resume(t), message(t)])}`);
+  }
+  assert.ok(sur > 200 && tenus > 60, `${sur} points sur elle, ${tenus} Tenir`); assert.deepEqual(ecarts, []);
 });
 
 test('163 (a) et 161 (j) : à la croix, la bulle dit ce qu\'Entrée fera, à côté d\'Azur comme au large : sa feuille, ou l\'Appel vers cette cellule', () => {
@@ -119,6 +130,19 @@ test('161 (e) et 163 (c) : la croix vise la cellule où elle est dessinée, pas 
   assert.ok(cellules.length > 0, 'une cellule sous le mot'); const c = cellules[0];
   mener(b, c); const q = b.ecran(c); assert.ok(Math.abs(q.x - m.x) < 20 && Math.abs(q.y - m.y) < 5, 'la vue n\'a pas bougé : la croix est sous le mot');
   assert.equal(mot(b), 'Explorer jusqu\'ici'); b.touche('Enter'); assert.deepEqual([b.soumis, resume(b)], [[A(c)], 'repos']);
+});
+
+test('161 (e) et 153 (e) : le mot « Azur » posé sur une cellule ne la prend pas à la croix : la bulle et Entrée visent la cellule', () => {
+  const b = banc(), p = pageDe(b.vue, b.camera), E = p.azur.etiquette; b.ctl.etiquettes(p.azur, p.scene, p.mots); assert.equal(E.cachee, false);
+  // sous le mot, une cellule libre qu'Azur ne prend pas (163 a)
+  const W = b.vue.W, sous = []; for (let i = 0; i < b.vue.N; i++) { const c = [i % W, (i - i % W) / W], q = b.ecran(c), loin = AZUR.every(([x, y]) => Math.hypot(x - c[0], y - c[1]) > 3); if (loin && b.vue.proprio[i] === PROPRIO_LIBRE && Math.abs(q.x - E.x) < E.l / 2 && Math.abs(q.y - E.y) < E.h / 2) sous.push(c); }
+  assert.ok(sous.length > 0, 'une cellule sous le mot'); mener(b, sous[0]); assert.deepEqual([b.camera.cx, b.camera.cy], [52, 52], 'la vue n\'a pas bougé');
+  assert.equal(mot(b), 'Explorer jusqu\'ici'); b.touche('Enter'); assert.deepEqual([b.soumis, resume(b)], [[A(sous[0])], 'repos']);
+});
+
+test('161 (b) et 163 (e) : « Explorer ici d\'abord » donné sans autre Appel : l\'épingle posée passe d\'abord, comme la bulle l\'a promis, et l\'Appel d\'après vient second', () => {
+  const b = banc({ monde: { epingles: [] } }); b.ordre('dabord'); b.survol(TACHE); assert.equal(mot(b), 'Explorer ici d\'abord'); b.clic(TACHE);
+  b.trame({ epingles: [{ numero: 4, x: TACHE[0], y: TACHE[1], t0: 301 }] }); assert.deepEqual(b.soumis, [A(TACHE), prioriser(4)]);
 });
 
 test('163 (c) et contre-s1-2c1.md, D2 : « Remplacer quelle épingle ? » ouverte, un mot de la carte touché dit ce qu\'il nomme, et la question revient : l\'ordre n\'est pas perdu', () => {
