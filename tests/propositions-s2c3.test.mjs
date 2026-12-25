@@ -10,8 +10,8 @@ import { goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { creerDocument, role, visible } from './aides/dom.mjs';
 import { CASES, casesBarre } from '../src/interface/ordres.js';
-import { creerHud, disposition, modeleHud, STYLE } from '../src/interface/hud.js';
-import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerHud, modeleHud, STYLE } from '../src/interface/hud.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { GENRES_ANNONCE, GENRES_INTENTION, TYPES_EPINGLE, OR_ORDRE, OR_DABORD, OR_SERVIE } from '../src/interface/lecteur-trame.js';
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
@@ -242,16 +242,13 @@ test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et d
     assert.ok(m.bulle !== null && visible(role(document.body, 'bulle')), `${L}, ${nom} : la bulle est là`);
     assert.ok(m.bulle.x >= 0 && m.bulle.y >= 0 && m.bulle.x + m.bulle.l <= L && m.bulle.y + m.bulle.h <= H, `${L}, ${nom} : dans l'écran`);
     for (const q of ['addition', 'tresor', 'alterne', 'objectif', 'menace', 'lentille', 'pouls', 'moins', 'plus', 'pause', 'vitesse', 'temps', 'barre', 'carnetPage']) if (d.places[q]) assert.ok(!coupe(m.bulle, d.places[q]), `${L}, ${nom} : la bulle coupe ${q}`);
+    // (vraie page, Le détour : au disque, elle cachait « Objectif · flocon riche », que la toile ne dit pas au portrait) sa place : sous les boutons, au-dessus de la barre
+    assert.ok(m.bulle.y >= d.places.moins.y + d.places.moins.h && m.bulle.y + m.bulle.h <= d.places.barre.y, `${L}, ${nom} : sous les boutons, au-dessus de la barre : ${m.bulle.y}`);
+    assert.deepEqual([m.bulle.trait.y0, Math.round(m.bulle.trait.x1)], [m.bulle.y, Math.round(versEcran(camera, p.x + 0.5, p.y + 0.5).x)], `${L}, ${nom} : son trait, de son haut à la chose`);
     if (ordreDit) assert.equal(role(document.body, `ordre-${ordreDit}`).getAttribute('data-propose'), '1', `${L}, ${nom} : la case bat`);
     else { const a = role(document.body, 'bulle-action'); assert.ok(visible(a)); a.declencher('click'); assert.deepEqual(faits.at(-1), ['mordre']); }
     assert.equal(dessiner({ id: 'repu', titre: 'Cœur repu', texte: 'Ton cœur est repu.', partante: false, ancre: { genre: 'monde', x: 52, y: 52, place: null } }).bulle, null, `${L} : première rencontre, comme avant`);
   }
-  // (vraie page, Le détour en 390 × 844 : elle cachait « Objectif · flocon riche ») quand le disque est pris, elle va dans la place libre du
-  // portrait, entre les boutons et la barre, son trait vers la chose
-  const b = scene.relier(), d = disposition(390, 844, { j2: true, u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, 390, 844, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
-  const p = proposer(b.vue, {}, { notions }), pris = { x: d.disque.cx, y: d.disque.cy, l: 2 * d.disque.rayon, h: 2 * d.disque.rayon };
-  const m = modeleHud({ vue: b.vue, etat: b.etat(), camera, disposition: d, notions, etiquettes: [pris], bulle: { ...p, titre: '', partante: false, ancre: { genre: 'monde', x: p.x, y: p.y, place: null } } });
-  assert.ok(m.bulle.y >= d.places.moins.y + d.places.moins.h && m.bulle.y + m.bulle.h <= d.places.barre.y, `sous les boutons, au-dessus de la barre : ${m.bulle.y}`); assert.ok(m.bulle.trait !== null);
   // et elle n'y attend pas derrière une bulle de première rencontre que personne ne voit
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /contexte\.rencontre = d\?\.u1 === true && rencontres\.montree\(\)/);
 });
