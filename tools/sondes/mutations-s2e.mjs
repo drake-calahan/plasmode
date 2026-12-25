@@ -84,13 +84,13 @@ const MUTATIONS = [
   ['R10', 'une rupture contre Azur vivante accuse un reste', RE, 'if (o > JOUEUR && o <= SO_LIGNES && !estReste(vue, j)) return false; }', '}', captures],
   ['R11', 'une cellule à toi coupée du cœur passe pour un reste', VE, 'vue.proprio[i] > JOUEUR && vue.proprio[i] !== PROPRIO_MUR && vue.cellules !== undefined', 'vue.cellules !== undefined', usures],
   // C : la flèche du cœur suit son chemin (point 6)
-  ['C1', 'le chemin d\'un cœur que la règle retient se publie', CO, 'return faim >= 3 && irait ? n : 0;', 'return n;', coeur],
+  ['C1', 'le chemin d\'un cœur que la règle retient se publie', CO, 'return affame && irait && vraie ? n : 0;', 'return n;', coeur],
   ['C2', 'le chemin part de la cible au lieu du cœur', CO, 'distancesCorps(monde, T, id, t, c, SANS_BORNE);\n  let n = 0;', 'distancesCorps(monde, T, id, c, t, SANS_BORNE);\n  let n = 0;', coeur],
   ['C3', 'les pas se rangent l\'un sur l\'autre', TA, '<< (3 * (k % PAS_PAR_ENTIER)); }', '<< (2 * (k % PAS_PAR_ENTIER)); }', coeur],
   ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
   ['C5', 'l\'étiquette ne dit pas qu\'il a faim', EV, '\'Ton cœur a faim : il part vers ce qui te nourrit\'', '\'Ton cœur → ce qui te nourrit\'', coeur],
   ['C6', 'avant son premier pas non plus', EV, '`Ton cœur a faim : il part dans ${entier(pouls)} pouls`', '`Ton cœur part dans ${entier(pouls)} pouls`', coeur],
-  ['C7', 'au téléphone, l\'étiquette longue déborde', LE, 'if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) {', 'if (false) {', large],
+  ['C7', 'au téléphone, l\'étiquette longue déborde', LE, 'if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) {', 'if (false) {', coeur],
   ['C8', 'une flèche d\'un pas est trop courte pour se voir', LE, 'if (n < FLECHE_MIN) {', 'if (false) {', large],
   ['C9', 'l\'étiquette sans place n\'essaie pas l\'autre côté du chemin', LE, 'for (let k = 0; k < 5; k++) {\n    f.x = x; f.y = (k & 1)', 'for (let k = 0; k < 0; k++) {\n    f.x = x; f.y = (k & 1)', large],
   // V : ce que les captures de la vraie page ont montré

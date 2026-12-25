@@ -906,14 +906,18 @@ export function coeurIrait(monde, org, H) {
  * distancesCorps, pasDepuis) ; son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 si sa faim est sous 3, s'il n'irait nulle
  * part (coeurIrait), ou dans un corps qui n'absorbe pas. Lu par la trame (champ 52) ; rien n'y change de l'état (le travail est remis à LOIN).
  * (J2-43 b) Ses premiers chemins se cherchent sans attendre la faim (ESSAI_CHEMIN, comme les annonces rares) : une fonction optimisée avant le premier
- * cœur affamé serait jetée ce jour-là (relevé sur duelMiroir, au tic 4 100). Un essai rend 0.
+ * cœur affamé serait jetée ce jour-là (relevé sur duelMiroir, au tic 4 100). Un cœur déjà sur sa cible n'a pas de chemin : son essai va à une voisine
+ * de son corps, sinon la boucle attend le premier vrai pas (relevé sur la scène disque, au tic 2 100). Un essai rend 0.
  */
 export function cheminDuCoeur(monde, org, H, pas) {
-  const c = H.cellule, T = monde.travail, id = org.id, faim = H.faim, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
-  if (c < 0 || (faim < 3 && !essai)) return 0;
+  const c = H.cellule, T = monde.travail, id = org.id, affame = H.faim >= 3, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
+  if (c < 0 || (!affame && !essai)) return 0;
   const irait = coeurIrait(monde, org, H);
   if (!irait && !essai) return 0;
-  const t = cibleMigration(monde, org, monde.corps[c], c), voisin = monde.voisin;
+  const cible = cibleMigration(monde, org, monde.corps[c], c), voisin = monde.voisin;
+  let t = cible;
+  if (essai && t === c) for (let d = 0; d < voisin.length; d++) if (monde.corps[c + voisin[d]] === monde.corps[c] && monde.proprio[c + voisin[d]] === id) t = c + voisin[d];
+  const vraie = t === cible;
   distancesCorps(monde, T, id, t, c, SANS_BORNE);
   let n = 0;
   for (let i = c; i !== t && n < pas.length;) {
@@ -924,7 +928,7 @@ export function cheminDuCoeur(monde, org, H, pas) {
   }
   effacerC(T);
   if (essai && n > 0) T.essaiAnnonces[ESSAI_CHEMIN]--;
-  return faim >= 3 && irait ? n : 0;
+  return affame && irait && vraie ? n : 0;
 }
 
 export function migrerCoeurs(monde) {
