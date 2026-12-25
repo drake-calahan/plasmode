@@ -44,7 +44,7 @@ const lecteur = creerLecteur();
 const acte = (P, G) => { for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer); ecrireFantome(P, G); const q = prendreTrame(P), a = Array.from(lecteur.lire(q.buffer).apercuActe); rendreTrame(P, q.buffer); return a; };
 const couloir = tresor => () => { const P = creerPartie(lieuCouloir(), { graine: 1 }); avancerPartie(P, 300); mondeDe(P).organismes[1].etat.coeurs[0].tresor[0] = tresor; return P; };
 // (le journal s'arrête au tic lu : plus aucun ordre du joueur ensuite, ce que l'aperçu suppose)
-const contact = tic => () => { const J = lire('./donnees/s1-2c2-merci-g1.json').journal, P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: 1, journal: J.filter(o => o.tic < tic) }); avancerPartie(P, tic, { auDela: true }); return P; };
+const contact = tic => () => { const J = lire('./donnees/s1-2f-coeur-duree-g1.json').journal, P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: 1, journal: J.filter(o => o.tic < tic) }); avancerPartie(P, tic, { auDela: true }); return P; };
 /** La dernière cellule du corps (par indice) à `d` pas du cœur, et l'ordre qui l'y mène. */
 function ordre(P, d) {
   const m = mondeDe(P), org = m.organismes[1], c = org.etat.coeurs[0].cellule; let t = -1;

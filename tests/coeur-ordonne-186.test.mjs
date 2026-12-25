@@ -20,7 +20,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('\u2019', '\''), lireLieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const cameraDe = (v, L = 1400, H = 966) => { const c = creerCamera({ largeur: v.W, hauteur: v.H }); redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 }); return c; };
-const JOURNAL = JSON.parse(readFileSync(new URL('./donnees/s1-2c2-merci-g1.json', import.meta.url), 'utf8')).journal;
+const JOURNAL = JSON.parse(readFileSync(new URL('./donnees/s1-2f-coeur-duree-g1.json', import.meta.url), 'utf8')).journal;
 
 // ---------------------------------------------------------------- la règle
 

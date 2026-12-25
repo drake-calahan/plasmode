@@ -47,8 +47,9 @@ function pris(P, c, duree) {
 test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis continue jusqu\'à 15 s et dit au champ 45 le S qu\'elle prendra', () => {
   assert.equal(FANTOME.prise, 150, 'quinze secondes');
   let vus = [0, 0];
-  // (le journal de l'essai D2 est refait depuis la décision 161 k, même outil et même graine : les deux Morsures étaient en 51, 59 et 50, 59)
-  for (const [tic, x, y] of [[1470, 54, 57], [1500, 53, 57]]) {
+  // (le journal de l'essai D2 est refait depuis la décision 161 k, même outil et même graine : les deux Morsures étaient en 51, 59 et 50, 59 ; et de nouveau à la
+  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57)
+  for (const [tic, x, y] of [[1440, 55, 59], [1560, 54, 59]]) {
     const P = partieAu(tic), avant = empreintePartie(P), c = { type: 'mordre', cible: 2, x, y }, S = pris(P, c, 150);
     const G = lancerFantome(P, c, { mode: 'complet' }); assert.equal(G.refus, 0, `tic ${tic} : la Morsure part`);
     let n = 0; while (!avancerFantome(G, 0).fini) n++;
@@ -68,20 +69,21 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
 
 test('168 (c) : le S pris avant l\'ordre ne compte pas : une seconde Morsure annonce ce qu\'elle prendra, elle', () => {
   // (mutation M4, survivante de la première passe : aucune partie de l'essai précédent n'avait encore mordu)
-  // (refondu avec le journal de la décision 161 k : tic 1470, en 51, 59 puis en 57, 58, où la seconde ne prenait rien ; ici elle prend)
-  const P = partieAu(2500), c = { type: 'mordre', cible: 2, x: 67, y: 38 }; soumettre(mondeDe(P), { ...c, org: 1 }); avancerPartie(P, 100, { auDela: true });
+  // (refondu avec le journal de la décision 161 k : tic 1470, en 51, 59 puis en 57, 58, où la seconde ne prenait rien ; ici elle prend ; et avec celui de la
+  // décision 186 i : tic 2500, en 67, 38 puis en 68, 37)
+  const P = partieAu(1790), c = { type: 'mordre', cible: 2, x: 53, y: 59 }; soumettre(mondeDe(P), { ...c, org: 1 }); avancerPartie(P, 100, { auDela: true });
   const deja = mondeDe(P).organismes[1].etatJ2.evolution.morsure; assert.ok(deja > 0.1, `la première a pris ${deja} S`);
-  const b = { type: 'mordre', cible: 2, x: 68, y: 37 }, S = pris(P, b, 150), G = lancerFantome(P, b, { mode: 'complet' }); assert.equal(G.refus, 0, 'la seconde part'); assert.ok(S > 1, `elle prend ${S} S`);
+  const b = { type: 'mordre', cible: 2, x: 53, y: 57 }, S = pris(P, b, 150), G = lancerFantome(P, b, { mode: 'complet' }); assert.equal(G.refus, 0, 'la seconde part'); assert.ok(S > 1, `elle prend ${S} S`);
   for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
   assert.equal(trameDuFantome(P, G).acte[F.AA_K1], Math.round(1000 * S), `${S} S, sans les ${deja} S d'avant`); annulerFantome(G);
 });
 
 // (S1-2c3, contre-s1-2c2.md, m1, E2 : la remise à zéro au lancement n'avait pas d'essai ; sans elle, le premier aperçu dit d'une Morsure ce qu'une autre prenait)
 test('168 (c) : un aperçu ne dit jamais la prise de l\'aperçu précédent : ni une autre Morsure, tant que la sienne n\'est pas sue, ni une coupe', () => {
-  const P = partieAu(2500), c = { type: 'mordre', cible: 2, x: 67, y: 38 }, G = lancerFantome(P, c, { mode: 'complet' });
+  const P = partieAu(1790), c = { type: 'mordre', cible: 2, x: 53, y: 59 }, G = lancerFantome(P, c, { mode: 'complet' });
   for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
   assert.equal(trameDuFantome(P, G).acte[F.AA_Y], 150, 'la première sait la sienne'); annulerFantome(G);
-  for (const d of [{ type: 'mordre', cible: 2, x: 68, y: 37 }, { type: 'couper', x0: 80, y0: 55, x1: 80, y1: 58, cible: 2 }]) {
+  for (const d of [{ type: 'mordre', cible: 2, x: 53, y: 57 }, { type: 'couper', x0: 54, y0: 57, x1: 54, y1: 60, cible: 2 }]) {
     const H = lancerFantome(P, d, { mode: 'complet' }); assert.equal(H.refus, 0, d.type);
     assert.deepEqual([...trameDuFantome(P, H).acte], [0, 0, 0, 0, 0, 0, 0, 0], `${d.type} : au lancement, rien n'est encore su`); annulerFantome(H);
   }

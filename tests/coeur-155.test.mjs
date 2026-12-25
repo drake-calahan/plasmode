@@ -169,22 +169,29 @@ test('155 c, 157 e : l\'annonce au carnet — sans marche, la cause et le remèd
 });
 
 // (157 e) l'annonce « il part dans 1 pouls » sur un cœur qui n'a nulle part où aller, déjà à sa cible ou au contact d'une autre, était fausse
-test('157 e : une marche ne se date (champ 48, EC_EFFET) que si le cœur va marcher : jamais à sa cible, ni à 6 cellules d\'Azur ; et un cœur daté marche', () => {
-  const P = creerPartie(avec('contact'), { graine: 7 }), A = creerScripteLieu('contact'), lecteur = creerLecteur();
-  let dates = 0, tenus = 0, attendu = null; const faux = [];
-  for (let t = 0; t < 2400; t++) {
-    avancerPartie(P, 1);
-    const ev = evenements(P);
-    if (t === attendu && !ev.some(e => e.type === 'coeurDeplace' && e.org === 1 && e.cause === 'faim')) faux.push(t);
-    if (t % 60 === 29) {   // une demi-pulsation avant l'heure des pas
-      const T = prendreTrame(P), v = lecteur.lire(T.buffer), E = v.echeances;
-      for (let r = 0; r < EC_LIGNES; r++) if (E[r * EC_LARGEUR + EC_GENRE] === GENRES_ECHEANCE.faim) { if (E[r * EC_LARGEUR + EC_EFFET] < 0) tenus++; else { dates++; attendu = E[r * EC_LARGEUR + EC_EFFET]; } }
-      rendreTrame(P, T.buffer);
+// (refondu à la réunion de T2a, décision 186 i : la partie de la graine 7 change sous la conduite d'Azur de 171, où deux annonces sur dix-sept tombent parce que le
+// cœur mange entre-temps. Forme d'avant : la graine 7 seule, une annonce non suivie au plus, sans dire pourquoi. Désormais une annonce que la faim ne quitte
+// pas est toujours suivie d'un pas, sans exception, sur trois graines ; celles d'un cœur renourri avant l'heure sont comptées à part : il n'a plus faim)
+test('157 e : une marche ne se date (champ 48, EC_EFFET) que si le cœur va marcher : jamais à sa cible, ni à 6 cellules d\'Azur ; et un cœur daté marche, sauf s\'il a mangé avant l\'heure', () => {
+  let dates = 0, tenus = 0, renourris = 0;
+  for (const graine of [7, 3, 5]) {
+    const P = creerPartie(avec('contact'), { graine }), A = creerScripteLieu('contact'), lecteur = creerLecteur();
+    let attendu = null; const faux = [];
+    for (let t = 0; t < 2400; t++) {
+      avancerPartie(P, 1);
+      const ev = evenements(P);
+      if (t === attendu && !ev.some(e => e.type === 'coeurDeplace' && e.org === 1 && e.cause === 'faim')) { if (mondeDe(P).organismes[1].etat.coeurs[0].faim === 0) renourris++; else faux.push(t); }
+      if (t % 60 === 29) {   // une demi-pulsation avant l'heure des pas
+        const T = prendreTrame(P), v = lecteur.lire(T.buffer), E = v.echeances;
+        for (let r = 0; r < EC_LIGNES; r++) if (E[r * EC_LARGEUR + EC_GENRE] === GENRES_ECHEANCE.faim) { if (E[r * EC_LARGEUR + EC_EFFET] < 0) tenus++; else { dates++; attendu = E[r * EC_LARGEUR + EC_EFFET]; } }
+        rendreTrame(P, T.buffer);
+      }
+      A.apres(P, ev);
     }
-    A.apres(P, ev);
+    assert.deepEqual(faux, [], `graine ${graine} : annoncées, le cœur a encore faim, et jamais faites`);
   }
   assert.ok(dates > 0 && tenus > 0, `${dates} dates, ${tenus} cœurs tenus`);
-  assert.ok(faux.length <= 1, `annoncées et jamais faites : ${faux}`);
+  assert.ok(dates - renourris > 2 * renourris, `${dates} dates, ${renourris} d'un cœur renourri avant l'heure`);
 });
 
 test('155 c : la règle écrite, lue sur la mesure (docs/v2/s1/releves/155-coeur-fixe.jsonl) : le cœur reste en place à l\'Éveil, au Détour et à La lampe ; Premier contact, où le Scripté y perd la graine 3, garde la règle d\'avant', () => {
