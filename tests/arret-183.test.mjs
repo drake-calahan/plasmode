@@ -118,9 +118,10 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
   assert.equal(mourir([[68, 51]])[0], 'Ce bras s\'use contre Azur');
   assert.deepEqual(mourir([[68, 51], [68, 53]]), ['Ce bras s\'use contre un reste d\'Azur', 'Ce bras s\'use contre un reste d\'Azur. Mords-le, ou rappelle ton bras.']);
   // une cellule morte loin de toute rivale ne s'est pas usée contre elle ; ni une morte il y a plus de dix secondes
-  { const { r, v } = suite({ corps: [...CORPS, [67, 52]], tic: 299 }, {}); assert.equal(premier(r, v), CAUSES.sucre[1]); }
-  // ni une cellule morte au contact, mais de l'autre côté du corps, loin de la tête de ce bras
-  { const OUEST = [[46, 52, AZUR]], { r, v } = suite({ corps: [...CORPS, [47, 52]], etrangers: OUEST, tic: 299 }, { etrangers: OUEST }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
+  { const { r, v } = suite({ corps: [...CORPS, [67, 52]], tic: 299, ordres: [ordre({ sans: 0 })] }, {}); assert.equal(premier(r, v), CAUSES.sucre[1]); }
+  // ni une cellule morte au contact, mais de l'autre côté du corps, loin de la tête de ce bras. (Sabotage F14) Avant sa mort, l'Appel avance encore (`sans` : 0) :
+  // la forme d'avant le disait déjà arrêté, et « il attend du sucre », tenu un pouls, cachait le mot d'après
+  { const OUEST = [[46, 52, AZUR]], { r, v } = suite({ corps: [...CORPS, [47, 52]], etrangers: OUEST, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: OUEST }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, tic: 199, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 200, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 301 }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
 });
 

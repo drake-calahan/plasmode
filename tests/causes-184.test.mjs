@@ -106,6 +106,12 @@ test('184 (a) : une Morsure qu\'Azur annonce seulement ne mord pas encore, un po
   assert.deepEqual(de(-1), ['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls']);
 });
 
+test('184 (a) : le bras d\'une Morsure d\'Azur part de son corps à elle, pas de celui du joueur : elle vise loin dans ton corps, et mord où elle te touche', () => {
+  // elle vise (52, 52), quinze cellules derrière la tête du bras : tracé depuis ton corps, son bras n'irait nulle part, et rien ne serait dit mordu
+  const de = (x, y) => { const j2 = { intentionsAutres: [[AZUR, G.morsure, x, y, 1, -1]] }; return modeleDe(...[235, 239, 299, 300].map(tic => lire({ contact: PRES, j2, tic }))).tombes.map(t => net(t.texte)); };
+  assert.deepEqual(de(52, 52), ['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls']);
+});
+
 // ---------------------------------------------------------------- (b) le prix d'une Poussée
 
 /** L'aperçu calculé d'un acte : `termes` (champ 31), le Trésor du cœur ; ce que le bandeau en dit. */
@@ -145,12 +151,13 @@ test('184 (c) : journal du quatrième joueur neuf, graine 14, 4:17 — le reste 
 });
 
 test('184 (c) : une rupture par l\'usure nomme elle aussi ce qui l\'a le plus usée', () => {
-  const i = 52 * 104 + 66, dit = gris => {
-    const cellules = [[67, 51], [67, 52], [67, 53]], v = F.creerLecteur().lire(trameEveil({ tic: 300, corps: CORPS.slice(0, -1), etrangers: cellules.map(([x, y]) => [x, y, AZUR]), j2: codeAzur(CORPS.length, 3), evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.usure }] }));
+  const i = 52 * 104 + 66, dit = (gris, cellules = [[67, 51], [67, 52], [67, 53]]) => {
+    const v = F.creerLecteur().lire(trameEveil({ tic: 300, corps: CORPS.slice(0, -1), etrangers: cellules.map(([x, y]) => [x, y, AZUR]), j2: codeAzur(CORPS.length, 3), evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.usure }] }));
     for (const [x, y] of cellules.slice(0, gris)) v.cellules[F.CE_LARGEUR * (y * v.W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
     return net(modeleDe(v).ruptures[0].texte);
   };
-  assert.deepEqual([0, 1, 2, 3].map(dit), ['Rompu ici : usé au contact d\'Azur', 'Rompu ici : usé au contact d\'Azur', 'Rompu ici : usé par un reste d\'Azur', 'Rompu ici : usé par un reste d\'Azur']);
+  assert.deepEqual([0, 1, 2, 3].map(n => dit(n)), ['Rompu ici : usé au contact d\'Azur', 'Rompu ici : usé au contact d\'Azur', 'Rompu ici : usé par un reste d\'Azur', 'Rompu ici : usé par un reste d\'Azur']);
+  assert.equal(dit(1, [[67, 51], [67, 52]]), 'Rompu ici : usé au contact d\'Azur', 'une grise et une vive : autant des deux, ce n\'est pas un reste');
 });
 
 test('184 : un combat où les deux côtés perdent n\'est pas un combat contre un reste ; le reste gris y garde son nom', () => {
