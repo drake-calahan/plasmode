@@ -111,6 +111,7 @@ const MUTATIONS = [
   ['V23', 'les panneaux ne se mesurent pas pour les mots de la carte', HU, 'm.motsCarte = etiquettes.length > 0;', 'm.motsCarte = false;', captures],
   ['V24', 'au portrait, l\'étiquette de l\'objectif reste sous la feuille', LE, 'if (sousPlace(E, eviterBulle)) E.cachee = true;', '', captures],
   ['V25', 'le trait d\'Azur barre les mots de la carte', LE, 'if (s.azur) etiquetteAzur(s.azur);', 'if (s.azur) { anneauAzur(s.azur); etiquetteAzur(s.azur); }', captures],
+  ['V26', 'la puce choisie laisse voir le corps au travers', HU, 'const ENFONCE = `background: ${COULEURS_BARRE.fondArmee};', 'const ENFONCE = `background: rgba(214, 170, 60, 0.5);', captures],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
