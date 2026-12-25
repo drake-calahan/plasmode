@@ -34,7 +34,8 @@ const PLEINE = () => monde({
 });
 const QUESTION = { x: 50, y: 60, typeAppel: 'etendue' };
 
-test('163 (c) : la liste des genres est complète : chaque mot que les trois modules posent sur la carte a son sujet, ou null (la carte de lecture)', async () => {
+// (titre refondu à S1-2c3, décision 172 b, 2 : un mot sans sujet laisse le toucher passer ; forme d'avant : « ou null (la carte de lecture) »)
+test('163 (c) : la liste des genres est complète : chaque mot que les trois modules posent sur la carte a son sujet, ou null (le toucher va à ce qui est dessous)', async () => {
   const { SUJETS } = await import('../src/interface/etiquettes.js');
   const lire = f => readFileSync(new URL(`../src/interface/${f}.js`, import.meta.url), 'utf8'), genres = new Set();
   for (const m of lire('ressenti').matchAll(/\b(?:etiquette|epingle)\('(\w+)'/g)) genres.add(m[1]);
@@ -45,23 +46,28 @@ test('163 (c) : la liste des genres est complète : chaque mot que les trois mod
   assert.equal(genres.size, 17, [...genres].join(' '));   // les cinq autres (vide, objectif, menace, marque, fleche) n'ont pas de genre dans la scène
 });
 
-test('163 (c) : aucun mot tracé sur la carte ne laisse poser un Appel dessous, sous les trois lentilles et pendant une question ; ses chiffres de Flux, posés sur ce qu\'ils nomment, laissent passer', () => {
-  const vus = new Set();
+// (refondu à S1-2c3, décision 172 b, 2 : « Un mot de la carte n'avale pas un ordre. ») Forme d'avant : « aucun mot tracé sur la carte ne laisse poser un
+// Appel dessous » ; pour chaque mot, `r.soumis` vide, aucune question, et « une feuille ou la carte de lecture, pas rien ». Un mot qui ouvre une feuille
+// garde cette règle ; un mot qui n'en ouvre pas donne maintenant, au toucher, ce que donne le même point sans mot
+test('163 (c) et 172 (b) 2 : un mot tracé sur la carte ouvre la feuille de ce qu\'il nomme, sans Appel dessous ; un mot qui n\'ouvre rien laisse le toucher à ce qui est dessous, sous les trois lentilles et pendant une question', () => {
+  const vus = new Set(), ouvrent = new Set(), passent = new Set(), fait = r => [r.soumis, r.lances, r.etat.feuille, r.etat.question, r.etat.message?.cle ?? null, r.etat.loupe !== null];
   for (const page of [{}, { etat: { lentille: 1 } }, { etat: { lentille: 2 }, solidite: 2 }, { etat: { question: QUESTION } }]) for (const genre of ['souris', 'doigt']) {
-    const b = sur(PLEINE(), page, { genre });
+    const b = sur(PLEINE(), page, { genre }), nu = doigt(PLEINE(), { camera: CAMERA, genre });
     for (const m of b.ecrits) {
       if (/^[±+−]? ?\d+( S)?$/.test(m.texte) && m.texte !== '20 S' && !page.etat?.question) continue;   // les chiffres de Flux : l'essai suivant
       vus.add(m.texte);
       for (const [dx, dy] of [[0, 0], [-5, 0], [5, 0], [0, 4], [0, -4]]) {
         const r = b.toucher([m.x + dx, m.y + dy]);
-        assert.deepEqual(r.soumis, [], `« ${m.texte} » (${genre}, lentille ${page.etat?.lentille ?? 0}) : un Appel dessous`);
-        assert.equal(r.etat.question, null, `« ${m.texte} » : ni la question d'un Appel`);
-        assert.ok(r.etat.feuille !== null || r.etat.lecture !== null, `« ${m.texte} » : une feuille ou la carte de lecture, pas rien`);
+        assert.equal(r.etat.lecture, null, `« ${m.texte} » : aucune carte de lecture à la place d'un ordre`);
+        if (r.etat.feuille !== null) { ouvrent.add(m.texte); assert.deepEqual([r.soumis, r.etat.question], [[], null], `« ${m.texte} » (${genre}, lentille ${page.etat?.lentille ?? 0}) : un Appel dessous`); continue; }
+        passent.add(m.texte); assert.deepEqual(fait(r), fait(nu.toucher([m.x + dx, m.y + dy])), `« ${m.texte} » (${genre}, lentille ${page.etat?.lentille ?? 0}, ${dx}, ${dy}) : ce qui est dessous répond`);
       }
     }
   }
   for (const t of ['vide', 'ta cellule tombe dans 2 pouls', 'Ton cœur → flocon', 'Objectif · flocon riche', '✂ Scalpel 1:00', '20 S', 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
   assert.ok([...vus].some(t => /^Coupe d'Azur dans/.test(t)), [...vus].join(' | '));
+  for (const t of ['vide', 'Objectif · flocon riche', '✂ Scalpel 1:00']) assert.ok(passent.has(t) && !ouvrent.has(t), `${t} n'ouvre rien : ${[...passent].join(' | ')}`);
+  for (const t of ['ta cellule tombe dans 2 pouls', 'Ton cœur → flocon', '20 S', 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
 });
 
 test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annoncée, la cellule qui tombe, le cœur en marche, la Poussée, la structure d\'Azur', () => {
@@ -82,7 +88,9 @@ test('163 (c) : le mot d\'une épingle ouvre sa feuille, celle-là même : « en
   }
 });
 
-test('163 (c) : le cœur affamé et le site ouvrent leur feuille ; une rupture, un trou, une annonce parée, le cœur passé ailleurs se lisent sur place, sans Appel', () => {
+// (refondu à S1-2c3, 172 b, 2) forme d'avant : « une rupture, un trou, une annonce parée […] se lisent sur place, sans Appel » : aucun ordre soumis, et la
+// carte de lecture du lieu nommé, à moins d'un px de lui. Le toucher y vaut maintenant celui du point
+test('163 (c) et 172 (b) 2 : le cœur affamé, le site, le cœur passé ailleurs ouvrent leur feuille ; une rupture, un trou, une annonce parée laissent passer le toucher', () => {
   const faim = sur(monde({ coeurs: [{ x: 40, y: 52, faim: 2 }], s1: { echeances: [[4, 240, 420, 40, 52, 2]] } })), t = faim.ecrits.find(e => /cœur|sucre/i.test(e.texte));
   assert.ok(t, faim.ecrits.map(e => e.texte).join(' | ')); assert.equal(faim.toucher([t.x, t.y]).etat.feuille?.genre, 'coeur');
   const s = sur(monde({ j3: { sitesOrgane: [site(54, 52, 7, F.ETATS_SITE.germe)] } })), m = mot(s, '7 sur 10');
@@ -91,19 +99,21 @@ test('163 (c) : le cœur affamé et le site ouvrent leur feuille ; une rupture, 
     M.ruptures.push({ x: 50, y: 52, texte: 'Rompu ici : ta coupe', t0: 300 }); M.trous.push({ x: 64, y: 58, x0: 63, y0: 58, x1: 65, y1: 58, texte: 'un trou de 2 cases reste', t0: 300 });
     M.parees.push({ x: 56, y: 40, texte: 'Coupe parée', age: 0, t0: 300 }); M.sauts.push({ x0: 58, y0: 52, x1: 40, y1: 52, texte: 'ton cœur bat ici', t0: 300 });
   };
-  const b = sur(monde(), { modele });
-  for (const [texte, x, y] of [['Rompu ici : ta coupe', 50, 52], ['un trou de 2 cases reste', 64, 58], ['Coupe parée', 56, 40]]) {
-    const e = mot(b, texte), r = b.toucher([e.x, e.y]), q = b.ecran(x, y);
-    assert.deepEqual([r.soumis.length, r.etat.question, r.etat.feuille], [0, null, null], texte);
-    assert.ok(r.etat.lecture && Math.hypot(r.etat.lecture.x - q[0], r.etat.lecture.y - q[1]) < 1, `${texte} : la carte de lecture du lieu nommé, ${JSON.stringify(r.etat.lecture)}`);
+  const b = sur(monde(), { modele }), nu = doigt(monde(), { camera: CAMERA }); let appels = 0;
+  for (const texte of ['Rompu ici : ta coupe', 'un trou de 2 cases reste', 'Coupe parée']) {
+    const e = mot(b, texte), r = b.toucher([e.x, e.y]), s = nu.toucher([e.x, e.y]); appels += r.soumis.length;
+    assert.deepEqual([r.soumis, r.etat.question, r.etat.feuille, r.etat.lecture], [s.soumis, s.etat.question, s.etat.feuille, null], texte);
+    assert.ok(r.soumis.length === 1 || r.etat.feuille !== null || r.etat.message !== null, `${texte} : le toucher répond`);
   }
+  assert.ok(appels > 0, 'sur le sol nu, un Appel');
   const c = mot(b, 'ton cœur bat ici'); assert.equal(b.toucher([c.x, c.y]).etat.feuille?.genre, 'coeur');
 });
 
-test('163 (c) : « vide » se lit, sous Flux aussi où « 0 S » s\'écrit dessus ; à côté du mot, le flocon se touche comme avant ; un chiffre de Flux laisse passer l\'Appel vers le flocon qu\'il compte', () => {
+// (refondu à S1-2c3, 172 b, 2) forme d'avant : sur « vide », `[effet(r), r.soumis.length]` valait `['rien', 0]`, et la carte de lecture s'ouvrait
+test('163 (c) et 172 (b) 2 : sur « vide » comme à côté du mot, le flocon se touche, sous Flux aussi où « 0 S » s\'écrit dessus ; un chiffre de Flux laisse passer l\'Appel vers le flocon qu\'il compte', () => {
   for (const page of [{}, { etat: { lentille: 1 } }]) {
     const b = sur(monde(), page), m = mot(b, 'vide'), r = b.toucher([m.x, m.y]);
-    assert.deepEqual([effet(r), r.soumis.length], ['rien', 0]); assert.ok(r.etat.lecture);
+    assert.deepEqual([effet(r), r.soumis[0]?.typeAppel, r.etat.lecture], ['appel', 'gisement', null], 'sur le mot');
     const q = b.ecran(60, 64), a = b.toucher(q);   // deux cellules sous le centre : dans son disque, hors du mot
     assert.deepEqual([effet(a), a.soumis[0]?.typeAppel], ['appel', 'gisement'], 'hors du mot');
   }
@@ -138,18 +148,20 @@ test('163 (c) : la feuille d\'une épingle ouverte, son propre mot la referme sa
   r = b.toucher([deux.x, deux.y], ouvrir); assert.deepEqual([r.etat.feuille?.numero, r.soumis.length], [5, 0]);
 });
 
-test('163 (c) : la carte de lecture d\'un mot reste tant que la souris est près, suit son lieu quand la vue bouge, et se ferme au geste suivant, à un bouton, à Échap, au loin', () => {
-  const ouvert = (suite, genre = 'souris') => { const b = sur(monde(), {}, { genre }), m = mot(b, 'vide'), r = b.toucher([m.x, m.y]); assert.ok(r.etat.lecture, 'ouverte'); return suite(r.ctl, m, b) ?? r.ctl.etat().lecture; };
-  const survol = (ctl, x, y) => ctl.gestes.pointeur({ phase: 'bouge', id: 1, x, y, t: 5000, genre: 'souris', bouton: -1 });
-  assert.ok(ouvert((ctl, m) => { survol(ctl, m.x + 30, m.y); ctl.image(5000, 0); }), 'à 30 px');
-  assert.ok(ouvert((ctl, m) => { survol(ctl, m.x + 5, m.y); for (let t = 5000; t < 9000; t += 100) ctl.image(t, 0); }), 'le repos de la souris ne la remplace pas');
-  assert.equal(ouvert((ctl, m) => { survol(ctl, m.x + 60, m.y); }), null, 'à 60 px');
-  assert.equal(ouvert(ctl => { ctl.gestes.touche({ phase: 'bas', code: 'Escape', t: 5000, repete: false }); }), null, 'Échap');
-  assert.equal(ouvert(ctl => { ctl.bouton('pause'); }), null, 'un bouton');
-  assert.equal(ouvert((ctl, m, b) => { const p = b.ecran(70, 66); ctl.gestes.pointeur({ phase: 'bas', id: 1, x: p[0], y: p[1], t: 5000, genre: 'souris', bouton: 0 }); ctl.gestes.pointeur({ phase: 'haut', id: 1, x: p[0], y: p[1], t: 5040, genre: 'souris', bouton: 0 }); }), null, 'le toucher suivant');
-  const l = ouvert((ctl, m, b) => { b.camera.cx += 3; ctl.image(5000, 0); const q = b.ecran(60, 62), e = ctl.etat().lecture; assert.ok(Math.hypot(e.x - q[0], e.y - q[1]) < 0.01, `${JSON.stringify(e)} contre ${q}`); }, 'doigt');
-  assert.ok(l, 'le lieu est encore à l\'écran');
-  assert.equal(ouvert((ctl, m, b) => { b.camera.cx += 80; ctl.image(5000, 0); }, 'doigt'), null, 'le lieu sort de l\'écran');
+// (refondu à S1-2c3, 172 b, 2) forme d'avant, sept points : « la carte de lecture d'un mot reste tant que la souris est près (30 px, 9 s de repos), suit
+// son lieu quand la vue bouge, et se ferme au geste suivant, à un bouton, à Échap, au loin (60 px) ». Aucun toucher n'ouvre plus cette carte ; elle
+// reste celle du repos de la souris et de l'appui long, qui ne passent pas devant un ordre
+test('172 (b) 2 : aucun toucher n\'ouvre de carte de lecture ; le repos de la souris sur un mot ouvre la sienne, et le toucher qui suit la ferme et répond', () => {
+  for (const genre of ['souris', 'doigt']) {
+    const b = sur(monde(), {}, { genre }), m = mot(b, 'vide'), r = b.toucher([m.x, m.y]); assert.equal(r.etat.lecture, null, genre);
+    if (genre === 'doigt') continue;
+    const q = b.toucher([m.x, m.y], ctl => {
+      const bouge = (x, t) => ctl.gestes.pointeur({ phase: 'bouge', id: 1, x, y: m.y, t, genre, bouton: -1 });
+      bouge(m.x + 6, 100); bouge(m.x, 140); for (let t = 200; t < 990; t += 100) ctl.image(t, 0);
+      assert.ok(ctl.etat().lecture !== null, 'le repos la montre');
+    });
+    assert.equal(q.etat.lecture, null); assert.deepEqual(q.soumis.map(c => c.type), ['appeler'], 'le toucher répond');
+  }
 });
 
 test('163 (c) : la partie arrêtée, le mot d\'une première apparition reste et se touche (« Veine en déclin », graine 13 à 1:11) ; en marche il s\'efface après ses 6 s', () => {
@@ -163,8 +175,9 @@ test('163 (c) : la partie arrêtée, le mot d\'une première apparition reste et
   assert.deepEqual(jouer(false), [1, 1, 0, 0, 0]);
 });
 
-test('163 (c) : une plaque de texte qui cache la carte prend le doigt : l\'Objectif, la Menace, la ligne du carnet, la ligne d\'un refus, la carte de lecture tenue', () => {
+// (refondu à S1-2c3, 172 b, 2) forme d'avant : la liste finissait par « la carte de lecture tenue », `.hud .carte[data-tenue="1"]` ; aucun toucher ne l'ouvre plus
+test('163 (c) : une plaque de texte qui cache la carte prend le doigt : l\'Objectif, la Menace, la ligne du carnet, la ligne d\'un refus', () => {
   const r = STYLE.split('\n').find(l => l.startsWith('.hud .objectif.u1,') && l.includes('pointer-events: auto'));
-  assert.ok(r, 'la règle'); for (const s of ['.hud .objectif.u1', '.hud .menace.u1', '.hud .carnet.u1 > span', '.hud .refus > span', '.hud .carte[data-tenue="1"]']) assert.ok(r.split('{')[0].split(',').map(x => x.trim()).includes(s), s);
+  assert.ok(r, 'la règle'); for (const s of ['.hud .objectif.u1', '.hud .menace.u1', '.hud .carnet.u1 > span', '.hud .refus > span']) assert.ok(r.split('{')[0].split(',').map(x => x.trim()).includes(s), s);
   assert.match(r, /touch-action: none/);
 });

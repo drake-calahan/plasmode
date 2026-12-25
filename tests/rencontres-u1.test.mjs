@@ -44,7 +44,7 @@ const flocon = (v, numero, x, y) => { v.objectif[F.OB_GISEMENT] = numero; v.gise
 test('U1-9 : les textes des bulles (audit § 3.5, décision 125 c) passent le relevé du lexique', () => {
   // (refondu au lot I5-carmin : les bulles de l'acte II s'ajoutent à la suite, les bits d'avant ne bougent pas ; forme
   // d'avant : assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur']);)
-  assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid']);
+  assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid', 'morsure', 'tenir', 'relier']);   // (S1-2c3, 173 a, 4) forme d'avant : la liste finissait à 'raid'
   assert.equal(DUREE_BULLE, 10);
   const R = creerRencontres({ lieu: 'detour', notions: ['poussee'] });
   const v = coeur(pont(azur(scalpel(delie(epingle(flocon(vueVide(3), 4, 6, 6), 3, 3), 1, 9.2), 5, 1793), 8, 8), 4, 4), 2, 2, true);
@@ -137,7 +137,8 @@ test('U1-9 : la bulle se ferme au premier geste sur ce qu\'elle désigne ; l\'ob
 });
 
 test('157 (j), N5 : la bulle « Cœur repu » ne vient que sur une épingle dont la feuille offre [Poussée], et s\'en va si elle ne l\'offre plus', () => {
-  const vues = 1 << BULLES.indexOf('epingle'), v = tic => epingle(coeur(vueVide(tic), 6, 6, true), 3, 4);
+  // (S1-2c3, 173 a, 4) la bulle de la Morsure, vue elle aussi ; forme d'avant : `const vues = 1 << BULLES.indexOf('epingle')`
+  const vues = (1 << BULLES.indexOf('epingle')) | (1 << BULLES.indexOf('morsure')), v = tic => epingle(coeur(vueVide(tic), 6, 6, true), 3, 4);
   const neuve = (o = {}) => creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'], vues, ...o });
   const refus = {
     'aucun Appel libre': w => { w.jetons[F.JE_LIBRES] = 0; }, 'une Morsure': w => { w.epingles[F.EP_TYPE] = 5; },

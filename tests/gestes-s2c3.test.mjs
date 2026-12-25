@@ -161,7 +161,7 @@ test('172 (b) 1 : [Appel ici] pose l\'Appel sur la cellule libre du doigt, [Mord
   assert.deepEqual([b.soumis, resume(b), b.annules.length], [[{ type: 'appeler', x: 76, y: 69, typeAppel: 'etendue' }], 'repos', 1]);
   b = morsure(); assert.equal(b.ctl.bouton('confirmer'), true); assert.deepEqual(b.soumis.map(c => [c.type, c.cible]), [['mordre', 2]]);
   b = feuille(); assert.equal(b.ctl.bouton('appel'), true); assert.deepEqual([b.soumis, resume(b)], [[{ type: 'appeler', x: 76, y: 68, typeAppel: 'etendue' }], 'repos']);
-  b = feuille(); assert.equal(b.ctl.bouton('morsure'), true); assert.equal(resume(b), 'apercu'); assert.deepEqual(b.soumis, []);
+  b = feuille(); assert.equal(b.ctl.bouton('morsure'), true); assert.equal(b.etat().fantome?.type, 'mordre'); assert.deepEqual(b.soumis, []);
   // un aperçu ouvert par une feuille n'a pas ce bouton, ni rien à lui répondre
   assert.equal(b.etat().appelIci, null); assert.equal(b.ctl.bouton('appelIci'), false);
 });
@@ -187,11 +187,16 @@ test('172 (b) 1 : un ordre armé, ou T, lève le doute (166 a) : il part sans qu
 const DOUTES = lire('./donnees/doute-172.json');
 test('172 (b) 1 : les ordres du cinquième joueur neuf, rejoués à leur trame et à leur caméra : graine 21, tics 1690, 1740, 2280, 3560 ; graine 22, tics 2670 et 2710', () => {
   const G = DOUTES.filter(e => e.a !== undefined); assert.deepEqual([...new Set(G.map(e => `${e.graine} ${e.tic}`))], ['21 1690', '21 1740', '21 2280', '21 3560', '22 2670', '22 2710']);
+  const loin = [];
   for (const e of G) for (const libres of [1, 0]) {
     const r = doigt(vueRatee(e, { libres }), { graine: e.graine, camera: e.camera, notions: TOUT }).glisser(e.de, e.a), ou = `${e.nom}, ${libres} libre`;
     if (libres === 0 && r.etat.question !== null) { assert.equal(r.etat.question.type, 'mordre', ou); continue; }   // loin de ton corps : l'épingle à lever d'abord, puis l'aperçu et ses deux boutons
-    assert.deepEqual(r.soumis, [], `${ou} : ${r.ruban}`); lesDeux(offerts(r.hud()), r.ruban, ou);
+    assert.deepEqual(r.soumis, [], `${ou} : ${r.ruban}`);
+    // hors du doute (ton corps à plus de PORTEE_PEAU du doigt), ni Appel libre ni épingle à lever : rien ne peut partir, et l'écran le dit
+    if (libres === 0 && offerts(r.hud()).length === 0) { assert.equal(r.etat.message?.cle, 'sansJeton', ou); loin.push(`${e.graine} ${e.tic}`); continue; }
+    lesDeux(offerts(r.hud()), r.ruban, ou);
   }
+  assert.deepEqual(loin, ['21 3560', '22 2670']);
 });
 
 // ---------------------------------------------------------------- 172 (b) 2 : un mot de la carte n'avale pas un ordre

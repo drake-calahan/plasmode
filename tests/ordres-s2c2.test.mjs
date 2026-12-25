@@ -34,20 +34,23 @@ const ordres = d => ({ ordres: Array.from({ length: 6 }, (_, r) => { const l = n
 const BORD = [...AZUR, ...segment(70, 49, 75, 49), ...segment(74, 50, 74, 53)].map(([x, y]) => [x, y, 2]);
 const POINTS = []; for (let y = 47; y <= 53; y += 0.5) for (let x = 67; x <= 75; x += 0.5) POINTS.push([x + 0.01, y + 0.01]);
 
+// (refondu à S1-2c3, décision 172 b, 1) forme d'avant : le glisser y posait l'Appel à tous les points (`1, 'appeler', 'gisement'`) ; là où la peau d'Azur et
+// ton corps sont à 2,25 cellules du doigt, il ouvre la feuille d'Azur, [Appel au flocon] d'abord, et le bouton donne le même ordre
 test('166 (a) : un toucher au repos y ouvre la feuille d\'Azur ; [D\'abord] armé y prend le flocon, comme [Tenir], et la bulle le dit avant ; un glisser y pose l\'Appel, son ruban le nomme', () => {
-  const ecarts = []; let douteux = 0;
+  const ecarts = []; let douteux = 0, demandes = 0;
   for (const genre of ['souris', 'doigt']) for (const p of POINTS) {
     const repos = banc({ genre, monde: { etrangers: BORD } }); repos.clic(p); const f = repos.etat().feuille;
     if (f?.genre !== 'rivale' || f.sol?.dabord !== true) continue;
     douteux++; assert.deepEqual(repos.soumis, [], 'au repos, rien ne se pose');
     const d = banc({ genre, monde: { etrangers: BORD } }); d.ordre('dabord'); if (genre === 'souris') d.survol(p); const dit = genre === 'souris' ? mot(d) : 'Prendre ce flocon d\'abord'; d.clic(p);
     const g = banc({ genre, monde: { etrangers: BORD } }); g.glisser(DEPART, p);
+    if (g.soumis.length === 0) { demandes++; assert.equal(resume(g), 'feuille rivale'); assert.equal(g.ctl.bouton('appelFlocon'), true, `${p} (${genre})`); }
     // ton corps tient ce flocon : [Tenir] armé y va aussi, à la cellule que la feuille offrait
     const t = banc({ genre, monde: { etrangers: BORD } }); t.ordre('tenir'); t.clic(p); assert.deepEqual([t.soumis, resume(t)], [[appeler([f.sol.cible.x, f.sol.cible.y], 'gisement', 'tenir')], 'repos'], `Tenir, ${genre} ${p}`);
     const fait = [d.soumis.length, d.soumis[0]?.typeAppel, dit, resume(d), g.soumis.length, g.soumis[0]?.type, g.soumis[0]?.typeAppel];
     try { assert.deepEqual(fait, [1, 'gisement', 'Prendre ce flocon d\'abord', 'repos', 1, 'appeler', 'gisement']); } catch { ecarts.push(`${p} (${genre}) : ${JSON.stringify(fait)}`); }
   }
-  assert.ok(douteux >= 15, `${douteux} points douteux`); assert.deepEqual(ecarts, []);
+  assert.ok(douteux >= 15, `${douteux} points douteux`); assert.deepEqual(ecarts, []); assert.ok(demandes >= 1 && demandes < douteux / 2, `${demandes} glissers demandés`);
 });
 
 test('166 (a), 164 (a) et 161 (j) : à la croix, sans ordre armé, la bulle d\'un point douteux dit « Ouvrir sa feuille », ce qu\'Entrée fait ; un ordre armé y prend le flocon', () => {

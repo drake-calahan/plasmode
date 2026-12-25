@@ -60,16 +60,25 @@ const presse = (o = {}) => vueDe(descriptionEveil({ gisements: [], taches: [], e
   j2: { ...codeAzur(COEUR.length, PRESSE.length), intentionsAutres: [] } }));
 const PORTRAITS = [['doigt', 3.48, 5], ['doigt', 6.5, 3], ['doigt', 6.5, 0]];
 
-test('170 (a) : Azur contre ton cœur, un glisser sur sa peau est une Morsure ; plus près de toi que d\'elle, un Appel ; au toucher, ton cœur ouvre sa feuille', () => {
+// (refondu à S1-2c3, décision 172 b, 1) forme d'avant : plus près de toi que d'elle, `assert.deepEqual([m.ruban, effet(m)], ['appel', 'appel'], ou)`, un Appel
+// posé en silence. Le ruban le dit toujours ; là où ta peau et la sienne sont toutes deux à 2,25 cellules du doigt, l'écran demande : sa feuille,
+// l'Appel en premier, rien de soumis ; (161 d) et loin d'elle, sur une cellule à toi, Tenir ou Relier
+test('170 (a) et 172 (b) 1 : Azur contre ton cœur, un glisser sur sa peau est une Morsure ; plus près de toi que d\'elle, un Appel, demandé si sa peau est là aussi ; au toucher, ton cœur ouvre sa feuille', () => {
   for (const [genre, echelle, graine] of PORTRAITS) {
-    const b = doigt(presse(), { graine, genre, camera: { cx: 44, cy: 52, echelle, palier: 1 } }), de = b.ecran(24, 52); let peau = 0, sous = 0, toi = 0;
+    const b = doigt(presse(), { graine, genre, camera: { cx: 44, cy: 52, echelle, palier: 1 } }), de = b.ecran(24, 52); let peau = 0, sous = 0, toi = 0, demandes = 0, bras = 0;
     for (let y = 46; y <= 58; y += 0.5) for (let x = 37; x <= 45.5; x += 0.5) {
       const p = b.ecran(x, y), elle = b.proche(p, 2).d, corps = b.proche(p, 1).d; if (Math.abs(elle - corps) < 0.3) continue;
       const m = b.glisser(de, p), ou = `${genre} × ${echelle}, graine ${graine}, doigt (${x}, ${y}) : elle à ${elle.toFixed(2)}, toi à ${corps.toFixed(2)}`;
       if (elle < corps && elle < 2) { peau++; assert.deepEqual([m.ruban, effet(m)], ['morsure', 'morsure'], ou); const e = b.toucher(p).etat; if ((e.feuille ?? e.loupe?.candidats[0])?.genre === 'coeur') sous++; }
-      else if (corps < elle) { toi++; assert.deepEqual([m.ruban, effet(m)], ['appel', 'appel'], ou); }
+      else if (corps < elle) {
+        const w = b.vise(p), surToi = b.vue.proprio[Math.floor(w.y) * b.vue.W + Math.floor(w.x)] === 1, doute = elle <= 2.25 && corps <= 2.25;
+        // (161 d) sur une cellule à toi, loin d'elle, le glisser va d'un endroit de ton corps à un autre : Relier, ou Tenir
+        toi++; if (surToi && !doute) { bras++; assert.ok(['tenir', 'relier'].includes(m.ruban) && m.soumis[0]?.ordre === m.ruban, ou); continue; }
+        assert.equal(m.ruban, 'appel', ou); assert.equal(effet(m), doute ? 'azur' : 'appel', ou);
+        if (effet(m) === 'azur') { demandes++; const D = m.hud().feuille.decisions.map(d => d.nom); assert.ok(/^appel/.test(D[0]) && D.includes('morsure'), `${ou} : ${D}`); assert.deepEqual(m.soumis, [], ou); }
+      }
     }
-    assert.ok(peau > 60 && toi > 60, `${genre} × ${echelle} : ${peau} sur elle, ${toi} sur toi`);
+    assert.ok(peau > 60 && toi > 60 && demandes > 20 && demandes < toi, `${genre} × ${echelle} : ${peau} sur elle, ${toi} sur toi, ${demandes} demandés`); assert.ok(bras > 5, `${bras} d'un bras à l'autre`);
     if (echelle < 5) assert.ok(sous > 20, `au portrait, ton cœur répond au toucher à ${sous} de ces points : c'est là que le glisser partait en Appel`);
   }
 });

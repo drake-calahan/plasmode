@@ -81,11 +81,12 @@ const mots = s => [...s.scene.ressenti.etiquettes, ...s.mots.filter(m => m.l > 0
 
 test('captures : ton cœur à la merci d\'Azur, dans une vraie partie : le panneau dit qui, dans combien et quoi faire, et aucun mot n\'en couvre un autre, aux trois tailles', () => {
   const { v, r, j } = partieAMerci(2363); assert.equal(j.ticMerci, 2353);
+  // (refondu à S1-2c3, décision 173 a, 3 : les mots de la plaque) forme d'avant de l'annonce : /^Sort d.Azur dans/
   for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
     const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts: r.modele.sorts }), ou = `${L} × ${H}`;
     assert.match(net(m.menace?.titre), /^Azur va dévorer ton cœur dans 0:0\d$/, ou); assert.equal(net(m.menace.ligne), 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.', ou);
-    const T = mots(pageDe(v, c)); assert.ok(T.some(e => /^Sort d.Azur dans/.test(net(e.texte))), `${ou} : l'annonce est sur la carte`);
+    const T = mots(pageDe(v, c)); assert.ok(T.some(e => /^Azur dévore ton cœur dans/.test(net(e.texte))), `${ou} : l'annonce est sur la carte`);
     for (let a = 0; a < T.length; a++) for (let b = a + 1; b < T.length; b++) assert.ok(!centrees(T[a], T[b]), `${ou} : « ${T[a].texte} » sur « ${T[b].texte} »`);
   }
 });

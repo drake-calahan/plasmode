@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerHud } from '../src/interface/hud.js';
+import { creerHud, STYLE } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, pointVise } from '../src/interface/camera.js';
@@ -100,12 +100,14 @@ test('164, garde de 163 (a) : un site de nœud sous le doigt passe avant la peau
   for (const genre of ['structure', 'structureAutre', 'corps']) assert.equal(visee([{ genre }])?.org, 2, `${genre} ne passe pas avant elle`);
 });
 
-test('164, garde de 163 (c) : la carte de lecture ouverte par un mot se dit tenue au modèle de l\'écran, celle du survol non', () => {
+// (refondu à S1-2c3, décision 172 b, 2) forme d'avant : « la carte de lecture ouverte par un mot se dit tenue au modèle de l'écran, celle du survol non » :
+// `r.etat.lecture` y était ouverte et `r.hud().tenue` vrai. Un mot n'ouvre plus cette carte, et aucune ne prend plus le doigt
+test('164, garde de 163 (c) : un mot n\'ouvre pas de carte de lecture ; celle du survol, ouverte, laisse passer le toucher', () => {
   const vue = monde({ gisements: [{ numero: 0, x: 60, y: 62, reste: 0, resteInitial: 200, rayon: 3 }] }), b = sur(vue), m = mot(b, 'vide'), r = b.toucher([m.x, m.y]);
-  assert.ok(r.etat.lecture); assert.equal(r.hud().tenue, true, 'elle prend le doigt : sa carte ne laisse pas passer un toucher');
+  assert.equal(r.etat.lecture, null); assert.deepEqual(r.soumis.map(c => c.type), ['appeler'], 'le toucher va au flocon vide');
   const s = b.toucher(b.ecran(76, 70)); s.ctl.bouton('fermer'); const q = b.ecran(60, 62);
   s.ctl.gestes.pointeur({ phase: 'bouge', id: 1, x: q[0], y: q[1], t: 9000, genre: 'souris', bouton: -1 }); for (let t = 9000; t < 12000; t += 100) s.ctl.image(t, 0);
-  assert.ok(s.ctl.etat().lecture, 'le repos de la souris ouvre la sienne'); assert.equal(s.hud().tenue, false);
+  assert.ok(s.ctl.etat().lecture, 'le repos de la souris ouvre la sienne'); assert.equal('tenue' in s.hud(), false); assert.doesNotMatch(STYLE, /\.carte(?![\w-])[^{]*\{[^}]*pointer-events: auto/);
 });
 
 test('164, garde de 163 (a) : l\'automate à l\'écran, son glisser vers un flocon tombé sur Azur, passe par [Appel au flocon] de la feuille d\'Azur', () => {
