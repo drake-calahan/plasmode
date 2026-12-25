@@ -3410,6 +3410,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // rencontres.fermer()), et son trait vers la chose (un filet tourné)
   const bulleTrait = creer('div', 'bulle-trait', 'bulle-trait', hud), bulleP = creer('div', 'bulle', 'bulle', hud);
   const buTitre = creer('div', 'titre', 'bulle-titre', bulleP), buTexte = creer('div', 'texte', 'bulle-texte', bulleP);
+  buTexte.setAttribute('role', 'status'); buTexte.setAttribute('aria-live', 'polite');   // (S1-2c3, 161 h ; WCAG 4.1.3) la case qui bat ne se voit pas de tous
   // (S1-2c3, décision 168 e) le bouton d'une proposition qui n'a pas de case dans la barre : [Mordre]
   const buAction = bouton('action', 'bulle-action', bulleP, '', () => { if (dernier?.bulle?.bouton) controle.bouton(dernier.bulle.bouton); });
   const buFermer = bouton('fermer', 'bulle-fermer', bulleP, '\u00d7', () => fermerBulle());
