@@ -9,19 +9,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cibleAppel } from '../src/interface/selection.js';
+import { cibleAppel, RAYON_JALON, SOMMET_JALON } from '../src/interface/selection.js';
 import { pointVise } from '../src/interface/camera.js';
 import { passageVersPart } from '../src/interface/vue-ecran.js';
 import { bulleRelier, BULLES } from '../src/interface/textes/ordres.js';
 import { JOUEUR, PROPRIO_LIBRE, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
-import { scene } from '../src/interface/lentilles.js';
+import { scene, HAUTEUR_ETIQUETTE } from '../src/interface/lentilles.js';
 import { PORTEE_PEAU } from '../src/interface/visee.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { banc, resume, TOUT, EPINGLE, CORPS, NU, DEPART } from './aides/ordres-s2c1.mjs';
 import { bancBras, relier, mur, DEUX_BRAS, HAUT, BAS } from './aides/relier-s2c3.mjs';
 import { segment } from './aides/eveil-trame.mjs';
-import { doigt, vueRatee } from './aides/viser-163.mjs';
+import { doigt, vueRatee, pageDe } from './aides/viser-163.mjs';
 
 const net = t => ((t ?? null) === null ? null : t.replaceAll('\u00a0', ' ').replaceAll('’', '\''));
 const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
@@ -52,6 +52,19 @@ test('161 (d) : d\'un bras à l\'autre, à la souris et au doigt : le ruban dit 
     assert.deepEqual(b.soumis, [], 'rien n\'est parti'); lacher(b, BAS);
     assert.deepEqual(b.soumis, [relier(HAUT, BAS)], genre); assert.equal(resume(b), 'repos'); assert.equal(b.etat().visee, null);
   }
+});
+
+// (page, Premier contact, graine 14) « Relier · 9 cellules » s'écrivait sur la goutte « 2 » du second bras : le numéro ne se lisait plus
+test('161 (d) : l\'étiquette du ruban ne couvre aucune des deux gouttes, aux trois tailles de l\'écran ; un ruban sans goutte garde la sienne', () => {
+  for (const [largeur, hauteur] of [[1400, 966], [823, 707], [390, 844]]) {
+    const b = tirer(bancBras({ largeur, hauteur }), HAUT, BAS), p = pageDe(b.vue, b.camera, { etat: b.etat() }), mot = p.ecrits.filter(q => q.texte === bulleRelier(14)), e = p.scene.ordres.echelle;
+    assert.equal(mot.length, 1, 'le mot du ruban, une fois');
+    const J = p.scene.ordres.jalons; assert.equal(J.length, 2);
+    for (const j of J) assert.ok(Math.abs(mot[0].x - j.x) >= 4 * mot[0].texte.length + RAYON_JALON * e || mot[0].y + HAUTEUR_ETIQUETTE / 2 <= j.y - SOMMET_JALON * e || mot[0].y - HAUTEUR_ETIQUETTE / 2 >= j.y, `${largeur} : le mot à ${mot[0].y}, la goutte ${j.rang} de ${j.y - SOMMET_JALON * e} à ${j.y}`);
+    assert.ok(mot[0].y >= HAUTEUR_ETIQUETTE / 2, 'dans l\'écran');
+  }
+  const b = tirer(bancBras(), HAUT, PRES), r = b.etat().ruban, mot = pageDe(b.vue, b.camera, { etat: b.etat() }).ecrits.find(q => q.texte === BULLES.tenirBras);
+  assert.equal(mot.y, r.y - 28, 'sans goutte, à 28 px du doigt comme avant');
 });
 
 test('161 (d) : Relier refusé, Tenir : d\'un endroit d\'un bras à un autre du même bras, ou un mur entre deux bras ; le ruban dit Tenir, et Tenir part', () => {
