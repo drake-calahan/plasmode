@@ -1,8 +1,9 @@
 // Mesure des allocations d'un redessin de la toile en pleine mêlée (décision 184 (g) du J3), lancée par tests/ecran-allocations.test.mjs dans un processus à part :
-//   node --expose-gc --no-concurrent-recompilation --min-semi-space-size=128 --max-semi-space-size=128 tests/aides/allocations-melee.mjs [--debut 2120]
+//   node --expose-gc --no-concurrent-recompilation --min-semi-space-size=128 --max-semi-space-size=128 tests/aides/allocations-melee.mjs [--debut 1440]
 // La contre-épreuve de S1-2e (docs/v2/s1/contre-s1-2e.md, défaut 7) l'a trouvé : la mesure d'Éveil (allocations-ecran.mjs) n'a ni rivale, ni combat, ni cause
-// écrite. Ici, la partie du quatrième joueur neuf à Premier contact, graine 13, cent trames de suite (3:32 à 3:42) à 1400 × 966 : cinq mots par image, la
-// flèche du cœur, les restes gris. Même méthode : trames gardées, relues dans un tampon fixe ; toile muette ; aucun ramassage pendant la mesure.
+// écrite. Ici, la partie du quatrième joueur neuf à Premier contact, graine 13, cent trames de suite (2:24 à 2:34) à 1400 × 966 : six mots par image, la
+// flèche du cœur, les restes gris. (Décision 186 i : c'est la fenêtre qui en écrit le plus dans sa vraie partie, Azur rendant ses ordres ; forme d'avant : 3:32,
+// cinq mots sous la conduite d'Azur d'alors, trois et demi dans la vraie partie.) Même méthode : trames gardées, relues dans un tampon fixe ; toile muette ; aucun ramassage pendant la mesure.
 // Sortie : une ligne JSON { trames, mots (par image), meme (octets par redessin de la même trame, comme les images d'un tic), neuve (une trame neuve à
 // chaque image, la relecture retirée), ramassages }.
 import v8 from 'node:v8';
@@ -16,7 +17,7 @@ import { disposition } from '../../src/interface/hud.js';
 import { rejouerNeuf } from './rejeu-neuf.mjs';
 
 const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name === 'new_space'), jeunes = () => v8.getHeapSpaceStatistics()[ESPACE_JEUNE].space_used_size;
-const pause = ms => new Promise(r => setTimeout(r, ms)), rang = process.argv.indexOf('--debut'), DEBUT = rang < 0 ? 2120 : Number(process.argv[rang + 1]), TRAMES = 100, MESURES = 400;
+const pause = ms => new Promise(r => setTimeout(r, ms)), rang = process.argv.indexOf('--debut'), DEBUT = rang < 0 ? 1440 : Number(process.argv[rang + 1]), TRAMES = 100, MESURES = 400;
 
 const gardees = [], modeles = [], premier = creerLecteur(), ressenti = creerRessenti();
 rejouerNeuf(13, { joueur: 'd', fin: DEBUT + TRAMES + 1, suivre(m, P) {

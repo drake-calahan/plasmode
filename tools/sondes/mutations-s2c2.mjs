@@ -46,7 +46,7 @@ const MUTATIONS = [
   ['E1', 'le reste d\'une Poussée ne garde pas sa place', AN, 'o.x = p.x; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle);', 'o.x = -900; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle);', ecran],
   ['E2', 'la Poussée d\'une Route s\'écrit sur le rang de son jalon', AN, 'sortie.y -= (route ? SOMMET_JALON * echelle : SOMMET_EPINGLE)', 'sortie.y -= SOMMET_EPINGLE', ecran],
   ['E3', 'pendant une question, chaque numéro s\'écrit deux fois', LE, 'optionsRess.question = s.marques.length > 0;', 'optionsRess.question = false;', ecran],
-  ['E4', '« en attente » se pose sur un flocon', RE, '(rang === 0 && couvre(o, p, lieu, propre))', '(rang === 0 && coupeUne(o, K.evites, K.nTrajet))', ecran],   // (motif revu, S1-2e : la flèche du cœur en marche reste libre avant un flocon)
+  ['E4', '« en attente » se pose sur un flocon', RE, '(rang === 0 && couvre(o, p, lieu, propre))', '(rang === 0 && coupeUne(o, EVITES, K.nTrajet))', ecran],   // (motif revu, S1-2e : la flèche du cœur en marche reste libre avant un flocon)
   ['E5', '« Ton cœur ne reçoit rien » se colle à « Rompu ici »', RE, ' || (genre === \'faim\' && colle(o))', '', ecran],
   ['E6', 'la bulle de première rencontre prend le doigt', HU, 'box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }', 'box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 3; }', ecran],
   ['E7', 'sa croix redevient petite', HU, 'top: 0; min-width: calc(44px * var(--e, 1)); min-height: calc(44px * var(--e, 1));', 'top: 0; min-width: calc(24px * var(--e, 1)); min-height: calc(24px * var(--e, 1));', ecran],
