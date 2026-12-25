@@ -1526,7 +1526,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // (S1-1d) le trait de service, l'onde, la croix d'une rupture, les glyphes des sites, et leurs étiquettes, sous les épingles
     tracerOrdres(ctx, s.ordres, echelleToile, police, policeGrasse);   // (161 i) sous les étiquettes
-    if (s.azur) traitAzur(s.azur);   // (S1-2c2, vu aux captures) sous les mots : il barrait « la première tombe »
+    if (s.azur) anneauAzur(s.azur);
     if (s.ressenti) { tracerRessenti(ctx, s.ressenti, echelleToile); ctx.setLineDash(PLEIN); }
     // les épingles, en goutte (décision 154 d ; avant, un cercle sur la cible, comme un flocon) : la tête pleine (Appel sur un
     // gisement), trouée (étendue), à carré (Tenir) ; en tirets et vide, la cible en attente d'un jeton
@@ -1569,7 +1569,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices
     if (couches !== null) dessinerJ2(couches);
     if (s.objectif) anneauObjectif(s.objectif);
-    if (s.azur) anneauAzur(s.azur);
+    if (s.azur) etiquetteAzur(s.azur);
     tracerVisee(ctx, s.ordres, echelleToile);
     return s;
   }
@@ -1588,16 +1588,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.fillStyle = '#1b1203'; ctx.font = policeGrasse; ctx.fillText(insecable(a.texte), E.x, E.y); ctx.font = police;
   }
 
-  // (décision 155 e) l'étiquette d'Azur loin de son anneau : un trait l'y relie, sous sa plaque et sous les mots de la carte
-  function traitAzur(a) {
-    const E = a.etiquette;
-    if (E.cachee || !(a.place > COTES_AZUR)) return;
-    const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);
-    ctx.setLineDash(PLEIN);
-    for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? 'rgba(0, 0, 0, 0.7)' : COULEUR_AZUR; ctx.lineWidth = q === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(E.x, E.y); ctx.stroke(); }
-  }
-  // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir, et son étiquette à droite (plaque
-  // bleue, texte sombre, gras)
+  // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir ; (S1-2c2, vu aux captures) tracé sous les mots de la carte,
+  // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
   function anneauAzur(a) {
     // (lot U1e, 138 b) le repère d'Azur non révélée : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
     ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);
@@ -1611,6 +1603,13 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.fillStyle = COULEUR_AZUR; ctx.beginPath();
       ctx.moveTo(x0 + c * 12, y0 + s * 12); ctx.lineTo(x0 - s * 7, y0 + c * 7); ctx.lineTo(x0 + s * 7, y0 - c * 7); ctx.closePath(); ctx.fill();
     }
+    const E = a.etiquette;
+    if (E.cachee || !(a.place > COTES_AZUR)) return;
+    const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);
+    for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? 'rgba(0, 0, 0, 0.7)' : COULEUR_AZUR; ctx.lineWidth = q === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(E.x, E.y); ctx.stroke(); }
+  }
+  // son étiquette (plaque bleue, texte sombre, gras), après les autres mots
+  function etiquetteAzur(a) {
     const E = a.etiquette;
     if (E.cachee) return;   // (lot U1d, U1-12) cachée par une plus forte
     ctx.fillStyle = COULEUR_AZUR; ctx.fillRect(E.x - E.l / 2, E.y - E.h / 2 - 2, E.l, E.h + 4);
