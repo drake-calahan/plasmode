@@ -88,6 +88,8 @@ const MUTATIONS = [
   ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
   ['P19', 'au portrait, sa bulle couvre le disque', HU, 'if (d.portrait && pire > 0) {', 'if (false) {', propose],
   ['P20', 'au portrait, elle attend une bulle que personne ne voit', 'src/jeu/principal.js', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', 'contexte.rencontre = rencontres.montree();', propose],
+  // B : un panneau coupé (161, critère 2)
+  ['B1', 'au portrait, l\'état Délié est coupé', HU, '(portrait ? DELIE_PORTRAIT : DELIE)(', '(DELIE)(', ecran],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
