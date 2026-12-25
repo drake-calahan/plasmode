@@ -1,0 +1,91 @@
+// Décision 172 (c), point 1 : la prévision ne compte que ce que l'acte change. Le cinquième joueur neuf (docs/v2/s1/neuf-s1-1-e.md) a renoncé
+// à trois coupes et à une Morsure parce que l'aperçu lui annonçait des morts « à toi » qui n'en venaient pas : elles meurent sans l'acte aussi.
+// Ses deux parties se rejouent ici ordre par ordre ; à chacune de ses treize coupes, l'aperçu est comparé à la règle, jouée un pouls avec la
+// coupe et un pouls sans elle, les rivales décidant comme en jeu.
+// Mutations qui doivent faire échouer un essai : le témoin ne joue pas ; ses morts, ses chutes, ses termes ou son Humeur ne sont pas ôtés ; le
+// témoin reçoit l'acte ; l'acte ne repart pas de la partie ; le témoin mal compté dans la progression ; il joue plus d'un tic par appel.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { avancer, soumettre } from '../src/logique/monde.js';
+import { avancerPartie, copierDans, creerJumelle, empreintePartie, mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { ecrireFantome, lancerFantome, annulerFantome, avancerFantome, resultatFantome, FANTOME } from '../src/jeu/fantome.js';
+import { creerLecteur, AF_MEURENT } from '../src/interface/lecteur-trame.js';
+import { texteFantome } from '../src/interface/hud.js';
+import { rejouerNeuf } from './aides/rejeu-neuf.mjs';
+import { duel, coupeTravers, termesS, finir } from './aides/duel.mjs';
+
+// un pouls joué par la règle dans une copie de la partie, rivales comprises, avec la commande ou sans
+function jouer(P, J, commande) {
+  copierDans(J, P);
+  if (commande !== null) soumettre(J.monde, { ...commande, org: 1 });
+  for (let t = 0; t < FANTOME.tics; t++) { avancer(J.monde); J.monde.evenements.length = 0; }
+  return J.monde;
+}
+const changes = (avant, org, avec, sans) => { const l = []; for (let i = 0; i < avant.length; i++) if (avant[i] === org && avec.proprio[i] !== org && sans.proprio[i] === org) l.push(i); return l; };
+
+test('172-2 : ses treize coupes, graines 21 et 22 — les cellules « à toi » de l\'aperçu sont celles que la coupe tue, pas celles qui meurent sans elle', () => {
+  const vus = []; let aveugles = 0;
+  for (const graine of [21, 22]) {
+    let A = null, B = null, lecteur = creerLecteur();
+    rejouerNeuf(graine, { joueur: 'e', fin: graine === 21 ? 3931 : 2921, avant(c, m, P) {
+      if (c.type !== 'couper') return;
+      if (A === null) { A = creerJumelle(P); B = creerJumelle(P); }
+      const avant = Uint8Array.from(m.proprio), avec = jouer(P, A, c), sans = jouer(P, B, null);
+      const F = lancerFantome(P, c, { mode: 'complet' }); finir(F); const R = resultatFantome(F);
+      const toi = R.morts.filter(i => avant[i] === 1), mesure = changes(avant, 1, avec, sans);
+      assert.ok(Math.abs(toi.length - mesure.length) <= 1, `graine ${graine}, tic ${m.tic} : l'aperçu dit ${toi.length} à toi, la coupe en tue ${mesure.length}`);
+      const elle = R.morts.filter(i => avant[i] === 2), sienne = changes(avant, 2, avec, sans);
+      assert.ok(Math.abs(elle.length - sienne.length) <= 1, `graine ${graine}, tic ${m.tic} : l'aperçu dit ${elle.length} à Azur, la coupe en tue ${sienne.length}`);
+      for (let i = 0; i < avant.length; i++) if (avant[i] === 1 && sans.proprio[i] !== 1) aveugles++;
+      // ce que la trame porte et ce que l'écran en dit
+      ecrireFantome(P, F); const t = prendreTrame(P), v = lecteur.lire(t.buffer);
+      assert.equal(v.additionFantome[AF_MEURENT], R.morts.length);
+      if (toi.length === 0) assert.doesNotMatch(texteFantome(v, c), /à toi/, `graine ${graine}, tic ${m.tic}`);
+      rendreTrame(P, t.buffer); annulerFantome(F); vus.push(m.tic);
+    } });
+  }
+  assert.deepEqual(vus, [1870, 2140, 2620, 2800, 3510, 3930, 1160, 1320, 1760, 2160, 2310, 2770, 2920]);
+  assert.ok(aveugles >= 20, `sans la coupe, ${aveugles} cellules à lui meurent quand même dans ces treize pouls : l'aperçu les lui comptait`);
+});
+
+test('172 (c) 1 : une coupe dans ton corps — morts, chutes, termes et Humeur sont ceux du pouls avec elle, moins ceux du même pouls sans elle', () => {
+  for (const [t, graine] of [[1200, 1], [1500, 2], [1800, 1]]) {
+    const P = duel(t, graine), m = mondeDe(P), c = coupeTravers(P), N = m.N, avant = Uint8Array.from(m.proprio), delie = Int32Array.from(m.tDelie), revele = Uint8Array.from(m.organismes[1].revele), t0 = termesS(m);
+    const S = lancerFantome(P, null, { mode: 'complet' }); finir(S);
+    const W = S.jumelle.monde, sans = { proprio: Uint8Array.from(W.proprio), tDelie: Int32Array.from(W.tDelie), t: termesS(W), h: W.organismes[2].humeur[0] }, seul = resultatFantome(S); annulerFantome(S);
+    const F = lancerFantome(P, c, { mode: 'complet' }); finir(F);
+    const A = F.jumelle.monde, R = resultatFantome(F), t1 = termesS(A), vu = i => avant[i] === 1 || (avant[i] !== 0 && revele[i] === 1);
+    const morts = [], brut = [];
+    for (let i = 0; i < N; i++) if (vu(i) && A.proprio[i] !== avant[i]) { brut.push(i); if (sans.proprio[i] === avant[i]) morts.push(i); }
+    assert.deepEqual(R.morts, morts, `tic ${t} : les morts que la coupe fait`);
+    assert.ok(morts.length > 0);
+    const tombe = (w, i) => w.proprio[i] === avant[i] && w.tDelie[i] >= 0;
+    for (const i of R.chutes) assert.ok(!(tombe(sans, i) && delie[i] < 0) && sans.proprio[i] === avant[i], `la cellule ${i} tombait déjà sans la coupe`);
+    const noms = ['revenu', 'entretien', 'pertes', 'echanges'];
+    noms.forEach((k, a) => {
+      assert.ok(Math.abs(R.addition[k] - (t1[a] - t0[a])) <= 1e-9, `${k} : le pouls entier`);
+      assert.ok(Math.abs(R.change[k] - (t1[a] - sans.t[a])) <= 1e-9, `${k} : ce que la coupe change, ${R.change[k]} pour ${t1[a] - sans.t[a]}`);
+    });
+    assert.ok(Math.abs(R.change.surplus - noms.reduce((s, k) => s + R.change[k], 0)) <= 1e-9);
+    assert.equal(R.humeur, A.organismes[2].humeur[0] - sans.h, 'l\'Humeur');
+    // sans acte, il n'y a rien à ôter : l'aperçu d'aucune commande reste le pouls lui-même
+    assert.deepEqual(seul.change, seul.addition);
+    annulerFantome(F);
+  }
+});
+
+test('172 (c) 1 : le témoin tient le budget — un tic au plus par appel de budget nul, le progrès compte les deux pouls, la partie n\'a pas bougé', () => {
+  const P = duel(1200), e0 = empreintePartie(P), c = coupeTravers(P), F = lancerFantome(P, c, { mode: 'complet' });
+  let appels = 0, r = { fini: false, progression: 0 };
+  while (!r.fini && appels < 1000) {
+    const s = avancerFantome(F, 0); appels++;
+    assert.ok(s.progression > r.progression, 'le progrès avance à chaque appel');
+    assert.ok(Math.abs(s.progression - appels / (2 * FANTOME.tics)) < 1e-9, `appel ${appels} : ${s.progression}`); r = s;
+  }
+  assert.equal(appels, 2 * FANTOME.tics, 'deux pouls : le témoin, puis l\'acte');
+  assert.equal(empreintePartie(P), e0);
+  // le même aperçu, d'un seul coup ou tic par tic
+  const tic = JSON.stringify(resultatFantome(F)); annulerFantome(F);
+  const G = lancerFantome(P, c, { mode: 'complet' }); finir(G); assert.equal(JSON.stringify(resultatFantome(G)), tic);
+  annulerFantome(G); avancerPartie(P, 1, { auDela: true });
+});
