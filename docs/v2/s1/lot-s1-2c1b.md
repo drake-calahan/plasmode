@@ -82,19 +82,19 @@ cellule, (68, 36), est seule au bord d'un flocon libre, qui prend le doigt avant
 
 | Quoi | Avant les fusions | Ici | Commande |
 |---|---|---|---|
-| Suite complète, CI, course 51669330041 à 266c25e9 (tout le code du jeu) | S1-2c1 : 3 220 sur 3 226, la dette | **3 387 sur 3 393** ; les six échecs sont la dette nommée (719, 720, 897, 899, 900, 3115), aucun intermittent | « Vérification » |
+| Suite complète, CI, course 51669330041 à 266c25e9 (tout le code du jeu) | S1-2c1 : 3 220 sur 3 226, la dette | **3 387 sur 3 393** ; les six échecs sont la dette nommée (719, 720, 897, 899, 900, 3115), aucun intermittent. À b7f48930, course 51683131413 : **3 389 sur 3 395**, les mêmes six (le trésor y est 3117) | « Vérification » |
 | Politique d'écran à Premier contact, graines 1 à 20 | 163 A : 19 sur 20 ; 163 B : 20 | **20 sur 20**, entre les tics 2 280 et 4 920 | `node tools/sondes/merci-contact-v1.mjs --graines 1-20 --joueurs ecran --json` ; `releves/s2c1b-ecran-contact.jsonl` |
 | 163-2, les sept ordres ratés du joueur neuf, vraie page | 163 A : 7 sur 7 | **7 sur 7** | `VISER=rates node tools/conteneur.mjs tools/sondes/viser-163.mjs …` (lot-163a.md) |
 | 163-1, un fil mince d'Azur, vraie page, 1400 × 966 | 163 A : 200 Morsures et 200 feuilles sur 200, 0 au sol nu | **200 et 200 sur 200, 0 et 0 au sol nu**. En plus, 49 points à un flocon ou à une épingle, qui passent avant elle (7 au lot 163 A) : les lots réunis, son fil n'est plus tout à fait le même à ce tic | `SCENES=0 VISER=points POINTS=200 …`, la même ; `releves/s2c1b-points.jsonl` |
 | S1-18, gestes comptés, 1400 × 966 | Appel 1, D'abord 2, Tenir 2, Lame 3, Route de 3 en 5, de 4 en 6 | **les mêmes**, 52 ordres partis sur 52 (29 à Premier contact, 23 au Détour ; souris, doigt, clavier), 0 erreur de console | `LIEU=contact MODE=gestes …` (lot-s1-2c1.md) ; `releves/s2c1b-gestes.jsonl` |
 | Mutations de la barre sous 163 | — | V1 à V18, **18 prises sur 18** | `node tools/sondes/mutations-s2c1.mjs <copie> --seules=V1,…` |
 | Motifs de tous les outils de mutations | 50 outils | **54 outils, 1 483 motifs, 0 écart** | `for f in tools/sondes/mutations-*.mjs; do node $f . --verifier; done` |
-| `J2-43 b`, rouge une fois à la CI (course 51663566906 : 69 320 octets pour 48 436), rejoué seul (164 e) | intermittent connu | **4 essais sur 4** ; vert aux deux courses suivantes | `node --test --test-name-pattern="J2-43 b" tests/perf-j2.test.mjs` |
+| `J2-43 b`, `duelMiroir`, rouge à deux des cinq premières courses du lot (51663566906 : 69 320 octets pour 48 436 ; 51685149889 : 67 664), rejoué seul (164 e) | intermittent connu, rouge aussi sur `j3` (à 123beef6) et `claude/cause-juste` (à dd578fea) | **vert à chaque passe**, une après la première, trois après la seconde. Vert à 51683131413, même code | `node --test --test-name-pattern="J2-43 b" tests/perf-j2.test.mjs` |
 | Fichiers d'essais touchés par un côté, joués ici | — | 55 fichiers entiers verts ; les trois qui ne l'étaient pas sont au § 3 ou dessous | `node --test tests/<fichier>.test.mjs` |
 | `npm run verifier` | 248 fichiers | **256 fichiers**, code 0 | |
 
 `ecran-allocations` perd ici douze de ses dix-sept essais au délai de 110 s par variante, machine chargée, comme au lot d'avant. Une variante perdue, lancée seule : 105,9 octets par redessin,
-0 ramassage. La CI le joue entier, et le passe aux trois courses.
+0 ramassage. La CI le joue entier, et le passe aux cinq courses.
 
 **Deux sondes ne mesuraient plus ce qu'elles disent**, corrigées, essais vus échouer d'abord :
 
@@ -160,4 +160,4 @@ Chromium du conteneur, 1400 × 966, graine 1, à la souris. Une case, un ordre, 
    ligne du directeur comme en 129 (a) ; les cinq autres viennent des lots fusionnés. `--registre` est vert.
 
 **Limites.** Vraie page en rendu logiciel, une graine. Le doigt et le clavier n'y ont été rejoués que par S1-18, à 1400 × 966 ; le portrait et 823 × 707, par les essais seuls. De 163-1, une scène
-sur trois est rejouée, à une taille ; `visee.js` est, à l'octet près, celui du lot 163 A. Après 266c25e9, dernière course citée, les commits ne touchent que deux sondes, leurs essais et des documents. Aucun joueur neuf n'a essayé la barre avec la décision 163.
+sur trois est rejouée, à une taille ; `visee.js` est, à l'octet près, celui du lot 163 A. Après b7f48930, dernière course citée, les commits ne touchent que ce rapport et un relevé. Aucun joueur neuf n'a essayé la barre avec la décision 163.
