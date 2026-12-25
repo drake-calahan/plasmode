@@ -417,6 +417,9 @@ export function creerControle({
     // (166 c) un ordre armé et la croix posée : Entrée est à la croix, l'aperçu ouvert se ferme comme sous tout ordre donné (155 b)
     if (croix !== null && (arme !== null || lame) && pioche === null) { if (fantome !== null) annuler(); entreeCroix(maj); return; }
     if (fantome !== null) { bouton(tropLoin(vue, fantome) ? 'appelJusquici' : 'confirmer'); return; }   // (164 b) Entrée suit le premier bouton de l'aperçu
+    // (S1-2c3 ; S1-18, WCAG 2.1.1) la croix sur ton cœur, sa feuille ouverte : Entrée y choisit [Déplacer le cœur], son seul bouton ; [Cœur] n'a pas de
+    // touche (161 e : C est la croix), et le clavier ne pouvait pas donner cet ordre. Forme d'avant : la même feuille rouverte
+    if (croix !== null && feuille !== null && feuille.genre === 'coeur' && feuille.x === croix.x && feuille.y === croix.y && !attenteCible() && bouton('deplacerCoeur')) return;
     if (croix !== null) { entreeCroix(maj); return; }
     const n = epingleVisee(), r = rangEpinglePosee(n);
     // (161 e) un ordre armé, sans croix : à l'épingle choisie ou survolée ; sinon l'écran dit comment viser

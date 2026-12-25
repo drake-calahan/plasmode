@@ -341,7 +341,9 @@ export const PREMIER_COEUR_SEUL = 'Ton premier cœur est mort.';
  * citerne) et le soin (notion soin) s'y ajoutent au lot L2-5 (décision 119 g).
  */
 export const AIDE_GESTES_ACTE_II = gele({
-  deplacerCoeur: 'Touche ton cœur : sa feuille. [Déplacer le cœur], puis touche la cellule de ton corps où le mener ; le fantôme dit ses pas et leur prix, puis [Confirmer].',
+  deplacerCoeur: 'Touche ton cœur : sa feuille. [Déplacer le cœur], puis touche la cellule de ton corps où le mener ; le fantôme dit ses pas et leur prix, puis [Confirmer]. Au clavier : C, puis Entrée deux fois.',
+  // (S1-2c3, décisions 158 d, 164 f) la case [Relier] : ses deux touchers, et ce qui tient le passage
+  relier: 'La case [Relier], puis deux de tes bras : ton corps pousse un passage de l\'un à l\'autre. Il tient tant que son Appel y reste.',
   // (lot L2-5, décision 119 g, proposées au directeur) vouer, par la notion citerne : les trois touchers du contrôle (la
   // feuille d'un site mûr, une carte, [Confirmer]) ; le soin : [Nourrir d'abord] de la feuille d'un site (BOUTONS_SITE),
   // son prix (APERCU_SOIN) et ce qu'il garde (la ligne de feuilleSite)
