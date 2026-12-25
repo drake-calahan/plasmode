@@ -78,7 +78,7 @@ const MUTATIONS = [
   ['K2', '« Cœur affamé » malgré un corps qui gagne', EV, '!(tresor >= 0.5) && !(surplus >= 0.5)', '!(tresor >= 0.5)', faim],
   ['K3', 'l\'étiquette au cœur ne lit ni l\'un ni l\'autre (forme d\'avant)', LE, ': affame ? TEXTE_FAIM : TEXTE_CHERCHE;', ': TEXTE_FAIM;', faim],
   ['K4', 'la feuille ne lit que le gain (forme d\'avant)', EV, 'faim >= 3 && aFaim(t, surplus)', 'faim >= 3 && !(rnd(surplus) > 0)', faim],
-  ['K5', 'l\'étiquette reste sur le bouton qu\'elle couvre', LE, 'if (a > 0 && !f.trait) glisser(f, eviter, camera.largeurEcran);', '', ['tests/lentilles.test.mjs', 'tests/coeur-155.test.mjs', 'tests/chevauchements-u1.test.mjs', ...faim]],
+  ['K5', 'l\'étiquette reste sur le bouton qu\'elle couvre', LE, 'if (a > 0 && n === 0) glisser(f, eviter, camera.largeurEcran);', '', ['tests/lentilles.test.mjs', 'tests/coeur-155.test.mjs', 'tests/chevauchements-u1.test.mjs', ...faim]],
   ['K6', 'l\'étiquette sort de l\'écran', LE, 'f.x = x >= 0 && x < demi ? demi : x <= L && x > L - demi ? L - demi : x;', 'f.x = x;', faim],
   ['K7', 'l\'étiquette d\'un cœur hors de la vue collée au bord', LE, 'f.x = x >= 0 && x < demi ? demi :', 'f.x = x < demi ? demi :', faim],
 ];

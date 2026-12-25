@@ -68,7 +68,7 @@ const MUTATIONS = [
   ['E9', 'un site ne passe plus avant elle (Z16)', VI, "'coeur', 'site', 'organe'", "'coeur', 'organe'", gardes],
   ['E10', 'la carte d\'un mot ne se dit plus tenue (Z14)', HU, 'm.tenue = m.lecture !== null && e.lecture.tenue !== undefined;', 'm.tenue = false;', gardes],
   ['E11', 'l\'automate n\'essaie plus [Appel au flocon] (Z15)', EC, "&& !bouton('appel')) bouton('appelFlocon');", ") bouton('appel');", gardes],
-  ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'anneau.r, alerte, true, null, null, p);', 'anneau.r, alerte, true);', gardes],
+  ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'anneau.r, alerte, true, null, court, p);', 'anneau.r, alerte, true, null, court);', gardes],
   ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + DECIDER, DECIDER + SUIVRE, gardesB],
   ['F2', 'm1 : pendant la question, le doute lu avant le mot', CT, MOT_QUESTION + DOUTE_QUESTION, DOUTE_QUESTION + MOT_QUESTION, gardesB],
   ['F3', 'm1 : à la fermeture d\'une feuille, le doute lu avant le mot', CT, MOT_FEUILLE + DOUTE_FEUILLE, DOUTE_FEUILLE + MOT_FEUILLE, gardesB],
