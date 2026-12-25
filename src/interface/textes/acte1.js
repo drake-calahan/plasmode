@@ -118,7 +118,7 @@ export const AIDE_GESTES = gele({
   // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
   pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
   lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol. V change de lentille. B tenue ralentit le temps. Le bouton du milieu ou les flèches déplacent la vue.',
-  croix: 'C pose une croix sur ton cœur, les flèches la mènent. Entrée donne l\'ordre, comme un toucher. Échap range la croix.',
+  croix: 'C pose une croix sur ton cœur, les flèches la mènent. Entrée donne l\'ordre, comme un toucher. Deux fois sur ton cœur : [Déplacer le cœur], là où il s\'ouvre. Échap range la croix.',
 });
 
 // ---------------------------------------------------------------- le bandeau (§ 5.1)
