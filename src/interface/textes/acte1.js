@@ -516,7 +516,7 @@ const ligne = (id, voix, texte, { structures = [], grandeurs = [] } = {}) => gel
  * Les apartés (voix du laborantin) et les conseils (voix de l'instinct) de l'acte I, dans l'ordre du § 4.7 : `{ id, lieu,
  * voix: 'aparte' | 'conseil', texte, structures, grandeurs }`. texte : une chaîne, ou une fonction des grandeurs lues dans
  * la trame (r80, r60 : ce que [Rétracter] rend en 3 pouls, ce que la branche laissée rendrait ; e2 : l'Entretien de plus au
- * Franc ; scalpel : le temps qui reste au prélèvement annoncé, en tics) ; structures : les types (TYPES_STRUCTURE) que la ligne nomme, qui ne sort qu'après leur puce ; grandeurs : celles
+ * Franc ; scalpel : le temps qui reste au prélèvement annoncé, en tics ; morsure : celui de la Morsure annoncée d'une rivale) ; structures : les types (TYPES_STRUCTURE) que la ligne nomme, qui ne sort qu'après leur puce ; grandeurs : celles
  * dont elle a besoin. Les ancrages sont dans carnet.js (ANCRAGES_ACTE_I).
  */
 // (S1-1d, § 3.4) Le relais d'un cœur (coeurSuccede) n'a plus sa ligne ici : ressenti.js dit lequel est mort, de quoi, et lequel
@@ -558,7 +558,9 @@ export const LIGNES_ACTE_I = gele([
   // Avant, « Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur
   // − 2 par pouls. »)
   ligne('contact.noue.conseil', 'conseil', "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton."),
-  ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
+  // (décision 168 a : son délai se lit dans la trame, grandeur `morsure`, il ne s'écrit plus. Avant, « Azur mordra ici dans 10 s », pour les 6 s
+  // de la donnée de la rivale ; à 0, l'annonce est tombée, partie ou parée)
+  ligne('contact.telegraphe', 'conseil', g => `${g.morsure > 0 ? `Azur mordra ici ${dansSecondes(g.morsure)}` : 'Azur a visé ici'}. Double la cellule visée, ou coupe ce qui la nourrit.`, { grandeurs: ['morsure'] }),
   // (lot U1e, décision 138 c : la Lame dite là où elle sert. Avant, « Arme la Lame et traverse son pont, puis
   // [Confirmer]. À la souris : glisser au bouton droit. »)
   ligne('contact.pont', 'conseil', `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
