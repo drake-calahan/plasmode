@@ -5,7 +5,7 @@
 // La table PROPOSITIONS : une ligne par problème, dans l'ordre où elles passent quand plusieurs tombent ensemble (l'ordre du joueur, puis ce qui
 // coupe, ce qui affame, ce qui s'amincit, ce qui traîne). Une ligne porte `id`, `ordre` (la case qui bat ; null : le bouton de la bulle),
 // `bouton` (celui du contrôle ; null : aucun), `notion` (celle du lieu qui ouvre l'ordre), `texte` (textes/ordres.js), `tient` (lectures de
-// suite avant de paraître), `lache` (lectures sans la cause avant de s'en aller) et `cause(vue, etat)` : { x, y } en cellules, ce que la bulle
+// suite avant de paraître), `lache` (lectures sans la cause avant de s'en aller), `tousLes` (une lecture sur combien la cherche) et `cause(vue, etat)` : { x, y } en cellules, ce que la bulle
 // désigne, ou null. Une cause ne lit que la trame (et, pour [Mordre], la demande que garde le contrôle) ; la même trame rend la même réponse.
 //
 // creerPropositions garde la mémoire d'une partie : chaque ligne parle une fois par lieu (vues(), que la page garde avec les bulles de première
@@ -33,6 +33,8 @@ import { TEXTES_PROPOSITIONS } from './textes/ordres.js';
 
 /** Secondes d'affichage d'une ligne (161 h) ; tics entre deux lectures. */
 export const DUREE_PROPOSITION = 6, PAS_PROPOSITION = 5;
+/** Secondes qu'une ligne montrée reste au moins, sa cause partie : le temps de la lire (chez le joueur neuf, « Tes bras se partagent » ne durait qu'une seconde). */
+export const LECTURE_MIN = 3;
 /** (161 h) Le chemin d'un Appel « derrière la roche » : plus de ALLONGE fois la ligne droite, et ETAPE_MIN cellules au moins ; jugé NEUF tics après sa pose. */
 export const ALLONGE = 2, ETAPE_MIN = 10, NEUF = 100;
 /** Les cellules qu'une coupe doit séparer pour valoir un Relier ; à quelle distance d'elle, par le corps, chercher ses deux bras. */
@@ -160,15 +162,16 @@ function causeDabord(vue) {
   return servie && oubliee >= 0 ? { x: E[oubliee + EP_X], y: E[oubliee + EP_Y] } : null;
 }
 
-const ligne = o => Object.freeze({ ordre: null, bouton: null, tient: 2, lache: 2, texte: TEXTES_PROPOSITIONS[o.id], ...o });
+const ligne = o => Object.freeze({ ordre: null, bouton: null, tient: 2, lache: 2, tousLes: 1, texte: TEXTES_PROPOSITIONS[o.id], ...o });
 /** (161 h, 168 e) Les propositions, dans l'ordre où elles passent. Le bit k du masque vues() est PROPOSITIONS[k] : une ligne neuve s'ajoute à la fin, ou le masque gardé ment. */
 export const PROPOSITIONS = Object.freeze([
   ligne({ id: 'mordre', bouton: 'mordre', notion: 'morsure', tient: 1, lache: 1, cause: causeMordre }),
-  ligne({ id: 'relier', ordre: 'relier', notion: 'relier', cause: causeRelier }),
+  // (un passage se cherche sur toute la maille, 6 ms sous charge : toutes les deux secondes ; un scalpel s'annonce trois minutes avant, et sa cause ne clignote pas)
+  ligne({ id: 'relier', ordre: 'relier', notion: 'relier', tient: 1, tousLes: 4, cause: causeRelier }),
   ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur }),
   ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),
   ligne({ id: 'route', ordre: 'route', notion: 'route', cause: causeRoute }),
-  ligne({ id: 'dabord', ordre: 'dabord', notion: 'priorite', cause: causeDabord }),
+  ligne({ id: 'dabord', ordre: 'dabord', notion: 'priorite', tient: 6, cause: causeDabord }),   // (le service d'un Appel vacille : trois secondes sans lui)
 ]);
 const MORDRE = 0, TOUTES = (1 << PROPOSITIONS.length) - 1;
 const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, texte: p.texte, x: c.x, y: c.y });
@@ -204,7 +207,7 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
   const sortie = { id: '', titre: '', texte: '', ordre: null, bouton: null, partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES & ~(1 << MORDRE);
   for (let k = 0; k < n; k++) if ((vu & (1 << k)) !== 0) reste[k] = 0;   // déjà dite ici, avant ce chargement
-  let montree = -1, tic = -Infinity, instant = null, version = 0, demande = null, demandeVue = null, danger = false;
+  let montree = -1, tic = -Infinity, instant = null, version = 0, demande = null, demandeVue = null, danger = false, lecture = -1;
 
   const finie = k => (k === MORDRE ? demande === null : reste[k] <= 0);
   function finir(k) { if (k === MORDRE) demande = null; else { reste[k] = 0; vu |= 1 << k; } tient[k] = 0; }
@@ -229,14 +232,14 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
       if (vue.tic < tic) { tic = -Infinity; tient.fill(0); demande = null; }   // une partie rejouée : ce qui a été dit ici reste dit
       if ((etat.jusquici ?? null) !== demandeVue) { demandeVue = etat.jusquici ?? null; demande = demandeVue; tient[MORDRE] = 0; }
       if (vue.tic - tic >= PAS_PROPOSITION) {
-        tic = vue.tic; danger = dangerDate(vue);
+        tic = vue.tic; danger = dangerDate(vue); lecture++;
         for (let k = 0; k < n; k++) {
           const p = PROPOSITIONS[k];
-          if (!ouverte[k] || finie(k)) continue;
+          if (!ouverte[k] || finie(k) || lecture % p.tousLes !== 0) continue;
           const c = p.cause(vue, etat);
           if (c !== null) { manque[k] = 0; tient[k]++; if (lieux[k].x !== c.x || lieux[k].y !== c.y) { lieux[k].x = c.x; lieux[k].y = c.y; if (k === montree) version++; } }
           else if (tient[k] < p.tient) tient[k] = 0;
-          else if (++manque[k] >= p.lache) { manque[k] = 0; if (k === montree || (vu & (1 << k)) !== 0) finir(k); else tient[k] = 0; }   // montrée, elle est dite
+          else if (++manque[k] >= p.lache && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)) { manque[k] = 0; if (k === montree || (vu & (1 << k)) !== 0) finir(k); else tient[k] = 0; }   // montrée, elle est dite
         }
       }
       choisir(ctx);
