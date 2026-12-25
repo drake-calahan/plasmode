@@ -400,8 +400,9 @@ export const VI_X = 0, VI_Y = 1, VI_RESTE = 2, VI_FLOCONS = 3, VI_FAIM = 4, VI_C
 export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4;
 /** Champ 53, portée de la Lame (décision 172 c ; écrit par la règle même, coupe.js, porteeLame), en bits, par cellule : PL_TRAIT, un trait du joueur
  * qui passe ici est accepté chez une rivale ; PL_BOUT, un trait qui commence ou finit ici l'est ; PL_BRAS, la cellule est dans le couloir d'une de ses
- * Morsures qui a pris. 0 partout tant que la coupe n'est pas ouverte. */
-export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4;
+ * Morsures qui a pris. Ces trois-là, 0 partout tant que la coupe n'est pas ouverte. PL_PLAIE (décision 185 ; coupe.js, plaiesVisees) : cette pointe du joueur vise
+ * une cellule où une plaie refuse une naissance ; seulement sur ses cellules, et pour dire ce qui arrête un Appel : aucune conduite ne le lit. */
+export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */

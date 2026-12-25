@@ -1,11 +1,11 @@
 // PLASMODE v2 — ce qui arrête un Appel (décision 183 du J3, cahier § 0.65) : un bras qui n'avance plus dit pourquoi. Lu dans la seule trame, sans rien demander à
-// la logique : les épingles (champ 9), leur compteur sans progrès et leurs cellules tenues (champ 50), les cœurs (champ 11) qui disent quel corps est relié, les plaies (champ 28), et
-// à qui est chaque cellule (champ 20). La distance est celle de la règle (les murs se contournent : route.js), qui compte le progrès du bras.
+// la logique : les épingles (champ 9), leur compteur sans progrès et leurs cellules tenues (champ 50), les cœurs (champ 11) qui disent quel corps est relié, les
+// pointes qui butent sur une plaie (champ 53, PL_PLAIE) et quand elle se ferme (champ 28), et à qui est chaque cellule (champ 20). La distance est celle de la règle (les murs se contournent : route.js), qui compte le progrès du bras.
 // Une cause à la fois, la première vraie dans l'ordre d'ARRETS : bras coupé, plaie, rivale, mur, usure, sucre. Au contact, deux causes se relaient d'un tic à
 // l'autre (la tête meurt, repousse, est barrée) : un mot ne s'écrit que s'il est vrai à ce tic et le plus fréquent des huit dernières secondes. Mesure contre le
 // monde : tools/sondes/arret-183.mjs.
 import {
-  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_TENUES, OR_SANS_PROGRES, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
+  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_TENUES, OR_SANS_PROGRES, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { corpsMarque, distancesVers, INATTEIGNABLE } from './route.js';
 import { estReste } from './vue-ecran.js';
@@ -42,13 +42,14 @@ export function creerArrets() {
     }
     avant.set(P); dernier = tic;
   }
-  // le tic où se ferme la dernière plaie qui couvre (x, y) ; 0 sans plaie
-  function plaie(vue, x, y) {
+  // le tic où se ferme la plaie la plus proche de la pointe (x, y), au champ 28 ; 0 sans plaie. Ses cercles sont en entiers (le centre y perd jusqu'à un demi, le
+  // rayon jusqu'à un) : ils donnent le temps, pas la plaie, que la règle dit elle-même (PL_PLAIE, décision 185)
+  function finPlaie(vue, x, y) {
     const T = vue.mercisCicatrices;
-    let fin = 0;
+    let fin = 0, pres = Infinity;
     for (let r = 0; r < CI_LIGNES; r++) {
-      const b = (CI_PREMIERE + r) * MC_LARGEUR, dx = x - T[b], dy = y - T[b + 1];
-      if (T[b] !== VIDE && T[b + 3] > vue.tic && T[b + 3] > fin && dx * dx + dy * dy <= T[b + 2] * T[b + 2]) fin = T[b + 3];
+      const b = (CI_PREMIERE + r) * MC_LARGEUR, dx = x - T[b] - 0.25, dy = y - T[b + 1] - 0.25, d = Math.sqrt(dx * dx + dy * dy) - T[b + 2];
+      if (T[b] !== VIDE && T[b + 3] > vue.tic && d < pres) { pres = d; fin = T[b + 3]; }
     }
     return fin;
   }
@@ -62,21 +63,23 @@ export function creerArrets() {
     if (tete === 0 || tete === Infinity) return;
     if (detache < tete) { S.cause = 'coupe'; return; }
     if (tete >= INATTEIGNABLE) { S.cause = 'mur'; return; }
-    // les cellules plus proches de l'Appel que sa tête : à une rivale, dans une plaie, ou libres. En diagonale, un coin tenu ferme le pas (croissance.js, demander)
-    let libres = 0, plaies = 0, barrees = 0;
+    // une pointe de sa tête bute sur une plaie : rien n'y pousse, même quand une cellule voisine est libre. Sinon, les cellules plus proches de l'Appel que sa tête :
+    // à une rivale, ou libres ; en diagonale, un coin tenu ferme le pas (croissance.js, demander)
+    let libres = 0, barrees = 0, bute = false;
     voisines.fill(0);
     for (let i = 0; i < N; i++) {
       if (P[i] !== JOUEUR || D[i] !== tete || relie[i] === 0) continue;
       const x = i % W, y = (i - x) / W;
+      if ((vue.porteeLame[i] & PL_PLAIE) !== 0) { bute = true; S.fin = Math.max(S.fin, finPlaie(vue, x, y)); }
       for (let v = 0; v < 8; v++) {
         const j = i + VY[v] * W + VX[v];
         if (!(D[j] < tete)) continue;
         const a = P[y * W + x + VX[v]], b = P[(y + VY[v]) * W + x], coin = v < 4 ? 0 : rivale(a) ? a : rivale(b) ? b : 0;
         if (rivale(P[j]) || coin !== 0) { barrees++; voisines[rivale(P[j]) ? P[j] : coin]++; } else if (P[j] !== 0 || (v >= 4 && (a === PROPRIO_MUR || b === PROPRIO_MUR))) continue;
-        else { const f = plaie(vue, x + VX[v], y + VY[v]); if (f > 0) { plaies++; if (f > S.fin) S.fin = f; } else libres++; }
+        else libres++;
       }
     }
-    if (libres === 0 && plaies > 0) { S.cause = 'plaie'; return; }
+    if (bute) { S.cause = 'plaie'; return; }
     if (libres === 0 && barrees > 0) { S.cause = 'rivale'; for (let o = 1; o < voisines.length; o++) if (voisines[o] > voisines[S.org]) S.org = o; return; }
     let n = 0;
     for (let i = 0; i < N; i++) if (tic - mort[i] < ARRET_USURE && D[i] <= tete + PRES_TETE) { n += grises[i]; S.org = tueuse[i]; }
@@ -104,7 +107,7 @@ export function creerArrets() {
     if (d.cause !== null && tic - d.t0 < ARRET_TENUE) return;
     let cause = S.cause !== null && (sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT) ? S.cause : null;
     if (cause !== null && !frequente(l, tic, cause) && !(d.cause === 'plaie' && d.fin <= tic)) return;   // une plaie fermée ne se dit plus
-    if (cause === 'plaie' && d.cause !== 'plaie' && S.fin - tic < ARRET_TENUE) cause = null;
+    if (cause === 'plaie' && d.cause !== 'plaie' && S.fin > 0 && S.fin - tic < ARRET_TENUE) cause = null;
     if (cause === 'plaie') d.fin = S.fin;
     if (cause === d.cause && S.org === d.org && S.reste === d.reste) return;
     d.cause = cause; d.org = S.org; d.reste = S.reste; d.t0 = tic; d.neuf = cause !== null;

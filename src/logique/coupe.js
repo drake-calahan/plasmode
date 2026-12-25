@@ -13,7 +13,7 @@ import { refuser } from './commandes.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { rompreSiPacte } from './troc.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS } from './trame-format.js';
+import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS, PL_PLAIE } from './trame-format.js';
 
 /**
  * Projection sur le segment (x0, y0)–(x1, y1) de la cellule i (L : largeur de la maille), bornée à [0, 1], et carré de sa
@@ -231,6 +231,21 @@ export function cicatriser(monde, n) {
   l.fin = fin; l.x = (xmin + xmax) / 2; l.y = (ymin + ymax) / 2; l.rayon = Math.sqrt(hx * hx + hy * hy) + COUPE.cicatrice / 5;
 }
 
+/** La fin `c` lue au champ cicatrice ferme-t-elle encore la cellule au tic `tic` ? 1 ou 0, sans branche ; ce que la règle et la trame demandent toutes deux. */
+function enPlaie(c, tic) { const reste = (c - tic) & 0xffff; return (c !== 0 ? 1 : 0) & (reste > 0 ? 1 : 0) & (reste <= COUPE.lectureCicatrice ? 1 : 0); }
+
+/**
+ * (Décision 185) Ajoute PL_PLAIE dans `sortie` (champ 53) à chaque pointe de `org` qui vise une cellule où sa plaie refuse une naissance : la pointe et sa visée sont
+ * celles que lit la croissance (croissance.js, demander), la plaie celle de naissanceCicatrice. Lit l'état sans y écrire : une plaie finie n'est pas effacée ici.
+ */
+export function plaiesVisees(monde, org, sortie) {
+  const { front, bdir, voisin, cicatrice, tic } = monde, liste = org.liste, n = org.n;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a], d = bdir[i], vise = (front[i] === 1 ? 1 : 0) & (d < 8 ? 1 : 0);
+    sortie[i] |= PL_PLAIE * (vise & enPlaie(cicatrice[i + voisin[d & 7]], tic));
+  }
+}
+
 /**
  * Point d'appel naissancePermise (appels.js) : la cellule i peut-elle naître, pour tout organisme ? Non pendant sa
  * cicatrice : 0 < (fin − tic) mod 65 536 ≤ 1 800 (lectureCicatrice : une ronde ; avant la décision 89 a, ≤ 360, la durée
@@ -240,8 +255,7 @@ export function cicatriser(monde, n) {
 export function naissanceCicatrice(monde, o, i) {
   void o;
   const c = monde.cicatrice[i]; if (c === 0) return true;
-  const reste = (c - monde.tic) & 0xffff;
-  if (reste > 0 && reste <= COUPE.lectureCicatrice) return false;
+  if (enPlaie(c, monde.tic) === 1) return false;
   monde.cicatrice[i] = 0;
   return true;
 }
