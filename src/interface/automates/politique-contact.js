@@ -226,6 +226,21 @@ function presser(vue, distances, sortie, memoire, coeur, libres) {
   const i = libres > 0 ? bordDuCoeur(vue, distances, coeur) : -1;
   if (i >= 0) approcher(vue, sortie, memoire, i);
 }
+// Son corps bouche le chemin vers l'endroit `v` : l'ouvrir là où il le touche, au plus près de `v` ; les jetons pris.
+function ouvrir(vue, distances, sortie, memoire, v, libres) {
+  const W = vue.W, H = vue.H, P = vue.proprio;
+  if (Math.min(distanceBloquee(vue, distances, v.x, v.y), distances[v.y * W + v.x]) < LOIN) return 0;
+  const L = [];
+  for (let i = 0; i < vue.N; i++) {
+    if (P[i] !== AZUR) continue;
+    const x = i % W, y = (i - x) / W;
+    if (auContact(P, W, H, x, y) && vue.tic - (memoire.mordF2[i] ?? -Infinity) >= DELAI_MORSURE_F2) L.push({ i, x, y, d: Math.hypot(x - v.x, y - v.y) });
+  }
+  L.sort((a, b) => a.d - b.d || a.i - b.i);
+  const n = Math.min(libres, L.length, process.env.OUV === '1' ? 1 : libres);
+  for (let k = 0; k < n; k++) { memoire.mordF2[L[k].i] = vue.tic; sortie.push({ type: 'mordre', cible: AZUR, x: L[k].x, y: L[k].y }); }
+  return n;
+}
 // l'étape 0, avec `libres` jetons ; le cœur perdu de vue reste au dernier endroit où il l'a vu
 function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   reprendreApproches(vue, sortie, memoire);
@@ -236,6 +251,7 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   let bras = coupeQuiAffame(vue, vu, distances);
   if ((bras.etat === 'nourri' || (process.env.DES === '1' && bras.etat === 'dessus')) && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: bras.etat, ...coupeQuiPrive(vue, vu, distances) };
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
+  if (process.env.OUV && bras.coupe === null && bras.etat !== 'affame' && libres > 0) libres -= ouvrir(vue, distances, sortie, memoire, bras.lieu >= 0 ? { x: bras.lieu % W, y: (bras.lieu - (bras.lieu % W)) / W } : coeur, libres);
   if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && approcher(vue, sortie, memoire, bras.lieu)) libres--;
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
   if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);

@@ -1,0 +1,1 @@
+export V171=2 OUV=2 PAT=99999; for g in $(seq 1 10); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/sondes/merci-contact-v1.mjs --graines {} --joueurs ecran --json > out/e-{}.txt'; cat out/e-*.txt > out/c-ecranK2.jsonl

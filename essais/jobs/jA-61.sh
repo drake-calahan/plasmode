@@ -1,1 +1,0 @@
-export V171=2 DES=1 PAT=99999; for g in $(seq 61 70); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/arene.mjs --critere J2-38 --lieu contact --variante scripte --graines {}-{} --sortie out/j-{}.jsonl'; cat out/j-*.jsonl > out/c-j238A.jsonl
