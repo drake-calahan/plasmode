@@ -570,7 +570,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
 class Lieu { constructor() { this.x = 0.5; this.y = 0.5; } }
 class Boite { constructor() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5; } }
 class Coins { constructor() { this.x0 = 0.5; this.y0 = 0.5; this.x1 = 0.5; this.y1 = 0.5; } }
-const RIEN = Object.freeze([]), PLACES = 10, LIEUX = new Float64Array(2 * PLACES), LARGEURS = new Float64Array(3);
+const RIEN = Object.freeze([]), PLACES = 12, LIEUX = new Float64Array(2 * PLACES), LARGEURS = new Float64Array(3);
 const PA = new Lieu(), PB = new Lieu(), PC = new Lieu(), PD = new Lieu(), PE = new Lieu(), COMBAT = new Coins(), BROUILLON = new Boite();
 const K = { s: null, services: RIEN, versEcran: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, fortes: RIEN, nFortes: 0, bandeau: RIEN, anneau: null, evites: RIEN, nTrajet: 0, annonces: RIEN };
 
@@ -623,8 +623,10 @@ function etiquette(genre, texte, p, r, alerte = false, tour = false, boite = nul
     const droite = (boite ? boite.x1 - p.x : r) + o.l / 2 + ECART_TEXTE, gauche = (boite ? p.x - boite.x0 : r) + o.l / 2 + ECART_TEXTE;
     lieuDe(0, 0, -haut); lieuDe(1, 0, bas); lieuDe(2, droite, 0); lieuDe(3, -gauche, 0); lieuDe(4, 0, -haut - h); lieuDe(5, 0, bas + h);
     lieuDe(6, droite, -h); lieuDe(7, -gauche, -h); lieuDe(8, droite, h); lieuDe(9, -gauche, h);
-    // une étiquette dont le lieu est près d'un bord glisse le long de ce bord plutôt que de se cacher
-    for (let k = 0; k < PLACES; k++) {
+    lieuDe(10, 0, -haut - 2 * h); lieuDe(11, 0, bas + 2 * h);
+    // une étiquette dont le lieu est près d'un bord glisse le long de ce bord plutôt que de se cacher ; la cause d'un Appel arrêté cherche une rangée de plus
+    // (décision 183, vu à 390 × 844 : 36 causes sur 754 restaient cachées, dont une plaie seize secondes de suite ; une ensuite)
+    for (let k = 0; k < (genre === 'usure' ? PLACES : PLACES - 2); k++) {
       const dx = LIEUX[2 * k], dy = LIEUX[2 * k + 1];
       o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
       if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
