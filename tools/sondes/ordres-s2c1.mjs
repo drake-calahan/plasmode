@@ -10,7 +10,7 @@
 //   LIEU=detour MODE=barre SORTIE=/tmp/barre.json node tools/conteneur.mjs tools/sondes/ordres-s2c1.mjs --images finies --largeur 1400 \
 //     --hauteur 966 --requete "mute&touch&banc&campagne=1&lieu=detour&graine=1&vitesse=0&temps=tics&dpr=0.4&automate=scripte"
 // MODE=gestes : S1-18. Chaque ordre du lieu est donné par des entrées du navigateur (souris, doigt, clavier), à la taille TAILLE (rang de
-//   TAILLES, 0 par défaut), une page neuve par ordre ; on compte les gestes et on lit au journal la commande partie. Compte : un appui de
+//   TAILLES, 0 par défaut, ou écrite : 390x844), une page neuve par ordre ; on compte les gestes et on lit au journal la commande partie. Compte : un appui de
 //   pointeur (toucher, glisser) ou de touche vaut 1 ; une flèche tenue vaut 1 ; Maj ne compte pas (elle se tient). Même requête.
 // SEULES=motif : les scénarios dont le nom le contient. Aucune durée n'est mesurée : le rendu est logiciel.
 // Hors du navigateur : LIEU, MODE ou SORTIE manquants, code 2 (usage).
@@ -20,6 +20,12 @@ import { fileURLToPath } from 'node:url';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const TAILLES = Object.freeze([[1400, 966], [823, 707], [369, 905]]);
+/** La taille que dit TAILLE : « 390x844 », ou un rang de TAILLES (0 sans elle). */
+export function tailleDe(t) {
+  const m = /^(\d+)x(\d+)$/.exec(t ?? ''), T = m ? [Number(m[1]), Number(m[2])] : TAILLES[Number(t || 0)];
+  if (!T) throw new RangeError(`TAILLE illisible : ${t} (un rang de 0 à ${TAILLES.length - 1}, ou 390x844)`);
+  return T;
+}
 export const MOYENS = Object.freeze(['souris', 'doigt', 'clavier']);
 /**
  * S1-18 : au plus 3 gestes à la souris (et au clavier avec elle), 4 touchers. Le cahier ne donne à la Route qu'un seuil, 6 gestes pour quatre
@@ -202,7 +208,7 @@ export default async function sonde(a) {
   const relireErreurs = async quoi => { for (const e of await lire('[...(window.__erreurs ?? []), ...(window.__errs ?? [])]')) erreurs.push(`${quoi} : ${e}`); };
 
   if (MODE === 'gestes') {
-    const releves = [], T = TAILLES[Number(env.TAILLE) || 0];
+    const releves = [], T = tailleDe(env.TAILLE);
     await taille(T);
     // les bulles de première rencontre du début passent d'abord (elles ne reviennent pas) : posées sur la carte, elles prennent le toucher
     await ouvrir(); await a.eval('window.__v2.automate(false)'); for (let k = 0; k < 8; k++) { await a.eval('window.__v2.avancer(5)'); await image(); }
