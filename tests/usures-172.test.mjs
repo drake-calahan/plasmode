@@ -78,11 +78,12 @@ test('172 (c) 3 : tout au long de ses mêlées, le nombre à toi, le nombre à e
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)], ELLE = [...segment(67, 48, 67, 56), ...segment(68, 60, 84, 60)].map(([x, y]) => [x, y, AZUR]);
 const PRES = [[65, 52, 3], [66, 52, 1]], SIENNES = [[67, 51, 2], [67, 52, 2], [67, 53, 3]];
-/** Une mêlée : `contact` ([x, y, terme]), `gris` les cellules d'Azur coupées de son cœur. */
-function lire({ contact = [], gris = [], j2 = {}, ...o } = {}) {
+/** Une mêlée : `contact` ([x, y, terme]), `gris` les cellules d'Azur coupées de son cœur, `autres` ([x, y, org]) celles d'une autre rivale. */
+function lire({ contact = [], gris = [], autres = [], j2 = {}, ...o } = {}) {
   const v = F.creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: ELLE, epingles: [], jetons: { libres: 1 }, tic: 300,
     j2: { ...codeAzur(CORPS.length, ELLE.length), contact: (x, y) => contact.find(c => c[0] === x && c[1] === y)?.[2] ?? 0, ...j2 }, ...o }));
   for (const [x, y] of gris) v.cellules[F.CE_LARGEUR * (y * v.W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
+  for (const [x, y, org] of autres) v.proprio[y * v.W + x] = org;
   return v;
 }
 const modeleDe = v => { const r = creerRessenti(); r.trame(v); return r.modele; };
@@ -98,18 +99,20 @@ test('172 (c) 3 : les mots — à toi, à elle, des deux côtés, seule ; « mor
     [{ contact: [...PRES, ...SIENNES] }, '2 cellules à toi et 3 d\'Azur s\'usent, une à toi tombe dans 1 pouls', '2 à toi, 3 d\'Azur s\'usent : 1 pouls'],
     [{ contact: [[65, 52, 3], ...SIENNES] }, '1 cellule à toi et 3 d\'Azur s\'usent, une d\'Azur tombe dans 2 pouls', '1 à toi, 3 d\'Azur s\'usent : 2 pouls'],
     [{ contact: [[66, 52, 2]] }, 'Ta cellule tombe dans 2 pouls contre Azur', 'Ta cellule contre Azur : 2 pouls'],
-    [{ contact: [[67, 52, 2]] }, 'Une cellule d\'Azur tombe dans 2 pouls contre toi', 'une d\'Azur : 2 pouls'],
+    [{ contact: [[67, 52, 2]] }, 'Une cellule d\'Azur tombe dans 2 pouls contre toi', 'Une d\'Azur : 2 pouls'],
     // une Morsure ne se dit que du côté qu'elle mord : la tienne mord les siennes, la sienne mord les tiennes
     [{ contact: PRES, ...SIENNE }, '2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls'],
     [{ contact: PRES, ...MIENNE }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
     [{ contact: SIENNES, ...MIENNE }, '3 cellules d\'Azur mordues par toi, la première tombe dans 2 pouls', '3 d\'Azur mordues par toi : 2 pouls'],
     [{ contact: SIENNES, ...SIENNE }, '3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls', '3 d\'Azur s\'usent contre toi : 2 pouls'],
     [{ contact: [[66, 52, 2]], ...SIENNE }, 'Ta cellule mordue par Azur tombe dans 2 pouls', 'Ta cellule mordue par Azur : 2 pouls'],
-    [{ contact: [[67, 52, 2]], ...MIENNE }, 'Une cellule d\'Azur mordue par toi tombe dans 2 pouls', 'une d\'Azur mordue : 2 pouls'],
+    [{ contact: [[67, 52, 2]], ...MIENNE }, 'Une cellule d\'Azur mordue par toi tombe dans 2 pouls', 'Une d\'Azur mordue : 2 pouls'],
     // contre un reste seulement si rien de vif ne touche ses cellules qui s'usent
     [{ contact: PRES, gris: [[67, 51], [67, 52], [67, 53]] }, '2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', '2 à toi contre un reste d\'Azur : 1 pouls'],
     [{ contact: PRES, gris: [[67, 51]] }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
     [{ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }, 'Ta cellule tombe dans 2 pouls contre un reste d\'Azur', 'Ta cellule contre un reste : 2 pouls'],
+    // deux rivales la touchent : aucune n'est accusée seule
+    [{ contact: PRES, autres: [[67, 51, 3]] }, '2 cellules à toi s\'usent contre tes rivales, la première tombe dans 1 pouls', '2 à toi contre tes rivales : 1 pouls'],
     // une cellule qui ne touche plus rien de montré : elle tombe, sans adversaire inventé
     [{ contact: [[58, 52, 2]] }, 'Ta cellule tombe dans 2 pouls', 'Ta cellule : 2 pouls'],
   ];
