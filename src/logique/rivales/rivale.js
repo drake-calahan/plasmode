@@ -76,7 +76,7 @@ import { creerMonde, ORGANISMES_MAX } from '../monde.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
-import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
+import { appelerEpingle, dejaTenue, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
@@ -305,8 +305,9 @@ function calculerCandidats(monde, o) {
       if (reglee && (pris || mange) && deSonCote(monde, org, f.x, f.y)) chezElle++;
       if (pris || mange || (pacte && tient(monde, f, 1))) continue;
       // (décision 162 c) elle y mange encore un peu, ou plus : sa cellule pleine la plus proche du centre, hors de son corps
+      // (décision 179) sauf si elle tient déjà le flocon : l'Appel y serait atteint au tic où il est posé, et elle le reposerait chaque seconde
       if (reglee && tient(monde, f, o)) {
-        const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity) continue;
+        const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity || dejaTenue(monde, org, v % L, (v - v % L) / L, TYPE_GISEMENT)) continue;
         ajouter(T, G.appelGisement, k, v % L, (v - v % L) / L, v); ng++;
         continue;
       }
@@ -533,8 +534,8 @@ function deSonCote(monde, org, x, y) {
   const ux = d.x - x, uy = d.y - y; return loinDuCoeur(monde, org, x, y) < ux * ux + uy * uy;
 }
 /**
- * (Décision 177) Elle n'a pas encore CONDUITE.sources flocons de son côté, mangés ou appelés : si l'un de ceux qui y restent, vu ou flairé, lui fait
- * envie, ceux de l'autre côté ne lui en font plus. Elle ouvrait par le flocon riche du centre, où le joueur arrivait le premier, et s'y entêtait.
+ * (Décision 177, corrigée par 179) Elle n'a pas encore CONDUITE.sources flocons de son côté, mangés ou appelés : si l'un de ceux qui y restent, vu ou
+ * flairé, lui fait envie, ceux de l'autre côté attendent. Elle appelle donc d'abord un flocon de son côté ; celui du centre vient souvent aussitôt après.
  */
 function dAbordChezElle(monde, org, T) {
   let envie = false;

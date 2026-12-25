@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations de la décision 171 (Azur voit venir : la hâte, A ; l'Appel gardé, C ; rivales/rivale.js ; et le
 // Scripté qui s'approche du bras avant de reprendre un flocon et tranche deux bras de suite, D ; politique-contact.js, coupe-affame.js), et de la
 // décision 175 (un cœur provisoire ne se met pas à merci tant qu'un vrai cœur vit, E ; traiter.js), et de la décision 176 (une rivale sans cœur est
-// vaincue, F ; objectifs.js, vue-ecran.js), et de la décision 177 (d'abord chez elle, G ; rivale.js) ;
+// vaincue, F ; objectifs.js, vue-ecran.js), et des décisions 177 et 179 (d'abord chez elle, G ; pas d'Appel sans effet, H ; rivale.js) ;
 // docs/v2/s1/lot-171.md. Sur le modèle de mutations-162.mjs.
 //
 // Usage : node tools/sondes/mutations-171.mjs <copie> [--json] [--seules=A1,C2,…]
@@ -49,6 +49,7 @@ const MUTATIONS = [
   ['D5', 'au carrefour, il ne s\'approche pas', CA, 'distances[j]; lieu = j; restentLieu = n; }', 'distances[j]; restentLieu = n; }', scripte],
   ['D6', 'privé de la coupe, il s\'approche quand même d\'un bras', PC, 'if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander', 'if (bras.lieu >= 0 && libres > 0 && demander', scripte],
   ['D7', 'l\'approche redemandée sans délai', PC, 'etendue(bras.lieu, W), DELAI_BRAS)) libres--;', 'etendue(bras.lieu, W), 0)) libres--;', scripte],
+  ['D8', 'il presse son cœur alors qu\'il a un bras à rejoindre', PC, "if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser", "if (bras.coupe === null && bras.etat !== 'affame') presser", scripte],
   ['E1', 'un cœur provisoire compte toujours', TR, "if (coeurs[h].provisoire !== 1) return true;", 'return true;', merci],
   ['E2', 'seul, un cœur provisoire ne compte jamais', TR, 'if (coeurs[h].provisoire !== 1) return true;', 'return coeurs[h].provisoire !== 1;', merci],
   ['E3', 'la garde ne vaut que pour le joueur', TR, 'compte = coeurCompte(coeurs, h);', 'compte = !O[q].joueur || coeurCompte(coeurs, h);', merci],
@@ -72,6 +73,10 @@ const MUTATIONS = [
   ['G7', 'un flocon chez elle, sans envie, retient quand même', RI, 'envie = vaManger(c) && c.U > 0 && deSonCote', 'envie = vaManger(c) && deSonCote', essais],
   ['G8', 'ce qu\'elle sent ne passe pas devant et n\'est pas retenu', RI, 'const vaManger = c => c.genre === G.appelGisement || c.genre === G.appelFlair;', 'const vaManger = c => c.genre === G.appelGisement;', essais],
   ['G9', 'ses autres gestes sont retenus aussi', RI, 'if (vaManger(c) && c.U > 0 && !deSonCote(monde, org, c.x, c.y)) c.U = 0;', 'if (c.U > 0 && !(vaManger(c) && deSonCote(monde, org, c.x, c.y))) c.U = 0;', essais],
+  ['G10', 'un flocon senti compte à sa vraie place, qu\'elle n\'a pas vue', RI, '{ if (deSonCote(monde, org, t.cx, t.cy)) chezElle++; continue; }', '{ if (deSonCote(monde, org, f.x, f.y)) chezElle++; continue; }', essais],
+  ['G11', 'un seul flocon de l\'autre côté attend', RI, 'if (vaManger(c) && c.U > 0 && !deSonCote(monde, org, c.x, c.y)) c.U = 0;', 'if (vaManger(c) && c.U > 0 && !deSonCote(monde, org, c.x, c.y)) { c.U = 0; break; }', essais],
+  ['H1', 'elle appelle un flocon qu\'elle tient déjà', RI, ' || dejaTenue(monde, org, v % L, (v - v % L) / L, TYPE_GISEMENT)) continue;', ') continue;', essais],
+  ['H2', 'touché d\'une cellule, il n\'est plus une cible', RI, 'dejaTenue(monde, org, v % L, (v - v % L) / L, TYPE_GISEMENT)) continue;', 'tient(monde, f, o)) continue;', essais],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
