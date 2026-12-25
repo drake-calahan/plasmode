@@ -24,6 +24,7 @@ export const VARIANTES = Object.freeze([
   ['question', 'question', []],
   ['feuille', 'feuille', []],
   ['route', '', ['--route']],   // (contre-s1-2c1.md, D3) sans panneau : le seuil de 96 octets
+  ['relier', '', ['--relier']],   // (tâche S1-2c3) un Relier posé, un parti, le Cœur armé et ses cellules éclairées : le même seuil
 ]);
 const AIDE = fileURLToPath(new URL('../tests/aides/allocations-ecran.mjs', import.meta.url));
 
