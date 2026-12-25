@@ -72,25 +72,27 @@ test('183 (a) : la page donne au panneau ce que le ressenti a lu ; sans rien qui
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /arrets: ressenti\.modele\.arrets/);
 });
 
+// (les essais de ce fichier refondus, décision 186 d et e du J3, § 0.68 : une épingle s'éteint, un bras s'use, et un côté se dit « la droite » ; formes d'avant :
+// « Ton Appel s'éteint dans 0:12 : … », « S'use dans 0:12 : … », « vers l'est », « vers le bas »)
 test('183 (a) : pas avant cinq secondes, ni une fois arrivé sur l\'Appel ; Tenir, Relier et la Morsure gardent leurs mots', () => {
   assert.deepEqual(dit({ etrangers: BARRE, ordres: [ordre({ sans: 49 })] }), []); assert.deepEqual(dit({ etrangers: BARRE, ordres: [ordre({ sans: 50 })] }), [['Azur lui barre le passage', false]]);
   assert.deepEqual(dit({ corps: [...CORPS, ...segment(67, 52, 80, 52)] }), [], 'arrivé');
   const seule = (type, o) => dit({ etrangers: BARRE, epingles: [{ ...APPEL, type }], ordres: [ordre({ o, sans: 200, reste: 120 })] });
-  assert.deepEqual(seule(F.TYPE_MORSURE, 5), [['Ta Morsure s\'use dans 0:12 : elle ne prend rien', true]]);
-  assert.deepEqual(seule(F.TYPES_EPINGLE.relier, 7), [['Ton Appel s\'use dans 0:12 : il n\'avance plus', true]]);
+  assert.deepEqual(seule(F.TYPE_MORSURE, 5), [['Ta Morsure s\'éteint dans 0:12 : elle ne prend rien', true]]);
+  assert.deepEqual(seule(F.TYPES_EPINGLE.relier, 7), [['Ton Appel s\'éteint dans 0:12 : il n\'avance plus', true]]);
 });
 
-test('183 (a) : quand l\'Appel s\'use, la cause remplace « il n\'avance plus » ; à l\'étroit, la cause reste, le temps part ; une Route dit « elle »', () => {
+test('183 (a) : quand l\'Appel s\'éteint, la cause remplace « il n\'avance plus » ; à l\'étroit, la cause reste, le temps part ; une Route dit « elle »', () => {
   const tard = { ordres: [ordre({ sans: 200, reste: 120 })] };
   for (const [nom, [trames, mot]] of Object.entries(CAUSES)) {
     const bas = mot[0].toLowerCase() + mot.slice(1), cause = nom === 'rivale' ? mot : bas, L = [...trames.slice(0, -1), { ...trames.at(-1), ...tard }];
-    { const { r, v } = suite(...L); assert.deepEqual(mots(r, v), [[`Ton Appel s'use dans 0:12 : ${cause}`, true]], nom); }
-    { const { r, v } = suite(...L); assert.ok([`Ton Appel s'use dans 0:12 : ${cause}`, `S'use dans 0:12 : ${cause}`, mot].includes(premier(r, v, TELEPHONE)), `${nom} au téléphone : ${premier(r, v, TELEPHONE)}`); const t = premier(r, v, [260, 640]); assert.ok((nom === 'mur' ? [`S'use dans 0:12 : ${cause}`, mot] : [mot]).includes(t), `${nom} à l'étroit : ${t}`); }
+    { const { r, v } = suite(...L); assert.deepEqual(mots(r, v), [[`Ton Appel s'éteint dans 0:12 : ${cause}`, true]], nom); }
+    { const { r, v } = suite(...L); assert.ok([`Ton Appel s'éteint dans 0:12 : ${cause}`, `S'éteint dans 0:12 : ${cause}`, mot].includes(premier(r, v, TELEPHONE)), `${nom} au téléphone : ${premier(r, v, TELEPHONE)}`); const t = premier(r, v, [260, 640]); assert.ok((nom === 'mur' ? [`S'éteint dans 0:12 : ${cause}`, mot] : [mot]).includes(t), `${nom} à l'étroit : ${t}`); }
   }
   const route = { epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4, sans: 200, reste: 120 })] };
-  assert.deepEqual(dit(route), [['Ta Route s\'use dans 0:12 : elle attend du sucre', true]]); assert.deepEqual(dit({ ...route, etrangers: BARRE }), [['Ta Route s\'use dans 0:12 : Azur lui barre le passage', true]]);
+  assert.deepEqual(dit(route), [['Ta Route s\'éteint dans 0:12 : elle attend du sucre', true]]); assert.deepEqual(dit({ ...route, etrangers: BARRE }), [['Ta Route s\'éteint dans 0:12 : Azur lui barre le passage', true]]);
   // le jalon suivant : une autre distance, donc une autre cause, tout de suite
-  { const { r, v } = suite({ ...route, etrangers: BARRE }, { ...route, etrangers: BARRE, epingles: [{ ...route.epingles[0], x: 52, y: 80 }], tic: 301 }); assert.equal(premier(r, v), 'Ta Route s\'use dans 0:12 : elle attend du sucre'); }
+  { const { r, v } = suite({ ...route, etrangers: BARRE }, { ...route, etrangers: BARRE, epingles: [{ ...route.epingles[0], x: 52, y: 80 }], tic: 301 }); assert.equal(premier(r, v), 'Ta Route s\'éteint dans 0:12 : elle attend du sucre'); }
 });
 
 test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bras coupé, plaie, rivale, mur, usure, sucre', () => {
@@ -176,18 +178,18 @@ test('183-3 : jamais plus d\'une étiquette par épingle — le rang, « d\'abor
     assert.equal(M.length, 2, M.join(' | ')); assert.ok(M.includes('2 · en attente') && M.some(t => /^1 · (d'abord · )?Azur lui barre le passage$/.test(t)), M.join(' | '));
   }
   { const { r, v } = suite({ ...deux, ordres: [ordre({ dabord: 1 }), ordre({ servie: 0, sans: 10 })] }); assert.deepEqual(mots(r, v, LARGE, { question: true }).map(m => m[0]).sort(), ['d\'abord · Azur lui barre le passage', 'en attente']); }
-  { const { r, v } = suite({ ...deux, ordres: [ordre(), ordre({ servie: 0, sans: 200, reste: 120 })] }), M = mots(r, v).map(m => m[0]); assert.deepEqual(M.sort(), ['1 · Azur lui barre le passage', '2 · Ton Appel s\'use dans 0:12 : il attend du sucre']); }
-  // arrivé, il tient cinq cellules sur huit et s'use : une seule étiquette le dit
+  { const { r, v } = suite({ ...deux, ordres: [ordre(), ordre({ servie: 0, sans: 200, reste: 120 })] }), M = mots(r, v).map(m => m[0]); assert.deepEqual(M.sort(), ['1 · Azur lui barre le passage', '2 · Ton Appel s\'éteint dans 0:12 : il attend du sucre']); }
+  // arrivé, il tient cinq cellules sur huit et s'éteint : une seule étiquette le dit
   const tenu = dit({ corps: [...CORPS, ...segment(67, 52, 80, 52)], epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.gisement }], ordres: [ordre({ o: 1, tenues: 5, seuil: 8, sans: 200, reste: 120 })] });
-  assert.deepEqual(tenu, [['5 cellules sur 8 · Ton Appel s\'use dans 0:12 : il n\'avance plus', true]]);
+  assert.deepEqual(tenu, [['5 cellules sur 8 · Ton Appel s\'éteint dans 0:12 : il n\'avance plus', true]]);
 });
 
 test('183 (a) : le carnet dit la cause une fois par Appel, avec son côté ; un autre Appel a la sienne', () => {
   const r = creerRessenti(), L = [];
   for (const [tic, o] of [[300, { etrangers: BARRE }], [301, { etrangers: BARRE }], [400, {}], [470, { etrangers: BARRE }], [600, { epingles: [{ numero: 5, x: 52, y: 80, t0: 160, type: 2 }] }]]) { r.trame(lire({ tic, ...o })); for (const a of r.annonces()) if (a.cle === 'arret') L.push([tic, net(a.texte)]); }
-  assert.deepEqual(L, [[300, 'Ton Appel vers l\'est n\'avance plus : Azur lui barre le passage.'], [600, 'Ton Appel vers le sud n\'avance plus : il attend du sucre.']]);
+  assert.deepEqual(L, [[300, 'Ton Appel vers la droite n\'avance plus : Azur lui barre le passage.'], [600, 'Ton Appel vers le bas n\'avance plus : il attend du sucre.']]);
   for (const [, t] of L) conforme(t);
-  const route = creerRessenti(); route.trame(lire({ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4 })] })); assert.equal(net(route.annonces().find(a => a.cle === 'arret').texte), 'Ta Route vers l\'est n\'avance plus : elle attend du sucre.');
+  const route = creerRessenti(); route.trame(lire({ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4 })] })); assert.equal(net(route.annonces().find(a => a.cle === 'arret').texte), 'Ta Route vers la droite n\'avance plus : elle attend du sucre.');
 });
 
 // ---------------------------------------------------------------- de vraies parties, contre le monde

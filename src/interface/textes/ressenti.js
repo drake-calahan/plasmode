@@ -170,15 +170,23 @@ export const etiquetteRupture = (cause, souche = 0, reste = false) => (cause ===
  */
 export const ligneRupture = (cause, souche = 0, reste = false) => `${etiquetteRupture(cause, souche, reste)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
 
-// les huit directions, de l'est dans le sens des aiguilles d'une montre (y vers le bas) : « vers le … »
-const DIRECTIONS = ['l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest', 'le nord', 'le nord-est'];
-/** La direction de (dx, dy), en cellules : « le nord-ouest » ; '' sans écart. */
+// les huit directions, de la droite dans le sens des aiguilles d'une montre (y vers le bas) : « vers … ». (Décision 186 e) Comme on les voit : « vers la droite » ;
+// forme d'avant : « vers l'est », « vers le nord-ouest »
+const DIRECTIONS = ['la droite', 'le bas à droite', 'le bas', 'le bas à gauche', 'la gauche', 'le haut à gauche', 'le haut', 'le haut à droite'];
+/** La direction de (dx, dy), en cellules : « le haut à gauche » ; '' sans écart. */
 export const direction = (dx, dy) => (dx === 0 && dy === 0 ? '' : DIRECTIONS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]);
-/** (§ 2.4, § 3.4) Une épingle usée : laquelle (sa direction depuis le cœur) et pourquoi. */
-export const ligneUsure = (dx, dy) => { const d = direction(dx, dy); return `Ton Appel${d ? ` vers ${d}` : ''} s'est épuisé : rien n'y mène.`; };
+/**
+ * (§ 2.4, § 3.4) Une épingle éteinte : laquelle (sa direction depuis le cœur) et pourquoi. (Décision 186 d et e) `arret` : la dernière cause que l'écran a écrite sur
+ * elle (arret.js, derniereDite), sa `cause` à null si aucune ne l'a été ; `souche` : celle de la rivale en cause. Forme d'avant : « Ton Appel vers l'est s'est
+ * épuisé : rien n'y mène. », toujours, même quand son étiquette disait une plaie ou Azur.
+ */
+export function ligneUsure(dx, dy, arret = null, souche = arret?.org ?? 0) {
+  const d = direction(dx, dy), route = arret?.route === true;
+  return `${route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} s'est ${route ? 'éteinte' : 'éteint'} : ${arret === null || arret.cause === null ? 'rien n\'y mène' : motArretPasse(arret, souche)}.`;
+}
 
-/** (décision 154 e) Une Morsure usée : la même phrase, et ce qui n'avance plus. */
-export const ligneMorsureUsee = (dx, dy) => { const d = direction(dx, dy); return `Ta Morsure${d ? ` vers ${d}` : ''} s'est épuisée : son bras n'avance plus.`; };
+/** (décisions 154 e, 186 d) Une Morsure éteinte : ce que disait son étiquette, « elle ne prend rien ». Forme d'avant : « s'est épuisée : son bras n'avance plus ». */
+export const ligneMorsureUsee = (dx, dy) => { const d = direction(dx, dy); return `Ta Morsure${d ? ` vers ${d}` : ''} s'est éteinte : elle ne prenait rien.`; };
 
 /** (décision 155 f) Le trou de n cellules qui reste devant un bras arrivé : l'étiquette, et la ligne du carnet, qui dit quoi faire. */
 export const trouReste = n => `il reste un trou ${n > 1 ? `de ${n} cellules` : 'd\'une cellule'}`;
@@ -201,10 +209,11 @@ export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps
 export const SORT_LEVE = 'Ton cœur est dégagé.';
 
 // le relais du cœur : le côté du cœur mort par rapport à celui qui prend le relais, sur l'axe où ils s'écartent le plus
-const COTES = { est: ['de l\'est', 'de l\'ouest'], ouest: ['de l\'ouest', 'de l\'est'], nord: ['du nord', 'du sud'], sud: ['du sud', 'du nord'] };
+// (décision 186 e) comme DIRECTIONS ; forme d'avant : « de l'est », « du nord »
+const COTES = { droite: ['de droite', 'de gauche'], gauche: ['de gauche', 'de droite'], haut: ['du haut', 'du bas'], bas: ['du bas', 'du haut'] };
 /** (§ 3.4) Quel cœur est mort, de quoi, et lequel prend le relais ; (dx, dy) : du cœur qui prend le relais vers le mort. */
 export function ligneRelais(dx, dy, faim) {
-  const [mort, vif] = COTES[Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'est' : 'ouest') : dy >= 0 ? 'sud' : 'nord'];
+  const [mort, vif] = COTES[Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'droite' : 'gauche') : dy >= 0 ? 'bas' : 'haut'];
   return `Ton cœur ${mort} est mort${faim ? ' de faim' : ''} ici. Celui ${vif} prend le relais.`;
 }
 /** Une séparation sans mort : une cellule d'une rivale a fermé le dernier passage (constat 1 du lot S1-1c). */
@@ -237,6 +246,18 @@ export function motArret({ cause, fin = 0, org = 0, reste = false, route = false
     default: return `${route ? 'elle' : 'il'} attend du sucre`;
   }
 }
+/** (Décision 186 e) La même, une fois l'Appel éteint : ce qui l'arrêtait. */
+export function motArretPasse({ cause, org = 0, reste = false, route = false }, souche = org) {
+  const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
+  switch (cause) {
+    case 'coupe': return 'ce bras était coupé de ton cœur';
+    case 'plaie': return 'une plaie l\'arrêtait';
+    case 'rivale': return `${nom} lui barrait le passage`;
+    case 'mur': return 'un mur l\'arrêtait';
+    case 'usure': return `ce bras s'usait contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
+    default: return `${route ? 'elle' : 'il'} attendait du sucre`;
+  }
+}
 /** Ce que la feuille de l'épingle dit d'y faire. */
 const REMEDES_ARRET = Object.freeze({
   coupe: 'Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.',
@@ -251,24 +272,25 @@ export const phraseArret = (arret, tic, souche) => `${majuscule(motArret(arret, 
 /** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
 export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
 /**
- * L'étiquette d'une épingle arrêtée ou qui s'use, du plus long au plus court : une seule par épingle (décision 183), donc le rang, « d'abord » et les cellules
- * tenues y entrent (`rang` : 0 sans lui ; `garde` : le mot de service à garder, ou null). `mot` : motArret, ou null ; `use` : les tics avant qu'elle s'use, null
+ * L'étiquette d'une épingle arrêtée ou qui s'éteint, du plus long au plus court : une seule par épingle (décision 183), donc le rang, « d'abord » et les cellules
+ * tenues y entrent (`rang` : 0 sans lui ; `garde` : le mot de service à garder, ou null). `mot` : motArret, ou null ; `use` : les tics avant qu'elle s'éteigne, null
  * tant que rien ne presse. À l'étroit la cause reste, le temps part : la feuille et le liseré disent le reste.
  */
 export function etiquettesArret({ rang = 0, garde = null, mot = null, use = null, type = TYPES_EPINGLE.etendue }) {
   const tete = rang > 0 ? `${rang} · ` : '', avec = garde === null ? tete : `${tete}${garde} · `, seul = mot === null ? null : `${tete}${tete === '' ? majuscule(mot) : mot}`;
   if (use === null) return garde === null ? [seul] : [`${avec}${mot}`, seul];
   const long = `${avec}${suse(use, type, mot)}`;
-  return mot === null ? [long, `${tete}${suse(use, type, '')}`] : [long, `${tete}S'use${use >= 10 ? ` dans ${duree(use)}` : ''} : ${mot}`, seul];
+  return mot === null ? [long, `${tete}${suse(use, type, '')}`] : [long, `${tete}S'éteint${use >= 10 ? ` dans ${duree(use)}` : ''} : ${mot}`, seul];
 }
 /**
- * Une épingle qui ne progresse plus : ce qui s'use, le temps qu'il lui reste et pourquoi (`type` : TYPES_EPINGLE ou TYPE_MORSURE ; `cause` : motArret, décision 183,
+ * Une épingle qui ne progresse plus : ce qui s'éteint, le temps qu'il lui reste et pourquoi (`type` : TYPES_EPINGLE ou TYPE_MORSURE ; `cause` : motArret, décision 183,
  * null quand rien ne la dit ; '' : sans pourquoi). (Décision 172 c, point 3 ; forme d'avant : « s'use dans 0:12 », puis « s'use dans 0:00 », sans dire quoi.)
+ * (Décision 186 d) Un bras s'use, une épingle s'éteint ; forme d'avant : « Ton Appel s'use dans 0:15 : ce bras s'use contre un reste d'Azur ».
  */
 export function suse(tics, type = TYPES_EPINGLE.etendue, cause = null) {
   const [quoi, plainte] = type === TYPE_MORSURE ? ['Ta Morsure', 'elle ne prend rien'] : type === TYPES_EPINGLE.route ? ['Ta Route', 'elle n\'avance plus'] : ['Ton Appel', 'il n\'avance plus'];
   const pourquoi = cause ?? plainte;
-  return `${quoi} s'use${tics >= 10 ? ` dans ${duree(tics)}` : ''}${pourquoi === '' ? '' : ` : ${pourquoi}`}`;
+  return `${quoi} s'éteint${tics >= 10 ? ` dans ${duree(tics)}` : ''}${pourquoi === '' ? '' : ` : ${pourquoi}`}`;
 }
 /**
  * (§ 3.3, point 5 ; décision 155 e) L'étiquette d'un combat, et la même à l'étroit (`court`). (Décision 172 c, point 3) Elle dit à qui est ce qui s'use et

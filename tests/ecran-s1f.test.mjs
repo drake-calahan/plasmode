@@ -171,7 +171,8 @@ test('154 e : une Morsure qui n\'avance plus dit quand elle s\'use, puis s\'effa
   r.trame(lire({ tic: 301, epingles: E, s1: { ordres: [ordre(200, 100)] } }));
   assert.equal(r.modele.services.find(s => s.numero === 3)?.use, T.suse(100));
   r.trame(lire({ tic: 302, evenements: [{ type: 'morsureUsee', a1: 3, a2: 1, a3: 60 * 104 + 72 }] }));
-  assert.deepEqual(r.annonces().map(a => a.texte), ['Ta Morsure vers l\'est s\'est épuisée : son bras n\'avance plus.']);
+  // (refondu, décision 186 d et e ; forme d'avant : « Ta Morsure vers l'est s'est épuisée : son bras n'avance plus. »)
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ta Morsure vers la droite s\'est éteinte : elle ne prenait rien.']);
   assert.deepEqual(r.modele.usees.map(u => [u.x, u.y]), [[72, 60]]);
   assert.deepEqual(relever(T.ligneMorsureUsee(3, 0)), []);
 });

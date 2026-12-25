@@ -69,7 +69,8 @@ test('163 (c) et 172 (b) 2 : un mot tracé sur la carte ouvre la feuille de ce q
   for (const t of ['vide', 'Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', '20 S', 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
   assert.ok([...vus].some(t => /^Coupe d'Azur dans/.test(t)), [...vus].join(' | '));
   for (const t of ['vide', 'Objectif · flocon riche', '✂ Scalpel 1:00']) assert.ok(passent.has(t) && !ouvrent.has(t), `${t} n'ouvre rien : ${[...passent].join(' | ')}`);
-  for (const t of ['ta cellule tombe dans 2 pouls', 'Ton cœur → flocon', '20 S', 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
+  // (refondu à la réunion de T2a ; formes d'avant, d'avant la décision 172 c : « 'ta cellule tombe dans 2 pouls', 'Ton cœur → flocon' »)
+  for (const t of ['Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', '20 S', 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
 });
 
 test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annoncée, la cellule qui tombe, le cœur en marche, la Poussée, la structure d\'Azur', () => {
@@ -84,9 +85,10 @@ test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annonc
   assert.deepEqual([feuille('Pont').genre, feuille('Pont').numero, feuille('Pont').org], ['structureAutre', 9, 2]);
 });
 
-test('163 (c) : le mot d\'une épingle ouvre sa feuille, celle-là même : « en attente », « d\'abord », « s\'use dans », deux épingles', () => {
+// (refondu, décision 186 d ; forme d'avant : « s'use dans »)
+test('163 (c) : le mot d\'une épingle ouvre sa feuille, celle-là même : « en attente », « d\'abord », « s\'éteint dans », deux épingles', () => {
   const b = sur(monde({ epingles: EPINGLES, s1: { ordres: [ordre({ servie: 1, dabord: 1, sans: 200, reste: 100 }), ordre()] } }));
-  for (const [t, numero] of [[/^1 · d'abord/, 3], [/s'use dans/, 3], [/^2 · en attente/, 5]]) {
+  for (const [t, numero] of [[/^1 · d'abord/, 3], [/s'éteint dans/, 3], [/^2 · en attente/, 5]]) {
     const m = mot(b, t), r = b.toucher([m.x, m.y]);
     assert.deepEqual([r.etat.feuille?.genre, r.etat.feuille?.numero, r.soumis.length], ['epingle', numero, 0], String(t));
   }

@@ -24,16 +24,17 @@ const rivale = o => o > JOUEUR && o <= SO_LIGNES;
 const ligne = () => ({ numero: VIDE, x: -1, y: -1, dist: null, record: Infinity, tenues: -1, t0: 0, quoi: new Uint8Array(ARRET_COMPTE), quand: new Int32Array(ARRET_COMPTE), n: 0, dit: { numero: VIDE, cause: null, t0: 0, fin: 0, org: 0, reste: false, route: false, neuf: false } });
 /**
  * Le suivi d'une partie : `suivre(vue)` à chaque trame, dans l'ordre ; `dits`, ce qui se dit à ce tic (la même liste d'un appel à l'autre), un objet par Appel arrêté : `{ numero, cause, t0 (le tic où ce mot a commencé), fin (celui où la plaie se ferme), org (la rivale en cause, 0 sinon), reste (surtout ses cellules
- * grises, décision 184 c), route, neuf (il commence à ce tic) }`.
+ * grises, décision 184 c), route, neuf (il commence à ce tic) }`. `derniereDite(numero)` : la dernière cause dite de cette épingle, même éteinte (décision 186 e).
  */
 export function creerArrets() {
   const L = Array.from({ length: EP_LIGNES }, ligne), dits = [], S = { cause: null, tete: Infinity, fin: 0, org: 0, reste: false }, compte = new Int32Array(ARRETS.length + 1), voisines = new Int32Array(SO_LIGNES + 1);
+  const dites = new Map();   // (décision 186 e) par numéro d'épingle : la dernière cause écrite sur elle, gardée quand elle n'est plus là ; null, aucune ne l'a été
   let avant = new Uint8Array(0), mort = new Int32Array(0), tueuse = new Uint8Array(0), grises = new Int8Array(0), dernier = -2;
 
   // les cellules du joueur mortes à ce tic au contact d'une rivale : quand, contre qui, et combien de cellules grises de plus que de vives autour d'elles
   function relever(vue) {
     const { N, W, proprio: P, tic } = vue, suite = avant.length === N && tic > dernier;
-    if (!suite) { avant = new Uint8Array(N); mort = new Int32Array(N).fill(-ARRET_USURE); tueuse = new Uint8Array(N); grises = new Int8Array(N); }
+    if (!suite) { dites.clear(); avant = new Uint8Array(N); mort = new Int32Array(N).fill(-ARRET_USURE); tueuse = new Uint8Array(N); grises = new Int8Array(N); }
     else for (let i = 0; i < N; i++) {
       if (avant[i] !== JOUEUR || P[i] === JOUEUR) continue;
       let org = 0, n = 0;
@@ -128,10 +129,12 @@ export function creerArrets() {
         l.numero = numero; l.x = x; l.y = y; l.record = Infinity; l.tenues = -1; l.n = 0; l.dit.cause = null; l.dit.numero = numero; l.dit.route = o === TYPES_EPINGLE.route;
         if (l.dist === null || l.dist.length !== vue.N) l.dist = new Int32Array(vue.N);
         distancesVers(vue, y * vue.W + x, l.dist);
+        if (!dites.has(numero)) dites.set(numero, { cause: null, org: 0, reste: false, route: l.dit.route });
       }
       juger(vue, l, relie ??= corpsMarque(vue)); noter(l, vue.tic, O[b + OR_TENUES]); dire(l, vue.tic, O[b + OR_SANS_PROGRES]);
       if (l.dit.cause !== null) dits.push(l.dit);
+      if (l.dit.neuf) { const d = dites.get(numero); d.cause = l.dit.cause; d.org = l.dit.org; d.reste = l.dit.reste; }
     }
   }
-  return { suivre, dits };
+  return { suivre, dits, derniereDite: numero => dites.get(numero) ?? null };
 }

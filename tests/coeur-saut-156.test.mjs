@@ -27,7 +27,8 @@ test('156 a : le cœur passé sur le plus gros morceau se dit au même tic : l\'
   const { x0, y0, x1, y1, texte } = r.modele.sauts[0];
   assert.deepEqual({ x0, y0, x1, y1, texte }, { x0: 22, y0: 57, x1: 73, y1: 57, texte: T.COEUR_SAUTE });
   assert.equal(T.COEUR_SAUTE, 'Ton cœur est passé ici, sur ton plus gros morceau');
-  assert.deepEqual(lignes, [[], ['Ton corps s\'est rompu : ton cœur est passé sur le plus gros morceau, vers l\'est. Pose un Appel sur l\'autre part : ton corps la recoud.']]);
+  // (refondu, décision 186 e ; forme d'avant : « vers l'est »)
+  assert.deepEqual(lignes, [[], ['Ton corps s\'est rompu : ton cœur est passé sur le plus gros morceau, vers la droite. Pose un Appel sur l\'autre part : ton corps la recoud.']]);
 });
 
 test('156 a : ni la faim, ni un ordre, ni un refuge (d\'une cellule à sa voisine), ni le cœur d\'une rivale ne se disent comme un saut', () => {

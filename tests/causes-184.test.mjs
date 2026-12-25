@@ -282,7 +282,8 @@ test('184 (h) : la feuille d\'une structure d\'Azur trop loin ne conseille le br
   assert.match(dite(() => 0), /trop loin pour couper, passe à 2 cellules de ton corps\.$/); assert.match(dite((x, y) => (x === 60 && y === 52 ? F.PL_TRAIT | F.PL_BRAS : 0)), /le long du bras d'une Morsure\.$/);
 });
 
+// (refondu, décision 186 e : « vers la droite » ; formes d'avant : « l'est », « l'ouest », « le sud », « le nord », « le sud-est »…)
 test('184 (h) : « Ton flocon vers… » dit le bon côté, des huit', () => {
   const vers = (dx, dy) => /vers (.*?) est vide/.exec(net(floconVideGain(false, dx, dy, 9)))[1];
-  assert.deepEqual([[9, 0], [-9, 0], [0, 9], [0, -9], [9, 9], [-9, 9], [9, -9], [-9, -9]].map(([a, b]) => vers(a, b)), ['l\'est', 'l\'ouest', 'le sud', 'le nord', 'le sud-est', 'le sud-ouest', 'le nord-est', 'le nord-ouest']);
+  assert.deepEqual([[9, 0], [-9, 0], [0, 9], [0, -9], [9, 9], [-9, 9], [9, -9], [-9, -9]].map(([a, b]) => vers(a, b)), ['la droite', 'la gauche', 'le bas', 'le haut', 'le bas à droite', 'le bas à gauche', 'le haut à droite', 'le haut à gauche']);
 });

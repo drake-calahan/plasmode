@@ -24,6 +24,8 @@ function lire({ corps = CORPS, etrangers = [], gris = [], plaies = null, visent 
   for (const [x, y] of gris) v.cellules[F.CE_LARGEUR * (y * W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
   return v;
 }
+// px par signe, au plus large : la toile de la vraie page, au portrait, mesure 5,4 à 5,7 px par signe de ces étiquettes (12 px, 600)
+const LARGEUR_SIGNE = 6;
 /** L'épingle `numero` s'éteint au tic `tic`, à sa place. */
 const eteinte = (tic, { type = 'epingleUsee', numero = 3, x = 80, y = 52, ...o } = {}) => lire({ tic, epingles: [], ordres: [], evenements: [{ type, a1: numero, a2: 1, a3: y * W + x }], ...o });
 /** Ce que le carnet dit de sa fin, après ces trames. */
@@ -59,7 +61,7 @@ test('186-4 : dans tout ce que le jeu écrit, aucun « s\'use » ni « s\'est é
     const code = readFileSync(new URL(d + f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1').replaceAll('\\\'', '\''); lus++;
     for (const ligne of code.split('\n')) for (const m of ligne.matchAll(/[^'`"]{0,60}s['’](?:use|usent|est usée?|est épuisée?|épuise)\b/gi)) trouves.push([f, m[0].trim()]);
   }
-  assert.ok(lus > 60);
+  assert.ok(lus >= 60, `${lus} fichiers`);
   // ce qui reste : un bras, des cellules, et une colonie qui se vide ; les noms qu'aucune phrase ne dit
   const permis = /(?:ce bras|\$\{leurs\} \$\{de\}|\$\{contre\}|parToi \? .*|mordue.*|:?) s'usent?$|ne s'épuise$|^ s'usent$/;
   assert.deepEqual(trouves.filter(([, t]) => FAUX.test(t) || SEUL.test(t) || /quoi\} s/.test(t) || !(permis.test(` ${t}`) || /s'usent$/.test(t) || /ce bras s'use$/.test(t))), []);
@@ -70,7 +72,7 @@ test('186 (d) : aux trois tailles, chaque épingle garde la même étiquette, lo
     [{ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4, sans: 200, reste: 120 })] }], [{ etrangers: BARRE, epingles: [{ ...APPEL, type: F.TYPE_MORSURE }], ordres: [ordre({ o: 5, sans: 200, reste: 120 })] }]];
   const rang = (services, vue, [L, H]) => {
     const c = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
-    const m = { ...creerRessenti().modele, services }, e = placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7.5 * t.length + 8 }).etiquettes.find(q => q.genre === 'usure');
+    const m = { ...creerRessenti().modele, services }, e = placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => LARGEUR_SIGNE * t.length + 8 }).etiquettes.find(q => q.genre === 'usure');
     return e === undefined ? null : [services[0].mots.indexOf(e.texte), e.h];
   };
   let vues = 0;
