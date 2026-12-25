@@ -68,8 +68,6 @@
 {"tenue":true,"lieu":"contact","graine":3,"variante":2,"tic":2400,"nature":"doubler","g":2,"h":null,"pose":2401,"n":1,"detour":2.71,"issue":"relie","delai":279,"mesuree":false}
 {"tenue":true,"lieu":"contact","graine":4,"variante":2,"tic":1320,"nature":"doubler","g":3,"h":null,"pose":1321,"n":7,"detour":2.98,"issue":"usee","cause":null}
 {"tenue":true,"lieu":"contact","graine":4,"variante":2,"tic":1740,"nature":"doubler","g":3,"h":null,"pose":1741,"n":4,"detour":4.24,"issue":"relie","delai":289,"mesuree":true,"fermee":true,"passage":true,"apres":true}
-{"tenue":true,"lieu":"contact","graine":4,"variante":2,"tic":4140,"nature":"doubler","g":2,"h":null,"pose":4141,"n":14,"detour":2.32,"issue":"usee","cause":null}
-{"tenue":true,"lieu":"contact","graine":4,"variante":2,"tic":5220,"nature":"doubler","g":2,"h":null,"pose":5221,"n":9,"detour":3.65,"issue":"fin"}
 {"tenue":true,"lieu":"contact","graine":5,"variante":2,"tic":1260,"nature":"doubler","g":2,"h":null,"pose":1261,"n":5,"detour":1.11,"issue":"relie","delai":409,"ouverte":0,"par":"corps","mesuree":true,"fermee":false,"passage":true,"apres":true}
 {"tenue":true,"lieu":"contact","graine":5,"variante":2,"tic":2580,"nature":"joindre","g":2,"h":3,"pose":2581,"n":11,"detour":3.44,"issue":"relie","delai":149,"mesuree":false}
 {"tenue":true,"lieu":"contact","graine":6,"variante":2,"tic":1320,"nature":"joindre","g":2,"h":3,"pose":1321,"n":6,"detour":1.21,"issue":"usee","cause":null}
@@ -86,5 +84,5 @@
 {"tenue":true,"lieu":"contact","graine":10,"variante":2,"tic":3060,"nature":"doubler","g":6,"h":null,"pose":3061,"n":10,"detour":1.84,"issue":"relie","delai":569,"ouverte":0,"par":"corps","mesuree":true,"fermee":false,"passage":true,"apres":false}
 {"tenue":true,"lieu":"contact","graine":10,"variante":2,"tic":4560,"nature":"doubler","g":6,"h":null,"pose":4561,"n":13,"detour":1.26,"issue":"relie","delai":139,"ouverte":0,"par":"corps","mesuree":false}
 {"resume":true,"variante":2,"lieu":"detour","poses":59,"jonctions":49,"mesurees":40,"fermees":21,"part":0.525,"passages":0.975,"apres":0.553,"vie":650,"delai":49,"usees":10,"tombees":0,"tient":true}
-{"resume":true,"variante":2,"lieu":"contact","poses":28,"jonctions":16,"mesurees":9,"fermees":2,"part":0.222,"passages":0.667,"apres":0.375,"vie":0,"delai":284,"usees":9,"tombees":0,"tient":false}
-{"resume":true,"variante":2,"lieu":"tous","poses":87,"jonctions":65,"mesurees":49,"fermees":23,"part":0.469,"passages":0.918,"apres":0.522,"vie":400,"delai":69,"usees":19,"tombees":0,"tient":true}
+{"resume":true,"variante":2,"lieu":"contact","poses":26,"jonctions":16,"mesurees":9,"fermees":2,"part":0.222,"passages":0.667,"apres":0.375,"vie":0,"delai":284,"usees":8,"tombees":0,"tient":false}
+{"resume":true,"variante":2,"lieu":"tous","poses":85,"jonctions":65,"mesurees":49,"fermees":23,"part":0.469,"passages":0.918,"apres":0.522,"vie":400,"delai":69,"usees":18,"tombees":0,"tient":true}
