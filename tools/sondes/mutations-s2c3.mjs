@@ -88,6 +88,8 @@ const MUTATIONS = [
   ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
   ['P19', 'au portrait, sa bulle couvre le disque', HU, 'if (d.portrait && pire > 0) {', 'if (false) {', propose],
   ['P20', 'au portrait, elle attend une bulle que personne ne voit', 'src/jeu/principal.js', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', 'contexte.rencontre = rencontres.montree();', propose],
+  ['P21', 'la fenêtre change de taille : la bulle garde sa place d\'avant', HU, ' && o.largeur === L && o.hauteur === H, x0 = o.x', ', x0 = o.x', propose],
+  ['P22', 'au portrait trapu, elle se pose plus bas que l\'écran', HU, 'couvre = y + h <= H - marge ? couvertureBulle(', 'couvre = true ? couvertureBulle(', propose],
   // B : un panneau coupé (161, critère 2)
   ['B1', 'au portrait, l\'état Délié est coupé', HU, '(portrait ? DELIE_PORTRAIT : DELIE)(', '(DELIE)(', ecran],
 ];
