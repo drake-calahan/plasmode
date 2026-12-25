@@ -217,8 +217,9 @@ test('captures : les mots de la carte évitent l\'Objectif et la Menace à leur 
   }
 });
 
-test('captures : le trait qui relie l\'étiquette d\'Azur à son anneau passe sous les mots de la carte, jamais en travers', () => {
-  // (relevé à 1400 × 966 : « 4 cellules usées au contact, dont 1 à toi, la pre|mière tombe », barré de bleu ; il se traçait en dernier)
+test('captures : l\'anneau d\'Azur et le trait qui le relie à son étiquette passent sous les mots de la carte, jamais en travers', () => {
+  // (relevé à 1400 × 966 : « 4 cellules usées au contact, dont 1 à toi, la pre|mière tombe », barré de bleu ; il se traçait en dernier. À 823 × 707,
+  // l'anneau cerclait « première »)
   const { v, r } = partieAMerci(5282), trouve = [];
   for (const [L, H] of TAILLES.slice(0, 2)) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
@@ -227,8 +228,9 @@ test('captures : le trait qui relie l\'étiquette d\'Azur à son anneau passe so
     const a = { ...dessiner([]).azur }, cote = signe => ({ x: a.x + (signe > 0 ? 20 : -320), y: a.y - 12, l: 300, h: 24 }), s = dessiner([cote(1), cote(-1)]);   // ses deux côtés pris : elle s'éloigne
     if (!s.azur || s.azur.etiquette.cachee) continue;
     const E = s.azur.etiquette, trait = ctx.appels.findLastIndex(q => q[0] === 'lineTo' && q[1] === E.x && q[2] === E.y);
+    const anneau = ctx.appels.findLastIndex(q => q[0] === 'arc' && q[1] === s.azur.x && q[2] === s.azur.y && q[3] === s.azur.r); assert.ok(anneau >= 0);
     if (trait < 0) continue;
-    for (const e of s.ressenti.etiquettes) { const k = ctx.appels.findIndex(q => q[0] === 'fillText' && net(q[1]) === net(e.texte)); if (k >= 0) { trouve.push(e.texte); assert.ok(k > trait, `${L} × ${H} : le trait se trace après « ${e.texte} »`); } }
+    for (const e of s.ressenti.etiquettes) { const k = ctx.appels.findIndex(q => q[0] === 'fillText' && net(q[1]) === net(e.texte)); if (k >= 0) { trouve.push(e.texte); assert.ok(k > trait, `${L} × ${H} : le trait se trace après « ${e.texte} »`); assert.ok(k > anneau, `${L} × ${H} : l'anneau se trace après « ${e.texte} »`); } }
   }
   assert.ok(trouve.length > 0, 'un trait et des mots à cette image');
 });
