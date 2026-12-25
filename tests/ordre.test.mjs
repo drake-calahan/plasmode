@@ -537,8 +537,10 @@ test('ordre du J2 : les étapes neuves à leur place, avec leurs congruences (§
   const etapes = monde.etapes.map(e => e.nom);
   // (lot C1 du J3, seconde partie, J3-04 : l'étape tissusPassifs du bloc 1/s, après les intentions ; forme d'avant : la
   // même liste sans elle, 'intentions' suivie de 'contacts')
+  // (refondu à la tâche S1-2c3, décision 161 k du J3 : l'étape « odeurs », après les morts ; forme d'avant : la même liste
+  // sans elle, « 'enterrer', 'coeurs', 'mucus' »)
   assert.deepEqual(etapes, ['jetons', 'commandes', 'lieu', 'pouls', 'pointes', 'transport', 'veines', 'tissu', 'croissance', 'morts',
-    'enterrer', 'coeurs', 'mucus', 'gisements', 'intentions', 'tissusPassifs', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
+    'enterrer', 'odeurs', 'coeurs', 'mucus', 'gisements', 'intentions', 'tissusPassifs', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
     'objectifs', 'bilans', 'finDePouls', 'observateur']);
   const e = nom => monde.etapes.find(x => x.nom === nom);
   assert.deepEqual([e('tissusPassifs').periode, e('tissusPassifs').phase], [10, 9], 'tissus passifs au bloc 1/s (tic ≡ 9)');

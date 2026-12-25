@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerCorps } from '../src/logique/corps.js';
-import { soumettre, avancer, empreinteMonde, instantane, restaurer } from '../src/logique/monde.js';
+import { soumettre, avancer as unTic, empreinteMonde, instantane, restaurer } from '../src/logique/monde.js';
 import { poserGisement, tache, gisementRevele } from '../src/logique/sol.js';
 import * as INTENTION from '../src/logique/intention.js';
 import * as F from '../src/logique/trame-format.js';
@@ -22,6 +22,7 @@ const VERROUILLE = 3, PRENDRE = 1, EXPLORER = 2;
 /** Écrit ici, l'essai ne le lit pas dans le code. */
 const ODEUR_SUIVIE = 66;
 const rect = (x0, y0, x1, y1) => { const t = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) t.push([x, y]); return t; };
+const avancer = (m, n) => { for (let k = 0; k < n; k++) unTic(m); };
 const epingles = org => org.etat.intentions.map(t => [t.n, t.x, t.y, t.type]);
 const suivies = m => m.evenements.filter(e => e.type === 'odeurSuivie').map(({ org, epingle, gisement, x, y }) => ({ org, epingle, gisement, x, y }));
 
@@ -126,10 +127,9 @@ test('161 (k) : la trame porte l\'événement (66 : épingle, flocon du lieu, ce
   for (let k = 0; k < 1800 && tenu < 0; k++) {
     avancerPartie(P, 1);
     for (const e of evenements(P)) if (e.type === 'floconTenu' && e.gisement === 1) tenu = M.tic;
-    const b = prendreTrame(P), vue = lecteur.lire(b).trame ?? lecteur.trame;
-    const V = vue.evenements;
+    const tr = prendreTrame(P), V = lecteur.lire(tr.buffer).evenements;
     for (let r = 0; r < F.EV_LIGNES; r++) if (V[r * F.EV_LARGEUR + F.EV_TYPE] === ODEUR_SUIVIE) lu = [V[r * F.EV_LARGEUR + F.EV_A1], V[r * F.EV_LARGEUR + F.EV_A2], V[r * F.EV_LARGEUR + F.EV_A3]];
-    rendreTrame(P, b);
+    rendreTrame(P, tr.buffer);
   }
   assert.ok(lu !== null, 'l\'événement est dans la trame');
   assert.equal(lu[0], 1); assert.equal(lu[1], 1, 'le numéro du flocon dans le lieu'); assert.equal(M.gisement[lu[2]], 2);
