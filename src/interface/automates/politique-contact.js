@@ -234,7 +234,7 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (vu >= 0) memoire.coeurAzur = { x: vu % W, y: (vu - (vu % W)) / W };
   const coeur = memoire.coeurAzur;
   let bras = coupeQuiAffame(vue, vu, distances);
-  if (bras.etat === 'nourri' && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances) };
+  if ((bras.etat === 'nourri' || (process.env.DES === '1' && bras.etat === 'dessus')) && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: bras.etat, ...coupeQuiPrive(vue, vu, distances) };
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
   if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && approcher(vue, sortie, memoire, bras.lieu)) libres--;
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
