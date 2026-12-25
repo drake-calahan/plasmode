@@ -67,7 +67,7 @@ import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
 import { acteOuvert, assiegee, coeurCompte, soucheVisee } from '../traiter.js';
 import { gisementRevele, tache } from '../sol.js';
-import { jetonDans, LIBRE, TYPE_ETENDUE } from '../intention.js';
+import { jetonDans, LIBRE, TYPE_ETENDUE, leverEpingle } from '../intention.js';
 import { lireStructures } from '../structures/index.js';
 import { invaliderEstimateurs } from './estimateurs.js';
 import { REGLAGES } from '../parametres.js';
@@ -96,7 +96,7 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
  */
 export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100, sources: 2, cote: 3 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
-const V171 = Number((process.env.V171 ?? '0')[0]), SANS_A = (process.env.V171 ?? '').includes('a'), SANS_C = (process.env.V171 ?? '').includes('c');
+const V171 = Number((process.env.V171 ?? '0')[0]), SANS_A = (process.env.V171 ?? '').includes('a'), SANS_C = (process.env.V171 ?? '').includes('c'), PLEIN = (process.env.V171 ?? '').includes('e'), LEVE = (process.env.V171 ?? '').includes('f'), LEVEF = (process.env.V171 ?? '').includes('g');
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 // la coupe du gué du Lichen (lot R3 du J3, partie 2 § 2.3) : la marque de sa ligne de télégraphe (acte, sans emploi pour
@@ -525,9 +525,35 @@ function servie(monde, org, corps) {
   return n >= CONDUITE.sources;
 }
 function deSonCote(monde, org, x, y) { const d = monde.etatJ2.lieu.departJoueur; if (d === undefined) return false; const ux = d.x - x, uy = d.y - y; return loinDuCoeur(monde, org, x, y) < ux * ux + uy * uy; }
+// la réserve de f hors des corps qu'elle voit
+function libreDe(monde, f, org) {
+  const { L, gisement, proprio, reserve } = monde, R = f.rayon; let s = 0;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const X = f.x + dx, Y = f.y + dy; if (X < 1 || Y < 1 || X >= L - 1 || Y >= monde.H - 1) continue;
+    const i = Y * L + X; if (gisement[i] !== f.numero || (proprio[i] !== 0 && (proprio[i] === org.id || org.revele[i] === 1))) continue;
+    for (let k = 0; k < reserve.length; k++) s += reserve[k][i];
+  }
+  return s;
+}
+function leverPerdus(monde, org) {
+  const I = org.etat.intentions, L = monde.L;
+  if (LEVE) for (let a = I.length - 1; a >= 0; a--) {
+    const i = I[a].y * L + I[a].x, q = monde.proprio[i];
+    if (I[a].type === TYPE_ETENDUE && q !== 0 && q !== org.id && org.revele[i] === 1) { leverEpingle(monde, org, I[a].n); return; }
+  }
+  if (LEVEF && jetonsDisponibles(org) <= 0 && affamee(org, vivres(monde, org))) {
+    let n = -1, m = -1;
+    for (let a = 0; a < I.length; a++) if (I[a].type === TYPE_ETENDUE && !deSonCote(monde, org, I[a].x, I[a].y)) { const d = loinDuCoeur(monde, org, I[a].x, I[a].y); if (d > m) { m = d; n = I[a].n; } }
+    if (n >= 0) leverEpingle(monde, org, n);
+  }
+}
 const vaManger = c => c.genre === G.appelGisement || c.genre === G.appelFlair;
 function dAbordChezElle(monde, org, T) {
-  let vu = false;
+  let vu = false; const Gs = monde.etat.gisements, V = DONNEES_RIVALES.estimateurs.valeursTache;
+  if (PLEIN) for (let a = 0; a < T.n; a++) {
+    const c = T.candidats[a]; if (!vaManger(c) || !(c.prix < Infinity) || !deSonCote(monde, org, c.x, c.y)) continue;
+    c.U = (c.genre === G.appelGisement ? libreDe(monde, Gs[c.cible], org) : V[tache(monde, c.cible, T.t).classe]) - c.prix;
+  }
   for (let a = 0; a < T.n && !vu; a++) { const c = T.candidats[a]; vu = vaManger(c) && c.U > 0 && deSonCote(monde, org, c.x, c.y); }
   if (vu) for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (vaManger(c) && c.U > 0 && !deSonCote(monde, org, c.x, c.y)) c.U = 0; }
 }
@@ -734,6 +760,7 @@ const executer = (monde, c) => { const f = monde.executeurs[c.type]; if (f) f(mo
 
 // revalide et joue les télégraphes venus à échéance (commandes prises des réserves de travail : aucun objet créé)
 function echeances(monde, org, T) {
+  if ((LEVE || LEVEF) && conduite(monde)) leverPerdus(monde, org);
   const t = org.etatJ2.telegraphes;
   for (let a = 0; a < t.length; a++) {
     const l = t[a];
