@@ -96,7 +96,7 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
  */
 export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100, sources: 2, cote: 3 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
-const V171 = Number(process.env.V171 ?? 0);
+const V171 = Number((process.env.V171 ?? '0')[0]), SANS_A = (process.env.V171 ?? '').includes('a'), SANS_C = (process.env.V171 ?? '').includes('c');
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 // la coupe du gué du Lichen (lot R3 du J3, partie 2 § 2.3) : la marque de sa ligne de télégraphe (acte, sans emploi pour
@@ -290,7 +290,7 @@ function calculerCandidats(monde, o) {
   // gisement où il a une cellule)
   const pacte = sousPacte(monde, o);
   // (décision 171 c : servie, elle garde un Appel de côté pour une riposte)
-  const garde = reglee && !faim && jetonsDisponibles(org) < 2 && servie(monde, org, corps);
+  const garde = !SANS_C && reglee && !faim && jetonsDisponibles(org) < 2 && servie(monde, org, corps);
   let chezElle = 0;
   // Appels
   if (libre && !garde && notionOuverte(monde, 'appel')) {
@@ -409,7 +409,7 @@ function calculerCandidats(monde, o) {
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
   // (décision 171 a) un Appel de l'autre sur un flocon de son côté la presse comme la faim
-  if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);
+  if (reglee && (faim || (!SANS_A && !servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);
   if (V171 && reglee && chezElle < (V171 === 1 ? 9 : 2)) dAbordChezElle(monde, org, T);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
   // ses parts, son prix la somme de leurs prix
