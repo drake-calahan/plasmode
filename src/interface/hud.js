@@ -2489,7 +2489,7 @@ function travailHud(m) {
       legende: { vue: 0, depuis: 0, rouvrir: false, l: { lentille: 0, titre: '', ligne: '', rangs: AUCUNE_LEGENDE, repli: '', replie: false, place: null } },
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
-      bulle: { id: '', titre: '', texte: '', bouton: null, x: 0, y: 0, l: 0, h: 0, trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } },
+      bulle: { id: '', titre: '', texte: '', bouton: null, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } },
       reserveEmergences: [],
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
@@ -2808,7 +2808,8 @@ function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Ec
 export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
   const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e, epingles = vue !== null && vue.epingles !== undefined ? vue : null;
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e, bulle.titre !== '', (bulle.bouton ?? null) !== null);
-  const meme = o.id === bulle.id && o.l === l && o.h === h, x0 = o.x, y0 = o.y;
+  const meme = o.id === bulle.id && o.l === l && o.h === h && o.largeur === L && o.hauteur === H, x0 = o.x, y0 = o.y;   // (S1-2c3) une fenêtre d'une autre taille (un téléphone tourné) : sa place d'avant peut être hors de l'écran
+  o.largeur = L; o.hauteur = H;
   o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.bouton = bulle.bouton ?? null; o.l = l; o.h = h; o.trait = null;
   const a = bulle.ancre;
   if (a.genre === 'place') {
@@ -2834,7 +2835,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   // (S1-2c3, 161 h) au portrait, d'abord la place vide entre les boutons et la barre, sous ce qu'elle désigne : le disque n'a pas 270 px de libre,
   // et la toile n'y dit pas ses étiquettes ; si un panneau y est ouvert, la règle commune
   if (d.portrait && pire > 0) {
-    const x = Math.max(marge, Math.min(L - marge - l, p.x - l / 2)), y = P.feuille.y + marge, couvre = couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles);
+    const x = Math.max(marge, Math.min(L - marge - l, p.x - l / 2)), y = P.feuille.y + marge, couvre = y + h <= H - marge ? couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) : Infinity;   // (un portrait trapu n'a rien là)
     if (couvre === 0) { pire = 0; mx = x; my = y; }
   }
   for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_LOIN); n++) {
