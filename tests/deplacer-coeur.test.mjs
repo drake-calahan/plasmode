@@ -326,6 +326,9 @@ test('165 e : affamé et pressé, le pas ordonné reste gratuit et va d\'un par 
 test('165 e : le sort annoncé contre lui presse aussi son cœur ; ni une autre annonce, ni un sort sur un autre, ni la pression sur un autre cœur ou celui d\'une rivale ; coeurFixe : il paie', () => {
   const pas = f => { const r = ordonne({ faim: 3, tresor: 0, seuil: TOUJOURS }), o = rivale(r.monde); f(r.monde, o); return aux(r, [9, 19]); }, COURT = [GRATUIT, GRATUIT], MARCHE = [ATTEND, ATTEND];
   assert.deepEqual(pas((m, o) => annoncer(m, o, {})), COURT, 'annoncé, la ligne de merci entre deux');
+  // (décision 169 c ; contre-s1-2a3-b.md, n2') ni la ligne de télégraphe où il est écrit, ni la rivale qui le porte ne compte (mutations W2 et W3)
+  assert.deepEqual(pas((m, o) => { const T = o.etatJ2.telegraphes; assert.ok(T.length > 1); Object.assign(T[T.length - 1], { genre: GENRES_INTENTION.sort, x: 8, y: 8, cible: 1, tEffet: m.tic + 60 }); }), COURT, 'à la dernière ligne de télégraphe');
+  assert.deepEqual(pas(m => { const o = creerCorps(m, { nom: 'seconde rivale' }), i = 13 * m.L + 26; assert.equal(o.id, 3); m.mur[i] = 0; assert.ok(naitre(m, o, i, 1)); annoncer(m, o, {}); }), COURT, 'porté par la seconde rivale');
   assert.deepEqual(pas((m, o) => annoncer(m, o, { genre: GENRES_INTENTION.morsure })), MARCHE, 'une Morsure annoncée');
   assert.deepEqual(pas((m, o) => annoncer(m, o, { genre: 0 })), MARCHE, 'une ligne vide');
   assert.deepEqual(pas((m, o) => annoncer(m, o, { cible: 3 })), MARCHE, 'le sort d\'une autre');

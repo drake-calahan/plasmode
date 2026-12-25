@@ -227,7 +227,7 @@ relevés `s2a3-*`, durées ôtées ; ceux-là restent donc les bons. Pris à f0a
 | m1, n2 | 70c80473 et 11c6dad3 | nés verts : le code était juste ; chacun vu en échec sous sa mutation. Celui de Z11 dit aussi le rythme : il est de ceux qui échouaient |
 | n1 | 546de179 → 39f333d8 | 1 dans `relier-s1` |
 | 165 (h), 168 (g) | 3eb7e573, 428ee464 → 7a353bb5 | 3 sur 28 dans `verif-j3` |
-| les sondes | a1b7a93e → 76808067 | 2 dans `sondes-s1` |
+| les sondes | a1b7a93e → 76808067 | 1 dans `sondes-s1` (corrigé en S1-2c2, décision 169 c, n3' : ce rapport disait 2 ; l'autre, la fumée de `coeur-presse`, n'échoue qu'avec les `coeur.js` et `fantome.js` d'avant f0a605bc) |
 
 **Refondus**, chacun avec sa forme d'avant et sa décision : dans `fantome-acte2`, J3-96 (a) et « 164 g », dont la colonne y du champ 45 valait 0 et dit maintenant les tics par pas (165 e) ; dans
 `verif-j3`, l'essai qui énumère la table des exceptions (168 g).
