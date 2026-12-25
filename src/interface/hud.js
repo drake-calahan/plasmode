@@ -55,7 +55,7 @@ import { nutrimentsEnJeu, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSo
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
-  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
+  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
 import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
@@ -64,7 +64,7 @@ import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau, vifAuPortrait } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { MORSURE_LOIN, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { MORSURE_LOIN, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
@@ -756,12 +756,12 @@ function merciDuJoueur(vue) {
 }
 // (sprint S1, lot S1-1d, § 3.3 point 9, S1-03) le sort Dévorer qu'une rivale annonce sur un cœur du joueur (`sorts` : ressenti.js,
 // qui garde l'acte lu à l'événement sortAnnonce ; la trame n'en porte que l'épingle, champ 24), en panneau Menace, ou null
-function menaceSort(vue, sorts) {
+function menaceSort(vue, sorts, part) {
   for (let k = 0; k < sorts.length; k++) {
     const s = sorts[k], reste = s.tEffet - vue.tic;
     if (!(reste > 0)) continue;
     const t = titreSort(s.souche, reste);
-    return { genre: 'sort', texte: t, mot: MOT_MENACE, titre: t, ligne: LIGNE_SORT, reste };
+    return { genre: 'sort', texte: t, mot: MOT_MENACE, titre: t, ligne: part ? LIGNE_SORT_PART : LIGNE_SORT, reste };
   }
   return null;
 }
@@ -1400,6 +1400,7 @@ function appelIci(vue, feuille, notions, causes) {
  * (Sprint S1, lot S1-1d, § 3.3 point 5) Ce que dit l'aperçu `c`, lu aux champs 22, 30 et 31 : son acte et les quatre termes nommés,
  * puis, à la ligne, qui meurt (par propriétaire), ce qui tombe, l'Humeur et le jeton ; « Morsure · Fantôme 40 % » tant qu'il se
  * calcule. Avant : « Morsure · + 23 − 8 − 1 − 2 = + 12 · 8 meurent · 3 tombent ».
+ * (Décision 168 c) Une Morsure qui ne prendra pas une cellule en 15 s (champ 45, fantome.js) le dit d'abord : MORSURE_TIENT, puis ses chiffres.
  */
 export function texteFantome(vue, c) {
   const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tete = nom ? `${nom} · ` : '';
@@ -1412,8 +1413,17 @@ export function texteFantome(vue, c) {
   const autres = consequencesFantome({ morts, total: Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   const termes = additionNommee({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] }).replace('\n', ' · ');
-  return `${tete}${termes}${suite ? `\n${suite}` : ''}`;
+  return `${neprendPas(vue, c) ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${suite ? `\n${suite}` : ''}`;
 }
+/** (Décision 168 c) Le S d'une cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js) ; 0,30 au médian de cent
+ * cellules touchées (docs/v2/s1/releves/s2c2-morsures.jsonl). */
+export const CELLULE_PRISE = 0.3;
+// (décision 168 d) Azur a faim, son cœur vu (champ 51)
+const aFaimAzur = (vue, souche) => souche === SOUCHE_AZUR && vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;
+const neprendPas = (vue, c) => {
+  const A = vue.apercuActe;
+  return c.type === 'mordre' && A !== undefined && A[AA_CODE] === COMMANDES.mordre && A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] < 1000 * CELLULE_PRISE;
+};
 // ce que l'acte prend à un jeton : la Morsure le tient tant qu'elle mord (intention.js, poserMorsure : sans fin), une Poussée
 // 1 pouls (poussee.js, 60 tics), une coupe chez une autre souche 3 pouls (coupe.js, COUPE.immobilisation 180 tics)
 const jetonDeLActe = c => c.type === 'mordre' ? 'morsure' : c.type === 'pousser' ? 1 : c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR ? 3 : 0;
@@ -1536,9 +1546,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const rel = relationsDe(vue, feuille.org);
       // (sprint S1, lot S1-1d, § 3.3 point 5, § 3.4) des mots, la force et la tenue au contact ; les chiffres bruts des pulsions à
       // la lentille Besoins seulement, dans les deux dispositions (avant, sans u1, « Voracité … », « U … · prix … »)
-      if (rel === null) return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) }), decisions);
+      if (rel === null) return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) }), decisions);
       for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));
-      return enU1(avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci }, rel, vue.tic), decisions));
+      return enU1(avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci, faim: aFaimAzur(vue, r.souche) }, rel, vue.tic), decisions));
     }
     // (lot I4, § 3.2) la feuille de Troc, étapes 1 à 5 (l'état du contrôle) ; les chiffres des champs 11, 23, 31, 39, 45
     case 'troc': {
@@ -1629,10 +1639,10 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const coeur = { rang, tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM] };
       const A = vue.apercuActe;
       const apercu = A !== undefined && A[AA_CODE] === COMMANDES.deplacerCoeur
-        ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
+        ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], rythme: A[AA_Y], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
       const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), etat,
-        apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
+        apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, rythme: apercu.rythme, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
       return { ...avec(texte, decisions), coeur, apercu };
     }
     case 'site': case 'organe': {
@@ -2950,7 +2960,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   immobilisesDans(vue, m.bandeau);
   // (lot U1e, décision 138 a) les menaces datées du lieu (lieuEcran : ecranDuLieu de la page)
   // (sprint S1, lot S1-1d, S1-03) le sort annoncé d'une rivale sur un cœur du joueur passe avant tout : il ne dure que 6 s
-  m.menace = menaceSort(vue, sorts) ?? marqueurMenace(vue, lieuEcran !== null && lieuEcran.menaces ? lieuEcran.menaces : AUCUNE);
+  m.menace = menaceSort(vue, sorts, notions !== null && notions !== undefined && notions.includes('deplacerCoeur')) ?? marqueurMenace(vue, lieuEcran !== null && lieuEcran.menaces ? lieuEcran.menaces : AUCUNE);
   m.boutons = { ...boutonsCoin(notions), lameArmee: !!e.lame };
   // (lot U1c, U1-11) la disposition u1 et le temps arrêté passent à la feuille (Traiter en deux cartes)
   const u1 = d.u1 === true, pause = !!e.pause;

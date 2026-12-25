@@ -4,7 +4,7 @@
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
 import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
-import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, TITRE_PREMIERE_FOIS, TITRE_PREMIERE_RENCONTRE, cellulesVues } from './acte1.js';
+import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, TITRE_PREMIERE_FOIS, TITRE_PREMIERE_RENCONTRE, cellulesVues, ligneFaimRivale } from './acte1.js';
 
 const gele = o => Object.freeze(o);
 const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
@@ -75,11 +75,20 @@ export const LIGNES_DEPLACER = gele({
   refus: 'Le cœur ne peut pas y aller.',
 });
 
+// (Décision 169 b) Le prix et la durée du moment : « gratuit, environ 2 min 40 » pour une marche de faim, « gratuit, 27 s » pour un cœur pressé,
+// « 6 S, 3 s » payé ; `rythme` : les tics par pas (champ 45, y). Avant : « coût 0 S ». Les pas restants d'un pouls suivent, comme avant (J3-88).
+const prixDuTrajet = ({ pas, restants, rythme = 0, cout }) => `${cout > 0 ? `${entier(cout / 1000)} S` : 'gratuit'}${rythme > 0 ? `, ${dureeDite(Math.round(pas * rythme / 10))}` : ''}${restants >= 0 ? ` · ${entier(restants)} pas restants` : ''}`;
+/** Une durée en mots : à la seconde sous une minute, à dix secondes près au-delà (« 54 s », « environ 2 min 40 », « environ 3 min »). */
+export function dureeDite(s) {
+  if (s < 60) return `${s} s`;
+  const d = Math.round(s / 10) * 10, m = Math.floor(d / 60), r = d % 60; return `environ ${m} min${r > 0 ? ` ${r}` : ''}`;
+}
+
 /**
  * (Lot I2b, partie 5 § 2.3) La feuille du cœur à l'acte II : `{ vu, pourquoi }`. Vu : le trésor sur le plafond, repu ou
  * affamé (la feuille d'Éveil), et la faim en pouls de suite (champ 11, CO_FAIM). Pourquoi : le surplus du pouls, puis
  * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, pas restants à la fin du fantôme, ou le refus
- * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul), cout (S × 1 000),
+ * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul), rythme (tics par pas), cout (S × 1 000),
  * refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide »), coeur (le cœur déplacé, rang + 1 ;
  * 0 ou absent : non nommé) }` ou null ; `etat` : null, 'attente',
  * 'horsCorps'.
@@ -92,7 +101,7 @@ export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche
   else if (apercu !== null) {
     if (apercu.refus) pourquoi.push(apercu.horsCorps ? LIGNES_DEPLACER.horsCorps : LIGNES_DEPLACER.refus);
     // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
-    else pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
+    else pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${entier(apercu.pas)} pas · ${prixDuTrajet(apercu)}`);
   }
   return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
 }
@@ -401,6 +410,8 @@ export const titreSort = (souche, tics) => `${nomSouche(souche)} va dévorer ton
 // « Tranche ce qui le presse, ou éloigne-le. », dite là où Tenir et Déplacer le cœur sont ouverts, est retirée ; mesuré par
 // tools/sondes/coeur-presse-s1.mjs, un cœur qui part se dégage, mais son trésor ne paie un pas que 25 fois sur 86.)
 export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.';
+/** (Décision 169 b) La même là où le cœur se déplace : affamé et pressé, il court, gratuitement (décision 165 e, critère 165-2). */
+export const LIGNE_SORT_PART = 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.';
 export const LIGNE_RAID_PREVU = 'Elle coupera un pont vers une colonie. Un second chemin te la garde.';
 export const LIGNE_RAID = 'Sur ton pont : Poussée vers lui, Morsure sur elle.';
 /**
@@ -454,14 +465,15 @@ export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
  * La situation, dans cet ordre : son cœur à ta merci, le Pacte, le Pacte rompu, la proposition de Troc, épargnée, sinon
  * « ta rivale ».
  */
-export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
+export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0, faim = false } = {}, r, tic = 0) {
   const nom = nomSouche(souche), pacte = r.pacteFin > tic, rompu = !pacte && r.pacteRompuFin > tic;
   const situation = aMerci ? 'son cœur est à ta merci' : pacte ? 'en Pacte avec toi' : rompu ? 'Pacte rompu'
     : r.propose !== null ? 'elle te propose un Troc' : epargnee ? 'épargnée' : 'ta rivale';
   const vu = [`${nom} : ${situation}`, `${cellulesVues(cellules)} · Humeur ${signeEntier(humeur)}`];
   if (pacte) vu.push(`Pacte : encore ${duree(r.pacteFin - tic)}`);
   else if (rompu) vu.push(`Pacte rompu : encore ${duree(r.pacteRompuFin - tic)}`);
-  const pourquoi = r.propose !== null ? [`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`] : [];
+  const pourquoi = faim ? [ligneFaimRivale(nom)] : [];   // (décision 168 d) sa faim d'abord
+  if (r.propose !== null) pourquoi.push(`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`);
   pourquoi.push(`Elle prépare : ${nomAction(genre)}`);
   if (r.frontCommun.actif) pourquoi.push(ligneFrontCommun(r.frontCommun.part, r.frontCommun.seuil));
   if (r.besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(r.besoins));

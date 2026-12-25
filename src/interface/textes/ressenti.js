@@ -272,6 +272,8 @@ export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touc
 
 /** (Décision 164 b) L'aperçu d'une Morsure, et la question qui la précède, quand le corps ne touche pas la rivale là où elle mordrait (portee-morsure.js). */
 export const MORSURE_LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
+/** (Décision 168 c) L'aperçu d'une Morsure qui ne prendra pas une cellule en 15 s, avant ses chiffres. */
+export const MORSURE_TIENT = 'Elle tient ici : ajoute une Poussée';
 
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 

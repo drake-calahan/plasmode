@@ -297,13 +297,16 @@ const TEMPERAMENTS = gele(['cherche à manger (vorace)', 'cherche de la place (e
 export const ligneForce = (force, tenue) => { const f = Math.round(100 * force), t = Math.round(100 * tenue); return `Au contact : ta force ${f} contre sa tenue ${t}. ${f > t ? 'Sa cellule tombe.' : 'Elle tient : ajoute une Poussée.'}`; };
 // (décision 157 i ; avant : « Pas de contact : pousse jusqu'à elle pour mordre », à côté d'un bouton [Morsure] permis)
 export const sansContact = nom => `Pas encore de contact : une Morsure n'agit que là où ton corps touche ${nom}. Appelle-le d'abord près d'elle.`;
+/** (Décision 168 d) « Azur a faim : elle cherche un flocon. », en tête de « Pourquoi » dans sa feuille. */
+export const ligneFaimRivale = nom => `${nom} a faim : elle cherche un flocon.`;
 // (S1-1d) `contact` : { pression, tenue } de la cellule touchée ou de la plus pressée (null : pas de contact ; undefined : non
 // passé) ; `besoins` : la lentille Besoins allumée. Sous u1 sans elle, des mots. Avant, sous u1 : « Humeur − 1 · au plus + 5 »
 // et la ligne des pulsions, « U 0,0 · prix 0,0 ».
-export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false, contact, besoins = false } = {}) {
+export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false, contact, besoins = false, faim = false } = {}) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
   const vu = [`${nom} · ${cellulesVues(cellules)}${etat}`, u1 ? `Humeur ${signeEntier(humeur)} envers toi · au plus ${signeEntier(HUMEUR_BORNE)}` : `Humeur ${signeEntier(humeur)}`];
-  const force = contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue)];
+  // (décision 168 d) sa faim d'abord : c'est elle qui dit où elle va
+  const force = [...(faim ? [ligneFaimRivale(nom)] : []), ...(contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue)])];
   // U (l'utilité de l'action, champ 25) n'a pas de terme au lexique : elle ouvre sa ligne (rapport du lot I, au directeur)
   const chiffres = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`];
   if (!u1) return { vu, pourquoi: [...force, ...chiffres] };

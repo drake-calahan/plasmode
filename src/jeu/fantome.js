@@ -21,8 +21,9 @@ import { distanceDansCorps, pasGratuit, rythmePas, PRIX_PAS_COEUR } from '../log
 import { trocRendu } from '../logique/troc.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
-/** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31. */
-export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500 });
+/** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31 ; `prise` (décision 168 c) : les tics d'une Morsure, 15 s, au bout
+ * desquels le champ 45 dit le S qu'elle aura pris. */
+export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500, prise: 150 });
 const AUCUN = 0, LOCAL = 1, PRET = 2, COMPLET = 3;
 
 const maintenant = typeof performance !== 'undefined' && performance && typeof performance.now === 'function' ? () => performance.now() : () => Date.now();
@@ -76,6 +77,9 @@ function creerContexte(P) {
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
     // l'aperçu de l'acte de l'acte II (champ 45 ; lot I2) : code (0 sans acte de l'acte II), cible, pas, pas restants
     acteCode: 0, acteCible: -1, actePas: 0, actePrix: 0, acteReste: -1, acteK2: 0, acteK1: 0, acteX: 0, acteY: 0,
+    // (décision 168 c) une Morsure : `suite`, elle joue encore après son pouls ; `pris0`, le S pris en mordant au lancement ; `prise`, ce qu'elle
+    // aura pris au bout de FANTOME.prise tics (−1 : pas encore su, ou un autre acte)
+    suite: false, pris0: 0, prise: -1,
   };
   return c;
 }
@@ -143,10 +147,11 @@ export function lancerFantome(P, commande, options) {
   F.commande = c; F.code = c !== null && typeof c.type === 'string' && COMMANDES[c.type] !== undefined ? COMMANDES[c.type] : (c === null ? 0 : 7);
   F.cible = c !== null && Number.isInteger(c.cible) ? c.cible : 0;
   F.tics = tics; F.joues = 0; F.fini = false; F.annule = false; F.moyenneTic = 0; F.refus = 0;
-  F.nMorts = 0; F.nChutes = 0; F.humeur = 0;
+  F.nMorts = 0; F.nChutes = 0; F.humeur = 0; F.prise = -1;
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
   F.refus = refusDuJoueur(m, c);
+  F.suite = c !== null && c.type === 'mordre' && F.refus === 0 && tics < FANTOME.prise; F.pris0 = F.suite ? o1.etatJ2.evolution.morsure : 0;
   apercuActe(m, F, c, src);
   effetDirect(C, F);
   // la région de l'acte (§ 6.3) ; au-delà de celluleMax cellules vivantes, le fantôme complet
@@ -408,7 +413,7 @@ function chemin(C, a, b) {
  * à 1). Pendant la pause, la page lui passe à chaque image le temps de l'image moins le rendu, au moins 8 ms (§ 6.3).
  */
 export function avancerFantome(F, budgetMs) {
-  if (F.fini) return { fini: true, progression: F.annule ? 0 : 1 };
+  if (F.fini) { if (F.suite) poursuivre(contexte(F.partie), F, budgetMs); return { fini: true, progression: F.annule ? 0 : 1 }; }
   const C = contexte(F.partie), J = C.J, t0 = maintenant();
   let k = 0;
   while (F.joues < F.tics) {
@@ -423,6 +428,21 @@ export function avancerFantome(F, budgetMs) {
   void k;
   if (F.joues >= F.tics) conclure(C, F);
   return { fini: F.fini, progression: F.joues / F.tics };
+}
+
+// (décision 168 c) La Morsure continue après l'aperçu, dans le temps des images suivantes : à 15 s, le S qu'elle aura pris. Son addition, ses morts et
+// ses chutes restent celles du pouls (conclure les a gardées). Mesuré, au contact : 23 des Morsures qui prennent en 15 s ne prennent rien au
+// premier pouls, qu'on ne peut donc pas prolonger de tête (docs/v2/s1/lot-s1-2c2.md).
+function poursuivre(C, F, budgetMs) {
+  const t0 = maintenant();
+  do {
+    const t1 = maintenant();
+    avancerJumelle(C.J, 1); F.joues++;
+    if (F.mode === 'local') figer(C);
+    const t2 = maintenant();
+    F.moyenneTic = 0.8 * F.moyenneTic + 0.2 * (t2 - t1);
+    if (F.joues >= FANTOME.prise) { F.suite = false; F.prise = C.J.monde.organismes[1].etatJ2.evolution.morsure - F.pris0; }
+  } while (F.suite && maintenant() - t0 + F.moyenneTic <= budgetMs);
 }
 
 // φ des cellules vivantes hors de la région remis à sa valeur du lancement (mode local)
@@ -501,6 +521,8 @@ export function ecrireFantome(P, F) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
     // ne le chiffre pas, il le dit (controle.js). La coupe arrêtée au cœur (commandes.js, couper) a bien lieu : elle garde le sien.
     a[0] = F.code; a[1] = F.cible; a[7] = F.refus;
+  } else if (F.prise >= 0) {   // (décision 168 c) une Morsure : k1, le S qu'elle prendra (× 1 000), y, en combien de tics
+    a[0] = F.code; a[1] = F.cible; a[2] = Math.round(1000 * F.prise); a[5] = FANTOME.prise;
   }
   if (!F.fini) {
     let n0 = 0, n1 = 0;
@@ -526,5 +548,5 @@ export function ecrireFantome(P, F) {
 
 /** Annule le fantôme : la partie n'a jamais été touchée ; la poignée est finie, sans résultat. */
 export function annulerFantome(F) {
-  F.annule = true; F.fini = true; F.statut = AUCUN; F.commande = null;
+  F.annule = true; F.fini = true; F.suite = false; F.statut = AUCUN; F.commande = null;
 }
