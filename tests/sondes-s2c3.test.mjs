@@ -26,6 +26,20 @@ test('fumée : tools/sondes/viser-163.mjs, VISER=peau QUI=toi — les pixels jau
   const l = lire('../docs/v2/s1/releves/s2c3-peau-toi.jsonl').trim().split('\n').map(x => JSON.parse(x)); assert.ok(l.length >= 6);
   for (const o of l) { assert.equal(o.qui, 'toi'); assert.ok(o.tout.q98 <= PORTEE_PEAU && o.fil.q98 <= PORTEE_PEAU, o.scene); assert.ok(o.manques > 0.25, o.scene); }
 });
+// (VISER=rates sur la vraie page, 1400 × 966 : 2 ordres sur 7 au lieu de 7 ; sous 161 k ses Appels suivaient les odeurs, et son doigt partait d'à côté de son corps)
+test('les sondes de la décision 163 rejouent la partie du joueur neuf sous la règle de son jour : à chacun de ses ordres ratés, le corps qu\'il avait à l\'écran', async () => {
+  const { RATES, ordresAvant, jouerSaPartie } = await import('../tools/sondes/viser-163.mjs'), { rejouerNeuf } = await import('./aides/rejeu-neuf.mjs'), { lireLieu } = await import('./aides/s1.mjs');
+  const jeu = await import('../src/jeu/partie.js'), lire = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.equal(typeof jouerSaPartie, 'function', 'viser-163.mjs : jouerSaPartie, pas encore');
+  for (const [graine, tic] of new Map(RATES.map(r => [r.graine, r.tic]))) {
+    const P = jeu.creerPartie(lireLieu('contact'), { graine }); jouerSaPartie(P, tic, ordresAvant(graine, tic), jeu);
+    const m = jeu.mondeDe(P), sien = jeu.mondeDe(rejouerNeuf(graine, { fin: tic })); assert.equal(m.tic, tic);
+    assert.equal(m.proprio.reduce((n, p, i) => n + (p !== sien.proprio[i] ? 1 : 0), 0), 0, `graine ${graine}, tic ${tic} : des cellules d'écart`);
+  }
+  // la page et les deux autres sondes passent par elle, ou par sa règle ; le journal d'une autre partie se rejoue sous la règle d'aujourd'hui
+  assert.match(lire('../tools/sondes/viser-163.mjs'), /\(\$\{jouerSaPartie\}\)\(P, /); assert.match(lire('../tools/sondes/morsure-loin-163.mjs'), /jouerSaPartie\(P, r\.tic, /);
+  assert.match(lire('../tools/sondes/cause-163.mjs'), /e\.nom === 'odeurs'/);
+});
 test('fumée : tools/sondes/mutations-s2c3.mjs porte l\'odeur suivie (O), Relier (R), le Cœur (C), les gestes directs (G), ce qui entoure les ordres (A) et les propositions (P) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2c3.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
