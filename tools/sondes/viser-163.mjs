@@ -24,14 +24,19 @@
 //                    d'Azur, un flocon qu'elle couvre, une étiquette touchée, un Appel seul, un trait de Lame parti d'un panneau
 //   VISER=captures164 : (PARTS=abdc, les scènes) les mêmes pour la décision 164 : le toucher douteux, la Morsure trop loin et celle au contact, l'annonce d'Azur
 //                    et sa feuille, Azur juste après la coupe qui lui prend plus de la moitié de ses vivres
+//   VISER=captures166 : (PARTS=abcdefgh, tâche S1-2c2 ; docs/v2/s1/lot-s1-2c2.md) l'écran des ordres : [Tenir] armé qui refuse Azur, « Remplacer quelle
+//                    épingle ? », une Route posée, la Morsure qui ne prendra rien, la feuille d'Azur, celle de ton cœur, la Lame armée, ton cœur à la merci
+//                    d'Azur. `couvre` : les textes du bandeau, de la barre et de la carte qui en couvrent un autre, `[rôle, rôle, largeur, hauteur]` ;
+//                    `coupes` : ceux qui sortent de leur boîte ; `erreurs` : celles de la console
 //   SCENES=0,1,2   : les scènes voulues ; CRAN=1 : le palier de zoom de `points` ; CAPTURES=<dossier> : une capture par scène
 // Le code mesuré est celui du dossier d'où vient conteneur.mjs : le lancer par une copie d'avant donne le nombre d'avant.
 // Les parties sont celles du joueur neuf (docs/v2/s1/neuf-s1-1-d.md), rejouées de ses ordres : la sonde joue la logique dans la page
 // jusqu'au tic voulu, l'enregistre comme le jeu (enregistrement.js) et recharge la page dessus. Pendant les gestes, les images sont
 // retenues (le contrôle décide aux événements, pas aux images) : un geste dure 30 ms au lieu de 6 s en rendu logiciel sous charge.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PORTEE_PEAU } from '../../src/interface/visee.js';
+import { chevauchements, RELEVE } from '../banc/ui-u1-captures.mjs';
 
 const A = (x, y, typeAppel = 'etendue') => ({ type: 'appeler', x, y, typeAppel }), G = 'gisement', L = epingle => ({ type: 'rappeler', epingle });
 const D = epingle => ({ type: 'prioriser', epingle }), M = (x, y) => ({ type: 'mordre', cible: 2, x, y }), P = epingle => ({ type: 'pousser', epingle });
@@ -130,6 +135,9 @@ const ETAT = `JSON.stringify((() => { const e = window.__v2.controle(), j = wind
   const q = e.question || (e.fantome && e.fantome.type === 'mordre' ? e.fantome : null);
   return { ruban: e.ruban && e.ruban.genre, question: q && (q.type || 'appel'), cible: q && [q.x, q.y], feuille: e.feuille && e.feuille.genre, dabord: !!(e.feuille && e.feuille.sol && e.feuille.sol.dabord), offre: !!(e.feuille && e.feuille.sol && (e.feuille.sol.dabord || e.feuille.sol.flocon >= 0)), loupe: !!e.loupe, message: e.message && e.message.cle, n: j.length, dernier: d && d.type, ou: d && [d.x, d.y] }; })())`;
 
+// la croix d'une bulle de première rencontre, si l'écran en montre une
+const CROIX_BULLE = `JSON.stringify((() => { const b = [...document.querySelectorAll('button')].find(q => q.textContent.trim() === '×' && q.getBoundingClientRect().width > 0 && getComputedStyle(q).visibility !== 'hidden'); const r = b && b.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })())`;
+
 export default async function (api) {
   const mode = process.env.VISER || 'points', N = Number(process.env.POINTS || 200), CAP = process.env.CAPTURES || null;
   const scenes = (process.env.SCENES || '0,1,2').split(',').map(i => SCENES[+i]), cran = Number(process.env.CRAN ?? 1);
@@ -143,12 +151,12 @@ export default async function (api) {
     throw new Error('la page ne revient pas');
   }
   // la partie de `graine`, au tic `tic` de l'écran : jouée dans la page par ses modules, enregistrée, reprise (la reprise joue un tic)
-  async function poser(graine, tic) {
+  async function poser(graine, tic, ordres = ordresAvant(graine, tic)) {
     await api.eval(`(async () => {
       const { creerSeance } = await import('/src/jeu/page.js'), { avancerPartie, soumettreJoueur } = await import('/src/jeu/partie.js');
       const { creerEnregistrement } = await import('/src/jeu/enregistrement.js'), { creerStockage, supportNavigateur } = await import('/src/jeu/stockage.js');
       const lieux = {}; for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = await (await fetch('/src/logique/lieux/' + n + '.json')).json();
-      const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordresAvant(graine, tic))};
+      const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordres)};
       let k = 0; for (let t = 0; t < ${tic}; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); if (avancerPartie(P, 1) === 0) throw new Error('partie finie au tic ' + t); }
       while (k < O.length) soumettreJoueur(P, O[k++][1]);
       for (const c of Object.keys(localStorage)) if (c.startsWith('plasmode.v2.')) localStorage.removeItem(c);
@@ -225,15 +233,19 @@ export default async function (api) {
   if (mode === 'rates') {
     let n = 0;
     for (const r of RATES) {
-      await poser(r.graine, r.tic); for (const c of r.crans) await zoomer(...c);
+      // (S1-2c2) sur une autre fenêtre que la sienne, le même coup de molette au même endroit de la vue (ses pixels tombaient hors d'un écran de 390 px, et le
+      // geste se jouait à la vue entière) ; puis la vue se centre entre le départ et la cible quand l'un des deux est sorti de l'écran
+      await poser(r.graine, r.tic); for (const [x, y] of r.crans) await zoomer(x * taille[0] / 1400, y * taille[1] / 966);
       if (r.centre) await centrer(...r.centre);
-      await api.sleep(2000); await api.eval(OU); const c1 = await cam(), a = memeLieu(r.a, r.vue, c1), ou = await lire(`JSON.stringify(window.__ou(${a}))`);
+      const c0 = await cam(), cellule = ([x, y]) => [r.vue[0] + (x - 700) / r.vue[2], r.vue[1] + (y - 483) / r.vue[2]], dehors = (c, p) => { const [x, y] = memeLieu(p, r.vue, c); return x < 30 || x > taille[0] - 30 || y < 120 || y > taille[1] - 180; };
+      if (taille[0] !== 1400 && [r.de ?? r.a, r.a].some(p => dehors(c0, p))) { const [p, q] = [cellule(r.de ?? r.a), cellule(r.a)]; await centrer((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }
+      await api.sleep(2000); await api.eval(OU); const c1 = await cam(), a = memeLieu(r.a, r.vue, c1), ou = await lire(`JSON.stringify(window.__ou(${a}))`), aimant = portrait ? 14 : 3;
       await photo(`rate-${RATES.indexOf(r)}`); await tenir(true);
       const de = r.de ? memeLieu(r.de, r.vue, c1) : null, e = r.de ? await glisser(de, a) : await toucher(a), bon = e.fait === (r.de ? 'morsure' : 'azur'); if (bon) n++;
       await tenir(false);
       // (décision 164 b) le même glisser, les images dessinées : ce que l'aperçu dit avant de confirmer, et ses boutons dans l'ordre
       let apercu; if (r.de && bon) { await tirer(de, a); for (let k = 0; k < 60 && !(apercu = await bande()); k++) await api.sleep(500); await photo(`rate-${RATES.indexOf(r)}-apercu`); await echap(); }
-      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: a.map(Math.round), azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), ...e, alors: r.alors, bon, apercu });
+      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: a.map(Math.round), echelle: +c1.echelle.toFixed(2), azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), avantElle: ou && (r.de ? avantGlisser : avantElle)(ou, aimant), ...e, alors: r.alors, bon, apercu });
     }
     dire({ mode, bons: n, sur: RATES.length }); return;
   }
@@ -299,6 +311,56 @@ export default async function (api) {
       const b = await lire('JSON.stringify((p => [p.ex, p.ey])(window.__v2.corpsProche(66, 44)))'), fin = [b[0] - (E[0] - b[0]) * 0.15, b[1] - (E[1] - b[1]) * 0.15];
       await toucher0(lame); await api.sleep(500); if (!portrait) await api.move(...E); await doigt('bas', ...E); for (let i = 1; i <= 6; i++) await doigt('bouge', E[0] + (fin[0] - E[0]) * i / 6, E[1] + (fin[1] - E[1]) * i / 6);
       await voir('08-lame-panneau'); await doigt('haut', ...fin); await voir('09-lame-relachee');
+    }
+    return;
+  }
+  if (mode === 'captures166') {
+    const parts = process.env.PARTS || 'abcdefgh', place = async (x, y) => { const p = await lire(`JSON.stringify(window.__v2.versEcran(${x} + 0.5, ${y} + 0.5))`); return [p.x, p.y]; };
+    const milieu = sel => lire(`JSON.stringify((() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(q => q.getBoundingClientRect().width > 0 && getComputedStyle(q).visibility !== 'hidden'), r = e && e.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })())`);
+    const presser = async sel => { const q = await milieu(sel); if (q === null) throw new Error(`rien à presser : ${sel}`); await toucher0(q); await api.sleep(900); };
+    const sansBulle = async () => { for (let k = 0; k < 8; k++) { const q = await lire(CROIX_BULLE); if (q === null) return; await toucher0(q); await api.sleep(900); } };
+    const erreurs = () => lire('JSON.stringify([...(window.__erreurs ?? []), ...(window.__errs ?? [])])');
+    const au = async (graine, tic, [cx, cy], { crans = 1, ordres } = {}) => {
+      await poser(graine, tic, ordres);
+      await api.eval(`(() => { window.__erreurs = []; const n = t => window.__erreurs.push(String(t)); addEventListener('error', e => n(e.message)); addEventListener('unhandledrejection', e => n('rejet ' + e.reason)); for (const g of ['error', 'warn']) { const f = console[g]; console[g] = (...x) => { n(g + ' ' + x.map(String).join(' ')); f(...x); }; } return 1; })()`);
+      for (let k = 0; k < crans; k++) await zoomer(taille[0] / 2, taille[1] / 2);
+      await centrer(cx, cy); await api.sleep(1500); await sansBulle();
+    };
+    // (la bulle et la ligne d'un refus vivent 3 s : cette scène se prend plus tôt)
+    const voir = async (nom, apres = 4000) => {
+      await api.sleep(apres); await photo(`${taille[0]}-${nom}`);
+      const r = await lire(`JSON.stringify(${RELEVE})`), d = await lire('JSON.stringify((d => d === null ? [] : [...d.rectangles.map(q => ({ role: "carte : " + q.texte, x: q.x, y: q.y, l: q.l, h: q.h })), ...d.mots.map(m => ({ role: "carte : " + m.texte, x: m.x - m.l / 2, y: m.y - m.h / 2, l: m.l, h: m.h }))])(window.__v2.dessins()))');
+      // (les boîtes que RELEVE ne connaît pas : la question, la bande de l'aperçu, les puces d'une feuille)
+      const autres = await lire('JSON.stringify([...document.querySelectorAll(\'[data-role="question"], [data-role="fantome"], [data-role="puces"] button\')].map(e => [e, e.getBoundingClientRect()]).filter(([e, q]) => q.width > 0 && getComputedStyle(e).visibility !== "hidden").map(([e, q]) => ({ role: e.dataset.role ?? "puce " + e.textContent.trim(), x: q.x, y: q.y, l: q.width, h: q.height })))');
+      const textes = [...r.places, ...autres, ...d];
+      dire({ mode, nom, ecran: taille.join('x'), places: r.places.length, surLaCarte: d.length, couvre: chevauchements(textes), coupes: r.coupes, erreurs: await erreurs(), etat: await etat() });
+    };
+    const annuler = async () => { await echap(); if (await milieu('[data-role="annuler-ordre"]') !== null) await presser('[data-role="annuler-ordre"]'); };
+    const azur = [72, 56], coeur = () => lire('JSON.stringify((() => { const v = window.__v2.vue(); return [v.coeurs[0], v.coeurs[1]]; })())');
+    if (/[abdefg]/.test(parts)) await au(13, 1286, [68, 57]);
+    if (parts.includes('a')) { await presser('.hud [data-ordre="tenir"]'); const q = await place(...azur); await toucher0(q); await voir('a-tenir-refuse-azur', 1200); await annuler(); }
+    if (parts.includes('d')) {
+      const de = await lire('JSON.stringify((p => [p.ex, p.ey])(window.__v2.corpsProche(61, 63, 5)))'); await sansBulle(); await tirer(de, await place(61, 63));
+      for (let k = 0; k < 60 && !/Elle tient ici/.test((await bande())?.texte ?? ''); k++) await api.sleep(500);
+      await voir('d-morsure-tient'); await echap();
+    }
+    if (parts.includes('e')) { await sansBulle(); await toucher0(await place(...await epaisseAzur())); await voir('e-feuille-azur'); await echap(); }
+    if (parts.includes('f')) { const c = await coeur(); await centrer(...c); await sansBulle(); await toucher0(await place(...c)); await voir('f-feuille-coeur'); await echap(); await centrer(68, 57); }
+    if (parts.includes('g')) { await presser('.hud [data-ordre="lame"]'); await voir('g-lame-armee'); await annuler(); }
+    if (parts.includes('b')) {
+      // autant d'Appels qu'il en faut : le premier sans jeton libre ouvre la question
+      // (au portrait, la moitié basse de la carte est sous les boutons : ses cibles sont au-dessus)
+      for (const [x, y] of portrait ? [[62, 47], [66, 45], [70, 43], [60, 52], [58, 44]] : [[50, 74], [56, 76], [62, 76], [44, 70], [38, 66], [70, 74]]) { if ((await etat()).question) break; await toucher0(await place(x, y)); await api.sleep(900); }
+      await voir('b-question'); await echap();
+    }
+    if (parts.includes('c')) {
+      await au(13, 5, [40, 50], { crans: 0 }); await presser('.hud [data-ordre="route"]'); for (const j of [[34, 40], [40, 56]]) { await toucher0(await place(...j)); await api.sleep(900); }
+      await presser('.hud [data-ordre="route"]'); await api.eval('window.__v2.avancer(0.4)'); await voir('c-route-posee');
+    }
+    if (parts.includes('h')) {
+      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/s1-2c2-coeur-merci-g3.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
+      // la partie se pose avant l'annonce, et l'horloge la passe : reprise après elle, la page n'a pas vu l'événement et n'ouvre pas le panneau
+      await au(j.graine, tic, [60, 52], { ordres: j.journal.filter(e => e.tic < tic).map(e => [e.tic, e.commande]) }); await api.eval('window.__v2.avancer(1.4)'); await centrer(...await coeur()); await voir('h-coeur-a-merci');
     }
     return;
   }
