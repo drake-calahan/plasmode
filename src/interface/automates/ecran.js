@@ -287,10 +287,10 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     const k = m2 >= 0 ? m2 : m;
     return k < 0 ? null : { x: k % C.W, y: (k - (k % C.W)) / C.W };
   }
-  // les reprises d'un glisser d'Appel : la cible, deux fois (le doigt l'a manquée), puis le sol à côté ; une odeur sous ton corps : le sol tout de suite
+  // les reprises d'un glisser d'Appel, trois au plus : la cible, que le doigt a manquée ; le sol à côté quand elle est sous ton corps
   function reprises(C, d) {
-    const sol = d.typeAppel === 'gisement' ? d : solPres(C, d.x, d.y) ?? d;
-    return d.typeAppel !== 'gisement' && aMoi(C, d.x, d.y) ? [sol, sol, sol] : [d, d, sol];
+    const c = d.typeAppel !== 'gisement' && aMoi(C, d.x, d.y) ? solPres(C, d.x, d.y) ?? d : d;
+    return [c, c, c];
   }
   // un toucher sur la cellule (x, y) ; si la loupe s'ouvre (deux candidats sous le doigt, § 6.4), un second toucher sur
   // l'image de la cellule dans la loupe, bruité de même
