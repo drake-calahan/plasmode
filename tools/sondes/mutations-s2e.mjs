@@ -99,6 +99,8 @@ const MUTATIONS = [
   ['V3', 'au téléphone, « Tronc » couvre une cause', LE, 'liste.fortes = u1 || s.ressenti ? n : 0;', 'liste.fortes = u1 ? n : 0;', captures],
   ['V4', 'un corps qui coûte plus s\'écrit en rouge', HU, 'm.bandeau.economie.causeAlerte = gain !== null && gain.flocon === true;', 'm.bandeau.economie.causeAlerte = gain !== null;', captures],
   ['V5', '« Tronc » couvre la flèche du cœur en marche', LE, 'liste[n++] = B[k]; }', 'n += 0; }', captures],
+  ['V6', 'au téléphone, la flèche du cœur couvre le nombre d\'un combat', LE, 'if (s.fleche && s.fleche.trait) { const B = boitesDuTrajet(s.fleche); for (let k = 0; k < s.fleche.pas; k++) boite(B[k].x, B[k].y, B[k].l, B[k].h); }', '', captures],
+  ['V7', 'sans place libre, un mot couvre la flèche plutôt qu\'un flocon', RE, 'rang === 1 ? !surTrajet(o) : !couvre', 'rang === 1 ? true : !couvre', captures],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
