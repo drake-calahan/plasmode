@@ -16,7 +16,7 @@ import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { GENRES_ANNONCE, GENRES_INTENTION, TYPES_EPINGLE, OR_ORDRE, OR_DABORD, OR_SERVIE } from '../src/interface/lecteur-trame.js';
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
 
-const { PROPOSITIONS, proposer, creerPropositions, DUREE_PROPOSITION } = await import('../src/interface/propositions.js').catch(() => ({ proposer: () => assert.fail('propositions.js : pas encore'), creerPropositions: () => assert.fail('propositions.js : pas encore') }));
+const { PROPOSITIONS, proposer, creerPropositions, DUREE_PROPOSITION, LECTURE_MIN } = await import('../src/interface/propositions.js').catch(() => ({ proposer: () => assert.fail('propositions.js : pas encore'), creerPropositions: () => assert.fail('propositions.js : pas encore') }));
 const nue = t => t.replaceAll('\u00a0', ' ').replaceAll('\u2019', '\'');
 const W = 104, idx = ([x, y]) => y * W + x;
 /** Une ligne du champ 50 pour une épingle d'Appel : `servie` pointes, `dabord` ou non. */
@@ -137,7 +137,9 @@ test('161 h : une ligne paraît à sa seconde lecture, bat 6 s, puis ne revient 
 test('161 h : la cause partie, la proposition s\'en va ; la croix la ferme ; l\'ordre qu\'elle propose, armé, la ferme', () => {
   const h = { t: 0 };
   let P = creerPropositions({ notions: TOUT }), b = scene.tenir();
-  assert.equal(jouer(P, b, 3, { h }).at(-1), 'tenir'); assert.deepEqual(jouer(P, b, 3, { h, monde: tronc(false) }), ['tenir', null, null], 'une trame sans elle ne suffit pas');
+  assert.equal(jouer(P, b, 8, { h }).at(-1), 'tenir'); assert.deepEqual(jouer(P, b, 3, { h, monde: tronc(false) }), ['tenir', null, null], 'une trame sans elle ne suffit pas');
+  // la cause partie aussitôt : elle reste LECTURE_MIN secondes, le temps de la lire
+  P = creerPropositions({ notions: TOUT }); b = scene.tenir(); jouer(P, b, 2, { h }); assert.equal(jouer(P, b, 12, { h, monde: tronc(false) }).filter(Boolean).length + 1, 2 * LECTURE_MIN);
   P = creerPropositions({ notions: TOUT }); b = scene.tenir(); jouer(P, b, 2, { h }); P.fermer(); assert.equal(P.proposition(), null); assert.ok(jouer(P, b, 5, { h }).every(x => x === null));
   P = creerPropositions({ notions: TOUT }); b = scene.tenir(); jouer(P, b, 2, { h }); jouer(P, b, 1, { h, etat: { ...REPOS, arme: 'tenir' } }); assert.ok(jouer(P, b, 5, { h }).every(x => x === null), 'armée puis désarmée : le joueur sait');
 });

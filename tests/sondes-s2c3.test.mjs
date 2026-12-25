@@ -3,9 +3,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mesurerCoeurMerci } from '../tools/sondes/coeur-merci-s2c3.mjs';
+import { propositionsDe, resumer } from '../tools/sondes/propositions-s2c3.mjs';
 
 test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/s1-2c3-coeur-merci-g5.json ; arrêtée avant, elle dit « jamais »', () => {
   const garde = JSON.parse(readFileSync(new URL('./donnees/s1-2c3-coeur-merci-g5.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine);
   assert.deepEqual([r.graine, r.ticMerci, r.journal], [garde.graine, garde.ticMerci, garde.journal]);
   assert.deepEqual(mesurerCoeurMerci(5, { fin: 60 }), { graine: 5, ticMerci: null, journal: [] });
+});
+test('fumée : tools/sondes/propositions-s2c3.mjs suit une partie jouée : la première proposition du Détour paraît au tic, à la place et pour la durée du relevé ; le résumé les compte par lieu', () => {
+  const releve = readFileSync(new URL('../docs/v2/s1/releves/s2c3-propositions.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const garde = releve.find(o => o.lieu === 'detour' && o.graine === 1 && o.joueur === 'ecran'), premiere = garde.dites[0], r = propositionsDe('detour', 1, 'ecran', { duree: premiere.tic + 80 });
+  assert.deepEqual([r.dites[0].id, r.dites[0].tic, r.dites[0].ici, r.dites[0].s], [premiere.id, premiere.tic, premiere.ici, premiere.s]);
+  assert.ok(r.lectures > 0 && r.ms >= 0);
+  const R = resumer([r, { ...r, graine: 2, dites: [] }]);
+  assert.deepEqual([R['detour ecran'].parties, R['detour ecran'][premiere.id], R['detour ecran'].parPartie], [2, 1, Math.round(r.dites.length / 2 * 10) / 10]);
 });
