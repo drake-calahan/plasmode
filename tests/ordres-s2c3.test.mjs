@@ -13,13 +13,14 @@ import { COMMANDES, RAISONS, CAUSES_RELIER, GENRES_ANNONCE } from '../src/interf
 import { apercuRelier, RELIER_MAX } from '../src/interface/relier.js';
 import { refusPoussee, refusTenir, JAMAIS } from '../src/interface/offre.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
-import { scene } from '../src/interface/lentilles.js';
+import { scene, creerLentilles } from '../src/interface/lentilles.js';
 import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { versEcran } from '../src/interface/camera.js';
 import { PRIX_PAS_COEUR } from '../src/logique/coeur.js';
 import { corpsAtteint, TETE_JALON } from '../src/interface/selection.js';
 import { aideGestes } from '../src/interface/textes/acte2.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
+import { creerDocument } from './aides/dom.mjs';
 import { banc, resume, TOUT, NU, CORPS_NU } from './aides/ordres-s2c1.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancBras, relier, relierPose, mur, DEUX_BRAS, DETACHES, HAUT, BAS, MILIEU } from './aides/relier-s2c3.mjs';
@@ -184,6 +185,22 @@ test('161 (c), 164 (f) : posé, le passage se voit entier avec ce qui est fait �
   // ouvert : un seul trait plein ; deux cellules mortes au milieu se voient
   assert.deepEqual(pose({ manquent: [], tenu: 1 }).c.map(c => [c.genre, c.n]), [['ouvert', 16]]);
   assert.deepEqual(pose({ manquent: [7, 8], tenu: 1 }).c.map(c => [c.genre, c.n]), [['passage', 16], ['ouvert', 7], ['ouvert', 7]]);
+});
+
+// (vraie page, Premier contact, graine 14, tic 2180) le cœur en marche passait sur le passage ouvert : le trait plein le cachait, et l'on ne savait plus où il était
+test('161 (c), 157 (m) : ton cœur se voit sur le tracé d\'un ordre, dans l\'éclairage de [Cœur] aussi ; les épingles et les jalons restent au-dessus de lui', () => {
+  const dessiner = q => { const t = creerDocument().createElement('canvas'), ctx = t.getContext('2d'); ctx.measureText = m => ({ width: 7 * m.length }); const s = creerLentilles({ toile: t, densite: () => 1 }).dessiner(q.vue, q.etat(), q.camera, { largeur: 823, hauteur: 707, u1: true }); return { s, A: ctx.appels }; };
+  const q = bancBras(), p = relierPose({ vue: q.vue, manquent: [], tenu: 1 }), milieu = p.chemin[p.chemin.length >> 1];
+  q.trame({ corps: p.corps, epingles: p.epingles, s1: p.s1, coeurs: [{ x: milieu % W, y: (milieu - milieu % W) / W }] });
+  for (const arme of [null, 'coeur']) {
+    if (arme !== null) q.ordre(arme);
+    const { s, A } = dessiner(q), c = s.coeurs[0], coeur = A.findLastIndex(a => a[0] === 'arc' && a[1] === c.x && a[2] === c.y && a[3] === c.r); assert.ok(coeur >= 0);
+    const xs = s.ordres.chemins[0].xs, bout = A.findLastIndex(a => (a[0] === 'moveTo' || a[0] === 'lineTo') && a[1] === xs[0]); assert.ok(bout >= 0, 'le tracé se dessine'); assert.ok(coeur > bout, 'le cœur passe après le tracé');
+    if (arme !== null) assert.ok(coeur > A.findLastIndex(a => a[0] === 'rect'), 'et après l\'éclairage');
+    const e = s.epingles[0]; assert.ok(coeur < A.findLastIndex(a => a[0] === 'arc' && a[1] === Math.round(e.x)), 'avant l\'épingle');
+  }
+  q.ordre('relier'); q.clic(HAUT); const { s, A } = dessiner(q), c = s.coeurs[0]; assert.equal(s.ordres.jalons.length, 1);
+  assert.ok(A.findLastIndex(a => a[0] === 'arc' && a[1] === c.x && a[2] === c.y && a[3] === c.r) < A.findLastIndex(a => a[0] === 'fillText' && a[1] === '1'), 'avant le numéro d\'un jalon');
 });
 
 test('158 (d), 164 (f), 165 : le mot de l\'épingle — « 8 cellules sur 14 », puis « passage ouvert », puis « passage ouvert · 2 cellules repoussent » ; jamais « en attente » une fois ouvert', () => {
