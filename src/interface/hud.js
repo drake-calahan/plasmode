@@ -2825,6 +2825,8 @@ function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Ec
     if (couvre < pire || (couvre === pire && dist < dMin)) { pire = couvre; dMin = dist; o.x = x; o.y = y; }
   }
 }
+/** (S1-2c3, 161 h ; décision 186 f) le haut d'une bulle au portrait, dans la place vide sous les boutons : une bulle haute monte de ce qu'il faut pour laisser la ligne du carnet. */
+const yPortrait = (P, h, marge) => Math.max(P.feuille.y, Math.min(P.feuille.y + marge, P.carnet.y - h));
 export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
   const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e, epingles = vue !== null && vue.epingles !== undefined ? vue : null;
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e, bulle.titre !== '', (bulle.bouton ?? null) !== null);
@@ -2835,7 +2837,10 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   if (a.genre === 'place') {
     // (S1-1e ; n3 de contre-s1-1f-b.md) sous le bas de l'Économie à sa hauteur vraie, ou estimée ; là, si elle coupait un panneau (le
     // panneau Pouls remonté au-dessus d'une menace), la place de l'écran entier la plus proche qui n'en coupe aucun, sans trait
-    const E = P[a.place] ?? P.economie, vraie = E === P.economie && zones.length > ZONE_ECONOMIE ? zones[ZONE_ECONOMIE] : null;
+    const E = P[a.place] ?? P.economie;
+    // (décision 186 f) le portrait n'a pas de panneau Économie : à la place des propositions, sans trait
+    if (E === undefined) { o.x = Math.max(marge, (L - l) / 2); o.y = yPortrait(P, h, marge); return o; }
+    const vraie = E === P.economie && zones.length > ZONE_ECONOMIE ? zones[ZONE_ECONOMIE] : null;
     const bas = E.y + Math.max(E.h, E === P.economie ? hauteurEconomie(economie, e) : 0, vraie !== null ? vraie.h : 0);
     o.x = Math.max(marge, Math.min(L - marge - l, E.x + E.l - l)); o.y = Math.min(H - marge - h, bas + marge);
     const libre = o.p, eco = placeEconomie(o, P, economie, e); libre.x = o.x + l / 2; libre.y = o.y + h / 2;
@@ -2855,7 +2860,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   // (S1-2c3, 161 h) au portrait, d'abord la place vide entre les boutons et la barre, sous ce qu'elle désigne : le disque n'a pas 270 px de libre,
   // et la toile n'y dit pas ses étiquettes ; si un panneau y est ouvert, la règle commune
   if (d.portrait && pire > 0) {
-    const x = Math.max(marge, Math.min(L - marge - l, p.x - l / 2)), y = P.feuille.y + marge, couvre = y + h <= H - marge ? couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) : Infinity;   // (un portrait trapu n'a rien là)
+    const x = Math.max(marge, Math.min(L - marge - l, p.x - l / 2)), y = yPortrait(P, h, marge), couvre = y + h <= H - marge ? couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) : Infinity;   // (un portrait trapu n'a rien là)
     if (couvre === 0) { pire = 0; mx = x; my = y; }
   }
   for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_LOIN); n++) {
@@ -2990,9 +2995,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  // (S1-2c3, 161 h) une proposition (sa case ou son bouton) se montre aussi au portrait, que la grammaire d'U1 n'a pas
+  // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
-  m.bulle = bulle && (d.u1 === true || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0)) : null;
+  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0)) : null;
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)

@@ -10,8 +10,12 @@ export const COULEURS_BARRE = Object.freeze({
   texte: '#f1ead6', fond: '#14110b', texteArmee: '#ffe9bd', fondArmee: '#574310', fondAide: '#0c0b08', lettre: '#d8cfb6', lettreArmee: '#ffe9bd', bord: '#847c69', bordArmee: '#ffd27a',
 });
 const K = COULEURS_BARRE;
-/** (S1-2c3, 161 h) La case d'une proposition a un contour qui bat, hors de sa boîte : ni l'état armé, ni la couleur seule ; immobile pour qui refuse le mouvement. */
-/** La feuille de style de la barre (dans STYLE de hud.js). La case armée a le bord de 3 px et le mot en gras : jamais la couleur seule (WCAG 1.4.1). */
+/**
+ * La feuille de style de la barre (dans STYLE de hud.js). La case armée a le bord de 3 px et le mot en gras : jamais la couleur seule (WCAG 1.4.1).
+ * (S1-2c3, 161 h) La case d'une proposition a un contour hors de sa boîte : ni l'état armé, ni la couleur seule. (Décision 186 f) Il bat cinq secondes, huit
+ * battements de 0,625 s (WCAG 2.2.2), puis reste ; immobile pour qui refuse le mouvement. Forme d'avant : il battait tant que la proposition était là, six
+ * secondes, ou pour [Mordre] tout le contact.
+ */
 export const STYLE_BARRE = `
 .hud .barreOrdres { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .hud .ordre { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2px * var(--e, 1)); padding: 0; overflow: hidden; background: ${K.fond}; color: ${K.texte}; border: 1px solid ${K.bord}; border-radius: 10px; --creux: ${K.fond}; touch-action: manipulation; }
@@ -30,7 +34,7 @@ export const STYLE_BARRE = `
 .hud .aideOrdre .dit { pointer-events: auto; box-sizing: border-box; padding: calc(6px * var(--e, 1)) calc(14px * var(--e, 1)); border-radius: 10px; background: ${K.fondAide}; color: ${K.texte}; font-size: var(--t-titre, 16px); line-height: 1.35; text-align: center; text-wrap: balance; }
 .hud .aideOrdre button { flex: none; padding: 0 calc(12px * var(--e, 1)); background: ${K.fond}; color: ${K.texte}; border: 1px solid ${K.bord}; }
 @keyframes ordre-propose { from { box-shadow: 0 0 0 2px ${K.bordArmee}; } to { box-shadow: 0 0 0 7px ${K.bordArmee}66; } }
-.hud .ordre[data-propose="1"] { border-color: ${K.bordArmee}; animation: ordre-propose 0.75s ease-in-out infinite alternate; }
+.hud .ordre[data-propose="1"] { border-color: ${K.bordArmee}; box-shadow: 0 0 0 2px ${K.bordArmee}; animation: ordre-propose 0.625s ease-in-out 8 alternate; }
 @media (prefers-reduced-motion: reduce) {
   .hud .ordre[data-propose="1"] { animation: none; box-shadow: 0 0 0 4px ${K.bordArmee}; }
 }

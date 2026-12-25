@@ -338,11 +338,11 @@ async function demarrer() {
   // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
   const rencontres = regles.rencontres ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions, seuilPoussee: seuilPoussee(lieu) }) : null;
   // (S1-2c3, décisions 161 h et 168 e) et les propositions de l'écran, une fois par cause dans ce lieu (la même mémoire) ; au plus un message à
-  // la fois : qui passe devant est écrit en tête de propositions.js. Le contexte est repris d'une image à l'autre. (Au portrait, une bulle de
-  // première rencontre ne se voit pas : la proposition ne l'attend pas.)
+  // la fois : qui passe devant est écrit en tête de propositions.js. Le contexte est repris d'une image à l'autre. (Décision 186 f) Au portrait
+  // comme en paysage, une bulle de première rencontre se voit, et la proposition l'attend.
   const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
   const contexte = { etat: null, rencontre: false, carte: false };
-  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = d?.u1 === true && rencontres.montree(); contexte.carte = finMontree; return contexte; };
+  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; return contexte; };
   let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues();
   function lireRencontres() {
     if (rencontres === null) return;

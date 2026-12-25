@@ -93,6 +93,7 @@ const TROP_LOIN = 'Trop loin pour couper : passe à 2 cellules de ton corps', TR
 const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
 // (décision 154 f) un Appel dont la cible est déjà couverte
 const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas atteint.';
+const PASSAGE_PLEIN = I('Ce passage est déjà ouvert et plein, rien n\'y pousserait.');   // (165 ; 186 f) la Poussée et [D'abord] sur un Relier
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {
@@ -104,10 +105,10 @@ const REMEDES = {
   // (158 c, 161) les refus d'un Appel qui porte un ordre, si la trame a changé depuis l'aperçu : Tenir (34) et la Route (33)
   [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA,
     [R.ordreInvalide]: MESSAGES_GESTE.tenirCible, [R.jalonHorsDePortee]: I('Route refusée : un jalon est à plus de 60 cellules du précédent, ou dans un mur. Repose-la.') },
-  [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.', [REFUS_ECRAN.seul]: 'Un seul Appel : tout y va déjà.' },
+  [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.', [REFUS_ECRAN.seul]: 'Un seul Appel : tout y va déjà.', [REFUS_ECRAN.plein]: PASSAGE_PLEIN },
   [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA, [R.ordreInvalide]: 'Ton corps n\'est pas encore à cette épingle : attends qu\'il y arrive.' },
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.',
-    [REFUS_ECRAN.plein]: I('Ce passage est déjà ouvert et plein, rien n\'y pousserait.') },
+    [REFUS_ECRAN.plein]: PASSAGE_PLEIN },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.` },

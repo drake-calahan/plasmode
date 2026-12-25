@@ -11,7 +11,8 @@
 // - objectif : au premier tic d'un lieu qui a son texte (Le détour seul : les autres lieux n'en ont pas, au directeur),
 //   le flocon visé connu (OB_GISEMENT) ; ancrée sur lui ;
 // - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ; (S1-2c3, décision 173 a, 4) d'un Appel ou d'une Route ;
-// - morsure, tenir, relier (173 a, 4) : la première épingle de cet ordre ; ancrée sur elle ;
+// - morsure, tenir, relier (173 a, 4) : la première épingle de cet ordre ; ancrée sur elle ; (décision 186 f) celle d'un Relier s'en va quand son passage
+//   s'ouvre (événement relie), et ne vient pas pour un passage déjà ouvert : elle dit que ton corps le pousse ;
 // - menace : la première annonce d'un scalpel (champ 26, genre prélèvement, annoncée) ; ancrée sur sa cible ; le temps
 //   qui reste lu par resteMenace, comme le panneau Menace ;
 // - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte et permise vers une épingle (offre.js : le
@@ -34,7 +35,7 @@ import {
 import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
 import { BULLES_ACTE_II } from './textes/acte2.js';
 import { refusPoussee } from './offre.js';
-import { celluleAzur, celluleDeliee, celluleSouche, coeurRepu } from './vue-ecran.js';
+import { celluleAzur, celluleDeliee, celluleSouche, coeurRepu, passageDe } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
@@ -107,6 +108,9 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   const sortie = { id: '', titre: '', texte: '', partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let texteVu = '', lu = false;   // lu : une trame a déjà été lue (l'objectif ne se déclenche qu'à la première)
 
+  // (décision 186 f) la bulle du Relier : montrée, elle se ferme ; en attente, elle n'aura pas été dite, et le prochain Relier l'aura
+  let ouvert = false;
+  function passageOuvert() { ouvert = true; attente &= ~(1 << K.relier); }
   const libre = k => ((vu | attente) & (1 << k)) === 0 && courante !== k;
   function declencher(k) { attente |= 1 << k; }
 
@@ -128,6 +132,8 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
       const c = r * EP_LARGEUR, n = P[c + EP_NUMERO];
       if (n === VIDE) continue;
       const k = bulleDuType(P[c + EP_TYPE]);
+      // (décision 186 f) le passage de celle qu'elle désigne est ouvert (le champ 50 le garde, l'événement ne passe qu'une fois) : elle s'en va, ou n'est pas dite
+      if (k === K.relier && passageDe(vue, r).ouvert) { if (ancres[k].numero === n) passageOuvert(); continue; }
       if (libre(k)) { ancres[k].numero = n; declencher(k); }
       for (let q = 0; q < BULLES_EPINGLE.length; q++) { const a = ancres[BULLES_EPINGLE[q]]; if (a.numero === n) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; a.valeur = P[c + EP_TYPE] === TYPES_EPINGLE.route ? 1 : 0; } }
     }
@@ -224,7 +230,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         const a = ancres[K.citerne], S2 = vue.sitesOrgane, s = V[b + EV_A1] | 0;
         if (S2 && s >= 0 && s < SG_LIGNES) { a.x = S2[s * SG_LARGEUR + SG_X]; a.y = S2[s * SG_LARGEUR + SG_Y]; }
         declencher(K.citerne);
-      }
+      } else if (ty === EVENEMENTS.relie && V[b + EV_A1] === ancres[K.relier].numero) passageOuvert();
     }
     if (courante === K.raid || libre(K.raid) === false) { const a = ancres[K.raid]; a.valeur = Math.max(0, a.numero - vue.tic); }
     lu = true;
@@ -255,13 +261,14 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     trame(vue, temps, etat) {
       if (!vue) return;
       maintenant = Number.isFinite(temps) ? temps : maintenant;
-      const avant = courante;
+      const avant = courante; ouvert = false;
       lire(vue);
       if (courante >= 0) {
         const id = BULLES[courante], f = etat && etat.feuille ? etat.feuille.genre : null;
         let fin = echue(maintenant) || (f !== null && FEUILLE_QUI_FERME[id] === f);
         if (id === 'objectif' && premiereEpingle(vue) >= 0) fin = true;   // le premier Appel
         if (id === 'repu' && ancres[K.repu].valeur === 0) fin = true;     // (157 j) la Poussée n'est plus permise
+        if (id === 'relier' && ouvert) fin = true;
         if (fin) suivante();
       }
       if (courante < 0 && attente !== 0) suivante();
