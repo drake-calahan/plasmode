@@ -1,5 +1,6 @@
 // PLASMODE v2 — les mutations de la décision 164, la réunion des deux lots de 163 : le toucher douteux (A), la Morsure hors de portée (B), la
-// faim d'une coupe (C), les trois mots (D), et les douze gardes de 163 que contre-163a (n2) a vues sans essai (E) ; docs/v2/s1/lot-164.md. Sur le modèle de mutations-163a.mjs.
+// faim d'une coupe (C), les trois mots (D), les douze gardes de 163 que contre-163a (n2) a vues sans essai (E), et les corrections d'après la
+// contre-épreuve (F : ses sept gardes sans essai, m1, puis les décisions 165 a, b et 168 a, b) ; docs/v2/s1/lot-164.md. Sur le modèle de mutations-163a.mjs.
 //
 // Usage : node tools/sondes/mutations-164.mjs <copie> [--json] [--seules=A1,C2,…]
 //         node tools/sondes/mutations-164.mjs <dépôt> --verifier [--json]
@@ -13,8 +14,14 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const CT = 'src/interface/controle.js', VI = 'src/interface/visee.js', HU = 'src/interface/hud.js', J2 = 'src/interface/ecran-j2.js', LE = 'src/interface/lentilles.js', EC = 'src/interface/automates/ecran.js';
 const PM = 'src/interface/portee-morsure.js', RI = 'src/logique/rivales/rivale.js', RE = 'src/logique/regles.js', TR = 'src/logique/trame.js', RS = 'src/interface/ressenti.js';
-const A2 = 'src/interface/textes/acte2.js', PA = 'src/interface/textes/parades.js', A1 = 'src/interface/textes/acte1.js', IN = 'src/logique/intention.js', PR = 'src/jeu/principal.js', OF = 'src/interface/offre.js';
+const A2 = 'src/interface/textes/acte2.js', PA = 'src/interface/textes/parades.js', A1 = 'src/interface/textes/acte1.js', IN = 'src/logique/intention.js', PR = 'src/jeu/principal.js', OF = 'src/interface/offre.js', AN = 'src/interface/annonces.js', CN = 'src/interface/carnet.js', CQ = 'src/interface/ce-qui-a-compte.js', FI = 'src/interface/textes/fins.js';
 const douteux = ['tests/douteux-164.test.mjs'], portee = ['tests/portee-164.test.mjs'], faim = ['tests/faim-coupee-164.test.mjs'], neuf = ['tests/vivres-coeur-163.test.mjs'], gardes = ['tests/gardes-164.test.mjs'], mots = ['tests/mots-164.test.mjs'], conduites = ['tests/conduite-s1.test.mjs'];
+const gardesB = ['tests/gardes-164b.test.mjs'], glisser = ['tests/glisser-165.test.mjs'], compte163 = ['tests/compte-163.test.mjs'], delais = ['tests/delais-168.test.mjs'];
+// (F1 à F3) deux lignes dont l'ordre compte
+const SUIVRE = '  suivreCoupes(monde);   // (décision 164 c, à chaque tic : une coupe se voit au tic où elle prend, sous `conduite: 1`)\n';
+const DECIDER = '  // (dès l\'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)\n  if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);\n';
+const MOT_QUESTION = '      if (toucherEtiquette(x, y, w)) return;\n', DOUTE_QUESTION = '      if (toucherDouteux(w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats, dansAnneau(x, y))) return;   // (164 a)\n';
+const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) return;\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'le toucher douteux pose l\'Appel, comme avant', CT, '    if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;   // (164 a)\n', '', douteux],
@@ -28,8 +35,8 @@ const MUTATIONS = [
   ['B1', 'une portée inventée, plus longue que la règle', PM, 'PORTEE_MORSURE * PAS, false)', '(PORTEE_MORSURE + 2) * PAS, false)', portee],
   ['B2', 'une part détachée compte', PM, 'if (dedans[i] === 0 || !relie(i)) continue;', 'if (dedans[i] === 0) continue;', portee],
   ['B3', 'le contact passe un coin fermé', PM, 'if (ouvert(vue, x, y, d) && vue.proprio', 'if (vue.proprio', portee],
-  ['B4', 'l\'aperçu ne le dit pas', HU, 'm.fantome = !e.fantome ? null : tropLoin(vue, e.fantome)\n', 'm.fantome = !e.fantome ? null : false\n', portee],
-  ['B5', 'la question ne le dit pas', HU, 'tropLoin(vue, q) ? `${MORSURE_LOIN} · ${ETIQUETTES.annonceVerrou}` : ETIQUETTES.annonceVerrou', 'ETIQUETTES.annonceVerrou', portee],
+  ['B4', 'l\'aperçu ne le dit pas', HU, 'const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;', 'const defaut = null;', portee],
+  ['B5', 'la question ne le dit pas', HU, 'const d = defautPortee(vue, q); return d !== null', 'const d = null; return d !== null', portee],
   ['B6', 'Entrée confirme la Morsure perdue', CT, "bouton(tropLoin(vue, fantome) ? 'appelJusquici' : 'confirmer')", "bouton('confirmer')", portee],
   ['B7', '[Appel jusqu\'ici] ne se voit pas', J2, 'montrer(jusquici, loin);', 'montrer(jusquici, false);', portee],
   ['B8', 'l\'Appel vise une cellule que le corps n\'atteint pas', PM, '|| cible[i] >= LOIN || corps[i] >= LOIN) continue;', '|| cible[i] >= LOIN) continue;', portee],
@@ -61,6 +68,25 @@ const MUTATIONS = [
   ['E10', 'la carte d\'un mot ne se dit plus tenue (Z14)', HU, 'm.tenue = m.lecture !== null && e.lecture.tenue !== undefined;', 'm.tenue = false;', gardes],
   ['E11', 'l\'automate n\'essaie plus [Appel au flocon] (Z15)', EC, "&& !bouton('appel')) bouton('appelFlocon');", ") bouton('appel');", gardes],
   ['E12', 'dans l\'anneau, le mot d\'une épingle nomme l\'anneau (Z18)', RS, 'anneau.r, alerte, true, null, null, p);', 'anneau.r, alerte, true);', gardes],
+  ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + DECIDER, DECIDER + SUIVRE, gardesB],
+  ['F2', 'm1 : pendant la question, le doute lu avant le mot', CT, MOT_QUESTION + DOUTE_QUESTION, DOUTE_QUESTION + MOT_QUESTION, gardesB],
+  ['F3', 'm1 : à la fermeture d\'une feuille, le doute lu avant le mot', CT, MOT_FEUILLE + DOUTE_FEUILLE, DOUTE_FEUILLE + MOT_FEUILLE, gardesB],
+  ['F4', 'm1 : le second cœur du joueur ne mord pas', PM, 'for (let c = 0; c < CO_LIGNES * CO_LARGEUR && !R.touche; c += CO_LARGEUR)', 'for (let c = 0; c < CO_LARGEUR && !R.touche; c += CO_LARGEUR)', gardesB],
+  ['F5', 'm1 : les boîtes des annonces d\'avant restent', AN, 'return tronquer(sortie, n);', 'return sortie;', gardesB],
+  ['F6', 'm1 : l\'Appel du doute part à l\'étendue', VI, "cible = appel !== null && appel.typeAppel === 'gisement' ? appel :", 'cible = appel !== null ? appel :', gardesB],
+  ['F7', 'm1 : dans l\'anneau de son cœur, plus de doute', CT, 'if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;', 'if (toucherDouteux(w, camera.echelle, tout.candidats, false)) return;', gardesB],
+  ['F8', '165 a : au glisser, l\'épingle d\'Azur passe encore devant elle', VI, "candidats.filter(c => c.genre !== 'epingleRivale'), anneau)", 'candidats, anneau)', glisser],
+  ['F9', '165 a : au glisser, ton épingle ne passe plus devant elle', VI, "candidats.filter(c => c.genre !== 'epingleRivale'), anneau)", "candidats.filter(c => c.genre !== 'epingleRivale' && c.genre !== 'epingle'), anneau)", glisser],
+  ['F10', '165 a : au toucher aussi, son épingle ne répond plus', CT, 'candidats, viser = rivaleVisee)', 'candidats, viser = rivaleGlissee)', glisser],
+  ['F11', '165 b : un lambeau d\'elle tient un flocon', CQ, ' && C[CE_LARGEUR * i + CE_SAT] !== SAT_LAMBEAU) n++;', ') n++;', compte163],
+  ['F12', '165 b : un flocon vide se compte à elle', CQ, 'else if (G[c + GI_RESTE] > 0 && elleTient(', 'else if (elleTient(', compte163],
+  ['F13', '165 b : une cellule suffit à le tenir', CQ, 'return n >= TENU_MIN;', 'return n >= 1;', compte163],
+  ['F14', '165 b : à égalité, la carte dit que tu en tenais plus', FI, 'if (compte.tiens <= compte.siens)', 'if (compte.tiens < compte.siens)', compte163],
+  ['F15', '168 a : le conseil dit 10 s, quoi que dise la donnée', A1, 'dansSecondes(g.morsure)', 'dansSecondes(100)', delais],
+  ['F16', '168 a : l\'annonce tombée, il compte encore', CN, 'Math.ceil(v.morsure / 10) : 0),', 'Math.ceil(v.morsure / 10) : -1),', delais],
+  ['F17', '168 a : de deux Morsures annoncées, il dit la dernière', CN, 'if (reste === null || t < reste) reste = t;', 'if (reste === null || t > reste) reste = t;', delais],
+  ['F18', '168 b : un bout délié se dit « ton corps ne la touche pas »', PM, "R.delie ? 'delie' : 'loin'", "'loin'", portee],
+  ['F19', '168 b : un bout délié qui ne la touche pas se dit délié', PM, 'R.delie = !R.touche && mordDepuis(vue, org, i => P[i] === JOUEUR, R.couloir);', 'R.delie = !R.touche && vue.delieN >= 0 && R.couloir.some((d, i) => d !== 0 && P[i] === JOUEUR);', portee],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

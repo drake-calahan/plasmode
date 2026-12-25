@@ -22,7 +22,7 @@ const MUTATIONS = [
   ['A4', 'une épingle cède', VI, "Object.freeze(['epingle', 'epingleRivale', 'coeur',", "Object.freeze(['coeur',", viser],
   ['A5', 'un flocon libre cède', VI, 'return v === null || v.flocon >= 0 ? null : v.rivale;', 'return v === null ? null : v.rivale;', viser],   // (A5, A9 : motifs refondus, décision 164 a ; avant : « if (dedans && … dNue <= dElle && (… floconSous(vue, w) >= 0)) return null; »)
   ['A6', 'une cellule voisine de la plus proche', VI, 'if (d < dElle) { dElle = d;', 'if (d <= portee) { dElle = d;', viser],
-  ['A7', 'le glisser ne lit plus la visée', CT, 'const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats);', 'const w = pointVise(camera, sx, sy), r = null;', viser],
+  ['A7', 'le glisser ne lit plus la visée', CT, 'const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats, rivaleGlissee);', 'const w = pointVise(camera, sx, sy), r = null;', viser],
   ['A8', 'le toucher ne lit plus la visée', CT, 'const r = rivaleSous(sx, sy, w, tout.candidats), sel = sansRivale(tout)', 'const r = null, sel = sansRivale(tout)', viser],
   ['A9', 'au bord d\'un flocon, la cellule des règles et non celle qu\'on voit', VI, '=== PROPRIO_LIBRE && dNue <= dElle) {', '=== PROPRIO_LIBRE) {', viser],
   ['A10', 'le ruban d\'une Morsure écrit « Appel »', LE, "lame: TEXTE_COUPE, morsure: 'Morsure' }", 'lame: TEXTE_COUPE }', viser],
