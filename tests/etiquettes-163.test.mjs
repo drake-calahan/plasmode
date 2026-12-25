@@ -43,7 +43,8 @@ test('163 (c) : la liste des genres est complète : chaque mot que les trois mod
   const appels = [...lire('ecran-j2').matchAll(/(?<!function )\betiquette\((.*)\);/g)], nommes = appels.map(m => /'(\w+)', \w+$/.exec(m[1])?.[1]);
   assert.equal(appels.length, 6); for (const g of nommes) { assert.ok(g); genres.add(g); }
   assert.deepEqual([...genres].filter(g => !Object.hasOwn(SUJETS, g)), []);
-  assert.equal(genres.size, 17, [...genres].join(' '));   // les cinq autres (vide, objectif, menace, marque, fleche) n'ont pas de genre dans la scène
+  assert.equal(genres.size, 18, [...genres].join(' '));   // (refondu à la décision 172 (c), point 5 : « reste », les restes gris d'une rivale ; avant : 17)
+    // les cinq autres (vide, objectif, menace, marque, fleche) n'ont pas de genre dans la scène
 });
 
 // (refondu à S1-2c3, décision 172 b, 2 : « Un mot de la carte n'avale pas un ordre. ») Forme d'avant : « aucun mot tracé sur la carte ne laisse poser un
@@ -64,7 +65,8 @@ test('163 (c) et 172 (b) 2 : un mot tracé sur la carte ouvre la feuille de ce q
       }
     }
   }
-  for (const t of ['vide', 'ta cellule tombe dans 2 pouls', 'Ton cœur → flocon', 'Objectif · flocon riche', '✂ Scalpel 1:00', '20 S', 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; formes d'avant : « 'Ton cœur → flocon' », ici et à la feuille plus bas
+  for (const t of ['vide', 'Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', '20 S', 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
   assert.ok([...vus].some(t => /^Coupe d'Azur dans/.test(t)), [...vus].join(' | '));
   for (const t of ['vide', 'Objectif · flocon riche', '✂ Scalpel 1:00']) assert.ok(passent.has(t) && !ouvrent.has(t), `${t} n'ouvre rien : ${[...passent].join(' | ')}`);
   for (const t of ['ta cellule tombe dans 2 pouls', 'Ton cœur → flocon', '20 S', 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
@@ -74,8 +76,10 @@ test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annonc
   const b = sur(PLEINE(), { etat: { lentille: 2 }, solidite: 2 });
   const feuille = t => { const m = mot(b, t); return b.toucher([m.x, m.y]).etat.feuille; };
   assert.deepEqual([feuille(/^Coupe d'Azur/).genre, feuille(/^Coupe d'Azur/).org], ['epingleRivale', 2]);
-  assert.equal(feuille('ta cellule tombe dans 2 pouls').genre, 'rivale'); assert.equal(feuille('tombe dans 2 pouls').genre, 'rivale');
-  assert.equal(feuille('Ton cœur → flocon').genre, 'coeur');
+  // (refondu à la décision 172 (c), point 3 : les deux couches disent à qui est la cellule ; formes d'avant : « ta cellule tombe dans 2 pouls », et de la Solidité « tombe dans 2 pouls »)
+  const tombe = b.ecrits.filter(e => dit(e) === 'Ta cellule tombe dans 2 pouls'); assert.equal(tombe.length, 2);
+  for (const m of tombe) assert.equal(b.toucher([m.x, m.y]).etat.feuille.genre, 'rivale');
+  assert.equal(feuille('Ton cœur a faim : il part vers ce qui te nourrit').genre, 'coeur');
   assert.deepEqual([feuille('20 S').genre, feuille('20 S').numero], ['epingle', 3]);
   assert.deepEqual([feuille('Pont').genre, feuille('Pont').numero, feuille('Pont').org], ['structureAutre', 9, 2]);
 });

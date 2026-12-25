@@ -306,11 +306,11 @@ function champsJ2(vue, sortie) {
   sortie.rivales = rivales;
   sortie.contact = { cellules, tombeMin, mercis: M.lignes.slice(0, M.n).map(l => ({ ...l })), cicatrices: C.lignes.slice(0, C.n).map(l => ({ ...l })) };
   // la carte que l'écran dessine (I7, décision 90 d) : le propriétaire de chaque cellule (champ 3, masqué par la pénombre),
-  // le territoire (champ 20) et les disques des cœurs (champ 11), copiés : l'automate à l'écran les lit
+  // le territoire (champ 20) les disques des cœurs (champ 11) et où la Lame porte (champ 53), copiés : l'automate à l'écran les lit
   const coeurs = [];
   for (let r = 0; r < CO_LIGNES; r++) if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0) coeurs.push({ x: vue.coeurs[r * CO_LARGEUR + CO_X], y: vue.coeurs[r * CO_LARGEUR + CO_Y] });
   sortie.territoires = { comptes };
-  sortie.carte = { W, H: vue.H, proprio: Uint8Array.from(P), territoire: Uint8Array.from(vue.territoire), coeurs, revele: Uint8Array.from(vue.revele) };
+  sortie.carte = { W, H: vue.H, proprio: Uint8Array.from(P), territoire: Uint8Array.from(vue.territoire), coeurs, revele: Uint8Array.from(vue.revele), porteeLame: Uint8Array.from(vue.porteeLame) };
   const Vi = vue.vivres;
   sortie.coeurAzur = Vi !== undefined && Vi[VI_COEUR] >= 0 ? { x: Vi[VI_X], y: Vi[VI_Y], reste: Vi[VI_RESTE], flocons: Vi[VI_FLOCONS], faim: Vi[VI_FAIM] === 1, coeur: Vi[VI_COEUR] } : null;
   sortie.observateur = { points: O.points, niveau: O.niveau, plafond: O.plafond, finRonde: O.finRonde, part: O.part, extraction: O.extraction, gains: O.gains, vigilance: O.vigilance, annonces };

@@ -75,7 +75,7 @@ const MUTATIONS = [
   ['E1', 'la petite épingle couvre le rang du jalon courant', LE, ' || tetesDe(vue, r, TETES).route) continue;', ') continue;', posee],
   ['E2', 'un trait droit double le chemin d\'une Route', RE, 'if (o.route || (o.x0 === o.x1 && o.y0 === o.y1)) continue;', 'if (o.x0 === o.x1 && o.y0 === o.y1) continue;', posee],
   ['E3', 'le rang d\'un jalon ne se touche pas là où il est dessiné', SE, 'haut = T.route ? TETE_JALON * jalon : TETE_EPINGLE', 'haut = TETE_EPINGLE', posee],
-  ['E4', 'le mot d\'une Route se pose sur son rang', RE, 'o.route ? SOMMET_JALON * e : Math.max(14, 8 * e)', 'Math.max(14, 8 * e)', posee],
+  ['E4', 'le mot d\'une Route se pose sur son rang', RE, 'o.route ? SOMMET_JALON * K.e : Math.max(14, 8 * K.e)', 'Math.max(14, 8 * K.e)', posee],
   ['E5', 'la bulle de première rencontre couvre un jalon', HU, 'haut = T.route ? SOMMET_JALON * e : SOMMET_EPINGLE;', 'haut = 0;', posee],
   ['E6', 'une Route qui attend se dessine comme une Route servie', TO, 'R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\'', '\'route\'', posee],
   ['E7', 'la ligne du carnet couvre le rang d\'un jalon', HU, 'goutte = T.route ? SOMMET_JALON * (e > 1 ? e : 1) : 0;', 'goutte = 0;', posee],

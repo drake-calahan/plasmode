@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR,
+  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerSuiviCompte, suivreCompte } from './ce-qui-a-compte.js';
@@ -530,6 +530,17 @@ export function celluleSouche(vue, souche) {
   if (org <= 0) return -1;
   const i = milieuDe(vue, org, true);
   return i >= 0 ? i : milieuDe(vue, org, false);
+}
+/** (Décision 172 c, point 5) La cellule i, montrée, est-elle un reste d'une rivale : grise, coupée de tout cœur (champ 2, SAT_LAMBEAU, décision 163 i) ? */
+export const estReste = (vue, i) => vue.proprio[i] > JOUEUR && vue.proprio[i] !== PROPRIO_MUR && vue.cellules !== undefined && vue.cellules[CE_LARGEUR * i + CE_SAT] === SAT_LAMBEAU;
+/** (Décision 184 f) Le reste dont la cellule i, grise, fait partie use-t-il ce qui le touche : une cellule du joueur voisine de l'une des siennes perd (champ 21) ? */
+export function resteUse(vue, i) {
+  const { W, proprio, contact } = vue, file = [i], vus = new Set(file);
+  for (const c of file) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const j = c + dy * W + dx;
+    if (proprio[j] === JOUEUR) { if (contact !== undefined && contact[j] > 0 && contact[j] !== CONTACT_SANS_PERTE) return true; } else if (proprio[j] === proprio[i] && !vus.has(j) && estReste(vue, j)) { vus.add(j); file.push(j); }
+  }
+  return false;
 }
 // la cellule montrée de `org` la plus proche du centre de ses cellules montrées (`vives` : sans les lambeaux éteints), ou −1
 function milieuDe(vue, org, vives) {
@@ -1146,7 +1157,8 @@ export const FAIM_MUETTE = -2;
 /**
  * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
  * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à
- * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne.
+ * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne. (Décision 181 b) La première faim ne
+ * date rien : une fois sur deux, elle retombe au pouls suivant, et le départ annoncé n'avait pas lieu ; il se dit dès la deuxième de suite.
  */
 export function marcheDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
@@ -1155,6 +1167,7 @@ export function marcheDuCoeur(vue, r) {
     const b = l * EC_LARGEUR;
     if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim || T[b + EC_X] !== C[c + CO_X] || T[b + EC_Y] !== C[c + CO_Y]) continue;
     if (T[b + EC_EFFET] < 0) return T[b + EC_ETAT] >= 3 ? (Math.round(vue.bilan[BI_SURPLUS]) > 0 ? FAIM_MUETTE : -1) : null;
+    if (C[c + CO_FAIM] < 2) return null;
     return T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0 : Math.max(1, Math.ceil((T[b + EC_EFFET] - vue.tic) / POULS_FAIM));
   }
   return null;

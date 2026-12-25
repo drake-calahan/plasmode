@@ -48,7 +48,7 @@ const MUTATIONS = [
   // (motif refondu, décision 155 c ; forme d'avant : « k <= FAIM_MORTELLE && !repuEn(vue, x, y) », mis à « k <= FAIM_MORTELLE »)
   ['X5', 'un cœur repu dit affamé', RE, 'C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null', 'C[b + CO_X] < 0 ? null', ressenti],
   ['X6', 'une épingle sans service en trait plein', RE, 'const servie = O[b + OR_SERVIE] > 0,', 'const servie = true,', ressenti],
-  ['X7', 'une cellule à toi dite à elle', RE, 'soi = P[mieux] === JOUEUR, n = haut - fait;', 'soi = P[mieux] !== JOUEUR, n = haut - fait;', ressenti],   // (155 e : une étiquette par combat ; avant, dans `texte: tombe(K[mieux], soi)`)
+  ['X7', 'une cellule à toi dite à elle', RE, 'soi = P[mieux] === JOUEUR, reste = ', 'soi = P[mieux] !== JOUEUR, reste = ', ressenti],   // (155 e : une étiquette par combat ; avant, dans `texte: tombe(K[mieux], soi)`)
   ['X8', 'une annonce attend la fin de la ligne du carnet', CA, 'ligne: () => courante ?? c.ligne(),', 'ligne: () => c.ligne() ?? courante,', ressenti],
   ['X9', 'le compte des cellules tenues dépasse le seuil', RE, 'serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), ', 'serviceTenues(O[b + OR_TENUES], ', ressenti],
   // § 2.11 et § 3.3 point 9, la Menace

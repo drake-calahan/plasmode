@@ -17,6 +17,8 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
 
 const CHERCHE = 'Ton cœur cherche à manger', AFFAME = 'Cœur affamé', CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
+// (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : VERS « Ton cœur a faim : il part vers ce qui te nourrit », VERS_COURT « Ton cœur a faim : il part manger », de tout cœur en route)
+const VERS = 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', VERS_COURT = 'Ton cœur part manger', VERS_AFFAME = 'Ton cœur a faim : il part vers ce qui te nourrit';
 /** Un cœur en marche depuis 5 pouls, son Trésor et le gain de son corps ; `cible` : où il va (sans elle, rien à montrer). */
 const lire = ({ tresor, surplus, cible = null, faim = 5, x = 52, y = 52 }) => creerLecteur().lire(trameEveil({ corps: CORPS, tic: 300, bilan: { S: { surplus } },
   coeurs: [{ x, y, tresor: [tresor, 0, 0], plafond: [60, 0, 0], faim, ...(cible ? { cible } : {}) }] }));
@@ -36,8 +38,8 @@ test('163 (k) : au cœur en route sans rien à montrer, « Cœur affamé » d\'u
 });
 
 test('163 (k) : un cœur qui sait où il va garde sa flèche et son nom (157 e), affamé ou non', () => {
-  for (const [tresor, surplus] of [[10, 20], [0, -3]]) {
-    assert.deepEqual([fleche(lire({ tresor, surplus, cible: [68, 52] })).texte, fleche(lire({ tresor, surplus, cible: [40, 40] })).texte], ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit']);
+  for (const [tresor, surplus, dit] of [[10, 20, VERS], [0, -3, VERS_AFFAME]]) {   // (181 a : chacun son mot ; forme d'avant : le même pour les deux)
+    assert.deepEqual([fleche(lire({ tresor, surplus, cible: [68, 52] })).texte, fleche(lire({ tresor, surplus, cible: [40, 40] })).texte], [dit, dit]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit'] »
   }
 });
 
@@ -47,7 +49,9 @@ test('163 (k) : la feuille du cœur ne le dit affamé que de même', () => {
   assert.equal(feuilleCoeur({ tresor: 0, plafond: 60, repu: true, faim: 5, surplus: -3 }).vu, 'Trésor 0 / 60 S · Cœur repu');
 });
 
-test('163 (k) : rejouée, sa partie de la graine 13 dit à 1:52 que son cœur cherche à manger, et jamais qu\'il est affamé', () => {
+// (refondu à la décision 172 (c), point 6, cahier du J3, § 0.54 : la trame porte le chemin du cœur, donc l'écran sait toujours où il va ; forme
+// d'avant : « dit à 1:52 que son cœur cherche à manger », l'étiquette d'un cœur dont la trame ne disait pas la cible)
+test('163 (k) et 172 (c) 6 : rejouée, sa partie de la graine 13 dit à 1:52 que son cœur part vers ce qui le nourrit, et jamais « Cœur affamé »', () => {
   let lire13 = null, c = null, quand = -1;
   rejouerNeuf(13, { fin: 3100, suivre(m) {
     lire13 ??= lecteurDuMonde(m);
@@ -56,7 +60,7 @@ test('163 (k) : rejouée, sa partie de la graine 13 dit à 1:52 que son cœur ch
     const f = fleche(v, c);
     if (f === null) return;
     assert.notEqual(f.texte, AFFAME, `tic ${v.tic} : Trésor ${v.coeurs[F.CO_TRESOR]}, gain ${v.bilan[F.BI_SURPLUS]}`);
-    if (f.texte === CHERCHE && quand < 0) quand = v.tic;
+    if (f.texte === VERS && quand < 0) { quand = v.tic; assert.equal(f.trait, true); }
   } });
   assert.ok(quand > 0 && quand <= 1120, `dit au tic ${quand} (1:52 : 1120)`);
 });
@@ -79,9 +83,9 @@ test('163 (k) : près d\'un bord, l\'étiquette du cœur rentre toute à l\'écr
   for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
     const c = cameraDe(L, H, { u1: true });
     for (const x of [6, 14, 20, 84, 98]) {
-      for (const [o, texte] of [[{}, CHERCHE], [{ cible: [40, 40] }, 'Ton cœur → ce qui te nourrit']]) {
+      for (const [o, texte] of [[{}, CHERCHE], [{ cible: [40, 40] }, L === 390 ? VERS_COURT : VERS]]) {   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → ce qui te nourrit' »
         const f = fleche(lire({ tresor: 10, surplus: 20, x, y: 60, ...o }), c);
-        assert.equal(f.texte, texte);
+        assert.equal(f.texte, texte); assert.equal(relever(texte).length, 0);
         assert.ok(f.x - f.l / 2 >= 0 && f.x + f.l / 2 <= L, `${L} × ${H}, « ${texte} », cœur en ${x} : de ${f.x - f.l / 2} à ${f.x + f.l / 2}`);
       }
     }

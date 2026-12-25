@@ -48,7 +48,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
-  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
+  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, effetPoussee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, passageDe, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
@@ -65,10 +65,10 @@ import { vivresAuPanneau, vifAuPortrait } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { DEFAUTS_MORSURE, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
+  consequencesFantome, phraseArret, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
-import { JAMAIS, appelsEnRoute, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
+import { contactDe, marcheDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
+import { JAMAIS, appelsEnRoute, brasDeMorsure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
@@ -981,7 +981,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0) {
   const G = vue.budget, aP = G !== undefined && nutrimentsEnJeu(vue) >= 2;
   ec.stockP = aP ? STOCK_P(Math.floor(Math.max(0, G[BP_STOCK_P])) | 0) : null;
   ec.pourri = aP && Math.abs(G[BP_POURRI_P]) > 0 ? POURRIS_P(Math.round(Math.abs(G[BP_POURRI_P])) | 0) : null;
-  ec.plein = null; ec.corps = null;
+  ec.plein = null; ec.corps = null; ec.cause = null;
   ec.puces.repu = repu;
   ec.puces.delie = vue.delieN >= 1 ? DELIE_ETAT(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0) : null;
   b.economie = ec;
@@ -1405,6 +1405,7 @@ function appelIci(vue, feuille, notions, causes) {
  * (Sprint S1, lot S1-1d, § 3.3 point 5) Ce que dit l'aperçu `c`, lu aux champs 22, 30 et 31 : son acte et les quatre termes nommés,
  * puis, à la ligne, qui meurt (par propriétaire), ce qui tombe, l'Humeur et le jeton ; « Morsure · Fantôme 40 % » tant qu'il se
  * calcule. Avant : « Morsure · + 23 − 8 − 1 − 2 = + 12 · 8 meurent · 3 tombent ».
+ * (Décision 172 c, point 1) Tout y est ce que l'acte change, sans ce qui serait arrivé de toute façon (fantome.js) : « Trancher · effet : Revenu + 3 ».
  * (Décision 168 c) Une Morsure qui ne prendra pas une cellule en 15 s (champ 45, fantome.js) le dit d'abord : MORSURE_TIENT, puis ses chiffres.
  * (S1-2c3, décision 173 a, 2) Elle ne compte plus alors qui meurt : « meurent : 2 à toi · 1 à Azur », les morts d'un pouls, disait que la Morsure
  * prend, deux lignes sous « Elle tient ici » ; ce qui tombe, l'Humeur et le jeton restent.
@@ -1419,7 +1420,8 @@ export function texteFantome(vue, c) {
   const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
   const autres = consequencesFantome({ morts: tient ? [] : morts, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
-  const termes = additionNommee({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] }).replace('\n', ' · ');
+  // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord
+  const termes = c.type === 'pousser' ? effetPoussee(coutDePoussee(vue, c.epingle)?.s ?? 0, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
   return `${tient ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${suite ? `\n${suite}` : ''}`;
 }
 /** (Décision 168 c) Le S d'une petite cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js), 0,38 au médian de cent
@@ -1488,7 +1490,7 @@ function contactRivale(vue, org, x, y) {
   return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE] };
 }
 const travailContact = {};
-function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE }) {
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   // (décision 155 d) l'offre lit le même refus que la commande (offre.js) : la décision `nom` est offerte, grisée avec sa cause
   // écrite dans `causes`, ou absente (JAMAIS)
@@ -1497,7 +1499,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     if (raison === JAMAIS) return;
     if (raison === 0) { decisions.push(decision(nom)); return; }
     decisions.push({ ...decision(nom), inactif: true });
-    const cause = causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee));
+    // (décision 172 c) le bras d'une Morsure ne se conseille que s'il y en a un
+    const cause = causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)));
     if (!causes.includes(cause)) causes.push(cause);
   };
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi, causes].flat(), decision: decisions[0] ?? null, decisions });
@@ -1535,6 +1538,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       const sans = sansService(vue, feuille.numero);
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
+      // (décision 183) ce qui arrête son bras, d'abord, et quoi faire : le mot de l'étiquette (ressenti.js, modele.arrets)
+      const arret = arrets.find(a => a.numero === feuille.numero);
+      if (arret !== undefined) base.pourquoi = [phraseArret(arret, vue.tic, soucheDe(vue, arret.org)), ...base.pourquoi];
       // (décision 163 e) ce que la Poussée offerte coûtera à cet instant ; avant, la feuille ne parlait que des 5 S qu'il faut
       const cout = decisions.some(x => x.nom === 'poussee' && !x.inactif) ? coutDePoussee(vue, feuille.numero) : null;
       if (cout !== null) causes.push(coutPoussee(cout.s, cout.tout));
@@ -1554,7 +1560,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const rel = relationsDe(vue, feuille.org);
       // (sprint S1, lot S1-1d, § 3.3 point 5, § 3.4) des mots, la force et la tenue au contact ; les chiffres bruts des pulsions à
       // la lentille Besoins seulement, dans les deux dispositions (avant, sans u1, « Voracité … », « U … · prix … »)
-      if (rel === null) return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) }), decisions);
+      if (rel === null) {
+        const f = texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) });
+        // (décision 172 c, point 5) la cellule touchée est grise : ce qu'elle est, d'abord
+        if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x)), ...f.pourquoi];
+        return avec(f, decisions);
+      }
       for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));
       return enU1(avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci, faim: aFaimAzur(vue, r.souche) }, rel, vue.tic), decisions));
     }
@@ -2720,6 +2731,7 @@ function hauteurEconomie(ec, e) {
   if (!ec) return 0;
   let n = 5;
   if (ec.stockP) n++;
+  if (ec.cause) n += Math.ceil(longueur(ec.cause) * 7.4 / LIGNE_ETAT);
   if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / LIGNE_ETAT);
   if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / LIGNE_ETAT);
   return (24 + 19 * n + (ec.puces.repu ? 28 : 0) + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
@@ -2896,7 +2908,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2929,11 +2941,14 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
-  const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee, e.refus.relier ?? null)) : null);
+  const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame, e.refus.raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee, true, e.refus.relier ?? null)) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
   m.refusMuet = ligneRefus !== null && e.causeDite === true;   // (164 h) la bulle l'a déjà dit sous le doigt
   m.nouvelle = ligneRefus !== null && e.message != null && NOUVELLES.includes(e.message.cle);   // (161 g)
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
+  // (décision 172 c, point 4) pourquoi le gain baisse (ressenti.js, modele.gain), sous le gain ; au portrait, le carnet seul le dit
+  // (vu aux captures) un flocon vide est une alerte, un corps qui coûte plus une nouvelle : pas de rouge
+  if (m.bandeau.economie !== null) { m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null; m.bandeau.economie.causeAlerte = gain !== null && gain.flocon === true; }
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
@@ -2963,7 +2978,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     m.legende = o;
   }
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets);
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
@@ -3045,7 +3060,7 @@ function cacheTrouve(vue, numero, p, montre) {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE, seuilPoussee = 5) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE, seuilPoussee = 5, arrets = AUCUNE) {
   immobilisesDans(vue, m.bandeau);
   // (lot U1e, décision 138 a) les menaces datées du lieu (lieuEcran : ecranDuLieu de la page)
   // (sprint S1, lot S1-1d, S1-03) le sort annoncé d'une rivale sur un cœur du joueur passe avant tout : il ne dure que 6 s
@@ -3055,7 +3070,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const u1 = d.u1 === true, pause = !!e.pause;
   // (lot S1-1d) la lentille Besoins allumée : les chiffres bruts de la rivale
   const besoins = (e.lentille | 0) === LENTILLE_BESOINS;
-  const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus };
+  const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets };
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
@@ -3164,6 +3179,8 @@ export const STYLE = `
 .hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
+.hud .economie .cause { margin: 2px 0 4px auto; max-width: calc(186px * var(--e, 1)); white-space: normal; font-weight: 600; }
+.hud .economie .cause.alerte { color: #ffb3a2; }
 .hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
 .hud .economie .jaugeTresor { display: inline-block; box-sizing: border-box; width: calc(96px * var(--e, 1)); height: calc(10px * var(--e, 1)); margin-left: 6px; vertical-align: middle; border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 5px; }
 .hud .economie .jaugeTresor > span { display: block; width: 0; height: 100%; border-radius: 4px; background: #ffcf5a; }
@@ -3442,7 +3459,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   legende.hidden = true;
   const economie = creer('div', 'place economie', 'economie', hud);
   economie.addEventListener('click', () => controle.bouton('bilan'));
-  const ecSurplus = creer('div', 'surplus', 'economie-surplus', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
+  const ecSurplus = creer('div', 'surplus', 'economie-surplus', economie), ecCause = creer('div', 'cause', 'economie-cause', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
   const ecTresor = creer('div', 'ligne', 'economie-tresor', economie), ecTresorTexte = creer('span', null, 'economie-tresor-texte', ecTresor);
   const ecJauge = creer('span', 'jaugeTresor', 'economie-jauge', ecTresor), ecJaugePleine = creer('span', null, null, ecJauge);
   const ecAppels = creer('div', 'ligne', 'economie-appels', economie), ecAppelsTexte = creer('span', null, 'economie-appels-texte', ecAppels);
@@ -3683,6 +3700,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (ec != null) {
       montrer(additionB, false); montrer(alterne, false); montrer(tresorP, false);
       poser(ecSurplus, ec.surplus); attribut(ecSurplus, 'data-ton', ec.ton);
+      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null); { const c = ec.causeAlerte === true ? 'cause alerte' : 'cause'; if (ecCause.className !== c) ecCause.className = c; }
       poser(ecAddition, ec.addition); montrer(ecAddition, ec.addition !== '');
       poser(ecTresorTexte, ec.tresor); montrer(ecTresor, ec.tresor !== null);
       const cent = Math.max(0, Math.min(100, Math.round(ec.jauge / 10))) | 0;

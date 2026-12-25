@@ -37,9 +37,9 @@ const ouvert = (vue, x, y, d) => !mur(vue, x + VX[d], y + VY[d]) && (d < 4 || (!
 
 /**
  * Les distances de chanfrein (5 et 7) aux `nb` cellules de `sources`, dans `sortie` ; les murs seuls bloquent (src/logique/distances.js).
- * Rien au-delà de `max` ; `jusquAuCorps` : le calcul s'arrête une fois rendues toutes les cellules du joueur les plus proches.
+ * Rien au-delà de `max` ; `jusquA` : le calcul s'arrête une fois rendues toutes les cellules de cet organisme les plus proches (0 : il va au bout).
  */
-function distances(vue, sources, nb, sortie, max, jusquAuCorps) {
+function distances(vue, sources, nb, sortie, max, jusquA) {
   const W = vue.W; let attente = 0, borne = max;
   sortie.fill(LOIN); tailles.fill(0);
   for (let a = 0; a < nb; a++) if (vue.proprio[sources[a]] !== PROPRIO_MUR && sortie[sources[a]] !== 0) { sortie[sources[a]] = 0; seaux[0][tailles[0]++] = sources[a]; attente++; }
@@ -47,7 +47,7 @@ function distances(vue, sources, nb, sortie, max, jusquAuCorps) {
     const s = d & 7, seau = seaux[s], c = tailles[s]; tailles[s] = 0; attente -= c;
     for (let a = 0; a < c; a++) {
       const i = seau[a]; if (sortie[i] !== d) continue;
-      if (jusquAuCorps && vue.proprio[i] === JOUEUR) borne = d;
+      if (jusquA > 0 && vue.proprio[i] === jusquA) borne = d;
       const x = i % W, y = (i - x) / W;
       for (let v = 0; v < 8; v++) {
         const j = i + VY[v] * W + VX[v], nd = d + (v < 4 ? PAS : DIAGONALE);
@@ -60,20 +60,18 @@ function distances(vue, sources, nb, sortie, max, jusquAuCorps) {
 }
 
 /**
- * Le couloir d'une Morsure sur l'organisme `org` en (x, y), et si le corps y mord : `{ couloir, marque, touche, delie, presque }`, `couloir[i] ===
- * marque` pour chaque cellule du couloir de la règle (le même objet à chaque appel : le lire tout de suite) ; `touche`, une cellule reliée à
- * un cœur y mord ; `delie`, aucune, mais une part détachée y touche la rivale à l'image, de plus près que le corps relié ; `presque` (décision
- * 170 h), ni l'un ni l'autre, mais le corps relié l'y touche à l'image : une cellule libre les sépare.
+ * Le couloir qu'une Morsure de l'organisme `de` en (x, y) trace à cet instant, dans RESULTAT.couloir (le même tableau à chaque appel : le lire tout de
+ * suite) ; faux sans une cellule de `de` qui l'atteigne. (Décision 184 a) D'une rivale aussi : la trame ne porte que le couloir du joueur (champ 53).
  */
-export function porteeMorsure(vue, org, x, y) {
+function tracer(vue, de, x, y) {
   preparer(vue.N);
   const R = RESULTAT, W = vue.W, P = vue.proprio;
-  R.couloir.fill(0); R.marque = 1; R.touche = false; R.delie = false; R.presque = false;
+  R.couloir.fill(0); R.marque = 1;
   source[0] = y * W + x;
-  distances(vue, source, 1, cible, LOIN - DIAGONALE, true);
+  distances(vue, source, 1, cible, LOIN - DIAGONALE, de);
   let co = -1;
-  for (let i = 0; i < vue.N; i++) if (P[i] === JOUEUR && cible[i] < LOIN && (co < 0 || cible[i] < cible[co])) co = i;
-  if (co < 0) return R;
+  for (let i = 0; i < vue.N; i++) if (P[i] === de && cible[i] < LOIN && (co < 0 || cible[i] < cible[co])) co = i;
+  if (co < 0) return false;
   // le chemin, de la cellule la plus proche à la cible : à chaque pas, la voisine de plus petit indice sur un plus court chemin
   let nb = 0;
   chemin[nb++] = co;
@@ -87,8 +85,25 @@ export function porteeMorsure(vue, org, x, y) {
     if (suivant < 0) break;
     i = suivant; chemin[nb++] = i;
   }
-  distances(vue, chemin, nb, couloir, PORTEE_MORSURE * PAS, false);
+  distances(vue, chemin, nb, couloir, PORTEE_MORSURE * PAS, 0);
   for (let i = 0; i < vue.N; i++) if (couloir[i] < LOIN) R.couloir[i] = 1;
+  return true;
+}
+/** Ajoute à `bras` (un octet par cellule) le bit de l'organisme `de` sur chaque cellule du couloir que sa Morsure en (x, y) trace à cet instant. */
+export function ajouterBras(vue, de, x, y, bras) {
+  if (tracer(vue, de, x, y)) for (let i = 0; i < vue.N; i++) if (RESULTAT.couloir[i] === 1) bras[i] |= 1 << de;
+}
+
+/**
+ * Le couloir d'une Morsure sur l'organisme `org` en (x, y), et si le corps y mord : `{ couloir, marque, touche, delie, presque }`, `couloir[i] ===
+ * marque` pour chaque cellule du couloir de la règle (le même objet à chaque appel : le lire tout de suite) ; `touche`, une cellule reliée à
+ * un cœur y mord ; `delie`, aucune, mais une part détachée y touche la rivale à l'image, de plus près que le corps relié ; `presque` (décision
+ * 170 h), ni l'un ni l'autre, mais le corps relié l'y touche à l'image : une cellule libre les sépare.
+ */
+export function porteeMorsure(vue, org, x, y) {
+  const R = RESULTAT, W = vue.W, P = vue.proprio;
+  R.touche = false; R.delie = false; R.presque = false;
+  if (!tracer(vue, JOUEUR, x, y)) return R;
   const C = vue.coeurs; let relie = Infinity;
   for (let c = 0; c < CO_LIGNES * CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR) if (C[c + CO_X] >= 0) relie = Math.min(relie, approche(vue, org, corpsAtteint(vue, C[c + CO_Y] * W + C[c + CO_X]), R.couloir));
   R.touche = relie <= VOISINE;
@@ -156,7 +171,7 @@ export const tropLoin = (vue, c) => defautPortee(vue, c) !== null;
 export function cibleAppelJusquici(vue, c) {
   preparer(vue.N);
   source[0] = c.y * vue.W + c.x;
-  distances(vue, source, 1, cible, LOIN - DIAGONALE, false);
+  distances(vue, source, 1, cible, LOIN - DIAGONALE, 0);
   distancesCorps(vue, corps);
   let mieux = -1;
   for (let i = 0; i < vue.N; i++) {

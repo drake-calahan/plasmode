@@ -56,6 +56,8 @@
 //   Clés `echeances` (champ 48, lot S1-1c : 8 lignes au plus de 6 entiers au plus, colonnes EC_*) et `budget` (champ 49 :
 //   une ligne de 8 nombres au plus, colonnes BP_*) ; ce qui n'est pas donné vaut 0, comme dans une trame sans échéance.
 //   Clé `vivres` (champ 51, décision 162 e : une ligne de 6 entiers au plus, colonnes VI_*) ; ce qui n'est pas donné vaut −1.
+//   Clé `chemins` (champ 52, décision 172 c : 4 lignes au plus de 9 entiers au plus, colonnes CM_*) ; sans elle, celui de chaque cœur qui a une
+//   `cible`, sur la carte (chemin-coeur.mjs). Clé `porteeLame` (champ 53 : un nombre, une fonction (x, y, i) ou un tableau de N octets, PL_*) ; sans elle, celle de la carte (portee-lame.mjs).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -65,6 +67,9 @@ import {
   JE_LARGEUR, JE_LIGNES, CO_LIGNES, ST_LIGNES, TR_LIGNES, EV_LIGNES, PROPRIO_MUR, JOUEUR, VIDE, REPU_PROVISOIRE, EVENEMENTS,
   TYPES_EPINGLE, CLASSES_TACHE, CLASSES_TRONCON, TYPES_STRUCTURE, CLASSES_STRUCTURE, NUTRIMENTS, coderTenu, coderStructure, coderEtat,
 } from '../../src/logique/trame-format.js';
+
+import { porteeLameDe } from './portee-lame.mjs';
+import { cellulesDuChemin, ligneDuChemin } from './chemin-coeur.mjs';
 
 const BILAN = ['revenu', 'entretien', 'pertes', 'echanges', 'surplus', 'arrondi', 'ecart'];
 
@@ -364,7 +369,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -376,7 +381,7 @@ export function fabriquerTrame(d, tampon) {
   // 51. Vivres de la rivale (décision 162 e) : −1 partout sans description (hors de l'objectif rivale).
   if (P.vivres !== undefined) for (let c = 0; c < P.vivres.largeur; c++) ecrire('vivres', c, -1);
   // 48. Échéances et 49. Budget du pouls (lot S1-1c) : 0 partout sans description.
-  for (const nom of ['echeances', 'budget', 'vivres']) {
+  for (const nom of ['echeances', 'budget', 'vivres', 'chemins']) {
     if (d.s1?.[nom] === undefined) continue;
     if (P[nom] === undefined) throw new RangeError(`fabrique : ${nom} n'est pas dans la disposition de la trame`);
     const lignes = liste(nom === 'budget' || nom === 'vivres' ? [d.s1[nom]] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);
@@ -386,6 +391,16 @@ export function fabriquerTrame(d, tampon) {
       for (let c = 0; c < l.length; c++) ecrire(nom, r * P[nom].largeur + c, l[c]);
     });
   }
+  // 52. Chemins des cœurs (décision 172 c) : du cœur à sa cible sur la carte, sans description.
+  if (P.chemins !== undefined && d.s1?.chemins === undefined) for (let r = 0; r < CO_LIGNES; r++) {
+    const c = coeurs[r]; if (!c || !c.cible || c.cible[0] < 0 || (c.cible[0] === c.x && c.cible[1] === c.y)) continue;
+    ligneDuChemin(cellulesDuChemin({ W, H, proprio }, [c.x, c.y], c.cible)).forEach((v, k) => ecrire('chemins', r * P.chemins.largeur + k, v));
+  }
+  // 53. Portée de la Lame (décision 172 c) : celle de la carte sans description.
+  if (P.porteeLame !== undefined) {
+    const v = d.s1?.porteeLame, zone = v === undefined ? porteeLameDe({ W, H, proprio, territoire: i => o.getUint8(P.territoire.decalage + i), seul: d.s1?.budget !== undefined && d.s1.budget[7] > 0 }) : null;
+    for (let i = 0; i < N; i++) { const x = i % W; ecrire('porteeLame', i, zone !== null ? zone[i] : estTableau(v) ? v[i] : valeur(v, x, (i - x) / W, i)); }
+  } else if (d.s1?.porteeLame !== undefined) throw new RangeError('fabrique : porteeLame n\'est pas dans la disposition de la trame');
   for (const nom of ['objectifActe', 'apercuActe', 'autodigestion']) {
     const l = j3[nom];
     if (l === undefined) continue;

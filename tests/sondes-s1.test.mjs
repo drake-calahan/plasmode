@@ -375,6 +375,42 @@ test('fumée : tools/sondes/mutations-171.mjs (Azur voit venir, décision 171) p
   assert.equal(noeud(['tools/sondes/mutations-171.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
+test('fumée : tools/sondes/mutations-s2e.mjs (tâche S1-2e, « les causes », décision 172 c) porte les six points — la prévision (P), la Lame (L), à qui ce qui s\'use (U), le gain (G), les restes (R), la flèche du cœur (C) — ce que les captures ont montré (V), les mots de la décision 181 (D) et la décision 184 (E), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2e.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('P', 12), ...rangs('L', 16), ...rangs('U', 10), ...rangs('G', 12), ...rangs('R', 11), ...rangs('C', 9), ...rangs('V', 7), ...rangs('D', 10), ...rangs('E', 23), ...rangs('F', 33), ...rangs('H', 6)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mot-coeur-183.mjs (décision 183 d) — graine 22, de 0:59 à 1:23, « Plus rien à manger ici » serait faux cinq pouls sur cinq (le flocon de départ, sous le cœur, garde 125 à 170 unités) ; « Peu de sucre arrive ici » y est vrai', async () => {
+  const { compterMot, PARTIES } = await import('../tools/sondes/mot-coeur-183.mjs');
+  assert.deepEqual(PARTIES, [['d', 13], ['d', 14], ['e', 21], ['e', 22]]);
+  const s = compterMot('e', 22, { fin: 860 }), c = s.cas.filter(([t]) => t >= 590);
+  assert.deepEqual([s.peu, c.map(([t]) => t)], [s.dits, [599, 659, 719, 779, 839]]); assert.ok(c.every(([, q]) => q >= 120 && q <= 175), JSON.stringify(s.cas));
+});
+
+test('fumée : tools/sondes/arret-183.mjs (décision 183) juge un Appel arrêté, par la règle et à vol d\'oiseau, et ce que l\'écran en dit au même tic', async () => {
+  const { CAUSES, jugerPartie, journalDePlan } = await import('../tools/sondes/arret-183.mjs');
+  assert.deepEqual(CAUSES, ['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre']);
+  // graine 13 du quatrième joueur neuf, de 0:00 à 4:20 : son Appel de 3:12, arrêté par une plaie
+  const neuf = JSON.parse(readFileSync(`${racine}tests/donnees/neuf-d-contact-13.json`, 'utf8')).ordres.map(([tic, commande]) => ({ tic, commande })), R = jugerPartie(13, neuf, 2600);
+  const plaies = R.tranches.filter(x => x.n === 15 && x.juge === 'plaie');
+  assert.ok(plaies.length >= 2 && plaies.every(x => x.ecran === 'plaie' && x.t > 2200 && x.t < 2600), JSON.stringify(R.tranches));
+  assert.equal(R.courts.length, 0); assert.ok(R.montres >= 5 && R.neufs.plaie[0] >= 1 && R.neufs.plaie[1] === 0, JSON.stringify(R.neufs));
+  assert.equal(typeof journalDePlan, 'function');
+});
+
+test('fumée : tools/sondes/etat-identique.mjs (décision 185) — deux mondes du même journal sont pareils à l\'octet, trame écrite ; un octet changé se voit', async () => {
+  const { charger, comparerPartie, ecartMondes } = await import('../tools/sondes/etat-identique.mjs'), A = await charger(racine);
+  const r = comparerPartie(A, A, 21, [], 40); assert.deepEqual([r.tics, r.ecart], [40, null]);
+  const [a, b] = [0, 1].map(() => { const P = A.creerPartie(A.lireLieu('contact'), { graine: 21 }); A.avancerPartie(P, 5); return A.mondeDe(P); });
+  assert.equal(ecartMondes(a, b), null); b.cicatrice[700] = 3; assert.equal(ecartMondes(a, b), 'monde.cicatrice'); b.cicatrice[700] = 0;
+  b.etat.gisementsReveles[1] ^= 1; assert.equal(ecartMondes(a, b), 'monde.etat');
+});
+
 test('fumée : tools/sondes/promesses-rivales.mjs (décision 162 a et f) — chaque Morsure, Poussée ou coupe annoncée par une rivale est faite, refusée avec sa raison, tombée ou finie ; le résumé les compte par genre', async () => {
   const { mesurerPromesses, resumer } = await import('../tools/sondes/promesses-rivales.mjs');
   const l = mesurerPromesses(1, { joueur: 'inerte', duree: 300 });
