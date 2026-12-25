@@ -52,6 +52,13 @@
 // flocon vaut ce qu'il contient (c) ; une annonce refusée à son échéance publie `annonceTombee` (f). Sans la donnée, rien de
 // tout cela ne joue. Décision 163 (f) : ses vivres se comptent à son cœur, comme l'objectif (traiter.js, vivresDuCoeur) ; ce que
 // mange un lambeau tranché ne lui sert plus (forme d'avant : la réserve sous toutes ses cellules).
+//
+// Décision 171 (sprint S1, cahier du J3 § 0.53), sous la même donnée : trois Appels puis attendre ne gagnent plus. (a) La hâte : un autre
+// organisme appelle sur un flocon de son côté (plus près d'un cœur d'elle que de l'endroit d'où il est parti) et elle en a moins de CONDUITE.sources sous
+// le corps de son cœur : un flocon vaut pour elle ce qu'il contient, comme affamée. (c) L'Appel gardé : servie par CONDUITE.sources flocons ou
+// plus, elle ne pose d'Appel que s'il lui en reste un autre de disponible. (b), rouvrir d'une coupe un bras fermé, a été écrite, mesurée sans
+// effet et retirée (docs/v2/s1/lot-171.md). Décision 177 (§ 0.59) : tant qu'elle n'a pas CONDUITE.sources flocons de son côté, mangés ou appelés,
+// un flocon de l'autre côté ne lui fait pas envie s'il en reste un du sien qui lui en fait.
 
 import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
@@ -59,9 +66,9 @@ import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanc
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
-import { acteOuvert, assiegee, soucheVisee } from '../traiter.js';
+import { acteOuvert, assiegee, coeurCompte, soucheVisee } from '../traiter.js';
 import { gisementRevele, tache } from '../sol.js';
-import { jetonDans, LIBRE } from '../intention.js';
+import { jetonDans, LIBRE, TYPE_ETENDUE } from '../intention.js';
 import { lireStructures } from '../structures/index.js';
 import { invaliderEstimateurs } from './estimateurs.js';
 import { REGLAGES } from '../parametres.js';
@@ -69,7 +76,7 @@ import { creerMonde, ORGANISMES_MAX } from '../monde.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
-import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
+import { appelerEpingle, dejaTenue, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
@@ -85,8 +92,10 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
  * lesquels un flocon vaut pour elle ce qu'il contient ; `bouchee` : ce qu'il lui reste d'un flocon, en S, sous quoi elle va au reste ;
  * `ecart` : les cellules entre deux de ses épingles. (Décision 164 c) Coupée, elle a faim aussi : `perte`, ce qu'une baisse en une fois lui
  * prend au moins, en S (et plus de la moitié de ses vivres) ; `regain`, ce qu'elle doit regagner sur son plus bas pour ne plus l'avoir.
+ * (Décision 171) `sources` : les flocons sous le corps de son cœur en dessous desquels un Appel de l'autre la presse, à partir desquels elle
+ * garde un Appel ; `cote` : les cellules autour d'un flocon où une épingle l'appelle.
  */
-export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100 });
+export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100, sources: 2, cote: 3 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
@@ -271,7 +280,7 @@ function calculerCandidats(monde, o) {
   T.n = 0;
   preparerEstimateurs(monde, o);
   // (décision 162 a : dans un lieu à `conduite`, le jeton de ce qu'elle a annoncé est réservé)
-  const reglee = conduite(monde), corps = reglee ? corpsMoinsNourri(monde, org) : 0;
+  const reglee = conduite(monde), corps = reglee ? corpsMoinsNourri(monde, org) : 0, faim = reglee && affamee(org, vivresDe(monde, org, corps));
   // (décision 104 b, lot R34b : le Lichen d'un lieu à gué garde un jeton pour la garde ; toute autre rivale, forme d'avant :
   // « const libre = jetonDans(org, LIBRE) >= 0 »)
   const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0;
@@ -280,8 +289,11 @@ function calculerCandidats(monde, o) {
   // (lot R7, partie 2 § 3.5 : sous Pacte avec le joueur, ni Morsure ni coupe étrangère sur lui, ni Appel de gisement sur un
   // gisement où il a une cellule)
   const pacte = sousPacte(monde, o);
+  // (décision 171 c : servie, elle garde un Appel de côté pour une riposte)
+  const garde = reglee && !faim && jetonsDisponibles(org) < 2 && servie(monde, org, corps);
+  let chezElle = 0;   // (décision 177) ses flocons, mangés ou appelés
   // Appels
-  if (libre && notionOuverte(monde, 'appel')) {
+  if (libre && !garde && notionOuverte(monde, 'appel')) {
     const Gs = monde.etat.gisements, I = E.intentions;
     let ng = 0;
     for (let k = 1; k < Gs.length && ng < GISEMENTS_MAX; k++) {
@@ -289,10 +301,13 @@ function calculerCandidats(monde, o) {
       if (f.epuise || !gisementRevele(monde, k, org) || !(f.reste > 0)) continue;
       let pris = false;
       for (let a = 0; a < I.length; a++) if (monde.gisement[I[a].y * L + I[a].x] === k) { pris = true; break; }
-      if (pris || (reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o)) || (pacte && tient(monde, f, 1))) continue;
+      const mange = reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o);
+      if (reglee && (pris || mange) && deSonCote(monde, org, f.x, f.y)) chezElle++;
+      if (pris || mange || (pacte && tient(monde, f, 1))) continue;
       // (décision 162 c) elle y mange encore un peu, ou plus : sa cellule pleine la plus proche du centre, hors de son corps
+      // (décision 179) sauf si elle tient déjà le flocon : l'Appel y serait atteint au tic où il est posé, et elle le reposerait chaque seconde
       if (reglee && tient(monde, f, o)) {
-        const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity) continue;
+        const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity || dejaTenue(monde, org, v % L, (v - v % L) / L, TYPE_GISEMENT)) continue;
         ajouter(T, G.appelGisement, k, v % L, (v - v % L) / L, v); ng++;
         continue;
       }
@@ -323,7 +338,7 @@ function calculerCandidats(monde, o) {
       const f = Gs[k]; if (f.epuise || gisementRevele(monde, k, org) || st[k] === 1) continue;
       const t = tache(monde, k, T.t); if (t.cx < 1 || t.cy < 1 || t.cx >= L - 1 || t.cy >= monde.H - 1) continue;
       const i = t.cy * L + t.cx; if (mur[i] || distanceRivale(monde, i) === Infinity) continue;
-      if (reglee && dejaAppele(I, t.cx, t.cy)) continue;
+      if (reglee && dejaAppele(I, t.cx, t.cy)) { if (deSonCote(monde, org, t.cx, t.cy)) chezElle++; continue; }
       ajouter(T, G.appelFlair, k, t.cx, t.cy, i); nt++;
     }
   }
@@ -395,7 +410,10 @@ function calculerCandidats(monde, o) {
     }
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
-  if (reglee) affamer(monde, org, T, corps);
+  // (décision 171 a) un Appel de l'autre sur un flocon de son côté la presse comme la faim
+  if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);
+  // (décision 177) d'abord chez elle
+  if (reglee && chezElle < CONDUITE.sources) dAbordChezElle(monde, org, T);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
   // ses parts, son prix la somme de leurs prix
   if (T.n < CANDIDATS_MAX && candidatRaid(monde, o, T.candidats[T.n], g, jetonsDisponibles(org))) { const c = T.candidats[T.n++]; utiliteDans(c, g, w); }
@@ -494,8 +512,7 @@ function dejaAppele(I, x, y) {
  * valeur de sa classe (valeursTache), moins leur prix. L'estimation d'avant, à l'horizon de 10 pouls, ne comptait rien au-delà de 30
  * cellules : elle mourait de faim sans aller au flocon suivant, qu'elle connaissait.
  */
-function affamer(monde, org, T, corps) {
-  if (!affamee(org, vivresDe(monde, org, corps))) return;
+function affamer(monde, T) {
   const Gs = monde.etat.gisements, V = DONNEES_RIVALES.estimateurs.valeursTache;
   for (let a = 0; a < T.n; a++) {
     const c = T.candidats[a]; if (!(c.prix < Infinity)) continue;
@@ -504,6 +521,56 @@ function affamer(monde, org, T, corps) {
   }
 }
 
+// (décision 171) a-t-elle CONDUITE.sources flocons ou plus sous le corps de son cœur, plus d'une bouchée à chacun ?
+function servie(monde, org, corps) {
+  const Gs = monde.etat.gisements; let n = 0;
+  for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0 && sousElle(monde, Gs[k], org.id, corps) > CONDUITE.bouchee) n++;
+  return n >= CONDUITE.sources;
+}
+// (décision 171 a) (x, y) est-il de son côté : plus près d'un de ses cœurs que de l'endroit d'où est parti le joueur, connu de tous ? Jamais où est
+// son cœur à lui. Non sans départ (une partie sauvegardée avant la règle).
+function deSonCote(monde, org, x, y) {
+  const d = monde.etatJ2.lieu.departJoueur; if (d === undefined) return false;
+  const ux = d.x - x, uy = d.y - y; return loinDuCoeur(monde, org, x, y) < ux * ux + uy * uy;
+}
+/**
+ * (Décision 177, corrigée par 179) Elle n'a pas encore CONDUITE.sources flocons de son côté, mangés ou appelés : si l'un de ceux qui y restent, vu ou
+ * flairé, lui fait envie, ceux de l'autre côté attendent. Elle appelle donc d'abord un flocon de son côté ; celui du centre vient souvent aussitôt après.
+ */
+function dAbordChezElle(monde, org, T) {
+  let envie = false;
+  for (let a = 0; a < T.n && !envie; a++) { const c = T.candidats[a]; envie = vaManger(c) && c.U > 0 && deSonCote(monde, org, c.x, c.y); }
+  if (!envie) return;
+  for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (vaManger(c) && c.U > 0 && !deSonCote(monde, org, c.x, c.y)) c.U = 0; }
+}
+const vaManger = c => c.genre === G.appelGisement || c.genre === G.appelFlair;
+// (décision 171 a) le joueur appelle-t-il sur un flocon de son côté à elle : à CONDUITE.cote cellules ou moins du flocon ? Elle ne lit que ce
+// qu'elle a vu (J2-12 e) : l'épingle et le flocon. Une Morsure, un Tenir ou un Soin ne la pressent pas.
+function pressee(monde, org) {
+  const Gs = monde.etat.gisements, O = monde.organismes;
+  for (let q = 1; q < O.length; q++) {
+    if (!O[q] || !O[q].joueur || O[q].n === 0) continue;
+    const I = O[q].etat.intentions;
+    for (let a = 0; a < I.length; a++) {
+      if (I[a].type > TYPE_ETENDUE || org.revele[I[a].y * monde.L + I[a].x] !== 1) continue;
+      for (let k = 1; k < Gs.length; k++) {
+        const f = Gs[k], dx = I[a].x - f.x, dy = I[a].y - f.y, R = f.rayon + CONDUITE.cote;
+        if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele(monde, k, org) && deSonCote(monde, org, f.x, f.y)) return true;
+      }
+    }
+  }
+  return false;
+}
+// le carré de la distance de (x, y) au cœur de org le plus proche, parmi ceux qui comptent (coeurCompte) ; LOIN sans aucun
+const LOIN = 1 << 29;
+function loinDuCoeur(monde, org, x, y) {
+  const cs = org.etat.coeurs, L = monde.L; let m = LOIN;
+  for (let h = 0; h < cs.length; h++) {
+    if (!coeurCompte(cs, h)) continue;
+    const c = cs[h].cellule, dx = c % L - x, dy = (c - c % L) / L - y, d = dx * dx + dy * dy; if (d < m) m = d;
+  }
+  return m;
+}
 /**
  * (Décisions 162 c et 163 f) Les vivres de org : la réserve sous le corps qui porte son cœur le moins nourri, tous gisements et
  * nutriments, en unités. Un lambeau tranché n'y compte pas.
@@ -542,7 +609,7 @@ export function suivreCoupes(monde) {
 function corpsMoinsNourri(monde, org) {
   const cs = org.etat.coeurs; let vu = false, corps = 0, moins = 0;
   for (let h = 0; h < cs.length; h++) {
-    if (cs[h].cellule < 0) continue;
+    if (!coeurCompte(cs, h)) continue;
     const c = monde.corps[cs[h].cellule], v = vivresDe(monde, org, c);
     if (!vu || v < moins) { vu = true; corps = c; moins = v; }
   }

@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { mesurerCoeurMerci } from '../tools/sondes/coeur-merci-s2c3.mjs';
 import { propositionsDe, resumer } from '../tools/sondes/propositions-s2c3.mjs';
 
-test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/s1-2c3-coeur-merci-g5.json ; arrêtée avant, elle dit « jamais »', () => {
-  const garde = JSON.parse(readFileSync(new URL('./donnees/s1-2c3-coeur-merci-g5.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine);
+// (Refait à la décision 186 (i) : sous la conduite de 171, 175 à 179, la partie de la graine 5 n'y arrive plus ; avant, s1-2c3-coeur-merci-g5.json, tic 2 353)
+test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/s1-2f-coeur-merci-g10.json ; arrêtée avant, elle dit « jamais »', () => {
+  const garde = JSON.parse(readFileSync(new URL('./donnees/s1-2f-coeur-merci-g10.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine);
   assert.deepEqual([r.graine, r.ticMerci, r.journal], [garde.graine, garde.ticMerci, garde.journal]);
   assert.deepEqual(mesurerCoeurMerci(5, { fin: 60 }), { graine: 5, ticMerci: null, journal: [] });
 });
@@ -26,18 +27,20 @@ test('fumée : tools/sondes/viser-163.mjs, VISER=peau QUI=toi — les pixels jau
   const l = lire('../docs/v2/s1/releves/s2c3-peau-toi.jsonl').trim().split('\n').map(x => JSON.parse(x)); assert.ok(l.length >= 6);
   for (const o of l) { assert.equal(o.qui, 'toi'); assert.ok(o.tout.q98 <= PORTEE_PEAU && o.fil.q98 <= PORTEE_PEAU, o.scene); assert.ok(o.manques > 0.25, o.scene); }
 });
+// (Refondu à la décision 186 (i) : Azur y rejoue ses ordres de ce jour-là, `azurDe`. Forme d'avant : `jouerSaPartie(P, tic, O, jeu)`, sa conduite décidait)
 // (VISER=rates sur la vraie page, 1400 × 966 : 2 ordres sur 7 au lieu de 7 ; sous 161 k ses Appels suivaient les odeurs, et son doigt partait d'à côté de son corps)
 test('les sondes de la décision 163 rejouent la partie du joueur neuf sous la règle de son jour : à chacun de ses ordres ratés, le corps qu\'il avait à l\'écran', async () => {
-  const { RATES, ordresAvant, jouerSaPartie } = await import('../tools/sondes/viser-163.mjs'), { rejouerNeuf } = await import('./aides/rejeu-neuf.mjs'), { lireLieu } = await import('./aides/s1.mjs');
-  const jeu = await import('../src/jeu/partie.js'), lire = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const { RATES, azurDe, ordresAvant, jouerSaPartie } = await import('../tools/sondes/viser-163.mjs'), { rejouerNeuf, rendreAzur } = await import('./aides/rejeu-neuf.mjs'), { lireLieu } = await import('./aides/s1.mjs');
+  const jeu = { ...await import('../src/jeu/partie.js'), rendreAzur }, lire = f => readFileSync(new URL(f, import.meta.url), 'utf8');
   assert.equal(typeof jouerSaPartie, 'function', 'viser-163.mjs : jouerSaPartie, pas encore');
   for (const [graine, tic] of new Map(RATES.map(r => [r.graine, r.tic]))) {
-    const P = jeu.creerPartie(lireLieu('contact'), { graine }); jouerSaPartie(P, tic, ordresAvant(graine, tic), jeu);
+    const P = jeu.creerPartie(lireLieu('contact'), { graine }); jouerSaPartie(P, tic, ordresAvant(graine, tic), jeu, azurDe(graine));
     const m = jeu.mondeDe(P), sien = jeu.mondeDe(rejouerNeuf(graine, { fin: tic })); assert.equal(m.tic, tic);
     assert.equal(m.proprio.reduce((n, p, i) => n + (p !== sien.proprio[i] ? 1 : 0), 0), 0, `graine ${graine}, tic ${tic} : des cellules d'écart`);
   }
   // la page et les deux autres sondes passent par elle, ou par sa règle ; le journal d'une autre partie se rejoue sous la règle d'aujourd'hui
   assert.match(lire('../tools/sondes/viser-163.mjs'), /\(\$\{jouerSaPartie\}\)\(P, /); assert.match(lire('../tools/sondes/morsure-loin-163.mjs'), /jouerSaPartie\(P, r\.tic, /);
+  for (const f of ['cause-163', 'morsure-loin-163', 'ordre-164']) assert.match(lire(`../tools/sondes/${f}.mjs`), /rendreAzur/);
   assert.match(lire('../tools/sondes/cause-163.mjs'), /e\.nom === 'odeurs'/);
 });
 // (165-1 rejoué, front au contact, 1400 × 966 : 91 Morsures sur 100, et sept feuilles que la sonde comptait comme des ordres manqués)

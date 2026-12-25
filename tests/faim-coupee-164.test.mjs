@@ -47,8 +47,10 @@ test('164 c : ses deux nombres sont dans l\'état déclaré, neutres au chargeme
 test('164 c : reprise d\'un état écrit, d\'un instantané, et copiée, la partie coupée est la même à chaque tic pendant 130 tics ; sans ces deux nombres, elle ne l\'est plus', () => {
   // graine 13 : sa coupe de 1372 prend au tic 1380 ; l'état est pris au tic d'avant (seul `avant` compte), puis 20 tics après, elle affamée
   // (`bas` compte) ; ses ordres d'après sont soumis à toutes les parties
+  // (Refondu à la décision 186 (i) : jusque-là Azur rejoue ses ordres de ce jour-là, puis décide elle-même, dans toutes les parties. Forme d'avant : elle
+  // décidait dès le départ)
   for (const depart of [1379, 1400]) {
-    const P = rejouerNeuf(13, { fin: depart }), m = mondeDe(P), lieu = lireLieu('contact');
+    const P = rejouerNeuf(13, { fin: depart, azur: depart - 1 }), m = mondeDe(P), lieu = lireLieu('contact');
     const tampon = new ArrayBuffer(tailleEtat(P)); copierEtat(P, tampon);
     const parties = { 'état écrit': restaurerPartie(lieu, tampon), 'instantané': restaurerPartie(lieu, JSON.parse(JSON.stringify(instantanePartie(P)))) };
     const J = creerJumelle(P); copierDans(J, P);

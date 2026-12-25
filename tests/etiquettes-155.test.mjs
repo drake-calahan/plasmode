@@ -26,20 +26,23 @@ const tete = p => [p.x - RAYON_TETE, p.y - SOMMET_EPINGLE, p.x + RAYON_TETE, p.y
 
 // (refondu à la décision 162 g : sans Morsure posée près d'elles, les cellules s'usent au contact ; formes d'avant : « N cellules mordues, … » et, à
 // l'étroit, « N mordues, … ». Le mot « mordues » près d'une Morsure : tests/coeur-azur-s1.test.mjs.)
+// (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi ;
+// formes d'avant : « 5 cellules usées au contact, dont 2 à toi, la première tombe dans 1 pouls », « …, toutes à toi, … », « ta cellule tombe dans 1 pouls », « tombe dans 2 pouls », et à
+// l'étroit « 3 usées, la première dans 1 pouls »)
 test('155 e : un combat, une étiquette : cinq cellules mordues des deux côtés disent leur nombre, celles du joueur, et la première qui tombe, à sa cellule', () => {
   const T = tombes([[67, 50, 3], [67, 52, 2], [67, 55, 3], [66, 52, 1], [65, 52, 3]]);
-  assert.deepEqual(T.map(t => [t.x, t.y, t.texte, t.soi, t.n]), [[66, 52, '5 cellules usées au contact, dont 2 à toi, la première tombe dans 1 pouls', true, 1]]);
-  assert.deepEqual(tombes([[67, 50, 1], [67, 52, 2], [67, 55, 3], [67, 54, 2], [67, 48, 3]]).map(t => t.texte), ['5 cellules usées au contact, la première tombe dans 1 pouls']);
-  assert.deepEqual(tombes([[66, 52, 2], [65, 52, 1]]).map(t => t.texte), ['2 cellules usées au contact, toutes à toi, la première tombe dans 1 pouls']);
+  assert.deepEqual(T.map(t => [t.x, t.y, t.texte, t.soi, t.n]), [[66, 52, '2 cellules à toi et 3 d\'Azur s\'usent, une à toi tombe dans 1 pouls', true, 1]]);
+  assert.deepEqual(tombes([[67, 50, 1], [67, 52, 2], [67, 55, 3], [67, 54, 2], [67, 48, 3]]).map(t => t.texte), ['5 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']);
+  assert.deepEqual(tombes([[66, 52, 2], [65, 52, 1]]).map(t => t.texte), ['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls']);
 });
 
 test('155 e : une cellule seule garde son texte ; à terme égal, celle du joueur passe devant ; une cellule mordue sans terme proche compte sans parler ; deux combats éloignés ont chacun la leur', () => {
-  assert.deepEqual(tombes([[66, 52, 1]]).map(t => t.texte), ['ta cellule tombe dans 1 pouls']);
-  assert.deepEqual(tombes([[67, 54, 2]]).map(t => t.texte), ['tombe dans 2 pouls']);
+  assert.deepEqual(tombes([[66, 52, 1]]).map(t => t.texte), ['Ta cellule tombe dans 1 pouls contre Azur']);
+  assert.deepEqual(tombes([[67, 54, 2]]).map(t => t.texte), ['Une cellule d\'Azur tombe dans 2 pouls']);
   assert.deepEqual(tombes([[67, 50, 2], [66, 52, 2]]).map(t => [t.x, t.y, t.soi]), [[66, 52, true]]);
-  assert.deepEqual(tombes([[66, 52, 2], [67, 52, 9], [67, 53, 255]]).map(t => t.texte), ['2 cellules usées au contact, dont 1 à toi, la première tombe dans 2 pouls'], '255 : contact sans perte');
+  assert.deepEqual(tombes([[66, 52, 2], [67, 52, 9], [67, 53, 255]]).map(t => t.texte), ['1 cellule à toi et 1 d\'Azur s\'usent, une à toi tombe dans 2 pouls'], '255 : contact sans perte');
   assert.deepEqual(tombes([[67, 52, 9]]), [], 'rien ne tombe bientôt : rien ne s\'écrit');
-  assert.deepEqual(tombes([[66, 52, 3], [80, 60, 1]]).map(t => t.texte), ['tombe dans 1 pouls', 'ta cellule tombe dans 3 pouls'], 'la plus pressée d\'abord');
+  assert.deepEqual(tombes([[66, 52, 3], [80, 60, 1]]).map(t => t.texte), ['Une cellule d\'Azur tombe dans 1 pouls', 'Ta cellule tombe dans 3 pouls contre Azur'], 'la plus pressée d\'abord');
 });
 
 test('155 e : l\'étiquette d\'un combat ne couvre ni ses cellules ni une épingle ; à l\'étroit elle se dit en court', () => {
@@ -49,7 +52,7 @@ test('155 e : l\'étiquette d\'un combat ne couvre ni ses cellules ni une éping
   for (const y of [50, 52, 55]) { const p = versEcran(c, 67, y); assert.ok(!couvre(E[0], p.x, p.y, p.x + ech, p.y + ech), `la cellule 67, ${y}`); }
   assert.ok(!couvre(E[0], ...tete(versEcran(c, 67.5, 47.5))), 'l\'épingle');
   const petit = cameraDe(v, 300, 640), q = placerRessenti(r.modele, petit, (x, y) => versEcran(petit, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length });
-  assert.deepEqual(q.etiquettes.filter(e => e.genre === 'tombe').map(e => e.texte), ['3 usées, la première dans 1 pouls']);
+  assert.deepEqual(q.etiquettes.filter(e => e.genre === 'tombe').map(e => e.texte), ['3 d\'Azur s\'usent contre toi : 1 pouls']);
 });
 
 test('155 e : le mot d\'un combat laisse libre ce qu\'il ne doit pas couvrir (`evites`) s\'il a une autre place ; sans autre place, il se dit quand même', () => {

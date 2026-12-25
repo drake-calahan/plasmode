@@ -14,7 +14,7 @@
 //     la partie, contre la même sans l'ordre) ; `maigres` : celles qui ne mordent pas quand la cellule au contact a 0,3 de S ou moins (contact.js).
 //     (décision 168 c, tâche S1-2c2) `rend` : le S que la cellule touchée donnerait à qui la prendrait (la moitié de ce qu'elle porte, contact.js), dont
 //     le médian est la « cellule » de l'aperçu (hud.js, CELLULE_PRISE) ; `annonce` : le S que l'aperçu de la page dit qu'elle prendra (champ 45) ; `dit` : ses mots, « Elle tient ici :
-//     ajoute une Poussée » (tient) ou « Trop loin… » (loin ; un corps qui la touche au tic de l'ordre peut ne plus la toucher quand un Appel s'est
+//     ajoute une Poussée » (tient), « Ton corps y arrive… » (arrive, décision 186 c) ou « Trop loin… » (loin ; un corps qui la touche au tic de l'ordre peut ne plus la toucher quand un Appel s'est
 //     libéré, et c'est là que la page le dit), ou le refus de l'aperçu (refus : la cellule n'est plus à elle quand un Appel s'est libéré ; controle.js,
 //     apercuRefuse, « Rien à mordre ici… »), sinon null. Au résumé, `refusees` ; `muettes` : celles qui ne prennent rien sans l'avoir dit ; `aTort` : celles que l'aperçu
 //     dit tenir et qui prennent, `loinATort` : celles qu'il dit trop loin et qui prennent.
@@ -26,24 +26,25 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { creerPartie, avancerPartie, creerJumelle, copierDans, mondeDe, soumettreJoueur, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from '../../src/jeu/fantome.js';
-import { texteFantome } from '../../src/interface/hud.js';
-import { MORSURE_LOIN, MORSURE_TIENT } from '../../src/interface/textes/ressenti.js';
+import { texteFantome, texteLoin } from '../../src/interface/hud.js';
+import { MORSURE_ARRIVE, MORSURE_TIENT } from '../../src/interface/textes/ressenti.js';
 import { creerSeance } from '../../src/jeu/page.js';
 import { avancer, soumettre } from '../../src/logique/monde.js';
 import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame, AA_K1, AA_Y, AA_RAISON } from '../../src/logique/trame-format.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
-import { tropLoin, cibleAppelJusquici } from '../../src/interface/portee-morsure.js';
+import { defautPortee, tropLoin, cibleAppelJusquici } from '../../src/interface/portee-morsure.js';
 import { proposer } from '../../src/interface/propositions.js';
 import { vivres, CONDUITE } from '../../src/logique/rivales/rivale.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
-import { RATES, ordresAvant, tirage } from './viser-163.mjs';
+import { rendreAzur } from '../../tests/aides/rejeu-neuf.mjs';
+import { RATES, azurDe, jouerSaPartie, ordresAvant, tirage } from './viser-163.mjs';
 
 const AZUR = 2, PAS = 30, ARRIVEE = 600, ATTENTE = 120;
 const LIEUX = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe'].map(n => [n, JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${n}.json`, import.meta.url), 'utf8'))]));
 /** La trame du monde `m`, telle que l'écran la lit. */
-function trameDe(m) { const t = new ArrayBuffer(tailleTrame(m.L, m.H)); ecrireTrame(creerEcrivain(m, [t]), 0); return creerLecteur().lire(t); }
+export function trameDe(m) { const t = new ArrayBuffer(tailleTrame(m.L, m.H)); ecrireTrame(creerEcrivain(m, [t]), 0); return creerLecteur().lire(t); }
 const pris = m => m.organismes[1].etatJ2.evolution.morsure;
 // sans jeton libre, l'écran demande quelle épingle lever, lève celle qu'on touche (ici la plus ancienne), et montre l'aperçu dès qu'un jeton est là
 // (controle.js, demanderMorsure, repondre, rendreMorsure) ; `lever` et `jouer` : une partie ou une copie
@@ -55,7 +56,7 @@ function attendreJeton(m, lever, jouer) {
   return t;
 }
 /** Le S que la Morsure `c` fait prendre en `duree` tics à la partie P, de plus que sans elle (deux copies ; P ne change pas). */
-function essayer(P, c, duree) {
+export function essayer(P, c, duree) {
   const J = creerJumelle(P), r = [], m = J.monde, un = () => { avancer(m); m.evenements.length = 0; }; let attente = 0;
   for (const ordre of [c, null]) {
     copierDans(J, P); const avant = pris(m);
@@ -68,20 +69,20 @@ function essayer(P, c, duree) {
 /** Le S que la cellule i, prise, donne à qui la mord : la moitié de son tissu et de son stock (contact.js, étape des contacts). */
 const rend = (m, i) => { const P = m.organismes[m.proprio[i]].P; return +(0.5 * (P.composition[0] * m.m[i] + (P.capacite[0] * m.m[i] + P.capaciteVeine[0] * m.vol[i]) * m.phi[0][i])).toFixed(3); };
 /** Ce que la page dit de la Morsure `c` avant de la confirmer : son fantôme, joué dans la partie `Q`, une copie de P (P ne change pas). */
-function annoncer(Q, P, c) {
+export function annoncer(Q, P, c) {
   const m = mondeDe(Q); copierDans({ monde: m, region: new Uint8Array(m.N) }, P);
   attendreJeton(m, n => soumettre(m, { type: 'rappeler', epingle: n, org: 1 }), () => { avancer(m); m.evenements.length = 0; });
   const F = lancerFantome(Q, c, { mode: 'complet' }); do avancerFantome(F, 1e9); while (!F.fini || F.suite);
   for (let q = prendreTrame(Q); q; q = prendreTrame(Q)) rendreTrame(Q, q.buffer);
-  ecrireFantome(Q, F); const q = prendreTrame(Q), v = creerLecteur().lire(q.buffer), t = tropLoin(v, c) ? MORSURE_LOIN : texteFantome(v, c), annonce = v.apercuActe[AA_Y] > 0 ? v.apercuActe[AA_K1] / 1000 : null;
+  ecrireFantome(Q, F); const q = prendreTrame(Q), v = creerLecteur().lire(q.buffer), defaut = defautPortee(v, c), t = defaut !== null ? texteLoin(v, c, defaut) : texteFantome(v, c), annonce = v.apercuActe[AA_Y] > 0 ? v.apercuActe[AA_K1] / 1000 : null;
   annulerFantome(F); rendreTrame(Q, q.buffer);
-  return { annonce, dit: v.apercuActe[AA_RAISON] > 0 ? 'refus' : t.startsWith(MORSURE_TIENT) ? 'tient' : t.startsWith(MORSURE_LOIN) ? 'loin' : null };
+  return { annonce, dit: v.apercuActe[AA_RAISON] > 0 ? 'refus' : t.startsWith(MORSURE_TIENT) ? 'tient' : t === MORSURE_ARRIVE ? 'arrive' : defaut !== null ? 'loin' : null };
 }
 /** Une Morsure ratée `r` de RATES, rejouée. */
 export function rejouerRatee(r, { duree = 150 } = {}) {
-  const P = creerSeance({ lieux: LIEUX, lieu: 'contact', graine: r.graine }).partie(), O = ordresAvant(r.graine, r.tic), m = mondeDe(P);
-  m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;   // (S1-2c3) il a joué avant la décision 161 k, ses Appels ne suivaient pas les odeurs
-  for (let t = 0, k = 0; t < r.tic; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); avancerPartie(P, 1); }
+  const P = creerSeance({ lieux: LIEUX, lieu: 'contact', graine: r.graine }).partie(), m = mondeDe(P);
+  // (S1-2c3, 186 i) comme il l'a jouée : ses Appels ne suivent pas les odeurs, et Azur rejoue ses ordres de ce jour-là, jusqu'au sien
+  jouerSaPartie(P, r.tic, ordresAvant(r.graine, r.tic), { avancerPartie, soumettreJoueur, mondeDe, rendreAzur }, azurDe(r.graine));
   const un = () => avancerPartie(P, 1), jeton = () => attendreJeton(m, n => soumettreJoueur(P, { type: 'rappeler', epingle: n }), un), attente = jeton();
   const c = { type: 'mordre', cible: AZUR, x: r.mord[0], y: r.mord[1] }, vue = trameDe(m), loin = tropLoin(vue, c), S = essayer(P, c, duree);
   const l = { nom: r.nom, cible: r.mord, attente, loin, S, mord: S > 0 };

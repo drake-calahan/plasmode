@@ -267,9 +267,11 @@ test('161 (b), 158 (d) : Cœur armé — la ligne dit le geste et le prix, les c
   }
 });
 
-test('165, 169 (b) : la feuille de l\'aperçu dit le prix et la durée — « gratuit, environ 2 min 40 », « 6 S, 3 s »', () => {
-  const acte = (pas, rythme, cout) => { const b = bancBras(); b.ordre('coeur'); b.clic(HAUT); b.trame({ j3: { apercuActe: [COMMANDES.deplacerCoeur, HAUT[1] * W + HAUT[0], pas, 0, 1, rythme, cout, 0] } }); return modele(b).feuille.pourquoi.map(net).find(t => /^Déplacement/.test(t)); };
-  assert.match(acte(27, 60, 0), /27 pas · gratuit, environ 2 min 40/); assert.match(acte(3, 10, 6000), /3 pas · 6 S, 3 s/);
+// (refondu à la tâche S1-2f, décision 186 a : la durée est celle de l'ordre à l'arrivée, et la fiche dit ce que tu as ; formes d'avant :
+//  « acte(27, 60, 0) », /27 pas · gratuit, environ 2 min 40/ ; « acte(3, 10, 6000) », /3 pas · 6 S, 3 s/, le deuxième nombre étant le rythme d'un pas)
+test('165, 169 (b), 186 (a) : la feuille de l\'aperçu dit le prix, ce que tu as et la durée — « gratuit · environ 2 min 40 », « 6 S, tu en as … · 3 s »', () => {
+  const acte = (pas, duree, cout) => { const b = bancBras(); b.ordre('coeur'); b.clic(HAUT); b.trame({ j3: { apercuActe: [COMMANDES.deplacerCoeur, HAUT[1] * W + HAUT[0], pas, 0, 1, duree, cout, 0] } }); return modele(b).feuille.pourquoi.map(net).find(t => /^Déplacement/.test(t)); };
+  assert.match(acte(27, 1620, 0), /27 pas · gratuit · environ 2 min 40/); assert.match(acte(3, 30, 6000), /3 pas · 6 S, tu en as \d+ · 3 s/);
 });
 
 test('161 (b), 164 (h) : l\'aperçu du Cœur ouvert, sa destination reste marquée sur la carte et nommée, jusqu\'à [Confirmer] ou au refus', () => {

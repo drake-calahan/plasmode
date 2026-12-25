@@ -208,7 +208,7 @@ const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a
 // ESSAIS_ANNONCE premiers appels où elle le peut : le moteur ne donne à une fonction son vecteur de retour de types
 // qu'après quelques appels, et une annonce créée avant n'y laisse aucune trace. monde.travail.essaiAnnonces, une case par
 // fonction : les essais qui restent.
-const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAI_MORCEAU = 5, ESSAIS_ANNONCE = 16;
+const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAI_MORCEAU = 5, ESSAI_CHEMIN = 6, ESSAIS_ANNONCE = 16;
 
 /**
  * Les compteurs accusFlux (J2-23, J2-24) avancent-ils ? 1 sans lieu ou tant que son issue est en cours, 0 après : ils se
@@ -387,7 +387,7 @@ export function installerCoeur(monde) {
   T.vusC = new Int32Array(N); T.nC = new Int32Array(2);
   // morceaux (rassemblerCoeurs, outils seulement)
   T.morceau = new Int32Array(N).fill(-1); T.pileMorceau = new Int32Array(N); T.tailleMorceau = new Int32Array(N);
-  T.essaiAnnonces = new Int32Array(6).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
+  T.essaiAnnonces = new Int32Array(7).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
   auDeces(monde, siCoeurMeurt);
 }
 
@@ -900,6 +900,39 @@ export function coeurIrait(monde, org, H) {
     && cibleMigration(monde, org, monde.corps[c], c) !== c;
 }
 
+/**
+ * (Décision 172 c, point 6) Le chemin qu'un cœur H d'`org` en marche a devant lui, écrit dans `pas` (des directions de VX et VY), et le nombre de ses
+ * pas, `pas.length` au plus : le plus court chemin dans son corps jusqu'à sa cible, par les fonctions mêmes de migrerCoeurs (cibleMigration,
+ * distancesCorps, pasDepuis) ; son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 si sa faim est sous 3, s'il n'irait nulle
+ * part (coeurIrait), ou dans un corps qui n'absorbe pas. Lu par la trame (champ 52) ; rien n'y change de l'état (le travail est remis à LOIN).
+ * (J2-43 b) Ses premiers chemins se cherchent sans attendre la faim (ESSAI_CHEMIN, comme les annonces rares) : une fonction optimisée avant le premier
+ * cœur affamé serait jetée ce jour-là (relevé sur duelMiroir, au tic 4 100). Un cœur déjà sur sa cible n'a pas de chemin : son essai va à une voisine
+ * de son corps, sinon la boucle attend le premier vrai pas (relevé sur la scène disque, au tic 2 100). Un essai rend 0.
+ * (Décision 186 b) Un cœur que le joueur envoie quelque part : le chemin de son ordre (cheminOrdonne), et non celui de sa faim, que la règle tait alors.
+ */
+export function cheminDuCoeur(monde, org, H, pas) {
+  if (H.deplacement.actif === 1) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);
+  const c = H.cellule, T = monde.travail, id = org.id, affame = H.faim >= 3, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
+  if (c < 0 || (!affame && !essai)) return 0;
+  const irait = coeurIrait(monde, org, H);
+  if (!irait && !essai) return 0;
+  const cible = cibleMigration(monde, org, monde.corps[c], c), voisin = monde.voisin;
+  let t = cible;
+  if (essai && t === c) for (let d = 0; d < voisin.length; d++) if (monde.corps[c + voisin[d]] === monde.corps[c] && monde.proprio[c + voisin[d]] === id) t = c + voisin[d];
+  const vraie = t === cible;
+  distancesCorps(monde, T, id, t, c, SANS_BORNE);
+  let n = 0;
+  for (let i = c; i !== t && n < pas.length;) {
+    const j = pasDepuis(monde, T, id, i);
+    if (j === i) break;
+    let d = 0; while (i + voisin[d] !== j) d++;
+    pas[n++] = d; i = j;
+  }
+  effacerC(T);
+  if (essai && n > 0) { T.essaiAnnonces[ESSAI_CHEMIN]--; cheminOrdonne(monde, org, c, t, pas); }   // (186 b) celui d'un ordre se cherche aussi d'avance
+  return affame && irait && vraie ? n : 0;
+}
+
 export function migrerCoeurs(monde) {
   const T = monde.travail, tic = monde.tic, phi0 = monde.phi[0], corps = monde.corps, tissu = monde.tissu, orgs = monde.organismes;
   const essai = T.essaiAnnonces[ESSAI_MIGRER] > 0 ? 1 : 0;
@@ -1066,6 +1099,32 @@ function distancesDepuis(monde, org, depuis) {
   return X;
 }
 
+// La cellule du pas ordonné depuis `c` : la première voisine, dans l'ordre des voisines, un pas plus près de la cible (X : distancesDepuis la cible) ; −1
+// sans elle. Lue par avancerDeplacements, et par le chemin que la trame en écrit (décision 186 b).
+function pasOrdonne(monde, X, c) {
+  const dist = X.dist, gen = X.gen, g = X.g, voisin = monde.voisin;
+  for (let d = 0; d < 8; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) return v; }
+  return -1;
+}
+/**
+ * (Décision 186 b) Le chemin d'un déplacement ordonné, de la cellule `c` d'`org` à `t`, écrit dans `pas` comme celui de cheminDuCoeur, par les fonctions
+ * mêmes d'avancerDeplacements : son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 arrivé, ou sans chemin (la règle
+ * arrêtera l'ordre). Rien n'y change de l'état : `monde.travail.deplacer` est un travail, refait à chaque lecture.
+ */
+function cheminOrdonne(monde, org, c, t, pas) {
+  if (c < 0 || c === t) return 0;
+  const X = distancesDepuis(monde, org, t), voisin = monde.voisin;
+  if (X.gen[c] !== X.g) return 0;
+  let n = 0;
+  for (let i = c; i !== t && n < pas.length;) {
+    const j = pasOrdonne(monde, X, i);
+    if (j < 0) break;
+    let d = 0; while (i + voisin[d] !== j) d++;
+    pas[n++] = d; i = j;
+  }
+  return n;
+}
+
 /** Le nombre de pas dans le corps de org de la cellule a à la cellule b (8 voisines, pas ouverts) ; −1 hors de son corps. */
 export function distanceDansCorps(monde, org, a, b) {
   const X = distancesDepuis(monde, org, a);
@@ -1122,7 +1181,7 @@ export function rythmePas(monde, org, h) { return pasGratuit(monde, org, org.eta
  * ajoute pas un second au même tic). Un cœur ne change jamais de corps.
  */
 export function avancerDeplacements(monde) {
-  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu, voisin = monde.voisin, proprio = monde.proprio;
+  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu, proprio = monde.proprio;
   for (let id = 1; id < orgs.length; id++) {
     const org = orgs[id], cs = org.etat.coeurs;
     for (let h = 0; h < cs.length; h++) {
@@ -1130,12 +1189,11 @@ export function avancerDeplacements(monde) {
       if (D.actif !== 1) continue;
       const t = D.y * L + D.x, c = H.cellule;
       if (c === t || c < 0 || proprio[t] !== id) { D.actif = 0; continue; }
-      const X = distancesDepuis(monde, org, t), dist = X.dist, gen = X.gen, g = X.g;
-      if (gen[c] !== g) { D.actif = 0; continue; }
+      const X = distancesDepuis(monde, org, t);
+      if (X.gen[c] !== X.g) { D.actif = 0; continue; }
       const gratuit = pasGratuit(monde, org, H), rythme = rythmePas(monde, org, h);
       if (monde.tic % rythme !== rythme - 1 || (!gratuit && !(H.tresor[0] >= PRIX_PAS_COEUR))) continue;
-      let j = -1;
-      for (let d = 0; d < 8 && j < 0; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) j = v; }
+      const j = pasOrdonne(monde, X, c);
       if (j < 0) continue;
       let occupe = false;
       for (let q = 0; q < cs.length; q++) if (q !== h && cs[q].cellule === j) occupe = true;

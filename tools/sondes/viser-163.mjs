@@ -38,6 +38,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PORTEE_PEAU } from '../../src/interface/visee.js';
+import { rendreAzur } from '../../tests/aides/rejeu-neuf.mjs';
 import { chevauchements, RELEVE } from '../banc/ui-u1-captures.mjs';
 
 const A = (x, y, typeAppel = 'etendue') => ({ type: 'appeler', x, y, typeAppel }), G = 'gisement', L = epingle => ({ type: 'rappeler', epingle });
@@ -53,13 +54,18 @@ export const PARTIES = Object.freeze({
 });
 /** Les ordres d'avant le tic `tic` de l'écran, tels que la logique les reçoit (au tic suivant de l'écran). */
 export const ordresAvant = (graine, tic) => PARTIES[graine].filter(([t]) => t < tic).map(([t, c]) => [t + 1, c]);
+/** (Décision 186 i) Les ordres d'Azur de cette partie, relevés une fois sur la règle de son jour (tools/sondes/ordres-azur.mjs). */
+export const azurDe = graine => JSON.parse(readFileSync(new URL(`../../tests/donnees/neuf-d-contact-${graine}.json`, import.meta.url), 'utf8')).azur;
 /**
- * Joue la partie `P` jusqu'au tic `tic` de l'écran, avec les ordres `O` du joueur neuf ; dans la page aussi (son texte y passe) : les fonctions du jeu
- * lui sont données. (S1-2c3) Il a joué avant la décision 161 (k) : l'étape « odeurs » se tait, sans quoi ses Appels posés sur une odeur suivraient le
- * flocon et son corps ne serait plus sous son doigt ; `sienne` faux : le journal d'une autre partie, sous la règle d'aujourd'hui.
+ * Joue la partie `P` jusqu'au tic `tic` de l'écran, avec les ordres `O` du joueur neuf et ceux d'Azur, `azur` (azurDe) ; dans la page aussi (son texte y
+ * passe) : les fonctions du jeu et `rendreAzur` (tests/aides/rejeu-neuf.mjs) lui sont données. (S1-2c3) Il a joué avant la décision 161 (k) : l'étape
+ * « odeurs » se tait, sans quoi ses Appels posés sur une odeur suivraient le flocon et son corps ne serait plus sous son doigt. (186 i) Et contre l'Azur de
+ * son jour : ses ordres lui sont rendus jusqu'au tic `tic`, sa conduite d'aujourd'hui reprend après (forme d'avant : elle décidait dès le départ).
+ * `azur` null : le journal d'une autre partie, sous la règle d'aujourd'hui.
  */
-export function jouerSaPartie(P, tic, O, { avancerPartie, soumettreJoueur, mondeDe }, sienne = true) {
-  const odeurs = !sienne ? undefined : mondeDe(P).etapes.find(e => e.nom === 'odeurs'); if (odeurs) odeurs.periode = 1 << 30;
+export function jouerSaPartie(P, tic, O, { avancerPartie, soumettreJoueur, mondeDe, rendreAzur }, azur = null) {
+  const m = mondeDe(P), odeurs = azur === null ? undefined : m.etapes.find(e => e.nom === 'odeurs'); if (odeurs) odeurs.periode = 1 << 30;
+  if (azur !== null) rendreAzur(m, azur, tic);
   let k = 0; for (let t = 0; t < tic; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); if (avancerPartie(P, 1) === 0) throw new Error('partie finie au tic ' + t); }
   while (k < O.length) soumettreJoueur(P, O[k++][1]);
 }
@@ -170,11 +176,12 @@ export default async function (api) {
   // la partie de `graine`, au tic `tic` de l'écran : jouée dans la page par ses modules, enregistrée, reprise (la reprise joue un tic)
   async function poser(graine, tic, ordres = null) {
     await api.eval(`(async () => {
-      const { creerSeance } = await import('/src/jeu/page.js'), jeu = await import('/src/jeu/partie.js');
+      const { creerSeance } = await import('/src/jeu/page.js'), regle = { ...await import('/src/logique/monde.js'), ...await import('/src/logique/rivales/rivale.js') };
+      const jeu = { ...await import('/src/jeu/partie.js'), rendreAzur: (m, azur, jusqua) => (${rendreAzur})(m, azur, jusqua, regle) };
       const { creerEnregistrement } = await import('/src/jeu/enregistrement.js'), { creerStockage, supportNavigateur } = await import('/src/jeu/stockage.js');
       const lieux = {}; for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = await (await fetch('/src/logique/lieux/' + n + '.json')).json();
       const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordres ?? ordresAvant(graine, tic))};
-      (${jouerSaPartie})(P, ${tic}, O, jeu, ${ordres === null});
+      (${jouerSaPartie})(P, ${tic}, O, jeu, ${ordres === null ? JSON.stringify(azurDe(graine)) : null});
       for (const c of Object.keys(localStorage)) if (c.startsWith('plasmode.v2.')) localStorage.removeItem(c);
       await creerEnregistrement({ stockage: creerStockage(supportNavigateur()), memoire: localStorage, nom: 'acte1', campagne: () => s.campagne() }).sauver(P); return 1; })()`);
     await recharger();
@@ -377,7 +384,7 @@ export default async function (api) {
       await presser('.hud [data-ordre="route"]'); await api.eval('window.__v2.avancer(0.4)'); await voir('c-route-posee');
     }
     if (parts.includes('h')) {
-      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/s1-2c3-coeur-merci-g5.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
+      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/s1-2f-coeur-merci-g10.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
       // la partie se pose avant l'annonce, et l'horloge la passe : reprise après elle, la page n'a pas vu l'événement et n'ouvre pas le panneau
       await au(j.graine, tic, [60, 52], { ordres: j.journal.filter(e => e.tic < tic).map(e => [e.tic, e.commande]) }); await api.eval('window.__v2.avancer(1.4)'); await centrer(...await coeur()); await voir('h-coeur-a-merci');
     }

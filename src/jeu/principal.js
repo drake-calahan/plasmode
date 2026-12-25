@@ -338,11 +338,11 @@ async function demarrer() {
   // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
   const rencontres = regles.rencontres ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions, seuilPoussee: seuilPoussee(lieu) }) : null;
   // (S1-2c3, décisions 161 h et 168 e) et les propositions de l'écran, une fois par cause dans ce lieu (la même mémoire) ; au plus un message à
-  // la fois : qui passe devant est écrit en tête de propositions.js. Le contexte est repris d'une image à l'autre. (Au portrait, une bulle de
-  // première rencontre ne se voit pas : la proposition ne l'attend pas.)
+  // la fois : qui passe devant est écrit en tête de propositions.js. Le contexte est repris d'une image à l'autre. (Décision 186 f) Au portrait
+  // comme en paysage, une bulle de première rencontre se voit, et la proposition l'attend.
   const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
   const contexte = { etat: null, rencontre: false, carte: false };
-  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = d?.u1 === true && rencontres.montree(); contexte.carte = finMontree; return contexte; };
+  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; return contexte; };
   let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues();
   function lireRencontres() {
     if (rencontres === null) return;
@@ -664,7 +664,7 @@ async function demarrer() {
   // modèle du HUD ; rend les puces, auxquelles les chiffres de la lentille cèdent (une fonction et des listes reprises)
   let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
-    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
+    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
@@ -682,7 +682,7 @@ async function demarrer() {
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, placeLigne: null, suiviAzur };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, placeLigne: null, suiviAzur };
   const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null };
 
   // la boucle

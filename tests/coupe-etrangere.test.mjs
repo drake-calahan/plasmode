@@ -13,6 +13,8 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
 import { refusCoupe } from '../src/interface/offre.js';
+import { porteeLame } from '../src/logique/coupe.js';
+import { porteeLameDe } from './aides/portee-lame.mjs';
 import { BP_LARGEUR, BP_SEUL, EP_LARGEUR, EP_LIGNES, JE_LIBRES, PROPRIO_MUR, VIDE } from '../src/logique/trame-format.js';
 
 /** Monde de l'acte I, W × H, deux organismes : le joueur (1) et Azur (2), barre d'Azur sur y = yb, x de xa à xb. */
@@ -140,7 +142,7 @@ test('J2-08 b bis : là où tout le trait compte, tout ce que ses deux bouts per
 // [Confirmer], ou un trait permis reste pointillé. Des murs partout où le trait passe : un mur entre les bouts, et un bout sur un mur.
 test('J2-08 b ter : 600 traits au hasard entre des murs — l\'écran (refusCoupe) et la commande rendent le même « hors territoire »', () => {
   let h = 777; const de = n => { h = (h * 1103515245 + 12345) % 2147483648; return Math.floor(h / 65536) % n; };
-  const ecarts = [], vus = [0, 0]; let murSeul = 0;
+  const ecarts = [], zones = [], vus = [0, 0]; let murSeul = 0, coins = 0;
   for (let k = 0; k < 600; k++) {
     const choisie = k % 2, joueur = [[5, 15]], murs = [];
     for (let j = 0; j < 3; j++) { const q = [15 + de(10), 8 + de(6)]; if (!joueur.some(p => p[0] === q[0] && p[1] === q[1])) joueur.push(q); }
@@ -150,13 +152,23 @@ test('J2-08 b ter : 600 traits au hasard entre des murs — l\'écran (refusCoup
     for (const [x, y] of murs) if (monde.proprio[ix(x, y)] === 0) monde.mur[ix(x, y)] = 1;
     const budget = new Float32Array(BP_LARGEUR); budget[BP_SEUL] = choisie;
     const jetons = new Float32Array(64); jetons[JE_LIBRES] = 3;
-    const vue = { W: monde.L, H: monde.H, budget, jetons, epingles: new Float32Array(EP_LARGEUR * EP_LIGNES).fill(VIDE), territoire: monde.territoire, proprio: monde.proprio.map((p, i) => (monde.mur[i] ? PROPRIO_MUR : p)) };
+    const vue = { W: monde.L, H: monde.H, budget, jetons, epingles: new Float32Array(EP_LARGEUR * EP_LIGNES).fill(VIDE), territoire: monde.territoire, proprio: monde.proprio.map((p, i) => (monde.mur[i] ? PROPRIO_MUR : p)), N: monde.N, porteeLame: new Uint8Array(monde.N) };
+    // refondu à la décision 172 (c) (cahier du J3, § 0.54) : l'écran lit la zone que la règle écrit dans la trame (champ 53), il n'a plus sa copie de
+    // la mesure ; ce qui se compare ici est cette zone et le jugement de la commande. Forme d'avant : la vue sans `porteeLame` ni `N`
+    porteeLame(monde, monde.organismes[1], vue.porteeLame);
+    // (décision 172 c, sabotage D6c de mutations-155) l'écran et la commande ont le même juge : ils se tromperaient ensemble. La zone se compare donc aussi
+    // à un second calcul, écrit sans la règle, cellule par cellule ; `coins` : une cellule à toi en diagonale, que ses deux coins fermés séparent
+    const seconde = porteeLameDe({ W: vue.W, H: vue.H, proprio: vue.proprio, territoire: i => monde.territoire[i], seul: choisie === 1 });
+    for (let i = 0; i < vue.N; i++) if (vue.porteeLame[i] !== seconde[i]) zones.push([k, i % vue.W, Math.floor(i / vue.W), vue.porteeLame[i], seconde[i]]);
+    const ferme = (x, y) => vue.proprio[ix(x, y)] === PROPRIO_MUR;
+    for (const [x, y] of joueur) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (vue.porteeLame[ix(x + a, y + b)] === 0 && ferme(x + a, y) && ferme(x, y + b)) coins++;
     const ecran = refusCoupe(vue, c) === 11; couper(monde, c); const jeu = refus(monde).includes(11);
     vus[jeu ? 1 : 0]++; if (ecran !== jeu) ecarts.push([k, choisie, c, ecran, jeu]);
     if (choisie && jeu && murs.some(([x, y]) => y > c.y0 && y < c.y1)) murSeul++;
   }
   assert.ok(vus[0] >= 100 && vus[1] >= 100 && murSeul >= 50, `${vus[0]} permis, ${vus[1]} refusés, ${murSeul} refusés avec un mur entre les bouts`);
   assert.deepEqual(ecarts.slice(0, 3), [], `${ecarts.length} écarts sur 600`);
+  assert.deepEqual(zones.slice(0, 3), [], `${zones.length} cellules où la zone n'est pas celle du second calcul`); assert.ok(coins >= 20, `${coins} diagonales fermées`);
 });
 
 test('J2-08 c : jeton immobilisé 180 tics (cause coupe), puis libre ; Humeur de la souche coupée −3 ; sans jeton libre, refus 2', () => {

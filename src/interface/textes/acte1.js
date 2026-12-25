@@ -253,8 +253,8 @@ export const resteRelie = tics => `Reste relié : ${duree(tics)}`;
 export const relieLe = tics => `Relie-le : ${duree(tics)}`;
 // ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
 
-/** « tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N. */
-export const tombeDans = n => `tombe dans ${Math.round(n)} pouls`;
+/** « Ta cellule tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N (`soi` : à toi ; décision 172 c, point 3 ; avant : « tombe dans 3 pouls »). */
+export const tombeDans = (n, soi = true) => `${soi ? 'Ta cellule' : 'Une cellule à elle'} tombe dans ${Math.round(n)} pouls`;
 /** « Fragilité 0,42 », en haut de la lentille Solidité complète. */
 export const fragiliteDe = f => `Fragilité ${virgule(f, 2)}`;
 /** Le décompte d'une épingle télégraphiée d'une rivale : « dans 10 s ». */
@@ -351,7 +351,7 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
 // d'après Épargner, max(h + 3, 3)). « Temps arrêté : choisis » tant que le temps est arrêté (controle.js l'arrête à la merci).
 export const ARRET_CHOISIS = 'Temps arrêté : choisis';
 /** (Lot U1e, décision 138 c) La ligne de la carte de fin de Premier contact qui dit le choix fait (choixAzur, champ 23). */
-export const CHOIX_AZUR = gele({ epargnee: 'Tu as épargné Azur.', devoree: 'Tu as dévoré Azur.', aucune: 'Azur n\'a plus de cellule.' });
+export const CHOIX_AZUR = gele({ epargnee: 'Tu as épargné Azur.', devoree: 'Tu as dévoré Azur.', aucune: 'Azur n\'a plus de cellule.', coeurMort: 'Le dernier cœur d\'Azur est mort.' });
 export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
   const nom = nomSouche(souche);
   return {

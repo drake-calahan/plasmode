@@ -24,7 +24,7 @@ import {
 } from './lecteur-trame.js';
 import { apercuRoute, corpsRelie } from './route.js';
 import { apercuRelier, RELIER_MAX } from './relier.js';
-import { epinglesRivales, tenirConvient, RAYON_Z } from './vue-ecran.js';
+import { epinglesRivales, ordreDuCoeur, tenirConvient, RAYON_Z } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import { refusDabord } from './offre.js';
 import { coeursMobiles } from './ordres.js';
@@ -41,7 +41,7 @@ export const ALLONGE = 2, ETAPE_MIN = 10, NEUF = 100;
 export const ECART_COUPE = 8;
 /** Le rayon de corps ôté autour de la puce d'un bras pour savoir s'il sert un flocon ; la distance d'un cœur à son flocon où le déplacer sert encore. */
 export const RAYON_BRAS = 3, LOIN_DU_FLOCON = 6;
-/** Les tics sans un pas après lesquels un cœur ne marche plus : affamé, il en fait un par pouls (60 tics ; coeur.js, rythmePas), et la trame ne dit pas l'ordre qu'il suit. */
+/** Les tics sans un pas après lesquels un cœur ne marche plus : affamé, il en fait un par pouls (60 tics ; coeur.js, rythmePas). */
 export const ARRET = 70;
 /** Les tics de deux Appels posés avant de dire que le corps n'en sert qu'un (deux pouls : la mesure de `servie` en couvre un). */
 export const AGE_PARTAGE = 120;
@@ -111,7 +111,7 @@ function causeCoeur(vue, etat, marche) {
   let pas = null;
   for (let r = 0; r < M.length; r++) {
     const c = r * CO_LARGEUR;
-    if (M[r] < 0 || !(C[c + CO_FAIM] >= FAIM_AFFAME) || C[c + CO_CIBLE_X] >= 0 || marche(r)) continue;
+    if (M[r] < 0 || !(C[c + CO_FAIM] >= FAIM_AFFAME) || C[c + CO_CIBLE_X] >= 0 || marche(r, vue)) continue;
     pas ??= parcourir(vue, floconsTenus(vue).flat(), i => vue.proprio[i] === JOUEUR);
     if (pas[M[r]] > LOIN_DU_FLOCON) return lieuDe(vue, M[r]);
   }
@@ -214,7 +214,8 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
   let montree = -1, tic = -Infinity, instant = null, version = 0, demande = null, demandeVue = null, danger = false, lecture = -1;
   // le tic du dernier pas de chaque cœur, et celui où le joueur visait encore sa place (l'ordre parti, le premier pas attend jusqu'à un pouls)
   const places = [], pas = [], mobiles = []; let vise = -Infinity;
-  const marche = r => tic - Math.max(pas[r], vise) < ARRET, viser = etat => { if (etat.arme === 'coeur' || etat.fantome) vise = tic; };
+  // (décision 186 b) un ordre en cours se lit au champ 52, même quand le cœur attend le sucre de son pas
+  const marche = (r, vue) => ordreDuCoeur(vue, r) > 0 || tic - Math.max(pas[r], vise) < ARRET, viser = etat => { if (etat.arme === 'coeur' || etat.fantome) vise = tic; };
 
   const finie = k => (k === MORDRE ? demande === null : reste[k] <= 0);
   function finir(k) { if (k === MORDRE) demande = null; else { reste[k] = 0; vu |= 1 << k; } tient[k] = 0; }

@@ -106,7 +106,7 @@ function apercu(prise, c = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0]
 const MORDRE = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0][1] };
 
 test('168 (c) : l\'aperçu qui annonce moins qu\'une cellule prise en 15 s le dit en mots, avant ses chiffres ; sinon, ou tant qu\'il ne le sait pas, les chiffres seuls', () => {
-  const chiffres = texteFantome(apercu(null), MORDRE); assert.ok(!chiffres.includes(TIENT)); assert.match(net(chiffres), /^Morsure · Revenu/);
+  const chiffres = texteFantome(apercu(null), MORDRE); assert.ok(!chiffres.includes(TIENT)); assert.match(net(chiffres), /^Morsure · effet : /);   // (refondu à la décision 172 (c), point 1 : ce que l'acte change, et lui seul ; forme d'avant : « Morsure · Revenu … »)
   // (première écriture : « Morsure · Elle tient ici : ajoute une Poussée », que le lexique refuse, une phrase au milieu d'une ligne)
   for (const S of [0, CELLULE_PRISE - 0.01]) {
     const t = texteFantome(apercu(S), MORDRE); assert.equal(net(t), `${TIENT}\n${net(chiffres)}`, `${S} S`); conforme(t);
@@ -152,20 +152,24 @@ test('168 (d) : « Azur a faim » se lit en tête de « Pourquoi » dans sa feui
 
 // ---------------------------------------------------------------- 169 (b)
 
-test('169 (b) : la fiche du cœur dit le prix et la durée du moment : « gratuit, environ 2 min 40 », « gratuit, 27 s », « 6 S, 3 s »', () => {
-  const dit = (pas, y, prix, taille = TAILLES[0], restants = -1) => {
-    const j3 = { apercuActe: [COMMANDES.deplacerCoeur, 60 * 104 + 60, pas, restants, 1, y, 1000 * prix * pas, 0] };
+// (refondu à la tâche S1-2f, décision 186 a : la durée est celle de l'ordre à l'arrivée, mesurée dans la jumelle, et non plus « pas × rythme du
+// premier pas » ; la fiche dit ce que tu as ; les pas restants d'un pouls ne s'y écrivent plus. Formes d'avant : dit(pas, rythme, prix d'un pas),
+// « 27 pas · gratuit, environ 2 min 40 », « 27 pas · gratuit, 27 s », « 3 pas · 6 S, 3 s », « 59 pas · gratuit, environ 5 min 50 », « … · 26 pas restants »)
+test('169 (b), 186 (a) : la fiche du cœur dit le prix et la durée du moment : « gratuit · environ 2 min 40 », « gratuit · 27 s », « 6 S, tu en as 12 · 3 s »', () => {
+  const dit = (pas, duree, prix, taille = TAILLES[0], restants = -1) => {
+    const j3 = { apercuActe: [COMMANDES.deplacerCoeur, 60 * 104 + 60, pas, restants, 1, duree, 1000 * prix, 0] };
     return net(modele(taille, { feuille: { genre: 'coeur', rang: 0, cible: 'choisie' }, fantome: { type: 'deplacerCoeur', coeur: 0, x: 60, y: 60 } }, { notions: ['deplacerCoeur'], plus: { j3, j2: { pause: [1, 2, 1000, COMMANDES.deplacerCoeur] } } }).feuille.pourquoi.at(-1));
   };
+  const T = /tu en as (\d+)/.exec(dit(3, 30, 6))?.[1];
   for (const taille of TAILLES) {
-    assert.equal(dit(27, 60, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit, environ 2 min 40');
-    assert.equal(dit(27, 10, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit, 27 s');
-    assert.equal(dit(3, 10, 2, taille), 'Déplacement du cœur 1 : 3 pas · 6 S, 3 s');
+    assert.equal(dit(27, 1620, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit · environ 2 min 40');
+    assert.equal(dit(27, 270, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit · 27 s');
+    assert.equal(dit(3, 30, 6, taille), `Déplacement du cœur 1 : 3 pas · 6 S, tu en as ${T} · 3 s`);
   }
-  assert.equal(dit(30, 60, 0), 'Déplacement du cœur 1 : 30 pas · gratuit, environ 3 min'); assert.equal(dit(11, 60, 0), 'Déplacement du cœur 1 : 11 pas · gratuit, environ 1 min 10');
-  assert.equal(dit(59, 60, 0), 'Déplacement du cœur 1 : 59 pas · gratuit, environ 5 min 50'); assert.equal(dit(9, 60, 0), 'Déplacement du cœur 1 : 9 pas · gratuit, 54 s');
-  assert.equal(dit(27, 60, 0, TAILLES[1], 26), 'Déplacement du cœur 1 : 27 pas · gratuit, environ 2 min 40 · 26 pas restants', 'les pas restants d\'un pouls, comme avant (J3-88)');
-  assert.equal(dit(12, 10, 2), 'Déplacement du cœur 1 : 12 pas · 24 S, 12 s'); for (const t of [dit(27, 60, 0), dit(3, 10, 2)]) conforme(t);
+  assert.equal(dit(30, 1790, 0), 'Déplacement du cœur 1 : 30 pas · gratuit · environ 3 min'); assert.equal(dit(11, 660, 0), 'Déplacement du cœur 1 : 11 pas · gratuit · environ 1 min 10');
+  assert.equal(dit(59, 1800, 0), 'Déplacement du cœur 1 : 59 pas · gratuit tant qu\'il a faim · plus de 3 min'); assert.equal(dit(9, 540, 0), 'Déplacement du cœur 1 : 9 pas · gratuit · 54 s');
+  assert.equal(dit(27, 1620, 0, TAILLES[1], 26), 'Déplacement du cœur 1 : 27 pas · gratuit · environ 2 min 40', 'les pas restants d\'un pouls (J3-88) sont dits par la durée');
+  assert.equal(dit(12, 120, 24), `Déplacement du cœur 1 : 12 pas · 24 S, tu en as ${T} · 12 s`); for (const t of [dit(27, 1620, 0), dit(3, 30, 6)]) conforme(t);
 });
 
 test('169 (b) : le sort annoncé sur ton cœur dit « ou éloigne-le » là où il peut partir, et rien de plus ailleurs', () => {

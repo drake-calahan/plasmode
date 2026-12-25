@@ -230,7 +230,7 @@ test('161 h, 168 e : à l\'écran, la bulle porte sa phrase sans titre et son bo
 });
 
 // (vraie page, Le détour en 390 × 844 : la proposition comptait, faisait taire le carnet six secondes, et ne se voyait nulle part)
-test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et des boutons, et la case bat ; une bulle de première rencontre n\'y est toujours pas', () => {
+test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et des boutons, et la case bat ; une bulle de première rencontre aussi', () => {
   const notions = TOUT, barre = casesBarre(notions), coupe = (a, b) => a.x < b.x + b.l - 0.5 && b.x < a.x + a.l - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
   for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['tenir', scene.tenir(), {}, 'tenir'], ['coeur', scene.coeur(), {}, 'coeur'], ['route', scene.route(), {}, 'route'], ['dabord', scene.dabord(), {}, 'dabord'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
     const faits = [], document = creerDocument(), controle = { bouton: (...a) => { faits.push(a); return true; }, etat: () => b.etat() }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
@@ -247,10 +247,11 @@ test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et d
     assert.deepEqual([m.bulle.trait.y0, Math.round(m.bulle.trait.x1)], [m.bulle.y, Math.round(versEcran(camera, p.x + 0.5, p.y + 0.5).x)], `${L}, ${nom} : son trait, de son haut à la chose`);
     if (ordreDit) assert.equal(role(document.body, `ordre-${ordreDit}`).getAttribute('data-propose'), '1', `${L}, ${nom} : la case bat`);
     else { const a = role(document.body, 'bulle-action'); assert.ok(visible(a)); a.declencher('click'); assert.deepEqual(faits.at(-1), ['mordre']); }
-    assert.equal(dessiner({ id: 'repu', titre: 'Cœur repu', texte: 'Ton cœur est repu.', partante: false, ancre: { genre: 'monde', x: 52, y: 52, place: null } }).bulle, null, `${L} : première rencontre, comme avant`);
+    // (refondu, décision 186 f ; forme d'avant : « .bulle, null, première rencontre, comme avant ») elle s'y montre : le détail à tests/petites-186.test.mjs
+    assert.notEqual(dessiner({ id: 'repu', titre: 'Cœur repu', texte: 'Ton cœur est repu.', partante: false, ancre: { genre: 'monde', x: 52, y: 52, place: null } }).bulle, null, `${L} : première rencontre`);
   }
-  // et elle n'y attend pas derrière une bulle de première rencontre que personne ne voit
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /contexte\.rencontre = d\?\.u1 === true && rencontres\.montree\(\)/);
+  // (refondu, décision 186 f ; forme d'avant : « d?.u1 === true && rencontres.montree() », au portrait elle n'attendait pas derrière une bulle que personne ne voyait)
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /contexte\.rencontre = rencontres !== null && rencontres\.montree\(\)/);
 });
 
 // (barre pleine, Premier contact : de 823 × 707 à 369 × 905, la bulle gardait sa place d'avant, à 480 px d'un écran qui en a 369)

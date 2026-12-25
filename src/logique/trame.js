@@ -44,9 +44,9 @@ import {
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
-  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './trame-format.js';
-import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
+import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
@@ -55,7 +55,9 @@ import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
-import { coeurIrait, plafondCoeur } from './coeur.js';
+import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
+import { plaiesVisees, porteeLame } from './coupe.js';
+import { notionOuverte } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
@@ -558,6 +560,8 @@ function ecrireJ3(v, monde, org) {
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
   ecrireEcheances(monde, org, v.echeances);
+  // 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche, et où la Lame du joueur porte
+  ecrireChemins(monde, org, v.chemins); ecrirePorteeLame(monde, org, v.porteeLame);
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
   // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
@@ -687,7 +691,7 @@ function ecrireVivres(monde, az, org, v) {
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
   for (let h = 0; h < cs.length; h++) {
-    if (cs[h].cellule < 0) continue;
+    if (!coeurCompte(cs, h)) continue;
     let p = 0;
     for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.coeur === h && l.attaquant === 1 && l.compte > p) p = l.compte; }
     vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR);
@@ -699,6 +703,29 @@ function ecrireVivres(monde, az, org, v) {
   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
   vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
+}
+
+// Champ 52 (décision 172 c, point 6 ; trame-format.js, CM_*) : le chemin de chaque cœur du joueur qui marche, dans l'ordre du champ 11 ; (décision
+// 186 b) celui d'un déplacement ordonné, marqué CM_ORDONNE.
+const PAS_DU_COEUR = new Uint8Array((CM_LARGEUR - CM_PREMIER) * PAS_PAR_ENTIER);
+function ecrireChemins(monde, org, t) {
+  t.fill(0);
+  const cs = org !== null ? org.etat.coeurs : null, nb = cs === null ? 0 : cs.length < CM_LIGNES ? cs.length : CM_LIGNES;
+  for (let h = 0; h < nb; h++) {
+    const b = h * CM_LARGEUR, n = cheminDuCoeur(monde, org, cs[h], PAS_DU_COEUR);
+    t[b + CM_PAS] = n;
+    // (J2-43 b) la même boucle, qu'il marche ou non : le premier cœur affamé ne prend pas la fonction optimisée au dépourvu
+    for (let k = 0; k < PAS_DU_COEUR.length; k++) { const d = PAS_DU_COEUR[k]; t[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= (k < n ? d : 0) << (3 * (k % PAS_PAR_ENTIER)); }
+    t[b + CM_PREMIER] |= n > 0 && cs[h].deplacement.actif === 1 ? CM_ORDONNE : 0;
+  }
+}
+
+// Champ 53 (décision 172 c, point 2 ; PL_*) : où la Lame du joueur porte chez une rivale, écrit par la règle même (coupe.js, porteeLame) ; puis ses pointes qu'une
+// plaie arrête (décision 185 ; coupe.js, plaiesVisees), que la coupe soit ouverte ou non.
+function ecrirePorteeLame(monde, org, t) {
+  if (org === null || monde.etatJ2 === undefined || monde.travail.bDist === undefined || !notionOuverte(monde, 'coupe')) t.fill(0);
+  else porteeLame(monde, org, t);
+  if (org !== null && monde.cicatrice !== undefined) plaiesVisees(monde, org, t);
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

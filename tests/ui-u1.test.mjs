@@ -249,12 +249,14 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861096, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47)'); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50)'); »
   // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49)'); »
-  assert.equal(F.tailleTrame(104, 104), 861752, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51)');
+  // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861752, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51)'); »
+  assert.equal(F.tailleTrame(104, 104), 872712, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53)');
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544); »
   // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031768); »
-  assert.equal(F.tailleTrame(114, 114), 1031792);
+  // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031792); »
+  assert.equal(F.tailleTrame(114, 114), 1044932);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');
@@ -627,7 +629,9 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
 import { trameEveil } from './aides/eveil-trame.mjs';
 import { etiquettesScene, creerLentilles } from '../src/interface/lentilles.js';
 
-test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opacité, hors des étiquettes ; sans cible, rien ; affamé seul, inchangé', () => {
+// refondu à la décision 184 (h), cahier du J3, § 0.66 : un cœur repu qui marche dit pourquoi, lui aussi, « Ton cœur part manger » ; sa flèche reste à 50 %, le mot
+// se lit en plein et entre dans les étiquettes. Forme d'avant : « la flèche sans texte, à 50 % d'opacité, hors des étiquettes »
+test('U1-7 : un cœur repu et affamé — la flèche à 50 % d\'opacité et son mot court, « Ton cœur part manger », sans « a faim » ; sans cible, rien ; affamé seul, inchangé', () => {
   const lecteur = creerLecteur(), vueDe = o => lecteur.lire(trameEveil(o));
   const cam = creerCamera({ largeur: 104, hauteur: 104 });
   redimensionner(cam, 823, 707, disposition(823, 707).marges); poserBoite(cam, { cx: 52, cy: 52, rayon: 50 });
@@ -636,14 +640,16 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   const s = scene(repu, { lentille: 0 }, cam);
   assert.ok(s.fleche, 'la flèche reste');
   assert.equal(s.fleche.trait, true);
-  assert.equal(s.fleche.texte, '', '« Cœur affamé » se tait quand le cœur est repu');
+  assert.equal(s.fleche.texte.replaceAll('\u00a0', ' '), 'Ton cœur part manger', '« Cœur affamé » se tait quand le cœur est repu');
   assert.equal(s.fleche.repu, true, 'la flèche marquée repu (50 % au dessin)');
-  assert.ok(!etiquettesScene(s, []).includes(s.fleche), 'pas d\'étiquette à éviter');
+  assert.ok(etiquettesScene(s, []).includes(s.fleche), 'une étiquette que les puces évitent');
   // sans cible ni flocon : pas de trait, donc rien
   assert.equal(scene(vueDe({ tic: 600, coeurs: [{ ...coeur, cible: undefined, repu: 1 }] }), { lentille: 0 }, cam).fleche, null);
   // affamé seul : la flèche et son texte, comme avant
   const a = scene(affame, { lentille: 0 }, cam).fleche;
-  assert.match(a.texte, /^Ton cœur → flocon/); assert.ok(!a.repu);
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « /^Ton cœur → flocon/ »
+  // (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part vers ce qui te nourrit »), ici et plus bas
+  assert.match(a.texte, /^Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit$/); assert.ok(!a.repu);
   // au dessin : le trait or à 50 % d'opacité, aucun « Cœur affamé » écrit ; affamé seul, à 100 % avec son texte
   const traits = v => {
     const toile = creerDocument().createElement('canvas');
@@ -661,9 +667,12 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   };
   const r = traits(repu), n = traits(affame);
   assert.ok(r.l.length >= 1 && r.l.every(x => x === 0.5), `le trait de la flèche du cœur repu à 0,5 (${r.l})`);
-  assert.ok(!r.ecrits.some(t => /Cœur affamé|Ton cœur →/.test(t)), 'aucun texte de faim écrit');
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « /Cœur affamé|Ton cœur →/ »
+  // (refondu à la décision 184 (h) ; forme d'avant : « /Cœur affamé|Ton cœur/ », aucun texte)
+  assert.ok(!r.ecrits.some(t => /[Aa]ffamé|a faim/.test(t)), 'aucun texte de faim écrit'); assert.ok(r.ecrits.some(t => t.replaceAll('\u00a0', ' ') === 'Ton cœur part manger'), r.ecrits.join(' | '));
   assert.ok(n.l.length >= 1 && n.l.every(x => x === 1), `affamé seul : le trait à 1 (${n.l})`);
-  assert.ok(n.ecrits.some(t => /Ton cœur → flocon/.test(t)), 'affamé seul : sa flèche nommée (décision 157 e ; avant : « Cœur affamé → flocon »)');
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « /Ton cœur → flocon/ »
+  assert.ok(n.ecrits.some(t => /Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit/.test(t.replaceAll('\u00a0', ' '))), 'affamé seul : sa flèche nommée (décision 157 e ; avant : « Cœur affamé → flocon »)');
 });
 
 // (Lot U1b, U1-6, banc) Le banc du Détour (rapport du lot u1b) montre le conseil de l'annonce « Dans 3:00, … » au tic 1 880,

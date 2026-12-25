@@ -147,6 +147,24 @@ export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges
   const t = (k, x) => `${BILAN.termes[k]} ${signe(rnd(x))}`;
   return `${t(0, revenu)} · ${t(1, entretien)}\n${t(2, pertes)} · ${t(3, echanges)}`;
 };
+/**
+ * (Décision 172 c, point 1) Les mêmes termes dans l'aperçu d'un acte : ce que l'acte change, et lui seul ; un terme qui ne bouge pas ne s'écrit pas.
+ * Forme d'avant : les quatre termes du pouls entier, « Revenu + 28 · Entretien − 16 · Pertes − 3 · Échanges ± 0 ».
+ * (Décision 181 c) L'Entretien et les Pertes sont des dépenses : « Entretien + 1 », un gain, se lisait comme une dépense de plus. Elles se disent en mots,
+ * « Entretien : 1 S de moins » ; quand l'une d'elles ouvre la ligne, « effet : » s'efface, pour ne pas mettre deux fois deux points à la suite.
+ */
+export const effetNomme = (...termes) => {
+  const l = termesNommes(termes);
+  return `${l.length > 0 && l[0].depense ? '' : 'effet : '}${l.length > 0 ? l.map(t => t.dit).join(' · ') : 'ton sucre ne change pas'}`;
+};
+// les termes qui bougent, chacun en mots
+const termesNommes = termes => termes.map((x, k) => ({ x: rnd(x), nom: BILAN.termes[k], depense: k === 1 || k === 2 })).filter(t => t.x !== 0)
+  .map(t => ({ depense: t.depense, dit: t.depense ? `${t.nom} : ${entier(Math.abs(t.x))} S de ${t.x > 0 ? 'moins' : 'plus'}` : `${t.nom} ${signe(t.x)}` }));
+/**
+ * (Décision 184 b) Ceux d'une Poussée, après son prix, `s` S pris au Trésor : « Trésor : 15 S de moins · Revenu + 3 ». Forme d'avant, fausse : « effet : ton
+ * sucre ne change pas », quand elle vidait le Trésor.
+ */
+export const effetPoussee = (s, ...termes) => [`Trésor : ${entier(s)} S de moins`, ...termesNommes(termes).map(t => t.dit)].join(' · ');
 /** Le trésor nommé : « Trésor 15 / 15 S ». */
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */
@@ -280,18 +298,20 @@ export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
 export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
-export const etiquetteDepart = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
+// (décision 181 a) « a faim » reste au cœur affamé (aFaim, 163 k) ; un autre part parce qu’il lui arrive peu de sucre (183 d : sa faim lit le sucre de sa cellule, pas le flocon). `court` : à l'étroit
+export const etiquetteDepart = (pouls, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${entier(pouls)} pouls`;
+export const departCourt = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
 /**
  * (Décision 163 k) Un cœur a faim quand son Trésor est vide et que son corps ne gagne rien, aux nombres que l'écran montre ; « Cœur affamé » ne
  * se dit que de lui. Avant : d'un corps qui ne gagne rien, à la feuille, et de tout cœur en route sans cible à montrer, à l'étiquette.
  * (0,5 : l'arrondi de rnd, sans l'appeler : à chaque image, son nombre rendu coûtait 16 octets, essai ecran-allocations.)
  */
 export const aFaim = (tresor, surplus) => !(tresor >= 0.5) && !(surplus >= 0.5);
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire) ; aucun bouton. */
-export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null } = {}) {
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0 } = {}) {
   const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && aFaim(t, surplus) ? ETIQUETTES.coeurAffame : null;
   return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
-    pourquoi: marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
+    pourquoi: ordre > 0 ? [`${etiquetteOrdre(ordre)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {
@@ -390,10 +410,16 @@ export function phraseCauseU1(cause) {
   return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
 }
 
-/** La flèche du cœur en marche (§ 1, 4 ; décision 157 e) : « Ton cœur → flocon » vers un flocon révélé, « → ce qui te nourrit » ailleurs ; sans
- * flèche, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon COEUR_CHERCHE (décision 163 k). */
+/** L'étiquette du cœur qui a faim (§ 1, 4). En route (`vers`, le long de sa flèche), elle dit pourquoi il part (décision 172 c, point 6 ; formes
+ * d'avant : « Ton cœur → flocon » et « → ce qui te nourrit », décision 157 e). Sans chemin, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon
+ * COEUR_CHERCHE (décision 163 k). (Décision 181 a) En route de même : « a faim » du seul cœur affamé ; forme d'avant : de tout cœur en route. */
 export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
-export const etiquetteFaim = (vers, affame = true) => (vers ? `Ton cœur → ${vers === 'flocon' ? 'flocon' : 'ce qui te nourrit'}` : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+export const etiquetteFaim = (vers, affame = true) => (vers ? (affame ? 'Ton cœur a faim : il part vers ce qui te nourrit' : 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit') : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+/** (Décision 172 c, point 6) La même, quand elle prendrait plus des deux tiers de la largeur de l'écran (au portrait d'un téléphone). */
+export const COEUR_FAIM_COURT = 'Ton cœur a faim : il part manger', COEUR_PART_COURT = 'Ton cœur part manger';
+/** (Décision 186 b) Un déplacement ordonné, `pas` pas devant lui (80 au plus au champ 52) : l'étiquette de sa flèche, et le mot court à l'étroit. */
+const pasDits = pas => `${entier(pas)} pas${pas >= 80 ? ' ou plus' : ''}`;
+export const etiquetteOrdre = pas => `Ton cœur va où tu l’envoies : ${pasDits(pas)}`, ordreCourt = pas => `Ton cœur y va : ${pasDits(pas)}`;
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 

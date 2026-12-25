@@ -15,7 +15,7 @@
 // mercisCicatrices, tableauBord, pioche, apercusCartes, pause, additionFantome, structuresAutres, marques, profilFin,
 // contactIndices, contactForces, epinglesJetons, puis ceux des champs 36 à 38 de l'acte II (cahier du jalon 3, partie 1
 // § 5.4 ; J3-19) : cellulesP, tissus, retenue, et des champs 39 à 45 (lot I2) : relations, phage, sitesOrgane, ambitions,
-// selHab, objectifActe, apercuActe, puis autodigestion (champ 46), voies (champ 47, lot V1) ordres (champ 50), echeances (champ 48), budget (champ 49) et vivres (champ 51), sprint S1. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…,
+// selHab, objectifActe, apercuActe, puis autodigestion (champ 46), voies (champ 47, lot V1) ordres (champ 50), echeances (champ 48), budget (champ 49), vivres (champ 51), chemins (champ 52) et porteeLame (champ 53), sprint S1. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…,
 // CP_, TI_, RE_, SH_, OA_, AA_, EVENEMENTS…).
 export * from '../logique/trame-format.js';
 import { disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, EN_LARGEUR } from '../logique/trame-format.js';
@@ -67,6 +67,8 @@ function creerPlace(tampon, entete) {
     echeances: tableau(tampon, P.echeances), budget: tableau(tampon, P.budget),
     // champ 51 (décision 162 e) : où en est le cœur de la rivale visée (VI_* ; −1 hors de l'objectif rivale)
     vivres: tableau(tampon, P.vivres),
+    // champs 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche (CM_*), et où la Lame du joueur porte (PL_*, un octet par cellule)
+    chemins: tableau(tampon, P.chemins), porteeLame: tableau(tampon, P.porteeLame),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerSuiviCompte, suivreCompte } from './ce-qui-a-compte.js';
@@ -531,6 +531,17 @@ export function celluleSouche(vue, souche) {
   const i = milieuDe(vue, org, true);
   return i >= 0 ? i : milieuDe(vue, org, false);
 }
+/** (Décision 172 c, point 5) La cellule i, montrée, est-elle un reste d'une rivale : grise, coupée de tout cœur (champ 2, SAT_LAMBEAU, décision 163 i) ? */
+export const estReste = (vue, i) => vue.proprio[i] > JOUEUR && vue.proprio[i] !== PROPRIO_MUR && vue.cellules !== undefined && vue.cellules[CE_LARGEUR * i + CE_SAT] === SAT_LAMBEAU;
+/** (Décision 184 f) Le reste dont la cellule i, grise, fait partie use-t-il ce qui le touche : une cellule du joueur voisine de l'une des siennes perd (champ 21) ? */
+export function resteUse(vue, i) {
+  const { W, proprio, contact } = vue, file = [i], vus = new Set(file);
+  for (const c of file) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const j = c + dy * W + dx;
+    if (proprio[j] === JOUEUR) { if (contact !== undefined && contact[j] > 0 && contact[j] !== CONTACT_SANS_PERTE) return true; } else if (proprio[j] === proprio[i] && !vus.has(j) && estReste(vue, j)) { vus.add(j); file.push(j); }
+  }
+  return false;
+}
 // la cellule montrée de `org` la plus proche du centre de ses cellules montrées (`vives` : sans les lambeaux éteints), ou −1
 function milieuDe(vue, org, vives) {
   const Q = vue.proprio, C = vives ? vue.cellules : undefined, W = vue.W, N = vue.N;
@@ -584,7 +595,7 @@ export function choixAzur(vue) {
  * (Décision 163 h) `vivres` : le plus haut de ses vivres et le flocon de plus, pour le panneau (vivres-azur.js).
  * (Décision 163 j) `compte` : la plus forte baisse de ses vivres que le joueur a causée, et les flocons tenus qu'elle visait (ce-qui-a-compte.js).
  */
-export function creerSuiviAzur() { return { org: -1, choix: null, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte() }; }
+export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte() }; }
 
 // (159 b) le compte de pas du champ 47 dans le suivi ; −1 hors de l'objectif rivale : rien
 function suivreVoies(V, s) {
@@ -635,6 +646,8 @@ export function suivreAzur(vue, s) {
   // (lot S1-1b, décision 153 b) sa dernière cellule tombée, le lieu est gagné avant l'événement organismeMort (il suit à la
   // seconde, bilan.js) : la voie est lue au champ 47, le reste à 0 (−1 hors de l'objectif rivale)
   if ((mort || (vue.voies && vue.voies[VO_RESTE] === 0)) && s.choix === null) s.choix = 'aucune';
+  // (décision 176) son dernier cœur mort, le lieu est gagné : le champ 51 en montrait un, il n'en montre plus
+  if (vue.vivres) { if (vue.vivres[VI_COEUR] >= 0) s.coeur = true; else if (s.coeur && s.choix === null) s.choix = 'coeurMort'; }
   return s.choix;
 }
 
@@ -647,7 +660,7 @@ export function suivreAzur(vue, s) {
  */
 export function repereAzur(vue, s, depart) {
   if (!depart) return null;
-  if (s && (s.choix === 'devoree' || s.choix === 'aucune')) return null;
+  if (s && (s.choix === 'devoree' || s.choix === 'aucune' || s.choix === 'coeurMort')) return null;
   if (s && s.org >= 0 && etatAzur(vue) < 0) return null;
   return depart;
 }
@@ -1141,18 +1154,26 @@ const POULS_FAIM = 60;
  * 102 fois sur 119 à l'Éveil, le Trésor montant).
  */
 export const FAIM_MUETTE = -2;
+/** (Décision 186 b) Les pas qui restent au cœur du rang `r` que le joueur envoie quelque part (champ 52 : 80 au plus) ; 0 sans ordre en cours. */
+export function ordreDuCoeur(vue, r) {
+  const C = vue.chemins, b = r * CM_LARGEUR;
+  return C !== undefined && (C[b + CM_PREMIER] & CM_ORDONNE) !== 0 ? C[b + CM_PAS] : 0;
+}
 /**
  * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
  * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à
- * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne.
+ * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne. (Décision 181 b) La première faim ne
+ * date rien : une fois sur deux, elle retombe au pouls suivant, et le départ annoncé n'avait pas lieu ; il se dit dès la deuxième de suite. (Décision
+ * 186 b) null aussi pendant un ordre : il va où le joueur l'envoie (ordreDuCoeur), et la règle ne le fait plus partir de lui-même.
  */
 export function marcheDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
-  if (T === undefined || !(C[c + CO_FAIM] > 0) || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0) return null;   // (157 m : le second cœur ne parle pas à la place du premier)
+  if (T === undefined || !(C[c + CO_FAIM] > 0) || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0 || ordreDuCoeur(vue, r) > 0) return null;   // (157 m : le second cœur ne parle pas à la place du premier)
   for (let l = 0; l < EC_LIGNES; l++) {
     const b = l * EC_LARGEUR;
     if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim || T[b + EC_X] !== C[c + CO_X] || T[b + EC_Y] !== C[c + CO_Y]) continue;
     if (T[b + EC_EFFET] < 0) return T[b + EC_ETAT] >= 3 ? (Math.round(vue.bilan[BI_SURPLUS]) > 0 ? FAIM_MUETTE : -1) : null;
+    if (C[c + CO_FAIM] < 2) return null;
     return T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0 : Math.max(1, Math.ceil((T[b + EC_EFFET] - vue.tic) / POULS_FAIM));
   }
   return null;

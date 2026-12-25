@@ -83,6 +83,10 @@ test('fantôme complet : il rend au tic près ce que la partie rend après la co
   for (const [t, graine] of [[1200, 1], [1500, 2]]) {
     const P = duel(t, graine), m = mondeDe(P), c = coupeTravers(P);
     const avant = Uint8Array.from(m.proprio), t0 = termesS(m);
+    // (refondu, décision 172 c, point 1 : l'aperçu ne compte plus que ce que l'acte change. Forme d'avant : `vus` égal à toutes les cellules
+    // du joueur que la partie a perdues ; elles sont maintenant ses morts, plus celles qui meurent aussi sans la commande)
+    const S = lancerFantome(P, null, { mode: 'complet' }); finir(S);
+    const sans = Uint8Array.from(S.jumelle.monde.proprio); annulerFantome(S);
     const F = lancerFantome(P, c, { mode: 'complet' });
     const r0 = avancerFantome(F, 0);
     assert.equal(r0.fini, false, 'un fantôme de 60 tics ne finit pas en un appel de budget nul');
@@ -98,8 +102,9 @@ test('fantôme complet : il rend au tic près ce que la partie rend après la co
     const morts = [];
     for (let i = 0; i < m.N; i++) if (avant[i] === 1 && m.proprio[i] !== 1) morts.push(i);
     assert.ok(morts.length > 0, 'la coupe ôte des cellules');
-    const vus = R.morts.filter(i => avant[i] === 1);
-    assert.deepEqual(vus, morts, 'les morts du joueur');
+    const vus = R.morts.filter(i => avant[i] === 1), autres = morts.filter(i => sans[i] !== 1);
+    assert.ok(vus.length > 0, 'l\'aperçu les montre');
+    assert.deepEqual([...vus, ...autres].sort((a, b) => a - b), morts, 'les morts du joueur');
   }
 });
 
@@ -333,7 +338,9 @@ test('fantôme, écriture : progression puis addition, morts et chutes du pouls 
   ecrireFantome(P, F);
   let r = lireFantome(P);
   assert.equal(r.pause[1], 3, 'statut 3, complet en calcul');
-  assert.equal(r.pause[2], Math.floor(1000 * F.joues / F.tics), 'progression en millièmes');
+  // (refondu, décision 172 c, point 1 : l'aperçu joue aussi le pouls sans l'acte, et la progression compte les deux. Forme d'avant :
+  // Math.floor(1000 * F.joues / F.tics) ; et l'addition du champ 31 était celle du pouls entier, `res.addition`)
+  assert.equal(r.pause[2], Math.floor(1000 * (F.temoin + F.joues) / (2 * F.tics)), 'progression en millièmes');
   assert.ok(r.pause[2] > 0 && r.pause[2] < 1000, 'en cours');
   finir(F);
   ecrireFantome(P, F);
@@ -341,8 +348,8 @@ test('fantôme, écriture : progression puis addition, morts et chutes du pouls 
   const res = resultatFantome(F);
   assert.equal(r.pause[1], 2, 'statut 2, prêt');
   assert.equal(r.pause[2], 1000, 'progression 1 000');
-  const A = res.addition;
-  assert.deepEqual(r.addition.slice(0, 5), [A.revenu, A.entretien, A.pertes, A.echanges, A.surplus].map(Math.fround), 'addition du pouls');
+  const A = res.change;
+  assert.deepEqual(r.addition.slice(0, 5), [A.revenu, A.entretien, A.pertes, A.echanges, A.surplus].map(Math.fround), 'ce que l\'acte change à l\'addition du pouls');
   assert.equal(r.addition[5], res.morts.length, 'cellules qui meurent');
   assert.equal(r.addition[6], res.chutes.length, 'cellules qui tombent');
   assert.equal(r.addition[7], res.humeur, 'effet sur l\'Humeur');

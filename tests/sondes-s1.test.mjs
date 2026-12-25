@@ -149,8 +149,9 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   assert.deepEqual([p.joueur, p.graine, p.merci, p.soumises], ['inerte', 1, false, {}], JSON.stringify(p));
   assert.equal(p.issue.etat, 'perdu');
   assert.deepEqual([s.joueur, s.parties, s.mercis, s.gagnees], ['inerte', 1, 0, 0]);
-  // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; il le fait à la graine 2. Forme d'avant : « '1-1' »)
-  const e = lancer('merci-contact-v1.mjs', '--graines', '2-2', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; puis à la décision 177, ni à la 2 ; il le fait à la
+  // graine 10. Formes d'avant : « '1-1' », « '2-2' »)
+  const e = lancer('merci-contact-v1.mjs', '--graines', '10-10', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
@@ -195,10 +196,11 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 3, 2 400 tics, c
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 9 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // Premier contact, graine 2 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
   // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
-  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux ; graine 9 depuis la décision 161 k, au tic 1 475)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '9-9', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux ; graine 9 depuis la décision 161 k, au tic 1 475 ;
+  // graine 2 depuis la conduite d'Azur de 171, réunie ici, au tic 1 238)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '2-2', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
@@ -362,6 +364,53 @@ test('fumée : tools/sondes/mutations-162.mjs (Azur dangereuse, plusieurs façon
   assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('S', 2), ...rangs('T', 4), ...rangs('E', 14), ...rangs('J', 11)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-162.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mutations-171.mjs (Azur voit venir, décision 171) porte la hâte (A), l\'Appel gardé (C), l\'approche du Scripté (D), les cœurs (E, F) d\'abord chez elle (G) et pas d\'Appel sans effet (H), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-171.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 17), ...rangs('C', 5), ...rangs('D', 8), ...rangs('E', 8), ...rangs('F', 6), ...rangs('G', 11), ...rangs('H', 2)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-171.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mutations-s2e.mjs (tâche S1-2e, « les causes », décision 172 c) porte les six points — la prévision (P), la Lame (L), à qui ce qui s\'use (U), le gain (G), les restes (R), la flèche du cœur (C) — ce que les captures ont montré (V), les mots de la décision 181 (D) et la décision 184 (E), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2e.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('P', 12), ...rangs('L', 16), ...rangs('U', 10), ...rangs('G', 12), ...rangs('R', 11), ...rangs('C', 9), ...rangs('V', 7), ...rangs('D', 10), ...rangs('E', 23), ...rangs('F', 33), ...rangs('H', 6)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('fumée : tools/sondes/mot-coeur-183.mjs (décision 183 d) — graine 22, de 0:59 à 1:23, « Plus rien à manger ici » serait faux cinq pouls sur cinq (le flocon de départ, sous le cœur, garde 125 à 170 unités) ; « Peu de sucre arrive ici » y est vrai', async () => {
+  const { compterMot, PARTIES } = await import('../tools/sondes/mot-coeur-183.mjs');
+  assert.deepEqual(PARTIES, [['d', 13], ['d', 14], ['e', 21], ['e', 22]]);
+  const s = compterMot('e', 22, { fin: 860 }), c = s.cas.filter(([t]) => t >= 590);
+  assert.deepEqual([s.peu, c.map(([t]) => t)], [s.dits, [599, 659, 719, 779, 839]]); assert.ok(c.every(([, q]) => q >= 120 && q <= 175), JSON.stringify(s.cas));
+});
+
+test('fumée : tools/sondes/arret-183.mjs (décision 183) juge un Appel arrêté, par la règle et à vol d\'oiseau, et ce que l\'écran en dit au même tic', async () => {
+  const { CAUSES, jugerPartie, journalDePlan } = await import('../tools/sondes/arret-183.mjs');
+  assert.deepEqual(CAUSES, ['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre']);
+  // graine 13 du quatrième joueur neuf, de 0:00 à 4:20 : son Appel de 3:12, arrêté par une plaie
+  // (refondu, décision 186 i : Azur y rend ses ordres du jour ; forme d'avant : `jugerPartie(13, neuf, 2600)`, Azur décidant encore)
+  const d = JSON.parse(readFileSync(`${racine}tests/donnees/neuf-d-contact-13.json`, 'utf8')), neuf = d.ordres.map(([tic, commande]) => ({ tic, commande })), R = jugerPartie(13, neuf, 2600, d.azur);
+  const plaies = R.tranches.filter(x => x.n === 15 && x.juge === 'plaie');
+  assert.ok(plaies.length >= 2 && plaies.every(x => x.ecran === 'plaie' && x.t > 2200 && x.t < 2600), JSON.stringify(R.tranches));
+  assert.equal(R.courts.length, 0); assert.ok(R.montres >= 5 && R.neufs.plaie[0] >= 1 && R.neufs.plaie[1] === 0, JSON.stringify(R.neufs));
+  assert.equal(typeof journalDePlan, 'function');
+});
+
+test('fumée : tools/sondes/etat-identique.mjs (décision 185) — deux mondes du même journal sont pareils à l\'octet, trame écrite ; un octet changé se voit', async () => {
+  const { charger, comparerPartie, ecartMondes } = await import('../tools/sondes/etat-identique.mjs'), A = await charger(racine);
+  const r = comparerPartie(A, A, 21, [], 40); assert.deepEqual([r.tics, r.ecart], [40, null]);
+  const [a, b] = [0, 1].map(() => { const P = A.creerPartie(A.lireLieu('contact'), { graine: 21 }); A.avancerPartie(P, 5); return A.mondeDe(P); });
+  assert.equal(ecartMondes(a, b), null); b.cicatrice[700] = 3; assert.equal(ecartMondes(a, b), 'monde.cicatrice'); b.cicatrice[700] = 0;
+  b.etat.gisementsReveles[1] ^= 1; assert.equal(ecartMondes(a, b), 'monde.etat');
 });
 
 test('fumée : tools/sondes/promesses-rivales.mjs (décision 162 a et f) — chaque Morsure, Poussée ou coupe annoncée par une rivale est faite, refusée avec sa raison, tombée ou finie ; le résumé les compte par genre', async () => {

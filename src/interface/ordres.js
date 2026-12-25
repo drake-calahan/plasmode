@@ -36,6 +36,7 @@ import { JAMAIS, epinglePremiere, refusDabord, refusTenir } from './offre.js';
 import { apercuRoute, cheminRouteDans, JALONS_MIN, JALONS_MAX } from './route.js';
 import { apercuRelier, passageLibre, RAYON_BOUT } from './relier.js';
 import { PORTEE_PEAU } from './visee.js';
+import { REFUS_ECRAN } from './textes/ressenti.js';
 import { AIDES, BULLES, bulleJalon, bulleJalonRefuse, bulleRelier, bulleRivale, texteRelierRefuse } from './textes/ordres.js';
 
 const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, dite: false, mot, x, y, disque: 0, chemin: null, ...o });
@@ -114,7 +115,7 @@ function viserDabord({ vue, w, echelle, aimant, candidats, rivale = null, souche
     if (a !== null && a.remplace === numero) return parti(a);   // elle devient Tenir : celle qui vient à sa place passera d'abord
     const non = refusDabord(vue, numero, autres);   // (163 e, 164 h) la case dit ce que dit le bouton gris de la feuille : un seul Appel, rien à départager
     return non === 0 ? reponse(ex, ey, mot(numero === premiere), { commande: { type: 'prioriser', epingle: numero } })
-      : refuse(ex, ey, non === JAMAIS ? BULLES.dabordRien : BULLES.dabordSeul, { commande: COMMANDES.prioriser, raison: non === JAMAIS ? RAISONS.epingleInconnue : non }, { dite: non !== JAMAIS });
+      : refuse(ex, ey, non === JAMAIS ? BULLES.dabordRien : non === REFUS_ECRAN.plein ? BULLES.dabordPlein : BULLES.dabordSeul, { commande: COMMANDES.prioriser, raison: non === JAMAIS ? RAISONS.epingleInconnue : non }, { dite: non !== JAMAIS });
   };
   if (sous !== null) return prioriser(sous.numero, sous.x, sous.y);
   if (rivale !== null) return surRivale('dabord', x, y, souche);

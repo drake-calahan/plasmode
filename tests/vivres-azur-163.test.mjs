@@ -108,6 +108,8 @@ test('163 (h) : la page le montre : la ligne en couleur d\'alerte (data-alerte),
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud = \{[^\n]*\bsuiviAzur\b/);
 });
 
+// (Refondu à la décision 186 (i) : la partie est de nouveau celle de l'écran, où elle l'atteint au tic 1 383, à dix près, la forme de 163. Forme d'avant :
+// la conduite de 177, qui n'a pas joué cette partie, l'y menait au tic 1 240)
 test('163 (h) : au rejeu de la graine 14, l\'arrivée d\'Azur sur le flocon du centre se dit, et la barre retombe', () => {
   let lireM = null, avant = null, dit = -1;
   const s = creerSuiviAzur(), barres = [];

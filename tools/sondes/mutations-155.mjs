@@ -28,7 +28,7 @@ const MUTATIONS = [
   ['D2c', 'la trame date une marche qui n\'aura pas lieu', TR, 'coeurIrait(monde, org, coeurs[h]) ? effet : -1, x,', 'effet, x,', coeur],
   ['D2d', 'la page parle d\'un cœur en place comme d\'un cœur qui marche', VE, ' ? FAIM_MUETTE : -1) : null;', ' ? null : null) : null;', coeur],
   ['D3a', '[Poussée] offerte sans lire le refus', HU, 'COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee)', 'COMMANDES.pousser, 0', offres],
-  ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'if (b < 0 || !attire(vue, b)) return JAMAIS;\n  let n', 'if (b < 0) return JAMAIS;\n  let n', offres],   // (motif refondu, décision 163 e ; forme d'avant : « return b < 0 || !attire(vue, b) ? JAMAIS : 0; »)
+  ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'if (b < 0 || !attire(vue, b)) return JAMAIS;\n  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;\n  let n', 'if (b < 0) return JAMAIS;\n  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;\n  let n', offres],   // (motif refondu, décision 163 e ; forme d'avant : « return b < 0 || !attire(vue, b) ? JAMAIS : 0; »)
   ['D3c', 'la cause d\'un bouton grisé n\'est pas écrite', HU, 'if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];', '', offres],
   ['D3d', '[Trancher] offerte sans veine sous la puce', HU, 'vue.structures[r * ST_LARGEUR + ST_Y]) !== null) decisions', 'vue.structures[r * ST_LARGEUR + ST_Y]) !== undefined) decisions', offres],
   ['D3e', '[Rétracter] au numéro que deux structures portent', OF, 'return n > 1 ? PREFIXES_STRUCTURE[t] + numero : numero;', 'return numero;', offres],
@@ -36,21 +36,21 @@ const MUTATIONS = [
   ['D4b', 'le bandeau d\'Azur sur une épingle', LE, 'for (let k = 0; k < s.epingles.length; k++) { const o = s.epingles[k]; if (azurCoupe', 'for (let k = 0; k < 0; k++) { const o = s.epingles[k]; if (azurCoupe', etiquettes],
   ['D4c', 'le bandeau d\'Azur sur un flocon', LE, 'if (azurCoupe(E, o.x - r, o.y - r, o.x + r, o.y + r)) return true;', '', etiquettes],
   ['D4d', 'le bandeau d\'Azur sur le combat', LE, 'if (azurCoupe(E, x0, y0, p.x + d, p.y + d)) return true;', '', etiquettes],
-  ['D4e', 'les mots du ressenti sur un flocon', RE, 'const couvre = (o, p, lieu, propre) => evites.some(', 'const couvre = (o, p, lieu, propre) => false && evites.some(', etiquettes],
+  ['D4e', 'les mots du ressenti sur un flocon', RE, '  for (let k = 0; k < K.evites.length; k++) { const q = K.evites[k]; if (coupent(o, q) && !(propre', '  for (let k = 0; k < 0; k++) { const q = K.evites[k]; if (coupent(o, q) && !(propre', etiquettes],
   ['D5a', 'une part déliée vaut le corps du joueur', IN, 'return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 ? 0 : 1;', 'return 1;', arrivee],
   ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) ;', arrivee],
   ['D5c', 'un trou comblé reste dit', RE, 'if (o === null) L.splice(k, 1); else', 'if (o !== null)', arrivee],
-  ['D6a', 'la coupe hors du territoire n\'est pas refusée au tracé', OF, '&& !morsurePosee(vue)) return RAISONS.horsTerritoire;', '&& !morsurePosee(vue)) return 0;', lame],
+  ['D6a', 'la coupe hors du territoire n\'est pas refusée au tracé', OF, 'return pasEncorePrise(vue, c) || RAISONS.horsTerritoire;', 'return 0;', lame],   // (motif revu, S1-2e : la portée de la Lame se lit au champ 53)
   ['D6b', 'le trait refusé reste plein', CT, 'return c === null || auCompte(refusCoupe(vue, c), c) === 0; }', 'return true; }', lame],
-  ['D6c', 'un mur ne ferme plus la diagonale', OF, 'if (q === JOUEUR && passe(en(cx + i, cy)) && passe(en(cx, cy + j))) return true; continue;', 'if (q === JOUEUR) return true; continue;', lame],
-  ['D6d', 'un mur se traverse', OF, 'if (q !== PROPRIO_LIBRE) continue;', '', lame],
+  ['D6c', 'un mur ne ferme plus la diagonale', 'src/logique/coupe.js', 'if (mur[ca] || mur[cb] || (pa !== 0 && pa !== cible) || (pb !== 0 && pb !== cible)) continue;', '', [...lame, 'tests/coupe-etrangere.test.mjs']],   // (motif revu, S1-2e : l'écran n'a plus sa copie de la mesure, la règle seule la fait)
+  ['D6d', 'un mur se traverse', 'src/logique/coupe.js', 'if (mur[j] || (pj !== 0 && pj !== cible)) continue;', 'if (pj !== 0 && pj !== cible) continue;', [...lame, 'tests/coupe-etrangere.test.mjs']],   // (motif revu, S1-2e : de même)
   ['D7a', 'dans le cercle d\'Azur, entre ses fils, un Appel', CT, '=> azurToile !== null && !azurToile.repere && Math', '=> false && Math', cercle],   // (D7a à D7c : motifs refondus, décision 163 a, visee.js décide ; forme d'avant : « if (a === null || a.repere || … > a.r) return null; » ; puis 164 a, dansAnneau : « anneau = a !== null && !a.repere && Math »)
   ['D7b', 'le repère d\'une Azur pas encore vue vaut une cellule', CT, '=> azurToile !== null && !azurToile.repere && Math', '=> azurToile !== null && Math', cercle],
   ['D7c', 'un flocon dans le cercle se mord', 'src/interface/visee.js', 'return v === null || v.flocon >= 0 ? null : v.rivale;', 'return v === null ? null : v.rivale;', cercle],   // (164 a ; avant : « if (dedans && … floconSous(vue, w) >= 0)) return null; »)
   ['D8', 'l\'intervention ne compte pas les coups passés', CA, 'return k >= 1 ? k : null; }', 'return k >= 1 ? 3 : null; }', fin],
   ['D9a', 'le décompte de la fin ne se lit pas', HU, 'if (k === PRELEVEMENTS_DETOUR && reste >= 0) {', 'if (false) {', fin],
   ['D9b', 'le flocon perdu, on lit « Reste relié »', HU, 'p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);', 'p.temps = RESTE_RELIE(sec);', fin],
-  ['H1', 'la ligne « capillaire trop fin » sans remède', TX, 'Pose un Appel dessus : ton corps le recoud.', '', mots],
+  ['H1', 'la ligne « capillaire trop fin » sans remède', TX, '${cause === 1 ? \' Pose un Appel dessus : ton corps le recoud.\' : \'\'}', '', mots],
   ['N1', 'la page emploie un nom jamais déclaré', 'src/jeu/principal.js', 'seuilPoussee: seuilPoussee(lieu),   //', 'seuilPoussee: seuilPoussee(DONNEES),   //', noms],
 ];
 

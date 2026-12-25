@@ -18,7 +18,7 @@
 // Uint16 × 6 × 2 (offertes, obtenues), sort Uint8 (0 aucun, 1 dévorée, 2 épargnée, 3 éteinte : décision 91 a), humeur Int8, devoresAPorter Uint8.
 // Le conteneur PLSM 2 qui le porte est celui du lot C2 (sauvegarde.js, enregistrement.js).
 
-import { creerPartie, etatPartie, porteePartie, mondeDe } from './partie.js';
+import { creerPartie, etatPartie, porteePartie, sortRivale, mondeDe } from './partie.js';
 import { hache } from '../logique/alea.js';
 import { habMoyenne } from '../logique/sel.js';
 import { acquisDuPorte } from '../logique/evolution/acquis.js';
@@ -102,13 +102,6 @@ const geler = p => {
 // - habSel : habMoyenne du joueur à la fin du lieu (Float32, la précision du bloc).
 const SOUCHES_RIVALES = [2, 3, 4], HUMEUR_BORNE = 5;
 const borner = h => (h > HUMEUR_BORNE ? HUMEUR_BORNE : h < -HUMEUR_BORNE ? -HUMEUR_BORNE : h);
-/** Le sort d'une rivale à la fin d'un lieu (la règle du J2 pour Azur, porteePartie, étendue à la fusion). */
-function sortDe(m, o) {
-  if (o.etatJ2.epargnee) return 'epargnee';
-  if (o.etatJ2.fusionnee === true) return 'fusionnee';
-  if (o.n === 0) return o.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte';
-  return null;
-}
 const rivaleNeutre = r => (r ? { sort: r.sort, humeur: r.sort === 'devoree' || r.sort === 'fusionnee' ? 0 : borner(r.humeur) } : null);
 /** Les rivales portées avant ce lieu : celles de l'acte II, ou Azur du J2 (rencontrée dès le rang 3). */
 function rivalesAvant(avant, rang) {
@@ -120,7 +113,7 @@ function porterActeII(p, m, avant, rang) {
   for (const s of SOUCHES_RIVALES) {
     let o = null;
     for (let a = 2; a < m.organismes.length; a++) { const g = m.organismes[a]; if (g && g.etatJ2 && g.etatJ2.rivale && g.etatJ2.souche === s) { o = g; break; } }
-    rivales[s] = rivaleNeutre(o ? { sort: sortDe(m, o), humeur: o.humeur[0] } : anciennes[s]);
+    rivales[s] = rivaleNeutre(o ? { sort: sortRivale(m, o), humeur: o.humeur[0] } : anciennes[s]);
   }
   p.rivales = rivales;
   p.azur = rivales[2] ? { ...rivales[2] } : { sort: null, humeur: 0 };

@@ -32,6 +32,7 @@
 // OR_SANS_PROGRES et OR_RESTE), refait d'`epingles[].service` d'observer ; ses autres colonnes restent à 0.
 // Décision 162 : la pénombre (champ 6, `revele`, de `carte.revele` ; tout est vu dans une sortie d'avant) et le champ 51 (le cœur d'Azur, ce
 // qu'il lui reste à manger, sa faim), refait de `coeurAzur` d'observer ; −1 partout sans lui.
+// Décision 172 (c) : où la Lame porte (champ 53, `porteeLame`, de `carte.porteeLame` ; 0 partout dans une sortie d'avant), que refusCoupe lit.
 // Forme d'avant : ni retenue, ni sitesOrgane, ni intentionsAutres (le Scripté de Carmin ne pouvait pas lire la vue).
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
@@ -74,7 +75,7 @@ export function creerVueObservee() {
       structuresAutres: new Int32Array(SA_LIGNES * SA_LARGEUR), mercisCicatrices: new Int32Array((ME_LIGNES + CI_LIGNES) * MC_LARGEUR),
       annonces: new Int32Array(AN_LIGNES * AN_LARGEUR), pioche: new Int32Array(PI_LARGEUR), tableauBord: new Float64Array(TB_LARGEUR),
       retenue: new Float64Array(RE_LIGNES * RE_LARGEUR), sitesOrgane: new Int32Array(SG_LIGNES * SG_LARGEUR),
-      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR), budget: new Float32Array(BP_LARGEUR), revele: new Uint8Array(N), vivres: new Int32Array(VI_LARGEUR), ordres: new Int32Array(OR_LIGNES * OR_LARGEUR),
+      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR), budget: new Float32Array(BP_LARGEUR), revele: new Uint8Array(N), porteeLame: new Uint8Array(N), vivres: new Int32Array(VI_LARGEUR), ordres: new Int32Array(OR_LIGNES * OR_LARGEUR),
     };
   }
   function lire(o) {
@@ -82,7 +83,7 @@ export function creerVueObservee() {
     if (!c) throw new Error('vue observée : observer() sans carte (j2: true)');
     if (v === null || v.W !== c.W || v.H !== c.H) allouer(c.W, c.H);
     v.tic = o.tic;
-    for (let i = 0; i < v.N; i++) { v.proprio[i] = c.proprio[i]; v.territoire[i] = c.territoire[i]; v.revele[i] = c.revele ? c.revele[i] : 1; }
+    for (let i = 0; i < v.N; i++) { v.proprio[i] = c.proprio[i]; v.territoire[i] = c.territoire[i]; v.revele[i] = c.revele ? c.revele[i] : 1; v.porteeLame[i] = c.porteeLame ? c.porteeLame[i] : 0; }
     // champ 51 : le cœur d'Azur (décision 162 e)
     const V = remplir(v.vivres, -1), h = o.coeurAzur ?? null;
     if (h !== null) { V[VI_X] = h.x; V[VI_Y] = h.y; V[VI_RESTE] = h.reste; V[VI_FLOCONS] = h.flocons; V[VI_FAIM] = h.faim ? 1 : 0; V[VI_COEUR] = h.coeur; }

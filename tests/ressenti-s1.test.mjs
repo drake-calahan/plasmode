@@ -117,7 +117,10 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
   assert.deepEqual([a.x1, a.y1], [60, 40]);
   const d = ([x, y]) => (x - 60) ** 2 + (y - 40) ** 2, pres = Math.min(...CORPS.map(d));
   assert.equal(d([a.x0, a.y0]), pres, 'la cellule du corps la plus proche');
-  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 's\'use dans 0:15'], [230, 70, 's\'use dans 0:07']]) {
+  // (refondu à la décision 172 (c), point 3 : le mot dit ce qui s'use et pourquoi ; forme d'avant : « s'use dans 0:15 » ; puis à la décision 183 (a), cahier du J3,
+  // § 0.65 : la cause remplace « il n'avance plus », la forme d'avant ; ici, rien d'autre n'arrête le bras, il attend du sucre ;
+  // puis à la décision 186 (d), § 0.68 : elle s'éteint ; forme d'avant : « Ton Appel s'use dans 0:15 »)
+  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'éteint dans 0:15 : il attend du sucre'], [230, 70, 'Ton Appel s\'éteint dans 0:07 : il attend du sucre']]) {
     const s = suite({ s1: { ordres: [ordre({ servie: 1, sans, reste }), ordre()] } }).modele.services[0];
     assert.equal(s.use, use, `${sans} tics`); assert.equal(s.etat, 'plein');
   }
@@ -128,7 +131,8 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
 
 test('S1 § 2.4, § 3.4 : une épingle usée s\'efface en une demi-seconde, et le carnet dit laquelle et pourquoi au même tic', () => {
   const r = suite({ tic: 300, s1: { ordres: [ordre(), ordre()] } }, { tic: 301, epingles: [EPINGLES[0]], evenements: [{ type: 'epingleUsee', a1: 5, a2: 1, a3: 40 * L + 40 }] });
-  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton Appel vers le nord-ouest s\'est épuisé : rien n\'y mène.']);
+  // (refondu, décision 186 d et e : forme d'avant : « Ton Appel vers le nord-ouest s'est épuisé : rien n'y mène. » ; aucune cause n'avait été dite, elle reste)
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton Appel vers le haut à gauche s\'est éteint : rien n\'y mène.']);
   const [u] = r.modele.usees;
   assert.deepEqual([u.x, u.y, u.age], [40, 40, 0]);
   r.trame(lire({ tic: 307, epingles: [EPINGLES[0]] }));
@@ -179,7 +183,7 @@ test('S1-03 : des ruptures de même cause à moins de 30 s donnent chacune leur 
 // se lisait sur un corps qui gagne)
 test('S1 § 3.3 point 6 : la cause et le départ en pouls sur le cœur avant sa marche (champ 48), et rien d\'autre', () => {
   const coeurs = [{ x: 52, y: 52, faim: 2 }], r = suite({ coeurs, s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
-  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'Ton cœur part dans 2 pouls']]);
+  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'Ton cœur a faim : il part dans 2 pouls']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
   assert.equal(suite({}).modele.coeurs.length, 0);
   // en marche (sa cible au champ 11), la flèche (lentilles.js) le dit déjà : pas deux étiquettes pour le même fait
   assert.equal(suite({ coeurs: [{ x: 52, y: 52, faim: 3, cible: [68, 52] }], s1: { echeances: [[4, 240, 420, 52, 52, 3]] } }).modele.coeurs.length, 0);
@@ -189,10 +193,11 @@ test('S1-03, § 3.4 : le relais du cœur dit lequel est mort, de quoi, et lequel
   const coeurs = [{ x: 60, y: 52, faim: 2 }, { x: 45, y: 52 }];
   const r = suite({ tic: 300, coeurs, s1: { echeances: [[4, 240, 420, 60, 52, 2]] } },
     { tic: 301, coeurs: [{ x: 45, y: 52 }], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: 1 }] });
-  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton cœur de l\'est est mort de faim ici. Celui de l\'ouest prend le relais.']);
+  // (refondu, décision 186 d et e : les côtés se disent en mots de l'écran, « vers la droite » ; forme d'avant : « Ton cœur de l'est … Celui de l'ouest »)
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton cœur de droite est mort de faim ici. Celui de gauche prend le relais.']);
   assert.deepEqual(r.modele.ruptures.map(c => [c.x, c.y, c.texte]), [[60, 52, 'Ton cœur est mort ici']]);
   const s = suite({ tic: 300, coeurs: [{ x: 60, y: 52 }] }, { tic: 301, coeurs: [{ x: 45, y: 52 }], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: 1 }] });
-  assert.deepEqual(s.annonces().map(a => a.texte), ['Ton cœur de l\'est est mort ici. Celui de l\'ouest prend le relais.']);
+  assert.deepEqual(s.annonces().map(a => a.texte), ['Ton cœur de droite est mort ici. Celui de gauche prend le relais.']);
   for (const lieu of ['detour', 'contact', 'lampe']) assert.ok(!T1.LIGNES_ACTE_I.some(l => l.id === `${lieu}.succession`), 'une seule ligne pour le relais');
 });
 
@@ -216,10 +221,12 @@ const contactAu = cellules => ({ contact: (x, y) => cellules.find(c => c[0] === 
 // (décision 155 e : une seule étiquette par combat, la plus proche de son terme, avec le nombre des autres ; forme d'avant, une
 // étiquette par grappe de même propriétaire : [[66, 52, 'ta cellule tombe dans 1 pouls', true], [67, 52, 'tombe dans 2 pouls', false]])
 // (refondu à la décision 162 g : « usées au contact » sans Morsure posée ; forme d'avant : « 3 cellules mordues, dont 1 à toi, … »)
+// (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi ;
+// forme d'avant : « 3 cellules usées au contact, dont 1 à toi, la première tombe dans 1 pouls »)
 test('S1-02 : « tombe dans N » au-dessus des cellules de contact dont N ≤ 3, à elle et à toi ; une étiquette par grappe', () => {
   const etr = [...AZUR, [67, 52, 2], [67, 53, 2], [67, 54, 2]];
   const r = suite({ etrangers: etr, j2: { ...codeAzur(CORPS.length, etr.length), ...contactAu([[67, 52, 2], [67, 53, 3], [66, 52, 1], [80, 60, 4], [74, 60, 255]]) } });
-  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '3 cellules usées au contact, dont 1 à toi, la première tombe dans 1 pouls', true]]);
+  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '1 cellule à toi et 2 d\'Azur s\'usent, une à toi tombe dans 1 pouls', true]]);
 });
 
 test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, sans pulsion ni chiffre du code', () => {
@@ -300,7 +307,9 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   const v = lire({ j2: { ...codeAzur(CORPS.length, AZUR.length), fantome, pause: [[1, 2, 1000]], additionFantome: [[23, -8, -1, -2, 12, 8, 3, -3]] } });
   const m = f => modeleHud({ vue: v, etat: { fantome: f }, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: ['morsure', 'coupe', 'poussee', 'rendre'] }).fantome;
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton pris tant qu'elle mord », et « jeton bloqué » plus bas)
-  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
+  // (refondu à la décision 172 (c), point 1 : les nombres sont ce que l'acte change, et la ligne le dit ; forme d'avant : « Morsure · Revenu + 23 · … », le pouls entier)
+  // (refondu à la décision 181 (c), cahier du J3, § 0.63 : les dépenses en mots ; forme d'avant : « Entretien − 8 · Pertes − 1 »)
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien : 8 S de plus · Pertes : 1 S de plus · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
   assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 3 pouls$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 1 pouls$/);
@@ -457,9 +466,9 @@ test('S1 § 3.5 : au Dédale, le panneau Objectif d\'U1 dit le but, l\'avancemen
 test('S1 § 3.3 point 6 : un cœur repu ne se dit pas affamé, comme sa flèche (U1-7) ; la cause d\'une mort garde sa faim', () => {
   const r = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }], s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
   assert.deepEqual(r.modele.coeurs, []);
-  const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 1 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 1]] } });
+  const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 2 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 2]] } });   // (refondu à la décision 181 (b) : le départ se dit à la deuxième faim ; forme d'avant : `faim: 1`)
   // (texte refondu, décision 155 h ; forme d'avant : « affamé 1/3 »)
-  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Ton cœur part dans 2 pouls']]);
+  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Ton cœur a faim : il part dans 2 pouls']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
 });
 
 // ---------------------------------------------------------------- S1-03, les trois causes encore tues (11 sur 11) ; S1-06, la carte de fin
