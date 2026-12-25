@@ -22,7 +22,7 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 
 const module = () => import('../src/interface/portee-morsure.js');
-const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici', DELIE = 'Ce bout est délié. Recouds-le d\'abord.';
+const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici', DELIE = 'Ce bout est délié. Recouds-le d\'abord.', PRESQUE = 'Presque : il manque une cellule pour la mordre';
 // une carte de 24 × 14, le bord en pierre, les lignes données en haut
 const BORD = '#'.repeat(24), carte = lignes => [BORD, ...Array.from({ length: 12 }, (_, k) => `#${(lignes[k] ?? '').padEnd(22, '.')}#`), BORD];
 const vueCarte = (lignes, coeur, { tic = 600, libres = 2, epingles = [] } = {}) => {
@@ -80,7 +80,8 @@ test('164 b : au contact, elle mord ; à une cellule libre de là, elle est trop
 
 test('164 b : l\'aperçu le dit avant de confirmer, [Appel jusqu\'ici] d\'abord, [Mordre quand même] ensuite ; au contact, rien ne change', () => {
   const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] }).fantome;
-  const loin = vueCarte(['', '1111.2222'], [1, 2]), f = lire(loin, mordre(6, 2));
+  // (refondu, décision 170 h : une seule cellule libre entre eux, leurs peaux se touchent à l'image, c'est « Presque » ; avant, cette carte disait LOIN)
+  const loin = vueCarte(['', '1111..2222'], [1, 2]), f = lire(loin, mordre(7, 2));
   assert.equal(f.texte, LOIN);
   assert.equal(f.appelJusquici, 'Appel jusqu\'ici');
   assert.equal(f.confirmer, 'Mordre quand même');
@@ -132,13 +133,13 @@ test('164 b : sans Appel libre, la question « Remplacer quelle épingle ? » le
   const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }];
   const v = vueCarte(['', '1111.2222'], [1, 2], { libres: 0, epingles }), la = vueCarte(['', '11112222'], [1, 2], { libres: 0, epingles });
   const q = (w, x) => { const m = questionDe(w, mordre(x, 2), undefined); return m.annonce; };
-  assert.match(q(v, 6), new RegExp(`^${LOIN}`));
+  assert.match(q(v, 6), new RegExp(`^${PRESQUE}`));   // (refondu, décision 170 h : une cellule libre entre eux ; LOIN avant)
   assert.equal(q(la, 5), questionDe(la, { type: 'gisement', x: 5, y: 5 }, undefined).annonce, 'au contact, la question d\'avant');
   // la question gardée d'une image à l'autre (hud.js, questionGardee) le dit aussi
   for (const [w, x, dit] of [[v, 6, true], [la, 5, false]]) {
     const d = doigt(w, { camera: { cx: 6, cy: 4, rayon: 6 } }), r = d.toucher([5, 5]), t = {};
     const m = modeleHud({ vue: w, etat: { ...r.ctl.etat(), question: mordre(x, 2) }, camera: d.camera, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] }, t);
-    assert.equal(m.question.annonce.startsWith(LOIN), dit);
+    assert.equal(m.question.annonce.startsWith(PRESQUE), dit);
   }
 });
 
@@ -198,8 +199,9 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
     ['un bout délié à deux cellules d\'elle : rien ne la touche', ['', '1111..11..2222'], [1, 2], [11, 2], LOIN],
     ['une pierre entre le bout délié et elle', ['........#', '1111..11#2222', '........#'], [1, 2], [10, 2], LOIN],
     ['un coin de pierre entre le bout délié et elle (mutation F21)', ['', '1111...1.#', '........#2222'], [1, 2], [10, 3], LOIN],
-    ['ton corps en est aussi près que le bout délié', ['', '1111.2222', '', '......1'], [1, 2], [6, 2], LOIN],
-    ['un bout délié la touche, mais loin du chemin de la Morsure', ['1111.22222222', '............2', '............2', '............2', '............2', '...........12', '...........11'], [1, 1], [6, 1], LOIN],
+    // (refondus, décision 170 h : ton corps y touche Azur à l'image, une cellule libre entre eux ; LOIN avant)
+    ['ton corps en est aussi près que le bout délié', ['', '1111.2222', '', '......1'], [1, 2], [6, 2], PRESQUE],
+    ['un bout délié la touche, mais loin du chemin de la Morsure', ['1111.22222222', '............2', '............2', '............2', '............2', '...........12', '...........11'], [1, 1], [6, 1], PRESQUE],
     ['un bout délié par le coin que la pierre ferme', ['', '1111.11.', '.......1#', '.......#2222'], [1, 2], [9, 4], LOIN],
     ['sans un cœur, tout est délié', ['', '11112222'], null, [5, 2], DELIE],
   ];
@@ -215,4 +217,29 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
   const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }], q = (l, x) => questionDe(vueCarte(l, [1, 2], { libres: 0, epingles }), mordre(x, 2), undefined).annonce;
   assert.equal(q(cas[0][1], 10), 'Ce bout est délié. Recouds-le d\'abord. · jeton libre dans 1 pouls');
   assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith(LOIN));
+});
+
+// Décision 170 (h) (cahier, § 0.52) : une peau dessinée a quatre cellules de large. Quand il ne reste qu'une cellule libre entre ton corps et elle, les deux
+// se touchent à l'image : « ton corps ne la touche pas ici » y contredisait ce qu'on voit, une fois sur deux (1 326 cellules d'Azur sur 3 032, graines 1 à 3).
+test('170 h : ton corps à une cellule d\'elle, l\'aperçu et la question disent « Presque : il manque une cellule pour la mordre » ; plus loin, ou une pierre entre eux, « Trop loin »', async () => {
+  const { tropLoin } = await module(), options = { disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] };
+  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
+  const cas = [
+    ['une cellule libre entre eux', ['', '1111.2222'], [1, 2], [6, 2], PRESQUE],
+    ['un pas de cavalier', ['', '1111', '.....2222'], [1, 2], [6, 3], PRESQUE], ['un pas de cavalier, debout', ['', '1111', '', '....2222'], [1, 2], [5, 4], PRESQUE],
+    ['en diagonale, leurs cellules se touchent', ['', '1111', '....2222'], [1, 2], [5, 3], null],
+    ['à trois colonnes et une ligne', ['', '1111', '......2222'], [1, 2], [7, 3], LOIN], ['à deux diagonales : leurs peaux ne se touchent pas', ['', '1111', '', '.....2222'], [1, 2], [6, 4], LOIN],
+    ['deux cellules libres', ['', '1111..2222'], [1, 2], [7, 2], LOIN],
+    ['une pierre entre eux', ['....#', '1111#2222', '....#'], [1, 2], [6, 2], LOIN],
+    ['une seule pierre ferme le coin', ['', '111.', '...1.', '...#2222'], [1, 2], [5, 4], LOIN],
+    ['le corps la touche à l\'image, mais hors du couloir', ['1111..22222', '.........2', '.........2', '.........2', '.........2', '..111.222', '1111', '1', '1', '1', '1'], [1, 11], [7, 1], LOIN],
+  ];
+  for (const [nom, lignes, coeur, [x, y], dit] of cas) {
+    const v = vueCarte(lignes, coeur), f = lire(v, mordre(x, y));
+    assert.equal(v.proprio[y * v.W + x], 2, nom); assert.equal(tropLoin(v, mordre(x, y)), dit !== null, `${nom} : la règle ne mord pas`);
+    if (dit === null) { assert.equal(f.confirmer, 'Confirmer', nom); continue; }
+    assert.deepEqual(f, { nom: 'Morsure', texte: dit, appelJusquici: 'Appel jusqu\'ici', confirmer: 'Mordre quand même', inactif: false }, nom);
+  }
+  const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }];
+  assert.equal(questionDe(vueCarte(cas[0][1], [1, 2], { libres: 0, epingles }), mordre(6, 2), undefined).annonce, 'Presque : il manque une cellule pour la mordre · jeton libre dans 1 pouls');
 });
