@@ -73,8 +73,10 @@ test('S1 § 3.2 : T dans les 1,5 s après le relâcher — l\'épingle posée de
   b.trame(posee); assert.equal(b.soumis.length, 2, 'une fois');
   // relâché sur son corps, l'Appel est atteint aussitôt et son jeton rendu : l'épingle n'est plus là, T y pose Tenir. (Corrigé
   // avec le code : l'essai disait qu'un relâcher sur son corps ne pose aucun Appel ; cibleAppel n'est nul que sur un mur.)
-  b = banc(); b.glisser([54, 50], MOI); assert.equal(b.soumis.length, 1); b.attendre(1400).trame(); b.touche('KeyT');
-  assert.deepEqual(b.soumis.slice(1), [{ type: 'appeler', x: MOI[0], y: MOI[1], typeAppel: 'etendue', ordre: 'tenir' }]);
+  // (refondu, S1-2c3, décision 161 d : d'un point de ton corps à un autre, le glisser tient déjà le second ; T n'ajoute rien. Forme d'avant :
+  // l'Appel du relâcher, puis T posait Tenir en second)
+  b = banc(); b.glisser([54, 50], MOI); assert.deepEqual(b.soumis, [{ type: 'appeler', x: MOI[0], y: MOI[1], typeAppel: 'etendue', ordre: 'tenir' }]);
+  b.attendre(1400).trame(); b.touche('KeyT'); assert.equal(b.soumis.length, 1);
   for (const cible of [SOL, MOI]) {
     b = banc(); b.glisser([54, 50], cible); const n = b.soumis.length;
     b.attendre(1600).trame(posee); b.touche('KeyT'); assert.equal(b.soumis.length, n, 'après 1,5 s');
@@ -123,7 +125,8 @@ test('S1 § 3.3 : le disque de Z est dessiné autour d\'une épingle Tenir du co
   assert.ok(Math.abs(s.zones[0].r - (RAYON_TENIR + 0.5) * b.camera.echelle) < 1e-9);
   const d = banc(); let g = null, z = null;
   d.glisser([54, 50], MOI, () => { d.touche('KeyT'); g = scene(d.vue, d.ctl.etat(), d.camera); z = { ...g.zones[0] }; });
-  assert.equal(g.ruban.texte, 'Tenir'); assert.ok(Math.abs(z.r - (RAYON_TENIR + 0.5) * d.camera.echelle) < 1e-9);
+  // (refondu, S1-2c3, décision 161 d : le ruban d'un glisser corps à corps porte le mot de la visée. Forme d'avant : 'Tenir')
+  assert.equal(g.ruban.texte, 'Tenir ce bras'); assert.ok(Math.abs(z.r - (RAYON_TENIR + 0.5) * d.camera.echelle) < 1e-9);
   assert.equal(scene(d.vue, d.ctl.etat(), d.camera).zones.length, 0, 'le glisser fini, l\'aperçu part');
 });
 

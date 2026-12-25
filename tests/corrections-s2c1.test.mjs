@@ -166,7 +166,8 @@ const QUESTIONS = {
   Tenir: [b => { b.ordre('tenir'); b.clic(CORPS_NU); }, { x: 60, y: 52, typeAppel: 'etendue', ordre: 'tenir' }, { type: 'remplacer', epingle: 3, x: 60, y: 52, ordre: 'tenir' }, A(CORPS_NU, 'tenir')],
   'D\'abord': [b => { b.ordre('dabord'); b.clic(TACHE); }, { x: 72, y: 30, typeAppel: 'etendue', dabord: true }, { type: 'remplacer', epingle: 3, x: 72, y: 30 }, A(TACHE)],
   Route: [b => { b.ordre('route'); b.clic(JALONS[0]).clic(JALONS[1]); b.ordre('route'); }, { ordre: 'route', jalons: JALONS.slice(0, 2), x: JALONS[0][0], y: JALONS[0][1] }, { type: 'rappeler', epingle: 3 }, route(JALONS.slice(0, 2))],
-  Morsure: [b => b.glisser(DEPART, [78, 70]), { type: 'mordre', cible: 2, x: 78, y: 70 }, { type: 'rappeler', epingle: 3 }, null],
+  // (refondu, S1-2c3, décision 172 b, 1 : la question garde aussi l'Appel que ce glisser pouvait vouloir dire. Forme d'avant : sans `ici`)
+  Morsure: [b => b.glisser(DEPART, [78, 70]), { type: 'mordre', cible: 2, x: 78, y: 70, ici: { x: 78, y: 69, typeAppel: 'etendue' } }, { type: 'rappeler', epingle: 3 }, null],
 };
 const demander = nom => { const b = banc({ monde: PLEIN }); QUESTIONS[nom][0](b); assert.deepEqual([b.etat().question, b.soumis, resume(b)], [QUESTIONS[nom][1], [], 'question'], nom); return b; };
 /** Ce que l'écran ouvre par-dessus la question, et comment on le referme. */
@@ -227,8 +228,9 @@ test('D2, trouvé en corrigeant : un Tenir promis à un Appel qui n\'a pas pris 
   for (let k = 0; k < 3; k++) { b.trame(PLEIN); assert.deepEqual(b.etat().question, QUESTIONS.Appel[1], 'forme d\'avant : la question du Tenir prenait sa place'); }
   b.ctl.bouton('remplacer', 3); b.trame(PLEIN); assert.deepEqual(b.etat().question, { x: FLOCON[0], y: FLOCON[1], typeAppel: 'gisement', ordre: 'tenir' });
   // Azur à merci entre le relâcher et T : l'Appel de la question devient Tenir, un seul ordre
-  const c = banc({ monde: PLEIN }); c.glisser(DEPART, CORPS_NU); c.trame(MERCI); c.touche('KeyT'); assert.equal(resume(c), 'feuille traiter'); c.ctl.bouton('fermer'); c.attendre(20);
-  assert.deepEqual(c.etat().question, QUESTIONS.Tenir[1]); c.ctl.bouton('remplacer', 3); assert.deepEqual(c.soumis, [QUESTIONS.Tenir[2]]);
+  // (refondu, S1-2c3, 161 d : d'un point de ton corps à un autre, le glisser est déjà un Tenir ; l'Appel vise ici un flocon tenu. Forme d'avant : glisser(DEPART, CORPS_NU))
+  const c = banc({ monde: PLEIN }); c.glisser(DEPART, FLOCON); c.trame(MERCI); c.touche('KeyT'); assert.equal(resume(c), 'feuille traiter'); c.ctl.bouton('fermer'); c.attendre(20);
+  assert.deepEqual(c.etat().question, { x: FLOCON[0], y: FLOCON[1], typeAppel: 'gisement', ordre: 'tenir' }); c.ctl.bouton('remplacer', 3); assert.deepEqual(c.soumis, [{ type: 'remplacer', epingle: 3, x: FLOCON[0], y: FLOCON[1], ordre: 'tenir' }]);
 });
 
 test('D2 : à l\'Éveil (table du J1), un glisser perdu rend aussi la question', () => {

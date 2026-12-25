@@ -42,7 +42,7 @@ const scene = {
   tenir: (sursis = true, o = {}) => banc({ monde: { corps: BRAS, etrangers: [], epingles: [], gisements: [flocon(76, 52)], ...tronc(sursis), ...o } }),
   coeur: (o = {}, c = {}) => banc({ monde: { corps: BRAS, etrangers: [], epingles: [], structures: [], gisements: [flocon(76, 52)], coeurs: [{ ...COEUR, faim: 4, ...c }], ...o } }),
   dabord: (a = ordre(12), b = ordre(0), t0 = 100) => banc({ monde: { corps: goutte(52, 52), etrangers: [], structures: [], epingles: [appelEn(60, 40, { t0 }), appelEn(30, 60, { numero: 9, t0 })], s1: s1(a, b) } }),
-  mordre: (y = 56) => banc({ monde: { corps: [...goutte(52, 52), ...segment(55, 52, 72, 52), ...segment(72, 53, 72, y)], etrangers: segment(72, 57, 84, 57).map(([x, v]) => [x, v, 2]), epingles: [], structures: [] } }),
+  mordre: (y = 56, azur = segment(72, 57, 84, 57)) => banc({ monde: { corps: [...goutte(52, 52), ...segment(55, 52, 72, 52), ...segment(72, 53, 72, y)], etrangers: azur.map(([x, v]) => [x, v, 2]), epingles: [], structures: [] } }),
 };
 const DEMANDE = Object.freeze({ cible: 2, x: 72, y: 57 });
 const propose = (b, etat = {}) => { const p = proposer(b.vue, etat, { notions: TOUT }); return p === null ? null : p.id; };
@@ -109,7 +109,8 @@ test('168 e, Mordre : après [Appel jusqu\'ici], le corps touche Azur près de l
   assert.deepEqual([p?.id, p?.ordre, p?.bouton], ['mordre', null, 'mordre']);
   assert.equal(propose(b), null, 'personne ne l\'a demandé');
   assert.equal(propose(scene.mordre(53), { jusquici: DEMANDE }), null, 'le corps n\'y est pas');
-  assert.equal(propose(b, { jusquici: { ...DEMANDE, x: 84 } }), null, 'il la touche, mais loin de l\'endroit demandé');
+  const deux = scene.mordre(56, segment(72, 57, 84, 57).concat(segment(30, 80, 40, 80)));
+  assert.equal(propose(deux, { jusquici: DEMANDE }), 'mordre'); assert.equal(propose(deux, { jusquici: { ...DEMANDE, x: 35, y: 80 } }), null, 'il la touche, mais ailleurs : la Morsure demandée ne mordrait pas');
 });
 
 // ---------------------------------------------------------------- la mémoire d'une partie

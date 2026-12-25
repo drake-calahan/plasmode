@@ -11,7 +11,7 @@ const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding:
 test('fumée : tools/sondes/ordre-164.mjs rejoue la première Morsure ratée du joueur neuf (au contact : elle mord) et une Morsure au contact d\'une partie d\'écran ; un usage faux est refusé', async () => {
   const { rejouerRatee, auContactDe } = await import('../tools/sondes/ordre-164.mjs'), { RATES } = await import('../tools/sondes/viser-163.mjs');
   const { S, ...r } = rejouerRatee(RATES[0], { duree: 60 });
-  assert.deepEqual(r, { nom: 'graine 13, 2:09', cible: [72, 56], attente: 0, loin: false, mord: true, appel: null, arrive: null, mordEnsuite: null }); assert.ok(S > 0);
+  assert.deepEqual(r, { nom: 'graine 13, 2:09', cible: [72, 56], attente: 0, loin: false, mord: true, appel: null, arrive: null, mordEnsuite: null, propose: null }); assert.ok(S > 0);
   const l = auContactDe(1, { points: 1, duree: 20, fin: 1500 });
   // (refondu à la tâche S1-2c2, décision 168 c : ce que l'aperçu en dit ; forme d'avant : sans 'rend', 'annonce' ni 'dit')
   assert.equal(l.length, 1); assert.deepEqual(Object.keys(l[0]), ['graine', 'tic', 'cible', 'fausse', 'rend', 'annonce', 'dit', 'S', 'mord', 'maigre']); assert.equal(l[0].fausse, false);
