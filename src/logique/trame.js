@@ -46,7 +46,7 @@ import {
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './trame-format.js';
-import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
+import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
@@ -687,7 +687,7 @@ function ecrireVivres(monde, az, org, v) {
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
   for (let h = 0; h < cs.length; h++) {
-    if (cs[h].cellule < 0) continue;
+    if (!coeurCompte(cs, h)) continue;
     let p = 0;
     for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.coeur === h && l.attaquant === 1 && l.compte > p) p = l.compte; }
     vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR);

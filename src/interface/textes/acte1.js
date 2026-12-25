@@ -351,7 +351,7 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
 // d'après Épargner, max(h + 3, 3)). « Temps arrêté : choisis » tant que le temps est arrêté (controle.js l'arrête à la merci).
 export const ARRET_CHOISIS = 'Temps arrêté : choisis';
 /** (Lot U1e, décision 138 c) La ligne de la carte de fin de Premier contact qui dit le choix fait (choixAzur, champ 23). */
-export const CHOIX_AZUR = gele({ epargnee: 'Tu as épargné Azur.', devoree: 'Tu as dévoré Azur.', aucune: 'Azur n\'a plus de cellule.' });
+export const CHOIX_AZUR = gele({ epargnee: 'Tu as épargné Azur.', devoree: 'Tu as dévoré Azur.', aucune: 'Azur n\'a plus de cellule.', coeurMort: 'Le dernier cœur d\'Azur est mort.' });
 export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
   const nom = nomSouche(souche);
   return {

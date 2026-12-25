@@ -132,7 +132,7 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
 export function lignesFin(lieu, cause, choix = null, azur = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
   if (cause === 'objectif') {
-    const parLaFaim = lieu === 'contact' && aMerci(choix, azur) && azur.siege;
+    const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
     return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null].filter(l => l);
   }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);

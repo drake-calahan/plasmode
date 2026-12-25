@@ -5,7 +5,7 @@
 // Elle ne lit que la vue : le corps au champ 3, les flocons révélés au champ 7, la pénombre, le cœur au champ 51. Un trait est de quatre
 // cellules, droit ou en diagonale, au milieu d'une cellule du bras ; il retire ce que la Lame retire (à moins d'une cellule et demie).
 import { PROPRIO_LIBRE, RAISONS } from '../lecteur-trame.js';
-import { coeurMange } from '../nourrice.js';
+import { coeurMange, floconsMange } from '../nourrice.js';
 import { refusCoupe } from '../offre.js';
 
 const RIEN = () => false, NORMALES = [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]];
@@ -57,4 +57,32 @@ export function coupeQuiAffame(vue, coeur, distances) {
     }
   }
   return { etat: 'nourri', coupe, lieu: coupe === null ? lieu : -1 };
+}
+
+/**
+ * (Décision 171) Quand aucun trait seul n'affame ce cœur, posé à un carrefour de plusieurs bras : le trait qui lui ôte le plus de flocons.
+ * `{ coupe, lieu }`, comme coupeQuiAffame. Le bras tranché ne repousse pas avant la fin de la cicatrice ; un second trait finit le travail.
+ */
+export function coupeQuiPrive(vue, coeur, distances) {
+  const W = vue.W, H = vue.H, P = vue.proprio, org = P[coeur], tous = floconsMange(vue, coeur, RIEN);
+  let coupe = null, restent = tous, lieu = -1, dLieu = Infinity, restentLieu = tous;
+  if (tous < 2) return { coupe, lieu };
+  for (let i = 0; i < vue.N; i++) {
+    if (P[i] !== org) continue;
+    const x = i % W, y = (i - x) / W;
+    for (const [nx, ny] of NORMALES) {
+      const c = { type: 'couper', x0: Math.round(x - DEMI * nx), y0: Math.round(y - DEMI * ny), x1: Math.round(x + DEMI * nx), y1: Math.round(y + DEMI * ny), cible: org };
+      const ote = retirees(c, W);
+      if (ote(coeur)) continue;
+      const n = floconsMange(vue, coeur, ote);
+      if (n >= tous) continue;
+      if (n < restent && refusCoupe(vue, c) !== RAISONS.horsTerritoire) { coupe = c; restent = n; }
+      if (n > restentLieu) continue;
+      for (let v = -BORD; v <= BORD; v++) for (let u = -BORD; u <= BORD; u++) {
+        const a = x + u, b = y + v, j = b * W + a;
+        if (a >= 0 && b >= 0 && a < W && b < H && P[j] === PROPRIO_LIBRE && (n < restentLieu || distances[j] < dLieu)) { dLieu = distances[j]; lieu = j; restentLieu = n; }
+      }
+    }
+  }
+  return { coupe, lieu: coupe === null ? lieu : -1 };
 }

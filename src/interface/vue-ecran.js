@@ -584,7 +584,7 @@ export function choixAzur(vue) {
  * (Décision 163 h) `vivres` : le plus haut de ses vivres et le flocon de plus, pour le panneau (vivres-azur.js).
  * (Décision 163 j) `compte` : la plus forte baisse de ses vivres que le joueur a causée, et les flocons tenus qu'elle visait (ce-qui-a-compte.js).
  */
-export function creerSuiviAzur() { return { org: -1, choix: null, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte() }; }
+export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte() }; }
 
 // (159 b) le compte de pas du champ 47 dans le suivi ; −1 hors de l'objectif rivale : rien
 function suivreVoies(V, s) {
@@ -635,6 +635,8 @@ export function suivreAzur(vue, s) {
   // (lot S1-1b, décision 153 b) sa dernière cellule tombée, le lieu est gagné avant l'événement organismeMort (il suit à la
   // seconde, bilan.js) : la voie est lue au champ 47, le reste à 0 (−1 hors de l'objectif rivale)
   if ((mort || (vue.voies && vue.voies[VO_RESTE] === 0)) && s.choix === null) s.choix = 'aucune';
+  // (décision 176) son dernier cœur mort, le lieu est gagné : le champ 51 en montrait un, il n'en montre plus
+  if (vue.vivres) { if (vue.vivres[VI_COEUR] >= 0) s.coeur = true; else if (s.coeur && s.choix === null) s.choix = 'coeurMort'; }
   return s.choix;
 }
 
@@ -647,7 +649,7 @@ export function suivreAzur(vue, s) {
  */
 export function repereAzur(vue, s, depart) {
   if (!depart) return null;
-  if (s && (s.choix === 'devoree' || s.choix === 'aucune')) return null;
+  if (s && (s.choix === 'devoree' || s.choix === 'aucune' || s.choix === 'coeurMort')) return null;
   if (s && s.org >= 0 && etatAzur(vue) < 0) return null;
   return depart;
 }

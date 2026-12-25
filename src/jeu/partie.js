@@ -13,6 +13,7 @@
 import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans, pointsSimples } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
+import { sansCoeur } from '../logique/lieux/objectifs.js';
 import {
   sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps, scenePhage, sceneLichen,
 } from '../logique/scenes.js';
@@ -446,10 +447,20 @@ function rejouerPioche(P) {
 }
 
 /**
+ * Le sort d'une rivale à la fin d'un lieu : 'epargnee', 'fusionnee', et, quand elle n'a plus une cellule ou plus un cœur vivant (décision 176 du J3 :
+ * elle est vaincue ainsi, avec ses cellules), 'devoree' ou 'eteinte' ; sinon null. Azur (porteePartie) et les rivales de l'acte II (campagne.js).
+ */
+export function sortRivale(m, o) {
+  if (o.etatJ2.epargnee) return 'epargnee';
+  if (o.etatJ2.fusionnee === true) return 'fusionnee';
+  if (o.n === 0 || sansCoeur(o)) return o.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte';
+  return null;
+}
+/**
  * L'état à porter au lieu suivant (§ 3.3) : `{ genome, expressionEnAttente, marques, profil, azur : { sort, humeur },
  * devoresAPorter }` ; sort ∈ { null, 'devoree', 'eteinte', 'epargnee' } (dévorée : Azur touchée n'a plus de cellule après
  * un Dévorer du joueur, devoresAPorter > 0 ; éteinte, décision 91 a, J2-53 : Azur n'a plus de cellule sans Dévorer — faim,
- * Morsures hors Traiter).
+ * Morsures hors Traiter ; décision 176 du J3 : ou plus un cœur vivant). La règle est sortRivale.
  */
 export function porteePartie(P) {
   const m = P.monde, o1 = m.organismes[1], az = m.organismes[2], x = o1 ? o1.etatJ2.expressionEnAttente : null;
@@ -458,7 +469,7 @@ export function porteePartie(P) {
     expressionEnAttente: x === null || x === undefined ? null : { ...x },
     marques: o1 ? Array.from(o1.marques) : [],
     profil: o1 ? Array.from(o1.profil) : [],
-    azur: { sort: az ? (az.etatJ2.epargnee ? 'epargnee' : az.n === 0 ? (az.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte') : null) : null, humeur: az ? az.humeur[0] : 0 },
+    azur: { sort: az ? sortRivale(m, az) : null, humeur: az ? az.humeur[0] : 0 },
     devoresAPorter: m.etatJ2.observateur.devoresAPorter,
     // (acte II, lot E2 du J3 : l'acquis, les cases de greffe et les greffes offertes passent au lieu suivant ; absents à
     // l'acte I, où ils ne s'écrivent pas et où l'état porté enregistré des journaux du J2 n'en a pas, J2-45)

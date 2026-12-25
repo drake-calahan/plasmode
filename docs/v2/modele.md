@@ -1244,6 +1244,13 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
   une voisine j de la cellule du cœur (8 voisines, pas ouvert, cellule de q) où N_j(o) = Σ_{i de o} f_ij − F_j > R_j
   (f_ij = F_i/k_i, ou F_i sous le repli `force & 2` du contact), le compte de la paire monte de 1 ; sinon la ligne de
   comptage est libérée. À 6, la merci court 180 tics : `fin` = tic + 180, `coeurAMerci { coeur, org, attaquant }`.
+- **Cœur provisoire** (décision 175 du J3) : le cœur que reçoit un corps délié (§ 3.9) ne compte ni sous la pression ni au siège tant que
+  son organisme a un cœur vivant qui n'est pas provisoire (`coeurCompte`) ; un compte commencé libère alors sa ligne. Seul, il compte. Un
+  relais compte toujours. Avant, presser un bout de 30 cellules livrait l'organisme entier, puisque Dévorer prend tous les corps
+  (docs/v2/s1/lot-171.md). La même fonction dit quels cœurs lisent les vivres d'une rivale (§ 3.30, § 3.31) et le champ 51 de la trame.
+- **Sans cœur** (décision 176 du J3) : sous l'objectif rivale, la rivale visée est vaincue quand elle n'a plus aucun cœur vivant, provisoire
+  compris (`sansCoeur`, lieux/objectifs.js), comme le joueur perd avec son dernier cœur ; et toujours si elle est dévorée, épargnée ou sans
+  cellule. Avant, ses cellules déliées fondaient jusqu'à la fin du temps, et la partie se perdait.
 - **Siège** (décision 86 a du cahier) : la brèche de l'objectif rivale coupée (`etatJ2.brecheC` = 1), un pas sans
   pression compte aussi quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (`assiegee` :
   aucune de ses cellules sur une cellule de gisement dont une réserve n'est pas vide). L'estimateur de l'objectif rivale
@@ -1708,6 +1715,27 @@ La donnée `conduite: 1` du lieu (Premier contact seul) donne à une rivale des 
 - **État** : `etatJ2.faimCoupe` { `avant`, ses vivres du tic d'avant ; `bas`, son plus bas depuis la coupe ; −1 sans }, noté à chaque tic par
   l'étape des rivales (`suivreCoupes`, `noterVivres`), avant toute décision. Il est sauvé, repris et copié avec le reste de l'état
   (`tests/faim-coupee-164.test.mjs`) ; à −1 partout ailleurs, l'empreinte des autres lieux ne le voit pas.
+
+### 3.31 La conduite d'une rivale pressée (`rivales/rivale.js`, sprint S1, décisions 171, 177 et 179)
+
+Sous la même donnée `conduite: 1`, une rivale répond à un joueur qui tend ses bras puis attend. Les seuils sont dans `CONDUITE`.
+
+- **Servie** (`servie`) : `CONDUITE.sources` flocons (2) ou plus portent chacun plus de `CONDUITE.bouchee` (100 S) sous le corps qui porte son cœur.
+- **(a) La hâte** (`pressee`) : le joueur a un Appel (types 1 et 2) à `CONDUITE.cote` cellules (3) ou moins du bord d'un flocon non vide, ce
+  flocon est plus près d'un de ses cœurs à elle que de l'endroit d'où le joueur est parti (`lieu.departJoueur`), et elle n'est pas servie.
+  Elle ne lit que ce qu'elle a vu : la cellule de l'épingle et le flocon lui sont révélés. L'Appel vers un flocon vaut alors pour elle ce
+  qu'il contient, comme affamée (`affamer`). Elle n'a pas faim pour autant : la trame ne lève pas `VI_FAIM`.
+- **(c) L'Appel gardé** : servie et sans faim, elle ne pose d'Appel que s'il lui en reste un autre de disponible (`jetonsDisponibles`, 2).
+- **D'abord chez elle** (décision 177, `dAbordChezElle`) : tant qu'elle a moins de `CONDUITE.sources` flocons (2) de son côté, mangés (plus de
+  `CONDUITE.bouchee` sous le corps qui porte son cœur) ou appelés (vus ou flairés), les candidats « Appel vers un flocon » et « Appel au flair »
+  qui ne sont pas de son côté prennent U = 0, à condition qu'il en reste un de son côté avec U > 0. Sinon rien ne change. « De son côté »
+  (`deSonCote`) se juge comme à la hâte : plus près d'un de ses cœurs que de `lieu.departJoueur` ; un flocon flairé se juge là où elle le sent, sa
+  tache, jamais à sa vraie place. Un flocon compte dès qu'il est appelé : à Premier contact elle en appelle d'abord un à elle, puis souvent celui du
+  centre une seconde après. Ses autres genres d'action (Morsure, coupe, défense, organe) ne bougent pas. La hâte (a) s'applique avant.
+- **Pas d'Appel sans effet** (décision 179) : l'Appel que 162 (c) propose vers la cellule pleine la plus proche d'un flocon presque vidé sous elle
+  n'est pas proposé si elle tient déjà le flocon au sens de l'Appel « Prendre » (`dejaTenue`, `intention.js` : `TENU_MIN` cellules, 8, ou toutes) ;
+  il serait atteint au tic où il est posé, et elle le reposerait chaque seconde.
+- (b) La reprise, une coupe à elle pour rouvrir son bras fermé en diagonale, a été écrite, mesurée sans effet et retirée (`docs/v2/s1/lot-171.md`).
 
 ## 4. Les commandes (`commandes.js`)
 
