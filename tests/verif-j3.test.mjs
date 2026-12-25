@@ -378,8 +378,9 @@ test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa
   // (n5 de contre-r9b.md) ; forme d'avant : « ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b'] ». Refondu encore par
   // la décision 129 (b) (D129-b), qui inscrit la fusion d'ui-u1 be2281b ; forme d'avant : « ['09a7fe2', '7ece9fa',
   // 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212'] ». Refondu encore par la décision 165 (d), qui inscrit la refonte
-  // tardive de I7, 4ab3d8f ; forme d'avant : la même liste sans '4ab3d8f'.)
-  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', '4ab3d8f', 'be2281b'], JSON.stringify(X));
+  // tardive de I7, 4ab3d8f ; forme d'avant : la même liste sans '4ab3d8f'. Refondu encore par la décision 170 (e), qui inscrit la
+  // refonte tardive de la carte de fin, 7dc0f8d ; forme d'avant : la même liste sans '7dc0f8d'.)
+  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', '4ab3d8f', '7dc0f8d', 'be2281b'], JSON.stringify(X));
   const e = X.find(x => x.commit === '7ece9fa');
   assert.ok(e, 'la table porte 7ece9fa');
   assert.deepEqual([e.regle, e.decision], ['contre-épreuve tardive', '74 (a)']);
